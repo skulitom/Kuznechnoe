@@ -96,6 +96,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     }
     return visitors.get(slot)
   }
+  // Whether a step of theirs shows. From afar the usual few frames a second are enough.
+  const plain = p => reduced || world.software || s.mode !== 'walk' || Math.hypot(p.x - s.x, p.z - s.z) * (s.fov ?? 73) < 4500
   // The floor under the feet of those close by, and the eyes they may look back at.
   const eye = { x: 0, y: 0, z: 0 }, close = { ground: (x, z) => player.surface(x, z), eye }, far = { eye }
   function near(p, camera) {
@@ -328,13 +330,15 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         party.leave()
         return
       }
-      const entry = visitor(slot)
+      const entry = visitor(slot), text = JSON.stringify(p)
       const index = others.findIndex(o => o.slot === slot)
       const old = others[index]
-      const current = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }
-      // Asked for only when it is drawn, and no part of what they sent.
-      Object.defineProperty(current, 'lamp', { get: () => p.torch ? entry.avatar.lamp() : null })
-      if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
+      // Whoever stands still repeats it now and then. That is nothing new to draw.
+      if (!old || entry.said !== text) {
+        entry.said = text
+        const current = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }
+        // Asked for only when it is drawn, and no part of what they sent.
+        Object.defineProperty(current, 'lamp', { get: () => p.torch ? entry.avatar.lamp() : null })
         entry.steps.hear(current, performance.now())
         entry.moving = 0.64
         if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can) || (p.cracker && p.cracker !== old.cracker) || (p.finds && p.finds !== old.finds) || (p.food && p.food !== old.food))) {
@@ -348,7 +352,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
           refreshGroup()
           if (others.length > 1 && !first && performance.now() > reunion) tell(playerName(slot) + tr(' на связи', ' joined'), 2300)
         }
-        invalidate()
+        if (plain(p)) invalidate()
       }
     },
     removed(slot) {
@@ -833,7 +837,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
           entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
           if (entry.strike || entry.five % 1) invalidate()
           entry.avatar.update(sledding()?.shown(p) ?? p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), Infinity, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? sledding()?.pushing(p) ?? null, entry.steps.every / 2, around)
-          if (entry.moving > 0 || p.sparkTime || p.lit || p.pet != null) invalidate()
+          if (plain(p) && (entry.moving > 0 || p.sparkTime || p.lit || p.eating || p.blowing || p.pet != null)) invalidate()
           entry.moving -= dt
         }
       }
@@ -845,7 +849,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     },
     // Whether a friend in or above a lake has just moved.
     get stirring() {
-      return others.some(p => visitors.get(p.slot).moving > 0 && (p.depth > .03 || p.jumping || p.onShoulders))
+      return others.some(p => visitors.get(p.slot).moving > 0 && plain(p) && (p.depth > .03 || p.jumping || p.onShoulders))
     },
     state: () => ({
       status: mode,

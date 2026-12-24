@@ -706,12 +706,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           onBlast?.()
           return
         }
+        // Only the host sees to it that nobody does these too often. What it let
+        // through may reach the others all at once, after a stall.
         // A whistle, a high five, a clink or a bur picked off a friend's coat.
         if (data.startsWith('sign ')) {
           const [, what, to] = link.ready && /^sign ([a-z]{3,7})(?: ([0-3]))?$/.exec(data) || [], now = Date.now()
           if (!signs.includes(what)) return
           link.signs ??= new Map()
-          if (now < (link.signs.get(source) ?? 0)) return
+          if (host && now < (link.signs.get(source) ?? 0)) return
           link.signs.set(source, now + 120)
           if (host) broadcast(data, source, true)
           onSign?.(what, to === undefined ? undefined : +to, source)
@@ -748,7 +750,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (!at) return
           const now = Date.now()
           link.points ??= new Map()
-          if (now < (link.points.get(source) ?? 0)) return
+          if (host && now < (link.points.get(source) ?? 0)) return
           link.points.set(source, now + 60)
           if (host) broadcast('point ' + writePoint(at), source, true)
           onPoint?.(at, source)
@@ -762,7 +764,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           // The host can launch a personal rocket while the town display runs.
           const channel = shot.celebration ? 'town' : source
           const previous = link.rockets.get(channel)
-          if (previous && (now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
+          if (previous && (host && now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
           link.rockets.set(channel, { next: now + 300, seed: shot.seed, at: shot.at })
           if (host) broadcast('rocket ' + JSON.stringify(shot), source, true)
           onRocket?.(shot)
@@ -790,7 +792,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const now = Date.now()
           link.burs ??= new Map()
           const previous = link.burs.get(source)
-          if (previous && (now < previous.next || previous.seed === shot.seed)) return
+          if (previous && (host && now < previous.next || previous.seed === shot.seed)) return
           link.burs.set(source, { next: now + 150, seed: shot.seed })
           if (host) broadcast('bur ' + JSON.stringify(shot), source, true)
           onBur?.(shot, source)
@@ -801,7 +803,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (!shot) return
           const now = Date.now()
           link.blows ??= new Map()
-          if (now < (link.blows.get(source) ?? 0)) return
+          if (host && now < (link.blows.get(source) ?? 0)) return
           link.blows.set(source, now + 600)
           if (host) broadcast('blow ' + JSON.stringify(shot), source, true)
           onBlow?.(shot, source)
@@ -813,7 +815,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (!hit || hit.to === source) return
           const now = Date.now()
           link.sticks ??= new Map()
-          if (now < (link.sticks.get(source) ?? 0)) return
+          if (host && now < (link.sticks.get(source) ?? 0)) return
           link.sticks.set(source, now + 150)
           if (host) broadcast('stick ' + data.slice(6), source, true)
           if (hit.to === r.slot) onStick?.(hit, source)
@@ -825,7 +827,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const now = Date.now()
           link.crackers ??= new Map()
           const previous = link.crackers.get(source)
-          if (previous && (now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
+          if (previous && (host && now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
           link.crackers.set(source, { next: now + 300, seed: shot.seed, at: shot.at })
           if (host) broadcast('cracker ' + JSON.stringify(shot), source, true)
           onCracker?.(shot)
@@ -846,7 +848,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const origin = link.ready && readPosition(data.slice(6))
           const { speed } = origin ? JSON.parse(data.slice(6)) : {}
           if (speed >= 4 && speed <= 20) origin.speed = speed
-          if (origin && Date.now() >= (link.throws?.get(source) ?? 0)) {
+          if (origin && !(host && Date.now() < link.throws?.get(source))) {
             link.throws ??= new Map()
             link.throws.set(source, Date.now() + 140)
             if (host) broadcast('throw ' + JSON.stringify(origin), source, true)

@@ -1759,6 +1759,25 @@ test('a guest sees their own throw at once and gets it back if it was refused', 
   assert.ok(!guest.toss({ ...thrown, r: 99 }))
 })
 
+test('what the host let through reaches a guest in full, even if a stall brings it all at once', t => {
+  const peer = new EventEmitter(), c = connection(), seen = {}
+  const count = what => () => { seen[what] = (seen[what] ?? 0) + 1 }
+  peer.connect = () => c
+  peer.destroy = () => {}
+  const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base,
+    onRocket: count('rocket'), onCracker: count('cracker'), onThrow: count('throw'), onBlow: count('blow'), onBur: count('bur'), onSign: count('sign') })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  const here = { x: 0, y: 11, z: 0 }, flies = { ...here, vx: 1, vy: 1, vz: 1 }, at = Date.now()
+  for (const seed of [1, 2]) for (const message of ['rocket ' + JSON.stringify({ ...here, yaw: 0, angle: 1.3, seed, at }), 'cracker ' + JSON.stringify({ kind: 0, ...flies, left: 1, seed, at }),
+    'throw ' + JSON.stringify(base), 'blow ' + JSON.stringify({ ...here, yaw: 0, pitch: 0, n: 1, seed, at }), 'bur ' + JSON.stringify({ ...flies, dry: 0, seed, at }), 'sign whistle']) c.emit('data', 'from 1 ' + message)
+  assert.deepEqual(seen, { rocket: 2, cracker: 2, throw: 2, blow: 2, bur: 2, sign: 2 })
+})
+
 test('a guest sees simultaneous host and town rockets without replaying duplicate launches', t => {
   const peer = new EventEmitter(), c = connection(), seen = []
   peer.connect = () => c
