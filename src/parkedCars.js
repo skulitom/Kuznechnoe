@@ -6,6 +6,7 @@ import { preparedDetail } from './cellMeshes.js'
 import { parked } from './eastLayout.js'
 import { tipper } from './stationGardens.js'
 import { lorries } from './stationRoadsPlan.js'
+import { Numbers } from './numbers.js'
 
 // The orange three-axle truck between the two timber sheds. Axles are
 // placed from the local grade, including the slight fall towards the drive.
@@ -78,12 +79,8 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets,
     chrome = 0x999fa3
   for (const [x, z, angle, paint, type] of cars) {
     const key = cellKey(x, z, 128)
-    if (!lots.has(key)) lots.set(key, { panels: new Batch(), glazing: new Batch(), outline: [] })
-    const { panels, glazing, outline } = lots.get(key)
-    let copied = panels.index.length
-    function keepPanels() {
-      for (; copied < panels.index.length; copied++) outline.push(panels.index[copied])
-    }
+    if (!lots.has(key)) lots.set(key, { panels: new Batch(), glazing: new Batch(), wheels: [] })
+    const { panels, glazing, wheels } = lots.get(key)
     const {
       hatch, offroad, wagon, crossover, suv, van, short, width, roof, wheel, r, sill, deck,
       back, crown, front, hood, stretch, plane,
@@ -535,8 +532,7 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets,
           r + radius * Math.sin(j),
           s * (width + depth),
         ]
-        keepPanels()
-        wheelOutline(outline, panels.vertices.length / 3)
+        const tyre = [panels.index.length, panels.vertices.length / 3]
         let last
         for (let j = 0; j <= 20; j++) {
           const a = (j * Math.PI) / 10
@@ -559,7 +555,7 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets,
               )
           last = ring
         }
-        copied = panels.index.length
+        wheels.push([...tyre, panels.index.length])
         for (let j = 0; j < (short ? 5 : 7); j++) {
           const a = (j * 2 * Math.PI) / (short ? 5 : 7)
           line(spoke(a, 0.037, 0.044), spoke(a + 0.047, 0.56 * r, 0.036), 0.025, chrome)
@@ -582,7 +578,6 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets,
       line(top(v, -1), top(v, 1), 0.029, paint)
       line(low(u, -1), low(u, 1), 0.031, trim)
     }
-    keepPanels()
     shade(x, z, 3.45, 1.42, 1.93, angle)
     for (const u of [-1.32, 1.32]) {
       const p = at(u, 0, 0)
@@ -660,10 +655,18 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets,
   })
   paint.userData.streetObjects = true
   paint.onBeforeCompile = (s) => weather(s, false)
-  for (const { panels, glazing, outline } of lots.values()) {
+  for (const { panels, glazing, wheels } of lots.values()) {
     const mesh = panels.finish(scene, null, {}, true, paint)
-    const Index = mesh.geometry.index.array.constructor
-    preparedDetail(mesh, 0.105, new T.BufferAttribute(new Index(outline), 1))
+    const { array } = mesh.geometry.index, outline = new Numbers(array.constructor)
+    // From afar the tyres are simpler, and all the rest stays as it is.
+    let copied = 0
+    for (const [from, corner, to] of [...wheels, [array.length]]) {
+      const body = array.subarray(copied, from), at = outline.room(body.length)
+      outline.array.set(body, at)
+      if (to) wheelOutline(outline, corner)
+      copied = to
+    }
+    preparedDetail(mesh, 0.105, new T.BufferAttribute(outline.used, 1))
     glazing.finish(scene, null, {}, true, glass)
   }
 }

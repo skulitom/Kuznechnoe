@@ -22,6 +22,42 @@ export function settle(uniform, info) {
   }
 }
 
+// Every program is told the same about the sun and the sky, one after the other, and compares it with
+// what it was told before. Look at the numbers once in each drawing and note when they last changed.
+// A program that has heard since then needs nothing.
+const lights = ['ambientLightColor', 'lightProbe', 'hemisphereLights', 'directionalLights', 'directionalLightShadows'], news = new WeakMap()
+let latest = 0
+function read(value, numbers) {
+  if (typeof value === 'number') numbers.push(value)
+  else for (const part of Object.values(value)) read(part, numbers)
+}
+function look(state, value, frame) {
+  if (state.frame === frame) return
+  state.frame = frame
+  const numbers = []
+  read(value, numbers)
+  if (numbers.length !== state.numbers.length || numbers.some((v, i) => v !== state.numbers[i])) state.change = ++latest
+  state.numbers = numbers
+}
+export function shareLights(uniforms, info) {
+  for (const name of lights) if (uniforms[name]) {
+    const uniform = uniforms[name], send = uniform.setValue
+    let known, state, heard
+    uniform.setValue = function (gl, value, textures) {
+      // A mirror has numbers of its own, seen from where it looks.
+      if (value !== known) {
+        known = value
+        state = news.get(value)
+        if (!state) news.set(value, state = { numbers: [] })
+      }
+      look(state, value, info.render.frame)
+      if (state.change === heard) return
+      heard = state.change
+      send.call(this, gl, value, textures)
+    }
+  }
+}
+
 // Sorting compares each thing with about ten others, and following each of them to its material
 // takes far longer than comparing two numbers. So everything that matters goes into one number:
 // 5 bits for the order that was asked for, 13 for the place of the material, 2 for its variant,
@@ -36,7 +72,9 @@ export function drawOrder({ properties, info }) {
     if (!program) return 0
     if (!ranks.has(program.id)) {
       ranks.set(program.id, material.id)
-      settle(program.getUniforms().map.directionalShadowMatrix, info)
+      const { map } = program.getUniforms()
+      settle(map.directionalShadowMatrix, info)
+      shareLights(map, info)
     }
     const rank = material.drawRank = ranks.get(program.id)
     let low = 0, high = known.length

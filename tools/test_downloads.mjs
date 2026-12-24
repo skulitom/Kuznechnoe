@@ -109,7 +109,7 @@ test('the page carries the marks of the files next to it and begins with the fir
   await assert.rejects(markFiles(dir, ['geo/none.bin']), /Not in the build/)
 })
 
-test('the script is cut at files that exist, and its last part knows the version of the page', () => {
+test('the script is cut at files that exist, its first part changes what all others use, and its last part knows the version of the page', () => {
   const files = ['node_modules/three/', ...readdirSync('src').map(name => 'src/' + name)]
   for (const [name, place] of Object.entries(parts)) assert.ok(files.some(file => place.test(file)), name)
   // src/pageVersion.js reads the name of the part that it is in. All that the world needs comes in earlier ones.
@@ -120,4 +120,6 @@ test('the script is cut at files that exist, and its last part knows the version
   }
   look('world.js')
   assert.ok(needed.has('model.js') && needed.has('residences.js') && !needed.has('pageVersion.js'))
+  // What the page imports for its effect alone, such as the quicker Math.hypot, has to run before all other modules.
+  for (const [, file] of readFileSync('src/main.js', 'utf8').matchAll(/^import '\.\/([\w-]+\.js)'/gm)) assert.match('src/' + file, parts.three)
 })

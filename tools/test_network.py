@@ -123,7 +123,8 @@ network = r"""(() => {
   net.got = {}
   let made
   const write = JSON.stringify, read = JSON.parse
-  const step = p => p && typeof p === 'object' && 'yaw' in p && 'crouch' in p && 'upper' in p && [p.x, p.z, p.yaw].join()
+  // Over a direct link steps leave out what is usual, such as standing upright.
+  const step = p => p && typeof p === 'object' && 'yaw' in p && 'pitch' in p && 'y' in p && [p.x, p.z, p.yaw].join()
   JSON.stringify = function (value) {
     const key = step(value)
     // The host writes down what it heard once more, for the others.

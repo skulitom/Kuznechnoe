@@ -36,7 +36,7 @@ function element() {
 const listen = { addEventListener() {}, removeEventListener() {} }
 const document = { ...listen, hidden: false, body: element(), createElement: element, getElementById: id => found.get(id) ?? (['app', 'tools', 'menu'].includes(id) ? element() : null) }
 const sessionStorage = { getItem: () => null, removeItem() {}, setItem: (key, text) => key.endsWith('group') && kept.push(JSON.parse(text)) }
-Object.assign(globalThis, { document, window: { ...listen, document, performance, sessionStorage }, location: new URL('http://127.0.0.1/?lang=en'), history: {}, MutationObserver: class { observe() {} }, WebSocket: Socket, TestPeer: Peer })
+Object.assign(globalThis, { document, requestAnimationFrame: run => setTimeout(run, 16), window: { ...listen, document, performance, sessionStorage }, location: new URL('http://127.0.0.1/?lang=en'), history: {}, MutationObserver: class { observe() {} }, WebSocket: Socket, TestPeer: Peer })
 const { together } = await import('../src/together.js')
 
 const pages = []
