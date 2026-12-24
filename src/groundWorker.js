@@ -4,7 +4,8 @@ import { roadIndex } from './roads.js'
 import { channels } from './streams.js'
 import { buffersOf, groundTiles } from './groundTiles.js'
 import { bankShapes, cliffTop, highShapes, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
-import { buffersIn, waterside } from './waterside.js'
+import { outcropStones } from './outcropStones.js'
+import { buffersIn, waterline, waterside } from './waterside.js'
 
 // In the order in which the page wants them. It waits for the first part, so send that alone.
 onmessage = ({ data: [data, heights] }) => {
@@ -20,6 +21,8 @@ onmessage = ({ data: [data, heights] }) => {
   const roads = roadIndex(data.roads), streams = channels(data, H, roads)
   const growth = waterside(data.lakes, streams, H, roads)
   postMessage(['growth', growth], buffersIn(growth))
+  const stones = outcropStones(data.outcrops, H, roads, waterline(data.lakes, streams))
+  postMessage(['stones', stones], [stones.buffer])
   const tiles = groundTiles(heights, streams, data.infill)
   postMessage(['tiles', tiles], buffersOf(tiles))
 }

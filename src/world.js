@@ -80,8 +80,9 @@ import { reedCanopy } from './railReeds.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { groundCrew, groundWorker } from './groundCrew.js'
-import { sow, strewStones, waterside } from './waterside.js'
+import { sow, strewStones, waterline, waterside } from './waterside.js'
 import { graniteField } from './granite.js'
+import { outcropStones } from './outcropStones.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
 import { breathe, frameBudget, inSlices } from './frameBudget.js'
@@ -445,17 +446,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants, loversShapes)
   const lakeRock = shoreRock(scene, { lakes: data.lakes, H: streams.shoreHeight, raw: H, season, overcast, assets, plants, shapes: await ground.shore() })
   const cragLevel = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground))))
-  // The water beside a stone, from a lake or a brook.
-  const { shore } = waterField(data.lakes)
-  const waterline = (x, z) => {
-    const near = shore(x, z), stream = streams.nearest(x, z)
-    return near?.away < 3.2 ? near.level : stream?.dist < stream?.width + 1 ? stream.level : undefined
-  }
+  const besideWater = waterline(data.lakes, streams)
+  const strewn = await ground.stones(() => outcropStones(data.outcrops, H, roads, besideWater))
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
     ...pondBlocks(data.lakes, (x, z, gap) => roads.blocked(x, z, null, gap)),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
       Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H), ...townBlocks(data), ...cornerBlocks(data)],
-    waterline)
+    besideWater, strewn)
   await rest()
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)

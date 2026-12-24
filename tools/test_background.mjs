@@ -22,7 +22,8 @@ import { roadIndex } from '../src/roads.js'
 import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
 import { channels } from '../src/streams.js'
 import { drawn } from '../src/warmUp.js'
-import { buffersIn, sow, strewStones, waterside } from '../src/waterside.js'
+import { outcropStones } from '../src/outcropStones.js'
+import { buffersIn, sow, strewStones, waterline, waterside } from '../src/waterside.js'
 
 const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
 
@@ -222,7 +223,7 @@ test('tiles go over without a copy, each piece of memory once', () => {
 
 test('the page shapes the ground itself when no worker answers', async t => {
   globalThis.Worker ??= class {}
-  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [] }
+  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [], outcrops: [] }
   const plain = { carve: () => null }, small = heights.slice(0, 29 * 29)
   const own = groundTiles(small, plain, town.infill)
   const crew = act => {
@@ -321,6 +322,24 @@ test('what grows by the water is the same from the worker and from the page', as
   const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
   worker.onmessage({ data: ['growth', moved] })
   assert.equal(await crew.growth(() => 'own'), moved)
+})
+
+test('every outcrop deals its own stones, so that the worker can set them out without the page', async () => {
+  const H = sampler(heights), roads = roadIndex(town.roads), water = waterline(town.lakes, plan)
+  const stones = outcrops => outcropStones(outcrops, H, roads, water)
+  const all = stones(town.outcrops), before = stones(town.outcrops.slice(0, 700)), some = stones(town.outcrops.slice(700, 800))
+  assert.ok(all.length > 20 * 20000 && all.length % 20 === 0 && some.length > 20 * 200)
+  assert.deepEqual(some, all.slice(before.length, before.length + some.length))
+  for (let i = 0; i < all.length; i += 20) {
+    const [cut, shape, tone, depth] = all.subarray(i + 16, i + 20)
+    assert.ok((cut === 0 || cut === 1) && [0, 1, 2, 3].includes(shape) && tone > .6 && tone < 1.3 && !(depth > 20))
+    assert.ok(all.subarray(i, i + 16).every(Number.isFinite) && all[i + 15] === 1)
+    assert.ok(!roads.blocked(all[i + 12], all[i + 14], null, .2))
+  }
+  let worker
+  const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
+  worker.onmessage({ data: ['stones', some] })
+  assert.equal(await crew.stones(() => 'own'), some)
 })
 
 test('shapes leave the memory once they are on the graphics card, and come back byte for byte', () => {
