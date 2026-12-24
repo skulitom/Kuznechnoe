@@ -787,7 +787,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     get saved() {
       return party.active && last
     },
-    update(dt) {
+    update(dt, now = performance.now()) {
       if (waving) {
         waving = s.mode === 'walk' && !busy() ? Math.max(0, waving - dt) : 0
         s.wave = waving ? { ...wavePose(waving, reduced), slot: party.slot } : null
@@ -825,7 +825,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       reply = Math.max(0, reply - dt)
       const lighter = catchSpark(s.sparkler && !s.sparkTime && !s.wave ? remember() : null, others, dt)
       if (lighter) onSpark()
-      const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, riding: s.onShoulders } : null, now = performance.now()
+      const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, riding: s.onShoulders } : null
       for (const p of others) {
         const entry = visitors.get(p.slot), { x, z, yaw } = p
         entry.even = entry.pace.step(dt, now, p)

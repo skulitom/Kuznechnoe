@@ -47,13 +47,12 @@ function open(slot = 0) {
 // A friend on another page.
 async function friend(name, more, hosts) {
   const { Peer, Socket } = net.on(name), g = { s: stands(more), seen: new Map() }
-  g.party = walkParty({ makePeer: (id, pass) => walkPeer(Peer, id, pass, { Socket }), sample: () => position(g.s, player), receive: (p, first, slot) => g.seen.set(slot, p), changed: state => { g.state = state } })
+  g.party = walkParty({ makePeer: (id, pass) => walkPeer(Peer, id, pass, { Socket }), clock: () => performance.now(), sample: () => position(g.s, player), receive: (p, first, slot) => g.seen.set(slot, p), changed: state => { g.state = state } })
   if (hosts) g.party.start(code, { host: true, code, slot: 0, me: 'd'.repeat(32) })
   else g.party.start(code)
   await until(() => hosts ? g.state === 'waiting' : g.seen.has(0), 8000)
   return g
 }
-const camera = { x: 0, y: 11.6, z: 0 }
 // How often the friends ask for the whole picture in so many steps of the game.
 async function asked(page, steps, each = nothing) {
   page.asked = 0
@@ -62,7 +61,7 @@ async function asked(page, steps, each = nothing) {
     const before = page.asked
     each(i)
     await wait(16)
-    page.friends.update(1 / 60, camera)
+    page.friends.update(1 / 60)
     count += page.asked > before
   }
   return count / steps
@@ -130,6 +129,33 @@ test('a friend who stops is drawn where they stopped, on the map and in the wate
   assert.equal(await swim(), 1)
   await asked(page, 60)
   assert.equal(page.friends.stirring, 0)
+})
+
+test('a page in the background catches up once a second without seeing anybody run', async t => {
+  const page = open(), one = await friend('one', { x: 6, z: -4 })
+  t.after(() => {
+    one.party.leave()
+    heard.pagehide()
+  })
+  await until(() => page.friends.others.length === 1)
+  let fastest = 0, caught = performance.now(), was = 6
+  const start = caught, walk = setInterval(() => {
+    one.s.x = 6 + (performance.now() - start) * .003
+    one.party.moved()
+  }, 16)
+  t.after(() => clearInterval(walk))
+  for (let i = 0; i < 4; i++) {
+    await wait(1000)
+    const now = performance.now()
+    for (let left = (now - caught) / 1000; left > .1; left -= .1) {
+      page.friends.update(.1, now - 1000 * (left - .1))
+      const { x } = page.friends.others[0]
+      if (i) fastest = Math.max(fastest, (x - was) / .1)
+      was = x
+    }
+    caught = now
+  }
+  assert.ok(was > 14 && fastest < 5, `${fastest} m/s instead of 3, up to ${was}`)
 })
 
 test('whoever hides stays hidden while the host refreshes the page', async t => {

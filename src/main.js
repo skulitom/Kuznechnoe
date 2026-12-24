@@ -209,6 +209,8 @@ const awards = []
 function award(id) {
   if (id) awards.push(id)
   if (id && awards.length > 1) return
+  // Nobody reads it in another tab.
+  if (document.hidden) return document.addEventListener('visibilitychange', () => award(), { once: true })
   const [ru, en] = badges[awards[0]]
   tell(tr('Достижение · ' + ru, 'Achievement · ' + en), 2500)
   setTimeout(() => {
@@ -348,7 +350,7 @@ function tell(text, ms = 3300) {
 }
 // A tip worth showing only until the player knows it.
 function hint(id, text, ms, times = 1) {
-  if (learned(id, times)) return
+  if (document.hidden || learned(id, times)) return
   learn(id)
   tell(text, ms)
 }
@@ -3097,7 +3099,7 @@ async function start() {
     for (const event of breaks(people, dt)) {
       if (event.who !== 'me') ambience.water(event.kind, event, event.kind === 'bubble' ? .1 : event.size)
       else if (event.kind === 'bubble') continue
-      world.splash(event)
+      if (!document.hidden) world.splash(event)
       dirty = true
     }
     const { stirring } = friends
@@ -3105,12 +3107,12 @@ async function start() {
     else if (stirring) world.ripple(simTime)
     if (world.splashing) dirty = true
   }
-  const update = (dt) => {
+  const update = (dt, now) => {
     const time = (simTime += dt * 1000)
     input(dt)
     back.sync()
     watchComputer()
-    friends.update(dt)
+    friends.update(dt, now)
     stirWater(dt)
     const schedule = friends.schedulesBlasts
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3189,7 +3191,7 @@ async function start() {
       if (f === 1) flight = null
       dirty = true
     }
-    if (route && !phone.isOpen() && (dirty || route.playing)) {
+    if (route && !document.hidden && !phone.isOpen() && (dirty || route.playing)) {
       routeUpdate(dt)
       dirty = true
     }
@@ -3376,7 +3378,8 @@ async function start() {
     const now = performance.now()
     let left = friends.others.length && friends.schedulesBlasts ? Math.min(60, (now - elapsed) / 1000) : 0
     elapsed = now
-    for (; left > 0; left -= .1) update(Math.min(.1, left))
+    // Each step at its own moment, or friends would run through the whole second in the first.
+    for (; left > 0; left -= .1) update(Math.min(.1, left), now - 1000 * Math.max(0, left - .1))
   }, 1000)
   await world?.shown()
   el('loading').remove()
