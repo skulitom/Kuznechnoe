@@ -84,15 +84,19 @@ test('no key of the game acts while somebody writes, and Escape gives the mouse 
 
 test('with the interface hidden, talking brings it back instead of taking keys unseen', () => {
   for (const [k, code, what] of [['t', 'KeyT', 'list'], ['enter', 'Enter', 'field']]) {
-    const { key, talk, count } = walk([1])
+    const { key, talk, count, go } = walk([1])
     page.body.classList.add('clean')
     assert.equal(key(k, code), 'talk')
+    go(.1)
     assert.equal(talk.state().open, what)
     assert.ok(!page.body.classList.contains('clean') && count.drawn, k)
     assert.equal(field().tagName, what === 'field' ? 'INPUT' : 'BODY', 'the field really takes the letters')
+    // Hidden again with the list open.
     page.body.classList.add('clean')
-    key('escape', 'Escape')
-    assert.ok(page.body.classList.contains('clean'), 'closing does not')
+    go(.1)
+    assert.equal(talk.state().open, '')
+    assert.ok(page.body.classList.contains('clean'), 'closing does not bring it back')
+    assert.equal(key('2', 'Digit2'), what === 'list' ? 'game' : 'nobody')
   }
 })
 
@@ -108,6 +112,7 @@ test('nobody else on the walk: the last words stay to be read, and no letter mov
   assert.ok(!talk.typing)
   for (const k of ['h', 'm', 'w']) assert.equal(key(k), 'nobody', 'still on the way to the field')
   assert.equal(key('w', 'KeyW', { repeat: true }), 'nobody')
+  assert.ok(!window.fire('keydown', { target: new Tag('input') }).stopped, 'any other field takes its letters')
   go(1)
   assert.equal(key('w'), 'game')
   go(8)

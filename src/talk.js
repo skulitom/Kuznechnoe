@@ -11,6 +11,7 @@ const patience = 9 // seconds until an unused list goes away
 const pause = .7 // seconds between two letters, at the most
 const most = 3 // lines at the top
 const dark = () => document.body.classList.contains('clean')
+const writing = place => /^(INPUT|TEXTAREA|SELECT)$/.test(place.tagName)
 // What lies over the view. Nobody can read words behind it.
 const panes = '#walkFriend, #talkPanel, #status, nav, #tools, #controls, #joystick, #jump, #belt, #shopDoor, #bottom'
 
@@ -129,7 +130,7 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
   })
   // Whoever is writing when the last friend leaves goes on for a moment, and that must not move the game.
   window.addEventListener('keydown', e => {
-    if (deaf <= 0) return
+    if (deaf <= 0 || writing(e.target)) return
     if (!e.repeat) deaf = pause
     e.preventDefault()
     e.stopImmediatePropagation()
@@ -236,7 +237,7 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
   function step(dt, feet) {
     here = feet
     deaf -= dt
-    if (open && (s.mode !== 'walk' || !others.length)) {
+    if (open && (s.mode !== 'walk' || !others.length || dark())) {
       if (open === 'field') deaf = pause
       close()
     }
@@ -283,7 +284,7 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     get typing() { return open === 'field' },
     // Returns whether the key was meant for this.
     key(e, k) {
-      if (!others.length || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return false
+      if (!others.length || e.ctrlKey || writing(e.target)) return false
       if (k === 't') {
         if (!e.repeat) open ? close() : show('list')
         return true
