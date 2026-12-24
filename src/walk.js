@@ -1202,6 +1202,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       release()
       return true
     }
+    // The push that led over the edge would lead straight back up. Only the next one counts.
+    if (back >= -.5 * Math.hypot(right, back)) c.fresh = false
+    else if (c.fresh) right = back = 0
     // Left and right as the climber sees them, also when looking back over a shoulder.
     const along = Math.cos(s.yaw - Math.atan2(c.nx, c.nz))
     if (Math.abs(along) > .2) c.mirror = along < 0 ? -1 : 1
@@ -1359,6 +1362,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     flung = false
     leapt = null
     c.bent = bent
+    c.fresh = bent
     tell('grab')
     return true
   }
@@ -1493,8 +1497,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (s.arms > .5) spent = 0
       changed = true
     }
-    // Careful steps on to an edge: turn round and climb down.
-    if (hands && crouch && back < -.5 && !Number.isFinite(roofY) && edgeBelow()?.edge < .5 && climbDown(true)) return true
+    // Careful steps on to an edge, however gently the stick is pushed: turn round and climb down.
+    if (hands && crouch && s.offer !== 'belay' && back < -.5 * Math.hypot(right, back) && !Number.isFinite(roofY) && edgeBelow()?.edge < .5 && climbDown(true)) return true
     const friends = mates = walkers(others)
     // Nobody runs or climbs with a friend on their shoulders.
     const laden = friends.some(p => p.onMe)

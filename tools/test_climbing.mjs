@@ -117,6 +117,32 @@ test('careful steps over an edge turn round and climb down, other steps do not',
   assert.ok(!hasty.s.climb && hasty.kinds().includes('thud'))
 })
 
+test('a stick that is only pushed a little finds the edge as well', () => {
+  for (const [side, push] of [[0, -.8], [0, -.5], [0, -.3], [0, -.12], [.3, -.3]]) {
+    const gentle = visitor(6, { z: -.6, yaw: Math.PI })
+    assert.ok(gentle.go(12, side, push, { crouch: true, until: () => !!gentle.s.climb || gentle.s.jump > .5 }), `never came to the edge at ${push}`)
+    assert.ok(gentle.s.climb, `fell at a push of ${push}`)
+  }
+  // Whoever comes that way still pushes on. That must not take them straight back up.
+  for (const [push, run] of [[-1, false], [-.4, false], [-1, true]]) {
+    const { s, go } = visitor(6, { z: -1, yaw: Math.PI })
+    const on = until => go(12, 0, push, { run, crouch: true, until })
+    assert.ok(on(() => !!s.climb))
+    const { y } = s.climb
+    on(() => !s.climb)
+    assert.ok(s.climb && Math.abs(s.climb.y - y) < .3, `went back up at a push of ${push}`)
+    // A thumb that rolls to the side goes along the wall, and the next push up climbs.
+    const { x } = s
+    go(.8, 1, -.1)
+    assert.ok(s.climb && Math.abs(s.x - x) > .1, 'does not go sideways')
+    assert.ok(go(4, 0, -1, { until: () => !s.climb }), 'the next push does not climb')
+  }
+  // Along the edge is not over it.
+  const along = visitor(6, { z: -.35, yaw: Math.PI })
+  along.go(1, .5, -.02, { crouch: true })
+  assert.ok(!along.s.climb && !along.s.jump)
+})
+
 test('the hands stay where the top begins while the body goes over it', () => {
   const { s, p, go } = visitor(3, {}, { reduced: false })
   p.jump()

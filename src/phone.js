@@ -522,7 +522,9 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         return
       }
       if (b.dataset.lead) {
-        if (lead(s, wayTo(b.dataset.lead, catLocations(s)))) modal.close()
+        const way = wayTo(b.dataset.lead, catLocations(s))
+        // A cat that has just gone home takes no other goal away.
+        if (way && lead(s, way)) modal.close()
         else tick()
         return
       }

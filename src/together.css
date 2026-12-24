@@ -193,6 +193,14 @@
     top: calc(max(14px, env(safe-area-inset-top)) + 152px);
   }
 }
+/* On a phone on its side that would be the middle of the view. There is room beside them. */
+@media (min-width: 800px) and (max-height: 600px) and (pointer: coarse) {
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])) #status {
+    left: calc(50% + 48px);
+    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+    max-width: calc(100vw - 2 * (262px + var(--gutter)));
+  }
+}
 @media (max-width: 500px), (max-width: 710px) and (max-height: 600px) {
   #wave span {
     position: absolute;

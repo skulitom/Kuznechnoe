@@ -70,6 +70,16 @@ test('it goes when somebody arrives, but not at the foot of the cliff they want 
   assert.equal(seen.at(-1), null)
 })
 
+test('a look at the place from above is no arrival', () => {
+  const s = walker(), trip = hike(s)
+  lead(s, { x: 0, z: -300, name: 'Пляж' })
+  trip.step()
+  s.mode = 'aerial'
+  s.z = -300
+  trip.step(5)
+  assert.equal(s.goal?.name, 'Пляж')
+})
+
 test('a new goal right after an arrival is not taken away again', () => {
   const s = walker(), trip = hike(s)
   lead(s, { x: 0, z: -10, name: 'Фонтан' })
@@ -94,6 +104,29 @@ test('a cat on the move is followed, and one that has gone home is no longer loo
   assert.equal(s.goal, null)
   assert.equal(trip.now, null)
   assert.deepEqual(trip.said, ['Луна сейчас не гуляет'])
+})
+
+test('back from a refresh, a guest gives the host time to say who is out', () => {
+  const s = walker(), goal = () => ({ x: 0, z: -80, cat: 'Luna', name: ['Луна', 'Luna'] })
+  // By their own clock it is day, and Luna only comes out at night.
+  let cats = []
+  const trip = hike(s, { cats: () => cats })
+  s.goal = goal()
+  trip.step(12)
+  assert.equal(trip.now.metres, 80)
+  cats = [{ name: 'Luna', x: 0, z: -60 }]
+  trip.step(1.2)
+  assert.equal(trip.now.metres, 60)
+  assert.deepEqual(trip.said, [])
+  // Known to be out, it is missed at once.
+  cats = []
+  trip.step(1.2)
+  assert.equal(s.goal, null)
+  // Nobody waits for ever.
+  s.goal = goal()
+  trip.step(40)
+  assert.equal(s.goal, null)
+  assert.equal(trip.said.length, 2)
 })
 
 test('the goal survives a refresh, and a broken one does not come back', () => {

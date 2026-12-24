@@ -156,7 +156,7 @@ test('pushing against something in reach of the hands teaches the jump, once', (
   }
 })
 
-test('the first swim teaches the dive', () => {
+test('the first swim teaches the dive, and nobody is told to run in the water', () => {
   const p = pupil({ known: ['walk', 'look', 'run', 'phone', 'map', 'pull'] })
   p.s.swimming = true
   p.act(1.4, { push: 1 })
@@ -164,6 +164,32 @@ test('the first swim teaches the dive', () => {
   p.act(.6, { push: 1, duck: true })
   assert.equal(p.page.text, '')
   assert.deepEqual(p.teacher.left, [])
+  const q = pupil({ known: ['walk', 'look', 'phone', 'map', 'pull', 'dive'] })
+  q.s.swimming = true
+  q.act(30, { push: 1, pace: 1.2 })
+  assert.equal(q.page.text, '')
+  q.s.swimming = false
+  q.act(1, { push: 1 })
+  assert.match(q.page.text, /бежать/)
+})
+
+test('nothing is learnt by accident, and nobody is taught while sitting or holding on', () => {
+  const p = pupil({ known: ['walk', 'phone', 'map', 'pull', 'dive'] })
+  // Shift held at a wall, and then a link that turns the view.
+  p.act(5, { push: 1, pace: 0, fast: true })
+  p.s.yaw += 2
+  p.act(.1)
+  assert.deepEqual(p.learnt, [])
+  for (const busy of ['seat', 'hang', 'climb']) {
+    const q = pupil({ known: ['walk', 'look', 'pull', 'dive'] })
+    q.act(8, { push: 1 })
+    q.s[busy] = {}
+    q.act(30, { push: 1 })
+    assert.equal(q.page.text, '', busy)
+    q.s[busy] = null
+    q.act(5, { push: 1 })
+    assert.match(q.page.text, /Shift/)
+  }
 })
 
 test('touch and gamepad lessons never name a key, in either language', () => {
@@ -222,6 +248,7 @@ test('finds and the first achievement read like sentences', () => {
   assert.equal(badgeLine(['Первые следы', 'First tracks'], false, 'keys'), 'Достижение · Первые следы')
   assert.equal(badgeLine(['Первые следы', 'First tracks'], true, 'keys'), 'Достижение · Первые следы. Остальные — в телефоне: Q')
   assert.equal(badgeLine(['Первые следы', 'First tracks'], true, 'touch'), 'Достижение · Первые следы. Остальные — в телефоне справа')
+  assert.equal(badgeLine(['Привет!', 'Hello there'], true, 'keys'), 'Достижение · Привет! Остальные — в телефоне: Q')
   toggleLanguage()
   assert.equal(foundLine('berries', 'Blueberries', 1, 3), 'Blueberries · 1 of 3 kinds of berry')
   assert.equal(badgeLine(['Первые следы', 'First tracks'], true, 'pad'), 'Achievement · First tracks. The rest are in your phone: Y')

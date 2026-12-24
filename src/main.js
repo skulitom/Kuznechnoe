@@ -1019,13 +1019,16 @@ function startBar() {
   }
 }
 let wantLock = false, lockWorks = false, lockAsked = 0, resumed = false
+// With a free cursor, a click only takes the mouse back.
+function paused() {
+  return (lockWorks || resumed) && document.pointerLockElement !== canvas
+}
 // Whoever has freed the cursor in a walk, or refreshed the page, is told how to get back into the view.
 function syncGoOn() {
-  const node = el('goOn'), show = s.mode === 'walk' && (lockWorks || resumed) && document.pointerLockElement !== canvas && !modal.open && !padded &&
-    performance.now() - lockAsked > 600
-  if (show !== node.hidden) return
-  node.textContent = tr('Щёлкните, чтобы продолжить', 'Click to go on')
-  node.hidden = !show
+  const node = el('goOn'), show = s.mode === 'walk' && paused() && !modal.open && !padded && performance.now() - lockAsked > 600
+  const words = tr('Щёлкните, чтобы продолжить', 'Click to go on')
+  if (show && node.textContent !== words) node.textContent = words
+  if (show === node.hidden) node.hidden = !show
 }
 function lockMouse(tries = 5) {
   if (!finePointer() || document.pointerLockElement === canvas) return
@@ -2125,6 +2128,7 @@ function dock() {
         tell(offline ? 'Coordinates copied' : 'Walk link copied', 1800)
       } catch {
         el('geo').textContent = values.slice(0, 2).join(', ')
+        el('geo').className = 'spot'
         tell('Select the coordinates below to copy them.')
       }
     }
@@ -2496,9 +2500,7 @@ function primaryAction(aim) {
 function syncAim(cat) {
   syncGoOn()
   const aim = el('aim')
-  // While the cursor is free, a click only takes the mouse back.
-  const paused = lockWorks && document.pointerLockElement !== canvas
-  const free = s.mode === 'walk' && !paused && !cat && !world.cats.petting && !modal.open && !s.wave && !s.binoculars
+  const free = s.mode === 'walk' && !paused() && !cat && !world.cats.petting && !modal.open && !s.wave && !s.binoculars
   const hit = free && s.can && spray.aim()
   const ring = hit?.holds || (free && s.can && performance.now() < capShown)
   aim.toggleAttribute('data-ready', !!(free && (heldItem(s) || snow.action() || fireworkShow.target())))
@@ -2684,7 +2686,7 @@ function navigate() {
   canvas.onmousedown = (e) => {
     if (route || s.mode !== 'walk' || !finePointer()) return
     if (e.button === 2) {
-      if (lockWorks && document.pointerLockElement !== canvas) return lockMouse()
+      if (paused()) return lockMouse()
       windUp()
     } else if (e.button === 0 && tosses.charging && !lobbing) tosses.cancel()
   }
@@ -2714,7 +2716,7 @@ function navigate() {
       flight = null
       const mouse = e.pointerType === 'mouse' && finePointer()
       // The click that takes the mouse back should not also use an item.
-      if (s.mode === 'walk' && mouse && e.button === 0 && lockWorks && document.pointerLockElement !== canvas) return lockMouse()
+      if (s.mode === 'walk' && mouse && e.button === 0 && paused()) return lockMouse()
       if (e.button === 2 && document.pointerLockElement === canvas) return
       const spark = layer === canvas && s.mode === 'walk' && (s.sparkler || s.can || fishing.urgent) && e.button === 0
       if (spark) {
@@ -2869,7 +2871,7 @@ function navigate() {
   }
   el('duck').onclick = (e) => {
     if (e.detail) return
-    stay = !keys.has('touchCrouch')
+    stay = !keys.has('touchCrouch') && !s.climb && !s.hang
     keys.add('touchCrouch')
   }
   function jumpOrStand() {
@@ -2877,21 +2879,27 @@ function navigate() {
     else if (!belaying?.clings()) player.jump()
     syncJump()
   }
-  el('jump').onpointerdown = (e) => {
-    e.preventDefault()
-    if (paddling()) {
-      e.currentTarget.setPointerCapture(e.pointerId)
-      keys.add('swimFast')
-    } else if (s.hang) interact()
+  // What the button says. Only the one beside it lets go.
+  function pressJump() {
+    if (s.hang) interact()
     else if (grasp() !== 'still') {
       stay = false
       jumpOrStand()
     }
   }
+  el('jump').onpointerdown = (e) => {
+    e.preventDefault()
+    if (paddling()) {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      keys.add('swimFast')
+    } else pressJump()
+  }
   el('jump').onlostpointercapture = () => keys.delete('swimFast')
   el('jump').onclick = (e) => {
-    if (!e.detail) jumpOrStand()
+    if (!e.detail) pressJump()
   }
+  // Both are held down for a while, which is not a call for the browser's own menu.
+  el('duck').oncontextmenu = el('jump').oncontextmenu = (e) => e.preventDefault()
   el('shopDoor').onclick = interact
   el('shopDoor').oncontextmenu = e => {
     if (!nearSet()) return

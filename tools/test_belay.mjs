@@ -360,6 +360,15 @@ test('no bump, no block and no edge makes whoever holds the rope let go of it', 
     run(.5)
     assert.ok(top.pose().up === 'belay' && top.height() < 9.4, name)
   }
+  // Nor do bent knees at the edge, which usually lead down over it.
+  const low = roped()
+  low.top.s.yaw = PI
+  low.low.walk[1] = -1
+  low.run(3)
+  low.low.walk[1] = 0
+  low.top.walk = [0, -1, false, true]
+  low.run(3)
+  assert.ok(low.top.pose().up === 'belay' && !low.top.s.climb && low.low.s.tied)
   // With nobody on the rock both hands are free for a jump.
   const { top, run } = roped()
   assert.equal(top.belay.clings(), false)
