@@ -82,6 +82,9 @@ test('no bush grows in a yard, and the woods beside it are left alone', () => {
   for (const { run: r } of henYards) assert.ok(onBackyard(r.x, r.z))
   for (const { ring, chain } of watchdogs) if (ring) assert.ok(onBackyard(ring[0] + chain - .3, ring[1]) && !onBackyard(ring[0] + chain + 2, ring[1]))
   assert.ok(!onBackyard(0, 0) && !onBackyard(500, 500))
+  // A wider margin goes through every yard. The short list of the square must not have left one out.
+  for (const [x0, z0] of [...henYards.map(y => [y.x, y.z]), ...watchdogs.map(d => d.ring ?? d.door ?? [d.run.x, d.run.z])])
+    for (let u = -26.03; u <= 26; u += 1.31) for (let v = -26.03; v <= 26; v += 1.31) assert.equal(onBackyard(x0 + u, z0 + v, 3), onBackyard(x0 + u, z0 + v, 3 + 1e-9))
 })
 
 test('friends see the same hens in the same places', () => {

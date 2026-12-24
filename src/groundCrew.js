@@ -12,10 +12,11 @@ export function groundWorker(hire = newWorker) {
 
 // Have the ground and the open rock shaped in the background. Each function
 // gives one part once it is needed, and shapes it on the page if there is no
-// worker, if it fails, or if it stays quiet.
+// worker, if it fails, or if it stays quiet. `plan` gives the plan of the streams, which
+// the page may still be working out.
 export function groundCrew({ lakes, streams, waterways, infill, crags }, roads, heights, plan, hire = newWorker) {
   const arrived = {}, parts = {}
-  for (const name of ['banks', 'high', 'heath', 'tiles']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
+  for (const name of ['banks', 'shore', 'high', 'heath', 'tiles']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
   const stop = () => { for (const name in arrived) arrived[name](null) }
   let worker
   if (!hire || typeof Worker === 'undefined') stop()
@@ -34,11 +35,12 @@ export function groundCrew({ lakes, streams, waterways, infill, crags }, roads, 
   return {
     // Without these shapes each rock works out its own.
     banks: limit => get('banks', () => [], limit),
+    shore: limit => get('shore', () => [], limit),
     high: limit => get('high', () => [], limit),
     heath: (here, limit) => get('heath', here, limit),
     // The last part, so the worker can go.
     async now(limit = 10000) {
-      const tiles = await get('tiles', () => groundTiles(heights, plan, infill), limit)
+      const tiles = await get('tiles', () => groundTiles(heights, plan(), infill), limit)
       worker?.terminate()
       return tiles
     },

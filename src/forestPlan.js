@@ -59,12 +59,13 @@ export const pitOutline = [
   ruinsPoint(pit.left, -pit.halfDepth), ruinsPoint(pit.right, -pit.halfDepth),
   ruinsPoint(pit.right, pit.halfDepth), ruinsPoint(pit.left, pit.halfDepth),
 ]
+// Square ends leave the entire opening clear for walking.
+const walls = courses.map(([x, z, a, b, w]) => ({ x, z, a, b, wide: x === a ? w / 2 : 0, deep: z === b ? w / 2 : 0 }))
 export function wallDistance(u, v) {
   let d = Infinity
-  for (const [x, z, a, b, w] of courses) {
-    // Square ends leave the entire opening clear for walking.
-    const dx = Math.max(x - u, u - a) - (x === a ? w / 2 : 0)
-    const dz = Math.max(z - v, v - b) - (z === b ? w / 2 : 0)
+  for (const { x, z, a, b, wide, deep } of walls) {
+    const dx = Math.max(x - u, u - a) - wide
+    const dz = Math.max(z - v, v - b) - deep
     if (dx >= d || dz >= d) continue
     d = dx > 0 && dz > 0 ? Math.min(d, Math.sqrt(dx * dx + dz * dz)) : Math.max(dx, dz)
   }

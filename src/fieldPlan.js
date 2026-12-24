@@ -12,22 +12,27 @@ const reach = 2800, cell = 4, across = 2 * reach / cell
 // What the map says of every four metres. Where areas overlap, the higher kind counts.
 export function landCover(areas) {
   const cover = new Uint8Array(across * across)
+  // Where the edge of an area crosses each row, going round it once.
+  const rows = Array.from({ length: across }, () => [])
   for (const [kind, ring] of areas) {
-    let north = Infinity, south = -Infinity
-    for (const [, z] of ring) {
-      north = min(north, z)
-      south = max(south, z)
+    let first = across, last = -1
+    for (let n = 0; n < ring.length; n++) {
+      const [a, b] = ring[n], [c, d] = ring[(n || ring.length) - 1]
+      for (let j = max(0, floor((min(b, d) + reach) / cell - .5)); j < across; j++) {
+        const z = (j + .5) * cell - reach
+        if (z >= b && z >= d) break
+        if (b > z === d > z) continue
+        rows[j].push(a + (z - b) * (c - a) / (d - b))
+        first = min(first, j)
+        last = max(last, j)
+      }
     }
-    for (let j = max(0, ceil((north + reach) / cell - .5)); j < min(across, (south + reach) / cell - .5); j++) {
-      const z = (j + .5) * cell - reach, cuts = []
-      ring.forEach(([a, b], i) => {
-        const [c, d] = ring[(i || ring.length) - 1]
-        if (b > z !== d > z) cuts.push(a + (z - b) * (c - a) / (d - b))
-      })
-      cuts.sort((a, b) => a - b)
+    for (let j = first; j <= last; j++) {
+      const cuts = rows[j].sort((a, b) => a - b)
       for (let k = 0; k + 1 < cuts.length; k += 2)
         for (let i = max(0, ceil((cuts[k] + reach) / cell - .5)); i < min(across, (cuts[k + 1] + reach) / cell - .5); i++)
           cover[j * across + i] = max(cover[j * across + i], kind)
+      cuts.length = 0
     }
   }
   return (x, z) => {

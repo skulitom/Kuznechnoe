@@ -24,6 +24,13 @@ test('the map says what grows where, and the higher kind wins', () => {
   const real = landCover(town.areas), met = new Set()
   for (let x = -2500; x < 2500; x += 40) for (let z = -2500; z < 2500; z += 40) met.add(real(x, z))
   assert.ok(met.has(8) && met.has(1) && met.size > 6)
+  // The same as asking every area about one square after another.
+  const inside = (ring, x, z) => ring.reduce((within, [a, b], i) => {
+    const [c, d] = ring[(i || ring.length) - 1]
+    return b > z !== d > z && x < a + (z - b) * (c - a) / (d - b) ? !within : within
+  }, false)
+  for (let x = -2798; x < 2800; x += 52) for (let z = -2798; z < 2800; z += 52)
+    assert.equal(real(x, z), town.areas.reduce((most, [kind, ring]) => kind > most && inside(ring, x, z) ? kind : most, 0), x + ' ' + z)
 })
 
 test('it knows how far the next house is', () => {

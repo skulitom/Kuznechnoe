@@ -3,7 +3,8 @@ import * as T from 'three'
 // Three normally compiles a second program for each material when rendering
 // the same landscape into the linear lake reflection. Keep both passes linear
 // and apply the usual sRGB transfer only on the way to the display.
-export function sceneOutput(renderer, prepareLate) {
+// `variant` gives the part of the key that can change while the material is in use.
+export function sceneOutput(renderer, prepareLate, variant = () => '') {
   renderer.outputColorSpace = T.LinearSRGBColorSpace
   const screen = { value: true }
   const prepared = new WeakSet()
@@ -19,7 +20,7 @@ export function sceneOutput(renderer, prepareLate) {
     if (material.transparent && !material.userData.late && material.side === T.DoubleSide && (!material.depthWrite || material.alphaTest)) material.forceSinglePass = true
     const before = material.onBeforeCompile
     const key = material.customProgramCacheKey()
-    material.customProgramCacheKey = () => key + '-scene-output'
+    material.customProgramCacheKey = () => key + '-scene-output' + variant(material)
     material.onBeforeCompile = function (shader, renderer) {
       before.call(this, shader, renderer)
       shader.uniforms.toScreen = screen

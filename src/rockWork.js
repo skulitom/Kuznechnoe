@@ -30,8 +30,8 @@ export function shoreGround(H, lakes) {
   const shore = okunovka(lakes) && ratnoyeEdge(lakes, H, () => {})
   return (x, z) => { const y = H(x, z); return shore?.sample(x, z, y)?.y ?? y }
 }
-export const bankShapes = (H, lakes, bank = shoreGround(H, lakes)) =>
-  [...[hillRock, schoolSite].map(site => outcropShape(site, H)), ...shoreSites(H, lakes).map(site => outcropShape(site, bank))]
+export const bankShapes = H => [hillRock, schoolSite].map(site => outcropShape(site, H))
+export const shoreShapes = (H, lakes, bank = shoreGround(H, lakes)) => shoreSites(H, lakes).map(site => outcropShape(site, bank))
 // Each wood starts its own row of random numbers.
 export const openHeath = H => [[hollowHeath], [hikeHeath], lakeHeath].flatMap(sites => heath(sites, null, H))
 export const rockBuffers = shapes => shapes.flatMap(outcropBuffers)
@@ -46,10 +46,10 @@ export const cliffTop = (crags, H) => {
 export const highShapes = (H, top) => highSites(H).map(site => outcropShape(site, top))
 
 // All heath in the order of the page, on the rocks as well.
-export function wholeHeath(H, top, banks, high, lakes, bank = shoreGround(H, lakes)) {
+export function wholeHeath(H, top, banks, low, high, lakes, bank = shoreGround(H, lakes)) {
   const sites = highSites(H), [brow, ...lovers] = sites.map((site, i) => outcropLevel(site, high[i]))
   const [hill, school] = [hillRock, schoolSite].map((site, i) => outcropLevel(site, banks[i]))
-  const shore = shoreSites(H, lakes), ledges = shore.map((site, i) => outcropLevel(site, banks[i + 2]))
+  const shore = shoreSites(H, lakes), ledges = shore.map((site, i) => outcropLevel(site, low[i]))
   return Float64Array.from([
     ...heath([hillRock, schoolSite], (x, z, base) => (z < schoolSide ? school : hill)(x, z, base), H),
     ...heath([browSite], brow, top), ...openHeath(H),

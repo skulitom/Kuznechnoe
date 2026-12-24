@@ -2,6 +2,7 @@ import * as T from 'three'
 import { minerals, weathering, bumped, rockOrder } from './granite.js'
 import { cellKey, cullByBox } from './spatialBatches.js'
 import { capDepth } from './cragPlan.js'
+import { indexedNormals } from './meshNormals.js'
 
 // One block between joints, open at the back. The outer ring of the front is the
 // chipped arris. The shader sets its width in metres and pushes the face out, so the
@@ -247,7 +248,7 @@ export function cragMeshes(scene, plan, season, assets) {
     cap.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
     cap.setAttribute('look', new T.Float32BufferAttribute(shade, 2))
     cap.setIndex(index)
-    cap.computeVertexNormals()
+    indexedNormals(cap)
     const top = new T.Mesh(cap, brow), full = cap.index
     const light = new T.BufferAttribute(new full.array.constructor(sparse), 1)
     cap.computeBoundingSphere()

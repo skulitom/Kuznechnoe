@@ -39,7 +39,7 @@ export function sculpture(rest, unit) {
   const parts = []
   // `held` tells how firmly a corner stays with the first of the bones.
   function add(position, colour, index, bones, soft = 1, held = () => 0) {
-    const count = position.length / 3, g = new T.BufferGeometry(), skinIndex = new Uint8Array(4 * count), skinWeight = new Float32Array(4 * count), rgb = new Float32Array(3 * count)
+    const count = position.length / 3, g = new T.BufferGeometry(), skinIndex = new Float32Array(4 * count), skinWeight = new Float32Array(4 * count), rgb = new Float32Array(3 * count)
     const ids = [bones].flat().map(name => boneOf[name])
     for (let i = 0; i < count; i++) {
       const p = [position[3 * i], position[3 * i + 1], position[3 * i + 2]]

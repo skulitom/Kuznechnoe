@@ -153,6 +153,22 @@ test('painting workers share the sheets and hand over finished pictures', async 
   assert.equal(work.order(new T.Texture(), ['late'], () => 0), false, 'the page paints whatever comes later')
 })
 
+test('the next sheet goes to the worker with the least to do', async () => {
+  const { work, workers } = shop(), order = name => work.order(new T.Texture(), [name], () => 0), has = i => workers[i].sent.map(m => m[1]).join('')
+  const dry = (i, n) => workers[i].onmessage({ data: [workers[i].sent[n][0], { close() {} }] })
+  order('a')
+  order('b')
+  // The first one is slow.
+  dry(1, 0)
+  order('c')
+  dry(1, 1)
+  order('d')
+  order('e')
+  assert.deepEqual([has(0), has(1)], ['ae', 'bcd'])
+  for (const [i, n] of [[0, 0], [0, 1], [1, 2]]) dry(i, n)
+  await work.done()
+})
+
 test('finished sheets are handed on once, a few at a time, and never painted again', async () => {
   const { work, workers } = shop({ hands: 1 }), painted = []
   const maps = [1000, 3000, 500, 400].map((width, i) => {

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { distantDetail } from './cellMeshes.js'
+import { indexedNormals } from './meshNormals.js'
 import {
   centre,
   level,
@@ -33,7 +34,7 @@ function figure(bytes) {
       true,
     ),
   )
-  geo.computeVertexNormals()
+  indexedNormals(geo)
   return geo
 }
 

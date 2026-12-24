@@ -163,6 +163,63 @@ export function lightsOf(scene) {
   return Object.assign(Object.create(scene), { traverseVisible: see => lights.forEach(see) })
 }
 
+// A material takes another program for copies, for coloured copies and for some shapes.
+export function programKind(object) {
+  const a = object.geometry?.attributes ?? {}
+  return [object.isInstancedMesh, !!object.instanceColor, object.isSkinnedMesh, a.color?.itemSize, !!a.normal, !!a.tangent, !!a.uv1].join()
+}
+
+// Some materials take other programs from now on. Make those while the walk goes on with the
+// old ones, only a few at a time, so that the browser keeps some room for itself. Once the
+// last one is there, change over, again a little in each frame.
+export async function changePrograms(renderer, scene, camera, wanted, frame = () => new Promise(requestAnimationFrame), now = () => performance.now(), most = Math.max(2, Math.min(8, navigator.hardwareConcurrency / 2))) {
+  const { programs } = renderer.info, known = new Set(programs), kinds = new Map(), models = [], lit = lightsOf(scene)
+  scene.traverse(object => {
+    if (!object.geometry) return
+    for (const material of [object.material].flat()) {
+      if (!material || !wanted(material)) continue
+      const kind = programKind(object), seen = kinds.get(material) ?? []
+      if (seen.includes(kind)) continue
+      kinds.set(material, [...seen, kind])
+      // Three keeps the program with the material, so ask for the new one with a stand-in.
+      models.push(Object.create(object, { material: { value: Object.create(material) } }))
+    }
+  })
+  const asked = []
+  let began = now()
+  async function rest() {
+    if (now() - began < 2) return
+    await frame()
+    began = now()
+  }
+  async function finish(count) {
+    while (asked.length > count) {
+      if (!asked[0].isReady()) {
+        await frame()
+        began = now()
+        continue
+      }
+      look(asked.shift())
+      await rest()
+    }
+  }
+  for (const model of models) {
+    await finish(most - 1)
+    renderer.compile(alone(model), camera, lit)
+    for (const program of programs) if (!known.has(program)) {
+      known.add(program)
+      asked.push(program)
+    }
+    await rest()
+  }
+  await finish(0)
+  let count = 0
+  for (const material of kinds.keys()) {
+    material.needsUpdate = true
+    if (++count % 6 === 0) await frame()
+  }
+}
+
 // Everything with a shape in these objects, except what is in `known`, which then holds it too.
 export function surfacesOf(roots, known = new Set()) {
   const found = []

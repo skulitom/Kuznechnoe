@@ -19,6 +19,7 @@ import { yardRoofs } from '../src/yardRoofs.js'
 import { indexedNormals } from '../src/meshNormals.js'
 import { sceneOutput } from '../src/sceneOutput.js'
 import { atmosphere, outdoorMaterials, skyUpdates } from '../src/atmosphere.js'
+import { animalGeometry } from '../src/animalModel.js'
 import { apartment } from '../src/apartment.js'
 import { batch } from '../src/shopBatch.js'
 import { waterVisibility, reuseReflection } from '../src/waterVisibility.js'
@@ -31,7 +32,7 @@ import { treeShape } from '../src/treeDetail.js'
 import { cellOf, forms, frameOf, sheetSize, treeViews, viewsOf } from '../src/treeViews.js'
 import { woodland } from '../src/undergrowth.js'
 import { paintLater } from '../src/latePaint.js'
-import { drawLater, drawPart, laterShape, nearestFirst, portions, prepareFacades, surfacesOf } from '../src/warmUp.js'
+import { changePrograms, drawLater, drawPart, laterShape, nearestFirst, portions, prepareFacades, surfacesOf } from '../src/warmUp.js'
 
 test('batched timber keeps tapered branches, bark seams and outward faces', () => {
   const scene = new T.Scene()
@@ -1354,6 +1355,71 @@ test('the flat keeps its own lighting when a shop has already loaded', () => {
   assert.ok(shaders.length)
   update({ season: 0, timeOfDay: 'daytime' })
   for (const shader of shaders) assert.equal(shader.uniforms.flatDay.value, 1)
+})
+
+test('the mist joins the programs only when a night with mist comes', () => {
+  const scene = new T.Scene(), stone = new T.MeshLambertMaterial(), seat = new T.MeshLambertMaterial()
+  seat.userData.cabin = true
+  scene.add(new T.Mesh(new T.BoxGeometry(), stone), new T.Mesh(new T.BoxGeometry(), seat))
+  const materials = outdoorMaterials(atmosphere(), false)
+  for (const material of [stone, seat]) materials.prepare(material)
+  sceneOutput({}, materials.prepare, materials.variant).attach(scene)
+  const program = material => {
+    const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+    material.onBeforeCompile(shader, {})
+    return shader.vertexShader + shader.fragmentShader
+  }
+  const [stoneKey, seatKey] = [stone, seat].map(m => m.customProgramCacheKey())
+  assert.match(program(stone), /daylight/)
+  assert.doesNotMatch(program(stone), /mist/i)
+  assert.ok(materials.addMist())
+  assert.match(program(stone), /if\(mist\.x > 0\.\)/)
+  assert.notEqual(stone.customProgramCacheKey(), stoneKey)
+  assert.equal(seat.customProgramCacheKey(), seatKey, 'no mist inside the train')
+  assert.ok(!materials.addMist(), 'once is enough')
+  // Whoever begins on such a night has the same programs from the start.
+  const later = new T.MeshLambertMaterial(), other = new T.Scene(), night = outdoorMaterials(atmosphere())
+  other.add(new T.Mesh(new T.BoxGeometry(), later))
+  night.prepare(later)
+  sceneOutput({}, night.prepare, night.variant).attach(other)
+  assert.equal(program(later), program(stone))
+})
+
+test('other programs are made beside the walk, a few at a time, and change over together', async () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), shape = new T.BoxGeometry()
+  const materials = Array.from({ length: 9 }, () => new T.MeshLambertMaterial()), alone = new T.MeshLambertMaterial()
+  for (const material of materials) scene.add(new T.Mesh(shape, material), new T.Mesh(shape, material))
+  // Copies of a shape take a program of their own.
+  scene.add(new T.InstancedMesh(shape, materials[0], 3), new T.Mesh(shape, alone), new T.DirectionalLight())
+  const before = materials.map(m => m.version), asked = []
+  let frame = 0, open = 0, most = 0
+  const renderer = { info: { programs: [] }, compile(root, eye, lit) {
+    let lights = 0
+    lit.traverseVisible(() => lights++)
+    assert.deepEqual([eye, lights], [camera, 1])
+    root.traverse(({ material, isInstancedMesh }) => {
+      assert.ok(!materials.includes(material), 'three would take the old program away from the real one')
+      asked.push([materials.indexOf(Object.getPrototypeOf(material)), !!isInstancedMesh])
+      const ready = frame + 3 + asked.length % 4
+      let done = false
+      most = Math.max(most, ++open)
+      this.info.programs.push({ isReady: () => { if (frame >= ready && !done) { done = true; open-- } return done }, getUniforms() { assert.ok(done) }, getAttributes() {} })
+    })
+  } }
+  await changePrograms(renderer, scene, camera, m => materials.includes(m), async () => {
+    frame++
+    if (open || asked.length < 10) assert.deepEqual(materials.map(m => m.version), before, 'the old ones draw until the last is ready')
+  }, () => frame * 16, 3)
+  assert.equal(asked.length, 10)
+  assert.equal(new Set(asked.map(String)).size, 10)
+  assert.ok(most === 3 && open === 0)
+  assert.ok(materials.every((m, i) => m.version === before[i] + 1) && alone.version === 0)
+})
+
+test('no shape brings whole numbers, for which Windows would make its program a second time', () => {
+  const geometry = animalGeometry('hedgehog')
+  for (const { array } of Object.values(geometry.attributes)) assert.ok(array instanceof Float32Array)
+  assert.match(readFileSync('src/landscape.js', 'utf8'), /'treeLimit', new T\.InstancedBufferAttribute\(Float32Array\.from\(/)
 })
 
 test('splitting a town-wide surface keeps every face, its order and its buffers', () => {

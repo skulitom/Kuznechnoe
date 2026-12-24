@@ -127,7 +127,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary } from './assets.js'
 import { pictures } from './pictures.js'
-import { alone as only, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programsReady, surfacesOf } from './warmUp.js'
+import { alone as only, changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programKind, programsReady, surfacesOf } from './warmUp.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
@@ -186,7 +186,8 @@ function compileShadows(renderer, scene, sun, ambient, seen) {
 
 slimText(T.ShaderChunk)
 
-export async function createWorld(canvas, townData, progress) {
+// `misty` says whether the visit begins with mist on the ground.
+export async function createWorld(canvas, townData, progress, misty = false) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   // Reading the error logs of two hundred programs back from the graphics card holds up the
   // first frame. The site test asks for them, so a broken shader still fails before release.
@@ -304,8 +305,9 @@ export async function createWorld(canvas, townData, progress) {
   yardGrade(raw, H, roads)
   fitPonds(raw, data.lakes, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
+  // Let the worker begin at once, because the page needs the first rocks soon.
+  const ground = groundCrew(data, paved, raw, () => streams, digger && (() => digger))
   const streams = channels(data, H, roads)
-  const ground = groundCrew(data, paved, raw, streams, digger && (() => digger))
   await breathe()
   const tracks = trackTexture(painting)
   assets.grits = gritTexture(painting, small || software ? 512 : 1024)
@@ -337,15 +339,15 @@ export async function createWorld(canvas, townData, progress) {
   await rest()
   const levels = waterLevels(data.lakes)
   const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight, camera, climate.fires, climate.mist)
-  const materials = outdoorMaterials(climate)
-  const output = sceneOutput(renderer, materials.prepare)
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
-  // A material takes another program for copies, for coloured copies and for some shapes.
+  // A browser that makes programs only one after another gets the mist at once. Later on
+  // the walk would stop for each of them.
+  const materials = outdoorMaterials(climate, misty || !parallel)
+  const output = sceneOutput(renderer, materials.prepare, materials.variant)
   function list(object) {
     if (!object.material) return
     if (object !== dome) materials.prepare(object.material)
-    const a = object.geometry?.attributes ?? {}
-    const kind = [object.isInstancedMesh, !!object.instanceColor, object.isSkinnedMesh, a.color?.itemSize, !!a.normal, !!a.tangent, !!a.uv1].join()
+    const kind = programKind(object)
     let fresh = false
     for (const material of [object.material].flat()) {
       output.prepare(material)
@@ -415,7 +417,7 @@ export async function createWorld(canvas, townData, progress) {
   const [browShape, ...loversShapes] = await ground.high()
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets, browShape)
   const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants, loversShapes)
-  const lakeRock = shoreRock(scene, { lakes: data.lakes, H: streams.shoreHeight, raw: H, season, overcast, assets, plants, shapes: banked.slice(2) })
+  const lakeRock = shoreRock(scene, { lakes: data.lakes, H: streams.shoreHeight, raw: H, season, overcast, assets, plants, shapes: await ground.shore() })
   const cragLevel = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground))))
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
     ...pondBlocks(data.lakes, (x, z, gap) => roads.blocked(x, z, null, gap)),
@@ -778,7 +780,11 @@ export async function createWorld(canvas, townData, progress) {
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw))
   drawNear(renderer, limitRidges.land)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
-  const gatherMist = mistOver(climate, () => inSlices(layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) })))
+  const gatherMist = mistOver(climate, async () => {
+    const land = inSlices(layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) }))
+    if (materials.addMist()) await changePrograms(renderer, scene, camera, material => !!materials.variant(material))
+    return land
+  })
   const view = new T.Vector3(),
     projected = new T.Vector3()
   const raycaster = new T.Raycaster()
@@ -1049,11 +1055,13 @@ export async function createWorld(canvas, townData, progress) {
   await townImages.ready()
   await landscape.ready()
   await images.upload(renderer)
-  await painting?.done()
+  // The last sheets may dry while the page gets ready for the first picture.
+  const dry = painting?.done()
   // The page has things of its own to do while the last programs compile. It
   // waits for them right before the first picture.
   async function ready() {
     if (parallel) await programsReady(renderer.info.programs)
+    await dry
     if (small) return
     // A mirror would draw the lake shore once more.
     const known = new Set(lake.mirrors)

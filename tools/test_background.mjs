@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { breathe } from '../src/frameBudget.js'
 import { groundCrew } from '../src/groundCrew.js'
 import { outcropSurface } from '../src/outcropShape.js'
-import { bankShapes, cliffTop, cragFaces, highShapes, highSites, openHeath, rockBuffers, schoolSide, wholeHeath } from '../src/rockWork.js'
+import { bankShapes, cliffTop, cragFaces, highShapes, highSites, openHeath, rockBuffers, schoolSide, shoreShapes, wholeHeath } from '../src/rockWork.js'
 import { hillRock } from '../src/lookout.js'
 import { schoolSite } from '../src/schoolLedges.js'
 import { ruinsZone } from '../src/forestPlan.js'
@@ -226,7 +226,7 @@ test('the page shapes the ground itself when no worker answers', async t => {
   const own = groundTiles(small, plain, town.infill)
   const crew = act => {
     const worker = { postMessage(message) { this.sent = message; act?.(this) }, terminate() { this.gone = true } }
-    return { worker, work: groundCrew(data, ['road'], small, plain, () => worker) }
+    return { worker, work: groundCrew(data, ['road'], small, () => plain, () => worker) }
   }
   const good = crew(worker => queueMicrotask(() => worker.onmessage({ data: ['tiles', 'tiles'] })))
   assert.equal(await good.work.now(), 'tiles')
@@ -238,37 +238,39 @@ test('the page shapes the ground itself when no worker answers', async t => {
   const silent = crew()
   assert.deepEqual(await silent.work.now(5), own)
   assert.ok(broken.worker.gone && silent.worker.gone)
-  assert.deepEqual(await groundCrew(data, [], small, plain, () => { throw new Error('not allowed') }).now(), own)
-  assert.deepEqual(await groundCrew(data, [], small, plain, null).now(), own)
+  assert.deepEqual(await groundCrew(data, [], small, () => plain, () => { throw new Error('not allowed') }).now(), own)
+  assert.deepEqual(await groundCrew(data, [], small, () => plain, null).now(), own)
 })
 
 test('open rock and heath are the same from the worker and from the page', async () => {
   globalThis.Worker ??= class {}
   const { lakes } = town, data = { lakes, streams: [], waterways: [], infill: town.infill, crags: town.crags }, H = sampler(heights)
   // What the worker does, one part after the other.
-  const banks = bankShapes(H, lakes), top = cliffTop(town.crags, H), high = highShapes(H, top), whole = wholeHeath(H, top, banks, high, lakes)
-  assert.ok([...banks, ...high].every(({ index, position }) => index.length > 3000 && index.every(k => k < position.length / 3)))
+  const banks = bankShapes(H), low = shoreShapes(H, lakes), top = cliffTop(town.crags, H), high = highShapes(H, top), whole = wholeHeath(H, top, banks, low, high, lakes)
+  assert.ok([...banks, ...low, ...high].every(({ index, position }) => index.length > 3000 && index.every(k => k < position.length / 3)))
   let worker
-  const crew = groundCrew(data, [], heights, plan, () => worker = { postMessage(message) { this.sent = message }, terminate() {} })
+  const crew = groundCrew(data, [], heights, () => plan, () => worker = { postMessage(message) { this.sent = message }, terminate() {} })
   assert.equal(worker.sent[0].crags, town.crags)
   // The page can use each part as soon as it is here.
   const sent = structuredClone(banks), moved = structuredClone(sent, { transfer: rockBuffers(sent) })
   assert.equal(sent[0].height.length, 0)
   worker.onmessage({ data: ['banks', moved] })
   assert.equal(await crew.banks(), moved)
+  worker.onmessage({ data: ['shore', low] })
+  assert.equal(await crew.shore(), low)
   assert.deepEqual(await crew.high(5), [], 'late, so the page makes them')
   assert.equal(await crew.heath(() => 'own', 5), 'own')
   worker.onmessage({ data: ['heath', whole] })
   assert.equal(await crew.heath(() => 'own'), whole)
   for (const hire of [null, () => { throw new Error('not allowed') }]) {
-    const nobody = groundCrew(data, [], heights, plan, hire)
-    assert.deepEqual([await nobody.banks(), await nobody.high(), await nobody.heath(() => 'own')], [[], [], 'own'])
+    const nobody = groundCrew(data, [], heights, () => plan, hire)
+    assert.deepEqual([await nobody.banks(), await nobody.shore(), await nobody.high(), await nobody.heath(() => 'own')], [[], [], [], 'own'])
   }
   // The page itself takes the cliffs from the plan with the fallen blocks, which lie beside them.
   const crags = cragPlan(cragFaces(town.crags, H), H, roadIndex(town.roads).blocked)
   const cliff = (x, z) => crags.level(x, z, H(x, z))
   const shore = shoreSites(H, lakes), { shoreHeight } = plan
-  const pairs = [[hillRock, H, moved[0]], [schoolSite, H, moved[1]], ...shore.map((site, i) => [site, shoreHeight, moved[i + 2]]), ...highSites(H).map((site, i) => [site, cliff, high[i]])]
+  const pairs = [[hillRock, H, moved[0]], [schoolSite, H, moved[1]], ...shore.map((site, i) => [site, shoreHeight, low[i]]), ...highSites(H).map((site, i) => [site, cliff, high[i]])]
   const levels = pairs.map(([site, ground, shape]) => {
     const there = outcropSurface(site, ground, shape), here = outcropSurface(site, ground)
     assert.deepEqual(there.geo.attributes, here.geo.attributes)
@@ -280,14 +282,14 @@ test('open rock and heath are the same from the worker and from the page', async
     }
     return here.level
   })
-  const [hill, school, ledges, low, brow, ...lovers] = levels
+  const [hill, school, ledges, lowest, brow, ...lovers] = levels
   // On the page `ridges` tells the two banks apart in this way, and the hill lies away from its other parts.
   assert.match(read('../src/ridges.js').toString(), /if \(z < schoolSide\) return schoolLevel\(x, z, base\)\s+if \(ruinsZone\(x, z\)\) .*\s+if \(z < -7\) return hillLevel/)
   assert.ok(hillRock.box[1] > schoolSide && hillRock.box[3] < -7.8 && !ruinsZone(1087, -34) && schoolSite.box[3] < -460)
   const own = [
     ...heath([hillRock, schoolSite], (x, z, y) => (z < schoolSide ? school : hill)(x, z, y), H), ...heath([browSite], brow, cliff),
     ...openHeath(H), ...heath(loversSites(H), (x, z, y) => lovers.reduce((up, level) => level(x, z, up), y), cliff),
-    ...heath(shore, (x, z, y) => low(x, z, ledges(x, z, y)), shoreHeight),
+    ...heath(shore, (x, z, y) => lowest(x, z, ledges(x, z, y)), shoreHeight),
   ]
   assert.ok(own.length > 50000 && own.length % 5 === 0 && own.every(Number.isFinite))
   assert.deepEqual([...whole], own)

@@ -1434,7 +1434,8 @@ export function forest(
   geom.setAttribute('species', new T.InstancedBufferAttribute(new Float32Array(colour), 4))
   const range = small ? 76 : 112
   const limits = treeLimits(geom.attributes, forestCount, planted, range, near)
-  geom.setAttribute('treeLimit', new T.InstancedBufferAttribute(limits, 1))
+  // Windows makes the program a second time at the first drawing if a shape brings whole numbers.
+  geom.setAttribute('treeLimit', new T.InstancedBufferAttribute(Float32Array.from(limits), 1))
 
   // In late autumn the poplars lose their leaves before some of the
   // smaller garden trees. Use the same silhouettes in the shadow pass.

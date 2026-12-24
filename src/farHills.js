@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { indexedNormals } from './meshNormals.js'
 
 // The land beyond the edge of the map, from the grid of real heights that
 // tools/far_hills.py bakes: low wooded hills to the west, the bays of Ladoga to the
@@ -121,7 +122,7 @@ export function farHills(scene, heights, bytes, season) {
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geo.setAttribute('look', new T.Float32BufferAttribute(looks, 3))
   geo.setIndex(triangles)
-  geo.computeVertexNormals()
+  indexedNormals(geo)
   const mesh = new T.Mesh(geo, material)
   mesh.frustumCulled = false
   scene.add(mesh)

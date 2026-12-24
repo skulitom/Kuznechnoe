@@ -39,13 +39,14 @@ function branchGeometry(branches, count) {
   const indices = new Index(3 * (count - 2 * branches.length))
   const up = new T.Vector3(0, 1, 0), axis = new T.Vector3(), radial = new T.Vector3()
   const rotation = new T.Quaternion(), normal = new T.Vector3(), colour = new T.Color()
-  let i = 0, j = 0
+  let i = 0, j = 0, last
   for (const { a, b, r, t, k, sides } of branches) {
     axis.subVectors(b, a)
     const length = axis.length()
     rotation.setFromUnitVectors(up, axis.normalize())
-    colour.set(k)
-    const ring = circle(sides)
+    // Twigs of one tree come one after another and share a colour.
+    if (k !== last) colour.set(last = k)
+    const { r: red, g: green, b: blue } = colour, ring = circle(sides)
     for (let s = 0; s <= sides; s++) {
       const [u, sine, cosine] = ring[s]
       radial.set(sine, 0, cosine).applyQuaternion(rotation)
@@ -55,8 +56,12 @@ function branchGeometry(branches, count) {
         positions[i * 3] = p.x + radius * radial.x
         positions[i * 3 + 1] = p.y + radius * radial.y
         positions[i * 3 + 2] = p.z + radius * radial.z
-        normal.toArray(normals, i * 3)
-        colour.toArray(colours, i * 3)
+        normals[i * 3] = normal.x
+        normals[i * 3 + 1] = normal.y
+        normals[i * 3 + 2] = normal.z
+        colours[i * 3] = red
+        colours[i * 3 + 1] = green
+        colours[i * 3 + 2] = blue
         uv[i * 2] = u * Math.max(.35, 5 * r)
         uv[i * 2 + 1] = end ? 0 : length * .42
       }

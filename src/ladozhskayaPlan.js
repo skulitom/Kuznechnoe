@@ -89,18 +89,21 @@ export const gravelPads = [
 export const drives = [
   { line: [[1238, -388], [1242.5, -384], [1246.4, -376], [1249.5, -366.4], [1252, -359]], width: 3.2 },
 ]
-const inside = (ring, x, z, margin) => {
+// The sides of each piece, measured once, since the grass asks for every blade.
+const pads = [...asphaltPads, ...gravelPads].map(ring => {
   // The pieces go round either way, so the first side decides which way is in.
   let way = 0
-  for (let i = 0; i < ring.length; i++) {
-    const [a, b] = ring[i], [c, d] = ring[(i + 1) % ring.length], e = ring[(i + 2) % ring.length]
-    const nx = b - d, nz = c - a, size = hypot(nx, nz)
+  return ring.map(([a, b], i) => {
+    const [c, d] = ring[(i + 1) % ring.length], e = ring[(i + 2) % ring.length]
+    const nx = b - d, nz = c - a
     way ||= Math.sign(nx * (e[0] - a) + nz * (e[1] - b))
-    if (way * (nx * (x - a) + nz * (z - b)) / size < -margin) return false
-  }
+    return { a, b, nx, nz, size: hypot(nx, nz), way }
+  })
+})
+const inside = (sides, x, z, margin) => {
+  for (const { a, b, nx, nz, size, way } of sides) if (way * (nx * (x - a) + nz * (z - b)) / size < -margin) return false
   return true
 }
-const pads = [...asphaltPads, ...gravelPads]
 const lines = [...drives.map(({ line, width }) => ({ ...streetLine(line), half: width / 2 })), { along, length: laneLength, half: laneWidth / 2 + 1 }]
 // Asphalt, gravel, floors and doorways: nothing grows here. `room` is kept free round it.
 export function onLadozhskayaFloor(x, z, room = 0) {

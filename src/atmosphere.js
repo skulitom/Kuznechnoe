@@ -205,8 +205,12 @@ const beam = loose => `
 // Grade the outdoor materials in linear space. The landscape uses a mix
 // of custom shaders, unlit sprites and lit meshes. Apply the same optical
 // depth to all three before conversion to the screen colour space.
-export function outdoorMaterials(uniforms) {
+// The mist on the ground makes every program a quarter longer, and it only ever comes on a
+// light summer night. Without `misty` the programs have none, until `addMist` is called.
+export function outdoorMaterials(uniforms, misty = true) {
   const seen = new Set()
+  // The part of a program's key that can change while its material is in use.
+  const variant = mat => misty && seen.has(mat) && !mat.userData.cabin ? '-mist' : ''
   function prepare(material) {
     for (const mat of [material].flat()) {
       if (seen.has(mat)) continue
@@ -243,14 +247,14 @@ export function outdoorMaterials(uniforms) {
           shader.vertexShader.replace('#include <begin_vertex>',
             `#include <begin_vertex>\nvRoom=${photo ? 'room' : 'vec3(0.,0.,room)'};`)
         // The ground has no room for another map in its pixels, so its corners look the mist up.
-        if (terrain) shader.vertexShader = 'uniform sampler2D mistLand; uniform vec4 mist; varying vec4 vMist;\n' +
+        if (terrain && misty) shader.vertexShader = 'uniform sampler2D mistLand; uniform vec4 mist; varying vec4 vMist;\n' +
           shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
             vMist=vec4(0.);
             if(mist.x>0.){
               vec2 end=(modelMatrix*vec4(position,1.)).xz;
               vMist=vec4(texture2D(mistLand,(cameraPosition.xz+end)*.5/${2 * mistReach}.+.5).rg,texture2D(mistLand,end/${2 * mistReach}.+.5).rg);
             }`)
-        shader.fragmentShader = (windows ? 'varying vec3 vRoom;\n' : '') + mistGLSL + (terrain ? 'varying vec4 vMist;\n' : 'uniform sampler2D mistLand;\n') +
+        shader.fragmentShader = (windows ? 'varying vec3 vRoom;\n' : '') + (misty ? mistGLSL + (terrain ? 'varying vec4 vMist;\n' : 'uniform sampler2D mistLand;\n') : '') +
           (attribute ? 'varying float vLamp;\n' : '') +
           (mapped ? 'uniform sampler2D streetMap; uniform vec4 streetBox;\n' : '') +
           'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' +
@@ -316,13 +320,13 @@ export function outdoorMaterials(uniforms) {
               float depthInAir = air.x / max(gl_FragCoord.w,.00001);
               gl_FragColor.rgb = mix(gl_FragColor.rgb,horizon,1.-exp(-depthInAir*(.35+depthInAir)));
             }
-            if(mist.x > 0.) {
+            ${misty ? `if(mist.x > 0.) {
               vec3 ray = vec3((gl_FragCoord.xy-flashlight.xy)*flashlight.z,-1.)/gl_FragCoord.w*mat3(viewMatrix);
               ${terrain ? 'vec4 lands = vMist;' : `vec2 middle = (cameraPosition.xz+.5*ray.xz)/${2 * mistReach}.+.5;
               vec4 lands = vec4(texture2D(mistLand,middle).rg, texture2D(mistLand,(cameraPosition.xz+ray.xz)/${2 * mistReach}.+.5).rg);`}
               vec4 veil = groundMist(ray, lands.xy, lands.zw);
               gl_FragColor.rgb = mix(gl_FragColor.rgb, veil.rgb, veil.a);
-            }
+            }` : ''}
             #include <colorspace_fragment>
           `)
       }
@@ -338,6 +342,12 @@ export function outdoorMaterials(uniforms) {
     prepare(extra)
     return field.map
   }
-  return { prepare, finish }
+  // Returns false if it is in there already. The programs in use stay as they are.
+  function addMist() {
+    const news = !misty
+    misty = true
+    return news
+  }
+  return { prepare, finish, variant, addMist }
 }
 

@@ -154,6 +154,7 @@ import { pondPanorama } from './forestPondPlan.js'
 import { sources, sphereViewer } from './photos.js'
 import { controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
+import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { backButton } from './backButton.js'
@@ -2813,7 +2814,7 @@ async function start() {
   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap)
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
-    world = await createWorld(canvas, townData, loadingBar(el('loading')))
+    world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0)
     // A lost graphics card comes back with an empty picture, even when nobody moves.
     canvas.addEventListener('webglcontextrestored', () => { dirty = true })
     data = world.data

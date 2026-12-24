@@ -105,7 +105,22 @@ const spots = [
   ...watchdogs.filter(d => d.kind === 'chain').map(({ ring: [a, b], chain }) => ({ x: a, z: b, r: chain, on: (x, z, pad) => hypot(x - a, z - b) < chain + .2 + pad })),
   ...watchdogs.filter(d => d.kind === 'run').map(({ run }) => ({ x: run.x, z: run.z, r: 8, on: (x, z, pad) => run.contains(x, z, .3 + pad) })),
 ]
-export const onBackyard = (x, z, pad = 0) => spots.some(p => hypot(x - p.x, z - p.z) < p.r + 2 + pad && p.on(x, z, pad))
+// Every bush and tuft of the town asks, and nearly all stand far from any yard. For each square
+// of 32 metres, note which yards may reach into it when up to three metres are kept clear.
+const near = new Map(), square = v => Math.floor(v / 32), most = 3
+for (const p of spots) {
+  const far = p.r + 2 + most
+  for (let i = square(p.x - far); i <= square(p.x + far); i++) for (let j = square(p.z - far); j <= square(p.z + far); j++) {
+    const key = i * 4096 + j
+    near.set(key, [...near.get(key) ?? [], p])
+  }
+}
+const none = []
+export function onBackyard(x, z, pad = 0) {
+  for (const p of pad > most ? spots : near.get(square(x) * 4096 + square(z)) ?? none)
+    if (hypot(x - p.x, z - p.z) < p.r + 2 + pad && p.on(x, z, pad)) return true
+  return false
+}
 
 // ----- What cannot be walked through -----
 const strip = ([a, b], [c, d], r = .05) => {

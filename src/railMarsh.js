@@ -230,6 +230,10 @@ export function fitRailLake(raw, lakes) {
   const [, ring] = railwayLake(lakes) ?? []
   if (!ring) return
   const n = Math.sqrt(raw.length), step = 5600 / (n - 1)
+  const sides = ring.map(([a, b], j) => {
+    const [u, v] = ring[(j + 1) % ring.length], dx = u - a, dz = v - b
+    return { a, b, u, v, dx, dz, long: dx * dx + dz * dz, low: Math.min(b, v), high: Math.max(b, v) }
+  })
   for (let z = -408; z <= -112; z += step) {
     for (let x = 160; x <= 320; x += step) {
       const i = ((z + 2800) * n + x + 2800) / step
@@ -237,13 +241,11 @@ export function fitRailLake(raw, lakes) {
       const blend = ease((clearance - 7) / 7) * ease((-z - 116) / 17)
       if (!blend) continue
       let wet = false, distance = 24
-      for (const [j, [a, b]] of ring.entries()) {
-        const [u, v] = ring[(j + 1) % ring.length]
+      for (const { a, b, u, v, dx, dz, long, low, high } of sides) {
         if (b > z !== v > z && x < a + (z - b) * (u - a) / (v - b)) wet = !wet
-        if (z < Math.min(b, v) - distance || z > Math.max(b, v) + distance) continue
-        const dx = u - a, dz = v - b
-        const t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz)))
-        distance = Math.min(distance, Math.hypot(x - a - dx * t, z - b - dz * t))
+        if (z < low - distance || z > high + distance) continue
+        const t = Math.min(1, Math.max(0, ((x - a) * dx + (z - b) * dz) / long)), p = x - a - dx * t, q = z - b - dz * t
+        if (p * p + q * q < distance * distance * 1.000001) distance = Math.min(distance, Math.hypot(p, q))
       }
       const h = raw[i] / 100
       const target = wet ? Math.min(h, marshLevel - 0.31) : Math.max(h, marshLevel + 0.14 + 0.013 * distance)

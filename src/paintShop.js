@@ -7,19 +7,20 @@ import { letGo, pendingPaint } from './latePaint.js'
 const newWorker = () => new Worker(new URL('./paintWorker.js', import.meta.url), { type: 'module' })
 
 export function paintShop(hire = newWorker, hands = 2) {
-  const asked = new Map(), waiting = [], dry = []
+  const asked = new Map(), waiting = [], dry = [], load = new Map()
   let workers = [], count = 0, open = true, warm = 0, start
   const started = new Promise(resolve => { start = resolve })
   function finish(id, bitmap) {
     const order = asked.get(id)
     if (!order) return
-    const { texture, paint, photos } = order
+    const { texture, paint, photos, worker } = order
     if (!bitmap && photos) {
       // The page cannot paint from a photograph that is still on its way either.
       order.photos = null
       return void photos.then(() => finish(id))
     }
     asked.delete(id)
+    load.set(worker, load.get(worker) - 1)
     if (bitmap) {
       texture.image = bitmap
       // Its rows are already in the order the graphics card wants.
@@ -41,6 +42,7 @@ export function paintShop(hire = newWorker, hands = 2) {
     while (workers.length < hands) {
       const worker = hire()
       workers.push(worker)
+      load.set(worker, 0)
       worker.onmessage = ({ data: [id, bitmap] }) => {
         if (id !== 'ready') finish(id, bitmap)
         else if (++warm === hands) start()
@@ -70,9 +72,11 @@ export function paintShop(hire = newWorker, hands = 2) {
     // False means that the page has to paint this one itself.
     order(texture, [name, ...args], paint) {
       if (!open) return false
-      const id = ++count, worker = workers[id % workers.length], names = Object.keys(args[0]?.files ?? {})
+      // Some sheets take ten times as long as others, so go by what is left to do.
+      const id = ++count, worker = workers.reduce((a, b) => load.get(b) < load.get(a) ? b : a), names = Object.keys(args[0]?.files ?? {})
       const photos = names.length ? Promise.all(Object.values(args[0].files)) : null
-      asked.set(id, { texture, paint, photos })
+      load.set(worker, load.get(worker) + 1)
+      asked.set(id, { texture, paint, photos, worker })
       if (photos) photos.then(files => worker.postMessage([id, name, [{ files: Object.fromEntries(names.map((n, i) => [n, files[i]])) }, ...args.slice(1)]]))
       else worker.postMessage([id, name, args])
       return true
