@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { drawnKind, drawnKinds, isLeafy, standAt, treeHeight, treeKind, treeKinds } from '../src/treeKinds.js'
+import { drawnKind, drawnKinds, grownAmongOthers, isLeafy, shapeOf, standAt, treeHeight, treeKind, treeKinds } from '../src/treeKinds.js'
+import { treeShape } from '../src/treeDetail.js'
 import { surveyWoods } from '../src/mushroomPlan.js'
 
 const raw = readFileSync(new URL('../public/geo/trees.bin', import.meta.url))
@@ -56,4 +57,33 @@ test('what grows under the trees can ask which trees they are', () => {
   assert.equal(stand.trees, 3)
   assert.deepEqual([stand.pine, stand.spruce, stand.aspen, stand.birch, stand.leafy], [1, 1, 1, 0, 1])
   assert.ok(Math.abs(stand.tall - 31) < 1e-4 && stand.near < .001)
+})
+
+test('a tree has the shape of its age and its neighbours', () => {
+  const base = [], species = [], add = (x, z, h, kind, variation = .5) => species.push(kind, .5, .5, variation) && base.push(x, 0, z, h) / 4 - 1
+  // A wood with a tree every five metres, and the same kinds alone in a field.
+  for (let x = 0; x <= 60; x += 5) for (let z = 0; z <= 60; z += 5) add(x, z, 14, drawnKinds.birch)
+  const inside = [0, 1, 3, 4, 5, 7.25].map(kind => add(31, 32, 14, kind)), small = [0, 2, 4].map(kind => add(29, 28, 5, kind))
+  const alone = [0, 1, 4, 7].map((kind, i) => add(400 + 60 * i, 400, 14, kind))
+  const onTrunk = add(33, 28, 14, 1, 2.5), bush = add(30, 30, 9, 9, -1.3)
+  grownAmongOthers(base, species)
+  const shape = i => shapeOf(species[4 * i])
+  assert.deepEqual(inside.map(shape), [0, 11, 11, 14, 14, 12])
+  assert.deepEqual(small.map(shape), [13, 1, 2])
+  assert.deepEqual(alone.map(shape), [0, 1, 2, 3])
+  assert.deepEqual([species[4 * onTrunk], species[4 * bush]], [1, 9], 'a top on its own trunk and a bush keep theirs')
+  // Each kind keeps its own bark and leaves, whatever its shape.
+  for (const [from, to] of [[0, .5], [1, 3.5], [4, 5.5]]) for (const other of Object.values(drawnKinds)) if (other >= from && other < to) assert.ok(Math.floor(other) >= from)
+})
+
+test('old pines carry their needles high, young ones and firs in the open down to the ground', () => {
+  const lowest = type => {
+    const { position, surface } = treeShape(type).attributes
+    let low = 1
+    for (let i = 0; i < position.count; i++) if (surface.getZ(i) >= 0) low = Math.min(low, position.getY(i))
+    return low
+  }
+  assert.ok(lowest(0) > .4 && lowest(12) > .38 && lowest(14) > .38, 'pines and slim leafy trees')
+  assert.ok(lowest(13) < .12 && lowest(1) < .08, 'young pines and lone spruces')
+  assert.ok(lowest(11) > .1 && lowest(11) < .3 && lowest(2) < .3, 'spruces and birches')
 })
