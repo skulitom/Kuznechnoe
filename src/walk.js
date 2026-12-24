@@ -169,7 +169,7 @@ const sledStep = 0.3
 // The world adds what only it knows: the height of the ice on a stream and how
 // thick the bushes are, from 0 in the open to 1 in the middle of one. `tread` tells how the
 // ground under the walker gives way, see tread.js.
-export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, face, tread, chance = Math.random } = {}) {
+export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, face, soil = floor, tread, chance = Math.random } = {}) {
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
   // Plans can supply a bare wall footprint, a height above the local
@@ -321,15 +321,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.season !== 3) return -Infinity
     return waterAt(x, z)?.level ?? (hasStation && onRink(x, z) ? iceLevel : frozen(x, z))
   }
-  function supportSurface(x, z) {
-    return Math.max(baseSurface(x, z), waterAt(x, z)?.level ?? iceAt(x, z))
+  function supportSurface(x, z, bare) {
+    return Math.max(baseSurface(x, z, bare), waterAt(x, z)?.level ?? iceAt(x, z))
   }
   function surface(x, z) {
     if (s.seat && x === s.x && z === s.z) return s.seat.y
     const base = supportSurface(x, z)
     return x === s.x && z === s.z ? Math.max(base, roofY) : base
   }
-  function baseSurface(x, z) {
+  // `bare` leaves out the logs, stones and slabs that lie on the ground.
+  function baseSurface(x, z, bare) {
     if (hasStairs) {
       const h = stairFloor(x, z, s.stairStep)
       if (h != null) return h
@@ -347,8 +348,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const level = sunFloor(x, z, s.sunUpper)
       if (level != null) return level
     }
-    const ground = floor ? floor(x, z) : hasStation ? stationFloor(x, z, datum) : 0
-    return Math.max(ground, landingHeight(x, z))
+    const ground = floor ? (bare ? soil : floor)(x, z) : hasStation ? stationFloor(x, z, datum) : 0
+    return bare ? ground : Math.max(ground, landingHeight(x, z))
   }
   // The room around something in the air. Its height picks the storey, so
   // friends on different floors agree on where it lands.
@@ -1427,6 +1428,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // A sled under the player goes by the same walls, steps and roofs.
     sled: { stops: stopsSled, carry: carrySled, level: (x, z) => Math.max(supportSurface(x, z), Number.isFinite(roofY) ? roof?.height(x, z) ?? -Infinity : -Infinity), thick: (x, z) => Number.isFinite(roofY) ? 0 : brush(x, z, 0),
       ice(x, z) { const ice = iceAt(x, z); return Number.isFinite(ice) && baseSurface(x, z) <= ice + .01 } },
+    // People stand a little beside a stone, too. A thing falls past it.
+    soil: (x, z) => supportSurface(x, z, true),
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
     snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? iceAt(x, z)),
     room,

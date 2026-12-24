@@ -289,6 +289,43 @@ test('indoors it lands on the counter you see and stays in the room', () => {
   assert.ok(early.z > -2.6 && Math.abs(early.y) < .02)
 })
 
+test('a slanted wall sends it off at the angle it came in, whether its faces are known or not', () => {
+  for (let turn = 0; turn < 6.2; turn += .37) {
+    const nx = Math.cos(turn), nz = Math.sin(turn), off = (x, z) => 4 + x * nx + z * nz
+    const wall = { ...open, wallAt: (x, y, z, seen) => !seen && off(x, z) < 0 }
+    const faces = (_, x, y, z, dx, dy, dz, far) => {
+      const into = dx * nx + dz * nz, distance = off(x, z) / -into
+      if (into < 0 && distance < far) return { distance, y: y + dy * distance, nx, ny: 0, nz }
+      return dy < 0 && y / -dy < far ? { distance: y / -dy, y: 0, nx: 0, ny: 1, nz: 0 } : null
+    }
+    for (const [world, error] of [[wall, .9], [{ ...wall, touch: faces }, .02]]) for (const skew of [-.8, 0, .5]) {
+      const a = turn + Math.PI + skew
+      const { legs: [first, next], ...end } = flight({ x: 0, y: 1.6, z: 0, vx: Math.cos(a) * 11, vy: 3, vz: Math.sin(a) * 11 }, world)
+      assert.ok(off(end.x + next[0], end.z + next[2]) < .15, 'it flies right up to the wall')
+      const out = next[3] * nx + next[5] * nz, along = next[5] * nx - next[3] * nz, was = first[5] * nx - first[3] * nz
+      assert.ok(out > 1 && Math.abs(along - .75 * was) < error, `${turn} ${skew}: ${out} ${along} of ${was}`)
+    }
+  }
+})
+
+test('outdoors it lands on the bonnet you see, and falls past a stone that is wide enough to stand on', () => {
+  // A car in the way, and the ground around it as people walk on it: a little wider than the stone.
+  const car = [[-1, 1, 0, 1, -4, -2]], stone = [[3, 3.4, 0, .8, -3, -2.6]]
+  const touch = (...ray) => {
+    const kept = boxes.splice(0, 2, ...car, ...stone), hit = indoors.touch(...ray)
+    boxes.splice(0, 2, ...kept)
+    const [, , y, , , dy, , far] = ray
+    return hit ?? (dy < 0 && y / -dy < far ? { distance: y / -dy, y: 0, nx: 0, ny: 1, nz: 0 } : null)
+  }
+  const field = { ...open, surface: (x, z) => x > 2.7 && x < 3.7 && z > -3.3 && z < -2.3 ? .8 : 0, soil: () => 0,
+    wallAt: (x, y, z, seen) => !seen && Math.abs(x) < 1 && z > -4 && z < -2, touch }
+  const on = flight({ x: 0, y: 1.6, z: 0, vx: 0, vy: 1.5, vz: -5 }, field)
+  assert.ok(Math.abs(on.y - 1) < .02, `on the car: ${on.y}`)
+  const beside = flight({ x: 2.8, y: 1.6, z: -2.8, vx: 0, vy: 0, vz: 0 }, field)
+  assert.ok(Math.abs(beside.y) < .02, `beside the stone: ${beside.y}`)
+  assert.ok(Math.abs(flight({ x: 3.2, y: 1.6, z: -2.8, vx: 0, vy: 0, vz: 0 }, field).y - .8) < .02, 'on the stone')
+})
+
 test('a hand reaches a high shelf but not the floor above', () => {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, jump: 0 }
   const reach = y => nearbyThing(new Map([[1, { x: 0, y, z: -1, k: 'lens' }]]), s, open)

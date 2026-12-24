@@ -132,6 +132,34 @@ test('tiles that share a face list keep their own bounds', () => {
   assert.ok(cast(everything(index), 0, 1.7, 0, 0, 0, -1, 5))
 })
 
+test('faces that are neighbours only in the list are all found again, wherever the search begins', () => {
+  // One mesh with its triangles strewn over a field, and another that is set down for good.
+  const scene = new T.Scene(), points = []
+  let seed = 9
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  for (let i = 0; i < 900; i++) {
+    const x = random() * 40, z = random() * 40, y = random() * 3
+    points.push(x, y, z, x + random(), y + random(), z, x, y + random(), z + random())
+  }
+  const strewn = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  const litter = new T.Mesh(strewn.clone(), new T.MeshLambertMaterial())
+  litter.position.set(3, .5, -2)
+  litter.updateMatrix()
+  litter.matrixAutoUpdate = false
+  scene.add(new T.Mesh(strewn, new T.MeshLambertMaterial()), litter)
+  const index = surfaces(scene), offsets = [[0, 0, 0], [3, .5, -2]]
+  while (!index.prepare(20));
+  for (let n = 0; n < 60; n++) {
+    const x = random() * 40, z = random() * 40, r = n % 3 ? .9 : 6
+    let count = 0
+    for (const [a, b, c] of offsets) for (let i = 0; i < points.length; i += 9) {
+      const out = (axis, off, low, high) => Math.min(points[i + axis], points[i + 3 + axis], points[i + 6 + axis]) + off > high || Math.max(points[i + axis], points[i + 3 + axis], points[i + 6 + axis]) + off < low
+      if (!out(0, a, x - r, x + r) && !out(1, b, .4, 2) && !out(2, c, z - r, z + r)) count++
+    }
+    assert.equal(index.collect(x - r, .4, z - r, x + r, 2, z + r).count, count, `${n}`)
+  }
+})
+
 test('doors and people stop the spray without taking paint, foliage and glass let it through', () => {
   const door = new T.Mesh(new T.PlaneGeometry(2, 4), solid())
   door.position.z = -1

@@ -1,5 +1,6 @@
 import { bounds, eyeHeight } from './walk.js'
 import { crackerIds, crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
+import { fall, hand as letGo } from './rooms.js'
 
 export const maxLive = 40, maxBlasts = 24
 export const smokeLife = { petards: 2.6, owls: 5.2 }
@@ -49,9 +50,7 @@ export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = ()
     // Aim a little above the line of sight, less so when looking down.
     const pitch = from.pitch - .17 * cos(from.pitch) ** 2
     const speed = plan.speed * effort, run = player.velocity()
-    let x = from.x - sin(yaw) * .42 + cos(yaw) * .17, z = from.z - cos(yaw) * .42 - sin(yaw) * .17
-    const y = from.y - .16
-    if (player.snowBlocked(x, y, z)) ({ x, z } = from)
+    const { x, y, z } = letGo(rooms?.touch, player.snowBlocked, from)
     const shot = {
       kind: crackerIds.indexOf(lit), x: trim(x), y: trim(y), z: trim(z),
       vx: trim(-sin(yaw) * cos(pitch) * speed + .6 * run.x), vy: trim(-sin(pitch) * speed),
@@ -117,88 +116,22 @@ export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = ()
     p.vz *= drag
     if (!p.vy && hypot(p.vx, p.vz) < .12) p.rest = true
   }
-  // Indoors it lands on the counters, shelves and stairs you see, and comes
-  // back from the walls and the ceiling. Only a way that is open leads out.
-  function flyInside(p, here) {
-    const { size } = crackerKinds[p.kind], speed = hypot(p.vx, p.vy, p.vz), back = .04
-    const dx = p.vx / speed, dy = p.vy / speed, dz = p.vz / speed
-    const hit = rooms?.touch(p, p.x - dx * back, p.y - dy * back, p.z - dz * back, dx, dy, dz, back + speed * tick + size)
-    if (hit === undefined) return false
-    let x = p.x + p.vx * tick, y = p.y + p.vy * tick, z = p.z + p.vz * tick
-    let floor = hit?.ny > .5 ? hit : null
-    if (hit && !floor) {
-      const into = min(0, p.vx * hit.nx + p.vy * hit.ny + p.vz * hit.nz) * 1.3
-      p.vx -= into * hit.nx
-      p.vy -= into * hit.ny
-      p.vz -= into * hit.nz
-      ;({ x, y, z } = p)
-    }
-    if (!room(x, y, z) && (y > here.ceiling || player.snowBlocked(x, y, z))) {
-      if (room(x, p.y, z)) p.vy = min(0, -.3 * p.vy)
-      else {
-        p.vx *= -.3
-        p.vz *= -.3
-      }
-      ;({ x, y, z } = p)
-    }
-    p.x = x
-    p.y = max(y, here.floor + size)
-    p.z = z
-    p.turn += tick * min(17, 3 + 1.7 * speed)
-    if (!floor && p.vy <= 0) {
-      const under = rooms.touch(p, x, y + .06, z, 0, -1, 0, .06 + size)
-      if (under?.ny > .5) floor = under
-    }
-    if (floor || y <= here.floor + size) {
-      p.settled = true
-      land(p, (floor?.y ?? here.floor) + size, false)
-    }
-    return true
-  }
+  // It lands on the ground, the counters and the stairs you see, and comes
+  // back from walls and ceilings. Only a way that is open leads out of a room.
   function fly(p) {
     const { size } = crackerKinds[p.kind]
     p.vy -= gravity * tick
-    const here = room(p.x, p.y, p.z)
-    if (here && flyInside(p, here)) return
-    const y = p.y
-    let x = p.x + p.vx * tick, z = p.z + p.vz * tick
-    if (player.snowBlocked(x, y, p.z)) {
-      p.vx *= -.3
-      x = p.x
-    }
-    if (player.snowBlocked(x, y, z)) {
-      p.vz *= -.3
-      z = p.z
-    }
-    p.x = x
-    p.z = z
-    p.y += p.vy * tick
     p.turn += tick * min(17, 3 + 1.7 * hypot(p.vx, p.vy, p.vz))
-    const water = lake(p)
-    if (water && p.y <= water.level) {
+    const hit = fall(p, tick, size, player, rooms?.touch, .3), at = room(p.x, p.y, p.z), water = !at && lake(p)
+    if (water && p.y <= water.level + size) {
       p.wet = p.rest = true
       p.deep = .1 + .5 * water.depth
       p.level = water.level
       noise('drop', p)
-      return
+    } else if (hit) {
+      p.settled ||= hit.seen
+      land(p, hit.y + size, s.season === 3 && !at, hit.roof)
     }
-    // A roof stops a fall just as the ground does.
-    const at = room(x, p.y, z) ?? here
-    const ground = (at?.floor ?? player.surface(x, z)) + size
-    if (at && p.y > at.ceiling - size) {
-      p.y = at.ceiling - size
-      p.vy = min(0, -.3 * p.vy)
-    }
-    const roof = !at && p.y > ground && player.snowBlocked(x, p.y, z)
-    // The underside of a canopy sends it back down.
-    if (roof && p.vy > 0) {
-      p.y = y
-      p.vy *= -.3
-      return
-    }
-    if (p.y > ground && !roof) return
-    if (at) p.settled = true
-    land(p, roof ? y : ground, s.season === 3 && !at, roof)
   }
   function advance(p, dt) {
     p.age += dt

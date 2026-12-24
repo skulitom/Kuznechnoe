@@ -33,7 +33,7 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
     const one = { ...from, vx: (aim.x - from.x) / l * push, vy: (aim.y - from.y) / l * push + .1, vz: (aim.z - from.z) / l * push,
       seed: random() * 6.28, size: .012 + .034 * random() ** 2, born: now, life: 3.4 + 5.2 * random() }
     // It bursts on the first thing it touches.
-    for (let t = .1; t < one.life; t += .12) {
+    for (let t = .06; t < one.life; t += .06) {
       bubbleAt(one, t, at)
       if (blocked(at.x, at.y - one.size, at.z)) {
         one.life = t
@@ -49,7 +49,7 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
     const speed = jetSpeed * (1 + wide(.035)), way = { ...from, vx: (aim.x - from.x) / l * speed, vy: (aim.y - from.y) / l * speed + .55, vz: (aim.z - from.z) / l * speed }
     const people = [{ me: true, x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z, crouch: s.crouch }, ...friends()].filter(p => (p.me ? 'me' : p.slot) !== who)
     let life = 2.6, on = null
-    for (let t = .02; t < life && !on; t += .025) {
+    for (let t = .015; t < life && !on; t += .015) {
       dropAt(way, t, at)
       const wet = people.find(p => hypot(at.x - p.x, at.z - p.z) < .27 && at.y > p.y && at.y < p.y + 1.85 - (p.crouch || 0))
       on = wet ? wet.me ? 'me' : 'friend' : blocked(at.x, at.y, at.z)

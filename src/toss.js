@@ -11,6 +11,7 @@ import { popperId } from './popperPlan.js'
 import { eatTime, throwTime as burTime } from './forage.js'
 import { blowTime, puffs } from './dandelion.js'
 import { along, flingTime, gliders, knocks, loft, power, speedOf, standing, tapTime } from './tossPlan.js'
+import { hand, meets, rebound } from './rooms.js'
 
 const tick = 1 / 120, gravity = 9.81
 export const thick = .05
@@ -18,8 +19,8 @@ const { hypot, sin, cos, min, max, sqrt, abs, floor } = Math
 
 // Follow a throw to where it comes to rest. The whole way is worked out once,
 // by whoever throws, so everybody sees the same arcs and the same landing.
-export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room = () => {}, touch = () => {}, waterAt = () => {}, bodies = [], snow = false, lively = false, bins = [], air }) {
-  const legs = [], feeler = {}, rebound = lively ? -.6 : -.28, hop = lively ? .8 : .55
+export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallAt, roofTop, room = () => {}, touch, waterAt = () => {}, bodies = [], snow = false, lively = false, bins = [], air }) {
+  const legs = [], feeler = {}, seen = touch?.(feeler, x, y, z, 0, -1, 0, .1) !== undefined, ground = seen ? soil : surface, hop = lively ? .8 : .55
   let from = { x, y, z, vx, vy, vz }, t = 0, total = 0, knocks = 0, drops = 0, floats = false, landed = false, struck, bin
   // `air` is the pull on something that glides, until it first touches anything.
   let [ax, ay, az] = air ?? [0, -gravity, 0]
@@ -32,20 +33,32 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
     ay = -gravity
     air = null
   }
-  const lake = (x, z, ground) => {
+  const lake = (x, z, level) => {
     const water = !snow && waterAt(x, z)
-    return water && water.level >= ground - .01
+    return water && water.level >= level - .01
   }
   const slope = (at, x, z) => {
     const a = (at(x + .15, z) - at(x - .15, z)) / .3, b = (at(x, z + .15) - at(x, z - .15)) / .3
     // A kerb or a step is not a slope.
     return hypot(a, b) < .9 ? [a, b] : [0, 0]
   }
+  // The height of whatever a thing falls on from `h`: a floor or the ground, a roof, a shelf or
+  // the bonnet of a car. A floor may be missing among the faces, with the bare earth seen under it.
+  const level = (a, h, b, inside, deep) => {
+    const roof = inside ? -Infinity : roofTop(a, b), face = deep > 0 && touch?.(feeler, a, h, b, 0, -1, 0, deep)
+    return max(inside ? inside.floor : ground(a, b), roof < h ? roof : -Infinity, face?.ny > .5 ? face.y : -Infinity)
+  }
+  // In a room there is nothing but what you see, except for the glass on the way in or out. The
+  // edge of a roof, a step or a kerb is a wall as well.
+  const solid = (a, h, b, seen) => {
+    const here = room(x, y, z), at = room(a, h, b), top = roofTop(a, b)
+    return (!(seen && here && at) && wallAt(a, h, b, seen)) || ((at ?? here)?.floor ?? ground(a, b)) + thick > max(h, y + .16) || (roofTop(x, z) < y - 1 && h <= top && h > top - .3 && y <= top)
+  }
   while (total + t < (air ? 8.4 : 7) && legs.length < 7) {
     t += tick
-    const [nx, ny, nz] = place(), vx = from.vx + ax * t, vz = from.vz + az * t, fall = from.vy + ay * t
+    const [nx, ny, nz] = place(), v = { vx: from.vx + ax * t, vy: from.vy + ay * t, vz: from.vz + az * t }
     // Down through the opening of a litter bin.
-    bin = fall < 0 && bins.find(b => y >= b.y && ny < b.y + .03 && hypot(nx - b.x, nz - b.z) < b.r)
+    bin = v.vy < 0 && bins.find(b => y >= b.y && ny < b.y + .03 && hypot(nx - b.x, nz - b.z) < b.r)
     if (bin) {
       x = nx
       y = ny
@@ -59,70 +72,49 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
       total += .08
       break
     }
-    // Indoors it meets the walls, counters and shelves you see. Before they are
-    // measured, a counter is a wall.
-    const here = room(x, y, z), at = room(nx, ny, nz) ?? here, bounce = lively ? snow && !at ? .34 : .64 : snow && !at ? .1 : .3
-    let ground = at?.floor ?? surface(nx, nz), seen = false
-    if (here) {
-      const speed = hypot(vx, fall, vz) || 1, dx = vx / speed, dy = fall / speed, dz = vz / speed
-      const hit = touch(feeler, x - dx * .04, y - dy * .04, z - dz * .04, dx, dy, dz, .04 + thick + hypot(nx - x, ny - y, nz - z))
-      seen = hit !== undefined
-      if (hit && hit.ny <= .5) {
-        const into = min(0, vx * hit.nx + fall * hit.ny + vz * hit.nz) * (lively ? 1.6 : 1.3)
-        if (++knocks > 9) break
-        t -= tick
-        turnTo(vx - into * hit.nx, fall - into * hit.ny, vz - into * hit.nz)
-        continue
-      }
-      if (seen && fall <= 0) {
-        const under = touch(feeler, nx, y + .04, nz, 0, -1, 0, y - ny + .04 + thick)
-        if (under?.ny > .5) ground = max(ground, under.y)
-      }
-      if (fall > 0 && ny > here.ceiling - thick) {
-        turnTo(vx * .7, -.2 * fall, vz * .7)
-        continue
-      }
-    }
-    const roof = roofTop(nx, nz), above = y > roof - .02
-    const wall = (a, b) => {
-      const top = roofTop(a, b)
-      // The edge of a roof, a step or a kerb is a wall as well.
-      return (!(seen && room(a, ny, b)) && wallAt(a, ny, b)) || (at ? at.floor : surface(a, b)) + thick > max(ny, y + .16) || (roofTop(x, z) < y - 1 && ny <= top && ny > top - .3 && y <= top)
-    }
     const body = !struck && bodies.find(p => hypot(nx - p.x, nz - p.z) < .28 && ny > p.y && ny < p.y + 1.86 - (p.crouch || 0) && hypot(x - p.x, z - p.z) >= .28)
     if (body) {
       struck = body
-      turnTo(vx * rebound * .57, max(0, fall * .3) + .5, vz * rebound * .57)
+      turnTo(v.vx * -.16, max(0, v.vy * .3) + .5, v.vz * -.16)
       continue
     }
-    if (wall(nx, nz)) {
-      const across = wall(nx, z), ahead = wall(x, nz), both = !across && !ahead, still = ++knocks > 2
-      turnTo(still ? 0 : vx * (across || both ? rebound : .7), still ? min(0, fall) : fall * .75, still ? 0 : vz * (ahead || both ? rebound : .7))
-      if (still && knocks > 6) break
+    const here = room(x, y, z), at = room(nx, ny, nz) ?? here, bounce = lively ? snow && !at ? .34 : .64 : snow && !at ? .1 : .3
+    const way = hypot(nx - x, ny - y, nz - z) || 1e-9, dx = (nx - x) / way, dy = (ny - y) / way, dz = (nz - z) / way
+    const hit = meets(touch, solid, feeler, x - dx * .04, y - dy * .04, z - dz * .04, dx, dy, dz, .04 + thick + way)
+    if (hit && hit.ny <= .5) {
+      if (++knocks > 9) break
+      // Back to the moment it touched.
+      t -= tick * (1 - max(0, min(1, (hit.distance - .04 - thick) / way)))
+      ;[x, y, z] = place()
+      rebound(v, hit, lively ? .6 : .3, lively ? .9 : .75)
+      turnTo(v.vx, v.vy, v.vz)
       continue
     }
-    const high = above && ny <= roof + thick && roof > ground + .3, base = high ? roof : ground
+    if (here && v.vy > 0 && ny > here.ceiling - thick) {
+      turnTo(v.vx * .7, -.2 * v.vy, v.vz * .7)
+      continue
+    }
+    const base = level(nx, y + .04, nz, at, v.vy > 0 ? 0 : y - ny + .04 + thick)
     if (ny > base + thick) {
       x = nx
       y = ny
       z = nz
       continue
     }
-    // Back to the moment it touched.
-    if (fall < -.5) t -= min(tick, (base + thick - ny) / -fall)
+    if (v.vy < -.5) t -= min(tick, (base + thick - ny) / -v.vy)
     ;[x, , z] = place()
     y = base + thick
-    if (!high && lake(x, z, ground)) {
+    // On top of something, and not on the floor or the ground itself.
+    const high = base > (at ? at.floor : ground(x, z)) + .3
+    if (!high && lake(x, z, base)) {
       floats = landed = true
       turnTo(0, 0, 0)
       break
     }
-    const lies = high ? roofTop : !at ? surface : !seen ? () => ground
-      // The floor itself may be missing, with the bare earth seen under it.
-      : (a, b) => max(at.floor, touch(feeler, a, y + .1, b, 0, -1, 0, .5)?.y ?? -Infinity)
-    const [a, b] = at && !high ? [0, 0] : slope(lies, x, z), long = hypot(a, 1, b)
-    const into = (vx * -a + fall - vz * b) / long
-    const [tx, ty, tz] = [vx + into * a / long, fall - into / long, vz + into * b / long]
+    const lies = (a, b) => level(a, y + .1, b, at, .5)
+    const [a, b] = high ? slope(lies, x, z) : at ? [0, 0] : slope(ground, x, z), long = hypot(a, 1, b)
+    const into = (v.vx * -a + v.vy - v.vz * b) / long
+    const [tx, ty, tz] = [v.vx + into * a / long, v.vy - into / long, v.vz + into * b / long]
     if (-into * bounce > 1.1 && legs.length < (lively ? 5 : 3)) {
       turnTo(tx * hop - bounce * into * -a / long, ty * hop - bounce * into / long, tz * hop - bounce * into * -b / long)
       continue
@@ -134,12 +126,12 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
     const pull = slips ? gravity * steep * .5 : lively ? snow ? -4 : -1.4 : snow ? -11 : -5.5, far = slips ? 14 : min(lively ? 4 : 1.6, speed * speed / -2 / pull)
     let gone = 0, over = false
     while (gone < far) {
-      const c = x + ux * .04, d = z + uz * .04, next = lies(c, d)
+      const c = x + ux * .04, d = z + uz * .04, next = lies(c, d), hit = meets(touch, solid, feeler, x, y, z, ux, 0, uz, .04 + thick)
       if (!(next > y - thick - .2)) {
         over = true
         break
       }
-      if (next > y - thick + .14 || (!high && (seen ? touch(feeler, x, y, z, ux, 0, uz, .1) : wallAt(c, next + .1, d)))) break
+      if (next > y - thick + .14 || hit?.ny <= .5) break
       gone += .04
       x = c
       z = d
@@ -164,14 +156,14 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
     for (let i = 0; i < 10; i++) {
       x += ux * .1
       z += uz * .1
-      if (i > 1 && (seen || !wallAt(x, y - .4, z))) break
+      if (i > 1 && !solid(x, y - .4, z, seen)) break
     }
     from = { x, y, z, vx: ux * min(3, max(.5, speed)), vy: 0, vz: uz * min(3, max(.5, speed)) }
   }
   if (!landed) {
     // Wedged in a corner: straight down from here.
     turnTo(0, 0, 0)
-    const base = max(room(x, y, z)?.floor ?? surface(x, z), y > roofTop(x, z) ? roofTop(x, z) : -Infinity) + thick
+    const base = level(x, y, z, room(x, y, z), .8) + thick
     if (y > base) legs.push([x, y, z, 0, 0, 0, sqrt((y - base) * 2 / gravity)])
     y = base
   }
@@ -265,10 +257,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     const y = player.surface(s.x, s.z) + s.jump + eyeHeight(s), up = s.pitch - loft(glide ? 1 : force) * cos(s.pitch) ** 2, run = player.velocity()
     // No two throws are quite the same, so a handful does not land in a pile.
     const yaw = s.yaw + (random() - .5) * (.18 - .145 * force), speed = (glide?.speed ?? speedOf)(force) * (1 + (random() - .5) * (.16 - .1 * force))
-    let x = s.x - sin(s.yaw) * .42 + cos(s.yaw) * .17, z = s.z - cos(s.yaw) * .42 - sin(s.yaw) * .17
-    if (player.wallAt(x, y - .16, z)) ({ x, z } = s)
     return {
-      x, y: y - .16, z,
+      ...hand(rooms?.touch, player.wallAt, { x: s.x, y, z: s.z, yaw: s.yaw }),
       vx: -sin(yaw) * cos(up) * speed + .6 * run.x, vy: -sin(up) * speed * (glide && up < 0 ? glide.climb : 1), vz: -cos(yaw) * cos(up) * speed + .6 * run.z,
     }
   }
@@ -290,7 +280,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (k === 'snowball' && force && lob(6 + 13 * force)) return k
     const glide = gliders[k], shot = launch(force, glide), end = flight(shot, {
       air: glide && drift(glide),
-      surface: player.surface, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach', bins: isRest(k) || isFind(k) ? bins : [],
+      surface: player.surface, soil: player.soil, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach', bins: isRest(k) || isFind(k) ? bins : [],
     })
     const item = { ...thing, x: end.x, y: end.y, z: end.z, legs: end.legs, a: glide ? Math.atan2(-shot.vx, -shot.vz) : random() * 6.28 - 3.14, s: floor(random() * 1e6), ...(end.floats && { w: 1 }), ...(end.bin !== undefined && { b: end.bin }) }
     if (!send(item)) return 'full'
@@ -459,9 +449,9 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   return {
     press, release, cancel, step, changed, refuses, give, collect, inHand, bin, tidy, empties,
     get charging() { return held !== undefined },
-    // The drawn ground and rooms are measured a little at a time, ahead of a
-    // throw and while something new lies near.
-    get needed() { return waiting || held !== undefined || !!(player.room?.(s.x, player.surface(s.x, s.z) + s.jump + 1, s.z) && inHand()) },
+    // Whatever is drawn is measured a little at a time, ahead of a throw and
+    // while something new lies near.
+    get needed() { return waiting || held !== undefined || !!inHand() },
     get force() { return held === undefined ? 0 : power(held) },
     status: () => ({
       charging: held !== undefined, force: power(time()), thrown, hand: inHand()?.k ?? null,

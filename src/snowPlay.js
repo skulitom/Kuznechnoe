@@ -5,6 +5,7 @@ import { isCan } from './sprayPlan.js'
 import { isCracker } from './crackerPlan.js'
 import { food, isFood, isRest, staysInHand } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
+import { fall } from './rooms.js'
 
 export const printLife = 20
 export const maxPrints = 256
@@ -231,16 +232,10 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
       const h = Math.min(dt, 1 / 180)
       dt -= h
       ball.age += h
-      ball.x += ball.vx * h
-      ball.z += ball.vz * h
-      ball.y += h * (ball.vy - gravity * h / 2)
-      ball.vy -= gravity * h
-      const { x, y, z } = ball
-      // Indoors it bursts on the shelf or the counter you see.
-      const room = player.room?.(x, y, z), ground = room?.floor ?? player.surface(x, z)
-      const v = Math.hypot(ball.vx, ball.vy, ball.vz)
-      const seen = room && rooms?.touch(ball, x - ball.vx * h, y - ball.vy * h, z - ball.vz * h, ball.vx / v, ball.vy / v, ball.vz / v, v * h + radius)
-      const blocked = y <= ground + radius || (seen === undefined ? player.snowBlocked(x, y - radius, z) : !!seen)
+      ball.vy -= gravity * h / 2
+      // It bursts on whatever it meets, indoors on the shelf or the counter you see.
+      const blocked = fall(ball, h, radius, player, rooms?.touch), { x, y, z } = ball
+      ball.vy -= gravity * h / 2
       const remaining = dt / duration
       const hit = !blocked && targets.find(p => {
         if (p.slot === 'local' ? !ball.remote : ball.remote && p.slot === ball.source) return false
@@ -249,7 +244,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
           y + radius >= p.bottom + p.low * remaining && y - radius <= p.top + p.high * remaining
       })
       if (blocked || hit) {
-        const burst = { x, y: Math.max(y, Math.min(y + radius, ground)), z, born: time, hit: !!hit, mine: !ball.remote }
+        const burst = { x, y: Math.max(y, Math.min(y + radius, blocked?.y ?? y)), z, born: time, hit: !!hit, mine: !ball.remote }
         if (hit) {
           burst.target = hit.slot
           burst.outX = -ball.vx / ball.fast
