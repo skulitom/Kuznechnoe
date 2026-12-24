@@ -537,7 +537,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const item = readThing(data.slice(5)), pose = JSON.parse(link.pose), now = Date.now()
           link.tosses = Math.min(8, (link.tosses ?? 8) + (now - (link.tossed ?? now)) * .004)
           link.tossed = now
-          const near = item && Math.hypot(item.x - pose.x, item.z - pose.z) < 60 && Math.abs(item.y - pose.y) < 60
+          const near = item && Math.hypot(item.x - pose.x, item.z - pose.z) < 160 && Math.abs(item.y - pose.y) < 60
           if (!near || link.tosses < 1 || !put({ ...item, by: link.id })) conn.send('back')
           else link.tosses--
           return
@@ -853,7 +853,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (data.startsWith('throw ')) {
           const origin = link.ready && readPosition(data.slice(6))
           const { speed } = origin ? JSON.parse(data.slice(6)) : {}
-          if (speed >= 4 && speed <= 20) origin.speed = speed
+          if (speed > 0 && speed <= 30) origin.speed = speed
           if (origin && !(host && Date.now() < link.throws?.get(source))) {
             link.throws ??= new Map()
             link.throws.set(source, Date.now() + 140)
@@ -1107,8 +1107,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         for (const link of room.links.values()) link.sendTV.add(channel)
       } else if (room.links.get(0)?.ready) room.tvRequests.set(channel, on)
     },
-    throwSnowball(speed) {
-      if (room?.links.size) broadcast('throw ' + JSON.stringify({ ...sample(), ...(speed && { speed: round(speed) }) }), 0, true)
+    throwSnowball(aim) {
+      if (room?.links.size) broadcast('throw ' + JSON.stringify({ ...sample(), ...(aim && { yaw: round(aim.yaw), pitch: round(aim.pitch), speed: round(aim.speed) }) }), 0, true)
     },
     point(at) {
       if (room?.links.size) broadcast('point ' + writePoint(at), 0, true)

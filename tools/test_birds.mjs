@@ -133,6 +133,31 @@ test('a flock flies up from somebody running, and settles somewhere else', () =>
   assert.ok(of(...birdIds).every(b => b.mode !== 'fly'))
 })
 
+test('whoever is startled flies past a house and not through it', () => {
+  let through = 0, flights = 0
+  for (let seed = 1; seed < 25; seed++) {
+    // A long house behind the birds, and a tree to hide in on the other side of it.
+    let wall = Infinity, dx = 1, dz = 0
+    const clear = (ax, az, bx, bz) => {
+      const a = ax * dx + az * dz - wall, b = bx * dx + bz * dz - wall
+      return a * b >= 0 || wall === Infinity || abs((az * b - bz * a) / (b - a) * dx - (ax * b - bx * a) / (b - a) * dz) > 40
+    }
+    const { s, life } = scene({ flock: null, seed, clear, crown: (x, z) => ({ x: x + 20 * dx, z: z + 20 * dz, y: 7 }) }), first = life.list.find(b => b.mode === 'stand')
+    if (!first) continue
+    const d = hypot(first.x - s.x, first.z - s.z)
+    dx = (first.x - s.x) / d
+    dz = (first.z - s.z) / d
+    wall = Math.max(...first.flock.members.map(b => b.x * dx + b.z * dz)) + 1.5
+    for (let i = 0; i < 5 * d + 30; i++) {
+      if (first.mode === 'stand') Object.assign(s, { x: s.x + .2 * dx, z: s.z + .2 * dz })
+      const was = first.flock.members.map(b => [b, b.x, b.z])
+      life.step(s, 1 / 30, [], 0)
+      for (const [b, x, z] of was) if (b.mode === 'fly' && ++flights && !clear(x, z, b.x, b.z)) through++
+    }
+  }
+  assert.ok(flights > 500 && !through, `${through} of ${flights}`)
+})
+
 test('standing quietly with bread brings the ducks over, and crumbs feed them', () => {
   const met = food => {
     const { s, life, run, of } = scene({ x: 42.5, food })

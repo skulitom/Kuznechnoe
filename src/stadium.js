@@ -73,7 +73,7 @@ export function stadium(parts) {
     c.fillRect(0, 0, 3, 64)
     c.fillRect(0, 0, 64, 3)
   })
-  const net = nets.finish(scene, netTexture, { transparent: true, depthWrite: false, opacity: 0.88 })
+  const net = nets.finish(scene, netTexture, { transparent: true, depthWrite: false, opacity: 0.88, userData: { net: true } })
   net.renderOrder = 1
 
   for (const v of seats) {
