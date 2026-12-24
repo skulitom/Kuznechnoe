@@ -33,7 +33,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
   // what it has for the whole group into one parcel.
   function serverRoad(server) {
     const dirty = new Set()
-    let timer = null, last = 0
+    let timer = null, last = 0, due = 0
     function leave() {
       timer = null
       if (!dirty.size) return
@@ -47,27 +47,28 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
         })])
       }
       if (l.length) {
-        last = Date.now()
+        last = Math.max(due, Date.now())
         server.send(host ? all : pass.id, { type: 'PLAY', l, m: words })
       }
       if (dirty.size) plan()
     }
     function plan() {
-      if (timer) return
-      const wait = last + server.pace - Date.now()
-      // What one moment brings goes into one parcel.
-      timer = setTimeout(leave, Math.max(0, wait))
+      const now = Date.now()
+      // The timers of a hidden page come a second or even a minute late, so it
+      // would rather be a little early.
+      const early = globalThis.document?.hidden ? 20 / speed : 0
+      if (timer === true || (timer && now < due - early)) return
+      clearTimeout(timer)
+      due = Math.max(now, last + server.pace)
+      // What one moment brings goes into one parcel, and needs no timer.
+      timer = due - early > now ? setTimeout(leave, due - now) : (queueMicrotask(leave), true)
     }
     const say = (link, c, more) => server.send(host ? link.src : pass.id, { type: 'PLAY', c, k: link.id, ...more })
     const road = {
       kind: 'server', server,
       wake(link) {
         dirty.add(link)
-        // A hidden page may have to wait a whole minute for its timer.
-        if (timer && Date.now() - last > server.pace * 4) {
-          clearTimeout(timer)
-          leave()
-        } else plan()
+        plan()
       },
       ask: link => say(link, 'ask'),
       left: link => dirty.delete(link),

@@ -599,6 +599,38 @@ test('a moving guest reaches peers in one tick and slow links catch up without r
   assert.equal(b.out.length, 3)
 })
 
+test('friends of a host whose page is hidden still see each other walk and paint', t => {
+  // Only the date goes on. The timer of a hidden page may take a minute.
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 })
+  const peer = new EventEmitter()
+  peer.destroy = () => {}
+  let ticket, strokes = []
+  const host = walkParty({
+    makePeer: () => peer, sample: () => base, receive() {},
+    changed: (_, pass) => { ticket = pass },
+    onPaint: text => strokes.push(text), nextPaint: link => link.id === 2 && strokes.shift(),
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const [a, b] = [connection(), connection()]
+  for (const c of [a, b]) {
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify(base))
+  }
+  b.out.length = 0
+  for (let i = 1; i <= 50; i++) {
+    t.mock.timers.setTime(1000 + 40 * i)
+    a.emit('data', JSON.stringify({ ...base, x: i }))
+    a.emit('data', 'paint ' + i)
+    const last = b.out.findLast(m => m.startsWith('from 1 '))
+    assert.ok(i < 2 || i - JSON.parse(last.slice(7)).x <= 1, 'step ' + i)
+  }
+  assert.ok(b.out.filter(m => m.startsWith('paint ')).length > 20)
+  assert.ok(b.out.filter(m => m.startsWith('from 1 ')).length <= 50, 'nothing goes out twice')
+})
+
 test('the first step and a shared sky change reach ready links before the next tick', async t => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
   const peer = new EventEmitter()

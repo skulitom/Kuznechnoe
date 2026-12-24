@@ -332,6 +332,23 @@ test('three guests share each parcel from the host, within what EMQX passes on',
   for (const e of [...guests, host]) e.peer.destroy()
 })
 
+test('news after a quiet moment leaves in one parcel for all friends', async () => {
+  const net = internet()
+  net.strict.add('host')
+  const host = end(net, 'host', { host: true }), guests = ['one', 'two', 'three'].map(name => end(net, name))
+  await until(() => host.peer.open && guests.every(g => g.peer.open))
+  for (const g of guests) g.dial()
+  await until(() => host.links.length === 3 && guests.every(g => g.link.open))
+  await wait(100)
+  const before = net.hive.overheard.length
+  for (const link of host.links) link.send('door 1 1')
+  await until(() => guests.every(g => g.link.news.includes('door 1 1')))
+  const news = net.hive.overheard.slice(before).filter(m => m.from.who === 'host').map(m => m.bytes.length)
+  for (const e of [...guests, host]) e.peer.destroy()
+  // Two of them take 168 bytes.
+  assert.ok(news[0] > 190, news.join())
+})
+
 test('only the newest steps wait for a parcel, but never at the cost of what was done between them', async () => {
   const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] })
   await wait(100)

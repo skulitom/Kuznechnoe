@@ -866,7 +866,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           tellWays()
         }
         receive(pose, !host && first && !r.back, source)
-        if (first && !host) pump()
+        // The clock of a hidden page is late, but its friends play on. Their
+        // steps drive it instead.
+        if (host ? link.lastSeen - r.pumped > 60 : first) pump(1)
       })
       function closed() {
         clearTimeout(timeout)
@@ -884,7 +886,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // up with the latest poses without delaying the other two guests.
     function pump(paintLimit = 0) {
       if (!active()) return
-      const now = Date.now()
+      const now = (r.pumped = Date.now())
       let message
       // Rockets left standing are sent when they change, and to late joiners.
       const own = writePlanted(planted?.() ?? [])

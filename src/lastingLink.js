@@ -120,6 +120,8 @@ export class LastingLink extends Emitter {
         this.emit('data', text)
         if (this.closed) return
       }
+      // The timer of a hidden page may be too late to confirm it.
+      if (this.#owes && (Date.now() - this.#owes) * this.speed > 1000) this.road?.wake(this)
     }
     this.noticed()
   }
