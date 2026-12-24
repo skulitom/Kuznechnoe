@@ -39,7 +39,7 @@ function front({ local, box, Batch }, root, map, sign) {
   put(mid, 2.995, 1.703, 2.914, 0.552, 0.132, 0x424c43)
   const board = new Batch(), faces = new Batch()
   const face = (to, id, u, v, z, a, b) => to.face([[u - a / 2, v - b / 2, z], [u + a / 2, v - b / 2, z], [u + a / 2, v + b / 2, z], [u - a / 2, v + b / 2, z]], 0xffffff, outUv(id))
-  face(board, 'sign', mid, 2.997 - sill, 1.775, 2.86, 0.507)
+  face(board, 'sign', mid, 2.997 - sill, 1.782, 2.86, 0.507)
   board.finish(root, map, {}, false).material = sign
   // Opening hours on the wall, by the step that people wait on.
   face(faces, 'hours', left - 0.36, 1.46, 0.05, 0.36, 0.49)

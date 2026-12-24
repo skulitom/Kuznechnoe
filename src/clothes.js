@@ -86,7 +86,7 @@ export function clothesShop(ctx) {
   for (let i = 0; i < 8; i++) part(mid, 3.232, 0.1 + i * 0.168, wide - 0.03, 0.012, 0.012, 0x4c3323)
   part(mid, 3.31, 1.36, wide + 0.05, 0.23, 0.05, 0xb3a6a0)
   for (const x of [left - 0.01, right + 0.01]) part(x, 3.31, 0.68, 0.04, 0.23, 1.36, 0xa99c96)
-  part(mid, 3.405, 0.68, wide + 0.06, 0.03, 1.42, 0x6a625c)
+  part(mid, 3.405, 0.68, wide + 0.08, 0.03, 1.42, 0x6a625c)
   roof.awning(local, along + mid, 3.42, 0.68, wide + 0.06, 1.42)
   porchLight(along + entry.x - 0.42, 3.2)
   // Steel frame in the brick, white reveals and a tiled threshold.

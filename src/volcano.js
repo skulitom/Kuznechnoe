@@ -27,17 +27,17 @@ function front({ Batch, box, rod, local, steps, base, angle, porchLight, roof },
   box(mid, top - 0.035, far / 2, wide + 0.05, 0.07, far, concrete)
   steps.add(local(mid, 0, far / 2), angle, wide, far, base + top)
 
-  face('sign', 5.21, 8, 2.44, 3.81, 0.095)
+  face('sign', 5.21, 8, 2.44, 3.81, 0.105)
   box(6.605, 3.125, 0.05, 2.86, 1.44, 0.08, 0x2f2b30)
   face('banner', 0.8, 2.6, 0.9, 3.27, 0.05)
   frame(0.75, 2.65, 0.85, 3.32, 0.045, 0.1, rust)
   // The left door is never opened.
   box(5.67, 1.13, 0.035, 1.02, 2.18, 0.04, 0x55514a)
-  face('steel', 5.21, 6.13, 0.06, 2.17, 0.058)
+  face('steel', 5.21, 6.13, 0.06, 2.17, 0.067)
   // The post box, and a bucket for litter.
   box(4.4, 1.5, 0.19, 0.78, 0.52, 0.34, 0x24479a)
   box(4.4, 1.775, 0.2, 0.82, 0.03, 0.38, 0x1b3679)
-  face('post', 4.03, 4.77, 1.28, 1.72, 0.364)
+  face('post', 4.03, 4.77, 1.28, 1.72, 0.37)
   for (const [y, color] of [[0.02, ink], [0.12, 0xe3c02f], [0.2, ink], [0.28, 0xe3c02f], [0.34, ink]]) rod(local(5.02, y, 0.42), local(5.02, y + 0.1, 0.42), 0.15 + y * 0.06, color)
 
   // The doorway: a steel frame, plastered sides and one step up.
