@@ -798,6 +798,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
           const age = entry.receivedAt == null ? Infinity : (performance.now() - entry.receivedAt) / 1000
           entry.receivedAt = null
           p.carries = p.swimming && carries(p)
+          p.ice = s.season === 3
           entry.strike = Math.max(0, (entry.strike ?? 0) - dt)
           entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
           if (entry.strike || entry.five % 1) invalidate()

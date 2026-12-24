@@ -16,6 +16,7 @@ import { blueStop, platformLift } from './mastPlan.js'
 import { club, clubPoint, seats as hallSeats, shelter, shelterFloor } from './plazas.js'
 import { seats as retailSeats } from './retailPlan.js'
 import { camps, log, logsAt } from './firePlan.js'
+import { iceSeats } from './icePlan.js'
 import { field, seats as fieldSeats, schoolId } from './stadiumPlan.js'
 import { cornerId, lot } from './stationYard.js'
 import { yardSeats } from './terracePlan.js'
@@ -134,6 +135,12 @@ export function addLandings(data, terrain, add) {
     seat([x, z, benchAngle(x, z)], boxSeat.length, boxSeat.depth, boxSeat.height, 0, terrain(x, z), { back: -1, winter: false })
   for (const [x, z, a] of winterBeach.bench)
     seat([x, z, a], 2.4, 0.42, 0.435, 0, terrain(x, z), { winter: true })
+  // What the anglers sit on, out on the ice.
+  for (const { x, z, yaw, level, high, kind } of iceSeats) {
+    const y = level + high, [w, d] = kind === 'log' ? [.32, .32] : [.45, .29]
+    rows.push({ x, z, a: -yaw, width: .68, y, back: 1, pitch: .62, winter: true, ice: true })
+    add(site(x, z, w, d, -yaw).ring, () => y, true)
+  }
   for (const slab of slabs) {
     const base = terrain(...slab.at)
     add(slab.ring, (x, z) => base + slab.heightAt(x, z))

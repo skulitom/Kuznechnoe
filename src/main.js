@@ -17,6 +17,7 @@ import { Disc } from './discIcon.js'
 import { discId, sledId } from './sledPlan.js'
 import { Sled } from './sledIcon.js'
 import { fish } from './fishPlan.js'
+import { bareIce, byHoles } from './icePlan.js'
 import { outings } from './outings.js'
 import { makePhone } from './phone.js'
 import { networking, together } from './together.js'
@@ -1421,13 +1422,18 @@ function useRod() {
   dirty = true
   if (result === 'full') refuse()
   else if (result === 'kept') belt.show(2400, { [id]: 1 })
-  else if (result === 'ice') tell(tr('Озеро замёрзло. Удочка подождёт до весны.', 'The lake is frozen. The rod can wait until spring.'))
+  else if (result === 'ice') tell(tr('Озеро замёрзло. Поищите на льду свободную лунку.', 'The lake is frozen. Look for a free hole in the ice.'))
   else if (result === 'dry') tell(tr('Подойдите к озеру и посмотрите на воду.', 'Go up to a lake and look at the water.'))
 }
 // What to do next, the first few times.
 function rodTip(stage, id) {
   const press = finePointer() ? tr('ЛКМ', 'Click') : tr('Коснитесь', 'Tap'), holds = finePointer() ? tr('Держите ЛКМ', 'Hold the left button') : tr('Держите палец', 'Hold a finger')
-  if (stage === 'ready') hint('rod', holds + tr(', чтобы замахнуться, и отпустите: дольше — дальше', ' to swing the rod back and let go: longer casts farther'), 5200)
+  const { ice } = fishing.line
+  if (stage === 'ready' && ice) hint('icerod', press + (finePointer() ? tr(' — опустить леску в лунку', ' to let the line down the hole') : tr(', чтобы опустить леску в лунку', ' to let the line down the hole')), 5200)
+  else if (stage === 'waiting' && ice) hint('nod', tr('Ждите. Когда кончик удочки кивнёт — ', 'Wait. When the tip of the rod nods, ') + press.toLowerCase().replace('лкм', 'ЛКМ'), 5600)
+  else if (stage === 'quiet' && ice) hint('icequiet', tr('Не клюёт. Попробуйте другую лунку', 'Nothing bites here. Try another hole'), 4200, 3)
+  else if (stage === 'playing' && ice) hint('icereel', holds + tr(', чтобы вытянуть. Рвётся — отпустите', ' to bring it up. Let go when it pulls hard'), 4600, 2)
+  else if (stage === 'ready') hint('rod', holds + tr(', чтобы замахнуться, и отпустите: дольше — дальше', ' to swing the rod back and let go: longer casts farther'), 5200)
   else if (stage === 'waiting') hint('float', tr('Ждите. Когда поплавок уйдёт под воду — ', 'Wait. When the float goes under, ') + press.toLowerCase().replace('лкм', 'ЛКМ'), 5600)
   else if (stage === 'quiet') hint('quiet', tr('Не клюёт. Попробуйте забросить в другое место', 'Nothing bites here. Try another spot'), 4200, 3)
   else if (stage === 'playing') hint('reel', holds + tr(', чтобы подматывать. Рвётся — отпустите', ' to wind in. Let go when it pulls hard'), 4600, 2)
@@ -2936,7 +2942,8 @@ async function start() {
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
   const underPaws = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? world.sheets(x, y, z) : undefined
-  world?.cats.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: (x, y, z) => groundSeen(x, y, z) ?? underPaws(x, y, z), aloft: () => player.onRoof || player.climbing, prey: world.birds.prey })
+  const iced = (x, z) => s.season === 3 && byHoles(x, z)
+  world?.cats.explore({ iced, open: (x, z) => !player.start(x, z, 0, false, iced(x, z)).error, thawed: (x, z) => s.season !== 3 && !!player.waterAt(x, z), level: player.surface, drawn: (x, y, z) => groundSeen(x, y, z) ?? underPaws(x, y, z), aloft: () => player.onRoof || player.climbing, prey: world.birds.prey })
   world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
   petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
@@ -2981,7 +2988,7 @@ async function start() {
   sledding = sledPlay({ s, player, reduced, indoors, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, underfoot: (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)),
     sound: ambience.forage, puff: snow.puff, splash: event => world?.splash(event) })
   angels = angelPlay({ s, player, reduced, friends: () => friends?.others ?? [], fires: campfire.around, guest: () => !!friends && !friends.schedulesBlasts,
-    soft: (x, z) => !indoors(x, z) && (!!player.waterAt(x, z) || !onRink(x, z) && softGround(underfoot({ x, z, season: s.season }, false, player.stand(x, z)), s.season)),
+    soft: (x, z) => !indoors(x, z) && (player.waterAt(x, z) ? bareIce(x, z) : !onRink(x, z) && softGround(underfoot({ x, z, season: s.season }, false, player.stand(x, z)), s.season)),
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
   s.pack = bag.pack
   finds = world && lostPlay({ s, player, bag, ground: world.terrain })

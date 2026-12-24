@@ -18,6 +18,7 @@ import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { foodModel } from './foodModel.js'
 import { food, mealPose, mealTime, plated, remainder, remains } from './foodPlan.js'
 import { lasts, lineOut, rodPose } from './fishPlan.js'
+import { iceRodPose, nodOf } from './icePlan.js'
 
 const wool = new T.MeshLambertMaterial({ userData: { held: true }, color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xffbf54 })
@@ -549,7 +550,7 @@ export function carryView(camera, ball) {
     },
   }
   // The arm comes from the lower right however the hand is turned.
-  const armTurn = new T.Quaternion().setFromEuler(new T.Euler(-.8, 0, .48)), leftTurn = new T.Quaternion().setFromEuler(new T.Euler(-.72, 0, -.5)), sideTurn = new T.Quaternion().setFromEuler(new T.Euler(-.6, 0, -.92)), handTurn = new T.Quaternion(), mealTurn = new T.Quaternion()
+  const armTurn = new T.Quaternion().setFromEuler(new T.Euler(-.8, 0, .48)), leftTurn = new T.Quaternion().setFromEuler(new T.Euler(-.72, 0, -.5)), sideTurn = new T.Quaternion().setFromEuler(new T.Euler(-.6, 0, -.92)), lowTurn = new T.Quaternion().setFromEuler(new T.Euler(-.5, 0, -.3)), handTurn = new T.Quaternion(), mealTurn = new T.Quaternion()
   const euler = new T.Euler(), spot = new T.Vector3(), mouth = new T.Vector3()
   // A piece out of the packet, between the finger and thumb of the left hand.
   // The same hand opens a new pack.
@@ -568,12 +569,14 @@ export function carryView(camera, ball) {
     return snacks[id].userData.bit
   }
   // The rod leans towards the float and stays where it is while the eyes move
-  // up and down. The left hand winds the reel and takes the fish.
+  // up and down. The left hand winds the reel and takes the fish. The short
+  // winter rod is held out over the hole, and the fish goes on the snow.
   const pole = { tilt: .42, long: 0, turn: 0, wound: 0, at: 0 }, aim = new T.Euler(0, 0, 0, 'YXZ'), knob = new T.Vector3()
   function angling(s, hand, h, narrow, size, reduced) {
-    const { rod } = hand.userData, { line } = s, to = rodPose(line), out = lineOut(line.stage), now = performance.now() / 1000, dt = Math.max(0, Math.min(.1, now - pole.at))
+    const { rod } = hand.userData, { line } = s, ice = !!line.ice, to = ice ? iceRodPose(line) : rodPose(line), out = lineOut(line.stage), now = performance.now() / 1000, dt = Math.max(0, Math.min(.1, now - pole.at))
     const quick = reduced ? 1 : 1 - Math.exp(-to.pace * dt)
     let turn = 0
+    rod.winter(ice)
     if (out) {
       turn = Math.atan2(s.x - line.x, s.z - line.z) - s.yaw
       turn = Math.max(-.85, Math.min(.85, Math.atan2(Math.sin(turn), Math.cos(turn))))
@@ -583,17 +586,19 @@ export function carryView(camera, ball) {
     pole.long += (to.long - pole.long) * (reduced ? 1 : 1 - Math.exp(-6 * dt))
     pole.turn += (turn - pole.turn) * (reduced ? 1 : 1 - Math.exp(-8 * dt))
     const rise = Math.PI / 2 - pole.tilt + .85 * pole.long * (s.pitch || 0)
-    group.position.set(h * camera.aspect * (.56 - .05 * narrow), h * (-.62 + .2 * narrow), -.43)
-    group.quaternion.setFromEuler(aim.set(Math.max(-.15, Math.min(1.5, rise)) - Math.PI / 2, .1 + pole.turn, 0))
+    // The short one points across, so that its end is over the hole.
+    group.position.set(h * camera.aspect * (.56 - .05 * narrow - (ice ? .1 : 0)), h * (-.62 + .2 * narrow), -.43)
+    group.quaternion.setFromEuler(aim.set(Math.max(-.15, Math.min(1.5, rise)) - Math.PI / 2, (ice ? .1 + .34 * pole.long : .1) + pole.turn, 0))
     // The thin end gives towards the float.
     spot.set(line.x, line.level, line.z).applyMatrix4(camera.matrixWorldInverse).sub(group.position).applyQuaternion(handTurn.copy(group.quaternion).invert())
-    rod.pose(pole.long, out ? line.bend : line.stage === 'swing' ? -.12 * line.force : 0, out ? spot.x : 0, out ? spot.z : -1)
+    const nod = ice ? nodOf(line.stage, line.age, line.id) : 0
+    rod.pose(pole.long, out ? line.bend + .16 * Math.max(0, nod - .3) : line.stage === 'swing' ? -.12 * line.force : 0, out ? spot.x : 0, out ? spot.z : -1, nod)
     if (line.stage === 'playing' && !reduced) pole.wound += dt * (line.winding ? 7 : 0)
     else if (line.stage === 'back' && !reduced) pole.wound += 9 * dt
     rod.wind(pole.wound)
     // Shaping a fish takes a moment. Nobody notices it while the float lies still.
-    if (line.stage === 'waiting' && line.next && line.age > 1.2) snacks['fish ' + line.next] ??= fishHand(line.next)
-    const fishing = line.stage === 'lifting' || line.stage === 'caught', reeling = line.stage === 'playing' || line.stage === 'back'
+    if (!ice && line.stage === 'waiting' && line.next && line.age > 1.2) snacks['fish ' + line.next] ??= fishHand(line.next)
+    const fishing = !ice && (line.stage === 'lifting' || line.stage === 'caught'), reeling = line.stage === 'playing' || line.stage === 'back'
     if (fishing) {
       const key = 'fish ' + line.id, age = line.age
       snacks[key] ??= fishHand(line.id)
@@ -610,8 +615,8 @@ export function carryView(camera, ball) {
     } else if (reeling) {
       snackHand('reel')
       other.children[0].position.set(-.072, -.088, .026)
-      const a = pole.wound
-      knob.set(-.034, .138 - .031 * Math.sin(a), -.064 + .031 * Math.cos(a)).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
+      const a = pole.wound, [left, up, front, round] = rod.knob
+      knob.set(left, up - round * Math.sin(a), front + round * Math.cos(a)).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
       other.position.copy(knob)
       other.rotation.set(-.2, .35, -.95)
     }
@@ -619,7 +624,7 @@ export function carryView(camera, ball) {
     if (!other.visible) return
     other.scale.setScalar(size)
     // From the side, or the sleeve would hide the reel.
-    other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(reeling ? sideTurn : leftTurn)
+    other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(ice ? lowTurn : reeling ? sideTurn : leftTurn)
   }
   // The rod and the hand under the fish, for the line between them.
   const tackle = () => ({ rod: { ...meals.udochka.userData.rod, model: meals.udochka.userData.item, long: pole.long }, palm: snacks['fish ' + pole.fish]?.userData.item })
