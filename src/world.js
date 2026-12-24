@@ -107,6 +107,8 @@ import { woodFloor, trunkRadius } from './woodFloorPlan.js'
 import { woodFloorView } from './woodFloorModel.js'
 import { berrySpots, smallPlaces } from './berryPlan.js'
 import { campLogs, hearthView } from './hearthView.js'
+import { cairns } from './cairns.js'
+import { cairnRadius, tops } from './summitPlan.js'
 import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
 import { livestock } from './backyardLife.js'
@@ -639,6 +641,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r),
   })
   const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
+  // Nothing grows up through the cairns.
+  for (const { x, z } of tops) {
+    grassVisibility.part(x, z, .8)
+    field.part(x, z, .8)
+    partPlants(lowPlants, x, z, .7)
+    smallGrowth.add(x, z, .9)
+  }
   const showWoodFloor = woodFloorView(scene, camera, lying, season, small, assets)
   const sticks = fallenSticks(woods, floor, (x, z) => !lying.covers(x, z, .4) && !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
@@ -809,6 +818,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showThings = thingView(scene, reduced), showCooking = cookView(scene, reduced)
   const showCrackers = crackerView(scene, reduced)
   campLogs(scene, floor, season)
+  cairns(scene, floor, season, assets)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
   // From here on, the glow of the lamps, the snow and the rooms are not part of the weather outside.
   watching = false
@@ -1186,6 +1196,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       round(x, z, visit) {
         woods.each(x, z, .9, (a, b, tall) => visit(a, b, trunkRadius(tall)))
         lying.solid(x, z, visit)
+        for (const top of tops) if (Math.abs(top.x - x) < 2 && Math.abs(top.z - z) < 2) visit(top.x, top.z, cairnRadius)
       },
       rests: lying.seats,
       rock,

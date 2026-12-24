@@ -36,6 +36,16 @@ export const badges = {
   quarry: ['Первый ряд', 'Front row', 'Застаньте взрыв в карьере «Ровное» ближе чем в 600 м', 'Be within 600 m of a blast at Rovnoye quarry'],
   places: ['Знаю каждый угол', 'Know every corner', 'Придите в 25 мест, отмеченных на карте', 'Walk to 25 places marked on the map'],
 
+  offGround: ['Руки помнят', 'Hands remember', 'Поднимитесь по скале на 5 метров', 'Climb five metres of rock'],
+  tenMetres: ['Четвёртый этаж', 'Fourth floor', 'Поднимитесь по стене на 10 метров, не касаясь земли. Отдыхать на уступах можно', 'Climb 10 m up a wall without touching the ground. You may rest on ledges'],
+  quarryWall: ['Без лифта', 'No lift', 'Поднимитесь на 20 метров по стене карьера, не касаясь земли', 'Climb 20 m up a quarry wall without touching the ground'],
+  wetRock: ['Дождь не помеха', 'Rain or no rain', 'Выберитесь на верх скалы под дождём, хотя бы на 4 метра', 'Climb out on top of a rock face in the rain, at least 4 m up'],
+  downClimb: ['Задний ход', 'Reverse gear', 'Слезьте по скале на 8 метров, не спрыгивая', 'Climb down 8 m of rock without jumping off'],
+  caught: ['Передумали', 'Second thoughts', 'Ухватитесь за скалу в падении', 'Catch hold of the rock in mid-fall'],
+  threeTops: ['Здесь были мы', 'We were here', 'Распишитесь в тетрадях на трёх вершинах', 'Sign the notebooks on three tops'],
+  allTops: ['Полная тетрадь', 'A full notebook', 'Распишитесь на всех 12 вершинах', 'Sign the notebooks on all 12 tops'],
+  samePen: ['Одной ручкой', 'Sharing a pen', 'Распишитесь на вершине вместе с другом', 'Sign a notebook on a top together with a friend'],
+
   together: ['Рука об руку', 'Side by side', 'Пройдите рядом с другом 100 м', 'Walk 100 m next to a friend'],
   waves: ['Привет!', 'Hello there', 'Помашите друг другу', 'Wave to a friend and get a wave back'],
   sideBySide: ['Место рядом', 'Room for one more', 'Посидите рядом с другом', 'Sit down next to a friend'],
@@ -52,9 +62,11 @@ export const chapters = [
   { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'ice', 'berries', 'snake', 'plantain', 'snacks', 'kitchen', 'radio', 'campfire', 'storm', 'newYear', 'farSteps'] },
   { name: ['Походы', 'Hikes'], note: ['Засчитываются, если прийти пешком', 'These count when you arrive on foot'],
     ids: ['summit', 'hills', 'sunrise', 'trek', 'ruins', 'overlook', 'mast', 'pond', 'bog', 'quarry', 'places'] },
+  { name: ['Скалолазание', 'Climbing'], note: ['Тетради лежат в коробках, в каменных турах на вершинах', 'The notebooks are in tins, in the cairns on the tops'],
+    ids: ['offGround', 'tenMetres', 'quarryWall', 'wetRock', 'downClimb', 'caught', 'threeTops', 'allTops', 'samePen'] },
   { name: ['Вместе', 'Together'], ids: ['together', 'waves', 'sideBySide', 'shoulders', 'flip', 'snowball', 'spark', 'roped', 'four'] },
   { name: ['Кошки и секреты', 'Cats and secrets'], ids: ['pet', 'cats', 'visitors', 'secret'] },
 ]
 
 // How many it takes for those that count something.
-export const goals = { steps: 100, farSteps: 10000, berries: 3, snacks: 10, kitchen: 5, radio: 6, hills: 3, places: 25, cats: 8, visitors: 9 }
+export const goals = { steps: 100, farSteps: 10000, berries: 3, snacks: 10, kitchen: 5, radio: 6, hills: 3, places: 25, threeTops: 3, allTops: 12, cats: 8, visitors: 9 }

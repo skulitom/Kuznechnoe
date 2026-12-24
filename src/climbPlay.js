@@ -6,10 +6,11 @@ const { max, min, random, round } = Math
 // Weaker than this the arms shake and the breath gets loud.
 export const tired = .32
 
-export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = () => {}, unlock = () => {}, touch = () => false, moved = () => {} }) {
+export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = () => {}, unlock = () => {}, log = () => {}, touch = () => false, moved = () => {} }) {
   let breath = 0, silent = 0, shown = 1, from = null, asked = 0, below
   // `limb` is the hand or boot that has just arrived somewhere.
   function tell(kind, limb) {
+    log(kind, limb)
     if (kind === 'hold' || kind === 'foot') return sound(limb.pole ? 'rung' : limb.bark ? 'bark' : kind === 'hold' ? 'hold' : 'toe', s, .55 + .45 * random())
     moved()
     if (kind === 'grab') {

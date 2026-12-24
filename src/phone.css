@@ -83,6 +83,9 @@ dialog.phone::backdrop {
 .screen[data-page='secrets'] {
   --highlight: #d6baff;
 }
+.screen[data-page='summits'] {
+  --highlight: #a9dd8c;
+}
 .graniteScene {
   display: block;
   width: 100%;
@@ -255,6 +258,60 @@ dialog.phone::backdrop {
   box-shadow: inset 0 1px 2px #fff5;
   width: 34px;
   height: 34px;
+}
+.topsApp {
+  background: linear-gradient(110deg, #6f9a5638, transparent), #ffffff0d;
+}
+.topsApp i {
+  background: linear-gradient(145deg, #b6dd7d, #4c8a55);
+}
+.topsApp span {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 650;
+}
+.topsApp small {
+  font-size: 12px;
+  font-weight: 500;
+  color: #b8cfdd;
+}
+/* Four plain numbers above the list of tops. */
+.climbs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.climbs div {
+  padding: 9px 11px;
+  background: #ffffff0b;
+  border-radius: 14px;
+}
+.climbs b {
+  display: block;
+  font-size: 18px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.entry.top {
+  align-items: flex-start;
+}
+.entry.top button {
+  align-self: center;
+  flex: none;
+  max-width: 92px;
+  padding: 7px 9px;
+  gap: 5px;
+  font-size: 11px;
+  line-height: 1.15;
+  white-space: normal;
+  text-align: left;
+  color: var(--highlight);
+  background: #ffffff12;
+  border-radius: 12px;
+}
+.earned.top span {
+  color: inherit;
 }
 .screen[data-page='cheats'] {
   background: linear-gradient(165deg, #443747, #112636 58%, #0b1c29);

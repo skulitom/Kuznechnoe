@@ -7,6 +7,7 @@ import { mouthful } from './foragePlan.js'
 import { partIds } from './partPlan.js'
 import { places } from './places.js'
 import { badges, goals } from './badges.js'
+import { readEntry, tops } from './summitPlan.js'
 
 // Match the existing stable English IDs. The names used by the petting prompt
 // are in the accusative, whereas the album needs the nominative.
@@ -70,7 +71,11 @@ const key = 'kuznechnoe.pocket.v1'
 const catIds = albumCats.map((c) => c.name)
 const secretIds = secrets.map((e) => e.id)
 const berryIds = Object.keys(mouthful)
-const placeIds = places.map(p => p.id)
+const placeIds = places.map(p => p.id), topIds = tops.map(top => top.id)
+// The numbers of the climbing log in metres, and the most each can sensibly be: the highest wall without
+// touching the ground, all the way up rock put together, the highest point on foot and the longest fall.
+const metres = { wall: 200, up: 1e6, high: 200, fall: 200 }
+const mostSignatures = 60
 const point = at => Array.isArray(at) && at.length === 2 && at.every(v => Number.isFinite(v) && Math.abs(v) < 5000)
 const known = (values, ids) => new Set(ids.filter((id) => Array.isArray(values) && values.includes(id)))
 
@@ -150,6 +155,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // The walk under way: where it began, where it is and what it has passed.
   let walk = point(data.walk?.from) && point(data.walk.at)
     ? { from: data.walk.from, at: data.walk.at, via: ['centre', 'shore'].filter(id => Array.isArray(data.walk.via) && data.walk.via.includes(id)) } : null
+  // Your own lines in the notebooks on the tops, and which tops have one.
+  const signed = known(data.signed, topIds)
+  let signatures = Array.isArray(data.signatures) ? data.signatures.filter(text => readEntry(text)).slice(-mostSignatures) : []
+  const climbs = Object.fromEntries(Object.entries(metres).map(([id, most]) => [id, data.climbs?.[id] > 0 && data.climbs[id] <= most ? data.climbs[id] : 0]))
   const berries = () => berryIds.filter(id => tasted.has(id)).length
   const dishes = () => dishIds.filter(id => tasted.has(id)).length
   const parts = () => partIds.filter(id => tasted.has(id)).length
@@ -159,6 +168,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const tally = {
     steps: () => steps, farSteps: () => steps, hills: () => hills.length, places: () => visited.size,
     berries, snacks: () => tasted.size - berries() - dishes() - roasts() - parts(), kitchen: dishes, radio: parts,
+    threeTops: () => signed.size, allTops: () => signed.size,
     cats: () => cats.filter(c => petted.has(c.name)).length, visitors: () => visitors.filter(c => petted.has(c.name)).length,
   }
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
@@ -183,6 +193,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(tasted.size && { tasted: [...tasted] }),
       ...(hills.length && { hills }),
       ...(walk && { walk }),
+      ...(signed.size && { signed: [...signed], signatures }),
+      ...(Object.values(climbs).some(Boolean) && { climbs }),
       wallpaper,
     }
   }
@@ -236,6 +248,21 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (hills.length >= goals.hills) return
     hills.push([x, z])
     reach('hills')
+  }
+  function sign(id, text) {
+    if (!topIds.includes(id) || !readEntry(text)) return
+    signed.add(id)
+    signatures = [...signatures, text].slice(-mostSignatures)
+    reach('threeTops', 'allTops')
+  }
+  // These numbers only grow, a centimetre or more at a time.
+  function climbedTo(marks) {
+    let grown = false
+    for (const [id, value] of Object.entries(marks)) if (value > climbs[id] + .01) {
+      climbs[id] = Math.min(metres[id], Math.round(100 * value) / 100)
+      grown = true
+    }
+    if (grown) save()
   }
   // What has been eaten or drunk, and which radio parts have been found.
   function taste(id) {
@@ -340,6 +367,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     hills,
     visit,
     climb,
+    signed,
+    get signatures() { return signatures },
+    sign,
+    climbs,
+    climbedTo,
     taste,
     get walk() { return walk },
     // Written down with the next footstep.

@@ -1,0 +1,133 @@
+/* A squared page out of a school notebook, held open over the view. */
+dialog.glass.notebook {
+  --ink: #27356f;
+  display: flex;
+  flex-direction: column;
+  width: min(94vw, 460px);
+  max-height: min(88dvh, 760px);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px 14px 14px 5px;
+  color: var(--ink);
+  background:
+    linear-gradient(90deg, transparent 43px, #cf6f6a99 43px 44.5px, transparent 44.5px),
+    linear-gradient(#9fb8d24d 1px, transparent 1px) 0 7px / 100% 18px,
+    linear-gradient(90deg, #9fb8d24d 1px, transparent 1px) 7px 0 / 18px 100%,
+    #f4f3ea;
+  box-shadow:
+    0 24px 60px #02142380,
+    inset 14px 0 18px -14px #1e2a3a59;
+}
+dialog.glass.notebook:not([open]) {
+  display: none;
+}
+.notebook #dismiss {
+  color: #4b5568;
+  background: #ffffffa8;
+}
+.notebook .page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-family: 'Segoe Print', 'Bad Script', 'Comic Sans MS', Georgia, serif;
+}
+.notebook h2 {
+  padding: 17px 52px 9px 58px;
+  font-size: 21px;
+  letter-spacing: 0;
+  color: #2b2f3a;
+}
+.notebook h2 small {
+  margin-left: 10px;
+  font-size: 15px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.notebook ol {
+  margin: 0;
+  padding: 4px 22px 14px 58px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #9fb8d2 transparent;
+  list-style: none;
+  outline: none;
+}
+.notebook li {
+  margin-top: 13px;
+  transform-origin: 0 50%;
+}
+.notebook time {
+  display: block;
+  font-size: 12px;
+  opacity: 0.72;
+}
+.notebook p {
+  margin: 1px 0 0;
+  font-size: 16px;
+  line-height: 1.38;
+  color: inherit;
+}
+.notebook li b {
+  display: block;
+  margin-top: 1px;
+  font-size: 15px;
+  font-weight: 400;
+  text-align: right;
+}
+.notebook li b::before {
+  content: '— ';
+}
+.ink0 { color: #27356f; }
+.ink1 { color: #2b2f3a; }
+.ink2 { color: #3b2f78; }
+.ink3 { color: #1f5a50; }
+.slant0 { rotate: -0.7deg; }
+.slant1 { rotate: 0.4deg; }
+.slant2 { rotate: -0.25deg; }
+.slant3 { rotate: 0.8deg; }
+.notebook li.fresh {
+  animation: written 0.9s ease-out;
+}
+@keyframes written {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 -8% 0 0); }
+}
+.pen {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 18px 15px 58px;
+}
+.pen .pill {
+  flex: none;
+  padding: 0 21px;
+}
+.pen .pill:not(.accent) {
+  color: #2b2f3a;
+  background: #2b2f3a17;
+}
+.pen small {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #4b5568;
+}
+@media (max-width: 480px) {
+  .notebook h2 {
+    padding: 15px 48px 7px 54px;
+    font-size: 19px;
+  }
+  .notebook ol {
+    padding-right: 16px;
+  }
+  .pen {
+    padding-right: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notebook li.fresh {
+    animation: none;
+  }
+}
