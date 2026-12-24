@@ -1421,8 +1421,9 @@ export function forest(
   }
   // The bushes that are left stand in the walker's way.
   const bushes = []
-  for (let i = 0; i < plants.shrubs.length; i += 8) {
-    const [x, y, z, h, k, a, b, d] = plants.shrubs.slice(i, i + 8)
+  const { shrubs } = plants
+  for (let i = 0; i < shrubs.length; i += 8) {
+    const x = shrubs[i], y = shrubs[i + 1], z = shrubs[i + 2], h = shrubs[i + 3], k = shrubs[i + 4], d = shrubs[i + 7]
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
     if (onCentreBay(x, z, h * 0.7) || (d >= 0 && onBendPaving(x, z, h * .7))) continue
@@ -1439,7 +1440,7 @@ export function forest(
       plantShrub(pos, x, y, z, h, k, treeGround)
       bushes.push(x, z, h)
     }
-    colour.push(4 + k, a, b, d)
+    colour.push(4 + k, shrubs[i + 5], shrubs[i + 6], d)
   }
   geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(pos), 4))
   geom.setAttribute('species', new T.InstancedBufferAttribute(new Float32Array(colour), 4))
