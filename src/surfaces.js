@@ -11,7 +11,7 @@ const spans = [9, 64]
 function solid({ isMesh, isSkinnedMesh, isInstancedMesh, frustumCulled, material: m, geometry: g }) {
   return !!isMesh && !isSkinnedMesh && frustumCulled && !Array.isArray(m) &&
     !!(m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial) &&
-    !m.alphaTest && !m.userData.unpainted && (!m.transparent || !!m.userData.pavement) &&
+    (!!m.userData.net || !m.alphaTest && !m.userData.unpainted && (!m.transparent || !!m.userData.pavement)) &&
     !g.isInstancedBufferGeometry && g.attributes.position?.array instanceof Float32Array && g.attributes.position.itemSize === 3 &&
     (!isInstancedMesh || !!g.attributes.normal)
 }
@@ -155,7 +155,8 @@ export function surfaces(scene) {
   }
 
   let out = new Float32Array(fields * 2048)
-  function collect(x0, y0, z0, x1, y1, z1) {
+  // Wire fences and goal nets only count for `nets`: a ball does not get through, and paint does.
+  function collect(x0, y0, z0, x1, y1, z1, nets) {
     let n = 0
     const c = new Float32Array(9), v = [0, 0, 0]
     const apart = (a, i) => a[i] > x1 || a[i + 3] < x0 || a[i + 2] > z1 || a[i + 5] < z0 || a[i + 1] > y1 || a[i + 4] < y0
@@ -208,6 +209,7 @@ export function surfaces(scene) {
       out[o + 21] = kind
     }
     for (const { mesh, box, index, blocks, place, shape, fine } of neighbourhood(x0, z0, x1, z1)) {
+      if (mesh.material.userData.net && !nets) continue
       const g = shape ?? mesh.geometry, kind = (mesh.material.side === DoubleSide ? twoSided : 0) + (place ? unpainted : 0)
       let visible
       for (const b of blocks) {

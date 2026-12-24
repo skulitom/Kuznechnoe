@@ -59,7 +59,7 @@ import { lakeWood } from './lakeWoods.js'
 import { hillTrees, gardenLamp } from './lookout.js'
 import { trunks } from './forestPlan.js'
 import {
-  aboard, trainBlocked, trainSeat, depotObstacles, stationFloor, datum,
+  aboard, trainBlocked, trainSeat, depotObstacles, stationFloor, datum, deck,
   express, railPoint, railLocal, bearing,
 } from './stationPlan.js'
 import { cornerId, yardObstacles } from './stationYard.js'
@@ -437,14 +437,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         (!own || (s.x - firX) ** 2 + (s.z - firZ) ** 2 >= firSite.radius ** 2)) return 'tree'
     const aboveBay = moving && roof && clearance >= stairBay.sill + 15.3
     if (hasStairs && !aboveBay && stairBlocked(x, z, s, step)) return 'wall'
-    if (hasStation && (trainBlocked(x, z) || ticketBlocked(x, z, s))) return 'wall'
-    if (hasSun && sunBlocked(x, z, s, upper)) return 'wall'
+    // Small things fly over a train and a shop.
+    const y = size === body ? -Infinity : clearance
+    if (hasStation && (y < datum + deck + 2.65 && trainBlocked(x, z) || y < hallLevel + 4.8 && ticketBlocked(x, z, s))) return 'wall'
+    if (hasSun && y < sunSill + 7.2 && sunBlocked(x, z, s, upper)) return 'wall'
     if (hasGrocer && !(moving && roof && onGrocerRoof(clearance)) && grocerBlocked(x, z, s)) return 'wall'
     const below = shop => !(moving && roof && shop.over(clearance))
     if (shops.some(shop => below(shop) && shop.blocked(x, z, s))) return 'wall'
-    if (hasMarket && shopBlocked(x, z, s)) return 'wall'
+    if (hasMarket && shopBlocked(x, z, s) && y < baseSurface(x, z) + 5.5) return 'wall'
     if (powerFence && powerDoorBlocked(x, z, s)) return 'wall'
-    if (marshCrossing(x, z) === 'rail') return 'wall'
+    if (!size.faces && marshCrossing(x, z) === 'rail') return 'wall'
     if (x > 1570 && x < 1596 && z > 442 && z < 474)
       for (const [a, b, , r] of eastPines) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
     if (nearBog(x, z))
@@ -1488,7 +1490,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (inside) return y > inside.ceiling || !!obstacle(x, z, true, y, inside.upper, inside.step, small)
       // Only the roof itself is solid. Below eaves and porches there is air.
       const top = roof?.height(x, z, true) ?? -Infinity
-      return !!obstacle(x, z, true, y, undefined, undefined, faces ? seen : small) || (y <= top && y > top - 0.6)
+      return !!obstacle(x, z, true, y, undefined, undefined, faces ? seen : small) || (y <= top && y > top - 0.25)
     },
     // The same walls for things that can also land on a roof.
     wallAt(x, y, z, faces) {

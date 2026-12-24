@@ -19,7 +19,7 @@ export function drawnRooms(surfaces) {
       if (!at || now - at.time > stale || Math.max(Math.abs(x - at.x), Math.abs(y - at.y), Math.abs(z - at.z)) + far > at.r) {
         // Where there is little, look further at once.
         const r = Math.max(at?.faces.count < 200 ? 2.7 : around, far)
-        at = { x, y, z, r, time: now, faces: surfaces.collect(x - r, y - r, z - r, x + r, y + r, z + r) }
+        at = { x, y, z, r, time: now, faces: surfaces.collect(x - r, y - r, z - r, x + r, y + r, z + r, true) }
         sets.set(item, at)
       }
       return cast(at.faces, x, y, z, dx, dy, dz, far) ?? null
@@ -68,7 +68,13 @@ export function drawnRooms(surfaces) {
 // whatever is solid without them, like a pane of glass, and all of it until the town is measured.
 // `solid` then only answers yes or no, so the wall faces away from where most of it is around.
 export function meets(touch, solid, item, x, y, z, dx, dy, dz, far) {
-  const hit = touch?.(item, x, y, z, dx, dy, dz, far), seen = hit !== undefined
+  let hit = touch?.(item, x, y, z, dx, dy, dz, far)
+  const seen = hit !== undefined, flat = Math.hypot(dx, dz)
+  // It is wider than a line, and does not slip through between the boards of a fence.
+  if (seen && flat > .3 && !(hit?.ny <= .5)) for (const side of [-.05, .05]) {
+    const l = Math.hypot(far, side), other = touch(item, x, y, z, (dx * far - dz / flat * side) / l, dy * far / l, (dz * far + dx / flat * side) / l, l)
+    if (other?.ny <= .5 && other.nx * dx + other.ny * dy + other.nz * dz < -.3 && !(hit?.distance < other.distance)) hit = other
+  }
   const a = x + dx * far, b = y + dy * far, c = z + dz * far
   // Where the ground ends at a wall, the wall comes first.
   if (hit?.ny <= .5 || !solid(a, b, c, seen)) return hit

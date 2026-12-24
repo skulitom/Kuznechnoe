@@ -21,6 +21,7 @@ import { apteka } from '../src/aptekaPlan.js'
 import { krasnoe } from '../src/krasnoePlan.js'
 import { sweetShop } from '../src/sweetShopPlan.js'
 import { rise, sill, sunFloor } from '../src/sunPlan.js'
+import { datum, deck, express, railPoint } from '../src/stationPlan.js'
 import { shopPosition } from '../src/marketPlan.js'
 import { fireworks } from '../src/fireworks.js'
 import { pocket } from '../src/pocket.js'
@@ -70,6 +71,17 @@ test('every shop is a room with a floor and a ceiling, and the street is not', (
   }
   assert.equal(p.room(1300, 25, 40), undefined)
   assert.ok(!indoors(1300, 40))
+})
+
+test('things fly over a train and a shop, however full it is', () => {
+  const { p } = visit([1300, 40])
+  for (const [name, [x, z], floor, top] of [
+    ['train', railPoint(40, express.w + 1.5), datum + deck, 2.7], ['market', shopPosition(.3, 13), p.surface(...shopPosition(.3, 13)), 5.6], ['sun', [1189.7, 57], sill, 7.3],
+  ]) for (const blocked of [p.wallAt, p.snowBlocked]) {
+    assert.ok(blocked(x, floor + 1, z) && blocked(x, floor + 2, z), name)
+    assert.ok(!blocked(x, floor + top, z) && !blocked(x, floor + 12, z), 'above the ' + name)
+    assert.ok(p.blockedAt(x, z, floor + top), 'nobody walks there')
+  }
 })
 
 test('things fly out of an open window but not through a closed one', () => {

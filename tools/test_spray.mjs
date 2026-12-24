@@ -160,16 +160,19 @@ test('faces that are neighbours only in the list are all found again, wherever t
   }
 })
 
-test('doors and people stop the spray without taking paint, foliage and glass let it through', () => {
+test('doors and people stop the spray without taking paint, foliage, glass and wire let it through', () => {
   const door = new T.Mesh(new T.PlaneGeometry(2, 4), solid())
   door.position.z = -1
   const leaves = new T.Mesh(new T.PlaneGeometry(4, 4).translate(0, 1, -.5), new T.MeshLambertMaterial({ alphaTest: .3 }))
   const glass = new T.Mesh(new T.PlaneGeometry(4, 4).translate(0, 1, -.6), new T.MeshLambertMaterial({ transparent: true }))
-  const { index } = townOf(wall(), door, leaves, glass)
+  const wire = new T.Mesh(new T.PlaneGeometry(4, 4).translate(0, 1, -.4), new T.MeshLambertMaterial({ transparent: true, userData: { net: true } }))
+  const { index } = townOf(wall(), door, leaves, glass, wire)
   const set = everything(index)
   const hit = cast(set, 0, 1.7, 0, 0, 0, -1, 5)
   assert.ok(Math.abs(hit.distance - 1) < 1e-6 && !hit.holds)
   assert.equal(stamp(set, { x: 0, y: 1.7, z: -1, nx: 0, ny: 0, nz: 1, r: .1 }, 0, () => assert.fail('painted a door')), 0)
+  // A ball does not get through the wire of a fence.
+  assert.ok(Math.abs(cast(index.collect(-9, -9, -9, 9, 9, 9, true), 0, 1.7, 0, 0, 0, -1, 5).distance - .4) < 1e-6)
 })
 
 test('the full faces are searched after a distant view has simplified them', () => {
