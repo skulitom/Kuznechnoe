@@ -32,7 +32,7 @@ export function houseOfCulture(site) {
   const brick = 0xc2a98f,
     cap = 0x736a62,
     base = 0x978579
-  // The bodies stay a hand behind the tiled skins that hallWing.js lays around them.
+  // The bodies stand a few centimetres behind the tiled skins that hallWing.js lays around them.
   box(width / 2, 4.43, -4.98, width - 0.1, 12.68, 9.68, brick)
   box(8.04, 4.24, -24.485, 15.96, 12.31, 29.52, brick)
   box(20.2575, 2.44, -24.485, 8.455, 8.92, 29.52, 0xcbb29b)
