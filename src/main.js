@@ -7,7 +7,8 @@ import { fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
-import { footing } from './footing.js'
+import { footing, softGround } from './footing.js'
+import { treadOf } from './tread.js'
 import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
 import { fishPlay } from './fishing.js'
@@ -2894,7 +2895,10 @@ async function start() {
     tell('WebGL 2 is unavailable. Showing the interactive map.', 6000)
   }
   trip = journey(data.route)
-  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature, blocked: (x, z) => !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
+  const underfoot = footing(data)
+  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
+    tread: treadOf({ s, underfoot, stand: () => player.stand(), shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }),
+    blocked: (x, z) => !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
     if (muted !== undefined && !menuOpen())
@@ -2973,12 +2977,11 @@ async function start() {
     treated: slot => tell(friends.nameOf(slot) + tr(' налил вам чаю', ' poured you some tea'), 2300) })
   heavy = heavyPlay({ s, player, reduced, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
-  const underfoot = footing(data), softly = new Set(['grass', 'leaves', 'litter', 'earth', 'sand', 'bog'])
   treads = sandPrints(s, player, (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)))
   sledding = sledPlay({ s, player, reduced, indoors, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, underfoot: (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)),
     sound: ambience.forage, puff: snow.puff, splash: event => world?.splash(event) })
   angels = angelPlay({ s, player, reduced, friends: () => friends?.others ?? [], fires: campfire.around, guest: () => !!friends && !friends.schedulesBlasts,
-    soft: (x, z) => !indoors(x, z) && (!!player.waterAt(x, z) || !onRink(x, z) && softly.has(underfoot({ x, z, season: s.season }, false, player.stand(x, z)))),
+    soft: (x, z) => !indoors(x, z) && (!!player.waterAt(x, z) || !onRink(x, z) && softGround(underfoot({ x, z, season: s.season }, false, player.stand(x, z)), s.season)),
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
   s.pack = bag.pack
   finds = world && lostPlay({ s, player, bag, ground: world.terrain })
@@ -3318,6 +3321,8 @@ async function start() {
               onIce: s.onIce,
               waterLevel: s.waterLevel,
               eyeHeight: eyeHeight(s),
+              // How the ground gives way: the share of the usual pace, the depth of the boots and the hold.
+              tread: { ...player.tread, depth: s.sink, sliding: player.sliding },
               climbing: player.climbing,
               onRoof: player.onRoof,
               flashlight: s.flashlight,

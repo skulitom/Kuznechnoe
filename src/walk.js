@@ -15,6 +15,7 @@ import { bankClumps } from './marshAlders.js'
 import { marshCrossing } from './railMarsh.js'
 import { waterField } from './swimming.js'
 import { crouchDrop, eyeSink, shoulderHeight, under } from './dive.js'
+import { firm, slick } from './tread.js'
 import { kioskId } from './fairPlan.js'
 import { easternObstacles } from './novostroyekPlan.js'
 import { pondObstacles, pondFences } from './forestPondPlan.js'
@@ -127,7 +128,7 @@ const standingHeight = 1.87
 export function eyeHeight(state) {
   if (state.seat) return state.seat.eye ?? 0.81
   const drop = Math.max(state.crouch ?? 0, eyeSink * (state.immersion ?? 0))
-  const height = 1.77 - drop - 0.15 * flatInterior(state) * Math.max(0, 1 - drop / crouchDrop) + state.bob
+  const height = 1.77 - drop - 0.15 * flatInterior(state) * Math.max(0, 1 - drop / crouchDrop) + state.bob - (state.sink ?? 0)
   // The lake bed is drawn right below the surface. Under water the view stays
   // just above it, behind the murk that covers the screen.
   const dive = under({ crouch: state.crouch, depth: state.immersion })
@@ -137,14 +138,20 @@ export function eyeHeight(state) {
 // Boots hardly hold on ice. This is how fast they can change the speed there, in
 // metres a second squared: a steady scrape, and more of it the wilder the slide.
 const scrape = 2.4, scramble = 0.35
+// What the weight of the body does on a slope, in the same units.
+const weight = 9.8
+// How long the soles find little hold after one of them has shot away, and how long the
+// body takes to straighten up, in seconds.
+const slipping = 0.4, recovery = 0.8
 // The pace left in the middle of a thick bush: crouching, walking and running.
 const pushing = { crouch: 0.6, walk: 0.9, run: 1.5 }
 // The highest step that the runners of a sled still get over.
 const sledStep = 0.3
 
 // The world adds what only it knows: the height of the ice on a stream and how
-// thick the bushes are, from 0 in the open to 1 in the middle of one.
-export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath } = {}) {
+// thick the bushes are, from 0 in the open to 1 in the middle of one. `tread` tells how the
+// ground under the walker gives way, see tread.js.
+export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, tread, chance = Math.random } = {}) {
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
   // Plans can supply a bare wall footprint, a height above the local
@@ -581,10 +588,42 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let footPhase = startPhase
   // Whether the boots last pushed off from ice. In the air there is nothing better to push against.
   let icy = false, sliding = false
+  // How the ground gives way, where and in what weather that was asked, and which way it falls.
+  let give = firm, feltX, feltZ, feltSeason, feltWeather, fallX = 0, fallZ = 0
+  // The share of the usual pace, how deep standing feet have settled, the extra depth of a
+  // landing, and the time since a sole shot away with the side it went to.
+  let share = 1, mire = 0, landed = 0, slipAge = -1, slipSide = 1
+  const felt = () => s.x === feltX && s.z === feltZ && s.season === feltSeason && s.weather === feltWeather
+  // The slope of the land itself. Benches and steps are no slope.
+  const land = (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity)
+  function feel() {
+    feltX = s.x
+    feltZ = s.z
+    feltSeason = s.season
+    feltWeather = s.weather
+    give = !tread || Number.isFinite(roofY) || s.onShoulders || s.swimming || icy ? firm : tread()
+    fallX = fallZ = 0
+    if (give.hold >= slick && give.sink < 0.05) return
+    const reach = 0.3
+    fallX = (land(s.x - reach, s.z) - land(s.x + reach, s.z)) / (2 * reach)
+    fallZ = (land(s.x, s.z - reach) - land(s.x, s.z + reach)) / (2 * reach)
+    const steep = Math.hypot(fallX, fallZ)
+    if (steep > 1) {
+      fallX /= steep
+      fallZ /= steep
+    }
+  }
+  // Loose stones, sand and wet grass only give way under a runner. The firmer the ground, the
+  // better it holds a walker. On anything slippery both slide.
+  const grips = pace => give.hold < slick || give.hold === Infinity ? give.hold : give.hold * (1 + (give.hold / slick - 1) * clamp((6 - pace) / 2, 0, 1))
+  // Water carries part of the weight.
+  const depthOf = () => s.jump ? 0 : give.sink * Math.max(0, 1 - 2 * s.immersion)
+  const settled = () => !tread || (felt() && slipAge < 0 && !landed && mire === give.mire && Math.abs(s.sink - depthOf() - mire) < 0.001)
 
   function stop() {
     pulling = sliding = false
     vx = vz = stepOffset = s.swimPace = s.bob = 0
+    slipAge = -1
     footPhase = startPhase
     queued = grace = 0
   }
@@ -592,6 +631,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     stop()
     s.seat = s.seatMotion = s.hang = null
     s.crouch = s.jump = vy = stride = 0
+    s.sink = mire = landed = 0
+    share = 1
+    give = firm
+    feltX = undefined
     s.onShoulders = false
     s.flip = earlyJump = sunk = plunge = 0
     liftAge = -1
@@ -646,7 +689,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     s.flip = 0.001
   }
   function launch(feet) {
-    vy = impulse
+    vy = impulse * give.spring
     shortHop = false
     reach = feet + maxReach
     grace = queued = earlyJump = 0
@@ -912,7 +955,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     const friends = mates = walkers(others)
     const duck = crouch || plunge > 0
-    if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset &&
+    if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && settled() &&
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
         (s.crouch === (duck ? crouchDrop : 0) || (!duck && !canStand(surface(s.x, s.z))))) return changed
     let ground = surface(s.x, s.z)
@@ -944,7 +987,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const landSpeed = low || s.onShoulders ? 1.85 - 0.65 * inside :
         stairs ? (run ? 3.8 : 2.35 - 0.75 * inside) : run ? 8 : 3.8
       const thick = Number.isFinite(roofY) || s.onShoulders ? 0 : brush(s.x, s.z, s.jump)
-      const dryPace = landSpeed + (Math.min(landSpeed, low ? pushing.crouch : run ? pushing.run : pushing.walk) - landSpeed) * thick
+      // Uphill in sand or snow every step slides back a little, and on wet moss a lot.
+      const uphill = Math.max(-0.2, -axisX * fallX - axisZ * fallZ) * (give.hold < slick ? Math.max(0.9, 0.6 * weight / give.hold) : 0.9)
+      // Careful steps lose less.
+      const left = low ? Math.sqrt(give.walk) : run ? give.run : give.walk
+      share += (left * Math.max(give.hold < slick ? 0.3 : 0.5, 1 - uphill) * (1 - 3 * mire) - share) * (1 - Math.exp(-9 * t))
+      if (Math.abs(share - 1) < 0.0001) share = 1
+      const usual = landSpeed * share
+      const dryPace = usual + (Math.min(usual, low ? pushing.crouch : run ? pushing.run : pushing.walk) - usual) * thick
       const speed = dryPace + ((run ? 2.95 : 1.85) - dryPace) * s.immersion
       const targetX = axisX * speed, targetZ = axisZ * speed
       // Release under a low canopy keeps the player down until there is room.
@@ -982,15 +1032,32 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         continue
       }
       const airborne = s.jump > 0 || vy > 0
-      if (!airborne) icy = onIce(ground)
+      if (!airborne) {
+        icy = onIce(ground)
+        // Every 15 cm of the way, and once more where the walker comes to rest.
+        const rest = !right && !back && !vx && !vz
+        if (tread && !felt() && (rest || s.season !== feltSeason || s.weather !== feltWeather || !(Math.hypot(s.x - feltX, s.z - feltZ) < 0.15))) feel()
+      }
       // Preserve the backward impulse, with enough air control to steer.
-      const blend = 1 - Math.exp(-t * (s.flip ? 1.3 : airborne ? 14 : s.swimming ? 6 : 20))
+      const blend = 1 - Math.exp(-t * (s.flip ? 1.3 : airborne ? 14 : s.swimming ? 6 : give.push))
       const steer = s.flip ? 0.4 : shortHop && (!run || low) ? 0.5 : 1
+      // In the air only a jump from something slippery is hard to steer.
+      const hold = icy ? scrape : airborne && give.hold >= slick ? Infinity : grips(Math.hypot(vx, vz)) * (slipAge >= 0 && slipAge < slipping ? 0.4 : 1)
+      if (!airborne && !icy && give.hold < slick) {
+        const steep = Math.hypot(fallX, fallZ), pull = weight * steep / Math.hypot(1, steep)
+        // Soles that hold keep a standing walker in place. Whoever pushes can always
+        // scramble up again, however slowly.
+        const down = right || back ? Math.min(pull, 0.7 * hold) : pull > hold ? pull : 0
+        if (down) {
+          vx += fallX / steep * down * t
+          vz += fallZ / steep * down * t
+        }
+      }
       const moreX = targetX * steer - vx, moreZ = targetZ * steer - vz, change = Math.hypot(moreX, moreZ)
-      const bite = icy && !s.flip ? Math.min(blend, (scrape + scramble * change) * t / (change || 1)) : blend
+      const bite = hold < Infinity && !s.flip ? Math.min(blend, (hold + scramble * change) * t / (change || 1)) : blend
       vx += moreX * bite
       vz += moreZ * bite
-      sliding = icy && !airborne && !right && !back && Math.hypot(vx, vz) > 0.25
+      sliding = (icy || give.hold < slick) && !airborne && !right && !back && Math.hypot(vx, vz) > 0.25
       if (Math.abs(vx) < 0.001) vx = 0
       if (Math.abs(vz) < 0.001) vz = 0
 
@@ -1158,7 +1225,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           if (s.swimming && !reduced && vy < -5) plunge = Math.min(0.6, -0.045 * vy)
         } else if (airborne) {
           footPhase = 0
-          if (vy < -2) onFootfall?.(pace, true)
+          if (vy < -2) {
+            icy = onIce(ground)
+            feel()
+            landed = Math.min(0.6, -0.07 * vy) * give.sink
+            onFootfall?.(pace, true)
+            slip(pace, 2, low)
+          }
         } else if (pace < 0.1 || sliding) {
           footPhase = startPhase
         } else {
@@ -1166,6 +1239,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           if (footPhase >= 1) {
             footPhase -= 1
             onFootfall?.(pace, false)
+            slip(pace, 1, low)
           }
         }
         vy = grace = 0
@@ -1179,10 +1253,40 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (!reduced && !s.jump) {
         const pace = Math.hypot(vx, vz)
         stride += t * (s.swimming ? 2.1 + pace * 0.9 : sliding ? 0 : pace * 3.4)
-        s.bob += Math.sin(stride) * (s.swimming ? 0.018 + s.swimPace * 0.016 : Math.min(0.032, pace * 0.007))
+        s.bob += Math.sin(stride) * (s.swimming ? 0.018 + s.swimPace * 0.016 : Math.min(0.032, pace * 0.007) * (1 + give.rough))
       }
+      if (tread) press(t, right || back)
     }
     return true
+  }
+  // On something slippery a sole can shoot away as the weight comes on it: often in a run or
+  // a landing, seldom at a walk and never in careful low steps.
+  function slip(pace, risk, low) {
+    if (icy || low || give.hold >= slick || pace < 1.2 || (slipAge >= 0 && slipAge < 1.2)) return
+    if (chance() >= risk * 0.6 * Math.min(1, pace / 8) ** 1.5 * (1 - give.hold / (1.3 * slick))) return
+    slipAge = 0
+    slipSide = chance() < 0.5 ? -1 : 1
+    const turn = slipSide * (0.3 + 0.5 * chance()), more = (0.6 + 0.12 * pace) / pace, c = Math.cos(turn), sn = Math.sin(turn)
+    ;[vx, vz] = [vx + more * (c * vx - sn * vz), vz + more * (sn * vx + c * vz)]
+  }
+  // Let the boots go down into what they stand on, and lift them out again.
+  function press(t, moving) {
+    if (slipAge >= 0 && (slipAge += t) > 1.2) slipAge = -1
+    landed = landed * Math.exp(-5 * t)
+    if (landed < 0.001) landed = 0
+    const deepest = moving || s.jump ? 0 : give.mire
+    mire += clamp(deepest - mire, -0.22 * t, 0.035 * t)
+    let depth = depthOf()
+    // A boot goes in as the weight comes on it and out with the next step.
+    if (moving && !reduced) depth *= 0.75 - 0.25 * Math.sin(stride)
+    s.sink += (depth + mire + landed - s.sink) * (1 - Math.exp(-(s.jump ? 9 : 14) * t))
+    if (!moving && Math.abs(depth + mire + landed - s.sink) < 0.001) s.sink = depth + mire + landed
+    if (slipAge >= 0 && slipAge < recovery && !reduced) s.bob -= 0.07 * stumble()
+  }
+  // From 0 up to 1 at once and slowly back.
+  const stumble = () => {
+    const u = slipAge / recovery
+    return u < 0 || u >= 1 ? 0 : u < 0.18 ? Math.sin(Math.PI / 2 * u / 0.18) : 0.5 + 0.5 * Math.cos(Math.PI * (u - 0.18) / 0.82)
   }
   reset()
   return {
@@ -1233,7 +1337,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // separate step or block. Footsteps use it to tell paving from grass.
     stand(x = s.x, z = s.z) {
       const level = baseSurface(x, z)
-      return { raised: level - (terrain?.(x, z) ?? level), block: landingHeight(x, z) >= level - 0.001, on: beneath?.(x, z) }
+      return { level, raised: level - (terrain?.(x, z) ?? level), block: landingHeight(x, z) >= level - 0.001, on: beneath?.(x, z) }
     },
     // Step out of the way of a door that a friend swings into you.
     giveWay() {
@@ -1252,8 +1356,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     },
     waterAt,
     get climbing() { return !!grip || pulling || !!s.hang },
-    // Carried along by the ice with both feet still.
+    // Carried along by the ice, or down a wet stone, with both feet still.
     get sliding() { return sliding },
+    // How the view tips while a sole shoots away.
+    kick() {
+      const tip = reduced ? 0 : stumble()
+      return tip ? { pitch: -0.035 * tip, roll: 0.06 * slipSide * tip } : null
+    },
+    get tread() { return give },
     get onRoof() { return Number.isFinite(roofY) && !s.jump },
   }
 }

@@ -578,15 +578,15 @@ with sync_playwright() as pw:
       const state=()=>JSON.parse(render_game_to_text())
       const key=(event,key)=>window.dispatchEvent(new KeyboardEvent(event,{key}))
       const records=[]
-      const run=(x,z)=>{
+      const run=(x,z,fast=true)=>{
         const a=state(), dx=x-a.x, dz=z-a.z
         if(a.mode!=='walk'||!a.mouseLocked)throw new Error('Walk lost mouse control')
         const yaw=Math.atan2(dx,-dz)-a.heading*Math.PI/180
         const turn=Math.atan2(Math.sin(yaw),Math.cos(yaw))
         swipe(turn)
-        key('keydown','Shift')
+        if(fast)key('keydown','Shift')
         key('keydown','w')
-        advanceTime(125*Math.hypot(dx,dz))
+        advanceTime((fast?125:263)*Math.hypot(dx,dz))
         key('keyup','w')
         key('keyup','Shift')
         advanceTime(480)
@@ -601,6 +601,13 @@ with sync_playwright() as pw:
           b=next
           error=next.error
           if(!closer)break
+        }
+        // A runner skids on gravel and in sand. Walk the last few centimetres.
+        for(let more=0;more<4&&error<=.42&&error>.06;more++){
+          const next=run(x,z,false)
+          if(next.error>=error)break
+          b=next
+          error=next.error
         }
         records.push({...b,error})
         if(error>.42)break

@@ -259,7 +259,7 @@ export function outdoorMaterials(uniforms, misty = true) {
       mat.customProgramCacheKey = () => key + '-weather-' + surface + (held ? '-held' : '')
       mat.onBeforeCompile = function(shader, renderer) {
         before.call(this, shader, renderer)
-        const loose = isLoose(shader.fragmentShader)
+        const loose = isLoose(shader.fragmentShader), bareRock = shader.fragmentShader.includes('vec3 slimed(')
         shader.fragmentShader = loose ? leanFirst(beam(true) + shader.fragmentShader) : beam(false) + shader.fragmentShader
         // The train has its own interior lighting, independent of the sky.
         if (mat.userData.cabin) {
@@ -329,6 +329,12 @@ export function outdoorMaterials(uniforms, misty = true) {
               float damp = air.z * (1. - LYING_SNOW) * (1. - sheltered);
               ${unpaved ? '' : 'gl_FragColor.rgb *= mix(vec3(1.), vec3(.64,.606,.562), damp * min(1., 1.6 * (stony + sandy)));'}
               gl_FragColor.rgb += horizon * .13 * damp * min(1., 1.5 * stony) * pow(1. - abs(dot(normal,normalize(vViewPosition))), 3.);
+            ` : ''}
+            ${bareRock ? `
+              // Rain runs over bare rock, darkens it and shines where it turns to the sky.
+              float film = air.z * (1. - season.z);
+              gl_FragColor.rgb *= mix(vec3(1.), vec3(.6,.605,.62), film);
+              gl_FragColor.rgb += horizon * .12 * film * pow(1. - abs(dot(normal,normalize(vViewPosition))), 3.);
             ` : ''}
             ${streetLens ? `
               gl_FragColor.rgb += vec3(1.65,1.17,.67)*vLamp*smoothstep(.08,.59,air.y);
