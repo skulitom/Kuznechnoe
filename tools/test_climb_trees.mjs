@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { plantTree } from '../src/treePlacement.js'
 import { treeLimbs, treeShape } from '../src/treeDetail.js'
-import { climbTrees } from '../src/climbTrees.js'
+import { climbTrees, closer, swayed } from '../src/climbTrees.js'
 import { climbable } from '../src/climbable.js'
 import { everywhere, sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
@@ -12,7 +12,7 @@ import { walker } from '../src/walk.js'
 const paint = new Proxy({}, { get: (_, k) => /Gradient$|Pattern$/.test(k) ? () => ({ addColorStop() {} }) : /ImageData$/.test(k) ? (a, b, w = a, h = b) => ({ data: new Uint8ClampedArray(4 * w * h), width: w, height: h }) : () => {}, set: () => true })
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
 
-const { hypot, cos, sin, atan2, PI } = Math
+const { hypot, cos, sin, atan2, max, PI } = Math
 // Trees planted as landscape.js does it.
 function stand(trees) {
   const base = [], species = []
@@ -62,6 +62,41 @@ test('the stem and the branches are where the vertex shader draws them', () => {
       near(hypot(l.from.x - m.x, l.from.z - m.z), 0, .002); near(l.from.y, 10 + l.up, .002)
     }
   })
+})
+
+test('the wind moves a climber as far as the bark', () => {
+  const glsl = readFileSync(new URL('../src/treeDetail.js', import.meta.url), 'utf8')
+  // The numbers of the shader, so that nobody changes only one of the two.
+  assert.ok(glsl.includes('return .68*sin(breeze*1.39-dot(p,vec2(.36,.18))) + .32*sin(breeze*2.49+p.y*.74-p.x*.41);'))
+  assert.ok(glsl.includes('float sway=level*level*.011;') && glsl.includes('p.xz+=vec2(1.,.42)*h*sway*gust(base.xz);'))
+  const tree = { x: 12, z: -40, foot: 3, h: 20 }
+  let most = 0
+  for (let time = 0; time < 30; time += .05) {
+    const a = swayed(tree, 3, time), b = swayed(tree, 13, time), c = swayed(tree, 23, time)
+    near(a.x, 0, 1e-9)
+    near(b.x, c.x / 4, 1e-9)
+    near(c.z, .42 * c.x, 1e-9)
+    near(c.x, .22 * (.68 * Math.sin(1.39 * time - .36 * 12 + .18 * 40) + .32 * Math.sin(2.49 * time - .74 * 40 - .41 * 12)), 1e-9)
+    most = Math.max(most, Math.abs(c.x))
+  }
+  assert.ok(most > .12 && most < .221, `${most}`)
+  near(swayed(tree, 40, 1).x, swayed(tree, 23, 1).x, 1e-9)
+})
+
+test('palms and soles lie on the bark that is drawn, also where the stem is thin', () => {
+  const tree = stand(some.slice(0, 1)).treeAt(some[0].x, some[0].z)
+  let thin = 0
+  for (let up = 1; up < tree.upTo(); up += .5) {
+    const m = tree.at(up)
+    for (let a = 0; a < 6; a++) {
+      const x = m.x + max(.17, m.r) * cos(a), z = m.z + max(.17, m.r) * sin(a), by = closer(tree, x, m.y, z)
+      near(hypot(x + by.x - m.x, z + by.z - m.z), m.r, .002, `at ${up} m`)
+      // A boot on a branch stays where it is.
+      assert.deepEqual(Object.values(closer(tree, m.x + .27 * cos(a), m.y, m.z + .27 * sin(a))).map(Math.abs), [0, 0])
+    }
+    if (m.r < .1) thin++
+  }
+  assert.ok(thin > 5, `${thin}`)
 })
 
 test('the nearest bark wins, and a small tree that is always flat is no tree to climb', () => {
@@ -141,4 +176,14 @@ test('a phone grows the same forest as a computer, only with fewer low trees', a
     checked++
   }
   assert.ok(checked > 3000, checked)
+  // A rope only goes to a tree that stands in everybody's town.
+  let stems = 0, places = 0
+  for (const at of computer.rows.keys()) if (n++ % 400 === 0) {
+    const [x, z] = at.split(' ').map(Number), [a, b] = [computer, phone].map(w => w.climbs.trunks(x, z, 9))
+    const sorted = list => list.sort((p, q) => p.x - q.x || p.z - q.z)
+    assert.deepEqual(sorted(a), sorted(b))
+    stems += a.length
+    places++
+  }
+  assert.ok(stems > 3 * places, `${stems} stems near ${places} places`)
 })

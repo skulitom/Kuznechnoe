@@ -217,7 +217,7 @@ export function readPosition(raw) {
   const use = readUse(p.use, pose)
   if (use) pose.use = use
   if (p.pack === true) pose.pack = true
-  if (p.up === 'five' || p.up === 'clink') pose.up = p.up
+  if (p.up === 'five' || p.up === 'clink' || p.up === 'hand') pose.up = p.up
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.torch === true) pose.torch = true
   if (readHelmet(p.helmet)) pose.helmet = p.helmet

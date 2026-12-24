@@ -11,7 +11,7 @@ const none = -Infinity
 // How finely the way is measured, and how far the rope keeps off the rock.
 const stride = 0.1, thick = 0.014
 // The tree may stand this far behind the edge. Lower edges need no rope.
-export const furthest = 9, least = 2.2
+export const furthest = 12, least = 2.2
 // It has a knot every 35 cm, so that hands can hold it.
 export const apart = 0.35
 // The rope goes round the trunk at the height of a hip.

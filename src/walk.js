@@ -15,6 +15,7 @@ import { bankClumps } from './marshAlders.js'
 import { marshCrossing } from './railMarsh.js'
 import { waterField } from './swimming.js'
 import { crouchDrop, eyeSink, shoulderHeight, under } from './dive.js'
+import { clasp } from './gripPlan.js'
 import { firm, slick } from './tread.js'
 import { kioskId } from './fairPlan.js'
 import { easternObstacles } from './novostroyekPlan.js'
@@ -939,6 +940,28 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     tell('over')
     return true
   }
+  // A free place beside a friend at the top for somebody who comes up from below. Neither of them
+  // is in a building, and nothing is over the head of the one below.
+  function roomBeside(low, high) {
+    const inside = ({ x, z }) => hasStairs && inStairs(x, z) || hasSun && inSunShop(x, z) || hasGrocer && inGrocer(x, z) || underRoof(x, z)
+    if (inside(low) || inside(high) || standAt(low.x, low.z, high.y + .4) > low.y + .7) return
+    const dx = high.x - low.x, dz = high.z - low.z, far = Math.hypot(dx, dz) || 1, ux = dx / far, uz = dz / far
+    for (const [on, aside] of [[.1, .66], [.1, -.66], [.5, .5], [.5, -.5], [.72, 0], [-.1, .8], [-.1, -.8]]) {
+      const x = high.x + ux * on - uz * aside, z = high.z + uz * on + ux * aside, top = standAt(x, z, high.y + .5)
+      if (top < high.y - .6 || top - low.y < .3 || obstacle(x, z, true, top + .1) || waterAt(x, z)) continue
+      // Nothing that stands higher is in the way there.
+      if ([.25, .5, .75].some(t => standAt(low.x + (x - low.x) * t, low.z + (z - low.z) * t, high.y + 2) > top + .4)) continue
+      return { x, z, top }
+    }
+  }
+  function takeHand(p) {
+    const feet = s.climb ? s.climb.y : surface(s.x, s.z) + s.jump, place = roomBeside({ x: s.x, y: feet, z: s.z }, p)
+    if (!place || !mount(s.x, s.z, feet, place)) return false
+    s.press.friend = { x: p.x, y: p.y, z: p.z }
+    s.press.held = clasp({ x: s.x, y: feet, z: s.z }, p)
+    s.arms = Math.min(1, s.arms + .3)
+    return true
+  }
   // Where the hands are while the body goes over an edge. Uneven rock is higher under one of them,
   // and only a level top takes the whole palm.
   function handsOver() {
@@ -965,6 +988,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       spent = 2
       return false
     }
+    // Granite is sharp to hands that catch it in the middle of a fall.
+    if (vy < -5 && !c.limbs[0].bark && !c.limbs[0].cord) scraped()
     stop()
     vy = s.sink = mire = landed = 0
     s.flip = earlyJump = clutch = pressed = 0
@@ -1327,6 +1352,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (s.press) {
           // The knees come up to the hands, and then the body straightens.
           s.press.t = grip.time / grip.duration
+          if (s.press.friend) s.press.held = clasp(p, s.press.friend)
           if (!reduced) s.crouch = p.done ? 0 : .8 * crouchDrop * Math.sin(Math.PI * clamp((s.press.t - .15) / .85, 0, 1))
           if (p.done) s.press = null
         }
@@ -1678,7 +1704,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   reset()
   return {
     start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow, stepTo, scale,
-    edgeBelow, climbDown, takeRope,
+    edgeBelow, climbDown, takeRope, roomBeside, takeHand,
     // The highest place to stand over a point that is not above y.
     floor: standAt,
     rest: seat => toggleSeat(undefined, seat),

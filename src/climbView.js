@@ -133,10 +133,17 @@ export function climbView(scene) {
     mesh.quaternion.setFromUnitVectors(upright, way.subVectors(to, from).normalize())
     mesh.scale.y = from.distanceTo(to) / length
   }
-  // From hold to hold a limb swings clear of the wall and turns as the rock does.
+  // From hold to hold a limb swings clear of the wall and turns as the rock does. A tree moves in
+  // the wind, and `lean` says how far at a place.
+  let lean = null
   function reach({ x, y, z, fx, fy, fz, ax, ay, az, bx, by, bz, t }, clear) {
     const k = t * t * (3 - 2 * t)
     end.set(fx + (x - fx) * k, fy + (y - fy) * k, fz + (z - fz) * k).addScaledVector(out, clear * sin(Math.PI * min(1, t)))
+    if (lean) {
+      const to = lean(end.x, end.y, end.z)
+      end.x += to.x
+      end.z += to.z
+    }
     away.set(bx + (ax - bx) * k, by + (ay - by) * k, bz + (az - bz) * k).normalize()
   }
   const turned = node => node.quaternion.setFromRotationMatrix(basis.makeBasis(across, ahead, away))
@@ -153,19 +160,54 @@ export function climbView(scene) {
     sleeve.scale.y = end.distanceTo(joint) / .3
     bone(upper, joint, shoulder, .3)
   }
+  // Round the wrist of a friend, whose shoulder is at `to`. The back of the hand looks towards `back`.
+  function clutch(arm, at, to, back) {
+    for (const shape of [arm.hook, arm.flat, arm.fist]) shape.visible = shape === arm.fist
+    ahead.subVectors(to, at).normalize()
+    away.copy(back).addScaledVector(ahead, -back.dot(ahead)).normalize()
+    across.crossVectors(ahead, away)
+    arm.turn.position.copy(at)
+    turned(arm.turn)
+    sleeved(arm, arm.fist)
+  }
+  // Kneeling at the edge with one hand down to a friend. It is open until they have taken it.
+  const view = new T.Vector3(), rest = new T.Vector3(), theirs = new T.Vector3()
+  function help({ x, y, z, to, side, held, lift }, eyes, camera) {
+    camera.getWorldDirection(view)
+    out.set(-view.x, 0, -view.z).normalize()
+    right.set(out.z, 0, -out.x)
+    for (const arm of arms) for (const node of [arm.turn, arm.sleeve, arm.upper]) node.visible = arm.side === side
+    const arm = arms[side < 0 ? 0 : 1]
+    shoulder.copy(eyes).addScaledVector(upright, -.33).addScaledVector(right, .2 * side).addScaledVector(out, .1)
+    // It comes up from the side of the body.
+    rest.copy(shoulder).addScaledVector(upright, -.62).addScaledVector(out, -.1)
+    if (held) return clutch(arm, rest.set(x, y, z), to, upright)
+    root.set(x, y, z)
+    for (const shape of [arm.hook, arm.flat, arm.fist]) shape.visible = shape === arm.flat
+    arm.turn.position.copy(rest).lerp(root, lift)
+    // The thumb is on top, as for a handshake, and the palm looks up a little.
+    ahead.subVectors(arm.turn.position, shoulder).normalize()
+    away.copy(right).multiplyScalar(side).addScaledVector(upright, -.35)
+    away.addScaledVector(ahead, -ahead.dot(away)).normalize()
+    across.crossVectors(ahead, away)
+    turned(arm.turn)
+    sleeved(arm, arm.flat)
+  }
   const lower = [belt, body, ...legs.flatMap(l => [l.thigh, l.shin, l.boot])]
   // Over an edge: the fingers hook it first, and then the palms press on a level top until the
   // knees are up. After that the arms go back to the sides.
-  function press({ x, y, z, rise, level, t }, eyes) {
+  function press({ x, y, z, rise, level, t, held, friend }, eyes) {
     const flat = level ? T.MathUtils.smoothstep(t, .1, .32) : 0, gone = T.MathUtils.smoothstep(t, .46, .66)
     arms.forEach((arm, i) => {
-      const { side, turn, hook, flat: palm, fist, sleeve, upper } = arm
-      for (const node of [turn, sleeve, upper]) node.visible = gone < 1
-      if (gone === 1) return
+      const { side, turn, hook, flat: palm, fist, sleeve, upper } = arm, pulled = held && side > 0
+      for (const node of [turn, sleeve, upper]) node.visible = gone < 1 || pulled
+      if (!turn.visible) return
+      shoulder.copy(eyes).addScaledVector(upright, -.33).addScaledVector(right, .2 * side).addScaledVector(out, .13)
+      // A friend pulls at this one.
+      if (pulled) return clutch(arm, held, theirs.copy(friend).addScaledVector(upright, 1.1), view.copy(out).multiplyScalar(.5).sub(upright))
       hook.visible = flat < .5
       palm.visible = !hook.visible
       fist.visible = false
-      shoulder.copy(eyes).addScaledVector(upright, -.33).addScaledVector(right, .2 * side).addScaledVector(out, .13)
       turn.position.set(x, y + rise[i] + .012 * flat, z).addScaledVector(right, .25 * side).addScaledVector(out, -.1 * flat)
       turn.position.lerp(way.copy(shoulder).addScaledVector(upright, -.6).addScaledVector(right, .06 * side), gone)
       away.copy(out).multiplyScalar(1 - flat).addScaledVector(upright, flat + .02).normalize()
@@ -176,11 +218,16 @@ export function climbView(scene) {
       sleeved(arm, hook.visible ? hook : palm)
     })
   }
-  return (climb, over, camera, slot) => {
+  return (climb, over, camera, slot, helping, sway = null) => {
     const wall = climb ?? over
-    group.visible = !!wall
-    if (!wall) return
+    lean = sway
+    group.visible = !!(wall || helping)
+    if (!group.visible) return
     for (const jacket of jackets) jacket.color.setHex(jacketColor(slot))
+    if (!wall) {
+      for (const node of lower) node.visible = false
+      return help(helping, camera.position, camera)
+    }
     // Out from the wall, and to the climber's right.
     out.set(wall.nx, 0, wall.nz)
     right.set(wall.nz, 0, -wall.nx)

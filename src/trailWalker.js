@@ -802,6 +802,27 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     spot.multiplyScalar(Math.max(.2, far - .13) / far).add(limb.arm.position)
     byArm(limb, share, () => reachFor(limb, target.copy(spot), aside.set(.5 * limb.side, -1, .3)))
   }
+  // On their knees at an edge, with a hand down to a friend. The back bends as far as that arm
+  // needs, and the other one props them up.
+  let lending = 0, stooped = 0
+  function lend(p, dt, still, yaw) {
+    const on = p.up === 'hand' && !!p.use && !p.climbing && !p.jumping
+    lending += ((on ? 1 : 0) - lending) * (still ? 1 : 1 - Math.exp(-dt * 5))
+    if (lending < .004) return void (lending = stooped = 0)
+    hips.position.z -= .12 * lending
+    joint.copy(useAt).sub(root.position).applyAxisAngle(upward, -yaw).sub(hips.position).sub(chest.position)
+    let bent = chest.rotation.x
+    while (bent > -1.85 && Math.hypot(joint.x - shoulderX, joint.y - shoulderY * Math.cos(bent), joint.z - shoulderY * Math.sin(bent)) > upperArm + foreArm + .06) bent -= .06
+    stooped += (bent - stooped) * (still ? 1 : 1 - Math.exp(-dt * 7))
+    chest.rotation.x = T.MathUtils.lerp(chest.rotation.x, stooped, lending)
+    head.rotation.x = T.MathUtils.lerp(head.rotation.x, T.MathUtils.clamp(-p.pitch - chest.rotation.x, -.6, .85), lending)
+  }
+  function prop(limb) {
+    freshen(chest)
+    spot.set(limb.side * .3, .06, -.5).applyAxisAngle(upward, root.rotation.y).add(root.position)
+    chest.worldToLocal(spot)
+    byArm(limb, lending, () => reachFor(limb, target.copy(spot), aside.set(limb.side, -.2, .5)))
+  }
   // Hang from a bar with both hands. `bar` is its height above the soles and
   // `lift` goes from straight arms to the chin over the bar. The figure's arms
   // are a little short, so the body follows the hands.
@@ -1091,6 +1112,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       head.rotation.x = T.MathUtils.lerp(1.03 - p.pitch * 0.26, -p.pitch * 0.5, treading)
     }
     if (sunk > 0.001) hips.position.y += (shoulderHeight(p) - shoulders - 0.05 - hips.position.y) * sunk
+    lend(p, dt, still, yaw)
     // The sled is not held up in front. Its rope runs back from the fist.
     const cord = p.food === sledId, leads = rides && sitOnSled(p, dt, still)
     const carrying = !handsFull(doing) && !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food && !cord && !(rides && isSled(p.food))) && !wave && !p.climbing && !p.swimming
@@ -1339,7 +1361,11 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     shining = null
     const torchArm = !p.torch || grasp || kneels || p.climbing || p.swimming || p.lying || handsFull(doing) || carrying && (p.lens || pinch?.visible) || sorely && (carrying || wave || pointing) ? null : limbs[carrying || wave || pointing ? 0 : 1]
     if (torchArm) holdTorch(torchArm, p, 1)
-    if (stretch && !pointing) useHand(limbs[carrying || torchArm?.side === 1 ? 0 : 1], T.MathUtils.smoothstep(stretch, 0, 1))
+    if (stretch && !pointing) {
+      const limb = limbs[carrying || torchArm?.side === 1 ? 0 : 1]
+      useHand(limb, T.MathUtils.smoothstep(stretch, 0, 1))
+      if (lending && !carrying && !torchArm) prop(limbs[0])
+    }
     occupy(p, carrying, reduced)
     previous = p
     head.rotation.y = looked + headTurn

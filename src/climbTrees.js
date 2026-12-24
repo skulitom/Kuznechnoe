@@ -14,10 +14,24 @@ const piece = .5, sides = 10, stub = .14, thick = .17
 // Nobody goes higher than where the stem under the boots is as thin as an arm.
 const slimmest = .045
 
+// How far the wind moves a tree at a height, as the vertex shader of treeDetail.js does it.
+const gust = (x, z, time) => .68 * sin(1.39 * time - .36 * x - .18 * z) + .32 * sin(2.49 * time + .74 * z - .41 * x)
+export function swayed(tree, y, time) {
+  const up = max(0, min(1, (y - tree.foot) / tree.h)), d = tree.h * up * up * .011 * gust(tree.x, tree.z, time)
+  return { x: d, z: .42 * d }
+}
+// The hands feel no stem thinner than `thick`. This is how far a palm or a sole has to come in to
+// lie on the bark that is drawn. What is on a branch is there already.
+export function closer(tree, x, y, z) {
+  const m = tree.at(max(0, min(tree.h, y - tree.foot))), dx = m.x - x, dz = m.z - z, far = hypot(dx, dz), gap = far > thick + .025 ? 0 : max(0, far - m.r) / (far || 1)
+  return { x: dx * gap, z: dz * gap }
+}
+
 // `base` and `species` are the numbers of all plants in landscape.js, first those of the survey
 // and from `first` on the planted ones. A tree says itself that it is one: the rest are bushes,
-// sprays on modelled twigs and tops on modelled trunks.
-export function climbTrees(base, species, first = 0) {
+// sprays on modelled twigs and tops on modelled trunks. `common` tells which of the survey every
+// device has.
+export function climbTrees(base, species, first = 0, common) {
   let index
   const known = new Map()
   // Trees whose foot is in a box. Those below three and a half metres are always drawn flat.
@@ -111,10 +125,12 @@ export function climbTrees(base, species, first = 0) {
       })
       return best < 0 ? null : tree(best)
     },
-    // All stems within reach of a place, at the height of a hip.
+    // The stems for ropes within reach of a place, at the height of a hip. A rope hangs in
+    // everybody's town, so its tree has to stand there too.
     trunks(x, z, reach) {
       const list = []
       each(x - reach, z - reach, x + reach, z + reach, n => {
+        if (common && n < first && !common[n]) return
         const t = tree(n), { x: X, z: Z, r } = t.at(.75)
         if (hypot(X - x, Z - z) < reach) list.push({ x: X, z: Z, foot: t.foot, r })
       })

@@ -84,6 +84,7 @@ export function controlSheet({ icon, touch, mode }) {
     tr('По скалам, валунам и стенкам карьера можно лазать: идите прямо на них и прыгните. Кольцо у прицела — сила рук. На полках они отдыхают, а голая гладкая стена и дождь их быстро выматывают.', 'Cliffs, boulders and quarry walls can be climbed: walk straight at them and jump. The ring round the crosshair is the strength in your arms. Ledges give it back, while bare smooth walls and rain wear them out quickly.'),
     tr('На любое дерево в лесу тоже можно залезть. Начните с ёлки: у неё ветки почти от земли.', 'Any tree in the forest can be climbed too. Begin with a spruce: its branches start almost at the ground.'),
     tr('В «Вулкане» продают верёвку с узлами. Встаньте с ней у края скалы: она привяжется к дереву за спиной, и по ней слезут и залезут все. Спускаться быстрее с Shift.', 'Vulkan sells a knotted rope. Stand at the edge of a rock with it: it is tied to a tree behind you, and everybody can climb down and up. Hold Shift to go down faster.'),
+    tr('Друг не может залезть на последний уступ? Посмотрите на него сверху и подайте руку.', 'A friend can’t get up the last ledge? Look down at them from the top and give them a hand.'),
     tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
     tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),

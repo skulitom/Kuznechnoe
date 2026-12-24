@@ -6,8 +6,9 @@ export const offerTime = 7, strikeTime = .42, palReach = 3, foundReach = 5
 // Signs between friends. A high five and a clink need both, the others happen
 // at once, and a whistle is for everybody. A leaf is one of plantain, laid where
 // it hurts.
-// Whoever has been found while hiding is no longer hidden.
-export const signs = ['whistle', 'five', 'clink', 'bur', 'found', 'leaf']
+// Whoever has been found while hiding is no longer hidden. A hand down from the top of a rock is
+// taken by the friend below, which is in helpUp.js.
+export const signs = ['whistle', 'five', 'clink', 'bur', 'found', 'leaf', 'hand']
 const asks = ['five', 'clink']
 
 const drinks = id => !!id && !isRest(id) && food(id).way === 'drink'
@@ -108,7 +109,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
   }
   function step(dt) {
     let moving = false
-    if (s.offer) {
+    if (asks.includes(s.offer)) {
       left -= dt
       const near = friends().find(p => p.up === s.offer && hypot(p.x - s.x, p.z - s.z) < 2.4)
       const still = free() && (s.offer === 'five' ? !heldItem(s) : drinks(s.food))
@@ -122,7 +123,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     }
     strike = max(0, strike - dt)
     s.strike = strike ? sin(Math.PI * (1 - strike / strikeTime)) : 0
-    const up = s.offer ? 1 : 0
+    const up = asks.includes(s.offer) ? 1 : 0
     if (abs(up - s.raised) > .002) {
       s.raised += (up - s.raised) * (1 - Math.exp(-dt * 11))
       moving = true

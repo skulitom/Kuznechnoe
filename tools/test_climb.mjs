@@ -368,7 +368,7 @@ test('the climber can rest, move along the face, and climb down to the foot', ()
 })
 
 test('letting go falls down the face, outside of the blocks, and the hands can catch hold again', () => {
-  const list = open.filter(c => c.rise > 9 && !c.cut).slice(0, 4)
+  const list = open.filter(c => c.rise > 9 && !c.cut).slice(0, 4), scrapes = []
   let caught = 0
   for (const c of list) {
     const v = visit(c), foot = v.y()
@@ -391,8 +391,17 @@ test('letting go falls down the face, outside of the blocks, and the hands can c
     again.p.jump()
     press(again, .6, 0, -1)
     if (again.s.climb && again.y() < high - .3) caught++
+    // Sharp rock scrapes the hands of whoever catches it late.
+    const late = visit(c)
+    if (climb(late, 14, () => !(late.s.climb && late.y() > foot + 7)) >= 14) continue
+    late.p.step(1 / 60, 0, 0, false, undefined, true)
+    press(late, .42, 0, 0)
+    late.p.jump()
+    press(late, .5, 0, -1)
+    if (late.s.climb) scrapes.push(late.s.slips)
   }
   assert.ok(caught >= 2, caught)
+  assert.ok(scrapes.length && scrapes.every(n => n >= 1), `${scrapes}`)
 })
 
 test('wet and icy rock is slower, boots slip a little way, and ledges give rest even in rain', () => {

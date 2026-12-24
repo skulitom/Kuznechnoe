@@ -172,6 +172,7 @@ import { byTower, gradeTower } from './waterTowerPlan.js'
 import { gradePowerHouse } from './powerHousePlan.js'
 import { outcrop } from './outcrop.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
+import { closer, swayed } from './climbTrees.js'
 import { town, mix, dist, paintWith } from './model.js'
 import { paintShop } from './paintShop.js'
 
@@ -862,7 +863,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
   }
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
-  let showWave, showSore, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, showRopes, unrolling, stampWild, burned, drawnAt = 0, rush = 0
+  let showWave, showSore, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, showRopes, unrolling, hugged = {}, stampWild, burned, drawnAt = 0, rush = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -908,6 +909,16 @@ export async function createWorld(canvas, townData, progress, misty = false) {
         z - Math.cos(yaw) * Math.cos(pitch),
       )
       seatView(state, camera.position, view)
+      // Whoever hangs on a tree moves with it in the wind.
+      const held = !reduced && state.climb?.limbs.some(l => l.bark) ? state.climb : null
+      if (held !== hugged.climb) hugged = { climb: held, tree: held && climbs.treeAt(held.x, held.z, 1.3) }
+      if (hugged.tree) {
+        const by = swayed(hugged.tree, height, time)
+        for (const at of [camera.position, view]) {
+          at.x += by.x
+          at.z += by.z
+        }
+      }
     } else {
       const height = H(x, z) + (state.lift || 0)
       const X = x + Math.sin(yaw) * Math.cos(pitch) * r,
@@ -976,8 +987,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     const hang = mode === 'walk' && !at ? state.hang : null
     if (hang) showGrip ??= gripView(scene, camera)
     showGrip?.(hang, slot)
-    if (wall || edge) showClimb ??= climbView(scene)
-    showClimb?.(wall, edge, camera, slot)
+    const helping = mode === 'walk' && !at && !cats.petting ? state.help : null
+    if (wall || edge || helping) showClimb ??= climbView(scene)
+    showClimb?.(wall, edge, camera, slot, helping, wall && hugged.tree ? (x, y, z) => {
+      const by = swayed(hugged.tree, y, time), to = closer(hugged.tree, x, y, z)
+      return { x: by.x + to.x, z: by.z + to.z }
+    } : null)
     const marks = points?.marks ?? []
     if (marks.length) showPoints ??= pointView(scene, camera, distance, reduced)
     showPoints?.draw(marks, slot, innerHeight, mode === 'walk' ? points?.hand : null, time)
@@ -1183,6 +1198,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     sheets: groundSheets(scene),
     data,
     addVisitor,
+    // Where a friend on a tree is while the wind moves it.
+    swaying(p) {
+      const tree = !reduced && p.grip && climbs.treeAt(p.x, p.z, .8)
+      if (!tree) return p
+      const by = swayed(tree, p.y + 1, breeze.value)
+      return { ...p, x: p.x + by.x, z: p.z + by.z }
+    },
     H: floor,
     terrain: H,
     nature: {

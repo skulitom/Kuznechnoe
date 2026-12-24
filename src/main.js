@@ -5,6 +5,7 @@ import { heldItem, pocket, slotKey, slotKeys } from './pocket.js'
 import { carried } from './items.js'
 import { fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
+import { helpUp } from './helpUp.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
 import { climbPlay, tired } from './climbPlay.js'
@@ -266,6 +267,7 @@ let player,
   petards,
   tosses,
   pals,
+  helping,
   finds,
   heavy,
   angels,
@@ -1628,6 +1630,11 @@ const providers = [
     const what = finds?.target()
     return what && { kind: 'find', what, off: offBy(ground(what, what.tall)) }
   },
+  // A hand down to a friend, or theirs.
+  () => {
+    const what = helping?.target()
+    return what && { kind: 'help', what, off: 0 }
+  },
   () => {
     const what = !s.ride && pals?.target()
     return what && { kind: 'pal', what, off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
@@ -1747,6 +1754,11 @@ function interact() {
     bag.discover('granite')
   } else if (kind === 'find') takeFind(what.id)
   else if (kind === 'pal') pals.use(what)
+  else if (kind === 'help') {
+    el('status').hidden = true
+    if (helping.use(what) !== 'rest') standStill()
+    syncJump()
+  }
   else if (kind === 'rope') useRope(what)
   else if (kind === 'heavy') heavy.use(what)
   else if (kind === 'bin') tosses.tidy()
@@ -1831,14 +1843,14 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
+    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || light || duty || hearth || pal || find || load || slippery || soothing))
+  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || light || duty || hearth || pal || help || find || load || slippery || soothing))
   button.classList.toggle('buy', !!ware)
   const tv = action === 'tv' && world.tv[nearSet()]
   button.classList.toggle('watching', !!tv.on)
@@ -1864,6 +1876,9 @@ function syncDoor() {
       car: tr('Толкать', 'Push'), stone: tr('Приподнять камень', 'Lift the stone'), climb: tr('Подняться', 'Climb up'),
       lower: tr('Спустить лестницу', 'Let the ladder down'), raise: tr('Убрать лестницу', 'Pull the ladder up'),
     }[load.act]
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
+  } else if (help) {
+    const name = help.act === 'give' ? tr('Подать руку · ', 'Give a hand to ') + friends.nameOf(help.friend.slot) : help.act === 'take' ? tr('Взяться за руку', 'Take the hand') : tr('Убрать руку', 'Take your hand back')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pal || find) {
     const name = find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider') }[find.id]
@@ -3081,7 +3096,9 @@ function navigate() {
         }
         x = z = 0
       }
-      if (player.step(dt, x, z, fast && !s.hold, footfall, duck, friends.others)) {
+      // Whoever holds a hand down kneels, and gets up to walk.
+      if (helping.step(dt, -z, !!(x || z))) dirty = true
+      if (player.step(dt, x, z, fast && !s.hold, footfall, duck || s.offer === 'hand', friends.others)) {
         dirty = true
         friends.moved()
       }
@@ -3096,6 +3113,7 @@ function navigate() {
       outing.step(dt)
       return
     }
+    if (s.offer === 'hand') helping.cancel()
     if (!x && !z) return
     if (s.mode === 'photo') {
       s.yaw -= x * dt
@@ -3274,6 +3292,7 @@ async function start() {
         if (remedy.tend()) tell(tr('Вам приложили подорожник · ', 'A plantain leaf for you from ') + friends.nameOf(friend.slot), 2600)
         return
       }
+      if (what === 'hand') return mine ? helping.met(friend) : ambience.forage('clap', friend)
       if (mine) return pals.met(what, friend)
       ambience.forage({ five: 'clap', clink: 'cheers', bur: 'rip' }[what], friend)
     },
@@ -3324,6 +3343,10 @@ async function start() {
       s.burs = Math.min(handful.burs, s.burs + 1)
       take('burs', { burs: 1 })
     } })
+  helping = helpUp({ s, player, friends: () => friends.others, sign: friends.sign, sound: ambience.forage, moved() {
+    dirty = true
+    friends.moved()
+  } })
   outing = outings({ s, player, bag, data, friends, snow, quarry })
   ambience.loudness(tuning.volume)
   header()

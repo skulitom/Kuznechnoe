@@ -1248,6 +1248,8 @@ export function forest(
   const pos = [],
     colour = []
   let spared = 0
+  // Which of them grow on phones too.
+  const common = []
   for (let i = 0; i < trees.length; i += 3) {
     const x = trees[i] / 10 - 2800,
       z = trees[i + 1] / 10 - 2800
@@ -1366,11 +1368,13 @@ export function forest(
     if (!broad && cornerGrove(x, z)) { broad = true; h = Math.min(h * 0.72, 11.5) }
     // A phone draws fewer of the low trees. Everything else about the forest is the same on every
     // device, because friends climb its trees together and tie their ropes to them.
-    if ((software || small && h < everywhere) && hash(x, z, 5) < (software ? 0.88 : 0.45)) {
+    const share = hash(x, z, 5), rare = h < everywhere && share < 0.45
+    if (software ? share < 0.88 : small && rare) {
       spared++
       for (let j = 0; j < 4; j++) rand()
       continue
     }
+    common.push(!rare)
     plantTree(pos, x, treeGround(x, z), z, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
     colour.push((broad ? 4 : 0) + Math.floor(rand() * 4), rand(), rand(), rand())
   }
@@ -1622,7 +1626,7 @@ export function forest(
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
   const prepareSeasons = renderer => { views.take(renderer, true) }
-  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared)] }
+  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared)] }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.
