@@ -2880,8 +2880,9 @@ async function start() {
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
-  world?.cats.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: groundSeen, aloft: () => player.onRoof || player.climbing, prey: world.birds.prey })
-  world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
+  const underPaws = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? world.sheets(x, y, z) : undefined
+  world?.cats.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: (x, y, z) => groundSeen(x, y, z) ?? underPaws(x, y, z), aloft: () => player.onRoof || player.climbing, prey: world.birds.prey })
+  world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
   petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
     sound: ambience.cracker, send: shot => friends.throwCracker(shot),

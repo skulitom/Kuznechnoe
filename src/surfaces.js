@@ -301,6 +301,36 @@ export function drawnGround(surfaces, x, y, z) {
   return cast(surfaces.collect(x - .1, y - .4, z - .1, x + .1, y + .5, z + .1), x, y + .45, z, 0, -1, 0, .8)?.y
 }
 
+// Only the sheets of ground: soil, roads, paving and pitches, which lie a few centimetres above
+// one another. That is little enough to measure for the paws of a cat or a sparrow. `y` is the
+// simplified ground there. Nothing comes back until all of them are measured.
+export function groundSheets(scene, now = () => performance.now()) {
+  const rises = new Map()
+  let sheets, last = -Infinity
+  return (x, y, z) => {
+    const cell = Math.round(5 * x) * 1e5 + Math.round(5 * z)
+    let rise = rises.get(cell)
+    if (rise === undefined) {
+      sheets ??= surfaces({ updateMatrixWorld() {}, traverse: see => scene.traverse(o => {
+        const { terrain, pavement } = o.material?.userData ?? {}
+        if (terrain || pavement || o.userData.ground) see(o)
+      }) })
+      if (!sheets.ready) {
+        // A little at a time, and once in a frame at most.
+        if (now() - last < 8) return
+        last = now()
+        if (!sheets.prepare(1.5)) return
+      }
+      // On a step or a bridge the ground lies further down, and nobody stands there.
+      rise = (drawnGround(sheets, x, y, z) ?? y) - y
+      if (rise < -.03) rise = 0
+      if (rises.size > 2e4) rises.clear()
+      rises.set(cell, rise)
+    }
+    return y + rise
+  }
+}
+
 // Press a square stamp onto the faces around a point and trim it to their
 // edges. It follows bricks, corrugation and boulders and never hangs off.
 // Calls corner(x, y, z, nx, ny, nz, u, v) three times for each triangle.

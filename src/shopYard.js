@@ -877,6 +877,7 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
     polygonOffsetUnits: -1,
     polygonOffsetFactor: -1,
   })
+  top.userData.ground = base.userData.ground = true
   // The horizontal concrete and the drivable surface compile different snow shaders.
   base.material.defines = { COURT_GROUND: 1 }
   for (const mesh of [top, base]) {

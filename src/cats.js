@@ -265,10 +265,14 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     if (!c.away) over = level = 0
     else if (!sampled || Math.hypot(c.x - sampled[0], c.z - sampled[1]) > .16) {
       const base = terrain(c.x, c.z) + c.lift, floor = land.level(c.x, c.z)
-      sampled = [c.x, c.z]
-      level = clamp((land.drawn?.(c.x, floor, c.z) ?? Math.max(floor, base)) - base, -.4, .8)
+      const seen = land.drawn?.(c.x, floor, c.z)
+      // Ask again as long as the ground there is not known yet.
+      sampled = land.drawn && seen === undefined ? null : [c.x, c.z]
+      level = clamp((seen ?? Math.max(floor, base)) - base, -.4, .8)
     }
-    if (over !== level) over = Math.abs(over - level) < .002 ? level : damp(over, level, 13, dt)
+    const sinks = over !== level
+    if (sinks) over = Math.abs(over - level) < .002 ? level : damp(over, level, 13, dt)
+    return sinks
   }
 
   // Where it is on its way, for friends on the same walk.
@@ -640,7 +644,7 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       if ((v.spring -= dt) <= 0) return over(bird)
       return [v.leap, trot]
     }
-    if (!sits) return over(bird)
+    if (!sits) return over(bird.gone ? null : bird)
     if (v.left < 0 || d > sees + 4) return over(null)
     // A hop to the side does not put it off any more.
     if (d < springs || (v.set && d < springs + .8)) {
@@ -648,16 +652,17 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       if (v.set < 1.25) return
       const f = Math.max(0, d - .45) / d
       v.leap = [c.x + (bird.x - c.x) * f, c.z + (bird.z - c.z) * f]
-      if (!clear([c.x, c.z], v.leap)) return over(null)
+      if (!clear([c.x, c.z], v.leap)) return over(bird)
       v.spring = .45
       return [v.leap, trot]
     }
     v.set = 0
-    // The bird does not stand still either. Look again whether there is a way.
+    // The bird does not stand still either. Look again whether there is a way, and if there is
+    // none, sit down and watch it.
     if ((v.look -= dt) < 0 || Math.hypot(v.seen[0] - bird.x, v.seen[1] - bird.z) > .5) {
       v.look = 1
       v.seen = [bird.x, bird.z]
-      if (!clear([c.x, c.z], v.seen)) return over(null)
+      if (!clear([c.x, c.z], v.seen)) return over(bird)
     }
     if ((v.bout -= dt) < 0) {
       v.creeping = !v.creeping
@@ -786,9 +791,8 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       ground(step)
     }
     steps(step, rest && !turn ? 0 : pivot * turnRadius, dt)
-    footing(dt)
-    const posed = c.pose(dt, { rest, speed, petting, ...more })
-    return posed || petting || wasUp || c.rise > 0 || glancing || Math.abs(pivot) > .001
+    const sinks = footing(dt), posed = c.pose(dt, { rest, speed, petting, ...more })
+    return posed || sinks || petting || wasUp || c.rise > 0 || glancing || Math.abs(pivot) > .001
   }
   // The paws keep up with the ground, and take longer strides at a trot.
   function steps(step, arc, dt) {
