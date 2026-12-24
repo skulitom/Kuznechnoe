@@ -18,7 +18,9 @@ export const paleSand = `
     float grit = texture2D(aggregate, courtXY * .57).g - .266;
     float sand = texture2D(aggregate, courtXY * .185).g - .266;
     if (vRoadSize.x <= 0. && min(vMapUv.x, 1. - vMapUv.x) * 3. + .5 * grit + .4 * fine + .8 * sand < .1) discard;
-    diffuseColor.rgb = mix(vec3(.31,.27,.236), vec3(.46,.41,.365), smoothstep(-.12,.14,sand + .4 * grit)) * clamp(1. + .9 * fine + .6 * grit, .6, 1.4);
+    diffuseColor.rgb = mix(vec3(.31,.27,.236), vec3(.46,.41,.365), smoothstep(-.12,.14,sand + .4 * grit)) * clamp(1. + .15 * fine + .5 * grit, .6, 1.4);
+    stony = .26;
+    sandy = .45;
   }
 `
 

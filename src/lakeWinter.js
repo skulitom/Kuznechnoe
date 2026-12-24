@@ -31,7 +31,7 @@ export const snowPrints = `
 export const winterSand = `
   if (season.z>.5 && rockP.x> -854. && rockP.x< -768. && rockP.z> -1560. && rockP.z< -1488.) {
     vec2 p=rockP.xz;
-    float grain=texture2D(sand,p*.62).r;
+    float grain=sandTone(p*.62).r;
     float chaff=texture2D(floorMap,p.yx*.37).g;
     float grit=texture2D(fragments,p*.93).r;
     float drifts=noise(p*1.95);
@@ -46,6 +46,7 @@ export const winterSand = `
     vec3 sandPrint=mix(vec3(.276,.31,.336),vec3(.194,.112,.054)*(.6+1.2*grain),earth);
     float wear=clamp(heel*.58+earth*.41+cover*debris*.33,0.,1.);
     diffuseColor.rgb=mix(diffuseColor.rgb,sandPrint,wear)+marks.g*.081;
+    sandy=max(sandy,.9*cover);
   }
 `
 

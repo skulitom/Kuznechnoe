@@ -13,7 +13,8 @@ import { snowPrints, winterSand, winterIce } from './lakeWinter.js'
 import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAccess.js'
 import { pathDistance } from './ridgeClearings.js'
 import { ridgeHeight } from './eastRidge.js'
-import { gritShader, eastSurface, parishSoil, noise } from './stoneSurface.js'
+import { eastSurface, parishSoil, noise } from './stoneSurface.js'
+import { looseGround } from './grit.js'
 import { pondFinder, wildPonds } from './pondPlan.js'
 import { lifeTexture, lilyPads, pondWater } from './pondWater.js'
 import { runningWater } from './streams.js'
@@ -157,7 +158,6 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       geology: assets.geology,
       haul: assets.haul,
       grass: assets.grass_ground,
-      sand: assets.aerial_sand,
       rootShade: shade.map,
       shadeCentre: shade.centre,
       floorMap: assets.forrest_ground_01,
@@ -168,8 +168,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       noise +
       '\n' +
       snowPrints +
-      gritShader +
-      'varying float bankWet,sandFill,wooded,open; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,sand,floorMap; uniform vec3 season;\n' +
+      'varying float bankWet,sandFill,wooded,open; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,floorMap; uniform vec3 season;\n' +
       forestFloor +
       fallenLeaves +
       groveGLSL +
@@ -189,11 +188,12 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       }
       vec3 grain=grassGrain*max(0.,1.-dot(weights,vec3(1.)));
       if(weights.x>0.)grain+=weights.x*texture2D(floorMap,m/7.).rgb*vec3(2.3,2.72,3.8);
-      if(weights.y>0.)grain+=weights.y*texture2D(sand,m/11.).rgb*1.83;
+      if(weights.y>0.)grain+=weights.y*sandTone(m/11.)*1.83;
       if(weights.z>0.)grain+=weights.z*vec3(dot(texture2D(fragments,m/7.).rgb,vec3(.96,1.73,.86)));
       float close=1.-smoothstep(55.,360.,vViewPosition.z);
       diffuseColor.rgb*=mix(vec3(1.),pow(grain,vec3(1.83)),.54+.46*close);
       vec2 town=m-vec2(2800.);
+      sandy=.5*weights.y;
       // The pair of mown tracks below the bus stop near St George's.
       vec2 stopBank=vec2(town.x,-town.y)-vec2(1041.4,380.7);
       if(town.x>1025.4 && town.x<1096.4 && town.y> -419.7 && town.y< -374.7){
@@ -248,11 +248,9 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       // Ratnoye's north beach. Break up the sand with a damp strip at
       // the edge of the lake and grass beneath the first row of pines.
       if(town.x> -860. && town.x< -746. && town.y>1502. && town.y<1575.){
-        vec3 fine=texture2D(sand,m/4.13).rgb;
         float patches=texture2D(grass,m/8.83).g;
         vec2 broken=vec2(.84*town.x+.54*town.y,.84*town.y-.54*town.x);
-        float grain=dot(fine,vec3(.51,1.04,.43));
-        grain*=.66+.74*texture2D(sand,m.yx/1.28).r;
+        float grain=1.09*dot(sandTone(m/17.),vec3(.51,1.04,.43));
         float bank=mix(1511.5,1515.3,clamp((town.x+828.)/9.4,0.,1.));
         bank+=1.8*clamp((town.x+819.)/16.,0.,1.)-3.2*clamp((town.x+795.)/20.,0.,1.);
         bank+=3.2*clamp((-839.-town.x)/10.,0.,1.);
@@ -261,20 +259,22 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         green*=smoothstep(-817.,-801.,town.x);
         float sandPatch=smoothstep(-851.,-844.,town.x)*(1.-smoothstep(-786.,-767.,town.x));
         sandPatch*=1.-smoothstep(1542.,1553.,town.y+patches*6.);
-        float ripple=texture2D(sand,town.yx/8.1).g;
+        float ripple=sandTone(town.yx/43.).g;
         vec3 tint=mix(vec3(.167,.097,.058),vec3(.48,.343,.219),dry)*(.33+.67*grain)*(.4+ripple);
         tint=mix(tint,vec3(.145,.154,.045)*patches*2.22,green*.93);
         float groundBlend=smoothstep(-860.,-849.,town.x)*(1.-smoothstep(-759.,-746.,town.x));
         groundBlend*=1.-smoothstep(1561.,1575.,town.y);
         float flecks=texture2D(fragments,broken*.76).g;
-        tint*=.83+.29*flecks+.12*ripple;
+        tint*=.89+.07*flecks+.12*ripple;
         float moss=smoothstep(1538.,1554.,town.y-.12*(town.x+814.)+patches*8.-2.);
         float mottling=texture2D(grass,broken*.31).r;
         vec3 root=vec3(.099,.119,.051)*(.18+.72*patches+.39*flecks+.74*mottling);
         float clearing=smoothstep(-855.,-840.,town.x)*(1.-smoothstep(-784.,-758.,town.x));
         float bankTurf=1.-smoothstep(1513.,1532.,town.y+patches*6.);
-        vec3 material=mix(root,tint,max(sandPatch,bankTurf*clearing)*(.99-.92*moss));
-        diffuseColor.rgb=mix(diffuseColor.rgb,material,groundBlend);
+        float open=max(sandPatch,bankTurf*clearing)*(.99-.92*moss);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(root,tint,open),groundBlend);
+        // The lake keeps smoothing the sand that it reaches.
+        sandy=mix(sandy,open*(1.-.8*green)*mix(.12,1.,smoothstep(.2,.9,dry)),groundBlend);
       }
       float lawn=1.-smoothstep(14.,42.,abs(town.y-159.+(town.x-1143.)*.369));
       lawn*=smoothstep(933.,1020.,town.x)*(1.-smoothstep(1380.,1490.,town.x));
@@ -405,6 +405,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         vec3 gravel=texture2D(fragments,m/2.14).rgb;
         float end=(1.-smoothstep(105.,112.,abs(depot.x-70.)))*(1.-smoothstep(6.2,10.9,abs(depot.y-5.)));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.23,.19)*pow(dot(gravel,vec3(.61,1.22,.7)),1.62),end);
+        stony=max(stony,.75*end);
       }
       // Compacted sand in the hollow beside Priozerskoye. Keep the
       // edges broken up where the bank and the footpath meet the yard.
@@ -417,8 +418,10 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float rough=texture2D(grass,m*.169).g;
         float wear=smoothstep(1.24,5.79,rim+3.15*(rough-.25)+2.3*(grit.r-.27));
         float grain=dot(grit,vec3(.86,1.56,.83));
-        vec3 sand=vec3(.50,.368,.195)*(.34+.64*grain)*(.88+.44*rough);
+        vec3 sand=vec3(.50,.368,.195)*(.63+.28*grain)*(.88+.44*rough);
         diffuseColor.rgb=mix(sand,diffuseColor.rgb,wear);
+        sandy=mix(.55,sandy,wear);
+        stony=mix(.14,stony,wear);
       }
       // Finer fill between and below the ballast shoulders.
       if(town.x>232.&&town.x<313.&&town.y>66.&&town.y<165.){
@@ -427,6 +430,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float apron=(1.-smoothstep(6.,8.,abs(side-3.)+2.*edge))*(1.-smoothstep(31.,42.,abs(town.y-114.)));
         vec3 bed=texture2D(fragments,m/2.8).rgb;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.38,.36)*pow(dot(bed,vec3(.63,1.3,.66)),2.),apron);
+        stony=max(stony,.8*apron);
       }
       if(town.x>288. && town.x<358. && town.y> -76. && town.y<19.){
         float side=town.x-319.+.36*(town.y+29.);
@@ -435,6 +439,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float spread=(1.-smoothstep(5.23,7.52,rim))*(1.-smoothstep(31.,45.,abs(town.y+29.)));
         float trackbed=pow(dot(stones,vec3(.57,1.34,.64)),1.85);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.308,.251,.191)*trackbed,.94*spread);
+        stony=max(stony,.6*spread);
       }
       // The aerial image bleeds the bright car park into the narrow lawns.
       // Keep the turf under the supermarket kerbs green through the summer.
@@ -450,6 +455,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       }
       vec2 speck=floor(vMapUv*189000.);
       float detail=fract(52.982*fract(dot(speck,vec2(.06711056,.00583715))));
+      // On plain white snow the squares of this pattern show, like cloth.
+      if(season.z>.5 && close>.5)detail=.5+2.6*(texture(grits,vec3(m*.83,1.)).b-.486);
       float mask=smoothstep(.006,.12,diffuseColor.g-diffuseColor.b);
       diffuseColor.rgb *= mix(vec3(1.),vec3(1.28,.87,.78),mask*season.y);
       diffuseColor.rgb *= mix(vec3(1.),vec3(1.11,1.18,1.13),mask*season.x);
@@ -473,8 +480,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float grain=texture2D(fragments,m*1.74).g;
         float vein=texture2D(fragments,mat2(.046,.016,-.016,.046)*m).g;
         vec2 offset=vec2(vein-.273,texture2D(fragments,m.yx*.0067).r-.354);
-        float wash=texture2D(sand,m*.022+offset*.27).g;
-        float streak=texture2D(sand,mat2(.111,.052,-.022,.042)*m+offset*.36).r;
+        float wash=sandTone(m*.022).g;
+        float streak=sandTone(mat2(.043,.02,-.009,.017)*m).r;
         float bare=smoothstep(.06,.87,exposure.r+(vein-.27)*1.67+(chips-.27)*.87);
         vec3 rock=granite(rockP,n,pit,season.z,vViewPosition.z);
         if(pit<.95){
@@ -498,13 +505,16 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         // show broken grey stone mixed with exposed granite.
         float fine=smoothstep(.28,.72,streak+wash*.28-.15+vein-.27);
         vec3 dust=mix(vec3(.19,.168,.156),vec3(.467,.407,.368),fine);
-        dust*=clamp(.62+grain*1.42,.48,1.5)*(.68+.5*wash);
+        dust*=clamp(.83+grain*.62,.48,1.5)*(.68+.5*wash);
         float fresh=smoothstep(.064,.84,exposure.b+grade+(vein-.27)*1.87);
-        vec3 rubble=vec3(.231,.226,.232)*clamp(.79+2.35*(chips-.27),.23,1.66)
-          *clamp(.61+1.48*grain,.29,1.62)*(.6+1.42*vein);
+        vec3 rubble=vec3(.231,.226,.232)*clamp(.79+.9*(chips-.27),.23,1.66)
+          *clamp(.84+.6*grain,.29,1.62)*(.6+1.42*vein);
         vec3 fill=mix(dust,rubble,fresh);
         fill=mix(fill,vec3(.73,.79,.84)*(.73+.87*grain),season.z*(1.-.43*fresh)*.93);
-        vec3 cut=mix(fill,rock,smoothstep(.13,.35,grade+(chips-.27)*.44));
+        float steep=smoothstep(.13,.35,grade+(chips-.27)*.44), flat_=pit*(1.-steep);
+        vec3 cut=mix(fill,rock,steep);
+        stony=mix(stony,mix(.42,.8,fresh),flat_);
+        sandy=mix(sandy,.35*(1.-fresh),flat_);
         // The quarry mask also replaces the old satellite hue on pit floors.
         diffuseColor.rgb=mix(diffuseColor.rgb,rock,bare);
         vec3 satellite=texture2D(map,vMapUv).rgb;
@@ -518,8 +528,11 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
           float swept=1.-smoothstep(3.73,8.72,side);
           float lane=(1.-smoothstep(4.72,6.34,side))*roll;
           vec3 fines=mix(vec3(.37,.317,.271),vec3(.573,.509,.45),.36+.59*lane);
-          fines*=clamp(.46+chips*.82+grain*.74+vein*.33,.54,1.52);
-          cut=mix(cut,fines,swept*(1.-.84*season.z)*(.77+.21*lane)*(1.-smoothstep(.025,.108,grade)));
+          fines*=clamp(.72+chips*.3+grain*.28+vein*.33,.54,1.52);
+          float driven=swept*(.77+.21*lane)*(1.-smoothstep(.025,.108,grade));
+          cut=mix(cut,fines,driven*(1.-.84*season.z));
+          stony=mix(stony,mix(.36,.14,lane),driven*pit);
+          sandy*=1.-driven;
         }
         diffuseColor.rgb=mix(diffuseColor.rgb,cut,pit);
       }
@@ -528,8 +541,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       if(rockP.x> -41. && rockP.x<405. && rockP.z< -946. && rockP.z> -1278.){
         vec2 p=rockP.xz;
         vec2 fall=vec2(p.x*.86+p.y*.19,rockP.y);
-        float grain=texture2D(sand,p*.24).g;
-        float furrow=texture2D(sand,fall*vec2(.041,.0067)).g;
+        float grain=sandTone(p*.24).g;
+        float furrow=sandTone(fall*vec2(.041,.0067)).g;
         float rill=sin(.89*fall.x+.061*fall.y+furrow*1.8);
         float scar=texture2D(fragments,fall*vec2(.023,.0037)).g;
         float wall=smoothstep(18.,24.,rockP.y+5.*(scar-.32));
@@ -540,6 +553,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         fines*=clamp(.67+grain*.38+scar*.36,.69,1.14);
         fines=mix(fines,vec3(.125,.129,.061),bench*.96);
         diffuseColor.rgb=mix(diffuseColor.rgb,fines,wall*(1.-season.z*.87));
+        sandy=mix(sandy,.4,wall*(1.-bench));
+        stony=mix(stony,.2,wall*(1.-bench));
       }
       if(rockP.x>1321. && rockP.x<1766. && rockP.z> -827. && rockP.z< -382.) {
         vec2 p=rockP.xz;
@@ -634,11 +649,12 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         vec2 p=rockP.xz;
         float grit=texture2D(fragments,p*.84).r;
         float damp=texture2D(floorMap,p*.246).g;
-        float fleck=texture2D(sand,p*.82).r;
+        float fleck=sandTone(p*.21).r;
         float windrow=texture2D(grass,p*.173).r;
         float light=clamp(.15+grit*1.57+damp*.85+fleck*.49,.29,1.63);
         float bar=smoothstep(-857.,-838.,p.x)*(1.-smoothstep(-792.,-769.,p.x))*smoothstep(1480.,1508.,-p.y);
         float rim=smoothstep(.43,.98,-bankWet+.22*(damp-.31));
+        light=mix(light,.82+.5*fleck,bar);
         vec3 shingle=mix(vec3(.122,.086,.048),vec3(.088,.096,.031),smoothstep(.21,.46,windrow));
         vec3 bank=mix(shingle,vec3(.385,.246,.122),bar)*light*(1.-.48*rim);
         // A dark band of sand where the water has just been.
@@ -702,9 +718,15 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         }
         diffuseColor.rgb*=1.-.56*shade*(1.-smoothstep(21.,32.,length(vViewPosition)));
       }
-      diffuseColor.rgb*=1.+(detail-.5)*.129*(1.-smoothstep(15.,120.,vViewPosition.z));
+      // Nothing lies loose where grass has grown over it or needles have fallen. Snow fills
+      // the gaps between stones and softens the hollows in the sand.
+      float hidden=(1.-min(1.,woods))*(1.-smoothstep(.0,.045,min(diffuseColor.g-diffuseColor.r,diffuseColor.g-diffuseColor.b)));
+      stony*=hidden*(1.-.92*season.z);
+      sandy*=hidden*(1.-.4*season.z);
+      diffuseColor.rgb*=1.+(detail-.5)*.129*(1.-smoothstep(15.,120.,vViewPosition.z))*(1.-min(1.,2.*(stony+sandy)));
     `,
       )
+    looseGround(s, assets)
   }
   // Each tile's program holds the places that lie on it. The text before compiling
   // already shows where they are.

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { courtWinter } from './courtWinter.js'
+import { looseGround } from './grit.js'
 import { litterMap } from './forestFloor.js'
 
 // Use the terrain's 4 m squares. Each square is drawn once, regardless of
@@ -122,6 +123,7 @@ export function footpaths(wooded) {
       s.uniforms.season = season
       s.fragmentShader = 'uniform sampler2D links, aggregate, litter; uniform vec3 season;\n' +
         s.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', soil)
+      looseGround(s, assets)
     }
   }
   return { add, keepClear, trim, draw, clear: () => [drawn, bare].forEach(tiles => tiles.clear()) }
@@ -171,7 +173,8 @@ const soil = `
   float centre = smoothstep(.04,.89,wear + .72*silt + .31*stones);
   float packed = centre * clamp(.74 + 1.26*dust + 1.1*earth,.32,1.);
   float speck = texture2D(aggregate, p.yx * 1.97, -.6).g - .266;
-  float grain = clamp(.95 + 1.21*grit + 1.1*fine + .82*stones + .6*silt + 1.14*speck, .46,1.57);
+  // The stones and grains themselves come from grit.js.
+  float grain = clamp(.98 + .2*grit + .3*fine + .5*stones + .6*silt, .6,1.45);
   float tint = smoothstep(-.16,.17,earth + .62*silt + .87*dust);
   vec3 dirt = mix(vec3(.14,.085,.051),vec3(.289,.196,.132), tint);
   vec3 soil = mix(dirt, vec3(.338,.292,.24), gravel*.65);
@@ -204,11 +207,15 @@ const soil = `
     soil = mix(soil, humus, wood*(1.-.5*gravel));
   }
   float chip = smoothstep(.13,.32,speck + .58*grit) * (1. - .91*centre) * (1. - .8*wood);
-  soil = mix(soil, vec3(.51,.466,.392), chip*.79);
+  soil = mix(soil, vec3(.51,.466,.392), chip*.16);
   soil *= mix(grain,1.,.29*packed) * (.84 + .16*smoothstep(.04,.45,rim));
   soil *= clamp(1. + 1.09*dust + .7*earth,.8,1.21);
+  stony = mix(mix(.34,.5,gravel), mix(.1,.18,gravel), packed) * (1.-.75*wood) * smoothstep(.0,.3,cover);
+  sandy = mix(.12, .5, fade) * (1.-.6*wood);
   float traffic = smoothstep(.04, .89, .87*packed + .38*wear + .53*stones);
   vec3 snow = mix(vec3(.764,.807,.87),vec3(.425,.476,.544),traffic) * (.64+.36*grain);
   diffuseColor.rgb = mix(soil,snow,season.z * clamp(.935 + .78*scatter - .21*traffic,.54,1.));
+  stony *= 1. - .85*season.z;
+  sandy = mix(sandy, .55, season.z);
   diffuseColor.a *= cover;
 `

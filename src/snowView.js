@@ -52,7 +52,8 @@ function bootTexture() {
 }
 
 // Batch the whole trail. Only resample slopes when prints are added or retired.
-function footsteps(scene, roads) {
+// `turned` hands the direction of each print to the shader in place of its colour.
+export function footsteps(scene, roads, { material, life = printLife, turned = false } = {}) {
   const geometry = new T.BufferGeometry()
   const positions = new T.BufferAttribute(new Float32Array(maxPrints * 12), 3)
   const colors = new T.BufferAttribute(new Float32Array(maxPrints * 16).fill(1), 4)
@@ -66,7 +67,7 @@ function footsteps(scene, roads) {
   geometry.setAttribute('position', positions)
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geometry.setAttribute('color', colors)
-  const material = new T.MeshBasicMaterial({
+  material ??= new T.MeshBasicMaterial({
     map: bootTexture(), vertexColors: true, transparent: true, depthWrite: false,
     side: T.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -1,
   })
@@ -82,7 +83,7 @@ function footsteps(scene, roads) {
     const changed = revision !== play.revision
     for (let i = 0; i < prints.length; i++) {
       const { x, z, yaw, side, born } = prints[i]
-      const fade = T.MathUtils.smoothstep(printLife - time + born, 0, 7)
+      const fade = T.MathUtils.smoothstep(life - time + born, 0, 7)
       for (let j = 0; j < 4; j++) colors.setW(i * 4 + j, fade)
       if (!changed) continue
       const c = Math.cos(yaw), s = Math.sin(yaw)
@@ -91,6 +92,7 @@ function footsteps(scene, roads) {
         const u = (j % 2 ? 0.119 : -0.119) * side, v = j < 2 ? -0.2 : 0.2
         const a = x + c * u + s * v, b = z - s * u + c * v
         positions.setXYZ(i * 4 + j, a, play.ground(a, b) + lift, b)
+        if (turned) colors.setXYZ(i * 4 + j, c, s, side)
       }
     }
     if (changed) positions.needsUpdate = true

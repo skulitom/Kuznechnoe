@@ -3,7 +3,8 @@ import { hillPaths } from './lookout.js'
 import { yardTracks } from './novYards.js'
 import { shopWalks } from './shopApproaches.js'
 import { pavedYards } from './litterPlan.js'
-import { sandTrack } from './shoreAccess.js'
+import { sandTrack, onCarPark } from './shoreAccess.js'
+import { pathDistance, sandDistance } from './ridgeClearings.js'
 import { shopLocal, landingSteps } from './shopPlan.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
@@ -60,6 +61,15 @@ function shopFront(x, z) {
   if (yard.some(([left, right, near, far]) => u > left && u < right && w >= near && w < far)) return 'gravel'
 }
 
+// Loose ground that the map knows nothing about and landscape.js draws by itself: the pine
+// hollow, the car park of the beach and the sandy yard beside Priozerskoye.
+function looseGround(x, z) {
+  if (sandDistance(x, z) === 0) return 'sand'
+  if (pathDistance(x, z) < 1 || onCarPark(x, z)) return 'gravel'
+  const u = 0.895 * (x + 274) - 0.446 * (z + 400), w = 0.446 * (x + 274) + 0.895 * (z + 400)
+  if (Math.abs(u) < 8.5 && Math.abs(w) < 14.7) return 'sand'
+}
+
 // Which floor the walker is on indoors, or undefined out of doors.
 export function flooring(s) {
   const { x, z } = s
@@ -103,7 +113,11 @@ export function footing(data) {
     if (road) return road.width < 2 ? 'earth' : 'gravel'
     if (onYardDrive(x, z)) return 'gravel'
     if (layer(x, z, [11]) || sandTrack(x, z) < 1.4) return 'sand'
-    if (layer(x, z, [4, 5])) return 'stone'
+    const loose = looseGround(x, z)
+    if (loose) return loose
+    // The floors of the quarries are crushed stone. Boulders come as `on`.
+    if (layer(x, z, [5])) return 'gravel'
+    if (layer(x, z, [4])) return 'stone'
     // In town, yards and paths are a thin skin over the ground. Slabs and
     // steps are thicker, and the old foundation is filled with gravel.
     // West of the school, raised ground means earth banks and ditches.

@@ -21,7 +21,7 @@ function armRows(joins) {
     constructor() { Object.assign(this, batch()) }
     finish() {
       const material = { userData: {} }
-      shader = { uniforms: {}, fragmentShader: '' }
+      shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
       queueMicrotask(() => material.onBeforeCompile(shader))
       return { material }
     }

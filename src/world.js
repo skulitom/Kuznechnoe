@@ -28,6 +28,7 @@ import { precipitation } from './precipitation.js'
 import { indoors as inRoom } from './ambience.js'
 import { trackTexture } from './lakeWinter.js'
 import { snowView } from './snowView.js'
+import { sandPrintView } from './sandPrints.js'
 import { angelView } from './angelView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
@@ -132,6 +133,7 @@ import { cutouts, maskPath, paints, photographs, sizes, landscapeTextures, townT
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { graspView, gripView } from './gripView.js'
+import { gritTexture } from './grit.js'
 import { neighbourhoodCats } from './cats.js'
 import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
 import { orderDrawing } from './drawOrder.js'
@@ -303,6 +305,7 @@ export async function createWorld(canvas, townData, progress) {
   const ground = groundCrew(data, paved, raw, streams, digger && (() => digger))
   await breathe()
   const tracks = trackTexture(painting)
+  assets.grits = gritTexture(painting, small || software ? 512 : 1024)
   const shade = treeShade()
   const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
   // In each pause from here on, send the graphics card one picture that is
@@ -727,6 +730,7 @@ export async function createWorld(canvas, townData, progress) {
   drawUrns(scene, H)
   const showNotes = notesView(scene, reduced), showLost = lostView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
   const showSnow = snowView(scene, camera, trodden, reduced)
+  let showTreads
   const showAngels = angelView(scene, { reduced, ready: model => addVisitor(model) })
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
@@ -792,7 +796,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -859,6 +863,8 @@ export async function createWorld(canvas, townData, progress) {
       camera.rotateZ(kick.roll)
     }
     showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, slot)
+    if (treads?.prints.length) showTreads ??= sandPrintView(scene, trodden)
+    if (treads) showTreads?.(treads, climate.sunRay.value, Math.min(1, sun.intensity / 2.7))
     showAngels(state, angels, player, slot, time)
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
@@ -982,7 +988,8 @@ export async function createWorld(canvas, townData, progress) {
     showSplash ??= splashView(scene, reduced)
     showToys ??= toyView(scene)
     showLines ??= fishView(scene, camera, reduced)
-    return [showSnow.furnish(), showAngels.furnish(), camera, showPoints.group, showSplash.group, showToys.group, showLines.group]
+    showTreads ??= sandPrintView(scene, trodden)
+    return [showSnow.furnish(), showAngels.furnish(), camera, showPoints.group, showSplash.group, showToys.group, showLines.group, showTreads.group]
   }
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))

@@ -95,6 +95,7 @@ import { walkAmbience, indoors } from './ambience.js'
 import { quarryEvents } from './quarry.js'
 import { thunderstorm } from './thunderstorm.js'
 import { snowPlay } from './snowPlay.js'
+import { sandPrints } from './sandPrints.js'
 import { sprayPaint } from './spray.js'
 import { pointPlay } from './pointing.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
@@ -221,6 +222,7 @@ let player,
   quarry,
   storm,
   snow,
+  treads,
   spray,
   fireworkShow,
   petards,
@@ -2903,6 +2905,7 @@ async function start() {
   heavy = heavyPlay({ s, player, reduced, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   const underfoot = footing(data), softly = new Set(['grass', 'leaves', 'litter', 'earth', 'sand', 'bog'])
+  treads = sandPrints(s, player, (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)))
   angels = angelPlay({ s, player, reduced, friends: () => friends?.others ?? [], fires: campfire.around, guest: () => !!friends && !friends.schedulesBlasts,
     soft: (x, z) => !indoors(x, z) && (!!player.waterAt(x, z) || !onRink(x, z) && softly.has(underfoot({ x, z, season: s.season }, false, player.stand(x, z)))),
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
@@ -3060,6 +3063,7 @@ async function start() {
     if (s.finds && !s[s.finds] && !(s.eating < eatTime) && !(s.burThrow < throwTime) && !(s.blowing < blowTime) && !(s.fling < Infinity) && !(s.stoking < stokeTime)) putInHand(null)
     if (quarry.step(dt, schedule && !modal.open) && !reduced) dirty = true
     if (snow.step(dt, friends.others) && s.mode === 'walk') dirty = true
+    if (treads.step(dt, friends.others) && s.mode === 'walk') dirty = true
     if (spray?.step(dt)) dirty = true
     if (world?.ship.step(s, dt)) dirty = true
     const petting = world?.cats.petting
@@ -3135,7 +3139,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)

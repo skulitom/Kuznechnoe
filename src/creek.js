@@ -30,13 +30,14 @@ export const grit = `
  float track=abs(abs(lateral)-.191-.012*sin(uv.y*.96));
  float wheel=1.-smoothstep(.008,.109,track+.041*(fine-.34));
  vec3 bed=mix(vec3(.282,.145,.094),vec3(.333,.263,.218),clamp(.39*wheel+1.12*(silt-.2)+.52*(stone-.31),0.,1.));
- vec3 scatter=mix(bed,vec3(.7,.629,.508),smoothstep(.43,.67,chip+.16*fine)*(.85-.54*wheel));
- float textureGain=clamp(.73*surf.g+1.62*fine+1.97*chip-.61,.27,1.42);
+ // The stones themselves come from grit.js.
+ vec3 scatter=mix(bed,vec3(.7,.629,.508),smoothstep(.43,.67,chip+.16*fine)*(.2-.12*wheel));
+ float textureGain=clamp(.73*surf.g+.4*fine+.3*chip+.256,.27,1.42);
  vec3 base=scatter*textureGain*(.56+1.01*silt+.33*stone)*(.96+.184*wheel);
  float streak=smoothstep(.245,.462,debris+.094*sin(uv.y*1.9));
  base*=.85+.26*streak+.32*(chip-.21);
  base*=1.-.39*smoothstep(.342,.451,edge);
- base=mix(base,vec3(.43,.34,.29)*textureGain,(1.-wheel)*smoothstep(.337,.505,chip+.18*stone)*.74);
+ base=mix(base,vec3(.43,.34,.29)*textureGain,(1.-wheel)*smoothstep(.337,.505,chip+.18*stone)*.18);
  // Shallow pools are fed by both ruts. Irregular margins and a darker
  // damp rim surround the sky reflection, suppressed under snow.
  vec2 pos=vec2(lateral*4.2,uv.y*4.8);
@@ -52,6 +53,7 @@ export const grit = `
  }
  hole+=.294*(stone-.38)+.226*(fine-.41)+.264*(chip-.24);
  float water=1.-smoothstep(-.029,.008,hole);
+ stony=mix(.42,.15,wheel)*(1.-water);
  float rim=1.-smoothstep(-.064,.133,hole);
  float reflection=pow(1.-abs(normalize(vViewPosition).y),3.);
  reflection*=.664+.32*smoothstep(.16,.4,silt+sin(uv.x*14.3+uv.y*9.)*.136);

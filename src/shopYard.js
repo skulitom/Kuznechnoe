@@ -1,3 +1,4 @@
+import { looseGround } from './grit.js'
 import { courtWinter } from './courtWinter.js'
 import * as T from 'three'
 import { paving } from './paving.js'
@@ -966,6 +967,9 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
          vec3 growth=mix(vec3(.071,.082,.028),vec3(.146,.163,.048),smoothstep(-.049,.081,blotch));
          growth=mix(growth,vec3(.175,.109,.044),weather.y*.779);
          diffuseColor.rgb=mix(ground,growth*roughness,verge*.86);
+         // Tyres press the stones into the lanes and throw the loose ones to the sides.
+         stony=mix(.56,.2,max(wheelPath,.7*surfaceMix))*(1.-.85*verge)*(1.-.7*weather.z);
+         sandy=.22*(1.-wheelPath);
        #else
          float aggregate=texture2D(stone,p*.36).g;
          diffuseColor.rgb*=wear*(.26+1.48*sand)*(.635+grit*.79)*clamp(.36+aggregate*1.91,.55,1.31);
@@ -988,7 +992,9 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
        occlusion+=1.-smoothstep(.01,1.05,bed);
        diffuseColor.rgb*=1.-.58*min(1.,occlusion);`,
         )
-      if (mesh === base) courtWinter(shader, season, assets, 'float edge=abs(p.y-20.3);')
+      if (mesh !== base) return
+      courtWinter(shader, season, assets, 'float edge=abs(p.y-20.3);')
+      looseGround(shader, assets, 'weather.z')
     }
   }
 }

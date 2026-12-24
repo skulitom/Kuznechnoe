@@ -2343,7 +2343,7 @@ test('the fork and the gravel road share one road surface without doubled triang
     colours = []
     index = []
     finish() {
-      this.material = {}
+      this.material = { userData: {} }
       return this
     }
   }

@@ -10,6 +10,7 @@ import { inGrocer, onGrocerRoof } from './grocerPlan.js'
 import { streetLighting, terrainLight } from './streetLighting.js'
 import { mistAt, mistCells, mistGLSL, mistiness, mistReach } from './groundMist.js'
 import { hourOf, nightOf, silverClouds, whiteNight } from './summerNight.js'
+import { isLoose, leanFirst } from './grit.js'
 
 // Dawn is in the east (+x), evening in the west. Light colours are sRGB,
 // while haze, sky and the remaining ambient light use linear RGB.
@@ -160,7 +161,7 @@ export function mistOver(uniforms, survey) {
 // Reconstruct the point in camera space from perspective depth. This also
 // reaches the custom grass, water and tree shaders without another scene pass.
 // The light and eye share an origin, so the depth test provides occlusion.
-const beam = `
+const beam = loose => `
   uniform vec4 flashlight;
   vec3 beamLight(vec3 reflectance) {
     if (flashlight.w == 0. || gl_FragCoord.w < 1./34.) return vec3(0.);
@@ -173,6 +174,10 @@ const beam = `
     // Bright centre, broad feathered spill and a softer grazing angle on paths.
     float cone = .68 * exp(-17. * spread) + .32 * exp(-3.6 * spread);
     float power = cone * (.68 + .32 * incidence) * (1. - smoothstep(400.,1156.,metres2));
+    ${loose ? `
+      // Each stone and hollow shines on the side that faces the lamp.
+      vec3 side = normalize(n) - lean;
+      power *= clamp(1. + 1.5 * (abs(dot(p,side)) * inversesqrt(metres2 * dot(side,side)) - incidence), .35, 1.8);` : ''}
     power *= 4.9 / (1. + metres2 * .0065);
     vec3 bounce = max(reflectance, vec3(0.));
     return vec3(1., .92, .79) * power * (bounce + .014) / (1. + 4.8 * bounce);
@@ -189,6 +194,7 @@ const beam = `
     vec3 p = vec3((gl_FragCoord.xy - flashlight.xy) * flashlight.z, -1.) / gl_FragCoord.w;
     vec3 n = cross(dFdx(p), dFdy(p));
     n *= inversesqrt(max(dot(n, n), 1.e-24));
+    ${loose ? 'n = normalize(n - lean);' : ''}
     float power = fireGlow(fires[0], p, n) + fireGlow(fires[1], p, n);
     vec3 bounce = max(reflectance, vec3(0.));
     vec3 warm = 6.5 * power * (bounce + .006);
@@ -216,7 +222,8 @@ export function outdoorMaterials(uniforms) {
       mat.customProgramCacheKey = () => key + '-weather-' + surface
       mat.onBeforeCompile = function(shader, renderer) {
         before.call(this, shader, renderer)
-        shader.fragmentShader = beam + shader.fragmentShader
+        const loose = isLoose(shader.fragmentShader)
+        shader.fragmentShader = loose ? leanFirst(beam(true) + shader.fragmentShader) : beam(false) + shader.fragmentShader
         // The train has its own interior lighting, independent of the sky.
         if (mat.userData.cabin) {
           shader.uniforms.flashlight = uniforms.flashlight
@@ -272,6 +279,12 @@ export function outdoorMaterials(uniforms) {
                   gl_FragColor.rgb = mix(gl_FragColor.rgb, horizon*(.18+.79*sky*sky), .87*laneWater);
                 }
               ` : ''}
+            ` : ''}
+            ${loose && (terrain || unpaved) ? `
+              // Rain darkens sand and earth, and wet stones glint where they turn to the sky.
+              float damp = air.z * (1. - season.z);
+              ${terrain ? 'gl_FragColor.rgb *= mix(vec3(1.), vec3(.64,.606,.562), damp * min(1., 1.6 * (stony + sandy)));' : ''}
+              gl_FragColor.rgb += horizon * .13 * damp * min(1., 1.5 * stony) * pow(1. - abs(dot(normal,normalize(vViewPosition))), 3.);
             ` : ''}
             ${streetLens ? `
               gl_FragColor.rgb += vec3(1.65,1.17,.67)*vLamp*smoothstep(.08,.59,air.y);

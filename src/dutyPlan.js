@@ -74,11 +74,12 @@ export const bankGround = `
         float s=dot(d,vec2(.5765,.8171)), off=dot(d,vec2(.8171,-.5765));
         float edge=smoothstep(-185.,-150.,s)*(1.-smoothstep(300.,340.,s))*smoothstep(-41.,-35.,off)*(1.-smoothstep(1.6,3.,off));
         if(edge>.0){
-          float fleck=texture2D(grass,m/1.65).r, pebble=texture2D(sand,m/1.3).g, wide=texture2D(floorMap,rockP.xz*.061).g+.5*texture2D(floorMap,rockP.xz*.013+.21).g;
+          float fleck=texture2D(grass,m/1.65).r, pebble=sandTone(m/7.).g, wide=texture2D(floorMap,rockP.xz*.061).g+.5*texture2D(floorMap,rockP.xz*.013+.21).g;
           float green=smoothstep(.71,.9,wide+.22*(fleck-.43));
-          vec3 grit=mix(vec3(.205,.135,.108),vec3(.31,.225,.185),pebble)*(.42+1.25*pebble);
+          vec3 grit=mix(vec3(.205,.135,.108),vec3(.31,.225,.185),pebble)*(.55+.75*pebble);
           vec3 turf=vec3(.118,.165,.045)*clamp(.3+1.7*fleck,.4,1.6);
           diffuseColor.rgb=mix(diffuseColor.rgb,mix(grit,turf,.85*green),.95*edge);
+          stony=max(stony,.55*edge*(1.-green));
         }
       }
       if(rockP.x>812. && rockP.x<940. && rockP.z>1088. && rockP.z<1242.){

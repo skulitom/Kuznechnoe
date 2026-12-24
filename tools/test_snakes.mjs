@@ -59,7 +59,8 @@ test('they live on open natural ground near water, away from houses, roads and r
   haunts.forEach(([x, z], i) => {
     const name = `${x} ${z}`
     assert.ok(x > bounds.west + 30 && x < bounds.east - 30 && z > bounds.north + 30 && z < bounds.south - 30, name)
-    assert.ok(['grass', 'litter', 'earth', 'sand', 'stone'].includes(under({ x, z, season: 1 })), name)
+    // Gravel is the floor of the old quarry here. The roads are checked below.
+    assert.ok(['grass', 'litter', 'earth', 'sand', 'stone', 'gravel'].includes(under({ x, z, season: 1 })), name)
     assert.ok(!lakeAt(x, z), name)
     for (let a = 0; a < 8; a++) assert.ok(Math.abs(H(x + 2 * Math.cos(a), z + 2 * Math.sin(a)) - H(x, z)) < .5, name)
     assert.ok(Math.min(...town.lakes.map(l => near([...l[1], l[1][0]], x, z)), ...town.streams.map(l => near(l, x, z))) < 60, name + ' water')

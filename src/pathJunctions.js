@@ -2,6 +2,7 @@ import * as T from 'three'
 import { drape } from './paving.js'
 import { roadIndex } from './roads.js'
 import { gravelWidth } from './roadSurface.js'
+import { looseGround } from './grit.js'
 
 // Record the actual strips, after local reroutes, width changes and grading.
 // Each half-edge points away from its shared centre. A bend inside one strip
@@ -254,6 +255,7 @@ export function junctionSurface(joins, { scene, H, Batch, assets, season }) {
     shader.uniforms.season = season
     shader.fragmentShader = 'uniform sampler2D arms, aggregate; uniform vec3 season;\n' +
       shader.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', crossing)
+    looseGround(shader, assets)
   }
 }
 
@@ -349,7 +351,8 @@ const crossing = `
   cover = max(cover, spill * smoothstep(-.1, .1, pavedEdge) * strewn * outer);
   if (cover < .003) discard;
   vec3 earth = tint.rgb / max(tint.w, .0001);
-  float grain = clamp(.9 + 1.45 * grit + 1.5 * fine + 1.6 * fleck + 1.18 * dust + .83 * rubble, .37, 1.82);
+  // The stones and grains themselves come from grit.js.
+  float grain = clamp(.94 + .6 * grit + .2 * fine + .35 * fleck + 1.18 * dust + .83 * rubble, .5, 1.6);
   // Crushed granite is as pale at the sides as under the wheels.
   float granite = smoothstep(.8, .86, earth.b / earth.r);
   float bank = (1. - smoothstep(-.23, .68, rim)) * (1. - .7 * granite);
@@ -360,8 +363,11 @@ const crossing = `
     road = vec3(.215,.191,.179) * (1. + .16 * compact);
   }
   road *= grain * (1. + 1.17 * silt - .42 * bank);
-  road += .2 * smoothstep(.1, .36, grit + fine) * (1. - compact * .7);
+  road += .05 * smoothstep(.1, .36, grit + fine) * (1. - compact * .7);
   vec3 snow = vec3(.83, .87, .93) * (.92 + .17 * grain - .12 * compact);
   diffuseColor.rgb = mix(road, snow, season.z * clamp(.84 + .86 * scatter - .13 * compact, .35, 1.));
+  stony = mix(mix(.42, .3, bank), .17, compact) + .12 * granite * (1. - compact);
+  stony = mix(stony, 1., spill * smoothstep(-.1, .1, pavedEdge)) * (1. - .85 * season.z);
+  sandy = .5 * season.z;
   diffuseColor.a *= cover;
 `

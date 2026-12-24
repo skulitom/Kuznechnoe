@@ -1,25 +1,3 @@
-// Millimetre grains and coarser fragments. The noise seed is in world
-// metres, keeping the split faces and highlights fixed when walking.
-export const gritShader = `
- vec3 grains(vec2 p){
-    p+=.43*vec2(noise(p*.68),noise(p*1.28+3.));
-    vec2 cell=floor(p),t=fract(p),side=vec2(0.);
-    float d=4.,second=4.,shade=0.;
-    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
-       vec2 a=vec2(float(i),float(j)),k=cell+a;
-       vec2 v=t-a-.1-.8*vec2(hash(k),hash(k+vec2(34.34,127.41)));
-       float f=dot(v,v)*(.63+.89*hash(k+4.28));
-       if(f<d){second=d;d=f;side=v;shade=hash(k+vec2(-27.56,9.2));}
-       else second=min(second,f);
-    }
-    vec3 crystal=shade<.17?vec3(.036,.039,.038):shade<.39?vec3(.127,.19,.174):
-        shade<.77?vec3(.421,.231,.183):vec3(.56,.51,.444);
-    float face=smoothstep(0.,.165,second-d);
-    float glint=step(.76,shade)*smoothstep(.14,.25,side.y-side.x);
-    return crystal*(.21+.79*face)*clamp(.62+step(0.,side.y)*.72+.38*noise(2.9*p),.32,1.55)+.31*glint;
- }
-`
-
 export const eastSurface = `
  // The limits let the ground elsewhere do without these long parts. See groundPlaces.js.
  if(sandFill>.001 && rockP.x>1530. && rockP.x<1899. && rockP.z> -46. && rockP.z<464.){
@@ -33,24 +11,10 @@ export const eastSurface = `
    float old=1.-smoothstep(2.,9.,distance(p,vec2(1636.,62.))+.79*noise(p*8.));
    float damp=smoothstep(.56,.816,crusted+.53*(rind-.22)+.32*(grit-.24)+.23*old);
    vec3 fines=mix(vec3(.302,.232,.203),vec3(.088,.094,.046),damp);
-   fines*=clamp(.03+1.51*grit+1.25*grain+.91*mica,.29,1.57);
-   fines*=.63+.61*noise(p*7.6)+.27*noise(p*27.5);
-   fines*=.51+.88*noise(p*54.)+.16*noise(p*23.);
-   if(reach<27.){
-     // The grains blur into the plain colour well before they are too small to draw.
-     float particles=(1.-smoothstep(.004,.029,length(fwidth(p))))*(1.-smoothstep(5.,27.,reach));
-     if(particles>.01){
-       vec2 local=p-vec2(1636.,62.);
-       float gritSize=noise(local*.37);
-       vec3 aggregate=grains(local*139.);
-       vec3 coarse=grains(local.yx*281.);
-       aggregate=mix(aggregate,coarse,smoothstep(.27,.62,gritSize+.27*grain));
-       aggregate*=clamp(.14+1.62*grain+.91*noise(local*413.),.29,1.66);
-       fines=mix(fines,aggregate,(.88*pow(particles,.47))*(1.-.34*damp));
-     }
-   }
+   fines*=clamp(.52+.5*grit+.4*grain+.91*mica,.29,1.57);
+   fines*=.77+.61*noise(p*7.6);
    fines=mix(fines,vec3(.55,.47,.37),smoothstep(.58,.78,grit+.41*mica)*.62);
-   fines=mix(fines,vec3(.172,.185,.098)*(.18+.97*noise(315.*p)+.83*grain),old*.67*smoothstep(.08,.45,grit+.31*damp));
+   fines=mix(fines,vec3(.172,.185,.098)*(.66+.83*grain),old*.67*smoothstep(.08,.45,grit+.31*damp));
    float margin=smoothstep(.07,.85,sandFill+.37*(crusted-.42)+.29*(grit-.24));
    float scoured=step(200.,p.y)*smoothstep(.54,.74,crusted+.46*grit+.12*noise(p*14.));
    fines=mix(fines,vec3(.743,.791,.847)*(.72+.92*grain),season.z*(.95-.34*scoured));
@@ -93,6 +57,9 @@ export const eastSurface = `
    float woods=low*(1.-smoothstep(.08,.83,woodland.x+.36*(soil-.41)));
    fines=mix(fines,moss*(.18+1.4*litter+.44*blades),woods*(1.-season.z));
    diffuseColor.rgb=mix(diffuseColor.rgb,fines,margin);
+   // Weathered granite falls apart into coarse grit. Turf and moss hide it.
+   stony=mix(stony,.62*(1.-cover)*(1.-woods),margin);
+   sandy=mix(sandy,0.,margin);
  }
  if(max(woodland.y,woodland.z)>.001 && rockP.x>1553. && rockP.x<1900. && rockP.z> -20. && rockP.z<563.){
    vec2 p=rockP.xz;
@@ -119,9 +86,12 @@ export const eastSurface = `
      float ruts=smoothstep(.5,.71,track);
      vec3 base=mix(vec3(.185,.14,.097),vec3(.412,.352,.284),smoothstep(.49,.94,track));
      base=mix(base,vec3(.527,.563,.608),season.z);
-     grain*=clamp(-.09+1.52*grit+.74*chips+.82*noise(p*39.)+.36*noise(p*6.71),.34,1.67);
-     grain=mix(1.,grain,.58);
-     diffuseColor.rgb=mix(diffuseColor.rgb,base*grain,ruts*(1.-.45*outskirts));
+     grain*=clamp(.62+.5*grit+.74*chips+.36*noise(p*6.71),.34,1.67);
+     grain=mix(1.,grain,.3);
+     float shown=ruts*(1.-.45*outskirts);
+     diffuseColor.rgb=mix(diffuseColor.rgb,base*grain,shown);
+     stony=mix(stony,.32,shown);
+     sandy=mix(sandy,.4,shown);
    }
  }
  // Scattered ledges break through the snow on the sides of the bowl.
@@ -244,8 +214,8 @@ export const parishSoil = `
     (1.-smoothstep(2.25,3.94,lane+offset))*(1.-smoothstep(1176.,1181.,p.x))*smoothstep(1085.,1094.,p.x));
    float irregular=smoothstep(.42,.71,soil+.41*pebble);
    vec3 chippings=mix(vec3(.147,.119,.098),vec3(.341,.25,.186),irregular);
-   chippings*=clamp(.03+dry*1.63+pebble*1.52+granules*1.18,.27,1.78);
-   chippings*=.686+.49*noise(p*19.)+.24*noise(p*6.);
+   chippings*=clamp(.5+dry*.4+pebble*1.52+granules*.3,.27,1.78);
+   chippings*=.93+.24*noise(p*6.);
    float worn=1.-smoothstep(1.3,3.,abs(loc.y)+.64*soil);
    chippings*=1.-.31*worn*smoothstep(8.,12.2,-loc.x);
    float shade=1.-smoothstep(-.1,1.46,min(max(abs(loc.y)-5.96,abs(loc.x)-8.59),length(loc-vec2(8.55,0.))-3.55));
@@ -253,5 +223,6 @@ export const parishSoil = `
    vec3 finish=mix(pasture,chippings,gravel);
    finish=mix(finish,vec3(.716,.767,.855)*(.689+.79*granules),season.z*(.74+.26*soil));
    diffuseColor.rgb=mix(diffuseColor.rgb,finish,max(meadow,gravel));
+   stony=mix(stony,mix(.6,.35,worn)*gravel,max(meadow,gravel));
  }
 `

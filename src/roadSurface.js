@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { strewn } from './grit.js'
 
 // Surveyed widths are the worn part of the route. Give loose aggregate
 // some extra room outside it, on the same mesh as the road itself.
@@ -93,9 +94,11 @@ export const unpavedWear = `
   float sand = texture2D(map, q.yx * .173).g - .344;
   float fine = texture2D(map, q * 1.72).g - .344;
   float noise = .39 * stone + .48 * grit + .55 * sand;
-  float grain = clamp(.93 + 1.16 * grit + 1.37 * fine + .66 * stone + .8 * sand, .49, 1.53);
+  // The stones themselves come from grit.js. This is the wider unevenness of the colour.
+  float grain = clamp(.96 + .16 * grit + .3 * fine + .4 * stone + .8 * sand, .6, 1.4);
   float width = vRoadSize.x;
   float roadWear = 0.;
+  stony = .5;
   float laneWater = 0.;
   if (width > 0.) {
     bool walk = width < ${gravelWidth(2.5).toFixed(2)};
@@ -104,7 +107,8 @@ export const unpavedWear = `
     float offset = abs((vMapUv.x - .5) * width + drift);
     float spread = walk ? .153 : .33;
     float edge = width * .5 - offset - spread + noise + .46 * bank + .068 * sin(5.2 * along);
-    if (edge < -.042) discard;
+    bool past = edge < -.042;
+    if (past && !${strewn('-.042 - edge')}) discard;
     // Gravel that ends on top of paving frays instead of stopping square.
     if (vRoadSize.y < 0. && 8. * (-vRoadSize.y - along) < .75 + 2.6 * noise + 2.2 * bank) discard;
     float rim = 1. - smoothstep(-.12, walk ? .35 : .63, edge);
@@ -114,14 +118,17 @@ export const unpavedWear = `
     float soilMix = smoothstep(-.16, .19, .58 * bank + .86 * sand + .2 * stone);
     vec3 loam = mix(vec3(.217,.158,.111), vec3(.35,.297,.232), soilMix);
     vec3 road = mix(loam, vec3(.487,.394,.299), .74 * roadWear);
-    float loose = smoothstep(.15, .39, grit + .42 * stone) * (1. - .7 * roadWear);
-    road = mix(road, vec3(.59,.54,.445), loose);
+    // Wheels press the stones into the earth and throw the loose ones to the sides.
+    float loose = smoothstep(.02, .3, .4 * stone + .9 * bank + .3 * grit) * (1. - .7 * roadWear);
+    road = mix(road, vec3(.5,.45,.37), .5 * loose);
+    stony = mix(mix(.4, .17, roadWear) + .2 * loose, .3, rim);
     road = mix(road, vec3(.098,.084,.042), rim * (.61 + .24 * soilMix));
     #ifdef USE_COLOR
     // The quarry roads carry a bluish tint. They are crushed granite with hardly any soil in it.
     if (vColor.b > vColor.r * 1.1) {
       road = mix(mix(vec3(.225,.202,.191), vec3(.33,.305,.29), soilMix), vec3(.45,.42,.4), .74 * roadWear);
-      road = mix(mix(road, vec3(.56,.53,.51), loose), vec3(.27,.243,.228), rim * .7);
+      road = mix(mix(road, vec3(.47,.443,.424), .38 * loose), vec3(.27,.243,.228), rim * .7);
+      stony += .18 * (1. - roadWear);
     }
     #endif
     diffuseColor.rgb = road * mix(grain, 1., .19 * roadWear) * clamp(1. + .34 * bank, .74, 1.19);
@@ -141,7 +148,7 @@ export const unpavedWear = `
       vec3 stoneBed = mix(vec3(1.06,.956,.91), vec3(1.12,.894,.751), rim+.2*soilMix);
       stoneBed *= clamp(.2+.41*bank+.26*sand+.22*stone,.09,.35);
       stoneBed *= clamp(mix(grain,1.,.22+.22*rolling)+.27*rolling-.18*scuff, .49, 1.5);
-      stoneBed += vec3(.18)*loose;
+      stoneBed += vec3(.08)*loose;
       stoneBed *= 1.-rim*.44;
       if (width > 6.) {
         float side = sign(lane);
@@ -163,6 +170,7 @@ export const unpavedWear = `
       diffuseColor.rgb *= .54 + .46*smoothstep(.64,1.36,rim);
       laneWater = (1.-smoothstep(.72,.81,rim))*(.73+.27*air.z)*(1.-season.z);
     }
+    stony = past ? 1. : stony * (1. - laneWater);
   } else {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.31,.262,.209), .4) * grain;
     // Station yard, 2025. Two sets of tyre arcs turn off Privokzalnaya.
@@ -186,6 +194,7 @@ export const unpavedWear = `
       laneWater = (1.-smoothstep(.7,.82,lip))*(.44+.5*air.z)*(1.-season.z);
       diffuseColor.rgb *= clamp(1. + .78*bank + .51*sand - .48*roadWear,.49,1.25);
       diffuseColor.rgb *= .55+.45*smoothstep(.87,1.44,lip);
+      stony = mix(.45, .2, roadWear) * (1. - laneWater);
     }
   }
 `
@@ -201,8 +210,8 @@ export const footWear = `
   marks = 1. - smoothstep(.032, .231, x + edgeNoise * .39);
   float gritPatch = smoothstep(-.078, .094, clay + .52 * dust);
   diffuseColor.rgb *= mix(vec3(.67,.591,.47), vec3(.96,.945,.91), gritPatch)
-    * clamp(1.04 + 1.25 * stones + .94 * dust, .48, 1.49);
-  diffuseColor.rgb += vec3(.124,.117,.097) * smoothstep(.115,.28,stones + dust) * (1. - .7 * marks);
+    * clamp(1.05 + .25 * stones + .94 * dust, .48, 1.49);
+  stony = mix(.42, .16, marks);
 `
 
 // The lower strip beneath asphalt is the gravel shoulder. Its texture
@@ -217,12 +226,14 @@ export const shoulderWear = `
     float wide = max(smoothstep(8.9, 9.1, vRoadSize.x), step(2.5, vRoadSize.x) * step(vRoadSize.x, 2.7));
     side -= 1.7 * wide * (1. - smoothstep(0., .8, min(vMapUv.y, vRoadSize.y - vMapUv.y)));
     float rim = side + .62 * grit + .51 * fine + .96 * sand - .094;
-    if (rim < 0.) discard;
+    bool past = rim < 0.;
+    if (past && !${strewn('-rim')}) discard;
     vec3 dust = mix(vec3(.186,.155,.119), vec3(.333,.283,.22), smoothstep(-.08,.1,sand + .52 * grit));
-    vec3 loose = dust * clamp(.98 + 1.5 * fine + .9 * grit, .55, 1.45);
+    vec3 loose = dust * clamp(1. + .2 * fine + .6 * grit, .55, 1.45);
     // Traffic packs a wide shoulder into smooth reddish dirt.
     float packed = wide * smoothstep(.02, .6, rim);
     vec3 soil = mix(vec3(.29,.2,.142), vec3(.47,.36,.272), smoothstep(-.16,.15,sand + .2 * grit));
-    diffuseColor.rgb = mix(loose, soil * clamp(1. + .72 * fine + .5 * grit, .6, 1.4), packed) * (.8 + .2 * smoothstep(0.,.28,rim));
+    diffuseColor.rgb = mix(loose, soil * clamp(1. + .15 * fine + .4 * grit, .6, 1.4), packed) * (.8 + .2 * smoothstep(0.,.28,rim));
+    stony = past ? 1. : mix(.52, .16, packed);
   }
 `

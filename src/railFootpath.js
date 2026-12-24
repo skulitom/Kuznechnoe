@@ -2,6 +2,7 @@ import * as T from 'three'
 import { marshAlders } from './marshAlders.js'
 import { crossingSnow, crossingWear } from './crossingSnow.js'
 import { marshBed } from './railMarsh.js'
+import { looseGround, strewn } from './grit.js'
 import { benchHeight, halfBed, steelRail, trackNetwork } from './railTrack.js'
 
 // The two industrial lines and the main railway intersect the trail at
@@ -247,7 +248,7 @@ export function sidingDetails({
   rocks,
 }) {
   const snow = new Batch()
-  const stone = new Batch()
+  const stone = new Batch(), toes = []
   const sleepers = new Batch()
   let seed = 108
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
@@ -285,6 +286,8 @@ export function sidingDetails({
           tint,
           uv.map(k => k / 2.8),
         )
+        const first = +(j === 1), last = +(j === widths.length - 1)
+        toes.push(first, first, last, last)
       }
       const { box, local } = frame(x, y, z, Math.atan2(dz, dx))
       const concrete = west || main
@@ -382,6 +385,8 @@ export function sidingDetails({
   const extension = new Batch()
   const railway = trackNetwork({ scene, Batch, assets, rails, beds, H, stone: extension })
   const ballast = stone.finish(scene, assets.rocky_gravel)
+  // One along both outer edges, where the bed thins out to single stones.
+  ballast.geometry.setAttribute('toe', new T.Float32BufferAttribute(toes, 1))
   const outer = extension.finish(scene, assets.rocky_gravel)
   const winter = crossingSnow(snow, scene, assets, season, false, outer.geometry)
   outer.material.defines = { OUTER_TRACK: 1 }
@@ -391,13 +396,14 @@ export function sidingDetails({
     s.uniforms.sand = { value: assets.gravel_road }
     s.uniforms.verge = { value: assets.grass_ground }
     s.vertexShader =
-      'varying vec2 town;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n town=position.xz;')
+      '#ifndef OUTER_TRACK\nattribute float toe; varying float outside;\n#endif\nvarying vec2 town;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n town=position.xz;\n#ifndef OUTER_TRACK\noutside=toe;\n#endif')
     s.fragmentShader =
-      'varying vec2 town;uniform sampler2D sand,verge;uniform vec3 season;\n' +
+      '#ifndef OUTER_TRACK\nvarying float outside;\n#endif\nvarying vec2 town;uniform sampler2D sand,verge;uniform vec3 season;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
+      stoneSize=.62;
       vec3 tex=texture2D(map,town/2.86).rgb;
       float shade=dot(tex,vec3(.6,1.3,.67));
       float grit=texture2D(map,town/1.04).g;
@@ -406,13 +412,13 @@ export function sidingDetails({
       float chips=texture2D(map,vec2(town.x+town.y,town.y-town.x)/1.74).r;
       // Cool crushed granite, with warmer, coarser fragments. Keep a
       // second frequency on the slope where the first one foreshortens.
-      float value=pow(shade,1.92)*(.44+.89*grit)*(.53+.82*chips)*(.64+.63*patchTone);
+      float value=(.44+.15*shade)*(.62+.22*grit)*(.8+.16*chips)*(.64+.63*patchTone);
       vec3 rock=mix(vec3(.80,.91,1.04),vec3(1.16,1.05,.92),smoothstep(.17,.51,patchTone))*value;
       rock = rock * 1.28 + vec3(.056,.059,.06);
       // At the station the ballast is the pink granite of the quarry, as in August 2008.
       float station=smoothstep(180.,480.,town.y);
       rock*=mix(vec3(1.),vec3(1.36,.93,.77),station);
-      rock+=vec3(.92,.99,1.07)*.39*smoothstep(.46,.73,grit);
+      rock+=vec3(.92,.99,1.07)*.06*smoothstep(.46,.73,grit);
       #ifdef OUTER_TRACK
         float dist = 100., turn = 100., worn = 100., trackside = 100.;
       #else
@@ -421,8 +427,12 @@ export function sidingDetails({
       float side=abs(vMapUv.x*2.8);
       // Break up the toe of the embankment with scattered gravel.
       #ifdef OUTER_TRACK
-        if (side + .39 * (grit-.29) + .28 * (patchTone-.32) > 2.18) discard;
+        // The outermost stones lie singly on the grass.
+        float past = side + .39 * (grit-.29) + .8 * (patchTone-.32) - 1.86;
+      #else
+        float past = .55 * (outside + 1.1 * (patchTone-.32) + .5 * (grit-.29) - .42);
       #endif
+      if (past > 0. && !${strewn('1.1*past')}) discard;
       vec2 coarseUV=vec2(.87*town.x-.49*town.y,.49*town.x+.87*town.y);
       vec3 stones=texture2D(map,coarseUV*.159).rgb;
       float grey=dot(stones,vec3(.65,1.19,.76));
@@ -435,10 +445,10 @@ export function sidingDetails({
       rock+=vec3(.122,.092,.059)*crossing;
       // Cool grey faces, warm fragments and occasional pale quartz
       // interrupt the trodden dust. Shade the exposed ends of the ties.
-      float fleck=clamp(.84+1.87*(grey-.8)+.94*(speckle-.27),.13,1.89);
+      float fleck=clamp(.64+.6*(grey-.69)+.3*(speckle-.27),.13,1.89);
       vec3 granite=mix(mix(vec3(.884,.938,1.13),vec3(.96,.93,.96),station),vec3(1.19,1.04,.98),smoothstep(.21,.47,stones.g));
       rock*=granite*mix(fleck, .7+.43*fleck,path*.83);
-      rock+=vec3(.21,.19,.17)*smoothstep(1.05,1.31,grey);
+      rock+=vec3(.21,.19,.17)*smoothstep(1.05,1.31,grey)*.3;
       float lip=1.-smoothstep(0.,.45,abs(side-1.37));
       float marsh=smoothstep(-161.,-146.,town.y)*(1.-smoothstep(-87.,-72.,town.y))*(1.-smoothstep(304.,314.,town.x));
       float highBank=marsh*smoothstep(288.8,290.2,town.x-.1*(town.y+111.));
@@ -478,6 +488,8 @@ export function sidingDetails({
       float edge=1.-smoothstep(.06,.33,abs(side-.76));
       rock*=1.-.27*edge-.18*(1.-smoothstep(.18,.41,joint))*(1.-smoothstep(1.35,1.57,side));
       diffuseColor.rgb*=mix(rock,vec3(.72,.76,.8)*(.48+.59*shade),season.z);
+      stony=(1.-.72*max(path,max(rampDust,gritEdge)))*(1.-terrace*(1.-path))*(1.-.7*season.z);
+      sandy=.3*season.z;
       #ifdef OUTER_TRACK
         // The distant representation follows the same gauge and tie spacing.
         float farTrack=smoothstep(62.,99.,length(vViewPosition));
@@ -489,6 +501,7 @@ export function sidingDetails({
       #endif
     `,
       )
+    looseGround(s, assets)
   }
   marshAlders({ frame, H, level, rod, cable, plants })
   // Saplings take root on a low spoil ridge above the west path.
