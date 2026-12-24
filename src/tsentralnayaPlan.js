@@ -222,7 +222,7 @@ export const manholes = [[-22.9, -262.7], [-27.4, -263.6]]
 // The tumbled wall of field stones below No. 14, with a few steps up to it.
 export const fieldWall = [[-36.6, -186.4], [-35.6, -189.6], [-33.7, -193], [-32.6, -196.2]]
 export const cornerCars = [
-  [-61.6, -248.6, 0.35, 0xc9ccce, 'hatch'], [-60.4, -234.6, -0.85, 0xe5e5e1, 'car'], [-83.6, -272.4, 2.5, 0x3b4150, 'suv'],
+  [-61.6, -248.6, 0.35, 0xc9ccce, 'hatch'], [-60.4, -234.6, -0.85, 0xe5e5e1, 'car'], [-83.6, -272.4, 2.5, 0x3b4150, 'suv', 0],
 ]
 
 const ease = t => {
