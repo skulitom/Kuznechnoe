@@ -72,6 +72,18 @@ test('a corner holds a walker still and lets go at once', () => {
   }
 })
 
+test('whoever was put down too close to a wall gets away from it, and not through it', () => {
+  for (const turn of turns) {
+    for (const angle of [0, -30, -90, -170]) {
+      const [u, w] = place(turn, [box(-60, -.5, 60, 0)], 0, .1).go(angle, .5)
+      assert.ok(Math.hypot(u, w) > 1.2, `${u}, ${w} at ${angle}°`)
+    }
+    const p = place(turn, [box(-60, -.5, 60, 0)], 0, .1)
+    p.go(50, 2, true)
+    assert.ok(p.where()[1] > .1 - 1e-9, `${p.where()}`)
+  }
+})
+
 test('the end of a wall and a post are walked round', () => {
   for (const turn of turns) {
     const end = place(turn, [box(-4, -.3, 0, 0)], -2, .6)

@@ -481,17 +481,15 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const within = inside(b.p, x, z)
       const edge = within ? null : wallPoint(b.p, x, z, size.wall)
       if (!within && !edge) continue
+      // After a fall or a ride the player's centre can be inside the margin.
+      // Let them get away from there without catching on the wall.
+      if (own && edge && !inside(b.p, s.x, s.z) && nearWall(b.p, s.x, s.z) &&
+        (x - s.x) * (x - edge.x) + (z - s.z) * (z - edge.z) >= 0) continue
       if (moving && roof) {
         // Check the wall itself, even inside the player's collision margin.
         // An entrance canopy never grants access to the wall behind it.
         const cap = roof.height(edge?.x ?? x, edge?.z ?? z, true)
-        if (Number.isFinite(cap)) {
-          if (cap <= clearance) continue
-          // After walking off, the player's centre can still be inside
-          // the margin. Let them fall away without catching on the wall.
-          if (own && edge && !inside(b.p, s.x, s.z) && nearWall(b.p, s.x, s.z) &&
-            (x - s.x) * (x - edge.x) + (z - s.z) * (z - edge.z) >= 0) continue
-        } else if (size.faces) continue
+        if (Number.isFinite(cap) ? cap <= clearance : size.faces) continue
       }
       return 'wall'
     }
