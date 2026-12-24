@@ -392,7 +392,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         s.wave = null
         hud.hidden = true
         others.length = 0
-        s.hid = false
+        // Nobody is found just because a connection was replaced.
+        if (!party.active) s.hid = false
         standing.clear()
         clothes.clear()
         hopes = []

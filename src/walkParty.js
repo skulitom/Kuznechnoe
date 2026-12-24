@@ -276,6 +276,9 @@ const guestSlots = Array.from({ length: partySize - 1 }, (_, i) => i + 1)
 // How long to keep trying an invite after a refresh or a dropped connection.
 const patience = 90000
 const wayMarks = { direct: 'd', server: 's', searching: 'w' }
+// How long after the last door the host repeats the whole row. Whoever moved
+// one believes their own eyes for 1.2 s (sharedDoors.js), so not before that.
+const settled = 1300
 // The name each television of the flat has in a message.
 const channels = { tv: 'study', lounge: 'lounge' }
 
@@ -316,9 +319,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     if (!slot) onPickup?.(item)
     onItems?.()
   }
-  function request(message) {
+  // What has already happened here, such as a door that was opened, is `sure`
+  // to be told, even if the connection has to mend first.
+  function request(message, sure) {
     const link = room.links.get(0)
-    if (!link?.ready || !canSend(link.conn)) return false
+    if (!link?.ready || !(sure ? link.conn.open : canSend(link.conn))) return false
     // Send the current feet position first, even between regular pose ticks.
     link.conn.send(JSON.stringify(sample()))
     link.conn.send(message)
@@ -428,6 +433,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (reason === 'replaced') setTimeout(() => link.conn.close(), 200)
       else link.conn.close()
       if (!host) {
+        // Nobody answered for what had just left the hand, so it goes back.
+        for (const lost of r.flying) onReturn?.(lost)
+        if (r.placing) onPickup?.({})
         if (reason === 'ended') return end(reason, false)
         // The host is refreshing the page, or the network is gone for a moment.
         Object.assign(r, { back: true, until: Date.now() + patience, tries: 0, why: reason === 'wait' ? 'ended' : 'lost', items: new Map(), flying: [], placing: false })
@@ -716,7 +724,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             const now = Date.now()
             link.turns = Math.min(12, (link.turns ?? 12) + (now - (link.turned ?? now)) * .006)
             link.turned = now
-            r.doorsAt = now + 700
+            r.doorsAt = now + settled
             // Too many at once: they get the host's row back.
             if (link.turns < 1) return
             link.turns--
@@ -944,8 +952,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (!link.resting || now - link.lastSend > 1900) sendPose(link, message, now)
         if (host && link.ready && !link.toldDark) {
           link.toldDark = true
-          const now = darkness?.()
-          if (now) conn.send('dark ' + now.join(' '))
+          // A host who came back has power again, even if it was dark before.
+          if (darkness) conn.send('dark ' + (darkness() ?? [0, 0]).join(' '))
         }
         if (link.ready) {
           stand(link, r.slot, own, 'planted')
@@ -1102,9 +1110,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     turnDoor(i, way) {
       if (!room?.links.size) return
       if (room.host) {
-        room.doorsAt = Date.now() + 700
+        room.doorsAt = Date.now() + settled
         broadcast('door ' + i + ' ' + way, 0, true)
-      } else request('door ' + i + ' ' + way)
+      } else request('door ' + i + ' ' + way, true)
     },
     // Only the host knows for sure where the cats are.
     tellCats(news) {
@@ -1135,7 +1143,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (room?.host) broadcast('tea ' + text, 0, true)
     },
     askTea: text => !!room && !room.host && request('tea ' + text),
-    askAngel: text => !!room && !room.host && request('angel ' + text),
+    askAngel: text => !!room && !room.host && request('angel ' + text, true),
     get drops() { return room?.items ?? local },
     dropRocket(point) {
       if (!room || room.host) return put(point)
