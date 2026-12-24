@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bodyShape, boneInverses, boneNames, browY, eyeSpot, mouthY, restAt } from './bodyShape.js'
 
-const { max, min, sin } = Math
+const { max, sin } = Math
 // How a face can move. All of them are 0 when it is calm. A smile below 0 is a frown.
 export const calm = () => ({ closed: 0, wide: 0, squint: 0, gazeX: 0, gazeY: 0, brow: 0, frown: 0, sad: 0, smile: 0, open: 0, pucker: 0 })
 

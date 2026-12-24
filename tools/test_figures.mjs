@@ -245,3 +245,13 @@ test('a friend stands on the ground that is there', t => {
   const soles = f.limbs.map(l => l.shin.localToWorld(new T.Vector3(0, -.395, 0)))
   for (const s of soles) assert.ok(Math.abs(s.y - ankleHeight - height(s.x)) < .03, `${s.y} over ${height(s.x)}`)
 })
+
+test('a place that is no number does not stay in the figure', t => {
+  canvas(t)
+  const at = [], around = { ground: (x, z) => (at.push(x, z), 0), eye: { x: 0, y: 1.6, z: -3 } }, avatar = friend({ crouch: .3 }, { around })
+  for (const bad of [{ y: NaN }, { x: NaN }, { z: undefined }]) avatar.update({ ...still, ...bad }, 1 / 60, 1, null, false, null, 0, null, Infinity, null, 0, null, 40, around)
+  friend({}, { around, avatar, frames: 60 })
+  assert.ok(at.length && at.every(Number.isFinite))
+  avatar.root.updateWorldMatrix(true, true)
+  avatar.root.traverse(node => assert.ok(node.matrixWorld.elements.every(Number.isFinite), node.name))
+})

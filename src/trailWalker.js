@@ -79,7 +79,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   }
   const box = (parent, c, x, y, z, w, h, d, r = 0.018) =>
     part(parent, new RoundedBoxGeometry(w, h, d, 2, r), c, x, y, z)
-  const navy = 0x233442, wool = 0x344a50, cream = 0xfce3b5
+  const wool = 0x344a50, cream = 0xfce3b5
   // The day pack that some have found, with its canvas straps.
   const daypack = group(chest)
   wearPack(daypack, box)
@@ -809,6 +809,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       previous = null
       return
     }
+    // One place that is no number would stay in every joint that moves smoothly.
+    if (!Number.isFinite(p.x + p.y + p.z)) return
     palm.color.setHex(view.dress(slot, p.helmet))
     for (let i = downy.length - 1; i >= 0; i--) {
       if ((downy[i].left -= dt) > 0) continue

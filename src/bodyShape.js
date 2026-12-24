@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { jacketColor } from './partyPlayers.js'
 
-const { abs, cos, max, min, PI, sign, sin } = Math
+const { abs, cos, max, min, PI, sin } = Math
 const ramp = (v, a, b) => {
   const t = max(0, min(1, (v - a) / (b - a)))
   return t * t * (3 - 2 * t)

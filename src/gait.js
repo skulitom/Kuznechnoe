@@ -1,6 +1,6 @@
 import { ankleHeight, hipHeight, hipX, thigh, calf } from './bodyShape.js'
 
-const { abs, atan2, cos, exp, hypot, max, min, PI, sign, sin, sqrt } = Math
+const { abs, atan2, cos, exp, hypot, max, min, PI, sin, sqrt } = Math
 const mix = (a, b, t) => a + (b - a) * t
 const ramp = (v, a, b) => {
   const t = max(0, min(1, (v - a) / (b - a)))
