@@ -103,3 +103,21 @@ test('look speed, inverted look and field of view follow the settings', () => {
   assert.ok(walkLens(1280, 800, 80) < walkLens(1280, 800) && walkLens(1280, 800) < walkLens(1280, 800, 110))
   assert.equal(walkLens(390, 844), 73)
 })
+
+test('settings are kept, and a name is cleaned before it is shown', async () => {
+  const kept = new Map([['kuznechnoe.look', '1.7'], ['kuznechnoe.lens', '400'], ['kuznechnoe.invert', 'true'], ['kuznechnoe.name', '<Аня "x">']])
+  const store = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: k => kept.delete(k) }
+  globalThis.window ??= {}
+  Object.assign(window, { localStorage: store, sessionStorage: store, location: { protocol: 'https:', search: '' } })
+  const { tune, tuning, tuningSheet } = await import('../src/tuning.js')
+  assert.deepEqual([tuning.look, tuning.lens, tuning.invert, tuning.stride, tuning.name], [1.7, 96, true, false, 'Аня x'])
+  tune('name', '  Bob &amp; Co  ')
+  assert.equal(tuning.name, 'Bob amp Co')
+  assert.equal(kept.get('kuznechnoe.name'), 'Bob amp Co')
+  for (const touch of [false, true]) {
+    const html = tuningSheet({ touch, sound: true })
+    assert.match(html, /value="Bob amp Co"/)
+    assert.equal(html.includes('data-tune="swipe"'), touch)
+    assert.equal(html.includes('data-tune="stride"'), !touch)
+  }
+})

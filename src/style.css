@@ -1989,6 +1989,18 @@ dialog.gallery {
   height: 32px;
   accent-color: var(--sun);
 }
+.tuning input[type='text'] {
+  flex-basis: min(238px, 46vw);
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #0003;
+  color: inherit;
+  font: inherit;
+  /* Smaller letters make iPhones zoom in. */
+  font-size: 16px;
+}
 .tuning output {
   min-width: 44px;
   text-align: right;

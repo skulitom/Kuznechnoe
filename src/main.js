@@ -388,6 +388,10 @@ function settingsPage() {
       if (key === 'lens') s.autoLens = true
       retune()
     }
+    else if (n.type === 'text') n.onchange = () => {
+      tune(key, n.value)
+      n.value = tuning[key]
+    }
     else n.onclick = () => {
       tune(key, !tuning[key])
       n.setAttribute('aria-checked', String(tuning[key]))
