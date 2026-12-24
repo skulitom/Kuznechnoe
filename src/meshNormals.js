@@ -29,3 +29,17 @@ export function indexedNormals(geometry, prefix, firstIndex = 0) {
   }
   geometry.setAttribute('normal', new BufferAttribute(n, 3))
 }
+
+// Paving is cut along the 4 m squares of the ground, so its own faces would shade each square by
+// itself. It takes its slope from the squares around it, as the ground does.
+export function groundNormals(geometry, { from, to, height }) {
+  const p = geometry.attributes.position.array, n = geometry.attributes.normal.array
+  for (let i = 3 * from; i < 3 * to; i += 3) {
+    const x = p[i], z = p[i + 2], u = height(x - 4, z) - height(x + 4, z), w = height(x, z - 4) - height(x, z + 4)
+    // Some faces are wound the other way round, and are lit from behind.
+    const f = (n[i + 1] < 0 ? -1 : 1) / Math.sqrt(u * u + w * w + 64)
+    n[i] = u * f
+    n[i + 1] = 8 * f
+    n[i + 2] = w * f
+  }
+}

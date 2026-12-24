@@ -35,7 +35,7 @@ import { churchFloor } from './churchPlan.js'
 import { footRoad, underHill } from './foothillRoad.js'
 import { pineTracks } from './ridgeClearings.js'
 import * as T from 'three'
-import { indexedNormals } from './meshNormals.js'
+import { groundNormals, indexedNormals } from './meshNormals.js'
 import { propCells, propMesh } from './spatialBatches.js'
 import { laneWorks, onLane } from './lane.js'
 import { hillFixtures } from './lookout.js'
@@ -188,6 +188,8 @@ function tone(colour) {
 const square = [0, 1, 2, 0, 2, 3]
 
 class Batch {
+  static ground
+  draped = [] // the runs of vertices that follow the ground
   vertices = []
   uv = []
   colours = []
@@ -216,6 +218,8 @@ class Batch {
     }
     geo.setIndex(this.index)
     indexedNormals(geo)
+    for (const part of this.draped) groundNormals(geo, part)
+    this.draped = []
     this.vertices = []
     this.colours = []
     this.uv = []
@@ -231,6 +235,7 @@ class Batch {
 
 // `breathe` gives the page a turn between two parts of the town.
 export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}) {
+  Batch.ground = H
   const boxes = [],
     lamps = [],
     rods = [],

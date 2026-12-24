@@ -189,6 +189,7 @@ export function wornEdges(buildings = []) {
     const mesh = ground.finish(scene, assets.gravel_road, { transparent: true, depthWrite: false, side: T.FrontSide })
     mesh.renderOrder = -2.75 // over the footpaths, under the junctions
     mesh.material.userData.pavement = true
+    ground.draped = [{ from: 0, to: ground.vertices.length / 3, height: H }]
     mesh.material.userData.unpaved = true
     mesh.material.onBeforeCompile = shader => {
       shader.uniforms.outline = { value: field }
