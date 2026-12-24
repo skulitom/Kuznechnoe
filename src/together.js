@@ -250,7 +250,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       rename(slot, name)
       // The greeting came a moment before the name.
       if (name && performance.now() - visitors.get(slot)?.metAt < 2500) tell(name + (others.length > 1 ? tr(' на связи', ' joined') : tr(' рядом', ' is with you')), 2300)
-      redraw()
+      if (mode === 'connected') redraw()
     },
     onSay: talk.receive,
     onOld: () => tell(tr('Друг не может войти: у него старая версия игры. Попросите обновить страницу.', 'A friend can’t join because they have an older version open. Ask them to reload the page.'), 8000),
@@ -285,7 +285,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       if (what === 'found') {
         if (to === party.slot && s.hid) {
           s.hid = false
-          tell(tr('Попались! ' + playerName(slot) + ' вас видит', playerName(slot) + ' found you'), 2300)
+          tell(tr('Попались! ' + playerName(slot) + ' вас видит.', playerName(slot) + ' found you'), 2300)
           refreshGroup()
         }
         return invalidate()
@@ -505,7 +505,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     if (!code && !startHost()) return
     host = !code
     guestCode = code || ''
-    if (el('ownName')) tune('name', el('ownName').value)
+    // A phone can leave the cursor in the field while another button is tapped.
+    el('ownName')?.blur()
     party.start(code)
     remember()
   }
@@ -551,7 +552,9 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       : count === partySize ? tr('Все в сборе', 'Group full') : tr('На прогулке', 'On this walk')}<b>${count} / ${partySize}</b>`
   }
   // Friends come and go. A name that is being typed stays where it is, and only the rows around it change.
+  let onPage
   function redraw() {
+    if (onPage === drawn()) return
     if (showing()) return open()
     const own = naming() && el('ownName').closest('.companion')
     if (!own) return
@@ -562,6 +565,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     own.before(...rows.slice(0, at))
     own.after(...rows.slice(at + 1))
     modal.querySelector('.partyCount').innerHTML = gathered()
+    onPage = drawn()
   }
   function open() {
     const title = '<h2>' + icon(UsersRound, 24) + label() + '</h2>'
@@ -676,6 +680,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         '</small>'
     }
     dialog(title + content, 'together')
+    onPage = drawn()
     if (el('hide')) el('hide').onclick = () => {
       s.hid = !s.hid
       el('hide').setAttribute('aria-checked', String(s.hid))

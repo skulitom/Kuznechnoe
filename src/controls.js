@@ -18,6 +18,7 @@ export function controlSheet({ icon, touch, mode }) {
         [tr('Бросить', 'Throw'), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],
         [tr('Два пальца', 'Pinch'), tr('приблизить', 'zoom')],
         [tr('Прыжок', 'Jump'), tr('и вперёд, чтобы забраться или уцепиться за скалу', 'and move forward to climb up or take hold of rock')],
+        [tr('Облачко', 'Speech bubble'), tr('сказать что-нибудь друзьям', 'say something to friends')],
       ]
     : [
         [keys('W A S D'), tr('идти', 'walk')],
@@ -34,6 +35,8 @@ export function controlSheet({ icon, touch, mode }) {
         [keys('M'), tr('карта и обратно', 'map and back')],
         [keys('F'), tr('фонарик', 'flashlight')],
         [keys('V'), tr('помахать', 'wave')],
+        [keys('T'), tr('крикнуть друзьям, потом цифра', 'call out to friends, then a digit')],
+        [keys('Enter'), tr('сказать друзьям своими словами', 'say something in your own words')],
         [keys('N'), tr('звук', 'sound')],
         [keys('G'), tr('полный экран', 'fullscreen')],
         [keys('H'), tr('скрыть интерфейс', 'hide the interface')],

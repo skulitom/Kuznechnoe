@@ -175,6 +175,16 @@
     width: 20px;
     font-size: 12px;
   }
+  /* Beside the arrow, so that the metres of two friends do not touch. */
+  #bearings > div:has([data-high='1'], [data-high='-1']) {
+    position: relative;
+    padding-right: 11px;
+  }
+  #bearings b::after {
+    position: absolute;
+    right: 0;
+    top: 6px;
+  }
 }
 /* Keep the longer jump cues clear of the centred walking instructions. */
 @media (min-width: 991px) and (max-width: 1500px) and (min-height: 601px) {
@@ -280,14 +290,20 @@ dialog.together {
   margin: 0;
   line-height: 1.25;
 }
+.companion .playerNumber {
+  flex: none;
+}
 .together .own div {
   flex: 1;
 }
 .together .own input {
   height: 34px;
-  padding: 0 10px;
-  margin: 0 0 3px -10px;
+  padding: 0 8px 0 6px;
+  margin: 0 0 3px -7px;
   border-radius: 10px;
+}
+.own b:empty {
+  display: none;
 }
 .together label.ownName {
   display: grid;

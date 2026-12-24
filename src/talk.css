@@ -114,17 +114,19 @@
   display: inline-grid;
   width: 22px;
   height: 22px;
-  margin-right: 7px;
+  margin-right: 3px;
   font-size: 13px;
   line-height: 1;
 }
 #heard b {
-  margin-right: 8px;
   font-weight: 700;
 }
-#heard span:not(:empty) {
-  margin: 0 8px 0 -3px;
+#heard span {
   color: #b9cccc;
+}
+#heard q {
+  margin-left: 4px;
+  quotes: none;
 }
 /* It hangs over the friend's head already, and is only read out here. */
 #heard .over {
@@ -141,6 +143,21 @@
   }
   #talk kbd,
   #talkPanel kbd {
+    display: none;
+  }
+}
+/* An upright phone: below the arrows, and clear of the round buttons on the right. */
+@media (max-width: 600px) and (orientation: portrait) {
+  #walkFriend {
+    max-width: calc(100vw - 2 * var(--gutter));
+  }
+  #heard {
+    left: var(--gutter);
+    transform: none;
+    justify-items: start;
+    max-width: calc(100vw - 94px);
+  }
+  #heard p:nth-last-child(n + 3) {
     display: none;
   }
 }
@@ -162,13 +179,16 @@
     white-space: normal;
     text-align: center;
   }
+}
+/* While the list is open, what the game says hangs below it, or beside it on a low screen. */
+@media (max-width: 900px) and (min-height: 521px) {
   #app[data-mode='walk']:has(#talkPanel:not([hidden])) #status {
     top: calc(max(14px, env(safe-area-inset-top)) + 294px);
   }
 }
 @media (max-height: 520px) {
-  #app[data-mode='walk']:has(#talkPanel:not([hidden])) #status {
-    left: calc(50% + 170px);
-    max-width: calc(50vw - 190px);
+  #app[data-mode='walk']:has(#talkPanel:not([hidden])) :is(#status, #heard) {
+    left: calc(50% + 150px);
+    max-width: calc(100vw - 460px);
   }
 }

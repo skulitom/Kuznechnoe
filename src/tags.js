@@ -56,7 +56,7 @@ function lettered(text, weight, draw) {
 
 export function friendTag(slot, { root, head }, reduced = false) {
   const tag = sheet(plate)
-  let words, said = '', size = { width: 0, height: 0 }, name = '', shown = 0
+  let words, said = '', size = { width: 0, height: 0 }, name = '', shown = 0, lift = 0, raised = 0, anew = false
   // Where the plate hangs: over the head, but it does not nod along with every step.
   const at = new T.Vector3(), offset = new T.Vector3(), want = new T.Vector3(), face = new T.Vector3()
   let steady = false, dim = 1, reach = 1
@@ -84,7 +84,7 @@ export function friendTag(slot, { root, head }, reduced = false) {
     c.font = '800 13px ' + lettering
     c.textAlign = 'center'
     c.fillText(slot + 1, x + y, y + 4.7)
-    map.needsUpdate = true
+    map.needsUpdate = anew = true
   }
   function drawWords(list) {
     const { c, map } = words
@@ -101,7 +101,8 @@ export function friendTag(slot, { root, head }, reduced = false) {
     c.fillStyle = `rgba(${board},.9)`
     pill(c, x, y, width, height, 14)
     c.fill()
-    // It points at whoever is talking.
+    // It points at whoever is talking, in their colour.
+    c.fillStyle = markerColor(slot)
     c.beginPath()
     c.moveTo(bubble.width / 2 - 7, bubble.height - 7.5)
     c.lineTo(bubble.width / 2, bubble.height)
@@ -112,7 +113,7 @@ export function friendTag(slot, { root, head }, reduced = false) {
     c.textBaseline = 'alphabetic'
     lines.forEach((line, i) => c.fillText(line, bubble.width / 2, y + 20.5 + 19 * i))
     size = { width, height: height + 7 }
-    map.needsUpdate = true
+    map.needsUpdate = anew = true
   }
 
   // Runs right before each picture. The plate is drawn a little nearer than it hangs, or the hat and
@@ -156,21 +157,25 @@ export function friendTag(slot, { root, head }, reduced = false) {
         words.material.depthTest = false
         words.sprite.onBeforeRender = (renderer, scene, camera) => {
           const clear = place(words, camera, renderer, bubble, () => reduced ? 1 : shown)
-          words.sprite.center.y = -(gap + clear * (plate.height + gap)) / bubble.height
+          words.sprite.center.y = -(gap + clear * (plate.height + gap) + raised) / bubble.height
         }
         root.add(words.sprite)
       }
       lettered(said, 600, () => said === next && drawWords(list))
     },
+    // Higher up by so many pixels, clear of what somebody beside them says.
+    raise(pixels) { lift = pixels },
     // How much of the screen the words take, with the plate below them.
     get size() { return { width: size.width, height: size.height + plate.height + 2 * gap } },
     // The middle of the face, and the place of the plate above it.
     face, at,
-    // `gone` hides both. Returns whether it is still changing.
+    // `gone` hides both. Returns whether there is something new to see.
     step(dt, { gone, night, thick } = {}) {
       dim = night ? .82 : 1
       reach = thick ? .5 : 1
       head.updateWorldMatrix(true, false)
+      // That marks the figure as drawn. Ask again, or it would stay where it was.
+      root.matrixWorldNeedsUpdate = true
       want.setFromMatrixPosition(head.matrixWorld).sub(root.position)
       if (steady && !reduced) offset.lerp(want, 1 - exp(-9 * dt))
       else offset.copy(want)
@@ -180,10 +185,13 @@ export function friendTag(slot, { root, head }, reduced = false) {
       face.copy(root.position).add(want)
       face.y += .12
       tag.sprite.visible = !gone
-      const to = said && !gone ? 1 : 0, was = shown
+      const to = said && !gone ? 1 : 0, was = shown, height = raised
       shown += max(-dt / .3, min(dt / .15, to - shown))
+      raised = !was || reduced || Math.abs(lift - raised) < .5 ? lift : raised + (lift - raised) * (1 - exp(-12 * dt))
       if (words) words.sprite.visible = shown > 0
-      return shown !== was
+      const news = anew || shown !== was || raised !== height
+      anew = false
+      return news
     },
   }
 }

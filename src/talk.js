@@ -1,11 +1,12 @@
-import { MessageCircle, SendHorizontal } from 'lucide'
+import { CornerDownLeft, MessageCircle, SendHorizontal } from 'lucide'
 import { tr } from './language.js'
 import { longestWords } from './names.js'
+import { eyeHeight } from './walk.js'
 import { allowance, onScreen, ownWords, phrases, readingTime, readWords, wayName, whereabouts, writePhrase } from './words.js'
 import './talk.css'
 
 // Talking on a walk: a list of ready phrases, a field for one's own words, and what the others say.
-const { hypot, max, min } = Math
+const { abs, hypot, max, min } = Math
 const patience = 9 // seconds until an unused list goes away
 const most = 3 // lines at the top
 const dark = () => document.body.classList.contains('clean')
@@ -17,7 +18,7 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
   const allowed = allowance()
   // What each friend has said lately, and the lines at the top.
   const said = new Map()
-  let lines = []
+  let lines = [], here = null
 
   const button = document.createElement('button')
   button.id = 'talk'
@@ -41,7 +42,7 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     button.innerHTML = icon(MessageCircle, 19) + '<kbd aria-hidden="true">T</kbd>'
     button.title = button.ariaLabel = tr('Сказать друзьям', 'Say something')
     list.innerHTML = Array.from(phrases, ([key, words], i) => `<button data-say="${key}"><kbd aria-hidden="true">${i + 1}</kbd>${tr(...words)}</button>`).join('') +
-      `<button data-say=""><kbd aria-hidden="true">Enter</kbd>${tr('Своими словами', 'My own words')}</button>`
+      `<button data-say=""><kbd aria-hidden="true">${icon(CornerDownLeft, 12)}</kbd>${tr('Своими словами', 'My own words')}</button>`
     field.placeholder = field.ariaLabel = tr('Что сказать друзьям?', 'Say something to your friends')
     go.innerHTML = icon(SendHorizontal, 19)
     go.title = go.ariaLabel = tr('Отправить', 'Send')
@@ -76,7 +77,6 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     }
     send(text)
     add({ slot: me(), words: readWords(text), left: 2.2 })
-    invalidate()
     return true
   }
   const phrase = key => say(writePhrase(key)) && close()
@@ -132,9 +132,9 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
   function place() {
     if (!lines.length) return
     const top = parseFloat(getComputedStyle(status).top) || 0
-    const box = status.hidden ? null : status.getBoundingClientRect(), taken = open && panel.getBoundingClientRect(), half = heard.offsetWidth / 2
-    let y = box ? box.bottom + 6 : top
-    if (taken && taken.right > innerWidth / 2 - half && taken.bottom > y) y = taken.bottom + 6
+    const { left } = heard.getBoundingClientRect(), taken = open && panel.getBoundingClientRect()
+    let y = status.hidden ? top : status.getBoundingClientRect().bottom + 6
+    if (taken && taken.right > left && taken.bottom > y) y = taken.bottom + 6
     heard.style.top = y + 'px'
   }
   const moved = new MutationObserver(place)
@@ -142,14 +142,21 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
   moved.observe(app, { attributes: true, attributeFilter: ['class', 'data-mode'] })
   window.addEventListener('resize', place)
 
+  // Nobody learns where somebody hides, and who hides sees no arrows.
+  function wayTo(slot) {
+    const p = others.find(o => o.slot === slot)
+    return p && here && !p.hid && !s.hid ? whereabouts(here, s.yaw, p) : ''
+  }
   function add({ slot, words, left }) {
-    const node = document.createElement('p'), who = document.createElement('b'), where = document.createElement('span')
+    const node = document.createElement('p'), [who, where, what] = ['b', 'span', 'q'].map(tag => document.createElement(tag)), way = wayTo(slot)
     node.innerHTML = number(slot)
+    node.firstChild.ariaHidden = 'true'
     // Names and words of others only ever come in as text.
     who.textContent = slot === me() ? tr('Вы', 'You') : nameOf(slot)
-    where.textContent = ''
-    node.append(who, where, document.createTextNode(words))
-    lines.push({ slot, node, where, left, way: '' })
+    where.textContent = way && wayName(way)
+    what.textContent = words
+    node.append(who, ' ', where, ' ', what)
+    lines.push({ slot, node, where, left, way })
     heard.append(node)
     while (lines.length > most) lines.shift().node.remove()
     place()
@@ -168,22 +175,35 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     invalidate()
   }
   // Whether the words can be read over the friend's own head.
-  function overhead(p, friend, dt) {
-    if (s.mode !== 'walk' || p.hid || s.hid || dark()) return false
-    const { at, face, size } = tagOf(p.slot), { from } = friend
-    if (from) {
-      const spot = onScreen(from, s, innerWidth, innerHeight, at)
-      if (!spot || spot.x < size.width / 2 + 4 || spot.x > innerWidth - size.width / 2 - 4 || spot.y < size.height + 4) return false
-    }
+  function overhead(p, friend, dt, feet) {
+    if (!feet || p.hid || s.hid || dark()) return false
+    const { at, face, size } = tagOf(p.slot), eye = { ...feet, y: feet.y + eyeHeight(s) }
+    const far = hypot(face.x - eye.x, face.y - eye.y, face.z - eye.z), top = onScreen(eye, s, innerWidth, innerHeight, at), look = onScreen(eye, s, innerWidth, innerHeight, face)
+    Object.assign(friend, { top, far })
+    if (!top || !look || far > (s.weather === 'mist' ? 70 : 150)) return false
+    if (top.x < size.width / 2 + 4 || top.x > innerWidth - size.width / 2 - 4 || top.y < size.height + 4) return false
     // Asking what stands in between draws a small picture, so not every time.
-    if ((friend.asked -= dt) > 0 && from) return friend.clear
-    friend.asked = .6
-    const eye = sight().from, look = onScreen(eye, s, innerWidth, innerHeight, face), far = hypot(face.x - eye.x, face.y - eye.y, face.z - eye.z)
-    friend.from = eye
-    return friend.clear = !!look && far < (s.weather === 'mist' ? 70 : 150) && sight(look).distance > far - max(.6, .05 * far)
+    if ((friend.asked -= dt) < 0) {
+      friend.asked = .6
+      friend.clear = sight(look).distance > far - max(.6, .05 * far)
+    }
+    return friend.clear
   }
 
-  function step(dt, eye) {
+  // When friends stand together, the words of the nearest hang lowest and the others above them.
+  function stack() {
+    const taken = []
+    for (const [slot, { top }] of [...said].filter(([, f]) => f.over && f.top).sort((a, b) => a[1].far - b[1].far)) {
+      const tag = tagOf(slot), { width, height } = tag.size
+      let y = top.y
+      for (const other of taken) if (abs(other.x - top.x) < (other.width + width) / 2 + 5 && y > other.y - other.height - 5 && y - height < other.y + 5) y = other.y - other.height - 5
+      tag.raise(top.y - y)
+      taken.push({ x: top.x, y, width, height })
+      taken.sort((a, b) => b.y - a.y)
+    }
+  }
+  function step(dt, feet) {
+    here = feet
     if (open && s.mode !== 'walk') close()
     if (open === 'list' && (unused += dt) > patience) close()
     // Nothing is missed while a page covers the view.
@@ -193,7 +213,7 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
       if (friend.words.some(w => (w.left -= age) <= 0)) friend.words = friend.words.filter(w => w.left > 0)
       if (p && friend.words.length) {
         // It takes a moment to change places, so nothing flickers while one looks around.
-        const over = overhead(p, friend, dt)
+        const over = overhead(p, friend, dt, feet)
         friend.other = over === friend.over ? 0 : friend.other + dt
         if (friend.other > (friend.shown ? .3 : 0)) {
           friend.over = over
@@ -203,11 +223,11 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
       }
       tagOf(slot).say(p && friend.over ? friend.words.map(w => w.words) : [])
       if (!p || !friend.words.length) said.delete(slot)
-      invalidate()
     }
+    if (said.size) stack()
     for (const line of lines) {
       line.left -= age
-      const p = others.find(o => o.slot === line.slot), way = p && eye && !p.hid && !s.hid ? whereabouts(eye, s.yaw, p) : ''
+      const way = wayTo(line.slot)
       if (line.way !== way) line.where.textContent = (line.way = way) && wayName(way)
       line.node.classList.toggle('over', !!said.get(line.slot)?.over)
       if (line.left < 0) line.node.remove()
