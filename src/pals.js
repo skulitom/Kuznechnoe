@@ -70,7 +70,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     const dx = s.x - x, dz = s.z - z, far = hypot(dx, dz)
     if (far < 1.6 || s.seat || s.jump) return
     const to = { x: x + 1.35 * dx / far, z: z + 1.35 * dz / far }
-    if (!player.wallAt(to.x, player.surface(to.x, to.z) + .5, to.z)) player.stepTo(to)
+    if (!player.blockedAt(to.x, to.z, player.surface(to.x, to.z) + .5)) player.stepTo(to)
   }
   function use(to = target()) {
     if (!to) return

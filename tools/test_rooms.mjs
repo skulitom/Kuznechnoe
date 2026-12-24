@@ -91,6 +91,22 @@ test('only the roof itself is solid, so things fly in under the eaves', () => {
   assert.ok(!p.snowBlocked(0, 6.5, 0) && p.snowBlocked(0, 7.9, 0) && !p.snowBlocked(0, 8.1, 0))
 })
 
+test('a thing in the air flies right up to a wall and a trunk where a person needs room', () => {
+  const s = { mode: 'walk', x: 0, z: 0, season: 1, yaw: 0, jump: 0 }, ring = [[10, -9], [10.3, -9], [10.3, 9], [10, 9]]
+  const p = walker({ buildings: [['wall', ring]], lakes: [] }, s, true, () => 0, () => 0, [], { height: () => -Infinity },
+    { round: (x, z, visit) => visit(-10, 0, .4) })
+  for (const blocked of [p.wallAt, p.snowBlocked]) {
+    assert.ok(!blocked(9.9, 1, 0) && blocked(9.98, 1, 0) && blocked(10.15, 1, 0))
+    assert.ok(!blocked(-9.8, 1, 0) && blocked(-9.9, 1, 0))
+    // Nobody says how high this wall is. What is drawn there does.
+    assert.ok(blocked(10.1, 9, 0) && !blocked(10.1, 9, 0, true) && blocked(-10, 1, 0, true))
+  }
+  assert.ok(p.blockedAt(9.7, 0, 0) && p.blockedAt(-9.7, 0, 0) && !p.blockedAt(9.5, 0, 0))
+  // Whoever leans on the wall still throws against it.
+  s.x = 9.57
+  assert.ok(p.wallAt(10.1, 1, 0))
+})
+
 test('rockets can be planted from a bench, in the air and on a roof, and beside one that is in the way', () => {
   const { s, p } = visit([1481.42, -92.93], { yaw: -31.513 * Math.PI / 180 })
   assert.ok(p.toggleSeat())

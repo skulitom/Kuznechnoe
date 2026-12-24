@@ -14,7 +14,7 @@ const shelf = () => {
   return { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }
 }
 const walker = (x = 0, z = 0, yaw = 0) => ({ mode: 'walk', x, z, yaw, pitch: .1, jump: 0, crouch: 0, immersion: 0, season: 1, fov: 60, bob: 0, burs: 0, worn: [] })
-const player = { surface: () => 5, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), wallAt: () => false, roofTop: () => -Infinity, waterAt: () => undefined, seatAction: () => undefined }
+const player = { surface: () => 5, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), wallAt: () => false, blockedAt: () => false, roofTop: () => -Infinity, waterAt: () => undefined, seatAction: () => undefined }
 const friend = more => ({ slot: 1, x: 0, y: 5, z: -1.4, crouch: 0, burs: 0, ...more })
 
 test('pockets hold ten different things and the backpack twice that, and nobody loses anything', () => {

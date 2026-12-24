@@ -13,7 +13,7 @@ import { position, readPosition } from '../src/walkParty.js'
 
 const { hypot, sin, cos, atan2, PI } = Math
 const flat = () => 5
-const player = { surface: flat, snowGround: flat, climbing: false, onRoof: false, wallAt: () => false, scale() {}, stepTo() {} }
+const player = { surface: flat, snowGround: flat, climbing: false, onRoof: false, wallAt: () => false, blockedAt: () => false, scale() {}, stepTo() {} }
 
 // Several people who tell one another where they stand and what they hold.
 function party(count = 2, more = {}) {

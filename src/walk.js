@@ -106,7 +106,7 @@ function inside(points, x, z) {
   }
   return odd
 }
-function wallPoint(points, x, z, margin = 0.42) {
+function wallPoint(points, x, z, margin = body.wall) {
   let closest = null, limit = margin * margin
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
     const [ax, az] = points[i],
@@ -135,6 +135,11 @@ function halve(good, bad, passes, times) {
   }
   return good
 }
+
+// The room between the middle of a body and a wall or the bark of a tree. Something small in the
+// air needs next to none. Once the drawn faces are measured, those tell where the walls end that
+// have no height of their own, and until then nothing flies over such a wall.
+const body = { wall: 0.42, bark: 0.29 }, small = { wall: 0.03, bark: 0.09 }, seen = { ...small, faces: true }
 
 // The soles stay on the same surface as the view and collision height lower.
 const standingHeight = 1.87
@@ -387,11 +392,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
 
   // Trunks and anthills are round. Whoever is inside one, after a jump from
   // another place, can still walk out of it.
-  function against(x, z, moving) {
+  function against(x, z, moving, size) {
     let hit = false
     round?.(x, z, (a, b, r) => {
       const d = Math.hypot(x - a, z - b)
-      if (d < (moving ? r - 0.06 : r) && !(moving && d >= Math.hypot(s.x - a, s.z - b))) hit = true
+      if (d < (moving ? r - 0.06 : r) - body.bark + size.bark && !(moving && size === body && d >= Math.hypot(s.x - a, s.z - b))) hit = true
     })
     return hit
   }
@@ -409,10 +414,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     })
   }
 
-  function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep) {
-    if (heavy(x, z) && !(moving && heavy(s.x, s.z)) && clearance < baseSurface(x, z) + 1.4) return 'wall'
+  function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep, size = body) {
+    // Somebody who is in something already may walk out of it.
+    const own = moving && size === body
+    if (heavy(x, z) && !(own && heavy(s.x, s.z)) && clearance < baseSurface(x, z) + 1.4) return 'wall'
     if (s.event === 'new-year' && (x - firX) ** 2 + (z - firZ) ** 2 < firSite.radius ** 2 &&
-        (!moving || (s.x - firX) ** 2 + (s.z - firZ) ** 2 >= firSite.radius ** 2)) return 'tree'
+        (!own || (s.x - firX) ** 2 + (s.z - firZ) ** 2 >= firSite.radius ** 2)) return 'tree'
     const aboveBay = moving && roof && clearance >= stairBay.sill + 15.3
     if (hasStairs && !aboveBay && stairBlocked(x, z, s, step)) return 'wall'
     if (hasStation && (trainBlocked(x, z) || ticketBlocked(x, z, s))) return 'wall'
@@ -424,21 +431,21 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (powerFence && powerDoorBlocked(x, z, s)) return 'wall'
     if (marshCrossing(x, z) === 'rail') return 'wall'
     if (x > 1570 && x < 1596 && z > 442 && z < 474)
-      for (const [a, b, , r] of eastPines) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+      for (const [a, b, , r] of eastPines) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
     if (nearBog(x, z))
-      for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+      for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
     if (!openGround(x, z)) return 'edge'
-    if (against(x, z, moving)) return 'tree'
+    if (against(x, z, moving, size)) return 'tree'
     if (hikeBlocked(x, z) || loversBlocked(x, z) || shoreBlocked(x, z)) return 'tree'
     if (x > 1105 && x < 1145 && z > 141 && z < 167)
-      for (const [a, b, r] of trunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+      for (const [a, b, r] of trunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
     if (
       (x - gardenLamp[0]) ** 2 + (z - gardenLamp[1]) ** 2 < 0.4 ** 2 ||
       (x - 1228.36) ** 2 + (z - 9.03) ** 2 < 0.36 ** 2
     )
       return 'wall'
     if (x > 1061 && x < 1119 && z > -55 && z < -5)
-      for (const [a, b, , r] of hillTrees) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+      for (const [a, b, , r] of hillTrees) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
     const test = grid.get(cell(x) * 256 + cell(z))
     if (!test) return
     for (const b of test) {
@@ -452,9 +459,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // If a hut or the net appears around us, allow an exit. Resume
       // normal blocking as soon as we leave its collision margin.
       if (b.winter != null && (b.winter !== (s.season === 3) ||
-          (moving && (inside(b.p, s.x, s.z) || nearWall(b.p, s.x, s.z))))) continue
+          (own && (inside(b.p, s.x, s.z) || nearWall(b.p, s.x, s.z))))) continue
       const within = inside(b.p, x, z)
-      const edge = within ? null : wallPoint(b.p, x, z)
+      const edge = within ? null : wallPoint(b.p, x, z, size.wall)
       if (!within && !edge) continue
       if (moving && roof) {
         // Check the wall itself, even inside the player's collision margin.
@@ -464,9 +471,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           if (cap <= clearance) continue
           // After walking off, the player's centre can still be inside
           // the margin. Let them fall away without catching on the wall.
-          if (edge && !inside(b.p, s.x, s.z) && nearWall(b.p, s.x, s.z) &&
+          if (own && edge && !inside(b.p, s.x, s.z) && nearWall(b.p, s.x, s.z) &&
             (x - s.x) * (x - edge.x) + (z - s.z) * (z - edge.z) >= 0) continue
-        }
+        } else if (size.faces) continue
       }
       return 'wall'
     }
@@ -1441,20 +1448,21 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       return point
     },
-    // The way of anything thrown: walls, and roofs from above or ceilings from below.
-    snowBlocked(x, y, z) {
+    // The way of anything thrown: walls, and roofs from above or ceilings from below. `faces`
+    // says that it also meets whatever is drawn.
+    snowBlocked(x, y, z, faces) {
       if (hasStairs && throughWindow(x, y, z, s)) return false
       const inside = room(x, y, z)
-      if (inside) return y > inside.ceiling || !!obstacle(x, z, true, y, inside.upper, inside.step)
+      if (inside) return y > inside.ceiling || !!obstacle(x, z, true, y, inside.upper, inside.step, small)
       // Only the roof itself is solid. Below eaves and porches there is air.
       const top = roof?.height(x, z, true) ?? -Infinity
-      return !!obstacle(x, z, true, y) || (y <= top && y > top - 0.6)
+      return !!obstacle(x, z, true, y, undefined, undefined, faces ? seen : small) || (y <= top && y > top - 0.6)
     },
     // The same walls for things that can also land on a roof.
-    wallAt(x, y, z) {
+    wallAt(x, y, z, faces) {
       if (hasStairs && throughWindow(x, y, z, s)) return false
       const inside = room(x, y, z)
-      return !!obstacle(x, z, true, y, inside?.upper, inside?.step)
+      return !!obstacle(x, z, true, y, inside?.upper, inside?.step, faces && !inside ? seen : small)
     },
     roofTop: (x, z) => roof?.height(x, z, true) ?? -Infinity,
     velocity: () => ({ x: vx, z: vz, up: vy }),

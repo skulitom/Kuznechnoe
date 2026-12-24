@@ -6,7 +6,7 @@ const faces = 64
 const fields = 22 // corners, their normals, the face normal, kind
 const twoSided = 1, unpainted = 2
 const still = new Matrix4()
-const span = 64
+const spans = [9, 64]
 
 function solid({ isMesh, isSkinnedMesh, isInstancedMesh, frustumCulled, material: m, geometry: g }) {
   return !!isMesh && !isSkinnedMesh && frustumCulled && !Array.isArray(m) &&
@@ -40,7 +40,7 @@ export function surfaces(scene) {
   // Doors, trains, cats and people have a transform of their own. They stop
   // the spray, but paint would stay behind in the air when they move.
   const known = new Map(), shared = new WeakMap(), moving = new Set()
-  let work = null, ready = false, local = null
+  let work = null, ready = false, local = []
   const m = new Matrix4()
 
   function* measure() {
@@ -105,8 +105,8 @@ export function surfaces(scene) {
         if (box[b + k] < all[k]) all[k] = box[b + k]
         if (box[b + 3 + k] > all[3 + k]) all[3 + k] = box[b + 3 + k]
       }
-      known.set(mesh, { box, all, index, place, shape })
-      local = null
+      known.set(mesh, { mesh, box, all, index, place, shape })
+      local = []
       if ((done += box.length / 60) > 6000) {
         done = 0
         yield
@@ -128,20 +128,23 @@ export function surfaces(scene) {
   }
 
   // Checking the whole town takes a few milliseconds. Remember the blocks of
-  // this neighbourhood and look through those until the walk leaves it.
-  function neighbourhood(x0, z0, x1, z1) {
-    if (local && x0 > local.x - span && x1 < local.x + span && z0 > local.z - span && z1 < local.z + span) return local.list
-    const x = (x0 + x1) / 2, z = (z0 + z1) / 2
+  // this neighbourhood and look through those until the walk leaves it. Of these
+  // remember the few around a throw in the same way.
+  function neighbourhood(x0, z0, x1, z1, wide = x1 - x0 > spans[0] || z1 - z0 > spans[0] ? 1 : 0) {
+    const last = local[wide], span = spans[wide]
+    if (last && x0 > last.x - span && x1 < last.x + span && z0 > last.z - span && z1 < last.z + span) return last.list
+    const x = (x0 + x1) / 2, z = (z0 + z1) / 2, list = []
     const apart = (a, i) => a[i] > x + span || a[i + 3] < x - span || a[i + 2] > z + span || a[i + 5] < z - span
-    local = { x, z, list: [] }
-    for (const [mesh, { all, ...rest }] of known) {
-      const { box } = rest
+    for (const part of wide ? known.values() : neighbourhood(x - span, z - span, x + span, z + span, 1)) {
+      const { box, all } = part
       if (apart(all, 0)) continue
       const blocks = []
-      for (let b = 0; b < box.length; b += 6) if (!apart(box, b)) blocks.push(b)
-      if (blocks.length) local.list.push({ mesh, blocks, ...rest })
+      if (wide) for (let b = 0; b < box.length; b += 6) apart(box, b) || blocks.push(b)
+      else for (const b of part.blocks) apart(box, b) || blocks.push(b)
+      if (blocks.length) list.push({ ...part, blocks })
     }
-    return local.list
+    local[wide] = { x, z, list }
+    return list
   }
 
   let out = new Float32Array(fields * 2048)
@@ -207,7 +210,7 @@ export function surfaces(scene) {
         // A door has swung. The next pass finds it where it is now.
         if (place && !mesh.matrixWorld.equals(place)) {
           known.delete(mesh)
-          local = null
+          local = []
           break
         }
         if (mesh.isInstancedMesh) {

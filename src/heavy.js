@@ -84,7 +84,7 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
     const fit = max(reach - .3, min(reach + .12, d))
     if (d < .2 || abs(fit - d) < .001) return
     const x = mate.x + dx / d * fit, z = mate.z + dz / d * fit
-    if (!player.wallAt(x, player.surface(s.x, s.z) + .4, z)) {
+    if (!player.blockedAt(x, z, player.surface(s.x, s.z) + .4)) {
       s.x = x
       s.z = z
     }
