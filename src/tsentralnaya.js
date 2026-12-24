@@ -513,7 +513,7 @@ export function tsentralnaya({
       solid.face(quad(f, 0, reach, top, parapet, -0.3), 0x9d9484)
       f.box(reach / 2, parapet + 0.03, -0.13, reach + 0.16, 0.08, 0.42, 0xb3bdc4)
     }
-    for (const [f, u] of [[southeast, D], [northwest, 0]]) solid.face([f.local(u, top, 0.04), f.local(u, top, -0.3), f.local(u, parapet, -0.3), f.local(u, parapet, 0.04)], 0x958b7a)
+    for (const [f, u] of [[southeast, D + 0.04], [northwest, -0.04]]) solid.face([f.local(u, top, 0.04), f.local(u, top, -0.3), f.local(u, parapet, -0.3), f.local(u, parapet, 0.04)], 0x958b7a)
     // The felt roof drains over the street side, with a thin dark eave.
     const p = front.local, eave = 3.52
     tops.face([p(0.25, 3.86, -0.25), p(L - 0.25, 3.86, -0.25), p(L - 0.25, eave, -D - 0.24), p(0.25, eave, -D - 0.24)], 0x8b9196)
@@ -558,7 +558,7 @@ export function tsentralnaya({
     }
     for (const hole of groceryWindows) shopWindow(front, hole, 9, 0xdadcd8)
     sign(front, 4.3, 7.9, 2.56, 3.2, tiles.food, 0.05)
-    front.box(6.1, 2.88, 0.02, 3.64, 0.7, 0.05, 0xd2d3cc)
+    front.box(6.1, 2.88, 0.01, 3.64, 0.7, 0.03, 0xd2d3cc)
     front.lamp([6.1, 3.5, 0], [6.1, 3.66, 0.62], 0.55)
     step(front, porches[0])
     front.box(7.95, 0.36, 0.5, 0.36, 0.62, 0.36, 0x5f6b63)
@@ -600,7 +600,7 @@ export function tsentralnaya({
     southwest.box(12.2, everestRoof(3.4) - 0.1 + 0.75, -3.4, 0.55, 1.7, 0.55, 0x9d6a53)
     for (const hole of everestWindows) shopWindow(front, hole, 8, 0x4a4e50)
     sign(front, 4.1, 7.6, 2.62, 3.4, tiles.everest, 0.09)
-    front.box(5.85, 3.01, 0.05, 3.54, 0.82, 0.07, 0xb9c0c6)
+    front.box(5.85, 3.01, 0.04, 3.54, 0.82, 0.05, 0xb9c0c6)
     front.lamp([8.05, 3.02, 0], [8.05, 3.22, 0.62], 0.55)
     step(front, porches[1])
     for (const [u, w] of [[4.36, 1.45], [7.34, 1.45], [4.36, 0.1], [7.34, 0.1]]) rod(front.local(u, 0, w), front.local(u, 1.2, w), 0.022, 0x54595b)
@@ -613,7 +613,7 @@ export function tsentralnaya({
     windowPanes(f, hole)
     for (const [u, v, w, h] of posters) {
       const l = left + u * k, r = l + w * k, hi = head - v * drop, lo = hi - h * drop
-      f.box((l + r) / 2, (lo + hi) / 2, -0.138, r - l, hi - lo, 0.004, 0xdad5c8)
+      f.box((l + r) / 2, (lo + hi) / 2, -0.148, r - l, hi - lo, 0.004, 0xdad5c8)
       art.face(quad(f, l, r, lo, hi, -0.13), 0xffffff, part([tiles.shop[0] + u, tiles.shop[1] + v, w, h]))
     }
     for (let i = 1; i < bars; i++) rod(f.local(left + (right - left) * i / bars, sill, 0.01), f.local(left + (right - left) * i / bars, head, 0.01), 0.008, iron)

@@ -8,7 +8,7 @@ export function platformWall(photo, front, local, box) {
   function section(l, r, low, high) {
     const w = r - l,
       h = high - low
-    box((l + r) / 2, (low + high) / 2, 3.94, w, h, 0.145, 0x895126)
+    box((l + r) / 2, (low + high) / 2, 3.93, w, h, 0.125, 0x895126)
     if (r <= -0.74 && high <= 3.88) {
       for (let y = low; y < high; y += 0.146) {
         const step = Math.min(high - y, 0.146)
@@ -124,7 +124,7 @@ export function ticketOffice({ scene, surface, local: p, box, rod, plants, petal
       0.35,
       trim,
     )
-  box(entry.x, sill + entry.height + 0.059, 4.014, 1.425, 0.118, 0.35, trim)
+  box(entry.x, sill + entry.height + 0.054, 4.014, 1.425, 0.118, 0.35, trim)
   box(entry.x, sill - 0.015, entry.w, entry.width, 0.052, 0.418, 0x827363)
   box(entry.x, 3.164, 4.078, 0.98, 0.287, 0.092, trim)
   box(-4.865, 1.985, 4.078, 0.586, 1.073, 0.092, 0x573924)

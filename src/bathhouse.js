@@ -60,7 +60,7 @@ export function bathhouse({
         const width = front ? 1.16 : 1.54,
           y = k ? 30.83 : 27.58,
           height = k ? 1.924 : 1.83
-        box(u, y + height / 2, 0.02, width + 0.12, height + 0.095, 0.068, 0x655651)
+        box(u, y + height / 2, 0.008, width + 0.12, height + 0.095, 0.044, 0x655651)
         glazing.face(
           wall(u - width / 2, u + width / 2, y, y + height, 0.065),
           k ? 0xece7e2 : 0xbdb6b0,
@@ -118,7 +118,7 @@ export function bathhouse({
       m = v - d / 2,
       n = v + d / 2
     box(u, y - 0.656, v, w, 1.29, d, 0x78726d)
-    box(u, y - 0.058, v, w + 0.024, 0.111, d + 0.016, 0xb2aaa0)
+    box(u, y - 0.06, v, w + 0.024, 0.107, d + 0.016, 0xb2aaa0)
     apron.face(
       [local(l, y, m), local(l, y, n), local(r, y, n), local(r, y, m)],
       w < 1 ? 0xa79688 : 0xb7b4ae,

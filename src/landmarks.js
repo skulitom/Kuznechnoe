@@ -32,9 +32,10 @@ export function houseOfCulture(site) {
   const brick = 0xc2a98f,
     cap = 0x736a62,
     base = 0x978579
-  box(width / 2, 4.43, -4.98, width, 12.68, 9.68, brick)
-  box(8.03, 4.24, -24.51, 16.06, 12.31, 29.57, brick)
-  box(20.3, 2.44, -24.51, 8.47, 8.92, 29.57, 0xcbb29b)
+  // The bodies stay a hand behind the tiled skins that hallWing.js lays around them.
+  box(width / 2, 4.43, -4.98, width - 0.1, 12.68, 9.68, brick)
+  box(8.04, 4.24, -24.485, 15.96, 12.31, 29.52, brick)
+  box(20.2575, 2.44, -24.485, 8.455, 8.92, 29.52, 0xcbb29b)
   for (const [u, w, L, D, y] of [
     [width / 2, -4.93, width, 9.85, 10.83],
     [8.03, -24.52, 16.06, 29.54, 10.4],
@@ -69,7 +70,7 @@ export function houseOfCulture(site) {
   // Repeat an adjacent display bay under the portion occluded by the bust.
   panel(0.628, 0.628, 0.717, 1, -0.11, 0.532, 0.618)
   panel(0.717, 0.628, 0.733, 1, -0.11, 0.72, 0.736)
-  box(width / 2, -0.82, -0.04, width, 1.63, 0.23, base)
+  box(width / 2, -0.82, -0.04, width - 0.03, 1.63, 0.23, base)
   for (const u of [0.045, 0.737]) box(X(u), 4.49, 0.018, 0.25, 9.02, 0.41, 0xa29180)
   box(X(0.39), 9.015, 0.08, X(0.7), 0.19, 0.35, 0x968a80)
   box(X(0.39), 9.15, 0.125, X(0.7), 0.07, 0.43, 0x737b83)
@@ -159,14 +160,14 @@ export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, se
     paint = 0xcdc8ad,
     iron = 0x56534a
   let updateOffice
-  box(0, 2.23, -3.94, 10.95, 4.35, 0.13, timber)
-  for (const side of [-1, 1]) box(side * 5.41, 2.23, 0, 0.14, 4.35, 7.98, timber)
+  box(0, 2.23, -3.925, 10.9, 4.35, 0.1, timber)
+  for (const side of [-1, 1]) box(side * 5.395, 2.23, 0, 0.11, 4.35, 7.98, timber)
   box(0, 0.215, 0, 11.04, 0.37, 8.12, 0x665d50)
   const pave = courtyard(apron, local, H)
   for (const slab of stationPaving) pave(...slab, 0xbcb2a1, 0.114)
   stationForecourt(apron, scene, assets, season)
   for (const { u, w, width, depth, h } of stationTreads) {
-    box(u, h / 2, w, width, h, depth, 0xc7bdab)
+    box(u, h / 2 - 0.015, w, width, h - 0.03, depth, 0xc7bdab)
     box(u, h - 0.021, w, width + 0.02, 0.042, depth + 0.019, 0xe0dac9)
   }
   for (const side of [-1, 1]) {

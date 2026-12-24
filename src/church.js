@@ -192,12 +192,12 @@ export function parish({
       if (j % 3 === 0) rod(segment(j, 3), segment(j, 4), 0.019, copper)
     }
     for (const x of [-4.13, 4.13]) {
-      recess(x, 1.407, 7.38, 1.016, 0.007)
+      recess(x, 1.407, 7.38, 1.016, 0.016)
       opening(x, 7.04, 0.768, 0.265)
     }
     if (i === 0) opening(4.02, 1.45, 2.88, 1.02, 0.063, true)
     if (side) {
-      recess(0, 1.39, 7.87, 2.262, 0.007)
+      recess(0, 1.39, 7.87, 2.262, 0.016)
       opening(0, 1.16, 3.32, 1.76, 0.052, true)
       for (const x of [-0.84, 0, 0.84]) opening(x, 5.16, x === 0 ? 1.16 : 0.98, 0.324)
       for (const x of [-0.59, 0, 0.59]) opening(x, 7.05, x === 0 ? 0.68 : 0.53, 0.204)
@@ -228,7 +228,7 @@ export function parish({
     f.sheet(0, 1, 2.5, 5.42, 0, chalk)
     f.opening(0, 2.99, 2.11, 0.4)
     pipe(west.P, side * 5.6, 6.38)
-    west.recess(3.98 * side, 1.41, 4.91, 1.135, 0.007)
+    west.recess(3.98 * side, 1.41, 4.91, 1.135, 0.016)
     west.recess(3.98 * side, 2.68, 4.96, 0.316, 0.059)
   }
   west.recess(0, 3.52, 6.19, 1.58, 0.023)
@@ -298,7 +298,7 @@ export function parish({
     const centre = (x + end) / 2
     for (const sign of [-1, 1]) {
       const mid = sign * 1.01
-      box(centre, h / 2 - 0.042, mid, end - x, h + 0.061, 2.02, 0x766d62)
+      box(centre, h / 2 - 0.071, mid, end - x, h + 0.003, 2.02, 0x766d62)
       box(centre - 0.006, h - 0.035, mid, end - x + 0.016, 0.07, 2.02, i % 2 ? 0x9e988f : 0xa49b8c)
     }
   }
