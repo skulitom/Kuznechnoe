@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { openHand } from './wave.js'
-import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, sprayHand, tears } from './carryHand.js'
+import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, sprayHand, tears, wool as knitted } from './carryHand.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
 import { wearPack } from './lostModel.js'
 import { again, food, mealPose, openTime, sealed } from './foodPlan.js'
@@ -9,18 +9,24 @@ import { fluffLeft } from './dandelion.js'
 import { mouthful } from './foragePlan.js'
 import { crackerKinds } from './crackerPlan.js'
 import { sparklerModel } from './sparklerView.js'
-import { jacketColor } from './partyPlayers.js'
 import { shoulderHeight, under } from './dive.js'
 import { barAhead, hangDrop, pullHeight } from './pullUpBar.js'
 import { armAngle, legAngle, soles } from './angelPlan.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { bodyView, fused } from './bodyView.js'
+import { handsFull } from './busyPlan.js'
+import { openBag, paperMap, phoneHand, torchHand } from './busyModel.js'
+import { feelings, toward } from './faceMood.js'
+import { footwork, kneeBend } from './gait.js'
+import { ankleHeight, calf, foreArm, hipHeight, hipX, neckY, shoulderX, shoulderY, thigh, upperArm } from './bodyShape.js'
 
 // The origin is the soles when standing, the plank when seated and the
 // mattress below the eyes when lying down.
 // Local -Z is forward, as it is for the first-person camera.
 const shoulders = 0.571 // above the hips
-// `own` is your own body, seen from inside its head. `coat` is for somebody who is no friend.
-export function trailWalker(reduced = false, own = false, coat) {
+// `own` is your own body, seen from inside its head. `coat` is for somebody who is no friend,
+// and `hatless` for a head that something else is put on.
+export function trailWalker(reduced = false, own = false, coat, { hatless = false } = {}) {
   const group = (parent) => {
     const node = new T.Group()
     parent?.add(node)
@@ -59,53 +65,29 @@ export function trailWalker(reduced = false, own = false, coat) {
     if (!colors.has(color)) colors.set(color, new T.MeshLambertMaterial({ color }))
     return colors.get(color)
   }
-  const shell = new T.MeshLambertMaterial()
   function part(parent, geo, color, x, y, z) {
-    const mesh = new T.Mesh(geo, color === null ? shell : material(color))
+    const mesh = new T.Mesh(geo, material(color))
     mesh.position.set(x, y, z)
     mesh.castShadow = mesh.receiveShadow = true
     parent.add(mesh)
     return mesh
   }
-  const ballGeo = new T.SphereGeometry(1, 16, 12)
-  const ball = (parent, c, x, y, z, w, h, d) => {
-    const mesh = part(parent, ballGeo, c, x, y, z)
-    mesh.scale.set(w, h, d)
-    return mesh
-  }
   const box = (parent, c, x, y, z, w, h, d, r = 0.018) =>
     part(parent, new RoundedBoxGeometry(w, h, d, 2, r), c, x, y, z)
-  const limb = (parent, c, y, len, r) =>
-    part(parent, new T.CapsuleGeometry(r, len - 2 * r, 5, 10), c, 0, y, 0)
-  const navy = 0x233442,
-    seam = 0x18242e,
-    wool = 0x344a50,
-    boot = 0x523e32,
-    skin = 0xc88a67,
-    hair = 0x452f29,
-    cream = 0xfce3b5
-  ball(hips, navy, 0, 0.015, 0, 0.196, 0.145, 0.15)
-  box(chest, null, 0, 0.32, 0, 0.404, 0.603, 0.302, 0.102)
-  box(chest, navy, 0, 0.09, 0, 0.406, 0.071, 0.311, 0.029)
-  box(chest, seam, 0, 0.33, -0.153, 0.012, 0.453, 0.014)
-  box(chest, cream, 0.015, 0.49, -0.161, 0.017, 0.044, 0.01)
+  const navy = 0x233442, wool = 0x344a50, cream = 0xfce3b5
   // The day pack that some have found, with its canvas straps.
   const daypack = group(chest)
   wearPack(daypack, box)
-  const collar = [ball(chest, wool, 0, 0.556, 0.065, 0.252, 0.14, 0.195), ball(chest, navy, 0, 0.595, -0.024, 0.204, 0.087, 0.179)]
-  for (const part of collar) part.visible = !own
-  head.position.y = 0.64
+  head.position.y = neckY
   head.visible = !own
-  box(head, skin, 0, 0.11, -0.032, 0.227, 0.262, 0.222, 0.075)
-  ball(head, hair, 0, 0.14, 0.008, 0.126, 0.142, 0.123)
-  ball(head, skin, 0, 0.097, -0.145, 0.021, 0.031, 0.022)
-  for (const side of [-1, 1])
-    box(head, 0x633830, side * 0.013, 0.052, -0.142, 0.028, 0.005, 0.004).rotation.z = side * 0.15
-  ball(head, null, 0, 0.232, -0.017, 0.145, 0.128, 0.151)
-  part(head, new T.CylinderGeometry(0.15, 0.15, 0.068, 24), navy, 0, 0.201, -0.019)
-  box(head, cream, 0, 0.203, -0.17, 0.046, 0.036, 0.009)
   const limbs = []
-  const hand = openHand()
+  const palm = new T.MeshLambertMaterial({ color: 0xc88a67 })
+  // The same hand holds things and hangs empty, whatever its shape at the moment.
+  function skinned(part, all) {
+    part.traverse(o => { if (o.isMesh && (all || o.material === knitted)) o.material = palm })
+    return part
+  }
+  const hand = fused(openHand(), palm)
   hand.position.y = -0.273
   hand.visible = false
   // Made when somebody first points.
@@ -114,9 +96,6 @@ export function trailWalker(reduced = false, own = false, coat) {
   const bangers = {}, gathered = {}, meals = {}
   const tins = new Map()
   for (const side of [-1, 1]) {
-    ball(head, skin, side * 0.118, 0.094, -0.011, 0.023, 0.037, 0.025)
-    ball(head, 0x312423, side * 0.047, 0.122, -0.143, 0.009, 0.012, 0.006)
-    box(head, hair, side * 0.05, 0.146, -0.143, 0.043, 0.008, 0.006).rotation.z = side * 0.06
     box(daypack, wool, side * 0.147, 0.425, -0.131, 0.051, 0.364, 0.049).rotation.z = side * 0.088
     box(daypack, cream, side * 0.147, 0.4, -0.16, 0.052, 0.027, 0.01)
     box(daypack, navy, side * 0.115, 0.234, -0.144, 0.086, 0.019, 0.021).rotation.z = side * 0.65
@@ -126,72 +105,75 @@ export function trailWalker(reduced = false, own = false, coat) {
       leg = group(hips),
       shin = group(leg),
       foot = group(shin)
-    arm.position.set(side * 0.235, 0.499, 0)
+    arm.position.set(side * shoulderX, shoulderY, 0)
     arm.rotation.z = side * 0.093
-    fore.position.y = -0.299
-    limb(arm, null, -0.128, 0.419, 0.09)
-    limb(fore, null, -0.117, 0.357, 0.076)
-    limb(fore, navy, -0.249, 0.113, 0.056)
-    const fist = ball(fore, skin, 0, -0.321, -0.01, 0.053, 0.076, 0.057)
+    fore.position.y = -upperArm
+    // The plain hand, hidden while another one holds something in its place.
+    const fist = group(fore)
+    fist.position.y = -foreArm
     if (side === 1) fore.add(hand)
-    leg.position.x = side * 0.105
-    shin.position.y = -0.425
-    foot.position.y = -0.395
-    limb(leg, navy, -0.21, 0.599, 0.102)
-    limb(shin, navy, -0.18, 0.504, 0.086)
-    box(foot, boot, 0, -0.017, -0.044, 0.164, 0.166, 0.277, 0.048)
-    box(foot, seam, 0, -0.081, -0.044, 0.166, 0.056, 0.282, 0.021)
-    for (let i = 0; i < 3; i++) box(foot, 0xb79c79, 0, 0.028, -0.096 - i * 0.026, 0.096, 0.012, 0.013)
+    leg.position.x = side * hipX
+    shin.position.y = -thigh
+    foot.position.y = -calf
     limbs.push({ side, arm, fore, fist, leg, shin, foot })
   }
+  fused(daypack)
+  const view = bodyView(root, { hips, chest, head, limbs }, { bare: own, hatless, coat })
   // Clothes that burs cling to, in the order they are named to friends. Each
   // is an upright rounded post in the frame of the joint that moves it.
   const [left, right] = limbs
   const cloth = [
-    { node: chest, box: [.202, .02, .62, -.156, .3] }, { node: hips, low: -.06, high: .08, r: .19 },
-    { node: head, low: .1, high: .22, r: .142 },
-    ...[left, right].flatMap(l => [{ node: l.arm, low: -.27, high: .02, r: .09 }, { node: l.fore, low: -.25, high: -.02, r: .078 }]),
-    ...[left, right].flatMap(l => [{ node: l.leg, low: -.4, high: -.02, r: .102 }, { node: l.shin, low: -.34, high: -.04, r: .088 }]),
+    { node: chest, box: [.192, .02, .55, -.138, .14] }, { node: hips, low: -.06, high: .04, r: .175 },
+    { node: head, low: .1, high: .25, r: .146 },
+    ...[left, right].flatMap(l => [{ node: l.arm, low: -.27, high: .02, r: .076 }, { node: l.fore, low: -.25, high: -.02, r: .063 }]),
+    ...[left, right].flatMap(l => [{ node: l.leg, low: -.4, high: -.14, r: .086 }, { node: l.shin, low: -.34, high: -.04, r: .076 }]),
   ]
   const at = new T.Vector3(), out = new T.Vector3(), upward = new T.Vector3(0, 1, 0), clinging = []
+  // Move a point to the nearest one of these clothes, and tell how far out it was.
+  function onto({ box, low, high, r }, at) {
+    let gap
+    if (box) {
+      const [w, bottom, top, front, back] = box, { x, y, z } = at
+      at.set(T.MathUtils.clamp(x, -w, w), T.MathUtils.clamp(y, bottom, top), T.MathUtils.clamp(z, front, back))
+      gap = Math.hypot(x - at.x, y - at.y, z - at.z)
+      if (!gap) {
+        // Already inside: come out through the closest side.
+        const sides = [w - Math.abs(x), z - front, back - z], i = sides.indexOf(Math.min(...sides))
+        gap = -sides[i]
+        if (i) at.z = i === 1 ? front : back
+        else at.x = Math.sign(x) * w
+      }
+    } else {
+      const y = T.MathUtils.clamp(at.y, low, high), d = Math.hypot(at.x, at.y - y, at.z) || 1
+      gap = d - r
+      at.set(at.x / d * r, y + (at.y - y) / d * r, at.z / d * r)
+    }
+    return gap
+  }
   // The nearest point of the clothes, if a bur has reached them.
   function touch(p, margin = .035) {
     if (!root.visible) return
     root.updateWorldMatrix(true, true)
     let best, least = margin
-    cloth.forEach(({ node, box, low, high, r }, part) => {
-      node.worldToLocal(at.set(p.x, p.y, p.z))
-      let gap
-      if (box) {
-        const [w, bottom, top, front, back] = box, { x, y, z } = at
-        at.set(T.MathUtils.clamp(x, -w, w), T.MathUtils.clamp(y, bottom, top), T.MathUtils.clamp(z, front, back))
-        gap = Math.hypot(x - at.x, y - at.y, z - at.z)
-        if (!gap) {
-          // Already inside: come out through the closest side.
-          const sides = [w - Math.abs(x), z - front, back - z], i = sides.indexOf(Math.min(...sides))
-          gap = -sides[i]
-          if (i) at.z = i === 1 ? front : back
-          else at.x = Math.sign(x) * w
-        }
-      } else {
-        const y = T.MathUtils.clamp(at.y, low, high), d = Math.hypot(at.x, at.y - y, at.z)
-        gap = d - r
-        at.set(at.x / d * r, y + (at.y - y) / d * r, at.z / d * r)
-      }
+    cloth.forEach((part, i) => {
+      part.node.worldToLocal(at.set(p.x, p.y, p.z))
+      const gap = onto(part, at)
       if (gap >= least) return
       least = gap
-      best = { part, x: at.x, y: at.y, z: at.z }
+      best = { part: i, x: at.x, y: at.y, z: at.z }
     })
     return best
   }
   function wear(burs = []) {
     for (const model of clinging.splice(0)) model.removeFromParent()
-    for (const { part, x, y, z, dry } of burs) {
-      const model = burModel(dry)
+    for (const { part, dry, ...bur } of burs) {
+      // The clothes of an older version were wider here and there.
+      onto(cloth[part], at.copy(bur))
+      const model = burModel(dry), { x, y, z } = at
       model.position.set(x, y, z)
       // They hang on by their side, with the purple tuft outward and up. A
       // little larger than life, so that a friend can spot them.
-      out.set(x, 0, part ? z : Math.abs(x) > .19 ? 0 : z)
+      out.set(x, 0, part ? z : Math.abs(x) > .18 ? 0 : z)
       if (out.lengthSq()) out.normalize()
       out.y = .75 + .35 * Math.sin(97 * x + 61 * y)
       out.x += .3 * Math.sin(83 * y + 47 * z)
@@ -221,7 +203,6 @@ export function trailWalker(reduced = false, own = false, coat) {
   }
   // Bend an arm so that its wrist gets to a point of the chest, with the elbow
   // on the side of `pole`.
-  const upperArm = .299, foreArm = .3
   const way = new T.Vector3(), bow = new T.Vector3(), axes = [0, 0, 0].map(() => new T.Vector3()), basis = new T.Matrix4()
   function reachFor({ arm, fore }, to, pole) {
     way.subVectors(to, arm.position)
@@ -340,7 +321,7 @@ export function trailWalker(reduced = false, own = false, coat) {
       return
     }
     if (stage !== 'lifting' && stage !== 'caught' || !p.fish) return
-    const whole = palms[p.fish] ??= limb.fore.add(fishHand(p.fish)).children.at(-1), { item, wrist } = whole.userData
+    const whole = palms[p.fish] ??= limb.fore.add(skinned(fishHand(p.fish))).children.at(-1), { item, wrist } = whole.userData
     const lively = still || stage === 'lifting' ? 0 : Math.exp(-pole.age * .35) * Math.max(0, Math.sin(pole.age * 2.1)) ** 3
     whole.visible = true
     item.visible = stage === 'caught'
@@ -390,23 +371,25 @@ export function trailWalker(reduced = false, own = false, coat) {
   }
   // The left hand has a finger and thumb for small things. `busy` goes from 0,
   // where it hangs beside the body, to 1, where they meet at `place`.
-  let pinch
+  let pinch, second
   const grown = new T.Quaternion()
-  const hang = new T.Quaternion().setFromUnitVectors(new T.Vector3(-.072, -.088, .026).normalize(), new T.Vector3(0, 1, 0))
-  function pinchAt(place, turned, busy) {
-    const limb = limbs[0], { arm, fore } = limb
-    if (!pinch) fore.add(pinch = leftPinch())
-    join.copy(pinch.userData.joint)
+  const hang = [-1, 1].map(side => new T.Quaternion().setFromUnitVectors(new T.Vector3(side * .072, -.088, .026).normalize(), new T.Vector3(0, 1, 0)))
+  function pinchAt(place, turned, busy, limb = limbs[0]) {
+    const { side, arm, fore } = limb
+    if (side < 0 && !pinch) fore.add(pinch = skinned(leftPinch()))
+    if (side > 0 && !second) fore.add(second = skinned(leftPinch(1)))
+    const holds = side < 0 ? pinch : second
+    join.copy(holds.userData.joint)
     wristNow.set(0, -foreArm, 0).applyQuaternion(fore.quaternion).add(tip.set(0, -upperArm, 0)).applyQuaternion(arm.quaternion).add(arm.position)
     target.copy(place).add(tip.copy(join).applyQuaternion(turned))
     // Clear the front of the coat on the way.
     wristNow.lerp(target, busy).z -= .1 * Math.sin(Math.PI * busy)
     // The elbow points back while the arm hangs, and out once it is up.
-    reachFor(limb, wristNow, aside.set(-.6 * busy, -1, 1.1 - .85 * busy))
+    reachFor(limb, wristNow, aside.set(side * .6 * busy, -1, 1.1 - .85 * busy))
     // By then it is turned as asked. Before that it follows the forearm.
-    grown.copy(arm.quaternion).multiply(fore.quaternion).multiply(hang)
-    attach(limb, pinch, grown.slerp(turned, T.MathUtils.smoothstep(busy, .2, .95)), join)
-    pinch.visible = true
+    grown.copy(arm.quaternion).multiply(fore.quaternion).multiply(hang[side < 0 ? 0 : 1])
+    attach(limb, holds, grown.slerp(turned, T.MathUtils.smoothstep(busy, .2, .95)), join)
+    holds.visible = true
     limb.fist.visible = false
   }
   // The left hand opens a new pack, or takes a piece out of the packet and
@@ -491,11 +474,17 @@ export function trailWalker(reduced = false, own = false, coat) {
       fore.quaternion.slerpQuaternions(atRest[1], stretched[1], heave)
     })
   }
-  let puffed = 0
+  let puffed = 0, squared = .55, headTurn = 0, looked = 0
   const follow = new T.Vector3()
+  const steps = footwork(reduced)
   let yaw = 0,
     phase = 0,
     pace = 0,
+    rush = 0,
+    climbed = 0,
+    falling = 0,
+    landed = Infinity,
+    breath = 0,
     duck = 0,
     immersion = 0,
     sunk = 0,
@@ -518,7 +507,7 @@ export function trailWalker(reduced = false, own = false, coat) {
     lift *= 1 - T.MathUtils.smoothstep(spot.z / spot.length(), .35, .75)
     if (lift < .01) return false
     chest.worldToLocal(spot.set(x, y, z)).sub(arm.position).normalize()
-    if (!finger) fore.add(finger = openHand(false, true))
+    if (!finger) fore.add(finger = fused(openHand(false, true), palm))
     atRest[0].copy(arm.quaternion)
     atRest[1].copy(fore.quaternion)
     reachFor(limb, target.copy(spot).multiplyScalar(.575).add(arm.position), aside.set(.35, -1, .25))
@@ -533,6 +522,155 @@ export function trailWalker(reduced = false, own = false, coat) {
     arm.quaternion.slerpQuaternions(atRest[0], stretched[0], lift)
     fore.quaternion.slerpQuaternions(atRest[1], stretched[1], lift)
     return lift > .16
+  }
+  // Put an ankle where the foot stands, in the frame of the figure, with the knee ahead.
+  const hipTurn = new T.Quaternion(), footTurn = new T.Quaternion(), ankle = new T.Vector3(), knee = new T.Vector3(), footAngles = new T.Euler(0, 0, 0, 'YXZ')
+  function stand({ side, leg, shin, foot }, { x, y, z, yaw = 0, tip = 0 }, rise = 0) {
+    hipTurn.copy(hips.quaternion).invert()
+    ankle.set(x, y, z).sub(hips.position).applyQuaternion(hipTurn).sub(leg.position)
+    const { d, along, bend } = kneeBend(ankle.x, ankle.y, ankle.z)
+    ankle.normalize()
+    // Seated, the knees point up. They turn out a little with the foot.
+    knee.set(side * .1 - .5 * Math.sin(yaw), rise, -1).applyQuaternion(hipTurn)
+    knee.addScaledVector(ankle, -knee.dot(ankle)).normalize()
+    const off = Math.sqrt(Math.max(0, thigh ** 2 - along ** 2)), [i, j, k] = axes
+    j.copy(ankle).multiplyScalar(-along).addScaledVector(knee, -off).normalize()
+    k.copy(knee).multiplyScalar(-1)
+    k.addScaledVector(j, -k.dot(j)).normalize()
+    leg.quaternion.setFromRotationMatrix(basis.makeBasis(i.crossVectors(j, k), j, k))
+    shin.rotation.set(-bend, 0, 0)
+    foot.quaternion.copy(hips.quaternion).multiply(leg.quaternion).multiply(shin.quaternion).invert().multiply(footTurn.setFromEuler(footAngles.set(-tip, yaw, 0)))
+    // The toes stay flat while the heel is up.
+    foot.userData.toe = Math.max(0, tip) * .8
+    return d
+  }
+  // From one way of standing, sitting or lying to another the body moves over.
+  const moved = [hips, chest, ...limbs.flatMap(l => [l.leg, l.shin, l.foot])], before = moved.map(() => new T.Quaternion()), wasAt = new T.Vector3()
+  let stance = '', shift = 0
+  function moveOver(now, dt, still) {
+    if (now !== stance) {
+      moved.forEach((node, i) => before[i].copy(node.quaternion))
+      wasAt.copy(hips.position)
+      shift = still || !stance ? 0 : 1
+      stance = now
+    }
+    if (!shift) return
+    shift = Math.max(0, shift - dt / .34)
+    const k = T.MathUtils.smoothstep(shift, 0, 1)
+    moved.forEach((node, i) => node.quaternion.slerp(before[i], k))
+    hips.position.lerp(wasAt, k)
+  }
+  // Anything that friends do on their own screen shows here as something in their hands.
+  let doing = null, engaged = 0, paper, handset, satchel, lamp
+  const lowered = { map: .62, phone: .8, bag: .95, pc: .5, rail: .02, away: .92 }
+  const doubled = new T.Vector3(), tap = new T.Vector3()
+  const holdsPaper = [-1, 1].map(side => new T.Quaternion().setFromEuler(new T.Euler(-.75, side * -.35, side * 1.05)))
+  const taps = new T.Quaternion().setFromEuler(new T.Euler(-.5, .1, -.75)), rummages = new T.Quaternion().setFromEuler(new T.Euler(-.1, .2, -.9))
+  const phoneAt = { low: pose([.085, .335, -.33], [-.62, .12, .04]), flat: pose([.07, .33, -.3], [-.7, .1, .04]) }
+  phoneAt.high = phoneAt.low
+  function byArm(limb, share, move) {
+    const { arm, fore } = limb
+    atRest[0].copy(arm.quaternion)
+    atRest[1].copy(fore.quaternion)
+    move()
+    stretched[0].copy(arm.quaternion)
+    stretched[1].copy(fore.quaternion)
+    arm.quaternion.slerpQuaternions(atRest[0], stretched[0], share)
+    fore.quaternion.slerpQuaternions(atRest[1], stretched[1], share)
+  }
+  // A spot in front of the figure, for its chest.
+  function fromRoot(x, y, z) {
+    freshen(chest)
+    return chest.worldToLocal(root.localToWorld(spot.set(x, y, z)))
+  }
+  const smooth = T.MathUtils.smoothstep
+  function occupy(p, carrying, still) {
+    const share = smooth(engaged, 0, 1), t = still ? 0 : breath, [left, right] = limbs
+    const using = kind => engaged > .02 && doing === kind
+    if (paper) paper.visible = false
+    if (handset) handset.visible = false
+    if (satchel) satchel.visible = false
+    if (using('map')) {
+      if (!paper) chest.add(paper = paperMap())
+      const open = smooth(engaged, .35, 1)
+      paper.visible = engaged > .25
+      paper.userData.open(open, .006 * Math.sin(1.1 * t))
+      paper.position.set(0, .3 + .05 * share + .004 * Math.sin(1.75 * t), -.3 - .1 * share)
+      paper.rotation.set(-.86 - chest.rotation.x, 0, .03 * Math.sin(.6 * t))
+      for (const limb of limbs) {
+        paper.userData.edge(limb.side, open, doubled).applyEuler(paper.rotation).add(paper.position)
+        pinchAt(doubled, holdsPaper[limb.side < 0 ? 0 : 1], share, limb)
+      }
+    } else if (using('phone')) {
+      if (!handset) right.fore.add(handset = skinned(phoneHand()))
+      handset.visible = engaged > .2
+      right.fist.visible = !handset.visible
+      byArm(right, share, () => bring(right, handset, phoneAt, 1 - share, p.lying))
+      // The other thumb types a little and waits a little.
+      const wait = smooth(Math.sin(.7 * t), -.4, .1), on = Math.max(0, Math.sin(7.3 * t)) * wait
+      tap.set(.05 + .02 * Math.sin(1.9 * t), .35 + .022 * Math.sin(2.7 * t), -.295 + .022 * (1 - on) + .05 * (1 - wait))
+      if (!p.lying) pinchAt(tap, taps, share, left)
+    } else if (using('bag')) {
+      if (!satchel) chest.add(satchel = openBag())
+      satchel.visible = engaged > .15
+      satchel.position.set(-.015, .13 - .12 * (1 - share), -.27)
+      satchel.rotation.set(.12 - .5 * chest.rotation.x, .1, .02 * Math.sin(3.7 * t))
+      pinchAt(doubled.set(-.155, .005, .0).applyEuler(satchel.rotation).add(satchel.position), rummages, share, left)
+      // The right hand feels about inside.
+      byArm(right, share, () => reachFor(right, target.set(.035 + .035 * Math.sin(2.3 * t), .2 + .035 * Math.sin(3.9 * t), -.265 + .015 * Math.cos(3.1 * t)), aside.set(.75, -.6, .35)))
+    } else if (using('pc')) {
+      for (const limb of limbs) {
+        const key = Math.max(0, Math.sin(11 * t + 2.1 * limb.side)) * smooth(Math.sin(.9 * t + limb.side), -.5, .2)
+        doubled.copy(fromRoot(limb.side * .105 + .02 * Math.sin(1.3 * t + limb.side), .925 - .016 * key, -.4))
+        byArm(limb, share, () => reachFor(limb, doubled, aside.set(limb.side * .7, -1, .4)))
+      }
+    } else if (using('rail')) {
+      // A finger follows the line from station to station.
+      root.updateWorldMatrix(true, false)
+      root.localToWorld(doubled.set(-.06 + .24 * Math.sin(.55 * t), 1.36 + .12 * Math.sin(.31 * t + 1), -.74))
+      pointAt(right, { x: doubled.x, y: doubled.y, z: doubled.z, lift: share })
+      finger.visible = share > .16
+      if (finger.visible) right.fist.visible = false
+    } else if (using('shade')) {
+      // A flat hand over the brow.
+      const limb = carrying ? left : right, { side } = limb
+      byArm(limb, share, () => {
+        want.setFromRotationMatrix(basis.makeBasis(tip.set(.1, 0, -side), doubled.set(-side, 0, -.1), above.set(0, side, 0))).premultiply(head.quaternion)
+        target.set(side * .175, .138, -.2).applyQuaternion(head.quaternion).add(head.position)
+        reachFor(limb, target, aside.set(side * .9, -.7, .1))
+      })
+    }
+  }
+  // The flashlight points where they look. A hand that is free holds it.
+  const lights = {}
+  function holdTorch(limb, p, share) {
+    const { side } = limb, whole = lights[side] ??= limb.fore.add(new T.Group()).children.at(-1)
+    if (!whole.children.length) {
+      const held = skinned(torchHand())
+      held.scale.x = side
+      whole.add(held)
+      whole.userData.wrist = held.userData.wrist.clone().multiply(tip.set(side, 1, 1))
+    }
+    whole.visible = true
+    limb.fist.visible = false
+    byArm(limb, share, () => {
+      want.setFromEuler(euler.set(-Math.PI / 2 - .8 * T.MathUtils.clamp(p.pitch, -.9, .9), 0, 0)).premultiply(level.setFromAxisAngle(across, -chest.rotation.x))
+      join.copy(whole.userData.wrist)
+      target.set(side * .1, .26, -.3).add(tip.copy(join).applyQuaternion(want))
+      reachFor(limb, target, aside.set(side * .5, -1, .35))
+      attach(limb, whole, want, join)
+    })
+  }
+  // The hand that opens, takes, lights or pours, and whoever is stroked that is no cat.
+  let stretch = 0
+  const useAt = new T.Vector3()
+  function useHand(limb, share) {
+    freshen(chest)
+    chest.worldToLocal(spot.copy(useAt)).sub(limb.arm.position)
+    // The fingertips get there, not the wrist.
+    const far = spot.length()
+    spot.multiplyScalar(Math.max(.2, far - .13) / far).add(limb.arm.position)
+    byArm(limb, share, () => reachFor(limb, target.copy(spot), aside.set(.5 * limb.side, -1, .3)))
   }
   // Hang from a bar with both hands. `bar` is its height above the soles and
   // `lift` goes from straight arms to the chin over the bar. The figure's arms
@@ -554,13 +692,52 @@ export function trailWalker(reduced = false, own = false, coat) {
     root.position.multiplyScalar(decay).addScaledVector(follow, t * decay).addScaledVector(target, 1 - (1 + t) * decay)
     follow.lerp(target, 1 - decay)
   }
-  function update(p, dt, slot, camera, instant, wave, pickup = 0, aim = null, age = Infinity, cat = null, strike = 0, grasp = null, every = 40) {
+  // What shows on the face.
+  let moods, idle = 0, was = ''
+  const skull = new T.Vector3(), low3 = { x: 0, y: -.3, d: .4 }
+  function feel(p, dt, { slot, wave, aim, carrying, now, grasp, strike, still, eye }) {
+    moods ??= feelings(slot + 1, reduced)
+    // Nobody who moves or looks about is asleep.
+    const doesNow = [p.x, p.z, p.yaw, p.pitch, p.seatYaw, p.busy, p.food, p.sweep].join()
+    idle = doesNow === was ? idle + dt : 0
+    was = doesNow
+    const yawNow = root.rotation.y + hips.rotation.y + chest.rotation.y + head.rotation.y, pitchNow = chest.rotation.x + head.rotation.x, prone = p.lying || p.swimming && treading < .5
+    skull.set(0, neckY + .13, -.05).applyQuaternion(chest.quaternion).add(chest.position).applyQuaternion(hips.quaternion).add(hips.position)
+    skull.applyAxisAngle(upward, root.rotation.y).add(root.position)
+    const look = to => toward(skull, yawNow, pitchNow, to), { way } = p.food ? food(p.food) : {}
+    const share = smooth(engaged, .4, 1), eats = carrying && p.eating, raised = eats ? smooth(p.finds ? raise : meal.raise, .55, .95) : 0, drinks = way === 'drink', angling = carrying && p.food === rodId
+    let watch = null, reading = 0
+    if (prone || doing === 'away' && share) watch = null
+    else if (doing === 'map' && share) [watch, reading] = [{ x: 0, y: -.3 }, .5]
+    else if (doing === 'phone' && share) [watch, reading] = [{ x: -.12, y: -.32 }, .13]
+    else if (doing === 'bag' && share) watch = { x: -.05, y: -.38 }
+    else if (doing === 'pc' && share) [watch, reading] = [{ x: 0, y: -.05 }, .22]
+    else if (doing === 'rail' && share) watch = look(tip.set(-.06 + .24 * Math.sin(.55 * breath), 1.36, -.74).applyAxisAngle(upward, root.rotation.y).add(root.position))
+    else if (stoop > .3) watch = look(pet)
+    else if (stretch > .2) watch = look(useAt)
+    else if (aim) watch = look(aim)
+    else if (angling && (p.line === 'lifting' || p.line === 'caught')) watch = { x: .2, y: -.35 }
+    else if (angling && lineOut(p.line)) watch = look(tip.set(p.floatX, p.y - .4, p.floatZ))
+    else if (raised && !drinks) watch = low3
+    const five = wave || strike > .05 || p.up
+    moods.feel(view.face, dt, {
+      eyes: eye && !prone ? look(eye) : null, watch, reading: reading * share,
+      joy: Math.max(five ? 1 : 0, .85 * stoop, p.line === 'caught' ? .95 : 0, p.jumping && flip > .02 ? .8 : 0, p.sliding ? .6 : 0, p.hold === 'sled' ? .5 : 0),
+      glad: p.sparkler || p.finds || p.snowball || p.food ? 1 : 0,
+      chew: eats && !drinks ? meal.chew : 0, bite: raised * (drinks || way === 'soap' || p.blowing ? 0 : p.finds ? .6 : 1 - Math.min(1, 4 * meal.chew)),
+      sip: drinks ? raised : 0, blow: p.blowing ? smooth(raise, .5, 1) : way === 'soap' ? raised : 0,
+      strain: Math.max(.9 * heave, p.hang ? .85 : 0, p.lit ? .5 : 0), peer: Math.max(doing === 'shade' ? share : 0, p.lens && p.looking ? 1 : 0, angling && ['nibble', 'bite', 'playing'].includes(p.line) ? .7 : 0, p.pull ?? 0),
+      thrill: Math.max(p.jumping ? Math.max(0, falling) : 0, flip > .02 && flip < .98 ? .6 : 0), under: sunk > .4 ? 1 : 0,
+      asleep: doing === 'away' ? share : p.lying && p.sweep == null ? smooth(idle, 14, 17) : 0,
+    }, still)
+  }
+  function update(p, dt, slot = 0, camera, instant, wave, pickup = 0, aim = null, age = Infinity, cat = null, strike = 0, grasp = null, every = 40, around = {}) {
     if (!p) {
       root.visible = false
       previous = null
       return
     }
-    shell.color.setHex(coat ?? jacketColor(slot))
+    palm.color.setHex(view.dress(slot))
     for (let i = downy.length - 1; i >= 0; i--) {
       if ((downy[i].left -= dt) > 0) continue
       downy[i].model.removeFromParent()
@@ -576,7 +753,7 @@ export function trailWalker(reduced = false, own = false, coat) {
     if (turned && !snap) rising = snowy ? 0 : .6
     fallen = !snowy ? 0 : snap && !own || instant || reduced ? 1 : Math.min(1, fallen + dt / .8)
     rising = Math.max(0, rising - dt)
-    const x = pos.x, z = pos.z
+    const { x, y, z } = pos
     if (snap || instant || turned) {
       pos.copy(p)
       follow.copy(p)
@@ -609,16 +786,30 @@ export function trailWalker(reduced = false, own = false, coat) {
     yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * (turned ? 1 : blend)
     // Look around without rotating legs through the backrest.
     const look = seated || p.hang ? Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) : 0
-    head.rotation.y += (T.MathUtils.clamp(look, -1.24, 1.24) - head.rotation.y) * blend
+    looked += (T.MathUtils.clamp(look, -1.24, 1.24) - looked) * blend
     root.rotation.y = yaw
     const distance = snap || turned ? 0 : Math.hypot(dx, dz)
     const speed = distance / Math.max(0.01, dt)
+    const still = snap || instant || reduced, ease = rate => still ? 1 : 1 - Math.exp(-rate * dt)
     // On ice they glide with their feet still.
     pace += ((p.sliding ? 0 : Math.min(1, speed / 3.2)) - pace) * blend
-    if (!p.sliding) phase += distance * (p.swimming ? 1.8 : 3.33) * (dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0 ? -1 : 1)
+    rush += ((p.sliding ? 0 : T.MathUtils.smoothstep(speed, 2, 7.5)) - rush) * ease(8)
+    if (p.swimming) phase += distance * 1.8 * (dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0 ? -1 : 1)
+    if (p.climbing && !snap) climbed += pos.y - y
+    falling += ((p.jumping ? T.MathUtils.clamp((y - pos.y) / Math.max(.01, dt) / 4, -.4, 1) : 0) - falling) * ease(12)
+    landed = previous?.jumping && !p.jumping && !p.swimming && !p.onShoulders ? 0 : landed + dt
+    breath += reduced ? 0 : dt
+    const able = p.busy && !grasp && !kneels && !wave && !p.climbing && !p.swimming && !p.jumping && !p.onShoulders ? p.busy : null
+    if (still || engaged <= 0) doing = able
+    engaged = still ? able ? 1 : 0 : T.MathUtils.clamp(engaged + (able && able === doing ? dt / .38 : -dt / .26), 0, 1)
+    if (p.use) useAt.copy(p.use)
+    stretch += ((p.use && !grasp && !kneels && !p.swimming && !able ? 1 : 0) - stretch) * ease(p.use ? 11 : 6)
+    if (stretch < .004) stretch = 0
+    // Down to things near the ground.
+    const reachLow = stretch * T.MathUtils.clamp((.82 - (useAt.y - p.y)) / .8, 0, .85)
     immersion += (p.depth - immersion) * blend
     if (turned && !snowy && !snap) duck = .97
-    duck += (Math.max(p.crouch / 0.67, stoop && kneels ? .97 : 0, grasp ? low : 0) - duck) * (rising ? 1 - Math.exp(-dt * 6) : stoop || heave ? 1 - Math.exp(-dt * 9) : blend)
+    duck += (Math.max(p.crouch / 0.67, stoop && kneels ? .97 : 0, grasp ? low : 0, reachLow) - duck) * (rising ? 1 - Math.exp(-dt * 6) : stoop || heave || stretch ? 1 - Math.exp(-dt * 9) : blend)
     sunk += (under(p) - sunk) * blend
     // Swimmers stretch out on the water. They tread it upright to go under
     // or to hold somebody on their shoulders.
@@ -640,7 +831,9 @@ export function trailWalker(reduced = false, own = false, coat) {
     // Look up a little to drink, further as the bottle empties.
     const { way, portions } = p.food ? food(p.food) : {}
     const tilt = (way === 'drink' ? (.2 + .16 * (1 - p.left / portions)) * meal.raise : 0) + (way ? .035 * meal.chew * Math.sin(15 * clock) : 0)
-    head.rotation.x += (tilt - p.pitch * 0.63 - duck * 0.36 - head.rotation.x) * blend
+    // Eyes on the page, or the chin on the chest.
+    const bows = smooth(engaged, 0, 1), down = lowered[doing] ?? p.pitch
+    head.rotation.x += (tilt - T.MathUtils.lerp(p.pitch, down, bows) * .63 - duck * (kneels || stretch || bows ? .3 : -.3) + .8 * (.05 * pace + .15 * rush) - head.rotation.x) * blend
     // Rotate about the hips in the walker's local frame. Positive X
     // takes the head towards +Z (backwards). Ease through the last packet.
     if (!p.jumping) flip = 0
@@ -649,16 +842,32 @@ export function trailWalker(reduced = false, own = false, coat) {
     hips.rotation.x = Math.PI * (1 - Math.cos(Math.PI * flip))
     const walk = Math.sin(phase) * pace * (1 - tuck)
     const bend = duck * 1.105
-    hips.position.y = 0.929 - 0.46 * duck - 0.945 * immersion + 0.026 * Math.abs(walk)
-    chest.position.y = -0.109 * duck
+    // Afloat, in the air, on a seat or on their own two feet.
+    const now = p.lying ? 'lying' : seated ? 'seated' : p.hang ? 'hanging' : p.climbing ? 'climbing' : p.swimming || sunk > .3 ? 'swimming' : p.onShoulders ? 'riding' : p.jumping ? 'jumping' : 'standing'
+    const onFeet = now === 'standing', knees = landed < .36 && !still ? .24 * Math.sin(Math.PI * landed / .36) : 0
+    const floor = around.ground && p.depth < .03 ? (x, z) => around.ground(x, z) - p.y : undefined
+    const gait = steps.walk({ x: pos.x, z: pos.z, dx, dz, dt, facing: yaw, ground: onFeet ? floor : undefined, snap: snap || instant || turned || !onFeet, glide: !!p.sliding, duck: Math.min(1, duck + knees), kneel: duck * (1 - heave) })
+    // The hands need the chest to face ahead. Else the turn goes through the whole back.
+    const busy = !!(grasp || aim || wave || stoop || p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food || engaged || stretch)
+    squared += ((busy ? 1 : .55) - squared) * ease(9)
+    const { turn: aside_, twist, roll } = onFeet ? gait.hips : { turn: 0, twist: 0, roll: 0 }
+    const calmly = onFeet && !gait.going ? 1 : 0
+    hips.position.set(onFeet ? gait.hips.x + calmly * (reduced ? 0 : .011 * Math.sin(.47 * breath + slot)) * (1 - duck) : 0, (onFeet ? gait.hips.y : hipHeight - 0.46 * duck) - 0.945 * immersion, 0)
+    hips.rotation.y = aside_ + twist
+    hips.rotation.z = roll
+    chest.position.y = -0.06 * duck
     chest.position.z = seated ? -0.024 : 0
-    chest.rotation.x = -0.54 * duck - 0.065 * pace - 0.49 * tuck - lean * heave
+    chest.rotation.x = -0.56 * duck - .05 * pace - .15 * rush - 0.49 * tuck - lean * heave - .5 * knees + (reduced ? 0 : .009 * Math.sin(1.75 * breath))
+    chest.rotation.y = -squared * aside_ - 1.75 * twist
+    chest.rotation.z = -roll
+    headTurn = -aside_ * (1 - squared) + .75 * twist
     if (seated) {
       hips.position.y = 0.1
-      chest.rotation.x = -0.14
+      chest.rotation.x = -0.14 + (reduced ? 0 : .009 * Math.sin(1.75 * breath))
     }
     // Face up along the bed with the feet ahead of the pillow.
-    hips.position.z = p.lying ? -0.76 : stoop ? -stoop * T.MathUtils.clamp(Math.hypot(pet.x - pos.x, pet.z - pos.z) - .66, 0, 1.6) : 0
+    const over = stoop ? stoop * T.MathUtils.clamp(Math.hypot(pet.x - pos.x, pet.z - pos.z) - .66, 0, 1.6) : 0
+    hips.position.z = p.lying ? -0.76 : -over + (onFeet ? .07 * duck * (1 - heave) + .05 * knees : 0)
     if (p.lying) {
       hips.position.y = 0.1
       hips.rotation.x = Math.PI / 2
@@ -671,7 +880,7 @@ export function trailWalker(reduced = false, own = false, coat) {
       hips.rotation.x = lean
       hips.position.set(0, .929 * Math.cos(lean) + .08 * Math.sin(lean), .929 * Math.sin(lean) - soles)
       swept += (p.sweep - swept) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 24))
-    } else hips.position.x = 0
+    }
     if (p.swimming) {
       const tread = shoulderHeight({ depth: p.depth }) - shoulders
       hips.position.y = T.MathUtils.lerp(0.115, tread, treading)
@@ -679,84 +888,132 @@ export function trailWalker(reduced = false, own = false, coat) {
       head.rotation.x = T.MathUtils.lerp(1.03 - p.pitch * 0.26, -p.pitch * 0.5, treading)
     }
     if (sunk > 0.001) hips.position.y += (shoulderHeight(p) - shoulders - 0.05 - hips.position.y) * sunk
-    const carrying = !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food) && !wave && !p.climbing && !p.swimming
+    const carrying = !handsFull(doing) && !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food) && !wave && !p.climbing && !p.swimming
     flung += dt
     drawn += ((carrying && p.pull || 0) - drawn) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 12))
     if (pinch) pinch.visible = false
-    for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
+    if (second) second.visible = false
+    // The floor below a seat. From a high edge the legs dangle.
+    let below = -.45
+    if (seated && !p.lying && around.ground) {
+      const ahead = around.ground(pos.x - .5 * Math.sin(facing), pos.z - .5 * Math.cos(facing)) - p.y
+      below = ahead > -.62 && ahead < -.12 ? ahead : ahead <= -.62 ? null : below
+    }
+    for (const [i, { side, arm, fore, leg, shin, foot }] of limbs.entries()) {
       const swing = side * walk
-      leg.rotation.z = p.onShoulders ? side * 0.16 : 0
-      leg.rotation.x = bend + swing * 0.62 + (p.jumping ? 0.32 : 0) + 1.62 * tuck
-      shin.rotation.x = -bend * 2 - Math.max(0, -swing) * 0.54 - (p.jumping ? 0.65 : 0) - 1.53 * tuck
-      foot.rotation.x = -leg.rotation.x - shin.rotation.x
-      arm.rotation.x = -swing * 0.57 + duck * 0.98 + 0.81 * tuck
-      fore.rotation.x = 0.24 + pace * 0.48 + duck * 0.48 + 0.82 * tuck
-      arm.rotation.y = fore.rotation.z = 0
-      arm.rotation.z = side * 0.093
+      leg.rotation.set(0, 0, p.onShoulders ? side * 0.16 : 0)
+      shin.rotation.set(0, 0, 0)
+      foot.rotation.set(0, 0, 0)
+      foot.userData.toe = 0
+      if (onFeet) {
+        const { x, y, z, yaw, tip } = gait.feet[i]
+        ankle.set(x, y - .945 * immersion, z)
+        ankle.z -= over
+        stand(limbs[i], { x: ankle.x, y: ankle.y, z: ankle.z, yaw, tip })
+      } else {
+        // In the air one leg leads. Both come down to land.
+        const down = Math.max(0, falling), lead = side < 0 ? 1 : -1, airborne = now === 'jumping' ? 1 - tuck : 0
+        leg.rotation.x = bend + airborne * ((.2 + lead * .34) * (1 - .65 * down) + .12 * down) + 1.62 * tuck
+        shin.rotation.x = -bend * 2 - airborne * ((.78 - lead * .12) * (1 - .55 * down)) - 1.53 * tuck
+        foot.rotation.x = -leg.rotation.x - shin.rotation.x - airborne * .3 * (1 - down)
+      }
+      // Each arm goes along with the opposite leg.
+      const along = onFeet ? gait.swing[1 - i] : 0, small = Math.max(rush, .35 * pace)
+      const to = {
+        x: along * (.34 + .3 * pace + .3 * rush) + duck * .98 + .81 * tuck + (rush ? .12 * rush : 0),
+        y: side * .28 * small,
+        z: side * (.093 + .04 * rush),
+        bend: .24 + .5 * pace + .75 * rush + along * .22 * small + duck * .48 + .82 * tuck,
+      }
+      if (now === 'jumping') {
+        to.x += (1 - tuck) * (.35 - .5 * falling)
+        to.z += side * (1 - tuck) * (.42 + .3 * Math.max(0, falling))
+        to.bend += (1 - tuck) * .5
+      }
+      if (p.sliding) {
+        to.x += .22
+        to.z = side * .52
+        to.bend += .3
+      }
       if (p.swimming) {
         leg.rotation.x = T.MathUtils.lerp(-1.26 + swing * 0.27, 0.5 + swing * 0.3, treading)
         shin.rotation.x = T.MathUtils.lerp(-0.2, -0.8, treading)
         foot.rotation.x = 0.36
-        arm.rotation.x = T.MathUtils.lerp(2.38 + swing * 0.46, 0.45, treading)
-        arm.rotation.z = side * T.MathUtils.lerp(0.85 + Math.cos(phase) * 0.47, 1.15, treading)
+        to.x = T.MathUtils.lerp(2.38 + swing * 0.46, 0.45, treading)
+        to.z = side * T.MathUtils.lerp(0.85 + Math.cos(phase) * 0.47, 1.15, treading)
       }
       if (seated) {
-        leg.rotation.x = Math.PI / 2
-        shin.rotation.x = -1.45
-        foot.rotation.x = -leg.rotation.x - shin.rotation.x
-        arm.rotation.x = 0.24
-        arm.rotation.z = -side * 0.125
-        fore.rotation.x = 0.84
+        if (below != null && !p.lying) stand(limbs[i], { x: side * .112, y: below + ankleHeight, z: -.43 - side * .025, yaw: -side * .12 }, .9)
+        else {
+          const dangling = reduced ? 0 : .16 * Math.sin(1.9 * breath + 1.6 * side)
+          leg.rotation.x = Math.PI / 2 - .06
+          shin.rotation.x = -1.4 + dangling
+          foot.rotation.x = -.35 - .3 * dangling
+        }
+        Object.assign(to, { x: .24, z: -side * .125, bend: .84 })
       }
       if (p.lying) {
         leg.rotation.x = shin.rotation.x = 0
         foot.rotation.x = 0.2
-        arm.rotation.x = -0.02
-        arm.rotation.z = side * 0.12
-        fore.rotation.x = 0.06
+        Object.assign(to, { x: -.02, z: side * .12, bend: .06 })
         if (snowy) {
-          arm.rotation.x = fore.rotation.x = 0
-          arm.rotation.z = side * (armAngle(swept) + .6 * Math.sin(Math.PI * fallen))
+          to.x = to.bend = 0
+          to.z = side * (armAngle(swept) + .6 * Math.sin(Math.PI * fallen))
           leg.rotation.z = side * legAngle(swept)
         }
       }
-      if (p.climbing) arm.rotation.x = 2.45
-      // The gloves stay on until the arm has come down from a throw.
-      fist.material = material(carrying || snowy || flung < swingTime ? navy : skin)
+      if (now === 'climbing') {
+        // Hand over hand, a rung at a time.
+        const step = Math.sin(climbed * 10.5) * side
+        to.x = 2.45 + .24 * step
+        to.bend = .3 - .28 * step
+        leg.rotation.x = .62 - .42 * step
+        shin.rotation.x = -1.05 + .62 * step
+        foot.rotation.x = -leg.rotation.x - shin.rotation.x
+      }
+      // No arm jumps from one place to another.
+      const rest = limbs[i].rest ??= { ...to }, quick = ease(snowy ? 60 : 17)
+      for (const key in to) rest[key] += (to[key] - rest[key]) * quick
+      arm.rotation.set(rest.x, rest.y, rest.z)
+      fore.rotation.set(rest.bend, 0, 0)
+      arm.position.y = shoulderY + (reduced ? 0 : .003 * Math.sin(1.75 * breath))
+    }
+    moveOver(now === 'jumping' && flip > .02 ? 'flipping' : now, dt, still)
+    for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
       if (side === 1) {
         if (carrying) {
           if (p.lens && !binoculars) {
-            binoculars = binocularHands()
+            binoculars = skinned(binocularHands())
             chest.add(binoculars)
           }
           if (p.rocket && !rocket) {
-            rocket = carryHand(true)
+            rocket = skinned(carryHand(true))
             rocket.position.set(-.035, -.338, -.023)
             rocket.rotation.x = -1.5
             fore.add(rocket)
           }
           if (p.sparkler && !wand) {
             spark = sparklerModel()
-            wand = carryHand(true, spark.stick)
+            wand = skinned(carryHand(true, spark.stick))
             wand.position.set(-.035, -.338, -.023)
             fore.add(wand)
           }
           if (p.can && !tins.has(p.can)) {
-            const tin = sprayHand(p.can)
+            const tin = skinned(sprayHand(p.can))
             tin.position.set(-.035, -.338, -.03)
             tins.set(p.can, tin)
             fore.add(tin)
           }
           if (p.cracker && !bangers[p.cracker]) {
-            const hand = bangers[p.cracker] = crackerHand(p.cracker)
+            const hand = bangers[p.cracker] = skinned(crackerHand(p.cracker))
             hand.position.set(-.035, -.338, -.023)
             fore.add(hand)
           }
           if (p.finds && !gathered[p.finds]) {
-            const palm = gathered[p.finds] = findsHand(p.finds)
+            const palm = gathered[p.finds] = skinned(findsHand(p.finds))
             fore.add(palm)
           }
-          if (p.food && !meals[p.food]) fore.add(meals[p.food] = foodHand(p.food))
+          if (p.food && !meals[p.food]) fore.add(meals[p.food] = skinned(foodHand(p.food)))
           if (p.food) {
             // A gulp takes a moment, and a new bottle is full at once.
             if (p.food !== previous?.food || p.left > poured || reduced) poured = p.left
@@ -767,8 +1024,8 @@ export function trailWalker(reduced = false, own = false, coat) {
           if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
           else if (p.finds) gathered[p.finds].userData.show(mouthful[p.finds] > 1 ? 11 : p.finds === 'sticks' ? 5 : 4, p.dry)
           if (p.snowball && !snowball) {
-            const snow = ball(fore, 0xeef6ff, 0, 0, 0, .079, .079, .079)
-            snowball = carryHand('ball', snow)
+            const snow = part(fore, new T.SphereGeometry(.079, 16, 12), 0xeef6ff, 0, 0, 0)
+            snowball = skinned(carryHand('ball', snow))
             fore.add(snowball)
           }
           const reachDown = p.reaching ? 0 : T.MathUtils.smoothstep(pickup, 0, .3)
@@ -855,7 +1112,14 @@ export function trailWalker(reduced = false, own = false, coat) {
     if (heave) hold()
     if (finger) finger.visible = pointing
     if (pointing) limbs[1].fist.visible = false
+    for (const side in lights) lights[side].visible = false
+    const torchArm = !p.torch || grasp || kneels || p.climbing || p.swimming || p.lying || handsFull(doing) || carrying && (p.lens || pinch?.visible) ? null : limbs[carrying || wave || pointing ? 0 : 1]
+    if (torchArm) holdTorch(torchArm, p, 1)
+    if (stretch && !pointing) useHand(limbs[carrying || torchArm?.side === 1 ? 0 : 1], T.MathUtils.smoothstep(stretch, 0, 1))
+    occupy(p, carrying, reduced)
     previous = p
+    head.rotation.y = looked + headTurn
+    if (!own) feel(p, dt, { slot, wave, aim: pointing && aim, carrying, now, grasp, strike, still, eye: around.eye })
     if (measured) root.matrixWorldNeedsUpdate = true
     measured = false
     // Don't draw the rider's boots through the supporting player's eyes. On a
@@ -864,6 +1128,6 @@ export function trailWalker(reduced = false, own = false, coat) {
       ? Math.hypot(camera.x - pos.x, camera.z - pos.z) > 0.75
       : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > (seated ? .45 : .55))
   }
-  return { root, chest, head, limbs, collar, update, touch, wear, fluff,
-    fling() { if (!reduced) flung = 0 } }
+  return { root, chest, head, limbs, face: view.face, view, update, touch, wear, fluff,
+    fling() { if (!reduced) flung = 0 }, startle() { moods?.startle() } }
 }

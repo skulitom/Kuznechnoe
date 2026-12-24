@@ -1,0 +1,106 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { bodyShape, boneInverses, boneNames, browY, eyeSpot, mouthY, restAt } from './bodyShape.js'
+import { fineGrain } from './fineGrain.js'
+
+const { max, min, sin } = Math
+// How a face can move. All of them are 0 when it is calm. A smile below 0 is a frown.
+export const calm = () => ({ closed: 0, wide: 0, squint: 0, gazeX: 0, gazeY: 0, brow: 0, frown: 0, sad: 0, smile: 0, open: 0, pucker: 0 })
+
+// One skin over the joints of a figure, drawn in one go. Eyes, brows and the mouth are
+// moved by joints too.
+export function bodyView(root, { hips, chest, head, limbs }, { bare = false, hatless = false, coat } = {}) {
+  const frames = Object.fromEntries(boneNames.map(name => [name, new T.Matrix4()])), skeleton = new T.Skeleton(boneNames.map(name => ({ matrixWorld: frames[name] })), boneInverses)
+  const material = fineGrain([330, .05]), body = new T.SkinnedMesh(new T.BufferGeometry(), material), face = calm()
+  body.name = 'body'
+  // The joints are given in the frame of the figure, not of the scene.
+  body.bindMode = 'detached'
+  body.bind(skeleton, new T.Matrix4())
+  body.castShadow = body.receiveShadow = true
+  body.matrixAutoUpdate = false
+  // Arms, legs and jumps stay well inside this ball, whatever the pose.
+  body.boundingSphere = new T.Sphere(new T.Vector3(0, .6, 0), 2.4)
+  root.add(body)
+  let worn, tone
+  function dress(slot) {
+    if (slot === worn) return tone
+    worn = slot
+    const made = bodyShape(slot, { bare, hatless, coat })
+    body.geometry = made.geometry
+    return tone = made.tone
+  }
+  const inverse = new T.Matrix4(), local = new T.Matrix4(), place = new T.Vector3(), turn = new T.Quaternion(), size = new T.Vector3(1, 1, 1), euler = new T.Euler(0, 0, 0, 'YXZ')
+  const inFigure = (name, node) => frames[name].multiplyMatrices(inverse, node.matrixWorld)
+  function settle() {
+    inverse.copy(root.matrixWorld).invert()
+    inFigure('hips', hips)
+    inFigure('chest', chest)
+    inFigure('head', head)
+    for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
+      const s = side < 0 ? 'L' : 'R', [a, b, c] = restAt['foot' + s], [d, e, f] = restAt['toe' + s]
+      inFigure('arm' + s, arm)
+      inFigure('fore' + s, fore)
+      // The plain hand is away while another one holds something.
+      if (fist.visible) inFigure('hand' + s, fist)
+      else frames['hand' + s].makeScale(0, 0, 0).setPosition(place.setFromMatrixPosition(frames['fore' + s]))
+      inFigure('leg' + s, leg)
+      inFigure('shin' + s, shin)
+      inFigure('foot' + s, foot)
+      frames['toe' + s].multiplyMatrices(frames['foot' + s], local.compose(place.set(d - a, e - b, f - c), turn.setFromEuler(euler.set(foot.userData.toe ?? 0, 0, 0)), size.set(1, 1, 1)))
+    }
+    if (!bare) express()
+    // The frame of its last pose would hide it.
+    body.boundingBox = null
+  }
+  // Move a part of the face, turned and stretched about the point (x, y) on it.
+  const spot = new T.Vector3()
+  function feature(name, x, y, dx, dy, dz = 0, roll = 0, wide = 1, tall = 1, yaw = 0, pitch = 0) {
+    turn.setFromEuler(euler.set(pitch, yaw, roll))
+    size.set(wide, tall, 1)
+    spot.set(x, y, 0).multiply(size).applyQuaternion(turn)
+    frames[name].multiplyMatrices(frames.head, local.compose(place.set(x + dx - spot.x, y + dy - spot.y, dz), turn, size))
+  }
+  function express() {
+    const { closed, wide, squint, gazeX, gazeY, brow, frown, sad, smile, open, pucker } = face
+    // Eyes slide over the face towards what they look at, and close to a line.
+    const tall = max(.13, (1 - closed) * (1 - .45 * squint - .3 * max(0, smile - .4)) * (1 + .28 * wide)), glad = max(0, smile)
+    const looks = .036 * sin(gazeX), lifts = .026 * sin(gazeY)
+    for (const [s, side] of [['L', -1], ['R', 1]]) {
+      feature('eye' + s, side * eyeSpot.x, eyeSpot.y, -looks, lifts + .003 * glad, .1 * Math.abs(looks) * (side * -looks > 0 ? 1.6 : -.2), 0, 1 + .1 * wide + .08 * closed, tall)
+      feature('brow' + s, side * .047, browY, -.4 * looks - side * .004 * frown, .016 * brow - .011 * frown + .004 * sad - .003 * squint + .3 * lifts, 0, side * (.36 * frown - .42 * sad + .08 * brow))
+      feature('corner' + s, side * .031, mouthY, side * (.007 * smile - .017 * pucker - .006 * open), .011 * smile + .004 * open, .004 * Math.abs(smile))
+    }
+    feature('lipT', 0, mouthY, 0, .002 * pucker + .0045 * open - .003 * glad, -.006 * pucker)
+    feature('lipB', 0, mouthY, 0, -.03 * open - .006 * pucker - .003 * glad, -.006 * pucker + .004 * open)
+  }
+  // Anything may still move a joint before the picture is drawn.
+  const { updateMatrixWorld } = body
+  body.updateMatrixWorld = function (force) {
+    if (root.visible) settle()
+    updateMatrixWorld.call(this, force)
+  }
+  return { body, face, material, dress, settle, skeleton, frames }
+}
+
+// Everything in a group as one mesh. It keeps its own colours, unless a material is given.
+export function fused(group, material) {
+  const list = [], back = new T.Matrix4()
+  group.updateMatrixWorld(true)
+  back.copy(group.matrixWorld).invert()
+  group.traverse(o => {
+    if (!o.isMesh) return
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
+    for (const name in g.attributes) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name)
+    g.applyMatrix4(o.matrixWorld).applyMatrix4(back)
+    if (!material) {
+      const { r, g: green, b } = o.material.color, n = g.attributes.position.count
+      g.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: n }, () => [r, green, b]).flat(), 3))
+    }
+    list.push(g)
+  })
+  group.clear()
+  const mesh = new T.Mesh(mergeGeometries(list), material ?? new T.MeshLambertMaterial({ vertexColors: true }))
+  mesh.castShadow = mesh.receiveShadow = true
+  group.add(mesh)
+  return group
+}

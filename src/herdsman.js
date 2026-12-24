@@ -6,8 +6,7 @@ import { trailWalker } from './trailWalker.js'
 const canvas = 0x77704f, fold = 0x5b5539, bark = 0x7a6247
 
 export function herdsman(reduced) {
-  const figure = trailWalker(reduced, false, 0x5d6048), { chest, head, limbs, collar } = figure
-  for (const part of collar) part.visible = false
+  const figure = trailWalker(reduced, false, 0x5d6048, { hatless: true }), { chest, head, limbs } = figure
   const cloth = new T.MeshLambertMaterial({ color: canvas, side: T.DoubleSide }), dark = new T.MeshLambertMaterial({ color: fold, side: T.DoubleSide }), wood = new T.MeshLambertMaterial({ color: bark })
   // The cape falls in folds, wider towards the hem.
   const cape = new T.LatheGeometry([[.06, .7], [.12, .672], [.185, .628], [.27, .565], [.325, .47], [.35, .3], [.385, .1], [.4, .06]].map(([x, y]) => new T.Vector2(x, y)), 40), p = cape.attributes.position
