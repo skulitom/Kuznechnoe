@@ -79,11 +79,15 @@ export function flooring(s) {
   if (inShop(x, z, true) || inTicketOffice(x, z) || inGrocer(x, z)) return 'tile'
   if (inSunShop(x, z)) return 'boards'
   const shop = shopAt(x, z)
-  if (shop) return shop.underfoot
+  if (shop) return shop.floorAt?.(x, z) ?? shop.underfoot
   if (!inStairs(x, z)) return
   const room = s.stairStep === flatStep && flatRoom(x, z)
   return room ? tiled.has(room) ? 'tile' : 'boards' : 'concrete'
 }
+
+// Ground that a sled digs into and a snow angel fits on. Snow covers bare rock as well.
+const softly = new Set(['grass', 'leaves', 'litter', 'earth', 'sand', 'bog'])
+export const softGround = (kind, season) => softly.has(kind) || season === 3 && kind === 'stone'
 
 // What the soles meet, from the same plans that draw the ground.
 export function footing(data) {
@@ -97,7 +101,7 @@ export function footing(data) {
     if (onRoof) return 'metal'
     const floor = flooring(s)
     if (floor) return floor
-    // A fallen trunk or a boulder in the woods.
+    // A fallen trunk, a rock or the bed of a brook.
     if (on) return on
     if (planks(x, z)) return 'wood'
     const front = shopFront(x, z)

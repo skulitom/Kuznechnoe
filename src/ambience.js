@@ -808,6 +808,8 @@ export function walkAmbience(data, state, notify) {
   // Echo from the space around the feet.
   const echoes = { concrete: ['stairs', .5], tile: ['hall', .3], carriage: ['hall', .18], boards: ['hall', .14] }
   function dryStep(surface, pace, landing) {
+    // Shallow water over stones sounds like the wet moss of a bog.
+    if (surface === 'brook') surface = 'bog'
     const now = context.currentTime
     // Don't stack footsteps after a long frame or a simulated time jump.
     if (now < nextStep) return

@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bodyShape, boneInverses, boneNames, browY, eyeSpot, mouthY, restAt } from './bodyShape.js'
-import { fineGrain } from './fineGrain.js'
 
 const { max, min, sin } = Math
 // How a face can move. All of them are 0 when it is calm. A smile below 0 is a frown.
@@ -11,7 +10,7 @@ export const calm = () => ({ closed: 0, wide: 0, squint: 0, gazeX: 0, gazeY: 0, 
 // moved by joints too.
 export function bodyView(root, { hips, chest, head, limbs }, { own = false, hatless = false, coat } = {}) {
   const frames = Object.fromEntries(boneNames.map(name => [name, new T.Matrix4()])), skeleton = new T.Skeleton(boneNames.map(name => ({ matrixWorld: frames[name] })), boneInverses)
-  const material = fineGrain([330, .05]), face = calm()
+  const material = new T.MeshLambertMaterial({ userData: { held: true, unpainted: true }, vertexColors: true, side: T.DoubleSide }), face = calm()
   // You are inside your own head, so it is not drawn.
   const body = new T.SkinnedMesh(new T.BufferGeometry(), own ? [material, material, new T.MeshBasicMaterial({ visible: false })] : material)
   body.name = 'body'
@@ -24,10 +23,12 @@ export function bodyView(root, { hips, chest, head, limbs }, { own = false, hatl
   body.boundingSphere = new T.Sphere(new T.Vector3(0, .6, 0), 2.4)
   root.add(body)
   let worn, tone
-  function dress(slot) {
-    if (slot === worn) return tone
-    worn = slot
-    const made = bodyShape(slot, { own, hatless, coat })
+  // Under a helmet they wear no hat.
+  function dress(slot, helmet) {
+    const bare = hatless || !!helmet, now = 2 * slot + bare
+    if (now === worn) return tone
+    worn = now
+    const made = bodyShape(slot, { own, hatless: bare, coat })
     body.geometry = made.geometry
     return tone = made.tone
   }
@@ -109,7 +110,7 @@ export function fused(group, material) {
     list.push(g)
   })
   group.clear()
-  const mesh = new T.Mesh(mergeGeometries(list), material ?? new T.MeshLambertMaterial({ vertexColors: true }))
+  const mesh = new T.Mesh(mergeGeometries(list), material ?? new T.MeshLambertMaterial({ userData: { held: true }, vertexColors: true }))
   mesh.castShadow = mesh.receiveShadow = true
   group.add(mesh)
   return group

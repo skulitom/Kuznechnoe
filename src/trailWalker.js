@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { helmetGeometry } from './helmet.js'
+import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
 import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, sprayHand, tears, wool as knitted } from './carryHand.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
@@ -65,7 +67,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   root.add(shadow)
   const colors = new Map()
   const material = (color) => {
-    if (!colors.has(color)) colors.set(color, new T.MeshLambertMaterial({ color }))
+    if (!colors.has(color)) colors.set(color, new T.MeshLambertMaterial({ userData: { held: true }, color }))
     return colors.get(color)
   }
   function part(parent, geo, color, x, y, z) {
@@ -82,8 +84,21 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const daypack = group(chest)
   wearPack(daypack, box)
   head.position.y = neckY
+  // A hard hat from the substation takes the place of their own.
+  let helmet, helmetOn = 0
+  function putOn(n = 0) {
+    if (n === helmetOn) return
+    helmetOn = n
+    if (n && !helmet) {
+      helmet = part(head, helmetGeometry(), helmets[n - 1].color, 0, .203, -.01)
+      helmet.material = new T.MeshLambertMaterial({ userData: { held: true }, side: T.DoubleSide })
+      helmet.scale.set(1.13, 1.14, 1.02)
+    }
+    if (n) helmet.material.color.set(helmets[n - 1].color)
+    if (helmet) helmet.visible = !!n
+  }
   const limbs = []
-  const palm = new T.MeshLambertMaterial({ color: 0xc88a67 })
+  const palm = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xc88a67 })
   // The same hand holds things and hangs empty, whatever its shape at the moment.
   function skinned(part) {
     part.traverse(o => {
@@ -794,7 +809,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       previous = null
       return
     }
-    palm.color.setHex(view.dress(slot))
+    palm.color.setHex(view.dress(slot, p.helmet))
     for (let i = downy.length - 1; i >= 0; i--) {
       if ((downy[i].left -= dt) > 0) continue
       downy[i].model.removeFromParent()
@@ -827,6 +842,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const dx = pos.x - x, dz = pos.z - z
     const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 22)
     daypack.visible = !!p.pack
+    putOn(p.helmet)
     cheer += ((p.up === 'clink' ? 1 : 0) + .7 * (p.food ? strike : 0) - cheer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 11))
     cloth[0].box[4] = p.pack ? .3 : .155
     const kneels = !!cat && !p.swimming && !p.climbing && !p.jumping && p.seatYaw == null

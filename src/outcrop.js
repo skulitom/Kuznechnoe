@@ -44,6 +44,7 @@ function outcropMaterial(season, assets) {
       }
       // The south shore of Okunovka: long cracks along the ledges of shoreRockPlan.js, pinker
       // stone, and a dark stain where the waves reach.
+      float shoreline=99.;
       float lake=step(-846.,rockP.x)*step(rockP.x,-732.)*step(-1304.,rockP.z)*step(rockP.z,-1254.);
       if(lake>0.){
         float p=.0508*rockP.x+.9987*rockP.z, q=.0508*rockP.z-.9987*rockP.x;
@@ -52,7 +53,7 @@ function outcropMaterial(season, assets) {
         vec2 wide=max(vec2(.02),fwidth(vec2(p,q))*.8);
         vec2 line=(1.-smoothstep(wide*.4,wide*1.6+.035*fine,seam))*min(vec2(1.),.034/wide);
         stone*=vec3(1.13,1.02,.96)*(1.-.6*max(line.x,.75*line.y));
-        stone*=1.-.46*(1.-season.z)*(1.-smoothstep(.04,.4,rockP.y-43.49+.3*(wander-.3)));
+        shoreline=rockP.y-43.49;
       }
       // The ice left the tops bare and pale. Sheltered sides carry thick cushions,
       // dry and mustard-coloured in the sun, with needles caught at their edges.
@@ -69,6 +70,7 @@ function outcropMaterial(season, assets) {
       cushion=mix(cushion,vec3(.19,.116,.068)*(.5+1.7*fine),litter*.55);
       stone=mix(stone,cushion,moss);
       stone*=.76+.24*smoothstep(-.02,.2,rockLay.x+.2*(wander-.3));
+      if(shoreline<2.) stone=slimed(stone,shoreline,wander,fine,season.z);
       // Snow blankets the moss too. On steep faces it collects on
       // broken edges and in pockets, with wet seams visible underneath.
       if(season.z>0.){

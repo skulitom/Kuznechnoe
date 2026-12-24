@@ -1,19 +1,23 @@
 import { cookTime, dishOf, recipes, takes } from './cookPlan.js'
 import { count, food, left, roomFor } from './foodPlan.js'
 import { flatDepth, flatStep, furniture } from './flatPlan.js'
-import { flatRoom, halfWidth, stairPoint } from './stairPlan.js'
+import { flatRoom, halfWidth, rise, stairBay, stairPoint } from './stairPlan.js'
+import { tableTop } from './teaPlan.js'
 
 // The cooker and the electric kettle in the kitchen of the flat, by its own
 // measurements and on the ground plan of the town.
 const [l, front, r, back] = furniture.oven
 export const stove = [(l + r) / 2, (front + back) / 2 - .003], jug = [.4, -3.95]
 const place = ([x, d]) => { const [a, b] = stairPoint(halfWidth + x, -flatDepth - d); return { x: a, z: b } }
+// All winter a big bowl of Olivier salad stands at the near end of the table, as for the New Year.
+export const feast = { dish: 'home-olivier', season: 3, at: [2.52, -4.262] }
+const bowl = { ...place(feast.at), y: stairBay.sill + flatStep * rise + tableTop + .06 }
 const spots = { pot: place(stove), pan: place(stove), kettle: place(jug) }
 const beat = 1.9
 
 // Standing at the cooker, whatever is in the hand goes in the pot, or else the
 // last thing bought that can be cooked. `s.pot` stays where it was left.
-export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true }) {
+export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, offBy = () => Infinity }) {
   let cooked = 0
   s.pot = null
 
@@ -25,7 +29,13 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true }) 
     })
   }
   const larder = () => dishOf(s.food) ? s.food : bag.foods().findLast(dishOf)
-  function target() {
+  // Standing, you have to look at the bowl. On the couch it is within reach.
+  function helping() {
+    if (s.season !== feast.season || s.mode !== 'walk' || s.wave || s.binoculars || s.stairStep !== flatStep || s.food === feast.dish) return
+    if (Math.hypot(bowl.x - s.x, bowl.z - s.z) < 1.6 && offBy(bowl) < .24) return { dish: feast.dish, ready: true, bowl: true }
+  }
+  const target = () => helping() ?? (s.seat ? undefined : cooker())
+  function cooker() {
     if (!near()) return
     if (s.pot) return s.pot.ready ? { dish: s.pot.dish, ready: true } : undefined
     if (s.food === 'thermos') return s.foodLeft < food('thermos').portions ? { flask: true, dish: 'thermos' } : undefined
@@ -35,7 +45,7 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true }) 
   function use() {
     const found = target()
     if (!found) return
-    const { dish, from, ready, flask } = found
+    const { dish, from, ready, flask, bowl: shared } = found
     if (flask) {
       bag.buyFood('thermos', food('thermos').portions - s.foodLeft)
       s.foodLeft = food('thermos').portions
@@ -45,7 +55,8 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true }) 
     if (ready) {
       if (bag.foods().reduce((n, id) => n + count(id, bag.portions(id)), 0) >= roomFor || !fits(dish)) return 'full'
       bag.buyFood(dish)
-      s.pot = null
+      if (shared) sound('clink', bowl)
+      else s.pot = null
       hold(dish)
       return { taken: dish }
     }

@@ -56,14 +56,26 @@ export function waterField(lakes) {
     }
     return null
   }
+  // The nearest shoreline within a few metres, from the land or from the water.
+  function shore(x, z) {
+    let best = shallows * shallows, near = null
+    for (const [[level], edges] of rows.get(band(z)) ?? []) for (const e of edges) {
+      const u = x - e.x, v = z - e.z
+      // Most of a row lies far off to the side.
+      if (Math.abs(u) > Math.abs(e.dx) + shallows) continue
+      const t = Math.max(0, Math.min(1, (u * e.dx + v * e.dz) * e.inv)), d = (u - e.dx * t) ** 2 + (v - e.dz * t) ** 2
+      if (d < best) [best, near] = [d, level]
+    }
+    return near === null ? null : { away: sample(x, z) ? 0 : Math.sqrt(best), level: near }
+  }
   // Support height, movement and the camera often query the same spot.
   let lastX, lastZ, last
-  return (x, z) => {
+  return Object.assign((x, z) => {
     if (x !== lastX || z !== lastZ) {
       lastX = x
       lastZ = z
       last = sample(x, z)
     }
     return last
-  }
+  }, { shore })
 }

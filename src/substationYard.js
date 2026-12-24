@@ -47,6 +47,10 @@ function lawn({ scene, H, Batch, assets, season, surface }, boundary) {
     line(footpath, 2.24, '#91795194')
     line(footpath, 1.72, '#a69985')
     line(footpath, 1.15, '#b6a68b')
+    // A narrower one goes on to the steps of the control house.
+    const doorway = [[490.3, -104.6], [488.4, -101.1], [485, -100.5], [463, -100.3], [462.5, -101.2]]
+    line(doorway, 1.5, '#91795180')
+    line(doorway, 1.02, '#a69985')
     // Let the lightly used spur disappear into the grass at its far end.
     wash(473, -36, 5.7, 11, '#778b52')
     wash(495, -103, 8, 6, '#b69f7477')

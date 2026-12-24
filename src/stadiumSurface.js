@@ -217,6 +217,7 @@ export function sportsSurface({ Batch, scene, surface, season, assets }) {
     )
   })
   const mesh = deck.finish(scene, tex)
+  mesh.userData.ground = true
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.timeOfYear = season
     shader.uniforms.fibres = { value: assets.grass_ground }

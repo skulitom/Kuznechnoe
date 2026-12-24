@@ -13,6 +13,7 @@ import { catPaths } from '../src/catPaths.js'
 import { besideWays } from '../src/birdPlan.js'
 import { flocks } from '../src/birds.js'
 import { fishIds, rodId } from '../src/fishPlan.js'
+import { groundSheets } from '../src/surfaces.js'
 import { catModel, strideLength, trotLength, washing } from '../src/catModel.js'
 import { acts, angling, comfort, doze, fright, keen, lie, natures, offered, pastime, sit, springs, stalk, wash, welcome } from '../src/catNature.js'
 import { cries, cryHeard, cryKinds, cryRange, crySound, cryTakes, cryWave, mouthAt } from '../src/catVoice.js'
@@ -418,7 +419,7 @@ function yard(name, seed, more) {
   const open = (x, z) => { const at = met.player.start(x, z, 0); return !at.error && !at.offset }
   life.explore({ open, level: met.player.surface })
   met.pets.explore({ prey: life.prey })
-  const fly = () => life.step(met.s, tick, [], 0, met.pets.prowling)
+  const fly = () => { life.step(met.s, tick, [], 0, met.pets.prowling) }
   return { ...met, life, fly }
 }
 
@@ -571,4 +572,95 @@ test('friends see a cat creep, and a pose that their page does not know is a cat
   pets.step(s, tick, [], false)
   assert.equal(cat().doing, 'sit')
   assert.ok(springs > 1)
+})
+
+test('paws find the paving that is drawn above the soil', () => {
+  const scene = new T.Scene(), sheet = (y, size, data, own = {}) => {
+    const m = new T.Mesh(new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2).translate(0, y, 0), new T.MeshLambertMaterial())
+    Object.assign(m.material.userData, data)
+    Object.assign(m.userData, own)
+    scene.add(m)
+  }
+  sheet(2, 60, { terrain: true })
+  sheet(2.08, 10, { pavement: true })
+  sheet(2.044, 4, {}, { ground: true })
+  // A bench is no ground.
+  sheet(2.4, 2, {})
+  let clock = 0
+  const at = groundSheets(scene, () => clock)
+  // Measured bit by bit: nothing is known at first, and never twice in one frame.
+  let asked = 0
+  while (at(3, 2, 3) === undefined && asked++ < 99) clock += 16
+  assert.ok(asked < 99)
+  assert.ok(Math.abs(at(3, 2, 3) - 2.08) < 1e-6)
+  assert.ok(Math.abs(at(20, 2, 3) - 2) < 1e-6)
+  assert.ok(Math.abs(at(.5, 2, .5) - 2.08) < 1e-6)
+  // On a step above it the paws stay on the step.
+  assert.equal(at(4, 2.3, 4), 2.3)
+  // The pitch is ground as well.
+  const field = new T.Scene()
+  const turf = new T.Mesh(new T.PlaneGeometry(9, 9).rotateX(-Math.PI / 2).translate(0, .044, 0), new T.MeshLambertMaterial())
+  turf.userData.ground = true
+  field.add(turf)
+  const pitch = groundSheets(field, () => clock += 16)
+  while (pitch(1, 0, 1) === undefined);
+  assert.ok(Math.abs(pitch(1, 0, 1) - .044) < 1e-6)
+})
+
+test('a cat off its street stands on what is drawn there, as soon as that is known', () => {
+  let known = false
+  const { pets, s, cat, comes, run, player } = meet('Marusya', 3, 2.5, { seed: 3 })
+  pets.explore({ drawn: (x, y) => known ? y + .044 : undefined })
+  assert.ok(comes())
+  run(6)
+  const low = cat().y - player.surface(cat().x, cat().z)
+  known = true
+  run(1.5)
+  const high = cat().y - player.surface(cat().x, cat().z)
+  assert.ok(Math.abs(high - .044) < .004, `${low.toFixed(3)} then ${high.toFixed(3)}`)
+})
+
+test('small birds stand on the paving too', () => {
+  const s = { mode: 'walk', season: 1, weather: 'clear', timeOfDay: 'daytime', x: 40, z: 0, yaw: 0, crouch: 0 }
+  const life = flocks({ beside: [{ kinds: ['sparrow'], x: 0, z: 0, sides: [[0, 0]], id: 'c0.0', seed: .4, count: 3 }], where: () => 'yard', water: () => null, ground: () => 0, random: dice(4) })
+  life.explore({ open: () => true, level: () => 1, drawn: (x, y) => y + .08 })
+  for (let i = 0; i < 300; i++) {
+    life.step(s, tick, [], 0)
+    for (const b of life.list) if (b.mode === 'stand') assert.ok(b.y >= 1.08 - 1e-9 && b.y < 1.2, String(b.y))
+  }
+  assert.ok(life.list.length >= 3)
+})
+
+test('when the weather or the hour drives the birds away, the cat gives up at once', () => {
+  for (const [name, seed, change] of [['Marusya', 1, { timeOfDay: 'night' }], ['Persik', 2, { weather: 'rain' }]]) {
+    const { s, pets, cat, run, life, fly } = yard(name, seed)
+    let bird
+    pets.explore({ prey: (x, z, reach) => bird = life.prey(x, z, reach) })
+    assert.ok(run(480, () => { fly(); return cat().doing !== 'stalk' }), 'it sets off')
+    assert.ok(bird && !bird.gone)
+    Object.assign(s, change)
+    fly()
+    assert.ok(bird.gone)
+    run(.2, fly)
+    assert.equal(cat().doing, 'sit', name)
+  }
+})
+
+test('a bird behind a wall is watched, not run after', () => {
+  const { s, pets, cat, run, player } = meet('Marusya', 18, 14, { seed: 5 })
+  let wall = false
+  const bird = { y: 0, yaw: 0, mode: 'stand', kind: 'sparrow' }
+  pets.explore({
+    open: (x, z) => { const at = player.start(x, z, 0); return !at.error && !at.offset && !(wall && Math.hypot(x - bird.x, z - bird.z) < .8) },
+    prey: (x, z) => Object.assign(bird, { x: x + 5, z: z + 1 }),
+  })
+  assert.ok(run(120, () => cat().doing !== 'stalk'), 'it sets off')
+  wall = true
+  const at = { ...bird }
+  pets.explore({ prey: null })
+  assert.ok(run(3, () => cat().doing === 'stalk'))
+  run(2.2)
+  const c = cat(), turn = Math.atan2(at.x - c.x, at.z - c.z) - c.heading
+  assert.equal(c.doing, 'sit')
+  assert.ok(Math.cos(turn) > .8, Math.cos(turn).toFixed(2))
 })

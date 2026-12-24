@@ -41,6 +41,7 @@ import { towerBoards, towerBricks } from './towerPaint.js'
 import { tsentralnayaPaint } from './tsentralnaya.js'
 import { umkaFloor } from './umkaPrint.js'
 import { coatPaint } from './villageHouses.js'
+import { powerPrint, powerSigns } from './powerPrint.js'
 import { frontPrint, volcanoPrint } from './volcanoPrint.js'
 import { yardPlaster } from './yardPlaster.js'
 import { yardShadows } from './yardShadows.js'
@@ -52,7 +53,7 @@ export const painters = {
   flatPaint, floorShade, frontPrint, gastronomPrint, granite, graniteBlocks, grocerFloorPrint, grocerPrint, groceryPrint, hallFloor,
   hallNotices, hospitalArt, hospitalBricks, hospitalRoof, houseFronts, iceTexture, krasnoeFloor, krasnoePrint,
   krasnoeSigns, lampConcrete, leafMat, marketSigns, marksPaint, milkaFloor, milkaPrint, mosaicPaint, panesPaint,
-  pharmacyPrint, pineRoadPaint, planterPaint, plinthPaint, porchPaint, postFront, printStock, redBrick, renderFinish,
+  pharmacyPrint, pineRoadPaint, planterPaint, plinthPaint, porchPaint, postFront, powerPrint, powerSigns, printStock, redBrick, renderFinish,
   restHouseArt, restHouseRoof, rinkBoards, sandMap, shopGlass, shopPrint, silicateBricks, slateTile, snowTracks,
   southRoadPaint, stairPaint, stationArt, stationBricks, stationConcrete, steelSheets, stopArtwork,
   sweetShopPrint, sweetShopSigns, tapePaint, terrazzo, textiles, tiledFloor, towerBoards, towerBricks, towerWall,

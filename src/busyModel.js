@@ -112,7 +112,7 @@ function printed() {
 // Six folds across and one along. `open` goes from a folded strip to a spread sheet.
 export function paperMap() {
   const folds = 6, sheet = new T.PlaneGeometry(1, 1, folds * 2, 4), p = sheet.attributes.position, flat = p.array.slice()
-  const front = new T.Mesh(sheet, new T.MeshLambertMaterial({ map: printed() })), rear = new T.Mesh(sheet, new T.MeshLambertMaterial({ map: outside(), side: T.BackSide, emissive: 0x24221d })), map = new T.Group()
+  const front = new T.Mesh(sheet, new T.MeshLambertMaterial({ userData: { held: true }, map: printed() })), rear = new T.Mesh(sheet, new T.MeshLambertMaterial({ userData: { held: true }, map: outside(), side: T.BackSide, emissive: 0x24221d })), map = new T.Group()
   map.add(front, rear)
   let shown
   map.userData.open = (open, stir = 0) => {
@@ -153,7 +153,7 @@ export function phoneHand() {
     ...[0, 1, 2, 3, 4, 5].map(i => [new T.PlaneGeometry(.0165, .0165).translate(-.021 + .021 * (i % 3), -.005 - .024 * Math.floor(i / 3), .0051), [0xe0a24a, 0x5f9b63, 0xc86a5c, 0x5d7fb5, 0x8f76a8, 0x5aa6a0][i]]),
   ])
   const phone = new T.Group()
-  phone.add(new T.Mesh(phoneShape, new T.MeshLambertMaterial({ vertexColors: true })), new T.Mesh(screenShape, new T.MeshBasicMaterial({ vertexColors: true })))
+  phone.add(new T.Mesh(phoneShape, new T.MeshLambertMaterial({ userData: { held: true }, vertexColors: true })), new T.Mesh(screenShape, new T.MeshBasicMaterial({ vertexColors: true })))
   const hand = carryHand('edge', phone, 'of phone')
   hand.userData.wrist = new T.Vector3(.055, -.07, .03)
   return hand
@@ -187,7 +187,7 @@ export function openBag() {
     bagShape.setIndex(index)
     bagShape.computeVertexNormals()
   }
-  return new T.Mesh(bagShape, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
+  return new T.Mesh(bagShape, new T.MeshLambertMaterial({ userData: { held: true }, vertexColors: true, side: T.DoubleSide }))
 }
 
 // A flashlight in the fist, thumb ahead. Its lens glows while it is on.
@@ -197,7 +197,7 @@ export function torchHand() {
     const tube = (r, top, h, y) => new T.CylinderGeometry(top, r, h, 14).translate(0, y, 0)
     torchShape = painted([[tube(.0155, .0155, .125, -.012), 0x2a3036], [tube(.016, .025, .024, .062), 0x2a3036], [tube(.0255, .0255, .016, .082), 0x39424a], [tube(.017, .017, .006, .03), 0xc9a24a]])
   }
-  const model = new T.Mesh(torchShape, new T.MeshLambertMaterial({ vertexColors: true })), lens = new T.Mesh(new T.CircleGeometry(.022, 18).rotateX(-Math.PI / 2).translate(0, .0905, 0), new T.MeshBasicMaterial({ color: 0xfff0c4 })), torch = new T.Group()
+  const model = new T.Mesh(torchShape, new T.MeshLambertMaterial({ userData: { held: true }, vertexColors: true })), lens = new T.Mesh(new T.CircleGeometry(.022, 18).rotateX(-Math.PI / 2).translate(0, .0905, 0), new T.MeshBasicMaterial({ color: 0xfff0c4 })), torch = new T.Group()
   torch.add(model, lens)
   const hand = carryHand('handle', torch, 'of torch')
   hand.userData.wrist = new T.Vector3(.039, -.04, .055)

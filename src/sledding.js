@@ -1,3 +1,4 @@
+import { softGround } from './footing.js'
 import { ahead, behind, behindBack, chase, discEye, discId, isSled, ride, shoveOf, sledAt, sledEye, sledId, speedOf, tow, trackLog, trail, tumbles, over, whip, wrap } from './sledPlan.js'
 
 // Sledding. One press sits down on the sled or the disc in hand, or jumps on
@@ -7,7 +8,6 @@ import { ahead, behind, behindBack, chase, discEye, discId, isSled, ride, shoveO
 // on discs they hold on to each other in a train. A sled comes back up on its
 // rope, with somebody on it if they like.
 const { hypot, sin, cos, atan, abs, max, min } = Math
-const soft = new Set(['grass', 'leaves', 'litter', 'earth', 'bog', 'sand'])
 
 export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoors = () => false, underfoot = () => 'grass', sound = () => {}, puff = () => {}, splash = () => {}, reduced = false }) {
   // `r` is your own ride, and `lead` the friend whose sled you are on or whom
@@ -26,7 +26,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     if (indoors(x, z)) return kind = 'hard'
     if (player.onRoof) return kind = winter() ? 'snow' : 'hard'
     const what = underfoot(x, z)
-    return kind = soft.has(what) ? winter() ? 'snow' : 'grass' : winter() ? 'road' : 'hard'
+    return kind = softGround(what, s.season) ? winter() ? 'snow' : 'grass' : winter() ? 'road' : 'hard'
   }
   const land = {
     ...player.sled, on: groundAt,

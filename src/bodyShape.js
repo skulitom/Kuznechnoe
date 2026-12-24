@@ -148,23 +148,23 @@ export function bodyShape(slot = 0, { own = false, hatless = false, coat } = {})
   // The coat hangs from the shoulders. Its skirt goes with the legs, so that it lies in the
   // lap of somebody who sits.
   const drapes = (x, y, z) => {
-    const up = ramp(y - hipHeight, -.05, .11), low = ramp(hipHeight - y, -.05, .11) * (.2 + .62 * ramp(-z, -.02, .12)), right = ramp(x, -.1, .1)
+    const up = ramp(y - hipHeight, -.05, .11), low = ramp(hipHeight - y, -.07, .1) * (.22 + .62 * max(ramp(-z, -.03, .1), ramp(abs(x), .1, .19))), right = ramp(x, -.15, .15)
     return [['chest', up * (1 - low)], ['hips', (1 - up) * (1 - low)], ['legL', low * (1 - right)], ['legR', low * right]]
   }
   const raise = (g, y = hipHeight, x = 0, z = 0) => g.translate(x, y, z)
-  const coatRings = [[-.125, .217, .16], [-.06, .216, .156], [.05, .208, .149], [.2, .2, .144], [.35, .2, .139], [.44, .197, .131], [.5, .18, .117], [.545, .14, .102], [.57, .1, .09]]
+  const coatRings = [[-.105, .219, .163], [-.075, .219, .162], [-.045, .218, .16], [-.015, .216, .157], [.015, .213, .154], [.05, .209, .15], [.1, .206, .147], [.2, .2, .144], [.35, .2, .139], [.44, .197, .131], [.5, .18, .117], [.545, .14, .102], [.57, .1, .09]]
   if (own) into(1)
   add(raise(loft(coatRings, 16)), jacket, drapes)
-  add(raise(loft([[-.142, .213, .157], [-.135, .225, .168], [-.1, .224, .166], [-.092, .214, .157]], 16)), shade, drapes)
+  add(raise(loft([[-.122, .213, .157], [-.115, .228, .172], [-.082, .227, .17], [-.074, .216, .159]], 16)), shade, drapes)
   // The zip lies on the front of the coat and its hem.
-  add(raise(each(new T.BoxGeometry(.02, .63, .02, 1, 10, 1).translate(0, .172, 0), v => {
+  add(raise(each(new T.BoxGeometry(.02, .61, .02, 1, 16, 1).translate(0, .182, 0), v => {
     const i = max(1, coatRings.findIndex(([y]) => y >= v.y)), [low, , a] = coatRings[i - 1], [high, , b] = coatRings[i]
-    v.z -= a + (b - a) * max(0, (v.y - low) / (high - low)) - (v.y < -.09 ? 0 : .006)
+    v.z -= a + (b - a) * max(0, (v.y - low) / (high - low)) - (v.y < -.07 ? -.004 : .006)
   })), dark, drapes)
   if (own) into(2)
   add(raise(loft([[.525, .1, .094], [.54, .134, .12], [.575, .142, .127], [.606, .13, .117], [.614, .112, .1], [.59, .08, .08]], 14, 2.2)), shade, 'chest')
   into(0)
-  add(raise(loft([[-.11, .11, .09], [-.09, .145, .108], [0, .155, .115], [.06, .14, .105]], 12)), navy, 'hips')
+  add(raise(loft([[-.11, .1, .07], [-.09, .13, .082], [0, .145, .09], [.06, .13, .085]], 12)), navy, 'hips')
   for (const [s, side] of sides) {
     const from = (name, g) => {
       const [x, y, z] = restAt[name + s]
@@ -177,7 +177,8 @@ export function bodyShape(slot = 0, { own = false, hatless = false, coat } = {})
     // A mitten of a hand: the palm with its fingers together, and a thumb.
     add(from('hand', lump(.034, .063, .047, 2.3, 10, 8).translate(0, -.029, -.003)), skin, 'hand' + s)
     add(from('hand', lump(.0165, .036, .0175, 2, 8, 6).rotateX(-.55).translate(-side * .012, -.013, -.047)), skin, 'hand' + s)
-    add(from('leg', tube(.093, .084, thigh)), navy, 'leg' + s)
+    // Slimmer where the coat covers them.
+    add(from('leg', loft([[-thigh - .05, .045, .045], [-thigh - .035, .068, .068], [-thigh, .084, .084], [-.17, .091, .092], [-.1, .083, .078], [-.03, .068, .06], [.04, .05, .045]], 14)), navy, 'leg' + s)
     add(from('shin', tube(.084, .073, .3)), navy, 'shin' + s)
     // Boots with a round toe that bends when the heel comes up.
     const bends = (x, y, z) => {

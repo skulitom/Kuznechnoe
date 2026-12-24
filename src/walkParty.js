@@ -1,4 +1,5 @@
 import { bounds } from './walk.js'
+import { readHelmet } from './powerHousePlan.js'
 import { sparkLife } from './snowPlay.js'
 import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
@@ -97,6 +98,7 @@ export function position(s, player) {
     ...(s.offer && { up: s.offer }),
     ...(s.hold && { hold: s.hold }),
     ...(s.flashlight && { torch: true }),
+    ...(s.helmet && { helmet: s.helmet }),
     ...(s.hid && { hid: true }),
     ...(s.petting != null && { pet: s.petting }),
     ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }) }),
@@ -208,6 +210,7 @@ export function readPosition(raw) {
   if (p.up === 'five' || p.up === 'clink') pose.up = p.up
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.torch === true) pose.torch = true
+  if (readHelmet(p.helmet)) pose.helmet = p.helmet
   if (p.hid === true) pose.hid = true
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
@@ -231,7 +234,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'hid', 'busy']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'helmet', 'hid', 'busy']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime || (a.seatYaw == null) !== (b.seatYaw == null)) return true
