@@ -39,6 +39,7 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 | 14 | E does what you are looking at, and the prompt matches | done | By the bench, the campfire, the stone and the car E named what was looked at in all 14 tries within reach. On the published page the same spot offered the whistle, then the seat |
 | 15 | Fish side by side from the shore | done | A friend sees the rod swing, the line, the float, the bend and the fish in the hand, and hears the reel. A computer and a phone each caught a fish while the other watched every step (`tools/test_together.py --fishing`) |
 | 16 | Ride down a hill together | done | A phone jumped on behind a computer's sled and braked it to a stop. Then the computer held on to the phone's slider, rode down in a train and let go (`tools/test_together.py --sledding`). Three in a train, a push from behind and pulling a friend uphill were each played with real browsers, and both agreed on where the sled was to about 0.1 m |
+| 17 | Friends are easy to recognise, and one glance says what they are doing | done | Each has a colour and a hat of their own. Whoever opens the map, the phone or the bag holds one and looks at it, a hand goes out to doors and things, and somebody in another tab closes their eyes. Faces smile, chew, strain and startle. Seen in the real game by a second and a third player |
 
 ## Found by playing
 
@@ -49,3 +50,4 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 | C | A log carried head first did not go on the fire, though its end was already there | done | The label changes 1.3 m from the fire, and the log lay on it for all three friends on the published page |
 | D | Close to a friend on a bench, E offered a high five, or gave away the food in your hand, and never the seat | done | A computer and a phone sat down side by side and ate there. A raised hand is still answered first, and handing over and clinking work from the seat |
 | E | On a short bench two friends sit half a metre apart, and neither could see the other | done | Each sees the other's face, and a clink from the bench reaches both |
+| F | A third player saw empty hands, because the host passed on things that nobody could read | done | `tools/test_figures.mjs` sends every item through the host and on to another friend |
