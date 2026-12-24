@@ -965,7 +965,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       continue
     }
     if (dirt && w === 3 && line[0][0] === -294.5 && line[0][1] === -356.2) {
-      strip(turnoff, line, 3.58, 0.06, 0xaaa6a3, 4.9)
+      // The first metres lie under the forecourt of No. 5.
+      strip(turnoff, [mix(line[0], line[1], .7), ...line.slice(1)], 3.58, 0.06, 0xaaa6a3, 4.9)
       continue
     }
     if (dirt && w === 3 && Math.hypot(line[0][0] - 580.1, line[0][1] + 118.6) < 0.4) {
