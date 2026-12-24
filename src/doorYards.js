@@ -144,9 +144,15 @@ function yard({ name, id, hand, angle, roads, at }) {
   const rows = reach - close > 2.4
     ? [[.12 - lane, right + .15, .3], [centre - side, centre + side, 1.4], [centre - side, centre + side, reach - close - .8], [centre - 1.5, centre + 1.5, reach - close]]
     : [[.12 - lane, right + .15, .3], [-lane, right + .25, reach - close]]
+  // Where the drive passes at a slant, one corner has further to go.
+  const meet = a => {
+    let w = reach
+    while (drive && w < reach + 2 && !roads.blocked(...at(a, w), null, 0)) w += .1
+    return w < reach + 2 ? w : reach
+  }
   const paths = rows.slice(1).map(([a, b, far], i) => {
-    const [c, d, near] = rows[i]
-    return [at(c, close + near), at(a, close + far), at(b, close + far), at(d, close + (i ? near : .1))]
+    const [c, d, near] = rows[i], end = u => i + 2 < rows.length ? close + far : meet(u)
+    return [at(c, close + near), at(a, end(a)), at(b, end(b)), at(d, close + (i ? near : .1))]
   })
   const walks = [[[at(middle, .4), at(middle, close)], right - left], [[at(outer, start), at(outer, far)], .84]]
   let line = [at(centre, close), at(centre, reach - .3)]
