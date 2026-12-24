@@ -246,7 +246,7 @@ function greenhouse([p, arch], { H, frame, rod, glass: panes, solid, wood }) {
   const { x, z, w, d, a } = p,
     l = w / 2,
     r = d / 2
-  const { local, box } = frame(x, H(x, z), z, a)
+  const { local, box, on, laid } = frame(x, H(x, z), z, a)
   const n = arch ? 10 : 2,
     count = Math.ceil(d / 0.81)
   const edge = arch ? 0.59 : 1.36
@@ -267,24 +267,24 @@ function greenhouse([p, arch], { H, frame, rod, glass: panes, solid, wood }) {
       if (j === 0 || j === count) glass.face([p, q, local(0, edge, v)], color, null, [0, 1, 2])
     }
     for (const u of [-l, l]) {
-      rod(local(u, -0.27, v), local(u, edge, v), 0.024, steel)
+      rod(on(u, -0.27, v), local(u, edge, v), 0.024, steel)
       if (j === count) continue
-      glass.face([local(u, 0, v), local(u, edge, v), local(u, edge, b), local(u, 0, b)], color)
+      glass.face([local(u, 0.17, v), local(u, edge, v), local(u, edge, b), local(u, 0.17, b)], color)
     }
   }
   for (const t of [0, n / 2, n]) rod(section(t, -r), section(t, r), 0.027, steel)
   for (const v of [-r, r]) {
-    glass.face([local(-l, 0, v), local(-l, edge, v), local(l, edge, v), local(l, 0, v)], color)
-    for (const k of [-1, 1]) box(k * 0.414, 0.78, v, 0.047, 1.56, 0.051, steel)
+    glass.face([on(-l, -0.05, v), local(-l, edge, v), local(l, edge, v), on(l, -0.05, v)], color)
+    for (const k of [-1, 1]) rod(on(k * 0.414, -0.1, v), local(k * 0.414, 1.56, v), 0.025, steel)
     box(0, 1.55, v, 0.865, 0.045, 0.048, steel)
   }
   for (const u of [-l, l]) {
     wood.face(
-      [local(u, -0.62, -r), local(u, 0.17, -r), local(u, 0.17, r), local(u, -0.62, r)],
+      [on(u, -0.1, -r), local(u, 0.17, -r), local(u, 0.17, r), on(u, -0.1, r)],
       0x675343,
       [0, 0, 0.34, 0, 0.34, 2, 0, 2],
     )
-    box(0.6 * u, 0.22, 0, w * 0.287, 0.39, d, 0x57432c)
+    laid(0.6 * u, 0.13, 0, w * 0.287, 0.39, d - 0.06, 0x57432c)
   }
 }
 
