@@ -1013,6 +1013,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       release()
       return true
     }
+    // The push that led over the edge would lead straight back up. Only the next one counts.
+    if (back >= -.5 * Math.hypot(right, back)) c.fresh = false
+    else if (c.fresh) right = back = 0
     // Left and right as the climber sees them, also when looking back over a shoulder.
     const along = Math.cos(s.yaw - Math.atan2(c.nx, c.nz))
     if (Math.abs(along) > .2) c.mirror = along < 0 ? -1 : 1
@@ -1099,6 +1102,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.jump = Math.max(0, c.y - supportSurface(c.x, c.z))
     })
     c.bent = bent
+    c.fresh = bent
     tell('grab')
     return true
   }
@@ -1223,8 +1227,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (s.arms > .5) spent = 0
       changed = true
     }
-    // Careful steps on to an edge: turn round and climb down.
-    if (hands && crouch && back < -.5 && !Number.isFinite(roofY) && edgeBelow()?.edge < .5 && climbDown(true)) return true
+    // Careful steps on to an edge, however gently the stick is pushed: turn round and climb down.
+    if (hands && crouch && back < -.5 * Math.hypot(right, back) && !Number.isFinite(roofY) && edgeBelow()?.edge < .5 && climbDown(true)) return true
     const friends = mates = walkers(others)
     const duck = crouch || plunge > 0 || buckled > 0
     if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && settled() &&
