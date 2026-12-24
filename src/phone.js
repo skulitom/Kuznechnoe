@@ -262,7 +262,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     ${list.map(top => {
       const done = bag.signed.has(top.id)
       return `<div class="entry top ${done ? 'earned' : ''}"><i>${icon(done ? NotebookPen : FlagTriangleRight, 20)}</i>
-        <div><b>${text(top.name)}</b><small>${tr('высота ', 'height ')}${metres(level(top.x, top.z))}${done ? tr(' · подпись есть', ' · signed') : ''}${walking ? `<br><span data-top="${top.id}"></span>` : ''}</small></div>
+        <div><b>${text(top.name)}</b><small>${tr('высота ', 'height ')}${metres(level(top.x, top.z))}${done ? tr(' · подпись\u00a0есть', ' · signed') : ''}${walking ? `<br><span data-top="${top.id}"></span>` : ''}</small></div>
         ${walking ? `<button data-way="${top.id}">${icon(Navigation, 15)}${way}</button>` : ''}</div>`
     }).join('')}
     <div class="tip">${icon(NotebookPen, 17)}${tr('На каждой вершине стоит тур, в нём коробка с тетрадью. Распишитесь и положите на место.', 'Every top has a cairn with a tin in it, and a notebook in the tin. Sign it and put it back.')}</div>`

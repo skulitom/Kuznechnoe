@@ -20,7 +20,8 @@ function slab(out, base, { x, y, z, yaw, lean, way, w, h, d, hue }, ground) {
     const X = u * cos(yaw) + v * sin(yaw), Z = v * cos(yaw) - u * sin(yaw)
     // Leaning a little out from the middle, as they lie in a real pile.
     out.position.push(base.x + x + X, ground + y + level * h - across * (X * sin(way) + Z * cos(way)), base.z + z + Z)
-    out.paint.push(255 * hue, 0, 0, 0)
+    // Hardly any light gets in between the courses, so a stone is dark at its lower edge.
+    out.paint.push(255 * hue, level < 0 ? 255 : 0, 0, 0)
   }
   for (let ring = 0; ring < 2; ring++) for (let i = 0; i < corners; i++) {
     const a = first + ring * corners + i, b = first + ring * corners + (i + 1) % corners
@@ -83,7 +84,11 @@ function cairnMaterial(season, assets) {
       // Scratched paint, and rust where it has gone.
       float worn=texture2D(crust,rockP.xy*1.9+rockP.z).g;
       vec3 tin=mix(cairnPaint.rgb,vec3(.16,.075,.035),smoothstep(.46,.6,worn))*(.7+.8*worn);
-      diffuseColor.rgb=mix(stone*(.8+.45*cairnPaint.r),tin,step(.5,cairnPaint.a));`)
+      // Dark gneiss between pale granite, as the stones came to hand. That tells the pile from the
+      // rock it stands on. The snow on them is the same.
+      stone=mix(vec3(1.03,1.,.95)*dot(stone,vec3(.3,.55,.15)),stone,.45+.4*season.z);
+      stone*=mix(.46+1.24*cairnPaint.r,1.,.85*season.z)*(1.-.72*cairnPaint.g*cairnPaint.g);
+      diffuseColor.rgb=mix(stone,tin,step(.5,cairnPaint.a));`)
       .replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
       if(cairnPaint.a<.5)${bumped('flatN')}`)

@@ -388,9 +388,14 @@ test('chalk lies on real holds of six to eight walls, from where hands start up 
 
 test('chalk is drawn close by, and rain and winter take it away', () => {
   const scene = new Set(), show = chalk(scene, rock.faces, {}), [x, y, z] = chalkLines[0].holds[0], shown = () => [...scene].filter(mesh => mesh.visible).length
+  // The programs are made while the town loads, so every mesh is there from the start with all that its shape will have.
+  const meshes = [...scene], later = meshes[0].geometry, made = () => meshes.filter(mesh => mesh.geometry !== later).length
+  assert.equal(meshes.length, chalkLines.length)
   const at = (dx, season, weather) => { show({ x: x + dx, y: y + 1, z }, { season, weather }); return shown() }
-  assert.deepEqual([at(300, 1, 'clear'), scene.size], [0, 0])
-  assert.deepEqual([at(8, 1, 'clear'), scene.size], [1, 1])
+  assert.deepEqual([at(300, 1, 'clear'), made()], [0, 0])
+  assert.deepEqual([at(8, 1, 'clear'), made()], [1, 1])
+  assert.deepEqual(Object.keys(later.attributes), Object.keys(meshes[0].geometry.attributes))
+  const drawn = meshes[0].geometry
   assert.deepEqual([at(8, 1, 'rain'), at(8, 1, 'thunderstorm'), at(8, 3, 'clear'), at(8, 2, 'mist'), at(200, 1, 'clear')], [0, 0, 0, 1, 0])
-  assert.equal(scene.size, 1, 'and made only once')
+  assert.ok(made() === 1 && meshes[0].geometry === drawn, 'and made only once')
 })

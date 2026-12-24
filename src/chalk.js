@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { chalkLines } from './chalkHolds.js'
 import { raining } from './conditions.js'
+import { laterShape } from './warmUp.js'
 
 const { hypot, abs, max, sin } = Math
 // Half a smudge, and how far off it can still be made out, in metres.
@@ -66,25 +67,25 @@ function chalkMaterial(assets) {
 
 // Chalk on the good holds of a few walls: the sign that people climb here, and where to start. The lines
 // were climbed once by the climber of the game, see tools/chalk.mjs. Rain washes them off, and nobody
-// climbs in winter. Every wall is one small mesh, made when somebody first comes near.
+// climbs in winter. Every wall is one small mesh, and its shape is made when somebody first comes near.
 export function chalk(scene, faces, assets) {
+  // The meshes are there from the start. So their program is made while the town loads, and the hour, the
+  // torch and the mist reach the chalk as they reach the rock under it.
+  const material = chalkMaterial(assets), later = laterShape()
+  for (const [name, size] of [['normal', 3], ['rubbed', 4]]) later.setAttribute(name, new T.BufferAttribute(new Float32Array(3 * size), size))
   const walls = chalkLines.map(({ holds }) => {
-    const middle = holds.reduce((sum, p) => sum.map((v, i) => v + p[i] / holds.length), [0, 0, 0])
-    return { holds, middle, reach: far + max(...holds.map(p => hypot(...p.map((v, i) => v - middle[i])))) }
+    const mesh = new T.Mesh(later, material), middle = holds.reduce((sum, p) => sum.map((v, i) => v + p[i] / holds.length), [0, 0, 0])
+    mesh.name = 'chalk'
+    mesh.receiveShadow = true
+    mesh.matrixAutoUpdate = mesh.visible = false
+    scene.add(mesh)
+    return { mesh, holds, middle, reach: far + max(...holds.map(p => hypot(...p.map((v, i) => v - middle[i])))) }
   })
-  let material
   return (eye, state) => {
     const dry = state.season !== 3 && !raining(state.weather)
-    for (const wall of walls) {
-      const near = dry && hypot(eye.x - wall.middle[0], eye.y - wall.middle[1], eye.z - wall.middle[2]) < wall.reach
-      if (near && !wall.mesh) {
-        wall.mesh = new T.Mesh(smudges(wall.holds, faces), material ??= chalkMaterial(assets))
-        wall.mesh.name = 'chalk'
-        wall.mesh.receiveShadow = true
-        wall.mesh.matrixAutoUpdate = false
-        scene.add(wall.mesh)
-      }
-      if (wall.mesh) wall.mesh.visible = near
+    for (const { mesh, holds, middle: [x, y, z], reach } of walls) {
+      mesh.visible = dry && hypot(eye.x - x, eye.y - y, eye.z - z) < reach
+      if (mesh.visible && mesh.geometry === later) mesh.geometry = smudges(holds, faces)
     }
   }
 }
