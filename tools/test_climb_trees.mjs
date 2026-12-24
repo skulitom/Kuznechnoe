@@ -8,6 +8,7 @@ import { drawnKinds, shapeOf } from '../src/treeKinds.js'
 import { climbTrees, closer, swayed } from '../src/climbTrees.js'
 import { climbable } from '../src/climbable.js'
 import { everywhere, sampler } from '../src/landscape.js'
+import { noRoom } from '../src/treeRoom.js'
 import { walker } from '../src/walk.js'
 
 const paint = new Proxy({}, { get: (_, k) => /Gradient$|Pattern$/.test(k) ? () => ({ addColorStop() {} }) : /ImageData$/.test(k) ? (a, b, w = a, h = b) => ({ data: new Uint8ClampedArray(4 * w * h), width: w, height: h }) : () => {}, set: () => true })
@@ -161,11 +162,12 @@ test('anybody can jump at a trunk, climb into the crown, go round the stem and c
 test('a phone grows the same forest as a computer, only with fewer low trees', async () => {
   const read = name => { const b = readFileSync(new URL('../public/geo/' + name, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
   const H = sampler(new Int16Array(read('height.bin'))), trees = new Uint16Array(read('trees.bin')), quiet = new Proxy({}, { get: () => () => {} })
+  const roads = { blocked: () => false }, crowded = noRoom(roads, H, () => false)
   // Every page draws its random numbers from the start, so each gets the module for itself.
   const woods = async small => {
     const { forest } = await import('../src/landscape.js?small=' + small)
     const scene = new T.Scene(), plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [], posts: [] }
-    const { stand: [base, count, share], climbs } = forest(scene, trees, H, { value: new T.Vector3() }, small, false, { blocked: () => false }, plants, { value: 0 }, () => false, H, () => false, quiet, { value: 0 })
+    const { stand: [base, count, share], climbs } = forest(scene, trees, crowded, H, { value: new T.Vector3() }, small, false, roads, plants, { value: 0 }, () => false, H, () => false, quiet, { value: 0 })
     const rows = new Map(), shapes = new Map()
     for (let i = 0; i < base.length / 4; i++) rows.set(base[4 * i] + ' ' + base[4 * i + 2], base.slice(4 * i, 4 * i + 4).join(' '))
     // The pictures of far trees hold every tree with its kind.
