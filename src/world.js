@@ -110,7 +110,7 @@ import { glowworms as shiningWorms } from './glowworms.js'
 import { glowwormView } from './glowwormView.js'
 import { crickets as chirpers } from './crickets.js'
 import { cricketView } from './cricketView.js'
-import { cranePair, gulls, swifts, underRoof, waterFlocks } from './birdPlan.js'
+import { besideWays, cranePair, gulls, swifts, underRoof, waterFlocks } from './birdPlan.js'
 import { flocks } from './birds.js'
 import { birdView } from './birdView.js'
 import { onBackyard } from './backyardPlan.js'
@@ -137,7 +137,8 @@ import * as T from 'three'
 import { waveView } from './wave.js'
 import { graspView, gripView } from './gripView.js'
 import { gritTexture } from './grit.js'
-import { neighbourhoodCats } from './cats.js'
+import { cats as catHomes, neighbourhoodCats } from './cats.js'
+import { catPaths } from './catPaths.js'
 import { solidHouses } from './solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
 import { orderDrawing } from './drawOrder.js'
@@ -685,6 +686,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const middle = ring => [0, 1].map(k => ring.reduce((sum, p) => sum + p[k], 0) / ring.length)
   const birds = flocks({
     ponds: waterFlocks(data.lakes, lakeAt), soaring: gulls(data.lakes), roofs: swifts(data.buildings.filter(b => b[2] === 'apartments').map(b => middle(b[1]))),
+    beside: besideWays(new Set([...catPaths(catHomes).values()].flat())),
     cranes: cranePair((x, z) => landKind(x, z) === 8 && nearHouse(x, z) > 45 && !lakeAt(x, z) ? fieldGround.lush(x, z) : 0),
     where: birdGround, water: lakeAt, ground: floor, clear: betweenHouses(data.buildings), reduced,
     crown(x, z, r) {

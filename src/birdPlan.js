@@ -51,6 +51,23 @@ const crumbly = new Set(['borodinsky', 'darnitsky', 'nareznoy', 'kirpich', 'fire
 export const crumbs = food => crumbly.has(food)
 export const crumbIds = [...crumbly]
 export const beggars = new Set(['drake', 'duck', 'duckling', 'pigeon', 'sparrow'])
+// What a cat would like to catch. Crows and magpies are too much for it.
+export const catches = new Set(['pigeon', 'sparrow', 'tit', 'bullfinch', 'wagtail'])
+// Small birds also feed beside the streets that the cats use, a few steps from the edge. `ways`
+// are the streets, each with its `path` and `length`.
+export function besideWays(ways, every = 42) {
+  const list = []
+  ;[...ways].forEach(({ path, length }, n) => {
+    for (let i = 0; i < Math.floor(length / every) || !i && length > 16; i++) {
+      const u = min(.92, (i + .3 + .4 * hash(n, i, 251)) * every / length), at = path.getPointAt(u), way = path.getTangentAt(u), off = 3.5 + 3.5 * hash(n, i, 253), kind = hash(n, i, 254)
+      if (list.some(o => hypot(o.x - at.x, o.z - at.z) < 20)) continue
+      // On the other side of the street where there is a wall or a pond on this one.
+      const sides = (hash(n, i, 252) < .5 ? [off, -off] : [-off, off]).map(d => [at.x + way.z * d, at.z - way.x * d])
+      list.push({ kinds: kind < .25 ? ['tit', 'sparrow'] : kind < .75 ? ['sparrow'] : ['wagtail', 'sparrow'], x: at.x, z: at.z, sides, id: `c${n}.${i}`, seed: hash(n, i, 255), count: 2 + floor(3 * hash(n, i, 256)) })
+    }
+  })
+  return list
+}
 
 // Flocks on the water, close enough to the bank to be seen from there. `water` gives the
 // level and the depth at a spot, or nothing on land.

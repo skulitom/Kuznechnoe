@@ -2868,7 +2868,7 @@ async function start() {
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
-  world?.cats.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: groundSeen, aloft: () => player.onRoof || player.climbing })
+  world?.cats.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: groundSeen, aloft: () => player.onRoof || player.climbing, prey: world.birds.prey })
   world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
   world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
   petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
@@ -3091,7 +3091,7 @@ async function start() {
     for (const voice of world?.crickets.sounds ?? []) ambience.chirp(voice)
     if (world?.insects.step(s, dt, friends.others, wild) && !world.software && (world.insects.close || time - lastFrame > 28)) dirty = true
     // The clock on the wall is the same for everybody, and so is what passes high above.
-    if (world?.birds.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.birds.close || time - lastFrame > 28)) dirty = true
+    if (world?.birds.step(s, dt, friends.others, Date.now() / 1000, world.cats.prowling) && !world.software && (world.birds.close || time - lastFrame > 28)) dirty = true
     if (world) ambience.birds(world.birds)
     if (world?.animals.step(s, dt, friends.others, Date.now() / 1000, friends.drops) && !world.software && (world.animals.close || time - lastFrame > 28)) dirty = true
     for (const { name, x, z } of world?.animals.sounds ?? []) ambience.forage(name, { x, z }, .5 + .5 * Math.random())
