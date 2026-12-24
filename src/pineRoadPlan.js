@@ -59,7 +59,11 @@ export const alongside = (x, z) => [-0.5635 * (x - bend[0]) - 0.826 * (z - bend[
 export const gabions = [beside(5, -9.4), beside(5, -12.5), beside(46, -12.5), beside(46, -7.2)]
 export const layby = { from: 3.5, to: 46, offset: -7.7, width: 9.4 }
 // The steel rail stands on the lake side of the dip, where the bank is steep.
-export const rail = { from: 812, to: 852, offset: 4.6 }
+export const rail = { from: 812, to: 848, offset: 4.6 }
+export const railPosts = road => {
+  const n = Math.round((rail.to - rail.from) / 3)
+  return Array.from({ length: n + 1 }, (_, i) => road.at(rail.from + (rail.to - rail.from) * i / n, rail.offset))
+}
 
 const { max, min, abs, hypot } = Math
 const rect = (place, pad = 0) => [[-pad, pad], [place.length + pad, pad], [place.length + pad, -place.depth - pad], [-pad, -place.depth - pad]]
@@ -143,13 +147,14 @@ export function growth(data) {
 }
 
 export function pineRoadObstacles(data) {
-  const wall = gabions.slice(1).map(([X, Z], i) => {
-    const [x, z] = gabions[i], run = hypot(X - x, Z - z), a = (X - x) / run * 0.5, b = (Z - z) / run * 0.5
-    return { ring: [[x - b, z + a], [X - b, Z + a], [X + b, Z - a], [x + b, z - a]], height: 1.6 }
+  const road = pineRoad(data.roads)
+  const wall = (line, r, height) => line.slice(1).map(([X, Z], i) => {
+    const [x, z] = line[i], run = hypot(X - x, Z - z), a = (X - x) / run * r, b = (Z - z) / run * r
+    return { ring: [[x - b, z + a], [X - b, Z + a], [X + b, Z - a], [x + b, z - a]], height }
   })
   const trunks = growth(data).trees.filter(([, , h]) => h > 8).map(([x, z, h]) => {
     const r = 0.012 * h + 0.06
     return [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
   })
-  return [...trunks, ...wall, ...wings.map(place => ({ ring: rect(place).map(p => place.at(...p)) }))]
+  return [...trunks, ...wall(gabions, 0.5, 1.6), ...road ? wall(railPosts(road), 0.07, 0.74) : [], ...wings.map(place => ({ ring: rect(place).map(p => place.at(...p)) }))]
 }

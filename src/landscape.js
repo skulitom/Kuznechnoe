@@ -720,8 +720,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
           woods=max(woods,.9*canopy);
           diffuseColor.rgb=max(diffuseColor.rgb,vec3(.03,.026,.014)*canopy*(1.-season.z));
         }
-        woods*=1.-smoothstep(.04,.62,abs(bankWet));
       }
+      woods*=1.-smoothstep(.04,.62,abs(bankWet));
       if(woods>.01 && season.z<.5)diffuseColor.rgb=forestBed(diffuseColor.rgb,town,woods,shade,length(vViewPosition),stand.zw);
       diffuseColor.rgb*=1.-.56*shade*(1.-smoothstep(21.,32.,length(vViewPosition)));
       // Nothing lies loose where grass has grown over it or needles have fallen. Snow fills
@@ -820,8 +820,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
   // map has a meadow. Each corner has four bytes: how thick the wood is, whether it is
   // meadow, how much of the wood is leafy, and how much of it is not spruce. In that way the
   // ground of a tile without any of this, which reads 0, 0, 0 and 1, is that of a pine wood.
-  function shelter(rows, count, share, species, meadow = () => false) {
-    const { thick, leafy, spruce } = groveGround(rows, count, dim, share, species), spread = new Map()
+  function shelter(rows, count, share, species, total, meadow = () => false) {
+    const { thick, leafy, spruce } = groveGround(rows, count, dim, share, species, total), spread = new Map()
     for (const g of laid) {
       const { position } = g.attributes
       if (!spread.has(position)) {
@@ -836,7 +836,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
           near[k + 1] = meadow(x, z) ? 255 : 0
           near[k + 2] = leafy[n]
           near[k + 3] = 255 - spruce[n]
-          used ||= near[k] + near[k + 1] > 0
+          used ||= near[k] + near[k + 1] + near[k + 2] + spruce[n] > 0
         }
         spread.set(position, used && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(near, 4), 4, 0, true))
       }
@@ -1669,7 +1669,7 @@ export function forest(
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
   const prepareSeasons = renderer => { views.take(renderer, true) }
-  return { refreshTrees, shoots: updateDetail, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared.length / 4), geom.attributes.species.array] }
+  return { refreshTrees, shoots: updateDetail, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared.length / 4), geom.attributes.species.array, pos.length / 4] }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

@@ -31,8 +31,8 @@ import { almazObstacles, isAlmazHouse, markHouse } from './almazPlan.js'
 import { backyardObstacles } from './backyardPlan.js'
 import { gardenStreetObstacles, isGardenStreetHouse } from './gardenStreetsPlan.js'
 import { isMiddleHome, middleObstacles } from './tsentralnayaHomesPlan.js'
-import { dormitoryId, ladozhskayaObstacles } from './ladozhskayaPlan.js'
-import { longHouses, southObstacles } from './southRoadPlan.js'
+import { dormitoryId, isLadozhskayaHouse, ladozhskayaObstacles } from './ladozhskayaPlan.js'
+import { isRedrawn, longHouses, southObstacles } from './southRoadPlan.js'
 import { roadsideShop, townObstacles } from './novostroyekRoadPlan.js'
 import { stationRoadsObstacles } from './stationRoadsPlan.js'
 import { lakePlan, lanePlan, plotPlan, roadPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
@@ -225,7 +225,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (id === parishId) for (const polygon of churchBarriers()) index(polygon)
     else if (id === wingId) index({ ring: p, stairWall: true })
     else if (shops.some(shop => shop.id === id)) index({ ring: shops.find(shop => shop.id === id).outline ?? p, shopWall: true })
-    else if (id !== 138473108 && id !== 721857925 && !isShkolnayaHouse(id) && !isAlmazHouse(id) && !isGardenStreetHouse(id) && !isMiddleHome(id) && id !== marketId && id !== shopId && id !== grocerId && id !== kioskId && id !== restHouseId && !cornerShops.has(id)) index({ ring: p, house: true })
+    else if (id !== 138473108 && id !== 721857925 && !isShkolnayaHouse(id) && !isAlmazHouse(id) && !isGardenStreetHouse(id) && !isMiddleHome(id) && !isLadozhskayaHouse(id) && !isRedrawn(id) && id !== marketId && id !== shopId && id !== grocerId && id !== kioskId && id !== restHouseId && !cornerShops.has(id)) index({ ring: p, house: true })
   }
   if (hasStation) {
     for (const ring of shelterObstacles(railStop, stopSign)) index(ring)

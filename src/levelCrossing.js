@@ -75,6 +75,8 @@ export function levelCrossing({
     const p = local(u, 0, w)
     return H(p.x, p.z)
   }
+  // Low things that stop a person. The masts and signs do so already.
+  const stand = (p, high, r) => plants.posts.push(p.x, p.y + high, p.z, r)
   function patch(batch, l, r, a, b, y, tint, fn = H) {
     const coords = [
       [l, a],
@@ -193,6 +195,7 @@ export function levelCrossing({
     const origin = local(u, ground(u, w), w)
     const { box, local: at } = frame(...origin, crossing.angle)
     box(0, 0.61, 0, 0.46, 1.46, 0.53, 0x7d8586)
+    stand(origin, 1.62, 0.3)
     box(0, 1.44, 0, 0.34, 0.35, 0.39, 0x525456)
     for (let i = 0; i < 11; i++) {
       rod(
@@ -216,6 +219,7 @@ export function levelCrossing({
         const w = 4.31 * sign
         const p = local(pos, ground(pos, w), w)
         const post = frame(...p, crossing.angle)
+        stand(p, 0.84, 0.06)
         post.box(0, 0.382, 0, 0.119, 0.917, 0.119, white)
         post.box(0, 0.635, 0, 0.122, 0.144, 0.123, 0x382d28)
       }
@@ -297,6 +301,7 @@ export function levelCrossing({
     for (const x of [-0.66, 0.64]) box(x, 0.75, 4, 0.051, 0.86, 0.051, iron)
     for (const z of [-5.82, -7.05, -8.28]) {
       box(-0.61, 1.01, z, 1.03, 2.23, 0.95, 0x9eaaae)
+      stand(q(-0.61, 0, z), 2.18, 0.65)
       box(-0.61, 0.71, z, 1.06, 0.095, 0.978, 0x9a4a4a)
       box(-0.61, 2.14, z, 1.15, 0.087, 1.08, 0x76838b)
     }
@@ -305,6 +310,7 @@ export function levelCrossing({
     const w = 6.78
     const { box, local: q, lamp } = frame(...local(u, ground(u, w), w), crossing.angle)
     box(0, 0.31, 0, 1.07, 1.26, 0.95, 0xada797)
+    stand(q(0, 0, 0), 0.94, 0.6)
     rod(q(0, 0.75, 0), q(0, 10.45, 0), 0.178, 0x89847b)
     box(0, 1.17, 0, 0.36, 0.088, 0.36, 0xb05349)
     for (const dir of [-1, 1]) lamp([0, 4.57, 0], [0, 5.06, dir * 0.65], 0.56)
@@ -323,6 +329,7 @@ export function levelCrossing({
     for (let j = 0; j < 6; j++) {
       const p = local(u + side * (j * 2), ground(u + side * (j * 2), w), w)
       const post = frame(...p, crossing.angle)
+      stand(p, 0.84, 0.06)
       post.box(0, 0.36, 0, 0.125, 0.96, 0.125, white)
       post.box(0, 0.62, 0, 0.133, 0.15, 0.133, dark)
     }

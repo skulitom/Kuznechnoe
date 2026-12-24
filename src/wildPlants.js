@@ -44,14 +44,14 @@ export function plantShape(kind) {
     positions.push(...p)
     surface.push(u, v, id)
   }
-  // Sweep a strip along the axis, bending leaves down at the tip.
-  function spray(a, b, width, id, roll = 0, arch = 0) {
+  // Sweep a strip along the axis, bending leaves down at the tip. Low leaves do with two `parts`.
+  function spray(a, b, width, id, roll = 0, arch = 0, parts = 3) {
     const axis = b.clone().sub(a).normalize()
     const across = axis.clone().cross(up)
     if (across.lengthSq() < 0.0001) across.set(1, 0, 0)
     across.normalize().applyAxisAngle(axis, roll)
     if (flowering.has(id)) blooms.push({ a, b, across, width, id })
-    const segments = arch ? 3 : 1
+    const segments = arch ? parts : 1
     for (let i = 0; i <= segments; i++) {
       const t = i / segments
       const centre = a.clone().lerp(b, t)
@@ -133,14 +133,14 @@ export function plantShape(kind) {
   } else if (kind === 'lily') {
     for (let i = 0; i < 3; i++) {
       const a = 2.1 * i, p = radial(a, .36, -.04)
-      for (const way of [-.8, .8]) spray(p, p.clone().add(radial(a + way, .42, .82 - .1 * i)), .52, tile.lily, .35 * way, .09)
+      for (const way of [-.8, .8]) spray(p, p.clone().add(radial(a + way, .42, .82 - .1 * i)), .52, tile.lily, .35 * way, .09, 2)
       if (i < 2) spray(p, p.clone().add(radial(a + 1.6, .1, .84)), .56, tile.bells, .7 * i)
     }
   } else if (kind === 'sorrel') {
     // Small tufts, so that they follow the ground. The fraction marks the lighter green of its leaves.
     for (let i = 0; i < 4; i++) {
       const a = 2.4 * i
-      spray(radial(a, -.52 + .1 * i, -.1), radial(a, .8 - .06 * i, -.02 + .16 * (i % 2)), 1.05, tile.mat + .25, .24 * cos(2 * i), .1 + .05 * i)
+      spray(radial(a, -.52 + .1 * i, -.1), radial(a, .8 - .06 * i, -.02 + .16 * (i % 2)), 1.05, tile.mat + .25, .24 * cos(2 * i), .1 + .05 * i, 2)
     }
   } else if (kind === 'cowwheat') {
     // Three thin stems on each picture, leaning a little outwards.
@@ -157,7 +157,7 @@ export function plantShape(kind) {
     // Leaves of three on thin stalks, held out flat. They stand along runners over the ground.
     for (let i = 0; i < 8; i++) {
       const a = 2.4 * i, p = radial(a, .1 + .115 * i, .06), q = p.clone().add(radial(a + .7 * sin(3 * i), .36, .27 + .09 * cos(2 * i)))
-      spray(p, q, .37, tile.bramble, .16 * sin(5 * i), .13)
+      spray(p, q, .37, tile.bramble, .16 * sin(5 * i), .13, 2)
     }
   } else if (kind === 'strawberry') {
     // The same kind of leaf, smaller and lighter, on upright stalks. The fraction marks it.
@@ -169,7 +169,7 @@ export function plantShape(kind) {
     // The fraction marks the small leaves of a carpet, which stay light though they lie low.
     for (let i = 0; i < 4; i++) {
       const a = 2.4 * i, out = i ? .56 : 0, y = .34 - .05 * i, p = radial(a, out, y)
-      spray(p.clone().add(radial(a + 1.2, -.44, -.03)), p.clone().add(radial(a + 1.2, .44, .05)), .88, tile.maylily + .25, .14 * cos(3 * i), .06)
+      spray(p.clone().add(radial(a + 1.2, -.44, -.03)), p.clone().add(radial(a + 1.2, .44, .05)), .88, tile.maylily + .25, .14 * cos(3 * i), .06, 2)
     }
   } else if (kind === 'oakfern') {
     // Every frond is parted in three and lies level on a dark stalk as thin as a wire.
@@ -431,7 +431,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
         }
         else if(st.z==${tile.heather}. && root.w<${heatherHeight}) st.z=${tile.lingon}.;
         tone=seed.y;
-        light=(.68+.51*seed.x)*(.41+.69*smoothstep(-.06,.85,position.y));
+        light=(.68+.51*seed.x)*(.41+.69*smoothstep(-.06,surface.z==${tile.maylily + .25}?.42:.85,position.y));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `

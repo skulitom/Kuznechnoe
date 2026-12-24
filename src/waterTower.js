@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {
-  beds, birch, gardenFence, greenhouse, huts, inTower, knollShrubs, knollTrees, lotMeadow, lotTrees, oldTrees, pines, round, shed, shedPath, slabs, spoil, tower, towerFloor,
+  beds, birch, gardenFence, greenhouse, huts, inTower, knollShrubs, knollTrees, lean, lotMeadow, lotTrees, oldTrees, pines, round, shed, shedPath, slabs, spoil, tower, towerFloor,
   wallGap, wallPoint, wallThick, walls, landing, hatchway, tank as cistern, iron,
 } from './waterTowerPlan.js'
 import { reach, tall, towerWall } from './towerGraffiti.js'
@@ -585,8 +585,8 @@ function hutWork({ V, H, frame, solid, rod, tops }) {
   sheet(-1.5, .5, .5, 1.25, 0x7d5a3e)
   sheet(1.4, 1.9, .9, 1.5, 0x9da19d)
   sheet(-3.1, -2.2, .1, 1.7, 0x2a2523)
-  const lean = [S.x - 5.1 * cos(S.turn), S.z - 5.1 * sin(S.turn)]
-  hut(...lean, 3.6, 2.9, 1.55, .35, 0x41362f, 0x8f8f89, S.turn, true)
+  const [leanX, leanZ, wide, deep] = lean
+  hut(leanX, leanZ, wide, deep, 1.55, .35, 0x41362f, 0x8f8f89, S.turn, true)
   for (const h of huts) hut(...h)
   // The hoops of the greenhouse, with old turquoise film over them.
   const G = greenhouse, gy = H(G.x, G.z) - .1, arc = (k) => [G.wide / 2 * cos(PI * k / 8), G.high * sin(PI * k / 8) ** .8]
