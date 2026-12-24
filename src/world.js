@@ -110,6 +110,7 @@ import { mushroomView } from './mushroomModel.js'
 import { partGeometry } from './partModel.js'
 import { bottleSpots, partField, partSpots } from './partField.js'
 import { woodPlants } from './woodPlants.js'
+import { boulderPlants, knollField } from './knollPlants.js'
 import { fieldPlan, houseDistance, landCover, openFlowers, planted } from './fieldPlan.js'
 import { nettleBeds, plantainSpots } from './weedPlan.js'
 import { fieldView } from './fieldView.js'
@@ -514,11 +515,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   ctx.drawImage(assets.geology.image, 0, 0)
   const mask = ctx.getImageData(0, 0, 1401, 1401).data
   const wetland = railReeds(data)
-  function exposed(x, z) {
+  // The rock of the map is only bare where it says so with full strength. Plants that know their way about the knolls ask without it.
+  function exposed(x, z, rock = true) {
     const i = 4 * (Math.round((x + 2800) / 4) + 1401 * Math.round((z + 2800) / 4))
     return (
       mask[i + 1] > 58 ||
-      (mask[i] > 166 && mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118) ||
+      (rock && mask[i] > 166 && mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118) ||
       crags.bare(x, z) || bog.opening(x, z) || hikeClearing(x, z) || lakeRock.clearing(x, z, 0.5) ||
       streams.inside(x, z, 1.05) ||
       inTown(x, z) && (
@@ -658,13 +660,14 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Trunks that have come down, boulders, stumps and anthills lie away from the
   // paths, the houses and the campfires.
   const brush = thickets(bushes), everyTree = surveyWoods(new Uint16Array(trees))
-  const openWood = (x, z, r) => !trodden.blocked(x, z, null, r + .35) && !onBackyard(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
-    !lakeAt(x, z) && !exposed(x, z) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) &&
+  const openWood = (x, z, r, rock) => !trodden.blocked(x, z, null, r + .35) && !onBackyard(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
+    !lakeAt(x, z) && !exposed(x, z, rock) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) &&
     houses(x - 12, z, x + 12, z) && houses(x, z - 12, x, z + 12)
-  forestPlants = woodPlants(patches, everyTree, soil, (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, .15), (x, z) => {
+  const onStones = boulderPlants(strewn, H, (x, z) => rockFloor(x, z, H(x, z)), 16, (x, z, r) => openWood(x, z, r, false))
+  forestPlants = woodPlants(patches, everyTree, soil, (x, z, r) => openWood(x, z, r, false) && !lying.covers(x, z, .15), (x, z) => {
     const brook = streams.nearest(x, z, 3)
     return !!brook && brook.dist < 11 + 3 * Math.sin(.31 * x + .17 * z)
-  })
+  }, knollField(mask, H), (i, j) => [...onStones(i, j), ...lovers.grown(i, j)])
   lying = woodFloor(everyTree, soil, openWood, streams.lines, p => {
     for (let s = -p.reach; s <= p.reach; s += .8) if (p.kind === 'log' || !s) {
       grassVisibility.part(p.x + (p.dx ?? 0) * s, p.z + (p.dz ?? 0) * s, .7)
@@ -1137,7 +1140,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
     showCrickets(mode === 'walk' && !at ? crickets.list : [], camera, reduced ? 0 : time)
-    showBirds(mode === 'walk' && !at ? birds.list : [], animals.scraps.length ? [...birds.scraps, ...animals.scraps] : birds.scraps, camera)
+    showBirds(mode === 'walk' && !at ? birds.list : [], animals.scraps.length ? [...birds.scraps, ...animals.scraps] : birds.scraps, camera, mode === 'walk' && !at ? birds.grain : undefined)
     showAnimals(mode === 'walk' && !at ? animals : null, camera, time)
     showGlowworms(mode === 'walk' && !at ? glowworms.list : [], camera, renderer)
     grassVisibility(camera)

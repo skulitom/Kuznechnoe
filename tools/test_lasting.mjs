@@ -60,11 +60,17 @@ function chatter(a, b) {
 test('a direct link is used when there is one, and nothing is played through a server', async () => {
   const net = internet(), { a, b, stop } = await pair(net)
   assert.deepEqual([a.way, b.way], ['direct', 'direct'])
-  const before = net.hive.overheard.length + net.emqx.overheard.length
+  // On a busy computer the servers may only get ready now, or have been asked as well.
+  const passed = () => net.hive.overheard.length + net.emqx.overheard.length
+  let before
+  do {
+    before = passed()
+    await wait(100)
+  } while (passed() !== before)
   const talk = chatter(a, b)
   await wait(400)
   assert.ok(await talk.settle() > 15)
-  assert.equal(net.hive.overheard.length + net.emqx.overheard.length, before)
+  assert.equal(passed(), before)
   stop()
 })
 

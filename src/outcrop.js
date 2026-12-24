@@ -33,7 +33,7 @@ function outcropMaterial(season, assets) {
       stone=weathered(stone,.22,rockP,n,.2,rockP.x*.7-rockP.z*.7,hollow,low,vec3(season.xy,0.),dist);
       // The photos of Lovers' Rock show long straight joints, drawn here along the seams
       // of loversRockPlan.js.
-      float grey=1.-smoothstep(95.,120.,distance(rockP.xz,vec2(733.,485.)));
+      float grey=1.-smoothstep(95.,120.,distance(rockP.xz,vec2(733.,485.))), rib=0., felt=0.;
       if(grey>0.){
         stone*=1.+.22*grey;
         float p=.7712*rockP.x-.6365*rockP.z, q=.7712*rockP.z+.6365*rockP.x;
@@ -42,6 +42,13 @@ function outcropMaterial(season, assets) {
         vec2 wide=max(vec2(.02),fwidth(vec2(p,q))*.8);
         vec2 line=(1.-smoothstep(wide*.4,wide*1.6+.03*fine,seam))*min(vec2(1.),.034/wide);
         stone*=1.-grey*.62*max(line.x,.8*line.y*step(.2,fract(sin(floor(a/2.7)*7.3)*91.)));
+        // Golden moss creeps out of some stretches of them in ribs up to a hand wide, see jointNear in
+        // loversRockPlan.js, and a thin film of rust-brown and olive moss lies in patches on the back.
+        float k=floor(a/2.7+.5), l=floor(b/6.4+.5);
+        vec2 moist=smoothstep(vec2(-.3),vec2(.8),vec2(sin(q*.61+2.1*k)+.5*sin(q*1.7+k),sin(p*.83+1.7*l)+.5*sin(p*2.1+l)));
+        vec2 ribs=smoothstep(vec2(0.),vec2(.3),moist)*(1.-smoothstep(vec2(.01),vec2(.03)+.1*moist,seam+.55*(wander-.27)+.25*(fine-.28)));
+        rib=grey*max(ribs.x,ribs.y*step(.2,fract(sin(floor(a/2.7)*7.3)*91.)));
+        felt=grey*smoothstep(.27,.39,cloud+.45*(wander-.26)+.2*(fine-.28))*smoothstep(.55,.8,n.y);
       }
       // The south shore of Okunovka: long cracks along the ledges of shoreRockPlan.js, pinker
       // stone, and a dark stain where the waves reach.
@@ -61,6 +68,8 @@ function outcropMaterial(season, assets) {
       stone*=1.+.22*smoothstep(.7,.97,n.y);
       float bloom=smoothstep(.34,.5,cloud+.5*(fine-.28));
       stone=mix(stone,vec3(.45,.432,.405)*(.5+1.45*fine),.42*bloom*(1.-season.z));
+      vec3 pelt=mix(mix(vec3(.085,.05,.032),vec3(.25,.165,.105),1.9*fine),mix(vec3(.075,.077,.024),vec3(.31,.315,.125),1.9*fine),max(rib,smoothstep(.2,.42,texture2D(crust,rockP.zx*.05).g)));
+      stone=mix(stone,pelt,max(.92*rib,.62*felt));
       // Dark, damp cracks.
       stone*=1.-.45*smoothstep(.02,.1,rockLay.y)*(1.-.5*season.z);
       float growth=rockLay.z+.75*hollow+.55*low+1.5*(cloud-.36)+.7*(wander-.28)+.35*(1.-smoothstep(.5,.9,n.y));

@@ -2,7 +2,8 @@ import * as T from 'three'
 import { outcrop, outcrops, rockRoots } from './outcrop.js'
 import { woodland } from './undergrowth.js'
 import { pineSprays } from './bogForest.js'
-import { deadTree, hearth, lilies, loversSites, poles, ringRadius, rockPines, summit } from './loversRockPlan.js'
+import { deadTree, hearth, jointNear, ledgePlants, lilies, loversSites, poles, ringRadius, rockPines, summit } from './loversRockPlan.js'
+import { seamPlants } from './knollPlants.js'
 
 const { sin, cos, PI } = Math
 const V = (...p) => new T.Vector3(...p)
@@ -118,7 +119,10 @@ export function loversRock(scene, H, cliffTop, season, overcast, assets, plants,
       show(eye)
     }
   }
-  return { level, sites, faces: level.faces, update, furnish }
+  // The wild plants of one corner of 16 m.
+  const seams = seamPlants(sites.map(({ box }) => box), floor, cliffTop, sites[0].keep, jointNear, 16)
+  const grown = (i, j) => [...seams(i, j), ...ledgePlants.filter(([, x, z]) => Math.floor(x / 16) === i && Math.floor(z / 16) === j).map(([kind, x, z, size]) => [kind, x, floor(x, z) - .02, z, size])]
+  return { level, sites, faces: level.faces, update, furnish, grown }
 }
 
 // Ash and charcoal rubbed into the ground, thinning out to the sides.
