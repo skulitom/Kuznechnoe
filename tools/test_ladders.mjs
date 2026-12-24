@@ -148,6 +148,28 @@ test('the gallery of the mast has rails that hold, and a hatch that does not', a
   assert.ok(e[1].y > 80, 'the best view of the town')
 })
 
+test('the way down from a gallery begins at its height every time', async () => {
+  await built
+  const { s, p, list, feet, put, go } = play, l = list[0], e = l.exits[0]
+  const down = () => {
+    put(e.x, e.z, e.y, atan2(e.x - l.x, e.z - l.z))
+    go(.5, 0, 0)
+    // To the edge, step by step, until the way down is offered.
+    for (let i = 0; i < 16 && !p.edgeBelow(); i++) {
+      s.yaw = i * PI / 8
+      go(.1, 0, -1)
+    }
+    assert.ok(p.climbDown(), 'offered')
+    go(1.2, 0, 0)
+    assert.ok(s.climb && abs(s.climb.y - e.y) < 2, `${s.climb?.y} from ${e.y}`)
+  }
+  down()
+  go(4, 0, 1)
+  assert.ok(s.climb.y < e.y - 3)
+  // Back in the gallery the edge is the same, and what was found there before is long used up.
+  down()
+})
+
 test('whoever falls past the rungs catches them, and lets go again on purpose', async () => {
   await built
   const { s, p, list: [l], feet, put, go } = play
