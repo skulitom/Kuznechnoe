@@ -629,13 +629,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             if (data !== 'join ' + pass.key) return reject('invalid')
             // Somebody coming back takes over from their old connection, which
             // may not have been noticed to be gone, and keeps their number.
-            const { me, slot } = conn.metadata ?? {}
+            // Its place is another one if somebody else leads by now.
+            const { me, slot, face } = conn.metadata ?? {}
             const old = typeof me === 'string' && me.length === 32 && [...r.links.values()].find(l => l.me === me)
             if (old) {
               if (old.conn.open) old.conn.send('bye')
               drop(old, 'replaced')
             }
-            id = [old?.id, slot, ...guestSlots.filter(n => !r.kept?.includes(n)), ...guestSlots].find(n => guestSlots.includes(n) && !r.links.has(n))
+            id = [old?.id, r.faces.indexOf(face), slot, ...guestSlots.filter(n => !r.kept?.includes(n)), ...guestSlots].find(n => guestSlots.includes(n) && !r.links.has(n))
             if (!id) return reject('full')
             conn.send('welcome ' + id)
             // Whoever comes back may remember other numbers.
@@ -1232,7 +1233,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       const old = r.conn
       r.started = Date.now()
       // Says who is coming back. The invite itself is checked afterwards.
-      r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot } })
+      r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot, ...(r.back && { face: number(r.slot) }) } })
       old?.close()
       attach(r.conn, peer)
     }

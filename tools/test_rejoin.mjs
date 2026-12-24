@@ -466,6 +466,28 @@ test('the next friend leads if the first one is gone too, or cannot reach anybod
   assert.deepEqual([two, three].map(sees), [[[3, 30]], [[2, 20]]])
 })
 
+test('a host who comes back gets the old number, even if whoever leads now has refreshed', async t => {
+  const { net, wait, host, all: [, one, two] } = await group(t, 2, today)
+  const sessions = [host, one].map(w => w.party.session)
+  host.party.pause()
+  one.party.pause()
+  await wait(60)
+  assert.deepEqual([two.party.session.host, two.party.slot], [true, 2])
+  // A new page has not heard who else was here.
+  const { session } = two.party
+  two.party.pause()
+  const here = [5, 15, 25].map(x => walker(net, x, today()))
+  t.after(() => here.forEach(w => w.party.leave()))
+  here[2].party.start(session.code, session)
+  await wait(2)
+  here[0].party.start(sessions[0].code, sessions[0])
+  await wait(20)
+  here[1].party.start(sessions[1].code, sessions[1])
+  await wait(5)
+  assert.deepEqual(here.map(w => [w.party.slot, w.party.lead]), [[0, 2], [1, 2], [2, 2]])
+  assert.deepEqual(here.map(sees), [[[1, 15], [2, 25]], [[0, 5], [2, 25]], [[0, 5], [1, 15]]])
+})
+
 test('while a server still holds the place of the old page, nobody leads, and then exactly one does', async t => {
   const { net, wait, host, all: [, one, two] } = await group(t, 2, today)
   const { session } = host.party, [place] = net.peers.keys()
