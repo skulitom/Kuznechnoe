@@ -426,10 +426,17 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants, loversShapes)
   const lakeRock = shoreRock(scene, { lakes: data.lakes, H: streams.shoreHeight, raw: H, season, overcast, assets, plants, shapes: await ground.shore() })
   const cragLevel = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground))))
+  // The water beside a stone, from a lake or a brook.
+  const { shore } = waterField(data.lakes)
+  const waterline = (x, z) => {
+    const near = shore(x, z), stream = streams.nearest(x, z)
+    return near?.away < 3.2 ? near.level : stream?.dist < stream?.width + 1 ? stream.level : undefined
+  }
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
     ...pondBlocks(data.lakes, (x, z, gap) => roads.blocked(x, z, null, gap)),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
-      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H), ...townBlocks(data), ...cornerBlocks(data)])
+      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H), ...townBlocks(data), ...cornerBlocks(data)],
+    waterline)
   await rest()
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
@@ -908,7 +915,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
         camera.rotateZ(motion.roll)
       }
     }
-    for (const shaken of [snow, crackers, meals]) {
+    for (const shaken of [snow, crackers, meals, player]) {
       const kick = mode === 'walk' && !reduced && shaken?.kick()
       if (!kick) continue
       camera.rotateX(kick.pitch)
@@ -1132,7 +1139,16 @@ export async function createWorld(canvas, townData, progress, misty = false) {
         lying.solid(x, z, visit)
       },
       rests: lying.seats,
-      beneath: (x, z) => lying.beneath(x, z, soil(x, z)),
+      brook: streams.nearest,
+      beneath(x, z) {
+        const level = soil(x, z), found = lying.beneath(x, z, level)
+        if (found) return found
+        const bare = streams.floor(x, z, works.level(x, z))
+        // Bedrock and loose blocks that stand out of the soil.
+        if (level > bare + .05 && Math.abs(rockFloor(x, z, cragLevel(x, z, bare)) - level) < .02) return 'stone'
+        const stream = streams.nearest(x, z)
+        if (stream && stream.dist < stream.width && level < stream.level - .04) return 'brook'
+      },
     },
     handrails: works.handrails,
     roof,

@@ -113,7 +113,23 @@ export const bumped = (n) => `{
         normal=normalize(normal+(viewMatrix*vec4(bump,0.)).xyz);
       }`
 
+// Stones know the height of the water beside them. It travels behind the comma of their
+// shape: nothing there means dry land, otherwise -3 to 3 m from the middle of the stone.
+export const packWater = (shape, above) => shape + (above > -3 && above < 3 ? .02 + .46 * (above + 3) / 6 : 0)
+const unpackWater = `
+      float behind=fract(instanceColor.b+.001)-.001;
+      overWater=behind<.01?99.:rockP.y-instanceMatrix[3].y-((behind-.02)/.46*6.-3.);`
+
 export const weathering = `
+  // Rock within reach of the waves is dark and wet, and algae and moss grow on it. Soles find
+  // no hold there, see dampness() in tread.js. `+"`above`"+` is the height over the water in metres.
+  vec3 slimed(vec3 rock,float above,float grain,float fine,float snow){
+    float reach=above+.9*(grain-.3);
+    float film=(1.-smoothstep(.12,.72,reach))*(1.-snow);
+    rock*=mix(vec3(1.),vec3(.47,.5,.47),film);
+    float growth=(1.-smoothstep(.45,1.15,reach))*smoothstep(-.35,-.05,above)*smoothstep(.2,.42,fine+.5*(grain-.3)+.2*film)*(1.-.9*snow);
+    return mix(rock,mix(vec3(.036,.052,.014),vec3(.118,.152,.036),smoothstep(.15,.5,fine))*(.55+1.2*grain),.82*growth);
+  }
   // Colour shared by cliffs and loose stones: sheltered moss, pale lichen, seepage
   // below the joints and rust or dust in the workings.
   vec3 weathered(vec3 rock,float hue,vec3 p,vec3 n,float cut,float along,float ledge,float low,vec3 season,float dist){
@@ -274,7 +290,7 @@ function stoneGroups(list) {
 export const rubbleSize = 0.59
 // The detailed copies stand within this many metres. Small stones have a narrower ring.
 const detail = 62, ring = (r) => detail * Math.min(3, 0.45 + 0.4 * r)
-export function graniteField(scene, data, H, season, assets, roads, stones, fallen = []) {
+export function graniteField(scene, data, H, season, assets, roads, stones, fallen = [], waterline = () => undefined) {
   // Stones close to the walker use the full shape. The shader folds away their
   // plain copies inside the same ring: centre x and z, then the radius.
   const zone = { value: new T.Vector3() }
@@ -283,7 +299,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     minerals(s, assets)
     s.uniforms.season = season
     s.uniforms.zone = zone
-    const common = 'varying vec3 stoneLook;\n' + (near ? '' : 'varying float soft;\n')
+    const common = 'varying vec3 stoneLook; varying float overWater;\n' + (near ? '' : 'varying float soft;\n')
     s.vertexShader =
       common +
       'uniform vec3 zone;\n' +
@@ -299,7 +315,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       vec3 transformed=${near ? 'position' : pick('position')};
       rockP=(instanceMatrix*vec4(transformed,1.)).xyz;
       rockN=inverseTransformDirection(transformedNormal,viewMatrix);
-      stoneLook=vec3(instanceColor.r,instanceColor.g,transformed.y);
+      stoneLook=vec3(instanceColor.r,instanceColor.g,transformed.y);${unpackWater}
       ${!far ? '' : `// Close to the walker the detailed copy stands in.
       float reach=length(instanceMatrix[0].xz);
       if(distance(instanceMatrix[3].xz,zone.xy)<zone.z*min(3.,.45+.4*reach))
@@ -323,6 +339,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       float low=1.-smoothstep(.2,.62,stoneLook.z+.5*(wander-.3));
       stone=weathered(stone,stoneLook.g,rockP,stoneN,stoneLook.r,rockP.x*.7-rockP.z*.7,0.,low,season,dist);
       stone*=.55+.45*smoothstep(.12,.5,stoneLook.z+.3*(wander-.3));
+      if(overWater<2.) stone=slimed(stone,overWater,wander,texture2D(crust,rockP.xz*.9+rockP.y*vec2(.63,.71)).g,season.z);
       diffuseColor.rgb=stone*stoneLook.g;
     `,
         )
@@ -355,16 +372,16 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       x = e[12],
       z = e[14],
       r = Math.hypot(e[0], e[2]),
-      shape = (rand() < (cut ? 0.86 : 0.2) ? 2 : 0) + (rand() < 0.5 ? 1 : 0)
+      shape = (rand() < (cut ? 0.86 : 0.2) ? 2 : 0) + (rand() < 0.5 ? 1 : 0), water = waterline(x, z) - e[13]
     if (r < rubbleSize) {
       const cell = Math.floor(x / 300) + 32 * Math.floor(z / 300)
       if (!rubble.has(cell)) rubble.set(cell, [])
-      rubble.get(cell).push({ matrix, cut, tone: 0.62 + 0.66 * rand(), shape: 3 })
+      rubble.get(cell).push({ matrix, cut, tone: 0.62 + 0.66 * rand(), shape: 3, water })
       return
     }
     const group = Math.floor(x / fieldSpan) + 20 * Math.floor(z / fieldSpan)
     if (!groups.has(group)) groups.set(group, [])
-    const rock = { matrix, cut, tone: 0.8 + 0.4 * rand(), shape, r, flat: e[5] < 0.16, inverse: matrix.clone().invert(), seen: 0 }
+    const rock = { matrix, cut, tone: 0.8 + 0.4 * rand(), shape, water, r, flat: e[5] < 0.16, inverse: matrix.clone().invert(), seen: 0 }
     groups.get(group).push(rock)
     const reach = r + Math.hypot(e[8], e[10])
     for (let i = Math.floor((x - reach) / 12); i <= Math.floor((x + reach) / 12); i++)
@@ -478,9 +495,9 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     if (!small) list.sort((a, b) => b.r - a.r)
     const mesh = new T.InstancedMesh(plainShapes, small ? chips : plain, list.length)
     mesh.renderOrder = rockOrder
-    list.forEach(({ matrix, cut, tone, shape }, i) => {
+    list.forEach(({ matrix, cut, tone, shape, water }, i) => {
       mesh.setMatrixAt(i, matrix)
-      mesh.setColorAt(i, new T.Color(cut, tone, shape))
+      mesh.setColorAt(i, new T.Color(cut, tone, packWater(shape, water)))
     })
     boundInstances(mesh)
     if (small) loose.push(mesh)
@@ -551,7 +568,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       }
       list.forEach((rock, k) => {
         mesh.setMatrixAt(k, rock.matrix)
-        mesh.setColorAt(k, tint.setRGB(rock.cut, rock.tone, 1, T.LinearSRGBColorSpace))
+        mesh.setColorAt(k, tint.setRGB(rock.cut, rock.tone, packWater(1, rock.water), T.LinearSRGBColorSpace))
       })
       mesh.count = list.length
       mesh.visible = mesh.count > 0

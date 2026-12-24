@@ -414,7 +414,10 @@ def swimming(mobile=False):
         p.keyboard.up('s')
         p.keyboard.up('Shift')
         step(600)
-        assert state()['waterLevel'] is None and state()['eyeHeight'] == 1.77
+        # The boots sink a little into the shore.
+        ashore = state()
+        assert ashore['waterLevel'] is None and 0 <= ashore['tread']['depth'] < .12
+        assert abs(ashore['eyeHeight'] + ashore['tread']['depth'] - 1.77) < .002, ashore
         assert p.locator('#jump').text_content() == 'Jump'
     print('Swimming passed', 'joystick' if mobile else 'keyboard', flush=True)
 
