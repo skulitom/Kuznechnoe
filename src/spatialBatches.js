@@ -48,7 +48,7 @@ export function boxOf(at) {
   entry.max.fromArray(table, at + 3)
   return entry
 }
-export function inView(at) {
+function inView(at) {
   for (let i = 0; i < 24; i += 4) {
     const x = sides[i], y = sides[i + 1], z = sides[i + 2]
     if (x * table[x > 0 ? at + 3 : at] + y * table[y > 0 ? at + 4 : at + 1] + z * table[z > 0 ? at + 5 : at + 2] + sides[i + 3] < 0) return false
@@ -62,6 +62,9 @@ export function ballInView(balls, at) {
   for (let i = 0; i < 24; i += 4) if (sides[i] * x + sides[i + 1] * y + sides[i + 2] * z + sides[i + 3] < -radius) return false
   return true
 }
+
+// Only a few have a sphere besides their box.
+export const boxInSight = at => (!table[at + 9] || ballInView(table, at + 6)) && inView(at)
 
 // Includes the padding for shader-driven movement that geometry.boundingBox
 // alone misses (in particular, wind and the full height of a tree card).
@@ -83,9 +86,7 @@ function boxInView(frustum) {
 }
 function standInView(frustum) {
   take(frustum)
-  const at = this.boxAt, x = table[at + 6], y = table[at + 7], z = table[at + 8], radius = table[at + 9]
-  for (let i = 0; i < 24; i += 4) if (sides[i] * x + sides[i + 1] * y + sides[i + 2] * z + sides[i + 3] < -radius) return false
-  return inView(at)
+  return boxInSight(this.boxAt)
 }
 
 // Static, world-space stands and stone fields often run along a diagonal.

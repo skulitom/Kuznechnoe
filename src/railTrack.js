@@ -229,7 +229,9 @@ function detailCells(scene, Batch, assets, cells) {
   // Whole cells out of range leave the scene, so that hundreds of them cost nothing
   // each frame. The first stays for its shader to be ready before anyone gets there.
   const forward = new T.Vector3(), lastDirection = new T.Vector3(), lastEye = new T.Vector3()
-  let lastSlope
+  // Most of the railway is far away. Which cells may come into range is looked up every few steps.
+  const stride = 8, looked = new T.Vector3(Infinity, 0, 0)
+  let lastSlope, about = []
   return (eye, camera) => {
     const slope = camera ? viewSlope(camera, forward) : 0
     if (slope === lastSlope && forward.equals(lastDirection) && eye.equals(lastEye)) return
@@ -237,7 +239,11 @@ function detailCells(scene, Batch, assets, cells) {
     lastDirection.copy(forward)
     lastEye.copy(eye)
     const padding = Math.hypot(1, slope)
-    for (const tile of tiles) {
+    if (!(eye.distanceTo(looked) < stride)) {
+      looked.copy(eye)
+      about = tiles.filter(({ mesh, bounds }) => mesh.parent === near || bounds.distanceToPoint(eye) < 105 + stride)
+    }
+    for (const tile of about) {
       const { mesh, bounds, data } = tile
       const { center, radius } = mesh.geometry.boundingSphere
       const far = bounds.distanceToPoint(eye) >= 105

@@ -35,6 +35,7 @@ function letGo(gl, holder, buffer) {
   const { constructor: Numbers, length } = holder.array
   // Three calls this after each upload. What was needed once stays.
   delete holder.onUploadCallback
+  holder.onUploadCallback()
   holder.numberSize = Numbers.BYTES_PER_ELEMENT
   const hold = value => Object.defineProperty(holder, 'array', { configurable: true, enumerable: true, writable: true, value })
   Object.defineProperty(holder, 'array', {

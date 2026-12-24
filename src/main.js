@@ -187,8 +187,9 @@ import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
 import { advanceWindows, windowAction } from './casements.js'
 import { lampInView, settleLamps, toggleLamp } from './flatLamps.js'
+import { flatStep } from './flatPlan.js'
 import { shopAt, shopDoors, standingOpen } from './openShops.js'
-import { advanceHouse, helmets, houseAction, useHouse } from './powerHousePlan.js'
+import { advanceHouse, helmets, houseAction, powerHouse, useHouse } from './powerHousePlan.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus, sunPacks, rocketStand } from './sunPlan.js'
@@ -1562,6 +1563,7 @@ function syncThrow() {
   const button = el('throw'), force = tosses?.charging ? .06 + .94 * tosses.force : 0, cast = fishing?.line.stage === 'swing' && .06 + .94 * fishing.line.force
   button.toggleAttribute('hidden', s.mode !== 'walk' || underMe() || !tosses?.inHand())
   for (const [ring, full] of [[button, force], [el('aim'), cast || force]]) {
+    if (!full && !ring.classList.contains('power')) continue
     ring.classList.toggle('power', full > 0)
     ring.style.setProperty('--force', full.toFixed(3))
   }
@@ -1655,13 +1657,14 @@ const providers = [
     return id && { kind: 'action', what: 'can', id, off: 0 }
   },
   // A switch often sits right beside a door. It goes first only when it is looked at.
+  // How high the eyes are takes some finding out, so this is asked only in the flat.
   () => {
-    const what = lampInView(s, walkEye())
+    const what = s.stairStep === flatStep && lampInView(s, walkEye())
     return what && { kind: 'lamp', what, off: what.off }
   },
   // The telephone and the helmets in the control house of the substation.
   () => {
-    const what = houseAction(s, walkEye(), friends?.others.map(p => p.helmet))
+    const what = powerHouse.inside(s.x, s.z) && houseAction(s, walkEye(), friends?.others.map(p => p.helmet))
     return what && { kind: 'duty', what, off: what.off }
   },
   () => {
@@ -3514,7 +3517,7 @@ async function start() {
     },
     strength: (x, z, high) => withstands(high ? 'stone' : bareIce(x, z) ? 'ice' : underfoot({ x, z, season: s.season, stairStep: s.stairStep }, false, player.stand(x, z)), s.season === 3 && !indoors(x, z) && !bareIce(x, z)),
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads, newOpenings(data)) : [] })
-  chart = atlas(map, data, H)
+  chart = atlas(map, data, H, () => { dirty = true })
   guide = mapGuide(places, chart, icon, result => {
     if (result && selected) el('close').click()
     if (result && !result.lines && world) visit(result)
@@ -3687,6 +3690,9 @@ async function start() {
     way.step(dt)
     back.sync()
     watchComputer()
+    // Before the friends, who sit where their sleds are now.
+    if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    ambience.sleds(sledding.sleds)
     friends.update(dt, now)
     stirWater(dt)
     const schedule = friends.schedulesBlasts
@@ -3717,8 +3723,6 @@ async function start() {
     if (poppers.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (s.use && (s.use.left -= dt) <= 0) s.use = null
     if (fishing.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    ambience.sleds(sledding.sleds)
     if ((ropes.step(dt) || world?.unrolling) && s.mode !== 'map') dirty = true
     if (belaying.step(dt) && s.mode !== 'map') dirty = true
     if (loose.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true

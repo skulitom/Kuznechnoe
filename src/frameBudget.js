@@ -21,9 +21,11 @@ export const breathe = () => new Promise(resolve => {
   door.port2.postMessage(0)
 })
 
-// Do long work in short batches, with input and drawing in between.
-export async function inSlices(steps) {
+// Do long work in short batches, with input and drawing in between. What is of no
+// use for a while can wait for `wanted` before each of them.
+export async function inSlices(steps, wanted = () => {}) {
   while (true) {
+    await wanted()
     const spare = (await spareTime())?.timeRemaining() ?? 0
     const end = performance.now() + Math.min(8, Math.max(3, spare / 2))
     do {
