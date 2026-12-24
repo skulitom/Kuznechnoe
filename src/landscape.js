@@ -43,6 +43,7 @@ import { onCentreBay } from './centrePlan.js'
 import { onHospital } from './hospitalPlan.js'
 import { onLawn, onRestHouse, restGrove } from './restHousePlan.js'
 import { onMilka } from './milkaPlan.js'
+import { bankGround } from './dutyPlan.js'
 import { onFireStation, stationGrounds } from './fireStationPlan.js'
 import { cornerPlot, onCorner } from './tsentralnayaPlan.js'
 import { onPineRoad } from './pineRoadPlan.js'
@@ -389,6 +390,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         vec3 turf=vec3(.108,.212,.036)*tuft;
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf,vec3(.2,.165,.1)*(.41+fleck*1.28),worn*.3),.9*edge*(1.-.6*weights.x));
       }
+      // The bank by the southern half of the station platform.${bankGround}
       // The narrow island in front of No. 9 is mostly trodden earth.
       if(rockP.x>1018. && rockP.x<1084. && rockP.z> -206. && rockP.z< -170.){
         vec2 d=rockP.xz-vec2(1055.6,-191.43);
@@ -1297,7 +1299,7 @@ export function forest(
   // town trees. Never give those a second stem or a root-level fern.
   const forestCount = pos.length / 4
   const planted = [], near = []
-  for (const [x, z, h, k, lift = 0, crowns, share, own] of plants.trees) {
+  for (const [x, z, h, k, lift = 0, crowns, share, own, light] of plants.trees) {
     const rooted = !crowns && k < 4 && lift <= 0.5
     if (
       onCentreBay(x, z, 2) || onBendPaving(x, z, 1) ||
@@ -1325,7 +1327,7 @@ export function forest(
         colour.push(8 + ((k + j) % 4), hue, (value + j * 0.23) % 1, heldAt(hold))
       }
     } else {
-      const drawn = rand(), hue = own ?? drawn, shade = rand(), variation = rand()
+      const drawn = rand(), hue = own ?? drawn, value = rand(), shade = light ?? value, variation = rand()
       if (k >= 4) {
         // Foliage attached to a particular twig, in the model's own frame.
         pos.push(x, H(x, z) + lift, z, h)

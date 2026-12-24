@@ -91,6 +91,22 @@ const doorOf = { door: 0x6d4a35, dark: 0x2c2925, green: 0x8a9a8e }
 
 // `rand` is the stream of the street that builds, so that its scenery stays the same.
 const drawn = new WeakMap()
+const coats = new WeakMap()
+// The picture of brick and plaster is painted once for all the walls that use it.
+export const coatPicture = (scene, surface) => coats.get(scene) ?? coats.set(scene, surface(1024, 1024, render)).get(scene)
+// The picture holds three and a half metres of height, and gables start again at the eave.
+export const mason = (kind, points, from = 0) => points.flatMap(([u, y]) => [u / 4, (kind === 'plaster' ? .503 : .003) + .494 * min(1, (y - from) / 3.6)])
+// Pieces of a wall between its openings, as [left, right, low, high].
+export function pieces(long, high, holes) {
+  const cuts = [...new Set([-long / 2, long / 2, ...holes.flatMap(([u, w]) => [u - w / 2, u + w / 2])])].sort((a, b) => a - b), out = []
+  for (let i = 1; i < cuts.length; i++) {
+    const [l, r] = [cuts[i - 1], cuts[i]], hole = holes.find(([u, w]) => abs((l + r) / 2 - u) < w / 2)
+    if (!hole) out.push([l, r, 0, high])
+    else { if (hole[2] > .1) out.push([l, r, 0, hole[2]]); if (hole[3] < high) out.push([l, r, hole[3], high]) }
+  }
+  return out
+}
+
 export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBatches, Batch, surface, scene }, rand) {
   const stone = new Batch(), panes = new Batch(), rooms = []
   // Only streets with brick or plaster pay for its picture.
@@ -100,24 +116,13 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
   const tone = (hex, k) => new T.Color(hex).multiplyScalar(k)
   const quad = ({ local }, l, r, lo, hi, w = 0) => [local(l, lo, w), local(r, lo, w), local(r, hi, w), local(l, hi, w)]
 
-  // Pieces of a wall between its openings, as [left, right, low, high].
-  function pieces(long, high, holes) {
-    const cuts = [...new Set([-long / 2, long / 2, ...holes.flatMap(([u, w]) => [u - w / 2, u + w / 2])])].sort((a, b) => a - b), out = []
-    for (let i = 1; i < cuts.length; i++) {
-      const [l, r] = [cuts[i - 1], cuts[i]], hole = holes.find(([u, w]) => abs((l + r) / 2 - u) < w / 2)
-      if (!hole) out.push([l, r, 0, high])
-      else { if (hole[2] > .1) out.push([l, r, 0, hole[2]]); if (hole[3] < high) out.push([l, r, hole[3], high]) }
-    }
-    return out
-  }
   // Planks stand upright. Planed timber lies flat, so its picture is turned. One length of it spans the
   // whole wall, because the picture darkens at one end.
   const turned = u => .565 + u / 9.5
   const skin = (f, l, r, lo, hi, colour, w = 0, flat = false) => boards.face(quad(f, l, r, lo, hi, w), colour,
     flat ? [lo / 2.4, turned(l), lo / 2.4, turned(r), hi / 2.4, turned(r), hi / 2.4, turned(l)] : [l / 2.35, lo / 3, r / 2.35, lo / 3, r / 2.35, hi / 3, l / 2.35, hi / 3])
-  // Brick or plaster. The picture holds three and a half metres of height, and gables start again at the eave.
+  // Brick or plaster.
   const coated = kind => kind === 'brick' || kind === 'plaster'
-  const mason = (kind, points, from = 0) => points.flatMap(([u, y]) => [u / 4, (kind === 'plaster' ? .503 : .003) + .494 * min(1, (y - from) / 3.6)])
   function opening(h, f, [u, w, sill, head, kind], deep) {
     const { trim } = h, y = (sill + head) / 2, tall = head - sill
     if (kind in sashOf) {
@@ -340,7 +345,7 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
   function finish(name) {
     // Both pictures are drawn once for all the streets.
     const [courses, frames] = drawn.get(scene) ?? drawn.set(scene, [surface(768, 256, masonry), surface(768, 256, sashes)]).get(scene)
-    if (plaster) plaster.finish(scene, surface(1024, 1024, render), {}, true).name = name + ' brick and plaster'
+    if (plaster) plaster.finish(scene, coatPicture(scene, surface), {}, true).name = name + ' brick and plaster'
     const masonwork = stone.finish(scene, courses, {}, true)
     masonwork.name = name + ' masonry'
     const glazing = panes.finish(scene, frames)

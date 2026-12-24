@@ -409,6 +409,9 @@ export function sidingDetails({
       float value=pow(shade,1.92)*(.44+.89*grit)*(.53+.82*chips)*(.64+.63*patchTone);
       vec3 rock=mix(vec3(.80,.91,1.04),vec3(1.16,1.05,.92),smoothstep(.17,.51,patchTone))*value;
       rock = rock * 1.28 + vec3(.056,.059,.06);
+      // At the station the ballast is the pink granite of the quarry, as in August 2008.
+      float station=smoothstep(180.,480.,town.y);
+      rock*=mix(vec3(1.),vec3(1.36,.93,.77),station);
       rock+=vec3(.92,.99,1.07)*.39*smoothstep(.46,.73,grit);
       #ifdef OUTER_TRACK
         float dist = 100., turn = 100., worn = 100., trackside = 100.;
@@ -433,7 +436,7 @@ export function sidingDetails({
       // Cool grey faces, warm fragments and occasional pale quartz
       // interrupt the trodden dust. Shade the exposed ends of the ties.
       float fleck=clamp(.84+1.87*(grey-.8)+.94*(speckle-.27),.13,1.89);
-      vec3 granite=mix(vec3(.884,.938,1.13),vec3(1.19,1.04,.98),smoothstep(.21,.47,stones.g));
+      vec3 granite=mix(mix(vec3(.884,.938,1.13),vec3(.96,.93,.96),station),vec3(1.19,1.04,.98),smoothstep(.21,.47,stones.g));
       rock*=granite*mix(fleck, .7+.43*fleck,path*.83);
       rock+=vec3(.21,.19,.17)*smoothstep(1.05,1.31,grey);
       float lip=1.-smoothstep(0.,.45,abs(side-1.37));
