@@ -37,12 +37,11 @@ export const mouths = {
   west: [gap(west, -811, 2738, 6, -1), gap(west, -813.4, 2754, 5, 1), gap(west, -882, 2742, 4, 1)],
 }
 
-// Tracks that the map leaves out: from the bus stop to the yard of No. 1, the drives in the west, and the last steps to the porch of No. 1.
+// Tracks that the map leaves out: from the bus stop to the yard of No. 1, and the drives in the west.
 export const tracks = [
   { points: [[166, 2742], [161.4, 2736.4], [158.6, 2729], [157.6, 2720], [152.4, 2709.4], [148.6, 2703.4], [148, 2699]], width: 3.4, tone: 0xb8a696 },
   { points: [[-814, 2747], [-812.8, 2757], [-809.6, 2766], [-804.8, 2774.6], [-801.4, 2781]], width: 3, tone: 0xb4a89b },
   { points: [village.spot(48).slice(0, 2), [-800, 2688], [-795.4, 2674], [-792.6, 2662]], width: 2.4, tone: 0xb09f8b },
-  { points: [[179, 2699.8], [178.7, 2697]], width: 1.35, tone: 0xb09f8b },
 ]
 // The sandy ground between the houses, and the wide gravel mouth of Kooperatsii.
 export const yards = [

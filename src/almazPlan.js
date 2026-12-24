@@ -29,7 +29,7 @@ export const tracks = [
   { points: [lines[1].spot(34).slice(0, 2), [-873, -2628.4], [-884.2, -2629.4], [-895.6, -2634.8], [-902.6, -2639.4]], width: 2.6 },
   { points: [[-850.1, -2539.5], [-847, -2534.6], [-849.4, -2529]], width: 2.6 },
   { points: [lines[3].spot(66.5).slice(0, 2), [-988.4, -2780], [-994.2, -2789], [-996.4, -2796]], width: 2.6 },
-  { points: [[-988.4, -2780], [-985.8, -2786.4], [-983.2, -2790]], width: 1.2 },
+  { points: [[-988.4, -2780], [-986.7, -2784.6], [-986.2, -2788.3]], width: 1.2 },
 ]
 // Bare ground. In 2016 the yard of No. 161 was still sand, with boards and blocks lying about.
 export const yards = [
