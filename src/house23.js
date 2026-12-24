@@ -23,6 +23,7 @@ export function house23Front({
   image,
   shadow,
   bricks,
+  facings,
   solid,
   tops,
   steps,
@@ -36,10 +37,10 @@ export function house23Front({
     stone = 0xb8b2aa,
     cap = 0x585351
   const bar = (a, b, r = 0.022, c = iron) => rod(local(...a), local(...b), r, c)
-  function brick(l, r, y, h, c, w = 0) {
+  function brick(l, r, y, h, c, w = 0, batch = bricks) {
     const u = (r - l) / 5.08,
       v = (h - y) / 1.19
-    bricks.face(face(l, r, y, h, w), c, [0, 0, u, 0, u, v, 0, v])
+    batch.face(face(l, r, y, h, w), c, [0, 0, u, 0, u, v, 0, v])
   }
   function rail(l, r, y, w) {
     if (l > r) [l, r] = [r, l]
@@ -91,7 +92,7 @@ export function house23Front({
   box(mid, eaves - 0.023, 0.045, L + 0.27, 0.16, 0.31, cap)
   for (const u of [wing + 0.25, mid, L - wing - 0.25]) {
     box(u, eaves / 2 - 0.44, gallery - 0.22, 0.53, eaves + 0.88, 0.47, 0x864633)
-    brick(u - 0.27, u + 0.27, -0.9, eaves, clay, gallery + 0.02)
+    brick(u - 0.27, u + 0.27, -0.9, eaves, clay, gallery + 0.02, facings)
     box(u, eaves + 0.062, gallery - 0.22, 0.63, 0.128, 0.59, cap)
   }
   for (const h of [floor, floor + pitch, eaves]) {
@@ -132,7 +133,7 @@ export function house23Front({
     box(u, 0.16, 0.075, 0.04, 1.58, 0.025, iron)
     const flue = mid + s * 3.23
     box(flue, eaves + 0.77, -0.78, 1.63, 1.56, 1.08, 0x914d38)
-    brick(flue - 0.815, flue + 0.815, eaves, eaves + 1.55, clay, -0.232)
+    brick(flue - 0.815, flue + 0.815, eaves, eaves + 1.55, clay, -0.232, facings)
     box(flue, eaves + 1.617, -0.78, 1.91, 0.155, 1.32, cap)
   }
   for (const [index, { u }] of doors.entries()) {

@@ -87,6 +87,8 @@ export function residences({
   const court = courts(scene, assets, rod, steps)
   const west = westHomes(scene, assets, rod, steps)
   const bricks = new Batch(),
+    // Brick faces on piers that are boxes, a few millimetres in front of them.
+    facings = new Batch(),
     concrete = new Batch(),
     glazing = new Batch()
   // Contact shade for ledges and overhangs on the wall behind them.
@@ -250,7 +252,7 @@ export function residences({
       if (id === house23 && doors.length === 2) {
         house23Front({
           L, base, bottom, floor, pitch, eaves, angle, doors, local, box, rod, at, face, apron, H,
-          image, shadow, bricks, solid, tops, steps, numberTile: atlas.ids.get(id),
+          image, shadow, bricks, facings, solid, tops, steps, numberTile: atlas.ids.get(id),
         })
         continue
       }
@@ -688,7 +690,7 @@ export function residences({
     }
   }
   data.buildings.forEach(building)
-  brickWing({ frame, rod, scene, Batch, surface, bricks, concrete, redWalls, tops, glazing, atlas, apron })
+  brickWing({ frame, rod, scene, Batch, surface, bricks, facings, concrete, redWalls, tops, glazing, atlas, apron })
   bathhouse({ data, frame, rod, solid, tops, apron, redWalls, glazing, atlas, steps, scene, Batch, surface })
   localFrontages({ data, H, frame, rod, tops, solid, apron, glazing, atlas, steps })
   cornerHouse({
@@ -728,13 +730,15 @@ export function residences({
   court.finish()
   west.finish()
   parts.finish()
-  for (const [batch, map] of [
+  for (const [batch, map, options] of [
     [bricks, materials.brick],
+    // More than the bias of the boxes.
+    [facings, materials.brick, { polygonOffset: true, polygonOffsetUnits: -4 }],
     [concrete, materials.concrete],
   ]) {
     // Cool diffuse fill on the shaded side. Keep the local brick and joint
     // colours in the bounce light, including the two-tone school masonry.
-    const facade = batch.finish(scene, map, {}, true)
+    const facade = batch.finish(scene, map, options, true)
     facade.material.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
