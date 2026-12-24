@@ -3162,6 +3162,9 @@ async function start() {
     input(dt)
     back.sync()
     watchComputer()
+    // Before the friends, who sit where their sleds are now.
+    if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    ambience.sleds(sledding.sleds)
     friends.update(dt, now)
     stirWater(dt)
     const schedule = friends.schedulesBlasts
@@ -3189,8 +3192,6 @@ async function start() {
     if (poppers.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (s.use && (s.use.left -= dt) <= 0) s.use = null
     if (fishing.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    ambience.sleds(sledding.sleds)
     if (world?.sloshing && s.mode === 'walk') dirty = true
     if (remedy.step(dt) && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
