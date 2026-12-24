@@ -11,6 +11,7 @@ import { cans, rattleBeat } from './sprayPlan.js'
 import { crackerIds, crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
 import { findOrder } from './foragePlan.js'
 import { crackerModel, prop } from './crackerModel.js'
+import { popperString } from './popperModel.js'
 import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, plantainLeaf, raspberryGeometry, raspSize } from './forageModel.js'
 import { layTime, letGo, pressAt } from './remedy.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
@@ -833,6 +834,23 @@ export function carryView(camera, ball) {
         group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.12, .24, .1)), raise)
         spot.copy(lips).multiplyScalar(-size).applyQuaternion(group.quaternion).add(mouth.set(h * .05, -h * .2, -.4))
         group.position.lerp(spot, raise)
+      } else if (way === 'pop') {
+        // Its mouth goes up ahead, away from the face. The other hand takes the
+        // string from below, pulls it out and keeps it.
+        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(-.82 - .1 * tug, -.1, .16)), raise)
+        group.position.lerp(mouth.set(h * .24 * wide, -h * .4, -.5), raise)
+        group.position.y += h * .05 * tug
+        group.position.z += .035 * tug
+        if (reach > 0) {
+          snackHand('string', popperString).visible = open
+          other.visible = true
+          other.scale.setScalar(size)
+          spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
+          spot.add(mouth.set(-h * .07 * twist, -h * .26 * twist, .02 * twist))
+          other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, reach)
+          other.rotation.set(-.3, .25, -.85 + .25 * twist)
+          other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(leftTurn)
+        }
       } else if (reach > 0) {
         // Bring the pack over to the other hand, which turns the cap or tears
         // the paper.
