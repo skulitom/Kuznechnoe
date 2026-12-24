@@ -128,7 +128,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     if (!link && (back || over.has(k))) return reply({ c: 'gone', k })
     const fresh = !link
     if (fresh) {
-      link = begin(k, meta && typeof meta === 'object' ? { me: meta.me, slot: meta.slot } : {})
+      link = begin(k, meta && typeof meta === 'object' ? { me: meta.me, slot: meta.slot, face: meta.face } : {})
       link.src = src
     }
     link.page = typeof theirs === 'string' ? theirs.slice(0, 40) : ''
@@ -314,7 +314,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
 
     const need = quiet(link)
     const wait = 1800 / speed
-    if (need && (road || link.open || now - link.begun > wait || !mayBeDirect || link.metadata.slot)) {
+    if (need && (road || link.open || now - link.begun > wait || !mayBeDirect || link.metadata.slot || link.metadata.face != null)) {
       if (!stopHearing) hearAll()
       link.asking ||= now
       const usable = [...ready]

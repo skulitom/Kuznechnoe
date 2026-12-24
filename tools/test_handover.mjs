@@ -204,6 +204,28 @@ describe('when the host is just gone', { concurrency: true }, () => {
     }
   })
 
+  for (const [how, strict] of [['over direct links', false], ['through a server', true]]) test(`the first host keeps the number even if the third one leads by now, ${how}`, async () => {
+    const net = internet(), pages = await walk(net, strict, Array(3).fill(1500)), [one, two, three] = pages, { session } = one.party
+    try {
+      one.party.pause()
+      two.party.pause()
+      await until(() => three.party.session.host && three.states.at(-1) === 'waiting', 20000)
+      // The page of whoever leads now is a new one and has not heard who else was here.
+      const lead = three.party.session
+      three.party.pause()
+      pages.push(page(net, 'three', 25, 1500), page(net, 'one', 5, 1500))
+      const [now, again] = pages.slice(-2)
+      now.party.start(lead.code, lead)
+      await until(() => now.states.at(-1) === 'waiting', 9000)
+      again.party.start(session.code, session)
+      await until(() => together([now, again]), 20000)
+      assert.deepEqual([now, again].map(p => [p.party.slot, p.party.session.host]), [[2, true], [0, false]])
+    } finally {
+      pages.forEach(p => p.party.leave())
+      net.close()
+    }
+  })
+
   test('two friends who take over at the same moment agree on one', async () => {
     // The last one has less patience, so that both begin together.
     const net = internet(), pages = await walk(net, true, [2000, 2000, 1650]), [one, two, three] = pages
