@@ -444,18 +444,14 @@ function platformTop(batch, local, points, height, edge) {
 
 // Worn unsealed approach in the train photograph. The two fine parallel
 // lines are the joints with the concrete kerb alongside the ballast.
-function approachSurface({ assets, scene, season }, local, batch) {
-  const area = [
-    [-23, -2.55],
-    [-23, 1.74],
-    [4.33, 1.74],
-    [4.33, -2.55],
-  ]
-  batch.face(
-    area.map(([u, w]) => local(u, 0.105, w)),
-    0xffffff,
-    area.flatMap(([u, w]) => [w / 4.29, u / 6.71]),
-  )
+function approachSurface({ assets, scene, season, Batch }, local, batch) {
+  const lay = (batch, from, to) => {
+    const area = [[-23, from], [-23, to], [4.33, to], [4.33, from]]
+    batch.face(area.map(([u, w]) => local(u, 0.105, w)), 0xffffff, area.flatMap(([u, w]) => [w / 4.29, u / 6.71]))
+  }
+  const earth = new Batch()
+  lay(earth, -2.55, 1.3)
+  lay(batch, 1.3, 1.74)
   const layer = batch.finish(scene, assets.gravel_road, { polygonOffset: true, polygonOffsetUnits: -1 })
   layer.material.userData.pavement = true
   layer.material.onBeforeCompile = (s) => {
@@ -471,17 +467,10 @@ function approachSurface({ assets, scene, season }, local, batch) {
    float stones=texture2D(grit,vMapUv*vec2(2.,3.8)).r;
    float dust=texture2D(chips,vec2(vMapUv.y*1.51,vMapUv.x*1.6)).g;
    float grain=texture2D(map,vMapUv*6.7).r;
-   float cluster=clamp(.24+.91*stones+.22*dust,.14,.9);
-   float border=smoothstep(.301,.305,vMapUv.x),earthen=1.-border;
-   // The stones themselves come from grit.js. Feet have worn a paler line along the middle.
-   float trodden=earthen*(1.-smoothstep(.25,1.1,abs(vMapUv.x*4.29+.62+1.4*(dirt-.48))));
-   vec3 base=vec3(.326,.247,.172)*pow(max(.3,dirt*2.093),1.4)*mix(1.,mix(.63+stones,.448+1.751*dust,cluster),.4)*(.94+.14*trodden);
-   stony=earthen*mix(.52,.24,trodden);
-   sandy=.35*earthen;
-   base=mix(base,vec3(.44,.371,.284)*(.64+dust),border);
+   vec3 base=vec3(.44,.371,.284)*(.64+dust);
    float joint=abs(fract(vMapUv.y*9.)-.5);
-   base*=1.-border*.41*smoothstep(.485,.5,joint);
-   base*=mix(.37+grain*1.31,1.,.75*earthen);
+   base*=1.-.41*smoothstep(.485,.5,joint);
+   base*=.37+grain*1.31;
    if (vMapUv.x > 1.5) {
      float edge=(vMapUv.x-2.)*4.29;
      float rough=clamp(.45*dirt+.8*dust+.28*grain,0.,1.);
@@ -493,11 +482,23 @@ function approachSurface({ assets, scene, season }, local, batch) {
      base=vec3(.39,.344,.291)*clamp(.82+(rough-.5)*2.15+(stones-.3)*.63,.36,1.52);
      base=mix(base,vec3(.88,.865,.78)*(.65+grain),max(stripe,curb)*(.26+.74*wear));
    }
-   diffuseColor.rgb=mix(base,mix(vec3(.73,.77,.79),vec3(.74,.79,.87)*(.93+.15*dirt-.07*trodden),earthen),season.z*mix(.8,.92,earthen));
-   stony*=1.-.8*season.z;
-   sandy=mix(sandy,.5*earthen,season.z);
+   diffuseColor.rgb=mix(base,vec3(.73,.77,.79),season.z*.8);
   `,
       )
+  }
+  const strip = earth.finish(scene, assets.gravel_road, { polygonOffset: true, polygonOffsetUnits: -1 })
+  strip.material.userData.pavement = true
+  strip.material.onBeforeCompile = (s) => {
+    s.uniforms.season = season
+    s.fragmentShader = 'uniform vec3 season;\n' + s.fragmentShader.replace('#include <map_fragment>', `
+   // The stones themselves come from grit.js. Feet have worn a paler line along the middle.
+   float dirt=texture2D(map,vMapUv).r;
+   float trodden=1.-smoothstep(.25,1.1,abs(vMapUv.x*4.29+.62+1.4*(dirt-.48)));
+   diffuseColor.rgb=mix(vec3(.332,.252,.175)*pow(max(.3,dirt*2.093),1.4)*(.94+.14*trodden),
+     vec3(.74,.79,.87)*(.93+.15*dirt-.07*trodden),season.z*.92);
+   stony=mix(.52,.24,trodden)*(1.-.8*season.z);
+   sandy=mix(.35,.5,season.z);
+  `)
     looseGround(s, assets)
   }
 }
