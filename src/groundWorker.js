@@ -3,10 +3,14 @@ import { sampler } from './paving.js'
 import { roadIndex } from './roads.js'
 import { channels } from './streams.js'
 import { buffersOf, groundTiles } from './groundTiles.js'
-import { bankShapes, cliffTop, highShapes, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
+import { cragPlan } from './cragPlan.js'
+import { woodlandRoad } from './eastRidge.js'
+import { bankShapes, cliffTop, cragFaces, highShapes, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
 import { outcropStones } from './outcropStones.js'
 import { oldGroves } from './oldTrees.js'
 import { roadsideGrass } from './roadsideGrass.js'
+import { shoreClearing, shoreRock } from './shoreRockPlan.js'
+import { crowdedTrees, noRoom, openGround } from './treeRoom.js'
 import { buffersIn, waterline, waterside } from './waterside.js'
 
 // In the order in which the page wants them. It waits for the first part, so send that alone.
@@ -16,7 +20,7 @@ onmessage = ({ data: [data, heights] }) => {
   postMessage(['banks', banks])
   const bank = shoreGround(H, data.lakes), low = shoreShapes(H, data.lakes, bank)
   postMessage(['shore', low])
-  const top = cliffTop(data.crags, H), high = highShapes(H, top)
+  const cliffs = cragPlan(cragFaces(data.crags, H), H), top = cliffTop(cliffs, H), high = highShapes(H, top)
   postMessage(['high', high])
   const heath = wholeHeath(H, top, banks, low, high, data.lakes, bank)
   postMessage(['heath', heath], [heath.buffer])
@@ -29,7 +33,14 @@ onmessage = ({ data: [data, heights] }) => {
   postMessage(['stones', stones], [stones.buffer])
   const tiles = groundTiles(heights, streams, data.infill)
   postMessage(['tiles', tiles], buffersOf(tiles))
-  // Grass grows along the town's own streets only, not along the paths that were added to them.
-  const grass = roadsideGrass(data.streets, streams.pondGround, roads)
-  postMessage(['grass', grass], buffersIn(grass))
+  // The trees of the survey come in a message of their own, and the page wants to plant them next.
+  onmessage = ({ data: trees }) => {
+    const rock = shoreRock(data.lakes), tracks = roadIndex(data.streets.filter(([line]) => woodlandRoad(line)))
+    const open = openGround(data, tracks, cliffs, (x, z, margin) => shoreClearing(rock, x, z, margin), streams)
+    const crowded = crowdedTrees(new Uint16Array(trees), noRoom(roadIndex([...data.roads, ...data.doorways]), streams.shoreHeight, open))
+    postMessage(['crowded', crowded], [crowded.buffer])
+    // Grass grows along the town's own streets only, not along the paths that were added to them.
+    const grass = roadsideGrass(data.streets, streams.pondGround, roads)
+    postMessage(['grass', grass], buffersIn(grass))
+  }
 }

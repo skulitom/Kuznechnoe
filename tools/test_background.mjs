@@ -16,7 +16,7 @@ import { browSite } from '../src/churchScarp.js'
 import { cragPlan } from '../src/cragPlan.js'
 import { heath } from '../src/heath.js'
 import { loversSites } from '../src/loversRockPlan.js'
-import { shoreSites } from '../src/shoreRockPlan.js'
+import { shoreClearing, shoreRock, shoreSites } from '../src/shoreRockPlan.js'
 import * as T from 'three'
 import { distantDetail } from '../src/cellMeshes.js'
 import { keepOnCard } from '../src/onCard.js'
@@ -29,6 +29,10 @@ import { drawn } from '../src/warmUp.js'
 import { outcropStones } from '../src/outcropStones.js'
 import { oldGroves } from '../src/oldTrees.js'
 import { roadsideGrass } from '../src/roadsideGrass.js'
+import { pavedYards } from '../src/litterPlan.js'
+import { noRoom, openGround } from '../src/treeRoom.js'
+import { treeHeight } from '../src/treeKinds.js'
+import { woodlandRoad } from '../src/eastRidge.js'
 import { buffersIn, sow, strewStones, waterline, waterside } from '../src/waterside.js'
 
 const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
@@ -229,7 +233,7 @@ test('tiles go over without a copy, each piece of memory once', () => {
 
 test('the page shapes the ground itself when no worker answers', async t => {
   globalThis.Worker ??= class {}
-  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [], outcrops: [], roads: ['street'] }
+  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [], outcrops: [], doorways: ['door'], roads: ['street'] }
   const plain = { carve: () => null }, small = heights.slice(0, 29 * 29)
   const own = groundTiles(small, plain, town.infill)
   const crew = act => {
@@ -282,7 +286,7 @@ test('open rock and heath are the same from the worker and from the page', async
   globalThis.Worker ??= class {}
   const { lakes } = town, data = { lakes, streams: [], waterways: [], infill: town.infill, crags: town.crags }, H = sampler(heights)
   // What the worker does, one part after the other.
-  const banks = bankShapes(H), low = shoreShapes(H, lakes), top = cliffTop(town.crags, H), high = highShapes(H, top), whole = wholeHeath(H, top, banks, low, high, lakes)
+  const banks = bankShapes(H), low = shoreShapes(H, lakes), top = cliffTop(cragPlan(cragFaces(town.crags, H), H), H), high = highShapes(H, top), whole = wholeHeath(H, top, banks, low, high, lakes)
   assert.ok([...banks, ...low, ...high].every(({ index, position }) => index.length > 3000 && index.every(k => k < position.length / 3)))
   let worker
   const crew = groundCrew(data, [], heights, () => plan, () => worker = { postMessage(message) { this.sent = message }, terminate() {} })
@@ -371,6 +375,35 @@ test('the grass along the roads is the same from the worker and from the page', 
   worker.onmessage({ data: ['grass', moved] })
   assert.equal(await crew.grass(() => 'own'), moved)
   assert.deepEqual(await groundCrew(town, paved, heights, () => plan, null).grass(() => 'own'), 'own')
+})
+
+test('the worker finds the same trees without room as the page', async t => {
+  const H = sampler(heights), paved = [...town.roads, ...hillPaths, ...yardTracks, ...shopWalks], doorways = pavedYards(town), trees = read('geo/trees.bin')
+  const survey = new Uint16Array(trees.buffer.slice(trees.byteOffset, trees.byteOffset + trees.length)), parts = {}
+  // The script of the worker itself, which answers with one part after the other.
+  t.after(() => { delete globalThis.onmessage; delete globalThis.postMessage })
+  globalThis.onmessage = null
+  globalThis.postMessage = ([name, part]) => { parts[name] = part }
+  await import('../src/groundWorker.js')
+  const desk = { postMessage: message => globalThis.onmessage({ data: structuredClone(message) }), terminate() {} }
+  const crew = groundCrew({ ...town, doorways }, paved, heights, () => plan, () => desk)
+  crew.survey(survey.buffer)
+  for (const [name, part] of Object.entries(parts)) desk.onmessage({ data: [name, part] })
+  const crowded = await crew.crowded()
+  // The page looks at its own cliffs, streams and roads.
+  const streams = channels(town, H, roadIndex(paved)), crags = cragPlan(cragFaces(town.crags, H), H, roadIndex(paved).blocked), rock = shoreRock(town.lakes)
+  const open = openGround(town, roadIndex(town.roads.filter(([line]) => woodlandRoad(line))), crags, (x, z, margin) => shoreClearing(rock, x, z, margin), streams)
+  const full = noRoom(roadIndex([...paved, ...doorways]), streams.shoreHeight, open)
+  let some = 0
+  for (let n = 0, i = 0; i < survey.length; n++, i += 3) {
+    const own = full(survey[i] / 10 - 2800, survey[i + 1] / 10 - 2800, treeHeight(survey[i + 2]))
+    if (own) some++
+    if (!!crowded[n] !== !!own) assert.fail(`tree ${n}: worker ${crowded[n]}, page ${own}`)
+  }
+  assert.ok(crowded.length === survey.length / 3 && some > 8000 && some < 40000, `${some} without room`)
+  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'tiles', 'crowded', 'grass'], 'in the order in which the page wants them')
+  assert.deepEqual(parts.grass, roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)))
+  assert.equal(await groundCrew(town, paved, heights, () => plan, null).crowded(), null, 'the page asks for each tree itself')
 })
 
 test('the old trees come from the worker whole, with the dice for their needles and hedges', async () => {

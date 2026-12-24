@@ -47,27 +47,26 @@ import { shopWalks } from './shopApproaches.js'
 import { pavedYards } from './litterPlan.js'
 import { openShops } from './openShops.js'
 import { eastWood } from './eastWood.js'
-import { eastGrade, fillBlocks, ridgeOpening, woodlandRoad } from './eastRidge.js'
+import { eastGrade, fillBlocks, woodlandRoad } from './eastRidge.js'
 import { pathDistance, sandDistance, trailX } from './ridgeClearings.js'
 import { hollowBlocks } from './hollowPlan.js'
 import { lakeWood } from './lakeWoods.js'
-import { hikeBlocks, hikeClearing, hikeFloor } from './hikePlan.js'
+import { hikeBlocks, hikeFloor } from './hikePlan.js'
 import { hike } from './hike.js'
 import { covers, patch } from './patches.js'
 import { plantQuarryWood } from './quarryWood.js'
 import { gradeServiceYard } from './novostroyekPlan.js'
 import { gradeSquare } from './plazas.js'
 import { gradeStadium } from './stadiumPlan.js'
-import { gradeHospital, onHospital } from './hospitalPlan.js'
-import { onRestHouse } from './restHousePlan.js'
-import { farmClearing, gradeMilka, onMilka } from './milkaPlan.js'
+import { gradeHospital } from './hospitalPlan.js'
+import { gradeMilka } from './milkaPlan.js'
 import { gradeZaozyornaya } from './zaozyornayaPlan.js'
 import { gradeGardens } from './gardenStreetsPlan.js'
-import { gradeFireStation, onFireStation, fireStationPlot } from './fireStationPlan.js'
-import { cornerPlot, gradeTsentralnaya, onCorner } from './tsentralnayaPlan.js'
+import { gradeFireStation } from './fireStationPlan.js'
+import { gradeTsentralnaya } from './tsentralnayaPlan.js'
 import { gradeVolcano } from './volcanoPlan.js'
-import { gradePineRoad, onPineRoad } from './pineRoadPlan.js'
-import { bankBlocks, onSouthRoad } from './southRoadPlan.js'
+import { gradePineRoad } from './pineRoadPlan.js'
+import { bankBlocks } from './southRoadPlan.js'
 import { townBlocks } from './novostroyekRoadPlan.js'
 import { cornerBlocks } from './stationRoadsPlan.js'
 import { bogForest, tussocks } from './bogForest.js'
@@ -90,6 +89,7 @@ import { channels, banks } from './streams.js'
 import { groundCrew, groundWorker } from './groundCrew.js'
 import { sow, strewStones, waterline, waterside } from './waterside.js'
 import { roadsideGrass } from './roadsideGrass.js'
+import { noRoom, openGround } from './treeRoom.js'
 import { graniteField } from './granite.js'
 import { outcropStones } from './outcropStones.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
@@ -183,15 +183,15 @@ import { heath } from './heath.js'
 import { cragFaces, openHeath } from './rockWork.js'
 import { climbBlocks, climbFaces } from './climbPlan.js'
 import { browSite } from './churchScarp.js'
-import { loversBlocks, loversClearing } from './loversRockPlan.js'
+import { loversBlocks } from './loversRockPlan.js'
 import { loversRock } from './loversRock.js'
 import { shoreRock } from './shoreRock.js'
 import { shoreBlocks } from './shoreRockPlan.js'
 import { farHills } from './farHills.js'
-import { byTower, gradeTower } from './waterTowerPlan.js'
+import { gradeTower } from './waterTowerPlan.js'
 import { gradePowerHouse } from './powerHousePlan.js'
 import { outcrop } from './outcrop.js'
-import { sampler, sky, turf, forest, inTown, water, clamp, verges } from './landscape.js'
+import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { closer, swayed } from './climbTrees.js'
 import { town, mix, dist, paintWith } from './model.js'
 import { paintShop } from './paintShop.js'
@@ -345,10 +345,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   yardGrade(raw, H, roads)
   fitPonds(raw, data.lakes, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
-  // Let the worker begin at once, because the page needs the first rocks soon.
-  const ground = groundCrew(data, paved, raw, () => streams, digger && (() => digger))
   // The paving at the staircases came later. What is sown before it keeps its place and gets trimmed.
   const doorways = pavedYards(data), trodden = roadIndex([...paved, ...doorways])
+  // Let the worker begin at once, because the page needs the first rocks soon.
+  const ground = groundCrew({ ...data, doorways }, paved, raw, () => streams, digger && (() => digger))
+  woodland.then(ground.survey, () => {})
   const streams = channels(data, H, roads)
   await breathe()
   const tracks = trackTexture(painting)
@@ -516,22 +517,17 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   ctx.drawImage(assets.geology.image, 0, 0)
   const mask = ctx.getImageData(0, 0, 1401, 1401).data
   const wetland = railReeds(data)
-  // The rock of the map is only bare where it says so with full strength. Plants that know their way about the knolls ask without it.
-  function exposed(x, z, rock = true) {
+  // What only the page knows of: the rock on the map, the bog and the reeds. The map's rock is only bare where it says
+  // so with full strength. Plants that know their way about the knolls ask without it.
+  function stony(x, z, rock = true) {
     const i = 4 * (Math.round((x + 2800) / 4) + 1401 * Math.round((z + 2800) / 4))
     return (
       mask[i + 1] > 58 ||
       (rock && mask[i] > 166 && mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118) ||
-      crags.bare(x, z) || bog.opening(x, z) || hikeClearing(x, z) || lakeRock.clearing(x, z, 0.5) ||
-      streams.inside(x, z, 1.05) ||
-      inTown(x, z) && (
-        ridgeOpening(data, easternTracks, x, z) || byTower(x, z) || loversClearing(x, z) || wetland?.bare(x, z) ||
-        onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
-        onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
-        onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || onSouthRoad(x, z, 0.4) || farmClearing(x, z) || onMilka(x, z, 0.5)
-      )
+      bog.opening(x, z) || wetland?.bare(x, z)
     )
   }
+  const open = openGround(data, easternTracks, crags, lakeRock.clearing, streams), exposed = (x, z, rock) => stony(x, z, rock) || open(x, z)
   // The ground itself, and the ground with the trunks and boulders that lie on it.
   let lying
   function floor(x, z) {
@@ -578,9 +574,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   walks.trim(plants.shrubs, 8)
   // No fern comes up where berries or mushrooms grow.
   const smallGrowth = smallPlaces((x, z) => shoots.forget(x, z))
+  const crowded = await ground.crowded(), full = noRoom(trodden, streams.shoreHeight, open)
   const { refreshTrees, shoots, prepareSeasons, askViews, forgetViews, bushes, woods, posts, stems, climbs, stand } = forest(
     scene,
     new Uint16Array(trees),
+    (x, z, h, n) => stony(x, z) || (crowded ? crowded[n] : full(x, z, h)),
     streams.shoreHeight,
     season,
     small,

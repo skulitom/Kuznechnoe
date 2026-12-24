@@ -1,10 +1,9 @@
 import { findPlaces, sharePlaces, withPlaces } from './groundPlaces.js'
-import { inRailClearing, onRailApron } from './zelyonaya.js'
-import { isBroadleaf, onLanePlots, onPlotFloor } from './zelyonayaPlan.js'
-import { onLakeFloor, onLakePlots } from './zaozyornayaPlan.js'
-import { onLadozhskaya, onLadozhskayaFloor } from './ladozhskayaPlan.js'
-import { bendClearing, onBendPaving } from './railBendPlan.js'
-import { inCrossingYard } from './crossingYard.js'
+import { onRailApron } from './zelyonaya.js'
+import { isBroadleaf, onPlotFloor } from './zelyonayaPlan.js'
+import { onLakeFloor } from './zaozyornayaPlan.js'
+import { onLadozhskayaFloor } from './ladozhskayaPlan.js'
+import { onBendPaving } from './railBendPlan.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
 import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
@@ -20,9 +19,6 @@ import { lifeTexture, lilyPads, pondWater } from './pondWater.js'
 import { runningWater } from './streams.js'
 import { minerals } from './granite.js'
 import { knollGround, knollLight } from './knollGround.js'
-import { onEastSite } from './novostroyekPlan.js'
-import { onShopBay } from './shopApproaches.js'
-import { kniClearing } from './kniPlan.js'
 import { inSlices } from './frameBudget.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
@@ -36,11 +32,7 @@ import { climbTrees } from './climbTrees.js'
 import { plantTree, plantShrub, treePose, heldAt, raised, variationGLSL } from './treePlacement.js'
 import { brightest, formLimits, treeViews, viewGLSL } from './treeViews.js'
 import { clearing } from './centralPlan.js'
-import { inPlots } from './upperPlots.js'
 import { courtWinter } from './courtWinter.js'
-import { inLakeBend } from './lakeRoad.js'
-import { townOpening } from './novostroyekRoadPlan.js'
-import { stationRoadsOpening } from './stationRoadsPlan.js'
 import { yardWood } from './stationRoads.js'
 import { onCentreBay } from './centrePlan.js'
 import { onHospital } from './hospitalPlan.js'
@@ -49,43 +41,28 @@ import { mistGLSL } from './groundMist.js'
 import { onMilka } from './milkaPlan.js'
 import { bankGround } from './dutyPlan.js'
 import { onFireStation, stationGrounds } from './fireStationPlan.js'
-import { cornerPlot, onCorner } from './tsentralnayaPlan.js'
+import { onCorner } from './tsentralnayaPlan.js'
 import { onPineRoad } from './pineRoadPlan.js'
-import { onRoadPlots, onSouthRoad, stoneView } from './southRoadPlan.js'
-import { onShkolnayaFloor, onShkolnayaPlots } from './shkolnayaPlan.js'
-import { onAlmazFloor, onAlmazPlots } from './almazPlan.js'
+import { onSouthRoad, stoneView } from './southRoadPlan.js'
+import { onShkolnayaFloor } from './shkolnayaPlan.js'
+import { onAlmazFloor } from './almazPlan.js'
 import { onBackyard } from './backyardPlan.js'
-import { onGardenFloor, onGardenStreets } from './gardenStreetsPlan.js'
-import { byMiddleStreet, onMiddleFloor, onMiddlePlots } from './tsentralnayaHomesPlan.js'
-import { pondOpening } from './forestPondPlan.js'
-import { inGarden } from './allotmentPlan.js'
+import { onGardenFloor } from './gardenStreetsPlan.js'
+import { onMiddleFloor, onMiddlePlots } from './tsentralnayaHomesPlan.js'
 import { bedTexture, clearWater, troddenSand } from './lakeBed.js'
 import { vergeSurface } from './okunovkaVerge.js'
-import { lakeFloor, woodClearing } from './lakeWoods.js'
+import { lakeFloor } from './lakeWoods.js'
 import { matPicture, matStep, matWater } from './railMat.js'
-import { reedOpening, meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
-import { gardenMargin } from './pondGardens.js'
-import { cornerView, cornerGrove } from './crossroads.js'
+import { meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
+import { cornerGrove } from './crossroads.js'
 import { thinSnow } from './junctionSnow.js'
-import { atShop } from './shopPlan.js'
-import { onEastLawn } from './eastGardens.js'
-import { courtLawn } from './courtGardens.js'
 import { bankSurface, forkMargin } from './gagarinaFork.js'
-import { inClearing } from './ridges.js'
-import { onPionerskaya } from './pionerskaya.js'
-import { onStreet, trodden } from './pionerskayaPlan.js'
-import { inHedge, onStreet as onMolodyozhnaya } from './molodyozhnayaPlan.js'
-import { planted as onYubileynaya } from './yubileynayaPlan.js'
-import { knollOpen, lotMeadow } from './waterTowerPlan.js'
-import { onStadium, schoolClearing, schoolRegrowth } from './stadiumPlan.js'
+import { trodden } from './pionerskayaPlan.js'
+import { inHedge } from './molodyozhnayaPlan.js'
+import { onStadium, schoolRegrowth } from './stadiumPlan.js'
 import { loversBirch, loversTreeHeight } from './loversRockPlan.js'
 import { powerClearing, onPowerApron } from './substationPlan.js'
-import { inStationYard } from './stationYard.js'
-import { stationClearing } from './stationGardens.js'
-import { onRailApproach } from './levelCrossing.js'
-import { onForecourt, railLocal } from './stationPlan.js'
-import { onPlaza } from './plazas.js'
-import { onTurnLawn } from './gagarinaPlan.js'
+import { railLocal } from './stationPlan.js'
 import * as T from 'three'
 import { plantGlade } from './glades.js'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
@@ -1232,14 +1209,12 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
 // Trees from this height on stand in the same places for everybody, on a phone too.
 export const everywhere = 12
 
-// The box around the town, with its station, its ponds and the hill behind them.
-export const inTown = (x, z) => x > -400 && x < 2110 && z > -740 && z < 1320
-
 // Paint a small atlas of layered branches. The instanced crowns lean toward
 // overhead cameras, keeping a full silhouette at high viewing angles.
 export function forest(
   scene,
   trees,
+  crowded,
   H,
   season,
   small,
@@ -1275,68 +1250,7 @@ export function forest(
     const kind = treeKind(trees[i + 2])
     let h = treeHeight(trees[i + 2])
     let broad = isLeafy(kind) > 0
-    if (
-      onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onBackyard(x, z, .8) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || onLakePlots(x, z) ||
-      beachClearing(x, z, 1.6) ||
-      shoreOpening(x, z) || woodClearing(x, z) ||
-      (x < -300 && x > -853 && z < -576 && z > -1596 && roads.blocked(x, z, null, Math.min(4, h * 0.32))) ||
-      (x > -858 && x < -775 && z > -1545 && z < -1513) ||
-      onSandHeaps(x, z, H) ||
-      exposed(x, z) ||
-      roads.blocked(x, z, null, 0.14) ||
-      // Places in the town. Nearly three trees of four stand outside of it and need not be asked about them.
-      inTown(x, z) && (
-      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || byMiddleStreet(x, z) || onMiddleFloor(x, z, 1.2) || onLadozhskaya(x, z) ||
-      hallMeadow(x, z) ||
-      onPioneerPaving(x, z, 2.3) ||
-      inCourt(x, z, 2.49) ||
-      (x > 1274 && x < 1298 && z < -199 && z > -245) ||
-      byYard(x, z, 2.49) ||
-      (x > 145 && x < 223 && z > 0 && z < 145 && roads.blocked(x, z, null, 1.5)) ||
-      (x > 1064 && x < 1235 && z > -80 && z < -10 && roads.blocked(x, z, null, 1.3)) ||
-      onCentreBay(x, z, 2) ||
-      townOpening(x, z, h) || stationRoadsOpening(x, z, h) ||
-      (inLakeBend(x, z) &&
-        (roads.blocked(x, z, null, Math.max(4, h * 0.44)) || (x > 942 && z > 420 && z < 467 && x < 1010))) ||
-      onEastSite(x, z) || onShopBay(x, z, 1.65) ||
-      (x > 1293 && x < 1537 && z > -124 && z < 75 && roads.blocked(x, z, null, h * 0.36)) ||
-      inGarden(x, z, 2.32) ||
-      pondOpening(x, z) ||
-      (x > 655 && x < 870 && z > -116 && z < 54 && roads.blocked(x, z, null, h * 0.36)) ||
-      gardenMargin(x, z) ||
-      reedOpening(x, z) ||
-      (x > 278 && x < 322 && z > -148 && z < -83 && h > 7 && x > 290 + 0.1 * (z + 121)) ||
-      (x > 328 && x < 435 && z > -54 && z < 115 && x > 329 + 0.34 * z && x < 412 + 0.31 * z) ||
-      (x > 190 && x < 306 && z > 171 && z < 396 && roads.blocked(x, z, null, 3.12)) ||
-      clearing(x, z) ||
-      kniClearing(x, z) ||
-      cornerPlot(x, z) || cornerView(x, z) || onPineRoad(x, z, 1.2) || onSouthRoad(x, z, 1.4) || onRoadPlots(x, z) ||
-      (x > -290 && x < 30 && z < -41 && z > -306 && roads.blocked(x, z, null, Math.min(4, h * 0.34))) ||
-      (x > -204 && x < 19 && z < -231 && z > -506 && roads.blocked(x, z, null, 2.82)) ||
-      (z > -288 && z < -236 && Math.abs(x - 0.724 * z - 184.3) < 8) ||
-      inPlots(x, z) ||
-      atShop(x, z) ||
-      onEastLawn(x, z) ||
-      courtLawn(x, z) ||
-      onForecourt(x, z) ||
-      onPlaza(x, z) ||
-      onTurnLawn(x, z) ||
-      (x > -128 && x < -59 && z > -263 && z < -173) ||
-      (x > -198 && x < -145 && z > -246 && z < -179) ||
-      (x > -256 && x < -201 && z > -377 && z < -327) ||
-      (x > -372 && x < -341 && z > -437 && z < -402) ||
-      onRailApproach(x, z) ||
-      inStationYard(x, z) ||
-      stationClearing(x, z) ||
-      powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
-      onPionerskaya(x, z) || onStreet(x, z) || onMolodyozhnaya(x, z) || onYubileynaya(x, z) || lotMeadow(x, z) || knollOpen(x, z) ||
-      schoolClearing(x, z) ||
-      (x > 570 && x < 589 && z < -119 && z > -142) ||
-      (x > 579 && x < 597 && z < -97 && z > -115) ||
-      inClearing(x, z) ||
-      (x > 980 && x < 1410 && Math.abs(z + 159 - (x - 1143) * 0.369) < 19 && roads.blocked(x, z, null, 1.35))
-      )
-    ) {
+    if (crowded(x, z, h, i / 3)) {
       for (let i = 0; i < 4; i++) rand()
       continue
     }
