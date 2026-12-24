@@ -17,7 +17,8 @@ import { orderDrawing, settle } from '../src/drawOrder.js'
 import { hush, wakeAll } from '../src/quietShapes.js'
 import { drawAgain } from '../src/sameAgain.js'
 import { saplings } from '../src/saplings.js'
-import { graniteField, rubbleSize } from '../src/granite.js'
+import { graniteField } from '../src/granite.js'
+import { rubbleSize } from '../src/outcropStones.js'
 import { yardRoofs } from '../src/yardRoofs.js'
 import { indexedNormals } from '../src/meshNormals.js'
 import { sceneOutput } from '../src/sceneOutput.js'
@@ -374,17 +375,51 @@ test('shared rods restore both caps and small fittings between distant and close
     [new T.Matrix4().makeScale(.03, 10, .03).setPosition(0, 0, z), 0x555555],
     [new T.Matrix4().makeScale(.01, .01, .01).setPosition(0, 0, z), 0xffffff],
   ])
-  const far = batch(-400), near = batch(-10)
+  const far = batch(-400), near = batch(-10), [wall, end] = geo.groups
   far.onBeforeRender(renderer, null, camera)
   assert.equal(far.count, 1)
-  assert.equal(geo.index.count, geo.groups[0].count)
+  assert.equal(geo.index.count, wall.count / 2)
   near.onBeforeRender(renderer, null, camera)
-  assert.equal(geo.index, full)
+  assert.equal(geo.index.count, wall.count / 2 + end.count)
   assert.equal(near.count, 2)
   far.onBeforeRender(renderer, null, camera)
   far.onBeforeShadow()
   assert.equal(far.count, 2)
   assert.equal(geo.index, full)
+})
+
+test('a side of a box or a rod turned half round is the side across from it, so the eye misses none', () => {
+  const eyes = Array.from({ length: 200 }, (_, i) => new T.Vector3(Math.sin(i * 7.1), Math.sin(i * 3.7), Math.sin(i * 5.3)).multiplyScalar(1 + i % 9))
+  const place = new T.Matrix4().compose(new T.Vector3(.4, -.3, .2), new T.Quaternion().setFromEuler(new T.Euler(.7, 1.9, -.4)), new T.Vector3(.2, 2.5, .2))
+  for (const [geo, count] of [[new T.BoxGeometry(), 18], [new T.CylinderGeometry(1, 1, 1, 6), 36]]) {
+    const mesh = propMesh(geo, new T.MeshLambertMaterial(), [[place, 0xffffff]]), camera = new T.PerspectiveCamera()
+    const corner = (name, i) => new T.Vector3().fromBufferAttribute(geo.attributes[name], i)
+    // Corners in order, each with its light, as they reach the picture. The same sums as in the shader.
+    function drawn(eye) {
+      const { array } = geo.index, faces = []
+      for (let i = 0; i < array.length; i += 3) {
+        const facing = corner('facing', array[i]), turn = new T.Vector3(1, 1, 1)
+        if (eye) {
+          const [x, y, z] = [0, 1, 2].map(k => new T.Vector3().setFromMatrixColumn(place, k)), ahead = new T.Vector3()
+          ahead.addScaledVector(y.clone().cross(z), facing.x).addScaledVector(z.clone().cross(x), facing.y).addScaledVector(x.clone().cross(y), facing.z)
+          if (ahead.dot(eye.clone().sub(new T.Vector3().setFromMatrixPosition(place))) < 0) turn.set(...facing.y > .5 ? [1, -1, -1] : [-1, 1, -1])
+        }
+        const ends = [0, 1, 2].map(k => corner('position', array[i + k]).multiply(turn).applyMatrix4(place)), light = [0, 1, 2].map(k => corner('normal', array[i + k]).multiply(turn))
+        faces.push({ ends, name: [...ends, ...light].map(p => p.toArray().map(v => (v + 1e-9).toFixed(4))).join() })
+      }
+      return faces
+    }
+    const ahead = ({ ends: [a, b, c] }, eye) => b.clone().sub(a).cross(c.clone().sub(a)).dot(eye.clone().sub(a)) > 1e-9
+    for (const eye of eyes) {
+      mesh.onBeforeShadow()
+      const whole = drawn(null).filter(face => ahead(face, eye)).map(face => face.name)
+      camera.position.copy(eye)
+      mesh.onBeforeRender({ domElement: { height: 1080 } }, null, camera)
+      assert.equal(geo.index.count, count)
+      const near = drawn(eye).filter(face => ahead(face, eye)).map(face => face.name)
+      assert.deepEqual(near.sort(), whole.sort())
+    }
+  }
 })
 
 test('distant roofs keep all four sheet corners and restore corrugations at higher resolution', () => {
@@ -2025,6 +2060,15 @@ test('a distant carving drops hidden detail without losing its size and returns 
   }
   assert.ok(box.getSize(v).toArray().every(size => size > 1.85))
   assert.ok(area > 0.88 * 4 * Math.PI && area < 1.1 * 4 * Math.PI, String(area))
+  // The surface stays closed: every edge is shared with a neighbouring face.
+  const edges = new Map(), place = i => [p.getX(i), p.getY(i), p.getZ(i)].join()
+  for (let i = 0; i < list.length; i += 3)
+    for (const [k, w] of [[0, 1], [1, 2], [2, 0]]) {
+      const from = place(list[i + k]), to = place(list[i + w])
+      edges.set(from + '|' + to, (edges.get(from + '|' + to) ?? 0) + 1)
+      edges.set(to + '|' + from, (edges.get(to + '|' + from) ?? 0) - 1)
+    }
+  assert.ok([...edges.values()].every(open => !open), `${[...edges.values()].filter(Boolean).length / 2} open edges`)
   const mesh = distantDetail(new T.Mesh(geometry, new T.MeshBasicMaterial()), 0.2)
   const camera = new T.PerspectiveCamera(60, 1, 0.1, 9000)
   const renderer = { info: { render: { frame: 1 } }, domElement: { height: 1080 } }, full = geometry.index

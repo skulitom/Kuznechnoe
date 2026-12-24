@@ -59,7 +59,7 @@ export function homeWood({ H, plants, survey, standing, clear }) {
     for (let i = 0; i < wide * deep / 1.6; i++) {
       const x = west + wide * rand(), z = north + deep * rand(), size = rand(), kind = rand(), room = gap * (.82 + .36 * rand()), look = [rand(), rand(), rand()]
       const wall = fromWall(x, z)
-      if (!inside(x, z, ring) || wall < 3.2 || inView(x, z) || !clear(x, z, 1.5) || taken.some(([a, b]) => abs(a - x) < room && hypot(a - x, b - z) < room)) continue
+      if (!inside(x, z, ring) || wall < 3.2 || inView(x, z) || !clear(x, z, 1.5) || taken.some(p => abs(p[0] - x) < room && hypot(p[0] - x, p[1] - z) < room)) continue
       taken.push([x, z])
       const spruce = kind < dark && wall > 6
       // Birch, alder, rowan and aspen. Close to the wall they are younger.

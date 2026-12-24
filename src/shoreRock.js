@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { outcrop, rockRoots } from './outcrop.js'
+import { outcrop, outcrops, rockRoots } from './outcrop.js'
 import { woodland } from './undergrowth.js'
 import { pineSprays } from './bogForest.js'
 import { rockPine } from './loversRock.js'
@@ -14,8 +14,7 @@ export function shoreRock(scene, { lakes, H, raw, season, overcast, assets, plan
   const rock = plan(lakes)
   if (!rock) return { sites: [], level: (x, z, y) => y, clearing: () => false }
   const clearing = (x, z, margin) => shoreClearing(rock, x, z, margin)
-  const sites = shoreSites(raw, lakes), levels = sites.map((site, i) => outcrop(scene, site, H, season, assets, shapes[i]))
-  const level = (x, z, base) => levels.reduce((y, up) => up(x, z, y), base)
+  const sites = shoreSites(raw, lakes), level = outcrops(sites, sites.map((site, i) => outcrop(scene, site, H, season, assets, shapes[i])))
   const floor = (x, z) => level(x, z, H(x, z))
 
   // The older planting along this bank stood on soil. Leave the open rock clear of it.

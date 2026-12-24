@@ -16,6 +16,7 @@ import { carried } from '../src/items.js'
 import { invitation, position, readPosition, walkParty } from '../src/walkParty.js'
 import { bounds } from '../src/walk.js'
 import { preparedDetail } from '../src/cellMeshes.js'
+import { propMesh } from '../src/spatialBatches.js'
 
 const solid = () => new T.MeshLambertMaterial()
 function townOf(...meshes) {
@@ -122,6 +123,16 @@ test('surface search finds plain, instanced and mirrored walls, and respects vis
     const front = cast(set, 0, 1.7, 0, 0, 0, -1, 5)
     assert.ok(Math.abs(front.distance - 2.75) < 1e-6, 'mirror ' + mirror)
     assert.ok(Math.abs(front.nz - 1) < 1e-6)
+  }
+})
+
+test('a post stops paint and snowballs from every side, also after it was drawn from close by', () => {
+  for (const shape of [new T.BoxGeometry(), new T.CylinderGeometry(1, 1, 1, 6)]) {
+    const post = propMesh(shape, solid(), [[new T.Matrix4().makeScale(.2, 2, .2).setPosition(0, 1, -3), 0xffffff]])
+    const { index } = townOf(post), aims = [[0, 1, 0], [0, -1, 0]]
+    for (let a = .1; a < 6.2; a += .5) aims.push([Math.sin(a), 0, Math.cos(a)])
+    post.onBeforeRender({ domElement: { height: 1080 } }, null, new T.PerspectiveCamera())
+    for (const [x, y, z] of aims) assert.ok(cast(everything(index), -2 * x, 1 - 2 * y, -3 - 2 * z, x, y, z, 2), `${shape.type} from ${[x, y, z]}`)
   }
 })
 

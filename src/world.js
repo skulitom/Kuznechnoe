@@ -36,7 +36,7 @@ import { sandPrintView } from './sandPrints.js'
 import { angelView } from './angelView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
-import { fitPonds, pondBlocks, pondGreens } from './pondPlan.js'
+import { fitPonds, pondBlocks } from './pondPlan.js'
 import { pondSedge } from './pondSedge.js'
 import { shopWalks } from './shopApproaches.js'
 import { pavedYards } from './litterPlan.js'
@@ -67,7 +67,7 @@ import { townBlocks } from './novostroyekRoadPlan.js'
 import { cornerBlocks } from './stationRoadsPlan.js'
 import { bogForest, tussocks } from './bogForest.js'
 import { onBendPaving } from './railBendPlan.js'
-import { yardStraw } from './oldTrees.js'
+import { oldGroves, yardStraw } from './oldTrees.js'
 import { bogPlan } from './volkovskoye.js'
 import { fitRailLake } from './railMarsh.js'
 import { waterField, waterLevels } from './swimming.js'
@@ -83,7 +83,9 @@ import { reedCanopy } from './railReeds.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { groundCrew, groundWorker } from './groundCrew.js'
+import { sow, strewStones, waterline, waterside } from './waterside.js'
 import { graniteField } from './granite.js'
+import { outcropStones } from './outcropStones.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
 import { breathe, frameBudget, inSlices } from './frameBudget.js'
@@ -153,6 +155,7 @@ import { soreness } from './remedy.js'
 import { graspView, gripView } from './gripView.js'
 import { rockHands } from './rockHands.js'
 import { gritTexture } from './grit.js'
+import { barkTexture } from './branchAtlas.js'
 import { cats as catHomes, neighbourhoodCats } from './cats.js'
 import { catPaths } from './catPaths.js'
 import { solidHouses } from './solidHouses.js'
@@ -174,7 +177,7 @@ import { farHills } from './farHills.js'
 import { byTower, gradeTower } from './waterTowerPlan.js'
 import { gradePowerHouse } from './powerHousePlan.js'
 import { outcrop } from './outcrop.js'
-import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
+import { sampler, sky, turf, forest, inTown, water, clamp, verges } from './landscape.js'
 import { town, mix, dist, paintWith } from './model.js'
 import { paintShop } from './paintShop.js'
 
@@ -333,6 +336,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await breathe()
   const tracks = trackTexture(painting)
   assets.grits = gritTexture(painting, small || software ? 512 : 1024)
+  barkTexture(painting)
   const shade = treeShade()
   const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
   // In each pause from here on, send the graphics card one picture that is
@@ -414,6 +418,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     overcast,
     streams.shoreHeight,
     rest,
+    () => ground.trees(() => oldGroves(H)),
   )
   await rest()
   if (!small) prepareFacades(renderer, scene)
@@ -427,11 +432,19 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   gather()
   if (parallel && !small) compileShadows(renderer, scene, sun, ambient, shadowed)
   await rest()
-  banks(streams, H, roads, plants, rocks)
+  const growth = await ground.growth(() => waterside(data.lakes, streams, H, roads))
+  banks(streams, plants)
+  sow(growth.brooks.grass, plants.grass)
+  strewStones(growth.brooks.stones, rocks)
   // Granite variants are seeded in insertion order. Keep the existing banks unchanged.
   rocks.push(...pondRocks)
   const gardenPond = findPond(data.lakes)
-  const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
+  const reeds = marshPlants(scene, season, H, growth.marsh)
+  sow(growth.marsh.shrubs, plants.shrubs)
+  sow(growth.marsh.grass, plants.grass)
+  strewStones(growth.marsh.stones, rocks)
+  // The meshes have cells of their own later on, so do not hold on to the numbers.
+  growth.marsh = null
   await rest()
   const faces = cragFaces(data.crags, H), crags = cragPlan(faces, H, roads.blocked), climbs = faces.length - climbFaces(H).length
   const joints = cragBlocks(crags), cliffs = cragMeshes(scene, crags, season, assets, joints), cliffFace = cragFace(crags, joints)
@@ -441,18 +454,14 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const lovers = loversRock(scene, H, cliffTop, season, overcast, assets, plants, loversShapes)
   const lakeRock = shoreRock(scene, { lakes: data.lakes, H: streams.shoreHeight, raw: H, season, overcast, assets, plants, shapes: await ground.shore() })
   const cragLevel = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground))))
-  // The water beside a stone, from a lake or a brook.
-  const { shore } = waterField(data.lakes)
-  const waterline = (x, z) => {
-    const near = shore(x, z), stream = streams.nearest(x, z)
-    return near?.away < 3.2 ? near.level : stream?.dist < stream?.width + 1 ? stream.level : undefined
-  }
+  const besideWater = waterline(data.lakes, streams)
+  const strewn = await ground.stones(() => outcropStones(data.outcrops, H, roads, besideWater))
   const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen.filter(f => f.order < climbs), ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
     ...pondBlocks(data.lakes, (x, z, gap) => roads.blocked(x, z, null, gap)),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
       Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H), ...townBlocks(data), ...cornerBlocks(data),
     ...crags.fallen.filter(f => f.order >= climbs), ...climbBlocks().filter(({ x, z, r }) => !roads.blocked(x, z, null, r + 0.4))],
-    waterline)
+    besideWater, strewn)
   await rest()
   const breeze = { value: 0 }
   const dryGrass = bogForest(scene, H, bog, assets, season, overcast, plants, roads, small, breeze)
@@ -486,14 +495,16 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   function exposed(x, z) {
     const i = 4 * (Math.round((x + 2800) / 4) + 1401 * Math.round((z + 2800) / 4))
     return (
-      ridgeOpening(data, easternTracks, x, z) || crags.bare(x, z) || byTower(x, z) ||
-      onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
-      onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
-      onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || onSouthRoad(x, z, 0.4) || farmClearing(x, z) || onMilka(x, z, 0.5) ||
-      wetland?.bare(x, z) || bog.opening(x, z) || hikeClearing(x, z) || loversClearing(x, z) || lakeRock.clearing(x, z, 0.5) ||
-      streams.inside(x, z, 1.05) ||
       mask[i + 1] > 58 ||
-      mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118
+      (mask[i] > 166 && mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118) ||
+      crags.bare(x, z) || bog.opening(x, z) || hikeClearing(x, z) || lakeRock.clearing(x, z, 0.5) ||
+      streams.inside(x, z, 1.05) ||
+      inTown(x, z) && (
+        ridgeOpening(data, easternTracks, x, z) || byTower(x, z) || loversClearing(x, z) || wetland?.bare(x, z) ||
+        onHospital(x, z, 1.3) || onRestHouse(x, z, 0.4) ||
+        onFireStation(x, z, 1.3) || fireStationPlot(x, z) ||
+        onCorner(x, z, 1.3) || cornerPlot(x, z) || onPineRoad(x, z, 0.5) || onSouthRoad(x, z, 0.4) || farmClearing(x, z) || onMilka(x, z, 0.5)
+      )
     )
   }
   // The ground itself, and the ground with the trunks and boulders that lie on it.
@@ -522,11 +533,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
     rows.length = kept
   }
-  for (const rows of [plants.grass, plants.meadow, plants.flowers]) keepDry(rows)
+  // Grass and flowers still get their turn, once all of them are there.
   keepDry(plants.shrubs, 8)
-  const greens = pondGreens(data.lakes, streams.pondGround, (x, z, gap) => roads.blocked(x, z, null, gap))
-  for (const v of greens.shrubs) plants.shrubs.push(v)
-  for (const v of greens.grass) plants.meadow.push(v)
+  const greens = growth.ponds
+  sow(greens.shrubs, plants.shrubs)
+  sow(greens.grass, plants.meadow)
   for (const tree of greens.trees) plants.trees.push(tree)
   const pathClose = (x, z, gap) => roads.blocked(x, z, null, gap)
   wetWood(wetland, H, pathClose, plants)

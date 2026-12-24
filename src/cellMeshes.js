@@ -198,36 +198,44 @@ export function hazeCells(scene) {
   }
 }
 
-// Merge vertices that share a small cube, colour and general direction, and
-// drop the faces that close up. The result indexes the original vertices, so
-// a distant model needs no buffers of its own apart from this short list.
+// Move all corners in a small cube to the first of them, and drop the faces that close up. If
+// they went to different corners, the surface would come apart and let the sky through. At a
+// hard edge several vertices stand at that corner. Each face takes the one that has its colour
+// and general direction. The result indexes the original vertices, so a distant model needs no
+// buffers of its own apart from this short list.
 export function* coarseSteps(geometry, size, batch = 6000) {
   const { position, normal, color } = geometry.attributes
   const index = geometry.index?.array, count = index?.length ?? position.count
-  const lead = new Map(), cube = new Int32Array(position.count), merged = new Int32Array(position.count).fill(-1)
-  const cubes = new Map(), result = [], half = 32768
-  function vertex(i) {
-    if (merged[i] >= 0) return merged[i]
+  const cube = new Int32Array(position.count).fill(-1), kind = new Uint16Array(position.count)
+  const cubes = new Map(), corner = [], twins = new Map(), result = [], half = 32768
+  function sort(i) {
+    if (cube[i] >= 0) return
     // Sixteen bits for each axis fit exactly in a number.
     const place = ((Math.round(position.getX(i) / size) + half) * 65536 + Math.round(position.getY(i) / size) + half) * 65536 +
       Math.round(position.getZ(i) / size) + half
-    let id = cubes.get(place)
-    if (id === undefined) cubes.set(place, id = cubes.size)
-    let key = cube[i] = id
+    let id = cubes.get(place), way = 0
+    if (id === undefined) cubes.set(place, id = corner.push(i) - 1)
+    cube[i] = id
     if (normal) {
       const x = normal.getX(i), y = normal.getY(i), z = normal.getZ(i)
       const a = Math.abs(x), b = Math.abs(y), c = Math.abs(z)
-      key = key * 6 + (b >= a && b >= c ? (y > 0 ? 0 : 1) : a > c ? (x > 0 ? 2 : 3) : z > 0 ? 4 : 5)
+      way = b >= a && b >= c ? (y > 0 ? 0 : 1) : a > c ? (x > 0 ? 2 : 3) : z > 0 ? 4 : 5
     }
-    if (color) key = key * 512 + (Math.min(7, color.getX(i) * 8) << 6 | Math.min(7, color.getY(i) * 8) << 3 | Math.min(7, color.getZ(i) * 8))
-    const first = lead.get(key)
-    if (first === undefined) lead.set(key, i)
-    return merged[i] = first ?? i
+    if (color) way = way * 512 + (Math.min(7, color.getX(i) * 8) << 6 | Math.min(7, color.getY(i) * 8) << 3 | Math.min(7, color.getZ(i) * 8))
+    kind[i] = way
+    const first = corner[id], key = id * 4096 + way
+    if (!twins.has(key) && position.getX(i) === position.getX(first) && position.getY(i) === position.getY(first) && position.getZ(i) === position.getZ(first)) twins.set(key, i)
   }
+  const vertex = i => twins.get(cube[i] * 4096 + kind[i]) ?? corner[cube[i]]
+  for (let i = 0; i < count; i++) {
+    if (i && i % (3 * batch) === 0) yield
+    sort(index ? index[i] : i)
+  }
+  yield
   const kept = new Set()
   for (let i = 0; i < count; i += 3) {
     if (i && i % (3 * batch) === 0) yield
-    const a = vertex(index ? index[i] : i), b = vertex(index ? index[i + 1] : i + 1), c = vertex(index ? index[i + 2] : i + 2)
+    const a = index ? index[i] : i, b = index ? index[i + 1] : i + 1, c = index ? index[i + 2] : i + 2
     const p = cube[a], q = cube[b], r = cube[c]
     if (p === q || q === r || p === r) continue
     // Merged strips leave several copies of one face.
@@ -236,7 +244,7 @@ export function* coarseSteps(geometry, size, batch = 6000) {
     const face = ((low * 131072 + p + q + r - low - high) * 131072 + high) * 2 + even
     if (kept.has(face)) continue
     kept.add(face)
-    result.push(a, b, c)
+    result.push(vertex(a), vertex(b), vertex(c))
   }
   return result
 }
