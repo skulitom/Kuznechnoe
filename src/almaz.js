@@ -60,18 +60,18 @@ export function almazStreet(kit) {
 
   // ----- Boards, blocks and firewood -----
   for (const [x, z, a, long, kind] of piles) {
-    const { box, local } = at(x, z, a)
-    if (kind === 'boards') for (let row = 0; row < 5; row++) for (let i = 0; i < 6; i++) box(.3 * (rand() - .5), .08 + .11 * row, -.45 + .18 * i, long * (.9 + .1 * rand()), .06, .16, [0xc7a468, 0xb8955c, 0xd2b27a][floor(3 * rand())])
-    if (kind === 'boards') for (const u of [-1, 0, 1]) for (let row = 0; row < 5; row++) box(u * long * .4, .02 + .11 * row, 0, .08, .05, 1.1, 0x8a7046)
-    if (kind === 'blocks') for (let row = 0; row < 3; row++) for (let i = 0; i < long / .6; i++) for (const v of [-.2, .2]) if (row < 2 || rand() < .6) box(-long / 2 + .3 + .6 * i, .1 + .3 * row, v, .58, .29, .38, [0xc9c7bf, 0xbdbbb2, 0xd3d1c9][floor(3 * rand())])
+    const { on, laid } = at(x, z, a)
+    if (kind === 'boards') for (let row = 0; row < 5; row++) for (let i = 0; i < 6; i++) laid(.3 * (rand() - .5), .08 + .11 * row, -.45 + .18 * i, long * (.9 + .1 * rand()), .06, .16, [0xc7a468, 0xb8955c, 0xd2b27a][floor(3 * rand())])
+    if (kind === 'boards') for (const u of [-1, 0, 1]) for (let row = 0; row < 5; row++) laid(u * long * .4, .02 + .11 * row, 0, .08, .05, 1.1, 0x8a7046)
+    if (kind === 'blocks') for (let row = 0; row < 3; row++) for (let i = 0; i < long / .6; i++) for (const v of [-.2, .2]) if (row < 2 || rand() < .6) laid(-long / 2 + .3 + .6 * i, .1 + .3 * row, v, .58, .29, .38, [0xc9c7bf, 0xbdbbb2, 0xd3d1c9][floor(3 * rand())])
     if (kind !== 'wood') continue
     const n = floor(long / .24)
-    box(0, .44, 0, long, 1, .4, 0x4a3a2c)
+    laid(0, .44, 0, long, 1, .4, 0x4a3a2c)
     for (let row = 0; row < 5; row++) for (let i = 0; i < n; i++) {
       const u = (i - (n - 1) / 2) * .24 + (row % 2) * .1, y = .08 + .195 * row
-      rod(local(u, y, .3 + .04 * rand()), local(u, y, -.3 - .04 * rand()), .104, [0x8b7655, 0x77583a, 0xa98a5e, 0x65503a][floor(4 * rand())])
+      rod(on(u, y, .3 + .04 * rand()), on(u, y, -.3 - .04 * rand()), .104, [0x8b7655, 0x77583a, 0xa98a5e, 0x65503a][floor(4 * rand())])
     }
-    box(0, 1.08, 0, long + .24, .05, .84, 0x5a554c)
+    laid(0, 1.08, 0, long + .24, .05, .84, 0x5a554c)
   }
   // ----- Hay, raked together in the mown field -----
   for (const [x, z, r] of heaps) {

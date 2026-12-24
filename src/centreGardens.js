@@ -183,7 +183,7 @@ function plots({ H, frame, mesh, rod, glass, plants, cover }) {
   for (const [x, z, a, count] of [[1067, 380, -1, 4], [1081, 399, -1, 2], [1057, 412, -0.84, 3], [1098, 404, -0.92, 5]]) {
     for (let i = 0; i < count; i++) {
       const X = x + i * 1.37 * Math.cos(a), Z = z + i * 1.37 * Math.sin(a)
-      const { box, local } = frame(X, H(X, Z), Z, a)
+      const { laid: box, on: local } = frame(X, H(X, Z), Z, a)
       box(0, 0.04, 0, 0.96, 0.32, 3.38, 0x5b4434)
       for (const side of [-1, 1]) box(side * 0.48, 0.13, 0, 0.055, 0.22, 3.42, 0x907552)
       for (let j = -3; j <= 3; j++) {

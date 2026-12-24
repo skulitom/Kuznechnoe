@@ -142,7 +142,7 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
       if (h.foot < .2) return
       // Steps down to the ground.
       const p = f.local(u, 0, .9), drop = p.y - H(p.x, p.z), n = max(1, ceil(drop / .19))
-      for (let j = 0; j < n; j++) f.box(u, -drop * j / n - (drop - drop * j / n + .1) / 2, .3 + .28 * j, w + .5, drop - drop * j / n + .1, .3, [0x9a9080, 0x7f7666][j % 2])
+      for (let j = 0; j < n; j++) f.box(u, -drop * j / n - (drop - drop * j / n + .5) / 2, .17 + .28 * j, w + .5, drop - drop * j / n + .5, .3, [0x9a9080, 0x7f7666][j % 2])
     }
   }
   function wall(h, f, long, holes, end) {
@@ -319,10 +319,13 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
 
   // Dug earth between two boards.
   function bed([x, z, a, long, wide]) {
-    const { local, box } = at(x, z, a)
-    for (const k of [-1, 1]) box(0, .04, k * wide / 2, long, .24, .04, 0x8b7a62)
-    solid.face([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([u, v]) => local(u * long / 2, .12, v * wide / 2)), 0x4c3d2f)
-    for (let u = -long / 2 + .3; u < long / 2; u += .5) { const q = local(u, .1, .5 * (rand() - .5)); plants.meadow.push(q.x, q.y, q.z, .14 + .18 * rand()) }
+    const { on, laid } = at(x, z, a), n = ceil(long / 3)
+    for (let i = 0; i < n; i++) {
+      const u = long * ((i + .5) / n - .5)
+      for (const k of [-1, 1]) laid(u, .04, k * wide / 2, long / n, .24, .04, 0x8b7a62)
+      solid.face([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([k, v]) => on(u + k * long / n / 2, .12, v * wide / 2)), 0x4c3d2f)
+    }
+    for (let u = -long / 2 + .3; u < long / 2; u += .5) { const q = on(u, .1, .5 * (rand() - .5)); plants.meadow.push(q.x, q.y, q.z, .14 + .18 * rand()) }
   }
 
   // Wooden poles with two wires. The first run follows the road, the others start at its nearest pole.

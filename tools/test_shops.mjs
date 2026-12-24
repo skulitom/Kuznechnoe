@@ -409,8 +409,9 @@ class Batch {
 }
 const surface = () => new THREE.Texture()
 function frame(x, y, z, a) {
-  const c = Math.cos(a), s = Math.sin(a)
-  return { local: (u, v, w) => new THREE.Vector3(x + c * u - s * w, y + v, z + s * u + c * w), box() {}, lamp() {}, flood() {} }
+  const c = Math.cos(a), s = Math.sin(a), local = (u, v, w) => new THREE.Vector3(x + c * u - s * w, y + v, z + s * u + c * w)
+  const on = (u, v, w) => { const p = local(u, 0, w); return p.setY(H(p.x, p.z) + v) }
+  return { local, on, box() {}, laid() {}, lamp() {}, flood() {} }
 }
 function drawn({ id }) {
   const scene = new THREE.Scene(), shop = openShops.find(s => s.id === id)

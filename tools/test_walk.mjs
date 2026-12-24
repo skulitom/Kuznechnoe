@@ -1754,11 +1754,10 @@ test('the garden landing narrows on the left and joins the flight without a drop
 test('the garden terrace supports the gable and shrubs stay upright on both banks', () => {
   const plants = { trees: [], shrubs: [], meadow: [] }
   const batch = { face() {} }
-  const frame = (x, y, z, a) => ({
-    box() {},
-    local: (u, v, w) =>
-      new THREE.Vector3(x + u * Math.cos(a) - w * Math.sin(a), y + v, z + u * Math.sin(a) + w * Math.cos(a)),
-  })
+  const frame = (x, y, z, a) => {
+    const local = (u, v, w) => new THREE.Vector3(x + u * Math.cos(a) - w * Math.sin(a), y + v, z + u * Math.sin(a) + w * Math.cos(a))
+    return { box() {}, laid() {}, local, on: (u, v, w) => { const p = local(u, 0, w); return p.setY(H(p.x, p.z) + v) } }
+  }
   const { cover } = yardRoofs()
   pondGardens({ H, frame, plants, cover, strip() {}, rod() {}, wood: batch, solid: batch, glass: batch, mesh: batch, tops: batch })
   for (let i = 3; i < plants.shrubs.length; i += 8) assert.ok(plants.shrubs[i] > 0 && plants.shrubs[i] < 5)

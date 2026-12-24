@@ -117,7 +117,7 @@ export function allotments({
     const roof = roofs[(i * 7 + 3) % roofs.length],
       colour = paints[(3 * i) % paints.length]
     const y = H(x, z),
-      { local: p, box } = frame(x, y, z, a)
+      { local: p, box, on, laid } = frame(x, y, z, a)
     patch(
       [
         point(-l - 0.46, -r - 0.5),
@@ -264,18 +264,18 @@ export function allotments({
         continue
       }
       if (i % 3 === 0) {
-        // Short log stacks along the blind wall with pale sawn ends.
+        // Short log stacks along the blind wall with pale sawn ends. They lie on the ground.
         const length = min(2.5, w - 0.36)
         for (let row = 0; row < 6; row++)
           for (let j = 0; j < 2; j++) {
             const t = (row + 0.51) * 0.132,
               v = -r - 0.12 - j * 0.168
             const end = length * 0.5 - 0.087 * row + 0.02 * sin(i + row * 17)
-            rod(p(-end, base + t, v), p(end, base + t, v), 0.081, row % 2 ? 0x483124 : 0x604938)
+            rod(on(-end, t, v), on(end, t, v), 0.081, row % 2 ? 0x483124 : 0x604938)
             for (const s of [-1, 1])
-              rod(p(s * end, base + t, v), p(s * (end + 0.009), base + t, v), 0.069, 0xb1885b)
+              rod(on(s * end, t, v), on(s * (end + 0.009), t, v), 0.069, 0xb1885b)
           }
-        box(0, base + 0.845, -r - 0.193, length - 0.596, 0.055, 0.48, 0x53483e)
+        laid(0, 0.845, -r - 0.193, length - 0.596, 0.055, 0.48, 0x53483e)
       } else if (i % 3 === 1) {
         const x = l - 0.33,
           v = r + 0.31
