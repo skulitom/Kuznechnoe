@@ -945,7 +945,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const { x, z, dx, dz, lip: { far, y } } = grip, long = Math.hypot(dx, dz) || 1, nx = -dx / long, nz = -dz / long, X = x - nx * far, Z = z - nz * far
     const at = (side, deep) => standAt(X + nz * .25 * side - nx * deep, Z - nx * .25 * side - nz * deep, y + .3) - y, rise = [at(-1, .08), at(1, .08)]
     const level = rise.every((h, i) => Math.abs(h) < .12 && Math.abs(h - at(i * 2 - 1, .16)) < .012)
-    s.press = { x: X, y, z: Z, nx, nz, rise: rise.map(h => h > -.3 ? h : 0), level, t: 0 }
+    s.press = { x: X, y, z: Z, nx, nz, rise: rise.map(h => h > -.3 ? h : 0), level, low: grip.feet, t: 0 }
   }
   // Take hold of the wall in this direction, or go straight over a low one.
   function grab(dx, dz, cost = 0) {

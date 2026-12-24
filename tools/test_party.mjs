@@ -11,6 +11,7 @@ const { readGrip, writeGrip } = await import('../src/gripPlan.js')
 const { cleanName, cleanWords, readName, writeName } = await import('../src/names.js')
 const { rodId } = await import('../src/fishPlan.js')
 const { trailWalker } = await import('../src/trailWalker.js')
+const { pullUp } = await import('../src/roofWalk.js')
 
 // Players in one process, joined by plain objects in place of the network.
 const player = { surface: () => 27.123, climbing: false, onRoof: false }
@@ -131,6 +132,63 @@ test('a climbing friend is drawn with palms and toes on the holds', () => {
   // The back is towards whoever stands below.
   figure.head.getWorldPosition(at)
   assert.ok(at.y > wall.y + 1.2 && at.y < wall.y + 1.9, at.y)
+})
+
+// How far parts of a friend get in one frame, from one drawn moment to the next.
+function leaps(figure) {
+  const nodes = [figure.head, ...figure.limbs.flatMap(l => [l.foot, l.fist])], last = nodes.map(() => new T.Vector3()), at = new T.Vector3()
+  return () => {
+    figure.root.updateMatrixWorld(true)
+    return nodes.map((node, i) => {
+      const gone = node.getWorldPosition(at).distanceTo(last[i])
+      last[i].copy(at)
+      return gone
+    })
+  }
+}
+
+test('a friend who goes over an edge presses down on it, and nothing of them jumps', () => {
+  const figure = trailWalker(false), measure = leaps(figure), s = { ...base, x: 0, z: .45, yaw: 0 }, floor = { climbing: false, onRoof: false, surface: () => s.over ? 1.6 : 0 }
+  const pull = { x: 0, z: .45, feet: 0, dx: 0, dz: -.9, top: 1.6, clearance: 1.68, time: 0, duration: .62 }, palm = new T.Vector3()
+  let pose, next = 0, pressed = 0, most = 0
+  for (let t = 0; t < 1.8; t += 1 / 60) {
+    if (t > .5 && !s.over) {
+      const { z, y, done } = pullUp(pull, 1 / 60)
+      Object.assign(s, { z, jump: done ? 0 : y, over: done, press: done ? null : { x: 0, y: 1.6, z: 0, nx: 0, nz: 1, rise: [0, .05], level: false, low: 0, t: pull.time / pull.duration } })
+      floor.climbing = !done
+    }
+    // Poses come 25 times a second.
+    if (t >= next) {
+      pose = readPosition(JSON.stringify(position(s, floor)))
+      next += .04
+      assert.equal(!!pose.grip, !!s.press)
+    }
+    figure.update(pose, 1 / 60)
+    const [head] = measure()
+    if (t > .1) most = Math.max(most, head)
+    if (s.press?.t > .45 && s.press.t < .6) for (const { side, fist } of figure.limbs) {
+      fist.getWorldPosition(palm)
+      assert.ok(Math.hypot(palm.x - .25 * side, palm.y - 1.6, palm.z + .08) < .2, `${side}: ${palm.toArray().map(v => v.toFixed(2))}`)
+      pressed++
+    }
+  }
+  assert.ok(pressed > 6)
+  assert.ok(most < .16, `the head went ${most.toFixed(2)} m in one frame`)
+  assert.ok(Math.abs(figure.head.getWorldPosition(palm).y - 3.17) < .1, palm.y)
+})
+
+test('friends sit down, lie down, get up and start to climb without a jump', () => {
+  const up = readPosition(JSON.stringify(position(base, player))), { y } = up, seat = { ...up, y: y + .45, seatYaw: 1.234 }, bed = { ...seat, y: y + .5, lying: true }, wall = { ...up, climbing: true }
+  for (const [from, to] of [[up, seat], [seat, up], [up, bed], [bed, up], [up, wall], [wall, up], [{ ...wall, hang: [2.2, 1.234] }, up]]) {
+    const figure = trailWalker(false), measure = leaps(figure)
+    let most = 0
+    for (let i = 0; i < 150; i++) {
+      figure.update(i < 60 ? from : to, 1 / 60)
+      const gone = Math.max(...measure())
+      if (i > 50) most = Math.max(most, gone)
+    }
+    assert.ok(most < .2, `${most.toFixed(2)} m in one frame`)
+  }
 })
 
 test('names are short, plain and safe', () => {

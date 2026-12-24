@@ -1,4 +1,4 @@
-import { readGrip, writeGrip } from './gripPlan.js'
+import { readGrip, writeGrip, writePress } from './gripPlan.js'
 import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
 import { readHelmet } from './powerHousePlan.js'
@@ -121,7 +121,7 @@ export function position(s, player) {
     climbing: player.climbing,
     // How far the bar is above the soles, and the way the body faces.
     ...(s.hang && { hang: [round(s.hang.y - player.surface(s.x, s.z) - s.jump), round(s.hang.yaw)] }),
-    ...(s.climb && { grip: writeGrip(s.climb) }),
+    ...(s.climb ? { grip: writeGrip(s.climb) } : s.press && { grip: writePress(s.press, { x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z }) }),
   }
 }
 export function readPosition(raw) {

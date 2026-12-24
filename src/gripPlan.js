@@ -1,7 +1,13 @@
 // Where both hands and both boots of a climber are: the way the body faces, and four places in whole
 // centimetres from the soles, left hand, right hand, left boot, right boot.
 const limbs = 4, furthest = 300
-export const writeGrip = c => [Math.round(1000 * Math.atan2(c.nx, c.nz)) / 1000,
-  ...c.limbs.flatMap(h => [h.x - c.x, h.y - c.y, h.z - c.z]).map(d => Math.round(100 * d))]
+const facing = ({ nx, nz }) => Math.round(1000 * Math.atan2(nx, nz)) / 1000, cm = d => Math.round(100 * d) || 0
+export const writeGrip = c => [facing(c), ...c.limbs.flatMap(h => [cm(h.x - c.x), cm(h.y - c.y), cm(h.z - c.z)])]
+// Going over an edge, both palms press on it. The right boot comes up first, and then the left one.
+export function writePress({ x, y, z, nx, nz, rise, low, t }, body) {
+  const at = (side, out, high) => [cm(x + nz * side + nx * out - body.x), cm(high - body.y), cm(z - nx * side + nz * out - body.z)]
+  return [facing({ nx, nz }), ...at(-.25, -.08, y + rise[0]), ...at(.25, -.08, y + rise[1]),
+    ...(t < .58 ? at(-.12, .06, Math.max(low, y - .95)) : at(-.13, -.22, y)), ...(t < .34 ? at(.12, .06, Math.max(low, y - .7)) : at(.16, -.14, y))]
+}
 export const readGrip = g => Array.isArray(g) && g.length === 1 + 3 * limbs && Number.isFinite(g[0]) && Math.abs(g[0]) <= 3.142 &&
   g.slice(1).every(d => Number.isInteger(d) && Math.abs(d) <= furthest)
