@@ -1608,6 +1608,11 @@ const providers = [
     const what = finds?.target()
     return what && { kind: 'find', what, off: offBy(ground(what, what.tall)) }
   },
+  // A cushion of the house is taken even while a friend sits behind it.
+  () => {
+    const what = !s.seat && fort?.target()
+    return what && (what.act === 'in' || s.fort.list[what.n].at !== 'home') && { kind: 'fort', what, off: what.off }
+  },
   () => {
     const what = !s.ride && pals?.target()
     return what && { kind: 'pal', what, off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }

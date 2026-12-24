@@ -139,7 +139,7 @@ export function blocks(list, x, d, reach = 0.17) {
 // How a cushion lies in space: its middle, the way of its length and the way of its good side.
 export function pose(list, i) {
   const p = list[i]
-  if (p.at === 'home') return homes[i]
+  if (p.x == null) return homes[i]
   const at = [p.x, level(list, i), p.d], lean = 0.022 * sin(i * 7.3 + 1), c = cos(lean), s = sin(lean)
   if (p.at === 'up') { const [x, d] = facing[p.turn]; return { at, along: up, out: [x * c - d * s, 0, d * c + x * s] } }
   return { at, along: across(p.turn) ? [-s, 0, c] : [c, 0, s], out: up }

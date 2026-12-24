@@ -1,4 +1,5 @@
 import { bounds } from './walk.js'
+import { longestCut } from './powerCut.js'
 import { readHelmet } from './powerHousePlan.js'
 import { readScreen } from './screenPlan.js'
 import { sparkLife } from './snowPlay.js'
@@ -666,7 +667,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         // back. Lamps must never flash because a host says so again and again.
         if (data.startsWith('dark ')) {
           const [, left, age] = !host && link.ready && /^dark (\d{1,3}) (\d{1,3})$/.exec(data) || []
-          if (!left || +left > 200 || (+left && Date.now() < (r.nextDark ?? 0))) return
+          if (!left || +left > longestCut || (+left && Date.now() < (r.nextDark ?? 0))) return
           if (+left) r.nextDark = Date.now() + 15000
           onDark?.(+left, +age)
           return

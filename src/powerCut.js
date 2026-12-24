@@ -3,6 +3,8 @@ import { whiteNight } from './summerNight.js'
 // In a thunderstorm the power sometimes fails across the whole town. Street lamps, windows and
 // shops go dark together, and whatever hums falls silent. Remembered: it stayed out for a few hours
 // and candles were lit. On a walk it is six to ten minutes, and it is back as soon as the storm is over.
+// The longest cut, in seconds. Friends believe no longer one.
+export const longestCut = 600
 // 1 when there is power, 0 without, and in between while the lamps dip or come back.
 export const mains = s => s.mains ?? 1
 export const powered = s => mains(s) > 0.5
@@ -43,7 +45,7 @@ export function powerCut({ state, reduced, send, random = Math.random }) {
       strikes ??= 3 + floor(3 * random())
       if (--strikes > 0) return
       strikes = 8 + floor(6 * random())
-      begin(360 + floor(240 * random()))
+      begin(longestCut - 240 + floor(241 * random()))
       own = true
       send(left, 0)
     },

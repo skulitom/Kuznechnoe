@@ -68,17 +68,18 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
   }
   // Somebody sits on that part of the sofa.
   const sitter = i => friends().some(p => p.seatYaw != null && hypot(p.x - at3(homes[i % 3].at).x, p.z - at3(homes[i % 3].at).z) < 0.6)
-  const near = () => fort.list.some((_, i) => far(at3(pose(fort.list, i).at ?? homes[i].at)) < 2.4)
+  const near = () => fort.list.some((_, i) => far(at3(pose(fort.list, i).at)) < 2.4)
 
-  function thump(n, act) {
+  // Heard where it lands, or where it was.
+  function thump(where, act) {
     settling = 0.7
-    const p = pose(fort.list, n)
-    sound('plump', p.at ? at3(p.at) : s, act === 'lift' ? 0.45 : 1)
+    sound('plump', at3(where.at), act === 'lift' ? 0.45 : 1)
   }
   function perform(what, by) {
+    const { act, n } = what, before = pose(fort.list, n)
     if (!apply(fort.list, what, by)) return false
     send(writeFort(fort.list))
-    thump(what.n, what.act)
+    thump(act === 'lift' ? before : pose(fort.list, n), act)
     return true
   }
   function use(found = target()) {
@@ -101,17 +102,17 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
   function requested(text, from, by) {
     const what = readDeed(text)
     if (!what || !(abs(from.y - floor) < 1.2)) return false
-    const { x, z } = what.piece ? spot([what.piece.x, what.piece.d]) : at3(what.act === 'home' ? homes[what.n].at : pose(fort.list, what.n).at ?? homes[what.n].at)
+    const { x, z } = what.piece ? spot([what.piece.x, what.piece.d]) : at3(what.act === 'home' ? homes[what.n].at : pose(fort.list, what.n).at)
     // One goes back to the sofa from anywhere, as when somebody leaves the flat with it.
     return (what.act === 'home' || hypot(from.x - x, from.z - z) < 3) && perform(what, by)
   }
   function match(text) {
     const list = readFort(text)
     if (!list) return false
-    const changed = list.findIndex((p, i) => p.at !== fort.list[i].at || p.x !== fort.list[i].x || p.d !== fort.list[i].d)
+    const changed = list.findIndex((p, i) => p.at !== fort.list[i].at || p.x !== fort.list[i].x || p.d !== fort.list[i].d), held = list[changed]?.at === 'held', before = changed >= 0 && pose(fort.list, changed)
     fort.list = list
     waiting = 0
-    if (changed >= 0 && s.stairStep === flatStep) thump(changed, list[changed].at === 'held' ? 'lift' : 'put')
+    if (changed >= 0 && s.stairStep === flatStep) thump(held ? before : pose(list, changed), held ? 'lift' : 'put')
     return true
   }
   function step(dt) {

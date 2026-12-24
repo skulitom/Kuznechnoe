@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { invitation, inviteText, poseActions, position, readPosition, walkParty } from '../src/walkParty.js'
+import { longestCut } from '../src/powerCut.js'
 import { wavePose, waveDuration } from '../src/wave.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { eyeHeight, walker } from '../src/walk.js'
@@ -872,8 +873,8 @@ test('the power fails for guests when their host says so, and lamps cannot be ma
   c.emit('data', JSON.stringify(base))
   for (const message of ['dark', 'dark 60', 'dark -5 0', 'dark 900 0', 'dark 60 NaN', 'from 1 dark 60 0']) c.emit('data', message)
   assert.deepEqual(dark, [])
-  for (const message of ['dark 90 4', 'dark 0 0', 'dark 80 0', 'dark 70 0']) c.emit('data', message)
-  assert.deepEqual(dark, [[90, 4], [0, 0]])
+  for (const message of [`dark ${longestCut} 4`, 'dark 0 0', 'dark 80 0', 'dark 70 0']) c.emit('data', message)
+  assert.deepEqual(dark, [[longestCut, 4], [0, 0]], 'the longest cut the host can call reaches the others')
   t.mock.timers.tick(15001)
   c.emit('data', 'dark 60 0')
   assert.deepEqual(dark.at(-1), [60, 0])

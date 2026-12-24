@@ -99,7 +99,7 @@ function builder({ slot = 0, mates = [], ...links } = {}) {
     return Math.acos(Math.min(1, (Math.cos(s.pitch) * (-Math.sin(s.yaw) * dx - Math.cos(s.yaw) * dz) - Math.sin(s.pitch) * dy) / far))
   }
   const player = { toggleSeat(_, seat) { if (seat) Object.assign(s, { seat, x: seat.x, z: seat.z, yaw: seat.yaw }); else { Object.assign(s, seat ?? s.seat.exit); s.seat = null } } }
-  const play = fortPlay({ s, player, offBy, friends: () => mates, slot: () => slot, sound: kind => heard.push(kind), send: text => sent.push(text), ...links })
+  const play = fortPlay({ s, player, offBy, friends: () => mates, slot: () => slot, sound: (kind, where) => { assert.ok([where.x, where.z].every(Number.isFinite), kind); heard.push(kind) }, send: text => sent.push(text), ...links })
   const look = (from, to, y) => {
     const a = spot(from), b = spot(to, y)
     Object.assign(s, { x: a.x, z: a.z, yaw: Math.atan2(a.x - b.x, a.z - b.z), pitch: Math.atan2(floor + s.eye - b.y, Math.hypot(a.x - b.x, a.z - b.z)) })
