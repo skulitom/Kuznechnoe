@@ -432,7 +432,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep, size = body) {
     // Somebody who is in something already may walk out of it.
     const own = moving && size === body
-    if (heavy(x, z) && !(own && heavy(s.x, s.z)) && clearance < baseSurface(x, z) + 1.4) return 'wall'
+    // Nobody jumps over a cow or the stuck car.
+    if (heavy(x, z, size.faces) && !(own && heavy(s.x, s.z)) && clearance < baseSurface(x, z) + (size === body ? 2 : 1.4)) return 'wall'
     if (s.event === 'new-year' && (x - firX) ** 2 + (z - firZ) ** 2 < firSite.radius ** 2 &&
         (!own || (s.x - firX) ** 2 + (s.z - firZ) ** 2 >= firSite.radius ** 2)) return 'tree'
     const aboveBay = moving && roof && clearance >= stairBay.sill + 15.3

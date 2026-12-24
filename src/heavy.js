@@ -7,7 +7,7 @@ const near = (p, x, z, r) => hypot(p.x - x, p.z - z) < r
 // where the car and the log end up, and tells the others.
 export function heavyPlay({ s, player, friends = () => [], guest = () => false, empty = () => {}, sound = () => {}, fires = () => [], feed = () => {}, reduced = false }) {
   const state = s.heavy = { log: { ...logHome, fire: 0 }, lift: [0, 0], car: 0, sway: 0, stone: 0, crew: 0 }
-  let beat = 0, carried = false, was = 0
+  let beat = 0, carried = false, was = 0, told = 0
   s.hold = null
 
   const busy = () => s.mode !== 'walk' || s.swimming || s.seat || s.jump || s.onShoulders || s.hang || s.binoculars || player.climbing
@@ -114,15 +114,16 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
       if (state.car >= 1) state.car = min(2, state.car + dt / 2.6)
       else if (pushing > 1) state.car = min(1, state.car + dt * heave / 2.1)
       else state.car = max(0, state.car - dt * .16)
-    }
+      told = state.car
+    } else state.car = abs(told - state.car) < .003 ? told : state.car + (told - state.car) * ease(12)
     if (pushing && heave > .97 && beat - (state.squelch ?? -9) > 1) {
       state.squelch = beat
       sound('plop', carAt(state.car))
     }
     if (from < 1 && state.car >= 1) sound('splash', carAt(1))
     if (s.hold === 'car' && state.car >= 1) s.hold = null
-    else if (s.hold === 'car' && from !== state.car) {
-      // Walk along behind it.
+    else if (from !== state.car && (s.hold === 'car' || carBlocks(state.car, s.x, s.z) && !busy())) {
+      // Walk along behind it, or be pushed along in front of it.
       const a = carAt(from), b = carAt(state.car)
       s.x += b.x - a.x
       s.z += b.z - a.z
@@ -164,12 +165,14 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
       const next = readHeavy(text)
       if (!next) return false
       if (crew('log').length < 2) Object.assign(state.log, next.log)
-      state.car = next.car
+      // The car goes there smoothly, or is there at once for whoever has just come.
+      told = next.car
+      if (abs(told - state.car) > .3) state.car = told
       return true
     },
     home() {
       Object.assign(state.log, logHome, { fire: 0 })
-      state.car = 0
+      state.car = told = 0
     },
   }
 }

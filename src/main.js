@@ -2860,7 +2860,8 @@ async function start() {
   const underfoot = footing(data)
   player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
     tread: treadOf({ s, underfoot, stand: () => player.stand(), shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }),
-    blocked: (x, z) => !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
+    // Small things meet the car as it is drawn.
+    blocked: (x, z, drawn) => !drawn && !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
     if (muted !== undefined && !menuOpen())
