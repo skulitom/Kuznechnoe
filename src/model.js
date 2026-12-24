@@ -36,6 +36,7 @@ import { footRoad, underHill } from './foothillRoad.js'
 import { pineTracks } from './ridgeClearings.js'
 import * as T from 'three'
 import { indexedNormals } from './meshNormals.js'
+import { Numbers } from './numbers.js'
 import { propCells, propMesh } from './spatialBatches.js'
 import { laneWorks, onLane } from './lane.js'
 import { hillFixtures } from './lookout.js'
@@ -188,38 +189,58 @@ function tone(colour) {
 const square = [0, 1, 2, 0, 2, 3]
 
 class Batch {
-  vertices = []
-  uv = []
-  colours = []
-  index = []
+  constructor(Kind) {
+    this.Kind = Kind
+    this.clear()
+  }
+  clear() {
+    this.vertices = new Numbers(this.Kind)
+    this.uv = new Numbers(this.Kind)
+    this.colours = new Numbers(this.Kind)
+    this.index = new Numbers(Uint32Array)
+  }
   face(pts, colour, uv, indices = square) {
     this.roof?.face(pts, indices)
     const { vertices, colours, index } = this, start = vertices.length / 3
     const { r, g, b } = tone(colour)
+    let k = vertices.room(3 * pts.length), c = colours.room(3 * pts.length)
+    const places = vertices.array, tints = colours.array
     for (const p of pts) {
-      if (p.isVector3) vertices.push(p.x, p.y, p.z)
-      else vertices.push(p[0], p[1], p[2])
-      colours.push(r, g, b)
+      if (p.isVector3) {
+        places[k++] = p.x
+        places[k++] = p.y
+        places[k++] = p.z
+      } else {
+        places[k++] = p[0]
+        places[k++] = p[1]
+        places[k++] = p[2]
+      }
+      tints[c++] = r
+      tints[c++] = g
+      tints[c++] = b
     }
-    if (uv) this.uv.push(...uv)
-    if (indices === square) index.push(start, start + 1, start + 2, start, start + 2, start + 3)
-    else for (const i of indices) index.push(start + i)
+    if (uv) {
+      k = this.uv.room(uv.length)
+      const { array } = this.uv
+      for (let i = 0; i < uv.length; i++) array[k++] = uv[i]
+    }
+    k = index.room(indices.length)
+    const { array } = index
+    for (let i = 0; i < indices.length; i++) array[k++] = start + indices[i]
   }
   finish(scene, map = null, options = {}, cast = false, sharedMaterial = null) {
     const geo = new T.BufferGeometry()
-    for (let [k, v, s] of [
+    for (const [k, v, s] of [
       ['position', this.vertices, 3],
       ['color', this.colours, 3],
       ['uv', this.uv, 2],
     ]) {
-      if (v.length) geo.setAttribute(k, new T.Float32BufferAttribute(v, s))
+      if (v.length) geo.setAttribute(k, new (this.Kind ? T.Float32BufferAttribute : T.BufferAttribute)(v.used, s))
     }
-    geo.setIndex(this.index)
+    const Index = this.vertices.length > 3 * 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute
+    geo.setIndex(new Index(this.index.used, 1))
     indexedNormals(geo)
-    this.vertices = []
-    this.colours = []
-    this.uv = []
-    this.index = []
+    this.clear()
     const material = sharedMaterial ?? new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, ...options })
     const mesh = new T.Mesh(geo, material)
     mesh.castShadow = cast
@@ -235,8 +256,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     lamps = [],
     rods = [],
     rocks = [],
-    cables = [],
-    cableColors = []
+    cables = new Numbers(),
+    cableColors = new Numbers()
   const solid = new Batch(),
     walls = new Batch(),
     tops = new Batch()
@@ -522,7 +543,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     gravel = new Batch(),
     roads = new Batch(),
     paint = new Batch()
-  const apron = new Batch()
+  const apron = new Batch(Float64Array)
   const profiles = new Map([asphalt, gravel, roads].map(batch => [batch, roadProfiles()]))
   edges.collect(asphalt, H, 'asphalt')
   edges.collect(gravel, H, 'gravel')
@@ -1801,8 +1822,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       diffuseColor.rgb *= clamp(.28 + coverage, .47, 1.);
     `)
   }
-  const route = new Batch(),
-    narrow = new Batch()
+  const route = new Batch(Float64Array),
+    narrow = new Batch(Float64Array)
   // The path crosses two narrow embankments and the stepped deck
   // between the 4 m terrain samples. Trace both overlays at this finer
   // spacing so they remain above the walking surface on either slope.
@@ -1817,10 +1838,11 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   }
   strip(route, guide, 2.15, 0.37, 0xffb429)
   function liftRoute(batch) {
-    for (let i = 0; i < batch.vertices.length; i += 3) {
-      const x = batch.vertices[i],
-        z = batch.vertices[i + 2]
-      if (x > 243 && x < 305 && z > -145 && z < -85) batch.vertices[i + 1] += works.level(x, z) - H(x, z)
+    const { used } = batch.vertices
+    for (let i = 0; i < used.length; i += 3) {
+      const x = used[i],
+        z = used[i + 2]
+      if (x > 243 && x < 305 && z > -145 && z < -85) used[i + 1] += works.level(x, z) - H(x, z)
     }
   }
   liftRoute(route)
@@ -2020,8 +2042,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   instances(new T.BoxGeometry(), boxes)
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods)
   const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(cables, 3))
-  g.setAttribute('color', new T.Float32BufferAttribute(cableColors, 3))
+  g.setAttribute('position', new T.BufferAttribute(cables.used, 3))
+  g.setAttribute('color', new T.BufferAttribute(cableColors.used, 3))
   scene.add(
     new T.LineSegments(g, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.58 })),
   )

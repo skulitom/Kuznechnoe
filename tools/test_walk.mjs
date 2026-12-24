@@ -2415,6 +2415,7 @@ test('the foot crossing has two distinct spur beds and a continuous walk onto th
 })
 
 import { halfBed, trackNetwork, trackRuns } from '../src/railTrack.js'
+import { Numbers } from '../src/numbers.js'
 
 test('both steel heads and the stone shoulders meet the six ends of the marsh crossing', () => {
   const { beds } = approaches(town, H)
@@ -2454,9 +2455,9 @@ test('both steel heads and the stone shoulders meet the six ends of the marsh cr
 
 test('track fittings follow the viewer while walking height stays continuous across cells', () => {
   class Batch {
-    vertices = []
-    colours = []
-    index = []
+    vertices = new Numbers()
+    colours = new Numbers()
+    index = new Numbers(Uint32Array)
     face(pts) {
       const i = this.vertices.length / 3
       this.vertices.push(...pts.flat())

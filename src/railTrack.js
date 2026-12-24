@@ -153,9 +153,9 @@ function trackSection(Batch) {
     }
   }
   const geo = new T.BufferGeometry()
-  geo.setIndex(section.index)
-  geo.setAttribute('position', new T.Float32BufferAttribute(section.vertices, 3))
-  geo.setAttribute('color', new T.Float32BufferAttribute(section.colours, 3))
+  geo.setIndex([...section.index.used])
+  geo.setAttribute('position', new T.Float32BufferAttribute(section.vertices.used, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(section.colours.used, 3))
   geo.computeVertexNormals()
   return geo
 }
