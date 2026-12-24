@@ -1258,8 +1258,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         y = standAt(x, z, y + .4)
         continue
       }
+      const known = hands.around(x + dx * .4, y - 1.8, z + dz * .4, .65)
       for (const down of [1.15, 1.45, 1.8]) {
-        const c = hands.begin(x + dx * .4, y - down, z + dz * .4, -dx, -dz, { far: 1.9, front: 1.4, from: .3, to: down - .15, slab: 1.1 })
+        const c = hands.begin(x + dx * .4, y - down, z + dz * .4, -dx, -dz, { far: 1.9, front: 1.4, from: .3, to: down - .15, slab: 1.1, known })
         // Onto a ledge it is only a step.
         if (typeof c === 'string' || standAt(c.x, c.z, c.y + .9) >= c.y - .1) continue
         c.edge = d

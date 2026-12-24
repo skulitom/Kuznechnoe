@@ -130,7 +130,8 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
   const heights = (slow, quick) => (x, z) => .24 + .5 * slow(x, z) + .16 * quick(x, z)
   const tall = heights((x, z) => drift(x, z, 21, 33), (x, z) => drift(x, z, 5, 34))
 
-  function grow(i, j) {
+  // Takes a few milliseconds, so it stops for breath after each fraction of one.
+  function* grow(i, j) {
     const x0 = i * side, z0 = j * side, tufts = [], blooms = [], herbs = []
     // Work out the height and the density on a net two metres wide.
     const nodes = side / 2 + 1, height = new Float64Array(nodes * nodes), thick = new Float64Array(nodes * nodes)
@@ -138,6 +139,7 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
     for (let a = 0; a < nodes; a++) for (let b = 0; b < nodes; b++) {
       thick[a * nodes + b] = lush(x0 + 2 * a, z0 + 2 * b)
       any ||= thick[a * nodes + b] > 0
+      if (b === nodes - 1 && a % 3 === 2) yield
     }
     if (!any) return { tufts, blooms, herbs }
     for (let a = 0; a < nodes; a++) for (let b = 0; b < nodes; b++) height[a * nodes + b] = soil(x0 + 2 * a, z0 + 2 * b)
@@ -157,6 +159,7 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
     // from afar the last ones can be left out.
     const p = hash(i, j, 41), q = hash(i, j, 42)
     for (let n = 0; n < tuftsPerPlot; n++) {
+      if (n % 400 === 399) yield
       const x = x0 + side * ((p + .7548776662 * n) % 1), z = z0 + side * ((q + .5698402910 * n) % 1)
       const here = net(thick, x, z)
       if (here < .06) continue
@@ -165,7 +168,8 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
       if (lot > here * 1.41 || lot > here * (.5 + .9 * gaps(x, z)) || !room(x, z, .2)) continue
       tufts.push(x, net(height, x, z) - .03, z, tall(x, z) * (.72 + .5 * hash(x, z, 44)) * (.55 + .45 * min(1, here * 1.4)), n / tuftsPerPlot)
     }
-    flowers.forEach((name, k) => {
+    for (const [k, name] of flowers.entries()) {
+      yield
       const [size, share, many, low, more] = habits[name], count = ceil(many * side * side), patches = driftOver(x0, z0, size, 70 + k)
       for (let n = 0; n < count; n++) {
         const x = x0 + side * hash(i * 97 + n, j, 50 + k), z = z0 + side * hash(i, j * 97 + n, 60 + k)
@@ -176,7 +180,8 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
         if (lot > here * 1.01 || lot > here * (.006 + smooth(1 - share, 1.08 - .5 * share, patches(x, z))) || !room(x, z, .3)) continue
         blooms.push(x, net(height, x, z) - .01, z, low + more * hash(x, z, 90 + k), k)
       }
-    })
+    }
+    yield
     // Broad leaves and thick tussocks between the blades, in the same rows as the other low plants.
     for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) {
       const x = x0 + a + hash(x0 + a, z0 + b, 101), z = z0 + b + hash(x0 + a, z0 + b, 102), here = net(thick, x, z), roll = hash(x, z, 103)
@@ -188,16 +193,24 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
     return { tufts: new Float32Array(tufts), blooms: new Float32Array(blooms), herbs: new Float32Array(herbs) }
   }
   // A plot is asked for by the grass, by the flowers and by the low plants.
-  const known = new Map()
-  function plot(i, j) {
+  const known = new Map(), begun = new Map()
+  // One step of the work for a plot. Says whether that was the last one.
+  function further(i, j) {
     const key = plotKey(i, j)
-    if (!known.has(key)) {
-      known.set(key, grow(i, j))
-      if (known.size > 900) known.delete(known.keys().next().value)
-    }
-    return known.get(key)
+    if (known.has(key)) return true
+    if (!begun.has(key)) begun.set(key, grow(i, j))
+    const { done, value } = begun.get(key).next()
+    if (!done) return false
+    begun.delete(key)
+    known.set(key, value)
+    if (known.size > 900) known.delete(known.keys().next().value)
+    return true
   }
-  return { plot, lush, tall }
+  function plot(i, j) {
+    while (!further(i, j));
+    return known.get(plotKey(i, j))
+  }
+  return { plot, further, lush, tall }
 }
 export const plotKey = (i, j) => i * 1000 + j
 export const plotOf = (x, z) => [floor(x / side), floor(z / side)]

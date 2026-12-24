@@ -83,12 +83,12 @@ export function climbTrees(base, species, first = 0, common) {
         const end = min(h - .1, found.upTo() + .75), count = ceil(end / piece)
         for (let i = 0; i < count; i++) {
           const a = at(i * piece), b = at(min(end, (i + 1) * piece))
-          wood.push({ low: a.y, high: b.y, list: rod(a, max(thick, a.r), b, max(thick, b.r), sides) })
+          wood.push(part(a.y, b.y, () => rod(a, max(thick, a.r), b, max(thick, b.r), sides)))
         }
         for (const { up, from: a, knee: b, r } of found.limbs) if (up < end) {
           const k = min(1, (max(thick, at(up).r) + stub) / hypot(b.x - a.x, b.y - a.y, b.z - a.z)), R = max(.012, r)
           const e = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k }
-          wood.push({ low: min(a.y, e.y) - R, high: max(a.y, e.y) + R, list: rod(a, R, e, max(.01, r * (1 - .32 * k)), 6) })
+          wood.push(part(min(a.y, e.y) - R, max(a.y, e.y) + R, () => rod(a, R, e, max(.01, r * (1 - .32 * k)), 6)))
         }
         return wood
       },
@@ -96,6 +96,11 @@ export function climbTrees(base, species, first = 0, common) {
     if (known.size > 64) known.clear()
     known.set(n, found)
     return found
+  }
+  // Its faces are only made once hands get there: a tree has hundreds of pieces, and a climber reaches a few.
+  function part(low, high, make) {
+    let list
+    return { low, high, get list() { return list ??= make() } }
   }
   // A round piece of wood with a closed end, its corners against the clock as seen from outside.
   function rod(a, ra, b, rb, n) {

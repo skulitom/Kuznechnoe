@@ -533,7 +533,8 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
   // Standing trees, and after the undergrowth the crowns on branches, large and small, the bushes and the pine boughs.
   const undergrown = [4, 5, 6], standingTypes = [0, 1, 2, 3, 7, 8, 9, 10]
   const group = Array.from({ length: 11 }, (_, type) => {
-    const shape = treeShape(type)
+    // Climbers ask for the branches of the trees, which come with the shape.
+    const shape = type < 4 ? limbedTree(type) : treeShape(type)
     const mesh = new T.Mesh(shape, mat)
     mesh.frustumCulled = false
     mesh.visible = false
@@ -559,6 +560,52 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
     shape.instanceCount = data.length / buffer.stride
   }
 
+  // What comes up round one tree, in rows of nine: kind, place, size, three numbers for the colour, and how many
+  // of the next rows branch off this one. It stays the same, and a walker passes the same trees many times.
+  const grown = new Map()
+  function shootsOf(i) {
+    if (grown.has(i)) return grown.get(i)
+    if (grown.size > 4000) grown.clear()
+    const hue = species.getY(i),
+      tone = species.getZ(i),
+      spin = species.getW(i)
+    const x = base.getX(i),
+      z = base.getZ(i)
+    const rows = [], count = uniforms.detailRadius.value < 20 ? 6 : 14
+    for (let j = 0; j < count * tone + 2; j++) {
+      const a = spin * 6.28 + j * 2.4
+      const radius = 0.51 + j * 0.239
+      const u = x + Math.sin(a) * radius + hue - 0.5
+      const v = z + Math.cos(a) * radius
+      if (!clear(u, v)) continue
+      const size = 0.29 + 0.48 * ((hue + j * 0.39) % 1)
+      const glade = Math.sin(u * .59 + v * .38) + Math.cos(v * .73 - u * .42)
+      const fern = (spin + j * 0.418) % 1 > 0.61 + glade * .13
+      const light = (spin + j * 0.67) % 1
+      const first = rows.length
+      rows.push(fern ? 4 : 5, u, ground(u, v), v, fern ? size : size * 0.7, hue, tone, light, 0)
+      // Repeat a few small offshoots in drifts. Sample the slope under
+      // each individual crown and leave the low spots between stands open.
+      const shoots = glade > .95 ? 4 : glade > -.25 ? 2 : fern ? 1 : 0
+      for (let k = 0; k < shoots; k++) {
+        const angle = a + k * 2.4
+        const r = .25 + .18 * k + .23 * light
+        const X = u + Math.cos(angle) * r, Z = v + Math.sin(angle) * r
+        if (!clear(X, Z)) continue
+        const turn = (light + k * .421) % 1
+        const bracken = fern && k === 0
+        const h = bracken ? size * .67 : .17 + .16 * turn + .068 * glade
+        rows.push(bracken ? 4 : 6, X, ground(X, Z), Z, h, light, tone, turn, 0)
+        rows[first + 8]++
+      }
+    }
+    const kept = Float64Array.from(rows)
+    grown.set(i, kept)
+    return kept
+  }
+  // Wild bracken grows in patches away from the planted town trees.
+  const bushy = i => i < forestCount && treeLimit.getX(i) > 0 && species.getZ(i) >= 0.12
+
   const stands = []
   function undergrowth(band) {
     // Include trees up to six metres beyond the fade, since a shoot
@@ -576,52 +623,30 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
       patch.roots.length = 0
       patch.changed = true
     }
+    const add = (rows, o) => group[rows[o]].roots.push(rows[o + 1], rows[o + 2], rows[o + 3], rows[o + 4], 8, rows[o + 5], rows[o + 6], rows[o + 7], 0)
     for (const i of stands) {
-      if (i >= forestCount || !treeLimit.getX(i)) continue
+      if (!bushy(i)) continue
       if (Math.abs(band - base.getY(i)) > range + 9 || !inReach(base.getX(i), base.getZ(i), range + 6)) continue
-      const hue = species.getY(i),
-        tone = species.getZ(i),
-        spin = species.getW(i)
-      const x = base.getX(i),
-        z = base.getZ(i)
-      // Wild bracken grows in patches away from the planted town trees.
-      if (tone < 0.12) continue
-      const count = range < 20 ? 6 : 14
-      for (let j = 0; j < count * tone + 2; j++) {
-        const a = spin * 6.28 + j * 2.4
-        const radius = 0.51 + j * 0.239
-        const u = x + Math.sin(a) * radius + hue - 0.5
-        const v = z + Math.cos(a) * radius
-        if (!inReach(u, v, range + 1.1) || !clear(u, v)) continue
-        const size = 0.29 + 0.48 * ((hue + j * 0.39) % 1)
-        const glade = Math.sin(u * .59 + v * .38) + Math.cos(v * .73 - u * .42)
-        const fern = (spin + j * 0.418) % 1 > 0.61 + glade * .13
-        const light = (spin + j * 0.67) % 1
-        const y = ground(u, v)
-        group[fern ? 4 : 5].roots.push(u, y, v, fern ? size : size * 0.7, 8, hue, tone, light, 0)
-        // Repeat a few small offshoots in drifts. Sample the slope under
-        // each individual crown and leave the low spots between stands open.
-        const shoots = glade > .95 ? 4 : glade > -.25 ? 2 : fern ? 1 : 0
-        for (let k = 0; k < shoots; k++) {
-          const angle = a + k * 2.4
-          const r = .25 + .18 * k + .23 * light
-          const X = u + Math.cos(angle) * r, Z = v + Math.sin(angle) * r
-          if (!inReach(X, Z, range) || !clear(X, Z)) continue
-          const turn = (light + k * .421) % 1
-          const bracken = fern && k === 0
-          const h = bracken ? size * .67 : .17 + .16 * turn + .068 * glade
-          group[bracken ? 4 : 6].roots.push(X, ground(X, Z), Z, h, 8, light, tone, turn, 0)
+      const rows = shootsOf(i)
+      for (let o = 0; o < rows.length;) {
+        const end = o + 9 * (1 + rows[o + 8])
+        if (inReach(rows[o + 1], rows[o + 3], range + 1.1)) {
+          add(rows, o)
+          for (let k = o + 9; k < end; k += 9) if (inReach(rows[k + 1], rows[k + 3], range)) add(rows, k)
         }
+        o = end
       }
     }
     // The soil samples this contact map later in the same frame.
-    for (const i of undergrown) {
-      const { roots: data } = group[i]
-      for (let j = 0; j < data.length; j += 9) {
-        const x = data[j], z = data[j + 2]
-        shade.stamp(x, z, .17 + data[j + 3] * (i === 6 ? 1.34 : .68), i === 5 ? .51 : .85)
+    shade.settle(() => {
+      for (const i of undergrown) {
+        const { roots: data } = group[i]
+        for (let j = 0; j < data.length; j += 9) {
+          const x = data[j], z = data[j + 2]
+          shade.stamp(x, z, .17 + data[j + 3] * (i === 6 ? 1.34 : .68), i === 5 ? .51 : .85)
+        }
       }
-    }
+    })
   }
 
   // Stamp the entire patch once. Only send plants within the shader fade
@@ -673,9 +698,9 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
     treeEye.copy(camera.position)
     const vertical = Math.round(treeEye.y / 16) * 16
     const winter = uniforms.season?.value.z > .5
-    if (version !== shade.map.version || band !== vertical || frozen !== winter) {
+    if (version !== shade.square || band !== vertical || frozen !== winter) {
       frozen = winter
-      version = shade.map.version
+      version = shade.square
       band = vertical
       fresh = true
       shade.collect(candidates, range)
@@ -745,6 +770,15 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
       upload(tree)
     }
   }
+  // One job for each tree of a square whose shoots nobody has asked for yet.
+  update.ahead = square => (shade.cells.get(square) ?? []).filter(i => bushy(i) && !grown.has(i)).map(i => () => shootsOf(i))
+  // Berries or mushrooms were found here, and the ferns leave them room.
+  update.forget = (x, z) => {
+    const r = 5.5, cell = v => Math.floor(v / 16)
+    for (let a = cell(x - r); a <= cell(x + r); a++) for (let b = cell(z - r); b <= cell(z + r); b++)
+      for (const i of shade.cells.get(1000 * a + b) ?? []) if (Math.hypot(base.getX(i) - x, base.getZ(i) - z) < r) grown.delete(i)
+    shade.found(x, z)
+  }
   update.shapes = group.map(({ mesh }) => mesh.geometry)
   update.shader = { ...solidTrees(foliageGLSL), uniforms }
   return update
@@ -752,4 +786,12 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
 
 // The branches of a kind from the lowest up, the same for every tree of the kind.
 const ladders = []
-export const treeLimbs = type => ladders[type] ??= (list => { treeShape(type, list); return list.sort((a, b) => a.t - b.t) })([])
+function limbedTree(type) {
+  const list = [], shape = treeShape(type, list)
+  ladders[type] ??= list.sort((a, b) => a.t - b.t)
+  return shape
+}
+export function treeLimbs(type) {
+  if (!ladders[type]) limbedTree(type)
+  return ladders[type]
+}

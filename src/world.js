@@ -37,6 +37,7 @@ import { trackTexture } from './lakeWinter.js'
 import { snowView } from './snowView.js'
 import { sandPrintView } from './sandPrints.js'
 import { angelView } from './angelView.js'
+import { stepAhead } from './stepAhead.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
 import { fitPonds, pondBlocks, pondGreens } from './pondPlan.js'
@@ -553,8 +554,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   for (const [line, width] of [...doorways, ...shops.flatMap(shop => shop.doorsteps)]) walks.keepClear(line, width)
   walks.trim(plants.shrubs, 8)
   // No fern comes up where berries or mushrooms grow.
-  const smallGrowth = smallPlaces()
-  const { refreshTrees, prepareSeasons, askViews, forgetViews, bushes, woods, stems, climbs, stand } = forest(
+  const smallGrowth = smallPlaces((x, z) => shoots.forget(x, z))
+  const { refreshTrees, shoots, prepareSeasons, askViews, forgetViews, bushes, woods, stems, climbs, stand } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
@@ -713,6 +714,14 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
     looked = here
   }
+  const prepareAhead = stepAhead((x, z) => {
+    mushrooms(x, z, 4)
+    lowBerries(x, z, 4)
+    plantains(x, z, 4)
+  }, square => {
+    const i = Math.round(square / 1000), j = square - 1000 * i
+    return [() => fieldGround.further(i, j), () => { lowPlants.get(square) }, ...shoots.ahead(square)]
+  })
   const showMushrooms = mushroomView(scene, camera, shade.centre, mushrooms, season, small)
   let paving
   const parts = partField(H, (x, y, z) => paving && drawnGround(paving, x, y, z))
@@ -892,6 +901,15 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
   const figure = slot => visitors.find(({ userData }) => userData.slot === slot && userData.fists)
   let showWave, showSore, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, showRopes, showTaut, unrolling, hugged = {}, stampWild, burned, drawnAt = 0, rush = 0
+  // Shade that stays while the walker is in one square, and that of berries and mushrooms, which come and go.
+  function stampStill(press) {
+    stampWild?.(press)
+    showWoodFloor.stamp(press, shade.centre)
+  }
+  function stampFinds(press) {
+    showForage.stamp(press)
+    showMushrooms.stamp(press)
+  }
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -1074,16 +1092,15 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showBeacons(others, hearth?.around(), mode === 'walk' ? camera.position : null, time, reduced)
     if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)
     roadside(camera)
-    if (mode === 'walk') lookAhead(camera.position)
+    if (mode === 'walk') {
+      lookAhead(camera.position)
+      prepareAhead(camera.position)
+    }
     const changed = wild(camera), stampForage = showForage.draw(gathered, drifting), stampMushrooms = mode === 'walk' && showMushrooms.draw(gathered)
     if (mode === 'walk') showParts.draw(gathered)
     stampWild = changed ?? stampWild
-    shade.update(camera.position, changed || stampForage || stampMushrooms ? press => {
-      stampWild?.(press)
-      showForage.stamp(press)
-      showMushrooms.stamp(press)
-      showWoodFloor.stamp(press, shade.centre)
-    } : undefined)
+    const found = stampForage || stampMushrooms, anew = changed || shade.moved(camera.position) || found && shade.stale
+    shade.update(camera.position, anew && stampStill, (anew || found) && stampFinds)
     if (mode === 'walk') showSticks(gathered)
     if (mode === 'walk') showWoodFloor.draw(reduced ? 0 : time)
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
