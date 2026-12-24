@@ -7,7 +7,13 @@ import { flock } from './hens.js'
 const { exp, hypot } = Math
 
 export function livestock(land, { yards = true } = {}) {
-  const wild = wildlife(land), hens = yards && flock(land), dogs = yards && kennels(land), last = new Map(), none = []
+  let drawn
+  // The trodden earth of the yards is drawn a little above the soil, and small feet would vanish in it.
+  const stand = (x, z) => {
+    const y = land.ground(x, z)
+    return drawn?.(x, y, z) ?? y
+  }
+  const wild = wildlife(land), hens = yards && flock({ ...land, ground: stand }), dogs = yards && kennels({ ...land, stand }), last = new Map(), none = []
   if (!yards) return Object.assign(wild, { friendly: () => false, pet: () => false, scraps: none, voices: none, cleared: none })
   let list = none, voices = none
   // Who is about, how fast they go, how long they have stood still, and what they have just given away.
@@ -48,7 +54,7 @@ export function livestock(land, { yards = true } = {}) {
     get scraps() { return hens.scraps },
     // Food on the ground that a dog has just eaten.
     get cleared() { return dogs.cleared },
-    ground: land.ground,
+    ground: land.ground, stand,
     get herder() { return wild.herder },
     get held() { return wild.held },
     get sounds() { return wild.sounds },
@@ -66,6 +72,7 @@ export function livestock(land, { yards = true } = {}) {
     },
     explore(ways) {
       level = ways.level
+      drawn = ways.drawn
       wild.explore(ways)
       hens.explore(ways)
       dogs.explore(ways)

@@ -20,13 +20,14 @@ export const onHand = { up: .42, stay: 6.5, down: .4 }
 // trunk at any height.
 export function wildlife({ ground, where = () => true, trees, edges = () => [], clear = () => true, trunk = tall => .012 * tall + .19, stem = (x, z) => () => ({ x, z, r: .17 }), random = Math.random, now = Date.now }) {
   const live = new Map(), gone = new Map(), last = new Map()
-  let open = () => true, list = [], time = 0, setting, asked, sounds = [], close = false, herder = null, elks, held = null
+  let open = () => true, drawn, list = [], time = 0, setting, asked, sounds = [], close = false, herder = null, elks, held = null
   const between = (a, b) => a + (b - a) * random()
   const free = (x, z, kind) => open(x, z) && where(x, z, kind)
 
   function animal(kind, id, x, z, seed) {
-    const c = { kind, id, x, y: ground(x, z), z, yaw: 2 * PI * random(), pitch: 0, speed: 0, seed: 40 * seed, home: { x, z }, mode: 'rest', age: 0, wait: between(1, 4), size: 1, seen: 1, up: null, ahead: null, pose: stillness(), goal: null }
+    const c = { kind, id, x, y: 0, z, lift: 0, yaw: 2 * PI * random(), pitch: 0, speed: 0, seed: 40 * seed, home: { x, z }, mode: 'rest', age: 0, wait: between(1, 4), size: 1, seen: 1, up: null, ahead: null, pose: stillness(), goal: null }
     c.pose.seed = c.seed
+    stand(c)
     live.set(id, c)
     return c
   }
@@ -115,12 +116,18 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     })
     return turn
   }
+  // Paving lies a little above the soil, and small feet would vanish in it.
+  function stand(c, dt = Infinity) {
+    const y = ground(c.x, c.z)
+    c.lift = damp(c.lift, (drawn?.(c.x, y, c.z) ?? y) - y, 13, dt)
+    c.y = y + c.lift
+  }
   function walk(c, dt, want, quick, gait) {
     c.speed = damp(c.speed, want, quick, dt)
     if (c.speed < .004) c.speed = 0
     c.x += sin(c.yaw) * c.speed * dt
     c.z += cos(c.yaw) * c.speed * dt
-    c.y = ground(c.x, c.z)
+    stand(c, dt)
     const { pose } = c, full = strides[c.kind][gait] ? gait : Object.keys(strides[c.kind])[0]
     pose.gait = full
     pose.phase = (pose.phase + c.speed * dt / roundLength(c.kind, full)) % 1
@@ -285,7 +292,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     const { a, tree } = c
     c.x = tree.x + sin(a) * (tree.r + .16)
     c.z = tree.z + cos(a) * (tree.r + .16)
-    c.y = ground(c.x, c.z)
+    stand(c)
     Object.assign(c, { yaw: a, up: null, ahead: null, home: { x: c.x, z: c.z }, goal: null, tree: null })
     become(c, 'forage', between(.3, 1))
   }
@@ -317,7 +324,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
       c.z = p.z - cos(p.yaw - .3) * .75
       c.yaw = p.yaw + PI
     }
-    c.y = ground(c.x, c.z)
+    stand(c)
     c.fall = p ? { left: onHand.down, high: 1.15 - .45 * p.crouch } : null
     c.home = { x: c.x, z: c.z }
     c.known = 0
@@ -644,6 +651,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     explore(land) {
       open = land.open
       ground = land.level
+      drawn = land.drawn
     },
   }
 }
