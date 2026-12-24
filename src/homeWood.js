@@ -63,8 +63,9 @@ export function homeWood({ H, plants, survey, standing, clear }) {
       taken.push([x, z])
       const spruce = kind < dark && wall > 6
       // Birch, alder, rowan and aspen. Close to the wall they are younger.
+      // Such a dense wood hides its own depth, so the trees may turn flat at a third of the distance.
       const h = (tall[0] + tall[1] * size) * (wall < 6 ? .84 : 1) * (spruce ? 1.12 : 1)
-      plants.trees.push([x, z, h, spruce ? -1 - floor(3 * look[2]) : [0, 1, 2, 1, 3][floor(5 * (kind - dark) / (1 - dark) * .999)] ?? 1, 0, undefined, undefined, ...look])
+      plants.trees.push([x, z, h, spruce ? -1 - floor(3 * look[2]) : [0, 1, 2, 1, 3][floor(5 * (kind - dark) / (1 - dark) * .999)] ?? 1, 0, undefined, .34, ...look])
       count++
     }
     // Young shoots and bushes stand under them and fill the edge.

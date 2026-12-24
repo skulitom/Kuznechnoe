@@ -225,10 +225,11 @@ export function saplings(scene, groups, H, season, rand, small, overcast) {
         )
     }
     mat.onBeforeCompile = (s) => seasonal(s, false)
-    mat.customProgramCacheKey = () => 'young' + kind
+    // The two broadleaved kinds share their programs.
+    mat.customProgramCacheKey = () => 'young' + !kind
     const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide })
     depth.onBeforeCompile = (s) => seasonal(s, true)
-    depth.customProgramCacheKey = () => 'youngDepth' + kind
+    depth.customProgramCacheKey = () => 'youngDepth' + !kind
     const cells = new Map()
     for (const t of trees) {
       const id = Math.floor(t[0] / 72) * 100 + Math.floor(t[1] / 72)

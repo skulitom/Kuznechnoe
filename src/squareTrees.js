@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments } from 'three'
+import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Vector4 } from 'three'
 import { addCrown } from './treePlacement.js'
 import { squareTrees, clubPoint } from './plazas.js'
 import { noise } from './stoneSurface.js'
@@ -133,18 +133,19 @@ export function fineTwigs(scene, shoots, color, reach, strength = 0.63, width = 
   const twigs = new BufferGeometry()
   twigs.setAttribute('position', new Float32BufferAttribute(shoots, 3))
   const wood = new LineBasicMaterial({ color, transparent: true, depthWrite: false })
-  // Each reach is written into the shader, so it needs a program of its own.
-  wood.customProgramCacheKey = () => 'twigs ' + reach + ' ' + strength + ' ' + width
+  // How dense at most, how it thins out with distance, and where it begins and ends to fade. All
+  // hairlines share one program.
+  const fading = { value: new Vector4(strength, width ? width * 500 : 1e6, width ? reach * 0.6 : 12, reach) }
+  wood.customProgramCacheKey = () => 'twigs'
   wood.onBeforeCompile = (s) => {
+    s.uniforms.fading = fading
     s.vertexShader =
-      'varying float fade;\n' +
+      'uniform vec4 fading; varying float fade;\n' +
       s.vertexShader.replace(
         '#include <project_vertex>',
         `
       #include <project_vertex>
-      ${width
-    ? `fade = min(${strength.toFixed(2)}, ${(width * 500).toFixed(3)}*projectionMatrix[1][1]/max(.1,-mvPosition.z))*(1.-smoothstep(${(reach * 0.6).toFixed(1)},${reach.toFixed(1)},-mvPosition.z));`
-    : `fade = ${strength.toFixed(2)}*(1.-smoothstep(12.,${reach.toFixed(1)},-mvPosition.z));`}`,
+      fade = min(fading.x, fading.y*projectionMatrix[1][1]/max(.1,-mvPosition.z))*(1.-smoothstep(fading.z,fading.w,-mvPosition.z));`,
       )
     s.fragmentShader =
       'varying float fade;\n' +
