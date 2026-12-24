@@ -183,7 +183,7 @@ const girth = 0.26, wallRise = 0.62, sheer = 2.4
 // ground under the walker gives way, see tread.js. `rock` has the faces that can be climbed: where
 // there are any, `near(x, z)`, the faces themselves in a box, how wet they are, and `tell(kind)`
 // for what happens to the hands and boots on them.
-export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, soil = floor, tread, rock, chance = Math.random } = {}) {
+export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, soil = floor, tread, rock, sitting = [], chance = Math.random } = {}) {
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
   // Plans can supply a bare wall footprint, a height above the local
@@ -888,8 +888,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.z = friend.z
     })
   }
-  function seatAction(other) {
+  // Whatever is `sitting` there already keeps its seat. Whoever comes sits down beside it.
+  function seatAction(party) {
     if (grip || s.hang || s.climb || vy || s.onShoulders) return
+    const other = [...walkers(party), ...sitting]
     if (Number.isFinite(roofY)) return findSeat(seats.filter(row => row.roof), s, (x, z) => roof.height(x, z, false, roofY + .5), (x, z) => !Number.isFinite(roof.height(x, z, false, roofY + .5)), other)
     if (hasStation && aboard(s.x, s.z)) return trainSeat(s, other)
     let rows = rests ? seats.concat(rests(s.x, s.z)) : seats

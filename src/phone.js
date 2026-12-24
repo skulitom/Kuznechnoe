@@ -30,6 +30,7 @@ import {
   AudioLines,
   Eye,
   EyeOff,
+  Search,
   ShoppingBasket,
   Building,
   LifeBuoy,
@@ -71,6 +72,34 @@ import {
   PenLine,
   FlagTriangleRight,
   Navigation,
+  Radio,
+  Leaf,
+  FishSymbol,
+  Wind,
+  Feather,
+  Castle,
+  Target,
+  Trash2,
+  Milk,
+  SprayCan,
+  Boxes,
+  Squirrel,
+  Bird,
+  Dog,
+  ZapOff,
+  CalendarDays,
+  Gem,
+  CupSoda,
+  HandGrab,
+  Link2,
+  Tent,
+  MapPinCheck,
+  Droplets,
+  Glasses,
+  Crown,
+  Ham,
+  HandMetal,
+  Moon,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
 import { badges, chapters } from './badges.js'
@@ -82,6 +111,8 @@ import { tr, english } from './language.js'
 import { lead, leads } from './guide.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
+import { Mushroom } from './mushroomIcon.js'
+import { Sled } from './sledIcon.js'
 import { tops } from './summitPlan.js'
 
 // Lucide has no snake.
@@ -100,8 +131,10 @@ const badgeIcons = {
   ice: ThermometerSnowflake,
   berries: Cherry,
   snake: Snake,
+  plantain: Leaf,
   snacks: Utensils,
   kitchen: CookingPot,
+  radio: Radio,
   campfire: FlameKindling,
   storm: CloudLightning,
   newYear: TreePine,
@@ -137,6 +170,40 @@ const badgeIcons = {
   spark: Flame,
   roped: Link,
   four: PartyPopper,
+  fish: Fish,
+  fishes: FishSymbol,
+  sled: Wind,
+  oldSled: Sled,
+  angel: Feather,
+  den: Castle,
+  farBin: Target,
+  tidy: Trash2,
+  glass: Milk,
+  paint: SprayCan,
+  rare: Rocket,
+  rares: Boxes,
+  mushrooms: Mushroom,
+  pigeons: Bird,
+  squirrel: Squirrel,
+  dog: Dog,
+  whiteSwim: Moon,
+  dark: ZapOff,
+  seasons: CalendarDays,
+  almaz: Gem,
+  rings: Tent,
+  five: HandMetal,
+  clink: CupSoda,
+  seek: Eye,
+  catch: HandGrab,
+  convoy: Link2,
+  fireside: FlameKindling,
+  reunion: MapPinCheck,
+  dive: Droplets,
+  peek: Search,
+  hiders: Glasses,
+  allCats: Crown,
+  catTreat: Ham,
+  catTail: Cat,
 }
 
 const visitClues = {
@@ -154,11 +221,17 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
   const amount = n => n.toLocaleString(english ? 'en-US' : 'ru-RU')
-  // Nyusha never leaves her flat, so there is a way to her once somebody has met her.
-  // The name of a cat is only told to those who have.
+  // Nyusha never leaves her flat, nor does a hidden cat its hiding place, so there is a way to
+  // them once somebody has met them. The name of a cat is only told to those who have.
   const wayTo = (name, out) => {
-    const met = bag.seen.has(name), at = out.find(c => c.name === name) ?? (name === 'Nyusha' && met ? cats.find(c => c.name === name) : null)
-    return at && { x: at.x, z: at.z, [name === 'Nyusha' ? 'place' : 'cat']: name, name: met ? [album[name][0], name] : ['Кошка', 'A cat'] }
+    const met = bag.seen.has(name), home = cats.find(c => c.name === name), stays = name === 'Nyusha' || home.hidden
+    const at = out.find(c => c.name === name) ?? (stays && met ? home : null)
+    return at && { x: at.x, z: at.z, [stays ? 'place' : 'cat']: name, name: met ? [album[name][0], name] : ['Кошка', 'A cat'] }
+  }
+  // Where a cat lives. A hidden one that nobody has found has a riddle instead.
+  const haunt = name => {
+    const [, where, place, ...found] = album[name]
+    return found.length && bag.seen.has(name) ? text(found) : tr(where, place)
   }
   const topGoal = ({ x, z, name }) => ({ x, z, y: level(x, z), name })
   // How far it is and in which direction, for somebody on foot.
@@ -198,10 +271,9 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       }
       const spot = walking && wayTo(cat.name, positions), way = hint.nextElementSibling
       way.hidden = !spot
-      hint.hidden = !!spot
+      hint.hidden = !!spot && !cat.hidden
       if (spot) way.setAttribute('aria-pressed', leads(s, spot))
-      const [, where, place] = album[cat.name]
-      let label = tr(where, place)
+      let label = haunt(cat.name)
       if (spot) label = bearingTo(spot)
       const line = spot ? way.lastElementChild : hint
       if (line.textContent !== label) line.textContent = label
@@ -226,29 +298,30 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   }
   function catAlbum() {
     catTab ??= visitors.some(cat => outNow(cat, s)) ? 'visitors' : 'locals'
-    const guests = catTab === 'visitors'
-    const group = cats.filter(c => !!c.when === guests)
+    const guests = catTab === 'visitors', hidden = catTab === 'hiders'
+    const group = cats.filter(c => (c.hidden ? 'hiders' : c.when ? 'visitors' : 'locals') === catTab)
     const cards = group.map(({ name, coat, when }) => {
       const seen = bag.seen.has(name)
-      const [ru, where, place] = album[name]
+      const [ru] = album[name]
       const heart = seen
         ? `<span role="img" aria-label="${tr('Поглажен', 'Petted')}">${icon(Heart, 14)}</span>` : ''
       const clue = when && visitClues[when]
       return `<div class="portrait ${seen ? 'met' : ''}">
         ${catPortrait(seen ? coat : 'unknown')}
         <div><b>${seen ? tr(ru, name) : tr('Не найден', 'Not found')}${heart}</b>
-        <small data-cat="${name}">${tr(where, place)}</small>
+        <small data-cat="${name}">${haunt(name)}</small>
         <button class="catWay" data-lead="${name}" title="${tr('Показать дорогу', 'Lead me there')}" hidden>${icon(Navigation2, 13)}<em></em></button></div>
         ${clue ? `<div class="visitWhen">${icon(clue[2], 16)}${text(clue)}</div>` : ''}
       </div>`
     })
     return `<div class="catSwitch">
-      <button data-cats="locals" aria-pressed="${!guests}">${icon(PawPrint, 15)}${tr('Местные', 'Locals')}</button>
-      <button data-cats="visitors" aria-pressed="${guests}">${icon(MoonStar, 15)}${tr('Гости', 'Visitors')}</button>
+      ${[['locals', PawPrint, tr('Местные', 'Locals')], ['visitors', MoonStar, tr('Гости', 'Visitors')], ['hiders', Search, tr('Тайные', 'Hidden')]]
+        .map(([id, shape, label]) => `<button data-cats="${id}" aria-pressed="${id === catTab}">${icon(shape, 15)}${label}</button>`).join('')}
     </div>
-    ${group.some(c => !bag.seen.has(c.name)) ? `<div class="visitCount">${tr('Погладьте кошку, чтобы добавить её в альбом', 'Pet a cat to add it to your album')}</div>` : ''}
+    ${hidden ? `<div class="visitCount">${tr('Сидят на месте в любую погоду. Слушайте, кто мяукает', 'They stay put in any weather. Listen for a meow')}
+      <b>${group.filter(c => bag.seen.has(c.name)).length} / ${group.length}</b></div>` : group.some(c => !bag.seen.has(c.name)) ? `<div class="visitCount">${tr('Погладьте кошку, чтобы добавить её в альбом', 'Pet a cat to add it to your album')}</div>` : ''}
     ${guests ? `<div class="visitCount">${tr('Сейчас на прогулке', 'Out now')} <b data-out></b></div>` : ''}
-    <div class="album${guests ? ' visitors' : ''}">${cards.join('')}</div>
+    <div class="album${guests ? ' visitors' : hidden ? ' hiders' : ''}">${cards.join('')}</div>
     <div class="tip">${icon(Heart, 15)}${tr('Поглажено', 'Petted')} · ${bag.petted.size} / ${cats.length}</div>`
   }
   function secretList() {

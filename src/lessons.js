@@ -57,6 +57,7 @@ export function lineUp({ read, write, covered = () => false }) {
 const kinds = {
   places: ['мест', 'places'], hills: ['', ''], cats: ['кошек', 'cats'], berries: ['видов ягод', 'kinds of berry'],
   snacks: ['вкусов', 'flavours'], kitchen: ['блюд', 'dishes'], radio: ['деталей', 'parts'],
+  fishes: ['видов рыбы', 'kinds of fish'], mushrooms: ['видов грибов', 'kinds of mushroom'], paint: ['цветов', 'colours'], rings: ['кострищ', 'campfires'],
 }
 export const foundLine = (kind, name, count, goal) => `${name} · ${count} ${tr('из', 'of')} ${goal} ${tr(...kinds[kind])}`.trim()
 // The first achievement also says where they are kept.

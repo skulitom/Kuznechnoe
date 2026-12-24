@@ -1048,6 +1048,15 @@ def pet_cat(mobile=False):
     guests = album()
     assert len(guests) == 9 and not set(guests) & set(locals), guests
     assert p.locator('[data-out]').inner_text() == '0 / 9'  # a clear summer day
+    # The third page has a riddle for each hidden cat and no way to it.
+    if mobile:
+        p.locator('[data-cats=hiders]').tap()
+    else:
+        click('[data-cats=hiders]')
+    hidden = album()
+    assert len(hidden) == 9 and not set(hidden) & {*locals, *guests}, hidden
+    assert all(p.locator('[data-cat]').evaluate_all('lines => lines.map(l => !l.hidden && l.textContent.length > 15)'))
+    assert not p.locator('[data-lead]:visible').count()
     key('q')
 
 
