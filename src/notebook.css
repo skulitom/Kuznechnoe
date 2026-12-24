@@ -26,10 +26,13 @@ dialog.glass.notebook:not([open]) {
   color: #4b5568;
   background: #ffffffa8;
 }
+.notebook .held,
 .notebook .page {
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+.notebook .page {
   font-family: 'Segoe Print', 'Bad Script', 'Comic Sans MS', Georgia, serif;
 }
 .notebook h2 {
@@ -120,10 +123,10 @@ dialog.glass.notebook:not([open]) {
     font-size: 19px;
   }
   .notebook ol {
-    padding-right: 16px;
+    padding: 4px 16px 14px 54px;
   }
   .pen {
-    padding-right: 14px;
+    padding: 11px 14px 15px 54px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -8,12 +8,14 @@ const { sin, cos, PI, min } = Math
 const tins = [0x4f7358, 0x9c4634, 0x3d6179, 0xb08d45].map(hex => new T.Color(hex)), dull = new T.Color(0x9da2a1)
 const corners = 7
 
-// A flat stone with an uneven outline and a chipped upper edge.
+// A flat stone as it breaks along its layers: straight sides, sharp corners, a chipped upper edge.
 function slab(out, base, { x, y, z, yaw, lean, way, w, h, d, hue }, ground) {
-  const first = out.position.length / 3, wobble = k => .5 * (.9 + .2 * Math.abs(sin(37.7 * hue + 2.4 * k)))
+  const first = out.position.length / 3, chance = k => { const v = sin(91.7 * hue + 12.9 * k) * 437.5; return v - Math.floor(v) }
   const across = Math.tan(lean)
-  for (const [level, size] of [[-.5, .9], [.16, 1], [.5, .8]]) for (let i = 0; i < corners; i++) {
-    const a = (i + .22 * sin(11 * hue + i * 1.7)) / corners * 2 * PI, r = wobble(i) * size
+  for (const [level, size] of [[-.5, .95], [.22, 1], [.5, .9]]) for (let i = 0; i < corners; i++) {
+    const a = (i + .55 * (chance(i) - .5)) / corners * 2 * PI
+    // Nearer to a brick than to a coin.
+    const r = .5 * min(1.16, 1 / Math.max(Math.abs(cos(a)), Math.abs(sin(a)))) * (.8 + .22 * chance(i + 9)) * (size - (level > .4 ? .12 * chance(i + 20) : 0))
     const u = r * w * cos(a), v = r * d * sin(a)
     const X = u * cos(yaw) + v * sin(yaw), Z = v * cos(yaw) - u * sin(yaw)
     // Leaning a little out from the middle, as they lie in a real pile.

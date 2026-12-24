@@ -7,7 +7,7 @@ import { periods, skies } from './conditions.js'
 // behind a wall of ten to sixteen metres, where the short way is the rock and the long way a path.
 // Names are those of the map or of the game. Where there is none, it says what the place is.
 export const tops = [
-  { id: 'school', x: 964, z: -541.5, name: ['Скала около школы', 'Rock above the school'] },
+  { id: 'school', x: 963.5, z: -543.5, name: ['Скала около школы', 'Rock above the school'] },
   { id: 'lovers', x: 735.5, z: 450.5, name: ['Скала любви', 'Lovers’ Rock'] },
   { id: 'church', x: 1579.5, z: 461.5, name: ['Скала с видом на храм', 'Church overlook'] },
   { id: 'kuznechnoye', x: 1108, z: 903.5, name: ['Скала у озера Кузнечного', 'Rock by Lake Kuznechnoye'] },
@@ -17,7 +17,7 @@ export const tops = [
   { id: 'rovnoye', x: 587.5, z: -1323, name: ['Край карьера «Ровное»', 'Rim of Rovnoye quarry'] },
   { id: 'cliff', x: 1193, z: -1498, name: ['Обрыв за карьером', 'Cliff beyond the quarry'] },
   { id: 'west', x: -1521, z: -1776.5, name: ['Обрыв над западным озером', 'Cliff above the western lake'] },
-  { id: 'pit', x: -1479.5, z: -738.5, name: ['Западный карьер, верхний край', 'Western quarry, upper rim'] },
+  { id: 'pit', x: -1475.5, z: -738, name: ['Западный карьер, верхний край', 'Western quarry, upper rim'] },
   { id: 'southwest', x: -1492.5, z: 712, name: ['Голая скала на юго-западе', 'Bare rock in the southwest'] },
 ]
 export const topOf = id => tops.find(top => top.id === id)
@@ -154,15 +154,15 @@ function dice(seed) {
 export function stonesOf(index) {
   const random = dice(index + 1), stones = [], full = index % 3 !== 1
   let y = 0
-  for (const [count, radius, long, deep, tall] of [[7, .34, .36, .27, .15], [6, .27, .34, .25, .13], ...(full ? [[5, .22, .32, .24, .12]] : []), [4, .16, .3, .23, .11], [3, .1, .26, .21, .1]]) {
-    const turn = random() * PI
-    // One in the middle, so that nobody looks through the pile.
-    stones.push({ x: 0, y: y + tall / 2, z: 0, yaw: random() * PI, lean: 0, way: 0, w: radius * 1.5, h: tall * .92, d: radius * 1.4, hue: random() })
+  // Broad slabs, each course set back a little from the one below and turned over its joints.
+  let turn = random() * PI
+  for (const [count, radius, long, deep, tall] of [[5, .28, .46, .34, .1], [5, .245, .44, .33, .08], [4, .21, .44, .33, .09], [4, .185, .4, .3, .075], ...(full ? [[4, .16, .38, .28, .085]] : []), [3, .125, .37, .27, .08], [3, .095, .32, .24, .07]]) {
+    turn += PI / count + .5 * random()
     for (let i = 0; i < count; i++) {
-      const a = turn + (i + .3 * (random() - .5)) / count * 2 * PI, r = radius * (.92 + .16 * random()), h = tall * (.78 + .34 * random())
-      stones.push({ x: r * sin(a), y: y + h / 2, z: r * cos(a), yaw: a + PI / 2 + .35 * (random() - .5), lean: .05 + .1 * random(), way: a, w: long * (.85 + .35 * random()), h, d: deep * (.85 + .3 * random()), hue: random() })
+      const a = turn + (i + .24 * (random() - .5)) / count * 2 * PI, r = radius * (.9 + .2 * random()), h = tall * (.8 + .3 * random())
+      stones.push({ x: r * sin(a), y: y + h / 2, z: r * cos(a), yaw: a + .5 * (random() - .5), lean: .02 + .07 * random(), way: a, w: long * (.88 + .24 * random()), h, d: deep * (.9 + .2 * random()), hue: random() })
     }
-    y += tall * .93
+    y += tall * .94
   }
   const tin = { x: 0, y: y + .045, z: 0, yaw: random() * PI, w: .2, h: .09, d: .135, colour: index % 4 }
   const lid = { x: .012, y: y + .09 + .035, z: -.008, yaw: tin.yaw + .4 * (random() - .5), lean: .03, way: random() * 6, w: .3 + .05 * random(), h: .07, d: .24, hue: random() }

@@ -76,3 +76,28 @@ export function visitor(x, z, yaw = 0, { wet = 0, round, tell = () => {}, ...loo
   })
   return { s, player, news, feet: () => player.surface(s.x, s.z) + s.jump }
 }
+// The piece of cliff that is nearest to a place.
+export const wallNear = (x, z) => crags.columns.reduce((a, b) => Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b)
+// Somebody who walks up to a wall, jumps at it or just leans on it, holds on and goes straight up, and
+// rests wherever a ledge carries the boots. `along` starts them that many metres to the side. What
+// `watch` gives back is told what the walker tells, and is stepped along.
+export function climbWall(c, { seconds = 90, along = 0, jumps = true, watch = () => ({}), until = () => false, ...look } = {}) {
+  const d = c.reach + 1.4, x = c.x + c.nx * d - c.nz * along, z = c.z + c.nz * d + c.nx * along
+  let eye
+  const who = visitor(x, z, Math.atan2(c.nx, c.nz), { ...look, tell: (kind, limb) => eye?.tell?.(kind, limb) }), { s, player, feet } = who
+  eye = watch(who)
+  const base = feet(), step = (side, lift) => {
+    player.step(1 / 60, side, lift, false)
+    eye.step?.(1 / 60)
+  }
+  let resting = false, t = 0
+  for (; t < seconds * 60; t++) {
+    const ledge = s.climb && Math.max(...s.climb.limbs.map(f => f.hand || f.t < 1 ? 0 : f.q)) > .52 && s.climb.lean > -.15
+    resting = !!ledge && s.arms < (resting ? .97 : .7)
+    if (jumps && !s.climb && !player.climbing && !s.jump && t % 40 === 20) player.jump()
+    step(0, resting ? 0 : -1)
+    if (until(feet() - base, s) || !s.climb && !player.climbing && !s.jump && feet() > c.top - 1.2) break
+  }
+  for (let i = 0; i < 30 && !s.climb; i++) step(0, 0)
+  return { ...who, eye, step, base, seconds: t / 60 }
+}

@@ -107,6 +107,7 @@ import { woodFloor, trunkRadius } from './woodFloorPlan.js'
 import { woodFloorView } from './woodFloorModel.js'
 import { berrySpots, smallPlaces } from './berryPlan.js'
 import { campLogs, hearthView } from './hearthView.js'
+import { chalk } from './chalk.js'
 import { cairns } from './cairns.js'
 import { cairnRadius, tops } from './summitPlan.js'
 import { thickets } from './thickets.js'
@@ -440,6 +441,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // The town is built on the plain steps of the plan, as the worker knows no others. Once it stands,
   // boots get the ledges as they are drawn.
   const cliffRock = cragField(crags, cliffs.blocks)
+  const showChalk = chalk(scene, (...box) => { for (const { faces } of [cliffRock, churchBrow, lovers, lakeRock]) faces(...box) }, assets)
   let steps = crags
   const cragLevel = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, steps.level(x, z, ground))))
   // The water beside a stone, from a lake or a brook.
@@ -1015,6 +1017,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     cliffs.focus(camera.position)
     showHike.update(camera.position)
     lovers.update(camera.position)
+    showChalk(camera.position, state)
     updateTrain(camera.position, state, camera.projectionMatrix.elements[5] * Math.max(1, canvas.height / 1080))
     updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)
