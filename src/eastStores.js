@@ -1,4 +1,5 @@
 import { Color } from 'three'
+import { doorGravel } from './garages.js'
 import { paving } from './paving.js'
 import { shedDoor } from './yardDoors.js'
 
@@ -59,9 +60,8 @@ export function storeRow(id, ring, { H, frame, garageBatches, rod, gravel }) {
   const reach = stepped ? 2.08 : 2.49
   for (const f of fronts) {
     const { local } = frame(f.x, 0, f.z, f.angle)
-    // Plain gravel. Wheels cross it on the way to the doors instead of following the wall.
     const corners = [[0.02, 0], [0.02, reach * 2], [f.width - 0.02, reach * 2], [f.width - 0.02, 0]]
-    paving(gravel, corners.map(([u, v]) => { const p = local(u, 0, v); return [p.x, p.z, p.x / 5.1, p.z / 5.1] }), 0.039, new Color(0x9f8e78), H)
+    doorGravel(gravel, corners.map(([u, v]) => { const p = local(u, 0, v); return [p.x, p.z] }), H)
   }
   for (let first = 0; first < front.count; ) {
     const start = first * bay

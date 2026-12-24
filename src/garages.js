@@ -18,6 +18,9 @@ const rows = new Map([
   [495530485, [3, [0x535f61, 0x735248], 0x474342]],
 ])
 export const isGarage = (id) => rows.has(id)
+// Plain gravel in front of the doors, since wheels cross it on the way in.
+export const doorGravel = (gravel, corners, H, lift = 0.039) =>
+  paving(gravel, corners.map(([x, z]) => [x, z, x / 5.1, z / 5.1]), lift, new Color(0x9f8e78), H)
 const { sin, cos, abs, hypot, min, max } = Math
 const distance = ([x, z], [a, b]) => hypot(a - x, b - z)
 function makeDoors(H, at, W, paints, reach, bayWidth) {
@@ -283,9 +286,7 @@ export function garageLane({
       rod(local(u, top + 0.71, w), local(u, top + 0.79, w), 0.14, 0x393636)
     }
     if (nov) {
-      // Plain gravel, since wheels cross it on the way to the doors.
-      const corners = [at(-0.69, 0), at(-0.69, reach + 0.65), at(W + 0.71, reach + 0.65), at(W + 0.71, 0)]
-      paving(gravel, corners.map(([x, z]) => [x, z, x / 5.1, z / 5.1]), 0.039, new Color(0x9f8e78), H)
+      doorGravel(gravel, [at(-0.69, 0), at(-0.69, reach + 0.65), at(W + 0.71, reach + 0.65), at(W + 0.71, 0)], H)
       // Exposed conduit beneath the eaves, junction boxes and sheet-steel vents.
       rod(local(0, top - 0.124, 0.08), local(W, top - 0.124, 0.08), 0.021, 0x473c33)
       for (let j = 0; j <= doors.length; j++) {

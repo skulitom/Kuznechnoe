@@ -1,5 +1,4 @@
-import { Color } from 'three'
-import { paving } from './paving.js'
+import { doorGravel } from './garages.js'
 import { gardenHouses, workshops, byTracks, greenBox, spurPole, newPlots, formerToilets, stationSteps, stationRails } from './railPlots.js'
 import { datum } from './stationPlan.js'
 import { gardenRoofs, yardPoles } from './stationGardens.js'
@@ -176,11 +175,9 @@ function feeder(context) {
 function approaches({ strip, gravel, H }) {
   // A worn apron along the doors of both workshops and past the gap between them, and the access
   // onto Zavodskaya.
-  const ends = workshops.slice(0, 2).flatMap((site) => [-1, 1].map((k) => [0, 4.95].map((v) => {
-    const [x, z] = site.point(k * site.w / 2, site.d / 2 + v)
-    return [x, z, x / 5.1, z / 5.1]
-  })))
-  for (let i = 1; i < 4; i++) paving(gravel, [...ends[i - 1], ends[i][1], ends[i][0]], 0.036, new Color(0x9f8e78), H)
+  const ends = workshops.slice(0, 2).flatMap((site) => [-1, 1].map((k) =>
+    [0, 4.95].map((v) => site.point(k * site.w / 2, site.d / 2 + v))))
+  for (let i = 1; i < 4; i++) doorGravel(gravel, [...ends[i - 1], ends[i][1], ends[i][0]], H, 0.036)
   for (const [line, width] of [
     [[[1076.4, 1124.9], [1082.8, 1126.8]], 4.9],
     [[[881.03, 1169], [884.36, 1166.8]], 1.47],

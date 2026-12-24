@@ -1,5 +1,6 @@
 import { stopKerb } from './entrancePlan.js'
 import { eastStore, storeRow, eastApron } from './eastStores.js'
+import { doorGravel } from './garages.js'
 
 // Single-storey rows across the two roads from the monument.
 // The doors and stepped roof sections are inferred from May 2019.
@@ -76,11 +77,8 @@ export function eastJunction({
       box(u, y + 0.79, 0.139, 0.221, 0.124, 0.114, 0x42403e)
       box(u - 0.379, y + 1.819, 0.096, 0.244, 0.127, 0.038, 0xbcb6a8)
     }
-    const points = [0, len].map((t) => {
-      const q = p(t, 0, 2.24)
-      return [q.x, q.z]
-    })
-    strip(gravel, points, 5.27, 0.056, 0x938371, 5.24)
+    const corners = [[0, 0], [0, 4.88], [len, 4.88], [len, 0]]
+    doorGravel(gravel, corners.map(([u, v]) => { const q = p(u, 0, v); return [q.x, q.z] }), H, 0.056)
   }
 
   // Widen the junction mouth into the tarmac and carry a broken
