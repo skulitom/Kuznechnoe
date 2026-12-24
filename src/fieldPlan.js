@@ -66,9 +66,18 @@ export function planted(lists, least = 3) {
   return (x, z) => count[key(x, z)] >= least
 }
 
-export const flowers = ['dandelion', 'buttercup', 'daisy', 'bellflower', 'lupin', 'knapweed', 'yarrow', 'tansy']
-// Out in spring, summer, autumn and winter. Tansy keeps its brown heads all winter.
-export const blooming = { dandelion: [1, 0, 0, 0], buttercup: [.45, 1, 0, 0], daisy: [0, 1, 0, 0], bellflower: [0, 1, 0, 0], lupin: [0, 1, 0, 0], knapweed: [0, 1, .3, 0], yarrow: [0, 1, .7, 0], tansy: [0, .55, 1, 1] }
+export const flowers = [
+  'dandelion', 'buttercup', 'daisy', 'bellflower', 'lupin', 'knapweed', 'yarrow', 'tansy',
+  'rosettes', 'hawkweed', 'bedstraw', 'whitestraw', 'stjohnswort', 'eyebright', 'zigzag', 'goldclover', 'trefoil', 'pink', 'hawkbit', 'scabious',
+  'vetchling', 'vetch', 'cranesbill', 'avens',
+]
+// How many are out in late May, July, early October and winter. Tansy keeps its brown heads all winter.
+export const blooming = {
+  dandelion: [1, 0, 0, 0], buttercup: [.45, 1, 0, 0], daisy: [0, 1, 0, 0], bellflower: [0, 1, .3, 0], lupin: [0, 1, 0, 0], knapweed: [0, 1, .2, 0], yarrow: [0, 1, .5, 0], tansy: [0, .55, 1, 1],
+  rosettes: [1, 1, 1, 0], hawkweed: [0, .5, 0, 0], bedstraw: [0, 1, 0, 0], whitestraw: [0, 1, .15, 0], stjohnswort: [0, 1, .05, 0], eyebright: [0, .3, .05, 0],
+  zigzag: [0, 1, 0, 0], goldclover: [0, 1, 0, 0], trefoil: [0, 1, 0, 0], pink: [0, 1, 0, 0], hawkbit: [0, .8, .3, 0], scabious: [0, 1, .05, 0],
+  vetchling: [0, 1, 0, 0], vetch: [0, 1, 0, 0], cranesbill: [.25, .15, 0, 0], avens: [1, 0, 0, 0],
+}
 // From 0 to 1, in which order the flowers of a kind open and wither.
 export function turnOf(x, z) {
   const t = (x * 7.13 + z * 3.71) % 1
@@ -114,8 +123,10 @@ export function driftOver(x0, z0, size, k) {
 }
 
 // `clear(x, z, r)` says where nothing is in the way. Every plot is worked out when
-// somebody comes near, always with the same result.
-export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
+// somebody comes near, always with the same result. `edge(i, j)` works out what lines the roads
+// and paths of a plot, in the same rows and also with pauses.
+const noEdge = function* () { return { herbs: [], blooms: [] } }
+export function fieldPlan({ kind, house, taken, woods, soil, clear, edge = noEdge }) {
   // From 0 where no wild grass grows to 1 in the middle of a meadow.
   function lush(x, z) {
     // The edges of the map's areas are straight. In the grass they wander.
@@ -145,7 +156,8 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
 
   // Takes a few milliseconds, so it stops for breath after each fraction of one.
   function* grow(i, j) {
-    const x0 = i * side, z0 = j * side, tufts = [], blooms = [], herbs = []
+    const x0 = i * side, z0 = j * side, tufts = [], { herbs, blooms } = yield* edge(i, j)
+    const rows = () => ({ tufts: new Float32Array(tufts), blooms: new Float32Array(blooms), herbs: new Float32Array(herbs) })
     // Work out the height and the density on a net two metres wide.
     const nodes = side / 2 + 1, height = new Float64Array(nodes * nodes), thick = new Float64Array(nodes * nodes), sunny = new Float64Array(nodes * nodes)
     let any = false
@@ -159,7 +171,7 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
       thick[k] *= grass
       any = true
     }
-    if (!any) return { tufts, blooms, herbs }
+    if (!any) return rows()
     for (let a = 0; a < nodes; a++) for (let b = 0; b < nodes; b++) height[a * nodes + b] = soil(x0 + 2 * a, z0 + 2 * b)
     const net = (grid, x, z) => {
       const u = (x - x0) / 2, v = (z - z0) / 2, a = min(nodes - 2, floor(u)), b = min(nodes - 2, floor(v)), p = u - a, q = v - b, k = a * nodes + b
@@ -188,6 +200,7 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
     }
     for (const [k, name] of flowers.entries()) {
       yield
+      if (!habits[name]) continue
       const [size, share, many, low, more] = habits[name], count = ceil(many * side * side), patches = driftOver(x0, z0, size, 70 + k)
       for (let n = 0; n < count; n++) {
         const x = x0 + side * hash(i * 97 + n, j, 50 + k), z = z0 + side * hash(i, j * 97 + n, 60 + k)
@@ -208,7 +221,7 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
       const name = damp > .68 && roll < .3 ? 'mugwort' : damp < .3 && roll < .5 ? 'clover' : roll < .07 ? 'cream' : 'grass'
       herbs.push(x, net(height, x, z) + .004, z, name === 'clover' ? .3 + .2 * size : name === 'mugwort' ? .5 + .45 * size : high * (.55 + .5 * size) + .1, kinds.indexOf(name))
     }
-    return { tufts: new Float32Array(tufts), blooms: new Float32Array(blooms), herbs: new Float32Array(herbs) }
+    return rows()
   }
   // A plot is asked for by the grass, by the flowers and by the low plants.
   const known = new Map(), begun = new Map()
