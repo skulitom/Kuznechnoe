@@ -20,7 +20,8 @@ import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
 import { televisions } from './television.js'
 import { monitorGlass } from './computer.js'
-import { atmosphere, lightScene, outdoorMaterials, skyUpdates } from './atmosphere.js'
+import { atmosphere, lightScene, mistOver, outdoorMaterials, skyUpdates } from './atmosphere.js'
+import { layMist } from './groundMist.js'
 import { precipitation } from './precipitation.js'
 import { indoors as inRoom } from './ambience.js'
 import { trackTexture } from './lakeWinter.js'
@@ -102,6 +103,8 @@ import { elkPlaces } from './animalPlan.js'
 import { animalView } from './animalView.js'
 import { betweenHouses, flowerHeads } from './flowerHeads.js'
 import { insects as smallWings } from './insects.js'
+import { glowworms as shiningWorms } from './glowworms.js'
+import { glowwormView } from './glowwormView.js'
 import { cranePair, gulls, swifts, underRoof, waterFlocks } from './birdPlan.js'
 import { flocks } from './birds.js'
 import { birdView } from './birdView.js'
@@ -323,7 +326,7 @@ export async function createWorld(canvas, townData, progress) {
   farHills(scene, raw, beyond, season)
   await rest()
   const levels = waterLevels(data.lakes)
-  const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight, camera, climate.fires)
+  const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight, camera, climate.fires, climate.mist)
   const materials = outdoorMaterials(climate)
   const output = sceneOutput(renderer, materials.prepare)
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
@@ -706,6 +709,15 @@ export async function createWorld(canvas, townData, progress) {
   }
   const animals = wildlife({ ground: floor, where: animalGround, trees: everyTree, stem: stemAt, edges: () => elkPlaces(elkEdge), clear: betweenHouses(data.buildings) })
   const showAnimals = animalView(scene, material => materials.prepare(material), reduced)
+  // Glow-worms like long grass with a few trees close by.
+  const glowworms = shiningWorms({ ground: floor, place(x, z) {
+    const land = landKind(x, z)
+    if (land > 3 && land < 8 || land > 9 || roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .3) || trackMargin(x, z) < .5 || trodden.blocked(x, z, null, .4) || railLines.blocked(x, z, null, 2)) return false
+    let trunks = 0
+    everyTree.each(x, z, 15, (a, b) => { trunks += Math.hypot(a - x, b - z) < 15 })
+    return trunks > 1 && trunks < 9 && fieldGround.lush(x, z) > .28
+  } })
+  const showGlowworms = glowwormView(scene, material => materials.prepare(material))
   let rippled = 0
   const cats = neighbourhoodCats(scene, H, trodden)
   walks.clear() // Only the packed GPU data is needed after planting.
@@ -734,6 +746,7 @@ export async function createWorld(canvas, townData, progress) {
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw))
   drawNear(renderer)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
+  const gatherMist = mistOver(climate, () => inSlices(layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) })))
   const view = new T.Vector3(),
     projected = new T.Vector3()
   const raycaster = new T.Raycaster()
@@ -864,6 +877,7 @@ export async function createWorld(canvas, townData, progress) {
       mode === 'walk' && state.flashlight ? 1 : 0,
     )
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
+    gatherMist(state, camera, indoors, time, reduced)
     showHearths(mode === 'walk' || !at ? hearth?.fires : null, camera, time, Math.min(.1, Math.max(0, time - (burned ?? time))), canvas.height, state.weather === 'thunderstorm' ? 1.6 : 1)
     burned = time
     showLightning(state.weather === 'thunderstorm' ? state.lightning : null)
@@ -908,6 +922,7 @@ export async function createWorld(canvas, townData, progress) {
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
     showBirds(mode === 'walk' && !at ? birds.list : [], birds.scraps, camera)
     showAnimals(mode === 'walk' && !at ? animals : null, camera, time)
+    showGlowworms(mode === 'walk' && !at ? glowworms.list : [], camera, renderer)
     grassVisibility(camera)
     field.draw(camera, mode === 'walk' ? [state, ...others] : [])
     sedge(camera)
@@ -1017,6 +1032,7 @@ export async function createWorld(canvas, townData, progress) {
     cats,
     snakes,
     insects,
+    glowworms,
     birds,
     animals,
     tv,

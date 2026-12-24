@@ -5,6 +5,7 @@ import { stockKit } from './stockKit.js'
 import { arch, blocks, counter, entry, opening, outer, pad, room, sill, volcano, wall } from './volcanoPlan.js'
 import { frontPrint, volcanoFloor, volcanoPrint } from './volcanoPrint.js'
 import { fitOut } from './volcanoStock.js'
+import { whiteNight } from './summerNight.js'
 
 const { PI } = Math
 const brown = 0x5b2f20, rust = 0x4a3029, concrete = 0xaba69b, pale = 0xb4c1cd, steel = 0x9da3a5, ink = 0x26262a
@@ -109,7 +110,7 @@ export function volcanoShop(ctx) {
   let expected
   return Object.assign((eye, state) => {
     door.rotation.y = volcano.door.rotation(state)
-    lit.color.setScalar(daylight[state.timeOfDay] ?? 1.1)
+    lit.color.setScalar(whiteNight(state) ? 0.36 : daylight[state.timeOfDay] ?? 1.1)
     if (!expected && state.mode === 'walk' && eye.distanceToSquared(root.position) < 90 ** 2) {
       expected = true
       prepareClassics(surface)

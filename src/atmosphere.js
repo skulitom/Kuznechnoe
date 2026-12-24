@@ -8,6 +8,8 @@ import { inTicketOffice } from './ticketPlan.js'
 import { shopAt } from './openShops.js'
 import { inGrocer, onGrocerRoof } from './grocerPlan.js'
 import { streetLighting, terrainLight } from './streetLighting.js'
+import { mistAt, mistCells, mistGLSL, mistiness, mistReach } from './groundMist.js'
+import { hourOf, nightOf, silverClouds, whiteNight } from './summerNight.js'
 
 // Dawn is in the east (+x), evening in the west. Light colours are sRGB,
 // while haze, sky and the remaining ambient light use linear RGB.
@@ -16,6 +18,8 @@ const hours = {
   daytime: { sun: [-780, 779, 420], light: 0xffeac9, power: 2.72, ambient: 1.38, tint: [1, 1, 1], fog: [0.69, 0.81, 0.87], sky: [0.08, 0.37, 0.69], haze: 0, lamps: 0 },
   evening: { sun: [-1, 0.165, 0.22], light: 0xff9957, power: 2.17, ambient: 0.96, tint: [0.91, 0.71, 0.76], fog: [0.75, 0.353, 0.239], sky: [0.068, 0.105, 0.269], haze: 0.0013, lamps: 0.58 },
   night: { sun: [0.57, 0.52, 0.82], light: 0xb8d8ff, power: 1.06, ambient: 1.03, tint: [0.105, 0.178, 0.332], fog: [0.032, 0.055, 0.099], sky: [0.002, 0.006, 0.026], haze: 0.0018, lamps: 1 },
+  // The light comes from the whole of the northern sky, so there are hardly any shadows.
+  whiteNight: { sun: [0.16, 0.62, -0.77], light: 0xd3dcff, power: 0.5, ambient: 1.42, tint: [0.39, 0.465, 0.59], fog: [0.27, 0.335, 0.44], sky: [0.05, 0.112, 0.265], haze: 0.0016, lamps: 0.62 },
 }
 const density = { clear: 0, overcast: 0, rain: 0.0046, thunderstorm: 0.0064, snow: 0.006, mist: 0.017 }
 
@@ -32,8 +36,14 @@ export function atmosphere() {
     // The two nearest campfires, one to a column: where they are from the camera, and how
     // bright. Three.js sends a list again for every material, but a matrix only when it changes.
     fires: { value: new T.Matrix4().multiplyScalar(0) },
-    // distance extinction, illuminated windows, amount of rain, night
+    // distance extinction, illuminated windows, amount of rain, night: 1 for a dark one, 2 for a light one
     air: { value: new T.Vector4() },
+    // How bright the silver clouds are.
+    silver: { value: 0 },
+    // Mist on the ground, see groundMist.js, and the map of where it lies.
+    mist: { value: new T.Vector4() },
+    mistEye: { value: new T.Vector2() },
+    mistLand: { value: null },
     // Lamplight on the ground and the area it covers, filled in with the lamps.
     streetMap: { value: null },
     streetBox: { value: new T.Vector4() },
@@ -45,13 +55,13 @@ export function atmosphere() {
 export function skyUpdates(lake, shadowMap) {
   let hour, sky, season, event, flash
   return (state, brightness) => {
-    const sunMoved = hour !== state.timeOfDay
+    const sunMoved = hour !== hourOf(state)
     const decorations = event !== state.event
     const level = Math.round(brightness * 3)
     if (decorations) shadowMap.needsUpdate = true
     if (decorations || season !== state.season) lake.refresh()
     else if (sunMoved || sky !== state.weather || flash !== level) lake.relight()
-    hour = state.timeOfDay
+    hour = hourOf(state)
     sky = state.weather
     season = state.season
     event = state.event
@@ -62,8 +72,8 @@ export function skyUpdates(lake, shadowMap) {
 
 export function lightScene(uniforms, scene, sun, ambient, overcast, state, camera, height, time = 0) {
   const { timeOfDay = 'daytime', weather = 'clear' } = state
-  const hour = hours[timeOfDay]
-  const night = timeOfDay === 'night', day = timeOfDay === 'daytime'
+  const hour = hours[hourOf(state)]
+  const night = timeOfDay === 'night', white = whiteNight(state), day = timeOfDay === 'daytime'
   const cloudy = weather !== 'clear', mist = weather === 'mist'
   const rain = raining(weather), snow = weather === 'snow', storm = weather === 'thunderstorm'
   overcast.value = Number(cloudy)
@@ -72,7 +82,7 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   uniforms.daylight.value.setRGB(...hour.tint)
   const horizon = uniforms.horizon.value.setRGB(...hour.fog)
   if (cloudy) {
-    horizon.lerp(new T.Color(...(night ? [0.05, 0.071, 0.107] : [0.69, 0.74, 0.76])), day || night ? 1 : 0.55)
+    horizon.lerp(new T.Color(...(white ? [0.215, 0.262, 0.325] : night ? [0.05, 0.071, 0.107] : [0.69, 0.74, 0.76])), day || night ? 1 : 0.55)
     if (rain) horizon.multiplyScalar(0.68)
     if (snow) horizon.multiplyScalar(1.08)
     if (mist) horizon.multiplyScalar(1.12)
@@ -108,7 +118,8 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   const near = Math.hypot(hour.haze, density[weather])
   const limit = mist ? 0.45 : snow ? 0.31 : rain ? 0.26 : 0.18
   const haze = near / (1 + range * near / limit)
-  uniforms.air.value.set(indoors ? 0 : haze, hour.lamps, rain ? 1 : 0, night ? 1 : 0)
+  uniforms.air.value.set(indoors ? 0 : haze, hour.lamps, rain ? 1 : 0, white ? 2 : night ? 1 : 0)
+  uniforms.silver.value = white ? silverClouds(nightOf(Date.now() / 1000)) : 0
   scene.fog.color.copy(horizon)
   // Haze already takes the distance to the colour of the horizon on foot. Fog on top of
   // it is darker than the sky, and drew black hills on the night horizon.
@@ -122,6 +133,29 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
 }
 
 const stormLight = new T.Color(.75, .85, 1.1)
+
+// Ask for the map of the mist when it is first needed, and let the mist gather once it is there.
+export function mistOver(uniforms, survey) {
+  let map, asked, since, before
+  return (state, camera, indoors, time, reduced) => {
+    const { mist, mistEye, mistLand } = uniforms, wanted = indoors ? 0 : mistiness(state)
+    if (wanted && !asked) {
+      asked = true
+      survey().then(land => {
+        map = land
+        const texture = mistLand.value = new T.DataTexture(Uint16Array.from(land, T.DataUtils.toHalfFloat), mistCells, mistCells, T.RGFormat, T.HalfFloatType)
+        texture.minFilter = texture.magFilter = T.LinearFilter
+        texture.needsUpdate = true
+      })
+    }
+    if (!wanted || !map) return void mist.value.set(0, 1, 0, 0)
+    if (before !== wanted) since = before === undefined ? time - 1200 : time
+    before = wanted
+    const { x, y, z } = camera.position, { thick, level } = mistAt(map, x, z)
+    mist.value.set(.044 * wanted * (reduced ? 1 : Math.min(1, (time - since) / 2500)), 1 / 1.05, reduced ? 0 : time / 1000 % 20000, state.weather === 'overcast' ? 0 : 1)
+    mistEye.value.set(thick, y - level)
+  }
+}
 
 // Reconstruct the point in camera space from perspective depth. This also
 // reaches the custom grass, water and tree shaders without another scene pass.
@@ -201,13 +235,23 @@ export function outdoorMaterials(uniforms) {
           `attribute ${photo ? 'vec3' : 'float'} room; varying vec3 vRoom;\n` +
           shader.vertexShader.replace('#include <begin_vertex>',
             `#include <begin_vertex>\nvRoom=${photo ? 'room' : 'vec3(0.,0.,room)'};`)
-        shader.fragmentShader = (windows ? 'varying vec3 vRoom;\n' : '') +
+        // The ground has no room for another map in its pixels, so its corners look the mist up.
+        if (terrain) shader.vertexShader = 'uniform sampler2D mistLand; uniform vec4 mist; varying vec4 vMist;\n' +
+          shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+            vMist=vec4(0.);
+            if(mist.x>0.){
+              vec2 end=(modelMatrix*vec4(position,1.)).xz;
+              vMist=vec4(texture2D(mistLand,(cameraPosition.xz+end)*.5/${2 * mistReach}.+.5).rg,texture2D(mistLand,end/${2 * mistReach}.+.5).rg);
+            }`)
+        shader.fragmentShader = (windows ? 'varying vec3 vRoom;\n' : '') + mistGLSL + (terrain ? 'varying vec4 vMist;\n' : 'uniform sampler2D mistLand;\n') +
           (attribute ? 'varying float vLamp;\n' : '') +
           (mapped ? 'uniform sampler2D streetMap; uniform vec4 streetBox;\n' : '') +
           'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' +
           shader.fragmentShader.replace('#include <colorspace_fragment>', `
             vec3 reflectedBeam = beamLight(gl_FragColor.rgb) + fireLight(gl_FragColor.rgb);
             gl_FragColor.rgb *= daylight;
+            // In a light this weak the eye loses its sense for colour, for red and yellow first.
+            if(air.w > 1.5) gl_FragColor.rgb = mix(vec3(.90,1.,1.13)*dot(gl_FragColor.rgb,vec3(.16,.62,.22)), gl_FragColor.rgb, .6);
             gl_FragColor.rgb += reflectedBeam * max(1. - gl_FragColor.rgb, 0.);
             ${paving ? `
               float sheen=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
@@ -258,6 +302,13 @@ export function outdoorMaterials(uniforms) {
             if(air.x > 0.) {
               float depthInAir = air.x / max(gl_FragCoord.w,.00001);
               gl_FragColor.rgb = mix(gl_FragColor.rgb,horizon,1.-exp(-depthInAir*(.35+depthInAir)));
+            }
+            if(mist.x > 0.) {
+              vec3 ray = vec3((gl_FragCoord.xy-flashlight.xy)*flashlight.z,-1.)/gl_FragCoord.w*mat3(viewMatrix);
+              ${terrain ? 'vec4 lands = vMist;' : `vec2 middle = (cameraPosition.xz+.5*ray.xz)/${2 * mistReach}.+.5;
+              vec4 lands = vec4(texture2D(mistLand,middle).rg, texture2D(mistLand,(cameraPosition.xz+ray.xz)/${2 * mistReach}.+.5).rg);`}
+              vec4 veil = groundMist(ray, lands.xy, lands.zw);
+              gl_FragColor.rgb = mix(gl_FragColor.rgb, veil.rgb, veil.a);
             }
             #include <colorspace_fragment>
           `)

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { carPoster, paperAspect, railSheet } from './railDiagram.js'
 import { bearing, railPoint, railLocal, datum, deck, express, coaches, doorway, stepRun, stepRise, stepStart } from './stationPlan.js'
+import { whiteNight } from './summerNight.js'
 import { cabinMaterial, fittings, fixtures, saloonSeats } from './coachFittings.js'
 
 const enamel = 0xeadfca, steel = 0xb9babb, rubber = 0x23242a, blue = 0x263c57
@@ -285,7 +286,7 @@ export function commuterInterior(scene, surface, Batch) {
       }
     }
     if (!group.visible) return
-    daylight.value = state.timeOfDay === 'night' ? 0.06 : state.timeOfDay === 'daytime' ? 1 : 0.52
+    daylight.value = whiteNight(state) ? 0.28 : state.timeOfDay === 'night' ? 0.06 : state.timeOfDay === 'daytime' ? 1 : 0.52
     let changed = false
     for (let i = 0; i < coaches.length; i++) {
       const car = coaches[i]

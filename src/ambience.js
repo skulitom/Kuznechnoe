@@ -30,6 +30,7 @@ import { under } from './dive.js'
 import { hums, humMap, humLoop } from './townHums.js'
 import { callWatch, callSound, hearing } from './farCalls.js'
 import { birds } from './birdPlan.js'
+import { hourOf } from './summerNight.js'
 import { gust, limiter, soundStage } from './soundStage.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
@@ -46,6 +47,8 @@ const periods = {
   daytime: { wind: 1, song: 1, gap: 9, insects: 0.12, frogs: 0.07, leaves: 0.31, frost: 0.12 },
   evening: { wind: 0.78, song: 0.48, gap: 16, insects: 0.34, frogs: 0.32, leaves: 0.22, frost: 0.14 },
   night: { wind: 0.57, song: 0, gap: 0, insects: 0.24, frogs: 0.22, leaves: 0.11, frost: 0 },
+  // Some thrush or robin is always awake while the sky is light.
+  whiteNight: { wind: 0.5, song: 0.17, gap: 21, insects: 0.2, frogs: 0.3, leaves: 0, frost: 0 },
 }
 
 export function natureMap(data) {
@@ -155,7 +158,7 @@ export function natureMap(data) {
         pan(bank) * bank.strength +
         direction * rustle) *
       0.27
-    const hour = periods[timeOfDay] ?? periods.daytime
+    const hour = periods[hourOf({ season, timeOfDay })] ?? periods.daytime
     const rain = raining(weather), storm = weather === 'thunderstorm'
     const snowing = weather === 'snow'
     const wildlife = rain ? 0.14 : snowing ? 0.32 : overcast ? 0.8 : 1
@@ -786,7 +789,7 @@ export function walkAmbience(data, state, notify) {
     const owl = name === 'owl'
     const source = context.createBufferSource()
     source.buffer = track.buffer
-    const hour = periods[state.timeOfDay] ?? periods.daytime
+    const hour = periods[hourOf(state)] ?? periods.daytime
     const rate = owl ? 0.87 + Math.random() * 0.21 : 0.96 + Math.random() * 0.08
     source.playbackRate.value = rate
     const now = context.currentTime
