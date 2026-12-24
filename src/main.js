@@ -1023,6 +1023,22 @@ let wantLock = false, lockWorks = false, lockAsked = 0, resumed = false
 function paused() {
   return (lockWorks || resumed) && document.pointerLockElement !== canvas
 }
+// Whoever plays with a captured mouse or a gamepad has the whole window for the walk.
+function syncBare() {
+  const app = el('app'), bare = document.pointerLockElement === canvas || padded && s.mode === 'walk' && !route && !modal.open && !menuOpen()
+  if (app.classList.contains('locked') === bare) return
+  app.classList.toggle('locked', bare)
+  dirty = true
+}
+// Keys and mouse, or a gamepad: whatever has been touched last.
+function playWith(pad) {
+  if (padded === pad) return
+  padded = pad
+  document.documentElement.classList.toggle('padded', pad)
+  lines.reword()
+  syncBare()
+  dirty = true
+}
 // Whoever has freed the cursor in a walk, or refreshed the page, is told how to get back into the view.
 function syncGoOn() {
   const node = el('goOn'), show = s.mode === 'walk' && paused() && !modal.open && !padded && performance.now() - lockAsked > 600
@@ -2643,7 +2659,7 @@ function navigate() {
   document.addEventListener('pointerlockchange', () => {
     syncWalkKeyboard()
     const locked = document.pointerLockElement === canvas
-    el('app').classList.toggle('locked', locked)
+    syncBare()
     if (locked) {
       fingers.clear()
       document.activeElement?.blur()
@@ -3089,14 +3105,15 @@ function navigate() {
   const poll = gamepad()
   let pad = poll()
   // In a panel the D-pad goes from button to button by where they are on the screen.
-  function focusOn(box, dx, dy) {
+  function focusOn(box, dx = 0, dy = 0) {
     const all = [...box.querySelectorAll('button:not(:disabled), a[href], input, summary')].filter(n => n.checkVisibility())
     const from = all.find(n => n === document.activeElement)
     const middle = n => {
       const b = n.getBoundingClientRect()
       return [b.x + b.width / 2, b.y + b.height / 2]
     }
-    let best = all.find(n => n.id !== 'dismiss'), least = Infinity
+    // The first button with a name. A cross or a small picture is not what somebody came for.
+    let best = all.find(n => n.id !== 'dismiss' && n.innerText.trim()) ?? all.find(n => n.id !== 'dismiss'), least = Infinity
     if (from && from.id !== 'dismiss') {
       const [x, y] = middle(from)
       best = from
@@ -3108,6 +3125,11 @@ function navigate() {
     best?.focus()
     best?.scrollIntoView({ block: 'nearest' })
   }
+  function leaf(by) {
+    if (!by) return
+    const page = [modal, ...modal.querySelectorAll('*')].find(n => n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY))
+    page?.scrollBy(0, by * 1100)
+  }
   function nextItem(by) {
     const list = carried(s, bag).filter(i => i.key).map(i => i.slot)
     if (!list.length) return belt.show()
@@ -3117,8 +3139,17 @@ function navigate() {
   }
   function press(b) {
     const box = modal.open ? modal : menuOpen() && el(menus[menuOpen()])
-    if (b === 'menu') return modal.open ? modal.close() : openMenu(menuOpen() ? null : 'settings')
-    if (b === 'y' && (!modal.open || phone.isOpen())) return phone.isOpen() ? modal.close() : phone.open()
+    if (b === 'menu') {
+      if (modal.open) return modal.close()
+      openMenu(menuOpen() ? null : 'settings')
+      syncBare()
+      return menuOpen() && focusOn(el(menus.settings))
+    }
+    if (b === 'y' && (!modal.open || phone.isOpen())) {
+      if (phone.isOpen()) return modal.close()
+      phone.open()
+      return focusOn(modal)
+    }
     if (box) {
       const way = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]
       const at = document.activeElement
@@ -3153,13 +3184,19 @@ function navigate() {
   // Every frame, in menus too.
   function readPad(dt) {
     pad = poll()
-    if (pad.on && (pad.pressed.length || Math.hypot(...pad.move, ...pad.look) > .3)) padded = true
+    if (pad.on && (pad.pressed.length || Math.hypot(...pad.move, ...pad.look) > .3)) {
+      playWith(true)
+      nudged = 0
+    }
     pad.pressed.forEach(press)
     pad.released.forEach(lift)
+    if (padded) syncBare()
     // A run lasts until the stick comes back.
     if (Math.hypot(...pad.move) < .3) keys.delete('padRun')
     const [x, y] = pad.look
-    if ((!x && !y) || route || modal.open) return
+    // A long page has few buttons to go to, so either stick moves it.
+    if (modal.open) return leaf((y || pad.move[1]) * dt)
+    if ((!x && !y) || route) return
     if (s.mode === 'walk') {
       const slow = Math.min(1, s.fov / s.walkLens) * tuning.look
       s.yaw -= x * 2.8 * slow * dt
@@ -3173,7 +3210,10 @@ function navigate() {
     dirty = true
   }
   window.onblur = release
-  for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => { padded = false }, true)
+  for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => playWith(false), true)
+  // A knock at the table moves the mouse as well. Whoever really takes it finds the buttons again.
+  let nudged = 0
+  window.addEventListener('pointermove', e => { if (padded && (nudged += Math.abs(e.movementX) + Math.abs(e.movementY)) > 80) playWith(false) }, true)
   function footfall(pace, landing) {
     if (!landing) bag.step()
     ambience.footfall(pace, landing, player.stand())

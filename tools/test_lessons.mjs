@@ -84,6 +84,32 @@ function pupil({ hand = 'keys', known = [], can = false } = {}) {
   return { page, lines, teacher, s, player, act, learnt }
 }
 
+test('a lesson on show names what somebody plays with now', () => {
+  const { page, lines, go } = screen()
+  let hand = 'WASD'
+  lines.teach('walk', () => hand + ' to walk', 5)
+  go(1)
+  hand = 'Left stick'
+  lines.reword()
+  assert.equal(page.text, 'Left stick to walk')
+  go(3)
+  assert.equal(page.text, 'Left stick to walk')
+  // It does not stay any longer for that.
+  go(2)
+  assert.equal(page.text, '')
+  lines.reword()
+  assert.equal(page.text, '')
+  // News and warnings stay as they are.
+  lines.news(() => hand)
+  go(.1)
+  hand = 'WASD'
+  lines.reword()
+  assert.equal(page.text, 'Left stick')
+  page.text = 'your arms gave out'
+  lines.reword()
+  assert.equal(page.text, 'your arms gave out')
+})
+
 test('the first line is there at once and goes with the first steps, for good', () => {
   const p = pupil()
   p.teacher.begin()
