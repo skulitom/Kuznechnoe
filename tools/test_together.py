@@ -172,7 +172,7 @@ def water_walk():
         # The same address again would not move anyone.
         guest.evaluate("location.hash='walk=" + near + ",271,0,73'")
         until(host, "Math.abs(t.players[0].x-s.x-1.2)<.1 && t.players[0].swimming")
-        box = guest.locator('#duoCrouch').bounding_box()
+        box = guest.locator('#duck').bounding_box()
         def hold():
             guest.mouse.move(box['x'] + box['width']/2, box['y'] + box['height']/2)
             guest.mouse.down()

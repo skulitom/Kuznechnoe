@@ -126,23 +126,7 @@
 #wave:enabled:hover svg {
   color: inherit;
 }
-#duoCrouch {
-  display: none;
-}
 @media (pointer: coarse) {
-  #duoCrouch {
-    display: flex;
-    order: -1;
-    flex: 0 0 44px;
-    height: 44px;
-    border-radius: 50%;
-    background: #ffffff18;
-    touch-action: none;
-  }
-  #duoCrouch.held {
-    color: var(--ink);
-    background: var(--sun);
-  }
   #walkFriend {
     max-width: calc(100vw - 94px);
   }

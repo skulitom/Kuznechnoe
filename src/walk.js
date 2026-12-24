@@ -347,7 +347,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Somebody in the air, on a wall or on top of something also meets what is only drawn there, see
   // drawnTops.js.
   const tops = rock?.tops
-  const aloft = () => !!tops && (s.jump > 0 || vy > 0 || !!s.climb || !!grip || Number.isFinite(roofY))
+  let supposed = false
+  const aloft = () => !!tops && (supposed || s.jump > 0 || vy > 0 || !!s.climb || !!grip || Number.isFinite(roofY))
   // The highest roof or top over a point that is not above `below`. Where the plans know a roof, what
   // is drawn a little higher is only its cover.
   function roofs(x, z, below = Infinity, base = supportSurface(x, z), solid = false) {
@@ -1325,6 +1326,28 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       clutch = 0.35
     }
   }
+  // Whether a jump towards wherever somebody pushes ends with both hands on an edge. Only asked for
+  // a tip, so it leaves everything as it is.
+  function canPull(right, back) {
+    const norm = Math.hypot(right, back)
+    if (!norm || grip || s.jump || vy || s.seat || s.hang || s.climb || s.swimming || s.onShoulders ||
+      (hasStairs && !Number.isFinite(roofY) && inStairs(s.x, s.z)) || (hasSun && inSunShop(s.x, s.z)) || (hasGrocer && inGrocer(s.x, s.z)) || underRoof(s.x, s.z)) return false
+    const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), dx = (cos * right + sin * back) / norm, dz = (-sin * right + cos * back) / norm
+    const ground = surface(s.x, s.z), peak = ground + (impulse * give.spring) ** 2 / (2 * gravity)
+    // Whoever jumps here goes by what is drawn.
+    supposed = true
+    const held = roof && !rock?.barred?.(s.x, s.z) && findGrip(covers, s.x, s.z, dx, dz, peak, peak, (x, z, height) => !obstacle(x, z, true, height) && !waterAt(x, z) && baseSurface(x, z) <= height)
+    supposed = false
+    if (held) return true
+    // The first thing in the way: too high to jump on, but within reach of the hands.
+    for (let d = .1; d < .7; d += .1) {
+      const x = s.x + dx * d, z = s.z + dz * d
+      if (obstacle(x, z, true, peak + stepHeight)) return false
+      const top = supportSurface(x, z)
+      if (top > ground + stepHeight) return top > peak + .05 && (top <= ground + maxReach || (top <= peak + handReach && top === landingHeight(x, z)))
+    }
+    return false
+  }
   // What stops a sled whose runners are at the height `y`, with somebody on it.
   function stopsSled(x, z, y) {
     const head = y + 1.35
@@ -1903,7 +1926,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   reset()
   return {
     start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow, stepTo, scale,
-    edgeBelow, climbDown, takeRope, roomBeside, takeHand,
+    edgeBelow, climbDown, canPull, takeRope, roomBeside, takeHand,
     // The highest place to stand over a point that is not above y.
     floor: standAt,
     rest: seat => toggleSeat(undefined, seat),

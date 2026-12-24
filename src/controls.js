@@ -18,6 +18,7 @@ export function controlSheet({ icon, touch, mode }) {
         [tr('Бросить', 'Throw'), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],
         [tr('Два пальца', 'Pinch'), tr('приблизить', 'zoom')],
         [tr('Прыжок', 'Jump'), tr('и вперёд, чтобы забраться или уцепиться за скалу', 'and move forward to climb up or take hold of rock')],
+        [tr('Присесть', 'Crouch'), tr('держите или коснитесь; в воде нырнуть, со скалы слезть', 'hold it or tap it; dives in water, lets go of rock')],
         [tr('Облачко', 'Speech bubble'), tr('сказать что-нибудь друзьям', 'say something to friends')],
       ]
     : [
@@ -39,7 +40,7 @@ export function controlSheet({ icon, touch, mode }) {
         [keys('Enter'), tr('сказать друзьям своими словами', 'say something in your own words')],
         [keys('N'), tr('звук', 'sound')],
         [keys('G'), tr('полный экран', 'fullscreen')],
-        [keys('H'), tr('скрыть интерфейс', 'hide the interface')],
+        [keys('H'), tr('скрыть интерфейс и вернуть его', 'hide the interface and bring it back')],
         [keys('Esc'), tr('курсор', 'free the cursor')],
       ]
   const view = touch

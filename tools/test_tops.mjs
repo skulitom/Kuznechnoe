@@ -50,6 +50,15 @@ test('a stack holds whoever gets up on it and stays a wall for everybody on the 
   assert.deepEqual([feet(), s.climb], [0, null])
 })
 
+test('from the ground one can tell that a jump would lead up there', () => {
+  const { s, p, put } = yard([box(0, 0, 0, 3, 2, 3), box(8, 0, 0, 3, 4.5, 3)], [outline(0, 0, 3, 3), outline(8, 0, 3, 3)])
+  put(0, 1.9)
+  assert.ok(p.canPull(0, -1), 'towards the stack')
+  assert.ok(!p.canPull(0, 1) && !s.jump, 'not away from it')
+  put(8, 1.9)
+  assert.ok(!p.canPull(0, -1), 'too high')
+})
+
 test('a top has to hold a foot, and rails, wires and slopes do not', () => {
   const slope = new T.BoxGeometry(2, .1, 2).rotateX(1).translate(30, ground + 1.5, 0)
   const { tops } = yard([box(0, 1, 0, .06, .06, 4), box(10, 0, 0, .1, 1.5, .1), slope, box(20, .8, 0, 2, .05, .3)], [])

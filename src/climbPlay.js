@@ -20,7 +20,7 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
     if (kind === 'grab') {
       sound('hold', s)
       from ??= player.surface(s.x, s.z) + s.jump
-      hint('climb', touch() ? tr('Ведите стик вверх, чтобы лезть. Кнопка: рывок или отпустить', 'Push the stick up to climb. The button leaps or lets go')
+      hint('climb', touch() ? tr('Ведите стик вверх, чтобы лезть. «Рывок» — прыгнуть, куда он показывает, «Слезть» — отпустить', 'Push the stick up to climb. Leap goes where it points, Let go drops')
         : tr('W — лезть, пробел с направлением — рывок, C — отпустить', 'W climbs, Space with a direction leaps, C lets go'), 6500, 2)
     } else if (kind === 'over') sound('heave', s)
     else if (kind === 'leap') sound('heave', s, .7)

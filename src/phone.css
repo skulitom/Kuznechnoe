@@ -563,6 +563,29 @@ dialog.phone::backdrop {
 .portrait span svg {
   fill: currentColor;
 }
+/* How far a cat is. Press it to be shown the way. */
+.catWay {
+  gap: 6px;
+  min-height: 28px;
+  margin-top: 4px;
+  padding: 0 11px;
+  border-radius: 15px;
+  background: #ffffff14;
+  color: #b6cbd4;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.catWay em {
+  font-style: normal;
+}
+.catWay svg {
+  color: var(--sun);
+}
+.catWay[aria-pressed='true'],
+.catWay[aria-pressed='true'] svg {
+  background: var(--sun);
+  color: var(--ink);
+}
 .album.visitors {
   grid-template-columns: 1fr;
   gap: 6px;
@@ -600,6 +623,7 @@ dialog.phone::backdrop {
   border-color: #7ae3cf52;
   background: #64ccb51a;
 }
+.visitors .out .catWay:not([aria-pressed='true']),
 .visitors .out small,
 .visitors .out .visitWhen {
   color: #8ce7d6;
@@ -924,6 +948,7 @@ div.slot {
   .phoneIntro span button,
   .phone .catSwitch button,
   .phone .itemActions button,
+  .catWay,
   .cheatApp,
   .groceries button {
     min-width: 44px;
