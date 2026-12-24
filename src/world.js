@@ -8,6 +8,9 @@ import { thingView } from './thingView.js'
 import { toyView } from './toyView.js'
 import { fishView } from './fishView.js'
 import { rodId } from './fishPlan.js'
+import { heldItem } from './pocket.js'
+import { away, isSled } from './sledPlan.js'
+import { sledView } from './sledView.js'
 import { cookView } from './cookView.js'
 import { crackerView } from './crackerView.js'
 import { sprayView } from './sprayView.js'
@@ -154,6 +157,7 @@ import { shoreRock } from './shoreRock.js'
 import { shoreBlocks } from './shoreRockPlan.js'
 import { farHills } from './farHills.js'
 import { byTower, gradeTower } from './waterTowerPlan.js'
+import { gradePowerHouse } from './powerHousePlan.js'
 import { outcrop } from './outcrop.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist, paintWith } from './model.js'
@@ -276,6 +280,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   gradeGardens(raw, data.lakes)
   gradeVolcano(raw)
   gradeTower(raw)
+  gradePowerHouse(raw)
   assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
   assets.bog.magFilter = T.LinearFilter
   assets.bog.minFilter = T.LinearMipmapLinearFilter
@@ -382,7 +387,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const banked = await ground.banks()
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
     scene,
     data,
     H,
@@ -818,7 +823,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
   }
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
-  let showWave, showPoints, showSplash, showToys, showLines, showGrip, stampWild, burned, drawnAt = 0
+  let showWave, showPoints, showSplash, showToys, showLines, showSled, showGrip, stampWild, burned, drawnAt = 0, rush = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -832,7 +837,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -872,6 +877,10 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       view.set(x, height, z)
     }
     fov = cats.draw(state, time, camera.position, view, fov, reduced, camera.aspect)
+    // The view opens a little with the speed.
+    rush += ((state.ride && mode === 'walk' && !reduced && !state.binoculars ? T.MathUtils.smoothstep(state.ride.speed, 3, 13) : 0) - rush) * Math.min(1, 5 * Math.max(0, Math.min(.1, time - drawnAt)))
+    if (rush > .002) fov += 6 * rush
+    else rush = 0
     const near = mode === 'walk' ? 0.12 : Math.max(0.23, Math.min(4, r * 0.007))
     if (fov !== camera.fov || camera.near !== near) {
       camera.fov = fov
@@ -879,6 +888,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       camera.updateProjectionMatrix()
     }
     camera.lookAt(view)
+    if (state.ride?.last && mode === 'walk' && !at) {
+      // On an upright phone the friend in front would fill the picture.
+      const narrow = Math.max(0, Math.min(1, 2 * (1.05 - camera.aspect))), back = away + .1 * narrow, facing = state.seat?.yaw ?? state.yaw
+      camera.position.add({ x: Math.sin(facing) * back, y: .22 * narrow, z: Math.cos(facing) * back })
+    }
+    // Lean into a turn on the sled, and a little with the hill.
+    if (state.ride && mode === 'walk' && !reduced && !at) camera.rotateZ(.4 * state.ride.bank - .05 * state.ride.turn * Math.min(1, state.ride.speed / 5))
     if (blast && mode === 'walk' && !reduced) {
       const motion = tremor(blast)
       if (motion) {
@@ -898,14 +914,17 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       camera.rotateX(kick.pitch)
       camera.rotateZ(kick.roll)
     }
-    showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting, slot)
+    // On the sled the rope is in both hands, and those belong to the body.
+    showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting && !(state.ride && isSled(state.food)), slot)
+    if (sledding?.sleds.length || sledding?.tracks.pieces.length || showSled?.lively || state.ride) showSled ??= sledView(scene, roads, { reduced, ready: addVisitor })
+    showSled?.(state, sledding, slot, slot => visitors.find(({ userData }) => userData.slot === slot && userData.fists), walkSurface, time)
     if (treads?.prints.length) showTreads ??= sandPrintView(scene, trodden)
     if (treads) showTreads?.(treads, climate.sunRay.value, Math.min(1, sun.intensity / 2.7))
     showAngels(state, angels, player, slot, time)
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showThings(things, mode === 'walk' ? camera.position : null, time)
-    showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time)
+    showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time, state.season)
     showCrackers(crackers, state)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
@@ -950,10 +969,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     updateGrocer(camera.position, state)
     updateShops(camera.position, state)
     updatePower?.(state)
+    updatePowerHouse?.(camera.position, state, [state.helmet, ...(others ?? []).map(p => p.helmet)].filter(Boolean))
     updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value)
     showNotes(state)
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
-    showGrasp(mode === 'walk' && heavy?.hands(state), camera, slot)
+    showGrasp(mode === 'walk' && (heavy?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
     showBeacons(others, hearth?.around(), mode === 'walk' ? camera.position : null, time, reduced)
     if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)
     roadside(camera)
@@ -1124,6 +1144,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     // water needs a new one.
     reflect: () => lake.refresh(),
     // Birds on the water: again, but only where the water is in sight.
+    // Snow that a sled has thrown up is still in the air.
+    get powdery() { return !!showSled?.lively || rush > 0 && rush < .999 },
     ripple(time) {
       if (software || time - rippled < (small ? 130 : 70)) return
       rippled = time

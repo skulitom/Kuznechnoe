@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { hanging } from './discModel.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { around, feel } from './gripFit.js'
 import { rocketModel } from './rocketModel.js'
@@ -18,8 +19,8 @@ import { foodModel } from './foodModel.js'
 import { food, mealPose, mealTime, plated, remainder, remains } from './foodPlan.js'
 import { lasts, lineOut, rodPose } from './fishPlan.js'
 
-const wool = new T.MeshLambertMaterial({ color: 0x334b64 })
-const trim = new T.MeshLambertMaterial({ color: 0xffbf54 })
+const wool = new T.MeshLambertMaterial({ userData: { held: true }, color: 0x334b64 })
+const trim = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xffbf54 })
 const grips = {}
 
 // Local -Z points away from the walker. Shape the glove around the actual
@@ -300,7 +301,7 @@ export function binocularModel() {
       part(new T.BoxGeometry(.004, .004, .04).rotateZ(angle), 0x44515a,
         -.0785 + .031 * Math.cos(angle), .031 * Math.sin(angle), .032)
     }
-    optics = new T.Mesh(mergeGeometries(parts), new T.MeshLambertMaterial({ vertexColors: true }))
+    optics = new T.Mesh(mergeGeometries(parts), new T.MeshLambertMaterial({ userData: { held: true }, vertexColors: true }))
   }
   const glass = optics.clone()
   glass.scale.setScalar(lensSize)
@@ -370,13 +371,18 @@ export function findsHand(kind) {
 
 // Food in the hand that suits its shape. `userData.lips` is what goes to the
 // mouth, and `userData.show` opens the pack and takes the bites.
+let ready
 export function foodHand(id) {
-  const { group: model, hold: [kind, deep, along], lips, show, piece, crumb, rod } = foodModel(id), { way, portions } = food(id)
+  const { group: model, hold: [kind, deep, along], lips, show, piece, crumb, rod, cord } = foodModel(id), { way, portions } = food(id)
   const plate = kind === 'plate', about = { id, kind: kind === 'pinch' ? 'grip' : kind, lips, way, piece, crumb, portions, item: model, rod, show }
   // The fingers close on the full pack.
   show(portions, false)
   let hand
-  if (kind === 'ball' || kind === 'skewer' || kind === 'rod') {
+  if (kind === 'cord' || kind === 'handle') {
+    // The end of a rope, with whatever it pulls left behind, or a handle.
+    hand = carryHand(true, about.item = cord())
+    about.wrist = new T.Vector3(.039, -.023, .05)
+  } else if (kind === 'ball' || kind === 'skewer' || kind === 'rod') {
     // A ball on the hand, or a stick in the fist with something at its end.
     hand = carryHand(kind === 'ball' ? kind : true, model)
     about.wrist = hand.userData.wrist ?? new T.Vector3(.039, -.023, .05)
@@ -397,7 +403,7 @@ export function foodHand(id) {
     about.level = plate && plated(id)
     about.wrist = plate ? new T.Vector3(.06, .028, .075) : new T.Vector3(.06, -.075, .024)
   }
-  if (!['skewer', 'grip', 'pinch', 'rod', 'fish'].includes(kind)) about.show = (left = portions, eating = false) => {
+  if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle'].includes(kind)) about.show = (left = portions, eating = false) => {
     show(left, eating || left < portions)
     model.visible = left > 0 || way !== 'bite'
   }
@@ -414,7 +420,7 @@ function tornStrip() {
     const { position: p } = strip.attributes
     for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + .02, p.getY(i) - .014 + 6 * p.getX(i) ** 2, .009 * Math.sin(p.getX(i) * 90))
     strip.computeVertexNormals()
-    foil = new T.MeshLambertMaterial({ color: 0xdfe2e4, side: T.DoubleSide })
+    foil = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xdfe2e4, side: T.DoubleSide })
   }
   return new T.Mesh(strip, foil)
 }
@@ -450,7 +456,7 @@ class HandGroup extends T.Group {
 
 export function carryView(camera, ball) {
   const tip = new T.Vector3()
-  const sleeve = new T.MeshLambertMaterial()
+  const sleeve = new T.MeshLambertMaterial({ userData: { held: true } })
   const group = new HandGroup()
   camera.add(group)
   function forearm(parent) {
@@ -623,7 +629,7 @@ export function carryView(camera, ball) {
     const t = age - .42, there = t > 0 && t < .6
     if (!bits) {
       if (!there) return
-      bits = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial(), 14)
+      bits = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial({ userData: { held: true } }), 14)
       bits.frustumCulled = false
       camera.add(bits)
     }
@@ -784,6 +790,14 @@ export function carryView(camera, ball) {
       } else if (kind === 'rod') {
         pole.fish = s.line.id
         angling(s, meals[meal], h, narrow, size, reduced)
+      } else if (kind === 'handle') {
+        // Held out low and flat, like a racket.
+        group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * (-.62 + .16 * narrow), -.5)
+        group.quaternion.copy(ready ??= hanging([-.86, .16, .5], [-.5, -.34, -.8]))
+      } else if (kind === 'cord') {
+        // Low beside the coat, where the rope goes back.
+        group.position.set(h * camera.aspect * (.58 - .05 * narrow), h * (-.66 + .2 * narrow), -.43)
+        group.quaternion.setFromEuler(euler.set(.35, -.2, .16))
       } else if (kind === 'fish') {
         // Level across the view, with its nose to the right.
         group.position.set(h * camera.aspect * (.4 - .16 * narrow), h * (-.42 + .14 * narrow), -.47)

@@ -22,6 +22,8 @@ const list = [
   ['home-potatoes', 'pan', 'potato', 'Пожарить картошку', 'Fry potatoes'],
   ['home-borsch', 'pot', 'beet', 'Сварить борщ', 'Make borscht'],
   ['home-shchi', 'pot', 'cabbage', 'Сварить щи', 'Make cabbage soup'],
+  ['home-peppers', 'pot', 'pepper', 'Потушить перец с рисом', 'Stew stuffed peppers'],
+  ['home-olivier', 'pot', 'goroshek', 'Сделать оливье', 'Make Olivier salad'],
   ['home-mushrooms', 'pan', goodMushrooms.join(' '), 'Пожарить грибы', 'Fry mushrooms'],
 ]
 export const recipes = new Map(list.map(([dish, on, goods, ...ask]) => [dish, { dish, on, goods: goods.split(' '), ask }]))

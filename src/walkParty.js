@@ -1,4 +1,5 @@
 import { bounds } from './walk.js'
+import { readHelmet } from './powerHousePlan.js'
 import { sparkLife } from './snowPlay.js'
 import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
@@ -79,17 +80,22 @@ export function position(s, player) {
   return {
     x: round(s.x),
     z: round(s.z),
-    y: round(player.surface(s.x, s.z) + s.jump),
+    // A sled can be in the air.
+    y: round(s.ride && s.seat ? s.seat.y : player.surface(s.x, s.z) + s.jump),
     yaw: round(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))),
     pitch: round(s.pitch),
     crouch: round(s.crouch),
     ...(s.seat && { seatYaw: round(s.seat.yaw), ...(s.seat.lying && { lying: true }), ...(s.seat.snow && { sweep: round(s.sweep) }) }),
+    // Whose sled they sit on. Their own has their own number. On a disc of
+    // their own it is whoever they hold on to.
+    ...(s.ride && s.seat && { ride: s.ride.at, ...(s.ride.disc && { disc: true }), ...(s.ride.lean && { lean: s.ride.lean }), ...(s.ride.heels && { heels: true }), ...(s.ride.pushing && { feet: true }) }),
     ...(s.pull > .1 && { pull: Math.round(4 * s.pull) / 4 }),
     ...(s.fling < Infinity ? {} : held(s)),
     ...(s.pack && { pack: true }),
     ...(s.offer && { up: s.offer }),
     ...(s.hold && { hold: s.hold }),
     ...(s.flashlight && { torch: true }),
+    ...(s.helmet && { helmet: s.helmet }),
     ...(s.hid && { hid: true }),
     ...(s.petting != null && { pet: s.petting }),
     ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }) }),
@@ -139,6 +145,12 @@ export function readPosition(raw) {
       pose.lying = true
       // Making a snow angel: how far the arms and legs are out.
       if (inside(p.sweep, 0, 1)) pose.sweep = p.sweep
+    } else if (Number.isInteger(p.ride) && inside(p.ride, 0, partySize)) {
+      pose.ride = p.ride
+      if (p.disc === true) pose.disc = true
+      if (p.lean === 1 || p.lean === -1) pose.lean = p.lean
+      if (p.heels === true) pose.heels = true
+      else if (p.feet === true) pose.feet = true
     }
   }
   if (p.lens === true) {
@@ -192,6 +204,7 @@ export function readPosition(raw) {
   if (p.up === 'five' || p.up === 'clink') pose.up = p.up
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.torch === true) pose.torch = true
+  if (readHelmet(p.helmet)) pose.helmet = p.helmet
   if (p.hid === true) pose.hid = true
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
@@ -200,11 +213,12 @@ export function readPosition(raw) {
 
 // Compare validated poses only. A continuous change in aim, position,
 // crouch depth or a burning fuse must not consume the extra action packet.
-const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'seatYaw', 'lying',
+const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'hid']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'helmet', 'hid']
 function changedAction(a, b) {
-  if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime) return true
+  // A sled turns under whoever sits on it, so only sitting down and getting up count.
+  if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime || (a.seatYaw == null) !== (b.seatYaw == null)) return true
   for (const key of actionKeys) if (a[key] !== b[key]) return true
   return false
 }

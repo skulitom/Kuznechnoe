@@ -90,14 +90,15 @@ function wateringCan(w, t, y, v, color) {
   w.rod(t + 0.318, y + 0.305, v, 0.045, 0.02, 0xd9b25a, 0, -0.85)
   hoop(w, t - 0.05, y + 0.2, v, 0.105, 0.008, color, { from: -PI, to: 0.4 })
 }
-function sledge(w, t, y, v) {
-  // Stood on end against the wall: two runners and coloured slats.
-  for (const s of [-1, 1]) {
-    w.box(t + s * 0.13, y + 0.44, v + 0.09, 0.016, 0.8, 0.022, 0x3f6fa8)
-    hoop(w, t + s * 0.13, y + 0.84, v + 0.02, 0.07, 0.01, 0x3f6fa8, { from: -PI / 2, to: PI / 2, lie: 'across' })
-    for (const h of [0.18, 0.62]) w.box(t + s * 0.13, y + h, v + 0.05, 0.014, 0.018, 0.1, 0x3f6fa8)
+// Plastic discs to slide on, hung by their handles, one in front of the other.
+function sliders(w, t, y, v) {
+  for (const [i, color] of [0x2f75b8, 0x3f9a58, 0xd42a3c].entries()) {
+    const u = t + (i - 1) * 0.035, h = y + 0.2 + 0.012 * i, d = v + i * 0.022
+    w.ball(u, h, d, 0.183, 0.2, 0.009, color)
+    hoop(w, u, h, d + 0.004, 0.184, 0.0055, color)
+    w.box(u, h + 0.22, d, 0.07, 0.07, 0.006, color)
+    hoop(w, u, h + 0.305, d, 0.058, 0.0085, color)
   }
-  for (let i = 0; i < 4; i++) w.box(t - 0.12 + i * 0.08, y + 0.4, v, 0.062, 0.72, 0.016, [0xc8403a, 0xe8b53a, 0x4f9a63, 0xc8403a][i])
 }
 
 // An open rack with a painted name over it.
@@ -219,20 +220,20 @@ function toolWall(kit) {
   box(room.left + 0.24, 0.01, tools.front + s + 0.5, 0.46, 0.02, 1.02, dark)
 }
 
-// Buckets, tubs, boots, a sledge and fishing rods under the covered window.
+// Buckets, tubs, boots, snow sliders and fishing rods under the covered window.
 function underWindow(kit) {
   const w = against(kit, wall.left, room.front, 0, 1), l = wall.left - yard.right, r = wall.left - yard.left, deep = yard.back - yard.front, high = 0.3, low = covered[0].low
   w.box((l + r) / 2, high / 2, 0.17, r - l, high, 0.34, wood)
   w.box((l + r) / 2, high + 0.012, 0.17, r - l + 0.02, 0.024, 0.36, honey)
   w.box((l + r) / 2, 0.02, deep / 2 + 0.17, r - l, 0.04, deep - 0.34, honey)
-  // From the right: rods in a bin, a sledge, buckets, basins, tubs, boots.
+  // From the right: rods in a bin, snow sliders, buckets, basins, tubs, boots.
   w.rod(l + 0.17, 0.27, 0.52, 0.13, 0.46, 0x6f7f86)
   for (const y of [0.06, 0.48]) w.rod(l + 0.17, y, 0.52, 0.136, 0.025, 0x55636a)
   for (let i = 0; i < 5; i++) { const a = i * 1.26, t = l + 0.17 + 0.07 * sin(a), v = 0.52 + 0.07 * cos(a); w.rod(t, 1.15, v, 0.007, 2.1, cycle([0xc79a52, 0x8a5a34, 0xd2ab63], i), 0.03 * cos(a), -0.03 * sin(a)); w.rod(t, 0.62, v, 0.013, 0.26, 0xb88a5a); w.rod(t, 2.15, v, 0.006, 0.03, 0xc8403a) }
   tag(w, 'rod', l + 0.17, 0.3, 0.654)
   offered(kit, 'udochka', w.at(l + 0.17, 0.36, 0.6), [0.13, 1.06, 0.13], () => foldedRod(w, l + 0.17, 0.36, 0.6), { open: true })
-  sledge(w, l + 0.6, high + 0.02, 0.06)
-  tag(w, 'sledge', l + 0.6, high + 0.42, 0.11)
+  offered(kit, 'ledyanka', w.at(l + 0.6, high + 0.26, 0.05), [0.4, 0.58, 0.1], () => sliders(w, l + 0.6, high + 0.26, 0.05), { open: true })
+  tag(w, 'slider', l + 0.6, high + 0.17, 0.05)
   spread(l + 0.86, l + 1.92, 3, (t, i) => { pail(w, t, high + 0.024, 0.17, [colors[0], 0x4f9a63, zinc][i], 1.05, 3 - i % 2); pail(w, t + 0.02, 0.04, 0.54, [0x2f75b8, zinc, colors[0]][i], 1.1, 2) })
   tag(w, 'pail', l + 1.4, 0.24, 0.35)
   basin(w, l + 2.2, high + 0.024, 0.19, colors[0], 0.95, 5)

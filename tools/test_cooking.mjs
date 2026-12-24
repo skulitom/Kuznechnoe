@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { neighbourhoodCats, cats } from '../src/cats.js'
-import { cookPlay, stove } from '../src/cooking.js'
+import { roomLight } from '../src/atmosphere.js'
+import { cookPlay, feast, stove } from '../src/cooking.js'
 import { cookTime, dishOf, recipes, takes, treats } from '../src/cookPlan.js'
 import { cookView } from '../src/cookView.js'
 import { cooking } from '../src/dishModel.js'
@@ -14,7 +15,8 @@ import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
 import { foodItem } from '../src/items.js'
 import { pocket } from '../src/pocket.js'
-import { flatRoom, halfWidth, stairPoint } from '../src/stairPlan.js'
+import { powerHouse } from '../src/powerHousePlan.js'
+import { flatRoom, halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
 import { flight } from '../src/toss.js'
 import { readThing, writeThing } from '../src/tossPlan.js'
 import { position, readPosition } from '../src/walkParty.js'
@@ -124,6 +126,43 @@ test('the cooker is only offered beside it, facing it, with something to cook', 
   assert.ok(s.pot, 'nothing is lost when the bag is full')
   const empty = cook('mishka')
   assert.ok(!empty.kitchen.target() && !empty.kitchen.use())
+})
+
+test('in winter a bowl of Olivier salad stands on the kitchen table for everybody', () => {
+  const [l, front, r, back] = furniture.table, [x, d] = feast.at
+  assert.ok(x > l && x < r && -d < -front && -d > -back || d > Math.min(front, back) && d < Math.max(front, back), 'on the table')
+  let off = 0
+  const { s, bag } = cook(), hold = id => { s.food = id }
+  const kitchen = cookPlay({ s, bag, hold, offBy: () => off })
+  Object.assign(s, at(1.7, -4.3), { season: 1 })
+  assert.ok(!kitchen.target(), 'only in winter')
+  s.season = 3
+  assert.equal(kitchen.target().dish, 'home-olivier')
+  off = 1
+  assert.ok(!kitchen.target(), 'looking elsewhere')
+  off = 0
+  // One plate after another, also from the couch. The bowl is never empty.
+  for (const seat of [null, {}, {}]) {
+    Object.assign(s, { seat, food: null })
+    const had = bag.portions('home-olivier')
+    assert.deepEqual(kitchen.use(), { taken: 'home-olivier' })
+    assert.equal(bag.portions('home-olivier'), had + food('home-olivier').portions)
+    assert.ok(!kitchen.target(), 'the plate in the hand is still full')
+  }
+  Object.assign(s, { food: null, seat: null, stairStep: flatStep + 16 })
+  assert.ok(!kitchen.target(), 'another floor')
+})
+
+test('people and plates have the light of the room they are in', () => {
+  const floor = stairBay.sill + flatStep * rise, { x, z } = at(1.7, -4.3), night = { timeOfDay: 'night', season: 3, weather: 'clear' }
+  assert.equal(roomLight(night, x, floor + 1.6, z), 1)
+  assert.ok(roomLight({ ...night, lamps: { kitchen: true } }, x, floor + 1.6, z) < .2, 'somebody has turned the lamp off')
+  assert.equal(roomLight(night, x, floor + 4.6, z), 0, 'not the flat above')
+  const duty = powerHouse.point(7.6, 1.5), back = powerHouse.point(7.6, 5)
+  const spot = p => Array.isArray(p) ? p : [p.x, p.z]
+  assert.equal(roomLight(night, spot(duty)[0], powerHouse.level + 1.6, spot(duty)[1]), 1)
+  assert.ok(roomLight(night, spot(back)[0], powerHouse.level + 1.6, spot(back)[1]) < .3, 'the corridor is dark until somebody turns the key')
+  assert.equal(roomLight({ ...night, dutyCorridorSwing: 1 }, spot(back)[0], powerHouse.level + 1.6, spot(back)[1]), 1)
 })
 
 test('raw things are not eaten, and a ball is not food', () => {

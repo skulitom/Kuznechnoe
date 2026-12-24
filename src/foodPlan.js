@@ -2,6 +2,7 @@ import { cards, classics } from './classicRange.js'
 import { range } from './marketRange.js'
 import { mushrooms, poisonous } from './mushroomPlan.js'
 import { fish, rodId, rodPrice } from './fishPlan.js'
+import { discId, discPrice, sledId } from './sledPlan.js'
 
 // Everything in the shops that a walker can use. Most of it is eaten or drunk
 // on the spot. What says `cook` is made into something hot at home, that many
@@ -227,7 +228,7 @@ home-oats | тарелка овсянки/тарелку овсянки | plate 
 home-buckwheat | тарелка гречки/тарелку гречки | plate of buckwheat | bag 5 | 0
 home-rice | тарелка рисовой каши/тарелку рисовой каши | plate of rice porridge | bag 5 | 0
 home-semolina | тарелка манной каши/тарелку манной каши | plate of semolina | bag 5 | 0
-home-pasta | тарелка макарон/тарелку макарон | plate of pasta | bag 5 | 0
+home-pasta | тарелка макарон с кетчупом/тарелку макарон с кетчупом | plate of pasta with ketchup | bag 5 | 0
 home-pancakes | тарелка блинов/тарелку блинов | plate of blini | bag 5 | 0
 home-potatoes | тарелка жареной картошки/тарелку жареной картошки | plate of fried potatoes | bag 5 | 0
 home-borsch | тарелка борща/тарелку борща | plate of borscht | bag 5 | 0
@@ -281,10 +282,13 @@ gorchitsa | русская горчица/русскую горчицу | Russia
 hren | столовый хрен | horseradish | bag 5
 dip-salsa | соус сальса/соус сальсу | salsa dip | bag 5
 dip-ranch | сырный соус | cheese dip | bag 5
+pepper | сладкий перец | sweet pepper | bite 4
+home-peppers | тарелка фаршированного перца/тарелку фаршированного перца | plate of peppers stuffed with rice | bag 6 | 0
+home-olivier | тарелка оливье/тарелку оливье | plate of Olivier salad | bag 6 | 0
 `
 
 // A shelf card gives the price of a kilo. One apple is a good deal less.
-const each = { semerenko: 18, aport: 16, mandarin: 12, lemon: 17, tomato: 24, cucumber: 13 }
+const each = { semerenko: 18, aport: 16, mandarin: 12, lemon: 17, tomato: 24, cucumber: 13, pepper: 21 }
 const priced = new Map([
   ...Object.values(classics).flatMap(items => Object.entries(items).map(([id, item]) => [id, item[2]])),
   ...Object.entries(range).flatMap(([family, items]) => Object.entries(items).map(([id, item]) => [family + '-' + id, item[3]])),
@@ -311,7 +315,7 @@ const vessels = Object.entries({
   tin: 'sgush varenka kakao goroshek kukuruza tushonka turist shproty kilka saira tresk kapusta vetchina', jar: 'ikra kabachok ogurtsy lecho honey jam gorchitsa hren dip-salsa dip-ranch',
 }).flatMap(([kind, ids]) => ids.split(' ').map(id => [id, kind]))
 const vesselOf = new Map(vessels)
-const eatenWhole = /^(home-|fire-|kruzhka|sok|gazirovka|carrot|onion|borod|darn|kirpich$|narez|bublik|vatr|bulo|piro|sloy|cheb|tomato|cucumber|pryanik|petushok|ledenets|kalitka|uha|chern|sliv|mors|travy|stakan|doktor|lyubit|molochnaya|servelat|salo$|seld$|skumbria)/
+const eatenWhole = /^(home-|fire-|kruzhka|sok|gazirovka|carrot|onion|borod|darn|kirpich$|narez|bublik|vatr|bulo|piro|sloy|cheb|tomato|cucumber|pepper|pryanik|petushok|ledenets|kalitka|uha|chern|sliv|mors|travy|stakan|doktor|lyubit|molochnaya|servelat|salo$|seld$|skumbria)/
 for (const { id, way } of [...foods.values()]) {
   const kind = vesselOf.get(id) ?? (eatenWhole.test(id) ? null : { drink: 'carton', bag: 'pack', bite: 'wrapper' }[way])
   if (!kind) continue
@@ -328,15 +332,17 @@ for (const [id, name, ask, way, portions] of [
 // Mushrooms from the forest. A fly agaric is only to look at.
 for (const [id, { name: [name, accusative, english] }] of Object.entries(mushrooms))
   foods.set(id, { id, name: [capital(name), capital(english)], ask: [accusative, english], way: poisonous(id) ? 'look' : 'cook', portions: 1, price: 0 })
-// A rod, what it catches, and the two ways to put a fish on a stick.
+// A rod and a sled, what the rod catches, and the two ways to put a fish on a stick.
 for (const [id, name, ask, way, portions, price] of [
   [rodId, ['Удочка', 'Fishing rod'], ['удочку', 'fishing rod'], 'fish', 1, rodPrice],
+  [discId, ['Ледянка', 'Snow slider'], ['ледянку', 'snow slider'], 'sled', 1, discPrice],
+  [sledId, ['Санки', 'Sled'], ['санки', 'sled'], 'sled', 1, 0],
   ...Object.entries(fish).map(([id, { name: [name, accusative, english] }]) => [id, [capital(name), capital(english)], [accusative, english], 'look', 1, 0]),
   ['fire-fish', ['Рыба на палке', 'Fish on a stick'], ['рыбу на палке', 'fish on a stick'], 'bite', 3, 0],
   ['fire-chunks', ['Куски рыбы на палке', 'Chunks of fish on a stick'], ['куски рыбы на палке', 'chunks of fish on a stick'], 'bite', 3, 0],
 ]) foods.set(id, { id, name, ask, way, portions, price })
 export const keeps = id => id === 'thermos' ? 1 : 0
-export const single = id => id === 'thermos' || id === 'whistle' || id === rodId
+export const single = id => id === 'thermos' || id === 'whistle' || id === rodId || id === sledId || id === discId
 export const isRest = id => !!id && id.startsWith('rest-')
 export const remainder = id => foods.has('rest-' + id) ? 'rest-' + id : null
 // A bottle stays in the hand as it is. A wrapper is crumpled first.
@@ -367,7 +373,7 @@ export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435
 // What is served in a glass or a mug.
 export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', 'flask-tea', 'mors', 'travyanoy', ...dishIds.filter(id => foods.get(id).way === 'drink')])
 const unwrapped = new Set([...glasses, 'tetrad', 'puzyri', 'pistolet', 'ledenets', 'kalitka', 'uha', 'chernichnik', 'slivochnaya', 'petushok', 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
-  'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber'])
+  'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber', 'pepper'])
 export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.
 export const roomFor = 99

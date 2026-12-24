@@ -1,4 +1,4 @@
-import { food, isRest, keeps } from './foodPlan.js'
+import { food, isRest, keeps, single } from './foodPlan.js'
 import { heldItem } from './pocket.js'
 
 const { sin, cos, hypot, abs, max, min } = Math
@@ -55,9 +55,11 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     if (toast) return { friend, act: 'clink', back: false }
     if (friend.burs && (mine || s.finds === 'burs')) return { friend, act: 'bur' }
     if (s.food === 'thermos' && s.foodLeft > 1) return { friend, act: 'pour' }
+    // On a sled they need both hands, and nobody needs a second sled or whistle.
+    if (friend.ride != null) return
     if (!mine) {
       const thing = tosses().inHand()
-      return thing && !thing.lit && !s.seat?.lying ? { friend, act: 'give', k: thing.k } : undefined
+      return thing && !thing.lit && !s.seat?.lying && !(single(thing.k) && friend.food === thing.k) ? { friend, act: 'give', k: thing.k } : undefined
     }
     if (emptyHanded(friend) && !s.seat && !friend.lying) return { friend, act: 'five' }
   }

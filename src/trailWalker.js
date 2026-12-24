@@ -1,7 +1,11 @@
 import * as T from 'three'
+import { helmetGeometry } from './helmet.js'
+import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
 import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, sprayHand, tears } from './carryHand.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
+import { hanging } from './discModel.js'
+import { discHigh, isSled, sledHigh, sledId } from './sledPlan.js'
 import { wearPack } from './lostModel.js'
 import { again, food, mealPose, openTime, sealed } from './foodPlan.js'
 import { burModel, seedModel } from './forageModel.js'
@@ -31,6 +35,7 @@ export function trailWalker(reduced = false, own = false, coat) {
     chest = group(hips),
     head = group(chest)
   root.name = 'Walking companion'
+  root.rotation.order = 'YXZ'
   root.visible = false
   // Small contact shadow at the boot soles, also visible when the
   // renderer disables the directional shadow map on mobile.
@@ -56,10 +61,10 @@ export function trailWalker(reduced = false, own = false, coat) {
   root.add(shadow)
   const colors = new Map()
   const material = (color) => {
-    if (!colors.has(color)) colors.set(color, new T.MeshLambertMaterial({ color }))
+    if (!colors.has(color)) colors.set(color, new T.MeshLambertMaterial({ userData: { held: true }, color }))
     return colors.get(color)
   }
-  const shell = new T.MeshLambertMaterial()
+  const shell = new T.MeshLambertMaterial({ userData: { held: true } })
   function part(parent, geo, color, x, y, z) {
     const mesh = new T.Mesh(geo, color === null ? shell : material(color))
     mesh.position.set(x, y, z)
@@ -85,10 +90,8 @@ export function trailWalker(reduced = false, own = false, coat) {
     hair = 0x452f29,
     cream = 0xfce3b5
   ball(hips, navy, 0, 0.015, 0, 0.196, 0.145, 0.15)
-  box(chest, null, 0, 0.32, 0, 0.404, 0.603, 0.302, 0.102)
-  box(chest, navy, 0, 0.09, 0, 0.406, 0.071, 0.311, 0.029)
-  box(chest, seam, 0, 0.33, -0.153, 0.012, 0.453, 0.014)
-  box(chest, cream, 0.015, 0.49, -0.161, 0.017, 0.044, 0.01)
+  const coatParts = [box(chest, null, 0, 0.32, 0, 0.404, 0.603, 0.302, 0.102), box(chest, navy, 0, 0.09, 0, 0.406, 0.071, 0.311, 0.029),
+    box(chest, seam, 0, 0.33, -0.153, 0.012, 0.453, 0.014), box(chest, cream, 0.015, 0.49, -0.161, 0.017, 0.044, 0.01)]
   // The day pack that some have found, with its canvas straps.
   const daypack = group(chest)
   wearPack(daypack, box)
@@ -101,9 +104,25 @@ export function trailWalker(reduced = false, own = false, coat) {
   ball(head, skin, 0, 0.097, -0.145, 0.021, 0.031, 0.022)
   for (const side of [-1, 1])
     box(head, 0x633830, side * 0.013, 0.052, -0.142, 0.028, 0.005, 0.004).rotation.z = side * 0.15
-  ball(head, null, 0, 0.232, -0.017, 0.145, 0.128, 0.151)
-  part(head, new T.CylinderGeometry(0.15, 0.15, 0.068, 24), navy, 0, 0.201, -0.019)
-  box(head, cream, 0, 0.203, -0.17, 0.046, 0.036, 0.009)
+  const cap = [ball(head, null, 0, 0.232, -0.017, 0.145, 0.128, 0.151),
+  part(head, new T.CylinderGeometry(0.15, 0.15, 0.068, 24), navy, 0, 0.201, -0.019),
+  box(head, cream, 0, 0.203, -0.17, 0.046, 0.036, 0.009)]
+  // A hard hat from the substation takes the place of the cap.
+  let hat, hatColor
+  function putOn(n) {
+    if (n === hatColor) return
+    hatColor = n
+    if (n && !hat) {
+      hat = new T.Mesh(helmetGeometry(), new T.MeshLambertMaterial({ userData: { held: true }, side: T.DoubleSide }))
+      hat.position.set(0, 0.2, -0.012)
+      hat.scale.set(1.05, 1.12, 1.05)
+      hat.castShadow = true
+      head.add(hat)
+    }
+    if (n) hat.material.color.set(helmets[n - 1].color)
+    if (hat) hat.visible = !!n
+    for (const piece of cap) piece.visible = !n
+  }
   const limbs = []
   const hand = openHand()
   hand.position.y = -0.273
@@ -147,6 +166,7 @@ export function trailWalker(reduced = false, own = false, coat) {
   // Clothes that burs cling to, in the order they are named to friends. Each
   // is an upright rounded post in the frame of the joint that moves it.
   const [left, right] = limbs
+  root.userData.fists = [left.fist, right.fist]
   const cloth = [
     { node: chest, box: [.202, .02, .62, -.156, .3] }, { node: hips, low: -.06, high: .08, r: .19 },
     { node: head, low: .1, high: .22, r: .142 },
@@ -354,6 +374,7 @@ export function trailWalker(reduced = false, own = false, coat) {
     attach(limb, whole, want, join)
     limb.fist.visible = false
   }
+  let besideLeg
   function holdFood(hand, lying) {
     const { kind, way, lips, level } = hand.userData, side = kind !== 'wrap', plate = kind === 'plate'
     carried.place.set((side ? .15 : .19) - .1 * cheer, (lying ? .24 : side ? .335 : .31) + .13 * cheer, -.37 - .13 * cheer)
@@ -364,6 +385,12 @@ export function trailWalker(reduced = false, own = false, coat) {
       carried.turn.setFromEuler(euler.set(-.4 - 1.42 * held, .1 * (1 - held), -.06 * (1 - held)))
       lifted.turn.setFromEuler(euler.set(.5, 0, .95))
       lifted.place.set(0, .045, -.165).sub(sip.copy(lips).applyQuaternion(lifted.turn))
+      return
+    }
+    if (kind === 'handle') {
+      // Down at the side, with the disc against the leg.
+      carried.place.set(.31, -.09, -.02)
+      carried.turn.copy(besideLeg ??= hanging([0, 0, -1], [.07, -1, 0]))
       return
     }
     if (kind === 'fish') {
@@ -491,6 +518,52 @@ export function trailWalker(reduced = false, own = false, coat) {
       fore.quaternion.slerpQuaternions(atRest[1], stretched[1], heave)
     })
   }
+  // On a sled: the boots on the bar in front, or the heels in the snow, and the
+  // rope in both mittens. Whoever sits behind holds on to the one in front.
+  let dug = 0, kicks = 0, swerve = 0, heading = 0
+  function sitOnSled(p, dt, still) {
+    if (own) shadowOnly()
+    const ease = rate => still ? 1 : 1 - Math.exp(-rate * dt), leads = p.ride === p.slot, disc = !!p.disc
+    const turned = Math.atan2(Math.sin(heading - p.seatYaw), Math.cos(heading - p.seatYaw)) / Math.max(.008, dt)
+    heading = p.seatYaw
+    swerve += ((p.turn ?? p.lean ?? T.MathUtils.clamp(turned, -1, 1)) - swerve) * ease(6)
+    dug += ((p.heels ? 1 : 0) - dug) * ease(10)
+    kicks = p.pushing || p.feet ? kicks + dt * 7 : 0
+    root.rotation.set(p.tip ?? 0, yaw, p.bank ?? 0)
+    hips.position.set(0, (disc ? discHigh : sledHigh) + .115, disc ? .03 : leads ? .06 : 0)
+    // Upright, whatever the hill does, and a little into the turn.
+    chest.rotation.x = (disc ? leads ? .2 : -.08 : leads ? .13 : .03) - .55 * (p.tip ?? 0) + .12 * dug
+    chest.rotation.z = -.16 * swerve - .5 * (p.bank ?? 0)
+    head.rotation.z = -.6 * chest.rotation.z
+    for (const { side, leg, shin, foot } of limbs) {
+      const kick = kicks ? Math.max(0, Math.sin(kicks + (side > 0 ? Math.PI : 0))) : 0, out = Math.max(dug, kick * .8)
+      // On the disc the knees come up and the heels stay just off the snow.
+      const [up, bend, wide, toe] = disc ? leads ? [2.2, 1.02, .2, .62] : [1.98, 1.2, .5, .5] : leads ? [2.02, .52, .06, .5] : [1.86, .3, .42, .1]
+      const thigh = T.MathUtils.lerp(up, disc ? 2.02 : 1.62, out), calf = T.MathUtils.lerp(bend, (disc ? .92 : .62) - .5 * kick, out)
+      leg.rotation.set(thigh, 0, side * T.MathUtils.lerp(wide, disc ? .34 : .4, out))
+      shin.rotation.x = calf - thigh
+      foot.rotation.x = -calf + T.MathUtils.lerp(toe, .75 - .6 * kick, out)
+    }
+    return leads
+  }
+  const reins = new T.Vector3()
+  function holdOn(limb, leads, disc) {
+    if (disc && leads) reins.set(limb.side * .052 - .03 * swerve, .07 + .02 * dug, -.35)
+    else if (leads) reins.set(limb.side * .115 - .05 * swerve, .235 + .03 * dug + .02 * limb.side * swerve, -.4)
+    else reins.set(limb.side * .17, .2, -.36)
+    reachFor(limb, reins, aside.set(limb.side * .7, -1, .25))
+  }
+  // Your own coat and head are too close to see on a sled. Only their shadow
+  // falls beside you.
+  let hollow
+  function shadowOnly() {
+    if (hollow) return
+    hollow = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+    head.visible = true
+    for (const part of collar) part.visible = true
+    head.traverse(o => o.isMesh && coatParts.push(o))
+    for (const part of [...coatParts, ...collar]) part.material = hollow
+  }
   let puffed = 0
   const follow = new T.Vector3()
   let yaw = 0,
@@ -577,7 +650,9 @@ export function trailWalker(reduced = false, own = false, coat) {
     fallen = !snowy ? 0 : snap && !own || instant || reduced ? 1 : Math.min(1, fallen + dt / .8)
     rising = Math.max(0, rising - dt)
     const x = pos.x, z = pos.z
-    if (snap || instant || turned) {
+    const rides = p.ride != null && p.seatYaw != null && !p.lying
+    // Where the sled is has been evened out already.
+    if (snap || instant || turned || rides) {
       pos.copy(p)
       follow.copy(p)
     } else {
@@ -591,6 +666,7 @@ export function trailWalker(reduced = false, own = false, coat) {
     const dx = pos.x - x, dz = pos.z - z
     const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 22)
     daypack.visible = !!p.pack
+    putOn(p.helmet)
     cheer += ((p.up === 'clink' ? 1 : 0) + .7 * (p.food ? strike : 0) - cheer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 11))
     cloth[0].box[4] = p.pack ? .3 : .155
     const kneels = !!cat && !p.swimming && !p.climbing && !p.jumping && p.seatYaw == null
@@ -606,11 +682,12 @@ export function trailWalker(reduced = false, own = false, coat) {
     if (heave < .002) heave = 0
     strokes = stoop ? strokes + dt : 0
     const facing = p.seatYaw ?? p.hang?.[1] ?? (kneels ? Math.atan2(pos.x - pet.x, pos.z - pet.z) : p.yaw)
-    yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * (turned ? 1 : blend)
+    yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * (turned || rides ? 1 : blend)
     // Look around without rotating legs through the backrest.
     const look = seated || p.hang ? Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) : 0
     head.rotation.y += (T.MathUtils.clamp(look, -1.24, 1.24) - head.rotation.y) * blend
-    root.rotation.y = yaw
+    root.rotation.set(0, yaw, 0)
+    chest.rotation.z = head.rotation.z = 0
     const distance = snap || turned ? 0 : Math.hypot(dx, dz)
     const speed = distance / Math.max(0.01, dt)
     // On ice they glide with their feet still.
@@ -679,16 +756,20 @@ export function trailWalker(reduced = false, own = false, coat) {
       head.rotation.x = T.MathUtils.lerp(1.03 - p.pitch * 0.26, -p.pitch * 0.5, treading)
     }
     if (sunk > 0.001) hips.position.y += (shoulderHeight(p) - shoulders - 0.05 - hips.position.y) * sunk
-    const carrying = !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food) && !wave && !p.climbing && !p.swimming
+    // The sled is not held up in front. Its rope runs back from the fist.
+    const cord = p.food === sledId, leads = rides && sitOnSled(p, dt, snap || instant || reduced)
+    const carrying = !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food && !cord && !(rides && isSled(p.food))) && !wave && !p.climbing && !p.swimming
     flung += dt
     drawn += ((carrying && p.pull || 0) - drawn) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 12))
     if (pinch) pinch.visible = false
-    for (const { side, arm, fore, fist, leg, shin, foot } of limbs) {
+    for (const limb of limbs) {
+      const { side, arm, fore, fist, leg, shin, foot } = limb
       const swing = side * walk
-      leg.rotation.z = p.onShoulders ? side * 0.16 : 0
-      leg.rotation.x = bend + swing * 0.62 + (p.jumping ? 0.32 : 0) + 1.62 * tuck
-      shin.rotation.x = -bend * 2 - Math.max(0, -swing) * 0.54 - (p.jumping ? 0.65 : 0) - 1.53 * tuck
-      foot.rotation.x = -leg.rotation.x - shin.rotation.x
+      if (!rides) {
+        leg.rotation.set(bend + swing * 0.62 + (p.jumping ? 0.32 : 0) + 1.62 * tuck, 0, p.onShoulders ? side * 0.16 : 0)
+        shin.rotation.x = -bend * 2 - Math.max(0, -swing) * 0.54 - (p.jumping ? 0.65 : 0) - 1.53 * tuck
+        foot.rotation.x = -leg.rotation.x - shin.rotation.x
+      }
       arm.rotation.x = -swing * 0.57 + duck * 0.98 + 0.81 * tuck
       fore.rotation.x = 0.24 + pace * 0.48 + duck * 0.48 + 0.82 * tuck
       arm.rotation.y = fore.rotation.z = 0
@@ -700,7 +781,10 @@ export function trailWalker(reduced = false, own = false, coat) {
         arm.rotation.x = T.MathUtils.lerp(2.38 + swing * 0.46, 0.45, treading)
         arm.rotation.z = side * T.MathUtils.lerp(0.85 + Math.cos(phase) * 0.47, 1.15, treading)
       }
-      if (seated) {
+      // Your own right arm is already there when it holds something.
+      if (own) arm.visible = side < 0 || !p.busy
+      if (rides) holdOn(limb, leads, !!p.disc)
+      else if (seated) {
         leg.rotation.x = Math.PI / 2
         shin.rotation.x = -1.45
         foot.rotation.x = -leg.rotation.x - shin.rotation.x
@@ -721,8 +805,14 @@ export function trailWalker(reduced = false, own = false, coat) {
         }
       }
       if (p.climbing) arm.rotation.x = 2.45
+      else if (cord && side === 1 && !seated && !p.swimming && !p.onShoulders) {
+        // Pulled along, with the arm behind.
+        arm.rotation.x = -.5 + .5 * duck - .08 * swing
+        fore.rotation.x = .1
+        arm.rotation.z = .16
+      }
       // The gloves stay on until the arm has come down from a throw.
-      fist.material = material(carrying || snowy || flung < swingTime ? navy : skin)
+      fist.material = material(carrying || snowy || rides || cord || flung < swingTime ? navy : skin)
       if (side === 1) {
         if (carrying) {
           if (p.lens && !binoculars) {
@@ -862,7 +952,7 @@ export function trailWalker(reduced = false, own = false, coat) {
     // short bench two people sit half a metre apart and still see each other.
     root.visible = !camera || (p.onShoulders
       ? Math.hypot(camera.x - pos.x, camera.z - pos.z) > 0.75
-      : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > (seated ? .45 : .55))
+      : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > (rides ? .2 : seated ? .45 : .55))
   }
   return { root, chest, head, limbs, collar, update, touch, wear, fluff,
     fling() { if (!reduced) flung = 0 } }

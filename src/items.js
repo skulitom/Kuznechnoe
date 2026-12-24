@@ -6,6 +6,9 @@ import { findOrder, isFind } from './foragePlan.js'
 import { Mushroom } from './mushroomIcon.js'
 import { goodMushrooms, isMushroom } from './mushroomPlan.js'
 import { fishIds, isFish, rodId } from './fishPlan.js'
+import { Disc } from './discIcon.js'
+import { Sled } from './sledIcon.js'
+import { discId, sledId } from './sledPlan.js'
 import { tr } from './language.js'
 import { heldItem, slotKeys } from './pocket.js'
 import { cans } from './sprayPlan.js'
@@ -34,14 +37,14 @@ const kinds = {
 const shelves = [
   [IceCreamCone, '#bfe6f5', 'lasunka vafli sovcup stakan leningrad lakomka kopeek fruktovoe'],
   [Croissant, '#e2a257', 'borodinsky darnitsky nareznoy kirpich bublik vatrushka bulochka pirozhok sloyka cheburek pryanik'],
-  [Apple, '#8fce5d', 'semerenko aport mandarin lemon tomato cucumber'],
-  [Carrot, '#f29a4a', 'carrot'], [Salad, '#a9cf6a', 'cabbage kapusta ogurtsy lecho kabachok'], [Nut, '#d9a35f', 'potato onion fistashki arahis'], [Cherry, '#c0476a', 'beet jam home-kisel kisel'],
+  [Apple, '#8fce5d', 'semerenko aport mandarin lemon tomato cucumber pepper'],
+  [Carrot, '#f29a4a', 'carrot'], [Salad, '#a9cf6a', 'cabbage kapusta ogurtsy lecho kabachok home-olivier'], [Nut, '#d9a35f', 'potato onion fistashki arahis'], [Cherry, '#c0476a', 'beet jam home-kisel kisel'],
   [Bean, '#a5c654', 'goroshek kukuruza'], [Fish, '#8fbfd8', 'shproty kilka saira tresk seld skumbria ikra ikorka turist polosatik kalmar'], [Ham, '#f2918a', 'tushonka sosiski salo vetchina'],
   [Coffee, '#d69a5c', 'slon tea36 krasnodar nuri beseda ivan maisky romashka yarlyk indian pele nescafe jockey tsikory yachmen home-tea home-coffee home-barley home-cocoa'],
   [Wheat, '#e3c27a', 'gerkules grechka ris manka makfa perya shebek muka'], [Soup, '#f0b264', 'doshirak kurochka rollton bigbon home-noodles home-borsch home-shchi home-oats home-semolina'],
-  [CookingPot, '#e9dcc0', 'russkie sibirskie vareniki home-pelmeni home-vareniki home-buckwheat home-rice home-pasta'], [Flame, '#f0a860', 'fire-bread fire-sausage fire-potato'], [EggFried, '#f3c65a', 'home-pancakes home-potatoes'],
+  [CookingPot, '#e9dcc0', 'russkie sibirskie vareniki home-pelmeni home-vareniki home-buckwheat home-rice home-pasta home-peppers'], [Flame, '#f0a860', 'fire-bread fire-sausage fire-potato'], [EggFried, '#f3c65a', 'home-pancakes home-potatoes'],
   [Mushroom, '#d99a5b', goodMushrooms.join(' ') + ' home-mushrooms fire-mushroom'], [Mushroom, '#ff5f4a', 'muhomor'],
-  [FishingRod, '#d9a860', rodId], [Fish, '#a9c48a', fishIds.join(' ')], [Fish, '#e0a05a', 'fire-fish fire-chunks'],
+  [FishingRod, '#d9a860', rodId], [Sled, '#ef6a56', sledId], [Disc, '#ff5a6b', discId], [Fish, '#a9c48a', fishIds.join(' ')], [Fish, '#e0a05a', 'fire-fish fire-chunks'],
   [Candy, '#f08bb8', 'rafinad honey'], [Coffee, '#8fb6a0', 'thermos flask-tea'], [Megaphone, '#d5dadd', 'whistle'], [Volleyball, '#f0705f', 'myach'],
   [NotebookText, '#8fc49a', 'tetrad'], [Send, '#e8eef2', 'samolyotik'], [Disc3, '#ff9d4a', 'tarelka'], [Bell, '#ef5b4c', 'nevalyashka'], [Tornado, '#f0c23a', 'yula'], [CircleDashed, '#a9d8f5', 'puzyri'], [Droplets, '#5fc3ea', 'pistolet'],
   [Lollipop, '#f0729c', 'ledenets'], [Croissant, '#c98d4e', 'kalitka'], [Soup, '#e8b04a', 'uha'], [CakeSlice, '#8b7fd6', 'chernichnik'], [CakeSlice, '#f3e3c0', 'slivochnaya'], [CupSoda, '#d8344f', 'mors'], [Coffee, '#c79a3a', 'travyanoy'],
@@ -113,12 +116,18 @@ const tastes = {
   'fire-sausage': ['Подержите над огнём, пока не зашкворчит', 'Hold it over the fire until it sizzles'],
   'fire-potato': ['Горячая, прямо из золы!', 'Hot, straight from the ashes!'],
   'home-mushrooms': ['С лучком и сметаной! Сами собирали', 'With onion and sour cream! You picked them yourself'],
+  ledyanka: ['На горке нажмите, чтобы сесть, и ещё раз, чтобы поехать. Сядьте за другом, и получится паровозик', 'Press at the top of a hill to sit down, and again to go. Sit down behind a friend to make a train'],
+  sanki: ['На горке нажмите, чтобы сесть, и ещё раз, чтобы поехать. Друг может сесть сзади', 'Press at the top of a hill to sit down, and again to go. A friend can sit behind'],
   udochka: ['Встаньте на берегу, держите кнопку и отпустите. Когда поплавок уйдёт под воду, нажмите и держите', 'Stand on a shore, hold the button and let go. When the float goes under, press and hold'],
   'fire-fish': ['Подержите над огнём, пока кожа не подрумянится', 'Hold it over the fire until the skin browns'],
   'fire-chunks': ['Подержите над огнём, пока не подрумянятся', 'Hold them over the fire until they brown'],
   'fire-mushroom': ['Подержите над огнём, пока не подрумянится', 'Hold it over the fire until it browns'],
   muhomor: ['Красивый, но ядовитый! Только любоваться', 'Pretty, but poisonous! Only to look at'],
   'home-semolina': ['Без комочков! С вареньем', 'No lumps! With jam'],
+  'home-olivier': ['Как на Новый год!', 'Just like at New Year!'],
+  'home-peppers': ['С рисом и подливкой', 'With rice and gravy'],
+  goroshek: ['Вкусный и сам по себе, и в оливье', 'Good by itself, and in Olivier salad'],
+  pepper: ['Хрустит! А можно начинить рисом на кухне', 'Crunchy! Or stuff it with rice in the kitchen'],
 }
 export function foodItem(id, bag) {
   const { name, way, portions: all } = food(id), rest = left(id, bag.portions(id)) - keeps(id), portions = all - keeps(id), amount = bag.amount(id)
