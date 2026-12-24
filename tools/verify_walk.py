@@ -482,10 +482,11 @@ elif lane:
     points += [lane_point(76,2.64+j*.326-.16) for j in range(7)]
     points += [lane_point(76,d) for d in (4.725,5.4,7.4,9.58)]
 elif hill:
-    # Approach from Gagarina, climb past the pines, cross the fissure
-    # and descend to the maintenance path at the foot of No. 4.
+    # Approach from Gagarina, climb past the pines and up the low end of
+    # the outcrop, cross the fissure and descend to the maintenance path
+    # at the foot of No. 4.
     points = [(1054.2,-37.3),(1061,-38),(1065,-37),(1070,-35.6),
-              (1075,-32),(1080,-29.4),(1084,-27),(1089,-24),
+              (1075,-32),(1078.2,-28.7),(1080.4,-29),(1084,-27),(1089,-24),
               (1093,-24.5),(1096,-24),(1104,-23),(1110,-25),
               (1119,-28.4),(1124,-27.82),(1146.2,-19.21),
               (1186.6,-3.72),(1217.3,8.53),(1220.9,8.35)]

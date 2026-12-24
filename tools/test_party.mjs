@@ -191,6 +191,14 @@ test('friends sit down, lie down, get up and start to climb without a jump', () 
   }
 })
 
+test('friends see somebody who lies on the ground, however often they have turned round', () => {
+  for (const yaw of [0, 3, 3.2, 6.5, -3.3, -40]) {
+    const pose = readPosition(JSON.stringify(position({ ...base, yaw, seat: { yaw, y: 27.123, lying: true } }, player)))
+    assert.ok(pose, `turned to ${yaw}`)
+    assert.ok(Math.abs(Math.sin(pose.seatYaw - yaw)) < .01 && Math.cos(pose.seatYaw - yaw) > .99, `${pose.seatYaw} for ${yaw}`)
+  }
+})
+
 test('names are short, plain and safe', () => {
   assert.equal(cleanName('  Аня   Петрова '), 'Аня Петрова')
   assert.equal(cleanName('<b x=1>Bob</b>'), 'b x1Bobb')
