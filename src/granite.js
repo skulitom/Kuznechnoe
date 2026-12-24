@@ -3,6 +3,9 @@ import { boundInstances } from './spatialBatches.js'
 
 // Shared between cut faces, loose blocks and the natural ground. Project
 // in metres so the grain continues around a corner without a UV seam.
+// Rock takes the most work after the ground itself. It is drawn just before that, so whatever
+// stands in front has already hidden the rest of it.
+export const rockOrder = 45
 export function minerals(s, assets) {
   for (const [name, tex] of Object.entries({
     fracture: assets.rock_pitted_mossy,
@@ -22,12 +25,25 @@ export function minerals(s, assets) {
     #define FADE 64.
     #endif
     uniform sampler2D fracture,crust,fragments,bumpStone;
+    // The three sides laid over each other, for a point that moves by dx and dy from one pixel
+    // to the next. There are a dozen layers of these in a rock and most of it faces one or two
+    // sides, so a side that hardly counts is not read.
+    vec3 planeMix(sampler2D tex,vec3 p,vec3 w,vec3 dx,vec3 dy){
+      vec3 sum=vec3(0.);
+      w=max(w-.03,0.);
+      w/=max(.001,w.x+w.y+w.z);
+      if(w.x>0.)sum+=textureGrad(tex,p.yz,dx.yz,dy.yz).rgb*w.x;
+      if(w.y>0.)sum+=textureGrad(tex,p.xz,dx.xz,dy.xz).rgb*w.y;
+      if(w.z>0.)sum+=textureGrad(tex,p.xy,dx.xy,dy.xy).rgb*w.z;
+      return sum;
+    }
     vec3 planeMix(sampler2D tex,vec3 p,vec3 w){
       #ifdef FAR
       // One reading from the side the face is turned to most.
       return texture2D(tex,w.x>max(w.y,w.z)?p.yz:w.y>w.z?p.xz:p.xy).rgb;
+      #else
+      return planeMix(tex,p,w,dFdx(p),dFdy(p));
       #endif
-      return texture2D(tex,p.yz).rgb*w.x+texture2D(tex,p.xz).rgb*w.y+texture2D(tex,p.xy).rgb*w.z;
     }
     vec3 granite(vec3 p, vec3 n,float fresh,float winter,float dist){
       vec3 w=n*n;
@@ -48,12 +64,15 @@ export function minerals(s, assets) {
       #ifndef FAR
       // Seams follow the same slightly tilted joint planes across adjoining
       // blocks. Increase the contrast only at visible grain sizes.
-      float micro=planeMix(fracture,q*.67,w).g;
-      vec2 bump=planeMix(bumpStone,q*.356,w).xy-.5;
-      float joint=abs(fract(q.y*.58+body*.24+.07*micro)-.5);
-      float split=1.-smoothstep(.001,.015,joint);
-      float scale=1.-smoothstep(9.,FADE,dist);
-      matrix*=clamp(1.+scale*(1.17*bump.x-.87*bump.y+.84*(micro-.57)-.59*split),.32,1.51);
+      vec3 px=dFdx(p),py=dFdy(p),qx=dFdx(q),qy=dFdy(q);
+      float micro=0.,scale=1.-smoothstep(9.,FADE,dist);
+      if(scale>0.){
+        micro=planeMix(fracture,q*.67,w,qx*.67,qy*.67).g;
+        vec2 bump=planeMix(bumpStone,q*.356,w,qx*.356,qy*.356).xy-.5;
+        float joint=abs(fract(q.y*.58+body*.24+.07*micro)-.5);
+        float split=1.-smoothstep(.001,.015,joint);
+        matrix*=clamp(1.+scale*(1.17*bump.x-.87*bump.y+.84*(micro-.57)-.59*split),.32,1.51);
+      }
       #endif
       matrix*=mix(vec3(1.),vec3(.898,.964,1.05),fresh);
       #ifndef FAR
@@ -63,10 +82,12 @@ export function minerals(s, assets) {
       // Dark mica and small, light quartz and feldspar inclusions.
       matrix*=clamp(.69+1.18*grain,.42,1.6);
       #ifndef FAR
-      float crystal=planeMix(fragments,p*1.81,w).g;
-      float salt=smoothstep(.38,.575,crystal);
-      float pepper=1.-smoothstep(.105,.231,crystal);
-      matrix*=1.+(1.-smoothstep(4.,37.,dist))*(salt*.79-pepper*.78);
+      if(dist<37.){
+        float crystal=planeMix(fragments,p*1.81,w,px*1.81,py*1.81).g;
+        float salt=smoothstep(.38,.575,crystal);
+        float pepper=1.-smoothstep(.105,.231,crystal);
+        matrix*=1.+(1.-smoothstep(4.,37.,dist))*(salt*.79-pepper*.78);
+      }
       #endif
       float growth=(1.-fresh)*smoothstep(.29,.46,stain.g+max(n.y,0.)*.072);
       matrix=mix(matrix,vec3(.86,.9,.6)*stain.g*stain.g,growth*.92);
@@ -84,7 +105,8 @@ export const bumped = (n) => `{
         vec3 w=${n}*${n}; w=w*w; w/=max(.001,w.x+w.y+w.z);
         vec3 bump=planeMix(bumpStone,rockP*.41,w)-.5;
         #ifndef FAR
-        if(away<min(60.,FADE)) bump=bump*1.15+(planeMix(bumpStone,rockP*1.63+.3,w)-.5)*.8*(1.-smoothstep(25.,min(60.,FADE),away));
+        vec3 px=dFdx(rockP)*1.63,py=dFdy(rockP)*1.63;
+        if(away<min(60.,FADE)) bump=bump*1.15+(planeMix(bumpStone,rockP*1.63+.3,w,px,py)-.5)*.8*(1.-smoothstep(25.,min(60.,FADE),away));
         #endif
         bump*=1.-smoothstep(60.,260.,away)*.6;
         bump-=${n}*dot(bump,${n});
@@ -116,8 +138,11 @@ export const weathering = `
     rock=mix(rock,vec3(1.03,1.,.955)*dot(rock,vec3(.3,.55,.15))*1.16,.78*grey);
     #ifndef FAR
     // Hairline cracks wander across the blocks.
-    float trace=abs(planeMix(crust,p*.23+.4,w).r-.36);
-    rock*=1.-.5*(1.-smoothstep(.002,.012,trace))*(1.-smoothstep(12.,min(60.,FADE),dist));
+    vec3 px=dFdx(p)*.23,py=dFdy(p)*.23;
+    if(dist<min(60.,FADE)){
+      float trace=abs(planeMix(crust,p*.23+.4,w,px,py).r-.36);
+      rock*=1.-.5*(1.-smoothstep(.002,.012,trace))*(1.-smoothstep(12.,min(60.,FADE),dist));
+    }
     #endif
     float pale=(1.-cut)*(.45+.55*side)*smoothstep(.36,.5,soft+.35*(cloud-.35))*(1.-seep);
     rock=mix(rock,vec3(.4,.425,.375)*(.55+1.3*fleck),pale*.5);
@@ -452,6 +477,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     // Largest first, so that a distant group can leave out stones too small to see.
     if (!small) list.sort((a, b) => b.r - a.r)
     const mesh = new T.InstancedMesh(plainShapes, small ? chips : plain, list.length)
+    mesh.renderOrder = rockOrder
     list.forEach(({ matrix, cut, tone, shape }, i) => {
       mesh.setMatrixAt(i, matrix)
       mesh.setColorAt(i, new T.Color(cut, tone, shape))
@@ -489,6 +515,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
   // The plain copies cast the shadows, so these can change without a new shadow map.
   const close = shapes.map(({ near }) => {
     const mesh = new T.InstancedMesh(near, mat, 256)
+    mesh.renderOrder = rockOrder
     mesh.setColorAt(0, new T.Color())
     mesh.count = 0
     mesh.receiveShadow = true

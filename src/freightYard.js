@@ -1,29 +1,5 @@
 import { bearing, datum, railPoint, serviceWagons, shunter } from './stationPlan.js'
-
-// One shared strip of worn paint, rust below the ribs, and faded stencils.
-// The numbers are representative. The photo does not resolve individual IDs.
-function paintMap(surface) {
-  return surface(1536, 256, (g, width, height) => {
-    let state = 41635
-    const rand = () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296
-    const wash = g.createLinearGradient(0, 0, 0, height)
-    for (const [v, tone] of [[0, '#776653'], [0.06, '#c3b9a7'], [0.24, '#eae5d9'], [0.74, '#dfdcce'], [1, '#776250']])
-      wash.addColorStop(v, tone)
-    g.fillStyle = wash
-    g.fillRect(0, 0, width, height)
-    for (let i = 0; i < 9100; i++) {
-      g.fillStyle = i % 3 ? '#24170812' : '#f6f3ce17'
-      g.fillRect(rand() * width, rand() * height, rand() * 6, rand() * 8)
-    }
-    for (let n = 0; n <= 10; n++) {
-      const x = n * width / 10
-      for (let i = 0; i < 90; i++) {
-        g.fillStyle = '#4824100d'
-        g.fillRect(x + (rand() - 0.5) * 42, rand() * 80, 1 + 7 * rand(), 220 * rand())
-      }
-    }
-  })
-}
+import { wagonPaint } from './streetPaint.js'
 
 const green = [0x376553, 0x38644c, 0x496a46, 0x226477, 0x445543, 0x346650, 0x634936, 0x3b795b]
 const steel = 0x343535, rust = 0x563e30, black = 0x252421
@@ -75,7 +51,7 @@ export function freightYard({ scene, Batch, surface, frame, rod }, truck) {
     if (covered) box(0, high + 0.08, 0, 13.52, 0.19, 3.3, 0xb5bab0)
     else for (let j = -2; j <= 2; j++) box(2.48 * j, 1.615, 0, 0.09, 0.06, 2.84, black)
   }
-  walls.finish(scene, paintMap(surface))
+  walls.finish(scene, wagonPaint(surface))
   const marks = surface(256, 1024, g => {
     for (let i = 0; i < 8; i++) {
       g.fillStyle = '#cac8a9'

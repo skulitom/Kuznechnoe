@@ -820,8 +820,9 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       const { position } = g.attributes
       if (!spread.has(position)) {
         const near = new Uint8Array(4 * position.count)
-        for (let i = 0; i < position.count; i++) {
-          const x = position.getX(i), z = position.getZ(i)
+        const { array, count } = position
+        for (let i = 0; i < count; i++) {
+          const x = array[3 * i], z = array[3 * i + 2]
           near[4 * i] = thick[Math.round((z + 2800) / cell) * dim + Math.round((x + 2800) / cell)]
           near[4 * i + 1] = meadow(x, z) ? 255 : 0
         }

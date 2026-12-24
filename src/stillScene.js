@@ -5,15 +5,18 @@ const { updateMatrixWorld: walk } = Object3D.prototype
 
 // Three visits every object in the scene before each frame to refresh its position, and
 // works out two matrices for each. Most of the town never moves. Pass over fixed objects,
-// unless one is flagged, and movable ones whose matrix still says where they are.
+// and movable ones whose matrix still says where they are.
 // Hidden groups, such as the inside of a shop, take turns: one a frame. When one is
 // shown, everything in it is refreshed at once. The same goes for a hidden part of a group
 // in view.
 //
 // Even the question whether a thing has moved adds up, with hundreds of single meshes that
-// never do. One that has not moved for a while is asked in every eighth frame. If it moves
-// after all, it is asked in every frame from then on. A group rests once everything in it does.
-const patience = 40, turns = 8
+// never do. One that has not moved for a while is asked in every eighth frame, and a fixed one
+// whether it is flagged. If it moves after all, it is asked in every frame from then on. A group
+// rests once everything in it does.
+// What a fixed thing takes up is looked at again now and then. A layer of copies may be given
+// new places, so that one is looked at more often.
+const patience = 40, turns = 8, rarely = 64
 // Hidden parts of a group take turns too. A group at rest comes by less often.
 let turnNow = 0, lap = 0, laps = 32
 const napping = new WeakSet()
@@ -99,8 +102,9 @@ function measure(object, veiled) {
 export function skipStill(scene) {
   const asleep = new WeakSet()
   // Side by side with the children: who stood there, for how many frames without a move,
-  // and whether its place never changes by itself.
-  const known = [], rest = [], fixed = []
+  // and for one that never moves by itself, after how many frames it is looked at again.
+  // Going through these is quick. It is each look at a child itself that takes time.
+  const known = [], rest = [], fixed = [], flagged = new WeakSet()
   // Where to look up what it takes up: its box if above zero, its sphere below if under zero,
   // nothing at zero. A sphere that has changed is not relied on again.
   const place = [], balls = [], loose = []
@@ -161,23 +165,28 @@ export function skipStill(scene) {
       if (known[i] !== child) {
         known[i] = child
         rest[i] = place[i] = 0
-        fixed[i] = loose[i] = false
+        fixed[i] = 0
+        loose[i] = false
         veiled[i] = null
         for (let k = 4 * i; k < 4 * i + 4; k++) balls[k] = 0
-      } else if (fixed[i] && due % (place[i] > 0 ? 64 : turns) && !child.matrixWorldNeedsUpdate) {
-        if (child.visible) shown[amount++] = i
+      } else if (due % fixed[i] && (due % turns || !child.matrixWorldNeedsUpdate)) {
+        // Whether it is hidden is asked later, if it is in view at all.
+        shown[amount++] = i
         continue
       }
       const group = child.children.length > 0, plain = child.updateMatrixWorld === walk, { visible } = child
       if (visible) shown[amount++] = i
-      fixed[i] = false
+      fixed[i] = 0
       if (!group && plain && !child.matrixAutoUpdate) {
         if (child.matrixWorldNeedsUpdate) {
+          // Everything is flagged when it is made.
+          if (rest[i]) flagged.add(child)
           refresh(child, false)
           place[i] = 0
         }
-        fixed[i] = true
+        rest[i] = 1
         place[i] = find(child, i)
+        fixed[i] = flagged.has(child) ? 1 : place[i] > 0 || (place[i] < 0 && !child.isInstancedMesh) ? rarely : turns
       } else if (visible || !group) {
         // Lights, and whatever is drawn wherever the eye is, always answer. So does a hidden
         // thing: it has to be in place when it appears.
@@ -229,7 +238,7 @@ export function skipStill(scene) {
       let count = 0
       for (let n = 0; n < amount; n++) {
         const i = shown[n], at = place[i]
-        if (at > 0 ? inView(at) : at === 0 || ballInView(balls, 4 * i)) near[count++] = children[i]
+        if ((at > 0 ? inView(at) : at === 0 || ballInView(balls, 4 * i)) && children[i].visible) near[count++] = children[i]
       }
       near.length = count
       all = children

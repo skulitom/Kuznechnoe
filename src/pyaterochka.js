@@ -7,158 +7,8 @@ import {
 import { paving, roadSections } from './paving.js'
 import { outlineDistance } from './ridgeClearings.js'
 import { shopBays } from './shopApproaches.js'
+import { marketSigns, steelSheets } from './streetPaint.js'
 
-// A six metre bay has five insulated panels. The pressed folds are too
-// fine for individual boxes at street distance. Bake them into a mipmapped
-// surface so the flutes, fasteners and drip marks fade with distance.
-function steelSheets(surface) {
-  return surface(1024, 1040, (c, w, h) => {
-    let state = 197684472
-    const random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296
-    for (let i = 0; i < 65; i++) {
-      const y = i * 16
-      const fold = c.createLinearGradient(0, y, 0, y + 16)
-      fold.addColorStop(0, '#d4d3d1')
-      fold.addColorStop(0.12, '#e1e2df')
-      fold.addColorStop(0.25, '#f2f2f1')
-      fold.addColorStop(0.72, '#f6f5f4')
-      fold.addColorStop(0.9, '#ffffff')
-      fold.addColorStop(1, '#ededec')
-      c.fillStyle = fold
-      c.fillRect(0, y, w, 16)
-    }
-    for (let i = 0; i < 5; i++) {
-      const y = i * 208
-      const seam = c.createLinearGradient(0, y, 0, y + 208)
-      seam.addColorStop(0, '#2626298c')
-      seam.addColorStop(0.018, '#52514e40')
-      seam.addColorStop(0.17, '#55545407')
-      seam.addColorStop(0.71, '#55545400')
-      seam.addColorStop(1, i === 4 ? '#62493568' : '#4d47431a')
-      c.fillStyle = seam
-      c.fillRect(0, y, w, 208)
-      for (const x of [19, 510, 1005])
-        for (const v of [16, 192]) {
-          c.fillStyle = '#514e47a8'
-          c.fillRect(x - 2, y + v - 2, 4, 4)
-          c.fillStyle = '#ffffffdb'
-          c.fillRect(x - 1, y + v - 2, 2, 2)
-        }
-    }
-    for (let i = 0; i < 480; i++) {
-      const x = random() * w,
-        y = Math.floor(random() * 5) * 208,
-        bottom = y + 18 + random() * 316
-      const drip = c.createLinearGradient(x, y, x, bottom)
-      drip.addColorStop(0, '#4c433b0b')
-      drip.addColorStop(1, '#645c5500')
-      c.fillStyle = drip
-      c.fillRect(x, y, 1 + 11 * random(), bottom - y)
-    }
-    c.fillStyle = '#5a453732'
-    for (let i = 0; i < 3600; i++)
-      c.fillRect(random() * w, h - 93 * random() ** 3, 0.7 + 4 * random(), 0.7 + 2 * random())
-  })
-}
-
-// May 2019 frontage. The 2013 photo gives an unobstructed view of
-// the parking cut-in and the drop from the entrance to the loading doors.
-function graphics(surface) {
-  return surface(2048, 1024, (c, w, h) => {
-    const badge = (x, y, r) => {
-      c.save()
-      c.translate(x, y)
-      c.scale(r / 100, r / 100)
-      c.fillStyle = '#faf9f1'
-      c.beginPath()
-      c.arc(0, 0, 99, 0, Math.PI * 2)
-      c.fill()
-      c.fillStyle = '#b21320'
-      c.beginPath()
-      c.arc(0, 0, 86, 0, Math.PI * 2)
-      c.fill()
-      c.fillStyle = 'white'
-      c.beginPath()
-      c.moveTo(-50, -73)
-      c.lineTo(57, -73)
-      c.lineTo(42, -46)
-      c.lineTo(-24, -46)
-      c.lineTo(-30, -18)
-      c.bezierCurveTo(42, -43, 89, 34, 3, 75)
-      c.bezierCurveTo(-16, 84, -39, 86, -57, 81)
-      c.lineTo(-48, 64)
-      c.bezierCurveTo(43, 54, 21, -12, -36, 6)
-      c.lineTo(-62, 16)
-      c.closePath()
-      c.fill()
-      c.beginPath()
-      c.moveTo(-43, -72)
-      c.quadraticCurveTo(12, -116, 92, -79)
-      c.quadraticCurveTo(21, -7, -43, -72)
-      c.fill()
-      c.fillStyle = '#479b31'
-      c.beginPath()
-      c.moveTo(-26, -73)
-      c.quadraticCurveTo(22, -101, 79, -80)
-      c.quadraticCurveTo(31, -24, -26, -73)
-      c.fill()
-      c.restore()
-    }
-    badge(251, 252, 238)
-    c.fillStyle = '#fff8ef'
-    c.font = 'italic 900 253px Arial'
-    c.textAlign = 'left'
-    c.fillText('Пятёрочка', 542, 344, 1468)
-    c.font = 'bold 61px Arial'
-    c.fillText('У Н И В Е Р С А М', 1439, 151, 571)
-    c.fillStyle = '#bd1325'
-    c.fillRect(16, 541, 332, 412)
-    c.textAlign = 'center'
-    c.fillStyle = 'white'
-    c.font = 'bold 32px Arial'
-    c.fillText('ЕЖЕДНЕВНО', 182, 625)
-    c.font = 'bold 88px Arial'
-    c.fillText('8 – 22', 182, 742)
-    c.font = 'bold 24px Arial'
-    c.fillText('ДОБРО ПОЖАЛОВАТЬ', 182, 841, 291)
-    c.fillRect(63, 789, 238, 3)
-    c.font = 'bold 41px Arial'
-    c.fillText('ВХОД', 182, 919)
-    // Reflections of the treeline across the road and the coloured
-    // circular stickers on the high glazing.
-    const blend = c.createLinearGradient(0, 520, 0, 1024)
-    blend.addColorStop(0, '#758587')
-    blend.addColorStop(0.6, '#45524e')
-    blend.addColorStop(1, '#222c28')
-    c.fillStyle = blend
-    c.fillRect(512, 520, 1536, 504)
-    for (let j = 0; j < 126; j++) {
-      const a = 518 + 12 * j,
-        t = 682 + sin(j * 1.38) * 45 + cos(j * 0.176) * 62
-      c.fillStyle = j % 3 ? '#24352965' : '#22372781'
-      c.beginPath()
-      c.moveTo(a, t)
-      c.lineTo(a + 61, 1024)
-      c.lineTo(Math.max(512, a - 55), 1024)
-      c.fill()
-    }
-    for (let j = 0; j < 4; j++) {
-      c.fillStyle = '#f1edc253'
-      c.fillRect(521 + j * 403, 579, 243, 9)
-      c.fillStyle = '#e1e8ff12'
-      c.fillRect(601 + j * 397, 521, 18, 500)
-    }
-    const ink = ['#ae3129', '#cf6033', '#70a141', '#d6c167', '#9c2536', '#4f8c49']
-    for (let j = 0; j < 28; j++)
-      for (let k = 0; k < 5; k++) {
-        if (k > 2 && sin(3.62 * j + 2.39 * k) < 0.12) continue
-        c.fillStyle = ink[(j * 5 + k * 7 + Math.floor(j / 4)) % ink.length]
-        c.beginPath()
-        c.arc(542 + j * 54, 985 - k * 56, 15 + 6 * cos(k + j), 0, PI * 2)
-        c.fill()
-      }
-  })
-}
 const { sin, cos, PI } = Math
 
 // A low precast kerb with a worn arris. Both sides meet at the same
@@ -509,7 +359,7 @@ export function pyaterochka({
   }
   // Avoid transparent fringes around lettering and badge edges.
   panels.finish(scene, steelSheets(surface))
-  const signs = graphics(surface)
+  const signs = marketSigns(surface)
   art.finish(scene, signs, { alphaTest: 0.41 })
   return installMarket(scene, surface, signs, assets)
 }

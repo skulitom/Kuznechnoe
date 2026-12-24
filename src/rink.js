@@ -1,53 +1,8 @@
 import { angle, boards, iceLevel, rinkPoint, gates, lights, nurseryFence } from './centralPlan.js'
+import { boardNumbers, iceNumbers, iceTexture, rinkBoards } from './streetPaint.js'
 
 // The asphalt and ice use the same perimeter and elevation as Walk.
 // Draw skate tracks once. The shader blends ice with grit as seasons change.
-function iceTexture(surface, random) {
-  return surface(1536, 960, (g, w, h) => {
-    g.fillStyle = '#bfced6'
-    g.fillRect(0, 0, w, h)
-    g.translate(w / 2, h / 2)
-    g.scale(32, 32)
-    const line = (a, b, r, color) => {
-      g.beginPath()
-      g.moveTo(...a)
-      g.lineTo(...b)
-      g.lineWidth = r
-      g.strokeStyle = color
-      g.stroke()
-    }
-    const circle = (x, y, r, color) => {
-      g.beginPath()
-      g.arc(x, y, r, 0, 2 * Math.PI)
-      g.lineWidth = 0.095
-      g.strokeStyle = color
-      g.stroke()
-    }
-    const red = '#9e40459b',
-      blue = '#466e9fba'
-    for (const i of [-1, 1]) {
-      line([i * 20, -14], [i * 20, 14], 0.094, red)
-      line([i * 7.5, -15], [i * 7.5, 15], 0.253, blue)
-      for (const j of [-1, 1]) {
-        circle(i * 14, j * 7.2, 3.8, red)
-        circle(i * 14, j * 7.2, 0.23, red)
-      }
-    }
-    line([0, -15], [0, 15], 0.225, red)
-    circle(0, 0, 4, blue)
-    circle(0, 0, 0.34, blue)
-    for (let i = 0; i < 4300; i++) {
-      const x = random() * 48 - 24,
-        y = random() * 30 - 15,
-        t = random() * 6.28
-      g.beginPath()
-      g.arc(x, y, 1.1 + random() * 8, t, t + 0.19 + random() * 0.88)
-      g.lineWidth = 0.009 + random() * 0.038
-      g.strokeStyle = i % 5 ? '#ffffff50' : '#667e9350'
-      g.stroke()
-    }
-  })
-}
 function slab(scene, assets, season, local, Batch, surface, random) {
   const deck = new Batch()
   for (const { a, b } of boards) {
@@ -60,7 +15,7 @@ function slab(scene, assets, season, local, Batch, surface, random) {
   }
   const mesh = deck.finish(scene, assets.asphalt_02)
   mesh.material.userData.pavement = true
-  const ice = iceTexture(surface, random)
+  const ice = iceTexture(surface, iceNumbers(random))
   mesh.material.onBeforeCompile = (shader) => {
     shader.uniforms.weather = season
     shader.uniforms.frozen = { value: ice }
@@ -164,18 +119,7 @@ export function hockey({
     const pt = p(mid, 0, -0.1)
     shade(pt.x, pt.z, 1.65, 0.31, 0.55, turn)
   }
-  const paint = surface(768, 512, (g, w, h) => {
-    g.fillStyle = '#faf9f7'
-    g.fillRect(0, 0, w, h)
-    g.globalAlpha = 0.27
-    g.globalCompositeOperation = 'multiply'
-    g.drawImage(assets.concrete_moss.image, 0, 0, w, h)
-    for (let i = 0; i < 1210; i++) {
-      g.fillStyle = i % 3 ? '#71503164' : '#221b1455'
-      g.fillRect(random() * w, h * (0.5 + 0.5 * random() ** 2), 0.7 + random() ** 3 * 16, random() * 2 + 0.4)
-    }
-  })
-  panels.finish(scene, paint)
+  panels.finish(scene, rinkBoards(surface, assets, boardNumbers(random)))
   for (const sign of [-1, 1]) {
     const p = (x, y, z) => local(sign * (20 + x), y, z)
     const red = 0xb93730,

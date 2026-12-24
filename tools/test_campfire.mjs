@@ -557,7 +557,10 @@ test('a toasted slice stays as brown when it is thrown to a friend', () => {
 })
 
 test('the logs are solid from every side', () => {
-  const { geometry } = campLogs(new T.Scene(), () => 0, { value: new T.Vector3() }), { position } = geometry.attributes, index = geometry.index
+  const scene = new T.Scene(), meshes = campLogs(scene, () => 0, { value: new T.Vector3() })
+  assert.equal(meshes.length, camps.length, 'one lot for each camp')
+  assert.equal(scene.children.reduce((n, mesh) => n + mesh.count, 0), camps.flatMap(logsAt).length)
+  const [{ geometry }] = meshes, { position } = geometry.attributes, index = geometry.index
   const [a, b, c, middle, face] = Array.from({ length: 5 }, () => new T.Vector3())
   let area = 0
   for (let i = 0; i < index.count; i += 3) {

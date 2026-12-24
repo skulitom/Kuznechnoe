@@ -92,7 +92,7 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets,
     const at = (u, h, w) => local(u * stretch, plane(u, w) + h, w)
     const facet = (arr, col) =>
       panels.face(
-        arr.map((args) => at(...args)),
+        arr.map(([u, h, w]) => at(u, h, w)),
         col,
       )
     const line = (a, b, r, col) => rod(at(...a), at(...b), r, col)
@@ -149,10 +149,12 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets,
       for (let j = 0; j <= 12; j++) stations.push(u + (r + 0.04299) * inv * Math.cos((Math.PI * j) / 12))
     }
     stations.sort((a, b) => a - b)
+    // Four faces meet in most corners. Put each of them in place only once.
+    const rib = (u, s) => half(u, s).map(([a, h, w]) => at(a, h, w))
     for (const s of [-1, 1]) {
-      let prev = half(stations[0], s)
+      let prev = rib(stations[0], s)
       for (const u of stations.slice(1)) {
-        const next = half(u, s)
+        const next = rib(u, s)
         for (let i = 0; i < next.length - 1; i++) {
           const col =
             crossover && i > 1
@@ -171,7 +173,7 @@ export function parkedCars({ scene, season, Batch, H, frame, rod, shade, assets,
                           ? scale(1.08)
                           : paint
           const p = [prev[i], next[i], next[i + 1], prev[i + 1]]
-          facet(s > 0 ? p : p.reverse(), col)
+          panels.face(s > 0 ? p : p.reverse(), col)
         }
         prev = next
       }

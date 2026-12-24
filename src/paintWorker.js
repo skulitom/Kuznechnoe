@@ -1,5 +1,6 @@
 import { aptekaFloor, aptekaPrint, aptekaSigns } from './aptekaPrint.js'
-import { clothesFloorPrint, clothesPrint } from './clothesPrint.js'
+import { bendKerbPaint } from './bendRoad.js'
+import { clothesFloorPrint, clothesPrint, porchPaint } from './clothesPrint.js'
 import { dormitoryArt, dormitoryBricks } from './dormitory.js'
 import { driveMask } from './driveMask.js'
 import { everestPrint } from './everestPrint.js'
@@ -17,10 +18,12 @@ import { granite, leafMat, planterPaint } from './fountainPaint.js'
 import { gritLayers } from './gritLayers.js'
 import { gastronomPrint, terrazzo } from './gastronomPrint.js'
 import { grocerFloorPrint, grocerPrint } from './grocerPrint.js'
-import { hallFloor } from './hallFloor.js'
+import { hallFloor, hallNotices } from './hallFloor.js'
+import { lampConcrete } from './lampConcrete.js'
 import { groceryPrint } from './marketPrint.js'
 import { krasnoeFloor, krasnoePrint, krasnoeSigns } from './krasnoePrint.js'
-import { milkaFloor, milkaPrint, sandMap } from './milkaPrint.js'
+import { printStock } from './marketStock.js'
+import { graniteBlocks, milkaFloor, milkaPrint, sandMap } from './milkaPrint.js'
 import { pharmacyPrint } from './pharmacyPrint.js'
 import { pineRoadPaint } from './pineRoad.js'
 import { snowTracks } from './snowTracks.js'
@@ -28,27 +31,33 @@ import { stairPaint } from './stairPaint.js'
 import { stopArtwork } from './stopArtwork.js'
 import { wallPaint } from './substationWall.js'
 import { southRoadPaint } from './southRoadPaint.js'
-import { tiledFloor } from './sunPrint.js'
+import { barSigns, birchBark, doorPaint, houseFronts, iceTexture, marketSigns, rinkBoards, steelSheets, vergeSand, wagonPaint } from './streetPaint.js'
+import { shopPrint, tiledFloor } from './sunPrint.js'
 import { sweetShopPrint, sweetShopSigns } from './sweetShopPrint.js'
+import { tapePaint } from './tapePaint.js'
 import { brownPaint, marksPaint, mosaicPaint, panesPaint, plinthPaint } from './tiledPaint.js'
 import { towerWall } from './towerGraffiti.js'
 import { towerBoards, towerBricks } from './towerPaint.js'
 import { tsentralnayaPaint } from './tsentralnaya.js'
 import { umkaFloor } from './umkaPrint.js'
+import { coatPaint } from './villageHouses.js'
 import { frontPrint, volcanoPrint } from './volcanoPrint.js'
 import { yardPlaster } from './yardPlaster.js'
 import { yardShadows } from './yardShadows.js'
 
 // Every painter that is marked with `away` from sheet.js, by the same name.
 export const painters = {
-  aptekaFloor, aptekaPrint, aptekaSigns, brownPaint, clothesFloorPrint, clothesPrint, dormitoryArt, dormitoryBricks, driveMask, everestPrint, fabrics, fittingsPaint, flatPaint,
-  floorShade, frontPrint, gastronomPrint, granite, grocerFloorPrint, grocerPrint, groceryPrint, hallFloor,
-  hospitalArt, hospitalBricks, hospitalRoof, krasnoeFloor, krasnoePrint, krasnoeSigns, leafMat, marksPaint, milkaFloor, milkaPrint, mosaicPaint, panesPaint,
-  pharmacyPrint, pineRoadPaint, planterPaint, plinthPaint, postFront, redBrick, renderFinish, restHouseArt,
-  restHouseRoof, sandMap, shopGlass, silicateBricks, slateTile, snowTracks, southRoadPaint, stairPaint, stationArt,
-  stationBricks,
-  stationConcrete, stopArtwork, sweetShopPrint, sweetShopSigns, terrazzo, textiles, tiledFloor, towerBoards, towerBricks, towerWall, tsentralnayaPaint, turfTile, umkaFloor,
-  volcanoPrint, wallPaint, wetPatterns, yardPlaster, yardShadows,
+  aptekaFloor, aptekaPrint, aptekaSigns, barSigns, bendKerbPaint, birchBark, brownPaint, clothesFloorPrint,
+  clothesPrint, coatPaint, doorPaint, dormitoryArt, dormitoryBricks, driveMask, everestPrint, fabrics, fittingsPaint,
+  flatPaint, floorShade, frontPrint, gastronomPrint, granite, graniteBlocks, grocerFloorPrint, grocerPrint, groceryPrint, hallFloor,
+  hallNotices, hospitalArt, hospitalBricks, hospitalRoof, houseFronts, iceTexture, krasnoeFloor, krasnoePrint,
+  krasnoeSigns, lampConcrete, leafMat, marketSigns, marksPaint, milkaFloor, milkaPrint, mosaicPaint, panesPaint,
+  pharmacyPrint, pineRoadPaint, planterPaint, plinthPaint, porchPaint, postFront, printStock, redBrick, renderFinish,
+  restHouseArt, restHouseRoof, rinkBoards, sandMap, shopGlass, shopPrint, silicateBricks, slateTile, snowTracks,
+  southRoadPaint, stairPaint, stationArt, stationBricks, stationConcrete, steelSheets, stopArtwork,
+  sweetShopPrint, sweetShopSigns, tapePaint, terrazzo, textiles, tiledFloor, towerBoards, towerBricks, towerWall,
+  tsentralnayaPaint, turfTile, umkaFloor, vergeSand, volcanoPrint, wagonPaint, wallPaint, wetPatterns, yardPlaster,
+  yardShadows,
 }
 
 // A worker needs the page's help when it first draws, and again for each new
@@ -63,6 +72,11 @@ function warmUp() {
       g.font = style + '12px ' + family
       g.fillText('Кг Ag 12 ₽№«»–—’•·×°⁰ ←↑→ ŠÜČÝŽýĚé', 0, 20)
     }
+  // Marks on the video recorder and its tapes, and their one handwritten label.
+  g.font = 'bold 14px Arial'
+  g.fillText('★◆◀▶◈ᴴᴱᴬᴰ', 0, 20)
+  g.font = 'italic 20px cursive'
+  g.fillText('Raks', 0, 20)
   g.getImageData(0, 0, 1, 1)
 }
 

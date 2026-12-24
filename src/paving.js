@@ -68,16 +68,17 @@ export function crossSection(join, k, part = 0) {
 // Clip a paved strip to the very same triangular facets used for the ground.
 // Each vertex carries x,z and texture u,v. Splitting the two axes and their
 // sum ensures even the middle of a wide road cannot dip under a hillside.
+// The pieces of each cut stay in buffers that are used again, since a town has a million of them.
+const pieces = Array.from({ length: 4 }, () => [new Float64Array(256), new Float64Array(256), new Float64Array(256)])
 export function drape(batch, quad, dy, colour, height) {
   const { vertices, uv, colours, index } = batch, { r, g, b: blue } = colour
-  function split(poly, axis) {
-    const count = poly.length
+  function split(poly, count, axis) {
     if (axis === 3) {
       const start = vertices.length / 3
       for (let i = 0; i < count; i++) {
-        const p = poly[i], x = p[0], z = p[1]
+        const x = poly[4 * i], z = poly[4 * i + 1]
         vertices.push(x, height(x, z) + dy, z)
-        uv.push(p[2], p[3])
+        uv.push(poly[4 * i + 2], poly[4 * i + 3])
         colours.push(r, g, blue)
         if (i >= 2) index.push(start, start + i - 1, start + i)
       }
@@ -85,40 +86,40 @@ export function drape(batch, quad, dy, colour, height) {
     }
     let low = Infinity,
       high = -Infinity
-    for (let i = 0; i < count; i++) {
-      const p = poly[i], c = axis === 2 ? p[0] + p[1] : p[axis]
+    for (let i = 0; i < 4 * count; i += 4) {
+      const c = axis === 2 ? poly[i] + poly[i + 1] : poly[i + axis]
       if (c < low) low = c
       if (c > high) high = c
     }
+    const kept = pieces[axis]
+    let other = 1
     for (let grid = Math.ceil((low + 0.0001) / 4) * 4; grid < high - 0.0001; grid += 4) {
-      const left = [],
-        right = []
-      let a = poly[poly.length - 1],
-        u = axis === 2 ? a[0] + a[1] : a[axis]
-      for (let i = 0; i < poly.length; i++) {
-        const b = poly[i], v = axis === 2 ? b[0] + b[1] : b[axis]
+      // Every edge that crosses the line adds one corner to both sides.
+      const room = 8 * count
+      for (let k = 0; k < 3; k++) if (kept[k].length < room && kept[k] !== poly) kept[k] = new Float64Array(2 * room)
+      const left = kept[0], right = kept[other]
+      let a = 4 * count - 4, u = axis === 2 ? poly[a] + poly[a + 1] : poly[a + axis], l = 0, m = 0
+      for (let b = 0; b < 4 * count; b += 4) {
+        const v = axis === 2 ? poly[b] + poly[b + 1] : poly[b + axis]
         if ((u - grid) * (v - grid) < 0) {
           const t = (grid - u) / (v - u)
-          const meet = [
-            a[0] + t * (b[0] - a[0]),
-            a[1] + t * (b[1] - a[1]),
-            a[2] + t * (b[2] - a[2]),
-            a[3] + t * (b[3] - a[3]),
-          ]
-          left.push(meet)
-          right.push(meet)
+          for (let k = 0; k < 4; k++) left[l++] = right[m++] = poly[a + k] + t * (poly[b + k] - poly[a + k])
         }
-        if (v <= grid) left.push(b)
-        if (v >= grid) right.push(b)
+        if (v <= grid) for (let k = 0; k < 4; k++) left[l++] = poly[b + k]
+        if (v >= grid) for (let k = 0; k < 4; k++) right[m++] = poly[b + k]
         a = b
         u = v
       }
-      if (left.length > 2) split(left, axis + 1)
+      if (l > 8) split(left, l / 4, axis + 1)
       poly = right
+      count = m / 4
+      other = 3 - other
     }
-    if (poly.length > 2) split(poly, axis + 1)
+    if (count > 2) split(poly, count, axis + 1)
   }
-  split(quad, 0)
+  const last = pieces[3], whole = last[0].length < 4 * quad.length ? last[0] = new Float64Array(8 * quad.length) : last[0]
+  for (let i = 0; i < quad.length; i++) for (let k = 0; k < 4; k++) whole[4 * i + k] = quad[i][k]
+  split(whole, quad.length, 0)
 }
 
 // A pad laid by hand. Batches that collect outlines get a worn edge drawn

@@ -44,8 +44,9 @@ export function terrainLight(geometry, field) {
   const p = geometry.attributes.position
   const { data, width, height } = field.map.image
   const intensity = new Uint8Array(p.count)
-  for (let i = 0; i < p.count; i++) {
-    const x = Math.floor(p.getX(i) - field.box.x), z = Math.floor(p.getZ(i) - field.box.y)
+  const { array, count } = p, { x: west, y: north } = field.box
+  for (let i = 0; i < count; i++) {
+    const x = Math.floor(array[3 * i] - west), z = Math.floor(array[3 * i + 2] - north)
     if (x >= 0 && z >= 0 && x < width && z < height) intensity[i] = data[2 * (z * width + x)]
   }
   geometry.setAttribute('streetLight', new T.BufferAttribute(intensity, 1, true))

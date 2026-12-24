@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { minerals, weathering, bumped } from './granite.js'
+import { minerals, weathering, bumped, rockOrder } from './granite.js'
 import { cellKey, cullByBox } from './spatialBatches.js'
 import { capDepth } from './cragPlan.js'
 
@@ -259,6 +259,7 @@ export function cragMeshes(scene, plan, season, assets) {
     for (const m of [mesh, top]) {
       m.matrixAutoUpdate = false
       m.castShadow = m.receiveShadow = true
+      m.renderOrder = rockOrder
       scene.add(m)
     }
     const at = mesh.instanceMatrix.array
@@ -278,6 +279,7 @@ export function cragMeshes(scene, plan, season, assets) {
   close.count = 0
   close.matrixAutoUpdate = false
   close.receiveShadow = true
+  close.renderOrder = rockOrder
   close.visible = false
   close.boundingSphere = new T.Sphere()
   scene.add(close)

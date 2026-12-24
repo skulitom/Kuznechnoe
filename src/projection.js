@@ -36,7 +36,9 @@ export function panels(scene, texture) {
       for (let i = 0; i <= columns; i++) {
         const s = i / columns,
           t = j / rows
-        positions.push(...surface(s, t))
+        const p = surface(s, t)
+        if (p.isVector3) positions.push(p.x, p.y, p.z)
+        else positions.push(...p)
         const [x, y] = project(s, t)
         uv.push(x / width, 1 - y / height)
         if (i < columns && j < rows) {

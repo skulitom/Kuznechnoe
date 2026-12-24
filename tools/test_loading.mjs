@@ -8,6 +8,7 @@ import { paintShop } from '../src/paintShop.js'
 import { painters, picture } from '../src/paintWorker.js'
 import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js'
 import { pendingPaint } from '../src/latePaint.js'
+import { boardNumbers, frontNumbers, houseFronts, iceNumbers, iceTexture, rinkBoards, sandNumbers, vergeSand } from '../src/streetPaint.js'
 import { pictures } from '../src/pictures.js'
 import { paints, sizes, texturePath, townTextures } from '../src/sceneAssets.js'
 import { trails, yard } from '../src/milkaPlan.js'
@@ -19,6 +20,7 @@ const canvas = new Proxy(function () {}, {
   apply: () => canvas,
 })
 const turn = () => new Promise(resolve => setImmediate(resolve))
+const dice = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647
 
 test('every painter that may work away from the page is known to the worker', () => {
   const marked = new Set()
@@ -35,7 +37,7 @@ test('every painter that may work away from the page is known to the worker', ()
 
 test('every painter draws its own sheet without a page', async t => {
   // A worker has these, and no document.
-  globalThis.Path2D ??= class { moveTo() {} quadraticCurveTo() {} closePath() {} }
+  globalThis.Path2D ??= class { constructor() { return canvas } }
   globalThis.OffscreenCanvas = class { constructor(width, height) { Object.assign(this, { width, height }) } getContext() { return canvas } }
   t.after(() => { delete globalThis.OffscreenCanvas })
   assert.equal(typeof document, 'undefined')
@@ -49,6 +51,9 @@ test('every painter draws its own sheet without a page', async t => {
   const photos = { renderFinish: ['eastwork', 'concrete_wall_004'], fittingsPaint: ['school', 'courtwork', 'concrete_wall_004', 'town'],
     redBrick: ['concrete_wall_004', 'concrete_moss'], shopGlass: ['foliage'] }
   Object.assign(args, { renderFinish: [assets], fittingsPaint: [assets, plates], redBrick: [assets], shopGlass: [assets] })
+  Object.assign(photos, { houseFronts: ['concrete_wall_004'], rinkBoards: ['concrete_moss'], birchBark: ['concrete_moss'] })
+  Object.assign(args, { houseFronts: [assets, frontNumbers(dice(3))], rinkBoards: [assets, boardNumbers(dice(4))], birchBark: [assets, 1837],
+    iceTexture: [iceNumbers(dice(5))], vergeSand: [sandNumbers(dice(6))] })
   for (const name in painters) {
     let drawn = 0
     const files = photos[name] && Object.fromEntries(photos[name].map(photo => [photo, 'file of ' + photo]))
@@ -80,6 +85,20 @@ test('every painter draws its own sheet without a page', async t => {
     const files = Object.fromEntries(photos[name].map(photo => [photo, 'file of ' + photo]))
     assert.equal(await picture(name, [{ files }, ...args[name].slice(1)]), 'sheet', name)
     assert.equal(open, 0, name)
+  }
+})
+
+test('a painter away from the page uses exactly the numbers that the page drew for it', () => {
+  const image = {}, assets = { concrete_wall_004: { image }, concrete_moss: { image } }
+  for (const [painter, foresee, ...first] of [[houseFronts, frontNumbers, assets], [rinkBoards, boardNumbers, assets], [iceTexture, iceNumbers], [vergeSand, sandNumbers]]) {
+    const numbers = foresee(dice(11)), asked = []
+    // Reading past the end would give undefined, and one too few would leave some over.
+    const counted = new Proxy(numbers, { get: (target, key) => { if (typeof key === 'string' && /^\d+$/.test(key)) asked.push(+key); return target[key] } })
+    painter((width, height, draw) => { draw(canvas, width, height); return {} }, ...first, counted)
+    assert.equal(asked.length, numbers.length, painter.name)
+    assert.ok(numbers.length > 1000 && asked.every((n, i) => n === i) && numbers.every(n => n >= 0 && n < 1), painter.name)
+    const random = dice(11)
+    for (const number of numbers) assert.equal(number, random(), painter.name + ' draws them in the old order')
   }
 })
 

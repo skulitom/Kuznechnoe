@@ -2,16 +2,63 @@ import { owlFront, petardFront } from './crackerArt.js'
 import { cards } from './classicRange.js'
 import { away } from './sheet.js'
 
+// What each label says: name, colours, words, a smaller line, its motif, and whether it is a narrow one.
+const labels = [
+  ...[
+    ['bread', 'Свежая выпечка', 'ПИРОЖКИ   •   СЛОЙКИ', '#973633'],
+    ['sweets', 'К чаю', 'ПЕЧЕНЬЕ   •   ПРЯНИКИ', '#a6532f'],
+    ['toys', 'Игрушки', 'СОЛНЫШКО', '#21767b'],
+    ['stair', '2 этаж    ↑', 'ИГРУШКИ  •  ФЕЙЕРВЕРКИ', '#277478'],
+    ['food', '←  Выпечка', 'МОРОЖЕНОЕ   •   ПЕЛЬМЕНИ', '#993835'],
+    ['turn', '←  2 этаж', 'ИГРУШКИ  •  ФЕЙЕРВЕРКИ', '#287579'],
+    ['down', '1 этаж  →', 'ВЫХОД   •   ПРОДУКТЫ', '#98392d'],
+  ].map(([id, text, second, bg]) => [id, bg, '#fff3d0', text, second, 'sun']),
+  ['cold', '#1780b0', '#ffffff', 'Мороженое', 'ПЛОМБИР   •   ЭСКИМО', 'ice'],
+  ['fire', '#39205f', '#fff192', 'Фейерверки', 'САЛЮТЫ   •   РАКЕТЫ', 'spark'],
+  ['rockets', '#322052', '#ffe79a', 'РАКЕТЫ × 6', '', 'spark'],
+  ['sparklers', '#094954', '#fff0b2', 'БЕНГАЛЬСКИЕ', 'ОГНИ × 6', 'spark'],
+  ['petards', '#f5b92c', '#a3221a', 'ПЕТАРДЫ', '«ДЯТЕЛ» × 20'],
+  ['owls', '#17151d', '#ffe9f2', 'ФИЛИН × 4', 'БОЛЬШИЕ ПЕТАРДЫ'],
+  ['door', '#f5eed4', '#842920', 'ОТКРЫТО'],
+  ['exit', '#267558', '#f9fff2', 'ВЫХОД'],
+  ['badge', '#fff2c6', '#892431', 'Солнышко', '', 'sun'],
+  ['checkout', '#19433b', '#adffb0', '0.00 ₽'],
+  ['hatch', '#753830', '#fff3d1', 'ПОДНЯТЬ  ↑'],
+  ['freezer', '#146294', '#fffefe', 'Пельмени'],
+  ['ginger', '#d99849', '#6e2d20', 'Пряники', 'ТУЛЬСКИЕ'],
+  ['nareznoy', '#fff1cd', '#5f4332', cards.nareznoy[2] + ' ₽'],
+  ['darnitsky', '#ffd64c', '#953223', cards.darnitsky[2] + ' ₽'],
+  ['toyPrice', '#fff3cd', '#5f4332', '350 ₽'],
+  ['way', '#287357', '#fffbea', '←   ВЫХОД'],
+  ['cake', '#fff2da', '#b23527', 'Ватрушка   45 ₽'],
+  ['bun', '#fff2da', '#b23527', 'Булочка   39 ₽'],
+  ['pie', '#fff2da', '#b23527', 'Пирожок   42 ₽'],
+  ['puff', '#fff2da', '#b23527', 'Слойка   55 ₽'],
+  ['candy', '#167857', '#fffde1', 'Мятные'],
+  ['game', '#488c9d', '#fff4cb', 'Мозаика', '120 ДЕТАЛЕЙ', 'sun'],
+  ['blocks', '#d94b2b', '#fff7c9', 'Кубики', 'АЗБУКА', 'sun'],
+  ['dolls', '#ac4270', '#ffeeb1', 'Куклы', 'ДЛЯ ДЕТЕЙ', 'sun'],
+  ...[
+    ['#392178', 'ОРИОН'],
+    ['#b12032', 'САЛЮТ'],
+    ['#08458c', 'КОСМОС'],
+    ['#315139', 'ГРОМ'],
+  ].map(([bg, title], i) => ['sky' + i, bg, '#fff4a0', title, '', 'spark', true]),
+]
+const boxes = [['petardBox', petardFront, 8, 338, 496], ['owlBox', owlFront, 360, 661, 496]]
+const places = Object.fromEntries([
+  ...labels.map(([id, , , , , , narrow], i) => [id, [(i % 4) * 512 + 2, Math.floor(i / 4) * 128 + 2, (narrow ? 112 : 512) - 4, 124]]),
+  ...boxes.map(([id, , x, w, h]) => [id, [x + 1, 1545, w - 2, h - 2]]),
+].map(([id, box]) => [id, box.map(v => v / 2048)]))
+
 // Artwork shared by the fascia boards, price cards and product wrappers.
 export function shopPrint(surface) {
-  const crops = {}
-  const map = surface(2048, 2048, (g) => {
+  const map = away(surface, 'shopPrint')(2048, 2048, (g) => {
     let slot = 0
     function print(id, bg, fg, title, sub = '', motif = '', narrow = false) {
       const x = (slot % 4) * 512,
         y = Math.floor(slot++ / 4) * 128
       const w = narrow ? 112 : 512
-      crops[id] = [(x + 2) / 2048, (y + 2) / 2048, (w - 4) / 2048, 124 / 2048]
       g.save()
       g.translate(x, y)
       g.beginPath()
@@ -89,56 +136,12 @@ export function shopPrint(surface) {
       }
       g.restore()
     }
-    for (const [id, text, second, bg] of [
-      ['bread', 'Свежая выпечка', 'ПИРОЖКИ   •   СЛОЙКИ', '#973633'],
-      ['sweets', 'К чаю', 'ПЕЧЕНЬЕ   •   ПРЯНИКИ', '#a6532f'],
-      ['toys', 'Игрушки', 'СОЛНЫШКО', '#21767b'],
-      ['stair', '2 этаж    ↑', 'ИГРУШКИ  •  ФЕЙЕРВЕРКИ', '#277478'],
-      ['food', '←  Выпечка', 'МОРОЖЕНОЕ   •   ПЕЛЬМЕНИ', '#993835'],
-      ['turn', '←  2 этаж', 'ИГРУШКИ  •  ФЕЙЕРВЕРКИ', '#287579'],
-      ['down', '1 этаж  →', 'ВЫХОД   •   ПРОДУКТЫ', '#98392d'],
-    ])
-      print(id, bg, '#fff3d0', text, second, 'sun')
-    print('cold', '#1780b0', '#ffffff', 'Мороженое', 'ПЛОМБИР   •   ЭСКИМО', 'ice')
-    print('fire', '#39205f', '#fff192', 'Фейерверки', 'САЛЮТЫ   •   РАКЕТЫ', 'spark')
-    print('rockets', '#322052', '#ffe79a', 'РАКЕТЫ × 6', '', 'spark')
-    print('sparklers', '#094954', '#fff0b2', 'БЕНГАЛЬСКИЕ', 'ОГНИ × 6', 'spark')
-    print('petards', '#f5b92c', '#a3221a', 'ПЕТАРДЫ', '«ДЯТЕЛ» × 20')
-    print('owls', '#17151d', '#ffe9f2', 'ФИЛИН × 4', 'БОЛЬШИЕ ПЕТАРДЫ')
-    print('door', '#f5eed4', '#842920', 'ОТКРЫТО')
-    print('exit', '#267558', '#f9fff2', 'ВЫХОД')
-    print('badge', '#fff2c6', '#892431', 'Солнышко', '', 'sun')
-    print('checkout', '#19433b', '#adffb0', '0.00 ₽')
-    print('hatch', '#753830', '#fff3d1', 'ПОДНЯТЬ  ↑')
-    print('freezer', '#146294', '#fffefe', 'Пельмени')
-    print('ginger', '#d99849', '#6e2d20', 'Пряники', 'ТУЛЬСКИЕ')
-    print('nareznoy', '#fff1cd', '#5f4332', cards.nareznoy[2] + ' ₽')
-    print('darnitsky', '#ffd64c', '#953223', cards.darnitsky[2] + ' ₽')
-    print('toyPrice', '#fff3cd', '#5f4332', '350 ₽')
-    print('way', '#287357', '#fffbea', '←   ВЫХОД')
-    print('cake', '#fff2da', '#b23527', 'Ватрушка   45 ₽')
-    print('bun', '#fff2da', '#b23527', 'Булочка   39 ₽')
-    print('pie', '#fff2da', '#b23527', 'Пирожок   42 ₽')
-    print('puff', '#fff2da', '#b23527', 'Слойка   55 ₽')
-    print('candy', '#167857', '#fffde1', 'Мятные')
-    print('game', '#488c9d', '#fff4cb', 'Мозаика', '120 ДЕТАЛЕЙ', 'sun')
-    print('blocks', '#d94b2b', '#fff7c9', 'Кубики', 'АЗБУКА', 'sun')
-    print('dolls', '#ac4270', '#ffeeb1', 'Куклы', 'ДЛЯ ДЕТЕЙ', 'sun')
-    for (const [i, [bg, title]] of [
-      ['#392178', 'ОРИОН'],
-      ['#b12032', 'САЛЮТ'],
-      ['#08458c', 'КОСМОС'],
-      ['#315139', 'ГРОМ'],
-    ].entries())
-      print('sky' + i, bg, '#fff4a0', title, '', 'spark', true)
+    for (const each of labels) print(...each)
     // The bottom of the sheet has room for two box fronts.
-    for (const [id, draw, x, w, h] of [['petardBox', petardFront, 8, 338, 496], ['owlBox', owlFront, 360, 661, 496]]) {
-      draw(g, x, 1544, w, h)
-      crops[id] = [(x + 1) / 2048, 1545 / 2048, (w - 2) / 2048, (h - 2) / 2048]
-    }
+    for (const [, draw, x, w, h] of boxes) draw(g, x, 1544, w, h)
   })
   return (parts) => (id, x, y, d, w, h, nx = 0, nd = -1) =>
-    parts.label(map, x, y, d, w, h, nx, nd, crops[id])
+    parts.label(map, x, y, d, w, h, nx, nd, places[id])
 }
 
 export function tiledFloor(surface) {

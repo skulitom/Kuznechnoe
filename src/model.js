@@ -144,6 +144,7 @@ import { stairwell } from './stairwell.js'
 import { residences } from './residences.js'
 import { rand } from './landscape.js'
 import { paintLater } from './latePaint.js'
+import { frontNumbers, houseFronts, sandNumbers, vergeSand } from './streetPaint.js'
 
 const { sin, cos, PI, hypot, atan2 } = Math
 const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -173,65 +174,6 @@ function surface(width, height, draw, { away, ...options } = {}) {
   map.colorSpace = T.SRGBColorSpace
   return map
 }
-function grain(c, w, h, n, alpha = 0.08) {
-  for (let i = 0; i < n; i++) {
-    c.fillStyle = rand() < 0.5 ? 'rgba(20,14,9,' + alpha + ')' : 'rgba(250,249,248,' + alpha + ')'
-    c.fillRect(rand() * w, rand() * h, rand() * 2 + 1, rand() * 2 + 1)
-  }
-}
-function facade(concrete) {
-  return surface(768, 768, (c, w, h) => {
-    c.fillStyle = '#fff9eb'
-    c.fillRect(0, 0, w, h)
-    for (let i = 0; i < 128; i++) {
-      for (let j = 0; j < 48; j++) {
-        c.fillStyle = 'rgba(97,77,47,' + rand() * 0.12 + ')'
-        c.fillRect(16 * j - 8 * (i % 2), 6 * i, 15, 5)
-      }
-    }
-    for (let i = 0; i < 6; i++)
-      for (let j = 0; j < 6; j++) {
-        const x = i * 128,
-          y = j * 128
-        c.fillStyle = '#dccfbf'
-        c.fillRect(x, y, 128, 2)
-        c.fillStyle = '#9a9080'
-        c.fillRect(x + 30, y + 26, 72, 74)
-        c.fillStyle = '#fffcf2'
-        c.fillRect(x + 32, y + 28, 68, 71)
-        c.fillStyle = pick(['#485963', '#566673', '#344652', '#374249', '#6b858e'])
-        c.fillRect(x + 35, y + 31, 62, 63)
-        c.fillStyle = '#283844'
-        c.fillRect(x + 35, y + 31, 62, 8)
-        if (rand() < 0.5) {
-          c.fillStyle = 'rgba(240,222,198,.45)'
-          c.fillRect(x + 36, y + 35, 12 + rand() * 22, 57)
-        }
-        c.fillStyle = '#eeeade'
-        c.fillRect(x + 64, y + 31, 4, 64)
-        c.fillRect(x + 35, y + 47, 61, 3)
-        c.fillStyle = '#706a61'
-        c.fillRect(x + 29, y + 98, 75, 5)
-        if (i === 2 || i === 5) {
-          c.fillStyle = '#55504a65'
-          c.fillRect(x + 14, y + 114, 100, 14)
-          c.fillStyle = pick(['#d0dfde', '#b7b1a5', '#ccd7d1', '#89a49f', '#cbc3ba'])
-          c.fillRect(x + 18, y + 77, 95, 37)
-          c.fillStyle = '#685f57'
-          c.fillRect(x + 18, y + 77, 95, 3)
-          c.fillStyle = '#f6eee0'
-          c.fillRect(x + 18, y + 110, 96, 4)
-          for (let p = 0; p < 6; p++) c.fillRect(x + 18 + p * 15, y + 80, 1, 30)
-        }
-      }
-    c.globalCompositeOperation = 'multiply'
-    c.globalAlpha = 0.25
-    c.drawImage(concrete, 0, 0, w, h)
-    c.globalAlpha = 1
-    c.globalCompositeOperation = 'source-over'
-    grain(c, w, h, 65000)
-  })
-}
 
 // Thousands of faces share a few colours, and reading one takes three powers.
 const tones = new Map()
@@ -258,7 +200,8 @@ class Batch {
       colours.push(r, g, b)
     }
     if (uv) this.uv.push(...uv)
-    for (const i of indices) index.push(start + i)
+    if (indices === square) index.push(start, start + 1, start + 2, start, start + 2, start + 3)
+    else for (const i of indices) index.push(start + i)
   }
   finish(scene, map = null, options = {}, cast = false, sharedMaterial = null) {
     const geo = new T.BufferGeometry()
@@ -309,14 +252,18 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     rods.push([new T.Matrix4().compose(a.clone().lerp(b, 0.5), rotation, V(r, d.length(), r)), c])
   }
   function cable(a, b, c = 0x605a51) {
-    cables.push(...a, ...b)
     const col = new T.Color(c)
-    cableColors.push(...col, ...col)
+    // The ends are vectors or plain triples.
+    for (const end of [a, b]) {
+      if (end.isVector3) cables.push(end.x, end.y, end.z)
+      else cables.push(...end)
+    }
+    cableColors.push(col.r, col.g, col.b, col.r, col.g, col.b)
   }
   function frame(x, y, z, a) {
-    const local = (u, v, w) => V(x + cos(a) * u - sin(a) * w, y + v, z + sin(a) * u + cos(a) * w)
-    const box = (u, v, w, width, height, depth, c, turn = 0) =>
-      block(...local(u, v, w), width, height, depth, c, a + turn)
+    const c = cos(a), s = sin(a), local = (u, v, w) => V(x + c * u - s * w, y + v, z + s * u + c * w)
+    const box = (u, v, w, width, height, depth, colour, turn = 0) =>
+      block(x + c * u - s * w, y + v, z + s * u + c * w, width, height, depth, colour, a + turn)
     const lamp = (from, to, size) => hangLamp(lamps, rod, local(...from), local(...to), size)
     const flood = (u, v, w, side, size = 1) => {
       lamps.push({ bulb: local(u, v, w), angle: a + side * Math.PI / 2, size, flood: true })
@@ -1795,11 +1742,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   await breathe()
   const verges = roads.finish(
     scene,
-    surface(256, 256, (c, w, h) => {
-      c.fillStyle = '#fcfbf8'
-      c.fillRect(0, 0, w, h)
-      grain(c, w, h, 20000, 0.12)
-    }),
+    vergeSand(surface, sandNumbers(rand)),
     flat,
   )
   profiles.get(roads).attach(verges)
@@ -2062,7 +2005,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   parish({ scene, frame, rod, cable, tops, H, assets, season, Batch, overcast, plants, roadLookup })
   await breathe()
   solid.finish(scene, null, {}, true).material.userData.streetObjects = true
-  walls.finish(scene, facade(assets.concrete_wall_004.image), {}, true)
+  walls.finish(scene, houseFronts(surface, assets, frontNumbers(rand)), {}, true)
   const roofs = tops.finish(scene, null, {}, true)
   roofs.material.onBeforeCompile = (s) => {
     s.uniforms.season = season

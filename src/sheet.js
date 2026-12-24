@@ -18,6 +18,24 @@ export function awayWith(surface, tag, assets, names, ...rest) {
   return away(surface, tag, { files: Object.fromEntries(names.map(name => [name, assets[name].userData?.file])) }, ...rest)
 }
 
+// A painter with the town's own random numbers can work away from the page as well. Let
+// it ask for all of them in advance, with nothing to paint on, and send them along.
+// Whatever is built afterwards then gets the same numbers as before.
+const blank = Object.fromEntries(['arc', 'beginPath', 'clearRect', 'drawImage', 'fill', 'fillRect', 'lineTo', 'moveTo', 'restore', 'rotate', 'save', 'scale', 'stroke', 'translate'].map(name => [name, () => {}]))
+export function foretell(draw, width, height, random) {
+  const numbers = []
+  draw({ ...blank }, width, height, () => {
+    const number = random()
+    numbers.push(number)
+    return number
+  })
+  return Float64Array.from(numbers)
+}
+export const retell = numbers => {
+  let i = 0
+  return () => numbers[i++]
+}
+
 // A spare canvas for a painter, on the page or in a worker. Keep it in memory like the
 // sheet it is stamped on. From the graphics card every stamp would have to be read
 // back, thousands of them, while the town waits for the same card.

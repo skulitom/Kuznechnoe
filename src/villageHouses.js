@@ -1,6 +1,7 @@
 // Wooden village houses with their windows, sheds, fences and garden beds, for the streets beyond the
 // old walking limits. A plan gives each house its walls, roof and openings, see shkolnayaPlan.js.
 import * as T from 'three'
+import { away } from './sheet.js'
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin } = Math
 
@@ -93,7 +94,8 @@ const doorOf = { door: 0x6d4a35, dark: 0x2c2925, green: 0x8a9a8e }
 const drawn = new WeakMap()
 const coats = new WeakMap()
 // The picture of brick and plaster is painted once for all the walls that use it.
-export const coatPicture = (scene, surface) => coats.get(scene) ?? coats.set(scene, surface(1024, 1024, render)).get(scene)
+export const coatPaint = surface => away(surface, 'coatPaint')(1024, 1024, render)
+export const coatPicture = (scene, surface) => coats.get(scene) ?? coats.set(scene, coatPaint(surface)).get(scene)
 // The picture holds three and a half metres of height, and gables start again at the eave.
 export const mason = (kind, points, from = 0) => points.flatMap(([u, y]) => [u / 4, (kind === 'plaster' ? .503 : .003) + .494 * min(1, (y - from) / 3.6)])
 // Pieces of a wall between its openings, as [left, right, low, high].

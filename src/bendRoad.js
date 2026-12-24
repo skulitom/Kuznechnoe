@@ -2,6 +2,7 @@ import * as T from 'three'
 import { drape } from './paving.js'
 import { courtWinter } from './courtWinter.js'
 import { painter } from './hospital.js'
+import { away } from './sheet.js'
 import {
   bendCourse, bendLength, bendPosition, bendSpot, cracks, crazed, ditch, edgeLine, holes, oldEdgeLine, pathMouth, pathPuddles, platformEnd, sandyPatch, shoulderEdge,
 } from './bendRoadPlan.js'
@@ -302,7 +303,7 @@ function gritMeshes({ scene, H, Batch, assets, season }, top, asphalt) {
 // Four finishes for a metre of stone, in two versions each: lime, tar paint, lime nearly gone, bare.
 const tile = [256, 120]
 export function bendKerbPaint(surface) {
-  return surface(512, 512, (c) => {
+  return away(surface, 'bendKerbPaint')(512, 512, (c) => {
     const { random, rect, blot } = painter(c, 733)
     rect(0, 0, 512, 512, '#8f8b83')
     for (let i = 0; i < 8; i++) {

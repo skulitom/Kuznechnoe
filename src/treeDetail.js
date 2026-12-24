@@ -651,7 +651,18 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
   let stand = new Float64Array(0), standing = 0
   const forward = new T.Vector3()
   let version = -1, band = -Infinity, frozen
+  // Where the eye was and which way it looked, the last time the trees around it were picked out.
+  const looked = new Float64Array(7)
+  function sameView(...view) {
+    let same = true
+    view.forEach((value, i) => {
+      if (looked[i] !== value) same = false
+      looked[i] = value
+    })
+    return same
+  }
   function update(camera) {
+    let fresh = false
     treeEye.copy(camera.position)
     const vertical = Math.round(treeEye.y / 16) * 16
     const winter = uniforms.season?.value.z > .5
@@ -659,6 +670,7 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
       frozen = winter
       version = shade.map.version
       band = vertical
+      fresh = true
       shade.collect(candidates, range)
       shade.collect(loose, range, shade.sprigs)
       // Most bushes turn flat long before the trees do. Leave out what no step in this cell can reach.
@@ -687,6 +699,7 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
 
     const slope = viewSlope(camera, forward)
     const padding = Math.hypot(1, slope)
+    if (sameView(treeEye.x, treeEye.y, treeEye.z, forward.x, forward.z, slope, uniforms.detailRadius.value) && !fresh) return
     if (!winter) for (const i of undergrown) visiblePlants(group[i], slope, padding)
     for (const t of standingTypes) group[t].count = 0
     const { x: eyeX, y: eyeY, z: eyeZ } = treeEye
@@ -714,7 +727,9 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
       tree.changed = false
       tree.ids.length = tree.count
       tree.data.length = 0
-      for (const i of tree.ids) {
+      // The nearest first. It hides much of what stands behind it, and the card skips what is hidden.
+      const away = i => (base.getX(i) - eyeX) ** 2 + (base.getZ(i) - eyeZ) ** 2
+      for (const i of tree.ids.map(i => [away(i), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i)) {
         tree.data.push(
           base.getX(i), base.getY(i), base.getZ(i), base.getW(i),
           species.getX(i), species.getY(i), species.getZ(i), species.getW(i), treeLimit.getX(i),

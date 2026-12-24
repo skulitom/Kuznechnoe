@@ -10,40 +10,11 @@ import {
   landing,
 } from './novostroyekPlan.js'
 import { onShopBay } from './shopApproaches.js'
+import { barSigns } from './streetPaint.js'
 
 const { sin, cos, PI } = Math
 const chalk = 0xe7e5de
 const metal = 0x413936
-
-// The 2013 panorama gives the clearest view of the low brick wing.
-// Only fragments of the blue paint remain readable behind the trees.
-function signs(surface) {
-  return surface(1536, 512, (c) => {
-    c.textAlign = 'center'
-    c.font = 'bold 173px Arial'
-    c.fillStyle = '#90b6c6'
-    for (const [i, letter] of Array.from('НАДЕЖДА').entries()) c.fillText(letter, 102 + i * 204, 167)
-    c.globalCompositeOperation = 'destination-out'
-    for (let i = 0; i < 4800; i++) {
-      const x = 760 * (1 + sin(1.4051 * i)),
-        y = 100 + 100 * cos(3.218 * i)
-      c.globalAlpha = 0.28 + (x < 410 || (x > 603 && x < 1020) ? 0.69 : 0.22)
-      c.fillRect(x, y, 1 + (i % 13), 2 + (i % 11))
-    }
-    c.globalAlpha = 1
-    c.globalCompositeOperation = 'source-over'
-    c.font = 'italic bold 219px Georgia'
-    c.lineJoin = 'round'
-    c.strokeStyle = '#553036'
-    c.lineWidth = 27
-    c.strokeText('БАР', 768, 437)
-    c.strokeStyle = '#f8ede2'
-    c.lineWidth = 17
-    c.strokeText('БАР', 768, 437)
-    c.fillStyle = '#c1525b'
-    c.fillText('БАР', 768, 437)
-  })
-}
 
 export function brickWing({
   frame,
@@ -198,7 +169,7 @@ export function brickWing({
   box(31.81, 4.024, 0.116, 2.215, 1.667, 0.122, 0xd4c6b1)
   badge(p, 38.635)
   for (const u of [37.55, 39.69]) tube([u, 5, -0.21], [u, 5.73, 0.08], 0.031)
-  letters.finish(scene, signs(surface), { transparent: true, depthWrite: false, alphaTest: 0.04 })
+  letters.finish(scene, barSigns(surface), { transparent: true, depthWrite: false, alphaTest: 0.04 })
   terrace(box, tube, p, apron, tile, frame)
 }
 

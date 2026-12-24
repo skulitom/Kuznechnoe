@@ -161,21 +161,21 @@ import { paintShop } from './paintShop.js'
 // angle can bring entire stands of young trees into the shadow map for
 // the first time. Queue one example of each before the first render.
 const facing = { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide }
-function compileShadows(renderer, scene, sun, ambient) {
+function compileShadows(renderer, scene, sun, ambient, seen) {
   // Three draws depth without the scene fog, using the same lights.
   const pass = new T.Scene()
   pass.add(sun.clone(false), ambient.clone(false))
-  const plain = new T.MeshDepthMaterial(), seen = new Set(), samples = []
+  const plain = new T.MeshDepthMaterial(), samples = []
   scene.traverse(mesh => {
     if (!mesh.castShadow || !mesh.geometry) return
     for (const material of [mesh.material].flat()) {
       const depth = mesh.customDepthMaterial ?? plain, side = material.shadowSide ?? facing[material.side]
-      const cut = material.alphaTest > 0, map = mesh.customDepthMaterial || cut ? material.map : null
-      const key = [depth.uuid, side, cut, !!map, map?.channel, mesh.isInstancedMesh, !!mesh.instanceColor, Object.keys(mesh.geometry.attributes).sort()].join()
+      const { map } = material, alphaTest = material.alphaToCoverage ? .5 : material.alphaTest
+      const key = [mesh.customDepthMaterial?.uuid, side, alphaTest > 0, !!map, map?.channel, mesh.isInstancedMesh, !!mesh.instanceColor, Object.keys(mesh.geometry.attributes).sort()].join()
       if (seen.has(key)) continue
       seen.add(key)
       // Three gives the depth material these settings of the surface when it draws the shadow.
-      const sample = Object.assign(depth.clone(), { side, map, alphaTest: material.alphaTest })
+      const sample = Object.assign(depth.clone(), { side, map, alphaTest })
       sample.onBeforeCompile = depth.onBeforeCompile
       sample.customProgramCacheKey = depth.customProgramCacheKey
       samples.push(Object.create(mesh, { material: { value: sample } }))
@@ -316,16 +316,18 @@ export async function createWorld(canvas, townData, progress) {
   const shelved = [assets.lemonade, assets.korochki]
   // Ask for some of the programs too, once they are known. The graphics card takes one
   // thing after another, and the page stands still while too much is waiting there.
-  const unasked = new Map(), listed = new Set()
-  let lit
+  let unasked = [], watching = false, upTo = 0
+  const listed = new Map(), shadowed = new Set()
   function rest() {
-    const end = performance.now() + 20
-    for (const [material, object] of unasked) {
-      if (performance.now() > end) break
-      unasked.delete(material)
-      renderer.compile(only(object), camera, lit)
+    // What has been built since the last pause. All of it is looked through again now and then.
+    if (watching) for (; upTo < scene.children.length; upTo++) scene.children[upTo].traverse(list)
+    if (listed.size) {
+      const end = performance.now() + 20, lit = lightsOf(scene)
+      let i = 0
+      while (i < unasked.length && performance.now() < end) renderer.compile(only(unasked[i++]), camera, lit)
+      unasked = unasked.slice(i)
+      gl.flush()
     }
-    if (lit) gl.flush()
     if (!small) for (const sheet of painting?.collect() ?? []) renderer.initTexture(sheet)
     images.uploadSome(renderer, shelved, 1)
     return breathe()
@@ -338,6 +340,22 @@ export async function createWorld(canvas, townData, progress) {
   const materials = outdoorMaterials(climate)
   const output = sceneOutput(renderer, materials.prepare)
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
+  // A material takes another program for copies, for coloured copies and for some shapes.
+  function list(object) {
+    if (!object.material) return
+    if (object !== dome) materials.prepare(object.material)
+    const a = object.geometry?.attributes ?? {}
+    const kind = [object.isInstancedMesh, !!object.instanceColor, object.isSkinnedMesh, a.color?.itemSize, !!a.normal, !!a.tangent, !!a.uv1].join()
+    let fresh = false
+    for (const material of [object.material].flat()) {
+      output.prepare(material)
+      const kinds = listed.get(material) ?? []
+      if (kinds.includes(kind)) continue
+      listed.set(material, [...kinds, kind])
+      fresh = true
+    }
+    if (fresh) unasked.push(object)
+  }
   // Start the expensive terrain programs while the CPU builds the town.
   if (parallel) {
     for (const tile of samples) {
@@ -346,6 +364,7 @@ export async function createWorld(canvas, townData, progress) {
       renderer.compile(tile, camera, scene)
     }
     gl.flush()
+    watching = true
   }
   // Without the workers the page paints from all of these photographs itself.
   await sources.ready()
@@ -378,18 +397,11 @@ export async function createWorld(canvas, townData, progress) {
   // Most programs are known by now. Let them compile during the planting.
   function gather() {
     if (!parallel) return
-    scene.traverse(object => {
-      if (!object.material) return
-      if (object !== dome) materials.prepare(object.material)
-      for (const material of [object.material].flat()) {
-        output.prepare(material)
-        if (!listed.has(material)) unasked.set(material, object)
-        listed.add(material)
-      }
-    })
-    lit = lightsOf(scene)
+    scene.traverse(list)
+    upTo = scene.children.length
   }
   gather()
+  if (parallel && !small) compileShadows(renderer, scene, sun, ambient, shadowed)
   await rest()
   banks(streams, H, roads, plants, rocks)
   // Granite variants are seeded in insertion order. Keep the existing banks unchanged.
@@ -750,6 +762,8 @@ export async function createWorld(canvas, townData, progress) {
   const showCrackers = crackerView(scene, reduced)
   campLogs(scene, floor, season)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
+  // From here on, the glow of the lamps, the snow and the rooms are not part of the weather outside.
+  watching = false
   // The map of the street light is large, so it does not wait for the first picture.
   renderer.initTexture(materials.finish(scene, dome, lamps, cats.materials))
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
@@ -1014,8 +1028,8 @@ export async function createWorld(canvas, townData, progress) {
   resize()
   // Queue the rest of the shared programs before the first frame.
   if (parallel) {
-    unasked.clear()
-    if (!small) compileShadows(renderer, scene, sun, ambient)
+    unasked = []
+    if (!small) compileShadows(renderer, scene, sun, ambient, shadowed)
     askViews(renderer)
     renderer.compile(scene, camera)
     gl.flush()

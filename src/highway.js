@@ -1,10 +1,22 @@
 // The highway between the station and the southern plots, for the plans that share it.
 const { max, min, hypot, ceil } = Math
 
-export const toLine = (line, x, z) => min(...line.slice(1).map(([X, Z], i) => {
-  const [a, b] = line[i], t = min(1, max(0, ((x - a) * (X - a) + (z - b) * (Z - b)) / ((X - a) ** 2 + (Z - b) ** 2 || 1)))
-  return hypot(x - a - t * (X - a), z - b - t * (Z - b))
-}))
+// Planting asks this for hundreds of thousands of places, so only a piece that may be the nearest gets an exact distance.
+export function toLine(line, x, z) {
+  let near = Infinity, limit = Infinity
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1][0], b = line[i - 1][1], X = line[i][0], Z = line[i][1]
+    const t = min(1, max(0, ((x - a) * (X - a) + (z - b) * (Z - b)) / ((X - a) ** 2 + (Z - b) ** 2 || 1)))
+    const u = x - a - t * (X - a), v = z - b - t * (Z - b)
+    if (u * u + v * v > limit) continue
+    const d = hypot(u, v)
+    if (d < near) {
+      near = d
+      limit = d * d * (1 + 1e-9)
+    }
+  }
+  return near
+}
 
 // The mapped road, measured from its southern end.
 export function pineRoad(roads) {

@@ -438,74 +438,75 @@ const porch = {
   stone: { box: [0, 384, 512, 400], size: [1.28, 1] }, paving: { box: [512, 0, 512, 512], size: [1.2, 1.2] },
   mat: { box: [512, 512, 512, 220], size: [1.2, 0.52] }, hours: { box: [512, 740, 172, 277], size: [0.36, 0.58] },
 }
+export const porchPaint = surface => away(surface, 'porchPaint')(porchSize, porchSize, g => {
+  const t = tools(g)
+  let seed = 91
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const at = (id, draw) => {
+    const [x, y, w, h] = porch[id].box
+    g.save()
+    g.beginPath()
+    g.rect(x, y, w, h)
+    g.clip()
+    g.translate(x, y)
+    draw(w, h)
+    g.restore()
+  }
+  const speckle = (w, h, n) => {
+    for (let i = 0; i < n; i++) t.rect(random() * w, random() * h, 1 + random() * 3, 1 + random() * 2, i % 2 ? '#4b433024' : '#ffffff30')
+  }
+  at('tile', (w, h) => {
+    t.rect(0, 0, w, h, '#8f8878')
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) t.rect(i * 128 + 1.5, j * 128 + 1.5, 125, 125, `hsl(${43 + random() * 5} 20% ${77 + random() * 6}%)`)
+    speckle(w, h, 1500)
+  })
+  at('kerb', (w, h) => { t.rect(0, 0, w, h, '#a9a69e'); speckle(w, h, 1600); t.rect(0, 0, 3, h, '#7d7a72') })
+  at('stone', (w, h) => {
+    t.rect(0, 0, w, h, '#b7b5b0')
+    for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
+      const x = i * 128 + (j % 2) * 64 + 2, y = j * 50 + 2, tone = 78 + random() * 9
+      t.rect(x, y, 124, 46, `hsl(220 4% ${tone}%)`)
+      for (let k = 0; k < 9; k++) {
+        const a = x + 12 + random() * 100, b = y + 8 + random() * 30, r = 8 + random() * 15
+        t.shape(k % 2 ? '#ffffff55' : '#5c5d6433', [a - r, b], [a - r * 0.2, b - 9], [a + r, b - 3], [a + r * 0.4, b + 8])
+      }
+      t.rect(x, y + 41, 124, 5, '#6a6a7040')
+    }
+  })
+  at('paving', (w, h) => {
+    t.rect(0, 0, w, h, '#756f65')
+    const n = w / 9
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) {
+      const pink = random() < 0.42
+      g.fillStyle = pink ? `hsl(8 24% ${64 + random() * 9}%)` : `hsl(45 7% ${66 + random() * 11}%)`
+      g.beginPath()
+      g.roundRect(i * n + 3, j * n + 3, n - 6, n - 6, 13)
+      g.fill()
+    }
+    speckle(w, h, 2600)
+  })
+  at('mat', (w, h) => {
+    t.rect(0, 0, w, h, '#2c3036')
+    for (let y = 6; y < h; y += 11) for (let x = 6 + (y % 2) * 5; x < w; x += 11) t.disc(x, y, 3.4, '#15171b')
+    for (const y of [0, h / 3, 2 * h / 3, h - 9]) t.rect(0, y, w, 9, '#3d4249')
+  })
+  at('hours', (w, h) => {
+    const fade = g.createLinearGradient(0, 0, 0, h)
+    fade.addColorStop(0, '#eef5fb')
+    fade.addColorStop(1, '#a9cde8')
+    t.rect(0, 0, w, h, fade)
+    t.text('ОДЕЖДА +', w / 2, 40, 'italic 900 31px Arial', '#b01f3b', w - 14)
+    t.line('#b01f3b', 2, [16, 62], [w - 16, 62])
+    for (const [words, y, font] of [['режим работы', 84, '15px Arial'], ['понедельник — суббота', 114, '14px Arial'], ['10.00 – 19.00', 143, 'bold 25px Arial'], ['воскресенье', 184, '14px Arial'], ['10.00 – 18.00', 213, 'bold 25px Arial'], ['без обеда', 249, 'italic 16px Arial']])
+      t.text(words, w / 2, y, font, '#1f3b63', w - 14)
+    g.lineWidth = 6
+    g.strokeStyle = '#3f79ad'
+    g.strokeRect(0, 0, w, h)
+  })
+})
 let porchMap
 export function porchPrint(surface) {
-  porchMap ??= surface(porchSize, porchSize, g => {
-    const t = tools(g)
-    let seed = 91
-    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
-    const at = (id, draw) => {
-      const [x, y, w, h] = porch[id].box
-      g.save()
-      g.beginPath()
-      g.rect(x, y, w, h)
-      g.clip()
-      g.translate(x, y)
-      draw(w, h)
-      g.restore()
-    }
-    const speckle = (w, h, n) => {
-      for (let i = 0; i < n; i++) t.rect(random() * w, random() * h, 1 + random() * 3, 1 + random() * 2, i % 2 ? '#4b433024' : '#ffffff30')
-    }
-    at('tile', (w, h) => {
-      t.rect(0, 0, w, h, '#8f8878')
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) t.rect(i * 128 + 1.5, j * 128 + 1.5, 125, 125, `hsl(${43 + random() * 5} 20% ${77 + random() * 6}%)`)
-      speckle(w, h, 1500)
-    })
-    at('kerb', (w, h) => { t.rect(0, 0, w, h, '#a9a69e'); speckle(w, h, 1600); t.rect(0, 0, 3, h, '#7d7a72') })
-    at('stone', (w, h) => {
-      t.rect(0, 0, w, h, '#b7b5b0')
-      for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
-        const x = i * 128 + (j % 2) * 64 + 2, y = j * 50 + 2, tone = 78 + random() * 9
-        t.rect(x, y, 124, 46, `hsl(220 4% ${tone}%)`)
-        for (let k = 0; k < 9; k++) {
-          const a = x + 12 + random() * 100, b = y + 8 + random() * 30, r = 8 + random() * 15
-          t.shape(k % 2 ? '#ffffff55' : '#5c5d6433', [a - r, b], [a - r * 0.2, b - 9], [a + r, b - 3], [a + r * 0.4, b + 8])
-        }
-        t.rect(x, y + 41, 124, 5, '#6a6a7040')
-      }
-    })
-    at('paving', (w, h) => {
-      t.rect(0, 0, w, h, '#756f65')
-      const n = w / 9
-      for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) {
-        const pink = random() < 0.42
-        g.fillStyle = pink ? `hsl(8 24% ${64 + random() * 9}%)` : `hsl(45 7% ${66 + random() * 11}%)`
-        g.beginPath()
-        g.roundRect(i * n + 3, j * n + 3, n - 6, n - 6, 13)
-        g.fill()
-      }
-      speckle(w, h, 2600)
-    })
-    at('mat', (w, h) => {
-      t.rect(0, 0, w, h, '#2c3036')
-      for (let y = 6; y < h; y += 11) for (let x = 6 + (y % 2) * 5; x < w; x += 11) t.disc(x, y, 3.4, '#15171b')
-      for (const y of [0, h / 3, 2 * h / 3, h - 9]) t.rect(0, y, w, 9, '#3d4249')
-    })
-    at('hours', (w, h) => {
-      const fade = g.createLinearGradient(0, 0, 0, h)
-      fade.addColorStop(0, '#eef5fb')
-      fade.addColorStop(1, '#a9cde8')
-      t.rect(0, 0, w, h, fade)
-      t.text('ОДЕЖДА +', w / 2, 40, 'italic 900 31px Arial', '#b01f3b', w - 14)
-      t.line('#b01f3b', 2, [16, 62], [w - 16, 62])
-      for (const [words, y, font] of [['режим работы', 84, '15px Arial'], ['понедельник — суббота', 114, '14px Arial'], ['10.00 – 19.00', 143, 'bold 25px Arial'], ['воскресенье', 184, '14px Arial'], ['10.00 – 18.00', 213, 'bold 25px Arial'], ['без обеда', 249, 'italic 16px Arial']])
-        t.text(words, w / 2, y, font, '#1f3b63', w - 14)
-      g.lineWidth = 6
-      g.strokeStyle = '#3f79ad'
-      g.strokeRect(0, 0, w, h)
-    })
-  })
+  porchMap ??= porchPaint(surface)
   const uv = id => {
     const { box: [x, y, w, h], size } = porch[id]
     return { box: [(x + 1) / porchSize, 1 - (y + h - 1) / porchSize, (w - 2) / porchSize, (h - 2) / porchSize], size }

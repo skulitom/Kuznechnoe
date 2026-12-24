@@ -229,9 +229,10 @@ const gapTo = (h, x, z) => {
 // Floors, fences, the stone, the beds and the lay-by. Nothing wild grows here.
 // Mapped trees stood on these lamp posts.
 const shaded = [[376.5, 649.7], [319.5, 593.9], [262.4, 491], [178.8, 130.9]]
+const annexes = longHouses.map(h => h.annex && annexRing(h)), porches = longHouses.map(h => h.porch && porchRing(h))
 export function onSouthRoad(x, z, margin = 0) {
   if (x < 0 || x > 470 || z < -45 || z > 700) return false
-  if (x < 165 && z < 125) return longHouses.some(h => gapTo(h, x, z) < 1 + margin || (h.annex && toLine(annexRing(h), x, z) < 1.4 + margin) || (h.porch && toLine(porchRing(h), x, z) < 1 + margin)) ||
+  if (x < 165 && z < 125) return longHouses.some((h, i) => gapTo(h, x, z) < 1 + margin || (h.annex && toLine(annexes[i], x, z) < 1.4 + margin) || (h.porch && toLine(porches[i], x, z) < 1 + margin)) ||
     roadSheds.some(s => s.contains(x, z, .3 + margin)) || sheetFences.some(f => toLine(f.line, x, z) < .2 + margin)
   if (shaded.some(([a, b]) => hypot(x - a, z - b) < .7 + margin) || hypot(x - 244.6, z - 213.4) < 4.4 + margin || flowerBeds.some(([a, b, r]) => hypot(x - a, z - b) < r + .3 + margin) || hypot(x - 253.4, z - 238) < 5.4 + margin) return true
   return roadSheds.some(s => s.contains(x, z, .3 + margin)) || roof.some(([a, b, r]) => hypot(x - a, z - b) < r + margin) ||
@@ -253,7 +254,8 @@ const inside = (x, z, ring) => {
 export const onRoadPlots = (x, z) => x > 55 && x < 470 && z > -20 && z < 700 && open.some(ring => inside(x, z, ring))
 
 // The grey shed can be seen from the road past the town's stone.
-export const stoneView = (x, z) => toLine([[242, 211], [248, 200]], x, z) < 3.2
+const stonePath = [[242, 211], [248, 200]]
+export const stoneView = (x, z) => x > 238 && x < 252 && z > 196 && z < 215 && toLine(stonePath, x, z) < 3.2
 // Every pole beside the road as [x, z].
 export function roadPoles(data) {
   const road = southRoad(data)

@@ -1,61 +1,7 @@
 import * as T from 'three'
 import { powerEntry, powerPoint, powerAngle } from './substationPlan.js'
 import { paving } from './paving.js'
-
-// Exterior enamel, welded edges and a stencilled warning on the moving leaf.
-function doorPaint(surface) {
-  return surface(512, 832, c => {
-    const wash = c.createLinearGradient(0, 0, 0, 832)
-    for (const [stop, colour] of [[0, '#405451'], [0.13, '#65817b'], [0.75, '#58766f'], [1, '#3b4841']])
-      wash.addColorStop(stop, colour)
-    c.fillStyle = wash
-    c.fillRect(0, 0, 512, 832)
-    let seed = 402
-    const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
-    for (let i = 0; i < 15500; i++) {
-      c.fillStyle = random() < 0.5 ? '#d3dfcb12' : '#17201c18'
-      c.fillRect(random() * 512, random() * 832, 0.6 + random() * 2, 1 + random() * 3)
-    }
-    for (let i = 0; i < 460; i++) {
-      c.fillStyle = i % 3 ? '#4a291621' : '#af72493d'
-      c.fillRect(random() * 512, 830 - 95 * random() ** 4, 1 + random() * 6, -36 * random() ** 4)
-    }
-    c.lineWidth = 4
-    c.strokeStyle = '#223e39'
-    c.strokeRect(12, 12, 488, 808)
-    c.strokeStyle = '#859992'
-    c.strokeRect(15, 15, 482, 802)
-    c.fillStyle = '#2e4843'
-    c.fillRect(152, 181, 212, 178)
-    c.fillStyle = '#ede8d6'
-    c.fillRect(150, 177, 212, 176)
-    c.strokeStyle = '#a03023'
-    c.strokeRect(155, 182, 202, 166)
-    c.fillStyle = '#f3c327'
-    c.strokeStyle = '#231f17'
-    c.lineJoin = 'round'
-    c.lineWidth = 6
-    c.beginPath()
-    c.moveTo(256, 191)
-    c.lineTo(310, 280)
-    c.lineTo(202, 280)
-    c.closePath()
-    c.fill()
-    c.stroke()
-    c.fillStyle = '#191811'
-    c.fill(new Path2D('M267 207 L239 250 L256 245 L246 273 L276 232 L257 237 Z'))
-    c.textAlign = 'center'
-    c.fillStyle = '#aa2418'
-    c.font = 'bold 31px Arial'
-    c.fillText('СТОЙ!', 256, 312)
-    c.font = 'bold 21px Arial'
-    c.fillText('НАПРЯЖЕНИЕ', 256, 337)
-    for (const x of [164, 348]) for (const y of [191, 339]) {
-      c.fillStyle = '#615f53'
-      c.fillRect(x - 3, y - 3, 6, 6)
-    }
-  })
-}
+import { doorPaint } from './streetPaint.js'
 
 export function powerGate({ scene, frame, rod, H, gravel, surface }) {
   const { width, height, angle, left, right } = powerEntry

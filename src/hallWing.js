@@ -1,4 +1,5 @@
 import { club, clubPoint, hallBirches } from './plazas.js'
+import { birchBark } from './streetPaint.js'
 
 // Panel courses on the refurbished Gagarina flank. The brick entrance
 // on the square retains the earlier photograph. Do not bake a panorama
@@ -162,52 +163,6 @@ export function hallWing({ frame, scene, rod, H, assets, surface, Batch, plants 
   growBirches({ scene, assets, plants, surface, Batch, frame, rod, H })
 }
 
-// Thin, horizontal lenticels and peeling bark over a darker fissured
-// base. Sample a full circumference on each trunk to avoid aligned bands.
-function birchBark(surface, texture, rand) {
-  return surface(384, 1536, (c, w, h) => {
-    const gradient = c.createLinearGradient(0, 0, 0, h)
-    gradient.addColorStop(0, '#b9afa0')
-    gradient.addColorStop(0.71, '#ede8d8')
-    gradient.addColorStop(0.92, '#aaa48f')
-    gradient.addColorStop(1, '#615a4d')
-    c.fillStyle = gradient
-    c.fillRect(0, 0, w, h)
-    c.globalAlpha = 0.32
-    c.globalCompositeOperation = 'multiply'
-    for (let i = 0; i < 4; i++) c.drawImage(texture, 0, i * 384, 384, 384)
-    c.globalCompositeOperation = 'source-over'
-    c.globalAlpha = 1
-    for (let j = 0; j < 2100; j++) {
-      const x = w * rand(),
-        y = h * rand(),
-        l = 1 + rand() ** 3 * 41
-      c.fillStyle = j % 2 ? '#4a453e70' : '#f8f5e686'
-      c.fillRect(x, y, l, 1 + rand() * 2.3)
-      if (j % 13 === 0) {
-        c.strokeStyle = '#493f36bc'
-        c.lineWidth = 1 + rand() * 5
-        c.beginPath()
-        c.moveTo(x - 7, y - 5)
-        c.lineTo(x, y - 2)
-        c.lineTo(x + l * 0.75, y)
-        c.lineTo(x + l + 10, y - 3)
-        c.stroke()
-      }
-    }
-    for (let i = 0; i < 308; i++) {
-      let x = w * rand(),
-        y = h - 450 * rand() ** 3
-      c.fillStyle = i % 3 ? '#372f2993' : '#8f847570'
-      for (let k = 0; k < 21; k++) {
-        c.fillRect(x, y, 2 + rand() * 6, 5 + rand() * 8)
-        x += rand() * 7 - 3.5
-        y += 4
-      }
-    }
-  })
-}
-
 function growBirches({ scene, assets, plants, surface, Batch, frame, rod, H }) {
   let seed = 1837
   const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296
@@ -289,5 +244,5 @@ function growBirches({ scene, assets, plants, surface, Batch, frame, rod, H }) {
       plants.meadow.push(px, H(px, pz) - 0.028, pz, 0.07 + rand() * 0.189)
     }
   }
-  bark.finish(scene, birchBark(surface, assets.concrete_moss.image, rand), {}, true)
+  bark.finish(scene, birchBark(surface, assets, seed), {}, true)
 }

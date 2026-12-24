@@ -44,10 +44,11 @@ export function grove({ scene, H, assets, plants, season, overcast }, seed, leaf
       dir.y += 0.07
       dir.normalize()
       const next = at.clone().addScaledVector(dir, long * 0.36)
-      shoots.push(...at, ...next)
+      shoots.push(at.x, at.y, at.z, next.x, next.y, next.z)
       if (i < 2 && rand() < 0.8) {
         const start = at.clone().lerp(next, between(0.4, 1))
-        shoots.push(...start, ...start.clone().addScaledVector(away(dir, between(0.4, 0.75), rand() * 6.28), long * between(0.3, 0.56)))
+        const end = start.clone().addScaledVector(away(dir, between(0.4, 0.75), rand() * 6.28), long * between(0.3, 0.56))
+        shoots.push(start.x, start.y, start.z, end.x, end.y, end.z)
       }
       at = next
     }
@@ -65,7 +66,7 @@ export function grove({ scene, H, assets, plants, season, overcast }, seed, leaf
       const next = at.clone().addScaledVector(dir, long / n)
       const a = r * (1 - 0.8 * i / n), b = r * (1 - 0.8 * t)
       if (a > 0.0085) wood(at, next, a, max(0.004, b), bark)
-      else shoots.push(...at, ...next)
+      else shoots.push(at.x, at.y, at.z, next.x, next.y, next.z)
       if (order < 2) {
         const pair = i === n - 1 ? 2 : i > (order ? 0 : 1) ? 1 : 0
         for (let j = 0; j < pair; j++) {

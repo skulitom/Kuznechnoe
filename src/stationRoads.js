@@ -10,7 +10,7 @@ import {
   stationStreet, stationWidth, stretch, within, works, worksRoute, worksShoulders, worksStreet, worksWidth, yardWall,
 } from './stationRoadsPlan.js'
 
-const { abs, atan2, ceil, floor, hypot, max, PI } = Math
+const { abs, atan2, ceil, floor, hypot, max, min, PI } = Math
 const grit = 0xe2e3ee, lanes = [[905.1, 1078.3], [790.1, 1040.4], [766.1, 1004.8]]
 const isPiece = (line, [x, z]) => line[0][0] === x && line[0][1] === z
 
@@ -187,7 +187,13 @@ export function stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, r
   // ----- Growth -----
   const { trees, bushes } = stationGrowth(data)
   // The town's own planting keeps off the bare yard and the open grass by the lane.
-  const drop = (x, z, h) => sandLots.slice(0, 5).some(ring => within(x, z, ring)) || h > (x < 880 ? 1.4 : 2.6) && within(x, z, laneMeadow)
+  // Most of the town's plants grow far from here, so look at the frame of an outline before its sides.
+  const area = ring => {
+    const [west, east, north, south] = [0, 1].flatMap(k => [min, max].map(f => f(...ring.map(p => p[k]))))
+    return (x, z) => x >= west && x <= east && z >= north && z <= south && within(x, z, ring)
+  }
+  const lots = sandLots.map(area), bare = lots.slice(0, 5), meadow = area(laneMeadow)
+  const drop = (x, z, h) => bare.some(lot => lot(x, z)) || h > (x < 880 ? 1.4 : 2.6) && meadow(x, z)
   function thin(rows, stride, height) {
     let kept = 0
     for (let i = 0; i < rows.length; i += stride) {
@@ -207,7 +213,7 @@ export function stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, r
   for (const w of roundWillows) roundWillow({ s: w[0], off: w[1], radius: w[2], high: w[3], stems: 30 }, random)
   const lanes = data.roads.filter(([line, , , name]) => name !== stationStreet && name !== worksStreet && line.some(([x, z]) => x > 640 && x < 1180 && z > 680 && z < 1290))
   const beside = boxed(lanes.map(([line]) => line), i => lanes[i][1] / 2)
-  const open = (x, z) => beside(x, z, (line, i) => toLine(line, x, z) > lanes[i][1] / 2 + .1) && !sandLots.some(ring => within(x, z, ring))
+  const open = (x, z) => beside(x, z, (line, i) => toLine(line, x, z) > lanes[i][1] / 2 + .1) && !lots.some(lot => lot(x, z))
   // The open grass by the lane, tall and yellow by the end of August.
   for (let i = 0; i < 620; i++) {
     const x = 853 + 50 * random(), z = 1041 + 50 * random()

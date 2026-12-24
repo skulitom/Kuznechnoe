@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { minerals, weathering, bumped } from './granite.js'
+import { minerals, weathering, bumped, rockOrder } from './granite.js'
 import { preparedDetail } from './cellMeshes.js'
 import { barkFinish } from './undergrowth.js'
 import { outcropSurface } from './outcropShape.js'
@@ -92,6 +92,7 @@ function outcropMaterial(season, assets) {
 export function outcrop(scene, site, H, season, assets, shape) {
   const { geo, level, sparse } = outcropSurface(site, H, shape)
   const mesh = new T.Mesh(geo, outcropMaterial(season, assets))
+  mesh.renderOrder = rockOrder
   mesh.castShadow = mesh.receiveShadow = true
   preparedDetail(mesh, 0.4, sparse)
   scene.add(mesh)

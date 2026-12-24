@@ -1,4 +1,5 @@
 import { stamp } from './classicPrint.js'
+import { away } from './sheet.js'
 
 // Hanging signs, the crouton packets drawn beside the photographed one and
 // price cards for the photographed goods, in a single sheet. These are set
@@ -49,7 +50,7 @@ export function printStock(surface) {
   const price = (type, v) => rect((v + (type === 'soda' ? 5 : 0)) * 128, 200, 128, 42)
   const rowHeight = 104
   const sign = (i) => rect((i % 4) * 512, 256 + Math.floor(i / 4) * rowHeight, 512, rowHeight)
-  const print = surface(width, height, (ctx) => {
+  const print = away(surface, 'printStock')(width, height, (ctx) => {
     function fill(x, y, w, h, col) {
       ctx.fillStyle = col
       ctx.fillRect(x, y, w, h)

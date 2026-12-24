@@ -420,8 +420,7 @@ export const timber = surface => boards ??= surface(512, 1024, (g, w, h) => {
 })
 // Split granite blocks in grey mortar, three metres by one and a half.
 export const stoneTile = [3, 1.5]
-let masonry
-export const stones = surface => masonry ??= surface(1024, 512, (g, w, h) => {
+export const graniteBlocks = surface => away(surface, 'graniteBlocks')(1024, 512, (g, w, h) => {
   const t = tools(g), random = chance(43)
   t.rect(0, 0, w, h, '#a8a49a')
   for (let j = 0; j < 4; j++) {
@@ -436,6 +435,8 @@ export const stones = surface => masonry ??= surface(1024, 512, (g, w, h) => {
   for (let i = 0; i < 9000; i++) t.rect(random() * w, random() * h, 1 + random() * 3, 1 + random() * 2, random() < 0.5 ? '#0000001e' : '#ffffff20')
   for (let i = 0; i < 24; i++) t.disc(random() * w, random() * h, 16 + random() * 60, '#5a6a3a16', 8 + random() * 24)
 })
+let masonry
+export const stones = surface => masonry ??= graniteBlocks(surface)
 
 // Trodden sand: one picture of the yard and the paths that leave it. It is
 // opaque where people walk and breaks up among the grass at its edges.

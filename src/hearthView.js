@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { late } from './liquid.js'
 import { camps, glow, log, logsAt, most, ring } from './firePlan.js'
 import { branchGeometry } from './stickModel.js'
+import { boundFurniture } from './spatialBatches.js'
 
 const { sin, cos, PI, min, max, hypot, abs, atan2, floor } = Math
 const dice = n => {
@@ -541,18 +542,22 @@ export function campLogs(scene, ground, season) {
       #include <normal_fragment_maps>
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84, .88, .94), season.z * .55 * smoothstep(.3, .75, (vec4(normal, 0.) * viewMatrix).y));`)
   }
-  const rows = camps.flatMap(logsAt), mesh = new T.InstancedMesh(bark, material, rows.length)
+  let made = 0
   const matrix = new T.Matrix4(), turn = new T.Quaternion(), tilt = new T.Euler(0, 0, 0, 'YXZ'), size = new T.Vector3(1, 1, 1), at = new T.Vector3()
-  rows.forEach(({ x, z, a }, i) => {
+  // Each camp has its own, so that it is drawn only for whoever is near enough to make out a log.
+  return camps.map(logsAt).filter(rows => rows.length).map(rows => {
+    const mesh = new T.InstancedMesh(bark, material, rows.length)
+    rows.forEach((row, i) => mesh.setMatrixAt(i, lay(row, made++)))
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.name = 'camp logs'
+    boundFurniture(mesh, thick)
+    scene.add(mesh)
+    return mesh
+  })
+  function lay({ x, z, a }, i) {
     const dx = cos(a) * length * .42, dz = sin(a) * length * .42, low = ground(x - dx, z - dz), high = ground(x + dx, z + dz)
     // It lies on the higher of its two ends and the middle.
     tilt.set(0, -a, atan2(high - low, length * .84))
-    matrix.compose(at.set(x, max((low + high) / 2, ground(x, z)) + thick - .02, z), turn.setFromEuler(tilt), size.set(i % 2 ? 1 : -1, 1, i % 2 ? 1 : -1))
-    mesh.setMatrixAt(i, matrix)
-  })
-  mesh.castShadow = mesh.receiveShadow = true
-  mesh.name = 'camp logs'
-  mesh.computeBoundingSphere()
-  scene.add(mesh)
-  return mesh
+    return matrix.compose(at.set(x, max((low + high) / 2, ground(x, z)) + thick - .02, z), turn.setFromEuler(tilt), size.set(i % 2 ? 1 : -1, 1, i % 2 ? 1 : -1))
+  }
 }

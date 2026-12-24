@@ -12,6 +12,7 @@ import { billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDet
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
 import { orderDrawing, settle } from '../src/drawOrder.js'
+import { hush, wakeAll } from '../src/quietShapes.js'
 import { saplings } from '../src/saplings.js'
 import { graniteField, rubbleSize } from '../src/granite.js'
 import { yardRoofs } from '../src/yardRoofs.js'
@@ -398,7 +399,7 @@ test('fixed scenery is passed over each frame while moving, nested and flagged o
   assert.equal(inner.matrixWorld.elements[13], 7)
   fixed.matrix.setPosition(9, 0, 0)
   fixed.matrixWorldNeedsUpdate = true
-  scene.updateMatrixWorld()
+  for (let i = 0; i < 8; i++) scene.updateMatrixWorld()
   assert.equal(fixed.matrixWorld.elements[12], 9)
   assert.equal(visits, 1)
 })
@@ -435,6 +436,15 @@ test('the shadow matrix of the sun is sent only when it changes', () => {
   uniform.setValue(null, [sun])
   assert.equal(sent.length, 2)
   assert.equal(sent[1][0][12], 3)
+  // Whoever knows which drawing it is needs to compare it only once.
+  const info = { render: { frame: 1 } }, known = { setValue() { sent.push(0) } }
+  settle(known, info)
+  known.setValue(null, [sun])
+  known.setValue(null, { *[Symbol.iterator]() { assert.fail('compared twice') } })
+  sun.makeTranslation(4, 0, 0)
+  info.render.frame++
+  known.setValue(null, [sun])
+  assert.equal(sent.length, 4)
 })
 
 test('solid things that share a program are drawn together', () => {
@@ -442,7 +452,7 @@ test('solid things that share a program are drawn together', () => {
   const item = (program, z, renderOrder = 0) => {
     const material = new T.MeshBasicMaterial()
     if (program) programs.set(material, { id: program, getUniforms: () => ({ map: {} }) })
-    return { material, groupOrder: 0, renderOrder, materialVariant: 0, z, id: z, program }
+    return { material, geometry: new T.BufferGeometry(), groupOrder: 0, renderOrder, materialVariant: 0, z, id: z, program }
   }
   const items = [item(7, 1), item(3, 2), item(7, 3), item(3, 4, -1), item(3, 5), item(7, 6)]
   items.push({ ...items[0], z: 0, id: 9 })
@@ -472,6 +482,78 @@ test('solid things that share a program are drawn together', () => {
   fresh.program = 3
   const again = arrange().map(i => i.program)
   assert.equal(again.slice(1).filter((p, i, all) => i && p !== all[i - 1]).length, 1)
+})
+
+test('the drawing order is the one that a full comparison gives, also when materials come and go', () => {
+  let seed = 3
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = n => Math.floor(rand() * n)
+  const programs = new Map(), renderer = { properties: { get: m => ({ currentProgram: programs.get(m) }) }, setOpaqueSort(f) { this.compare = f } }
+  const kept = { opaque: [] }, shape = new T.BufferGeometry()
+  renderer.renderLists = { get: () => kept }
+  orderDrawing(renderer)
+  const materials = []
+  for (let round = 0; round < 60; round++) {
+    for (let i = 0; i < 6; i++) {
+      const material = new T.MeshBasicMaterial()
+      programs.set(material, { id: pick(9), getUniforms: () => ({ map: {} }) })
+      materials.push(material)
+    }
+    if (round % 7 === 3) materials.splice(pick(materials.length), 1)[0].dispose()
+    const { opaque } = renderer.renderLists.get()
+    opaque.length = 0
+    for (let id = 0; id < 400; id++) opaque.push({
+      id, geometry: shape, material: materials[pick(materials.length)], materialVariant: pick(3), groupOrder: round === 50 ? pick(2) : 0,
+      renderOrder: rand() < .1 ? [-3, -2.75, -2.4, 1, 50, 100][pick(6)] : 0, z: pick(9000) - 1000,
+    })
+    const all = new Set(opaque)
+    opaque.sort(renderer.compare)
+    assert.ok(opaque.length === 400 && opaque.every(item => all.delete(item)), 'nothing is lost or drawn twice')
+    // What is behind the eye, or past the far end, may come in any order.
+    const near = opaque.filter(({ z }) => z > -500 && z < 7600), seen = new Map(near.map((item, i) => [item, i]))
+    assert.deepEqual([...near].sort(renderer.compare).map(item => seen.get(item)), near.map((_, i) => i))
+  }
+})
+
+test('a shape that never changes is not asked again, and any change, copy or loss lists its numbers anew', () => {
+  const box = () => new T.BoxGeometry(), names = g => Object.keys(g.attributes)
+  const list = ['position', 'normal', 'uv']
+  const quiet = () => { const g = box(); hush(g); assert.deepEqual(names(g), []); return g }
+  for (const change of [
+    g => { g.attributes.uv.needsUpdate = true },
+    g => g.translate(1, 0, 0),
+    g => g.dispose(),
+    g => g.setAttribute('uv', g.attributes.uv.clone()),
+    g => assert.deepEqual(names(g.clone()), list),
+    g => assert.deepEqual(names(new T.BufferGeometry().copy(g)), list),
+    g => assert.deepEqual(names(g.toNonIndexed()), list),
+    () => wakeAll(),
+  ]) {
+    const g = quiet()
+    change(g)
+    assert.deepEqual(names(g), list)
+  }
+  assert.equal(quiet().getAttribute('position').count, 24)
+  // Two shapes may share their numbers.
+  const one = box(), two = new T.BufferGeometry()
+  two.setAttribute('position', one.attributes.position)
+  hush(one)
+  hush(two)
+  two.attributes.position.needsUpdate = true
+  assert.deepEqual([names(one), names(two)], [list, ['position']])
+  assert.equal(one.attributes.position.version, 1)
+  // Once it has changed it may well do so again.
+  hush(one)
+  assert.deepEqual(names(one), list)
+  // What is meant to change is left alone, and so is a row of figures with several things in it.
+  const smoke = box(), row = new T.BufferGeometry(), data = new T.InterleavedBuffer(new Float32Array(12), 4)
+  smoke.attributes.uv.setUsage(T.DynamicDrawUsage)
+  hush(smoke)
+  assert.deepEqual(names(smoke), list)
+  row.setAttribute('position', new T.InterleavedBufferAttribute(data, 3, 0))
+  hush(row)
+  assert.deepEqual(names(row), [])
+  row.attributes.position.needsUpdate = true
+  assert.deepEqual(names(row), ['position'])
 })
 
 test('a movable object is only recomputed on the frames it moves in', () => {
@@ -628,15 +710,22 @@ test('a mesh at rest is asked in turns, and in every frame once it has moved', (
   gate.position.x = 6
   scene.updateMatrixWorld()
   assert.equal(x(gate), 6)
-  // Something fixed that is flagged is never made to wait.
+  // Something fixed that is flagged waits for its turn once, and never again.
   const wall = new T.Mesh()
   wall.matrixAutoUpdate = false
   scene.add(wall)
   for (let i = 0; i < 200; i++) scene.updateMatrixWorld()
   wall.matrix.setPosition(2, 0, 0)
   wall.matrixWorldNeedsUpdate = true
-  scene.updateMatrixWorld()
+  for (let i = 0; i < 8; i++) scene.updateMatrixWorld()
   assert.equal(x(wall), 2)
+  for (let i = 0; i < 200; i++) scene.updateMatrixWorld()
+  for (const to of [4, 5]) {
+    wall.matrix.setPosition(to, 0, 0)
+    wall.matrixWorldNeedsUpdate = true
+    scene.updateMatrixWorld()
+    assert.equal(x(wall), to)
+  }
 })
 
 test('whatever stood empty takes its first children at any moment, and they are in place at once', () => {

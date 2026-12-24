@@ -183,11 +183,14 @@ export function drawLitter({ scene, data, H, material, season, lay }) {
     scene.add(mesh)
   }
   // Everything that lies about in one block of the town is one small mesh.
-  const paving = doorYards(data).flatMap(y => [...y.slabs, ...y.paths].map(ring => [ring, y.lift + .068]))
+  const paving = doorYards(data).flatMap(y => [...y.slabs, ...y.paths].map(ring => {
+    const xs = ring.map(p => p[0]), zs = ring.map(p => p[1])
+    return [ring, y.lift + .068, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
+  }))
   const roads = roadIndex([...data.roads, ...collectionWalks(data)]), groups = new Map()
   for (const { x, z, kind, turn: way, shade } of litter(data)) {
     const group = cellKey(x, z, 416)
-    const under = paving.find(([ring]) => Math.abs(ring[0][0] - x) < 30 && Math.abs(ring[0][1] - z) < 30 && outlineDistance(ring, x, z) > 0)
+    const under = paving.find(([ring, , west, east, north, south]) => x >= west && x <= east && z >= north && z <= south && Math.abs(ring[0][0] - x) < 30 && Math.abs(ring[0][1] - z) < 30 && outlineDistance(ring, x, z) > 0)
     const y = H(x, z) + (under ? under[1] : roads.blocked(x, z, null, 0) ? .066 : .012)
     if (!groups.has(group)) groups.set(group, { x, y, z, parts: [] })
     const g = groups.get(group)

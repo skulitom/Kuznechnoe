@@ -69,6 +69,28 @@ function bounds({ array, itemSize }, part) {
   return new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1))
 }
 
+// The same as computeBoundingSphere, straight from the numbers.
+function sphereAround(position) {
+  const { array, itemSize, count } = position
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity
+  for (let i = 0, k = 0; i < count; i++, k += itemSize) {
+    const x = array[k], y = array[k + 1], z = array[k + 2]
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+    if (z < z0) z0 = z
+    if (z > z1) z1 = z
+  }
+  const x = (x0 + x1) * .5, y = (y0 + y1) * .5, z = (z0 + z1) * .5
+  let most = 0
+  for (let i = 0, k = 0; i < count; i++, k += itemSize) {
+    const a = x - array[k], b = y - array[k + 1], c = z - array[k + 2], d = a * a + b * b + c * c
+    if (d > most) most = d
+  }
+  return new T.Sphere(new T.Vector3(x, y, z), Math.sqrt(most))
+}
+
 function eligible(mesh) {
   const { geometry: g, material } = mesh
   if (!(mesh.isMesh || mesh.isLineSegments) || mesh.isInstancedMesh || mesh.isSkinnedMesh) return false
@@ -111,7 +133,10 @@ export function cullCells(scene, least = 18000, reach = 110) {
     const count = (geometry.index ?? position).count
     // A road and its snow layer use one set of faces. Divide both or neither.
     if (count / stride < least || !meshes.every(eligible)) continue
-    if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+    if (!geometry.boundingSphere) {
+      if (position.isInterleavedBufferAttribute || geometry.morphAttributes.position) geometry.computeBoundingSphere()
+      else geometry.boundingSphere = sphereAround(position)
+    }
     const span = geometry.userData.cellSpan
     if (!span && !(geometry.boundingSphere.radius > reach)) continue
     const index = geometry.index?.array ?? sequence(count)
