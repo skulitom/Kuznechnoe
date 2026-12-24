@@ -174,7 +174,7 @@ elif local_walk == 'church-track':
     const town=eastMap(JSON.parse(readFileSync('public/geo/town.json','utf8')))
     console.log(JSON.stringify([town.roads.find(([line])=>footRoad(line))[0].reverse(),ledge]))"""
     road,rock = json.loads(subprocess.check_output(['node','--input-type=module','-e',code]))
-    points = road[::3] + [road[-1],(1624,610),(1628,592),(1614,560),(1612,520),(1612,480),(1598,463),rock]
+    points = road[::3] + [road[-1],(1624,610),(1626,590),(1614,560),(1612,520),(1612,480),(1598,463),rock]
 elif local_walk == 'church':
     def parish(u,w):
         a = .943
