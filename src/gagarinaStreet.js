@@ -1,3 +1,4 @@
+import { openBin } from './openBin.js'
 import { avenueTree } from './avenue.js'
 import { dandelion } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
@@ -130,9 +131,7 @@ export function gagarinaStreet({ lines, H, V, frame, rod, cable, solid, apron, b
   // The green litter bin at the edge of the drive.
   const [ux, uz, turn] = streetPoint(line, -138.7, -6)
   const bin = frame(ux, H(ux, uz), uz, turn)
-  bin.box(0, .47, 0, .52, .82, .4, 0x2f7a55)
-  bin.box(0, .91, 0, .57, .07, .45, 0x276648)
-  bin.box(0, .946, 0, .45, .012, .33, 0x1d2321)
+  openBin(bin.box, 0, 0, .54, .42, .06, .94, 0x2f7a55, { rim: 0x276648, edge: .07, deep: .3 })
   for (const s of [-1, 1]) bin.box(s * .23, .05, 0, .05, .12, .34, 0x3b3f3e)
 
   // Fine cracks across the climb, filled with tar.

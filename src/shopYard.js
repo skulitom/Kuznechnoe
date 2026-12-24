@@ -11,6 +11,7 @@ import {
   channelBack,
   terraceLevel,
   binSpots,
+  openBins,
   yardTree,
 } from './shopPlan.js'
 
@@ -388,13 +389,18 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
       rod(pt(l, 0, a), pt(l, 1, a), 0.024, 0x71513f)
       rod(pt(l, 0, a), pt(r, 0, b), 0.031, 0x3c433d)
     }
-    box(u, y + 1.131, w, 1.329, 0.025, 1.103, 0x272728)
+    // Two of the four stand open, about two thirds full.
+    if (openBins.includes(i)) {
+      box(u, y + 0.79, w, 1.26, 0.04, 1.03, 0x272728)
+      for (const [a, b, r, colour] of [[-0.36, -0.2, 0.2, 0x34383c], [0.08, 0.2, 0.22, 0xd4d3cb], [0.38, -0.16, 0.18, 0x5b86a8], [-0.3, 0.26, 0.15, 0xb7986a]])
+        box(u + a, y + 0.83 + 0.02 * i, w + b, 1.7 * r, r, 1.4 * r, colour, a + i)
+    } else box(u, y + 1.131, w, 1.329, 0.025, 1.103, 0x272728)
     for (const d of [-1, 1]) {
       for (const a of [-1, 1]) box(u + 0.482 * a, y + 0.049, w + d * 0.352, 0.089, 0.223, 0.148, iron)
       box(u + d * 0.692, y + 0.709, w, 0.121, 0.136, 0.442, 0x744c35)
       tube([u + 0.509 * d, y + 0.212, w - 0.473], [u + 0.584 * d, y + 1.12, w - 0.572], 0.018, 0x484443)
     }
-    if (i !== 3) {
+    if (!openBins.includes(i)) {
       box(u, y + 1.233, w, 1.369, 0.057, 1.141, 0x343c37)
       box(u, y + 1.269, w, 1.376, 0.021, 1.153, 0x585d56)
       rect(cement, u - 0.682, u + 0.682, w - 0.562, w + 0.56, y + 1.281, 0x776e62)

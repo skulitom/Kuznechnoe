@@ -5,6 +5,7 @@ import { fireworkView } from './fireworkView.js'
 import { newYear } from './newYear.js'
 import { lightningView } from './lightning.js'
 import { thingView } from './thingView.js'
+import { glassView, lyingBottle } from './glassView.js'
 import { toyView } from './toyView.js'
 import { fishView } from './fishView.js'
 import { rodId } from './fishPlan.js'
@@ -104,10 +105,10 @@ import { forageView } from './forageView.js'
 import { fallenSticks } from './fallenSticks.js'
 import { stickView } from './stickModel.js'
 import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
-import { partIds } from './partPlan.js'
+import { isPart, partIds } from './partPlan.js'
 import { mushroomView } from './mushroomModel.js'
 import { partGeometry } from './partModel.js'
-import { partField } from './partField.js'
+import { bottleSpots, partField, partSpots } from './partField.js'
 import { woodPlants } from './woodPlants.js'
 import { fieldPlan, houseDistance, landCover, openFlowers, planted } from './fieldPlan.js'
 import { nettleBeds, plantainSpots } from './weedPlan.js'
@@ -744,8 +745,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   })
   const showMushrooms = mushroomView(scene, camera, shade.centre, mushrooms, season, small)
   let paving
-  const parts = partField(H, (x, y, z) => paving && drawnGround(paving, x, y, z))
-  const showParts = mushroomView(scene, camera, shade.centre, parts, season, small, { geometry: partGeometry, first: partIds[0], name: 'parts ', most: 12, lean: .05 })
+  const parts = partField(H, (x, y, z) => paving && drawnGround(paving, x, y, z), [...partSpots(), ...bottleSpots(data)])
+  const showParts = mushroomView(scene, camera, shade.centre, parts, season, small, { geometry: id => isPart(id) ? partGeometry(id) : lyingBottle(id), first: partIds[0], name: 'parts ', most: 12, lean: .05 })
   const snakes = grassSnakes({
     ground: floor,
     open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1),
@@ -860,6 +861,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showAngels = angelView(scene, { reduced, ready: model => addVisitor(model) })
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
+  const showGlass = glassView(scene, reduced, (x, y, z) => paving && drawnGround(paving, x, y, z))
   const showThings = thingView(scene, reduced), showCooking = cookView(scene, reduced)
   const showCrackers = crackerView(scene, reduced), showConfetti = popperView(scene, reduced), showStones = looseRockView(scene)
   campLogs(scene, floor, season)
@@ -1052,6 +1054,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
+    showGlass(things, mode === 'walk' ? camera.position : null)
     showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time, state.season)
     showCrackers(crackers, state)
     showConfetti(poppers)
