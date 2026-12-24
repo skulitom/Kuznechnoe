@@ -5,6 +5,7 @@ import { crackerIds, isCracker } from './crackerPlan.js'
 import { count, dishIds, fireIds, food, foodIds, isRest, roomFor, single } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
 import { partIds } from './partPlan.js'
+import { rareIds } from './rarePlan.js'
 import { places } from './places.js'
 import { badges, goals } from './badges.js'
 import { readEntry, tops } from './summitPlan.js'
@@ -161,6 +162,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const meals = new Map(foodIds.filter(id => Number.isSafeInteger(data.food?.[id]) && data.food[id] > 0)
     .map(id => [id, Math.min(data.food[id], (single(id) ? 1 : roomFor) * food(id).portions)]))
   let pack = data.pack === true
+  // The day on which each rare rocket was last found.
+  const hunted = Object.fromEntries(rareIds.filter(id => Number.isSafeInteger(data.hunted?.[id])).map(id => [id, data.hunted[id]]))
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
   const visited = known(data.visited, placeIds), tasted = known(data.tasted, [...berryIds, ...foodIds])
   const hills = Array.isArray(data.hills) ? data.hills.filter(point).slice(0, goals.hills) : []
@@ -201,6 +204,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(meals.size && { food: Object.fromEntries(meals) }),
       ...(fireIds.some(id => toasts[id] && meals.has(id)) && { toast: Object.fromEntries(fireIds.filter(id => toasts[id] && meals.has(id)).map(id => [id, toasts[id]])) }),
       ...(pack && { pack }),
+      ...(Object.keys(hunted).length && { hunted: { ...hunted } }),
       ...(visited.size && { visited: [...visited] }),
       ...(tasted.size && { tasted: [...tasted] }),
       ...(hills.length && { hills }),
@@ -317,6 +321,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get pack() { return pack },
     takePack() {
       pack = true
+      save()
+    },
+    hunted: id => hunted[id],
+    hunt(id, day) {
+      if (!rareIds.includes(id) || !Number.isSafeInteger(day)) return
+      hunted[id] = day
       save()
     },
     get sparklers() { return sparklers },

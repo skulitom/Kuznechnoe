@@ -1,7 +1,9 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, or --leaf to lay a plantain leaf on a friend's nettle sting. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to lay a plantain leaf on a friend's nettle sting, or --fireworks to find the rare rockets of the day and light them together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
+import json
 import math
+import subprocess
 import sys
 from playwright.sync_api import TimeoutError, sync_playwright
 from pointer import ignore_real_mouse
@@ -391,6 +393,107 @@ def leaf_walk():
             p.context.browser.close()
 
 
+def firework_walk():
+    """A computer finds every rare rocket of the day and a phone finds two of them. Then they light them for each other."""
+    pages = []
+    plan = subprocess.run(['node', '--input-type=module', '-e', """
+        const [{ rareSpots, rareNumber }, { today }, { field }] = await Promise.all(['rarePlan', 'partField', 'stadiumPlan'].map(f => import('./src/' + f + '.js')))
+        console.log(JSON.stringify({ spots: rareSpots(today()).map(p => ({ ...p, rare: rareNumber(p.id) })), open: field.point(0, 0) }))"""],
+        capture_output=True, text=True, check=True).stdout
+    plan = json.loads(plan)
+    spots, (open_x, open_z) = plan['spots'], plan['open']
+    def go(page, x, z, bearing, tilt):
+        page.evaluate(f"location.hash='walk={61.123 - z / 111430:.7f},{29.86 + x / 53890:.7f},{bearing:.1f},{tilt},65'")
+        until(page, f"Math.hypot(s.x-({x}),s.z-({z}))<.8")
+        page.wait_for_timeout(300)
+    def find(page, spot):
+        # From a step away, facing the way that it leans.
+        for turn in (0, .5, -.5, 1, -1):
+            a = spot['a'] + turn
+            go(page, spot['x'] - math.sin(a) * 1.6, spot['z'] - math.cos(a) * 1.6, 180 - math.degrees(a), 36)
+            if page.evaluate("()=>{const d=document.querySelector('#shopDoor');return !d.hidden&&d.innerText.includes('Взять ракету «')}"):
+                return
+        raise AssertionError('nothing at ' + str(spot))
+    def burst(lighter, friend, spot, name):
+        for p in (lighter, friend):
+            until(p, f"s.fireworks.active.some(a=>a.rare==={spot['rare']}&&a.age>2.5)")
+        a, b = (next(q for q in state(p)['fireworks']['active'] if q.get('rare') == spot['rare']) for p in (lighter, friend))
+        assert a['seed'] == b['seed'] and a['peak'] == b['peak'], (a, b)
+        shot(friend, 'firework-' + name)
+    try:
+        host = open_game(base + '?season=winter&time=night&sky=clear#walk=61.12224616,29.88216738,0,3,60', motion='no-preference', bag='{}')
+        pages.append(host)
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        guest = open_game(link, True, motion='no-preference', bag='{}')
+        pages.append(guest)
+        guest.locator('#joinWalk').tap()
+        for p in pages:
+            until(p, "t.players?.length===1")
+        for i, spot in enumerate(spots):
+            find(host, spot)
+            if not i:
+                shot(host, 'firework-find')
+            host.keyboard.press('e')
+            until(host, f"s.food.held==='{spot['id']}'")
+            until(guest, f"t.players[0].food==='{spot['id']}'")
+            # The next one is another day's.
+            host.wait_for_function("()=>{const d=document.querySelector('#shopDoor');return d.hidden||!d.innerText.includes('Взять ракету «')}")
+        print('Every rare rocket of the day was found', flush=True)
+        # The same ones are still there for the friend, on a touchscreen.
+        for spot in spots[:2]:
+            find(guest, spot)
+            guest.locator('#shopDoor').tap()
+            until(guest, f"s.food.held==='{spot['id']}'")
+        # A little apart on the stadium, facing the same way.
+        go(guest, open_x + 5, open_z + 9, 0, -52)
+        go(host, open_x + 2.5, open_z + 5, 148, 5)
+        host.wait_for_timeout(700)
+        shot(host, 'firework-friend')
+        go(host, open_x, open_z, 0, 20)
+        shot(host, 'firework-hand')
+        for i, spot in enumerate(reversed(spots)):
+            until(host, f"s.food.held==='{spot['id']}'") if not i else host.evaluate("0")
+            host.mouse.click(560, 340)
+            until(host, f"s.fireworks.planted.length===1&&s.fireworks.planted[0].rare==={spot['rare']}&&!s.food.held")
+            until(guest, f"t.players[0].planted?.[0]?.rare==={spot['rare']}")
+            host.wait_for_timeout(500)
+            host.mouse.click(560, 340)
+            burst(host, guest, spot, spot['id'])
+            if i < len(spots) - 1:
+                # The things in the bag share one key and take turns.
+                host.keyboard.press('2')
+                until(host, "s.food.held?.startsWith('raketa-')")
+                want = spots[len(spots) - 2 - i]['id']
+                for _ in range(5):
+                    if state(host)['food']['held'] == want:
+                        break
+                    host.keyboard.press('2')
+                    host.wait_for_timeout(150)
+        go(guest, open_x + 5, open_z + 9, 0, 20)
+        guest.touchscreen.tap(195, 330)
+        until(guest, f"s.fireworks.planted[0]?.rare==={spots[1]['rare']}&&!s.food.held")
+        go(host, open_x, open_z + 20, 0, -52)
+        until(guest, "!s.fireworks.active.length")
+        guest.touchscreen.tap(195, 330)
+        burst(guest, host, spots[1], 'from-phone')
+        assert not errors, errors
+        print('Rare fireworks passed', flush=True)
+    except Exception:
+        print('errors', errors[:3], flush=True)
+        for i, page in enumerate(pages):
+            if not page.is_closed():
+                print(json.dumps({k: state(page)[k] for k in ('fireworks', 'food')})[:900], flush=True)
+                shot(page, 'firework-failed' + str(i))
+        raise
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
 def popper_walk():
     """A computer and a phone pop a party popper at each other, and the paper stays on the friend."""
     pages = []
@@ -661,6 +764,9 @@ with sync_playwright() as pw:
         sys.exit(0)
     if '--leaf' in sys.argv:
         leaf_walk()
+        sys.exit(0)
+    if '--fireworks' in sys.argv:
+        firework_walk()
         sys.exit(0)
     if '--poppers' in sys.argv:
         popper_walk()
