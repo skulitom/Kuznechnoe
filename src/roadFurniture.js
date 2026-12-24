@@ -134,6 +134,19 @@ export function spread(batch, [left, right], lift, tone, { spot, H }) {
   const colour = new Color(tone), at = (p) => { const [x, z] = spot(...p); return [x, z, x / 5.3, z / 5.3] }
   for (let i = 1; i < left.length; i++) paving(batch, [left[i - 1], right[i - 1], right[i], left[i]].map(at), lift, colour, H)
 }
+// Where a sandy shoulder becomes wider or narrower it does so over some metres. `half` is the
+// half width of the road where it has none.
+export function tapers(batch, shoulders, half, tone, { spot, H }) {
+  const colour = new Color(tone), last = Math.max(...shoulders.map(([, to]) => to))
+  for (const [from, to, , far] of shoulders) for (const [s, way] of [[from, -1], [to, 1]]) {
+    const side = Math.sign(far), next = shoulders.find(o => o[way < 0 ? 1 : 0] === s && o[3] * side > 0)
+    const wide = Math.abs(far), slim = next ? Math.abs(next[3]) : half
+    if (s < 1 || s === last || wide - slim < .15) continue
+    const end = s + way * Math.max(3, 4.5 * (wide - slim))
+    const ring = [[s, slim - .5, .5], [s, wide, 1], [end, slim, 1], [end, slim - .5, .5]].map(([d, off, u]) => [...spot(d, side * off).slice(0, 2), u, d / 5])
+    paving(batch, side * way > 0 ? ring : ring.reverse(), .046, colour, H)
+  }
+}
 // A flat irregular blot on the ground: mud, a puddle or bare earth.
 export function blot(batch, [s, off, long, wide], lift, tone, { spot, H }) {
   const rim = Array.from({ length: 11 }, (_, k) => {

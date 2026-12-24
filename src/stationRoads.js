@@ -1,9 +1,10 @@
 // Draws what stationRoadsPlan.js lays out along Privokzalnaya and Zavodskaya.
 import { Color, ShapeUtils, Vector2 } from 'three'
 import { boxed, toLine } from './highway.js'
+import { standingWater } from './hike.js'
 import { shoulderTone } from './novostroyekRoad.js'
 import { paving } from './paving.js'
-import { blot, roadFurniture } from './roadFurniture.js'
+import { roadFurniture, tapers } from './roadFurniture.js'
 import { smoothTar } from './southRoadPlan.js'
 import {
   haulRoute, cornerPole, diggers, garage, garageId, lanePoles, laneMeadow, lorries, pavedTo, puddles, roundWillows, sandLots, shelter, shelterWalls, station, stationGrowth, stationRoute, stationShoulders,
@@ -19,6 +20,7 @@ export function stationRoads(line, name, { strip, northRoad, roads, gravel, H })
   const lay = (route, wide, shoulders, all) => {
     strip(roads, all, wide + 1.1, .052, shoulderTone)
     for (const [from, to, near, far] of shoulders) strip(roads, stretch(route, from, to), abs(far - near), .05, shoulderTone, 5, (near + far) / 2)
+    tapers(roads, shoulders, (wide + 1.1) / 2, shoulderTone, { spot: route.spot, H })
     strip(northRoad, all, wide, .088, smoothTar, 7.2)
   }
   if (name === stationStreet && line.some(([x, z]) => x === stationRoute[0][0] && z === stationRoute[0][1])) {
@@ -59,7 +61,7 @@ export function stationRoads(line, name, { strip, northRoad, roads, gravel, H })
   return true
 }
 
-export function stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, roads, plants, garageBatches }) {
+export function stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, plants, garageBatches, scene, season, overcast }) {
   if (!data.buildings.some(([id]) => id === garageId)) return
   let seed = 24029
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -67,10 +69,9 @@ export function stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, r
   const at = (x, z, a) => frame(x, H(x, z), z, a)
 
   // ----- Water that stays beside the open yard -----
-  for (const [s, off, long, wide] of puddles) {
-    blot(roads, [s, off, long * 1.25, wide * 1.5], .1, 0x7a6d5e, { spot: station.spot, H })
-    blot(roads, [s, off, long, wide], .104, 0x55504a, { spot: station.spot, H })
-  }
+  const water = standingWater(H, { overcast, season }, puddles.map(([s, off, long, wide]) => ({ long, wide, spot: (u, w) => station.spot(s + u, off + w) })), { lift: .108, open: 1 })
+  water.name = 'station road puddles'
+  scene.add(water)
 
   // ----- Timber poles: one with a strut at the corner, one on the grass by the lane -----
   const pins = []
