@@ -13,7 +13,7 @@ import { batchBox, billboardTiles, boundInstances, cullByBox, propCells, propMes
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { solidHouses } from '../src/solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
-import { orderDrawing, settle } from '../src/drawOrder.js'
+import { orderDrawing, settle, shareLights } from '../src/drawOrder.js'
 import { hush, wakeAll } from '../src/quietShapes.js'
 import { drawAgain } from '../src/sameAgain.js'
 import { saplings } from '../src/saplings.js'
@@ -509,6 +509,40 @@ test('the shadow matrix of the sun is sent only when it changes', () => {
   info.render.frame++
   known.setValue(null, [sun])
   assert.equal(sent.length, 4)
+})
+
+test('a program is told about the lights only when they have changed since it last heard', () => {
+  const info = { render: { frame: 1 } }, sent = [], sky = { direction: new T.Vector3(0, 1, 0), skyColor: new T.Color(1, 1, 1) }
+  const [near, far] = ['near', 'far'].map(program => {
+    const uniform = { setValue(gl, value) { sent.push(`${program} ${value.map(({ direction }) => direction.y)}`) } }
+    shareLights({ hemisphereLights: uniform, somethingElse: null }, info)
+    return uniform
+  })
+  // The list that the renderer keeps for the town, and the one for what is seen in a mirror.
+  const here = [sky], there = [{ direction: new T.Vector3(0, -1, 0), skyColor: sky.skyColor }]
+  const heard = (list, ...programs) => {
+    sent.length = 0
+    for (const program of programs) program.setValue(null, list)
+    return sent.join()
+  }
+  assert.equal(heard(here, near, far), 'near 1,far 1')
+  info.render.frame++
+  assert.equal(heard(here, near, far), '')
+  sky.direction.y = .5
+  info.render.frame++
+  assert.equal(heard(here, near), 'near 0.5')
+  info.render.frame++
+  assert.equal(heard(here, near, far), 'far 0.5', 'one that was left out for a while still hears of it')
+  // In the middle of a drawing a lake shows the town once more.
+  info.render.frame++
+  assert.equal(heard(there, near), 'near -1')
+  assert.equal(heard(here, near, far), 'near 0.5')
+  here.push({ direction: new T.Vector3(0, 3, 0), skyColor: sky.skyColor })
+  info.render.frame++
+  assert.equal(heard(here, near, far), 'near 0.5,3,far 0.5,3')
+  sky.skyColor.b = 0
+  info.render.frame++
+  assert.equal(heard(here, near), 'near 0.5,3', 'colours count as well')
 })
 
 test('solid things that share a program are drawn together', () => {
