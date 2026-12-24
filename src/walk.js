@@ -543,11 +543,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         }
     }
     const upper = p.upper && inSunShop(p.x, p.z)
-    const onTop = p.roof && roof && Math.abs(roof.height(p.x, p.z) - p.y) < 0.25
+    const onTop = p.roof && roof && Math.abs(roof.height(p.x, p.z, false, p.y + 0.25) - p.y) < 0.25
     const stair = hasStairs && !onTop && inStairs(p.x, p.z)
     const step = stair ? stairFromHeight(p.x, p.z, p.y) : 0
     const height = (x, z) => {
-      if (onTop) return roof.height(x, z)
+      if (onTop) return roof.height(x, z, false, p.y + 1.18)
       if (stair) return stairFloor(x, z, step)
       return sunFloor(x, z, sunUpper(x, z, upper)) ?? supportSurface(x, z)
     }
@@ -589,7 +589,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             break
           }
         }
-        if (clear && spot(x, z)) return { x, z, upper, roof: !!onTop, ...(stair && { stairStep: stairStep(x, z, step) }) }
+        if (clear && spot(x, z)) return { x, z, upper, roof: !!onTop, ...(onTop && { y: height(x, z) }), ...(stair && { stairStep: stairStep(x, z, step) }) }
       }
     }
     if (stair) return { x: p.x, z: p.z, stairStep: step }
@@ -603,8 +603,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
     return start(p.x, p.z, 110, upper, true)
   }
-  function standOnRoof() {
-    const y = roof?.height(s.x, s.z)
+  // On the roof at this height, or else on the highest one.
+  function standOnRoof(at) {
+    const y = roof?.height(s.x, s.z, false, Number.isFinite(at) ? at + 0.1 : Infinity)
     if (Number.isFinite(y)) roofY = y
   }
 
