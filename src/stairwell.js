@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { batch } from './shopBatch.js'
 import { stairPaint } from './stairPaint.js'
+import { lampOn } from './flatLamps.js'
 import { apartment, flatPatterns } from './apartment.js'
 import { flatStep, flatDepth, flatEntry, yardWindows, cactusWindow } from './flatPlan.js'
 import {
@@ -693,8 +694,23 @@ export function stairwell(scene, surface, preparePatterns = false) {
   blinds.finish()
   const dusk = far.children[0].material
   dusk.userData.cabin = true
-  const tint = distant.children[0].material
-  tint.userData.cabin = true
+  const panes = distant.children[0]
+  panes.material.userData.cabin = true
+  // From farther off a window tells only whether the light behind it is on. The balcony is lit
+  // through a door, so it stays dimmer. These are the numbers of the boxes above.
+  const glows = [['kitchen', [0, 1]], ['computer', [2, 3]], ['cactus', [4, 5, 6]], ['living', [7]], ['nyusha', [8]]]
+  const own = Array.from({ length: panes.count }, (_, i) => panes.getColorAt(i, new T.Color()) ?? new T.Color(0xffffff)), shade = new T.Color()
+  let shown
+  function lightPanes(state) {
+    const lit = glows.map(([name]) => lampOn(state, name)), key = [state.timeOfDay, ...lit].join()
+    if (key === shown) return
+    shown = key
+    const dark = { night: 0x222b3a, evening: 0x5d6570 }[state.timeOfDay] ?? 0x809399
+    glows.forEach(([name, boxes], i) => {
+      for (const n of boxes) panes.setColorAt(n, shade.setHex(lit[i] ? name === 'nyusha' ? 0xb98f62 : 0xffd09a : dark).multiply(own[n]))
+    })
+    panes.instanceColor.needsUpdate = true
+  }
   let updateFlat
   function furnish() {
     if (updateFlat) return flat
@@ -703,7 +719,7 @@ export function stairwell(scene, surface, preparePatterns = false) {
     for (const season of [3, 1]) updateFlat({ season })
     return flat
   }
-  function update(eye, state, time) {
+  function update(eye, state, time, ray) {
     lamp.value = state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? 0.27 : 0
     door.rotation.y = stairDoor.rotation(state)
     const dist = eye.distanceToSquared(root.position)
@@ -713,10 +729,10 @@ export function stairwell(scene, surface, preparePatterns = false) {
     leaf.rotation.y = apartmentDoor.rotation(state)
     flat.visible = dist < 48 ** 2
     distant.visible = !flat.visible
-    if (distant.visible) tint.color.setHex(state.timeOfDay === 'night' || state.timeOfDay === 'evening' ? 0xffd09a : 0x809399)
+    if (distant.visible) lightPanes(state)
     if (flat.visible) {
       furnish()
-      updateFlat(state, time)
+      updateFlat(state, time, ray)
     }
   }
   return Object.assign(update, { furnish })

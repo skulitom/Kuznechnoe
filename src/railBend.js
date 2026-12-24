@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { paving } from './paving.js'
 import { shelter } from './townEntrance.js'
-import { bendRoad, renewed } from './bendRoad.js'
+import { bendRoad } from './bendRoad.js'
 import { bendSpot, ditch, inDitch, shoulderEdge } from './bendRoadPlan.js'
 import { grove } from './oldTrees.js'
 import {
@@ -19,6 +19,7 @@ import {
   bendLamp,
   bendTrees,
   onBendPaving,
+  renewed,
 } from './railBendPlan.js'
 
 // Keep the original sections beyond the station stops. The crossing

@@ -242,7 +242,7 @@ function cabinet(kit) {
   box(X + 0.2, 1.976, d, 0.05, 0.046, r - l - 0.06, 0xf3efe5)
   for (const u of [l + 0.03, r - 0.03]) cylinder(X + 0.185, 1.976, u, 0.04, 0.046, 0xf3efe5)
   cylinder(X + 0.13, 1.951, d + 0.03, 0.035, 0.006, 0x3b3532)
-  cylinder(X + 0.13, 1.9475, d + 0.03, 0.024, 0.004, new T.Color(0xfff3cf).multiplyScalar(2.2))
+  lathe(X + 0.13, 1.9455, d + 0.03, [[0.024, 0.004], [0.024, 0], [0, 0]], new T.Color(0xfff3cf).multiplyScalar(2.2), { key: 'bulb' })
   box(X + 0.075, 1.922, split - 0.06, 0.13, 0.06, 0.1, 0xf0ebdf)
   box(X + 0.142, 1.924, split - 0.06, 0.006, 0.048, 0.085, white)
   for (const s of [-1, 1]) cylinder(X + 0.146, 1.924, split - 0.06 + s * 0.012, 0.004, 0.003, iron, 0, half)
@@ -355,8 +355,8 @@ function mirror(root, map, light) {
         vec3 way = normalize(vFlat - vEye);
         way.x = abs(way.x);
         // A little silver, and the glow of the lamp above.
-        outgoingLight = behind(vFlat, way) * vec3(.9,.83,.74) + vec3(.02,.024,.024);
-        outgoingLight *= 1. + .5 * exp(-9. * (${n(high)} - vFlat.y));
+        outgoingLight = behind(vFlat, way) * vec3(.9,.83,.74) * min(lit, 1.15) + vec3(.02,.024,.024) * field.a;
+        outgoingLight *= 1. + .5 * field.a * exp(-9. * (${n(high)} - vFlat.y));
         #include <opaque_fragment>
       `)
   }

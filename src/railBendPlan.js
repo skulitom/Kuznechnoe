@@ -1,5 +1,5 @@
 import { site } from './allotmentPlan.js'
-import { inDitch, inPathMouth, onShoulder } from './bendRoadPlan.js'
+import { bendPosition, inDitch, inPathMouth, onShoulder } from './bendRoadPlan.js'
 
 // Novostroyek on the station approach. OSM nodes 257421029, 6102486969
 // and 6102486968 locate the two platforms and the marked crossing.
@@ -99,11 +99,22 @@ export function bendLift(x, z) {
 // Include the recessed bus lane, plus room for overhanging branches.
 export function onBendPaving(x, z, margin) {
   if (x < 694 - margin || x > 865 + margin || z < 719 - margin || z > 776 + margin) return false
-  return onShoulder(x, z, margin) || inPathMouth(x, z) || inDitch(x, z) || sidewalks.some(({ a, b, side, depth }) => {
-    if (x < Math.min(a[0], a[2]) - margin || x > Math.max(b[0], b[2]) + margin) return false
-    const at = (k) => a[k + 1] + ((x - a[k]) * (b[k + 1] - a[k + 1])) / (b[k] - a[k])
-    return (z - at(0)) * side >= -depth - margin && (z - at(2)) * side <= margin
-  })
+  return onShoulder(x, z, margin) || inPathMouth(x, z) || inDitch(x, z) || sidewalks.some((walk) => onWalk(walk, x, z, margin))
+}
+function onWalk({ a, b, side, depth }, x, z, margin) {
+  if (x < Math.min(a[0], a[2]) - margin || x > Math.max(b[0], b[2]) + margin) return false
+  const at = (k) => a[k + 1] + ((x - a[k]) * (b[k + 1] - a[k + 1])) / (b[k] - a[k])
+  return (z - at(0)) * side >= -depth - margin && (z - at(2)) * side <= margin
+}
+// The pavements past the crossing were laid anew in packed red grit.
+export const renewed = ({ a }) => a[0] > 759
+const newWalks = sidewalks.filter(renewed)
+
+// What lies loose at the bend, beside the asphalt.
+export function bendGround(x, z) {
+  if (x < 759 || x > 865 || z < 719 || z > 776) return
+  if (inPathMouth(x, z) || inDitch(x, z)) return 'earth'
+  if (onShoulder(x, z) && bendPosition(x, z)[1] > 4.9 || newWalks.some((walk) => onWalk(walk, x, z, 0))) return 'gravel'
 }
 
 // Trees near enough to the bend to have their own limbs: foot, height, radius, form (see oldTrees.js).

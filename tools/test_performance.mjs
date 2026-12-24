@@ -1340,7 +1340,8 @@ test('the flat keeps its own lighting when a shop has already loaded', () => {
   const update = apartment(flat, () => new T.Texture())
   update({ season: 0, timeOfDay: 'daytime' })
   update({ season: 3, timeOfDay: 'night' })
-  const shaders = []
+  const shaders = [], middle = ({ image }) => image.data[4 * (image.width * 20 + 14) + 2]
+  let night
   flat.traverse(({ material }) => {
     if (!material) return
     assert.notEqual(material.customProgramCacheKey(), shopKey)
@@ -1349,12 +1350,13 @@ test('the flat keeps its own lighting when a shop has already loaded', () => {
     assert.match(shader.fragmentShader, /varying vec3 vFlat/)
     assert.match(shader.fragmentShader, /if \(toScreen\)/)
     assert.equal(shader.uniforms.flashlight, climate.flashlight)
-    assert.equal(shader.uniforms.flatDay.value, 0)
+    night = middle(shader.uniforms.flatLight.value)
+    assert.equal(shader.uniforms.flatLight, shaders[0]?.uniforms.flatLight ?? shader.uniforms.flatLight, 'one map for all')
     shaders.push(shader)
   })
   assert.ok(shaders.length)
   update({ season: 0, timeOfDay: 'daytime' })
-  for (const shader of shaders) assert.equal(shader.uniforms.flatDay.value, 1)
+  assert.notEqual(middle(shaders[0].uniforms.flatLight.value), night)
 })
 
 test('the mist joins the programs only when a night with mist comes', () => {

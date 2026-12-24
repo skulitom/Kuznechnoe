@@ -27,6 +27,7 @@ export function doorWatch() {
     for (const { kind, open, at } of leaves) now.set(at, { kind, open: !!state[open], at: state[at] || 0 })
     for (const name in state.windows)
       now.set('window ' + name, { kind: 'window', open: state.windows[name].open, at: state.windows[name].swing })
+    for (const name in state.lamps) now.set('lamp ' + name, { kind: 'switch', open: state.lamps[name], at: +state.lamps[name] })
     const events = []
     if (last) for (const [key, { kind, open, at }] of now) {
       const before = last.get(key) ?? { open: false, at: 0 }
@@ -141,6 +142,12 @@ const recipes = {
     pane(w, r, 0.006, 0.34)
     latch(w, r, 0.25, 0.3)
   } },
+  // A wide plastic key tips over its spring and knocks on the plate.
+  switch: { gain: 0.045, seconds: 0.16, open: (w, r) => key(w, r, 1), close: (w, r) => key(w, r, 0.5), shut: (w, r) => key(w, r, 0.86) },
+}
+function key(w, r, tone) {
+  impact(w, rate, r, { at: 0.003, level: 0.35, balance: click, decay: 95 })
+  impact(w, rate, r, { at: 0.016 + 0.004 * r(), level: 0.9 * tone, balance: [-26, -17, -9, -6, -6, -8, -11, -17], decay: 70 })
 }
 
 function slide(w, r, pitch) {

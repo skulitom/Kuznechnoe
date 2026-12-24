@@ -3,6 +3,7 @@
 // `pitch` its voice, where a small cat is high and a big tom low.
 import { raining } from './conditions.js'
 import { treats } from './cookPlan.js'
+import { rodId } from './fishPlan.js'
 
 export const natures = Object.fromEntries([
   // Ryzhik meets everybody at the shop door and walks along for a while.
@@ -31,8 +32,8 @@ export const natures = Object.fromEntries([
 ].map(([name, bold, chatty, lazy, pitch]) => [name, { bold, chatty, lazy, pitch }]))
 
 // What a cat does while it stays in one place. The numbers go to friends.
-export const acts = ['sit', 'wash', 'lie', 'doze', 'stretch', 'dash']
-export const [sit, wash, lie, doze, stretch, dash] = acts.keys()
+export const acts = ['sit', 'wash', 'lie', 'doze', 'stretch', 'dash', 'stalk']
+export const [sit, wash, lie, doze, stretch, dash, stalk] = acts.keys()
 export const stretching = 1.9
 
 const between = (random, low, high) => low + (high - low) * random()
@@ -55,6 +56,8 @@ export function pastime({ lazy }, s, random, soft = comfort(s)) {
 
 // What a person carries that a cat can smell.
 export const offered = p => p.food && treats.has(p.food) && (p.foodLeft ?? p.left) > 0
+// Somebody with a rod may have a fish before long.
+export const angling = p => p.food === rodId
 
 // Walking pace is 3.8 m/s and running is 8. Someone who stands still long
 // enough, crouches or holds out food can be visited. The reach is in metres.
@@ -71,5 +74,11 @@ export function welcome({ bold }, { still, crouch, food }) {
 // Seconds of company, and how long it then keeps to itself.
 export const interest = ({ bold }, random) => 13 + 24 * bold + 9 * random()
 export const solitude = ({ bold }, random) => (55 + 60 * random()) * (1.35 - bold)
+// Birds on the ground. How likely a cat is to try its luck, for every second
+// that it can see one: a lively one often, a lazy one hardly ever.
+export const sees = 12
+export const keen = ({ lazy }) => .55 * (1 - lazy) ** 1.5
+// It creeps up in short bouts and freezes in between, and springs from here.
+export const springs = 1.9
 // Running straight at a cat sends it off. A bold one only moves over late.
 export const fright = ({ bold }) => 2.6 + 4.2 * (1 - bold)

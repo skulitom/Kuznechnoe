@@ -20,6 +20,8 @@ import { woodSurface } from './lakeWoods.js'
 import { covers, patch } from './patches.js'
 import { span, reach, crossings } from './creekPlan.js'
 import { crossing, trackPosition } from './levelCrossing.js'
+import { bendGround } from './railBendPlan.js'
+import { onPowerDrive } from './substationPlan.js'
 
 // The same half width as the ballast drawn under the rails.
 const ballast = 2.23
@@ -100,7 +102,13 @@ export function footing(data) {
     if (planks(x, z)) return 'wood'
     const front = shopFront(x, z)
     if (front) return front
-    if (x > 747 && x < 886 && z > 1046 && z < 1218 && stationSurface(...railLocal(x, z)) > 0.1) return 'asphalt'
+    if (x > 747 && x < 886 && z > 1046 && z < 1218) {
+      const [u, w] = railLocal(x, z)
+      // Before the platform begins there is only packed earth with stones in it, and a kerb.
+      if (stationSurface(u, w) > 0.1) return u >= 4.33 || u < -23 || w < -2.55 || w >= 1.5 ? 'asphalt' : w < 1.3 ? 'gravel' : 'concrete'
+    }
+    const bend = bendGround(x, z)
+    if (bend) return bend
     const wood = woodSurface(x, z)
     if (wood) return wood
     const road = roads.underfoot(x, z)
@@ -111,7 +119,7 @@ export function footing(data) {
     if (block || road?.stairs) return layer(x, z, [4, 5]) ? 'stone' : 'concrete'
     if (road && !road.dirt) return 'asphalt'
     if (road) return road.width < 2 ? 'earth' : 'gravel'
-    if (onYardDrive(x, z)) return 'gravel'
+    if (onYardDrive(x, z) || onPowerDrive(x, z)) return 'gravel'
     if (layer(x, z, [11]) || sandTrack(x, z) < 1.4) return 'sand'
     const loose = looseGround(x, z)
     if (loose) return loose

@@ -24,7 +24,7 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 | | What | Status | Proof |
 | --- | --- | --- | --- |
 | 1 | Doors and windows match for all friends, late joiners too | done | Four walkers, a phone and a late joiner among them, had the same doors and window |
-| 2 | Cats are in the same place for everyone, and friends see you pet one | done | Within 0.5 m on four screens, 11 m before. A friend kneels with a hand on the cat. The host decides whom a cat visits and when it meows, so everybody sees and hears the same. A friend whose page is older than the host's walks with their own cats until they reload |
+| 2 | Cats are in the same place for everyone, and friends see you pet one | done | Within 0.5 m on four screens, 11 m before. A friend kneels with a hand on the cat. The host decides whom a cat visits, when it meows and when it creeps up on a bird, so everybody sees and hears the same. The birds themselves are each player's own, so the sparrow in front of the cat may be elsewhere for a friend. A friend whose page is older than the host's walks with their own cats until they reload |
 | 3 | Things on the ground survive a host refresh | done | Three things, an open door and a burning fire were the same after the host reloaded, for a late joiner too |
 | 4 | Finished food and drink leave what they really would | done | The empty bottle stays in the hand, on friends’ screens too, and is in the bag after a refresh |
 | 5 | The town's bins work, by hand or with a good throw | done | 18 bins, three of them new. A phone and a late joiner put bottles in, and all four saw them go |

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { paving } from './paving.js'
+import { looseGround } from './grit.js'
 import { yardDrive, yardSpur, tanks, stands, portals, cabinets, powerClearing, powerPoint } from './substationPlan.js'
 
 // A single terrain-following surface keeps the overlapping wheel marks,
@@ -86,14 +87,21 @@ function lawn({ scene, H, Batch, assets, season, surface }, boundary) {
         vec2 p = vMapUv * vec2(${w}.,${d}.);
         float leaf = texture2D(grass,p*.22).g;
         float grit = texture2D(gravel,p*.16).r;
-        vec3 paint = texture2D(map,vMapUv+.00082*(vec2(leaf,grit)-.3)).rgb;
-        float herb = smoothstep(.003,.057,paint.g-paint.r);
+        vec3 paint = texture2D(map,vMapUv+.0015*(vec2(leaf,grit)-.3)).rgb;
         float clumps = texture2D(grass,p*.036).g;
-        float grain = clamp(.39 + mix(grit,leaf,herb) * 1.33 + .56*clumps,.57,1.59);
+        // Grass creeps into the gravel in tufts. The slabs of the paths are greyer than the drive.
+        float herb = smoothstep(.003,.057,paint.g-paint.r+.16*(leaf-.32)+.1*(clumps-.32));
+        float slab = smoothstep(.69,.75,paint.b/max(paint.r,.01))*(1.-herb);
+        float tone = dot(paint,vec3(.3,.55,.15));
+        float grain = clamp(.39 + mix(mix(.33,grit,.45),leaf,herb) * 1.33 + .56*clumps,.57,1.59);
         paint *= mix(vec3(1.),vec3(1.27,.78,.57),season.y*herb);
         float snow = season.z * mix(.56,.98,herb);
         diffuseColor.rgb *= mix(paint,vec3(.81,.86,.93),snow)*grain;
+        // The wheels run where the drive is palest.
+        stony = (1.-herb)*(1.-slab)*mix(.58,.24,smoothstep(.27,.36,tone))*(1.-.85*season.z);
+        sandy = (1.-herb)*(1.-slab)*(.25+.25*season.z);
       `)
+    looseGround(shader, assets)
   }
 }
 

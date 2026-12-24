@@ -1,6 +1,6 @@
 // The birds around the walker: they feed, swim, watch out and fly up when somebody comes too
 // close. Whoever stands still with bread in the hand soon has company.
-import { beggars, birds, block, crew, crumbs, groundFlock, inWedge, isAbout, wedge } from './birdPlan.js'
+import { beggars, birds, block, catches, crew, crumbs, groundFlock, inWedge, isAbout, wedge } from './birdPlan.js'
 
 const { PI, atan2, cos, exp, floor, hypot, max, min, sin } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -12,7 +12,7 @@ const rest = 75
 
 // `where` names the ground, `water` the level of open water, `crown` finds a tree to
 // hide in and `clear` whether the way there is free of houses.
-export function flocks({ ponds = [], soaring = [], roofs = [], cranes, where, water, ground, crown = () => null, clear = () => true, reduced = false, random = Math.random }) {
+export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cranes, where, water, ground, crown = () => null, clear = () => true, reduced = false, random = Math.random }) {
   const live = new Map(), gone = new Map(), last = new Map(), place = (x, z, kind) => open(x, z) && where(x, z, kind)
   let list = [], time = 0, close = false, setting, asked, scraps = [], shed = 0, calls = [], company = 0, mirrored = false, over, open = () => true
   const between = (a, b) => a + (b - a) * random()
@@ -60,6 +60,11 @@ export function flocks({ ponds = [], soaring = [], roofs = [], cranes, where, wa
       if (live.has(id) || time < (gone.get(id) ?? 0)) continue
       const plan = groundFlock(a, b, s, place)
       if (plan) plans.push([plan, sight.ground, 42])
+    }
+    for (const p of beside) {
+      if (live.has(p.id) || hypot(p.x - s.x, p.z - s.z) > sight.ground) continue
+      const kind = p.kinds.find(k => isAbout(k, s)), spot = kind && p.sides.find(([x, z]) => place(x, z, kind))
+      if (spot) plans.push([{ ...p, kind, x: spot[0], z: spot[1] }, sight.ground, 42])
     }
     for (const p of ponds) if (isAbout(p.swans ? 'swan' : 'duck', s)) plans.push([p, sight.water, 60])
     for (const p of soaring) if (isAbout('gull', s)) plans.push([{ ...p, kind: 'gull', air: true }, sight.air, 0])
@@ -347,7 +352,8 @@ export function flocks({ ponds = [], soaring = [], roofs = [], cranes, where, wa
     }
   }
 
-  function step(s, dt, others = [], clock = time) {
+  // `cats` are those about: where each one is, its `pace`, and whether it creeps up `low`.
+  function step(s, dt, others = [], clock = time, cats = []) {
     calls = []
     close = mirrored = false
     if (s.mode !== 'walk' || s.target) return false
@@ -381,13 +387,14 @@ export function flocks({ ponds = [], soaring = [], roofs = [], cranes, where, wa
         live.delete(id)
         continue
       }
+      const prowling = f.air || f.level !== undefined ? [] : cats.filter(c => hypot(c.x - f.x, c.z - f.z) < 20)
       if (!f.air && !f.fled) for (const b of f.members) {
         const { shy, pace } = birds[b.kind], flies = pace && !f.members.some(m => m.kind === 'duckling')
         if (!flies || b.mode === 'fly') continue
         const scare = people.find(p => {
           const d = hypot(p.x - b.x, p.z - b.z), offer = p.offer && beggars.has(b.kind) && p.pace < 2
           return d < (offer ? .7 : b.mode === 'swim' ? p.pace > 5 ? shy * .8 : 1.1 : shy * (p.pace > 5 ? 2.6 : p.pace > .35 ? 1 : .6) * (p.crouch > .3 ? .6 : 1))
-        })
+        }) ?? prowling.find(c => hypot(c.x - b.x, c.z - b.z) < (c.low ? 1 : c.pace > 1.6 ? 3.6 : c.pace > .2 ? 2 : .8) * (catches.has(b.kind) ? 1 : .6))
         if (scare) {
           flee(f, scare)
           break
@@ -446,6 +453,15 @@ export function flocks({ ponds = [], soaring = [], roofs = [], cranes, where, wa
     get close() { return close },
     get mirrored() { return mirrored },
     get company() { return company },
+    // The nearest one on the ground that a cat might creep up on.
+    prey(x, z, reach) {
+      let best = null
+      for (const b of list) {
+        const d = catches.has(b.kind) && b.mode === 'stand' && b.alarm === undefined ? hypot(b.x - x, b.z - z) : reach
+        if (d < reach) [best, reach] = [b, d]
+      }
+      return best
+    },
     // Somewhere for the far calls to come from.
     heard(kind) {
       const all = list.filter(b => b.kind === kind || kind === 'duck' && b.kind === 'drake')

@@ -29,6 +29,8 @@ export const gritCode = `
   uniform mediump sampler2DArray grits;
   // Ballast is coarser than the gravel of the lanes, so its square is larger and stoneSize smaller.
   float stony=0., sandy=0., stoneSize=1.;
+  // 1 where a roof keeps the rain off.
+  float sheltered=0.;
   vec3 lean=vec3(0.);
   // Sand for the wide view, in the tones of the beach. One unit of uv is a square of sand.
   vec3 sandTone(vec2 uv) {
@@ -108,10 +110,10 @@ export function looseGround(shader, assets, winter = 'season.z') {
       courtXY=(position.xz-vec2(1184.7,60.9))*mat2(.93356,.35843,-.35843,.93356);`)
     shader.fragmentShader = place + '\n' + shader.fragmentShader
   }
-  shader.fragmentShader = gritCode + shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+  shader.fragmentShader = `#define LYING_SNOW (${winter})\n` + gritCode + shader.fragmentShader.replace('#include <normal_fragment_maps>', `
     #include <normal_fragment_maps>
     if(stony+sandy>.02 && vViewPosition.z<36.) {
-      diffuseColor.rgb=looseGround(diffuseColor.rgb,courtXY,length(vViewPosition),${winter});
+      diffuseColor.rgb=looseGround(diffuseColor.rgb,courtXY,length(vViewPosition),LYING_SNOW);
       normal=normalize(normal-lean);
     }`)
 }

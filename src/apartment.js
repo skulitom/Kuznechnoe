@@ -14,7 +14,8 @@ import { tiles, wetPatterns } from './flatTiles.js'
 import { tvCabinet } from './tvCabinet.js'
 import { flatWindows, pane, rearWindow } from './flatWindows.js'
 import { teaThings } from './teaView.js'
-import { whiteNight } from './summerNight.js'
+import { flatLight, flatLightGLSL } from './flatLight.js'
+import { lamps } from './flatLamps.js'
 
 const enamel = 0xfff7df, brass = 0xd69a45, iron = 0x393334, skirting = 0xb27c4c, dark = 0x583126,
   birch = 0xc18851, plaster = 0xefe1bb, steel = 0xa5adae
@@ -35,13 +36,14 @@ const hues = Object.fromEntries(Object.entries({ 1: ['hall'], 2: ['nyusha'], 3: 
 const floors = { hall: 0x8d8171, foyer: 0x8d8171, passage: 0x8d8171, toilet: 0xf8f4ec, living: 0xb89f8a, cactus: 0xb8a07e,
   nyusha: 0xab9079, kitchen: 0xa06a45 }
 
-// Keep the warm ceiling lights local to the apartment. Vary skylight at the
-// windows and give the jambs, ceilings and furniture a soft contact shadow.
+// Light comes from the lamps that are on, from the windows and, on a clear day, from the sun
+// itself. Jambs, ceilings and furniture get a soft contact shadow. `bulb` is 1 for
+// what shines while the lamp of its room is on, and 2 for what always does.
 
-function lighting(material, lights) {
+function lighting(material, lights, bulb = 0) {
   material.userData.cabin = true
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, lights)
+    Object.assign(shader.uniforms, lights, { flatBulb: { value: bulb } })
     shader.vertexShader = 'varying vec3 vFlat;\n' + shader.vertexShader.replace('#include <project_vertex>', `
       #ifdef USE_INSTANCING
         vFlat = (instanceMatrix * vec4(transformed,1.)).xyz;
@@ -50,7 +52,7 @@ function lighting(material, lights) {
       #endif
       #include <project_vertex>
     `)
-    shader.fragmentShader = 'varying vec3 vFlat; uniform float flatDay; uniform sampler2D shadeMap;\n' +
+    shader.fragmentShader = 'varying vec3 vFlat; uniform sampler2D shadeMap;\n' + flatLightGLSL.head +
       shader.fragmentShader.replace('#include <opaque_fragment>', `
         vec3 p=vec3(vFlat.xy,-vFlat.z);
         float divider = p.z < -.62 ? 3.245 : ${rooms.foyer[2]};
@@ -105,20 +107,9 @@ function lighting(material, lights) {
           }
         }
         #endif
-        float reach=leftSide ? max(-p.z-2.9,p.z-4.3) : max(-p.z-1.75,p.z-4.4);
-        if(!leftSide && p.z>1. && p.z<4.)
-          reach=max(reach,p.x-3.45-.72*abs(p.z-${cactusWindow.d}));
-        float sky=smoothstep(0.,3.1,reach)*flatDay;
-        float glow=.92+.1*cos(2.02*(p.x-1.6))+.05*cos(2.8*p.z);
-        // Yellow bulbs in the kitchen, bathroom and toilet, plainer light in
-        // the hall and the rooms along it.
-        float plain=max(smoothstep(-.655,-.585,p.z),.6*smoothstep(3.21,3.28,p.x));
-        vec3 warm=mix(vec3(1.11,.96,.83),vec3(1.1,1.035,.96),plain)*glow;
-        // Fade inside the partition. A hard cutoff at the plaster face
-        // alternates between both lighting levels as the camera moves.
-        float balcony=p.z-${rooms.balcony[1]};
-        if(!leftSide) warm*=mix(1.,.34,smoothstep(-.035,.035,balcony));
-        outgoingLight *= shade*(warm+sky*vec3(.38,.48,.62));
+        ${flatLightGLSL.body}
+        if(flatBulb<.5) outgoingLight*=shade*lit;
+        else if(flatBulb<1.5) outgoingLight*=mix(.5*lit,vec3(1.),field.a);
         #include <opaque_fragment>
       `)
   }
@@ -137,8 +128,11 @@ function fittings(root, { map, textile, weave, glaze }, lights, detail) {
   const fabric = new T.MeshBasicMaterial({ map: textile, vertexColors: true, side: T.DoubleSide })
   const woven = new T.MeshBasicMaterial({ map: weave, vertexColors: true, side: T.DoubleSide, alphaTest: 0.5 })
   const tiled = new T.MeshBasicMaterial({ map: glaze, vertexColors: true, side: T.DoubleSide, alphaTest: 0.5 })
-  const ink = key => weaves[key] ? woven : prints[key] ? fabric : tiles[key] ? tiled : paint
+  // Glass that shines by itself. The first follows the lamp of its room.
+  const shining = [1, 2].map(() => new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }))
+  const ink = key => key === 'bulb' ? shining[0] : key === 'spark' ? shining[1] : weaves[key] ? woven : prints[key] ? fabric : tiles[key] ? tiled : paint
   const uv = key => {
+    if (key === 'bulb' || key === 'spark') return [0, 0, 1, 1]
     if (weaves[key]) return weaves[key]
     if (prints[key]) return prints[key]
     if (tiles[key]) return tiles[key]
@@ -164,7 +158,7 @@ function fittings(root, { map, textile, weave, glaze }, lights, detail) {
   function finish() {
     b.finish()
     fine.finish()
-    for (const mesh of fixtures.children) lighting(mesh.material, lights)
+    for (const mesh of fixtures.children) lighting(mesh.material, lights, shining.indexOf(mesh.material) + 1)
     root.add(fixtures)
   }
   const print = key => [ink(key), uv(key)]
@@ -244,7 +238,7 @@ function shell(kit) {
       cylinder(u, H - drop / 2, d, 0.022, drop, brass)
       kit.lathe(u, H - drop, d, [[0, 0.02], [0.158, 0.02], [0.166, 0.012], [0.164, -0.012], [0.15, -0.014]], 0xc99457, { segments: 28 })
       // A frosted bowl, bright right to its lowest point.
-      kit.lathe(u, H - drop - 0.012, d, [[0.153, 0], [0.147, -0.03], [0.122, -0.06], [0.078, -0.082], [0.03, -0.091], [0, -0.092]], glow, { segments: 28 })
+      kit.lathe(u, H - drop - 0.012, d, [[0.153, 0], [0.147, -0.03], [0.122, -0.06], [0.078, -0.082], [0.03, -0.091], [0, -0.092]], glow, { segments: 28, key: 'bulb' })
     }
   }
   for (const { vertical, at, a: start, b, hinge } of [...walls, ...openings]) {
@@ -429,6 +423,17 @@ function shell(kit) {
   }
 }
 
+// No photograph shows the switches of these four rooms. They follow the others: a square
+// plate with one wide key, beside the handle of the door.
+function switches({ box }) {
+  for (const name of ['nyusha', 'computer', 'passage', 'kitchen']) {
+    const [x, y, d, nx, nd] = lamps[name].key
+    const plate = (out, w, h, t, c) => box(x - nx * out, y, d - nd * out, nx ? t : w, h, nx ? w : t, c)
+    plate(0.012, 0.082, 0.082, 0.02, 0xf4f1e8)
+    plate(0.002, 0.05, 0.05, 0.012, 0xfffdf6)
+  }
+}
+
 function plant({ lathe, board, oval, rod, twig }, x, y, d, size, cactus = false) {
   const r = size * (cactus ? 0.17 : 0.13)
   const soil = y + r * 1.55
@@ -537,7 +542,7 @@ function winter(kit) {
     const t = i / 44, angle = t * 31, [y, size] = tier(0.96 - 0.94 * t), X = x + size * sin(angle), Y = y - 0.02 - 0.16 * size, D = d + size * cos(angle)
     if (!free(X, Y, D, 0.02)) continue
     rod(X, Y, D, 0, 0.03, 0, 0.005, 0xf4f1e6)
-    oval(X, Y - 0.01, D, 0.01, 0.018, 0.01, glow([0xfff0c4, 0xfff0c4, 0xffd27a][i % 3]))
+    lathe(X, Y - 0.01, D, [[0, 0.018], [0.0087, 0.009], [0.01, 0], [0.0087, -0.009], [0, -0.018]], glow([0xfff0c4, 0xfff0c4, 0xffd27a][i % 3]), { segments: 8, key: 'spark' })
   }
   // Under the star hangs a gilt clock.
   const [cx, cd] = at(0.2, 0)
@@ -644,12 +649,13 @@ export const flatPatterns = surface => ({
 })
 
 export function apartment(root, surface, patterns = flatPatterns(surface)) {
-  const lights = { flatDay: { value: 1 }, shadeMap: { value: floorShade(surface) } }
+  const light = flatLight(), lights = { ...light.uniforms, shadeMap: { value: floorShade(surface) } }
   lights.shadeMap.value.wrapS = lights.shadeMap.value.wrapT = T.RepeatWrapping
   const maps = { map: flatPaint(surface), ...patterns }
   const kit = fittings(root, maps, lights, { sides: 12, ball: [10, 7] })
   Object.assign(kit, { weave: maps.weave, wet: maps.glaze, light: material => lighting(material, lights), chair })
   shell(kit)
+  switches(kit)
   kitchen(kit)
   lounge(kit)
   study(kit, { books, armchair })
@@ -662,7 +668,7 @@ export function apartment(root, surface, patterns = flatPatterns(surface)) {
   const showTea = teaThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
   const tree = new T.Group(), ficus = new T.Group()
   root.add(tree, ficus)
-  function update(state, time = 0) {
+  function update(state, time = 0, ray) {
     tree.visible = state.season === 3
     ficus.visible = !tree.visible
     const corner = tree.visible ? tree : ficus
@@ -674,7 +680,7 @@ export function apartment(root, surface, patterns = flatPatterns(surface)) {
     }
     showWindows(state)
     if (state.tea) showTea(state.tea, time)
-    lights.flatDay.value = whiteNight(state) ? 0.2 : { night: 0, evening: 0.36, morning: 0.67 }[state.timeOfDay] ?? 1
+    light.update(state, ray)
   }
   return update
 }

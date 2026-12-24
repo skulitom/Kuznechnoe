@@ -68,6 +68,15 @@ function doorCoords(x, z) {
   if (Math.abs(dx) > 5 || Math.abs(dz) > 5) return
   return [dx * c + dz * sn, dz * c - dx * sn]
 }
+// The two gravel tracks inside the fence.
+export function onPowerDrive(x, z) {
+  if (x < 375 || x > 500 || z < -116 || z > -34) return false
+  return [[yardDrive, 1.95], [yardSpur, 1.6]].some(([line, half]) => line.some(([a, b], i) => {
+    if (!i) return false
+    const [c, d] = line[i - 1], u = a - c, v = b - d, t = Math.max(0, Math.min(1, ((x - c) * u + (z - d) * v) / (u * u + v * v)))
+    return Math.hypot(x - c - t * u, z - d - t * v) < half
+  }))
+}
 export function onPowerApron(x, z, margin = 0) {
   const p = doorCoords(x, z)
   return !!p && Math.abs(p[0]) < 1.32 + margin && p[1] < 3.55 + margin && p[1] > -1.8 - margin
