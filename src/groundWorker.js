@@ -35,7 +35,7 @@ onmessage = ({ data: [data, heights] }) => {
   postMessage(['cliffs', drawn], [drawn, ...drawn.batches].flatMap(buffersIn))
   const stones = outcropStones(data.outcrops, H, roads, waterline(data.lakes, streams))
   postMessage(['stones', stones], [stones.buffer])
-  const tiles = groundTiles(heights, streams, data.infill), dim = Math.sqrt(heights.length)
+  const tiles = groundTiles(heights, streams, data.infill, true), dim = Math.sqrt(heights.length)
   // The tiles themselves go over to the page, so note for the last part where their corners are.
   const beside = tiles.map(({ position }, tile) => besideGrid(position, tile, dim))
   postMessage(['tiles', tiles], buffersOf(tiles))

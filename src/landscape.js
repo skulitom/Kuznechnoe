@@ -66,6 +66,7 @@ import { railLocal } from './stationPlan.js'
 import * as T from 'three'
 import { plantGlade } from './glades.js'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
+import { gridFaces, inStrips, remember } from './stretches.js'
 import { hash, treeIndex } from './fallenSticks.js'
 import { drawnKind, grownAmongOthers, isLeafy, treeHeight, treeKind } from './treeKinds.js'
 import { besideGrid, groves } from './groveGround.js'
@@ -82,34 +83,33 @@ export { sampler } from './paving.js'
 function terrainIndex(n, stride) {
   const indices = [],
     row = n + 1
-  for (let z = 0; z < n; z += stride)
-    for (let x = 0; x < n; x += stride) {
-      const a = z * row + x,
-        b = a + stride,
-        c = a + stride * row,
-        d = c + stride
-      if (stride === 1 || (x > 0 && x + stride < n && z > 0 && z + stride < n)) {
-        indices.push(a, c, b, b, c, d)
-      } else {
-        const center = (a + d) / 2
-        for (const [u, v, step, split] of [
-          [a, c, row, x === 0],
-          [c, d, 1, z + stride === n],
-          [d, b, -row, x + stride === n],
-          [b, a, -1, z === 0],
-        ]) {
-          if (split) for (let j = u; j !== v; j += step) indices.push(j, j + step, center)
-          else indices.push(u, v, center)
-        }
+  for (const [x, z] of inStrips(n, stride)) {
+    const a = z * row + x,
+      b = a + stride,
+      c = a + stride * row,
+      d = c + stride
+    if (x > 0 && x + stride < n && z > 0 && z + stride < n) {
+      indices.push(a, c, b, b, c, d)
+    } else {
+      const center = (a + d) / 2
+      for (const [u, v, step, split] of [
+        [a, c, row, x === 0],
+        [c, d, 1, z + stride === n],
+        [d, b, -row, x + stride === n],
+        [b, a, -1, z === 0],
+      ]) {
+        if (split) for (let j = u; j !== v; j += step) indices.push(j, j + step, center)
+        else indices.push(u, v, center)
       }
     }
+  }
   return new T.Uint16BufferAttribute(indices, 1)
 }
 export function turf(scene, heights, ground, season, assets, cover, tracks, shade) {
   const dim = Math.sqrt(heights.length),
     cell = 5600 / (dim - 1),
     n = (dim - 1) / 14
-  const fine = terrainIndex(n, 1),
+  const fine = new T.Uint16BufferAttribute(gridFaces(n), 1),
     middle = terrainIndex(n, 2),
     coarse = n % 4 ? middle : terrainIndex(n, 4)
   cover.minFilter = cover.magFilter = T.NearestFilter
@@ -754,6 +754,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       g.setAttribute('fillDepth', shape.fill || points !== blank.count ? new T.BufferAttribute(shape.fill ?? new Uint8Array(points * 4), 4, true) : blank)
       const near = shape.index ? new T.BufferAttribute(shape.index, 1) : fine
       g.setIndex(near)
+      if (shape.rooms) remember(g, shape.rooms)
       g.userData.full = near
       g.boundingSphere = new T.Sphere(new T.Vector3(...shape.sphere), shape.sphere[3])
       g.boundingBox = boxOf(shape.box)
@@ -780,6 +781,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         for (const [name, attr] of Object.entries(g.attributes)) part.setAttribute(name, attr)
         laid.push(part)
         part.setIndex(index)
+        // How much of it is drawn is decided below, and nowhere else.
+        part.drawRange.count = index.count
         part.boundingBox = box
         part.boundingSphere = box.getBoundingSphere(new T.Sphere())
         const mesh = new T.Mesh(part, m.material)
