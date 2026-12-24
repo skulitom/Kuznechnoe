@@ -48,8 +48,8 @@ export function inviteText(base, code) {
 }
 const round = (n) => Math.round(n * 1000) / 1000
 // Discrete changes can be sent before rendering, even during a run.
-// Continuous motion, fuse timers and spray distance stay on the 25 Hz
-// clock. Compare crouching at the same threshold a partner sees on receipt.
+// Continuous motion, fuse timers and spray distance keep to the usual pace of
+// the steps. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
   let hand, stance, seat, using, pet, hurts
   return (s, player, item) => {
@@ -304,6 +304,9 @@ const patience = 90000
 // How many times the lead has moved on. Whoever took over last keeps it.
 export const readTerm = term => Number.isInteger(term) && term > 0 && term < 1e6 ? term : 0
 const wayMarks = { direct: 'd', server: 's', searching: 'w' }
+// How long after the last door the host repeats the whole row. Whoever moved
+// one believes their own eyes for 1.2 s (sharedDoors.js), so not before that.
+const settled = 1300
 // The name each television of the flat has in a message.
 const channels = { tv: 'study', lounge: 'lounge' }
 
@@ -349,9 +352,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     if (!slot) onPickup?.(item)
     onItems?.()
   }
-  function request(message) {
+  // What has already happened here, such as a door that was opened, is `sure`
+  // to be told, even if the connection has to mend first.
+  function request(message, sure) {
     const link = room.links.get(0)
-    if (!link?.ready || !canSend(link.conn)) return false
+    if (!link?.ready || !(sure ? link.conn.open : canSend(link.conn))) return false
     // Send the current feet position first, even between regular pose ticks.
     link.conn.send(stamped(JSON.stringify(sample()), time()))
     link.conn.send(message)
@@ -532,11 +537,15 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (reason === 'replaced') setTimeout(() => link.conn.close(), 200)
       else link.conn.close()
       if (!host) {
+        // Nobody answered for what had just left the hand, so it goes back.
+        for (const lost of r.flying) onReturn?.(lost)
+        if (r.placing) onPickup?.({})
         if (reason === 'ended') return end(reason, false)
         // The host is refreshing the page, or the network is gone for a moment.
         Object.assign(r, { gone: reason, missing: new Set(r.seen), due: Infinity, back: true, until: Date.now() + patience, tries: 0, why: reason === 'lost' ? 'lost' : 'ended', items: new Map(), flying: [], placing: false,
-          // What I would look after if nobody comes back, and how long nobody has been heard by now.
-          kept: r.items, waited: link.quiet ?? 0, asked: 0 })
+          // What I would look after if nobody comes back, without what is in the hand again, and
+          // how long nobody has been heard by now.
+          things: new Map([...r.items].filter(([id]) => id > 0)), waited: link.quiet ?? 0, asked: 0 })
         return fail(reason)
       }
       for (const { conn, sent, standing } of r.links.values()) {
@@ -557,13 +566,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       const faces = succeeded(r.faces, next), mine = next === r.slot
       onHeir?.(number(next), number(0), mine)
       hide(number(0))
-      // What the host never answered did not happen.
-      if (r.placing) onPickup?.({})
       if (!mine) {
-        for (const lost of r.flying) onReturn?.(lost)
         r.faces = faces
         return drop(link, 'heir')
       }
+      // What the host never answered did not happen.
+      if (r.placing) onPickup?.({})
       lead(next, faces, r.items, 700)
     }
     // Their world is now the one that everybody shares. My own waits until I am alone.
@@ -585,7 +593,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (next) {
         onHeir?.(number(next), number(0), true)
         hide(number(0))
-        return lead(next, succeeded(r.faces, next), r.kept ?? new Map())
+        return lead(next, succeeded(r.faces, next), r.things ?? new Map())
       }
       quit().peer?.destroy()
       start(pass.code, { host: true, slot: 0, me: r.me, faces: r.faces.join(''), term: r.term,
@@ -594,11 +602,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // Somebody else leads this walk by now, or may. I look for them as one of the group.
     function stepBack(gone) {
       // What everybody shares was mine to keep only while I led.
-      const { was } = r, kept = was && new Map(local)
+      const { was } = r, things = was && new Map(local)
       if (was) local.clear()
       quit().peer?.destroy()
       start(pass.code, { host: false, slot: was?.slot ?? 0, me: r.me, faces: was?.faces ?? r.faces.join(''), term: r.term,
-        along: { gone, back: true, seen: r.seen, missing: new Set(r.seen), due: Infinity, ...(was && { kept, ways: was.ways }),
+        along: { gone, back: true, seen: r.seen, missing: new Set(r.seen), due: Infinity, ...(was && { things, ways: was.ways }),
           // The place is taken, but perhaps only by my own page from before. That shows soon.
           ...(gone === 'taken' && { waited: calm, until: r.until || Date.now() + patience }) } })
     }
@@ -652,6 +660,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           link = { id, conn, me: conn.metadata?.me, lastSeen: Date.now(), ready: false, sendConditions: host && !!conditions, sendTV: new Set(Object.keys(channels)), sent: new Map(), standing: new Map() }
           r.links.set(id, link)
           conn.on('way', () => r.links.get(id) === link && tellWays())
+          // A parcel is about to leave for a server. It takes the newest step along.
+          conn.on('leaving', () => {
+            if (r.links.get(id) !== link || !link.lastPose) return
+            const message = JSON.stringify(sample())
+            if (message !== link.lastPose) sendPose(link, message, Date.now())
+          })
           status('connected')
           tellWays()
           if (host) pump()
@@ -892,12 +906,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           onBlast?.()
           return
         }
+        // Only the host sees to it that nobody does these too often. What it let
+        // through may reach the others all at once, after a stall.
         // A whistle, a high five, a clink or a bur picked off a friend's coat.
         if (data.startsWith('sign ')) {
           const [, what, to] = link.ready && /^sign ([a-z]{3,7})(?: ([0-3]))?$/.exec(data) || [], now = Date.now()
           if (!signs.includes(what)) return
           link.signs ??= new Map()
-          if (now < (link.signs.get(source) ?? 0)) return
+          if (host && now < (link.signs.get(source) ?? 0)) return
           link.signs.set(source, now + 120)
           if (host) broadcast(data, source, true)
           onSign?.(what, to === undefined ? undefined : +to, number(source))
@@ -920,7 +936,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             const now = Date.now()
             link.turns = Math.min(12, (link.turns ?? 12) + (now - (link.turned ?? now)) * .006)
             link.turned = now
-            r.doorsAt = now + 700
+            r.doorsAt = now + settled
             // Too many at once: they get the host's row back.
             if (link.turns < 1) return
             link.turns--
@@ -934,7 +950,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (!at) return
           const now = Date.now()
           link.points ??= new Map()
-          if (now < (link.points.get(source) ?? 0)) return
+          if (host && now < (link.points.get(source) ?? 0)) return
           link.points.set(source, now + 60)
           if (host) broadcast('point ' + writePoint(at), source, true)
           onPoint?.(at, number(source))
@@ -948,7 +964,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           // The host can launch a personal rocket while the town display runs.
           const channel = shot.celebration ? 'town' : source
           const previous = link.rockets.get(channel)
-          if (previous && (now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
+          if (previous && (host && now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
           link.rockets.set(channel, { next: now + 300, seed: shot.seed, at: shot.at })
           if (host) broadcast('rocket ' + JSON.stringify(shot), source, true)
           onRocket?.(shot)
@@ -1000,7 +1016,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const now = Date.now()
           link.burs ??= new Map()
           const previous = link.burs.get(source)
-          if (previous && (now < previous.next || previous.seed === shot.seed)) return
+          if (previous && (host && now < previous.next || previous.seed === shot.seed)) return
           link.burs.set(source, { next: now + 150, seed: shot.seed })
           if (host) broadcast('bur ' + JSON.stringify(shot), source, true)
           onBur?.(shot, number(source))
@@ -1011,7 +1027,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (!shot) return
           const now = Date.now()
           link.blows ??= new Map()
-          if (now < (link.blows.get(source) ?? 0)) return
+          if (host && now < (link.blows.get(source) ?? 0)) return
           link.blows.set(source, now + 600)
           if (host) broadcast('blow ' + JSON.stringify(shot), source, true)
           onBlow?.(shot, number(source))
@@ -1023,7 +1039,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (!hit || hit.to === number(source)) return
           const now = Date.now()
           link.sticks ??= new Map()
-          if (now < (link.sticks.get(source) ?? 0)) return
+          if (host && now < (link.sticks.get(source) ?? 0)) return
           link.sticks.set(source, now + 150)
           if (host) broadcast('stick ' + data.slice(6), source, true)
           if (hit.to === number(r.slot)) onStick?.(hit, number(source))
@@ -1035,7 +1051,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const now = Date.now()
           link.crackers ??= new Map()
           const previous = link.crackers.get(source)
-          if (previous && (now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
+          if (previous && (host && now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
           link.crackers.set(source, { next: now + 300, seed: shot.seed, at: shot.at })
           if (host) broadcast('cracker ' + JSON.stringify(shot), source, true)
           onCracker?.(shot)
@@ -1056,7 +1072,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const origin = link.ready && readPosition(data.slice(6))
           const { speed } = origin ? JSON.parse(data.slice(6)) : {}
           if (speed >= 4 && speed <= 20) origin.speed = speed
-          if (origin && Date.now() >= (link.throws?.get(source) ?? 0)) {
+          if (origin && !(host && Date.now() < link.throws?.get(source))) {
             link.throws ??= new Map()
             link.throws.set(source, Date.now() + 140)
             if (host) broadcast('throw ' + JSON.stringify(origin), source, true)
@@ -1097,7 +1113,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           tellWays()
         }
         show(pose, !host && first && !r.back, source)
-        if (first && !host) pump()
+        // The clock of a hidden page is late, but its friends play on. Their
+        // steps drive it instead.
+        if (host ? link.lastSeen - r.pumped > 60 : first) pump(1)
       })
       function closed() {
         clearTimeout(timeout)
@@ -1115,7 +1133,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // up with the latest poses without delaying the other two guests.
     function pump(paintLimit = 0) {
       if (!active()) return
-      const now = Date.now()
+      const now = (r.pumped = Date.now())
       let message
       // Only time in which the page was awake counts. One that nobody looks at counts slowly, so
       // whoever is there comes first.
@@ -1190,12 +1208,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           message = JSON.stringify(pose)
         }
 
-        link.resting = message === link.lastPose
-        if (!link.resting || now - link.lastSend > 1900) sendPose(link, message, now)
+        // Steps leave with the frame that made them. This is for pages that draw too seldom.
+        if (message === link.lastPose ? now - link.lastSend > 1900 : !(now - link.stepped < 36)) sendPose(link, message, link.stepped = now)
         if (host && link.ready && !link.toldDark) {
           link.toldDark = true
-          const now = darkness?.()
-          if (now) conn.send('dark ' + now.join(' '))
+          // A host who came back has power again, even if it was dark before.
+          if (darkness) conn.send('dark ' + (darkness() ?? [0, 0]).join(' '))
         }
         if (link.ready) {
           stand(link, r.slot, own, 'planted')
@@ -1284,7 +1302,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         else fail('lost')
       })
     }
-    // 25 Hz while moving. Still players only send the existing heartbeat.
+    // Whoever moves sends 30 steps a second, see moved(). Still players only send the existing heartbeat.
     // Spread the existing three paint packets per 80 ms over two ticks.
     // Handshakes can flush poses without advancing the paint queue.
     let paintBatch = 1
@@ -1317,22 +1335,22 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       const faces = room.faces.join('')
       return { code: room.code, host: room.host, slot: room.slot, me: room.me, ...(faces !== plain && { faces }), ...(room.term && { term: room.term }) }
     },
-    // One first step or turn after a pause and one discrete action can
-    // go out before drawing. A step must not use up the action slot.
+    // Called in every frame of a walk. Every second one goes out at 60 Hz, and one
+    // discrete action in between. A step must not use up the action slot.
     moved(action = false) {
       if (!room || room.edits) return
-      let message
+      let message, now = Date.now()
       for (const link of room.links.values()) {
-        if ((action ? link.earlyAction : !link.resting) || !link.ready || link.sendConditions || !canSend(link.conn)) continue
+        if ((action ? link.earlyAction : now - link.stepped < 29) || !link.ready || link.sendConditions || !canSend(link.conn)) continue
         if (!message) {
           const pose = sample()
           if (!pose) return
           message = JSON.stringify(pose)
         }
         if (message !== link.lastPose) {
-          link.resting = false
           link.earlyAction = action
-          sendPose(link, message, Date.now())
+          if (!action) link.stepped = now
+          sendPose(link, message, now)
         }
       }
     },
@@ -1374,9 +1392,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     turnDoor(i, way) {
       if (!room?.links.size) return
       if (room.host) {
-        room.doorsAt = Date.now() + 700
+        room.doorsAt = Date.now() + settled
         broadcast('door ' + i + ' ' + way, 0, true)
-      } else request('door ' + i + ' ' + way)
+      } else request('door ' + i + ' ' + way, true)
     },
     // Only the host knows for sure where the cats are.
     tellCats(news) {
@@ -1415,7 +1433,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (room?.host) broadcast('tea ' + text, 0, true)
     },
     askTea: text => !!room && !room.host && request('tea ' + text),
-    askAngel: text => !!room && !room.host && request('angel ' + text),
+    askAngel: text => !!room && !room.host && request('angel ' + text, true),
     get drops() { return room?.items ?? local },
     dropRocket(point) {
       if (!room || room.host) return put(point)

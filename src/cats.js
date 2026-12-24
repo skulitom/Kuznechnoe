@@ -1105,8 +1105,9 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
   // What the host tells friends, and what they make of it. A cat out of sight
   // may turn up in its new place at once.
   function news(some) {
-    const list = [...roaming, nyusha].filter(c => !some || c.news || c.away)
-    for (const c of list) c.news = false
+    // A visitor that sits still is where it was.
+    const list = [...roaming, nyusha].filter(c => !some || c.news || c.away && Math.hypot(c.x - c.toldX, c.z - c.toldZ) > .05)
+    for (const c of list) Object.assign(c, { news: false, toldX: c.x, toldZ: c.z })
     return writeCats(list.map(c => c.told()).filter(Boolean))
   }
   function hear(list, s, first) {
