@@ -22,6 +22,7 @@ import { roadIndex } from '../src/roads.js'
 import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
 import { channels } from '../src/streams.js'
 import { drawn } from '../src/warmUp.js'
+import { buffersIn, sow, strewStones, waterside } from '../src/waterside.js'
 
 const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
 
@@ -293,6 +294,33 @@ test('open rock and heath are the same from the worker and from the page', async
   ]
   assert.ok(own.length > 50000 && own.length % 5 === 0 && own.every(Number.isFinite))
   assert.deepEqual([...whole], own)
+})
+
+test('what grows by the water is the same from the worker and from the page', async () => {
+  const H = sampler(heights), make = () => waterside(town.lakes, plan, H, roadIndex(town.roads)), here = make(), sent = make()
+  const buffers = buffersIn(sent), moved = structuredClone(sent, { transfer: buffers })
+  assert.equal(new Set(buffers).size, buffers.length)
+  assert.ok(buffers.length >= 16 && buffers.every(buffer => !buffer.byteLength), 'nothing is copied')
+  assert.deepEqual(moved, here)
+  const { brooks, marsh, ponds } = moved
+  for (const { position, colour, bend, index } of [marsh.stand, marsh.fringe]) {
+    const points = position.length / 3
+    assert.ok(points > 20000 && colour.length === 3 * points && bend.length === 2 * points && index.every(k => k < points))
+  }
+  for (const [rows, stride] of [[brooks.grass, 4], [marsh.grass, 4], [marsh.shrubs, 8], [ponds.shrubs, 8], [ponds.grass, 4], [ponds.tufts, 6], [brooks.stones, 7], [marsh.stones, 7]])
+    assert.ok(rows.length && rows.length % stride === 0 && rows.every(Number.isFinite))
+  // A stone keeps its turn, its size and its place.
+  const rocks = [], grass = [1, 2, 3, 4]
+  strewStones([Math.PI / 2, 2, 3, 4, 10, 20, 30], rocks)
+  assert.deepEqual([[0, 0, 0], [1, 1, 1]].map(p => new T.Vector3(...p).applyMatrix4(rocks[0][0]).toArray().map(v => +v.toFixed(6))), [[10, 20, 30], [14, 23, 28]])
+  sow(brooks.grass, grass)
+  assert.deepEqual(grass.slice(0, 8), [1, 2, 3, 4, ...brooks.grass.slice(0, 4)])
+  globalThis.Worker ??= class {}
+  assert.equal(await groundCrew({}, [], heights, () => plan, null).growth(() => 'own'), 'own')
+  let worker
+  const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
+  worker.onmessage({ data: ['growth', moved] })
+  assert.equal(await crew.growth(() => 'own'), moved)
 })
 
 test('shapes leave the memory once they are on the graphics card, and come back byte for byte', () => {

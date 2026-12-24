@@ -35,7 +35,7 @@ import { sandPrintView } from './sandPrints.js'
 import { angelView } from './angelView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
-import { fitPonds, pondBlocks, pondGreens } from './pondPlan.js'
+import { fitPonds, pondBlocks } from './pondPlan.js'
 import { pondSedge } from './pondSedge.js'
 import { shopWalks } from './shopApproaches.js'
 import { pavedYards } from './litterPlan.js'
@@ -80,6 +80,7 @@ import { reedCanopy } from './railReeds.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { groundCrew, groundWorker } from './groundCrew.js'
+import { sow, strewStones, waterside } from './waterside.js'
 import { graniteField } from './granite.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
@@ -422,11 +423,19 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   gather()
   if (parallel && !small) compileShadows(renderer, scene, sun, ambient, shadowed)
   await rest()
-  banks(streams, H, roads, plants, rocks)
+  const growth = await ground.growth(() => waterside(data.lakes, streams, H, roads))
+  banks(streams, plants)
+  sow(growth.brooks.grass, plants.grass)
+  strewStones(growth.brooks.stones, rocks)
   // Granite variants are seeded in insertion order. Keep the existing banks unchanged.
   rocks.push(...pondRocks)
   const gardenPond = findPond(data.lakes)
-  const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
+  const reeds = marshPlants(scene, season, H, growth.marsh)
+  sow(growth.marsh.shrubs, plants.shrubs)
+  sow(growth.marsh.grass, plants.grass)
+  strewStones(growth.marsh.stones, rocks)
+  // The meshes have cells of their own later on, so do not hold on to the numbers.
+  growth.marsh = null
   await rest()
   const crags = cragPlan(cragFaces(data.crags, H), H, roads.blocked)
   const joints = cragBlocks(crags), cliffs = cragMeshes(scene, crags, season, assets, joints), cliffFace = cragFace(crags, joints)
@@ -518,9 +527,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   }
   for (const rows of [plants.grass, plants.meadow, plants.flowers]) keepDry(rows)
   keepDry(plants.shrubs, 8)
-  const greens = pondGreens(data.lakes, streams.pondGround, (x, z, gap) => roads.blocked(x, z, null, gap))
-  for (const v of greens.shrubs) plants.shrubs.push(v)
-  for (const v of greens.grass) plants.meadow.push(v)
+  const greens = growth.ponds
+  sow(greens.shrubs, plants.shrubs)
+  sow(greens.grass, plants.meadow)
   for (const tree of greens.trees) plants.trees.push(tree)
   const pathClose = (x, z, gap) => roads.blocked(x, z, null, gap)
   wetWood(wetland, H, pathClose, plants)

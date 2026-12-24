@@ -383,11 +383,8 @@ export function channels(data, H, roads) {
   return { inPond, pondGround, nearest, lines, floor, carve, inside, frozen, shoreHeight, treeGround, railLake, ridgeGrid }
 }
 
-// Keep banks passable. Set small clumps of sedges and angular washed
-// fragments into the cut ground, away from the middle of a crossing.
-export function banks(plan, H, roads, plants, rocks) {
-  let seed = 23
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+// Keep banks passable.
+export function banks(plan, plants) {
   plants.trees = plants.trees.filter(([x, z, h, , , crowns]) => {
     if (!crowns && reedOpening(x, z)) return false
     if (!nearMarsh(x, z)) return true
@@ -411,6 +408,14 @@ export function banks(plan, H, roads, plants, rocks) {
     }
     array.length = out
   }
+}
+
+// Set small clumps of sedges and angular washed
+// fragments into the cut ground, away from the middle of a crossing.
+export function bankGrowth(plan, H, roads) {
+  let seed = 23
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const grass = [], stones = []
   for (const { pts } of plan.lines) {
     for (const p of pts)
       for (let side of [-1, 1]) {
@@ -426,7 +431,7 @@ export function banks(plan, H, roads, plants, rocks) {
           const X = x + rand() * 0.83 - 0.42,
             Z = z + rand() * 0.83 - 0.42
           const y = plan.floor(X, Z, H(X, Z))
-          if (y > p.y - 0.075) plants.grass.push(X, y - 0.06, Z, h * (0.5 + rand()))
+          if (y > p.y - 0.075) grass.push(X, y - 0.06, Z, h * (0.5 + rand()))
         }
         if (rand() < 0.63 || pool(x, z)) {
           const r = 0.063 + 0.35 * rand() ** 2
@@ -436,14 +441,12 @@ export function banks(plan, H, roads, plants, rocks) {
               u = rand() - 0.5
             const X = p.x - a * d + b * u,
               Z = p.z + b * d + a * u
-            const stone = new T.Matrix4().makeRotationY(rand() * 6.28)
-            stone.scale(new T.Vector3(R, R * 0.76, R * 0.79))
-            stone.setPosition(X, plan.floor(X, Z, H(X, Z)) - 0.03 * R, Z)
-            rocks.push([stone])
+            stones.push(rand() * 6.28, R, R * 0.76, R * 0.79, X, plan.floor(X, Z, H(X, Z)) - 0.03 * R, Z)
           }
         }
       }
   }
+  return { grass: new Float64Array(grass), stones: new Float64Array(stones) }
 }
 
 // Share the lake's reflection target. Project the reflected landscape
