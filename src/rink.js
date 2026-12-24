@@ -1,5 +1,6 @@
 import { angle, boards, iceLevel, rinkPoint, gates, lights, nurseryFence } from './centralPlan.js'
 import { boardNumbers, iceNumbers, iceTexture, rinkBoards } from './streetPaint.js'
+import { onTrim } from './spatialBatches.js'
 
 // The asphalt and ice use the same perimeter and elevation as Walk.
 // Draw skate tracks once. The shader blends ice with grit as seasons change.
@@ -119,7 +120,7 @@ export function hockey({
     const pt = p(mid, 0, -0.1)
     shade(pt.x, pt.z, 1.65, 0.31, 0.55, turn)
   }
-  panels.finish(scene, rinkBoards(surface, assets, boardNumbers(random)))
+  panels.finish(scene, rinkBoards(surface, assets, boardNumbers(random)), onTrim)
   for (const sign of [-1, 1]) {
     const p = (x, y, z) => local(sign * (20 + x), y, z)
     const red = 0xb93730,

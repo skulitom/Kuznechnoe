@@ -6,6 +6,7 @@ import { bearing, datum, railPoint } from './stationPlan.js'
 import { bed, bench, bowls, canopy, door, duty, dutyTrees, flight, flightLine, handrail, treads, windows } from './dutyPlan.js'
 import { dandelion } from './treePlacement.js'
 import { coatPicture, mason, pieces } from './villageHouses.js'
+import { onTrim } from './spatialBatches.js'
 
 const { PI, cos, sin } = Math
 const plaster = 0xd9d3c4, brown = 0x3a2a20, pale = 0xe4e0d4, pipe = 0x9aa09c
@@ -151,7 +152,7 @@ export function dutyPost({ H, frame, rod, solid, tops, plants, petals, garageBat
   for (const [u, w, h, kind] of dutyTrees) plants.trees.push([...railPoint(u, w), h, kind])
 
   walls.finish(scene, coatPicture(scene, surface), {}, true).name = 'duty office walls'
-  const glazing = panes.finish(scene, surface(256, 256, picture))
+  const glazing = panes.finish(scene, surface(256, 256, picture), onTrim)
   glazing.name = 'duty office windows'
   glazing.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))
   glazing.material.userData.homeWindows = 'photo'

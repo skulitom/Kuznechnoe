@@ -2,6 +2,7 @@ import * as T from 'three'
 import { cornerPoint } from './crossroads.js'
 import { highwayTrees, hedgeLamp, nestPole, wellRing, culvert, kniTrees, kniStop, notice, seats, litterBins, gardenSpans, shelterPad } from './kniPlan.js'
 import { stopArtwork } from './stopArtwork.js'
+import { onTrim } from './spatialBatches.js'
 
 export function kniStreet({
   H,
@@ -143,7 +144,7 @@ export function kniStreet({
   shade(nx, nz, 2.26, 0.26, 1.1, na)
   const atlas = stopArtwork(surface)
   atlas.wrapS = atlas.wrapT = T.ClampToEdgeWrapping
-  art.finish(scene, atlas, {}, true)
+  art.finish(scene, atlas, onTrim, true)
   // Beyond the verge a low wire fence runs along the two elevated plots.
   // Use continuous inclined rails and narrow vertical gate leaves.
   strip(gravel, [[-88.31, -163.12], [-85.85, -165.37]], 4.37, 0.037, 0xb6b0aa, 3)
@@ -168,7 +169,7 @@ export function kniStreet({
             const l = Math.max(0, i - shift), h = Math.min(n, i + 1 - shift)
             const u = -r + (l + h) / 2 * length / n
             const y = pt(u, j * 0.21 - 0.075).y
-            f.box(u, y, 0, (h - l) * length / n - 0.006, 0.215, 0.39 + (i % 3) * 0.019,
+            f.box(u, y, 0, (h - l) * length / n - 0.006, 0.215, 0.39 + (i % 3) * 0.019 + (2 - j) * 0.006,
               granite[(i + 2 * j) % granite.length])
           }
         }

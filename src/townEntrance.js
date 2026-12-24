@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { paving } from './paving.js'
 import { stopPad, stopPole, stopBay, stopShelter, townSign, signLegs } from './entrancePlan.js'
+import { onTrim } from './spatialBatches.js'
 
 // Bent rod lettering. Each stroke has its own tangent at the weld, so
 // even the counters in З, Ч and О are open to the trees behind them.
@@ -351,7 +352,7 @@ export function shelter(
     c.font = 'bold 64px Arial'
     c.fillText(name, 256, 594, 442)
   })
-  plate.finish(scene, tex)
+  plate.finish(scene, tex, onTrim)
   box(1.26, 1.57, -0.7, 0.471, 0.548, 0.044, 0xeae5d6)
   for (let i = 0; i < 11; i++)
     box(1.26, 1.8 - 0.039 * i, -0.675, i === 0 ? 0.4 : 0.349, i === 0 ? 0.037 : 0.01, 0.008, 0x464f60)

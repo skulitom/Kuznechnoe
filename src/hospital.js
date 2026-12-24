@@ -7,6 +7,7 @@ import {
   retaining, forecourt, serviceCourt, rearApron, throat, pavingLift, forecourtLevel, porches,
   lampPole, birches, hedges, yardHut,
 } from './hospitalPlan.js'
+import { onTrim } from './spatialBatches.js'
 
 const { PI, sin, cos, hypot, atan2, min, max, ceil, floor } = Math
 const { length: L, depth: D } = front
@@ -411,7 +412,7 @@ export function hospital({
     tops.roof.sheet(local(l, y, w), local(r, y, w), local(l, ridge, ridgeW))
     // Rib ends show as a scalloped line against the sky.
     for (let u = ceil(l / 0.2) * 0.2; u < r - 0.1; u += 0.2)
-      solid.face([local(u, y - 0.02, w), local(u + 0.17, y - 0.02, w), local(u + 0.12, y + 0.05, w), local(u + 0.05, y + 0.05, w)], 0x9c3b34)
+      solid.face([local(u + 0.025, y + 0.015, w), local(u + 0.145, y + 0.015, w), local(u + 0.12, y + 0.05, w), local(u + 0.05, y + 0.05, w)], 0x9c3b34)
     const inner = side > 0 ? -0.02 : -D + 0.02
     solid.face([local(l, y - 0.05, w), local(r, y - 0.05, w), local(r, roofAt(0) - 0.05, inner), local(l, roofAt(0) - 0.05, inner)], 0x73665a)
     solid.face([local(l, y - 0.09, w), local(r, y - 0.09, w), local(r, y + 0.015, w), local(l, y + 0.015, w)], edge)
@@ -460,7 +461,7 @@ export function hospital({
     for (let k = 0; k < 46; k++) {
       const s = 0.22 + random() * 0.36, front = k % 2
       box(l + s / 2 + (k + random()) / 47 * (width - s), 3.058 + random() * 0.026, front ? 1.47 : 0.2 + random() * 1.1,
-        s, 0.05 + 0.03 * front, front ? 0.24 : 0.2 + random() * 0.3, [0x667034, 0x7b7a3c, 0x525e31, 0x6d6540][k % 4], front ? 0 : random() - 0.5)
+        s, 0.05 + 0.03 * front, front ? 0.27 + 0.01 * (k % 8) : 0.2 + random() * 0.3, [0x667034, 0x7b7a3c, 0x525e31, 0x6d6540][k % 4], front ? 0 : random() - 0.5)
     }
     for (let k = 0; k < 14; k++) {
       const q = local(l + 0.2 + random() * (width - 0.4), 3.05, 0.2 + random() * 1.2)
@@ -598,7 +599,7 @@ export function hospital({
   fencedHut({ data, frame, H, rod, solid, brick, bond, sheets })
   brick.finish(scene, hospitalBricks(surface), {}, true).name = 'hospital brick'
   const atlas = hospitalArt(surface)
-  art.finish(scene, atlas, {}, true).name = 'hospital details'
+  art.finish(scene, atlas, onTrim, true).name = 'hospital details'
   const cover = sheets.finish(scene, hospitalRoof(surface), {}, true)
   cover.name = 'hospital roof'
   roofSnow(cover.material, season)
