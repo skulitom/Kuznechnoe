@@ -92,9 +92,10 @@ export const share = (f, e) => e < 0 ? f * f : (2 * f + (e - 1) * f * f) / (1 + 
 export function along(thing, age, out) {
   const { x, y, z, legs, time } = thing
   out.rest = 0
-  if (!legs || age >= time) return Object.assign(out, { x, y, z })
+  if (!legs || age >= time) return Object.assign(out, { x, y, z, leg: Infinity })
   let i = 0, t = age
   while (i < legs.length - 1 && t > spanOf(legs[i])) t -= spanOf(legs[i++])
+  out.leg = i
   const leg = legs[i], [a, b, c] = leg, span = spanOf(leg)
   if (leg.length !== 5) {
     const [, , , vx, vy, vz, , ax = 0, ay = -9.81, az = 0] = leg

@@ -490,6 +490,27 @@ test('every model lies on the ground', () => {
   assert.equal(thick, .05)
 })
 
+test('a ball turns the way it rolls, and rests on the ground all along', () => {
+  // Across a bank, down, and off a wall.
+  const surface = (x, z) => .25 * Math.max(-8, Math.min(0, x)), end = flight({ x: -1, y: 1, z: 0, vx: 0, vy: 0, vz: -7 }, { ...open, lively: true, surface, wallAt: x => x < -11 })
+  const item = readThing(writeThing({ ...end, k: 'myach', r: 1, a: 1, s: 5 })), scene = new T.Scene(), view = thingView(scene, false), slow = 1 / 200
+  assert.ok(item.legs.filter(leg => leg.length === 5).length > 2 && end.x < -8 && end.z < -2)
+  const at = age => {
+    item.age = age
+    view(new Map([[1, item]]), null, 0)
+    const [{ position, quaternion }] = scene.children
+    return { place: position.clone(), turn: quaternion.clone() }
+  }
+  for (let t = item.touch, sum = item.legs[0][6], i = 0; t < item.time - slow; t += slow) {
+    while (t > sum) sum += item.legs[++i][item.legs[i].length === 5 ? 3 : 6]
+    const a = at(t), b = at(t + slow)
+    // The lowest point of the ball stands still while it rolls.
+    const way = b.place.clone().sub(a.place).setY(0), low = new T.Vector3(0, -.0797, 0), turned = low.clone().applyQuaternion(b.turn.multiply(a.turn.invert())).sub(low).setY(0)
+    if (sum - t > slow && item.legs[i].length === 5) assert.ok(turned.add(way).length() < .1 * way.length() + 1e-4, `${t}: ${turned.length()} of ${way.length()}`)
+    assert.ok(a.place.y > surface(a.place.x) + .07, `${t}: ${a.place.y}`)
+  }
+})
+
 test('food leaves behind what it really would', () => {
   for (const [id, kind] of [['baikal', 'bottle'], ['pepsi', 'bottle'], ['prosto', 'carton'], ['smetana', 'cup'], ['sgush', 'tin'], ['honey', 'jar'], ['mishka', 'pack'], ['alenka', 'wrapper'], ['semerenko', 'core'], ['mandarin', 'peel']]) {
     assert.equal(food(remainder(id))?.kind, kind, id)

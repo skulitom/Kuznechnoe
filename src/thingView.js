@@ -134,19 +134,23 @@ export function thingView(scene, reduced) {
         mesh.rotation.z = .12 * Math.sin(id * 3.7)
         continue
       }
-      const { half, burn } = mesh.userData, end = item.time ?? 0
+      const { half, burn } = mesh.userData, { legs = [], touch } = item
       along(item, age, at)
-      // In the air the middle is where the path runs. Lying down it is half the
-      // height of the thing itself above the ground.
-      const down = T.MathUtils.smoothstep(age, end - .16, end), lift = item.w ? 0 : (item.lift ?? 0) * T.MathUtils.smoothstep(age, item.touch - .12, item.touch)
+      // In the air the middle is where the path runs. From the ground up it is half
+      // the height of the thing itself.
+      const down = T.MathUtils.smoothstep(age, touch - .16, touch), lift = item.w ? 0 : (item.lift ?? 0) * T.MathUtils.smoothstep(age, touch - .12, touch)
       mesh.position.set(at.x, at.y + thick + lift + (item.w ? .65 * half - thick : half - thick) * down, at.z)
       lie.setFromAxisAngle(up, item.a)
       if (item.k === 'myach') {
         // A ball rolls the way it goes, and stops where it was left.
-        const dx = x - at.x, dz = z - at.z, far = Math.hypot(dx, dz)
-        if (far > .001 && !reduced) lie.premultiply(tumble.setFromAxisAngle(axis.set(dz / far, 0, -dx / far), -far / half))
-      } else if (item.legs?.[0].length === 10 && age < item.legs[0][6]) {
-        const flown = item.legs[0][6], settle = T.MathUtils.smoothstep(age, flown - .16, flown)
+        for (let i = legs.length - 1, a = 0, b = 0; i >= at.leg && !reduced; i--) {
+          const [c, , d] = i > at.leg ? legs[i] : [at.x - x, 0, at.z - z], far = Math.hypot(a - c, b - d)
+          if (far > 1e-6) lie.premultiply(tumble.setFromAxisAngle(axis.set((b - d) / far, 0, (c - a) / far), -far / half))
+          a = c
+          b = d
+        }
+      } else if (legs[0]?.length === 10 && age < legs[0][6]) {
+        const flown = legs[0][6], settle = T.MathUtils.smoothstep(age, flown - .16, flown)
         if (item.k === 'tarelka') lie.premultiply(tumble.setFromAxisAngle(up, reduced ? 0 : -13 * (flown - age)))
         else {
           // Nose first, rocking a little on the air.
@@ -157,11 +161,11 @@ export function thingView(scene, reduced) {
         }
       } else if (standing[item.k] && !item.w) {
         // Head over heels in the air, and up on its own the moment it lands.
-        const since = age - item.touch
-        if (item.touch && since < 0) {
+        const since = age - touch
+        if (touch && since < 0) {
           if (!reduced) lie.premultiply(tumble.setFromAxisAngle(axis.set(Math.cos(item.s), 0, Math.sin(item.s)), 7 * since))
         } else {
-          const { lean, way, turn } = (item.k === 'yula' ? topAt : dollAt)(item.legs?.length && !reduced ? since : 60, item.s), a = Math.cos(way), b = Math.sin(way)
+          const { lean, way, turn } = (item.k === 'yula' ? topAt : dollAt)(legs.length && !reduced ? since : 60, item.s), a = Math.cos(way), b = Math.sin(way)
           lie.multiply(tumble.setFromAxisAngle(up, turn)).premultiply(tumble.setFromAxisAngle(axis.set(b, 0, -a), lean))
           // The doll rolls on its round base, and the top leans over its point.
           const foot = item.k === 'yula' ? 0 : dollRound, aside = foot * lean + (half - foot) * Math.sin(lean)
@@ -174,7 +178,7 @@ export function thingView(scene, reduced) {
         axis.set(Math.cos(turn), .35, Math.sin(turn)).normalize()
         lie.premultiply(tumble.setFromAxisAngle(axis, spin * at.rest))
       }
-      if (item.w && down === 1 && !reduced) {
+      if (item.w && at.leg === Infinity && !reduced) {
         mesh.position.y += .012 * Math.sin(1.7 * time + item.s)
         lie.premultiply(tumble.setFromAxisAngle(axis.set(1, 0, .6).normalize(), .07 * Math.sin(1.3 * time + item.s)))
       }
