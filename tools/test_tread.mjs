@@ -124,6 +124,22 @@ test('legs lift the body only so fast, and a gentle hill is like a flat road', (
   assert.ok(p.velocity().x > 7.9, `${p.velocity().x}`)
 })
 
+test('a high stone is climbed step by step, and the view never leaps up or down with it', () => {
+  // 1.05 m high in three steps that are only 6 cm deep, 2 m away and 1.2 m wide.
+  const stone = (x, z) => 0.35 * Math.min(3, Math.max(0, Math.floor((0.6 - Math.abs(z + 2.6)) / 0.06) + 1))
+  for (const run of [false, true]) {
+    const s = { mode: 'walk', season: 1, weather: 'clear', x: 0, z: 0, yaw: 0, pitch: 0 }
+    const p = walker(empty, s, false, stone, undefined, [], undefined, { tread: () => firm, chance: never }), eyes = []
+    for (let i = 0; i < 150; i++) {
+      p.step(1 / 60, 0, -1, run)
+      eyes.push(stone(s.x, s.z) + s.jump + eyeHeight(s))
+    }
+    const leaps = eyes.slice(1).map((y, i) => Math.abs(y - eyes[i]))
+    assert.ok(Math.max(...eyes) > 2.7 && s.z < -4, `over it: ${Math.max(...eyes)} ${s.z}`)
+    assert.ok(Math.max(...leaps) < 0.16, `${run}: ${Math.max(...leaps)}`)
+  }
+})
+
 test('mossy stones by the water are the most slippery ground of summer', () => {
   const mossy = tread('stone', { damp: 1 })
   assert.ok(mossy.hold < slick / 2)

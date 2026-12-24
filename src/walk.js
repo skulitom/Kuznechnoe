@@ -622,6 +622,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // The way along the wall that was touched last. In a corner, the way that was tried in
   // vain, and for how long there is no point in trying it again.
   let wallX = 0, wallZ = 0, stuckX = 0, stuckZ = 0, stuck = 0
+  // How far the legs can step up or down right now. After a high step they need a moment.
+  let stretch = stepHeight
   // How the ground gives way, where and in what weather that was asked, and which way it falls.
   let give = firm, feltX, feltZ, feltSeason, feltWeather, fallX = 0, fallZ = 0
   // The share of the usual pace, how deep standing feet have settled, the extra depth of a
@@ -1064,6 +1066,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       queued = Math.max(0, queued - t)
       plunge = Math.max(0, plunge - t)
       stuck -= t
+      stretch = Math.min(stepHeight, stretch + 4.5 * t)
       const target = crouch || plunge ? crouchDrop : 0
       const low = target > 0 || s.crouch > 0
       const stairs = hasStairs && !Number.isFinite(roofY) && inStairs(s.x, s.z)
@@ -1089,7 +1092,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (Math.abs(share - 1) < 0.0001) share = 1
       const usual = landSpeed * share
       const dryPace = usual + (Math.min(usual, low ? pushing.crouch : run ? pushing.run : pushing.walk) - usual) * thick
-      // Legs lift the body by no more than 2.4 m a second, and brake on the way down.
+      // Legs lift the body only so fast, and brake on the way down.
       const rise = s.jump ? 0 : -vx * fallX - vz * fallZ
       const steepest = rise ? Math.hypot(vx, vz) * Math.abs((rise > 0 ? 2.4 : 4) / rise) : Infinity
       const speed = Math.min(steepest, dryPace + ((run ? 2.95 : 1.85) - dryPace) * s.immersion)
@@ -1217,22 +1220,25 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         // The blocks of a cliff stick out over the foot of it. Whoever is behind them may come out.
         return !(face && face(x, z) > Math.max(top, feet) + 0.6 && face(s.x, s.z) <= Math.max(ground, feet) + 0.6)
       }
+      // Goes there, or as much of the way as the legs can lift by now, and returns that part.
       function go(x, z, pushing) {
-        if (!fits(x, z, pushing)) return false
+        if (!fits(x, z, pushing)) return 0
+        const part = airborne || top - feet <= stretch ? 1 : stretch / (top - feet)
+        if (part < 1 && (!fits(x = s.x + part * (x - s.x), z = s.z + part * (z - s.z)) || top - feet > stretch)) return part
         s.x = x
         s.z = z
         if (hasStairs && !Number.isFinite(support)) s.stairStep = stairStep(x, z, s.stairStep)
         if (hasSun && (s.sunUpper || inSunShop(x, z))) s.sunUpper = sunUpper(x, z, s.sunUpper)
         next = top
         nextRoof = support
-        return true
+        return part
       }
       // Along the wall that was touched last, with the part of the pace that goes that way.
       function along(time) {
-        const pace = vx * wallX + vz * wallZ
-        if (pace <= 0 || !go(s.x + wallX * pace * time, s.z + wallZ * pace * time)) return false
-        vx = wallX * pace
-        vz = wallZ * pace
+        const pace = vx * wallX + vz * wallZ, part = pace > 0 && go(s.x + wallX * pace * time, s.z + wallZ * pace * time)
+        if (!part) return false
+        vx = wallX * pace * part
+        vz = wallZ * pace * part
         return true
       }
       // Shelves, trains and steps only tell whether the body fits. So feel for the way they
@@ -1269,11 +1275,18 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           vz = sn * length + c * across
         }
       } else if (vx || vz) swerve(t, airborne ? [] : friends, ground)
-      // Keep pressing against a ledge during the rise of a flip, until the boots clear its edge.
-      if ((vx || vz) && !go(s.x + vx * t, s.z + vz * t, vx * targetX + vz * targetZ > 0) && !slide() && !(s.flip && vy > 0)) vx = vz = 0
+      if (vx || vz) {
+        const part = go(s.x + vx * t, s.z + vz * t, vx * targetX + vz * targetZ > 0)
+        // Keep pressing against a ledge during the rise of a flip, until the boots clear its edge.
+        if (part || !slide() && !(s.flip && vy > 0)) {
+          vx *= part
+          vz *= part
+        }
+      }
 
       const drop = ground - next
-      if (!airborne && drop <= stepHeight) {
+      if (!airborne && drop <= stretch) {
+        stretch -= Math.abs(drop)
         if (Math.abs(drop) > 0.065) stepOffset = clamp(stepOffset + drop, -0.36, 0.36)
       } else {
         if (!airborne) grace = 0.12
