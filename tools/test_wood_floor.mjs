@@ -200,3 +200,20 @@ test('it also knows whether pines, spruces or leafy trees stand there', () => {
   const mixed = groveGround(new Float32Array([0, 0, 0, 9, 1, 0, 0, 9, 0, 0, 1, 9]), 3, dim, 1, new Float32Array([0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0]))
   for (const part of [mixed.leafy, mixed.spruce]) assert.ok(Math.abs(part[700 * dim + 700] - 85) < 2)
 })
+
+test('leaves lie under trees planted by hand too, and no line parts two kinds of floor', () => {
+  // Pines in the west and planted birches in the east. The last row is a spray of leaves on a branch.
+  const rows = [], species = [], dim = 1401
+  for (let x = -60; x < 0; x += 5) for (let z = -40; z <= 40; z += 5) { rows.push(x, 0, z, 14); species.push(drawnKinds.pine, 0, 0, 0) }
+  const count = rows.length / 4
+  for (let x = 2; x < 60; x += 5) for (let z = -40; z <= 40; z += 5) { rows.push(x, 0, z, 9); species.push(drawnKinds.birch, 0, 0, 0) }
+  rows.push(400, 0, 0, 9)
+  species.push(9, 0, 0, 0)
+  const { thick, leafy } = groveGround(new Float32Array(rows), count, dim, 1, new Float32Array(species), rows.length / 4)
+  const at = (list, x) => list[700 * dim + 700 + x / 4]
+  assert.ok(at(thick, -32) > 200 && at(thick, 32) === 0)
+  assert.equal(at(leafy, -32), 0)
+  assert.equal(at(leafy, 32), 255)
+  assert.equal(at(leafy, 400), 0)
+  for (let x = -40; x < 40; x += 4) assert.ok(Math.abs(at(leafy, x) - at(leafy, x + 4)) < 110)
+})

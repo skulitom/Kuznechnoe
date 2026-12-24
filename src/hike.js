@@ -231,8 +231,9 @@ export function hike(scene, H, assets, plants, roads, season, overcast) {
   // Trees. Up close they turn into models with roots and knots. A spruce by the path also gets
   // the bare twigs that hang from the shaded part of its trunk.
   for (const [x, z, h, k] of trees) if (clear(x, z)) plants.trees.push([x, z, h, k])
+  // The trail runs right past the stems. Two of them hold the street plate.
   for (const { x, z, h, r, kind } of stems) {
-    if (!clear(x, z)) continue
+    if (roads.blocked(x, z, null, .8)) continue
     plants.trees.push([x, z, h, kind])
     if (kind > -1) continue
     const foot = H(x, z)

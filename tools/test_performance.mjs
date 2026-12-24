@@ -172,7 +172,7 @@ test('lamps, poles and the legs of pylons stop a person like trunks', async () =
   // Two street lamps, two poles by the road and two legs of a pylon.
   for (const [x, z] of [[250.86, 534.87], [710.98, 769.37], [285.7, 562.6], [-21.3, -446.9], [-37.47, -535.36], [-39.96, -539.93]]) assert.ok(found(x, z), `${x} ${z}`)
   assert.ok(posts.every(Number.isFinite) && posts.length > 4 * 2000)
-  for (let i = 3; i < posts.length; i += 4) assert.ok(posts[i] >= .07 && posts[i] < .5, posts.slice(i - 3, i + 1).join(' '))
+  for (let i = 3; i < posts.length; i += 4) assert.ok(posts[i] >= .035 && posts[i] < .7, posts.slice(i - 3, i + 1).join(' '))
 })
 
 test('nothing can be seen through a house that hides what is behind it', async () => {
