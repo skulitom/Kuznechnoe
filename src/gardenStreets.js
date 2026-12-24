@@ -2,7 +2,7 @@ import * as T from 'three'
 import { roadFurniture } from './roadFurniture.js'
 import { dandelion } from './treePlacement.js'
 import {
-  beds, boat, bushes, central, centralEast, endTrees, fences, footpaths, gardens, greenhouses, houses, kalinovaya, klenovaya, lakeLevel, lampPoles, lesnaya, lines, beryozovaya, onGardenFloor, onGardenStreets,
+  beds, boat, bushes, central, centralEast, endTrees, fences, footpaths, gardens, greenhouses, houses, kalinovaya, klenovaya, lakeLevel, landing, lampPoles, lesnaya, lines, beryozovaya, onGardenFloor, onGardenStreets,
   pads, piers, plots, poleRuns, sands, spur, tanks, trees, woodpiles,
 } from './gardenStreetsPlan.js'
 import { village } from './villageHouses.js'
@@ -16,14 +16,15 @@ const same = (line, other) => line.length === other.length && line[0][0] === oth
 const pale = new T.Color(2.75, 3.3, 2.75), track = new T.Color(1.95, 2.35, 1.95), faint = new T.Color(1.16, 1.42, 1.04), sand = pale
 const laid = [
   [central, [[45, Infinity, 5.2, pale], [0, 48, 2.5, faint]]], [centralEast, [[0, Infinity, 4.6, pale]]], [spur, [[0, Infinity, 3.4, pale]]],
-  [beryozovaya, [[0, 52, 5, pale], [50, 74, 3.8, pale], [72, Infinity, 2.9, track]]], [klenovaya, [[0, 108, 2.9, track], [106, Infinity, 2.3, faint]]],
+  // It widens from the junction with Tsentralnaya, and the landing begins where it ends.
+  [beryozovaya, [[landing, 50, 5, pale], [50, 56, 6.6, pale], [56, 61, 5.7, pale], [61, 66, 4.7, pale], [66, 74, 3.8, pale], [72, Infinity, 2.9, track]]], [klenovaya, [[0, 108, 2.9, track], [106, Infinity, 2.3, faint]]],
   [kalinovaya, [[0, Infinity, 3, track]]], [lesnaya, [[92, Infinity, 3.3, track], [0, 94, 2.3, faint]]],
 ]
 export function gardenRoad(line, { strip, gravel }) {
   const found = laid.find(([points]) => same(line, points))
   if (!found) return false
   const street = Object.values(lines).find(({ spot }) => { const [x, z] = spot(0); return hypot(x - line[0][0], z - line[0][1]) < .01 })
-  found[1].forEach(([from, to, width, tint], i) => strip(gravel, street.beside(from, min(to, street.length), 0, 4), width, .066 + .003 * (found[1].length - i), tint))
+  found[1].forEach(([from, to, width, tint], i) => strip(gravel, street.beside(from, min(to, street.length), 0, 4), width, .066 + .0015 * (found[1].length - i), tint))
   return true
 }
 
