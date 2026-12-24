@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { pair } from './clothesStock.js'
 import { offered } from './grocerStock.js'
-import { blade, bright, cycle, plainWalls, side as against, spread } from './shopKit.js'
+import { blade, bright, cycle, faces, plainWalls, side as against, spread } from './shopKit.js'
 import { shopkeeper } from './sunStock.js'
 import { cloth, coats, entry, height, horse, ice, opening, outfits, room, seller, shoes, side, threads, till, toys, umka, yarn } from './umkaPlan.js'
 import { cloths, games } from './umkaPrint.js'
@@ -67,8 +67,9 @@ export function rubberBall(w, t, y, v, r = 0.079) {
   w.ball(t, y + r, v, r, r, r, 0xc8403a)
   w.rod(t, y + r, v, r * 1.008, r * 0.25, 0xf4e3a2, 0, 0.35)
 }
-// Everything laid by `lay` can be taken off its shelf.
-const sell = (kit, w, id, t, y, v, size, lay, more) => offered(kit, id, w.at(t, y, v), size, lay, more)
+// Everything laid by `lay` can be taken off its shelf, from the side it faces.
+// The size is given along the shelf, up, and out into the room.
+const sell = (kit, w, id, t, y, v, size, lay) => offered(kit, id, w.at(t, y, v), size, lay, { angle: faces(w) })
 function truck(w, t, y, v, k, cab = 0x3f7f5c, body = 0xd9a93a) {
   w.box(t, y + 0.045 * k, v, 0.27 * k, 0.018 * k, 0.09 * k, 0x2b2e34)
   w.box(t + 0.045 * k, y + 0.088 * k, v, 0.165 * k, 0.066 * k, 0.105 * k, body)
@@ -383,10 +384,10 @@ function corner(kit) {
     w.box(0.76, 0.882, 0.24, 0.42, 0.018, 0.32, 0xb98f62)
     for (let i = 0; i < 9; i++) {
       const t = 0.62 + (i % 3) * 0.13, v = 0.14 + (i / 3 | 0) * 0.095
-      sell(kit, w, 'bulochka', t, 0.89, v, [0.085, 0.06, 0.11], () => w.ball(t, 0.915, v, 0.052, 0.032, 0.04, [0xc77a30, 0xdc9a4a, 0xb8662a][i % 3]))
+      sell(kit, w, 'bulochka', t, 0.89, v, [0.11, 0.06, 0.085], () => w.ball(t, 0.915, v, 0.052, 0.032, 0.04, [0xc77a30, 0xdc9a4a, 0xb8662a][i % 3]))
     }
     // The picture on the front is what is inside, and there is always another.
-    kit.shop.offer('stakan', ...w.at(long / 2, 0.37, deep), [0.06, 0.3, 0.84], { refill: 1.5 })
+    kit.shop.offer('stakan', ...w.at(long / 2, 0.37, deep), [0.84, 0.3, 0.06], { refill: 1.5, angle: faces(w) })
   }
   // Notices and the giraffe everybody is measured against.
   print('growth', 0.96, 1.05, room.front + 0.008, 0.21, 1.34, 0, 1, bright(1.05))

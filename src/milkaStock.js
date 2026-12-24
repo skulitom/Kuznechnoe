@@ -445,7 +445,7 @@ function dining(kit) {
 // x and d are map directions of the room here.
 function laid(kit) {
   const w = side(kit, 0, 0, 0, -1), y = 0.76
-  const serve = (id, x, y, v, size, lay) => offered(kit, id, w.at(x, y, v), size, lay, { refill: 20 })
+  const serve = (id, x, y, v, size, lay) => offered(kit, id, w.at(x, y, v), size, lay, { refill: 20, open: true })
   const drink = (id, x, y, v, color) => serve(id, x, y, v, [0.075, 0.11, 0.075], () => tumbler(w, x, y, v, color, 0.094))
   {
     const d = -tables[0].front - 0.4

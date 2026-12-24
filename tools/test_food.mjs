@@ -149,6 +149,32 @@ test('everything on the menu is within reach of a shopper', () => {
   assert.deepEqual(foodIds.filter(id => !isRest(id) && !sold.has(id)).sort(), [...dishIds, ...fireIds, ...found].sort(), 'only what is cooked at home or on a campfire, or found, is not for sale')
 })
 
+test('toys and the café table can be reached from wherever there is room to stand', () => {
+  const least = { umka: 45, milka: 27, everest: 12 }, fresh = new Set([...'myach tarelka nevalyashka yula puzyri pistolet ledenets istochnik bulochka stakan kalitka uha chernichnik slivochnaya mors travyanoy'.split(' ')])
+  for (const name of Object.keys(least)) {
+    const { stalls, inside, blocked } = shops[name], poor = []
+    let seen = 0
+    for (const shop of stalls) for (const g of shop.goods) {
+      if (!g.id || !fresh.has(g.id) || (name === 'everest' && !g.sin)) continue
+      seen++
+      const p = world(shop, g), y = new T.Vector3().setFromMatrixPosition(shop.parent.matrixWorld).y + 1.77
+      const front = new T.Vector3(g.sin, 0, g.cos).transformDirection(shop.parent.matrixWorld)
+      let spots = 0, good = 0
+      for (let far = .6; far < (name === 'everest' ? 3.2 : 1.7); far += .15) for (let turn = 0; turn < 48; turn++) {
+        const x = p.x + far * Math.sin(turn * Math.PI / 24), z = p.z + far * Math.cos(turn * Math.PI / 24)
+        if (!inside(x, z) || blocked(x, z) || (!g.open && (p.x - x) * front.x + (p.z - z) * front.z > -.4 * far)) continue
+        spots++
+        const aim = aimedWare({ x, y, z }, Math.atan2(x - p.x, z - p.z), Math.atan2(y - p.y, Math.hypot(x - p.x, z - p.z)))
+        // A neighbour of the same kind in front of it is as good.
+        if (aim?.ware.id === g.id) good++
+      }
+      if (!spots || good < .4 * spots) poor.push(`${g.id} ${good} of ${spots}`)
+    }
+    assert.deepEqual(poor, [], name)
+    assert.ok(seen >= least[name], `${name}: ${seen}`)
+  }
+})
+
 test('no shop has as many kinds of sweets as the long counter at Yubileynaya 1', () => {
   const kinds = ([shop]) => new Set(shop.goods.map(g => g.id).filter(id => id in classics.candy || id in classics.treats || id === 'petushok'))
   const here = kinds(shops.sweetShop.stalls)

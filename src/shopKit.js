@@ -23,6 +23,9 @@ export function pierced(l, r, low, high, gaps, put) {
   if (r > start) put(start, r, low, high)
 }
 
+// Which way the goods on a wall look, as `offer` wants it.
+export const faces = ({ nx, nd }) => Math.atan2(nx, -nd)
+
 // Work against one wall at a time: t runs to the right as the customer sees
 // it, y up from the floor and v out into the room.
 export function side({ box, cylinder, produce, panel, sheet, print }, x, d, nx, nd) {

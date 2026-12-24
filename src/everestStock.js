@@ -3,7 +3,7 @@ import { aisle, counter, entry, freezer, height, opening, radiator, reach, room,
 import { cards } from './everestPrint.js'
 import { geranium, offered } from './grocerStock.js'
 import { loaf, loafSize } from './loaves.js'
-import { bright, cycle, pierced, side as against, spread } from './shopKit.js'
+import { bright, cycle, faces, pierced, side as against, spread } from './shopKit.js'
 import { pastry, shopkeeper } from './sunStock.js'
 import { rubberBall } from './umkaStock.js'
 
@@ -184,7 +184,7 @@ function soap(w, t, y, v, color) {
   w.rod(t, y + 0.089, v, 0.0165, 0.022, 0xf0c23a)
 }
 function beachBays(kit, w, pitch, first) {
-  const sell = (id, t, y, v, size, lay) => offered(kit, id, w.at(t, y, v), w.nx ? [size[2], size[1], size[0]] : size, lay)
+  const sell = (id, t, y, v, size, lay) => offered(kit, id, w.at(t, y, v), size, lay, { angle: faces(w) })
   const a = (first + 0.5) * pitch, b = (first + 1.5) * pitch, half = pitch / 2 - 0.05
   const tag = (id, t, y) => w.art('tag_' + id, t, y - 0.014, shelf + 0.003, 0.13, 0.047)
   spread(a - half, a + half, 5, t => sell('myach', t, five[0], 0.24, [0.16, 0.16, 0.16], () => rubberBall(w, t, five[0], 0.24)))
