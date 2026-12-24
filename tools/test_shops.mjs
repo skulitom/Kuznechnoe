@@ -9,6 +9,7 @@ import { indoors } from '../src/ambience.js'
 import { footing } from '../src/footing.js'
 import { footpaths } from '../src/footpaths.js'
 import { doorWatch } from '../src/doorAudio.js'
+import { swingDoor } from '../src/swingDoor.js'
 import { openShops, shopAt, shopDoors, standingOpen } from '../src/openShops.js'
 import { shopFronts } from '../src/shopFronts.js'
 import * as pharmacyPlan from '../src/pharmacyPlan.js'
@@ -204,6 +205,18 @@ test('doors shut from inside, never close on anyone, and are heard', () => {
   // The veranda door is found open, and swings out over the deck.
   assert.ok(standingOpen.milkaVerandaOpen && standingOpen.milkaVerandaOut && standingOpen.milkaVerandaSwing === 1)
   assert.equal(standingOpen.milkaYardOpen, undefined)
+})
+
+test('a door that is being closed stops at whoever steps into its way', () => {
+  const door = swingDoor({ x: 0, w: 0, width: 1 }, (x, z) => [x, z], 0, 'test'), s = { x: .45, z: -.65, testSwing: .3 }
+  for (let i = 0; i < 90; i++) {
+    door.advance(s, 1 / 60, false)
+    assert.ok(!door.blocked(s.x, s.z, s))
+  }
+  assert.ok(s.testOpen && s.testSwing > .3 && s.testSwing < 1, 'it opened as far as it could')
+  s.z = -3
+  door.advance(s, 1, false)
+  assert.equal(s.testSwing, 1)
 })
 
 test('there is room to stand at every fitting, and nothing can be walked through', () => {
