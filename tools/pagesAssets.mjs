@@ -2,7 +2,7 @@ import { copyFile, readFile, readdir, writeFile, unlink, mkdir } from 'node:fs/p
 import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { places } from '../src/places.js'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { layouts, pack, unpack } from '../src/dataPack.js'
@@ -22,13 +22,14 @@ export function packData(name, input) {
 // which parts the walls need now.
 const print = file => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16)
 export const original = (name, root = 'public') => join(root, texturePath(name, false))
+export const packedPath = (name, root = '.') => join(root, 'packed', basename(texturePath(name, true, [name])))
 export const bits = cells => Buffer.from(Array.from({ length: Math.ceil(cells.length / 8) }, (_, i) => cells.slice(8 * i, 8 * i + 8).reduce((byte, one, j) => byte | one << j, 0)))
 export function packedPictures(used, root = '.') {
   const list = join(root, 'packed/index.json')
   if (!existsSync(list)) return []
   return Object.entries(JSON.parse(readFileSync(list, 'utf8'))).filter(([name, { original: mark, kept }]) => {
     const parts = kept && Buffer.from(kept, 'base64')
-    const fresh = existsSync(join(root, 'packed', name + '.avif')) && print(original(name, join(root, 'public'))) === mark &&
+    const fresh = existsSync(packedPath(name, root)) && print(original(name, join(root, 'public'))) === mark &&
       (!kept || used?.[name] && bits(used[name].cells).every((byte, i) => !(byte & ~parts[i])))
     if (!fresh) console.warn(`${name} or the walls with it have changed. Run node tools/pack_pictures.mjs ${name} to make its download smaller again.`)
     return fresh
@@ -96,7 +97,7 @@ export async function pagesAssets(dir, packed) {
     await unlink(join(dir, texturePath(name, false)))
   }
   // Older browsers still get the WebP of these.
-  for (const name of packed) await copyFile(join('packed', name + '.avif'), join(dir, texturePath(name, true, [name])))
+  for (const name of packed) await copyFile(packedPath(name), join(dir, texturePath(name, true, [name])))
   // Limit concurrent full-resolution decodes on small CI runners.
   const queue = [...townTextures, ...landscapeTextures, 'ground'].filter(name => !pieces[name])
   async function encode() {
