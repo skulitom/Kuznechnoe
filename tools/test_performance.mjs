@@ -2048,6 +2048,15 @@ test('a distant carving drops hidden detail without losing its size and returns 
   }
   assert.ok(box.getSize(v).toArray().every(size => size > 1.85))
   assert.ok(area > 0.88 * 4 * Math.PI && area < 1.1 * 4 * Math.PI, String(area))
+  // The surface stays closed: every edge is shared with a neighbouring face.
+  const edges = new Map(), place = i => [p.getX(i), p.getY(i), p.getZ(i)].join()
+  for (let i = 0; i < list.length; i += 3)
+    for (const [k, w] of [[0, 1], [1, 2], [2, 0]]) {
+      const from = place(list[i + k]), to = place(list[i + w])
+      edges.set(from + '|' + to, (edges.get(from + '|' + to) ?? 0) + 1)
+      edges.set(to + '|' + from, (edges.get(to + '|' + from) ?? 0) - 1)
+    }
+  assert.ok([...edges.values()].every(open => !open), `${[...edges.values()].filter(Boolean).length / 2} open edges`)
   const mesh = distantDetail(new T.Mesh(geometry, new T.MeshBasicMaterial()), 0.2)
   const camera = new T.PerspectiveCamera(60, 1, 0.1, 9000)
   const renderer = { info: { render: { frame: 1 } }, domElement: { height: 1080 } }, full = geometry.index
