@@ -622,22 +622,19 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const felt = () => s.x === feltX && s.z === feltZ && s.season === feltSeason && s.weather === feltWeather
   // The slope of the land itself. Benches and steps are no slope.
   const land = (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity)
-  function feel() {
+  function feel(ground) {
     feltX = s.x
     feltZ = s.z
     feltSeason = s.season
     feltWeather = s.weather
-    give = !tread || Number.isFinite(roofY) || s.onShoulders || s.swimming || icy ? firm : tread()
+    const off = !tread || Number.isFinite(roofY) || s.onShoulders || s.swimming || icy
+    give = off ? firm : tread()
     fallX = fallZ = 0
-    if (give.hold >= slick && give.sink < 0.05) return
+    // Whoever is on a bridge does not feel the bank under it.
+    if (off || ground > land(s.x, s.z) + 0.1) return
     const reach = 0.3
     fallX = (land(s.x - reach, s.z) - land(s.x + reach, s.z)) / (2 * reach)
     fallZ = (land(s.x, s.z - reach) - land(s.x, s.z + reach)) / (2 * reach)
-    const steep = Math.hypot(fallX, fallZ)
-    if (steep > 1) {
-      fallX /= steep
-      fallZ /= steep
-    }
   }
   // Loose stones, sand and wet grass only give way under a runner. The firmer the ground, the
   // better it holds a walker. On anything slippery both slide.
@@ -1077,14 +1074,17 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         stairs ? (run ? 3.8 : 2.35 - 0.75 * inside) : run ? 8 : 3.8
       const thick = Number.isFinite(roofY) || s.onShoulders ? 0 : brush(s.x, s.z, s.jump)
       // Uphill in sand or snow every step slides back a little, and on wet moss a lot.
-      const uphill = Math.max(-0.2, -axisX * fallX - axisZ * fallZ) * (give.hold < slick ? Math.max(0.9, 0.6 * weight / give.hold) : 0.9)
+      const uphill = clamp(-axisX * fallX - axisZ * fallZ, -0.2, 1) * (give.hold < slick ? Math.max(0.9, 0.6 * weight / give.hold) : give.sink < 0.05 ? 0 : 0.9)
       // Careful steps lose less.
       const left = low ? Math.sqrt(give.walk) : run ? give.run : give.walk
       share += (left * Math.max(give.hold < slick ? 0.3 : 0.5, 1 - uphill) * (1 - 3 * mire) - share) * (1 - Math.exp(-9 * t))
       if (Math.abs(share - 1) < 0.0001) share = 1
       const usual = landSpeed * share
       const dryPace = usual + (Math.min(usual, low ? pushing.crouch : run ? pushing.run : pushing.walk) - usual) * thick
-      const speed = dryPace + ((run ? 2.95 : 1.85) - dryPace) * s.immersion
+      // Legs lift the body by no more than 2.4 m a second, and brake on the way down.
+      const rise = s.jump ? 0 : -vx * fallX - vz * fallZ
+      const steepest = rise ? Math.hypot(vx, vz) * Math.abs((rise > 0 ? 2.4 : 4) / rise) : Infinity
+      const speed = Math.min(steepest, dryPace + ((run ? 2.95 : 1.85) - dryPace) * s.immersion)
       const targetX = axisX * speed, targetZ = axisZ * speed
       // Release under a low canopy keeps the player down until there is room.
       if (s.crouch !== target && (target || canStand(ground))) {
@@ -1140,7 +1140,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         icy = onIce(ground)
         // Every 15 cm of the way, and once more where the walker comes to rest.
         const rest = !right && !back && !vx && !vz
-        if (tread && !felt() && (rest || s.season !== feltSeason || s.weather !== feltWeather || !(Math.hypot(s.x - feltX, s.z - feltZ) < 0.15))) feel()
+        if (tread && !felt() && (rest || s.season !== feltSeason || s.weather !== feltWeather || !(Math.hypot(s.x - feltX, s.z - feltZ) < 0.15))) feel(ground)
       }
       // Preserve the backward impulse, with enough air control to steer.
       const blend = 1 - Math.exp(-t * (s.flip || kicked ? 1.3 : airborne ? 14 : s.swimming ? 6 : give.push))
@@ -1359,7 +1359,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           footPhase = 0
           if (vy < -2) {
             icy = onIce(ground)
-            feel()
+            feel(ground)
             landed = Math.min(0.6, -0.07 * vy) * give.sink
             onFootfall?.(pace, true)
             slip(pace, 2, low)

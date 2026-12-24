@@ -3001,7 +3001,7 @@ async function start() {
     blocked: () => modal.open || !!world.cats.petting,
     // Anything thrown indoors has to land on the shelves and counters you see.
     needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker || p.food === popperId) || s.food === popperId ||
-      (s.snowball && indoors(s.x, s.z)),
+      s.finds === 'burs' || (s.snowball && indoors(s.x, s.z)),
   })
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })

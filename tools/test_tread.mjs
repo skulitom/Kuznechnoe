@@ -105,6 +105,25 @@ test('a hill of sand or snow is harder than flat sand', () => {
   }
 })
 
+test('legs lift the body only so fast, and a gentle hill is like a flat road', () => {
+  const flat = on(firm), hill = on(firm, { slope: 0.28 })
+  for (const w of [flat, hill]) w.go(2, { back: -1, run: true })
+  assert.deepEqual([hill.s.x, hill.s.z], [flat.s.x, flat.s.z])
+  for (const slope of [1, 2, 4]) for (const run of [false, true]) {
+    const up = on(firm, { slope }), down = on(firm, { slope: -slope })
+    for (const w of [up, down]) w.go(1, { back: -1, run })
+    const a = up.s.z, b = down.s.z
+    for (const w of [up, down]) w.go(1, { back: -1, run })
+    const lift = slope * (a - up.s.z), drop = slope * (b - down.s.z)
+    assert.ok(lift > 2 && lift < 2.5 && drop > 3.5 && drop < 4.1, `${slope} ${run}: ${lift} up, ${drop} down`)
+  }
+  // Across the slope nothing holds anybody back.
+  const s = { mode: 'walk', season: 1, weather: 'clear', x: 0, z: 0, yaw: -Math.PI / 2, pitch: 0 }
+  const p = walker(empty, s, true, (x, z) => -3 * z, undefined, [], undefined, { tread: () => firm, chance: never })
+  for (let i = 0; i < 120; i++) p.step(1 / 60, 0, -1, true)
+  assert.ok(p.velocity().x > 7.9, `${p.velocity().x}`)
+})
+
 test('mossy stones by the water are the most slippery ground of summer', () => {
   const mossy = tread('stone', { damp: 1 })
   assert.ok(mossy.hold < slick / 2)
