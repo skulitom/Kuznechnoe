@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mains } from './powerCut.js'
 import { helmetGeometry } from './helmet.js'
 import { crops, feeders, outCrops, outSize, powerPrint, powerSigns, size } from './powerPrint.js'
 import { bench, boards, cabinets, chair, couch, desk, dialTurn, entry, height, helmets, inner, keys, lengthways, opening, panels, phone, poles, powerHouse, racks, room, shelf, sill, teaTable, windows } from './powerHousePlan.js'
@@ -516,6 +517,8 @@ function age(kit) {
 }
 
 // ----- Light -----
+// The last number is for the two front rooms. When the power fails, the batteries keep them dimly
+// lit, and the lamps on the panels shine on.
 const v3 = (...v) => `vec3(${v.map(n => n.toFixed(4)).join(',')})`
 const { corner, angle, level } = powerHouse
 const head = `vec3 bareColor; varying vec3 vHouse; uniform vec4 houseLamps;
@@ -524,12 +527,12 @@ const head = `vec3 bareColor; varying vec3 vHouse; uniform vec4 houseLamps;
     vec3 warm = vec3(1.,.9,.72), day = vec3(.95,1.,1.05) * houseLamps.z;
     if (p.z < 3.475) {
       // The two front rooms. Daylight falls in through the window of the duty room.
-      if (p.x < 5.625) return warm * (.3 + .72 * bulbAt(p, ${v3(2.9, 2.72, 2.1)}, .16)) + day * .5 * exp(-.32 * p.z) * (.55 + .45 * smoothstep(3.6, 0., abs(p.x - 2.7)));
-      return warm * (.27 + .74 * bulbAt(p, ${v3(7.6, 2.72, 1.95)}, .17)) + day * .05;
+      if (p.x < 5.625) return houseLamps.w * warm * (.3 + .72 * bulbAt(p, ${v3(2.9, 2.72, 2.1)}, .16)) + day * .5 * exp(-.32 * p.z) * (.55 + .45 * smoothstep(3.6, 0., abs(p.x - 2.7)));
+      return houseLamps.w * warm * (.27 + .74 * bulbAt(p, ${v3(7.6, 2.72, 1.95)}, .17)) + day * .05;
     }
     // What the hall lets through the arch grows weaker down the corridor.
     float aside = max(0., abs(p.x - 7.6) - .72), arch = exp(-.62 * (p.z - 3.4) - 2.4 * aside);
-    vec3 light = warm * (.05 + .5 * arch);
+    vec3 light = warm * (.05 + .5 * arch) * houseLamps.w;
     bool passage = abs(p.x - 7.6) < .775 && p.z < 6.275;
     if (passage) light += warm * houseLamps.x * (.12 + 1.05 * bulbAt(p, ${v3(7.6, 2.7, 4.87)}, .42));
     else light += warm * houseLamps.x * .28 * exp(-1.5 * aside - .9 * max(0., abs(p.z - 4.87) - .5));
@@ -571,9 +574,8 @@ function shades(group) {
     return material
   }
   const lit = new T.Color(1.5, 1.42, 1.2), off = new T.Color(0x3c3a34)
-  make(lamps.front, height - 0.575, 0.145).color.copy(lit)
-  const [corridor, rooms] = [make(lamps.corridor, height - 0.6, 0.034, 1.35), make(lamps.rooms, height - 0.6, 0.036, 1.3)]
-  return (a, b) => { corridor.color.lerpColors(off, lit, a); rooms.color.lerpColors(off, lit, b) }
+  const [front, corridor, rooms] = [make(lamps.front, height - 0.575, 0.145), make(lamps.corridor, height - 0.6, 0.034, 1.35), make(lamps.rooms, height - 0.6, 0.036, 1.3)]
+  return (a, b, c) => { corridor.color.lerpColors(off, lit, a); rooms.color.lerpColors(off, lit, b); front.color.lerpColors(off, lit, c) }
 }
 
 // ----- Things that move -----
@@ -634,6 +636,8 @@ function clockHands(group) {
 
 // The town adds the flashlight and the like to whatever joins it, so the rooms are finished before that.
 function furnish(site, surface, lights) {
+  // This house has lamps of its own.
+  site.userData.lamplit = false
   const group = new T.Group()
   const parts = batch(group, { sides: 16, ball: [14, 10] }), shining = batch(group, { ball: [10, 8] }), print = powerPrint(surface, parts), map = print.plain.map
   const halo = new T.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })
@@ -648,14 +652,14 @@ function furnish(site, surface, lights) {
   return (state, worn) => {
     hats.forEach((hat, i) => { hat.visible = !worn.includes(i + 1) })
     call(state); tick(state)
-    const [a, b] = keys.map(key => state[key.at] || 0)
-    lights.value.set(a, b, daylight[state.timeOfDay] ?? 1, 0); shine(a, b)
+    const power = mains(state), [a, b] = keys.map(key => (state[key.at] || 0) * power), c = 0.22 + 0.78 * power
+    lights.value.set(a, b, daylight[state.timeOfDay] ?? 1, c); shine(a, b, c)
   }
 }
 const daylight = { morning: 0.75, daytime: 1, evening: 0.35, night: 0.02 }
 
 export function powerHouseFront({ scene, frame, rod, surface, Batch }) {
-  const { box, local } = frame(corner[0], level - sill, corner[1], angle), lights = { value: new T.Vector4(0, 0, 1, 0) }
+  const { box, local } = frame(corner[0], level - sill, corner[1], angle), lights = { value: new T.Vector4(0, 0, 1, 1) }
   const hole = ({ left, right, low = 0, high = opening.top }) => [(left + right) / 2, (low + high) / 2, -0.38, right - left, high - low, 0], pane = z => ({ left, right, low, high }) => [(left + right) / 2, (low + high) / 2, z, right - left, high - low]
   let show
   const { root, shade, update, furnish: rest } = shopInside({ scene, local, angle }, powerHouse, dusk, group => { show = furnish(group, surface, lights) }, [opening, windows[0]].map(hole))

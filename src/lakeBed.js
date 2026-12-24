@@ -57,7 +57,7 @@ export const clearWater = `
     floorTone*=1.+(1.-cloudLevel)*sharp*(.9*pow(ripple,4.)-.09);
   }
   vec3 under=vec3(.0105,.0185,.0185)*(1.-through)*(.8+.4*a)+floorTone*through*.88;
-  under*=mix(vec3(1.),vec3(.2,.26,.36),smoothstep(.1,1.,air.y));
+  under*=mix(vec3(1.),vec3(.2,.26,.36),smoothstep(.1,1.,dusk));
 `
 
 // The swimming beach after a summer day: coarse orange sand full of dents from feet.

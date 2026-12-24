@@ -113,6 +113,7 @@ import {
 import { walkAmbience, indoors } from './ambience.js'
 import { quarryEvents } from './quarry.js'
 import { thunderstorm } from './thunderstorm.js'
+import { powerCut, powered } from './powerCut.js'
 import { snowPlay } from './snowPlay.js'
 import { sandPrints } from './sandPrints.js'
 import { sprayPaint } from './spray.js'
@@ -260,6 +261,7 @@ let player,
   ambience,
   quarry,
   storm,
+  outage,
   snow,
   treads,
   spray,
@@ -1301,12 +1303,17 @@ function switchMode(mode, capture = true) {
   dock()
 }
 function setTV(elapsed, set) {
-  world.tv[set].power(elapsed)
+  world.tv[set].power(powered(s) ? elapsed : null)
   dirty = true
 }
 function switchTV(on, set) {
   setTV(on ? 0 : null, set)
   friends.switchTV(on, set)
+}
+// Whatever was on goes off with the power. Lamps look at the mains by themselves.
+function blackOut() {
+  for (const set of ['study', 'lounge']) if (world?.tv[set].on) world.tv[set].power(null)
+  if (pc?.on) pc.fail()
 }
 function tapeFailed() {
   tell(tr('Не удалось воспроизвести видео', 'Couldn’t play this video'))
@@ -1719,9 +1726,10 @@ function interact() {
     if (sunPacks.includes(what)) return takePack(what)
     if (what === 'tv') {
       const set = nearSet(), tv = world.tv[set]
+      if (!powered(s)) return ambience.forage('clunk', s, .3)
       return tv.needsTape ? chooseTape() : switchTV(!tv.on, set)
     }
-    if (what === 'computer') return showComputer()
+    if (what === 'computer') return powered(s) ? showComputer() : ambience.forage('clunk', s, .3)
     if (what === 'diagram') return showRailMap()
     if (powerAction(s) && usePowerDoor(s)) {
       if (what === 'buzz') ambience.buzzer()
@@ -2535,7 +2543,7 @@ function navigate() {
   showComputer = () => {
     freeCursor()
     pc ??= desktop({
-      reduced, sound: kind => ambience.forage(kind, s), hearing: () => ambience.enabled, toggleSound: () => ambience.toggle(),
+      reduced, powered: () => powered(s), sound: kind => ambience.forage(kind, s), hearing: () => ambience.enabled, toggleSound: () => ambience.toggle(),
       leave: () => usingComputer() && modal.close(),
       changed() {
         world.monitor.show(pc.on && pc.sketch)
@@ -3177,8 +3185,12 @@ async function start() {
   storm = thunderstorm({
     state: s, reduced,
     play: strike => ambience.thunder(strike, player.onRoof),
-    send: strike => friends.lightning(strike),
+    send: strike => {
+      friends.lightning(strike)
+      outage.struck()
+    },
   })
+  outage = powerCut({ state: s, reduced, send: (left, age) => friends.dark(left, age) })
   const rooms = world && drawnRooms(world.surfaces)
   snow = snowPlay(s, player, ambience.snowEffect, reduced, rooms)
   if (world) spray = sprayPaint({
@@ -3326,6 +3338,8 @@ async function start() {
     onTV: setTV,
     onBlast: () => { if (!document.hidden) quarry.trigger(true) },
     onLightning: strike => { if (!document.hidden) storm.receive(strike) },
+    darkness: () => outage.now,
+    onDark: (left, age) => outage.receive(left, age),
     onConditions(changes) {
       if (!Object.keys(changes).some(k => s[k] !== changes[k])) return
       Object.assign(s, changes)
@@ -3409,6 +3423,12 @@ async function start() {
     stirWater(dt)
     const schedule = friends.schedulesBlasts && !document.hidden
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    const lit = powered(s)
+    if (outage.step(dt)) {
+      dirty = true
+      if (lit && !powered(s)) blackOut()
+      else if (!lit && powered(s) && usingComputer() && !pc.on) pc.power()
+    }
     if (fireworkShow.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (petards.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (nibbling && mouthful[s.finds] && wild.use()) dirty = true
@@ -3585,6 +3605,7 @@ async function start() {
         overcast: !!s.overcast,
         weather: s.weather,
         ...(s.weather === 'thunderstorm' && { storm: { lightning: s.lightning ?? null, thunderIn: storm.delay } }),
+        ...(!powered(s) && { power: 'out' }),
         timeOfDay: s.timeOfDay,
         event: s.event,
         place: selected?.name,

@@ -12,7 +12,7 @@ import { oldNames, screens } from './screenPlan.js'
 const { max, min, round } = Math
 const bar = 30
 
-export function desktop({ sound, hearing, toggleSound, leave, changed, reduced }) {
+export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, powered = () => true }) {
   const root = make('div', 'pc'), desk = make('div', 'pcDesk'), sky = make('canvas', 'pcSky'), icons = make('div', 'pcIcons')
   const taskbar = make('div', 'pcBar'), start = make('button', 'pcStart'), tasks = make('div', 'pcTasks'), tray = make('div', 'pcTray')
   const clock = make('time'), speaker = make('button', 'pcSpeaker'), curtain = make('div', 'pcCurtain')
@@ -384,12 +384,14 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced }
       later(500, () => state === 'off' && leave())
     })
   }
-  function cut() {
+  // A note or a drawing that was not saved is still open when the computer starts again
+  // after the power has failed.
+  function cut(kept) {
     state = 'off'
     for (const timer of timers) clearTimeout(timer)
     timers.clear()
     asking?.()
-    for (const w of [...windows]) w.close(true)
+    for (const w of [...windows]) if (!kept || !w.leaving) w.close(true)
     closeMenus()
     draw()
     tell()
@@ -406,6 +408,7 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced }
     } else if (message) curtain.append(image('logo', 56), make('p', '', message))
   }
   function boot() {
+    if (!powered()) return
     state = 'boot'
     if (!used) {
       used = true
@@ -529,6 +532,7 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced }
       else if (state === 'on') asking || turnOff()
       else if (state === 'boot') cut()
     },
+    fail: () => cut(true),
     // Put away a menu or a question first. False when there is nothing open.
     back() {
       if (closeMenus()) return true

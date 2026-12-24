@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lamplit } from './roomLamps.js'
 import { shopAngle, shopPoint } from './shopPlan.js'
 import { counter, doorX, leaf, opening, rise, sill, stair } from './sunPlan.js'
 import { batch } from './shopBatch.js'
@@ -228,7 +229,7 @@ export function installSunShop(scene, surface) {
   let interior, lift, expected
   function furnish() {
     if (interior) return interior
-    interior = group(root)
+    interior = lamplit(group(root))
     const floor = tiledFloor(surface)
     lift = hatch(interior, print)
     for (const upper of [false, true]) {

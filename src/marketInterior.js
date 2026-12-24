@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lamplit } from './roomLamps.js'
 import { batch } from './shopBatch.js'
 import { market, lobby, shopFloor } from './novostroyekPlan.js'
 import {
@@ -98,7 +99,7 @@ export function installMarket(scene, surface, signs, assets) {
   // the offline edition.
   function furnish() {
     if (fitted) return fitted
-    fitted = new T.Group()
+    fitted = lamplit(new T.Group())
     root.add(fitted)
     gate = entranceGate(fitted, batch, surface)
     staff = salesFloor(fitted, surface, assets)

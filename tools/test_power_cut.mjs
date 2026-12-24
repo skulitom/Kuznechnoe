@@ -1,0 +1,167 @@
+// In a thunderstorm the power fails across the whole town, and comes back.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { MeshBasicMaterial, Group, Mesh, Scene } from 'three'
+import { roomLight } from '../src/atmosphere.js'
+import { lampNames, lampOn, switchedOn, toggleLamp } from '../src/flatLamps.js'
+import { flatLight } from '../src/flatLight.js'
+import { failing, mains, powerCut, powered, roomLevel } from '../src/powerCut.js'
+import { lamplit, roomLamps } from '../src/roomLamps.js'
+import { powerHouse } from '../src/powerHousePlan.js'
+import { lamplight } from '../src/shopKit.js'
+import { shopPosition } from '../src/marketPlan.js'
+import { humMap } from '../src/townHums.js'
+import { aboard, datum } from '../src/stationPlan.js'
+import { eastMap } from '../src/eastRidge.js'
+
+const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647
+// Somewhere inside the train at the station.
+function aboardAt() {
+  for (let x = 600; x < 1100; x += 3) for (let z = 900; z < 1300; z++) if (aboard(x, z)) return [x, z]
+}
+const storm = more => ({ weather: 'thunderstorm', season: 2, timeOfDay: 'night', ...more })
+// A storm in which lightning strikes every twenty seconds.
+function weather(cut, state, seconds, each = () => {}) {
+  for (let t = 0; t < seconds; t += 0.05) {
+    if (Math.floor(t / 20) !== Math.floor((t + 0.05) / 20)) cut.struck()
+    cut.step(0.05)
+    each(t)
+  }
+}
+
+test('now and then a storm takes the power for a minute or two, and nothing else does', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const state = storm(), told = [], cut = powerCut({ state, send: (...said) => told.push(said), random: dice(seed * 77) })
+    const dark = []
+    let last = true, since = 0
+    weather(cut, state, 1800, t => {
+      if (powered(state) === last) return
+      last = !last
+      if (last) dark.push([since, t - since])
+      else since = t
+    })
+    const long = dark.filter(([, length]) => length > 5)
+    assert.ok(long.length >= 4 && long.length <= 9, `${long.length} times in half an hour`)
+    assert.ok(long[0][0] > 55 && long[0][0] < 130, `first after ${long[0][0]} s`)
+    for (const [, length] of long) assert.ok(length > 55 && length < 135, `${length} s`)
+    // Everybody hears when it goes and when it is back.
+    assert.ok(told.every(([left], i) => (i % 2 ? left === 0 : left >= 60)), JSON.stringify(told))
+  }
+  const state = storm({ weather: 'rain' }), cut = powerCut({ state, send: assert.fail, random: dice(5) })
+  for (let i = 0; i < 4000; i++) cut.step(0.1)
+  assert.equal(mains(state), 1)
+})
+
+test('the lamps dip once and never flicker, and with reduced motion they only fade', () => {
+  for (const reduced of [false, true]) {
+    let falls = 0, down = false, before = 1
+    for (let age = 0; age < 3; age += 0.01) {
+      const now = failing(age, reduced)
+      assert.ok(now >= 0 && now <= 1 && Math.abs(now - before) < 0.12)
+      if (now < before - 1e-9 && !down) falls++
+      if (now !== before) down = now < before
+      before = now
+    }
+    assert.equal(falls, reduced ? 1 : 2)
+    assert.equal(before, 0)
+  }
+})
+
+test('friends lose the power with the host, get it back with the host, or by themselves if the host has gone', () => {
+  const hosting = storm(), guest = storm(), late = storm(), friends = []
+  const host = powerCut({ state: hosting, send: (...said) => friends.forEach(f => f.receive(...said)), random: dice(9) })
+  friends.push(powerCut({ state: guest, send: assert.fail }))
+  weather(host, hosting, 400, () => {
+    friends[0].step(0.05)
+    if (!host.now || late.joined) return
+    if (host.now[1] < 20) return
+    late.joined = true
+    friends.push(powerCut({ state: late, send: assert.fail }))
+    friends[1].receive(...host.now)
+    friends[1].step(0.01)
+    assert.equal(mains(late), 0, 'dark at once for somebody who joins in the dark')
+  })
+  assert.ok(late.joined)
+  assert.ok(Math.abs(mains(guest) - mains(hosting)) < 0.1)
+  const alone = storm(), cut = powerCut({ state: alone, send: assert.fail })
+  cut.receive(60, 0)
+  for (let i = 0; i < 900; i++) cut.step(0.05)
+  assert.ok(!powered(alone))
+  for (let i = 0; i < 600; i++) cut.step(0.05)
+  assert.ok(powered(alone))
+  // Better weather brings it back at once.
+  cut.receive(60, 5)
+  cut.step(0.05)
+  assert.ok(!powered(alone))
+  alone.weather = 'clear'
+  for (let i = 0; i < 20; i++) cut.step(0.05)
+  assert.equal(mains(alone), 1)
+  assert.equal(cut.now, null)
+})
+
+test('without power no lamp burns, and a switch that was turned meanwhile counts afterwards', () => {
+  const s = storm({ mains: 0 })
+  assert.ok(lampNames.every(name => !lampOn(s, name)))
+  assert.ok(switchedOn(s, 'kitchen'))
+  toggleLamp(s, 'kitchen')
+  s.mains = 1
+  assert.ok(!lampOn(s, 'kitchen') && lampOn(s, 'living'))
+  assert.equal(lamplight(storm({ mains: 0 })), 0)
+  assert.ok(lamplight(storm()) > 0.5)
+  // The garland on the tree goes out as well, so in winter the lounge is as dark as the rest.
+  const light = flatLight(), sum = () => light.map.image.data.reduce((a, v) => a + v, 0)
+  light.update(storm({ season: 3, mains: 0 }))
+  const dark = sum()
+  light.update(storm({ season: 3 }))
+  assert.ok(sum() > dark * 1.2)
+})
+
+test('shops go dark, and the substation keeps the weak lamp of its batteries', () => {
+  const [x, z] = shopPosition(9, 9), night = storm()
+  assert.equal(roomLight(night, x, 30, z), 1)
+  assert.equal(roomLight({ ...night, mains: 0 }, x, 30, z), 0)
+  const seat = aboardAt()
+  assert.equal(roomLight({ ...night, mains: 0 }, seat[0], datum + 2, seat[1]), 1, 'a train has power of its own')
+  const [u, w] = powerHouse.point(7.6, 2)
+  const lit = roomLight(night, u, powerHouse.level + 1.6, w), weak = roomLight({ ...night, mains: 0 }, u, powerHouse.level + 1.6, w)
+  assert.ok(lit === 1 && weak > 0.2 && weak < 0.5, `${lit} ${weak}`)
+  // By day some light is left from the windows, at night hardly any.
+  assert.equal(roomLevel(storm()), 1)
+  assert.ok(roomLevel(storm({ mains: 0 })) < 0.05 && roomLevel(storm({ mains: 0, timeOfDay: 'daytime' })) > 0.3)
+})
+
+test('the shops only get other programs when the first storm gathers, also those fitted out later', () => {
+  const scene = new Scene(), shop = lamplit(new Group()), house = new Group(), goods = new MeshBasicMaterial(), street = new MeshBasicMaterial(), own = new MeshBasicMaterial()
+  house.userData.lamplit = false
+  shop.add(new Mesh(undefined, goods), house)
+  house.add(new Mesh(undefined, own))
+  scene.add(shop, new Mesh(undefined, street))
+  const torch = { value: 1 }, lamps = roomLamps(torch), key = goods.customProgramCacheKey()
+  assert.equal(lamps.gather(scene, storm({ weather: 'rain' })), false)
+  assert.equal(goods.customProgramCacheKey(), key)
+  assert.equal(lamps.gather(scene, storm()), true)
+  assert.equal(lamps.gather(scene, storm()), false)
+  assert.deepEqual([goods, street, own].map(lamps.wired), [true, false, false])
+  assert.notEqual(goods.customProgramCacheKey(), key)
+  const more = new Mesh(undefined, new MeshBasicMaterial())
+  shop.add(more)
+  lamps.added(more)
+  assert.ok(lamps.wired(more.material))
+  const shader = { uniforms: {}, vertexShader: '', fragmentShader: 'void main(){\n#include <opaque_fragment>\n#include <colorspace_fragment>\n}' }
+  goods.onBeforeCompile(shader)
+  assert.equal(shader.fragmentShader.split('vec3 bareColor;').length, 2)
+  assert.match(shader.fragmentShader, /beamLight\(bareColor\)/, 'a flashlight shines in the dark shop')
+  assert.equal(shader.uniforms.flashlight, torch)
+  lamps.gather(scene, storm({ mains: 0 }))
+  assert.ok(shader.uniforms.roomLamps.value < 0.05)
+})
+
+test('whatever hums falls silent, and the clocks tick on', () => {
+  const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8'))), at = humMap(town)
+  const [x, z] = powerHouse.point(5, 2), here = storm({ x, z, yaw: 0 })
+  assert.ok(at(here).transformer > 0.1)
+  const quiet = at({ ...here, mains: 0 })
+  assert.equal(quiet.transformer + quiet.corona + quiet.fridge, 0)
+  assert.ok(quiet.clock > 0)
+})

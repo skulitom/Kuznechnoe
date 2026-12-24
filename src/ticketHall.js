@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lamplit } from './roomLamps.js'
 import { depot } from './plazas.js'
 import { hallPoster, paperAspect, railSheet } from './railDiagram.js'
 import { shopkeeper } from './sunStock.js'
@@ -283,7 +284,7 @@ function ticketWindows(parts, print, glass) {
 export function ticketHall(scene, surface) {
   const root = group(scene, depot.x, hallLevel, -depot.z, depot.angle)
   const door = entrance(root)
-  const hall = group(root, 0, 0, 0)
+  const hall = lamplit(group(root, 0, 0, 0))
   const parts = batch(hall)
   const print = graphics(surface, parts)
   const glass = new T.MeshBasicMaterial({

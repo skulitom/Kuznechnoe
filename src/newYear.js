@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mains, unlit } from './powerCut.js'
 import { club, depot, firSite, terraceLevel } from './plazas.js'
 import { shopAngle, shopPoint } from './shopPlan.js'
 
@@ -394,6 +395,8 @@ export function newYear(scene, H, reduced) {
   const textures = []
   const display = new T.Group()
   display.name = 'New Year'
+  // The star, the snowflakes and the banner, which shine as long as there is power.
+  const shining = []
   let leaves, pool
   function furnish() {
     if (leaves) return display
@@ -415,6 +418,7 @@ export function newYear(scene, H, reduced) {
     shop.swag(8.04, 2.45, 1.94, 3.76, 2, .16)
     shop.swag(.12, 5.63, .29, 11.7, 4, .32, true)
     display.add(square.finish(), shop.finish())
+    display.traverse(({ material }) => { if (material?.isMeshBasicMaterial && material !== pool) shining.push(material) })
     leaves.map = textures[0] = spray(false)
     scene.add(display)
     return display
@@ -427,7 +431,11 @@ export function newYear(scene, H, reduced) {
     leaves.map = textures[+winter] ??= spray(winter)
     clock.value = reduced ? 0 : time
     dusk.value = state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? .65 : 0
-    pool.opacity = dusk.value * .69
+    pool.opacity = dusk.value * .69 * mains(state)
+    // At this value the bulbs are out, see `shine` above.
+    dusk.value += (-.64 / .36 - dusk.value) * (1 - mains(state))
+    const level = T.MathUtils.lerp(.02 + 2 * unlit(state), 1, mains(state))
+    for (const { color } of shining) color.setScalar(level)
   }
   return Object.assign(update, { furnish })
 }
