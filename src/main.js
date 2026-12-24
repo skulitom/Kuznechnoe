@@ -1,8 +1,8 @@
 import '@fontsource-variable/onest'
 import './style.css'
 import { badges } from './badges.js'
-import { heldItem, pocket, slotKey, slotKeys } from './pocket.js'
-import { carried } from './items.js'
+import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
+import { carried, titleOf } from './items.js'
 import { fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
 import { heavyPlay } from './heavy.js'
@@ -175,6 +175,7 @@ import { pondPanorama } from './forestPondPlan.js'
 import { sources, sphereViewer } from './photos.js'
 import { controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
+import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { hadGroup, keepPlace, lastPlace } from './resume.js'
@@ -206,19 +207,23 @@ const canvas = el('world'),
   map = el('map'),
   bar = el('bottom'),
   modal = el('dialog')
-const bag = pocket(award)
-// One hilltop can earn several at once. Show them one after another.
-const awards = []
+const bag = pocket(award, undefined, undefined, (kind, id, count, goal) => lines.news(() => foundLine(kind, calledIt(kind, id), count, goal)))
+// One hilltop can earn several things at once. They are told one after another.
+const lines = lineUp({
+  read: () => el('status').hidden ? '' : el('status').textContent,
+  write(text) {
+    clearTimeout(toastTimer)
+    el('status').textContent = text
+    el('status').hidden = !text
+  },
+  covered: () => modal.open || !!el('loading') || document.body.classList.contains('clean'),
+})
 function award(id) {
-  if (id) awards.push(id)
-  if (id && awards.length > 1) return
-  const [ru, en] = badges[awards[0]]
-  tell(tr('Достижение · ' + ru, 'Achievement · ' + en), 2500)
-  setTimeout(() => {
-    awards.shift()
-    if (awards.length) award()
-  }, 2600)
+  const first = bag.earned.size === 1
+  lines.news(() => badgeLine(badges[id], first, lastHand()), first ? 5 : 2.6)
 }
+const calledIt = (kind, id) => kind === 'places' ? labelOf(places.find(p => p.id === id)) : kind === 'cats' ? tr(album[id][0], id)
+  : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : titleOf(id)
 let phone, showRailMap, chooseTape, pc, showComputer
 // Which of the two sets answers, 'study' or 'lounge'.
 const nearSet = () => !player.onRoof && nearTV(s)
@@ -267,6 +272,7 @@ let player,
   heavy,
   angels,
   climbing,
+  teacher,
   points,
   // Keep eating berries while the button is down.
   nibbling = false,
@@ -860,12 +866,9 @@ function pins() {
     }
   }
 }
-function walkHint() {
-  return finePointer() ? 'WASD walk · Shift run · Space jump · Esc menu' : 'Stick to walk, all the way to run'
-}
-function dropHint(text) {
-  if (el('status').textContent === t(text)) el('status').hidden = true
-}
+// What they play with: whatever was used last.
+let padded = false
+const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
 // Swimmers can only jump onto the shoulders of a friend under water.
 function paddling() {
   return !!s.swimming && !player.lift()
@@ -1176,8 +1179,7 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
   s.lift = 0
   sync()
   dock()
-  // Stays until the first few steps, then never returns.
-  if (!learned('walk')) tell(walkHint(), 12000)
+  teacher.begin()
   if (capture) lockMouse()
 }
 // Everything needed to put the walker back on the same spot.
@@ -1260,6 +1262,7 @@ function switchMode(mode, capture = true) {
   }
   leave()
   if (mode === 'map') {
+    teacher?.did('map')
     overWalk = prev === 'walk'
     guide.reset()
     chart.home()
@@ -2435,9 +2438,10 @@ function navigate() {
     release()
     closeMenus()
     dialog(html, kind)
+    if (kind === 'phone') teacher.did('phone')
   }
   phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, rocketAction, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations })
-  let resumeLook = false, strolled = 0
+  let resumeLook = false
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
     if (resumeLook) document.exitPointerLock()
@@ -2990,6 +2994,7 @@ function navigate() {
   // Every frame, in menus too.
   function readPad(dt) {
     pad = poll()
+    if (pad.pressed.length || Math.hypot(...pad.move, ...pad.look) > .3) padded = true
     pad.pressed.forEach(press)
     pad.released.forEach(lift)
     // A run lasts until the stick comes back.
@@ -3009,6 +3014,7 @@ function navigate() {
     dirty = true
   }
   window.onblur = release
+  for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => { padded = false }, true)
   function footfall(pace, landing) {
     if (!landing) bag.step()
     ambience.footfall(pace, landing, player.stand())
@@ -3054,10 +3060,7 @@ function navigate() {
         dirty = true
         friends.moved()
       }
-      if ((x || z) && !learned('walk') && (strolled += dt) > 1.6) {
-        learn('walk')
-        dropHint(walkHint())
-      }
+      teacher.step(dt, x, z, fast, duck)
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
       if (climbing.step(dt)) dirty = true
       if (paddling() !== el('jump').classList.contains('swim') || hanging !== !!s.hang || el('jump').dataset.grasp !== grasp()) syncJump()
@@ -3114,6 +3117,7 @@ async function start() {
       dirty = true
       friends?.moved()
     } })
+  teacher = lessons({ s, player, lines, hand: lastHand, looking: () => lastHand() !== 'keys' || document.pointerLockElement === canvas })
   quarry = quarryEvents({
     state: s,
     buildings: data.buildings,
@@ -3343,6 +3347,7 @@ async function start() {
   const update = (dt) => {
     const time = (simTime += dt * 1000)
     input(dt)
+    lines.step(dt)
     back.sync()
     watchComputer()
     friends.update(dt)
@@ -3491,6 +3496,7 @@ async function start() {
     return JSON.stringify(
       {
         mode: s.mode,
+        line: el('status').hidden ? null : el('status').textContent,
         together: friends.state(),
         fireworks: { rockets: bag.rockets, held: !!s.rocket, pickup: pickupTarget() || null,
           sparklers: bag.sparklers, sparkler: !!s.sparkler, burning: s.sparkTime || 0, reaching: !!s.reaching,

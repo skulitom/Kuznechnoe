@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+const store = new Map()
+globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+globalThis.location = { href: 'https://example.test/', search: '' }
+globalThis.history = { state: null, replaceState() {} }
+const { toggleLanguage } = await import('../src/language.js')
+const { badgeLine, foundLine, lessons, lineUp } = await import('../src/lessons.js')
+const { walker } = await import('../src/walk.js')
+const { roofField } = await import('../src/roofWalk.js')
+const { pocket } = await import('../src/pocket.js')
+const { places } = await import('../src/places.js')
+
+// The line on the page, and somebody who can say something more urgent on it.
+function screen() {
+  const page = { text: '', covered: false, seen: [] }
+  const lines = lineUp({ read: () => page.text, write(text) { if (text) page.seen.push(text); page.text = text }, covered: () => page.covered })
+  return { page, lines, go(seconds, each) { for (let t = 0; t < seconds; t += .05) { each?.(.05); lines.step(.05) } } }
+}
+
+test('news waits in line and each piece can be read', () => {
+  const { page, lines, go } = screen()
+  for (const name of ['one', 'two', 'three']) lines.news(() => name)
+  go(.1)
+  assert.equal(page.text, 'one')
+  go(2.3)
+  assert.equal(page.text, 'one')
+  go(.8)
+  assert.equal(page.text, 'two')
+  go(6)
+  assert.equal(page.text, '')
+  assert.deepEqual(page.seen, ['one', 'two', 'three'])
+})
+
+test('a warning takes the line at once, and news that nobody could read comes again', () => {
+  const { page, lines, go } = screen()
+  lines.news(() => 'a fountain')
+  go(.5)
+  page.text = 'your arms gave out'
+  go(3)
+  assert.equal(page.text, 'your arms gave out', 'nothing covers it')
+  page.text = ''
+  go(.5)
+  assert.equal(page.text, 'a fountain')
+  // This time it could be read for long enough.
+  go(1.4)
+  page.text = 'a blast'
+  go(.2)
+  page.text = ''
+  go(5)
+  assert.deepEqual(page.seen, ['a fountain', 'a fountain'])
+})
+
+test('the line stands still behind the phone', () => {
+  const { page, lines, go } = screen()
+  page.covered = true
+  lines.news(() => 'a cat')
+  go(20)
+  assert.equal(page.text, '')
+  page.covered = false
+  go(1)
+  assert.equal(page.text, 'a cat')
+  page.covered = true
+  go(20)
+  assert.equal(page.text, 'a cat')
+  page.covered = false
+  go(2)
+  assert.equal(page.text, '')
+})
+
+// Somebody who does what the lessons are about, with a memory of their own.
+function pupil({ hand = 'keys', known = [], can = false } = {}) {
+  const { page, lines, go } = screen(), seen = new Set(known), learnt = []
+  const s = { x: 0, z: 0, yaw: 0, pitch: 0, swimming: false }, player = { climbing: false, canPull: () => can }
+  const teacher = lessons({ s, player, lines, hand: () => hand,
+    memory: { learned: id => seen.has(id), learn(id) { seen.add(id); learnt.push(id) } } })
+  // `pace` in metres a second. Zero while pushing is a wall.
+  const act = (seconds, { push = 0, pace = push ? 3.8 : 0, fast = false, duck = false, turn = 0 } = {}) => go(seconds, dt => {
+    s.z -= pace * dt
+    s.yaw += turn * dt
+    teacher.step(dt, 0, -push, fast, duck)
+  })
+  return { page, lines, teacher, s, player, act, learnt }
+}
+
+test('the first line is there at once and goes with the first steps, for good', () => {
+  const p = pupil()
+  p.teacher.begin()
+  assert.match(p.page.text, /WASD/)
+  assert.doesNotMatch(p.page.text, /меню|menu/, 'Esc only gives the cursor back')
+  p.act(60)
+  assert.match(p.page.text, /WASD/)
+  p.act(1.7, { push: 1 })
+  assert.equal(p.page.text, '')
+  assert.deepEqual(p.learnt, ['walk'])
+  p.teacher.begin()
+  assert.equal(p.page.text, '')
+})
+
+test('a newcomer meets one lesson at a time, and none that they have done already', () => {
+  const p = pupil()
+  p.teacher.begin()
+  p.act(80, { push: 1 })
+  const [walk, look, run, phone, ...more] = p.page.seen
+  assert.match(walk, /WASD/)
+  assert.match(look, /мыш/)
+  assert.match(run, /Shift/)
+  assert.match(phone, /^Q /)
+  assert.match(more[0], /^M /)
+  // Whoever looks round, runs and opens the phone by themselves never hears of it.
+  const q = pupil()
+  q.teacher.begin()
+  q.act(2, { push: 1, turn: .5 })
+  q.act(1.5, { push: 1, pace: 8, fast: true })
+  q.teacher.did('phone')
+  q.teacher.did('map')
+  q.act(200, { push: 1 })
+  assert.equal(q.page.seen.length, 1)
+  assert.deepEqual(q.teacher.left, ['pull', 'dive'])
+})
+
+test('a lesson goes as soon as it has been followed, and comes back less and less until then', () => {
+  const p = pupil({ known: ['walk', 'look', 'phone', 'map'] })
+  p.act(10, { push: 1 })
+  assert.match(p.page.text, /Shift/)
+  p.act(1, { push: 1, pace: 8, fast: true })
+  assert.equal(p.page.text, '')
+  assert.ok(p.learnt.includes('run'))
+  const idle = pupil({ known: ['walk', 'look', 'phone', 'map'] })
+  idle.act(600, { push: 1 })
+  assert.equal(idle.page.seen.length, 4, 'after 9, 96, 183 and 350 seconds')
+})
+
+test('pushing against something in reach of the hands teaches the jump, once', () => {
+  const known = ['walk', 'look', 'run', 'phone', 'map']
+  const wall = pupil({ known })
+  wall.act(5, { push: 1, pace: 0 })
+  assert.equal(wall.page.text, '', 'not at a wall that is too high')
+  const p = pupil({ known, can: true })
+  p.act(.4, { push: 1, pace: 0 })
+  assert.equal(p.page.text, '')
+  p.act(.4, { push: 1, pace: 0 })
+  assert.match(p.page.text, /залезть.*пробел/)
+  p.player.climbing = true
+  p.act(.1, { push: 1, pace: 0 })
+  assert.equal(p.page.text, '')
+  p.player.climbing = false
+  p.act(100, { push: 1, pace: 0 })
+  assert.equal(p.page.seen.length, 1)
+})
+
+test('the first swim teaches the dive', () => {
+  const p = pupil({ known: ['walk', 'look', 'run', 'phone', 'map', 'pull'] })
+  p.s.swimming = true
+  p.act(1.4, { push: 1 })
+  assert.match(p.page.text, /C, чтобы нырнуть/)
+  p.act(.6, { push: 1, duck: true })
+  assert.equal(p.page.text, '')
+  assert.deepEqual(p.teacher.left, [])
+})
+
+test('touch and gamepad lessons never name a key, in either language', () => {
+  for (const hand of ['touch', 'pad', 'touch', 'pad']) {
+    if (hand === 'touch') toggleLanguage()
+    const p = pupil({ hand, can: true })
+    p.teacher.begin()
+    p.act(3, { push: 1 })
+    p.act(9, { push: 1, pace: 0 })
+    p.s.swimming = true
+    p.act(9, { push: 1 })
+    p.s.swimming = false
+    p.act(100, { push: 1 })
+    assert.equal(new Set(p.page.seen).size, 7)
+    assert.equal(p.page.seen.some(text => /WASD|Shift|Space|пробел|Esc|\bC\b|\bQ\b|\bM\b/i.test(text)), false, p.page.seen.join('\n'))
+  }
+})
+
+test('good news comes before a lesson, and a lesson makes room for it', () => {
+  const p = pupil({ known: ['walk', 'look', 'phone', 'map'] })
+  p.act(8, { push: 1 })
+  p.lines.news(() => 'a hill')
+  p.act(2, { push: 1 })
+  assert.equal(p.page.text, 'a hill')
+  p.act(3, { push: 1 })
+  assert.match(p.page.text, /Shift/)
+  p.lines.news(() => 'a cat')
+  p.act(3, { push: 1 })
+  assert.equal(p.page.text, 'a cat')
+})
+
+test('every find says how many there are, and the achievement for it comes second', () => {
+  store.clear()
+  const heard = [], bag = pocket(id => heard.push(id), () => null, null, (...find) => heard.push(find))
+  bag.petCat('Ryzhik')
+  assert.deepEqual(heard, [['cats', 'Ryzhik', 1, 18], 'pet'])
+  bag.petCat('Ryzhik')
+  assert.equal(heard.length, 2)
+  heard.length = 0
+  bag.visit('fountain')
+  bag.climb(1, 2)
+  bag.climb(400, 2)
+  bag.climb(800, 2)
+  assert.deepEqual(heard, [['places', 'fountain', 1, 25], ['hills', undefined, 1, 3], ['hills', undefined, 2, 3], ['hills', undefined, 3, 3], 'hills'])
+  heard.length = 0
+  for (const id of ['blueberries', 'alenka', 'home-tea', 'fire-bread']) bag.taste(id)
+  assert.deepEqual(heard, [['berries', 'blueberries', 1, 3], ['snacks', 'alenka', 1, 10], ['kitchen', 'home-tea', 1, 5]])
+  for (const p of places) bag.visit(p.id)
+  assert.equal(heard.filter(([kind]) => kind === 'places').length, 24, 'counting stops at the goal')
+})
+
+test('finds and the first achievement read like sentences', () => {
+  assert.equal(foundLine('places', 'Фонтан', 3, 25), 'Фонтан · 3 из 25 мест')
+  assert.equal(foundLine('cats', 'Рыжик', 1, 18), 'Рыжик · 1 из 18 кошек')
+  assert.equal(badgeLine(['Первые следы', 'First tracks'], false, 'keys'), 'Достижение · Первые следы')
+  assert.equal(badgeLine(['Первые следы', 'First tracks'], true, 'keys'), 'Достижение · Первые следы. Остальные — в телефоне: Q')
+  assert.equal(badgeLine(['Первые следы', 'First tracks'], true, 'touch'), 'Достижение · Первые следы. Остальные — в телефоне справа')
+  toggleLanguage()
+  assert.equal(foundLine('berries', 'Blueberries', 1, 3), 'Blueberries · 1 of 3 kinds of berry')
+  assert.equal(badgeLine(['Первые следы', 'First tracks'], true, 'pad'), 'Achievement · First tracks. The rest are in your phone: Y')
+  toggleLanguage()
+})
+
+// A garage or a canopy to the north, or a fence with a top one can stand on.
+function edge({ height, z = .55, yaw = 0, wall }) {
+  const s = { x: 0, z, yaw, season: 0 }, ring = [[-3, 0], [3, 0], [3, -6], [-3, -6]], roof = roofField(() => 0)
+  if (!wall) roof.face(ring.map(([x, z]) => [x, height, z]))
+  const w = walker({ buildings: wall ? [] : [[11, ring]], lakes: [] }, s, true, () => 0, () => 0,
+    wall ? [{ ring: [[-2, 0], [2, 0], [2, -.15], [-2, -.15]], top: () => height }] : [], roof)
+  return { s, w }
+}
+
+test('the walker knows which edges a jump and two hands can reach', () => {
+  for (const wall of [false, true]) for (const [height, can] of [[1, false], [2.4, true], [3, true], [3.5, true], [3.9, false]]) {
+    const { s, w } = edge({ height, wall })
+    w.step(.5, 0, -1, false)
+    const before = JSON.stringify(s)
+    assert.equal(w.canPull(0, -1), can, `${wall ? 'fence' : 'roof'} ${height}`)
+    assert.equal(JSON.stringify(s), before, 'asking changes nothing')
+    assert.equal(w.canPull(0, 1), false, 'not behind the back')
+    assert.equal(w.canPull(0, 0), false)
+    // The promise holds.
+    w.jump()
+    let pulled = false
+    for (let i = 0; i < 90; i++) {
+      w.step(1 / 60, 0, -1, false)
+      pulled ||= w.climbing
+    }
+    if (height > 1.6) assert.equal(pulled, can, `${wall ? 'fence' : 'roof'} ${height}`)
+  }
+})

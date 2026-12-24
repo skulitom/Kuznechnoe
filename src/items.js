@@ -132,6 +132,8 @@ const tastes = {
   goroshek: ['Вкусный и сам по себе, и в оливье', 'Good by itself, and in Olivier salad'],
   pepper: ['Хрустит! А можно начинить рисом на кухне', 'Crunchy! Or stuff it with rice in the kitchen'],
 }
+// The name of anything one can pick, buy or cook.
+export const titleOf = id => tr(...(kinds[id]?.[1] ?? food(id).name))
 export function foodItem(id, bag) {
   const { name, way, portions: all } = food(id), rest = left(id, bag.portions(id)) - keeps(id), portions = all - keeps(id), amount = bag.amount(id)
   const [shape, colour] = pictures.get(id) ?? (way === 'drink' ? [CupSoda, '#ffb04d'] : [Cookie, '#e8bd72'])

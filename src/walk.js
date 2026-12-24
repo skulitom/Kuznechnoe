@@ -1118,6 +1118,24 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       clutch = 0.35
     }
   }
+  // Whether a jump towards wherever somebody pushes ends with both hands on an edge. Only asked for
+  // a tip, so it leaves everything as it is.
+  function canPull(right, back) {
+    const norm = Math.hypot(right, back)
+    if (!norm || grip || s.jump || vy || s.seat || s.hang || s.climb || s.swimming || s.onShoulders ||
+      (hasStairs && !Number.isFinite(roofY) && inStairs(s.x, s.z)) || (hasSun && inSunShop(s.x, s.z)) || (hasGrocer && inGrocer(s.x, s.z)) || underRoof(s.x, s.z)) return false
+    const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), dx = (cos * right + sin * back) / norm, dz = (-sin * right + cos * back) / norm
+    const ground = surface(s.x, s.z), peak = ground + (impulse * give.spring) ** 2 / (2 * gravity)
+    if (roof && findGrip(roof, s.x, s.z, dx, dz, peak, peak, (x, z, height) => !obstacle(x, z, true, height) && !waterAt(x, z) && baseSurface(x, z) <= height)) return true
+    // The first thing in the way: too high to jump on, but within reach of the hands.
+    for (let d = .1; d < .7; d += .1) {
+      const x = s.x + dx * d, z = s.z + dz * d
+      if (obstacle(x, z, true, peak + stepHeight)) return false
+      const top = supportSurface(x, z)
+      if (top > ground + stepHeight) return top > peak + .05 && (top <= ground + maxReach || (top <= peak + handReach && top === landingHeight(x, z)))
+    }
+    return false
+  }
   // What stops a sled whose runners are at the height `y`, with somebody on it.
   function stopsSled(x, z, y) {
     const head = y + 1.35
@@ -1648,7 +1666,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   reset()
   return {
     start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow, stepTo, scale,
-    edgeBelow, climbDown,
+    edgeBelow, climbDown, canPull,
     rest: seat => toggleSeat(undefined, seat),
     // A sled under the player goes by the same walls, steps and roofs.
     sled: { stops: stopsSled, carry: carrySled, level: (x, z) => Math.max(supportSurface(x, z), Number.isFinite(roofY) ? roof?.height(x, z) ?? -Infinity : -Infinity), thick: (x, z) => Number.isFinite(roofY) ? 0 : brush(x, z, 0),

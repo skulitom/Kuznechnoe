@@ -84,7 +84,9 @@ function offlineTab() {
   }
 }
 
-export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab()) {
+// `counted` hears about each new thing of a kind that is counted: which one, how many there are
+// now and how many it takes.
+export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab(), counted = () => {}) {
   let data, saved = true
   try {
     data = JSON.parse(storage().getItem(key) ?? 'null')
@@ -211,6 +213,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!catIds.includes(name) || petted.has(name)) return
     petted.add(name)
     save()
+    counted('cats', name, petted.size, catIds.length)
     unlock('pet')
     if (complete(cats)) unlock('cats')
     if (complete(visitors)) unlock('visitors')
@@ -227,20 +230,27 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (won.length) won.forEach(unlock)
     else save()
   }
+  function tellCount(kind, id) {
+    const count = tally[kind]()
+    if (count <= goals[kind]) counted(kind, id, count, goals[kind])
+  }
   function visit(id) {
     if (!placeIds.includes(id) || visited.has(id)) return
     visited.add(id)
+    tellCount('places', id)
     reach('places')
   }
   function climb(x, z) {
     if (hills.length >= goals.hills) return
     hills.push([x, z])
+    tellCount('hills')
     reach('hills')
   }
   // What has been eaten or drunk, and which radio parts have been found.
   function taste(id) {
     if (tasted.has(id) || (!berryIds.includes(id) && !foodIds.includes(id))) return
     tasted.add(id)
+    if (!fireIds.includes(id)) tellCount(berryIds.includes(id) ? 'berries' : dishIds.includes(id) ? 'kitchen' : partIds.includes(id) ? 'radio' : 'snacks', id)
     reach('berries', 'snacks', 'kitchen', 'radio')
   }
   function theme(id) {
