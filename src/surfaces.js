@@ -2,16 +2,16 @@ import { DoubleSide, Matrix4 } from 'three'
 
 // Paint has to land on the wall you see, not on the simplified outline used
 // for walking. Search the triangles of everything that is fixed in place.
-const faces = 64
+const faces = 64, few = 8
 const fields = 22 // corners, their normals, the face normal, kind
 const twoSided = 1, unpainted = 2
 const still = new Matrix4()
-const span = 64
+const spans = [9, 64]
 
 function solid({ isMesh, isSkinnedMesh, isInstancedMesh, frustumCulled, material: m, geometry: g }) {
   return !!isMesh && !isSkinnedMesh && frustumCulled && !Array.isArray(m) &&
     !!(m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial) &&
-    !m.alphaTest && !m.userData.unpainted && (!m.transparent || !!m.userData.pavement) &&
+    (!!m.userData.net || !m.alphaTest && !m.userData.unpainted && (!m.transparent || !!m.userData.pavement)) &&
     !g.isInstancedBufferGeometry && g.attributes.position?.array instanceof Float32Array && g.attributes.position.itemSize === 3 &&
     (!isInstancedMesh || !!g.attributes.normal)
 }
@@ -36,11 +36,25 @@ const sides = [0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2,
 const crate = ({ min, max }) => ({ attributes: { position: { count: 36, array: new Float32Array(sides.flatMap(c =>
   [c & 1 ? max.x : min.x, c & 2 ? max.y : min.y, c & 4 ? max.z : min.z])) } } })
 
+// The box around some corners, from `i` up to `end`.
+function bound(box, b, { array: p }, index, e, i, end) {
+  box.fill(Infinity, b, b + 3)
+  box.fill(-Infinity, b + 3, b + 6)
+  for (; i < end; i++) {
+    const v = 3 * (index ? index.array[i] : i)
+    for (let k = 0; k < 3; k++) {
+      const c = e ? e[k] * p[v] + e[4 + k] * p[v + 1] + e[8 + k] * p[v + 2] + e[12 + k] : p[v + k]
+      if (c < box[b + k]) box[b + k] = c
+      if (c > box[b + 3 + k]) box[b + 3 + k] = c
+    }
+  }
+}
+
 export function surfaces(scene) {
   // Doors, trains, cats and people have a transform of their own. They stop
   // the spray, but paint would stay behind in the air when they move.
   const known = new Map(), shared = new WeakMap(), moving = new Set()
-  let work = null, ready = false, local = null
+  let work = null, ready = false, local = []
   const m = new Matrix4()
 
   function* measure() {
@@ -52,12 +66,13 @@ export function surfaces(scene) {
       const fixed = o.matrixWorld.equals(still)
       if (!fixed && roomy(o) && !held(o)) return found.push(o)
       if (!solid(o)) return
-      if (fixed) found.push(o)
+      // Litter has a place of its own as well, and never leaves it.
+      if (fixed || !o.matrixAutoUpdate) found.push(o)
       else if (!o.isInstancedMesh && !held(o)) moving.add(o)
     })
     let done = 0
     for (const mesh of found) {
-      const g = mesh.geometry, p = g.attributes.position.array, index = faceList(g)
+      const g = mesh.geometry, index = faceList(g)
       const place = mesh.matrixWorld.equals(still) ? null : mesh.matrixWorld.clone()
       let box, shape
       if (mesh.isInstancedMesh) {
@@ -79,19 +94,10 @@ export function surfaces(scene) {
         // A road and its snow share a geometry. Ground tiles only share an index.
         box = place ? null : shared.get(g)
         if (!box) {
-          const e = place?.elements, count = index ? index.count : p.length / 3
+          const e = place?.elements, count = (index ?? g.attributes.position).count
           box = new Float32Array(Math.ceil(count / (3 * faces)) * 6)
           for (let b = 0, i = 0; i < count; b += 6) {
-            box.fill(Infinity, b, b + 3)
-            box.fill(-Infinity, b + 3, b + 6)
-            for (const end = Math.min(count, i + 3 * faces); i < end; i++) {
-              const v = 3 * (index ? index.array[i] : i)
-              for (let k = 0; k < 3; k++) {
-                const c = e ? e[k] * p[v] + e[4 + k] * p[v + 1] + e[8 + k] * p[v + 2] + e[12 + k] : p[v + k]
-                if (c < box[b + k]) box[b + k] = c
-                if (c > box[b + 3 + k]) box[b + 3 + k] = c
-              }
-            }
+            bound(box, b, g.attributes.position, index, e, i, i = Math.min(count, i + 3 * faces))
             if ((done += faces) > 6000) {
               done = 0
               yield
@@ -105,8 +111,8 @@ export function surfaces(scene) {
         if (box[b + k] < all[k]) all[k] = box[b + k]
         if (box[b + 3 + k] > all[3 + k]) all[3 + k] = box[b + 3 + k]
       }
-      known.set(mesh, { box, all, index, place, shape })
-      local = null
+      known.set(mesh, { mesh, box, all, index, place, shape })
+      local = []
       if ((done += box.length / 60) > 6000) {
         done = 0
         yield
@@ -128,24 +134,29 @@ export function surfaces(scene) {
   }
 
   // Checking the whole town takes a few milliseconds. Remember the blocks of
-  // this neighbourhood and look through those until the walk leaves it.
-  function neighbourhood(x0, z0, x1, z1) {
-    if (local && x0 > local.x - span && x1 < local.x + span && z0 > local.z - span && z1 < local.z + span) return local.list
-    const x = (x0 + x1) / 2, z = (z0 + z1) / 2
+  // this neighbourhood and look through those until the walk leaves it. Of these
+  // remember the few around a throw in the same way. Blocks that were needed
+  // once get finer boxes, as neighbours in the list may be far apart.
+  function neighbourhood(x0, z0, x1, z1, wide = x1 - x0 > spans[0] || z1 - z0 > spans[0] ? 1 : 0) {
+    const last = local[wide], span = spans[wide]
+    if (last && x0 > last.x - span && x1 < last.x + span && z0 > last.z - span && z1 < last.z + span) return last.list
+    const x = (x0 + x1) / 2, z = (z0 + z1) / 2, list = []
     const apart = (a, i) => a[i] > x + span || a[i + 3] < x - span || a[i + 2] > z + span || a[i + 5] < z - span
-    local = { x, z, list: [] }
-    for (const [mesh, { all, ...rest }] of known) {
-      const { box } = rest
+    for (const part of wide ? known.values() : neighbourhood(x - span, z - span, x + span, z + span, 1)) {
+      const { box, all } = part
       if (apart(all, 0)) continue
       const blocks = []
-      for (let b = 0; b < box.length; b += 6) if (!apart(box, b)) blocks.push(b)
-      if (blocks.length) local.list.push({ mesh, blocks, ...rest })
+      if (wide) for (let b = 0; b < box.length; b += 6) apart(box, b) || blocks.push(b)
+      else for (const b of part.blocks) apart(box, b) || blocks.push(b)
+      if (blocks.length) list.push({ fine: new Map(), ...part, blocks })
     }
-    return local.list
+    local[wide] = { x, z, list }
+    return list
   }
 
   let out = new Float32Array(fields * 2048)
-  function collect(x0, y0, z0, x1, y1, z1) {
+  // Wire fences and goal nets only count for `nets`: a ball does not get through, and paint does.
+  function collect(x0, y0, z0, x1, y1, z1, nets) {
     let n = 0
     const c = new Float32Array(9), v = [0, 0, 0]
     const apart = (a, i) => a[i] > x1 || a[i + 3] < x0 || a[i + 2] > z1 || a[i + 5] < z0 || a[i + 1] > y1 || a[i + 4] < y0
@@ -197,7 +208,8 @@ export function surfaces(scene) {
       out[o + 20] = nz
       out[o + 21] = kind
     }
-    for (const { mesh, box, index, blocks, place, shape } of neighbourhood(x0, z0, x1, z1)) {
+    for (const { mesh, box, index, blocks, place, shape, fine } of neighbourhood(x0, z0, x1, z1)) {
+      if (mesh.material.userData.net && !nets) continue
       const g = shape ?? mesh.geometry, kind = (mesh.material.side === DoubleSide ? twoSided : 0) + (place ? unpainted : 0)
       let visible
       for (const b of blocks) {
@@ -207,7 +219,7 @@ export function surfaces(scene) {
         // A door has swung. The next pass finds it where it is now.
         if (place && !mesh.matrixWorld.equals(place)) {
           known.delete(mesh)
-          local = null
+          local = []
           break
         }
         if (mesh.isInstancedMesh) {
@@ -218,9 +230,15 @@ export function surfaces(scene) {
           const flip = m.determinant() < 0
           for (let i = 0; i < count; i += 3) face(g, i, near, m.elements, flip, kind)
         } else {
-          const i = b / 6 * faces * 3
-          const end = Math.min(index ? index.count : g.attributes.position.count, i + faces * 3)
-          for (let k = i; k < end; k += 3) face(g, k, index, place?.elements, place && place.determinant() < 0, kind)
+          const first = b / 6 * faces * 3, end = Math.min((index ?? g.attributes.position).count, first + faces * 3)
+          let parts = fine.get(b), i = first, p = 0
+          if (!parts) {
+            fine.set(b, parts = new Float32Array(faces / few * 6))
+            for (; i < end; p += 6) bound(parts, p, g.attributes.position, index, place?.elements, i, i = Math.min(end, i + few * 3))
+          }
+          for (i = first, p = 0; i < end; i += few * 3, p += 6) {
+            if (!apart(parts, p)) for (let k = i; k < i + few * 3 && k < end; k += 3) face(g, k, index, place?.elements, place && place.determinant() < 0, kind)
+          }
         }
       }
     }

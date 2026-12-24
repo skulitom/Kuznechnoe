@@ -1183,7 +1183,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     H: floor,
     terrain: H,
     nature: {
-      brush, frozen: streams.frozen, face: (x, z) => cliffFace.level(x, z, -Infinity),
+      brush, soil, frozen: streams.frozen, face: (x, z) => cliffFace.level(x, z, -Infinity),
       round(x, z, visit) {
         woods.each(x, z, .9, (a, b, tall) => visit(a, b, trunkRadius(tall)))
         lying.solid(x, z, visit)
