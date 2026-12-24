@@ -119,6 +119,11 @@ export function remedyPlay({ s, player, near = () => [], friends = () => [], sou
       s.ache += dt
       moving = true
     }
+    // Both hands are needed on a rock or a roof.
+    if (player.climbing) {
+      s.ache = lookTime
+      if (s.laying >= pressAt) s.laying = max(s.laying, layTime - .1)
+    }
     return !!moving
   }
   return {

@@ -1,6 +1,7 @@
 import { cards, classics } from './classicRange.js'
 import { range } from './marketRange.js'
 import { mushrooms, poisonous } from './mushroomPlan.js'
+import { parts } from './partPlan.js'
 import { fish, rodId, rodPrice } from './fishPlan.js'
 import { discId, discPrice, sledId } from './sledPlan.js'
 
@@ -341,6 +342,11 @@ for (const [id, name, ask, way, portions, price] of [
   ['fire-fish', ['Рыба на палке', 'Fish on a stick'], ['рыбу на палке', 'fish on a stick'], 'bite', 3, 0],
   ['fire-chunks', ['Куски рыбы на палке', 'Chunks of fish on a stick'], ['куски рыбы на палке', 'chunks of fish on a stick'], 'bite', 3, 0],
 ]) foods.set(id, { id, name, ask, way, portions, price })
+// Parts of old radios from the rubbish, to look at and to swap.
+for (const [id, [names, english]] of Object.entries(parts)) {
+  const [name, accusative = name] = names.split('/')
+  foods.set(id, { id, name: [capital(name), capital(english)], ask: [accusative, english], way: 'look', portions: 1, price: 0 })
+}
 export const keeps = id => id === 'thermos' ? 1 : 0
 export const single = id => id === 'thermos' || id === 'whistle' || id === rodId || id === sledId || id === discId
 export const isRest = id => !!id && id.startsWith('rest-')

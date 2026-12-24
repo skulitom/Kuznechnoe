@@ -4,6 +4,7 @@ import { canIds } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
 import { count, dishIds, fireIds, food, foodIds, isRest, roomFor, single } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
+import { partIds } from './partPlan.js'
 import { places } from './places.js'
 import { badges, goals } from './badges.js'
 
@@ -151,12 +152,13 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     ? { from: data.walk.from, at: data.walk.at, via: ['centre', 'shore'].filter(id => Array.isArray(data.walk.via) && data.walk.via.includes(id)) } : null
   const berries = () => berryIds.filter(id => tasted.has(id)).length
   const dishes = () => dishIds.filter(id => tasted.has(id)).length
+  const parts = () => partIds.filter(id => tasted.has(id)).length
   const roasts = () => fireIds.filter(id => tasted.has(id)).length
   // How brown the things on sticks are.
   const toasts = Object.fromEntries(fireIds.map(id => [id, Number.isFinite(data.toast?.[id]) ? Math.max(0, Math.min(1, data.toast[id])) : 0]))
   const tally = {
     steps: () => steps, farSteps: () => steps, hills: () => hills.length, places: () => visited.size,
-    berries, snacks: () => tasted.size - berries() - dishes() - roasts(), kitchen: dishes,
+    berries, snacks: () => tasted.size - berries() - dishes() - roasts() - parts(), kitchen: dishes, radio: parts,
     cats: () => cats.filter(c => petted.has(c.name)).length, visitors: () => visitors.filter(c => petted.has(c.name)).length,
   }
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
@@ -235,10 +237,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     hills.push([x, z])
     reach('hills')
   }
+  // What has been eaten or drunk, and which radio parts have been found.
   function taste(id) {
     if (tasted.has(id) || (!berryIds.includes(id) && !foodIds.includes(id))) return
     tasted.add(id)
-    reach('berries', 'snacks', 'kitchen')
+    reach('berries', 'snacks', 'kitchen', 'radio')
   }
   function theme(id) {
     if (!availableThemes().includes(id)) return

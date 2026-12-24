@@ -37,6 +37,7 @@ import {
   Hand,
   HandHelping,
   Megaphone,
+  CircuitBoard,
   TrainFront,
   CircleDot,
   Armchair,
@@ -139,9 +140,11 @@ import { gradeSquare, treeVisit } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { aboard } from './stationPlan.js'
 import { nearDiagram, readDiagram } from './railDiagram.js'
-import { nearTV } from './television.js'
+import { inStudy, nearTV } from './television.js'
 import { nearComputer } from './computer.js'
 import { desktop } from './desktop.js'
+import { friendScreen } from './friendScreen.js'
+import { atComputer } from './screenPlan.js'
 import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js'
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
@@ -217,6 +220,18 @@ const nearSet = () => !player.onRoof && nearTV(s)
 const canUseComputer = () => nearComputer(s) && !player.onRoof
 const readingRailMap = () => modal.open && modal.classList.contains('railMap')
 const usingComputer = () => modal.open && modal.classList.contains('computer')
+// What a friend at the computer plays can be watched over their shoulder.
+let theirScreen, watching = false
+function watchComputer() {
+  s.pc = usingComputer() ? pc.screen : 0
+  const friend = friends.others.length && !s.pc && inStudy(s) && atComputer(s, player.surface(s.x, s.z), friends.others)
+  if (!friend && !watching) return
+  theirScreen ??= friendScreen()
+  if (theirScreen.step(friend ? friend.pc : 0, performance.now() / 1000)) dirty = true
+  else if (friend) return
+  watching = !!friend
+  world.monitor.show(friend ? theirScreen.sketch : pc?.on && pc.sketch)
+}
 const canReadMap = () => nearDiagram(s) && !player.onRoof
 const modes = [
   ['aerial', Box, '3D view'],
@@ -1775,13 +1790,13 @@ function syncDoor() {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
   } else if (plant || burs) {
-    const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.food ? tr('Сорвать ', 'Pick a ') + tr(...food(plant.food).ask) : {
+    const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.kind === 'part' ? tr('Взять ', 'Take the ') + tr(...food(plant.food).ask) : plant.food ? tr('Сорвать ', 'Pick a ') + tr(...food(plant.food).ask) : {
       strawberry: tr('Сорвать землянику', 'Pick a strawberry'), blueberry: tr('Собрать чернику', 'Pick blueberries'), lingonberry: tr('Собрать бруснику', 'Pick lingonberries'),
       raspberry: tr('Сорвать малину', 'Pick a raspberry'), dandelion: tr('Сорвать одуванчик', 'Pick a dandelion'), plantain: tr('Сорвать подорожник', 'Pick a plantain leaf'),
       burdock: tr('Оторвать репьи', 'Pull off burs'), branch: tr('Поднять палку', 'Pick up a stick'),
     }[plant.kind]
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, plantain: Plantain, branch: FlameKindling, mushroom: Mushroom }[plant?.kind] ?? Leaf, 17) + name
+      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, plantain: Plantain, branch: FlameKindling, mushroom: Mushroom, part: CircuitBoard }[plant?.kind] ?? Leaf, 17) + name
   } else if (hearth) {
     const { act, count, need, id } = hearth
     const name = act === 'lay' ? tr('Сложить костёр', 'Build a campfire')
@@ -3159,6 +3174,7 @@ async function start() {
     const time = (simTime += dt * 1000)
     input(dt)
     back.sync()
+    watchComputer()
     friends.update(dt)
     stirWater(dt)
     const schedule = friends.schedulesBlasts && !document.hidden
@@ -3325,7 +3341,7 @@ async function start() {
         pointing: points.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,
-        computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [] },
+        computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [], game: pc?.playing?.status },
         outing: outing.status(),
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
           held: heldItem(s) ?? null, shortcuts: Array.from(slotKeys, bag.itemAt),

@@ -19,6 +19,7 @@ import { sloshing, vessel } from '../src/liquidPlan.js'
 import { installMarket } from '../src/marketInterior.js'
 import { inShop, shopBlocked } from '../src/marketPlan.js'
 import { mushroomIds } from '../src/mushroomPlan.js'
+import { partIds } from '../src/partPlan.js'
 import { heldItem, pocket } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { inSunShop, sunBlocked } from '../src/sunPlan.js'
@@ -105,7 +106,7 @@ test('a soda machine pours another glass after a short wait', t => {
 })
 
 // A paper plane is folded from a page.
-const found = ['thermos', 'flask-tea', 'whistle', 'sanki', 'samolyotik', ...mushroomIds, ...fishIds]
+const found = ['thermos', 'flask-tea', 'whistle', 'sanki', 'samolyotik', ...mushroomIds, ...fishIds, ...partIds]
 const toys = ['blow', 'soap', 'squirt']
 test('the menu holds what can be eaten, cooked or played with', () => {
   assert.equal(new Set(foodIds).size, foodIds.length)

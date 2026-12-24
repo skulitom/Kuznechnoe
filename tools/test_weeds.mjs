@@ -210,6 +210,20 @@ test('putting the leaf away before it touches keeps it', () => {
   assert.deepEqual([s.leaves, s.smart], [0, 0])
 })
 
+test('somebody who takes hold of a rock has both hands there', () => {
+  const { s, player, remedy, run } = walkerIn({ finds: 'leaves', leaves: 1 })
+  remedy.hurt('sting')
+  player.climbing = true
+  run(.1)
+  assert.equal(soreness(s), 1)
+  player.climbing = false
+  assert.ok(remedy.lay())
+  run(pressAt + .2)
+  player.climbing = true
+  run(.3)
+  assert.deepEqual([soreness(s), s.smart, s.leaves], [0, 0, 0], 'the leaf has helped all the same')
+})
+
 test('a slip on the stones scrapes a hand now and then, but not in winter', () => {
   const slip = (options = {}) => {
     const w = walkerIn({ plants: [], ...options })
