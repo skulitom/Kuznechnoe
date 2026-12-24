@@ -147,7 +147,7 @@ function coachwork(season, assets, surface) {
       }`)
       .replace('#include <specularmap_fragment>', `
       #include <specularmap_fragment>
-      specularStrength=vMapUv.x>5.5?.12:1.-snowy;`)
+      specularStrength=vMapUv.x>5.5?.12:(glazed?.2:1.)*(1.-snowy);`)
       // The panes and the paint mirror the sky above a line of trees.
       .replace('#include <opaque_fragment>', `
       if(glazed||polished){
