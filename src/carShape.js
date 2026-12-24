@@ -31,7 +31,7 @@ export function drawParts(g) {
   at(steel, () => wheel('#8d9095', '#74777c', 12, () => disc(0, -37, 6, '#17181a')))
   at(1, () => wheel('#b9bcc0', '#a4a8ad', 8, () => { box(-5, -48, 10, 20, '#2a2c2f'); disc(0, -28, 5, '#2a2c2f') }))
   at(2, () => wheel('#c3c6ca', '#1f2023', 6, () => { box(-7, -56, 14, 50, '#b4b8bd'); box(-1, -52, 2, 34, '#8a8e94') }))
-  const glow = (x, y, r) => { disc(x, y, r, '#777d82'); disc(x, y, r * .82, '#c9ced1'); disc(x - r * .1, y - r * .12, r * .5, '#eef1f1'); disc(x, y, r * .2, '#8f959a') }
+  const glow = (x, y, r) => ['#777d82', '#d3d7d9', '#b4babd', '#c3c8ca', '#f4f5f3'].forEach((tint, i) => disc(x, y, r * (1 - .18 * i), tint))
   at(lamp, () => {
     box(0, 0, cell, cell, '#9aa1a6')
     box(0, 0, cell, 10, '#565c61')
@@ -194,7 +194,7 @@ export function shell(body, far) {
   const way = [0]
   for (let j = 1; j < ribs.length; j++) way.push(way[j - 1] + hypot(...ribs[j][sill].map((x, i) => x - ribs[j - 1][sill][i])))
   for (let j = 1; j < ribs.length; j++) {
-    const a = stations[j], b = stations[j - 1], p = ribs[j], q = ribs[j - 1], front = j < ribs.length / 2, corner = a.f !== undefined || b.f !== undefined
+    const a = stations[j], b = stations[j - 1], p = ribs[j], q = ribs[j - 1], front = j < ribs.length / 2, corner = a.f !== undefined || b.f !== undefined, end = corner || !a.next && abs(a.u) > wheel
     const from = min(a.f ?? 1, b.f ?? 1), to = max(a.f ?? 1, b.f ?? 1)
     // A picture of the sheet over the stations from lo to hi.
     const print = (i, lo, hi) => {
@@ -207,7 +207,7 @@ export function shell(body, far) {
       if (a.shut && i > 1) skin = seam
       else if (i === 1) skin = square && !clad ? paint : trim
       else if (i === 2) {
-        skin = clad ? trim : corner && !square ? bumper : paint
+        skin = clad ? trim : end && !square ? bumper : paint
         if (!far && !square && front && to <= .6) [skin, uv] = print(mesh, 0, .6)
       } else if (i === 3 && (strip || corner && square)) skin = trim
       else if (i === 5 && to < 1) {
@@ -233,7 +233,7 @@ export function shell(body, far) {
       part.span(R, S)
     }
   }
-  part.put([[.3 - nose, low, -.5], [nose - .3, low, -.5], [nose - .3, low, .5], [.3 - nose, low, .5]], black)
+  part.put([[.12 - nose, low, -.5], [nose - .12, low, -.5], [nose - .12, low, .5], [.12 - nose, low, .5]], black)
   part.add([[arch - wheel, low, .5], [wheel - arch, low, .5], [wheel - arch, low, wide - .07], [arch - wheel, low, wide - .07]], black)
 
   // The windows stand on that ledge and carry the roof. Each post has a foot and a head.
@@ -298,7 +298,7 @@ export function shell(body, far) {
 
 export function wheels({ wide, wheel, r }, far) {
   const part = new Part(), out = wide - (far ? -.006 : .032)
-  const rings = far ? [[r, -.18, rubber], [r, 0, rubber], [.62 * r, .002, chrome], [0, 0]] : [[r, -.19, rubber], [r, -.03, rubber], [.93 * r, -.002, rubber], [.67 * r, -.01, white], [0, -.03]]
+  const rings = far ? [[r, -.18, rubber], [r, 0, rubber], [.62 * r, .002, chrome], [0, 0]] : [[0, -.19, black], [r, -.19, rubber], [r, -.03, rubber], [.93 * r, -.002, rubber], [.67 * r, -.01, white], [0, -.03]]
   for (const e of [1, -1]) part.turn((s, a, d) => [e * wheel + s * cos(a), r + s * sin(a), out + d], rings, far ? 8 : 16, 'add')
   return part.finish()
 }

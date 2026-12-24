@@ -153,10 +153,10 @@ function coachwork(season, assets, surface) {
       if(glazed||polished){
         vec3 eye=normalize(vViewPosition),ray=reflect(-eye,normal)*mat3(viewMatrix);
         float grazing=pow(1.-saturate(dot(eye,normal)),4.);
-        float twigs=texture2D(leaves,vec2(.31*(ray.x+ray.z)+.1,.27*ray.y+.35)).a;
+        float twigs=texture2D(leaves,vec2(.31*(ray.x+ray.z)+.1,.27*ray.y+.35),4.).a;
         float open=smoothstep(.02,.3,ray.y-.28*twigs);
         vec3 sky=mix(vec3(.05,.062,.05),mix(vec3(.62,.7,.76),vec3(.34,.46,.6),ray.y),open);
-        outgoingLight+=sky*(glazed?.2+.7*grazing:.03+.34*grazing)*(1.-snowy);
+        outgoingLight+=sky*(glazed?.15+.7*grazing:.03+.34*grazing)*(1.-snowy);
       }
       #include <opaque_fragment>`)
   }
