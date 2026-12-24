@@ -1675,6 +1675,25 @@ export function forest(
   return { refreshTrees, shoots: updateDetail, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared.length / 4), geom.attributes.species.array, pos.length / 4] }
 }
 
+// Yards, plots, floors and paving that have a look of their own, where nothing is sown beside the road.
+export const vergeTaken = (a, b, roads) =>
+  (a > -298 && a < -250 && b > -427 && b < -376 &&
+    Math.abs((a + 274) * 0.895 - (b + 400) * 0.446) < 10.85 && Math.abs((a + 274) * 0.446 + (b + 400) * 0.895) < 17.4) ||
+  (a > 1067 && a < 1075 && b > -76 && b < -70.5) ||
+  (a > -185 && a < -154 && b > -229 && b < -202) ||
+  (a > 344 && a < 407 && b > -3 && b < 29 && roads.blocked(a, b, null, 2.35)) ||
+  (a > 310 && a < 333 && b > 18 && b < 38) ||
+  (a > 254 && a < 300 && b > -152 && b < -80) ||
+  (a > 570 && a < 594 && b > -139 && b < -110) ||
+  onRailApron(a, b, 0.14) || onYardDrive(a, b) || gardenMargin(a, b) || onPowerApron(a, b, 0.24) ||
+  (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) ||
+  onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) || onBendPaving(a, b, .38) ||
+  onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onPineRoad(a, b, 0.1) || onSouthRoad(a, b, 0.1) || onMilka(a, b, 0.05) || onLakeFloor(a, b, 0.1) || onLadozhskayaFloor(a, b, 0.1) || onShkolnayaFloor(a, b, 0.1) || onAlmazFloor(a, b, 0.1) || onBackyard(a, b) || onGardenFloor(a, b, 0.1) || onMiddleFloor(a, b, 0.1) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
+  onStadium(a, b, 1.3) || inCourt(a, b, 0.16) || byYard(a, b, 0.16) || beachClearing(a, b, 0.12) ||
+  (a > -847 && a < -772 && b > -1554 && b < -1507) ||
+  onEastSite(a, b) || atShop(a, b) || onExercisePad(a, b) || inGrocer(a, b) ||
+  inGarden(a, b, 0.61) || onPlaza(a, b) || trodden(a, b)
+
 // Low roadside growth is only drawn at walking and low flight heights.
 export function verges(scene, data, H, season, roads, plants, overcast, breeze, walks) {
   // A sequence of its own. With the shared one, a tree planted anywhere moved every flower by the roads.
@@ -1694,35 +1713,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           const a = x + (dx * i - dz * off) / l,
             b = z + (dz * i + dx * off) / l
           const h = (0.13 + rand() ** 3 * 0.71) * (dirt ? 1.16 : 0.68)
-          if (
-            a > -298 &&
-            a < -250 &&
-            b > -427 &&
-            b < -376 &&
-            Math.abs((a + 274) * 0.895 - (b + 400) * 0.446) < 10.85 &&
-            Math.abs((a + 274) * 0.446 + (b + 400) * 0.895) < 17.4
-          )
-            continue
-          if (a > 1067 && a < 1075 && b > -76 && b < -70.5) continue
-          if (a > -185 && a < -154 && b > -229 && b < -202) continue
-          if (a > 344 && a < 407 && b > -3 && b < 29 && roads.blocked(a, b, null, 2.35)) continue
-          if (a > 310 && a < 333 && b > 18 && b < 38) continue
-          if (a > 254 && a < 300 && b > -152 && b < -80) continue
-          if (a > 570 && a < 594 && b > -139 && b < -110) continue
-          if (onRailApron(a, b, 0.14) || onYardDrive(a, b) || gardenMargin(a, b) || onPowerApron(a, b, 0.24)) continue
-          if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
-          if (
-            onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) || onBendPaving(a, b, .38) ||
-            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onPineRoad(a, b, 0.1) || onSouthRoad(a, b, 0.1) || onMilka(a, b, 0.05) || onLakeFloor(a, b, 0.1) || onLadozhskayaFloor(a, b, 0.1) || onShkolnayaFloor(a, b, 0.1) || onAlmazFloor(a, b, 0.1) || onBackyard(a, b) || onGardenFloor(a, b, 0.1) || onMiddleFloor(a, b, 0.1) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
-            onStadium(a, b, 1.3) ||
-            inCourt(a, b, 0.16) ||
-            byYard(a, b, 0.16) ||
-            beachClearing(a, b, 0.12)
-          )
-            continue
-          if (a > -847 && a < -772 && b > -1554 && b < -1507) continue
-          if (onEastSite(a, b) || atShop(a, b) || onExercisePad(a, b) || inGrocer(a, b)) continue
-          if (inGarden(a, b, 0.61) || onPlaza(a, b) || trodden(a, b) || roads.blocked(a, b, line, 1.12)) continue
+          if (vergeTaken(a, b, roads) || roads.blocked(a, b, line, 1.12)) continue
           positions.push(a, H(a, b) - 0.06, b, h)
           // Low tufts reach the worn margins in clumps, with clear runs
           // between them. Reuse the verge samples to keep the planting seed.
