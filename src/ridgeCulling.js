@@ -1,4 +1,5 @@
 import { Matrix4 } from 'three'
+import { inHouse, wallAcross } from './solidHouses.js'
 import { batchBox, batchReach } from './spatialBatches.js'
 
 // How far the ground hides what lies behind it, in every direction from the walker and at
@@ -8,9 +9,15 @@ import { batchBox, batchReach } from './spatialBatches.js'
 // Only what is certain counts. A sector is as high as its lowest corner, over the whole width
 // of the sector and as far to both sides as the walker may have moved since. From afar the
 // ground is drawn with fewer points, so there the lowest of 8 and then of 16 m counts.
+//
+// A solid house works the same way. It stands on the ground, so whatever is behind it and below
+// the line over its eaves is hidden, provided that its walls reach across the whole sector. Its
+// own rooms, porches and balconies are never hidden by it, because one may look in at a door.
 const sectors = 512, turn = sectors / (2 * Math.PI)
 const slack = 2 // metres the walker may move before the answer is worked out again
 const lift = .5 // and climb
+const clear = slack + .6 // metres between the walker and a house before it counts
+const farthest = 700 // metres. A house further away hides next to nothing
 const rings = []
 for (let d = 12; d < 3900; d += Math.max(4, d * .03)) rings.push(d)
 // The last ring at this distance or before it, in steps of 4 m.
@@ -39,17 +46,44 @@ function lowest(heights) {
   return { grids, edge: 2 * (dim - 1) }
 }
 
-export function ridgeHorizon(heights) {
+export function ridgeHorizon(heights, houses = []) {
   const { grids, edge } = lowest(heights)
-  // For each sector and ring the steepest ground up to there. While the walker moves on, the
+  const around = houses.map(({ ring, top }) => {
+    const x = ring.reduce((sum, p) => sum + p[0], 0) / ring.length, z = ring.reduce((sum, p) => sum + p[1], 0) / ring.length
+    return { ring, top, x, z, radius: Math.max(...ring.map(p => Math.hypot(p[0] - x, p[1] - z))) }
+  })
+  // The houses that stand in each sector.
+  const standing = Array.from({ length: sectors }, () => [])
+  function gather(x, z) {
+    for (const list of standing) list.length = 0
+    for (const house of around) {
+      const { ring, radius } = house, d = Math.hypot(house.x - x, house.z - z)
+      // The walker may be inside, or go in at the door before the next answer.
+      if (d > farthest + radius || d < radius + clear && inHouse(ring, x, z, clear)) continue
+      const middle = Math.atan2(house.z - z, house.x - x)
+      let low = 0, high = 0
+      for (const [px, pz] of ring) {
+        let a = Math.atan2(pz - z, px - x) - middle
+        if (a > Math.PI) a -= 2 * Math.PI
+        else if (a < -Math.PI) a += 2 * Math.PI
+        if (a < low) low = a
+        if (a > high) high = a
+      }
+      for (let i = Math.floor((middle + low) * turn), last = Math.floor((middle + high) * turn); i <= last; i++) standing[i & sectors - 1].push(house)
+    }
+  }
+  // For each sector and ring the steepest ground or wall up to there. While the walker moves on, the
   // next table is filled in a little in each frame.
   const table = () => ({ x: Infinity, y: 0, z: 0, buried: false, steep: new Float32Array(sectors * rings.length) })
   let now = table(), next = table(), filled = Infinity
+  // From how far on the houses in a sector hide things, and how steeply up. Two numbers each.
+  const walls = []
 
   function begin({ x, y, z }) {
     const { low, n } = grids[0], i = Math.floor((x + edge) / 4), j = Math.floor((z + edge) / 4)
     // From below, as in a cellar, the ground hides nothing.
     Object.assign(next, { x, y: y + lift, z, buried: i >= 0 && j >= 0 && i < n && j < n && low[j * n + i] > -32768 && y < low[j * n + i] * .01 })
+    if (houses.length) gather(x, z)
     filled = 0
   }
   function fill(count) {
@@ -57,6 +91,11 @@ export function ridgeHorizon(heights) {
     for (const end = Math.min(sectors, filled + count); filled < end; filled++) {
       const c0 = cos[filled], s0 = sin[filled], c1 = cos[filled + 1], s1 = sin[filled + 1]
       let best = -Infinity
+      walls.length = 0
+      for (const { ring, top } of standing[filled]) {
+        const wall = wallAcross(ring, x, z, c0, s0, c1, s1, wide), rise = top - y
+        if (wall?.near > clear) walls.push(wall.end, rise / (rise > 0 ? wall.far + slack : wall.near - slack))
+      }
       for (let k = 0, at = filled * rings.length; k < rings.length; k++, at++) {
         const d = rings[k], { low, n, size } = grids[d < 150 ? 0 : d < 400 ? 1 : 2]
         const xa = west + d * c0, xb = west + d * c1, za = north + d * s0, zb = north + d * s1
@@ -68,6 +107,7 @@ export function ridgeHorizon(heights) {
           const rise = least * .01 - y, slope = rise / (rise > 0 ? d + slack : d - slack)
           if (slope > best) best = slope
         }
+        for (let i = 0; i < walls.length; i += 2) if (walls[i] <= d && walls[i + 1] > best) best = walls[i + 1]
         steep[at] = best
       }
     }
@@ -118,8 +158,8 @@ export function ridgeHorizon(heights) {
   return { update, hidden, get x() { return now.x }, get z() { return now.z } }
 }
 
-export function ridgeCulling(scene, renderer, sun, heights) {
-  const horizon = ridgeHorizon(heights), identity = new Matrix4()
+export function ridgeCulling(scene, renderer, sun, heights, houses) {
+  const horizon = ridgeHorizon(heights, houses), identity = new Matrix4()
   const shadow = sun.shadow.getFrustum()
   let active = false, revision = 0, x, z, height, zoom
   // For each batch: how it is tested against the view, how far it can be seen, and what was
@@ -130,7 +170,7 @@ export function ridgeCulling(scene, renderer, sun, heights) {
     // Only the walk uses this eye. The sun, lake reflections and the
     // one-pixel sight ray still get their own complete view.
     const walking = active && frustum !== shadow && !renderer.getRenderTarget()
-    // What a hill hides stays hidden until the walker has moved on.
+    // What is hidden stays hidden until the walker has moved on.
     if (walking && state === -revision && this.matrixWorld.equals(identity)) return false
     if (!tests[i].call(this, frustum)) return false
     if (!walking || state === revision) return true
