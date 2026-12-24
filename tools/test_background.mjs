@@ -23,6 +23,7 @@ import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
 import { channels } from '../src/streams.js'
 import { drawn } from '../src/warmUp.js'
 import { outcropStones } from '../src/outcropStones.js'
+import { oldGroves } from '../src/oldTrees.js'
 import { buffersIn, sow, strewStones, waterline, waterside } from '../src/waterside.js'
 
 const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
@@ -322,6 +323,23 @@ test('what grows by the water is the same from the worker and from the page', as
   const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
   worker.onmessage({ data: ['growth', moved] })
   assert.equal(await crew.growth(() => 'own'), moved)
+})
+
+test('the old trees come from the worker whole, with the dice for their needles and hedges', async () => {
+  const H = sampler(heights), here = oldGroves(H), sent = oldGroves(H), buffers = sent.flatMap(buffersIn), moved = structuredClone(sent, { transfer: buffers })
+  assert.ok(buffers.length === 3 * 8 && buffers.every(buffer => !buffer.byteLength), 'nothing is copied')
+  assert.deepEqual(moved, here)
+  for (const { wood, shoots, shrubs, seed } of moved) {
+    const points = wood.positions.length / 3
+    assert.ok(points > 1000 && wood.normals.length === 3 * points && wood.colours.length === 3 * points && wood.uv.length === 2 * points && wood.indices.every(k => k < points))
+    assert.ok(shoots.length > 6000 && shoots.length % 6 === 0 && shoots.every(Number.isFinite))
+    assert.ok(shrubs.length && shrubs.length % 8 === 0 && shrubs.every(Number.isFinite) && seed > 0)
+  }
+  assert.ok(moved[0].cards.length && moved[0].canes.length && moved[1].needles.length)
+  let worker
+  const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
+  worker.onmessage({ data: ['trees', moved] })
+  assert.equal(await crew.trees(() => 'own'), moved)
 })
 
 test('every outcrop deals its own stones, so that the worker can set them out without the page', async () => {

@@ -66,7 +66,7 @@ import { townBlocks } from './novostroyekRoadPlan.js'
 import { cornerBlocks } from './stationRoadsPlan.js'
 import { bogForest, tussocks } from './bogForest.js'
 import { onBendPaving } from './railBendPlan.js'
-import { yardStraw } from './oldTrees.js'
+import { oldGroves, yardStraw } from './oldTrees.js'
 import { bogPlan } from './volkovskoye.js'
 import { fitRailLake } from './railMarsh.js'
 import { waterField, waterLevels } from './swimming.js'
@@ -411,6 +411,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     overcast,
     streams.shoreHeight,
     rest,
+    () => ground.trees(() => oldGroves(H)),
   )
   await rest()
   if (!small) prepareFacades(renderer, scene)

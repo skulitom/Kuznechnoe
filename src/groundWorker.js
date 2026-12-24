@@ -5,6 +5,7 @@ import { channels } from './streams.js'
 import { buffersOf, groundTiles } from './groundTiles.js'
 import { bankShapes, cliffTop, highShapes, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
 import { outcropStones } from './outcropStones.js'
+import { oldGroves } from './oldTrees.js'
 import { buffersIn, waterline, waterside } from './waterside.js'
 
 // In the order in which the page wants them. It waits for the first part, so send that alone.
@@ -18,6 +19,8 @@ onmessage = ({ data: [data, heights] }) => {
   postMessage(['high', high])
   const heath = wholeHeath(H, top, banks, low, high, data.lakes, bank)
   postMessage(['heath', heath], [heath.buffer])
+  const trees = oldGroves(H)
+  postMessage(['trees', trees], trees.flatMap(buffersIn))
   const roads = roadIndex(data.roads), streams = channels(data, H, roads)
   const growth = waterside(data.lakes, streams, H, roads)
   postMessage(['growth', growth], buffersIn(growth))
