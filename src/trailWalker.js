@@ -974,8 +974,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const { way, portions } = p.food ? food(p.food) : {}
     const tilt = (way === 'drink' ? (.2 + .16 * (1 - p.left / portions)) * meal.raise : 0) + (way ? .035 * meal.chew * Math.sin(15 * clock) : 0)
     // Eyes on the page, or the chin on the chest.
-    const nod = T.MathUtils.lerp(p.pitch, Math.max(p.pitch, .5), sorely), bows = smooth(engaged, 0, 1), down = lowered[doing] ?? nod
-    head.rotation.x += (tilt - T.MathUtils.lerp(nod, down, bows) * .63 - duck * (kneels || stretch || bows ? .3 : -.3) + .8 * (.05 * pace + .15 * rush) - head.rotation.x) * blend
+    const nod = T.MathUtils.lerp(p.pitch, Math.max(p.pitch, .5), sorely), bows = smooth(engaged, 0, 1), down = lowered[doing] ?? nod, room = p.low ? .4 : 1
+    head.rotation.x += (tilt + (p.low ? .56 : 0) - T.MathUtils.lerp(nod, down, bows) * .63 * room - duck * (kneels || stretch || bows ? .3 : -.3) + .8 * (.05 * pace + .15 * rush) - head.rotation.x) * blend
     // Rotate about the hips in the walker's local frame. Positive X
     // takes the head towards +Z (backwards). Ease through the last packet.
     if (!p.jumping) flip = 0
@@ -1004,12 +1004,13 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     chest.rotation.z = -roll
     headTurn = -aside_ * (1 - squared) + .75 * twist
     if (seated) {
+      // Under a low roof the back is bent, with the chin up and the legs out of the door.
       hips.position.y = 0.1
-      chest.rotation.x = -0.14 + (reduced ? 0 : .009 * Math.sin(1.75 * breath))
+      chest.rotation.x = (p.low ? -.86 : -.14) + (reduced ? 0 : .009 * Math.sin(1.75 * breath))
     }
     // Face up along the bed with the feet ahead of the pillow.
     const over = stoop ? stoop * T.MathUtils.clamp(Math.hypot(pet.x - pos.x, pet.z - pos.z) - .66, 0, 1.6) : 0
-    hips.position.z = p.lying ? -0.76 : -over + (onFeet ? .07 * duck * (1 - heave) + .05 * knees : 0)
+    hips.position.z = p.lying ? -0.76 : p.low ? .2 : -over + (onFeet ? .07 * duck * (1 - heave) + .05 * knees : 0)
     if (p.lying) {
       hips.position.y = 0.1
       hips.rotation.x = Math.PI / 2
@@ -1041,7 +1042,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     let below = -.45
     if (seated && !rides && !p.lying && around.ground) {
       const ahead = around.ground(pos.x - .5 * Math.sin(facing), pos.z - .5 * Math.cos(facing)) - p.y
-      below = ahead > -.62 && ahead < -.12 ? ahead : ahead <= -.62 ? null : below
+      // Down on a floor the knees are drawn up.
+      below = ahead > -.62 && (ahead < -.12 || p.low) ? ahead : ahead <= -.62 ? null : below
     }
     for (const [i, { side, arm, fore, leg, shin, foot }] of limbs.entries()) {
       const swing = side * walk
@@ -1089,14 +1091,15 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
         to.z = side * T.MathUtils.lerp(0.85 + Math.cos(phase) * 0.47, 1.15, treading)
       }
       if (seated && !rides) {
-        if (below != null && !p.lying) stand(limbs[i], { x: side * .112, y: below + ankleHeight, z: -.43 - side * .025, yaw: -side * .12 }, .9)
+        if (below != null && !p.lying) stand(limbs[i], { x: side * .112, y: below + ankleHeight, z: (p.low ? -.46 : -.43) - side * .025, yaw: -side * .12 }, .9)
         else {
           const dangling = reduced ? 0 : .16 * Math.sin(1.9 * breath + 1.6 * side)
           leg.rotation.x = Math.PI / 2 - .06
           shin.rotation.x = -1.4 + dangling
           foot.rotation.x = -.35 - .3 * dangling
         }
-        Object.assign(to, { x: .24, z: -side * .125, bend: .84 })
+        // The arms round the shins, or on the lap.
+        Object.assign(to, p.low ? { x: 1.5, z: -side * .1, bend: .62 } : { x: .24, z: -side * .125, bend: .84 })
       }
       if (p.lying) {
         leg.rotation.x = shin.rotation.x = 0

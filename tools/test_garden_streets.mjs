@@ -87,7 +87,7 @@ test('the gardens lie above the lake, crowns are no hills, and the streets are e
 test('the ground in the south-east opens along the streets and the two paths, and nowhere else', () => {
   assert.ok(bounds.east > oldEast + 500 && bounds.east < 2800)
   for (const line of [...Object.values(streets), shorePath, woodPath, ...footpaths.map((p) => p.points)]) for (const [x, z] of spread(line, 4)) if (z < bounds.south && x < 2786) assert.ok(openGround(x, z), [x, z])
-  for (const [x, z] of [[2200, 0], [2300, 1500], [2200, 2300], [2500, 2600], [1700, 2300], [2400, 2700]]) assert.ok(!openGround(x, z), [x, z])
+  for (const [x, z] of [[2200, 400], [2300, 1500], [2200, 2300], [2500, 2600], [1700, 2300], [2400, 2700]]) assert.ok(!openGround(x, z), [x, z])
   assert.ok(openWays.east.length >= 10 && openOutlines().flat().every(([x, z]) => Number.isFinite(x) && z <= bounds.south))
   // The path starts inside the old rectangle.
   assert.ok(shorePath[0][1] < oldSouth && openGround(...shorePath[0]))
@@ -120,7 +120,7 @@ test('the woods by the paths are mostly of leaf, stand on land and keep off stre
   const run = () => {
     const plants = { trees: [], shrubs: [], meadow: [], grass: [], flowers: [] }
     outskirtWoods({ H, plants, clear: (x, z, room = 0) => !roads.blocked(x, z, null, room) && !onGardenStreets(x, z) && !onGardenFloor(x, z, room) && G(x, z) > lakeLevel + .14 })
-    return plants.trees.filter(([x]) => x > 1500)
+    return plants.trees.filter(([x, z]) => x > 1500 && z > 1000)
   }
   const found = run()
   assert.ok(found.length > 1500 && found.length < 9000, found.length)
