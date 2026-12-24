@@ -176,9 +176,12 @@
   }
 }
 /* Keep the longer jump cues clear of the centred walking instructions. */
-@media (min-width: 991px) and (max-width: 1500px) and (min-height: 601px) {
+@media (min-width: 991px) and (max-width: 1760px) and (min-height: 601px) {
   #app[data-mode='walk']:not(.locked):has(#walkFriend:not([hidden])) #status {
     top: calc(max(25px, env(safe-area-inset-top)) + 136px);
+  }
+  #app.locked:has(#walkFriend:not([hidden])) #status {
+    top: calc(max(16px, env(safe-area-inset-top)) + 56px);
   }
 }
 @media (max-width: 990px), (max-height: 600px) {

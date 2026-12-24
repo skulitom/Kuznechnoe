@@ -184,12 +184,13 @@ export function friendTag(slot, { root, head }, reduced = false) {
       at.y += above
       face.copy(root.position).add(want)
       face.y += .12
+      const turned = tag.sprite.visible === !!gone
       tag.sprite.visible = !gone
       const to = said && !gone ? 1 : 0, was = shown, height = raised
       shown += max(-dt / .3, min(dt / .15, to - shown))
       raised = !was || reduced || Math.abs(lift - raised) < .5 ? lift : raised + (lift - raised) * (1 - exp(-12 * dt))
       if (words) words.sprite.visible = shown > 0
-      const news = anew || shown !== was || raised !== height
+      const news = anew || turned || shown !== was || raised !== height
       anew = false
       return news
     },

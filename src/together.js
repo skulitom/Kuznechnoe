@@ -19,8 +19,9 @@ import { tune, tuning } from './tuning.js'
 import { longest } from './names.js'
 import { friendTag } from './tags.js'
 import { heightMark } from './words.js'
-import { talking } from './talk.js'
 import './together.css'
+// Its rules refine those of the arrows, so they come after them.
+import { talking } from './talk.js'
 
 const el = (id) => document.getElementById(id)
 // Hanging, climbing and cooking come as lists and objects, new ones with every pose.
@@ -100,7 +101,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     invalidate()
   }
   const talk = talking({ s, modal, hud, icon, tell, sight: world?.sight, others, nameOf: playerName, number, tagOf: slot => visitors.get(slot).tag,
-    me: () => party.slot, send: text => party.say(text), sound: onWords, letGo, lockMouse, invalidate })
+    me: () => party.slot, send: text => party.say(text), sound: onWords, letGo, lockMouse, invalidate, connected: () => mode === 'connected' })
 
   const carry = carrying()
   // For how long I have been standing upright with somebody on my shoulders.
@@ -240,7 +241,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
   }
   function remember() {
     // Whoever is writing something looks at their phone.
-    s.busy = party.active ? talk.typing ? 'phone' : doing() : null
+    s.busy = party.active ? talk.typing && !document.hidden ? 'phone' : doing() : null
     if (party.active && s.mode === 'walk') last = position(s, player)
     else if (last?.sparkTime != null) {
       delete last.stroke
@@ -590,6 +591,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     if (!code && !startHost()) return
     host = !code
     guestCode = code || ''
+    // Nobody from an earlier walk is here.
+    names.clear()
     // A phone can leave the cursor in the field while another button is tapped.
     el('ownName')?.blur()
     party.start(code)
@@ -970,7 +973,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
         invalidate()
       }
       const turned = doors.changes()
-      if (!others.length) return talk.clear()
+      // The last words of a friend who has gone can still be read.
+      if (!others.length) return talk.step(dt)
       for (const [i, way] of turned) party.turnDoor(i, way)
       if (swinging > 0) {
         swinging -= dt
