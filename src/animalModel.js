@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { indexedNormals } from './meshNormals.js'
 
 // The squirrel, the hedgehog, the hare, the elk and the cow. Each is one skin over a few
 // bones, drawn standing on all fours and facing south (+z). Measures in metres.
@@ -25,44 +26,69 @@ function linear(hex) {
   if (!tints.has(hex)) tints.set(hex, paint.set(hex).toArray())
   return tints.get(hex)
 }
-export const blend = (a, b, t) => paint.set(a).lerp(new T.Color(b), clamp01(t)).getHex()
+export function blend(a, b, t) {
+  const from = linear(a), to = linear(b), k = clamp01(t)
+  paint.r = mix(from[0], to[0], k)
+  paint.g = mix(from[1], to[1], k)
+  paint.b = mix(from[2], to[2], k)
+  return paint.getHex()
+}
 
 // How far a point is from the piece between two joints.
-function distance([x, y, z], [a, b]) {
+function distance(x, y, z, [a, b]) {
   const u = b[0] - a[0], v = b[1] - a[1], w = b[2] - a[2]
   const t = clamp01(((x - a[0]) * u + (y - a[1]) * v + (z - a[2]) * w) / (u * u + v * v + w * w || 1))
   return hypot(a[0] + t * u - x, a[1] + t * v - y, a[2] + t * w - z)
 }
 
 // Puts a skin together from its parts. A part goes with one bone, or bends with several.
+// An animal is shaped when somebody first comes near it, in the middle of a walk. So the parts
+// wait for `finish`, which shapes them with many pauses, and no lists are made for every single one
+// of the thousands of corners.
 export function sculpture(rest, unit) {
-  const parts = []
+  const parts = [], later = shape => (...what) => void parts.push(() => shape(...what))
   // `held` tells how firmly a corner stays with the first of the bones.
-  function add(position, colour, index, bones, soft = 1, held = () => 0) {
+  function* add(position, colour, index, bones, soft = 1, held) {
     const count = position.length / 3, g = new T.BufferGeometry(), skinIndex = new Float32Array(4 * count), skinWeight = new Float32Array(4 * count), rgb = new Float32Array(3 * count)
-    const ids = [bones].flat().map(name => boneOf[name])
+    // The bones that a corner goes with, the closest first, and how strongly each one pulls.
+    const ids = [bones].flat().map(name => boneOf[name]), most = min(4, ids.length), near = [...ids], pull = ids.map(() => 1)
     for (let i = 0; i < count; i++) {
-      const p = [position[3 * i], position[3 * i + 1], position[3 * i + 2]]
-      const near = ids.map(id => [id, ids.length > 1 ? (distance(p, rest.pieces[id]) / unit + .02) ** (-6 * soft) : 1]).sort((a, b) => b[1] - a[1]).slice(0, 4), firm = held(i)
-      let sum = near.reduce((s, n) => s + n[1], 0)
-      if (firm) {
-        if (!near.some(n => n[0] === ids[0])) near[near.length - 1] = [ids[0], 0]
-        near.forEach(n => { n[1] = n[1] / sum * (1 - firm) + (n[0] === ids[0] ? firm : 0) })
-        sum = near.reduce((s, n) => s + n[1], 0)
+      const x = position[3 * i], y = position[3 * i + 1], z = position[3 * i + 2], firm = most > 1 && held ? held(i) : 0
+      for (let n = 0; most > 1 && n < ids.length; n++) {
+        const w = (distance(x, y, z, rest.pieces[ids[n]]) / unit + .02) ** (-6 * soft)
+        let k = n
+        for (; k > 0 && pull[k - 1] < w; k--) {
+          near[k] = near[k - 1]
+          pull[k] = pull[k - 1]
+        }
+        near[k] = ids[n]
+        pull[k] = w
       }
-      near.forEach(([id, w], k) => {
-        skinIndex[4 * i + k] = id
-        skinWeight[4 * i + k] = w / sum
-      })
-      rgb.set(linear(typeof colour === 'function' ? colour(i, p) : colour), 3 * i)
+      let sum = 0
+      for (let k = 0; k < most; k++) sum += pull[k]
+      if (firm) {
+        if (near.indexOf(ids[0]) >= most) {
+          near[most - 1] = ids[0]
+          pull[most - 1] = 0
+        }
+        let all = 0
+        for (let k = 0; k < most; k++) all += pull[k] = pull[k] / sum * (1 - firm) + (near[k] === ids[0] ? firm : 0)
+        sum = all
+      }
+      for (let k = 0; k < most; k++) {
+        skinIndex[4 * i + k] = near[k]
+        skinWeight[4 * i + k] = pull[k] / sum
+      }
+      const tint = linear(typeof colour === 'function' ? colour(i, [x, y, z]) : colour)
+      for (let k = 0; k < 3; k++) rgb[3 * i + k] = tint[k]
+      if (i % 500 === 499) yield
     }
     g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
     g.setAttribute('color', new T.BufferAttribute(rgb, 3))
     g.setAttribute('skinIndex', new T.BufferAttribute(skinIndex, 4))
     g.setAttribute('skinWeight', new T.BufferAttribute(skinWeight, 4))
     g.setIndex(index)
-    g.computeVertexNormals()
-    parts.push(g)
+    indexedNormals(g)
     return g
   }
   // A smooth tube through rings [x, y, z, half width, up, down]. `coat(s, up, side, p)` gives the
@@ -84,7 +110,7 @@ export function sculpture(rest, unit) {
       for (let j = 0; j < sides; j++) {
         const a = 2 * PI * j / sides, up = cos(a), side = sin(a), u = Math.sign(side) * abs(side) ** (2 / round) * w, v = Math.sign(up) * abs(up) ** (2 / round) * (up > 0 ? high : low)
         const q = [p.x + X.x * u + Y.x * v, p.y + X.y * u + Y.y * v, p.z + X.z * u + Y.z * v]
-        position.push(...q)
+        position.push(q[0], q[1], q[2])
         tint.push(coat(s, up, side, q))
       }
     }
@@ -101,25 +127,38 @@ export function sculpture(rest, unit) {
   }
   // Hairs, spines and whiskers: thin blades [root, tip, width, colour at the root, at the tip].
   function blades(rows, bones) {
-    const position = [], tint = [], index = [], way = new T.Vector3(), across = new T.Vector3()
-    for (const [a, b, wide, from, to, out = [0, 1, 0]] of rows) {
+    const position = [], tint = [], index = [], way = new T.Vector3(), across = new T.Vector3(), up = new T.Vector3()
+    for (const [a, b, wide, from, to, out] of rows) {
       const n = position.length / 3
       way.set(b[0] - a[0], b[1] - a[1], b[2] - a[2])
-      across.crossVectors(way, new T.Vector3(...out)).normalize()
+      if (out) up.set(out[0], out[1], out[2])
+      else up.set(0, 1, 0)
+      across.crossVectors(way, up).normalize()
       if (!across.lengthSq()) across.set(1, 0, 0)
-      const m = [0, 1, 2].map(k => mix(a[k], b[k], .55)), c = across.toArray()
-      position.push(...a.map((v, k) => v - c[k] * wide), ...a.map((v, k) => v + c[k] * wide), ...m.map((v, k) => v - c[k] * wide * .8), ...m.map((v, k) => v + c[k] * wide * .8), ...b)
-      tint.push(from, from, blend(from, to, .6), blend(from, to, .6), to)
+      const x = across.x * wide, y = across.y * wide, z = across.z * wide, u = mix(a[0], b[0], .55), v = mix(a[1], b[1], .55), w = mix(a[2], b[2], .55), amid = blend(from, to, .6)
+      position.push(a[0] - x, a[1] - y, a[2] - z, a[0] + x, a[1] + y, a[2] + z, u - x * .8, v - y * .8, w - z * .8, u + x * .8, v + y * .8, w + z * .8, b[0], b[1], b[2])
+      tint.push(from, from, amid, amid, to)
       index.push(n, n + 1, n + 2, n + 1, n + 3, n + 2, n + 2, n + 3, n + 4)
     }
     return add(position, i => tint[i], index, bones)
   }
-  function finish() {
+  function* finish() {
+    for (let i = 0; i < parts.length; i++) {
+      parts[i] = yield* parts[i]()
+      yield
+    }
     const whole = mergeGeometries(parts)
     whole.userData.rest = rest
     return whole
   }
-  return { add, tube, ball, blades, finish }
+  return { add: later(add), tube: later(tube), ball: later(ball), blades: later(blades), finish }
+}
+// All of it at once.
+export function shaped(steps) {
+  while (true) {
+    const { done, value } = steps.next()
+    if (done) return value
+  }
 }
 
 // `spine` has six joints as [y, z], from the hips to the nose, `tail` six more and each leg
@@ -235,6 +274,7 @@ function hedgehog() {
   })
   // The spines: dark at the root, cream in the middle and dark at the tip.
   const position = [], tint = [], index = [], rows = 1150, n = new T.Vector3(), u = new T.Vector3(), v = new T.Vector3()
+  const rings = [[0, 1, 0x4b3a2a], [.45, 1, 0xd8c7a6], [.72, .8, 0x57432f]]
   for (let i = 0; i < rows; i++) {
     const t = (i + .5) / rows, z = mix(-.106, .067, t ** .95), a = (i * 2.39996 % (2 * PI)) / (2 * PI) * 3.5 - 1.75
     // One in seven stands on the round of the rump.
@@ -248,12 +288,12 @@ function hedgehog() {
     u.set(n.y, -n.x, .2).cross(n).normalize()
     v.crossVectors(n, u)
     const long = .021 * (.8 + .4 * grain(i, 3)) * min(1, .55 + 3 * abs(z - .072) * 6), first = position.length / 3, wide = .00125
-    for (const [f, r, c] of [[0, 1, 0x4b3a2a], [.45, 1, 0xd8c7a6], [.72, .8, 0x57432f]]) for (let e = 0; e < 3; e++) {
-      const q = e * 2 * PI / 3
-      position.push(...p.map((o, m) => o + n.getComponent(m) * long * f + (u.getComponent(m) * cos(q) + v.getComponent(m) * sin(q)) * wide * r))
+    for (const [f, r, c] of rings) for (let e = 0; e < 3; e++) {
+      const q = e * 2 * PI / 3, C = cos(q), S = sin(q)
+      position.push(p[0] + n.x * long * f + (u.x * C + v.x * S) * wide * r, p[1] + n.y * long * f + (u.y * C + v.y * S) * wide * r, p[2] + n.z * long * f + (u.z * C + v.z * S) * wide * r)
       tint.push(c)
     }
-    position.push(...p.map((o, m) => o + n.getComponent(m) * long))
+    position.push(p[0] + n.x * long, p[1] + n.y * long, p[2] + n.z * long)
     tint.push(0xe6dac0)
     for (let row = 0; row < 2; row++) for (let e = 0; e < 3; e++) {
       const q = first + row * 3 + e, w2 = first + row * 3 + (e + 1) % 3
@@ -415,6 +455,6 @@ export function cowBell() {
   return mergeGeometries([tint(strap, 0x4a3323), tint(bell, 0x8a744a)])
 }
 
-const makers = { squirrel, hedgehog, hare, elk, cow }
-export const animalGeometry = (kind, variant) => makers[kind](variant)
+export const animalShapes = { squirrel, hedgehog, hare, elk, cow }
+export const animalGeometry = (kind, variant) => shaped(animalShapes[kind](variant))
 export const restOf = { squirrel: squirrelRest, hedgehog: hedgehogRest, hare: hareRest, elk: elkRest, cow: cowRest }

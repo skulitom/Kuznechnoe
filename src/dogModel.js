@@ -1,4 +1,4 @@
-import { blend, boneOf, both, grain, legNames, limb, ring, sculpture, skeleton, spineBones } from './animalModel.js'
+import { blend, boneOf, both, grain, legNames, limb, ring, sculpture, shaped, skeleton, spineBones } from './animalModel.js'
 import { put, smooth, stepping } from './animalPose.js'
 
 // A yard dog of no breed, somewhere between a shepherd and a laika. It is drawn like the wild
@@ -23,7 +23,8 @@ export const dogCoats = {
   red: { back: 0x8a5226, flank: 0xa9672f, under: 0xe6dac3, leg: 0xdccfb6, face: 0xa3622c, nose: 0xe2d6c0, ear: 0x7c4720, tail: 0xb87a42, eye: 0x7b4a1b, chest: 0xeae1cf },
 }
 
-export function dogGeometry(coat = 'shepherd') {
+export const dogGeometry = coat => shaped(dogShape(coat))
+export function dogShape(coat = 'shepherd') {
   const rest = dogRest, s = sculpture(rest, .24), c = dogCoats[coat]
   const fleck = p => .35 * grain(floor(p[0] * 60), floor(p[1] * 60), floor(p[2] * 40))
   const fur = (t, up, side, p) => {

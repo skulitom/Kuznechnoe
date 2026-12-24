@@ -9,11 +9,12 @@ import { cell, usedParts } from './usedPhotos.mjs'
 import { gaps } from './solidWalls.mjs'
 import { layouts, unpack } from '../src/dataPack.js'
 import { maskPath, masks, piece, pieceAt, pieces, texturePath } from '../src/sceneAssets.js'
-import { billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
+import { batchBox, billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { solidHouses } from '../src/solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
-import { orderDrawing, settle } from '../src/drawOrder.js'
+import { orderDrawing, settle, shareLights } from '../src/drawOrder.js'
+import { hillshade } from '../src/atlas.js'
 import { hush, wakeAll } from '../src/quietShapes.js'
 import { drawAgain } from '../src/sameAgain.js'
 import { saplings } from '../src/saplings.js'
@@ -527,6 +528,40 @@ test('the shadow matrix of the sun is sent only when it changes', () => {
   assert.equal(sent.length, 4)
 })
 
+test('a program is told about the lights only when they have changed since it last heard', () => {
+  const info = { render: { frame: 1 } }, sent = [], sky = { direction: new T.Vector3(0, 1, 0), skyColor: new T.Color(1, 1, 1) }
+  const [near, far] = ['near', 'far'].map(program => {
+    const uniform = { setValue(gl, value) { sent.push(`${program} ${value.map(({ direction }) => direction.y)}`) } }
+    shareLights({ hemisphereLights: uniform, somethingElse: null }, info)
+    return uniform
+  })
+  // The list that the renderer keeps for the town, and the one for what is seen in a mirror.
+  const here = [sky], there = [{ direction: new T.Vector3(0, -1, 0), skyColor: sky.skyColor }]
+  const heard = (list, ...programs) => {
+    sent.length = 0
+    for (const program of programs) program.setValue(null, list)
+    return sent.join()
+  }
+  assert.equal(heard(here, near, far), 'near 1,far 1')
+  info.render.frame++
+  assert.equal(heard(here, near, far), '')
+  sky.direction.y = .5
+  info.render.frame++
+  assert.equal(heard(here, near), 'near 0.5')
+  info.render.frame++
+  assert.equal(heard(here, near, far), 'far 0.5', 'one that was left out for a while still hears of it')
+  // In the middle of a drawing a lake shows the town once more.
+  info.render.frame++
+  assert.equal(heard(there, near), 'near -1')
+  assert.equal(heard(here, near, far), 'near 0.5')
+  here.push({ direction: new T.Vector3(0, 3, 0), skyColor: sky.skyColor })
+  info.render.frame++
+  assert.equal(heard(here, near, far), 'near 0.5,3,far 0.5,3')
+  sky.skyColor.b = 0
+  info.render.frame++
+  assert.equal(heard(here, near), 'near 0.5,3', 'colours count as well')
+})
+
 test('solid things that share a program are drawn together', () => {
   const programs = new Map(), renderer = { properties: { get: m => ({ currentProgram: programs.get(m) }) } }
   const item = (program, z, renderOrder = 0) => {
@@ -960,7 +995,7 @@ test('whatever stood empty takes its first children at any moment, and they are 
 test('a group in which nothing moves rests as a whole, and wakes for whatever is shown or moved in it', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.6, .1, 400), shape = new T.BoxGeometry()
   scene.matrixAutoUpdate = false
-  const renderer = { shadowMap: { enabled: false } }
+  const renderer = { shadowMap: { enabled: false }, renderLists: {} }
   skipStill(scene)(renderer)
   const shop = new T.Group(), sign = new T.Mesh(shape), shelf = new T.Group(), ware = new T.Mesh(shape), door = new T.Mesh(shape)
   const lamps = new T.Group(), bulb = new T.Mesh(shape)
@@ -1024,7 +1059,7 @@ test('a drawing is given only what can be in view, and the scene gets its whole 
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.6, .1, 400), frustum = new T.Frustum(), view = new T.Matrix4()
   scene.matrixAutoUpdate = false
-  const renderer = { shadowMap: { enabled: true, autoUpdate: false, needsUpdate: false } }
+  const renderer = { shadowMap: { enabled: true, autoUpdate: false, needsUpdate: false }, renderLists: {} }
   let asked = 0
   scene.onBeforeRender = () => { asked++ }
   skipStill(scene)(renderer)
@@ -1123,12 +1158,92 @@ test('a drawing is given only what can be in view, and the scene gets its whole 
   }
 })
 
+test('what is at rest and on the graphics card goes straight into the list of what is drawn, as long as nothing about it changes', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 400), items = [], list = { push: (...item) => items.push(item), finish() {} }
+  scene.matrixAutoUpdate = false
+  const renderer = { shadowMap: { enabled: false }, renderLists: { get: () => list } }, lists = renderer.renderLists
+  skipStill(scene)(renderer)
+  const shape = () => {
+    const box = new T.BoxGeometry(4, 3, 5)
+    box.computeBoundingSphere()
+    return box
+  }
+  const plain = () => new T.MeshBasicMaterial(), box = () => new T.Mesh(shape(), plain())
+  const things = { camera, wall: box(), row: new T.InstancedMesh(shape(), plain(), 1), post: box(), pair: new T.Group(), painted: new T.Mesh(shape(), [plain()]), far: box(), sign: box() }
+  const { wall, row, post, pair, painted, far, sign } = things
+  row.setMatrixAt(0, new T.Matrix4().makeTranslation(-2, 0, -9))
+  row.computeBoundingSphere()
+  wall.position.set(3, 1, -30)
+  wall.rotation.y = .4
+  post.position.z = pair.position.z = painted.position.z = -20
+  far.position.z = 90
+  sign.geometry.translate(0, 1, -60).computeBoundingSphere()
+  cullByBox(sign, new T.Box3().setFromObject(sign))
+  for (const mesh of [wall, row, painted, far, sign]) {
+    mesh.updateMatrix()
+    mesh.matrixAutoUpdate = false
+  }
+  pair.add(box())
+  for (const [name, thing] of Object.entries(things)) scene.add(Object.assign(thing, { name }))
+  camera.position.set(1, 2, 3)
+  // What Three is given, and what goes straight into its list.
+  const frame = (count = 1) => {
+    let given
+    for (let i = 0; i < count; i++) {
+      camera.updateMatrixWorld()
+      scene.updateMatrixWorld()
+      scene.onBeforeRender(renderer, scene, camera, null)
+      given = scene.children.map(o => o.name).join(' ')
+      items.length = 0
+      lists.get().finish()
+      scene.onAfterRender(renderer, scene, camera)
+    }
+    return [given, items.map(([o]) => o.name).join(' ')]
+  }
+  assert.deepEqual(frame(60), ['camera wall row post pair painted sign', ''], 'Three has to send all of them first')
+  for (const { geometry } of [wall, row, post, pair.children[0], painted, sign]) hush(geometry)
+  assert.deepEqual(frame(), ['camera row pair painted', 'wall post sign'], 'the places of the copies are yet to be sent')
+  row.instanceMatrix.onUploadCallback()
+  assert.deepEqual(frame(), ['camera pair painted', 'wall row post sign'])
+  const view = new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  for (const [object, geometry, material, order, z, group, eye] of items) {
+    const { x, y, z: along } = (object.boundingSphere ?? object.geometry.boundingSphere).center
+    assert.ok(geometry === object.geometry && material === object.material && order === 0 && group === null && eye === camera)
+    assert.equal(z, new T.Vector4(x, y, along, 1).applyMatrix4(object.matrixWorld).applyMatrix4(view).z)
+  }
+  lists.get().finish()
+  assert.equal(items.length, 4, 'a picture of something else gets none of them')
+  // Nobody sees these.
+  wall.visible = false
+  row.layers.set(3)
+  sign.material.visible = false
+  assert.deepEqual(frame(), ['camera pair painted', 'post'])
+  wall.visible = sign.material.visible = true
+  row.layers.set(0)
+  // Three sends every change, and has to follow whatever moves.
+  row.instanceMatrix.needsUpdate = true
+  wall.geometry.attributes.uv.needsUpdate = true
+  post.position.x = 1
+  assert.deepEqual(frame(8), ['camera wall row post pair painted', 'sign'])
+  row.instanceMatrix.onUploadCallback()
+  assert.deepEqual(frame(), ['camera wall post pair painted', 'row sign'])
+  row.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3), 3)
+  assert.deepEqual(frame(), ['camera wall row post pair painted', 'sign'])
+  row.instanceColor.onUploadCallback()
+  assert.deepEqual(frame(), ['camera wall post pair painted', 'row sign'])
+  row.dispose()
+  assert.deepEqual(frame(), ['camera wall row post pair painted', 'sign'])
+  // After the browser has lost the graphics card Three makes new lists, and nobody listens to those.
+  renderer.renderLists = { get: () => list }
+  assert.deepEqual(frame(), ['camera wall row post pair painted sign', ''])
+})
+
 test('a drawing leaves out whatever rests behind a hill, but not in a mirror or after it has moved', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(90, 1, .1, 2000), heights = new Int16Array(201 ** 2)
   heights.fill(1000, 79 * 201, 83 * 201)
   scene.matrixAutoUpdate = false
   let target = null
-  const renderer = { shadowMap: { enabled: true, autoUpdate: false, needsUpdate: false }, getRenderTarget: () => target }
+  const renderer = { shadowMap: { enabled: true, autoUpdate: false, needsUpdate: false }, renderLists: {}, getRenderTarget: () => target }
   const shape = () => {
     const box = new T.BoxGeometry(60, 4, 4)
     box.computeBoundingSphere()
@@ -1187,7 +1302,7 @@ test('a drawing leaves out whatever rests behind a hill, but not in a mirror or 
 test('a shape that is worked out on approach is drawn at once, wherever it turns out to be', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 2000)
   scene.matrixAutoUpdate = false
-  const renderer = { shadowMap: { enabled: false } }, reeds = new T.Mesh(laterShape()), lilies = new T.Mesh(laterShape())
+  const renderer = { shadowMap: { enabled: false }, renderLists: {} }, reeds = new T.Mesh(laterShape()), lilies = new T.Mesh(laterShape())
   assert.ok(reeds.geometry.attributes.position.count, 'without points it would need another program')
   // Three does this when it sends a shape to the graphics card in advance.
   for (const { geometry } of [reeds, lilies]) if (!geometry.boundingSphere) geometry.computeBoundingSphere()
@@ -1935,6 +2050,28 @@ test('answers about the hills are worked out a little at a time and never from a
   assert.ok(!horizon.hidden(box), 'the ground hides nothing from somebody under it')
 })
 
+test('the horizon is worked out only in the directions that are asked about', () => {
+  const read = new Set(), houses = [[0, -60], [60, 0], [0, 60], [-60, 0]].map(([x, z], i) => ({
+    ring: new Proxy([[x - 9, z - 9], [x + 9, z - 9], [x + 9, z + 9], [x - 9, z + 9]], { get(ring, key) { read.add(i); return ring[key] } }), top: 9,
+  }))
+  const horizon = ridgeHorizon(new Int16Array(201 ** 2), houses), eye = new T.Vector3(0, 2, 0), box = new T.Box3(new T.Vector3(-1, 0, -100), new T.Vector3(1, 2, -98))
+  horizon.update(eye)
+  read.clear()
+  assert.ok(horizon.hidden(box))
+  assert.deepEqual([...read], [0], 'only the house on the way there')
+  eye.x = 1.5
+  assert.ok(!horizon.update(eye))
+  read.clear()
+  let frames = 1
+  while (!horizon.update(eye)) frames++
+  assert.ok(frames < 9)
+  assert.deepEqual([...read], [0], 'beforehand the one that was asked about last')
+  assert.ok(horizon.hidden(box))
+  read.clear()
+  assert.ok(horizon.hidden(box.translate(new T.Vector3(0, 0, 198))))
+  assert.deepEqual([...read], [2], 'and any other as soon as somebody turns to it')
+})
+
 test('only the walking camera skips batches behind hills, including during shadow refresh', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .12, 6300)
   const sun = new T.DirectionalLight(), heights = new Int16Array(201 ** 2)
@@ -1983,9 +2120,11 @@ test('a batch too far away to draw anything is left out until the walker comes n
   step(1)
   assert.equal(fitting.count, 0)
   assert.ok(!fitting.intersectsFrustum(frustum) && wall.intersectsFrustum(frustum))
+  const hidden = mesh => update.land.hidden(batchBox(mesh), mesh)
+  assert.ok(hidden(fitting) && !hidden(wall))
   step(8)
   assert.equal(fitting.count, 1)
-  assert.ok(fitting.intersectsFrustum(frustum), 'binoculars bring it back')
+  assert.ok(fitting.intersectsFrustum(frustum) && !hidden(fitting), 'binoculars bring it back')
   step(1)
   camera.position.z = -720
   step(1)
@@ -2414,4 +2553,30 @@ test('the room nearest to the walker is ready first, and no room waits for the s
   assert.ok(log.indexOf('sun shop') < log.indexOf('street 5'))
   // The streets go on while a shop has to wait.
   assert.ok(log.slice(log.indexOf('sun shop'), log.indexOf('ready market')).filter(entry => entry.startsWith('street')).length >= 5)
+})
+
+test('the map does not wait for its relief, which is worked out a little at a time with every height read once', () => {
+  let asked = 0, step
+  const steps = hillshade((x, z) => (asked++, x < 0 ? x / 4 : z / 8), 32)
+  do {
+    const before = asked
+    step = steps.next()
+    assert.ok(asked - before <= 3 * 177, `${asked - before} heights without a pause`)
+  } while (!step.done)
+  assert.equal(asked, 177 ** 2)
+  const at = (column, row) => [...step.value.slice(4 * (175 * row + column), 4 * (175 * row + column) + 4)]
+  assert.deepEqual([at(20, 90), at(150, 90)], [[255, 253, 224, 27], [255, 253, 224, 14]], 'rises to the east, then to the south')
+})
+
+test('long work rests while nobody has a use for it', async () => {
+  let steps = 0, goOn
+  const work = inSlices(function* () {
+    for (; steps < 3; steps++) yield
+    return 'done'
+  }(), () => !goOn && new Promise(resolve => { goOn = resolve }))
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(steps, 0)
+  goOn()
+  assert.equal(await work, 'done')
+  assert.equal(steps, 3)
 })

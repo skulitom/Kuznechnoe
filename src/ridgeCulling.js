@@ -52,9 +52,8 @@ export function ridgeHorizon(heights, houses = []) {
     const x = ring.reduce((sum, p) => sum + p[0], 0) / ring.length, z = ring.reduce((sum, p) => sum + p[1], 0) / ring.length
     return { ring, top, x, z, radius: Math.max(...ring.map(p => Math.hypot(p[0] - x, p[1] - z))) }
   })
-  // The houses that stand in each sector.
-  const standing = Array.from({ length: sectors }, () => [])
-  function gather(x, z) {
+  // Notes which houses stand in each sector.
+  function gather({ x, z, standing }) {
     for (const list of standing) list.length = 0
     for (const house of around) {
       const { ring, radius } = house, d = Math.hypot(house.x - x, house.z - z)
@@ -72,10 +71,12 @@ export function ridgeHorizon(heights, houses = []) {
       for (let i = Math.floor((middle + low) * turn), last = Math.floor((middle + high) * turn); i <= last; i++) standing[i & sectors - 1].push(house)
     }
   }
-  // For each sector and ring the steepest ground or wall up to there. While the walker moves on, the
-  // next table is filled in a little in each frame.
-  const table = () => ({ x: Infinity, y: 0, z: 0, buried: false, steep: new Float32Array(sectors * rings.length) })
-  let now = table(), next = table(), filled = Infinity
+  // For each sector and ring the steepest ground or wall up to there. Nobody looks in all directions
+  // at a time, so a sector is worked out when something in it is asked about. While the walker moves
+  // on, a few of the next table are done in each frame, for the directions of the present one.
+  const missing = 0, ready = 1, wanted = 2
+  const table = () => ({ x: Infinity, y: 0, z: 0, buried: false, steep: new Float32Array(sectors * rings.length), state: new Uint8Array(sectors), standing: Array.from({ length: sectors }, () => []) })
+  let now = table(), next = table(), done = Infinity
   // From how far on the houses in a sector hide things, and how steeply up. Two numbers each.
   const walls = []
 
@@ -83,50 +84,54 @@ export function ridgeHorizon(heights, houses = []) {
     const { low, n } = grids[0], i = Math.floor((x + edge) / 4), j = Math.floor((z + edge) / 4)
     // From below, as in a cellar, the ground hides nothing.
     Object.assign(next, { x, y: y + lift, z, buried: i >= 0 && j >= 0 && i < n && j < n && low[j * n + i] > -32768 && y < low[j * n + i] * .01 })
-    if (houses.length) gather(x, z)
-    filled = 0
+    next.state.fill(missing)
+    if (houses.length) gather(next)
+    done = 0
   }
-  function fill(count) {
-    const { x, y, z, steep } = next, west = x + edge, north = z + edge, wide = slack + .1
-    for (const end = Math.min(sectors, filled + count); filled < end; filled++) {
-      const c0 = cos[filled], s0 = sin[filled], c1 = cos[filled + 1], s1 = sin[filled + 1]
-      let best = -Infinity
-      walls.length = 0
-      for (const { ring, top } of standing[filled]) {
-        const wall = wallAcross(ring, x, z, c0, s0, c1, s1, wide), rise = top - y
-        if (wall?.near > clear) walls.push(wall.end, rise / (rise > 0 ? wall.far + slack : wall.near - slack))
-      }
-      for (let k = 0, at = filled * rings.length; k < rings.length; k++, at++) {
-        const d = rings[k], { low, n, size } = grids[d < 150 ? 0 : d < 400 ? 1 : 2]
-        const xa = west + d * c0, xb = west + d * c1, za = north + d * s0, zb = north + d * s1
-        const i0 = Math.floor((Math.min(xa, xb) - wide) / size), i1 = Math.floor((Math.max(xa, xb) + wide) / size)
-        const j0 = Math.floor((Math.min(za, zb) - wide) / size), j1 = Math.floor((Math.max(za, zb) + wide) / size)
-        if (i0 >= 0 && j0 >= 0 && i1 < n && j1 < n) {
-          let least = 32767
-          for (let j = j0; j <= j1; j++) for (let q = j * n + i0, last = j * n + i1; q <= last; q++) if (low[q] < least) least = low[q]
-          const rise = least * .01 - y, slope = rise / (rise > 0 ? d + slack : d - slack)
-          if (slope > best) best = slope
-        }
-        for (let i = 0; i < walls.length; i += 2) if (walls[i] <= d && walls[i + 1] > best) best = walls[i + 1]
-        steep[at] = best
-      }
+  function work({ x, y, z, steep, state, standing }, sector) {
+    const west = x + edge, north = z + edge, wide = slack + .1
+    const c0 = cos[sector], s0 = sin[sector], c1 = cos[sector + 1], s1 = sin[sector + 1]
+    let best = -Infinity
+    walls.length = 0
+    for (const { ring, top } of standing[sector]) {
+      const wall = wallAcross(ring, x, z, c0, s0, c1, s1, wide), rise = top - y
+      if (wall?.near > clear) walls.push(wall.end, rise / (rise > 0 ? wall.far + slack : wall.near - slack))
     }
-    if (filled < sectors) return false
-    filled = Infinity;
-    [now, next] = [next, now]
-    return true
+    for (let k = 0, at = sector * rings.length; k < rings.length; k++, at++) {
+      const d = rings[k], { low, n, size } = grids[d < 150 ? 0 : d < 400 ? 1 : 2]
+      const xa = west + d * c0, xb = west + d * c1, za = north + d * s0, zb = north + d * s1
+      const i0 = Math.floor((Math.min(xa, xb) - wide) / size), i1 = Math.floor((Math.max(xa, xb) + wide) / size)
+      const j0 = Math.floor((Math.min(za, zb) - wide) / size), j1 = Math.floor((Math.max(za, zb) + wide) / size)
+      if (i0 >= 0 && j0 >= 0 && i1 < n && j1 < n) {
+        let least = 32767
+        for (let j = j0; j <= j1; j++) for (let q = j * n + i0, last = j * n + i1; q <= last; q++) if (low[q] < least) least = low[q]
+        const rise = least * .01 - y, slope = rise / (rise > 0 ? d + slack : d - slack)
+        if (slope > best) best = slope
+      }
+      for (let i = 0; i < walls.length; i += 2) if (walls[i] <= d && walls[i + 1] > best) best = walls[i + 1]
+      steep[at] = best
+    }
+    state[sector] = ready
   }
   // What is hidden from one height is hidden from anywhere below it too.
   const holds = (table, eye) => eye.y <= table.y && Math.hypot(eye.x - table.x, eye.z - table.z) <= slack
 
   // Returns whether the answers have changed.
   function update(eye) {
-    const busy = filled < sectors
     if (!holds(now, eye)) {
-      if (!busy || !holds(next, eye)) begin(eye)
-      return fill(sectors)
+      if (done > sectors || !holds(next, eye)) begin(eye)
+      // The rest is worked out when it is asked for.
+      done = sectors
+    } else for (let left = 24; done < sectors && left; done++) if (now.state[done] === wanted) {
+      work(next, done)
+      left--
     }
-    if (busy) return fill(sectors / 8)
+    if (done < sectors) return false
+    if (done === sectors) {
+      done = Infinity;
+      [now, next] = [next, now]
+      return true
+    }
     // Begin well before the old answers run out.
     if (Math.hypot(eye.x - now.x, eye.z - now.z) > slack / 2 || eye.y > now.y - .4 * lift || eye.y < now.y - 4 * lift) begin(eye)
     return false
@@ -134,7 +139,7 @@ export function ridgeHorizon(heights, houses = []) {
 
   function hidden({ min, max }) {
     if (now.buried) return false
-    const { x, y, z, steep } = now
+    const { x, y, z, steep, state } = now
     const west = min.x - x, east = max.x - x, north = min.z - z, south = max.z - z
     const near = Math.hypot(Math.max(west, 0, -east), Math.max(north, 0, -south)) - slack
     const ring = ringAt[Math.min(ringAt.length - 1, near / 4 | 0)]
@@ -151,8 +156,12 @@ export function ridgeHorizon(heights, houses = []) {
       if (a < left) left = a
       if (a > right) right = a
     }
-    for (let i = Math.floor((middle + left) * turn), last = Math.floor((middle + right) * turn); i <= last; i++)
-      if (steep[(i & sectors - 1) * rings.length + ring] <= slope) return false
+    for (let i = Math.floor((middle + left) * turn), last = Math.floor((middle + right) * turn); i <= last; i++) {
+      const sector = i & sectors - 1
+      if (state[sector] === missing) work(now, sector)
+      state[sector] = wanted
+      if (steep[sector * rings.length + ring] <= slope) return false
+    }
     return true
   }
   return { update, hidden, get x() { return now.x }, get z() { return now.z } }
@@ -192,11 +201,13 @@ export function ridgeCulling(scene, renderer, sun, heights, houses) {
     const dx = Math.max(0, min.x - x, x - max.x), dz = Math.max(0, min.z - z, z - max.z)
     return Math.hypot(dx, dz) > reach + 2 * slack
   }
-  // The renderer asks this for the things that are not in any batch. The answer holds until
-  // the revision changes.
+  // The renderer asks this for whatever stands still. The answer holds until the revision changes.
   const land = {
     get revision() { return active && !renderer.getRenderTarget() ? revision : 0 },
-    hidden: horizon.hidden,
+    hidden(box, mesh) {
+      const reach = reaches[mesh.hillAt]
+      return !!reach && beyond(box, reach(height, zoom)) || horizon.hidden(box)
+    },
   }
   return Object.assign((eye, tall = 0, closer = 1) => {
     active = !!eye
