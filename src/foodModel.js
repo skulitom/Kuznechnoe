@@ -16,6 +16,9 @@ import { lostModels } from './lostModel.js'
 import { toyModels } from './toyModel.js'
 import { mushroomModel } from './mushroomModel.js'
 import { isMushroom } from './mushroomPlan.js'
+import { fishModel } from './fishModel.js'
+import { isFish, rodId } from './fishPlan.js'
+import { rodModel } from './rodModel.js'
 
 // Food as it is held: the same printed packs as on the shelves at their real
 // size, opened, sipped and bitten. The origin is in the grip. Models share
@@ -28,7 +31,7 @@ const shapes = () => (forms ??= packForms(28, 2))
 // Photographs of the lemonade and croutons, once the town has loaded them.
 let photos = {}
 // A piece by itself, such as a cat is given.
-export const morsel = id => new T.Mesh(inTins(id) ? crumb['tinned ' + id] ??= oval(0, 0, 0, .021, .0085, .011, treat[id] ?? 0xb7885c, undefined, .5) : familyMeat.has(id) ? crumb.slice ??= solid([[-.003, 0], [-.003, .021], [.003, .021], [.003, 0]], 0xe79c8d, 20) : piece(id), plain())
+export const morsel = id => new T.Mesh(isFish(id) ? crumb.fish ??= oval(0, 0, 0, .023, .009, .012, 0xe3cdb6, undefined, .5) : inTins(id) ? crumb['tinned ' + id] ??= oval(0, 0, 0, .021, .0085, .011, treat[id] ?? 0xb7885c, undefined, .5) : familyMeat.has(id) ? crumb.slice ??= solid([[-.003, 0], [-.003, .021], [.003, .021], [.003, 0]], 0xe79c8d, 20) : piece(id), plain())
 const treat = { tushonka: 0x8b5a3c, vetchina: 0xdf8f88, kilka: 0xb8502c, shproty: 0xa9752a }
 export function foodPhotos(assets) {
   photos = assets
@@ -490,6 +493,11 @@ export function foodModel(id) {
   if (lostModels[id]) return lostModels[id]()
   if (toyModels[id]) return toyModels[id]()
   if (isMushroom(id)) return mushroomModel(id)
+  if (isFish(id)) return fishModel(id)
+  if (id === rodId) {
+    const rod = rodModel()
+    return { group: rod.group, rod, hold: ['rod'], lips: rod.tip, show() {} }
+  }
   if (glasses.has(id)) {
     const { group: glass, show, size: [w, h, d], grip } = glassware(id)
     group.add(glass)

@@ -290,6 +290,29 @@ test('rye bread, sausages and mushrooms go on a stick, brown in the flames and a
   }
 })
 
+test('a fish from the lake is roasted whole or in pieces', () => {
+  for (const [from, id] of [['okun', 'fire-fish'], ['plotva', 'fire-fish'], ['shchuka', 'fire-chunks'], ['lesch', 'fire-chunks']]) {
+    const c = camper()
+    burning(c)
+    c.bag.buyFood(from)
+    c.s.sticks = 1
+    c.hold(from)
+    assert.equal(offer(c), 'skewer')
+    assert.equal(c.act().gained, id)
+    assert.deepEqual([c.s.food, c.bag.portions(from), c.bag.portions(id)], [id, 0, 3])
+    c.fire.press()
+    // Fish takes a little longer than bread.
+    c.wait(14)
+    assert.ok(done(c.s.toasts[id]), `${id}: ${c.s.toasts[id]}`)
+    c.fire.release()
+    c.s.pitch = -.3
+    c.meals.press()
+    c.wait(9)
+    assert.equal(c.bag.portions(id), 0)
+    assert.equal(c.s.sticks, 1)
+  }
+})
+
 test('held too long it is burnt, and a cold fire toasts nothing', () => {
   const c = camper(), f = burning(c)
   c.bag.buyFood('sosiski')

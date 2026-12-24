@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { offered } from './grocerStock.js'
+import { foldedRod, offered } from './grocerStock.js'
 import { blade, bright, cycle, side as against, spread } from './shopKit.js'
 import { cloth, covered, kitchen, room, table, tools, wall, yard } from './volcanoPlan.js'
 
@@ -230,6 +230,7 @@ function underWindow(kit) {
   for (const y of [0.06, 0.48]) w.rod(l + 0.17, y, 0.52, 0.136, 0.025, 0x55636a)
   for (let i = 0; i < 5; i++) { const a = i * 1.26, t = l + 0.17 + 0.07 * sin(a), v = 0.52 + 0.07 * cos(a); w.rod(t, 1.15, v, 0.007, 2.1, cycle([0xc79a52, 0x8a5a34, 0xd2ab63], i), 0.03 * cos(a), -0.03 * sin(a)); w.rod(t, 0.62, v, 0.013, 0.26, 0xb88a5a); w.rod(t, 2.15, v, 0.006, 0.03, 0xc8403a) }
   tag(w, 'rod', l + 0.17, 0.3, 0.654)
+  offered(kit, 'udochka', w.at(l + 0.17, 0.36, 0.6), [0.13, 1.06, 0.13], () => foldedRod(w, l + 0.17, 0.36, 0.6), { open: true })
   sledge(w, l + 0.6, high + 0.02, 0.06)
   tag(w, 'sledge', l + 0.6, high + 0.42, 0.11)
   spread(l + 0.86, l + 1.92, 3, (t, i) => { pail(w, t, high + 0.024, 0.17, [colors[0], 0x4f9a63, zinc][i], 1.05, 3 - i % 2); pail(w, t + 0.02, 0.04, 0.54, [0x2f75b8, zinc, colors[0]][i], 1.1, 2) })

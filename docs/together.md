@@ -37,6 +37,7 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 | 12 | Hide and seek for 2 to 4 | done | On the published page nobody had an arrow to the friend who hid, the late one on a phone included. A refresh kept them hidden, and E found them |
 | 13 | From the link to doing something together in two minutes | done | On the published page, from the link to a high five in 28 s on a computer and 31 s on a phone, most of it loading |
 | 14 | E does what you are looking at, and the prompt matches | done | By the bench, the campfire, the stone and the car E named what was looked at in all 14 tries within reach. On the published page the same spot offered the whistle, then the seat |
+| 15 | Fish side by side from the shore | done | A friend sees the rod swing, the line, the float, the bend and the fish in the hand, and hears the reel. A computer and a phone each caught a fish while the other watched every step (`tools/test_together.py --fishing`) |
 
 ## Found by playing
 

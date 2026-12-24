@@ -6,6 +6,8 @@ import { newYear } from './newYear.js'
 import { lightningView } from './lightning.js'
 import { thingView } from './thingView.js'
 import { toyView } from './toyView.js'
+import { fishView } from './fishView.js'
+import { rodId } from './fishPlan.js'
 import { cookView } from './cookView.js'
 import { crackerView } from './crackerView.js'
 import { sprayView } from './sprayView.js'
@@ -776,7 +778,7 @@ export async function createWorld(canvas, townData, progress) {
     }
   }
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
-  let showWave, showPoints, showSplash, showToys, showGrip, stampWild, burned, drawnAt = 0
+  let showWave, showPoints, showSplash, showToys, showLines, showGrip, stampWild, burned, drawnAt = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -886,6 +888,12 @@ export async function createWorld(canvas, townData, progress) {
     showSplash?.draw(time, climate.daylight.value, canvas.height * camera.projectionMatrix.elements[5] / 2)
     if (toys?.bubbles.length || toys?.drops.length) showToys ??= toyView(scene)
     if (toys) showToys?.draw(toys, climate.daylight.value, canvas.height * camera.projectionMatrix.elements[5] / 2)
+    const casts = mode === 'walk' && !at && state.food === rodId && !state.wave && !state.binoculars && !cats.petting && !(state.fling < Infinity)
+    if (casts || others?.some(p => p.line)) showLines ??= fishView(scene, camera, reduced)
+    showLines?.draw(casts ? { line: { ...state.line }, ...showSnow.tackle() } : null, visitors.flatMap(({ visible, userData: { slot, tackle } }) => {
+      const p = visible && tackle && others?.find(o => o.slot === slot)
+      return p?.line ? [{ slot, line: p.line, x: p.floatX, z: p.floatZ, id: p.fish, ...tackle }] : []
+    }), time, climate.daylight.value, lakeAt)
     const sunMoved = updateSky(state, climate.lightning.value.w)
     weatherFX(state, time, indoors)
     railway.update(camera.position, camera)
@@ -973,7 +981,8 @@ export async function createWorld(canvas, townData, progress) {
     showPoints ??= pointView(scene, camera, distance, reduced)
     showSplash ??= splashView(scene, reduced)
     showToys ??= toyView(scene)
-    return [showSnow.furnish(), showAngels.furnish(), camera, showPoints.group, showSplash.group, showToys.group]
+    showLines ??= fishView(scene, camera, reduced)
+    return [showSnow.furnish(), showAngels.furnish(), camera, showPoints.group, showSplash.group, showToys.group, showLines.group]
   }
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))

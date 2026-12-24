@@ -8,6 +8,7 @@ import { cookView } from '../src/cookView.js'
 import { cooking } from '../src/dishModel.js'
 import { flatDepth, flatStep, furniture } from '../src/flatPlan.js'
 import { morsel } from '../src/foodModel.js'
+import { isFish } from '../src/fishPlan.js'
 import { dishIds, edible, food, foodIds, isDish, isFood, left, roomFor } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
@@ -45,7 +46,7 @@ test('everything that needs cooking has a dish, and every dish can be made', () 
     for (const id of goods) assert.ok(isFood(id) && !isDish(id) && dishOf(id) === dish, id)
     if (on !== 'kettle') assert.ok(cooking(dish).food.getAttribute('position').count > 20, dish)
   }
-  for (const id of treats) assert.ok(edible(id) && !isDish(id) && morsel(id).isMesh, id)
+  for (const id of treats) assert.ok((edible(id) || isFish(id)) && !isDish(id) && morsel(id).isMesh, id)
 })
 
 test('the shopping becomes a hot dinner on the cooker', () => {

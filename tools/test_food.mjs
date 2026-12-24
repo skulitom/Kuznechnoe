@@ -9,6 +9,7 @@ import { gastronomRoom } from '../src/gastronom.js'
 import { gastronom } from '../src/gastronomPlan.js'
 import { foodModel } from '../src/foodModel.js'
 import { isSkewer } from '../src/firePlan.js'
+import { fishIds, isFish, rodId } from '../src/fishPlan.js'
 import { again, count, dishIds, edible, fireIds, food, foodIds, fromFire, isDish, isFood, isRest, keeps, left, mealPose, mealTime, openTime, remainder, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
@@ -104,14 +105,14 @@ test('a soda machine pours another glass after a short wait', t => {
 })
 
 // A paper plane is folded from a page.
-const found = ['thermos', 'flask-tea', 'whistle', 'samolyotik', ...mushroomIds]
+const found = ['thermos', 'flask-tea', 'whistle', 'samolyotik', ...mushroomIds, ...fishIds]
 const toys = ['blow', 'soap', 'squirt']
 test('the menu holds what can be eaten, cooked or played with', () => {
   assert.equal(new Set(foodIds).size, foodIds.length)
   for (const id of foodIds) {
     const { name, ask, way, portions, price } = food(id)
     assert.ok(name.every(Boolean) && ask.every(Boolean), id)
-    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest', 'look'].includes(way), id)
+    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest', 'look', 'fish'].includes(way), id)
     // The thermos holds six cups, and the last portion is the thermos itself.
     assert.ok(toys.includes(way) ? portions === 1 : way === 'fold' ? portions === 12 : portions >= (edible(id) ? 3 : 1) && portions - keeps(id) <= 6, `${id}: ${portions}`)
     // What is made at home has no price, nor has an empty bottle, and everything in a shop has one.
@@ -403,7 +404,7 @@ test('every food opens, shrinks and reaches the lips', () => {
     }
     model.show(portions, false)
     const whole = size()
-    assert.ok(Math.max(whole.x, whole.y, whole.z) > .035 && Math.max(whole.x, whole.y, whole.z) < (isSkewer(id) ? .6 : .4), `${id}: ${whole.toArray()}`)
+    assert.ok(Math.max(whole.x, whole.y, whole.z) > .035 && Math.max(whole.x, whole.y, whole.z) < (id === rodId ? 1.1 : isSkewer(id) ? .6 : isFish(id) ? .65 : .4), `${id}: ${whole.toArray()}`)
     if (!edible(id)) {
       model.show(1, true)
       assert.deepEqual(size().toArray(), whole.toArray(), `${id} stays as it was bought`)

@@ -10,6 +10,8 @@ import { angelPlay } from './angels.js'
 import { footing } from './footing.js'
 import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
+import { fishPlay } from './fishing.js'
+import { fish } from './fishPlan.js'
 import { outings } from './outings.js'
 import { makePhone } from './phone.js'
 import { networking, together } from './together.js'
@@ -19,6 +21,7 @@ import {
   Box,
   Map as MapIcon,
   Footprints,
+  Fish as FishIcon,
   Flashlight,
   PawPrint,
   Smartphone,
@@ -230,7 +233,7 @@ let player,
   // Keep eating berries while the button is down.
   nibbling = false,
   wild,
-  meals, toys,
+  meals, toys, fishing,
   kitchen,
   tea,
   campfire,
@@ -1257,12 +1260,14 @@ function letGo() {
   snow?.releaseSparkler()
   spray?.release()
   angels?.release()
+  fishing?.rest()
 }
 // The button or finger is up. A ball flies then, and everything else stops.
 let lobbing = false
 function endPress() {
   if (lobbing) throwIt()
   lobbing = false
+  if (fishing?.release()) dirty = true
   letGo()
 }
 function toggleItem(id) {
@@ -1393,12 +1398,34 @@ function throwIt() {
   dirty = true
   if (result === 'full') refuse()
 }
+// The rod: cast, strike, wind in, and put the fish in the bag.
+function useRod() {
+  const { id } = fishing.line, result = fishing.press()
+  if (!result) return
+  dirty = true
+  if (result === 'full') refuse()
+  else if (result === 'kept') belt.show(2400, { [id]: 1 })
+  else if (result === 'ice') tell(tr('Озеро замёрзло. Удочка подождёт до весны.', 'The lake is frozen. The rod can wait until spring.'))
+  else if (result === 'dry') tell(tr('Подойдите к озеру и посмотрите на воду.', 'Go up to a lake and look at the water.'))
+}
+// What to do next, the first few times.
+function rodTip(stage, id) {
+  const press = finePointer() ? tr('ЛКМ', 'Click') : tr('Коснитесь', 'Tap'), holds = finePointer() ? tr('Держите ЛКМ', 'Hold the left button') : tr('Держите палец', 'Hold a finger')
+  if (stage === 'ready') hint('rod', holds + tr(', чтобы замахнуться, и отпустите: дольше — дальше', ' to swing the rod back and let go: longer casts farther'), 5200)
+  else if (stage === 'waiting') hint('float', tr('Ждите. Когда поплавок уйдёт под воду — ', 'Wait. When the float goes under, ') + press.toLowerCase().replace('лкм', 'ЛКМ'), 5600)
+  else if (stage === 'quiet') hint('quiet', tr('Не клюёт. Попробуйте забросить в другое место', 'Nothing bites here. Try another spot'), 4200, 3)
+  else if (stage === 'playing') hint('reel', holds + tr(', чтобы подматывать. Рвётся — отпустите', ' to wind in. Let go when it pulls hard'), 4600, 2)
+  else if (stage === 'caught') {
+    const name = tr(fish[id].name[0], fish[id].name[2])
+    hint('catch', name[0].toUpperCase() + name.slice(1) + '. ' + press + tr(' — в рюкзак, ', ' to keep it, ') + (finePointer() ? 'E' : tr('кнопка', 'the button')) + tr(' — отпустить', ' to let it go'), 5200, 2)
+  }
+}
 function syncThrow() {
-  const button = el('throw'), force = tosses?.charging ? .06 + .94 * tosses.force : 0
+  const button = el('throw'), force = tosses?.charging ? .06 + .94 * tosses.force : 0, cast = fishing?.line.stage === 'swing' && .06 + .94 * fishing.line.force
   button.toggleAttribute('hidden', s.mode !== 'walk' || !tosses?.inHand())
-  for (const ring of [button, el('aim')]) {
-    ring.classList.toggle('power', force > 0)
-    ring.style.setProperty('--force', force.toFixed(3))
+  for (const [ring, full] of [[button, force], [el('aim'), cast || force]]) {
+    ring.classList.toggle('power', full > 0)
+    ring.style.setProperty('--force', full.toFixed(3))
   }
 }
 function rocketAction(action) {
@@ -1460,6 +1487,7 @@ const ground = (p, up) => ({ x: p.x, y: (p.y ?? player.surface(p.x, p.z)) + up, 
 // but a seat does when that thing lies well to the side.
 const near = .13, roomy = .12
 const providers = [
+  () => fishing?.line.stage === 'caught' && { kind: 'fish', what: fishing.action(), off: 0 },
   () => {
     const what = heavy?.target()
     return what && { kind: 'heavy', what, off: what.at ? offBy({ ...what.at, y: player.snowGround(what.at.x, what.at.z) + what.y }) * .5 : 0 }
@@ -1524,6 +1552,11 @@ const providers = [
   () => {
     const what = !s.seat && player?.barAction(friends?.others)
     return what && { kind: 'bar', what, off: roomy }
+  },
+  // A fish from the bag can go back into the water too.
+  () => {
+    const what = fishing?.action()
+    return what && { kind: 'fish', what, off: near }
   },
   () => !s.seat && s.mode === 'walk' && !s.binoculars && s.worn?.length && { kind: 'burs', what: s.worn.length, off: near },
   // Only when there is nothing else to do.
@@ -1592,6 +1625,10 @@ function interact() {
   else if (kind === 'dish') cook()
   else if (kind === 'tea') serveTea()
   else if (kind === 'burs') takeOffBurs()
+  else if (kind === 'fish') {
+    fishing.letGo()
+    el('status').hidden = true
+  }
   else if (kind === 'snow') {
     if (!angels.use(what)) return
     el('status').hidden = true
@@ -1632,11 +1669,11 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy')
+    dish = is('dish'), cuppa = is('tea'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish')
   button.toggleAttribute('hidden', !here || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || hearth || pal || find || load))
+  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || hearth || pal || find || load || slippery))
   button.classList.toggle('buy', !!ware)
   const tv = action === 'tv' && world.tv[nearSet()]
   button.classList.toggle('watching', !!tv.on)
@@ -1647,7 +1684,10 @@ function syncDoor() {
   button.classList.toggle('bench', !!seat || !!bar || !!snowy)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
-  if (load) {
+  if (slippery) {
+    const name = tr('Отпустить ', 'Let the ') + tr(fish[slippery].name[1], fish[slippery].name[2] + ' go')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(FishIcon, 17) + name
+  } else if (load) {
     const name = {
       release: tr('Отпустить', 'Let go'), feed: tr('Положить в костёр', 'Lay it on the fire'), log: tr('Поднять за конец', 'Lift one end'),
       car: tr('Толкать', 'Push'), stone: tr('Приподнять камень', 'Lift the stone'), climb: tr('Подняться', 'Climb up'),
@@ -1676,7 +1716,7 @@ function syncDoor() {
     const name = act === 'lay' ? tr('Сложить костёр', 'Build a campfire')
       : act === 'add' ? need ? tr('Добавить палку · ', 'Add a stick · ') + Math.min(count, need) + tr(' из ', ' of ') + need : tr('Подбросить палку', 'Add a stick')
         : act === 'light' ? tr('Разжечь костёр', 'Light the campfire')
-          : act === 'skewer' ? id === 'fire-bread' ? tr('Насадить хлеб на палку', 'Put bread on a stick') : id === 'fire-mushroom' ? tr('Насадить гриб на палку', 'Put a mushroom on a stick') : tr('Насадить сосиску на палку', 'Put a sausage on a stick')
+          : act === 'skewer' ? id === 'fire-bread' ? tr('Насадить хлеб на палку', 'Put bread on a stick') : id === 'fire-mushroom' ? tr('Насадить гриб на палку', 'Put a mushroom on a stick') : id === 'fire-fish' || id === 'fire-chunks' ? tr('Насадить рыбу на палку', 'Put the fish on a stick') : tr('Насадить сосиску на палку', 'Put a sausage on a stick')
             : act === 'bury' ? tr('Закопать картошку в угли', 'Bury the potato in the coals') : tr('Достать картошку', 'Take out a potato')
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(act === 'light' ? Flame : FlameKindling, 17) + name
@@ -2163,7 +2203,8 @@ function primaryAction(aim) {
     if (way === 'play') {
       windUp()
       lobbing = true
-    } else if (['cook', 'rest', 'look'].includes(way)) belt.show()
+    } else if (way === 'fish') useRod()
+    else if (['cook', 'rest', 'look'].includes(way)) belt.show()
     else if (campfire.press() || meals.press()) dirty = true
     return
   }
@@ -2385,7 +2426,7 @@ function navigate() {
       // The click that takes the mouse back should not also use an item.
       if (s.mode === 'walk' && mouse && e.button === 0 && lockWorks && document.pointerLockElement !== canvas) return lockMouse()
       if (e.button === 2 && document.pointerLockElement === canvas) return
-      const spark = layer === canvas && s.mode === 'walk' && (s.sparkler || s.can) && e.button === 0
+      const spark = layer === canvas && s.mode === 'walk' && (s.sparkler || s.can || fishing.urgent) && e.button === 0
       if (spark) {
         sparkPointer = e.pointerId
         primaryAction()
@@ -2847,6 +2888,7 @@ async function start() {
     },
     after: id => campfire.after(id) })
   toys = toyPlay({ s, player, friends: () => friends?.others ?? [], sound: ambience.forage, splash: event => world?.splash(event) })
+  fishing = fishPlay({ s, player, bag, friends: () => friends?.others ?? [], hold: putInHand, stow: id => meals.stow(id), sound: ambience.forage, splash: event => world?.splash(event), turned: rodTip })
   campfire = campfirePlay({ s, player, bag, fits: room, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
     guest: () => !!friends && !friends.schedulesBlasts, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
   kitchen = cookPlay({ s, bag, fits: room, hold: putInHand, sound: ambience.forage })
@@ -3008,6 +3050,7 @@ async function start() {
     if (tea.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (toys.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (fishing.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (world?.sloshing && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (campfire.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3138,6 +3181,7 @@ async function start() {
         forage: { ...wild.status(), ...fluff.status() },
         food: meals.status(),
         toys: toys.status(),
+        fishing: fishing.status(),
         kitchen: kitchen.status(),
         tea: tea.status(),
         campfire: campfire.status(),

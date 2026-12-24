@@ -20,6 +20,17 @@ export function offered({ mark, since, hide, shop }, id, at, size, lay, more) {
   shop.offer(id, ...at, size, { ...more, take: gone => hide(pieces, gone) })
 }
 
+// A telescopic rod with its reel, folded and standing on the end of its grip.
+export function foldedRod(w, t, y, v) {
+  w.rod(t, y + 0.17, v, 0.015, 0.34, 0xc89c68)
+  w.rod(t, y + 0.01, v, 0.0155, 0.02, 0x2b2f33)
+  w.rod(t, y + 0.38, v, 0.012, 0.08, 0x9aa2a6)
+  w.rod(t, y + 0.72, v, 0.0095, 0.62, 0x8c5a30)
+  w.rod(t, y + 1.035, v, 0.011, 0.04, 0x2a1a12)
+  w.ball(t, y + 0.375, v + 0.058, 0.012, 0.045, 0.045, 0x23272b)
+  w.ball(t + 0.011, y + 0.375, v + 0.058, 0.006, 0.03, 0.03, 0xc9d6c4)
+}
+
 // Every shelf, lowest first, read from left to right. A bar parts the
 // fridges from one another.
 export const stock = {

@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, or --water to jump off shoulders in a lake. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, or --fishing to fish beside a friend. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import math
@@ -16,7 +16,7 @@ out = Path('.cache/together')
 out.mkdir(exist_ok=True, parents=True)
 
 
-def open_game(url, mobile=False, motion='reduce'):
+def open_game(url, mobile=False, motion='reduce', bag='{"food":{"alenka":4,"buratino":4}}'):
     browser = pw.chromium.launch(channel="chrome", chromium_sandbox=True, headless=True,
         args=['--mute-audio', '--disable-background-timer-throttling'] +
             (['--host-resolver-rules=MAP 0.peerjs.com ~NOTFOUND'] if '--without-peerjs' in sys.argv else []))
@@ -25,7 +25,7 @@ def open_game(url, mobile=False, motion='reduce'):
     p.set_default_timeout(38000)
     ignore_real_mouse(p)
     # Something to eat and drink in the bag. Its number key is 2.
-    p.add_init_script("localStorage['kuznechnoe.pocket.v1'] ??= '{\"food\":{\"alenka\":4,\"buratino\":4}}'")
+    p.add_init_script(f"localStorage['kuznechnoe.pocket.v1'] ??= '{bag}'")
     p.on('pageerror', lambda exc: errors.append(str(exc)[:120]))
     p.on('websocket', lambda sock: sockets.append(urlsplit(sock.url).hostname))
     p.on('console', lambda msg: print(msg.text[:100]) if msg.type=='error' else None)
@@ -189,6 +189,107 @@ def water_walk():
             p.context.browser.close()
 
 
+def fishing_walk():
+    """Fish from the beach on a computer, then on a phone, while a friend watches it all."""
+    rod = '{"food":{"udochka":1}}'
+    pages = []
+    def catch(angler, friend, down, up, let_go, name):
+        def seen(line):
+            until(friend, f"t.players[0].line==='{line}'")
+            assert not errors, errors
+        until(angler, "s.phone.held==='finds'")
+        seen('ready')
+        down()
+        seen('swing')
+        angler.wait_for_timeout(700)
+        up()
+        until(angler, "s.fishing.stage==='waiting'")
+        seen('waiting')
+        friend.wait_for_timeout(500)
+        shot(friend, f'fishing-{name}-float')
+        # Pass the time until something bites. A cast that brings nothing is thrown again.
+        for n in range(900):
+            angler.evaluate("advanceTime(150)")
+            now = state(angler)['fishing']
+            if now['stage'] == 'bite':
+                break
+            if now['stage'] == 'ready':
+                down()
+                angler.wait_for_timeout(500)
+                up()
+            elif n % 260 == 259:
+                down()
+                up()
+        assert now['stage'] == 'bite', now
+        down()
+        until(angler, "s.fishing.stage==='playing'")
+        seen('playing')
+        angler.wait_for_timeout(600)
+        shot(friend, f'fishing-{name}-playing')
+        held = True
+        for n in range(700):
+            now = state(angler)['fishing']
+            if now['stage'] != 'playing':
+                break
+            if now['running'] == held:
+                (up if held else down)()
+                held = not held
+            angler.wait_for_timeout(60)
+        if held:
+            up()
+        until(angler, "s.fishing.stage==='caught'")
+        seen('caught')
+        fish = state(angler)['fishing']['fish']
+        assert state(friend)['together']['players'][0]['fish'] == fish, fish
+        friend.wait_for_timeout(500)
+        shot(friend, f'fishing-{name}-fish')
+        shot(angler, f'fishing-{name}-hand')
+        assert ('Отпустить' in angler.locator('#shopDoor').inner_text()), angler.locator('#shopDoor').inner_text()
+        let_go()
+        until(angler, "s.fishing.stage==='ready' && s.fishing.landed>0")
+        seen('ready')
+        print(name, 'caught', fish, 'and let it go', flush=True)
+    try:
+        host = open_game(base + '?season=summer&time=daytime&sky=clear#walk=61.13662290,29.84476526,180,4,60', bag=rod)
+        pages.append(host)
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        guest = open_game(link, True, bag=rod)
+        pages.append(guest)
+        guest.locator('#joinWalk').tap()
+        for p in pages:
+            until(p, "t.players?.length===1")
+        # Beside each other on the sand, the watcher turned a little towards the angler.
+        guest.evaluate("location.hash='walk=61.13664,29.84482,238,8,66'")
+        until(host, "Math.abs(t.players[0].x-s.x-3)<.6")
+        host.mouse.move(560, 320)
+        host.mouse.click(560, 320)
+        host.keyboard.press('2')
+        catch(host, guest, host.mouse.down, host.mouse.up, lambda: host.keyboard.press('e'), 'computer')
+        touch = guest.context.new_cdp_session(guest)
+        def finger(kind):
+            return lambda: touch.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': 200, 'y': 330}] if kind == 'touchStart' else []})
+        host.evaluate("location.hash='walk=61.13662290,29.84476526,150,8,60'")
+        guest.evaluate("location.hash='walk=61.13664,29.84482,180,4,66'")
+        guest.evaluate("document.querySelector('#bagButton')?.click()")
+        guest.locator('#belt [data-item=udochka]').tap()
+        catch(guest, host, finger('touchStart'), finger('touchEnd'), lambda: guest.locator('#shopDoor').tap(), 'phone')
+        assert not errors, errors
+    except Exception:
+        for i, p in enumerate(pages):
+            shot(p, 'fishing-failure-' + str(i))
+            now = state(p)
+            print(i, now['fishing'], str(now['together'])[:900], flush=True)
+        print(errors, flush=True)
+        raise
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
 def group_walk():
     pages = []
     def count(page, n):
@@ -300,6 +401,9 @@ def group_walk():
 with sync_playwright() as pw:
     if '--refresh' in sys.argv:
         refresh_walk()
+        sys.exit(0)
+    if '--fishing' in sys.argv:
+        fishing_walk()
         sys.exit(0)
     if '--water' in sys.argv:
         water_walk()
