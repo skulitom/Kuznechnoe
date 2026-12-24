@@ -276,6 +276,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const coast = landscape.load(asset(maskPath('shore')))
   const cover = landscape.load(asset(maskPath('cover')))
   assets.haul = landscape.load(asset(maskPath('haul')))
+  // These maps are grey. One number for each point takes a quarter of the room on the graphics card.
+  for (const map of [coast, cover, assets.haul]) map.format = T.RedFormat
   for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'), !small)
   foodPhotos(assets)
   const [data, elevation, beyond] = await geography
