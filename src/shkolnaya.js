@@ -19,12 +19,18 @@ export function shkolnayaRoad(line, w, { strip, asphalt, gravel, roads }) {
   for (const [route, street, gaps] of [[highway, east, mouths.east], [highwayNorth, north, mouths.north], [highwayWest, west, mouths.west], [highwayEnd]]) {
     if (!same(line, route)) continue
     strip(asphalt, line, roadWidth, .087, 0x7b7b7d)
-    for (const side of [-1, 1]) strip(roads, line, .11, .122, 0xe4e0d4, 8, side * (roadWidth / 2 - .24))
-    if (!street) return true
+    const edge = (part, side) => strip(roads, part, .11, .122, 0xe4e0d4, 8, side * (roadWidth / 2 - .24))
+    if (!street) {
+      for (const side of [-1, 1]) edge(line, side)
+      return true
+    }
     for (const side of [-1, 1]) {
       let from = 0
       for (const [a, b] of [...gaps.filter(g => g[2] === side).sort((p, q) => p[0] - q[0]), [street.length, 0]]) {
-        if (a - from > 4) strip(gravel, street.beside(from, a, side * (roadWidth / 2 + .72)), 1.6, .05, 0xb08d7e)
+        if (a - from > 4) {
+          strip(gravel, street.beside(from, a, side * (roadWidth / 2 + .72)), 1.6, .05, 0xb08d7e)
+          edge(street.beside(from, a, 0), side)
+        }
         from = b
       }
     }

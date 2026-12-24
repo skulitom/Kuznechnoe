@@ -36,6 +36,7 @@ import { footRoad, underHill } from './foothillRoad.js'
 import { pineTracks } from './ridgeClearings.js'
 import * as T from 'three'
 import { groundNormals, indexedNormals } from './meshNormals.js'
+import { edgeRuns } from './streetLine.js'
 import { propCells, propMesh } from './spatialBatches.js'
 import { laneWorks, onLane } from './lane.js'
 import { hillFixtures } from './lookout.js'
@@ -1065,7 +1066,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         continue
       }
       strip(paint, line, 0.15, 0.118, 0xffffff)
-      for (let side of [-1, 1]) strip(roads, line, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
+      for (const side of [-1, 1])
+        for (const run of edgeRuns(line, w, side, data.roads)) strip(roads, run, 0.12, 0.122, 0xeee5cd, 8, side * (w / 2 - 0.27))
     }
   }
   await breathe()
