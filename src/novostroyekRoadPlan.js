@@ -5,6 +5,7 @@
 import { onCentreBay, waysideCross } from './centrePlan.js'
 import { vergePlanter } from './highway.js'
 import { onEastSite } from './novostroyekPlan.js'
+import { onShopBay } from './shopApproaches.js'
 import { streetLine } from './streetLine.js'
 
 const { PI, abs, floor, hypot } = Math
@@ -139,14 +140,14 @@ export function townGrowth(data) {
   for (const [side, from, to, near, far, spacing, low, high, kinds, share] of rows)
     spots(side, from, to, near, far, spacing, (x, z, size, pick) => {
       // Offsets run together on the inside of a bend, so ask how far the road really is.
-      if (abs(road.along(x, z)[1]) < near - .8 || marketSide([x, z]) && side > 0) return
+      if (abs(road.along(x, z)[1]) < near - .8 || marketSide([x, z]) && side > 0 || onShopBay(x, z, .4)) return
       if (posts.some(([a, b]) => hypot(a - x, b - z) < 2.2) || trees.some(([a, b]) => hypot(a - x, b - z) < 1.8)) return
       trees.push([x, z, low + (high - low) * size, kinds[floor(pick * kinds.length)], 0, null, share])
     })
   for (const [side, from, to, near, far, spacing, low, high] of thickets)
     spots(side, from, to, near, far, spacing, (x, z, size, pick) => {
       const h = low + (high - low) * size
-      if (abs(road.along(x, z)[1]) < near - .6 || posts.some(([a, b]) => hypot(a - x, b - z) < .5 + .3 * h)) return
+      if (abs(road.along(x, z)[1]) < near - .6 || posts.some(([a, b]) => hypot(a - x, b - z) < .5 + .3 * h) || onShopBay(x, z, .4)) return
       bushes.push([x, z, h, 4 + floor(pick * 4)])
     })
   return grown = { data, trees, bushes }
