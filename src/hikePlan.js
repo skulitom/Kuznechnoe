@@ -154,7 +154,6 @@ export function hikeBlocked(x, z) {
         solid.get(id).push([a, b, (r + .27) ** 2])
       }
     }
-    for (const t of hikeTrees().stems) add(t.x, t.z, t.r)
     for (const [s, off] of [warning, post]) add(...trailSpot(s, off).slice(0, 2), .07)
     // The toppled spruce across the end of the walk, and the root plates.
     for (const { a, b, r, plate: high } of fallen) if (high) {

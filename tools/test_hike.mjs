@@ -55,7 +55,7 @@ test('no trunk, boulder or fallen log closes the path before the end', () => {
   for (const { x, z, r } of hikeBlocks()) assert.ok(trailDistance(x, z) > r + .6 && outlineDistance(hikeWood, x, z) > .5, [x, z, r])
   const { stems, trees } = hikeTrees()
   assert.ok(stems.length > 40 && trees.length > 1000)
-  for (const t of stems) assert.ok(trailDistance(t.x, t.z) > 1.5 && hikeBlocked(t.x, t.z), [t.x, t.z])
+  for (const t of stems) assert.ok(trailDistance(t.x, t.z) > 1.5, [t.x, t.z])
   // The toppled spruce lies across the path near the end of the walk.
   assert.ok(hikeBlocked(...trailSpot(19.3)))
   assert.ok(fallen.some(f => f.a[0] < trailLength && Math.sign(f.a[1]) !== Math.sign(f.b[1])))

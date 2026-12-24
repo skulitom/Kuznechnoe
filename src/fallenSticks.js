@@ -1,7 +1,7 @@
 // Dead branches lying under the trees, a few in every corner of the forest.
 // They stay in the same places, whatever else is drawn around them.
 const { floor, ceil, sin, cos, hypot, PI } = Math
-const cell = 9, size = 512, middle = size / 2
+const cell = 9, size = 640, middle = size / 2
 const key = (i, j) => (i + middle) * size + j + middle
 const inside = i => i >= -middle && i < middle
 
