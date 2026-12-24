@@ -131,9 +131,10 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   const text = (pair) => tr(pair[0], pair[1])
   const amount = n => n.toLocaleString(english ? 'en-US' : 'ru-RU')
   // Nyusha never leaves her flat, so there is a way to her once somebody has met her.
+  // The name of a cat is only told to those who have.
   const wayTo = (name, out) => {
-    const at = out.find(c => c.name === name) ?? (name === 'Nyusha' && bag.seen.has(name) ? cats.find(c => c.name === name) : null)
-    return at && { x: at.x, z: at.z, [name === 'Nyusha' ? 'place' : 'cat']: name, name: [album[name][0], name] }
+    const met = bag.seen.has(name), at = out.find(c => c.name === name) ?? (name === 'Nyusha' && met ? cats.find(c => c.name === name) : null)
+    return at && { x: at.x, z: at.z, [name === 'Nyusha' ? 'place' : 'cat']: name, name: met ? [album[name][0], name] : ['Кошка', 'A cat'] }
   }
   const tick = () => {
     const now = new Date()

@@ -24,6 +24,8 @@ test('phones never hear about keys', () => {
     assert(!controlSheet({ icon, touch: true, mode }).includes('<kbd>'))
     assert(controlSheet({ icon, touch: false, mode }).includes('<kbd>'))
   }
+  // The button beside Jump is explained where the stick and Jump are.
+  assert(controlSheet({ icon, touch: true, mode: 'walk' }).includes('Присесть'))
   // Place notes are shared by phones and computers. The prompt on the spot names the key.
   for (const place of places)
     for (const note of [place.about, place.aboutRu])

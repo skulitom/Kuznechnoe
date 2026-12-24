@@ -49,7 +49,7 @@ export function wayfinder({ s, feet, cats = () => [], show, say = () => {} }) {
         if (!cat) {
           const name = named(goal)
           s.goal = null
-          say(() => name + tr(' сейчас не гуляет', ' is not out just now'))
+          say(() => name + tr(' сейчас не гуляет', ' has gone home'))
           return
         }
         goal.x = cat.x

@@ -884,7 +884,8 @@ function grasp() {
 }
 // What the two buttons under the right thumb do now, in one number.
 function thumbs() {
-  return +paddling() + 2 * !!s.swimming + 4 * !!s.hang + 8 * keys.has('touchCrouch') + 16 * ['', 'leap', 'still'].indexOf(grasp())
+  const hold = grasp()
+  return +paddling() + 2 * !!s.swimming + 4 * !!s.hang + 8 * keys.has('touchCrouch') + 16 * (hold === 'leap') + 32 * (hold === 'still')
 }
 function syncJump() {
   const button = el('jump'), low = el('duck'), swim = paddling(), grasped = button.dataset.grasp = grasp(), down = keys.has('touchCrouch')
@@ -1058,14 +1059,14 @@ function startBar() {
     dock()
   }
 }
-let wantLock = false, lockWorks = false, lockFails = false, lockAsked = 0
-// With a free cursor in the walk, say how to get back into the view.
+let wantLock = false, lockWorks = false, lockAsked = 0, resumed = false
+// Whoever has freed the cursor in a walk, or refreshed the page, is told how to get back into the view.
 function syncGoOn() {
-  const node = el('goOn'), hide = s.mode !== 'walk' || !world || modal.open || padded || lockFails || !finePointer() ||
-    document.pointerLockElement === canvas || performance.now() - lockAsked < 600
-  if (hide === node.hidden) return
+  const node = el('goOn'), show = s.mode === 'walk' && (lockWorks || resumed) && document.pointerLockElement !== canvas && !modal.open && !padded &&
+    performance.now() - lockAsked > 600
+  if (show !== node.hidden) return
   node.textContent = tr('Щёлкните, чтобы продолжить', 'Click to go on')
-  node.hidden = hide
+  node.hidden = !show
 }
 function lockMouse(tries = 5) {
   if (!finePointer() || document.pointerLockElement === canvas) return
@@ -1077,7 +1078,7 @@ function lockMouse(tries = 5) {
     // Chrome refuses a new capture for about a second after Esc. Wait it out.
     if (tries) setTimeout(() => wantLock && s.mode === 'walk' && !modal.open && lockMouse(tries - 1), 320)
     else {
-      lockFails = true
+      resumed = false
       tell('Click the scene to retry mouse capture, or drag to look around.')
     }
   })
@@ -2560,6 +2561,8 @@ function navigate() {
     // open it again instead of jumping.
     setTimeout(() => modal.open || document.activeElement?.blur())
     if (resume) lockMouse()
+    // With the cursor still free, the view says how to go on.
+    else dirty = true
   })
   document.addEventListener('pointerlockchange', () => {
     syncWalkKeyboard()
@@ -2569,7 +2572,6 @@ function navigate() {
       fingers.clear()
       document.activeElement?.blur()
       lockWorks = dirty = true
-      lockFails = false
       if (s.mode !== 'walk' || modal.open) document.exitPointerLock()
     } else {
       release()
@@ -3053,7 +3055,7 @@ function navigate() {
   // Every frame, in menus too.
   function readPad(dt) {
     pad = poll()
-    if (pad.pressed.length || Math.hypot(...pad.move, ...pad.look) > .3) padded = true
+    if (pad.on && (pad.pressed.length || Math.hypot(...pad.move, ...pad.look) > .3)) padded = true
     pad.pressed.forEach(press)
     pad.released.forEach(lift)
     // A run lasts until the stick comes back.
@@ -3363,8 +3365,10 @@ async function start() {
   sync()
   window.addEventListener('hashchange', openLocation)
   const place = world && lastPlace()
-  if (place) travel(place)
-  else openLocation()
+  if (place) {
+    travel(place)
+    resumed = finePointer()
+  } else openLocation()
   friends.resume()
   const back = backButton({
     open: stepsIn,

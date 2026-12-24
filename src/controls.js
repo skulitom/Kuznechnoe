@@ -37,7 +37,7 @@ export function controlSheet({ icon, touch, mode }) {
         [keys('V'), tr('помахать', 'wave')],
         [keys('N'), tr('звук', 'sound')],
         [keys('G'), tr('полный экран', 'fullscreen')],
-        [keys('H'), tr('скрыть интерфейс', 'hide the interface')],
+        [keys('H'), tr('скрыть интерфейс и вернуть его', 'hide the interface and bring it back')],
         [keys('Esc'), tr('курсор', 'free the cursor')],
       ]
   const view = touch

@@ -49,10 +49,10 @@ export function lineUp({ read, write, covered = () => false }) {
 
 // What has just been found and how many there are of its kind.
 const kinds = {
-  places: ['мест', 'places'], hills: ['холмов', 'hills'], cats: ['кошек', 'cats'], berries: ['видов ягод', 'kinds of berry'],
+  places: ['мест', 'places'], hills: ['', ''], cats: ['кошек', 'cats'], berries: ['видов ягод', 'kinds of berry'],
   snacks: ['вкусов', 'flavours'], kitchen: ['блюд', 'dishes'], radio: ['деталей', 'parts'],
 }
-export const foundLine = (kind, name, count, goal) => `${name} · ${count} ${tr('из', 'of')} ${goal} ${tr(...kinds[kind])}`
+export const foundLine = (kind, name, count, goal) => `${name} · ${count} ${tr('из', 'of')} ${goal} ${tr(...kinds[kind])}`.trim()
 // The first achievement also says where they are kept.
 const kept = { keys: [': Q', ': Q'], pad: [': Y', ': Y'], touch: [' справа', ', on the right'] }
 export const badgeLine = ([ru, en], first, hand) => tr('Достижение · ' + ru, 'Achievement · ' + en) +
@@ -128,7 +128,8 @@ export function lessons({ s, player, lines, hand = () => 'keys', looking = () =>
       const pace = hypot(s.x - was.x, s.z - was.z) / dt
       if (push && !s.seat) walked += dt
       if (push && fast && !s.swimming && pace > 1) ran += dt
-      stuck = push && pace < .3 ? stuck + dt : 0
+      // Whoever comes to a wall at a slant still slips along it, at up to seven tenths of their speed.
+      stuck = push && pace < (fast ? 5.6 : 2.7) ? stuck + dt : 0
     }
     was = { x: s.x, z: s.z, yaw, pitch }
     afloat = s.swimming ? afloat + dt : 0

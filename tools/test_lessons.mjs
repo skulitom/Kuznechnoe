@@ -148,6 +148,12 @@ test('pushing against something in reach of the hands teaches the jump, once', (
   p.player.climbing = false
   p.act(100, { push: 1, pace: 0 })
   assert.equal(p.page.seen.length, 1)
+  // At a slant one slips along the wall, at a walk and at a run.
+  for (const [pace, fast, told] of [[2.6, false, true], [5.4, true, true], [3.8, false, false], [8, true, false]]) {
+    const slant = pupil({ known, can: true })
+    slant.act(1, { push: 1, pace, fast })
+    assert.equal(slant.page.seen.length, +told, `${pace} m/s`)
+  }
 })
 
 test('the first swim teaches the dive', () => {
@@ -212,6 +218,7 @@ test('every find says how many there are, and the achievement for it comes secon
 test('finds and the first achievement read like sentences', () => {
   assert.equal(foundLine('places', 'Фонтан', 3, 25), 'Фонтан · 3 из 25 мест')
   assert.equal(foundLine('cats', 'Рыжик', 1, 18), 'Рыжик · 1 из 18 кошек')
+  assert.equal(foundLine('hills', 'Холм выше 60 м', 2, 3), 'Холм выше 60 м · 2 из 3')
   assert.equal(badgeLine(['Первые следы', 'First tracks'], false, 'keys'), 'Достижение · Первые следы')
   assert.equal(badgeLine(['Первые следы', 'First tracks'], true, 'keys'), 'Достижение · Первые следы. Остальные — в телефоне: Q')
   assert.equal(badgeLine(['Первые следы', 'First tracks'], true, 'touch'), 'Достижение · Первые следы. Остальные — в телефоне справа')
