@@ -14,7 +14,7 @@ import { eatTime, throwTime as tossTime } from './forage.js'
 import { flingTime } from './tossPlan.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { foodModel } from './foodModel.js'
-import { food, isDish, mealPose, mealTime, remains } from './foodPlan.js'
+import { food, mealPose, mealTime, plated, remains } from './foodPlan.js'
 
 const wool = new T.MeshLambertMaterial({ color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ color: 0xffbf54 })
@@ -334,8 +334,9 @@ export function findsHand(kind) {
 // mouth, and `userData.show` opens the pack and takes the bites.
 export function foodHand(id) {
   const { group: model, hold, lips, show, piece, crumb } = foodModel(id), [kind, ...size] = hold
-  // A stick in the fist, with something to toast at the other end.
-  if (kind === 'skewer') {
+  // A stick in the fist, with something to toast at the other end, or the
+  // handle of a toy.
+  if (kind === 'skewer' || kind === 'grip') {
     const hand = carryHand(true, model), { way, portions } = food(id)
     hand.userData = { kind, lips, way, crumb, portions, item: model, show, wrist: new T.Vector3(.039, -.023, .05) }
     return hand
@@ -345,7 +346,7 @@ export function foodHand(id) {
   const { way, portions } = food(id)
   const { wrist } = hand.userData
   hand.userData = {
-    level: plate && isDish(id), kind, lips, piece, way, crumb, portions, item: model,
+    level: plate && plated(id), kind, lips, piece, way, crumb, portions, item: model,
     show(left = portions, eating = false) {
       show(left, eating || left < portions)
       model.visible = left > 0 || way !== 'bite'
@@ -616,7 +617,7 @@ export function carryView(camera, ball) {
       const { kind, way, lips, show, piece, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
-      const size = h * Math.min(2.45, camera.aspect * 3.1), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = isDish(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
+      const size = h * Math.min(2.45, camera.aspect * 3.1), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
       show(way === 'drink' ? remains(s.foodLeft, age) : s.foodLeft, eating && open, s.toasts?.[meal])
       // The empty bottle or packet goes down before the next one comes up.
       if (!s.foodLeft && !s.foodStays && eating && !reduced) lift *= 1 - T.MathUtils.smoothstep(age, mealTime[way] - .34, mealTime[way])
@@ -640,6 +641,16 @@ export function carryView(camera, ball) {
           group.position.y -= h * (.08 * tug - 1.5 * chew * jaw)
           if (crumb && !reduced) crumbs(age, h, mouth, crumb)
         }
+      } else if (kind === 'grip') {
+        // A water pistol or a paper plane points where you look.
+        const plane = meal === 'samolyotik'
+        group.position.set(h * (camera.aspect * (.52 - .05 * narrow - .07 * raise) - (plane ? .05 : 0)), h * ((plane ? -.5 : -.47) + .15 * narrow + .05 * raise), -.47 + .03 * tug)
+        group.quaternion.setFromEuler(euler.set(plane ? .3 : .05 + .07 * tug, plane ? .42 : .15, plane ? -.1 : .02))
+      } else if (way === 'soap') {
+        // The ring comes up in front of the lips, where it can still be seen.
+        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.12, .24, .1)), raise)
+        spot.copy(lips).multiplyScalar(-size).applyQuaternion(group.quaternion).add(mouth.set(h * .05, -h * .2, -.4))
+        group.position.lerp(spot, raise)
       } else if (reach > 0) {
         // Bring the pack over to the other hand, which turns the cap or tears
         // the paper.

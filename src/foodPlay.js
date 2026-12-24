@@ -1,11 +1,11 @@
 import { eyeHeight } from './walk.js'
-import { again, count, edible, food, isDish, keeps, left, mealPose, mealTime, openTime, remainder, roomFor, sealed, staysInHand, swallow } from './foodPlan.js'
+import { again, count, edible, food, keeps, left, mealPose, mealTime, openTime, plated, remainder, roomFor, sealed, staysInHand, swallow } from './foodPlan.js'
 import { aimedWare, restock, takeWare } from './wares.js'
 import { treats } from './cookPlan.js'
 
 const fizzy = new Set(['buratino', 'kremsoda', 'sayany', 'dushes', 'baikal', 'tarhun', 'chernoburatino', 'borjomi', 'ess4', 'ess17', 'narzan', 'nikola', 'ochakovo'])
-const crisp = new Set(['sushki', 'rakovye', 'monpanse', 'kozinaki', 'kurabye', 'ovsyanoe', 'artek', 'solomka', 'tort', 'petushok', 'korochki', 'vafli', 'kirieshki', 'kartofel', 'palochki', 'semechki', 'semerenko', 'aport', 'cucumber', 'carrot', 'onion', 'ogurtsy', 'rafinad', 'askorbinka', 'fistashki', 'arahis', 'doshirak', 'kurochka', 'rollton', 'bigbon', 'kapusta'])
-const tins = new Set('goroshek kukuruza tushonka turist shproty kilka saira tresk kapusta vetchina ikra kabachok ogurtsy lecho honey jam'.split(' '))
+const crisp = new Set(['sushki', 'rakovye', 'monpanse', 'kozinaki', 'kurabye', 'ovsyanoe', 'artek', 'solomka', 'tort', 'petushok', 'ledenets', 'korochki', 'vafli', 'kirieshki', 'kartofel', 'palochki', 'semechki', 'semerenko', 'aport', 'cucumber', 'carrot', 'onion', 'ogurtsy', 'rafinad', 'askorbinka', 'fistashki', 'arahis', 'doshirak', 'kurochka', 'rollton', 'bigbon', 'kapusta'])
+const tins = new Set('goroshek kukuruza tushonka turist shproty kilka saira tresk kapusta vetchina ikra kabachok ogurtsy lecho honey jam gorchitsa hren dip-salsa dip-ranch'.split(' '))
 const crunchy = id => crisp.has(id) || /^(chips|snack|hanging)-/.test(id) || /^sweets-(?!pie|banana|cocoa)/.test(id)
 
 // Buying what is under the crosshair in a shop, and eating it wherever you
@@ -96,9 +96,31 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     const id = s.food, { way } = food(id), before = s.mealAge, loop = again[way]
     s.mealAge += dt
     const passed = at => before < at && s.mealAge >= at
+    // A toy never runs out. Holding on goes on blowing or squirting.
+    if (way === 'soap' || way === 'squirt') {
+      if (passed(swallow[way])) sound(way === 'soap' ? 'breath' : 'squirt', s, way === 'soap' ? .3 : 1)
+      if (s.mealMore && passed(loop.at)) {
+        s.mealAge = swallow[way]
+        s.mealRound++
+        sound(way === 'soap' ? 'breath' : 'squirt', s, way === 'soap' ? .3 : 1)
+      } else if (s.mealAge >= mealTime[way]) s.mealAge = Infinity
+      return true
+    }
+    if (way === 'fold') {
+      if (passed(.3)) sound('tear', s)
+      if (passed(swallow.fold)) sound('rustle', s)
+      if (s.mealAge >= mealTime.fold) {
+        s.mealAge = Infinity
+        s.mealMore = false
+        bag.eatFood(id)
+        bag.buyFood('samolyotik')
+        hold('samolyotik')
+      }
+      return true
+    }
     if (passed(.27 - openTime)) sound(way === 'drink' ? fizzy.has(id) ? 'fizz' : 'uncap' : tins.has(id) ? 'uncap' : 'wrapper', s)
     if (way === 'drink' && passed(.5)) sound('sip', s)
-    if (way === 'bag' && isDish(id) && passed(.27)) sound('clink', s, .4)
+    if (way === 'bag' && plated(id) && passed(.27)) sound('clink', s, .4)
     if (way !== 'drink' && passed(way === 'bag' ? .72 : swallow.bite)) sound(crunchy(id) ? 'crunch' : 'munch', s)
     if (way === 'blow') {
       if (passed(swallow.blow)) blow()
@@ -130,7 +152,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   }
   // Lean back a little to drink, and nod as a bite comes off.
   function kick() {
-    if (!s.food || !eating() || s.mode !== 'walk') return null
+    if (!s.food || !eating() || s.mode !== 'walk' || ['soap', 'squirt', 'fold'].includes(food(s.food).way)) return null
     const { raise, tug } = mealPose(food(s.food).way, s.mealAge, s.mealRound)
     return { pitch: food(s.food).way === 'drink' ? .022 * raise : -.009 * tug, roll: 0 }
   }

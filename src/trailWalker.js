@@ -310,6 +310,18 @@ export function trailWalker(reduced = false, own = false) {
       lifted.place.set(0, .045, -.165).sub(sip.copy(lips).applyQuaternion(lifted.turn))
       return
     }
+    if (kind === 'grip') {
+      // Ready at the hip, then held out ahead at the height of the eyes.
+      carried.turn.setFromEuler(euler.set(0, .06, 0))
+      lifted.turn.setFromEuler(euler.set(0, .02, 0))
+      lifted.place.set(.13, -.13, -.44)
+      return
+    }
+    if (way === 'soap') {
+      lifted.turn.setFromEuler(euler.set(.1, .1, .08))
+      lifted.place.set(0, -.045, -.24).sub(sip.copy(lips).applyQuaternion(lifted.turn))
+      return
+    }
     lifted.turn.setFromEuler(euler.set(...(way === 'drink' ? [1.7, .1, .05] : way === 'bag' ? level ? [.06, .1, 0] : [.25, .15, .2] : side ? [0, .72, plate ? -.6 : -.18] : [.8, 0, .1])))
     // A packet is only brought a little higher and nearer.
     if (way === 'bag') lifted.place.set(.1, -.3, -.34)

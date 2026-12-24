@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { offered } from './grocerStock.js'
 import { shopkeeper } from './sunStock.js'
 import { bright, cycle, pierced, side, spread } from './shopKit.js'
 import {
@@ -440,9 +441,12 @@ function dining(kit) {
     for (const [x, d, a] of table.chairs) chair(kit, x, d, a)
   }
 }
-// Laid for whoever comes in. x and d are map directions of the room here.
+// Laid for whoever comes in, so help yourself: the hostess soon brings more.
+// x and d are map directions of the room here.
 function laid(kit) {
   const w = side(kit, 0, 0, 0, -1), y = 0.76
+  const serve = (id, x, y, v, size, lay) => offered(kit, id, w.at(x, y, v), size, lay, { refill: 20 })
+  const drink = (id, x, y, v, color) => serve(id, x, y, v, [0.075, 0.11, 0.075], () => tumbler(w, x, y, v, color, 0.094))
   {
     const d = -tables[0].front - 0.4
     // The red pot with white spots, napkins in one glass and spoons in another.
@@ -462,7 +466,7 @@ function laid(kit) {
       w.ball(x + 0.17, y + 0.008, d + v - 0.1, 0.012, 0.003, 0.022, brass)
     }
     cup(w, 1.4, y, d + 0.22)
-    cup(w, 2.0, y, d + 0.24, 0xf6f4ec)
+    drink('travyanoy', 2.0, y, d + 0.24, 0xb8791c)
     w.rod(2.3, y + 0.03, d - 0.04, 0.05, 0.05, 0xc79a68)
   }
   {
@@ -471,18 +475,30 @@ function laid(kit) {
     w.rod(1.9, Y + 0.008, d, 0.19, 0.014, 0xf4f1e6)
     for (let i = 0; i < 7; i++) {
       const a = i * PI / 3, r = i < 6 ? 0.117 : 0
-      w.ball(1.9 + r * cos(a), Y + 0.022, d + r * sin(a), 0.052, 0.011, 0.04, 0x9a6636)
-      lying(w, 'kalitka', 1.9 + r * cos(a), Y + 0.034, d + r * sin(a), 0.125, 0.125, bright(1.1))
+      const x = 1.9 + r * cos(a), v = d + r * sin(a)
+      serve('kalitka', x, Y + 0.012, v, [0.115, 0.04, 0.095], () => {
+        w.ball(x, Y + 0.026, v, 0.057, 0.013, 0.045, 0x8f5a2c)
+        w.ball(x, Y + 0.032, v, 0.046, 0.0125, 0.034, 0xeccb84)
+        for (let k = 0; k < 14; k++) w.ball(x + 0.052 * cos(k * PI / 7), Y + 0.034, v + 0.04 * sin(k * PI / 7), 0.0095, 0.0075, 0.0085, k % 2 ? 0xa56c36 : 0x7f4e27)
+        for (let k = 0; k < 4; k++) w.ball(x + 0.022 * cos(k * 1.9 + i), Y + 0.0435, v + 0.016 * sin(k * 1.9 + i), 0.008, 0.0015, 0.006, 0xc98a36)
+      })
     }
     for (const [x, v] of [[1.15, 0.17], [2.75, 0.17]]) {
       dish(w, x, Y, d + v, 'plate1', 0.12)
-      w.ball(x, Y + 0.045, d + v, 0.088, 0.034, 0.088, 0xf6f4ec)
-      lying(w, 'soup', x, Y + 0.072, d + v, 0.155, 0.155, bright(1.02))
+      serve('uha', x, Y + 0.012, d + v, [0.18, 0.075, 0.18], () => {
+        w.ball(x, Y + 0.045, d + v, 0.088, 0.034, 0.088, 0xf6f4ec)
+        w.rod(x, Y + 0.071, d + v, 0.081, 0.012, 0xfbf8ef)
+        w.rod(x, Y + 0.0735, d + v, 0.073, 0.01, 0xd2a94e)
+        for (let k = 0; k < 15; k++) {
+          const a = k * 2.4, r = 0.062 * ((k + 0.5) / 15) ** 0.5
+          w.ball(x + r * cos(a), Y + 0.078, d + v + r * sin(a), k % 3 ? 0.0075 : 0.012, 0.003, k % 3 ? 0.0075 : 0.008, [0xfaf3e4, 0xe8842c, 0x4c7a2c][k % 3])
+        }
+      })
       w.rod(x + 0.17, Y + 0.004, d + v, 0.004, 0.17, steel, PI / 2)
     }
     w.rod(2.35, Y + 0.09, d - 0.06, 0.055, 0.18, 0xb5283c)
     w.rod(2.35, Y + 0.2, d - 0.06, 0.05, 0.05, 0xdfe8e6)
-    for (const [x, v] of [[1.42, 0.1], [2.5, 0.16], [1.55, -0.2]]) tumbler(w, x, Y, d + v, 0xc23a4c)
+    for (const [x, v] of [[1.42, 0.1], [2.5, 0.16], [1.55, -0.2]]) drink('mors', x, Y, d + v, 0xb8243a)
     w.box(1.2, Y + 0.012, d - 0.16, 0.34, 0.02, 0.2, 0xb98548)
     for (let i = 0; i < 6; i++) w.box(1.08 + i * 0.045, Y + 0.06, d - 0.16, 0.03, 0.085, 0.11, i % 2 ? 0x5a3520 : 0x6b4228, 0, 0.22)
   }
@@ -492,15 +508,21 @@ function laid(kit) {
     w.rod(2.6, Y + 0.008, d, 0.18, 0.012, 0xdfe6df)
     for (let i = 0; i < 9; i++) {
       const a = i * PI / 3.5, r = i < 7 ? 0.118 : 0.04, x = 2.6 + r * cos(a), v = d + r * sin(a)
-      w.rod(x, Y + 0.037, v, 0.04, 0.05, 0xc07c38)
-      lying(w, 'bun', x, Y + 0.0635, v, 0.088, 0.088, bright(1.06))
+      serve('slivochnaya', x, Y + 0.012, v, [0.085, 0.07, 0.085], () => {
+        w.ball(x, Y + 0.034, v, 0.042, 0.022, 0.042, 0xc07c38)
+        for (let k = 0; k < 8; k++) w.ball(x + 0.029 * cos(k * PI / 4), Y + 0.05, v + 0.029 * sin(k * PI / 4), 0.0125, 0.01, 0.0125, 0xfffaf0)
+        w.ball(x, Y + 0.062, v, 0.034, 0.014, 0.034, 0xd6924a)
+      })
     }
     w.box(1.95, Y + 0.008, d - 0.02, 0.46, 0.014, 0.32, 0xc4262e)
     teapot(w, 1.9, Y + 0.016, d - 0.04, 0x3f6fa8, 1.1)
     cup(w, 2.1, Y + 0.016, d + 0.06)
-    for (const [x, v] of [[1.25, 0.2], [2.25, 0.24]]) cup(w, x, Y, d + v)
+    for (const [x, v] of [[1.25, 0.2], [2.25, 0.24]]) drink('travyanoy', x, Y, d + v, 0xb8791c)
     dish(w, 1.05, Y, d - 0.12, 'plate2', 0.12)
-    for (const [x, v] of [[1.02, -0.13], [1.1, -0.1]]) { w.rod(x, Y + 0.026, d + v, 0.034, 0.022, 0xa86a34); lying(w, 'berry', x, Y + 0.0385, d + v, 0.066, 0.066, bright(1.1)) }
+    for (const [x, v] of [[1.01, -0.14], [1.09, -0.14], [1.05, -0.07]]) serve('chernichnik', x, Y + 0.013, d + v, [0.078, 0.05, 0.078], () => {
+      w.rod(x, Y + 0.026, d + v, 0.036, 0.024, 0xcf8f44)
+      for (let k = 0; k < 17; k++) { const a = k * 2.4, r = 0.028 * ((k + 0.5) / 17) ** 0.5; w.ball(x + r * cos(a), Y + 0.0405, d + v + r * sin(a), 0.0062, 0.0055, 0.0062, k % 4 ? 0x343a78 : 0x5a63a8) }
+    })
     w.rod(1.5, Y + 0.07, d - 0.18, 0.035, 0.14, 0xc9b28a)
     for (let i = 0; i < 9; i++) w.ball(1.5 + 0.06 * cos(i * 2.4), Y + 0.2 + 0.05 * sin(i * 1.3), d - 0.18 + 0.05 * sin(i * 2.4), 0.022, 0.022, 0.022, i % 3 ? 0xf6f3e4 : 0xf0c23a)
   }

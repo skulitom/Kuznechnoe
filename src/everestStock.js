@@ -5,6 +5,7 @@ import { geranium, offered } from './grocerStock.js'
 import { loaf, loafSize } from './loaves.js'
 import { bright, cycle, pierced, side as against, spread } from './shopKit.js'
 import { pastry, shopkeeper } from './sunStock.js'
+import { rubberBall } from './umkaStock.js'
 
 const { PI, sin, cos, max, floor } = Math
 // Upright faces lose a quarter of their light, so paint starts brighter than
@@ -131,12 +132,6 @@ function ring(w, t, y, v, R, r, id) {
   })), bright(1.12))
   w.box(t + R * 0.72, y + R * 0.72, v + r * 1.02, 0.02, 0.02, 0.02, 0xf4f1e6)
 }
-function ball(w, t, y, v, r, turn = 0.5) {
-  w.cloth(w.crop('ball'), Array.from({ length: 11 }, (_, j) => Array.from({ length: 17 }, (_, i) => {
-    const a = PI * j / 10, b = -PI * i / 8, x = r * sin(a) * sin(b), h = r * cos(a)
-    return [t - x * cos(turn) + h * sin(turn), y + r + x * sin(turn) + h * cos(turn), v + r * sin(a) * cos(b)]
-  })), bright(1.1))
-}
 function bucket(w, t, y, v, color, spade) {
   for (const [h, r] of [[0.025, 0.058], [0.07, 0.064], [0.115, 0.07]]) w.rod(t, y + h, v, r, 0.048, color)
   w.rod(t, y + 0.142, v, 0.077, 0.012, color)
@@ -174,10 +169,25 @@ function bottle(w, t, y, v, id, r, h, color) {
   w.cloth(w.crop(id), [h * 0.96, h * 0.04].map(k => Array.from({ length: 7 }, (_, i) => { const a = -1.2 + i * 0.4; return [t + (r + 0.001) * sin(a), y + k, v + (r + 0.001) * cos(a)] })), bright(1.12))
 }
 
-function beachBays(w, pitch, first) {
+// Water pistols and soap bubbles on the pegs, and frisbees below them.
+function pistol(w, t, y, v) {
+  w.box(t, y + 0.03, v, 0.15, 0.04, 0.03, 0x3fbf6a)
+  w.box(t + 0.02, y + 0.056, v, 0.1, 0.012, 0.018, 0x23804a)
+  w.box(t + 0.05, y - 0.025, v, 0.032, 0.08, 0.026, 0x3fbf6a, 0, 0.16)
+  w.box(t + 0.02, y + 0.03, v + 0.0005, 0.07, 0.024, 0.0312, 0x9fe0f2)
+  w.rod(t - 0.09, y + 0.034, v, 0.0085, 0.04, 0xf07f2c, 0, PI / 2)
+  w.rod(t + 0.062, y + 0.066, v, 0.0135, 0.016, 0xf07f2c)
+}
+function soap(w, t, y, v, color) {
+  w.rod(t, y + 0.039, v, 0.023, 0.078, color)
+  w.rod(t, y + 0.037, v, 0.0236, 0.016, 0xf6f3e6)
+  w.rod(t, y + 0.089, v, 0.0165, 0.022, 0xf0c23a)
+}
+function beachBays(kit, w, pitch, first) {
+  const sell = (id, t, y, v, size, lay) => offered(kit, id, w.at(t, y, v), w.nx ? [size[2], size[1], size[0]] : size, lay)
   const a = (first + 0.5) * pitch, b = (first + 1.5) * pitch, half = pitch / 2 - 0.05
   const tag = (id, t, y) => w.art('tag_' + id, t, y - 0.014, shelf + 0.003, 0.13, 0.047)
-  spread(a - half, a + half, 5, (t, i) => ball(w, t, five[0], 0.21, [0.13, 0.105, 0.14, 0.12, 0.1][i], 0.4 + i))
+  spread(a - half, a + half, 5, t => sell('myach', t, five[0], 0.24, [0.16, 0.16, 0.16], () => rubberBall(w, t, five[0], 0.24)))
   tag('ball', a - 0.3, five[0])
   const paints = [0xd8443c, 0x2f75b8, 0xf0b52e, 0x4f9a63, 0xe07fae, 0xef7f2c]
   spread(a - half, a + half, 6, (t, i) => bucket(w, t, five[1], 0.24 - (i % 2) * 0.05, paints[i], paints[(i + 2) % 6]))
@@ -200,7 +210,12 @@ function beachBays(w, pitch, first) {
   // The lake bay: a pegboard of small things over charcoal and flasks.
   w.box(b, 1.56, 0.05, pitch - 0.06, 1.34, 0.02, lit(0xe9ddc2, 1.2))
   for (let i = 0; i < 15; i++) for (let j = 0; j < 13; j++) w.box(b + (i - 7) * 0.095, 0.96 + j * 0.1, 0.061, 0.008, 0.008, 0.003, 0x8a7a60)
-  for (const [j, y] of [2.08, 1.79, 1.5].entries()) spread(b - half, b + half, 7, (t, i) => {
+  spread(b - half, b + half, 7, (t, i) => {
+    w.rod(t, 1.6, 0.11, 0.004, 0.13, steel, PI / 2)
+    if (i % 2) sell('puzyri', t, 1.42, 0.13, [0.06, 0.12, 0.06], () => soap(w, t, 1.42, 0.13, [0x4fb3e0, 0xe07fae, 0x7fc06a][i >> 1]))
+    else sell('pistolet', t, 1.43, 0.12, [0.23, 0.17, 0.06], () => pistol(w, t, 1.5, 0.12))
+  })
+  for (const [j, y] of [2.08, 1.79].entries()) spread(b - half, b + half, 7, (t, i) => {
     if ((i * 5 + j * 3) % 17 === 9) return
     const id = cards[(i + j * 3) % cards.length]
     for (let k = 0; k < 3; k++) w.art(id, t, y, 0.09 + k * 0.022, 0.158, 0.215, bright(k === 2 ? 1.12 : 0.6))
@@ -212,7 +227,16 @@ function beachBays(w, pitch, first) {
     w.art('set', t, five[1] + 0.215, 0.165, 0.17, 0.21, bright(1.2))
     w.rod(t, five[1] + 0.35, 0.12, 0.003, 0.08, 0xf4f1e6)
   })
-  spread(b + 0.2, b + half, 2, (t, i) => w.art('frisbee', t, five[1] + 0.22 + i * 0.02, 0.09 + i * 0.03, 0.23, 0.23, i ? bright(0.8, 1.2, 1.5) : bright(1.1)))
+  spread(b + 0.2, b + half, 2, (t, i) => { for (const back of [0, 1]) {
+    const y = five[1] + 0.02 + 0.02 * back, v = 0.17 - 0.045 * back
+    sell('tarelka', t, y, v, [0.23, 0.23, 0.035], () => {
+      w.rod(t, y + 0.115, v, 0.115, 0.018, 0xf07f2c, PI / 2)
+      w.rod(t, y + 0.115, v + 0.004, 0.098, 0.014, 0xf9c23a, PI / 2)
+      w.rod(t, y + 0.115, v + 0.006, 0.088, 0.014, 0xf07f2c, PI / 2)
+      w.rod(t, y + 0.115, v + 0.008, 0.045, 0.014, 0xf9c23a, PI / 2)
+      w.rod(t, y + 0.115, v + 0.01, 0.032, 0.014, 0xf07f2c, PI / 2)
+    })
+  } })
   tag('set', b - 0.3, five[1])
   tag('frisbee', b + 0.42, five[1])
   spread(b - half, b + 0.24, 3, (t, i) => {
@@ -445,7 +469,7 @@ export function fitOut(kit, floorMap) {
   const end = staffDoor.left - 0.08 - room.left, part = end / 5
   bays(kit, back, part, [named('tins', four, 1.9), named('fish', four, 1.9), named('grocery', four, 1.9), named('pasta', four, 1.9), named('water', low, 1.9)])
   bays(kit, right, side, [named('drinks', tall), named('snacks'), named('beach'), named('lake', five.slice(0, 2))])
-  beachBays(right, side, 2)
+  beachBays(kit, right, side, 2)
   beachEnd(kit)
   // The mountain the shop is named after, over the back shelves.
   back.box(end / 2, 2.44, 0.03, 4.2, 0.66, 0.05, dark)

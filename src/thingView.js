@@ -13,7 +13,9 @@ import { snowballModel } from './snowView.js'
 import { isCan } from './sprayPlan.js'
 import { isCracker } from './crackerPlan.js'
 import { thick } from './toss.js'
-import { along } from './tossPlan.js'
+import { along, standing } from './tossPlan.js'
+import { dollRound } from './toyModel.js'
+import { dollAt, topAt } from './toyPlan.js'
 
 const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }
 function model({ k, n, r, t }) {
@@ -72,7 +74,10 @@ export function thingModel(item) {
     box.getSize(size)
   }
   measure()
-  if (!glasses.has(item.k) && size.y > Math.min(size.x, size.z) * 1.12) {
+  if (item.k === 'pistolet') {
+    lying.rotation.z = Math.PI / 2
+    measure()
+  } else if (!glasses.has(item.k) && !standing[item.k] && size.y > Math.min(size.x, size.z) * 1.12) {
     lying.rotation.x = -Math.PI / 2
     measure()
   }
@@ -86,7 +91,7 @@ export function thingModel(item) {
 // Everything lying about or in the air. Rockets put down for a friend stand
 // on their sticks, as they always have.
 export function thingView(scene, reduced) {
-  const objects = new Map(), spare = new Map(), at = { x: 0, y: 0, z: 0, rest: 0 }
+  const objects = new Map(), spare = new Map(), at = { x: 0, y: 0, z: 0, rest: 0 }, ahead = {}, nose = new T.Quaternion(), euler = new T.Euler(0, 0, 0, 'YXZ')
   const lie = new T.Quaternion(), tumble = new T.Quaternion(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0)
   // Models are kept for the next one of the same kind.
   const kind = ({ k, n, r, t }) => k === 'sparklers' ? k : [k, n, r, t].join()
@@ -134,6 +139,30 @@ export function thingView(scene, reduced) {
         // A ball rolls the way it goes, and stops where it was left.
         const dx = x - at.x, dz = z - at.z, far = Math.hypot(dx, dz)
         if (far > .001 && !reduced) lie.premultiply(tumble.setFromAxisAngle(axis.set(dz / far, 0, -dx / far), -far / half))
+      } else if (item.legs?.[0].length === 10 && age < item.legs[0][6]) {
+        const flown = item.legs[0][6], settle = T.MathUtils.smoothstep(age, flown - .16, flown)
+        if (item.k === 'tarelka') lie.premultiply(tumble.setFromAxisAngle(up, reduced ? 0 : -13 * (flown - age)))
+        else {
+          // Nose first, rocking a little on the air.
+          along(item, age + .03, ahead)
+          const dx = ahead.x - at.x, dz = ahead.z - at.z, calm = reduced ? 0 : 1
+          euler.set(Math.atan2(ahead.y - at.y, Math.hypot(dx, dz)) * .85 + calm * .09 * Math.sin(4.1 * age + item.s), Math.atan2(-dx, -dz), calm * .2 * Math.sin(2.9 * age + item.s % 6))
+          lie.slerp(nose.setFromEuler(euler), 1 - settle)
+        }
+      } else if (standing[item.k] && !item.w) {
+        // Head over heels in the air, and up on its own the moment it lands.
+        const since = age - item.touch
+        if (item.touch && since < 0) {
+          if (!reduced) lie.premultiply(tumble.setFromAxisAngle(axis.set(Math.cos(item.s), 0, Math.sin(item.s)), 7 * since))
+        } else {
+          const { lean, way, turn } = (item.k === 'yula' ? topAt : dollAt)(item.legs?.length && !reduced ? since : 60, item.s), a = Math.cos(way), b = Math.sin(way)
+          lie.multiply(tumble.setFromAxisAngle(up, turn)).premultiply(tumble.setFromAxisAngle(axis.set(b, 0, -a), lean))
+          // The doll rolls on its round base, and the top leans over its point.
+          const foot = item.k === 'yula' ? 0 : dollRound, aside = foot * lean + (half - foot) * Math.sin(lean)
+          mesh.position.x += a * aside
+          mesh.position.z += b * aside
+          mesh.position.y += (half - foot) * (Math.cos(lean) - 1)
+        }
       } else if (at.rest > 0 && !reduced) {
         const turn = item.s % 628 / 100, spin = 5 + item.s % 5
         axis.set(Math.cos(turn), .35, Math.sin(turn)).normalize()

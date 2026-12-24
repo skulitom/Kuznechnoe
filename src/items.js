@@ -1,4 +1,4 @@
-import { Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
@@ -41,6 +41,9 @@ const shelves = [
   [CookingPot, '#e9dcc0', 'russkie sibirskie vareniki home-pelmeni home-vareniki home-buckwheat home-rice home-pasta'], [Flame, '#f0a860', 'fire-bread fire-sausage fire-potato'], [EggFried, '#f3c65a', 'home-pancakes home-potatoes'],
   [Mushroom, '#d99a5b', goodMushrooms.join(' ') + ' home-mushrooms fire-mushroom'], [Mushroom, '#ff5f4a', 'muhomor'],
   [Candy, '#f08bb8', 'rafinad honey'], [Coffee, '#8fb6a0', 'thermos flask-tea'], [Megaphone, '#d5dadd', 'whistle'], [Volleyball, '#f0705f', 'myach'],
+  [NotebookText, '#8fc49a', 'tetrad'], [Send, '#e8eef2', 'samolyotik'], [Disc3, '#ff9d4a', 'tarelka'], [Bell, '#ef5b4c', 'nevalyashka'], [Tornado, '#f0c23a', 'yula'], [CircleDashed, '#a9d8f5', 'puzyri'], [Droplets, '#5fc3ea', 'pistolet'],
+  [Lollipop, '#f0729c', 'ledenets'], [Croissant, '#c98d4e', 'kalitka'], [Soup, '#e8b04a', 'uha'], [CakeSlice, '#8b7fd6', 'chernichnik'], [CakeSlice, '#f3e3c0', 'slivochnaya'], [CupSoda, '#d8344f', 'mors'], [Coffee, '#c79a3a', 'travyanoy'],
+  [Salad, '#e0b92f', 'gorchitsa'], [Salad, '#eee6cd', 'hren'], [Salad, '#e0533a', 'dip-salsa'], [Salad, '#7ea2e0', 'dip-ranch'],
   [Ham, '#f2918a', 'druzhba volna yantar viola rossiysky gollandsky kosichka doktor lyubit molochnaya servelat krab'],
   [Milk, '#eef3f7', 'treugolnik steklo kefirchik prosto domik petmol piskar finkefir ryazhenka snezhok smetana tvorog massa chudo rastishka syrok aleksandrov sgush varenka kakao'],
   [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen askorbinka sever lastochka burevestnik shkolnye trufel grilyazh gusi rakovye kiskis monpanse kozinaki shcherbet pastila petushok'], [Cherry, '#d8543f', 'shipovnik'],
@@ -81,6 +84,22 @@ const tastes = {
   kisel: ['Грызть сухим вкуснее всего. Можно и сварить дома', 'Best of all chewed dry. You can cook it at home, too'],
   doshirak: ['Можно грызть сухим, а дома залить кипятком', 'Crunch it dry, or pour boiling water on it at home'],
   myach: ['Бросьте, и он поскачет', 'Throw it and watch it bounce'],
+  tetrad: ['Из каждого листа выйдет самолётик', 'Every page makes a paper plane'],
+  samolyotik: ['Запустите. Лучше всего с крыши!', 'Send it flying. Best of all from a roof!'],
+  tarelka: ['Летит далеко. Кидайте другу', 'It flies a long way. Throw it to a friend'],
+  nevalyashka: ['Как ни бросай, встанет и зазвенит', 'However it lands, it stands up and chimes'],
+  yula: ['Бросьте на пол, и она загудит', 'Drop it on the floor and it hums'],
+  puzyri: ['Удерживайте, чтобы дуть дольше', 'Hold to keep blowing'],
+  pistolet: ['Удерживайте, чтобы брызгать. Вода не кончается', 'Hold to squirt. It never runs dry'],
+  ledenets: ['Из банки на прилавке, как в детстве', 'From the jar on the counter, just like in childhood'],
+  kalitka: ['Ржаная корочка, а внутри картошка', 'A rye crust with potato inside'],
+  uha: ['Из ладожской рыбы, с дымком', 'Ladoga fish, with a little smoke in it'],
+  chernichnik: ['Черника из здешнего леса', 'Blueberries from the woods round here'],
+  slivochnaya: ['Сливки обязательно останутся на носу', 'You will get cream on your nose'],
+  mors: ['Кисленький, из лесной клюквы', 'Nice and sharp, from forest cranberries'],
+  travyanoy: ['Иван-чай, мята и чабрец', 'Fireweed, mint and thyme'],
+  gorchitsa: ['Ложкой?! До слёз!', 'By the spoon?! It brings tears to the eyes!'],
+  hren: ['Прошибает до макушки!', 'It goes right up your nose!'],
   thermos: ['Чай ещё горячий. Налейте другу', 'The tea is still hot. Pour some for a friend'],
   whistle: ['Свистните, и друзья услышат, где вы', 'Blow it, and friends will hear where you are'],
   'home-tea': ['В подстаканнике, как в поезде', 'In a glass holder, like on the train'],

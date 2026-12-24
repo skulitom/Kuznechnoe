@@ -5,6 +5,7 @@ import { fireworkView } from './fireworkView.js'
 import { newYear } from './newYear.js'
 import { lightningView } from './lightning.js'
 import { thingView } from './thingView.js'
+import { toyView } from './toyView.js'
 import { cookView } from './cookView.js'
 import { crackerView } from './crackerView.js'
 import { sprayView } from './sprayView.js'
@@ -666,7 +667,7 @@ export async function createWorld(canvas, townData, progress) {
     }
   }
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
-  let showWave, showPoints, showSplash, showGrip, stampWild, burned, drawnAt = 0
+  let showWave, showPoints, showSplash, showToys, showGrip, stampWild, burned, drawnAt = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -680,7 +681,7 @@ export async function createWorld(canvas, townData, progress) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -773,6 +774,8 @@ export async function createWorld(canvas, townData, progress) {
     showNewYear(state, time)
     drawnAt = time
     showSplash?.draw(time, climate.daylight.value, canvas.height * camera.projectionMatrix.elements[5] / 2)
+    if (toys?.bubbles.length || toys?.drops.length) showToys ??= toyView(scene)
+    if (toys) showToys?.draw(toys, climate.daylight.value, canvas.height * camera.projectionMatrix.elements[5] / 2)
     const sunMoved = updateSky(state, climate.lightning.value.w)
     weatherFX(state, time, indoors)
     railway.update(camera.position, camera)
@@ -855,7 +858,8 @@ export async function createWorld(canvas, townData, progress) {
     showWave ??= waveView(camera)
     showPoints ??= pointView(scene, camera, distance, reduced)
     showSplash ??= splashView(scene, reduced)
-    return [showSnow.furnish(), showAngels.furnish(), camera, showPoints.group, showSplash.group]
+    showToys ??= toyView(scene)
+    return [showSnow.furnish(), showAngels.furnish(), camera, showPoints.group, showSplash.group, showToys.group]
   }
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))

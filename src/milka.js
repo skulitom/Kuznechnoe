@@ -8,6 +8,7 @@ import {
 } from './milkaPlan.js'
 import { boardTile, crops, milkaFloor, milkaPrint, sand, sandMap, size, stones, stoneTile, timber } from './milkaPrint.js'
 import { fitOut } from './milkaStock.js'
+import { stall } from './wares.js'
 
 const { PI, sin, cos, hypot, max, min, round, abs } = Math
 const red = 0x7a3f35, bare = 0xa2714a, fresh = 0xd99a55, honey = 0xc78544, white = 0xf3f3ef, granite = 0xf6efe4
@@ -548,8 +549,8 @@ function hang(hinge, Batch, { width, height }, color, glass) {
   pane.position.set(w / 2, 1.58, 0)
   hinge.add(pane)
 }
-function furnish(group, surface, glass) {
+export function furnish(group, surface, glass) {
   const parts = batch(group, { sides: 14, ball: [12, 8] })
-  fitOut({ ...parts, print: milkaPrint(surface, parts) }, milkaFloor(surface), glass)
+  fitOut({ ...parts, print: milkaPrint(surface, parts), shop: stall(group, 2.3) }, milkaFloor(surface), glass)
   parts.finish()
 }

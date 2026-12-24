@@ -127,6 +127,43 @@ const recipes = {
   notice: { level: 0.04, reach: 5, seconds: 0.8, paint(w) {
     chime(w, 0.01, 523.3, 0.5, 7)
   } },
+  // A page out of a school notebook.
+  tear: { level: 0.07, reach: 8, seconds: 0.4, paint(w, r) {
+    grains(w, rate, r, { at: 0.01, length: 0.24, count: 170, low: 1700, high: 6800, level: 0.42, decay: 1100 })
+    puff(w, rate, r, { at: 0.01, attack: 0.16, decay: 26, length: 0.34, hertz: 3400, q: 0.5, level: 0.5, rough: 0.8 })
+  } },
+  // A thin jet of water, and where it lands.
+  squirt: { level: 0.05, reach: 12, seconds: 0.36, paint(w, r) {
+    puff(w, rate, r, { at: 0.002, attack: 0.02, decay: 11, length: 0.32, hertz: 4200, q: 0.6, level: 0.8, rough: 0.35 })
+    strike(w, rate, r, { at: 0.002, level: 0.25, soft: 0.002, modes: [[1500, 1, 160], [2700, 0.5, 210]] })
+  } },
+  spatter: { level: 0.05, reach: 12, seconds: 0.3, paint(w, r) {
+    grains(w, rate, r, { at: 0.002, length: 0.17, count: 26, low: 700, high: 3000, level: 0.6, decay: 420 })
+    puff(w, rate, r, { at: 0, attack: 0.006, decay: 30, length: 0.16, hertz: 900, q: 0.5, level: 0.4, rough: 0.6 })
+  } },
+  // The little rods inside a roly-poly ring as it rocks, slower and slower.
+  tinkle: { level: 0.075, reach: 20, seconds: 4.2, paint(w, r) {
+    const notes = [1318.5, 1568, 1760, 2093]
+    for (let i = 0, at = 0.02; at < 3; i++, at += 0.15 + 0.022 * i + 0.05 * r()) {
+      const hertz = notes[(i * 3 + Math.floor(2 * r())) % 4], level = 0.5 * Math.exp(-0.75 * at)
+      strike(w, rate, r, { at, level, soft: 0.003, modes: [[hertz, 1, 5], [hertz * 2.76, 0.3, 11], [hertz * 5.4, 0.08, 26]] })
+    }
+  } },
+  // A tin top: three reeds that sink a little as it slows down.
+  hum: { level: 0.045, reach: 16, seconds: 6.9, paint(w, r) {
+    const reeds = [[294, 1], [370, 0.75], [440, 0.6]].map(([hertz, level]) => ({ hertz, level, phase: r() }))
+    let low = 0
+    for (let i = 0; i < w.length; i++) {
+      const t = i / rate, slow = 1 - 0.16 * (t / 6.9) ** 2, swell = Math.min(1, t / 0.5) * Math.min(1, Math.max(0, 6.8 - t) / 1.8), beat = 0.82 + 0.18 * Math.sin(tau * (5.5 - 0.4 * t) * t)
+      let v = 0
+      for (const reed of reeds) {
+        reed.phase += reed.hertz * slow / rate
+        v += reed.level * (Math.sin(tau * reed.phase) + 0.28 * Math.sin(tau * 2 * reed.phase) + 0.1 * Math.sin(tau * 3 * reed.phase))
+      }
+      low += (r() * 2 - 1 - low) * 0.12
+      w[i] += swell * beat * (0.3 * v + 0.5 * low)
+    }
+  } },
   // A rubber ball on the ground.
   bounce: { level: 0.13, reach: 26, seconds: 0.3, paint(w, r) {
     strike(w, rate, r, { at: 0.004, level: 0.9, soft: 0.005, modes: [[128, 1, 24], [212, 0.55, 30], [395, 0.16, 44]] })

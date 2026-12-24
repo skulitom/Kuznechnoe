@@ -7,12 +7,13 @@ import { sizes } from './marketShelves.js'
 import { wrapper } from './marketPrint.js'
 import { bottleShape, bottles, snackShape, sodaIds, sodaOutline } from './marketProducts.js'
 import { dishModel, inTins, openTin } from './dishModel.js'
-import { food, glasses, isDish } from './foodPlan.js'
+import { food, glasses, plated } from './foodPlan.js'
 import { block, foil, gloss, merge, milky, oval, paperBack, part, plain, round, smeared, solid, spare, speckle, swatch } from './foodParts.js'
 import { drinkIn, late } from './liquid.js'
 import { isSkewer } from './firePlan.js'
 import { onSkewer } from './skewerModel.js'
 import { lostModels } from './lostModel.js'
+import { toyModels } from './toyModel.js'
 import { mushroomModel } from './mushroomModel.js'
 import { isMushroom } from './mushroomPlan.js'
 
@@ -173,6 +174,21 @@ const bare = {
   shcherbet: s => ({ ...brick(s, speckle(0xe3c08a, 0xb5713a, .12)), flesh: (y, z) => sin(y * 330) * cos(z * 410) > .66 ? 0xc0854a : 0xe6c592 }),
   tort: ([w, h, d]) => ({ skin: block(w * .95, h * .93, d * .84, (x, y, z) => abs(z) > d * .36 ? 0x5a2f1b : floor((z / d + .5) * 9) % 2 ? 0x6b3a20 : 0xe2b673, { relief: grooves(w, h, 10, 6, .0014) }), flesh: (y, z) => floor((z / d + .5) * 9) % 2 ? 0x6b3a20 : 0xe2b673 }),
   petushok: () => rooster(),
+  ledenets: () => ({ skin: merge([oval(0, .03, 0, .0165, .0165, .0165, (x, y, z) => sin(5 * Math.atan2(x, z) + y * 260) > .2 ? 0xf7f1ea : 0xe0457f), part(new T.CylinderGeometry(.0021, .0021, .074, 9).translate(0, -.022, 0), 0xf6f2e6)]), flesh: 0xf28ab0, size: [.018, .108, .018] }),
+  // Rye dough pinched up round mashed potato, browned in the oven.
+  kalitka: () => ({ skin: merge([
+    oval(0, -.003, 0, .07, .0095, .047, speckle(0x8f5a2c, 0x6d4020, .35)), oval(0, .0025, 0, .054, .0098, .034, speckle(0xf4dc9a, 0xc98a36, .3)),
+    ...round(33, t => { const a = 2 * PI * t, k = 1 + .035 * sin(16.5 * a); return oval(.0615 * k * cos(a), .0045, .0405 * k * sin(a), .0085, .0072, .0062, t * 33 % 2 < 1 ? 0xa56c36 : 0x87532a, [0, -a, 0], .35) }),
+  ]), flesh: (z, y) => y > -.002 && abs(z) < .034 ? 0xfaebbd : 0x9a6a3c, size: [.142, .026, .096] }),
+  chernichnik: () => ({ skin: merge([
+    solid([[-.013, 0], [-.013, .03], [.011, .0405], [.0125, .038], [.007, .0345], [.007, 0]], speckle(0xd9984a, 0xb8742c, .3)), solid([[.0075, .0345], [.0095, .02], [.01, 0]], 0x3a2458),
+    ...round(27, t => { const i = t * 27, a = i * 2.39996, r = .0315 * sqrt((i + .5) / 28); return oval(r * cos(a), .0125 + .0045 * (1 - r / .032), r * sin(a), .0052, .0049, .0052, i % 4 < 1 ? 0x5a63a8 : 0x343a78, undefined, .3) }),
+  ]), flesh: (z, y) => y > .004 ? 0x4a2a6e : 0xecc684, size: [.082, .036, .082] }),
+  slivochnaya: () => ({ skin: merge([
+    oval(0, -.006, 0, .045, .021, .045, speckle(0xc8823a, 0xa9652a, .2)), oval(0, .012, 0, .04, .0115, .04, 0xfdf8ec),
+    ...round(9, t => oval(.0335 * cos(2 * PI * t), .012, .0335 * sin(2 * PI * t), .0105, .0095, .0105, 0xfffdf5, undefined, .5)), oval(0, .024, 0, .035, .0125, .035, speckle(0xd6924a, 0xb8742e, .2)),
+    ...round(20, t => oval(.027 * cos(20 * t * 2.4) * sqrt(t), .0365 - .009 * t, .027 * sin(20 * t * 2.4) * sqrt(t), .003, .001, .003, 0xffffff, undefined, .2)),
+  ]), flesh: (z, y) => y > .005 && y < .018 ? 0xfffdf5 : 0xf3dcab, size: [.092, .064, .092] }),
   tvorog: s => brick(s, curd), massa: s => ({ ...brick(s, speckle(0xf3e6c2, 0x7a4a2a, .06)), flesh: (y, z) => sin(y * 480) * cos(z * 610) > .82 ? 0x5e3520 : 0xf6ebcd }),
   syrok: s => glazed(s, dark), aleksandrov: s => glazed(s, 0x2b130c), druzhba: s => brick(s, 0xf3d57c), volna: s => brick(s, 0xf4dc92),
   rossiysky: s => cheese(s, 0xf0c552), gollandsky: s => cheese(s, 0xf3cd62),
@@ -335,7 +351,29 @@ function classicPack(id) {
   else if (shape === 'glass') cap(h + .001, w * .43, .01, cover)
   return { size: [w, h, d], skin, label: readable(merge(label)), solid: solidParts.length && merge(solidParts), lid: lid.length && merge(lid), shape }
 }
+// A jar of dip: its label goes round twice, as wide as the picture on the shelf.
+function dipJar(id) {
+  const [family, key] = id.split('-'), product = range[family][key], size = sizes.jar, [w, h, d] = size, form = shapes()
+  const skin = printed(id, .32, (c, wide) => {
+    c.scale(wide / 400, wide / 400)
+    c.translate(0, -104)
+    for (let i = 0; i < 2; i++) {
+      c.save()
+      c.translate(200 * i, 0)
+      c.beginPath()
+      c.rect(0, 0, 200, 260)
+      c.clip()
+      wrapper(c, family, key, product[0], product[1], product[2], product[4])
+      c.restore()
+    }
+  })
+  return {
+    size, skin, shape: 'jar', label: readable(part(fit(form.sleeve, [w * 1.012, h * .62, d * 1.012], h * .13))), solid: part(fit(form.jar, size), key === 'salsa' ? 0xb8301a : 0xf0c25a),
+    lid: part(fit(form.cap, [w * .9, h * .13, d * .9], h * .885), key === 'salsa' ? 0xc3131e : 0x22449b),
+  }
+}
 function marketPack(id) {
+  if (id.startsWith('dip-')) return dipJar(id)
   const [family, key] = id.split('-'), product = range[family][key], shape = { juice: 'carton', chips: 'bag', sweets: 'box', hanging: 'hook' }[family], size = sizes[shape], [w, h, d] = size
   const skin = printed(id, 1.3, (c, wide) => {
     c.scale(wide / 200, wide / 200)
@@ -388,8 +426,8 @@ const packFor = id => homely[id] ? homeJar(id) : familyOf(id) ? classicPack(id) 
 
 // Which way things are held: a bottle or cup in the fist, a bar or a packet
 // by its edge, and a warm bun between the thumb and the fingers.
-const upright = new Set(['onion', 'lasunka', 'lakomka', 'sovcup', 'stakan', 'fruktovoe', 'semerenko', 'aport', 'mandarin', 'tomato', 'lemon', 'petushok'])
-const flat = new Set(['vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek'])
+const upright = new Set(['onion', 'lasunka', 'lakomka', 'sovcup', 'stakan', 'fruktovoe', 'semerenko', 'aport', 'mandarin', 'tomato', 'lemon', 'petushok', 'ledenets'])
+const flat = new Set(['kalitka', 'chernichnik', 'slivochnaya', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek'])
 const holds = { glass: .4, pet: .33, milk: .36, tin: .5, tub: .45, gable: .42, block: .42, pillow: .42, pyramid: .3, soda: .42 }
 
 // What can be seen through its bottle: the glass, the drink, and how much of
@@ -402,7 +440,7 @@ const drinks = {
   steklo: [0xdde7e5, 0xfaf8ee, 1, .9], kefirchik: [0xdde7e5, 0xf6f5e6, 1, 1],
   dushes: [, 0xcc9a50, .96], baikal: [, 0x1c0c07, 1], tarhun: [, 0x1fa414, .96], chernoburatino: [, 0xcd9a52, .96],
   kruzhka: [0xdcebe9, 0x662a09, .96], soktomat: [0xdcebe9, 0xb5331c, 1, .5], sokyabloko: [0xdcebe9, 0xd9a03a, .86], sokbereza: [0xdcebe9, 0xdfe8dc, .5],
-  gazirovka: [0xdcebe9, 0xe07f4e, .74],
+  gazirovka: [0xdcebe9, 0xe07f4e, .74], mors: [0xdcebe9, 0xb0182f, .84], travyanoy: [0xdcebe9, 0xb8791c, .8],
   'home-tea': [0xdcebe9, 0x9c3d0a, .9], 'home-coffee': [0xdcebe9, 0x2c140a, .99], 'home-barley': [0xdcebe9, 0xa06b40, 1, .4], 'home-cocoa': [0xdcebe9, 0x7b4a2e, 1, .6], 'home-kisel': [0xdcebe9, 0xa61f3c, .95, .4],
 }
 // The mitten keeps clear of glass, or it would show on the inside.
@@ -450,16 +488,18 @@ export function foodModel(id) {
   const { way, portions, of, kind } = food(id), group = new T.Group()
   if (of) return emptied(of, kind)
   if (lostModels[id]) return lostModels[id]()
+  if (toyModels[id]) return toyModels[id]()
   if (isMushroom(id)) return mushroomModel(id)
   if (glasses.has(id)) {
     const { group: glass, show, size: [w, h, d], grip } = glassware(id)
     group.add(glass)
     return { group, hold: ['wrap', w / 2 + roomy, d / 2 + roomy, 2], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }
   }
-  if (isDish(id)) return dishModel(id, portions)
+  if (plated(id)) return dishModel(id, portions)
   if (isSkewer(id)) return { ...onSkewer(id, portions, cut), hold: ['skewer'] }
   const pack = packFor(id), size = pack?.size, content = (way === 'bite' || !pack) && bare[id]?.(size)
   if (way === 'cook' || way === 'play') return takenHome(id, pack, content)
+  if (way === 'fold') return exerciseBook(pack)
   if (way === 'bag' && inTins(id)) return tinned(id, pack, portions)
   const [w, h, d] = content?.size ?? size, across = way !== 'drink' && !upright.has(id), plate = flat.has(id)
   // Bars, packets and loaves hang to the left of the hand, upright things
@@ -559,7 +599,7 @@ export function foodModel(id) {
   inner.add(bites)
   function stage(eaten) {
     if (stages.has(eaten)) return stages.get(eaten)
-    const made = new T.Group(), share = eaten / portions * (id === 'fruktovoe' ? .8 : id === 'petushok' ? .42 : .86) + (eaten ? .06 : 0)
+    const made = new T.Group(), share = eaten / portions * (id === 'fruktovoe' ? .8 : id === 'petushok' || id === 'ledenets' ? .42 : .86) + (eaten ? .06 : 0)
     if (id === 'bublik') ringPart(made, share)
     else {
       const { skin, face } = eaten ? cut(core, { axis, way: direction, share, arcs: min(.012, length * .1), phase: eaten * .37, flesh }) : { skin: core }
@@ -625,6 +665,15 @@ function leaf(a, y, color) {
   const wide = abs(a), rib = max(0, 1 - wide / (.1 - .5 * y)), side = max(0, 1 - abs(((wide * 1.7 - y * 26 + 20) % 1.15) - .575) / .13) * max(0, 1 - wide * .75)
   return tint.set(color).lerp(pale, min(1, .85 * rib + .5 * side + .3 * max(0, wide - .8))).getHex()
 }
+// It hangs to the left of the hand, with its cover to the eye.
+function exerciseBook({ label, skin, solid: inside, size: [w, h, d] }) {
+  const group = new T.Group(), whole = new T.Group(), side = .034 - w / 2
+  whole.position.set(side, -.014 - h / 2, 0)
+  whole.add(new T.Mesh(label, skin))
+  if (inside) whole.add(new T.Mesh(inside, plain()))
+  group.add(whole)
+  return { group, hold: ['edge', max(.003, d / 2)], lips: new T.Vector3(side - w * .2, h / 2 - .03, 0), show() {} }
+}
 // Something to cook, or a ball. It stays as it was bought.
 function takenHome(id, pack, content) {
   const group = new T.Group(), [w, h, d] = content?.size ?? pack.size, whole = new T.Group()
@@ -673,6 +722,7 @@ function tinned(id, pack, portions) {
 }
 // What falls off a bite of something baked, or a glaze.
 const crumbly = {
+  kalitka: 0x9a6636, chernichnik: 0xd9984a, slivochnaya: 0xd6924a,
   borodinsky: 0x6a4a30, darnitsky: 0xb08e63, kirpich: 0xf0d9a4, nareznoy: 0xf3d79c, bublik: 0xe9bf74, vatrushka: 0xe9b768, bulochka: 0xecc67e, pirozhok: 0xe2ad62,
   sloyka: 0xf1cd84, cheburek: 0xe0a94f, pryanik: 0xb87a45, vafli: 0xe2b673, leningrad: 0x4a2516, lakomka: 0x4a2516, stakan: 0xd39a50, sovcup: 0xd39a50, lasunka: 0xd39a50,
   kozinaki: 0xe9d3a0, shcherbet: 0xe3c08a, tort: 0xe2b673,

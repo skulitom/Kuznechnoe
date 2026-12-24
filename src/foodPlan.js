@@ -4,8 +4,10 @@ import { mushrooms, poisonous } from './mushroomPlan.js'
 
 // Everything in the shops that a walker can use. Most of it is eaten or drunk
 // on the spot. What says `cook` is made into something hot at home, that many
-// times over, and those dishes come at the end. A ball is there to `play` with.
-// Soap, sauces and beer stay on the shelves.
+// times over, and those dishes come at the end. A ball is there to `play` with:
+// it is thrown. A page of the notebook is made to `fold` into a paper plane, and
+// `soap` and `squirt` are bubbles and a water pistol, which never run out.
+// Washing powder, oil and beer stay on the shelves.
 //
 // Each line is an id, the Russian and English names, how it goes down and in
 // how many goes. Friends are sent the number of the line, so new goods are
@@ -260,6 +262,24 @@ tort | вафельный торт «Полярный» | Polar wafer cake | bit
 petushok | петушок на палочке/петушка на палочке | rooster lollipop | bite 4 | 15
 home-mushrooms | тарелка жареных грибов/тарелку жареных грибов | plate of fried mushrooms | bag 5 | 0
 fire-mushroom | гриб на палке | mushroom on a stick | bite 3 | 0
+tetrad | школьная тетрадь/школьную тетрадь | school notebook | fold 12
+samolyotik | бумажный самолётик | paper plane | play 1 | 0
+tarelka | летающая тарелка/летающую тарелку | frisbee | play 1 | 190
+nevalyashka | неваляшка/неваляшку | roly-poly doll | play 1 | 450
+yula | юла/юлу | humming top | play 1 | 380
+puzyri | мыльные пузыри | soap bubbles | soap 1 | 65
+pistolet | водяной пистолет | water pistol | squirt 1 | 180
+ledenets | леденец на палочке | lollipop | bite 4 | 12
+kalitka | карельская калитка/карельскую калитку | Karelian rye pasty | bite 4 | 60
+uha | тарелка ухи/тарелку ухи | bowl of fish soup | bag 5 | 220
+chernichnik | пирожное с черникой | blueberry tart | bite 3 | 90
+slivochnaya | булочка со сливками/булочку со сливками | cream bun | bite 3 | 80
+mors | стакан клюквенного морса | glass of cranberry mors | drink 3 | 70
+travyanoy | стакан чая на травах | glass of herbal tea | drink 4 | 60
+gorchitsa | русская горчица/русскую горчицу | Russian mustard | bag 5
+hren | столовый хрен | horseradish | bag 5
+dip-salsa | соус сальса/соус сальсу | salsa dip | bag 5
+dip-ranch | сырный соус | cheese dip | bag 5
 `
 
 // A shelf card gives the price of a kilo. One apple is a good deal less.
@@ -287,10 +307,10 @@ const remainders = {
 const vessels = Object.entries({
   bottle: 'buratino kremsoda sayany pepsi borjomi ess4 ess17 narzan polustrovo istochnik nikola ochakovo steklo kefirchik dushes baikal tarhun chernoburatino shipovnik',
   cup: 'smetana chudo rastishka yantar viola ikorka', core: 'semerenko aport', peel: 'mandarin lemon',
-  tin: 'sgush varenka kakao goroshek kukuruza tushonka turist shproty kilka saira tresk kapusta vetchina', jar: 'ikra kabachok ogurtsy lecho honey jam',
+  tin: 'sgush varenka kakao goroshek kukuruza tushonka turist shproty kilka saira tresk kapusta vetchina', jar: 'ikra kabachok ogurtsy lecho honey jam gorchitsa hren dip-salsa dip-ranch',
 }).flatMap(([kind, ids]) => ids.split(' ').map(id => [id, kind]))
 const vesselOf = new Map(vessels)
-const eatenWhole = /^(home-|fire-|kruzhka|sok|gazirovka|carrot|onion|borod|darn|kirpich$|narez|bublik|vatr|bulo|piro|sloy|cheb|tomato|cucumber|pryanik|petushok|stakan|doktor|lyubit|molochnaya|servelat|salo$|seld$|skumbria)/
+const eatenWhole = /^(home-|fire-|kruzhka|sok|gazirovka|carrot|onion|borod|darn|kirpich$|narez|bublik|vatr|bulo|piro|sloy|cheb|tomato|cucumber|pryanik|petushok|ledenets|kalitka|uha|chern|sliv|mors|travy|stakan|doktor|lyubit|molochnaya|servelat|salo$|seld$|skumbria)/
 for (const { id, way } of [...foods.values()]) {
   const kind = vesselOf.get(id) ?? (eatenWhole.test(id) ? null : { drink: 'carton', bag: 'pack', bite: 'wrapper' }[way])
   if (!kind) continue
@@ -320,23 +340,25 @@ export const food = id => foods.get(id)
 // Made at home, not bought.
 export const isDish = id => id.startsWith('home-')
 export const dishIds = foodIds.filter(isDish)
+// Eaten with a spoon or a fork from a plate held level.
+export const plated = id => id === 'uha' || isDish(id)
 // Toasted on a stick or baked in the coals of a campfire.
 export const fromFire = id => id.startsWith('fire-')
 export const fireIds = foodIds.filter(fromFire)
-// For eating, and not for cooking or playing.
+// A press uses it: something to eat, or a toy that does more than fly.
 export const edible = id => foods.get(id).way in mealTime
 
 // How long one go takes, and when the food leaves the pack or the lips.
 // Seconds in one go, and when it is swallowed. A new pack is opened first, in
 // the time before zero. Keeping the button down goes from `at` back `to` an
 // earlier moment, where the hands are in the same place.
-export const mealTime = { drink: 1.9, bite: 1.55, bag: 1.25, blow: 1.3 }
-export const swallow = { drink: 1.05, bite: .42, bag: .3, blow: .26 }
+export const mealTime = { drink: 1.9, bite: 1.55, bag: 1.25, blow: 1.3, fold: 1.05, soap: 1.3, squirt: .5 }
+export const swallow = { drink: 1.05, bite: .42, bag: .3, blow: .26, fold: .62, soap: .26, squirt: .09 }
 export const openTime = .72
-export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 }, blow: { at: 9, to: 0 } }
+export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 }, blow: { at: 9, to: 0 }, fold: { at: 9, to: 0 }, soap: { at: 1, to: .25 }, squirt: { at: .36, to: .08 } }
 // What is served in a glass or a mug.
-export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', 'flask-tea', ...dishIds.filter(id => foods.get(id).way === 'drink')])
-const unwrapped = new Set([...glasses, 'petushok', 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
+export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', 'flask-tea', 'mors', 'travyanoy', ...dishIds.filter(id => foods.get(id).way === 'drink')])
+const unwrapped = new Set([...glasses, 'tetrad', 'puzyri', 'pistolet', 'ledenets', 'kalitka', 'uha', 'chernichnik', 'slivochnaya', 'petushok', 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
   'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber'])
 export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.
@@ -372,7 +394,11 @@ export function mealPose(way, age, round = 0) {
   if (way === 'drink') return { ...still, raise: ease(age, 0, .45) * (1 - ease(age, 1.36, mealTime.drink)), tug: pulse(age, .62, .72, .86) + pulse(age, .98, 1.08, 1.22) }
   if (way === 'bite') return { ...still, tug: pulse(age, .4, .47, .7), chew: pulse(age, .5, .62, 1.4),
     raise: age < .42 ? ease(age, 0, .36) : 1 - .65 * ease(age, .47, .86) - .35 * ease(age, 1.12, mealTime.bite) }
-  if (way === 'blow') return { ...still, raise: ease(age, 0, .24) * (1 - ease(age, 1, mealTime.blow)) }
+  if (way === 'blow' || way === 'soap') return { ...still, raise: ease(age, 0, .24) * (1 - ease(age, 1, mealTime.blow)) }
+  // The trigger gives a small kick each time.
+  if (way === 'squirt') return { ...still, raise: ease(age, 0, .08) * (1 - ease(age, .36, mealTime.squirt)), tug: pulse(age, .09, .13, .3) }
+  // The other hand tears a page out and folds it.
+  if (way === 'fold') return { ...still, reach: ease(age, 0, .26) * (1 - ease(age, .74, mealTime.fold)), twist: ease(age, .28, .56) }
   // For the next piece the hand goes straight from the mouth to the packet.
   return { ...still, raise: (round ? 1 : ease(age, 0, .2)) * (1 - ease(age, .95, mealTime.bag)),
     dip: round ? 1 : ease(age, 0, .24), carry: round && age < .3 ? 1 - ease(age, 0, .26) : ease(age, .32, .7),

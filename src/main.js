@@ -106,6 +106,7 @@ import { drawnRooms } from './rooms.js'
 import { crackerPlay } from './crackers.js'
 import { eatTime, foragePlay, throwTime } from './forage.js'
 import { foodPlay } from './foodPlay.js'
+import { toyPlay } from './toyPlay.js'
 import { cookPlay } from './cooking.js'
 import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
@@ -228,7 +229,7 @@ let player,
   // Keep eating berries while the button is down.
   nibbling = false,
   wild,
-  meals,
+  meals, toys,
   kitchen,
   tea,
   campfire,
@@ -2832,6 +2833,7 @@ async function start() {
       if (fromFire(id)) bag.unlock('campfire')
     },
     after: id => campfire.after(id) })
+  toys = toyPlay({ s, player, friends: () => friends?.others ?? [], sound: ambience.forage, splash: event => world?.splash(event) })
   campfire = campfirePlay({ s, player, bag, fits: room, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
     guest: () => !!friends && !friends.schedulesBlasts, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
   kitchen = cookPlay({ s, bag, fits: room, hold: putInHand, sound: ambience.forage })
@@ -2992,6 +2994,7 @@ async function start() {
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (tea.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (toys.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (world?.sloshing && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (campfire.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3069,7 +3072,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
@@ -3114,6 +3117,7 @@ async function start() {
         spray: spray?.status(),
         forage: { ...wild.status(), ...fluff.status() },
         food: meals.status(),
+        toys: toys.status(),
         kitchen: kitchen.status(),
         tea: tea.status(),
         campfire: campfire.status(),

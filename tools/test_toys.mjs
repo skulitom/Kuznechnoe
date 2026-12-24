@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { food, mealTime, swallow } from '../src/foodPlan.js'
+import { foodPlay } from '../src/foodPlay.js'
+import { pocket } from '../src/pocket.js'
+import { tossPlay } from '../src/toss.js'
+import { along, readThing, standing, writeThing } from '../src/tossPlan.js'
+import { toyPlay } from '../src/toyPlay.js'
+import { before, bubbleAt, dollAt, topAt, topFalls, topLean } from '../src/toyPlan.js'
+
+const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
+globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
+globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+const { thingModel } = await import('../src/thingView.js')
+const { toyModels } = await import('../src/toyModel.js')
+const { toyView } = await import('../src/toyView.js')
+
+const flat = { climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), waterAt: () => {}, snowGround: () => 0, surface: () => 0, wallAt: () => false, roofTop: () => -Infinity }
+
+function child(state = {}, ground = {}, friends = []) {
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season: 1, ...state }, player = { ...flat, ...ground }
+  const bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null), lying = new Map(), heard = [], splashes = []
+  let id = 0, toss, meals
+  const hold = item => { s.food = item; meals.held(); toss.changed() }
+  meals = foodPlay({ s, player, bag, inside: () => false, hold, sound: kind => heard.push(kind) })
+  toss = tossPlay({ s, player, bag, hold, stop: () => meals.release(), drops: () => lying, send(item) { lying.set(++id, readThing(writeThing(item))); return true }, remove: n => lying.delete(n), sound: kind => heard.push(kind), random: () => .37, bins: [] })
+  const toys = toyPlay({ s, player, friends: () => friends, sound: kind => heard.push(kind), splash: e => splashes.push(e) })
+  const run = time => { for (let t = 0; t < time - 1e-9; t += 1 / 60) { toss.step(1 / 60); meals.step(1 / 60); toys.step(1 / 60) } }
+  const give = item => { bag.buyFood(item); hold(item) }
+  const go = held => { toss.press(); run(held); toss.release(); run(.5); return [...lying.values()].at(-1) }
+  return { s, bag, lying, heard, splashes, toys, meals, run, give, go }
+}
+const flies = item => item.legs[0][6], reach = item => Math.hypot(item.x, item.z)
+
+test('a paper plane and a frisbee ride on the air', () => {
+  const thrown = (id, ground) => { const c = child({ pitch: -.05 }, ground); c.give(id); return c.go(1.2) }
+  const ball = thrown('myach'), plane = thrown('samolyotik'), plate = thrown('tarelka')
+  assert.equal(ball.legs[0].length, 7)
+  for (const item of [plane, plate]) {
+    assert.equal(item.legs[0].length, 10)
+    assert.ok(flies(item) > flies(ball), item.k)
+    // The nose points where it goes.
+    assert.ok(Math.cos(item.a - Math.atan2(-item.legs[0][3], -item.legs[0][5])) > .999, item.k)
+  }
+  assert.ok(reach(plane) > 7 && reach(plate) > 16 && reach(plate) < 45, `${reach(plane)} ${reach(plate)}`)
+  // Longer from a height, but never for ever.
+  const high = thrown('samolyotik', { surface: (x, z) => Math.hypot(x, z) < 1 ? 12 : 0 })
+  assert.ok(flies(high) > 2 * flies(plane) && flies(high) < 9, flies(high))
+  // It stops at a wall.
+  const wall = thrown('samolyotik', { wallAt: (x, y, z) => z < -4 })
+  assert.ok(reach(wall) < 4.4, reach(wall))
+})
+
+test('everyone sees the same flight, without a jump on the way', () => {
+  for (const id of ['samolyotik', 'tarelka']) {
+    const c = child()
+    c.give(id)
+    const item = c.go(.8), at = {}, was = {}
+    for (let t = 0; t <= item.time + .1; t += 1 / 60) {
+      along(item, t, at)
+      if (t) assert.ok(Math.hypot(at.x - was.x, at.y - was.y, at.z - was.z) < .45, `${id} at ${t}`)
+      Object.assign(was, at)
+    }
+    assert.ok(Math.hypot(at.x - item.x, at.y - item.y, at.z - item.z) < 1e-6)
+  }
+  const text = writeThing({ k: 'samolyotik', r: 1, x: 1, y: 2, z: 3, a: 0, s: 5, legs: [[0, 1, 0, 1, 0, 1, 2, 0, -1, 0]] })
+  assert.ok(readThing(text))
+  for (const n of [8, 9, 11]) assert.ok(!readThing(writeThing({ k: 'samolyotik', r: 1, x: 1, y: 2, z: 3, a: 0, s: 5, legs: [Array(n).fill(1)] })), String(n))
+})
+
+test('a page of the notebook becomes a plane, and then it is the next page', () => {
+  const c = child()
+  c.give('tetrad')
+  const { portions } = food('tetrad')
+  for (let page = 1; page <= portions; page++) {
+    assert.equal(c.s.food, 'tetrad', String(page))
+    c.meals.press()
+    c.meals.release()
+    c.run(mealTime.fold + .1)
+    assert.equal(c.s.food, 'samolyotik', String(page))
+    assert.equal(c.go(.4).k, 'samolyotik')
+    c.run(1)
+  }
+  assert.equal(c.lying.size, portions)
+  assert.equal(c.bag.amount('tetrad'), 0)
+  assert.equal(c.bag.amount('samolyotik'), 0)
+  assert.ok(c.heard.includes('tear'))
+})
+
+test('a roly-poly gets up and a top falls over in the end', () => {
+  for (const seed of [0, 77, 4321]) {
+    let least = 9, most = -9
+    for (let t = 0; t < 8; t += .02) { const { lean } = dollAt(t, seed); least = Math.min(least, lean); most = Math.max(most, lean) }
+    assert.ok(most > .3 && most < .7 && least < -.15)
+    assert.ok(Math.abs(dollAt(standing.nevalyashka, seed).lean) < 1e-9)
+    assert.ok(topAt(1.5, seed).lean < .06 && Math.abs(topAt(topFalls, seed).lean - topLean) < 1e-9)
+    assert.deepEqual(topAt(topFalls, seed), topAt(60, seed))
+    assert.ok(topAt(1.1, seed).turn > topAt(1, seed).turn)
+  }
+  // Neither is laid on its side when it is put down.
+  for (const id of ['nevalyashka', 'yula']) {
+    const box = new T.Box3().setFromObject(thingModel({ k: id }).group ?? thingModel({ k: id })), size = box.getSize(new T.Vector3())
+    assert.ok(size.y > .1, `${id}: ${size.toArray()}`)
+  }
+})
+
+test('bubbles drift off while the button is held and burst on what they meet', () => {
+  const c = child()
+  c.give('puzyri')
+  c.meals.press()
+  c.run(4)
+  const many = c.toys.status().bubbles
+  assert.ok(many > 25, String(many))
+  for (const b of c.toys.bubbles) {
+    const at = bubbleAt(b, b.life * .98)
+    assert.ok(at.z < 0 && Math.hypot(at.x, at.z) < 5 && at.y > -.02 && at.y < 4, JSON.stringify(at))
+  }
+  c.meals.release()
+  c.run(12)
+  assert.equal(c.toys.status().bubbles, 0)
+  // The bottle does not run out.
+  assert.equal(c.bag.amount('puzyri'), 1)
+  const wall = child({}, { wallAt: (x, y, z) => z < -1 })
+  wall.give('puzyri')
+  wall.meals.press()
+  wall.run(3)
+  for (const b of wall.toys.bubbles) assert.ok(bubbleAt(b, b.life).z > -1.25)
+})
+
+test('a water pistol wets the ground, the lake and a friend', () => {
+  const shoot = (state, ground, friends) => {
+    const c = child(state, ground, friends)
+    c.give('pistolet')
+    c.meals.press()
+    c.run(1.6)
+    c.meals.release()
+    c.run(3)
+    return c
+  }
+  const dry = shoot({ pitch: .2 })
+  assert.ok(dry.heard.includes('squirt') && dry.heard.includes('spatter'))
+  assert.equal(dry.splashes.length, 0)
+  assert.equal(dry.toys.status().drops, 0)
+  assert.equal(dry.bag.amount('pistolet'), 1)
+  const lake = shoot({ pitch: .2 }, { surface: (x, z) => z < -1 ? -2 : 0, waterAt: (x, z) => z < -1 ? { level: -.3 } : undefined })
+  assert.ok(lake.splashes.length > 3 && lake.splashes.every(e => Math.abs(e.y + .3) < .2))
+  // Someone in the way stops the jet.
+  const other = { slot: 1, x: 0, y: 0, z: -2, yaw: Math.PI, pitch: 0, crouch: 0 }, c = child({}, {}, [other])
+  c.give('pistolet')
+  c.meals.press()
+  c.run(.4)
+  const jets = c.toys.drops.filter(d => Math.hypot(d.vx, d.vy, d.vz) > 7)
+  assert.ok(jets.length > 10 && jets.every(d => d.life < .3))
+})
+
+test('a friend’s bubbles and water need no messages of their own', () => {
+  const friend = { slot: 2, x: 0, y: 0, z: -3, yaw: Math.PI, pitch: 0, crouch: 0, food: 'puzyri', eating: true, more: true }, c = child({}, {}, [friend])
+  c.run(3)
+  assert.ok(c.toys.status().bubbles > 25)
+  // Their front, not their back.
+  for (const b of c.toys.bubbles) assert.ok(b.z > -2.8)
+  friend.food = 'pistolet'
+  c.run(1.5)
+  assert.ok(c.toys.status().soaked > 2, 'and they can wet you')
+  friend.eating = false
+  c.run(12)
+  assert.deepEqual([c.toys.status().bubbles, c.toys.status().drops], [0, 0])
+  // Too far away to see.
+  Object.assign(friend, { x: 200, eating: true })
+  const { blown } = c.toys.status()
+  c.run(2)
+  assert.equal(c.toys.status().blown, blown)
+  assert.ok(swallow.squirt < mealTime.squirt)
+})
+
+test('the front of a toy follows the eyes', () => {
+  const eyes = { x: 1, y: 1.7, z: 2, yaw: 0, pitch: 0 }, near = (a, b) => assert.ok(['x', 'y', 'z'].every(k => Math.abs(a[k] - b[k]) < 1e-9), JSON.stringify(a))
+  near(before(eyes, .1, .2, .5), { x: 1.1, y: 1.5, z: 1.5 })
+  near(before({ ...eyes, yaw: Math.PI / 2 }, .1, .2, .5), { x: .5, y: 1.5, z: 1.9 })
+  near(before({ ...eyes, pitch: Math.PI / 2 }, 0, 0, .5), { x: 1, y: 1.2, z: 2 })
+})
+
+test('every toy has a model, a grip and a size that fits the hand', () => {
+  for (const [id, make] of Object.entries(toyModels)) {
+    const { group, hold, lips, show } = make(), size = new T.Box3().setFromObject(group).getSize(new T.Vector3())
+    assert.ok(['grip', 'plate', 'wrap'].includes(hold[0]), id)
+    assert.ok(Math.max(...size) > .09 && Math.max(...size) < .32, `${id}: ${size.toArray()}`)
+    assert.ok(lips.isVector3)
+    show(1, true)
+  }
+  // Drawing them takes in only what is new.
+  const scene = new T.Scene(), view = toyView(scene), c = child()
+  c.give('puzyri')
+  c.meals.press()
+  c.run(2)
+  view.draw(c.toys, new T.Color(1, 1, 1), 600)
+  assert.equal(c.toys.fresh.bubbles.length, 0)
+  c.run(.5)
+  assert.ok(c.toys.fresh.bubbles.length > 0)
+})

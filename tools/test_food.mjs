@@ -29,6 +29,11 @@ import { aptekaShop } from '../src/apteka.js'
 import { apteka } from '../src/aptekaPlan.js'
 import { krasnoeShop } from '../src/krasnoe.js'
 import { krasnoe } from '../src/krasnoePlan.js'
+import { furnish as cafe } from '../src/milka.js'
+import { angle as milkaAngle, corner as milkaCorner, ground as milkaGround, milka, room as milkaRoom, sill as milkaSill } from '../src/milkaPlan.js'
+import { shopInside } from '../src/shopKit.js'
+import { umkaShop } from '../src/umka.js'
+import { umka } from '../src/umkaPlan.js'
 import { sweetShopFront } from '../src/sweetShop.js'
 import { sweetShop } from '../src/sweetShopPlan.js'
 import { position, readPosition } from '../src/walkParty.js'
@@ -38,7 +43,7 @@ const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addC
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
 globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
 
-const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, everestSwing: 0, gastronomSwing: 0, volcanoSwing: 0, aptekaSwing: 0, krasnoeSwing: 0, sweetShopSwing: 0, ...openAllDay }
+const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, everestSwing: 0, gastronomSwing: 0, volcanoSwing: 0, aptekaSwing: 0, krasnoeSwing: 0, sweetShopSwing: 0, umkaSwing: 0, milkaYardSwing: 0, milkaVerandaSwing: 0, ...openAllDay }
 class Batch {
   p = []
   face(points, colour, uv, order = [0, 1, 2, 0, 2, 3]) { for (const i of order) this.p.push(...points[i]) }
@@ -49,8 +54,8 @@ class Batch {
   }
 }
 // Build a shop and find its register among the ones that were there before.
-function open(build) {
-  const known = allStalls(), scene = new T.Scene(), update = build(scene), at = scene.children[0].position.clone()
+function open(build, [x, z] = []) {
+  const known = allStalls(), scene = new T.Scene(), update = build(scene), at = x === undefined ? scene.children[0].position.clone() : new T.Vector3(x, 0, z)
   update(at, { x: at.x, z: at.z, ...all }, 0)
   scene.updateMatrixWorld(true)
   return { scene, stalls: allStalls().filter(shop => !known.includes(shop)) }
@@ -62,12 +67,18 @@ const [cornerX, cornerZ] = volcano.point(0, 0), volcanoCorner = [cornerX, volcan
 // Shops in a block of flats are measured from the corner of the house.
 const inHouse = (draw, plan) => {
   const [x, z] = plan.point(-plan.along, 0), ground = plan.level - plan.sill
-  return { ...open(scene => draw({ scene, surface, Batch, local: frame(x, ground, z, plan.angle).local, box() {}, rod() {}, porchLight() {}, terrace() {}, roof: { awning() {} }, steps: { add() {} }, angle: plan.angle, base: ground, ground })), inside: plan.inside, blocked: (x, z) => plan.blocked(x, z, all) }
+  return { ...open(scene => draw({ scene, surface, Batch, local: frame(x, ground, z, plan.angle).local, box() {}, rod() {}, porchLight() {}, terrace() {}, roof: { awning() {} }, steps: { add() {} }, angle: plan.angle, base: ground, ground }), plan.point((plan.room.left + plan.room.right) / 2, (plan.room.front + plan.room.back) / 2)), inside: plan.inside, blocked: (x, z) => plan.blocked(x, z, all) }
 }
 const shops = {
   apteka: inHouse(aptekaShop, apteka),
   krasnoe: inHouse(krasnoeShop, krasnoe),
   sweetShop: inHouse(sweetShopFront, sweetShop),
+  umka: inHouse(umkaShop, umka),
+  milka: {
+    ...open(scene => shopInside({ scene, local: frame(milkaCorner[0], milkaGround, milkaCorner[1], milkaAngle).local, angle: milkaAngle },
+      { along: 0, sill: milkaSill, room: milkaRoom, doors: milka.doors }, 0xffffff, group => cafe(group, surface, new T.MeshBasicMaterial()), [[1, 1, 0, 1, 1, 0]]).update),
+    inside: milka.inside, blocked: (x, z) => milka.blocked(x, z, all),
+  },
   market: { ...open(scene => installMarket(scene, surface, new T.Texture(), { lemonade: new T.Texture(), korochki: new T.Texture() })), inside: inShop, blocked: (x, z) => shopBlocked(x, z, all) },
   sun: { ...open(scene => installSunShop(scene, surface)), inside: inSunShop, blocked: (x, z) => sunBlocked(x, z, all, false) },
   everest: { ...open(scene => everestRoom({ scene, frame, surface, Batch })), inside: everestShop.inside, blocked: (x, z) => everestShop.blocked(x, z, all) },
@@ -92,7 +103,9 @@ test('a soda machine pours another glass after a short wait', t => {
   assert.ok(!shop.taken, 'nothing is missing from the shelves')
 })
 
-const found = ['thermos', 'flask-tea', 'whistle', ...mushroomIds]
+// A paper plane is folded from a page.
+const found = ['thermos', 'flask-tea', 'whistle', 'samolyotik', ...mushroomIds]
+const toys = ['blow', 'soap', 'squirt']
 test('the menu holds what can be eaten, cooked or played with', () => {
   assert.equal(new Set(foodIds).size, foodIds.length)
   for (const id of foodIds) {
@@ -100,7 +113,7 @@ test('the menu holds what can be eaten, cooked or played with', () => {
     assert.ok(name.every(Boolean) && ask.every(Boolean), id)
     assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest', 'look'].includes(way), id)
     // The thermos holds six cups, and the last portion is the thermos itself.
-    assert.ok(way === 'blow' ? portions === 1 : portions >= (edible(id) ? 3 : 1) && portions - keeps(id) <= 6, `${id}: ${portions}`)
+    assert.ok(toys.includes(way) ? portions === 1 : way === 'fold' ? portions === 12 : portions >= (edible(id) ? 3 : 1) && portions - keeps(id) <= 6, `${id}: ${portions}`)
     // What is made at home has no price, nor has an empty bottle, and everything in a shop has one.
     assert.ok(isDish(id) || fromFire(id) || isRest(id) || found.includes(id) ? price === 0 : price > 5 && price < 700, `${id} for ${price}`)
   }
@@ -147,7 +160,9 @@ test('no shop has as many kinds of sweets as the long counter at Yubileynaya 1',
 test('a bought pack leaves the shelf and is back after the shopper has gone', () => {
   for (const [name, { stalls }] of Object.entries(shops)) {
     const [shop] = stalls, at = new T.Vector3().setFromMatrixPosition(shop.parent.matrixWorld)
-    const ware = shop.goods.find(g => g.id && g.take)
+    // The hostess of the café brings more by herself.
+    const ware = shop.goods.find(g => g.id && g.take && !g.refill)
+    if (!ware) { assert.equal(name, 'milka'); continue }
     const drawn = () => {
       const sizes = []
       shop.parent.traverse(o => { if (o.isInstancedMesh) sizes.push(...o.instanceMatrix.array.filter((v, i) => i % 16 < 12)) })
@@ -317,7 +332,7 @@ test('holding on eats to the last bite and then opens the next one', () => {
 test('hands move to the mouth and back in one go', () => {
   for (const way of Object.keys(mealTime)) {
     for (const age of [0, mealTime[way], Infinity]) assert.ok(mealPose(way, age).raise < 1e-9, `${way} at ${age}`)
-    if (way !== 'bag') assert.equal(mealPose(way, swallow[way]).raise, 1, 'it is at the lips when it is swallowed')
+    if (!['bag', 'fold'].includes(way)) assert.equal(mealPose(way, swallow[way]).raise, 1, 'it is at the lips when it is swallowed')
   }
   assert.ok(mealPose('bag', .5).piece && !mealPose('bag', 0).piece && !mealPose('bag', 1).piece)
 })
@@ -382,8 +397,9 @@ test('every food opens, shrinks and reaches the lips', () => {
       assert.ok(spot(held, ...held.userData.wrist.toArray()).distanceTo(spot(right, 0, -foreArm, 0)) < .012, id)
       assert.ok(right.rotation.x > 0 && right.rotation.x < 2.75, id)
       const gap = spot(held, ...held.userData.lips.toArray()).distanceTo(spot(head, 0, .045, -.145))
-      if (eating && way !== 'bag') assert.ok(gap < .03, `${id}: ${gap} from the lips`)
-      else assert.ok(gap > .15, `${id}: ${gap}`)
+      if (eating && !['bag', 'fold', 'soap', 'squirt'].includes(way)) assert.ok(gap < .03, `${id}: ${gap} from the lips`)
+      // The ring is held a little way in front of the mouth.
+      else assert.ok(eating && way === 'soap' ? gap > .06 && gap < .2 : gap > .15, `${id}: ${gap}`)
     }
   }
 })
@@ -478,7 +494,7 @@ test('bottles and glasses that can be seen through show what is left', () => {
     foodModel(id).group.traverse(o => { found ||= o.isMesh && o.onBeforeRender !== T.Object3D.prototype.onBeforeRender })
     return found
   })
-  assert.equal(clear.length, 24 + dishIds.filter(id => food(id).way === 'drink').length)
+  assert.equal(clear.length, 26 + dishIds.filter(id => food(id).way === 'drink').length)
   for (const id of clear) {
     const { portions } = food(id), model = foodModel(id)
     let before = Infinity

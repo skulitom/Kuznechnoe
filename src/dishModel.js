@@ -66,6 +66,10 @@ const soup = (color, bits, spot) => ({ pot: [color, bits], level: share => .0125
 const dishes = {
   'home-borsch': { ...soup(0x8f1b2c, (share, y, r) => strewn(26, r, (x, z, i) => stick(x, y + .0008, z, .015, .0022, .0026, [0x6d1122, 0xa82f35, 0xd9793a, 0xe2d3a0][i % 4], i * 1.7)), [.014, -.012]), piece: onSpoon(0x9a2233, [oval(.002, -.067, .008, .0055, .0022, .005, cream, [1.15, 0, 0], .3)]) },
   'home-shchi': { ...soup(0xc8a94e, (share, y, r) => strewn(30, r, (x, z, i) => stick(x, y + .0008, z, i % 3 ? .018 : .008, .0018, i % 3 ? .0042 : .004, [0xe07b2c, 0xdfe0a4, 0xc9d38a][i % 3], i * 2.1)), [-.016, .012]), piece: onSpoon(0xcfb45e, [stick(.001, -.066, .008, .011, .0018, .004, 0xdfe0a4, .4)]) },
+  // Pike perch, potato and carrot in a clear broth.
+  uha: { level: share => .0125 + .0135 * share, piece: onSpoon(0xd9b45c, [ball(.002, -.066, .008, .0046, 0xf6ead0)]),
+    fill: (share, y, r) => [smooth(y, r, 0xd2a94e, .0004), ...strewn(17, r * .84, (x, z, i) => i % 3 === 0 ? oval(x, y, z, .0125, .0045, .0085, speckle(0xfaf3e4, 0xe0cdaa, .3), [0, i, 0], .4) : i % 3 === 1 ? block(.0115, .006, .0105, 0xf2d98a, { soft: .0016, fine: .006 }).rotateY(i).translate(x, y - .001, z) : solid([[-.0008, 0], [-.0008, .0062], [.0012, .006], [.0014, 0]], 0xe8842c, 12).translate(x, y, z)),
+      ...strewn(22, r * .8, (x, z, i) => stick(x + .003, y + .0012, z, .0052, .0007, .0013, dill, i * 1.7)), ...strewn(13, r * .86, (x, z, i) => solid([[0, .0016 + .0012 * (i % 2)], [.0004, 0]], 0xeccb6a, 12).translate(x * .97, y + .0004, z + .003))] },
   'home-noodles': { bowl: true, level: share => .016 + .024 * share, piece: onFork((x, y, z) => merge([0, 1, 2, 3].map(i => curl(x, y + .003 * i, z, .0085 - .001 * i, i * 1.4)))),
     fill: (share, y, r) => [smooth(y - .002, r, 0xc98f36, .0004), ...strewn(Math.ceil(26 * share), r * .74, (x, z, i) => curl(x, y + .0012 * (i % 3), z, .011 + .003 * sin(i), i * 1.3)), ...strewn(10, r * .8, (x, z, i) => stick(x, y + .002, z, .004, .0012, .003, i % 2 ? 0xd9632c : dill, i))] },
   'home-pelmeni': { bowl: true, level: share => .016 + .016 * share, piece: onFork((x, y, z) => pelmen(x, y, z, .3, 1.02)),
@@ -181,6 +185,10 @@ const contents = {
   ogurtsy: { color: 0x7d8440, bits: (y, r) => [...strewn(7, r * .7, (x, z, i) => part(new T.CapsuleGeometry(.0105, .03, 4, 12).translate(x, y - .011 + .003 * sin(i * 3), z), speckle(i % 2 ? 0x66762b : 0x748336, 0x9aa352, .3))), ...sprig(9, r * .7, y + .003)], bite: onFork((x, y, z) => part(new T.CylinderGeometry(.0115, .0115, .011, 14).rotateX(PI / 2).translate(x, y, z), (a, b) => hypot(a - x, b - y) > .0095 ? 0x66762b : 0xb7bc78)) },
   vetchina: { color: 0xe7a79a, bits: (y, r) => [smooth(y, r * .9, speckle(0xdf8f88, 0xf3cfc2, .35), .003)], bite: onFork((x, y, z) => block(.02, .016, .007, speckle(0xdf8f88, 0xf3cfc2, .35), { soft: .002, fine: .005 }).translate(x, y, z)) },
   ikra: { color: 0xd23a12, bits: (y, r) => strewn(130, r * .93, (x, z, i) => ball(x, y + .0009 * (i % 3), z, .0031, i % 3 ? 0xe4471a : 0xf0662c, .16)), bite: onSpoon(0xd8401a, strewn(9, .011, (x, z, i) => ball(x, -.0675 - z * .4, .006 + z, .003, i % 2 ? 0xe4471a : 0xf0662c, .16))), shiny: true },
+  gorchitsa: { color: 0xc99a1c, bits: () => [], bite: onSpoon(0xd0a01f) },
+  hren: { color: speckle(0xefe8d2, 0xd8cda8, .35), bits: () => [], bite: onSpoon(0xf1ead6) },
+  'dip-salsa': { color: 0xb8301a, bits: (y, r) => strewn(26, r * .88, (x, z, i) => block(.006, .003, .005, [0xd8452a, 0x5f9a3a, 0xe9b23c, 0xc23222][i % 4], { soft: .001, fine: .005 }).rotateY(i).translate(x, y + .0006, z)), bite: onSpoon(0xc23a20, [ball(.003, -.067, .009, .003, 0x5f9a3a)]) },
+  'dip-ranch': { color: 0xf0c25a, bits: (y, r) => strewn(18, r * .85, (x, z, i) => oval(x, y + .0004, z, .0014, .0006, .0014, i % 2 ? 0x6b8f3a : 0xb8442a, undefined, .3)), bite: onSpoon(0xf2c866) },
   honey: { color: 0xe39a26, bits: () => [], bite: onSpoon(0xe8a32e), shiny: true },
   jam: { color: 0x7e1a26, bits: (y, r) => strewn(34, r * .9, (x, z, i) => ball(x, y + .001 * (i % 2), z, .0044, i % 3 ? 0x9c2230 : 0xb52e3a, .22)), bite: onSpoon(0x8e1f2b, [ball(.003, -.067, .009, .004, 0xb52e3a), ball(-.004, -.069, .004, .004, 0x9c2230)]), shiny: true },
 }
