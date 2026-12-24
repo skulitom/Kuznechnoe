@@ -104,12 +104,16 @@ export function timberMesh({ positions, normals, colours, uv, indices }, assets)
 
 // Low branches at eye level matter here, particularly at the sides of
 // the trail. Build the nearest trunks, knots, stubs and exposed roots in 3D.
+// The modelled pines, as [x, z, foot, radius], for whoever wants to tie something to one.
+export const pineStems = []
+
 export function woodland(scene, H, assets, plants, rand, ground = H) {
   const { wood: limb, buffers } = timber()
   const { sin, cos } = Math
   const up = new T.Vector3(0, 1, 0)
   function tree(x, z, h, r, pine = false, needles = false, trunk) {
     const base = ground(x, z)
+    if (pine) pineStems.push([x, z, base, r])
     let center = new T.Vector3(x, base - 0.183, z)
     trunk?.push(center)
     const shade = 0x696255

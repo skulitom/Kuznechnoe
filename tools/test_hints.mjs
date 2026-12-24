@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { places } from '../src/places.js'
 import { controlSheet } from '../src/controls.js'
+import { plugged } from '../src/gamepad.js'
 
 const store = new Map([['kuznechnoe.hints.v1', '{"walk":1,"fuse":1}']])
 Object.defineProperty(globalThis, 'localStorage', {
@@ -24,10 +25,21 @@ test('phones never hear about keys', () => {
     assert(!controlSheet({ icon, touch: true, mode }).includes('<kbd>'))
     assert(controlSheet({ icon, touch: false, mode }).includes('<kbd>'))
   }
+  const plain = controlSheet({ icon, touch: true, mode: 'walk' })
+  assert.doesNotMatch(plain, /Shift|Ctrl|\bEsc\b|\b[A-Z] и [A-Z]\b/)
+  // The button beside Jump is explained where the stick and Jump are.
+  assert(controlSheet({ icon, touch: true, mode: 'walk' }).includes('Присесть'))
   // Place notes are shared by phones and computers. The prompt on the spot names the key.
   for (const place of places)
     for (const note of [place.about, place.aboutRu])
       assert(!/(press|\u043d\u0430\u0436\u043c\u0438\u0442\u0435) [A-Z\u0415]\b|left.click|\u041b\u041a\u041c/i.test(note || ''), place.id)
+})
+
+test('a gamepad is explained to whoever has one plugged in', () => {
+  const icon = () => '', sheet = pad => controlSheet({ icon, touch: false, mode: 'walk', pad })
+  assert(sheet(true).includes('<kbd>LB</kbd>') && sheet(true).includes('<kbd>X</kbd>') && !sheet(false).includes('<kbd>LB</kbd>'))
+  const usual = { connected: true, mapping: 'standard' }
+  assert(plugged(() => [null, usual]) && !plugged(() => [null, { ...usual, mapping: '' }]) && !plugged(() => []))
 })
 
 test('place notes tell about the town, not about how the model was made', () => {

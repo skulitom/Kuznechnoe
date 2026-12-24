@@ -37,14 +37,18 @@ export function shapeOf(kind) {
 // the ground until it is some 7 m high. With others on every side a spruce loses its lowest
 // boughs and a birch stays slim. `base` has x, foot, z and height of each tree and `species` its
 // kind and variation, as the shaders read them. A top on a trunk of its own keeps its shape.
-export function grownAmongOthers(base, species) {
+// `spared` are trees of the wood that this device does not draw. They count as well, because
+// friends on other devices climb the same trees.
+export function grownAmongOthers(base, species, spared = []) {
   const n = 560, count = new Uint8Array(n * n), cell = v => Math.floor((v + 2800) / 10)
   const own = i => species[i] < 7.5 && species[i + 3] < 1.5
   const at = (i, j) => i < 0 || j < 0 || i >= n || j >= n ? 0 : count[j * n + i]
-  for (let i = 0; i < base.length; i += 4) {
-    const u = cell(base[i]), v = cell(base[i + 2])
-    if (species[i] < 7.5 && base[i + 3] > 6 && u >= 0 && v >= 0 && u < n && v < n) count[v * n + u]++
+  const stands = (x, z, height) => {
+    const u = cell(x), v = cell(z)
+    if (height > 6 && u >= 0 && v >= 0 && u < n && v < n) count[v * n + u]++
   }
+  for (let i = 0; i < base.length; i += 4) if (species[i] < 7.5) stands(base[i], base[i + 2], base[i + 3])
+  for (let i = 0; i < spared.length; i += 4) stands(spared[i], spared[i + 2], spared[i + 3])
   for (let i = 0; i < base.length; i += 4) {
     const kind = species[i], height = base[i + 3]
     if (kind % 1 || !own(i)) continue

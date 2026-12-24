@@ -1,4 +1,4 @@
-import { Footprints, Box, Map as MapIcon, Sparkles, Hand, ChevronDown } from 'lucide'
+import { Footprints, Box, Map as MapIcon, Sparkles, Hand, ChevronDown, Gamepad2 } from 'lucide'
 import { tr } from './language.js'
 
 // One glance per row. Doors, tills and seats have a prompt of their own, and
@@ -7,7 +7,7 @@ const keys = (list) => list.split(' ').map((k) => `<kbd>${k}</kbd>`).join('')
 const rows = (list) =>
   `<dl>${list.map(([how, what]) => `<div><dt>${how}</dt><dd>${what}</dd></div>`).join('')}</dl>`
 
-export function controlSheet({ icon, touch, mode }) {
+export function controlSheet({ icon, touch, mode, pad = false }) {
   const click = tr('ЛКМ', 'Click'), wheel = tr('Колесо', 'Wheel'), space = tr('Пробел', 'Space')
   const walk = touch
     ? [
@@ -17,12 +17,14 @@ export function controlSheet({ icon, touch, mode }) {
         [tr('Коснуться', 'Tap'), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
         [tr('Бросить', 'Throw'), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],
         [tr('Два пальца', 'Pinch'), tr('приблизить', 'zoom')],
-        [tr('Прыжок', 'Jump'), tr('и вперёд, чтобы забраться', 'and move forward to climb')],
+        [tr('Прыжок', 'Jump'), tr('и вперёд, чтобы забраться или уцепиться за скалу', 'and move forward to climb up or take hold of rock')],
+        [tr('Присесть', 'Crouch'), tr('держите или коснитесь; в воде нырнуть, со скалы слезть', 'hold it or tap it; dives in water, lets go of rock')],
+        [tr('Облачко', 'Speech bubble'), tr('сказать что-нибудь друзьям', 'say something to friends')],
       ]
     : [
         [keys('W A S D'), tr('идти', 'walk')],
         [keys('Shift'), tr('бежать, плыть быстрее', 'run, swim faster')],
-        [keys(space), tr('прыгнуть, забраться', 'jump, climb')],
+        [keys(space), tr('прыгнуть, забраться, уцепиться за скалу', 'jump, climb, take hold of rock')],
         [keys('C'), tr('присесть, в воде нырнуть', 'crouch, dive in water')],
         [keys('E'), tr('открыть, взять, купить, сесть, погладить', 'open, take, buy, sit, pet')],
         [keys(click), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
@@ -34,9 +36,11 @@ export function controlSheet({ icon, touch, mode }) {
         [keys('M'), tr('карта и обратно', 'map and back')],
         [keys('F'), tr('фонарик', 'flashlight')],
         [keys('V'), tr('помахать', 'wave')],
+        [keys('T'), tr('крикнуть друзьям, потом цифра', 'call out to friends, then a digit')],
+        [keys('Enter'), tr('сказать друзьям своими словами', 'say something in your own words')],
         [keys('N'), tr('звук', 'sound')],
         [keys('G'), tr('полный экран', 'fullscreen')],
-        [keys('H'), tr('скрыть интерфейс', 'hide the interface')],
+        [keys('H'), tr('скрыть интерфейс и вернуть его', 'hide the interface and bring it back')],
         [keys('Esc'), tr('курсор', 'free the cursor')],
       ]
   const view = touch
@@ -66,6 +70,24 @@ export function controlSheet({ icon, touch, mode }) {
         [keys('T'), tr('своё видео у телевизора', 'your own video at the TV')],
         [keys('J') + keys('L'), tr('повернуть камеру', 'turn the camera')],
       ]
+  // Only for somebody who has one plugged in.
+  const padded = pad
+    ? [
+        [tr('Левый стик', 'Left stick'), tr('идти, нажать — бежать', 'walk, press it to run')],
+        [tr('Правый стик', 'Right stick'), tr('осмотреться, нажать — бинокль', 'look around, press it for the binoculars')],
+        [keys('A'), tr('прыгнуть, забраться, уцепиться за скалу', 'jump, climb, take hold of rock')],
+        [keys('B'), tr('присесть, отпустить скалу, в воде нырнуть', 'crouch, let go of rock, dive in water')],
+        [keys('X'), tr('то, что в подсказке', 'what the prompt says')],
+        [keys('Y'), tr('телефон', 'phone')],
+        [keys('RT'), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
+        [keys('LT'), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],
+        [keys('LB RB'), tr('другой предмет или пустая рука', 'another item, or an empty hand')],
+        [keys('↑'), tr('фонарик', 'flashlight')],
+        [keys('↓'), tr('помахать', 'wave')],
+        [keys('View'), tr('карта и обратно', 'map and back')],
+        [keys('Menu'), tr('меню', 'menu')],
+      ]
+    : []
   const ideas = [
     tr('Зайдите в озеро, чтобы поплыть. Зимой по льду можно ходить, но он скользкий.', 'Walk into a lake to swim. In winter you can cross the ice, but it is slippery.'),
     tr('Ракеты, огни, петарды и хлопушки бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers, firecrackers and party poppers are free upstairs at Solnishko.'),
@@ -75,21 +97,30 @@ export function controlSheet({ icon, touch, mode }) {
     tr('Всё, что в руке, можно бросить другу: он поднимет.', 'Whatever is in your hand can be thrown to a friend, who can pick it up.'),
     tr('На пляже Окунёвки есть турник: повисните и подтягивайтесь. Сделайте шаг, чтобы отпустить.', 'There are pull-up bars on Okunovka beach. Hang on and pull yourself up, then take a step to let go.'),
     tr('Зимой посмотрите на снег у ног и слепите снежок.', 'In winter, look at the snow by your feet to make a snowball.'),
-    tr('Ледянку можно купить в «Вулкане» или найти зимой на горке. Нажмите, чтобы сесть, и ещё раз, чтобы оттолкнуться: A и D — поворачивать, S — тормозить. Подойдите сзади к другу, чтобы прицепиться паровозиком или разогнать его. А где-то на окраине прячутся настоящие санки.', 'Vulkan sells a snow slider, and in winter some lie on the hills. Click to sit down and click again to push off: A and D steer, S brakes. Walk up behind a friend to hold on in a train or to give them a push. And somewhere on the edge of town a real sled is waiting to be found.'),
+    tr('Ледянку можно купить в «Вулкане» или найти зимой на горке. Нажмите, чтобы сесть, и ещё раз, чтобы оттолкнуться: ' + (touch ? 'стик в сторону — поворачивать, назад — тормозить' : 'A и D — поворачивать, S — тормозить') + '. Подойдите сзади к другу, чтобы прицепиться паровозиком или разогнать его. А где-то на окраине прячутся настоящие санки.', 'Vulkan sells a snow slider, and in winter some lie on the hills. ' + (touch ? 'Tap to sit down and tap again to push off: steer with the stick and pull it back to brake' : 'Click to sit down and click again to push off: A and D steer, S brakes') + '. Walk up behind a friend to hold on in a train or to give them a push. And somewhere on the edge of town a real sled is waiting to be found.'),
     tr('Летом поспевают ягоды: черника по всему лесу под соснами и ёлками, земляника на опушках, малина у лесных дорожек. Осенью краснеет брусника. На лужайках одуванчики, у сараев лопух.', 'Berries ripen in summer: blueberries all over the forest under the pines and firs, strawberries at wood edges, raspberries by forest paths. Lingonberries turn red in autumn. Dandelions grow on lawns and burdock by the sheds.'),
     tr('У заборов, сараев и канав стоит крапива, она жжётся. Сорвите у тропинки лист подорожника и приложите к руке, как в детстве. Можно приложить и другу.', 'Nettles grow by the fences, sheds and ditches, and they sting. Pick a plantain leaf beside a path and lay it on your hand, as children do. You can lay one on a friend too.'),
     tr('Летом и осенью в лесу растут грибы, осенью их больше: белые, подосиновики, лисички, маслята. Пожарьте их на кухне или на палке у костра. Красный мухомор редкий и ядовитый, им можно только любоваться.', 'Mushrooms grow in the woods in summer and autumn, most of all in autumn: ceps, chanterelles, slippery jacks. Fry them in the kitchen or on a stick over a campfire. The red fly agaric is rare and poisonous, so just admire it.'),
     tr('Удочку продают в «Вулкане» и «Эвересте». На берегу озера забросьте её и следите за поплавком: чаще всего клюёт щука. Зимой ловят со льда, лунки уже есть: у пляжа Окунёвки, на пруду у Зелёной улицы и ниже дороги к церкви. Рыбу можно отпустить или поджарить на костре.', 'Vulkan and Everest sell a fishing rod. Cast from the shore of a lake and watch the float: pike are the most common catch. In winter fish through the holes in the ice: off Okunovka beach, on the pond by Zelyonaya Street and below the road to the church. Let the fish go, or roast it over a campfire.'),
     tr('В лесу лежат упавшие деревья, валуны и пни: через них можно перешагнуть, залезть на них или присесть отдохнуть. Кое-где дерево упало через ручей, и по нему можно перейти.', 'Fallen trees, boulders and stumps lie in the forest: step over them, climb on top or sit down for a rest. Here and there a tree has fallen across a brook, and you can cross on it.'),
+    tr('По скалам, валунам и стенкам карьера можно лазать: идите прямо на них и прыгните. Кольцо у прицела — сила рук. На полках они отдыхают, а голая гладкая стена и дождь их быстро выматывают.', 'Cliffs, boulders and quarry walls can be climbed: walk straight at them and jump. The ring round the crosshair is the strength in your arms. Ledges give it back, while bare smooth walls and rain wear them out quickly.'),
+    tr('На любое дерево в лесу тоже можно залезть. Начните с ёлки: у неё ветки почти от земли.', 'Any tree in the forest can be climbed too. Begin with a spruce: its branches start almost at the ground.'),
+    tr('По лестнице на вышке связи можно подняться на самый верх, оттуда виден весь посёлок. Ещё одна ведёт вверх внутри старой водонапорной башни за школой.', 'A ladder leads to the top of the radio mast, where you can see the whole town. Another one climbs up inside the old water tower behind the school.'),
+    tr('Стоять можно на всём, у чего плоский верх: на штабеле плит, грузовике, ларьке. Через забор или борт вагона перемахнёте сверху. А под провода железной дороги и на подстанцию не лезьте: ток бьёт и через воздух.', 'Whatever has a level top holds you: a stack of slabs, a lorry, a stall. A fence or the side of a wagon you go over. But keep off everything under the wires of the railway and out of the substation: the current jumps through the air.'),
+    tr('В «Вулкане» продают верёвку с узлами. Встаньте с ней у края скалы: она привяжется к дереву за спиной, и по ней слезут и залезут все. ' + (touch ? 'Спускаться быстрее — стик до упора.' : 'Спускаться быстрее с Shift.'), 'Vulkan sells a knotted rope. Stand at the edge of a rock with it: it is tied to a tree behind you, and everybody can climb down and up. ' + (touch ? 'Push the stick all the way to go down faster.' : 'Hold Shift to go down faster.')),
+    tr('Друг не может залезть на последний уступ? Посмотрите на него сверху и подайте руку.', 'A friend can’t get up the last ledge? Look down at them from the top and give them a hand.'),
+    tr('С верхней страховкой не страшно сорваться. Повесьте верёвку, встаньте в шаге от неё и возьмите её в руки, а друг внизу привяжется и полезет по скале.', 'With a rope from above a fall is nothing to fear. Hang one up, stand a pace beside it and take hold of it. Then a friend ties in below and climbs the rock.'),
+    tr('На двенадцати вершинах сложены туры из камней, в каждом коробка с тетрадью. Откройте, прочитайте и распишитесь. Где они стоят, показывает телефон: «Вершины». Белые следы магнезии на скалах подсказывают, где лезть.', 'Twelve tops carry a cairn with a tin and a notebook in it. Open it, read and sign. Your phone shows where they are, under Summits. White chalk marks on the rock show where it is easiest to climb.'),
     tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
     tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
     tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),
     tr('Кнопка «Вместе» приглашает на прогулку до трёх друзей.', 'Together invites up to three friends on your walk.'),
+    tr('В настройках можно изменить скорость взгляда, поле зрения, громкость и имя, которое видят друзья. Геймпад тоже работает.', 'Settings change how fast you look around, the field of view, the volume and the name friends see. A gamepad works too.'),
   ]
   const part = (shape, title, body) => `<section><h3>${icon(shape, 18)}${title}</h3>${body}</section>`
   const overview = part(Box, tr('Вид сверху', '3D view'), rows(view)) + part(MapIcon, tr('Карта', 'Map'), rows(chart)) +
     (items.length ? part(Hand, tr('Предметы', 'Items'), rows(items)) : '')
-  const walking = part(Footprints, tr('Прогулка', 'Walk'), rows(walk))
+  const walking = part(Footprints, tr('Прогулка', 'Walk'), rows(walk)) + (pad ? part(Gamepad2, tr('Геймпад', 'Gamepad'), rows(padded)) : '')
   return `<h2>${tr('Управление', 'Controls')}</h2>
     <div class="sheet">${(mode === 'walk' ? [walking, overview] : [overview, walking]).map((half) => `<div>${half}</div>`).join('')}</div>
     <details><summary>${icon(Sparkles, 18)}${tr('Чем заняться', 'Things to try')}${icon(ChevronDown, 16)}</summary>

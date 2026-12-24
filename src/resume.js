@@ -1,9 +1,9 @@
-import { invitation, readConditionsMessage, readPosition } from './walkParty.js'
+import { invitation, readConditionsMessage, readFaces, readPosition, readTerm } from './walkParty.js'
 
 // A refresh, or a phone that dropped the tab to save memory, puts you back
 // where you were walking, together with whoever you were walking with. A new
 // visit or a link starts afresh.
-const placeKey = 'kuznechnoe.place', groupKey = 'kuznechnoe.group', townKey = 'kuznechnoe.town'
+const placeKey = 'kuznechnoe.place', groupKey = 'kuznechnoe.group', townKey = 'kuznechnoe.town', goalKey = 'kuznechnoe.goal'
 
 function keep(key, value, browser) {
   try {
@@ -27,6 +27,13 @@ export function lastPlace(browser = window) {
   return place && ['x', 'z', 'yaw', 'pitch', 'fov'].every(k => Number.isFinite(place[k])) ? place : null
 }
 
+// Where they are being shown the way to.
+export const keepGoal = (goal, browser = window) => keep(goalKey, goal, browser)
+export function lastGoal(browser = window) {
+  const goal = returned(browser) && read(goalKey, browser)
+  return goal && Number.isFinite(goal.x) && Number.isFinite(goal.z) && [goal.name].flat().every(name => typeof name === 'string') ? goal : null
+}
+
 // What lies about, which doors stand open and which fires burn.
 export const keepTown = (town, browser = window) => keep(townKey, town, browser)
 export const lastTown = (browser = window) => (returned(browser) && read(townKey, browser)) || {}
@@ -39,7 +46,7 @@ export function lastGroup(browser = window, back = returned(browser)) {
   const group = read(groupKey, browser)
   keepGroup(null, browser)
   if (!back || !group) return null
-  const { code, host, slot, me, at, sky } = group
+  const { code, host, slot, me, faces, term, at, sky } = group
   if (typeof code !== 'string' || !invitation(code) || typeof host !== 'boolean' || !Number.isInteger(slot) || !/^[a-f0-9]{32}$/.test(me)) return null
-  return { code, host, slot, me, at: readPosition(JSON.stringify(at)), sky: readConditionsMessage(JSON.stringify(sky) ?? '', true) }
+  return { code, host, slot, me, ...(readFaces(faces) && { faces }), ...(readTerm(term) && { term }), at: readPosition(JSON.stringify(at)), sky: readConditionsMessage(JSON.stringify(sky) ?? '', true) }
 }

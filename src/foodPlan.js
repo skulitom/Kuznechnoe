@@ -3,6 +3,7 @@ import { range } from './marketRange.js'
 import { mushrooms, poisonous } from './mushroomPlan.js'
 import { parts } from './partPlan.js'
 import { fish, rodId, rodPrice } from './fishPlan.js'
+import { ropeId, ropePrice } from './ropePlan.js'
 import { discId, discPrice, sledId } from './sledPlan.js'
 import { popperId } from './popperPlan.js'
 
@@ -348,15 +349,16 @@ for (const [id, [names, english]] of Object.entries(parts)) {
   const [name, accusative = name] = names.split('/')
   foods.set(id, { id, name: [capital(name), capital(english)], ask: [accusative, english], way: 'look', portions: 1, price: 0 })
 }
-// A party popper has one string to pull. Friends are sent the place in this list, so
-// it stands at the very end.
+// Friends send each other the places in this list, so new things go to its end.
+// A party popper has one string to pull.
 foods.set(popperId, { id: popperId, name: ['Хлопушка', 'Party popper'], ask: ['хлопушку', 'party popper'], way: 'pop', portions: 1, price: 0 })
 {
   const [russian, english] = remainders.tube, [name, accusative] = russian.split('/')
   foods.set('rest-' + popperId, { id: 'rest-' + popperId, of: popperId, kind: 'tube', name: [capital(name), capital(english)], ask: [accusative, english], way: 'rest', portions: 1, price: 0 })
 }
+foods.set(ropeId, { id: ropeId, name: ['Верёвка с узлами', 'Knotted rope'], ask: ['верёвку с узлами', 'knotted rope'], way: 'tie', portions: 1, price: ropePrice })
 export const keeps = id => id === 'thermos' ? 1 : 0
-export const single = id => id === 'thermos' || id === 'whistle' || id === rodId || id === sledId || id === discId
+export const single = id => id === 'thermos' || id === 'whistle' || id === rodId || id === sledId || id === discId || id === ropeId
 export const isRest = id => !!id && id.startsWith('rest-')
 export const remainder = id => foods.has('rest-' + id) ? 'rest-' + id : null
 // A bottle stays in the hand as it is. A wrapper is crumpled first.

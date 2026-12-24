@@ -23,6 +23,7 @@ import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
+import { climbLevel, climbSound, climbTakes } from './climbAudio.js'
 import { cryHeard, cryKinds, crySound, cryTakes } from './catVoice.js'
 import { yardHeard, yardSound, yardTakes } from './yardVoice.js'
 import { cricketHeard, cricketSound } from './cricketSound.js'
@@ -678,6 +679,21 @@ export function walkAmbience(data, state, notify) {
   }
   // Picking, eating, and burs that fly and cling. A whistle carries far, and
   // the air and the trees dull it on the way.
+  // Hands and boots on rock, the walker's own or a friend's.
+  let lastTake = -1
+  function climb(kind, { x, z }, loud = 1) {
+    if (!active || state.mode !== 'walk') return
+    const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), level = loud * climbLevel(kind, distance)
+    if (level < .0015) return
+    const takes = climbTakes(kind)
+    let take = Math.floor(Math.random() * takes)
+    if (take === lastTake && takes > 1) take = (take + 1) % takes
+    lastTake = take
+    stage.play(stage.sound('climb' + kind + take, () => climbSound(context, kind, take)), {
+      level, rate: .92 + .16 * Math.random(),
+      pan: distance < .2 ? 0 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1, distance),
+    })
+  }
   function forage(kind, { x, z }, loud = 1) {
     if (!active || state.mode !== 'walk') return
     const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), level = (.4 + .6 * loud) * forageLevel(kind, distance)
@@ -1171,9 +1187,14 @@ export function walkAmbience(data, state, notify) {
     waters = waterWatch()
     farther ??= callWatch(data, Math.random, kind => flocks?.heard(kind) ?? [])
     update()
-    master.gain.setTargetAtTime(1, context.currentTime, 0.16)
+    master.gain.setTargetAtTime(volume, context.currentTime, 0.16)
   }
 
+  let volume = 1
+  function loudness(value) {
+    volume = value
+    if (active) master.gain.setTargetAtTime(volume, context.currentTime, 0.05)
+  }
   function toggle() {
     muted = interacted && !muted
     interacted = true
@@ -1213,6 +1234,7 @@ export function walkAmbience(data, state, notify) {
   }
   return {
     update,
+    loudness,
     footfall,
     snowEffect,
     rattle,
@@ -1220,6 +1242,7 @@ export function walkAmbience(data, state, notify) {
     firework,
     cracker,
     forage,
+    climb,
     water,
     // The birds in sight, and those that have just flown up.
     birds(at) {

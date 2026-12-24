@@ -12,8 +12,10 @@ export const talk = 2
 
 // Stands in for PeerJS's own server connection. `cloud` is that connection.
 // `deliver` hands PeerJS a message as if its server had sent it, `lost` says
-// that no way is left, and `found` that there is one again.
-export function meeting({ cloud, host, secret, deliver, lost, found, line, Socket, urls, speed = 1 }) {
+// that no way is left, and `found` that there is one again. `sure` is a host
+// who has asked in vain for whoever has their place, and `taken` tells one who
+// has lost it.
+export function meeting({ cloud, host, secret, deliver, lost, found, taken, sure, line, Socket, urls, speed = 1 }) {
   let run = null
   // Kept when every way was lost for a moment and tried again.
   const seen = new Set(), sent = new Map(), heard = new Set(), described = new Set(), early = new Map()
@@ -83,13 +85,20 @@ export function meeting({ cloud, host, secret, deliver, lost, found, line, Socke
     })
     cloud.on('message', message => {
       if (!active()) return
-      if (message.type === 'OPEN') return up(me.cloud)
+      if (message.type === 'OPEN') {
+        sure = false
+        return up(me.cloud)
+      }
       if (message.type === 'EXPIRE') {
         me.missed.add(message.src)
         return missing(message.src)
       }
       if (['ID-TAKEN', 'ERROR', 'INVALID-KEY'].includes(message.type)) {
-        if (message.type === 'ID-TAKEN' && !me.announced) return deliver(message)
+        if (message.type === 'ID-TAKEN' && !(sure && [...me.servers.values()].some(w => !w.down))) {
+          if (!me.announced) return deliver(message)
+          taken?.()
+          if (!active()) return
+        }
         cloud.close()
         return refused()
       }

@@ -43,6 +43,7 @@ export function houseOfCulture(site) {
   ]) {
     box(u, y, w, L + 0.16, 0.24, D + 0.16, cap)
     box(u, y + 0.13, w, L + 0.24, 0.045, D + 0.24, 0x857e77)
+    site.roof?.face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => local(u + i * L / 2, y + 0.153, w + j * D / 2)))
     for (const side of [-1, 1]) box(u + side * L * 0.5, y + 0.17, w, 0.15, 0.29, D + 0.17, 0xa3a19d)
   }
   // Divide the photograph at the jambs so glass is recessed behind the brick,
@@ -148,7 +149,7 @@ function stationForecourt(batch, scene, assets, season) {
 
 // The platform elevation is almost level here. The four corners come from
 // the station footprint, with the long axis running parallel to the rails.
-export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, season, plants, petals, surface }) {
+export function stationBuilding({ roof: walkable, frame, scene, H, assets, rod, cable, apron, season, plants, petals, surface }) {
   const { local, box } = frame(depot.x, H(depot.x, depot.z), depot.z, depot.angle)
   const photo = panels(scene, assets.station)
   const tiled = panels(scene, assets.station)
@@ -308,6 +309,7 @@ export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, se
       rod(local(u, 1.69, 4.28 * side), local(u, 1.69, 5.28 * side), 0.034, 0x495742)
       rod(local(u, 1.69, 5.28 * side), local(u, 1.28, 6.19 * side), 0.034, 0x495742)
     }
+    walkable?.face([local(-5.92, 6.89, 0), local(5.92, 6.89, 0), local(5.92, 4.72, 4.58 * side), local(-5.92, 4.72, 4.58 * side)])
     // The tiled roof projects beyond the gable. Tile courses are sourced
     // only from the unobstructed middle part of the photograph.
     for (let i = 0; i < 3; i++)

@@ -9,6 +9,8 @@ import { fishIds, isFish, rodId } from './fishPlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { Disc } from './discIcon.js'
 import { Sled } from './sledIcon.js'
+import { Rope } from './ropeIcon.js'
+import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
 import { Plantain } from './plantainIcon.js'
 import { Petard } from './petardIcon.js'
@@ -49,7 +51,7 @@ const shelves = [
   [Wheat, '#e3c27a', 'gerkules grechka ris manka makfa perya shebek muka'], [Soup, '#f0b264', 'doshirak kurochka rollton bigbon home-noodles home-borsch home-shchi home-oats home-semolina'],
   [CookingPot, '#e9dcc0', 'russkie sibirskie vareniki home-pelmeni home-vareniki home-buckwheat home-rice home-pasta home-peppers'], [Flame, '#f0a860', 'fire-bread fire-sausage fire-potato'], [EggFried, '#f3c65a', 'home-pancakes home-potatoes'],
   [Mushroom, '#d99a5b', goodMushrooms.join(' ') + ' home-mushrooms fire-mushroom'], [Mushroom, '#ff5f4a', 'muhomor'],
-  [FishingRod, '#d9a860', rodId], [Sled, '#ef6a56', sledId], [Disc, '#ff5a6b', discId], [Fish, '#a9c48a', fishIds.join(' ')], [Fish, '#e0a05a', 'fire-fish fire-chunks'],
+  [FishingRod, '#d9a860', rodId], [Sled, '#ef6a56', sledId], [Disc, '#ff5a6b', discId], [Rope, '#f0785a', ropeId], [Fish, '#a9c48a', fishIds.join(' ')], [Fish, '#e0a05a', 'fire-fish fire-chunks'],
   [Candy, '#f08bb8', 'rafinad honey'], [Coffee, '#8fb6a0', 'thermos flask-tea'], [Megaphone, '#d5dadd', 'whistle'], [CircuitBoard, '#7fc08a', partIds.join(' ')], [Volleyball, '#f0705f', 'myach'],
   [PartyPopper, '#ff7d6b', popperId], [NotebookText, '#8fc49a', 'tetrad'], [Send, '#e8eef2', 'samolyotik'], [Disc3, '#ff9d4a', 'tarelka'], [Bell, '#ef5b4c', 'nevalyashka'], [Tornado, '#f0c23a', 'yula'], [CircleDashed, '#a9d8f5', 'puzyri'], [Droplets, '#5fc3ea', 'pistolet'],
   [Lollipop, '#f0729c', 'ledenets'], [Croissant, '#c98d4e', 'kalitka'], [Soup, '#e8b04a', 'uha'], [CakeSlice, '#8b7fd6', 'chernichnik'], [CakeSlice, '#f3e3c0', 'slivochnaya'], [CupSoda, '#d8344f', 'mors'], [Coffee, '#c79a3a', 'travyanoy'],
@@ -124,6 +126,7 @@ const tastes = {
   'home-mushrooms': ['С лучком и сметаной! Сами собирали', 'With onion and sour cream! You picked them yourself'],
   ledyanka: ['На горке нажмите, чтобы сесть, и ещё раз, чтобы поехать. Сядьте за другом, и получится паровозик', 'Press at the top of a hill to sit down, and again to go. Sit down behind a friend to make a train'],
   sanki: ['На горке нажмите, чтобы сесть, и ещё раз, чтобы поехать. Друг может сесть сзади', 'Press at the top of a hill to sit down, and again to go. A friend can sit behind'],
+  verevka: ['Встаньте у края обрыва рядом с деревом, посмотрите вниз и привяжите. Снять её можно у дерева', 'Stand at the edge of a cliff with a tree close by, look over and tie it on. Take it back at the tree'],
   udochka: ['Встаньте на берегу, держите кнопку и отпустите. Когда поплавок уйдёт под воду, нажмите и держите', 'Stand on a shore, hold the button and let go. When the float goes under, press and hold'],
   'fire-fish': ['Подержите над огнём, пока кожа не подрумянится', 'Hold it over the fire until the skin browns'],
   'fire-chunks': ['Подержите над огнём, пока не подрумянятся', 'Hold them over the fire until they brown'],
@@ -135,6 +138,8 @@ const tastes = {
   goroshek: ['Вкусный и сам по себе, и в оливье', 'Good by itself, and in Olivier salad'],
   pepper: ['Хрустит! А можно начинить рисом на кухне', 'Crunchy! Or stuff it with rice in the kitchen'],
 }
+// The name of anything one can pick, buy or cook.
+export const titleOf = id => tr(...(kinds[id]?.[1] ?? food(id).name))
 export function foodItem(id, bag) {
   const { name, way, portions: all } = food(id), rest = left(id, bag.portions(id)) - keeps(id), portions = all - keeps(id), amount = bag.amount(id)
   const [shape, colour] = pictures.get(id) ?? (way === 'drink' ? [CupSoda, '#ffb04d'] : [Cookie, '#e8bd72'])

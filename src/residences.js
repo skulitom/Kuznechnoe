@@ -311,6 +311,7 @@ export function residences({
         continue
       if (
         east.decorate({
+          tops,
           apron,
           concrete,
           id,
@@ -708,6 +709,7 @@ export function residences({
     contacts,
   })
   upperHouses({
+    tops,
     scene,
     data,
     surface,

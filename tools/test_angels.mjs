@@ -258,6 +258,19 @@ test('the mark lies on the snow, only in winter, and never runs out of room', ()
   assert.ok(!mesh.visible)
 })
 
+test('when the host leaves, the angels of the walk stay with whoever leads now', () => {
+  let away = true
+  const t = lying({ guest: () => away })
+  t.play.restore(['30 30 1 20 20 4'])
+  for (const text of ['1 2 0 20 20 4', '9 -8 2 10 12 1']) t.play.receive(text)
+  const seen = t.play.list.map(writeAngel)
+  t.play.adopt()
+  away = false
+  t.play.step(.05)
+  assert.deepEqual(t.play.list.map(writeAngel), seen)
+  assert.deepEqual(t.play.news(), seen)
+})
+
 const connection = () => Object.assign(new EventEmitter(), { open: true, serialization: 'raw', out: [], send(text) { this.out.push(text) }, close() { this.open = false } })
 const base = { x: 155, z: 24, y: 10, yaw: 0, pitch: 0, crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
 test('the host passes angels on, and tells whoever comes late', t => {
