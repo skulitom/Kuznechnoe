@@ -27,10 +27,11 @@ test('a growing list keeps all its numbers in order, however they come and whene
   }
 })
 
-// It is no array, and list[i] would quietly give nothing. The groups of the crags are arrays.
-test('nobody reads the lists of a batch by number without asking for what is used', () => {
-  for (const name of readdirSync(new URL('../src/', import.meta.url))) if (name.endsWith('.js') && name !== 'crags.js') {
+// Such a list is no array, and list[i] would quietly give nothing. Other files may have arrays of these names.
+test('whoever lays faces into a batch reads its lists only by what is used', () => {
+  for (const name of readdirSync(new URL('../src/', import.meta.url))) if (name.endsWith('.js')) {
     const code = readFileSync(new URL('../src/' + name, import.meta.url), 'utf8')
+    if (!/\.face\(|\bBatch\b/.test(code)) continue
     assert.ok(!/\.(vertices|colours|index)(\[|\.(at|slice|splice|map|forEach|pop|concat)\()/.test(code), name)
   }
 })
