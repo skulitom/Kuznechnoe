@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { carryView } from '../src/carryHand.js'
+import { carryView, foodHand } from '../src/carryHand.js'
 import { fishPlay } from '../src/fishing.js'
 import {
   bendOf, castAt, fish, fishIds, floatPose, furthest, haul, hooked, inPieces, isFish, lasts, lineOut, longest, nearest, nextBite, nothing, openWater, pickFish, readLine, rodId, stages, wholeFish, writeLine,
@@ -357,4 +357,12 @@ test('the line runs from the rod to the float, in the own hands and in those of 
   // Without a rod in the hand nothing is left over the water.
   view.draw(null, [], time + 1, new T.Color(1, 1, 1), () => null)
   assert.ok(view.group.children.every(o => !o.visible))
+})
+
+test('the head of every fish shows ahead of the mitten', () => {
+  for (const id of Object.keys(fish)) {
+    const { item, lips } = foodHand(id).userData, seen = new T.Box3().setFromObject(item)
+    // The first finger ends 3.8 cm along the fish.
+    assert.ok(seen.max.y > .08 && Math.abs(seen.max.y - lips.y) < .012, `${id} ${seen.max.y} ${lips.y}`)
+  }
 })

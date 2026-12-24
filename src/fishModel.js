@@ -245,6 +245,9 @@ export function fishModel(id) {
   // The middle of the body is in the middle of the hand.
   const [back, belly, wide] = half.map(v => v * long)
   whole.position.x = (back - belly) / 2
+  // A small one is held further back, or the mitten would hide all of it.
+  const nose = max(.088, held * long)
+  whole.position.y = nose - held * long
   group.add(whole)
-  return { group, hold: ['fish', max(.016, (back + belly) / 2), max(.012, wide)], lips: new T.Vector3(0, held * long, 0), show() {} }
+  return { group, hold: ['fish', max(.016, (back + belly) / 2), max(.012, wide)], lips: new T.Vector3(0, nose, 0), show() {} }
 }
