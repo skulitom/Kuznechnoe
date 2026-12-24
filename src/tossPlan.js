@@ -43,11 +43,12 @@ const names = {
 export const askFor = id => isFood(id) ? food(id).ask : isCan(id) ? ['баллончик', 'spray can'] : names[id] ?? names.rockets
 
 const trim = n => Math.round(n * 100) / 100
-const maxLegs = 8, longest = 10
+// In all legs of a throw together, so that it fits in a message: eight arcs, or more slides.
+export const mostNumbers = 56
 
 // Something lying about: where it rests, and how it got there. A leg of seven
 // numbers is an arc, with a place, a velocity and a time. One of five is a
-// slide, with a place, a time and the share of its speed that is left at the
+// slide, with a place, a time and how many times as fast it is at the
 // end. A paper plane or a frisbee glides first: ten numbers, an arc and then the
 // pull it feels in each direction. Places are measured from where it comes to rest.
 export function writeThing(thing) {
@@ -68,17 +69,17 @@ export function readThing(raw) {
   const { x, y, z, k, n = 1, r, t: toast, a = 0, s, w, b, by, to, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
   if (!isThing(k) || !inside(x, bounds.west, bounds.east) || !inside(z, bounds.north, bounds.south) || !inside(y, -50, 300) || !inside(a, -7, 7) ||
       !Number.isInteger(n) || !inside(n, 1, 3) || !Number.isSafeInteger(s) || s < 0 || (by !== undefined && !inside(by, 0, 9)) || (to !== undefined && ![0, 1, 2, 3].includes(to)) || (b !== undefined && !(Number.isInteger(b) && inside(b, 0, 400))) ||
-      !Array.isArray(legs) || legs.length > maxLegs || (toast !== undefined && !(isSkewer(k) && inside(toast, 0, 1)))) return
+      !Array.isArray(legs) || legs.flat().length > mostNumbers || (toast !== undefined && !(isSkewer(k) && inside(toast, 0, 1)))) return
   const rest = most(k), whole = k !== 'sparklers'
   if (rest ? !inside(r, isFood(k) ? 1 : 0, rest) || (whole && !Number.isInteger(r)) : r !== undefined) return
   let time = 0
   for (const leg of legs) {
-    if (!Array.isArray(leg) || ![5, 7, 10].includes(leg.length) || !leg.every(v => inside(v, -60, 60))) return
+    if (!Array.isArray(leg) || ![5, 7, 10].includes(leg.length) || !leg.every(v => inside(v, -160, 160))) return
     const t = spanOf(leg)
-    if (t < 0 || (leg.length === 5 && !inside(leg[4], -1, 1))) return
+    if (t < 0 || (leg.length === 5 && leg[4] < -1)) return
     time += t
   }
-  if (time > longest) return
+  if (time > 24) return
   return { x, y, z, k, n, ...(r !== undefined && { r }), ...(toast && { t: toast }), a, s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }), ...(to !== undefined && { to }), ...(legs.length && { legs }), time,
     // The moment it first touches something.
     touch: legs.length > 1 && legs[0].length !== 5 ? legs[0][6] : time }
@@ -87,12 +88,15 @@ export function readThing(raw) {
 // Where it is some time after leaving the hand, and how far it still has to
 // turn before it lies still.
 const spanOf = leg => leg.length === 5 ? leg[3] : leg[6]
+// The share of a slide that it has behind it after a share `f` of the time.
+export const share = (f, e) => e < 0 ? f * f : (2 * f + (e - 1) * f * f) / (1 + e)
 export function along(thing, age, out) {
   const { x, y, z, legs, time } = thing
   out.rest = 0
-  if (!legs || age >= time) return Object.assign(out, { x, y, z })
+  if (!legs || age >= time) return Object.assign(out, { x, y, z, leg: Infinity })
   let i = 0, t = age
   while (i < legs.length - 1 && t > spanOf(legs[i])) t -= spanOf(legs[i++])
+  out.leg = i
   const leg = legs[i], [a, b, c] = leg, span = spanOf(leg)
   if (leg.length !== 5) {
     const [, , , vx, vy, vz, , ax = 0, ay = -9.81, az = 0] = leg
@@ -100,8 +104,7 @@ export function along(thing, age, out) {
     out.y = y + b + vy * t + ay / 2 * t * t
     out.z = z + c + vz * t + az / 2 * t * t
   } else {
-    const next = legs[i + 1] ?? [0, 0, 0], e = leg[4], f = span ? t / span : 1
-    const g = e < 0 ? f * f : (2 * f + (e - 1) * f * f) / (1 + e)
+    const next = legs[i + 1] ?? [0, 0, 0], g = share(span ? t / span : 1, leg[4])
     out.x = x + a + (next[0] - a) * g
     out.y = y + b + (next[1] - b) * g
     out.z = z + c + (next[2] - c) * g

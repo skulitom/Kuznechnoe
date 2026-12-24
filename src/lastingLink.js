@@ -99,16 +99,21 @@ export class LastingLink extends Emitter {
     }
     if (!m.length && !this.#owes) return null
     this.#owes = 0
-    return { a: this.#got, n: this.turn, s: s ?? 0, m }
+    const again = this.#gap(now) ? 1 : undefined
+    if (again) this.missed = now
+    return { a: this.#got, n: this.turn, s: s ?? 0, m, again }
   }
+  // Every road keeps the order, so a gap means that something was lost.
+  #gap(now) { return this.#early.size && (now - (this.missed ?? 0)) * this.speed > 500 }
   get more() { return this.#waiting.length > 0 || this.#again < this.#sent.length }
-  hear({ a, s, m }) {
+  hear({ a, s, m, again }) {
     if (this.closed) return
     this.heard = Date.now()
     if (whole(a)) while (this.#sent.length && this.#sent[0].s <= a) {
       this.#sent.shift()
       this.#again = Math.max(0, this.#again - 1)
     }
+    if (again) this.resend()
     if (Array.isArray(m) && m.length && whole(s)) {
       this.#owes ||= Date.now()
       m.forEach((text, i) => {
@@ -120,6 +125,11 @@ export class LastingLink extends Emitter {
         this.emit('data', text)
         if (this.closed) return
       }
+      const now = Date.now()
+      // The next parcel says what is missing. A call of its own could be one
+      // too many for the server, which would then lose more. And the timer of a
+      // hidden page may be too late to confirm it.
+      if (this.#gap(now) || (this.#owes && (now - this.#owes) * this.speed > 1000)) this.road?.wake(this)
     }
     this.noticed()
   }
@@ -132,14 +142,26 @@ export class LastingLink extends Emitter {
     if (this.closed || this.road === road) return
     const old = this.road
     this.road = road
-    this.#again = 0
+    this.#rewind()
     old?.left?.(this)
     // Say so even if there is nothing to say.
     if (road) this.answer()
     this.noticed()
   }
-  resend() {
+  // Everything unconfirmed goes out again, but a step that a newer one has
+  // overtaken only as an empty word, which keeps the count.
+  #rewind() {
     this.#again = 0
+    const newer = new Set()
+    for (const old of [...this.#sent].reverse()) {
+      const whose = feet(old.text)
+      if (newer.has(whose)) old.text = ''
+      else if (whose) newer.add(whose)
+      else if (old.text) newer.clear()
+    }
+  }
+  resend() {
+    this.#rewind()
     this.answer()
   }
   tick(now) {

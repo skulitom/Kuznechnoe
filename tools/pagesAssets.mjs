@@ -2,7 +2,7 @@ import { copyFile, readFile, readdir, writeFile, unlink, mkdir } from 'node:fs/p
 import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { places } from '../src/places.js'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { layouts, pack, unpack } from '../src/dataPack.js'
@@ -22,13 +22,14 @@ export function packData(name, input) {
 // which parts the walls need now.
 const print = file => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16)
 export const original = (name, root = 'public') => join(root, texturePath(name, false))
+export const packedPath = (name, root = '.') => join(root, 'packed', basename(texturePath(name, true, [name])))
 export const bits = cells => Buffer.from(Array.from({ length: Math.ceil(cells.length / 8) }, (_, i) => cells.slice(8 * i, 8 * i + 8).reduce((byte, one, j) => byte | one << j, 0)))
 export function packedPictures(used, root = '.') {
   const list = join(root, 'packed/index.json')
   if (!existsSync(list)) return []
   return Object.entries(JSON.parse(readFileSync(list, 'utf8'))).filter(([name, { original: mark, kept }]) => {
     const parts = kept && Buffer.from(kept, 'base64')
-    const fresh = existsSync(join(root, 'packed', name + '.avif')) && print(original(name, join(root, 'public'))) === mark &&
+    const fresh = existsSync(packedPath(name, root)) && print(original(name, join(root, 'public'))) === mark &&
       (!kept || used?.[name] && bits(used[name].cells).every((byte, i) => !(byte & ~parts[i])))
     if (!fresh) console.warn(`${name} or the walls with it have changed. Run node tools/pack_pictures.mjs ${name} to make its download smaller again.`)
     return fresh
@@ -38,12 +39,11 @@ export { print }
 
 // Nothing can be built before these are here. The page asks for them together
 // with the script, which would otherwise have to arrive first. The land comes
-// first, then what the walls are painted from, then the statue. The trees are
-// planted much later, so they must not hold up any of these.
+// first, then what the walls are painted from. The statue and the trees are put
+// up later, so they must not hold up any of these.
 export const firstFiles = packed => [
   'geo/town.json', 'geo/far.bin', 'geo/height.packed.bin',
   ...paints.map(name => texturePath(name, true, packed)),
-  'geo/stonemason.packed.bin',
 ]
 
 // The page knows each file by its contents, since the date says nothing on GitHub Pages.
@@ -54,12 +54,19 @@ export async function markFiles(dir, first) {
     marks[folder + '/' + name] = markOf(await readFile(join(dir, folder, name)))
   }
   for (const path of first) if (!marks[path]) throw new Error('Not in the build: ' + path)
-  const scripts = (await readdir(join(dir, 'assets'))).filter(name => /^(ground|paint)Worker-.*\.js$/.test(name)).sort().map(name => 'assets/' + name)
+  const code = (await readdir(join(dir, 'assets'))).filter(name => name.endsWith('.js')).sort().map(name => 'assets/' + name)
+  const scripts = code.filter(path => /\/(ground|paint)Worker-/.test(path))
   if (scripts.length !== 2) throw new Error('The scripts of the workers have other names now')
   const page = join(dir, 'index.html'), text = await readFile(page, 'utf8'), place = '<script type="module"'
   if (text.split(place).length !== 2) throw new Error('No single place for the downloads in the page')
   const script = `<script id="downloads">window.downloads=(${downloads})(${[marks, first, scripts].map(list => JSON.stringify(list))})</script>`
-  await writeFile(page, text.replace(place, () => script + '\n    ' + place))
+  // The build only has the parts of our script fetched early. As scripts of their own, in the
+  // same order, they also run while the next ones are still on their way. What is imported on
+  // demand is only fetched: the next publication removes it while someone still walks.
+  const early = /\s*<link rel="modulepreload" crossorigin href="([^"]+)">/g
+  const parts = [...text.matchAll(early)].map(([, path]) => `${place} crossorigin src="${path}"></script>`)
+  const later = code.filter(path => !scripts.includes(path) && !text.includes(path)).map(path => `  <link rel="modulepreload" crossorigin href="./${path}">\n  `)
+  await writeFile(page, text.replace(early, '').replace(place, () => [script, ...parts, place].join('\n    ')).replace('</head>', () => later.join('') + '</head>'))
 }
 
 // Cut the needed parts out of a picture and put them side by side.
@@ -97,7 +104,7 @@ export async function pagesAssets(dir, packed) {
     await unlink(join(dir, texturePath(name, false)))
   }
   // Older browsers still get the WebP of these.
-  for (const name of packed) await copyFile(join('packed', name + '.avif'), join(dir, texturePath(name, true, [name])))
+  for (const name of packed) await copyFile(packedPath(name), join(dir, texturePath(name, true, [name])))
   // Limit concurrent full-resolution decodes on small CI runners.
   const queue = [...townTextures, ...landscapeTextures, 'ground'].filter(name => !pieces[name])
   async function encode() {

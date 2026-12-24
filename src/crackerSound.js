@@ -28,6 +28,10 @@ const recipes = {
   boom: [2.7, (t, n) => .9 * n.white * exp(-t * 62) + 1.5 * n.low * exp(-t * 9) + 1.05 * sin(2 * PI * (39 * t + 3.1 * (1 - exp(-t * 17)))) * exp(-t * 6.8) +
       .5 * n.deep * exp(-t * 2.1),
     [[.098, .34], [.176, .27], [.291, .2], [.452, .14], [.71, .09]]],
+  // A party popper: a small dry clap in a paper tube, then the paper itself.
+  popper: [.85, (t, n) => .5 * n.white * exp(-t * 170) + 1.15 * n.low * exp(-t * 48) + .55 * sin(2 * PI * (104 * t + 1.9 * (1 - exp(-t * 52)))) * exp(-t * 34) +
+      (t > .014 ? .17 * n.high * (1 - exp(-(t - .014) * 70)) * exp(-(t - .014) * 8) * (.7 + .3 * sin(2 * PI * 31 * t) * sin(2 * PI * 12.7 * t)) : 0),
+    [[.081, .1], [.143, .06]]],
   plunk: [.8, (t, n) => .8 * sin(2 * PI * (66 * t + 2.2 * (1 - exp(-t * 20)))) * exp(-t * 15) + .9 * n.deep * exp(-t * 12) + .3 * n.low * (t > .06 ? exp(-(t - .06) * 7) : 0)],
   depth: [1.7, (t, n) => 1.1 * sin(2 * PI * (36 * t + 2.6 * (1 - exp(-t * 14)))) * exp(-t * 6) + 1.2 * n.deep * exp(-t * 6) + .5 * n.low * (t > .12 ? exp(-(t - .12) * 3.4) : 0)],
 }
@@ -64,13 +68,13 @@ export function crackerNoise(kind) {
 
 // Between four walls the echoes come back at once and run together.
 const tight = [[.009, .4], [.017, .36], [.028, .31], [.041, .26], [.059, .21], [.083, .16], [.117, .11], [.163, .07]]
-for (const kind of ['pop', 'boom']) recipes[kind + 'Inside'] = [recipes[kind][0] * .7, recipes[kind][1], tight]
+for (const kind of ['pop', 'boom', 'popper']) recipes[kind + 'Inside'] = [recipes[kind][0] * .7, recipes[kind][1], tight]
 export const crackerSounds = Object.keys(recipes)
 
 // Loudness close by, and the distance at which a sound has faded away.
 const levels = {
   strike: [.2, 14], lighter: [.17, 12], toss: [.1, 10], drop: [.16, 22],
-  pop: [.5, crackerKinds.petards.reach], boom: [.72, crackerKinds.owls.reach], plunk: [.34, 90], depth: [.55, 260],
+  pop: [.5, crackerKinds.petards.reach], boom: [.72, crackerKinds.owls.reach], popper: [.32, 170], plunk: [.34, 90], depth: [.55, 260],
 }
 export function crackerLevel(kind, distance) {
   const [level, reach] = levels[kind], f = max(0, 1 - distance / reach)

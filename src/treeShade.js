@@ -34,8 +34,8 @@ export function treeShade() {
       for (let k = Math.max(0, Math.ceil(u - r)); k <= Math.min(n - 1, u + r); k++) {
         const q = ((j - v) ** 2 + (k - u) ** 2) / (r * r)
         if (q >= 1) continue
-        const dst = j * n + k
-        pixels[dst] = Math.max(pixels[dst], 255 * strength * (1 - q) ** 3)
+        const dst = j * n + k, p = 1 - q, dark = 255 * strength * p * p * p
+        if (dark > pixels[dst]) pixels[dst] = dark
       }
     }
   }

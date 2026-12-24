@@ -22,6 +22,9 @@ import { roadIndex } from '../src/roads.js'
 import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
 import { channels } from '../src/streams.js'
 import { drawn } from '../src/warmUp.js'
+import { outcropStones } from '../src/outcropStones.js'
+import { oldGroves } from '../src/oldTrees.js'
+import { buffersIn, sow, strewStones, waterline, waterside } from '../src/waterside.js'
 
 const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
 
@@ -221,7 +224,7 @@ test('tiles go over without a copy, each piece of memory once', () => {
 
 test('the page shapes the ground itself when no worker answers', async t => {
   globalThis.Worker ??= class {}
-  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [] }
+  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [], outcrops: [] }
   const plain = { carve: () => null }, small = heights.slice(0, 29 * 29)
   const own = groundTiles(small, plain, town.infill)
   const crew = act => {
@@ -293,6 +296,68 @@ test('open rock and heath are the same from the worker and from the page', async
   ]
   assert.ok(own.length > 50000 && own.length % 5 === 0 && own.every(Number.isFinite))
   assert.deepEqual([...whole], own)
+})
+
+test('what grows by the water is the same from the worker and from the page', async () => {
+  const H = sampler(heights), make = () => waterside(town.lakes, plan, H, roadIndex(town.roads)), here = make(), sent = make()
+  const buffers = buffersIn(sent), moved = structuredClone(sent, { transfer: buffers })
+  assert.equal(new Set(buffers).size, buffers.length)
+  assert.ok(buffers.length >= 16 && buffers.every(buffer => !buffer.byteLength), 'nothing is copied')
+  assert.deepEqual(moved, here)
+  const { brooks, marsh, ponds } = moved
+  for (const { position, colour, bend, index } of [marsh.stand, marsh.fringe]) {
+    const points = position.length / 3
+    assert.ok(points > 20000 && colour.length === 3 * points && bend.length === 2 * points && index.every(k => k < points))
+  }
+  for (const [rows, stride] of [[brooks.grass, 4], [marsh.grass, 4], [marsh.shrubs, 8], [ponds.shrubs, 8], [ponds.grass, 4], [ponds.tufts, 6], [brooks.stones, 7], [marsh.stones, 7]])
+    assert.ok(rows.length && rows.length % stride === 0 && rows.every(Number.isFinite))
+  // A stone keeps its turn, its size and its place.
+  const rocks = [], grass = [1, 2, 3, 4]
+  strewStones([Math.PI / 2, 2, 3, 4, 10, 20, 30], rocks)
+  assert.deepEqual([[0, 0, 0], [1, 1, 1]].map(p => new T.Vector3(...p).applyMatrix4(rocks[0][0]).toArray().map(v => +v.toFixed(6))), [[10, 20, 30], [14, 23, 28]])
+  sow(brooks.grass, grass)
+  assert.deepEqual(grass.slice(0, 8), [1, 2, 3, 4, ...brooks.grass.slice(0, 4)])
+  globalThis.Worker ??= class {}
+  assert.equal(await groundCrew({}, [], heights, () => plan, null).growth(() => 'own'), 'own')
+  let worker
+  const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
+  worker.onmessage({ data: ['growth', moved] })
+  assert.equal(await crew.growth(() => 'own'), moved)
+})
+
+test('the old trees come from the worker whole, with the dice for their needles and hedges', async () => {
+  const H = sampler(heights), here = oldGroves(H), sent = oldGroves(H), buffers = sent.flatMap(buffersIn), moved = structuredClone(sent, { transfer: buffers })
+  assert.ok(buffers.length === 3 * 8 && buffers.every(buffer => !buffer.byteLength), 'nothing is copied')
+  assert.deepEqual(moved, here)
+  for (const { wood, shoots, shrubs, seed } of moved) {
+    const points = wood.positions.length / 3
+    assert.ok(points > 1000 && wood.normals.length === 3 * points && wood.colours.length === 3 * points && wood.uv.length === 2 * points && wood.indices.every(k => k < points))
+    assert.ok(shoots.length > 6000 && shoots.length % 6 === 0 && shoots.every(Number.isFinite))
+    assert.ok(shrubs.length && shrubs.length % 8 === 0 && shrubs.every(Number.isFinite) && seed > 0)
+  }
+  assert.ok(moved[0].cards.length && moved[0].canes.length && moved[1].needles.length)
+  let worker
+  const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
+  worker.onmessage({ data: ['trees', moved] })
+  assert.equal(await crew.trees(() => 'own'), moved)
+})
+
+test('every outcrop deals its own stones, so that the worker can set them out without the page', async () => {
+  const H = sampler(heights), roads = roadIndex(town.roads), water = waterline(town.lakes, plan)
+  const stones = outcrops => outcropStones(outcrops, H, roads, water)
+  const all = stones(town.outcrops), before = stones(town.outcrops.slice(0, 700)), some = stones(town.outcrops.slice(700, 800))
+  assert.ok(all.length > 20 * 20000 && all.length % 20 === 0 && some.length > 20 * 200)
+  assert.deepEqual(some, all.slice(before.length, before.length + some.length))
+  for (let i = 0; i < all.length; i += 20) {
+    const [cut, shape, tone, depth] = all.subarray(i + 16, i + 20)
+    assert.ok((cut === 0 || cut === 1) && [0, 1, 2, 3].includes(shape) && tone > .6 && tone < 1.3 && !(depth > 20))
+    assert.ok(all.subarray(i, i + 16).every(Number.isFinite) && all[i + 15] === 1)
+    assert.ok(!roads.blocked(all[i + 12], all[i + 14], null, .2))
+  }
+  let worker
+  const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
+  worker.onmessage({ data: ['stones', some] })
+  assert.equal(await crew.stones(() => 'own'), some)
 })
 
 test('shapes leave the memory once they are on the graphics card, and come back byte for byte', () => {

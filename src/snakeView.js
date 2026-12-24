@@ -29,36 +29,41 @@ const coats = [
   { back: [86, 80, 44], bars: [36, 32, 21], collar: [243, 172, 44], belly: [211, 203, 165] },
   { back: [52, 53, 51], bars: [21, 21, 22], collar: [236, 205, 92], belly: [178, 179, 170] },
 ]
-const long = 512, wide = 56
+const nape = [17, 17, 18], long = 512, wide = 56
 function skin({ back, bars, collar, belly }) {
   const data = new Uint8Array(long * wide * 4)
-  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+  // One pixel, blended in place: new lists for each step of each pixel were most of the work here.
+  const c = [0, 0, 0], other = [0, 0, 0]
+  const mix = (a, b, t, out = c) => {
+    for (let n = 0; n < 3; n++) out[n] = a[n] + (b[n] - a[n]) * t
+    return out
+  }
   for (let j = 0; j < wide; j++) for (let i = 0; i < long; i++) {
     const mm = (i + .5) / long * 300
     // From the middle of the back (0) round to the belly (1), on either side.
     const turn = (j + .5) / wide * 2 - 1, side = abs(turn)
-    let c = back
     // Small dark bars along the flanks, and two rows of dots above them.
     const row = floor(mm / 9.5), jog = sin(row * 12.9 + (turn > 0 ? 4 : 0)) * 1.6, off = abs(mm - (row + .5) * 9.5 - jog)
     const bar = (1 - smooth(off, .9, 2)) * smooth(side, .3, .4) * (1 - smooth(side, .66, .74))
     const dot = (1 - smooth(hypot(off - 4, (side - .17) * 26), .9, 1.9))
-    c = mix(c, bars, mm > 34 ? max(bar, .75 * dot) : 0)
+    mix(back, bars, mm > 34 ? max(bar, .75 * dot) : 0)
     // A chequered pale belly.
     const chequer = (floor(mm / 5) + (turn > 0 ? 1 : 0)) % 2 ? .75 : .12
-    c = mix(c, mix(belly, bars, side > .86 ? chequer : .1), smooth(side, .66, .78))
+    mix(c, mix(belly, bars, side > .86 ? chequer : .1, other), smooth(side, .66, .78))
     // Overlapping scales, with a faint ridge along each.
     const line = turn * 10, scale = hypot(((mm / 2.5 + (floor(line) & 1) * .5) % 1) - .4, (line - floor(line) - .5) * .9)
-    c = c.map(v => v * (1.1 - .42 * smooth(scale, .3, .62)))
+    const tone = 1.1 - .42 * smooth(scale, .3, .62)
+    for (let n = 0; n < 3; n++) c[n] *= tone
     if (mm < 34) {
       // Smooth plates on the head and pale lips with dark seams.
-      const plain = mix(back, bars, .25 + .12 * sin(mm * 1.7) * cos(turn * 9))
-      c = mix(plain, c, smooth(mm, 15, 21))
+      const plain = mix(back, bars, .25 + .12 * sin(mm * 1.7) * cos(turn * 9), other)
+      mix(plain, c, smooth(mm, 15, 21))
       const lip = smooth(side, .47, .55) * (1 - smooth(mm, 11, 14))
-      c = mix(c, abs(mm % 2.6 - 1.3) < .32 && side < .72 ? bars : belly, lip)
+      mix(c, abs(mm % 2.6 - 1.3) < .32 && side < .72 ? bars : belly, lip)
       // The collar: a bright patch on each side of the neck and a black one behind.
       const cheek = smooth(side, .1, .2) * (1 - smooth(side, .68, .8)), bend = mm + 7 * (side - .4) ** 2
-      c = mix(c, collar, cheek * smooth(bend, 13.6, 14.8) * (1 - smooth(bend, 20, 21.2)))
-      c = mix(c, [17, 17, 18], smooth(bend, 20.4, 21.6) * (1 - smooth(bend, 27, 31)) * (1 - smooth(side, .7, .82)))
+      mix(c, collar, cheek * smooth(bend, 13.6, 14.8) * (1 - smooth(bend, 20, 21.2)))
+      mix(c, nape, smooth(bend, 20.4, 21.6) * (1 - smooth(bend, 27, 31)) * (1 - smooth(side, .7, .82)))
     }
     const k = 4 * (j * long + i)
     for (let n = 0; n < 3; n++) data[k + n] = max(0, min(255, c[n]))

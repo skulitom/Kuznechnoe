@@ -171,7 +171,7 @@ function beachFence(fence, wire, H, frame, rod, group, Batch, winter) {
       )
     }
   }
-  if (panels.index.length) panels.finish(group, wire, { transparent: true, depthWrite: false })
+  if (panels.index.length) panels.finish(group, wire, { transparent: true, depthWrite: false, userData: { net: true } })
 }
 
 // An exposed concrete ring in the cut below the road. The survey marks
@@ -740,6 +740,7 @@ function shorePines({ H, plants, frame, rod, roadLookup, random, scene, Batch, s
       return
     }
     shadow([x, z], r * 9, r * 8, 0.66)
+    plants.posts.push(x, y + h, z, r)
     const { local } = frame(x, y, z, random() * 6.28)
     const lean = (random() - 0.5) * h * 0.053
     const pt = (k, t) =>

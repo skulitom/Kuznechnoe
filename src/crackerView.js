@@ -19,7 +19,7 @@ function seeded(seed) {
 
 // Soft discs that always face the camera, drawn in one call. Sizes are radii.
 // Each is drawn a little nearer than it is, so the ground never cuts it off.
-function discs(scene, count, glowing) {
+export function discs(scene, count, glowing) {
   const geometry = new T.InstancedBufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
   geometry.setIndex([0, 1, 2, 0, 2, 3])

@@ -18,22 +18,12 @@ function figure(bytes) {
   const pts = new Int16Array(bytes, 4, 3 * n)
   const tris = new Uint16Array(bytes, 4 + 6 * n, (bytes.byteLength - 4 - 7 * n) / 2)
   const shade = new Uint8Array(bytes, bytes.byteLength - n, n)
-  geo.setAttribute(
-    'position',
-    new T.Float32BufferAttribute(
-      Float32Array.from(pts, (x) => x * 0.0001),
-      3,
-    ),
-  )
+  const at = new Float32Array(3 * n), grey = new Uint8Array(3 * n)
+  for (let i = 0; i < 3 * n; i++) at[i] = pts[i] * 0.0001
+  for (let i = 0, k = 0; i < n; i++) grey[k++] = grey[k++] = grey[k++] = shade[i]
+  geo.setAttribute('position', new T.BufferAttribute(at, 3))
   geo.setIndex(new T.BufferAttribute(tris, 1))
-  geo.setAttribute(
-    'color',
-    new T.BufferAttribute(
-      Uint8Array.from({ length: n * 3 }, (_, i) => shade[Math.floor(i / 3)]),
-      3,
-      true,
-    ),
-  )
+  geo.setAttribute('color', new T.BufferAttribute(grey, 3, true))
   indexedNormals(geo)
   return geo
 }
@@ -88,7 +78,7 @@ function granite(assets, season) {
   }
   return mat
 }
-export function stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface }) {
+export function stonemason({ scene, frame, H, rod, assets, statue, season, plants, solid, Batch, apron, surface }) {
   const [cx, cz] = centre
   const stone = granite(assets, season)
   const carved = (geo, x, y, z, angle, material = stone) => {
@@ -116,7 +106,7 @@ export function stonemason({ scene, frame, H, rod, assets, season, plants, solid
   base(1.65, 0.145, 1.724, 0.206, 0x8b6457)
   base(1.36, 1.924, 1.406, 1.237, 0xb18d80)
   base(1.405, 0.044, 1.442, 2.221, 0xb99989)
-  carved(figure(assets.stonemason), cx, level + 2.239, cz, 1.488)
+  carved(figure(statue), cx, level + 2.239, cz, 1.488)
   // A real opening through the grindstone and a chamfer on both faces.
   const disc = new T.Shape()
   disc.absarc(0, 0, 0.859, 0, 2 * PI, false)

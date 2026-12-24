@@ -7,6 +7,7 @@
 // gives the heights of the trees. Walls that no picture shows are estimates: the south-west sides of No. 5
 // and No. 9, the north-east sides of No. 10 and No. 14, and all windows there.
 import { site } from './allotmentPlan.js'
+import { bySquares } from './patches.js'
 import { streetLine } from './streetLine.js'
 
 const { hypot, abs, PI, cos, sin, atan2 } = Math
@@ -220,11 +221,10 @@ const wingSites = wings.map(w => {
 export const solids = [...places, ...sheds, ...blocks, unfinished, ...tunnels, ...frames, canopy, ...wingSites]
 const box = { west: -205, east: 20, north: -475, south: -245 }
 const near = (x, z) => x > box.west && x < box.east && z > box.north && z < box.south
-export function onMiddleFloor(x, z, margin = 0) {
-  if (!near(x, z)) return false
-  return solids.some(h => h.contains(x, z, .15 + margin)) || heaps.some(([a, b, r]) => hypot(x - a, z - b) < r * .9 + margin) || beds.some(([a, b, , w]) => abs(x - a) < w / 2 + margin && abs(z - b) < 1.6 + margin) ||
-    [...tarpaulins, ...tyres.map(p => [...p, .3])].some(([a, b, r]) => hypot(x - a, z - b) < r + margin) || homeCars.some(([a, b]) => hypot(x - a, z - b) < 1.6 + margin)
-}
+const onFloor = bySquares((x, z, margin) =>
+  solids.some(h => h.contains(x, z, .15 + margin)) || heaps.some(([a, b, r]) => hypot(x - a, z - b) < r * .9 + margin) || beds.some(([a, b, , w]) => abs(x - a) < w / 2 + margin && abs(z - b) < 1.6 + margin) ||
+  [...tarpaulins, ...tyres.map(p => [...p, .3])].some(([a, b, r]) => hypot(x - a, z - b) < r + margin) || homeCars.some(([a, b]) => hypot(x - a, z - b) < 1.6 + margin))
+export const onMiddleFloor = (x, z, margin = 0) => near(x, z) && onFloor(x, z, margin)
 // Trees of the survey stop here, because the list above holds them. Undergrowth stops at the gardens only.
 export function byMiddleStreet(x, z) {
   if (!near(x, z)) return false

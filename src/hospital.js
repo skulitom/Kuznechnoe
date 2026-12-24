@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { away } from './sheet.js'
 import { paving } from './paving.js'
+import { roofSnow } from './roofSnow.js'
 import {
   hospitalId, hospitalYardId, front, bays, bay, storey, groundFloor, hospitalPoint, hospitalCoords,
   retaining, forecourt, serviceCourt, rearApron, throat, pavingLift, forecourtLevel, porches,
@@ -600,11 +601,7 @@ export function hospital({
   art.finish(scene, atlas, {}, true).name = 'hospital details'
   const cover = sheets.finish(scene, hospitalRoof(surface), {}, true)
   cover.name = 'hospital roof'
-  cover.material.onBeforeCompile = shader => {
-    shader.uniforms.season = season
-    shader.fragmentShader = 'uniform vec3 season;\n' + shader.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.77,.79),season.z*.93);')
-  }
+  roofSnow(cover.material, season)
   const glass = panes.finish(scene, atlas)
   glass.name = 'hospital windows'
   glass.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))

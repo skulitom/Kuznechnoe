@@ -253,7 +253,7 @@ export function berryGeometry(fine = true) {
         const [r0, y0] = outline[j - 1], [r1, y1] = outline[j]
         if (y >= y0 && y <= y1) r = r0 + (r1 - r0) * (y - y0) / (y1 - y0)
       }
-      parts.push(painted(new T.IcosahedronGeometry(.026, 0).scale(1, 1.6, 1).translate(cos(a) * r, y, sin(a) * r).toNonIndexed(), () => 0xf3c45c))
+      parts.push(painted(new T.IcosahedronGeometry(.026, 0).scale(1, 1.6, 1).translate(cos(a) * r, y, sin(a) * r), () => 0xf3c45c))
     }
   }
   const cup = []
@@ -358,7 +358,7 @@ export function burGeometry(dry = false, fine = true) {
     parts.push(id)
   })
   const [heart, scale, tip] = dry ? [0x49331f, 0x7d5a34, 0xb08a55] : [0x718f42, 0x9dbb63, 0xdfe5b0]
-  const core = new T.IcosahedronGeometry(.33, fine ? 2 : 1).toNonIndexed(), p = core.attributes.position
+  const core = new T.IcosahedronGeometry(.33, fine ? 2 : 1), p = core.attributes.position
   for (let i = 0; i < p.count; i += 3) {
     const v = [0, 1, 2].map(j => new T.Vector3().fromBufferAttribute(p, i + j)), n = v[0].clone().add(v[1]).add(v[2]).normalize()
     face(...v, n, [heart, heart, heart])
@@ -630,7 +630,7 @@ export function clockGeometry(fine = true) {
     for (const d of seedSeats(66))
       parts.push(seed.clone().applyMatrix4(matrix.compose(d.clone().multiplyScalar(seat), turn.setFromUnitVectors(up, d), one)))
   } else {
-    parts.push(painted(new T.IcosahedronGeometry(.36, 1).toNonIndexed(), (x, y) => blend(0xd2d5c8, 0xf6f7f2, .5 + y)))
+    parts.push(painted(new T.IcosahedronGeometry(.36, 1), (x, y) => blend(0xd2d5c8, 0xf6f7f2, .5 + y)))
     const position = [], normal = []
     for (const d of seedSeats(40)) {
       const side = d.clone().cross(Math.abs(d.y) > .9 ? new T.Vector3(1, 0, 0) : up).normalize(), other = d.clone().cross(side)

@@ -1,0 +1,179 @@
+// The page's own side of a shared walk: src/together.js with just enough of a browser around it.
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import test from 'node:test'
+import { internet, until, wait } from './coopNetwork.mjs'
+
+registerHooks({ resolve: (name, context, next) =>
+  name.endsWith('.css') ? { url: 'data:text/javascript,', shortCircuit: true } :
+  name === 'peerjs' ? { url: 'data:text/javascript,export const Peer = globalThis.TestPeer', shortCircuit: true } : next(name, context) })
+const nothing = () => {}
+const pen = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop: nothing }) : k === 'measureText' ? words => ({ width: words.length }) : nothing, set: () => true })
+// Whatever is asked of an element, it takes without a word.
+const element = () => new Proxy({ style: { setProperty: nothing }, dataset: {}, classList: { add: nothing, remove: nothing, toggle: nothing, contains: () => false }, querySelector: element, querySelectorAll: () => [], get children() { return Array.from({ length: 9 }, element) }, getContext: () => pen, getBoundingClientRect: () => ({}) }, { get: (o, k) => k in o ? o[k] : k === 'parentNode' ? element() : typeof k === 'string' && !/^on/.test(k) ? nothing : undefined })
+const kept = new Map(), page = element(), heard = {}
+Object.assign(globalThis, {
+  Path2D: class { constructor() { return pen } },
+  document: { createElement: element, getElementById: () => page, addEventListener: nothing, hidden: false, body: element() },
+  MutationObserver: class { observe() {} },
+  location: new URL('https://example.test/'),
+  window: { addEventListener: (what, then) => { heard[what] = then }, removeEventListener: nothing, performance: { getEntriesByType: () => [{ type: 'reload' }] }, sessionStorage: { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: k => kept.delete(k) } },
+})
+window.document = document
+
+const net = internet(), mine = net.on('host')
+Object.assign(globalThis, { TestPeer: mine.Peer, WebSocket: mine.Socket })
+const { together } = await import('../src/together.js')
+const { keepGroup } = await import('../src/resume.js')
+const { position, walkParty } = await import('../src/walkParty.js')
+const { walkPeer } = await import('../src/walkPeer.js')
+
+const code = 'K1-' + 'a'.repeat(32) + '-' + 'b'.repeat(32)
+const player = { surface: () => 10, climbing: false, onRoof: false, giveWay: () => false, beside: p => ({ x: p.x + 1, z: p.z }) }
+const stands = more => ({ mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, immersion: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', event: 'none', planted: [], worn: [], ...more })
+const quiet = known => () => new Proxy(known, { get: (o, k) => o[k] ?? nothing })
+// This page comes back from a refresh and carries on as the host, or as a guest.
+function open(slot = 0) {
+  const s = stands(), seen = { asked: 0, s }
+  const friends = together({ s, player, reduced: false, invalidate: () => seen.asked++, icon: () => '', tell: nothing, dialog: nothing, startHost: () => true, travel: at => Object.assign(s, at), onConditions: nothing,
+    modal: { open: false, classList: page.classList, close: nothing }, points: { arm: () => null, forget: nothing, receive: nothing },
+    world: { addVisitor: nothing, cats: { hear: nothing, news: () => [], at: () => null }, tv: { study: { elapsed: null }, lounge: { elapsed: null } } },
+    ...Object.fromEntries(['fires', 'heavy', 'angels', 'tea', 'ropes', 'belaying', 'summits'].map(k => [k, quiet({ news: () => [], row: () => '' })])) })
+  friends.mount()
+  keepGroup({ code, host: !slot, slot, me: 'c'.repeat(32), at: position(s, player) })
+  friends.resume()
+  return Object.assign(seen, { friends })
+}
+// A friend on another page.
+async function friend(name, more, hosts) {
+  const { Peer, Socket } = net.on(name), g = { s: stands(more), seen: new Map() }
+  g.party = walkParty({ makePeer: (id, pass) => walkPeer(Peer, id, pass, { Socket }), clock: () => performance.now(), sample: () => position(g.s, player), receive: (p, first, slot) => g.seen.set(slot, p), changed: state => { g.state = state } })
+  if (hosts) g.party.start(code, { host: true, code, slot: 0, me: 'd'.repeat(32) })
+  else g.party.start(code)
+  await until(() => hosts ? g.state === 'waiting' : g.seen.has(0), 8000)
+  return g
+}
+// How often the friends ask for the whole picture in so many steps of the game.
+async function asked(page, steps, each = nothing) {
+  page.asked = 0
+  let count = 0
+  for (let i = 0; i < steps; i++) {
+    const before = page.asked
+    each(i)
+    await wait(16)
+    page.friends.update(1 / 60)
+    count += page.asked > before
+  }
+  return count / steps
+}
+
+test('friends who stand still or are far away do not make the page draw all the time', async t => {
+  const page = open(), one = await friend('one', { x: 6, z: -4 })
+  t.after(() => {
+    one.party.leave()
+    heard.pagehide()
+  })
+  await until(() => page.friends.others.length === 1)
+  await asked(page, 60)
+  assert.equal(await asked(page, 140), 0, 'though they say every two seconds that they are there')
+  const walk = i => {
+    one.s.x += .05
+    one.party.moved()
+  }
+  assert.ok(await asked(page, 40, walk) > .9)
+  one.s.x = 300
+  await asked(page, 60)
+  assert.equal(await asked(page, 30, walk), 0)
+  assert.ok(page.friends.others[0].x > 300)
+  // Looked at through binoculars, or from above.
+  page.s.fov = 12
+  assert.ok(await asked(page, 30, walk) > .9)
+  page.s.fov = 73
+  page.s.mode = 'aerial'
+  assert.ok(await asked(page, 30, walk) > .9)
+})
+
+test('a friend who stops is drawn where they stopped, on the map and in the water too', async t => {
+  const page = open(), one = await friend('one', { x: 6, z: -4 })
+  t.after(() => {
+    one.party.leave()
+    heard.pagehide()
+  })
+  await until(() => page.friends.others.length === 1)
+  // The last picture asked for shows them where they are.
+  let drawn
+  page.s.mode = 'map'
+  await asked(page, 80, i => {
+    if (page.asked) drawn = page.friends.others[0].x
+    page.asked = 0
+    if (i > 30) return
+    one.s.x += .05
+    one.party.moved()
+  })
+  assert.ok(Math.abs(drawn - one.s.x) < .001, `${drawn} instead of ${one.s.x}`)
+  // Far out in the lake, and the mirror still follows, only not as often as nearby.
+  page.s.mode = 'walk'
+  const swim = async () => {
+    const seen = new Set()
+    await asked(page, 30, () => {
+      one.s.x += .02
+      one.party.moved()
+      seen.add(page.friends.stirring)
+    })
+    return Math.max(...seen)
+  }
+  Object.assign(one.s, { x: 6, immersion: .5 })
+  assert.equal(await swim(), 2)
+  one.s.x = 200
+  await swim()
+  assert.equal(await swim(), 1)
+  await asked(page, 60)
+  assert.equal(page.friends.stirring, 0)
+})
+
+test('a page in the background catches up once a second without seeing anybody run', async t => {
+  const page = open(), one = await friend('one', { x: 6, z: -4 })
+  t.after(() => {
+    one.party.leave()
+    heard.pagehide()
+  })
+  await until(() => page.friends.others.length === 1)
+  let fastest = 0, caught = performance.now(), was = 6
+  const start = caught, walk = setInterval(() => {
+    one.s.x = 6 + (performance.now() - start) * .003
+    one.party.moved()
+  }, 16)
+  t.after(() => clearInterval(walk))
+  for (let i = 0; i < 4; i++) {
+    await wait(1000)
+    const now = performance.now()
+    for (let left = (now - caught) / 1000; left > .1; left -= .1) {
+      page.friends.update(.1, now - 1000 * (left - .1))
+      const { x } = page.friends.others[0]
+      if (i) fastest = Math.max(fastest, (x - was) / .1)
+      was = x
+    }
+    caught = now
+  }
+  assert.ok(was > 14 && fastest < 5, `${fastest} m/s instead of 3, up to ${was}`)
+})
+
+test('whoever hides stays hidden while the host refreshes the page', async t => {
+  let host = await friend('other', {}, true)
+  const page = open(1)
+  t.after(() => {
+    host.party.leave()
+    heard.pagehide()
+  })
+  await until(() => host.seen.has(1) && page.friends.others.length === 1, 8000)
+  page.s.hid = true
+  page.friends.moved()
+  await until(() => host.seen.get(1).hid)
+  host.party.pause()
+  await until(() => page.friends.state().status === 'returning')
+  assert.ok(page.s.hid)
+  await wait(500)
+  host = await friend('other', {}, true)
+  await until(() => host.seen.has(1), 12000)
+  assert.ok(host.seen.get(1).hid)
+})

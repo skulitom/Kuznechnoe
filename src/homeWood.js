@@ -59,12 +59,13 @@ export function homeWood({ H, plants, survey, standing, clear }) {
     for (let i = 0; i < wide * deep / 1.6; i++) {
       const x = west + wide * rand(), z = north + deep * rand(), size = rand(), kind = rand(), room = gap * (.82 + .36 * rand()), look = [rand(), rand(), rand()]
       const wall = fromWall(x, z)
-      if (!inside(x, z, ring) || wall < 3.2 || inView(x, z) || !clear(x, z, 1.5) || taken.some(([a, b]) => abs(a - x) < room && hypot(a - x, b - z) < room)) continue
+      if (!inside(x, z, ring) || wall < 3.2 || inView(x, z) || !clear(x, z, 1.5) || taken.some(p => abs(p[0] - x) < room && hypot(p[0] - x, p[1] - z) < room)) continue
       taken.push([x, z])
       const spruce = kind < dark && wall > 6
       // Birch, alder, rowan and aspen. Close to the wall they are younger.
+      // Such a dense wood hides its own depth, so the trees may turn flat at a quarter of the distance.
       const h = (tall[0] + tall[1] * size) * (wall < 6 ? .84 : 1) * (spruce ? 1.12 : 1)
-      plants.trees.push([x, z, h, spruce ? -1 - floor(3 * look[2]) : [0, 1, 2, 1, 3][floor(5 * (kind - dark) / (1 - dark) * .999)] ?? 1, 0, undefined, undefined, ...look])
+      plants.trees.push([x, z, h, spruce ? -1 - floor(3 * look[2]) : [0, 1, 2, 1, 3][floor(5 * (kind - dark) / (1 - dark) * .999)] ?? 1, 0, undefined, .24, ...look])
       count++
     }
     // Young shoots and bushes stand under them and fill the edge.

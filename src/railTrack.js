@@ -268,23 +268,35 @@ function detailCells(scene, Batch, assets, cells) {
   }
 }
 
+const widths = [-halfBed, -1.42, 1.42, halfBed]
+// The stones along the edge lie on the ground here and halfway to the next sections, and the
+// middle comes up with ground that is higher than the sleepers.
+export function bedSection(points, i, H) {
+  const p = points[i], edge = (p, w) => H(p.x + p.nx * w, p.z + p.nz * w)
+  return widths.map(w => {
+    const x = p.x + p.nx * w, z = p.z + p.nz * w, h = edge(p, w)
+    let rise = 0
+    for (const q of [points[i - 1], points[i + 1]]) if (q)
+      rise = Math.max(rise, H((x + q.x + q.nx * w) / 2, (z + q.z + q.nz * w) / 2) - (h + edge(q, w)) / 2)
+    return [x, Math.abs(w) < halfBed ? Math.max(p.y, h + rise + .01) : h + rise + .033, z]
+  })
+}
+
 export function trackNetwork({ scene, Batch, assets, rails, beds, H, stone }) {
   const cells = new Map(), ground = new Map()
-  const widths = [-halfBed, -1.42, 1.42, halfBed]
   for (const { points, concrete } of trackRuns(rails, beds, H)) {
     let prev
-    for (const p of points) {
-      const section = widths.map(w => {
-        const x = p.x + p.nx * w, z = p.z + p.nz * w
-        return [x, Math.abs(w) > 1.42 ? H(x,z) + .033 : p.y, z]
-      })
+    for (const [i, p] of points.entries()) {
+      const section = bedSection(points, i, H)
       if (prev) {
         const { p: a, section: last } = prev
         for (let j = 1; j < 4; j++) {
           const u = widths[j-1] / 2.8
           const v = widths[j] / 2.8
-          stone.face([last[j-1], section[j-1], section[j], last[j]], j === 2 ? 0xccc5ba : 0xd8d1c6,
-            [u,a.s, u,p.s, v,p.s, v,a.s])
+          const quad = [last[j-1], section[j-1], section[j], last[j]], uv = [u,a.s, u,p.s, v,p.s, v,a.s]
+          // Fold the piece upwards, or the ground shows in the crease.
+          if (quad[0][1] + quad[2][1] < quad[1][1] + quad[3][1]) quad.push(quad.shift()), uv.push(...uv.splice(0, 2))
+          stone.face(quad, j === 2 ? 0xccc5ba : 0xd8d1c6, uv)
         }
         const x = (a.x + p.x) * .5, z = (a.z + p.z) * .5
         // At the station a single cell spans several parallel tracks.

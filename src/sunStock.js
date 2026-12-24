@@ -1,4 +1,5 @@
-import { clerk, counter, crackerStand, freezer, rocketStand } from './sunPlan.js'
+import { clerk, counter, crackerStand, freezer, popperStand, rocketStand } from './sunPlan.js'
+import { popperBands, popperRadius, popperTall, tissue, tissueEdge } from './popperPlan.js'
 
 const oak = 0xaf693c,
   wood = 0x72452e,
@@ -161,6 +162,24 @@ function firecrackers({ box, cylinder }, sign) {
   }
 }
 
+// Party poppers stand in a red tray at the end of the row, with the twist of paper on top.
+function partyPoppers({ box, cylinder }, sign) {
+  const { x, d } = popperStand, top = .087
+  box(x, 1.096 + top, d, .428, .16, .30, 0xa51f2b)
+  box(x, 1.176 + top, d, .434, .014, .31, gold)
+  sign('poppers', x, 1.095 + top, d - .152, .422, .14)
+  for (let i = 0; i < 11; i++) {
+    const back = i > 5, u = x + (i - (back ? 8 : 2.5)) * .068, row = d + (back ? .055 : -.065) + .01 * (i % 2), foot = 1.18 + top + (back ? .035 : 0)
+    for (const [from, to, color] of popperBands) cylinder(u, foot + (from + to) / 2, row, popperRadius, to - from, color)
+    cylinder(u, foot + popperTall + .006, row, .0085, .014, tissue)
+    // The paper fans out above it.
+    for (let j = 0; j < 8; j++) {
+      const a = 2 * Math.PI * j / 8
+      box(u + .0115 * Math.sin(a), foot + popperTall + .02, row + .0115 * Math.cos(a), .0125, .018, .003, j % 2 ? tissueEdge : tissue, a)
+    }
+  }
+}
+
 const pastries = ['vatrushka', 'bulochka', 'pirozhok', 'sloyka']
 export function fitCounter(parts, sign, glass, upper, shop) {
   const { box, label, cylinder, panel } = parts
@@ -255,6 +274,7 @@ export function fitCounter(parts, sign, glass, upper, shop) {
       cylinder(v, tip + .095, row, .011, .19, 0x857a6d)
     }
     firecrackers(parts, sign)
+    partyPoppers(parts, sign)
   } else {
     shopkeeper(parts, sign)
     // Small scale and weighing pan beside the till.

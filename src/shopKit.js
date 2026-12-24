@@ -183,10 +183,11 @@ export function sheets(list, material) {
 
 // The room behind a street door. It is fitted out as someone comes near, or in
 // advance, and put away when they leave. From far off only a dim doorway shows, or a dim
-// pane in each of the openings listed as [x, y, z, width, height, turn].
+// pane in each of the openings listed as [x, y, z, width, height, turn]. How near counts from
+// `middle`, in metres along the front, for a house with doors at both ends.
 export function shopInside({ scene, local, angle }, { along, sill, room, doors: [{ opening }] }, dusk, furnish, dark = [[
-  (opening.left + opening.right) / 2, opening.top / 2, -room.front + 0.01, opening.right - opening.left, opening.top, 0]]) {
-  const root = new T.Group()
+  (opening.left + opening.right) / 2, opening.top / 2, -room.front + 0.01, opening.right - opening.left, opening.top, 0]], middle = 0) {
+  const root = new T.Group(), centre = local(along + middle, sill, 0)
   root.position.copy(local(along, sill, 0))
   root.rotation.y = -angle
   scene.add(root)
@@ -204,7 +205,7 @@ export function shopInside({ scene, local, angle }, { along, sill, room, doors: 
     root, shade,
     furnish: fitOut,
     update(eye) {
-      const distance = eye.distanceToSquared(root.position)
+      const distance = eye.distanceToSquared(centre)
       if (distance < 42 ** 2) fitOut()
       if (interior) interior.visible = distance < 54 ** 2
       dim.visible = !interior?.visible

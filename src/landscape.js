@@ -32,7 +32,7 @@ import { branchAtlas } from './branchAtlas.js'
 import { fireweed } from './plantAtlas.js'
 import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL, woodGLSL, standingStem } from './treeDetail.js'
 import { plantTree, plantShrub, treePose, heldAt, raised, variationGLSL } from './treePlacement.js'
-import { brightest, treeViews, viewGLSL } from './treeViews.js'
+import { brightest, formLimits, treeViews, viewGLSL } from './treeViews.js'
 import { clearing, onExercisePad } from './centralPlan.js'
 import { inGrocer } from './grocerPlan.js'
 import { inPlots } from './upperPlots.js'
@@ -89,6 +89,7 @@ import * as T from 'three'
 import { plantGlade } from './glades.js'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
 import { treeIndex } from './fallenSticks.js'
+import { drawnKind, grownAmongOthers, isLeafy, treeHeight, treeKind } from './treeKinds.js'
 import { groveGround } from './groveGround.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
@@ -142,12 +143,12 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
     courtWinter(s, season, assets)
     minerals(s, assets)
     s.vertexShader =
-      'attribute float wet; attribute vec2 grove; attribute vec4 fillDepth; varying float bankWet,sandFill,wooded,open; varying vec3 woodland;\n' +
+      'attribute float wet; attribute vec4 grove; attribute vec4 fillDepth; varying float bankWet,sandFill; varying vec4 stand; varying vec3 woodland;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      bankWet=wet; wooded=grove.x; open=grove.y; sandFill=fillDepth.x; woodland=fillDepth.yzw;
+      bankWet=wet; stand=grove; sandFill=fillDepth.x; woodland=fillDepth.yzw;
       rockP=position;
       rockN=normal;
     `,
@@ -170,7 +171,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       noise +
       '\n' +
       snowPrints +
-      'varying float bankWet,sandFill,wooded,open; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,floorMap; uniform vec3 season;\n' +
+      'varying float bankWet,sandFill; varying vec4 stand; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,floorMap; uniform vec3 season;\n' +
       forestFloor +
       fallenLeaves +
       groveGLSL +
@@ -188,6 +189,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float pale=smoothstep(.13,.3,dot(diffuseColor.rgb,vec3(.3,.6,.1)));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.083,.1,.043),pale*smoothstep(0.,.6,wooded));
       }
+      // Red roofs in the aerial view must not stain the gravel beside them.
+      diffuseColor.r=min(diffuseColor.r,mix(1.,1.27*diffuseColor.g,weights.z));
       vec3 grain=grassGrain*max(0.,1.-dot(weights,vec3(1.)));
       if(weights.x>0.)grain+=weights.x*texture2D(floorMap,m/7.).rgb*vec3(2.3,2.72,3.8);
       if(weights.y>0.)grain+=weights.y*sandTone(m/11.)*1.83;
@@ -488,7 +491,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         vec3 rock=granite(rockP,n,pit,season.z,vViewPosition.z);
         if(pit<.95){
           // Turf, moss and needles fill the hollows. Ribs and steeper slabs stay bare.
-          float rib=texture2D(crust,mat2(.021,.008,-.012,.034)*m+offset*.2).g;
+          // Stretched this far the picture shows the squares of its compression, so it is read coarsely.
+          float rib=texture2D(crust,mat2(.021,.008,-.012,.034)*m+offset*.2+(chips-.27)*.03,3.).g;
           float tuft=texture2D(crust,m*.17).g;
           float hold=smoothstep(.06,.34,grade);
           float turf=smoothstep(.31,.385,rib*.74+tuft*.2+chips*.14-.13*hold)*(1.-pit);
@@ -695,16 +699,17 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.052,.043,.022),vec3(.05,.074,.022),smoothstep(.3,.62,mould))*(.45+1.3*mould)*(1.+vec3(.9,.45,.1)*season.y),.82*wood*(1.-season.z));
         woods=max(woods,.93*wood);
       }
-      woods=max(woods,wooded*(1.-max(weights.y,weights.z)));
+      woods=max(woods,stand.x*(1.-max(weights.y,weights.z)));
       // The big meadows are green down to the soil, in the same swathes as their grass.
-      if(open>0.&&season.z<1.){
+      if(stand.y>0.&&season.z<1.){
         float swath=.5+.25*sin(dot(rockP.xz,vec2(.23,.17)))+.25*cos(dot(rockP.xz,vec2(.13,-.31)));
         vec3 sward=mix(vec3(.072,.1,.021),vec3(.125,.082,.026),season.y)*mix(vec3(1.),vec3(.9,1.15,.9),season.x);
         sward*=(.78+.5*swath)*clamp(.3+1.25*grassGrain.g,.5,1.5);
-        diffuseColor.rgb=mix(diffuseColor.rgb,sward,.8*open*(1.-woods)*(1.-max(weights.y,weights.z))*(1.-season.z));
+        diffuseColor.rgb=mix(diffuseColor.rgb,sward,.8*stand.y*(1.-woods)*(1.-max(weights.y,weights.z))*(1.-season.z));
       }
+      float shade=0.;
       if(vViewPosition.z<90.){
-        float shade=vViewPosition.z<33.?texture2D(rootShade,(rockP.xz-shadeCentre)/80.+.5).r:0.;
+        if(vViewPosition.z<33.)shade=texture2D(rootShade,(rockP.xz-shadeCentre)/80.+.5).r;
         woods=max(woods,.89*smoothstep(.04,.59,shade));
         // The map calls strips of ground under these crowns grass. The ground picture is
         // dark there, so lay needles and leaves over it as in the woods on either side.
@@ -714,12 +719,10 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
           woods=max(woods,.9*canopy);
           diffuseColor.rgb=max(diffuseColor.rgb,vec3(.03,.026,.014)*canopy*(1.-season.z));
         }
-        woods*=1.-smoothstep(.04,.62,abs(bankWet));
-        if(woods>.01 && season.z<.5){
-          diffuseColor.rgb=forestBed(diffuseColor.rgb,town,woods,shade,length(vViewPosition));
-        }
-        diffuseColor.rgb*=1.-.56*shade*(1.-smoothstep(21.,32.,length(vViewPosition)));
       }
+      woods*=1.-smoothstep(.04,.62,abs(bankWet));
+      if(woods>.01 && season.z<.5)diffuseColor.rgb=forestBed(diffuseColor.rgb,town,woods,shade,length(vViewPosition),stand.zw);
+      diffuseColor.rgb*=1.-.56*shade*(1.-smoothstep(21.,32.,length(vViewPosition)));
       // Nothing lies loose where grass has grown over it or needles have fallen. Snow fills
       // the gaps between stones and softens the hollows in the sand.
       float hidden=(1.-min(1.,woods))*(1.-smoothstep(.0,.045,min(diffuseColor.g-diffuseColor.r,diffuseColor.g-diffuseColor.b)));
@@ -812,22 +815,29 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       }
     })
   }
-  // Needles and moss spread under the trees that were planted, and grass where the
-  // map has a meadow. The two values sit in four bytes, which every graphics card can
-  // read as they are.
-  function shelter(rows, count, share, meadow = () => false) {
-    const thick = groveGround(rows, count, dim, share), spread = new Map()
+  // Needles, leaves and moss spread under the trees that were planted, and grass where the
+  // map has a meadow. Each corner has four bytes: how thick the wood is, whether it is
+  // meadow, how much of the wood is leafy, and how much of it is not spruce. In that way the
+  // ground of a tile without any of this, which reads 0, 0, 0 and 1, is that of a pine wood.
+  function shelter(rows, count, share, species, total, meadow = () => false) {
+    const { thick, leafy, spruce } = groveGround(rows, count, dim, share, species, total), spread = new Map()
     for (const g of laid) {
       const { position } = g.attributes
       if (!spread.has(position)) {
         const near = new Uint8Array(4 * position.count)
         const { array, count } = position
+        let used = false
         for (let i = 0; i < count; i++) {
           const x = array[3 * i], z = array[3 * i + 2]
-          near[4 * i] = thick[Math.round((z + 2800) / cell) * dim + Math.round((x + 2800) / cell)]
-          near[4 * i + 1] = meadow(x, z) ? 255 : 0
+          const n = Math.round((z + 2800) / cell) * dim + Math.round((x + 2800) / cell)
+          const k = 4 * i
+          near[k] = thick[n]
+          near[k + 1] = meadow(x, z) ? 255 : 0
+          near[k + 2] = leafy[n]
+          near[k + 3] = 255 - spruce[n]
+          used ||= near[k] + near[k + 1] + near[k + 2] + spruce[n] > 0
         }
-        spread.set(position, near.some(v => v) && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(near, 4), 2, 0, true))
+        spread.set(position, used && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(near, 4), 4, 0, true))
       }
       if (spread.get(position)) g.setAttribute('grove', spread.get(position))
     }
@@ -1216,6 +1226,9 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   }
 }
 
+// The box around the town, with its station, its ponds and the hill behind them.
+export const inTown = (x, z) => x > -400 && x < 2110 && z > -740 && z < 1320
+
 // Paint a small atlas of layered branches. The instanced crowns lean toward
 // overhead cameras, keeping a full silhouette at high viewing angles.
 export function forest(
@@ -1247,19 +1260,27 @@ export function forest(
   for (let i = 0; i < trees.length; i += 3) {
     const x = trees[i] / 10 - 2800,
       z = trees[i + 1] / 10 - 2800
-    let h = (trees[i + 2] & 255) / 10
-    let broad = trees[i + 2] > 255
+    const kind = treeKind(trees[i + 2])
+    let h = treeHeight(trees[i + 2])
+    let broad = isLeafy(kind) > 0
     if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
-      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onBackyard(x, z, .8) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || byMiddleStreet(x, z) || onMiddleFloor(x, z, 1.2) || onLakePlots(x, z) || onLadozhskaya(x, z) ||
+      onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onBackyard(x, z, .8) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || onLakePlots(x, z) ||
+      beachClearing(x, z, 1.6) ||
+      shoreOpening(x, z) || woodClearing(x, z) ||
+      (x < -300 && x > -853 && z < -576 && z > -1596 && roads.blocked(x, z, null, Math.min(4, h * 0.32))) ||
+      (x > -858 && x < -775 && z > -1545 && z < -1513) ||
+      onSandHeaps(x, z, H) ||
+      exposed(x, z) ||
+      roads.blocked(x, z, null, 0.14) ||
+      // Places in the town. Nearly three trees of four stand outside of it and need not be asked about them.
+      inTown(x, z) && (
+      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || byMiddleStreet(x, z) || onMiddleFloor(x, z, 1.2) || onLadozhskaya(x, z) ||
       hallMeadow(x, z) ||
       onPioneerPaving(x, z, 2.3) ||
       inCourt(x, z, 2.49) ||
       (x > 1274 && x < 1298 && z < -199 && z > -245) ||
       byYard(x, z, 2.49) ||
-      beachClearing(x, z, 1.6) ||
-      shoreOpening(x, z) || woodClearing(x, z) ||
-      (x < -300 && x > -853 && z < -576 && z > -1596 && roads.blocked(x, z, null, Math.min(4, h * 0.32))) ||
       (x > 145 && x < 223 && z > 0 && z < 145 && roads.blocked(x, z, null, 1.5)) ||
       (x > 1064 && x < 1235 && z > -80 && z < -10 && roads.blocked(x, z, null, 1.3)) ||
       onCentreBay(x, z, 2) ||
@@ -1273,7 +1294,6 @@ export function forest(
       (x > 655 && x < 870 && z > -116 && z < 54 && roads.blocked(x, z, null, h * 0.36)) ||
       gardenMargin(x, z) ||
       reedOpening(x, z) ||
-      onSandHeaps(x, z, H) ||
       (x > 278 && x < 322 && z > -148 && z < -83 && h > 7 && x > 290 + 0.1 * (z + 121)) ||
       (x > 328 && x < 435 && z > -54 && z < 115 && x > 329 + 0.34 * z && x < 412 + 0.31 * z) ||
       (x > 190 && x < 306 && z > 171 && z < 396 && roads.blocked(x, z, null, 3.12)) ||
@@ -1300,13 +1320,11 @@ export function forest(
       powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
       onPionerskaya(x, z) || onStreet(x, z) || onMolodyozhnaya(x, z) || onYubileynaya(x, z) || lotMeadow(x, z) || knollOpen(x, z) ||
       schoolClearing(x, z) ||
-      (x > -858 && x < -775 && z > -1545 && z < -1513) ||
       (x > 570 && x < 589 && z < -119 && z > -142) ||
       (x > 579 && x < 597 && z < -97 && z > -115) ||
-      exposed(x, z) ||
-      roads.blocked(x, z, null, 0.14) ||
       inClearing(x, z) ||
       (x > 980 && x < 1410 && Math.abs(z + 159 - (x - 1143) * 0.369) < 19 && roads.blocked(x, z, null, 1.35))
+      )
     ) {
       for (let i = 0; i < 4; i++) rand()
       continue
@@ -1347,12 +1365,9 @@ export function forest(
       broad = true
       h = Math.min(h * 0.68, 10.5)
     }
-    // Pockets of lighter birch interrupt the mature, darker pine stands.
-    // Keep the seed sequence and the skyline caps of the ridge.
+    // The stands of the ridge differ in height. Keep its skyline caps.
     if (x > 1290 && x < 1910 && z > 15 && z < 546) {
       const stand = Math.sin(x * 0.067 + z * 0.021) + Math.cos(z * 0.093 - x * 0.047) + Math.sin(z * 0.17 + x * 0.1)
-      if (stand > 1.21) broad = true
-      else if (stand < -0.39) broad = false
       h *= 0.85 - stand * 0.083 + 0.104 * Math.sin(x * 1.9 - z)
     }
     h = loversTreeHeight(x, z, schoolRegrowth(x, z, h), H(x, z))
@@ -1362,12 +1377,12 @@ export function forest(
     // Bare limes and birches close the views from the crossroads, not firs.
     if (!broad && cornerGrove(x, z)) { broad = true; h = Math.min(h * 0.72, 11.5) }
     plantTree(pos, x, treeGround(x, z), z, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
-    colour.push((broad ? 4 : 0) + Math.floor(rand() * 4), rand(), rand(), rand())
+    colour.push(drawnKind(kind, broad, Math.floor(rand() * 4)), rand(), rand(), rand())
   }
   // The remaining entries include loose sprays on independently modelled
   // town trees. Never give those a second stem or a root-level fern.
   const forestCount = pos.length / 4
-  const planted = [], near = []
+  const planted = [], near = [], { posts } = plants
   // A tree that brings all three of its numbers draws none, so nothing planted later moves.
   for (const [x, z, h, k, lift = 0, crowns, share, own, light, turn] of plants.trees) {
     const rooted = !crowns && k < 4 && lift <= 0.5
@@ -1407,6 +1422,7 @@ export function forest(
         // A tall lift is the upper part of a tree with a separate 3D trunk.
         near[planted.push(pos.length / 4) - 1] = share
         const foot = rooted ? treeGround(x, z) + Math.min(0, lift) : H(x, z) + lift
+        if (h > 2) posts.push(x, foot + h, z, .012 * h)
         plantTree(pos, x, foot, z, rooted ? marshTreeHeight(x, z, h, H) : h, k >= 0)
         colour.push(4 + k, hue, shade, rooted ? variation : raised(variation))
       }
@@ -1414,8 +1430,9 @@ export function forest(
   }
   // The bushes that are left stand in the walker's way.
   const bushes = []
-  for (let i = 0; i < plants.shrubs.length; i += 8) {
-    const [x, y, z, h, k, a, b, d] = plants.shrubs.slice(i, i + 8)
+  const { shrubs } = plants
+  for (let i = 0; i < shrubs.length; i += 8) {
+    const x = shrubs[i], y = shrubs[i + 1], z = shrubs[i + 2], h = shrubs[i + 3], k = shrubs[i + 4], d = shrubs[i + 7]
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
     if (onCentreBay(x, z, h * 0.7) || (d >= 0 && onBendPaving(x, z, h * .7))) continue
@@ -1432,8 +1449,9 @@ export function forest(
       plantShrub(pos, x, y, z, h, k, treeGround)
       bushes.push(x, z, h)
     }
-    colour.push(4 + k, a, b, d)
+    colour.push(4 + k, shrubs[i + 5], shrubs[i + 6], d)
   }
+  grownAmongOthers(pos, colour)
   geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(pos), 4))
   geom.setAttribute('species', new T.InstancedBufferAttribute(new Float32Array(colour), 4))
   const range = small ? 76 : 112
@@ -1443,20 +1461,38 @@ export function forest(
 
   // In late autumn the poplars lose their leaves before some of the
   // smaller garden trees. Use the same silhouettes in the shadow pass.
+  // In the woods aspens are bare first, and alders keep their green leaves longest.
   const defoliation = variationGLSL + `float leafless(vec4 base,vec4 species,vec3 season){
     if(species.x<3.5||species.x>11.5)return 0.;
     if(season.z>.5)return 1.;
     if(species.w<0.)return 0.;
     bool centre=base.x>1160.&&base.x<1340.&&base.z< -120.&&base.z> -386.;
-    float chance=species.x<7.5?(centre?.69:.26):(centre?.41:.14);
+    float chance=species.x>7.5?(centre?.41:.14):centre?.69:species.x<5.5?.2:species.x>6.1&&species.x<6.5?.1:species.x>6.9?.32:.26;
     return season.y>.5&&fract(species.y*8.3+species.z*3.3)<chance?1.:0.;
   }`
+  // Satellite views of ten autumns show how the leafy woods turn here in October: gold, with
+  // hardly any red, while the wet hollows stay green. The colours of the kinds follow that.
   const foliageGLSL = defoliation + `
     vec3 treeTint(vec4 base,vec4 species,float leaf,vec3 season) {
-      vec3 pine=mix(vec3(.018,.054,.033),vec3(.098,.156,.06),species.y);
-      vec3 birch=mix(vec3(.047,.147,.046),vec3(.219,.354,.087),species.y);
+      float kind=species.x;
+      bool birchen=kind<5.5, alder=kind>6.1&&kind<6.5, rowan=kind>6.5&&kind<6.9, aspen=kind>6.9&&kind<7.5;
+      // Neighbours of one kind differ less than the kinds do.
+      vec3 pine=mix(vec3(.018,.054,.033),vec3(.098,.156,.06),.2+.6*species.y);
+      // Sunlit needles are olive, not blue, and a pine is lighter than a spruce.
+      pine*=kind<.5||kind>11.5?vec3(1.42,1.08,.72):vec3(1.08,.98,.74);
+      vec3 birch=mix(vec3(.047,.147,.046),vec3(.219,.354,.087),kind>7.5?species.y:.12+.76*species.y);
+      if(alder)birch*=vec3(.74,.84,.84);
+      if(aspen)birch*=vec3(.94,.95,1.24);
       birch=mix(birch,vec3(.27,.49,.101),season.x*.62);
-      birch=mix(birch,mix(vec3(.38,.070,.011),vec3(.71,.37,.038),species.z),season.y);
+      vec3 low=vec3(.44,.15,.017), high=vec3(.75,.45,.042);
+      if(birchen){low=vec3(.45,.33,.032);high=vec3(.79,.54,.05);}
+      else if(alder){low=vec3(.075,.125,.032);high=vec3(.21,.24,.055);}
+      else if(rowan){low=vec3(.46,.09,.018);high=vec3(.72,.31,.035);}
+      else if(aspen){low=vec3(.60,.25,.022);high=vec3(.82,.52,.04);}
+      vec3 autumn=mix(low,high,species.z);
+      // Some birches and aspens have only begun to turn.
+      if(birchen||aspen)autumn=mix(autumn,vec3(.25,.30,.05),.8*smoothstep(.74,.95,fract(species.y*5.1+species.z*2.7)));
+      birch=mix(birch,autumn,season.y);
       vec3 tint=mix(pine,birch,leaf)*(.61+species.z*.67);
       // Barberry and the like, planted for their red leaves.
       if(species.z>1.5) tint=mix(vec3(.105,.019,.017),vec3(.21,.047,.029),species.y);
@@ -1471,8 +1507,6 @@ export function forest(
       if(base.x>1370.&&base.x<1730.&&base.z> -813.&&base.z< -478.){
         tint*=mix(vec3(1.),vec3(.59,.65,.57),smoothstep(2.,9.,base.w));
       }
-      // Sunlit needles by the lake road are olive, not blue.
-      if(leaf<.5 && base.x< -272. && base.x> -1012. && base.z< -640. && base.z> -1745.)tint*=species.x<.5?vec3(1.42,1.08,.72):vec3(1.08,.98,.74);
       if(base.x< -625. && base.x> -1045. && base.z< -1160. && base.z> -1570.){
         tint*=mix(vec3(1.),vec3(.62,.71,.68),smoothstep(3.,10.,base.w));
       }
@@ -1503,9 +1537,10 @@ export function forest(
       ${viewGLSL}
       ${detailGLSL}
       ${breezeGLSL}
+      ${woodGLSL}
       attribute float treeLimit;
       uniform vec3 season;
-      varying vec3 toEye,vViewPosition,one,other,tint;
+      varying vec3 toEye,vViewPosition,one,other,tint,bark;
       varying vec2 spot,cell;
       varying float detail,between,rise,bare,form,raised,snow,haze;
       void main(){
@@ -1518,24 +1553,25 @@ export function forest(
         if(detail>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
         bare=leafless(base,species,season);
         form=float(formOf(base,species));
-        raised=form<3.5?step(1.5,species.w):0.;
+        raised=form<${formLimits.upright}?step(1.5,species.w):0.;
         vec3 point=treeVertex(base,species,position.xy,bare,spot,cell,one,other,between,rise);
         if(far<120.){
           float bend=position.y*base.w*(1.-smoothstep(60.,120.,far));
-          point.xz+=vec2(1.,.42)*gust(base.xz)*bend*(form>3.5?.028:.011);
+          point.xz+=vec2(1.,.42)*gust(base.xz)*bend*(form>${formLimits.upright}?.028:.011);
         }
         toEye=cameraPosition-point;
         vec4 view=viewMatrix*vec4(point,1.);
         vViewPosition=-view.xyz;
         gl_Position=projectionMatrix*view;
-        tint=treeTint(base,species,form>6.5?0.:step(3.5,species.x),season);
-        snow=form<1.5||form>6.5?season.z*mix(.13,.82,variationOf(species.w)):0.;
+        bark=slenderBark(species.x,1.);
+        tint=treeTint(base,species,form>${formLimits.bough}?0.:step(3.5,species.x),season);
+        snow=form<${formLimits.needles}||form>${formLimits.bough}?season.z*mix(.13,.82,variationOf(species.w)):0.;
         haze=1.-exp(-pow(far*.00040,2.35));
       }`,
     fragmentShader: `
       uniform sampler2D trees,bareTrees;
       uniform float overcast;
-      varying vec3 toEye,vViewPosition,one,other,tint;
+      varying vec3 toEye,vViewPosition,one,other,tint,bark;
       varying vec2 spot,cell;
       varying float detail,between,rise,bare,form,raised,snow,haze;
       ${detailGLSL}
@@ -1552,15 +1588,15 @@ export function forest(
         t.rgb/=t.a;
         vec3 leaf=tint*${brightest.toFixed(1)}*mix(1.,.742,overcast);
         // Bushes are darker towards the ground, near and far alike.
-        if(form>5.5 && form<6.5)leaf*=vec3(.61,.77,.59)*(.5+.75*smoothstep(.1,.85,rise));
+        if(form>${formLimits.bush} && form<${formLimits.bough})leaf*=vec3(.61,.77,.59)*(.5+.75*smoothstep(.1,.85,rise));
         // Which wood it is. The trunk below a raised crown is dark, so no white birch goes on from it.
-        vec3 wood=twig/brightness(twig);
-        float white=form>1.5 && form<2.5?min(1.,t.b*1.4):0.;
+        vec3 wood=form>${formLimits.upright - 1} && form<${formLimits.upright}?bark/.155:twig/brightness(twig);
+        float white=form>${formLimits.needles} && form<${formLimits.birch}?min(1.,t.b*1.4):0.;
         if(raised>.5)t.g*=mix(1.3,.4,white);
         else wood=mix(wood,vec3(1.03,.995,.9),white);
         // Only the pine is orange higher up. A spruce stays grey-brown.
-        if(form<.5)wood=mix(wood,vec3(1.8,.78,.34),smoothstep(.17,.61,rise));
-        else if(form<1.5)wood=vec3(1.14,.98,.8);
+        if(form<${formLimits.pine})wood=mix(vec3(1.22,.94,.72),vec3(1.8,.78,.34),smoothstep(.16,.5,rise));
+        else if(form<${formLimits.needles})wood=vec3(1.14,.98,.8);
         wood*=mix(1.,mix(.8,.59,white),overcast);
         vec3 c=sqrt(leaf)*t.r+sqrt(wood)*t.g;
         c*=c;
@@ -1612,7 +1648,7 @@ export function forest(
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
   const prepareSeasons = renderer => { views.take(renderer, true) }
-  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), stand: [geom.attributes.base.array, forestCount, small ? (software ? .12 : .73) : 1] }
+  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), stand: [geom.attributes.base.array, forestCount, small ? (software ? .12 : .73) : 1, geom.attributes.species.array, pos.length / 4] }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

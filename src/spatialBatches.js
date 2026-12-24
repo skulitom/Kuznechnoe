@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { variationOf } from './treePlacement.js'
+import { nearSides } from './nearSides.js'
 
 // A sphere around a long street or flat ground tile can cover a lot of
 // empty sky. Keep the sphere for sorting / LOD, but let each pass test
@@ -168,6 +169,8 @@ export function boundFurniture(mesh, size) {
 // distant cells can submit just a prefix, without rebuilding GPU buffers.
 // Use the largest face, with a lower bound for very long thin railings.
 export function propMesh(geo, material, parts) {
+  // Trim is often flush with the wall that carries it, or only millimetres in front.
+  Object.assign(material, { polygonOffset: true, polygonOffsetUnits: -3 })
   const rod = geo.type === 'CylinderGeometry'
   const bands = new Map()
   let radius = 0
@@ -201,13 +204,19 @@ export function propMesh(geo, material, parts) {
   }
   const mesh = new T.InstancedMesh(geo, material, parts.length)
   mesh.matrixAutoUpdate = false
-  const tint = new T.Color(), sizes = [...bands.keys()].sort((a, b) => b - a)
+  let tint = new T.Color()
+  const tints = new Map(), sizes = [...bands.keys()].sort((a, b) => b - a)
   const counts = []
   let total = 0
   for (const size of sizes) {
     for (const [transform, color] of bands.get(size)) {
       mesh.setMatrixAt(total, transform)
-      mesh.setColorAt(total++, tint.set(color))
+      // The same few paints come back thousands of times.
+      if (typeof color === 'number') {
+        if (!tints.has(color)) tints.set(color, new T.Color(color))
+        tint = tints.get(color)
+      } else if (color !== undefined) tint = new T.Color(color)
+      mesh.setColorAt(total++, tint)
     }
     counts.push(total)
   }
@@ -215,17 +224,18 @@ export function propMesh(geo, material, parts) {
   mesh.boundingSphere = mesh.boundingBox.getBoundingSphere(new T.Sphere())
   cullByBox(mesh, mesh.boundingBox)
   if (sizes[0] < Infinity) reaches.set(mesh, (height, zoom) => Math.max(95, sizes[0] * Math.max(850, height)) * zoom)
-  // Cylinder groups start with the side wall. The caps are only needed
-  // close up. Re-select both count and index for every camera and shadow.
-  const full = geo.index
-  const sides = rod && new T.Uint16BufferAttribute(full.array.subarray(0, geo.groups[0].count), 1)
+  // The ends of a rod are only needed close up. Re-select both count and
+  // index for every camera and shadow.
+  const { whole, near, open } = nearSides(geo, material)
+  // Paint and snowballs look for the whole shape.
+  geo.userData.full = whole
   const endRange = Math.max(95, Math.sqrt(radius) * 1200)
   mesh.onBeforeRender = (renderer, scene, camera) => {
     const { x, z } = camera.position
     const dx = Math.max(0, left - x, x - right), dz = Math.max(0, back - z, z - front)
     const depth = Math.max(mesh.boundingSphere.distanceToPoint(camera.position),
       Math.sqrt(dx * dx + dz * dz)) / camera.projectionMatrix.elements[5]
-    if (rod) geo.setIndex(depth > endRange ? sides : full)
+    geo.setIndex(depth > endRange ? open : near)
     const limit = depth < 95 ? 0 : depth / Math.max(850, renderer.domElement.height)
     let i = 0
     while (i < sizes.length && sizes[i] >= limit) i++
@@ -233,7 +243,7 @@ export function propMesh(geo, material, parts) {
   }
   mesh.onBeforeShadow = () => {
     mesh.count = total
-    if (rod) geo.setIndex(full)
+    geo.setIndex(whole)
   }
   return mesh
 }

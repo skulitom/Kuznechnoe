@@ -172,7 +172,7 @@ export function hockey({
       }
     }
   }
-  net.finish(scene, wire, { transparent: true, depthWrite: false, forceSinglePass: true })
+  net.finish(scene, wire, { transparent: true, depthWrite: false, forceSinglePass: true, userData: { net: true } })
   const approaches = gates.map((u) => [rinkPoint(u, 14.27), rinkPoint(u, 18.8), rinkPoint(u, 28.6)])
   for (const line of approaches) strip(footway, line, 2.47, 0.066, 0xc8b9a1, 3.1)
   strip(

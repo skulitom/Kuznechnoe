@@ -139,7 +139,8 @@ import { groceryPrint } from '../src/marketPrint.js'
 import { displays, range } from '../src/marketRange.js'
 import { bounds, eyeHeight, walker } from '../src/walk.js'
 import { oldWest } from '../src/hikePlan.js'
-import { oldEast, openGround } from '../src/outskirts.js'
+import { openGround } from '../src/outskirts.js'
+import { climbWood } from '../src/climbPlan.js'
 import { roofField } from '../src/roofWalk.js'
 import { places } from '../src/places.js'
 import { waterField } from '../src/swimming.js'
@@ -221,7 +222,7 @@ test('map search finds the same destination in either language and excludes remo
   const outside = [[[3000, 0], [4000, 0]], 6, false, 'Outside']
   const roads = mapRoads([cross, outside])
   assert.equal(roads.streets.length, 1)
-  assert.ok(Math.abs(roads.streets[0].pose[0] - (oldWest + oldEast) / 2) < 15)
+  assert.ok(Math.abs(roads.streets[0].pose[0] - (oldWest + climbWood.east) / 2) < 15)
 })
 
 test('number labels fall on the footprint even when a courtyard occupies its centre', () => {
@@ -1922,11 +1923,13 @@ test('the slab path to 5A clears the play equipment and the wooded path retains 
   assert.ok(H(913.5, -55.5) - H(929, -65.31) > 3.55)
   for (const [x, z] of [
     [988.46, -59.01],
-    [984.67, -52.82],
+    [983.34, -53.32],
     [992.56, -59.1],
     [981.72, -48.47],
   ])
     assert.notDeepEqual(player.start(x, z), { x, z })
+  // Under the monkey bars, between the ladder and the posts, there is only air.
+  assert.deepEqual(player.start(984.67, -52.82), { x: 984.67, z: -52.82 })
 })
 
 test('footpath clears the mapped transmission tower and matches the tour', () => {
@@ -6747,10 +6750,13 @@ test('the two substation views start outside the fence and its equipment stays i
   }
   for (const [x, z] of [...powerBoundary(town), ...town.buildings.find(([id]) => id === powerGarage)[1]])
     assert.ok(powerClearing(x, z, 0.2))
-  for (const [x, z] of [...stands, ...tanks, ...cabinets]) {
+  // A stand has two legs, with room to walk between them.
+  const legs = stands.flatMap(([x, z]) => [[x - 1.71, z], [x + 1.71, z]])
+  for (const [x, z] of [...legs, ...tanks, ...cabinets]) {
     assert.ok(powerClearing(x, z))
     assert.ok(player.start(x, z, 0).error)
   }
+  for (const [x, z] of stands) assert.ok(!player.start(x, z, 0).error)
   const terminals = town.lines.flatMap(([line, high]) =>
     high ? [line[0], line.at(-1)].filter(([x, z]) => powerClearing(x, z)) : [])
   assert.equal(terminals.length, 4)
@@ -7629,8 +7635,9 @@ test('winter beach huts, fence and benches stay in step with the view from the p
     s.season = season
     p.step(1.1, 1, 0, false)
     assert.ok(s.x > x + 1.75)
+    // Back again they slide round it.
     p.step(1.5, -1, 0, false)
-    assert.ok(s.x > x + 0.7)
+    assert.ok(Math.hypot(s.x - x, s.z - z) > 1.1 && !p.start(s.x, s.z, 0).error)
   }
 })
 
@@ -7675,15 +7682,18 @@ test('the winter court opens between the posts and the net returns without trapp
   }
   assert.ok(player.start(...clump, 0).error)
   assert.ok(player.start(-808, -1511, 0).error)
+  // How far in front of the net, which runs askew across the map.
+  const [[ax, az], [bx, bz]] = [[-819.81, -1531.83], [-814.99, -1539.77]]
+  const past = () => ((state.x - ax) * (az - bz) + (state.z - az) * (bx - ax)) / Math.hypot(bx - ax, bz - az)
   state.season = 1
   assert.ok(player.start(x, z, 0).error)
   player.step(0.6, 1, 0, false)
-  assert.ok(state.x > x + 1)
+  assert.ok(past() > 1)
   player.step(1.1, -1, 0, false)
-  assert.ok(state.x > x)
+  assert.ok(past() > 0.4 && past() < 0.5)
   state.season = 3
   player.step(1.1, -1, 0, false)
-  assert.ok(state.x < x - 1)
+  assert.ok(past() < -1)
 })
 
 test('the Priozerskoye corner has a clear four-way crossing and reachable drives on both sides', () => {

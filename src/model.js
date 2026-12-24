@@ -75,7 +75,7 @@ import { bendFootway, railBend } from './railBend.js'
 import { sidingDetails } from './railFootpath.js'
 import { levelCrossing } from './levelCrossing.js'
 import { avenue } from './avenue.js'
-import { oldTrees } from './oldTrees.js'
+import { oldGroves, oldTrees } from './oldTrees.js'
 import { packedStreet, plainShoulder, snowNoise, troddenLane } from './junctionSnow.js'
 import { knollRocks } from './pondGardens.js'
 import { fairDrive, magnitId, kioskId } from './fairPlan.js'
@@ -146,6 +146,7 @@ import { residences } from './residences.js'
 import { rand } from './landscape.js'
 import { paintLater } from './latePaint.js'
 import { frontNumbers, houseFronts, sandNumbers, vergeSand } from './streetPaint.js'
+import { roofSnow } from './roofSnow.js'
 
 const { sin, cos, PI, hypot, atan2 } = Math
 const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -229,7 +230,7 @@ class Batch {
 }
 
 // `breathe` gives the page a turn between two parts of the town.
-export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}) {
+export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}, groves = () => oldGroves(H)) {
   const boxes = [],
     lamps = [],
     rods = [],
@@ -243,12 +244,21 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   tops.roof = roof
   const rotation = new T.Quaternion(),
     up = V(0, 1, 0)
+  // Poles, masts, signs and the legs of pylons stop a person like trunks: whatever is as thick as a
+  // wrist, stands on the ground and is taller than he is.
+  function stand(x, low, z, high, r) {
+    if (r < .035 || r > .3 || high - low < 2) return
+    const ground = H(x, z)
+    if (low < ground + .45 && high > ground + 2.5) plants.posts.push(x, high, z, r)
+  }
   function block(x, y, z, w, h, d, color, yaw = 0) {
+    stand(x, y - h / 2, z, y + h / 2, Math.max(w, d) / 2)
     rotation.setFromAxisAngle(up, -yaw)
     boxes.push([new T.Matrix4().compose(V(x, y, z), rotation, V(w, h, d)), color])
   }
   function rod(a, b, r, c) {
-    const d = b.clone().sub(a)
+    const d = b.clone().sub(a), foot = d.y < 0 ? b : a
+    if (Math.abs(d.y) > 2 * Math.hypot(d.x, d.z)) stand(foot.x, foot.y, foot.z, foot.y + Math.abs(d.y), r)
     rotation.setFromUnitVectors(up, d.clone().normalize())
     rods.push([new T.Matrix4().compose(a.clone().lerp(b, 0.5), rotation, V(r, d.length(), r)), c])
   }
@@ -437,7 +447,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const edges = wornEdges(data.buildings)
   for (const { width, line } of pineTracks) walks.add(line, width)
   // Each strip follows the sampled terrain and shares its UV distance across bends.
-  function strip(batch, points, width, dy, color, repeat = 8, offset = 0, step = 4) {
+  function strip(batch, points, width, dy, color, repeat = 8, offset = 0) {
     const laid = width >= 1 && dy >= 0.034 && dy <= 0.09 && offset === 0
     const profile = laid && profiles.get(batch)
     const first = batch.vertices.length / 3
@@ -471,11 +481,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         dx = b.x - a.x,
         dz = b.z - a.z,
         len = hypot(dx, dz)
-      const exact =
-        (Math.min(Math.abs(a.x), Math.abs(b.x)) < 1800 && Math.min(Math.abs(a.z), Math.abs(b.z)) < 1860) ||
-        (a.x > 1770 && a.x < 2140 && a.z > -60 && a.z < 360) ||
-        (a.x > -2680 && a.x < -1780 && a.z > -850 && a.z < -430) // the quarry track, above the hiking trail
-      const count = Math.ceil(len / (exact ? 24 : step))
+      const count = Math.ceil(len / 24)
       const parts = b.arc ? 3 : 1
       for (let j = i ? 1 : 0; j < count + parts; j++) {
         const t = Math.min(1, j / count)
@@ -496,7 +502,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
           right = end(offset + width / 2 + flare)
         const v = (s + t * len) / repeat
         if (j > count && normal.turn * offset >= width / 2) continue
-        if (prev && (exact || j > count)) {
+        if (prev) {
           const edge = [
             [prev[0][0], prev[0][2], prev[3], prev[2]],
             [prev[1][0], prev[1][2], 1, prev[2]],
@@ -505,8 +511,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
           ]
           if (j > count && Math.abs(offset) <= width / 2) edge.splice(normal.turn > 0 ? 2 : 3, 1)
           drape(batch, edge, dy, col, H)
-        } else if (prev)
-          batch.face([prev[0], prev[1], right, left], color, [0, prev[2], 1, prev[2], 1, v, 0, v])
+        }
         prev = [left, right, v, inset / width]
       }
       s += len
@@ -680,7 +685,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     }
     if (replacedLink(line[0])) continue
     if (stairs && line[0][0] === 873.3 && line[0][1] === 1154.7) {
-      strip(gravel, line.slice(0, 2), w, .041, 0x968371, 2.68, 0, 1.4)
+      strip(gravel, line.slice(0, 2), w, .041, 0x968371, 2.68)
       continue // the flight after the turn belongs to the station outbuilding
     }
     if (stairs && line[0][0] === 1284.5 && line[0][1] === -0.8) continue // two flights at No 4
@@ -1819,7 +1824,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     }
     guide.push(b)
   }
-  strip(route, guide, 2.15, 0.37, 0xffb429, 10, 0, 2)
+  strip(route, guide, 2.15, 0.37, 0xffb429)
   function liftRoute(batch) {
     for (let i = 0; i < batch.vertices.length; i += 3) {
       const x = batch.vertices[i],
@@ -1829,7 +1834,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   }
   liftRoute(route)
   const trail = route.finish(scene, null, { ...flat, emissive: 0xd6650b })
-  strip(narrow, guide, 0.34, 0.26, 0xffc662, 10, 0, 1.4)
+  strip(narrow, guide, 0.34, 0.26, 0xffc662)
   liftRoute(narrow)
   const thread = narrow.finish(scene, null, {
     ...flat,
@@ -1850,7 +1855,9 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     for (let s of [-1, 1])
       for (let k of [-1, 1]) {
         const corner = (i, j) => local(i * (radius - j * taper), j, s * (radius - j * taper))
-        rod(corner(k, rise ? -0.58 : 0), corner(k, 23 + rise), 0.145, steel)
+        // On a slope each leg goes down to its own ground.
+        const foot = corner(k, 0)
+        rod(corner(k, Math.min(rise ? -0.58 : 0, H(foot.x, foot.z) - y - 0.2)), corner(k, 23 + rise), 0.145, steel)
         for (let a = 0; a < 20 + rise; a += 4) {
           rod(corner(k, a), corner(-k, a + 4), 0.066, steel)
           rod(
@@ -1877,7 +1884,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         b = line[i + 1] || line[i]
       const angle = atan2(b[1] - a[1], b[0] - a[0]),
         y = H(x, z)
-      const localPins = high && (yardPins?.get(line[i]) || valleyTower({ x, z, angle, H, frame, rod }))
+      const localPins = high && (yardPins?.get(line[i]) || valleyTower({ x, z, angle, H, frame, rod, posts: plants.posts }))
       // The long span across the lake clears the sand ridge from the
       // footbridge. Estimate three extra lattice bays on its two supports.
       const rise = (x === 58 && z === -610) || (x === 284 && z === -288.8) ? 12 : 0
@@ -1908,7 +1915,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     }
   }
   await breathe()
-  roadsidePosts(scene, data.roads, H, frame, rod, surface)
+  roadsidePosts(scene, data.roads, H, frame, rod, surface, plants.posts)
   // Retain the town's seeded details after replacing the polygon-edge rocks.
   for (const [k, path] of data.areas)
     if (k === 4) for (let i = 0; i < Math.ceil(path.length / 4) * 5; i++) rand()
@@ -1944,9 +1951,10 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   // Preserve the procedural seed after retiring the old ring of fourteen rocks.
   for (let k = 0; k < 14; k++) rand()
   await breathe()
-  const wind = stonemason({ scene, frame, H, rod, assets, season, plants, solid, Batch, apron, surface })
+  // On a slow line the statue may still be on its way.
+  const wind = stonemason({ scene, frame, H, rod, assets, statue: await assets.stonemason, season, plants, solid, Batch, apron, surface })
   avenue({ roads: data.roads, lookup: roadLookup, H, plants, rod, frame })
-  oldTrees({ scene, H, assets, plants, season, overcast })
+  oldTrees({ scene, assets, plants, season, overcast }, await groves())
   for (const [x, z, w, h, turn, tint, lift] of knollRocks) boulder(x, z, w, h, turn, tint, lift)
   crossingDetails({ solid, plants, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
   await breathe()
@@ -2018,15 +2026,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   solid.finish(scene, null, {}, true).material.userData.streetObjects = true
   walls.finish(scene, houseFronts(surface, assets, frontNumbers(rand)), {}, true)
   const roofs = tops.finish(scene, null, {}, true)
-  roofs.material.onBeforeCompile = (s) => {
-    s.uniforms.season = season
-    s.fragmentShader =
-      'uniform vec3 season;\n' +
-      s.fragmentShader.replace(
-        '#include <color_fragment>',
-        '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.77,.79),season.z*.93);',
-      )
-  }
+  roofSnow(roofs.material, season)
   await breathe()
   instances(new T.BoxGeometry(), boxes)
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods)

@@ -30,6 +30,8 @@ for (const folder of ['audio', 'geo', 'photos', 'textures']) {
 }
 for (const name of ['licenses.txt', 'CDLA-Permissive-2.0.txt']) assets[name] = uri(name)
 let doc = read('index.html', 'utf8')
+// The site itself gets several scripts.
+if (doc.split('<script type="module"').length !== 2) throw new Error('Build with --mode friends, or use npm run friends')
 const script = doc.match(/<script type="module"[^>]*src="([^"]+)"><\/script>/)
 const style = doc.match(/<link rel="stylesheet"[^>]*href="([^"]+)">/)
 const css = read(style[1], 'utf8').replace(

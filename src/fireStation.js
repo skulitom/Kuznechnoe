@@ -2,6 +2,7 @@ import * as T from 'three'
 import { away } from './sheet.js'
 import { paving } from './paving.js'
 import { dandelion } from './treePlacement.js'
+import { roofSnow } from './roofSnow.js'
 import {
   fireStationId, front, base, main, annex, stationPoint, ridge, mainRoof, annexRoof, doors, entrance, pavingLift,
   forecourt, oldAsphalt, yard, yardLevel, garden, gardenLevel, stair, treadLevel, landing, westWall, southWall,
@@ -719,18 +720,19 @@ export function fireStation({
     // The lamps over the doors light the walls as well as the forecourt.
     mesh.material.userData.streetObjects = true
   }
-  const snowy = (mesh, weight, fall = '') => {
-    mesh.material.onBeforeCompile = shader => {
-      shader.uniforms.season = season
-      shader.fragmentShader = 'uniform vec3 season;\n' + shader.fragmentShader.replace('#include <color_fragment>',
-        `#include <color_fragment>\n${fall}diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.77,.79),season.z*${weight});`)
-    }
-    return mesh
+  for (const [batch, map, name] of [[sheets, slate(surface), 'roof'], [caps, concrete, 'copings']]) {
+    const mesh = batch.finish(scene, map, {}, true)
+    mesh.name = 'fire station ' + name
+    roofSnow(mesh.material, season)
   }
-  const roofing = snowy(sheets.finish(scene, slate(surface), {}, true), '.93')
-  roofing.name = 'fire station roof'
-  snowy(caps.finish(scene, concrete, {}, true), '.9').name = 'fire station copings'
-  const lawn = snowy(soil.finish(scene, turfTile(surface)), '.94', 'diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.42,1.06,.86),season.y*.7);\n')
+  const lawn = soil.finish(scene, turfTile(surface))
+  lawn.material.onBeforeCompile = shader => {
+    shader.uniforms.season = season
+    shader.fragmentShader = 'uniform vec3 season;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.42,1.06,.86),season.y*.7);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.77,.79),season.z*.94);`)
+  }
   lawn.name = 'fire station garden'
   const glass = panes.finish(scene, atlas)
   glass.name = 'fire station windows'
@@ -835,7 +837,7 @@ function siteFixtures({ frame, local, box, rod, cable, solid, H, at, random, sce
     const [m, n] = gate.latch
     rod(local(u, 1.97, w), local(m, 2, n), 0.022, 0x1f2124)
   }
-  net.finish(scene, wire, { transparent: true, depthWrite: false, forceSinglePass: true }).name = 'fire station fence'
+  net.finish(scene, wire, { transparent: true, depthWrite: false, forceSinglePass: true, userData: { net: true } }).name = 'fire station fence'
 
   // Grey pickets and a rail along the top of the wall over the street.
   const wall = about(...southWall)

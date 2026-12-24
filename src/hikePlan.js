@@ -8,7 +8,7 @@
 import { streetLine } from './streetLine.js'
 import { outlineDistance } from './outline.js'
 
-const { sin, cos, hypot, min, max, floor, PI } = Math
+const { abs, sin, cos, hypot, min, max, floor, PI } = Math
 
 export const trailName = 'тропа Хо Ши Мина'
 // The same points as in the map, so that this module needs no map data.
@@ -104,7 +104,7 @@ export function hikeTrees() {
     stems.push({ x, z, h, r, kind })
   }
   const clear = (x, z, gap) => stems.every((t) => hypot(t.x - x, t.z - z) > gap) &&
-    stones.every((b) => hypot(b.x - x, b.z - z) > b.r * 1.15 + .25) &&
+    stones.every((b) => abs(b.x - x) > b.r * 1.15 + .25 || hypot(b.x - x, b.z - z) > b.r * 1.15 + .25) &&
     fallen.every(({ a, b }) => { const [s, off] = alongTrail(x, z), u = (s - a[0]) * (b[0] - a[0]) + (off - a[1]) * (b[1] - a[1])
       const t = max(0, min(1, u / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2)))
       return hypot(s - a[0] - t * (b[0] - a[0]), off - a[1] - t * (b[1] - a[1])) > .75 }) &&
@@ -154,7 +154,6 @@ export function hikeBlocked(x, z) {
         solid.get(id).push([a, b, (r + .27) ** 2])
       }
     }
-    for (const t of hikeTrees().stems) add(t.x, t.z, t.r)
     for (const [s, off] of [warning, post]) add(...trailSpot(s, off).slice(0, 2), .07)
     // The toppled spruce across the end of the walk, and the root plates.
     for (const { a, b, r, plate: high } of fallen) if (high) {

@@ -21,9 +21,13 @@ import { gardenMargin } from './pondGardens.js'
 import { cornerView } from './crossroads.js'
 
 const { cos, sin, floor, PI } = Math
-export const kinds = ['clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine', 'heath', 'lichen', 'bracken', 'horsetail', 'lily', 'sorrel', 'fir']
+export const kinds = [
+  'clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine', 'heath', 'lichen', 'bracken', 'horsetail', 'lily', 'sorrel', 'fir',
+  'cowwheat', 'reed', 'bramble', 'maylily', 'oakfern', 'hairgrass', 'rowan', 'juniper', 'sward',
+  'strawberry', 'seal', 'meadowsweet', 'polypody', 'orpine',
+]
 // Those that still stand in winter.
-const woodyKinds = new Set(['pine', 'brush', 'fir'])
+const woodyKinds = new Set(['pine', 'brush', 'fir', 'rowan', 'juniper'])
 const up = new T.Vector3(0, 1, 0)
 const radial = (a, r, y) => new T.Vector3(cos(a) * r, y, sin(a) * r)
 
@@ -40,14 +44,14 @@ export function plantShape(kind) {
     positions.push(...p)
     surface.push(u, v, id)
   }
-  // Sweep a strip along the axis, bending leaves down at the tip.
-  function spray(a, b, width, id, roll = 0, arch = 0) {
+  // Sweep a strip along the axis, bending leaves down at the tip. Low leaves do with two `parts`.
+  function spray(a, b, width, id, roll = 0, arch = 0, parts = 3) {
     const axis = b.clone().sub(a).normalize()
     const across = axis.clone().cross(up)
     if (across.lengthSq() < 0.0001) across.set(1, 0, 0)
     across.normalize().applyAxisAngle(axis, roll)
     if (flowering.has(id)) blooms.push({ a, b, across, width, id })
-    const segments = arch ? 3 : 1
+    const segments = arch ? parts : 1
     for (let i = 0; i <= segments; i++) {
       const t = i / segments
       const centre = a.clone().lerp(b, t)
@@ -95,9 +99,10 @@ export function plantShape(kind) {
       spray(root, radial(1.6 * i, 0.23, 0.58 + 0.15 * sin(i * 4)), 0.4, tile.herb, 0.81 * i)
     spray(head.clone().multiplyScalar(0.73), radial(1, 0.065, 1.05), 0.22, tile.herb, 0.87)
   } else if (kind === 'heath') {
+    // Loose shoots from one foot, some lying, with gaps between them.
     for (let i = 0; i < 9; i++) {
-      const a = 2.4 * i, r = 0.12 + 0.1 * i
-      spray(radial(a, r * 0.35, -0.12), radial(a, r * 1.15, 1.02 - 0.05 * i), 1.15, tile.heather, 0.5 * cos(3 * i))
+      const a = 2.4 * i, r = .1 + .085 * i
+      spray(radial(a, r * .3, -.1), radial(a, r * 1.12, 1.03 - .052 * i), 1.02, tile.heather, .6 * cos(3 * i))
     }
   } else if (kind === 'lichen') {
     for (let i = 0; i < 3; i++)
@@ -128,14 +133,93 @@ export function plantShape(kind) {
   } else if (kind === 'lily') {
     for (let i = 0; i < 3; i++) {
       const a = 2.1 * i, p = radial(a, .36, -.04)
-      for (const way of [-.8, .8]) spray(p, p.clone().add(radial(a + way, .42, .82 - .1 * i)), .52, tile.lily, .35 * way, .09)
+      for (const way of [-.8, .8]) spray(p, p.clone().add(radial(a + way, .42, .82 - .1 * i)), .52, tile.lily, .35 * way, .09, 2)
       if (i < 2) spray(p, p.clone().add(radial(a + 1.6, .1, .84)), .56, tile.bells, .7 * i)
     }
   } else if (kind === 'sorrel') {
     // Small tufts, so that they follow the ground. The fraction marks the lighter green of its leaves.
     for (let i = 0; i < 4; i++) {
       const a = 2.4 * i
-      spray(radial(a, -.52 + .1 * i, -.1), radial(a, .8 - .06 * i, -.02 + .16 * (i % 2)), 1.05, tile.mat + .25, .24 * cos(2 * i), .1 + .05 * i)
+      spray(radial(a, -.52 + .1 * i, -.1), radial(a, .8 - .06 * i, -.02 + .16 * (i % 2)), 1.05, tile.mat + .25, .24 * cos(2 * i), .1 + .05 * i, 2)
+    }
+  } else if (kind === 'cowwheat') {
+    // Three thin stems on each picture, leaning a little outwards.
+    for (let i = 0; i < 4; i++) {
+      const a = 2.4 * i, p = radial(a, .16 * i, -.06)
+      spray(p, p.clone().add(radial(a + .6, .34, .98 - .07 * i)), 1.05, tile.cowwheat, .5 * sin(3 * i))
+    }
+  } else if (kind === 'reed') {
+    // Small-reed: a loose tussock of leaves bowed over to every side, with a few tall stems.
+    for (let i = 0; i < 2; i++) spray(radial(i, .02, -.06), radial(1.57 * i, .05, .95), 1.3, tile.blades, 1.57 * i)
+    for (let i = 0; i < 4; i++) spray(radial(1.57 * i + .7, .06, -.06), radial(1.57 * i + .7, .5 + .1 * sin(2 * i), .68 + .12 * sin(3 * i)), 1.1, tile.blades, .5 * cos(2 * i), .05)
+    for (let i = 0; i < 2; i++) spray(radial(2.6 * i, .05, -.05), radial(2.6 * i, .14 + .1 * i, 1.9 - .3 * i), .56, tile.plume, 1.3 * i)
+  } else if (kind === 'bramble') {
+    // Leaves of three on thin stalks, held out flat. They stand along runners over the ground.
+    for (let i = 0; i < 8; i++) {
+      const a = 2.4 * i, p = radial(a, .1 + .115 * i, .06), q = p.clone().add(radial(a + .7 * sin(3 * i), .36, .27 + .09 * cos(2 * i)))
+      spray(p, q, .37, tile.bramble, .16 * sin(5 * i), .13, 2)
+    }
+  } else if (kind === 'strawberry') {
+    // The same kind of leaf, smaller and lighter, on upright stalks. The fraction marks it.
+    for (let i = 0; i < 7; i++) {
+      const a = 2.4 * i, p = radial(a, .1 + .1 * i, .02), q = p.clone().add(radial(a + .9 * sin(2 * i), .27, .36 + .16 * cos(3 * i)))
+      spray(p, q, .34, tile.bramble + .25, .2 * sin(5 * i))
+    }
+  } else if (kind === 'maylily') {
+    // The fraction marks the small leaves of a carpet, which stay light though they lie low.
+    for (let i = 0; i < 4; i++) {
+      const a = 2.4 * i, out = i ? .56 : 0, y = .34 - .05 * i, p = radial(a, out, y)
+      spray(p.clone().add(radial(a + 1.2, -.44, -.03)), p.clone().add(radial(a + 1.2, .44, .05)), .88, tile.maylily + .25, .14 * cos(3 * i), .06, 2)
+    }
+  } else if (kind === 'oakfern') {
+    // Every frond is parted in three and lies level on a dark stalk as thin as a wire.
+    for (let i = 0; i < 5; i++) {
+      const a = 2.4 * i, foot = radial(a, .1 + .19 * i, -.05), top = foot.clone().add(radial(a, .12, .66 - .05 * i))
+      stem(foot, top, .009, .006, -2)
+      for (const way of [-1.15, 0, 1.15]) spray(top, top.clone().add(radial(a + way, way ? .45 : .58, -.07)), way ? .36 : .46, tile.fern)
+    }
+  } else if (kind === 'sward') {
+    // The soft low grass of light woods, without stems.
+    for (let i = 0; i < 4; i++) spray(radial(1.7 * i, .06, -.08), radial(1.7 * i, .34 + .12 * sin(3 * i), .84 + .12 * cos(2 * i)), 1.4, tile.blades + .25, .6 * sin(2.3 * i))
+  } else if (kind === 'hairgrass') {
+    for (let i = 0; i < 3; i++) spray(radial(i, .03, -.05), radial(1.05 * i, .1, .98 - .06 * i), 1.1, tile.hairgrass, 1.05 * i)
+  } else if (kind === 'rowan') {
+    // A sapling: one or two thin stems with leaves of many leaflets.
+    for (const [a, top, count] of [[.4, 1, 18], [3.3, .66, 9]]) {
+      const head = radial(a, .13, top)
+      stem(root, head, .0085, .0035, -3)
+      for (let i = 0; i < count; i++) {
+        const t = .24 + .76 * i / (count - 1), p = root.clone().lerp(head, t), turn = a + 2.4 * i, long = .23 - .1 * Math.abs(t - .5)
+        spray(p, p.clone().add(radial(turn, long * (1.02 - .55 * (i === count - 1)), .05 + .07 * t - .1 * (1 - t) * sin(5 * i))), .62 * long, tile.rowan, .4 * sin(4 * i))
+      }
+    }
+  } else if (kind === 'juniper') {
+    // A few bent stems, bare below, that open like a vase, with loose tufts and gaps farther up.
+    for (let i = 0; i < 5; i++) {
+      const a = 1.257 * i + .5 * sin(5 * i), top = 1.03 - .13 * i, lean = .06 + .034 * i
+      const knee = radial(a, .3 * lean + .02, .36 * top), head = radial(a + .35, lean, top)
+      stem(radial(a, .025, -.06), knee, .0105, .0075, -3)
+      stem(knee, head, .0075, .0025, -3)
+      for (let k = 0; k < 8; k++) {
+        const t = k / 7, p = knee.clone().lerp(head, .96 * t - .12 * (k % 2)), turn = a + 2.4 * k, long = .29 - .1 * t
+        spray(p, p.clone().add(k > 6 ? radial(turn, .05, .17) : radial(turn, .66 * long, .74 * long)), .235, tile.juniper, 1.3 * sin(3 * k + i))
+      }
+    }
+  } else if (kind === 'polypody') {
+    // Leathery fronds out of one crack, the outer ones hanging.
+    for (let i = 0; i < 10; i++) {
+      const a = 2.4 * i, t = i / 9
+      spray(radial(a, .05, 0), radial(a, .42 + .52 * t, .86 - .92 * t), .34, tile.polypody, .35 * cos(2 * i), .1 + .16 * t)
+    }
+  } else if (kind === 'meadowsweet') {
+    for (let i = 0; i < 3; i++) spray(radial(2.1 * i, .05, -.03), radial(2.1 * i, .13, 1 - .07 * i), .78, tile.meadowsweet, 1.05 * i, .05)
+  } else if (kind === 'orpine') {
+    for (let i = 0; i < 3; i++) spray(radial(2.1 * i, .06, -.04), radial(2.1 * i, .2, .97 - .08 * i), .86, tile.orpine, 1.05 * i, .05)
+  } else if (kind === 'seal') {
+    // A loose row of stems that all lean towards the light.
+    for (let i = 0; i < 5; i++) {
+      const p = radial(2.4 * i, .3 * Math.sqrt(i) * .9, -.04), tilt = .3 * sin(2.3 * i)
+      spray(p, p.clone().add(new T.Vector3(.12 * cos(tilt), 1 - .07 * i, .12 * sin(tilt) + .1 * (i % 2))), 1.05, tile.seal, .55 * sin(3 * i), .07)
     }
   } else if (kind === 'fir') {
     const top = radial(1, .02, .94)
@@ -144,7 +228,7 @@ export function plantShape(kind) {
       const t = level / 8, p = root.clone().lerp(top, .1 + .84 * t)
       for (let i = 0; i < 6 - (level > 5); i++) {
         const a = 1.047 * i + .52 * level + .3 * sin(3 * i + level), long = .4 * (1 - .82 * t) * (1 + .16 * sin(5 * i + 2 * level))
-        spray(p, p.clone().add(radial(a, long, .05 + .1 * t - .16 * long)), .8 * long + .05, tile.fir, .3 * sin(4 * i + level), .02 + .05 * long)
+        spray(p, p.clone().add(radial(a, long, .05 + .1 * t - .16 * long)), .8 * long + .05, tile.fir, .3 * sin(4 * i + level), level < 4 ? .02 + .05 * long : 0)
       }
     }
     for (const roll of [0, 1.57]) spray(radial(1, .02, .84), radial(1, .02, 1.06), .1, tile.fir, roll)
@@ -207,7 +291,8 @@ export function plantShape(kind) {
 // lawns. Do not consume the town's random sequence or plant on flower cards.
 export function plantPatches(plants, roads, walks, wet) {
   const patches = new Map()
-  const occupied = new Set(),
+  // A bit for each square of 54 cm on the map, set when a plant stands there. A Set of so many lies all over the memory, and each look at it has to wait.
+  const across = 10400, occupied = new Uint32Array(across * across / 32),
     wood = new Set()
   const rows = []
   for (const points of [plants.grass, plants.meadow]) {
@@ -219,10 +304,10 @@ export function plantPatches(plants, roads, walks, wet) {
       const seed = x * 17.391 + z * 53.719
       const roll = seed - floor(seed)
       if (roll > (points === plants.grass ? 0.44 : 0.33)) continue
-      const cell = floor(x * 1.85) * 16384 + floor(z * 1.85)
-      if (occupied.has(cell)) continue
-      const wave = sin(x * 0.61 + z * 0.32) + cos(z * 0.87 - x * 0.36)
+      const cell = (floor(x * 1.85) + across / 2) * across + floor(z * 1.85) + across / 2
+      if (occupied[cell >> 5] >> cell & 1) continue
       const t = seed * 7.37 - floor(seed * 7.37)
+      const wave = h < 0.26 || t >= 0.7 ? 0 : sin(x * 0.61 + z * 0.32) + cos(z * 0.87 - x * 0.36)
       const u = seed * 31.17 - floor(seed * 31.17)
       const margin = trackMargin(x, z)
       const stand = floor(x / 3) * 2048 + floor(z / 3)
@@ -253,7 +338,7 @@ export function plantPatches(plants, roads, walks, wet) {
         wet(x, z, 0.11) || trodden(x, z) || youthTrodden(x, z) || jubileeTrodden(x, z) || onShkolnayaFloor(x, z, spread) || onAlmazFloor(x, z, spread) || onBackyard(x, z, spread * .6) || onGardenFloor(x, z, spread) || onMiddleFloor(x, z, spread)
       )
         continue
-      occupied.add(cell)
+      occupied[cell >> 5] |= 1 << cell
       if (kind === 'pine' || kind === 'brush') wood.add(stand)
       rows.push(x, points[i + 1] + (points === plants.grass ? 0.042 : 0.006), z, size, kinds.indexOf(kind))
     }
@@ -265,12 +350,23 @@ export function plantPatches(plants, roads, walks, wet) {
     rows.push(x, low[i + 1], z, size, kinds.indexOf(low[i + 4] ? 'lichen' : 'heath'))
   }
   walks.trim(rows, 5)
+  // Neighbours in the list mostly share a patch. All patches together fill a single array.
+  let last, patch
   for (let i = 0; i < rows.length; i += 5) {
     const key = floor(rows[i] / 16) * 1000 + floor(rows[i + 2] / 16)
-    if (!patches.has(key)) patches.set(key, [])
-    patches.get(key).push(rows[i], rows[i + 1], rows[i + 2], rows[i + 3], rows[i + 4])
+    if (key !== last) {
+      patch = patches.get(last = key)
+      if (!patch) patches.set(key, patch = [])
+    }
+    patch.push(i)
   }
-  for (const [key, values] of patches) patches.set(key, new Float32Array(values))
+  const all = new Float32Array(rows.length)
+  let filled = 0
+  for (const [key, starts] of patches) {
+    const from = filled
+    for (const i of starts) for (let k = 0; k < 5; k++) all[filled++] = rows[i + k]
+    patches.set(key, all.subarray(from, filled))
+  }
   return patches
 }
 
@@ -312,6 +408,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
         float a=seed.x*6.283;
         mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
         vec3 p=position*abs(root.w);
+        // Cow-wheat lives for one summer. In spring it is a seedling, and by autumn half of it has gone.
+        if(surface.z==${tile.cowwheat}.) p*=season.x>.5?.5:season.y>.5?.85*step(.5,seed.y):1.;
         p.xz=turn*p.xz*(.86+.38*seed.y);
         float bend=position.y*position.y*abs(root.w)*(woody?.032:.108);
         p.xz+=vec2(1.,.42)*gust(root.xz)*bend;
@@ -327,13 +425,13 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           else if(seed.y<.54)st.z=${tile.white}.;
         } else if(st.z==${tile.cream}. && season.y>.5) st.z=${tile.grass}.;
         else if(st.z==${tile.bells}.) {
-          // It flowers around the end of spring and has berries in autumn.
+          // It flowers around the end of spring, stands in leaf in summer and has berries in autumn.
           if(season.y>.5)st.z=${tile.fruit}.;
-          else if(season.x<.5 && seed.y>.3)st.z=${tile.lily}.;
+          else if(season.x<.5)st.z=${tile.lily}.;
         }
         else if(st.z==${tile.heather}. && root.w<${heatherHeight}) st.z=${tile.lingon}.;
         tone=seed.y;
-        light=(.68+.51*seed.x)*(.41+.69*smoothstep(-.06,.85,position.y));
+        light=(.68+.51*seed.x)*(.41+.69*smoothstep(-.06,surface.z==${tile.maylily + .25}?.42:.85,position.y));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
@@ -355,18 +453,60 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
         } else {
           float id=floor(st.z+.5);
           vec2 cell=vec2(mod(id,4.),${atlasRows - 1}.-floor(id/4.));
-          vec4 t=texture2D(atlas,(cell+st.xy)*vec2(.25,${1 / atlasRows}));
+          // The gaps between the leaflets of a fern show from a little farther off.
+          vec4 t=texture2D(atlas,(cell+st.xy)*vec2(.25,${1 / atlasRows}),id==${tile.fern}.?-1.:0.);
           if(t.a<.32)discard;
           vec3 rgb=min(vec3(1.),t.rgb/max(t.a,.47));
           c=rgb*rgb*(.62+.49*st.y);
-          if(id==${tile.mat}.) c*=st.z>${tile.mat}.1?vec3(1.12,1.02,.5):vec3(1.18,1.32,1.34);
+          if(id==${tile.mat}.) c*=st.z>${tile.mat}.1?vec3(3.3,2.4,2.1):vec3(1.18,1.32,1.34);
+          if(id>${tile.fir}.5) {
+            // Painted in the colours of the photographs already. Spring has no yellow on the
+            // cow-wheat, no plumes on the grasses and no berries, and only then May lily is in flower.
+            float pale=min(rgb.r,min(rgb.g,rgb.b)), warm=rgb.r-rgb.b, leaf=smoothstep(.0,.06,rgb.g-rgb.r);
+            c*=.8;
+            if(id==${tile.cowwheat}. && season.x>.5 && warm>.3)discard;
+            if((id==${tile.plume}. || (id==${tile.hairgrass}. && leaf<.3)) && season.x>.5)discard;
+            if(id==${tile.maylily}.){
+              c=mix(c*1.25,vec3(.09,.16,.055),(1.-season.x)*smoothstep(.72,.8,pale));
+              c=mix(c,vec3(1.5+.5*tone,1.12,.3)*c.g,season.y*.9);
+            }
+            if(id==${tile.rowan}.){
+              // The leaflets turn orange and crimson, and winter takes them.
+              if(season.z>.5)discard;
+              c=mix(c,mix(vec3(1.7,.62,.12),vec3(1.5,.24,.13),tone)*(c.g+.03),season.y*.94);
+            } else if(id==${tile.juniper}.)
+              c=mix(c*vec3(1.02,.95,.74),vec3(.67,.73,.79),season.z*.8*smoothstep(.3,.5,rgb.g+.25*st.y-.1));
+            else if(id==${tile.cowwheat}.) c=mix(c,vec3(.2,.13,.075)*(.3+.7*rgb.g),season.y*(.7+.3*tone));
+            // Solomon's seal turns yellow. Orpine is short in spring and flowers late, then its heads go rusty.
+            else if(id==${tile.seal}.) c=mix(c*mix(vec3(1.),vec3(.98,1.14,.8),season.x),vec3(1.5+.3*tone,1.12,.26)*c.g,season.y*.92);
+            else if(id==${tile.orpine}.){
+              if(season.x>.5 && st.y>.4)discard;
+              float head=smoothstep(.62,.72,rgb.r)*smoothstep(.5,.62,st.y);
+              c=mix(c,mix(vec3(1.25,.85,.3)*c.g,vec3(.31,.13,.075)*(.35+.75*rgb.g),head),season.y*.85);
+            }
+            // In spring meadowsweet has only leaves. Its cream heads ripen brown.
+            else if(id==${tile.meadowsweet}.){
+              if(season.x>.5 && st.y>.5)discard;
+              float head=smoothstep(.72,.8,rgb.r)*smoothstep(.6,.7,st.y);
+              c=mix(c,mix(vec3(1.5,1.,.34)*c.g,vec3(.3,.19,.09)*(.3+.8*rgb.g),head),season.y*(.45+.5*tone));
+            }
+            // The sward is a fresher green than the leaves of small-reed.
+            else if(st.z>${tile.blades}.1 && id==${tile.blades}.) c=mix(c*mix(vec3(.86,1.,.6),vec3(.95,1.2,.55),season.x),vec3(1.3,1.02,.45)*c.g,season.y*(.25+.45*tone));
+            else if(id<${tile.bramble}.5 || id==${tile.hairgrass}.) {
+              if(st.z>${tile.bramble}.1)c*=vec3(1.3,1.22,1.1);
+              float dry=id==${tile.bramble}.?tone:.35+.5*tone;
+              c*=mix(vec3(1.),vec3(.95,1.16,.8),season.x);
+              c=mix(c,(id==${tile.bramble}.?vec3(1.75,.82,.2):vec3(1.5,1.16,.6))*c.g,season.y*dry);
+            }
+          } else
           if(id==${tile.needles}.||id==${tile.candle}.||id==${tile.fir}.) {
-            c*=vec3(.77,.85,.84);
+            // Young firs are lighter than the grown ones.
+            c*=id==${tile.fir}.?vec3(1.9,1.2,1.7):vec3(.77,.85,.84);
             // On a young fir the snow lies on every branch.
             c=mix(c,vec3(.67,.73,.79),season.z*(id==${tile.fir}.?.85*smoothstep(.2,.42,rgb.g+.25*st.y-.1):smoothstep(.33,.79,rgb.g)*(.23+.68*st.y)));
           } else if(id>${tile.lichen}.5) {
             // Lily leaves go yellow first, horsetail turns pale straw. The berries stay red.
-            c*=mix(vec3(.82,.9,.74),vec3(.98,1.16,.78),season.x);
+            c*=mix(vec3(.9,.82,.95),vec3(.98,1.12,.82),season.x);
             if(id<${tile.bells}.)c=mix(c,vec3(1.35+.5*tone,1.02,.24)*c.g,season.y*.9);
           } else if(id>${tile.spent}.5) {
             // Heather flowers in late summer and turns rusty. The other two stay as they are.
@@ -383,7 +523,9 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           } else if(id!=${tile.bareBirch}. && id!=${tile.bareWillow}.) {
             c*=mix(vec3(.94,1.,.88),vec3(1.04,1.2,.82),season.x);
             vec3 straw=vec3(1.04+.84*tone,.57+.31*tone,.23)*c.g;
-            c=mix(c,straw,season.y*.93);
+            // Wood sorrel stays green till the snow comes, only paler.
+            if(st.z>${tile.mat}.1&&st.z<${tile.mat}.5)c=mix(c,vec3(.6+.35*tone,1.02,.25)*c.g,season.y*.8);
+            else c=mix(c,straw,season.y*.93);
           }
         }
         gl_FragColor=vec4(c*light*mix(vec3(1.),vec3(.63,.74,.81),overcast),1.);
