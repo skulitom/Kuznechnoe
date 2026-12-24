@@ -116,7 +116,7 @@ export const porches = [
 ]
 
 // Convex pieces of the worn asphalt, and the drive out to Tsentralnaya.
-export const pavingLift = 0.061
+export const pavingLift = 0.078
 export const yard = [
   [[-66.5, -256.7], [-57.6, -263], [-49, -262.3], [-41.9, -251.9], [-41.2, -236.2], [-58.5, -231.1], [-65.1, -239.2]],
   [[-58.5, -231.1], [-41.2, -236.2], [-41.6, -224.6], [-45.2, -225.2]],
