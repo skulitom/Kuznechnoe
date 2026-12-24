@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { webcrypto } from 'node:crypto'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { downloads } from '../src/downloads.js'
 import { firstFiles, markFiles, markOf } from './pagesAssets.mjs'
+import { parts } from '../vite.config.js'
 
 const soon = () => new Promise(resolve => setTimeout(resolve))
 const location = { href: 'https://example.test/Kuznechnoe/?season=winter#walk=1,2' }
@@ -106,4 +107,17 @@ test('the page carries the marks of the files next to it and begins with the fir
   assert.equal(web.kept.size, first.length, 'every mark fits its file')
   writeFileSync(join(dir, 'index.html'), page)
   await assert.rejects(markFiles(dir, ['geo/none.bin']), /Not in the build/)
+})
+
+test('the script is cut at files that exist, and its last part knows the version of the page', () => {
+  const files = ['node_modules/three/', ...readdirSync('src').map(name => 'src/' + name)]
+  for (const [name, place] of Object.entries(parts)) assert.ok(files.some(file => place.test(file)), name)
+  // src/pageVersion.js reads the name of the part that it is in. All that the world needs comes in earlier ones.
+  const needed = new Set(), look = name => {
+    if (needed.has(name)) return
+    needed.add(name)
+    for (const [, next] of readFileSync('src/' + name, 'utf8').matchAll(/(?:from|import) '\.\/([\w-]+\.js)'/g)) look(next)
+  }
+  look('world.js')
+  assert.ok(needed.has('model.js') && needed.has('residences.js') && !needed.has('pageVersion.js'))
 })
