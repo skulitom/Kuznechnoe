@@ -1403,15 +1403,6 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   if (hasOutskirts) outskirtWoods({ H, plants, clear: (x, z, margin) => !roadLookup.blocked(x, z, null, margin) && !onShkolnayaPlots(x, z) && !onShkolnayaFloor(x, z, margin) && !onBackyard(x, z, margin) && !onAlmazPlots(x, z) && !onAlmazFloor(x, z, margin) && !onGardenStreets(x, z) && !onGardenFloor(x, z, margin) && (z < oldSouth || x < 1740 || H(x, z) > lakeLevel + .14) })
   walks.draw({ scene, H, Batch, assets, season })
   await breathe()
-  const joins = paths.junctions(edges.paved, edges.yard)
-  trimJunctions(joins, plants)
-  const corners = roadCorners(paths.nodes.values(), edges.paved, paths.beside)
-  trimCorners(corners, plants)
-  edges.ends(paths.nodes.values())
-  edges.draw({ scene, H, Batch, assets, season, plants })
-  cornerSurface(corners, { scene, H, Batch, assets, season })
-  junctionSurface(joins, { scene, H, Batch, assets, season })
-  await breathe()
   // Paving already follows the terrain with a physical height offset.
   // A slope bias drags it in front of contact shadows at grazing angles.
   const flat = { polygonOffset: true, polygonOffsetUnits: -1 }
@@ -1972,6 +1963,16 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     surface,
     assets,
   })
+  await breathe()
+  // The last forecourts are laid by now, and hide the edges that they cover.
+  const joins = paths.junctions(edges.paved, edges.yard)
+  trimJunctions(joins, plants)
+  const corners = roadCorners(paths.nodes.values(), edges.paved, paths.beside)
+  trimCorners(corners, plants)
+  edges.ends(paths.nodes.values())
+  edges.draw({ scene, H, Batch, assets, season, plants })
+  cornerSurface(corners, { scene, H, Batch, assets, season })
+  junctionSurface(joins, { scene, H, Batch, assets, season })
   await breathe()
   finishBrickwork(redWalls, scene, surface, assets)
   const concrete = assets.concrete_wall_004

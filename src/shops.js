@@ -181,5 +181,5 @@ export function localFrontages({ data, H, frame, rod, tops, solid, apron, glazin
     ],
     0x999894,
   )
-  kerb([989, -395.1], [1013.4, -386.3])
+  kerb([989, -395.1], [1012.6, -386.6])
 }
