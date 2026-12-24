@@ -500,9 +500,9 @@ test('nothing is repeated to somebody who cannot hear', async () => {
   a.send('wave')
   const before = net.hive.overheard.length
   await wait(20000 / speed)
-  // Only a short question every now and then.
+  // Only a short question every now and then, and on every new connection who leads the walk.
   const said = net.hive.overheard.slice(before).filter(m => m.from.who === 'host')
-  assert.ok(said.length < 14 && said.every(m => m.bytes.length < 160), said.map(m => m.bytes.length).join())
+  assert.ok(said.length < 18 && said.every(m => m.bytes.length < 160), said.map(m => m.bytes.length).join())
   net.offline.delete('guest')
   stop()
 })

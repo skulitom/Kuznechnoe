@@ -116,6 +116,7 @@ export function creature(kind, { variant = false, coat = kind === 'cow' ? 'black
 export function animalView(scene, prepare, reduced) {
   const group = new T.Group(), worn = new Map(), spare = {}
   group.name = 'animals'
+  group.userData.alive = true
   scene.add(group)
   const shadows = new T.InstancedMesh(disc(), new T.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, color: 0x000000, opacity: .46 }), 48)
   shadows.count = 0

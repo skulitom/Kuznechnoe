@@ -172,7 +172,7 @@ test('friends step round one another, and squeeze past where there is no room', 
 })
 
 test('a rider drops smoothly on disconnect or partner movement, with no extra jump', () => {
-  for (const lost of [undefined, { ...base, x: 2 }, { ...base, jumping: true }]) {
+  for (const lost of [undefined, { ...base, x: 2 }, { ...base, y: 1, jumping: true }]) {
     const { w, state, mount, step } = partners()
     mount()
     step(0.05, lost)

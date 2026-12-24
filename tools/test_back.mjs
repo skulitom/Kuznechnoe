@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { backButton } from '../src/backButton.js'
 import { loadingBar } from '../src/loadingBar.js'
+import { loadingTips, tipReader } from '../src/loadingTips.js'
 import { keepPlace, lastPlace } from '../src/resume.js'
 
 // A tab with a history that behaves like the real one: moves arrive later.
@@ -253,4 +254,26 @@ test('the loading bar only moves forward and ends full', async () => {
   assert.equal(progress.value, 1)
   assert.equal(bar['aria-valuenow'], '100')
   assert.ok(label.textContent)
+})
+
+test('each visit reads on where the last one stopped', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const kept = new Map(), store = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }
+  const browser = { localStorage: store, sessionStorage: store, location: { protocol: 'https:' } }, place = {}, read = []
+  for (let visit = 0; visit < loadingTips.length / 2; visit++) {
+    const close = tipReader(place, browser)
+    read.push(place.textContent)
+    t.mock.timers.tick(6000)
+    read.push(place.textContent)
+    close()
+    t.mock.timers.tick(60000)
+    assert.equal(place.textContent, read.at(-1), 'nothing changes after loading')
+  }
+  assert.equal(new Set(read).size, loadingTips.length)
+  // A damaged record begins at the beginning.
+  kept.set('kuznechnoe.tip', 'walk')
+  tipReader(place, browser)()
+  assert.equal(place.textContent, read[0])
+  // They have to fit three lines of a small phone.
+  for (const [ru, en] of loadingTips) assert.ok(ru.length < 125 && en.length < 125, en)
 })

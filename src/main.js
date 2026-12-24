@@ -2,18 +2,31 @@ import './hypot.js'
 import '@fontsource-variable/onest'
 import './style.css'
 import { badges } from './badges.js'
-import { heldItem, pocket, slotKey, slotKeys } from './pocket.js'
-import { carried } from './items.js'
+import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
+import { carried, titleOf } from './items.js'
 import { fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
+import { helpUp } from './helpUp.js'
+import { belayPlay } from './belay.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
+import { summitPlay } from './summits.js'
+import { notebookPage } from './notebookPage.js'
+import { topOf } from './summitPlan.js'
+import { looseRock } from './looseRock.js'
+import { climbPlay, tired } from './climbPlay.js'
+import { climbLog } from './climbLog.js'
 import { footing, softGround } from './footing.js'
-import { treadOf } from './tread.js'
+import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
+import { gamepad, plugged } from './gamepad.js'
+import { shown, tune, tuning, tuningSheet } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { sledPlay } from './sledding.js'
+import { ropePlay } from './ropes.js'
+import { ropeId } from './ropePlan.js'
+import { Rope } from './ropeIcon.js'
 import { Disc } from './discIcon.js'
 import { discId, sledId } from './sledPlan.js'
 import { Sled } from './sledIcon.js'
@@ -81,6 +94,7 @@ import {
   Pause,
   X,
   Mountain,
+  NotebookPen,
   Move3d,
   Images,
   Link,
@@ -100,7 +114,9 @@ import {
   Square,
   FlameKindling,
   Trash2,
+  SlidersHorizontal,
   Volume2,
+  Navigation2,
   VolumeX,
   HardHat,
   Phone,
@@ -181,9 +197,12 @@ import { places } from './places.js'
 import { sources, sphereViewer } from './photos.js'
 import { controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
+import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
-import { hadGroup, keepPlace, lastPlace } from './resume.js'
+import { tipReader } from './loadingTips.js'
+import { hadGroup, keepGoal, keepPlace, lastGoal, lastPlace } from './resume.js'
+import { goalBadge, lead, leads, wayfinder } from './guide.js'
 import { backButton } from './backButton.js'
 import { makeBelt } from './belt.js'
 import { doingNow, useTime } from './busyPlan.js'
@@ -205,33 +224,37 @@ const btn = (id, shape, label, cls = 'round glass') =>
   icon(shape) +
   '</button>'
 const { sin, cos, atan2, hypot, round } = Math
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
 const compact = () => innerWidth < 760
 const local = window.localViews || []
 const canvas = el('world'),
   map = el('map'),
   bar = el('bottom'),
   modal = el('dialog')
-const bag = pocket(award)
-// One hilltop can earn several at once. Show them one after another.
-const awards = []
+const bag = pocket(award, undefined, undefined, (kind, id, count, goal) => lines.news(() => foundLine(kind, calledIt(kind, id), count, goal)))
+// One hilltop can earn several things at once. They are told one after another.
+const lines = lineUp({
+  read: () => el('status').hidden ? '' : el('status').textContent,
+  write(text) {
+    clearTimeout(toastTimer)
+    el('status').textContent = text
+    el('status').hidden = !text
+  },
+  // Nor does anybody read them in another tab.
+  covered: () => document.hidden || modal.open || !!el('loading') || document.body.classList.contains('clean'),
+})
 function award(id) {
-  if (id) awards.push(id)
-  if (id && awards.length > 1) return
-  // Nobody reads it in another tab.
-  if (document.hidden) return document.addEventListener('visibilitychange', () => award(), { once: true })
-  const [ru, en] = badges[awards[0]]
-  tell(tr('Достижение · ' + ru, 'Achievement · ' + en), 2500)
-  setTimeout(() => {
-    awards.shift()
-    if (awards.length) award()
-  }, 2600)
+  const first = bag.earned.size === 1
+  lines.news(() => badgeLine(badges[id], first, lastHand()), first ? 5 : 2.6)
 }
-let phone, showRailMap, chooseTape, pc, showComputer
+const calledIt = (kind, id) => kind === 'places' ? labelOf(places.find(p => p.id === id)) : kind === 'cats' ? tr(album[id][0], id)
+  : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : titleOf(id)
+let phone, showRailMap, chooseTape, pc, showComputer, showNotebook
 // Which of the two sets answers, 'study' or 'lounge'.
 const nearSet = () => !player.onRoof && nearTV(s)
 const canUseComputer = () => nearComputer(s) && !player.onRoof
 const readingRailMap = () => modal.open && modal.classList.contains('railMap')
+const readingNotebook = () => modal.open && modal.classList.contains('notebook')
 const usingComputer = () => modal.open && modal.classList.contains('computer')
 // What a friend at the computer plays can be watched over their shoulder.
 let theirScreen, watching = false
@@ -257,8 +280,11 @@ const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -
 const pose = ([x, z, yaw, pitch, r, lift]) => ({ x, z, yaw, pitch, r, lift })
 const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: false, ...openAllDay, ...standingOpen }
 s.folded = readPreference('folded') === 'true'
-const look = mouseLook(s)
+const look = mouseLook(s, tuning)
 const finePointer = () => matchMedia('(pointer:fine)').matches
+// What they play with: whatever was used last. The first prompt is drawn while the page still loads.
+let padded = false
+const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
 let player,
   friends,
   ambience,
@@ -272,15 +298,21 @@ let player,
   petards,
   tosses,
   pals,
+  helping,
+  belaying,
   finds,
   heavy,
   angels,
+  summits,
+  climbs,
+  climbing,
+  teacher,
   points,
   // Keep eating berries while the button is down.
   nibbling = false,
   wild,
   remedy,
-  meals, toys, poppers, fishing, sledding,
+  meals, toys, poppers, fishing, sledding, ropes, loose,
   kitchen,
   tea,
   music,
@@ -355,6 +387,7 @@ function syncWalkKeyboard() {
 const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, openBag: () => phone.open('inventory') })
 function tell(text, ms = 3300) {
   clearTimeout(toastTimer)
+  el('status').classList.remove('alone')
   el('status').textContent = t(text)
   el('status').hidden = false
   toastTimer = setTimeout(() => (el('status').hidden = true), ms)
@@ -387,9 +420,38 @@ modal.onclick = (e) => {
     if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) modal.close()
   }
 }
+// Look speed, field of view and volume change at once, behind the page.
+function settingsPage() {
+  closeMenus()
+  dialog(tuningSheet({ touch: !finePointer(), sound: ambience.supported }), 'controls')
+  for (const n of modal.querySelectorAll('[data-tune]')) {
+    const key = n.dataset.tune
+    if (n.type === 'range') n.oninput = () => {
+      tune(key, +n.value)
+      n.nextElementSibling.textContent = shown(key)
+      if (key === 'lens') s.autoLens = true
+      retune()
+    }
+    else if (n.type === 'text') n.onchange = () => {
+      tune(key, n.value)
+      n.value = tuning[key]
+    }
+    else n.onclick = () => {
+      tune(key, !tuning[key])
+      n.setAttribute('aria-checked', String(tuning[key]))
+    }
+  }
+}
+function retune() {
+  ambience.loudness(tuning.volume)
+  if (s.mode !== 'walk') return
+  s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
+  if (s.autoLens) s.fov = s.walkLens
+  dirty = true
+}
 function help() {
   closeMenus()
-  dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode }), 'controls')
+  dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged() }), 'controls')
 }
 function gallery(p, i = 0) {
   const id = p.photos[i],
@@ -567,6 +629,7 @@ function header() {
     <div class="dropdown"><button class="round glass" id="settings" aria-controls="settingsMenu" aria-expanded="false" title="${t('Menu')}" aria-label="${t('Menu')}">${icon(MenuIcon)}</button>
     <div hidden class="glass menu" id="settingsMenu">
       ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1"')}
+      ${row('tuning', SlidersHorizontal, tr('Настройки', 'Settings'))}
       ${toggle('sound', Volume2, tr('Звуки', 'Sounds'), key('N'))}
       ${toggle('labels', MapPin, tr('Названия мест', 'Place names'))}
       ${row('fullscreen', document.fullscreenElement ? Minimize : Maximize, t('Fullscreen'), key('G'), 'aria-keyshortcuts="G"')}
@@ -618,6 +681,7 @@ function header() {
     syncWalkKeyboard()
   }
   el('help').onclick = help
+  el('tuning').onclick = settingsPage
   el('credits').onclick = () => {
     closeMenus()
     dialog(sources())
@@ -767,20 +831,29 @@ function pins() {
     }
   }
 }
-function walkHint() {
-  return finePointer() ? 'WASD walk · Shift run · Space jump · Esc menu' : 'Stick to walk, all the way to run'
-}
-function dropHint(text) {
-  if (el('status').textContent === t(text)) el('status').hidden = true
-}
 // Swimmers can only jump onto the shoulders of a friend under water.
 function paddling() {
   return !!s.swimming && !player.lift()
 }
+// On a wall the button leaps where the stick points, or away from it for whoever has turned round.
+// Without a direction it waits, because letting go has a button of its own.
+function grasp() {
+  const c = s.climb
+  return !c ? '' : c.lift > .3 || Math.abs(c.side) > .3 || cos(s.yaw - atan2(c.nx, c.nz)) < -.2 ? 'leap' : 'still'
+}
+// What the two buttons under the right thumb do now, in one number.
+function thumbs() {
+  const hold = grasp()
+  return +paddling() + 2 * !!s.swimming + 4 * !!s.hang + 8 * keys.has('touchCrouch') + 16 * (hold === 'leap') + 32 * (hold === 'still')
+}
 function syncJump() {
-  const button = el('jump'), swim = paddling()
-  button.textContent = swim ? tr('Быстрее', 'Faster') : s.hang ? tr('Слезть', 'Let go') : tr('Прыжок', 'Jump')
+  const button = el('jump'), low = el('duck'), swim = paddling(), grasped = button.dataset.grasp = grasp(), down = keys.has('touchCrouch')
+  button.textContent = swim ? tr('Быстрее', 'Faster') : s.hang ? tr('Вверх', 'Pull up') : grasped ? tr('Рывок', 'Leap') : tr('Прыжок', 'Jump')
   button.classList.toggle('swim', swim)
+  low.textContent = s.hang || grasped ? tr('Слезть', 'Let go') : s.swimming ? down ? tr('Всплыть', 'Come up') : tr('Нырнуть', 'Dive')
+    : down ? tr('Встать', 'Stand') : tr('Присесть', 'Crouch')
+  low.classList.toggle('held', down)
+  syncJump.shown = thumbs()
   if (!s.swimming) keys.delete('swimFast')
   el('throw').textContent = tr('Бросить', 'Throw')
 }
@@ -805,7 +878,7 @@ function sync() {
   el('weather').hidden = s.mode === 'photo' || s.mode === 'map' || !world
   syncDoor()
   syncJump()
-  el('jump').hidden = el('joystick').hidden = s.mode !== 'walk'
+  el('jump').hidden = el('duck').hidden = el('joystick').hidden = s.mode !== 'walk'
   syncNozzle()
   el('phoneButton').hidden = el('bagButton').hidden = el('flashlight').hidden = s.mode !== 'walk'
   flashlightButton()
@@ -841,7 +914,7 @@ function fly(to) {
 }
 function leave() {
   if (s.mode === 'walk') stood = standing()
-  if (phone?.isOpen() || readingRailMap() || usingComputer()) modal.close()
+  if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
   s.flashlight = false
   s.binoculars = null
@@ -909,6 +982,17 @@ function walkFrom(p) {
   if (p) Object.assign(s, { x: p.pose[0], z: p.pose[1] })
   startWalk(p)
 }
+// Where a newcomer sets out: at the staircase door of 4 Novostroyek, looking out into the yard.
+// Remembered: walks started from the flat.
+const firstStep = { x: 1203.3, z: 86.6, yaw: 1.92 }
+// Shown the way on foot, from wherever the walk was left. Asked again, it stops.
+function leadTo(p) {
+  const from = walkSpot() || firstStep, far = ([x, z]) => hypot(x - from.x, z - from.z)
+  const [[x, z]] = [p.walk || p.pose, p.otherWalk?.walk].filter(Boolean).sort((a, b) => far(a) - far(b))
+  const on = lead(s, { x, z, place: p.id, name: [p.shortRu || p.ru || p.label, p.label] })
+  el('leadThere').setAttribute('aria-pressed', on)
+  if (on) travel(from, true)
+}
 function pickStart(point) {
   const where = point ? player.start(...point, 25, false, true) : null
   s.picking = true
@@ -935,16 +1019,31 @@ function startBar() {
     dock()
   }
 }
-let wantLock = false, lockWorks = false
+let wantLock = false, lockWorks = false, lockAsked = 0, resumed = false
+// With a free cursor, a click only takes the mouse back.
+function paused() {
+  return (lockWorks || resumed) && document.pointerLockElement !== canvas
+}
+// Whoever has freed the cursor in a walk, or refreshed the page, is told how to get back into the view.
+function syncGoOn() {
+  const node = el('goOn'), show = s.mode === 'walk' && paused() && !modal.open && !padded && performance.now() - lockAsked > 600
+  const words = tr('Щёлкните, чтобы продолжить', 'Click to go on')
+  if (show && node.textContent !== words) node.textContent = words
+  if (show === node.hidden) node.hidden = !show
+}
 function lockMouse(tries = 5) {
   if (!finePointer() || document.pointerLockElement === canvas) return
   wantLock = true
+  lockAsked = performance.now()
   look.reset()
   captureMouse(canvas).catch(() => {
     if (!wantLock || s.mode !== 'walk' || modal.open || document.pointerLockElement) return
     // Chrome refuses a new capture for about a second after Esc. Wait it out.
     if (tries) setTimeout(() => wantLock && s.mode === 'walk' && !modal.open && lockMouse(tries - 1), 320)
-    else tell('Click the scene to retry mouse capture, or drag to look around.')
+    else {
+      resumed = false
+      tell('Click the scene to retry mouse capture, or drag to look around.')
+    }
   })
 }
 // Keep the orbit target in front of the window so zoom and rotate remain available.
@@ -1071,7 +1170,7 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
   player.refreshWater()
   // A photo stop can open on its measured lens. Leave a wider field on
   // portrait screens and retain the normal zoom range once walking.
-  s.walkLens = walkLens(innerWidth, innerHeight)
+  s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
   s.autoLens = !p?.walkFov || innerWidth <= innerHeight
   s.fov = s.autoLens ? s.walkLens : p.walkFov
   s.pitch = p?.tilt ?? (p?.id === 'station' ? -0.112 : 0.018)
@@ -1079,8 +1178,7 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
   s.lift = 0
   sync()
   dock()
-  // Stays until the first few steps, then never returns.
-  if (!learned('walk')) tell(walkHint(), 12000)
+  teacher.begin()
   if (capture) lockMouse()
 }
 // Everything needed to put the walker back on the same spot.
@@ -1163,6 +1261,7 @@ function switchMode(mode, capture = true) {
   }
   leave()
   if (mode === 'map') {
+    teacher?.did('map')
     overWalk = prev === 'walk'
     guide.reset()
     chart.home()
@@ -1175,13 +1274,7 @@ function switchMode(mode, capture = true) {
       [s.x, s.z] = chosen ? [chosen.x, chosen.z] : p.pose
       s.yaw = world.roads.direction(s.x, s.z, s.yaw)
     }
-    if (fallback && !p) {
-      // At the staircase door of 4 Novostroyek, looking out into the yard. Remembered: walks
-      // started from the flat.
-      s.x = 1203.3
-      s.z = 86.6
-      s.yaw = 1.92
-    }
+    if (fallback && !p) Object.assign(s, firstStep)
     startWalk(p, capture)
     return
   } else {
@@ -1411,19 +1504,20 @@ function useRod() {
 }
 // What to do next, the first few times.
 function rodTip(stage, id) {
-  const press = finePointer() ? tr('ЛКМ', 'Click') : tr('Коснитесь', 'Tap'), holds = finePointer() ? tr('Держите ЛКМ', 'Hold the left button') : tr('Держите палец', 'Hold a finger')
-  const { ice } = fishing.line
-  if (stage === 'ready' && ice) hint('icerod', press + (finePointer() ? tr(' — опустить леску в лунку', ' to let the line down the hole') : tr(', чтобы опустить леску в лунку', ' to let the line down the hole')), 5200)
-  else if (stage === 'waiting' && ice) hint('nod', tr('Ждите. Когда кончик удочки кивнёт — ', 'Wait. When the tip of the rod nods, ') + press.toLowerCase().replace('лкм', 'ЛКМ'), 5600)
+  const hand = lastHand(), press = { keys: tr('ЛКМ', 'Click'), pad: 'RT', touch: tr('Коснитесь', 'Tap') }[hand]
+  const holds = { keys: tr('Держите ЛКМ', 'Hold the left button'), pad: tr('Держите RT', 'Hold RT'), touch: tr('Держите палец', 'Hold a finger') }[hand]
+  const then = { keys: tr('ЛКМ', 'click'), pad: 'RT', touch: tr('коснитесь', 'tap') }[hand], { ice } = fishing.line
+  if (stage === 'ready' && ice) hint('icerod', press + (hand !== 'touch' ? tr(' — опустить леску в лунку', ' to let the line down the hole') : tr(', чтобы опустить леску в лунку', ' to let the line down the hole')), 5200)
+  else if (stage === 'waiting' && ice) hint('nod', tr('Ждите. Когда кончик удочки кивнёт — ', 'Wait. When the tip of the rod nods, ') + then, 5600)
   else if (stage === 'quiet' && ice) hint('icequiet', tr('Не клюёт. Попробуйте другую лунку', 'Nothing bites here. Try another hole'), 4200, 3)
   else if (stage === 'playing' && ice) hint('icereel', holds + tr(', чтобы вытянуть. Рвётся — отпустите', ' to bring it up. Let go when it pulls hard'), 4600, 2)
   else if (stage === 'ready') hint('rod', holds + tr(', чтобы замахнуться, и отпустите: дольше — дальше', ' to swing the rod back and let go: longer casts farther'), 5200)
-  else if (stage === 'waiting') hint('float', tr('Ждите. Когда поплавок уйдёт под воду — ', 'Wait. When the float goes under, ') + press.toLowerCase().replace('лкм', 'ЛКМ'), 5600)
+  else if (stage === 'waiting') hint('float', tr('Ждите. Когда поплавок уйдёт под воду — ', 'Wait. When the float goes under, ') + then, 5600)
   else if (stage === 'quiet') hint('quiet', tr('Не клюёт. Попробуйте забросить в другое место', 'Nothing bites here. Try another spot'), 4200, 3)
   else if (stage === 'playing') hint('reel', holds + tr(', чтобы подматывать. Рвётся — отпустите', ' to wind in. Let go when it pulls hard'), 4600, 2)
   else if (stage === 'caught') {
     const name = tr(fish[id].name[0], fish[id].name[2])
-    hint('catch', name[0].toUpperCase() + name.slice(1) + '. ' + press + tr(' — в рюкзак, ', ' to keep it, ') + (finePointer() ? 'E' : tr('кнопка', 'the button')) + tr(' — отпустить', ' to let it go'), 5200, 2)
+    hint('catch', name[0].toUpperCase() + name.slice(1) + '. ' + press + tr(' — в рюкзак, ', ' to keep it, ') + { keys: 'E', pad: 'X', touch: tr('кнопка', 'the button') }[hand] + tr(' — отпустить', ' to let it go'), 5200, 2)
   }
 }
 function syncThrow() {
@@ -1542,6 +1636,21 @@ const providers = [
     const what = finds?.target()
     return what && { kind: 'find', what, off: offBy(ground(what, what.tall)) }
   },
+  // A hand down to a friend, or theirs.
+  () => {
+    const what = helping?.target()
+    return what && { kind: 'help', what, off: 0 }
+  },
+  // The rope that holds a friend who climbs. It goes before a rope to climb on.
+  () => {
+    const what = belaying?.target()
+    return what && { kind: 'belay', what, off: { rest: 0, untie: roomy }[what.act] ?? near }
+  },
+  // The tin in a cairn on one of the tops.
+  () => {
+    const what = summits?.target()
+    return what && { kind: 'tin', what, off: Math.max(0, offBy(ground(what, .6)) - .3) }
+  },
   // A cushion of the house is taken even while a friend sits behind it.
   () => {
     const what = !s.seat && fort?.target()
@@ -1589,6 +1698,13 @@ const providers = [
     const what = !s.seat && player?.barAction(friends?.others)
     return what && { kind: 'bar', what, off: roomy }
   },
+  // A rope goes before bare rock.
+  () => {
+    const what = ropes?.target()
+    return what && { kind: 'rope', what, off: what.act === 'untie' ? offBy({ ...what.rope }) * .5 : near }
+  },
+  // Down over the edge of a cliff.
+  () => climbing?.edge() && { kind: 'edge', what: true, off: roomy },
   // A fish from the bag can go back into the water too.
   () => {
     const what = fishing?.action()
@@ -1612,7 +1728,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'burs', 'animal', 'secret', 'find'])
+const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'burs', 'animal', 'secret', 'find', 'tin'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight(), far = Math.min(distance, 1.4)
@@ -1672,7 +1788,20 @@ function interact() {
     ambience.rockSignal()
     bag.discover('granite')
   } else if (kind === 'find') takeFind(what.id)
+  else if (kind === 'tin') showNotebook(what)
   else if (kind === 'pal') pals.use(what)
+  else if (kind === 'help') {
+    el('status').hidden = true
+    if (helping.use(what) !== 'rest') standStill()
+    syncJump()
+  }
+  else if (kind === 'belay') {
+    el('status').hidden = true
+    if (what.act === 'belay' && heldItem(s)) putInHand(null)
+    if (belaying.use(what) !== 'rest') standStill()
+    syncJump()
+  }
+  else if (kind === 'rope') useRope(what)
   else if (kind === 'heavy') heavy.use(what)
   else if (kind === 'bin') tosses.tidy()
   else if (kind === 'plant') gather()
@@ -1706,6 +1835,11 @@ function interact() {
     el('status').hidden = true
     if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inStairs(s.x, s.z)) bag.unlock('bench')
     standStill()
+  } else if (kind === 'edge') {
+    if (!climbing.down()) return
+    el('status').hidden = true
+    standStill()
+    syncJump()
   } else if (kind === 'bar') {
     const hanging = !!s.hang
     if (!player.useBar(friends.others) || hanging) return
@@ -1714,6 +1848,44 @@ function interact() {
     standStill()
     syncJump()
   }
+}
+// Tie the rope in the hand to the tree behind, take hold of one that hangs, or take it back.
+function useRope(what) {
+  const done = ropes.act(what)
+  if (done === 'bare') tell(tr('Верёвку нужно к чему-то привязать. Поищите дерево у края', 'The rope has to be tied to something. Look for a tree near the edge'), 3200)
+  else if (done === 'level') tell(tr('Встаньте у края обрыва и посмотрите вниз', 'Stand at the edge of a cliff and look over it'), 3200)
+  if (!done || done === 'bare' || done === 'level') return
+  dirty = true
+  el('status').hidden = true
+  if (done === 'up' || done === 'down') {
+    standStill()
+    syncJump()
+  } else {
+    ambience.climb('cord', s)
+    if (done === 'tie') hint('rope', tr('Верёвка висит. По ней можно спуститься и подняться, друзьям тоже', 'The rope is up. You and your friends can climb down and up it'), 4200, 2)
+    else belt.show(2400, { [ropeId]: 1 })
+  }
+  friends.moved()
+}
+function writeNotebook(fresh) {
+  const id = modal.dataset.top, top = topOf(id), held = modal.querySelector('.held')
+  held.innerHTML = notebookPage({ top, level: player.surface(top.x, top.z), entries: summits.entries(id), mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
+  const lines = held.querySelector('ol')
+  if (summits.entries(id).length) lines.scrollTop = lines.scrollHeight
+  if (fresh) lines.lastElementChild.classList.add('fresh')
+  const sign = held.querySelector('[data-sign]'), shut = held.querySelector('[data-shut]')
+  if (sign) sign.onclick = () => {
+    if (!summits.sign(id)) return
+    ambience.forage('scratch', s)
+    writeNotebook(true)
+  }
+  else shut.onclick = e => {
+    // A double click on the button that was here a moment ago would shut the book on the new line.
+    if (e.detail > 1) return
+    ambience.forage('clunk', s)
+    modal.close()
+  }
+  ;(sign ?? shut).focus({ preventScroll: true })
 }
 function takeFind(id) {
   if (id !== 'backpack' && !fits(s, bag, id)) return refuse()
@@ -1735,14 +1907,17 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
+    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
+  const press = lastHand() === 'pad' ? 'X' : 'E', key = button.querySelector('kbd')
+  if (key.textContent !== press) key.textContent = press
+  button.classList.toggle('pad', press === 'X')
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || tape || build || light || duty || hearth || pal || find || load || slippery || soothing))
+  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || tape || build || light || duty || hearth || pal || help || find || tin || load || slippery || soothing))
   button.classList.toggle('buy', !!ware)
   const tv = action === 'tv' && world.tv[nearSet()]
   button.classList.toggle('watching', !!tv.on)
@@ -1750,7 +1925,7 @@ function syncDoor() {
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!beast || !!secret)
   button.classList.toggle('switch', !!secret)
-  button.classList.toggle('bench', !!seat || !!bar || !!snowy || !!lift)
+  button.classList.toggle('bench', !!seat || !!bar || !!edge || !!rope || !!belay || !!snowy || !!lift)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   if (lift) {
@@ -1759,6 +1934,9 @@ function syncDoor() {
   } else if (soothing) {
     const name = tr('Приложить подорожник', 'Lay the plantain leaf on')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Plantain, 17) + name
+  } else if (tin) {
+    const name = tr('Открыть коробку', 'Open the tin')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (slippery) {
     const name = tr('Отпустить ', 'Let the ') + tr(fish[slippery].name[1], fish[slippery].name[2] + ' go')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(FishIcon, 17) + name
@@ -1768,6 +1946,9 @@ function syncDoor() {
       car: tr('Толкать', 'Push'), stone: tr('Приподнять камень', 'Lift the stone'), climb: tr('Подняться', 'Climb up'),
       lower: tr('Спустить лестницу', 'Let the ladder down'), raise: tr('Убрать лестницу', 'Pull the ladder up'),
     }[load.act]
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
+  } else if (help) {
+    const name = help.act === 'give' ? tr('Подать руку · ', 'Give a hand to ') + friends.nameOf(help.friend.slot) : help.act === 'take' ? tr('Взяться за руку', 'Take the hand') : tr('Убрать руку', 'Take your hand back')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pal || find) {
     const name = find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider') }[find.id]
@@ -1837,10 +2018,20 @@ function syncDoor() {
     const name = { lift: tr('Снять трубку', 'Lift the receiver'), dial: tr('Набрать номер', 'Dial a number'), hang: tr('Положить трубку', 'Hang up'),
       light: tr('Включить свет', 'Turn on the light'), dark: tr('Выключить свет', 'Turn off the light'), don: hat && tr(`Надеть ${hat.ru} каску`, `Put on the ${hat.en} helmet`), doff: tr('Повесить каску', 'Hang the helmet up') }[duty.act]
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(hat ? HardHat : 'light dark'.includes(duty.act) ? Lightbulb : duty.act === 'hang' ? PhoneOff : Phone, 17) + name
+  } else if (rope) {
+    const name = { tie: tr('Привязать верёвку', 'Tie the rope'), untie: tr('Снять верёвку', 'Take the rope'), up: tr('Лезть по верёвке', 'Climb the rope'), down: tr('Спуститься по верёвке', 'Go down the rope') }[rope.act]
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Rope, 17) + name
+  } else if (belay) {
+    const who = belay.friend ? friends.nameOf(belay.friend.slot) : ''
+    const name = { belay: tr('Страховать · ', 'Belay ') + who, tie: tr('Привязаться · держит ', 'Tie in · held by ') + who, untie: tr('Отвязаться', 'Untie'), rest: tr('Отпустить верёвку', 'Let go of the rope') }[belay.act]
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Rope, 17) + name
   } else if (bar) {
     const name = s.hang ? tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '') : tr('Повиснуть', 'Hang on')
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(BicepsFlexed, 17) + name
+  } else if (edge) {
+    const name = tr('Слезть по скале', 'Climb down')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Mountain, 17) + name
   } else if (snowy) {
     const name = tr('Упасть в снег', 'Fall back in the snow')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
@@ -1940,6 +2131,7 @@ function dock() {
         tell(offline ? 'Coordinates copied' : 'Walk link copied', 1800)
       } catch {
         el('geo').textContent = values.slice(0, 2).join(', ')
+        el('geo').className = 'spot'
         tell('Select the coordinates below to copy them.')
       }
     }
@@ -1948,8 +2140,10 @@ function dock() {
   const onMap = s.mode === 'map'
   const collapsed = onMap ? mapFolded : folded
   bar.className = 'places' + (collapsed ? ' folded' : '')
-  bar.innerHTML = `<div class="dockHead"><button class="pill glass" id="collapse">${icon(Images, 17)} ${t('Places')} ${icon(collapsed ? ChevronUp : ChevronDown, 14)}</button>
-    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : world ? '<button id="route" class="pill accent">' + icon(Route, 18) + t('Okunovka route') + '</button><button hidden id="walkView" class="pill glass">' + icon(Footprints, 17) + t('Walk here') + '</button>' : ''}
+  // Somebody who has not walked yet sees first where the walk begins.
+  const fresh = !onMap && world && !walkSpot()
+  bar.innerHTML = `<div class="dockHead">${fresh ? '<button id="startWalk" class="pill accent">' + icon(Footprints, 17) + tr('Начать прогулку', 'Start walking') + '</button>' : ''}<button class="pill glass" id="collapse">${icon(Images, 17)} ${t('Places')} ${icon(collapsed ? ChevronUp : ChevronDown, 14)}</button>
+    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : world ? '<button id="route" class="pill ' + (fresh ? 'glass' : 'accent') + '" aria-label="' + t('Okunovka route') + '">' + icon(Route, 18) + '<span>' + t('Okunovka route') + '</span></button><button hidden id="walkView" class="pill glass">' + icon(Footprints, 17) + t('Walk here') + '</button>' : ''}
     ${onMap ? (world ? '<button id="mapRoute" class="pill glass">' + t('Okunovka route') + ' · ' +
       (trip.length / 1000).toLocaleString(english ? 'en' : 'ru', { maximumFractionDigits: 1 }) + tr(' км', ' km') + '</button>' : '') :
       learned('orbit') ? '' : '<span class="instruction">' + icon(Orbit, 15) + tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom') + '</span>'}</div>
@@ -1979,6 +2173,7 @@ function dock() {
   }
   if (el('pick')) el('pick').onclick = () => pickStart()
   if (el('route')) el('route').onclick = () => beginRoute()
+  if (el('startWalk')) el('startWalk').onclick = () => switchMode('walk')
   if (el('walkView')) {
     el('walkView').onclick = () => walkFrom()
     syncReset()
@@ -2017,6 +2212,7 @@ function detail(p) {
     <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}<p>${tr(p.aboutRu, p.about)}</p>
     <div class="actions">
     <button id="walkHere" class="accent pill">${icon(Footprints, 16)}${t('Walk here')}</button>
+    ${world ? `<button id="leadThere" class="pill" aria-pressed="${leads(s, { place: p.id })}">${icon(Navigation2, 16)}${tr('Показать дорогу', 'Lead me there')}</button>` : ''}
     ${p.id === 'station' ? `<button class="pill" id="railMapButton">${icon(TrainFront, 16)}${tr('Схема электрички', 'Rail map')}</button>` : ''}
     ${p.otherWalk ? '<button id="otherWalk" class="pill">' + icon(Camera, 16) + tr(p.otherWalk.ru, p.otherWalk.en) + '</button>' : ''}
     ${p.lookout ? '<button class="pill" id="lookout">' + icon(Camera, 16) + tr('Вид из окна', 'Window view') + '</button>' : ''}
@@ -2025,6 +2221,7 @@ function detail(p) {
     </div></section>${btn('close', X, 'Close place', 'round')}`
   el('photo').onclick = () => gallery(p)
   el('walkHere').onclick = () => walkFrom(p)
+  if (world) el('leadThere').onclick = () => leadTo(p)
   if (p.id === 'station') el('railMapButton').onclick = showRailMap
   if (p.otherWalk) el('otherWalk').onclick = () => {
     leave()
@@ -2185,8 +2382,9 @@ function zoom(factor, x, y) {
   if (s.mode === 'map') chart.zoom(factor, x, y)
   else if (s.mode === 'photo') fov = clamp(fov / factor, 32, 95)
   else if (s.mode === 'walk') {
-    s.autoLens = false
-    s.fov = clamp(s.fov / factor, 12, 73)
+    // All the way out is the usual lens again.
+    s.fov = clamp(s.fov / factor, 12, s.walkLens)
+    s.autoLens = s.fov === s.walkLens
   } else s.r = clamp(s.r / factor, 12, 1940)
   dirty = true
 }
@@ -2270,6 +2468,7 @@ function primaryAction(aim) {
       windUp()
       lobbing = true
     } else if (way === 'fish') useRod()
+    else if (way === 'tie') useRope(ropes.tie())
     else if (way === 'sled') {
       if (!sledding.press()) return
       el('status').hidden = true
@@ -2302,14 +2501,20 @@ function primaryAction(aim) {
 // The crosshair shows while there is something to aim, and around a spray can
 // it is as wide as the line would be on that surface.
 function syncAim(cat) {
+  syncGoOn()
   const aim = el('aim')
-  // While the cursor is free, a click only takes the mouse back.
-  const paused = lockWorks && document.pointerLockElement !== canvas
-  const free = s.mode === 'walk' && !paused && !cat && !world.cats.petting && !modal.open && !s.wave && !s.binoculars
+  const free = s.mode === 'walk' && !paused() && !cat && !world.cats.petting && !modal.open && !s.wave && !s.binoculars
   const hit = free && s.can && spray.aim()
   const ring = hit?.holds || (free && s.can && performance.now() < capShown)
   aim.toggleAttribute('data-ready', !!(free && (heldItem(s) || snow.action() || fireworkShow.target())))
   aim.classList.toggle('ring', !!ring)
+  // What the arms have left on a wall.
+  const arms = s.mode === 'walk' && !modal.open ? climbing?.arms ?? null : null
+  aim.classList.toggle('arms', arms !== null)
+  if (arms !== null) {
+    aim.style.setProperty('--arms', arms)
+    aim.classList.toggle('tired', arms < tired)
+  }
   if (ring) aim.style.setProperty('--ring', Math.max(4, spray.spread(hit) * innerHeight / 2 / Math.tan(s.fov * Math.PI / 360)).toFixed(1) + 'px')
 }
 
@@ -2334,8 +2539,9 @@ function navigate() {
     release()
     closeMenus()
     dialog(html, kind)
+    if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, rocketAction, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations })
+  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, rocketAction, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
   let resumeLook = false, strolled = 0
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
@@ -2384,6 +2590,19 @@ function navigate() {
     size(false)
     paper.focus({ preventScroll: true })
   }
+  // The notebook from a cairn. The page is written anew when somebody signs it, here or on a friend's screen.
+  showNotebook = top => {
+    freeCursor()
+    ambience.forage('clunk', s)
+    showPanel('<div class="held"></div>', 'notebook')
+    modal.setAttribute('aria-label', tr('Тетрадь на вершине', 'Summit notebook'))
+    modal.dataset.top = top.id
+    // Enter signs, and held a little too long it would shut the book as well.
+    modal.querySelector('.held').onkeydown = e => {
+      if (e.repeat && e.key === 'Enter') e.preventDefault()
+    }
+    writeNotebook()
+  }
   // The computer stays as it was left, and shows its screen to the room.
   showComputer = () => {
     freeCursor()
@@ -2421,6 +2640,8 @@ function navigate() {
     // open it again instead of jumping.
     setTimeout(() => modal.open || document.activeElement?.blur())
     if (resume) lockMouse()
+    // With the cursor still free, the view says how to go on.
+    else dirty = true
   })
   document.addEventListener('pointerlockchange', () => {
     syncWalkKeyboard()
@@ -2433,8 +2654,10 @@ function navigate() {
       if (s.mode !== 'walk' || modal.open) document.exitPointerLock()
     } else {
       release()
+      lockAsked = 0
       if (s.mode === 'walk' && !modal.open) document.body.classList.remove('clean')
     }
+    syncGoOn()
   })
   document.addEventListener(window.PointerEvent ? 'pointermove' : 'mousemove', (e) => {
     if (!modal.open && document.pointerLockElement === canvas && s.mode === 'walk' && look.move(e)) dirty = true
@@ -2466,7 +2689,7 @@ function navigate() {
   canvas.onmousedown = (e) => {
     if (route || s.mode !== 'walk' || !finePointer()) return
     if (e.button === 2) {
-      if (lockWorks && document.pointerLockElement !== canvas) return lockMouse()
+      if (paused()) return lockMouse()
       windUp()
     } else if (e.button === 0 && tosses.charging && !lobbing) tosses.cancel()
   }
@@ -2496,7 +2719,7 @@ function navigate() {
       flight = null
       const mouse = e.pointerType === 'mouse' && finePointer()
       // The click that takes the mouse back should not also use an item.
-      if (s.mode === 'walk' && mouse && e.button === 0 && lockWorks && document.pointerLockElement !== canvas) return lockMouse()
+      if (s.mode === 'walk' && mouse && e.button === 0 && paused()) return lockMouse()
       if (e.button === 2 && document.pointerLockElement === canvas) return
       const spark = layer === canvas && s.mode === 'walk' && (s.sparkler || s.can || fishing.urgent) && e.button === 0
       if (spark) {
@@ -2559,9 +2782,10 @@ function navigate() {
       } else if (!two) {
         const orbit = s.mode === 'aerial'
         if (orbit) learnOrbit()
-        const k = s.mode === 'photo' ? fov * 0.000052 : 0.0048
-        s.yaw += (orbit ? -dx : dx) * k
-        s.pitch = clamp(s.pitch + (orbit ? dy : -dy) * k, orbit ? 0.09 : -1.33, orbit ? 1.38 : 1.18)
+        const walks = s.mode === 'walk', turns = orbit || (walks && tuning.swipe)
+        const k = s.mode === 'photo' ? fov * 0.000052 : 0.0048 * (walks ? tuning.look : 1)
+        s.yaw += (turns ? -dx : dx) * k
+        s.pitch = clamp(s.pitch + (turns !== (walks && tuning.invert) ? dy : -dy) * k, orbit ? 0.09 : -1.33, orbit ? 1.38 : 1.18)
       }
       dirty = true
     }
@@ -2634,29 +2858,51 @@ function navigate() {
     if (!modal.open && stick.hasPointerCapture(e.pointerId)) joystick(e)
   }
   stick.onlostpointercapture = letStickGo
-  const crouch = el('duoCrouch')
-  crouch.onpointerdown = (e) => {
+  // Low for as long as the thumb stays, or after a tap until the next one, so that both thumbs are
+  // free to creep about.
+  let thumb = false, stay = false, tapped = 0
+  el('duck').onpointerdown = (e) => {
     e.preventDefault()
-    crouch.setPointerCapture(e.pointerId)
+    e.currentTarget.setPointerCapture(e.pointerId)
+    thumb = true
+    tapped = keys.has('touchCrouch') || s.climb || s.hang ? -Infinity : e.timeStamp
     keys.add('touchCrouch')
   }
-  crouch.onlostpointercapture = () => keys.delete('touchCrouch')
+  el('duck').onlostpointercapture = (e) => {
+    thumb = false
+    stay = e.timeStamp - tapped < 250
+  }
+  el('duck').onclick = (e) => {
+    if (e.detail) return
+    stay = !keys.has('touchCrouch') && !s.climb && !s.hang
+    keys.add('touchCrouch')
+  }
   function jumpOrStand() {
     if (s.seat) interact()
-    else player.jump()
+    else if (!belaying?.clings()) player.jump()
     syncJump()
+  }
+  // What the button says. Only the one beside it lets go.
+  function pressJump() {
+    if (s.hang) interact()
+    else if (grasp() !== 'still') {
+      stay = false
+      jumpOrStand()
+    }
   }
   el('jump').onpointerdown = (e) => {
     e.preventDefault()
     if (paddling()) {
       e.currentTarget.setPointerCapture(e.pointerId)
       keys.add('swimFast')
-    } else jumpOrStand()
+    } else pressJump()
   }
   el('jump').onlostpointercapture = () => keys.delete('swimFast')
   el('jump').onclick = (e) => {
-    if (!e.detail) jumpOrStand()
+    if (!e.detail) pressJump()
   }
+  // Both are held down for a while, which is not a call for the browser's own menu.
+  el('duck').oncontextmenu = el('jump').oncontextmenu = (e) => e.preventDefault()
   el('shopDoor').onclick = interact
   el('shopDoor').oncontextmenu = e => {
     if (!nearSet()) return
@@ -2681,7 +2927,7 @@ function navigate() {
       }
       return
     }
-    if (k === 'e' && !e.ctrlKey && readingRailMap()) {
+    if (k === 'e' && !e.ctrlKey && (readingRailMap() || readingNotebook())) {
       e.preventDefault()
       if (!e.repeat) modal.close()
       return
@@ -2695,6 +2941,11 @@ function navigate() {
     if (k === 'f1') {
       e.preventDefault()
       if (!e.repeat) help()
+      return
+    }
+    // In front of a TV set T still chooses the video.
+    if (s.mode === 'walk' && !route && !(k === 't' && nearSet()) && friends.talk.key(e, k)) {
+      e.preventDefault()
       return
     }
     const digit = s.mode === 'walk' && !route && slotKey(e)
@@ -2795,11 +3046,18 @@ function navigate() {
       return
     }
     if (k === 'h') {
-      document.body.classList.toggle('clean')
+      const bare = document.body.classList.toggle('clean'), line = el('status')
+      dirty = true
+      if (line.classList.contains('alone')) line.hidden = true
+      if (bare && !learned('bare', 3)) {
+        hint('bare', tr('H — вернуть интерфейс', 'H brings everything back'), 2600, 3)
+        line.classList.add('alone')
+      }
       return
     }
     if (k === 'home') {
-      reset()
+      // Out of the walk only on purpose.
+      if (s.mode !== 'walk') reset()
       return
     }
     if (k === 'c' && s.mode === 'photo' && !e.repeat) {
@@ -2813,6 +3071,10 @@ function navigate() {
     }
     if (e.target.tagName === 'INPUT' || route) return
     if (['+', '=', '-'].includes(k)) zoom(k === '-' ? 0.81 : 1.25)
+    if (k === 'shift' && s.mode === 'walk' && tuning.stride) {
+      if (!e.repeat) keys.has('stride') ? keys.delete('stride') : keys.add('stride')
+      return
+    }
     if (movement.includes(k)) {
       e.preventDefault()
       keys.add(k)
@@ -2822,16 +3084,108 @@ function navigate() {
       }
     }
   }
-  window.onkeyup = (e) => keys.delete(keyName(e))
+  // The space bar presses the button that has the focus when it comes up, unless `false` here stops
+  // that. A jump has to stop it, because Firefox would press the button as well.
+  let taken = false
+  addEventListener('keydown', e => { if (e.key === ' ') taken = e.defaultPrevented })
+  window.onkeyup = (e) => keys.delete(keyName(e)) || e.key === ' ' && !taken
+  const poll = gamepad()
+  let pad = poll()
+  // In a panel the D-pad goes from button to button by where they are on the screen.
+  function focusOn(box, dx, dy) {
+    const all = [...box.querySelectorAll('button:not(:disabled), a[href], input, summary')].filter(n => n.checkVisibility())
+    const from = all.find(n => n === document.activeElement)
+    const middle = n => {
+      const b = n.getBoundingClientRect()
+      return [b.x + b.width / 2, b.y + b.height / 2]
+    }
+    let best = all.find(n => n.id !== 'dismiss'), least = Infinity
+    if (from && from.id !== 'dismiss') {
+      const [x, y] = middle(from)
+      best = from
+      for (const n of all) {
+        const [u, v] = middle(n), along = (u - x) * dx + (v - y) * dy, aside = Math.abs((u - x) * dy) + Math.abs((v - y) * dx)
+        if (along > 4 && along + 2.5 * aside < least) [best, least] = [n, along + 2.5 * aside]
+      }
+    }
+    best?.focus()
+    best?.scrollIntoView({ block: 'nearest' })
+  }
+  function nextItem(by) {
+    const list = carried(s, bag).filter(i => i.key).map(i => i.slot)
+    if (!list.length) return belt.show()
+    // Between the last thing and the first one the hand is empty.
+    const next = list[(Math.max(0, list.indexOf(heldItem(s)) + 1) + by + list.length + 1) % (list.length + 1) - 1]
+    next ? toggleItem(next) : take(null)
+  }
+  function press(b) {
+    const box = modal.open ? modal : menuOpen() && el(menus[menuOpen()])
+    if (b === 'menu') return modal.open ? modal.close() : openMenu(menuOpen() ? null : 'settings')
+    if (b === 'y' && (!modal.open || phone.isOpen())) return phone.isOpen() ? modal.close() : phone.open()
+    if (box) {
+      const way = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]
+      const at = document.activeElement
+      if (way?.[0] && at?.type === 'range' && box.contains(at)) {
+        way[0] < 0 ? at.stepDown() : at.stepUp()
+        at.dispatchEvent(new Event('input', { bubbles: true }))
+      } else if (way) focusOn(box, ...way)
+      else if (b === 'a') box.contains(document.activeElement) && document.activeElement.click()
+      else if (b === 'b') modal.open ? phone.back() || modal.close() : closeMenus()
+      return
+    }
+    if (route) return b === 'a' ? el('play').click() : b === 'b' ? stepBack() : undefined
+    if (b === 'view') return switchMode(s.mode === 'map' && walkSpot() ? 'walk' : 'map', false)
+    if (s.mode !== 'walk') return b === 'a' ? switchMode('walk', false) : b === 'b' && stepsIn() ? stepBack() : undefined
+    if (b === 'a') paddling() ? keys.add('swimFast') : jumpOrStand()
+    else if (b === 'b') keys.add('padDuck')
+    else if (b === 'x') interact()
+    else if (b === 'ls') keys.has('padRun') ? keys.delete('padRun') : keys.add('padRun')
+    else if (b === 'rs') useLens()
+    else if (b === 'lb' || b === 'rb') nextItem(b === 'rb' ? 1 : -1)
+    else if (b === 'lt') windUp()
+    else if (b === 'rt') primaryAction()
+    else if (b === 'up') toggleFlashlight()
+    else if (b === 'down') friends.wave()
+  }
+  function lift(b) {
+    if (b === 'a') keys.delete('swimFast')
+    else if (b === 'b') keys.delete('padDuck')
+    else if (b === 'lt') throwIt()
+    else if (b === 'rt') endPress()
+  }
+  // Every frame, in menus too.
+  function readPad(dt) {
+    pad = poll()
+    if (pad.on && (pad.pressed.length || Math.hypot(...pad.move, ...pad.look) > .3)) padded = true
+    pad.pressed.forEach(press)
+    pad.released.forEach(lift)
+    // A run lasts until the stick comes back.
+    if (Math.hypot(...pad.move) < .3) keys.delete('padRun')
+    const [x, y] = pad.look
+    if ((!x && !y) || route || modal.open) return
+    if (s.mode === 'walk') {
+      const slow = Math.min(1, s.fov / s.walkLens) * tuning.look
+      s.yaw -= x * 2.8 * slow * dt
+      s.pitch = clamp(s.pitch + (tuning.invert ? -y : y) * 1.9 * slow * dt, -1.5, 1.5)
+    } else if (s.mode === 'aerial') {
+      flight = null
+      s.yaw -= x * 1.6 * dt
+      s.pitch = clamp(s.pitch + y * dt, .09, 1.38)
+    } else if (s.mode === 'map') chart.zoom(Math.exp(-y * 1.6 * dt), innerWidth / 2, innerHeight / 2)
+    else return
+    dirty = true
+  }
   window.onblur = release
+  for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => { padded = false }, true)
   function footfall(pace, landing) {
     if (!landing) bag.step()
     ambience.footfall(pace, landing, player.stand())
   }
   return (dt) => {
+    readPad(dt)
     if (route || modal.open) return
-    let x = +keys.has('d') - keys.has('a') + keys.has('arrowright') - keys.has('arrowleft') + joy[0]
-    let z = +keys.has('s') - keys.has('w') + keys.has('arrowdown') - keys.has('arrowup') + joy[1]
+    let x = +keys.has('d') - keys.has('a') + keys.has('arrowright') - keys.has('arrowleft') + joy[0] + pad.move[0]
+    let z = +keys.has('s') - keys.has('w') + keys.has('arrowdown') - keys.has('arrowup') + joy[1] + pad.move[1]
     const turn = Number(keys.has('j')) - Number(keys.has('l'))
     const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
     if (turn) {
@@ -2850,10 +3204,12 @@ function navigate() {
       if (advanceWindows(s, dt, reduced)) dirty = true
       if (settleLamps(s)) dirty = true
       if (advanceHouse(s, dt, reduced, friends.others)) dirty = true
-      const hanging = !!s.hang
-      const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun')
-      const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && friends.others.length > 0)
+      const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun') || keys.has('padRun') || keys.has('stride')
+      const duck = ctrlHeld() || keys.has('c') || keys.has('padDuck') || keys.has('touchCrouch')
       if (s.hold) [x, z] = heavy.steer(x, z)
+      if (s.offer === 'belay') [x, z] = belaying.steer(x, z)
+      // Hands need the faces of whatever stands close by.
+      world.surfaces.prepareNear(s.x, s.z)
       // On a sled they steer, push and brake.
       if (sledding?.active) {
         if (sledding.drive(dt, x, z)) {
@@ -2862,20 +3218,23 @@ function navigate() {
         }
         x = z = 0
       }
-      if (player.step(dt, x, z, fast && !s.hold, footfall, duck, friends.others)) {
+      // Whoever holds a hand down kneels, and gets up to walk.
+      if (helping.step(dt, -z, !!(x || z))) dirty = true
+      if (player.step(dt, x, z, fast && !s.hold, footfall, duck || s.offer === 'hand', friends.others)) {
         dirty = true
         friends.moved()
       }
-      if ((x || z) && !learned('walk') && (strolled += dt) > 1.6) {
-        learn('walk')
-        dropHint(walkHint())
-      }
+      teacher.step(dt, x, z, fast, duck)
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
-      if (paddling() !== el('jump').classList.contains('swim') || hanging !== !!s.hang) syncJump()
+      if (climbing.step(dt)) dirty = true
+      // The walker has felt even the shortest tap by now.
+      if (!thumb && (!stay || s.climb || s.hang || s.seat)) keys.delete('touchCrouch')
+      if (syncJump.shown !== thumbs()) syncJump()
       if (s.swimming) bag.unlock('swim')
       outing.step(dt)
       return
     }
+    if (s.offer === 'hand') helping.cancel()
     if (!x && !z) return
     if (s.mode === 'photo') {
       s.yaw -= x * dt
@@ -2907,8 +3266,13 @@ async function start() {
   }
   trip = journey(data.route)
   const underfoot = footing(data)
-  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
-    tread: treadOf({ s, underfoot, stand: () => player.stand(), shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }),
+  const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
+  player = walker(data, s, reduced, world?.H ?? H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
+    tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),
+    rock: world && { ...world.nature.rock,
+      // Whoever is tied in has the rope at the waist, and it hangs nowhere else.
+      ropes: (...at) => s.tied ? belaying.knots(...at) : ropes?.knots(...at), ropeBy: (...at) => s.tied ? undefined : ropes?.by(...at),
+      belay: { stop: (...at) => belaying.stop(...at), caught: () => belaying.caught(), draws: (...at) => belaying.draws(...at) }, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
     // Small things meet the car and the cushions as they are drawn.
     blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z)) || !!world?.animals.blocks(x, z) })
   ambience = walkAmbience(data, s, (muted) => {
@@ -2919,6 +3283,17 @@ async function start() {
         1400,
       )
   })
+  climbs = climbLog({ s, player, bag })
+  climbing = climbPlay({ s, player, sound: ambience.climb, hint, say: tell, hand: lastHand,
+    log(kind, limb) {
+      climbs.tell(kind, limb)
+      loose.tell(kind, limb)
+    },
+    moved() {
+      dirty = true
+      friends?.moved()
+    } })
+  teacher = lessons({ s, player, lines, hand: lastHand, looking: () => lastHand() !== 'keys' || document.pointerLockElement === canvas })
   quarry = quarryEvents({
     state: s,
     buildings: data.buildings,
@@ -3007,7 +3382,7 @@ async function start() {
     },
     friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellTea(text), ask: text => friends.askTea(text),
-    treated: slot => tell(friends.nameOf(slot) + tr(' налил вам чаю', ' poured you some tea'), 2300) })
+    treated: slot => tell(friends.nameOf(slot) + tr(' угощает вас чаем', ' poured you some tea'), 2300) })
   music = tapePlay({ s, offBy, sound: ambience.forage, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellHome('tape ' + text), ask: text => friends.askHome('tape ' + text) })
   fort = fortPlay({ s, player, offBy, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
@@ -3020,6 +3395,18 @@ async function start() {
   angels = angelPlay({ s, player, reduced, friends: () => friends?.others ?? [], fires: campfire.around, guest: () => !!friends && !friends.schedulesBlasts,
     soft: (x, z) => !indoors(x, z) && (player.waterAt(x, z) ? bareIce(x, z) : !onRink(x, z) && softGround(underfoot({ x, z, season: s.season }, false, player.stand(x, z)), s.season)),
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
+  ropes = ropePlay({ s, player, trees: world?.nature.trunks, faces: world?.nature.rock.faces, friends: () => friends?.others ?? [], busy: path => belaying?.busy(path), guest: () => !!friends && !friends.schedulesBlasts,
+    send: text => friends?.tellRope(text), ask: text => friends.askRope(text), gain: () => bag.buyFood(ropeId),
+    spend() {
+      bag.eatFood(ropeId)
+      putInHand(null)
+    }, lose: () => bag.eatFood(ropeId) })
+  summits = summitPlay({ s, player, bag, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts, name: () => tuning.name, hint,
+    send: text => friends.tellSummit(text), ask: text => friends.askSummit(text),
+    signed({ top, name }) {
+      tell((name || tr('Кто-то', 'Somebody')) + tr(' · запись в тетради: ', ' signed the notebook: ') + tr(...topOf(top).name), 3600)
+      if (readingNotebook() && modal.dataset.top === top) writeNotebook()
+    } })
   s.pack = bag.pack
   finds = world && lostPlay({ s, player, bag, ground: world.terrain })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
@@ -3042,7 +3429,7 @@ async function start() {
   friends = together({
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
       page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),
-    world, s, player, sledding: () => sledding, dialog, modal, icon, tell, startHost, travel, reduced, points,
+    world, s, player, sledding: () => sledding, ropes: () => ropes, belaying: () => belaying, dialog, modal, icon, tell, startHost, travel, reduced, points,
     onThrow: snow.receive,
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
@@ -3053,6 +3440,12 @@ async function start() {
         if (remedy.tend()) tell(tr('Вам приложили подорожник · ', 'A plantain leaf for you from ') + friends.nameOf(friend.slot), 2600)
         return
       }
+      if (what === 'hand') {
+        if (!mine) return ambience.forage('clap', friend)
+        bag.unlock('lentHand')
+        return helping.met(friend)
+      }
+      if (what === 'held') return mine ? belaying.met(friend) : ambience.climb('cord', friend)
       if (mine) return pals.met(what, friend)
       ambience.forage({ five: 'clap', clink: 'cheers', bur: 'rip' }[what], friend)
     },
@@ -3072,6 +3465,7 @@ async function start() {
     fires: () => campfire,
     heavy: () => heavy,
     angels: () => angels,
+    summits: () => summits,
     tea: () => tea,
     home: () => ({ tape: music, sofa: fort }),
     onThing(thing) {
@@ -3085,6 +3479,9 @@ async function start() {
       return lit
     },
     onTV: setTV,
+    onWords: at => ambience.forage('psst', at),
+    letGo: () => keys.clear(),
+    lockMouse,
     onBlast: () => { if (!document.hidden) quarry.trigger(true) },
     onLightning: strike => { if (!document.hidden) storm.receive(strike) },
     darkness: () => outage.now,
@@ -3096,7 +3493,7 @@ async function start() {
     },
     invalidate: () => { dirty = true },
   })
-  pals = palPlay({ s, player, bag, friends: () => friends.others, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
+  pals = palPlay({ s, player, bag, friends: () => friends.awake, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
     spend() {
       remedy.spend()
       bag.unlock('plantain')
@@ -3106,7 +3503,22 @@ async function start() {
       s.burs = Math.min(handful.burs, s.burs + 1)
       take('burs', { burs: 1 })
     } })
+  helping = helpUp({ s, player, friends: () => friends.awake, sign: friends.sign, sound: ambience.forage, moved() {
+    dirty = true
+    friends.moved()
+  } })
+  belaying = belayPlay({ s, player, ropes: () => ropes, faces: world?.nature.rock.faces, friends: () => friends.others, slot: () => friends.slot, nameOf: friends.nameOf, sign: friends.sign,
+    sound: ambience.climb, say: tell, hint, held: () => bag.unlock('safeHands'), moved() {
+      dirty = true
+      friends.moved()
+    } })
+  loose = looseRock({ s, player, ground: world?.terrain, faces: world?.nature.rock.faces, ropes: () => ropes.hung.filter(way => !belaying?.busy(way.path)), friends: () => friends.others, sound: ambience.climb, say: tell, hint,
+    startle: p => friends.startle(p, .5), call: slot => friends.talk.receive(tr('Камень!', 'Rock!'), slot) })
   outing = outings({ s, player, bag, data, friends, snow, quarry })
+  s.goal = lastGoal()
+  const way = wayfinder({ s, feet: () => player.surface(s.x, s.z) + s.jump, cats: () => world?.cats.locations(s) ?? [], say: lines.news,
+    show: goalBadge({ root: el('app'), icon, stop: () => lead(s, null) }) })
+  ambience.loudness(tuning.volume)
   header()
   drawPins = pins()
   const input = navigate()
@@ -3114,8 +3526,10 @@ async function start() {
   sync()
   window.addEventListener('hashchange', openLocation)
   const place = world && lastPlace()
-  if (place) travel(place)
-  else openLocation()
+  if (place) {
+    travel(place)
+    resumed = finePointer()
+  } else openLocation()
   friends.resume()
   const back = backButton({
     open: stepsIn,
@@ -3128,14 +3542,17 @@ async function start() {
   // Right after the tap or key that opened something. On a slow phone, Back
   // can come before the next frame.
   for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
-  const remember = () => keepPlace(s.mode === 'walk' ? standing() : overWalk && stood)
+  const remember = () => {
+    keepPlace(s.mode === 'walk' ? standing() : overWalk && stood)
+    keepGoal(s.goal)
+  }
   window.addEventListener('pagehide', remember)
   document.addEventListener('visibilitychange', () => document.hidden && remember())
   window.onresize = () => {
     world?.resize()
     if (s.mode === 'map') chart.resize()
     if (s.mode === 'walk') {
-      s.walkLens = walkLens(innerWidth, innerHeight)
+      s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
       if (s.autoLens) s.fov = s.walkLens
     }
     dirty = true
@@ -3163,6 +3580,8 @@ async function start() {
   const update = (dt, now) => {
     const time = (simTime += dt * 1000)
     input(dt)
+    lines.step(dt)
+    way.step(dt)
     back.sync()
     watchComputer()
     // Before the friends, who sit where their sleds are now.
@@ -3186,6 +3605,8 @@ async function start() {
     if (pals.step(dt)) dirty = true
     if (heavy.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (angels.step(dt)) dirty = true
+    summits.step(dt)
+    climbs.step(dt)
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (tea.step(dt) && s.mode === 'walk') dirty = true
     if (music.step(dt) && s.mode === 'walk') dirty = true
@@ -3195,6 +3616,9 @@ async function start() {
     if (poppers.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (s.use && (s.use.left -= dt) <= 0) s.use = null
     if (fishing.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if ((ropes.step(dt) || world?.unrolling) && s.mode !== 'map') dirty = true
+    if (belaying.step(dt) && s.mode !== 'map') dirty = true
+    if (loose.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (world?.sloshing && s.mode === 'walk') dirty = true
     if (remedy.step(dt) && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3286,7 +3710,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding, poppers)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
@@ -3321,6 +3745,8 @@ async function start() {
     return JSON.stringify(
       {
         mode: s.mode,
+        line: el('status').hidden ? null : el('status').textContent,
+        goal: s.goal ?? null,
         together: friends.state(),
         fireworks: { rockets: bag.rockets, held: !!s.rocket, pickup: pickupTarget() || null,
           sparklers: bag.sparklers, sparkler: !!s.sparkler, burning: s.sparkTime || 0, reaching: !!s.reaching,
@@ -3334,8 +3760,11 @@ async function start() {
         food: meals.status(),
         toys: toys.status(),
         poppers: poppers.status(),
+        ...(loose.stones.length && { stones: loose.stones.length }),
         fishing: fishing.status(),
         sledding: sledding.status(),
+        ropes: ropes.status(),
+        belay: belaying.status(),
         kitchen: kitchen.status(),
         tea: tea.status(),
         music: music.status(),
@@ -3395,12 +3824,17 @@ async function start() {
               // How the ground gives way: the share of the usual pace, the depth of the boots and the hold.
               tread: { ...player.tread, depth: s.sink, sliding: player.sliding },
               climbing: player.climbing,
+              rock: s.climb ? { height: s.jump, hold: s.climb.hold, foot: s.climb.foot, lean: s.climb.lean, stuck: s.climb.stuck } : null,
+              arms: s.arms,
+              limping: s.limp > 0,
+              canClimbDown: !!climbing.edge(),
               onRoof: player.onRoof,
               flashlight: s.flashlight,
               nature: ambience.status(),
               quarry: { event: quarry.event, cooldown: quarry.cooldown, cameraMotion: !reduced },
               snow: snow.status(),
               angels: angels.list.length,
+              summits: { signed: [...bag.signed], lines: summits.count },
               cat: world.cats.status(s, player.surface),
               cats: world.cats.locations(s),
               snakes: world.snakes.status(s),
@@ -3422,10 +3856,11 @@ async function start() {
     )
   }
   const frame = (time) => {
+    // Asked for first, so that an error in one frame does not stop all the others.
+    requestAnimationFrame(frame)
     update(clamp((time - elapsed) / 1000, 0, 0.1))
     elapsed = time
     draw()
-    requestAnimationFrame(frame)
   }
   await world?.ready()
   elapsed = simTime
@@ -3440,13 +3875,16 @@ async function start() {
     for (; left > 0; left -= .1) update(Math.min(.1, left), now - 1000 * Math.max(0, left - .1))
   }, 1000)
   await world?.shown()
+  closeTips()
   el('loading').remove()
   // Prepare bare branches and any remaining pictures after the first playable frame.
   setTimeout(() => world?.prepare())
   setTimeout(() => globalThis.downloads?.keep(), 10000)
 }
+const closeTips = tipReader(el('tip'))
 start().catch((e) => {
   console.error(e)
+  closeTips()
   el('loading').innerHTML = tr(
     '<b>Не удалось загрузить посёлок</b><span>Проверьте подключение к сети и повторите попытку.</span><button class="accent pill">Повторить</button>',
     '<b>Couldn’t load the landscape</b><span>Check your connection and try again.</span><button class="accent pill">Retry</button>',

@@ -58,6 +58,19 @@ import {
   Flame,
   Link,
   PartyPopper,
+  Navigation2,
+  ShieldCheck,
+  HeartHandshake,
+  Grab,
+  Undo2,
+  MoveUp,
+  ArrowDownToLine,
+  Building2,
+  NotebookPen,
+  BookOpenCheck,
+  PenLine,
+  FlagTriangleRight,
+  Navigation,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
 import { badges, chapters } from './badges.js'
@@ -66,8 +79,10 @@ import { carried } from './items.js'
 import { kinds as inPockets, space } from './lostPlan.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
+import { lead, leads } from './guide.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
+import { tops } from './summitPlan.js'
 
 // Lucide has no snake.
 const Snake = [['path', { d: 'M3 20h10.5a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7H15' }], ['path', { d: 'M15 4h2.2a2 2 0 0 1 0 4H15z' }], ['path', { d: 'M19.2 6H21' }]]
@@ -102,6 +117,17 @@ const badgeIcons = {
   bog: Trees,
   quarry: Pickaxe,
   places: MapPinned,
+  offGround: Grab,
+  tenMetres: MoveUp,
+  quarryWall: Building2,
+  wetRock: CloudRain,
+  downClimb: ArrowDownToLine,
+  caught: Undo2,
+  safeHands: ShieldCheck,
+  lentHand: HeartHandshake,
+  threeTops: NotebookPen,
+  allTops: BookOpenCheck,
+  samePen: PenLine,
   together: UsersRound,
   waves: Hand,
   sideBySide: Sofa,
@@ -122,12 +148,26 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, rocketAction, aimedRocket, catLocations, quarry }) {
+export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, rocketAction, aimedRocket, catLocations, quarry, level }) {
   let page, first, resumeLook, timer, catTab, chosen
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
   const amount = n => n.toLocaleString(english ? 'en-US' : 'ru-RU')
+  // Nyusha never leaves her flat, so there is a way to her once somebody has met her.
+  // The name of a cat is only told to those who have.
+  const wayTo = (name, out) => {
+    const met = bag.seen.has(name), at = out.find(c => c.name === name) ?? (name === 'Nyusha' && met ? cats.find(c => c.name === name) : null)
+    return at && { x: at.x, z: at.z, [name === 'Nyusha' ? 'place' : 'cat']: name, name: met ? [album[name][0], name] : ['Кошка', 'A cat'] }
+  }
+  const topGoal = ({ x, z, name }) => ({ x, z, y: level(x, z), name })
+  // How far it is and in which direction, for somebody on foot.
+  function bearingTo({ x, z }) {
+    const compass = tr(['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'], ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])
+    const dx = x - s.x, dz = z - s.z, metres = Math.hypot(dx, dz)
+    const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
+    return metres <= 2 ? tr('Рядом', 'Nearby') : amount(Math.round(metres)) + tr(' м · ', ' m · ') + compass[heading]
+  }
   const tick = () => {
     const now = new Date()
     const clock = modal.querySelector('time')
@@ -139,8 +179,12 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         ? tr('Подождите ', 'Wait ') + quarry.cooldown + tr(' с', 's')
         : s.mode === 'walk' ? tr('Вызвать взрыв', 'Trigger blast') : tr('Перейдите в прогулку', 'Switch to Walk')
     }
+    if (page === 'summits' && s.mode === 'walk') for (const spot of modal.querySelectorAll('[data-top]')) {
+      const top = tops.find(top => top.id === spot.dataset.top), label = bearingTo(top)
+      if (spot.textContent !== label) spot.textContent = label
+      modal.querySelector(`[data-way="${top.id}"]`).setAttribute('aria-pressed', leads(s, topGoal(top)))
+    }
     if (page !== 'cats') return
-    const compass = tr(['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'], ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])
     const walking = s.mode === 'walk' && catLocations
     const positions = walking ? catLocations(s) : []
     let count = 0
@@ -152,16 +196,15 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         hint.closest('.portrait').classList.toggle('out', here)
         if (here) count++
       }
-      const spot = positions.find(c => c.name === cat.name)
+      const spot = walking && wayTo(cat.name, positions), way = hint.nextElementSibling
+      way.hidden = !spot
+      hint.hidden = !!spot
+      if (spot) way.setAttribute('aria-pressed', leads(s, spot))
       const [, where, place] = album[cat.name]
       let label = tr(where, place)
-      if (spot) {
-        const dx = spot.x - s.x, dz = spot.z - s.z
-        const metres = Math.hypot(dx, dz)
-        const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
-        label = metres <= 2 ? tr('Рядом', 'Nearby') : Math.round(metres) + tr(' м · ', ' m · ') + compass[heading]
-      }
-      if (hint.textContent !== label) hint.textContent = label
+      if (spot) label = bearingTo(spot)
+      const line = spot ? way.lastElementChild : hint
+      if (line.textContent !== label) line.textContent = label
     }
     const out = modal.querySelector('[data-out]')
     if (out) out.textContent = count + ' / ' + visitors.length
@@ -194,7 +237,8 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       return `<div class="portrait ${seen ? 'met' : ''}">
         ${catPortrait(seen ? coat : 'unknown')}
         <div><b>${seen ? tr(ru, name) : tr('Не найден', 'Not found')}${heart}</b>
-        <small data-cat="${name}">${tr(where, place)}</small></div>
+        <small data-cat="${name}">${tr(where, place)}</small>
+        <button class="catWay" data-lead="${name}" title="${tr('Показать дорогу', 'Lead me there')}" hidden>${icon(Navigation2, 13)}<em></em></button></div>
         ${clue ? `<div class="visitWhen">${icon(clue[2], 16)}${text(clue)}</div>` : ''}
       </div>`
     })
@@ -224,6 +268,23 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       'Осмотрите место на прогулке. Рядом с находкой появится подсказка.',
       'Explore on foot. A prompt appears when you reach something unusual.',
     )}</div>`
+  }
+  // The climbing log: what was really climbed, and the tops with a notebook, the nearest first.
+  function summitLog() {
+    const walking = s.mode === 'walk', { wall, up, high, fall } = bag.climbs
+    const metres = v => (v < 10 ? Math.round(10 * v) / 10 : Math.round(v)).toLocaleString(english ? 'en-US' : 'ru-RU') + tr(' м', ' m')
+    const marks = [[wall, tr('самая высокая стена', 'highest wall')], [up, tr('по скалам всего', 'climbed altogether')],
+      [high, tr('выше всего пешком', 'highest on foot')], [fall, tr('самое большое падение', 'longest fall')]]
+    const far = ({ x, z }) => Math.hypot(x - s.x, z - s.z), list = walking ? [...tops].sort((a, b) => far(a) - far(b)) : tops
+    const way = tr('Показать дорогу', 'Show the way')
+    return `<div class="climbs">${marks.map(([value, name]) => `<div><b>${value ? metres(value) : '—'}</b><small>${name}</small></div>`).join('')}</div>
+    ${list.map(top => {
+      const done = bag.signed.has(top.id)
+      return `<div class="entry top ${done ? 'earned' : ''}"><i>${icon(done ? NotebookPen : FlagTriangleRight, 20)}</i>
+        <div><b>${text(top.name)}</b><small>${tr('высота ', 'height ')}${metres(level(top.x, top.z))}${done ? tr(' · подпись\u00a0есть', ' · signed') : ''}${walking ? `<br><span data-top="${top.id}"></span>` : ''}</small></div>
+        ${walking ? `<button data-way="${top.id}">${icon(Navigation, 15)}${way}</button>` : ''}</div>`
+    }).join('')}
+    <div class="tip">${icon(NotebookPen, 17)}${tr('На каждой вершине стоит тур, в нём коробка с тетрадью. Распишитесь и положите на место.', 'Every top has a cairn with a tin in it, and a notebook in the tin. Sign it and put it back.')}</div>`
   }
   function wallpapers() {
     return `<div class="palettes">${bag.availableThemes().map(id => {
@@ -322,6 +383,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, cats.length],
       secrets: [tr('Секреты', 'Secrets'), Orbit, bag.found.size, secrets.length],
       inventory: [tr('Инвентарь', 'Inventory'), Backpack, kinds, space(bag)],
+      summits: [tr('Вершины', 'Summits'), FlagTriangleRight, bag.signed.size, tops.length],
     }
     const root = modal.querySelector('.screen')
     root.dataset.page = view
@@ -336,7 +398,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         <span>${icon(Footprints, 16)} ${tr('Шаги', 'Steps')} · ${steps}
           <button data-app="wallpaper" title="${tr('Обои', 'Wallpaper')}" aria-label="${tr('Обои', 'Wallpaper')}">${icon(Wallpaper, 16)}</button></span>
       </div>
-      <div class="apps">${Object.entries(apps)
+      <div class="apps">${Object.entries(apps).filter(([id]) => id !== 'summits')
         .map(
           ([id, [name, shape, count, total]]) =>
             `<button data-app="${id}"><i>${icon(shape, 26)}</i>
@@ -344,6 +406,9 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         )
         .join('')}
       </div>
+      <button class="cheatApp topsApp" data-app="summits"><i>${icon(FlagTriangleRight, 21)}</i>
+        <b>${apps.summits[0]}</b><span>${bag.signed.size}<small> / ${tops.length}</small></span>
+      </button>
       <button class="cheatApp" data-app="cheats"><i>${icon(Gamepad2, 21)}</i>
         <b>${cheatTitle}</b>${icon(unlocked ? LockKeyholeOpen : LockKeyhole, 16)}
       </button>`
@@ -358,7 +423,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
              : `
            <div class="meter"><progress value="${apps[view][2]}" max="${apps[view][3]}"></progress>
            ${apps[view][2]} / ${apps[view][3]}</div>
-           ${view === 'cats' ? catAlbum() : view === 'secrets' ? secretList() : achievements()}`
+           ${view === 'cats' ? catAlbum() : view === 'secrets' ? secretList() : view === 'summits' ? summitLog() : achievements()}`
          }
        </div>`
     root.innerHTML = `<div class="phoneStatus"><time></time><span></span>${icon(Signal, 15)}${icon(BatteryFull, 19)}</div>
@@ -456,6 +521,13 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         else tick()
         return
       }
+      if (b.dataset.lead) {
+        const way = wayTo(b.dataset.lead, catLocations(s))
+        // A cat that has just gone home takes no other goal away.
+        if (way && lead(s, way)) modal.close()
+        else tick()
+        return
+      }
       if (b.dataset.cats) {
         catTab = b.dataset.cats
         return render('cats', `[data-cats="${catTab}"]`)
@@ -482,6 +554,11 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       if (use === 'lens') {
         useLens()
         modal.close()
+        return
+      }
+      if (b.dataset.way) {
+        if (lead(s, topGoal(tops.find(top => top.id === b.dataset.way)))) modal.close()
+        else tick()
         return
       }
       if (b.dataset.rocket) {
