@@ -212,7 +212,8 @@ export function surfaces(scene) {
   let out = new Float32Array(fields * 2048)
   // Wire fences and goal nets only count for `nets`: a ball does not get through, and paint does.
   // `rocky` is false for hands and boots. They have the rock from elsewhere, see climbable.js, and
-  // never use a cat or a friend as a step. `moved` hears of every thing with a transform of its own.
+  // never use a cat, a friend or an apple on a market stall as a step. `moved` hears of every thing
+  // with a transform of its own.
   function collect(x0, y0, z0, x1, y1, z1, nets, rocky = true, moved) {
     let n = 0
     const c = new Float32Array(9), v = [0, 0, 0]
@@ -281,6 +282,7 @@ export function surfaces(scene) {
           break
         }
         if (mesh.isInstancedMesh) {
+          if (!rocky && Math.max(box[b + 3] - box[b], box[b + 4] - box[b + 1], box[b + 5] - box[b + 2]) < .2) continue
           // Batches pick the list for the current distance, and this is close.
           const near = shape ? null : faceList(g), count = (near ?? g.attributes.position).count
           m.fromArray(mesh.instanceMatrix.array, b / 6 * 16)
