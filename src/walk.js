@@ -86,6 +86,7 @@ import { inTicketOffice, ticketBlocked, ticketCeiling, hallLevel, chairs } from 
 import { wingId } from './novostroyekPlan.js'
 import { stairBay, inStairs, flatInterior, flatRoom, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight, rise as stairRise } from './stairPlan.js'
 import { findGrip, handReach, pullUp } from './roofWalk.js'
+import { holeAt } from './icePlan.js'
 import { clamp } from './landscape.js'
 import { hikeBlocked } from './hikePlan.js'
 import { openGround } from './outskirts.js'
@@ -523,6 +524,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // A bench or a log is solid. Whoever sits there is met from the front, and
     // the way to them starts at their knees.
     const sits = p.seatYaw != null && !onTop
+    // Deep water is no barrier under the ice, but nobody arrives on a small hole.
+    const deep = (x, z) => s.season !== 3 && waterAt(x, z)?.depth >= .9, spot = (x, z) => free(x, z) && !(s.season === 3 && holeAt(x, z, .5))
     for (const radius of [2.65, 1.75, 1.12, 3.5]) {
       for (let i = 0; i < (sits ? 9 : 24); i++) {
         const angle = (sits ? p.seatYaw : p.yaw) + spread * Math.PI / 5 + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 12
@@ -544,14 +547,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             inGrocer(x, z) !== insideGrocer ||
             shopAt(x, z) !== insideRoom ||
             (hasStation && inTicketOffice(x, z) !== insideOffice) ||
-            (!onTop && !p.depth && waterAt(x, z)?.depth >= 0.9) ||
+            (!onTop && !p.depth && deep(x, z)) ||
             (!onTop && p.swimming && !(waterAt(x, z)?.depth >= 0.9))
           ) {
             clear = false
             break
           }
         }
-        if (clear && free(x, z)) return { x, z, upper, roof: !!onTop, ...(stair && { stairStep: stairStep(x, z, step) }) }
+        if (clear && spot(x, z)) return { x, z, upper, roof: !!onTop, ...(stair && { stairStep: stairStep(x, z, step) }) }
       }
     }
     if (stair) return { x: p.x, z: p.z, stairStep: step }
@@ -561,7 +564,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const a = p.yaw + (i * Math.PI) / 8,
           x = p.x - r * Math.sin(a),
           z = p.z - r * Math.cos(a)
-        if (free(x, z) && !obstacle(x, z, false, -Infinity, upper)) return { x, z, upper }
+        if (spot(x, z) && !obstacle(x, z, false, -Infinity, upper)) return { x, z, upper }
       }
     return start(p.x, p.z, 110, upper, true)
   }
@@ -769,7 +772,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           !seatTaken(other, c.x, c.z)
       })
     }
-    const blocked = (x, z) => obstacle(x, z) || waterAt(x, z)
+    const blocked = (x, z) => obstacle(x, z) || (waterAt(x, z) && !s.onIce)
     const flat = hasStairs && restingPlaces(s)
     if (flat) return findBed(flat.beds, s, blocked, other) ?? findSeat(flat.couches, s, surface, blocked, other)
     return findSeat(rows, s, surface, blocked, other)

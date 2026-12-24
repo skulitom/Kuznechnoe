@@ -947,7 +947,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showAngels(state, angels, player, slot, time)
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
-    showThings(things, mode === 'walk' ? camera.position : null, time)
+    showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
     showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time, state.season)
     showCrackers(crackers, state)
     if (state.wave) showWave ??= waveView(camera)
@@ -981,7 +981,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showLines?.draw(casts ? { line: { ...state.line }, ...showSnow.tackle() } : null, visitors.flatMap(({ visible, userData: { slot, tackle } }) => {
       const p = visible && tackle && others?.find(o => o.slot === slot)
       return p?.line ? [{ slot, line: p.line, x: p.floatX, z: p.floatZ, id: p.fish, ...tackle }] : []
-    }), time, climate.daylight.value, lakeAt)
+    }), time, climate.daylight.value, lakeAt, state.season === 3)
     const sunMoved = updateSky(state, climate.lightning.value.w)
     weatherFX(state, time, indoors)
     railway.update(camera.position, camera)

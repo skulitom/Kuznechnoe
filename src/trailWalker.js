@@ -4,6 +4,7 @@ import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
 import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, sprayHand, tears } from './carryHand.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
+import { iceRodPose, nodOf } from './icePlan.js'
 import { hanging } from './discModel.js'
 import { discHigh, isSled, sledHigh, sledId } from './sledPlan.js'
 import { wearPack } from './lostModel.js'
@@ -358,8 +359,9 @@ export function trailWalker(reduced = false, own = false, coat) {
     const stage = p.line ?? 'ready', out = lineOut(stage), { rod, item } = hand.userData
     pole.age = stage === pole.stage ? pole.age + dt : 0
     pole.stage = stage
-    const to = rodPose({ stage, age: pole.age, force: .7, out: !!p.line }), ease = rate => still ? 1 : 1 - Math.exp(-rate * dt)
+    const ice = !!p.ice, to = (ice ? iceRodPose : rodPose)({ stage, age: pole.age, force: .7, out: !!p.line }), ease = rate => still ? 1 : 1 - Math.exp(-rate * dt)
     let turn = 0
+    rod.winter(ice)
     if (out) {
       const dx = p.floatX - root.position.x, dz = p.floatZ - root.position.z, a = Math.atan2(-dx, -dz) - facing, far = Math.hypot(dx, dz)
       turn = Math.atan2(Math.sin(a), Math.cos(a))
@@ -374,7 +376,8 @@ export function trailWalker(reduced = false, own = false, coat) {
     carried.place.set(.2 - .02 * low, .2 + .04 * low, -.32 - .1 * low)
     carried.turn.setFromEuler(aimed.set(-pole.tilt, .08 + pole.turn, 0))
     if (out) buoy.applyQuaternion(turnBack.copy(carried.turn).invert())
-    rod.pose(pole.long, out ? p.bend ?? 0 : 0, out ? buoy.x : 0, out ? buoy.z : -1)
+    const nod = ice ? nodOf(stage, pole.age, p.fish) : 0
+    rod.pose(pole.long, out ? (p.bend ?? 0) + .16 * Math.max(0, nod - .3) : 0, out ? buoy.x : 0, out ? buoy.z : -1, nod)
     if (stage === 'playing' || stage === 'back') pole.wound += 8 * dt
     rod.wind(pole.wound)
     root.userData.tackle = { rod: { ...rod, model: item, long: pole.long }, palm: null }
@@ -383,14 +386,15 @@ export function trailWalker(reduced = false, own = false, coat) {
     const stage = p.line, limb = limbs[0]
     for (const id in palms) palms[id].visible = false
     if (stage === 'playing' || stage === 'back') {
-      const a = pole.wound
+      const a = pole.wound, [left, up, front, round] = p.ice ? root.userData.tackle.rod.knob : [-.03, .138, -.064, .031]
       // The same lean that `bring` gives the rod.
       turnBack.copy(level.setFromAxisAngle(across, -chest.rotation.x)).multiply(carried.turn)
-      knob.set(-.03, .138 - .031 * Math.sin(a), -.064 + .031 * Math.cos(a)).applyQuaternion(turnBack).add(carried.place)
+      knob.set(left, up - round * Math.sin(a), front + round * Math.cos(a)).applyQuaternion(turnBack).add(carried.place)
       pinchAt(knob, want.setFromEuler(euler.set(-.2, .3, -.95)), 1)
       return
     }
-    if (stage !== 'lifting' && stage !== 'caught' || !p.fish) return
+    // In winter the fish is on the snow.
+    if (stage !== 'lifting' && stage !== 'caught' || !p.fish || p.ice) return
     const whole = palms[p.fish] ??= limb.fore.add(fishHand(p.fish)).children.at(-1), { item, wrist } = whole.userData
     const lively = still || stage === 'lifting' ? 0 : Math.exp(-pole.age * .35) * Math.max(0, Math.sin(pole.age * 2.1)) ** 3
     whole.visible = true

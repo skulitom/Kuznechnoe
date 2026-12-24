@@ -10,6 +10,7 @@ import { culvertInlet } from './shoreline.js'
 import { slabs } from './beachStone.js'
 import { barPoint, barPost, beachBar } from './pullUpBar.js'
 import { detailObstacles, iceHoleView, sandpitView, westWood } from './beachDetails.js'
+import { iceView } from './iceView.js'
 
 // The fence, entrances, seats, cabins, picnic and court centres come
 // from OSM. Spans, hut turns, colours and tree positions are estimates.
@@ -471,9 +472,12 @@ export function lakeBeach({
       }`,
     })
   }
+  let ice
   return () => {
     cold.visible = !!season.value.z
     warm.visible = !cold.visible
+    // The anglers' holes are drilled when the first winter comes.
+    if (cold.visible && !ice) cold.add(ice = iceView())
   }
 }
 
