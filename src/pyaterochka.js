@@ -233,7 +233,7 @@ export function pyaterochka({
       b(i * bay, 2.44, 0.052, 0.139, 4.84, 0.097, 0xd8dada)
       b(i * bay, 5.343, 0.056, 0.041, 1.13, 0.048, 0x85222c)
       b((i + 0.5) * bay, -0.116, 0.03, bay, 0.271, 0.086, 0xb8bfc0)
-      b((i + 0.5) * bay, -0.886, -0.061, bay, 1.323, 0.127, 0x856f65)
+      b((i + 0.5) * bay, -0.961, -0.061, bay, 1.473, 0.127, 0x856f65)
     }
     const start = angle === 0 ? lobby[1] : 0
     b((width + start) / 2, 0.043, 0.068, width - start, 0.037, 0.092, 0x969798)
@@ -299,7 +299,7 @@ export function pyaterochka({
   ]) {
     box(u, y - 0.233, 0.785, width, 0.458, 1.526, 0x877f76)
     for (let j = 0; j < 2; j++)
-      box(u, y - 0.187 * j - 0.211, 1.719 + j * 0.299, width, 0.404, 0.316, 0x87827f)
+      box(u, y - 0.187 * j - 0.311, 1.719 + j * 0.299, width, 0.604, 0.316, 0x87827f)
     for (const x of [u - width / 2, u + width / 2]) {
       for (let k = 0; k < 2; k++)
         rod(p(x, y, 0.23 + k * 1.23), p(x, y + 0.906, 0.23 + k * 1.23), 0.024, steel)

@@ -300,7 +300,17 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     const flood = (u, v, w, side, size = 1) => {
       lamps.push({ bulb: local(u, v, w), angle: a + side * Math.PI / 2, size, flood: true })
     }
-    return { local, box, lamp, flood }
+    // These keep their height above the ground beneath them, for things that lie along a slope.
+    // A box leans with its ground, and its sides stay upright.
+    const on = (u, v, w) => { const p = local(u, 0, w); return p.setY(H(p.x, p.z) + v) }
+    const laid = (u, v, w, width, height, depth, colour) => {
+      const [l, r, b, f] = [[-width, 0], [width, 0], [0, -depth], [0, depth]].map(([m, n]) => on(u + m / 2, v, w + n / 2).y)
+      box(u, (l + r + b + f) / 4 - y, w, width, height, depth, colour)
+      const { elements } = boxes.at(-1)[0]
+      elements[1] = r - l
+      elements[9] = f - b
+    }
+    return { local, box, on, laid, lamp, flood }
   }
   function instances(geo, collection, cast = true, parent = scene) {
     const material = new T.MeshLambertMaterial()
@@ -1157,7 +1167,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
             continue
           }
           const { box } = frame(x, H(x, z), z, ang)
-          box(0, 4.1, 3.9, 0.32, 8.7, 0.32, 0x7c756b)
+          box(0, 3.95, 3.9, 0.32, 9, 0.32, 0x7c756b)
           box(0, 6.9, 1.7, 0.14, 0.18, 5, 0x554b43)
           carry += 46
         }

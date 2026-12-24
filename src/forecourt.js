@@ -277,8 +277,8 @@ export function forecourt({
   kiosk.box(-1.285, 1.523, 2.45, 3.53, 1.612, 0.14, 0x473126)
   for (let j = 0; j < 22; j++) kiosk.box(-1.285, 0.796 + 0.068 * j, 2.533, 3.417, 0.065, 0.043, 0x6d4536)
   sign(kiosk, -1.28, 2.663, 2.553, 3.617, 0.591, '#216247', '#fffaec', ['МАГАЗИН'])
-  for (const x of [-2.11, -0.39]) kiosk.box(x, 0.176, 3.767, 0.163, 0.595, 0.412, grey)
-  kiosk.box(-1.24, 0.512, 3.767, 2.374, 0.117, 0.449, 0x886345)
+  for (const x of [-2.11, -0.39]) kiosk.box(x, -0.1, 3.767, 0.163, 0.65, 0.412, grey)
+  kiosk.box(-1.24, 0.262, 3.767, 2.374, 0.117, 0.449, 0x886345)
   // The two-storey brick house has a long metal roof above its mapped setbacks.
   const flats = site(36.26, -106.62, 16.3, 0.092)
   roof(flats, 43.04, 14.47, 6.947, 2.079, 0x80817f, 0xc6baaa)
