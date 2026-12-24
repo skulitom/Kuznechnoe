@@ -9,8 +9,8 @@ const key = (a, b) => a * 65536 + b
 function inside(ring, x, z) {
   let within = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = ring[i], [c, d] = ring[j]
-    if (b > z !== d > z && x < a + (c - a) * (z - b) / (d - b)) within = !within
+    const p = ring[i], q = ring[j], b = p[1], d = q[1]
+    if (b > z !== d > z && x < p[0] + (q[0] - p[0]) * (z - b) / (d - b)) within = !within
   }
   return within
 }
@@ -23,6 +23,8 @@ export function wornEdges(buildings = []) {
   const pads = [], outline = []
   const grid = new Map()
   function file(item, x0, z0, x1, z1) {
+    // Most of what lies in a square of the grid is nowhere near a given point.
+    Object.assign(item, { west: x0 - 1e-6, north: z0 - 1e-6, east: x1 + 1e-6, south: z1 + 1e-6 })
     for (let i = floor(x0 / wide); i <= floor(x1 / wide); i++)
       for (let j = floor(z0 / wide); j <= floor(z1 / wide); j++) {
         const k = key(i, j)
@@ -70,11 +72,13 @@ export function wornEdges(buildings = []) {
     const t = max(0, min(1, s))
     return (u - t * dx) ** 2 + (v - t * dz) ** 2 <= r * r
   }
+  const near = (x, z) => grid.get(key(floor(x / wide), floor(z / wide))) ?? []
+  const beyond = (item, x, z) => x < item.west || x > item.east || z < item.north || z > item.south
   // 0 hidden or the same material carrying on, 1 against other paving, 2 against open ground.
   function meets(pad, x, z) {
     let found = 2
-    for (const item of grid.get(key(floor(x / wide), floor(z / wide))) ?? []) {
-      if (item === pad) continue
+    for (const item of near(x, z)) {
+      if (item === pad || beyond(item, x, z)) continue
       if (item.ring) {
         if (!inside(item.ring, x, z)) continue
         if (item.wall || item.lift > pad.lift + .0015) return 0
@@ -89,8 +93,8 @@ export function wornEdges(buildings = []) {
   }
 
   function paved(x, z) {
-    return (grid.get(key(floor(x / wide), floor(z / wide))) ?? []).some(item => {
-      if (item.wall || item.kind === 'gravel') return false
+    return near(x, z).some(item => {
+      if (item.wall || item.kind === 'gravel' || beyond(item, x, z)) return false
       if (item.ring) return inside(item.ring, x, z)
       return item.kind === 'asphalt' && along(item, x, z)
     })
@@ -163,8 +167,9 @@ export function wornEdges(buildings = []) {
           const t = max(0, min(1, (u * dx + v * dz) / (dx * dx + dz * dz)))
           if (hypot(u - t * dx, v - t * dz) > reach + 2.83) continue
           const id = level + ':' + i + ':' + j
-          if (!tiles.has(id)) tiles.set(id, { x: i * cell, z: j * cell, lift, parts: [] })
-          tiles.get(id).parts.push(part)
+          let tile = tiles.get(id)
+          if (!tile) tiles.set(id, tile = { x: i * cell, z: j * cell, lift, parts: [] })
+          tile.parts.push(part)
         }
     }
     const ground = new Batch()
