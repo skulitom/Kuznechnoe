@@ -151,7 +151,7 @@ function yard({ name, id, hand, angle, roads, at }) {
     return w < reach + 2 ? w : reach
   }
   const paths = rows.slice(1).map(([a, b, far], i) => {
-    const [c, d, near] = rows[i], end = side => i + 2 < rows.length ? close + far : meet(side)
+    const [c, d, near] = rows[i], end = u => i + 2 < rows.length ? close + far : meet(u)
     return [at(c, close + near), at(a, end(a)), at(b, end(b)), at(d, close + (i ? near : .1))]
   })
   const walks = [[[at(middle, .4), at(middle, close)], right - left], [[at(outer, start), at(outer, far)], .84]]
