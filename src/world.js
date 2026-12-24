@@ -19,7 +19,7 @@ import { notesView } from './notes.js'
 import { lostView } from './lostModel.js'
 import { heavyView } from './heavyView.js'
 import { beaconView } from './beacons.js'
-import { surfaces } from './surfaces.js'
+import { groundSheets, surfaces } from './surfaces.js'
 import { partySize } from './partyPlayers.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
@@ -1129,6 +1129,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     woods,
     hearthSpot,
     surfaces: surfaces(scene),
+    sheets: groundSheets(scene),
     data,
     addVisitor,
     H: floor,

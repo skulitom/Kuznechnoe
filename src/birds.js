@@ -14,8 +14,18 @@ const rest = 75
 // hide in and `clear` whether the way there is free of houses.
 export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cranes, where, water, ground, crown = () => null, clear = () => true, reduced = false, random = Math.random }) {
   const live = new Map(), gone = new Map(), last = new Map(), place = (x, z, kind) => open(x, z) && where(x, z, kind)
-  let list = [], time = 0, close = false, setting, asked, scraps = [], shed = 0, calls = [], company = 0, mirrored = false, over, open = () => true
+  let list = [], time = 0, close = false, setting, asked, scraps = [], shed = 0, calls = [], company = 0, mirrored = false, over, open = () => true, drawn = () => undefined
   const between = (a, b) => a + (b - a) * random()
+
+  // Paving lies a little above the soil, and small feet would vanish in it.
+  function stand(x, z) {
+    const y = ground(x, z)
+    return drawn(x, y, z) ?? y
+  }
+  // Whoever has an eye on them learns that they are not there any more.
+  function forget(f) {
+    for (const b of f.members) b.gone = true
+  }
 
   function bird(kind, flock, x, z, y) {
     const b = { kind, flock, x, y, z, yaw: 2 * PI * random(), pitch: 0, roll: 0, head: 0, flap: 0, open: 0, legs: birds[kind].on === 'ground' ? 1 : 0, speed: 0,
@@ -41,7 +51,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cran
     } else for (let i = 0; i < plan.count; i++) for (let go = 0; go < 6; go++) {
       const [x, z] = from(flock, .6 + .55 * plan.count + (plan.kind === 'crow' ? 5 : plan.kind === 'crane' ? 4 : 0))
       if (!place(x, z, plan.kind)) continue
-      bird(plan.kind, flock, x, z, ground(x, z)).order = i
+      bird(plan.kind, flock, x, z, stand(x, z)).order = i
       break
     }
     live.set(plan.id, flock)
@@ -102,7 +112,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cran
         const spread = 1 + .5 * f.members.length
         let x = goal.x + between(-spread, spread), z = goal.z + between(-spread, spread)
         if (water_ ? !water(x, z) : !place(x, z, f.kind)) [x, z] = [goal.x, goal.z]
-        b.escape = { x, z, y: water_ ? f.level : ground(x, z) }
+        b.escape = { x, z, y: water_ ? f.level : stand(x, z) }
       } else {
         const a = atan2(f.x - p.x, f.z - p.z) + between(-.5, .5)
         b.escape = { x: f.x + sin(a) * 120, y: b.y + 34, z: f.z + cos(a) * 120, hide: true }
@@ -271,7 +281,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cran
       const step = hops ? pace * 1.6 * max(0, sin(2 * PI * b.stride.hop)) : pace, go = min(d, step * dt * max(.15, cos(turn)))
       b.x += sin(b.yaw) * go
       b.z += cos(b.yaw) * go
-      b.floor = ground(b.x, b.z)
+      b.floor = stand(b.x, b.z)
       b.y = b.floor + (hops ? .22 * length * max(0, sin(2 * PI * b.stride.hop)) : 0)
       // A pigeon holds its head still and lets the body catch up.
       const u = b.stride.hop % 1
@@ -291,7 +301,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cran
     } else {
       b.speed = 0
       b.stepping = 0
-      b.y = b.floor ??= ground(b.x, b.z)
+      b.y = b.floor ??= stand(b.x, b.z)
       // Peck a few times, then look round.
       if (b.peck >= 0) b.peck += dt
       const down = b.peck >= 0 && b.wait > .15 ? max(0, sin(b.peck * (big ? 2.2 : 7.5))) ** 2 : 0
@@ -345,7 +355,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cran
         const a = atan2(guest.x - host.x, guest.z - host.z) + between(-.4, .4), r = min(4.6, hypot(guest.x - host.x, guest.z - host.z)) * between(.75, 1.05), x = host.x + sin(a) * r, z = host.z + cos(a) * r
         const lake = water(x, z), swim = !!lake
         if (swim !== swims || !swim && !place(x, z)) continue
-        const y = swim ? lake.level + .008 : ground(x, z) + .012, t = between(.4, .6)
+        const y = swim ? lake.level + .008 : stand(x, z) + .012, t = between(.4, .6)
         scraps.push({ from: [host.x + sin(a) * .35, host.y + 1.05, host.z + cos(a) * .35], to: [x, y, z], x: host.x, y: host.y + 1, z: host.z, fall: t, time: t, age: 0, wet: swim, seed: random() })
         break
       }
@@ -360,6 +370,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cran
     time += dt
     const now = `${s.season} ${s.weather} ${s.timeOfDay}`, jumped = !asked || hypot(asked.x - s.x, asked.z - s.z) > 45, fresh = jumped || now !== setting
     if (fresh) {
+      for (const f of live.values()) forget(f)
       live.clear()
       if (now !== setting) gone.clear()
       scraps = []
@@ -384,6 +395,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cran
     for (const [id, f] of live) {
       const far = hypot(f.x - s.x, f.z - s.z), reach = f.air ? sight.air + 60 : f.level !== undefined ? sight.water + 40 : f.kind === 'crane' ? 260 : sight.ground + 45
       if (far > reach) {
+        forget(f)
         live.delete(id)
         continue
       }
@@ -482,6 +494,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cran
     explore(land) {
       open = land.open
       ground = land.level
+      drawn = land.drawn ?? drawn
     },
   }
 }
