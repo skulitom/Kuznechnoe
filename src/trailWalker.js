@@ -85,8 +85,13 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const limbs = []
   const palm = new T.MeshLambertMaterial({ color: 0xc88a67 })
   // The same hand holds things and hangs empty, whatever its shape at the moment.
-  function skinned(part, all) {
-    part.traverse(o => { if (o.isMesh && (all || o.material === knitted)) o.material = palm })
+  function skinned(part) {
+    part.traverse(o => {
+      if (!o.isMesh) return
+      if (o.material === knitted) o.material = palm
+      // In the shade of a roof the hand is as dark as the sleeve.
+      o.receiveShadow = true
+    })
     return part
   }
   const hand = fused(openHand(), palm)
@@ -98,10 +103,10 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const bangers = {}, gathered = {}, meals = {}
   const tins = new Map()
   for (const side of [-1, 1]) {
-    box(daypack, wool, side * 0.147, 0.425, -0.131, 0.051, 0.364, 0.049).rotation.z = side * 0.088
-    box(daypack, cream, side * 0.147, 0.4, -0.16, 0.052, 0.027, 0.01)
-    box(daypack, navy, side * 0.115, 0.234, -0.144, 0.086, 0.019, 0.021).rotation.z = side * 0.65
-    box(daypack, 0x778785, side * 0.155, 0.28, -0.147, 0.021, 0.027, 0.018)
+    // Over the shoulder, down the front of the coat and back under the arm.
+    const strap = new T.CatmullRomCurve3([[.1, .53, .12], [.108, .572, .02], [.118, .515, -.094], [.125, .43, -.118], [.132, .33, -.124], [.15, .235, -.114], [.193, .16, -.066], [.213, .145, .03], [.17, .16, .13]].map(([x, y, z]) => new T.Vector3(side * x, y, z)))
+    part(daypack, new T.TubeGeometry(strap, 22, .0165, 6), wool, 0, 0, 0)
+    box(daypack, cream, side * .13, .36, -.139, .04, .022, .01)
     const arm = group(chest),
       fore = group(arm),
       leg = group(hips),
@@ -692,7 +697,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
   }
   // The flashlight points where they look. A hand that is free holds it.
-  const lights = {}
+  const lights = {}, lens = new T.Vector3()
+  let shining = null
   function holdTorch(limb, p, share) {
     const { side } = limb, whole = lights[side] ??= limb.fore.add(new T.Group()).children.at(-1)
     if (!whole.children.length) {
@@ -702,6 +708,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       whole.userData.wrist = held.userData.wrist.clone().multiply(tip.set(side, 1, 1))
     }
     whole.visible = true
+    shining = whole
     limb.fist.visible = false
     byArm(limb, share, () => {
       want.setFromEuler(euler.set(-Math.PI / 2 - .8 * T.MathUtils.clamp(p.pitch, -.9, .9), 0, 0)).premultiply(level.setFromAxisAngle(across, -chest.rotation.x))
@@ -1180,6 +1187,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (finger) finger.visible = pointing
     if (pointing) limbs[1].fist.visible = false
     for (const side in lights) lights[side].visible = false
+    shining = null
     const torchArm = !p.torch || grasp || kneels || p.climbing || p.swimming || p.lying || handsFull(doing) || carrying && (p.lens || pinch?.visible) ? null : limbs[carrying || wave || pointing ? 0 : 1]
     if (torchArm) holdTorch(torchArm, p, 1)
     if (stretch && !pointing) useHand(limbs[carrying || torchArm?.side === 1 ? 0 : 1], T.MathUtils.smoothstep(stretch, 0, 1))
@@ -1196,5 +1204,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > (rides ? .2 : seated ? .45 : .55))
   }
   return { root, chest, head, limbs, face: view.face, view, update, touch, wear, fluff,
+    // Where the light in their hand comes out.
+    lamp: () => shining && root.visible ? shining.children[0].userData.lens.localToWorld(lens.set(0, .0905, 0)) : null,
     fling() { if (!reduced) flung = 0 }, startle() { moods?.startle() } }
 }

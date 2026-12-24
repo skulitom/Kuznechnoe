@@ -64,8 +64,9 @@ export function feelings(seed = 1, reduced = false) {
       goal.open = max(.32 * ramp(joy, .75, 1), .55 * thrill)
       goal.brow = max(.14, .25 * joy, .5 * thrill, .3 * near * joy)
       if (reading) {
-        goal.frown = .28
-        goal.squint = .22
+        // Interested, not cross: seen from the front the brows of a bowed head look lower.
+        goal.brow = .3
+        goal.squint = .14
         goal.smile *= .4
       }
       if (peer) {

@@ -16,7 +16,7 @@ export function herdsman(reduced) {
   }
   cape.computeVertexNormals()
   chest.add(new T.Mesh(cape, cloth))
-  const hood = new T.Mesh(new T.SphereGeometry(.195, 22, 14, Math.PI * .72, Math.PI * 1.56, 0, Math.PI * .72).rotateY(Math.PI * 1.5), cloth)
+  const hood = new T.Mesh(new T.SphereGeometry(.195, 22, 14, Math.PI * .72, Math.PI * 1.56, 0, Math.PI * .72).rotateY(Math.PI), cloth)
   hood.position.set(0, .125, .012)
   hood.scale.set(.96, 1.06, 1.02)
   head.add(hood)

@@ -201,5 +201,6 @@ export function torchHand() {
   torch.add(model, lens)
   const hand = carryHand('handle', torch, 'of torch')
   hand.userData.wrist = new T.Vector3(.039, -.04, .055)
+  hand.userData.lens = lens
   return hand
 }

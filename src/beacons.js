@@ -22,7 +22,9 @@ export function lamps(friends, eye) {
     const dx = eye.x - p.x, dz = eye.z - p.z, d = hypot(dx, dz)
     if (!p.torch || p.swimming && p.depth > .9 || d > lampFar || d < 1.2) continue
     const ahead = max(0, (-sin(p.yaw) * dx - cos(p.yaw) * dz) / d) * cos(p.pitch)
-    list.push({ x: p.x - .34 * sin(p.yaw), y: p.y + (p.seatYaw == null ? 1.25 - .8 * p.crouch : .95), z: p.z - .34 * cos(p.yaw), d, strength: .3 + .7 * ahead ** 4 })
+    // Close by it is right on the lens in their hand.
+    const at = d < 30 && p.lamp || { x: p.x - .34 * sin(p.yaw), y: p.y + (p.seatYaw == null ? 1.25 - .8 * p.crouch : .95), z: p.z - .34 * cos(p.yaw) }
+    list.push({ x: at.x, y: at.y, z: at.z, d, strength: .3 + .7 * ahead ** 4 })
   }
   return list
 }
@@ -67,6 +69,8 @@ export function beaconView(scene, climate) {
         vec4 eye = modelViewMatrix * vec4(0., 0., 0., 1.);
         // Never smaller than a few dots of the screen.
         eye.xy += at * max(.42, -eye.z * .017);
+        // In front of the hand that holds it, which would cut into the glow.
+        eye.z += min(.14, -.2 * eye.z);
         gl_Position = projectionMatrix * eye;
       }`, `
       uniform float much, dark;

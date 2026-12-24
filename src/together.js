@@ -326,6 +326,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       const index = others.findIndex(o => o.slot === slot)
       const old = others[index]
       const current = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }
+      // Asked for only when it is drawn, and no part of what they sent.
+      Object.defineProperty(current, 'lamp', { get: () => p.torch ? entry.avatar.lamp() : null })
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => current[k] !== old[k])) {
         // Keep arrival time local. A first step after a pause gets the whole frame.
         const now = performance.now(), gap = now - (entry.steppedAt ?? 0)
