@@ -92,9 +92,12 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (n === helmetOn) return
     helmetOn = n
     if (n && !helmet) {
-      helmet = part(head, helmetGeometry(), helmets[n - 1].color, 0, .203, -.01)
-      helmet.material = new T.MeshLambertMaterial({ userData: { held: true }, side: T.DoubleSide })
+      helmet = new T.Mesh(helmetGeometry(), new T.MeshLambertMaterial({ userData: { held: true }, side: T.DoubleSide }))
+      helmet.position.set(0, .203, -.01)
       helmet.scale.set(1.13, 1.14, 1.02)
+      helmet.castShadow = helmet.receiveShadow = true
+      // The scene gives a thing its light as it arrives, so it comes with its material on.
+      head.add(helmet)
     }
     if (n) helmet.material.color.set(helmets[n - 1].color)
     if (helmet) helmet.visible = !!n
