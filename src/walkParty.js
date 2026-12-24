@@ -221,15 +221,18 @@ export function readPosition(raw) {
   if ([1, 2, 3].includes(p.sore)) pose.sore = p.sore
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
-  if (Number.isInteger(p.t) && inside(p.t, 0, 1e7)) pose.t = p.t
+  if (Number.isInteger(p.t) && inside(p.t, 0, 99999)) pose.t = p.t
   return pose
 }
+// When a step was taken, in milliseconds by the walker’s own clock. Friends draw it from that as
+// evenly as it was walked. It is no part of the pose: who stands still says nothing new.
+const stamped = (pose, t) => t === undefined ? pose : pose.slice(0, -1) + ',"t":' + t + '}'
 
 // What a host passes on to the others: only what has been checked, but written the way it
 // came. Otherwise they would not see what somebody holds.
 export function passOn(raw, pose = readPosition(raw)) {
   if (!pose) return
-  const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, ...out } = pose
+  const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, ...out } = pose
   for (const key of ['can', 'cracker', 'finds', 'food', 'line', 'use']) if (key in out) out[key] = sent[key]
   if (pose.pot) {
     out.pot = sent.pot
@@ -326,16 +329,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     const link = room.links.get(0)
     if (!link?.ready || !(sure ? link.conn.open : canSend(link.conn))) return false
     // Send the current feet position first, even between regular pose ticks.
-    link.conn.send(stamped(JSON.stringify(sample())))
+    link.conn.send(stamped(JSON.stringify(sample()), time()))
     link.conn.send(message)
     return true
   }
   const canSend = (link) => link.open && (link.dataChannel?.bufferedAmount ?? 0) <= 4096
-  // When the step was made, by the clock of this page. The same step always goes out in the same words.
-  let said, written
-  const stamped = pose => !clock || pose === said ? written ?? pose : (said = pose, written = pose.slice(0, -1) + ',"t":' + Math.round(clock()) % 1e7 + '}')
+  const time = () => clock && Math.round(clock()) % 100000
   function sendPose(link, message, now) {
-    link.conn.send(stamped(message))
+    link.conn.send(stamped(message, time()))
     link.lastSend = now
     link.lastPose = message
   }
@@ -457,9 +458,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         status(r.peer.open ? 'waiting' : 'connecting')
       }
     }
-    function relay(recipient, id, pose) {
+    function relay(recipient, { id, pose, t }) {
       if (recipient.sent.get(id) === pose) return
-      recipient.conn.send('from ' + id + ' ' + pose)
+      recipient.conn.send('from ' + id + ' ' + stamped(pose, t))
       recipient.sent.set(id, pose)
     }
     function attach(conn, peer) {
@@ -862,6 +863,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         link.lastSeen = Date.now()
         const first = !link.ready
         link.ready = true
+        link.t = pose.t
         if (host) {
           link.pose = passOn(data, pose)
           // A guest has already waited for its own movement tick. Forward
@@ -873,7 +875,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             link.forwarded = pose
             for (const other of r.links.values()) {
               if (other !== link && other.ready && !other.sendConditions && canSend(other.conn))
-                relay(other, link.id, link.pose)
+                relay(other, link)
             }
           }
         }
@@ -944,9 +946,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         // Existing guests arrive before the initial host pose so the new
         // walker can avoid their positions when choosing a spawn.
         if (host) {
-          for (const { id, pose, planted, worn } of r.links.values()) {
-            if (id === link.id || !pose) continue
-            relay(link, id, pose)
+          for (const other of r.links.values()) {
+            const { id, planted, worn } = other
+            if (id === link.id || !other.pose) continue
+            relay(link, other)
             // A new guest ignores these until the host's own pose has arrived.
             if (link.ready) {
               stand(link, id, planted, 'planted')
