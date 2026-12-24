@@ -58,6 +58,11 @@ export function streetLine(route) {
   }
   return { length: at.at(-1), spot, along, beside, box, wall }
 }
+// A road with a point of its own wherever a side road starts, so that both meet in one place.
+export function joined(line, starts) {
+  const { along } = streetLine(line)
+  return [...line, ...starts].sort((p, q) => along(...p)[0] - along(...q)[0])
+}
 // Straight edges as [s, off] points close enough together to follow the ground.
 export const run = (from, to, off, step = 6) => {
   const points = []
