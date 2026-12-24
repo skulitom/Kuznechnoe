@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to lay a plantain leaf on a friend's nettle sting, or --fireworks to find the rare rockets of the day and light them together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to lay a plantain leaf on a friend's nettle sting, --pigeons to feed one flock on the square together, or --fireworks to find the rare rockets of the day and light them together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -393,6 +393,82 @@ def leaf_walk():
             p.context.browser.close()
 
 
+def pigeon_walk():
+    """A computer and a phone feed the same pigeons on the square. Somebody runs at them, and they come back."""
+    pages = []
+    meal = "s.birds.meals?.[0]"
+    try:
+        spot = lambda x, z, bearing, tilt: f"walk={61.123 - z / 111430:.7f},{29.86 + x / 53890:.7f},{bearing},{tilt},65"
+        host = open_game(base + '?season=summer&time=daytime&sky=clear#' + spot(1107, -124, 0, 28), motion='no-preference', bag='{"food":{"semechki":12}}')
+        pages.append(host)
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        guest = open_game(link, True, motion='no-preference', bag='{"food":{"semechki":6}}')
+        pages.append(guest)
+        guest.locator('#joinWalk').tap()
+        for p in pages:
+            until(p, "t.players?.length===1")
+        guest.evaluate(f"location.hash='{spot(1103.9, -128, 100, 22)}'")
+        until(host, "Math.hypot(t.players[0].x-1103.9,t.players[0].z+128)<1")
+        host.keyboard.press('2')
+        guest.locator('#bagButton').tap()
+        guest.locator('#belt [data-item=semechki]').tap()
+        for p in pages:
+            until(p, "t.players[0].food==='semechki'&&s.food.held==='semechki'")
+            p.wait_for_function("()=>{const d=document.querySelector('#shopDoor');return !d.hidden&&d.innerText.includes('Насыпать семечек')}")
+        host.keyboard.press('e')
+        until(host, "s.seeds.handfuls===1&&s.food.left===5")
+        # The same seeds in the same place, and the arm of whoever throws them.
+        until(guest, f"{meal}?.handfuls===1&&s.birds.seeds>20&&s.seeds.handfuls===0")
+        a, b = (state(p)['birds']['meals'][0] for p in pages)
+        assert dist(a, b) < .01, (a, b)
+        for p in pages:
+            until(p, f"{meal}.birds>=6")
+        host.wait_for_timeout(600)
+        shot(host, 'pigeons-host')
+        shot(guest, 'pigeons-guest')
+        for p in pages:
+            until(p, f"{meal}.left<16")
+        # The phone throws the next handful for the same flock.
+        guest.locator('#shopDoor').tap()
+        until(guest, "s.seeds.handfuls===1&&s.food.left===5")
+        for p in pages:
+            until(p, f"{meal}?.handfuls===2&&s.birds.meals.length===1")
+        shot(host, 'pigeons-friend-throws')
+        counts = [state(p)['birds']['meals'][0] for p in pages]
+        print('at the seeds', [(m['birds'], m['coming'], m['left']) for m in counts], flush=True)
+        # The computer runs right through them.
+        host.keyboard.press('e')
+        for p in pages:
+            until(p, f"{meal}?.handfuls===3")
+        host.keyboard.down('Shift')
+        host.keyboard.down('w')
+        host.wait_for_timeout(700)
+        host.keyboard.up('w')
+        host.keyboard.up('Shift')
+        for p in pages:
+            until(p, f"!{meal}||{meal}.birds<=2")
+        shot(guest, 'pigeons-scattered')
+        host.evaluate(f"location.hash='{spot(1107, -124, 0, 28)}'")
+        for p in pages:
+            until(p, f"{meal}?.birds>=5")
+        assert not errors, errors
+        print('Feeding pigeons together passed', flush=True)
+    except Exception:
+        for i, p in enumerate(pages):
+            shot(p, 'pigeons-failure-' + str(i))
+            now = state(p)
+            print(i, now['birds'], now['seeds'], now['food'], str(now['together'])[:600], flush=True)
+        print(errors, flush=True)
+        raise
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
 def firework_walk():
     """A computer finds every rare rocket of the day and a phone finds two of them. Then they light them for each other."""
     pages = []
@@ -767,6 +843,9 @@ with sync_playwright() as pw:
         sys.exit(0)
     if '--fireworks' in sys.argv:
         firework_walk()
+        sys.exit(0)
+    if '--pigeons' in sys.argv:
+        pigeon_walk()
         sys.exit(0)
     if '--poppers' in sys.argv:
         popper_walk()

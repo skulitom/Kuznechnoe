@@ -22,6 +22,7 @@ import { readLine, rodId, writeLine } from './fishPlan.js'
 import { eatTime, readBur, readStick, readWorn, writeStick, writeWorn } from './forage.js'
 import { findIds } from './foragePlan.js'
 import { blowTime, puffs, readBlow } from './dandelion.js'
+import { readFeed, strewRest } from './feedPlan.js'
 import { soreness } from './remedy.js'
 import { readDoor, readDoors } from './sharedDoors.js'
 import { readCats } from './sharedCats.js'
@@ -314,7 +315,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, clock,
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, clock,
   // Most people just close the tab. After so long without the host, the friend with the lowest
   // number leads on, and after a quarter as long again the next one.
   calm = 25000 }) {
@@ -1049,6 +1050,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           onBlow?.(shot, number(source))
           return
         }
+        if (data.startsWith('feed ')) {
+          const shot = link.ready && readFeed(data.slice(5))
+          if (!shot) return
+          const now = Date.now()
+          link.feeds ??= new Map()
+          if (host && now < (link.feeds.get(source) ?? 0)) return
+          link.feeds.set(source, now + strewRest)
+          if (host) broadcast('feed ' + JSON.stringify(shot), source, true)
+          onFeed?.(shot, number(source))
+          return
+        }
         // The thrower names whoever the bur caught on.
         if (data.startsWith('stick ')) {
           const hit = link.ready && readStick(data.slice(6))
@@ -1404,6 +1416,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     blowSeeds(shot) {
       if (room?.links.size) broadcast('blow ' + JSON.stringify(shot), 0, true)
+    },
+    strewSeeds(shot) {
+      if (room?.links.size) broadcast('feed ' + JSON.stringify(shot), 0, true)
     },
     stickBur(to, bur, seed) {
       if (room?.links.size) broadcast('stick ' + writeStick(to, bur, seed), 0, true)

@@ -45,6 +45,7 @@ export const badges = {
   rare: ['Не как у всех', 'One of a kind', 'Найдите редкую ракету. Они спрятаны по всей карте и каждый день в новых местах', 'Find a rare rocket. They are hidden all over the map, in new places every day'],
   rares: ['Вся коллекция', 'The full set', 'Найдите все 5 редких ракет', 'Find all 5 rare rockets'],
   mushrooms: ['Тихая охота', 'The quiet hunt', 'Соберите 5 видов грибов', 'Pick 5 kinds of mushroom'],
+  pigeons: ['Гули-гули', 'Bird feeder', 'Насыпьте семечек и соберите вокруг себя 10 голубей', 'Scatter sunflower seeds and gather ten pigeons around you'],
   squirrel: ['С ладони', 'Out of your hand', 'Угостите белку с руки', 'Feed a squirrel from your hand'],
   dog: ['Свой человек', 'No longer a stranger', 'Подружитесь со сторожевой собакой', 'Make friends with a watchdog'],
 
@@ -97,7 +98,7 @@ export const badges = {
 export const chapters = [
   { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'whiteSwim', 'ice', 'storm', 'dark', 'newYear', 'seasons', 'farSteps'] },
   { name: ['Дела и забавы', 'Pastimes'], ids: ['snacks', 'kitchen', 'campfire', 'radio', 'fish', 'fishes', 'sled', 'oldSled', 'angel', 'den', 'glass', 'farBin', 'tidy', 'paint', 'rare', 'rares'] },
-  { name: ['Природа', 'Nature'], ids: ['berries', 'mushrooms', 'snake', 'plantain', 'squirrel', 'dog'] },
+  { name: ['Природа', 'Nature'], ids: ['berries', 'mushrooms', 'snake', 'plantain', 'pigeons', 'squirrel', 'dog'] },
   { name: ['Походы', 'Hikes'], note: ['Засчитываются, если прийти пешком', 'These count when you arrive on foot'],
     ids: ['summit', 'hills', 'sunrise', 'trek', 'ruins', 'overlook', 'mast', 'pond', 'bog', 'almaz', 'rings', 'quarry', 'places'] },
   { name: ['Скалолазание', 'Climbing'], note: ['Тетради лежат в коробках, в каменных турах на вершинах', 'The notebooks are in tins, in the cairns on the tops'],

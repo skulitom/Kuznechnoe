@@ -19,7 +19,7 @@ const treats = ['sushki korovka', 'ptichka pryanik', 'mishka belochka', 'zefir p
 const groceries = [
   'muka grechka ris makfa manka',
   'tushonka kabachok goroshek shproty kilka lecho',
-  'sgush varenka alenka kakao gematogen sgush',
+  'sgush varenka alenka kakao gematogen semechki',
   'slon indian krasnodar yarlyk beseda pele',
 ]
 const drinks = ['istochnik buratino nikola borjomi kremsoda', 'sol muka spichki gerkules hozmylo soda']
