@@ -35,6 +35,10 @@ export const containers = collection.flatMap(({ point, a }) => [-.8, .78].map((u
 // The street view of August 2019 shows four behind the iron sheets on Privokzalnaya.
 containers.push(...[-2.44, 2.5].map((u, i) => ({ ...site(...collection[6].point(u, -.1), container.width, container.depth, collection[6].a + .06 * i), ...container })))
 
+// An old television with its back off stands at the end of the row by Solnishko.
+export const oldSet = { ...site(...shopPoint(24.02, 48.82), .64, .4, .42 + PI), height: .5 }
+export const junkBox = { ...site(...shopPoint(22.98, 48.27), .46, .34, .9), height: .27 }
+
 const inTown = data => data.architecture && data.roads
 const hasDormitory = data => data.buildings.some(([id]) => id === dormitoryId)
 // Every bin that this plan and the staircases add, for drawing, walking and throwing.
@@ -43,7 +47,7 @@ export const newOpenings = data => inTown(data) ? [
   ...newBins(data).map(({ x, z, height, lift }) => ({ x, z, lift, rim: height, r: .3 })),
   ...containers.map(({ x, z }) => ({ x, z, rim: 1.24, r: .46 })),
 ] : []
-export const litterObstacles = data => inTown(data) ? [...newBins(data), ...containers].map(({ ring, height }) => ({ ring, height })) : []
+export const litterObstacles = data => inTown(data) ? [...newBins(data), ...containers, oldSet, junkBox].map(({ ring, height }) => ({ ring, height })) : []
 // The slabs under the containers, in the form of the town's roads.
 export const collectionWalks = data => inTown(data) ? collection.map(({ point }) => [[point(-1.75, .1), point(1.75, .1)], 1.9]) : []
 // All the new paving, for whatever has to keep off it.

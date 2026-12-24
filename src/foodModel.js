@@ -16,6 +16,8 @@ import { lostModels } from './lostModel.js'
 import { toyModels } from './toyModel.js'
 import { mushroomModel } from './mushroomModel.js'
 import { isMushroom } from './mushroomPlan.js'
+import { partModel } from './partModel.js'
+import { isPart } from './partPlan.js'
 import { fishModel } from './fishModel.js'
 import { isFish, rodId } from './fishPlan.js'
 import { rodModel } from './rodModel.js'
@@ -497,6 +499,7 @@ export function foodModel(id) {
   if (lostModels[id]) return lostModels[id]()
   if (toyModels[id]) return toyModels[id]()
   if (isMushroom(id)) return mushroomModel(id)
+  if (isPart(id)) return partModel(id)
   if (isFish(id)) return fishModel(id)
   if (id === rodId) {
     const rod = rodModel()

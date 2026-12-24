@@ -395,7 +395,8 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     let before = land.level(x, z)
     for (let i = 1; i <= parts; i++) {
       const a = x + (u - x) * i / parts, b = z + (v - z) * i / parts, y = land.level(a, b)
-      if (Math.abs(y - before) > .2 || !land.open(a, b)) return false
+      // The edge of the ice is a small hop.
+      if (Math.abs(y - before) > (land.iced?.(a, b) ? .3 : .2) || !land.open(a, b)) return false
       before = y
     }
     return true
@@ -405,10 +406,11 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     const d = Math.max(.01, distance(k, c)), f = Math.max(0, d - gap) / d
     return [c.x + (k.x - c.x) * f, c.z + (k.z - c.z) * f]
   }
-  // On their feet and under the open sky.
+  // On their feet and under the open sky. Out on the ice only an angler is
+  // worth the cold paws.
   function reachable({ p, mine, x, z, gone }) {
     if (gone || p.swimming || p.climbing || p.onShoulders || p.target || indoors(x, z) || aboard(x, z)) return false
-    return mine ? p.mode === 'walk' && !p.wading && !p.onIce && !land.aloft?.() : !p.roof && !p.upper && !(p.depth > .03)
+    return mine ? p.mode === 'walk' && !p.wading && (!p.onIce || angling(p) || !!offered(p)) && !land.aloft?.() : !p.roof && !p.upper && !(p.depth > .03)
   }
 
   function call(k, seconds) {
@@ -562,6 +564,11 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     if (!v.near) return
     v.beside += dt
     if (petting) v.beside = v.asked = 0
+    // Where somebody fishes through the ice, it sits down by the hole with them.
+    if (!v.turned && v.beside > .5 && k.still > .8 && !petting && angling(k.p) && land.iced?.(k.x, k.z)) {
+      v.turned = 1
+      v.round = byHole(k)
+    }
     // A friend is worth a turn round the legs before it sits down.
     if (!v.turned && v.beside > .5 && k.still > .8 && !petting) {
       v.turned = 1
@@ -611,6 +618,20 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     }
     const side = roll() < .5 ? 1.35 : -1.35
     return along([left > 0 ? left - 2 * Math.PI : left + 2 * Math.PI]) ?? along([side, left - side]) ?? along([-side, left + side])
+  }
+
+  // To one side of the hole in front of somebody, round whatever they sit on.
+  function byHole(k) {
+    const from = Math.atan2(c.x - k.x, c.z - k.z), front = (k.p.seat?.yaw ?? k.p.seatYaw ?? k.yaw ?? 0) + Math.PI
+    // On the left if it can, where neither the rod nor the arm hides it.
+    for (const turn of [.65, -.65].map(side => wrap(front + side - from))) {
+      const parts = Math.max(1, Math.ceil(Math.abs(turn) / .5)), way = Array.from({ length: parts }, (_, i) => {
+        const a = from + turn * (i + 1) / parts
+        return [k.x + 1.15 * Math.sin(a), k.z + 1.15 * Math.cos(a)]
+      })
+      if (way.every((to, i) => clear(way[i - 1] ?? [c.x, c.z], to))) return way
+    }
+    return null
   }
 
   // Off after a bird on the ground.
@@ -821,6 +842,13 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       led = null
     }
     if (lead) think(people, others, petting, dt, hushed)
+    // The ice has gone from under it, so it is back in its own street.
+    if (visit && land.thawed?.(c.x, c.z)) {
+      ;[c.x, c.z] = visit.phase === 'home' ? visit.way.at(-1) : visit.track[0]
+      rejoin()
+      ground(10)
+      return true
+    }
     if (visit || led) return roam(visit?.phase === 'with' ? visit.k : s, people, dt, petting, others, lead, hushed)
     const d = distance(s, c)
     const facing = d < 0.33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z)
@@ -965,7 +993,7 @@ function updateCatMatrices(force) {
 export function neighbourhoodCats(scene, terrain, roads, random) {
   const exits = catPaths(cats), links = [...new Set([...exits.values()].flat())]
   // Without a map of what is open, the cats keep to their paths.
-  const land = { open: null, level: terrain, drawn: null, aloft: null, prey: null }
+  const land = { open: null, level: terrain, drawn: null, aloft: null, prey: null, iced: null, thawed: null }
   const spots = [...cats, ...visitors].map((home, i) => {
     const c = roamingCat(home, i, exits, roads, random, links, terrain, land)
     c.standing()
@@ -1140,6 +1168,8 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
     // Sample across the paws so even the church bank changes slope smoothly.
     const { x, z } = c
     up.set(terrain(x - 0.16, z) - terrain(x + 0.16, z), 0.32, terrain(x, z - 0.16) - terrain(x, z + 0.16))
+    // The ice is level, whatever the bottom of the lake does.
+    if (c.away && land.iced?.(x, z)) up.lerp(vertical, smooth(c.y - terrain(x, z), .08, .16))
     if (c !== nyusha) c.root.quaternion.setFromUnitVectors(vertical, up.normalize())
     c.lighting.update(c, s)
     c.root.visible = true

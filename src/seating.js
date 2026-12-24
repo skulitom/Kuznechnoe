@@ -4,7 +4,7 @@ const { sin, cos, hypot, abs, min, max, PI } = Math
 const limit = (u, end) => max(-end, min(end, u))
 
 const canRest = s =>
-  s.mode === 'walk' && !s.target && !s.seat && !s.jump && !s.swimming && !s.wading && !s.onIce
+  s.mode === 'walk' && !s.target && !s.seat && !s.jump && !s.swimming && !s.wading
 
 // Project onto the usable seat, so a long bench can be approached at either
 // end and two walkers can sit alongside one another.
@@ -15,6 +15,8 @@ export function findSeat(rows, s, surface, blocked, other) {
     const dx = s.x - row.x, dz = s.z - row.z
     if (abs(dx) > 4.5 || abs(dz) > 4.5) continue
     if (row.winter != null && row.winter !== (s.season === 3)) continue
+    // Only what stands on the ice can be reached from it.
+    if (!row.ice !== !s.onIce) continue
     const c = cos(row.a), t = sin(row.a)
     const end = row.width / 2 - 0.34
     const along = dx * c + dz * t, across = dz * c - dx * t
@@ -54,7 +56,9 @@ export function findSeat(rows, s, surface, blocked, other) {
     const near = 0.86 + (row.edge ? 2 * row.edge : 0)
     if (d > near + 0.24 && !row.room && blocked(spot.x + (s.x - spot.x) * near / d, spot.z + (s.z - spot.z) * near / d)) continue
     const clear = ({ x, z }) => !blocked(x, z) && abs(y - surface(x, z) - 0.47) < 0.55
-    const exit = [point(side * 0.91), point(side * 1.16), { x: s.x, z: s.z }, point(-side * 0.94)].find(clear)
+    // In front of a seat on the ice there is a hole, so its owner gets up to one side.
+    const exits = row.ice ? [-0.74, 0.74].map(k => ({ x: row.x + k * c, z: row.z + k * t })) : [point(side * 0.91), point(side * 1.16), { x: s.x, z: s.z }, point(-side * 0.94)]
+    const exit = exits.find(clear)
     if (!exit) continue
     nearest = { ...spot, y, yaw: Math.atan2(sin(yaw), cos(yaw)), pitch: row.pitch, exit }
     if (row.winter != null) nearest.winter = row.winter
@@ -65,7 +69,7 @@ export function findSeat(rows, s, surface, blocked, other) {
 
 // Lie down from anywhere beside a bed, always with the head on the pillow.
 export function findBed(rows, s, blocked, other) {
-  if (!canRest(s) || s.pitch < -0.68) return
+  if (!canRest(s) || s.onIce || s.pitch < -0.68) return
   let nearest, range = 1.5
   for (const { head, feet, y, yaw, lookYaw, eye, exits } of rows) {
     const dx = feet.x - head.x, dz = feet.z - head.z

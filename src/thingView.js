@@ -2,6 +2,7 @@ import * as T from 'three'
 import { binocularModel } from './carryHand.js'
 import { canModel } from './sprayTin.js'
 import { crackerModel } from './crackerModel.js'
+import { rodId } from './fishPlan.js'
 import { foodModel } from './foodModel.js'
 import { food, glasses, isFood } from './foodPlan.js'
 import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, raspberryGeometry, raspSize } from './forageModel.js'
@@ -18,9 +19,10 @@ import { dollRound } from './toyModel.js'
 import { dollAt, topAt } from './toyPlan.js'
 
 const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }
-function model({ k, n, r, t }) {
+function model({ k, n, r, t }, cold) {
   if (isFood(k)) {
-    const { group, show } = foodModel(k)
+    const { group, show, rod } = foodModel(k)
+    rod?.winter(cold)
     // A bottle has its cap put back on before it is thrown.
     show(r, r < food(k).portions && food(k).way !== 'drink', t)
     return group
@@ -57,8 +59,8 @@ function model({ k, n, r, t }) {
 
 // The model as it lies on the ground, with its middle at the origin. Packs are
 // on their backs, bottles on their sides, and glasses land on their feet.
-export function thingModel(item) {
-  const body = model(item), lying = new T.Group(), box = new T.Box3(), size = new T.Vector3()
+export function thingModel(item, cold = false) {
+  const body = model(item, cold), lying = new T.Group(), box = new T.Box3(), size = new T.Vector3()
   lying.add(body)
   body.traverse(o => { if (o.isMesh && o.visible) o.geometry.computeBoundingBox() })
   const measure = () => {
@@ -84,7 +86,7 @@ export function thingModel(item) {
   box.getCenter(lying.position).negate()
   const whole = new T.Group()
   whole.add(lying)
-  whole.userData = { loose: true, half: size.y / 2, burn: item.k === 'sparklers' ? body.userData.burn : null }
+  whole.userData = { loose: true, half: size.y / 2, cold, burn: item.k === 'sparklers' ? body.userData.burn : null }
   return whole
 }
 
@@ -95,12 +97,15 @@ export function thingView(scene, reduced) {
   const lie = new T.Quaternion(), tumble = new T.Quaternion(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0)
   // Models are kept for the next one of the same kind.
   const kind = ({ k, n, r, t }) => k === 'sparklers' ? k : [k, n, r, t].join()
-  return (items, eye, time) => {
+  return (items, eye, time, cold = false) => {
     const here = new Set(items?.values())
     for (const [item, mesh] of objects) {
-      if (here.has(item)) continue
+      // A rod is a short one in winter, wherever it lies.
+      const other = item.k === rodId && mesh.userData.cold !== cold
+      if (here.has(item) && !other) continue
       scene.remove(mesh)
       objects.delete(item)
+      if (other) continue
       const pile = spare.get(kind(item)) ?? []
       spare.set(kind(item), pile)
       pile.push(mesh)
@@ -111,7 +116,7 @@ export function thingView(scene, reduced) {
       if (!mesh) {
         mesh = spare.get(kind(item))?.pop()
         if (mesh) mesh.rotation.set(0, 0, 0)
-        else if (item.k) mesh = thingModel(item)
+        else if (item.k) mesh = thingModel(item, cold)
         else {
           mesh = rocketModel()
           mesh.userData.loose = true

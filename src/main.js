@@ -17,6 +17,7 @@ import { Disc } from './discIcon.js'
 import { discId, sledId } from './sledPlan.js'
 import { Sled } from './sledIcon.js'
 import { fish } from './fishPlan.js'
+import { bareIce, byHoles } from './icePlan.js'
 import { outings } from './outings.js'
 import { makePhone } from './phone.js'
 import { networking, together } from './together.js'
@@ -36,6 +37,7 @@ import {
   Hand,
   HandHelping,
   Megaphone,
+  CircuitBoard,
   TrainFront,
   CircleDot,
   Armchair,
@@ -136,9 +138,11 @@ import { gradeSquare, treeVisit } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
 import { aboard } from './stationPlan.js'
 import { nearDiagram, readDiagram } from './railDiagram.js'
-import { nearTV } from './television.js'
+import { inStudy, nearTV } from './television.js'
 import { nearComputer } from './computer.js'
 import { desktop } from './desktop.js'
+import { friendScreen } from './friendScreen.js'
+import { atComputer } from './screenPlan.js'
 import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js'
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
@@ -215,6 +219,18 @@ const nearSet = () => !player.onRoof && nearTV(s)
 const canUseComputer = () => nearComputer(s) && !player.onRoof
 const readingRailMap = () => modal.open && modal.classList.contains('railMap')
 const usingComputer = () => modal.open && modal.classList.contains('computer')
+// What a friend at the computer plays can be watched over their shoulder.
+let theirScreen, watching = false
+function watchComputer() {
+  s.pc = usingComputer() ? pc.screen : 0
+  const friend = friends.others.length && !s.pc && inStudy(s) && atComputer(s, player.surface(s.x, s.z), friends.others)
+  if (!friend && !watching) return
+  theirScreen ??= friendScreen()
+  if (theirScreen.step(friend ? friend.pc : 0, performance.now() / 1000)) dirty = true
+  else if (friend) return
+  watching = !!friend
+  world.monitor.show(friend ? theirScreen.sketch : pc?.on && pc.sketch)
+}
 const canReadMap = () => nearDiagram(s) && !player.onRoof
 const modes = [
   ['aerial', Box, '3D view'],
@@ -1422,13 +1438,18 @@ function useRod() {
   dirty = true
   if (result === 'full') refuse()
   else if (result === 'kept') belt.show(2400, { [id]: 1 })
-  else if (result === 'ice') tell(tr('Озеро замёрзло. Удочка подождёт до весны.', 'The lake is frozen. The rod can wait until spring.'))
+  else if (result === 'ice') tell(tr('Озеро замёрзло. Поищите на льду свободную лунку.', 'The lake is frozen. Look for a free hole in the ice.'))
   else if (result === 'dry') tell(tr('Подойдите к озеру и посмотрите на воду.', 'Go up to a lake and look at the water.'))
 }
 // What to do next, the first few times.
 function rodTip(stage, id) {
   const press = finePointer() ? tr('ЛКМ', 'Click') : tr('Коснитесь', 'Tap'), holds = finePointer() ? tr('Держите ЛКМ', 'Hold the left button') : tr('Держите палец', 'Hold a finger')
-  if (stage === 'ready') hint('rod', holds + tr(', чтобы замахнуться, и отпустите: дольше — дальше', ' to swing the rod back and let go: longer casts farther'), 5200)
+  const { ice } = fishing.line
+  if (stage === 'ready' && ice) hint('icerod', press + (finePointer() ? tr(' — опустить леску в лунку', ' to let the line down the hole') : tr(', чтобы опустить леску в лунку', ' to let the line down the hole')), 5200)
+  else if (stage === 'waiting' && ice) hint('nod', tr('Ждите. Когда кончик удочки кивнёт — ', 'Wait. When the tip of the rod nods, ') + press.toLowerCase().replace('лкм', 'ЛКМ'), 5600)
+  else if (stage === 'quiet' && ice) hint('icequiet', tr('Не клюёт. Попробуйте другую лунку', 'Nothing bites here. Try another hole'), 4200, 3)
+  else if (stage === 'playing' && ice) hint('icereel', holds + tr(', чтобы вытянуть. Рвётся — отпустите', ' to bring it up. Let go when it pulls hard'), 4600, 2)
+  else if (stage === 'ready') hint('rod', holds + tr(', чтобы замахнуться, и отпустите: дольше — дальше', ' to swing the rod back and let go: longer casts farther'), 5200)
   else if (stage === 'waiting') hint('float', tr('Ждите. Когда поплавок уйдёт под воду — ', 'Wait. When the float goes under, ') + press.toLowerCase().replace('лкм', 'ЛКМ'), 5600)
   else if (stage === 'quiet') hint('quiet', tr('Не клюёт. Попробуйте забросить в другое место', 'Nothing bites here. Try another spot'), 4200, 3)
   else if (stage === 'playing') hint('reel', holds + tr(', чтобы подматывать. Рвётся — отпустите', ' to wind in. Let go when it pulls hard'), 4600, 2)
@@ -1762,13 +1783,13 @@ function syncDoor() {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
   } else if (plant || burs) {
-    const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.food ? tr('Сорвать ', 'Pick a ') + tr(...food(plant.food).ask) : {
+    const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.kind === 'part' ? tr('Взять ', 'Take the ') + tr(...food(plant.food).ask) : plant.food ? tr('Сорвать ', 'Pick a ') + tr(...food(plant.food).ask) : {
       strawberry: tr('Сорвать землянику', 'Pick a strawberry'), blueberry: tr('Собрать чернику', 'Pick blueberries'), lingonberry: tr('Собрать бруснику', 'Pick lingonberries'),
       raspberry: tr('Сорвать малину', 'Pick a raspberry'), dandelion: tr('Сорвать одуванчик', 'Pick a dandelion'),
       burdock: tr('Оторвать репьи', 'Pull off burs'), branch: tr('Поднять палку', 'Pick up a stick'),
     }[plant.kind]
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, branch: FlameKindling, mushroom: Mushroom }[plant?.kind] ?? Leaf, 17) + name
+      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, branch: FlameKindling, mushroom: Mushroom, part: CircuitBoard }[plant?.kind] ?? Leaf, 17) + name
   } else if (hearth) {
     const { act, count, need, id } = hearth
     const name = act === 'lay' ? tr('Сложить костёр', 'Build a campfire')
@@ -2947,7 +2968,8 @@ async function start() {
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
   const underPaws = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? world.sheets(x, y, z) : undefined
-  world?.cats.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: (x, y, z) => groundSeen(x, y, z) ?? underPaws(x, y, z), aloft: () => player.onRoof || player.climbing, prey: world.birds.prey })
+  const iced = (x, z) => s.season === 3 && byHoles(x, z)
+  world?.cats.explore({ iced, open: (x, z) => !player.start(x, z, 0, false, iced(x, z)).error, thawed: (x, z) => s.season !== 3 && !!player.waterAt(x, z), level: player.surface, drawn: (x, y, z) => groundSeen(x, y, z) ?? underPaws(x, y, z), aloft: () => player.onRoof || player.climbing, prey: world.birds.prey })
   world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
   petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
@@ -2992,7 +3014,7 @@ async function start() {
   sledding = sledPlay({ s, player, reduced, indoors, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, underfoot: (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)),
     sound: ambience.forage, puff: snow.puff, splash: event => world?.splash(event) })
   angels = angelPlay({ s, player, reduced, friends: () => friends?.others ?? [], fires: campfire.around, guest: () => !!friends && !friends.schedulesBlasts,
-    soft: (x, z) => !indoors(x, z) && (!!player.waterAt(x, z) || !onRink(x, z) && softGround(underfoot({ x, z, season: s.season }, false, player.stand(x, z)), s.season)),
+    soft: (x, z) => !indoors(x, z) && (player.waterAt(x, z) ? bareIce(x, z) : !onRink(x, z) && softGround(underfoot({ x, z, season: s.season }, false, player.stand(x, z)), s.season)),
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
   s.pack = bag.pack
   finds = world && lostPlay({ s, player, bag, ground: world.terrain })
@@ -3124,6 +3146,7 @@ async function start() {
     const time = (simTime += dt * 1000)
     input(dt)
     back.sync()
+    watchComputer()
     friends.update(dt)
     stirWater(dt)
     const schedule = friends.schedulesBlasts && !document.hidden
@@ -3289,7 +3312,7 @@ async function start() {
         pointing: points.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,
-        computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [] },
+        computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [], game: pc?.playing?.status },
         outing: outing.status(),
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
           held: heldItem(s) ?? null, shortcuts: Array.from(slotKeys, bag.itemAt),

@@ -984,3 +984,34 @@ dialog.computer #dismiss:hover {
   flex: 1;
   margin: 0;
 }
+/* The old games: a small picture enlarged without smoothing, as they were. */
+.pcHold {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  background: #000;
+}
+.pcScreen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  outline: 0;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+.pcPlay {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 3px 6px;
+}
+.pcPlay output {
+  flex: 1;
+  font-size: 12px;
+  line-height: 1.2;
+}

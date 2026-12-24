@@ -85,7 +85,10 @@ import { grocerId, grocerBlocked, grocerCeiling, grocerFloor, inGrocer, onGrocer
 import { inTicketOffice, ticketBlocked, ticketCeiling, hallLevel, chairs } from './ticketPlan.js'
 import { wingId } from './novostroyekPlan.js'
 import { stairBay, inStairs, flatInterior, flatRoom, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight, rise as stairRise } from './stairPlan.js'
+import { raining } from './conditions.js'
 import { findGrip, handReach, pullUp } from './roofWalk.js'
+import { holeAt } from './icePlan.js'
+import { climbOn as climbRock, rockHold, rockSlide } from './rockClimb.js'
 import { clamp } from './landscape.js'
 import { hikeBlocked } from './hikePlan.js'
 import { openGround } from './outskirts.js'
@@ -151,7 +154,7 @@ const sledStep = 0.3
 // The world adds what only it knows: the height of the ice on a stream and how
 // thick the bushes are, from 0 in the open to 1 in the middle of one. `tread` tells how the
 // ground under the walker gives way, see tread.js.
-export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, tread, chance = Math.random } = {}) {
+export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, face, tread, chance = Math.random } = {}) {
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
   // Plans can supply a bare wall footprint, a height above the local
@@ -298,7 +301,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const waterAt = waterField(data.lakes)
 
   // The camera and the movement solver must agree about what is underfoot.
-  let roofY = -Infinity, grip = null
+  let roofY = -Infinity, grip = null, crag = null, climbed = 0, kicked = false
   function iceAt(x, z) {
     if (s.season !== 3) return -Infinity
     return waterAt(x, z)?.level ?? (hasStation && onRink(x, z) ? iceLevel : frozen(x, z))
@@ -523,6 +526,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // A bench or a log is solid. Whoever sits there is met from the front, and
     // the way to them starts at their knees.
     const sits = p.seatYaw != null && !onTop
+    // Deep water is no barrier under the ice, but nobody arrives on a small hole.
+    const deep = (x, z) => s.season !== 3 && waterAt(x, z)?.depth >= .9, spot = (x, z) => free(x, z) && !(s.season === 3 && holeAt(x, z, .5))
     for (const radius of [2.65, 1.75, 1.12, 3.5]) {
       for (let i = 0; i < (sits ? 9 : 24); i++) {
         const angle = (sits ? p.seatYaw : p.yaw) + spread * Math.PI / 5 + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 12
@@ -544,14 +549,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             inGrocer(x, z) !== insideGrocer ||
             shopAt(x, z) !== insideRoom ||
             (hasStation && inTicketOffice(x, z) !== insideOffice) ||
-            (!onTop && !p.depth && waterAt(x, z)?.depth >= 0.9) ||
+            (!onTop && !p.depth && deep(x, z)) ||
             (!onTop && p.swimming && !(waterAt(x, z)?.depth >= 0.9))
           ) {
             clear = false
             break
           }
         }
-        if (clear && free(x, z)) return { x, z, upper, roof: !!onTop, ...(stair && { stairStep: stairStep(x, z, step) }) }
+        if (clear && spot(x, z)) return { x, z, upper, roof: !!onTop, ...(stair && { stairStep: stairStep(x, z, step) }) }
       }
     }
     if (stair) return { x: p.x, z: p.z, stairStep: step }
@@ -561,7 +566,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const a = p.yaw + (i * Math.PI) / 8,
           x = p.x - r * Math.sin(a),
           z = p.z - r * Math.cos(a)
-        if (free(x, z) && !obstacle(x, z, false, -Infinity, upper)) return { x, z, upper }
+        if (spot(x, z) && !obstacle(x, z, false, -Infinity, upper)) return { x, z, upper }
       }
     return start(p.x, p.z, 110, upper, true)
   }
@@ -645,7 +650,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     s.sunUpper = false
     s.stairStep = 0
     roofY = -Infinity
-    grip = null
+    grip = crag = null
     shortHop = false
     reach = -Infinity
   }
@@ -769,7 +774,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           !seatTaken(other, c.x, c.z)
       })
     }
-    const blocked = (x, z) => obstacle(x, z) || waterAt(x, z)
+    const blocked = (x, z) => obstacle(x, z) || (waterAt(x, z) && !s.onIce)
     const flat = hasStairs && restingPlaces(s)
     if (flat) return findBed(flat.beds, s, blocked, other) ?? findSeat(flat.couches, s, surface, blocked, other)
     return findSeat(rows, s, surface, blocked, other)
@@ -875,12 +880,66 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.seat) return toggleSeat()
     if (s.hang) return letGo()
     refreshWater()
+    // Going up, it is a quick reach for a higher hold. Otherwise it is a push off from the rock.
+    if (crag) return crag.into > 0.2 ? void (crag.lunge = 0.4) : leaveRock(true)
     if (grip) return
     const friend = lift()
     if (friend) return climbOn(friend)
     if (s.swimming) return
     if (s.onShoulders || (!s.jump && !vy) || grace > 0) launch(surface(s.x, s.z) + s.jump)
     else if (vy <= 0) queued = 0.15
+  }
+  // Bare rock that is too high to jump on is climbed with the hands.
+  const rock = {
+    level: face ? (x, z) => Math.max(supportSurface(x, z), face(x, z)) : supportSurface,
+    floor: supportSurface,
+    stone: (x, z) => beneath?.(x, z) === 'stone' || !!face && face(x, z) > supportSurface(x, z) + 0.2,
+    open: (x, z, y) => !obstacle(x, z, true, y + stepHeight) && !(roof?.height(x, z) > y + stepHeight),
+  }
+  // Push off from the face, or simply let go of it.
+  function leaveRock(push) {
+    kicked = push
+    if (push) {
+      vx = -2.6 * crag.dx
+      vz = -2.6 * crag.dz
+      vy = 2.4
+    } else vx = vz = vy = 0
+    crag = null
+    reach = roofY = -Infinity
+    grace = queued = footPhase = 0
+    shortHop = false
+  }
+  function onRock(dt, right, back, run, crouch, onFootfall) {
+    if (crouch) return leaveRock(false)
+    const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), size = Math.max(1, Math.hypot(right, back))
+    const slick = raining(s.weather) || s.season === 3
+    while (dt > 1e-9 && crag) {
+      const t = Math.min(1 / 120, dt)
+      // Looking at the rock, forward is up and sideways is along it, however the face turns.
+      const looks = -sy * crag.dx - cy * crag.dz > 0.35
+      const axisX = (cy * right + sy * back) / size, axisZ = (-sy * right + cy * back) / size
+      const into = crag.into = looks ? -back / size : axisX * crag.dx + axisZ * crag.dz, along = looks ? right / size : -axisX * crag.dz + axisZ * crag.dx
+      dt -= t
+      const at = climbRock(crag, rock, s.x, s.z, t, Math.abs(into) < 0.2 ? 0 : into, Math.abs(along) < 0.2 ? 0 : along, { slick, quick: run, chance })
+      s.x = at.x
+      s.z = at.z
+      const ground = surface(at.x, at.z)
+      s.jump = at.end === 'stand' ? 0 : Math.max(0, at.y - ground)
+      crag.sound += at.moved
+      if (crag.slipped || crag.sound > 0.55) {
+        onFootfall?.(crag.slipped ? 4 : 1.6, !!crag.slipped)
+        crag.sound = 0
+        crag.slipped = false
+      }
+      if (!reduced) s.bob = 0.018 * Math.sin(crag.y * 5.5) - 0.05 * Math.min(1, crag.slide * 4 + crag.fall * 0.3)
+      if (at.end) {
+        // The next ledge or block comes to hand without another jump.
+        climbed = into > 0 ? 2.5 : 0
+        leaveRock(false)
+        stepOffset = 0
+      }
+    }
+    updateWater(surface(s.x, s.z))
   }
   // What stops a sled whose runners are at the height `y`, with somebody on it.
   function stopsSled(x, z, y) {
@@ -953,6 +1012,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       letGo()
     }
+    if (crag) {
+      // The hands finish their reach after the body has stopped.
+      if (!right && !back && !crouch && !crag.slide && !crag.fall && (crag.still += dt) > 0.35) return changed
+      if (right || back) crag.still = 0
+      else crag.into = 0
+      onRock(dt, right, back, run, crouch, onFootfall)
+      return true
+    }
     const friends = mates = walkers(others)
     const duck = crouch || plunge > 0
     if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && settled() &&
@@ -1017,6 +1084,20 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           reach = roofY = -Infinity
         }
       }
+      climbed = Math.max(0, climbed - t)
+      if (!grip && (s.jump > 0.25 || climbed && !s.jump) && !s.flip && !s.swimming && !s.onShoulders && !stairs && !Number.isFinite(roofY) && (right || back) && vy <= 3 && !inside) {
+        const pushed = Math.hypot(axisX, axisZ)
+        crag = rockHold(rock, s.x, s.z, axisX / pushed, axisZ / pushed, feet, reach) ?? null
+        if (crag) {
+          stop()
+          vy = 0
+          s.flip = earlyJump = 0
+          reach = -Infinity
+          shortHop = false
+          onFootfall?.(1.6, true)
+          return true
+        }
+      }
       if (grip) {
         const p = pullUp(grip, t)
         s.x = p.x
@@ -1032,6 +1113,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         continue
       }
       const airborne = s.jump > 0 || vy > 0
+      kicked &&= airborne
       if (!airborne) {
         icy = onIce(ground)
         // Every 15 cm of the way, and once more where the walker comes to rest.
@@ -1039,7 +1121,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (tread && !felt() && (rest || s.season !== feltSeason || s.weather !== feltWeather || !(Math.hypot(s.x - feltX, s.z - feltZ) < 0.15))) feel()
       }
       // Preserve the backward impulse, with enough air control to steer.
-      const blend = 1 - Math.exp(-t * (s.flip ? 1.3 : airborne ? 14 : s.swimming ? 6 : give.push))
+      const blend = 1 - Math.exp(-t * (s.flip || kicked ? 1.3 : airborne ? 14 : s.swimming ? 6 : give.push))
       const steer = s.flip ? 0.4 : shortHop && (!run || low) ? 0.5 : 1
       // In the air only a jump from something slippery is hard to steer.
       const hold = icy ? scrape : airborne && give.hold >= slick ? Infinity : grips(Math.hypot(vx, vz)) * (slipAge >= 0 && slipAge < slipping ? 0.4 : 1)
@@ -1102,6 +1184,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           }
           return false
         }
+        // The blocks of a cliff stick out over the foot of it. Whoever is behind them may come out.
+        if (face && face(x, z) > Math.max(top, feet) + 0.6 && face(s.x, s.z) <= Math.max(ground, feet) + 0.6) return false
         s.x = x
         s.z = z
         if (hasStairs && !Number.isFinite(support)) s.stairStep = stairStep(x, z, s.stairStep)
@@ -1163,6 +1247,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const friend = s.onShoulders ? friends.find(p => p.slot === baseSlot)
           : friends.find(p => p.crouch >= 0.55 && nearBase(p, ground, 0.56))
         shoulders(friend, feet, ground, t, !right && !back)
+      }
+      if (face && vy < -1 && s.jump > 0.6 && !grip && !Number.isFinite(roofY) && !s.onShoulders && ground < face(s.x, s.z) - 0.3 && face(s.x, s.z) > ground + s.jump + 0.3) {
+        crag = rockSlide(rock, s.x, s.z, ground + s.jump, -vy) ?? null
+        if (crag) {
+          vx = vz = vy = 0
+          return true
+        }
       }
       const beforeCeiling = s.jump
       // A canopy is walkable above and still leaves a passage underneath.
@@ -1355,7 +1446,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       return false
     },
     waterAt,
-    get climbing() { return !!grip || pulling || !!s.hang },
+    get climbing() { return !!grip || !!crag || pulling || !!s.hang },
+    blockedAt: (x, z, y) => obstacle(x, z, true, y),
+    // The face of rock that the hands are on.
+    get rock() { return crag },
     // Carried along by the ice, or down a wet stone, with both feet still.
     get sliding() { return sliding },
     // How the view tips while a sole shoots away.

@@ -1,15 +1,30 @@
 import * as T from 'three'
 import { gloss, merge, part, solid } from './foodParts.js'
 import { fishModel } from './fishModel.js'
-import { floatPose, lasts, lineOut } from './fishPlan.js'
+import { fish as kinds, floatPose, lasts, lineOut } from './fishPlan.js'
+import { flapping, holeAt, iceLasts, layOn } from './icePlan.js'
 
 // The line, the float and the fish on its way out of the water, for the walker
-// and for friends. The hands that hold the rod are drawn with the body.
-const { hypot, min, max, sin, cos, exp, atan2, PI } = Math
+// and for friends. The hands that hold the rod are drawn with the body. In
+// winter the line goes through the ice, and the fish is laid beside the hole.
+const { abs, hypot, min, max, sin, cos, exp, atan2, PI } = Math
 const smooth = (v, a, b) => T.MathUtils.smoothstep(v, a, b)
 const along = 18, dangling = .42
 
-let cork
+let cork, bait, dim
+// What lies on the snow darkens it a little underneath.
+const shadow = () => {
+  if (dim) return dim
+  const g = new T.RingGeometry(0, 1, 24, 4).rotateX(-PI / 2), { position: p } = g.attributes, colors = []
+  for (let i = 0; i < p.count; i++) colors.push(1, 1, 1, .34 * (1 - hypot(p.getX(i), p.getZ(i))) ** .8)
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 4))
+  return dim = { geometry: g, material: new T.MeshBasicMaterial({ color: 0x1c2a38, vertexColors: true, transparent: true, depthWrite: false }) }
+}
+// What goes down a hole on the end of the line: a drop of lead with a red bead.
+const jig = () => bait ??= merge([
+  solid([[-.009, 0], [-.0075, .0042], [-.002, .0055], [.004, .0032], [.008, .0006]], 0x59616a, 12),
+  part(new T.SphereGeometry(.0026, 8, 6).translate(.0035, -.0095, 0), 0xd23a28),
+])
 // A cork float with a red top on a goose quill. Its middle is where the water
 // comes up to.
 const float = () => cork ??= merge([
@@ -25,6 +40,8 @@ export function fishView(scene, camera, reduced) {
   group.name = 'fishing'
   scene.add(group)
   const paint = new T.LineBasicMaterial({ color: base, transparent: true, opacity: .62, depthWrite: false })
+  // Pale line cannot be seen against snow.
+  const dark = new T.Color(0x4c5a60), paintIce = new T.LineBasicMaterial({ color: dark, transparent: true, opacity: .72, depthWrite: false })
   // The lake keeps its reflection between small movements, and a float that
   // moves by itself would leave a second one behind. So it is not reflected.
   const apart = o => (o.traverse(one => one.layers.set(1)), o)
@@ -35,7 +52,7 @@ export function fishView(scene, camera, reduced) {
     line.frustumCulled = false
     line.renderOrder = 93
     group.add(line, bob)
-    return { line, bob, position, fish: {}, at: new T.Vector3(), stage: 'ready', since: 0 }
+    return { line, bob, jig: null, shade: null, lies: null, position, fish: {}, at: new T.Vector3(), stage: 'ready', since: 0 }
   }
   const tip = new T.Vector3(), guide = new T.Vector3(), end = new T.Vector3(), hook = new T.Vector3(), hand = new T.Vector3(), size = new T.Vector3(), spot = new T.Vector3()
   const turn = new T.Quaternion(), hangs = new T.Quaternion(), euler = new T.Euler()
@@ -51,9 +68,108 @@ export function fishView(scene, camera, reduced) {
     return node.matrixWorld
   }
 
-  const lifted = (a, id) => a.fish[id] ??= group.add(apart(fishModel(id).group)).children.at(-1)
+  function lifted(a, id) {
+    if (!a.fish[id]) {
+      const { group: whole, lips, hold } = fishModel(id)
+      Object.assign(whole.userData, { nose: lips.y, thick: hold[1], long: kinds[id].long })
+      group.add(a.fish[id] = apart(whole))
+    }
+    return a.fish[id]
+  }
+
+  const flat = new T.Matrix4(), across = new T.Vector3(), ahead = new T.Vector3(), upward = new T.Vector3(0, 1, 0), rested = new T.Quaternion(), stood = new T.Vector3()
+  // Down through the hole, and a fish up through it and over onto the snow.
+  // `from` is where the angler is.
+  function showIce(a, { line, rod }, from, time, dt) {
+    const { stage, id } = line, hole = holeAt(line.x, line.z) ?? line, out = lineOut(stage), on = hole.level + .014
+    if (stage !== a.stage) {
+      if (stage !== 'caught') a.lies = null
+      a.stage = stage
+      a.since = time
+    }
+    const age = line.age ?? time - a.since, { model, long } = rod, stands = find(model)
+    tip.copy(rod.tip).applyMatrix4(stands)
+    if (stage === 'waiting' && line.next && age > 1.2) lifted(a, line.next)
+    if (stage === 'bite' || stage === 'playing') lifted(a, id)
+    a.at.set(hole.x, on, hole.z)
+    const hangs = .15
+    let bait = 0, fishy = false
+    if (!out) {
+      if (reduced) spot.copy(tip)
+      else spot.copy(a.hung ?? tip).lerp(tip, 1 - exp(-7 * dt))
+      ;(a.hung ??= new T.Vector3()).copy(spot)
+      end.set(tip.x + max(-.1, min(.1, spot.x - tip.x)), tip.y - hangs, tip.z + max(-.1, min(.1, spot.z - tip.z)))
+      bait = 1
+    } else a.hung = null
+    if (stage === 'flying' || stage === 'back') {
+      // It is let down beside the rod and into the hole. Under the ice it is gone.
+      const k = reduced ? 1 : max(0, min(1, age / (stage === 'back' ? iceLasts.back : .75))), down = stage === 'back' ? 1 - k * k : smooth(k, 0, 1)
+      hook.set(tip.x, tip.y - hangs, tip.z)
+      end.lerpVectors(hook, a.at, down)
+      bait = down < .97 ? 1 : 0
+    } else if (stage === 'waiting' || stage === 'nibble' || stage === 'bite') end.copy(a.at)
+    else if (stage === 'playing') {
+      // It circles below, and the line goes round the hole with it.
+      const wide = reduced ? 0 : .045
+      end.set(hole.x + wide * sin(time * 2.3), on, hole.z + wide * cos(time * 1.9))
+    }
+    if (stage === 'lifting' || stage === 'caught') {
+      const fish = lifted(a, id), { nose, thick, long: length } = fish.userData, lies = a.lies ??= layOn(hole, from)
+      const k = stage === 'caught' || reduced ? 1 : max(0, min(1, age / iceLasts.lifting))
+      ahead.set(sin(lies.turn), 0, cos(lies.turn))
+      rested.setFromRotationMatrix(flat.makeBasis(across.crossVectors(ahead, upward), ahead, upward))
+      // Straight up until the tail is clear of the ice, then over to the side.
+      const up = smooth(k, 0, .5), over = smooth(k, .42, .95), whole = 2 * nose + .12
+      fish.position.set(hole.x + (lies.x - hole.x) * over, on - whole + (whole * 2 + .02) * up, hole.z + (lies.z - hole.z) * over)
+      const beat = stage === 'caught' && !reduced ? flapping(age) : 0, ground = hole.level + thick * .94
+      if (over > 0) fish.position.y += (ground - fish.position.y) * smooth(k, .62, 1)
+      fish.position.y += .035 * beat * abs(sin(age * 21))
+      turn.setFromEuler(euler.set(.16 * sin(age * 13) * (1 - over), lies.turn - PI / 2 + .3 * sin(age * 6) * (1 - over), .14 * sin(age * 15) * (1 - over)))
+      fish.quaternion.copy(turn).slerp(rested, smooth(k, .45, .95))
+      if (beat) fish.quaternion.multiply(turn.setFromEuler(euler.set(.22 * beat * sin(age * 21), .4 * beat * sin(age * 17), .1 * beat * sin(age * 19))))
+      fishy = true
+      a.shade ??= group.add(apart(new T.Mesh(shadow().geometry, shadow().material))).children.at(-1)
+      a.shade.visible = over > .7
+      // Its middle is behind the place where a hand would take it.
+      a.shade.position.set(lies.x, hole.level + .009, lies.z).addScaledVector(ahead, nose - length / 2)
+      a.shade.rotation.y = lies.turn
+      a.shade.scale.set(length * .13 + .02, 1, length * .5).multiplyScalar(1.3 - .3 * smooth(k, .7, 1))
+      if (stage === 'lifting') {
+        // Tight to its mouth, and off the hook as it touches the snow.
+        hook.set(0, nose, 0).applyQuaternion(fish.quaternion).add(fish.position)
+        end.copy(hook).lerp(spot.set(tip.x, tip.y - hangs, tip.z), smooth(k, .9, 1))
+        bait = k > .9 ? 1 : 0
+      }
+    }
+    for (const key in a.fish) a.fish[key].visible = fishy && key === id
+    if (a.shade && !fishy) a.shade.visible = false
+    const loose = long > .5
+    a.bob.visible = false
+    a.line.visible = loose
+    a.line.material = paintIce
+    if (loose && bait && !a.jig) group.add(a.jig = apart(new T.Mesh(jig(), gloss())))
+    if (a.jig) a.jig.visible = loose && !!bait
+    if (!loose) return
+    a.jig?.position.copy(end)
+    const { position } = a, slack = stage === 'waiting' || !out ? .004 : 0
+    let n = 0
+    for (const ring of rod.guides) {
+      guide.copy(ring).applyMatrix4(stands)
+      position.setXYZ(n++, guide.x, guide.y, guide.z)
+    }
+    for (let i = 1; i <= along; i++) {
+      const k = i / along, bow = 4 * slack * k * (1 - k)
+      position.setXYZ(n++, tip.x + (end.x - tip.x) * k + bow, tip.y + (end.y - tip.y) * k, tip.z + (end.z - tip.z) * k)
+    }
+    a.line.geometry.setDrawRange(0, n)
+    position.needsUpdate = true
+  }
 
   function show(a, { line, rod, palm }, me, time, dt) {
+    if (line.ice) return showIce(a, { line, rod }, me ? camera.position : stood.setFromMatrixPosition(find(rod.model)), time, dt)
+    if (a.jig) a.jig.visible = false
+    if (a.shade) a.shade.visible = false
+    a.line.material = paint
     const { stage, id } = line, out = lineOut(stage)
     if (stage !== a.stage) {
       // A float that is thrown in again starts from the rod.
@@ -141,11 +257,13 @@ export function fishView(scene, camera, reduced) {
   }
 
   let last = 0
-  // `rods` finds the rod and the left hand of a friend by their number.
-  function draw(own, others, time, light, waterAt) {
+  // `rods` finds the rod and the left hand of a friend by their number, and
+  // `ice` is whether the lakes are frozen.
+  function draw(own, others, time, light, waterAt, ice = false) {
     const dt = max(0, min(.1, time - last)), seen = new Set()
     last = time
     paint.color.copy(base).multiply(light)
+    paintIce.color.copy(dark).multiply(light)
     if (own) {
       seen.add('me')
       if (!anglers.has('me')) anglers.set('me', angler())
@@ -155,10 +273,11 @@ export function fishView(scene, camera, reduced) {
       if (!line) continue
       seen.add(slot)
       if (!anglers.has(slot)) anglers.set(slot, angler())
-      show(anglers.get(slot), { line: { stage: line, x, z, id, level: waterAt(x, z)?.level ?? 0 }, rod, palm }, false, time, dt)
+      show(anglers.get(slot), { line: { stage: line, x, z, id, level: waterAt(x, z)?.level ?? 0, ice }, rod, palm }, false, time, dt)
     }
     for (const [key, a] of anglers) if (!seen.has(key)) {
       a.line.visible = a.bob.visible = false
+      for (const more of [a.jig, a.shade]) if (more) more.visible = false
       for (const id in a.fish) a.fish[id].visible = false
       a.stage = 'ready'
     }

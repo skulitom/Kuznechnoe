@@ -1,4 +1,4 @@
-import { FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
@@ -6,6 +6,7 @@ import { findOrder, isFind } from './foragePlan.js'
 import { Mushroom } from './mushroomIcon.js'
 import { goodMushrooms, isMushroom } from './mushroomPlan.js'
 import { fishIds, isFish, rodId } from './fishPlan.js'
+import { isPart, partIds } from './partPlan.js'
 import { Disc } from './discIcon.js'
 import { Sled } from './sledIcon.js'
 import { discId, sledId } from './sledPlan.js'
@@ -45,7 +46,7 @@ const shelves = [
   [CookingPot, '#e9dcc0', 'russkie sibirskie vareniki home-pelmeni home-vareniki home-buckwheat home-rice home-pasta home-peppers'], [Flame, '#f0a860', 'fire-bread fire-sausage fire-potato'], [EggFried, '#f3c65a', 'home-pancakes home-potatoes'],
   [Mushroom, '#d99a5b', goodMushrooms.join(' ') + ' home-mushrooms fire-mushroom'], [Mushroom, '#ff5f4a', 'muhomor'],
   [FishingRod, '#d9a860', rodId], [Sled, '#ef6a56', sledId], [Disc, '#ff5a6b', discId], [Fish, '#a9c48a', fishIds.join(' ')], [Fish, '#e0a05a', 'fire-fish fire-chunks'],
-  [Candy, '#f08bb8', 'rafinad honey'], [Coffee, '#8fb6a0', 'thermos flask-tea'], [Megaphone, '#d5dadd', 'whistle'], [Volleyball, '#f0705f', 'myach'],
+  [Candy, '#f08bb8', 'rafinad honey'], [Coffee, '#8fb6a0', 'thermos flask-tea'], [Megaphone, '#d5dadd', 'whistle'], [CircuitBoard, '#7fc08a', partIds.join(' ')], [Volleyball, '#f0705f', 'myach'],
   [NotebookText, '#8fc49a', 'tetrad'], [Send, '#e8eef2', 'samolyotik'], [Disc3, '#ff9d4a', 'tarelka'], [Bell, '#ef5b4c', 'nevalyashka'], [Tornado, '#f0c23a', 'yula'], [CircleDashed, '#a9d8f5', 'puzyri'], [Droplets, '#5fc3ea', 'pistolet'],
   [Lollipop, '#f0729c', 'ledenets'], [Croissant, '#c98d4e', 'kalitka'], [Soup, '#e8b04a', 'uha'], [CakeSlice, '#8b7fd6', 'chernichnik'], [CakeSlice, '#f3e3c0', 'slivochnaya'], [CupSoda, '#d8344f', 'mors'], [Coffee, '#c79a3a', 'travyanoy'],
   [Salad, '#e0b92f', 'gorchitsa'], [Salad, '#eee6cd', 'hren'], [Salad, '#e0533a', 'dip-salsa'], [Salad, '#7ea2e0', 'dip-ranch'],
@@ -136,6 +137,7 @@ export function foodItem(id, bag) {
   const taste = (id !== 'thermos' || rest) && tastes[noodles] && tr(...tastes[noodles]).replace(/[^!.]$/, '$&.')
   const plain = id === 'thermos' ? tr('Пустой. Чай можно заварить на кухне в доме Новостроек, 4.', 'Empty. Brew more tea in the kitchen at 4 Novostroyek.')
     : isMushroom(id) ? tr('Пожарьте на кухне в доме Новостроек, 4, или на палке у костра.', 'Fry it in the kitchen at 4 Novostroyek, or on a stick over a campfire.')
+    : isPart(id) ? tr('Из старого радио или телевизора. Можно рассмотреть и поменяться с другом.', 'From an old radio or television. Have a good look, or swap it with a friend.')
     : isFish(id) ? tr('Зажарьте на палке у костра или отпустите в озеро.', 'Roast it on a stick over a campfire, or let it go in a lake.') + (treats.has(id) ? tr(' Кошки тоже любят.', ' Cats like it too.') : '')
     : way === 'cook' ? tr('Готовьте на кухне в доме Новостроек, 4.', 'Cook it in the kitchen at 4 Novostroyek.')
     : isDish(id) && way === 'bag' ? tr('Сами приготовили!', 'You made it yourself!')

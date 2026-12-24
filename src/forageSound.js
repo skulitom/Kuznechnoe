@@ -341,6 +341,19 @@ const recipes = {
     puff(w, rate, r, { at: 0, attack: 0.003, decay: 34, length: 0.2, hertz: 190, q: 0.7, level: 0.9, rough: 0.25 })
     strike(w, rate, r, { at: 0.09, level: 0.1, soft: 0.002, modes: [[350, 1, 60], [800, 0.4, 80]] })
   } },
+  // Something small goes through the wet ice crumbs in a hole.
+  slush: { level: 0.045, reach: 12, seconds: 0.55, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.03, decay: 15, length: 0.34, hertz: 460, q: 0.6, level: 0.7, rough: 0.5 })
+    grains(w, rate, r, { at: 0.02, length: 0.34, count: 26, low: 900, high: 3000, level: 0.24, decay: 420 })
+    strike(w, rate, r, { at: 0.16, level: 0.14, soft: 0.009, modes: [[520, 1, 40], [840, 0.3, 56]] })
+  } },
+  // A fish beats its tail on the snow, twice and softly.
+  flap: { level: 0.05, reach: 13, seconds: 0.5, paint(w, r) {
+    for (const [at, level] of [[0.004, 1], [0.17, 0.6]]) {
+      puff(w, rate, r, { at, attack: 0.008, decay: 30, length: 0.16, hertz: 210, q: 0.7, level, rough: 0.35 })
+      puff(w, rate, r, { at: at + 0.004, attack: 0.02, decay: 24, length: 0.2, hertz: 1250, q: 0.5, level: level * 0.3, rough: 0.7 })
+    }
+  } },
 }
 export const forageSounds = Object.keys(recipes)
 

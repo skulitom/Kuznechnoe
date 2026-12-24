@@ -19,7 +19,7 @@ import { notesView } from './notes.js'
 import { lostView } from './lostModel.js'
 import { heavyView } from './heavyView.js'
 import { beaconView } from './beacons.js'
-import { groundSheets, surfaces } from './surfaces.js'
+import { drawnGround, groundSheets, surfaces } from './surfaces.js'
 import { partySize } from './partyPlayers.js'
 import { tremor } from './quarry.js'
 import { seatView } from './seating.js'
@@ -95,7 +95,10 @@ import { forageView } from './forageView.js'
 import { fallenSticks } from './fallenSticks.js'
 import { stickView } from './stickModel.js'
 import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
+import { partIds } from './partPlan.js'
 import { mushroomView } from './mushroomModel.js'
+import { partGeometry } from './partModel.js'
+import { partField } from './partField.js'
 import { woodPlants } from './woodPlants.js'
 import { fieldPlan, houseDistance, landCover, openFlowers, planted } from './fieldPlan.js'
 import { fieldView } from './fieldView.js'
@@ -126,6 +129,7 @@ import { crossingFloor } from './levelCrossing.js'
 import { hillPaths, hillRock } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
 import { cragPlan } from './cragPlan.js'
+import { cragBlocks, cragFace } from './cragBlocks.js'
 import { cragMeshes } from './crags.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
@@ -140,6 +144,7 @@ import { cutouts, maskPath, paints, photographs, sizes, landscapeTextures, townT
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { graspView, gripView } from './gripView.js'
+import { rockHands } from './rockHands.js'
 import { gritTexture } from './grit.js'
 import { cats as catHomes, neighbourhoodCats } from './cats.js'
 import { catPaths } from './catPaths.js'
@@ -420,7 +425,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
   await rest()
   const crags = cragPlan(cragFaces(data.crags, H), H, roads.blocked)
-  const cliffs = cragMeshes(scene, crags, season, assets)
+  const joints = cragBlocks(crags), cliffs = cragMeshes(scene, crags, season, assets, joints), cliffFace = cragFace(crags, joints)
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
   const [browShape, ...loversShapes] = await ground.high()
   const churchBrow = outcrop(scene, browSite, cliffTop, season, assets, browShape)
@@ -483,6 +488,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   }
   // The ground itself, and the ground with the trunks and boulders that lie on it.
   let lying
+  // The rock as it is drawn, with the ledges of the cliffs.
+  const rockFace = (x, z) => Math.max(floor(x, z), cliffFace.level(x, z, -Infinity))
   function floor(x, z) {
     return lying ? lying.level(x, z, soil(x, z)) : soil(x, z)
   }
@@ -663,6 +670,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     looked = here
   }
   const showMushrooms = mushroomView(scene, camera, shade.centre, mushrooms, season, small)
+  let paving
+  const parts = partField(H, (x, y, z) => paving && drawnGround(paving, x, y, z))
+  const showParts = mushroomView(scene, camera, shade.centre, parts, season, small, { geometry: partGeometry, first: partIds[0], name: 'parts ', most: 12, lean: .05 })
   const snakes = grassSnakes({
     ground: floor,
     open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1),
@@ -771,7 +781,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
-  const showNotes = notesView(scene, reduced), showLost = lostView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
+  const showNotes = notesView(scene, reduced), showLost = lostView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), onRock = rockHands(rockFace, (x, y, z) => floor(x, z) > y || cliffFace.solid(x, y, z)), showBeacons = beaconView(scene, climate)
   const showSnow = snowView(scene, camera, trodden, reduced)
   let showTreads
   const showAngels = angelView(scene, { reduced, ready: model => addVisitor(model) })
@@ -931,7 +941,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showAngels(state, angels, player, slot, time)
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
-    showThings(things, mode === 'walk' ? camera.position : null, time)
+    showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
     showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time, state.season)
     showCrackers(crackers, state)
     if (state.wave) showWave ??= waveView(camera)
@@ -962,7 +972,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showLines?.draw(casts ? { line: { ...state.line }, ...showSnow.tackle() } : null, visitors.flatMap(({ visible, userData: { slot, tackle } }) => {
       const p = visible && tackle && others?.find(o => o.slot === slot)
       return p?.line ? [{ slot, line: p.line, x: p.floatX, z: p.floatZ, id: p.fish, ...tackle }] : []
-    }), time, climate.daylight.value, lakeAt)
+    }), time, climate.daylight.value, lakeAt, state.season === 3)
     const sunMoved = updateSky(state, climate.lightning.value.w)
     weatherFX(state, time, indoors)
     railway.update(camera.position, camera)
@@ -981,12 +991,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value)
     showNotes(state)
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
-    showGrasp(mode === 'walk' && (heavy?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
+    showGrasp(mode === 'walk' && (onRock(player?.rock, camera.position, time) || heavy?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
     showBeacons(others, hearth?.around(), mode === 'walk' ? camera.position : null, time, reduced)
     if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)
     roadside(camera)
     if (mode === 'walk') lookAhead(camera.position)
     const changed = wild(camera), stampForage = showForage.draw(gathered, drifting), stampMushrooms = mode === 'walk' && showMushrooms.draw(gathered)
+    if (mode === 'walk') showParts.draw(gathered)
     stampWild = changed ?? stampWild
     shade.update(camera.position, changed || stampForage || stampMushrooms ? press => {
       stampWild?.(press)
@@ -1125,17 +1136,17 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     spray,
     forage,
     // What lies or grows about in the forest, near a place.
-    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r)),
+    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r), parts(x, z, r)),
     woods,
     hearthSpot,
-    surfaces: surfaces(scene),
+    surfaces: paving = surfaces(scene),
     sheets: groundSheets(scene),
     data,
     addVisitor,
     H: floor,
     terrain: H,
     nature: {
-      brush, frozen: streams.frozen,
+      brush, frozen: streams.frozen, face: (x, z) => cliffFace.level(x, z, -Infinity),
       round(x, z, visit) {
         woods.each(x, z, .9, (a, b, tall) => visit(a, b, trunkRadius(tall)))
         lying.solid(x, z, visit)

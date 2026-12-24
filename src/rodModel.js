@@ -3,6 +3,7 @@ import { gloss, merge, oval, part, plain, solid } from './foodParts.js'
 
 // A telescopic rod with a round "Nevskaya" reel. The grip is at the origin and
 // the rod goes up from it. Folded, the joints slide into the first one.
+// In winter it is a short one with a foam handle, a small spool and a nod.
 const { sin, cos, max, PI } = Math
 const joints = 5, joint = .56, foot = .1, folded = .035, sides = 7, rings = 6
 export const rodLong = foot + joints * joint
@@ -65,8 +66,85 @@ function fittings() {
   return { handle, drum }
 }
 
+// The whip and the nod of the winter rod, as [how far up, thickness, colour].
+// The nod is a flat strip of spring with a red end, so it can be seen.
+const whipFrom = .15, whip = .27, nod = .12, around = 6
+const whipAt = [0, .25, .5, .75, .97, 1].map(k => [k * whip, .0036 - .0021 * k, k > .96 ? red : new T.Color(0x3d6a4c).lerp(honey, .25 * k)])
+const nodAt = Array.from({ length: 11 }, (_, i) => [i / 10 * nod, .0052 - .0022 * i / 10, new T.Color(i > 6 ? 0xe2341c : 0xf0e6cc)])
+const spoolAt = [.115, -.034]
+let grip, spool
+function winterFittings() {
+  grip ??= merge([
+    // Pressed white foam, a little worn, with a cork-coloured collar.
+    solid([[-.085, 0], [-.085, .011], [-.078, .0145], [-.06, .0152], [.03, .015], [.062, .0142], [.07, .0125], [.0705, .009]], (x, y, z) => sin(x * 1511 + y * 1177 + z * 1913) * cos(y * 917 - z * 1307) > .55 ? 0xcfcdc2 : 0xefece2, 20),
+    solid([[.07, .0088], [.072, .0098], [.14, .0092], [.152, .0068], [.153, 0]], 0x8f3327, 16),
+    part(new T.BoxGeometry(.007, .024, .022).translate(0, spoolAt[0], -.014), 0x7c2b20),
+  ])
+  spool ??= merge([
+    ...[-.0085, .0075].map(x => part(new T.CylinderGeometry(.026, .026, .003, 24).rotateZ(PI / 2).translate(x, 0, 0), 0x2b4d7a)),
+    part(new T.CylinderGeometry(.017, .017, .015, 20).rotateZ(PI / 2).translate(-.0005, 0, 0), 0xdce4dc),
+    part(new T.CylinderGeometry(.0042, .005, .015, 10).rotateZ(PI / 2).translate(-.0175, 0, .017), 0xe4ddc9),
+  ])
+  return { grip, spool }
+}
+function winterRod() {
+  const { grip, spool } = winterFittings(), group = new T.Group(), rows = [...whipAt, ...nodAt], count = rows.length * (around + 1)
+  const geometry = new T.BufferGeometry(), position = new T.BufferAttribute(new Float32Array(3 * count), 3).setUsage(T.DynamicDrawUsage)
+  const colors = [], normals = [], index = []
+  rows.forEach(([, , c], i) => {
+    for (let j = 0; j <= around; j++) {
+      const a = j * 2 * PI / around
+      colors.push(c.r, c.g, c.b)
+      normals.push(sin(a), 0, cos(a))
+      const n = i * (around + 1) + j, m = n - around - 1
+      if (i && i !== whipAt.length && j < around) index.push(m, m + 1, n, m + 1, n + 1, n)
+    }
+  })
+  geometry.setAttribute('position', position)
+  geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(2 * count), 2))
+  geometry.setIndex(index)
+  geometry.boundingSphere = new T.Sphere(new T.Vector3(0, .25, 0), .5)
+  const drum = new T.Mesh(spool, gloss())
+  drum.position.set(0, ...spoolAt)
+  group.add(new T.Mesh(geometry, plain()), new T.Mesh(grip, plain()), drum)
+  const guides = [new T.Vector3(0, spoolAt[0] + .018, spoolAt[1] + .012), new T.Vector3(), new T.Vector3()], tip = guides[2]
+  let was = ''
+  function pose(bend = 0, x = 0, z = -1, dip = 0) {
+    const key = [bend, x, z, dip].map(v => v.toFixed(3)).join()
+    if (key === was) return
+    was = key
+    const far = Math.hypot(x, z) || 1, dx = x / far, dz = z / far
+    // Along the whip it leans more and more, and along the nod more still.
+    let y = whipFrom, out = 0, lean = 0, n = 0, before = 0
+    rows.forEach(([up, thick], i) => {
+      const flat = i >= whipAt.length, at = flat ? whip + up : up, step = at - before
+      before = at
+      if (flat) lean = .95 * bend + dip * up / nod
+      else lean = .95 * bend * (up / whip) ** 1.6
+      y += step * cos(lean)
+      out += step * sin(lean)
+      for (let j = 0; j <= around; j++) {
+        // The strip is wide across the way it bends, and thin along it.
+        const a = j * 2 * PI / around, u = thick * sin(a), v = thick * cos(a) * (flat ? .22 : 1)
+        const side = flat ? u : 0, along = flat ? v : 0
+        position.setXYZ(n++, dx * (out + along * cos(lean)) - dz * side + (flat ? 0 : u), y - along * sin(lean), dz * (out + along * cos(lean)) + dx * side + (flat ? 0 : v))
+      }
+      if (i === whipAt.length - 1) guides[1].set(dx * out, y, dz * out)
+    })
+    tip.set(dx * out, y, dz * out)
+    position.needsUpdate = true
+  }
+  pose()
+  return { group, guides, tip, pose, drum, knob: [-.03, ...spoolAt, .017] }
+}
+
 // `pose(long, bend, x, z)` pulls it out from 0 to 1 and bends the end of it
 // towards a level direction. `guides` are the places that the line goes through.
+// `winter(true)` changes it for the short one, which also takes how far the nod
+// is down. `knob` is where the reel is held: how far left, up and in front its
+// middle is, and how far from that middle the knob goes round.
 export function rodModel() {
   const { at, colors, normals, index } = blank(), count = at.length / 4, group = new T.Group(), parts = fittings()
   const geometry = new T.BufferGeometry(), position = new T.BufferAttribute(new Float32Array(3 * count), 3).setUsage(T.DynamicDrawUsage)
@@ -110,5 +188,21 @@ export function rodModel() {
     tip.z += .0095
   }
   pose(0)
-  return { group, guides, tip, pose, wind: angle => { reel.rotation.x = angle } }
+  const summer = [...group.children]
+  let short, cold = false
+  function winter(on) {
+    if (on === cold) return
+    cold = on
+    if (on && !short) group.add((short = winterRod()).group)
+    for (const part of summer) part.visible = !on
+    short.group.visible = on
+  }
+  return {
+    group, winter,
+    get guides() { return cold ? short.guides : guides },
+    get tip() { return cold ? short.tip : tip },
+    get knob() { return cold ? short.knob : [-.034, .138, -.064, .031] },
+    pose: (long, bend, x, z, dip) => cold ? short.pose(bend, x, z, dip) : pose(long, bend, x, z),
+    wind: angle => { (cold ? short.drum : reel).rotation.x = angle },
+  }
 }

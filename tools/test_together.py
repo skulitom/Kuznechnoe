@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, or --fishing to fish beside a friend. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, or --ice to do so through holes in the ice. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import math
@@ -189,10 +189,16 @@ def water_walk():
             p.context.browser.close()
 
 
-def fishing_walk():
-    """Fish from the beach on a computer, then on a phone, while a friend watches it all."""
+def fishing_walk(ice=False):
+    """Fish from the beach, or through the ice, on a computer, then on a phone, while a friend watches it all."""
     rod = '{"food":{"udochka":1}}'
-    pages = []
+    pages, kind = [], 'ice' if ice else 'fishing'
+    # Where each stands with the rod, and where they watch the other from. On the
+    # ice each stands at one of the holes off the beach.
+    sand, shore = '61.13662290,29.84476526', '61.13664,29.84482'
+    hosts, beside, looks, guests = f'{sand},180,4,60', f'{shore},238,8,66', f'{sand},150,8,60', f'{shore},180,4,66'
+    if ice:
+        hosts, beside, looks, guests = '61.13653597,29.84477559,350,38,62', '61.13653867,29.84480899,287,24,62', '61.13652778,29.84474671,236,24,62', '61.13652239,29.84470588,180,30,66'
     def catch(angler, friend, down, up, let_go, name):
         def seen(line):
             until(friend, f"t.players[0].line==='{line}'")
@@ -200,13 +206,16 @@ def fishing_walk():
         until(angler, "s.phone.held==='finds'")
         seen('ready')
         down()
-        seen('swing')
-        angler.wait_for_timeout(700)
+        # Through the ice the line goes straight down.
+        if not ice:
+            seen('swing')
+            angler.wait_for_timeout(700)
         up()
         until(angler, "s.fishing.stage==='waiting'")
         seen('waiting')
         friend.wait_for_timeout(500)
-        shot(friend, f'fishing-{name}-float')
+        shot(friend, f'{kind}-{name}-float')
+        assert state(angler)['fishing'].get('ice', False) == ice
         # Pass the time until something bites. A cast that brings nothing is thrown again.
         for n in range(900):
             angler.evaluate("advanceTime(150)")
@@ -225,7 +234,7 @@ def fishing_walk():
         until(angler, "s.fishing.stage==='playing'")
         seen('playing')
         angler.wait_for_timeout(600)
-        shot(friend, f'fishing-{name}-playing')
+        shot(friend, f'{kind}-{name}-playing')
         held = True
         for n in range(700):
             now = state(angler)['fishing']
@@ -242,15 +251,15 @@ def fishing_walk():
         fish = state(angler)['fishing']['fish']
         assert state(friend)['together']['players'][0]['fish'] == fish, fish
         friend.wait_for_timeout(500)
-        shot(friend, f'fishing-{name}-fish')
-        shot(angler, f'fishing-{name}-hand')
+        shot(friend, f'{kind}-{name}-fish')
+        shot(angler, f'{kind}-{name}-hand')
         assert ('Отпустить' in angler.locator('#shopDoor').inner_text()), angler.locator('#shopDoor').inner_text()
         let_go()
         until(angler, "s.fishing.stage==='ready' && s.fishing.landed>0")
         seen('ready')
         print(name, 'caught', fish, 'and let it go', flush=True)
     try:
-        host = open_game(base + '?season=summer&time=daytime&sky=clear#walk=61.13662290,29.84476526,180,4,60', bag=rod)
+        host = open_game(base + f'?season={"winter" if ice else "summer"}&time=daytime&sky=clear#walk={hosts}', bag=rod)
         pages.append(host)
         host.click('#together')
         host.click('#hostWalk')
@@ -263,17 +272,21 @@ def fishing_walk():
         for p in pages:
             until(p, "t.players?.length===1")
         # Beside each other on the sand, the watcher turned a little towards the angler.
-        guest.evaluate("location.hash='walk=61.13664,29.84482,238,8,66'")
-        until(host, "Math.abs(t.players[0].x-s.x-3)<.6")
+        guest.evaluate(f"location.hash='walk={beside}'")
+        until(host, "Math.abs(t.players[0].x-s.x-%s)<.6" % (1.8 if ice else 3))
         host.mouse.move(560, 320)
         host.mouse.click(560, 320)
         host.keyboard.press('2')
+        host.wait_for_timeout(400)
+        # By day in winter the snow at one's feet comes before the rod.
+        if state(host)['phone']['held'] != 'finds':
+            host.keyboard.press('3')
         catch(host, guest, host.mouse.down, host.mouse.up, lambda: host.keyboard.press('e'), 'computer')
         touch = guest.context.new_cdp_session(guest)
-        def finger(kind):
-            return lambda: touch.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': 200, 'y': 330}] if kind == 'touchStart' else []})
-        host.evaluate("location.hash='walk=61.13662290,29.84476526,150,8,60'")
-        guest.evaluate("location.hash='walk=61.13664,29.84482,180,4,66'")
+        def finger(event):
+            return lambda: touch.send('Input.dispatchTouchEvent', {'type': event, 'touchPoints': [{'x': 200, 'y': 330}] if event == 'touchStart' else []})
+        host.evaluate(f"location.hash='walk={looks}'")
+        guest.evaluate(f"location.hash='walk={guests}'")
         # The bar goes away by itself after six seconds, which a busy machine can
         # spend on the way to it. Then open it again.
         for n in range(6):
@@ -288,7 +301,7 @@ def fishing_walk():
         assert not errors, errors
     except Exception:
         for i, p in enumerate(pages):
-            shot(p, 'fishing-failure-' + str(i))
+            shot(p, kind + '-failure-' + str(i))
             now = state(p)
             print(i, now['fishing'], str(now['together'])[:900], flush=True)
         print(errors, flush=True)
@@ -505,8 +518,8 @@ with sync_playwright() as pw:
     if '--refresh' in sys.argv:
         refresh_walk()
         sys.exit(0)
-    if '--fishing' in sys.argv:
-        fishing_walk()
+    if '--fishing' in sys.argv or '--ice' in sys.argv:
+        fishing_walk('--ice' in sys.argv)
         sys.exit(0)
     if '--sledding' in sys.argv:
         sledding_walk()

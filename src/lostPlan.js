@@ -3,6 +3,7 @@ import { isRest } from './foodPlan.js'
 import { carried } from './items.js'
 import { isMushroom } from './mushroomPlan.js'
 import { isFish } from './fishPlan.js'
+import { isPart } from './partPlan.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { field, seats } from './stadiumPlan.js'
 
@@ -28,8 +29,8 @@ export const lost = [
 
 // Pockets hold ten different things, however many there are of each, and the
 // backpack makes that twenty. Everything empty counts as one thing, and so do
-// all the mushrooms and all the fish. Whoever already carries more keeps it all.
-const alike = (a, b) => a === b || isMushroom(a) && isMushroom(b) || isFish(a) && isFish(b)
+// all the mushrooms, all the fish and all the radio parts. Whoever already carries more keeps it all.
+const alike = (a, b) => a === b || isMushroom(a) && isMushroom(b) || isFish(a) && isFish(b) || isPart(a) && isPart(b)
 export const space = bag => bag.pack ? 20 : 10
 export const kinds = (s, bag) => carried(s, bag).filter((i, n, all) => i.id !== 'snowball' && (i.count !== 0 || i.held) && n === all.findIndex(j => alike(i.id, j.id)))
 export function fits(s, bag, ...ids) {

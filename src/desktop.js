@@ -4,6 +4,7 @@ import { fileStore } from './desktopFiles.js'
 import { image, make, picture } from './desktopIcons.js'
 import { cover, meadow, within } from './desktopView.js'
 import { english, tr } from './language.js'
+import { oldNames, screens } from './screenPlan.js'
 
 // The computer in the study. A small system of its own in the manner of the
 // early 2000s: windows, a start menu, a few programs. It lives in one element
@@ -69,6 +70,7 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced }
         w.task.classList.toggle('front', w === top)
         w.task.lastChild.textContent = w.name
       }
+      w.wake?.()
     }
   }
   function raise(w) {
@@ -305,7 +307,7 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced }
     get size() { return [wide, tall - bar] },
   }
   const apps = software(system)
-  const listed = ['computer', 'docs', 'notepad', 'paint', 'mines', 'calc', 'bin']
+  const listed = ['computer', 'docs', 'notepad', 'paint', 'mines', 'calc', 'bin', ...oldNames]
   const iconOf = name => (name === 'bin' && files.list(true).length ? 'binFull' : name)
   function furnish() {
     icons.replaceChildren(...listed.map(name => tile(iconOf(name), apps[name].name, () => apps[name].start())))
@@ -330,6 +332,7 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced }
       return button
     }
     for (const name of ['notepad', 'paint', 'mines', 'calc']) left.append(item(name, apps[name].name, apps[name].start))
+    left.append(item('folder', tr('Игры', 'Games'), () => apps.disk.start('games')))
     for (const name of ['docs', 'computer', 'bin']) right.append(item(iconOf(name), apps[name].name, apps[name].start, 22))
     foot.append(item('away', tr('Отойти', 'Step away'), leave, 20), item('power', tr('Выключить', 'Turn off'), turnOff, 20))
     launcher.append(head, left, right, foot)
@@ -518,6 +521,9 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced }
     get on() { return state !== 'off' },
     get state() { return state },
     get programs() { return windows.map(w => w.name) },
+    // What a friend in the room sees on it: the desktop or one of the games.
+    get screen() { return state === 'off' ? 0 : 1 + max(0, screens.indexOf(shown().filter(w => w.play).sort((a, b) => b.order - a.order)[0]?.id)) },
+    get playing() { return windows.find(w => w.play && w === front())?.play },
     power() {
       if (state === 'off') boot()
       else if (state === 'on') asking || turnOff()
@@ -539,6 +545,7 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced }
       watch.observe(holder)
       fit()
       if (state === 'off') boot()
+      for (const w of windows) w.wake?.()
     },
     exit() {
       clearInterval(this.minute)
