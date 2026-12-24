@@ -281,6 +281,9 @@ const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: f
 s.folded = readPreference('folded') === 'true'
 const look = mouseLook(s, tuning)
 const finePointer = () => matchMedia('(pointer:fine)').matches
+// What they play with: whatever was used last. The first prompt is drawn while the page still loads.
+let padded = false
+const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
 let player,
   friends,
   ambience,
@@ -827,9 +830,6 @@ function pins() {
     }
   }
 }
-// What they play with: whatever was used last.
-let padded = false
-const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
 // Swimmers can only jump onto the shoulders of a friend under water.
 function paddling() {
   return !!s.swimming && !player.lift()
