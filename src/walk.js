@@ -401,18 +401,26 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     })
     return hit
   }
-  // Walk round them instead of stopping, even when heading straight for the middle.
-  function swerve(t) {
-    for (let pass = 0; pass < 2; pass++) round(s.x + vx * t, s.z + vz * t, (a, b, r) => {
+  // Walk round them instead of stopping, even when heading straight for the middle. And round
+  // friends, but only where there is room: nobody can block a door or push anybody off a plank.
+  function swerve(t, friends, ground) {
+    let pass = 0
+    const past = (a, b, r, friend) => {
       const dx = s.x - a, dz = s.z - b, d = Math.hypot(dx, dz)
       if (d < 0.01 || Math.hypot(dx + vx * t, dz + vz * t) >= r) return
       const nx = dx / d, nz = dz / d, into = vx * nx + vz * nz
       if (into >= 0) return
       const along = vz * nx - vx * nz, least = pass ? 0 : -0.4 * into
       const slide = Math.abs(along) < least ? least * (along < 0 ? -1 : 1) : along
+      const side = slide < 0 ? -0.2 : 0.2, x = s.x - nz * side, z = s.z + nx * side
+      if (friend && (obstacle(x, z, true, ground + stepHeight) || surface(x, z) < ground - stepHeight)) return
       vx = -nz * slide
       vz = nx * slide
-    })
+    }
+    for (; pass < 2; pass++) {
+      round?.(s.x + vx * t, s.z + vz * t, past)
+      for (const p of friends) if (!p.onShoulders && Math.abs(p.y - ground) < 1) past(p.x, p.z, 0.5, true)
+    }
   }
 
   function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep, size = body) {
@@ -1260,7 +1268,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           vx = c * length - sn * across
           vz = sn * length + c * across
         }
-      } else if (round && (vx || vz)) swerve(t)
+      } else if (vx || vz) swerve(t, airborne ? [] : friends, ground)
       // Keep pressing against a ledge during the rise of a flip, until the boots clear its edge.
       if ((vx || vz) && !go(s.x + vx * t, s.z + vz * t, vx * targetX + vz * targetZ > 0) && !slide() && !(s.flip && vy > 0)) vx = vz = 0
 
