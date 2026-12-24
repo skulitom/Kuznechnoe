@@ -169,8 +169,8 @@ function shopPavilions({ frame, tops, glass }, sign) {
         0xacb4b8,
         [0, 0, 0.75, 0, 0.75, 1, 0, 1],
       )
-      for (const j of [l, r]) b(j, y + h / 2, off + 0.031, 0.056, h + 0.087, 0.059, frameCol)
-      for (const j of [y, y + h]) b(u, j, off + 0.031, w, 0.057, 0.059, frameCol)
+      for (const j of [l, r]) b(j, y + h / 2, off + 0.018, 0.056, h + 0.087, 0.085, frameCol)
+      for (const j of [y, y + h]) b(u, j, off + 0.018, w, 0.057, 0.085, frameCol)
     }
     function shutter(u, top, height, width) {
       b(u, top, 0.124, width + 0.104, 0.156, 0.165, 0x463c36)
