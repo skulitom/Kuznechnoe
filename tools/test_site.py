@@ -909,7 +909,11 @@ def back_and_refresh(mobile=False):
     else:
         key('KeyQ')
     finger('#dismiss')
-    press('[data-app=cats]')
+    if mobile:
+        press('[data-app=cats]')
+    else:
+        # On the walk the space bar jumps, but in a panel it presses what has the focus.
+        p.locator('[data-app=cats]').press('Space')
     back("!!document.querySelector('.screen[data-page=home]')")
     assert p.locator('.screen[data-page=home]').is_visible()
     back("!document.querySelector('#dialog').checkVisibility()")

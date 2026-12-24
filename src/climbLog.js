@@ -42,6 +42,9 @@ export function climbLog({ s, player, bag }) {
     if (top - y > fell) bag.unlock('caught')
     const low = min(y, stood ?? y)
     climb ??= { low, peak: low, high: max(y, stood ?? y), best: 0 }
+    // That holds from the first moment, before a hand has moved. A rope is no rock either, except for
+    // somebody who is tied to it.
+    climb.other ||= !!s.climb?.limbs?.some(({ pole, bark, cord }) => pole || bark || cord && !s.tied)
     // After a fall the way down starts again.
     if (top !== undefined) climb.high = y
     climb.over = climb.rest = false
@@ -63,11 +66,11 @@ export function climbLog({ s, player, bag }) {
   }
   function stand(y) {
     land(y)
-    // Down again, on the ground or on some ledge.
-    if (top - y > fell) finish()
+    // Down again, on the ground or on some ledge. The rock beside a tree is a climb of its own.
+    if (top - y > fell || climb?.other) finish()
     if (climb && !climb.rest) {
       if (climb.over) reach(y)
-      if (climb.over && !climb.other && raining(s.weather) && y - climb.low >= 4) bag.unlock('wetRock')
+      if (climb.over && raining(s.weather) && y - climb.low >= 4) bag.unlock('wetRock')
       Object.assign(climb, { rest: true, x: s.x, z: s.z, y })
       write()
     } else if (climb && (hypot(s.x - climb.x, s.z - climb.z) > stroll || abs(y - climb.y) > 1)) finish()

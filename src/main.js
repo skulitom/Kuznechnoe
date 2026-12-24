@@ -1815,7 +1815,9 @@ function writeNotebook(fresh) {
     ambience.forage('scratch', s)
     writeNotebook(true)
   }
-  else shut.onclick = () => {
+  else shut.onclick = e => {
+    // A double click on the button that was here a moment ago would shut the book on the new line.
+    if (e.detail > 1) return
     ambience.forage('clunk', s)
     modal.close()
   }
@@ -2532,6 +2534,10 @@ function navigate() {
     showPanel('<div class="held"></div>', 'notebook')
     modal.setAttribute('aria-label', tr('Тетрадь на вершине', 'Summit notebook'))
     modal.dataset.top = top.id
+    // Enter signs, and held a little too long it would shut the book as well.
+    modal.querySelector('.held').onkeydown = e => {
+      if (e.repeat && e.key === 'Enter') e.preventDefault()
+    }
     writeNotebook()
   }
   // The computer stays as it was left, and shows its screen to the room.
@@ -2977,7 +2983,11 @@ function navigate() {
       }
     }
   }
-  window.onkeyup = (e) => keys.delete(keyName(e))
+  // The space bar presses the button that has the focus when it comes up, unless `false` here stops
+  // that. A jump has to stop it, because Firefox would press the button as well.
+  let taken = false
+  addEventListener('keydown', e => { if (e.key === ' ') taken = e.defaultPrevented })
+  window.onkeyup = (e) => keys.delete(keyName(e)) || e.key === ' ' && !taken
   const poll = gamepad()
   let pad = poll()
   // In a panel the D-pad goes from button to button by where they are on the screen.
@@ -3146,7 +3156,7 @@ async function start() {
   trip = journey(data.route)
   const underfoot = footing(data)
   const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
-  player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
+  player = walker(data, s, reduced, world?.H ?? H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
     tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),
     rock: world && { ...world.nature.rock, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
     blocked: (x, z) => !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })

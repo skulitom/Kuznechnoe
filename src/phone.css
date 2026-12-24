@@ -184,11 +184,15 @@ dialog.phone::backdrop {
   grid-template-columns: auto 1fr;
   grid-template-rows: 1fr auto;
   padding: 12px;
-  background: linear-gradient(145deg, #ffffff0f, transparent), #ffffff0e;
+  /* The first row lies on the bright lake. Dark glass keeps its numbers readable, and is not seen below. */
+  background: linear-gradient(145deg, #ffffff1d, #ffffff0e), #092333c4;
   border: 1px solid #ffffff24;
   border-radius: 20px;
   text-align: left;
   gap: 7px;
+}
+.phone .apps button:enabled:hover {
+  background-color: #2b4250c4;
 }
 .apps button > span {
   justify-self: end;

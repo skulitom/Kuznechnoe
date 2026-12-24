@@ -147,8 +147,10 @@ test('one press signs, once, and the page is still there after a reload', () => 
   const later = reader('south', {}, { drawers: me.drawers })
   assert.deepEqual([...later.bag.signed], ['south'])
   assert.equal(later.summits.entries('south')[0].name, 'Лена')
-  // Turned away, too far off, on a bench or in the air there is nothing to open.
-  for (const other of [{ yaw: PI }, { back: 2.2 }, { seat: {} }, { jump: .4 }, { mode: 'aerial' }]) assert.equal(reader('south', other).summits.target(), undefined, JSON.stringify(other))
+  // Turned away, too far off, on a bench, on a friend, in the air or in the water there is nothing to open.
+  for (const other of [{ yaw: PI }, { back: 2.2 }, { seat: {} }, { onShoulders: 1 }, { jump: .4 }, { swimming: true }, { mode: 'aerial' }]) assert.equal(reader('south', other).summits.target(), undefined, JSON.stringify(other))
+  // Nor with both hands on the rock, or up on a roof.
+  for (const place of ['climbing', 'onRoof']) assert.equal(reader('south', {}, { player: { surface: () => 40, [place]: true } }).summits.target(), undefined, place)
 })
 
 test('three signed tops and all of them are achievements, and a friend beside you is one', () => {
@@ -292,6 +294,19 @@ test('two friends without a name and with the same pen both get their line', asy
   for (const { summits } of [host, one]) assert.deepEqual(summits.entries('west').map(summits.mine).sort(), [false, true], 'one of the two lines is your own')
 })
 
+test('of a friend who signs without end the host only takes the first lines', async () => {
+  const host = walkerAt('pit', '', 0), one = walkerAt('pit', '', .6)
+  one.guest = true
+  host.party.start()
+  await until(() => host.code, 'the host opens a walk')
+  one.party.start(host.code)
+  await until(() => host.seen.size && one.seen.size, 'the guest is there')
+  for (let i = 0; i < 20; i++) one.party.askSummit(writeEntry(makeEntry({ top: 'pit', state: one.s, name: 'Б' + i })))
+  await until(() => host.page().length)
+  await new Promise(done => setTimeout(done, 100))
+  assert.deepEqual(host.page(), ['Б0', 'Б1', 'Б2', 'Б3'])
+})
+
 test('the host only takes a line from somebody who stands there, with a sensible clock', () => {
   const host = reader('west'), { x, z } = topOf('west'), here = { x: x + 1, z }, line = (more = {}) => writeEntry({ ...makeEntry({ top: 'west', state: host.s, name: 'Г' }), ...more })
   assert.ok(host.summits.requested(line(), here))
@@ -355,6 +370,44 @@ test('letting go high up is a fall, hands that find the rock again are a catch, 
   for (let i = 0; i < 3600 && down.feet() > down.base + 1; i++) down.step(0, 1)
   assert.ok(down.earned.includes('downClimb'), 'eight metres down')
   assert.equal(down.bag.climbs.fall, 0, JSON.stringify(down.bag.climbs))
+})
+
+test('the highest point counts on foot, not on a roof or after a jump over the map', () => {
+  const bag = drawer().open(), s = { mode: 'walk', x: 0, z: 0, jump: 0 }, player = { climbing: false, onRoof: false, surface: x => 20 + x / 10 }, log = climbLog({ s, player, bag })
+  bag.walk = { from: [0, 0], at: [0, 0], via: [] }
+  const go = x => { while (abs(s.x - x) > 1) { s.x += Math.sign(x - s.x); log.step(.3) } }
+  go(40)
+  assert.equal(bag.climbs.high, 0, 'too close to where the walk began')
+  go(90)
+  assert.ok(abs(bag.climbs.high - 29) < .2)
+  player.onRoof = true
+  go(150)
+  assert.ok(bag.climbs.high < 30)
+  // The map sets the walker down somewhere: neither a fall nor a climb.
+  player.onRoof = false
+  s.x = 900
+  log.step(.3)
+  // Not even in the middle of a jump up there.
+  s.jump = .5
+  log.step(1 / 60)
+  s.x = 100
+  s.jump = 0
+  log.step(.3)
+  assert.equal(bag.climbs.fall, 0)
+  // A sled down the hill is no fall either, but the jump off the end of the hill is.
+  s.ride = {}
+  for (; s.x > 20; s.x--) log.step(1 / 60)
+  s.ride = null
+  s.jump = 1.5
+  log.step(1 / 60)
+  s.jump = 0
+  log.step(1 / 60)
+  assert.equal(bag.climbs.fall, 0)
+  s.jump = 3
+  log.step(1 / 60)
+  s.jump = 0
+  log.step(1 / 60)
+  assert.equal(bag.climbs.fall, 3)
 })
 
 // Somebody who comes to the edge of a wall from above and climbs down over it.
@@ -435,38 +488,45 @@ test('on the way down from the top a fall begins where the hands let go, not at 
   assert.ok(from - v.feet() < 4 && bag.climbs.fall < 4, `${(from - v.feet()).toFixed(1)} m, ${JSON.stringify(bag.climbs)}`)
 })
 
-test('the highest point counts on foot, not on a roof or after a jump over the map', () => {
-  const bag = drawer().open(), s = { mode: 'walk', x: 0, z: 0, jump: 0 }, player = { climbing: false, onRoof: false, surface: x => 20 + x / 10 }, log = climbLog({ s, player, bag })
-  bag.walk = { from: [0, 0], at: [0, 0], via: [] }
-  const go = x => { while (abs(s.x - x) > 1) { s.x += Math.sign(x - s.x); log.step(.3) } }
-  go(40)
-  assert.equal(bag.climbs.high, 0, 'too close to where the walk began')
-  go(90)
-  assert.ok(abs(bag.climbs.high - 29) < .2)
-  player.onRoof = true
-  go(150)
-  assert.ok(bag.climbs.high < 30)
-  // The map sets the walker down somewhere: neither a fall nor a climb.
-  player.onRoof = false
-  s.x = 900
+test('under an overhang the log goes by the climber and not by the rock overhead', () => {
+  const bag = drawer().open(), s = { mode: 'walk', x: 0, z: 0, jump: 0 }, player = { climbing: false, onRoof: false, surface: () => 0 }, log = climbLog({ s, player, bag })
   log.step(.3)
-  s.x = 100
-  log.step(.3)
-  assert.equal(bag.climbs.fall, 0)
-  // A sled down the hill is no fall either, but the jump off the end of the hill is.
-  s.ride = {}
-  for (; s.x > 20; s.x--) log.step(1 / 60)
-  s.ride = null
-  s.jump = 1.5
+  s.climb = { y: .4 }
+  log.tell('grab')
+  // From here on the highest ground at this spot is the roof of rock.
+  player.surface = () => 9
+  for (; s.climb.y < 4; s.climb.y += .1) log.step(1 / 60)
+  s.climb = null
+  player.surface = () => 0
+  s.jump = 4
   log.step(1 / 60)
   s.jump = 0
   log.step(1 / 60)
-  assert.equal(bag.climbs.fall, 0)
-  s.jump = 3
-  log.step(1 / 60)
-  s.jump = 0
-  log.step(1 / 60)
-  assert.equal(bag.climbs.fall, 3)
+  assert.ok(abs(bag.climbs.wall - 4) < .2 && abs(bag.climbs.up - 4) < .2 && abs(bag.climbs.fall - 4) < .2, JSON.stringify(bag.climbs))
+})
+
+test('a tree, a mast or a rope is no rock, and the rock beside it still counts', () => {
+  const earned = [], bag = drawer().open(id => earned.push(id)), s = { mode: 'walk', x: 0, z: 0, jump: 0, weather: 'rain' }, player = { climbing: false, onRoof: false, surface: () => 0 }, log = climbLog({ s, player, bag })
+  // A jump at it, then up and down again, with hands that move one after another.
+  const climb = limb => {
+    s.jump = 1
+    log.step(1 / 60)
+    s.climb = { y: 1, limbs: [limb, limb] }
+    log.tell('grab')
+    for (; s.climb.y < 12; s.climb.y += .1) {
+      log.step(1 / 60)
+      log.tell('hold', limb)
+    }
+    for (; s.climb.y > .1; s.climb.y -= .1) log.step(1 / 60)
+    s.climb = null
+    s.jump = 0
+    log.step(1 / 60)
+  }
+  for (const limb of [{ bark: true }, { pole: true }, { cord: true }]) climb(limb)
+  assert.deepEqual([bag.climbs.wall, bag.climbs.up, earned], [0, 0, []])
+  climb({})
+  assert.ok(abs(bag.climbs.wall - 12) < .2 && abs(bag.climbs.up - 12) < .2, JSON.stringify(bag.climbs))
+  assert.deepEqual(earned, ['offGround', 'tenMetres', 'downClimb'])
 })
 
 test('the climbing chapter lists its achievements once and names all of them', () => {
