@@ -13,6 +13,7 @@ import { readDoors, sharedDoors } from './sharedDoors.js'
 import { keepGroup, keepTown, lastGroup, lastTown } from './resume.js'
 import { newestPage, page } from './pageVersion.js'
 import { waitingNote } from './waitingNote.js'
+import { evenPace } from './evenPace.js'
 import './together.css'
 
 const el = (id) => document.getElementById(id)
@@ -84,7 +85,9 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   function standStill(p) {
     p.busy = 'away'
     if (p.jumping || p.onShoulders) Object.assign(p, { y: player.surface(p.x, p.z), jumping: false, onShoulders: false })
-    visitors.get(p.slot).badge.classList.add('away')
+    const { badge, pace } = visitors.get(p.slot)
+    badge.classList.add('away')
+    pace.clear()
   }
 
   // Whether anybody stands on the shoulders of someone at this spot.
@@ -114,7 +117,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       badge.title = playerName(slot)
       badge.style.setProperty('--jacket', markerColor(slot))
       badge.innerHTML = number(slot) + icon(Navigation2, 15) + '<b></b>'
-      visitors.set(slot, { avatar, badge, pointer: badge.querySelector('svg'), metres: badge.querySelector('b'), incoming: 0, every: 40 })
+      visitors.set(slot, { avatar, badge, pointer: badge.querySelector('svg'), metres: badge.querySelector('b'), incoming: 0, every: 40, pace: evenPace() })
     }
     return visitors.get(slot)
   }
@@ -348,7 +351,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     onLightning,
     tvTime: set => world.tv[set].elapsed,
     onTV,
-    receive(p, first, slot) {
+    receive({ t, ...p }, first, slot) {
       if (first && !meet(p)) {
         party.leave()
         return
@@ -356,12 +359,17 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       const entry = visitor(slot)
       const index = others.findIndex(o => o.slot === slot)
       const old = others[index]
-      const current = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }
-      // Asked for only when it is drawn, and no part of what they sent.
-      Object.defineProperty(current, 'lamp', { get: () => p.torch ? entry.avatar.lamp() : null })
-      if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => !same(current[k], old[k]))) {
+      const told = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }, before = entry.told, now = performance.now()
+      entry.pace.hear(told, t, now, old)
+      if (!old || !before || Object.keys(told).length !== Object.keys(before).length || Object.keys(told).some(k => !same(told[k], before[k]))) {
+        entry.told = told
+        const current = { ...told }
+        // They are not there yet for whoever looks at them.
+        entry.pace.step(0, now, current)
+        // Asked for only when it is drawn, and no part of what they sent.
+        Object.defineProperty(current, 'lamp', { get: () => p.torch ? entry.avatar.lamp() : null })
         // Keep arrival time local. A first step after a pause gets the whole frame.
-        const now = performance.now(), gap = now - (entry.steppedAt ?? 0)
+        const gap = now - (entry.steppedAt ?? 0)
         entry.receivedAt = entry.moving > 0 ? now : null
         // How often their steps come, while they are walking.
         if (gap < 400) entry.every += (gap - entry.every) * .12
@@ -393,6 +401,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       const entry = visitors.get(slot)
       entry.avatar.update(null)
       entry.incoming = 0
+      entry.pace.clear()
       refreshGroup()
       if (others.length) tell(playerName(slot) + tr(' вышел', ' left'), 2300)
     },
@@ -433,6 +442,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
           entry.avatar.wear()
           entry.incoming = 0
           entry.avatar.update(null)
+          entry.pace.clear()
         }
         invalidate()
       }
@@ -851,9 +861,9 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       reply = Math.max(0, reply - dt)
       const lighter = catchSpark(s.sparkler && !s.sparkTime && !s.wave ? remember() : null, others, dt)
       if (lighter) onSpark()
-      const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, riding: s.onShoulders } : null
+      const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, riding: s.onShoulders } : null, now = performance.now()
       for (const p of others) {
-        const entry = visitors.get(p.slot)
+        const entry = visitors.get(p.slot), even = entry.pace.step(dt, now, p)
         // Nor can they be seen from above.
         if (!camera && p.hid) entry.avatar.root.visible = false
         if (entry.calling > 0) {
@@ -866,14 +876,15 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         }
         if (camera || s.mode === 'aerial' && !p.hid) {
           if (entry.pickup) entry.pickup = Math.max(0, entry.pickup - dt)
-          const age = entry.receivedAt == null ? Infinity : (performance.now() - entry.receivedAt) / 1000
+          const age = even || entry.receivedAt == null ? Infinity : (now - entry.receivedAt) / 1000
           entry.receivedAt = null
           p.carries = p.swimming && carries(p)
           p.ice = s.season === 3
           entry.strike = Math.max(0, (entry.strike ?? 0) - dt)
           entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
           if (entry.strike || entry.five % 1) invalidate()
-          entry.avatar.update(sledding()?.shown(p) ?? p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? sledding()?.pushing(p) ?? null, entry.every, near(p, camera))
+          // The figure compares them with the frame before.
+          entry.avatar.update(even ? { ...p } : sledding()?.shown(p) ?? p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
           if (entry.moving > 0 || p.sparkTime || p.lit || p.pet != null) invalidate()
           entry.moving -= dt
         }

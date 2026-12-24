@@ -934,7 +934,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       // At 30 fps, assigning every packet to a frame boundary makes a
       // steady run pulse. Split the pre-arrival time between samples so
       // even a packet just before drawing gets half a frame of response.
-      const prior = Math.max(0, dt - age) * .5, rate = every > 55 ? Math.max(16, 2000 / every) : 50
+      const prior = Math.max(0, dt - age) * .5, rate = !every ? 110 : every > 55 ? Math.max(16, 2000 / every) : 50
       if (prior) track(previous, prior, rate)
       track(p, dt - prior, rate)
     }
