@@ -622,6 +622,7 @@ test('a moving guest reaches peers in one tick and slow links catch up without r
 test('friends of a host whose page is hidden still see each other walk and paint', t => {
   // Only the date goes on. The timer of a hidden page may take a minute.
   t.mock.timers.enable({ apis: ['Date'], now: 1000 })
+  globalThis.document = { hidden: true }
   const peer = new EventEmitter()
   peer.destroy = () => {}
   let ticket, strokes = []
@@ -630,7 +631,10 @@ test('friends of a host whose page is hidden still see each other walk and paint
     changed: (_, pass) => { ticket = pass },
     onPaint: text => strokes.push(text), nextPaint: link => link.id === 2 && strokes.shift(),
   })
-  t.after(() => host.leave())
+  t.after(() => {
+    host.leave()
+    delete globalThis.document
+  })
   host.start()
   peer.emit('open')
   const [a, b] = [connection(), connection()]
@@ -647,8 +651,11 @@ test('friends of a host whose page is hidden still see each other walk and paint
     const last = b.out.findLast(m => m.startsWith('from 1 '))
     assert.ok(i < 2 || i - JSON.parse(last.slice(7)).x <= 1, 'step ' + i)
   }
+  // Several at once, and then they stand still.
+  for (const x of [51, 52, 53]) a.emit('data', JSON.stringify({ ...base, x }))
+  assert.equal(JSON.parse(b.out.findLast(m => m.startsWith('from 1 ')).slice(7)).x, 53)
   assert.ok(b.out.filter(m => m.startsWith('paint ')).length > 20)
-  assert.ok(b.out.filter(m => m.startsWith('from 1 ')).length <= 50, 'nothing goes out twice')
+  assert.ok(b.out.filter(m => m.startsWith('from 1 ')).length <= 53, 'nothing goes out twice')
 })
 
 test('the first step and a shared sky change reach ready links before the next tick', async t => {
@@ -1744,6 +1751,25 @@ test('what was in the air when the host was lost comes back', t => {
   assert.ok(guest.dropRocket({ x: 0, y: 0, z: -1 }))
   c.close()
   assert.deepEqual([returned, rockets], [[78], 1])
+})
+
+test('who leaves over a dead link takes back what nobody caught, and over a live one the host has it', () => {
+  for (const silent of [true, false]) {
+    const peer = new EventEmitter(), c = connection(), returned = []
+    let rockets = 0
+    peer.connect = () => c
+    peer.destroy = () => {}
+    const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base, onReturn: item => returned.push(item.s), onPickup: () => rockets++ })
+    guest.start(code)
+    peer.emit('open')
+    c.emit('open')
+    c.emit('data', 'welcome 2')
+    c.emit('data', JSON.stringify(base))
+    assert.ok(guest.toss(thrown) && guest.dropRocket({ x: 0, y: 0, z: -1 }))
+    c.silent = silent
+    guest.leave()
+    assert.deepEqual([returned, rockets], silent ? [[thrown.s], 1] : [[], 0])
+  }
 })
 
 test('a guest sees their own throw at once and gets it back if it was refused', t => {
