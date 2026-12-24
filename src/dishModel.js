@@ -57,6 +57,33 @@ const slice = (x, y, z, turn, lean, size = 1, k = 0) => merge([
 const curl = (x, y, z, r, turn) => part(new T.TorusGeometry(r, .0014, 5, 16, 4.6).rotateX(PI / 2 + .2 * sin(turn * 3)).rotateY(turn).translate(x, y, z), 0xf3da92)
 const pancake = (y, r, k, top) => solid([[y, 0], [y - .0004, r * .97], [y + .0012, r], ...top ? round(20, t => [y + .0026 + .0002 * t, r * .975 * (1 - t)]) : [[y + .0026, r * .97], [y + .0028, 0]]], (x, h, z) => { const s = sin(x * 260 + k) * cos(z * 230 - k * 2) + .5 * sin(x * 110 - z * 150 + k); return hypot(x, z) > r * .95 ? 0xcf9242 : s > .62 ? 0xb06a24 : s > .3 ? 0xd59a48 : 0xf1cb80 }, 72)
 
+// Ketchup squeezed to and fro over a heap of pasta.
+const ketchup = 0xb8200f
+function squeezed(share) {
+  const R = .047 * (.55 + .45 * share), n = Math.round(46 * share ** .7) + 6
+  return Array.from({ length: n }, (_, i) => {
+    const t = i / (n - 1) * 2 - 1, x = R * t, z = R * .8 * sin(t * 8.6) * sqrt(1 - .7 * t * t), out = hypot(x, z) / .062
+    return oval(x, .0215 + .0235 * share ** .3 * max(0, 1 - out * out) + .0006 * sin(i * 7), z, .0052, .0032, .0046, i % 5 ? ketchup : 0xc93220, [0, i, 0], .25)
+  })
+}
+// A pepper lies on its side, filled with rice and mince. The last one may be half eaten.
+const stuffed = (x, y, z, turn, color, half) => {
+  const long = half ? .5 : 1, lay = shape => shape.rotateZ(-PI / 2 + .34).rotateY(turn).translate(x, y + .0155, z)
+  return [
+    ...[0, 1, 2].map(k => lay(solid(round(10, t => [(.05 * t - .026) * long, .0185 * sin(PI / 2 * min(1, .12 + t * 1.5)) ** .6]), speckle(color, 0xe88a4a, .14), 20).translate(.0058 * cos(k * 2.1), 0, .0058 * sin(k * 2.1)))),
+    lay(oval(0, .024 * long, 0, .0195, .0075, .0195, speckle(0xeadcc0, 0x9a6844, .45), undefined, .6)),
+    ...strewn(20, .0175, (a, b, i) => lay(oval(a, .0305 * long + .002 * sin(i * 5) - 9 * (a * a + b * b), b, .0014, .0012, .0036, i % 4 ? 0xfaf4e2 : 0x9a6844, [0, i, .3 * sin(i)], .16))),
+  ]
+}
+// Potato, sausage, egg, pickle and carrot.
+const diced = [0xf3e6b8, 0xe9a89c, 0xfbf7ea, 0x93a050, 0xe8995a, 0xf5ead0, 0xf0c4b6, 0xf6da86]
+const cube = (x, y, z, i, turn, size = 1) => block(.0074 * size, .0062 * size, .0074 * size, diced[i % diced.length], { soft: .0011, fine: .004 }).rotateX(.7 * sin(i * 3.1)).rotateZ(.5 * sin(i * 5.3)).rotateY(turn).translate(x, y, z)
+// Mixed with a spoon, so nothing lies in order, and half of it is under the mayonnaise.
+const salad = (x, y, z, i) => {
+  const a = (i * 7919 + 13) % 101 / 101, b = (i * 104729 + 57) % 97 / 97, X = x + .009 * (a - .5), Z = z + .009 * (b - .5), Y = y - .0042 * ((i * 31) % 17 / 17)
+  return i % 7 === 1 ? ball(X, Y + .0012, Z, .0041, b > .5 ? 0x8fa648 : 0x9db45c, .22) : i % 6 === 2 ? oval(X, Y + .0018, Z, .0085, .0034, .0066, cream, [.2 * a, i, .2 * b], .35) : cube(X, Y, Z, (i * 13 + (i >> 3)) % 97, i * 1.7, .85 + .4 * a)
+}
+
 // Each dish by the share that is left, and what a fork or a spoon takes.
 const heap = (n, R, low, high, make) => share => strewn(n, R, (x, z, i, out) => ({ x, z, i, y: low + high * (1 - out * out) })).filter(({ i }) => i < Math.ceil(n * share)).map(p => make(p))
 const crown = (low, high, share, out) => low + high * share ** .6 * (1 - out * out) ** .4
@@ -84,8 +111,17 @@ const dishes = {
     fill: share => [mound(0xe3d9bf, .066, .0105, .02)(share), ...strewn(Math.ceil(250 * share), .0655 * spread(share), (x, z, i, out) => oval(x, crown(.0105, .02, share, out), z, .0017, .0014, .0039, i % 3 ? 0xfdfaf0 : 0xf0e8d4, [0, i, 0], .16)), ...(share > .5 ? [pat(-.003, .0315 * share ** .5, .003)] : [])] },
   'home-semolina': { level: share => .013 + .009 * share, piece: onSpoon(0xfbf3df, [oval(.002, -.067, .008, .006, .0024, .005, 0x8e1f2b, [1.15, 0, 0], .3)]),
     fill: (share, y, r) => [smooth(y, r, 0xfaf1db, .002), ...(share > .3 ? [oval(.004, y + .003, 0, .02 * share ** .4, .0045, .017 * share ** .4, 0x8e1f2b, undefined, .6), ...strewn(9, .015, (x, z) => ball(x + .004, y + .006, z, .0036, 0xa82433))] : [])] },
-  'home-pasta': { level: () => .012, piece: onFork((x, y, z) => merge([tube(x, y, z, .2, .1), tube(x, y + .008, z, -.4, -.1)])),
-    fill: share => [...heap(42, .062, .0145, .023, ({ x, y, z, i }) => tube(x, y, z, i * 2.3, .25 * sin(i * 1.9)))(share), ...(share > .5 ? strewn(22, .03, (x, z, i, out) => stick(x, .0425 - .006 * out, z, .007, .0012, .0014, 0xfae08c, i)) : [])] },
+  'home-pasta': { level: () => .012, piece: onFork((x, y, z) => merge([tube(x, y, z, .2, .1), tube(x, y + .008, z, -.4, -.1), oval(x + .002, y + .009, z + .004, .0075, .0036, .006, ketchup, [.3, 0, .2], .4)])),
+    fill: share => [...heap(42, .062, .0145, .023, ({ x, y, z, i }) => tube(x, y, z, i * 2.3, .25 * sin(i * 1.9)))(share), ...squeezed(share)] },
+  // Red and green peppers, one to three of them, open at the top with the rice showing.
+  'home-peppers': { level: share => .0125 + .004 * share, piece: onFork((x, y, z) => merge([oval(x, y, z, .009, .008, .008, speckle(0xefe3c8, 0xa5714a, .4), undefined, .4), stick(x + .004, y + .003, z + .006, .017, .012, .0028, 0xc0392b, .3, .5)])),
+    fill: (share, y, r) => [smooth(y, r, speckle(0xd9803c, 0xe9a45e, .3), .0006), ...strewn(16, r * .9, (x, z, i) => stick(x, y + .0012, z, .005, .0008, .0014, dill, i * 1.9)),
+      ...[[-.026, -.018, .3], [.029, -.012, 2.6], [.002, .032, 4.4]].slice(0, Math.ceil(3 * share - .01)).flatMap(([x, z, a], i, all) => stuffed(x, .0125, z, a, [0xb92d20, 0x6f9a3a, 0xc8391f][i], i === all.length - 1 && Math.round(6 * share) % 2)),
+      ...(share > .5 ? dollop(.004, y + .003, -.002, .013) : [])] },
+  // Everything cut into small cubes, with peas, and mayonnaise all through it.
+  'home-olivier': { level: () => .012, piece: onFork((x, y, z) => merge([0, 1, 2, 3].map(i => i === 2 ? ball(x + .004, y + .006, z + .003, .0042, 0x86a23a) : cube(x + .005 * sin(i * 2.4), y + .004 * (i % 2), z + .004 * cos(i * 2.4), i, i)))),
+    fill: share => [mound(cream, .061, .0105, .026)(share), ...strewn(Math.ceil(170 * share), .062 * spread(share), (x, z, i, out) => salad(x, crown(.0112, .026, share, out), z, i)),
+      ...(share > .5 ? [...sprig(9, .012, .0415), ...[0, 1, 2].map(i => oval(.004 + .0125 * cos(i * 2.1), .0405, -.004 + .0125 * sin(i * 2.1), .0085, .0022, .0068, (a, b, c) => 0xf6c445, [.12, i, 0], .4))] : [])] },
   'home-potatoes': { level: () => .012, piece: onFork((x, y, z) => wedge(x, y, z, .2, 1.2, .9)),
     fill: share => [...heap(34, .06, .0145, .025, ({ x, y, z, i }) => wedge(x, y, z, i * 2.3, .2 * sin(i * 1.9), 1, i))(share), ...heap(16, .05, .0215, .025, ({ x, y, z, i }) => stick(x, y, z, .009, .0012, .0022, i % 3 ? dill : 0xd9b27a, i * 1.7))(share)] },
   'home-mushrooms': { level: () => .012, piece: onFork((x, y, z) => slice(x, y, z, .2, -.7, .95, 1)),
@@ -116,6 +152,9 @@ const boiling = {
   'home-pelmeni': [0xd9d0b4, (share, y, r) => strewn(13, r, (x, z, i) => pelmen(x, y - .001, z, i * 2.2, .88))],
   'home-vareniki': [0xdcd6bd, (share, y, r) => strewn(9, r * .92, (x, z, i) => varenik(x, y - .001, z, i * 2.2, .86))],
   'home-pasta': [0xe6dcb0, (share, y, r) => strewn(26, r, (x, z, i) => tube(x, y, z, i * 2.3, .2 * sin(i)))],
+  'home-peppers': [speckle(0xd9803c, 0xe9a45e, .3), (share, y, r) => [[-.024, -.02], [.028, -.008], [-.004, .03]].flatMap(([x, z], i) => stuffed(x, y - .016, z, i * 2.1 + .4, [0xb92d20, 0x6f9a3a, 0xc8391f][i]))],
+  // First the potatoes, carrots and eggs are boiled.
+  'home-olivier': [0xcfcab2, (share, y, r) => [[-.03, -.02, 0xd8b878, .021], [.02, -.032, 0xd2ae6c, .019], [.034, .016, 0xf4e6cf, .017], [-.004, .034, 0xf0dfc4, .017]].map(([x, z, color, q], i) => oval(x, y - .006, z, q, q * .8, q * .82, color, [0, i, 0], .6)).concat(part(new T.CapsuleGeometry(.008, .045, 4, 12).rotateZ(PI / 2 - .1).rotateY(.8).translate(-.004, y - .002, 0), 0xe0752c))],
   'home-rice': [0xf1ead8, (share, y, r) => strewn(120, r, (x, z, i) => oval(x, y, z, .0017, .0014, .0039, i % 3 ? 0xfdfaf0 : 0xe6dcc2, [0, i, 0], .16))],
   'home-buckwheat': [0x55341d, (share, y, r) => strewn(130, r, (x, z, i) => oval(x, y, z, .0029, .0023, .0037, [0xa06c40, 0x5c3820, 0x855530][i % 3], [0, i, 0], .16))],
 }
@@ -210,3 +249,13 @@ export function openTin(id, { r, h, jar, metal = 0xc4c7c6 }, portions) {
   const around = levels(group, id + ' tin', left => [wall(left > .5 ? height(left) : h * .02), rim()], gloss())
   return { group, piece: () => cutlery(id + ' fork', bite), show(left) { show(left); around(left || .4) } }
 }
+
+// The big glass bowl of salad that stands on the table all winter.
+export const saladBowl = () => ({
+  bowl: once('salad bowl', () => solid([[0, 0], [0, .046], [.004, .049], [.03, .083], [.062, .099], [.0635, .0975], [.032, .0805], [.008, .046], [.006, 0]], (x, y, z) => sin(24 * atan2(x, z) + 160 * y) * sin(24 * atan2(x, z) - 160 * y) > .1 ? 0xf2fafc : 0xb9d2dc, 48)),
+  salad: once('salad', () => merge([
+    solid(round(16, t => [.05 + .032 * cos(t * PI / 2) ** .8, .0915 * sin(t * PI / 2)]), cream, 40), solid([[.008, 0], [.008, .045], [.032, .0795], [.05, .0905]], (x, y, z) => diced[floor(9 * (1 + sin(x * 900 + y * 700 + z * 800)) / 2) % diced.length], 40),
+    ...strewn(330, .092, (x, z, i, out) => salad(x, .0515 + .032 * (1 - out * out) ** .4, z, i)), ...sprig(16, .02, .0885),
+  ])),
+  spoon: once('salad spoon', () => merge([solid([[0, .0028], [.13, .0022], [.17, .0042], [.176, 0]], steel, 10).rotateZ(-.85).translate(.03, .078, .01), oval(.026, .074, .01, .026, .008, .019, steel, [0, 0, .5], .5)])),
+})

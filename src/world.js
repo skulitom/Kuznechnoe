@@ -924,7 +924,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showThings(things, mode === 'walk' ? camera.position : null, time)
-    showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time)
+    showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time, state.season)
     showCrackers(crackers, state)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)

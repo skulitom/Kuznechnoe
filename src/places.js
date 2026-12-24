@@ -137,7 +137,7 @@ export const places = [
     nearby: 'garden-steps',
     shortRu: 'Подстанция',
     aboutRu:
-      'Слева от гаражных ворот есть калитка со звонком. У другого конца гаража на бетонной ограде видна надпись красной и чёрной краской. Внутри дорога огибает два трансформатора. Расположение оборудования примерное.',
+      'Слева от гаражных ворот есть калитка со звонком. У другого конца гаража на бетонной ограде видна надпись красной и чёрной краской. Внутри дорога огибает два трансформатора, а в длинном здании открыт старый щит управления: прихожая с касками на крючках, тёмный коридор, комнаты с приборами и телефон с диском. Расположение оборудования примерное.',
     name: 'Kuznechnaya substation',
     ru: 'Подстанция «Кузнечная»',
     label: 'Substation',
@@ -160,7 +160,7 @@ export const places = [
     render: true,
     stop: 'Substation',
     about:
-      'There is a door with a buzzer left of the garage bays. At the far end of the garage, look for red and black graffiti on the concrete wall. Inside, a drive curves past two transformers. Equipment positions are estimated from an overhead view.',
+      'There is a door with a buzzer left of the garage bays. At the far end of the garage, look for red and black graffiti on the concrete wall. Inside, a drive curves past two transformers, and the old control house in the long building is open: helmets on hooks in the entry hall, a dark corridor, rooms full of switches and a telephone with a dial. Equipment positions are estimated from an overhead view.',
   },
   {
     id: 'rail',

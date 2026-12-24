@@ -1571,8 +1571,8 @@ const providers = [
     return what && { kind: 'tea', what, off: what.off }
   },
   () => {
-    const what = !s.seat && kitchen?.target()
-    return what && { kind: 'dish', what, off: 0 }
+    const what = kitchen?.target()
+    return what && { kind: 'dish', what, off: what.bowl ? .05 : 0 }
   },
   () => {
     const what = s.seat || player?.seatAction(friends?.others)
@@ -2961,7 +2961,7 @@ async function start() {
   fishing = fishPlay({ s, player, bag, friends: () => friends?.others ?? [], hold: putInHand, stow: id => meals.stow(id), sound: ambience.forage, splash: event => world?.splash(event), turned: rodTip })
   campfire = campfirePlay({ s, player, bag, fits: room, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
     guest: () => !!friends && !friends.schedulesBlasts, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
-  kitchen = cookPlay({ s, bag, fits: room, hold: putInHand, sound: ambience.forage })
+  kitchen = cookPlay({ s, bag, fits: room, offBy, hold: putInHand, sound: ambience.forage })
   tea = teaPlay({ s, bag, fits: room, offBy, sound: ambience.forage,
     hold(id) {
       putInHand(id)

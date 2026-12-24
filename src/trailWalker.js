@@ -61,10 +61,10 @@ export function trailWalker(reduced = false, own = false, coat) {
   root.add(shadow)
   const colors = new Map()
   const material = (color) => {
-    if (!colors.has(color)) colors.set(color, new T.MeshLambertMaterial({ color }))
+    if (!colors.has(color)) colors.set(color, new T.MeshLambertMaterial({ userData: { held: true }, color }))
     return colors.get(color)
   }
-  const shell = new T.MeshLambertMaterial()
+  const shell = new T.MeshLambertMaterial({ userData: { held: true } })
   function part(parent, geo, color, x, y, z) {
     const mesh = new T.Mesh(geo, color === null ? shell : material(color))
     mesh.position.set(x, y, z)
@@ -113,7 +113,7 @@ export function trailWalker(reduced = false, own = false, coat) {
     if (n === hatColor) return
     hatColor = n
     if (n && !hat) {
-      hat = new T.Mesh(helmetGeometry(), new T.MeshLambertMaterial({ side: T.DoubleSide }))
+      hat = new T.Mesh(helmetGeometry(), new T.MeshLambertMaterial({ userData: { held: true }, side: T.DoubleSide }))
       hat.position.set(0, 0.2, -0.012)
       hat.scale.set(1.05, 1.12, 1.05)
       hat.castShadow = true
