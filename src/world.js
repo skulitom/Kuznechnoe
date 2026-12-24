@@ -141,6 +141,7 @@ import { splashView } from './splashView.js'
 import { cutouts, maskPath, paints, photographs, sizes, landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
+import { climbView } from './climbView.js'
 import { graspView, gripView } from './gripView.js'
 import { gritTexture } from './grit.js'
 import { cats as catHomes, neighbourhoodCats } from './cats.js'
@@ -837,7 +838,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
   }
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
-  let showWave, showPoints, showSplash, showToys, showLines, showSled, showGrip, stampWild, burned, drawnAt = 0, rush = 0
+  let showWave, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, stampWild, burned, drawnAt = 0, rush = 0
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
@@ -929,7 +930,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       camera.rotateZ(kick.roll)
     }
     // On the sled the rope is in both hands, and those belong to the body.
-    showSnow(state, snow, !state.wave && !state.binoculars && !cats.petting && !(state.ride && isSled(state.food)), slot)
+    const wall = mode === 'walk' && !at ? state.climb : null, edge = mode === 'walk' && !at ? state.press : null
+    showSnow(state, snow, !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot)
     if (sledding?.sleds.length || sledding?.tracks.pieces.length || showSled?.lively || state.ride) showSled ??= sledView(scene, roads, { reduced, ready: addVisitor })
     showSled?.(state, sledding, slot, slot => visitors.find(({ userData }) => userData.slot === slot && userData.fists), walkSurface, time)
     if (treads?.prints.length) showTreads ??= sandPrintView(scene, trodden)
@@ -945,6 +947,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     const hang = mode === 'walk' && !at ? state.hang : null
     if (hang) showGrip ??= gripView(scene, camera)
     showGrip?.(hang, slot)
+    if (wall || edge) showClimb ??= climbView(scene)
+    showClimb?.(wall, edge, camera, slot)
     const marks = points?.marks ?? []
     if (marks.length) showPoints ??= pointView(scene, camera, distance, reduced)
     showPoints?.draw(marks, slot, innerHeight, mode === 'walk' ? points?.hand : null, time)

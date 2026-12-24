@@ -83,7 +83,7 @@ export function findGrip(roof, x, z, dx, dz, feet, freePeak, clear) {
         }
       }
       if (!blocked) return { x, z, feet, dx: dx * end, dz: dz * end, top, clearance, time: 0,
-        duration: 0.36 + 0.16 * (clearance - feet) }
+        duration: 0.36 + 0.16 * (clearance - feet), lip: { far: distance, y: lip } }
     }
   }
 }

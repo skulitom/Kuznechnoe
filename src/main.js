@@ -7,6 +7,7 @@ import { fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
+import { climbPlay, tired } from './climbPlay.js'
 import { footing, softGround } from './footing.js'
 import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
@@ -243,6 +244,7 @@ let player,
   finds,
   heavy,
   angels,
+  climbing,
   points,
   // Keep eating berries while the button is down.
   nibbling = false,
@@ -814,9 +816,13 @@ function dropHint(text) {
 function paddling() {
   return !!s.swimming && !player.lift()
 }
+// On a wall the button leaps where the stick points. Without a direction it lets go.
+const grasp = () => s.climb ? s.climb.lift > .3 || Math.abs(s.climb.side) > .3 ? 'leap' : 'drop' : ''
+let grasped = ''
 function syncJump() {
   const button = el('jump'), swim = paddling()
-  button.textContent = swim ? tr('Быстрее', 'Faster') : s.hang ? tr('Слезть', 'Let go') : tr('Прыжок', 'Jump')
+  grasped = grasp()
+  button.textContent = swim ? tr('Быстрее', 'Faster') : s.hang || grasped === 'drop' ? tr('Слезть', 'Let go') : grasped ? tr('Рывок', 'Leap') : tr('Прыжок', 'Jump')
   button.classList.toggle('swim', swim)
   if (!s.swimming) keys.delete('swimFast')
   el('throw').textContent = tr('Бросить', 'Throw')
@@ -1583,6 +1589,8 @@ const providers = [
     const what = !s.seat && player?.barAction(friends?.others)
     return what && { kind: 'bar', what, off: roomy }
   },
+  // Down over the edge of a cliff.
+  () => climbing?.edge() && { kind: 'edge', what: true, off: roomy },
   // A fish from the bag can go back into the water too.
   () => {
     const what = fishing?.action()
@@ -1681,6 +1689,11 @@ function interact() {
     el('status').hidden = true
     if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inStairs(s.x, s.z)) bag.unlock('bench')
     standStill()
+  } else if (kind === 'edge') {
+    if (!climbing.down()) return
+    el('status').hidden = true
+    standStill()
+    syncJump()
   } else if (kind === 'bar') {
     const hanging = !!s.hang
     if (!player.useBar(friends.others) || hanging) return
@@ -1710,7 +1723,7 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled')
+    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
@@ -1725,7 +1738,7 @@ function syncDoor() {
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!beast || !!secret)
   button.classList.toggle('switch', !!secret)
-  button.classList.toggle('bench', !!seat || !!bar || !!snowy || !!lift)
+  button.classList.toggle('bench', !!seat || !!bar || !!edge || !!snowy || !!lift)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   if (lift) {
@@ -1801,6 +1814,9 @@ function syncDoor() {
     const name = s.hang ? tr('Подтянуться', 'Pull up') + (bar.count ? ' · ' + bar.count : '') : tr('Повиснуть', 'Hang on')
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(BicepsFlexed, 17) + name
+  } else if (edge) {
+    const name = tr('Слезть по скале', 'Climb down')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Mountain, 17) + name
   } else if (snowy) {
     const name = tr('Упасть в снег', 'Fall back in the snow')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
@@ -2299,6 +2315,13 @@ function syncAim(cat) {
   const ring = hit?.holds || (free && s.can && performance.now() < capShown)
   aim.toggleAttribute('data-ready', !!(free && (heldItem(s) || snow.action() || fireworkShow.target())))
   aim.classList.toggle('ring', !!ring)
+  // What the arms have left on a wall.
+  const arms = s.mode === 'walk' && !modal.open ? climbing?.arms ?? null : null
+  aim.classList.toggle('arms', arms !== null)
+  if (arms !== null) {
+    aim.style.setProperty('--arms', arms)
+    aim.classList.toggle('tired', arms < tired)
+  }
   if (ring) aim.style.setProperty('--ring', Math.max(4, spray.spread(hit) * innerHeight / 2 / Math.tan(s.fov * Math.PI / 360)).toFixed(1) + 'px')
 }
 
@@ -2862,7 +2885,8 @@ function navigate() {
         dropHint(walkHint())
       }
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
-      if (paddling() !== el('jump').classList.contains('swim') || hanging !== !!s.hang) syncJump()
+      if (climbing.step(dt)) dirty = true
+      if (paddling() !== el('jump').classList.contains('swim') || hanging !== !!s.hang || grasped !== grasp()) syncJump()
       if (s.swimming) bag.unlock('swim')
       outing.step(dt)
       return
@@ -2901,7 +2925,7 @@ async function start() {
   const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
   player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
     tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),
-    rock: world && { ...world.nature.rock, wet: wetnessOf(water) },
+    rock: world && { ...world.nature.rock, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
     blocked: (x, z) => !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
@@ -2911,6 +2935,11 @@ async function start() {
         1400,
       )
   })
+  climbing = climbPlay({ s, player, sound: ambience.climb, hint, say: tell, touch: () => !finePointer(),
+    moved() {
+      dirty = true
+      friends?.moved()
+    } })
   quarry = quarryEvents({
     state: s,
     buildings: data.buildings,
@@ -3330,6 +3359,8 @@ async function start() {
               climbing: player.climbing,
               rock: s.climb ? { height: s.jump, hold: s.climb.hold, foot: s.climb.foot, lean: s.climb.lean, stuck: s.climb.stuck } : null,
               arms: s.arms,
+              limping: s.limp > 0,
+              canClimbDown: !!climbing.edge(),
               onRoof: player.onRoof,
               flashlight: s.flashlight,
               nature: ambience.status(),

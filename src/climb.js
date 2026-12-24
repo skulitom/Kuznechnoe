@@ -151,6 +151,24 @@ export function wallView(faces) {
       }
       return bottom ? -atan(top / bottom) : 0
     },
+    // Exactly how far out the wall is at one point. The cells above are too coarse for a fingertip.
+    exact(u, v, front) {
+      const { nx, nz, tx, tz } = at
+      let out = none
+      for (let o = 0; o < 10 * count; o += 10) {
+        const v0 = soup[o + 1], v1 = soup[o + 4], v2 = soup[o + 7]
+        if (v < min(v0, v1, v2) || v > max(v0, v1, v2)) continue
+        const u0 = soup[o] * tx + soup[o + 2] * tz, u1 = soup[o + 3] * tx + soup[o + 5] * tz, u2 = soup[o + 6] * tx + soup[o + 8] * tz
+        const area = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0)
+        if (area < 1e-7) continue
+        const a = ((u - u0) * (v2 - v0) - (u2 - u0) * (v - v0)) / area, b = ((u1 - u0) * (v - v0) - (u - u0) * (v1 - v0)) / area
+        if (a < -1e-6 || b < -1e-6 || a + b > 1.000001) continue
+        const w0 = soup[o] * nx + soup[o + 2] * nz
+        const w = w0 + a * (soup[o + 3] * nx + soup[o + 5] * nz - w0) + b * (soup[o + 6] * nx + soup[o + 8] * nz - w0)
+        if (w > out && w <= front) out = w
+      }
+      return out
+    },
     // The highest face that looks up over a point, between two heights.
     top(x, z, from, to) {
       let y = none
@@ -219,18 +237,44 @@ export function climber({ faces, floorAt, wet = () => 0, cold = () => 0, chance 
       }
     }
     if (best === null) return
-    const c = whole(best / rows), hu = left + c * across, hv = low + (best - c * rows) * up + up / 2
-    return { ...place(hu, hv, view.depth[best]), u: hu, v: hv, q: view.grip[best], kind: view.kinds[best] }
+    const c = whole(best / rows), hu = left + c * across, base = low + (best - c * rows) * up, front = view.depth[best] + 0.03
+    // Fingers and soles go right on the edge, where the wall steps back.
+    let hv = base, hw = view.depth[best]
+    for (let d = 0.01; d < 2.2 * up; d += 0.01) {
+      const w = view.exact(hu, base + d, front)
+      if (w < hw - 0.012) break
+      hv = base + d
+      hw = w
+    }
+    // On a bare face there is no edge to find, and the hand or the sole lies flat on it.
+    const bare = hv > base + 2 * up
+    if (bare) {
+      hv = base
+      hw = view.depth[best]
+    }
+    // Which way the rock under the fingers faces. Below an edge that is the face that it crowns.
+    const near = (du, dv) => view.exact(hu + du, hv + dv, hw + 0.12), under = near(0, -0.08), l = near(-0.05, -0.04), r = near(0.05, -0.04)
+    const slope = under === none ? 0 : clamp((hw - under) / 0.08, -1.3, 0.6), turn = l === none || r === none ? 0 : clamp((r - l) / 0.1, -0.8, 0.8), long = hypot(1, slope, turn)
+    return { ...place(hu, hv, hw), u: hu, v: hv, q: view.grip[best], kind: view.kinds[best], bare,
+      ax: (at.nx - turn * at.tx) / long, ay: -slope / long, az: (at.nz - turn * at.tz) / long }
   }
   function send(limb, hold, time) {
     limb.fx = limb.x
     limb.fy = limb.y
     limb.fz = limb.z
+    limb.left = limb.bare
+    limb.bx = limb.ax
+    limb.by = limb.ay
+    limb.bz = limb.az
     limb.x = hold.x
     limb.y = hold.y
     limb.z = hold.z
+    limb.ax = hold.ax
+    limb.ay = hold.ay
+    limb.az = hold.az
     limb.q = hold.q
     limb.kind = hold.kind
+    limb.bare = hold.bare
     limb.t = 0
     limb.time = time
   }
@@ -259,7 +303,7 @@ export function climber({ faces, floorAt, wet = () => 0, cold = () => 0, chance 
     const w = max(0, view.clear(0, 0.2, 1.9, chest))
     c.x += c.nx * w
     c.z += c.nz * w
-    c.limbs = [-1, 1, -1, 1].map((side, i) => ({ side, hand: i < 2, x: 0, y: 0, z: 0, q: 0, kind: 0, t: 1, time: 0.2 }))
+    c.limbs = [-1, 1, -1, 1].map((side, i) => ({ side, hand: i < 2, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, ax: c.nx, ay: 0, az: c.nz, bx: c.nx, by: 0, bz: c.nz, q: 0, kind: 0, bare: false, left: true, t: 1, time: 0.2 }))
     for (const limb of c.limbs) {
       const hold = find(limb, 0, 0, w, 0, limb.hand ? 0.25 : 0)
       if (!hold) {

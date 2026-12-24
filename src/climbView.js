@@ -1,0 +1,203 @@
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { jacketColor } from './partyPlayers.js'
+import { openHand, sleeveView } from './wave.js'
+
+// The walker's own hands, arms and boots on a wall. They stay on their holds in the world while the
+// eyes rise past them.
+const { cos, max, min, sin, sqrt } = Math
+const held = color => new T.MeshLambertMaterial({ userData: { held: true }, color })
+
+// A right hand that hooks its fingers over an edge. The edge is the origin: the wall falls away
+// below it, towards -Y, and the ledge goes back towards -Z.
+function hookedHand() {
+  const hand = new T.Group(), skin = held(0xc88a67), nail = held(0xe5ab8b)
+  const add = (geometry, material = skin) => {
+    const mesh = new T.Mesh(geometry, material)
+    hand.add(mesh)
+    return mesh
+  }
+  function bent(radius, ...points) {
+    add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), 16, radius, 10))
+    for (const end of [points[0], points.at(-1)]) add(new T.SphereGeometry(radius, 10, 8)).position.set(...end)
+  }
+  add(new T.CylinderGeometry(.039, .034, .07, 16)).position.set(0, -.112, .036)
+  hand.children[0].scale.z = .74
+  const palm = add(new RoundedBoxGeometry(.101, .098, .046, 3, .021))
+  palm.position.set(0, -.057, .031)
+  palm.rotation.x = -.09
+  // Each finger rests on the ledge with its last joint.
+  for (const [x, radius, spread, reach] of [[-.036, .0135, -.006, .05], [-.011, .0135, -.001, .056], [.014, .0127, .003, .052], [.037, .0112, .007, .041]]) {
+    bent(radius, [x, -.03, .027], [x + spread * .4, -.004, .024], [x + spread * .8, .5 * radius + .009, .008], [x + spread, radius + .002, -.016], [x + spread, radius - .001, -reach])
+    const tip = add(new T.SphereGeometry(1, 12, 8), nail)
+    tip.scale.set(radius * .68, .0026, radius * .82)
+    tip.position.set(x + spread, 2 * radius - .003, -reach + .002)
+  }
+  bent(.0165, [-.04, -.082, .024], [-.062, -.056, .018], [-.066, -.03, .016], [-.058, -.008, .017])
+  hand.userData.wrist = new T.Vector3(0, -.14, .038)
+  return hand
+}
+
+// The palm flat against bare rock, bark or the top of an edge. The origin is under the palm.
+function flatHand() {
+  const hand = new T.Group(), open = openHand(true)
+  open.position.set(0, -.065, .026)
+  open.rotation.x = -.1
+  hand.add(open)
+  hand.userData.wrist = new T.Vector3(0, -.07, .034)
+  return hand
+}
+
+export function climbView(scene) {
+  const group = new T.Group(), navy = held(0x233442), leather = held(0x523e32), rubber = held(0x18242e), laces = held(0xb79c79)
+  group.name = 'climbing'
+  scene.add(group)
+  const jackets = []
+  const part = (parent, geometry, material) => {
+    const mesh = new T.Mesh(geometry, material)
+    parent.add(mesh)
+    return mesh
+  }
+  const arms = [-1, 1].map(side => {
+    const turn = new T.Group(), hook = hookedHand(), flat = flatHand(), { sleeve, jacket } = sleeveView(group, new T.Group(), .27)
+    turn.add(hook, flat)
+    turn.scale.x = side
+    group.add(turn)
+    jackets.push(jacket)
+    // From the elbow towards the shoulder, along +Y.
+    const upper = part(group, new T.CapsuleGeometry(.088, .3, 5, 16).translate(0, .15, 0), jacket)
+    return { side, turn, hook, flat, sleeve, upper }
+  })
+  const legs = [-1, 1].map(side => {
+    const thigh = part(group, new T.CapsuleGeometry(.1, .4, 5, 14).translate(0, .2, 0), navy), shin = part(group, new T.CapsuleGeometry(.082, .36, 5, 14).translate(0, .18, 0), navy)
+    // The toes are at the origin and point at -Z.
+    const boot = new T.Group()
+    group.add(boot)
+    part(boot, new RoundedBoxGeometry(.158, .15, .27, 2, .046), leather).position.set(0, .085, .115)
+    part(boot, new RoundedBoxGeometry(.162, .044, .276, 2, .018), rubber).position.set(0, .022, .115)
+    for (let i = 0; i < 3; i++) part(boot, new T.BoxGeometry(.09, .01, .012), laces).position.set(0, .162, .075 + i * .026)
+    return { side, thigh, shin, boot }
+  })
+  const coat = held(0xffffff)
+  jackets.push(coat)
+  const body = part(group, new RoundedBoxGeometry(.37, .5, .27, 4, .12), coat)
+  const belt = part(group, new T.SphereGeometry(1, 18, 12), navy)
+  belt.scale.set(.19, .13, .14)
+
+  const upright = new T.Vector3(0, 1, 0), hanging = new T.Vector3(0, -1, 0), out = new T.Vector3(), right = new T.Vector3(), basis = new T.Matrix4()
+  const root = new T.Vector3(), end = new T.Vector3(), way = new T.Vector3(), bow = new T.Vector3(), joint = new T.Vector3(), pole = new T.Vector3()
+  const away = new T.Vector3(), ahead = new T.Vector3(), across = new T.Vector3(), shoulder = new T.Vector3()
+  // Where the elbow or the knee is when two bones reach from `root` to `end` and fold towards
+  // `pole`. Whoever stretches gets there with the whole shoulder.
+  function fold(first, second) {
+    way.subVectors(end, root)
+    const far = way.length()
+    way.divideScalar(far || 1)
+    if (far > first + second - .004) root.addScaledVector(way, far - first - second + .004)
+    const d = max(.08, min(far, first + second - .004)), along = (first * first - second * second + d * d) / (2 * d)
+    bow.copy(pole).addScaledVector(way, -pole.dot(way)).normalize()
+    joint.copy(root).addScaledVector(way, along).addScaledVector(bow, sqrt(max(0, first * first - along * along)))
+  }
+  function bone(mesh, from, to, length) {
+    mesh.position.copy(from)
+    mesh.quaternion.setFromUnitVectors(upright, way.subVectors(to, from).normalize())
+    mesh.scale.y = from.distanceTo(to) / length
+  }
+  // From hold to hold a limb swings clear of the wall and turns as the rock does.
+  function reach({ x, y, z, fx, fy, fz, ax, ay, az, bx, by, bz, t }, clear) {
+    const k = t * t * (3 - 2 * t)
+    end.set(fx + (x - fx) * k, fy + (y - fy) * k, fz + (z - fz) * k).addScaledVector(out, clear * sin(Math.PI * min(1, t)))
+    away.set(bx + (ax - bx) * k, by + (ay - by) * k, bz + (az - bz) * k).normalize()
+  }
+  const turned = node => node.quaternion.setFromRotationMatrix(basis.makeBasis(across, ahead, away))
+  // The hand is in place already. Draw the arm between it and the shoulder.
+  function sleeved({ side, turn, sleeve, upper }, palm) {
+    turn.updateMatrix()
+    end.copy(palm.userData.wrist).applyMatrix4(turn.matrix)
+    // Down and out, as elbows hang.
+    pole.copy(hanging).addScaledVector(right, .55 * side).addScaledVector(out, .25)
+    root.copy(shoulder)
+    fold(.3, .29)
+    sleeve.position.copy(end)
+    sleeve.quaternion.setFromUnitVectors(hanging, way.subVectors(joint, end).normalize())
+    sleeve.scale.y = end.distanceTo(joint) / .3
+    bone(upper, joint, shoulder, .3)
+  }
+  const lower = [belt, body, ...legs.flatMap(l => [l.thigh, l.shin, l.boot])]
+  // Over an edge: the fingers hook it first, and then the palms press on a level top until the
+  // knees are up. After that the arms go back to the sides.
+  function press({ x, y, z, rise, level, t }, eyes) {
+    const flat = level ? T.MathUtils.smoothstep(t, .1, .32) : 0, gone = T.MathUtils.smoothstep(t, .46, .66)
+    arms.forEach((arm, i) => {
+      const { side, turn, hook, flat: palm, sleeve, upper } = arm
+      for (const node of [turn, sleeve, upper]) node.visible = gone < 1
+      if (gone === 1) return
+      hook.visible = flat < .5
+      palm.visible = !hook.visible
+      shoulder.copy(eyes).addScaledVector(upright, -.33).addScaledVector(right, .2 * side).addScaledVector(out, .13)
+      turn.position.set(x, y + rise[i] + .012 * flat, z).addScaledVector(right, .25 * side).addScaledVector(out, -.1 * flat)
+      turn.position.lerp(way.copy(shoulder).addScaledVector(upright, -.6).addScaledVector(right, .06 * side), gone)
+      away.copy(out).multiplyScalar(1 - flat).addScaledVector(upright, flat + .02).normalize()
+      ahead.copy(upright).multiplyScalar(1 - flat).addScaledVector(out, -flat).addScaledVector(right, -.25 * side * flat)
+      ahead.addScaledVector(away, -ahead.dot(away)).normalize()
+      across.crossVectors(ahead, away)
+      turned(turn)
+      sleeved(arm, hook.visible ? hook : palm)
+    })
+  }
+  return (climb, over, camera, slot) => {
+    const wall = climb ?? over
+    group.visible = !!wall
+    if (!wall) return
+    for (const jacket of jackets) jacket.color.setHex(jacketColor(slot))
+    // Out from the wall, and to the climber's right.
+    out.set(wall.nx, 0, wall.nz)
+    right.set(wall.nz, 0, -wall.nx)
+    const eyes = camera.position
+    for (const node of lower) node.visible = !!climb
+    if (!climb) return press(over, eyes)
+    for (const { turn, sleeve, upper } of arms) turn.visible = sleeve.visible = upper.visible = true
+    body.position.copy(eyes).addScaledVector(out, .17).addScaledVector(upright, -.68)
+    belt.position.copy(eyes).addScaledVector(out, .15).addScaledVector(upright, -.92)
+    body.quaternion.setFromRotationMatrix(basis.makeBasis(right, upright, out))
+    belt.quaternion.copy(body.quaternion)
+    climb.limbs.forEach((limb, i) => {
+      const { side, hand, t, bare, left } = limb
+      if (hand) {
+        const arm = arms[i], open = t < .12 ? left : t < .8 || bare
+        arm.hook.visible = !open
+        arm.flat.visible = open
+        reach(limb, .07)
+        arm.turn.position.copy(end)
+        shoulder.copy(eyes).addScaledVector(upright, -.33).addScaledVector(right, .2 * side).addScaledVector(out, .13)
+        // The fingers point away from the shoulder.
+        way.subVectors(end, shoulder)
+        const roll = max(-.5, min(.8, side * Math.atan2(way.dot(right), max(.1, way.y + .35)) * .55))
+        ahead.copy(upright).multiplyScalar(cos(roll)).addScaledVector(right, side * sin(roll))
+        ahead.addScaledVector(away, -ahead.dot(away)).normalize()
+        across.crossVectors(ahead, away)
+        turned(arm.turn)
+        sleeved(arm, open ? arm.flat : arm.hook)
+      } else {
+        const { thigh, shin, boot } = legs[i - 2]
+        reach(limb, .1)
+        // The front of the sole is on the edge. On bare rock the whole of it presses, as far as an ankle bends.
+        boot.position.copy(end).addScaledVector(out, bare ? .012 : -.045)
+        const steep = bare ? min(.72, Math.acos(min(1, max(0, away.y)))) : .24
+        away.copy(out).addScaledVector(right, .28 * side).normalize()
+        ahead.copy(upright).multiplyScalar(cos(steep)).addScaledVector(away, sin(steep))
+        away.addScaledVector(ahead, -ahead.dot(away)).normalize()
+        across.crossVectors(ahead, away)
+        turned(boot)
+        boot.updateMatrix()
+        end.set(0, .12, .17).applyMatrix4(boot.matrix)
+        root.copy(eyes).addScaledVector(upright, -.92).addScaledVector(right, .1 * side).addScaledVector(out, .13)
+        // Knees go up and out to the sides, clear of the wall.
+        pole.copy(right).multiplyScalar(side).addScaledVector(out, .25).addScaledVector(upright, .5)
+        fold(.43, .42)
+        bone(thigh, joint, root, .4)
+        bone(shin, end, joint, .36)
+      }
+    })
+  }
+}
