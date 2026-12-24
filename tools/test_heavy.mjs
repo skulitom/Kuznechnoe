@@ -13,7 +13,7 @@ import { position, readPosition } from '../src/walkParty.js'
 
 const { hypot, sin, cos, atan2, PI } = Math
 const flat = () => 5
-const player = { surface: flat, snowGround: flat, climbing: false, onRoof: false, wallAt: () => false, scale() {}, stepTo() {} }
+const player = { surface: flat, snowGround: flat, climbing: false, onRoof: false, wallAt: () => false, blockedAt: () => false, scale() {}, stepTo() {} }
 
 // Several people who tell one another where they stand and what they hold.
 function party(count = 2, more = {}) {
@@ -57,12 +57,47 @@ test('one can only rock the car, two push it out, and everybody agrees where it 
   wait(12)
   assert.equal(a.s.heavy.car, 0, 'it slides back when one of them lets go')
   b.play.use()
+  // It pushes whoever stands in front of it along, and the two behind go with it.
+  const was = [a, b].map(({ s }) => ({ x: s.x, z: s.z })), way = hypot(carAt(2).x - carAt(1).x, carAt(2).z - carAt(1).z)
+  Object.assign(late.s, { x: carAt(1).x + 2.6 * (carAt(2).x - carAt(1).x) / way, z: carAt(1).z + 2.6 * (carAt(2).z - carAt(1).z) / way })
   wait(14)
+  for (const [i, { s }] of [a, b].entries()) assert.ok(hypot(s.x - was[i].x, s.z - was[i].z) > .8, `${i} came along`)
+  assert.ok(!carBlocks(2, late.s.x, late.s.z), 'nobody is inside it')
   assert.equal(a.s.heavy.car, 2)
   assert.ok(!a.s.hold && !b.s.hold, 'there is nothing left to push')
   assert.equal(late.s.heavy.car, 2)
   assert.ok(!carBlocks(2, carAt(0).x, carAt(0).z) && carBlocks(2, carAt(2).x, carAt(2).z))
   assert.equal(b.play.target(), undefined)
+})
+
+test('a guest rolls the car on smoothly, though word of it comes ten times a second, and hears it come free', () => {
+  const heard = [], { people, share, goTo } = party(2, { reduced: false, sound: name => heard.push(name) }), [a, b] = people
+  for (const [i, p] of people.entries()) {
+    goTo(p, 'car', i)
+    p.play.use()
+  }
+  let most = 0
+  for (let i = 0; i < 60 * 15; i++) {
+    if (i % 6 === 0) share()
+    const { x, z } = b.s
+    for (const p of people) p.play.step(1 / 60)
+    most = Math.max(most, hypot(b.s.x - x, b.s.z - z))
+  }
+  assert.ok(a.s.heavy.car === 2 && b.s.heavy.car === 2)
+  assert.ok(most > 0 && most < .03, `${most} m in one frame`)
+  assert.equal(heard.filter(name => name === 'splash').length, 2)
+})
+
+test('a running jump ends in front of the car and not inside it', () => {
+  for (let i = 0; i < 24; i++) for (const early of [1.5, 2.5, 3.5]) {
+    const { x, z } = carAt(0), a = i * PI / 12, s = { mode: 'walk', x: x + 9 * sin(a), z: z + 9 * cos(a), yaw: a, season: 1 }
+    const p = walker({ buildings: [], lakes: [] }, s, true, () => 0, () => 0, [], undefined, { blocked: (x, z) => carBlocks(0, x, z) })
+    for (let t = 0, jumped; t < 180; t++) {
+      if (!jumped && carBlocks(0, s.x - early * sin(a), s.z - early * cos(a))) jumped = p.jump() ?? true
+      p.step(1 / 60, 0, -1, true)
+      assert.ok(!carBlocks(0, s.x, s.z), `from ${i * 15}°, jumping ${early} m before it`)
+    }
+  }
 })
 
 test('two carry the log to a fire, one alone lifts an end and walks off without it', () => {

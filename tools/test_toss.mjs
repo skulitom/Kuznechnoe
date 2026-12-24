@@ -289,6 +289,43 @@ test('indoors it lands on the counter you see and stays in the room', () => {
   assert.ok(early.z > -2.6 && Math.abs(early.y) < .02)
 })
 
+test('a slanted wall sends it off at the angle it came in, whether its faces are known or not', () => {
+  for (let turn = 0; turn < 6.2; turn += .37) {
+    const nx = Math.cos(turn), nz = Math.sin(turn), off = (x, z) => 4 + x * nx + z * nz
+    const wall = { ...open, wallAt: (x, y, z, seen) => !seen && off(x, z) < 0 }
+    const faces = (_, x, y, z, dx, dy, dz, far) => {
+      const into = dx * nx + dz * nz, distance = off(x, z) / -into
+      if (into < 0 && distance < far) return { distance, y: y + dy * distance, nx, ny: 0, nz }
+      return dy < 0 && y / -dy < far ? { distance: y / -dy, y: 0, nx: 0, ny: 1, nz: 0 } : null
+    }
+    for (const [world, error] of [[wall, .9], [{ ...wall, touch: faces }, .02]]) for (const skew of [-.8, 0, .5]) {
+      const a = turn + Math.PI + skew
+      const { legs: [first, next], ...end } = flight({ x: 0, y: 1.6, z: 0, vx: Math.cos(a) * 11, vy: 3, vz: Math.sin(a) * 11 }, world)
+      assert.ok(off(end.x + next[0], end.z + next[2]) < .15, 'it flies right up to the wall')
+      const out = next[3] * nx + next[5] * nz, along = next[5] * nx - next[3] * nz, was = first[5] * nx - first[3] * nz
+      assert.ok(out > 1 && Math.abs(along - .75 * was) < error, `${turn} ${skew}: ${out} ${along} of ${was}`)
+    }
+  }
+})
+
+test('outdoors it lands on the bonnet you see, and falls past a stone that is wide enough to stand on', () => {
+  // A car in the way, and the ground around it as people walk on it: a little wider than the stone.
+  const car = [[-1, 1, 0, 1, -4, -2]], stone = [[3, 3.4, 0, .8, -3, -2.6]]
+  const touch = (...ray) => {
+    const kept = boxes.splice(0, 2, ...car, ...stone), hit = indoors.touch(...ray)
+    boxes.splice(0, 2, ...kept)
+    const [, , y, , , dy, , far] = ray
+    return hit ?? (dy < 0 && y / -dy < far ? { distance: y / -dy, y: 0, nx: 0, ny: 1, nz: 0 } : null)
+  }
+  const field = { ...open, surface: (x, z) => x > 2.7 && x < 3.7 && z > -3.3 && z < -2.3 ? .8 : 0, soil: () => 0,
+    wallAt: (x, y, z, seen) => !seen && Math.abs(x) < 1 && z > -4 && z < -2, touch }
+  const on = flight({ x: 0, y: 1.6, z: 0, vx: 0, vy: 1.5, vz: -5 }, field)
+  assert.ok(Math.abs(on.y - 1) < .02, `on the car: ${on.y}`)
+  const beside = flight({ x: 2.8, y: 1.6, z: -2.8, vx: 0, vy: 0, vz: 0 }, field)
+  assert.ok(Math.abs(beside.y) < .02, `beside the stone: ${beside.y}`)
+  assert.ok(Math.abs(flight({ x: 3.2, y: 1.6, z: -2.8, vx: 0, vy: 0, vz: 0 }, field).y - .8) < .02, 'on the stone')
+})
+
 test('a hand reaches a high shelf but not the floor above', () => {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, jump: 0 }
   const reach = y => nearbyThing(new Map([[1, { x: 0, y, z: -1, k: 'lens' }]]), s, open)
@@ -310,6 +347,70 @@ test('it rests on the ground you see', () => {
   assert.equal(asked, 1)
   assert.equal(lying.get(1).lift, .08)
   assert.ok(!toss.step(.1), 'and then nothing moves')
+})
+
+// How fast it is just before it lies still, and how far it slid or rolled.
+function rest(end) {
+  const thing = readThing(writeThing({ ...end, k: 'lens', a: 0, s: 1 })), at = {}
+  assert.ok(thing, 'the message is accepted')
+  const { x, y, z } = along(thing, thing.time - .02, at), slides = thing.legs?.map((leg, i) => [leg, thing.legs[i + 1] ?? [0, 0, 0]]).filter(([leg]) => leg.length === 5) ?? []
+  return { speed: Math.hypot(x - end.x, y - end.y, z - end.z) / .02, rolled: slides.reduce((sum, [a, b]) => sum + Math.hypot(a[0] - b[0], a[2] - b[2]), 0) }
+}
+
+test('whatever slides or rolls slows down until it lies still', () => {
+  for (const lively of [false, true]) for (const snow of [false, true]) {
+    const roll = (speed, more) => rest(flight(from(speed, .1), { ...open, lively, snow, ...more }))
+    for (const speed of [3, 6, 10, 14]) assert.ok(roll(speed).speed < .4, `${lively} ${snow} ${speed}: ${roll(speed).speed}`)
+    assert.ok(roll(14).rolled > 1.3 * roll(8).rolled)
+  }
+  const rolled = more => rest(flight(from(12, .1), { ...open, ...more })).rolled
+  assert.ok(rolled({ lively: true }) > 5 * rolled({}), 'a ball rolls on')
+  assert.ok(rolled({ snow: true, ice: () => true }) > 2 * rolled({ snow: true }), 'and on ice everything does')
+  // However long and steep the hill.
+  for (const grade of [.3, .5, .7]) assert.ok(rest(flight({ x: 0, y: .3, z: 0, vx: 0, vy: 0, vz: 0 }, { ...open, lively: true, surface: (x, z) => grade * z })).speed < .4, `${grade}`)
+})
+
+test('a ball rolls down a bank, comes back from a wall and stops at your feet', () => {
+  // Level at the top and at the foot, 12 m apart.
+  const bank = (x, z) => -.4 * Math.max(0, Math.min(12, -z)), hill = { ...open, surface: bank }
+  const drop = (z, more) => flight({ x: 0, y: bank(0, z) + .3, z, vx: 0, vy: 0, vz: 0 }, { ...hill, ...more })
+  const ball = drop(-3, { lively: true })
+  assert.ok(ball.z < -13 && ball.z > -20 && rest(ball).speed < .4, `it rolls out at the foot: ${ball.z}`)
+  assert.ok(Math.abs(drop(-3).z + 3) < .1, 'a bottle lies where it fell')
+  // Gently up the bank and down again.
+  const back = flight({ x: 0, y: bank(0, -13) + .1, z: -13, vx: 1, vy: 0, vz: 5 }, { ...hill, lively: true })
+  assert.ok(back.z < -12 && back.x > .5, `${back.x} ${back.z}`)
+  const low = { x: 0, y: .1, z: 0, vx: 0, vy: 0, vz: -6 }, wall = { ...open, lively: true, wallAt: (x, y, z) => z < -3 }
+  const again = flight(low, wall)
+  assert.ok(again.z > -2.5 && rest(again).speed < .4, `off the wall: ${again.z}`)
+  const friend = { x: 0, y: 0, z: -2, crouch: 0 }
+  assert.ok(Math.abs(flight(low, { ...open, lively: true, bodies: [friend] }).z + 1.7) < .1)
+  // Along a kerb it does not turn aside, and off a steep roof it still comes down.
+  const kerb = flight({ ...low, x: .1 }, { ...open, lively: true, surface: x => x > 0 ? .12 : 0 })
+  assert.ok(Math.abs(kerb.x - .1) < .01)
+  const steep = flight({ x: 1, y: 7, z: 0, vx: 0, vy: 0, vz: 0 }, { ...open, roofTop: x => Math.abs(x) < 3 ? 7 - 1.2 * Math.abs(x) : -Infinity })
+  assert.ok(steep.x > 3 && steep.y < .02, `${steep.x} ${steep.y}`)
+})
+
+test('it meets a friend as they stand, sit or lie, from above too', () => {
+  const past = (friend, y, up = 0) => flight({ x: 0, y, z: 0, vx: 0, vy: up, vz: -6 }, { ...open, bodies: [{ x: 0, y: 0, z: -2, ...friend }] }).struck
+  assert.ok(past({}, 1.7) && !past({}, 2.7))
+  // Lobbed high, it comes down on the head.
+  assert.ok(flight({ x: 0, y: 1.5, z: 0, vx: 0, vy: 9, vz: -1.05 }, { ...open, bodies: [{ x: 0, y: 0, z: -2 }] }).struck)
+  assert.ok(past({ y: .45, seatYaw: 0 }, 1.5) && !past({ y: .45, seatYaw: 0 }, 2.4))
+  assert.ok(past({ y: .45, seatYaw: 0 }, .5), 'legs')
+  assert.ok(!past({ seatYaw: 0, lying: true }, 1.3))
+})
+
+test('the longest flights from a roof still reach everybody', () => {
+  for (const [k, height] of [['tarelka', 16], ['samolyotik', 28], ['myach', 28]]) for (const pitch of [-1, -.7, -.3, 0]) {
+    const { bag, hold, go, lying } = thrower({ pitch }, { ...open, surface: (x, z) => z > -1 ? height : 0, velocity: () => ({ x: 0, z: -8 }) })
+    bag.buyFood(k)
+    hold(k)
+    assert.equal(go(1.4), k)
+    const [thing] = lying.values()
+    assert.ok(Math.hypot(thing.x, thing.z) > 15 && thing.y < .1, `${k} ${pitch}: ${thing.x} ${thing.y} ${thing.z}`)
+  }
 })
 
 test('everyone sees one unbroken path that ends at rest', () => {
@@ -339,7 +440,7 @@ test('messages about things are checked', () => {
   assert.ok(readThing(JSON.stringify(good)))
   for (const bad of [{ k: 'rocket launcher' }, { k: 'constructor' }, { k: undefined }, { r: 0 }, { r: 99 }, { r: 1.5 }, { r: undefined }, { x: 1e9 }, { z: null }, { y: 'x' },
     { a: 70 }, { n: 0 }, { n: 4 }, { s: -1 }, { s: 1.5 }, { by: 12 }, { legs: 'x' }, { legs: [[1, 2]] }, { legs: [[0, 0, 0, 0, 0, 0, -1]] }, { legs: [[0, 0, 0, 0, 0, 0, 50]] },
-    { legs: [[900, 0, 0, 0, 0, 0, 1]] }, { legs: [[0, 0, 0, 1, 7]] }, { legs: Array(9).fill([0, 0, 0, 0, 0, 0, 0]) }])
+    { legs: [[900, 0, 0, 0, 0, 0, 1]] }, { legs: [[0, 0, 0, 1, -7]] }, { legs: Array(9).fill([0, 0, 0, 0, 0, 0, 0]) }])
     assert.equal(readThing(JSON.stringify({ ...good, ...bad })), undefined, JSON.stringify(bad))
   for (const text of ['', 'null', '3', '[]', '{']) assert.equal(readThing(text), undefined)
   for (const id of [...things, ...foodIds]) assert.ok(isThing(id))
@@ -387,6 +488,27 @@ test('every model lies on the ground', () => {
     assert.ok(thingModel({ k, r, n: 1 }).userData.half < .13, k)
   }
   assert.equal(thick, .05)
+})
+
+test('a ball turns the way it rolls, and rests on the ground all along', () => {
+  // Across a bank, down, and off a wall.
+  const surface = (x, z) => .25 * Math.max(-8, Math.min(0, x)), end = flight({ x: -1, y: 1, z: 0, vx: 0, vy: 0, vz: -7 }, { ...open, lively: true, surface, wallAt: x => x < -11 })
+  const item = readThing(writeThing({ ...end, k: 'myach', r: 1, a: 1, s: 5 })), scene = new T.Scene(), view = thingView(scene, false), slow = 1 / 200
+  assert.ok(item.legs.filter(leg => leg.length === 5).length > 2 && end.x < -8 && end.z < -2)
+  const at = age => {
+    item.age = age
+    view(new Map([[1, item]]), null, 0)
+    const [{ position, quaternion }] = scene.children
+    return { place: position.clone(), turn: quaternion.clone() }
+  }
+  for (let t = item.touch, sum = item.legs[0][6], i = 0; t < item.time - slow; t += slow) {
+    while (t > sum) sum += item.legs[++i][item.legs[i].length === 5 ? 3 : 6]
+    const a = at(t), b = at(t + slow)
+    // The lowest point of the ball stands still while it rolls.
+    const way = b.place.clone().sub(a.place).setY(0), low = new T.Vector3(0, -.0797, 0), turned = low.clone().applyQuaternion(b.turn.multiply(a.turn.invert())).sub(low).setY(0)
+    if (sum - t > slow && item.legs[i].length === 5) assert.ok(turned.add(way).length() < .1 * way.length() + 1e-4, `${t}: ${turned.length()} of ${way.length()}`)
+    assert.ok(a.place.y > surface(a.place.x) + .07, `${t}: ${a.place.y}`)
+  }
 })
 
 test('food leaves behind what it really would', () => {

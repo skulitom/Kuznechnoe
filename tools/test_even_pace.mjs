@@ -130,6 +130,32 @@ test('a page that starts anew has another clock, and far away nobody runs there'
   }
 })
 
+test('whoever turns on the spot turns evenly through a server, also before their first walk', () => {
+  for (const every of [80, 118]) {
+    const pace = evenPace(), shown = { ...base }, seen = []
+    let next = 0
+    for (let now = 0; now < 6000; now += 1000 / 60) {
+      for (; next + 60 <= now; next += every) pace.hear({ ...base, yaw: next * .0005 }, next, next + 60, shown)
+      pace.step(1 / 60, now, shown)
+      if (now > 3500) seen.push(shown.yaw)
+    }
+    // Over four pictures, a fifteenth of a second.
+    const turns = seen.slice(4).map((yaw, i) => (yaw - seen[i]) * 30)
+    assert.ok(min(...turns) > .85 && max(...turns) < 1.15, `${min(...turns)} to ${max(...turns)} of the pace, every ${every} ms`)
+  }
+})
+
+test('whoever goes to another place after standing for long is there at once', () => {
+  const pace = evenPace(), shown = { ...base }, places = new Set()
+  for (let t = 0; t <= 400; t += 40) pace.hear({ ...base }, t, t + 30, shown)
+  for (let now = 430; now < 8000; now += 16) {
+    if (now === 6430) pace.hear({ ...base, x: 60 }, 6400, now, shown)
+    pace.step(.016, now, shown)
+    places.add(shown.x)
+  }
+  assert.deepEqual([...places], [0, 60])
+})
+
 test('hands stay on the rock and on the bar while the body moves', () => {
   const pace = evenPace(), shown = { ...base }, holds = [-.3, 11.6, -.5, .3, 11.9, -.5, -.2, 10.3, -.4, .2, 10.1, -.4]
   const climbing = i => ({ ...base, climbing: true, x: .01 * i, y: 10 + .03 * i, grip: [.5, ...holds.map((h, k) => Math.round(100 * (h - [.01 * i, 10 + .03 * i, 0][k % 3])))] })

@@ -16,7 +16,7 @@ const { thingModel } = await import('../src/thingView.js')
 const { toyModels } = await import('../src/toyModel.js')
 const { toyView } = await import('../src/toyView.js')
 
-const flat = { climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), waterAt: () => {}, snowGround: () => 0, surface: () => 0, wallAt: () => false, roofTop: () => -Infinity }
+const flat = { climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), waterAt: () => {}, snowGround: () => 0, surface: () => 0, wallAt: () => false, snowBlocked: () => false, roofTop: () => -Infinity }
 
 function child(state = {}, ground = {}, friends = []) {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season: 1, ...state }, player = { ...flat, ...ground }
@@ -121,7 +121,7 @@ test('bubbles drift off while the button is held and burst on what they meet', (
   assert.equal(c.toys.status().bubbles, 0)
   // The bottle does not run out.
   assert.equal(c.bag.amount('puzyri'), 1)
-  const wall = child({}, { wallAt: (x, y, z) => z < -1 })
+  const wall = child({}, { snowBlocked: (x, y, z) => z < -1 })
   wall.give('puzyri')
   wall.meals.press()
   wall.run(3)
@@ -143,7 +143,7 @@ test('a water pistol wets the ground, the lake and a friend', () => {
   assert.equal(dry.splashes.length, 0)
   assert.equal(dry.toys.status().drops, 0)
   assert.equal(dry.bag.amount('pistolet'), 1)
-  const lake = shoot({ pitch: .2 }, { surface: (x, z) => z < -1 ? -2 : 0, waterAt: (x, z) => z < -1 ? { level: -.3 } : undefined })
+  const lake = shoot({ pitch: .2 }, { surface: (x, z) => z < -1 ? -.3 : 0, waterAt: (x, z) => z < -1 ? { level: -.3 } : undefined })
   assert.ok(lake.splashes.length > 3 && lake.splashes.every(e => Math.abs(e.y + .3) < .2))
   // Someone in the way stops the jet.
   const other = { slot: 1, x: 0, y: 0, z: -2, yaw: Math.PI, pitch: 0, crouch: 0 }, c = child({}, {}, [other])

@@ -277,7 +277,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
       // Too hot to walk through. Anyone may still jump over it.
       if (s.mode === 'walk' && !s.seat && far < ring + .14 && s.jump < .3 && !player.climbing && (f.wood || f.heat > .02 || f.burnt)) {
         const dx = far > .01 ? (s.x - f.x) / far : 1, dz = far > .01 ? (s.z - f.z) / far : 0, x = f.x + dx * (ring + .15), z = f.z + dz * (ring + .15)
-        if (!player.wallAt?.(x, player.surface(x, z) + .5, z)) {
+        if (!player.blockedAt(x, z, player.surface(x, z) + .5)) {
           s.x = x
           s.z = z
           moving = true

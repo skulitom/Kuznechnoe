@@ -163,6 +163,7 @@ import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
 import { heath } from './heath.js'
 import { cragFaces, openHeath } from './rockWork.js'
+import { climbBlocks, climbFaces } from './climbPlan.js'
 import { browSite } from './churchScarp.js'
 import { loversBlocks, loversClearing } from './loversRockPlan.js'
 import { loversRock } from './loversRock.js'
@@ -431,7 +432,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const gardenPond = findPond(data.lakes)
   const reeds = marshPlants(scene, season, H, plants, roads, streams, gardenPond, rocks)
   await rest()
-  const crags = cragPlan(cragFaces(data.crags, H), H, roads.blocked)
+  const faces = cragFaces(data.crags, H), crags = cragPlan(faces, H, roads.blocked), climbs = faces.length - climbFaces(H).length
   const joints = cragBlocks(crags), cliffs = cragMeshes(scene, crags, season, assets, joints), cliffFace = cragFace(crags, joints)
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
   const [browShape, ...loversShapes] = await ground.high()
@@ -445,10 +446,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     const near = shore(x, z), stream = streams.nearest(x, z)
     return near?.away < 3.2 ? near.level : stream?.dist < stream?.width + 1 ? stream.level : undefined
   }
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen.filter(f => f.order < climbs), ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
     ...pondBlocks(data.lakes, (x, z, gap) => roads.blocked(x, z, null, gap)),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
-      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H), ...townBlocks(data), ...cornerBlocks(data)],
+      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H), ...townBlocks(data), ...cornerBlocks(data),
+    ...crags.fallen.filter(f => f.order >= climbs), ...climbBlocks().filter(({ x, z, r }) => !roads.blocked(x, z, null, r + 0.4))],
     waterline)
   await rest()
   const breeze = { value: 0 }
@@ -1181,7 +1183,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     H: floor,
     terrain: H,
     nature: {
-      brush, frozen: streams.frozen, face: (x, z) => cliffFace.level(x, z, -Infinity),
+      brush, soil, frozen: streams.frozen, face: (x, z) => cliffFace.level(x, z, -Infinity),
       round(x, z, visit) {
         woods.each(x, z, .9, (a, b, tall) => visit(a, b, trunkRadius(tall)))
         lying.solid(x, z, visit)

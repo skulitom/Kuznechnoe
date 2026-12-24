@@ -1,5 +1,6 @@
 import { bounds, eyeHeight } from './walk.js'
 import { crops, dryBurs, findIds, finds, handful, mouthful, ripe } from './foragePlan.js'
+import { fall, hand } from './rooms.js'
 
 export const eatTime = .82, throwTime = .5
 export const maxLoose = 72, maxWorn = 14
@@ -63,7 +64,7 @@ const heart = p => p.kind === 'branch' ? { low: p.y + .03, high: p.y + .1, wide:
 
 // `more` finds what lies about in the forest near a place, and `basket` puts
 // a mushroom or a part in with the food if there is room. What is `behind` a trunk is out of reach.
-export function foragePlay({ s, player, plants, fits = () => true, more = () => [], basket = () => false, behind = () => false, clothes = [], friends = () => [], touch = () => {}, drawn,
+export function foragePlay({ s, player, rooms, plants, fits = () => true, more = () => [], basket = () => false, behind = () => false, clothes = [], friends = () => [], touch = () => {}, drawn,
   sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {}, tasted = () => {}, random = Math.random }) {
   const picked = new Map(), loose = [], brushed = new Set()
   let time = 0, revision = 0, near = [], from = { x: Infinity, z: 0 }, season = s.season, stuck = 0, eaten = 0, food
@@ -141,9 +142,7 @@ export function foragePlay({ s, player, plants, fits = () => true, more = () => 
   function toss(effort = 1) {
     if (s.finds !== 'burs' || !s.burs || s.burThrow < throwTime * .55 || busy() || s.seat?.lying) return
     const e = eye(), pitch = e.pitch - .12 * cos(e.pitch) ** 2, run = player.velocity()
-    let x = e.x - sin(e.yaw) * .4 + cos(e.yaw) * .16, z = e.z - cos(e.yaw) * .4 - sin(e.yaw) * .16
-    const y = e.y - .14
-    if (player.snowBlocked(x, y, z)) ({ x, z } = e)
+    const { x, y, z } = hand(rooms?.touch, player.snowBlocked, e)
     // Start beside the eye, but fly to where the player is looking.
     const aim = 5.5, cp = cos(pitch), tx = e.x - sin(e.yaw) * cp * aim - x, ty = e.y - sin(pitch) * aim - y, tz = e.z - cos(e.yaw) * cp * aim - z
     const f = burThrow * effort / hypot(tx, ty, tz)
@@ -227,37 +226,24 @@ export function foragePlay({ s, player, plants, fits = () => true, more = () => 
     b.vz *= slow
     b.vy = b.vy * slow - gravity * tick
     b.turn += tick * 9
-    let x = b.x + b.vx * tick, z = b.z + b.vz * tick
-    const { y } = b
-    const over = overCounter(b)
-    if (!over && player.snowBlocked(x, y, b.z)) {
-      b.vx *= -.16
-      x = b.x
-    }
-    if (!over && player.snowBlocked(x, y, z)) {
-      b.vz *= -.16
-      z = b.z
-    }
-    b.x = x
-    b.z = z
-    b.y += b.vy * tick
+    const hit = fall(b, tick, .02, player, rooms?.touch, .16, !rooms?.ready && overCounter(b) ? () => false : undefined)
     if (catches(b)) return
-    const water = s.season !== 3 && player.waterAt(x, z)
-    if (water && b.y <= water.level) {
+    const water = s.season !== 3 && player.waterAt(b.x, b.z)
+    if (water && b.y <= water.level + .02) {
       b.y = water.level
       b.rest = b.settled = true
       return
     }
-    const ground = (player.room?.(x, b.y, z)?.floor ?? player.surface(x, z)) + .02, roof = !over && b.y > ground && player.snowBlocked(x, b.y, z)
-    if (b.y > ground && !roof) return
+    if (!hit) return
     // The hooks hold on to whatever it lands in, so it hardly rolls.
-    b.y = roof ? y : ground
-    b.roof = roof
+    b.y = hit.y + .02
+    b.roof = hit.roof
+    b.settled = hit.seen
     b.rest = true
     settle(b)
     if (b.age > .06) sound('patter', b)
     // One that missed lies there for anyone to pick up.
-    if (b.own && leave?.({ k: 'burs', r: b.dry ? 1 : 0, x: b.x, y: roof ? y : ground - .02, z: b.z, a: b.yaw % 6.28, s: b.seed })) b.gone = true
+    if (b.own && leave?.({ k: 'burs', r: b.dry ? 1 : 0, x: b.x, y: hit.y, z: b.z, a: b.yaw % 6.28, s: b.seed })) b.gone = true
   }
   function advance(b, dt) {
     b.age += dt

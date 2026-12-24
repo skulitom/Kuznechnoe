@@ -59,7 +59,7 @@ export function plantShrub(positions, x, y, z, h, kind, ground) {
 export const slimStand = `
   float standWidth(vec4 base,vec4 species){
     if(base.x< -1012. || base.x> -272. || base.z< -1745. || base.z> -640. || species.x>7.5)return 1.;
-    return species.x<.5 ? .6 : .74;
+    return .75;
   }`
 // Where a tree of unit shape goes: its height, width, turn and foot. A trunk is buried a
 // little, a bough hangs and the shoots of a crown start at the end of their branch.

@@ -15,8 +15,9 @@ const far = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 export function stay(from, to) {
   for (const key of [...between, 'yaw', ...bodily, 'onMe']) to[key] = from[key]
 }
-// Sitting or lying down takes no steps, and neither does being taken somewhere.
-const leaps = (a, b, time) => (a.seatYaw == null) !== (b.seatYaw == null) || !a.lying !== !b.lying || far(a, b) > max(leap, fastest * time / 1000)
+// Sitting or lying down takes no steps, and neither does being taken somewhere, however long they
+// had been standing before.
+const leaps = (a, b, time) => (a.seatYaw == null) !== (b.seatYaw == null) || !a.lying !== !b.lying || far(a, b) > max(leap, fastest * min(1, time / 1000))
 // How fast time passes for somebody who is so many milliseconds behind. A little is made up unseen.
 const haste = behind => behind < 0 ? max(.85, 1 + behind / 700) : 1 + min(.1, behind / 1200) + min(2, max(0, behind - 150) / 250)
 
@@ -42,12 +43,13 @@ export function evenPace() {
       clear()
       steps.push(start = { t: clock = at - gap, p: shown ? { ...shown } : p })
     } else {
-      const before = steps.at(-2), pace = before ? far(before.p, last.p) / max(1, last.t - before.t) : 0, way = far(last.p, p)
+      const before = steps.at(-2), pace = before ? far(before.p, last.p) / max(1, last.t - before.t) : 0, way = far(last.p, p), often = gap < 250 ? usual + (gap - usual) * .1 : usual
       // They stood there until just before this step, unless they have clearly walked on all along.
       if (gap > 1.7 * usual && way < .012 * usual && !(pace > .0004 && way > .5 * pace * gap)) {
         steps.push(start = { t: last.t + gap - usual, p: last.p })
         gap = usual
-      } else if (gap < 250) usual += (gap - usual) * .1
+      }
+      usual = often
     }
     at = start.t + gap
     steps.push({ t: at, p })

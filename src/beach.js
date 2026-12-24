@@ -171,7 +171,7 @@ function beachFence(fence, wire, H, frame, rod, group, Batch, winter) {
       )
     }
   }
-  if (panels.index.length) panels.finish(group, wire, { transparent: true, depthWrite: false })
+  if (panels.index.length) panels.finish(group, wire, { transparent: true, depthWrite: false, userData: { net: true } })
 }
 
 // An exposed concrete ring in the cut below the road. The survey marks

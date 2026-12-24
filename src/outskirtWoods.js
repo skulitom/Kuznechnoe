@@ -5,6 +5,7 @@
 // aspen along the open edge of every road. In the north and by the garden streets in the south-east the
 // views from above show mixed leaf wood with spruce instead, and hardly a pine.
 import stands from './outskirtWoods.json' with { type: 'json' }
+import { climbDistance } from './climbPlan.js'
 import { ways } from './outskirts.js'
 import { streetLine } from './streetLine.js'
 
@@ -17,11 +18,37 @@ const lines = Object.fromEntries(Object.entries(ways).map(([name, list]) => [nam
 })]))
 
 export function standAt(x, z) {
-  for (const { west, north, cell, rows } of stands) {
+  for (const { name, west, north, cell, rows } of stands) {
+    if (name === 'crags') continue
     const row = rows[floor((z - north) / cell)], letter = row?.[floor((x - west) / cell)]
     if (letter && letter !== '.') return tall(letter)
   }
   return -1
+}
+// The wood round the granite steps east of the town: pine and birch on the rock, spruce between
+// them, and a few young ones at the foot.
+function cragWoods({ H, plants, clear }, { west, north, cell, rows }, rand) {
+  let count = 0
+  rows.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      const stand = tall(row[i])
+      if (stand < 3) continue
+      const x0 = west + i * cell, z0 = north + j * cell, away = climbDistance(x0 + cell / 2, z0 + cell / 2)
+      const many = (away < 24 ? 1.9 : 1.3) * (.7 + .6 * rand()), patch = sin(.071 * x0 + 1.7 * sin(.043 * z0)) + sin(.063 * z0 - .4)
+      for (let n = 0; n < many; n++) {
+        const x = x0 + cell * rand(), z = z0 + cell * rand(), roll = rand(), size = rand(), kind = rand(), own = [rand(), rand(), rand()]
+        if (roll > many - n || climbDistance(x, z) < 4.4 || !clear(x, z, 1.7)) continue
+        const h = min(19, 1.12 * stand + 1.8) * (size < .3 ? .4 + .8 * size : .74 + .3 * size), leaf = kind < .36 - .14 * patch
+        plants.trees.push([x, z, max(2.2, h), leaf ? [0, 1, 2, 1, 3][floor(5 * rand())] : kind > .72 ? -1 - floor(3 * rand()) : -4, 0, undefined, undefined, ...own])
+        count++
+      }
+      if (away > 9 && away < 26 && rand() < .4) {
+        const x = x0 + cell * rand(), z = z0 + cell * rand(), h = .6 + 1.5 * rand() * rand(), turn = [rand(), rand(), rand()]
+        if (climbDistance(x, z) > 9 && clear(x, z, .5 + .6 * h)) plants.shrubs.push(x, H(x, z) - .06 - .08 * h, z, h, 4 + floor(4 * rand()), ...turn)
+      }
+    }
+  })
+  return count
 }
 // Metres from the middle of the nearest open way.
 export function wayDistance(name, x, z) {
@@ -41,6 +68,7 @@ export function outskirtWoods({ H, plants, clear }) {
   for (const { name, west, north, cell, rows } of stands) {
     // Each side of the town has its own numbers, so a new way leaves the others as they were.
     seed = name === 'south' ? 30517 : 30517 + 7919 * name.charCodeAt(0)
+    if (name === 'crags') { count += cragWoods({ H, plants, clear }, { west, north, cell, rows }, rand); continue }
     const leafy = mixed.has(name)
     rows.forEach((row, j) => {
       for (let i = 0; i < row.length; i++) {
