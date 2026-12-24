@@ -143,12 +143,12 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
     courtWinter(s, season, assets)
     minerals(s, assets)
     s.vertexShader =
-      'attribute float wet; attribute vec2 grove; attribute vec4 fillDepth; varying float bankWet,sandFill,wooded,open; varying vec3 woodland;\n' +
+      'attribute float wet; attribute vec4 grove; attribute vec4 fillDepth; varying float bankWet,sandFill; varying vec4 stand; varying vec3 woodland;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      bankWet=wet; wooded=grove.x; open=grove.y; sandFill=fillDepth.x; woodland=fillDepth.yzw;
+      bankWet=wet; stand=grove; sandFill=fillDepth.x; woodland=fillDepth.yzw;
       rockP=position;
       rockN=normal;
     `,
@@ -171,7 +171,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       noise +
       '\n' +
       snowPrints +
-      'varying float bankWet,sandFill,wooded,open; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,floorMap; uniform vec3 season;\n' +
+      'varying float bankWet,sandFill; varying vec4 stand; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,floorMap; uniform vec3 season;\n' +
       forestFloor +
       fallenLeaves +
       groveGLSL +
@@ -189,6 +189,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float pale=smoothstep(.13,.3,dot(diffuseColor.rgb,vec3(.3,.6,.1)));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.083,.1,.043),pale*smoothstep(0.,.6,wooded));
       }
+      // Red roofs in the aerial view must not stain the gravel beside them.
+      diffuseColor.r=min(diffuseColor.r,mix(1.,1.27*diffuseColor.g,weights.z));
       vec3 grain=grassGrain*max(0.,1.-dot(weights,vec3(1.)));
       if(weights.x>0.)grain+=weights.x*texture2D(floorMap,m/7.).rgb*vec3(2.3,2.72,3.8);
       if(weights.y>0.)grain+=weights.y*sandTone(m/11.)*1.83;
@@ -489,7 +491,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         vec3 rock=granite(rockP,n,pit,season.z,vViewPosition.z);
         if(pit<.95){
           // Turf, moss and needles fill the hollows. Ribs and steeper slabs stay bare.
-          float rib=texture2D(crust,mat2(.021,.008,-.012,.034)*m+offset*.2).g;
+          // Stretched this far the picture shows the squares of its compression, so it is read coarsely.
+          float rib=texture2D(crust,mat2(.021,.008,-.012,.034)*m+offset*.2+(chips-.27)*.03,3.).g;
           float tuft=texture2D(crust,m*.17).g;
           float hold=smoothstep(.06,.34,grade);
           float turf=smoothstep(.31,.385,rib*.74+tuft*.2+chips*.14-.13*hold)*(1.-pit);
@@ -696,16 +699,17 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.052,.043,.022),vec3(.05,.074,.022),smoothstep(.3,.62,mould))*(.45+1.3*mould)*(1.+vec3(.9,.45,.1)*season.y),.82*wood*(1.-season.z));
         woods=max(woods,.93*wood);
       }
-      woods=max(woods,wooded*(1.-max(weights.y,weights.z)));
+      woods=max(woods,stand.x*(1.-max(weights.y,weights.z)));
       // The big meadows are green down to the soil, in the same swathes as their grass.
-      if(open>0.&&season.z<1.){
+      if(stand.y>0.&&season.z<1.){
         float swath=.5+.25*sin(dot(rockP.xz,vec2(.23,.17)))+.25*cos(dot(rockP.xz,vec2(.13,-.31)));
         vec3 sward=mix(vec3(.072,.1,.021),vec3(.125,.082,.026),season.y)*mix(vec3(1.),vec3(.9,1.15,.9),season.x);
         sward*=(.78+.5*swath)*clamp(.3+1.25*grassGrain.g,.5,1.5);
-        diffuseColor.rgb=mix(diffuseColor.rgb,sward,.8*open*(1.-woods)*(1.-max(weights.y,weights.z))*(1.-season.z));
+        diffuseColor.rgb=mix(diffuseColor.rgb,sward,.8*stand.y*(1.-woods)*(1.-max(weights.y,weights.z))*(1.-season.z));
       }
+      float shade=0.;
       if(vViewPosition.z<90.){
-        float shade=vViewPosition.z<33.?texture2D(rootShade,(rockP.xz-shadeCentre)/80.+.5).r:0.;
+        if(vViewPosition.z<33.)shade=texture2D(rootShade,(rockP.xz-shadeCentre)/80.+.5).r;
         woods=max(woods,.89*smoothstep(.04,.59,shade));
         // The map calls strips of ground under these crowns grass. The ground picture is
         // dark there, so lay needles and leaves over it as in the woods on either side.
@@ -716,11 +720,9 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
           diffuseColor.rgb=max(diffuseColor.rgb,vec3(.03,.026,.014)*canopy*(1.-season.z));
         }
         woods*=1.-smoothstep(.04,.62,abs(bankWet));
-        if(woods>.01 && season.z<.5){
-          diffuseColor.rgb=forestBed(diffuseColor.rgb,town,woods,shade,length(vViewPosition));
-        }
-        diffuseColor.rgb*=1.-.56*shade*(1.-smoothstep(21.,32.,length(vViewPosition)));
       }
+      if(woods>.01 && season.z<.5)diffuseColor.rgb=forestBed(diffuseColor.rgb,town,woods,shade,length(vViewPosition),stand.zw);
+      diffuseColor.rgb*=1.-.56*shade*(1.-smoothstep(21.,32.,length(vViewPosition)));
       // Nothing lies loose where grass has grown over it or needles have fallen. Snow fills
       // the gaps between stones and softens the hollows in the sand.
       float hidden=(1.-min(1.,woods))*(1.-smoothstep(.0,.045,min(diffuseColor.g-diffuseColor.r,diffuseColor.g-diffuseColor.b)));
@@ -813,22 +815,29 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       }
     })
   }
-  // Needles and moss spread under the trees that were planted, and grass where the
-  // map has a meadow. The two values sit in four bytes, which every graphics card can
-  // read as they are.
-  function shelter(rows, count, share, meadow = () => false) {
-    const thick = groveGround(rows, count, dim, share), spread = new Map()
+  // Needles, leaves and moss spread under the trees that were planted, and grass where the
+  // map has a meadow. Each corner has four bytes: how thick the wood is, whether it is
+  // meadow, how much of the wood is leafy, and how much of it is not spruce. In that way the
+  // ground of a tile without any of this, which reads 0, 0, 0 and 1, is that of a pine wood.
+  function shelter(rows, count, share, species, meadow = () => false) {
+    const { thick, leafy, spruce } = groveGround(rows, count, dim, share, species), spread = new Map()
     for (const g of laid) {
       const { position } = g.attributes
       if (!spread.has(position)) {
         const near = new Uint8Array(4 * position.count)
         const { array, count } = position
+        let used = false
         for (let i = 0; i < count; i++) {
           const x = array[3 * i], z = array[3 * i + 2]
-          near[4 * i] = thick[Math.round((z + 2800) / cell) * dim + Math.round((x + 2800) / cell)]
-          near[4 * i + 1] = meadow(x, z) ? 255 : 0
+          const n = Math.round((z + 2800) / cell) * dim + Math.round((x + 2800) / cell)
+          const k = 4 * i
+          near[k] = thick[n]
+          near[k + 1] = meadow(x, z) ? 255 : 0
+          near[k + 2] = leafy[n]
+          near[k + 3] = 255 - spruce[n]
+          used ||= near[k] + near[k + 1] > 0
         }
-        spread.set(position, near.some(v => v) && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(near, 4), 2, 0, true))
+        spread.set(position, used && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(near, 4), 4, 0, true))
       }
       if (spread.get(position)) g.setAttribute('grove', spread.get(position))
     }
@@ -1639,7 +1648,7 @@ export function forest(
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
   const prepareSeasons = renderer => { views.take(renderer, true) }
-  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), stand: [geom.attributes.base.array, forestCount, small ? (software ? .12 : .73) : 1] }
+  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), stand: [geom.attributes.base.array, forestCount, small ? (software ? .12 : .73) : 1, geom.attributes.species.array] }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.
