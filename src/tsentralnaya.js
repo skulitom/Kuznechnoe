@@ -825,10 +825,13 @@ function grounds({ frame, H, rod, cable, solid, plants, petals, asphalt, art, ra
     for (let k = 0; k <= bays; k++) for (let i = 0; i < n; i++) rod(section(i, -length / 2 + k * length / bays), section(i + 1, -length / 2 + k * length / bays), 0.018, 0x8d9693)
     for (const k of [-1, 1]) {
       const u = k * length / 2
+      const top = t => edge + (height - edge) * Math.sqrt(max(0, 1 - 4 * t * t))
       for (const [l, r] of [[-0.5, -0.18], [-0.18, 0.18], [0.18, 0.5]]) {
-        const top = t => edge + (height - edge) * Math.sqrt(max(0, 1 - 4 * t * t))
         art.face([on(u, -0.1, l * width), on(u, -0.1, r * width), local(u, top(r), r * width), local(u, top(l), l * width)], abs(l + r) < 0.01 ? 0xeef2f0 : 0xd2dbd6, part(tiles.film, 0.05, 0.2))
       }
+      // The film above the straight tops of the panes, up to the arch.
+      for (const side of [-1, 1]) art.face([0, 1, 2, 3, 4].map(i => section(side > 0 ? i : n - i, u)).concat([0.18, 0].map(t => local(u, top(0.18), side * t * width))), 0xd2dbd6,
+        Array(7).fill(part(tiles.film, 0.05, 0.2).slice(4, 6)).flat(), [0, 1, 5, 1, 2, 5, 2, 3, 5, 3, 4, 5, 4, 6, 5])
       for (const w of [-0.18, 0.18]) rod(on(u, 0, w * width), local(u, height * 0.93, w * width), 0.02, 0x7e8785)
       solid.face([on(-length / 2, -0.3, k * width / 2), on(length / 2, -0.3, k * width / 2), local(length / 2, edge, k * width / 2), local(-length / 2, edge, k * width / 2)], 0x6d5b46)
     }
