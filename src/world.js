@@ -155,7 +155,7 @@ import { approaches, routePlants } from './okunovka.js'
 import { asset, binary } from './assets.js'
 import { pictures } from './pictures.js'
 import { roomLamps } from './roomLamps.js'
-import { alone as only, changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programKind, programsReady, surfacesOf } from './warmUp.js'
+import { alone as only, changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programKind, programsReady, setAside, surfacesOf } from './warmUp.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
@@ -441,13 +441,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   if (!small) prepareFacades(renderer, scene)
   await rest()
   // Most programs are known by now. Let them compile during the planting.
-  function gather() {
+  function gather(all = scene) {
     if (!parallel) return
-    scene.traverse(list)
+    all.traverse(list)
     upTo = scene.children.length
+    if (!small) compileShadows(renderer, scene, sun, ambient, shadowed)
   }
   gather()
-  if (parallel && !small) compileShadows(renderer, scene, sun, ambient, shadowed)
   await rest()
   const growth = await ground.growth(() => waterside(data.lakes, streams, H, roads))
   banks(streams, plants)
@@ -597,6 +597,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     (x, z) => smallGrowth.has(x, z) || !!lying?.covers(x, z, .1),
     (x, z) => cliffRock.foothold(x, z, H),
   )
+  if (parallel) askViews(renderer)
   // Filed now, so that the first touch of a tree does not hold up a frame.
   climbs.treeAt(0, 0)
   const landKind = landCover(data.areas)
@@ -688,6 +689,10 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     partPlants(lowPlants, x, z, .7)
     smallGrowth.add(x, z, .9)
   }
+  await rest()
+  // Most of what comes now is drawn only close to somebody on foot, so its programs are asked for last.
+  watching = false
+  const farAndWide = scene.children.length
   const showWoodFloor = woodFloorView(scene, camera, lying, season, small, assets)
   const sticks = fallenSticks(woods, floor, (x, z) => !lying.covers(x, z, .4) && !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
@@ -870,12 +875,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   campLogs(scene, floor, season)
   cairns(scene, floor, season, assets)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
-  // From here on, the glow of the lamps, the snow and the rooms are not part of the weather outside.
-  watching = false
+  // The mushrooms, the animals and so on stay hidden until then.
+  const { hidden: closeUp, others } = setAside(scene, farAndWide)
   // The map of the street light is large, so it does not wait for the first picture.
   renderer.initTexture(materials.finish(scene, dome, lamps, cats.materials))
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const showLightning = lightningView(scene, climate.lightning)
+  gather(others)
   await rest()
   cullCells(scene)
   const limitHaze = hazeCells(scene)
@@ -886,7 +892,6 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   })
   orderDrawing(renderer)
   drawAgain(renderer)
-  gather()
   await rest()
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H))
   drawNear(renderer, limitRidges.land)
@@ -1212,12 +1217,16 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     lake.refresh()
   }
   resize()
-  // Queue the rest of the shared programs before the first frame.
+  // Queue the rest of the shared programs before the first frame. A visit that begins above the
+  // town does not wait for those that only show up close.
+  const { programs } = renderer.info
+  let spare = new Set()
   if (parallel) {
     unasked = []
-    if (!small) compileShadows(renderer, scene, sun, ambient, shadowed)
-    askViews(renderer)
-    renderer.compile(scene, camera)
+    renderer.compile(others, camera, scene)
+    const count = programs.length
+    for (const thing of closeUp) renderer.compile(thing, camera, scene)
+    spare = new Set(programs.slice(count))
     gl.flush()
   }
   // The furniture of the rooms, the cats and the things for the pockets. Any of this would
@@ -1260,10 +1269,10 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       if (near && parallel) for (const object of surfaces) renderer.compile(only(object), camera, lit)
     }
     const streets = surfacesOf([scene], known)
-    await meanwhile(Promise.all([parallel && programsReady(renderer.info.programs), painting?.dry()]))
+    await meanwhile(Promise.all([parallel && programsReady(s.mode === 'walk' ? programs : programs.filter(program => !spare.has(program))), painting?.dry()]))
     // The painters go on with the sheets of the rooms.
     if (small) painting?.close()
-    else drawLater(renderer, scene, camera, () => nearestFirst(streets, camera.position), indoors).then(() => {
+    else programsReady(programs).then(() => drawLater(renderer, scene, camera, () => nearestFirst(streets, camera.position), indoors)).then(() => {
       painting?.close()
       // Hands and feet find the furniture from now on too.
       seen.refresh()

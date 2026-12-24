@@ -36,7 +36,7 @@ import { treeShape } from '../src/treeDetail.js'
 import { cellOf, forms, frameOf, sheetSize, treeViews, viewsOf } from '../src/treeViews.js'
 import { woodland } from '../src/undergrowth.js'
 import { paintLater } from '../src/latePaint.js'
-import { changePrograms, drawLater, drawPart, laterShape, nearestFirst, portions, prepareFacades, surfacesOf } from '../src/warmUp.js'
+import { changePrograms, drawLater, drawPart, laterShape, nearestFirst, portions, prepareFacades, setAside, surfacesOf } from '../src/warmUp.js'
 
 test('batched timber keeps tapered branches, bark seams and outward faces', () => {
   const scene = new T.Scene()
@@ -2324,6 +2324,34 @@ test('the town behind you and its rooms are sent in small portions after the fir
   assert.deepEqual(look(), before)
   assert.equal(target, null)
   assert.ok(renderer.shadowMap.needsUpdate && scene.matrixWorldAutoUpdate)
+})
+
+test('a visit from above does not wait for what only shows up close to a walker', () => {
+  const scene = new T.Scene(), shape = new T.BoxGeometry(), paint = new T.MeshBasicMaterial()
+  const mesh = (name, parent = scene, thing = new T.Mesh(shape, paint)) => (parent.add(thing), Object.assign(thing, { name }))
+  const copies = (name, count, parent) => Object.assign(mesh(name, parent, new T.InstancedMesh(shape, paint, 9)), { count })
+  const group = (name, visible = true) => Object.assign(new T.Group(), { name, visible })
+  // What was there before counts as part of the town, hidden or not.
+  mesh('wall')
+  mesh('party').visible = false
+  const from = scene.children.length, cats = group('cats', false), ants = group('ants'), swans = group('swans')
+  mesh('cat', cats)
+  copies('ant', 0, ants)
+  copies('swan', 0, swans)
+  copies('cygnet', 3, swans)
+  scene.add(cats, ants, swans)
+  copies('mushrooms', 0)
+  copies('birches', 4)
+  mesh('bench')
+  const { hidden, others } = setAside(scene, from), seen = []
+  others.traverse(o => seen.push(o.name))
+  assert.deepEqual([...hidden].map(o => o.name), ['cats', 'ants', 'mushrooms'])
+  assert.deepEqual(seen, ['wall', 'party', 'swans', 'swan', 'cygnet', 'birches', 'bench'])
+  // What joins the scene later belongs to the others, and the compiler looks for lights elsewhere.
+  mesh('rain')
+  others.traverse(o => seen.push(o.name))
+  others.traverseVisible(() => assert.fail())
+  assert.equal(seen.at(-1), 'rain')
 })
 
 test('street sheets are sent once before a turn without starting any deferred room painting', () => {
