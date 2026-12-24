@@ -722,6 +722,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Found well before they come into view, so that nobody sees the grass sink.
   let looked
   function lookAhead({ x, z }) {
+    forestPlants.ahead(x, z)
     const here = Math.floor(x / 8) + ' ' + Math.floor(z / 8)
     if (here !== looked) {
       mushrooms(x, z, 46)

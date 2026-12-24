@@ -545,7 +545,8 @@ const solidTrees = foliageGLSL => ({
           c=leaf*leaf;
           if(!berry){
             c*=mix(vec3(.82,.86,.72),vec3(1.06,1.22,.78),season.x);
-            c=mix(c,vec3(.58+.96*frost,.31+.48*frost,.116)*c.g,season.y);
+            // By autumn most of the leaves are crimson, and some bushes are still green.
+            c=mix(c,vec3(1.32,.42,.24)*c.g,season.y*smoothstep(.12,.62,frost)*.92);
           }
           c*=(.05+.62*st.y)*(.36+.46*frost+.22*abs(dot(lightNormal,sunRay))*(1.-overcast));
         }else if(st.z>3.5){
@@ -560,7 +561,8 @@ const solidTrees = foliageGLSL => ({
             // takes over, which makes them a little stronger.
             vec4 texel=texture2D(branches,sprayAt,bare>.5?1.4:.5);
           #else
-            vec4 texel=texture2D(branches,sprayAt);
+            // The gaps between the leaflets of a fern show from a little farther off.
+            vec4 texel=texture2D(branches,sprayAt,fern?-1.2:0.);
           #endif
           if(texel.a<(fern?.37:.285))discard;
           float tone=texel.g/max(.5,texel.a);
@@ -568,7 +570,7 @@ const solidTrees = foliageGLSL => ({
           float radial=(.39+.76*st.y)*(.79+.55*sun*(1.-overcast));
           c=tint*(.19+1.91*tone*tone)*radial*(.55+.86*level);
           if(fern){
-            vec3 fernTint=mix(vec3(.052,.142,.041),vec3(.152,.262,.056),frost);
+            vec3 fernTint=mix(vec3(.07,.148,.056),vec3(.165,.272,.092),frost);
             c=mix(fernTint,vec3(.43,.197,.041),season.y)*tone*radial*(.65+.81*st.y);
           }
           else if(texel.r>texel.g){
@@ -591,6 +593,12 @@ const solidTrees = foliageGLSL => ({
       }
   `,
 })
+
+// What comes up round a wild tree: how much there is, what part of it is fern and what part
+// grass. The rest are bilberries, in a mound round the foot of every other pine and of every
+// third spruce or leafy tree. The needles of a spruce wood stay bare for the most part. Ferns
+// like the damp ground of alders.
+const company = kind => kind < .5 ? [.85, .02, .4, .55] : kind < 3.6 ? [.5, .06, .12, .34] : kind > 6 && kind < 6.5 ? [.9, .5, .38, .34] : [.8, .06, .7, .34]
 
 // Reuse the terrain's spatial index. Only rebuild the list of potential
 // trees and generate undergrowth when crossing a cell boundary.
@@ -629,8 +637,8 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
     shape.instanceCount = data.length / buffer.stride
   }
 
-  // What comes up round one tree, in rows of nine: kind, place, size, three numbers for the colour, and how many
-  // of the next rows branch off this one. It stays the same, and a walker passes the same trees many times.
+  // What comes up round one tree, in rows of eight: kind, place, size and three numbers for the colour.
+  // It stays the same, and a walker passes the same trees many times.
   const grown = new Map()
   function shootsOf(i) {
     if (grown.has(i)) return grown.get(i)
@@ -641,38 +649,36 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
     const x = base.getX(i),
       z = base.getZ(i)
     const rows = [], count = uniforms.detailRadius.value < 20 ? 6 : 14
-    for (let j = 0; j < count * tone + 2; j++) {
+    const [much, ferns, grass, mounds] = company(species.getX(i)), mound = (7.3 * spin + .4) % 1 < mounds
+    for (let j = 0; j < much * (count * tone + 2); j++) {
       const a = spin * 6.28 + j * 2.4
-      const radius = 0.51 + j * 0.239
-      const u = x + Math.sin(a) * radius + hue - 0.5
+      const roll = (spin + j * 0.418) % 1, light = (spin + j * 0.67) % 1
+      const what = roll < ferns ? 4 : roll < ferns + grass ? 5 : 6
+      if (what === 6 && !mound) continue
+      // The bilberries stand in a mound round the foot of the tree, the others wherever there is room.
+      const radius = what === 6 ? .38 + .115 * j : 0.51 + j * 0.239 / much
+      const u = x + Math.sin(a) * radius + (what === 6 ? 0 : hue - 0.5)
       const v = z + Math.cos(a) * radius
       if (!clear(u, v)) continue
-      const size = 0.29 + 0.48 * ((hue + j * 0.39) % 1)
-      const glade = Math.sin(u * .59 + v * .38) + Math.cos(v * .73 - u * .42)
-      const fern = (spin + j * 0.418) % 1 > 0.61 + glade * .13
-      const light = (spin + j * 0.67) % 1
-      const first = rows.length
-      rows.push(fern ? 4 : 5, u, ground(u, v), v, fern ? size : size * 0.7, hue, tone, light, 0)
-      // Repeat a few small offshoots in drifts. Sample the slope under
-      // each individual crown and leave the low spots between stands open.
-      const shoots = glade > .95 ? 4 : glade > -.25 ? 2 : fern ? 1 : 0
-      for (let k = 0; k < shoots; k++) {
-        const angle = a + k * 2.4
-        const r = .25 + .18 * k + .23 * light
+      if (what !== 6) {
+        const size = 0.29 + 0.48 * ((hue + j * 0.39) % 1)
+        rows.push(what, u, ground(u, v), v, what === 4 ? size : size * .62, hue, tone, light)
+        continue
+      }
+      // Sample the slope under each shoot, highest in the middle of the mound.
+      for (let k = 0; k < 3; k++) {
+        const angle = a + k * 2.4, r = k * (.17 + .07 * light)
         const X = u + Math.cos(angle) * r, Z = v + Math.sin(angle) * r
         if (!clear(X, Z)) continue
         const turn = (light + k * .421) % 1
-        const bracken = fern && k === 0
-        const h = bracken ? size * .67 : .17 + .16 * turn + .068 * glade
-        rows.push(bracken ? 4 : 6, X, ground(X, Z), Z, h, light, tone, turn, 0)
-        rows[first + 8]++
+        rows.push(6, X, ground(X, Z), Z, .2 + .19 * turn - .006 * j, light, tone, turn)
       }
     }
     const kept = Float64Array.from(rows)
     grown.set(i, kept)
     return kept
   }
-  // Wild bracken grows in patches away from the planted town trees.
+  // Nothing wild comes up round the planted town trees.
   const bushy = i => i < forestCount && treeLimit.getX(i) > 0 && species.getZ(i) >= 0.12
 
   const stands = []
@@ -692,18 +698,14 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
       patch.roots.length = 0
       patch.changed = true
     }
-    const add = (rows, o) => group[rows[o]].roots.push(rows[o + 1], rows[o + 2], rows[o + 3], rows[o + 4], 8, rows[o + 5], rows[o + 6], rows[o + 7], 0)
     for (const i of stands) {
       if (!bushy(i)) continue
       if (Math.abs(band - base.getY(i)) > range + 9 || !inReach(base.getX(i), base.getZ(i), range + 6)) continue
       const rows = shootsOf(i)
-      for (let o = 0; o < rows.length;) {
-        const end = o + 9 * (1 + rows[o + 8])
-        if (inReach(rows[o + 1], rows[o + 3], range + 1.1)) {
-          add(rows, o)
-          for (let k = o + 9; k < end; k += 9) if (inReach(rows[k + 1], rows[k + 3], range)) add(rows, k)
-        }
-        o = end
+      for (let o = 0; o < rows.length; o += 8) {
+        const kind = rows[o]
+        if (inReach(rows[o + 1], rows[o + 3], kind === 6 ? range : range + 1.1))
+          group[kind].roots.push(rows[o + 1], rows[o + 2], rows[o + 3], rows[o + 4], 8, rows[o + 5], rows[o + 6], rows[o + 7], 0)
       }
     }
     // The soil samples this contact map later in the same frame.
