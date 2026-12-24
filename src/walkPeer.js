@@ -12,7 +12,10 @@ const iceServers = ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:34
 //
 // The guest chooses the road and the host answers on whichever road it last
 // heard them. `speed` shortens all waits for tests.
-export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } = {}) {
+//
+// A friend may take over while the host is away. `term` is how many times that
+// has happened as far as this host knows, and `who` is their number.
+export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, term = 0, who = 0, sure = false } = {}) {
   const host = id === pass.id
   const all = pass.id + ' all'
   const peer = new Emitter()
@@ -161,8 +164,19 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     link.travel(road)
   }
 
+  // Two pages can believe that they lead the same walk. Each says so when it
+  // comes to a server, and the one who took over last stays.
+  const claim = server => server.send(pass.id, { type: 'PLAY', c: 'lead', visit, term, who })
+  function rival(other, server) {
+    if (!host || other.visit === visit || ![other.term, other.who].every(Number.isInteger)) return
+    const [theirs, mine] = other.term !== term ? [other.term, term] : other.who !== who ? [who, other.who] : [String(other.visit), visit]
+    if (theirs > mine) peer.emit('rival')
+    else claim(server)
+  }
+
   function play(message, server) {
     const { c, k, l, m, src } = message
+    if (c === 'lead') return rival(message, server)
     const road = roadOf(server)
     if (Array.isArray(l) && Array.isArray(m)) {
       for (const part of l) {
@@ -363,6 +377,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
         },
         lost: noWay,
         found: opened,
+        sure, taken: () => peer.emit('taken'),
       })
     }
   }
@@ -402,7 +417,10 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
   const deafen = line.listen(id, {
     got,
     ready(server) {
-      if (host) prepare(server, all, { visit })
+      if (host) {
+        prepare(server, all, { visit })
+        claim(server)
+      }
       if (!mayBeDirect) opened()
     },
     lost: () => !mayBeDirect && line.list.every(s => s.down) && noWay(),

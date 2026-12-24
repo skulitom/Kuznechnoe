@@ -1,7 +1,7 @@
 // The host goes home, and the walk goes on: whole pages with their links and servers, on a small
 // internet of their own. tools/test_rejoin.mjs has the rules one by one.
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { describe } from 'node:test'
 import { internet, stopwatch, until, wait } from './coopNetwork.mjs'
 import { writeAngel } from '../src/angelPlan.js'
 import { angelPlay } from '../src/angels.js'
@@ -16,8 +16,8 @@ import { position, walkParty } from '../src/walkParty.js'
 import { walkPeer } from '../src/walkPeer.js'
 
 const player = { surface: () => 10, snowGround: () => 10, climbing: false, onRoof: false }
-// What of src/together.js matters here.
-function page(net, name, x) {
+// What of src/together.js matters here. `calm` is how long this page waits for a lost host.
+function page(net, name, x, calm) {
   const { Peer, Socket } = net.on(name)
   const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0, season: 3, weather: 'clear', fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
   const me = { s, x, seen: new Map(), states: [], doors: sharedDoors(s) }, guest = () => !!me.party && !me.party.schedulesBlasts
@@ -27,7 +27,7 @@ function page(net, name, x) {
   me.heavy = heavyPlay({ s, player, guest })
   me.angels = angelPlay({ s, player, guest, send: text => me.party.tellAngel(text), ask: text => me.party.askAngel(text) })
   me.party = walkParty({
-    makePeer: (id, pass) => walkPeer(Peer, id, pass, { Socket }), clock: () => performance.now(), sample: () => position(s, player),
+    calm, makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }), clock: () => performance.now(), sample: () => position(s, player),
     receive: (p, first, slot) => me.seen.set(slot, p), removed: slot => me.seen.delete(slot),
     changed(state, code) {
       me.states.push(state)
@@ -133,4 +133,91 @@ test('nobody takes over while the host only refreshes the page', async () => {
     for (const p of [one, two, again]) p?.party.leave()
     net.close()
   }
+})
+
+// Both the one who leads by now and everybody else agree on who that is.
+const leaders = pages => pages.filter(p => p.party.session?.host)
+const together = pages => leaders(pages).length === 1 && new Set(pages.map(p => p.party.lead)).size === 1 && pages.every(p => p.seen.size === pages.length - 1 && p.states.at(-1) === 'connected')
+async function walk(net, strict, calms) {
+  const all = calms.map((calm, i) => page(net, ['one', 'two', 'three', 'four'][i], 10 * i, calm)), [one] = all
+  if (strict) for (let i = 0; i < all.length; i++) net.strict.add(['one', 'two', 'three', 'four'][i])
+  one.party.start()
+  await until(() => one.code)
+  for (const p of all.slice(1)) {
+    p.party.start(one.code)
+    await until(() => p.seen.size, 9000)
+  }
+  await until(() => together(all), 9000)
+  return all
+}
+
+// They mostly wait, so they do it at the same time.
+describe('when the host is just gone', { concurrency: true }, () => {
+  for (const [how, strict] of [['over direct links', false], ['through a server', true]]) test(`a friend leads on when the host has only closed the tab, ${how}`, async () => {
+    const net = internet(), pages = await walk(net, strict, Array(3).fill(2000)), [one, two, three] = pages
+    let again
+    try {
+      one.party.toss({ k: 'sticks', x: 2, y: 10, z: 1, a: 0, s: 7 })
+      const fire = writeFire(Object.assign(makeFire(140, 3, 10, 4), { wood: 5, lit: true, heat: 1 }))
+      one.fires.rekindle([fire])
+      one.party.tellFire(fire)
+      await until(() => [two, three].every(p => p.town().things.length && p.town().fires.length))
+      const { session } = one.party, town = two.town()
+      one.party.pause()
+      await until(() => together([two, three]), 12000)
+      assert.equal(two.town().things.length, 1)
+      await until(() => three.town().things.length)
+      assert.deepEqual([two, three].map(p => [p.party.slot, p.party.session.host]), [[1, true], [2, false]])
+      assert.deepEqual([two.news, three.news], [[1, 0, true], [1, 0, false]])
+      for (const p of [two, three]) assert.deepEqual(p.town(), town)
+      // The computer of the first one was only slow.
+      again = page(net, 'one', 3, 2000)
+      again.party.start(session.code, session)
+      await until(() => together([again, two, three]), 12000)
+      assert.deepEqual([again, two, three].map(p => [p.party.slot, p.party.session.host]), [[0, false], [1, true], [2, false]])
+      assert.deepEqual(again.news, [1, 0, false])
+      await until(() => again.town().things.length)
+      assert.deepEqual(again.town().things, town.things)
+    } finally {
+      for (const p of [...pages, again]) p?.party.leave()
+      net.close()
+    }
+  })
+
+  for (const [how, strict] of [['over direct links', false], ['through a server', true]]) test(`a host who was cut off for a while joins the walk that a friend leads by now, ${how}`, async () => {
+    const net = internet(), pages = await walk(net, strict, Array(3).fill(2000)), [one, two, three] = pages
+    const before = pages.map(p => p.states.length)
+    try {
+      net.offline.add('one')
+      await until(() => together([two, three]), 20000)
+      assert.equal(two.party.session.host, true)
+      assert.equal(one.party.session.host, true, 'they cannot know yet')
+      net.offline.delete('one')
+      net.flow()
+      await until(() => together(pages), 25000)
+      assert.deepEqual(pages.map(p => [p.party.slot, p.party.session.host]), [[0, false], [1, true], [2, false]])
+      assert.deepEqual(one.news, [1, 0, false])
+      for (const [i, p] of pages.entries()) for (const word of ['idle', 'ended', 'offline', 'lost', 'expired']) assert.ok(!p.states.slice(before[i]).includes(word), 'nobody left the walk')
+    } finally {
+      pages.forEach(p => p.party.leave())
+      net.close()
+    }
+  })
+
+  test('two friends who take over at the same moment agree on one', async () => {
+    // The last one has less patience, so that both begin together.
+    const net = internet(), pages = await walk(net, true, [2000, 2000, 1650]), [one, two, three] = pages
+    // Only the servers are left, which let two pages lead the same walk.
+    net.peerjs = false
+    try {
+      one.party.pause()
+      await until(() => together([two, three]), 20000)
+      await wait(1500)
+      assert.ok(together([two, three]))
+      assert.deepEqual([two, three].map(p => p.party.slot), [1, 2])
+    } finally {
+      pages.forEach(p => p.party.leave())
+      net.close()
+    }
+  })
 })

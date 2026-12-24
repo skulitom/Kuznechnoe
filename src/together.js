@@ -254,7 +254,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     // PeerJS probes WebRTC on import. Keep that work out of solo walks.
     loadPeer: async () => {
       const [{ Peer }, { walkPeer }] = await networking()
-      return (id, pass) => walkPeer(Peer, id, pass, { page })
+      return (id, pass, lead) => walkPeer(Peer, id, pass, { page, ...lead })
     },
     onWays(now) {
       const before = ways
@@ -276,10 +276,12 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       tellWait()
       invalidate()
     },
-    // The host leaves, and somebody else leads and looks after the town from now on.
-    onHeir(next, left, mine) {
+    // The host leaves, and somebody else leads and looks after the town from now on. `late` if
+    // that happened while I was away. Then it may have been my own lead.
+    onHeir(next, left, mine, late) {
       if (mine) for (const kept of [fires(), angels(), ropes(), summits()]) kept.adopt()
-      successor = playerName(left) + tr(' уходит. ', ' left. ') + (mine ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
+      successor = (left === party.slot ? '' : playerName(left) + tr(' уходит. ', ' left. ')) + (mine ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
+      if (late) tell(successor, 6000)
     },
     // Frames are what friends walk in. A pose is as old as the last one.
     clock: () => document.timeline?.currentTime ?? performance.now(),

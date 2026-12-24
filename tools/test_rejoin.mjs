@@ -13,7 +13,9 @@ function network() {
   const peers = new Map()
   return {
     peers, calls: 0,
-    join(id) {
+    // Walkers whose own network is gone.
+    out: new Set(),
+    join(id, who) {
       const peer = new EventEmitter()
       const links = []
       peer.destroy = () => {
@@ -51,6 +53,7 @@ function network() {
       peer.links = links
       queueMicrotask(() => {
         if (peer.destroyed) return
+        if (this.out.has(who)) return void (peer.disconnected = true)
         if (peers.has(id)) {
           peer.emit('error', Object.assign(new Error('taken'), { type: 'unavailable-id' }))
           return peer.destroy()
@@ -68,7 +71,7 @@ function walker(net, x, hooks) {
   const w = { states: [], spawns: 0, seen: new Map(), x }
   w.party = walkParty({
     ...hooks,
-    makePeer: id => w.peer = net.join(id),
+    makePeer: id => w.peer = net.join(id, w),
     sample: () => at(w.x),
     receive: (p, first, slot) => {
       if (first) w.spawns++
@@ -415,6 +418,73 @@ for (const [road, leads] of [['direct', true], ['server', false]]) test(`nobody 
   await wait(5)
   assert.deepEqual([one, two].map(w => w.states.at(-1)), leads ? ['connected', 'connected'] : ['ended', 'ended'])
   if (leads) assert.deepEqual([one, two].map(w => [w.party.slot, w.party.lead, w.party.leads]), [[1, 1, true], [2, 1, false]])
+})
+
+// Most people never press Leave.
+test('when the host just closes the tab, the friend with the lowest number leads on after a while', async t => {
+  const news = [], { net, wait, host, all } = await group(t, 3, i => ({ ...today(), onHeir: (...who) => news.push([i, ...who]) }))
+  const [, one, two, three] = all, before = all.map(w => w.states.length)
+  host.party.toss({ k: 'sticks', x: 1, y: 10, z: 0, a: 0, s: 7 })
+  await wait(.4)
+  const { session } = host.party
+  host.party.pause()
+  await wait(20)
+  assert.deepEqual([one, two, three].map(w => w.party.session.host), [false, false, false], 'a refresh takes that long')
+  await wait(18)
+  assert.deepEqual(news.sort(), [[1, 1, 0, true], [2, 1, 0, false, true], [3, 1, 0, false, true]])
+  assert.deepEqual([one, two, three].map(w => [w.party.slot, w.party.lead, w.party.session.host]), [[1, 1, true], [2, 1, false], [3, 1, false]])
+  assert.deepEqual([one, two, three].map(sees), [[[2, 20], [3, 30]], [[1, 10], [3, 30]], [[1, 10], [2, 20]]])
+  assert.deepEqual([one, two, three].map((w, i) => w.states.slice(before[i + 1])), [['returning', 'returning', 'waiting', 'connected'], ['returning', 'connected'], ['returning', 'connected']])
+  assert.deepEqual([one, two, three].map(w => [w.spawns, [...w.party.drops.values()].map(i => i.k)]), Array(3).fill([1, ['sticks']]))
+  // The first one only had a slow computer. They walk on as one of the group, where they were.
+  const again = walker(net, 5, { ...today(), onHeir: (...who) => news.push([0, ...who]) })
+  t.after(() => again.party.leave())
+  again.party.start(session.code, session)
+  await wait(4)
+  assert.deepEqual([again.party.slot, again.party.lead, again.party.session.host, again.spawns], [0, 1, false, 0])
+  assert.deepEqual(news.at(-1), [0, 1, 0, false, true])
+  assert.deepEqual([again, one, two, three].map(sees), [[[1, 10], [2, 20], [3, 30]], [[0, 5], [2, 20], [3, 30]], [[0, 5], [1, 10], [3, 30]], [[0, 5], [1, 10], [2, 20]]])
+  // And if that friend closes the tab as well, it goes back to them.
+  one.party.pause()
+  await wait(40)
+  assert.deepEqual([again, two, three].map(w => [w.party.slot, w.party.lead, w.party.session.host]), [[0, 0, true], [2, 0, false], [3, 0, false]])
+  assert.deepEqual(again.party.session.term, 2)
+})
+
+test('the next friend leads if the first one is gone too, or cannot reach anybody', async t => {
+  const { net, wait, host, all: [, one, two, three] } = await group(t, 3, today)
+  one.party.pause()
+  host.party.pause()
+  // This one has no network, and must not think that everybody else has gone.
+  net.out.add(two)
+  await wait(50)
+  assert.deepEqual([two, three].map(w => w.party.session.host), [false, true])
+  assert.deepEqual([two, three].map(w => w.states.at(-1)), ['returning', 'waiting'])
+  net.out.delete(two)
+  await wait(30)
+  assert.deepEqual([two, three].map(w => [w.party.slot, w.party.lead, w.states.at(-1)]), [[2, 3, 'connected'], [3, 3, 'connected']])
+  assert.deepEqual([two, three].map(sees), [[[3, 30]], [[2, 20]]])
+})
+
+test('while a server still holds the place of the old page, nobody leads, and then exactly one does', async t => {
+  const { net, wait, host, all: [, one, two] } = await group(t, 2, today)
+  const { session } = host.party, [place] = net.peers.keys()
+  host.party.pause()
+  // PeerJS's server has not noticed yet that the page is gone. It answers nobody.
+  net.peers.set(place, { destroyed: true, links: [] })
+  await wait(1)
+  const again = walker(net, 5, today()), here = [again, one, two]
+  t.after(() => again.party.leave())
+  again.party.start(session.code, session)
+  await wait(45)
+  assert.deepEqual(here.map(w => w.states.at(-1)), ['returning', 'returning', 'returning'])
+  assert.deepEqual(here.map(w => w.party.slot), [0, 1, 2])
+  net.peers.delete(place)
+  await wait(20)
+  assert.equal(here.filter(w => w.party.session.host).length, 1)
+  assert.equal(new Set(here.map(w => w.party.lead)).size, 1)
+  assert.deepEqual(here.map(w => w.party.slot), [0, 1, 2])
+  assert.deepEqual(here.map(sees), [[[1, 10], [2, 20]], [[0, 5], [2, 20]], [[0, 5], [1, 10]]])
 })
 
 test('whoever leads now hears only once that the host has left', async t => {

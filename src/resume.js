@@ -1,4 +1,4 @@
-import { invitation, readConditionsMessage, readFaces, readPosition } from './walkParty.js'
+import { invitation, readConditionsMessage, readFaces, readPosition, readTerm } from './walkParty.js'
 
 // A refresh, or a phone that dropped the tab to save memory, puts you back
 // where you were walking, together with whoever you were walking with. A new
@@ -46,7 +46,7 @@ export function lastGroup(browser = window, back = returned(browser)) {
   const group = read(groupKey, browser)
   keepGroup(null, browser)
   if (!back || !group) return null
-  const { code, host, slot, me, faces, at, sky } = group
+  const { code, host, slot, me, faces, term, at, sky } = group
   if (typeof code !== 'string' || !invitation(code) || typeof host !== 'boolean' || !Number.isInteger(slot) || !/^[a-f0-9]{32}$/.test(me)) return null
-  return { code, host, slot, me, ...(readFaces(faces) && { faces }), at: readPosition(JSON.stringify(at)), sky: readConditionsMessage(JSON.stringify(sky) ?? '', true) }
+  return { code, host, slot, me, ...(readFaces(faces) && { faces }), ...(readTerm(term) && { term }), at: readPosition(JSON.stringify(at)), sky: readConditionsMessage(JSON.stringify(sky) ?? '', true) }
 }
