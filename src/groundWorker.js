@@ -26,6 +26,6 @@ onmessage = ({ data: [data, heights] }) => {
   postMessage(['growth', growth], buffersIn(growth))
   const stones = outcropStones(data.outcrops, H, roads, waterline(data.lakes, streams))
   postMessage(['stones', stones], [stones.buffer])
-  const tiles = groundTiles(heights, streams, data.infill)
+  const tiles = groundTiles(heights, streams, data.infill, true)
   postMessage(['tiles', tiles], buffersOf(tiles))
 }

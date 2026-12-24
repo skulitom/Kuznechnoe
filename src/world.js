@@ -93,6 +93,7 @@ import { graniteField } from './granite.js'
 import { outcropStones } from './outcropStones.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
+import { drawStretches } from './stretches.js'
 import { breathe, frameBudget, inSlices } from './frameBudget.js'
 import { keepOnCard } from './onCard.js'
 import { quickSheets } from './sheetUpload.js'
@@ -897,6 +898,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H))
   drawNear(renderer, limitRidges.land)
+  drawStretches(renderer, scene, limitRidges.land)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const gatherMist = mistOver(climate, async () => {
     const land = inSlices(layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) }))

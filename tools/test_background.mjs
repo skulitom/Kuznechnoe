@@ -20,6 +20,7 @@ import { buffersOf, groundTiles } from '../src/groundTiles.js'
 import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
 import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
+import { gridFaces, roomsAlong } from '../src/stretches.js'
 import { channels } from '../src/streams.js'
 import { drawn } from '../src/warmUp.js'
 import { outcropStones } from '../src/outcropStones.js'
@@ -195,7 +196,7 @@ const terrain = read('geo/height.bin')
 const town = JSON.parse(read('geo/town.json'))
 const heights = new Int16Array(terrain.buffer.slice(terrain.byteOffset, terrain.byteOffset + terrain.byteLength))
 const plan = channels(town, sampler(heights), roadIndex(town.roads))
-const shaped = groundTiles(heights, plan, town.infill)
+const shaped = groundTiles(heights, plan, town.infill, true)
 
 test('the ground is whole: tiles meet at their edges and every list of faces stays inside its tile', () => {
   assert.equal(shaped.length, 14 * 14)
@@ -211,6 +212,15 @@ test('the ground is whole: tiles meet at their edges and every list of faces sta
   }
   assert.ok(shaped.some(tile => tile.index) && shaped.some(tile => !tile.index))
   assert.equal(shaped.filter(tile => tile.fill).length, 6)
+})
+
+test('the worker also tells how much room each stretch of the ground takes up', () => {
+  const plain = new Uint16Array(gridFaces((Math.sqrt(heights.length) - 1) / 14))
+  for (const { position, index, rooms, box } of shaped) {
+    assert.deepEqual(rooms, roomsAlong(index ?? plain, new T.BufferAttribute(position, 3)))
+    if (!index) assert.deepEqual([...rooms.slice(-6)], box)
+  }
+  assert.ok(groundTiles(heights.slice(0, 29 * 29), { carve: () => null }, town.infill).every(tile => !tile.rooms), 'the page has no time for it now')
 })
 
 test('tiles go over without a copy, each piece of memory once', () => {
