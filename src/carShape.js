@@ -80,11 +80,11 @@ export function drawParts(g) {
 }
 
 // What a face is made of: a colour, whether the paint goes into it, and a place on the
-// sheet. From 2 on, u stands for glass, for paint and for dull parts instead.
+// sheet. From 2 on, u stands for glass, for paint, for dull parts and for those out of the snow.
 export const dull = 6
-const matt = hex => ({ ...new Color(hex), u: dull })
+const matt = (hex, u = dull) => ({ ...new Color(hex), u })
 const paint = { r: 1, g: 1, b: 1, dye: 1, u: 4 }, bumper = { ...paint, dye: 2 }, white = { r: 1, g: 1, b: 1, u: 0 }
-const rubber = matt(0x1f2022), black = matt(0x0b0b0c), seam = matt(0x141516), chrome = matt(0x9a9fa3), pane = { ...matt(0x1a1e21), u: 2 }
+const rubber = matt(0x1f2022, 7), black = matt(0x0b0b0c, 7), seam = matt(0x141516), chrome = matt(0x9a9fa3), pane = { ...matt(0x1a1e21), u: 2 }
 export const trim = matt(0x2b2d30)
 const patch = (i, s, t) => [(i % 4 + .03 + .94 * s) / 4, 1 - (Math.floor(i / 4) + .97 - .94 * t) / 4]
 const { abs, cos, sin, max, min, hypot, PI } = Math
@@ -152,7 +152,7 @@ class Part {
 
 // Everything but the wheels. `far` leaves out what is narrower than a pixel from 100 m.
 export function shell(body, far) {
-  const part = new Part(), { nose, wide, wheel, r, roof, rows, rims, insets, cowl, brow, crown, deck, line, panes, grille, square, strip, clad, tall } = body
+  const part = new Part(), { nose, wide, wheel, r, roof, rows, rims, insets, cowl, brow, crown, deck, panes, grille, square, strip, clad, tall } = body
   const arch = r + .05, cap = .42, low = rows[0][1]
   const levels = far ? [0, 2, 4, 5, 7] : [...rows.keys()], fronts = far ? [0, .6, .985] : [0, .3, .6, .8, .92, .985], sill = levels.indexOf(4)
   // Narrower towards both ends in plan, and round at the corners.
@@ -236,7 +236,8 @@ export function shell(body, far) {
   part.put([[.12 - nose, low, -.5], [nose - .12, low, -.5], [nose - .12, low, .5], [.12 - nose, low, .5]], black)
   part.add([[arch - wheel, low, .5], [wheel - arch, low, .5], [wheel - arch, low, wide - .07], [arch - wheel, low, wide - .07]], black)
 
-  // The windows stand on that ledge and carry the roof. Each post has a foot and a head.
+  // The windows stand on that ledge and carry the roof. Each post has a foot, a head and
+  // the skin of the panel behind it.
   const base = wide - belt, posts = [], rear = tall ? .86 : .93
   const stand = (u, w, U, W, skin) => posts.push({ foot: [u, lid(body, u, w) - .012, w], head: [U, roofAt(body, U, W) - .012, W], skin })
   const screen = (e, f, from, to, wrap, side) => stand(from - e * wrap * curve(f, 3), f * base * bend(from), to - e * .4 * wrap * curve(f, 3), f * roof * .97, side ? paint : pane)

@@ -137,8 +137,8 @@ function coachwork(season, assets, surface) {
       if(winterPaint.z>.01){
         float frost=texture2D(grit,body.xz*1.7+vec2(.33,.25)*body.y).g;
         float flakes=texture2D(grit,body.zy*2.63).r;
-        float film=smoothstep(.88,1.02,incline+.46*(frost-.202));
-        float dust=smoothstep(.356,.62,frost+.43*flakes);
+        float film=vMapUv.x>6.5?0.:smoothstep(.88,1.02,incline+.46*(frost-.202));
+        float dust=smoothstep(.356,.62,frost+.43*flakes)*smoothstep(.1,.6,incline);
         float edge=glazed?smoothstep(.8,.976,vMapUv.y)*.445+(1.-smoothstep(.049,.14,vMapUv.y))*.852:0.;
         float low=vMapUv.x>3.5?1.-smoothstep(.25,.62,vMapUv.y+.2*(flakes-.3)):0.;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.35,.33)*(.73+frost),low*.5*winterPaint.z);

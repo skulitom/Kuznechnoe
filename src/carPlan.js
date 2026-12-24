@@ -6,6 +6,8 @@ import { courtFloor } from './shopPlan.js'
 // and the tail. `cowl`, `brow`, `crown` and `deck` are the ends of the two screens.
 // `rows` are the heights of the lines around the body at the nose, over both wheels
 // and at the tail: underside, skirt, bumper, its top, lamps, their top, shoulder, deck.
+// `panes` are the ends of the side windows, below and above, `lamp` a picture on the
+// sheet in carShape.js, and `clad` stands for plastic sills and arches.
 const bodies = {
   car: {
     nose: 2.2, wide: 0.868, wheel: 1.324, r: 0.309, roof: 0.6,
