@@ -827,7 +827,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (data.startsWith('throw ')) {
           const origin = link.ready && readPosition(data.slice(6))
           const { speed } = origin ? JSON.parse(data.slice(6)) : {}
-          if (speed > 0 && speed <= 24) origin.speed = speed
+          if (speed > 0 && speed <= 30) origin.speed = speed
           if (origin && Date.now() >= (link.throws?.get(source) ?? 0)) {
             link.throws ??= new Map()
             link.throws.set(source, Date.now() + 140)

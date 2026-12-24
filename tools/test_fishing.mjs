@@ -16,9 +16,9 @@ import { poseActions, position, readPosition } from '../src/walkParty.js'
 const lake = (x, z) => z < -1 ? { level: -.3, depth: Math.min(1, (-1 - z) / 4.5) } : null
 const pond = (x, z) => Math.hypot(x, z + 6) < 5 ? { level: -.3, depth: Math.min(1, (5 - Math.hypot(x, z + 6)) / 3) } : null
 
-function angler({ state = {}, waterAt = lake, wallAt = () => false, friends = [], seed = 1, room = true, turned } = {}) {
+function angler({ state = {}, waterAt = lake, surface = (x, z) => waterAt(x, z)?.level ?? 0, wallAt = () => false, friends = [], seed = 1, room = true, turned } = {}) {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', food: rodId, foodLeft: 1, fling: Infinity, ...state }
-  const bag = new Map(), heard = [], splashes = [], player = { surface: () => 0, climbing: false, waterAt, wallAt }, random = dice(seed)
+  const bag = new Map(), heard = [], splashes = [], player = { surface, climbing: false, waterAt, wallAt }, random = dice(seed)
   for (let i = 0; i < 8; i++) random()
   const play = fishPlay({
     s, player, random, turned, friends: () => friends, sound: kind => heard.push(kind), splash: e => splashes.push(e),
@@ -88,6 +88,16 @@ test('a cast lands on deep enough water, further the longer the button is held',
   const stopped = castAt(me, 1, { waterAt: lake, wallAt: (x, y, z) => z < -5 })
   assert.ok(stopped.far <= 5)
   assert.ok(openWater(lake, 0, -40) && !openWater(pond, 0, -6))
+})
+
+test('a float lands beside a footbridge and never under it', () => {
+  const bridge = (x, z) => z < -5 && z > -10, t = angler({ surface: (x, z) => bridge(x, z) ? .5 : lake(x, z)?.level ?? 0 })
+  for (const held of [0, .2, .4, .6, .9, 1.3]) {
+    t.cast(held)
+    assert.ok(!bridge(t.play.line.x, t.play.line.z), `${held}: ${t.play.line.z}`)
+    t.play.press()
+    t.until('ready')
+  }
 })
 
 test('from the cast to the fish in the hand, kept or let go', () => {

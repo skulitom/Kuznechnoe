@@ -13,11 +13,11 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
   const bubbles = [], drops = [], hits = [], users = new Map(), fresh = { bubbles: [], drops: [] }, at = {}
   let now = 0, blown = 0, squirted = 0, soaked = 0
   const wide = n => (random() * 2 - 1) * n
-  // The water, the ground, a wall or a counter.
+  // The water, the ground, a wall, a counter or what is overhead.
   function blocked(x, y, z) {
     const lake = player.waterAt?.(x, z), floor = player.surface(x, z)
-    if (lake && y < lake.level && lake.level > floor) return 'water'
-    return y < floor ? 'ground' : player.wallAt(x, y, z) ? 'wall' : null
+    if (lake && y < lake.level && lake.level >= floor) return 'water'
+    return y < floor ? 'ground' : player.snowBlocked(x, y, z) ? 'wall' : null
   }
   const add = (list, most, one) => {
     list.push(one)
