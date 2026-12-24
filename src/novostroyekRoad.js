@@ -7,7 +7,7 @@ import {
 import { onCentreBay } from './centrePlan.js'
 import { onEastSite } from './novostroyekPlan.js'
 import { paving } from './paving.js'
-import { roadFurniture, zebraBars } from './roadFurniture.js'
+import { roadFurniture, tapers, zebraBars } from './roadFurniture.js'
 
 const { abs, ceil, floor } = Math
 // Pale sand is told from paint and brown gravel by a tone with more green than red.
@@ -46,6 +46,7 @@ export function novostroyekRoad(line, name, w, { strip, northRoad, roads, H }) {
   strip(roads, all, w + 1.7, .052, shoulderTone)
   for (const [from, to, near, far] of shoulders)
     strip(roads, stretch(from, to), abs(far - near), .05, shoulderTone, 5, (near + far) / 2)
+  tapers(roads, shoulders, (w + 1.7) / 2, shoulderTone, { spot: road.spot, H })
   strip(northRoad, all, coatWidth, .088, freshTar, 7.2)
   for (const [from, to, off, wide] of solidLines) strip(roads, stretch(from, to), wide, .12, linePaint, 6, off)
   const white = new Color(linePaint), sand = new Color(shoulderTone), tar = new Color(freshTar)

@@ -20,8 +20,8 @@ export const schoolCars = [
   [1135.4, 38.24, -1.2, 0x515960, 'suv'],
   [1138.11, 39.3, 1.947, 0xaeb6b7, 'car'],
   [1147.48, 42.98, -1.19, 0x726663, 'car'],
-  [1158.49, 43.05, -1.21, 0x8d4436, 'car'],
-  [1161.18, 41.28, 1.99, 0x44424b, '4x4'],
+  [1150.9, 44.2, 1.99, 0x44424b, '4x4'],
+  [1153.8, 45.4, -1.21, 0x8d4436, 'car'],
   [1170.4, 51.52, -1.21, 0xaba49c, 'car'],
 ]
 export const schoolTrees = [
@@ -154,15 +154,11 @@ export function schoolLane({
     0.094,
     0x9c9993,
   )
-  // The signposted corner has a raised kerb against the grass.
-  for (const [x, z, a, n] of [
-    [969.17, -225.66, -1.214, 33],
-  ]) {
-    const { local } = frame(x, 0, z, a)
-    for (let i = 0; i < n; i++) {
-      const p = local(i + 0.5, 0, 0)
-      frame(p.x, H(p.x, p.z), p.z, a).box(0, 0.036, 0, 0.988, 0.23, 0.14, i % 6 === 1 ? 0x9e998e : 0xaca79e)
-    }
+  // The signposted corner has a raised kerb against the grass, up to the wall of the bathhouse.
+  const corner = frame(967.2, 0, -231.2, -1.273)
+  for (let i = 0; i < 9; i++) {
+    const p = corner.local(i + 0.5, 0, 0)
+    frame(p.x, H(p.x, p.z), p.z, -1.273).box(0, 0.036, 0, 0.988, 0.23, 0.14, i % 6 === 1 ? 0x9e998e : 0xaca79e)
   }
   // Fill low growth right up to the wall and leave door walks clear.
   for (const [x, z, dx, dz, n] of [
@@ -298,7 +294,8 @@ export function schoolLane({
     0.081,
     0x98887c,
   )
-  for (let j = 2; j < 33; j++)
+  // The kerbs stop at the gravel bay and at the mouth of the side lane.
+  for (let j = 2; j < 24; j++)
     for (const s of [-1, 1]) {
       if (s < 0 && j > 11) continue
       const [x, z] = onBath(-j - 0.5, s * (4.38 - (j - 2) * 0.018))
@@ -326,21 +323,10 @@ export function schoolLane({
   pad(
     asphalt,
     [
-      [978, -224.45],
-      [975.35, -217.67],
-      [985.23, -213.48],
-      [988.11, -220.96],
-    ],
-    0.12,
-    0x858384,
-  )
-  pad(
-    asphalt,
-    [
       [965.8, -213.12],
       [967.92, -208.71],
-      [982.42, -217.12],
-      [980.13, -221.71],
+      [981.29, -216.46],
+      [976, -219.25],
     ],
     0.098,
     0x898682,

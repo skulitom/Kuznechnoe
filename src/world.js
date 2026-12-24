@@ -68,7 +68,7 @@ import { cornerPlot, gradeTsentralnaya, onCorner } from './tsentralnayaPlan.js'
 import { gradeVolcano } from './volcanoPlan.js'
 import { gradePineRoad, onPineRoad } from './pineRoadPlan.js'
 import { bankBlocks, onSouthRoad } from './southRoadPlan.js'
-import { townBlocks } from './novostroyekRoadPlan.js'
+import { forkMouth, townBlocks } from './novostroyekRoadPlan.js'
 import { cornerBlocks } from './stationRoadsPlan.js'
 import { bogForest, tussocks } from './bogForest.js'
 import { onBendPaving } from './railBendPlan.js'
@@ -347,7 +347,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Let the worker begin at once, because the page needs the first rocks soon.
   const ground = groundCrew(data, paved, raw, () => streams, digger && (() => digger))
   // The paving at the staircases came later. What is sown before it keeps its place and gets trimmed.
-  const doorways = pavedYards(data), trodden = roadIndex([...paved, ...doorways])
+  const doorways = [...pavedYards(data), forkMouth], trodden = roadIndex([...paved, ...doorways])
   const streams = channels(data, H, roads)
   await breathe()
   const tracks = trackTexture(painting)

@@ -748,7 +748,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         [
           [1488, -94.7],
           [1490.46, -95.93],
-          [1493.41, -100.51],
+          [1494.63, -102.4],
         ],
         3.46,
         0.065,
@@ -763,13 +763,13 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       continue
     }
     if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
-    if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway })) continue
-    if (molodyozhnayaRoad(line, name, w, { strip, asphalt, roads, footway, H })) continue
+    if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway, H })) continue
+    if (molodyozhnayaRoad(line, name, w, { strip, asphalt, gravel, roads, footway, H })) continue
     if (zelyonayaRoad(line, name, w, { strip, gravel, footway, boulder })) continue
     if (zaozyornayaRoad(line, name, w, { strip, gravel, footway, asphalt, boulder })) continue
     if (ladozhskayaRoad(line, name, w, { strip, asphalt, gravel })) continue
     if (shkolnayaRoad(line, w, { strip, asphalt, gravel, roads }) || almazRoad(line, { strip, gravel }) || gardenRoad(line, { strip, gravel }) || middleRoad(line, { strip, northRoad, gravel })) continue
-    if (schoolDrive(line, w, { strip, asphalt, roads })) continue
+    if (schoolDrive(line, w, { strip, asphalt, roads, H })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
     // Avoid a second road, shoulder and footway crossing the same pad.
@@ -1170,7 +1170,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const petals = new Batch()
   const school = data.buildings.some(([id]) => id === schoolId)
   stadium({
-    scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface,
+    scene, H, frame, rod, solid, assets, season, strip, footway, apron, gravel, plants, Batch, surface,
     fences: school && (net => {
       schoolGate({ H, V, frame, rod, solid, apron, plants, petals, roadLookup, net })
       molodyozhnayaFences({ H, V, rod, net })
@@ -1410,7 +1410,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   dutyPost({ H, frame, rod, solid, tops, plants, petals, garageBatches, Batch, surface, scene, roadLookup })
   if (data.buildings.some(([id]) => id === bendHouseId))
     railBend({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, asphalt, Batch, scene, surface, assets, season, overcast })
-  stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, roads, plants, garageBatches })
+  stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, plants, garageBatches, scene, season, overcast })
   instances(new T.BoxGeometry(), boxes.splice(gardenBoxes))
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(gardenRods))
   await breathe()

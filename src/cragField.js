@@ -69,6 +69,17 @@ export function cragField(plan, blocks = cragBlocks(plan)) {
             planes.push(x, z, at[a + 1], at[b + 1] - at[a + 1], at[d + 1] - at[a + 1], dz / det, -dx / det, -bz / det, bx / det)
           }
         }
+        // The turf from one column to the next as it is drawn. Where the face bends the columns
+        // leave a wedge between them that nobody may fall through.
+        const { rings } = plan.strip(c)
+        for (let n = 1; n < rings.length; n++) for (let k = 0; k < 5; k++) {
+          const p = rings[n - 1][k], q = rings[n][k], r = rings[n - 1][k + 1], s = rings[n][k + 1]
+          for (const [[x, y, z], e, f] of [[p, q, r], [r, q, s]]) {
+            const bx = e[0] - x, bz = e[2] - z, dx = f[0] - x, dz = f[2] - z, det = bx * dz - bz * dx
+            if (det > -1e-7 || x + min(0, bx, dx) > i + 1 || x + max(0, bx, dx) < i || z + min(0, bz, dz) > j + 1 || z + max(0, bz, dz) < j) continue
+            planes.push(x, z, y, e[1] - y, f[1] - y, dz / det, -dx / det, -bz / det, bx / det)
+          }
+        }
       })
     }
     return planes.length ? Float64Array.from(planes) : null

@@ -49,6 +49,63 @@ test('a stack holds whoever gets up on it and stays a wall for everybody on the 
   assert.deepEqual([feet(), s.climb], [0, null])
 })
 
+test('whatever is drawn between the knees and the eyes stops a person on foot', () => {
+  const { s, go, put } = yard([box(0, 0, 0, 6, 3, 2), box(20, 0, 0, 6, .3, 2), box(40, 1.8, 0, 6, 1, 2)], [])
+  put(0, 3)
+  go(2, 0, -1)
+  near(s.z, 1.15, .02, 'in front of the wall')
+  // Askew it goes on along the wall.
+  put(0, 1.5, Math.PI / 4)
+  go(.4, 0, -1)
+  const from = s.x
+  go(.4, 0, -1)
+  near(from - s.x, 3.8 * .4 * Math.SQRT1_2, .05, 'along the wall')
+  for (const x of [20, 40]) {
+    put(x, 3)
+    go(2, 0, -1)
+    assert.ok(s.z < -3, `stopped at ${s.z} by something low or high`)
+  }
+})
+
+test('rails and poles are in the way of somebody on foot, wires and blades of grass are not', () => {
+  const rod = (x, a, b, r) => {
+    const from = new T.Vector3(...a), along = new T.Vector3(...b).sub(from), turn = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), along.clone().normalize())
+    return new T.CylinderGeometry(r, r, along.length(), 6).applyQuaternion(turn).translate(from.x + along.x / 2 + x, ground + from.y + along.y / 2, along.z / 2)
+  }
+  const lines = [[[-3, 1, 0], [3, 1, 0]], [[-3, .1, 0], [3, 2.6, 0]], [[0, 0, 0], [0, 3, 0]]]
+  const { s, go, put } = yard(lines.flatMap(([a, b], i) => [rod(20 * i, a, b, .04), rod(20 * i + 10, a, b, .008)]), [])
+  lines.forEach((_, i) => {
+    put(20 * i + .001, 1)
+    go(1, 0, -1)
+    assert.ok(s.z > 0 || Math.abs(s.x - 20 * i) > .1, `through rod ${i} at ${s.x}`)
+    put(20 * i + 10, 1)
+    go(1, 0, -1)
+    near(s.x, 20 * i + 10, .01, 'wire')
+    assert.ok(s.z < -2, `held by wire ${i} at ${s.z}`)
+  })
+})
+
+test('nobody is caught by a thing they are in already', () => {
+  const sheets = new T.Mesh(box(20, 0, 0, 2, 3, 2), new T.MeshLambertMaterial({ side: T.DoubleSide }))
+  const { s, go, put } = yard([box(0, 0, 0, 2, 3, 2)], [], { more: [sheets] })
+  // In the middle, with the face right behind one of its sides and right in front of it.
+  for (const [x, z] of [[0, 0], [0, .95], [0, 1.05], [20, .94], [20, 1.06]]) {
+    put(x, z, Math.PI)
+    go(1, 0, -1)
+    assert.ok(s.z > 3, `still at ${s.z} from ${z}`)
+  }
+})
+
+test('a fence with a known top is climbed over as before', () => {
+  const { s, p, feet, go, put } = yard([box(0, 0, 0, 6, 1.9, .1)], [{ ...outline(0, 0, 6, .1), height: 1.9 }])
+  put(0, 1.5)
+  go(1, 0, -1)
+  assert.ok(s.z > .1 && s.z < .25, `in front of it at ${s.z}`)
+  p.jump()
+  go(2, 0, -1)
+  assert.ok(s.z < -1 && !feet(), `behind it at ${s.z}, ${feet()}`)
+})
+
 test('from the ground one can tell that a jump would lead up there', () => {
   const { s, p, put } = yard([box(0, 0, 0, 3, 2, 3), box(8, 0, 0, 3, 4.5, 3)], [outline(0, 0, 3, 3), outline(8, 0, 3, 3)])
   put(0, 1.9)

@@ -3,8 +3,8 @@ import { faceFields } from './surfaces.js'
 // Whatever stands outside and has a level top holds somebody who got up there: a stack of slabs, a
 // lorry, a woodpile, the platform of a tower. Nobody writes these tops down. They come from what is
 // drawn, one square of the ground at a time, and only for somebody who is in the air, on a wall or on
-// top of something already. Everybody else walks past all of it as before.
-const { abs, floor, hypot, max, min, cos, sin, PI } = Math
+// top of something already. Everybody else is only stopped by what is drawn in their way.
+const { abs, floor, hypot, max, min, cos, sin, sqrt, PI } = Math
 const none = -Infinity
 // Squares of three metres. Things come and go with the seasons, so each is looked at again after a
 // few seconds. Lower than a kerb is ground, and steeper than 44 degrees is a wall.
@@ -15,6 +15,8 @@ const sole = Array.from({ length: 8 }, (_, i) => [.13 * cos(i * PI / 4), .13 * s
 // How close a body comes to a wall up there, and at which heights that is looked at.
 export const elbow = .22
 const body = [.1, .55, 1.1], reach = .3
+// How close anybody else gets to it, a little more than the camera needs. Wires and twigs give way.
+const close = .15, thin = .02, column = 511
 
 // `collect` and `measured` are from surfaces.js, `ground` is the bare land, and `closed` tells where
 // nobody climbs at all.
@@ -27,18 +29,22 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
       west: min(x, d[o + 3], d[o + 6]), east: max(x, d[o + 3], d[o + 6]), north: min(z, d[o + 5], d[o + 8]), south: max(z, d[o + 5], d[o + 8]) }
   }
   const stays = ({ mesh, seen, at }) => mesh.visible === seen && mesh.matrixWorld.elements.every((v, i) => v === at[i])
-  function tile(i, j) {
-    const key = i * 4096 + j, kept = tiles.get(key), time = now()
+  // All that is drawn over a square, or with `knees` only what is in the way of a body whose knees are
+  // that many half metres up or a bit more.
+  function tile(i, j, knees = column) {
+    const key = (i * 4096 + j) * 512 + knees, kept = tiles.get(key), time = now(), flat = knees < column
     if (kept && time - kept.time < lasting && kept.others.every(stays)) return kept
-    const x = i * wide, z = j * wide
+    const x = i * wide, z = j * wide, y = flat ? knees / 2 : ground(x + wide / 2, z + wide / 2) - 2
     if (!measured(x + wide / 2, z + wide / 2)) return kept
     const made = { time, tops: [], walls: [], others: [] }
-    const { data: d, count } = collect(x, ground(x + wide / 2, z + wide / 2) - 2, z, x + wide, 1e4, z + wide, false, false,
-      mesh => made.others.push({ mesh, seen: mesh.visible, at: mesh.matrixWorld.elements.slice() }))
+    const { data: d, count } = collect(x, y, z, x + wide, flat ? y + 1.8 : 1e4, z + wide, false, false,
+      flat ? undefined : mesh => made.others.push({ mesh, seen: mesh.visible, at: mesh.matrixWorld.elements.slice() }))
     for (let k = 0, o = 0; k < count; k++, o += faceFields) {
       const ny = d[o + 19], high = max(d[o + 1], d[o + 4], d[o + 7])
-      if (abs(ny) >= upright && abs(ny) <= level || high < ground((d[o] + d[o + 3] + d[o + 6]) / 3, (d[o + 2] + d[o + 5] + d[o + 8]) / 3) + kerb) continue
-      if (abs(ny) < upright) made.walls.push({ c: d.slice(o, o + 9), high, low: min(d[o + 1], d[o + 4], d[o + 7]),
+      // Doors and the insides of rooms have rules of their own, and wires and twigs give way.
+      if (flat ? abs(ny) >= level || d[o + 21] & 2 || narrow(d, o) : abs(ny) >= upright && abs(ny) <= level) continue
+      if (high < ground((d[o] + d[o + 3] + d[o + 6]) / 3, (d[o + 2] + d[o + 5] + d[o + 8]) / 3) + kerb) continue
+      if (flat || abs(ny) < upright) made.walls.push({ c: d.slice(o, o + 9), nx: d[o + 18], nz: d[o + 20], kind: d[o + 21], high, low: min(d[o + 1], d[o + 4], d[o + 7]),
         west: min(d[o], d[o + 3], d[o + 6]), east: max(d[o], d[o + 3], d[o + 6]), north: min(d[o + 2], d[o + 5], d[o + 8]), south: max(d[o + 2], d[o + 5], d[o + 8]) })
       else {
         // Seen from below it is a ceiling, unless it is a sheet with two sides.
@@ -58,6 +64,25 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
       if (u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001) see(p.y + u * p.dy + v * p.dv, p.up)
     }
   }
+  // Every upright face that comes within `r` of a point.
+  function beside(x, z, r, see, knees) {
+    for (let i = floor((x - r) / wide); i <= floor((x + r) / wide); i++) for (let j = floor((z - r) / wide); j <= floor((z + r) / wide); j++)
+      for (const w of tile(i, j, knees)?.walls ?? []) if (w.west <= x + r && w.east >= x - r && w.north <= z + r && w.south >= z - r) see(w)
+  }
+  // The nearest point of what somebody at sx, sz sees from its front between two heights.
+  function nearest(x, z, sx, sz, low, high) {
+    const met = { far: close }
+    beside(x, z, close, w => {
+      if (w.low >= high || w.high <= low) return
+      if (!(abs(w.from - low) < .04 && abs(w.to - high) < .04)) Object.assign(w, { from: low, to: high, edges: cut(w.c, low, high) })
+      for (const [a, b, dx, dz] of w.edges) {
+        const l = dx * dx + dz * dz, t = l ? max(0, min(1, ((x - a) * dx + (z - b) * dz) / l)) : 0
+        const px = a + t * dx, pz = b + t * dz, far = hypot(px - x, pz - z)
+        if (far < met.far && (w.kind & 1 || (sx - px) * w.nx + (sz - pz) * w.nz > 0)) Object.assign(met, { far, x: px, z: pz })
+      }
+    }, max(0, floor(low * 2)))
+    return met
+  }
   function holds(x, z, y, floors) {
     let n = 0
     for (const [a, b] of sole) {
@@ -70,9 +95,9 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
   return {
     // The highest top over a point, not counting what is above `below`.
     height(x, z, below = Infinity) {
-      if (closed(x, z)) return none
       const found = []
       each(x, z, (y, up) => { if (up && y <= below) found.push(y) })
+      if (!found.length || closed(x, z)) return none
       return found.sort((a, b) => b - a).find(y => holds(x, z, y, true)) ?? none
     },
     // The lowest thing over the head that is higher than y.
@@ -85,12 +110,16 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
     // gets over whatever is lower than y. Further than 30 cm does not count.
     gap(x, z, y) {
       let near = Infinity
-      for (let i = floor((x - reach) / wide); i <= floor((x + reach) / wide); i++) for (let j = floor((z - reach) / wide); j <= floor((z + reach) / wide); j++)
-        for (const w of tile(i, j)?.walls ?? []) {
-          if (w.west > x + reach || w.east < x - reach || w.north > z + reach || w.south < z - reach) continue
-          for (const h of body) if (w.low <= y + h && w.high >= y + h) near = min(near, slice(w.c, y + h, x, z))
-        }
+      beside(x, z, reach, w => { for (const h of body) if (w.low <= y + h && w.high >= y + h) near = min(near, slice(w.c, y + h, x, z)) })
       return near > reach ? Infinity : near
+    },
+    // Where something drawn upright between two heights is in the way of a step from sx, sz to x, z.
+    // Whoever is too close already may still step back, and whoever fell right into it gets out.
+    stop(x, z, sx, sz, low, high) {
+      const met = nearest(x, z, sx, sz, low, high)
+      if (met.far >= close) return null
+      const { far } = nearest(sx, sz, sx, sz, low, high)
+      return far > close - .05 && met.far < far - 1e-6 ? met : null
     },
     // The other half of the year has other things standing about.
     turn(now) {
@@ -100,6 +129,20 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
   }
 }
 
+// Twice the area of a triangle over its longest side is how wide it is.
+function narrow(d, o) {
+  const side = (i, j) => hypot(d[o + i] - d[o + j], d[o + i + 1] - d[o + j + 1], d[o + i + 2] - d[o + j + 2]), a = side(0, 3), b = side(3, 6), c = side(6, 0), p = (a + b + c) / 2
+  return 2 * sqrt(max(0, p * (p - a) * (p - b) * (p - c))) < thin * max(a, b, c)
+}
+// The outline on the map of what a triangle has between two heights, as lines from a, b by dx, dz.
+function cut(c, low, high) {
+  let shape = [0, 3, 6].map(i => [c[i], c[i + 1], c[i + 2]])
+  for (const [level, up] of [[low, 1], [high, -1]]) shape = shape.flatMap((p, i) => {
+    const q = shape[(i + 1) % shape.length], a = up * (p[1] - level), b = up * (q[1] - level)
+    return [...a >= 0 ? [p] : [], ...a * b < 0 ? [p.map((v, k) => v + (q[k] - v) * a / (a - b))] : []]
+  })
+  return shape.map((p, i) => { const q = shape[(i + 1) % shape.length]; return [p[0], p[2], q[0] - p[0], q[2] - p[2]] })
+}
 // From a point to the line in which a triangle meets the height h.
 function slice(c, h, x, z) {
   let n = 0, ax, az, bx, bz

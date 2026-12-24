@@ -1,3 +1,5 @@
+import { Color } from 'three'
+import { paving } from './paving.js'
 import { sportsSurface } from './stadiumSurface.js'
 import {
   field,
@@ -13,7 +15,7 @@ import {
 } from './stadiumPlan.js'
 
 export function stadium(parts) {
-  const { scene, frame, rod, H, strip, footway, apron, plants, Batch, surface, fences } = parts
+  const { scene, frame, rod, H, strip, footway, apron, gravel, plants, Batch, surface, fences } = parts
   sportsSurface(parts)
   const white = 0xf5f4e6,
     green = 0x29594f,
@@ -128,8 +130,9 @@ export function stadium(parts) {
   // Keep the drive and the existing paths. Add the last links to the two courts.
   for (const link of yardLinks) strip(footway, link, 1.76, 0.065, 0xd4cfc1, 3)
   const apronAt = (u, v) => school.point(u, v)
-  // The pale paved assembly area at the inside corner of the main school.
-  strip(footway, [apronAt(35, -5.6), apronAt(73, -5.6)], 14.4, 0.038, 0xdbb4a2, 3.65)
+  // The pale paved assembly area at the inside corner of the main school. Two sides end under the drive.
+  const assembly = [[34, 1.6], [73, 1.6], [73, -4], [64.8, -13], [61.9, -14.9], [58.1, -15.4], [34, -15.4]]
+  paving(gravel, assembly.map(([u, v]) => [...apronAt(u, v), u / 5.1, v / 5.1]), 0.05, new Color(0xd9a184), H)
   strip(footway, [apronAt(33.4, -13), apronAt(33.4, 10)], 2.13, 0.061, 0xd2c8b3, 3.55)
   // A circular widening where the paths meet.
   const [cx, cz] = yardCircle

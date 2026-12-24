@@ -73,10 +73,10 @@ export const shopWalks = [
 export const shopBays = [
   // The parking row tucked behind Solnishko, short of the stair landing.
   { lift: 0.064, tint: 0x9e9587, ring: [
-    [1203.6, 74.3], [1202.7, 71.2], [1204.1, 68.2], [1203.5, 67], [1202.8, 65.1], [1202.2, 62.4], [1202.8, 57.1],
+    [1204.1, 68.2], [1203.5, 67], [1202.8, 65.1], [1202.2, 62.4], [1202.8, 57.1],
     [1203.9, 53.4], [1206.2, 49.1], [1208.1, 46.2], [1206.9, 43.3], [1205.5, 39.9], [1212.6, 41],
     [1217.1, 39.4], [1220.3, 36.9], [1221.7, 35.8], [1222.6, 37.6], [1220.2, 42.3], [1217.3, 47],
-    [1212.2, 58.9], [1209.6, 64.1], [1206.8, 70.2],
+    [1212.2, 58.9], [1209.6, 64.1], [1207.4, 68.8],
   ] },
   // Turnout at the woodland end of the through lane.
   { lift: 0.062, tint: 0xa69c90, ring: [
@@ -128,6 +128,8 @@ export const shopBays = [
     [1364.2, -31.1], [1371.5, -25.4], [1384.5, -22], [1384.5, -15.5], [1369.3, -10.8],
     [1358.4, -3.3], [1345.1, 4.3],
   ] },
+  // Two lanes lie side by side here, and the asphalt runs through between them.
+  { asphalt: true, lift: 0.082, tint: 0x808080, ring: [[1207.66, -121.83], [1208.82, -121.37], [1189.91, -73.23], [1188.75, -73.69]] },
 ]
 
 // The two drives mapped across the flare are part of the same paving.
@@ -135,7 +137,9 @@ const flare = shopBays.find(bay => bay.asphalt)
 export const flareTone = flare.tint
 export const flareDrive = (line, w) =>
   w >= 4 && line.every(([x, z]) => x > 1330 && x < 1390 && outlineDistance(flare.ring, x, z) > -3)
-export const flareEnd = (line) => line.at(-1)[0] === 1346.2 && line.at(-1)[1] === -26.7
+// So do the lanes that run out in front of the garages.
+const frayed = new Set(['1346.2,-26.7', '1693,-92', '1520.3,-186.4'])
+export const flareEnd = (line) => frayed.has(line.at(-1).join())
 
 // Only test the edges of nearby bays when seeding the grass.
 const extents = shopBays.map(({ ring }) => {
