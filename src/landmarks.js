@@ -147,7 +147,7 @@ function stationForecourt(batch, scene, assets, season) {
 
 // The platform elevation is almost level here. The four corners come from
 // the station footprint, with the long axis running parallel to the rails.
-export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, season, plants, surface }) {
+export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, season, plants, petals, surface }) {
   const { local, box } = frame(depot.x, H(depot.x, depot.z), depot.z, depot.angle)
   const photo = panels(scene, assets.station)
   const tiled = panels(scene, assets.station)
@@ -254,7 +254,7 @@ export function stationBuilding({ frame, scene, H, assets, rod, cable, apron, se
         0xada484,
       )
     }
-    if (side === 1) updateOffice = ticketOffice({ scene, surface, local, box, rod, plants })
+    if (side === 1) updateOffice = ticketOffice({ scene, surface, local, box, rod, plants, petals })
     else {
       for (let i = -13; i <= 13; i++) box(frontX + i * 0.14, 1.19, 4.132 * side, 0.011, 1.09, 0.014, 0x572913)
       box(frontX, 1.84, 4.14 * side, 1.91, 2.36, 0.112, 0x3f241a)

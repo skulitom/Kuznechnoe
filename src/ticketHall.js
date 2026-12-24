@@ -10,7 +10,12 @@ const oak = 0x9f633d,
   dark = 0x5b3728,
   honey = 0xc68a54,
   cream = 0xffefd2
-const jade = 0x427773,
+// The waiting room as photographed on 7 July 2013: raspberry boards below a white rail, cream above.
+const jade = 0x9b3a50,
+  raspberry = 0xa93f58,
+  groove = 0x7c2a3e,
+  white = 0xeee8da,
+  black = 0x242426,
   ink = 0x263548,
   steel = 0x959d9d,
   brass = 0xd4b274
@@ -162,11 +167,24 @@ function graphics(surface, parts) {
     }
     rect(1250, 1400, 788, 126, navy)
     text('КУЗНЕЧНОЕ', 1644, 1490, 'bold 78px Arial', white)
-    rect(0, 1040, 1238, 124, navy)
-    text('ПАССАЖИРАМ', 619, 1126, 'bold 73px Arial', white)
-    for (const [i, title] of ['БИЛЕТЫ', 'ЛЬГОТЫ', 'БАГАЖ'].entries()) {
-      text(title, i * 400 + 213, 1236, 'bold 39px Arial', red)
-      for (let j = 0; j < 10; j++) rect(i * 400 + 52, 1260 + j * 24, 286 + 39 * Math.cos(j * 1.3), 7, '#495967')
+    // Three notices: a yellow board with blue frames, and two printed sheets.
+    const lines = (x, y, w, n, step, color) => {
+      for (let j = 0; j < n; j++) rect(x, y + j * step, w * (0.86 + 0.14 * Math.cos(j * 1.7)), 4, color)
+    }
+    rect(0, 1040, 412, 496, '#d9d3a4')
+    rect(0, 1040, 412, 58, '#5c6331')
+    text('ИНФОРМАЦИЯ', 206, 1083, 'bold 38px Arial', '#f3e9a0')
+    for (const [x, y, w, h] of [[28, 1122, 166, 196], [218, 1122, 166, 196], [96, 1340, 222, 172]]) {
+      rect(x, y, w, h, '#2f5a94')
+      rect(x + 9, y + 9, w - 18, h - 18, '#f6f4ec')
+      lines(x + 24, y + 34, w - 52, Math.floor((h - 60) / 15), 15, '#7c8188')
+    }
+    for (const [i, title] of ['ПАССАЖИРАМ', 'ПРАВИЛА ПРОЕЗДА'].entries()) {
+      const x = 413 * (i + 1)
+      rect(x, 1040, 412, 496, '#f4f2ea')
+      text(title, x + 206, 1106, 'bold 37px Arial', i ? '#4a4f55' : red)
+      rect(x + 36, 1124, 340, 5, i ? '#8c9298' : red)
+      for (const k of [0, 1]) lines(x + 38 + k * 176, 1150, 158, 22, 16, '#8a8f95')
     }
   })
   return (x, y, d, w, h, uv, nx = 0, nd = -1) =>
@@ -205,17 +223,22 @@ function waitingRoom(parts, print, surface, glass) {
     box(x, 3.178, d, 1.566, 0.054, 0.394, 0xfffffa)
     for (let i = -5; i <= 5; i++) box(x + i * 0.135, 3.144, d, 0.009, 0.023, 0.387, cream)
   }
-  // A painted lower wall, stained rails and a pale plaster upper wall.
+  // Upright boards, a white rail, a smooth painted band and pale plaster under the ceiling.
   function wall(x, d, width, side = false) {
     function band(y, h, depth, col) {
       box(x, y, d, side ? depth : width, h, side ? width : depth, col)
     }
-    band(2.2, 2.34, 0.105, cream)
-    band(0.529, 1.058, 0.117, 0x77a39a)
-    band(0.075, 0.15, 0.173, dark)
-    band(1.041, 0.09, 0.177, oak)
-    band(1.094, 0.023, 0.194, honey)
+    band(2.77, 1.2, 0.105, cream)
+    band(1.72, 0.94, 0.109, raspberry)
+    band(0.62, 1.24, 0.117, raspberry)
+    band(0.05, 0.1, 0.153, 0x6b3a2c)
+    band(1.25, 0.1, 0.165, white)
+    band(1.302, 0.012, 0.177, 0xf8f3e7)
     band(3.261, 0.11, 0.176, 0xe4d2b3)
+    for (let k = 1, n = Math.round(width / 0.15); k < n; k++) {
+      const at = width * (k / n - 0.5)
+      box(side ? x : x + at, 0.65, side ? d + at : d, side ? 0.121 : 0.012, 1.1, side ? 0.012 : 0.121, groove)
+    }
   }
   wall(0, 3.85, 10.68)
   for (const side of [-1, 1]) wall(side * 5.32, 0, 7.67, true)
@@ -223,8 +246,8 @@ function waitingRoom(parts, print, surface, glass) {
     right = entry.x + entry.width / 2
   wall((-5.3 + left) / 2, -3.85, left + 5.3)
   box(entry.x, 2.8, -3.85, entry.width, 1.16, 0.126, cream)
-  for (const x of [left - 0.052, right + 0.052]) box(x, entry.height / 2, -3.79, 0.137, entry.height, 0.147, oak)
-  box(entry.x, entry.height + 0.054, -3.79, 1.423, 0.156, 0.147, oak)
+  for (const x of [left - 0.052, right + 0.052]) box(x, entry.height / 2, -3.79, 0.137, entry.height, 0.147, white)
+  box(entry.x, entry.height + 0.054, -3.79, 1.423, 0.156, 0.147, white)
   box(entry.x, 2.59, -3.776, 0.662, 0.313, 0.092, ink)
   print(entry.x, 2.59, -3.724, 0.627, 0.277, [1666, 2, 380, 188], 0, 1)
   box(entry.x, 0.009, -3.104, 1.55, 0.018, 1.08, 0x433c38)
@@ -233,25 +256,21 @@ function waitingRoom(parts, print, surface, glass) {
   for (const x of [1.65, 3.93]) {
     wall((start + x - 0.59) / 2, -3.85, x - 0.59 - start)
     start = x + 0.59
-    box(x, 0.52, -3.85, 1.18, 1.04, 0.117, 0x77a39a)
-    box(x, 0.075, -3.85, 1.18, 0.15, 0.173, dark)
+    box(x, 0.52, -3.85, 1.18, 1.04, 0.117, raspberry)
+    box(x, 0.05, -3.85, 1.18, 0.1, 0.153, 0x6b3a2c)
     box(x, 3.06, -3.85, 1.18, 0.56, 0.105, cream)
-    box(x, 1.041, -3.91, 1.334, 0.084, 0.47, oak)
-    for (const t of [-0.589, 0, 0.589]) box(x + t, 1.91, -3.939, 0.048, 1.75, 0.351, cream)
-    for (const h of [1.91, 2.78]) box(x, h, -3.939, 1.226, 0.048, 0.351, cream)
+    box(x, 1.041, -3.91, 1.334, 0.084, 0.47, white)
+    for (const t of [-0.589, 0, 0.589]) box(x + t, 1.91, -3.939, 0.048, 1.75, 0.351, white)
+    for (const h of [1.62, 2.2, 2.78]) box(x, h, -3.939, 1.226, 0.04, 0.12, white)
     label(glass, x, 1.92, -3.99, 1.18, 1.72, 0, 1)
-    box(x, 2.91, -3.69, 1.637, 0.056, 0.07, dark)
+    // Blue curtains hung behind both grilles in the view of the front from the same day.
     for (const k of [-1, 1])
-      for (let i = 0; i < 6; i++)
-        box(
-          x + k * (0.535 + i * 0.04),
-          1.982,
-          -3.681 + 0.025 * (i % 2),
-          0.048,
-          1.82,
-          0.056,
-          i % 2 ? 0xc0a571 : 0xedcf91,
-        )
+      for (let i = 0; i < 7; i++)
+        box(x + k * (0.575 - i * 0.052), 1.95, -3.70 + 0.02 * (i % 2), 0.05, 1.72, 0.04, i % 2 ? 0x34529f : 0x2a4488)
+    box(x, 2.83, -3.69, 1.3, 0.03, 0.03, 0xb9b3a4)
+    // Plain white boards round the opening.
+    for (const k of [-1, 1]) box(x + k * 0.655, 1.9, -3.775, 0.13, 1.82, 0.06, white)
+    box(x, 2.86, -3.775, 1.44, 0.14, 0.06, white)
   }
   wall((start + 5.3) / 2, -3.85, 5.3 - start)
 
@@ -259,39 +278,47 @@ function waitingRoom(parts, print, surface, glass) {
   print(-2.64, 1.92, 3.669, 3.15, 1.58, [2, 202, 1236, 826])
   box(-0.431, 2.4, 3.704, 0.731, 0.731, 0.123, ink)
   print(-0.431, 2.4, 3.635, 0.671, 0.671, [1255, 209, 510, 510])
-  for (const k of [-1, 1]) {
-    box(k * 5.211, 1.98, 0, 0.099, 1.294, 1.27, dark)
-    print(k * 5.153, 1.98, 0, 1.196, 1.216, [1252, 748, 784, 776], -k, 0)
+  box(-5.211, 1.98, 0, 0.099, 1.294, 1.27, dark)
+  print(-5.153, 1.98, 0, 1.196, 1.216, [1252, 748, 784, 776], 1, 0)
+  // Notices in thin aluminium frames, in a row over the seats.
+  for (const [i, d] of [-2.34, -1.54, -0.78, -0.02].entries()) {
+    const sheet = [0, 1, 2, 1][i], [w, h] = [[0.64, 0.8], [0.6, 0.86], [0.56, 0.78], [0.6, 0.86]][i]
+    box(5.232, 1.77, d, 0.03, h + 0.03, w + 0.03, 0xb9bcba)
+    print(5.214, 1.77, d, w, h, [sheet * 413 + 2, 1042, 408, 488], -1, 0)
   }
   // A framed copy of the commuter map beside the left-hand waiting chairs.
   const { x, w } = hallPoster
   box(x - 0.056, 1.935, -w, 0.098, 1.59, 1.5 * paperAspect + 0.09, dark)
   label(railSheet(surface), x, 1.935, -w, 1.5 * paperAspect, 1.5, 1, 0)
-  box(-1.608, 1.83, -3.744, 1.84, 0.876, 0.077, dark)
-  print(-1.608, 1.83, -3.694, 1.76, 0.804, [2, 1042, 1233, 490], 0, 1)
+  for (const [i, u] of [-2.2, -1.5, -0.8].entries()) {
+    box(u, 1.79, -3.77, 0.61, 0.76, 0.03, 0xb9bcba)
+    print(u, 1.79, -3.75, 0.58, 0.73, [i * 413 + 2, 1042, 408, 488], 0, 1)
+  }
 }
 
 function seating(root) {
   for (const [x, w, a, count] of chairRows) {
     const parts = batch(group(root, x, 0, -w, a))
-    const { box, cylinder } = parts
+    const { box } = parts
     const length = count * chairPitch
-    box(0, 0.305, 0, length - 0.18, 0.104, 0.114, ink)
+    box(0, 0.24, -0.02, length - 0.18, 0.06, 0.07, black)
     for (const side of [-1, 1]) {
       const u = side * (length / 2 - 0.448)
-      cylinder(u, 0.145, 0, 0.055, 0.29, steel)
-      box(u, 0.039, 0, 0.099, 0.071, 0.54, ink)
+      box(u, 0.12, -0.02, 0.06, 0.2, 0.06, black)
+      box(u, 0.022, 0, 0.06, 0.044, 0.5, black)
     }
     for (let i = 0; i < count; i++) {
       const u = (i - (count - 1) / 2) * chairPitch
-      box(u, 0.385, 0.021, 0.635, 0.077, 0.535, oak)
-      box(u, 0.439, 0.035, 0.596, 0.046, 0.489, 0x297276)
-      box(u, 0.712, -0.219, 0.628, 0.583, 0.067, oak, 0, 0.105)
-      box(u, 0.736, -0.171, 0.57, 0.462, 0.049, 0x317778, 0, 0.105)
+      // Black tube, bent under the seat and over the back, with perforated sheets between.
+      box(u, 0.445, 0.03, 0.53, 0.018, 0.46, 0x343436)
+      box(u, 0.715, -0.215, 0.49, 0.22, 0.016, 0x343436, 0, 0.13)
+      box(u, 0.915, -0.246, 0.46, 0.03, 0.03, black, 0, 0.13)
+      box(u, 0.36, 0.262, 0.46, 0.03, 0.03, black)
       for (const k of [-1, 1]) {
-        box(u + k * 0.281, 0.649, -0.265, 0.045, 0.605, 0.046, steel, 0, 0.105)
-        box(u + k * 0.319, 0.492, -0.016, 0.036, 0.284, 0.053, ink)
-        box(u + k * 0.319, 0.651, 0, 0.063, 0.039, 0.433, honey)
+        box(u + k * 0.265, 0.445, 0.03, 0.03, 0.034, 0.5, black)
+        box(u + k * 0.258, 0.68, -0.212, 0.03, 0.47, 0.03, black, 0, 0.13)
+        box(u + k * 0.262, 0.39, 0.268, 0.03, 0.12, 0.03, black)
+        box(u + k * 0.262, 0.31, 0.13, 0.03, 0.03, 0.29, black)
       }
     }
     parts.finish()
@@ -315,25 +342,25 @@ function ticketWindows(parts, print, glass) {
   print(left - 0.186, 1.661, 2.409, 0.564, 0.236, [1781, 221, 266, 110], -1, 0)
   box(left - 0.189, 1.078, 2.828, 0.103, 0.067, 0.051, brass)
   box(left - 0.248, 1.078, 2.757, 0.033, 0.029, 0.179, brass)
-  box(left + width, 3.205, front - 0.06, 2 * width + 0.176, 0.119, 0.185, dark)
+  box(left + width, 3.205, front - 0.06, 2 * width + 0.176, 0.119, 0.185, white)
   for (let j = 0; j < 3; j++) {
     const u = left + j * width
-    box(u, 1.648, 2.6, 0.112, 3.297, 2.42, j === 1 ? cream : oak)
-    box(u, 1.648, front - 0.029, 0.147, 3.297, 0.141, dark)
+    box(u, 1.648, 2.6, 0.112, 3.297, 2.42, cream)
+    box(u, 1.648, front - 0.029, 0.147, 3.297, 0.141, white)
   }
   for (let i = 0; i < 2; i++) {
     const x = left + (i + 0.5) * width,
       side = i === 0 ? 1 : -1
     const shelf = (u, y, d, w, h, l, col) => box(x + u, y, front + d, w, h, l, col)
-    shelf(0, 0.493, 0, width - 0.098, 0.986, 0.143, oak)
-    for (let k = -9; k <= 9; k++) shelf(k * 0.124, 0.49, -0.074, 0.111, 0.796, 0.021, honey)
-    shelf(0, 0.081, -0.076, 2.435, 0.162, 0.07, dark)
-    shelf(0, 0.964, 0.02, 2.426, 0.098, 0.68, dark)
+    shelf(0, 0.493, 0, width - 0.098, 0.986, 0.143, groove)
+    for (let k = -9; k <= 9; k++) shelf(k * 0.124, 0.49, -0.074, 0.111, 0.796, 0.021, raspberry)
+    shelf(0, 0.081, -0.076, 2.435, 0.162, 0.07, 0x6b3a2c)
+    shelf(0, 0.964, 0.02, 2.426, 0.098, 0.68, white)
     shelf(0, 1.013, 0.019, 2.416, 0.036, 0.679, 0xd9c4a6)
     shelf(0, 1.03, -0.107, 0.507, 0.022, 0.35, steel)
     shelf(0, 1.047, -0.129, 0.296, 0.014, 0.131, cream)
-    shelf(0, 2.793, 0, width - 0.12, 1.057, 0.145, jade)
-    shelf(0, 2.264, -0.039, 2.437, 0.114, 0.145, dark)
+    shelf(0, 2.793, 0, width - 0.12, 1.057, 0.145, cream)
+    shelf(0, 2.264, -0.039, 2.437, 0.114, 0.145, white)
     shelf(0, 2.684, -0.095, 1.594, 0.419, 0.082, brass)
     print(x, 2.684, front - 0.143, 1.553, 0.37, [i * 832 + 1, 1, 830, 190])
     for (const k of [-1, 1]) {

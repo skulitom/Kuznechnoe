@@ -23,6 +23,7 @@ import { allotments } from './allotments.js'
 import { isGarage, garageLane } from './garages.js'
 import { yardRoofs } from './yardRoofs.js'
 import { timberHouse, railOffice, formerToiletsId } from './railPlots.js'
+import { dutyPost } from './dutyPost.js'
 import { serviceBooths, transformerHouses } from './transformerHouse.js'
 import { yardHouses, yubileynayaYards } from './yubileynayaYards.js'
 import { courtWinter } from './courtWinter.js'
@@ -1052,7 +1053,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       if (hillside.add(line, w, stairs)) continue
       if (
         line.some(
-          ([x, z]) => Math.hypot(x - 777.1, z - 1066.1) < 0.17 || Math.hypot(x - 810.1, z - 1113.1) < 0.28,
+          ([x, z]) => Math.hypot(x - 777.1, z - 1066.1) < 0.17 || Math.hypot(x - 810.1, z - 1113.1) < 0.28 ||
+            Math.hypot(x - 869.6, z - 1197.2) < 0.3,
         )
       )
         continue
@@ -1417,6 +1419,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   if (hasOutskirts) novostroyekVerges({ data, H, V, frame, rod, cable, solid, plants })
   southRoadside({ data, frame, H, V, scene, rod, cable, solid, tops, plants, petals, surface, season, Batch, garageBatches, strip, gravel, roads, boulder })
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
+  dutyPost({ H, frame, rod, solid, tops, plants, petals, garageBatches, Batch, surface, scene, roadLookup })
   if (data.buildings.some(([id]) => id === bendHouseId))
     railBend({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, asphalt, Batch, scene, surface, assets, season, overcast })
   stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, roads, plants, garageBatches })
@@ -1983,7 +1986,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   finishBrickwork(redWalls, scene, surface, assets)
   const concrete = assets.concrete_wall_004
   const updateStairs = stairwell(scene, surface, !!shop)
-  const updateOffice = stationBuilding({ frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants,surface })
+  const updateOffice = stationBuilding({ frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants, petals, surface })
   await breathe()
   const plaza = apron.finish(scene, concrete, flat)
   plaza.material.userData.pavement = true

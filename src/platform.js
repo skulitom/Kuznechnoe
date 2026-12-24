@@ -206,15 +206,28 @@ export function platform(ctx) {
     }
     for (const y of [0.451, 1.009]) line([lo, deck + y, -2.47], [hi, deck + y, -2.47])
   }
-  // Roof outline 721857925 is a waiting shelter, open to the platform.
-  for (const u of [29.84, 31.45, 33.06]) {
-    for (const w of [-2.35, -1.072]) box(u, deck + 1.22, w, 0.065, 2.45, 0.065, 0x3a4d5b)
-    box(u, deck + 2.46, -1.735, 0.078, 0.157, 1.656, 0x3a4d5b)
+  // Roof outline 721857925 is a waiting shelter, open to the platform. In August 2021 it had white
+  // sheets on white posts below a low barrel roof, and the roof was white in September 2016 too.
+  {
+    const sheet = 0xfdfcf7, post = 0xf1efe7, ribs = 10
+    const arch = (k, lift = 0) => [deck + 2.24 + 0.4 * Math.sin(Math.PI * k) + lift, -2.74 + 2.1 * k]
+    for (const u of [29.84, 31.45, 33.06]) {
+      for (const w of [-2.35, -1.072]) box(u, deck + 1.18, w, 0.05, 2.36, 0.05, post)
+      for (const y of [0.32, 2.2]) line([u, deck + y, -2.35], [u, deck + y, -1.072], 0.018, post)
+    }
+    for (let i = 0; i < ribs; i++) {
+      const [y, w] = arch(i / ribs), [Y, W] = arch((i + 1) / ribs)
+      ctx.solid.face([local(29.56, y, w), local(33.34, y, w), local(33.34, Y, W), local(29.56, Y, W)], sheet)
+      for (const u of [29.56, 33.34]) {
+        line([u, y, w], [u, Y, W], 0.03, 0xb9b3a4)
+        ctx.solid.face([local(u, deck + 2.24, w), local(u, deck + 2.24, W), local(u, Y, W), local(u, y, w)], sheet)
+      }
+    }
+    ctx.roof.awning(local, 31.45, deck + 2.6, -1.69, 3.78, 2.1)
+    for (const w of [-2.35, -1.072]) line([29.84, deck + 2.24, w], [33.06, deck + 2.24, w], 0.024, post)
+    for (const u of [30.65, 32.26]) box(u, deck + 1.24, -2.37, 1.56, 1.78, 0.03, sheet)
+    for (const u of [29.84, 33.06]) box(u, deck + 1.24, -1.99, 0.03, 1.78, 0.74, sheet)
   }
-  box(31.45, deck + 1.31, -2.37, 3.31, 2.13, 0.044, 0x82999f)
-  box(31.45, deck + 2.555, -1.73, 3.67, 0.094, 1.789, 0x45586a)
-  ctx.roof.awning(local, 31.45, deck + 2.625, -1.73, 3.67, 1.789)
-  for (let i = 0; i < 6; i++) box(31.45, deck + 2.602, -2.48 + 0.289 * i, 3.67, 0.043, 0.048, 0x4f6972)
   for (const [u, w] of [...seats, [31.45, -2.019]]) {
     const y = w > -3 ? deck : 0.105
     for (const d of [-0.69, 0.69]) box(u + d, y + 0.184, w, 0.139, 0.456, 0.43, iron)
@@ -239,23 +252,26 @@ export function platform(ctx) {
     [8, -12.2, 12, -2],
     // The July 2013 platform view has a nearly continuous broadleaf
     // edge. Leave the passage below the steps and the wire posts clear.
-    [56.4, -8.6, 13.6, 3], [62.9, -10.2, 12.3, 0], [69.6, -8.1, 14.2, 2],
-    [75.4, -8.9, 12.8, 0], [84.1, -9.4, 14.9, 3], [90.8, -7.5, 12.8, 0],
-    [99.1, -8.3, 12.5, 2], [109.5, -9.2, 10.2, 3], [120.2, -7.5, 9.1, 0],
+    [56.4, -8.6, 13.6, 2], [62.9, -10.2, 12.3, 2], [69.6, -8.1, 14.2, 2],
+    [75.4, -8.9, 12.8, 2], [84.1, -9.4, 14.9, 3], [90.8, -7.5, 12.8, 2],
+    [99.1, -8.3, 12.5, 2], [109.5, -9.2, 11.2, 2], [120.2, -7.5, 9.1, 0],
     // Dark spruce groups flank the approach opposite the brick store.
     [68.3, -52.3, 17.4, -2], [71.6, -53.1, 14.9, -1], [76.1, -50.2, 16.2, -2],
     [89.4, -51.3, 18.9, -3], [93.6, -53.8, 14.7, -2], [98.1, -50.4, 17.8, -1],
     [74.6, -33.5, 11.2, 2], [89.3, -29.4, 13.7, 1], [95.1, -38.2, 11.9, 3],
     // Mixed stand in front of the office and the back of the cottages.
     [88, -17, 15.2, -2], [93, -19, 12.4, 2], [111, -17, 18.5, -1],
-    [125, -20, 13.7, 1], [133, -6, 17.4, -3], [146, -8, 12.1, 3],
-    [174, -10, 10.8, 1], [186, -5, 13.5, -2], [239, -17, 15.5, 3],
+    [174, -10, 10.8, 1], [186, -7, 13.5, -2], [239, -17, 15.5, 3],
     [232, -34, 18.2, -2], [240, -38, 13.7, 1], [235, -51, 17.2, -1],
     [249, -43, 17.3, -3], [266, -47, 13.6, 2], [266, -31, 20.4, -2],
     [302, -40, 16.6, -2], [293, -23, 14.7, 1],
+    // The limes stand in two rows in the views of 2013 and 2021.
+    [59.2, -14.2, 12.4, 2], [66.4, -13.4, 13.7, 2], [72.8, -13.9, 12.9, 2], [80.1, -8.2, 13.8, 2], [79.6, -13.6, 14.3, 2],
+    [87.6, -12.8, 13.2, 2], [95.2, -7.9, 13.4, 2], [104.6, -8.1, 12.6, 2], [115.1, -8.4, 11.8, 2],
   ]) {
     plants.trees.push([...railPoint(u, w), height, k])
   }
+  oldWillow(ctx)
   // Lattice floodlight towers at the buffer stops and down the sidings.
   for (const [u, w] of yardTowers) {
     const [x, z] = railPoint(u, w)
@@ -299,6 +315,19 @@ export function platform(ctx) {
   }
   platformLighting(platformFrame, line, cable)
   return updateTrain
+}
+
+// The round willow behind the ticket office, which stood well above its roof in 2006 and 2013. Many stems from
+// one root make a dome, and its rim hangs to the grass. The first stem is among the trees of the forecourt.
+function oldWillow({ plants, H }) {
+  const around = (r, t) => railPoint(28.4 + r * Math.cos(t), -37 + r * Math.sin(t))
+  for (const [count, r, high] of [[5, 3, 14.6], [9, 5.8, 10.8]])
+    for (let i = 0; i < count; i++)
+      plants.trees.push([...around(r, (i + r) * 2 * Math.PI / count), high + .7 * Math.sin(5.3 * i + r), 2, 0, undefined, undefined, .42, .9])
+  for (let i = 0; i < 26; i++) {
+    const [x, z] = around(i % 3 ? 7.7 : 6.2, i * 2 * Math.PI / 26)
+    plants.shrubs.push(x, H(x, z) - .1, z, 4.1 + .6 * Math.sin(2.7 * i), 5 + 2 * (i % 2), .42, .9, (i * .37) % 1)
+  }
 }
 
 export function platformLighting({ local, box, lamp }, line, cable) {

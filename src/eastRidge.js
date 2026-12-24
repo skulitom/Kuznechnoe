@@ -3,6 +3,8 @@ import { thicketDistance } from './churchThicket.js'
 import { footRoad, pastFoothill, roadWidth, underHill } from './foothillRoad.js'
 import { pineBasin } from './hollowPlan.js'
 import { byTracks, workshops } from './railPlots.js'
+import { bankRise } from './dutyPlan.js'
+import { datum, railLocal } from './stationPlan.js'
 import { pastCrossingYard } from './crossingYard.js'
 import { gradeBank } from './gagarinaFork.js'
 import { pastStationGardens } from './stationGardens.js'
@@ -228,6 +230,13 @@ function railwayGrade(raw) {
       }
     }
   }
-  level([byTracks[0]], 11.08, 7)
+  // The bank by the southern half of the platform was cut away with the tree crowns.
+  for (let j = Math.floor((2800 + 1110) / step); j <= (2800 + 1330) / step; j++) {
+    for (let i = Math.floor((2800 + 835) / step); i <= (2800 + 1010) / step; i++) {
+      const rise = bankRise(...railLocal(i * step - 2800, j * step - 2800)), k = j * n + i
+      if (rise > 0) raw[k] = Math.max(raw[k], Math.round(100 * (datum + rise)))
+    }
+  }
+  level([byTracks[0]], 14.02, 7)
   level(workshops, 22.76, 15)
 }
