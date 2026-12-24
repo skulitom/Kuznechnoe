@@ -236,7 +236,7 @@ test('nothing in a bin sticks out through its wall', () => {
       const at = o.geometry.attributes.position
       for (let i = 0; i < at.count; i++) {
         v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld)
-        assert.ok(v.y > b.y || Math.hypot(v.x - b.x, v.z - b.z) < .165, `${k}: ${Math.hypot(v.x - b.x, v.z - b.z)}`)
+        assert.ok(v.y > b.y || Math.hypot(v.x - b.x, v.z - b.z) < .155, `${k}: ${Math.hypot(v.x - b.x, v.z - b.z)}`)
       }
     })
   }

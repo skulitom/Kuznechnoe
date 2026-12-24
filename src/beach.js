@@ -741,6 +741,7 @@ function shorePines({ H, plants, frame, rod, roadLookup, random, scene, Batch, s
       return
     }
     shadow([x, z], r * 9, r * 8, 0.66)
+    plants.posts.push(x, y + h, z, r)
     const { local } = frame(x, y, z, random() * 6.28)
     const lean = (random() - 0.5) * h * 0.053
     const pt = (k, t) =>

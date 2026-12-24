@@ -521,6 +521,18 @@ test('a ball turns the way it rolls, and rests on the ground all along', () => {
   }
 })
 
+test('a ball that rolls far over waves in the ground is seen on the ground', () => {
+  for (const [fall, long, high, vx] of [[.2, 5, .12, 4], [.2, 5, .12, 8], [.2, 12, .4, 4], [.28, 5, .12, 4], [.28, 12, .4, 8]]) {
+    const surface = x => -fall * x + high * Math.sin(x * 6.28 / long), end = flight({ x: 0, y: 1.5, z: 0, vx, vy: 2, vz: 1 }, { ...open, lively: true, surface })
+    const text = writeThing({ ...end, k: 'myach', r: 1, a: 1, s: 5 }), item = readThing(text), at = {}
+    assert.ok(text.length < 410 && item.x > 19, `${text.length} ${item.x}`)
+    for (let t = item.time, i = item.legs.length - 1; item.legs[i].length === 5; i--) for (const until = t - item.legs[i][3]; t > until; t -= .02) {
+      along(item, t, at)
+      assert.ok(Math.abs(at.y - surface(at.x)) < .12, `${at.y - surface(at.x)} m off the ground`)
+    }
+  }
+})
+
 test('food leaves behind what it really would', () => {
   for (const [id, kind] of [['baikal', 'bottle'], ['pepsi', 'bottle'], ['prosto', 'carton'], ['smetana', 'cup'], ['sgush', 'tin'], ['honey', 'jar'], ['mishka', 'pack'], ['alenka', 'wrapper'], ['semerenko', 'core'], ['mandarin', 'peel']]) {
     assert.equal(food(remainder(id))?.kind, kind, id)
