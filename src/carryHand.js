@@ -14,6 +14,7 @@ import { crackerModel, prop } from './crackerModel.js'
 import { popperString } from './popperModel.js'
 import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, plantainLeaf, raspberryGeometry, raspSize } from './forageModel.js'
 import { layTime, letGo, pressAt } from './remedy.js'
+import { strewAt, strewTime } from './feedPlan.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
 import { flingTime } from './tossPlan.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
@@ -785,17 +786,32 @@ export function carryView(camera, ball) {
       const { kind, way, lips, show, piece, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
-      const size = h * Math.min(2.45, camera.aspect * 3.1), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
+      const long = way === 'rocket', size = h * Math.min(long ? 2.15 : 2.45, camera.aspect * (long ? 2.6 : 3.1)), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
       show(way === 'drink' ? remains(s.foodLeft, age) : s.foodLeft, eating && open, s.toasts?.[meal])
       // The empty bottle or packet goes down before the next one comes up.
       if (!s.foodLeft && !s.foodStays && eating && !reduced) lift *= 1 - T.MathUtils.smoothstep(age, mealTime[way] - .34, mealTime[way])
       group.scale.setScalar(size)
       group.position.set(h * camera.aspect * ((side ? .64 : .6) - .05 * narrow), h * ((flat ? -.52 : side ? -.46 : -.6) + .17 * narrow), -.43)
       group.quaternion.setFromEuler(euler.set(level ? even : flat ? .62 : .1, side ? -.12 : -.3, level ? .2 : side ? .05 : .1))
-      if (kind === 'skewer') {
+      if (s.strewing < strewTime && !reduced) {
+        // A handful out of the packet, and away in a low swing.
+        const ease = T.MathUtils.smoothstep, age = s.strewing, tip = ease(age, 0, .13) * (1 - ease(age, .3, .62)), swing = ease(age, .17, strewAt + .06), back = ease(age, .52, strewTime)
+        group.position.x -= h * .14 * tip
+        group.position.y += h * .05 * tip
+        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.3, .1, .24)), tip)
+        snackHand(meal, piece).visible = age < strewAt
+        other.visible = true
+        other.scale.setScalar(size)
+        spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
+        other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, ease(age, 0, .14))
+        other.position.lerp(mouth.set(-h * .22 * wide, -h * .5, -.62), swing).lerp(mouth.set(-h * .8 * wide, -h * 1.7, -.42), back)
+        other.position.y += h * .1 * Math.sin(Math.PI * swing)
+        other.rotation.set(-.2 - .55 * swing, .25 + .3 * swing, -.95 + .55 * swing)
+        other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(leftTurn)
+      } else if (kind === 'skewer') {
         // Carried upright, and held out over the fire.
         const out = reduced ? Number(!!s.roasting) : s.roastReach || 0
-        group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * (-.72 + .18 * narrow), -.43)
+        group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * ((long ? -.82 : -.72) + .18 * narrow), -.43)
         group.quaternion.setFromEuler(euler.set(-.3 - .62 * out, 0, .3 + .16 * out))
         // The food ends up in the middle of the view, where the flames are.
         if (out) group.position.lerp(mouth.set(h * .02, -h * .1, -.72).sub(spot.set(0, .34 * size, 0).applyQuaternion(group.quaternion)), out)

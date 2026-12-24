@@ -2,9 +2,12 @@ import { site } from './allotmentPlan.js'
 import { bench, doorYards, urn, yardWalks } from './doorYards.js'
 import { stopShelter } from './entrancePlan.js'
 import { byFront, dormitoryId, turnOfFront } from './ladozhskayaPlan.js'
-import { shopPoint, binSpots } from './shopPlan.js'
+import { shopPoint, binSpots, openBins } from './shopPlan.js'
 import { market, yardBins } from './novostroyekPlan.js'
 import { containerPoint } from './shoreAccess.js'
+import { bins as courtBins } from './retailPlan.js'
+import { bin as groundsBin } from './molodyozhnayaPlan.js'
+import { clubPoint, hallBin } from './plazas.js'
 
 const { cos, hypot, PI, sin } = Math
 
@@ -44,8 +47,16 @@ const hasDormitory = data => data.buildings.some(([id]) => id === dormitoryId)
 // Every bin that this plan and the staircases add, for drawing, walking and throwing.
 export const newBins = data => inTown(data) ? [...doorYards(data).flatMap(y => y.bin ? [{ lift: .058, ...y.bin }] : []), ...streetBins, ...hasDormitory(data) ? [dormitoryBin] : []] : []
 export const newOpenings = data => inTown(data) ? [
-  ...newBins(data).map(({ x, z, height, lift }) => ({ x, z, lift, rim: height, r: .3 })),
-  ...containers.map(({ x, z }) => ({ x, z, rim: 1.24, r: .46 })),
+  ...newBins(data).map(({ x, z, height, lift }) => ({ x, z, lift, rim: height, r: .3, deep: height > .6 ? .3 : .25 })),
+  ...containers.map(({ x, z }) => ({ x, z, rim: 1.24, r: .5, deep: .34, wide: .33 })),
+  // The bins that stood there before: by Solnishko, behind the market, at the beach, in the court of
+  // the shops, on the sports ground and outside the house of culture.
+  ...openBins.map(i => shopPoint(binSpots[i], 49.533)).map(([x, z]) => ({ x, z, rim: 1.29, r: .56, deep: .32, wide: .4 })),
+  ...yardBins.map(p => market.point(...p)).map(([x, z]) => ({ x, z, rim: 1.18, r: .54, deep: .3, wide: .36 })),
+  ...(data.beach?.waste_disposal ?? []).map(containerPoint).map(([x, z]) => ({ x, z, rim: 1.09, r: .5, deep: .38, wide: .3 })),
+  ...courtBins.map(({ x, z }) => ({ x, z, rim: .65, r: .33 })),
+  { x: groundsBin[0], z: groundsBin[1], rim: .68, r: .42, deep: .29, wide: .22 },
+  ...[clubPoint(...hallBin)].map(([x, z]) => ({ x, z, level: 21.74, rim: .69, r: .33 })),
 ] : []
 export const litterObstacles = data => inTown(data) ? [...newBins(data), ...containers, oldSet, junkBox].map(({ ring, height }) => ({ ring, height })) : []
 // The slabs under the containers, in the form of the town's roads.

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { outcropStones, rubbleSize, stoneLook } from './outcropStones.js'
 import { boundInstances } from './spatialBatches.js'
 import { natural, quarried } from './cragField.js'
+import { rockCrusts } from './knollGround.js'
 
 // Shared between cut faces, loose blocks and the natural ground. Project
 // in metres so the grain continues around a corner without a UV seam.
@@ -122,7 +123,7 @@ const unpackWater = `
       float behind=fract(instanceColor.b+.001)-.001;
       overWater=behind<.01?99.:rockP.y-instanceMatrix[3].y-((behind-.02)/.46*6.-3.);`
 
-export const weathering = `
+export const weathering = rockCrusts + `
   // Rock within reach of the waves is dark and wet, and algae and moss grow on it. Soles find
   // no hold there, see dampness() in tread.js. `+"`above`"+` is the height over the water in metres.
   vec3 slimed(vec3 rock,float above,float grain,float fine,float snow){
@@ -154,6 +155,9 @@ export const weathering = `
     // The granite of Lovers' Rock is a paler grey than the rest.
     float grey=1.-smoothstep(95.,120.,distance(p.xz,vec2(733.,485.)));
     rock=mix(rock,vec3(1.03,1.,.955)*dot(rock,vec3(.3,.55,.15))*1.16,.78*grey);
+    // Lichen has long covered whatever the quarry did not touch, first as a grey film.
+    float wild=1.-smoothstep(0.,.15,cut);
+    rock*=mix(vec3(1.),mix(vec3(.79,.86,.98),vec3(1.13,1.15,1.15),smoothstep(-.07,.15,soft-.22)),.7*wild*(1.-.6*grey));
     #ifndef FAR
     // Hairline cracks wander across the blocks.
     vec3 px=dFdx(p)*.23,py=dFdy(p)*.23;
@@ -164,9 +168,23 @@ export const weathering = `
     #endif
     float pale=(1.-cut)*(.45+.55*side)*smoothstep(.36,.5,soft+.35*(cloud-.35))*(1.-seep);
     rock=mix(rock,vec3(.4,.425,.375)*(.55+1.3*fleck),pale*.5);
-    float damp=clamp(.55*ledge+.85*low+.5*smoothstep(.1,.8,n.y)-.12*n.x-.1*n.z,0.,1.4);
+    #ifndef FAR
+    // Its crusts show from near by, those of a finger's breadth only close up.
+    float crust1=(1.-smoothstep(.25,.6,cut))*(1.-smoothstep(9.,24.,dist))*(1.-seep);
+    if(crust1>0.){
+      vec3 a=abs(n);
+      vec2 q=a.y>.62?p.xz:a.x>a.z?p.zy:p.xy;
+      q+=.16*(texture2D(crust,q*1.3).rg-.22);
+      rock=crusted(rock,q*3.3,soft-.22,crust1,false);
+      if(dist<12.)rock=crusted(rock,mat2(.8,.6,-.6,.8)*q*7.9+31.,.7*(soft-.22),crust1*(1.-smoothstep(4.,12.,dist)),true);
+    }
+    #endif
+    // Most boulders in the woods wear a cap of golden moss, some hardly any.
+    float cap=wild*smoothstep(.5,.85,n.y)*(.25+.75*fract(hue*37.7));
+    float damp=clamp(.55*ledge+.85*low+.5*smoothstep(.1,.8,n.y)+.62*cap-.12*n.x-.1*n.z,0.,1.4);
     float moss=(1.-.93*cut)*smoothstep(.42,.64,damp*.62+.9*(cloud-.2)+.34*(fleck-.27));
     vec3 green=mix(vec3(.05,.074,.021),vec3(.16,.185,.052),smoothstep(.2,.55,soft+.5*(fleck-.27)));
+    green=mix(green,mix(vec3(.07,.07,.016),vec3(.29,.27,.075),soft*1.9),.8*cap);
     green=mix(green,green*vec3(1.35,1.02,.8),season.y*.7)*(.62+1.4*fleck);
     rock=mix(rock,green,moss*(1.-.9*season.z*smoothstep(.2,.6,n.y)));
     // Rock flour settles on flat ledges and along the foot of the working faces.

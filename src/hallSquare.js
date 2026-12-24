@@ -1,8 +1,10 @@
+import { openBin } from './openBin.js'
 import { addCrown, dandelion } from './treePlacement.js'
 import { plantedTrees } from './squareTrees.js'
 import { islandPaving, squareGarden } from './squareGarden.js'
 import {
   club,
+  hallBin,
   clubPoint,
   porch,
   terrace,
@@ -151,9 +153,9 @@ export function hallSquare(site) {
     bowl(u, w, ground(u, w) + (w === 30.51 || w === 40.45 ? 0.103 : 0.04), 0.61, 0x235182)
   garden.finish()
   // Dark green litter bin, just outside the last pair of doors.
-  for (const h of [0, 0.65]) box(11.54, 21.74 + h, 0.25, 0.46, 0.083, 0.42, 0x1d4439)
-  box(11.54, 22.04, 0.25, 0.46, 0.6, 0.37, 0x366054)
-  box(11.54, 22.31, 0.442, 0.33, 0.107, 0.02, 0x1a2520)
+  const [binU, binW] = hallBin
+  box(binU, 21.74, binW, 0.46, 0.083, 0.42, 0x1d4439)
+  openBin(box, binU, binW, 0.45, 0.39, 21.74, 22.43, 0x366054, { rim: 0x1d4439, edge: 0.06 })
   // Raised stone edging alongside the two diverging paths. Leave
   // openings into the transverse walk and across the foot of the island.
   function curb(u, w, v, t) {
