@@ -149,7 +149,8 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
     const now = brightness(ambient.color, ambient.intensity, sun.color, sun.intensity), then = brightness(swatch.setHex(0xe4efff), hours.daytime.ambient, other.setHex(hours.daytime.light), hours.daytime.power)
     const level = lit * then / now
     uniforms.roomlight.value.set(level * 1.05, level * .985, level * .87, 1)
-  } else if (day && shopAt(x, z) && mains(state) < 1) {
+  } else if (indoors && day && mains(state) < 1 && !inStairs(x, z) && !aboard(x, z) && shopAt(x, z) !== oldTower) {
+    // By day a shop without power is darker than the street.
     const level = roomLevel(state)
     uniforms.roomlight.value.set(r * level, g * level, b * level, 0)
   }
@@ -167,7 +168,8 @@ export function roomLight(state, x, y, z) {
   }
   const shop = shopAt(x, z)
   if (shop === oldTower) return 0
-  if (shop !== powerHouse) return mains(state)
+  // A train brings its own power.
+  if (shop !== powerHouse) return aboard(x, z) ? 1 : mains(state)
   const [u, d] = powerHouse.coords(x, z)
   // The batteries of the substation keep one weak lamp alight in front.
   return d < 3.5 ? .35 + .65 * mains(state) : Math.max(.2, mains(state) * state[(d < 6.2 && u > 6.9 && u < 8.3 ? keys[0] : keys[1]).at] || 0)

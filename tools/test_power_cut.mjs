@@ -12,9 +12,14 @@ import { powerHouse } from '../src/powerHousePlan.js'
 import { lamplight } from '../src/shopKit.js'
 import { shopPosition } from '../src/marketPlan.js'
 import { humMap } from '../src/townHums.js'
+import { aboard, datum } from '../src/stationPlan.js'
 import { eastMap } from '../src/eastRidge.js'
 
 const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647
+// Somewhere inside the train at the station.
+function aboardAt() {
+  for (let x = 600; x < 1100; x += 3) for (let z = 900; z < 1300; z++) if (aboard(x, z)) return [x, z]
+}
 const storm = more => ({ weather: 'thunderstorm', season: 2, timeOfDay: 'night', ...more })
 // A storm in which lightning strikes every twenty seconds.
 function weather(cut, state, seconds, each = () => {}) {
@@ -116,6 +121,8 @@ test('shops go dark, and the substation keeps the weak lamp of its batteries', (
   const [x, z] = shopPosition(9, 9), night = storm()
   assert.equal(roomLight(night, x, 30, z), 1)
   assert.equal(roomLight({ ...night, mains: 0 }, x, 30, z), 0)
+  const seat = aboardAt()
+  assert.equal(roomLight({ ...night, mains: 0 }, seat[0], datum + 2, seat[1]), 1, 'a train has power of its own')
   const [u, w] = powerHouse.point(7.6, 2)
   const lit = roomLight(night, u, powerHouse.level + 1.6, w), weak = roomLight({ ...night, mains: 0 }, u, powerHouse.level + 1.6, w)
   assert.ok(lit === 1 && weak > 0.2 && weak < 0.5, `${lit} ${weak}`)
