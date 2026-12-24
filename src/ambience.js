@@ -24,6 +24,7 @@ import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
 import { cryHeard, cryKinds, crySound, cryTakes } from './catVoice.js'
+import { yardHeard, yardSound, yardTakes } from './yardVoice.js'
 import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { under } from './dive.js'
@@ -664,6 +665,26 @@ export function walkAmbience(data, state, notify) {
     cries++
   }
 
+  // The hens and the dogs of the yards, each from where it is. Through the wall of a room
+  // only the crowing and the barking come.
+  async function yard({ kind, name, take = Math.floor(Math.random() * yardTakes), big = 1, ...voice }) {
+    if (!active || state.mode !== 'walk') return
+    if (kind === 'cock') {
+      const heard = hearing(kind, [voice.x, voice.z], state)
+      if (heard.level > .004) call({ kind, ...heard, level: heard.level * (voice.shut ? .5 : 1), times: [{ delay: 0, take, level: 1 }], rate: 1 })
+      return
+    }
+    const heard = yardHeard(kind ?? name, voice, state)
+    if (!heard || heard.level < .002) return
+    const rate = (.95 + .1 * Math.random()) / (kind || name === 'growl' ? big ** .8 : 1)
+    if (kind) return call({ kind, ...heard, times: [{ delay: 0, take, level: 1 }], rate })
+    const inside = !mix || mix.outside < 1
+    if (inside && !(mix?.outside > .1)) return
+    const now = context.currentTime, buffer = await stage.sound('yard' + name + take, () => yardSound(context, name, take))
+    if (!active || context.currentTime - now > .5) return
+    stage.play(buffer, { ...heard, rate, level: heard.level * (inside ? mix.outside : 1) })
+  }
+
   // Brief intercom buzz on the same master channel as the walking sounds.
   function buzzer() {
     if (!active) return
@@ -1098,6 +1119,7 @@ export function walkAmbience(data, state, notify) {
     thunder,
     purr,
     meow,
+    yard,
     expectCats,
     rockSignal,
     groundShake,

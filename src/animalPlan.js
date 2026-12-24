@@ -18,6 +18,12 @@ export const animals = {
   elk: { shy: 36, pace: 4.6, sight: 230, ru: 'лося', en: 'the elk' },
   cow: { shy: 0, pace: 1.5, sight: 330, ru: 'корову', en: 'the cow' },
 }
+// Those that are kept in the yards at the edge of town: see backyardPlan.js.
+export const kept = {
+  dog: { sight: 120, ru: 'собаку', en: 'the dog' },
+  hen: { sight: 80, ru: 'кур', en: 'the hens' },
+}
+export const creatures = { ...animals, ...kept }
 
 const [autumn, winter] = [2, 3]
 const dark = s => s.timeOfDay === 'evening' || s.timeOfDay === 'night'
@@ -40,6 +46,8 @@ export const coatOf = (kind, s) => kind === 'elk' ? s.season === 1 || s.season =
 const likes = {
   squirrel: new Set(['semechki', 'kozinaki', 'arahis', 'hanging-peanuts', 'shcherbet']),
   hedgehog: treats,
+  dog: treats,
+  hen: new Set(crumbIds),
   cow: new Set([...crumbIds.filter(id => !/^(sweets|semechki)/.test(id)), 'carrot']),
 }
 export const eats = (kind, food) => !!food && !!likes[kind]?.has(food)

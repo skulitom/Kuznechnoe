@@ -13,10 +13,10 @@ export const grain = (a, b, c = 0) => {
 }
 
 // Every animal has the same bones: the spine from the hips to the head, two ears, five in
-// the tail and three in each leg.
+// the tail and three in each leg. Some have a lower jaw as well.
 export const boneNames = ['hips', 'waist', 'chest', 'neck', 'head', 'earL', 'earR', 'tail0', 'tail1', 'tail2', 'tail3', 'tail4',
-  ...['frontL', 'frontR', 'hindL', 'hindR'].flatMap(leg => [leg + 0, leg + 1, leg + 2])]
-const boneOf = Object.fromEntries(boneNames.map((name, i) => [name, i]))
+  ...['frontL', 'frontR', 'hindL', 'hindR'].flatMap(leg => [leg + 0, leg + 1, leg + 2]), 'jaw']
+export const boneOf = Object.fromEntries(boneNames.map((name, i) => [name, i]))
 export const legNames = ['frontL', 'frontR', 'hindL', 'hindR']
 
 const paint = new T.Color()
@@ -35,7 +35,7 @@ function distance([x, y, z], [a, b]) {
 }
 
 // Puts a skin together from its parts. A part goes with one bone, or bends with several.
-function sculpture(rest, unit) {
+export function sculpture(rest, unit) {
   const parts = []
   // `held` tells how firmly a corner stays with the first of the bones.
   function add(position, colour, index, bones, soft = 1, held = () => 0) {
@@ -124,22 +124,24 @@ function sculpture(rest, unit) {
 
 // `spine` has six joints as [y, z], from the hips to the nose, `tail` six more and each leg
 // four: the shoulder or the hip, the elbow or the knee, the wrist or the hock, and the toes.
-function skeleton({ spine, tail, front, hind, ears }) {
+// `wings` names the bone of the spine that the ears hang from, if they are wings.
+export function skeleton({ spine, tail, front, hind, ears, jaw, wings }) {
   const pieces = [], joint = ([y, z]) => [0, y, z], flip = ([x, y, z]) => [-x, y, z]
   for (let i = 0; i < 5; i++) pieces.push([joint(spine[i]), joint(spine[i + 1])])
   pieces.push(ears, ears.map(flip))
   for (let i = 0; i < 5; i++) pieces.push([joint(tail[i]), joint(tail[i + 1])])
   const legs = [front, front.map(flip), hind, hind.map(flip)]
   for (const leg of legs) for (let i = 0; i < 3; i++) pieces.push([leg[i], leg[i + 1]])
-  return { pieces, legs, spine: spine.map(joint), tail: tail.map(joint), ears: [ears[0], flip(ears[0])] }
+  if (jaw) pieces.push(jaw.map(joint))
+  return { pieces, legs, spine: spine.map(joint), tail: tail.map(joint), ears: [ears[0], flip(ears[0])], ...(jaw && { jaw: joint(jaw[0]) }), wings }
 }
-const spineBones = ['hips', 'waist', 'chest', 'neck', 'head']
-const both = make => [make(1, 'L'), make(-1, 'R')]
-const ring = ([y, z, w, up, down]) => [0, y, z, w, up, down ?? up]
+export const spineBones = ['hips', 'waist', 'chest', 'neck', 'head']
+export const both = make => [make(1, 'L'), make(-1, 'R')]
+export const ring = ([y, z, w, up, down]) => [0, y, z, w, up, down ?? up]
 
 // A leg through its joints. `thick` has [width, depth] at the shoulder, above and below each
 // joint and at the foot.
-function limb(s, rest, name, thick, coat, options) {
+export function limb(s, rest, name, thick, coat, options) {
   const n = legNames.indexOf(name), [a, b, c, d] = rest.legs[n], along = (p, q, t) => p.map((v, k) => mix(v, q[k], t))
   const spots = [along(a, b, -.3), a, along(a, b, .5), b, along(b, c, .5), along(b, c, .92), along(c, d, .3), along(c, d, .95)]
   // The first ring is hidden inside the body and stays there.

@@ -80,10 +80,12 @@ export const calls = {
     site: ({ yards }, s, random) => pick(yards, s.x, s.z, 110, 700, random),
   },
   cock: {
-    gain: 0.17, ref: 120, range: 800, takes: 4, each: 2, repeat: [1, 2], every: [4.5, 9],
+    gain: 0.17, ref: 120, range: 1000, takes: 4, each: 2, repeat: [1, 2], every: [4.5, 9],
     gap: s => s.timeOfDay === 'morning' ? 34 : 210,
     when: s => bright.has(s.timeOfDay) && !raining(s.weather),
     site: ({ yards }, s, random) => pick(yards, s.x, s.z, 190, 780, random),
+    // The roosters of the yards crow by themselves, where they stand: see hens.js.
+    own: true,
   },
   cuckoo: {
     gain: 0.2, ref: 130, range: 640, takes: 3, repeat: [4, 12], every: [1.16, 1.24], steady: true,
@@ -198,7 +200,7 @@ export function callWatch(data, random = Math.random, seen = () => []) {
     const events = []
     for (const kind of callKinds) {
       const call = calls[kind]
-      if (!call.when(s)) continue
+      if (call.own || !call.when(s)) continue
       if (!due.has(kind)) {
         // Nobody should wait minutes for the first sign of life.
         due.set(kind, time + 3 + call.gap(s) * between(random, 0.08, 0.7))

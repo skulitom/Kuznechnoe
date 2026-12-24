@@ -3,6 +3,7 @@ import { streetLawn, trodden } from './pionerskayaPlan.js'
 import { onLakePlots } from './zaozyornayaPlan.js'
 import { onShkolnayaFloor, onShkolnayaPlots } from './shkolnayaPlan.js'
 import { onAlmazFloor, onAlmazPlots } from './almazPlan.js'
+import { onBackyard } from './backyardPlan.js'
 import { onGardenFloor, onGardenStreets } from './gardenStreetsPlan.js'
 import { onMiddleFloor, onMiddlePlots } from './tsentralnayaHomesPlan.js'
 import { onLadozhskaya } from './ladozhskayaPlan.js'
@@ -249,7 +250,7 @@ export function plantPatches(plants, roads, walks, wet) {
         (size > 0.56 && switchClearing(x, z)) ||
         margin < spread ||
         roads.blocked(x, z, null, spread) ||
-        wet(x, z, 0.11) || trodden(x, z) || youthTrodden(x, z) || jubileeTrodden(x, z) || onShkolnayaFloor(x, z, spread) || onAlmazFloor(x, z, spread) || onGardenFloor(x, z, spread) || onMiddleFloor(x, z, spread)
+        wet(x, z, 0.11) || trodden(x, z) || youthTrodden(x, z) || jubileeTrodden(x, z) || onShkolnayaFloor(x, z, spread) || onAlmazFloor(x, z, spread) || onBackyard(x, z, spread * .6) || onGardenFloor(x, z, spread) || onMiddleFloor(x, z, spread)
       )
         continue
       occupied.add(cell)

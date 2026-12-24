@@ -50,6 +50,7 @@ import { onPineRoad } from './pineRoadPlan.js'
 import { onRoadPlots, onSouthRoad, stoneView } from './southRoadPlan.js'
 import { onShkolnayaFloor, onShkolnayaPlots } from './shkolnayaPlan.js'
 import { onAlmazFloor, onAlmazPlots } from './almazPlan.js'
+import { onBackyard } from './backyardPlan.js'
 import { onGardenFloor, onGardenStreets } from './gardenStreetsPlan.js'
 import { byMiddleStreet, onMiddleFloor, onMiddlePlots } from './tsentralnayaHomesPlan.js'
 import { pondOpening } from './forestPondPlan.js'
@@ -1195,7 +1196,7 @@ export function forest(
     let broad = trees[i + 2] > 255
     if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
-      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || byMiddleStreet(x, z) || onMiddleFloor(x, z, 1.2) || onLakePlots(x, z) || onLadozhskaya(x, z) ||
+      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onBackyard(x, z, .8) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || byMiddleStreet(x, z) || onMiddleFloor(x, z, 1.2) || onLakePlots(x, z) || onLadozhskaya(x, z) ||
       hallMeadow(x, z) ||
       onPioneerPaving(x, z, 2.3) ||
       inCourt(x, z, 2.49) ||
@@ -1360,7 +1361,7 @@ export function forest(
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
     if (onCentreBay(x, z, h * 0.7) || (d >= 0 && onBendPaving(x, z, h * .7))) continue
-    if (onRailApron(x, z, h * 0.4) || (k < 8 && d >= 0 && (onPlotFloor(x, z, h * 0.25) || onLakeFloor(x, z, h * 0.25) || onLadozhskayaFloor(x, z, h * 0.25) || onShkolnayaFloor(x, z, h * 0.25) || onAlmazFloor(x, z, h * 0.25) || onGardenFloor(x, z, h * 0.25) || onMiddleFloor(x, z, h * 0.25)))) continue
+    if (onRailApron(x, z, h * 0.4) || (k < 8 && d >= 0 && (onPlotFloor(x, z, h * 0.25) || onLakeFloor(x, z, h * 0.25) || onLadozhskayaFloor(x, z, h * 0.25) || onShkolnayaFloor(x, z, h * 0.25) || onAlmazFloor(x, z, h * 0.25) || onBackyard(x, z, h * 0.4) || onGardenFloor(x, z, h * 0.25) || onMiddleFloor(x, z, h * 0.25)))) continue
     if (k < 8 && d >= 0 && (onHospital(x, z, 0.1 + h * 0.3) || onFireStation(x, z, 0.1 + h * 0.3) || stationGrounds(x, z))) continue
     if (k < 8 && d >= 0 && (onRestHouse(x, z, h * 0.1) || onLawn(x, z) || onCorner(x, z, h * 0.15) || onPineRoad(x, z, h * 0.15) || onSouthRoad(x, z, h * 0.15) || stoneView(x, z) || onMilka(x, z, h * 0.3))) continue
     if (k < 8 && d >= 0 && !inHedge(x, z) && roads.blocked(x, z, null, 0.3 + 0.74 * h)) continue
@@ -1593,7 +1594,7 @@ export function verges(scene, data, H, season, roads, plants, overcast, breeze, 
           if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
           if (
             onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) || onBendPaving(a, b, .38) ||
-            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onPineRoad(a, b, 0.1) || onSouthRoad(a, b, 0.1) || onMilka(a, b, 0.05) || onLakeFloor(a, b, 0.1) || onLadozhskayaFloor(a, b, 0.1) || onShkolnayaFloor(a, b, 0.1) || onAlmazFloor(a, b, 0.1) || onGardenFloor(a, b, 0.1) || onMiddleFloor(a, b, 0.1) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
+            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onPineRoad(a, b, 0.1) || onSouthRoad(a, b, 0.1) || onMilka(a, b, 0.05) || onLakeFloor(a, b, 0.1) || onLadozhskayaFloor(a, b, 0.1) || onShkolnayaFloor(a, b, 0.1) || onAlmazFloor(a, b, 0.1) || onBackyard(a, b) || onGardenFloor(a, b, 0.1) || onMiddleFloor(a, b, 0.1) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
             onStadium(a, b, 1.3) ||
             inCourt(a, b, 0.16) ||
             byYard(a, b, 0.16) ||

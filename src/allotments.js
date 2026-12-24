@@ -1,4 +1,5 @@
 import { novBuildings, novSheds, byYard } from './novYards.js'
+import { onBackyard } from './backyardPlan.js'
 import { pondHuts, pondFences, pondTrails, pondBeds } from './forestPondPlan.js'
 import { gardens, gardenEdges, panelHeight, inGarden, site, pathBounds, plotPaths } from './allotmentPlan.js'
 import { paving } from './paving.js'
@@ -510,6 +511,7 @@ export function allotments({
       const bed = site(center.x, center.z, l * 2, 1.08, a)
       if (
         byYard(center.x, center.z, 1.4) ||
+        [center, ...points].some(q => onBackyard(q.x, q.z, .3)) ||
         (x > 1900 && [center, ...points].some(p => pondTrails.blocked(p.x, p.z, null, 0.48))) ||
         occupied.some((b) => b.overlaps(bed, 0.36)) ||
         [...points, center].some((q) => roadLookup.blocked(q.x, q.z, null, 0.72))

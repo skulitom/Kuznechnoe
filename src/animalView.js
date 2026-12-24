@@ -1,8 +1,11 @@
 import * as T from 'three'
-import { animals } from './animalPlan.js'
+import { creatures } from './animalPlan.js'
 import { animalGeometry, cowBell, restOf } from './animalModel.js'
 import { animalRig, bodies } from './animalPose.js'
 import { coats } from './animalCoats.js'
+import { chains } from './chains.js'
+import { collar, dogGeometry, dogPose, dogRest } from './dogModel.js'
+import { henGeometry, henPose, henRest } from './henModel.js'
 import { onHand } from './animals.js'
 import { disc } from './birdView.js'
 import { herdsman } from './herdsman.js'
@@ -14,7 +17,8 @@ const smooth = t => t * t * (3 - 2 * t)
 // The coat of one animal. The hair is a fine grain that stays with the skin. White hide of a cow
 // takes on patches, and an elk among far trees can fade out.
 // [hairs in a metre, how much they show]
-const hairs = { squirrel: [520, .34], hedgehog: [420, .22], hare: [330, .3], elk: [95, .3], cow: [120, .13] }
+const hairs = { squirrel: [520, .34], hedgehog: [420, .22], hare: [330, .3], elk: [95, .3], cow: [120, .13], dog: [150, .24], hen: [300, .12] }
+const rests = { ...restOf, dog: dogRest, hen: henRest }, poses = { ...bodies, dog: dogPose, hen: henPose }, shapes = { dog: dogGeometry, hen: henGeometry }
 function skin(kind) {
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   const uniforms = { hair: { value: new T.Vector2(...hairs[kind]) }, seen: { value: 1 }, dark: { value: new T.Color() }, light: { value: new T.Color() }, patches: { value: 0 } }
@@ -51,14 +55,14 @@ function skin(kind) {
 
 const geometries = new Map()
 function body(kind, variant) {
-  const key = kind + !!variant
-  if (!geometries.has(key)) geometries.set(key, animalGeometry(kind, variant))
+  const key = kind + (variant || '')
+  if (!geometries.has(key)) geometries.set(key, shapes[kind]?.(variant || undefined) ?? animalGeometry(kind, variant))
   return geometries.get(key)
 }
 
 // One animal that can be put anywhere and in any pose.
 export function creature(kind, { variant = false, coat = kind === 'cow' ? 'black' : '', seed = 0 } = {}) {
-  const rest = restOf[kind], rig = animalRig(rest), material = skin(kind), { look } = material.userData, mesh = new T.SkinnedMesh(body(kind, variant), material)
+  const rest = rests[kind], rig = animalRig(rest), material = skin(kind), { look } = material.userData, mesh = new T.SkinnedMesh(body(kind, variant), material)
   // The bones are worked out in the animal's own space, not in the scene.
   mesh.bindMode = 'detached'
   mesh.bind(new T.Skeleton(rig.bones.map(matrixWorld => ({ matrixWorld })), rig.bones.map(() => new T.Matrix4())), new T.Matrix4())
@@ -87,8 +91,10 @@ export function creature(kind, { variant = false, coat = kind === 'cow' ? 'black
       }
       if (bell) bell.visible = has
     },
+    // Where a point of the body at rest is now, in the animal's own space.
+    point: (bone, [x, y, z], out) => out.set(x, y, z).applyMatrix4(rig.bones[bone]),
     pose(state) {
-      rig.pose(bodies[kind](state, rest))
+      rig.pose(poses[kind](state, rest))
       if (!bell) return
       bell.matrix.copy(rig.bones[3])
       bell.matrixWorldNeedsUpdate = true
@@ -106,6 +112,7 @@ export function animalView(scene, prepare, reduced) {
   shadows.visible = shadows.frustumCulled = false
   shadows.instanceMatrix.setUsage(T.DynamicDrawUsage)
   group.add(shadows)
+  const drawChains = chains(group, prepare), tied = [], hook = new T.Vector3()
   const matrix = new T.Matrix4(), local = new T.Matrix4(), turn = new T.Quaternion(), way = new T.Quaternion(), tilt = new T.Euler(0, 0, 0, 'YXZ'), at = new T.Vector3(), size = new T.Vector3(), forward = new T.Vector3()
   const X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), from = new T.Vector3()
   let man
@@ -159,8 +166,9 @@ export function animalView(scene, prepare, reduced) {
     const list = wild?.list ?? [], eye = camera.position, slope = list.length ? viewSlope(camera, forward) : 0, ids = new Set()
     let mayMake = true
     shadows.count = 0
+    tied.length = 0
     for (const c of list) {
-      const { sight } = animals[c.kind], d = hypot(c.x - eye.x, c.z - eye.z), held = c === wild.held
+      const { sight } = creatures[c.kind], d = hypot(c.x - eye.x, c.z - eye.z), held = c === wild.held
       if (d > sight + 20 && !held) continue
       const b = bodyFor(c, mayMake || first)
       if (!b) continue
@@ -176,11 +184,13 @@ export function animalView(scene, prepare, reduced) {
       else stand(c, d)
       b.mesh.matrix.copy(matrix)
       b.mesh.matrixWorldNeedsUpdate = true
+      if (c.chain && d < 60) tied.push({ ...c, hook: b.point(3, collar, hook).applyMatrix4(matrix).toArray() })
       if (held || c.fall || c.up || d > 70 || c.seen < .5 || shadows.count === shadows.instanceMatrix.count) continue
-      const [wide, long] = { squirrel: [.075, .13], hedgehog: [.1, .14], hare: [.15, .3], elk: [.62, 1.25], cow: [.62, 1.25] }[c.kind]
+      const [wide, long] = { squirrel: [.075, .13], hedgehog: [.1, .14], hare: [.15, .3], elk: [.62, 1.25], cow: [.62, 1.25], dog: [.24, .5], hen: [.13, .18] }[c.kind]
       matrix.compose(at.set(c.x, c.y + .014, c.z), turn.setFromEuler(tilt.set(-c.pitch, c.yaw, 0)), size.set(wide * c.size, 1, long * c.size))
       shadows.setMatrixAt(shadows.count++, matrix)
     }
+    drawChains(tied, wild?.ground)
     shadows.visible = shadows.count > 0
     shadows.instanceMatrix.needsUpdate = shadows.visible
     for (const [id, b] of worn) if (!ids.has(id)) {

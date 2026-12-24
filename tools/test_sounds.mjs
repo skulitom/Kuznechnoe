@@ -312,7 +312,9 @@ test('distant calls keep to their season, hour, weather and place', () => {
   const kinds = events => new Set(events.map(e => e.kind))
   const wood = [1094, 211], lake = [-823, -1520]
   const spring = kinds(heard(...wood, { season: 0, timeOfDay: 'morning' }))
-  for (const kind of ['cuckoo', 'woodpecker', 'cock', 'dog', 'train', 'bell']) assert.ok(spring.has(kind), kind)
+  for (const kind of ['cuckoo', 'woodpecker', 'dog', 'train', 'bell']) assert.ok(spring.has(kind), kind)
+  // Every crow comes from a rooster in its yard: see test_backyards.mjs.
+  assert.ok(!spring.has('cock'))
   const winter = kinds(heard(...wood, { season: 3 }))
   assert.ok(winter.has('bullfinch') && winter.has('tit') && !winter.has('cuckoo') && !winter.has('swift') && !winter.has('gull'))
   const night = kinds(heard(...wood, { timeOfDay: 'night' }))

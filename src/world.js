@@ -97,7 +97,7 @@ import { berrySpots, smallPlaces } from './berryPlan.js'
 import { campLogs, hearthView } from './hearthView.js'
 import { thickets } from './thickets.js'
 import { grassSnakes } from './snakes.js'
-import { wildlife } from './animals.js'
+import { livestock } from './backyardLife.js'
 import { elkPlaces } from './animalPlan.js'
 import { animalView } from './animalView.js'
 import { betweenHouses, flowerHeads } from './flowerHeads.js'
@@ -105,6 +105,7 @@ import { insects as smallWings } from './insects.js'
 import { cranePair, gulls, swifts, underRoof, waterFlocks } from './birdPlan.js'
 import { flocks } from './birds.js'
 import { birdView } from './birdView.js'
+import { onBackyard } from './backyardPlan.js'
 import { insectView } from './insectView.js'
 import { plantAtlas } from './plantAtlas.js'
 import { snakeView } from './snakeView.js'
@@ -565,7 +566,7 @@ export async function createWorld(canvas, townData, progress) {
   // Trunks that have come down, boulders, stumps and anthills lie away from the
   // paths, the houses and the campfires.
   const brush = thickets(bushes), everyTree = surveyWoods(new Uint16Array(trees))
-  const openWood = (x, z, r) => !trodden.blocked(x, z, null, r + .35) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
+  const openWood = (x, z, r) => !trodden.blocked(x, z, null, r + .35) && !onBackyard(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
     !lakeAt(x, z) && !exposed(x, z) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) &&
     houses(x - 12, z, x + 12, z) && houses(x, z - 12, x, z + 12)
   forestPlants = woodPlants(patches, everyTree, soil, (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, .15), (x, z) => {
@@ -704,7 +705,7 @@ export async function createWorld(canvas, townData, progress) {
     })
     return found === undefined ? undefined : stems(found)
   }
-  const animals = wildlife({ ground: floor, where: animalGround, trees: everyTree, stem: stemAt, edges: () => elkPlaces(elkEdge), clear: betweenHouses(data.buildings) })
+  const animals = livestock({ ground: floor, where: animalGround, trees: everyTree, stem: stemAt, edges: () => elkPlaces(elkEdge), clear: betweenHouses(data.buildings) })
   const showAnimals = animalView(scene, material => materials.prepare(material), reduced)
   let rippled = 0
   const cats = neighbourhoodCats(scene, H, trodden)
@@ -906,7 +907,7 @@ export async function createWorld(canvas, townData, progress) {
     if (mode === 'walk') showWoodFloor.draw(reduced ? 0 : time)
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
-    showBirds(mode === 'walk' && !at ? birds.list : [], birds.scraps, camera)
+    showBirds(mode === 'walk' && !at ? birds.list : [], animals.scraps.length ? [...birds.scraps, ...animals.scraps] : birds.scraps, camera)
     showAnimals(mode === 'walk' && !at ? animals : null, camera, time)
     grassVisibility(camera)
     field.draw(camera, mode === 'walk' ? [state, ...others] : [])

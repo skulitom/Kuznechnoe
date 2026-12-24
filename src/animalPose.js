@@ -4,7 +4,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 // feet are, and the legs bend to reach them.
 const { PI, cos, hypot, max, min, sin, sqrt } = Math
 const mix = (a, b, t) => a + (b - a) * t
-const smooth = (t, a = 0, b = 1) => {
+export const smooth = (t, a = 0, b = 1) => {
   const u = max(0, min(1, (t - a) / (b - a)))
   return u * u * (3 - 2 * u)
 }
@@ -48,7 +48,7 @@ export function animalRig(rest) {
     stretch(first + 2, [C, D], c, b.copy(d).sub(c).normalize().multiplyScalar(hypot(D[0] - C[0], D[1] - C[1], D[2] - C[2])).add(c))
   }
   const point = new Vector3()
-  function pose({ lift = 0, shift: ahead = 0, bend = [0, 0, 0, 0, 0], yaw = [0, 0, 0, 0, 0], roll = 0, ears = [0, 0], fan = [0, 0], tail, wag = 0, feet, tuck = 0, mouth = 0 }) {
+  function pose({ lift = 0, shift: ahead = 0, bend = [0, 0, 0, 0, 0], yaw = [0, 0, 0, 0, 0], roll = 0, ears = [0, 0], fan = [0, 0], rise = [0, 0], tail, wag = 0, feet, tuck = 0, mouth = 0, jaw = 0 }) {
     let pitch = 0, side = 0
     point.set(0, rest.spine[0][1] + lift, rest.spine[0][2] + ahead)
     for (let i = 0; i < 5; i++) {
@@ -57,7 +57,13 @@ export function animalRig(rest) {
       place(i, rest.spine[i], point, pitch, side, i === 4 ? roll : 0)
       if (i < 4) at(rest.spine[i + 1], point).applyMatrix4(bones[i])
     }
-    for (const i of [0, 1]) {
+    if (rest.jaw) place(24, rest.jaw, at(rest.jaw, point).applyMatrix4(bones[4]), pitch - jaw, side, roll)
+    // Wings lie along the body. They open to the side and lift.
+    if (rest.wings !== undefined) for (const i of [0, 1]) {
+      const k = i ? -1 : 1, sum = turns => turns.slice(0, rest.wings + 1).reduce((a, b) => a + b, 0)
+      at(rest.ears[i], point).applyMatrix4(bones[rest.wings])
+      place(5 + i, rest.ears[i], point, sum(bend) + ears[i], sum(yaw) - k * fan[i], k * rise[i])
+    } else for (const i of [0, 1]) {
       at(rest.ears[i], point).applyMatrix4(bones[4])
       place(5 + i, rest.ears[i], point, pitch + ears[i], side + (i ? -1 : 1) * fan[i], (i ? -1 : 1) * fan[i] * .4)
     }
@@ -97,11 +103,13 @@ export const strides = {
   hare: { bound: { step: .3, lift: .12 }, walk: { step: .1, lift: .03 } },
   elk: { walk: { step: .82, lift: .16 }, trot: { step: 1.05, lift: .34 } },
   cow: { walk: { step: .58, lift: .1 } },
+  dog: { walk: { step: .36, lift: .07 }, trot: { step: .46, lift: .1 }, bound: { step: .5, lift: .15 } },
+  hen: { walk: { step: .15, lift: .05 }, trot: { step: .24, lift: .07 } },
 }
 // Metres covered in one round of all four feet.
 export const roundLength = (kind, gait) => strides[kind][gait].step / gaits[gait].ground * (gait === 'bound' ? 1.5 : 1)
 
-function stepping(rest, kind, gait, phase, much, out) {
+export function stepping(rest, kind, gait, phase, much, out) {
   const { step, lift } = strides[kind][gait], { at, ground } = gaits[gait]
   for (let n = 0; n < 4; n++) {
     const [x, y, z] = rest.legs[n][3], p = (phase - at[n] + 2) % 1, down = p < ground, u = down ? p / ground : (p - ground) / (1 - ground)
@@ -122,7 +130,7 @@ function stepping(rest, kind, gait, phase, much, out) {
 // the step, `sit`, `eat`, `alert`, `look` and `tip` which way the head turns.
 const none = { go: 0, phase: 0, gait: '', sit: 0, eat: 0, alert: 0, look: 0, tip: 0, crouch: 0, ball: 0, time: 0, flick: 0, seed: 0, reach: 0, cling: 0 }
 export const stillness = () => ({ ...none })
-const put = (foot, x, y, z, tilt, t) => {
+export const put = (foot, x, y, z, tilt, t) => {
   foot[0] = mix(foot[0], x, t)
   foot[1] = mix(foot[1], y, t)
   foot[2] = mix(foot[2], z, t)

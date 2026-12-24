@@ -25,6 +25,7 @@ import { laneThings } from './zelyonayaPlan.js'
 import { lakeThings } from './zaozyornayaPlan.js'
 import { isShkolnayaHouse, schoolHouse, shkolnayaObstacles } from './shkolnayaPlan.js'
 import { almazObstacles, isAlmazHouse, markHouse } from './almazPlan.js'
+import { backyardObstacles } from './backyardPlan.js'
 import { gardenStreetObstacles, isGardenStreetHouse } from './gardenStreetsPlan.js'
 import { isMiddleHome, middleObstacles } from './tsentralnayaHomesPlan.js'
 import { dormitoryId, ladozhskayaObstacles } from './ladozhskayaPlan.js'
@@ -254,7 +255,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (data.buildings.some(([id]) => id === cornerId)) for (const p of yardObstacles()) index(p)
   if (data.buildings.some(([id]) => id === hospitalId)) for (const item of hospitalObstacles()) index(item)
   if (data.buildings.some(([id]) => id === schoolHouse)) for (const item of shkolnayaObstacles()) index(item)
-  if (data.buildings.some(([id]) => id === markHouse)) for (const item of almazObstacles()) index(item)
+  if (data.buildings.some(([id]) => id === markHouse)) for (const item of [...almazObstacles(), ...backyardObstacles()]) index(item)
   if (data.buildings.some(([id]) => isGardenStreetHouse(id))) for (const item of gardenStreetObstacles()) index(item)
   if (data.buildings.some(([id]) => isMiddleHome(id))) for (const item of middleObstacles()) index(item)
   if (data.buildings.some(([id]) => id === dormitoryId)) for (const item of ladozhskayaObstacles()) index(item)

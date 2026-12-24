@@ -1,0 +1,304 @@
+// The watchdogs at the garages and the sheds. One lies by its kennel until somebody comes near.
+// Then it gets up and growls, and whoever comes closer has it rushing out to the end of its
+// chain, along its wire or against the inside of its door. It frightens, and never bites. Something
+// with meat in it makes a friend of it for as long as the game is open.
+import { eats } from './animalPlan.js'
+import { roundLength, stillness } from './animalPose.js'
+import { indoors, watchdogs as places } from './backyardPlan.js'
+import { hash } from './fallenSticks.js'
+
+const { PI, abs, atan2, cos, exp, floor, hypot, max, min, sin } = Math
+const wrap = a => atan2(sin(a), cos(a))
+const damp = (from, to, rate, dt) => to + (from - to) * exp(-rate * dt)
+const clamp = (v, a, b) => max(a, min(b, v))
+const near = 125, rays = 40
+// From how far off it hears somebody, and from where on it comes out, beyond what it can reach.
+export const hears = 9.5, rushes = 4.2
+// Whoever stands quite still for so long no longer interests it.
+export const patience = 13
+
+export function kennels({ ground, random = Math.random }) {
+  const live = new Map(), trust = new Set(), eaten = new Set()
+  let open = () => true, list = [], sounds = [], calls = [], cleared = [], close = false, time = 0
+  const between = (a, b) => a + (b - a) * random()
+  const say = (name, c, level = 1, more) => sounds.push({ name, x: c.x, z: c.z, level, big: c.size, ...more })
+
+  // How far it can get from the ring in every direction, before a wall or a fence.
+  function room(p) {
+    const [x, z] = p.ring, k = p.kennel
+    return Array.from({ length: rays }, (_, i) => {
+      const a = 2 * PI * i / rays
+      for (let r = .5; r <= p.chain; r += .35) {
+        const u = x + r * sin(a), v = z + r * cos(a)
+        if (!k.contains(u, v, .55) && !open(u, v)) return max(.4, r - .6)
+      }
+      return p.chain - .3
+    })
+  }
+  function wake(p, s) {
+    const inside = p.kind !== 'hole' && (indoors(s) || s.timeOfDay === 'night'), [x, z] = p.kind === 'hole' ? behind(p, .75) : inside ? p.inside : p.home
+    const c = { kind: 'dog', id: 'dog ' + p.id, place: p, variant: p.coat, coat: '', size: p.size, x, y: ground(x, z), z, yaw: -p.a, pitch: 0, speed: 0, seed: 40 * hash(p.ring?.[0] ?? p.hole?.[0] ?? p.run.x, 1, 651), seen: 1, up: null, ahead: null, mode: 'rest', age: 0, bark: 0, next: 0, anger: 0, bored: 0, tug: 0, full: 0, petted: 0, pose: stillness(), chain: p.kind === 'chain' ? p.chain : 0, ring: p.ring }
+    Object.assign(c.pose, { seed: c.seed, lie: p.kind === 'hole' ? 0 : 1 })
+    if (p.ring) c.room = room(p)
+    if (p.kind === 'hole') c.sill = max(...[-.5, 0, .5].map(t => ground(p.door[0] + cos(p.a) * t * p.wide - sin(p.a) * .1, p.door[1] + sin(p.a) * t * p.wide + cos(p.a) * .1))) + .06
+    live.set(c.id, c)
+    return c
+  }
+  const behind = (p, deep, along = 0) => [p.hole[0] + sin(p.a) * deep + cos(p.a) * along, p.hole[1] - cos(p.a) * deep + sin(p.a) * along]
+  // The nearest spot it can get to.
+  function within(c, x, z) {
+    const p = c.place
+    if (p.kind === 'run') {
+      const dx = x - p.run.x, dz = z - p.run.z, u = dx * cos(p.a) + dz * sin(p.a), v = -dx * sin(p.a) + dz * cos(p.a)
+      return p.run.point(clamp(u, -p.w / 2 + .45, p.w / 2 - .45), clamp(v, -p.d / 2 + .45, p.d / 2 - .62))
+    }
+    const [a, b] = p.ring, dx = x - a, dz = z - b, r = hypot(dx, dz), i = ((atan2(dx, dz) / (2 * PI) + 1) % 1) * rays, f = i % 1, reach = c.room[floor(i)] * (1 - f) + c.room[(floor(i) + 1) % rays] * f
+    return r <= reach ? [x, z] : [a + dx / r * reach, b + dz / r * reach]
+  }
+  // Round its own kennel, not through it.
+  function round(c, x, z) {
+    const k = c.place.kennel, side = (X, Z) => { const dx = X - k.x, dz = Z - k.z; return [dx * cos(k.a) + dz * sin(k.a), -dx * sin(k.a) + dz * cos(k.a)] }
+    const [l, d] = [k.w / 2 + .3, k.d / 2 + .3], [u, v] = side(c.x, c.z), [q, w] = side(x, z)
+    // Does the straight way cut the kennel?
+    let cuts = false
+    for (let i = 1; i < 12 && !cuts; i++) { const t = i / 12, m = u + (q - u) * t, n = v + (w - v) * t; cuts = abs(m) < l - .05 && abs(n) < d - .05 }
+    if (!cuts) return [x, z]
+    const h = (abs(u) > .1 ? u : q) < 0 ? -1 : 1
+    return v > d - .1 ? k.point(h * (l + .12), min(v, d) - .1) : v < -d + .1 ? k.point(h * (l + .12), -d - .1) : k.point(h * (l + .14), w > v ? d + .15 : -d - .15)
+  }
+
+  function speak(c, dt, eager) {
+    c.next -= dt
+    if (c.next > 0) return
+    c.bark = 1
+    // Two or three in a row, and a breath between them.
+    c.row = (c.row ?? 0) + 1
+    const pause = c.row > 2 + 2 * random()
+    if (pause) c.row = 0
+    c.next = pause ? between(.75, 1.7) / eager : between(.26, .42)
+    calls.push({ kind: 'dog', x: c.x, z: c.z, take: c.size > 1.03 ? 8 + floor(4 * random()) : floor(4 * random()), big: c.size, shut: c.place.kind === 'hole' })
+  }
+
+  function dog(c, s, people, drops, dt) {
+    const { pose, place: p } = c, caged = p.kind === 'hole', [mx, mz] = caged ? p.hole : p.ring ?? [c.x, c.z], reach = caged ? 0 : p.kind === 'chain' ? p.chain : 0, friend = trust.has(c.id)
+    const ease = (key, aim, rate) => { pose[key] = damp(pose[key] ?? 0, aim, rate, dt) }
+    c.age += dt
+    c.full = max(0, c.full - dt)
+    c.petted = max(0, c.petted - dt)
+    c.bark = max(0, c.bark - 5.5 * dt)
+    c.tug = max(0, c.tug - 1.9 * dt)
+    // The one that worries it most.
+    let who = null, least = Infinity
+    for (const q of people) {
+      // Only somebody in front of the door is heard through it.
+      const d = p.kind === 'run' ? hypot(...within(c, q.x, q.z).map((v, i) => v - [q.x, q.z][i])) : hypot(q.x - mx, q.z - mz) - reach
+      const loud = d * (q.pace > 3.1 ? .72 : q.crouch > .3 ? 1.5 : 1)
+      if (loud < least) [who, least] = [q, loud]
+    }
+    // Something to eat on the ground within its reach.
+    const meat = drops.find(q => eats('dog', q.k) && !eaten.has(q.id) && hypot(q.x - mx, q.z - mz) < reach + 6 && (caged ? hypot(q.x - mx, q.z - mz) < .9 : hypot(...within(c, q.x, q.z).map((v, i) => v - [q.x, q.z][i])) < .35))
+    if (who && least < hears && !friend) c.bored = who.still > 1 ? min(patience + 2, c.bored + dt) : who.pace > .3 ? max(0, c.bored - 5 * dt) : c.bored
+    else c.bored = 0
+    const dull = c.bored > patience
+    let mode = 'rest'
+    if (c.full > 0) mode = 'eat'
+    else if (meat && !caged) mode = 'fetch'
+    else if (friend) mode = who && least < 7 ? 'greet' : 'rest'
+    else if (least < (c.mode === 'rush' ? rushes + 1.6 : rushes) && !dull) mode = 'rush'
+    else if (least < hears) mode = 'watch'
+    if (mode !== c.mode) {
+      if (mode === 'watch' && c.mode === 'rest') { c.growl = .1; c.next = .6 }
+      if (mode === 'rush') { c.next = c.mode === 'rest' ? .15 : 0; c.row = 0; c.thump = .35 }
+      c.mode = mode
+      c.age = 0
+    }
+    if (meat && caged) dine(c, meat)
+
+    let to = null, haste = 1.2, face = null, lie = 0, sit = 0, snarl = 0, alert = 0
+    if (caged) {
+      // Shut in, with nothing but its nose at the gap.
+      const out = mode === 'rush' ? .33 : mode === 'watch' ? .44 : mode === 'greet' || mode === 'eat' ? .36 : 1.5
+      const jab = mode === 'rush' ? .1 * c.bark : 0
+      c.out = damp(c.out ?? 1.5, out - jab, mode === 'rush' ? 9 : 3, dt)
+      const [x, z] = behind(p, c.out, .03 * sin(1.7 * time + c.seed))
+      Object.assign(c, { x, z, y: c.sill - .15 * c.size, yaw: wrap(-p.a + (who && mode !== 'rest' ? .14 * clamp(wrap(atan2(who.x - x, who.z - z) + p.a), -1, 1) : 0)) })
+      ease('lie', 1, 20)
+      ease('low', 1, 20)
+      snarl = mode === 'rush' ? 1 : mode === 'watch' ? .8 : 0
+      if (mode === 'rush') {
+        speak(c, dt, 1.2)
+        c.thump = (c.thump ?? .4) - dt
+        if (c.thump < 0) { c.thump = between(1.1, 2.6); say('thump', c); c.bark = max(c.bark, .7) }
+      }
+      ease('wags', mode === 'greet' || mode === 'eat' ? 1 : 0, 4)
+      ease('eat', mode === 'eat' ? .35 : 0, 6)
+    } else {
+      if (mode === 'eat') { ease('eat', 1, 7); face = c.dish } else if (mode === 'fetch') {
+        to = [meat.x, meat.z]
+        haste = 4
+        if (hypot(to[0] - c.x, to[1] - c.z) < .72) dine(c, meat)
+      } else if (mode === 'greet') {
+        const d = hypot(who.x - c.x, who.z - c.z)
+        to = within(c, who.x + (c.x - who.x) / (d || 1) * 1.05, who.z + (c.z - who.z) / (d || 1) * 1.05)
+        haste = 2.6
+        face = [who.x, who.z]
+        sit = c.petted > 0 || who.still > 2.5 && d < 2.2 ? 1 : 0
+      } else if (mode === 'rush') {
+        // Straight at them, though never nearer than its own length.
+        const d = hypot(who.x - c.x, who.z - c.z), ahead = d < 1.35 ? c : who
+        to = within(c, ahead.x + (c.x - ahead.x) / (d || 1) * (ahead === c ? 0 : 1.3), ahead.z + (c.z - ahead.z) / (d || 1) * (ahead === c ? 0 : 1.3))
+        if (d < 1) to = within(c, c.x + (c.x - who.x) / d, c.z + (c.z - who.z) / d)
+        // Up and down at the end of its reach.
+        const w = .8 * sin(1.5 * time + c.seed), [ax, az] = [(who.z - c.z) / (d || 1), -(who.x - c.x) / (d || 1)]
+        to = within(c, to[0] + ax * w, to[1] + az * w)
+        haste = 6.4
+        face = [who.x, who.z]
+        snarl = 1
+        speak(c, dt, 1.25)
+      } else if (mode === 'watch') {
+        face = [who.x, who.z]
+        const step = p.kind === 'chain' && !dull ? .35 : 0
+        to = indoors(s) || step ? within(c, p.home[0] + (who.x - p.home[0]) * step * .3, p.home[1] + (who.z - p.home[1]) * step * .3) : null
+        haste = 1
+        snarl = dull ? 0 : .75
+        alert = 1
+        sit = dull ? 1 : 0
+      } else {
+        const wet = indoors(s) || s.timeOfDay === 'night'
+        to = wet ? p.inside : p.home
+        haste = 1.1
+        lie = 1
+      }
+    }
+    // The growl starts low, long before it comes out.
+    if (snarl > .5 && mode === 'watch') {
+      c.growl = (c.growl ?? 0) - dt
+      if (c.growl < 0) { say('growl', c); c.growl = between(1.9, 3.4) }
+    } else if (dull) c.growl = 4
+
+    if (!caged) {
+      const home = to === p.inside, d = to ? hypot(to[0] - c.x, to[1] - c.z) : 0, moving = to && d > (pose.go > .2 ? .1 : .28)
+      let turn = 0, want = 0
+      // It gets up before it goes.
+      const up = 1 - (pose.lie ?? 0), about = 1 - (pose.sit ?? 0)
+      if (moving) {
+        // Straight in, once it is in front of the opening.
+        const dx = c.x - p.kennel.x, dz = c.z - p.kennel.z, before = abs(dx * cos(p.a) + dz * sin(p.a)) < .34 && -dx * sin(p.a) + dz * cos(p.a) > 0
+        const [x, z] = home && !before && !p.kennel.contains(c.x, c.z, -.05) ? round(c, ...p.home) : p.kennel.contains(c.x, c.z, -.05) && !home ? p.home : home ? to : round(c, ...to)
+        turn = wrap(atan2(x - c.x, z - c.z) - c.yaw)
+        want = haste * clamp(1.5 * up - .4, 0, 1) * clamp(1.4 * about - .3, 0, 1) * (.15 + .85 * max(0, cos(turn))) * min(1, .22 + d * .9)
+      } else if (home) turn = wrap(-p.a - c.yaw)
+      else if (lie) turn = wrap(-p.a + .9 - c.yaw)
+      else if (face) turn = wrap(atan2(face[0] - c.x, face[1] - c.z) - c.yaw)
+      const quick = haste > 3 ? 8 : 3.4
+      if (up > .4) c.yaw = wrap(c.yaw + clamp(turn, -quick * dt, quick * dt))
+      c.speed = damp(c.speed, want, want > c.speed ? 5 : 12, dt)
+      if (c.speed < .02) c.speed = 0
+      const x = c.x + sin(c.yaw) * c.speed * dt, z = c.z + cos(c.yaw) * c.speed * dt, inDoor = p.kennel.contains(x, z, .3)
+      const [a, b] = home || inDoor ? [x, z] : within(c, x, z)
+      if (hypot(a - x, b - z) > .004 && c.speed > 2.2) {
+        // The chain pulls it up short, or the wire does.
+        c.tug = min(1.2, c.speed / 4)
+        say(p.kind === 'chain' ? 'chain' : 'wire', c)
+        c.speed = 0
+      }
+      c.x = a
+      c.z = b
+      c.y = damp(c.y, ground(a, b) + (p.kennel.contains(a, b, .02) ? .06 : 0), 18, dt)
+      const l = .3, slope = atan2(ground(a + l * sin(c.yaw), b + l * cos(c.yaw)) - ground(a - l * sin(c.yaw), b - l * cos(c.yaw)), 2 * l)
+      c.pitch = damp(c.pitch, clamp(slope, -.5, .5), 8, dt)
+      const settled = !moving && c.speed < .1
+      if (p.kind === 'chain' && c.speed > .6 && random() < dt * 1.4) say('chain', c, .45)
+      pose.gait = c.speed > 3 ? 'bound' : c.speed > 1.35 ? 'trot' : 'walk'
+      pose.phase = (pose.phase + c.speed * dt / (c.size * roundLength('dog', pose.gait))) % 1
+      pose.go = damp(pose.go, min(1, c.speed / .4), 10, dt)
+      ease('lie', lie && settled && abs(turn) < .3 ? 1 : 0, lie ? 2.6 : 7)
+      ease('sit', sit && settled ? 1 : 0, 4)
+      ease('low', mode === 'watch' && !dull ? .55 : mode === 'rush' && settled ? .3 : 0, 5)
+      // Hauled up on its hind legs.
+      ease('rear', p.kind === 'chain' || p.kind === 'run' ? clamp(1.3 * c.tug - .15, 0, .8) : 0, 13)
+      ease('wags', mode === 'greet' || mode === 'eat' ? 1 : 0, 4)
+      if (mode !== 'eat') ease('eat', 0, 7)
+      ease('pant', mode === 'greet' || friend && mode === 'rest' && s.season === 1 ? 1 : 0, 3)
+    }
+    pose.look = damp(pose.look, face || caged && who && mode !== 'rest' ? clamp(wrap(atan2((face?.[0] ?? who.x) - c.x, (face?.[1] ?? who.z) - c.z) - c.yaw), -1.1, 1.1) : 0, 6, dt)
+    ease('snarl', snarl, 6)
+    ease('alert', alert, 5)
+    ease('doze', mode === 'rest' && c.age > 6 ? 1 : 0, .8)
+    pose.bark = max(0, c.bark) ** .8
+    pose.tip = c.petted > 0 ? .3 + .06 * sin(5 * time) : damp(pose.tip, 0, 6, dt)
+    pose.cock = c.petted > 0 ? .8 * sin(1.3 * time) : 0
+    if (friend && mode === 'greet' && c.age < dt * 1.5) say('whine', c, .8)
+  }
+  function dine(c, meat) {
+    eaten.add(meat.id)
+    cleared.push(meat.id)
+    please(c, [meat.x, meat.z])
+  }
+  function please(c, at) {
+    trust.add(c.id)
+    c.full = 3.4
+    c.dish = at ?? [c.x + sin(c.yaw), c.z + cos(c.yaw)]
+    c.bark = 0
+    say('gobble', c)
+  }
+  // The dog that this hand could feed or pet.
+  function reachable(q) {
+    let best = null, least = Infinity
+    for (const c of list) {
+      const caged = c.place.kind === 'hole', [x, z] = caged ? c.place.hole : [c.x, c.z], d = hypot(x - q.x, z - q.z)
+      if (d > (caged ? 2 : 2.6) || d > least || c.full > 0 || -sin(q.yaw) * (x - q.x) - cos(q.yaw) * (z - q.z) < .35 * d) continue
+      least = d
+      best = c
+    }
+    return best
+  }
+
+  return {
+    step(s, dt, people, drops = []) {
+      sounds = []
+      calls = []
+      cleared = []
+      close = false
+      time += dt
+      for (const p of places) {
+        const [x, z] = p.ring ?? p.hole ?? [p.run.x, p.run.z], d = hypot(x - s.x, z - s.z), id = 'dog ' + p.id
+        if (d < near && !live.has(id)) wake(p, s)
+        else if (d > near + 15) live.delete(id)
+      }
+      list = [...live.values()]
+      // What a friend holds out counts as well.
+      for (const q of people) if (q.gave && eats('dog', q.gave)) {
+        const c = reachable(q)
+        if (c) please(c, [q.x, q.z])
+      }
+      for (const c of list) {
+        c.pose.time = time
+        dog(c, s, people, drops, dt)
+        close ||= c.mode !== 'rest' && hypot(c.x - s.x, c.z - s.z) < 60
+      }
+      return list.length > 0
+    },
+    action(s) {
+      if (s.mode !== 'walk') return null
+      const c = reachable(s)
+      return c && (eats('dog', s.food) || trust.has(c.id) && !c.petted && c.place.kind !== 'hole') ? c : null
+    },
+    feed(s) {
+      const c = reachable(s)
+      if (!c || !eats('dog', s.food)) return null
+      please(c, c.place.kind === 'hole' ? null : [s.x, s.z])
+      return c
+    },
+    pet(c) {
+      if (!trust.has(c.id)) return false
+      c.petted = 3.2
+      say('whine', c, .6)
+      return true
+    },
+    friendly: c => trust.has(c.id),
+    explore(land) { open = land.open; for (const c of live.values()) if (c.ring) c.room = room(c.place) },
+    blocks: (x, z) => list.some(c => c.place.kind !== 'hole' && hypot(c.x - x, c.z - z) < 1 && [-.2, .25].some(l => hypot(c.x + sin(c.yaw) * l - x, c.z + cos(c.yaw) * l - z) < .36)),
+    get list() { return list }, get sounds() { return sounds }, get calls() { return calls }, get cleared() { return cleared }, get close() { return close },
+  }
+}

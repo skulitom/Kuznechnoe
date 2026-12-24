@@ -105,7 +105,7 @@ import { drawnGround } from './surfaces.js'
 import { drawnRooms } from './rooms.js'
 import { crackerPlay } from './crackers.js'
 import { eatTime, foragePlay, throwTime } from './forage.js'
-import { animals, likesOf } from './animalPlan.js'
+import { creatures, likesOf } from './animalPlan.js'
 import { foodPlay } from './foodPlay.js'
 import { toyPlay } from './toyPlay.js'
 import { cookPlay } from './cooking.js'
@@ -1484,8 +1484,8 @@ const providers = [
     return what && { kind: 'cat', what, off: offBy(ground(what, .2)) }
   },
   () => {
-    const what = meals?.treat(likesOf(world?.animals.action(s)?.kind)) && world.animals.action(s)
-    return what && { kind: 'animal', what, off: offBy(ground(what, what.kind === 'cow' ? 1.1 : .15)) }
+    const beast = world?.animals.action(s), what = beast && (world.animals.friendly(beast) || meals?.treat(likesOf(beast.kind))) && beast
+    return what && { kind: 'animal', what, off: offBy(ground(what, { cow: 1.1, dog: .6 }[what.kind] ?? .15)) }
   },
   () => world?.ship.action(s, walkEye) && { kind: 'secret', what: true, off: 0 },
   () => {
@@ -1574,9 +1574,13 @@ function interact() {
     bag.petCat(what.name)
   } else if (kind === 'animal') {
     const likes = likesOf(what.kind)
-    if (!meals.treat(likes) || !world.animals.feed(s)) return
+    if (!meals.treat(likes)) {
+      if (world.animals.pet(what)) el('status').hidden = true
+      return
+    }
+    if (!world.animals.feed(s)) return
     meals.share(likes)
-    ambience.forage(what.kind === 'squirrel' ? 'patter' : 'munch', what, .3)
+    if (what.kind !== 'hen' && what.kind !== 'dog') ambience.forage(what.kind === 'squirrel' ? 'patter' : 'munch', what, .3)
     el('status').hidden = true
   } else if (kind === 'secret') {
     if (!world.ship.activate(s, walkEye)) return
@@ -1710,7 +1714,7 @@ function syncDoor() {
     const name = tr('Упасть в снег', 'Fall back in the snow')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
   } else if (cat || beast || seat || secret) {
-    const name = secret ? tr('Нажать на знак', 'Press the mark') : beast ? tr('Угостить ' + animals[beast.kind].ru, 'Feed ' + animals[beast.kind].en) : cat ? meals?.treat() ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
+    const name = secret ? tr('Нажать на знак', 'Press the mark') : beast ? world.animals.friendly(beast) && !meals?.treat(likesOf(beast.kind)) ? tr('Погладить ' + creatures[beast.kind].ru, 'Pet ' + creatures[beast.kind].en) : tr('Угостить ' + creatures[beast.kind].ru, 'Feed ' + creatures[beast.kind].en) : cat ? meals?.treat() ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
         : seat.lying ? tr('Прилечь', 'Lie down') : tr('Сесть', 'Sit down')
     if (button.querySelector('span').textContent !== name)
@@ -3037,8 +3041,10 @@ async function start() {
     // The clock on the wall is the same for everybody, and so is what passes high above.
     if (world?.birds.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.birds.close || time - lastFrame > 28)) dirty = true
     if (world) ambience.birds(world.birds)
-    if (world?.animals.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.animals.close || time - lastFrame > 28)) dirty = true
+    if (world?.animals.step(s, dt, friends.others, Date.now() / 1000, friends.drops) && !world.software && (world.animals.close || time - lastFrame > 28)) dirty = true
     for (const { name, x, z } of world?.animals.sounds ?? []) ambience.forage(name, { x, z }, .5 + .5 * Math.random())
+    for (const voice of world?.animals.voices ?? []) ambience.yard(voice)
+    for (const id of world?.animals.cleared ?? []) friends.clear(id)
     if (world?.birds.mirrored) world.ripple(time)
     if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)

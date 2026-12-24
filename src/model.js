@@ -118,6 +118,8 @@ import { shkolnayaRoad, shkolnayaStreet } from './shkolnaya.js'
 import { isShkolnayaHouse, onShkolnayaFloor, onShkolnayaPlots, schoolHouse } from './shkolnayaPlan.js'
 import { outskirtWoods } from './outskirtWoods.js'
 import { almazRoad, almazStreet } from './almaz.js'
+import { onBackyard } from './backyardPlan.js'
+import { backyards } from './backyards.js'
 import { isAlmazHouse, markHouse, onAlmazFloor, onAlmazPlots } from './almazPlan.js'
 import { gardenRoad, gardenStreets } from './gardenStreets.js'
 import { middlePaving, middleRoad, tsentralnayaHomes } from './tsentralnayaHomes.js'
@@ -1415,6 +1417,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   if (hasOutskirts) shkolnayaStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, asphalt, roads, plants, petals, garageBatches, roadLookup, Batch, surface, scene, boulder })
   if (data.buildings.some(([id]) => id === markHouse)) almazStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
   if (data.buildings.some(([id]) => id === markHouse)) gardenStreets({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
+  if (data.buildings.some(([id]) => id === markHouse)) backyards({ H, V, frame, rod, cable, solid, strip, footway, garageBatches })
   if (hasOutskirts) tsentralnayaHomes({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
   if (hasOutskirts) novostroyekVerges({ data, H, V, frame, rod, cable, solid, plants })
   southRoadside({ data, frame, H, V, scene, rod, cable, solid, tops, plants, petals, surface, season, Batch, garageBatches, strip, gravel, roads, boulder })
@@ -1431,7 +1434,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   sheets.finish(scene, assets, season)
   forestShoulders({ scene, H: shoreHeight, plants, roads: data.roads, Batch, assets, frame, rod, cable })
   lakeWoods({ H, data, plants, rod, frame })
-  if (hasOutskirts) outskirtWoods({ H, plants, clear: (x, z, margin) => !roadLookup.blocked(x, z, null, margin) && !onShkolnayaPlots(x, z) && !onShkolnayaFloor(x, z, margin) && !onAlmazPlots(x, z) && !onAlmazFloor(x, z, margin) && !onGardenStreets(x, z) && !onGardenFloor(x, z, margin) && (z < oldSouth || x < 1740 || H(x, z) > lakeLevel + .14) })
+  if (hasOutskirts) outskirtWoods({ H, plants, clear: (x, z, margin) => !roadLookup.blocked(x, z, null, margin) && !onShkolnayaPlots(x, z) && !onShkolnayaFloor(x, z, margin) && !onBackyard(x, z, margin) && !onAlmazPlots(x, z) && !onAlmazFloor(x, z, margin) && !onGardenStreets(x, z) && !onGardenFloor(x, z, margin) && (z < oldSouth || x < 1740 || H(x, z) > lakeLevel + .14) })
   walks.draw({ scene, H, Batch, assets, season })
   await breathe()
   const joins = paths.junctions(edges.paved)
