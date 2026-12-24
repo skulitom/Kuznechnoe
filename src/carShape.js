@@ -153,7 +153,7 @@ class Part {
 // Everything but the wheels. `far` leaves out what is narrower than a pixel from 100 m.
 export function shell(body, far) {
   const part = new Part(), { nose, wide, wheel, r, roof, rows, rims, insets, cowl, brow, crown, deck, panes, grille, square, strip, clad, tall } = body
-  const arch = r + .05, cap = .42, low = rows[0][1]
+  const arch = r + .05, cap = min(.42, nose - wheel - arch - .02), low = rows[0][1]
   const levels = far ? [0, 2, 4, 5, 7] : [...rows.keys()], fronts = far ? [0, .6, .985] : [0, .3, .6, .8, .92, .985], sill = levels.indexOf(4)
   // Narrower towards both ends in plan, and round at the corners.
   const bend = u => 1 - .034 * (max(0, abs(u) - .5) / 1.4) ** 2
@@ -168,11 +168,12 @@ export function shell(body, far) {
   const stations = fronts.map(f => ({ f, e: 1 })), dip = Math.asin((low - r) / arch)
   for (const e of [1, -1]) {
     if (e > 0) stations.push({ u: nose - cap })
-    if (far) stations.push({ u: e > 0 ? cowl[0] - .25 : deck[0] + .22 })
+    if (far) stations.push({ u: e > 0 ? cowl[0] - .25 : max(deck[0] + .22, cap - nose + .02) })
     else if (e < 0) for (const u of body.doors) stations.push({ u }, { u: u - .009, shut: true })
     for (let j = 0; j < 10 && !far; j++) {
+      // The arch runs straight down below the axle.
       const a = mix(dip, PI - dip, j / 9)
-      stations.push({ u: e * wheel + arch * cos(a), over: r + arch * sin(a), hub: e * wheel, next: j > 0 })
+      stations.push({ u: e * wheel + arch * cos(max(0, min(PI, a))), over: r + arch * sin(a), hub: e * wheel, next: j > 0 })
     }
     if (e < 0) stations.push({ u: cap - nose })
   }
