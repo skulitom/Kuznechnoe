@@ -703,14 +703,15 @@ export function stairwell(scene, surface, preparePatterns = false) {
   // through a door, so it stays dimmer. These are the numbers of the boxes above.
   const glows = [['kitchen', [0, 1]], ['computer', [2, 3]], ['cactus', [4, 5, 6]], ['living', [7]], ['nyusha', [8]]]
   const own = Array.from({ length: panes.count }, (_, i) => panes.getColorAt(i, new T.Color()) ?? new T.Color(0xffffff)), shade = new T.Color()
+  const candleOf = { kitchen: 'candleKitchen', living: 'candleLounge', cactus: 'candleCactus' }
   let shown
   function lightPanes(state) {
-    const lit = glows.map(([name]) => lampOn(state, name)), key = [state.timeOfDay, ...lit].join()
+    const lit = glows.map(([name]) => lampOn(state, name)), flame = glows.map(([name]) => !!candleOf[name] && lampOn(state, candleOf[name])), key = [state.timeOfDay, ...lit, ...flame].join()
     if (key === shown) return
     shown = key
     const dark = { night: 0x222b3a, evening: 0x5d6570 }[state.timeOfDay] ?? 0x809399
     glows.forEach(([name, boxes], i) => {
-      for (const n of boxes) panes.setColorAt(n, shade.setHex(lit[i] ? name === 'nyusha' ? 0xb98f62 : 0xffd09a : dark).multiply(own[n]))
+      for (const n of boxes) panes.setColorAt(n, shade.setHex(lit[i] ? name === 'nyusha' ? 0xb98f62 : 0xffd09a : flame[i] && state.timeOfDay === 'night' ? 0x7a4a26 : dark).multiply(own[n]))
     })
     panes.instanceColor.needsUpdate = true
   }

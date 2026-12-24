@@ -102,6 +102,21 @@ test('it flies over a hump and lands on the other side', () => {
   assert.ok(r.z < -25 && speedOf(r) > 4, 'and it goes on')
 })
 
+test('the edge of a path does not throw it into the air, and a fence beside it does not tip it', () => {
+  for (const make of [sledId, discId]) for (const up of [.03, .099]) for (const hz of [30, 60, 144]) {
+    const edge = land((x, z) => z < -3 ? up : 0), r = start({ make, held: false, vz: -5 })
+    let apart = 0
+    for (let i = 0; i < 2 * hz; i++) {
+      assert.deepEqual(ride(r, 1 / hz, {}, edge), [])
+      apart = Math.max(apart, r.y - edge.level(r.x, r.z))
+    }
+    assert.ok(apart < .1, `${apart} m over a step of ${up} m at ${hz} Hz`)
+  }
+  const fence = land(x => x > .2 ? 1 : 0), r = start({ held: false, vz: -4 })
+  go(r, fence, 1)
+  assert.deepEqual([r.x, r.bank, r.tip], [0, 0, 0])
+})
+
 test('straight into a trunk it stops, and past its side it glances off', () => {
   const tree = (x0, z0) => land(() => 0, { stops: (x, z) => hypot(x - x0, z - z0) < .5 })
   const hit = start({ held: false, vz: -8 }), crash = go(hit, tree(0, -9), 3)
@@ -290,6 +305,20 @@ function hill(count, k = .16) {
 }
 const apart = (a, b) => hypot(a.x - b.x, a.z - b.z)
 
+test('friends are drawn a moment late, but push from where they are', () => {
+  const game = hill(2, 0), [a, b] = game.everybody
+  a.s.food = sledId
+  a.play.press()
+  Object.assign(b.s, { x: 0, z: 1.1 })
+  let most = 0
+  game.run(1.4, me => {
+    if (me === b) b.s.z -= 1.7 / 60
+    else if (!a.others[0].told) a.others = a.others.map(p => ({ ...p, z: p.z + .4, told: p }))
+    most = Math.max(most, a.play.status().shove)
+  })
+  assert.ok(most > 1 && a.play.status().riding.speed > 1.2, `${most} ${a.play.status().riding.speed}`)
+})
+
 test('friends push off, jump on behind, lean and brake', () => {
   const game = hill(2, 0), [a, b] = game.everybody
   a.s.food = sledId
@@ -341,6 +370,11 @@ test('whoever sits behind keeps their height when the one in front gets up', () 
   assert.ok(b.play.join(b.play.target()))
   game.run(.5)
   assert.deepEqual(a.play.status().train, [1])
+  // They get up where they sit, or in the middle of the sled if that is in a wall.
+  assert.ok(abs(apart(b.s.seat.exit, a.s) - behind) < .12)
+  b.player.sled.stops = () => true
+  game.run(.1)
+  assert.ok(apart(b.s.seat.exit, a.s) < .12)
   a.s.seat = null
   let sat = 0
   game.run(1, () => {

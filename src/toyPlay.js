@@ -1,6 +1,6 @@
 import { mealTime, swallow } from './foodPlan.js'
 import { before, bubbleAt, dropAt } from './toyPlan.js'
-import { eyeHeight } from './walk.js'
+import { eyeHeight, inBody } from './walk.js'
 
 // Soap bubbles and water pistols. Friends only say that they are blowing or
 // squirting, which they do anyway, and every screen makes its own bubbles and
@@ -13,11 +13,11 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
   const bubbles = [], drops = [], hits = [], users = new Map(), fresh = { bubbles: [], drops: [] }, at = {}
   let now = 0, blown = 0, squirted = 0, soaked = 0
   const wide = n => (random() * 2 - 1) * n
-  // The water, the ground, a wall or a counter.
+  // The water, the ground, a wall, a counter or what is overhead.
   function blocked(x, y, z) {
     const lake = player.waterAt?.(x, z), floor = player.surface(x, z)
-    if (lake && y < lake.level && lake.level > floor) return 'water'
-    return y < floor ? 'ground' : player.wallAt(x, y, z) ? 'wall' : null
+    if (lake && y < lake.level && lake.level >= floor) return 'water'
+    return y < floor ? 'ground' : player.snowBlocked(x, y, z) ? 'wall' : null
   }
   const add = (list, most, one) => {
     list.push(one)
@@ -33,7 +33,7 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
     const one = { ...from, vx: (aim.x - from.x) / l * push, vy: (aim.y - from.y) / l * push + .1, vz: (aim.z - from.z) / l * push,
       seed: random() * 6.28, size: .012 + .034 * random() ** 2, born: now, life: 3.4 + 5.2 * random() }
     // It bursts on the first thing it touches.
-    for (let t = .1; t < one.life; t += .12) {
+    for (let t = .06; t < one.life; t += .06) {
       bubbleAt(one, t, at)
       if (blocked(at.x, at.y - one.size, at.z)) {
         one.life = t
@@ -47,11 +47,11 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
     const from = before(eyes, .15, .13, .62), aim = before(eyes, 0, 0, 9), l = hypot(aim.x - from.x, aim.y - from.y, aim.z - from.z)
     if (player.wallAt(from.x, from.y, from.z)) Object.assign(from, { x: eyes.x, z: eyes.z })
     const speed = jetSpeed * (1 + wide(.035)), way = { ...from, vx: (aim.x - from.x) / l * speed, vy: (aim.y - from.y) / l * speed + .55, vz: (aim.z - from.z) / l * speed }
-    const people = [{ me: true, x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z, crouch: s.crouch }, ...friends()].filter(p => (p.me ? 'me' : p.slot) !== who)
+    const people = [{ me: true, x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z, crouch: s.crouch, seatYaw: s.seat?.yaw, lying: s.seat?.lying }, ...friends()].filter(p => (p.me ? 'me' : p.slot) !== who)
     let life = 2.6, on = null
-    for (let t = .02; t < life && !on; t += .025) {
+    for (let t = .015; t < life && !on; t += .015) {
       dropAt(way, t, at)
-      const wet = people.find(p => hypot(at.x - p.x, at.z - p.z) < .27 && at.y > p.y && at.y < p.y + 1.85 - (p.crouch || 0))
+      const wet = people.find(p => inBody(p, at.x, at.y, at.z))
       on = wet ? wet.me ? 'me' : 'friend' : blocked(at.x, at.y, at.z)
       if (on) life = t
     }

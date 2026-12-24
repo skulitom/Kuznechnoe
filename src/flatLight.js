@@ -111,9 +111,9 @@ function survey() {
   if (reaches) return reaches
   const near = far => (x, d) => 1 / (1 + (x * x + d * d) / far ** 2)
   reaches = { lamps: {}, windows: {} }
-  for (const [name, { room, bulbs, over }] of Object.entries(lamps)) {
-    const glow = near(over ? 1.1 : 3.3)
-    reaches.lamps[name] = spread(room, (x, d) => bulbs.reduce((v, [u, w]) => v + glow(x - u, d - w), 0), over ? 0.55 : 0.4, over ? 0.13 : 1, bulbs)
+  for (const [name, { room, bulbs, over, far = over ? 1.1 : 3.3, mean = over ? 0.13 : 1, even = over ? 0.55 : 0.4 }] of Object.entries(lamps)) {
+    const glow = near(far)
+    reaches.lamps[name] = spread(room, (x, d) => bulbs.reduce((v, [u, w]) => v + glow(x - u, d - w), 0), even, mean, bulbs)
   }
   for (const [name, gap] of Object.entries(lights)) reaches.windows[name] = spread(name, (x, d) => share(x, d, gap) ** 0.65, 0.33, gap.mean)
   // Nyusha's room has the balcony for a window, so more comes through that door than a doorway in
@@ -130,7 +130,7 @@ export function flatLight() {
   const data = new Uint16Array(4 * size[0] * size[1]), sums = new Float32Array(3 * size[0] * size[1])
   const map = new T.DataTexture(data, ...size, T.RGBAFormat, T.HalfFloatType)
   map.minFilter = map.magFilter = T.LinearFilter
-  const uniforms = { flatLight: { value: map }, flatSun: { value: new T.Vector4() }, flatBeam: { value: new T.Vector3() }, flatPools: { value: new T.Vector3() } }
+  const uniforms = { flatLight: { value: map }, flatSun: { value: new T.Vector4() }, flatBeam: { value: new T.Vector3() }, flatPools: { value: new T.Vector3() }, flatCandles: { value: new T.Vector3() } }
   let before, fir
   function update(state, ray) {
     const { timeOfDay = 'daytime', weather = 'clear', season } = state, white = whiteNight(state)
@@ -186,37 +186,41 @@ const tile = name => {
   return `area=${vec(...area)};part=${vec((x + 0.5) / size[0], (y + 0.5) / size[1], (w - 1) / size[0], (h - 1) / size[1])};`
 }
 const bulb = name => vec(lamps[name].bulbs[0][0], lamps[name].over, lamps[name].bulbs[0][1])
-const pool = (name, k) => `pool=vec4(${bulb(name)},flatPools.${k});warm=${vec(...lamps[name].tint.map(v => v * lamps[name].power))};`
+const warmth = name => vec(...lamps[name].tint.map(v => v * lamps[name].power))
+// The light close to a small lamp. A candle in the same room takes its place while that is off.
+const pool = (name, k) => `pool=vec4(${bulb(name)},flatPools.${k});warm=${warmth(name)};`
+const flame = (name, k) => `if(pool.w==0.){pool=vec4(${bulb(name)},flatCandles.${k});warm=${warmth(name)};bare=1.;}`
 const glass = name => { const { from, to, sill, head, bars, net, at } = lights[name].sun; return `sash=${vec(from, sill, to, head)};bars=${vec(...bars, net, at)};` }
 const doorway = (x, y) => { const { at, a, b } = gaps.find(({ rooms: q }) => q.includes(x) && q.includes(y)); return `door=${vec(a, b, at, 1)};` }
 
 export const flatLightGLSL = {
-  head: `uniform sampler2D flatLight; uniform vec4 flatSun; uniform vec3 flatBeam, flatPools; uniform float flatBulb;
+  head: `uniform sampler2D flatLight; uniform vec4 flatSun; uniform vec3 flatBeam, flatPools, flatCandles; uniform float flatBulb;
     float edge(float a, float soft, float v) { return smoothstep(a - soft, a + soft, v); }
   `,
   // Needs `p`, a point on the plan with its height, and gives `lit` and `field`.
   body: `
     vec4 area, part, sash = vec4(0.), bars = vec4(0.), door = vec4(0.), pool = vec4(0.);
     vec3 warm = vec3(1.);
+    float bare = 0.;
     if (p.z < ${f(rooms.hall[1])}) {
       if (p.x > ${f(rooms.computer[0])}) { ${tile('computer')}${glass('computer')}${pool('desk', 'z')} }
-      else if (p.z < ${f(rooms.kitchen[3])}) { ${tile('kitchen')}${glass('kitchen')} }
+      else if (p.z < ${f(rooms.kitchen[3])}) { ${tile('kitchen')}${glass('kitchen')}${flame('candleKitchen', 'x')} }
       else if (p.x > ${f(rooms.passage[0])}) { ${tile('passage')} }
       else if (p.z < ${f(rooms.bath[3])}) { ${tile('bath')} }
       else { ${tile('toilet')} }
     } else if (p.x > ${f(rooms.cactus[0])} && p.z > ${f(rooms.cactus[1])}) {
-      if (p.z < ${f(rooms.cactus[3])}) { ${tile('cactus')}${glass('cactus')}${pool('ring', 'y')} }
+      if (p.z < ${f(rooms.cactus[3])}) { ${tile('cactus')}${glass('cactus')}${pool('ring', 'y')}${flame('candleCactus', 'z')} }
       else if (p.z < ${f(rooms.nyusha[3])}) { ${tile('nyusha')}${glass('balcony')}${doorway('nyusha', 'balcony')} }
       else { ${tile('balcony')}${glass('balcony')} }
-    } else if (p.z > ${f(rooms.living[1])}) { ${tile('living')}${glass('living')}${pool('homework', 'x')} }
+    } else if (p.z > ${f(rooms.living[1])}) { ${tile('living')}${glass('living')}${pool('homework', 'x')}${flame('candleLounge', 'y')} }
     else { ${tile('hall')}${glass('living')}${doorway('hall', 'living')} }
     vec4 field = texture2D(flatLight, part.xy + part.zw * clamp((p.xz - area.xy) / (area.zw - area.xy), 0., 1.));
     vec3 lit = field.rgb;
     if (pool.w > 0.) {
-      // A small lamp throws its light down, under its shade.
+      // A small lamp throws its light down, under its shade. A flame has none.
       vec3 r = pool.xyz - p;
       float far2 = dot(r, r);
-      lit += warm * .13 * smoothstep(-.02 - .22 * sqrt(far2), .04 + .3 * sqrt(far2), r.y) * (.25 + .75 * max(r.y, 0.) * inversesqrt(far2)) / (.035 + far2);
+      lit += warm * .13 * pool.w * mix(smoothstep(-.02 - .22 * sqrt(far2), .04 + .3 * sqrt(far2), r.y) * (.25 + .75 * max(r.y, 0.) * inversesqrt(far2)), 1., bare) / (.035 + far2);
     }
     if (flatSun.w > 0. && bars.z > 0.) {
       // Follow the ray back to the glass. Through it, between the bars, the sun reaches this far.

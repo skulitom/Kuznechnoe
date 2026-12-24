@@ -1,0 +1,92 @@
+// Friends walk on this screen as evenly as on their own. Every step says when it was taken, by the
+// friend’s own clock, and is shown a moment late, so that the next one is already here when it is
+// needed. How late depends on how unevenly the steps have been arriving. Nobody walks on by guess.
+const { min, max, abs, atan2, sin, cos, hypot } = Math
+// The last steps tell how late to be, and it is never more than this after the quickest of them.
+const remembered = 48, latest = 260
+// Whoever goes further than this in one step has been taken there, and does not run.
+const leap = 7.5, fastest = 20
+const wrap = 100000
+const between = ['x', 'y', 'z', 'pitch', 'crouch', 'depth']
+// These belong to the place of the body. Whatever else friends do is seen as soon as it is known.
+const bodily = ['jumping', 'flip', 'swimming', 'climbing', 'hang', 'grip', 'weak', 'sliding', 'onShoulders', 'seatYaw', 'lying', 'sweep']
+const far = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+// What is new about somebody does not move them. `onMe` is from src/carrying.js.
+export function stay(from, to) {
+  for (const key of [...between, 'yaw', ...bodily, 'onMe']) to[key] = from[key]
+}
+// Sitting or lying down takes no steps, and neither does being taken somewhere, however long they
+// had been standing before.
+const leaps = (a, b, time) => (a.seatYaw == null) !== (b.seatYaw == null) || !a.lying !== !b.lying || far(a, b) > max(leap, fastest * min(1, time / 1000))
+// How fast time passes for somebody who is so many milliseconds behind. A little is made up unseen.
+const haste = behind => behind < 0 ? max(.85, 1 + behind / 700) : 1 + min(.1, behind / 1200) + min(2, max(0, behind - 150) / 250)
+
+export function evenPace() {
+  const steps = [], needs = [], lags = []
+  let clock = 0, wait = 0, usual = 40, heard = 0, seen = 0
+  const clear = () => { steps.length = needs.length = lags.length = 0 }
+
+  // `t` is when the friend was there and `now` when we heard of it, in milliseconds. `shown` is
+  // how they are drawn at the moment. Says whether their pace can be evened out.
+  function hear(p, t, now, shown) {
+    // Older pages do not say when, and sleds have their own way.
+    if (t === undefined || p.ride != null) return clear(), false
+    const last = steps.at(-1)
+    let start = last, at = t, gap = usual
+    if (last) {
+      at = last.t + ((t - last.t) % wrap + 1.5 * wrap) % wrap - wrap / 2
+      gap = max(1, at - last.t)
+    }
+    if (!last || abs(gap - now + heard) > 1500) {
+      // The first step, or a clock that has started anew. They go on from where they are drawn.
+      gap = max(usual, min(600, shown ? 100 * far(shown, p) : 0))
+      clear()
+      steps.push(start = { t: clock = at - gap, p: shown ? { ...shown } : p })
+    } else {
+      const before = steps.at(-2), pace = before ? far(before.p, last.p) / max(1, last.t - before.t) : 0, way = far(last.p, p), often = gap < 250 ? usual + (gap - usual) * .1 : usual
+      // They stood there until just before this step, unless they have clearly walked on all along.
+      if (gap > 1.7 * usual && way < .012 * usual && !(pace > .0004 && way > .5 * pace * gap)) {
+        steps.push(start = { t: last.t + gap - usual, p: last.p })
+        gap = usual
+      }
+      usual = often
+    }
+    at = start.t + gap
+    steps.push({ t: at, p })
+    heard = now
+    lags.push(now - at)
+    needs.push(now - start.t)
+    if (needs.length > remembered) {
+      needs.shift()
+      lags.shift()
+    }
+    // And a little to spare.
+    wait = min(max(...needs) + 6, min(...lags) + latest)
+    // This one came too late, and they have waited where they were.
+    clock = min(clock, start.t)
+    // Nobody looks.
+    if (steps.length > 90) steps.splice(0, steps.length - 90)
+    return true
+  }
+
+  // Moves somebody on, `dt` seconds after the last time, and says whether it could be done.
+  function step(dt, now, p) {
+    if (!steps.length) return false
+    // A slow page moves on by a tenth of a second at the most, but friends do not wait for it.
+    const passed = dt < .099 ? 1000 * dt : max(100, now - seen), end = steps.at(-1).t, due = now - wait, behind = due - clock
+    if (dt) seen = now
+    clock = behind > 1500 ? due : clock + passed * haste(behind)
+    if (clock > end) clock = max(end, min(clock, due))
+    while (steps.length > 2 && steps[1].t <= clock) steps.shift()
+    const [{ t, p: a }, { t: next, p: b }] = steps, part = min(1, max(0, (clock - t) / (next - t)))
+    const f = part < 1 && leaps(a, b, next - t) ? 0 : part, on = f < 1 ? a : b
+    for (const key of between) p[key] = a[key] + (b[key] - a[key]) * f
+    p.yaw = a.yaw + atan2(sin(b.yaw - a.yaw), cos(b.yaw - a.yaw)) * f
+    for (const key of bodily) p[key] = on[key]
+    // Hands and boots stay on the rock, and hands on the bar, while the body moves past.
+    if (on.grip) p.grip = on.grip.map((d, i) => i ? d + 100 * (on[between[(i - 1) % 3]] - p[between[(i - 1) % 3]]) : d)
+    if (on.hang) p.hang = [on.hang[0] + on.y - p.y, on.hang[1]]
+    return true
+  }
+  return { hear, step, clear, status: () => ({ wait: wait - min(...lags), usual, steps: steps.length }) }
+}

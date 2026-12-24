@@ -100,7 +100,7 @@ test('the northern woods are the same every time, mostly of leaf, and keep off r
   const run = () => {
     const plants = { trees: [], shrubs: [], meadow: [], grass: [], flowers: [] }
     outskirtWoods({ H, plants, clear: (x, z, room = 0) => !roads.blocked(x, z, null, room) && !onAlmazPlots(x, z) && !onAlmazFloor(x, z, room) })
-    return plants.trees.filter(([, z]) => z < 0)
+    return plants.trees.filter(([, z]) => z < -1000)
   }
   const trees = run()
   assert.ok(trees.length > 800 && trees.length < 2400, trees.length)

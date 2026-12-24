@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { invitation, inviteText, poseActions, position, readPosition, walkParty } from '../src/walkParty.js'
+import { longestCut } from '../src/powerCut.js'
 import { wavePose, waveDuration } from '../src/wave.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { eyeHeight, walker } from '../src/walk.js'
@@ -148,6 +149,26 @@ test('walking over a partner or jumping over an unavailable base never gives a l
     step(0.6, friend)
     assert.ok(!state.jump && !state.onShoulders && !state.flip)
   }
+})
+
+test('friends step round one another, and squeeze past where there is no room', () => {
+  const friend = { ...base, crouch: 0 }, wall = (x, X) => [`wall ${x}`, [[x, -4], [X, -4], [X, 4], [x, 4]]]
+  for (const [buildings, run] of [[[], false], [[], true], [[wall(-1, -.5), wall(.5, 1)], false]]) {
+    const { state, step } = partners(undefined, 0, buildings)
+    state.z = 2
+    let near = 9, wide = 0
+    for (let i = 0; i < 90; i++) {
+      step(1 / 60, friend, -1)
+      near = Math.min(near, Math.hypot(state.x, state.z))
+      wide = Math.max(wide, Math.abs(state.x))
+    }
+    assert.ok(state.z < -1.5, `still at ${state.z}`)
+    assert.ok(buildings.length ? wide < .09 : near > .48 && wide < .6, `${near} m from the friend, ${wide} m to the side`)
+  }
+  // On a plank they pass through each other rather than fall off.
+  const state = { x: 0, z: 2, yaw: 0, pitch: 0 }, w = walker({ lakes: [], buildings: [] }, state, true, x => Math.abs(x) < .2 ? 1 : 0)
+  for (let i = 0; i < 90; i++) w.step(1 / 60, 0, -1, false, undefined, false, { ...friend, y: 1 })
+  assert.ok(state.z < -1.5 && Math.abs(state.x) < .2, `${state.x}, ${state.z}`)
 })
 
 test('a rider drops smoothly on disconnect or partner movement, with no extra jump', () => {
@@ -599,6 +620,45 @@ test('a moving guest reaches peers in one tick and slow links catch up without r
   assert.equal(b.out.length, 3)
 })
 
+test('friends of a host whose page is hidden still see each other walk and paint', t => {
+  // Only the date goes on. The timer of a hidden page may take a minute.
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 })
+  globalThis.document = { hidden: true }
+  const peer = new EventEmitter()
+  peer.destroy = () => {}
+  let ticket, strokes = []
+  const host = walkParty({
+    makePeer: () => peer, sample: () => base, receive() {},
+    changed: (_, pass) => { ticket = pass },
+    onPaint: text => strokes.push(text), nextPaint: link => link.id === 2 && strokes.shift(),
+  })
+  t.after(() => {
+    host.leave()
+    delete globalThis.document
+  })
+  host.start()
+  peer.emit('open')
+  const [a, b] = [connection(), connection()]
+  for (const c of [a, b]) {
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify(base))
+  }
+  b.out.length = 0
+  for (let i = 1; i <= 50; i++) {
+    t.mock.timers.setTime(1000 + 40 * i)
+    a.emit('data', JSON.stringify({ ...base, x: i }))
+    a.emit('data', 'paint ' + i)
+    const last = b.out.findLast(m => m.startsWith('from 1 '))
+    assert.ok(i < 2 || i - JSON.parse(last.slice(7)).x <= 1, 'step ' + i)
+  }
+  // Several at once, and then they stand still.
+  for (const x of [51, 52, 53]) a.emit('data', JSON.stringify({ ...base, x }))
+  assert.equal(JSON.parse(b.out.findLast(m => m.startsWith('from 1 ')).slice(7)).x, 53)
+  assert.ok(b.out.filter(m => m.startsWith('paint ')).length > 20)
+  assert.ok(b.out.filter(m => m.startsWith('from 1 ')).length <= 53, 'nothing goes out twice')
+})
+
 test('the first step and a shared sky change reach ready links before the next tick', async t => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
   const peer = new EventEmitter()
@@ -872,8 +932,8 @@ test('the power fails for guests when their host says so, and lamps cannot be ma
   c.emit('data', JSON.stringify(base))
   for (const message of ['dark', 'dark 60', 'dark -5 0', 'dark 900 0', 'dark 60 NaN', 'from 1 dark 60 0']) c.emit('data', message)
   assert.deepEqual(dark, [])
-  for (const message of ['dark 90 4', 'dark 0 0', 'dark 80 0', 'dark 70 0']) c.emit('data', message)
-  assert.deepEqual(dark, [[90, 4], [0, 0]])
+  for (const message of [`dark ${longestCut} 4`, 'dark 0 0', 'dark 80 0', 'dark 70 0']) c.emit('data', message)
+  assert.deepEqual(dark, [[longestCut, 4], [0, 0]], 'the longest cut the host can call reaches the others')
   t.mock.timers.tick(15001)
   c.emit('data', 'dark 60 0')
   assert.deepEqual(dark.at(-1), [60, 0])
@@ -899,6 +959,13 @@ test('a host tells everybody about the power, and whoever joins in the dark', t 
   party.dark(0, 0)
   t.mock.timers.tick(400)
   assert.deepEqual(c.out.filter(m => m.startsWith('dark')), ['dark 42 18', 'dark 0 0'])
+  // The host may have refreshed the page in the dark, and has power again.
+  const back = connection()
+  peer.emit('connection', back)
+  back.emit('data', 'join ' + invitation(pass).key)
+  back.emit('data', JSON.stringify(base))
+  t.mock.timers.tick(400)
+  assert.deepEqual(back.out.filter(m => m.startsWith('dark')), ['dark 0 0'])
 })
 
 test('guests adopt the host sky before spawning and send only local edits, even under backpressure', t => {
@@ -1606,6 +1673,35 @@ test('the host makes the tea for everybody, and guests only ask', t => {
   assert.ok(!host.askTea('boil'), 'the host does not ask')
 })
 
+test('things to play with at home are asked for by name and told to everybody', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), asked = []
+  peer.open = true
+  peer.destroy = () => peer.emit('close')
+  let ticket
+  const host = walkParty({
+    makePeer: () => peer, changed: (_, key) => { ticket = key }, sample: () => base, receive() {},
+    onHome: (text, from, slot) => { asked.push([text, from.x, slot]); return true }, homeNow: () => ['tape 1 1 305', 'sofa ------'],
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const c = connection()
+  peer.emit('connection', c)
+  c.emit('data', 'join ' + invitation(ticket).key)
+  c.emit('data', 'home tape play')
+  c.emit('data', JSON.stringify(base))
+  assert.deepEqual(asked, [])
+  assert.deepEqual(c.out.filter(m => m.startsWith('home ')), ['home tape 1 1 305', 'home sofa ------'], 'a latecomer hears the music')
+  c.emit('data', 'home tape stop')
+  assert.deepEqual(asked, [['tape stop', base.x, 1]])
+  host.tellHome('tape 1 0 311 stop')
+  assert.equal(c.out.at(-1), 'home tape 1 0 311 stop')
+  for (let i = 0; i < 60; i++) c.emit('data', 'home tape play')
+  assert.ok(asked.length < 20, 'nobody can rattle the keys')
+  assert.ok(!host.askHome('tape play'))
+})
+
 test('a guest hears about the tea from the host alone', t => {
   const peer = new EventEmitter(), c = connection(), heard = []
   peer.connect = () => c
@@ -1625,6 +1721,85 @@ test('a guest hears about the tea from the host alone', t => {
   const sent = c.out.length
   guest.tellTea('- 6 44444')
   assert.equal(c.out.length, sent, 'a guest cannot fill the glasses of others')
+})
+
+test('a door opened while the connection is being mended is told afterwards', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), c = connection()
+  peer.connect = () => c
+  peer.destroy = () => {}
+  const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  c.dataChannel = { bufferedAmount: Infinity }
+  guest.turnDoor(4, 1)
+  assert.ok(guest.askAngel('1 2 3'))
+  assert.deepEqual(c.out.slice(-4), [JSON.stringify(base), 'door 4 1', JSON.stringify(base), 'angel 1 2 3'])
+  // Whether these can be done, the player learns at once.
+  assert.ok(!guest.askFire('light 1') && !guest.askTea('boil') && !guest.toss(thrown))
+})
+
+test('the host repeats the doors only when whoever moved one is ready to believe it', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter(), c = connection()
+  peer.destroy = () => {}
+  let ticket
+  const host = walkParty({ makePeer: () => peer, changed: (_, key) => { ticket = key }, receive() {}, sample: () => base, doorsNow: () => '010' })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  peer.emit('connection', c)
+  c.emit('data', 'join ' + invitation(ticket).key)
+  c.emit('data', JSON.stringify(base))
+  c.out.length = 0
+  c.emit('data', 'door 1 1')
+  t.mock.timers.tick(1200)
+  assert.ok(!c.out.includes('doors 010'))
+  t.mock.timers.tick(200)
+  assert.ok(c.out.includes('doors 010'))
+})
+
+test('what was in the air when the host was lost comes back', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+  const peer = new EventEmitter(), c = connection(), returned = []
+  let rockets = 0
+  peer.connect = () => c
+  peer.destroy = () => {}
+  const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base, onReturn: item => returned.push(item.s), onPickup: () => rockets++ })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  assert.ok(guest.toss(thrown) && guest.toss({ ...thrown, s: 78 }))
+  c.emit('data', 'item 5 ' + JSON.stringify({ ...thrown, by: 2 }))
+  assert.ok(guest.dropRocket({ x: 0, y: 0, z: -1 }))
+  c.close()
+  assert.deepEqual([returned, rockets], [[78], 1])
+})
+
+test('who leaves over a dead link takes back what nobody caught, and over a live one the host has it', () => {
+  for (const silent of [true, false]) {
+    const peer = new EventEmitter(), c = connection(), returned = []
+    let rockets = 0
+    peer.connect = () => c
+    peer.destroy = () => {}
+    const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base, onReturn: item => returned.push(item.s), onPickup: () => rockets++ })
+    guest.start(code)
+    peer.emit('open')
+    c.emit('open')
+    c.emit('data', 'welcome 2')
+    c.emit('data', JSON.stringify(base))
+    assert.ok(guest.toss(thrown) && guest.dropRocket({ x: 0, y: 0, z: -1 }))
+    c.silent = silent
+    guest.leave()
+    assert.deepEqual([returned, rockets], silent ? [[thrown.s], 1] : [[], 0])
+  }
 })
 
 test('a guest sees their own throw at once and gets it back if it was refused', t => {
@@ -1658,6 +1833,25 @@ test('a guest sees their own throw at once and gets it back if it was refused', 
   c.emit('data', 'item 7 ' + JSON.stringify({ ...thrown, k: 'tank' }))
   assert.equal(guest.drops.size, 2)
   assert.ok(!guest.toss({ ...thrown, r: 99 }))
+})
+
+test('what the host let through reaches a guest in full, even if a stall brings it all at once', t => {
+  const peer = new EventEmitter(), c = connection(), seen = {}
+  const count = what => () => { seen[what] = (seen[what] ?? 0) + 1 }
+  peer.connect = () => c
+  peer.destroy = () => {}
+  const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base,
+    onRocket: count('rocket'), onCracker: count('cracker'), onThrow: count('throw'), onBlow: count('blow'), onBur: count('bur'), onSign: count('sign') })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  const here = { x: 0, y: 11, z: 0 }, flies = { ...here, vx: 1, vy: 1, vz: 1 }, at = Date.now()
+  for (const seed of [1, 2]) for (const message of ['rocket ' + JSON.stringify({ ...here, yaw: 0, angle: 1.3, seed, at }), 'cracker ' + JSON.stringify({ kind: 0, ...flies, left: 1, seed, at }),
+    'throw ' + JSON.stringify(base), 'blow ' + JSON.stringify({ ...here, yaw: 0, pitch: 0, n: 1, seed, at }), 'bur ' + JSON.stringify({ ...flies, dry: 0, seed, at }), 'sign whistle']) c.emit('data', 'from 1 ' + message)
+  assert.deepEqual(seen, { rocket: 2, cracker: 2, throw: 2, blow: 2, bur: 2, sign: 2 })
 })
 
 test('a guest sees simultaneous host and town rockets without replaying duplicate launches', t => {

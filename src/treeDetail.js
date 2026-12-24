@@ -3,6 +3,7 @@ import { barkTexture } from './branchAtlas.js'
 import { treePose, variationOf, leavesOnly } from './treePlacement.js'
 import { viewSlope, outsideView } from './spatialBatches.js'
 import { brightest } from './treeViews.js'
+import { shapeOf } from './treeKinds.js'
 
 const up = new T.Vector3(0, 1, 0)
 const radial = (angle, distance, rise = 0) =>
@@ -15,8 +16,9 @@ const radial = (angle, distance, rise = 0) =>
 const seedOf = type => 12381 + type * 781
 const drawn = seed => (Math.imul(seed, 1664525) + 1013904223) >>> 0
 function trunkShape(type, draw) {
-  const broad = type >= 2, width = type === 2 ? 0.0105 : broad ? 0.017 : type === 0 ? 0.014 : 0.012
-  const lean = (broad ? 0.037 : 0.014) * (draw - 0.4)
+  // On photographs from here pines of 14 to 18 m have trunks of 18 to 35 cm, birches and spruces of 15 to 30.
+  const needles = type < 2 || type === 11 || type === 13, width = { 3: 0.017, 12: 0.0092, 14: 0.0085 }[type] ?? 0.0095
+  const lean = (needles ? 0.014 : 0.037) * (draw - 0.4)
   return {
     width,
     stem: t => new T.Vector3(lean * t + Math.sin(t * 11) * width * 0.39, t, Math.sin(t * 8) * width * 0.42),
@@ -26,8 +28,8 @@ function trunkShape(type, draw) {
 // The same for one tree as it stands in the forest, `up` metres above its foot. It follows
 // `treePose` and the leaning below, all but the wind.
 export function standingStem(base, species, i) {
-  const [x, , z, whole] = base.slice(4 * i, 4 * i + 4), [kind, hue, tone, spin] = species.slice(4 * i, 4 * i + 4), type = kind < .5 ? 0 : kind < 3.5 ? 1 : kind < 5.5 ? 2 : 3
-  const h = (whole - .08) / (1 + (kind < 3.5 ? .032 : .041)), slim = x < -1012 || x > -272 || z < -1745 || z > -640 ? 1 : kind < .5 ? .6 : .74
+  const [x, , z, whole] = base.slice(4 * i, 4 * i + 4), [kind, hue, tone, spin] = species.slice(4 * i, 4 * i + 4), type = shapeOf(kind)
+  const h = (whole - .08) / (1 + (kind < 3.5 ? .032 : .041)), slim = x < -1012 || x > -272 || z < -1745 || z > -640 ? 1 : .75
   const wide = (.82 + .36 * hue) * slim, a = 2 * Math.PI * spin, c = Math.cos(a), s = Math.sin(a), { stem, radius } = trunkShape(type, drawn(seedOf(type)) / 4294967296)
   return up => {
     const t = up / h, p = stem(t)
@@ -37,9 +39,12 @@ export function standingStem(base, species, i) {
 
 export function treeShape(type) {
   const pine = type === 0,
-    spruce = type === 1,
-    birch = type === 2,
-    broad = type >= 2
+    closed = type === 11,
+    spruce = type === 1 || closed,
+    birch = type === 2 || type === 14,
+    slender = type === 12 || type === 14,
+    young = type === 13,
+    broad = !pine && !spruce
   let seed = seedOf(type)
   const random = () => (seed = drawn(seed)) / 4294967296
   const pos = [],
@@ -224,7 +229,7 @@ export function treeShape(type) {
   }
   const { width, stem, radius } = trunkShape(type, random())
   let prev = -0.035
-  for (const t of [0.007, 0.045, 0.13, 0.23, 0.32, 0.43, 0.56, 0.68, 0.8, 0.91, 0.976]) {
+  for (const t of [0.007, 0.045, 0.13, 0.23, 0.32, 0.43, 0.56, 0.68, 0.8, 0.91, pine ? 0.94 : 0.976]) {
     wood(stem(prev), stem(t), radius(prev), radius(t), t < 0.43 ? 10 : 6)
     prev = t
   }
@@ -235,19 +240,65 @@ export function treeShape(type) {
     // Bury the toe on the downhill side, including steep rock banks.
     wood(knee, radial(angle + 0.21, width * 3.56, -width * 3.41), width * 0.45, 0.0014)
   }
-  const start = broad ? 0.24 : pine ? 0.4 : 0.1
-  const count = broad ? 17 : pine ? 24 : 46
+  if (pine) {
+    // An old pine carries its needles high. Below them the stem is bare but for dry stubs. The
+    // crown is a rounded cloud of flat pads, with sky between them and no even tiers.
+    for (let j = 0; j < 23; j++) {
+      const t = j / 22, h = 0.5 + 0.44 * t + 0.02 * random(), theta = j * 2.4 + random() * 0.9
+      const size = Math.sqrt(1 - ((t - 0.36) / 0.82) ** 2)
+      const reach = size * (0.09 + 0.1 * random()), rise = Math.min(0.985 - h, -0.012 + 0.085 * t + 0.035 * random())
+      const foot = stem(h), knee = foot.clone().add(radial(theta - 0.3, reach * 0.46, rise * 0.3 + 0.008))
+      const tip = foot.clone().add(radial(theta, reach, rise)), r = Math.max(0.0022, radius(h) * 0.34)
+      wood(foot, knee, r, r * 0.66, 5)
+      wood(knee, tip, r * 0.66, r * 0.2)
+      const w = 0.052 + 0.03 * size
+      // One pad lies flat round the end of the branch, one stands across it, and two shoots spread.
+      fan(foot.clone().lerp(tip, 0.55), tip.clone().add(radial(theta, 0.05, 0.012)), w, 0, random() * 0.7 - 0.35)
+      fan(knee.clone().lerp(tip, 0.4).addScaledVector(up, -0.012), tip.clone().add(radial(theta, 0.022, 0.05)), w * 0.94, 0, 1.2 + random() * 0.6)
+      for (const side of [-1, 1]) {
+        const from = knee.clone().lerp(tip, 0.3 + 0.3 * random())
+        fan(from, from.clone().add(radial(theta + side * (0.8 + 0.5 * random()), 0.075 + 0.03 * size, 0.014 + 0.03 * random())), w * 0.8, 0, side * (0.35 + 0.5 * random()))
+      }
+    }
+    for (let i = 0; i < 4; i++) fan(stem(0.9), stem(0.97).add(radial(i * 1.57 + 0.5, 0.045, 0.024)), 0.05, 0, i * 0.8)
+    for (let j = 0; j < 11; j++) {
+      const a = stem(0.2 + 0.028 * j), out = 0.012 + 0.03 * random() * (0.4 + 0.06 * j)
+      const b = a.clone().add(radial(2.34 * j + random(), out, 0.006 - 0.012 * random()))
+      wood(a, b, 0.0024, 0.0009, 3)
+    }
+    return finish()
+  }
+  if (young) {
+    // Every year adds a ring of branches that climb, and light passes between the rings.
+    for (let j = 0; j < 8; j++) {
+      const t = j / 8, rings = j < 5 ? 5 : 4
+      for (let k = 0; k < rings; k++) {
+        const theta = (k + 0.5 * (j % 2)) * 2 * Math.PI / rings + 0.6 * random()
+        const reach = (0.25 - 0.18 * t) * (0.78 + 0.4 * random()), foot = stem(0.07 + 0.8 * t)
+        const knee = foot.clone().add(radial(theta - 0.15, reach * 0.5, reach * (0.12 + 0.2 * t)))
+        const tip = foot.clone().add(radial(theta, reach, reach * (0.4 + 0.45 * t + 0.2 * random()))), w = 0.072 - 0.034 * t
+        wood(foot, knee, radius(0.1 + t) * 0.42 + 0.0012, 0.0022, 4)
+        wood(knee, tip, 0.0022, 0.001, 3)
+        fan(foot.clone().lerp(knee, 0.7), tip.clone().add(radial(theta, 0.02, 0.035)), w, 0, 0.9 * random() - 0.45)
+        fan(knee.clone().lerp(tip, 0.1), tip.clone().add(radial(theta, 0.012, 0.055)), w * 0.9, 0, 1.15 + 0.6 * random())
+      }
+    }
+    for (let i = 0; i < 3; i++) fan(stem(0.8), stem(1), 0.036, 0, i * 1.047)
+    return finish()
+  }
+  // Inside a wood the lowest boughs of a spruce have died for want of light, and thin dry twigs
+  // are left of them. In the open its boughs reach the ground.
+  const start = closed ? 0.27 : slender ? 0.42 : broad ? 0.24 : 0.1
+  const count = slender ? 15 : broad ? 17 : closed ? 38 : 46
   for (let j = 0; j < count; j++) {
     const t = j / count,
       h = start + (0.94 - start) * t
     const theta = j * 2.4 + random() * 0.74
     const size = broad ? (0.77 + 0.23 * Math.sin(t * 4.6)) * (1 - 0.55 * t * t) : 1 - 0.81 * t
-    const reach = size * (broad ? 0.18 + random() * 0.1 : 0.156 + random() * 0.078)
+    const reach = size * (slender ? 0.11 + random() * 0.07 : broad ? 0.18 + random() * 0.1 : closed ? 0.13 + random() * 0.065 : 0.156 + random() * 0.078)
     const rise = broad
-      ? Math.min(0.97 - h, 0.142 + random() * 0.138)
-      : pine
-        ? 0.025 + random() * 0.063
-        : 0.066 * t - 0.03 - random() * 0.03
+      ? Math.min(0.97 - h, slender ? 0.1 + random() * 0.11 : 0.142 + random() * 0.138)
+      : 0.066 * t - 0.03 - random() * 0.03
     const foot = stem(h)
     const knee = foot
       .clone()
@@ -257,7 +308,7 @@ export function treeShape(type) {
     wood(foot, knee, r, r * 0.68, 5)
     wood(knee, tip, r * 0.7, r * 0.16)
     const tile = birch ? 1 : broad ? 2 : 0
-    const span = (broad ? 0.137 : pine ? 0.117 : 0.093) * size
+    const span = (slender ? 0.112 : broad ? 0.137 : 0.093) * size
     const end = tip
       .clone()
       .add(radial(theta, span * (spruce ? 0.68 : 0.26), Math.min(1 - h - rise, span * (spruce ? 0.09 : 0.78))))
@@ -274,6 +325,12 @@ export function treeShape(type) {
       fan(knee, side.clone().addScaledVector(up, span * (spruce ? -0.52 : 1)), span * 0.88, tile, random() * 2)
     }
   }
+  if (closed) for (let j = 0; j < 22; j++) {
+    const a = stem(0.06 + 0.0098 * j), out = 0.03 + 0.075 * random() * (0.5 + 0.024 * j)
+    const knee = a.clone().add(radial(j * 2.4 + random(), out * 0.6, -0.006))
+    wood(a, knee, 0.0021, 0.0013, 3)
+    wood(knee, a.clone().add(radial(j * 2.4 + random(), out, -0.022 - 0.02 * random())), 0.0013, 0.0005, 3)
+  }
   for (let j = 1; j <= (broad ? 3 : 8); j++) {
     const t = start * ((broad ? 0.53 : 0.27) + j * 0.078)
     const a = stem(t),
@@ -283,7 +340,8 @@ export function treeShape(type) {
     wood(a, knot, 0.0029, 0.0019)
     wood(knot, b, 0.0019, 0.00073)
   }
-  for (let i = 0; i < 3; i++) fan(stem(0.863), stem(1), 0.062, birch ? 1 : broad ? 2 : 0, i * 1.047)
+  // A spruce ends in a thin spire, a leafy tree in a tuft.
+  for (let i = 0; i < 3; i++) fan(stem(spruce ? 0.83 : 0.863), stem(1), spruce ? 0.027 : 0.062, birch ? 1 : broad ? 2 : 0, i * 1.047)
   return finish()
 }
 
@@ -338,6 +396,11 @@ export const woodGLSL = `
   const vec3 twig=vec3(.051,.037,.025), snowOnNeedles=vec3(.68,.76,.81);
   float brightness(vec3 c){return dot(c,vec3(.3,.6,.1));}
   vec3 underCloud(float overcast){return mix(vec3(1.),vec3(.65,.7,.725),overcast);}
+  // An aspen is grey-tan and smooth above a dark foot. Lichen makes alders and rowans grey.
+  vec3 slenderBark(float kind,float level){
+    if(fract(kind)<.1)return vec3(.126,.092,.063);
+    return mix(vec3(.105,.095,.08),kind>7.?vec3(.29,.28,.235):vec3(.185,.18,.165),smoothstep(.02,.2,level));
+  }
 `
 
 const solidTrees = foliageGLSL => ({
@@ -412,7 +475,7 @@ const solidTrees = foliageGLSL => ({
         #endif
         frost=mix(.13,.82,variationOf(species.w));
         // Their trunk is dark below, so no white birch goes on from it.
-        if(!fern && species.w>1.5 && kind>3.5 && kind<5.5)kind+=2.;
+        if(!fern && species.w>1.5 && kind>3.5 && kind<5.5)kind=6.;
         toEye=cameraPosition-p;
         vec4 view=viewMatrix*vec4(p,1.);
         vViewPosition=-view.xyz;
@@ -446,9 +509,9 @@ const solidTrees = foliageGLSL => ({
           float grain=sampleBark.r;
           float crack=texture2D(barkMap,st.xy*vec2(3.,2.41)).r;
           float rough=.24+grain*1.12+crack*.58;
-          // Only the pine is orange higher up. A spruce stays grey-brown.
-          c=kind<.5?mix(vec3(.107,.069,.045),vec3(.29,.125,.055),smoothstep(.17,.61,level))
-            :kind<3.5?mix(vec3(.108,.09,.073),vec3(.142,.108,.08),smoothstep(.2,.7,level)):vec3(.126,.092,.063);
+          // Only the pine is orange higher up, above the grey plates of the lowest metres. A spruce stays grey-brown.
+          c=kind<.5?mix(vec3(.115,.088,.068),vec3(.29,.125,.055),smoothstep(.16,.5,level))
+            :kind<3.5?mix(vec3(.108,.09,.073),vec3(.142,.108,.08),smoothstep(.2,.7,level)):slenderBark(kind,level);
           c*=rough;
           if(kind>3.5 && kind<5.5){
             float pale=smoothstep(.12,.92,sampleBark.g);
@@ -524,8 +587,8 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
   const mat = new T.ShaderMaterial({ side: T.DoubleSide, uniforms, ...solidTrees(foliageGLSL) })
   mat.userData.streetObjects = true
   // Standing trees, and after the undergrowth the crowns on branches, large and small, the bushes and the pine boughs.
-  const undergrown = [4, 5, 6], standingTypes = [0, 1, 2, 3, 7, 8, 9, 10]
-  const group = Array.from({ length: 11 }, (_, type) => {
+  const undergrown = [4, 5, 6], standingTypes = [0, 1, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14]
+  const group = Array.from({ length: 15 }, (_, type) => {
     const shape = treeShape(type)
     const mesh = new T.Mesh(shape, mat)
     mesh.frustumCulled = false
@@ -690,8 +753,8 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
         if (limit) stand.set([base.getX(i), y, base.getZ(i), 1.4 * h, limit * limit, species.getX(i) > 11.5 ? 10 : species.getW(i) >= 0 ? 9 : h < 3 ? 8 : 7, i], 7 * standing++)
       }
       for (const i of candidates) {
-        const limit = treeLimit.getX(i), k = species.getX(i)
-        if (limit) stand.set([base.getX(i), base.getY(i), base.getZ(i), base.getW(i), limit * limit, k < 3.5 ? (k < 0.5 ? 0 : 1) : k < 5.5 ? 2 : 3, i], 7 * standing++)
+        const limit = treeLimit.getX(i)
+        if (limit) stand.set([base.getX(i), base.getY(i), base.getZ(i), base.getW(i), limit * limit, shapeOf(species.getX(i)), i], 7 * standing++)
       }
       if (winter) group[4].mesh.visible = group[5].mesh.visible = group[6].mesh.visible = false
       else undergrowth(band)

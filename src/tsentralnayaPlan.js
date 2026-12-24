@@ -5,6 +5,7 @@
 // view. No photograph shows either shop front, so both are estimates. The room
 // inside Everest is in everestPlan.js.
 import { sampler } from './paving.js'
+import { nearest, outside, region } from './convex.js'
 
 export const workshopId = 171779353
 export const groceryId = 171779344
@@ -146,21 +147,7 @@ export function pastYard(road) {
   return [[...line.slice(0, 4), [-36, -249.2], [-29, -252.2], [-22, -254.9], [-17.5, -258.6]], ...meta]
 }
 
-// Distance to a convex outline, zero inside.
-export function outside(ring, u, w) {
-  let gap = Infinity, side = 0, within = true
-  for (let i = 0; i < ring.length; i++) {
-    const [a, b] = ring[i], [A, B] = ring[(i + 1) % ring.length]
-    const du = A - a, dw = B - b
-    const turn = Math.sign(du * (w - b) - dw * (u - a))
-    if (turn && side && turn !== side) within = false
-    side ||= turn
-    const t = Math.min(1, Math.max(0, ((u - a) * du + (w - b) * dw) / (du * du + dw * dw)))
-    gap = Math.min(gap, Math.hypot(u - a - t * du, w - b - t * dw))
-  }
-  return within ? 0 : gap
-}
-const nearest = (rings, x, z) => Math.min(...rings.map(ring => outside(ring, x, z)))
+export { outside }
 const toLine = (points, x, z) => {
   let gap = Infinity
   for (let i = 1; i < points.length; i++) {
@@ -178,11 +165,13 @@ const footprints = [
   rect(everest, 0, everest.length, 0, -everest.depth),
 ]
 
+const onBuilt = region([...yard, ...drive, ...footprints]), onPaving = region([...yard, ...drive])
+
 // Everything built or paved, for planting and scattered rocks.
 export const nearCorner = (x, z) => x > -112 && x < 18 && z > -296 && z < -168
 export function onCorner(x, z, pad = 0) {
   if (!nearCorner(x, z)) return false
-  return nearest([...yard, ...drive, ...footprints], x, z) < pad + 1e-6 ||
+  return onBuilt(x, z, pad) ||
     toLine(muddyTrack, x, z) < 1.5 + pad || toLine(porchTrack, x, z) < 1.6 + pad
 }
 // The garden, the thicket and the lawns are planted from the photographs. Keep
@@ -191,7 +180,8 @@ const core = [
   [[-70.5, -281.5], [-41, -285], [-20.5, -262.5], [-41.5, -223], [-66.5, -255]],
   [[-41.5, -223], [-20.5, -262.5], [-7.5, -244], [9.5, -217], [-20, -190.5], [-42.5, -186.5], [-46, -204]],
 ]
-export const cornerPlot = (x, z) => nearCorner(x, z) && nearest(core, x, z) < 1e-6
+const onCore = region(core)
+export const cornerPlot = (x, z) => nearCorner(x, z) && onCore(x, z)
 
 // Garden behind the workshop. Greenhouses: centre, length, width and height.
 const along = workshop.a
@@ -293,7 +283,7 @@ export function cornerFloor(x, z, ground) {
     const level = step(porch, x, z)
     if (level != null) return Math.max(ground, level)
   }
-  return nearest([...yard, ...drive], x, z) < 1e-6 ? ground + pavingLift : ground
+  return onPaving(x, z) ? ground + pavingLift : ground
 }
 
 const block = (x, z, width, depth, a = 0) => {

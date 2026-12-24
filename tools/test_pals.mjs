@@ -14,7 +14,7 @@ const shelf = () => {
   return { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }
 }
 const walker = (x = 0, z = 0, yaw = 0) => ({ mode: 'walk', x, z, yaw, pitch: .1, jump: 0, crouch: 0, immersion: 0, season: 1, fov: 60, bob: 0, burs: 0, worn: [] })
-const player = { surface: () => 5, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), wallAt: () => false, roofTop: () => -Infinity, waterAt: () => undefined, seatAction: () => undefined }
+const player = { surface: () => 5, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), wallAt: () => false, blockedAt: () => false, roofTop: () => -Infinity, waterAt: () => undefined, seatAction: () => undefined }
 const friend = more => ({ slot: 1, x: 0, y: 5, z: -1.4, crouch: 0, burs: 0, ...more })
 
 test('pockets hold ten different things and the backpack twice that, and nobody loses anything', () => {
@@ -115,6 +115,11 @@ test('what is in the two hands decides what E does with a friend', () => {
   Object.assign(player, { stepTo: to => steps.push(to) })
   assert.equal(apart.pals.use(), 'five')
   assert.ok(steps.length === 1 && Math.abs(steps[0].z + 1.3) < .01 && Math.abs(steps[0].x) < .01)
+  // Through a shop window they only wave.
+  Object.assign(player, { blockedAt: (x, z) => z < -.6 && z > -1 })
+  assert.equal(apart.pals.use(), 'five')
+  assert.equal(steps.length, 1)
+  Object.assign(player, { blockedAt: () => false })
   assert.equal(pair({}, { y: 8 }).pals.target(), undefined, 'and on the same level')
   assert.equal(pair({}, { food: 'alenka', left: 3 }).pals.target(), undefined, 'no high five with full hands')
   assert.equal(pair({}, { seatYaw: 0 }).pals.target().act, 'five', 'somebody on a bench can be greeted')

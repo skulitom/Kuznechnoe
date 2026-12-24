@@ -2,11 +2,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { MeshBasicMaterial, Group, Mesh, Scene } from 'three'
+import { DataUtils, MeshBasicMaterial, Group, Mesh, Scene } from 'three'
 import { roomLight } from '../src/atmosphere.js'
 import { lampNames, lampOn, switchedOn, toggleLamp } from '../src/flatLamps.js'
-import { flatLight } from '../src/flatLight.js'
-import { failing, mains, powerCut, powered, roomLevel } from '../src/powerCut.js'
+import { flatLight, tiles } from '../src/flatLight.js'
+import { flames } from '../src/candles.js'
+import { doorWatch } from '../src/doorAudio.js'
+import { candlesLit, failing, mains, powerCut, powered, roomLevel } from '../src/powerCut.js'
 import { lamplit, roomLamps } from '../src/roomLamps.js'
 import { powerHouse } from '../src/powerHousePlan.js'
 import { lamplight } from '../src/shopKit.js'
@@ -30,7 +32,7 @@ function weather(cut, state, seconds, each = () => {}) {
   }
 }
 
-test('now and then a storm takes the power for a minute or two, and nothing else does', () => {
+test('now and then a storm takes the power for a good while, and nothing else does', () => {
   for (let seed = 1; seed <= 20; seed++) {
     const state = storm(), told = [], cut = powerCut({ state, send: (...said) => told.push(said), random: dice(seed * 77) })
     const dark = []
@@ -42,11 +44,11 @@ test('now and then a storm takes the power for a minute or two, and nothing else
       else since = t
     })
     const long = dark.filter(([, length]) => length > 5)
-    assert.ok(long.length >= 4 && long.length <= 9, `${long.length} times in half an hour`)
+    assert.ok(long.length >= 2 && long.length <= 4, `${long.length} times in half an hour`)
     assert.ok(long[0][0] > 55 && long[0][0] < 130, `first after ${long[0][0]} s`)
-    for (const [, length] of long) assert.ok(length > 55 && length < 135, `${length} s`)
+    for (const [, length] of long) assert.ok(length > 355 && length < 605, `${length} s`)
     // Everybody hears when it goes and when it is back.
-    assert.ok(told.every(([left], i) => (i % 2 ? left === 0 : left >= 60)), JSON.stringify(told))
+    assert.ok(told.every(([left], i) => (i % 2 ? left === 0 : left >= 360 && left <= 999)), JSON.stringify(told))
   }
   const state = storm({ weather: 'rain' }), cut = powerCut({ state, send: assert.fail, random: dice(5) })
   for (let i = 0; i < 4000; i++) cut.step(0.1)
@@ -98,6 +100,42 @@ test('friends lose the power with the host, get it back with the host, or by the
   for (let i = 0; i < 20; i++) cut.step(0.05)
   assert.equal(mains(alone), 1)
   assert.equal(cut.now, null)
+})
+
+test('one after another a few candles appear in the windows of the town, and they go when the power is back', () => {
+  const state = storm(), cut = powerCut({ state, send: () => {} })
+  cut.receive(400, 0)
+  const seen = []
+  let changes = 0
+  for (let t = 0; t < 405; t += 0.05) {
+    const before = state.candles
+    const said = cut.step(0.05)
+    if (t > 5 && state.candles !== before) { assert.ok(said, 'the picture is drawn again'); changes++ }
+    if (Math.abs(t % 10) < 0.05) seen.push(candlesLit(state))
+  }
+  assert.equal(seen[1], 0); assert.equal(seen.at(-3), 1); assert.ok(changes > 10 && changes < 60)
+  assert.ok(seen.slice(0, -2).every((v, i) => !i || v >= seen[i - 1]))
+  for (let i = 0; i < 40; i++) cut.step(0.05)
+  assert.equal(candlesLit(state), 0)
+})
+
+test('candles burn without power, light their room softly and are shared like lamps', () => {
+  assert.equal(flames.length, 3)
+  const light = flatLight(), s = storm({ mains: 0 }), level = name => { const { x, y, w, h } = tiles[name], d = light.map.image.data; let sum = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) sum += DataUtils.fromHalfFloat(d[4 * ((y + j) * 128 + x + i)]); return sum / w / h }
+  light.update(s)
+  const dark = level('kitchen')
+  toggleLamp(s, 'candleKitchen')
+  assert.ok(lampOn(s, 'candleKitchen'))
+  assert.equal(light.update(s), true)
+  assert.ok(level('kitchen') > dark + 0.07 && level('kitchen') < 0.4, `${dark} ${level('kitchen')}`)
+  s.mains = 1
+  assert.ok(lampOn(s, 'candleKitchen'), 'nobody blows it out when the power is back')
+  // A match and a breath, not the click of a switch.
+  const watch = doorWatch(), other = storm()
+  watch(other); toggleLamp(other, 'candleLounge')
+  assert.deepEqual(watch(other), [{ kind: 'candle', move: 'open' }])
+  toggleLamp(other, 'candleLounge')
+  assert.deepEqual(watch(other).map(e => [e.kind, e.move]).at(-1), ['candle', 'shut'])
 })
 
 test('without power no lamp burns, and a switch that was turned meanwhile counts afterwards', () => {

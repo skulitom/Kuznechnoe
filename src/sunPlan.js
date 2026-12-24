@@ -10,8 +10,9 @@ export const stair = { wall: 7.82, divider: 9.42, start: 3.43, end: 6.59, count:
 export const counter = { front: 4.89, back: 5.83, left: 6.04, right: 7.26 }
 export const rocketStand = { x: 4.79, d: 5.11, pack: 6 }
 export const crackerStand = { x: 3.87, d: 5.11 }
-// The four trays from left to right, and where one ends and the next begins.
-const trays = [['petards', crackerStand.x], ['owls', (crackerStand.x + rocketStand.x) / 2], ['rockets', rocketStand.x + .001], ['sparklers', Infinity]]
+export const popperStand = { x: 3.198, d: 5.11 }
+// The trays from left to right, and where one ends and the next begins.
+const trays = [['poppers', crackerStand.x - .448], ['petards', crackerStand.x], ['owls', (crackerStand.x + rocketStand.x) / 2], ['rockets', rocketStand.x + .001], ['sparklers', Infinity]]
 export const sunPacks = trays.map(([id]) => id)
 export const freezer = [3.02, 5.55, 0.34, 1.31]
 export const clerk = [4.96, 6.25]
@@ -52,7 +53,7 @@ export function sunAction(s) {
   const front = Math.cos(s.yaw + shopAngle)
   if (s.sunUpper && u > 2.6 && u < stair.wall && d > 2.32 && d < 7.7) {
     // Serve the whole upstairs till, including the aisle by the fireworks shelf.
-    const dx = Math.max(crackerStand.x, Math.min(6.65, u)) - u
+    const dx = Math.max(popperStand.x, Math.min(6.65, u)) - u
     const dd = (d > counter.back ? 7.88 : rocketStand.d) - d
     const side = -Math.sin(s.yaw + shopAngle)
     if (dd * front + dx * side > .38 * Math.hypot(dx, dd)) {
@@ -129,8 +130,11 @@ export function swingSunDoors(s, dt, reduced) {
     return reduced ? target : v + Math.sign(target - v) * Math.min(1.94 * dt, Math.abs(target - v))
   }
   const swing = s.sunSwing || 0,
-    lift = s.sunLift || 0
+    lift = s.sunLift || 0,
+    clear = !sunBlocked(s.x, s.z, s, s.sunUpper)
   s.sunSwing = advance(swing, s.sunOpen)
+  // The leaves stop at whoever stands in their way.
+  if (clear && sunBlocked(s.x, s.z, s, s.sunUpper)) s.sunSwing = swing
   s.sunLift = advance(lift, s.sunHatch)
   return swing !== s.sunSwing || lift !== s.sunLift
 }

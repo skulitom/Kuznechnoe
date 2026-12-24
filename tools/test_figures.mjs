@@ -12,6 +12,7 @@ import { calm } from '../src/bodyView.js'
 import { footwork } from '../src/gait.js'
 import { canIds } from '../src/sprayPlan.js'
 import { sceneOutput } from '../src/sceneOutput.js'
+import { long, thick } from '../src/fortPlan.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { passOn, poseActions, position, readPosition } from '../src/walkParty.js'
 
@@ -101,9 +102,10 @@ test('the longest pose still fits', () => {
   const s = { ...still, x: -1234.567, z: -1234.567, yaw: -2.123, pitch: -1.123, crouch: .123, jump: 0, immersion: .123, seat: { yaw: -2.123, lying: true, snow: true }, sweep: 1.234, busy: 'phone', use: { x: -1235.67, y: -28.12, z: -1235.67 },
     food: 'udochka', foodLeft: 1, line: { stage: 'playing', out: true, id: 'pike', bend: .55, x: -1240.5, z: -1240.5 }, flashlight: true, pack: true, offer: 'clink', hid: true }
   const text = JSON.stringify(position(s, { surface: () => -27.123, climbing: false, onRoof: false }))
-  assert.ok(text.length < 420, `${text.length}`)
-  // With room for the words "from 3 " in front.
-  assert.ok(text.length + 7 < 440)
+  // With the time of the step, and room for the words "from 3 " in front.
+  const { length } = text + ',"t":9999999'
+  assert.ok(length < 420, `${length}`)
+  assert.ok(length + 7 < 440)
 })
 
 test('a figure is one skin that is cheap to draw, and everybody wears another hat', t => {
@@ -285,5 +287,25 @@ test('whatever a friend puts on or takes up arrives with the material that is dr
   for (const pose of poses) {
     friend(pose, { frames: 2, avatar })
     for (const { material } of drawn(avatar.root)) for (const m of [material].flat()) assert.ok(known.has(m), JSON.stringify(pose))
+  }
+})
+
+test('whoever sits in a house of sofa cushions bends under its roof', t => {
+  canvas(t)
+  for (const slot of [0, 1, 2, 3]) for (const pitch of [-.4, 0, .5]) {
+    const top = low => {
+      const { root } = friend({ y: .02, seatYaw: 0, pitch, low }, { slot, around: { ground: () => 0 } }), box = new T.Box3(), at = new T.Vector3()
+      // The skin is put on its joints when it is drawn.
+      for (const o of drawn(root)) {
+        o.updateMatrixWorld(true)
+        o.skeleton?.update()
+        const inverse = new T.Matrix4().copy(root.matrixWorld)
+        for (let i = 0; i < o.geometry.attributes.position.count; i++) box.expandByPoint(o.isSkinnedMesh ? o.getVertexPosition(i, at).applyMatrix4(inverse) : o.getVertexPosition(i, at).applyMatrix4(o.matrixWorld))
+      }
+      return box
+    }
+    const box = top(true)
+    assert.ok(box.max.y < long + thick - .02, `${slot} ${pitch}: ${box.max.y}`)
+    assert.ok(box.min.y > -.03, `${slot} ${pitch}: ${box.min.y}`)
   }
 })

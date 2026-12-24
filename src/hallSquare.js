@@ -361,7 +361,7 @@ function playShelter({ H, roof: walkable, solid, rod, Batch, surface, scene, pla
     c.lineTo(0, 64)
     c.stroke()
   })
-  net.finish(scene, weave, { alphaTest: 0.22 })
+  net.finish(scene, weave, { alphaTest: 0.22, userData: { net: true } })
   const { near, far, lane, yard } = shelter
   const mid = (near + far) / 2,
     span = (yard + lane) / 2

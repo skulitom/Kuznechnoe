@@ -111,8 +111,9 @@ test('visitors can walk from the forecourt to the doors without jumping', () => 
 test('the parapet, walls, lamp and birches stop walkers', () => {
   const west = visitor(38, 5, facing(1, 0))
   west.player.step(3, 0, -1, false)
+  // Walking on slides along it, for it stands askew.
   const [[u, w], [U, W]] = retaining
-  assert.ok(west.at()[0] < u + (U - u) * 5 / (W - w), `through the parapet at ${west.at()}`)
+  assert.ok(west.at()[0] < u + (U - u) * (west.at()[1] - w) / (W - w), `through the parapet at ${west.at()}`)
   assert.ok(west.height() > forecourtLevel(38) - 0.2)
   const wall = visitor(20, 5, facing(0, -1))
   wall.player.step(3, 0, -1, false)

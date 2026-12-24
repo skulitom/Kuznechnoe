@@ -42,7 +42,7 @@ export const longest = 21, steepest = 7
 export function castAt({ x, z, yaw, y }, force, { waterAt, wallAt = () => false }) {
   const dx = -sin(yaw), dz = -cos(yaw), aim = reachOf(force)
   let best
-  for (let far = 1; far <= furthest + 1; far += .25) {
+  for (let far = 1; far <= furthest + 1; far += .15) {
     const a = x + dx * far, b = z + dz * far, water = waterAt(a, b)
     if (wallAt(a, water ? max(y, water.level) + 1.2 : y + 1.4, b)) break
     if (!water || water.depth < .22 || y - water.level > steepest || water.level - y > 1.2) continue

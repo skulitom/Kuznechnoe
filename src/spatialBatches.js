@@ -168,6 +168,8 @@ export function boundFurniture(mesh, size) {
 // distant cells can submit just a prefix, without rebuilding GPU buffers.
 // Use the largest face, with a lower bound for very long thin railings.
 export function propMesh(geo, material, parts) {
+  // Trim is often flush with the wall that carries it, or only millimetres in front.
+  Object.assign(material, { polygonOffset: true, polygonOffsetUnits: -3 })
   const rod = geo.type === 'CylinderGeometry'
   const bands = new Map()
   let radius = 0
@@ -201,13 +203,19 @@ export function propMesh(geo, material, parts) {
   }
   const mesh = new T.InstancedMesh(geo, material, parts.length)
   mesh.matrixAutoUpdate = false
-  const tint = new T.Color(), sizes = [...bands.keys()].sort((a, b) => b - a)
+  let tint = new T.Color()
+  const tints = new Map(), sizes = [...bands.keys()].sort((a, b) => b - a)
   const counts = []
   let total = 0
   for (const size of sizes) {
     for (const [transform, color] of bands.get(size)) {
       mesh.setMatrixAt(total, transform)
-      mesh.setColorAt(total++, tint.set(color))
+      // The same few paints come back thousands of times.
+      if (typeof color === 'number') {
+        if (!tints.has(color)) tints.set(color, new T.Color(color))
+        tint = tints.get(color)
+      } else if (color !== undefined) tint = new T.Color(color)
+      mesh.setColorAt(total++, tint)
     }
     counts.push(total)
   }

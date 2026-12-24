@@ -92,7 +92,11 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cran
     const d = hypot(to.x - b.x, to.z - b.z), { pace } = birds[b.kind]
     let rise = 1.2 + .13 * d
     for (const f of [.3, .5, .7]) rise = max(rise, ground(b.x + (to.x - b.x) * f, b.z + (to.z - b.z) * f) + 2 - b.y - (to.y - b.y) * f)
-    Object.assign(b, { mode: 'fly', age: 0, lean: 0, bow: 0, stepping: 0, from: [b.x, b.y, b.z], to, rise: to.hide ? rise * .35 : rise, bend: between(-.16, .16) * d, time: .55 + d / (pace * hurry), stay: 0 })
+    // In a curve, unless a house is in it.
+    let turn = between(-.16, .16)
+    const x = (b.x + to.x) / 2 + (to.z - b.z) * turn, z = (b.z + to.z) / 2 - (to.x - b.x) * turn
+    if (!clear(b.x, b.z, x, z) || !clear(x, z, to.x, to.z)) turn = 0
+    Object.assign(b, { mode: 'fly', age: 0, lean: 0, bow: 0, stepping: 0, from: [b.x, b.y, b.z], to, rise: to.hide ? rise * .35 : rise, bend: turn * d, time: .55 + d / (pace * hurry), stay: 0 })
   }
   // Another patch of the same ground, away from whoever came. Or into a tree and out of sight.
   function flee(f, p) {
@@ -104,18 +108,23 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], cran
       const a = atan2(f.x - p.x, f.z - p.z) + between(-1.1, 1.1), d = far * between(.8, 1.5), x = f.x + sin(a) * d, z = f.z + cos(a) * d
       if (water_ ? water(x, z)?.level === f.level && water(x + 3, z) && water(x - 3, z) && water(x, z + 3) && water(x, z - 3) : place(x, z, f.kind) && clear(f.x, f.z, x, z)) goal = { x, z }
     }
-    const tree = !water_ && f.kind !== 'pigeon' && f.kind !== 'crane' && (!goal || random() < .45) ? crown(f.x, f.z, 45) : null
+    let tree = !water_ && f.kind !== 'pigeon' && f.kind !== 'crane' && (!goal || random() < .45) ? crown(f.x, f.z, 45) : null
+    // Nobody flies through a house on the way.
+    if (tree && !f.members.every(b => clear(b.x, b.z, tree.x, tree.z))) tree = null
     f.members.forEach((b, i) => {
       b.alarm = between(0, .14) + .05 * i
       if (tree) b.escape = { x: tree.x + between(-.6, .6), y: tree.y + between(-1, 1), z: tree.z + between(-.6, .6), hide: true }
       else if (goal) {
         const spread = 1 + .5 * f.members.length
         let x = goal.x + between(-spread, spread), z = goal.z + between(-spread, spread)
-        if (water_ ? !water(x, z) : !place(x, z, f.kind)) [x, z] = [goal.x, goal.z]
+        if (water_ ? !water(x, z) : !place(x, z, f.kind) || !clear(b.x, b.z, x, z)) [x, z] = [goal.x, goal.z]
         b.escape = { x, z, y: water_ ? f.level : stand(x, z) }
       } else {
-        const a = atan2(f.x - p.x, f.z - p.z) + between(-.5, .5)
-        b.escape = { x: f.x + sin(a) * 120, y: b.y + 34, z: f.z + cos(a) * 120, hide: true }
+        // By the time there are more houses it is above them.
+        let a, tries = 0
+        do a = atan2(f.x - p.x, f.z - p.z) + between(-.5, .5) * (1 + .4 * tries)
+        while (!clear(b.x, b.z, b.x + sin(a) * 50, b.z + cos(a) * 50) && tries++ < 12)
+        b.escape = { x: b.x + sin(a) * 120, y: b.y + 34, z: b.z + cos(a) * 120, hide: true }
       }
     })
     if (goal && !tree) Object.assign(f, goal, { goal })

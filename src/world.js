@@ -13,6 +13,7 @@ import { away, isSled } from './sledPlan.js'
 import { sledView } from './sledView.js'
 import { cookView } from './cookView.js'
 import { crackerView } from './crackerView.js'
+import { popperView } from './popperView.js'
 import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
 import { notesView } from './notes.js'
@@ -73,6 +74,8 @@ import { waterField, waterLevels } from './swimming.js'
 import { findPond } from './forestPondPlan.js'
 import { waterLilies } from './waterLilies.js'
 import * as mat from './railMat.js'
+import { openAir } from './openAir.js'
+import { raining } from './conditions.js'
 import { railReeds, reedPlots, wetWood } from './railReedPlan.js'
 import { creekStones, creekWood, groveBox } from './creekWood.js'
 import { homeWood } from './homeWood.js'
@@ -163,6 +166,7 @@ import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
 import { heath } from './heath.js'
 import { cragFaces, openHeath } from './rockWork.js'
+import { climbBlocks, climbFaces } from './climbPlan.js'
 import { browSite } from './churchScarp.js'
 import { loversBlocks, loversClearing } from './loversRockPlan.js'
 import { loversRock } from './loversRock.js'
@@ -441,7 +445,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // The meshes have cells of their own later on, so do not hold on to the numbers.
   growth.marsh = null
   await rest()
-  const crags = cragPlan(cragFaces(data.crags, H), H, roads.blocked)
+  const faces = cragFaces(data.crags, H), crags = cragPlan(faces, H, roads.blocked), climbs = faces.length - climbFaces(H).length
   const joints = cragBlocks(crags), cliffs = cragMeshes(scene, crags, season, assets, joints), cliffFace = cragFace(crags, joints)
   const cliffTop = (x, z) => crags.level(x, z, H(x, z))
   const [browShape, ...loversShapes] = await ground.high()
@@ -451,10 +455,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const cragLevel = (x, z, ground) => lakeRock.level(x, z, lovers.level(x, z, churchBrow(x, z, crags.level(x, z, ground))))
   const besideWater = waterline(data.lakes, streams)
   const strewn = await ground.stones(() => outcropStones(data.outcrops, H, roads, besideWater))
-  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen, ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
+  const rockFloor = graniteField(scene, data, H, season, assets, roads, rocks, [...crags.fallen.filter(f => f.order < climbs), ...fillBlocks(data), ...ledgeBlocks(), ...hikeBlocks(), ...loversBlocks(), ...shoreBlocks(data.lakes), ...bankBlocks(data), ...lakeWood(data).stones,
     ...pondBlocks(data.lakes, (x, z, gap) => roads.blocked(x, z, null, gap)),
     ...hollowBlocks((x, z, r) => pathDistance(x, z) > r + 1.7 && sandDistance(x, z) > r + 0.4 &&
-      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H), ...townBlocks(data), ...cornerBlocks(data)],
+      Math.abs(x - trailX(z)) > r + 1.2 && !roads.blocked(x, z, null, r)), ...creekStones(streams, H), ...townBlocks(data), ...cornerBlocks(data),
+    ...crags.fallen.filter(f => f.order >= climbs), ...climbBlocks().filter(({ x, z, r }) => !roads.blocked(x, z, null, r + 0.4))],
     besideWater, strewn)
   await rest()
   const breeze = { value: 0 }
@@ -814,7 +819,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
   const showThings = thingView(scene, reduced), showCooking = cookView(scene, reduced)
-  const showCrackers = crackerView(scene, reduced)
+  const showCrackers = crackerView(scene, reduced), showConfetti = popperView(scene, reduced)
   campLogs(scene, floor, season)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
   // From here on, the glow of the lamps, the snow and the rooms are not part of the weather outside.
@@ -885,7 +890,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, poppers) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -929,7 +934,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     rush += ((state.ride && mode === 'walk' && !reduced && !state.binoculars ? T.MathUtils.smoothstep(state.ride.speed, 3, 13) : 0) - rush) * Math.min(1, 5 * Math.max(0, Math.min(.1, time - drawnAt)))
     if (rush > .002) fov += 6 * rush
     else rush = 0
-    const near = mode === 'walk' ? 0.12 : Math.max(0.23, Math.min(4, r * 0.007))
+    let near = mode === 'walk' ? 0.12 : Math.max(0.23, Math.min(4, r * 0.007))
+    if (mode === 'aerial' && !at && !shells?.length) {
+      // Rain and snow fill the air in front of the camera too.
+      const wet = raining(state.weather) || state.weather === 'snow', { x, y, z } = camera.position
+      near = Math.max(near, Math.min(wet ? .04 * (y - H(x, z)) : Infinity, openAir(camera.position, view, Math.tan(fov * Math.PI / 360), H, hearth?.around().some(f => f.lit) ? 80 : 38)))
+    }
     if (fov !== camera.fov || camera.near !== near) {
       camera.fov = fov
       camera.near = near
@@ -974,6 +984,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
     showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time, state.season)
     showCrackers(crackers, state)
+    showConfetti(poppers)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
     const nursed = mode === 'walk' && !at && !cats.petting && !state.binoculars && soreness(state) > 1 && state
@@ -1181,7 +1192,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     H: floor,
     terrain: H,
     nature: {
-      brush, frozen: streams.frozen, face: (x, z) => cliffFace.level(x, z, -Infinity),
+      brush, soil, frozen: streams.frozen, face: (x, z) => cliffFace.level(x, z, -Infinity),
       round(x, z, visit) {
         woods.each(x, z, .9, (a, b, tall) => visit(a, b, trunkRadius(tall)))
         lying.solid(x, z, visit)

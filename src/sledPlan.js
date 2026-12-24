@@ -81,8 +81,10 @@ function glide(r, t, turn, push, brake, shove, land, crew, news) {
   const { grounds, half, paddle, keen, twirl } = makes[r.make]
   const f = ahead(r.yaw), level = land.level(r.x, r.z)
   // The slope under the whole length of the runners, and from one to the other.
-  const along = (land.level(r.x + f.x * half, r.z + f.z * half) - land.level(r.x - f.x * half, r.z - f.z * half)) / (2 * half)
-  const across = (land.level(r.x - f.z * .3, r.z + f.x * .3) - land.level(r.x + f.z * .3, r.z - f.x * .3)) / .6
+  // A fence or a bench beside it, which it cannot get up on, is no slope.
+  const near = (a, b) => land.level(r.x + f.x * a - f.z * b, r.z + f.z * a + f.x * b)
+  const slope = (a, b, far) => (a > level + .4 ? level - b : b > level + .4 ? a - level : (a - b) / 2) / far
+  const along = slope(near(half, 0), near(-half, 0), half), across = slope(near(0, .3), near(0, -.3), .3)
   const steep = clamp(along, -1.6, 1.6), side = clamp(across, -1.6, 1.6), up = 1 / Math.sqrt(1 + steep * steep + side * side)
   const down = r.y - level < .035, speed = speedOf(r)
   let va = r.vx * f.x + r.vz * f.z, vs = r.vz * f.x - r.vx * f.z
@@ -173,6 +175,11 @@ function glide(r, t, turn, push, brake, shove, land, crew, news) {
   const lifted = next - r.y
   r.y = next
   r.vy = clamp((next - level) / t, -14, 14)
+  // It takes off no steeper than the last half metre of ground, however short the step is.
+  if (r.vy > 0) {
+    const pace = speedOf(r) || 1, back = .45 / pace
+    r.vy = min(r.vy, pace * min(1, (next - land.level(r.x - r.vx * back, r.z - r.vz * back)) / .45))
+  }
   if (abs(next - level) > .1) r.vy = 0
   if (lifted > .14) {
     r.vx *= .78
@@ -258,7 +265,8 @@ export function chase(c, p, dt) {
   c.since += dt
   const old = c.last
   if (old.x !== p.x || old.z !== p.z || old.y !== p.y || old.seatYaw !== p.seatYaw || c.since > .25) {
-    const t = clamp(c.since, .02, .5)
+    // Their page says when each step was made, or else only the arrival tells.
+    const gap = p.t - old.t, t = gap > 0 && gap < 500 ? gap / 1000 : clamp(c.since, .02, .5)
     const k = .55
     c.vx += ((p.x - old.x) / t - c.vx) * k
     c.vy += ((p.y - old.y) / t - c.vy) * k

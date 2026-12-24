@@ -84,7 +84,6 @@ import {
   Move3d,
   Images,
   Link,
-  ExternalLink,
   RotateCcw,
   Orbit,
   Scan,
@@ -95,6 +94,10 @@ import {
   Grape,
   Flower,
   Flame,
+  CassetteTape,
+  Sofa,
+  Tent,
+  Square,
   FlameKindling,
   Trash2,
   Volume2,
@@ -109,6 +112,9 @@ import { thunderstorm } from './thunderstorm.js'
 import { powerCut, powered } from './powerCut.js'
 import { snowPlay } from './snowPlay.js'
 import { sandPrints } from './sandPrints.js'
+import { tapePlay } from './tapePlay.js'
+import { fortPlay } from './fortPlay.js'
+import { cassettes } from './tapePlan.js'
 import { sprayPaint } from './spray.js'
 import { pointPlay } from './pointing.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
@@ -125,6 +131,8 @@ import { eatTime, foragePlay, throwTime } from './forage.js'
 import { creatures, likesOf } from './animalPlan.js'
 import { foodPlay } from './foodPlay.js'
 import { toyPlay } from './toyPlay.js'
+import { popperPlay } from './popperPlay.js'
+import { popperId, popperPack } from './popperPlan.js'
 import { cookPlay } from './cooking.js'
 import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
@@ -169,7 +177,6 @@ import { atlas } from './atlas.js'
 import { mapGuide } from './mapGuide.js'
 import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './language.js'
 import { places } from './places.js'
-import { pondPanorama } from './forestPondPlan.js'
 import { sources, sphereViewer } from './photos.js'
 import { controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
@@ -210,6 +217,8 @@ const awards = []
 function award(id) {
   if (id) awards.push(id)
   if (id && awards.length > 1) return
+  // Nobody reads it in another tab.
+  if (document.hidden) return document.addEventListener('visibilitychange', () => award(), { once: true })
   const [ru, en] = badges[awards[0]]
   tell(tr('Достижение · ' + ru, 'Achievement · ' + en), 2500)
   setTimeout(() => {
@@ -270,9 +279,11 @@ let player,
   nibbling = false,
   wild,
   remedy,
-  meals, toys, fishing, sledding,
+  meals, toys, poppers, fishing, sledding,
   kitchen,
   tea,
+  music,
+  fort,
   campfire,
   fluff,
   outing,
@@ -349,7 +360,7 @@ function tell(text, ms = 3300) {
 }
 // A tip worth showing only until the player knows it.
 function hint(id, text, ms, times = 1) {
-  if (learned(id, times)) return
+  if (document.hidden || learned(id, times)) return
   learn(id)
   tell(text, ms)
 }
@@ -379,78 +390,6 @@ function help() {
   closeMenus()
   dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode }), 'controls')
 }
-const satellite = (coords) =>
-  'https://www.google.com/maps/@?api=1&map_action=map&center=' + coords + '&zoom=19&basemap=satellite'
-function street(coords, angle, tilt, panorama) {
-  const base = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + coords +
-    '&heading=' + angle + (panorama ? '&pano=' + panorama : '')
-  if (tilt == null) return base
-  // Maps takes horizontal field of view and positive pitch points up.
-  const horizontal =
-    (2 * Math.atan((Math.tan(((s.fov ?? 73) * Math.PI) / 360) * innerWidth) / innerHeight) * 180) / Math.PI
-  return (
-    base + '&pitch=' + ((-tilt * 180) / Math.PI).toFixed(1) + '&fov=' + clamp(horizontal, 10, 100).toFixed(1)
-  )
-}
-const refs = {
-  'radio-mast': [['61.1235341,29.8897478', 100.43, -3.85 * Math.PI / 180]],
-  'street-market': [['61.1239042,29.8838814', 150.02, -19.03 * Math.PI / 180]],
-  bathhouse: [['61.1249384,29.8781768', 303, -0.045]],
-  creek: [['61.122916,29.8668468', 280, 0.0665]],
-  town: [['61.12458,29.8802809', 188, 0.0248]],
-  yubileynaya: [['61.1246015,29.8800895', 292, -0.14]],
-  pionerskaya: [['61.126533,29.8794167', 309, -0.1]],
-  station: [['61.1155912,29.8710099', 66]],
-  crossing: [['61.1155912,29.8710099', 66]],
-}
-// In the courtyards Street View may snap to a different street.
-// Offer a dated photograph only while the camera faces the matching wall.
-const streetPhotos = [
-  [1041.66, -291.8, 340.5, 186310],
-  [1029.39, -255.23, 334.5, 186311],
-  [975.96, -225.63, 64.3, 186312],
-  [973.82, -225.13, 342.4, 186313],
-  [958.29, -176.02, 335, 186314],
-  [951.66, -163.71, 61.5, 186315],
-  [1173.12, -387.38, 47.5, 186309],
-  [959.78, 1078.37, 184.9, 186286],
-  [948.18, 1117.42, 178.6, 186285],
-  [927.02, 1127.32, 357.4, 186284],
-  [916.64, 1048.13, 284.5, 186283],
-  [687.66, 838, 283.8, 186282],
-  [784.12, 820.2, 196.1, 186258],
-  [1180.83, 102.72, 60.4, 186316],
-  [1188.92, 108.57, 322.7, 186318],
-  [887.96, -6.28, 86, 186319],
-  [860.56, -22.67, 72, 186302],
-  [977.52, 3.07, 67.2, 186303],
-  [969.43, -8.92, 340.4, 186304],
-  [1044.14, -93.72, 259.4, 186305],
-  [1050.75, -77.64, 337.1, 186306],
-  [989.26, -109.41, 77.7, 186307],
-  [1162.95, -48.49, 319.1, 186308],
-  [1235.75, 19.4, 310.8, 186263],
-  [1195.61, -139.44, 59, 186269],
-  [1337.7, -180.8, 278.3, 186270],
-  [1292.53, -174.08, 60.1, 186271],
-  [1195.53, -135.51, 154.8, 186264],
-  [1118.59, -129.03, 82, 186266],
-  [1298, -188.18, 168.7, 186260],
-  [-173.55, -233.55, 167, 186300],
-  [-90.88, -184.36, 79, 186278],
-  [-111.17, -217.87, 84.4, 186279],
-  [-115.32, -224.18, 8.3, 186280],
-  [-208.53, -344, 279.3, 186277],
-  [-355.03, -406.95, 1.7, 186281],
-  [160.33, 111.31, 63.6, 186301],
-  [176.35, 81.23, 352.6, 186273],
-  [135.93, 53.71, 66.7, 186274],
-  [-293.22, -368.21, 187.9, 186272],
-  [-348.57, -400.31, 112.2, 186275],
-  [-334.67, -415.64, 67.9, 186276],
-  [42.38, -188.8, 108, 186317],
-  [1245.91, -260.5, 143, 186259],
-]
 function gallery(p, i = 0) {
   const id = p.photos[i],
     many = p.photos.length > 1,
@@ -1236,9 +1175,11 @@ function switchMode(mode, capture = true) {
       s.yaw = world.roads.direction(s.x, s.z, s.yaw)
     }
     if (fallback && !p) {
-      s.x = 1157
-      s.z = -154
-      s.yaw = 1.35
+      // At the staircase door of 4 Novostroyek, looking out into the yard. Remembered: walks
+      // started from the flat.
+      s.x = 1203.3
+      s.z = 86.6
+      s.yaw = 1.92
     }
     startWalk(p, capture)
     return
@@ -1408,6 +1349,11 @@ function takeOffBurs() {
   take('burs', { burs: count })
 }
 function takePack(kind) {
+  if (kind === 'poppers') {
+    let got = 0
+    while (got < popperPack && meals.stow(popperId)) got++
+    return got ? take(popperId, { [popperId]: got }) : refuse()
+  }
   if (!fits(s, bag, ...(isCracker(kind) ? [kind] : ['rockets', 'sparklers']))) return refuse()
   if (isCracker(kind)) {
     const { pack } = crackerKinds[kind]
@@ -1593,6 +1539,11 @@ const providers = [
     const what = finds?.target()
     return what && { kind: 'find', what, off: offBy(ground(what, what.tall)) }
   },
+  // A cushion of the house is taken even while a friend sits behind it.
+  () => {
+    const what = !s.seat && fort?.target()
+    return what && (what.act === 'in' || s.fort.list[what.n].at !== 'home') && { kind: 'fort', what, off: what.off }
+  },
   () => {
     const what = !s.ride && pals?.target()
     return what && { kind: 'pal', what, off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
@@ -1616,8 +1567,16 @@ const providers = [
     return what && { kind: 'tea', what, off: what.off }
   },
   () => {
+    const what = !s.seat && music?.target()
+    return what && { kind: 'tape', what, off: what.off }
+  },
+  () => {
     const what = kitchen?.target()
     return what && { kind: 'dish', what, off: what.bowl ? .05 : 0 }
+  },
+  () => {
+    const what = !s.seat && fort?.target()
+    return what && { kind: 'fort', what, off: what.off }
   },
   () => {
     const what = s.seat || player?.seatAction(friends?.others)
@@ -1641,11 +1600,16 @@ const providers = [
 ]
 function offer() {
   if (s.mode !== 'walk' || !player) return
+  // With a cushion of the sofa in both arms there is only one thing to do.
+  if (fort?.carrying()) {
+    const what = fort.target()
+    return what && { kind: 'fort', what, off: 0 }
+  }
   if (s.hang) return { kind: 'bar', what: s.hang }
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'lamp', 'burs', 'animal', 'secret', 'find'])
+const handled = new Set(['pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'burs', 'animal', 'secret', 'find'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight(), far = Math.min(distance, 1.4)
@@ -1714,6 +1678,8 @@ function interact() {
   else if (kind === 'ware') shop()
   else if (kind === 'dish') cook()
   else if (kind === 'tea') serveTea()
+  else if (kind === 'tape') dirty = !!music.use() || dirty
+  else if (kind === 'fort') dirty = !!fort.use(what) || dirty
   else if (kind === 'lamp') toggleLamp(s, what.name)
   else if (kind === 'duty') useHouse(s, what)
   else if (kind === 'burs') takeOffBurs()
@@ -1766,14 +1732,14 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
+    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || light || duty || hearth || pal || find || load || slippery || soothing))
+  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || tape || build || light || duty || hearth || pal || find || load || slippery || soothing))
   button.classList.toggle('buy', !!ware)
   const tv = action === 'tv' && world.tv[nearSet()]
   button.classList.toggle('watching', !!tv.on)
@@ -1848,9 +1814,21 @@ function syncDoor() {
             : who?.me ? tr('Налить себе чаю', 'Pour yourself some tea')
               : who ? tr('Налить чаю · ', 'Pour tea for ') + friends.nameOf(who.slot) : tr('Налить стакан чая', 'Pour a glass of tea')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
+  } else if (build) {
+    const { act, n, piece } = build
+    const name = act === 'in' ? tr('Залезть внутрь', 'Crawl in')
+      : act === 'home' ? tr('Вернуть на диван', 'Put it back on the sofa')
+        : act === 'lift' ? s.fort.list[n].at === 'home' ? tr('Снять подушку с дивана', 'Take the cushion off') : tr('Взять подушку', 'Take the cushion')
+          : piece.at === 'up' ? tr('Поставить', 'Stand it up') : piece.at === 'roof' ? tr('Положить сверху', 'Lay it across') : tr('Положить', 'Lay it down')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'in' ? Tent : Sofa, 17) + name
+  } else if (tape) {
+    const name = tape.act === 'swap' ? tr('Поставить: ', 'Put on: ') + tr(...cassettes[tape.next].title)
+      : tape.act === 'stop' ? tr('Остановить кассету', 'Stop the tape') : tr('Включить кассету', 'Play the tape')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(tape.act === 'swap' ? CassetteTape : tape.act === 'stop' ? Square : Play, 17) + name
   } else if (light) {
-    const name = light.on ? tr('Выключить свет', 'Turn off the light') : tr('Включить свет', 'Turn on the light')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Lightbulb, 17) + name
+    const name = light.flame ? light.on ? tr('Задуть свечу', 'Blow out the candle') : tr('Зажечь свечу', 'Light the candle')
+      : light.on ? tr('Выключить свет', 'Turn off the light') : tr('Включить свет', 'Turn on the light')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(light.flame ? Flame : Lightbulb, 17) + name
   } else if (duty) {
     const hat = duty.act.startsWith('do') && helmets[duty.n - 1]
     const name = { lift: tr('Снять трубку', 'Lift the receiver'), dial: tr('Набрать номер', 'Dial a number'), hang: tr('Положить трубку', 'Hang up'),
@@ -1875,6 +1853,7 @@ function syncDoor() {
       action === 'sparklers' ? tr('Взять бенгальский огонь', 'Take sparkler') :
       action === 'petards' ? tr('Взять петарды «Дятел»', 'Take Woodpecker firecrackers') :
       action === 'owls' ? tr('Взять петарды «Филин»', 'Take Eagle Owl bangers') :
+      action === 'poppers' ? tr('Взять хлопушки', 'Take party poppers') :
       action === 'pickup' ? tr('Поднять ', 'Pick up ') + tr(...askFor(friends.drops.get(pickup).k)) :
       action === 'can' ? tr('Взять баллончик', 'Take spray can') :
       tv ? tv.needsTape ? tr('Вставить кассету', 'Insert tape')
@@ -1926,43 +1905,14 @@ function updateWalkInfo() {
   else name = streetName(address) || t('Kuznechnoe')
   const addressLabel = el('address')
   if (addressLabel.textContent !== name) addressLabel.textContent = name
-  const link = el('compare')
-  const bearing = round(((((-s.yaw * 180) / Math.PI) % 360) + 360) % 360)
-  const ref = streetPhotos.find(
-    ([x, z, b]) => Math.hypot(x - s.x, z - s.z) < 8 && Math.cos(((b - bearing) * Math.PI) / 180) > 0.866,
-  )
-  // The nearest panorama can be on a different street at the rink and upper bend.
-  const overhead =
-    atStadium ||
-    atPond ||
-    (s.x > 1330 && s.x < 1455 && s.z > 23 && s.z < 204) ||
-    (s.x > 1222 && s.x <= 1330 && s.z > 159 && s.z < 366) ||
-    Math.hypot(s.x - 104.8, s.z + 74) < 37 ||
-    (s.x > 665 && s.x < 930 && s.z > -104 && s.z < 51) ||
-    address === 'Центральная улица' ||
-    (s.x > -381 && s.x < -192 && s.z > -570 && s.z < -242) ||
-    (s.x >= -192 && s.x < -18 && s.z < -89 && s.z > -292) ||
-    (s.z < -308 && s.z > -493 && Math.abs(s.x - 0.74 * s.z - 173) < 26)
-  const label = t(ref ? 'Photo · 2020' : overhead ? 'Satellite map' : 'Street View') + ' '
-  if (link.firstChild.nodeValue !== label) link.firstChild.nodeValue = label
-  const href = ref
-    ? 'https://xn--d1aqfbaa1ao.xn--p1ai/photo/' + ref[3] + '/'
-    : overhead
-      ? satellite(lat + ',' + lon)
-      : street(lat + ',' + lon, bearing, s.pitch, pondPanorama(s.x, s.z))
-  if (link.getAttribute('href') !== href) link.href = href
 }
 function dock() {
   if (s.mode === 'walk') {
     bar.className = 'walkInfo glass'
-    // On a touchscreen the bar is a small label. Tap it for the two links.
+    // On a touchscreen the bar is a small label. Tap it for the walk link.
     const tag = finePointer() ? 'div' : 'button'
     bar.innerHTML =
-      `<${tag} id="where"${finePointer() ? '' : ' aria-expanded="false"'}><b id="address"></b><small id="geo">${finePointer() ? t('Click the view to look around') : ''}</small></${tag}><a class="pill" target="_blank" rel="noopener" id="compare">` +
-      t('Street View') +
-      ' ' +
-      icon(ExternalLink, 14) +
-      '</a>' +
+      `<${tag} id="where"${finePointer() ? '' : ' aria-expanded="false"'}><b id="address"></b><small id="geo">${finePointer() ? t('Click the view to look around') : ''}</small></${tag}>` +
       btn('copySpot', Link, location.protocol === 'file:' ? 'Copy coordinates' : 'Copy walk link', 'round')
     updateWalkInfo()
     if (!finePointer()) el('where').onclick = () =>
@@ -2058,7 +2008,6 @@ function dock() {
 }
 function detail(p) {
   const nearby = p.nearby && places.find((place) => place.id === p.nearby)
-  const ref = refs[p.id]?.[0]
   bar.className = 'detail glass'
   bar.innerHTML = `<button id="photo" aria-label="${tr('Увеличить картинку', 'Enlarge picture')} · ${nameOf(p)}">
     <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${icon(Scan, 17)}</button>
@@ -2067,7 +2016,6 @@ function detail(p) {
     <button id="walkHere" class="accent pill">${icon(Footprints, 16)}${t('Walk here')}</button>
     ${p.id === 'station' ? `<button class="pill" id="railMapButton">${icon(TrainFront, 16)}${tr('Схема электрички', 'Rail map')}</button>` : ''}
     ${p.otherWalk ? '<button id="otherWalk" class="pill">' + icon(Camera, 16) + tr(p.otherWalk.ru, p.otherWalk.en) + '</button>' : ''}
-    ${ref ? `<a class="pill" href="${street(...ref)}" target="_blank" rel="noopener">${t('Street View')} ${icon(ExternalLink, 14)}</a>` : ''}
     ${p.lookout ? '<button class="pill" id="lookout">' + icon(Camera, 16) + tr('Вид из окна', 'Window view') + '</button>' : ''}
     ${p.stop ? '<button class="pill" id="join">' + icon(Route, 15) + tr('Маршрут', 'Route') + '</button>' : ''}
     ${nearby ? '<button id="nearby" class="pill">' + icon(nearby.icon, 16) + labelOf(nearby) + '</button>' : ''}
@@ -2344,7 +2292,7 @@ function primaryAction(aim) {
     if (aim !== null && !heldItem(s)) point(aim)
     return
   }
-  if (action === 'throw') friends.throwSnowball()
+  if (action === 'throw') friends.throwSnowball(snow.aimed)
   dirty = true
 }
 
@@ -2958,7 +2906,8 @@ async function start() {
   const underfoot = footing(data)
   player = walker(data, s, reduced, world?.H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
     tread: treadOf({ s, underfoot, stand: () => player.stand(), shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }),
-    blocked: (x, z) => !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
+    // Small things meet the car and the cushions as they are drawn.
+    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z)) || !!world?.animals.blocks(x, z) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
     if (muted !== undefined && !menuOpen())
@@ -2993,8 +2942,8 @@ async function start() {
     s, player, view: world.spray, surfaces: world.surfaces, found: new Set(),
     blocked: () => modal.open || !!world.cats.petting,
     // Anything thrown indoors has to land on the shelves and counters you see.
-    needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker) ||
-      (s.snowball && indoors(s.x, s.z)),
+    needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker || p.food === popperId) || s.food === popperId ||
+      s.finds === 'burs' || (s.snowball && indoors(s.x, s.z)),
   })
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
@@ -3011,7 +2960,7 @@ async function start() {
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
     sound: ambience.forage, send: shot => friends.blowSeeds(shot) })
   const room = id => fits(s, bag, id)
-  wild = foragePlay({ s, player, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), behind: world?.woods.between, clothes: staffClothes(),
+  wild = foragePlay({ s, player, rooms, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), behind: world?.woods.between, clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,
@@ -3034,6 +2983,7 @@ async function start() {
       ambience.forage('whistle', s)
       friends.sign('whistle')
     },
+    pop: () => poppers.pop(),
     inside: indoors, hold: putInHand, sound: ambience.forage,
     tasted(id) {
       bag.taste(id)
@@ -3041,6 +2991,8 @@ async function start() {
     },
     after: id => campfire.after(id) })
   toys = toyPlay({ s, player, friends: () => friends?.others ?? [], sound: ambience.forage, splash: event => world?.splash(event) })
+  poppers = popperPlay({ s, player, rooms, friends: () => friends?.others ?? [], sound: ambience.cracker,
+    cling: (slot, color, from) => friends.dust(slot, color, from), heard: (at, who) => friends?.startle(at, 4, who) })
   fishing = fishPlay({ s, player, bag, friends: () => friends?.others ?? [], hold: putInHand, stow: id => meals.stow(id), sound: ambience.forage, splash: event => world?.splash(event), turned: rodTip })
   campfire = campfirePlay({ s, player, bag, fits: room, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
     guest: () => !!friends && !friends.schedulesBlasts, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
@@ -3053,6 +3005,10 @@ async function start() {
     friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellTea(text), ask: text => friends.askTea(text),
     treated: slot => tell(friends.nameOf(slot) + tr(' налил вам чаю', ' poured you some tea'), 2300) })
+  music = tapePlay({ s, offBy, sound: ambience.forage, guest: () => !!friends && !friends.schedulesBlasts,
+    send: text => friends?.tellHome('tape ' + text), ask: text => friends.askHome('tape ' + text) })
+  fort = fortPlay({ s, player, offBy, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
+    send: text => friends?.tellHome('sofa ' + text), ask: text => friends.askHome('sofa ' + text), empty: () => putInHand(null), sound: ambience.forage })
   heavy = heavyPlay({ s, player, reduced, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   treads = sandPrints(s, player, (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)))
@@ -3068,7 +3024,7 @@ async function start() {
     crack: petards.hurl, prick: wild.toss,
     lob(speed) {
       if (snow.use(speed) !== 'throw') return false
-      friends.throwSnowball(speed)
+      friends.throwSnowball(snow.aimed)
       return true
     },
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads, newOpenings(data)) : [] })
@@ -3114,6 +3070,7 @@ async function start() {
     heavy: () => heavy,
     angels: () => angels,
     tea: () => tea,
+    home: () => ({ tape: music, sofa: fort }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -3192,20 +3149,22 @@ async function start() {
     for (const event of breaks(people, dt)) {
       if (event.who !== 'me') ambience.water(event.kind, event, event.kind === 'bubble' ? .1 : event.size)
       else if (event.kind === 'bubble') continue
-      world.splash(event)
+      if (!document.hidden) world.splash(event)
       dirty = true
     }
-    if (friends.stirring) world.reflect()
+    const { stirring } = friends
+    if (stirring > 1) world.reflect()
+    else if (stirring) world.ripple(simTime)
     if (world.splashing) dirty = true
   }
-  const update = (dt) => {
+  const update = (dt, now) => {
     const time = (simTime += dt * 1000)
     input(dt)
     back.sync()
     watchComputer()
-    friends.update(dt)
+    friends.update(dt, now)
     stirWater(dt)
-    const schedule = friends.schedulesBlasts && !document.hidden
+    const schedule = friends.schedulesBlasts
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     const lit = powered(s)
     if (outage.step(dt)) {
@@ -3223,8 +3182,11 @@ async function start() {
     if (angels.step(dt)) dirty = true
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (tea.step(dt) && s.mode === 'walk') dirty = true
+    if (music.step(dt) && s.mode === 'walk') dirty = true
+    if (fort.step(dt)) dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (toys.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (poppers.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (s.use && (s.use.left -= dt) <= 0) s.use = null
     if (fishing.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3281,7 +3243,7 @@ async function start() {
       if (f === 1) flight = null
       dirty = true
     }
-    if (route && !phone.isOpen() && (dirty || route.playing)) {
+    if (route && !document.hidden && !phone.isOpen() && (dirty || route.playing)) {
       routeUpdate(dt)
       dirty = true
     }
@@ -3320,7 +3282,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding, poppers)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
@@ -3367,10 +3329,13 @@ async function start() {
         remedy: remedy.status(),
         food: meals.status(),
         toys: toys.status(),
+        poppers: poppers.status(),
         fishing: fishing.status(),
         sledding: sledding.status(),
         kitchen: kitchen.status(),
         tea: tea.status(),
+        music: music.status(),
+        fort: fort.status(),
         campfire: campfire.status(),
         toss: tosses.status(),
         pointing: points.status(),
@@ -3461,6 +3426,15 @@ async function start() {
   await world?.ready()
   elapsed = simTime
   frame(elapsed)
+  // A page in the background draws nothing, but the host's friends play on in its world.
+  setInterval(() => {
+    if (!document.hidden) return
+    const now = performance.now()
+    let left = friends.others.length && friends.schedulesBlasts ? Math.min(60, (now - elapsed) / 1000) : 0
+    elapsed = now
+    // Each step at its own moment, or friends would run through the whole second in the first.
+    for (; left > 0; left -= .1) update(Math.min(.1, left), now - 1000 * Math.max(0, left - .1))
+  }, 1000)
   await world?.shown()
   el('loading').remove()
   // Prepare bare branches and any remaining pictures after the first playable frame.

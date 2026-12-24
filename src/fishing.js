@@ -20,7 +20,14 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
 
   const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || !!s.hang || !!s.onShoulders || !!s.wave || !!s.binoculars
   const ground = () => player.surface(s.x, s.z)
-  const world = { waterAt: (x, z) => player.waterAt(x, z), wallAt: (x, y, z) => player.wallAt?.(x, y, z) }
+  const world = {
+    // No fishing through a deck or a bridge.
+    waterAt(x, z) {
+      const water = player.waterAt(x, z)
+      return water && player.surface(x, z) <= water.level ? water : null
+    },
+    wallAt: (x, y, z) => player.wallAt?.(x, y, z),
+  }
   // Everybody has a hole to themselves.
   const free = h => {
     const water = player.waterAt(h.x, h.z)
