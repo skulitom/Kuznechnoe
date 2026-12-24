@@ -158,8 +158,9 @@ export function natureMap(data) {
         pan(bank) * bank.strength +
         direction * rustle) *
       0.27
-    const hour = periods[hourOf({ season, timeOfDay })] ?? periods.daytime
     const rain = raining(weather), storm = weather === 'thunderstorm'
+    // Nobody sings through a rainy night, however light it is.
+    const hour = periods[rain ? timeOfDay : hourOf({ season, timeOfDay })] ?? periods.daytime
     const snowing = weather === 'snow'
     const wildlife = rain ? 0.14 : snowing ? 0.32 : overcast ? 0.8 : 1
     const canopy = 0.43 + trees * 0.57

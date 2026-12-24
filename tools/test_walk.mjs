@@ -8639,7 +8639,9 @@ test('all sixteen Walk presets have a distinct outdoor mix and stay quiet inside
         assert.equal(shop[name], 0, name)
       }
       balances.add(natureLayers.map((name) => outside[name]).join(','))
-      assert.equal(outside.birds > 0, season !== 3 && timeOfDay !== 'night')
+      assert.equal(outside.birds > 0, season !== 3 && (timeOfDay !== 'night' || season === 1))
+      // One bird that stays awake on a light summer night, far from a chorus.
+      if (timeOfDay === 'night') assert.ok(outside.birds < .4 * mix({ ...state, timeOfDay: 'evening', x: 274, z: -102 }).birds || season === 3)
       assert.equal(outside.owl > 0, timeOfDay === 'night' && season !== 3)
       assert.equal(outside.frost > 0, season === 3 && timeOfDay !== 'night')
       assert.equal(outside.leaves > 0, season === 2)

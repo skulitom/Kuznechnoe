@@ -3033,7 +3033,7 @@ async function start() {
     if (petting && !world.cats.petting) ambience.stopPurr()
     if (world?.snakes.step(s, dt, friends.others)) dirty = true
     if (world?.snakes.noticed) bag.unlock('snake')
-    if (world?.glowworms.step(s, dt, friends.others) && time - lastFrame > 28) dirty = true
+    if (world?.glowworms.step(s, dt, friends.others) && !world.software && time - lastFrame > 28) dirty = true
     if (world?.insects.step(s, dt, friends.others, wild) && !world.software && (world.insects.close || time - lastFrame > 28)) dirty = true
     // The clock on the wall is the same for everybody, and so is what passes high above.
     if (world?.birds.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.birds.close || time - lastFrame > 28)) dirty = true
