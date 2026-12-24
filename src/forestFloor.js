@@ -94,13 +94,37 @@ function paintLitter() {
   return tex
 }
 
-// The floor under the trees. `kinds` has the share of leafy trees and that of trees other than
+// The floor under the trees. In forestBed `kinds` has the share of leafy trees and that of trees other than
 // spruces, so all that is left are pines. As in the photographs of the woods around, brown
 // needles lie on half of the ground under pines and moss on a quarter. A spruce wood is all
 // needles, twigs and cones, with hardly any moss, and birches and aspens bury everything
 // under their grey-brown leaves, a few of which blow in among the pines.
 export const fallenLeaves = `
   uniform sampler2D litterMap;
+  // The needles, cones, twigs and leaves that lie on the bed, close enough to be told apart. The four
+  // kinds are the shares of leafy trees, of spruces, of moss and of small green plants.
+  vec3 litter(vec3 bed, vec3 low, vec3 ochre, vec2 p, float rough, vec4 kinds, float fresh, float shade) {
+    float leafy=kinds.x, spruce=kinds.y, moss=kinds.z, herbs=kinds.w;
+    vec3 bits=texture2D(litterMap,p*.41).rgb;
+    float drift=smoothstep(.17,.43,rough+.13*shade);
+    float needles=bits.g*(.32+.61*drift)*(1.-.62*moss)*(1.-.7*leafy);
+    // Use two orientations and different scales so the denser drifts
+    // don't repeat in rows. A few old leaves persist through spring.
+    vec3 other=texture2D(litterMap,mat2(.31,.223,-.223,.31)*p).rgb;
+    needles=max(needles,other.g*(1.-moss)*(.75-.55*leafy));
+    float leaves=max(bits.b*drift*(.7+.3*leafy)*(1.-.6*spruce),other.b*(1.-moss*.79)*max(leafy,.3*(1.-spruce)));
+    if(leafy>.02){
+      // Where only leafy trees stand they lie in several layers.
+      vec3 more=texture2D(litterMap,mat2(-.17,.4,-.4,-.17)*p+.31).rgb;
+      leaves=max(leaves,more.b*leafy*(1.-moss*.6));
+      bits.r=min(bits.r,mix(1.,min(more.r,other.r),leafy));
+    }
+    bed*=1.-(.66+.23*fresh)*(1.-bits.r)*(1.-.6*moss);
+    bed=mix(bed,mix(vec3(.35,.212,.105),vec3(.235,.155,.1),spruce),needles);
+    bed=mix(bed,ochre,leaves*(.88+.11*fresh));
+    float sprig=texture2D(litterMap,mat2(-.41,-.52,.52,-.41)*p+.67).b;
+    return mix(bed,low,herbs*max(.3,sprig));
+  }
   vec3 forestBed(vec3 base, vec2 p, float woodland, float shade, float dist, vec2 kinds) {
     float autumn=season.y;
     // Far off only the colour of the litter shows between the trees.
@@ -136,32 +160,13 @@ export const fallenLeaves = `
     float herbs=smoothstep(.44,.69,.55*noise(p*.29+40.)+.45*noise(p*.87+9.)+.16*(coverGrain-.38)+.09*leafy-.18*spruce)*(1.-moss);
     vec3 low=herbs>.01?mix(mix(vec3(.066,.098,.034),vec3(.118,.165,.058),noise(p*5.3)),vec3(.19,.135,.045),autumn*(.35+.4*noise(p*1.9)))*(.45+1.45*coverGrain):soil;
     soil=mix(soil,low,.5*herbs);
-    vec3 bed=mix(base,soil,.8+.12*moss);
-    vec3 bits=texture2D(litterMap,p*.41).rgb;
-    float drift=smoothstep(.17,.43,floorGrain.r+.13*shade);
-    float needles=bits.g*(.32+.61*drift)*(1.-.62*moss)*(1.-.7*leafy);
-    // Use two orientations and different scales so the denser drifts
-    // don't repeat in rows. A few old leaves persist through spring.
-    vec3 other=texture2D(litterMap,mat2(.31,.223,-.223,.31)*p).rgb;
-    needles=max(needles,other.g*(1.-moss)*(.75-.55*leafy));
-    float leaves=max(bits.b*drift*(.7+.3*leafy)*(1.-.6*spruce),other.b*(1.-moss*.79)*max(leafy,.3*(1.-spruce)));
     // Last year's leaves are grey and brown. The fresh ones of autumn lie on top.
     float fresh=autumn*smoothstep(.1,.5,leafy+.2*noise(p*.23));
     vec3 ochre=mix(mix(vec3(.2,.137,.1),vec3(.36,.27,.225),noise(p*6.1)),mix(vec3(.50,.25,.045),vec3(.72,.46,.055),noise(p*.9+3.)),fresh);
     ochre*=.49+1.38*floorGrain.g;
-    if(leafy>.02){
-      // Where only leafy trees stand they lie in several layers.
-      vec3 more=texture2D(litterMap,mat2(-.17,.4,-.4,-.17)*p+.31).rgb;
-      leaves=max(leaves,more.b*leafy*(1.-moss*.6));
-      bits.r=min(bits.r,mix(1.,min(more.r,other.r),leafy));
-    }
-    bed*=1.-(.66+.23*fresh)*(1.-bits.r)*(1.-.6*moss);
-    bed=mix(bed,mix(vec3(.35,.212,.105),vec3(.235,.155,.1),spruce),needles);
-    bed=mix(bed,ochre,leaves*(.88+.11*fresh));
-    float sprig=texture2D(litterMap,mat2(-.41,-.52,.52,-.41)*p+.67).b;
-    bed=mix(bed,low*1.35,herbs*max(.3,sprig));
+    vec3 bed=mix(base,mix(soil,ochre,.3*leafy),.62+.18*moss);
     // Litter blurs away sooner than the drifts of moss.
-    bed=mix(mix(base,mix(soil,ochre,.3*leafy),.62+.18*moss),bed,1.-smoothstep(12.,30.,dist));
+    if(dist<30.)bed=mix(bed,litter(mix(base,soil,.8+.12*moss),low*1.35,ochre,p,floorGrain.r,vec4(leafy,spruce,moss,herbs),fresh,shade),1.-smoothstep(12.,30.,dist));
     return mix(base,bed,woodland*(1.-smoothstep(38.,85.,dist)));
   }
 `
