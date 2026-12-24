@@ -918,8 +918,9 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       joint.z += .05
       reachFor(limb, joint, aside.set(side * .55, -1, .3))
       // The toes stand on the hold, the heel hangs out a little, and the knees go to the sides.
-      const { x, y, z } = local[2 + i]
-      stand(limb, { x: x - .05 * side, y: y + .1, z: z + .15, yaw: -.5 * side, tip: -.12 }, .9, 2.4)
+      // Of whoever has no strength left, the leg below begins to sew like a machine.
+      const { x, y, z } = local[2 + i], sewing = p.weak && !reduced && (i ? rf.y < lf.y : lf.y <= rf.y) ? Math.sin(36 * breath) : 0
+      stand(limb, { x: x - .05 * side, y: y + .1 + .014 * sewing, z: z + .15, yaw: -.5 * side, tip: -.12 - .1 * sewing }, .9, 2.4)
     })
   }
   // Critically damped tracking of the latest sample. Integrate two cascaded
@@ -967,7 +968,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       glad: p.sparkler || p.finds || p.snowball || p.food ? 1 : 0,
       chew: eats && !drinks ? meal.chew : 0, bite: raised * (drinks || way === 'soap' || way === 'pop' || p.blowing ? 0 : p.finds ? .6 : 1 - Math.min(1, 4 * meal.chew)),
       sip: drinks ? raised : 0, blow: p.blowing ? smooth(raise, .5, 1) : way === 'soap' ? raised : 0,
-      worry: p.sore === 2 ? .9 * sorely : p.sore === 1 ? .3 : 0, strain: Math.max(.9 * heave, p.sore === 2 ? .45 * sorely : 0, p.hang ? .85 : 0, p.grip ? .35 : 0, p.lit ? .5 : 0), peer: Math.max(doing === 'shade' ? share : 0, p.lens && p.looking ? 1 : 0, angling && ['nibble', 'bite', 'playing'].includes(p.line) ? .7 : 0, p.pull ?? 0),
+      worry: p.sore === 2 ? .9 * sorely : p.sore === 1 ? .3 : 0, strain: Math.max(.9 * heave, p.sore === 2 ? .45 * sorely : 0, p.hang ? .85 : 0, p.weak ? .9 : p.grip ? .35 : 0, p.lit ? .5 : 0), peer: Math.max(doing === 'shade' ? share : 0, p.lens && p.looking ? 1 : 0, angling && ['nibble', 'bite', 'playing'].includes(p.line) ? .7 : 0, p.pull ?? 0),
       thrill: Math.max(p.jumping ? Math.max(0, falling) : 0, flip > .02 && flip < .98 ? .6 : 0), under: sunk > .4 ? 1 : 0,
       asleep: doing === 'away' ? share : p.lying && p.sweep == null ? smooth(idle, 14, 17) : 0,
     }, still)

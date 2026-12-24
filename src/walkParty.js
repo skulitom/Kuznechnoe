@@ -25,6 +25,7 @@ import { soreness } from './remedy.js'
 import { readDoor, readDoors } from './sharedDoors.js'
 import { readCats } from './sharedCats.js'
 import { doings, readUse, writeUse } from './busyPlan.js'
+import { tired } from './climbPlay.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
@@ -123,6 +124,7 @@ export function position(s, player) {
     climbing: player.climbing,
     // How far the bar is above the soles, and the way the body faces.
     ...(s.hang && { hang: [round(s.hang.y - player.surface(s.x, s.z) - s.jump), round(s.hang.yaw)] }),
+    ...(s.climb && s.arms < tired && { weak: true }),
     ...(s.climb ? { grip: writeGrip(s.climb) } : s.press && { grip: writePress(s.press, { x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z }) }),
   }
 }
@@ -214,7 +216,10 @@ export function readPosition(raw) {
   if (inside(p.pull, .1, 1)) pose.pull = p.pull
   if (Number.isInteger(p.pet) && inside(p.pet, 0, 40)) pose.pet = p.pet
   if (climbing && Array.isArray(p.hang) && p.hang.length === 2 && inside(p.hang[0], .5, 2.8) && inside(p.hang[1], -3.142, 3.142)) pose.hang = p.hang
-  if (climbing && !pose.hang && readGrip(p.grip)) pose.grip = p.grip
+  if (climbing && !pose.hang && readGrip(p.grip)) {
+    pose.grip = p.grip
+    if (p.weak === true) pose.weak = true
+  }
   if (doings.includes(p.busy)) pose.busy = p.busy
   const use = readUse(p.use, pose)
   if (use) pose.use = use

@@ -9,7 +9,7 @@ const leap = 7.5, fastest = 20
 const wrap = 100000
 const between = ['x', 'y', 'z', 'pitch', 'crouch', 'depth']
 // These belong to the place of the body. Whatever else friends do is seen as soon as it is known.
-const bodily = ['jumping', 'flip', 'swimming', 'climbing', 'hang', 'grip', 'sliding', 'onShoulders', 'seatYaw', 'lying', 'sweep']
+const bodily = ['jumping', 'flip', 'swimming', 'climbing', 'hang', 'grip', 'weak', 'sliding', 'onShoulders', 'seatYaw', 'lying', 'sweep']
 const far = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 // What is new about somebody does not move them. `onMe` is from src/carrying.js.
 export function stay(from, to) {

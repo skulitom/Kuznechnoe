@@ -82,7 +82,7 @@ export function knotsOn(line, more = 0) {
 }
 
 export function belayPlay({ s, player, ropes = () => null, faces, friends = () => [], slot = () => 0, nameOf = () => '', sign = () => {}, sound = () => {}, say = () => {}, hint = () => {}, moved = () => {}, held = () => {} }) {
-  let line = null, partner = null, last = 0, taken = 0, waited = 0, warned = 0, known = null, jerk = 0, told = null
+  let line = null, partner = null, last = 0, taken = 0, waited = 0, warned = 0, known = null, jerk = 0, told = null, faint = 0, breath = 0
   s.tied = null
   const here = () => ({ x: s.x, y: s.climb ? s.climb.y : player.surface(s.x, s.z) + s.jump, z: s.z, slot: slot(), me: true, climbing: !!s.climb || !!s.press, jumping: !!s.jump })
   const hung = () => ropes()?.hung ?? []
@@ -252,6 +252,15 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
         sound('cord', climber)
       }
       waited = 0
+      // A shaking leg and loud breath: a fall may come at any moment.
+      if (climber.weak && climber.climbing) {
+        if (!faint) say(nameOf(partner) + tr(' еле держится. Сейчас может быть срыв!', ' is barely holding on. A fall may come!'), 2600)
+        faint = 8
+        if ((breath -= dt) <= 0) {
+          breath = 1.5
+          sound('pant', climber)
+        }
+      }
     } else if (partner !== null) {
       const p = friends().find(p => p.slot === partner)
       if (p && !p.climbing && p.y > path.lip.y - 1) say(nameOf(partner) + tr(' наверху!', ' is up!'), 2600)
@@ -298,6 +307,7 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
   function step(dt) {
     known = null
     warned = max(0, warned - dt)
+    faint = max(0, faint - dt)
     let lively = jerk > 0
     jerk = max(0, jerk - dt / .5)
     if (s.offer === 'belay') lively = guard(dt) || lively

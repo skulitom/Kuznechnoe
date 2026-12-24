@@ -238,6 +238,44 @@ test('tired arms, a slip and a blank stretch end on the rope as well, and it let
   assert.ok(blank.low.height() > 8.9, `${up} ${blank.low.height()}`)
 })
 
+test('friends see and hear that a climber has no strength left', () => {
+  const { top, low, run } = roped(cliff(14))
+  low.walk[1] = -1
+  run(4, () => low.height() > 3)
+  low.walk[1] = 0
+  run(1)
+  assert.ok(low.s.climb && !low.pose().weak)
+  top.said.length = top.sounds.length = 0
+  // On an edge like these they would come back at once.
+  const worn = () => { low.s.arms = .2 }
+  run(.2, worn)
+  assert.equal(low.pose().weak, true)
+  // It goes through a host as well, and only to whoever holds on to something.
+  assert.equal(readPosition(passOn(JSON.stringify(low.pose()))).weak, true)
+  assert.ok(!readPosition(JSON.stringify({ ...low.pose(), climbing: false })).weak)
+  assert.deepEqual([top.said.length, top.sounds.filter(kind => kind === 'pant').length], [1, 1])
+  assert.match(top.said[0], /^B /)
+  run(4, worn)
+  assert.ok(low.s.climb, 'still on the wall')
+  assert.equal(top.said.length, 1, 'said once')
+  assert.ok(top.sounds.filter(kind => kind === 'pant').length > 2)
+  // One boot shakes, and the other stands still. Nothing shakes where motion is reduced.
+  const shakes = (weak, reduced) => {
+    const pose = { ...low.pose(), weak, slot: 1 }, figure = trailWalker(reduced), feet = [[], []]
+    for (let i = 0; i < 120; i++) {
+      figure.update(pose, 1 / 60, 1, undefined, false, false, 0, null, Infinity, null, 0)
+      figure.root.updateMatrixWorld(true)
+      if (i > 60) figure.limbs.forEach(({ foot }, k) => feet[k].push(foot.getWorldPosition(new T.Vector3()).y))
+    }
+    return feet.map(ys => max(...ys) - min(...ys)).sort((a, b) => a - b)
+  }
+  const [still, sewing] = shakes(true, false)
+  assert.ok(sewing > .015 && sewing < .05, `${sewing}`)
+  assert.ok(still < .004, `${still}`)
+  assert.ok(shakes(undefined, false)[1] < .004)
+  assert.ok(shakes(true, true)[1] < .004)
+})
+
 test('the rope lets nobody get far to the side, and draws a climber back on the way up', () => {
   const { low, run } = roped()
   low.walk = [0, -1, false, false]
