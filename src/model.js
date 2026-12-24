@@ -1214,8 +1214,9 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     strip(downhill, porchTrack, 3.1, 0.066, 0xa89a88, 4.4)
   }
   // The one stuck in a rut on Zelyonaya Street moves, so it is drawn by itself.
+  // heavyView.js adds most of the height of the road it rolls onto.
   const stuckCar = new T.Group()
-  parkedCars({ scene: stuckCar, season, H: () => 0, shade() {}, assets, surface, cars: [[0, 0, 0, 0x8c9a6b, 'car']] })
+  parkedCars({ scene: stuckCar, season, H: () => 0, shade() {}, assets, surface, cars: [[0, 0, 0, 0x8c9a6b, 'car', 0.02]] })
   await breathe()
   westRoad({
     garageBatches,
