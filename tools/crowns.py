@@ -59,7 +59,9 @@ def canopy(cache, height):
 
 def grown(trees, crowns, cover):
     x, z = trees[:, 0] / 10 - extent, trees[:, 1] / 10 - extent
-    old, broad = (trees[:, 2] % 256) / 10, trees[:, 2] > 255
+    # Above the height are the bits of the kind, which stands.py sets. Leafy kinds are odd.
+    old, kind = (trees[:, 2] % 256) / 10, trees[:, 2] >> 8
+    broad = kind % 2
     tall = crowns[np.rint((z + extent) / 2).astype(int), np.rint((x + extent) / 2).astype(int)]
     # Gardens and yards have single trees, too small for the survey. Closed woods were planted
     # one tree to 35 m2, and thinner beyond the part one can walk in.
@@ -89,7 +91,8 @@ def grown(trees, crowns, cover):
     h[single] = 9 + 7 * a[single]
     gone = open_ground & ~single & (c * 0.999 + 0.45 * np.clip(glade, -1, 1.4) > 0.52)
     h[gone] = 0
-    return np.where(gone, 0, np.clip(np.rint(h * 10), 15, 255)) + 256 * broad, young, gone
+    kind = np.where(broad == kind % 2, kind, broad)
+    return np.where(gone, 0, np.clip(np.rint(h * 10), 15, 255)) + 256 * kind, young, gone
 
 
 def light(trees, n):
