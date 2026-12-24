@@ -198,6 +198,12 @@
     display: none;
   }
 }
+/* The narrowest of them have room for one, while the game has something to say too. */
+@media (max-height: 520px) and (min-width: 601px) and (max-width: 799px) {
+  #app[data-mode='walk']:has(#status:not([hidden])) #heard p:nth-last-child(n + 2 of :not(.over)) {
+    display: none;
+  }
+}
 /* On a low one the round buttons stand right beside the arrows. */
 @media (max-width: 600px) and (max-height: 600px) and (orientation: portrait) {
   #walkFriend {
@@ -239,6 +245,11 @@
     top: calc(max(14px, env(safe-area-inset-top)) + 294px);
   }
 }
+@media (min-width: 901px) and (min-height: 521px) and (pointer: coarse) {
+  #app[data-mode='walk']:has(#walkFriend:not([hidden])):has(#talkPanel > div:not([hidden])) #status {
+    top: calc(max(25px, env(safe-area-inset-top)) + 316px);
+  }
+}
 @media (max-width: 600px) and (orientation: portrait) {
   #app[data-mode='walk']:has(#walkFriend:not([hidden])):has(#talkPanel:not([hidden])) #status {
     left: calc(50% - 32px);
@@ -253,6 +264,9 @@
   #talkPanel [data-say] {
     min-height: 44px;
   }
+  #talkPanel form {
+    width: min(340px, calc(100vw - 2 * var(--gutter) - 12px));
+  }
 }
 /* On a phone on its side messages of the game stand beside the arrows, and the lines of friends below them. */
 @media (min-width: 800px) and (max-height: 600px) and (pointer: coarse) {
@@ -263,7 +277,7 @@
   }
 }
 @media (min-width: 800px) and (max-height: 520px) and (pointer: coarse) {
-  #app[data-mode='walk']:has(#status:not([hidden])) #heard {
+  #app[data-mode='walk']:has(#status:not([hidden])):is(*, :has(#goal:not([hidden]))) #heard {
     top: var(--under);
   }
 }
