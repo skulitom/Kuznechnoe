@@ -1487,9 +1487,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (hasStairs && throughWindow(x, y, z, s)) return false
       const inside = room(x, y, z)
       if (inside) return y > inside.ceiling || !!obstacle(x, z, true, y, inside.upper, inside.step, small)
-      // Only the roof itself is solid. Below eaves and porches there is air.
+      // Only the roof itself is solid. Below eaves and porches there is air. Once the
+      // faces are known, they tell about roofs and about the tops of fences.
       const top = roof?.height(x, z, true) ?? -Infinity
-      return !!obstacle(x, z, true, y, undefined, undefined, faces ? seen : small) || (y <= top && y > top - 0.25)
+      return !!obstacle(x, z, true, y, undefined, undefined, faces ? seen : small) || !faces && (y <= top && y > top - 0.25 || surface(x, z) > y + 0.16)
     },
     // The same walls for things that can also land on a roof.
     wallAt(x, y, z, faces) {

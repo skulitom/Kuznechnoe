@@ -68,10 +68,10 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
     return max(inside ? inside.floor : ground(a, b), roof < h ? roof : -Infinity, face?.ny > .5 ? face.y : -Infinity)
   }
   // In a room there is nothing but what you see, except for the glass on the way in or out. The
-  // edge of a roof, a step or a kerb is a wall as well.
+  // edge of a roof, a step or a kerb is a wall as well, and until the town is measured any roof.
   const solid = (a, h, b, seen) => {
     const here = room(x, y, z), at = room(a, h, b), top = roofTop(a, b)
-    return (!(seen && here && at) && wallAt(a, h, b, seen)) || ((at ?? here)?.floor ?? ground(a, b)) + thick > max(h, y + .16) || (roofTop(x, z) < y - 1 && h <= top && h > top - .3 && y <= top)
+    return (!(seen && here && at) && wallAt(a, h, b, seen)) || ((at ?? here)?.floor ?? ground(a, b)) + thick > max(h, y + .16) || (h <= top && y <= top && (roofTop(x, z) < y - 1 ? h > top - .3 : !seen && h > top - .25))
   }
   while (total + t < 18 && legs.length < maxLegs - 1) {
     // Twelve centimetres at a time.
@@ -180,6 +180,8 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
       if (bodies.some(p => inBody(p, c, y, d))) break
       const was = speed
       speed = sqrt(max(0, was * was - 2 * step * (grip + (lively ? .08 * was * was : 0)) - 2 * pull * max(-step, next + thick - y)))
+      // Nothing creeps the last centimetres.
+      if (speed < .1) speed = 0
       age += 2 * step / (was + speed)
       x = c
       y = next + thick

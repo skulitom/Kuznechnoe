@@ -17,8 +17,7 @@ export function drawnRooms(surfaces) {
       let at = sets.get(item)
       const now = performance.now()
       if (!at || now - at.time > stale || Math.max(Math.abs(x - at.x), Math.abs(y - at.y), Math.abs(z - at.z)) + far > at.r) {
-        // Where there is little, look further at once.
-        const r = Math.max(at?.faces.count < 200 ? 2.7 : around, far)
+        const r = Math.max(around, far)
         at = { x, y, z, r, time: now, faces: surfaces.collect(x - r, y - r, z - r, x + r, y + r, z + r, true) }
         sets.set(item, at)
       }
