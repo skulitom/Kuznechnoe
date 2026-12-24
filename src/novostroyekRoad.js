@@ -1,5 +1,5 @@
 // Draws what novostroyekRoadPlan.js lays out: the road into the town as it was in September 2019.
-import { Color, ShapeUtils, Vector2 } from 'three'
+import { Color } from 'three'
 import { boxed, toLine } from './highway.js'
 import {
   brokenLines, coatWidth, crossingAt, freshTar, mouths, poles, road, roadsideShop, sandLots, shoreStart, shoulders, solidLines, stopSign, streetName, stretch, townGrowth,
@@ -7,7 +7,7 @@ import {
 import { onCentreBay } from './centrePlan.js'
 import { onEastSite } from './novostroyekPlan.js'
 import { paving } from './paving.js'
-import { roadFurniture, zebraBars } from './roadFurniture.js'
+import { roadFurniture, sandLot, zebraBars } from './roadFurniture.js'
 
 const { abs, ceil, floor } = Math
 // Pale sand is told from paint and brown gravel by a tone with more green than red.
@@ -50,9 +50,7 @@ export function novostroyekRoad(line, name, w, { strip, northRoad, roads, H }) {
   for (const [from, to, off, wide] of solidLines) strip(roads, stretch(from, to), wide, .12, linePaint, 6, off)
   const white = new Color(linePaint), sand = new Color(shoulderTone), tar = new Color(freshTar)
   // Above the older yards and below the drives that cross them.
-  for (const ring of sandLots)
-    for (const corners of ShapeUtils.triangulateShape(ring.map(p => new Vector2(...p)), []))
-      paving(roads, corners.map(i => [...ring[i], .5, ring[i][1] / 6]), .066, sand, H)
+  for (const ring of sandLots) sandLot(roads, ring, .066, sand, H)
   for (const [near, far] of mouths)
     for (let i = 1; i < near.length; i++) {
       const at = ([x, z], u) => [x, z, u, (x + z) / 7.2]

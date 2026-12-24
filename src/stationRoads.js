@@ -1,9 +1,9 @@
 // Draws what stationRoadsPlan.js lays out along Privokzalnaya and Zavodskaya.
-import { Color, ShapeUtils, Vector2 } from 'three'
+import { Color } from 'three'
 import { boxed, toLine } from './highway.js'
 import { shoulderTone } from './novostroyekRoad.js'
 import { paving } from './paving.js'
-import { blot, roadFurniture } from './roadFurniture.js'
+import { blot, roadFurniture, sandLot } from './roadFurniture.js'
 import { smoothTar } from './southRoadPlan.js'
 import {
   haulRoute, cornerPole, diggers, garage, garageId, lanePoles, laneMeadow, lorries, pavedTo, puddles, roundWillows, sandLots, shelter, shelterWalls, station, stationGrowth, stationRoute, stationShoulders,
@@ -42,19 +42,7 @@ export function stationRoads(line, name, { strip, northRoad, roads, gravel, H })
   const sand = new Color(shoulderTone)
   for (const [i, ring] of sandLots.entries()) {
     const lift = i === 0 || i === 2 || i === 4 ? .098 : .066
-    // The sand thins out over the last half metre.
-    const turn = Math.sign(ring.reduce((sum, [x, z], j) => sum + x * ring[(j + 1) % ring.length][1] - ring[(j + 1) % ring.length][0] * z, 0))
-    const rim = ring.map(([x, z], j) => {
-      const [a, b] = ring.at(j - 1), [c, d] = ring[(j + 1) % ring.length], p = [b - z, x - a], q = [z - d, c - x], k = hypot(...p), l = hypot(...q)
-      const nx = -p[0] / k - q[0] / l, nz = -p[1] / k - q[1] / l, n = max(.7, hypot(nx, nz)) / .8
-      return [x + turn * nx / n, z + turn * nz / n]
-    })
-    for (const [j, a] of ring.entries()) {
-      const k = (j + 1) % ring.length, long = hypot(ring[k][0] - a[0], ring[k][1] - a[1]) / 6
-      paving(roads, [[...a, .5, 0], [...ring[k], .5, long], [...rim[k], .02, long], [...rim[j], .02, 0]], lift, sand, H)
-    }
-    for (const corners of ShapeUtils.triangulateShape(ring.map(p => new Vector2(...p)), []))
-      paving(roads, corners.map(i => [...ring[i], .5, ring[i][1] / 6]), lift, sand, H)
+    sandLot(roads, ring, lift, sand, H)
   }
   return true
 }
