@@ -224,8 +224,8 @@ export function ladozhskayaObstacles() {
   list.push({ ring: byWall(lobby.from, lobby.to, 0, lobby.deep) })
   for (const { from, to, deep } of porches) list.push({ ring: byWall(from, to, -side - deep, -side) })
   for (const [u, w, turn] of benches) list.push({ ring: block(...byFront(u, w), 1.7, .5, turnOfFront + turn), height: .55 })
-  const { porch, back } = workshop
-  for (const { west, east, south, north } of [porch, back]) list.push({ ring: [[west, south], [east, south], [east, north], [west, north]] })
+  list.push({ ring: block(shop.x, shop.z, shop.wide, shop.deep, shop.angle) })
+  for (const { west, east, south, north } of Object.values(workshop)) list.push({ ring: [[west, south], [east, south], [east, north], [west, north]] })
   greenFence.slice(1).forEach(([x, z], i) => {
     const [a, b] = greenFence[i], turn = Math.atan2(z - b, x - a)
     list.push({ ring: block((a + x) / 2, (b + z) / 2, hypot(x - a, z - b), .12, turn), height: 1.9 })

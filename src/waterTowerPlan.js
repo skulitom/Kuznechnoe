@@ -158,8 +158,10 @@ const boxed = ([a, b, wide, deep, turn], x, z, gap) => {
   const c = cos(turn), s = sin(turn), u = x - a, v = z - b
   return Math.abs(u * c + v * s) < wide / 2 + gap && Math.abs(v * c - u * s) < deep / 2 + gap
 }
+// The lean-to at the lower end of the shed.
+export const lean = [shed.x - 5.1 * cos(shed.turn), shed.z - 5.1 * sin(shed.turn), 3.6, 2.9, shed.turn]
 const footprints = [
-  [shed.x - .9, shed.z, shed.wide + 4.4, shed.deep, shed.turn], [greenhouse.x, greenhouse.z, greenhouse.wide, greenhouse.long, greenhouse.turn],
+  [shed.x, shed.z, shed.wide, shed.deep, shed.turn], lean, [greenhouse.x, greenhouse.z, greenhouse.wide, greenhouse.long, greenhouse.turn],
   ...huts.map(([x, z, wide, deep, , , , , turn]) => [x, z, wide, deep, turn]),
 ]
 export const onHut = (x, z, gap = 0) => footprints.some((p) => boxed(p, x, z, gap))

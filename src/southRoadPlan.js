@@ -102,12 +102,13 @@ export const roadHouses = new Map([
   [9206, [1, .5, 2.8, 1.3, 0x857866, 0x6f6a62, 2.6, 2, { roof: 0x928a80, chimneys: 1 }]],
 ])
 // Mapped outlines with notches, replaced by a plain rectangle.
-const redrawn = [132125849, 492646547]
+const redrawn = [132125849, 132125883, 492646547]
+export const isRedrawn = id => redrawn.includes(id)
 export const roadUnmapped = [
   [9201, site(300.1, 455.9, 7.2, 6.1, .03).ring], [9202, site(240.6, 606.4, 8.2, 14.6, .16).ring],
   [9203, site(332.4, 407, 12, 9, .06).ring], [9204, site(313.4, 363, 5.6, 11.6, .06).ring], [9205, site(333.6, 362.4, 8, 7.6, .04).ring], [9206, site(329, 432, 9, 7, -.05).ring],
 ]
-export const isRoadHouse = id => longIds.has(id) || roadHouses.has(id) || redrawn.includes(id) || id === 132125883
+export const isRoadHouse = id => longIds.has(id) || roadHouses.has(id) || isRedrawn(id)
 
 const yard = (x, z, w, d, a, eave, rise, paint, roofTint, more) => ({ ...site(x, z, w, d, a), eave, rise, paint, roofTint, tone: 1.9, ...more })
 // Sheds on a slope are dug into it, but never as far as the doorstep.
