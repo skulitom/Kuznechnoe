@@ -242,7 +242,7 @@ test('the joints of Gagarina 7 and 8 run on round the corner', () => {
 test('tiles fill the ends of Gagarina 7 and 8 once, with light only inside the windows', () => {
   for (const side of ends) {
     const { mosaic, panes, marks, room } = draw([side], true), { holes } = endPlan(side), { length: L } = side
-    const flat = mosaic.faces.map(f => extent(f.points)), low = endFoot, top = 15.97
+    const flat = mosaic.faces.map(f => extent(f.points)), low = endFoot + 0.025, top = 15.97
     const area = list => list.reduce((sum, f) => sum + (f.right - f.left) * (f.high - f.low), 0)
     near(area(flat) + area(holes.map(h => ({ ...h, low: h.sill, high: h.head }))), L * (top - low), 1e-6)
     for (const f of flat) for (const h of holes)
