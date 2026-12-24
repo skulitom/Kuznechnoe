@@ -38,8 +38,16 @@ export const tile = {
   hairgrass: 33,
   seal: 34,
   meadowsweet: 35,
+  whiteclover: 36,
+  silverweed: 37,
+  tallhawkweed: 38,
+  dock: 39,
+  bogbean: 40,
+  cinquefoil: 41,
+  calla: 42,
+  loosestrife: 43,
 }
-export const atlasRows = 9
+export const atlasRows = 11
 
 const { sin, cos, PI } = Math
 function stroke(g, colour, width, x, y, u, v) {
