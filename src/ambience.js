@@ -27,6 +27,7 @@ import { cryHeard, cryKinds, crySound, cryTakes } from './catVoice.js'
 import { yardHeard, yardSound, yardTakes } from './yardVoice.js'
 import { cricketHeard, cricketSound } from './cricketSound.js'
 import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
+import { rushLevel, sledRate, sledTone, sledWave } from './sledSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { under } from './dive.js'
 import { hums, humMap, humLoop } from './townHums.js'
@@ -533,6 +534,52 @@ export function walkAmbience(data, state, notify) {
     blaze.tone.frequency.setTargetAtTime(9000 / (1 + .16 * distance), time, .25)
     blaze.pan?.pan.setTargetAtTime(distance < .4 ? 0 : .6 * ((x - state.x) * Math.cos(state.yaw) - (z - state.z) * Math.sin(state.yaw)) / Math.max(1.2, distance), time, .08)
   }
+  // The nearest three sleds that move. Each keeps its own runners sounding.
+  let sleds = []
+  const runners = new Map(), sledBuffers = {}
+  function runner(key, kind) {
+    const src = context.createBufferSource(), tone = context.createBiquadFilter(), gain = context.createGain(), pan = context.createStereoPanner?.()
+    if (!sledBuffers[kind]) {
+      const wave = sledWave(kind)
+      sledBuffers[kind] = context.createBuffer(1, wave.length, sledRate)
+      sledBuffers[kind].getChannelData(0).set(wave)
+    }
+    src.buffer = sledBuffers[kind]
+    src.loop = true
+    tone.type = 'lowpass'
+    gain.gain.value = 0
+    const chain = src.connect(tone).connect(gain)
+    if (pan) chain.connect(pan).connect(master)
+    else chain.connect(master)
+    src.start(0, Math.random() * src.buffer.duration)
+    runners.set(key, { src, tone, gain, pan })
+    return runners.get(key)
+  }
+  function syncSleds() {
+    if (!sleds.length && !runners.size) return
+    const time = context.currentTime, wanted = new Map()
+    if (active && state.mode === 'walk') {
+      const near = sleds.map(sled => ({ ...sled, distance: sled.ridden && (sled.key === 'me' || sled.key === state.ride?.at) ? 0 : Math.hypot(sled.x - state.x, sled.z - state.z) }))
+      for (const sled of near.sort((a, b) => a.distance - b.distance).slice(0, 3)) {
+        const { kind, level, tone, rate } = sledTone(sled)
+        if (level > .0006) wanted.set(sled.key + kind, { kind, level, tone, rate, sled })
+      }
+      const rush = state.ride ? rushLevel(state.ride.speed) : 0
+      if (rush > .0006) wanted.set('rush', { kind: 'rush', level: rush, tone: 1400, rate: 1 })
+    }
+    for (const [key, it] of runners) if (!wanted.has(key)) {
+      it.gain.gain.setTargetAtTime(0, time, .07)
+      it.src.stop(time + .6)
+      runners.delete(key)
+    }
+    for (const [key, { kind, level, tone, rate, sled }] of wanted) {
+      const it = runners.get(key) ?? runner(key, kind)
+      it.gain.gain.setTargetAtTime(level, time, .06)
+      it.tone.frequency.setTargetAtTime(tone, time, .08)
+      it.src.playbackRate.setTargetAtTime(rate, time, .1)
+      if (sled) it.pan?.pan.setTargetAtTime(sled.distance < .4 ? 0 : .7 * ((sled.x - state.x) * Math.cos(state.yaw) - (sled.z - state.z) * Math.sin(state.yaw)) / Math.max(1.2, sled.distance), time, .08)
+    }
+  }
   function rattle() {
     if (!active || state.mode !== 'walk') return
     const take = takes++ % 3
@@ -982,6 +1029,7 @@ export function walkAmbience(data, state, notify) {
       depths.frequency.setTargetAtTime(below ? 520 : clearEars, context.currentTime, below ? .05 : .09)
     }
     syncHearth()
+    syncSleds()
     liven(time, onRoof)
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
@@ -1130,6 +1178,11 @@ export function walkAmbience(data, state, notify) {
     },
     // The nearest campfire, or nothing.
     hearth(at) { burning = at },
+    sleds(all) {
+      sleds = all
+      if (active || runners.size) syncSleds()
+    },
+    get runners() { return [...runners.keys()] },
     thunder,
     purr,
     meow,

@@ -38,8 +38,13 @@ test('pockets hold ten different things and the backpack twice that, and nobody 
 
 test('there is one backpack, one whistle and one thermos for each player', () => {
   const store = shelf(), bag = pocket(() => {}, () => store), s = walker(), finds = lostPlay({ s, player, bag, ground: () => 5 })
-  assert.deepEqual(lost.map(it => it.id), ['backpack', 'whistle', 'thermos'])
-  for (const it of finds.spots) {
+  assert.deepEqual(lost.map(it => it.id), ['backpack', 'whistle', 'thermos', 'sanki', ...Array(5).fill('ledyanka')])
+  // The discs on the hills are only there in winter, and one is enough as well.
+  const [disc, second] = finds.spots.filter(it => it.id === 'ledyanka')
+  Object.assign(s, { season: 1, x: disc.x, z: disc.z + 1.2, yaw: 0, pitch: Math.atan2(1.5, 1.2) })
+  assert.equal(finds.target(), undefined)
+  s.season = 3
+  for (const it of finds.spots.slice(0, 5)) {
     // Look at it from a step away.
     Object.assign(s, { x: it.x, z: it.z + 1.2, yaw: 0, pitch: Math.atan2(1.55 - it.up - it.tall, 1.2) })
     assert.equal(finds.target()?.id, it.id)
@@ -50,10 +55,23 @@ test('there is one backpack, one whistle and one thermos for each player', () =>
     else bag.buyFood(it.id)
     assert.equal(finds.target(), undefined, `one ${it.id} is enough`)
   }
+  Object.assign(s, { x: second.x, z: second.z + 1.2, pitch: Math.atan2(1.5, 1.2) })
+  assert.equal(finds.target(), undefined)
   const again = pocket(() => {}, () => store)
   assert.ok(again.pack && again.portions('whistle') === 1 && again.portions('thermos') === 7, 'kept after a refresh')
   const toss = tossPlay({ s, player, bag, rooms: null, hold: () => {}, drops: () => new Map(), send: () => true })
   assert.ok(toss.refuses({ k: 'whistle' }) && toss.refuses({ k: 'thermos', r: 3 }))
+})
+
+test('nobody is offered a second disc, or anything while they ride', () => {
+  const s = Object.assign(walker(), { food: 'ledyanka', foodLeft: 1 }), bag = pocket(() => {}, shelf)
+  let near = friend()
+  const play = palPlay({ s, player, bag, friends: () => [near], tosses: () => ({ inHand: () => ({ k: s.food, r: 1 }) }), sign: () => {} })
+  assert.equal(play.target()?.act, 'give')
+  near = friend({ food: 'ledyanka' })
+  assert.equal(play.target(), undefined)
+  near = friend({ seatYaw: 0, ride: 1, food: 'sanki' })
+  assert.equal(play.target(), undefined)
 })
 
 test('a whistle is blown again and again, and a thermos runs out of tea but stays', () => {

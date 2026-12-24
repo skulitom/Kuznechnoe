@@ -298,6 +298,101 @@ def fishing_walk():
             p.context.browser.close()
 
 
+def sledding_walk():
+    """Ride down a hill on one sled, and then in a train, on a computer and a phone."""
+    pages = []
+    top, behind = '61.114797541,29.879224346,231.08', '61.114803460,29.879239506,231.08'
+    def riding(page):
+        return state(page)['sledding']['riding']
+    def close(far):
+        here, there = state(host), state(guest)
+        assert dist(here, there) < far, (here['x'], here['z'], there['x'], there['z'])
+    try:
+        season = '?season=winter&time=daytime&sky=clear'
+        host = open_game(base + season + '#walk=' + top + ',10,66', bag='{"food":{"ledyanka":1,"sanki":1}}')
+        pages.append(host)
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        guest = open_game(link, True, bag='{"food":{"ledyanka":1}}')
+        pages.append(guest)
+        guest.locator('#joinWalk').tap()
+        for p in pages:
+            until(p, "t.players?.length===1")
+        guest.evaluate("location.hash='walk=" + behind + ",24,66'")
+        until(host, "Math.hypot(t.players[0].x-s.x,t.players[0].z-s.z)<1.6")
+        host.mouse.move(560, 320)
+        host.mouse.click(560, 320)
+        # The same key goes through all that was bought and found.
+        for n in range(4):
+            host.keyboard.press('2')
+            host.wait_for_timeout(400)
+            if state(host)['sledding']['sleds']:
+                break
+        assert state(host)['sledding']['sleds'][0]['make'] == 'sanki'
+        host.mouse.click(560, 320)
+        until(host, "s.sledding.riding?.own && !s.sledding.riding.disc")
+        guest.wait_for_function("document.querySelector('#shopDoor').innerText.includes('Сесть сзади')")
+        guest.locator('#shopDoor').tap()
+        until(host, "s.sledding.train.length===1")
+        until(guest, "s.sledding.riding.at===0 && !s.sledding.riding.own")
+        shot(guest, 'sledding-behind')
+        host.mouse.click(560, 320)
+        until(guest, "s.sledding.riding.speed>2.5")
+        close(1.2)
+        shot(guest, 'sledding-ride')
+        # Whoever sits behind can stop it.
+        guest.keyboard.down('s')
+        until(host, "s.sledding.riding.speed<.1")
+        guest.keyboard.up('s')
+        print('Two rode one sled, and the phone braked', flush=True)
+        for p in pages:
+            p.evaluate("document.querySelector('#shopDoor').click()")
+            until(p, "!s.sledding.riding")
+        # Now the phone goes first, on a disc.
+        guest.evaluate("location.hash='walk=" + top + ",11,66'")
+        for n in range(6):
+            if not guest.locator('#belt.show').count():
+                guest.evaluate("document.querySelector('#bagButton').click()")
+            try:
+                guest.locator('#belt [data-item=ledyanka]').tap(timeout=6000)
+                break
+            except TimeoutError:
+                assert n < 5, 'the disc could not be tapped'
+        guest.touchscreen.tap(200, 330)
+        until(guest, "s.sledding.riding?.disc && s.sledding.riding.own")
+        host.evaluate("location.hash='walk=" + behind + ",23,66'")
+        for n in range(4):
+            if 'Прицепиться сзади' in host.locator('#shopDoor').inner_text():
+                break
+            host.keyboard.press('2')
+            host.wait_for_timeout(400)
+        assert 'Прицепиться сзади' in host.locator('#shopDoor').inner_text()
+        host.mouse.click(560, 320)
+        until(guest, "s.sledding.train.length===1")
+        guest.touchscreen.tap(200, 330)
+        until(host, "s.sledding.riding.speed>2.5 && !s.sledding.riding.own")
+        close(1.5)
+        shot(host, 'sledding-train')
+        host.mouse.click(560, 320)
+        until(host, "s.sledding.riding.own")
+        until(guest, "s.sledding.train.length===0 && s.sledding.riding.own")
+        print('They held on in a train and let go', flush=True)
+        assert not errors, errors
+    except Exception:
+        for i, p in enumerate(pages):
+            shot(p, 'sledding-failure-' + str(i))
+            now = state(p)
+            print(i, now['sledding'], str(now['together'])[:900], flush=True)
+        print(errors, flush=True)
+        raise
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
 def group_walk():
     pages = []
     def count(page, n):
@@ -412,6 +507,9 @@ with sync_playwright() as pw:
         sys.exit(0)
     if '--fishing' in sys.argv:
         fishing_walk()
+        sys.exit(0)
+    if '--sledding' in sys.argv:
+        sledding_walk()
         sys.exit(0)
     if '--water' in sys.argv:
         water_walk()

@@ -382,7 +382,7 @@ test('every model lies on the ground', () => {
     mesh.traverseVisible(o => { if (o.isMesh && !o.isInstancedMesh) box.expandByObject(o, true) })
     assert.ok(Math.abs(box.min.y - 2) < .012, `${k} touches the ground: ${box.min.y - 2}`)
     const size = box.getSize(new T.Vector3())
-    assert.ok(size.y < .25 && Math.max(size.x, size.z) < (k === rodId ? .85 : .75), `${k}: ${size.toArray()}`)
+    assert.ok(size.y < .26 && Math.max(size.x, size.z) < (k === rodId ? .85 : k === 'sanki' ? .95 : .75), `${k}: ${size.toArray()}`)
     assert.ok(Math.hypot((box.min.x + box.max.x) / 2 - 5, (box.min.z + box.max.z) / 2 - 5) < .05, `${k} is where it says`)
     assert.ok(thingModel({ k, r, n: 1 }).userData.half < .13, k)
   }

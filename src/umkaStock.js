@@ -138,12 +138,17 @@ function toyWall(kit) {
       }
     })
   }
-  // The big ones live on top, with sledges leaning behind them.
+  // The big ones live on top, with plastic snow sliders leaning behind them.
   bear(w, 0.5, 1.985, 0.2, 1.55)
   bear(w, 2.5, 1.985, 0.2, 1.45, 0xf3f1ea, 0xffffff)
   for (const t of [1.05, 1.95]) {
-    for (let k = 0; k < 6; k++) w.box(t - 0.13 + k * 0.052, 2.24, 0.1, 0.04, 0.5, 0.016, [0xd8443c, 0xf0c23a, 0x4f9a63][k % 3], -0.16)
-    for (const s of [-1, 1]) w.rod(t + s * 0.17, 2.24, 0.13, 0.008, 0.6, 0x5a6470, -0.16)
+    for (const [k, c] of [0x3c78c8, 0xf0a23a, 0xd42a3c].entries()) {
+      const u = t + (k - 1) * 0.11, v = 0.085 + 0.022 * k
+      w.ball(u, 2.185 + 0.01 * k, v, 0.183, 0.2, 0.009, c)
+      w.box(u, 2.41 + 0.01 * k, v, 0.07, 0.07, 0.006, c)
+      for (const s of [-1, 1]) w.box(u + 0.045 * s, 2.485 + 0.01 * k, v, 0.016, 0.1, 0.006, c)
+      w.box(u, 2.53 + 0.01 * k, v, 0.106, 0.016, 0.006, c)
+    }
   }
   for (const [i, t] of [0.48, 1.48, 2.5].entries()) for (let j = 1; j < 5; j++) w.art('price', t + 0.12 * ((i + j) % 3 - 1), levels[j] - 0.018, deep + 0.002, 0.05, 0.026)
 }
