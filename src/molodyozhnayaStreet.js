@@ -54,7 +54,7 @@ export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roa
 
   // Gravel in front of the sports ground, and a bay of old asphalt laid over it.
   strip(roads, gravelApron, 10.4, .05, 0xa89b87)
-  spread(roads, gravelMouth, .048, 0xa89b87, { spot, H })
+  spread(roads, gravelMouth, .048, 0xc9aa86, { spot, H })
   strip(roads, gapPath, 1.1, .046, 0xa39781)
   const slab = (ring, lift, tone) => paving(asphalt, ring.map(([x, z]) => [x, z, x / 5.3, z / 5.3]), lift, new Color(tone), H)
   slab(playground, .066, 0xa29e97)
