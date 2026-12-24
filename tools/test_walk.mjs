@@ -9065,6 +9065,13 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   assert.equal(climate.streetMap.value, field.map)
   const terrain = new THREE.BufferGeometry().setFromPoints(lights.map(({ bulb }) => bulb))
   terrainLight(terrain, field)
+  // A bank is drawn from the points of its tile, so one list of light does for both. Points of its own get a list of their own.
+  const bank = new THREE.BufferGeometry().setAttribute('position', terrain.attributes.position), other = terrain.clone()
+  terrainLight(bank, field)
+  terrainLight(other, field)
+  assert.equal(bank.attributes.streetLight, terrain.attributes.streetLight)
+  assert.notEqual(other.attributes.streetLight, terrain.attributes.streetLight)
+  assert.deepEqual(other.attributes.streetLight.array, terrain.attributes.streetLight.array)
   const m = new THREE.Matrix4()
   let concrete = 0
   lights.forEach(({ bulb }, i) => {
