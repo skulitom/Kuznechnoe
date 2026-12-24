@@ -164,7 +164,7 @@ test('a phone grows the same forest as a computer, only with fewer low trees', a
   // Every page draws its random numbers from the start, so each gets the module for itself.
   const woods = async small => {
     const { forest } = await import('../src/landscape.js?small=' + small)
-    const scene = new T.Scene(), plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [] }
+    const scene = new T.Scene(), plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [], posts: [] }
     const { stand: [base, count, share], climbs } = forest(scene, trees, H, { value: new T.Vector3() }, small, false, { blocked: () => false }, plants, { value: 0 }, () => false, H, () => false, quiet, { value: 0 })
     const rows = new Map(), shapes = new Map()
     for (let i = 0; i < base.length / 4; i++) rows.set(base[4 * i] + ' ' + base[4 * i + 2], base.slice(4 * i, 4 * i + 4).join(' '))

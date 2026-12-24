@@ -106,14 +106,17 @@ test('only the roof itself is solid, so things fly in under the eaves', () => {
 test('a thing in the air flies right up to a wall and a trunk where a person needs room', () => {
   const s = { mode: 'walk', x: 0, z: 0, season: 1, yaw: 0, jump: 0 }, ring = [[10, -9], [10.3, -9], [10.3, 9], [10, 9]]
   const p = walker({ buildings: [['wall', ring]], lakes: [] }, s, true, () => 0, () => 0, [], { height: () => -Infinity },
-    { round: (x, z, visit) => visit(-10, 0, .4) })
+    { round: (x, z, visit) => visit(-10, 0, .4, 3) })
   for (const blocked of [p.wallAt, p.snowBlocked]) {
     assert.ok(!blocked(9.9, 1, 0) && blocked(9.98, 1, 0) && blocked(10.15, 1, 0))
-    assert.ok(!blocked(-9.8, 1, 0) && blocked(-9.9, 1, 0))
+    // Up to the bark, and past the top of a little tree.
+    assert.ok(!blocked(-9.79, 1, 0) && blocked(-9.81, 1, 0) && blocked(-10, 2.9, 0) && !blocked(-10, 3.1, 0))
     // Nobody says how high this wall is. What is drawn there does.
     assert.ok(blocked(10.1, 9, 0) && !blocked(10.1, 9, 0, true) && blocked(-10, 1, 0, true))
   }
   assert.ok(p.blockedAt(9.7, 0, 0) && p.blockedAt(-9.7, 0, 0) && !p.blockedAt(9.5, 0, 0))
+  // Nobody on a roof feels the column that holds it up.
+  assert.ok(!p.blockedAt(-10, 0, 3.3))
   // Whoever leans on the wall still throws against it.
   s.x = 9.57
   assert.ok(p.wallAt(10.1, 1, 0))

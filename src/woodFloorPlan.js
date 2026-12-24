@@ -213,7 +213,7 @@ export function woodFloor(woods, soil, clear = () => true, streams = [], grown =
       return hit
     },
     solid(x, z, visit) {
-      each(x, z, .5, p => { for (const [a, b, r] of p.solid) visit(a, b, r) })
+      each(x, z, .5, p => { for (const [a, b, r] of p.solid) visit(a, b, r, p.y + p.height) })
     },
     // What is underfoot, for the sound of a step.
     beneath(x, z, ground) {

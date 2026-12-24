@@ -484,6 +484,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     if (paint) {
       const f = site(u, w)
       rod(f.local(0, -0.14, 0), f.local(0, 1.278, 0), 0.152, 0xd1cdba)
+      plants.posts.push(...f.local(0, 3.69, 0), .16)
       rod(f.local(0, 1.259, 0), f.local(0.073, 3.69, 0.114), 0.112, 0x544836)
     }
   }

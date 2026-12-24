@@ -438,13 +438,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     return height
   }
 
-  // Trunks and anthills are round. Whoever is inside one, after a jump from
-  // another place, can still walk out of it.
-  function against(x, z, moving, size) {
+  // Trunks, posts and anthills are round. Whoever is inside one, after a jump from
+  // another place, can still walk out of it, and what is above its top goes past.
+  function against(x, z, moving, clearance, size) {
+    const own = moving && size === body, wide = size.bark - body.bark - (own ? 0.06 : 0)
     let hit = false
-    round?.(x, z, (a, b, r) => {
+    round?.(x, z, (a, b, r, top) => {
       const d = Math.hypot(x - a, z - b)
-      if (d < (moving ? r - 0.06 : r) - body.bark + size.bark && !(moving && size === body && d >= Math.hypot(s.x - a, s.z - b))) hit = true
+      if (!(clearance > top) && d < r + wide && !(own && d >= Math.hypot(s.x - a, s.z - b))) hit = true
     })
     return hit
   }
@@ -465,7 +466,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       vz = nx * slide
     }
     for (; pass < 2; pass++) {
-      round?.(s.x + vx * t, s.z + vz * t, past)
+      round?.(s.x + vx * t, s.z + vz * t, (a, b, r, top) => { if (!(ground + stepHeight > top)) past(a, b, r) })
       for (const p of friends) if (!p.onShoulders && Math.abs(p.y - ground) < 1) past(p.x, p.z, 0.5, true)
     }
   }
@@ -514,7 +515,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (nearBog(x, z))
       for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
     if (!openGround(x, z)) return 'edge'
-    if (against(x, z, moving, size)) return 'tree'
+    if (against(x, z, moving, clearance, size)) return 'tree'
     if (hikeBlocked(x, z) || loversBlocked(x, z) || shoreBlocked(x, z)) return 'tree'
     if (x > 1105 && x < 1145 && z > 141 && z < 167)
       for (const [a, b, r] of trunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'

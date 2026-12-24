@@ -418,7 +418,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const banked = await ground.banks()
   const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, posts } = await town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
     scene,
     data,
     H,
@@ -571,7 +571,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   walks.trim(plants.shrubs, 8)
   // No fern comes up where berries or mushrooms grow.
   const smallGrowth = smallPlaces((x, z) => shoots.forget(x, z))
-  const { refreshTrees, shoots, prepareSeasons, askViews, forgetViews, bushes, woods, stems, climbs, stand } = forest(
+  const { refreshTrees, shoots, prepareSeasons, askViews, forgetViews, bushes, woods, posts, stems, climbs, stand } = forest(
     scene,
     new Uint16Array(trees),
     streams.shoreHeight,
@@ -1287,11 +1287,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     nature: {
       brush, soil, frozen: streams.frozen,
       round(x, z, visit) {
-        const trunk = (a, b, tall) => visit(a, b, trunkRadius(tall))
-        woods.each(x, z, .9, trunk)
-        climbs.planted(x, z, .9, trunk)
+        woods.each(x, z, .9, (a, b, tall, y) => visit(a, b, trunkRadius(tall), y + tall))
+        posts.each(x, z, .9, (a, b, r, top) => visit(a, b, r + .19, top))
         lying.solid(x, z, visit)
-        posts.round(x, z, visit)
         for (const top of tops) if (Math.abs(top.x - x) < 2 && Math.abs(top.z - z) < 2) visit(top.x, top.z, cairnRadius)
       },
       rests: lying.seats,

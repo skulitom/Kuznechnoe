@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { barred } from '../src/barred.js'
 import { climbable } from '../src/climbable.js'
 import { drawnTops } from '../src/drawnTops.js'
+import { treeIndex } from '../src/fallenSticks.js'
 import { ladders, rungs } from '../src/ladders.js'
 import { galleries, mast } from '../src/mastPlan.js'
 import { surfaces } from '../src/surfaces.js'
@@ -211,11 +212,13 @@ test('hands leave high voltage and the church alone', async () => {
 
 test('a lorry, a stall, an open wagon and the lights of the yard hold whoever gets up there', async () => {
   await built
-  const { scene, data, H, works, roof, stairHeight } = play, seen = surfaces(scene), no = barred(data), told = new Set()
+  const { scene, data, H, works, roof, stairHeight, plants } = play, seen = surfaces(scene), no = barred(data), told = new Set()
   while (!seen.prepare(100));
+  // Lamps, poles and legs of towers, as world.js gives them to whoever walks.
+  const posts = treeIndex(new Float32Array(plants.posts), plants.posts.length / 4), stand = (x, z, visit) => posts.each(x, z, .9, (a, b, r, top) => visit(a, b, r + .19, top))
   const s = { x: 1200, z: 0, yaw: 0, pitch: 0, season: 0, mode: 'walk' }, tops = drawnTops(seen, H, no)
   const p = walker(data, s, true, (x, z) => stairHeight(x, z, works.level(x, z)), H, works.handrails, roof,
-    { rock: { ...climbable([], seen, no), ladders: ladders(H), tops, wet: () => 0, tell: kind => told.add(kind) }, chance: () => 1 })
+    { round: stand, rock: { ...climbable([], seen, no), ladders: ladders(H), tops, wet: () => 0, tell: kind => told.add(kind) }, chance: () => 1 })
   const feet = () => p.surface(s.x, s.z) + s.jump, go = (seconds, right, back, until = () => false) => { for (let t = 0; t < seconds && !until(); t += 1 / 60) p.step(1 / 60, right, back, true) }
   const put = (x, z, yaw) => { p.reset(); Object.assign(s, { x, z, yaw, seat: null, hang: null, climb: null, arms: 1, crouch: 0 }) }
   // Up from any side, and down again on foot.
@@ -271,7 +274,7 @@ test('a lorry, a stall, an open wagon and the lights of the yard hold whoever ge
   let lamps = 0
   for (const [x, z] of roadLampSites(data.roads)) {
     let hit = false
-    play.posts.round(x + .1, z, (a, b) => { hit ||= hypot(a - x, b - z) < .01 })
+    stand(x + .1, z, (a, b) => { hit ||= hypot(a - x, b - z) < .01 })
     assert.ok(hit, `lamp at ${x}, ${z}`)
     lamps++
   }

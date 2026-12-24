@@ -141,10 +141,6 @@ export function climbTrees(base, species, first = 0, common) {
       })
       return list
     },
-    // The planted trees near a place, which stop a walker like those of the survey.
-    planted(x, z, r, visit) {
-      each(x - r, z - r, x + r, z + r, (n, a, b, tall) => { if (n >= first) visit(a, b, tall) })
-    },
     // For climbable.js. A tree is no ground to stand on, so nobody is ever `near` one.
     near: () => false,
     faces(x0, y0, z0, x1, y1, z1, add) {

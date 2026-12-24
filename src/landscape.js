@@ -1393,7 +1393,7 @@ export function forest(
   // The remaining entries include loose sprays on independently modelled
   // town trees. Never give those a second stem or a root-level fern.
   const forestCount = pos.length / 4
-  const planted = [], near = []
+  const planted = [], near = [], { posts } = plants
   // A tree that brings all three of its numbers draws none, so nothing planted later moves.
   for (const [x, z, h, k, lift = 0, crowns, share, own, light, turn] of plants.trees) {
     const rooted = !crowns && k < 4 && lift <= 0.5
@@ -1434,6 +1434,7 @@ export function forest(
         near[planted.push(pos.length / 4) - 1] = share
         const [u, v] = rooted ? foothold(x, z) : [x, z]
         const foot = rooted ? treeGround(u, v) + Math.min(0, lift) : H(x, z) + lift
+        if (h > 2) posts.push(u, foot + h, v, .012 * h)
         plantTree(pos, u, foot, v, rooted ? marshTreeHeight(x, z, h, H) : h, k >= 0)
         colour.push(4 + k, hue, shade, rooted ? variation : raised(variation))
       }
@@ -1659,7 +1660,7 @@ export function forest(
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
   const prepareSeasons = renderer => { views.take(renderer, true) }
-  return { refreshTrees, shoots: updateDetail, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared.length / 4)] }
+  return { refreshTrees, shoots: updateDetail, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared.length / 4)] }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

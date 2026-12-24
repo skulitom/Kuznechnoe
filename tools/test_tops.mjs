@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { climbable } from '../src/climbable.js'
 import { drawnTops } from '../src/drawnTops.js'
-import { postField } from '../src/posts.js'
 import { roofField } from '../src/roofWalk.js'
 import { surfaces } from '../src/surfaces.js'
 import { walker } from '../src/walk.js'
@@ -195,14 +194,4 @@ test('a top goes where its thing goes, and nobody stands on what lives or is clo
   assert.equal(tops.height(0, 0), -Infinity, 'it has left')
   wait(5000)
   near(tops.height(4, 0), ground + 1, 1e-4, 'it is here now')
-})
-
-test('posts are found from every side and nothing else is', () => {
-  const posts = postField(), hits = (x, z) => { const all = []; posts.round(x, z, (...p) => all.push(p)); return all }
-  posts.add(8, -16, .16)
-  posts.add(700, 1200, .13)
-  for (const [x, z] of [[7.5, -15.6], [8.6, -16.7], [8, -16]]) assert.deepEqual(hits(x, z).map(p => p.slice(0, 2)), [[8, -16]])
-  assert.ok(hits(8, -16)[0][2] > .3 && hits(8, -16)[0][2] < .5)
-  assert.equal(hits(30, -16).length, 0)
-  assert.equal(posts.all.length, 2)
 })
