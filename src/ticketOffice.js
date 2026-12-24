@@ -8,7 +8,9 @@ export function platformWall(photo, front, local, box) {
   function section(l, r, low, high) {
     const w = r - l,
       h = high - low
-    box((l + r) / 2, (low + high) / 2, 3.93, w, h, 0.125, 0x895126)
+    // At the corners it ends behind the photographs on the side walls.
+    const from = Math.max(l, -5.47), to = Math.min(r, 5.47)
+    box((from + to) / 2, (low + high) / 2, 3.93, to - from, h, 0.125, 0x895126)
     if (r <= -0.74 && high <= 3.88) {
       for (let y = low; y < high; y += 0.146) {
         const step = Math.min(high - y, 0.146)
