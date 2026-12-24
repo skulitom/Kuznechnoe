@@ -17,7 +17,7 @@ const columns = 21, rows = 74, across = 0.1, up = 0.05, left = -1, low = -0.7
 const column = u => round((u - left) / across), row = v => round((v - low) / up)
 const none = -Infinity
 
-// How well bare rock holds where it has no edge at all. The granite of Kuznechnoye is coarse, with
+// How well bare rock holds where it has no edge at all. The granite of Kuznechnoe is coarse, with
 // crystals as big as a fingernail. Fresh faces in the quarry are smoother, and anything built has none.
 const rough = { [natural]: 0.3, [quarried]: 0.18, [turf]: 0.45, [bark]: 0.34 }
 // Below this there is nothing to hold.

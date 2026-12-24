@@ -3,7 +3,7 @@ import { heldItem } from './pocket.js'
 import { bark } from './cragField.js'
 import { apart } from './ropePath.js'
 
-// Top rope, the way people climb on the rocks round Kuznechnoye. One of two friends holds the rope
+// Top rope, the way people climb on the rocks round Kuznechnoe. One of two friends holds the rope
 // that hangs there, from the edge or from the foot of the rock. The other ties in and climbs the
 // rock itself. Every fall ends on the rope, and there the arms can rest.
 //

@@ -794,11 +794,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   const afloat = friend => friend.depth >= 0.03
   function nearBase(friend, ground, radius) {
-    return friend && !friend.jumping && !friend.onShoulders && !friend.climbing && friend.seatYaw == null &&
-      Math.abs(friend.y - ground) <= stepHeight &&
+    // Once up there, a hop over an edge shakes nobody off. A real jump does.
+    return friend && (!friend.jumping || s.onShoulders) && !friend.onShoulders && !friend.climbing && friend.seatYaw == null &&
+      Math.abs(friend.y - ground) <= (s.onShoulders ? 0.8 : stepHeight) &&
       Math.hypot(s.x - friend.x, s.z - friend.z) <= radius
   }
-  function shoulders(friend, feet, ground, t, idle) {
+  function shoulders(friend, feet, ground, t) {
     const riding = s.onShoulders, lake = friend && afloat(friend)
     if (!nearBase(friend, ground, lake ? (riding ? 1 : 0.8) : riding ? 0.68 : 0.56)) {
       s.onShoulders = false
@@ -817,14 +818,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     liftAge = low ? -1 : Math.max(0, liftAge + t)
     s.jump = feet + clamp(top - feet, -6 * t, 6 * t) - ground
     sunk = lake ? Math.max(0, -height) / eyeSink : 0
-    // Nobody can see the shoulders in a lake, or keep still on them. Drift
-    // along with the friend unless walking off.
-    const dx = friend.x - s.x, dz = friend.z - s.z, away = Math.hypot(dx, dz)
-    if (lake && idle && away) {
-      const k = Math.min(1, 3.4 * t / away)
-      s.x += dx * k
-      s.z += dz * k
-    }
+  }
+  // Whoever stands on somebody's shoulders goes where they are carried, as long as nobody runs.
+  function carriedBy(friend, t) {
+    if (!friend) return
+    const dx = friend.x - s.x, dz = friend.z - s.z, k = 1 / Math.max(t, Math.hypot(dx, dz) / 4.2)
+    vx = dx * k
+    vz = dz * k
   }
   // A swimmer has nothing to jump from, so in the water a jump beside a friend
   // who has ducked under climbs onto their shoulders.
@@ -1419,6 +1419,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // Careful steps on to an edge: turn round and climb down.
     if (hands && crouch && back < -.5 && !Number.isFinite(roofY) && edgeBelow()?.edge < .5 && climbDown(true)) return true
     const friends = mates = walkers(others)
+    // Nobody runs or climbs with a friend on their shoulders.
+    const laden = friends.some(p => p.onMe)
     const duck = crouch || plunge > 0 || buckled > 0
     if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && settled() &&
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
@@ -1451,7 +1453,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (s.flip >= 1) s.flip = 0
       }
       const inside = stairs ? flatInterior(s) : 0
-      const landSpeed = low || s.onShoulders ? 1.85 - 0.65 * inside :
+      const landSpeed = low || s.onShoulders || laden ? 1.85 - 0.65 * inside :
         (stairs ? (run ? 3.8 : 2.35 - 0.75 * inside) : run ? 8 : 3.8) * (1 - (run ? .4 : .22) * sore(s.limp))
       const thick = Number.isFinite(roofY) || s.onShoulders ? 0 : brush(s.x, s.z, s.jump)
       // Uphill in sand or snow every step slides back a little, and on wet moss a lot.
@@ -1496,7 +1498,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       looked += t
       bumped = Math.max(0, bumped - t)
-      if (hands && !grip && !s.flip && looked > 1 / 30 && (outside || hands.ladder(s.x, ground + s.jump, s.z))) {
+      if (hands && !grip && !laden && !s.flip && looked > 1 / 30 && (outside || hands.ladder(s.x, ground + s.jump, s.z))) {
         if (leapt) leapt.age += looked
         looked = 0
         // At the end of a leap, in a fall on demand, and in a jump or a long push against the rock.
@@ -1571,6 +1573,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const bite = hold < Infinity && !s.flip ? Math.min(blend, (hold + scramble * change) * t / (change || 1)) : blend
       vx += moreX * bite
       vz += moreZ * bite
+      if (s.onShoulders && !right && !back) carriedBy(friends.find(p => p.slot === baseSlot), t)
       sliding = (icy || give.hold < slick) && !airborne && !right && !back && Math.hypot(vx, vz) > 0.25
       if (Math.abs(vx) < 0.001) vx = 0
       if (Math.abs(vz) < 0.001) vz = 0
@@ -1706,7 +1709,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         // Stay with the same base even if a second player walks underneath.
         const friend = s.onShoulders ? friends.find(p => p.slot === baseSlot)
           : friends.find(p => p.crouch >= 0.55 && nearBase(p, ground, 0.56))
-        shoulders(friend, feet, ground, t, !right && !back)
+        shoulders(friend, feet, ground, t)
       }
       const beforeCeiling = s.jump
       // A canopy is walkable above and still leaves a passage underneath.
