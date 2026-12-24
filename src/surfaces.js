@@ -305,8 +305,18 @@ export function drawnGround(surfaces, x, y, z) {
 // one another. That is little enough to measure for the paws of a cat or a sparrow. `y` is the
 // simplified ground there. Nothing comes back until all of them are measured.
 export function groundSheets(scene, now = () => performance.now()) {
-  const rises = new Map()
+  const rises = new Map(), tiles = new Map(), wide = 8
   let sheets, last = -Infinity
+  // All of it in one square of the town, kept for the next steps there.
+  function tile(x, z) {
+    const i = Math.floor(x / wide), j = Math.floor(z / wide), key = i * 1e4 + j
+    let faces = tiles.get(key)
+    if (!faces) {
+      if (tiles.size > 80) tiles.clear()
+      tiles.set(key, faces = sheets.collect(i * wide, -1e4, j * wide, (i + 1) * wide, 1e4, (j + 1) * wide))
+    }
+    return faces
+  }
   return (x, y, z) => {
     const cell = Math.round(5 * x) * 1e5 + Math.round(5 * z)
     let rise = rises.get(cell)
@@ -319,10 +329,10 @@ export function groundSheets(scene, now = () => performance.now()) {
         // A little at a time, and once in a frame at most.
         if (now() - last < 8) return
         last = now()
-        if (!sheets.prepare(1.5)) return
+        if (!sheets.prepare(1)) return
       }
       // On a step or a bridge the ground lies further down, and nobody stands there.
-      rise = (drawnGround(sheets, x, y, z) ?? y) - y
+      rise = (cast(tile(x, z), x, y + .45, z, 0, -1, 0, .8)?.y ?? y) - y
       if (rise < -.03) rise = 0
       if (rises.size > 2e4) rises.clear()
       rises.set(cell, rise)
