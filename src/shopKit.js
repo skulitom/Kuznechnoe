@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { mains } from './powerCut.js'
+import { lamplit } from './roomLamps.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Tools shared by the shops that can be walked into: drawing on canvas,
@@ -193,7 +195,7 @@ export function shopInside({ scene, local, angle }, { along, sill, room, doors: 
   let interior
   function fitOut() {
     if (interior) return interior
-    interior = new T.Group()
+    interior = lamplit(new T.Group())
     root.add(interior)
     furnish(interior)
     return interior
@@ -211,7 +213,7 @@ export function shopInside({ scene, local, angle }, { along, sill, room, doors: 
 }
 // What a lit room and a lit sign look like from outside after dark.
 const lamps = { night: 0.8, evening: 0.62, morning: 0.12 }
-export const lamplight = ({ timeOfDay }) => lamps[timeOfDay] ?? 0
+export const lamplight = s => (lamps[s.timeOfDay] ?? 0) * mains(s)
 export function litSign(map) {
   const sign = new T.MeshLambertMaterial({ map, side: T.DoubleSide, alphaTest: 0.4, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0 })
   // Everything in the street is darkened by the hour, in atmosphere.js. A lamp

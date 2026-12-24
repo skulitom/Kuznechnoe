@@ -1,6 +1,6 @@
 # Remembered
 
-What the family remembers of the town and of the flat at 4 Novostroyek, and how much of it can be walked through today. **57 of 57 rows are built, 0 can't be built, 0 are still open.**
+What the family remembers of the town and of the flat at 4 Novostroyek, and how much of it can be walked through today. **58 of 58 rows are built, 0 can't be built, 0 are still open.**
 
 - **Source** says where a detail comes from. *Remembered* comes first, then *photo*, then *guess*. *Asked for* is something the family wanted without saying where it was. A photograph is never shown in the game or kept in this project.
 - **Status** is *built*, *can't be built* with the reason, or *open*.
@@ -86,6 +86,7 @@ All five are small new games in the spirit of the old ones. Names aside, nothing
 
 | Memory | Source | Status | With friends | Checked | Before and after |
 | --- | --- | --- | --- | --- | --- |
+| **[Power cuts in a storm](https://skulitom.github.io/Kuznechnoe/?lang=en&season=autumn&time=night&sky=thunderstorm#walk=61.1220936,29.8831212,285,-6,72).** Now and then a strike takes the power across the whole town for a minute or two. Windows, street lamps and shops go dark together, the fridge and the transformers fall silent, and the television and the computer go off. | Remembered. Guess: how often and for how long, and the weak lamp that the batteries keep alight in the substation | built | It goes dark for everybody at the same moment, also for those who join in the dark | Autumn and winter nights, a winter evening, a spring morning and a summer day | <img src="memories/power-cut.webp" width="440" alt="Before and after: Power cuts in a storm"> |
 | **[Campfires among the rocks](https://skulitom.github.io/Kuznechnoe/?lang=en&season=autumn&time=evening&sky=clear#walk=61.12732665,29.88599945,233.9,18,64).** Nine old fire rings lie in rocky places in the forest, and a fire can be built anywhere in the woods. | Remembered. Guess: the nine places | built | Everybody shares the fire | Day and night, all four seasons | <img src="memories/campfire.webp" width="440" alt="Before and after: Campfires among the rocks"> |
 | **[Rye bread and sausages on sticks](https://skulitom.github.io/Kuznechnoe/?lang=en&season=autumn&time=night&sky=clear#walk=61.12732665,29.88599945,233.9,18,64).** Pick up a stick in the forest, put a piece on it and toast it over the fire. | Remembered | built | Friends see what you are toasting | Autumn by day, in the evening and at night; a winter night | <img src="memories/sausages.webp" width="440" alt="Before and after: Rye bread and sausages on sticks"> |
 | **[Pike in the lakes](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=morning&sky=clear#walk=61.13662290,29.84476526,180,4,60).** The most common catch with a rod, from the shore or through the ice. | Remembered | built | Friends see the rod, the float and the fish | Morning, day, evening and night from spring to autumn. A winter day and night, on the ice | <img src="memories/pike.webp" width="440" alt="Before and after: Pike in the lakes"> |

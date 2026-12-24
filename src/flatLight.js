@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { powered } from './powerCut.js'
 import { lampNames, lampOn, lamps } from './flatLamps.js'
 import { openings, roomAt, rooms } from './flatPlan.js'
 import { halfWidth, stairPoint } from './stairPlan.js'
@@ -134,7 +135,7 @@ export function flatLight() {
   function update(state, ray) {
     const { timeOfDay = 'daytime', weather = 'clear', season } = state, white = whiteNight(state)
     const on = lampNames.map(name => lampOn(state, name))
-    const key = [timeOfDay, weather, season === 3, white, ray ? ray.x : 0, ...on].join()
+    const key = [timeOfDay, weather, season === 3, powered(state), white, ray ? ray.x : 0, ...on].join()
     if (key === before) return false
     before = key
     const found = survey()
@@ -151,7 +152,7 @@ export function flatLight() {
     const day = sky(state, white)
     for (const name in lights) add(found.windows[name], day)
     lampNames.forEach((name, i) => on[i] && add(found.lamps[name], lamps[name].tint))
-    if (season === 3) add(fir ??= spread('living', (x, d) => 1 / (1 + ((x - tree[0][0]) ** 2 + (d - tree[0][1]) ** 2) / 1.7), 0.35, 1, tree), garland)
+    if (season === 3 && powered(state)) add(fir ??= spread('living', (x, d) => 1 / (1 + ((x - tree[0][0]) ** 2 + (d - tree[0][1]) ** 2) / 1.7), 0.35, 1, tree), garland)
     const half = T.DataUtils.toHalfFloat, one = half(1), faint = [0.014, 0.017, 0.026]
     // Eyes and cameras get used to bright light, so a sum of many lamps levels off.
     for (let i = 0; i < sums.length; i += 3) {

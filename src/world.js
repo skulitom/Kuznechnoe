@@ -136,6 +136,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary } from './assets.js'
 import { pictures } from './pictures.js'
+import { roomLamps } from './roomLamps.js'
 import { alone as only, changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programKind, programsReady, surfacesOf } from './warmUp.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -816,7 +817,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   cullCells(scene)
   const limitHaze = hazeCells(scene)
-  output.attach(scene, skipEmpty)
+  const shopLamps = roomLamps(climate.flashlight)
+  output.attach(scene, object => {
+    skipEmpty(object)
+    shopLamps.added(object)
+  })
   orderDrawing(renderer)
   gather()
   await rest()
@@ -978,6 +983,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     )
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
     gatherMist(state, camera, indoors, time, reduced)
+    if (shopLamps.gather(scene, state)) changePrograms(renderer, scene, camera, shopLamps.wired)
     showHearths(mode === 'walk' || !at ? hearth?.fires : null, camera, time, Math.min(.1, Math.max(0, time - (burned ?? time))), canvas.height, state.weather === 'thunderstorm' ? 1.6 : 1)
     burned = time
     showLightning(state.weather === 'thunderstorm' ? state.lightning : null)

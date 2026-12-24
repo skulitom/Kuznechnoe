@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lamplit } from './roomLamps.js'
 import { chest, counter, entry, grocerAngle, grocerDoor, shell, sill } from './grocerPlan.js'
 import { batch } from './shopBatch.js'
 import { prepareClassics } from './classicPrint.js'
@@ -86,7 +87,7 @@ export function grocer({ shop, scene, surface, Batch }) {
   let interior, expected
   function fitOut() {
     if (interior) return interior
-    interior = new T.Group()
+    interior = lamplit(new T.Group())
     root.add(interior)
     furnish(interior, surface)
     return interior

@@ -31,6 +31,7 @@ import { rushLevel, sledRate, sledTone, sledWave } from './sledSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { under } from './dive.js'
 import { hums, humMap, humLoop } from './townHums.js'
+import { powered } from './powerCut.js'
 import { callWatch, callSound, hearing } from './farCalls.js'
 import { birds } from './birdPlan.js'
 import { hourOf } from './summerNight.js'
@@ -1035,7 +1036,7 @@ export function walkAmbience(data, state, notify) {
     liven(time, onRoof)
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
-    const air = onRoof ? 0 : airing(state)
+    const air = onRoof ? 0 : airing(state), power = powered(state)
     if (
       last &&
       Math.abs(x - last.x) + Math.abs(z - last.z) < 0.65 &&
@@ -1044,17 +1045,18 @@ export function walkAmbience(data, state, notify) {
       season === last.season &&
       overcast === last.overcast &&
       weather === last.weather &&
+      power === last.power &&
       timeOfDay === last.timeOfDay &&
       onRoof === last.onRoof && air === last.air && indoors(x, z) === indoors(last.x, last.z)
     )
       return
-    last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air }
+    last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air, power }
     mix = mixAt(last)
-    Object.assign(mix, humsAt({ ...last, stairStep: state.stairStep, sunUpper: state.sunUpper }, onRoof, mix.outside))
+    Object.assign(mix, humsAt({ ...last, mains: +power, stairStep: state.stairStep, sunUpper: state.sunUpper }, onRoof, mix.outside))
     if (weather !== 'thunderstorm') stopThunder()
     else if (rumble) muffle(rumble, mix.sheltered)
     if (shot) muffle(shot, mix.sheltered)
-    mix.store = onRoof ? 0 : storeLevel(last)
+    mix.store = onRoof || !power ? 0 : storeLevel(last)
     for (const name of sounds) {
       const track = tracks.get(name)
       if (track) adjust(name, track)

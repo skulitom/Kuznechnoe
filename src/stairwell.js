@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mains, powered, roomLevel } from './powerCut.js'
 import { batch } from './shopBatch.js'
 import { stairPaint } from './stairPaint.js'
 import { lampOn } from './flatLamps.js'
@@ -43,11 +44,13 @@ function group(parent, x = 0, y = 0, d = 0) {
 
 // Broad daylight by the windows, warmer at the wall fittings. The
 // stair stringers and corners get soft contact shading even on mobile.
+const stairPower = { value: new T.Vector2(1, 1) }
 function stairLight(material) {
   material.userData.cabin = true
   const before = material.onBeforeCompile
   material.onBeforeCompile = function (shader, renderer) {
     before.call(this, shader, renderer)
+    shader.uniforms.stairPower = stairPower
     shader.vertexShader =
       'varying vec3 vStair;\n' +
       shader.vertexShader.replace(
@@ -62,7 +65,7 @@ function stairLight(material) {
       `,
       )
     shader.fragmentShader =
-      'varying vec3 vStair;\n' +
+      'varying vec3 vStair; uniform vec2 stairPower;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
@@ -78,8 +81,8 @@ function stairLight(material) {
         shade *= .6+.4*smoothstep(.0,.39,min(lift,2.895-lift));
         vec3 fitting=vec3(vStair.x,mod(vStair.y-3.66+1.4475,2.895)-1.4475,6.55-depth);
         float lamp = 1.2/(1.+2.*dot(fitting,fitting));
-        vec3 light = vec3(.50,.56,.56)+lamp*vec3(1.0,.78,.51);
-        light += vec3(.47,.46,.42)*(1.-smoothstep(.3,4.,depth));
+        vec3 light = vec3(.50,.56,.56)*stairPower.x+lamp*vec3(1.0,.78,.51)*stairPower.y;
+        light += vec3(.47,.46,.42)*(1.-smoothstep(.3,4.,depth))*stairPower.x;
         outgoingLight *= light * shade;
         #include <opaque_fragment>
       `,
@@ -720,12 +723,14 @@ export function stairwell(scene, surface, preparePatterns = false) {
     return flat
   }
   function update(eye, state, time, ray) {
-    lamp.value = state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? 0.27 : 0
+    lamp.value = (state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? 0.27 : 0) * mains(state)
+    stairPower.value.set(roomLevel(state), mains(state))
     door.rotation.y = stairDoor.rotation(state)
     const dist = eye.distanceToSquared(root.position)
     hall.visible = dist < 130 ** 2
     far.visible = !hall.visible
-    if (far.visible) dusk.color.setHex(state.timeOfDay === 'night' ? 0xe8c795 : state.timeOfDay === 'evening' ? 0xc9b48f : 0x5f6f68)
+    const lit = powered(state)
+    if (far.visible) dusk.color.setHex(state.timeOfDay === 'night' ? lit ? 0xe8c795 : 0x222b3a : state.timeOfDay === 'evening' ? lit ? 0xc9b48f : 0x5d6570 : 0x5f6f68)
     leaf.rotation.y = apartmentDoor.rotation(state)
     flat.visible = dist < 48 ** 2
     distant.visible = !flat.visible

@@ -1,5 +1,6 @@
 import { flatDepth, flatStep, roomAt } from './flatPlan.js'
 import { flatRoom, halfWidth, rise, stairBay, stairPoint } from './stairPlan.js'
+import { powered } from './powerCut.js'
 
 // The lamps of the flat, in metres from its entrance like the furniture. `bulbs` are where the
 // light comes from, `over` how high a small lamp hangs. `key` is the switch: across, up, along, and the way it faces. The
@@ -38,7 +39,8 @@ export function usual(name, { timeOfDay = 'daytime', season, weather = 'clear' }
 
 // Only what differs from the usual is kept, so everybody agrees without a word. It is
 // forgotten when the hour changes what is usual.
-export const lampOn = (s, name) => usual(name, s) !== !!s.lamps?.[name]
+export const switchedOn = (s, name) => usual(name, s) !== !!s.lamps?.[name]
+export const lampOn = (s, name) => powered(s) && switchedOn(s, name)
 export function settleLamps(s) {
   if (!s.lamps) return false
   let changed = false
@@ -84,7 +86,7 @@ export function lampInView(s, eye) {
     const ahead = -sin(s.yaw) * dx - cos(s.yaw) * dz, aside = cos(s.yaw) * dx - sin(s.yaw) * dz
     if (ahead <= 0) continue
     const off = hypot(atan2(aside, ahead), atan2(-dy, hypot(dx, dz)) - s.pitch)
-    if (off < least) [best, least] = [{ name, on: lampOn(s, name), at }, off]
+    if (off < least) [best, least] = [{ name, on: switchedOn(s, name), at }, off]
   }
   return best && { ...best, off: least }
 }

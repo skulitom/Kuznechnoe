@@ -15,6 +15,7 @@ import { streetLighting, terrainLight } from './streetLighting.js'
 import { mistAt, mistCells, mistGLSL, mistiness, mistReach } from './groundMist.js'
 import { hourOf, nightOf, silverClouds, whiteNight } from './summerNight.js'
 import { isLoose, leanFirst } from './grit.js'
+import { mains, roomLevel } from './powerCut.js'
 
 // Dawn is in the east (+x), evening in the west. Light colours are sRGB,
 // while haze, sky and the remaining ambient light use linear RGB.
@@ -45,6 +46,8 @@ export function atmosphere() {
     fires: { value: new T.Matrix4().multiplyScalar(0) },
     // distance extinction, illuminated windows, amount of rain, night: 1 for a dark one, 2 for a light one
     air: { value: new T.Vector4() },
+    // How far it has got dark, whether or not there is power for the lamps.
+    dusk: { value: 0 },
     // How bright the silver clouds are.
     silver: { value: 0 },
     // Mist on the ground, see groundMist.js, and the map of where it lies.
@@ -60,19 +63,20 @@ export function atmosphere() {
 // Clouds and rain affect light intensity but leave the shadow depths
 // unchanged. A new tree canopy or new decorations can also reveal water.
 export function skyUpdates(lake, shadowMap) {
-  let hour, sky, season, event, flash
+  let hour, sky, season, event, flash, power
   return (state, brightness) => {
     const sunMoved = hour !== hourOf(state)
     const decorations = event !== state.event
-    const level = Math.round(brightness * 3)
+    const level = Math.round(brightness * 3), lamps = Math.round(mains(state) * 3)
     if (decorations) shadowMap.needsUpdate = true
     if (decorations || season !== state.season) lake.refresh()
-    else if (sunMoved || sky !== state.weather || flash !== level) lake.relight()
+    else if (sunMoved || sky !== state.weather || flash !== level || power !== lamps) lake.relight()
     hour = hourOf(state)
     sky = state.weather
     season = state.season
     event = state.event
     flash = level
+    power = lamps
     return sunMoved
   }
 }
@@ -125,7 +129,8 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   const near = Math.hypot(hour.haze, density[weather])
   const limit = mist ? 0.45 : snow ? 0.31 : rain ? 0.26 : 0.18
   const haze = near / (1 + range * near / limit)
-  uniforms.air.value.set(indoors ? 0 : haze, hour.lamps, rain ? 1 : 0, white ? 2 : night ? 1 : 0)
+  uniforms.dusk.value = hour.lamps
+  uniforms.air.value.set(indoors ? 0 : haze, hour.lamps * mains(state), rain ? 1 : 0, white ? 2 : night ? 1 : 0)
   uniforms.silver.value = white ? silverClouds(nightOf(Date.now() / 1000)) : 0
   scene.fog.color.copy(horizon)
   // Haze already takes the distance to the colour of the horizon on foot. Fog on top of
@@ -144,6 +149,9 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
     const now = brightness(ambient.color, ambient.intensity, sun.color, sun.intensity), then = brightness(swatch.setHex(0xe4efff), hours.daytime.ambient, other.setHex(hours.daytime.light), hours.daytime.power)
     const level = lit * then / now
     uniforms.roomlight.value.set(level * 1.05, level * .985, level * .87, 1)
+  } else if (day && shopAt(x, z) && mains(state) < 1) {
+    const level = roomLevel(state)
+    uniforms.roomlight.value.set(r * level, g * level, b * level, 0)
   }
   return indoors
 }
@@ -159,9 +167,10 @@ export function roomLight(state, x, y, z) {
   }
   const shop = shopAt(x, z)
   if (shop === oldTower) return 0
-  if (shop !== powerHouse) return 1
+  if (shop !== powerHouse) return mains(state)
   const [u, d] = powerHouse.coords(x, z)
-  return d < 3.5 ? 1 : Math.max(.2, state[(d < 6.2 && u > 6.9 && u < 8.3 ? keys[0] : keys[1]).at] || 0)
+  // The batteries of the substation keep one weak lamp alight in front.
+  return d < 3.5 ? .35 + .65 * mains(state) : Math.max(.2, mains(state) * state[(d < 6.2 && u > 6.9 && u < 8.3 ? keys[0] : keys[1]).at] || 0)
 }
 
 const stormLight = new T.Color(.75, .85, 1.1)
@@ -192,7 +201,7 @@ export function mistOver(uniforms, survey) {
 // Reconstruct the point in camera space from perspective depth. This also
 // reaches the custom grass, water and tree shaders without another scene pass.
 // The light and eye share an origin, so the depth test provides occlusion.
-const beam = (loose, held) => `
+export const beam = (loose, held) => `
   uniform vec4 flashlight;
   vec3 beamLight(vec3 reflectance) {
     if (flashlight.w == 0. || gl_FragCoord.w < 1./34.) return vec3(0.);

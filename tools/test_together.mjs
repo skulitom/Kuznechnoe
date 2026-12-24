@@ -855,6 +855,52 @@ test('guests see only direct, valid, spaced lightning cues during a thunderstorm
   assert.deepEqual(strikes, [{ x: 600, z: -95, seed: 74 }])
 })
 
+test('the power fails for guests when their host says so, and lamps cannot be made to flash', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
+  const peer = new EventEmitter(), c = connection(), dark = []
+  peer.connect = () => c
+  peer.destroy = () => peer.emit('close')
+  const party = walkParty({
+    makePeer: () => peer, sample: () => base, changed() {}, receive() {}, onDark: (...said) => dark.push(said),
+  })
+  t.after(() => party.leave())
+  party.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', 'dark 60 0')
+  c.emit('data', JSON.stringify(base))
+  for (const message of ['dark', 'dark 60', 'dark -5 0', 'dark 900 0', 'dark 60 NaN', 'from 1 dark 60 0']) c.emit('data', message)
+  assert.deepEqual(dark, [])
+  for (const message of ['dark 90 4', 'dark 0 0', 'dark 80 0', 'dark 70 0']) c.emit('data', message)
+  assert.deepEqual(dark, [[90, 4], [0, 0]])
+  t.mock.timers.tick(15001)
+  c.emit('data', 'dark 60 0')
+  assert.deepEqual(dark.at(-1), [60, 0])
+  party.dark(60, 0)
+  assert.ok(!c.out.some(m => String(m).startsWith('dark')), 'a guest never says so')
+})
+
+test('a host tells everybody about the power, and whoever joins in the dark', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), c = connection()
+  peer.destroy = () => peer.emit('close')
+  let now = [42, 18], pass
+  const party = walkParty({ makePeer: () => peer, sample: () => base, changed: (_, ticket) => { pass = ticket }, receive() {}, darkness: () => now })
+  t.after(() => party.leave())
+  party.start()
+  peer.emit('open')
+  peer.emit('connection', c)
+  c.emit('data', 'join ' + invitation(pass).key)
+  c.emit('data', JSON.stringify(base))
+  t.mock.timers.tick(400)
+  assert.deepEqual(c.out.filter(m => m.startsWith('dark')), ['dark 42 18'])
+  now = null
+  party.dark(0, 0)
+  t.mock.timers.tick(400)
+  assert.deepEqual(c.out.filter(m => m.startsWith('dark')), ['dark 42 18', 'dark 0 0'])
+})
+
 test('guests adopt the host sky before spawning and send only local edits, even under backpressure', t => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const peer = new EventEmitter(), c = connection()

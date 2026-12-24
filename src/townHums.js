@@ -12,6 +12,7 @@ import { inTicketOffice } from './ticketPlan.js'
 import { chest, cooler, grocerCoords, inGrocer } from './grocerPlan.js'
 import { aboard } from './stationPlan.js'
 import { phoneAt, powerHouse } from './powerHousePlan.js'
+import { powered } from './powerCut.js'
 
 // Steady sounds that belong to one place: machines, clocks and dripping
 // roofs. The loop starts the first time that a walk comes within earshot.
@@ -88,6 +89,8 @@ export function humMap(data) {
       const at = grocerCoords(x, z)
       mix.fridge = 0.21 / (1 + (Math.min(reach(at, chest), reach(at, cooler)) / 3) ** 2)
     } else if (under && aboard(x, z)) mix.carriage = 0.2
+    // The silence is how you notice a power cut by day.
+    if (!powered(s)) mix.transformer = mix.corona = mix.fridge = 0
 
     if (wet) {
       // Rain drums on the tin outside each window and on the carriage roof.

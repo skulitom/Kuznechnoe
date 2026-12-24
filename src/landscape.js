@@ -997,7 +997,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       uniform sampler2D tDiffuse,shore,bed,pondLife,floatingMat;
       uniform vec2 matSize;
       ${snowPrints}
-      uniform float clock,cloudLevel,mirrorLevel;uniform vec3 season,zenith;
+      uniform float clock,cloudLevel,mirrorLevel,dusk;uniform vec3 season,zenith;
       uniform vec4 swimmer;
       ${noise}
       ${lilyPads}

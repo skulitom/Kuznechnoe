@@ -21,7 +21,7 @@ const el = (id) => document.getElementById(id)
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sledding = () => {}, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea, doing = () => null }) {
+export function together({ world, s, player, sledding = () => {}, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea, doing = () => null }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   // Friends who come back after a refresh are not announced one by one.
@@ -315,6 +315,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     },
     onBlast,
     onLightning,
+    darkness,
+    onDark,
     tvTime: set => world.tv[set].elapsed,
     onTV,
     receive(p, first, slot) {
@@ -738,6 +740,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     get drops() { return party.drops },
     blast: party.blast,
     lightning: party.lightning,
+    dark: party.dark,
     switchTV: party.switchTV,
     get schedulesBlasts() { return party.schedulesBlasts },
     get slot() { return party.slot },

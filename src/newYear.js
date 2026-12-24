@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mains } from './powerCut.js'
 import { club, depot, firSite, terraceLevel } from './plazas.js'
 import { shopAngle, shopPoint } from './shopPlan.js'
 
@@ -427,7 +428,9 @@ export function newYear(scene, H, reduced) {
     leaves.map = textures[+winter] ??= spray(winter)
     clock.value = reduced ? 0 : time
     dusk.value = state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? .65 : 0
-    pool.opacity = dusk.value * .69
+    pool.opacity = dusk.value * .69 * mains(state)
+    // At this value the bulbs are out, see `shine` above.
+    dusk.value += (-.64 / .36 - dusk.value) * (1 - mains(state))
   }
   return Object.assign(update, { furnish })
 }

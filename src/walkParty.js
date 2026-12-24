@@ -281,7 +281,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onTea, teaNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld }) {
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, onBur, onStick, onBlow, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onTea, teaNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld }) {
   let room = null
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
@@ -652,6 +652,15 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           onLightning?.({ x, z, seed })
           return
         }
+        // The power fails for everybody at once: seconds to go, and since when. Zero brings it
+        // back. Lamps must never flash because a host says so again and again.
+        if (data.startsWith('dark ')) {
+          const [, left, age] = !host && link.ready && /^dark (\d{1,3}) (\d{1,3})$/.exec(data) || []
+          if (!left || +left > 200 || (+left && Date.now() < (r.nextDark ?? 0))) return
+          if (+left) r.nextDark = Date.now() + 15000
+          onDark?.(+left, +age)
+          return
+        }
         if (data.startsWith('ways ')) {
           if (host || !/^ways (?:[1-9][dsow])*$/.test(data)) return
           r.ways = data.slice(5)
@@ -931,6 +940,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
 
         link.resting = message === link.lastPose
         if (!link.resting || now - link.lastSend > 1900) sendPose(link, message, now)
+        if (host && link.ready && !link.toldDark) {
+          link.toldDark = true
+          const now = darkness?.()
+          if (now) conn.send('dark ' + now.join(' '))
+        }
         if (link.ready) {
           stand(link, r.slot, own, 'planted')
           stand(link, r.slot, clothes, 'worn')
@@ -1150,6 +1164,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     get schedulesBlasts() { return !room || room.host },
     lightning({ x, z, seed }) {
       if (room?.host) broadcast(`bolt ${x} ${z} ${seed}`)
+    },
+    dark(left, age) {
+      if (room?.host) broadcast(`dark ${left} ${age}`, 0, true)
     },
     blast() {
       if (!room?.links.size) return
