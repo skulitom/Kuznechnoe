@@ -1000,7 +1000,6 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     }
     if (line[0][0] === 150.2 && line[0][1] === 106.1 && w === 1.61) {
       strip(footway, line, w + 0.09, 0.061, 0xcac2b6, 3.07)
-      strip(gravel, line.slice(1, -1), 0.465, 0.044, 0xa69b86, 3.67, 1.286)
       continue
     }
     if (name === 'Приозерское шоссе' && w === 6.05) {
