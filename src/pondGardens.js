@@ -286,7 +286,7 @@ function greenhouse([p, arch], { H, frame, rod, glass: panes, solid, wood }) {
       0x675343,
       [0, 0, 0.34, 0, 0.34, 2, 0, 2],
     )
-    laid(0.6 * u, 0, 0, w * 0.287, 0.39, d - 0.06, 0x57432c)
+    laid(0.53 * u, 0.1, 0, w * 0.22, 0.39, d - 0.06, 0x57432c)
   }
 }
 
