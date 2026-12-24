@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { internet, stopwatch, until, wait } from './coopNetwork.mjs'
+import { LastingLink } from '../src/lastingLink.js'
 import { walkPeer } from '../src/walkPeer.js'
 
 const speed = 12, secret = '0123456789abcdef'.repeat(2), pass = { id: 'kuz1-' + 'ab'.repeat(16), key: secret }
@@ -101,7 +102,7 @@ test('play moves to a server when the direct link falls silent, and back when it
   net.strict.add('host')
   const took = stopwatch()
   await until(() => a.way === 'server' && b.way === 'server')
-  within(took, 15000)
+  within(took, 2900)
   await wait(150)
   net.strict.delete('host')
   await until(() => a.way === 'direct' && b.way === 'direct', 9000)
@@ -143,11 +144,11 @@ for (const how of ['closes', 'falls silent']) test(`play moves to the other serv
   const before = net.emqx.overheard.length, took = stopwatch()
   if (how === 'closes') net.hive.fail()
   else net.hive.deaf = true
-  await until(() => net.emqx.overheard.length > before + 6 && b.way === 'server' && b.road.server.name === 'broker.emqx.io')
-  within(took, 10000)
+  await until(() => net.emqx.overheard.length > before + 6 && b.way === 'server' && b.road?.server.name === 'broker.emqx.io')
+  within(took, how === 'closes' ? 2000 : 2900)
   await wait(200)
   net.hive.down = net.hive.deaf = false
-  await until(() => b.road.server.name === 'broker.hivemq.com' && a.road.server.name === 'broker.hivemq.com', 9000)
+  await until(() => b.road?.server.name === 'broker.hivemq.com' && a.road.server.name === 'broker.hivemq.com', 9000)
   await talk.settle()
   stop()
 })
@@ -235,6 +236,85 @@ test('a friend who is gone does not make anybody connect again and again', async
   assert.ok(net.renewed('host') <= 10, 'the host connected again ' + net.renewed('host') + ' times')
   assert.ok(net.hive.opened + net.emqx.opened > before)
   assert.ok(!b.open || b.way === 'searching')
+  stop()
+})
+
+test('one friend who is gone does not disturb the server the others play through', async () => {
+  const net = internet()
+  for (const name of ['one', 'two']) net.strict.add(name)
+  const host = end(net, 'host', { host: true }), one = end(net, 'one'), two = end(net, 'two')
+  await until(() => [host, one, two].every(e => e.peer.open))
+  one.dial()
+  two.dial()
+  await until(() => host.links.length === 2 && one.link.way === 'server' && two.link.way === 'server')
+  const mine = [...net.hive.sockets].find(s => s.who === 'host')
+  net.offline.add('two')
+  await wait(30000 / speed)
+  assert.ok(net.renewed('host') > 0, 'the other server is asked again')
+  assert.ok(net.hive.sockets.has(mine), 'the connection in use stays')
+  for (const e of [one, two, host]) e.peer.destroy()
+})
+
+test('a direct link that opens but never holds is tried less and less often', async () => {
+  const net = internet(), { a, b, stop } = await pair(net), talk = chatter(a, b)
+  const cut = setInterval(() => { for (const wire of net.wires) if (wire.open) wire.close() }, 1000 / speed)
+  await wait(40000 / speed)
+  clearInterval(cut)
+  assert.ok(net.calls > 2 && net.calls < 7, net.calls + ' calls')
+  await talk.settle()
+  stop()
+})
+
+test('only another network is a reason to try a direct link again at once', async t => {
+  const network = Object.assign(new EventTarget(), { type: 'wifi' }), was = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { value: { connection: network }, configurable: true })
+  t.after(() => Object.defineProperty(globalThis, 'navigator', was))
+  const net = internet(), { b, stop } = await pair(net, { strict: ['host'] })
+  await until(() => b.way === 'server' && b.tries > 1 && !b.attempt)
+  const planned = b.directAt
+  network.dispatchEvent(new Event('change'))
+  assert.equal(b.directAt, planned, 'a new guess of its speed')
+  network.type = 'cellular'
+  network.dispatchEvent(new Event('change'))
+  assert.ok(b.directAt < planned && !b.tries)
+  stop()
+})
+
+// Two ends of a link, and what they put on the road between them.
+function ends() {
+  const [a, b] = [0, 1].map(() => Object.assign(new LastingLink('k', {}, 1), { news: [], asked: [] }))
+  for (const link of [a, b]) {
+    link.on('data', text => link.news.push(text))
+    link.travel({ kind: 'server', wake() {}, ask: (_, c) => link.asked.push(c) })
+  }
+  return { a, b }
+}
+test('a parcel that got lost is asked for at once, and overtaken steps are not repeated', () => {
+  const { a, b } = ends()
+  b.hear(a.take())
+  a.send('{"x":1}')
+  a.send('door 1 1')
+  a.send('{"x":2}')
+  a.take()
+  a.send('{"x":3}')
+  a.send('from 2 {"x":9}')
+  a.take()
+  a.send('{"x":4}')
+  b.hear(a.take())
+  assert.deepEqual([b.news, b.asked], [[], ['again']])
+  a.resend()
+  b.hear(a.take())
+  assert.deepEqual(b.news, ['{"x":1}', 'door 1 1', '', '', 'from 2 {"x":9}', '{"x":4}'])
+  a.hear(b.take())
+  assert.equal(a.more, false)
+})
+
+test('steps wait while a slow network has not taken the last parcels', async () => {
+  const net = internet(), { b, stop } = await pair(net, { strict: ['host'] })
+  await until(() => b.way === 'server')
+  assert.ok(b.dataChannel.bufferedAmount < 4096)
+  for (const socket of net.hive.sockets) socket.bufferedAmount = 9000
+  assert.ok(b.dataChannel.bufferedAmount > 4096)
   stop()
 })
 
@@ -332,6 +412,23 @@ test('three guests share each parcel from the host, within what EMQX passes on',
   for (const e of [...guests, host]) e.peer.destroy()
 })
 
+test('news after a quiet moment leaves in one parcel for all friends', async () => {
+  const net = internet()
+  net.strict.add('host')
+  const host = end(net, 'host', { host: true }), guests = ['one', 'two', 'three'].map(name => end(net, name))
+  await until(() => host.peer.open && guests.every(g => g.peer.open))
+  for (const g of guests) g.dial()
+  await until(() => host.links.length === 3 && guests.every(g => g.link.open))
+  await wait(100)
+  const before = net.hive.overheard.length
+  for (const link of host.links) link.send('door 1 1')
+  await until(() => guests.every(g => g.link.news.includes('door 1 1')))
+  const news = net.hive.overheard.slice(before).filter(m => m.from.who === 'host').map(m => m.bytes.length)
+  for (const e of [...guests, host]) e.peer.destroy()
+  // Two of them take 168 bytes.
+  assert.ok(news[0] > 190, news.join())
+})
+
 test('only the newest steps wait for a parcel, but never at the cost of what was done between them', async () => {
   const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] })
   await wait(100)
@@ -344,6 +441,23 @@ test('only the newest steps wait for a parcel, but never at the cost of what was
   }
   await until(() => a.news.includes('from 2 {"x":8}'))
   assert.deepEqual(a.news.slice(-4), ['{"x":5}', 'drop 1', '{"x":8}', 'from 2 {"x":8}'])
+  stop()
+})
+
+test('a parcel takes along the step that is newest when it leaves, and still waits its turn', async () => {
+  const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] }), left = []
+  await wait(100)
+  a.news.length = 0
+  b.on('leaving', () => {
+    left.push(performance.now())
+    b.send('{"left":' + left.length + '}')
+  })
+  const timer = setInterval(() => b.send('{"x":1}'), 2)
+  await until(() => a.news.length > 8)
+  clearInterval(timer)
+  assert.ok(a.news.slice(1).every(text => text.includes('left')), a.news.join())
+  const { pace } = b.road.server
+  assert.ok(left.slice(2).every((at, i) => at - left[i + 1] > pace - 2), `${pace}: ${left}`)
   stop()
 })
 
