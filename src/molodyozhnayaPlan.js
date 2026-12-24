@@ -36,10 +36,15 @@ export const kerbs = [
 ]
 // The school drive on the west side is asphalt between its kerbs, the drives across from it are dirt.
 export const schoolMouth = [turnOut(kerbs[1]), turnIn(kerbs[2])]
+// The gravel in front of the sports ground widens to the kerbs in the same way.
+export const gravelMouth = [turnOut(kerbs[0]), turnIn(kerbs[1])]
 export const dirtMouths = [[turnIn(kerbs[4]), turnOut(kerbs[3])], [turnIn(kerbs[5]), turnOut(kerbs[4])]]
 // Asphalt between the kerb of Pionerskaya and its lane.
 const bend = turnIn(kerbs[6])
 export const corner = [bend, bend.map(([, off]) => [183, off])]
+// Where no kerb stands between them, the street runs into the yard of the bathhouse and the pavement.
+export const flush = [[asphaltFrom, 52.8, -1], [52.2, 48.6, 1], [181.4, 175.4, 1]]
+  .map(([a, b, side]) => [a, b].map((s) => [[s, 2.9 * side], [s, 3.65 * side]]))
 
 // Asphalt pavement along the houses, open at the dirt drives, and behind the railing on
 // the side of the school.

@@ -40,7 +40,7 @@ export const wicket = [[1036.5, -401.75], [1036.7, -403.1]]
 export const high = 1.38
 // Kerbs from the gate to the street, round the lawn on one side and the parked cars on the other.
 export const kerbs = [
-  [[1034.7, -395.4], [1035.8, -395.8], [1037.4, -395.4], [1039.1, -394.4], [1040.5, -392.9], [1041.1, -391.3]],
+  [[1034.7, -395.4], [1035.7, -395.6], [1037.1, -394.9], [1038.9, -393.9], [1040.2, -392.8], [1041.1, -391.3]],
   [[1037.3, -402.3], [1039.2, -401.2], [1041.2, -400.2], [1043.4, -399.2], [1046, -398]],
 ]
 // Two lamps are in the view. The two on the south side stand where the map of 2013 put them.
@@ -55,11 +55,12 @@ export const paved = [
   [[[1035.1, -399.8], [1036.6, -399.05], [1041.95, -396.15], [1046.6, -393.9]], 6.9, .088, 0x9a9792],
   [[[1016.9, -415], [1035.2, -408.7]], 8.7, .08, 0x9b9893],
 ]
-// The yard behind the fence ends along it, and the lawn begins on the other side.
-export const yard = {
-  ring: [[1025.6, -386.2], [1029.3, -387.3], [1032.15, -391.35], [1034.4, -395.5], [1035.2, -397.1], [1037.05, -403.56], [1030.35, -405.24], [1025.85, -387.24]],
-  height: .084, tone: 0x97948f,
-}
+// The yard behind the fence ends along it, and the lawn begins on the other side. The corner
+// between the drive and the street reaches to the kerb round the lawn: [outline, height, tone].
+export const yards = [
+  [[[1025.6, -386.2], [1029.3, -387.3], [1032.15, -391.35], [1034.4, -395.5], [1035.2, -397.1], [1037.05, -403.56], [1030.35, -405.24], [1025.85, -387.24]], .084, 0x97948f],
+  [[[1038.9, -393.9], [1040.2, -392.8], [1041.1, -391.3], [1042.6, -390.7], [1044.5, -395.6]], .06, 0x9a9792],
+]
 // Reddish gravel where cars stand beside the drive.
 export const standing = [[[[1038.2, -404.9], [1040.6, -403.9], [1043.4, -402.7], [1046.8, -401.2], [1051.6, -399.1]], 5.4]]
 // Tall pines behind the drive to the north.

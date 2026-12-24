@@ -1,6 +1,6 @@
 import {
   storey, parapet, ledge, plinth, sills, windowSize, stairs, windowRow, fence, gate, wicket, high, kerbs, lamps,
-  beds, hedge, paved, yard, standing, pines, doorway, portico,
+  beds, hedge, paved, yards, standing, pines, doorway, portico,
 } from './schoolFrontPlan.js'
 import { Color } from 'three'
 import { kerbLayer } from './kerbstones.js'
@@ -143,7 +143,7 @@ export function schoolStairs({ frame, base, bricks, tops }) {
 export function schoolDrive(points, w, { strip, asphalt, roads, H }) {
   if (w !== 4 || points[0][0] !== 1031.6 || points[0][1] !== -402.1) return false
   for (const [line, wide, height, tone] of paved) strip(asphalt, line, wide, height, tone)
-  paving(asphalt, yard.ring.map(([x, z]) => [x, z, x / 5.3, z / 5.3]), yard.height, new Color(yard.tone), H)
+  for (const [ring, height, tone] of yards) paving(asphalt, ring.map(([x, z]) => [x, z, x / 5.3, z / 5.3]), height, new Color(tone), H)
   for (const [line, wide] of standing) strip(roads, line, wide, .058, 0xa19283)
   return true
 }

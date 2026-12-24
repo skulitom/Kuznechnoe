@@ -4,7 +4,7 @@ import { kerbLayer } from './kerbstones.js'
 import { paving } from './paving.js'
 import { blot, roadFurniture, spread, zebraBars } from './roadFurniture.js'
 import {
-  molodyozhnaya, roadWidth, half, streetLength, spot, beside, asphaltFrom, puddles, kerbs, schoolMouth, corner, dirtMouths, pavements, railings, railPanel, zebras,
+  molodyozhnaya, roadWidth, half, streetLength, spot, beside, asphaltFrom, puddles, kerbs, schoolMouth, gravelMouth, corner, flush, dirtMouths, pavements, railings, railPanel, zebras,
   bump, lamps, topped, poplars, thicket, willow, hedge, roses, gapPath, playground, apron as gravelApron, patch, mesh, slats, meshHigh,
   bars, swing, bin, meadow, trails, rocks, meadowTrees, greenhouse, plotFence, gate, wicket, gateHigh, schoolFence, fenceHigh, driveLamp,
   onMeadow, trodden,
@@ -29,7 +29,7 @@ export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roa
   strip(roads, beside(asphaltFrom, streetLength, 0), roadWidth + .5, .05, 0xaaa08c)
   strip(asphalt, beside(asphaltFrom, streetLength, 0), roadWidth, .087, 0x98938c)
   spread(asphalt, schoolMouth, .084, 0x98938c, { spot, H })
-  spread(asphalt, corner, .06, 0x98938c, { spot, H })
+  for (const sides of [corner, ...flush]) spread(asphalt, sides, .06, 0x98938c, { spot, H })
   for (const sides of dirtMouths) spread(gravel, sides, .048, 0xa99c86, { spot, H })
   for (const { from, to, off, wide } of pavements) {
     strip(roads, beside(from, to, off), wide + .3, .046, 0xa79d89)
@@ -54,8 +54,7 @@ export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roa
 
   // Gravel in front of the sports ground, and a bay of old asphalt laid over it.
   strip(roads, gravelApron, 10.4, .05, 0xa89b87)
-  // It widens to the kerbs at the street.
-  strip(roads, [spot(134.7, 2.8), spot(134.7, -5.9)].map((p) => p.slice(0, 2)), 15, .048, 0xa89b87)
+  spread(roads, gravelMouth, .048, 0xa89b87, { spot, H })
   strip(roads, gapPath, 1.1, .046, 0xa39781)
   const slab = (ring, lift, tone) => paving(asphalt, ring.map(([x, z]) => [x, z, x / 5.3, z / 5.3]), lift, new Color(tone), H)
   slab(playground, .066, 0xa29e97)
