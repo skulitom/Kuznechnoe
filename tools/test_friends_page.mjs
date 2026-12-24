@@ -8,12 +8,14 @@ registerHooks({ resolve: (name, context, next) =>
   name.endsWith('.css') ? { url: 'data:text/javascript,', shortCircuit: true } :
   name === 'peerjs' ? { url: 'data:text/javascript,export const Peer = globalThis.TestPeer', shortCircuit: true } : next(name, context) })
 const nothing = () => {}
-const pen = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop: nothing }) : nothing, set: () => true })
-const element = () => ({ style: { setProperty: nothing }, dataset: {}, classList: { add: nothing, remove: nothing, toggle: nothing, contains: () => false }, append: nothing, prepend: nothing, replaceChildren: nothing, setAttribute: nothing, querySelector: element, getContext: () => pen })
+const pen = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop: nothing }) : k === 'measureText' ? words => ({ width: words.length }) : nothing, set: () => true })
+// Whatever is asked of an element, it takes without a word.
+const element = () => new Proxy({ style: { setProperty: nothing }, dataset: {}, classList: { add: nothing, remove: nothing, toggle: nothing, contains: () => false }, querySelector: element, querySelectorAll: () => [], get children() { return Array.from({ length: 9 }, element) }, getContext: () => pen, getBoundingClientRect: () => ({}) }, { get: (o, k) => k in o ? o[k] : k === 'parentNode' ? element() : typeof k === 'string' && !/^on/.test(k) ? nothing : undefined })
 const kept = new Map(), page = element(), heard = {}
 Object.assign(globalThis, {
   Path2D: class { constructor() { return pen } },
-  document: { createElement: element, getElementById: () => page, addEventListener: nothing, hidden: false },
+  document: { createElement: element, getElementById: () => page, addEventListener: nothing, hidden: false, body: element() },
+  MutationObserver: class { observe() {} },
   location: new URL('https://example.test/'),
   window: { addEventListener: (what, then) => { heard[what] = then }, removeEventListener: nothing, performance: { getEntriesByType: () => [{ type: 'reload' }] }, sessionStorage: { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: k => kept.delete(k) } },
 })
@@ -36,7 +38,7 @@ function open(slot = 0) {
   const friends = together({ s, player, reduced: false, invalidate: () => seen.asked++, icon: () => '', tell: nothing, dialog: nothing, startHost: () => true, travel: at => Object.assign(s, at), onConditions: nothing,
     modal: { open: false, classList: page.classList, close: nothing }, points: { arm: () => null, forget: nothing, receive: nothing },
     world: { addVisitor: nothing, cats: { hear: nothing, news: () => [], at: () => null }, tv: { study: { elapsed: null }, lounge: { elapsed: null } } },
-    fires: quiet({ news: () => [] }), heavy: quiet({ row: () => '' }), angels: quiet({ news: () => [] }), tea: quiet({ row: () => '' }) })
+    ...Object.fromEntries(['fires', 'heavy', 'angels', 'tea', 'ropes', 'belaying', 'summits'].map(k => [k, quiet({ news: () => [], row: () => '' })])) })
   friends.mount()
   keepGroup({ code, host: !slot, slot, me: 'c'.repeat(32), at: position(s, player) })
   friends.resume()
@@ -104,7 +106,7 @@ test('whoever hides stays hidden while the host refreshes the page', async t => 
   page.friends.moved()
   await until(() => host.seen.get(1).hid)
   host.party.pause()
-  await until(() => !page.friends.others.length)
+  await until(() => page.friends.state().status === 'returning')
   assert.ok(page.s.hid)
   await wait(500)
   host = await friend('other', {}, true)
