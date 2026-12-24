@@ -169,6 +169,7 @@ import { catPaths } from './catPaths.js'
 import { solidHouses } from './solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
 import { orderDrawing } from './drawOrder.js'
+import { drawAgain } from './sameAgain.js'
 import { foodPhotos } from './foodModel.js'
 import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
@@ -404,7 +405,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Without the workers the page paints from all of these photographs itself.
   await sources.ready()
   if (alone) await townImages.ready()
-  assets.stonemason = await statue
+  assets.stonemason = statue
   await progress.stage('town')
   await painting?.ready()
   const works = approaches(data, H),
@@ -864,6 +865,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     shopLamps.added(object)
   })
   orderDrawing(renderer)
+  drawAgain(renderer)
   gather()
   await rest()
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H))

@@ -97,7 +97,7 @@ test('the page carries the marks of the files next to it and begins with the fir
   const web = browser(Object.fromEntries(first.map(path => [path, path + ' itself']))), window = {}
   new Function('window', 'globalThis', script)(window, web)
   await soon()
-  assert.deepEqual(web.asked.toSorted(), [...first, ...scripts].sort())
+  assert.deepEqual(web.asked, [...first, ...scripts], 'the workers wait for the land, so their scripts come after it')
   for (const path of first) await window.downloads.get('./' + path)
   await window.downloads.keep(soon)
   assert.equal(web.kept.size, first.length, 'every mark fits its file')

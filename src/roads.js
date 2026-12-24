@@ -1,7 +1,18 @@
 // Spatial lookup shared by grass, kerbs and the on-foot street readout.
 export function roadIndex(roads) {
   const cell = (x) => Math.floor(x / 24)
-  const grid = new Map()
+  // The planting asks for hundreds of thousands of spots, so lay the squares out in one table.
+  let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity
+  for (const [line, width] of roads) {
+    const reach = width / 2 + 4
+    for (const [x, z] of line) {
+      west = Math.min(west, cell(x - reach))
+      east = Math.max(east, cell(x + reach))
+      north = Math.min(north, cell(z - reach))
+      south = Math.max(south, cell(z + reach))
+    }
+  }
+  const deep = south - north + 1, table = east >= west ? new Array((east - west + 1) * deep).fill(undefined) : []
   for (const [line, width, dirt, name, , stairs] of roads) {
     for (let i = 1; i < line.length; i++) {
       const [x, z] = line[i - 1],
@@ -14,26 +25,10 @@ export function roadIndex(roads) {
       const reach = width / 2 + 4
       for (let a = cell(Math.min(x, u) - reach); a <= cell(Math.max(x, u) + reach); a++) {
         for (let b = cell(Math.min(z, v) - reach); b <= cell(Math.max(z, v) + reach); b++) {
-          const key = a * 1000 + b
-          if (!grid.has(key)) grid.set(key, [])
-          grid.get(key).push(segment)
+          (table[(a - west) * deep + b - north] ??= []).push(segment)
         }
       }
     }
-  }
-  // The planting asks for hundreds of thousands of spots, so lay the squares out in one table.
-  let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity
-  for (const key of grid.keys()) {
-    const a = Math.round(key / 1000), b = key - a * 1000
-    west = Math.min(west, a)
-    east = Math.max(east, a)
-    north = Math.min(north, b)
-    south = Math.max(south, b)
-  }
-  const deep = south - north + 1, table = grid.size ? new Array((east - west + 1) * deep).fill(undefined) : []
-  for (const [key, found] of grid) {
-    const a = Math.round(key / 1000)
-    table[(a - west) * deep + key - a * 1000 - north] = found
   }
   const at = (x, z) => {
     const a = cell(x), b = cell(z)

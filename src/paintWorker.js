@@ -1,3 +1,4 @@
+import './hypot.js'
 import { aptekaFloor, aptekaPrint, aptekaSigns } from './aptekaPrint.js'
 import { bendKerbPaint } from './bendRoad.js'
 import { clothesFloorPrint, clothesPrint, porchPaint } from './clothesPrint.js'

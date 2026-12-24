@@ -57,12 +57,12 @@ export function houseDistance(buildings, most = 48) {
 
 // Eight metres by eight that somebody has already planted by hand.
 export function planted(lists, least = 3) {
-  const count = new Map(), key = (x, z) => floor(x / 8) * 4096 + floor(z / 8)
+  const wide = 1024, count = new Uint8Array(wide * wide), key = (x, z) => (floor(x / 8) + wide / 2) * wide + floor(z / 8) + wide / 2
   for (const rows of lists) for (let i = 0; i < rows.length; i += 4) {
     const k = key(rows[i], rows[i + 2])
-    count.set(k, (count.get(k) ?? 0) + 1)
+    if (count[k] < least) count[k]++
   }
-  return (x, z) => (count.get(key(x, z)) ?? 0) >= least
+  return (x, z) => count[key(x, z)] >= least
 }
 
 export const flowers = ['dandelion', 'buttercup', 'daisy', 'bellflower', 'lupin', 'knapweed', 'yarrow', 'tansy']
