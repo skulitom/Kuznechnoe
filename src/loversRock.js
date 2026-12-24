@@ -118,7 +118,7 @@ export function loversRock(scene, H, cliffTop, season, overcast, assets, plants,
       show(eye)
     }
   }
-  return { level, sites, faces: (...box) => levels.forEach(level => level.faces(...box)), update, furnish }
+  return { level, sites, faces: level.faces, update, furnish }
 }
 
 // Ash and charcoal rubbed into the ground, thinning out to the sides.

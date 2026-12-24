@@ -106,11 +106,14 @@ export function outcrop(scene, site, H, season, assets, shape) {
 export function outcrops(sites, levels) {
   const side = k => sites.map(({ box }) => box[k])
   const west = Math.min(...side(0)), north = Math.min(...side(1)), east = Math.max(...side(2)), south = Math.max(...side(3))
-  return (x, z, y) => {
+  const together = (x, z, y) => {
     if (x < west || x > east || z < north || z > south) return y
     for (const level of levels) y = level(x, z, y)
     return y
   }
+  // For hands and boots.
+  together.faces = (...box) => { for (const level of levels) level.faces(...box) }
+  return together
 }
 
 // Pine roots feel their way over the rock and dive into cracks and soil.

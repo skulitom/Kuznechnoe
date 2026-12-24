@@ -1,16 +1,53 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { parseSync } from 'vite'
 
-// The page runs a good part of main.js while it is still loading. A function that is called up there
-// must not need anything defined further down, or nobody gets past the loading picture.
+// Two faults that stop the page and that no other test can see, because nothing else runs all of
+// the code. Every push to main publishes it.
+const isFunction = n => n?.type === 'ArrowFunctionExpression' || n?.type === 'FunctionExpression' || n?.type === 'FunctionDeclaration'
+const names = p => !p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? p.properties.flatMap(q => names(q.value ?? q.argument))
+  : p.type === 'ArrayPattern' ? p.elements.flatMap(names) : names(p.left ?? p.argument)
+const children = n => Object.values(n).flatMap(v => !v || typeof v !== 'object' ? [] : Array.isArray(v) ? v.filter(Boolean) : v.type ? [v] : [])
+const plain = n => n.type.startsWith('Export') && n.declaration || n
+// A `var` belongs to the function around it, however deep it stands.
+const vars = n => isFunction(n) ? [] : [...n.type === 'VariableDeclaration' && n.kind === 'var' ? n.declarations.flatMap(d => names(d.id)) : [], ...children(n).flatMap(vars)]
+// What a list of statements defines.
+const own = list => list.map(plain).flatMap(n => n.type === 'ImportDeclaration' ? n.specifiers.map(s => s.local.name)
+  : n.type === 'VariableDeclaration' ? n.declarations.flatMap(d => names(d.id)) : n.id && n.type.endsWith('Declaration') ? [n.id.name] : [])
+
+// Names that a module uses and nobody defines, with their lines.
+function undefinedNames(text, known) {
+  const found = []
+  function walk(n, scope) {
+    const inside = (more, ...parts) => { const next = { up: scope, own: new Set(more) }; parts.flat().filter(Boolean).forEach(p => walk(p, next)) }
+    const go = (...parts) => parts.flat().filter(Boolean).forEach(p => walk(p, scope))
+    const { type } = n
+    if (type === 'Identifier') {
+      for (let s = scope; s; s = s.up) if (s.own.has(n.name)) return
+      if (!known.has(n.name)) found.push(`${n.name}, line ${text.slice(0, n.start).split('\n').length}`)
+    } else if (isFunction(n)) inside(['arguments', ...n.id ? [n.id.name] : [], ...n.params.flatMap(names), ...n.body.type === 'BlockStatement' ? [...own(n.body.body), ...n.body.body.flatMap(vars)] : []], n.params, n.body)
+    else if (type === 'Program') inside([...own(n.body), ...n.body.flatMap(vars)], n.body)
+    else if (type === 'BlockStatement' || type === 'StaticBlock') inside(own(n.body), n.body)
+    else if (type === 'SwitchStatement') {
+      go(n.discriminant)
+      inside(own(n.cases.flatMap(c => c.consequent)), n.cases)
+    } else if (type.startsWith('For')) inside(own([n.init ?? n.left].filter(d => d?.type === 'VariableDeclaration')), n.init, n.left, n.test, n.update, n.right, n.body)
+    else if (type === 'CatchClause') inside(names(n.param), n.body)
+    else if (n.body?.type === 'ClassBody') inside(n.id ? [n.id.name] : [], n.superClass, n.body)
+    else if (type === 'MemberExpression') go(n.object, n.computed && n.property)
+    else if (type === 'Property' || type === 'MethodDefinition' || type === 'PropertyDefinition') go(n.computed && n.key, n.value)
+    else if (type === 'LabeledStatement') go(n.body)
+    else if (type === 'ExportNamedDeclaration') n.source || go(n.declaration, n.specifiers.map(s => s.local))
+    else if (!['ImportDeclaration', 'ExportAllDeclaration', 'MetaProperty', 'BreakStatement', 'ContinueStatement'].includes(type)) go(children(n))
+  }
+  walk(parseSync('module.js', text).program, null)
+  return found
+}
+
+// What a module needs while it runs for the first time, although it is only defined further down.
 function tooEarly(text) {
-  const { program } = parseSync('main.js', text), defined = new Map(), bodies = new Map(), found = []
-  const names = pattern => !pattern ? [] : pattern.type === 'Identifier' ? [pattern.name] : pattern.type === 'ObjectPattern' ? pattern.properties.flatMap(p => names(p.value ?? p.argument))
-    : pattern.type === 'ArrayPattern' ? pattern.elements.flatMap(names) : names(pattern.left ?? pattern.argument)
-  const isFunction = n => n?.type === 'ArrowFunctionExpression' || n?.type === 'FunctionExpression' || n?.type === 'FunctionDeclaration'
-  const plain = node => node.type.startsWith('Export') && node.declaration || node
+  const { program } = parseSync('module.js', text), defined = new Map(), bodies = new Map(), found = []
   for (const node of program.body.map(plain)) {
     if (node.type === 'FunctionDeclaration') bodies.set(node.id.name, node)
     if (node.type === 'ClassDeclaration') defined.set(node.id.name, node.end)
@@ -19,63 +56,61 @@ function tooEarly(text) {
       if (isFunction(d.init)) bodies.set(d.id.name, d.init)
     }
   }
-  const leaves = n => !!n && typeof n === 'object' && (Array.isArray(n) ? n.some(leaves) : !isFunction(n) && (n.type === 'ReturnStatement' || Object.keys(n).some(key => leaves(n[key]))))
+  const leaves = n => n.type === 'ReturnStatement' || !isFunction(n) && children(n).some(leaves)
   // Whatever runs in any case: no branches, nothing after a branch that leaves, and no functions
   // that are only handed on.
-  function certain(node, own, visit) {
-    if (!node || typeof node !== 'object') return
-    if (Array.isArray(node)) {
-      const end = node.findIndex(leaves)
-      return (end < 0 ? node : node.slice(0, end + 1)).forEach(n => certain(n, own, visit))
-    }
-    const go = (...parts) => parts.forEach(n => certain(n, own, visit))
-    if (isFunction(node) || node.type?.startsWith('Class')) return
-    if (node.type === 'Identifier') return own.has(node.name) || visit(node.name, false)
-    if (node.type === 'IfStatement' || node.type === 'ConditionalExpression') return go(node.test)
-    if (node.type === 'LogicalExpression') return go(node.left)
-    if (node.type === 'MemberExpression') return go(node.object, node.computed && node.property)
-    if (node.type === 'Property') return go(node.computed && node.key, node.value)
-    if (['ForStatement', 'ForOfStatement', 'ForInStatement', 'WhileStatement'].includes(node.type)) return go(node.init, node.right, node.type === 'WhileStatement' && node.test)
-    if (node.type === 'SwitchStatement') return go(node.discriminant)
-    if (node.type === 'TryStatement') return
-    if (node.type === 'CallExpression') {
-      go(node.arguments)
-      return node.callee.type === 'Identifier' && !own.has(node.callee.name) ? visit(node.callee.name, true) : go(node.callee)
-    }
-    if (node.type === 'VariableDeclarator') return go(node.init)
-    for (const key in node) if (key !== 'type' && typeof node[key] === 'object') go(node[key])
+  function certain(n, locals, visit) {
+    const go = (...parts) => parts.flat().filter(Boolean).forEach(p => certain(p, locals, visit)), { type } = n
+    if (isFunction(n) || type === 'TryStatement') return
+    if (type === 'Identifier') locals.has(n.name) || visit(n.name, false)
+    else if (type === 'BlockStatement') {
+      const end = n.body.findIndex(leaves)
+      go(end < 0 ? n.body : n.body.slice(0, end + 1))
+    } else if (type === 'IfStatement' || type === 'ConditionalExpression') go(n.test)
+    else if (type === 'LogicalExpression') go(n.left)
+    else if (type === 'SwitchStatement') go(n.discriminant)
+    else if (type === 'WhileStatement') go(n.test)
+    else if (type.startsWith('For')) go(n.init, n.right)
+    else if (type === 'MemberExpression') go(n.object, n.computed && n.property)
+    else if (type === 'Property') go(n.computed && n.key, n.value)
+    else if (type === 'VariableDeclarator') go(n.init)
+    else if (type === 'CallExpression') {
+      go(n.arguments)
+      if (n.callee.type === 'Identifier' && !locals.has(n.callee.name)) visit(n.callee.name, true)
+      else go(n.callee)
+    } else if (!type.startsWith('Class')) go(children(n))
   }
-  const locals = body => {
-    const own = new Set(body.params.flatMap(names))
-    const look = n => {
-      if (!n || typeof n !== 'object') return
-      if (Array.isArray(n)) return n.forEach(look)
-      if (n.type === 'VariableDeclarator') names(n.id).forEach(name => own.add(name))
-      if (n.type === 'FunctionDeclaration') own.add(n.id.name)
-      if (!isFunction(n)) for (const key in n) if (typeof n[key] === 'object') look(n[key])
-    }
-    look(body.body)
-    return own
-  }
+  const all = n => [...own([n]), ...isFunction(n) ? [] : children(n).flatMap(all)]
   for (const node of program.body.map(plain)) {
     if (node.type === 'FunctionDeclaration' || node.type === 'ImportDeclaration') continue
-    const seen = new Set(), at = node.start
-    const run = (part, own, way) => certain(part, own, (name, called) => {
-      if (defined.has(name) && defined.get(name) > at && !(way.length === 0 && node.type === 'VariableDeclaration')) found.push([...way, name].join(' > '))
-      if (called && bodies.has(name) && !seen.has(name)) {
-        seen.add(name)
-        run(bodies.get(name).body, locals(bodies.get(name)), [...way, name])
-      }
+    const seen = new Set()
+    const run = (part, locals, way) => certain(part, locals, (name, called) => {
+      if (defined.get(name) > node.start && !(node.type === 'VariableDeclaration' && !way.length)) found.push([...way, name].join(' > '))
+      if (!called || !bodies.has(name) || seen.has(name)) return
+      seen.add(name)
+      const { params, body } = bodies.get(name)
+      run(body, new Set([...params.flatMap(names), ...children(body).flatMap(all)]), [...way, name])
     })
-    run(node.type === 'VariableDeclaration' ? node.declarations.map(d => isFunction(d.init) ? null : d.init) : node, new Set(), [])
+    run(node, new Set(), [])
   }
   return [...new Set(found)]
 }
 
+test('every name in the code is defined somewhere', () => {
+  const known = new Set([...Object.getOwnPropertyNames(globalThis), ...`addEventListener cancelAnimationFrame createImageBitmap devicePixelRatio document getComputedStyle history
+    HTMLCanvasElement Image ImageBitmap ImageData innerHeight innerWidth localStorage location matchMedia MutationObserver OffscreenCanvas onmessage Path2D postMessage
+    requestAnimationFrame requestIdleCallback ResizeObserver sessionStorage window Worker WorkerGlobalScope`.split(/\s+/)])
+  assert.deepEqual(undefinedNames('const far = { near }\nexport const go = ({ x: y = x }, [z]) => { for (const i of z) y += i.x; return { x: far } }', known), ['near, line 1', 'x, line 2'])
+  assert.deepEqual(undefinedNames('let a\nfunction go(b) { try { c = a } catch (e) { return e + b } var c; class D { e() { return D } } switch (a) { case b: const f = 1; return f } }', known), [])
+  for (const file of readdirSync('src').filter(name => name.endsWith('.js'))) {
+    const missing = undefinedNames(readFileSync('src/' + file, 'utf8'), known)
+    assert.deepEqual(missing, [], `src/${file}. If a browser knows the name, add it to the list above.`)
+  }
+})
+
 test('nothing is used while the page loads before it is defined', () => {
   assert.deepEqual(tooEarly('go()\nfunction go() { return hand() }\nconst hand = () => 1'), ['go > hand'])
-  assert.deepEqual(tooEarly('const hand = () => 1\ngo()\nfunction go() { later && hand(); if (hand() > 1) later(); on(() => later) }\nlet later'), ['go > later'])
+  assert.deepEqual(tooEarly('go()\nfunction go() { const far = 1; if (far) return\nlater() }\nlet later'), [])
   assert.deepEqual(tooEarly('const hand = () => 1\ngo()\nfunction go() { hand(); if (hand() > 1) later(); on(() => later) }\nlet later'), [])
-  assert.deepEqual(tooEarly('go()\nfunction go() { if (!window.town) return\nlater() }\nlet later'), [])
   assert.deepEqual(tooEarly(readFileSync('src/main.js', 'utf8')), [])
 })
