@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bearing, railPoint, yardPanels, yardCars } from './stationPlan.js'
+import { bearing, railPoint, yardPanels } from './stationPlan.js'
 import { paving } from './paving.js'
 import { entry, lot, shell, sill } from './grocerPlan.js'
 import { grocer } from './grocer.js'
@@ -628,43 +628,5 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
       lockup.box(s * (0.14 + i * 0.161), 1.43 - h * 0.5, 0.062, 0.136, h, 0.008, 0x606362)
     }
     lockup.box(s * 0.141, 1.01, 0.084, 0.048, 0.24, 0.074, 0x514a40)
-  }
-  for (const [u, w, color, angle] of yardCars) {
-    const { local, box } = site(u, w, ground(u, w) + 0.085, angle)
-    box(0, 0.491, 0, 4.181, 0.573, 1.733, color)
-    box(-0.291, 0.85, 0, 2.851, 0.282, 1.679, color)
-    box(-0.28, 1.116, 0, 2.541, 0.511, 1.53, 0x34444a)
-    box(-0.264, 1.415, 0, 2.443, 0.115, 1.561, color)
-    for (const s of [-1, 1]) {
-      for (const k of [-1, 1]) {
-        rod(local(k * 1.294, 0.329, s * 0.692), local(k * 1.294, 0.329, s * 0.909), 0.329, 0x262626)
-        rod(local(k * 1.294, 0.329, s * 0.911), local(k * 1.294, 0.329, s * 0.921), 0.214, 0x838588)
-        box(k * 2.11, 0.596, s * 0.527, 0.046, 0.194, 0.441, k > 0 ? 0xe2dbc5 : 0xa33323)
-        if (s > 0) box(k * 2.116, 0.343, 0, 0.074, 0.189, 1.741, 0x383839)
-      }
-      for (const k of [-1.508, -0.095, 0.967]) box(k, 1.139, 0.769 * s, 0.079, 0.518, 0.068, color)
-      solid.face(
-        [
-          local(-1.514, 1.395, 0.766 * s),
-          local(0.94, 1.396, 0.766 * s),
-          local(1.469, 0.774, 0.84 * s),
-          local(-1.819, 0.82, 0.842 * s),
-        ],
-        0x3b4b51,
-      )
-      rod(local(0.94, 1.393, s * 0.772), local(1.469, 0.774, 0.84 * s), 0.046, color)
-      box(1.146, 0.981, s * 0.91, 0.136, 0.108, 0.199, color)
-    }
-    solid.face(
-      [
-        local(0.94, 1.396, -0.766),
-        local(0.94, 1.396, 0.766),
-        local(1.469, 0.774, 0.84),
-        local(1.469, 0.774, -0.84),
-      ],
-      0x415155,
-    )
-    box(2.108, 0.568, 0, 0.065, 0.226, 0.67, 0x272829)
-    box(2.156, 0.355, 0, 0.024, 0.118, 0.516, 0xdedcd6)
   }
 }

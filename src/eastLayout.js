@@ -26,6 +26,7 @@ import { bankTrees, forkBalconies } from './gagarinaFork.js'
 import { supermarketCars } from './novostroyekPlan.js'
 import { slopeCars } from './novostroyekAscent.js'
 import { yardCars } from './shopPlan.js'
+import { railPoint, yardCars as depotCars } from './stationPlan.js'
 import { approachCars, approachTrees } from './shopApproaches.js'
 import { courtParked, officeTrees, officeObstacles } from './gagarinaCourt.js'
 import { streetLine, streetTrunks, bracedPole, farPole } from './gagarinaPlan.js'
@@ -86,6 +87,7 @@ export const parked = [
   [983.21, 1101.81, 0.48, 0x625e56, 'wagon'],
   ...gardenCars,
   ...homeCars,
+  ...depotCars.map(([u, w, ...rest]) => [...railPoint(u, w), ...rest]),
 ]
 export const eastTrees = [
   ...terraceTrees,
