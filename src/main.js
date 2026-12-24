@@ -2351,7 +2351,7 @@ function primaryAction(aim) {
     if (aim !== null && !heldItem(s)) point(aim)
     return
   }
-  if (action === 'throw') friends.throwSnowball()
+  if (action === 'throw') friends.throwSnowball(snow.aimed)
   dirty = true
 }
 
@@ -3078,7 +3078,7 @@ async function start() {
     crack: petards.hurl, prick: wild.toss,
     lob(speed) {
       if (snow.use(speed) !== 'throw') return false
-      friends.throwSnowball(speed)
+      friends.throwSnowball(snow.aimed)
       return true
     },
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads, newOpenings(data)) : [] })

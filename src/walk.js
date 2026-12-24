@@ -143,6 +143,12 @@ const body = { wall: 0.42, bark: 0.29 }, small = { wall: 0.03, bark: 0.09 }, see
 
 // The soles stay on the same surface as the view and collision height lower.
 const standingHeight = 1.87
+// From where to where a body reaches above its feet, or above its seat.
+export const bodySpan = p => p.lying ? [0, 0.4] : p.seatYaw != null ? [-0.43, 1.12] : [0, standingHeight - (p.crouch || 0)]
+export function inBody(p, x, y, z) {
+  const [low, high] = bodySpan(p)
+  return Math.hypot(x - p.x, z - p.z) < 0.28 && y > p.y + low && y < p.y + high
+}
 export function eyeHeight(state) {
   if (state.seat) return state.seat.eye ?? 0.81
   const drop = Math.max(state.crouch ?? 0, eyeSink * (state.immersion ?? 0))

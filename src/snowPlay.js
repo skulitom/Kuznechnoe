@@ -1,5 +1,5 @@
 import { indoors } from './ambience.js'
-import { eyeHeight } from './walk.js'
+import { bodySpan, eyeHeight } from './walk.js'
 import { walkers, partySize } from './partyPlayers.js'
 import { isCan } from './sprayPlan.js'
 import { isCracker } from './crackerPlan.js'
@@ -69,7 +69,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
   const prints = [], balls = [], bursts = [], marks = []
   const tips = new Map()
   const previous = new Map()
-  let struck
+  let struck, aimed
   let markRevision = 0
   function stowSparkler() {
     s.sparkler = false
@@ -196,6 +196,12 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
     if (!remote) sound('throw')
     return true
   }
+  // Part of the run goes into the throw, as with everything else.
+  function aim(fast = speed) {
+    const run = player.velocity?.() ?? { x: 0, z: 0 }, flat = fast * Math.cos(s.pitch)
+    const x = .6 * run.x - Math.sin(s.yaw) * flat, y = -Math.sin(s.pitch) * fast, z = .6 * run.z - Math.cos(s.yaw) * flat
+    return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(-y, Math.hypot(x, z)), speed: Math.hypot(x, y, z) }
+  }
   // `fast` is for a throw with the arm drawn back.
   function use(fast) {
     const choice = action()
@@ -204,7 +210,8 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
       takeInHand('snowball')
       sound('scoop')
     } else if (choice === 'throw') {
-      if (!launch({ ...s, y: player.surface(s.x, s.z) + s.jump, speed: fast }, false)) return
+      aimed = aim(fast)
+      if (!launch({ ...s, y: player.surface(s.x, s.z) + s.jump, ...aimed }, false)) return
       s.hasSnowball = s.snowball = false
       thrown = time
     }
@@ -214,11 +221,9 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
   // Never sweep a body across the map after a teleport or a change of seat.
   function body(p, local = false) {
     const slot = local ? 'local' : (p.slot ?? 0)
-    const seated = local ? !!s.seat : p.seatYaw != null
     const { x, z } = p
     const y = local ? player.surface(x, z) + s.jump : p.y
-    const top = y + (seated ? 1.12 : 1.90 - (p.crouch || 0))
-    const bottom = y - (seated ? .43 : 0)
+    const [low, high] = bodySpan(local ? { crouch: s.crouch, seatYaw: s.seat?.yaw, lying: s.seat?.lying } : p), top = y + high, bottom = y + low
     const now = { slot, x, z, top, bottom }
     const last = previous.get(slot)
     previous.set(slot, now)
@@ -323,6 +328,8 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
     prints, balls, bursts, puff, step, action, use, clear, ground: player.snowGround, kick,
     marks, lightSparkler, igniteSparkler, releaseSparkler, stowSparkler, takeInHand,
     get markRevision() { return markRevision },
+    // Which way and how fast the last snowball left the hand, for friends.
+    get aimed() { return aimed },
     receive: (pose, slot) => launch(pose, true, slot ?? pose.slot ?? 0),
     get time() { return time },
     get revision() { return revision },

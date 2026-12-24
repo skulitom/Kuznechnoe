@@ -131,6 +131,22 @@ test('rockets can be planted from a bench, in the air and on a roof, and beside 
   assert.equal(show.launch(), 'inside', 'never under a roof')
 })
 
+test('a snowball flies on ahead of whoever runs after it', () => {
+  const thrown = run => {
+    const s = { mode: 'walk', season: 3, x: 0, z: 0, yaw: 0, pitch: .1, crouch: 0, jump: 0, snowball: true, hasSnowball: true }
+    const snow = snowPlay(s, { surface: () => 0, snowGround: () => 0, snowBlocked: () => false, velocity: () => run })
+    snow.step(0)
+    assert.equal(snow.use(8), 'throw')
+    const { vx, vy, vz } = snow.balls[0], { yaw, pitch, speed } = snow.aimed
+    // Friends work it out again from what they are told.
+    for (const [a, b] of [[vx, -Math.sin(yaw) * Math.cos(pitch) * speed], [vy, -Math.sin(pitch) * speed], [vz, -Math.cos(yaw) * Math.cos(pitch) * speed]]) assert.ok(Math.abs(a - b) < 1e-9)
+    return snow.balls[0]
+  }
+  const still = thrown({ x: 0, z: 0 }), ahead = thrown({ x: 0, z: -8 }), aside = thrown({ x: 5, z: 0 })
+  assert.ok(still.vz < -7.9 && Math.abs(ahead.vz - still.vz + 4.8) < 1e-9 && Math.abs(ahead.vy - still.vy) < 1e-9)
+  assert.ok(Math.abs(aside.vx - 3) < 1e-9)
+})
+
 test('snowballs fly indoors and from a seat, and a refusal shakes the hand once', () => {
   const at = shopPosition(8.1, 13)
   const { s, p } = visit(at, { season: 3, snowball: true, hasSnowball: true })

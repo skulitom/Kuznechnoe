@@ -1,6 +1,6 @@
 import { mealTime, swallow } from './foodPlan.js'
 import { before, bubbleAt, dropAt } from './toyPlan.js'
-import { eyeHeight } from './walk.js'
+import { eyeHeight, inBody } from './walk.js'
 
 // Soap bubbles and water pistols. Friends only say that they are blowing or
 // squirting, which they do anyway, and every screen makes its own bubbles and
@@ -47,11 +47,11 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
     const from = before(eyes, .15, .13, .62), aim = before(eyes, 0, 0, 9), l = hypot(aim.x - from.x, aim.y - from.y, aim.z - from.z)
     if (player.wallAt(from.x, from.y, from.z)) Object.assign(from, { x: eyes.x, z: eyes.z })
     const speed = jetSpeed * (1 + wide(.035)), way = { ...from, vx: (aim.x - from.x) / l * speed, vy: (aim.y - from.y) / l * speed + .55, vz: (aim.z - from.z) / l * speed }
-    const people = [{ me: true, x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z, crouch: s.crouch }, ...friends()].filter(p => (p.me ? 'me' : p.slot) !== who)
+    const people = [{ me: true, x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z, crouch: s.crouch, seatYaw: s.seat?.yaw, lying: s.seat?.lying }, ...friends()].filter(p => (p.me ? 'me' : p.slot) !== who)
     let life = 2.6, on = null
     for (let t = .015; t < life && !on; t += .015) {
       dropAt(way, t, at)
-      const wet = people.find(p => hypot(at.x - p.x, at.z - p.z) < .27 && at.y > p.y && at.y < p.y + 1.85 - (p.crouch || 0))
+      const wet = people.find(p => inBody(p, at.x, at.y, at.z))
       on = wet ? wet.me ? 'me' : 'friend' : blocked(at.x, at.y, at.z)
       if (on) life = t
     }
