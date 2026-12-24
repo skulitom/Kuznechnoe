@@ -3,7 +3,7 @@ import { along, lid, roofAt } from './carPlan.js'
 
 // Three kinds of wheels, lamps and grilles on one sheet, in cells of 128 pixels.
 export const cell = 128
-const [steel, , , lamp, square, round, tail, post, slats, mesh, plate] = Array(11).keys()
+const [steel, , , lamp, square, round, tail, post, slats, mesh, plate, slot] = Array(12).keys()
 export function drawParts(g) {
   const { PI, cos, sin } = Math
   const at = (i, draw) => {
@@ -13,7 +13,7 @@ export function drawParts(g) {
     g.restore()
   }
   const box = (x, y, w, h, tint) => { g.fillStyle = tint; g.fillRect(x, y, w, h) }
-  const disc = (x, y, r, tint) => { g.fillStyle = tint; g.beginPath(); g.arc(x, y, r, 0, 2 * PI); g.fill() }
+  const disc = (x, y, r, tint, wide = r) => { g.fillStyle = tint; g.beginPath(); g.ellipse(x, y, wide, r, 0, 0, 2 * PI); g.fill() }
   const wheel = (rim, face, holes, shape) => {
     box(0, 0, cell, cell, '#1b1c1e')
     disc(64, 64, 60, rim)
@@ -31,37 +31,38 @@ export function drawParts(g) {
   at(steel, () => wheel('#8d9095', '#74777c', 12, () => disc(0, -37, 6, '#17181a')))
   at(1, () => wheel('#b9bcc0', '#a4a8ad', 8, () => { box(-5, -48, 10, 20, '#2a2c2f'); disc(0, -28, 5, '#2a2c2f') }))
   at(2, () => wheel('#c3c6ca', '#1f2023', 6, () => { box(-7, -56, 14, 50, '#b4b8bd'); box(-1, -52, 2, 34, '#8a8e94') }))
-  const glow = (x, y, r) => ['#777d82', '#d3d7d9', '#b4babd', '#c3c8ca', '#f4f5f3'].forEach((tint, i) => disc(x, y, r * (1 - .18 * i), tint))
+  // Narrow here, and round on the car, where a lamp is wider than high.
+  const glow = (x, y, r, wide) => ['#5f666b', '#bcc2c5', '#d5d9d9', '#f7f7f2'].forEach((tint, i) => disc(x, y, r * (1 - .22 * i), tint, wide * (1 - .22 * i)))
   at(lamp, () => {
-    box(0, 0, cell, cell, '#9aa1a6')
-    box(0, 0, cell, 10, '#565c61')
-    glow(30, 66, 30)
-    glow(76, 66, 27)
-    box(102, 0, 26, cell, '#d08a3a')
+    box(0, 0, cell, cell, '#8b9297')
+    box(0, 0, cell, 7, '#26292b')
+    glow(26, 68, 50, 19)
+    glow(72, 68, 50, 19)
+    box(98, 7, 30, cell, '#c98436')
   })
   at(square, () => {
     box(0, 0, cell, cell, '#c4c9cb')
-    box(6, 10, 88, 108, '#dfe3e2')
-    for (let i = 0; i < 9; i++) box(8 + i * 10, 10, 2, 108, '#a9afb1')
+    box(0, 0, cell, 5, '#26292b')
+    box(6, 12, 88, 108, '#dfe3e2')
+    for (let i = 0; i < 9; i++) box(8 + i * 10, 12, 2, 108, '#a9afb1')
     box(98, 0, 30, cell, '#d98f33')
   })
   at(round, () => {
     box(0, 0, cell, cell, '#1d1f21')
-    glow(62, 68, 50)
+    glow(62, 70, 52, 36)
     box(20, 0, 88, 14, '#d98f33')
   })
   at(tail, () => {
-    box(0, 0, cell, cell, '#9c1d1b')
-    box(0, 0, cell, 9, '#5f1413')
-    box(6, 74, 58, 42, '#dcd8cf')
-    box(64, 74, 58, 42, '#c9772c')
-    box(6, 20, 116, 44, '#b52522')
+    box(0, 0, cell, cell, '#5c1312')
+    box(8, 9, 112, 62, '#ae211e')
+    box(8, 76, 50, 42, '#d8d3c8')
+    box(62, 76, 58, 42, '#c4702a')
   })
   at(post, () => {
-    box(0, 0, cell, cell, '#a51f1d')
-    box(8, 8, 112, 46, '#bb2925')
-    box(8, 60, 112, 26, '#cf7c30')
-    box(8, 92, 112, 26, '#dcd8cf')
+    box(0, 0, cell, cell, '#5c1312')
+    box(8, 9, 112, 49, '#ae211e')
+    box(8, 63, 112, 25, '#c4702a')
+    box(8, 93, 112, 25, '#d8d3c8')
   })
   at(slats, () => {
     box(0, 0, cell, cell, '#17191b')
@@ -70,6 +71,14 @@ export function drawParts(g) {
   at(mesh, () => {
     box(0, 0, cell, cell, '#1c1e20')
     for (let i = 0; i < 5; i++) box(0, 12 + i * 26, cell, 5, '#0c0d0e')
+  })
+  // White takes the paint: a slot below the bonnet, from the middle outwards.
+  at(slot, () => {
+    box(0, 0, cell, cell, '#ffffff')
+    box(0, 0, cell, 7, '#26292b')
+    disc(92, 56, 28, '#15171a', 14)
+    box(0, 28, 92, 56, '#15171a')
+    for (const y of [40, 54, 68]) box(0, y, 94, 5, '#5b6065')
   })
   // The marks stay blank.
   at(plate, () => {
@@ -83,7 +92,7 @@ export function drawParts(g) {
 // sheet. From 2 on, u stands for glass, for paint, for dull parts and for those out of the snow.
 export const dull = 6
 const matt = (hex, u = dull) => ({ ...new Color(hex), u })
-const paint = { r: 1, g: 1, b: 1, dye: 1, u: 4 }, bumper = { ...paint, dye: 2 }, white = { r: 1, g: 1, b: 1, u: 0 }
+const paint = { r: 1, g: 1, b: 1, dye: 1, u: 4 }, bumper = { ...paint, dye: 2 }, tinted = { ...paint, u: 0 }, white = { r: 1, g: 1, b: 1, u: 0 }
 const rubber = matt(0x1f2022, 7), black = matt(0x0b0b0c, 7), seam = matt(0x141516), chrome = matt(0x9a9fa3), pane = { ...matt(0x1a1e21), u: 2 }
 export const trim = matt(0x2b2d30)
 const patch = (i, s, t) => [(i % 4 + .03 + .94 * s) / 4, 1 - (Math.floor(i / 4) + .97 - .94 * t) / 4]
@@ -152,9 +161,11 @@ class Part {
 
 // Everything but the wheels. `far` leaves out what is narrower than a pixel from 100 m.
 export function shell(body, far) {
-  const part = new Part(), { nose, wide, wheel, r, roof, rows, rims, insets, cowl, brow, crown, deck, panes, grille, square, strip, clad, tall, belt } = body
+  const part = new Part(), { nose, wide, wheel, r, roof, rows, rims, insets, cowl, brow, crown, deck, panes, square, strip, clad, tall, belt } = body
   const arch = r + .05, cap = min(.42, nose - wheel - arch - .02), low = rows[0][1]
-  const levels = far ? [0, 2, 4, 5, 7] : [...rows.keys()], fronts = far ? [0, .6, .985] : [0, .3, .6, .8, .92, .985], sill = levels.indexOf(4)
+  const levels = far ? [0, 2, 4, 5, 7] : [...rows.keys()], fronts = far ? [0, .6, .985] : [0, .3, .6, .8, .92, .985]
+  // The lid of the boot ends beside the lamps.
+  const backs = far ? fronts : [0, .3, .588, .6, .8, .92, .985], sill = levels.indexOf(4)
   // Narrower towards both ends in plan, and round at the corners.
   const bend = u => 1 - .034 * (max(0, abs(u) - .5) / 1.4) ** 2
   const curve = (f, n) => 1 - (1 - f ** n) ** (1 / n)
@@ -177,7 +188,7 @@ export function shell(body, far) {
     }
     if (e < 0) stations.push({ u: cap - nose })
   }
-  stations.push(...fronts.map(f => ({ f, e: -1 })).reverse())
+  stations.push(...backs.map(f => ({ f, e: -1, shut: f === .588 })).reverse())
   // The points of each station from the underside to the edge of the bonnet.
   const ribs = stations.map(({ f, e, u, over = 0 }) => {
     if (f === undefined) {
@@ -199,13 +210,13 @@ export function shell(body, far) {
     const from = min(a.f ?? 1, b.f ?? 1), to = max(a.f ?? 1, b.f ?? 1)
     // A picture of the sheet over the stations from lo to hi.
     const print = (i, lo, hi) => {
-      const [l, m] = [lo, hi].map(f => way[front ? fronts.indexOf(f) : ribs.length - 1 - fronts.indexOf(f)]), [s, t] = [j, j - 1].map(k => (way[k] - l) / (m - l))
-      return [white, [[s, 0], [t, 0], [t, 1], [s, 1]].map(c => patch(i, ...c))]
+      const [l, m] = [lo, hi].map(f => way[front ? fronts.indexOf(f) : ribs.length - 1 - backs.indexOf(f)]), [s, t] = [j, j - 1].map(k => (way[k] - l) / (m - l))
+      return [i === slot ? tinted : white, [[s, 0], [t, 0], [t, 1], [s, 1]].map(c => patch(i, ...c))]
     }
     for (let k = 1; k < levels.length; k++) {
       const i = levels[k], wing = !corner && i === 4
       let skin = paint, uv
-      if (a.shut && i > 1) skin = seam
+      if (a.shut && i > (corner ? 3 : 1)) skin = seam
       else if (i === 1) skin = square && !clad ? paint : trim
       else if (i === 2) {
         skin = clad ? trim : end && !square ? bumper : paint
@@ -213,7 +224,7 @@ export function shell(body, far) {
       } else if (i === 3 && (strip || corner && square)) skin = trim
       else if (i === 5 && to < 1) {
         if (from >= .6) [skin, uv] = print(front ? body.lamp : tall ? post : tail, .6, .985)
-        else if (front && to <= grille) [skin, uv] = print(slats, 0, grille)
+        else if (front) [skin, uv] = print(body.grille, 0, .6)
       }
       part.add([p[k - 1], q[k - 1], q[k + wing], p[k + wing]], skin, uv)
       k += wing
