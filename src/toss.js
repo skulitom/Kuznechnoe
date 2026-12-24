@@ -8,7 +8,7 @@ import { isSkewer } from './firePlan.js'
 import { isCracker, throwTime as crackerTime } from './crackerPlan.js'
 import { eatTime, throwTime as burTime } from './forage.js'
 import { blowTime, puffs } from './dandelion.js'
-import { along, flingTime, knocks, loft, power, speedOf, tapTime } from './tossPlan.js'
+import { along, flingTime, gliders, knocks, loft, power, speedOf, standing, tapTime } from './tossPlan.js'
 
 const tick = 1 / 120, gravity = 9.81
 export const thick = .05
@@ -16,14 +16,19 @@ const { hypot, sin, cos, min, max, sqrt, abs, floor } = Math
 
 // Follow a throw to where it comes to rest. The whole way is worked out once,
 // by whoever throws, so everybody sees the same arcs and the same landing.
-export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room = () => {}, touch = () => {}, waterAt = () => {}, bodies = [], snow = false, lively = false, bins = [] }) {
+export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room = () => {}, touch = () => {}, waterAt = () => {}, bodies = [], snow = false, lively = false, bins = [], air }) {
   const legs = [], feeler = {}, rebound = lively ? -.6 : -.28, hop = lively ? .8 : .55
   let from = { x, y, z, vx, vy, vz }, t = 0, total = 0, knocks = 0, drops = 0, floats = false, landed = false, struck, bin
+  // `air` is the pull on something that glides, until it first touches anything.
+  let [ax, ay, az] = air ?? [0, -gravity, 0]
+  const place = () => [from.x + from.vx * t + ax / 2 * t * t, from.y + from.vy * t + ay / 2 * t * t, from.z + from.vz * t + az / 2 * t * t]
   const turnTo = (vx, vy, vz) => {
-    if (t) legs.push([from.x, from.y, from.z, from.vx, from.vy, from.vz, t])
+    if (t) legs.push([from.x, from.y, from.z, from.vx, from.vy, from.vz, t, ...air ? [ax, ay, az] : []])
     total += t
     from = { x, y, z, vx, vy, vz }
-    t = 0
+    t = ax = az = 0
+    ay = -gravity
+    air = null
   }
   const lake = (x, z, ground) => {
     const water = !snow && waterAt(x, z)
@@ -34,9 +39,9 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
     // A kerb or a step is not a slope.
     return hypot(a, b) < .9 ? [a, b] : [0, 0]
   }
-  while (total + t < 7 && legs.length < 7) {
+  while (total + t < (air ? 8.4 : 7) && legs.length < 7) {
     t += tick
-    const nx = from.x + from.vx * t, ny = from.y + from.vy * t - gravity / 2 * t * t, nz = from.z + from.vz * t, fall = from.vy - gravity * t
+    const [nx, ny, nz] = place(), vx = from.vx + ax * t, vz = from.vz + az * t, fall = from.vy + ay * t
     // Down through the opening of a litter bin.
     bin = fall < 0 && bins.find(b => y >= b.y && ny < b.y + .03 && hypot(nx - b.x, nz - b.z) < b.r)
     if (bin) {
@@ -57,14 +62,14 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
     const here = room(x, y, z), at = room(nx, ny, nz) ?? here, bounce = lively ? snow && !at ? .34 : .64 : snow && !at ? .1 : .3
     let ground = at?.floor ?? surface(nx, nz), seen = false
     if (here) {
-      const speed = hypot(from.vx, fall, from.vz) || 1, dx = from.vx / speed, dy = fall / speed, dz = from.vz / speed
+      const speed = hypot(vx, fall, vz) || 1, dx = vx / speed, dy = fall / speed, dz = vz / speed
       const hit = touch(feeler, x - dx * .04, y - dy * .04, z - dz * .04, dx, dy, dz, .04 + thick + hypot(nx - x, ny - y, nz - z))
       seen = hit !== undefined
       if (hit && hit.ny <= .5) {
-        const into = min(0, from.vx * hit.nx + fall * hit.ny + from.vz * hit.nz) * (lively ? 1.6 : 1.3)
+        const into = min(0, vx * hit.nx + fall * hit.ny + vz * hit.nz) * (lively ? 1.6 : 1.3)
         if (++knocks > 9) break
         t -= tick
-        turnTo(from.vx - into * hit.nx, fall - into * hit.ny, from.vz - into * hit.nz)
+        turnTo(vx - into * hit.nx, fall - into * hit.ny, vz - into * hit.nz)
         continue
       }
       if (seen && fall <= 0) {
@@ -72,7 +77,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
         if (under?.ny > .5) ground = max(ground, under.y)
       }
       if (fall > 0 && ny > here.ceiling - thick) {
-        turnTo(from.vx * .7, -.2 * fall, from.vz * .7)
+        turnTo(vx * .7, -.2 * fall, vz * .7)
         continue
       }
     }
@@ -85,12 +90,12 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
     const body = !struck && bodies.find(p => hypot(nx - p.x, nz - p.z) < .28 && ny > p.y && ny < p.y + 1.86 - (p.crouch || 0) && hypot(x - p.x, z - p.z) >= .28)
     if (body) {
       struck = body
-      turnTo(from.vx * rebound * .57, max(0, fall * .3) + .5, from.vz * rebound * .57)
+      turnTo(vx * rebound * .57, max(0, fall * .3) + .5, vz * rebound * .57)
       continue
     }
     if (wall(nx, nz)) {
       const across = wall(nx, z), ahead = wall(x, nz), both = !across && !ahead, still = ++knocks > 2
-      turnTo(still ? 0 : from.vx * (across || both ? rebound : .7), still ? min(0, fall) : fall * .75, still ? 0 : from.vz * (ahead || both ? rebound : .7))
+      turnTo(still ? 0 : vx * (across || both ? rebound : .7), still ? min(0, fall) : fall * .75, still ? 0 : vz * (ahead || both ? rebound : .7))
       if (still && knocks > 6) break
       continue
     }
@@ -103,8 +108,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
     }
     // Back to the moment it touched.
     if (fall < -.5) t -= min(tick, (base + thick - ny) / -fall)
-    x = from.x + from.vx * t
-    z = from.z + from.vz * t
+    ;[x, , z] = place()
     y = base + thick
     if (!high && lake(x, z, ground)) {
       floats = landed = true
@@ -115,8 +119,8 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, wallAt, roofTop, room
       // The floor itself may be missing, with the bare earth seen under it.
       : (a, b) => max(at.floor, touch(feeler, a, y + .1, b, 0, -1, 0, .5)?.y ?? -Infinity)
     const [a, b] = at && !high ? [0, 0] : slope(lies, x, z), long = hypot(a, 1, b)
-    const into = (from.vx * -a + fall - from.vz * b) / long
-    const [tx, ty, tz] = [from.vx + into * a / long, fall - into / long, from.vz + into * b / long]
+    const into = (vx * -a + fall - vz * b) / long
+    const [tx, ty, tz] = [vx + into * a / long, fall - into / long, vz + into * b / long]
     if (-into * bounce > 1.1 && legs.length < (lively ? 5 : 3)) {
       turnTo(tx * hop - bounce * into * -a / long, ty * hop - bounce * into / long, tz * hop - bounce * into * -b / long)
       continue
@@ -225,7 +229,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     } else if (isFood(k)) {
       bag.eatFood(k, r)
       // Standing at a bin, the next empty one comes to hand.
-      return bag.portions(k) ? k : isRest(k) ? bag.rests()[0] ?? null : null
+      return bag.portions(k) ? k : isRest(k) ? bag.rests()[0] ?? null : k === 'samolyotik' && bag.portions('tetrad') ? 'tetrad' : null
     } else if (k === 'snowball') s.hasSnowball = false
     return null
   }
@@ -255,16 +259,21 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     }
     return go(power(held))
   }
-  function launch(force) {
-    const y = player.surface(s.x, s.z) + s.jump + eyeHeight(s), up = s.pitch - loft(force) * cos(s.pitch) ** 2, run = player.velocity()
+  function launch(force, glide) {
+    const y = player.surface(s.x, s.z) + s.jump + eyeHeight(s), up = s.pitch - loft(glide ? 1 : force) * cos(s.pitch) ** 2, run = player.velocity()
     // No two throws are quite the same, so a handful does not land in a pile.
-    const yaw = s.yaw + (random() - .5) * (.18 - .145 * force), speed = speedOf(force) * (1 + (random() - .5) * (.16 - .1 * force))
+    const yaw = s.yaw + (random() - .5) * (.18 - .145 * force), speed = (glide?.speed ?? speedOf)(force) * (1 + (random() - .5) * (.16 - .1 * force))
     let x = s.x - sin(s.yaw) * .42 + cos(s.yaw) * .17, z = s.z - cos(s.yaw) * .42 - sin(s.yaw) * .17
     if (player.wallAt(x, y - .16, z)) ({ x, z } = s)
     return {
       x, y: y - .16, z,
-      vx: -sin(yaw) * cos(up) * speed + .6 * run.x, vy: -sin(up) * speed, vz: -cos(yaw) * cos(up) * speed + .6 * run.z,
+      vx: -sin(yaw) * cos(up) * speed + .6 * run.x, vy: -sin(up) * speed * (glide && up < 0 ? glide.climb : 1), vz: -cos(yaw) * cos(up) * speed + .6 * run.z,
     }
+  }
+  // Across the way it flies, to one side or the other.
+  function drift({ sink, drift }) {
+    const aside = (random() * 2 - 1) * drift
+    return [cos(s.yaw) * aside, -sink, -sin(s.yaw) * aside]
   }
   function go(force) {
     held = undefined
@@ -277,10 +286,11 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (lit) return crack(.36 + 1.2 * force), k
     if (k === 'burs' && force && prick(.55 + .75 * force)) return k
     if (k === 'snowball' && force && lob(6 + 13 * force)) return k
-    const shot = launch(force), end = flight(shot, {
+    const glide = gliders[k], shot = launch(force, glide), end = flight(shot, {
+      air: glide && drift(glide),
       surface: player.surface, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach', bins: isRest(k) || isFind(k) ? bins : [],
     })
-    const item = { ...thing, x: end.x, y: end.y, z: end.z, legs: end.legs, a: random() * 6.28 - 3.14, s: floor(random() * 1e6), ...(end.floats && { w: 1 }), ...(end.bin !== undefined && { b: end.bin }) }
+    const item = { ...thing, x: end.x, y: end.y, z: end.z, legs: end.legs, a: glide ? Math.atan2(-shot.vx, -shot.vz) : random() * 6.28 - 3.14, s: floor(random() * 1e6), ...(end.floats && { w: 1 }), ...(end.bin !== undefined && { b: end.bin }) }
     if (!send(item)) return 'full'
     after = part(thing)
     s.fling = 0
@@ -375,7 +385,9 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
         sound('plop', s, .5)
         take(id)
       }
-      if (flying) moving = true
+      if (flying || standing[item.k] && before < (item.touch ?? 0) + standing[item.k]) moving = true
+      // A bell inside the doll, and the hum of a top.
+      if (standing[item.k] && item.legs && !item.w && before < item.touch && item.age >= item.touch) sound(item.k === 'yula' ? 'hum' : 'tinkle', item)
       if (item.legs && flying) {
         item.knocks ??= knocks(item)
         for (const { at, hard, last } of item.knocks) if (before < at && item.age >= at) sound(last && item.w ? 'splash' : last && item.b !== undefined ? landing(item.k) === 'clunk' ? 'bin' : 'rustle' : landing(item.k), along(item, at, spot), hard)
@@ -456,4 +468,4 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   }
 }
 const metal = new Set(['lens', 'sparklers'])
-const landing = k => k === 'myach' ? 'bounce' : isRest(k) ? ['bottle', 'tin', 'jar'].includes(food(k).kind) ? 'clunk' : 'patter' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : k === 'sticks' ? 'stick' : isFind(k) ? 'patter' : 'plop'
+const landing = k => k === 'myach' ? 'bounce' : ['samolyotik', 'tetrad'].includes(k) ? 'patter' : food(k)?.way === 'play' || k === 'pistolet' ? 'clunk' : isRest(k) ? ['bottle', 'tin', 'jar'].includes(food(k).kind) ? 'clunk' : 'patter' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : k === 'sticks' ? 'stick' : isFind(k) ? 'patter' : 'plop'

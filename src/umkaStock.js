@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { pair } from './clothesStock.js'
-import { blade, bright, cycle, plainWalls, side as against, spread } from './shopKit.js'
+import { offered } from './grocerStock.js'
+import { blade, bright, cycle, faces, plainWalls, side as against, spread } from './shopKit.js'
 import { shopkeeper } from './sunStock.js'
 import { cloth, coats, entry, height, horse, ice, opening, outfits, room, seller, shoes, side, threads, till, toys, umka, yarn } from './umkaPlan.js'
 import { cloths, games } from './umkaPrint.js'
@@ -18,8 +19,15 @@ export const rails = {
 function rolyPoly(w, t, y, v, k, color = 0xd6322c) {
   w.ball(t, y + 0.075 * k, v, 0.078 * k, 0.076 * k, 0.078 * k, color)
   w.ball(t, y + 0.185 * k, v, 0.054 * k, 0.054 * k, 0.054 * k, color)
-  w.art('face', t, y + 0.186 * k, v + 0.055 * k, 0.078 * k, 0.078 * k, bright(1.02))
-  for (const s of [-1, 1]) w.ball(t + s * 0.075 * k, y + 0.115 * k, v + 0.01, 0.021 * k, 0.021 * k, 0.021 * k, color)
+  // Round cheeks in the opening of the hood, and a fringe.
+  w.ball(t, y + 0.184 * k, v + 0.019 * k, 0.041 * k, 0.041 * k, 0.04 * k, 0xffd9b8)
+  w.ball(t, y + 0.212 * k, v + 0.042 * k, 0.022 * k, 0.01 * k, 0.013 * k, 0x6b3a1c, 0.5)
+  for (const s of [-1, 1]) {
+    w.ball(t + s * 0.014 * k, y + 0.19 * k, v + 0.056 * k, 0.006 * k, 0.0075 * k, 0.003 * k, 0x1a1512)
+    w.ball(t + s * 0.024 * k, y + 0.175 * k, v + 0.05 * k, 0.0075 * k, 0.005 * k, 0.003 * k, 0xf08a80)
+    w.ball(t + s * 0.075 * k, y + 0.115 * k, v + 0.01, 0.021 * k, 0.021 * k, 0.021 * k, color)
+  }
+  w.ball(t, y + 0.169 * k, v + 0.056 * k, 0.009 * k, 0.0022 * k, 0.003 * k, 0xb3261f)
   for (const h of [0.055, 0.09]) w.ball(t, y + h * k, v + 0.074 * k, 0.008 * k, 0.008 * k, 0.006 * k, 0xf6f1e2)
 }
 function pyramid(w, t, y, v, k) {
@@ -54,13 +62,14 @@ function matryoshka(w, t, y, v, k) {
     return [t + r * k * Math.sin(a), y + h * k, v + r * k * Math.cos(a)]
   })), bright(1.08))
 }
-function ball(w, t, y, v, r) {
-  const turn = 0.5
-  w.cloth(w.crop('ball'), Array.from({ length: 9 }, (_, j) => Array.from({ length: 13 }, (_, i) => {
-    const a = Math.PI * j / 8, b = -Math.PI * i / 6, x = r * Math.sin(a) * Math.sin(b), h = r * Math.cos(a)
-    return [t - x * Math.cos(turn) + h * Math.sin(turn), y + r + x * Math.sin(turn) + h * Math.cos(turn), v + r * Math.sin(a) * Math.cos(b)]
-  })), bright(1.08))
+// A red rubber ball with a cream band round it.
+export function rubberBall(w, t, y, v, r = 0.079) {
+  w.ball(t, y + r, v, r, r, r, 0xc8403a)
+  w.rod(t, y + r, v, r * 1.008, r * 0.25, 0xf4e3a2, 0, 0.35)
 }
+// Everything laid by `lay` can be taken off its shelf, from the side it faces.
+// The size is given along the shelf, up, and out into the room.
+const sell = (kit, w, id, t, y, v, size, lay) => offered(kit, id, w.at(t, y, v), size, lay, { angle: faces(w) })
 function truck(w, t, y, v, k, cab = 0x3f7f5c, body = 0xd9a93a) {
   w.box(t, y + 0.045 * k, v, 0.27 * k, 0.018 * k, 0.09 * k, 0x2b2e34)
   w.box(t + 0.045 * k, y + 0.088 * k, v, 0.165 * k, 0.066 * k, 0.105 * k, body)
@@ -101,18 +110,19 @@ function toyWall(kit) {
   const third = i => [i * long / 3 + 0.05, (i + 1) * long / 3 - 0.05]
   // Bottom shelf: buckets, balls and lorries.
   spread(...third(0), 4, (t, i) => bucket(w, t, 0.09, 0.22, [0xd8443c, 0x2f75b8, 0x4f9a63, 0xf08a3a][i]))
-  spread(...third(1), 4, (t, i) => ball(w, t, 0.09, 0.22, [0.1, 0.085, 0.11, 0.075][i]))
+  spread(...third(1), 4, t => sell(kit, w, 'myach', t, 0.09, 0.22, [0.16, 0.16, 0.16], () => rubberBall(w, t, 0.09, 0.22)))
   spread(...third(2), 2, (t, i) => truck(w, t, 0.09, 0.2, 1.4, [0x3f7f5c, 0x2f66a8][i], [0xd9a93a, 0xb8483a][i]))
   // Roly-polies and nesting dolls, then pyramids, blocks and humming tops.
-  spread(...third(0), 5, (t, i) => rolyPoly(w, t, 0.52, 0.2 + 0.05 * (i % 2), [1.05, 0.8, 1.15, 0.85, 1][i], [0xd6322c, 0x2f75b8, 0xd6322c, 0xe58b3a, 0xd6322c][i]))
+  spread(...third(0), 5, (t, i) => sell(kit, w, 'nevalyashka', t, 0.52, 0.2 + 0.05 * (i % 2), [0.15, 0.2, 0.15], () => rolyPoly(w, t, 0.52, 0.2 + 0.05 * (i % 2), [0.86, 0.8, 0.88, 0.8, 0.84][i])))
   spread(...third(1), 6, (t, i) => matryoshka(w, t, 0.52, 0.24, 1.75 - i * 0.22))
-  spread(...third(2), 3, (t, i) => (i === 1 ? humTop : pyramid)(w, t, 0.52, 0.22, 1.12))
+  const top = (t, y, k) => sell(kit, w, 'yula', t, y, 0.22, [0.19 * k, 0.22 * k, 0.19 * k], () => humTop(w, t, y, 0.22, k))
+  spread(...third(2), 3, (t, i) => i === 1 ? top(t, 0.52, 0.92) : pyramid(w, t, 0.52, 0.22, 1.12))
   for (const [i, [a, h]] of [[-0.3, 0], [-0.22, 0], [-0.14, 0], [-0.06, 0], [0.02, 0], [-0.26, 1], [-0.18, 1], [-0.1, 1]].entries()) {
     const t = (third(0)[0] + third(0)[1]) / 2 + a + 0.14, y = 0.92 + h * 0.075
     w.box(t, y + 0.036, 0.24, 0.072, 0.072, 0.072, [0xd8443c, 0x2f75b8, 0xe9ab2e, 0x4f9a63][i % 4])
     w.art('letter' + i, t, y + 0.036, 0.277, 0.071, 0.071, bright(1.05))
   }
-  spread(...third(1), 3, (t, i) => [humTop, truck, humTop][i](w, t, 0.92, 0.22, [1, 0.95, 0.85][i]))
+  spread(...third(1), 3, (t, i) => i === 1 ? truck(w, t, 0.92, 0.22, 0.95) : top(t, 0.92, 0.88))
   spread(...third(2), 4, (t, i) => doll(w, t, 0.92, 0.2, 1.15, [0xe07fae, 0x5c9fd0, 0xf0c23a, 0xd8443c][i], [0xd9a63f, 0x6b3f22, 0xc96a2e, 0x3a2620][i]))
   // Bears in a row, and board games in piles.
   spread(...third(0), 4, (t, i) => bear(w, t, 1.29, 0.17, [1.05, 0.85, 1.12, 0.8][i], [0x9a6238, 0xf3f1ea, 0x6e4327, 0xc99a5e][i], [0xe3c092, 0xffffff, 0xcaa070, 0xf0dcb4][i]))
@@ -333,8 +343,23 @@ function counterTop(kit) {
   w.rod(2.78, 0.99, 0.4, 0.06, 0.13, 0xd9ecec)
   for (let i = 0; i < 9; i++) {
     const a = i * 2.4, r = 0.034
-    w.rod(2.78 + r * Math.sin(a), 1.06, 0.4 + r * Math.cos(a), 0.0025, 0.12, 0xf6f2e6, 0.2 * Math.cos(a), -0.2 * Math.sin(a))
-    w.ball(2.78 + 1.6 * r * Math.sin(a), 1.13 + 0.01 * (i % 3), 0.4 + 1.6 * r * Math.cos(a), 0.017, 0.017, 0.017, cycle(wools, i * 2))
+    const x = 2.78 + 1.7 * r * Math.sin(a), y = 1.13 + 0.014 * (i % 3), v = 0.4 + 1.7 * r * Math.cos(a)
+    sell(kit, w, 'ledenets', x, y - 0.045, v, [0.045, 0.07, 0.045], () => {
+      w.rod(2.78 + r * Math.sin(a), 1.06, 0.4 + r * Math.cos(a), 0.0025, 0.12, 0xf6f2e6, 0.2 * Math.cos(a), -0.2 * Math.sin(a))
+      w.ball(x, y, v, 0.0175, 0.0175, 0.0175, cycle([0xe0457f, 0xf0c23a, 0x4f9a63, 0xe58b3a, 0xd8443c], i))
+    })
+  }
+  // Soap bubbles, for the walk home.
+  w.box(3.0, 0.932, 0.38, 0.17, 0.018, 0.14, 0xb98f62)
+  for (let i = 0; i < 6; i++) {
+    const x = 2.947 + 0.053 * (i % 3), v = 0.415 - 0.062 * (i / 3 | 0)
+    sell(kit, w, 'puzyri', x, 0.941, v, [0.05, 0.13, 0.05], () => {
+      const paint = [0x4fb3e0, 0xe07fae, 0x7fc06a][i % 3]
+      w.rod(x, 0.98, v, 0.022, 0.078, paint)
+      w.rod(x, 0.978, v, 0.0226, 0.04, 0xf6f3e6)
+      w.rod(x, 1.03, v, 0.0165, 0.022, 0xf0c23a)
+      w.rod(x, 1.047, v, 0.006, 0.014, 0xe8453a)
+    })
   }
   for (let k = 0; k < 3; k++) w.art('pattern' + k % 2, 0.12 + 0.12 * k, 0.6, deep - 0.01 + 0.001 * k, 0.17, 0.24)
   shopkeeper(kit, print, { position: seller, skin: 0xffcfab, hair: 0xb98548, apron: 0x5c8fbe, shirt: 0xf6e3e6 })
@@ -350,12 +375,19 @@ function corner(kit) {
     w.art('ice', long / 2, 0.52, deep + 0.004, 0.86, 0.315)
     for (let i = 0; i < 8; i++) {
       const t = 0.1 + (i % 4) * 0.09, v = 0.12 + (i >> 2) * 0.1
-      w.rod(t, 0.965, v, 0.033, 0.18, 0xa9d5ea)
-      w.rod(t, 0.96, v, 0.034, 0.06, 0x3f86c0)
-      w.rod(t, 1.075, v, 0.013, 0.03, 0x2f66a8)
+      sell(kit, w, 'istochnik', t, 0.875, v, [0.075, 0.22, 0.075], () => {
+        w.rod(t, 0.965, v, 0.033, 0.18, 0xa9d5ea)
+        w.rod(t, 0.96, v, 0.034, 0.06, 0x3f86c0)
+        w.rod(t, 1.075, v, 0.013, 0.03, 0x2f66a8)
+      })
     }
     w.box(0.76, 0.882, 0.24, 0.42, 0.018, 0.32, 0xb98f62)
-    for (let i = 0; i < 9; i++) w.ball(0.62 + (i % 3) * 0.13, 0.915, 0.14 + (i / 3 | 0) * 0.095, 0.052, 0.032, 0.04, [0xc77a30, 0xdc9a4a, 0xb8662a][i % 3])
+    for (let i = 0; i < 9; i++) {
+      const t = 0.62 + (i % 3) * 0.13, v = 0.14 + (i / 3 | 0) * 0.095
+      sell(kit, w, 'bulochka', t, 0.89, v, [0.11, 0.06, 0.085], () => w.ball(t, 0.915, v, 0.052, 0.032, 0.04, [0xc77a30, 0xdc9a4a, 0xb8662a][i % 3]))
+    }
+    // The picture on the front is what is inside, and there is always another.
+    kit.shop.offer('stakan', ...w.at(long / 2, 0.37, deep), [0.84, 0.3, 0.06], { refill: 1.5, angle: faces(w) })
   }
   // Notices and the giraffe everybody is measured against.
   print('growth', 0.96, 1.05, room.front + 0.008, 0.21, 1.34, 0, 1, bright(1.05))

@@ -15,6 +15,15 @@ export const power = held => Math.max(0, Math.min(1, (held - tapTime) / (fullTim
 export const speedOf = force => 2.9 + 11.1 * force
 // Sweets are lobbed, and a hard throw goes nearly where you look.
 export const loft = force => .07 + .33 * (1 - force) ** 2
+// These ride on the air: how fast they leave the hand, how quickly they sink,
+// how much of an upward throw they keep, and how far they turn aside.
+export const gliders = {
+  samolyotik: { speed: force => 3.3 + 3.3 * force, sink: 1.15, climb: .5, drift: .55 },
+  tarelka: { speed: force => 4.6 + 8.6 * force, sink: 2.3, climb: .7, drift: .9 },
+}
+// These stand up by themselves once they land, and go on moving for so long: a
+// roly-poly rocks, and a top spins until it falls over.
+export const standing = { nevalyashka: 5.5, yula: 7.2 }
 
 const plain = ['rockets', 'sparklers', 'lens', 'snowball']
 export const isThing = id => plain.includes(id) || isCracker(id) || isCan(id) || isFind(id) || isFood(id)
@@ -39,7 +48,8 @@ const maxLegs = 8, longest = 10
 // Something lying about: where it rests, and how it got there. A leg of seven
 // numbers is an arc, with a place, a velocity and a time. One of five is a
 // slide, with a place, a time and the share of its speed that is left at the
-// end. Places are measured from where it comes to rest.
+// end. A paper plane or a frisbee glides first: ten numbers, an arc and then the
+// pull it feels in each direction. Places are measured from where it comes to rest.
 export function writeThing(thing) {
   const text = write(thing, 100)
   // Fits in one message however often it bounced.
@@ -48,7 +58,7 @@ export function writeThing(thing) {
 function write({ x, y, z, k, n, r, t, a, s, w, b, by, to, legs }, fine) {
   return JSON.stringify({
     x: trim(x), y: trim(y), z: trim(z), k, ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), ...(t > 0 && { t: trim(t) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }), ...(to !== undefined && { to }),
-    ...(legs?.length && { legs: legs.map(leg => leg.map((v, i) => i === (leg.length === 7 ? 6 : 3) ? Math.round(v * 1000) / 1000 : Math.round(v * fine) / fine)) }),
+    ...(legs?.length && { legs: legs.map(leg => leg.map((v, i) => i === (leg.length === 5 ? 3 : 6) ? Math.round(v * 1000) / 1000 : Math.round(v * fine) / fine)) }),
   })
 }
 export function readThing(raw) {
@@ -63,31 +73,32 @@ export function readThing(raw) {
   if (rest ? !inside(r, isFood(k) ? 1 : 0, rest) || (whole && !Number.isInteger(r)) : r !== undefined) return
   let time = 0
   for (const leg of legs) {
-    if (!Array.isArray(leg) || ![5, 7].includes(leg.length) || !leg.every(v => inside(v, -60, 60))) return
-    const t = leg.length === 7 ? leg[6] : leg[3]
+    if (!Array.isArray(leg) || ![5, 7, 10].includes(leg.length) || !leg.every(v => inside(v, -60, 60))) return
+    const t = spanOf(leg)
     if (t < 0 || (leg.length === 5 && !inside(leg[4], -1, 1))) return
     time += t
   }
   if (time > longest) return
   return { x, y, z, k, n, ...(r !== undefined && { r }), ...(toast && { t: toast }), a, s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }), ...(to !== undefined && { to }), ...(legs.length && { legs }), time,
     // The moment it first touches something.
-    touch: legs.length > 1 && legs[0].length === 7 ? legs[0][6] : time }
+    touch: legs.length > 1 && legs[0].length !== 5 ? legs[0][6] : time }
 }
 
 // Where it is some time after leaving the hand, and how far it still has to
 // turn before it lies still.
+const spanOf = leg => leg.length === 5 ? leg[3] : leg[6]
 export function along(thing, age, out) {
   const { x, y, z, legs, time } = thing
   out.rest = 0
   if (!legs || age >= time) return Object.assign(out, { x, y, z })
   let i = 0, t = age
-  const spanOf = leg => leg.length === 7 ? leg[6] : leg[3]
   while (i < legs.length - 1 && t > spanOf(legs[i])) t -= spanOf(legs[i++])
   const leg = legs[i], [a, b, c] = leg, span = spanOf(leg)
-  if (leg.length === 7) {
-    out.x = x + a + leg[3] * t
-    out.y = y + b + leg[4] * t - 4.905 * t * t
-    out.z = z + c + leg[5] * t
+  if (leg.length !== 5) {
+    const [, , , vx, vy, vz, , ax = 0, ay = -9.81, az = 0] = leg
+    out.x = x + a + vx * t + ax / 2 * t * t
+    out.y = y + b + vy * t + ay / 2 * t * t
+    out.z = z + c + vz * t + az / 2 * t * t
   } else {
     const next = legs[i + 1] ?? [0, 0, 0], e = leg[4], f = span ? t / span : 1
     const g = e < 0 ? f * f : (2 * f + (e - 1) * f * f) / (1 + e)
@@ -98,7 +109,7 @@ export function along(thing, age, out) {
   // It tumbles in the air and turns over a little as it slides.
   for (let j = i; j < legs.length; j++) {
     const part = j === i ? spanOf(legs[j]) - t : spanOf(legs[j])
-    out.rest += part * (legs[j].length === 7 ? j ? .7 : 1 : .12)
+    out.rest += part * (legs[j].length === 5 ? .12 : j ? .7 : 1)
   }
   return out
 }
@@ -116,8 +127,8 @@ export function knocks({ legs }) {
   if (!legs) return []
   let t = 0
   return legs.map((leg, i) => {
-    t += leg.length === 7 ? leg[6] : leg[3]
-    const drop = leg.length === 7 ? Math.hypot(leg[3], leg[4] - 9.81 * leg[6], leg[5]) : 0
+    t += spanOf(leg)
+    const [, , , vx, vy, vz, span, ax = 0, ay = -9.81, az = 0] = leg, drop = leg.length === 5 ? 0 : Math.hypot(vx + ax * span, vy + ay * span, vz + az * span)
     return { at: t, hard: Math.min(1, drop / 9), last: i === legs.length - 1 }
   }).filter(knock => knock.hard > .12)
 }

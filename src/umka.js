@@ -4,6 +4,7 @@ import { doorBlocks, leafGroup, scrollRail, shopGlass, shopInside } from './shop
 import { along, bench, entry, fixed, landing, opening, rails, room, sill, treads, umka, windows } from './umkaPlan.js'
 import { outCrops as crops, outSize as size, umkaFloor, umkaPrint, umkaSigns } from './umkaPrint.js'
 import { fitOut } from './umkaStock.js'
+import { stall } from './wares.js'
 
 const white = 0xf2f3f0, iron = 0x26231f, stone = 0xcdc9bd, rough = 0x8d867a
 const { PI, sin, cos } = Math
@@ -179,6 +180,6 @@ export function umkaShop(ctx) {
 
 function furnish(group, surface, glass) {
   const parts = batch(group, { sides: 12, ball: [10, 7] })
-  fitOut({ ...parts, glass, print: umkaPrint(surface, parts) }, umkaFloor(surface))
+  fitOut({ ...parts, glass, print: umkaPrint(surface, parts), shop: stall(group, 2.3) }, umkaFloor(surface))
   parts.finish()
 }
