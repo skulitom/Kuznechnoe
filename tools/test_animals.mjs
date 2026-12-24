@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import * as T from 'three'
 import { animals, eats, elkOut, elkPerDay, elkPlaces, hiding, homeIn, homes, isAbout, likesOf } from '../src/animalPlan.js'
 import { onHand, wildlife } from '../src/animals.js'
 import { animalRig, bodies, stillness } from '../src/animalPose.js'
 import { animalGeometry, restOf } from '../src/animalModel.js'
+import { animalView } from '../src/animalView.js'
 import { along, herdAt, herdMiddle, herdSize, herdSpot, roundLength, roundTime, drivePace } from '../src/herdPlan.js'
 import { food } from '../src/foodPlan.js'
 import { houseDistance, landCover } from '../src/fieldPlan.js'
@@ -48,6 +50,15 @@ test('each animal keeps its hours and seasons', () => {
   assert.deepEqual(about({ season: 3, timeOfDay: 'evening' }), ['squirrel', 'hare', 'elk'])
   assert.deepEqual(about({ weather: 'thunderstorm', timeOfDay: 'evening' }), [])
   assert.ok(isAbout('elk', { ...fair, weather: 'mist' }) && !hiding({ ...fair, weather: 'mist' }) && hiding(fair))
+})
+test('what stands in the way is looked at only where the land suits an animal', () => {
+  const s = { mode: 'walk', x: 4, z: 4, yaw: 0, ...fair }, east = x => x > 20, asked = []
+  const wild = wildlife({ ground: () => 0, where: east, trees, random: dice(5), now: () => 3 * 864e5 })
+  wild.explore({ open: (x, z) => asked.push(x) && z > 0, level: () => 0 })
+  wild.step(s, 1 / 30, [], 1000)
+  assert.ok(asked.length > 3 && asked.every(east), asked.join())
+  const wildlings = wild.list.filter(c => c.kind !== 'cow')
+  assert.ok(wildlings.length && wildlings.every(({ home }) => east(home.x) && home.z > 0))
 })
 test('they like food that can be had here', () => {
   for (const kind of ['squirrel', 'hedgehog', 'cow']) {
@@ -299,6 +310,32 @@ test('an elk lifts its head, then goes off between the trees and is gone for the
   assert.equal(wild.list.length, 0)
   run(60)
   assert.equal(wild.list.length, 0)
+})
+test('on the way to an animal its body is shaped a little in every frame, and at once after a jump', t => {
+  let clock = 0, time = 0
+  t.mock.method(performance, 'now', () => ++clock)
+  function visit(variants) {
+    const scene = new T.Scene(), camera = new T.PerspectiveCamera(), draw = animalView(scene, () => {}, false), [group] = scene.children, bodies = () => group.children.filter(o => o.isSkinnedMesh).length, others = bodies()
+    const list = variants.map((variant, i) => ({ id: i + 1, kind: 'hen', variant, coat: '', seed: 1, x: i, y: 0, z: 0, yaw: 0, pitch: 0, size: 1, seen: 1, pose: stillness() }))
+    return x => {
+      const before = clock
+      camera.position.set(x, 1.7, 0)
+      draw({ list }, camera, time += 16)
+      return [bodies() - others, clock - before]
+    }
+  }
+  const walk = visit(['white', 'black']), known = []
+  let most = 0
+  for (let x = 130; x > 90; x -= .1) {
+    const [bodies, took] = walk(x)
+    known.push(bodies)
+    if (known.length > 1) most = max(most, took)
+  }
+  assert.ok(most < 8, `${most} steps in one frame`)
+  assert.ok(known.indexOf(2) > known.indexOf(1) + 10 && known.indexOf(1) > 300, 'the second begins when the first is ready')
+  assert.equal(known.at(-1), 2, 'both are there long before they come into sight')
+  const jump = visit(['speckled', 'brown'])
+  assert.deepEqual([jump(500)[0], jump(20)[0], jump(20)[0]], [0, 1, 2])
 })
 test('nobody appears in front of the walker', () => {
   for (const kind of ['squirrel', 'hedgehog', 'hare']) {

@@ -4,6 +4,11 @@ export const badges = {
   pet: ['Мур-мур', 'Purrfect', 'Погладьте кошку', 'Pet a cat'],
   cats: ['Кошачий круг', 'Cat whisperer', 'Погладьте всех 8 местных уличных кошек', 'Pet all eight local street cats'],
   visitors: ['В любую погоду', 'Come rain or shine', 'Погладьте всех 9 кошек-гостей', 'Pet all nine visiting cats'],
+  peek: ['Ку-ку', 'Peekaboo', 'Найдите спрятавшуюся кошку. Загадки в альбоме, на странице «Тайные»', 'Find a hidden cat. The riddles are in the album, on the Hidden page'],
+  hiders: ['Кошачий сыщик', 'Cat detective', 'Найдите всех 9 спрятавшихся кошек', 'Find all nine hidden cats'],
+  allCats: ['Кошачья семья', 'One big family', 'Погладьте всех 27 кошек', 'Pet all 27 cats'],
+  catTreat: ['Вкусное знакомство', 'A tasty introduction', 'Угостите кошку колбасой, ветчиной или рыбой', 'Give a cat some sausage, ham or fish'],
+  catTail: ['Хвостиком', 'A little shadow', 'Пройдите 30 м с кошкой, которая увязалась за вами', 'Walk 30 m with a cat that has taken to you'],
   secret: ['Первый контакт', 'First contact', 'Раскройте секрет', 'Discover a secret'],
 
   steps: ['Первые следы', 'First tracks', 'Пройдите 100 шагов', 'Take 100 steps'],
@@ -22,7 +27,27 @@ export const badges = {
   campfire: ['С дымком', 'Smoky flavour', 'Поджарьте что-нибудь на костре в лесу и съешьте', 'Toast something over a campfire in the forest and eat it'],
   storm: ['Гроза над озером', 'Storm watcher', 'Побывайте на пляже Окунёвки в грозу', 'Stand on Okunovka Beach in a thunderstorm'],
   newYear: ['С Новым годом!', 'Happy New Year!', 'Подойдите к новогодней ёлке у Дома культуры', 'Visit the New Year tree at the House of Culture'],
+  whiteSwim: ['Белая ночь', 'White night', 'Искупайтесь летней ночью', 'Swim on a summer night'],
+  dark: ['Свет погас', 'Lights out', 'Застаньте отключение электричества в грозу', 'Be there when a thunderstorm cuts the power'],
+  seasons: ['Круглый год', 'All year round', 'Погуляйте во все четыре времени года', 'Go for a walk in all four seasons'],
   farSteps: ['Десять тысяч', 'Ten thousand', 'Пройдите 10 000 шагов', 'Take 10,000 steps'],
+
+  fish: ['Клюёт!', 'Got one!', 'Поймайте рыбу', 'Catch a fish'],
+  fishes: ['Рыбацкое счастье', 'Fisherman’s luck', 'Поймайте 4 разные рыбы', 'Catch 4 different kinds of fish'],
+  sled: ['С ветерком', 'Wind in your hair', 'Разгонитесь с горки до 30 км/ч', 'Reach 30 km/h on a sled'],
+  oldSled: ['Санки с историей', 'A sled with a past', 'Найдите старые деревянные санки', 'Find the old wooden sled'],
+  angel: ['Снежный ангел', 'Snow angel', 'Лягте в нетронутый снег и взмахните руками', 'Lie down in untouched snow and sweep your arms'],
+  den: ['Наш штаб', 'Headquarters', 'Постройте в квартире домик из подушек и заберитесь внутрь', 'Build a house of cushions in the flat and climb inside'],
+  farBin: ['Точно в урну', 'Nothing but bin', 'Попадите в урну или контейнер с 6 метров', 'Throw something into a bin from 6 m away'],
+  tidy: ['Чистый посёлок', 'Tidy town', 'Выбросьте в урны 20 вещей', 'Throw 20 things into bins'],
+  glass: ['На счастье', 'For good luck', 'Разбейте стеклянную бутылку', 'Break a glass bottle'],
+  paint: ['Три цвета', 'Three colours', 'Найдите все три баллончика с краской', 'Find all three cans of spray paint'],
+  rare: ['Не как у всех', 'One of a kind', 'Найдите редкую ракету. Они спрятаны по всей карте и каждый день в новых местах', 'Find a rare rocket. They are hidden all over the map, in new places every day'],
+  rares: ['Вся коллекция', 'The full set', 'Найдите все 5 редких ракет', 'Find all 5 rare rockets'],
+  mushrooms: ['Тихая охота', 'The quiet hunt', 'Соберите 5 видов грибов', 'Pick 5 kinds of mushroom'],
+  pigeons: ['Гули-гули', 'Bird feeder', 'Насыпьте семечек и соберите вокруг себя 10 голубей', 'Scatter sunflower seeds and gather ten pigeons around you'],
+  squirrel: ['С ладони', 'Out of your hand', 'Угостите белку с руки', 'Feed a squirrel from your hand'],
+  dog: ['Свой человек', 'No longer a stranger', 'Подружитесь со сторожевой собакой', 'Make friends with a watchdog'],
 
   summit: ['Выше всех', 'Top of the world', 'Поднимитесь на самую высокую гору, 70 м. Она стоит у шоссе на Окунёвку', 'Climb the highest hill, 70 m. It rises beside the road to Okunovka'],
   hills: ['Три вершины', 'Three summits', 'Поднимитесь выше 60 м на трёх холмах вдали друг от друга', 'Climb above 60 m on three hills, far apart from one another'],
@@ -35,6 +60,8 @@ export const badges = {
   bog: ['За болотом', 'Beyond the bog', 'Выйдите к берегу Малого Волковского озера', 'Reach the shore of Lake Maloye Volkovskoye'],
   quarry: ['Первый ряд', 'Front row', 'Застаньте взрыв в карьере «Ровное» ближе чем в 600 м', 'Be within 600 m of a blast at Rovnoye quarry'],
   places: ['Знаю каждый угол', 'Know every corner', 'Придите в 25 мест, отмеченных на карте', 'Walk to 25 places marked on the map'],
+  almaz: ['Дорога на «Алмаз»', 'The road to Almaz', 'Дойдите пешком до садового товарищества «Алмаз» на севере', 'Walk to the garden settlement Almaz in the north'],
+  rings: ['Старые кострища', 'Old campfires', 'Найдите в лесу 5 старых кострищ', 'Find 5 old campfires in the forest'],
 
   offGround: ['Руки помнят', 'Hands remember', 'Поднимитесь по скале на 5 метров', 'Climb five metres of rock'],
   tenMetres: ['Четвёртый этаж', 'Fourth floor', 'Поднимитесь по стене на 10 метров, не касаясь земли. Отдыхать на уступах можно', 'Climb 10 m up a wall without touching the ground. You may rest on ledges'],
@@ -56,19 +83,30 @@ export const badges = {
   snowball: ['Снежный бой', 'Snowball fight', 'Попадите в друга снежком', 'Hit a friend with a snowball'],
   spark: ['Поделиться огоньком', 'Pass the flame', 'Зажгите один бенгальский огонь от другого', 'Light one sparkler from another with a friend'],
   roped: ['В одной связке', 'Roped together', 'Поднимитесь с другом на самую высокую гору', 'Climb the highest hill with a friend'],
+  five: ['Дай пять!', 'High five', 'Хлопните друга по ладони', 'Slap palms with a friend'],
+  clink: ['За встречу!', 'Cheers', 'Чокнитесь с другом', 'Clink drinks with a friend'],
+  seek: ['Кто не спрятался', 'Ready or not', 'Найдите друга, который спрятался', 'Find a friend who is hiding'],
+  catch: ['Лови!', 'Good hands', 'Поймайте то, что бросил друг', 'Catch something that a friend has thrown'],
+  convoy: ['Паровозиком', 'Sled train', 'Скатитесь с горки одним поездом с другом', 'Ride downhill in one train with a friend'],
+  fireside: ['У одного костра', 'Round one fire', 'Посидите с другом у горящего костра', 'Sit by a burning campfire with a friend'],
+  reunion: ['Вот ты где!', 'There you are', 'Разойдитесь с другом на 400 м и найдите друг друга', 'Get 400 m away from a friend, then find each other again'],
+  dive: ['Бомбочка', 'Cannonball', 'Прыгните в воду с плеч друга', 'Jump into the water off a friend’s shoulders'],
   four: ['Все в сборе', 'Full house', 'Соберитесь на прогулке вчетвером', 'Get four people on one walk'],
 }
 
 // The phone lists them in these chapters.
 export const chapters = [
-  { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'ice', 'berries', 'snake', 'plantain', 'snacks', 'kitchen', 'radio', 'campfire', 'storm', 'newYear', 'farSteps'] },
+  { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'whiteSwim', 'ice', 'storm', 'dark', 'newYear', 'seasons', 'farSteps'] },
+  { name: ['Дела и забавы', 'Pastimes'], ids: ['snacks', 'kitchen', 'campfire', 'radio', 'fish', 'fishes', 'sled', 'oldSled', 'angel', 'den', 'glass', 'farBin', 'tidy', 'paint', 'rare', 'rares'] },
+  { name: ['Природа', 'Nature'], ids: ['berries', 'mushrooms', 'snake', 'plantain', 'pigeons', 'squirrel', 'dog'] },
   { name: ['Походы', 'Hikes'], note: ['Засчитываются, если прийти пешком', 'These count when you arrive on foot'],
-    ids: ['summit', 'hills', 'sunrise', 'trek', 'ruins', 'overlook', 'mast', 'pond', 'bog', 'quarry', 'places'] },
+    ids: ['summit', 'hills', 'sunrise', 'trek', 'ruins', 'overlook', 'mast', 'pond', 'bog', 'almaz', 'rings', 'quarry', 'places'] },
   { name: ['Скалолазание', 'Climbing'], note: ['Тетради лежат в коробках, в каменных турах на вершинах', 'The notebooks are in tins, in the cairns on the tops'],
     ids: ['offGround', 'tenMetres', 'quarryWall', 'wetRock', 'downClimb', 'caught', 'safeHands', 'lentHand', 'threeTops', 'allTops', 'samePen'] },
-  { name: ['Вместе', 'Together'], ids: ['together', 'waves', 'sideBySide', 'shoulders', 'flip', 'snowball', 'spark', 'roped', 'four'] },
-  { name: ['Кошки и секреты', 'Cats and secrets'], ids: ['pet', 'cats', 'visitors', 'secret'] },
+  { name: ['Вместе', 'Together'], ids: ['together', 'waves', 'five', 'sideBySide', 'clink', 'catch', 'seek', 'reunion', 'fireside', 'shoulders', 'flip', 'dive', 'snowball', 'convoy', 'spark', 'roped', 'four'] },
+  { name: ['Кошки и секреты', 'Cats and secrets'], ids: ['pet', 'catTreat', 'catTail', 'cats', 'visitors', 'peek', 'hiders', 'allCats', 'secret'] },
 ]
 
 // How many it takes for those that count something.
-export const goals = { steps: 100, farSteps: 10000, berries: 3, snacks: 10, kitchen: 5, radio: 6, hills: 3, places: 25, threeTops: 3, allTops: 12, cats: 8, visitors: 9 }
+export const goals = { steps: 100, farSteps: 10000, berries: 3, snacks: 10, kitchen: 5, radio: 6, hills: 3, places: 25, threeTops: 3, allTops: 12, cats: 8, visitors: 9,
+  hiders: 9, allCats: 27, fishes: 4, mushrooms: 5, paint: 3, rares: 5, rings: 5, seasons: 4, tidy: 20 }

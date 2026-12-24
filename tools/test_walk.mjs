@@ -194,6 +194,7 @@ import { thunderstorm } from '../src/thunderstorm.js'
 import { forks } from '../src/lightning.js'
 import { snowPlay, printLife, sparkLife, markLife, maxMarks } from '../src/snowPlay.js'
 import { cats, visitors, albumCats, neighbourhoodCats } from '../src/cats.js'
+import { hiders } from '../src/hiders.js'
 import { catPaths } from '../src/catPaths.js'
 import { catModel, strideLength } from '../src/catModel.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from '../src/pocket.js'
@@ -649,7 +650,7 @@ test('reduced motion illuminates the entire ridge together and leaving the walk 
 test('visitor locations and pet prompts follow all season, weather and time combinations', () => {
   const pets = neighbourhoodCats(new THREE.Scene(), H)
   const regulars = cats.map(c => c.name)
-  assert.equal(new Set(albumCats.map(c => c.name)).size, 18)
+  assert.equal(new Set(albumCats.map(c => c.name)).size, 27)
   for (const season of [0, 1, 2, 3]) for (const weather of skies) for (const timeOfDay of periods) {
     const s = { mode: 'walk', x: 0, z: 0, season, weather, timeOfDay }
     const expected = [...regulars]
@@ -761,7 +762,7 @@ test('the cats are reachable from the street and petting never moves the walker'
     const draw = aspect => neighbourhood.draw(s, 1.1, new THREE.Vector3(s.x, H(s.x, s.z) + 1.77, s.z),
       new THREE.Vector3(), 68, false, aspect)
     assert.ok(draw(0.46) > draw(1.6))
-    const neighbours = cats.filter(cat => Math.hypot(cat.x - s.x, cat.z - s.z) < 42)
+    const neighbours = [...cats, ...hiders.filter(cat => cat.room === undefined)].filter(cat => Math.hypot(cat.x - s.x, cat.z - s.z) < 42)
     assert.equal(scene.children.filter(o => o.visible).length, neighbours.length)
     neighbourhood.step(s, 2)
     assert.ok(neighbourhood.status(s, H).canPet)
@@ -2417,6 +2418,7 @@ test('the foot crossing has two distinct spur beds and a continuous walk onto th
 })
 
 import { halfBed, trackNetwork, trackRuns } from '../src/railTrack.js'
+import { Numbers } from '../src/numbers.js'
 
 test('both steel heads and the stone shoulders meet the six ends of the marsh crossing', () => {
   const { beds } = approaches(town, H)
@@ -2456,9 +2458,9 @@ test('both steel heads and the stone shoulders meet the six ends of the marsh cr
 
 test('track fittings follow the viewer while walking height stays continuous across cells', () => {
   class Batch {
-    vertices = []
-    colours = []
-    index = []
+    vertices = new Numbers()
+    colours = new Numbers()
+    index = new Numbers(Uint32Array)
     face(pts) {
       const i = this.vertices.length / 3
       this.vertices.push(...pts.flat())
@@ -9064,6 +9066,13 @@ test('every roadside pole has a lens, halo and light on the road, including slop
   assert.equal(climate.streetMap.value, field.map)
   const terrain = new THREE.BufferGeometry().setFromPoints(lights.map(({ bulb }) => bulb))
   terrainLight(terrain, field)
+  // A bank is drawn from the points of its tile, so one list of light does for both. Points of its own get a list of their own.
+  const bank = new THREE.BufferGeometry().setAttribute('position', terrain.attributes.position), other = terrain.clone()
+  terrainLight(bank, field)
+  terrainLight(other, field)
+  assert.equal(bank.attributes.streetLight, terrain.attributes.streetLight)
+  assert.notEqual(other.attributes.streetLight, terrain.attributes.streetLight)
+  assert.deepEqual(other.attributes.streetLight.array, terrain.attributes.streetLight.array)
   const m = new THREE.Matrix4()
   let concrete = 0
   lights.forEach(({ bulb }, i) => {

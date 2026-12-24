@@ -79,7 +79,7 @@ const tastes = {
   monpanse: ['Баночку потом под пуговицы', 'The tin is for buttons afterwards'],
   tort: ['Без него не обходился ни один праздник', 'No party was complete without one'],
   gematogen: ['Полезный! Так говорили в аптеке', 'Good for you! So the chemist always said'],
-  semechki: ['Не остановиться', 'Impossible to stop'],
+  semechki: ['Себе и голубям', 'For you and the pigeons'],
   askorbinka: ['Кисленькая! Бабушка выдавала по одной', 'Nice and tart! Grandma gave them out one at a time'],
   shipovnik: ['Густой и сладкий, почти варенье', 'Thick and sweet, almost like jam'],
   lemon: ['Ой, кисло!', 'Oh, that’s sour!'],

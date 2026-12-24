@@ -22,6 +22,15 @@ const coats = {
   seal: [0xe9d9c3, 0x49383b, 0x75bcff],
   honey: [0xffcd66, 0xd76e28, 0xa2c949],
   magpie: [0xfff6e6, 0x262433, 0x93cdff],
+  cream: [0xf8e3c2, 0xdcae78, 0x7fb573],
+  apricot: [0xf8c794, 0xe08a50, 0x8fb0a0],
+  ash: [0xcbc6c0, 0x8b837f, 0xd3c04e],
+  soot: [0x4d4c54, 0x2d2c33, 0xf2a53a],
+  patches: [0xf7f0e4, 0x8793a3, 0xa9bd58],
+  brick: [0xb5583c, 0x702f22, 0xe3b84e],
+  chocolate: [0x70492f, 0x40281c, 0xa6c65c],
+  lynx: [0xcfb389, 0x5b4531, 0xb9c65a],
+  ember: [0x3a3034, 0xc4532a, 0xffab36],
 }
 
 function group(parent, x = 0, y = 0, z = 0) {
@@ -304,7 +313,7 @@ function ringedTail(root, material, fur, dark, tipColor) {
 
 export function catModel(root, coat, material) {
   const [fur, dark, iris] = coats[coat]
-  const tabby = !['tuxedo', 'calico', 'magpie', 'seal', 'snow'].includes(coat)
+  const tabby = !['tuxedo', 'calico', 'magpie', 'seal', 'snow', 'patches', 'lynx'].includes(coat)
   const mottled = (x, y, z) => Math.sin(43 * x + 26 * z) + Math.cos(58 * y - 31 * x) > 0.62
   const shade = (x, y, z) => {
     if (coat === 'tortie') return mottled(x, y, z) ? dark : fur
@@ -313,6 +322,11 @@ export function catModel(root, coat, material) {
       if (x + 0.053 * Math.sin(y * 50 + z * 14) > 0.063) return 0xe48334
       if (x + 0.069 * Math.cos(z * 28 + y * 19) < -0.062) return dark
     }
+    if (coat === 'patches') {
+      if (x + 0.05 * Math.sin(y * 41 + z * 19) > 0.058) return dark
+      if (x + 0.061 * Math.cos(z * 31 + y * 22) < -0.07) return 0xf0b483
+    }
+    if (coat === 'lynx' && Math.sin(71 * x + 19 * z) * Math.cos(63 * y - 47 * z) > .52) return dark
     if (tabby && Math.cos(y * 97 + z * 26 - 240 * x * x) > 0.55) return dark
     return fur
   }

@@ -33,44 +33,62 @@ import { openOutlines } from './outskirts.js'
 import { later } from './almazPlan.js'
 import { clamp } from './landscape.js'
 import { tr } from './language.js'
+import { inSlices } from './frameBudget.js'
 import { roadIndex } from './mapLayout.js'
 import { houseNumber, mapText } from './mapText.js'
-function hillshade(H) {
-  const sheet = document.createElement('canvas')
-  sheet.width = sheet.height = 1400
-  const ctx = sheet.getContext('2d')
-  const pixels = ctx.createImageData(1400, 1400)
-  // Neighbouring pixels share their samples. Read each height once, since the
-  // walking surface is slow enough to freeze the first map opening.
-  const heights = (row) => Float64Array.from({ length: 1402 }, (_, i) => H(i * 4 - 2802, row * 4 - 2798))
+// Directional relief, lit from the northwest, with a pixel for every `step` metres. The map shares
+// the walking grid. Reading a height from that takes a while, and two million of them seconds, so
+// there are pauses in between. Neighbouring pixels share their samples.
+export function* hillshade(H, step) {
+  const size = 5600 / step, data = new Uint8ClampedArray(4 * size * size)
+  function* heights(row) {
+    const line = new Float64Array(size + 2)
+    for (let i = 0; i < line.length; i++) {
+      line[i] = H((i - .5) * step - 2800, (row + .5) * step - 2800)
+      if (i % 200 === 199) yield
+    }
+    return line
+  }
   let north,
-    here = heights(-1),
-    south = heights(0)
-  // Directional relief, lit from the northwest. The map shares the walking grid.
-  for (let row = 0; row < 1400; row++) {
+    here = yield* heights(-1),
+    south = yield* heights(0)
+  for (let row = 0; row < size; row++) {
     north = here
     here = south
-    south = heights(row + 1)
-    for (let col = 0; col < 1400; col++) {
-      const dx = (here[col + 2] - here[col]) / 8,
-        dz = (south[col + 1] - north[col + 1]) / 8
-      const i = (row * 1400 + col) * 4
+    south = yield* heights(row + 1)
+    for (let col = 0; col < size; col++) {
+      const dx = (here[col + 2] - here[col]) / (2 * step),
+        dz = (south[col + 1] - north[col + 1]) / (2 * step)
+      const i = (row * size + col) * 4
       const s = clamp((dx + dz) * 0.8, -0.52, 0.52)
-      pixels.data[i] = s > 0 ? 255 : 20
-      pixels.data[i + 1] = s > 0 ? 253 : 46
-      pixels.data[i + 2] = s > 0 ? 224 : 63
-      pixels.data[i + 3] = Math.abs(s) * 137
+      data[i] = s > 0 ? 255 : 20
+      data[i + 1] = s > 0 ? 253 : 46
+      data[i + 2] = s > 0 ? 224 : 63
+      data[i + 3] = Math.abs(s) * 137
     }
+    yield
   }
-  ctx.putImageData(pixels, 0, 0)
-  return sheet
+  return data
 }
-export function atlas(canvas, data, H) {
+// `redraw` is called when there is more to show than before.
+export function atlas(canvas, data, H, redraw = () => {}) {
   const { runs, streets } = roadIndex(data.roads)
   const numbers = data.buildings.filter(b => b[5] && !later.has(b[0])).map(b => houseNumber(b[1], b[5])).filter(Boolean)
   const lakes = data.lakes.map(joinMarsh)
   const shore = beachPlan(data.beach)
-  let relief, open
+  let relief, shading, goOn, open
+  // The map opens at once. A rough relief follows after some frames, and then the fine one.
+  // Work on it rests while the map is closed.
+  const shown = () => canvas.hidden && new Promise(resolve => { goOn = resolve })
+  async function shade() {
+    for (const step of [32, 4]) {
+      const sheet = document.createElement('canvas'), pixels = await inSlices(hillshade(H, step), shown)
+      sheet.width = sheet.height = 5600 / step
+      sheet.getContext('2d').putImageData(new ImageData(pixels, sheet.width), 0, 0)
+      relief = sheet
+      redraw()
+    }
+  }
   const c = canvas.getContext('2d')
   const view = {}
   let overview
@@ -175,8 +193,9 @@ export function atlas(canvas, data, H) {
     fill(sedgeHollow, '#b5c994')
     fill(openSand, '#ddca9e')
     fill(thicket, '#c4d7a9')
-    relief ??= hillshade(H)
-    c.drawImage(relief, -2800, -2800, 5600, 5600)
+    shading ??= shade()
+    goOn?.()
+    if (relief) c.drawImage(relief, -2800, -2800, 5600, 5600)
     for (const [, p, holes] of lakes) {
       fill(p, '#8dc9dd')
       stroke(p, '#60a6c1', 0.94 / s)

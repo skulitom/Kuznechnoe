@@ -77,6 +77,10 @@ export class LastingLink extends Emitter {
     if (this.#waiting.length + this.#sent.length > most) return this.close()
     this.road?.wake(this)
   }
+  // A step that may get lost, past everything else. Says whether this road can do that.
+  hurry(text) {
+    return !this.closed && !!this.road?.hurry?.(text)
+  }
   // What should travel next, or nothing.
   take(limit = 6000) {
     const now = Date.now(), m = []
@@ -105,6 +109,12 @@ export class LastingLink extends Emitter {
   }
   // Every road keeps the order, so a gap means that something was lost.
   #gap(now) { return this.#early.size && (now - (this.missed ?? 0)) * this.speed > 500 }
+  // What a guest has to say before anybody has answered. It goes along with every greeting.
+  ahead() {
+    this.#again = 0
+    const { s, m } = this.take() ?? {}
+    return { s, m }
+  }
   get more() { return this.#waiting.length > 0 || this.#again < this.#sent.length }
   hear({ a, s, m, again }) {
     if (this.closed) return

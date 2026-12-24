@@ -32,7 +32,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, tea, home = () => ({}), doing = () => null, onWords, letGo, lockMouse }) {
+export function together({ world, s, player, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, tea, home = () => ({}), doing = () => null, onWords, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -138,6 +138,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       const avatar = trailWalker(reduced)
       avatar.root.userData.slot = slot
       const tag = friendTag(slot, avatar, reduced)
+      // Dressed first, because the graphics card gets ready for what it is shown.
+      avatar.view.dress(slot)
       world.addVisitor(avatar.root)
       const badge = document.createElement('div')
       badge.title = playerName(slot)
@@ -257,6 +259,9 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     // PeerJS probes WebRTC on import. Keep that work out of solo walks.
     loadPeer: async () => {
       const [{ Peer }, { walkPeer }] = await networking()
+      // The figure of the first friend takes a moment that would stop the walk when they arrive.
+      // So make it while the servers answer.
+      requestAnimationFrame(() => setTimeout(() => visitor(host ? +!party.slot : party.lead)))
       return (id, pass, lead) => walkPeer(Peer, id, pass, { page, ...lead })
     },
     onWays(now) {
@@ -352,6 +357,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     },
     onBur,
     onBlow,
+    onFeed,
     onStick({ bur, seed }, slot) {
       const p = others.find(o => o.slot === slot)
       if (!p || s.mode !== 'walk' || Math.hypot(p.x - s.x, p.z - s.z) > 18) return
@@ -916,6 +922,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     throwCracker: party.throwCracker,
     throwBur: party.throwBur,
     blowSeeds: party.blowSeeds,
+    strewSeeds: party.strewSeeds,
     fluff: (slot, hit) => visitors.get(slot)?.avatar.fluff(hit),
     // Confetti on their hat and shoulders.
     dust: (slot, color, from) => visitors.get(slot)?.avatar.dust(color, from),

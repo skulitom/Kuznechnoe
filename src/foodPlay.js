@@ -2,6 +2,7 @@ import { eyeHeight } from './walk.js'
 import { again, count, edible, food, keeps, left, mealPose, mealTime, openTime, plated, remainder, roomFor, sealed, staysInHand, swallow } from './foodPlan.js'
 import { aimedWare, restock, takeWare } from './wares.js'
 import { treats } from './cookPlan.js'
+import { strewTime } from './feedPlan.js'
 
 const fizzy = new Set(['buratino', 'kremsoda', 'sayany', 'dushes', 'baikal', 'tarhun', 'chernoburatino', 'borjomi', 'ess4', 'ess17', 'narzan', 'nikola', 'ochakovo'])
 const crisp = new Set(['sushki', 'rakovye', 'monpanse', 'kozinaki', 'kurabye', 'ovsyanoe', 'artek', 'solomka', 'tort', 'petushok', 'ledenets', 'korochki', 'vafli', 'kirieshki', 'kartofel', 'palochki', 'semechki', 'semerenko', 'aport', 'cucumber', 'carrot', 'onion', 'ogurtsy', 'rafinad', 'askorbinka', 'fistashki', 'arahis', 'doshirak', 'kurochka', 'rollton', 'bigbon', 'kapusta'])
@@ -54,7 +55,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     s.foodLeft = s.food ? left(s.food, bag.portions(s.food)) : 0
   }
   function use() {
-    if (!s.food || !edible(s.food) || eating() || busy() || !(s.foodLeft > keeps(s.food)) || s.fling < Infinity) return
+    if (!s.food || !edible(s.food) || eating() || busy() || !(s.foodLeft > keeps(s.food)) || s.fling < Infinity || s.strewing < strewTime) return
     s.mealRound = 0
     s.mealAge = sealed(s.food, s.foodLeft) ? -openTime : 0
     return true
@@ -77,6 +78,14 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     s.foodLeft--
     if (!s.foodLeft) hold(finished(id))
     return id
+  }
+  // The same for something thrown. What comes into the hand after the last portion is returned,
+  // and taken up with `next`.
+  function spend(likes) {
+    const id = treat(likes)
+    if (!id || !bag.eatFood(id)) return
+    s.foodLeft--
+    return s.foodLeft ? undefined : finished(id)
   }
   function release() {
     s.mealMore = false
@@ -173,7 +182,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     return { pitch: food(s.food).way === 'drink' ? .022 * raise : -.009 * tug, roll: 0 }
   }
   return {
-    target, buy, stow, held, use, press, treat, share, release, step, eating, kick,
+    target, buy, stow, held, use, press, treat, share, spend, next: id => hold(id), release, step, eating, kick,
     status: () => {
       const at = target()?.ware
       return {

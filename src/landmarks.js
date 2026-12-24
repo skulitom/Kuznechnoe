@@ -1,3 +1,4 @@
+import { openBin } from './openBin.js'
 import * as T from 'three'
 import { photoPlane, panels } from './projection.js'
 import { ticketOffice, platformWall } from './ticketOffice.js'
@@ -286,9 +287,7 @@ export function stationBuilding({ roof: walkable, frame, scene, H, assets, rod, 
         )
     }
     // A dark green metal bin tucked against the return, beside the steps.
-    box(-4.99 * side, 0.381, 5.79 * side, 0.31, 0.53, 0.324, 0x314531)
-    box(-4.99 * side, 0.654, 5.79 * side, 0.356, 0.058, 0.371, 0x536048)
-    box(-4.99 * side, 0.684, 5.79 * side, 0.276, 0.01, 0.286, 0x151f18)
+    openBin(box, -4.99 * side, 5.79 * side, 0.34, 0.354, 0.116, 0.684, 0x314531, { rim: 0x536048, edge: 0.058 })
     // Low weeds and shadow under the timber skirt.
     box(2.23 * side, 0.199, 4.076 * side, 6.29, 0.136, 0.084, 0x3d362a)
     for (let i = 0; i < 138; i++) {

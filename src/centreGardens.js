@@ -1,3 +1,4 @@
+import { openBin } from './openBin.js'
 import { Color } from 'three'
 import { paving } from './paving.js'
 import { hut } from './pondGardens.js'
@@ -35,8 +36,7 @@ function platform(ctx, { stop, pad, pole, bin, apron }) {
     box(0.21 * s, 0.28, 0, 0.04, 0.61, 0.052, 0x343f38)
     box(0, 0.72, s * 0.204, 0.41, 0.052, 0.025, 0x42725a)
   }
-  box(0, 0.41, 0, 0.386, 0.6, 0.397, 0x325441)
-  box(0, 0.722, 0, 0.36, 0.03, 0.39, 0x20231e)
+  openBin(box, 0, 0, 0.386, 0.397, 0.11, 0.735, 0x325441)
 }
 
 function roadsideCross({ H, frame, rod, solid, tops, plants }) {

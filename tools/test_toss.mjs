@@ -596,7 +596,7 @@ test('a good throw goes into the bin, and a bad one bounces off', () => {
 })
 
 test('E puts everything empty in the bin and friends hear it land', () => {
-  const list = [{ i: 2, x: 0, y: .6, z: -1.1, r: .34 }]
+  const list = [{ i: 2, x: 0, y: .6, z: -1.1, r: .34, deep: .25, wide: .1 }]
   const { s, bag, hold, run, lying, heard, toss } = thrower({ pitch: .6 }, open, () => .37, list)
   assert.equal(toss.bin(), undefined, 'nothing to throw away')
   for (const id of ['pepsi', 'baikal', 'alenka']) bag.buyFood(remainder(id))

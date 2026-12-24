@@ -170,6 +170,8 @@ export const seats = [
   [16.36, 27.56],
   [16.45, 24.98],
 ]
+// The litter bin outside the last pair of doors of the hall.
+export const hallBin = [11.54, 0.25]
 export const pots = [
   [8.46, 40.45],
   [4.71, 30.51],

@@ -29,6 +29,17 @@ export const natures = Object.fromEntries([
   ['Luchik', .85, .7, .3, 1.06],
   ['Metel', .4, .4, .1, 1.1],
   ['Nyusha', .7, .5, .9, 1.05],
+  // The hidden ones. Zaychik rides for free and keeps his voice down.
+  ['Zaychik', .6, .55, .4, 1.18],
+  ['Pugovka', .65, .75, .35, 1.25],
+  ['Tishka', .3, .2, .8, 1.01],
+  ['Volt', .4, .35, .65, .89],
+  ['Vintik', .75, .85, .2, 1.12],
+  ['Kirpich', .35, .6, .7, .82],
+  // Ozornik knows exactly how long the chain is.
+  ['Ozornik', .9, .95, .45, .94],
+  ['Ryska', .15, .3, .6, .98],
+  ['Ugolyok', .55, .65, .5, 1.03],
 ].map(([name, bold, chatty, lazy, pitch]) => [name, { bold, chatty, lazy, pitch }]))
 
 // What a cat does while it stays in one place. The numbers go to friends.

@@ -42,6 +42,8 @@ export const yardTree = [
   [-6.07, 9.436, 6.83],
 ]
 export const binSpots = [18.23, 19.78, 21.33, 22.88]
+// These have no lid. Parts of old radios lie on the lids of the other two.
+export const openBins = [1, 3]
 // One continuous run from Gagarina 1 to the recessed wall of No. 4.
 // The far end is buried. Only the lower side of the bank exposes the
 // concrete, and the timber crossing sits in a shallow rebate in the cap.

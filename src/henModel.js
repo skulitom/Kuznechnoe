@@ -1,4 +1,4 @@
-import { blend, both, grain, ring, sculpture, skeleton, spineBones } from './animalModel.js'
+import { blend, both, grain, ring, sculpture, shaped, skeleton, spineBones } from './animalModel.js'
 import { put, smooth, stepping } from './animalPose.js'
 
 // Hens, their rooster and their chicks. Drawn like the wild animals, with the bones of the ears
@@ -29,7 +29,8 @@ export const henCoats = {
   chick: { body: 0xf3cf55, edge: 0xf8df86, neck: 0xf5d566, tail: 0xe9bf45, tip: 0xe6bb49, chick: true },
 }
 
-export function henGeometry(coat = 'brown') {
+export const henGeometry = coat => shaped(henShape(coat))
+export function henShape(coat = 'brown') {
   const rest = henRest, s = sculpture(rest, .1), c = henCoats[coat], { rooster, chick, bars } = c, flesh = 0xc02a22, horn = chick ? 0xd9a066 : 0xc9a254, shank = chick ? 0xd8974a : 0xc99a3a
   const barred = (z, y) => bars && sin(150 * z + 70 * y) > .1
   const fur = (t, up, side, p) => t > 6.4 ? c.neck : c.breast && up < .05 && t > 2.4 ? c.breast : barred(p[2], p[1]) ? c.edge : blend(c.body, c.edge, .55 * grain(floor(p[0] * 90), floor(p[1] * 90), floor(p[2] * 70)))

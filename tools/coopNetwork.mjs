@@ -126,6 +126,9 @@ export function internet() {
     offline: new Set(), banned: new Set(), strict: new Set(), peerjs: true, calls: 0,
     // A direct link holds back what it cannot deliver, or loses it.
     lossy: false,
+    // Computers with an older page, which knows no channel for steps. `lost` picks the steps that
+    // never arrive, and a direct link that is `stuck` waits for a packet to be sent again.
+    older: new Set(), lost: () => false, stuck: false,
     online: name => !net.offline.has(name),
     // How often a computer connected to a server beyond the first time for each.
     renewed: name => dialled.get(name) - 2,
@@ -169,6 +172,24 @@ export function internet() {
       super()
       Object.assign(this, { owner, peer, metadata, key, dataChannel: { bufferedAmount: 0 }, queue: [] })
       wires.add(this)
+      if (!net.older.has(owner)) this.peerConnection = { createDataChannel: (_, how) => this.steps = this.channel(how) }
+    }
+    // Both ends open it with the same number. What is lost is not sent again.
+    channel({ negotiated, id, ordered, maxRetransmits }) {
+      assert.deepEqual([negotiated, ordered, maxRetransmits], [true, false, 0])
+      const wire = this
+      return {
+        id, bufferedAmount: 0,
+        get readyState() { return wire.open ? 'open' : wire.gone ? 'closed' : 'connecting' },
+        send(data) {
+          assert.equal(this.readyState, 'open')
+          if (net.lost(data, wire.owner)) return
+          setTimeout(() => {
+            const { steps } = wire.other
+            if (steps?.id === id && steps.readyState === 'open' && net.allows(wire.owner, wire.other.owner)) steps.onmessage?.({ data })
+          }, 1)
+        },
+      }
     }
     send(data) {
       assert.equal(typeof data, 'string')
@@ -177,7 +198,7 @@ export function internet() {
     }
     // Everything arrives in order, also after a pause.
     flow() {
-      while (this.open && this.queue.length && (net.lossy || net.allows(this.owner, this.other.owner))) {
+      while (this.open && this.queue.length && !net.stuck && (net.lossy || net.allows(this.owner, this.other.owner))) {
         const data = this.queue.shift()
         if (net.allows(this.owner, this.other.owner)) this.other.emit('data', data)
       }
@@ -235,6 +256,7 @@ export function internet() {
             if (wire.gone || wire.other.gone || !net.allows(wire.owner, wire.other.owner)) return
             for (const end of [wire, wire.other]) end.open = true
             for (const end of [wire, wire.other]) end.emit('open')
+            for (const { steps } of [wire, wire.other]) steps?.onopen?.()
           }, 2)
         }
       }

@@ -1,5 +1,6 @@
 import { Box3, Frustum, Matrix4, Object3D, Vector3 } from 'three'
-import { ballInView, batchBox, boxOf, inView, take } from './spatialBatches.js'
+import { ballInView, batchBox, boxInSight, boxOf, take } from './spatialBatches.js'
+import { isOnCard } from './quietShapes.js'
 
 const { updateMatrixWorld: walk } = Object3D.prototype
 
@@ -120,6 +121,10 @@ function measure(object, veiled) {
 // Then Three asks every object, hidden or not, whether it is in view, one after the other all
 // over the memory. Note down in passing which ones are shown and where the resting ones lie.
 // With what this returns, a drawing is given only those that can be in view.
+//
+// Of those that are left Three would ask once more whether they are in view, and whether any of
+// their numbers have changed. For a thing at rest that the graphics card has already, both are
+// known. It goes straight into the list of what is drawn.
 export function skipStill(scene) {
   const asleep = new WeakSet()
   // Side by side with the children: who stood there, for how many frames without a move,
@@ -127,7 +132,8 @@ export function skipStill(scene) {
   // Going through these is quick. It is each look at a child itself that takes time.
   const known = [], rest = [], fixed = [], flagged = new WeakSet()
   // Where to look up what it takes up: its box if above zero, its sphere below if under zero,
-  // nothing at zero. A sphere that has changed is not relied on again.
+  // nothing at zero. A sphere that has changed is not relied on again. One with a box has its
+  // middle there.
   const place = [], balls = [], loose = []
   // The hidden parts of a resting group. As soon as one is shown, the group is asked again.
   // Nothing is noted for a thing that had no children when it came to rest.
@@ -161,21 +167,22 @@ export function skipStill(scene) {
     if (behind[i] === revision || behind[i] === -revision) return behind[i] < 0
     if (place[i] > 0) hull.copy(boxOf(place[i]))
     else hull.min.fromArray(spans, 6 * i), hull.max.fromArray(spans, 6 * i + 3)
-    const hidden = land.hidden(hull)
+    const hidden = land.hidden(hull, child)
     behind[i] = hidden ? -revision : revision
     return hidden
   }
   function find(child, i) {
     if (!child.isMesh || !child.frustumCulled) return 0
     const e = child.matrixWorld.elements
-    if (child.boxAt) {
-      if (place[i] !== child.boxAt) behind[i] = 0
-      return unmoved(e) ? child.boxAt : 0
-    }
-    if (loose[i] || Object.hasOwn(child, 'intersectsFrustum')) return 0
     const sphere = child.boundingSphere === undefined ? child.geometry.boundingSphere : child.boundingSphere
     if (!sphere) return 0
     const { x, y, z } = sphere.center
+    if (child.boxAt) {
+      if (place[i] !== child.boxAt) behind[i] = 0
+      balls[4 * i] = x; balls[4 * i + 1] = y; balls[4 * i + 2] = z
+      return unmoved(e) ? child.boxAt : 0
+    }
+    if (loose[i] || Object.hasOwn(child, 'intersectsFrustum')) return 0
     const own = cornersOf(child)
     span(i, own ? corners.copy(own).applyMatrix4(child.matrixWorld)
       : corners.set(middle.copy(sphere.center).applyMatrix4(child.matrixWorld), middle).expandByScalar(sphere.radius * stretch(e)))
@@ -276,22 +283,48 @@ export function skipStill(scene) {
     all = null
   }
   // `land` knows what lies behind a hill or a house.
-  return ({ shadowMap }, land) => {
-    const { onBeforeRender: before, onAfterRender: after } = scene
-    const frustum = new Frustum(), view = new Matrix4(), near = []
+  return ({ shadowMap, renderLists }, land) => {
+    const { onBeforeRender: before, onAfterRender: after } = scene, { get } = renderLists
+    const frustum = new Frustum(), view = new Matrix4(), near = [], straight = [], taught = new WeakSet()
+    let eye
+    // Three fills its list from the children of the scene. Then it is the turn of those at rest.
+    function add(list) {
+      const { elements: e } = view
+      for (const i of straight) {
+        const child = listed[i], { geometry, material } = child, at = 4 * i
+        // As far away as Three would find the middle of it.
+        if (material.visible) list.push(child, geometry, material, 0, e[2] * balls[at] + e[6] * balls[at + 1] + e[10] * balls[at + 2] + e[14], null, eye)
+      }
+      straight.length = 0
+    }
+    renderLists.get = (...rest) => {
+      const list = get(...rest), { finish } = list
+      if (!taught.has(list)) list.finish = () => {
+        add(list)
+        finish()
+      }
+      taught.add(list)
+      return list
+    }
+    const ready = child => !child.isSkinnedMesh && !child.children.length && !Array.isArray(child.material) && isOnCard(child)
     scene.onBeforeRender = function (renderer, ...rest) {
       before.call(this, renderer, ...rest)
-      const camera = rest[1], { children } = this
+      const camera = eye = rest[1], { children } = this
+      straight.length = 0
       // The sun sees the whole town. And something else may be drawn on its own for once.
       if (children !== listed || !this.matrixWorldAutoUpdate || (shadowMap.enabled && (shadowMap.autoUpdate || shadowMap.needsUpdate))) return
       view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       take(frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth))
-      const revision = land?.revision ?? 0
+      // After a loss of the graphics card Three makes new lists.
+      const revision = land?.revision ?? 0, known = renderer.renderLists === renderLists
       let count = 0
       for (let n = 0; n < amount; n++) {
         const i = shown[n], at = place[i]
-        if (!(at > 0 ? inView(at) : at === 0 || ballInView(balls, 4 * i)) || !children[i].visible) continue
-        if (at === 0 || !revision || !covered(land, revision, children[i], i)) near[count++] = children[i]
+        if (!(at > 0 ? boxInSight(at) : at === 0 || ballInView(balls, 4 * i)) || !children[i].visible) continue
+        const child = children[i]
+        if (at !== 0 && revision && covered(land, revision, child, i)) continue
+        if (at === 0 || !known || !ready(child)) near[count++] = child
+        else if (child.layers.test(camera.layers)) straight.push(i)
       }
       near.length = count
       all = children

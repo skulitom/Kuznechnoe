@@ -366,19 +366,8 @@ export function plantAtlas() {
       }
     }
   })
-  // Reindeer lichen seen from above: grey-green tufts that fork again and again.
-  paint(tile.lichen, () => {
-    for (let i = 0; i < 64; i++) {
-      const a = 2.4 * i, r = 96 * Math.sqrt(i / 64), x = 128 + r * cos(a), y = 128 + r * sin(a)
-      oval(g, '#59604c', x, y, 17, 15)
-      for (let k = 0; k < 13; k++) {
-        const b = 6.28 * rand(), l = 9 + 10 * rand(), u = x + l * cos(b), v = y + l * sin(b)
-        const c = ['#b9bda3', '#d3d6c0', '#9ca38a', '#e3e5d3'][Math.floor(4 * rand())]
-        stroke(g, c, 3, x, y, u, v)
-        for (const s of [-0.7, 0.7]) stroke(g, c, 2, u, v, u + 7 * cos(b + s), v + 7 * sin(b + s))
-      }
-    }
-  })
+  // The lots that reindeer lichen used to draw here do the same.
+  for (let i = 0; i < 2496; i++) rand()
   // Wood horsetail: a jointed stem with rings of fine branches that hang at the ends.
   paint(tile.horsetail, () => {
     stroke(g, '#8fa45a', 5, 128, 254, 128, 20)
@@ -612,6 +601,18 @@ export function plantAtlas() {
         const t = .68 + .32 * k / 17, [u, v] = at(t), l = 24 * (1.08 - t) / .4 + 3, a = (k % 2 ? 1 : -1) * (.75 + .3 * rand())
         stroke(g, '#b39b7c', 1, u, v, u + sin(a) * l, v - cos(a) * l)
         oval(g, ['#a08d77', '#8b7763', '#b3a48d'][k % 3], u + sin(a) * l, v - cos(a) * l, 1.7, 3.9, a)
+      }
+    }
+  })
+  // A cushion of reindeer lichen from above, like dry foam: ivory tips over grey hollows, all round to a ragged edge.
+  paint(tile.lichen, () => {
+    for (let i = 0; i < 420; i++) {
+      const a = 2.4 * i, r = 112 * Math.sqrt(1 - i / 420) * (.93 + .1 * rand()), x = 128 + r * cos(a), y = 128 + r * sin(a), w = 9 + 5 * rand()
+      oval(g, ['#8f8d73', '#9b997f', '#85836b'][i % 3], x, y, w, w * .9)
+      // Each tuft ends in a few curled tips.
+      for (let k = 0; k < 5; k++) {
+        const b = 1.257 * k + 6 * rand(), u = x + .62 * w * cos(b), v = y + .62 * w * sin(b)
+        oval(g, ['#c9c5a8', '#dad6bd', '#b9b69a', '#e6e2cf', '#ccccb6'][Math.floor(5 * rand())], u, v, 2.6 + 2 * rand(), 2 + 1.3 * rand(), b)
       }
     }
   })

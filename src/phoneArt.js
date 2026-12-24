@@ -164,14 +164,25 @@ export function catPortrait(coat) {
     seal: ['#e9d9c3', '#49383b'],
     honey: ['#ffcd66', '#d76e28'],
     magpie: ['#fff6e6', '#262433'],
+    cream: ['#f8e3c2', '#dcae78'],
+    apricot: ['#f8c794', '#e08a50'],
+    ash: ['#cbc6c0', '#8b837f'],
+    soot: ['#56555f', '#2d2c33'],
+    patches: ['#f7f0e4', '#8793a3'],
+    brick: ['#b5583c', '#702f22'],
+    chocolate: ['#70492f', '#40281c'],
+    lynx: ['#cfb389', '#5b4531'],
+    ember: ['#443a3f', '#c4532a'],
     unknown: ['#546c7b', '#506371'],
   }[coat]
-  const eyes = ['tuxedo', 'black', 'midnight', 'tortie'].includes(coat) ? '#ffe78f'
+  const eyes = ['tuxedo', 'black', 'midnight', 'tortie', 'soot', 'chocolate', 'ember'].includes(coat) ? '#ffe78f'
     : coat === 'seal' || coat === 'snow' ? '#549be4' : '#251d24'
   const mask = {
     calico: '<path fill="#f4a542" d="M9 26Q14 10 33 11q-1 11-24 15Z"/><path fill="#454453" d="M54 19Q31 4 39 23t15-4"/>',
     tortie: '<path fill="#e58840" d="M7 32Q7 15 22 12L33 11Q22 24 25 22T11 36ZM42 15q12 1 9 9t-9-9"/>',
     magpie: '<path fill="#262433" d="M12 17Q32 4 54 19Q64 37 47 39T36 22L26 20Z"/>',
+    patches: '<path fill="#f0b483" d="M9 26Q14 10 33 11q-1 11-24 15Z"/><path fill="#8793a3" d="M54 19Q31 4 39 23t15-4"/>',
+    lynx: '<path d="M8 3 5-1 10 5M57 3l3-4-5 6" stroke="#5b4531" stroke-width="2.4" fill="none"/><g fill="#5b4531"><circle cx="24" cy="17" r="1.8"/><circle cx="32" cy="15" r="2"/><circle cx="40" cy="17" r="1.8"/><circle cx="28" cy="21" r="1.5"/><circle cx="36" cy="21" r="1.5"/><circle cx="12" cy="30" r="1.7"/><circle cx="52" cy="30" r="1.7"/></g>',
     seal: '<ellipse cx="32" cy="31" rx="19" ry="16" fill="#49383b"/>',
   }
   return `<svg width="52" height="46" viewBox="0 0 64 56" aria-hidden="true">

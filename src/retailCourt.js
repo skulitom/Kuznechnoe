@@ -1,3 +1,4 @@
+import { openBin } from './openBin.js'
 import * as T from 'three'
 import { dandelion } from './treePlacement.js'
 import { avenueTree } from './avenue.js'
@@ -272,9 +273,7 @@ export function retailCourt(ctx, sign) {
   }
   for (const bin of bins) {
     const b = frame(bin.x, H(bin.x, bin.z), bin.z, bin.a).box
-    b(0, 0.319, 0, 0.441, 0.612, 0.416, 0x558269)
-    b(0, 0.627, 0, 0.463, 0.035, 0.448, 0x416251)
-    b(0, 0.648, 0, 0.379, 0.02, 0.374, 0x302c22)
+    openBin(b, 0, 0, 0.441, 0.416, 0.013, 0.648, 0x558269, { rim: 0x416251 })
   }
   let seed = 130259
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
