@@ -260,8 +260,8 @@ test('friends see and hear that a climber has no strength left', () => {
   assert.equal(top.said.length, 1, 'said once')
   assert.ok(top.sounds.filter(kind => kind === 'pant').length > 2)
   // One boot shakes, and the other stands still. Nothing shakes where motion is reduced.
-  const shakes = (weak, reduced) => {
-    const pose = { ...low.pose(), weak, slot: 1 }, figure = trailWalker(reduced), feet = [[], []]
+  const shakes = (weak, reduced, grip = [0, -20, 143, -48, 30, 187, -48, -10, 42, -48, 20, 9, -48]) => {
+    const pose = { ...low.pose(), grip, weak, slot: 1 }, figure = trailWalker(reduced), feet = [[], []]
     for (let i = 0; i < 120; i++) {
       figure.update(pose, 1 / 60, 1, undefined, false, false, 0, null, Infinity, null, 0)
       figure.root.updateMatrixWorld(true)
@@ -272,6 +272,9 @@ test('friends see and hear that a climber has no strength left', () => {
   const [still, sewing] = shakes(true, false)
   assert.ok(sewing > .015 && sewing < .05, `${sewing}`)
   assert.ok(still < .004, `${still}`)
+  // On nearly straight legs there is less room for it.
+  const [firm, straight] = shakes(true, false, [0, -20, 143, -48, 30, 187, -48, -10, 7, -48, 20, 7, -48])
+  assert.ok(firm < .004 && straight > .008 && straight < .05, `${firm}, ${straight}`)
   assert.ok(shakes(undefined, false)[1] < .004)
   assert.ok(shakes(true, true)[1] < .004)
 })

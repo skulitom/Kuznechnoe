@@ -67,12 +67,17 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     }
     if (emptyHanded(friend) && !s.seat && !friend.lying) return { friend, act: 'five' }
   }
-  // One step up to them, so that the hands can meet.
+  // One step up to them, so that the hands can meet. Never through a wall or a fence.
   function approach({ x, z }) {
-    const dx = s.x - x, dz = s.z - z, far = hypot(dx, dz)
+    const dx = s.x - x, dz = s.z - z, far = hypot(dx, dz), y = level()
     if (far < 1.6 || s.seat || s.jump) return
-    const to = { x: x + 1.35 * dx / far, z: z + 1.35 * dz / far }
-    if (!player.wallAt(to.x, player.surface(to.x, to.z) + .5, to.z)) player.stepTo(to)
+    for (let d = far, to; d > 1.35;) {
+      d = max(1.35, d - .2)
+      to = { x: x + d * dx / far, z: z + d * dz / far }
+      const up = player.surface(to.x, to.z)
+      if (abs(up - y) > .5 || player.blockedAt(to.x, to.z, up + .5)) return
+      if (d === 1.35) player.stepTo(to)
+    }
   }
   function use(to = target()) {
     if (!to) return

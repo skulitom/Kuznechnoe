@@ -33,7 +33,7 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
     const x = i * wide, z = j * wide
     if (!measured(x + wide / 2, z + wide / 2)) return kept
     const made = { time, tops: [], walls: [], others: [] }
-    const { data: d, count } = collect(x, ground(x + wide / 2, z + wide / 2) - 2, z, x + wide, 1e4, z + wide, false,
+    const { data: d, count } = collect(x, ground(x + wide / 2, z + wide / 2) - 2, z, x + wide, 1e4, z + wide, false, false,
       mesh => made.others.push({ mesh, seen: mesh.visible, at: mesh.matrixWorld.elements.slice() }))
     for (let k = 0, o = 0; k < count; k++, o += faceFields) {
       const ny = d[o + 19], high = max(d[o + 1], d[o + 4], d[o + 7])

@@ -150,6 +150,26 @@ test('walking over a partner or jumping over an unavailable base never gives a l
   }
 })
 
+test('friends step round one another, and squeeze past where there is no room', () => {
+  const friend = { ...base, crouch: 0 }, wall = (x, X) => [`wall ${x}`, [[x, -4], [X, -4], [X, 4], [x, 4]]]
+  for (const [buildings, run] of [[[], false], [[], true], [[wall(-1, -.5), wall(.5, 1)], false]]) {
+    const { state, step } = partners(undefined, 0, buildings)
+    state.z = 2
+    let near = 9, wide = 0
+    for (let i = 0; i < 90; i++) {
+      step(1 / 60, friend, -1)
+      near = Math.min(near, Math.hypot(state.x, state.z))
+      wide = Math.max(wide, Math.abs(state.x))
+    }
+    assert.ok(state.z < -1.5, `still at ${state.z}`)
+    assert.ok(buildings.length ? wide < .09 : near > .48 && wide < .6, `${near} m from the friend, ${wide} m to the side`)
+  }
+  // On a plank they pass through each other rather than fall off.
+  const state = { x: 0, z: 2, yaw: 0, pitch: 0 }, w = walker({ lakes: [], buildings: [] }, state, true, x => Math.abs(x) < .2 ? 1 : 0)
+  for (let i = 0; i < 90; i++) w.step(1 / 60, 0, -1, false, undefined, false, { ...friend, y: 1 })
+  assert.ok(state.z < -1.5 && Math.abs(state.x) < .2, `${state.x}, ${state.z}`)
+})
+
 test('a rider drops smoothly on disconnect or partner movement, with no extra jump', () => {
   for (const lost of [undefined, { ...base, x: 2 }, { ...base, y: 1, jumping: true }]) {
     const { w, state, mount, step } = partners()

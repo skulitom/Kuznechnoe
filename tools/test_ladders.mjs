@@ -214,7 +214,13 @@ test('a lorry, a stall, an open wagon and the lights of the yard hold whoever ge
       while (far < 9 && p.start(x + sin(yaw) * far, z + cos(yaw) * far, 0).error) far += .2
       if (far >= 9) continue
       put(x + sin(yaw) * (far + .5), z + cos(yaw) * (far + .5), yaw)
-      go(.6, 0, -1)
+      // A jump as soon as it is in the way. Whoever waits is led along it and round its corner.
+      let fast = 0
+      go(.6, 0, -1, () => {
+        const { x, z } = p.velocity(), pace = hypot(x, z)
+        fast = max(fast, pace)
+        return pace < .85 * fast
+      })
       for (let i = 0; i < 4 && !up; i++) {
         p.jump()
         // With a rest whenever the arms are tired.
@@ -227,9 +233,10 @@ test('a lorry, a stall, an open wagon and the lights of the yard hold whoever ge
       }
     }
     assert.ok(up > high, `${name}: nobody gets up`)
+    go(.5, 0, 0)
     const from = feet()
     go(.3, 0, 0)
-    assert.ok(abs(feet() - from) < .05, `${name}: does not stand still`)
+    assert.ok(from - H(s.x, s.z) > high && abs(feet() - from) < .05, `${name}: does not stand still`)
     let down = false
     for (let k = 0; k < 8 && !down; k++) {
       s.yaw = k * PI / 4

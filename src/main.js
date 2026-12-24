@@ -2440,7 +2440,7 @@ function primaryAction(aim) {
     if (aim !== null && !heldItem(s)) point(aim)
     return
   }
-  if (action === 'throw') friends.throwSnowball()
+  if (action === 'throw') friends.throwSnowball(snow.aimed)
   dirty = true
 }
 
@@ -3207,7 +3207,8 @@ async function start() {
       // Whoever is tied in has the rope at the waist, and it hangs nowhere else.
       ropes: (...at) => s.tied ? belaying.knots(...at) : ropes?.knots(...at), ropeBy: (...at) => s.tied ? undefined : ropes?.by(...at),
       belay: { stop: (...at) => belaying.stop(...at), caught: () => belaying.caught(), draws: (...at) => belaying.draws(...at) }, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
-    blocked: (x, z) => !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
+    // Small things meet the car as it is drawn.
+    blocked: (x, z, drawn) => !drawn && !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
     if (muted !== undefined && !menuOpen())
@@ -3254,7 +3255,7 @@ async function start() {
     blocked: () => modal.open || !!world.cats.petting,
     // Anything thrown indoors has to land on the shelves and counters you see.
     needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker || p.food === popperId) || s.food === popperId ||
-      (s.snowball && indoors(s.x, s.z)),
+      s.finds === 'burs' || (s.snowball && indoors(s.x, s.z)),
   })
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
     sound: ambience.firework, send: shot => friends.launchRocket(shot) })
@@ -3271,7 +3272,7 @@ async function start() {
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
     sound: ambience.forage, send: shot => friends.blowSeeds(shot) })
   const room = id => fits(s, bag, id)
-  wild = foragePlay({ s, player, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), behind: world?.woods.between, clothes: staffClothes(),
+  wild = foragePlay({ s, player, rooms, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), behind: world?.woods.between, clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,
@@ -3343,7 +3344,7 @@ async function start() {
     crack: petards.hurl, prick: wild.toss,
     lob(speed) {
       if (snow.use(speed) !== 'throw') return false
-      friends.throwSnowball(speed)
+      friends.throwSnowball(snow.aimed)
       return true
     },
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads, newOpenings(data)) : [] })

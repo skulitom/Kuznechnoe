@@ -55,12 +55,12 @@ export function swingDoor(entry, coords, facing, name, active = () => true, near
   function advance(s, dt, reduced) {
     const old = s[swing] || 0
     if (!s[open] && !old) return false
-    if (!s[open]) {
-      const p = coords(s.x, s.z)
-      if (p && nearSwing(s) && inSwing(...p, s[out])) s[open] = true
-    }
+    const p = nearSwing(s) && coords(s.x, s.z), clear = p && !blocked(...p, s)
+    if (!s[open] && p && inSwing(...p, s[out])) s[open] = true
     const target = s[open] ? 1 : 0
     s[swing] = reduced ? target : old + Math.sign(target - old) * Math.min(dt * 2.1, Math.abs(target - old))
+    // It stops at whoever stands in its way, and goes on when they have left.
+    if (clear && blocked(...p, s)) s[swing] = old
     return old !== s[swing]
   }
   return { rotation, blocked, action, use, advance }

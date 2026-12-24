@@ -7629,8 +7629,9 @@ test('winter beach huts, fence and benches stay in step with the view from the p
     s.season = season
     p.step(1.1, 1, 0, false)
     assert.ok(s.x > x + 1.75)
+    // Back again they slide round it.
     p.step(1.5, -1, 0, false)
-    assert.ok(s.x > x + 0.7)
+    assert.ok(Math.hypot(s.x - x, s.z - z) > 1.1 && !p.start(s.x, s.z, 0).error)
   }
 })
 
@@ -7675,15 +7676,18 @@ test('the winter court opens between the posts and the net returns without trapp
   }
   assert.ok(player.start(...clump, 0).error)
   assert.ok(player.start(-808, -1511, 0).error)
+  // How far in front of the net, which runs askew across the map.
+  const [[ax, az], [bx, bz]] = [[-819.81, -1531.83], [-814.99, -1539.77]]
+  const past = () => ((state.x - ax) * (az - bz) + (state.z - az) * (bx - ax)) / Math.hypot(bx - ax, bz - az)
   state.season = 1
   assert.ok(player.start(x, z, 0).error)
   player.step(0.6, 1, 0, false)
-  assert.ok(state.x > x + 1)
+  assert.ok(past() > 1)
   player.step(1.1, -1, 0, false)
-  assert.ok(state.x > x)
+  assert.ok(past() > 0.4 && past() < 0.5)
   state.season = 3
   player.step(1.1, -1, 0, false)
-  assert.ok(state.x < x - 1)
+  assert.ok(past() < -1)
 })
 
 test('the Priozerskoye corner has a clear four-way crossing and reachable drives on both sides', () => {

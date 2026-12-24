@@ -10,7 +10,7 @@ export function climbable(rocks, drawn, barred) {
     faces(x0, y0, z0, x1, y1, z1, add) {
       for (const rock of rocks) rock.faces(x0, y0, z0, x1, y1, z1, add)
       if (!drawn || barred?.((x0 + x1) / 2, (z0 + z1) / 2)) return
-      const { data, count } = drawn.collect(x0, y0, z0, x1, y1, z1, false)
+      const { data, count } = drawn.collect(x0, y0, z0, x1, y1, z1, false, false)
       for (let i = 0, o = 0; i < count; i++, o += faceFields)
         add(data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4], data[o + 5], data[o + 6], data[o + 7], data[o + 8])
     },

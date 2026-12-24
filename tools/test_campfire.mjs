@@ -149,7 +149,7 @@ test('the old fire rings are in the forest, away from roads and houses, with log
 })
 
 // Somebody in a flat clearing with a full bag.
-const clearing = { surface: () => 0, wallAt: () => false, roofTop: () => -Infinity, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), waterAt: () => {}, snowGround: () => 0 }
+const clearing = { surface: () => 0, wallAt: () => false, blockedAt: () => false, roofTop: () => -Infinity, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), waterAt: () => {}, snowGround: () => 0 }
 function camper(party = {}, state = {}) {
   let saved = null
   const storage = () => ({ getItem: () => saved, setItem(_, text) { saved = text } }), bag = pocket(() => {}, storage, null), heard = [], lying = new Map()

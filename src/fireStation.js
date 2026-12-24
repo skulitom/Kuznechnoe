@@ -837,7 +837,7 @@ function siteFixtures({ frame, local, box, rod, cable, solid, H, at, random, sce
     const [m, n] = gate.latch
     rod(local(u, 1.97, w), local(m, 2, n), 0.022, 0x1f2124)
   }
-  net.finish(scene, wire, { transparent: true, depthWrite: false, forceSinglePass: true }).name = 'fire station fence'
+  net.finish(scene, wire, { transparent: true, depthWrite: false, forceSinglePass: true, userData: { net: true } }).name = 'fire station fence'
 
   // Grey pickets and a rail along the top of the wall over the street.
   const wall = about(...southWall)

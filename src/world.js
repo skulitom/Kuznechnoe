@@ -1270,7 +1270,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     H: floor,
     terrain: H,
     nature: {
-      brush, frozen: streams.frozen,
+      brush, soil, frozen: streams.frozen,
       round(x, z, visit) {
         const trunk = (a, b, tall) => visit(a, b, trunkRadius(tall))
         woods.each(x, z, .9, trunk)

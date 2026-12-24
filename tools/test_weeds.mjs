@@ -272,7 +272,7 @@ test('somebody else’s sting is heard once, close by', () => {
 
 test('a leaf can be laid on a friend’s hand', () => {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .1, jump: 0, crouch: 0, immersion: 0, season: 1, fov: 60, bob: 0, burs: 0, worn: [], finds: 'leaves', leaves: 2 }
-  const player = { surface: () => 5, climbing: false, seatAction: () => undefined, wallAt: () => false, stepTo() {} }
+  const player = { surface: () => 5, climbing: false, seatAction: () => undefined, wallAt: () => false, blockedAt: () => false, stepTo() {} }
   const other = { slot: 1, x: 0, y: 5, z: -1.4, crouch: 0, burs: 2, sore: 1 }, signed = []
   let spent = 0
   const pals = palPlay({ s, player, bag: pocket(() => {}, () => ({ getItem: () => null, setItem() {} })), friends: () => [other], tosses: () => ({ inHand: () => ({ k: 'leaves' }) }), sign: (...a) => signed.push(a), spend: () => spent++ })

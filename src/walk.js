@@ -61,7 +61,7 @@ import { lakeWood } from './lakeWoods.js'
 import { hillTrees, gardenLamp } from './lookout.js'
 import { trunks } from './forestPlan.js'
 import {
-  aboard, trainBlocked, trainSeat, depotObstacles, stationFloor, datum,
+  aboard, trainBlocked, trainSeat, depotObstacles, stationFloor, datum, deck,
   express, railPoint, railLocal, bearing,
 } from './stationPlan.js'
 import { cornerId, yardObstacles } from './stationYard.js'
@@ -109,7 +109,7 @@ function inside(points, x, z) {
   }
   return odd
 }
-function wallPoint(points, x, z, margin = 0.42) {
+function wallPoint(points, x, z, margin = body.wall) {
   let closest = null, limit = margin * margin
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
     const [ax, az] = points[i],
@@ -129,8 +129,29 @@ function nearWall(points, x, z, margin) {
   return !!wallPoint(points, x, z, margin)
 }
 
+// The last value on the way from `good` to `bad` that still passes.
+function halve(good, bad, passes, times) {
+  for (let i = 0; i < times; i++) {
+    const half = (good + bad) / 2
+    if (passes(half)) good = half
+    else bad = half
+  }
+  return good
+}
+
+// The room between the middle of a body and a wall or the bark of a tree. Something small in the
+// air needs next to none. Once the drawn faces are measured, those tell where the walls end that
+// have no height of their own, and until then nothing flies over such a wall.
+const body = { wall: 0.42, bark: 0.29 }, small = { wall: 0.03, bark: 0.09 }, seen = { ...small, faces: true }
+
 // The soles stay on the same surface as the view and collision height lower.
 const standingHeight = 1.87
+// From where to where a body reaches above its feet, or above its seat.
+export const bodySpan = p => p.lying ? [0, 0.4] : p.seatYaw != null ? [-0.43, 1.12] : [0, standingHeight - (p.crouch || 0)]
+export function inBody(p, x, y, z) {
+  const [low, high] = bodySpan(p)
+  return Math.hypot(x - p.x, z - p.z) < 0.28 && y > p.y + low && y < p.y + high
+}
 export function eyeHeight(state) {
   if (state.seat) return state.seat.eye ?? 0.81
   const drop = Math.max(state.crouch ?? 0, eyeSink * (state.immersion ?? 0))
@@ -162,7 +183,7 @@ const girth = 0.26, wallRise = 0.62, sheer = 2.4
 // ground under the walker gives way, see tread.js. `rock` has the faces that can be climbed: where
 // there are any, `near(x, z)`, the faces themselves in a box, how wet they are, and `tell(kind)`
 // for what happens to the hands and boots on them.
-export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, tread, rock, chance = Math.random } = {}) {
+export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, soil = floor, tread, rock, chance = Math.random } = {}) {
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
   // Plans can supply a bare wall footprint, a height above the local
@@ -315,15 +336,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.season !== 3) return -Infinity
     return waterAt(x, z)?.level ?? (hasStation && onRink(x, z) ? iceLevel : frozen(x, z))
   }
-  function supportSurface(x, z) {
-    return Math.max(baseSurface(x, z), waterAt(x, z)?.level ?? iceAt(x, z))
+  function supportSurface(x, z, bare) {
+    return Math.max(baseSurface(x, z, bare), waterAt(x, z)?.level ?? iceAt(x, z))
   }
   function surface(x, z) {
     if (s.seat && x === s.x && z === s.z) return s.seat.y
     const base = supportSurface(x, z)
     return x === s.x && z === s.z ? Math.max(base, roofY) : base
   }
-  function baseSurface(x, z) {
+  // `bare` leaves out the logs, stones and slabs that lie on the ground.
+  function baseSurface(x, z, bare) {
     if (hasStairs) {
       const h = stairFloor(x, z, s.stairStep)
       if (h != null) return h
@@ -341,8 +363,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const level = sunFloor(x, z, s.sunUpper)
       if (level != null) return level
     }
-    const ground = floor ? floor(x, z) : hasStation ? stationFloor(x, z, datum) : 0
-    return Math.max(ground, landingHeight(x, z))
+    const ground = floor ? (bare ? soil : floor)(x, z) : hasStation ? stationFloor(x, z, datum) : 0
+    return bare ? ground : Math.max(ground, landingHeight(x, z))
   }
   // Somebody in the air, on a wall or on top of something also meets what is only drawn there, see
   // drawnTops.js.
@@ -359,7 +381,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const covers = tops ? { height: (x, z, solid, below) => roofs(x, z, below, undefined, solid), above: (x, z, y) => Math.min(roof?.above(x, z, y) ?? Infinity, tops.above(x, z, y)) } : roof
   // Whether the body of somebody up there fits between the walls that are drawn, and gets no closer
   // to one that it already touches.
-  function fits(x, z, y) {
+  function elbowRoom(x, z, y) {
     const near = tops.gap(x, z, y)
     return near > elbow || near >= tops.gap(s.x, s.z, y)
   }
@@ -374,7 +396,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const X = edge?.x ?? x, Z = edge?.z ?? z, dx = edge ? X - x : x - s.x, dz = edge ? Z - z : z - s.z, l = Math.hypot(dx, dz) || 1
       if (![0, .15, .3, .45].some(d => Number.isFinite(tops.height(X + dx / l * d, Z + dz / l * d, y)))) return false
     }
-    return fits(x, z, y)
+    return elbowRoom(x, z, y)
   }
   // The room around something in the air. Its height picks the storey, so
   // friends on different floors agree on where it lands.
@@ -418,26 +440,34 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
 
   // Trunks and anthills are round. Whoever is inside one, after a jump from
   // another place, can still walk out of it.
-  function against(x, z, moving) {
+  function against(x, z, moving, size) {
     let hit = false
     round?.(x, z, (a, b, r) => {
       const d = Math.hypot(x - a, z - b)
-      if (d < (moving ? r - 0.06 : r) && !(moving && d >= Math.hypot(s.x - a, s.z - b))) hit = true
+      if (d < (moving ? r - 0.06 : r) - body.bark + size.bark && !(moving && size === body && d >= Math.hypot(s.x - a, s.z - b))) hit = true
     })
     return hit
   }
-  // Walk round them instead of stopping, even when heading straight for the middle.
-  function swerve(t) {
-    for (let pass = 0; pass < 2; pass++) round(s.x + vx * t, s.z + vz * t, (a, b, r) => {
+  // Walk round them instead of stopping, even when heading straight for the middle. And round
+  // friends, but only where there is room: nobody can block a door or push anybody off a plank.
+  function swerve(t, friends, ground) {
+    let pass = 0
+    const past = (a, b, r, friend) => {
       const dx = s.x - a, dz = s.z - b, d = Math.hypot(dx, dz)
       if (d < 0.01 || Math.hypot(dx + vx * t, dz + vz * t) >= r) return
       const nx = dx / d, nz = dz / d, into = vx * nx + vz * nz
       if (into >= 0) return
       const along = vz * nx - vx * nz, least = pass ? 0 : -0.4 * into
       const slide = Math.abs(along) < least ? least * (along < 0 ? -1 : 1) : along
+      const side = slide < 0 ? -0.2 : 0.2, x = s.x - nz * side, z = s.z + nx * side
+      if (friend && (obstacle(x, z, true, ground + stepHeight) || surface(x, z) < ground - stepHeight)) return
       vx = -nz * slide
       vz = nx * slide
-    })
+    }
+    for (; pass < 2; pass++) {
+      round?.(s.x + vx * t, s.z + vz * t, past)
+      for (const p of friends) if (!p.onShoulders && Math.abs(p.y - ground) < 1) past(p.x, p.z, 0.5, true)
+    }
   }
 
   // The drawn roof can end a little inside the outline of its house. Up there that strip is roof too,
@@ -459,38 +489,42 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     return top
   }
-  function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep) {
-    if (heavy(x, z) && !(moving && heavy(s.x, s.z)) && clearance < baseSurface(x, z) + 1.4) return 'wall'
+  function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep, size = body) {
+    // Somebody who is in something already may walk out of it.
+    const own = moving && size === body
+    // Nobody jumps over a cow or the stuck car.
+    if (heavy(x, z, size.faces) && !(own && heavy(s.x, s.z)) && clearance < baseSurface(x, z) + (size === body ? 2 : 1.4)) return 'wall'
     if (s.event === 'new-year' && (x - firX) ** 2 + (z - firZ) ** 2 < firSite.radius ** 2 &&
-        (!moving || (s.x - firX) ** 2 + (s.z - firZ) ** 2 >= firSite.radius ** 2)) return 'tree'
+        (!own || (s.x - firX) ** 2 + (s.z - firZ) ** 2 >= firSite.radius ** 2)) return 'tree'
     const aboveBay = moving && roof && clearance >= stairBay.sill + 15.3
     if (hasStairs && !aboveBay && stairBlocked(x, z, s, step)) return 'wall'
-    // Inner walls end at the ceiling. Whoever walks on the roof above them is not in the room.
-    const under = ceiling => !(moving && roof && clearance > ceiling)
-    if (hasStation && under(datum + 4.7) && (trainBlocked(x, z) || ticketBlocked(x, z, s))) return 'wall'
-    if (hasSun && under(sunSill + 5.2) && sunBlocked(x, z, s, upper)) return 'wall'
+    // Inner walls end at the ceiling. Whoever walks on the roof above them is not in the room, and
+    // small things fly over a train and a shop.
+    const under = (ceiling, low) => !(moving && (size === body ? roof && clearance > ceiling : clearance >= low))
+    if (hasStation && (under(datum + 4.7, datum + deck + 2.65) && trainBlocked(x, z) || under(datum + 4.7, hallLevel + 4.8) && ticketBlocked(x, z, s))) return 'wall'
+    if (hasSun && under(sunSill + 5.2, sunSill + 7.2) && sunBlocked(x, z, s, upper)) return 'wall'
     if (hasGrocer && !(moving && roof && onGrocerRoof(clearance)) && grocerBlocked(x, z, s)) return 'wall'
     const below = shop => !(moving && roof && shop.over(clearance))
     if (shops.some(shop => below(shop) && shop.blocked(x, z, s, clearance))) return 'wall'
-    if (hasMarket && under(25) && shopBlocked(x, z, s)) return 'wall'
+    if (hasMarket && shopBlocked(x, z, s) && under(25, baseSurface(x, z) + 5.5)) return 'wall'
     if (powerFence && powerDoorBlocked(x, z, s)) return 'wall'
-    if (marshCrossing(x, z) === 'rail') return 'wall'
+    if (!size.faces && marshCrossing(x, z) === 'rail') return 'wall'
     if (x > 1570 && x < 1596 && z > 442 && z < 474)
-      for (const [a, b, , r] of eastPines) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+      for (const [a, b, , r] of eastPines) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
     if (nearBog(x, z))
-      for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+      for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
     if (!openGround(x, z)) return 'edge'
-    if (against(x, z, moving)) return 'tree'
+    if (against(x, z, moving, size)) return 'tree'
     if (hikeBlocked(x, z) || loversBlocked(x, z) || shoreBlocked(x, z)) return 'tree'
     if (x > 1105 && x < 1145 && z > 141 && z < 167)
-      for (const [a, b, r] of trunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+      for (const [a, b, r] of trunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
     if (
       (x - gardenLamp[0]) ** 2 + (z - gardenLamp[1]) ** 2 < 0.4 ** 2 ||
       (x - 1228.36) ** 2 + (z - 9.03) ** 2 < 0.36 ** 2
     )
       return 'wall'
     if (x > 1061 && x < 1119 && z > -55 && z < -5)
-      for (const [a, b, , r] of hillTrees) if ((x - a) ** 2 + (z - b) ** 2 < (r + 0.29) ** 2) return 'tree'
+      for (const [a, b, , r] of hillTrees) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
     const test = grid.get(cell(x) * 256 + cell(z))
     if (!test) return
     for (const b of test) {
@@ -506,28 +540,29 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // If a hut or the net appears around us, allow an exit. Resume
       // normal blocking as soon as we leave its collision margin.
       if (b.winter != null && (b.winter !== (s.season === 3) ||
-          (moving && (inside(b.p, s.x, s.z) || nearWall(b.p, s.x, s.z))))) continue
+          (own && (inside(b.p, s.x, s.z) || nearWall(b.p, s.x, s.z))))) continue
       const within = inside(b.p, x, z)
-      const edge = within ? null : wallPoint(b.p, x, z)
+      const edge = within ? null : wallPoint(b.p, x, z, size.wall)
       if (!within && !edge) continue
+      // After a fall or a ride the player's centre can be inside the margin.
+      // Let them get away from there without catching on the wall.
+      if (own && edge && !inside(b.p, s.x, s.z) && nearWall(b.p, s.x, s.z) &&
+        (x - s.x) * (x - edge.x) + (z - s.z) * (z - edge.z) >= 0) continue
       let cap = -Infinity
       if (moving && roof && b.from == null) {
         // Check the wall itself, even inside the player's collision margin.
         // An entrance canopy never grants access to the wall behind it.
         const X = edge?.x ?? x, Z = edge?.z ?? z
         cap = roof.height(X, Z, true)
-        if (!Number.isFinite(cap) && clearance > baseSurface(X, Z) + 1.5 && (edge || nearWall(b.p, x, z, .9))) cap = rim(b.p, X, Z)
+        if (!size.faces && !Number.isFinite(cap) && clearance > baseSurface(X, Z) + 1.5 && (edge || nearWall(b.p, x, z, .9))) cap = rim(b.p, X, Z)
         if (Number.isFinite(cap)) {
           if (cap <= clearance) continue
           // On a balcony the outline of the house is no wall, as long as there is a floor under the feet.
           if (roof.height(x, z, true, clearance) > clearance - 1.9) continue
-          // After walking off, the player's centre can still be inside
-          // the margin. Let them fall away without catching on the wall.
-          if (edge && !inside(b.p, s.x, s.z) && nearWall(b.p, s.x, s.z) &&
-            (x - s.x) * (x - edge.x) + (z - s.z) * (z - edge.z) >= 0) continue
         }
       }
-      if (moving && tops && b.from == null && !Number.isFinite(cap) && overIt(b, x, z, edge, clearance)) continue
+      if (roof && size.faces && !Number.isFinite(cap)) continue
+      if (own && tops && b.from == null && !Number.isFinite(cap) && overIt(b, x, z, edge, clearance)) continue
       return 'wall'
     }
   }
@@ -663,6 +698,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let footPhase = startPhase
   // Whether the boots last pushed off from ice. In the air there is nothing better to push against.
   let icy = false, sliding = false
+  // The way along the wall that was touched last. In a corner, the way that was tried in
+  // vain, and for how long there is no point in trying it again.
+  let wallX = 0, wallZ = 0, stuckX = 0, stuckZ = 0, stuck = 0
+  // How far the legs can step up or down right now. After a high step they need a moment.
+  let stretch = stepHeight
   // How the ground gives way, where and in what weather that was asked, and which way it falls.
   let give = firm, feltX, feltZ, feltSeason, feltWeather, fallX = 0, fallZ = 0
   // The share of the usual pace, how deep standing feet have settled, the extra depth of a
@@ -684,21 +724,19 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const felt = () => s.x === feltX && s.z === feltZ && s.season === feltSeason && s.weather === feltWeather
   // The slope of the land itself. Benches and steps are no slope.
   const land = (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity)
-  function feel() {
+  function feel(ground) {
     feltX = s.x
     feltZ = s.z
     feltSeason = s.season
     feltWeather = s.weather
-    give = !tread || Number.isFinite(roofY) || s.onShoulders || s.swimming || icy ? firm : tread()
+    const off = !tread || Number.isFinite(roofY) || s.onShoulders || s.swimming || icy
+    give = off ? firm : tread()
     fallX = fallZ = 0
+    // Whoever is on a bridge does not feel the bank under it.
+    if (off || ground > land(s.x, s.z) + 0.1) return
     const reach = 0.3
     fallX = (land(s.x - reach, s.z) - land(s.x + reach, s.z)) / (2 * reach)
     fallZ = (land(s.x, s.z - reach) - land(s.x, s.z + reach)) / (2 * reach)
-    const steep = Math.hypot(fallX, fallZ)
-    if (steep > 1) {
-      fallX /= steep
-      fallZ /= steep
-    }
   }
   // Loose stones, sand and wet grass only give way under a runner. The firmer the ground, the
   // better it holds a walker. On anything slippery both slide.
@@ -1455,14 +1493,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       sx = Math.sin(s.yaw)
     const axisX = (cx * right + sx * back) / norm,
       axisZ = (-sx * right + cx * back) / norm
-    while (dt > 1e-9) {
-      const t = Math.min(1 / 120, dt)
-      dt -= t
+    // Even ticks: a sliver left over at the end would cost as much as a whole one.
+    const ticks = Math.ceil(dt * 120 - 0.1), t = dt / ticks
+    for (let i = 0; i < ticks; i++) {
       grace = Math.max(0, grace - t)
       queued = Math.max(0, queued - t)
       plunge = Math.max(0, plunge - t)
       clutch = Math.max(0, clutch - t)
       buckled = Math.max(0, buckled - t)
+      stuck -= t
+      stretch = Math.min(stepHeight, stretch + 4.5 * t)
       const target = crouch || plunge || buckled ? crouchDrop : 0
       const low = target > 0 || s.crouch > 0
       const stairs = hasStairs && !Number.isFinite(roofY) && inStairs(s.x, s.z)
@@ -1481,18 +1521,18 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         (stairs ? (run ? 3.8 : 2.35 - 0.75 * inside) : run ? 8 : 3.8) * (1 - (run ? .4 : .22) * sore(s.limp))
       const thick = Number.isFinite(roofY) || s.onShoulders ? 0 : brush(s.x, s.z, s.jump)
       // Uphill in sand or snow every step slides back a little, and on wet moss a lot.
-      const uphill = Math.max(-0.2, -axisX * fallX - axisZ * fallZ) * (give.hold < slick ? Math.max(0.9, 0.6 * weight / give.hold) : 0.9)
+      const uphill = clamp(-axisX * fallX - axisZ * fallZ, -0.2, 1) * (give.hold < slick ? Math.max(0.9, 0.6 * weight / give.hold) : give.sink < 0.05 ? 0 : 0.9)
       // Careful steps lose less.
       const left = low ? Math.sqrt(give.walk) : run ? give.run : give.walk
-      // A road hardly slows anybody. From about 11 degrees a firm hillside does, and down it goes a little faster.
-      const steady = give.hold >= slick && give.sink < 0.05
-      const toll = steady ? 0.9 * Math.max(Math.min(0, uphill), uphill - 0.2) : uphill
-      share += (left * Math.max(give.hold < slick || steady ? 0.3 : 0.5, 1 - toll) * (1 - 3 * mire) - share) * (1 - Math.exp(-9 * t))
+      share += (left * Math.max(give.hold < slick ? 0.3 : 0.5, 1 - uphill) * (1 - 3 * mire) - share) * (1 - Math.exp(-9 * t))
       if (Math.abs(share - 1) < 0.0001) share = 1
       // Steep rock is taken with hands on the knees.
-      const steep = 1 / (1 + 1.25 * Math.max(0, incline - .75)), usual = landSpeed * (steady ? Math.min(share, steep) : share * steep)
+      const usual = landSpeed * share / (1 + 1.25 * Math.max(0, incline - .75))
       const dryPace = usual + (Math.min(usual, low ? pushing.crouch : run ? pushing.run : pushing.walk) - usual) * thick
-      const speed = dryPace + ((run ? 2.95 : 1.85) - dryPace) * s.immersion
+      // Legs lift the body only so fast, and brake on the way down.
+      const rise = s.jump ? 0 : -vx * fallX - vz * fallZ
+      const steepest = rise ? Math.hypot(vx, vz) * Math.abs((rise > 0 ? 2.4 : 4) / rise) : Infinity
+      const speed = Math.min(steepest, dryPace + ((run ? 2.95 : 1.85) - dryPace) * s.immersion)
       const targetX = axisX * speed, targetZ = axisZ * speed
       // Release under a low canopy keeps the player down until there is room.
       if (s.crouch !== target && (target || canStand(ground))) {
@@ -1531,7 +1571,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const caught = rungs ? grab(-rungs.nx, -rungs.nz, 0, drops) : !outside ? false : leapt ? leapt.age > .2 && vy < 2.4 && grab(leapt.dx, leapt.dz) :
           clutch && s.jump > .3 ? vy > -13 && grab(dx, dz, .05 + .055 * Math.max(0, -vy - 2)) :
           wish && (Number.isFinite(reach) ? vy <= 3 && vy >= -4.5 && s.jump > .3 : pressed > (run ? .16 : .42)) && grab(dx, dz)
-        if (s.climb) return clamber(dt, right, back, run, crouch)
+        if (s.climb) return clamber((ticks - 1 - i) * t, right, back, run, crouch)
         if (caught) continue
         if (pressed > .42) pressed = .2
       }
@@ -1576,7 +1616,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         icy = onIce(ground)
         // Every 15 cm of the way, and once more where the walker comes to rest.
         const rest = !right && !back && !vx && !vz
-        if (tread && !felt() && (rest || s.season !== feltSeason || s.weather !== feltWeather || !(Math.hypot(s.x - feltX, s.z - feltZ) < 0.15))) feel()
+        if (tread && !felt() && (rest || s.season !== feltSeason || s.weather !== feltWeather || !(Math.hypot(s.x - feltX, s.z - feltZ) < 0.15))) feel(ground)
       }
       // Preserve the backward impulse, with enough air control to steer.
       const blend = 1 - Math.exp(-t * (s.flip || (flung && airborne) ? 1.3 : airborne ? 14 : s.swimming ? 6 : give.push))
@@ -1603,10 +1643,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (Math.abs(vz) < 0.001) vz = 0
 
       const allowed = airborne ? 0.015 : stepHeight, fromX = s.x, fromZ = s.z, up = outside && aloft()
-      let next = ground, pull = 0, nextRoof = roofY, slope = 0, wall = false
-      // Test both axes against the same starting height. Keep sliding
-      // along walls without assisting through a solid.
-      function move(x, z, pushing) {
+      let next = ground, pull = 0, nextRoof = roofY, top = 0, support = -Infinity, lean = 0, slope = 0, wall = false
+      // Whether the body fits there, and how high it would stand. Only the step that the
+      // player asks for is `pushing`: it can shorten a jump or bring the hands up to a ledge.
+      function fits(x, z, pushing) {
         if (obstacle(x, z, true, feet + allowed)) {
           if (pushing && airborne) bumped = .15
           return false
@@ -1627,18 +1667,19 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (vy > 0 && over <= peak + handReach && roof.above(s.x, s.z, feet + allowed) > peak + handReach) return false
         const base = supportSurface(x, z)
         if (roof && y === -Infinity && feet > base + 1.5) y = strip(x, z, feet + allowed)
-        const support = y > base ? y : -Infinity
+        support = y > base ? y : -Infinity
         // Nobody steps off a roof into a gap without a way out, like the one between two rows of garages.
         if (Number.isFinite(roofY) && !Number.isFinite(support) && feet > base + 1.5 && start(x, z, 1, false, true).error) return false
-        const top = Math.max(base, support)
+        top = Math.max(base, support)
         let rise = top - feet
         // The shoulders keep off a wall of rock, and off the bulge over the feet.
         const way = Math.hypot(x - s.x, z - s.z)
+        lean = 0
         if (rock && way && !Number.isFinite(support) && rock.near(x, z)) {
           const k = girth / way
           const ahead = supportSurface(x + (x - s.x) * k, z + (z - s.z) * k)
           if (ahead > feet + wallRise) rise = Math.max(rise, ahead - feet)
-          else slope = Math.max(slope, (ahead - top) / girth)
+          else lean = (ahead - top) / girth
           wall ||= pushing && rise > wallRise
         }
         if (rise > allowed) {
@@ -1659,41 +1700,79 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           }
           return false
         }
+        return true
+      }
+      // Goes there, or as much of the way as the legs can lift by now, and returns that part.
+      function go(x, z, pushing) {
+        if (!fits(x, z, pushing)) return 0
+        const part = airborne || top - feet <= stretch ? 1 : stretch / (top - feet)
+        if (part < 1 && (!fits(x = s.x + part * (x - s.x), z = s.z + part * (z - s.z)) || top - feet > stretch)) return part
+        slope = Math.max(slope, lean)
         s.x = x
         s.z = z
         if (hasStairs && !Number.isFinite(support)) s.stairStep = stairStep(x, z, s.stairStep)
         if (hasSun && (s.sunUpper || inSunShop(x, z))) s.sunUpper = sunUpper(x, z, s.sunUpper)
         next = top
         nextRoof = support
+        return part
+      }
+      // Along the wall that was touched last, with the part of the pace that goes that way. Hands and
+      // boots rub on it in the air, and so do shoulders on rough rock: whoever goes or jumps straight
+      // at a thing stays in front of it that way, and gets hold of it. Where the hands have found
+      // nothing to hold, they slide on along it, perhaps to something better.
+      function along(time) {
+        const straight = vx * wallX + vz * wallZ, rub = s.flip || s.smooth ? 0 : airborne ? 0.6 : wall ? 0.5 : 0
+        if (!(straight > 0)) return false
+        const pace = rub ? Math.max(0, straight - rub * Math.sqrt(Math.max(0, vx * vx + vz * vz - straight * straight))) : straight
+        const part = pace && go(s.x + wallX * pace * time, s.z + wallZ * pace * time)
+        if (pace && !part) return false
+        vx = wallX * pace * part
+        vz = wallZ * pace * part
         return true
       }
-      if (hasStairs && !Number.isFinite(roofY) && (stairs || stairLocal(s.x, s.z)?.[1] < 1.7)) {
-        // Resolve movement along the rotated handrails and door jambs.
-        const c = Math.cos(stairBay.angle), sn = Math.sin(stairBay.angle)
-        let u = c * vx + sn * vz, w = c * vz - sn * vx
-        if (u && !move(s.x + c * u * t, s.z + sn * u * t, false)) u = 0
-        if (w && !move(s.x - sn * w * t, s.z + c * w * t, false)) w = 0
-        vx = c * u - sn * w
-        vz = sn * u + c * w
-      } else if (hasStation && aboard(s.x, s.z)) {
-        // Slide parallel to the carriage rather than snagging on each row
-        // of seats. A nearly straight walk follows the narrow centre aisle.
+      // Shelves, trains and steps only tell whether the body fits. So feel for the way they
+      // run: go right up to them, then find the first way that is open on either side. Straight
+      // along a wall both turns make a half circle, less the gap that is left to it.
+      function slide() {
+        if (along(t)) return true
+        const pace = Math.hypot(vx, vz)
+        if (stuck > 0 && vx * stuckX + vz * stuckZ > 0.9998 * pace) return false
+        const near = halve(0, 1, part => fits(s.x + vx * t * part, s.z + vz * t * part), 6)
+        if (near) go(s.x + vx * t * near, s.z + vz * t * near)
+        const open = side => halve(Math.PI, 0, turn => {
+          const c = Math.cos(turn) * 0.01 / pace, sn = Math.sin(turn) * side * 0.01 / pace
+          return fits(s.x + c * vx - sn * vz, s.z + sn * vx + c * vz)
+        }, 8)
+        const left = open(1), right = open(-1), gap = Math.PI - left - right
+        const turn = Math.min(left, right) + (gap > 0 && gap < 0.7 ? gap / 2 : 0) + 0.006
+        const c = Math.cos(turn), sn = left < right ? Math.sin(turn) : -Math.sin(turn)
+        wallX = (c * vx - sn * vz) / pace
+        wallZ = (sn * vx + c * vz) / pace
+        stuckX = vx / pace
+        stuckZ = vz / pace
+        stuck = along(t * (1 - near)) ? 0 : 0.2
+        return !stuck
+      }
+      if (hasStation && aboard(s.x, s.z)) {
+        // A nearly straight walk follows the narrow centre aisle rather than
+        // snagging on each row of seats.
         const c = Math.cos(bearing), sn = Math.sin(bearing)
-        let along = c * vx + sn * vz, across = c * vz - sn * vx
-        const offset = railLocal(s.x, s.z)[1] - express.w
-        if (Math.abs(offset) < 0.65 && Math.abs(across) < Math.abs(along) * 0.26)
-          across = -offset * Math.abs(along) * 1.5
-        if (across && !move(s.x - sn * across * t, s.z + c * across * t, false)) across = 0
-        if (along && !move(s.x + c * along * t, s.z + sn * along * t, false)) along = 0
-        vx = c * along - sn * across
-        vz = sn * along + c * across
-      } else {
-        // Keep pressing against a ledge during the rise. move() still
-        // rejects every blocked step until the boots clear its edge.
-        const risingFlip = s.flip && vy > 0
-        if (round && (vx || vz)) swerve(t)
-        if (vx && !move(s.x + vx * t, s.z, vx * targetX > 0) && !risingFlip) vx = 0
-        if (vz && !move(s.x, s.z + vz * t, vz * targetZ > 0) && !risingFlip) vz = 0
+        const length = c * vx + sn * vz, offset = railLocal(s.x, s.z)[1] - express.w
+        if (Math.abs(offset) < 0.65 && Math.abs(c * vz - sn * vx) < Math.abs(length) * 0.26) {
+          const across = -offset * Math.abs(length) * 1.5
+          vx = c * length - sn * across
+          vz = sn * length + c * across
+        }
+      } else if (vx || vz) swerve(t, airborne ? [] : friends, ground)
+      if (vx || vz) {
+        const part = go(s.x + vx * t, s.z + vz * t, vx * targetX + vz * targetZ > 0)
+        // The next wall may run another way.
+        if (part) wallX = wallZ = 0
+        // Keep pressing against a ledge during the rise of a flip, until the boots clear its edge.
+        if (part || !slide() && !(s.flip && vy > 0)) {
+          vx *= part
+          vz *= part
+        }
       }
 
       if (hands) {
@@ -1705,7 +1784,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const drop = ground - next
       // Over the edge of a rock the boots lose it at once, at any pace.
       const off = drop > .06 && rock?.near(s.x, s.z) && drop > .03 + 1.7 * Math.hypot(s.x - fromX, s.z - fromZ)
-      if (!airborne && !off && drop <= stepHeight) {
+      if (!airborne && !off && drop <= stretch) {
+        stretch -= Math.abs(drop)
         // Any sudden edge is eased, however low. An even slope is no edge.
         if (Math.abs(drop) > Math.abs(lastDrop) + 0.012) stepOffset = clamp(stepOffset + drop - lastDrop, -0.36, 0.36)
         lastDrop = drop
@@ -1826,7 +1906,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           footPhase = 0
           if (vy < -2) {
             icy = onIce(ground)
-            feel()
+            feel(ground)
             landed = Math.min(0.6, -0.07 * vy) * give.sink
             onFootfall?.(pace, true)
             slip(pace, 2, low)
@@ -1934,6 +2014,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // A sled under the player goes by the same walls, steps and roofs.
     sled: { stops: stopsSled, carry: carrySled, level: (x, z) => Math.max(supportSurface(x, z), Number.isFinite(roofY) ? roof?.height(x, z, false, roofY + .5) ?? -Infinity : -Infinity), thick: (x, z) => Number.isFinite(roofY) ? 0 : brush(x, z, 0),
       ice(x, z) { const ice = iceAt(x, z); return Number.isFinite(ice) && baseSurface(x, z) <= ice + .01 } },
+    // People stand a little beside a stone, too. A thing falls past it.
+    soil: (x, z) => supportSurface(x, z, true),
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
     snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? iceAt(x, z)),
     room,
@@ -1955,20 +2037,22 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       return point
     },
-    // The way of anything thrown: walls, and roofs from above or ceilings from below.
-    snowBlocked(x, y, z) {
+    // The way of anything thrown: walls, and roofs from above or ceilings from below. `faces`
+    // says that it also meets whatever is drawn.
+    snowBlocked(x, y, z, faces) {
       if (hasStairs && throughWindow(x, y, z, s)) return false
       const inside = room(x, y, z)
-      if (inside) return y > inside.ceiling || !!obstacle(x, z, true, y, inside.upper, inside.step)
-      // Only the roof itself is solid. Below eaves and porches there is air.
-      const top = roof?.height(x, z, true, y + .6) ?? -Infinity
-      return !!obstacle(x, z, true, y) || (y <= top && y > top - 0.6)
+      if (inside) return y > inside.ceiling || !!obstacle(x, z, true, y, inside.upper, inside.step, small)
+      // Only the roof itself is solid. Below eaves and porches there is air. Once the
+      // faces are known, they tell about roofs and about the tops of fences.
+      const top = roof?.height(x, z, true, y + .25) ?? -Infinity
+      return !!obstacle(x, z, true, y, undefined, undefined, faces ? seen : small) || !faces && (y <= top && y > top - 0.25 || surface(x, z) > y + 0.16)
     },
     // The same walls for things that can also land on a roof.
-    wallAt(x, y, z) {
+    wallAt(x, y, z, faces) {
       if (hasStairs && throughWindow(x, y, z, s)) return false
       const inside = room(x, y, z)
-      return !!obstacle(x, z, true, y, inside?.upper, inside?.step)
+      return !!obstacle(x, z, true, y, inside?.upper, inside?.step, faces && !inside ? seen : small)
     },
     roofTop: (x, z) => roof?.height(x, z, true) ?? -Infinity,
     velocity: () => ({ x: vx, z: vz, up: vy }),
@@ -1995,6 +2079,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     },
     waterAt,
     get climbing() { return !!grip || pulling || !!s.hang || !!s.climb },
+    blockedAt: (x, z, y) => obstacle(x, z, true, y),
     // Carried along by the ice, or down a wet stone, with both feet still.
     get sliding() { return sliding },
     // How the view tips while a sole shoots away.
