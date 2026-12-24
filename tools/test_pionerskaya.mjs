@@ -58,10 +58,11 @@ test('kerbs edge the asphalt and leave the drive and the side street open', () =
 })
 
 test('the road is drawn once, with its fence and footpath beside it', () => {
-  const strips = [], kit = { roads: 'roads', asphalt: 'asphalt', footway: 'footway', strip: (...a) => strips.push(a) }
+  const asphalt = { vertices: [], uv: [], colours: [], index: [] }
+  const strips = [], kit = { roads: 'roads', asphalt, footway: 'footway', strip: (...a) => strips.push(a), H: () => 0 }
   assert.equal(pionerskayaRoad(route, 'Другая улица', roadWidth, kit), false)
   assert.equal(pionerskayaRoad(route, pionerskaya, roadWidth, kit), true)
-  assert.ok(strips.some(([batch, , w]) => batch === 'asphalt' && w === roadWidth))
+  assert.ok(strips.some(([batch, , w]) => batch === asphalt && w === roadWidth))
   const paint = strips.filter(([, , w]) => w === .12)
   assert.ok(paint.length > 20)
   assert.ok(paint.every(([, points]) => points.every(([x, z]) => Math.abs(along(x, z)[0] - bump.s) > .45)), 'no paint under the bump')

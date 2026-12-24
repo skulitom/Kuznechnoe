@@ -39,9 +39,9 @@ const stones = [[-10.4, -5.4, .34, .27, 1.3], [-9.6, -5.9, .22, .2, .2], [-2.4, 
 // The kerb turns out of No. 7's drive, follows the street and turns off again at the fork.
 export function streetKerb(line) {
   const at = (z) => streetPoint(line, z, half + .1).slice(0, 2)
-  const points = [[1058.6, -147.16], [1062.2, -145.86], [1064.5, -144.62], [1065.7, -143.1], at(-141.2)]
+  const points = [[1058.6, -147.16], [1062.2, -145.86], [1063.85, -145.2], [1064.57, -144.83], [1065.15, -144.28], [1065.57, -143.6], at(-141.2)]
   for (let z = -138; z < -112; z += 3) points.push(at(z))
-  return [...points, at(-111.4), [1053.12, -108.9], [1052.2, -105.9], [1050.7, -102.6], [1048.2, -98.5]]
+  return [...points, at(-111.4), [1052.8, -109.2], [1051.1, -105.6], [1049.35, -102], [1047.6, -98.35]]
 }
 // The small lawn between Gagarina and the shop in No. 9.
 export function lawnKerb(line) {
