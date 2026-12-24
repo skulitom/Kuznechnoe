@@ -168,6 +168,8 @@ export function boundFurniture(mesh, size) {
 // distant cells can submit just a prefix, without rebuilding GPU buffers.
 // Use the largest face, with a lower bound for very long thin railings.
 export function propMesh(geo, material, parts) {
+  // Trim is often flush with the wall that carries it, or only millimetres in front.
+  Object.assign(material, { polygonOffset: true, polygonOffsetUnits: -3 })
   const rod = geo.type === 'CylinderGeometry'
   const bands = new Map()
   let radius = 0
