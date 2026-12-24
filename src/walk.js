@@ -1788,7 +1788,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           }
           return false
         }
-        return true
+        // Whatever else is drawn between the knees and the eyes. A fence or a bench with a top to get
+        // up on stops the feet a little later, where the hands reach that.
+        const level = airborne ? feet : top, met = tops?.stop(x, z, s.x, s.z, level + 0.5, level + height - 0.1)
+        if (!met) return true
+        const more = 1 + 0.12 / (met.far || 1)
+        return supportSurface(x + (met.x - x) * more, z + (met.z - z) * more) > level + 0.4
       }
       // Goes there, or as much of the way as the legs can lift by now, and returns that part.
       function go(x, z, pushing) {
