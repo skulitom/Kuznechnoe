@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build --base=./",
     "preview": "vite preview",
-    "friends": "npm run build && node tools/friends.mjs"
+    "friends": "npm run build -- --mode friends && node tools/friends.mjs"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",

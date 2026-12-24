@@ -49,7 +49,10 @@ export function downloads(marks, first, scripts, { caches, fetch, crypto, locati
     file.catch(() => {})
     early[path] = file
   }
-  // The workers find their scripts in the browser's own cache.
-  for (const path of scripts) fetch('./' + path).then(file => file.blob()).catch(() => {})
+  // The workers find their scripts in the browser's own cache. They have nothing to do
+  // before the land is there, so ask for these after it: a slow line takes one by one.
+  Promise.allSettled(Object.values(early)).then(() => {
+    for (const path of scripts) fetch('./' + path).then(file => file.blob()).catch(() => {})
+  })
   return { get, keep }
 }

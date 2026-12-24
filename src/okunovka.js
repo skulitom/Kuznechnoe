@@ -432,6 +432,8 @@ export function routePlants(data, H, roads) {
     plant(x, z, 0.69 + random() * 2.65, i % 3 ? 5 : 7)
   }
 
+  // The first point of the descent that is not east of x.
+  const westOf = (x) => data.route.findIndex((p, j) => j >= 30 && p[0] <= x)
   const flowers = []
   // Banks of willow scrub close the view of both ponds. Use clumps of
   // mixed heights and leave the verge closest to the bend open.
@@ -498,7 +500,7 @@ export function routePlants(data, H, roads) {
   // Tall grasses, meadow flowers and the pale seed heads beside the descent.
   for (let i = 0; i < 1820; i++) {
     const x = 583 + random() * 112
-    const j = data.route.findIndex(([a], j) => j >= 30 && a <= x)
+    const j = westOf(x)
     const [a, b] = data.route[j - 1],
       [A, B] = data.route[j]
     const z = b + ((B - b) * (x - a)) / (A - a)
@@ -629,7 +631,7 @@ export function routePlants(data, H, roads) {
   }
   for (let i = 0; i < 3800; i++) {
     const x = 585 + random() * 87,
-      j = data.route.findIndex(([a], j) => j >= 30 && a <= x)
+      j = westOf(x)
     const [u, v] = data.route[j - 1],
       [X, Z] = data.route[j]
     const z = v + ((Z - v) * (x - u)) / (X - u)
@@ -649,5 +651,6 @@ export function routePlants(data, H, roads) {
   }
   const stand = trees.filter(clear)
   stand.push([560.46, -116.97, 13.94, 1], [558.93, -117.21, 12.31, 3], [299.5, -117.38, 9.94, 3])
-  return trimPondVerge({ trees: stand, shrubs: brush, grass: tufts, flowers, meadow: blades }, data, H)
+  // `posts` takes x, the height of the top, z and a radius of whatever stands like a trunk: planted trees, lamps, poles.
+  return { ...trimPondVerge({ trees: stand, shrubs: brush, grass: tufts, flowers, meadow: blades }, data, H), posts: [] }
 }

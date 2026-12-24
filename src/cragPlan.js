@@ -23,6 +23,8 @@ function between(beds, foot, dip, low, high) {
 
 export function cragPlan(crags = [], H, blocked = () => false) {
   const columns = [], fallen = [], bins = new Map()
+  // Nearly every question is about a place without rock. One look at this small table settles that.
+  const rocky = new Uint8Array(65536), plain = (x, z) => !rocky[key(x, z) & 65535]
   crags.forEach(([kind, ...n], order) => {
     // 1 is a quarry face, 0 a natural one under turf and -1 a natural one with a bare top.
     const cut = max(0, kind)
@@ -81,7 +83,7 @@ export function cragPlan(crags = [], H, blocked = () => false) {
         const u = (rand() - 0.5) * w, v = column.reach + r * 0.35 + (cut ? 3.6 + 1.5 * pile : 4.6) * rand() ** (pile > 2 ? 1.2 : 2.1)
         const X = x + tx * u + column.nx * v, Z = z + tz * u + column.nz * v
         const spin = 6.283 * rand(), flat = 0.5 + 0.42 * rand(), deep = 0.62 + 0.36 * rand()
-        if (!blocked(X, Z, null, r + 0.4)) fallen.push({ x: X, z: Z, r, spin, flat, deep, cut })
+        if (!blocked(X, Z, null, r + 0.4)) fallen.push({ x: X, z: Z, r, spin, flat, deep, cut, order })
       }
     }
   })
@@ -97,6 +99,7 @@ export function cragPlan(crags = [], H, blocked = () => false) {
         const k = i * 1024 + j
         if (!bins.has(k)) bins.set(k, [])
         bins.get(k).push(c)
+        rocky[k & 65535] = 1
       }
   }
   // Brow, from the lip back to the ground behind it.
@@ -125,6 +128,7 @@ export function cragPlan(crags = [], H, blocked = () => false) {
     }
   }
   function level(x, z, ground) {
+    if (plain(x, z)) return ground
     let y = ground
     find(x, z, (c, d, u) => {
       const lip = c.out - 0.25
@@ -137,6 +141,7 @@ export function cragPlan(crags = [], H, blocked = () => false) {
   }
   // Open rock at the lip, on the face and just below it carries no trees.
   function bare(x, z) {
+    if (plain(x, z)) return false
     let hit = false
     find(x, z, (c, d) => { hit ||= d > -1.6 })
     return hit

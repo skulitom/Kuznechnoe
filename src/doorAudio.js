@@ -1,6 +1,7 @@
 import { creak, dice, draw, finish, impact, puff, tau } from './synth.js'
 import { dialling, figures, keys } from './powerHousePlan.js'
 import { doorSounds } from './openShops.js'
+import { lamps } from './flatLamps.js'
 
 const rate = 32000
 
@@ -31,7 +32,7 @@ export function doorWatch() {
     for (const { kind, open, at } of leaves) now.set(at, { kind, open: !!state[open], at: state[at] || 0 })
     for (const name in state.windows)
       now.set('window ' + name, { kind: 'window', open: state.windows[name].open, at: state.windows[name].swing })
-    for (const name in state.lamps) now.set('lamp ' + name, { kind: 'switch', open: state.lamps[name], at: +state.lamps[name] })
+    for (const name in state.lamps) now.set('lamp ' + name, { kind: lamps[name]?.flame ? 'candle' : 'switch', open: state.lamps[name], at: +state.lamps[name] })
     const events = []
     if (last) for (const [key, { kind, open, at }] of now) {
       const before = last.get(key) ?? { open: false, at: 0 }
@@ -166,6 +167,15 @@ const recipes = {
   }, close: (w, r) => impact(w, rate, r, { at: 0.004, level: 0.06, balance: click, decay: 90 }), shut: (w, r) => impact(w, rate, r, { at: 0.004, level: 0.1, balance: click, decay: 90 }) },
   // A wide plastic key tips over its spring and knocks on the plate.
   switch: { gain: 0.045, seconds: 0.16, open: (w, r) => key(w, r, 1), close: (w, r) => key(w, r, 0.5), shut: (w, r) => key(w, r, 0.86) },
+  // A match runs along its box and catches. A candle goes out with one breath.
+  candle: { gain: 0.045, seconds: 1.15, open: (w, r) => {
+    puff(w, rate, r, { at: 0.01, attack: 0.05, decay: 5, length: 0.3, hertz: 2600, q: 0.6, level: 0.8, rough: 0.75 })
+    puff(w, rate, r, { at: 0.24, attack: 0.05, decay: 5.5, length: 0.85, hertz: 720, q: 0.5, level: 1, rough: 0.12 })
+    puff(w, rate, r, { at: 0.23, attack: 0.03, decay: 11, length: 0.4, hertz: 1900, q: 0.6, level: 0.5, rough: 0.3 })
+  }, close: (w, r) => breath(w, r, 0.01, 0.34, 0.4, 620), shut: (w, r) => {
+    breath(w, r, 0.01, 0.34, 1, 620)
+    breath(w, r, 0.02, 0.26, 0.4, 1400)
+  } },
 }
 function key(w, r, tone) {
   impact(w, rate, r, { at: 0.003, level: 0.35, balance: click, decay: 95 })

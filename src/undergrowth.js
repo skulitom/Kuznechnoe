@@ -32,7 +32,7 @@ function circle(sides) {
   }))
   return circles.get(sides)
 }
-function branchGeometry(branches, count) {
+function branchBuffers(branches, count) {
   const positions = new Float32Array(count * 3), normals = new Float32Array(count * 3)
   const colours = new Float32Array(count * 3), uv = new Float32Array(count * 2)
   const Index = count > 65535 ? Uint32Array : Uint16Array
@@ -75,28 +75,39 @@ function branchGeometry(branches, count) {
       }
     }
   }
+  return { positions, normals, colours, uv, indices }
+}
+
+// Gathers tapered branches. What comes out is nothing but numbers, so a worker can do it too.
+export function timber() {
+  const bark = []
+  let count = 0
+  function wood(a, b, r, t, k) {
+    if (a.equals(b)) return
+    const sides = r > .12 ? 12 : Math.max(r, t) < .032 ? 4 : 6
+    bark.push({ a: a.clone(), b: b.clone(), r, t, k, sides })
+    count += 2 * (sides + 1)
+  }
+  return { wood, buffers: () => branchBuffers(bark, count) }
+}
+export function timberMesh({ positions, normals, colours, uv, indices }, assets) {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.BufferAttribute(positions, 3))
   geo.setAttribute('normal', new T.BufferAttribute(normals, 3))
   geo.setAttribute('color', new T.BufferAttribute(colours, 3))
   geo.setAttribute('uv', new T.BufferAttribute(uv, 2))
   geo.setIndex(new T.BufferAttribute(indices, 1))
-  return geo
+  const mesh = new T.Mesh(geo, barkFinish(assets))
+  mesh.receiveShadow = mesh.castShadow = true
+  return mesh
 }
 
 // Low branches at eye level matter here, particularly at the sides of
 // the trail. Build the nearest trunks, knots, stubs and exposed roots in 3D.
 export function woodland(scene, H, assets, plants, rand, ground = H) {
-  const bark = []
-  let count = 0
+  const { wood: limb, buffers } = timber()
   const { sin, cos } = Math
   const up = new T.Vector3(0, 1, 0)
-  function limb(a, b, r, t, k) {
-    if (a.equals(b)) return
-    const sides = r > .12 ? 12 : Math.max(r, t) < .032 ? 4 : 6
-    bark.push({ a: a.clone(), b: b.clone(), r, t, k, sides })
-    count += 2 * (sides + 1)
-  }
   function tree(x, z, h, r, pine = false, needles = false, trunk) {
     const base = ground(x, z)
     let center = new T.Vector3(x, base - 0.183, z)
@@ -176,8 +187,7 @@ export function woodland(scene, H, assets, plants, rand, ground = H) {
     }
   }
   function finish() {
-    const mesh = new T.Mesh(branchGeometry(bark, count), barkFinish(assets))
-    mesh.receiveShadow = mesh.castShadow = true
+    const mesh = timberMesh(buffers(), assets)
     scene.add(mesh)
     return mesh
   }

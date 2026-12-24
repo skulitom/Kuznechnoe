@@ -3,7 +3,7 @@ import { paving } from './paving.js'
 import { shelter } from './townEntrance.js'
 import { bendRoad } from './bendRoad.js'
 import { bendSpot, ditch, inDitch, shoulderEdge } from './bendRoadPlan.js'
-import { grove } from './oldTrees.js'
+import { grove, raiseTrees } from './oldTrees.js'
 import {
   railStop,
   stopSign,
@@ -296,9 +296,9 @@ function brush(context) {
     stems.push([from, knee, wide, tone], [knee, to, wide * 0.7, tone])
   }
   cutStems(scene, season, stems)
-  const near = grove(context, 7703, 0.74)
+  const near = grove(H, 7703, 0.74)
   for (const [x, z, h, r, form] of bendTrees) near.broad(x, z, h, r, form)
-  near.done(95)
+  raiseTrees(context, near.settled(), 95)
 }
 
 // They lie flat, so the snow covers them.

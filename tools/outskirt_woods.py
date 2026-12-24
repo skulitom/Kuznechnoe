@@ -2,7 +2,8 @@
 
 geography.py planted those woods thinly, because nobody could walk there. ArcticDEM shows how high
 the stands are. This writes their heights beside the ways of src/outskirts.js, one letter for each
-square of 8 m, to src/outskirtWoods.json. src/outskirtWoods.js plants them.
+square of 8 m, to src/outskirtWoods.json. src/outskirtWoods.js plants them. The woods round the
+granite steps of src/climbPlan.js are read in the same way.
 
 With --ground it first takes crowns off the ground that relief.py had read as small hills. The
 satellite view shows closed woods on all of them. The hole is filled from its rim, so the slope on
@@ -26,6 +27,8 @@ from crowns import canopy
 from relief import extent
 
 cell, room = 8, 62
+# Round the granite steps east of the town only the nearest trees matter. West of this line the wood is dense.
+crag_room, thin = 46, 1836
 # Crowns that stood as hills: middle x, z and half axes, then the turn in degrees.
 bumps = [
     (314, 2706, 34, 38, 0),  # by the cottage at 2A Kooperatsii
@@ -69,16 +72,23 @@ if __name__ == "__main__":
     graded = subprocess.run(["node", "--input-type=module", "-e", grade], capture_output=True, check=True).stdout
     height = np.frombuffer(graded, "<i2").reshape(1401, 1401) / 100
     crowns = np.nan_to_num(canopy(cache, height))
-    code = "import('./src/outskirts.js').then(m => console.log(JSON.stringify(m.ways)))"
+    code = (
+        "Promise.all([import('./src/outskirts.js'), import('./src/climbPlan.js')])"
+        ".then(([m, c]) => console.log(JSON.stringify({ ...m.ways, crags: c.climbLines.map(l => [l, 0]) })))"
+    )
     ways = json.loads(subprocess.run(["node", "-e", code], capture_output=True, check=True, text=True).stdout)
     pieces = []
     for name, lines in ways.items():
-        shapes = [(LineString(line), half + room) for line, half in lines]
+        shapes = [(LineString(line), half + (crag_room if name == "crags" else room)) for line, half in lines]
+        if name == "crags":
+            shapes = [(g, r) for g, r in shapes if g.bounds[2] > thin]
         west, north = (min(g.bounds[k] - r for g, r in shapes) for k in (0, 1))
         east, south = (max(g.bounds[k] + r for g, r in shapes) for k in (2, 3))
         west, north = max(west, -extent) // cell * cell, max(north, -extent) // cell * cell
         x, z = np.meshgrid(np.arange(west, min(east, extent), cell) + cell / 2, np.arange(north, min(south, extent), cell) + cell / 2)
         close = np.any([g.distance(points(x, z)) < r for g, r in shapes], axis=0)
+        if name == "crags":
+            close &= x > thin
         i, j = np.rint((z + extent) / 2).astype(int), np.rint((x + extent) / 2).astype(int)
         tall = np.rint(nd.percentile_filter(crowns, 70, size=5)[i, j]).astype(int).clip(0, 25)
         rows = ["".join("0123456789abcdefghijklmnop"[h] if c else "." for h, c in zip(*row)) for row in zip(tall, close)]

@@ -194,11 +194,12 @@ export function* roadLampSites(roads) {
   }
 }
 
-export function roadsidePosts(scene, roads, H, frame, rod, surface) {
+export function roadsidePosts(scene, roads, H, frame, rod, surface, solid = []) {
   // Set the foot at the actual verge elevation rather than the road crown.
   const posts = []
   for (const [x, z, ang, old] of roadLampSites(roads)) {
     const { box, local, lamp } = frame(x, H(x, z), z, ang)
+    solid.push(x, H(x, z) + 7.5, z, .17)
     if (old) {
       // Brown with age, without the painted foot, and a steel collar for the arm.
       const tones = [0x54463c, 0x5d4f44, 0x584a3f, 0x4f4339]
