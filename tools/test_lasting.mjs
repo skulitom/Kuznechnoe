@@ -84,6 +84,49 @@ for (const [what, strict] of [['the host', ['host']], ['the guest', ['guest']], 
   })
 }
 
+test('steps go past everything that waits for a lost packet, and need not arrive themselves', async () => {
+  const net = internet(), { a, b, stop } = await pair(net)
+  await until(() => a.hurry('{"n":0}') && b.hurry('{"n":0}'))
+  await until(() => a.news.length && b.news.length)
+  a.news.length = 0
+  net.stuck = true
+  net.lost = text => text === '{"n":2}'
+  b.send('take 5')
+  for (const n of [1, 2, 3]) assert.equal(b.hurry(`{"n":${n}}`), true)
+  await wait(20)
+  assert.deepEqual(a.news, ['{"n":1}', '{"n":3}'])
+  net.stuck = false
+  net.flow()
+  await until(() => a.news.length > 2)
+  assert.deepEqual(a.news.slice(2), ['take 5'])
+  // They also show that the friend is still there, so nobody asks.
+  await wait(1000 / speed)
+  const said = []
+  for (const wire of net.wires) wire.send = text => said.push(text)
+  for (const end = Date.now() + 8000 / speed; Date.now() < end; await wait(5)) for (const link of [a, b]) link.hurry('{"n":4}')
+  assert.deepEqual([a.way, b.way, said], ['direct', 'direct', []])
+  stop()
+})
+
+for (const old of ['host', 'guest']) test(`steps go with everything else when the page of the ${old} is an older one`, async () => {
+  const net = internet()
+  net.older.add(old)
+  const { a, b, stop } = await pair(net)
+  await wait(1500 / speed)
+  assert.deepEqual([a.hurry('{}'), b.hurry('{}')], [false, false])
+  const talk = chatter(a, b)
+  await wait(100)
+  await talk.settle()
+  stop()
+})
+
+test('steps go with everything else through a server', async () => {
+  const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] })
+  assert.deepEqual([a.hurry('{}'), b.hurry('{}')], [false, false])
+  stop()
+  assert.equal(a.hurry('{}'), false)
+})
+
 test('nobody listening on a server learns what is said', async () => {
   const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] })
   a.send('sekret pose')

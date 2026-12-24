@@ -4,7 +4,7 @@ import test from 'node:test'
 import { evenPace } from '../src/evenPace.js'
 import { chase } from '../src/sledPlan.js'
 import { trailWalker } from '../src/trailWalker.js'
-import { invitation, walkParty } from '../src/walkParty.js'
+import { invitation, passOn, readPosition, shorten, walkParty } from '../src/walkParty.js'
 
 const pose = { x: 0, y: 5, z: 0, yaw: 0, pitch: 0, crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
 const paint = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }
@@ -95,4 +95,73 @@ test('a step leaves with the frame that made it, 30 times a second, and says whe
     t.mock.timers.tick(40)
   }
   assert.equal(steps().length, 5)
+})
+
+test('steps may get lost on the way, but not the first and the last, nor what is done between them', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter()
+  peer.destroy = () => {}
+  let ticket, x = 0
+  const seen = [], fires = []
+  const host = walkParty({
+    makePeer: () => peer, changed: (_, key) => { ticket = key }, sample: () => ({ ...pose, x }), clock: Date.now,
+    receive: (p, _, slot) => seen.push([slot, p.x]), onFire: (_, p) => fires.push(p.x),
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const [a, b] = [1, 2].map(() => {
+    const c = Object.assign(new EventEmitter(), { open: true, serialization: 'raw', out: [], hasty: [], send(text) { this.out.push(text) }, hurry(text) { return !!this.hasty.push(text) }, close() { this.open = false } })
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    // Nothing overtakes the first step.
+    c.emit('data', JSON.stringify({ ...pose, x: 99, t: 99900 }), true)
+    c.emit('data', JSON.stringify({ ...pose, t: 99950 }))
+    return c
+  })
+  t.mock.timers.tick(80)
+  const steps = list => list.map(text => /^(from 1 )?\{/.test(text) && (text[0] === 'f' ? 'a' : 'host') + JSON.parse(text.replace('from 1 ', '')).x).filter(Boolean)
+  assert.deepEqual([steps(b.out), b.hasty], [['a0', 'host0'], []])
+  assert.ok(!seen.some(([, x]) => x === 99))
+  // The host walks three steps and stops.
+  b.out.length = seen.length = 0
+  for (x = 1; x < 4; x++) {
+    host.moved()
+    t.mock.timers.tick(30)
+  }
+  x = 3
+  t.mock.timers.tick(1000)
+  assert.deepEqual([steps(b.hasty), steps(b.out)], [['host1', 'host2', 'host3'], ['host3']])
+  assert.equal(b.hasty[1], '{"x":2,"y":5,"z":0,"yaw":0,"pitch":0,"t":1110}')
+  // A guest’s steps go on in the way they came. The second was overtaken, and the clock has gone round.
+  b.out.length = b.hasty.length = 0
+  const step = (x, t, hasty) => a.emit('data', JSON.stringify({ ...pose, x, t }), hasty)
+  for (const [x, at] of [[1, 99983], [3, 50], [2, 16]]) {
+    step(x, at, true)
+    t.mock.timers.tick(40)
+  }
+  // Held up on the way, and still they were there when they put the wood on.
+  step(2.5, 33)
+  step(4, 83, true)
+  a.emit('data', 'fire log')
+  t.mock.timers.tick(100)
+  step(4, 200)
+  assert.deepEqual([seen, fires], [[[1, 1], [1, 3], [1, 4], [1, 4]], [2.5]])
+  assert.deepEqual([steps(b.hasty), steps(b.out)], [['a1', 'a3', 'a4'], ['a4']])
+  // They are short on the way, and whole again when they arrive.
+  assert.equal(b.hasty.at(-1), 'from 1 {"x":4,"y":5,"z":0,"yaw":0,"pitch":0,"t":83}')
+  // Nothing else can come that way.
+  for (const text of ['fire log', 'bye', 'wave', 'from 2 {}']) a.emit('data', text, true)
+  assert.ok(fires.length === 1 && a.open)
+})
+
+test('a short step says as much as a whole one', () => {
+  for (const more of [{}, { crouch: .5, depth: 0 }, { swimming: true, depth: .75, crouch: 0 }, { jumping: true, flip: .5 }, { climbing: true, roof: true }, { upper: true, lens: true, sore: 1 }]) {
+    const step = JSON.stringify({ ...pose, ...more, t: 7 }), short = shorten(step)
+    assert.ok(short.length < step.length - 50 && !/false|(crouch|depth)":0[,}]/.test(short), short)
+    assert.deepEqual(readPosition(short, true), readPosition(step))
+    assert.equal(passOn(short, readPosition(short, true)), passOn(step))
+    // Older pages want to hear everything, and get it.
+    assert.equal(readPosition(short), undefined)
+  }
 })
