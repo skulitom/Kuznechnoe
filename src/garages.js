@@ -319,7 +319,7 @@ export function garageLane({
           [j, v - 0.25, j + 0.125, v - 0.25, j + 0.125, v, j, v],
         )
       }
-      box(u, y + h * 0.5, 0.019, width + 0.19, h + 0.13, 0.09, 0x302c29)
+      box(u, y + h * 0.5, 0.007, width + 0.19, h + 0.13, 0.066, 0x302c29)
       box(u, y + h + 0.13, 0.056, width + 0.42, 0.165, 0.114, 0xb3afa6)
       box(u, y + h + 0.011, 0.106, width + 0.31, 0.079, 0.076, paint)
       for (const side of [-1, 1]) {

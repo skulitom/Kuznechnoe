@@ -2,6 +2,7 @@
 // old walking limits. A plan gives each house its walls, roof and openings, see shkolnayaPlan.js.
 import * as T from 'three'
 import { away } from './sheet.js'
+import { onTrim } from './spatialBatches.js'
 
 const { PI, abs, ceil, cos, floor, hypot, max, min, round, sin } = Math
 
@@ -136,13 +137,13 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
       // Old houses have a carved board over the window.
       if (kind === 'sash') { f.box(u, head + .2, deep + .03, w + .34, .16, .08, trim); f.box(u, head + .31, deep + .05, w * .6, .08, .08, trim) }
     } else {
-      f.box(u, y, deep - .02, w + .2, tall + .16, .1, trim)
+      f.box(u, y, deep - .0275, w + .2, tall + .16, .085, trim)
       skin(f, u - w / 2, u + w / 2, sill, head, tone(doorOf[kind], 1.6), deep + .04)
       f.box(u + w * .36, sill + tall * .48, deep + .07, .05, .16, .05, 0x3a3835)
       if (h.foot < .2) return
       // Steps down to the ground.
       const p = f.local(u, 0, .9), drop = p.y - H(p.x, p.z), n = max(1, ceil(drop / .19))
-      for (let j = 0; j < n; j++) f.box(u, -drop * j / n - (drop - drop * j / n + .1) / 2, .3 + .28 * j, w + .5, drop - drop * j / n + .1, .3, [0x9a9080, 0x7f7666][j % 2])
+      for (let j = 0; j < n; j++) f.box(u, -drop * j / n - (drop - drop * j / n + .1) / 2, .29 + .28 * j, w + .5, drop - drop * j / n + .1, .28, [0x9a9080, 0x7f7666][j % 2])
     }
   }
   function wall(h, f, long, holes, end) {
@@ -350,7 +351,7 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
     if (plaster) plaster.finish(scene, coatPicture(scene, surface), {}, true).name = name + ' brick and plaster'
     const masonwork = stone.finish(scene, courses, {}, true)
     masonwork.name = name + ' masonry'
-    const glazing = panes.finish(scene, frames)
+    const glazing = panes.finish(scene, frames, onTrim)
     glazing.name = name + ' windows'
     glazing.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))
     glazing.material.userData.homeWindows = 'photo'
