@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {
   beds, birch, gardenFence, greenhouse, huts, inTower, knollShrubs, knollTrees, lotMeadow, lotTrees, oldTrees, pines, round, shed, shedPath, slabs, spoil, tower, towerFloor,
-  wallGap, wallPoint, wallThick, walls,
+  wallGap, wallPoint, wallThick, walls, landing, hatchway, tank as cistern, iron,
 } from './waterTowerPlan.js'
 import { reach, tall, towerWall } from './towerGraffiti.js'
 import { numbers, towerBoards, towerBricks } from './towerPaint.js'
@@ -90,7 +90,7 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
   }
   band(tankRadius, head, tank, 'ring', outside(tankRadius))
   band(lining, head, tank, 'ring', soot)
-  band(lining, sill - .7, sill, 'ring', soot)
+  for (const [a, b] of rise(cistern.floor, sill, .9)) band(lining, a, b, 'ring', soot)
   band(tankRadius, sill, head, 'tank', outside(tankRadius))
   band(lining, sill, head, 'tank', soot)
   for (const [middle, half] of gaps.tank()) {
@@ -98,8 +98,8 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
     for (const y of [sill, head]) brickwork.face([at(tankRadius, middle - half, y), at(tankRadius, middle + half, y), at(lining, middle + half, y), at(lining, middle - half, y)], shade(.45), [0, 0, .26, 0, .26, .14, 0, .14])
   }
   band(lining, 0, 0, 'ring', (a, b) => {
-    solid.face([V(tower.x, sill - .7, tower.z), at(lining + .02, b, sill - .7), at(lining + .02, a, sill - .7)], 0x3d3731, null, [0, 1, 2])
     solid.face([at(lining - .02, a, tank), at(lining - .02, b, tank), at(tankRadius, b, tank), at(tankRadius, a, tank)], 0x6d5a4f)
+    tops?.roof?.face([at(lining - .02, a, tank), at(lining - .02, b, tank), at(tankRadius, b, tank), at(tankRadius, a, tank)])
   })
   // What is left of the eaves: black boards on rafter ends, gone at the back and broken at both sides.
   const tar = 0x1f1b18, old = 0x3a322b
@@ -110,6 +110,7 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
     const ring = (h) => [at(tankRadius - .1, a, y + h), at(tankRadius - .1, b, y + h), at(r, b, y + h - .14 + sag), at(r, a, y + h - .14 + sag)]
     solid.face(ring(0), tar)
     solid.face(ring(.1), old)
+    tops?.roof?.face(ring(.1))
     solid.face([at(r, a, y - .14 + sag), at(r, b, y - .14 + sag), at(r, b, y - .02 + sag), at(r, a, y - .02 + sag)], tar)
   })
   // A beam between two points, `w` across and `h` deep.
@@ -225,7 +226,33 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
   const rows = [[tower.floor - .4, door.head, 'door', .7], [door.head, windows.sill, 'none', .6], [windows.sill, windows.head, 'windows', .6], [windows.head, ceiling, 'none', .8]]
   for (const [low, high, open, by] of rows) for (const [a, b] of rise(low, high, by)) band(inner, a, b, open, paper)
   const dim = shade(.36, 1.04)
-  band(inner, 0, 0, 'none', (a, b) => concrete.face([V(tower.x, ceiling, tower.z), at(inner + .02, a, ceiling), at(inner + .02, b, ceiling)], dim, [0, 0, cos(a / 57.3), sin(a / 57.3), cos(b / 57.3), sin(b / 57.3)], [0, 1, 2]))
+  const slab = (radius, y, up, colour) => {
+    const cuts = [hatchway.f[0], hatchway.f[1]], n = 24, lines = [...Array.from({ length: n + 1 }, (_, i) => radius * -cos(i * PI / n)), ...cuts].sort((a, b) => a - b)
+    const reachAt = f => sqrt(Math.max(0, radius * radius - f * f)), p = (f, r) => { const [x, z] = iron(f, r); return V(x, y, z) }
+    for (let i = 1; i < lines.length; i++) {
+      const [a, b] = [lines[i - 1], lines[i]], m = (a + b) / 2
+      if (b - a < 1e-6) continue
+      const open = m > cuts[0] && m < cuts[1], sides = open ? [[-1, hatchway.r[0]], [hatchway.r[1], 1]] : [[-1, 1]]
+      for (const [l, r] of sides) {
+        const at = (f, v) => v === -1 ? -reachAt(f) : v === 1 ? reachAt(f) : v, q = [p(a, at(a, l)), p(b, at(b, l)), p(b, at(b, r)), p(a, at(a, r))]
+        concrete.face(up ? q : q.reverse(), colour, q.flatMap(v => [v.x / 1.2, v.z / 1.2]))
+        if (up) tops?.roof?.face(q)
+      }
+    }
+  }
+  slab(inner + .02, ceiling, false, dim)
+  slab(cistern.lining, cistern.floor, true, shade(.5, 1.04))
+  {
+    const { f: [a, b], r: [c, d] } = hatchway, p = (f, r, y) => { const [x, z] = iron(f, r); return V(x, y, z) }
+    for (const [u, v] of [[[a, c], [b, c]], [[b, c], [b, d]], [[b, d], [a, d]], [[a, d], [a, c]]])
+      concrete.face([p(...u, ceiling), p(...v, ceiling), p(...v, cistern.floor), p(...u, cistern.floor)], shade(.4, 1.03), [0, 0, 1, 0, 1, .4, 0, .4])
+    // Where feet go: the boards of the landing, the top of the wall and the eaves.
+    const { f: [f0, f1], r: [r0, r1], y } = landing
+    tops?.roof?.face([p(f0, r0, y), p(f1, r0, y), p(f1, r1, y), p(f0, r1, y)])
+    const middle = cistern.ladder, on = (t, y) => { const w = at(cistern.lining - .16, middle + t, y); return w }
+    for (const t of [-4.2, 4.2]) rod(on(t, cistern.floor), on(t, tank + .5), .02, 0x3c2f28)
+    for (let h = cistern.rungs[0]; h < cistern.rungs[1] + .01; h += .32) rod(on(-4.2, h), on(4.2, h), .011, 0x3c2f28)
+  }
 
   // The ash floor and the heap, as rings that follow the plan.
   const dark = (r) => shade(.8 - .28 * (r / inner))
@@ -266,7 +293,6 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
   for (const [y, a, b, h] of [[2.02, -116, -105, -.02], [2.9, -116, -110, .02], [3.1, -118, -124, -.46], [3.9, -116, -112, .5], [4.3, -115, -119, .35]]) rod(at(2.1, a, tower.floor + y), at(2.02, b, tower.floor + y + h), .009, 0x2f2a28)
   // Two steel beams and the plate over the hatch.
   for (const r of [-.62, .74]) beam(inIron(-sqrt(4.4 - r * r), r, ceiling - tower.floor - .1), inIron(sqrt(4.4 - r * r), r, ceiling - tower.floor - .1), .12, .2, 0x46392f)
-  block(solid, 0, -1.72, -.82, .1, 1, ceiling - .05, ceiling - .01, shade(.05))
   // Bricks, planks and what visitors left behind.
   for (let i = 0; i < 420; i++) {
     const a = 360 * rand(), r = (inner - .08) * sqrt(.06 + .94 * rand()), [x, z] = round(r, a), away = Math.abs(((a + 180) % 360) - 180)

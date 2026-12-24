@@ -182,7 +182,8 @@ export function sunBlocked(x, z, state, upper) {
 }
 export function sunCeiling(x, z, upper, feet = -Infinity) {
   const p = sunCoords(x, z)
-  if (!p) return Infinity
+  // Neither counts for whoever walks on the roof.
+  if (!p || feet > sill + 5.2) return Infinity
   const [u, d] = p
   // The doorway lintel is below a player standing on the outside canopy.
   if (d < 0 && feet >= sill + 2.25) return Infinity

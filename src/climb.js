@@ -1,5 +1,6 @@
 import { clamp } from './landscape.js'
 import { bark, cord, natural, quarried, turf } from './cragField.js'
+import { rungs } from './ladders.js'
 
 // Climbing with hands and feet. Nothing here knows about cliffs, boulders or balconies. It gets
 // the faces that are drawn near the climber and looks for ledges, edges and cracks in them, as a
@@ -218,8 +219,8 @@ const knotted = 0.92, braced = 0.5, running = 3.3
 
 // `floorAt(x, z, y)` is the highest place to stand there that is not above y. `wet` is 1 in rain or
 // by the water and `cold` is 1 in winter.
-export function climber({ faces, ropes, floorAt, wet = () => 0, cold = () => 0, chance = Math.random, reduced = false }) {
-  const view = wallView(faces, ropes), { at } = view
+export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, cold = () => 0, chance = Math.random, reduced = false }) {
+  const view = wallView(faces, ropes), { at } = view, steps = rungs(ladders)
   let owner = null
 
   function look(c) {
@@ -331,6 +332,8 @@ export function climber({ faces, ropes, floorAt, wet = () => 0, cold = () => 0, 
   // looked for between two heights, from `front` ahead of the body to `far` behind that. Whoever
   // comes down from above starts on rounder rock, up to a lean of `slab`.
   function begin(x, y, z, dx, dz, { far = 0.95, front = 0.3, from = 0.9, to = 1.7, slab = walkable } = {}) {
+    const ladder = steps.at(x, y, z, dx, dz)
+    if (ladder) return steps.begin(ladder, y)
     const c = { x, y, z, nx: -dx, nz: -dz, turn: 0, vu: 0, vv: 0, lean: 0, hold: 0, foot: 0, stuck: 0, age: 0, slipped: 0, stood: false, sway: 0, caught: null, rope: false, run: 0, hop: 0 }
     owner = null
     gather(c)
@@ -488,6 +491,7 @@ export function climber({ faces, ropes, floorAt, wet = () => 0, cold = () => 0, 
   //   { off }     there is no wall here any more
   //   { slip }    a boot or a hand came off, and the body dropped a little
   function advance(c, t, side, lift, hurry, arms) {
+    if (c.ladder) return steps.advance(c, t, side, lift, hurry, arms, floorAt)
     look(c)
     const slippery = max(wet(c.x, c.y, c.z), 0.7 * cold())
     const more = max(1, hypot(side, lift)), du = side / more, dv = lift / more, going = hypot(du, dv) > 0.1
@@ -606,6 +610,8 @@ export function climber({ faces, ropes, floorAt, wet = () => 0, cold = () => 0, 
   // What the arms lose in a second here, or win back as a negative number.
   function strain(c, going, hurry) {
     if (c.stood) return -0.3
+    // On rungs the legs do the work.
+    if (c.ladder) return going ? hurry ? 0.016 : 0.006 : -0.05
     // Whoever hangs in a loop of a rope rests, and nothing is easier than to let it run.
     if (c.rope) return c.run > 0.3 ? 0 : going ? hurry ? 0.07 : 0.03 : -0.12
     const slippery = max(wet(c.x, c.y, c.z), 0.7 * cold())
@@ -618,5 +624,5 @@ export function climber({ faces, ropes, floorAt, wet = () => 0, cold = () => 0, 
   }
   // After `begin` found no wall: a place over a low edge right ahead of the same body.
   const edge = () => overEdge(0, 0, 0)
-  return { view, begin, edge, advance, strain }
+  return { view, begin, edge, advance, strain, ladder: (x, y, z, dx = 0, dz = 0) => steps.at(x, y, z, dx, dz, .34, .8), down: steps.down }
 }

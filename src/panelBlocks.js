@@ -6,6 +6,7 @@ import { endPitch } from './tiledPlan.js'
 // three concrete loggias with a curved soffit below each solid balustrade.
 // The bare ends are in tiledBlock.js.
 export function panelBlocks({
+  tops,
   id,
   L,
   doors,
@@ -188,6 +189,7 @@ export function panelBlocks({
       const a = j * 7 + n * 3 + (id === 69713250 ? 2 : 0)
       const y = 0.653 + n * pitch
       arc(u, w, y, a)
+      tops?.roof?.face([[-1, .09], [1, .09], [1, 1.22], [-1, 1.22]].map(([i, d]) => local(u + i * (w / 2 - .083), y + .107, d)))
       const open = (a % 5 === 1 && n > 0) || a % 11 === 0
       const d = open ? 0.131 : 1.168
       const top = y + pitch - 0.165

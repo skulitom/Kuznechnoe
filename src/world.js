@@ -135,6 +135,8 @@ import { cragPlan } from './cragPlan.js'
 import { cragMeshes } from './crags.js'
 import { cragField } from './cragField.js'
 import { climbable } from './climbable.js'
+import { ladders } from './ladders.js'
+import { barred } from './barred.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { asset, binary } from './assets.js'
@@ -1187,7 +1189,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     faces(...box) {
       for (const { faces } of [churchBrow, lovers, lakeRock, { faces: bankFaces }]) faces(...box)
     },
-  }], seen)
+  }], seen, barred(data))
+  rock.ladders = ladders(H)
   return {
     cats,
     snakes,

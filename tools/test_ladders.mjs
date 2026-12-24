@@ -1,0 +1,191 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { barred } from '../src/barred.js'
+import { ladders, rungs } from '../src/ladders.js'
+import { galleries, mast } from '../src/mastPlan.js'
+import { round, tank, tower } from '../src/waterTowerPlan.js'
+import { walker } from '../src/walk.js'
+import { usedParts } from './usedPhotos.mjs'
+
+const { atan2, abs, hypot, max, min, PI, sin, cos } = Math
+const simple = { x: 0, z: 0, nx: 0, nz: 1, low: 1.2, high: 9, rise: .3, width: .5, exits: [{ x: 0, z: -1, y: 5 }, { x: 0, z: -1, y: 8 }] }
+const run = (hands, c, seconds, side, lift, floor = 0) => {
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    const event = hands.advance(c, 1 / 60, side, lift, false, 1, () => floor)
+    if (event) return event
+  }
+}
+
+test('hands and boots take turns on real rungs, all the way up', () => {
+  const hands = rungs([simple]), c = hands.begin(simple, 0), moves = []
+  let before = c.y
+  const last = c.limbs.map(l => l.y)
+  for (let i = 0; i < 60 * 4; i++) {
+    hands.advance(c, 1 / 60, 0, 1, false, 1, () => 0)
+    assert.ok(c.y >= before - 1e-9)
+    before = c.y
+    c.limbs.forEach((l, k) => {
+      // Every limb holds one of the rungs, and never both hands or both boots let go at once.
+      const n = (l.y - (l.hand ? .012 : .014) - simple.low) / simple.rise
+      assert.ok(abs(n - Math.round(n)) < 1e-6 && n > -.01, `${n}`)
+      if (l.y !== last[k]) moves.push(k)
+      last[k] = l.y
+    })
+    if (i > 15) assert.ok([0, 2].every(k => c.limbs[k].t === 1 || c.limbs[k + 1].t === 1), `${i}`)
+  }
+  assert.ok(c.y > 3, `${c.y}`)
+  // Hand over hand: no limb goes twice before its partner has moved.
+  for (const pair of [[0, 1], [2, 3]]) {
+    const own = moves.filter(k => pair.includes(k))
+    assert.ok(own.length > 8 && own.length < 16, `${own.length} moves on four metres`)
+    assert.ok(own.every((k, i) => !i || k !== own[i - 1]), own.join(' '))
+  }
+})
+
+test('a ladder ends at its floors, and below its last rung nothing is left to hold', () => {
+  const hands = rungs([simple]), up = run(hands, hands.begin(simple, 6), 5, 0, 1)
+  assert.deepEqual(up, { over: { x: 0, z: -1, top: 8, ladder: true } })
+  // The floor on the way is only for those who turn to it.
+  const c = hands.begin(simple, 3.8)
+  assert.equal(run(hands, c, 1, 0, 0), undefined)
+  assert.equal(run(hands, c, 1, 1, 0).over.top, 5)
+  assert.deepEqual(run(hands, hands.begin(simple, .1), 3, 0, -1), { stand: true })
+  assert.deepEqual(run(hands, hands.begin(simple, .1), 3, 0, -1, -9), { off: true })
+  // It can be taken from in front, not from far away, from the side or with the back to it.
+  assert.equal(hands.at(0, 0, .5, 0, -1), simple)
+  for (const [x, z, dx, dz] of [[0, 1.5, 0, -1], [.6, .5, 0, -1], [0, .5, 0, 1]]) assert.equal(hands.at(x, 0, z, dx, dz), undefined)
+  assert.equal(hands.at(0, -1.2, .5, 0, -1), undefined, 'the lowest rung is out of reach')
+  // And from the floor that it leads to.
+  assert.ok(hands.down(0, 8, -.9)?.ladder === simple && !hands.down(3, 8, -.9))
+})
+
+// The whole town, built once.
+let play
+const built = usedParts(16, t => {
+  const s = { x: 1200, z: 0, yaw: 0, pitch: 0, season: 0, mode: 'walk' }, list = ladders(t.H)
+  const rock = { near: () => false, wet: () => 0, ladders: list, faces() {}, barred: barred(t.data), tell: () => {} }
+  const p = walker(t.data, s, true, (x, z) => t.stairHeight(x, z, t.works.level(x, z)), t.H, t.works.handrails, t.roof, { rock, chance: () => 1 })
+  const feet = () => p.surface(s.x, s.z) + s.jump
+  // On the ground or on a floor at the height y.
+  const put = (x, z, y, yaw) => {
+    p.reset()
+    Object.assign(s, { x, z, yaw, seat: null, hang: null, floorY: y == null ? undefined : y + .3 })
+    if (y != null) p.standOnRoof()
+    s.floorY = undefined
+  }
+  const go = (seconds, right, back, fast = false, until = () => false) => {
+    let t = 0
+    for (; t < seconds && !until(); t += 1 / 60) p.step(1 / 60, right, back, fast)
+    return t
+  }
+  play = { ...t, s, p, list, feet, put, go }
+})
+const names = ['mast', 'tower, to the landing', 'tower, in the cage', 'tower, in the tank', 'Pyaterochka', 'Gagarina 5A', 'House of Culture']
+const floors = [, 35.8, 39.56, 44.93, , 28.61]
+
+test('every fixed ladder leads up to its floor and down again', async () => {
+  await built
+  const { s, p, list, feet, put, go } = play
+  assert.equal(list.length, names.length)
+  for (const [i, l] of list.slice(0, 6).entries()) {
+    const far = i === 2 ? .33 : .75, top = max(...l.exits.map(e => e.y))
+    put(l.x + l.nx * far, l.z + l.nz * far, i === 5 ? null : floors[i], atan2(l.nx, l.nz))
+    go(.1, 0, 0)
+    const from = feet()
+    p.jump()
+    let held = false
+    const t = go(130, 0, -1, true, () => { held ||= !!s.climb; return held && !p.climbing && !s.jump })
+    assert.ok(abs(feet() - top) < .12, `${names[i]}: ${feet()} instead of ${top}`)
+    assert.ok(t < 3 + (top - from) / 1.4, `${names[i]}: ${t} s for ${top - from} m`)
+    // Whoever holds the key too long does not walk off the other side.
+    go(1.5, 0, -1, true)
+    assert.ok(feet() > top - .4, `${names[i]}: walked off`)
+    // Down again, from the edge above it.
+    const e = l.exits.at(-1)
+    put(e.x, e.z, e.y, atan2(-(l.x + l.nx * .36 - e.x), -(l.z + l.nz * .36 - e.z)))
+    assert.ok(p.edgeBelow(), `${names[i]}: no way down`)
+    assert.ok(p.climbDown() && s.climb.ladder === l, names[i])
+    go(100, 0, 1, true, () => !s.climb && !s.jump)
+    assert.ok(abs(feet() - from) < .6, `${names[i]}: down at ${feet()} instead of ${from}`)
+  }
+})
+
+test('the gallery of the mast has rails that hold, and a hatch that does not', async () => {
+  await built
+  const { s, p, H, list, feet, put, go } = play, foot = H(mast.x, mast.z), e = list[0].exits
+  assert.equal(e.length, 2)
+  for (const [i, { x, z, y }] of e.entries()) {
+    assert.ok(abs(y - foot - galleries[i].top) < 1e-9)
+    let fell = 0
+    for (let k = 0; k < 16; k++) {
+      put(x, z, y, k * PI / 8)
+      go(3, 0, -1, true, () => feet() < y - .5)
+      if (feet() < y - .5) fell++
+      else assert.ok(hypot(s.x - mast.x, s.z - mast.z) < 2, 'past the rails')
+    }
+    assert.ok(fell < 5, `${fell} of 16 ways end in the hatch`)
+  }
+  assert.ok(e[1].y > 80, 'the best view of the town')
+})
+
+test('whoever falls past the rungs catches them, and lets go again on purpose', async () => {
+  await built
+  const { s, p, list: [l], feet, put, go } = play
+  put(l.x + l.nx * .4, l.z + l.nz * .4, null, atan2(l.nx, l.nz))
+  p.jump()
+  go(20, 0, -1, true, () => s.climb && feet() > 40)
+  const high = feet()
+  p.step(1 / 60, 0, 0, false, undefined, true)
+  assert.ok(!s.climb)
+  for (let t = 0; t < .5; t += 1 / 60) p.step(1 / 60, 0, 0, false, undefined, true)
+  const t = go(3, 0, 0, false, () => !!s.climb)
+  assert.ok(s.climb?.ladder === l && feet() < high - 1 && t < 1, `${feet() - high} m after ${t} s`)
+  assert.ok(!s.slips, 'steel does not scrape like granite')
+})
+
+test('the ladder of the House of Culture takes the shoulders of a friend', async () => {
+  await built
+  const { s, p, list, feet, put, go } = play, l = list[6], at = w => [l.x + l.nx * w, l.z + l.nz * w]
+  put(...at(.8), null, atan2(l.nx, l.nz))
+  p.jump()
+  go(3, 0, -1)
+  assert.ok(!s.climb && feet() < l.low - 3, 'too high for one alone')
+  const [x, z] = at(.7), friend = { slot: 1, x, z, y: p.surface(x, z), crouch: .61, depth: 0 }
+  put(...at(2.2), null, atan2(l.nx, l.nz))
+  let on = 0, jumped = 0
+  for (let t = 0; t < 20 && !(p.onRoof && !p.climbing && feet() > 28); t += 1 / 60) {
+    const far = hypot(s.x - x, s.z - z)
+    if (!on && !s.jump && far < 1.35 && t > .1) p.jump()
+    if (s.onShoulders && !on) on = t
+    if (on && !jumped) friend.crouch = max(0, friend.crouch - 1.2 / 60)
+    if (on && !jumped && t > on + 1.2) { p.jump(); jumped = t }
+    p.step(1 / 60, 0, s.climb || !on && far > .15 || jumped && t > jumped + .15 ? -1 : 0, false, undefined, false, [friend])
+  }
+  assert.ok(p.onRoof && abs(feet() - l.exits[0].y) < .1, `${feet()}`)
+})
+
+test('up on the rim of the water tower one can walk, and down in the empty tank too', async () => {
+  await built
+  const { s, p, feet, put, go } = play
+  const [a, b] = round(tank.lining - .6, 40)
+  put(a, b, tank.floor, atan2(tower.x - a, tower.z - b))
+  go(2, 0, -1)
+  assert.ok(abs(feet() - tank.floor) < .05 && hypot(s.x - tower.x, s.z - tower.z) < tank.lining, `${feet()}, ${hypot(s.x - tower.x, s.z - tower.z)} m from the middle`)
+  const [x, z] = round(tank.lining + .3, 170), [u, v] = round(tank.lining + .3, 190)
+  put(x, z, tower.tank, atan2(x - u, z - v))
+  go(.4, 0, -1)
+  assert.ok(feet() > tower.tank - .3, `${feet()}`)
+})
+
+test('hands leave high voltage and the church alone', async () => {
+  await built
+  const { data } = play, no = barred(data), mid = id => {
+    const ring = data.buildings.find(([i]) => i === id)[1], xs = ring.map(p => p[0]), zs = ring.map(p => p[1])
+    return [(min(...xs) + max(...xs)) / 2, (min(...zs) + max(...zs)) / 2]
+  }
+  for (const id of [147173540, 147173541, 183583309, 23983780]) assert.ok(no(...mid(id)), `${id}`)
+  let pylons = 0
+  for (const [line, high] of data.lines) if (high) for (const [x, z] of line) for (let a = 0; a < 6; a++, pylons++) assert.ok(no(x + 3 * cos(a), z + 3 * sin(a)))
+  assert.ok(pylons > 30)
+  assert.ok(!no(mast.x, mast.z) && !no(tower.x, tower.z) && !no(1200, 0))
+})

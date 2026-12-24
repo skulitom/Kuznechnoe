@@ -49,7 +49,23 @@ export function roofField(terrain) {
     }
     return top
   }
-  return { face, sheet, awning, height }
+  // The lowest floor, eave or canopy that is higher than y.
+  function above(x, z, y) {
+    let low = Infinity
+    const bin = grid.get(key(cell(x), cell(z)))
+    if (!bin) return low
+    for (const p of bin) {
+      if (p.enabled && !p.enabled()) continue
+      const dx = x - p.x, dz = z - p.z
+      const u = dx * p.ux + dz * p.uz, v = dx * p.vx + dz * p.vz
+      if (u >= -1e-7 && v >= -1e-7 && u + v <= 1.0000001) {
+        const h = p.y + u * p.dy + v * p.dv
+        if (h > y && h < low) low = h
+      }
+    }
+    return low
+  }
+  return { face, sheet, awning, height, above }
 }
 
 export const handReach = 2.16
@@ -58,8 +74,9 @@ export const handReach = 2.16
 // Distance and height are measured from the player's centre and soles.
 export function findGrip(roof, x, z, dx, dz, feet, freePeak, clear) {
   const handHeight = feet + handReach
-  const at = (d, side = 0) => roof.height(x + dx * d - dz * side, z + dz * d + dx * side)
-  if (at(0) > feet + 0.04) return // Already underneath an overhang.
+  const at = (d, side = 0) => roof.height(x + dx * d - dz * side, z + dz * d + dx * side, false, handHeight + 0.55)
+  const over = (d, y) => roof.above(x + dx * d, z + dz * d, y)
+  if (over(0, feet + 0.04) <= handHeight) return // Already underneath an overhang.
   for (let i = 1; i <= 16; i++) {
     const distance = i * 0.05
     const lip = at(distance)
@@ -77,7 +94,7 @@ export function findGrip(roof, x, z, dx, dz, feet, freePeak, clear) {
       let blocked = false
       for (let j = 1; j <= i + steps; j++) {
         const d = j * 0.05
-        if (at(d) > clearance || !clear(x + dx * d, z + dz * d, clearance)) {
+        if (over(d, clearance) < clearance + 1.2 || !clear(x + dx * d, z + dz * d, clearance)) {
           blocked = true
           break
         }

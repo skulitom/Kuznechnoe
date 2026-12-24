@@ -41,9 +41,10 @@ export function inTicketOffice(x, z) {
   const p = coords(x, z)
   return !!p && Math.abs(p[0]) < 5.5 && Math.abs(p[1]) < 4.02
 }
-export function ticketCeiling(x, z) {
+// The roof can be climbed, so the ceiling only counts from below.
+export function ticketCeiling(x, z, feet = -Infinity) {
   const p = coords(x, z)
-  if (!p) return Infinity
+  if (!p || feet > datum + 4.4) return Infinity
   const [u, w] = p
   if (Math.abs(u - entry.x) < 0.87 && Math.abs(w - entry.w) < 0.43) return hallLevel + entry.height
   if (Math.abs(u) < 5.5 && Math.abs(w) < 4.02) return hallLevel + 3.32
