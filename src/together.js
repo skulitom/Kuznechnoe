@@ -24,7 +24,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sledding = () => {}, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea, doing = () => null }) {
+export function together({ world, s, player, sledding = () => {}, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea, home = () => ({}), doing = () => null }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -297,6 +297,14 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       return pose ? tea().requested(text, pose, slot) : tea().match(text)
     },
     teaNow: () => tea().row(),
+    // The things to play with in the flat, each by its name.
+    onHome(text, pose, slot) {
+      const [, name, rest] = /^(\w+) (.*)$/.exec(text) ?? [], thing = Object.hasOwn(home(), name ?? '') && home()[name]
+      if (!thing) return false
+      invalidate()
+      return pose ? thing.requested(rest, pose, slot) : thing.match(rest)
+    },
+    homeNow: () => Object.entries(home()).map(([name, thing]) => name + ' ' + thing.row()),
     onHeavy: text => heavy().match(text),
     heavyNow: () => heavy().row(),
     onDoor(i, way, slot) {
@@ -682,16 +690,17 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   }
   // Alone too: a refresh leaves the town as it was.
   function keepWorld() {
-    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), tea: tea().row(), planted: writePlanted(s.planted ?? []) })
+    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), tea: tea().row(), home: Object.fromEntries(Object.entries(home()).map(([name, thing]) => [name, thing.row()])), planted: writePlanted(s.planted ?? []) })
   }
   function returnWorld() {
-    const { items, doors: row, fires: lit, heavy: moved, angels: made, tea: poured, planted } = lastTown()
+    const { items, doors: row, fires: lit, heavy: moved, angels: made, tea: poured, home: played, planted } = lastTown()
     party.layOut(items)
     if (readDoors(row)) doors.match(row, true)
     fires().rekindle(lit)
     if (typeof moved === 'string') heavy().match(moved)
     angels().restore(made)
     tea().match(poured)
+    for (const [name, thing] of Object.entries(home())) if (typeof played?.[name] === 'string') thing.match(played[name])
     if (typeof planted === 'string') s.planted = readPlanted(planted) ?? []
   }
   function keepSession() {
@@ -757,6 +766,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     askAngel: party.askAngel,
     tellTea: party.tellTea,
     askTea: party.askTea,
+    tellHome: party.tellHome,
+    askHome: party.askHome,
     pickUp: party.pickUp,
     get drops() { return party.drops },
     blast: party.blast,
@@ -856,7 +867,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
           entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
           if (entry.strike || entry.five % 1) invalidate()
           // The figure compares them with the frame before.
-          entry.avatar.update(even ? { ...p } : sledding()?.shown(p) ?? p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
+          entry.avatar.update(even ? { ...p } : sledding()?.shown(p) ?? p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? home().sofa?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
           if (plain(p) && (entry.moving > 0 || p.sparkTime || p.lit || p.eating || p.blowing || p.pet != null)) invalidate()
           entry.moving -= dt
         }

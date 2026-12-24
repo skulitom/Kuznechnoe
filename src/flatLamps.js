@@ -7,6 +7,7 @@ import { powered } from './powerCut.js'
 // switches of the hall, the lounge, the room with the cacti and the two small rooms are where
 // photographs show them. The other four are estimates.
 const plain = [1.1, 1.035, 0.96], yellow = [1.11, 0.96, 0.83], between = [1.105, 1, 0.905]
+const candle = { power: 0.62, mean: 0.115, far: 0.95, even: 0.34, tint: [1.4, 0.8, 0.36] }
 export const lamps = {
   hall: { room: 'hall', bulbs: [[1.5, 0.19], [4.6, 0.19]], tint: plain, key: [0.21, 1.44, 0.675, 1, 0] },
   living: { room: 'living', bulbs: [[1.25, 4.67]], tint: plain, key: [2.028, 1.47, 1.536, 0, 1] },
@@ -22,6 +23,10 @@ export const lamps = {
   homework: { room: 'living', bulbs: [[2.935, 4.33]], over: 0.985, power: 1.3, tint: [1.2, 0.98, 0.72], key: [2.96, 0.9, 4.33] },
   ring: { room: 'cactus', bulbs: [[4.068, 3.69]], over: 1.058, power: 0.9, tint: [1.06, 1.05, 1.02], key: [4.01, 0.98, 3.69] },
   desk: { room: 'computer', bulbs: [[4.0, -3.78]], over: 1.27, power: 2.8, tint: [1.12, 1.04, 0.92], key: [4.02, 1.15, -3.79] },
+  // Candles, for when the power is out. They stand on something at the height `stands`.
+  candleKitchen: { flame: true, room: 'kitchen', bulbs: [[2.385, -4.42]], stands: 0.7575, over: 0.92, key: [2.385, 0.87, -4.42], ...candle },
+  candleLounge: { flame: true, room: 'living', bulbs: [[0.8, 5.93]], stands: 0.6152, over: 0.822, key: [0.8, 0.75, 5.93], ...candle },
+  candleCactus: { flame: true, room: 'cactus', bulbs: [[3.46, 3.62]], stands: 0.862, over: 0.934, key: [3.46, 0.91, 3.62], ...candle },
 }
 export const lampNames = Object.keys(lamps)
 
@@ -40,7 +45,7 @@ export function usual(name, { timeOfDay = 'daytime', season, weather = 'clear' }
 // Only what differs from the usual is kept, so everybody agrees without a word. It is
 // forgotten when the hour changes what is usual.
 export const switchedOn = (s, name) => usual(name, s) !== !!s.lamps?.[name]
-export const lampOn = (s, name) => powered(s) && switchedOn(s, name)
+export const lampOn = (s, name) => (lamps[name].flame || powered(s)) && switchedOn(s, name)
 export function settleLamps(s) {
   if (!s.lamps) return false
   let changed = false
@@ -86,7 +91,7 @@ export function lampInView(s, eye) {
     const ahead = -sin(s.yaw) * dx - cos(s.yaw) * dz, aside = cos(s.yaw) * dx - sin(s.yaw) * dz
     if (ahead <= 0) continue
     const off = hypot(atan2(aside, ahead), atan2(-dy, hypot(dx, dz)) - s.pitch)
-    if (off < least) [best, least] = [{ name, on: switchedOn(s, name), at }, off]
+    if (off < least) [best, least] = [{ name, flame: !!lamps[name].flame, on: switchedOn(s, name), at }, off]
   }
   return best && { ...best, off: least }
 }

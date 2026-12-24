@@ -12,6 +12,7 @@ import { calm } from '../src/bodyView.js'
 import { footwork } from '../src/gait.js'
 import { canIds } from '../src/sprayPlan.js'
 import { sceneOutput } from '../src/sceneOutput.js'
+import { long, thick } from '../src/fortPlan.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { passOn, poseActions, position, readPosition } from '../src/walkParty.js'
 
@@ -286,5 +287,25 @@ test('whatever a friend puts on or takes up arrives with the material that is dr
   for (const pose of poses) {
     friend(pose, { frames: 2, avatar })
     for (const { material } of drawn(avatar.root)) for (const m of [material].flat()) assert.ok(known.has(m), JSON.stringify(pose))
+  }
+})
+
+test('whoever sits in a house of sofa cushions bends under its roof', t => {
+  canvas(t)
+  for (const slot of [0, 1, 2, 3]) for (const pitch of [-.4, 0, .5]) {
+    const top = low => {
+      const { root } = friend({ y: .02, seatYaw: 0, pitch, low }, { slot, around: { ground: () => 0 } }), box = new T.Box3(), at = new T.Vector3()
+      // The skin is put on its joints when it is drawn.
+      for (const o of drawn(root)) {
+        o.updateMatrixWorld(true)
+        o.skeleton?.update()
+        const inverse = new T.Matrix4().copy(root.matrixWorld)
+        for (let i = 0; i < o.geometry.attributes.position.count; i++) box.expandByPoint(o.isSkinnedMesh ? o.getVertexPosition(i, at).applyMatrix4(inverse) : o.getVertexPosition(i, at).applyMatrix4(o.matrixWorld))
+      }
+      return box
+    }
+    const box = top(true)
+    assert.ok(box.max.y < long + thick - .02, `${slot} ${pitch}: ${box.max.y}`)
+    assert.ok(box.min.y > -.03, `${slot} ${pitch}: ${box.min.y}`)
   }
 })
