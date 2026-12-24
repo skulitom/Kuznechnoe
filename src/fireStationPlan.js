@@ -3,6 +3,7 @@
 // Heights are metres above the asphalt at the doors. Positions were fitted to
 // eight street panoramas of 2025 and checked against the satellite view.
 import { sampler } from './paving.js'
+import { outside, region } from './convex.js'
 
 export const fireStationId = 172835750
 export const front = { x: 1322.1, z: -250.9, a: Math.atan2(-7.6, -19.3) }
@@ -60,21 +61,7 @@ export const garden = [
   [[24.6, -18.6], [26.95, -17.6], [27.45, -22.7], [24.6, -22.65]],
 ]
 
-// Distance to a convex outline, zero inside.
-export function outside(ring, u, w) {
-  let gap = Infinity, side = 0, within = true
-  for (let i = 0; i < ring.length; i++) {
-    const [a, b] = ring[i], [A, B] = ring[(i + 1) % ring.length]
-    const du = A - a, dw = B - b
-    const turn = Math.sign(du * (w - b) - dw * (u - a))
-    if (turn && side && turn !== side) within = false
-    side ||= turn
-    const t = Math.min(1, Math.max(0, ((u - a) * du + (w - b) * dw) / (du * du + dw * dw)))
-    gap = Math.min(gap, Math.hypot(u - a - t * du, w - b - t * dw))
-  }
-  return within ? 0 : gap
-}
-const nearest = (rings, u, w) => Math.min(...rings.map(ring => outside(ring, u, w)))
+export { outside }
 
 // Rough stone steps climb from the lane to the garden gate.
 export const stair = { top: 26.5, near: -11.2, far: -12.5, risers: 9, rise: 0.127, run: 0.37 }
@@ -159,15 +146,17 @@ export function pastFireStation(road) {
 
 const step = (u, w) => u >= main.length - 0.1 && u <= main.length + entrance.reach &&
   w <= entrance.near + 0.12 && w >= entrance.far - 0.12
+const onYard = region(yard), onGarden = region(garden), onAsphalt = region([...forecourt, ...oldAsphalt, landing])
+const onGrounds = region([...forecourt, ...oldAsphalt, ...yard, ...garden, landing])
 export function fireStationFloor(x, z, ground) {
   if (x < 1276 || x > 1342 || z < -296 || z > -218) return ground
   const [u, w] = stationCoords(x, z)
   if (step(u, w)) return base + entrance.step
   // Start under the threshold, which bridges the edge of the yard.
   if (u >= stair.top - 0.25 && u <= stairEnd && w <= stair.near && w >= stair.far) return Math.max(ground, base + treadLevel(u))
-  if (nearest(yard, u, w) < 1e-6) return base + yardLevel
-  if (nearest(garden, u, w) < 1e-6) return base + gardenLevel
-  if (nearest([...forecourt, ...oldAsphalt, landing], u, w) < 1e-6) return ground + pavingLift
+  if (onYard(u, w)) return base + yardLevel
+  if (onGarden(u, w)) return base + gardenLevel
+  if (onAsphalt(u, w)) return ground + pavingLift
   return ground
 }
 
@@ -178,7 +167,7 @@ export function onFireStation(x, z, pad = 0) {
   const [u, w] = stationCoords(x, z)
   if (u > -pad - 0.3 && u < main.length + pad + 0.3 && w < pad && w > -main.depth - pad) return true
   if (u > 0 && u < annex.right + pad + 0.3 && w < pad && w > -annex.depth - pad) return true
-  return nearest([...forecourt, ...oldAsphalt, ...yard, ...garden, landing], u, w) < pad + 1e-6 ||
+  return onGrounds(u, w, pad) ||
     (u > stair.top - pad && u < stairEnd + pad && w > stair.far - pad && w < stair.near + pad)
 }
 const plot = [[-9, 7], [-21.5, -4], [-21.5, -17], [-7, -22.6], [31, -23], [31, 15], [26.4, 19.3]]
