@@ -75,10 +75,10 @@ export const rock = climbable([cliffs, {
 // The same chances every time.
 export const numbers = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647
 // Somebody standing there who looks along `yaw`, with whatever the walker says about climbing in `news`.
-export function visitor(x, z, yaw = 0, { wet = 0, round, tell = () => {}, ...look } = {}) {
+export function visitor(x, z, yaw = 0, { wet = 0, round, sitting, tell = () => {}, ...look } = {}) {
   const s = { mode: 'walk', x, z, yaw, pitch: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', sunUpper: false, stairStep: 0, ...look }, news = []
   const player = walker(town, s, false, floor, terrain, [], undefined, {
-    round, beneath: (a, b) => floor(a, b) > terrain(a, b) + .05 ? 'stone' : undefined,
+    round, sitting, beneath: (a, b) => floor(a, b) > terrain(a, b) + .05 ? 'stone' : undefined,
     rock: { ...rock, wet: () => wet, tell(kind, limb) { news.push(kind); tell(kind, limb) } }, chance: numbers(11),
   })
   return { s, player, news, feet: () => player.surface(s.x, s.z) + s.jump }

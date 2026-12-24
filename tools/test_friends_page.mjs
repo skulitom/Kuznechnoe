@@ -14,6 +14,7 @@ const element = () => new Proxy({ style: { setProperty: nothing }, dataset: {}, 
 const kept = new Map(), page = element(), heard = {}
 Object.assign(globalThis, {
   Path2D: class { constructor() { return pen } },
+  requestAnimationFrame: run => setTimeout(run, 16),
   document: { createElement: element, getElementById: () => page, addEventListener: nothing, hidden: false, body: element() },
   MutationObserver: class { observe() {} },
   location: new URL('https://example.test/'),
@@ -34,10 +35,10 @@ const stands = more => ({ mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0,
 const quiet = known => () => new Proxy(known, { get: (o, k) => o[k] ?? nothing })
 // This page comes back from a refresh and carries on as the host, or as a guest.
 function open(slot = 0) {
-  const s = stands(), seen = { asked: 0, s }
+  const s = stands(), seen = { asked: 0, figures: [], s }
   const friends = together({ s, player, reduced: false, invalidate: () => seen.asked++, icon: () => '', tell: nothing, dialog: nothing, startHost: () => true, travel: at => Object.assign(s, at), onConditions: nothing,
     modal: { open: false, classList: page.classList, close: nothing }, points: { arm: () => null, forget: nothing, receive: nothing },
-    world: { addVisitor: nothing, cats: { hear: nothing, news: () => [], at: () => null }, tv: { study: { elapsed: null }, lounge: { elapsed: null } } },
+    world: { addVisitor: root => seen.figures.push(root.userData.slot), cats: { hear: nothing, news: () => [], at: () => null }, tv: { study: { elapsed: null }, lounge: { elapsed: null } } },
     ...Object.fromEntries(['fires', 'heavy', 'angels', 'tea', 'ropes', 'belaying', 'summits'].map(k => [k, quiet({ news: () => [], row: () => '' })])) })
   friends.mount()
   keepGroup({ code, host: !slot, slot, me: 'c'.repeat(32), at: position(s, player) })
@@ -68,12 +69,17 @@ async function asked(page, steps, each = nothing) {
 }
 
 test('friends who stand still or are far away do not make the page draw all the time', async t => {
-  const page = open(), one = await friend('one', { x: 6, z: -4 })
+  const page = open()
+  // Their figure is made while nobody has to wait for it.
+  await until(() => page.figures.length)
+  assert.equal(page.friends.others.length, 0)
+  const one = await friend('one', { x: 6, z: -4 })
   t.after(() => {
     one.party.leave()
     heard.pagehide()
   })
   await until(() => page.friends.others.length === 1)
+  assert.deepEqual(page.figures, [1])
   await asked(page, 60)
   assert.equal(await asked(page, 140), 0, 'though they say every two seconds that they are there')
   const walk = i => {
@@ -147,10 +153,12 @@ test('a page in the background catches up once a second without seeing anybody r
   for (let i = 0; i < 4; i++) {
     await wait(1000)
     const now = performance.now()
-    for (let left = (now - caught) / 1000; left > .1; left -= .1) {
-      page.friends.update(.1, now - 1000 * (left - .1))
+    // The steps that src/main.js takes. The last one is shorter, or the next would be longer than it says.
+    for (let left = (now - caught) / 1000; left > 0; left -= .1) {
+      const dt = Math.min(.1, left)
+      page.friends.update(dt, now - 1000 * Math.max(0, left - .1))
       const { x } = page.friends.others[0]
-      if (i) fastest = Math.max(fastest, (x - was) / .1)
+      if (i) fastest = Math.max(fastest, (x - was) / dt)
       was = x
     }
     caught = now
@@ -166,6 +174,7 @@ test('whoever hides stays hidden while the host refreshes the page', async t => 
     heard.pagehide()
   })
   await until(() => host.seen.has(1) && page.friends.others.length === 1, 8000)
+  assert.deepEqual(page.figures, [0])
   page.s.hid = true
   page.friends.moved()
   await until(() => host.seen.get(1).hid)

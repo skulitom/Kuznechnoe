@@ -33,6 +33,8 @@ import { Sled } from './sledIcon.js'
 import { fish } from './fishPlan.js'
 import { bareIce, byHoles } from './icePlan.js'
 import { outings } from './outings.js'
+import { feats } from './feats.js'
+import { sitting } from './hiders.js'
 import { makePhone } from './phone.js'
 import { networking, together } from './together.js'
 import { asset, binary, download, photoURL, previewURL } from './assets.js'
@@ -185,8 +187,9 @@ import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
 import { advanceWindows, windowAction } from './casements.js'
 import { lampInView, settleLamps, toggleLamp } from './flatLamps.js'
+import { flatStep } from './flatPlan.js'
 import { shopAt, shopDoors, standingOpen } from './openShops.js'
-import { advanceHouse, helmets, houseAction, useHouse } from './powerHousePlan.js'
+import { advanceHouse, helmets, houseAction, powerHouse, useHouse } from './powerHousePlan.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus, sunPacks, rocketStand } from './sunPlan.js'
@@ -256,7 +259,8 @@ function award(id) {
   lines.news(() => badgeLine(badges[id], first, lastHand()), first ? 5 : 2.6)
 }
 const calledIt = (kind, id) => kind === 'places' ? labelOf(places.find(p => p.id === id)) : kind === 'cats' ? tr(album[id][0], id)
-  : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : titleOf(id)
+  : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : kind === 'rings' ? tr('Старое кострище', 'An old campfire')
+  : kind === 'paint' ? tr(...cans.find(c => c.id === id).name) : titleOf(id)
 let phone, showRailMap, chooseTape, pc, showComputer, showNotebook
 // Which of the two sets answers, 'study' or 'lounge'.
 const nearSet = () => !player.onRoof && nearTV(s)
@@ -1543,6 +1547,7 @@ function syncThrow() {
   const button = el('throw'), force = tosses?.charging ? .06 + .94 * tosses.force : 0, cast = fishing?.line.stage === 'swing' && .06 + .94 * fishing.line.force
   button.toggleAttribute('hidden', s.mode !== 'walk' || underMe() || !tosses?.inHand())
   for (const [ring, full] of [[button, force], [el('aim'), cast || force]]) {
+    if (!full && !ring.classList.contains('power')) continue
     ring.classList.toggle('power', full > 0)
     ring.style.setProperty('--force', full.toFixed(3))
   }
@@ -1636,13 +1641,14 @@ const providers = [
     return id && { kind: 'action', what: 'can', id, off: 0 }
   },
   // A switch often sits right beside a door. It goes first only when it is looked at.
+  // How high the eyes are takes some finding out, so this is asked only in the flat.
   () => {
-    const what = lampInView(s, walkEye())
+    const what = s.stairStep === flatStep && lampInView(s, walkEye())
     return what && { kind: 'lamp', what, off: what.off }
   },
   // The telephone and the helmets in the control house of the substation.
   () => {
-    const what = houseAction(s, walkEye(), friends?.others.map(p => p.helmet))
+    const what = powerHouse.inside(s.x, s.z) && houseAction(s, walkEye(), friends?.others.map(p => p.helmet))
     return what && { kind: 'duty', what, off: what.off }
   },
   () => {
@@ -1809,10 +1815,14 @@ function interact() {
     el('status').hidden = true
     ambience.purr()
     bag.petCat(what.name)
+    if (treat) bag.unlock('catTreat')
   } else if (kind === 'animal') {
     const likes = likesOf(what.kind)
     if (!meals.treat(likes)) {
-      if (world.animals.pet(what)) el('status').hidden = true
+      if (world.animals.pet(what)) {
+        el('status').hidden = true
+        bag.unlock('dog')
+      }
       return
     }
     if (!world.animals.feed(s)) return
@@ -3312,7 +3322,7 @@ async function start() {
   trip = journey(data.route)
   const underfoot = footing(data)
   const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
-  player = walker(data, s, reduced, world?.H ?? H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature,
+  player = walker(data, s, reduced, world?.H ?? H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature, sitting,
     tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),
     rock: world && { ...world.nature.rock,
       // Whoever is tied in has the rope at the waist, and it hangs nowhere else.
@@ -3467,7 +3477,7 @@ async function start() {
     },
     strength: (x, z, high) => withstands(high ? 'stone' : bareIce(x, z) ? 'ice' : underfoot({ x, z, season: s.season, stairStep: s.stairStep }, false, player.stand(x, z)), s.season === 3 && !indoors(x, z) && !bareIce(x, z)),
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads, newOpenings(data)) : [] })
-  chart = atlas(map, data, H)
+  chart = atlas(map, data, H, () => { dirty = true })
   guide = mapGuide(places, chart, icon, result => {
     if (result && selected) el('close').click()
     if (result && !result.lines && world) visit(result)
@@ -3569,7 +3579,8 @@ async function start() {
     } })
   loose = looseRock({ s, player, ground: world?.terrain, faces: world?.nature.rock.faces, ropes: () => ropes.hung.filter(way => !belaying?.busy(way.path)), friends: () => friends.others, sound: ambience.climb, say: tell, hint,
     startle: p => friends.startle(p, .5), call: slot => friends.talk.receive(tr('Камень!', 'Rock!'), slot) })
-  outing = outings({ s, player, bag, data, friends, snow, quarry })
+  outing = outings({ s, player, bag, data, friends, snow, quarry,
+    also: feats({ s, player, bag, friends, fishing, sledding, campfire, cats: () => world?.cats, animals: () => world?.animals }).step })
   s.goal = lastGoal()
   const way = wayfinder({ s, feet: () => player.surface(s.x, s.z) + s.jump, cats: () => world?.cats.locations(s) ?? [], say: lines.news,
     show: goalBadge({ root: el('app'), icon, stop: () => lead(s, null) }) })
@@ -3639,6 +3650,9 @@ async function start() {
     way.step(dt)
     back.sync()
     watchComputer()
+    // Before the friends, who sit where their sleds are now.
+    if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    ambience.sleds(sledding.sleds)
     friends.update(dt, now)
     stirWater(dt)
     const schedule = friends.schedulesBlasts
@@ -3669,8 +3683,6 @@ async function start() {
     if (poppers.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (s.use && (s.use.left -= dt) <= 0) s.use = null
     if (fishing.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    ambience.sleds(sledding.sleds)
     if ((ropes.step(dt) || world?.unrolling) && s.mode !== 'map') dirty = true
     if (belaying.step(dt) && s.mode !== 'map') dirty = true
     if (loose.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true

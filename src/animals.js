@@ -22,7 +22,8 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
   const live = new Map(), gone = new Map(), last = new Map()
   let open = () => true, drawn, list = [], time = 0, setting, asked, sounds = [], close = false, herder = null, elks, held = null
   const between = (a, b) => a + (b - a) * random()
-  const free = (x, z, kind) => open(x, z) && where(x, z, kind)
+  // Most spots are ruled out by the kind of land, and that is much quicker to tell than what stands in the way.
+  const free = (x, z, kind) => where(x, z, kind) && open(x, z)
 
   function animal(kind, id, x, z, seed) {
     const c = { kind, id, x, y: 0, z, lift: 0, yaw: 2 * PI * random(), pitch: 0, speed: 0, seed: 40 * seed, home: { x, z }, mode: 'rest', age: 0, wait: between(1, 4), size: 1, seen: 1, up: null, ahead: null, pose: stillness(), goal: null }

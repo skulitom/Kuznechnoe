@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, InterleavedBuffer, StaticDrawUsage } from 'three'
+import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedMesh, InterleavedBuffer, StaticDrawUsage } from 'three'
 
 // Before it draws a shape, Three looks up each of its lists of numbers to see whether any of them
 // has changed. With a thousand shapes in view that is some four thousand questions a frame, and
@@ -32,6 +32,13 @@ export function hush(geometry) {
 function wake(geometry) {
   if (geometry && quiet.delete(geometry)) list(geometry, true)
 }
+
+// Which version of the places and colours of copies was sent. Three calls this each time.
+const sent = new WeakMap()
+InstancedBufferAttribute.prototype.onUploadCallback = function () { sent.set(this, this.version) }
+const isSent = list => !list || sent.get(list) === list.version
+// Whether the graphics card has all of a thing as it is now.
+export const isOnCard = ({ geometry, instanceMatrix, instanceColor }) => quiet.has(geometry) && isSent(instanceMatrix) && isSent(instanceColor)
 
 // Another answer as soon as a shape gets or loses a list of numbers, or is thrown away.
 const layouts = new WeakMap()
@@ -75,4 +82,10 @@ const { copy } = prototype
 prototype.copy = function (source) {
   wake(source)
   return copy.call(this, source)
+}
+const { dispose } = InstancedMesh.prototype
+InstancedMesh.prototype.dispose = function () {
+  sent.delete(this.instanceMatrix)
+  sent.delete(this.instanceColor)
+  dispose.call(this)
 }

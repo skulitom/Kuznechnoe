@@ -60,11 +60,17 @@ function chatter(a, b) {
 test('a direct link is used when there is one, and nothing is played through a server', async () => {
   const net = internet(), { a, b, stop } = await pair(net)
   assert.deepEqual([a.way, b.way], ['direct', 'direct'])
-  const before = net.hive.overheard.length + net.emqx.overheard.length
+  // On a busy computer the servers may only get ready now, or have been asked as well.
+  const passed = () => net.hive.overheard.length + net.emqx.overheard.length
+  let before
+  do {
+    before = passed()
+    await wait(100)
+  } while (passed() !== before)
   const talk = chatter(a, b)
   await wait(400)
   assert.ok(await talk.settle() > 15)
-  assert.equal(net.hive.overheard.length + net.emqx.overheard.length, before)
+  assert.equal(passed(), before)
   stop()
 })
 
@@ -83,6 +89,115 @@ for (const [what, strict] of [['the host', ['host']], ['the guest', ['guest']], 
     stop()
   })
 }
+
+test('steps go past everything that waits for a lost packet, and need not arrive themselves', async () => {
+  const net = internet(), { a, b, stop } = await pair(net)
+  await until(() => a.hurry('{"n":0}') && b.hurry('{"n":0}'))
+  await until(() => a.news.length && b.news.length)
+  a.news.length = 0
+  net.stuck = true
+  net.lost = text => text === '{"n":2}'
+  b.send('take 5')
+  for (const n of [1, 2, 3]) assert.equal(b.hurry(`{"n":${n}}`), true)
+  await wait(20)
+  assert.deepEqual(a.news, ['{"n":1}', '{"n":3}'])
+  net.stuck = false
+  net.flow()
+  await until(() => a.news.length > 2)
+  assert.deepEqual(a.news.slice(2), ['take 5'])
+  // They also show that the friend is still there, so nobody asks.
+  await wait(1000 / speed)
+  const said = []
+  for (const wire of net.wires) wire.send = text => said.push(text)
+  for (const end = Date.now() + 8000 / speed; Date.now() < end; await wait(5)) for (const link of [a, b]) link.hurry('{"n":4}')
+  assert.deepEqual([a.way, b.way, said], ['direct', 'direct', []])
+  stop()
+})
+
+for (const old of ['host', 'guest']) test(`steps go with everything else when the page of the ${old} is an older one`, async () => {
+  const net = internet()
+  net.older.add(old)
+  const { a, b, stop } = await pair(net)
+  await wait(1500 / speed)
+  assert.deepEqual([a.hurry('{}'), b.hurry('{}')], [false, false])
+  const talk = chatter(a, b)
+  await wait(100)
+  await talk.settle()
+  stop()
+})
+
+test('steps go with everything else through a server', async () => {
+  const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] })
+  assert.deepEqual([a.hurry('{}'), b.hurry('{}')], [false, false])
+  stop()
+  assert.equal(a.hurry('{}'), false)
+})
+
+for (const [what, strict, older] of [['directly', [], false], ['through a server', ['host'], false], ['to an older page', [], true]]) test(`what a guest says before the greeting is answered goes along with it ${what}, and arrives once`, async () => {
+  const net = internet(), host = end(net, 'host', { host: true }), guest = end(net, 'guest')
+  for (const name of strict) net.strict.add(name)
+  await until(() => host.peer.open && guest.peer.open)
+  const link = guest.dial(), said = [], known = []
+  link.send('join')
+  host.peer.on('connection', l => l.on('data', () => known.push(link.open)))
+  if (!strict.length) await until(() => net.wires.size)
+  for (const wire of net.wires) {
+    const send = wire.send.bind(wire)
+    wire.send = text => {
+      const { m, ...rest } = JSON.parse(text)
+      said.push(rest.c ?? 'play', ...m ?? [])
+      send(older ? JSON.stringify(rest.c ? rest : { ...rest, m }) : text)
+    }
+  }
+  await until(() => host.links[0]?.news.length)
+  if (!strict.length) assert.deepEqual(said.slice(0, 2), ['hello', 'join'])
+  assert.deepEqual(known, [older], 'the host has it before the guest hears from them')
+  host.links[0].send('welcome')
+  await until(() => link.news.length)
+  await wait(2500 / speed)
+  assert.deepEqual([host.links[0].news, link.news], [['join'], ['welcome']])
+  guest.peer.destroy()
+  host.peer.destroy()
+})
+
+for (const [what, strict] of [['directly', []], ['through a server', ['host']]]) test(`a guest who gives up before the answer has come does not stay with the host, ${what}`, async () => {
+  const net = internet(), host = end(net, 'host', { host: true }), guest = end(net, 'guest')
+  for (const name of strict) net.strict.add(name)
+  await until(() => host.peer.open && guest.peer.open)
+  host.peer.on('connection', link => link.on('data', () => guest.peer.destroy()))
+  const link = guest.dial()
+  link.send('join')
+  await until(() => host.links[0]?.closed)
+  assert.deepEqual([host.links[0].news, link.visit], [['join'], undefined])
+  host.peer.destroy()
+})
+
+test('an answer that overtakes the greeting on a server is not lost', async () => {
+  const net = internet()
+  // What is meant for the guest alone takes longer than what the whole group gets.
+  let late = 0
+  for (const { Socket, topics } of [net.hive, net.emqx]) {
+    const { receive } = Socket.prototype
+    Socket.prototype.receive = function (bytes) {
+      const [own] = this.who === 'guest' && bytes[0] === 0x30 && [...topics].find(([, list]) => list.includes(this)) || []
+      if (!own || !new TextDecoder().decode(bytes).includes(own)) return receive.call(this, bytes)
+      late++
+      setTimeout(() => receive.call(this, bytes), 20)
+    }
+  }
+  net.strict.add('host')
+  const host = end(net, 'host', { host: true }), guest = end(net, 'guest'), known = []
+  host.peer.on('connection', link => link.on('data', () => ['welcome', 'pose'].forEach(text => link.send(text))))
+  await until(() => host.peer.open && guest.peer.open)
+  const link = guest.dial()
+  link.on('data', () => known.push(link.open))
+  link.send('join')
+  await until(() => link.news.length > 1)
+  guest.peer.destroy()
+  host.peer.destroy()
+  assert.ok(late)
+  assert.deepEqual([link.news, known], [['welcome', 'pose'], [true, true]])
+})
 
 test('nobody listening on a server learns what is said', async () => {
   const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] })
