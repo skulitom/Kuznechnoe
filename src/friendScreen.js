@@ -7,9 +7,17 @@ const { abs, max, min, sin, sign, hypot } = Math
 export const pilots = {
   half: () => t => ({ y: 1, x: sin(t * 0.9) * 0.8 + sin(t * 0.37), act: t % 1.4 < 1 / 30 }),
   half2: () => t => ({ y: 1, x: sin(t * 0.7) * 0.9 + sin(t * 0.31), second: t % 2.2 < 1 / 30, act: (t + 1) % 2.2 < 1 / 30 }),
-  gta2: game => t => {
-    const { me } = game, stuck = me.car && abs(me.car.v) < 4 && t % 5 > 3
-    return me.car ? { y: stuck ? -1 : 1, x: stuck ? 1 : t % 3.4 < 0.55 ? 1 : 0 } : { x: 0.25, y: -0.4, act: t % 1 < 1 / 30 }
+  gta2: game => {
+    let at, since, side
+    return t => {
+      const { me } = game
+      if (!me.car) return { x: 0.25, y: -0.4, act: t % 1 < 1 / 30 }
+      // The wheels spin against a wall too, so only the way made tells whether the
+      // car is stuck. Then it keeps turning until it finds a way out, not always to
+      // the same side, or two parked cars could send it back and forth for ever.
+      if (!at || hypot(me.x - at.x, me.y - at.y) > 12) [at, since, side] = [{ x: me.x, y: me.y }, t, t % 9 < 4.5 ? 1 : -1]
+      return { y: 1, x: t - since > 1 ? side : t % 3.4 < 0.55 ? 1 : 0 }
+    }
   },
   andreas: game => () => {
     const { me, others } = game, near = others.find(o => o.at > me.at && o.at < me.at + 20 && abs(o.x - me.x) < 0.6)
