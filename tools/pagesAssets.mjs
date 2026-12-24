@@ -54,12 +54,19 @@ export async function markFiles(dir, first) {
     marks[folder + '/' + name] = markOf(await readFile(join(dir, folder, name)))
   }
   for (const path of first) if (!marks[path]) throw new Error('Not in the build: ' + path)
-  const scripts = (await readdir(join(dir, 'assets'))).filter(name => /^(ground|paint)Worker-.*\.js$/.test(name)).sort().map(name => 'assets/' + name)
+  const code = (await readdir(join(dir, 'assets'))).filter(name => name.endsWith('.js')).sort().map(name => 'assets/' + name)
+  const scripts = code.filter(path => /\/(ground|paint)Worker-/.test(path))
   if (scripts.length !== 2) throw new Error('The scripts of the workers have other names now')
   const page = join(dir, 'index.html'), text = await readFile(page, 'utf8'), place = '<script type="module"'
   if (text.split(place).length !== 2) throw new Error('No single place for the downloads in the page')
   const script = `<script id="downloads">window.downloads=(${downloads})(${[marks, first, scripts].map(list => JSON.stringify(list))})</script>`
-  await writeFile(page, text.replace(place, () => script + '\n    ' + place))
+  // The build only has the parts of our script fetched early. As scripts of their own, in the
+  // same order, they also run while the next ones are still on their way. What is imported on
+  // demand is only fetched: the next publication removes it while someone still walks.
+  const early = /\s*<link rel="modulepreload" crossorigin href="([^"]+)">/g
+  const parts = [...text.matchAll(early)].map(([, path]) => `${place} crossorigin src="${path}"></script>`)
+  const later = code.filter(path => !scripts.includes(path) && !text.includes(path)).map(path => `  <link rel="modulepreload" crossorigin href="./${path}">\n  `)
+  await writeFile(page, text.replace(early, '').replace(place, () => [script, ...parts, place].join('\n    ')).replace('</head>', () => later.join('') + '</head>'))
 }
 
 // Cut the needed parts out of a picture and put them side by side.

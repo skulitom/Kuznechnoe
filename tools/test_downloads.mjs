@@ -85,14 +85,17 @@ test('the page carries the marks of the files next to it and begins with the fir
   const first = firstFiles(['concrete_wall_004', 'concrete_moss'])
   for (const folder of ['geo', 'textures', 'assets']) mkdirSync(join(dir, folder))
   const scripts = ['assets/groundWorker-1.js', 'assets/paintWorker-2.js']
-  for (const path of [...scripts, 'assets/index-3.js']) writeFileSync(join(dir, path), 'postMessage(1)')
+  for (const path of [...scripts, 'assets/index-3.js', 'assets/tools-4.js', 'assets/town-5.js', 'assets/oldGames-6.js']) writeFileSync(join(dir, path), 'postMessage(1)')
   for (const path of first) writeFileSync(join(dir, path), path + ' itself')
-  const page = '<head>\n    <script type="module" crossorigin src="./assets/index.js"></script>\n    <link rel="stylesheet" href="./a.css">\n  </head>'
+  const run = name => `\n    <script type="module" crossorigin src="./assets/${name}.js"></script>`, fetched = name => `\n    <link rel="modulepreload" crossorigin href="./assets/${name}.js">`
+  const style = '\n    <link rel="stylesheet" href="./a.css">'
+  const page = '<head>' + run('index-3') + fetched('tools-4') + fetched('town-5') + style + '\n  </head>'
   writeFileSync(join(dir, 'index.html'), page)
   await markFiles(dir, first)
   const made = readFileSync(join(dir, 'index.html'), 'utf8')
   const [whole, script] = made.match(/<script id="downloads">(.*?)<\/script>\s*/s)
-  assert.equal(made.replace(whole, ''), page)
+  assert.equal(made.replace(whole, ''), '<head>' + run('tools-4') + run('town-5') + run('index-3') + style + fetched('oldGames-6') + '\n  </head>',
+    'the parts that others need run first, without waiting for them, and what comes on demand is only fetched')
   // It has to run without anything from its module.
   const web = browser(Object.fromEntries(first.map(path => [path, path + ' itself']))), window = {}
   new Function('window', 'globalThis', script)(window, web)
