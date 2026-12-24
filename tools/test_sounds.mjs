@@ -179,7 +179,7 @@ test('doors, windows, water and small handling sounds are clean and distinct', (
     assert.ok(peak > 0.05 && peak < 1)
     assert.ok(Math.abs(wave[0]) < 1e-6 && Math.abs(wave.at(-1)) < 1e-6)
   }
-  assert.deepEqual(new Set(doorKinds), new Set([...leaves.map(l => l.kind), 'window']))
+  assert.deepEqual(new Set(doorKinds), new Set([...leaves.map(l => l.kind), 'window', 'switch']))
 })
 
 test('a door sounds as it opens, turns back and meets its frame, but not when a walk begins', () => {

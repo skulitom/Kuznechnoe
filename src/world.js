@@ -72,6 +72,7 @@ import { waterLilies } from './waterLilies.js'
 import * as mat from './railMat.js'
 import { railReeds, reedPlots, wetWood } from './railReedPlan.js'
 import { creekStones, creekWood, groveBox } from './creekWood.js'
+import { homeWood } from './homeWood.js'
 import { reedCanopy } from './railReeds.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
@@ -506,6 +507,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     if (x > groveBox[0] && x < groveBox[2] && z > groveBox[1] && z < groveBox[3] && survey[i + 2] & 255) standing.push([x, z])
   }
   creekWood({ streams, H, blocked: pathClose, plants, taken: standing })
+  homeWood({ H, plants, survey, standing: plants.trees, clear: (x, z, margin) => !roads.blocked(x, z, null, margin) })
   const sedge = pondSedge(scene, greens.tufts, season, overcast, small, breeze, reedPlots(wetland, mat, H, pathClose))
   const reedTops = reedCanopy(scene, wetland, H, season, overcast)
   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
@@ -949,7 +951,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     updateGrocer(camera.position, state)
     updateShops(camera.position, state)
     updatePower?.(state)
-    updateStairs(camera.position, state, reduced ? 0 : time)
+    updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value)
     showNotes(state)
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
     showGrasp(mode === 'walk' && heavy?.hands(state), camera, slot)
