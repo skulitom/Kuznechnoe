@@ -16,6 +16,7 @@ import { pineStems } from './undergrowth.js'
 import { cookView } from './cookView.js'
 import { crackerView } from './crackerView.js'
 import { popperView } from './popperView.js'
+import { looseRockView } from './looseRockView.js'
 import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
 import { notesView } from './notes.js'
@@ -831,7 +832,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
   const showThings = thingView(scene, reduced), showCooking = cookView(scene, reduced)
-  const showCrackers = crackerView(scene, reduced), showConfetti = popperView(scene, reduced)
+  const showCrackers = crackerView(scene, reduced), showConfetti = popperView(scene, reduced), showStones = looseRockView(scene)
   campLogs(scene, floor, season)
   cairns(scene, floor, season, assets)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
@@ -904,7 +905,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -985,7 +986,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
         camera.rotateZ(motion.roll)
       }
     }
-    for (const shaken of [snow, crackers, meals, player, belaying]) {
+    for (const shaken of [snow, crackers, meals, player, belaying, loose]) {
       const kick = mode === 'walk' && !reduced && shaken?.kick()
       if (!kick) continue
       camera.rotateX(kick.pitch)
@@ -1010,6 +1011,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time, state.season)
     showCrackers(crackers, state)
     showConfetti(poppers)
+    showStones(loose?.stones)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
     const nursed = mode === 'walk' && !at && !cats.petting && !state.binoculars && soreness(state) > 1 && state

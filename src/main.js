@@ -12,6 +12,7 @@ import { angelPlay } from './angels.js'
 import { summitPlay } from './summits.js'
 import { notebookPage } from './notebookPage.js'
 import { topOf } from './summitPlan.js'
+import { looseRock } from './looseRock.js'
 import { climbPlay, tired } from './climbPlay.js'
 import { climbLog } from './climbLog.js'
 import { footing, softGround } from './footing.js'
@@ -300,7 +301,7 @@ let player,
   nibbling = false,
   wild,
   remedy,
-  meals, toys, poppers, fishing, sledding, ropes,
+  meals, toys, poppers, fishing, sledding, ropes, loose,
   kitchen,
   tea,
   campfire,
@@ -3312,7 +3313,11 @@ async function start() {
       )
   })
   climbs = climbLog({ s, player, bag })
-  climbing = climbPlay({ s, player, sound: ambience.climb, hint, say: tell, log: climbs.tell, touch: () => !finePointer(),
+  climbing = climbPlay({ s, player, sound: ambience.climb, hint, say: tell, touch: () => !finePointer(),
+    log(kind, limb) {
+      climbs.tell(kind, limb)
+      loose.tell(kind, limb)
+    },
     moved() {
       dirty = true
       friends?.moved()
@@ -3531,6 +3536,8 @@ async function start() {
       dirty = true
       friends.moved()
     } })
+  loose = looseRock({ s, player, ground: world?.terrain, faces: world?.nature.rock.faces, friends: () => friends.others, sound: ambience.climb, say: tell, hint,
+    startle: p => friends.startle(p, .5), call: slot => friends.talk.receive(tr('Камень!', 'Rock!'), slot) })
   outing = outings({ s, player, bag, data, friends, snow, quarry })
   s.goal = lastGoal()
   const way = wayfinder({ s, feet: () => player.surface(s.x, s.z) + s.jump, cats: () => world?.cats.locations(s) ?? [], say: lines.news,
@@ -3630,6 +3637,7 @@ async function start() {
     ambience.sleds(sledding.sleds)
     if ((ropes.step(dt) || world?.unrolling) && s.mode !== 'map') dirty = true
     if (belaying.step(dt) && s.mode !== 'map') dirty = true
+    if (loose.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (world?.sloshing && s.mode === 'walk') dirty = true
     if (remedy.step(dt) && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3721,7 +3729,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
@@ -3771,6 +3779,7 @@ async function start() {
         food: meals.status(),
         toys: toys.status(),
         poppers: poppers.status(),
+        ...(loose.stones.length && { stones: loose.stones.length }),
         fishing: fishing.status(),
         sledding: sledding.status(),
         ropes: ropes.status(),

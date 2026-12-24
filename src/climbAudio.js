@@ -52,6 +52,21 @@ const recipes = {
     puff(w, rate, r, { at: .01, attack: .02, decay: 12, length: .36, hertz: 520, q: .5, level: .4, rough: .6 })
     grains(w, rate, r, { at: .05, length: .4, count: 14, low: 900, high: 3600, level: .14, decay: 240, bias: 1.2 })
   } },
+  // A hold breaks off, and grit runs after it.
+  crumble: { gain: .07, seconds: .85, takes: 2, paint(w, r) {
+    impact(w, rate, r, { at: .008, level: 1, balance: [-11, -4, -2, -4, -8, -14, -22, -32], decay: 34 })
+    impact(w, rate, r, { at: .045 + .03 * r(), level: .55, balance: [-18, -9, -3, -3, -6, -11, -19, -29], decay: 46 })
+    grains(w, rate, r, { at: .05, length: .72, count: 32, low: 1100, high: 5200, level: .45, decay: 220, bias: 1.4 })
+  } },
+  // A stone strikes the rock or the ground on its way down.
+  stone: { gain: .1, seconds: .34, takes: 4, paint(w, r) {
+    impact(w, rate, r, { at: .006, level: 1, balance: [-15, -8, -2, -2, -6, -12, -20, -30], decay: 42 })
+    grains(w, rate, r, { at: .02, length: .24, count: 7, low: 1500, high: 4800, level: .14, decay: 260, bias: 1.2 })
+  } },
+  // A stone on a plastic helmet.
+  helm: { gain: .13, seconds: .3, takes: 2, paint(w, r) {
+    impact(w, rate, r, { at: .004, level: 1, balance: [-9, -3, -1, -5, -11, -19, -29, -40], decay: 27, tilt: .25 })
+  } },
   // A fist closes on a knot, and the braid creaks under the weight.
   cord: { gain: .032, seconds: .42, takes: 4, paint(w, r) {
     puff(w, rate, r, { at: .004, attack: .018, decay: 24, length: .16, hertz: 1500 + 500 * r(), q: .6, level: .7, rough: .8 })
