@@ -416,6 +416,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     if (!r) return
     clearInterval(r.timer)
     clearTimeout(r.wait)
+    // Whoever has not answered yet must not let me in any more.
+    if (r.conn && !r.conn.open) r.conn.close()
     if (!r.host) return r
     // Alone again, my own number is the first one, and what lay in my own world comes back.
     for (const item of local.values()) if (r.faces.includes(item.by)) item.by = r.faces.indexOf(item.by)
