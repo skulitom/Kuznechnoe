@@ -154,6 +154,16 @@ export function wallView(faces, ropes) {
       }
       return need
     },
+    // How much of the wall sticks out further than a body that is w away from it, in cells.
+    over(u, from, to, radius, w) {
+      let found = 0
+      const last = min(rows - 1, row(to))
+      for (let c = max(0, ceil((u - radius - left) / across)); c <= min(columns - 1, whole((u + radius - left) / across)); c++) {
+        const d = left + c * across - u, more = sqrt(max(0, radius * radius - d * d))
+        for (let r = max(0, row(from)); r <= last; r++) found += depth[c * rows + r] + more > w
+      }
+      return found
+    },
     // How far out the wall is on average between two heights, and how much of it there is. What
     // lies more than `thick` behind its front is only seen through a lattice, like the other side
     // of a tower.
@@ -238,6 +248,26 @@ export function wallView(faces, ropes) {
       }
       return out
     },
+    // How far somebody gets on the way from one point to another before they are inside the rock, as
+    // a part of it. That counts whichever way it looks, so also what is beside them or behind their
+    // back. The branches of a tree give way.
+    way(u, v, w, u1, v1, w1) {
+      const { nx, nz, tx, tz } = at, x = tx * u + nx * w, z = tz * u + nz * w, dx = tx * (u1 - u) + nx * (w1 - w), dy = v1 - v, dz = tz * (u1 - u) + nz * (w1 - w)
+      let first = 1
+      for (let o = 0; o < 10 * count; o += 10) {
+        if (soup[o + 9] === bark) continue
+        const ax = soup[o], ay = soup[o + 1], az = soup[o + 2], bx = soup[o + 3] - ax, by = soup[o + 4] - ay, bz = soup[o + 5] - az, cx = soup[o + 6] - ax, cy = soup[o + 7] - ay, cz = soup[o + 8] - az
+        const px = by * cz - bz * cy, py = bz * cx - bx * cz, pz = bx * cy - by * cx, det = px * dx + py * dy + pz * dz
+        // Towards the front of the face only. Whoever comes from behind it is on the way out.
+        if (det > -1e-9) continue
+        const X = x - ax, Y = v - ay, Z = z - az, along = -(px * X + py * Y + pz * Z) / det
+        if (along < 0 || along >= first) continue
+        const qx = dy * Z - dz * Y, qy = dz * X - dx * Z, qz = dx * Y - dy * X
+        const i = (cx * qx + cy * qy + cz * qz) / det, j = -(bx * qx + by * qy + bz * qz) / det
+        if (i > -1e-6 && j > -1e-6 && i + j < 1.000001) first = along
+      }
+      return first
+    },
     // The highest face that looks up over a point, between two heights.
     top(x, z, from, to) {
       let y = none
@@ -262,6 +292,8 @@ export function wallView(faces, ropes) {
 const shoulder = 1.44, hip = 0.88, arm = 0.86, leg = 0.98, chest = 0.3, straight = 0.18, hanging = 0.14
 // Less steep than this it is walked up.
 export const walkable = 0.62
+// The heights of the knees, the chest and the eyes, none of which goes through rock.
+const heights = [0.3, 1, 1.6]
 
 // A knot in a rope holds better than most rock, and a boot is pressed flat against the wall by it.
 // Whoever lets the rope run goes down this fast.
@@ -381,14 +413,15 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
   }
 
   // Take hold of a wall ahead, in the direction dx, dz. Gives back the climb, or a word on why not:
-  // 'far' without a wall, 'slope' where it can be walked up and 'smooth' without holds. The wall is
-  // looked for between two heights, from `front` ahead of the body to `far` behind that. Whoever
-  // comes down from above starts on rounder rock, up to a lean of `slab`. After a fall that a tight
-  // rope has `caught`, both hands are on that. `known` is what `around` has found here.
+  // 'far' without a wall or without room in front of it, 'slope' where it can be walked up and
+  // 'smooth' without holds. The wall is looked for between two heights, from `front` ahead of the
+  // body to `far` behind that. Whoever comes down from above starts on rounder rock, up to a lean of
+  // `slab`. After a fall that a tight rope has `caught`, both hands are on that. `known` is what
+  // `around` has found here.
   function begin(x, y, z, dx, dz, { far = 0.95, front = 0.3, from = 0.9, to = 1.7, slab = walkable, caught = false, known } = {}) {
     const ladder = steps.at(x, y, z, dx, dz)
     if (ladder) return steps.begin(ladder, y)
-    const c = { x, y, z, nx: -dx, nz: -dz, turn: 0, vu: 0, vv: 0, lean: 0, hold: 0, foot: 0, stuck: 0, age: 0, slipped: 0, stood: false, sway: 0, caught: null, rope: false, run: 0, hop: 0 }
+    const c = { x, y, z, nx: -dx, nz: -dz, turn: 0, turning: 0, vu: 0, vv: 0, lean: 0, hold: 0, foot: 0, stuck: 0, age: 0, slipped: 0, stood: false, sway: 0, caught: null, rope: false, run: 0, hop: 0 }
     owner = null
     gather(c, known)
     view.draw(-dx, -dz, front)
@@ -406,7 +439,12 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
     if (dx * -c.nx + dz * -c.nz < 0.45) return 'far'
     c.lean = leaning(0, 0)
     if (c.lean > slab && !rope) return 'slope'
-    const w = max(0, view.clear(0, 0.2, 1.9, chest), rope ? line.w + hanging : none)
+    const need = view.clear(0, 0.2, 1.9, chest)
+    let w = max(0, need, rope ? line.w + hanging : none)
+    // There can be more rock behind somebody's back. In a crack that is too narrow for a body nobody
+    // begins to climb.
+    if (w) for (const h of heights) w = min(w, max(0, view.way(0, h, 0, 0, h, w + 0.2) * (w + 0.2) - 0.2))
+    if (!rope && (need > w + 0.42 || heights.some(h => view.way(0, h, w, 0, h, w + 0.25) < 1))) return 'far'
     c.x += c.nx * w
     c.z += c.nz * w
     c.limbs = [-1, 1, -1, 1].map((side, i) => ({ side, hand: i < 2, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, ax: c.nx, ay: 0, az: c.nz, bx: c.nx, by: 0, bz: c.nz, q: 0, kind: 0, cord: false, bare: false, left: true, t: 1, time: 0.2 }))
@@ -573,6 +611,7 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
     let u = (c.x - at.x) * at.tx + (c.z - at.z) * at.tz, v = c.y - at.y, w = (c.x - at.x) * at.nx + (c.z - at.z) * at.nz
     const [lh, rh] = c.limbs
     c.age += t
+    c.turning = 0
     swing(c, t)
     const planted = lh.t === 1 && rh.t === 1
     c.hold += ((worth(lh.q, slippery) + worth(rh.q, slippery)) / 2 - c.hold) * (1 - exp(-8 * t))
@@ -606,8 +645,20 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
       if (a === u) c.vu = 0
       if (b === v) c.vv = 0
     }
+    // Rock beside the chest is not in front of it. In a corner or a crack there is mostly room for the
+    // body a little to the side.
+    const room = (a, b) => {
+      const need = view.clear(a, b + 0.2, b + 1.92, chest)
+      if (need > w + 0.06) for (const d of [0.1, -0.1, 0.2, -0.2, 0.3, -0.3]) {
+        const there = view.clear(a + d, b + 0.2, b + 1.92, chest)
+        if (there > none && there < w + 0.06) return [a + clamp(d, -1.6 * t, 1.6 * t), there]
+      }
+      return [a, need]
+    }
     // Go round what sticks out, but not round half a metre of it.
-    let need = view.clear(a, b + 0.2, b + 1.92, chest), bulge = none
+    const wish = [a, b]
+    let need, bulge = none
+    ;[a, need] = room(a, b)
     // It keeps the body in front of it, with or without a wall.
     if (line) need = max(need, line.w + hanging)
     if (dv < 0 && need > w + 0.1 && need < w + 0.85) {
@@ -622,24 +673,63 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
       }
     }
     if (need === none || need > w + 0.42) {
-      const still = max(view.clear(u, v + 0.2, v + 1.92, chest), line ? line.w + hanging : none)
-      if (need === none && still === none) return { off: true }
+      const [aside, there] = room(u, v), still = max(there, line ? line.w + hanging : none)
+      if (still === none) return { off: true }
       // On the way down the boots arrive on a ledge that sticks out below.
       const ledge = dv < 0 ? floorAt(c.x, c.z, c.y + 0.6) : none
       if (ledge > c.y - 0.02) {
         c.y = ledge
         return { stand: true }
       }
-      a = u
-      b = v
-      c.vu = c.vv = 0
-      need = still
-      c.stuck += t
+      // One part of the move may fit where all of it does not: along below a roof, or up beside a
+      // corner. Whoever is jammed under a bulge can go wherever there is not more of it.
+      const tight = still > w + 0.42, over = (p, q) => view.over(p, q + 0.2, q + 1.92, chest, w + 0.06), much = tight && over(u, v)
+      const part = [wish, [wish[0], v], [u, wish[1]]].find(([p, q]) => {
+        if (p === u && q === v) return
+        if (tight) return over(p, q) <= much
+        const n = view.clear(p, q + 0.2, q + 1.92, chest)
+        return n > none && n <= w + 0.42
+      })
+      if (part) {
+        if (part[0] === u) c.vu = 0
+        if (part[1] === v) c.vv = 0
+        b = part[1]
+        ;[a, need] = tight ? [part[0], still] : room(...part)
+      } else {
+        a = aside
+        b = v
+        c.vu = c.vv = 0
+        need = still
+      }
+      if (!part || a === u && b === v) c.stuck += t
     }
     // Good holds are held with straight arms. That is easier, and shows more of the wall.
     const stand = max(bulge + 0.02, need + straight * (1 - 0.7 * roof) + off)
-    w += min((stand - w) * (1 - exp(-(stand > w ? 14 : 6) * t)), bulge > none ? 1.5 * t : 1)
-    w = max(w, need - 0.05)
+    const was = w
+    w += min((stand - w) * (1 - exp(-(stand > w ? 14 : 6) * t)), (bulge > none ? 1.5 : 3) * t)
+    w = max(w, min(need - 0.05, was + 3 * t))
+    // Rock beside the body or behind it is in the way too, whichever way it looks. Then only one part
+    // of the move is made, or none.
+    const past = (a, w) => {
+      const d = hypot(a - u, w - was)
+      return d < 1e-5 || heights.every(h => view.way(u, v + h, was, a + (a - u) / d * 0.2, v + h, w + (w - was) / d * 0.2) === 1)
+    }
+    if (!past(a, w)) {
+      if (past(a, was)) w = was
+      else {
+        a = u
+        if (!past(u, w)) w = was
+      }
+    }
+    // A chimney can close in on the way up or down. Where the body would be stuck, it stops before.
+    if (b !== v) {
+      const space = b => min(...heights.map(h => min(view.way(a, b + h, w, a, b + h, w + 0.18), view.way(a, b + h, w, a + 0.18, b + h, w), view.way(a, b + h, w, a - 0.18, b + h, w))))
+      const left = heights.some(h => view.way(a, v + h, w, a, b + h, w) < 1) ? 0 : space(b)
+      if (left < 0.8 && left < space(v)) {
+        b = v
+        c.vv = 0
+      }
+    }
     u = a
     v = b
     c.x = at.x + at.tx * u + at.nx * w

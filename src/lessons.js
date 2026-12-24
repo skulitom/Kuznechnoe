@@ -25,6 +25,12 @@ export function lineUp({ read, write, covered = () => false }) {
     // Shown right away. Whoever teaches asks first whether the line is free.
     teach: (lesson, say, stay = 7) => put(say, stay, lesson),
     drop(lesson) { if (now?.lesson === lesson) clear() },
+    // Somebody plays on with something else, and a lesson on show has to suit it.
+    reword() {
+      if (!now?.lesson || read() !== now.text) return
+      write(now.say())
+      now.text = read()
+    },
     get lesson() { return now?.lesson ?? null },
     get free() { return !now && !queue.length && rest <= 0 && !read() && !covered() },
     step(dt) {

@@ -528,9 +528,14 @@ test('the view follows the body round a corner with the next move, unless somebo
     corners++
     assert.equal(v.s.yaw, from)
     v.s.yaw += look
-    const before = v.s.yaw, owed = v.s.climb.owed, turn = v.s.climb.turn
-    press(v, .6, 0, -1)
-    const by = v.s.yaw - before - (v.s.climb ? v.s.climb.turn - turn : 0)
+    const before = v.s.yaw, owed = v.s.climb.owed
+    // What the corner itself turns the body by in the meantime.
+    let more = 0
+    for (let i = 0; i < 36 && v.s.climb; i++) {
+      v.p.step(1 / 60, 0, -1, false)
+      more += v.s.climb?.turning ?? 0
+    }
+    const by = v.s.yaw - before - more
     if (look) assert.ok(Math.abs(by) < .02, `${by}`)
     else assert.ok(by / owed > .8 && by / owed < 1.001, `${by} of ${owed}`)
   }

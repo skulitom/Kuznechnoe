@@ -62,6 +62,11 @@ a:focus-visible {
   outline: 3px solid var(--sun);
   outline-offset: 4px;
 }
+/* After a click the browser would not show where a gamepad is. */
+.padded :is(button, input, a, summary):focus {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
 button:active {
   filter: brightness(0.91);
 }
