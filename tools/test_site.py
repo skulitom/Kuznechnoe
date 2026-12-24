@@ -739,7 +739,7 @@ def inventory(mobile=False):
             break
     use('#shopDoor') if mobile else key('e')
     step(300)
-    assert held() == 'hlopushka' and state()['food']['bag']['hlopushka'] == 6, (held(), state()['food'])
+    assert state()['food']['held'] == 'hlopushka' and state()['food']['bag']['hlopushka'] == 6, state()['food']
     fire()
     step(1700)
     assert state()['poppers']['popped'] == 1 and state()['food']['bag']['hlopushka'] == 5, (state()['poppers'], state()['food'])
