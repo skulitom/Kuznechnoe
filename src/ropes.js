@@ -61,9 +61,22 @@ export function ropePlay({ fits = () => true, used = () => false, guest = () => 
     else if (rope && (ropes().size < mostRopes || ropes().has(rope.id))) ropes().set(rope.id, rope)
     revision++
   }
+  // The host has left, and this player looks after the ropes of the walk from here on.
+  function adopt() {
+    if (away) {
+      // Those that hung in my own town before go back into the bag.
+      for (const _ of own) gain()
+      own.clear()
+      for (const [id, rope] of away) {
+        own.set(id, rope)
+        next = Math.max(next, id + 1)
+      }
+    }
+    forget()
+  }
   const keep = () => [...own.values()].map(writeRope)
   return {
-    use, receive, keep,
+    use, receive, keep, adopt,
     requested(text, pose) {
       const deed = readKnot(text)
       return !!deed && !!apply(deed, pose)

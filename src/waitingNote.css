@@ -1,0 +1,53 @@
+#waitingNote {
+  position: absolute;
+  left: var(--gutter);
+  top: calc(max(25px, env(safe-area-inset-top)) + 78px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(330px, calc(100vw - 2 * var(--gutter)));
+  box-sizing: border-box;
+  padding: 9px 16px 9px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  line-height: 1.35;
+  pointer-events: none;
+  animation: noteIn .35s ease-out;
+}
+#waitingNote[hidden] {
+  display: none;
+}
+#waitingNote svg {
+  flex: none;
+  color: var(--sun);
+  animation: waiting 1.6s ease-in-out infinite alternate;
+}
+@keyframes noteIn {
+  from { opacity: 0; translate: 0 -5px; }
+}
+@keyframes waiting {
+  from { opacity: .35; }
+}
+@media (max-width: 990px), (max-height: 600px) {
+  #waitingNote {
+    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+  }
+  /* Messages wait below it. */
+  #app:has(#waitingNote:not([hidden])) #status {
+    top: calc(max(14px, env(safe-area-inset-top)) + 152px);
+  }
+}
+#app.locked #waitingNote {
+  top: max(16px, env(safe-area-inset-top));
+}
+/* Under the arrows of the friends, while they are there. */
+#app[data-mode='walk']:has(#walkFriend:not([hidden])) #waitingNote {
+  margin-top: 54px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #waitingNote,
+  #waitingNote svg {
+    animation: none;
+  }
+}

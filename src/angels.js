@@ -154,6 +154,11 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
       return !!angel && shared.add(angel)
     },
     news: () => own.list.map(writeAngel),
+    // The host has left, and those of the walk are looked after here from now on.
+    adopt() {
+      own.clear()
+      for (const angel of shared.list) own.add(angel)
+    },
     restore(texts) {
       if (Array.isArray(texts)) for (const text of texts) {
         const angel = readAngel(text)

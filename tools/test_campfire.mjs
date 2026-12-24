@@ -469,6 +469,31 @@ test('a latecomer hears about every fire that is not cold, and lost requests are
   assert.equal(host.fire.requested('nonsense', host.s), false)
 })
 
+test('when the host leaves, their fires burn on for whoever leads now', () => {
+  const { host, guest, link } = pair(), lit = c => c.fire.news().slice(1).map(text => JSON.parse(text)).sort((a, b) => a.i - b.i)
+  host.sticks(4)
+  for (let i = 0; i < 5; i++) host.act()
+  burning(host, 3)
+  for (const text of host.fire.news()) guest.fire.receive(text)
+  const news = lit(host)
+  assert.equal(news.length, 2)
+  // This stick was on its way to the host.
+  guest.sticks(5)
+  guest.face(guest.fire.fires.get(1))
+  guest.fire.use()
+  assert.equal(guest.s.sticks, 4)
+  guest.fire.adopt()
+  link.on = false
+  assert.equal(guest.s.sticks, 5)
+  assert.deepEqual(lit(guest), news)
+  // The next one built gets a number of its own.
+  Object.assign(guest.s, { x: 540, z: 540, pitch: .62 })
+  guest.act()
+  const ids = [...guest.fire.fires.keys()]
+  assert.equal(ids.at(-1), Math.max(...news.map(f => f.i)) + 1)
+  assert.equal(guest.fire.fires.size, camps.length + 2)
+})
+
 const connection = () => Object.assign(new EventEmitter(), { open: true, serialization: 'raw', out: [], send(text) { this.out.push(text) }, close() { this.open = false } })
 const base = { x: 155, z: 24, y: 10, yaw: 0, pitch: 0, crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
 test('the walk carries fires from the host and wishes from the guests', t => {

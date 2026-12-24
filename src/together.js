@@ -1,4 +1,4 @@
-import { UsersRound, Check, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, ChevronsDown, EyeOff } from 'lucide'
+import { UsersRound, Check, CircleX, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, ChevronsDown, EyeOff } from 'lucide'
 import { tr } from './language.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
@@ -12,6 +12,7 @@ import { readPlanted, writePlanted } from './fireworks.js'
 import { readDoors, sharedDoors } from './sharedDoors.js'
 import { keepGroup, keepTown, lastGroup, lastTown } from './resume.js'
 import { newestPage, page } from './pageVersion.js'
+import { waitingNote } from './waitingNote.js'
 import './together.css'
 
 const el = (id) => document.getElementById(id)
@@ -28,6 +29,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   let waving = 0, reply = 0
   // Friends who come back after a refresh are not announced one by one.
   let away = false, reunion = 0
+  // Why everybody waits, who leads after a host who left, and whether a host never came back.
+  let gone, successor = '', expired = false
   const others = []
   let yaw, pitch, back = false
   const actionChanged = poseActions()
@@ -65,6 +68,24 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   const caption = button.querySelector('span')
   button.onclick = wave
   el('app').append(hud)
+  const note = waitingNote(el('app'), icon)
+  function tellWait() {
+    const lead = party.lead, back = tr('Ждём, пока вернётся ', 'Waiting for ') + playerName(lead) + tr('', ' to come back')
+    const lost = tr('Связь прервалась. Подключаемся снова…', 'Connection lost. Reconnecting…')
+    if (mode === 'connected' && !party.leads && ways.get(lead)?.way === 'searching') note(others.some(p => p.slot === lead && p.busy === 'away') ? back : lost)
+    else if (mode !== 'returning') note()
+    else if (gone === 'wait') note(back)
+    else if (gone === 'lost') note(lost)
+    else if (gone === 'heir') note(host ? lost : tr('Ждём, пока подойдёт ', 'Waiting for ') + playerName(lead), 3000)
+    else note(tr('Возвращаемся на прогулку…', 'Getting back to the walk…'), 700)
+  }
+  // While the host is away, friends stay where they were with their eyes closed. Nobody is left
+  // hanging in the air.
+  function standStill(p) {
+    p.busy = 'away'
+    if (p.jumping || p.onShoulders) Object.assign(p, { y: player.surface(p.x, p.z), jumping: false, onShoulders: false })
+    visitors.get(p.slot).badge.classList.add('away')
+  }
 
   // Whether anybody stands on the shoulders of someone at this spot.
   const carries = p => [s, ...others].some(q => q !== p && q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 1)
@@ -168,7 +189,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       'Found your friend, but your networks can’t connect directly or through a server. Try mobile data.',
     ),
     lost: tr('Связь потеряна. Попробуйте подключиться снова.', 'Connection lost. Try joining again.'),
-    ended: tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
+    ended: expired ? tr('Ведущий не вернулся. Прогулка закончилась.', 'The host didn’t come back. The walk is over.') : tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
   })
   // A guest starts out beside the friend who invited them. After that, finding
   // each other again is part of the walk.
@@ -206,7 +227,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       ways = now
       for (const [slot, { way, old, page: theirs }] of now) {
         visitors.get(slot)?.badge.classList.toggle('away', way === 'searching')
-        if (old && !before.get(slot)?.old && (party.slot === 0 || !slot)) tell(playerName(slot) + tr(': старая версия игры. Попросите обновить страницу.', ' has an older version open. Ask them to reload the page.'), 7000)
+        if (old && !before.get(slot)?.old && (host || slot === party.lead)) tell(playerName(slot) + tr(': старая версия игры. Попросите обновить страницу.', ' has an older version open. Ask them to reload the page.'), 7000)
         // Different pages: see which of the two is the one now published.
         if (theirs && page && theirs !== page && newest === undefined) {
           newest = ''
@@ -218,8 +239,16 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         }
       }
       if (showing() && mode === 'connected') open()
+      tellWait()
       invalidate()
     },
+    // The host leaves, and somebody else leads and looks after the town from now on.
+    onHeir(next, left, mine) {
+      if (mine) for (const kept of [fires(), angels()]) kept.adopt()
+      successor = playerName(left) + tr(' вышел. ', ' left. ') + (mine ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
+    },
+    // Frames are what friends walk in. A pose is as old as the last one.
+    clock: () => document.timeline?.currentTime ?? performance.now(),
     onOld: () => tell(tr('Друг не может войти: у него старая версия игры. Попросите обновить страницу.', 'A friend can’t join because they have an older version open. Ask them to reload the page.'), 8000),
     sample: remember,
     conditions: () => s,
@@ -383,11 +412,14 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       tell(playerName(slot) + tr(' машет рукой!', ' waved!'), 2300)
       invalidate()
     },
-    changed(next, code) {
+    changed(next, code, why) {
       const was = mode
       mode = next
       pass = code
-      if (mode !== 'connected') {
+      gone = why
+      if (party.active) ({ host } = party.session)
+      if (next === 'returning' || next === 'waiting' && was === 'returning') others.forEach(standStill)
+      else if (mode !== 'connected') {
         waving = reply = 0
         s.wave = null
         hud.hidden = true
@@ -406,25 +438,32 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       }
       if (!party.active) last = null
       if (mode !== 'connected') ways = new Map()
+      expired = next === 'ended' && was === 'returning'
       const message = errors()[next]
       updateButton()
+      tellWait()
       if (next === 'connected') {
         s.hid ||= back
         back = false
         settling = performance.now() + 2600
         catNews = 0
         if (showing()) modal.close()
+        if (was === 'returning') {
+          // What they have planted and what clings to them is told anew.
+          standing.clear()
+          clothes.clear()
+        }
         if (away) {
           reunion = performance.now() + 3000
-          tell(tr('Снова вместе', 'Together again'), 2300)
+          if (gone !== 'heir') tell(tr('Снова вместе', 'Together again'), 2300)
         } else tell(tr('Друг рядом', 'Walking together'), 2300)
         away = false
       } else if (next === 'returning') {
         away = true
+        if (gone === 'heir') tell(successor, 6000)
         if (showing()) open()
-        else if (was === 'connected') tell(tr('Связь прервалась. Подключаемся снова…', 'Connection lost. Reconnecting…'), 5000)
       } else if (next !== 'idle') {
-        if (next !== 'waiting') away = false
+        if (next !== 'waiting' || gone === 'heir' && !others.length) away = false
         if (was === 'connected' && next === 'waiting')
           tell(tr('Друг вышел. Приглашение ещё действует.', 'Your friend left. The invite is still active.'))
         if (showing()) open()
@@ -482,12 +521,11 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       'Друзья находят друг друга через PeerJS, HiveMQ и EMQX и играют напрямую, поэтому могут видеть IP-адреса друг друга. Если сети не дают соединиться напрямую, игра идёт через HiveMQ или EMQX в зашифрованном виде. Приглашайте только тех, кому доверяете.',
       'Friends find each other through PeerJS, HiveMQ and EMQX and play over a direct link, so they may see each other’s IP addresses. If your networks allow no direct link, play goes through HiveMQ or EMQX, encrypted. Invite only people you trust.',
     )
-    const end = action(
-      'leaveWalk',
-      LogOut,
-      host ? tr('Завершить', 'End walk') : tr('Выйти', 'Leave'),
-      'quiet',
-    )
+    // Whoever leads can also leave the walk to a friend.
+    const heir = party.heir
+    const end = heir !== undefined
+      ? action('leaveWalk', LogOut, tr('Уйти', 'Leave'), 'quiet') + action('endWalk', CircleX, tr('Закончить для всех', 'End for everyone'), 'quiet')
+      : action('leaveWalk', LogOut, host ? tr('Завершить', 'End walk') : tr('Выйти', 'Leave'), 'quiet')
     if (privateCopy) {
       const url = new URL('Kuznechnoe-Friends.html', location.href)
       if (s.mode === 'walk')
@@ -522,7 +560,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       const roster = [party.slot, ...others.map(p => p.slot)].sort().map(slot => {
         const me = slot === party.slot
         const who = me ? tr('Вы', 'You') : playerName(slot)
-        const role = [slot === 0 && tr('Ведущий', 'Host'), !me && connection(slot)].filter(Boolean).join(' · ').replace(/^./, letter => letter.toUpperCase())
+        const role = [slot === party.lead && tr('Ведущий', 'Host'), !me && connection(slot)].filter(Boolean).join(' · ').replace(/^./, letter => letter.toUpperCase())
         const person = others.find(p => p.slot === slot)
         const near = person?.hid || s.hid && (me || person) ? me || person.hid ? tr('прячется', 'hiding') : '' : person && last ? Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m') : ''
         return `<div class="companion">${number(slot)}<div>${who}<small>${role}</small></div><b>${near}</b></div>`
@@ -544,6 +582,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         ${mode === 'connected' ? `<button id="hide" class="hideAway" role="switch" aria-checked="${!!s.hid}">${icon(EyeOff)}<span>${tr('Я прячусь', 'I’m hiding')}</span><i class="switch"></i></button>` : ''}
         ${invite ? '<p>' + hint + '</p><input id="inviteLink" aria-label="' + copy + '" readonly>' : ''}
         <div class="pairActions">${invite ? action('copyInvite', Copy, copy) : ''}${end}</div>
+        ${heir === undefined ? '' : '<small id="heir"></small>'}
         <small>${mode === 'waiting'
           ? tr('Можно гулять, пока ждёте друзей. Приглашение действует до конца прогулки.',
             'Keep exploring while you wait. The invite works until you end the walk.')
@@ -629,13 +668,22 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         }
       }
     }
+    if (el('heir')) el('heir').textContent = tr('Если уйдёте, дальше поведёт ', 'If you leave, ') + playerName(heir) + tr('.', ' leads on.')
     if (el('leaveWalk'))
       el('leaveWalk').onclick = () => {
-        party.leave()
-        guestCode = ''
+        const next = heir !== undefined && playerName(heir)
+        // They can come back by the same invite.
+        guestCode = next ? pass : ''
+        if (next) party.handOver()
+        else party.leave()
         modal.close()
-        tell(tr('Вы гуляете самостоятельно', 'Walking solo'))
+        tell(next ? tr('Вы гуляете самостоятельно. Друзей ведёт ', 'Walking solo. Your friends follow ') + next : tr('Вы гуляете самостоятельно', 'Walking solo'))
       }
+    if (el('endWalk')) el('endWalk').onclick = () => {
+      party.leave()
+      modal.close()
+      tell(tr('Вы гуляете самостоятельно', 'Walking solo'))
+    }
   }
   function acceptLink() {
     if (!world || !location.hash.startsWith('#together=')) return false
@@ -752,7 +800,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     },
     get others() { return others },
     // Somebody else decides what the cats do.
-    get led() { return others.length > 0 && !party.leads },
+    get led() { return mode === 'connected' && others.length > 0 && !party.leads },
     // Nobody is on the map of someone who hides, and they are on nobody's.
     get shown() { return s.hid ? [] : others.filter(p => !p.hid) },
     get waving() { return others.some(p => visitors.get(p.slot).incoming > 0) },

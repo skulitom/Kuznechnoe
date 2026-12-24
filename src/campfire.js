@@ -37,6 +37,17 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     revision++
     for (const act of asked.splice(0)) refund[act]?.()
   }
+  // The host has left, and this player looks after the fires of the walk from here on.
+  function adopt() {
+    if (away) {
+      own.clear()
+      for (const [id, fire] of away) {
+        own.set(id, fire)
+        next = max(next, id + 1)
+      }
+    }
+    forget()
+  }
   const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || s.onShoulders || !!s.wave || !!s.binoculars || s.fling < Infinity
   const eye = () => ({ x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z })
   function aimed() {
@@ -308,7 +319,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     return moving
   }
   return {
-    target, use, stoke, press, release, after, step, receive, requested, news, keep, rekindle,
+    target, use, stoke, press, release, after, step, receive, requested, news, keep, rekindle, adopt,
     get fires() { return fires() },
     around: () => [...fires().values()],
     // A whole log, carried here by two.
