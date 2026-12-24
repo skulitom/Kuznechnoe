@@ -510,16 +510,19 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
   // Nothing that belongs in a meadow or a wood stands in a pond, or on the pavement by the station.
-  function keepDry(rows, stride = 4) {
+  function keepDry(rows, stride = 4, covered = () => false) {
     let kept = 0
     for (let i = 0; i < rows.length; i += stride) {
-      if (streams.inPond(rows[i], rows[i + 2]) || (stride === 4 && onBendPaving(rows[i], rows[i + 2], 0))) continue
+      if (streams.inPond(rows[i], rows[i + 2]) || (stride === 4 && onBendPaving(rows[i], rows[i + 2], 0)) || covered(rows[i], rows[i + 1], rows[i + 2])) continue
       if (kept !== i) for (let k = 0; k < stride; k++) rows[kept + k] = rows[i + k]
       kept += stride
     }
     rows.length = kept
   }
-  for (const rows of [plants.grass, plants.meadow, plants.flowers]) keepDry(rows)
+  // Grass creeps over the edge of a paved yard, but what grows from the ground does not come up through
+  // the middle of it. Weeds in a joint are planted near the top of the paving and stay.
+  const underPad = (x, y, z) => onPad(x, z) && y < H(x, z) + .02 && onPad(x - .4, z) && onPad(x + .4, z) && onPad(x, z - .4) && onPad(x, z + .4)
+  for (const rows of [plants.grass, plants.meadow, plants.flowers]) keepDry(rows, 4, underPad)
   keepDry(plants.shrubs, 8)
   const greens = pondGreens(data.lakes, streams.pondGround, (x, z, gap) => roads.blocked(x, z, null, gap))
   for (const v of greens.shrubs) plants.shrubs.push(v)
