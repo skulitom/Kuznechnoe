@@ -33,7 +33,7 @@ import { fireweed } from './plantAtlas.js'
 import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL, woodGLSL, standingStem } from './treeDetail.js'
 import { climbTrees } from './climbTrees.js'
 import { plantTree, plantShrub, treePose, heldAt, raised, variationGLSL } from './treePlacement.js'
-import { brightest, treeViews, viewGLSL } from './treeViews.js'
+import { brightest, formLimits, treeViews, viewGLSL } from './treeViews.js'
 import { clearing, onExercisePad } from './centralPlan.js'
 import { inGrocer } from './grocerPlan.js'
 import { inPlots } from './upperPlots.js'
@@ -90,7 +90,7 @@ import * as T from 'three'
 import { plantGlade } from './glades.js'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
 import { hash, treeIndex } from './fallenSticks.js'
-import { drawnKind, isLeafy, treeHeight, treeKind } from './treeKinds.js'
+import { drawnKind, grownAmongOthers, isLeafy, treeHeight, treeKind } from './treeKinds.js'
 import { groveGround } from './groveGround.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
@@ -1250,7 +1250,8 @@ export function forest(
   geom.setIndex([0, 1, 2, 0, 2, 3])
   const pos = [],
     colour = []
-  let spared = 0
+  // Trees that this device leaves out, with the same four numbers as in `pos`.
+  const spared = []
   // Which of them grow on phones too.
   const common = []
   for (let i = 0; i < trees.length; i += 3) {
@@ -1370,14 +1371,15 @@ export function forest(
     // A phone draws fewer of the low trees. Everything else about the forest is the same on every
     // device, because friends climb its trees together and tie their ropes to them.
     const share = hash(x, z, 5), rare = h < everywhere && share < 0.45
+    const [u, v] = foothold(x, z), tall = marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H)
     if (software ? share < 0.88 : small && rare) {
-      spared++
+      // Its neighbours still grew up beside it.
+      plantTree(spared, u, 0, v, tall, broad)
       for (let j = 0; j < 4; j++) rand()
       continue
     }
     common.push(!rare)
-    const [u, v] = foothold(x, z)
-    plantTree(pos, u, treeGround(u, v), v, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
+    plantTree(pos, u, treeGround(u, v), v, tall, broad)
     colour.push(drawnKind(kind, broad, Math.floor(rand() * 4)), rand(), rand(), rand())
   }
   // The remaining entries include loose sprays on independently modelled
@@ -1451,6 +1453,7 @@ export function forest(
     }
     colour.push(4 + k, a, b, d)
   }
+  grownAmongOthers(pos, colour, spared)
   geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(pos), 4))
   geom.setAttribute('species', new T.InstancedBufferAttribute(new Float32Array(colour), 4))
   const range = small ? 76 : 112
@@ -1475,10 +1478,11 @@ export function forest(
     vec3 treeTint(vec4 base,vec4 species,float leaf,vec3 season) {
       float kind=species.x;
       bool birchen=kind<5.5, alder=kind>6.1&&kind<6.5, rowan=kind>6.5&&kind<6.9, aspen=kind>6.9&&kind<7.5;
-      vec3 pine=mix(vec3(.018,.054,.033),vec3(.098,.156,.06),species.y);
+      // Neighbours of one kind differ less than the kinds do.
+      vec3 pine=mix(vec3(.018,.054,.033),vec3(.098,.156,.06),.2+.6*species.y);
       // Sunlit needles are olive, not blue, and a pine is lighter than a spruce.
       pine*=kind<.5||kind>11.5?vec3(1.42,1.08,.72):vec3(1.08,.98,.74);
-      vec3 birch=mix(vec3(.047,.147,.046),vec3(.219,.354,.087),species.y);
+      vec3 birch=mix(vec3(.047,.147,.046),vec3(.219,.354,.087),kind>7.5?species.y:.12+.76*species.y);
       if(alder)birch*=vec3(.74,.84,.84);
       if(aspen)birch*=vec3(.94,.95,1.24);
       birch=mix(birch,vec3(.27,.49,.101),season.x*.62);
@@ -1535,9 +1539,10 @@ export function forest(
       ${viewGLSL}
       ${detailGLSL}
       ${breezeGLSL}
+      ${woodGLSL}
       attribute float treeLimit;
       uniform vec3 season;
-      varying vec3 toEye,vViewPosition,one,other,tint;
+      varying vec3 toEye,vViewPosition,one,other,tint,bark;
       varying vec2 spot,cell;
       varying float detail,between,rise,bare,form,raised,snow,haze;
       void main(){
@@ -1550,24 +1555,25 @@ export function forest(
         if(detail>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
         bare=leafless(base,species,season);
         form=float(formOf(base,species));
-        raised=form<3.5?step(1.5,species.w):0.;
+        raised=form<${formLimits.upright}?step(1.5,species.w):0.;
         vec3 point=treeVertex(base,species,position.xy,bare,spot,cell,one,other,between,rise);
         if(far<120.){
           float bend=position.y*base.w*(1.-smoothstep(60.,120.,far));
-          point.xz+=vec2(1.,.42)*gust(base.xz)*bend*(form>3.5?.028:.011);
+          point.xz+=vec2(1.,.42)*gust(base.xz)*bend*(form>${formLimits.upright}?.028:.011);
         }
         toEye=cameraPosition-point;
         vec4 view=viewMatrix*vec4(point,1.);
         vViewPosition=-view.xyz;
         gl_Position=projectionMatrix*view;
-        tint=treeTint(base,species,form>6.5?0.:step(3.5,species.x),season);
-        snow=form<1.5||form>6.5?season.z*mix(.13,.82,variationOf(species.w)):0.;
+        bark=slenderBark(species.x,1.);
+        tint=treeTint(base,species,form>${formLimits.bough}?0.:step(3.5,species.x),season);
+        snow=form<${formLimits.needles}||form>${formLimits.bough}?season.z*mix(.13,.82,variationOf(species.w)):0.;
         haze=1.-exp(-pow(far*.00040,2.35));
       }`,
     fragmentShader: `
       uniform sampler2D trees,bareTrees;
       uniform float overcast;
-      varying vec3 toEye,vViewPosition,one,other,tint;
+      varying vec3 toEye,vViewPosition,one,other,tint,bark;
       varying vec2 spot,cell;
       varying float detail,between,rise,bare,form,raised,snow,haze;
       ${detailGLSL}
@@ -1584,15 +1590,15 @@ export function forest(
         t.rgb/=t.a;
         vec3 leaf=tint*${brightest.toFixed(1)}*mix(1.,.742,overcast);
         // Bushes are darker towards the ground, near and far alike.
-        if(form>5.5 && form<6.5)leaf*=vec3(.61,.77,.59)*(.5+.75*smoothstep(.1,.85,rise));
+        if(form>${formLimits.bush} && form<${formLimits.bough})leaf*=vec3(.61,.77,.59)*(.5+.75*smoothstep(.1,.85,rise));
         // Which wood it is. The trunk below a raised crown is dark, so no white birch goes on from it.
-        vec3 wood=twig/brightness(twig);
-        float white=form>1.5 && form<2.5?min(1.,t.b*1.4):0.;
+        vec3 wood=form>${formLimits.upright - 1} && form<${formLimits.upright}?bark/.155:twig/brightness(twig);
+        float white=form>${formLimits.needles} && form<${formLimits.birch}?min(1.,t.b*1.4):0.;
         if(raised>.5)t.g*=mix(1.3,.4,white);
         else wood=mix(wood,vec3(1.03,.995,.9),white);
         // Only the pine is orange higher up. A spruce stays grey-brown.
-        if(form<.5)wood=mix(wood,vec3(1.8,.78,.34),smoothstep(.17,.61,rise));
-        else if(form<1.5)wood=vec3(1.14,.98,.8);
+        if(form<${formLimits.pine})wood=mix(vec3(1.22,.94,.72),vec3(1.8,.78,.34),smoothstep(.16,.5,rise));
+        else if(form<${formLimits.needles})wood=vec3(1.14,.98,.8);
         wood*=mix(1.,mix(.8,.59,white),overcast);
         vec3 c=sqrt(leaf)*t.r+sqrt(wood)*t.g;
         c*=c;
@@ -1644,7 +1650,7 @@ export function forest(
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
   const prepareSeasons = renderer => { views.take(renderer, true) }
-  return { refreshTrees, shoots: updateDetail, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared)] }
+  return { refreshTrees, shoots: updateDetail, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared.length / 4)] }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

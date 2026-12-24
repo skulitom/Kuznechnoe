@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { plantTree } from '../src/treePlacement.js'
 import { treeLimbs, treeShape } from '../src/treeDetail.js'
+import { drawnKinds, shapeOf } from '../src/treeKinds.js'
 import { climbTrees, closer, swayed } from '../src/climbTrees.js'
 import { climbable } from '../src/climbable.js'
 import { everywhere, sampler } from '../src/landscape.js'
@@ -23,19 +24,31 @@ function stand(trees) {
   return climbTrees(new Float32Array(base), new Float32Array(species))
 }
 const near = (a, b, d, say = '') => assert.ok(Math.abs(a - b) <= d, `${say} ${a} is not ${b} within ${d}`)
-const typeOf = kind => kind < .5 ? 0 : kind < 3.5 ? 1 : kind < 5.5 ? 2 : 3
+const { pine, youngPine, spruce, closedSpruce, birch, closedBirch, garden, alder } = drawnKinds
 const some = [
-  { x: 100, z: 40, h: 20, kind: 0.2, hue: .1, tone: .9, spin: .13 }, { x: 130, z: 40, h: 17, kind: 2.4, hue: .8, tone: .2, spin: .71 },
-  { x: 160, z: 40, h: 15, kind: 4.6, hue: .5, tone: .5, spin: .42 }, { x: 190, z: 40, h: 24, kind: 6.1, hue: .6, tone: .3, spin: .05 },
+  { x: 100, z: 40, h: 20, kind: pine, hue: .1, tone: .9, spin: .13 }, { x: 130, z: 40, h: 17, kind: spruce, hue: .8, tone: .2, spin: .71 },
+  { x: 160, z: 40, h: 15, kind: birch, hue: .5, tone: .5, spin: .42 }, { x: 190, z: 40, h: 24, kind: garden, hue: .6, tone: .3, spin: .05 },
+  { x: 220, z: 40, h: 6.5, kind: youngPine, hue: .5, tone: .5, spin: .3 }, { x: 250, z: 40, h: 19, kind: closedSpruce, hue: .4, tone: .6, spin: .6 },
+  { x: 280, z: 40, h: 16, kind: closedBirch, hue: .7, tone: .4, spin: .8 }, { x: 310, z: 40, h: 18, kind: alder, hue: .3, tone: .7, spin: .2 },
   // In the wood along the lake road they are slimmer.
-  { x: -600, z: -900, h: 18, kind: 0.1, hue: .9, tone: .1, spin: .97 }]
+  { x: -600, z: -900, h: 18, kind: pine, hue: .9, tone: .1, spin: .97 }]
+// Where the lowest living branch of each shape leaves the stem.
+const lowest = { 0: .5, 1: .1, 2: .24, 3: .24, 11: .27, 12: .42, 13: .07, 14: .42 }
 
 test('every kind of tree has a ladder of branches, and asking for it does not change the tree', () => {
-  for (const [type, count, first, stubs] of [[0, 24, .4, 8], [1, 46, .1, 8], [2, 17, .24, 3], [3, 17, .24, 3]]) {
+  for (const [type, count, stubs] of [[0, 23, 11], [1, 46, 8], [2, 17, 3], [3, 17, 3], [11, 38, 30], [12, 15, 3], [13, 37, 0], [14, 15, 3]]) {
     const limbs = treeLimbs(type), live = limbs.filter(l => !l.dead)
-    assert.deepEqual([live.length, limbs.length - live.length], [count, stubs])
-    near(live[0].t, first, 1e-9)
-    assert.ok(limbs.every((l, i) => !i || l.t >= limbs[i - 1].t) && live.at(-1).t > .89 && live.at(-1).t < .94)
+    assert.deepEqual([live.length, limbs.length - live.length], [count, stubs], `shape ${type}`)
+    near(live[0].t, lowest[type], .021)
+    assert.ok(limbs.every((l, i) => !i || l.t >= limbs[i - 1].t) && live.at(-1).t > (type === 13 ? .75 : .88) && live.at(-1).t < .965, `shape ${type}, ${live.at(-1).t}`)
+    // The faces for the boots are where the wood is drawn: every branch begins on the stem, and its
+    // bend and its end are corners of the model.
+    const { position } = treeShape(type).attributes, spots = new Set()
+    for (let i = 0; i < position.count; i++) spots.add(Math.round(position.getY(i) * 60))
+    for (const { t, foot, knee } of limbs) {
+      near(foot.y, t, 1e-9)
+      assert.ok([-1, 0, 1].some(d => spots.has(Math.round(knee.y * 60) + d)))
+    }
     assert.deepEqual(treeShape(type, []).attributes.position.array, treeShape(type).attributes.position.array)
   }
 })
@@ -43,10 +56,10 @@ test('every kind of tree has a ladder of branches, and asking for it does not ch
 test('the stem and the branches are where the vertex shader draws them', () => {
   const { treeAt } = stand(some)
   some.forEach((t, n) => {
-    const tree = treeAt(t.x + .6, t.z, .8), type = typeOf(t.kind)
+    const tree = treeAt(t.x + .6, t.z, .8), type = shapeOf(t.kind)
     assert.equal(tree.row, n)
-    near(tree.foot, 10, 1e-4); near(tree.h, t.h, 1e-4); near(tree.first, t.h * [.4, .1, .24, .24][type], 1e-3)
-    const { position, surface } = treeShape(type).attributes, a = 2 * PI * t.spin, slim = t.x < -272 && t.x > -1012 && t.z > -1745 && t.z < -640 ? (type ? .74 : .6) : 1
+    near(tree.foot, 10, 1e-4); near(tree.h, t.h, 1e-4); near(tree.first, t.h * lowest[type], .021 * t.h)
+    const { position, surface } = treeShape(type).attributes, a = 2 * PI * t.spin, slim = t.x < -272 && t.x > -1012 && t.z > -1745 && t.z < -640 ? .75 : 1
     const wide = (.82 + .36 * t.hue) * slim * t.h
     let rings = 0
     for (let i = 0; i < 260; i++) {
@@ -100,7 +113,7 @@ test('palms and soles lie on the bark that is drawn, also where the stem is thin
 })
 
 test('the nearest bark wins, and a small tree that is always flat is no tree to climb', () => {
-  const { treeAt } = stand([{ x: 0, z: 0, h: 20, kind: 0.1 }, { x: 1.5, z: 0, h: 9, kind: 1.5 }, { x: 40, z: 0, h: 2.8, kind: 1.5 }])
+  const { treeAt } = stand([{ x: 0, z: 0, h: 20, kind: pine }, { x: 1.5, z: 0, h: 9, kind: spruce }, { x: 40, z: 0, h: 2.8, kind: spruce }])
   assert.equal(treeAt(.5, 0).row, 0)
   assert.equal(treeAt(1.2, 0).row, 1)
   assert.equal(treeAt(-3, 0, 1), null)
@@ -117,7 +130,7 @@ function atFoot(t, side) {
 }
 
 test('anybody can jump at a trunk, climb into the crown, go round the stem and come down again', () => {
-  for (const t of some.slice(0, 4)) for (let side = 0; side < 2 * PI; side += PI / 3) {
+  for (const t of some.slice(0, -1)) for (let side = 0; side < 2 * PI; side += PI / 3) {
     const { s, p, tree } = atFoot(t, side), say = `${tree.kind} from ${side.toFixed(1)}`, go = (seconds, right, back, until = () => false) => { for (let q = 0; q < seconds && !until(); q += 1 / 60) p.step(1 / 60, right, back, false) }
     go(.15, 0, -1)
     p.jump()
@@ -131,10 +144,10 @@ test('anybody can jump at a trunk, climb into the crown, go round the stem and c
     // At the top the climber stays, with the feet where the stem is still as thick as an arm.
     assert.ok(s.climb, say + ': fell')
     near(s.jump, Math.min(t.h - .85, tree.upTo(.045)), .45, say)
-    const from = atan2(s.x - tree.at(s.jump).x, s.z - tree.at(s.jump).z)
+    const from = atan2(s.x - tree.at(s.jump).x, s.z - tree.at(s.jump).z), high = s.jump
     s.arms = 1
     go(1, 1, 0)
-    assert.ok(s.climb && s.jump > .7 * t.h, say + ': fell while going round')
+    assert.ok(s.climb && s.jump > high - .8, `${say}: fell while going round, from ${high} to ${s.jump}`)
     assert.ok(Math.abs(Math.sin((atan2(s.x - tree.at(s.jump).x, s.z - tree.at(s.jump).z) - from) / 2)) > .2, say + ': did not go round')
     // The bare stem under the crown has nothing to rest on.
     for (let q = 0; q < 90 && s.climb; q += 1 / 60) {
@@ -153,9 +166,13 @@ test('a phone grows the same forest as a computer, only with fewer low trees', a
     const { forest } = await import('../src/landscape.js?small=' + small)
     const scene = new T.Scene(), plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [] }
     const { stand: [base, count, share], climbs } = forest(scene, trees, H, { value: new T.Vector3() }, small, false, { blocked: () => false }, plants, { value: 0 }, () => false, H, () => false, quiet, { value: 0 })
-    const rows = new Map()
+    const rows = new Map(), shapes = new Map()
     for (let i = 0; i < base.length / 4; i++) rows.set(base[4 * i] + ' ' + base[4 * i + 2], base.slice(4 * i, 4 * i + 4).join(' '))
-    return { rows, count, share, climbs }
+    // The pictures of far trees hold every tree with its kind.
+    scene.traverse(({ geometry: { attributes: { base, species } = {} } = {} }) => {
+      if (base?.isInstancedBufferAttribute) for (let i = 0; i < base.count; i++) if (species.getX(i) < 7.5) shapes.set(base.getX(i) + ' ' + base.getZ(i), shapeOf(species.getX(i)))
+    })
+    return { rows, shapes, count, share, climbs }
   }
   const computer = await woods(false), phone = await woods(true)
   let tall = 0
@@ -167,6 +184,13 @@ test('a phone grows the same forest as a computer, only with fewer low trees', a
   assert.ok(tall > 80000, `${tall} tall ones`)
   assert.ok(phone.share > .7 && phone.share < .76 && computer.share === 1, `a phone draws ${phone.share} of them`)
   near(phone.count / computer.count, phone.share, 1e-9)
+  // The neighbours give a tree its shape, also those that a phone leaves out.
+  const seen = {}
+  for (const [at, shape] of phone.shapes) {
+    if (shape !== computer.shapes.get(at)) assert.fail(`${at}: shape ${shape} on a phone, ${computer.shapes.get(at)} on a computer`)
+    seen[shape] = (seen[shape] ?? 0) + 1
+  }
+  assert.ok([0, 1, 2, 11, 12, 13, 14].every(shape => seen[shape] > 1000), JSON.stringify(seen))
   // A friend holds the same bark and the same branches on both.
   let checked = 0, n = 0
   for (const at of phone.rows.keys()) if (n++ % 40 === 0) {

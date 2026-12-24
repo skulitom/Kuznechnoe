@@ -1,12 +1,12 @@
 import { bark } from './cragField.js'
 import { treeIndex } from './fallenSticks.js'
 import { standingStem, treeLimbs } from './treeDetail.js'
+import { shapeOf } from './treeKinds.js'
 
 // Every tree as a climber needs it: where its stem runs, how thick it is and where the branches
 // leave it. All of it comes from the numbers that draw the tree, so hands meet the bark that is seen.
 const { atan2, ceil, cos, hypot, max, min, sin, PI } = Math
-const names = ['pine', 'spruce', 'birch', 'leafy']
-const typeOf = kind => kind < .5 ? 0 : kind < 3.5 ? 1 : kind < 5.5 ? 2 : 3
+const names = { 0: 'pine', 13: 'pine', 1: 'spruce', 11: 'spruce', 2: 'birch', 14: 'birch', 3: 'leafy', 12: 'leafy' }
 // The stem goes to the hands in pieces of this height, and only as much of each branch as carries
 // a boot, because whole branches would shut the climber in. The columns of climb.js are 10 cm
 // apart, so the hands get no stem thinner than `thick`.
@@ -47,7 +47,7 @@ export function climbTrees(base, species, first = 0, common) {
     const [x, y, z, whole] = base.slice(4 * n, 4 * n + 4), [kind, hue, tone, spin] = species.slice(4 * n, 4 * n + 4)
     // As in `treePose` and the vertex shader of treeDetail.js.
     const h = (whole - .08) / (1 + (kind < 3.5 ? .032 : .041)), foot = y + whole - h, stem = standingStem(base, species, n)
-    const slim = x < -1012 || x > -272 || z < -1745 || z > -640 ? 1 : kind < .5 ? .6 : .74, wide = h * (.82 + .36 * hue) * slim
+    const slim = x < -1012 || x > -272 || z < -1745 || z > -640 ? 1 : .75, wide = h * (.82 + .36 * hue) * slim
     const c = cos(2 * PI * spin), s = sin(2 * PI * spin)
     const point = p => ({ x: x + (c * p.x - s * p.z) * wide + p.y * h * (hue - .5) * .071, y: foot + p.y * h, z: z + (s * p.x + c * p.z) * wide + p.y * h * (tone - .5) * .071 })
     const at = up => {
@@ -56,10 +56,10 @@ export function climbTrees(base, species, first = 0, common) {
     }
     let limbs, wood
     found = {
-      row: n, kind: names[typeOf(kind)], x, z, foot, h, top: foot + h, at,
+      row: n, kind: names[shapeOf(kind)], x, z, foot, h, top: foot + h, at,
       // From the lowest up. `dead` is a bare stub.
       get limbs() {
-        return limbs ??= treeLimbs(typeOf(kind)).map(({ t, foot: f, knee: k, tip: e, r, dead }) => {
+        return limbs ??= treeLimbs(shapeOf(kind)).map(({ t, foot: f, knee: k, tip: e, r, dead }) => {
           const from = point(f), knee = point(k), tip = point(e)
           return { up: t * h, from, knee, tip, r: r * wide, dead, yaw: atan2(tip.x - from.x, tip.z - from.z), reach: hypot(tip.x - from.x, tip.z - from.z) }
         })
