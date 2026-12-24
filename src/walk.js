@@ -1356,6 +1356,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (icy || low || give.hold >= slick || pace < 1.2 || (slipAge >= 0 && slipAge < 1.2)) return
     if (chance() >= risk * 0.6 * Math.min(1, pace / 8) ** 1.5 * (1 - give.hold / (1.3 * slick))) return
     slipAge = 0
+    s.slips = (s.slips ?? 0) + 1
     slipSide = chance() < 0.5 ? -1 : 1
     const turn = slipSide * (0.3 + 0.5 * chance()), more = (0.6 + 0.12 * pace) / pace, c = Math.cos(turn), sn = Math.sin(turn)
     ;[vx, vz] = [vx + more * (c * vx - sn * vz), vz + more * (sn * vx + c * vz)]

@@ -255,3 +255,21 @@ test('a place that is no number does not stay in the figure', t => {
   avatar.root.updateWorldMatrix(true, true)
   avatar.root.traverse(node => assert.ok(node.matrixWorld.elements.every(Number.isFinite), node.name))
 })
+
+test('a stung hand is held up and looked at, and the leaf lies on its back', t => {
+  canvas(t)
+  const fine = friend({}), stung = friend({ sore: 2 }), eased = friend({ sore: 3, finds: 'leaves' })
+  assert.ok(stung.face.sad > .5 && eased.face.sad < .1 && fine.face.sad < .1, 'it hurts until the leaf is on it')
+  for (const avatar of [stung, eased]) {
+    avatar.root.updateMatrixWorld(true)
+    const [hand] = wrists(avatar)
+    assert.ok(hand.z < -.2 && hand.y > .9 && avatar.head.rotation.x < fine.head.rotation.x - .15)
+  }
+  const { fist } = eased.limbs[0], leaf = fist.children.find(o => o.isMesh && o.visible)
+  const middle = fist.worldToLocal(leaf.localToWorld(new T.Vector3(0, .0775, 0)))
+  assert.ok(Math.abs(middle.x + .036) < .012 && Math.hypot(middle.y + .029, middle.z) < .02, middle.toArray().join())
+  // Upwards, where the other hand reaches it.
+  assert.ok(new T.Vector3(-1, 0, 0).transformDirection(fist.matrixWorld).y > .8)
+  const well = friend({}, { avatar: eased })
+  assert.ok(!leaf.visible && Math.abs(well.limbs[0].fist.rotation.y) < .05)
+})

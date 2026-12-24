@@ -469,4 +469,4 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   }
 }
 const metal = new Set(['lens', 'sparklers'])
-const landing = k => k === 'myach' ? 'bounce' : isPart(k) ? 'clunk' : ['samolyotik', 'tetrad'].includes(k) ? 'patter' : food(k)?.way === 'play' || k === 'pistolet' ? 'clunk' : isRest(k) ? ['bottle', 'tin', 'jar'].includes(food(k).kind) ? 'clunk' : 'patter' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : k === 'sticks' ? 'stick' : isFind(k) ? 'patter' : 'plop'
+const landing = k => k === 'myach' ? 'bounce' : isPart(k) ? 'clunk' : ['samolyotik', 'tetrad', 'leaves'].includes(k) ? 'patter' : food(k)?.way === 'play' || k === 'pistolet' ? 'clunk' : isRest(k) ? ['bottle', 'tin', 'jar'].includes(food(k).kind) ? 'clunk' : 'patter' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : k === 'sticks' ? 'stick' : isFind(k) ? 'patter' : 'plop'

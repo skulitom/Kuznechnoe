@@ -5,13 +5,14 @@ import { headCount } from './foragePlan.js'
 const { sin, cos, PI, sqrt, min, max, round, floor } = Math
 const up = new T.Vector3(0, 1, 0)
 
-// The two leaves share a sheet with a white corner for everything plain.
-const sheet = [1024, 512]
+// The leaves share a sheet with a white corner for everything plain.
+const sheet = [1024, 860]
 const regions = {
   burdock: [4, 4, 320, 400], leaflet: [336, 4, 168, 212], dandelion: [336, 224, 100, 186],
   raspberry: [520, 4, 220, 320], blueberry: [752, 4, 150, 236], lingonberry: [752, 250, 140, 236],
+  plantain: [4, 420, 220, 432], nettle: [240, 516, 208, 336],
 }
-const plain = [.445, .12]
+const plain = [.445, 1 - 466 / 860]
 export const part = { leaf: 0, stem: 1, fruit: 2, cup: 3, flower: 4, stalk: 5, tuft: 6, frond: 7, clock: 8 }
 
 function seeded(seed) {
@@ -20,7 +21,8 @@ function seeded(seed) {
 }
 
 // Both blades are drawn with the stalk at the bottom and the tip at the top.
-function blade(g, [x, y, w, h], half, fill, edge, vein, veins, seed) {
+// `ribs` run from the stalk to the tip in long arches, `spread` times half the width apart.
+function blade(g, [x, y, w, h], half, fill, edge, vein, veins, seed, ribs = []) {
   const rand = seeded(seed), steps = 90
   g.save()
   g.translate(x + w / 2, y + h)
@@ -55,6 +57,20 @@ function blade(g, [x, y, w, h], half, fill, edge, vein, veins, seed) {
       g.quadraticCurveTo(side * reach * w * .28, -(from + (to - from) * bend) * h, side * reach * w * .5, -to * h)
       g.stroke()
     }
+  for (const spread of ribs) for (const side of [-1, 1]) {
+    const arch = (dx, style, wide) => {
+      g.strokeStyle = style
+      g.lineWidth = w * wide
+      g.beginPath()
+      g.moveTo(side * spread * w * .05 + dx, -.2 * h)
+      g.bezierCurveTo(side * spread * w * .62 + dx, -.4 * h, side * spread * w * .56 + dx, -.76 * h, side * spread * w * .03 + dx, -.95 * h)
+      g.stroke()
+    }
+    // A groove with one lit edge.
+    arch(w * .013, 'rgba(24,52,14,.34)', .02)
+    arch(0, vein, .016)
+  }
+  g.strokeStyle = vein
   g.lineWidth = w * .026
   g.beginPath()
   g.moveTo(0, 0)
@@ -65,6 +81,11 @@ function blade(g, [x, y, w, h], half, fill, edge, vein, veins, seed) {
   g.lineWidth = 2
   g.stroke()
   g.restore()
+}
+
+const plantainEdge = t => {
+  const stalk = .13 + .05 * (1 - t), broad = max(0, (t - .16) / .84)
+  return [t > .992 ? 0 : max(t < .5 ? stalk : 0, sin(PI * broad ** .8) ** .56 * (1 + .022 * sin(t * 37)) * .98), t]
 }
 
 function leafSheet() {
@@ -104,6 +125,14 @@ function leafSheet() {
   blade(g, regions.lingonberry, t => [max(0, sin(PI * t ** 1.25) ** .6), t],
     ['#5f8f3c', '#3f7a31', '#478535', '#5a9a42'], '#2f5f27', 'rgba(206,226,158,.6)',
     Array.from({ length: 4 }, (_, i) => [.16 + .17 * i, .32 + .17 * i, .7 - .08 * i, .4]), 211)
+  // Greater plantain: a broad oval on a stalk, with ribs that run side by side to the tip.
+  blade(g, regions.plantain, plantainEdge, ['#a9b86a', '#7fa347', '#5b8f38', '#5f953b', '#74a548'], '#477330', 'rgba(196,216,138,.62)', [], 251, [.34, .68, 1])
+  // A nettle leaf: heart-shaped at the stalk, coarse teeth that point forward and a long tip.
+  blade(g, regions.nettle, t => {
+    const tooth = (t * 12) % 1, body = t < .1 ? sqrt(t / .1) * .84 : sin(PI * min(1, .36 + .64 * ((t - .1) / .9) ** .8)) ** .92 * .93
+    return [max(t < .985 ? .03 : 0, body * (.79 + .21 * tooth)), max(0, t + .016 * tooth - (t < .16 ? .04 * sin(PI * t / .16) : 0))]
+  }, ['#35682c', '#3b7430', '#458237', '#5a9743'], '#2c5a25', 'rgba(18,46,14,.5)',
+  Array.from({ length: 7 }, (_, i) => [.03 + .115 * i, .2 + .115 * i, .92 - .085 * i, .34]), 307)
   g.fillStyle = '#fff'
   g.fillRect(400, 420, 112, 92)
   const map = new T.CanvasTexture(canvas)
@@ -748,6 +777,103 @@ export function burdockGeometry(fine = true) {
   return b.geometry()
 }
 
+// A tuft of stinging nettle: straight square stems with toothed leaves in
+// pairs, each pair across the one below, and strings of tiny flowers that hang
+// from the upper joints.
+export function nettleClump(fine = true) {
+  const b = builder(), rand = seeded(7027), v = (r, y, a) => new T.Vector3(sin(a) * r, y, cos(a) * r)
+  const count = fine ? 7 : 6, greens = [0xffffff, 0xeaf3d6, 0xd6e8c0, 0xc6dfb4]
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.4 + .7 * rand(), r = .23 * sqrt((i + .2) / count), h = 1.16 - .5 * r / .23 * rand() - .16 * rand(), turn = 2 * PI * rand()
+    const lean = .05 + .1 * rand(), foot = v(r, -.05, a), top = v(r + lean * h, h, a)
+    const at = f => foot.clone().lerp(top, f).add(v(-.02 * sin(PI * f), 0, a))
+    b.tube(fine ? [foot, at(.5), top] : [foot, top], [.0058, .0026], [0x6f7f45, 0x7f9a4e], part.stem, 0, fine ? 4 : 3)
+    const pairs = fine ? 10 : 7
+    for (let j = 0; j < pairs; j++) {
+      // Leaves are largest a third of the way down, and stand up round the tip.
+      const f = .2 + .8 * ((j + .55) / pairs) ** .86, young = max(0, (f - .8) / .2), joint = at(min(1, f)), across = turn + j * PI / 2
+      const size = (fine ? .128 : .158) * (.72 + .34 * sin(PI * min(1, f * .86))) * (1 - .58 * young) * (.9 + .22 * rand())
+      const id = f < .52 ? part.frond : part.leaf
+      for (const side of [0, PI]) {
+        const t = across + side + .3 * (rand() - .5), pitch = .34 + .75 * young - .3 * rand(), arm = joint.clone().add(v(.026 * (1 - .8 * young), .012, t))
+        if (fine) b.tube([joint, arm], [.0016, .0012], 0x7f9a4e, id, 0, 3)
+        b.leaf(arm, t, pitch, size, size * .62, { region: 'nettle', droop: .5 - .3 * young, fold: .22, roll: .16 * (rand() - .5), hex: greens[floor(4 * rand())], id, across: 2, along: fine ? 3 : 2 })
+        // Beaded strings, a few from every joint.
+        if (f < .5 || f > .95) continue
+        for (let k = 0; k < (fine ? 3 : 1); k++) {
+          const c = t + (k - 1) * .62 + (fine ? 0 : .7), long = (.062 - .03 * young) * (.8 + .5 * rand()), hue = [0xa9b077, 0xc3bf92, 0xb6b382][floor(3 * rand())]
+          const out = joint.clone().add(v(.03, .004, c)), end = joint.clone().add(v(.04 + .012 * rand(), -long, c))
+          b.tube([joint, out, end], fine ? [.0022, .0034] : [.0045, .0062], hue, part.tuft, k, 3)
+          if (fine) for (let n = 0; n < 2; n++) {
+            const from = out.clone().lerp(end, .3 + .35 * n)
+            b.tube([from, from.clone().add(v(.014, -.014, c + (n ? 1.2 : -1.2)))], [.003, .0024], hue, part.tuft, k, 3)
+          }
+        }
+      }
+    }
+  }
+  return b.geometry()
+}
+
+// Greater plantain: a flat rosette of ribbed leaves on trodden ground and thin
+// upright spikes. Three of the leaves are there for the picking.
+export const plantainLeaves = 3
+export function plantainRosette(fine = true) {
+  const b = builder(), rand = seeded(8111), v = (r, y, a) => new T.Vector3(sin(a) * r, y, cos(a) * r)
+  const greens = [0xffffff, 0xf0f5dc, 0xe0edcc]
+  const count = fine ? 12 : 9
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.4 + .35 * rand(), low = i / (count - 1), size = .2 - .062 * (1 - low) - .02 * rand(), wide = size * .64
+    // The oldest leaves lie on the ground, the young ones in the middle stand.
+    b.leaf(v(.008, .008 + .004 * i / count, a), a, .86 - .62 * low + .1 * rand(), size, wide, {
+      region: 'plantain', droop: .44 - .2 * low, fold: .3 - .18 * low, wave: .035, roll: .12 * (rand() - .5), hex: greens[floor(3 * rand())],
+      ...(i >= 3 && i < 3 + plantainLeaves ? { id: part.frond, k: i - 3 } : {}), across: fine ? 4 : 2, along: fine ? 6 : 3 })
+  }
+  for (let i = 0; i < (fine ? 5 : 4); i++) {
+    const a = .9 + i * 2.1, h = .25 - .028 * i + .03 * rand(), r = .022 + .02 * rand()
+    const foot = v(.006, -.01, a), neck = v(r * .9, h * .42, a), tip = v(r * 1.5, h, a)
+    b.tube([foot, neck], [.0019, .0017], 0x8fa35a, part.stalk, 0, 3)
+    if (fine) {
+      const rows = 9
+      for (let j = 0; j < rows; j++) {
+        // Close-set little capsules, still in flower near the top.
+        const p = neck.clone().lerp(tip, j / rows), q = neck.clone().lerp(tip, (j + 1.12) / rows), body = .0046 * (j < 1 ? .74 : j > rows - 2 ? .7 : 1)
+        b.tube([p, q], [body * 1.14, body * .8], j > 5 && j < 8 ? 0x9a8f7a : j % 2 ? 0x74803f : 0x838b4c, part.stalk, 0, 6)
+      }
+    } else b.tube([neck, tip], [.0056, .0038], 0x7c8547, part.stalk, 0, 3)
+  }
+  return b.geometry()
+}
+
+// One plantain leaf by itself, stalk at the origin and the tip up +Y. It is
+// pressed between two fingers, thrown to a friend or laid on a sting.
+export const leafLong = .155
+let picked
+export function plantainLeaf() {
+  if (picked) return picked
+  const position = [], color = [], index = [], c = new T.Color(), across = 36, along = 18, half = .043
+  for (let i = 0; i <= along; i++) {
+    const t = i / along, [wide] = plantainEdge(min(.99, t))
+    for (let j = 0; j <= across; j++) {
+      const s = 2 * j / across - 1, rib = j % 6 === 0 && j && j < across, middle = j === across / 2
+      const reach = max(wide, .07) * half * (i === along ? .06 : 1)
+      position.push(s * reach, t * leafLong, .006 * s * s * wide - (rib || middle ? .0011 : 0) * wide + .012 * t * t)
+      c.set(middle || t < .16 ? 0xa9bd6c : rib ? 0x86a953 : 0x64963f).lerp(new T.Color(0x8fb457), .25 * t + .06 * sin(j * 5.1 + i * 2.3))
+      color.push(c.r, c.g, c.b)
+      if (i && j) {
+        const q = position.length / 3 - 1, d = across + 1
+        index.push(q - d - 1, q - d, q, q - d - 1, q, q - 1)
+      }
+    }
+  }
+  picked = new T.BufferGeometry()
+  picked.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+  picked.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+  picked.setIndex(index)
+  picked.computeVertexNormals()
+  return picked
+}
+
 // Lit like the rest of the plants, but the underside of a leaf stays bright.
 export function plantMaterial(season, breeze) {
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, alphaTest: .42, map: typeof document === 'undefined' ? null : leafSheet() })
@@ -769,7 +895,24 @@ export function plantMaterial(season, breeze) {
         bool left = mod(floor(trait.x / exp2(part.y) + .001), 2.) > .5;
         vec3 root = instanceMatrix[3].xyz;
         float grow = 1. - smoothstep(.82, 1., distance(cameraPosition, root) / trait.z);
-        if (kind > 4.5) {
+        if (kind > 6.5) {
+          // Plantain dies back under the snow. The spikes come up in summer.
+          if (season.z > .5) grow = 0.;
+          if (id == 7. && !left) grow = 0.;
+          if (id == 5.) grow *= season.x > .5 ? 0. : 1.;
+          else grow *= 1. - .22 * season.x;
+          transformed.xz += vec2(1., .42) * .22 * transformed.y * transformed.y * sin(forageBreeze * 2.1 - dot(root.xz, vec2(.36, .18)) + trait.y * 5.);
+        } else if (kind > 5.5) {
+          // Nettles are knee-high in spring. Bare stalks stand through the winter.
+          if (season.z > .5 && id != 1.) grow = 0.;
+          if (id == 6.) grow *= summer > .5 || season.y > .5 ? 1. : 0.;
+          if (id == 7. && season.y > .5) grow = 0.;
+          transformed *= mix(vec3(1.), vec3(.84, .46, .84), season.x);
+          transformed.y *= 1. - .1 * season.z;
+          transformed.xz += vec2(.7, -.5) * season.z * .16 * transformed.y * (trait.y - .4);
+          transformed.xz += vec2(1., .42) * .022 * transformed.y * transformed.y *
+            sin(forageBreeze * 1.6 - dot(root.xz, vec2(.36, .18)) + trait.y * 5.);
+        } else if (kind > 4.5) {
           // Lingonberries are pale in summer and red in autumn.
           if (season.z > .5) grow = 0.;
           if (id == 2.) grow *= season.x < .5 && left ? 1. - .2 * summer : 0.;
@@ -824,7 +967,18 @@ export function plantMaterial(season, breeze) {
         {
           float id = floor(vForage.x + .5), tone = vForage.y, burdock = 1. - step(.5, abs(vForage.z - 1.)), bright = dot(diffuseColor.rgb, vec3(.3, .59, .11));
           vec3 c = diffuseColor.rgb;
-          if (id == 0. || id == 7.) {
+          if (vForage.z > 6.5) {
+            c *= .86 + .28 * tone;
+            c = mix(c, c * vec3(1.1, 1.14, .82), season.x);
+            c = mix(c, (id == 5. ? vec3(1.25, .85, .5) : mix(vec3(1.35, .8, .36), vec3(1.25, 1.02, .3), tone)) * bright, season.y * (id == 5. ? .8 : .42 + .4 * tone));
+          } else if (vForage.z > 5.5) {
+            c *= .84 + .26 * tone;
+            if (id == 1. || id == 6.) c = mix(c, (id == 1. ? vec3(1.15, .92, .66) : vec3(.82, .56, .3)) * bright, min(1., .8 * season.y + season.z));
+            else {
+              c = mix(c, c * vec3(1.16, 1.12, .82), season.x);
+              c = mix(c, vec3(2.1, 1.62, .42) * bright, season.y * (.45 + .5 * tone));
+            }
+          } else if (id == 0. || id == 7.) {
             c *= .82 + .3 * tone;
             c = mix(c, c * vec3(1.12, 1.16, .8), season.x);
             vec3 old = vForage.z > 3.5 ? mix(vec3(1.75, 1.3, .36), vec3(1.7, .74, .3), smoothstep(.5, .95, tone))

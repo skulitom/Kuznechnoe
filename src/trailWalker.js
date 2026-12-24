@@ -11,6 +11,7 @@ import { wearPack } from './lostModel.js'
 import { again, food, mealPose, openTime, sealed } from './foodPlan.js'
 import { burModel, seedModel } from './forageModel.js'
 import { fluffLeft } from './dandelion.js'
+import { looseMaterial, plantainLeaf } from './forageModel.js'
 import { mouthful } from './foragePlan.js'
 import { crackerKinds } from './crackerPlan.js'
 import { sparklerModel } from './sparklerView.js'
@@ -259,6 +260,36 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   }
   // Sticks in the fist, upright and leaning a little ahead.
   const bundled = { low: pose([.2, .27, -.35], [-.34, .1, -.06], [.04, -.03, .046]), high: pose([.2, .27, -.35], [-.34, .1, -.06], [.04, -.03, .046]), flat: pose([.16, .3, -.36], [-.8, .1, 0], [.04, -.03, .046]) }
+  // A plantain leaf by its stalk, and how it is laid on the back of the left hand.
+  const patch = [-.03, -.31, -.36]
+  const leafy = { low: upright.low, high: pose([.045, -.27, -.37], [-.5, .1, 1.1], [.062, -.08, .026]), flat: upright.flat }
+  let poultice, sorely = 0, aching = 0
+  // The left hand is held up in front with its back on top. It is shaken when it has
+  // just been stung, and kept still while there is a leaf on it.
+  function nurse(limb, p, dt, still) {
+    const leaf = p.sore === 3
+    aching = p.sore === 2 ? aching + dt : 0
+    sorely += ((p.sore > 1 ? 1 : 0) - sorely) * (still ? 1 : 1 - Math.exp(-dt * 10))
+    if (poultice) poultice.visible = leaf && sorely > .5
+    if (sorely < .02) return
+    const { arm, fore } = limb
+    calm[0].copy(arm.quaternion)
+    calm[1].copy(fore.quaternion)
+    target.set(...patch).applyQuaternion(head.quaternion).add(head.position)
+    if (!reduced && aching && aching < 1.2) target.x += .045 * Math.sin(aching * 31) * (1 - aching / 1.2)
+    reachFor(limb, target, aside.set(-.5, -1, .25))
+    arm.quaternion.slerpQuaternions(calm[0], turn.copy(arm.quaternion), sorely)
+    fore.quaternion.slerpQuaternions(calm[1], turn.copy(fore.quaternion), sorely)
+    if (leaf && !poultice) {
+      // From the wrist towards the fingers, a little across, with its edges down.
+      poultice = new T.Mesh(plantainLeaf(), looseMaterial())
+      poultice.position.set(-.0375, .031, -.026)
+      poultice.quaternion.setFromRotationMatrix(basis.makeBasis(new T.Vector3(0, .4, .917), new T.Vector3(0, -.917, .4), new T.Vector3(1, 0, 0)))
+      poultice.scale.setScalar(.85)
+      limb.fist.add(poultice)
+    }
+  }
+  const calm = [new T.Quaternion(), new T.Quaternion()]
   const target = new T.Vector3(), lips = new T.Vector3(), aside = new T.Vector3(), join = new T.Vector3()
   const want = new T.Quaternion(), level = new T.Quaternion(), across = new T.Vector3(1, 0, 0), euler = new T.Euler()
   let raise = 0, cheer = 0
@@ -795,6 +826,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     else if (angling && (p.line === 'lifting' || p.line === 'caught')) watch = { x: .2, y: -.35 }
     else if (angling && lineOut(p.line)) watch = look(tip.set(p.floatX, p.y - .4, p.floatZ))
     else if (raised && !drinks) watch = low3
+    // The hand that was stung.
+    else if (sorely > .3) watch = { x: .06, y: -.7 }
     const five = wave || strike > .05 || p.up
     moods.feel(view.face, dt, {
       eyes: eye && !prone ? look(eye) : null, watch, reading: reading * share,
@@ -802,7 +835,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       glad: p.sparkler || p.finds || p.snowball || p.food ? 1 : 0,
       chew: eats && !drinks ? meal.chew : 0, bite: raised * (drinks || way === 'soap' || p.blowing ? 0 : p.finds ? .6 : 1 - Math.min(1, 4 * meal.chew)),
       sip: drinks ? raised : 0, blow: p.blowing ? smooth(raise, .5, 1) : way === 'soap' ? raised : 0,
-      strain: Math.max(.9 * heave, p.hang ? .85 : 0, p.lit ? .5 : 0), peer: Math.max(doing === 'shade' ? share : 0, p.lens && p.looking ? 1 : 0, angling && ['nibble', 'bite', 'playing'].includes(p.line) ? .7 : 0, p.pull ?? 0),
+      worry: p.sore === 2 ? .9 * sorely : p.sore === 1 ? .3 : 0, strain: Math.max(.9 * heave, p.sore === 2 ? .45 * sorely : 0, p.hang ? .85 : 0, p.lit ? .5 : 0), peer: Math.max(doing === 'shade' ? share : 0, p.lens && p.looking ? 1 : 0, angling && ['nibble', 'bite', 'playing'].includes(p.line) ? .7 : 0, p.pull ?? 0),
       thrill: Math.max(p.jumping ? Math.max(0, falling) : 0, flip > .02 && flip < .98 ? .6 : 0), under: sunk > .4 ? 1 : 0,
       asleep: doing === 'away' ? share : p.lying && p.sweep == null ? smooth(idle, 14, 17) : 0,
     }, still)
@@ -914,8 +947,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const { way, portions } = p.food ? food(p.food) : {}
     const tilt = (way === 'drink' ? (.2 + .16 * (1 - p.left / portions)) * meal.raise : 0) + (way ? .035 * meal.chew * Math.sin(15 * clock) : 0)
     // Eyes on the page, or the chin on the chest.
-    const bows = smooth(engaged, 0, 1), down = lowered[doing] ?? p.pitch
-    head.rotation.x += (tilt - T.MathUtils.lerp(p.pitch, down, bows) * .63 - duck * (kneels || stretch || bows ? .3 : -.3) + .8 * (.05 * pace + .15 * rush) - head.rotation.x) * blend
+    const nod = T.MathUtils.lerp(p.pitch, Math.max(p.pitch, .5), sorely), bows = smooth(engaged, 0, 1), down = lowered[doing] ?? nod
+    head.rotation.x += (tilt - T.MathUtils.lerp(nod, down, bows) * .63 - duck * (kneels || stretch || bows ? .3 : -.3) + .8 * (.05 * pace + .15 * rush) - head.rotation.x) * blend
     // Rotate about the hips in the walker's local frame. Positive X
     // takes the head towards +Z (backwards). Ease through the last packet.
     if (!p.jumping) flip = 0
@@ -1118,7 +1151,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
           }
           puffed = p.blowing ? puffed + dt : 0
           if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
-          else if (p.finds) gathered[p.finds].userData.show(mouthful[p.finds] > 1 ? 11 : p.finds === 'sticks' ? 5 : 4, p.dry)
+          else if (p.finds) gathered[p.finds].userData.show(mouthful[p.finds] > 1 ? 11 : p.finds === 'sticks' ? 5 : p.finds === 'leaves' ? 2 : 4, p.dry)
           if (p.snowball && !snowball) {
             const snow = part(fore, new T.SphereGeometry(.079, 16, 12), 0xeef6ff, 0, 0, 0)
             snowball = skinned(carryHand('ball', snow))
@@ -1143,9 +1176,9 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             spark.update(p.sparkTime, reduced)
           }
           const cupped = p.snowball ? snowball : p.finds && gathered[p.finds]
-          raise += ((p.food ? meal.raise : p.eating || p.blowing ? 1 : 0) - raise) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * (p.food ? 30 : 13)))
+          raise += ((p.food ? meal.raise : p.eating || p.blowing || p.finds === 'leaves' && p.sore === 3 ? 1 : p.finds === 'leaves' ? strike : 0) - raise) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * (p.food ? 30 : 13)))
           peer += ((p.looking ? 1 : 0) - peer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 10))
-          if (cupped) bring(limbs[1], cupped, p.finds === 'clocks' ? upright : p.finds === 'sticks' ? bundled : palmUp, reachDown, p.lying)
+          if (cupped) bring(limbs[1], cupped, p.finds === 'clocks' ? upright : p.finds === 'leaves' ? leafy : p.finds === 'sticks' ? bundled : palmUp, reachDown, p.lying)
           else if (p.food) {
             const hand = meals[p.food]
             held += ((p.roasting ? 1 : 0) - held) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 7))
@@ -1204,13 +1237,17 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       }
     }
     const pointing = !!aim && !wave && !carrying && !p.climbing && pointAt(limbs[1], aim)
+    if (p.swimming || p.climbing || rides || p.lying || p.food === rodId || p.lens || heave || stoop || handsFull(doing)) sorely = 0
+    else if (p.sore > 1 || sorely) nurse(limbs[0], p, dt, snap || instant || reduced)
+    limbs[0].fist.rotation.y = -1.5 * sorely
+    if (poultice && !sorely) poultice.visible = false
     if (stoop) strokeCat(limbs[carrying ? 0 : 1])
     if (heave) hold()
     if (finger) finger.visible = pointing
     if (pointing) limbs[1].fist.visible = false
     for (const side in lights) lights[side].visible = false
     shining = null
-    const torchArm = !p.torch || grasp || kneels || p.climbing || p.swimming || p.lying || handsFull(doing) || carrying && (p.lens || pinch?.visible) ? null : limbs[carrying || wave || pointing ? 0 : 1]
+    const torchArm = !p.torch || grasp || kneels || p.climbing || p.swimming || p.lying || handsFull(doing) || carrying && (p.lens || pinch?.visible) || sorely && (carrying || wave || pointing) ? null : limbs[carrying || wave || pointing ? 0 : 1]
     if (torchArm) holdTorch(torchArm, p, 1)
     if (stretch && !pointing) useHand(limbs[carrying || torchArm?.side === 1 ? 0 : 1], T.MathUtils.smoothstep(stretch, 0, 1))
     occupy(p, carrying, reduced)

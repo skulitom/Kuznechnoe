@@ -11,7 +11,8 @@ import { cans, rattleBeat } from './sprayPlan.js'
 import { crackerIds, crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
 import { findOrder } from './foragePlan.js'
 import { crackerModel, prop } from './crackerModel.js'
-import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, raspberryGeometry, raspSize } from './forageModel.js'
+import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, plantainLeaf, raspberryGeometry, raspSize } from './forageModel.js'
+import { layTime, letGo, pressAt } from './remedy.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
 import { flingTime } from './tossPlan.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
@@ -349,6 +350,20 @@ export function findsHand(kind) {
   if (kind === 'clocks') {
     const clock = clockModel(), hand = carryHand('pinch', clock)
     hand.userData.show = clock.userData.show
+    return hand
+  }
+  if (kind === 'leaves') {
+    // By the stalks, so that the ribbed blades stand up out of the fingers.
+    const posy = new T.Group(), blades = [[0, 0, 0], [.012, -.3, -.003], [-.012, .34, -.006]].map(([x, lean, z], i) => {
+      const blade = new T.Mesh(plantainLeaf(), looseMaterial())
+      blade.position.set(x * .2, -.024, z - .0008)
+      blade.rotation.set(0, .3 * i, lean)
+      blade.scale.setScalar(1 - .07 * i)
+      posy.add(blade)
+      return blade
+    })
+    const hand = carryHand('pinch', posy)
+    hand.userData.show = count => blades.forEach((blade, i) => { blade.visible = i < count })
     return hand
   }
   const pile = new T.Group()
@@ -692,7 +707,7 @@ export function carryView(camera, ball) {
     sleeve.color.setHex(jacketColor(slot))
     if (rocket || sparkler || finds === 'sticks') arm.position.set(.039, -.023, .05)
     else if (can) arm.position.set(.068, -.052, .058)
-    else if (cracker || finds === 'clocks') arm.position.set(...(cracker === 'owls' ? [.039, -.023, .05] : [.072, -.088, .026]))
+    else if (cracker || finds === 'clocks' || finds === 'leaves') arm.position.set(...(cracker === 'owls' ? [.039, -.023, .05] : [.072, -.088, .026]))
     else {
       const hand = s.lens ? binoculars : finds ? gathered[finds] : meal ? meals[meal] : palm
       arm.position.copy(joint.copy(hand.userData.wrist).applyQuaternion(hand.quaternion))
@@ -877,6 +892,18 @@ export function carryView(camera, ball) {
       group.position.set(h * mix(camera.aspect * (.5 - .04 * narrow), .1), h * mix(-.74 + .17 * narrow, -.66), -.43 + .03 * raise)
       group.rotation.set(-.1 - .12 * raise + .012 * shake, 0, mix(.13, .05) + .01 * shake)
       arm.rotation.set(-.8, 0, .46)
+    } else if (finds === 'leaves') {
+      // Across to the other hand, a gentle press, and back.
+      const ease = T.MathUtils.smoothstep, age = s.tended ? layTime : s.laying ?? layTime, laying = age < layTime
+      const over = reduced || !laying ? 0 : ease(age, .3, pressAt) * (1 - ease(age, letGo, letGo + .5)), press = over * ease(age, pressAt - .1, pressAt + .12) * (1 - ease(age, letGo - .3, letGo))
+      const mix = (a, b) => a + (b - a) * over
+      // From the touch on the leaf lies on the other hand.
+      gathered.leaves.userData.show(Math.min(3, s.leaves))
+      if (!s.leaves && age > letGo) lift *= 1 - ease(age, letGo + .2, letGo + .6)
+      group.scale.setScalar(h * Math.min(2.75, camera.aspect * 3.1))
+      group.position.set(h * mix(camera.aspect * (.5 - .04 * narrow), camera.aspect * (-.03 + .06 * narrow)), h * (mix(-.74 + .17 * narrow, -.63 + .07 * narrow) - .03 * press), -.43 - .02 * press)
+      group.rotation.set(mix(-.1, -.3), 0, mix(.13, 1.02))
+      arm.rotation.set(mix(-.8, -.62), 0, mix(.46, -.2))
     } else if (finds === 'sticks') {
       // Lean over and lay one on the fire.
       const since = reduced ? 1 : s.stoking ?? 1, reach = since < .5 ? Math.sin(Math.PI * since / .5) : 0

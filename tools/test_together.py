@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, or --ice to do so through holes in the ice. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, or --leaf to lay a plantain leaf on a friend's nettle sting. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import math
@@ -311,6 +311,86 @@ def fishing_walk(ice=False):
             p.context.browser.close()
 
 
+def leaf_walk():
+    """A phone is stung by nettles and a friend lays a plantain leaf on it. Then the phone does it by itself."""
+    pages = []
+    # By the fence on Molodyozhnaya: a plantain by the path and a bed of nettles behind it.
+    plantain, nettles = (1028.02, -360.25, 180, 52), (1020.75, -363.38, 195, 18)
+    def go(page, x, z, bearing, tilt):
+        page.evaluate(f"location.hash='walk={61.123 - z / 111430:.7f},{29.86 + x / 53890:.7f},{bearing},{tilt},65'")
+        until(page, f"Math.hypot(s.x-({x}),s.z-({z}))<.6")
+        page.wait_for_timeout(400)
+    def stung(page, friend, times):
+        go(page, *nettles)
+        page.evaluate("advanceTime(9500)")
+        page.keyboard.down('w')
+        for _ in range(60):
+            page.evaluate("advanceTime(50)")
+            if state(page)['remedy']['stung'] == times:
+                break
+        page.keyboard.up('w')
+        until(page, f"s.remedy.sore==='sting'&&s.remedy.stung==={times}")
+        until(friend, "t.players[0].sore>0")
+    def door(page, words):
+        page.wait_for_function("words=>{const d=document.querySelector('#shopDoor');return !d.hidden&&d.innerText.includes(words)}", arg=words)
+    try:
+        host = open_game(base + '?season=summer&time=daytime&sky=clear#walk=61.1262329,29.8790763,180,52,65')
+        pages.append(host)
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        guest = open_game(link, True)
+        pages.append(guest)
+        guest.locator('#joinWalk').tap()
+        for p in pages:
+            until(p, "t.players?.length===1")
+        go(host, *plantain)
+        door(host, 'Сорвать подорожник')
+        host.keyboard.press('e')
+        until(host, "s.forage.held==='leaves'")
+        until(guest, "t.players[0].finds==='leaves'")
+        stung(guest, host, 1)
+        # Face to face on the path.
+        go(guest, 1028.02, -358.85, 0, 6)
+        go(host, 1028.02, -360.25, 180, 8)
+        door(host, 'Приложить подорожник')
+        shot(host, 'leaf-friend-hurt')
+        host.keyboard.press('e')
+        until(guest, "s.remedy.showing===3||s.remedy.healed===1")
+        until(host, "t.players[0].sore===3")
+        guest.wait_for_timeout(700)
+        shot(host, 'leaf-friend-laid')
+        shot(guest, 'leaf-own-hand')
+        until(guest, "s.remedy.healed===1&&!s.remedy.sore")
+        until(host, "!t.players[0].sore&&!s.forage.held")
+        print('A leaf from a friend passed', flush=True)
+        # The phone picks one and lays it on without a keyboard.
+        stung(guest, host, 2)
+        go(guest, *plantain)
+        door(guest, 'Сорвать подорожник')
+        guest.locator('#shopDoor').tap()
+        until(guest, "s.forage.held==='leaves'")
+        go(guest, 1028.02, -360.25, 0, 8)
+        door(guest, 'Приложить подорожник')
+        guest.locator('#shopDoor').tap()
+        until(host, "t.players[0].sore===3")
+        until(guest, "s.remedy.healed===2&&!s.remedy.sore")
+        assert not errors, errors
+        print('A leaf on a phone passed', flush=True)
+    except Exception:
+        for i, p in enumerate(pages):
+            shot(p, 'leaf-failure-' + str(i))
+            now = state(p)
+            print(i, now['remedy'], now['forage'], p.inner_text('#shopDoor'), str(now['together'])[:900], flush=True)
+        print(errors, flush=True)
+        raise
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
 def sledding_walk():
     """Ride down a hill on one sled, and then in a train, on a computer and a phone."""
     pages = []
@@ -520,6 +600,9 @@ with sync_playwright() as pw:
         sys.exit(0)
     if '--fishing' in sys.argv or '--ice' in sys.argv:
         fishing_walk('--ice' in sys.argv)
+        sys.exit(0)
+    if '--leaf' in sys.argv:
+        leaf_walk()
         sys.exit(0)
     if '--sledding' in sys.argv:
         sledding_walk()

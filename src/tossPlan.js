@@ -38,7 +38,7 @@ const names = {
   rockets: ['ракету', 'rocket'], sparklers: ['бенгальский огонь', 'sparkler'], lens: ['бинокль', 'binoculars'], snowball: ['снежок', 'snowball'],
   petards: ['петарду', 'firecracker'], owls: ['петарду «Филин»', 'Eagle Owl banger'],
   berries: ['землянику', 'strawberry'], blueberries: ['чернику', 'blueberries'], raspberries: ['малину', 'raspberry'], lingonberries: ['бруснику', 'lingonberries'],
-  burs: ['репей', 'bur'], clocks: ['одуванчик', 'dandelion'], sticks: ['палку', 'stick'],
+  burs: ['репей', 'bur'], clocks: ['одуванчик', 'dandelion'], sticks: ['палку', 'stick'], leaves: ['лист подорожника', 'plantain leaf'],
 }
 export const askFor = id => isFood(id) ? food(id).ask : isCan(id) ? ['баллончик', 'spray can'] : names[id] ?? names.rockets
 

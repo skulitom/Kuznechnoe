@@ -186,6 +186,12 @@ test('a fist opens as the armful of sticks grows, and closes on the big cracker'
   assert.ok(Math.abs(index) < .006 && Math.abs(middle) < .006, `${index} ${middle}`)
 })
 
+test('finger and thumb close on the stalk of a plantain leaf', t => {
+  canvas(t)
+  const [index, thumb] = spaces(findsHand('leaves'))
+  assert.ok(Math.abs(index) < .007 && Math.abs(thumb) < .007, `${index} ${thumb}`)
+})
+
 test('a finger is laid along the outline, without closing the ring', () => {
   const disc = Array.from({ length: 48 }, (_, i) => [.03 * Math.cos(i * Math.PI / 24), .03 * Math.sin(i * Math.PI / 24)])
   assert.equal(hull([...disc, [0, 0], [.01, .01]]).length, 48)
