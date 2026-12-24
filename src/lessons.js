@@ -55,8 +55,10 @@ const kinds = {
 export const foundLine = (kind, name, count, goal) => `${name} · ${count} ${tr('из', 'of')} ${goal} ${tr(...kinds[kind])}`.trim()
 // The first achievement also says where they are kept.
 const kept = { keys: [': Q', ': Q'], pad: [': Y', ': Y'], touch: [' справа', ', on the right'] }
-export const badgeLine = ([ru, en], first, hand) => tr('Достижение · ' + ru, 'Achievement · ' + en) +
-  (first ? tr('. Остальные — в телефоне', '. The rest are in your phone') + tr(...kept[hand]) : '')
+export function badgeLine([ru, en], first, hand) {
+  const name = tr('Достижение · ' + ru, 'Achievement · ' + en)
+  return !first ? name : name + (/[!?]$/.test(name) ? ' ' : '. ') + tr('Остальные — в телефоне', 'The rest are in your phone') + tr(...kept[hand])
+}
 
 // Words for the hand that has played last: keys and mouse, a touchscreen or a gamepad.
 const words = {
@@ -93,7 +95,8 @@ const words = {
   map: {
     keys: ['M — карта. Выберите на ней место, и вам покажут дорогу', 'M opens the map. Pick a place and be shown the way'],
     touch: ['Карта вверху. Выберите на ней место, и вам покажут дорогу', 'The map is at the top. Pick a place and be shown the way'],
-    pad: ['View — карта. Выберите на ней место, и вам покажут дорогу', 'View opens the map. Pick a place and be shown the way'],
+    // There is nothing to pick a place with.
+    pad: ['View — карта. Нажмите ещё раз, чтобы вернуться', 'View opens the map. Press it again to come back'],
   },
 }
 
@@ -108,7 +111,7 @@ export function lessons({ s, player, lines, hand = () => 'keys', looking = () =>
     pull: () => edge,
     dive: () => afloat > 1,
     look: () => walked > 3.5 && looking(),
-    run: () => walked > 9,
+    run: () => walked > 9 && !s.swimming,
     phone: () => walked > 40,
     map: () => walked > 60,
   }
@@ -131,7 +134,11 @@ export function lessons({ s, player, lines, hand = () => 'keys', looking = () =>
       // Whoever comes to a wall at a slant still slips along it, at up to seven tenths of their speed.
       stuck = push && pace < (fast ? 5.6 : 2.7) ? stuck + dt : 0
     }
-    was = { x: s.x, z: s.z, yaw, pitch }
+    was ??= {}
+    was.x = s.x
+    was.z = s.z
+    was.yaw = yaw
+    was.pitch = pitch
     afloat = s.swimming ? afloat + dt : 0
     if (s.swimming && duck) dived += dt
     // Looking for an edge takes a moment, so ask again only now and then.

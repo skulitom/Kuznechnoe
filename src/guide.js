@@ -32,13 +32,15 @@ export function bearings(s, goal, feet) {
 }
 
 export function wayfinder({ s, feet, cats = () => [], show, say = () => {} }) {
-  let goal = null, wait = 0, bye = 0
+  let goal = null, wait = 0, bye = 0, patience = 0
   return {
     step(dt) {
       if (bye > 0 && (bye -= dt) <= 0) show(null)
       if ((s.goal ?? null) !== goal) {
         goal = s.goal ?? null
         wait = bye = 0
+        // Back from a refresh, a guest only hears from the host what time it is, and so who is out.
+        patience = 30
         if (!goal) show(null)
       }
       if (!goal || s.mode !== 'walk') return
@@ -46,14 +48,16 @@ export function wayfinder({ s, feet, cats = () => [], show, say = () => {} }) {
       if (goal.cat && (wait -= dt) <= 0) {
         wait = 1
         const cat = cats().find(c => c.name === goal.cat)
-        if (!cat) {
+        if (cat) {
+          goal.x = cat.x
+          goal.z = cat.z
+          patience = 0
+        } else if (--patience < 0) {
           const name = named(goal)
           s.goal = null
           say(() => name + tr(' сейчас не гуляет', ' has gone home'))
           return
         }
-        goal.x = cat.x
-        goal.z = cat.z
       }
       const now = bearings(s, goal, feet)
       show(now)
