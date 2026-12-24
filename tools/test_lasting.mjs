@@ -154,6 +154,18 @@ for (const [what, strict, older] of [['directly', [], false], ['through a server
   host.peer.destroy()
 })
 
+for (const [what, strict] of [['directly', []], ['through a server', ['host']]]) test(`a guest who gives up before the answer has come does not stay with the host, ${what}`, async () => {
+  const net = internet(), host = end(net, 'host', { host: true }), guest = end(net, 'guest')
+  for (const name of strict) net.strict.add(name)
+  await until(() => host.peer.open && guest.peer.open)
+  host.peer.on('connection', link => link.on('data', () => guest.peer.destroy()))
+  const link = guest.dial()
+  link.send('join')
+  await until(() => host.links[0]?.closed)
+  assert.deepEqual([host.links[0].news, link.visit], [['join'], undefined])
+  host.peer.destroy()
+})
+
 test('an answer that overtakes the greeting on a server is not lost', async () => {
   const net = internet()
   // What is meant for the guest alone takes longer than what the whole group gets.
