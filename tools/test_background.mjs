@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { breathe } from '../src/frameBudget.js'
 import { groundCrew } from '../src/groundCrew.js'
 import { outcropSurface } from '../src/outcropShape.js'
@@ -245,6 +247,30 @@ test('the page shapes the ground itself when no worker answers', async t => {
   assert.deepEqual(await groundCrew(data, [], small, () => plain, null).now(), own)
 })
 
+test('only the page holds a part that it has taken, so a phone can let go of the numbers', async () => {
+  globalThis.Worker ??= class {}
+  setFlagsFromString('--expose-gc')
+  const collect = runInNewContext('gc'), refs = []
+  let worker
+  const crew = groundCrew(town, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
+  const send = name => {
+    const part = { numbers: new Float32Array(9000) }
+    refs.push(new WeakRef(part))
+    worker.onmessage({ data: [name, part] })
+  }
+  for (const [name, take] of [['growth', crew.growth], ['stones', crew.stones], ['tiles', crew.now]]) {
+    send(name)
+    assert.equal((await take()).numbers.length, 9000)
+  }
+  // This one is late, and the page has made its own.
+  assert.equal(await crew.heath(() => 'own', 1), 'own')
+  send('heath')
+  await new Promise(resolve => setTimeout(resolve, 20))
+  collect()
+  assert.deepEqual(refs.map(ref => !ref.deref()), [true, true, true, true])
+  assert.ok(crew.now, 'the crew itself is still there')
+})
+
 test('open rock and heath are the same from the worker and from the page', async () => {
   globalThis.Worker ??= class {}
   const { lakes } = town, data = { lakes, streams: [], waterways: [], infill: town.infill, crags: town.crags }, H = sampler(heights)
@@ -262,7 +288,6 @@ test('open rock and heath are the same from the worker and from the page', async
   worker.onmessage({ data: ['shore', low] })
   assert.equal(await crew.shore(), low)
   assert.deepEqual(await crew.high(5), [], 'late, so the page makes them')
-  assert.equal(await crew.heath(() => 'own', 5), 'own')
   worker.onmessage({ data: ['heath', whole] })
   assert.equal(await crew.heath(() => 'own'), whole)
   for (const hire of [null, () => { throw new Error('not allowed') }]) {

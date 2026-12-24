@@ -22,7 +22,7 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops 
   if (!hire || typeof Worker === 'undefined') stop()
   else try {
     worker = hire()
-    worker.onmessage = ({ data: [name, part] }) => arrived[name](part)
+    worker.onmessage = ({ data: [name, part] }) => arrived[name]?.(part)
     worker.onerror = worker.onmessageerror = stop
     worker.postMessage([{ lakes, streams, waterways, infill, crags, outcrops, roads }, heights])
   } catch { stop() }
@@ -30,6 +30,9 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops 
     let late
     const part = await Promise.race([parts[name], new Promise(resolve => { late = setTimeout(resolve, limit) })])
     clearTimeout(late)
+    // Handed over for good. A phone lets go of the numbers of a shape as soon as the graphics card has them.
+    delete parts[name]
+    delete arrived[name]
     return part ?? here()
   }
   return {
