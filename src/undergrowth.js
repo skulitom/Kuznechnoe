@@ -4,14 +4,16 @@ import { hillGarden } from './lookout.js'
 import { switchClearing } from './rockShip.js'
 import { trackMargin, ruinsPoint, trail, forestTracks, pines } from './forestPlan.js'
 
-export function barkFinish(assets) {
+// `around` is how often the finer cracks repeat across one sheet of bark. They
+// meet behind a stem when it is a whole number.
+export function barkFinish(assets, around = 3.51) {
     const material = new T.MeshLambertMaterial({ map: assets.rocky_gravel, vertexColors: true })
     material.onBeforeCompile = (s) => {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <map_fragment>',
         `
      vec3 grain=texture2D(map,vMapUv).rgb;
-     float cracks=texture2D(map,vMapUv*vec2(3.51,1.48)).g;
+     float cracks=texture2D(map,vMapUv*vec2(${around.toFixed(2)},1.48)).g;
      diffuseColor.rgb*=vec3(1.18,1.39,1.58)*clamp(-.29+2.91*grain.g+2.39*cracks,.16,1.94);
   `,
       )

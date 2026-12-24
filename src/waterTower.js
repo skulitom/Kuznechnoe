@@ -8,6 +8,8 @@ import { numbers, towerBoards, towerBricks } from './towerPaint.js'
 import { trodden } from './pionerskayaPlan.js'
 import { addCrown, dandelion } from './treePlacement.js'
 import { pineSprays } from './bogForest.js'
+import { smoothWood } from './smoothWood.js'
+import { barkFinish } from './undergrowth.js'
 
 const { sin, cos, PI, hypot, sqrt, asin, atan2 } = Math
 const { foot, plinth, ceiling, shaft, tank, plinthRadius, shaftRadius, tankRadius, eaves, inner, door, windows } = tower
@@ -331,39 +333,45 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
   }
 
   // ---- Trees. Pines with bare red stems stand in the open, thinned by the wind.
-  const needles = [], spray = (p, size) => needles.push([p.x, p.y, p.z, size])
+  const wood = smoothWood(), white = smoothWood(), needles = [], spray = (p, size) => needles.push([p.x, p.y, p.z, size])
   const blend = (list, t) => { const k = Math.min(list.length - 1.001, t * (list.length - 1)), i = Math.floor(k); return new T.Color(list[i]).lerp(new T.Color(list[i + 1]), k - i) }
-  // A branch bends at every joint and gets thinner. `ended` hears where each twig stops.
-  function limb(from, way, long, r, bark, depth, ended, rising = .1) {
+  // A branch swells by `collar` where it leaves the stem, bends and gets thinner.
+  // `ended` hears where each twig stops.
+  function limb(from, way, long, r, bark, depth, ended, rising = .1, collar = 1.25) {
     const n = depth ? 3 + depth : 2, d = way.clone().normalize()
+    const points = [from], radii = [r * collar]
     let p = from
     for (let k = 0; k < n; k++) {
       d.add(V((rand() - .5) * .5, (rand() - .5) * .3 + rising, (rand() - .5) * .5)).normalize()
       const q = p.clone().addScaledVector(d, long / n), thick = r * (1 - .72 * (k + .5) / n)
-      rod(p, q.clone().addScaledVector(d, thick * .5), thick, bark)
+      points.push(q)
+      radii.push(r * (1 - .72 * (k + 1) / n))
       if (depth && k) {
         const side = V(rand() - .5, .1 + .3 * rand(), rand() - .5).normalize()
         limb(q, d.clone().multiplyScalar(.75).add(side), long * (.62 - .3 * k / n), thick * .68, bark, depth - 1, ended, rising)
       }
       p = q
     }
+    wood.stem([...points, p.clone().addScaledVector(d, radii[n])], [...radii, .002], [bark], { parts: depth > 1 ? 2 : 1 })
     ended(p, depth, d)
   }
   for (const [i, [x, z, h, r, dx, dz]] of pines.entries()) {
     const bottom = H(x, z) - .25
     // The stem leans from the foot and straightens towards the light.
     const stem = (t) => V(x + dx * (1.5 * t - .5 * t * t) + .12 * sin(5 * t + i), bottom + h * t, z + dz * t + .1 * sin(4 * t + 2 * i))
-    for (let k = 0; k < 16; k++) rod(stem(k / 16), stem((k + 1.1) / 16), r * (1.12 - .96 * k / 16), blend([0x463b32, 0x57463a, 0x74503d, 0x93603f, 0x9a6541, 0x8a5a3c], k / 16))
+    const cuts = Array.from({ length: 25 }, (_, k) => k / 24)
+    wood.stem(cuts.map(stem), cuts.map((t) => r * (1.12 - .96 * t + .5 * Math.max(0, 1 - 11 * t) ** 2)), cuts.map((t) => blend([0x463b32, 0x57463a, 0x74503d, 0x93603f, 0x9a6541, 0x8a5a3c], t)))
     const boughs = 30, clear = .4
     for (let k = 0; k < boughs; k++) {
       const t = clear + (1 - clear) * (k + .6 * rand()) / boughs, up = (t - clear) / (1 - clear), turn = 2.4 * k + i, long = h * (.27 - .2 * up ** 1.7) * (.6 + .65 * rand())
       if (k < 9 && k % 3 === 1) { rod(stem(t), stem(t).add(V(cos(turn) * .6, -.05, sin(turn) * .6)), .014, 0x514539); continue }
       const d = V(cos(turn), .05 + .35 * up, sin(turn)), side = V(-sin(turn), 0, cos(turn))
-      let p = stem(t)
+      const points = [stem(t)]
+      let p = points[0]
       for (let j = 0; j < 4; j++) {
         d.add(V((rand() - .5) * .4, (rand() - .42) * .45, (rand() - .5) * .4)).normalize()
-        const q = p.clone().addScaledVector(d, long / 4), thick = .042 * (1 - .22 * j)
-        rod(p, q, thick, j < 2 ? 0x7d5742 : 0x5d4a3b)
+        const q = p.clone().addScaledVector(d, long / 4)
+        points.push(q)
         if (j) for (const s of [-1, 1]) {
           const tip = q.clone().addScaledVector(side, s * long * (.2 - .03 * j) * (.6 + .8 * rand())).addScaledVector(d, .14 * long).add(V(0, .06 * long, 0))
           rod(q, tip, .013, 0x57473a)
@@ -371,6 +379,7 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
         }
         p = q
       }
+      wood.stem(points, [.05, .037, .028, .019, .008], [0x7d5742, 0x7d5742, 0x6d5140, 0x5d4a3b, 0x5d4a3b])
       spray(p, 1.25 + .4 * rand())
     }
     spray(stem(1), 1.3)
@@ -393,29 +402,36 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
   {
     // The birch leans a little, and dark scars break its white bark.
     const [x, z, h] = birch, y = H(x, z) - .25, stem = (t) => V(x + .55 * t * t + .1 * sin(4 * t), y + h * t, z + .3 * t * t + .08 * sin(6 * t))
-    const girth = (t) => .165 * (1.06 - .88 * t)
-    for (let k = 0; k < 48; k++) rod(stem(k / 48), stem((k + 1.08) / 48), girth(k / 48), blend([0x575047, 0xa39d91, 0xd3d0c6, 0xc8c3b8, 0xb0a89b, 0x8d8176], k / 48))
+    const girth = (t) => .165 * (1.06 - .88 * t + .45 * Math.max(0, 1 - 12 * t) ** 2), cuts = Array.from({ length: 37 }, (_, k) => k / 36)
+    white.stem(cuts.map(stem), cuts.map(girth), cuts.map((t) => blend([0x575047, 0xa39d91, 0xd3d0c6, 0xc8c3b8, 0xb0a89b, 0x8d8176], t)))
     for (let k = 0; k < 90; k++) {
-      const t = .05 + .8 * rand() ** 1.3, a = 6.3 * rand(), p = stem(t), wide = .2 + .5 * rand() * (1.1 - t), high = .008 + .03 * rand() * rand(), r = girth(Math.floor(t * 48) / 48) + .004
+      const t = .05 + .8 * rand() ** 1.3, a = 6.3 * rand(), p = stem(t), wide = .2 + .5 * rand() * (1.1 - t), high = .008 + .03 * rand() * rand(), r = girth(t) + .005
       for (let j = 0; j < 3; j++) { const q = (b, v) => V(p.x + r * cos(b), p.y + v, p.z + r * sin(b)), b = a + wide * j / 3; const h0 = high * (j ? 1 : .2), h1 = high * (j < 2 ? 1 : .2); solid.face([q(b, -h0), q(b + wide / 3, -h1), q(b + wide / 3, h1), q(b, h0)], 0x37312c) }
     }
     for (let k = 0; k < 11; k++) { const t = .34 + .056 * k, a = 2.4 * k; limb(stem(t), V(cos(a), .75, sin(a)), h * (.36 - .2 * t), .055 * (1.3 - t), 0x5d544c, 2, crown(2.6, [4, 5], 0x5d544c), .02) }
-    limb(stem(.98), V(.2, 1, .1), 1.3, .03, 0x5d544c, 1, crown(2.4, [4, 5], 0x5d544c))
+    limb(stem(.98), V(.2, 1, .1), 1.3, .03, 0x5d544c, 1, crown(2.4, [4, 5], 0x5d544c), .1, 1)
   }
   for (const [x, z, h, stems] of oldTrees) for (let k = 0; k < stems; k++) {
     const a = k * 2 * PI / stems + .4, r = .1 * sqrt(stems), high = h * (.62 + .16 * rand()), X = x + r * cos(a), Z = z + r * sin(a), out = .16 + .12 * (k % 3)
     const thick = .25 - .017 * stems, bark = [0x6d665c, 0x645d54, 0x777066][k % 3]
     let p = V(X, H(x, z) - .3, Z)
     const d = V(cos(a) * out * .5, 1, sin(a) * out * .5)
+    // The foot spreads into the ground, and the bark is darker there.
+    const points = [p], girth = (j) => thick * (1.12 - .085 * j) * (j ? 1 : 1.45)
     for (let j = 0; j < 9; j++) {
       d.add(V(cos(a) * out * .22 + (rand() - .5) * .16, .12, sin(a) * out * .22 + (rand() - .5) * .16)).normalize()
       const q = p.clone().addScaledVector(d, high / 9), t = thick * (1.12 - .085 * j)
-      rod(p, q.clone().addScaledVector(d, t * .4), t, blend([0x544d44, bark, bark], j / 9))
+      points.push(q)
       if (j > 2 && j % 2 === k % 2) { const b = a + 2.4 * j + rand(); limb(q, V(cos(b), .9, sin(b)), h * (.4 - .02 * j), t * .55, bark, 2, crown(3.1, [6, 7], bark), .05) }
       p = q
     }
-    limb(p, d, h * .26, thick * .34, bark, 2, crown(3.1, [6, 7], bark), .05)
+    wood.stem(points, points.map((_, j) => girth(j)), points.map((_, j) => blend([0x544d44, bark, bark], j / 9)), { parts: 3 })
+    limb(p, d, h * .26, girth(9), bark, 2, crown(3.1, [6, 7], bark), .05, 1)
   }
+  const furrowed = barkFinish(assets, 4)
+  furrowed.color.setRGB(.87, .75, .65) // The picture is cooler than old bark.
+  wood.finish(scene, furrowed).name = 'tower trees'
+  white.finish(scene, new T.MeshLambertMaterial({ vertexColors: true })).name = 'tower birch'
   plants.trees.push(...lotTrees, ...knollTrees)
   for (const [x, z, h] of knollShrubs) plants.shrubs.push(x, H(x, z) - .1, z, h, 5, .3, .55, .4)
 
