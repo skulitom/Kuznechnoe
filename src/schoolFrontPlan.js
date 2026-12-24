@@ -53,9 +53,13 @@ export const beds = [
 // Everything between the kerbs is asphalt: [line, width, height, tone].
 export const paved = [
   [[[1035.1, -399.8], [1036.6, -399.05], [1041.95, -396.15], [1046.6, -393.9]], 6.9, .088, 0x9a9792],
-  [[[1029.2, -386.4], [1033.7, -404.4]], 6.9, .084, 0x97948f],
   [[[1016.9, -415], [1035.2, -408.7]], 8.7, .08, 0x9b9893],
 ]
+// The yard behind the fence ends along it, and the lawn begins on the other side.
+export const yard = {
+  ring: [[1025.6, -386.2], [1029.3, -387.3], [1032.15, -391.35], [1034.4, -395.5], [1035.2, -397.1], [1037.05, -403.56], [1030.35, -405.24], [1025.85, -387.24]],
+  height: .084, tone: 0x97948f,
+}
 // Reddish gravel where cars stand beside the drive.
 export const standing = [[[[1038.2, -404.9], [1040.6, -403.9], [1043.4, -402.7], [1046.8, -401.2], [1051.6, -399.1]], 5.4]]
 // Tall pines behind the drive to the north.
