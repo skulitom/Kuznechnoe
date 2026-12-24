@@ -597,6 +597,9 @@ test('paws find the paving that is drawn above the soil', () => {
   assert.ok(Math.abs(at(.5, 2, .5) - 2.08) < 1e-6)
   // On a step above it the paws stay on the step.
   assert.equal(at(4, 2.3, 4), 2.3)
+  // Somebody up on a roof has asked first, and those below still learn where the paving is.
+  assert.equal(at(3.6, 3.1, 3.6), 3.1)
+  assert.ok(Math.abs(at(3.6, 2, 3.6) - 2.08) < 1e-6)
   // The pitch is ground as well.
   const field = new T.Scene()
   const turf = new T.Mesh(new T.PlaneGeometry(9, 9).rotateX(-Math.PI / 2).translate(0, .044, 0), new T.MeshLambertMaterial())

@@ -198,7 +198,7 @@ export function animalView(scene, prepare, reduced) {
       matrix.compose(at.set(c.x, c.y + .014, c.z), turn.setFromEuler(tilt.set(-c.pitch, c.yaw, 0)), size.set(wide * c.size, 1, long * c.size))
       shadows.setMatrixAt(shadows.count++, matrix)
     }
-    drawChains(tied, wild?.ground)
+    drawChains(tied, wild?.ground, wild?.stand)
     shadows.visible = shadows.count > 0
     shadows.instanceMatrix.needsUpdate = shadows.visible
     for (const [id, b] of worn) if (!ids.has(id)) {

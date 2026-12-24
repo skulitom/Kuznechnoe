@@ -254,6 +254,30 @@ test('in the wet and in winter the dogs lie in their kennels', () => {
   assert.ok(chained.kennel.contains(c.x, c.z, 0) && Math.abs(Math.sin((c.yaw + chained.a) / 2)) < .1 && c.pose.lie > .9)
 })
 
+test('hens and dogs stand on the trodden earth, and a dog in its kennel on the boards', () => {
+  const earth = .046, drawn = (x, y, z) => y + earth, open = () => true
+  const y = henYards[1], land = livestock({ ground: flat, trees: { each() {} }, random: dice(9) }), s = { ...day, x: y.run.x - 5, z: y.run.z, food: [...likesOf('hen')][0] }
+  land.explore({ open, level: flat, drawn })
+  visit(land, s, 9, () => ({}), t => {
+    if (t > 1) for (const c of land.list) if (c.kind === 'hen') assert.ok(Math.abs(c.y - earth) < .002, `${c.id} at ${c.y}`)
+  })
+  const hen = land.list.find(c => c.kind === 'hen')
+  Object.assign(s, { x: hen.x + 1, z: hen.z, yaw: PI / 2 })
+  assert.ok(land.feed(s))
+  assert.ok(land.scraps.length && land.scraps.every(c => c.to[1] > earth), 'the grain lies on top')
+
+  const chained = watchdogs.find(d => d.kind === 'chain'), guard = livestock({ ground: flat, trees: { each() {} }, random: dice(4) }), me = { ...day, x: chained.ring[0] + 40, z: chained.ring[1] }
+  guard.explore({ open, level: () => 1.1, drawn })
+  visit(guard, me, 3, () => ({}))
+  const dog = () => guard.list.find(c => c.id === 'dog ' + chained.id)
+  assert.ok(Math.abs(dog().y - earth) < .002, `outside at ${dog().y}`)
+  me.weather = 'rain'
+  visit(guard, me, 12, () => ({}))
+  assert.ok(chained.kennel.contains(dog().x, dog().z, 0) && Math.abs(dog().y - .06) < .002, `inside at ${dog().y}`)
+  // Its chain lies on the earth too, while the peg is driven into the soil.
+  assert.ok(guard.ground(0, 0) === 0 && guard.stand(0, 0) === earth)
+})
+
 test('the bodies are whole in every coat and every pose', () => {
   const states = [{}, { go: 1, gait: 'trot', phase: .3 }, { go: 1, gait: 'bound', phase: .7 }, { lie: 1, doze: 1 }, { sit: 1, wags: 1, pant: 1 }, { rear: .8, bark: 1, snarl: 1 }, { eat: 1 }, { peck: 1, scratch: 1 }, { flap: 1, gape: 1 }, { crow: 1 }]
   for (const [coats, shape, pose, rest, tall] of [[dogCoats, dogGeometry, dogPose, dogRest, 1.1], [henCoats, henGeometry, henPose, henRest, .62]]) {

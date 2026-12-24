@@ -46,18 +46,21 @@ export function roofTops(random = Math.random) {
     while (hypot(to.x - from.x, to.y - from.y) < 170 || to.y > span - 20)
     errand = { ...to, left: errandTime }
   }
+  // Slide along the wall when only one way is blocked. The car must never be put
+  // into a wall, because from there it could not drive out again.
+  function shift(c, x, y) {
+    const free = !inside(x, y, 6)
+    if (free) Object.assign(c, { x, y })
+    else if (!inside(x, c.y, 6)) c.x = x
+    else if (!inside(c.x, y, 6)) c.y = y
+    return free
+  }
   function drive(c, gas, turn, dt) {
     c.v += gas * (gas * c.v < 0 ? 190 : 95) * dt
     c.v -= c.v * (gas ? 0.55 : 1.4) * dt
     c.v = max(-45, min(150, c.v))
     c.a += turn * dt * 2.9 * max(-1, min(1, c.v / 42))
-    const x = c.x + cos(c.a) * c.v * dt, y = c.y + sin(c.a) * c.v * dt
-    if (inside(x, y, 6)) {
-      // Slide along the wall when only one way is blocked.
-      if (!inside(x, c.y, 6)) c.x = x
-      else if (!inside(c.x, y, 6)) c.y = y
-      c.v *= 1 - min(1, 5 * dt)
-    } else Object.assign(c, { x, y })
+    if (!shift(c, c.x + cos(c.a) * c.v * dt, c.y + sin(c.a) * c.v * dt)) c.v *= 1 - min(1, 5 * dt)
   }
   function traffic(c, dt) {
     const ux = cos(c.a), uy = sin(c.a)
@@ -106,7 +109,8 @@ export function roofTops(random = Math.random) {
         const near = cars.reduce((a, c) => (hypot(c.x - me.x, c.y - me.y) < (a ? hypot(a.x - me.x, a.y - me.y) : 22) ? c : a), null)
         if (near) {
           me.car = near
-          near.goes = false
+          // The traffic turns round just past the edge of the town, where nobody can drive.
+          Object.assign(near, { goes: false, x: max(6, min(span - 6, near.x)), y: max(6, min(span - 6, near.y)) })
         }
       }
     }
@@ -118,10 +122,7 @@ export function roofTops(random = Math.random) {
         if (!inside(o.x + cos(a) * push, o.y + sin(a) * push, 6)) {
           o.x += cos(a) * push
           o.y += sin(a) * push
-        } else {
-          c.x -= cos(a) * push
-          c.y -= sin(a) * push
-        }
+        } else shift(c, c.x - cos(a) * push, c.y - sin(a) * push)
         c.v *= 0.9
         o.goes = false
       }

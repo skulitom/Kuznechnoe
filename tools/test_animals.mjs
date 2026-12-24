@@ -72,6 +72,41 @@ test('homes stay in their square and are the same for everybody', () => {
     assert.equal(homeIn(kind, 1, 1, s, () => false), undefined)
   }
 })
+test('small feet stand on the paving, and go up and down its edge without a jump', () => {
+  const { s, wild, run, beside } = setting('hedgehog', { timeOfDay: 'evening' }), level = (x, z) => .05 * x + .02 * z, seen = new Set()
+  let known = false
+  // Strips of paving two metres wide with grass between them.
+  const paved = x => Math.floor(x / 2) % 2 === 0
+  wild.explore({ open: () => true, level, drawn: (x, y) => known ? paved(x) ? y + .09 : y : undefined })
+  const c = beside(6)
+  run(2)
+  assert.ok(abs(c.y - level(c.x, c.z)) < 1e-9, 'nothing is known of the paving yet')
+  known = true
+  let was = c.y - level(c.x, c.z), settled = 0, side = paved(c.x)
+  run(240, () => {
+    Object.assign(s, { x: c.x + 6, z: c.z })
+    const lift = c.y - level(c.x, c.z)
+    assert.ok(abs(lift - was) < .04, `jumped ${was.toFixed(3)} to ${lift.toFixed(3)}`)
+    was = lift
+    if (paved(c.x) !== side) [side, settled] = [!side, 0]
+    if (++settled < 20) return
+    assert.ok(abs(lift - (side ? .09 : 0)) < .003, `${lift.toFixed(3)} on ${side ? 'paving' : 'grass'}`)
+    seen.add(side)
+  })
+  assert.equal(seen.size, 2, 'it was on both')
+})
+test('a squirrel comes down from its trunk onto what is drawn there', () => {
+  const { wild, run } = setting('squirrel')
+  wild.explore({ open: () => true, level: () => 0, drawn: (x, y) => y + .05 })
+  let first = 0
+  run(120, () => {
+    for (const c of wild.list) if (!c.up && !c.fall) {
+      first++
+      assert.ok(abs(c.y - .05) < 1e-6, String(c.y))
+    }
+  })
+  assert.ok(first > 100, `${first} times on the ground`)
+})
 test('a few elk are out, far apart, and in other places on another day', () => {
   const places = elkPlaces((x, z) => x > -1500 && z > -1500 ? 1 : undefined), one = elkOut(places, 20000), two = elkOut(places, 20001)
   assert.equal(one.length, elkPerDay)

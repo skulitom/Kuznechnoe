@@ -108,6 +108,51 @@ test('the traffic keeps to the streets, and an errand is paid when it is done in
   assert.ok(town.state === 'won' && town.score >= 1000)
 })
 
+test('a car squeezed against a wall or driven into a corner comes out again', () => {
+  // Two cars alone in the town: the one that is driven, and one parked beside it.
+  const alone = () => {
+    const town = roofTops(dice(5)), { cars, me } = town
+    cars.splice(0, cars.length - 2)
+    const [other, own] = cars
+    town.step(1 / 30, { act: true })
+    assert.equal(me.car, own)
+    Object.assign(other, { x: 300, y: 300, goes: false })
+    return { town, me, own, other }
+  }
+  // The parked car has a house behind it, so the driven one gives way, but not into the edge of the town.
+  for (let turn = 0; turn < 8; turn++) {
+    const { town, me, own, other } = alone(), a = turn * Math.PI / 4
+    Object.assign(own, { x: 89, y: 593, a, v: 0 })
+    Object.assign(other, { x: 86, y: 586.1 })
+    let most = 0
+    for (let i = 0; i < 30 * 6; i++) {
+      town.step(1 / 30, { y: floor(i / 45) % 2 ? -1 : 1 })
+      assert.ok(!town.inside(own.x, own.y, 6), `${turn}: in a wall at ${own.x.toFixed(1)}, ${own.y.toFixed(1)}`)
+      most = max(most, hypot(me.x - 89, me.y - 593))
+    }
+    assert.ok(most > 5, `${turn}: moved ${most.toFixed(1)}`)
+  }
+  // Neither does it matter where the car stood that somebody gets into.
+  for (const [x, y] of [[206, 1], [306, 598], [2, 306], [594.9, 294]]) {
+    const town = roofTops(dice(5)), { cars, me } = town
+    cars.splice(0, cars.length - 1)
+    Object.assign(cars[0], { x, y, a: atan2(300 - y, 300 - x), v: 0 })
+    Object.assign(me, { x: max(8, min(592, x)), y: max(8, min(592, y)) })
+    town.step(1 / 30, { act: true })
+    for (let i = 0; i < 60; i++) town.step(1 / 30, { y: 1 })
+    assert.ok(me.car && hypot(me.x - x, me.y - y) > 20, `the car from ${x}, ${y} stands still`)
+  }
+  // The driver on a friend's screen notices that it gets nowhere, though the wheels spin.
+  for (const [x, y] of [[6.2, 6.2], [593.8, 6.2], [6.2, 593.8], [593.8, 593.8]]) for (let from = 0; from < 17; from++) {
+    const { town, me, own } = alone(), steer = pilots.gta2(town)
+    Object.assign(own, { x, y, a: atan2(y - 300, x - 300), v: 14 })
+    Object.assign(me, { x, y })
+    let time = 0
+    for (; time < 30 && hypot(me.x - x, me.y - y) < 40; time += 1 / 30) town.step(1 / 30, steer(from + time))
+    assert.ok(time < 7, `${x}, ${y}, ${from}: away after ${time.toFixed(1)} s`)
+  }
+})
+
 test('the long road can be ridden before sunset, but not by standing still', () => {
   for (const seed of [3, 77, 901]) {
     const road = longRoad(dice(seed)), steer = pilots.andreas(road)
@@ -177,18 +222,25 @@ test('a friend in the room sees which game is on, and an old number is refused',
   assert.equal(atComputer(s, 31, [{ ...friend, pc: undefined }, friend]), friend)
   assert.equal(atComputer(s, 34, [friend]), undefined, 'not the flat above')
   assert.equal(atComputer(s, 31, [{ ...friend, x: 1220 }]), undefined)
-  // What plays on the friend's screen goes on by itself and starts again at the end.
-  for (const id of oldNames) {
+})
+
+test('what plays on the friend\'s screen goes on by itself and starts again at the end', t => {
+  // The games made for that screen take their chances from Math.random. Here it is
+  // a fixed row of numbers, so that a failure comes back on the next run.
+  const chance = t.mock.method(Math, 'random')
+  for (const id of oldNames) for (let seed = 1; seed <= 12; seed++) {
+    chance.mock.mockImplementation(dice(seed * 7919))
     const shown = pilot(id, games[id].make), where = ({ game: g }) => JSON.stringify(g.me ? [g.me.x, g.me.y, g.me.at, g.me.a] : g.all.map(s => [s.x, s.y]))
     let before, still = 0, longest = 0
     for (let i = 0; i < 700; i++) {
       shown.step(0.15)
-      const now = where(shown)
+      const now = where(shown), { me, inside } = shown.game
       still = now === before ? still + 0.15 : 0
       longest = max(longest, still)
       before = now
+      if (me?.car) assert.ok(!inside(me.x, me.y, 6), `${id} ${seed}: in a wall at ${me.x.toFixed(1)}, ${me.y.toFixed(1)}`)
     }
-    assert.equal(shown.game.state, 'play', id)
-    assert.ok(longest < 5, `${id} stood still for ${longest} s`)
+    assert.equal(shown.game.state, 'play', `${id} ${seed}`)
+    assert.ok(longest < 2.5, `${id} ${seed} stood still for ${longest.toFixed(1)} s`)
   }
 })

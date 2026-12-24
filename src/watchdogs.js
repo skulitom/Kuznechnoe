@@ -17,7 +17,8 @@ export const hears = 9.5, rushes = 4.2
 // Whoever stands quite still for so long no longer interests it.
 export const patience = 13
 
-export function kennels({ ground, random = Math.random }) {
+// `ground` is the soil that the kennels and doors stand on, and `stand` what lies on top of it.
+export function kennels({ ground, stand = ground, random = Math.random }) {
   const live = new Map(), trust = new Set(), eaten = new Set()
   let open = () => true, list = [], sounds = [], calls = [], cleared = [], close = false, time = 0
   const between = (a, b) => a + (b - a) * random()
@@ -37,7 +38,7 @@ export function kennels({ ground, random = Math.random }) {
   }
   function wake(p, s) {
     const inside = p.kind !== 'hole' && (indoors(s) || s.timeOfDay === 'night'), [x, z] = p.kind === 'hole' ? behind(p, .75) : inside ? p.inside : p.home
-    const c = { kind: 'dog', id: 'dog ' + p.id, place: p, variant: p.coat, coat: '', size: p.size, x, y: ground(x, z), z, yaw: -p.a, pitch: 0, speed: 0, seed: 40 * hash(p.ring?.[0] ?? p.hole?.[0] ?? p.run.x, 1, 651), seen: 1, up: null, ahead: null, mode: 'rest', age: 0, bark: 0, next: 0, anger: 0, bored: 0, tug: 0, full: 0, petted: 0, pose: stillness(), chain: p.kind === 'chain' ? p.chain : 0, ring: p.ring }
+    const c = { kind: 'dog', id: 'dog ' + p.id, place: p, variant: p.coat, coat: '', size: p.size, x, y: stand(x, z), z, yaw: -p.a, pitch: 0, speed: 0, seed: 40 * hash(p.ring?.[0] ?? p.hole?.[0] ?? p.run.x, 1, 651), seen: 1, up: null, ahead: null, mode: 'rest', age: 0, bark: 0, next: 0, anger: 0, bored: 0, tug: 0, full: 0, petted: 0, pose: stillness(), chain: p.kind === 'chain' ? p.chain : 0, ring: p.ring }
     Object.assign(c.pose, { seed: c.seed, lie: p.kind === 'hole' ? 0 : 1 })
     if (p.ring) c.room = room(p)
     if (p.kind === 'hole') c.sill = max(...[-.5, 0, .5].map(t => ground(p.door[0] + cos(p.a) * t * p.wide - sin(p.a) * .1, p.door[1] + sin(p.a) * t * p.wide + cos(p.a) * .1))) + .06
@@ -204,8 +205,8 @@ export function kennels({ ground, random = Math.random }) {
       }
       c.x = a
       c.z = b
-      c.y = damp(c.y, ground(a, b) + (p.kennel.contains(a, b, .02) ? .06 : 0), 18, dt)
-      const l = .3, slope = atan2(ground(a + l * sin(c.yaw), b + l * cos(c.yaw)) - ground(a - l * sin(c.yaw), b - l * cos(c.yaw)), 2 * l)
+      c.y = damp(c.y, p.kennel.contains(a, b, .02) ? ground(a, b) + .06 : stand(a, b), 18, dt)
+      const l = .3, slope = atan2(stand(a + l * sin(c.yaw), b + l * cos(c.yaw)) - stand(a - l * sin(c.yaw), b - l * cos(c.yaw)), 2 * l)
       c.pitch = damp(c.pitch, clamp(slope, -.5, .5), 8, dt)
       const settled = !moving && c.speed < .1
       if (p.kind === 'chain' && c.speed > .6 && random() < dt * 1.4) say('chain', c, .45)

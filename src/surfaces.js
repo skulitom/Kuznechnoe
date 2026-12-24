@@ -318,7 +318,8 @@ export function groundSheets(scene, now = () => performance.now()) {
     return faces
   }
   return (x, y, z) => {
-    const cell = Math.round(5 * x) * 1e5 + Math.round(5 * z)
+    // Under the roof of a kennel or a coop somebody may ask from up there, and somebody from below.
+    const cell = Math.round(5 * x) * 1e5 + Math.round(5 * z) + Math.round(y) * 1e11
     let rise = rises.get(cell)
     if (rise === undefined) {
       sheets ??= surfaces({ updateMatrixWorld() {}, traverse: see => scene.traverse(o => {
