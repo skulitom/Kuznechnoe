@@ -1,8 +1,9 @@
-import { balance, bandpass, dice, finish, impact, path, strike, swell, tau, voice } from './synth.js'
+import { balance, bandpass, dice, finish, impact, path, puff, strike, swell, tau, voice } from './synth.js'
 import { clamp, fade, nearest, outline } from './nearby.js'
 import { inSlices } from './frameBudget.js'
 import { raining } from './conditions.js'
 import { churchPoint } from './churchPlan.js'
+import { whiteNight } from './summerNight.js'
 
 // Life beyond the next street: dogs, birds, the railway and the ice. Every
 // call has a real place on the map, so it comes from the right direction and
@@ -18,6 +19,10 @@ export function callSites(data) {
   const yards = data.buildings.filter(([, , type]) => homes.has(type)).map(([, p]) => centre(p))
   const flats = data.buildings.filter(([, , type]) => type === 'apartments').map(([, p]) => centre(p))
   for (const [kind, p] of data.areas) if (kind === 7) yards.push(centre(p))
+  const homesteads = [...yards, ...flats], area = p => Math.abs(p.reduce((sum, [x, z], i) => {
+    const [a, b] = p[(i + 1) % p.length]
+    return sum + x * b - a * z
+  }, 0)) / 2
   // One point every 300 m along the through line, away from the sidings.
   const line = []
   for (const [points, platform] of data.rails) {
@@ -33,6 +38,8 @@ export function callSites(data) {
   }
   return {
     yards, flats, line,
+    lonely: (x, z) => homesteads.every(([a, b]) => Math.hypot(a - x, b - z) > 110),
+    meadows: data.areas.filter(([kind, p]) => kind === 8 && area(p) > 9000).map(([, p]) => outline(p)),
     woods: data.areas.filter(([kind]) => kind === 1 || kind === 9).map(([, p]) => outline(p)),
     lakes: data.lakes.filter(([, p]) => p.length > 9).map(([, p]) => outline(p)),
     church: [churchPoint(-10, 0)],
@@ -55,6 +62,13 @@ function inWoods({ woods }, x, z, near, far, random) {
   for (let i = 0; i < 6; i++) {
     const p = around(x, z, near, far, random)
     if (nearest(woods, ...p, 1, true).strength === 1) return p
+  }
+}
+// Shy birds of the night, in the open or among the trees but never beside a house.
+function awayFromHomes(places, { lonely }, x, z, near, far, random) {
+  for (let i = 0; i < 14; i++) {
+    const p = around(x, z, near, far, random)
+    if (nearest(places, ...p, 1, true).strength === 1 && lonely(...p)) return p
   }
 }
 function overWater({ lakes }, x, z, reach, random) {
@@ -89,8 +103,8 @@ export const calls = {
   },
   cuckoo: {
     gain: 0.2, ref: 130, range: 640, takes: 3, repeat: [4, 12], every: [1.16, 1.24], steady: true,
-    gap: s => s.timeOfDay === 'morning' ? 42 : 70,
-    when: s => s.season < 2 && s.timeOfDay !== 'night' && !raining(s.weather) && s.weather !== 'snow',
+    gap: s => s.timeOfDay === 'morning' ? 42 : s.timeOfDay === 'night' ? 150 : 70,
+    when: s => s.season < 2 && (s.timeOfDay !== 'night' || whiteNight(s)) && !raining(s.weather) && s.weather !== 'snow',
     site: (sites, s, random) => inWoods(sites, s.x, s.z, 90, 420, random),
   },
   woodpecker: {
@@ -167,6 +181,18 @@ export const calls = {
   },
   // Wings of a small bird, a pigeon and a crow, heard as they go up.
   wings: { gain: 0.15, ref: 9, range: 70, takes: 3, repeat: [1, 1], every: [1, 1], gap: () => 60, when: () => false, site: () => null },
+  // Both sing only in the light nights of early summer. New calls go last: the place in this
+  // list decides how each one sounds.
+  corncrake: {
+    gain: 0.085, ref: 75, range: 460, takes: 2, repeat: [3, 9], every: [4.2, 4.2], steady: true,
+    gap: () => 52, when: s => whiteNight(s) && !raining(s.weather),
+    site: (sites, s, random) => awayFromHomes(sites.meadows, sites, s.x, s.z, 60, 330, random),
+  },
+  nightjar: {
+    gain: 0.034, ref: 80, range: 480, takes: 2, repeat: [1, 3], every: [9.4, 13], steady: true,
+    gap: () => 64, when: s => whiteNight(s) && !raining(s.weather),
+    site: (sites, s, random) => awayFromHomes(sites.woods, sites, s.x, s.z, 90, 360, random),
+  },
 }
 export const callKinds = Object.keys(calls)
 
@@ -424,10 +450,40 @@ const takes = {
       at += gap * (1 + 0.02 * i) * (0.93 + 0.14 * r())
     }
   },
+  *corncrake(w, r) {
+    // Two dry rasps, like a nail drawn over a comb, and again a second later.
+    for (let pair = 0; pair < 4; pair++) for (const [at, count] of [[0.02, 15], [0.31, 19]]) {
+      yield
+      for (let i = 0; i < count; i++) {
+        const start = 1.05 * pair + at + 0.0088 * i + 0.0007 * r(), level = (0.8 + 0.2 * r()) * Math.min(1, 0.35 + i / 5)
+        strike(w, rate, r, { at: start, level: 0.4 * level, soft: 0.0004, modes: [[3150, 1, 620], [2380, 0.6, 700], [4150, 0.65, 760], [5300, 0.25, 900]] })
+        puff(w, rate, r, { at: start, attack: 0.0006, decay: 480, length: 0.012, hertz: 3600, q: 0.9, level: 0.5 * level })
+      }
+    }
+  },
+  *nightjar(w, r, take) {
+    // One even purr with hardly a breath in it. Every second or two it shifts down and up.
+    const size = Math.round(8.8 * rate)
+    let phase = 0, beat = 0, low = 0, turn = 1.1 + r(), lowered = 0
+    for (let i = 0; i < size && i < w.length; i++) {
+      if (i % 4096 === 0) yield
+      const t = i / rate
+      if (t > turn) {
+        lowered = 1 - lowered
+        turn = t + (lowered ? 0.5 + 0.5 * r() : 1.6 + 1.9 * r())
+      }
+      low += (lowered - low) * 0.0012
+      beat += (28.5 + 13 * low + 0.8 * take) / rate
+      const p = beat % 1, note = Math.sin(Math.PI * Math.min(1, p / 0.82)) ** 1.6
+      phase += (1890 - 190 * low + 45 * take + 130 * Math.sin(tau * p)) / rate
+      const swells = Math.min(1, t / 0.7, (8.8 - t) / 0.25)
+      w[i] += swells * note * (Math.sin(tau * phase) + 0.13 * Math.sin(2 * tau * phase) + 0.1 * (r() * 2 - 1))
+    }
+  },
 }
 const seconds = {
   dog: 0.34, cock: 2.1, cuckoo: 0.68, woodpecker: 0.95, crow: 0.42, tit: 1.35, bullfinch: 0.33, gull: 0.4,
-  swift: 1.4, bell: 6.5, train: 27, ice: 2.4, duck: 0.3, crane: 0.95, sparrow: 0.2, pigeon: 1.15, wings: 1.7,
+  swift: 1.4, bell: 6.5, train: 27, ice: 2.4, duck: 0.3, crane: 0.95, sparrow: 0.2, pigeon: 1.15, wings: 1.7, corncrake: 4.2, nightjar: 9,
 }
 
 export function callSound(context, kind, take) {

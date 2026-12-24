@@ -13,6 +13,7 @@ import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
 import { food, foodIds, isDish, isRest, mealTime } from './foodPlan.js'
 import { isSkewer } from './firePlan.js'
+import { readLine, rodId, writeLine } from './fishPlan.js'
 import { eatTime, readBur, readStick, readWorn, writeStick, writeWorn } from './forage.js'
 import { findIds } from './foragePlan.js'
 import { blowTime, puffs, readBlow } from './dandelion.js'
@@ -49,7 +50,7 @@ export function poseActions() {
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
     const use = s.sparkler ? (s.reaching ? 'drawing' : s.sparkTime > 0 ? 'lit' : '') :
       s.cracker ? s.crackerLit > 0 : s.can ? !!s.spraying : s.lens ? !!s.binoculars :
-      s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
+      s.food === rodId ? s.line?.stage + s.line?.out : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false
     const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting
     pet = s.petting
@@ -71,6 +72,7 @@ const held = s => ({
   ...(s.cracker && { cracker: crackerIds.indexOf(s.cracker), ...(s.crackerLit > 0 && { lit: true }) }),
   ...(s.finds && { finds: findIds.indexOf(s.finds), ...(s.burDry && { dry: true }), ...(s.eating < eatTime && { eating: true }),
     ...(s.finds === 'clocks' && { fluff: s.fluff, ...(s.blowing < blowTime && { blowing: true }) }) }),
+  ...(s.food === rodId && s.line && { line: writeLine(s.line) }),
   ...(s.food && { food: foodIds.indexOf(s.food), left: s.foodLeft, ...(isSkewer(s.food) && { toast: Math.round(20 * (s.toasts?.[s.food] ?? 0)), ...(s.roasting && { roasting: true }) }), ...(s.mealAge < mealTime[food(s.food).way] && { eating: true, ...(s.mealMore && { more: true }) }) }),
 })
 export function position(s, player) {
@@ -167,6 +169,8 @@ export function readPosition(raw) {
       if (Number.isInteger(p.toast) && inside(p.toast, 0, 20)) pose.toast = p.toast
       if (p.roasting === true) pose.roasting = true
     }
+    // What the rod is doing, and where the float is.
+    if (pose.food === rodId) Object.assign(pose, readLine(p.line, pose))
     if (p.eating === true) {
       pose.eating = true
       if (p.more === true) pose.more = true
@@ -197,7 +201,7 @@ export function readPosition(raw) {
 // Compare validated poses only. A continuous change in aim, position,
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'seatYaw', 'lying',
-  'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food',
+  'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
   'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'hid']
 function changedAction(a, b) {
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime) return true

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { openHand } from './wave.js'
-import { binocularHands, carryHand, crackerHand, findsHand, foodHand, sprayHand } from './carryHand.js'
+import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, sprayHand } from './carryHand.js'
+import { lineOut, rodId, rodPose } from './fishPlan.js'
 import { wearPack } from './lostModel.js'
 import { again, food, mealPose, openTime, sealed } from './foodPlan.js'
 import { burModel, seedModel } from './forageModel.js'
@@ -298,6 +299,57 @@ export function trailWalker(reduced = false, own = false, coat) {
   const carried = pose([0, 0, 0], [0, 0, 0]), lifted = pose([0, 0, 0], [0, 0, 0]), mealPoses = { low: carried, high: lifted, flat: carried }
   const wristNow = new T.Vector3(), snack = new T.Vector3(), sip = new T.Vector3()
   let clock = 0, round = 0, poured = 0, held = 0, meal = mealPose('bite', Infinity), morsel
+  // A rod leans towards the float, and the left hand winds or holds the fish.
+  // The float is given from the shoulders, before the body turns.
+  const turnBack = new T.Quaternion()
+  const pole = { tilt: .42, long: 0, turn: 0, wound: 0, stage: 'ready', age: 0 }, aimed = new T.Euler(0, 0, 0, 'YXZ'), knob = new T.Vector3(), buoy = new T.Vector3(), palms = {}
+  function holdRod(hand, p, facing, dt, still) {
+    const stage = p.line ?? 'ready', out = lineOut(stage), { rod, item } = hand.userData
+    pole.age = stage === pole.stage ? pole.age + dt : 0
+    pole.stage = stage
+    const to = rodPose({ stage, age: pole.age, force: .7, out: !!p.line }), ease = rate => still ? 1 : 1 - Math.exp(-rate * dt)
+    let turn = 0
+    if (out) {
+      const dx = p.floatX - root.position.x, dz = p.floatZ - root.position.z, a = Math.atan2(-dx, -dz) - facing, far = Math.hypot(dx, dz)
+      turn = Math.atan2(Math.sin(a), Math.cos(a))
+      buoy.set(-Math.sin(turn) * far, -1.6, -Math.cos(turn) * far)
+      turn = T.MathUtils.clamp(turn, -1.1, 1.1)
+    }
+    pole.tilt += (to.tilt - pole.tilt) * ease(to.pace)
+    pole.long += (to.long - pole.long) * ease(6)
+    pole.turn += (turn - pole.turn) * ease(8)
+    carried.place.set(.19 - .05 * Math.sin(Math.min(1.2, pole.tilt)), .2, -.33)
+    carried.turn.setFromEuler(aimed.set(-pole.tilt, .08 + pole.turn, 0))
+    if (out) buoy.applyQuaternion(turnBack.copy(carried.turn).invert())
+    rod.pose(pole.long, out ? p.bend ?? 0 : 0, out ? buoy.x : 0, out ? buoy.z : -1)
+    if (stage === 'playing' || stage === 'back') pole.wound += 8 * dt
+    rod.wind(pole.wound)
+    root.userData.tackle = { rod: { ...rod, model: item, long: pole.long }, palm: null }
+  }
+  function leftOnRod(p, still) {
+    const stage = p.line, limb = limbs[0]
+    for (const id in palms) palms[id].visible = false
+    if (stage === 'playing' || stage === 'back') {
+      const a = pole.wound
+      knob.set(-.05, .138 - .031 * Math.sin(a), -.05 + .031 * Math.cos(a)).applyQuaternion(carried.turn).add(carried.place)
+      reachFor(limb, target.copy(knob).add(tip.set(-.02, -.03, .05)), aside.set(-.5, -1, .3))
+      return
+    }
+    if (stage !== 'lifting' && stage !== 'caught' || !p.fish) return
+    const whole = palms[p.fish] ??= limb.fore.add(fishHand(p.fish)).children.at(-1), { item, wrist } = whole.userData
+    const lively = still || stage === 'lifting' ? 0 : Math.exp(-pole.age * .35) * Math.max(0, Math.sin(pole.age * 2.1)) ** 3
+    whole.visible = true
+    item.visible = stage === 'caught'
+    root.userData.tackle.palm = item
+    // In front of the chest, where everybody can see it.
+    want.setFromEuler(euler.set(.1, .25 + .1 * lively * Math.sin(pole.age * 27), .05 + .05 * lively * Math.sin(pole.age * 23)))
+    want.premultiply(level.setFromAxisAngle(across, -chest.rotation.x))
+    join.copy(wrist)
+    target.set(-.16, .13, -.4).add(tip.copy(join).applyQuaternion(want))
+    reachFor(limb, target, aside.set(-.42, -1, .3))
+    attach(limb, whole, want, join)
+    limb.fist.visible = false
+  }
   function holdFood(hand, lying) {
     const { kind, way, lips, level } = hand.userData, side = kind !== 'wrap', plate = kind === 'plate'
     carried.place.set((side ? .15 : .19) - .1 * cheer, (lying ? .24 : side ? .335 : .31) + .13 * cheer, -.37 - .13 * cheer)
@@ -308,6 +360,11 @@ export function trailWalker(reduced = false, own = false, coat) {
       carried.turn.setFromEuler(euler.set(-.4 - 1.42 * held, .1 * (1 - held), -.06 * (1 - held)))
       lifted.turn.setFromEuler(euler.set(.5, 0, .95))
       lifted.place.set(0, .045, -.165).sub(sip.copy(lips).applyQuaternion(lifted.turn))
+      return
+    }
+    if (kind === 'fish') {
+      carried.place.set(.12, .16, -.38)
+      carried.turn.setFromEuler(euler.set(.1, -.25, -Math.PI / 2 - .06))
       return
     }
     if (kind === 'grip') {
@@ -711,7 +768,8 @@ export function trailWalker(reduced = false, own = false, coat) {
           else if (p.food) {
             const hand = meals[p.food]
             held += ((p.roasting ? 1 : 0) - held) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 7))
-            holdFood(hand, p.lying)
+            if (hand.userData.kind === 'rod') holdRod(hand, p, facing, dt, snap || instant || reduced)
+            else holdFood(hand, p.lying)
             bring(limbs[1], hand, mealPoses, reachDown, p.lying)
             if (p.eating && (way === 'bag' || meal.reach)) nibble(hand, meal)
           }
@@ -719,6 +777,12 @@ export function trailWalker(reduced = false, own = false, coat) {
         } else raise = peer = held = 0
         if (morsel && !(carrying && p.food && p.eating && meals[p.food].userData.way === 'bag')) morsel.visible = false
         limbs[0].fist.visible = !(carrying && p.lens)
+        const angling = carrying && p.food === rodId
+        if (angling) leftOnRod(p, reduced)
+        else {
+          root.userData.tackle = null
+          for (const id in palms) palms[id].visible = false
+        }
         if (binoculars) binoculars.visible = carrying && !!p.lens
         if (rocket) rocket.visible = carrying && !!p.rocket
         if (wand) wand.visible = carrying && !!p.sparkler

@@ -14,6 +14,7 @@ import { tiles, wetPatterns } from './flatTiles.js'
 import { tvCabinet } from './tvCabinet.js'
 import { flatWindows, pane, rearWindow } from './flatWindows.js'
 import { teaThings } from './teaView.js'
+import { whiteNight } from './summerNight.js'
 
 const enamel = 0xfff7df, brass = 0xd69a45, iron = 0x393334, skirting = 0xb27c4c, dark = 0x583126,
   birch = 0xc18851, plaster = 0xefe1bb, steel = 0xa5adae
@@ -673,7 +674,7 @@ export function apartment(root, surface, patterns = flatPatterns(surface)) {
     }
     showWindows(state)
     if (state.tea) showTea(state.tea, time)
-    lights.flatDay.value = { night: 0, evening: 0.36, morning: 0.67 }[state.timeOfDay] ?? 1
+    lights.flatDay.value = whiteNight(state) ? 0.2 : { night: 0, evening: 0.36, morning: 0.67 }[state.timeOfDay] ?? 1
   }
   return update
 }

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { aisle, counter, entry, freezer, height, opening, radiator, reach, room, seller, shelf, staffDoor, table, windows, wings } from './everestPlan.js'
 import { cards } from './everestPrint.js'
-import { geranium, offered } from './grocerStock.js'
+import { geranium, foldedRod, offered } from './grocerStock.js'
 import { loaf, loafSize } from './loaves.js'
 import { bright, cycle, faces, pierced, side as against, spread } from './shopKit.js'
 import { pastry, shopkeeper } from './sunStock.js'
@@ -442,6 +442,7 @@ function customers(kit) {
     other.rod(t, 0.5, v, 0.014, 0.3, 0xb88a5a)
     other.rod(t, 0.7, v + 0.026, 0.024, 0.03, steel)
   }
+  offered(kit, 'udochka', other.at(1.31, 0.42, 0.37), [0.13, 1.06, 0.13], () => foldedRod(other, 1.31, 0.42, 0.37), { open: true })
   for (const [t, v, a, b] of [[1.25, 0.33, 0xd8443c, 0xf4f1e6], [1.4, 0.31, 0x2f75b8, 0xf2c43a]]) {
     other.rod(t, 0.75, v, 0.012, 1.3, 0xe9ebe8)
     for (let k = 0; k < 6; k++) other.rod(t, 0.62 + k * 0.12, v, 0.052 - k * 0.007, 0.121, k % 2 ? b : a)

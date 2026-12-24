@@ -288,6 +288,41 @@ const recipes = {
   bell: { level: 0.055, reach: 190, seconds: 1.1, paint(w, r) {
     for (const [at, level] of [[0.004, 1], [0.24, 0.42]]) strike(w, rate, r, { at, level: level * 0.5, soft: 0.003, modes: [[612, 1, 9], [941, 0.55, 13], [1498, 0.3, 20], [2210, 0.12, 34], [318, 0.3, 18]] })
   } },
+  // The rod goes over, and the line runs out after it.
+  cast: { level: 0.055, reach: 14, seconds: 0.9, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.1, decay: 13, length: 0.4, hertz: 760, q: 0.7, level: 1, rough: 0.12 })
+    puff(w, rate, r, { at: 0.12, attack: 0.08, decay: 5.5, length: 0.72, hertz: 1500, q: 0.8, level: 0.2, rough: 0.55 })
+  } },
+  // A float on still water: one low drop and a smaller one.
+  plip: { level: 0.075, reach: 26, seconds: 0.42, paint(w, r) {
+    strike(w, rate, r, { at: 0.004, level: 0.7, soft: 0.009, modes: [[465, 1, 34], [742, 0.35, 48]] })
+    strike(w, rate, r, { at: 0.115, level: 0.26, soft: 0.008, modes: [[610, 1, 46], [980, 0.3, 60]] })
+    puff(w, rate, r, { at: 0, attack: 0.008, decay: 30, length: 0.18, hertz: 620, q: 0.8, level: 0.4, rough: 0.4 })
+  } },
+  // A few turns of the reel: a soft pawl on a small wheel.
+  reel: { level: 0.03, reach: 8, seconds: 0.5, paint(w, r) {
+    for (let i = 0; i < 9; i++) strike(w, rate, r, { at: 0.01 + 0.047 * i + 0.006 * r(), level: 0.5 + 0.2 * r(), soft: 0.0015, modes: [[1240, 1, 230], [2150, 0.35, 300], [420, 0.5, 150]] })
+    puff(w, rate, r, { at: 0, attack: 0.1, decay: 5, length: 0.46, hertz: 700, q: 0.7, level: 0.22, rough: 0.4 })
+  } },
+  // The line comes up tight out of the water.
+  strike: { level: 0.06, reach: 16, seconds: 0.42, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.05, decay: 17, length: 0.3, hertz: 880, q: 0.7, level: 0.9, rough: 0.2 })
+    grains(w, rate, r, { at: 0.08, length: 0.26, count: 18, low: 700, high: 2300, level: 0.3, decay: 300 })
+  } },
+  // A fish pulls away: the reel gives line and the water swirls.
+  run: { level: 0.05, reach: 14, seconds: 1.05, paint(w, r) {
+    for (let at = 0.02, i = 0; at < 0.8; i++) {
+      strike(w, rate, r, { at, level: 0.42 * (1 - at) + 0.08 * r(), soft: 0.0015, modes: [[1080, 1, 240], [1890, 0.3, 310], [380, 0.6, 150]] })
+      at += 0.022 + 0.0011 * i + 0.003 * r()
+    }
+    puff(w, rate, r, { at: 0.04, attack: 0.16, decay: 6, length: 0.8, hertz: 380, q: 0.8, level: 0.55, rough: 0.45 })
+  } },
+  // A fish slips into the water, or is lifted out of it.
+  slip: { level: 0.1, reach: 26, seconds: 0.85, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.03, decay: 9, length: 0.5, hertz: 520, q: 0.6, level: 0.8, rough: 0.5 })
+    puff(w, rate, r, { at: 0.03, attack: 0.04, decay: 12, length: 0.4, hertz: 240, q: 0.9, level: 0.6, rough: 0.3 })
+    for (const [at, hertz] of [[0.31, 540], [0.44, 690], [0.6, 610]]) strike(w, rate, r, { at, level: 0.12, soft: 0.009, modes: [[hertz, 1, 42], [hertz * 1.6, 0.3, 56]] })
+  } },
 }
 export const forageSounds = Object.keys(recipes)
 
