@@ -112,6 +112,29 @@ test('a friend on the shoulders comes along over hills and kerbs, and everybody 
   }
 })
 
+test('whoever stands close by as a friend gets up is not taken for the one below', () => {
+  const flat = s => walker({ buildings: [], lakes: [], roads: [] }, s, true, () => 5, () => 5)
+  // Both come from the same side, and the third one may be crouching as well.
+  for (const [from, by, low] of [[[.5, 0], [.5, .15], false], [[.55, 0], [.75, 0], false], [[.45, 0], [.5, .25], true], [[.5, 0], [.3, 0], true]]) {
+    const walk = company(flat, [[0, 0], from, by]), { pages: [a, b, c], run } = walk, rider = p => p.others.find(o => o.slot === 1)
+    a.press = { crouch: true }
+    c.press = { crouch: low }
+    run(1)
+    b.player.jump()
+    run(1.2)
+    a.press = c.press = {}
+    run(.8)
+    assert.ok(b.s.onShoulders)
+    const [below, free] = low && flatly(b.s, c.s) < .02 ? [c, a] : [a, c], { x } = free.s
+    assert.ok(flatly(b.s, below.s) < .02)
+    assert.deepEqual([below, free].map(p => rider(p).onMe), [true, false])
+    assert.ok(flatly(rider(free), below.s) < .02, 'drawn where they are')
+    free.press = { right: 1 }
+    run(1)
+    assert.ok(free.s.x - x > 3, `${free.s.x - x} m in a second, with nobody up there`)
+  }
+})
+
 test('they are carried from the bank into shallow water and out again', () => {
   const lakes = [[5, [[0, -60], [80, -60], [80, 60], [0, 60]], []]]
   const walk = company(s => walker({ lakes, buildings: [], roads: [] }, s, true, () => 5), [[-3, 0, -PI / 2], [-3.1, .1, -PI / 2]], { late: 60, uneven: 60 }), { pages: [a, b], run } = walk

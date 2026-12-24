@@ -3517,7 +3517,7 @@ async function start() {
     },
     invalidate: () => { dirty = true },
   })
-  pals = palPlay({ s, player, bag, friends: () => friends.others, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
+  pals = palPlay({ s, player, bag, friends: () => friends.awake, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
     spend() {
       remedy.spend()
       bag.unlock('plantain')
@@ -3527,7 +3527,7 @@ async function start() {
       s.burs = Math.min(handful.burs, s.burs + 1)
       take('burs', { burs: 1 })
     } })
-  helping = helpUp({ s, player, friends: () => friends.others, sign: friends.sign, sound: ambience.forage, moved() {
+  helping = helpUp({ s, player, friends: () => friends.awake, sign: friends.sign, sound: ambience.forage, moved() {
     dirty = true
     friends.moved()
   } })

@@ -75,10 +75,11 @@ function walker(net, x, hooks) {
       w.seen.set(slot, p.x)
     },
     removed: slot => w.seen.delete(slot),
-    changed(state, code) {
+    changed(state, code, why) {
       if (state !== 'connected' && state !== w.states.at(-1)) w.seen.clear()
       w.states.push(state)
       w.code = code || w.code
+      w.why = why
     },
   })
   return w
@@ -300,6 +301,27 @@ test('numbers outlast a refresh of whoever leads now, and of the others', async 
   assert.deepEqual(sees(again[1]), [[1, 11], [3, 30]])
 })
 
+test('numbers are right for somebody who was away while the lead went to a friend and came back', async t => {
+  const { net, wait, host, all: [, one, two, three] } = await group(t, 3, today)
+  host.party.handOver()
+  await wait(4)
+  host.party.start(host.code)
+  await wait(1)
+  const { session } = three.party
+  assert.equal(session.faces, '1023')
+  three.party.pause()
+  await wait(.2)
+  one.party.handOver()
+  await wait(4)
+  assert.deepEqual([host, two].map(w => [w.party.slot, w.party.lead, w.party.leads]), [[0, 0, true], [2, 0, false]])
+  const again = walker(net, 31, today())
+  t.after(() => again.party.leave())
+  again.party.start(session.code, session)
+  await wait(2)
+  assert.deepEqual([again.party.slot, again.party.lead], [3, 0])
+  assert.deepEqual([again, host, two].map(sees), [[[0, 0], [2, 20]], [[2, 20], [3, 31]], [[0, 0], [3, 31]]])
+})
+
 test('things on the ground belong to the walk, and what the new host had before waits until they are alone', async t => {
   const wear = [], back = [], { wait, host, all: [, one, two] } = await group(t, 2, i => ({ ...today(), onPickup: item => wear.push([i, item.k]), onReturn: item => back.push([i, item.k]) }))
   const lies = (k, x, more) => ({ x, y: 10, z: 0, k, a: 0, s: x, ...more }), list = w => [...w.party.drops.values()].map(({ k, x, by }) => [k, x, by]).sort((a, b) => a[1] - b[1])
@@ -374,6 +396,37 @@ for (const [late, leads] of [[[1700, 0], 2], [[1700, 1800], 1], [[2900, 900], 2]
     assert.deepEqual(friends.map(sees), [[[2, 20]], [[1, 10]]])
   })
 }
+
+// Whoever closes the tab right after leaving takes the unanswered question along, and all timers.
+for (const [road, leads] of [['direct', true], ['server', false]]) test(`nobody is left standing when the page closes while it still asks, ${road}`, async t => {
+  const { wait, host, all: [, one, two] } = await group(t, 2, today), links = host.peer.links
+  for (const link of links) {
+    const { send } = link
+    link.way = road
+    // Through a server nothing more can be sealed, only the word that is ready.
+    link.send = data => host.closing && road === 'server' || send(data)
+  }
+  host.peer.farewell = word => road === 'server' && links.forEach(link => link.other.emit('data', word))
+  for (const { peer } of [one, two]) peer.links[0].send = () => {}
+  host.party.handOver()
+  await wait(.4)
+  host.closing = true
+  host.party.pause()
+  await wait(5)
+  assert.deepEqual([one, two].map(w => w.states.at(-1)), leads ? ['connected', 'connected'] : ['ended', 'ended'])
+  if (leads) assert.deepEqual([one, two].map(w => [w.party.slot, w.party.lead, w.party.leads]), [[1, 1, true], [2, 1, false]])
+})
+
+test('whoever leads now hears only once that the host has left', async t => {
+  const { wait, host, all: [, one] } = await group(t, 1, today)
+  host.party.handOver()
+  await wait(4)
+  assert.deepEqual([one.states.at(-1), one.why], ['waiting', 'heir'])
+  // Later the servers are gone for a while.
+  one.peer.emit('disconnected')
+  await wait(26)
+  assert.deepEqual([one.states.slice(-3), one.why], [['connecting', 'returning', 'waiting'], 'lost'])
+})
 
 function visit(type, stored, wasDiscarded = false) {
   return {
