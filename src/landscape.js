@@ -137,12 +137,12 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
     courtWinter(s, season, assets)
     minerals(s, assets)
     s.vertexShader =
-      'attribute float wet,grove; attribute vec4 fillDepth; varying float bankWet,sandFill,wooded; varying vec3 woodland;\n' +
+      'attribute float wet; attribute vec2 grove; attribute vec4 fillDepth; varying float bankWet,sandFill,wooded,open; varying vec3 woodland;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      bankWet=wet; wooded=grove; sandFill=fillDepth.x; woodland=fillDepth.yzw;
+      bankWet=wet; wooded=grove.x; open=grove.y; sandFill=fillDepth.x; woodland=fillDepth.yzw;
       rockP=position;
       rockN=normal;
     `,
@@ -167,7 +167,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       '\n' +
       snowPrints +
       gritShader +
-      'varying float bankWet,sandFill,wooded; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,sand,floorMap; uniform vec3 season;\n' +
+      'varying float bankWet,sandFill,wooded,open; varying vec3 woodland; uniform sampler2D fen,haul,geology,cover,grass,sand,floorMap; uniform vec3 season;\n' +
       forestFloor +
       fallenLeaves +
       groveGLSL +
@@ -675,6 +675,13 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         woods=max(woods,.93*wood);
       }
       woods=max(woods,wooded*(1.-max(weights.y,weights.z)));
+      // The big meadows are green down to the soil, in the same swathes as their grass.
+      if(open>0.&&season.z<1.){
+        float swath=.5+.25*sin(dot(rockP.xz,vec2(.23,.17)))+.25*cos(dot(rockP.xz,vec2(.13,-.31)));
+        vec3 sward=mix(vec3(.072,.1,.021),vec3(.125,.082,.026),season.y)*mix(vec3(1.),vec3(.9,1.15,.9),season.x);
+        sward*=(.78+.5*swath)*clamp(.3+1.25*grassGrain.g,.5,1.5);
+        diffuseColor.rgb=mix(diffuseColor.rgb,sward,.8*open*(1.-woods)*(1.-max(weights.y,weights.z))*(1.-season.z));
+      }
       if(vViewPosition.z<90.){
         float shade=vViewPosition.z<33.?texture2D(rootShade,(rockP.xz-shadeCentre)/80.+.5).r:0.;
         woods=max(woods,.89*smoothstep(.04,.59,shade));
@@ -778,16 +785,21 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       }
     })
   }
-  // Needles and moss spread under the trees that were planted. The value sits
-  // in four bytes, which every graphics card can read as they are.
-  function shelter(rows, count, share) {
+  // Needles and moss spread under the trees that were planted, and grass where the
+  // map has a meadow. The two values sit in four bytes, which every graphics card can
+  // read as they are.
+  function shelter(rows, count, share, meadow = () => false) {
     const thick = groveGround(rows, count, dim, share), spread = new Map()
     for (const g of laid) {
       const { position } = g.attributes
       if (!spread.has(position)) {
         const near = new Uint8Array(4 * position.count)
-        for (let i = 0; i < position.count; i++) near[4 * i] = thick[Math.round((position.getZ(i) + 2800) / cell) * dim + Math.round((position.getX(i) + 2800) / cell)]
-        spread.set(position, near.some(v => v) && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(near, 4), 1, 0, true))
+        for (let i = 0; i < position.count; i++) {
+          const x = position.getX(i), z = position.getZ(i)
+          near[4 * i] = thick[Math.round((z + 2800) / cell) * dim + Math.round((x + 2800) / cell)]
+          near[4 * i + 1] = meadow(x, z) ? 255 : 0
+        }
+        spread.set(position, near.some(v => v) && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(near, 4), 2, 0, true))
       }
       if (spread.get(position)) g.setAttribute('grove', spread.get(position))
     }

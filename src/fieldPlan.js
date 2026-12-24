@@ -1,0 +1,159 @@
+// Long grass and wild flowers on the open ground that the plans of the streets
+// leave bare: the big meadows in the south-west, clearings and the strips
+// beside the railway. The map tells where that is, each tuft is made up.
+import { hash } from './fallenSticks.js'
+import { drift } from './woodPlants.js'
+import { kinds } from './wildPlants.js'
+
+const { abs, ceil, floor, max, min, sqrt } = Math
+export const side = 16, tuftsPerPlot = 2000
+const reach = 2800, cell = 4, across = 2 * reach / cell
+
+// What the map says of every four metres. Where areas overlap, the higher kind counts.
+export function landCover(areas) {
+  const cover = new Uint8Array(across * across)
+  for (const [kind, ring] of areas) {
+    let north = Infinity, south = -Infinity
+    for (const [, z] of ring) {
+      north = min(north, z)
+      south = max(south, z)
+    }
+    for (let j = max(0, ceil((north + reach) / cell - .5)); j < min(across, (south + reach) / cell - .5); j++) {
+      const z = (j + .5) * cell - reach, cuts = []
+      ring.forEach(([a, b], i) => {
+        const [c, d] = ring[(i || ring.length) - 1]
+        if (b > z !== d > z) cuts.push(a + (z - b) * (c - a) / (d - b))
+      })
+      cuts.sort((a, b) => a - b)
+      for (let k = 0; k + 1 < cuts.length; k += 2)
+        for (let i = max(0, ceil((cuts[k] + reach) / cell - .5)); i < min(across, (cuts[k + 1] + reach) / cell - .5); i++)
+          cover[j * across + i] = max(cover[j * across + i], kind)
+    }
+  }
+  return (x, z) => {
+    const i = floor((x + reach) / cell), j = floor((z + reach) / cell)
+    return i < 0 || j < 0 || i >= across || j >= across ? 0 : cover[j * across + i]
+  }
+}
+
+// How far the nearest house is, up to `most` metres.
+export function houseDistance(buildings, most = 48) {
+  const span = 8, wide = 2 * reach / span, near = new Uint8Array(wide * wide).fill(most)
+  for (const [, ring] of buildings) {
+    const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]), west = min(...xs), east = max(...xs), north = min(...zs), south = max(...zs)
+    for (let i = max(0, floor((west - most + reach) / span)); i <= min(wide - 1, floor((east + most + reach) / span)); i++)
+      for (let j = max(0, floor((north - most + reach) / span)); j <= min(wide - 1, floor((south + most + reach) / span)); j++) {
+        const x = (i + .5) * span - reach, z = (j + .5) * span - reach, dx = max(0, west - x, x - east), dz = max(0, north - z, z - south)
+        near[i * wide + j] = min(near[i * wide + j], sqrt(dx * dx + dz * dz))
+      }
+  }
+  return (x, z) => near[min(wide - 1, max(0, floor((x + reach) / span))) * wide + min(wide - 1, max(0, floor((z + reach) / span)))]
+}
+
+// Eight metres by eight that somebody has already planted by hand.
+export function planted(lists, least = 3) {
+  const count = new Map(), key = (x, z) => floor(x / 8) * 4096 + floor(z / 8)
+  for (const rows of lists) for (let i = 0; i < rows.length; i += 4) {
+    const k = key(rows[i], rows[i + 2])
+    count.set(k, (count.get(k) ?? 0) + 1)
+  }
+  return (x, z) => (count.get(key(x, z)) ?? 0) >= least
+}
+
+export const flowers = ['dandelion', 'buttercup', 'daisy', 'bellflower', 'lupin', 'knapweed', 'yarrow', 'tansy']
+// Out in spring, summer, autumn and winter. Tansy keeps its brown heads all winter.
+export const blooming = { dandelion: [1, 0, 0, 0], buttercup: [.45, 1, 0, 0], daisy: [0, 1, 0, 0], bellflower: [0, 1, 0, 0], lupin: [0, 1, 0, 0], knapweed: [0, 1, .3, 0], yarrow: [0, 1, .7, 0], tansy: [0, .55, 1, 1] }
+// Metres across a patch, how much of the ground has any, how many to a square metre there, height.
+const habits = {
+  dandelion: [15, .55, 4, .15, .12], buttercup: [19, .4, 1.8, .36, .24], daisy: [23, .42, 3, .4, .26], bellflower: [11, .3, 1.3, .36, .22],
+  lupin: [31, .16, 2.6, .62, .4], knapweed: [13, .26, 1.1, .4, .26], yarrow: [14, .3, 1.1, .36, .25], tansy: [21, .2, 1.3, .6, .38],
+}
+const grows = [.8, .45, .7, .75, 0, 0, 0, .6, 1, 0, 0, 0, 0]
+const smooth = (a, b, v) => {
+  const t = min(1, max(0, (v - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
+// `clear(x, z, r)` says where nothing is in the way. Every plot is worked out when
+// somebody comes near, always with the same result.
+export function fieldPlan({ kind, house, taken, woods, soil, clear }) {
+  // From 0 where no wild grass grows to 1 in the middle of a meadow.
+  function lush(x, z) {
+    // The edges of the map's areas are straight. In the grass they wander.
+    const u = x + 5 * (drift(x, z, 6, 31) - .5), v = z + 5 * (drift(x, z, 6, 32) - .5)
+    let thick = grows[kind(u, v)]
+    if (!thick || taken(x, z)) return 0
+    thick *= smooth(20, 40, house(x, z))
+    if (!thick) return 0
+    let shade = 0
+    woods.each(x, z, 5, (a, b) => { shade += max(0, 1 - ((a - x) ** 2 + (b - z) ** 2) / 25) })
+    return thick * max(0, 1 - .75 * shade)
+  }
+  const tall = (x, z) => .24 + .5 * drift(x, z, 21, 33) + .16 * drift(x, z, 5, 34)
+
+  function grow(i, j) {
+    const x0 = i * side, z0 = j * side, tufts = [], blooms = [], herbs = []
+    // Work out the height and the density on a net two metres wide.
+    const nodes = side / 2 + 1, height = new Float64Array(nodes * nodes), thick = new Float64Array(nodes * nodes)
+    let any = false
+    for (let a = 0; a < nodes; a++) for (let b = 0; b < nodes; b++) {
+      thick[a * nodes + b] = lush(x0 + 2 * a, z0 + 2 * b)
+      any ||= thick[a * nodes + b] > 0
+    }
+    if (!any) return { tufts, blooms, herbs }
+    for (let a = 0; a < nodes; a++) for (let b = 0; b < nodes; b++) height[a * nodes + b] = soil(x0 + 2 * a, z0 + 2 * b)
+    const net = (grid, x, z) => {
+      const u = (x - x0) / 2, v = (z - z0) / 2, a = min(nodes - 2, floor(u)), b = min(nodes - 2, floor(v)), p = u - a, q = v - b, k = a * nodes + b
+      return (grid[k] * (1 - p) + grid[k + nodes] * p) * (1 - q) + (grid[k + 1] * (1 - p) + grid[k + nodes + 1] * p) * q
+    }
+    // Most squares of four metres are free altogether, so only the others need a closer look.
+    const free = new Uint8Array(16).fill(2)
+    function room(x, z, r) {
+      const k = min(3, floor((x - x0) / 4)) * 4 + min(3, floor((z - z0) / 4))
+      if (free[k] === 2) free[k] = clear(x0 + 4 * floor(k / 4) + 2, z0 + 4 * (k % 4) + 2, 3.1)
+      return free[k] || clear(x, z, r)
+    }
+    // Any first part of this row of points covers the whole plot evenly, so
+    // from afar the last ones can be left out.
+    const p = hash(i, j, 41), q = hash(i, j, 42)
+    for (let n = 0; n < tuftsPerPlot; n++) {
+      const x = x0 + side * ((p + .7548776662 * n) % 1), z = z0 + side * ((q + .5698402910 * n) % 1)
+      const here = net(thick, x, z), gap = drift(x, z, 2.6, 35)
+      if (here < .06 || hash(x, z, 43) > here * (.5 + .9 * gap) || !room(x, z, .2)) continue
+      tufts.push(x, net(height, x, z) - .03, z, tall(x, z) * (.72 + .5 * hash(x, z, 44)) * (.55 + .45 * min(1, here * 1.4)), n / tuftsPerPlot)
+    }
+    flowers.forEach((name, k) => {
+      const [size, share, many, low, more] = habits[name], count = ceil(many * side * side)
+      for (let n = 0; n < count; n++) {
+        const x = x0 + side * hash(i * 97 + n, j, 50 + k), z = z0 + side * hash(i, j * 97 + n, 60 + k)
+        // Thickest in the middle of a patch, with a few outside.
+        const patch = drift(x, z, size, 70 + k), here = net(thick, x, z)
+        if (here < .15 || hash(x, z, 80 + k) > here * (.006 + smooth(1 - share, 1.08 - .5 * share, patch)) || !room(x, z, .3)) continue
+        blooms.push(x, net(height, x, z) - .01, z, low + more * hash(x, z, 90 + k), k)
+      }
+    })
+    // Broad leaves and thick tussocks between the blades, in the same rows as the other low plants.
+    for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) {
+      const x = x0 + a + hash(x0 + a, z0 + b, 101), z = z0 + b + hash(x0 + a, z0 + b, 102), here = net(thick, x, z), roll = hash(x, z, 103)
+      if (here < .2 || roll > .82 * here || !room(x, z, .35)) continue
+      const damp = drift(x, z, 9, 104), high = tall(x, z), size = hash(x, z, 105)
+      const name = damp > .68 && roll < .3 ? 'mugwort' : damp < .3 && roll < .5 ? 'clover' : roll < .07 ? 'cream' : 'grass'
+      herbs.push(x, net(height, x, z) + .004, z, name === 'clover' ? .3 + .2 * size : name === 'mugwort' ? .5 + .45 * size : high * (.55 + .5 * size) + .1, kinds.indexOf(name))
+    }
+    return { tufts: new Float32Array(tufts), blooms: new Float32Array(blooms), herbs: new Float32Array(herbs) }
+  }
+  // A plot is asked for by the grass, by the flowers and by the low plants.
+  const known = new Map()
+  function plot(i, j) {
+    const key = plotKey(i, j)
+    if (!known.has(key)) {
+      known.set(key, grow(i, j))
+      if (known.size > 900) known.delete(known.keys().next().value)
+    }
+    return known.get(key)
+  }
+  return { plot, lush, tall }
+}
+export const plotKey = (i, j) => i * 1000 + j
+export const plotOf = (x, z) => [floor(x / side), floor(z / side)]
+export const plotGap = (i, j, x, z) => Math.hypot(max(0, abs(x - (i + .5) * side) - side / 2), max(0, abs(z - (j + .5) * side) - side / 2))

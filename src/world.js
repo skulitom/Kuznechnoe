@@ -88,6 +88,8 @@ import { stickView } from './stickModel.js'
 import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
 import { mushroomView } from './mushroomModel.js'
 import { woodPlants } from './woodPlants.js'
+import { fieldPlan, houseDistance, landCover, planted } from './fieldPlan.js'
+import { fieldView } from './fieldView.js'
 import { woodFloor, trunkRadius } from './woodFloorPlan.js'
 import { woodFloorView } from './woodFloorModel.js'
 import { berrySpots, smallPlaces } from './berryPlan.js'
@@ -495,7 +497,8 @@ export async function createWorld(canvas, townData, progress) {
     streams.inPond,
     (x, z) => smallGrowth.has(x, z) || !!lying?.covers(x, z, .1),
   )
-  shelter(...stand)
+  const landKind = landCover(data.areas)
+  shelter(...stand, (x, z) => landKind(x, z) === 8)
   // Keep the tufts off the paths and out of the strawberries.
   const cleared = {
     trim(rows, stride) {
@@ -520,7 +523,23 @@ export async function createWorld(canvas, townData, progress) {
   const atlas = plantAtlas()
   // The plants of the forest join them once its trees are known.
   let forestPlants
-  const lowPlants = { get: key => (forestPlants ?? patches).get(key) }
+  // So do those of the meadows, but they stay in lists of their own.
+  let fieldGround
+  const joined = new Map()
+  const lowPlants = {
+    get(key) {
+      const near = (forestPlants ?? patches).get(key), i = Math.round(key / 1000), more = fieldGround?.plot(i, key - 1000 * i).herbs
+      if (!more?.length) return near
+      if (!near?.length) return more
+      if (!joined.has(key)) {
+        const all = new Float32Array(near.length + more.length)
+        all.set(near)
+        all.set(more, near.length)
+        joined.set(key, all)
+      }
+      return joined.get(key)
+    },
+  }
   const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas)
   const forage = wildSpots((x, z) => !trodden.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
   const showForage = forageView(scene, camera, forage, floor, season, breeze, small, (x, z, r) => lowBerries(x, z, r))
@@ -553,6 +572,12 @@ export async function createWorld(canvas, townData, progress) {
       partPlants(patches, p.x + (p.dx ?? 0) * s, p.z + (p.dz ?? 0) * s, .55)
     }
   })
+  // Wild grass and flowers on open ground, away from all that is planted by hand.
+  fieldGround = fieldPlan({
+    kind: landKind, house: houseDistance(data.buildings), taken: planted([plants.meadow, plants.grass]), woods: everyTree, soil,
+    clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r),
+  })
+  const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
   const showWoodFloor = woodFloorView(scene, camera, lying, season, small, assets)
   const sticks = fallenSticks(woods, floor, (x, z) => !lying.covers(x, z, .4) && !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
@@ -569,11 +594,13 @@ export async function createWorld(canvas, townData, progress) {
   }
   const mushrooms = mushroomSpots(everyTree, floor, forestFloor, glades, ({ x, z }) => {
     grassVisibility.part(x, z, .5)
+    field.part(x, z, .5)
     partPlants(lowPlants, x, z, .24)
     smallGrowth.add(x, z, .45)
   })
   const lowBerries = berrySpots(everyTree, floor, forestFloor, (x, z) => !mushrooms(x, z, .4).length && !sticks(x, z, .45).length, (bushes, x, z) => {
     grassVisibility.part(x, z, 1.5)
+    field.part(x, z, 1.5)
     partPlants(lowPlants, x, z, 1.3)
     for (const p of bushes) smallGrowth.add(p.x, p.z, .3)
   })
@@ -808,6 +835,7 @@ export async function createWorld(canvas, townData, progress) {
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
     grassVisibility(camera)
+    field.draw(camera, mode === 'walk' ? [state, ...others] : [])
     sedge(camera)
     reedTops(camera)
     dryGrass(camera)
