@@ -192,7 +192,7 @@ export function mistOver(uniforms, survey) {
 // Reconstruct the point in camera space from perspective depth. This also
 // reaches the custom grass, water and tree shaders without another scene pass.
 // The light and eye share an origin, so the depth test provides occlusion.
-const beam = loose => `
+const beam = (loose, held) => `
   uniform vec4 flashlight;
   vec3 beamLight(vec3 reflectance) {
     if (flashlight.w == 0. || gl_FragCoord.w < 1./34.) return vec3(0.);
@@ -217,8 +217,9 @@ const beam = loose => `
   float fireGlow(vec4 fire, vec3 p, vec3 n) {
     vec3 way = fire.xyz - p;
     float metres2 = dot(way, way);
-    // Leaves and grass let some of it through, so nothing is quite black.
-    return fire.w * max(.04, .4 + .6 * dot(n, way) * inversesqrt(metres2 + .0001)) / (.55 + .24 * metres2) * (1. - smoothstep(80., 300., metres2));
+    // Leaves and grass let some of it through, so nothing is quite black. It reaches round a
+    // hand and comes back from the ground, and your own hand never faces the fire.
+    return fire.w * max(${held ? '.5, .74 + .3' : '.04, .4 + .6'} * dot(n, way) * inversesqrt(metres2 + .0001)) / (.55 + .24 * metres2) * (1. - smoothstep(80., 300., metres2));
   }
   vec3 fireLight(vec3 reflectance) {
     if (fires[0].w == 0. || gl_FragCoord.w < 1./60.) return vec3(0.);
@@ -260,7 +261,7 @@ export function outdoorMaterials(uniforms, misty = true) {
       mat.onBeforeCompile = function(shader, renderer) {
         before.call(this, shader, renderer)
         const loose = isLoose(shader.fragmentShader), bareRock = shader.fragmentShader.includes('vec3 slimed(')
-        shader.fragmentShader = loose ? leanFirst(beam(true) + shader.fragmentShader) : beam(false) + shader.fragmentShader
+        shader.fragmentShader = loose ? leanFirst(beam(true, held) + shader.fragmentShader) : beam(false, held) + shader.fragmentShader
         // The train has its own interior lighting, independent of the sky.
         if (mat.userData.cabin) {
           shader.uniforms.flashlight = uniforms.flashlight
@@ -301,8 +302,8 @@ export function outdoorMaterials(uniforms, misty = true) {
               light = mix(light, vec3(dot(light, vec3(.3, .55, .15))), walls * roomlight.w);
               gl_FragColor.rgb = light * max(diffuseColor.rgb, .02) * mix(daylight, roomlight.rgb, walls);
             ` : 'gl_FragColor.rgb *= daylight;'}
-            // In a light this weak the eye loses its sense for colour, for red and yellow first.
-            if(air.w > 1.5) gl_FragColor.rgb = mix(vec3(.90,1.,1.13)*dot(gl_FragColor.rgb,vec3(.16,.62,.22)), gl_FragColor.rgb, .6);
+            // In a light this weak the eye loses its sense for colour, for red and yellow first. Not under a lamp.
+            if(air.w > 1.5) gl_FragColor.rgb = mix(vec3(.90,1.,1.13)*dot(gl_FragColor.rgb,vec3(.16,.62,.22)), gl_FragColor.rgb, ${held ? '.6 + .4 * walls * roomlight.w' : '.6'});
             gl_FragColor.rgb += reflectedBeam * max(1. - gl_FragColor.rgb, 0.);
             ${paving ? `
               float sheen=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);

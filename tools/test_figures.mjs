@@ -11,6 +11,7 @@ import { feelings } from '../src/faceMood.js'
 import { calm } from '../src/bodyView.js'
 import { footwork } from '../src/gait.js'
 import { canIds } from '../src/sprayPlan.js'
+import { sceneOutput } from '../src/sceneOutput.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { passOn, poseActions, position, readPosition } from '../src/walkParty.js'
 
@@ -272,4 +273,17 @@ test('a stung hand is held up and looked at, and the leaf lies on its back', t =
   assert.ok(new T.Vector3(-1, 0, 0).transformDirection(fist.matrixWorld).y > .8)
   const well = friend({}, { avatar: eased })
   assert.ok(!leaf.visible && Math.abs(well.limbs[0].fist.rotation.y) < .05)
+})
+
+test('whatever a friend puts on or takes up arrives with the material that is drawn', t => {
+  canvas(t)
+  // The scene gives a thing its light as it joins. One that changes its material afterwards stays dark.
+  const scene = new T.Scene(), known = new Set(), avatar = trailWalker(true)
+  sceneOutput({}).attach(scene, ({ material }) => { for (const m of [material].flat()) known.add(m) })
+  scene.add(avatar.root)
+  const poses = [{ helmet: 1 }, { helmet: 3 }, { snowball: true }, { pack: true }, ...foodIds.map(food => ({ food, left: .7 })), ...findIds.map(finds => ({ finds }))]
+  for (const pose of poses) {
+    friend(pose, { frames: 2, avatar })
+    for (const { material } of drawn(avatar.root)) for (const m of [material].flat()) assert.ok(known.has(m), JSON.stringify(pose))
+  }
 })
