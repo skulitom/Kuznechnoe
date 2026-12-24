@@ -65,6 +65,15 @@ export function cragBlocks(plan) {
   return { count, first, matrix: matrix.slice(0, 16 * count), look: look.slice(0, 3 * count) }
 }
 
+// Where the top block ends lower than the lip, rock hangs down from there and closes the gap. How
+// far, in metres.
+export function lipDrop(plan, { first, matrix }, c) {
+  const i = 16 * first[c.index]
+  if (first[c.index] === first[c.index + 1]) return 0
+  const open = plan.brow(c, c.out - 0.22) - matrix[i + 13] - matrix[i + 5]
+  return open > 0.05 ? open + 0.25 : 0
+}
+
 // The front of a block is a grid of these lines across and up. The outer ones are its chipped arris.
 export const frontLines = [-1, -0.8, -0.3, 0.3, 0.8, 1]
 const n = frontLines.length

@@ -15,8 +15,10 @@ export const badges = {
   ice: ['По тонкому льду', 'On thin ice', 'Зимой выйдите на лёд', 'Walk out onto the ice in winter'],
   berries: ['Лесное лукошко', 'Berry picker', 'Попробуйте три вида лесных ягод', 'Taste three kinds of wild berries'],
   snake: ['Ужик', 'Small and shy', 'Разглядите ужа. Он маленький, совсем не опасный и живёт у воды', 'Get a good look at a grass snake. They are small, harmless and live near water'],
+  plantain: ['До свадьбы заживёт', 'Good as new', 'Приложите подорожник после крапивы, как в детстве', 'Lay a plantain leaf on a nettle sting, as children do'],
   snacks: ['Дегустатор', 'Local flavours', 'Попробуйте 10 разных продуктов из магазинов', 'Try 10 different things from the shops'],
   kitchen: ['Как у бабушки', 'Just like grandma’s', 'Приготовьте и попробуйте 5 разных блюд на кухне в доме Новостроек, 4', 'Cook and taste 5 different dishes in the kitchen at 4 Novostroyek'],
+  radio: ['Радиолюбитель', 'Radio ham', 'Найдите 6 разных деталей от старых радио и телевизоров. Ищите у мусорных баков, больше всего их рядом с домом Новостроек, 4', 'Find 6 different parts of old radios and televisions. Look round the rubbish bins, most of all near 4 Novostroyek'],
   campfire: ['С дымком', 'Smoky flavour', 'Поджарьте что-нибудь на костре в лесу и съешьте', 'Toast something over a campfire in the forest and eat it'],
   storm: ['Гроза над озером', 'Storm watcher', 'Побывайте на пляже Окунёвки в грозу', 'Stand on Okunovka Beach in a thunderstorm'],
   newYear: ['С Новым годом!', 'Happy New Year!', 'Подойдите к новогодней ёлке у Дома культуры', 'Visit the New Year tree at the House of Culture'],
@@ -47,7 +49,7 @@ export const badges = {
 
 // The phone lists them in these chapters.
 export const chapters = [
-  { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'ice', 'berries', 'snake', 'snacks', 'kitchen', 'campfire', 'storm', 'newYear', 'farSteps'] },
+  { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'ice', 'berries', 'snake', 'plantain', 'snacks', 'kitchen', 'radio', 'campfire', 'storm', 'newYear', 'farSteps'] },
   { name: ['Походы', 'Hikes'], note: ['Засчитываются, если прийти пешком', 'These count when you arrive on foot'],
     ids: ['summit', 'hills', 'sunrise', 'trek', 'ruins', 'overlook', 'mast', 'pond', 'bog', 'quarry', 'places'] },
   { name: ['Вместе', 'Together'], ids: ['together', 'waves', 'sideBySide', 'shoulders', 'flip', 'snowball', 'spark', 'roped', 'four'] },
@@ -55,4 +57,4 @@ export const chapters = [
 ]
 
 // How many it takes for those that count something.
-export const goals = { steps: 100, farSteps: 10000, berries: 3, snacks: 10, kitchen: 5, hills: 3, places: 25, cats: 8, visitors: 9 }
+export const goals = { steps: 100, farSteps: 10000, berries: 3, snacks: 10, kitchen: 5, radio: 6, hills: 3, places: 25, cats: 8, visitors: 9 }

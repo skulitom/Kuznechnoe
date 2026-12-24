@@ -83,7 +83,7 @@ test('lingonberries are picked in pinches, eaten and thrown like the others', ()
   assert.deepEqual([s.lingonberries, tasted], [3, ['lingonberries']])
   assert.ok(isThing('lingonberries') && askFor('lingonberries')[0] === 'бруснику')
   // Friends on an earlier version know the others by their numbers.
-  assert.equal(findIds.indexOf(finds.lingonberry), findIds.length - 1)
+  assert.equal(findIds.indexOf(finds.lingonberry), 6)
   assert.ok(findOrder.indexOf('lingonberries') < findOrder.indexOf('burs'))
   assert.equal(handful.lingonberries % mouthful.lingonberries, 0)
 })

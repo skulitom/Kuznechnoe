@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { doorYards } from './doorYards.js'
 import { merge, part, solid } from './foodParts.js'
-import { collection, collectionWalks, containers, litter, newBins } from './litterPlan.js'
+import { collection, collectionWalks, containers, junkBox, litter, newBins, oldSet } from './litterPlan.js'
+import { junkBoxParts, oldSetParts } from './partModel.js'
 import { outlineDistance } from './outline.js'
 import { roadIndex } from './roads.js'
 import { boundFurniture, cellKey } from './spatialBatches.js'
@@ -182,6 +183,13 @@ export function drawLitter({ scene, data, H, material, season, lay }) {
     boundFurniture(mesh, kind === 'container' ? 1.5 : .6)
     scene.add(mesh)
   }
+  // The old television and the box of junk beside it.
+  const ground = H(oldSet.x, oldSet.z) + .072
+  const set = new T.Mesh(merge([oldSetParts().rotateY(-oldSet.a), junkBoxParts().rotateY(-junkBox.a).translate(junkBox.x - oldSet.x, H(junkBox.x, junkBox.z) + .072 - ground, junkBox.z - oldSet.z)]), material)
+  set.name = 'old television'
+  set.position.set(oldSet.x, ground, oldSet.z)
+  set.castShadow = set.receiveShadow = true
+  scene.add(set)
   // Everything that lies about in one block of the town is one small mesh.
   const paving = doorYards(data).flatMap(y => [...y.slabs, ...y.paths].map(ring => {
     const xs = ring.map(p => p[0]), zs = ring.map(p => p[1])

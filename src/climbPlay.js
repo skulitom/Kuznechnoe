@@ -20,6 +20,7 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
     } else if (kind === 'over') sound('heave', s)
     else if (kind === 'leap') sound('heave', s, .7)
     else if (kind === 'weak') say(tr('На рывок сил уже нет', 'Your arms are too tired to leap'), 1800)
+    else if (kind === 'spent') hint('spent', tr('Дайте рукам отдохнуть пару секунд', 'Give your arms a moment to rest'), 2400, 3)
     else if (kind === 'slip') sound('slip', s)
     else if (kind === 'scrape') sound('slip', s, .8)
     else if (kind === 'rush') sound('rush', s)

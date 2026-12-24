@@ -2,23 +2,31 @@ import { raining } from './conditions.js'
 import {
   bendOf, castAt, fish, floatPose, haul, hooked, isFish, lasts, lineOut, longest, nextBite, openWater, rodId, snaps, swing,
 } from './fishPlan.js'
+import { deepest, flaps, iceLasts, iceLeash, jigging, lineDown, nearHole, quiet, taken } from './icePlan.js'
 
 // Fishing from the bank with the rod in hand. One button does it all: hold and
 // let go to cast, press when the float goes under, then hold to wind in.
+// In winter the line goes down through a hole in the ice at the first press,
+// and the end of the rod nods instead of a float.
 // `s.line` is what the rod is doing, and friends are sent the same.
 const { hypot, min, max, sin, cos } = Math
 const patience = 45
 
 export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, stow = () => false, sound = () => {}, splash = () => {}, turned = () => {}, random = Math.random }) {
-  const line = s.line = { stage: 'ready', age: 0, x: 0, z: 0, level: 0, id: null, bend: 0, force: 0, out: false, winding: false }
-  let held = 0, look = 0, stir = 0, clock = 0, plan, touch = 0, missed = 0, from, heading, fight, wound = 0, swim = 0
+  const line = s.line = { stage: 'ready', age: 0, x: 0, z: 0, level: 0, id: null, bend: 0, force: 0, out: false, winding: false, ice: s.season === 3 }
+  let held = 0, look = 0, stir = 0, clock = 0, plan, touch = 0, missed = 0, from, heading, fight, wound = 0, swim = 0, deep = 0
   let casts = 0, landed = 0, lost = 0
   const heard = new Map()
 
-  const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || !!s.hang || !!s.onShoulders || !!s.wave || !!s.binoculars || s.season === 3
+  const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || !!s.hang || !!s.onShoulders || !!s.wave || !!s.binoculars
   const ground = () => player.surface(s.x, s.z)
   const world = { waterAt: (x, z) => player.waterAt(x, z), wallAt: (x, y, z) => player.wallAt?.(x, y, z) }
-  const spot = force => castAt({ x: s.x, z: s.z, yaw: s.yaw, y: ground() }, force, world)
+  // Everybody has a hole to themselves.
+  const free = h => {
+    const water = player.waterAt(h.x, h.z)
+    return water?.depth > .5 && Math.abs(ground() - water.level) < .8 && !taken(h, friends())
+  }
+  const spot = force => line.ice ? nearHole(s, free) : castAt({ x: s.x, z: s.z, yaw: s.yaw, y: ground() }, force, world)
   const wet = (x, z) => player.waterAt(x, z)?.depth > .05
   function turn(stage, more) {
     if (stage === 'ready') stir = 1.2
@@ -26,14 +34,15 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
     Object.assign(line, { stage, age: 0, drifting: stage === 'bite' || stage === 'playing' }, more)
     turned(stage, line.id)
   }
-  const ring = (kind, size = 1) => splash({ kind, size, x: line.x, y: line.level, z: line.z })
+  // Nothing spreads on the water where there is ice.
+  const ring = (kind, size = 1) => line.ice || splash({ kind, size, x: line.x, y: line.level, z: line.z })
 
   function wait(again = 0) {
     const { x, z } = line
     clock = touch = 0
     missed = again
     plan = nextBite(random, {
-      open: openWater(world.waterAt, x, z), far: hypot(x - s.x, z - s.z), again,
+      open: openWater(world.waterAt, x, z), far: line.ice ? 8 : hypot(x - s.x, z - s.z), again,
       dim: s.timeOfDay === 'morning' || s.timeOfDay === 'evening', wet: raining(s.weather),
     })
     // What will bite is known already, so that its picture can be made in time.
@@ -41,11 +50,12 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
   }
   function bringBack() {
     line.winding = false
-    if (wet(line.x, line.z)) {
+    if (line.ice) sound('slush', line, .5)
+    else if (wet(line.x, line.z)) {
       ring('plip')
       sound('plip', line, .6)
     }
-    sound('reel', s, .5)
+    sound('reel', s, line.ice ? .3 : .5)
     turn('back', { id: null, bend: .12 })
   }
   // A swimmer close by keeps the fish away.
@@ -55,9 +65,16 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
   function press() {
     if (s.food !== rodId || s.fling < Infinity) return
     if (line.stage === 'caught') return keep()
-    if (busy()) return s.season === 3 && s.mode === 'walk' ? 'ice' : undefined
+    if (busy() || line.ice !== (s.season === 3)) return
     if (line.stage === 'ready') {
-      if (!spot(0)) return 'dry'
+      const hole = spot(0)
+      if (!hole) return line.ice ? 'ice' : 'dry'
+      if (line.ice) {
+        casts++
+        sound('slush', hole)
+        turn('flying', { x: hole.x, z: hole.z, level: player.waterAt(hole.x, hole.z).level, force: 0, bend: 0, id: null })
+        return 'lowered'
+      }
       held = 0
       turn('swing', { force: 0 })
       return 'swing'
@@ -72,8 +89,9 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       line.winding = true
       fight = hooked(id)
       wound = swim = 0
+      deep = lineDown(random)
       ring('dip')
-      sound('strike', line)
+      sound('strike', line, line.ice ? .5 : 1)
       turn('playing', { id, bend: bendOf(fight, true) })
       return 'hooked'
     }
@@ -107,6 +125,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
     return 'kept'
   }
   function near() {
+    if (line.ice) return nearHole(s, free)
     const dx = -sin(s.yaw), dz = -cos(s.yaw)
     for (let far = .8; far <= 4; far += .4) {
       const x = s.x + dx * far, z = s.z + dz * far, water = player.waterAt(x, z)
@@ -121,10 +140,10 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
   function letGo() {
     const id = action()
     if (!id) return
-    const to = near()
+    const to = line.stage === 'caught' && line.ice ? line : near()
     if (to) {
-      splash({ kind: 'rise', size: .5 + fish[id].long, x: to.x, y: to.level, z: to.z })
-      sound('slip', to)
+      if (!line.ice) splash({ kind: 'rise', size: .5 + fish[id].long, x: to.x, y: to.level, z: to.z })
+      sound('slip', to, line.ice ? .6 : 1)
     }
     if (line.stage === 'caught') turn('ready', { id: null, bend: 0 })
     else {
@@ -140,7 +159,30 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
     if (line.stage === 'caught') stow(line.id)
     turn('ready', { id: null, bend: 0, force: 0 })
   }
+  // Up through the hole: there is only the depth to bring in.
+  function pull(dt) {
+    const was = fight.running, moved = haul(fight, dt, line.winding, random)
+    if (fight.running && !was) sound('run', s, .5)
+    if (fight.strain >= snaps) {
+      lost++
+      sound('slip', line, .5)
+      return bringBack()
+    }
+    deep = min(deepest, deep - moved)
+    line.bend += (bendOf(fight, line.winding) - line.bend) * min(1, 7 * dt)
+    if (line.winding && (wound -= dt) <= 0) {
+      wound = .42
+      sound('reel', s, fight.running ? .2 : .45)
+    }
+    if (moved > 0 && deep <= 0) {
+      sound('slush', line)
+      sound('slip', line, .6)
+      line.winding = false
+      turn('lifting', { bend: .5 })
+    }
+  }
   function play(dt) {
+    if (line.ice) return pull(dt)
     const dx = s.x - line.x, dz = s.z - line.z, far = hypot(dx, dz) || 1, was = fight.running
     let moved = haul(fight, dt, line.winding, random)
     if (fight.running && !was) {
@@ -182,7 +224,13 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       if (now === was) continue
       heard.set(p.slot, now)
       any = true
-      const at = { x: p.floatX, z: p.floatZ }, y = lineOut(now) && player.waterAt(at.x, at.z)?.level
+      const at = { x: p.floatX, z: p.floatZ }, ice = s.season === 3, y = !ice && lineOut(now) && player.waterAt(at.x, at.z)?.level
+      if (ice) {
+        if (now === 'flying' || now === 'lifting' || now === 'back') sound('slush', at, now === 'back' ? .5 : 1)
+        if (now === 'playing') sound('reel', p, .3)
+        if (now === 'caught') sound('flap', at)
+        continue
+      }
       const wave = (kind, size) => y !== false && y !== undefined && splash({ kind, size, ...at, y })
       if (now === 'flying') sound('cast', p)
       if (now === 'waiting' && was === 'flying' || now === 'bite') wave('plip', 1)
@@ -199,6 +247,12 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
 
   function step(dt) {
     const others = listen()
+    if (line.ice !== (s.season === 3)) {
+      if (line.stage !== 'ready') leave()
+      line.ice = !line.ice
+      line.out = false
+      return true
+    }
     if (line.stage === 'ready') {
       // The rod is pulled out where there is something to cast into.
       if ((look -= dt) < 0) {
@@ -219,15 +273,22 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       leave()
       return true
     }
-    if (lineOut(line.stage) && hypot(line.x - s.x, line.z - s.z) > longest && line.stage !== 'back') bringBack()
-    const { stage, age } = line, over = age >= lasts[stage]
+    const gone = hypot(line.x - s.x, line.z - s.z) > (line.ice ? iceLeash : longest)
+    if (lineOut(line.stage) && gone && line.stage !== 'back') bringBack()
+    // What lies on the snow is not left behind.
+    if (line.stage === 'caught' && line.ice && gone) {
+      sound('rustle', s)
+      leave()
+      return true
+    }
+    const { stage, age } = line, over = age >= (line.ice ? iceLasts : lasts)[stage]
     if (stage === 'swing') {
       held += dt
       line.force = swing(held)
     } else if (stage === 'flying') {
       if (over) {
         ring('plip', 1.2)
-        sound('plip', line)
+        if (!line.ice) sound('plip', line)
         wait()
       }
     } else if (stage === 'waiting') {
@@ -240,12 +301,12 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
         from = { x: line.x, z: line.z }
         heading = { x: (.45 * dx - side * .9 * dz) / far, z: (.45 * dz + side * .9 * dx) / far }
         ring('plip')
-        sound('plip', line, .8)
+        sound('plip', line, line.ice ? .3 : .8)
         turn('bite', { id: plan.id })
       } else if (clock >= plan.touches[touch]) {
         touch++
         ring('plip', .7)
-        sound('plip', line, .15)
+        if (!line.ice) sound('plip', line, .15)
         turn('nibble')
       }
     } else if (stage === 'nibble') {
@@ -253,7 +314,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       if (over) turn('waiting')
     } else if (stage === 'bite') {
       const { along } = floatPose('bite', age, line.id), x = from.x + heading.x * along, z = from.z + heading.z * along
-      if (wet(x, z)) Object.assign(line, { x, z })
+      if (!line.ice && wet(x, z)) Object.assign(line, { x, z })
       if (before < .8 && age >= .8) ring('plip', 1.1)
       // Gone, and the bait is still there.
       if (age >= fish[line.id].bite) wait(missed + 1)
@@ -264,10 +325,13 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
         landed++
         turn('caught', { bend: 0 })
       }
+    } else if (stage === 'caught' && line.ice) {
+      for (const [at, loud] of flaps) if (before < at && age >= at) sound('flap', line, loud)
     } else if (stage === 'back' && over) turn('ready', { bend: 0 })
     // While nothing happens the float moves so slowly that the usual few
     // pictures a second are enough.
-    return others || !(line.stage === 'waiting' && age > 1.2 || line.stage === 'caught' && age > 4)
+    if (line.ice && line.stage === 'waiting' && jigging(age)) return true
+    return others || !(line.stage === 'waiting' && age > 1.2 || line.stage === 'caught' && age > (line.ice ? quiet : 4))
   }
   return {
     line, press, release, rest, step, action, letGo, keep,
@@ -276,6 +340,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
     status: () => ({
       stage: line.stage, fish: line.id, casts, landed, lost, force: line.force, bend: +line.bend.toFixed(2),
       ...(lineOut(line.stage) && { float: [+line.x.toFixed(1), +line.z.toFixed(1)] }),
+      ...(line.ice && { ice: true }),
       ...(line.stage === 'playing' && { running: fight.running, strain: +fight.strain.toFixed(2) }),
     }),
   }

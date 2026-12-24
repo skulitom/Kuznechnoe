@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { minerals, weathering, bumped, rockOrder } from './granite.js'
 import { cellKey, cullByBox } from './spatialBatches.js'
-import { chipShader, cragBlocks, flanks, frontIndex, frontLines, frontRim } from './cragBlocks.js'
+import { chipShader, cragBlocks, flanks, frontIndex, frontLines, frontRim, lipDrop } from './cragBlocks.js'
 import { indexedNormals } from './meshNormals.js'
 
 // One block between joints, open at the back. The outer ring of the front is the
@@ -145,9 +145,8 @@ function rockMaterial(season, assets, faces, zone) {
   return mat
 }
 
-export function cragMeshes(scene, plan, season, assets) {
+export function cragMeshes(scene, plan, season, assets, blocks = cragBlocks(plan)) {
   const focus = () => {}
-  const blocks = cragBlocks(plan)
   if (!plan.columns.length) return { focus, blocks }
   const zone = { value: new T.Vector3() }
   const shape = jointBlock()
@@ -178,6 +177,16 @@ export function cragMeshes(scene, plan, season, assets) {
       }
       for (let j = 0; j < 5; j++) quad(group.index, j, j + 1)
       for (const [j, k] of [[0, 2], [2, 4], [4, 5]]) quad(group.sparse, j, k)
+    }
+    // Close the lip where the block under it does not come up as far.
+    const drop = lipDrop(plan, blocks, c)
+    if (drop) for (let i = 0; i < rings.length - 1; i++) {
+      const first = group.vertices.length / 3
+      for (const v of [base + i * 6, base + i * 6 + 6]) for (const down of [0, drop]) {
+        group.vertices.push(group.vertices[v * 3], group.vertices[v * 3 + 1] - down, group.vertices[v * 3 + 2])
+        group.shade.push(c.cut, 0)
+      }
+      group.index.push(first, first + 1, first + 2, first + 2, first + 1, first + 3)
     }
   })
   const copy = (list, to) => list.forEach((block, i) => {

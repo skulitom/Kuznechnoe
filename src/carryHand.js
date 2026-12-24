@@ -11,13 +11,15 @@ import { cans, rattleBeat } from './sprayPlan.js'
 import { crackerIds, crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
 import { findOrder } from './foragePlan.js'
 import { crackerModel, prop } from './crackerModel.js'
-import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, raspberryGeometry, raspSize } from './forageModel.js'
+import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, plantainLeaf, raspberryGeometry, raspSize } from './forageModel.js'
+import { layTime, letGo, pressAt } from './remedy.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
 import { flingTime } from './tossPlan.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { foodModel } from './foodModel.js'
 import { food, mealPose, mealTime, plated, remainder, remains } from './foodPlan.js'
 import { lasts, lineOut, rodPose } from './fishPlan.js'
+import { iceRodPose, nodOf } from './icePlan.js'
 
 const wool = new T.MeshLambertMaterial({ userData: { held: true }, color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xffbf54 })
@@ -350,6 +352,20 @@ export function findsHand(kind) {
     hand.userData.show = clock.userData.show
     return hand
   }
+  if (kind === 'leaves') {
+    // By the stalks, so that the ribbed blades stand up out of the fingers.
+    const posy = new T.Group(), blades = [[0, 0, 0], [.012, -.3, -.003], [-.012, .34, -.006]].map(([x, lean, z], i) => {
+      const blade = new T.Mesh(plantainLeaf(), looseMaterial())
+      blade.position.set(x * .2, -.024, z - .0008)
+      blade.rotation.set(0, .3 * i, lean)
+      blade.scale.setScalar(1 - .07 * i)
+      posy.add(blade)
+      return blade
+    })
+    const hand = carryHand('pinch', posy)
+    hand.userData.show = count => blades.forEach((blade, i) => { blade.visible = i < count })
+    return hand
+  }
   const pile = new T.Group()
   const models = (heap[kind] ?? heap.blueberries).map(([x, y, z], i) => {
     const [shape, size] = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }[kind] ?? []
@@ -549,7 +565,7 @@ export function carryView(camera, ball) {
     },
   }
   // The arm comes from the lower right however the hand is turned.
-  const armTurn = new T.Quaternion().setFromEuler(new T.Euler(-.8, 0, .48)), leftTurn = new T.Quaternion().setFromEuler(new T.Euler(-.72, 0, -.5)), sideTurn = new T.Quaternion().setFromEuler(new T.Euler(-.6, 0, -.92)), handTurn = new T.Quaternion(), mealTurn = new T.Quaternion()
+  const armTurn = new T.Quaternion().setFromEuler(new T.Euler(-.8, 0, .48)), leftTurn = new T.Quaternion().setFromEuler(new T.Euler(-.72, 0, -.5)), sideTurn = new T.Quaternion().setFromEuler(new T.Euler(-.6, 0, -.92)), lowTurn = new T.Quaternion().setFromEuler(new T.Euler(-.5, 0, -.3)), handTurn = new T.Quaternion(), mealTurn = new T.Quaternion()
   const euler = new T.Euler(), spot = new T.Vector3(), mouth = new T.Vector3()
   // A piece out of the packet, between the finger and thumb of the left hand.
   // The same hand opens a new pack.
@@ -568,12 +584,14 @@ export function carryView(camera, ball) {
     return snacks[id].userData.bit
   }
   // The rod leans towards the float and stays where it is while the eyes move
-  // up and down. The left hand winds the reel and takes the fish.
+  // up and down. The left hand winds the reel and takes the fish. The short
+  // winter rod is held out over the hole, and the fish goes on the snow.
   const pole = { tilt: .42, long: 0, turn: 0, wound: 0, at: 0 }, aim = new T.Euler(0, 0, 0, 'YXZ'), knob = new T.Vector3()
   function angling(s, hand, h, narrow, size, reduced) {
-    const { rod } = hand.userData, { line } = s, to = rodPose(line), out = lineOut(line.stage), now = performance.now() / 1000, dt = Math.max(0, Math.min(.1, now - pole.at))
+    const { rod } = hand.userData, { line } = s, ice = !!line.ice, to = ice ? iceRodPose(line) : rodPose(line), out = lineOut(line.stage), now = performance.now() / 1000, dt = Math.max(0, Math.min(.1, now - pole.at))
     const quick = reduced ? 1 : 1 - Math.exp(-to.pace * dt)
     let turn = 0
+    rod.winter(ice)
     if (out) {
       turn = Math.atan2(s.x - line.x, s.z - line.z) - s.yaw
       turn = Math.max(-.85, Math.min(.85, Math.atan2(Math.sin(turn), Math.cos(turn))))
@@ -583,17 +601,19 @@ export function carryView(camera, ball) {
     pole.long += (to.long - pole.long) * (reduced ? 1 : 1 - Math.exp(-6 * dt))
     pole.turn += (turn - pole.turn) * (reduced ? 1 : 1 - Math.exp(-8 * dt))
     const rise = Math.PI / 2 - pole.tilt + .85 * pole.long * (s.pitch || 0)
-    group.position.set(h * camera.aspect * (.56 - .05 * narrow), h * (-.62 + .2 * narrow), -.43)
-    group.quaternion.setFromEuler(aim.set(Math.max(-.15, Math.min(1.5, rise)) - Math.PI / 2, .1 + pole.turn, 0))
+    // The short one points across, so that its end is over the hole.
+    group.position.set(h * camera.aspect * (.56 - .05 * narrow - (ice ? .1 : 0)), h * (-.62 + .2 * narrow), -.43)
+    group.quaternion.setFromEuler(aim.set(Math.max(-.15, Math.min(1.5, rise)) - Math.PI / 2, (ice ? .1 + .34 * pole.long : .1) + pole.turn, 0))
     // The thin end gives towards the float.
     spot.set(line.x, line.level, line.z).applyMatrix4(camera.matrixWorldInverse).sub(group.position).applyQuaternion(handTurn.copy(group.quaternion).invert())
-    rod.pose(pole.long, out ? line.bend : line.stage === 'swing' ? -.12 * line.force : 0, out ? spot.x : 0, out ? spot.z : -1)
+    const nod = ice ? nodOf(line.stage, line.age, line.id) : 0
+    rod.pose(pole.long, out ? line.bend + .16 * Math.max(0, nod - .3) : line.stage === 'swing' ? -.12 * line.force : 0, out ? spot.x : 0, out ? spot.z : -1, nod)
     if (line.stage === 'playing' && !reduced) pole.wound += dt * (line.winding ? 7 : 0)
     else if (line.stage === 'back' && !reduced) pole.wound += 9 * dt
     rod.wind(pole.wound)
     // Shaping a fish takes a moment. Nobody notices it while the float lies still.
-    if (line.stage === 'waiting' && line.next && line.age > 1.2) snacks['fish ' + line.next] ??= fishHand(line.next)
-    const fishing = line.stage === 'lifting' || line.stage === 'caught', reeling = line.stage === 'playing' || line.stage === 'back'
+    if (!ice && line.stage === 'waiting' && line.next && line.age > 1.2) snacks['fish ' + line.next] ??= fishHand(line.next)
+    const fishing = !ice && (line.stage === 'lifting' || line.stage === 'caught'), reeling = line.stage === 'playing' || line.stage === 'back'
     if (fishing) {
       const key = 'fish ' + line.id, age = line.age
       snacks[key] ??= fishHand(line.id)
@@ -610,8 +630,8 @@ export function carryView(camera, ball) {
     } else if (reeling) {
       snackHand('reel')
       other.children[0].position.set(-.072, -.088, .026)
-      const a = pole.wound
-      knob.set(-.034, .138 - .031 * Math.sin(a), -.064 + .031 * Math.cos(a)).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
+      const a = pole.wound, [left, up, front, round] = rod.knob
+      knob.set(left, up - round * Math.sin(a), front + round * Math.cos(a)).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
       other.position.copy(knob)
       other.rotation.set(-.2, .35, -.95)
     }
@@ -619,7 +639,7 @@ export function carryView(camera, ball) {
     if (!other.visible) return
     other.scale.setScalar(size)
     // From the side, or the sleeve would hide the reel.
-    other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(reeling ? sideTurn : leftTurn)
+    other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(ice ? lowTurn : reeling ? sideTurn : leftTurn)
   }
   // The rod and the hand under the fish, for the line between them.
   const tackle = () => ({ rod: { ...meals.udochka.userData.rod, model: meals.udochka.userData.item, long: pole.long }, palm: snacks['fish ' + pole.fish]?.userData.item })
@@ -686,7 +706,7 @@ export function carryView(camera, ball) {
     sleeve.color.setHex(jacketColor(slot))
     if (rocket || sparkler || finds === 'sticks') arm.position.set(.039, -.023, .05)
     else if (can) arm.position.set(.068, -.052, .058)
-    else if (cracker || finds === 'clocks') arm.position.set(...(cracker === 'owls' ? [.039, -.023, .05] : [.072, -.088, .026]))
+    else if (cracker || finds === 'clocks' || finds === 'leaves') arm.position.set(...(cracker === 'owls' ? [.039, -.023, .05] : [.072, -.088, .026]))
     else {
       const hand = s.lens ? binoculars : finds ? gathered[finds] : meal ? meals[meal] : palm
       arm.position.copy(joint.copy(hand.userData.wrist).applyQuaternion(hand.quaternion))
@@ -871,6 +891,18 @@ export function carryView(camera, ball) {
       group.position.set(h * mix(camera.aspect * (.5 - .04 * narrow), .1), h * mix(-.74 + .17 * narrow, -.66), -.43 + .03 * raise)
       group.rotation.set(-.1 - .12 * raise + .012 * shake, 0, mix(.13, .05) + .01 * shake)
       arm.rotation.set(-.8, 0, .46)
+    } else if (finds === 'leaves') {
+      // Across to the other hand, a gentle press, and back.
+      const ease = T.MathUtils.smoothstep, age = s.tended ? layTime : s.laying ?? layTime, laying = age < layTime
+      const over = reduced || !laying ? 0 : ease(age, .3, pressAt) * (1 - ease(age, letGo, letGo + .5)), press = over * ease(age, pressAt - .1, pressAt + .12) * (1 - ease(age, letGo - .3, letGo))
+      const mix = (a, b) => a + (b - a) * over
+      // From the touch on the leaf lies on the other hand.
+      gathered.leaves.userData.show(Math.min(3, s.leaves))
+      if (!s.leaves && age > letGo) lift *= 1 - ease(age, letGo + .2, letGo + .6)
+      group.scale.setScalar(h * Math.min(2.75, camera.aspect * 3.1))
+      group.position.set(h * mix(camera.aspect * (.5 - .04 * narrow), camera.aspect * (-.03 + .06 * narrow)), h * (mix(-.74 + .17 * narrow, -.63 + .07 * narrow) - .03 * press), -.43 - .02 * press)
+      group.rotation.set(mix(-.1, -.3), 0, mix(.13, 1.02))
+      arm.rotation.set(mix(-.8, -.62), 0, mix(.46, -.2))
     } else if (finds === 'sticks') {
       // Lean over and lay one on the fire.
       const since = reduced ? 1 : s.stoking ?? 1, reach = since < .5 ? Math.sin(Math.PI * since / .5) : 0

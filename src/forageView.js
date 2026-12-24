@@ -1,15 +1,15 @@
 import * as T from 'three'
-import { berryGeometry, blueberryBush, burdockGeometry, burGeometry, burSize, clockSize, dandelionGeometry, lingonberryBush, looseMaterial, plantMaterial, raspberryCanes, seedGeometry, silkMaterial, strawberryGeometry } from './forageModel.js'
+import { berryGeometry, blueberryBush, burdockGeometry, burGeometry, burSize, clockSize, dandelionGeometry, lingonberryBush, looseMaterial, nettleClump, plantainRosette, plantMaterial, raspberryCanes, seedGeometry, silkMaterial, strawberryGeometry } from './forageModel.js'
 import { maxSeeds } from './dandelion.js'
 import { ripe } from './foragePlan.js'
 
 const { hypot } = Math
 export const maxLoose = 72
-const kinds = ['strawberry', 'burdock', 'dandelion', 'blueberry', 'raspberry', 'lingonberry']
+const kinds = ['strawberry', 'burdock', 'dandelion', 'blueberry', 'raspberry', 'lingonberry', 'nettle', 'plantain']
 
 // Only the plants around the camera are drawn. Their lists change when it has
 // moved a few steps, when something was picked and with the season. `more` finds
-// what else grows near a place.
+// what else grows near a place: low plants up to one distance and tall ones up to another.
 export function forageView(scene, camera, plants, ground, season, breeze, small, more = () => []) {
   for (const p of plants) p.y = ground(p.x, p.z)
   const material = plantMaterial(season, breeze)
@@ -38,6 +38,10 @@ export function forageView(scene, camera, plants, ground, season, breeze, small,
     { kind: 'lingonberry', from: edge, to: lawn, last: true, mesh: batch(lingonberryBush(false), 80, material) },
     { kind: 'raspberry', from: 0, to: close, reach: far, mesh: batch(raspberryCanes(true), 16, material) },
     { kind: 'raspberry', from: close, to: far, last: true, mesh: batch(raspberryCanes(false), 48, material) },
+    { kind: 'nettle', from: 0, to: close, reach: far, mesh: batch(nettleClump(true), 30, material) },
+    { kind: 'nettle', from: close, to: far, last: true, mesh: batch(nettleClump(false), 110, material) },
+    { kind: 'plantain', from: 0, to: edge, reach: lawn, mesh: batch(plantainRosette(true), 40, material) },
+    { kind: 'plantain', from: edge, to: lawn, last: true, mesh: batch(plantainRosette(false), 120, material) },
   ]
   for (const layer of layers) {
     layer.trait = new T.InstancedBufferAttribute(new Float32Array(layer.mesh.instanceMatrix.count * 4), 4).setUsage(T.DynamicDrawUsage)
@@ -77,6 +81,8 @@ export function forageView(scene, camera, plants, ground, season, breeze, small,
       else if (p.kind === 'burdock') press(p.x, p.z, .62 * p.size, .78)
       else if (p.kind === 'raspberry') press(p.x, p.z, .42 * p.size, .62)
       else if (p.kind === 'dandelion') press(p.x, p.z, .19 * p.size, .42)
+      else if (p.kind === 'nettle') press(p.x, p.z, .42 * p.size, .66)
+      else if (p.kind === 'plantain') press(p.x, p.z, .17 * p.size, .4)
       else press(p.x, p.z, .23 * p.size, .55)
   }
   function draw(play, seeds = []) {
@@ -87,7 +93,7 @@ export function forageView(scene, camera, plants, ground, season, breeze, small,
         last.copy(season.value)
         // The nearest first, in case there are more of them than can be drawn.
         const away = p => hypot(p.x - eye.x, p.z - eye.z)
-        nearby = plants.filter(p => away(p) < far + 3).concat(more(eye.x, eye.z, lawn + 3)).sort((a, b) => away(a) - away(b))
+        nearby = plants.filter(p => away(p) < far + 3).concat(more(eye.x, eye.z, lawn + 3, far + 3)).sort((a, b) => away(a) - away(b))
       }
       revision = play?.revision ?? 0
       plant(play?.taken)

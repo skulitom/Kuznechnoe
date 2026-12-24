@@ -1,4 +1,4 @@
-import { blockCorners, blockIndex, cragBlocks } from './cragBlocks.js'
+import { blockCorners, blockIndex, cragBlocks, lipDrop } from './cragBlocks.js'
 
 // The rock of the cliffs exactly as it is drawn close by. Boots stand on these ledges, hands
 // take hold of these edges and nobody passes through the bulge of a block. Everything is
@@ -38,14 +38,17 @@ export function cragField(plan, blocks = cragBlocks(plan)) {
           add(at[a], at[a + 1], at[a + 2], at[b], at[b + 1], at[b + 2], at[d], at[d + 1], at[d + 2], kind)
         }
       }
-      if (c.top < y0 - 1 || c.top - 1 > y1) return
-      const { rings } = plan.strip(c), over = c.cut || c.bald ? kind : turf
+      if (c.top < y0 - 1 || c.top - 3 > y1) return
+      const { rings } = plan.strip(c), over = c.cut || c.bald ? kind : turf, drop = lipDrop(plan, blocks, c)
       for (let i = 1; i < rings.length; i++) for (let j = 0; j < 5; j++) {
         const p = rings[i - 1][j], q = rings[i][j], r = rings[i - 1][j + 1], s = rings[i][j + 1]
         if (min(p[0], q[0], r[0], s[0]) > x1 || max(p[0], q[0], r[0], s[0]) < x0 ||
             min(p[2], q[2], r[2], s[2]) > z1 || max(p[2], q[2], r[2], s[2]) < z0) continue
         add(p[0], p[1], p[2], q[0], q[1], q[2], r[0], r[1], r[2], over)
         add(r[0], r[1], r[2], q[0], q[1], q[2], s[0], s[1], s[2], over)
+        if (j || !drop) continue
+        add(p[0], p[1], p[2], p[0], p[1] - drop, p[2], q[0], q[1], q[2], kind)
+        add(q[0], q[1], q[2], p[0], p[1] - drop, p[2], q[0], q[1] - drop, q[2], kind)
       }
     })
   }

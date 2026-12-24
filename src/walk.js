@@ -88,6 +88,7 @@ import { stairBay, inStairs, flatInterior, flatRoom, stairLocal, stairStep, stai
 import { findGrip, handReach, pullUp } from './roofWalk.js'
 import { climber } from './climb.js'
 import { dipAt, landing, sore } from './falling.js'
+import { holeAt } from './icePlan.js'
 import { clamp } from './landscape.js'
 import { hikeBlocked } from './hikePlan.js'
 import { openGround } from './outskirts.js'
@@ -530,6 +531,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // A bench or a log is solid. Whoever sits there is met from the front, and
     // the way to them starts at their knees.
     const sits = p.seatYaw != null && !onTop
+    // Deep water is no barrier under the ice, but nobody arrives on a small hole.
+    const deep = (x, z) => s.season !== 3 && waterAt(x, z)?.depth >= .9, spot = (x, z) => free(x, z) && !(s.season === 3 && holeAt(x, z, .5))
     for (const radius of [2.65, 1.75, 1.12, 3.5]) {
       for (let i = 0; i < (sits ? 9 : 24); i++) {
         const angle = (sits ? p.seatYaw : p.yaw) + spread * Math.PI / 5 + ((i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI) / 12
@@ -551,14 +554,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             inGrocer(x, z) !== insideGrocer ||
             shopAt(x, z) !== insideRoom ||
             (hasStation && inTicketOffice(x, z) !== insideOffice) ||
-            (!onTop && !p.depth && waterAt(x, z)?.depth >= 0.9) ||
+            (!onTop && !p.depth && deep(x, z)) ||
             (!onTop && p.swimming && !(waterAt(x, z)?.depth >= 0.9))
           ) {
             clear = false
             break
           }
         }
-        if (clear && free(x, z)) return { x, z, upper, roof: !!onTop, ...(stair && { stairStep: stairStep(x, z, step) }) }
+        if (clear && spot(x, z)) return { x, z, upper, roof: !!onTop, ...(stair && { stairStep: stairStep(x, z, step) }) }
       }
     }
     if (stair) return { x: p.x, z: p.z, stairStep: step }
@@ -568,7 +571,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const a = p.yaw + (i * Math.PI) / 8,
           x = p.x - r * Math.sin(a),
           z = p.z - r * Math.cos(a)
-        if (free(x, z) && !obstacle(x, z, false, -Infinity, upper)) return { x, z, upper }
+        if (spot(x, z) && !obstacle(x, z, false, -Infinity, upper)) return { x, z, upper }
       }
     return start(p.x, p.z, 110, upper, true)
   }
@@ -605,6 +608,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // rock is that they walk up.
   // `flung` keeps the way of a leap or a push off the wall until the next landing.
   let leapt = null, looked = 0, pressed = 0, clutch = 0, incline = 0, flung = false
+  // Whether the arms have given out and still need a rest. 2 once that has been said.
+  let spent = 0
   // After a hard landing: how deep the view dips and since when, how long the knees stay bent, and
   // whether the air already rushes past.
   let dip = 0, dipped = 1, buckled = 0, rushing = false
@@ -649,6 +654,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     s.limp = 0
     pressed = clutch = incline = dip = buckled = 0
     flung = rushing = false
+    spent = 0
     s.crouch = s.jump = vy = stride = 0
     s.sink = mire = landed = 0
     share = 1
@@ -788,7 +794,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           !seatTaken(other, c.x, c.z)
       })
     }
-    const blocked = (x, z) => obstacle(x, z) || waterAt(x, z)
+    const blocked = (x, z) => obstacle(x, z) || (waterAt(x, z) && !s.onIce)
     const flat = hasStairs && restingPlaces(s)
     if (flat) return findBed(flat.beds, s, blocked, other) ?? findSeat(flat.couches, s, surface, blocked, other)
     return findSeat(rows, s, surface, blocked, other)
@@ -862,6 +868,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     return true
   }
   // Flat on the back after a long fall, with a view of the sky.
+  // A hand may be sore after this, see remedy.js.
+  function scraped() {
+    s.slips = (s.slips ?? 0) + 1
+  }
   function sprawl(limp) {
     const { x, z, yaw } = s
     toggleSeat(undefined, { x, z, y: surface(x, z), yaw, eye: .34, pitch: -.95, lying: true, fallen: true, wait: 1.1, exit: { x, z, yaw, pitch: 0 } })
@@ -945,6 +955,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const over = c === 'far' && pressed && s.jump && hands.edge()
       if (over && over.top - feet > .3) return mount(s.x, s.z, feet, over)
       if (c === 'smooth') s.smooth = 1.5
+      return false
+    }
+    // Arms that have just given out need a moment on the ground.
+    if (spent) {
+      if (spent === 1) tell('spent')
+      spent = 2
       return false
     }
     stop()
@@ -1034,6 +1050,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       if (!s.arms) {
         release(1.2)
+        spent = 1
         tell('fall')
         break
       }
@@ -1186,6 +1203,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.arms < 1) {
       // The arms recover quickly on firm ground.
       if (!s.jump) s.arms = Math.min(1, s.arms + .3 * dt)
+      if (s.arms > .5) spent = 0
       changed = true
     }
     // Careful steps on to an edge: turn round and climb down.
@@ -1489,7 +1507,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (hands && !s.jump && !s.onShoulders && !Number.isFinite(roofY)) {
         const down = fallLine(s.x, s.z)
         if (down) {
-          if (vy < -3) tell('scrape')
+          if (vy < -3) {
+            tell('scrape')
+            scraped()
+          }
           s.jump = .012
           vy = Math.min(.62 * vy, -1.4)
           vx = down.x * 1.2
@@ -1595,6 +1616,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (icy || low || give.hold >= slick || pace < 1.2 || (slipAge >= 0 && slipAge < 1.2)) return
     if (chance() >= risk * 0.6 * Math.min(1, pace / 8) ** 1.5 * (1 - give.hold / (1.3 * slick))) return
     slipAge = 0
+    scraped()
     slipSide = chance() < 0.5 ? -1 : 1
     const turn = slipSide * (0.3 + 0.5 * chance()), more = (0.6 + 0.12 * pace) / pace, c = Math.cos(turn), sn = Math.sin(turn)
     ;[vx, vz] = [vx + more * (c * vx - sn * vz), vz + more * (sn * vx + c * vz)]

@@ -210,7 +210,7 @@ export function climber({ faces, floorAt, wet = () => 0, cold = () => 0, chance 
   const gather = c => view.gather(c.x, c.y, c.z)
   const place = (u, v, w) => ({ x: at.x + at.tx * u + at.nx * w, y: at.y + v, z: at.z + at.tz * u + at.nz * w })
   // Sweat, rain and ice take more from a rough wall than from a good edge.
-  const worth = (q, slip) => q * (1 - slip * (0.55 - 0.3 * q))
+  const worth = (q, slip) => q * (1 - slip * (0.42 - 0.26 * q))
 
   // The best place for a hand or a boot of a body at u, v and w that is on its way du, dv.
   function find(limb, u, v, w, du, dv) {
@@ -349,9 +349,14 @@ export function climber({ faces, floorAt, wet = () => 0, cold = () => 0, chance 
     const [lh, rh, lf, rf] = c.limbs
     let found = true
     if ((du || dv) && lh.t === 1 && rh.t === 1) {
+      // A hand that stayed behind round a corner holds the body back, whichever way it goes.
+      const stray = h => {
+        const { u: hu, v: hv } = seen(h)
+        return hypot(hu - u - h.side * 0.18, hv - v - shoulder) > arm + 0.02
+      }
       const lag = h => {
         const { u: hu, v: hv } = seen(h)
-        return du * (u + h.side * 0.24 - hu) + dv * (v + (dv > 0 ? 1.62 : 1.45) - hv)
+        return stray(h) ? 1 : du * (u + h.side * 0.24 - hu) + dv * (v + (dv > 0 ? 1.62 : 1.45) - hv)
       }
       const p = lag(lh), q = lag(rh)
       if (max(p, q) > 0.14) {
@@ -359,7 +364,7 @@ export function climber({ faces, floorAt, wet = () => 0, cold = () => 0, chance 
         for (const limb of p > q ? [lh, rh] : [rh, lh]) {
           const hold = find(limb, u, v, w, du, dv), old = seen(limb)
           // Only for a hold that brings the climber on.
-          if (!hold || du * (hold.u - old.u) + dv * (hold.v - old.v) < 0.1) continue
+          if (!hold || !stray(limb) && du * (hold.u - old.u) + dv * (hold.v - old.v) < 0.1) continue
           send(limb, hold, (0.15 + 0.14 * (1 - hold.q)) / (hurry ? 1.35 : 1))
           found = true
           break
@@ -431,10 +436,27 @@ export function climber({ faces, floorAt, wet = () => 0, cold = () => 0, chance 
       if (b === v) c.vv = 0
     }
     // Go round what sticks out, but not round half a metre of it.
-    let need = view.clear(a, b + 0.2, b + 1.92, chest)
+    let need = view.clear(a, b + 0.2, b + 1.92, chest), bulge = none
+    if (dv < 0 && need > w + 0.1 && need < w + 0.85) {
+      // On the way down the body leans out over a bulge first, and then goes past it.
+      const here = view.clear(u, v + 0.2, v + 1.92, chest)
+      if (need > here + 0.1) {
+        bulge = need
+        need = here
+        a = u
+        b = v
+        c.vu = c.vv = 0
+      }
+    }
     if (need === none || need > w + 0.42) {
       const still = view.clear(u, v + 0.2, v + 1.92, chest)
       if (need === none && still === none) return { off: true }
+      // On the way down the boots arrive on a ledge that sticks out below.
+      const ledge = dv < 0 ? floorAt(c.x, c.z, c.y + 0.6) : none
+      if (ledge > c.y - 0.02) {
+        c.y = ledge
+        return { stand: true }
+      }
       a = u
       b = v
       c.vu = c.vv = 0
@@ -442,8 +464,8 @@ export function climber({ faces, floorAt, wet = () => 0, cold = () => 0, chance 
       c.stuck += t
     }
     // Good holds are held with straight arms. That is easier, and shows more of the wall.
-    const stand = need + straight * (1 - 0.7 * roof)
-    w += (stand - w) * (1 - exp(-(stand > w ? 14 : 6) * t))
+    const stand = max(bulge + 0.02, need + straight * (1 - 0.7 * roof))
+    w += min((stand - w) * (1 - exp(-(stand > w ? 14 : 6) * t)), bulge > none ? 1.5 * t : 1)
     w = max(w, need - 0.05)
     u = a
     v = b
@@ -490,11 +512,12 @@ export function climber({ faces, floorAt, wet = () => 0, cold = () => 0, chance 
   function strain(c, going, hurry) {
     if (c.stood) return -0.3
     const slippery = max(wet(c.x, c.y, c.z), 0.7 * cold())
-    // Standing on a ledge with the face to the wall takes no strength at all.
-    if (!going && c.foot > 0.6 && c.lean > -0.12) return -0.15
+    // Standing on a ledge with the face to the wall takes no strength at all, not even in rain.
+    const ledge = max(...c.limbs.map(f => f.hand || f.t < 1 ? 0 : f.q))
+    if (!going && ledge > 0.5 && c.lean > -0.16) return -0.15 * (1 - 0.35 * slippery)
     const steep = c.lean > 0 ? 1 - 0.8 * ease(0, 0.6, c.lean) : 1 + 3 * min(1, -c.lean / 0.5)
     const poor = 1.12 - 0.62 * c.hold - 0.28 * c.foot
-    return 0.03 * steep * (0.45 + 1.5 * poor) * (going ? hurry ? 2.4 : 1.2 : 0.8) * (1 + 0.6 * slippery)
+    return 0.03 * steep * (0.45 + 1.5 * poor) * (going ? hurry ? 2.4 : 1.2 : 0.6) * (1 + 0.45 * slippery)
   }
   // After `begin` found no wall: a place over a low edge right ahead of the same body.
   const edge = () => overEdge(0, 0, 0)

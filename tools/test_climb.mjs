@@ -3,16 +3,17 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { climber, wallView } from '../src/climb.js'
-import { blockCorners, cragBlocks, frontLines } from '../src/cragBlocks.js'
+import { blockCorners, cragBlocks, frontLines, lipDrop } from '../src/cragBlocks.js'
 import { cragField, natural, quarried } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
+import { eastMap } from '../src/eastRidge.js'
 import { outcropFaces, outcropLevel, outcropShape } from '../src/outcropShape.js'
 import { cragFaces } from '../src/rockWork.js'
 import { hillRock } from '../src/lookout.js'
 import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 
-const town = JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url)))
+const town = eastMap(JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url))))
 const raw = readFileSync(new URL('../public/geo/height.bin', import.meta.url))
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 const plan = cragPlan(cragFaces(town.crags, H), H), field = cragField(plan)
@@ -101,7 +102,7 @@ test('a climber on bare rock tires, rests on a ledge, and rain makes it harder',
   const wet = climber({ faces: strips(plain, quarried), floorAt: () => 0, wet: () => 1, chance: still })
   const w = wet.begin(0, 0, .6, 0, -1)
   go(wet, w, 6, 0, 1)
-  assert.ok(w.y < c.y - .3, [w.y, c.y])
+  assert.ok(w.y < c.y - .2, [w.y, c.y])
   assert.ok(wet.strain(w, true, false) > dry)
   // Feet on a ledge take the weight.
   const ledges = climber({ faces: strips(steps.map(([...row], i) => [...row.slice(0, 4), -.12 * i])), floorAt: () => 0, chance: still }), l = ledges.begin(0, 0, .6, 0, -1)
@@ -291,4 +292,189 @@ test('outcrops and boulders hand over the triangles that boots stand on', () => 
     found++
   }
   assert.ok(found > 60, found)
+})
+
+// Cliffs all over the map, natural ones and old workings, as far as people can get to them.
+const numbers = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647
+function visit(c, look = {}, rock = {}) {
+  const d = c.reach + 1.1, news = []
+  const s = { x: c.x + c.nx * d, z: c.z + c.nz * d, yaw: Math.atan2(c.nx, c.nz), pitch: 0, season: 1, weather: 'clear', mode: 'walk', ...look }
+  const p = walker(town, s, false, (x, z) => field.level(x, z, H(x, z)), H, [], undefined, { rock: { ...world(), tell: kind => news.push(kind), ...rock }, chance: numbers(11) })
+  return { s, p, news, y: () => p.surface(s.x, s.z) + s.jump }
+}
+const open = plan.columns.filter((c, i) => i % 97 === 0 && c.rise > 3.5 && Math.hypot(c.x - 1200, c.z) < 2600).filter(c => {
+  const { s, p, y } = visit(c), from = [s.x, s.z]
+  p.step(.3, 0, 1, false)
+  return c.top - y() > 3 && Math.hypot(s.x - from[0], s.z - from[1]) > .4
+})
+const press = ({ p }, seconds, right, back, watch = () => {}) => {
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    p.step(1 / 60, right, back, false)
+    if (watch(t) === false) return t
+  }
+  return seconds
+}
+function climb(v, seconds = 60, watch) {
+  press(v, .5, 0, -1)
+  v.p.jump()
+  return press(v, seconds, 0, -1, watch)
+}
+const inside = ({ s, y }, up) => field.top(s.x, s.z) > y() + up
+
+test('cliffs all over the map can be climbed by pushing forward, never inside the rock', () => {
+  assert.ok(open.length > 25, String(open.length))
+  let deep = 0, topped = 0, high = -Infinity
+  const list = open.slice(0, 26)
+  for (const c of list) {
+    const v = visit(c)
+    let next = 0, held = false
+    const took = press(v, 60, 0, -1, t => {
+      if (!v.p.climbing && !v.s.jump && t > next) {
+        v.p.jump()
+        next = t + .9
+      }
+      held ||= !!v.s.climb
+      deep += !!v.s.climb && inside(v, .6)
+      // Nobody floats up past the edge.
+      if (v.s.climb) high = Math.max(high, v.y() - Math.max(c.top, field.level(v.s.x - c.nx, v.s.z - c.nz, -Infinity)))
+      return v.s.jump || v.p.climbing || v.y() < c.top - .75
+    })
+    if (held && took < 60) topped++
+  }
+  assert.ok(topped >= list.length - 1, `${topped} of ${list.length}`)
+  assert.ok(deep < 6, `${deep} frames inside the rock`)
+  assert.ok(high < 1.2, `${high} over the top`)
+})
+
+test('the climber can rest, move along the face, and climb down to the foot', () => {
+  let tried = 0
+  for (const c of open.filter(c => c.rise > 8 && c.before)) {
+    const v = visit(c), foot = v.y()
+    if (climb(v, 12, () => !(v.s.climb && v.y() > foot + 3)) >= 12) continue
+    tried++
+    // The body comes to rest and stays there.
+    press(v, .5, 0, 0)
+    const y = v.y()
+    press(v, 2, 0, 0)
+    assert.ok(v.s.climb && Math.abs(v.y() - y) < .01, `resting keeps the hold: ${v.y() - y}`)
+    const from = [v.s.x, v.s.z]
+    press(v, 1.2, 1, 0)
+    if (v.s.climb) assert.ok(Math.hypot(v.s.x - from[0], v.s.z - from[1]) > .1 || v.s.climb.stuck > .5, 'along the face')
+    press(v, 14, 0, 1, () => !!v.s.climb || !!v.s.jump)
+    assert.ok(!v.s.climb && v.y() < y - .4, 'down on the ground or a ledge')
+    if (tried === 6) break
+  }
+  assert.equal(tried, 6)
+})
+
+test('letting go falls down the face, outside of the blocks, and the hands can catch hold again', () => {
+  const list = open.filter(c => c.rise > 9 && !c.cut).slice(0, 4)
+  let caught = 0
+  for (const c of list) {
+    const v = visit(c), foot = v.y()
+    if (climb(v, 14, () => !(v.s.climb && v.y() > foot + 5)) >= 14) continue
+    const y = v.y()
+    let deep = 0
+    v.p.step(1 / 60, 0, 0, false, undefined, true)
+    assert.ok(!v.s.climb)
+    const t = press(v, 8, 0, 0, () => {
+      deep += inside(v, .6)
+      return !!v.s.jump
+    })
+    assert.ok(t < 8 && v.y() < y - 1.5, `${v.y() - y} in ${t} s`)
+    assert.ok(deep < 4, `${deep} frames inside the rock`)
+    const again = visit(c)
+    if (climb(again, 14, () => !(again.s.climb && again.y() > foot + 6)) >= 14) continue
+    const high = again.y()
+    again.p.step(1 / 60, 0, 0, false, undefined, true)
+    press(again, .25, 0, 0)
+    again.p.jump()
+    press(again, .6, 0, -1)
+    if (again.s.climb && again.y() < high - .3) caught++
+  }
+  assert.ok(caught >= 2, caught)
+})
+
+test('wet and icy rock is slower, boots slip a little way, and ledges give rest even in rain', () => {
+  const list = open.filter(c => c.rise > 9 && !c.cut).slice(0, 5)
+  const height = (look, wet) => {
+    let sum = 0, slips = 0
+    for (const c of list) {
+      const v = visit(c, look, { wet: () => wet }), foot = v.y()
+      climb(v, 5)
+      sum += v.y() - foot
+      slips += v.news.filter(kind => kind === 'slip').length
+    }
+    return [sum, slips]
+  }
+  const [dry, few] = height({}, 0), [rain, more] = height({}, 1), [ice] = height({ season: 3 }, 0)
+  assert.ok(rain < dry - 1 && ice < dry - .5, `${dry} ${rain} ${ice}`)
+  assert.ok(more > few, `${few} ${more}`)
+  // Whoever rests in time gets up in the rain as well.
+  let topped = 0
+  for (const c of list) {
+    const v = visit(c, {}, { wet: () => 1 })
+    let next = 0, resting = false
+    for (let t = 0; t < 120; t += 1 / 60) {
+      if (v.s.arms < .25) resting = true
+      if (v.s.arms > .8 || !v.s.climb) resting = false
+      v.p.step(1 / 60, 0, resting ? 0 : -1, false)
+      if (!v.p.climbing && !v.s.jump && t > next) {
+        if (v.y() > c.top - .75) break
+        v.p.jump()
+        next = t + .9
+      }
+    }
+    if (v.y() > c.top - .75) topped++
+  }
+  assert.ok(topped >= 4, topped)
+})
+
+test('arms that have given out need a rest before they hold again', () => {
+  const c = open.find(c => c.rise > 9 && !c.cut), v = visit(c)
+  assert.ok(climb(v, 8, () => !(v.s.climb && v.s.jump > 1)) < 8)
+  v.s.arms = 0
+  press(v, .1, 0, -1)
+  assert.ok(!v.s.climb && v.news.includes('fall'))
+  press(v, 3, 0, 0, () => !!v.s.jump)
+  v.p.jump()
+  press(v, .5, 0, -1)
+  assert.ok(!v.s.climb && v.news.includes('spent') || v.s.arms > .5)
+  press(v, 5, 0, 0)
+  assert.equal(v.s.arms, 1)
+  assert.ok(climb(v, 8, () => !v.s.climb) < 8, 'holds again')
+})
+
+test('the view does not tremble on the way up', () => {
+  const c = open.find(c => c.rise > 9 && !c.cut), v = visit(c)
+  let before, turns = 0, way = 0, frames = 0
+  climb(v, 5, () => {
+    const out = (v.s.x - c.x) * c.nx + (v.s.z - c.z) * c.nz, step = before === undefined ? 0 : out - before
+    if (v.s.climb && Math.abs(step) > .002) {
+      turns += way * step < 0
+      way = Math.sign(step)
+    }
+    frames++
+    before = out
+  })
+  assert.ok(turns < 14, `${turns} times in and out in ${frames} frames`)
+})
+
+test('the gap under a lip whose top block ends lower is closed, and hands feel it', () => {
+  let closed = 0
+  for (const c of plan.columns) {
+    if (c.index % 7) continue
+    const drop = lipDrop(plan, field.blocks, c)
+    if (!drop) continue
+    const { rings } = plan.strip(c)
+    if (rings.length < 2) continue
+    const [ax, ay, az] = rings[0][0], [bx, by, bz] = rings[1][0], x = (ax + bx) / 2, y = (ay + by) / 2 - drop / 2, z = (az + bz) / 2
+    let found = false
+    field.faces(x - .05, y - .05, z - .05, x + .05, y + .05, z + .05, (px, py, pz, qx, qy, qz, rx, ry, rz) => {
+      // One of the upright pieces.
+      if (Math.hypot(px - qx, pz - qz) < 1e-9 && Math.abs(py - qy - drop) < 1e-9 || Math.hypot(rx - qx, rz - qz) < 1e-9 && Math.abs(Math.abs(ry - qy) - drop) < 1e-9) found = true
+    })
+    if (found) closed++
+  }
+  assert.ok(closed > 10, closed)
 })
