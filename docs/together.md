@@ -38,6 +38,7 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 | 13 | From the link to doing something together in two minutes | done | On the published page, from the link to a high five in 28 s on a computer and 31 s on a phone, most of it loading |
 | 14 | E does what you are looking at, and the prompt matches | done | By the bench, the campfire, the stone and the car E named what was looked at in all 14 tries within reach. On the published page the same spot offered the whistle, then the seat |
 | 15 | Fish side by side from the shore | done | A friend sees the rod swing, the line, the float, the bend and the fish in the hand, and hears the reel. A computer and a phone each caught a fish while the other watched every step (`tools/test_together.py --fishing`) |
+| 16 | Ride down a hill together | done | A phone jumped on behind a computer's sled and braked it to a stop. Then the computer held on to the phone's slider, rode down in a train and let go (`tools/test_together.py --sledding`). Three in a train, a push from behind and pulling a friend uphill were each played with real browsers, and both agreed on where the sled was to about 0.1 m |
 
 ## Found by playing
 

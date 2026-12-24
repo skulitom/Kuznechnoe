@@ -2,6 +2,7 @@ import { cards, classics } from './classicRange.js'
 import { range } from './marketRange.js'
 import { mushrooms, poisonous } from './mushroomPlan.js'
 import { fish, rodId, rodPrice } from './fishPlan.js'
+import { discId, discPrice, sledId } from './sledPlan.js'
 
 // Everything in the shops that a walker can use. Most of it is eaten or drunk
 // on the spot. What says `cook` is made into something hot at home, that many
@@ -328,15 +329,17 @@ for (const [id, name, ask, way, portions] of [
 // Mushrooms from the forest. A fly agaric is only to look at.
 for (const [id, { name: [name, accusative, english] }] of Object.entries(mushrooms))
   foods.set(id, { id, name: [capital(name), capital(english)], ask: [accusative, english], way: poisonous(id) ? 'look' : 'cook', portions: 1, price: 0 })
-// A rod, what it catches, and the two ways to put a fish on a stick.
+// A rod and a sled, what the rod catches, and the two ways to put a fish on a stick.
 for (const [id, name, ask, way, portions, price] of [
   [rodId, ['Удочка', 'Fishing rod'], ['удочку', 'fishing rod'], 'fish', 1, rodPrice],
+  [discId, ['Ледянка', 'Snow slider'], ['ледянку', 'snow slider'], 'sled', 1, discPrice],
+  [sledId, ['Санки', 'Sled'], ['санки', 'sled'], 'sled', 1, 0],
   ...Object.entries(fish).map(([id, { name: [name, accusative, english] }]) => [id, [capital(name), capital(english)], [accusative, english], 'look', 1, 0]),
   ['fire-fish', ['Рыба на палке', 'Fish on a stick'], ['рыбу на палке', 'fish on a stick'], 'bite', 3, 0],
   ['fire-chunks', ['Куски рыбы на палке', 'Chunks of fish on a stick'], ['куски рыбы на палке', 'chunks of fish on a stick'], 'bite', 3, 0],
 ]) foods.set(id, { id, name, ask, way, portions, price })
 export const keeps = id => id === 'thermos' ? 1 : 0
-export const single = id => id === 'thermos' || id === 'whistle' || id === rodId
+export const single = id => id === 'thermos' || id === 'whistle' || id === rodId || id === sledId || id === discId
 export const isRest = id => !!id && id.startsWith('rest-')
 export const remainder = id => foods.has('rest-' + id) ? 'rest-' + id : null
 // A bottle stays in the hand as it is. A wrapper is crumpled first.
