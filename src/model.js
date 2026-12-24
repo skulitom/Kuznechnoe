@@ -439,7 +439,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const edges = wornEdges(data.buildings)
   for (const { width, line } of pineTracks) walks.add(line, width)
   // Each strip follows the sampled terrain and shares its UV distance across bends.
-  function strip(batch, points, width, dy, color, repeat = 8, offset = 0, step = 4) {
+  function strip(batch, points, width, dy, color, repeat = 8, offset = 0) {
     const laid = width >= 1 && dy >= 0.034 && dy <= 0.09 && offset === 0
     const profile = laid && profiles.get(batch)
     const first = batch.vertices.length / 3
@@ -473,11 +473,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         dx = b.x - a.x,
         dz = b.z - a.z,
         len = hypot(dx, dz)
-      const exact =
-        (Math.min(Math.abs(a.x), Math.abs(b.x)) < 1800 && Math.min(Math.abs(a.z), Math.abs(b.z)) < 1860) ||
-        (a.x > 1770 && a.x < 2140 && a.z > -60 && a.z < 360) ||
-        (a.x > -2680 && a.x < -1780 && a.z > -850 && a.z < -430) // the quarry track, above the hiking trail
-      const count = Math.ceil(len / (exact ? 24 : step))
+      const count = Math.ceil(len / 24)
       const parts = b.arc ? 3 : 1
       for (let j = i ? 1 : 0; j < count + parts; j++) {
         const t = Math.min(1, j / count)
@@ -498,7 +494,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
           right = end(offset + width / 2 + flare)
         const v = (s + t * len) / repeat
         if (j > count && normal.turn * offset >= width / 2) continue
-        if (prev && (exact || j > count)) {
+        if (prev) {
           const edge = [
             [prev[0][0], prev[0][2], prev[3], prev[2]],
             [prev[1][0], prev[1][2], 1, prev[2]],
@@ -507,8 +503,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
           ]
           if (j > count && Math.abs(offset) <= width / 2) edge.splice(normal.turn > 0 ? 2 : 3, 1)
           drape(batch, edge, dy, col, H)
-        } else if (prev)
-          batch.face([prev[0], prev[1], right, left], color, [0, prev[2], 1, prev[2], 1, v, 0, v])
+        }
         prev = [left, right, v, inset / width]
       }
       s += len
@@ -682,7 +677,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     }
     if (replacedLink(line[0])) continue
     if (stairs && line[0][0] === 873.3 && line[0][1] === 1154.7) {
-      strip(gravel, line.slice(0, 2), w, .041, 0x968371, 2.68, 0, 1.4)
+      strip(gravel, line.slice(0, 2), w, .041, 0x968371, 2.68)
       continue // the flight after the turn belongs to the station outbuilding
     }
     if (stairs && line[0][0] === 1284.5 && line[0][1] === -0.8) continue // two flights at No 4
@@ -1822,7 +1817,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     }
     guide.push(b)
   }
-  strip(route, guide, 2.15, 0.37, 0xffb429, 10, 0, 2)
+  strip(route, guide, 2.15, 0.37, 0xffb429)
   function liftRoute(batch) {
     for (let i = 0; i < batch.vertices.length; i += 3) {
       const x = batch.vertices[i],
@@ -1832,7 +1827,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   }
   liftRoute(route)
   const trail = route.finish(scene, null, { ...flat, emissive: 0xd6650b })
-  strip(narrow, guide, 0.34, 0.26, 0xffc662, 10, 0, 1.4)
+  strip(narrow, guide, 0.34, 0.26, 0xffc662)
   liftRoute(narrow)
   const thread = narrow.finish(scene, null, {
     ...flat,
