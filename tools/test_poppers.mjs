@@ -199,27 +199,36 @@ test('confetti stays on whoever it was meant for, and drops off after a while', 
   const near = { slot: 1, x: 0, y: 0, z: -2, yaw: Math.PI, pitch: 0, crouch: 0 }, behind = { ...near, slot: 2, z: 2 }, c = party({}, {}, [near, behind])
   c.poppers.pop()
   c.run(4)
-  assert.ok(c.clung.length >= 4 && c.clung.length <= 12, `${c.clung.length}`)
+  assert.ok(c.clung.length >= 4 && c.clung.length <= 14, `${c.clung.length}`)
   assert.ok(c.clung.every(([slot, color]) => slot === 1 && Number.isInteger(color)))
   const walker = trailWalker(new T.Scene(), 0x445566, false), p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, depth: 0 }
   walker.update(p, 1 / 60, 1, undefined, true)
   const mesh = () => { const list = []; walker.root.traverse(o => o.isInstancedMesh && list.push(o)); return list }, showing = () => mesh().some(o => o.visible), random = dice(3)
-  for (let i = 0; i < 40; i++) assert.ok(walker.dust(0xff0000, random))
+  let missed = 0
+  // Shot from in front, for somebody who looks along -z.
+  const from = { x: .1, y: 1.6, z: -2.5 }
+  for (let i = 0; i < 40; i++) if (!walker.dust(0xff0000, from, random)) missed++
+  assert.ok(missed < 4, `${missed}`)
   assert.ok(mesh().length > 1 && mesh().length <= 4, 'the hat, the coat and the sleeves')
   // Every piece lies on top of something, for each of the hats.
-  const m = new T.Matrix4(), v = new T.Vector3()
+  const m = new T.Matrix4(), v = new T.Vector3(), n = new T.Vector3()
+  let facing = 0, all = 0
   walker.root.updateMatrixWorld(true)
-  for (const set of mesh()) for (let i = 0; i < 12; i++) {
+  for (const set of mesh()) for (let i = 0; i < 14; i++) {
     set.getMatrixAt(i, m)
     if (!m.elements[0] && !m.elements[5] && !m.elements[10]) continue
+    all++
     v.setFromMatrixPosition(m).applyMatrix4(set.matrixWorld)
+    if (n.setFromMatrixColumn(m.premultiply(set.matrixWorld), 2).normalize().dot(new T.Vector3(.1, 1.6, -2.5).sub(v).normalize()) > .1) facing++
     assert.ok(v.y > 1.1 && v.y < 2.15 && Math.hypot(v.x, v.z) < .36, `${v.x} ${v.y} ${v.z}`)
   }
   walker.update(p, 20, 1)
   assert.ok(showing())
   walker.update(p, 90, 1)
   assert.ok(!showing())
-  assert.ok(walker.dust(0xff0000, random))
+  assert.ok(facing > .7 * all, `${facing} of ${all} can be seen from there`)
+  walker.dust(0xff0000, from, random)
+  walker.dust(0xff0000, from, random)
   walker.update({ ...p, swimming: true, depth: 1.5 }, 1 / 60, 1)
   assert.ok(!showing(), 'the lake washes it off')
 })

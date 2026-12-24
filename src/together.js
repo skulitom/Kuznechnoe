@@ -714,7 +714,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     blowSeeds: party.blowSeeds,
     fluff: (slot, hit) => visitors.get(slot)?.avatar.fluff(hit),
     // Confetti on their hat and shoulders.
-    dust: (slot, color) => visitors.get(slot)?.avatar.dust(color),
+    dust: (slot, color, from) => visitors.get(slot)?.avatar.dust(color, from),
     nameOf: playerName,
     // Show a bur on the friend at once. Their own list settles it.
     stickBur(slot, bur, seed) {
