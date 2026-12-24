@@ -317,18 +317,12 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
     }
   }
 
-  // Dug earth between two boards. It follows the slope in two halves.
+  // Dug earth between two boards.
   function bed([x, z, a, long, wide]) {
-    const { local } = at(x, z, a), p = (u, y, v) => { const q = local(u, 0, v); q.y = H(q.x, q.z) + y; return q }
-    for (const [l, r] of [[-long / 2, 0], [0, long / 2]]) {
-      for (const k of [-wide / 2, wide / 2]) {
-        const out = k * 1.06
-        solid.face([p(l, -.08, out), p(r, -.08, out), p(r, .16, out), p(l, .16, out)], 0x8b7a62)
-        solid.face([p(l, .16, out), p(r, .16, out), p(r, .16, k), p(l, .16, k)], 0x8b7a62)
-      }
-      solid.face([p(l, .12, -wide / 2), p(l, .12, wide / 2), p(r, .12, wide / 2), p(r, .12, -wide / 2)], 0x4c3d2f)
-    }
-    for (let u = -long / 2 + .3; u < long / 2; u += .5) { const q = p(u, .1, .5 * (rand() - .5)); plants.meadow.push(q.x, q.y, q.z, .14 + .18 * rand()) }
+    const { local, box } = at(x, z, a)
+    for (const k of [-1, 1]) box(0, .04, k * wide / 2, long, .24, .04, 0x8b7a62)
+    solid.face([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([u, v]) => local(u * long / 2, .12, v * wide / 2)), 0x4c3d2f)
+    for (let u = -long / 2 + .3; u < long / 2; u += .5) { const q = local(u, .1, .5 * (rand() - .5)); plants.meadow.push(q.x, q.y, q.z, .14 + .18 * rand()) }
   }
 
   // Wooden poles with two wires. The first run follows the road, the others start at its nearest pole.
