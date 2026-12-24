@@ -78,7 +78,7 @@ function gardenBuildings({ frame, H, rod, solid, tops, garageBatches }, sites) {
     const wood = site.tone ? new T.Color(plain).multiplyScalar(site.tone) : plain
     const timber = !site.sheet && i % 3 === 0
     const wall = (a, b, w) =>
-      (site.rendered ? garageBatches.stone : site.sheet ? garageBatches.metal : boards).face([a(0.12), b(0.12), b(eave), a(eave)], wood, [0, 0, w / 2.35, 0, w / 2.35, 1, 0, 1])
+      (site.rendered ? garageBatches.stone : site.sheet ? garageBatches.metal : boards).face([a(0.16), b(0.16), b(eave), a(eave)], wood, [0, 0, w / 2.35, 0, w / 2.35, 1, 0, 1])
     for (const k of [-1, 1]) {
       wall(
         (h) => p(-r, h, k * d),
