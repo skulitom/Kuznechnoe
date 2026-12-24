@@ -1,4 +1,4 @@
-import { footings, mast, mastHeight, radioHut, hutPath } from './mastPlan.js'
+import { footings, mast, mastHeight, radioHut, hutPath, galleries, hatch } from './mastPlan.js'
 
 // A square lattice with a tapered lower shaft, straight head and two
 // railed galleries. Heights refer to the same plane at all four piers.
@@ -72,8 +72,13 @@ export function radioMast({ frame, rod, H, strip, gravel, tops, cable }) {
   for (let i = 0; i < 185; i++) b(0, 2.57 + i * 0.331, 0, 0.489, 0.027, 0.034, steel)
   for (let i = 0; i < 3; i++)
     brace([0.39 + i * 0.086, lower, -0.21], [0.39 + i * 0.086, 63.7, -0.21], 0.037, 0x393837)
-  for (const h of [60.2, 63.6]) {
-    b(0, h, 0, 2.74, 0.158, 2.74, shade)
+  for (const { h, top } of galleries) {
+    // Four plates round the hatch.
+    const { left, right, back, front } = hatch, edge = 1.37
+    for (const [a, c, d, e] of [[-edge, left, -edge, edge], [right, edge, -edge, edge], [left, right, -edge, back], [left, right, front, edge]]) {
+      b((a + c) / 2, h, (d + e) / 2, c - a, 0.158, e - d, shade)
+      tops.roof.face([p(a, top, d), p(c, top, d), p(c, top, e), p(a, top, e)])
+    }
     for (const k of signs) {
       for (const t of [0.58, 1.08]) {
         b(0, h + t, k * 1.34, 2.72, 0.041, 0.039, oxide)

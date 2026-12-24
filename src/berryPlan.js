@@ -7,11 +7,13 @@ import { rooted } from './mushroomPlan.js'
 const { floor, ceil, hypot } = Math
 
 // Squares of half a metre where something small grows that a fern would hide.
-export function smallPlaces() {
+// `found` hears of each new place.
+export function smallPlaces(found = () => {}) {
   const squares = new Set(), key = (i, j) => i * 16384 + j
   return {
     add(x, z, r) {
       for (let i = floor(2 * (x - r)); i <= floor(2 * (x + r)); i++) for (let j = floor(2 * (z - r)); j <= floor(2 * (z + r)); j++) squares.add(key(i, j))
+      found(x, z)
     },
     has: (x, z) => squares.has(key(floor(2 * x), floor(2 * z))),
   }

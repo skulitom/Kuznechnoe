@@ -1,4 +1,4 @@
-import { UsersRound, Check, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, ChevronsDown, EyeOff } from 'lucide'
+import { UsersRound, Check, CircleX, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, EyeOff } from 'lucide'
 import { tr } from './language.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
@@ -12,8 +12,16 @@ import { readPlanted, writePlanted } from './fireworks.js'
 import { readDoors, sharedDoors } from './sharedDoors.js'
 import { keepGroup, keepTown, lastGroup, lastTown } from './resume.js'
 import { newestPage, page } from './pageVersion.js'
+import { waitingNote } from './waitingNote.js'
 import { evenPace, stay } from './evenPace.js'
+import { carrying } from './carrying.js'
+import { tune, tuning } from './tuning.js'
+import { longest } from './names.js'
+import { friendTag } from './tags.js'
+import { heightMark } from './words.js'
 import './together.css'
+// Its rules refine those of the arrows, so they come after them.
+import { talking } from './talk.js'
 
 const el = (id) => document.getElementById(id)
 // Hanging, climbing and cooking come as lists and objects, new ones with every pose.
@@ -24,11 +32,13 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sledding = () => {}, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea, home = () => ({}), doing = () => null }) {
+export function together({ world, s, player, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, tea, home = () => ({}), doing = () => null, onWords, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
   let away = false, reunion = 0
+  // Why everybody waits, who leads after a host who left, and whether a host never came back.
+  let gone, successor = '', expired = false
   const others = []
   let yaw, pitch, back = false
   const actionChanged = poseActions()
@@ -50,23 +60,52 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   // Time left for a friend's door to swing into this player, until the next
   // word about the cats, and until which moment they may be moved in sight.
   let swinging = 0, catNews = 0, catSteps = 0, settling = 0
-  const playerName = slot => tr('Игрок ', 'Player ') + (slot + 1)
+  // What friends call themselves, by player.
+  const names = new Map()
+  const playerName = slot => names.get(slot) || tr('Игрок ', 'Player ') + (slot + 1)
   const number = slot => `<i class="playerNumber" style="--jacket:${markerColor(slot)}">${slot + 1}</i>`
   const hud = document.createElement('div')
   hud.id = 'walkFriend'
   hud.className = 'glass'
   hud.hidden = true
   hud.innerHTML = `<div id="bearings"></div><div class="jumpCue" hidden></div>
-    <button id="wave" aria-keyshortcuts="V">${icon(Hand, 19)}<span></span><kbd aria-hidden="true">V</kbd></button>
-    <button id="duoCrouch">${icon(ChevronsDown, 21)}</button>`
+    <button id="wave" aria-keyshortcuts="V">${icon(Hand, 19)}<span></span><kbd aria-hidden="true">V</kbd></button>`
   const bearings = hud.querySelector('#bearings')
   const jumpCue = hud.querySelector('.jumpCue')
   const button = hud.querySelector('#wave')
-  const crouch = hud.querySelector('#duoCrouch')
   const caption = button.querySelector('span')
   button.onclick = wave
   el('app').append(hud)
+  const note = waitingNote(el('app'), icon)
+  function tellWait() {
+    const lead = party.lead, back = tr('Ждём, пока вернётся ', 'Waiting for ') + playerName(lead) + tr('', ' to come back')
+    const lost = tr('Связь прервалась. Подключаемся снова…', 'Connection lost. Reconnecting…')
+    if (mode === 'connected' && !party.leads && ways.get(lead)?.way === 'searching') note(others.some(p => p.slot === lead && p.busy === 'away') ? back : lost)
+    else if (mode !== 'returning') note()
+    else if (gone === 'wait') note(back)
+    else if (gone === 'lost') note(lost)
+    else if (gone === 'heir') note(host ? lost : tr('Ждём, пока подойдёт ', 'Waiting for ') + playerName(lead), 3000)
+    else note(tr('Возвращаемся на прогулку…', 'Getting back to the walk…'), 700)
+  }
+  // While the host is away, friends stay where they were with their eyes closed. Nobody is left
+  // hanging in the air.
+  function standStill(p) {
+    p.busy = 'away'
+    if (p.jumping || p.onShoulders) Object.assign(p, { y: player.surface(p.x, p.z), jumping: false, onShoulders: false })
+    const entry = visitors.get(p.slot)
+    entry.badge.classList.add('away')
+    entry.pace.clear()
+    // Whatever they are doing when they come back is news.
+    entry.told = null
+    entry.moving = 0.64
+    invalidate()
+  }
+  const talk = talking({ s, modal, hud, icon, tell, sight: world?.sight, others, nameOf: playerName, number, tagOf: slot => visitors.get(slot).tag,
+    me: () => party.slot, send: text => party.say(text), sound: onWords, letGo, lockMouse, invalidate, connected: () => mode === 'connected' })
 
+  const carry = carrying()
+  // For how long I have been standing upright with somebody on my shoulders.
+  let laden = 0
   // Whether anybody stands on the shoulders of someone at this spot.
   const carries = p => [s, ...others].some(q => q !== p && q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 1)
   function busy() {
@@ -82,19 +121,29 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   function refreshGroup() {
     bearings.replaceChildren(...others.map(p => visitors.get(p.slot).badge))
     hud.hidden = !others.length
-    if (showing() && mode === 'connected') open()
+    if (mode === 'connected') redraw()
+    invalidate()
+  }
+  function rename(slot, name) {
+    if (name) names.set(slot, name)
+    else names.delete(slot)
+    const entry = visitors.get(slot)
+    if (!entry) return
+    entry.badge.title = playerName(slot)
+    entry.tag.rename(name)
     invalidate()
   }
   function visitor(slot) {
     if (!visitors.has(slot)) {
       const avatar = trailWalker(reduced)
       avatar.root.userData.slot = slot
+      const tag = friendTag(slot, avatar, reduced)
       world.addVisitor(avatar.root)
       const badge = document.createElement('div')
       badge.title = playerName(slot)
       badge.style.setProperty('--jacket', markerColor(slot))
       badge.innerHTML = number(slot) + icon(Navigation2, 15) + '<b></b>'
-      visitors.set(slot, { avatar, badge, pointer: badge.querySelector('svg'), metres: badge.querySelector('b'), incoming: 0, every: 40, pace: evenPace() })
+      visitors.set(slot, { avatar, tag, badge, pointer: badge.querySelector('svg'), metres: badge.querySelector('b'), incoming: 0, every: 40, pace: evenPace() })
     }
     return visitors.get(slot)
   }
@@ -110,25 +159,28 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     return Math.hypot(p.x - camera.x, p.z - camera.z) < 24 ? close : far
   }
   function showFriends(y) {
-    const wet = s.immersion > .03
+    const wet = s.immersion > .03, below = s.onShoulders && others.find(p => !p.onShoulders && Math.hypot(p.x - s.x, p.z - s.z) < 1)
     let cue = s.flip ? tr('Сальто назад!', 'Backflip!')
       : !s.onShoulders ? '' : s.waterLevel != null ? tr('Прыгай, когда друг выныривает', 'Jump as they come up')
-        : tr('Прыгай, когда друг встаёт', 'Jump as they stand')
+        : below?.crouch < .1 ? '' : tr('Прыгай, когда друг встаёт', 'Jump as they stand')
     for (const p of others) {
-      const { badge, pointer, metres, incoming } = visitors.get(p.slot)
+      const entry = visitors.get(p.slot), { badge, pointer, metres, incoming } = entry
       const dx = p.x - s.x, dz = p.z - s.z
       const angle = Math.atan2(dx, -dz) + s.yaw
       const turn = 'rotate(' + Math.round(angle * 180 / Math.PI) + 'deg)'
       if (pointer.style.transform !== turn) pointer.style.transform = turn
       const distance = Math.hypot(dx, dz, p.y - y)
       const label = p.hid ? tr('прячется', 'hiding') : s.hid ? '' : Math.round(distance) + tr(' м', ' m')
-      if (metres.textContent !== label) {
-        metres.textContent = label
-        badge.setAttribute('aria-label', playerName(p.slot) + (label && ' · ' + label))
-      }
+      if (metres.textContent !== label) metres.textContent = label
+      // Climbers need to know most of all who is above whom.
+      entry.high = p.hid || s.hid ? 0 : heightMark(p.y - y, entry.high)
+      if (metres.dataset.high !== String(entry.high)) metres.dataset.high = entry.high
+      const spoken = [playerName(p.slot), label, entry.high && (entry.high > 0 ? tr('выше', 'higher up') : tr('ниже', 'lower down'))].filter(Boolean).join(' · ')
+      if (entry.spoken !== spoken) badge.setAttribute('aria-label', entry.spoken = spoken)
       badge.classList.toggle('hid', !!(p.hid || s.hid))
       badge.classList.toggle('calling', visitors.get(p.slot).calling > 0)
       badge.classList.toggle('waving', incoming > 0 || !!points.arm(p.slot))
+      if (!cue && p.onMe && laden && laden < 5) cue = tr('Можно идти, друг держится', 'You can walk, they hold on')
       if (!cue && p.onShoulders && s.crouch >= 0.55 && distance < 2)
         cue = wet ? tr('Вынырни для толчка', 'Come up to boost') : tr('Встань для толчка', 'Stand to boost')
       if (!cue && p.crouch >= 0.55 && s.crouch < 0.55 && !p.onShoulders && !p.jumping && !p.climbing && !s.jump && distance < 3.5 && !carries(p))
@@ -144,13 +196,14 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     const disabled = !!(waving || busy())
     if (button.disabled !== disabled) button.disabled = disabled
     hud.classList.toggle('reply', reply > 0)
-    crouch.classList.toggle('held', s.crouch > 0.55)
   }
 
   const standalone = location.protocol === 'file:'
   const privateCopy = !!window.localViews?.length
   const localAddress = /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)$/.test(location.hostname)
-  const showing = () => modal.open && modal.classList.contains('together')
+  // While somebody types their name into the dialog it is neither closed nor drawn anew.
+  const naming = () => !!document.activeElement && document.activeElement === el('ownName')
+  const showing = () => modal.open && modal.classList.contains('together') && !naming()
   const label = () => tr('Гулять вместе', 'Walk together')
 
   const errors = () => ({
@@ -171,8 +224,9 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       'Found your friend, but your networks can’t connect directly or through a server. Try mobile data.',
     ),
     lost: tr('Связь потеряна. Попробуйте подключиться снова.', 'Connection lost. Try joining again.'),
-    ended: tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
+    ended: expired ? tr('Ведущий не вернулся. Прогулка закончилась.', 'The host didn’t come back. The walk is over.') : tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
   })
+  const leftAlone = () => tr('Друг вышел. Приглашение ещё действует.', 'Your friend left. The invite is still active.')
   // A guest starts out beside the friend who invited them. After that, finding
   // each other again is part of the walk.
   function meet(p) {
@@ -186,7 +240,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     return true
   }
   function remember() {
-    s.busy = party.active ? doing() : null
+    // Whoever is writing something looks at their phone.
+    s.busy = party.active ? talk.typing && !document.hidden ? 'phone' : doing() : null
     if (party.active && s.mode === 'walk') last = position(s, player)
     else if (last?.sparkTime != null) {
       delete last.stroke
@@ -202,26 +257,49 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     // PeerJS probes WebRTC on import. Keep that work out of solo walks.
     loadPeer: async () => {
       const [{ Peer }, { walkPeer }] = await networking()
-      return (id, pass) => walkPeer(Peer, id, pass, { page })
+      return (id, pass, lead) => walkPeer(Peer, id, pass, { page, ...lead })
     },
     onWays(now) {
       const before = ways
       ways = now
       for (const [slot, { way, old, page: theirs }] of now) {
         visitors.get(slot)?.badge.classList.toggle('away', way === 'searching')
-        if (old && !before.get(slot)?.old && (party.slot === 0 || !slot)) tell(playerName(slot) + tr(': старая версия игры. Попросите обновить страницу.', ' has an older version open. Ask them to reload the page.'), 7000)
+        if (old && !before.get(slot)?.old && (host || slot === party.lead)) tell(playerName(slot) + tr(': старая версия игры. Попросите обновить страницу.', ' has an older version open. Ask them to reload the page.'), 7000)
         // Different pages: see which of the two is the one now published.
         if (theirs && page && theirs !== page && newest === undefined) {
           newest = ''
           newestPage().then(name => {
             newest = name
             if (name && name !== page) tell(tr('Вышла новая версия игры. Обновите страницу, прогулка продолжится.', 'A newer version is out. Reload the page and the walk carries on.'), 7000)
-            if (showing() && mode === 'connected') open()
+            if (mode === 'connected') redraw()
           })
         }
       }
-      if (showing() && mode === 'connected') open()
+      if (mode === 'connected') redraw()
+      tellWait()
       invalidate()
+    },
+    // The host leaves, and somebody else leads and looks after the town from now on. `late` if
+    // that happened while I was away. Then it may have been my own lead.
+    onHeir(next, left, mine, late) {
+      if (mine) for (const kept of [fires(), angels(), ropes(), summits()]) kept.adopt()
+      successor = (left === party.slot ? '' : playerName(left) + tr(' уходит. ', ' left. ')) + (mine ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
+      if (late) tell(successor, 6000)
+    },
+    // Frames are what friends walk in. A pose is as old as the last one.
+    clock: () => document.timeline?.currentTime ?? performance.now(),
+    named: () => tuning.name,
+    onNamed(name, slot) {
+      if (name === (names.get(slot) ?? '')) return
+      rename(slot, name)
+      // The greeting came a moment before the name.
+      if (name && performance.now() - visitors.get(slot)?.metAt < 2500) tell(name + (others.length > 1 ? tr(' на связи', ' joined') : tr(' рядом', ' is with you')), 2300)
+      if (mode === 'connected') redraw()
+    },
+    onSay(text, slot) {
+      talk.receive(text, slot)
+      // Their arrow stirs, as it does for a whistle.
+      if (visitors.has(slot)) visitors.get(slot).calling = 1.2
     },
     onOld: () => tell(tr('Друг не может войти: у него старая версия игры. Попросите обновить страницу.', 'A friend can’t join because they have an older version open. Ask them to reload the page.'), 8000),
     sample: remember,
@@ -257,13 +335,13 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       if (what === 'found') {
         if (to === party.slot && s.hid) {
           s.hid = false
-          tell(playerName(slot) + tr(' нашёл вас', ' found you'), 2300)
+          tell(tr('Попались! ' + playerName(slot) + ' вас видит.', playerName(slot) + ' found you'), 2300)
           refreshGroup()
         }
         return invalidate()
       }
       if (what === 'whistle') entry.calling = 2.4
-      else for (const each of [slot, to]) if (each !== party.slot && visitors.has(each)) visitors.get(each).strike = strikeTime
+      else if (what !== 'hand' && what !== 'held') for (const each of [slot, to]) if (each !== party.slot && visitors.has(each)) visitors.get(each).strike = strikeTime
       if (what === 'bur' && to === party.slot && s.worn?.length) {
         // The one that is hardest to reach yourself.
         const i = Math.max(0, s.worn.findIndex(b => !b.part && b.z > 0))
@@ -292,6 +370,16 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       return pose ? angels().requested(text, pose) : angels().receive(text)
     },
     angelNews: () => angels().news(),
+    onRope(text, pose) {
+      invalidate()
+      return pose ? ropes().requested(text, pose) : ropes().receive(text)
+    },
+    ropeNews: () => ropes().news(),
+    onSummit(text, pose) {
+      invalidate()
+      return pose ? summits().requested(text, pose) : summits().receive(text)
+    },
+    summitNews: () => summits().news(),
     onTea(text, pose, slot) {
       invalidate()
       return pose ? tea().requested(text, pose, slot) : tea().match(text)
@@ -367,7 +455,10 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         else {
           others.push(current)
           others.sort((a, b) => a.slot - b.slot)
+          // Whoever had this number before took their name along.
+          rename(slot, '')
           refreshGroup()
+          entry.metAt = !away && now > reunion ? now : -Infinity
           if (others.length > 1 && !first && performance.now() > reunion) tell(playerName(slot) + tr(' на связи', ' joined'), 2300)
         }
         if (plain(p)) invalidate()
@@ -387,7 +478,13 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       entry.incoming = 0
       entry.pace.clear()
       refreshGroup()
-      if (others.length) tell(playerName(slot) + tr(' вышел', ' left'), 2300)
+      if (others.length) tell(playerName(slot) + tr(' уходит', ' left'), 2300)
+      // The last one who was expected back.
+      else if (mode === 'waiting') {
+        away = s.hid = false
+        tell(leftAlone())
+      }
+      rename(slot, '')
     },
     onPoint(at, slot) {
       if (!others.some(o => o.slot === slot)) return
@@ -405,14 +502,17 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       tell(playerName(slot) + tr(' машет рукой!', ' waved!'), 2300)
       invalidate()
     },
-    changed(next, code) {
+    changed(next, code, why) {
       const was = mode
       mode = next
       pass = code
       // Whoever comes after the last friend has left for good does not know of any hiding.
       clearTimeout(alone)
       if (mode === 'waiting') alone = setTimeout(() => { s.hid = false }, 90000)
-      if (mode !== 'connected') {
+      gone = why
+      if (party.active) ({ host } = party.session)
+      if (next === 'returning' || next === 'waiting' && was === 'returning') others.forEach(standStill)
+      else if (mode !== 'connected') {
         waving = reply = 0
         s.wave = null
         hud.hidden = true
@@ -433,8 +533,10 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       }
       if (!party.active) last = null
       if (mode !== 'connected') ways = new Map()
+      expired = next === 'ended' && was === 'returning'
       const message = errors()[next]
       updateButton()
+      tellWait()
       if (next === 'connected') {
         s.hid ||= back
         back = false
@@ -442,21 +544,28 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         catNews = 0
         if (showing()) modal.close()
         if (away) {
+          // What they have planted and what clings to them is told anew.
+          standing.clear()
+          for (const slot of [...clothes.keys()]) {
+            clothes.delete(slot)
+            dress(slot)
+          }
           reunion = performance.now() + 3000
-          tell(tr('Снова вместе', 'Together again'), 2300)
+          if (gone !== 'heir') tell(tr('Снова вместе', 'Together again'), 2300)
         } else tell(tr('Друг рядом', 'Walking together'), 2300)
         away = false
       } else if (next === 'returning') {
         away = true
+        if (gone === 'heir') tell(successor, 6000)
         if (showing()) open()
-        else if (was === 'connected') tell(tr('Связь прервалась. Подключаемся снова…', 'Connection lost. Reconnecting…'), 5000)
       } else if (next !== 'idle') {
-        if (next !== 'waiting') away = false
-        if (was === 'connected' && next === 'waiting')
-          tell(tr('Друг вышел. Приглашение ещё действует.', 'Your friend left. The invite is still active.'))
+        if (next !== 'waiting' || gone === 'heir' && !others.length) away = s.hid = false
+        if (was === 'connected' && next === 'waiting') tell(leftAlone())
         if (showing()) open()
         else if (message) tell(message, 5000)
       }
+      // A phone may drop this tab without a word, and then it has to know who leads.
+      if (document.hidden && party.active) keepSession()
     },
   })
   function updateButton() {
@@ -479,8 +588,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     shared.id = 'sharedConditions'
     shared.innerHTML = icon(UsersRound, 16) + tr('Общие настройки группы', 'Shared with everyone')
     el('menu').prepend(shared)
-    crouch.title = crouch.ariaLabel = tr('Зажмите, чтобы присесть или нырнуть', 'Hold to crouch or dive')
     bearings.title = tr('Направление и расстояние до друзей', 'Direction and distance to friends')
+    talk.mount()
     updateButton()
   }
   function connection(slot) {
@@ -494,8 +603,69 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     if (!code && !startHost()) return
     host = !code
     guestCode = code || ''
+    // Nobody from an earlier walk is here.
+    names.clear()
+    // A phone can leave the cursor in the field while another button is tapped.
+    el('ownName')?.blur()
     party.start(code)
     remember()
+  }
+  // Their own name, which friends see. It is kept a moment after the last letter.
+  const nameField = () => `<input id="ownName" maxlength="${longest}" placeholder="${tr('Ваше имя', 'Your name')}" aria-label="${tr('Ваше имя', 'Your name')}" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false">`
+  const drawn = () => JSON.stringify([mode, others.map(p => p.slot), party.lead, party.heir, [...ways], [...names], newest, s.hid])
+  function listenToName(field) {
+    let timer, before
+    const save = () => {
+      clearTimeout(timer)
+      if (field.value !== tuning.name) tune('name', field.value)
+    }
+    field.value = tuning.name
+    field.oninput = () => {
+      clearTimeout(timer)
+      timer = setTimeout(save, 900)
+    }
+    field.onkeydown = e => {
+      if (e.key !== 'Enter' || e.isComposing) return
+      e.preventDefault()
+      field.blur()
+    }
+    field.onfocus = () => { before = drawn() }
+    field.onblur = () => {
+      save()
+      field.value = tuning.name
+      // Catch up with what happened in the meantime, but not under a finger that is just pressing a button.
+      setTimeout(() => showing() && before !== drawn() && open(), 400)
+    }
+  }
+  function roster() {
+    return [party.slot, ...others.map(p => p.slot)].sort().map(slot => {
+      const me = slot === party.slot
+      const role = [me && tr('Вы', 'You'), slot === party.lead && tr('Ведущий', 'Host'), !me && connection(slot)].filter(Boolean).join(' · ').replace(/^./, letter => letter.toUpperCase())
+      const person = others.find(p => p.slot === slot)
+      const near = person?.hid || s.hid && (me || person) ? me || person.hid ? tr('прячется', 'hiding') : '' : person && last ? Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m') : ''
+      return `<div class="companion${me ? ' own' : ''}">${number(slot)}<div>${me ? nameField() : playerName(slot)}<small>${role}</small></div><b>${near}</b></div>`
+    }).join('')
+  }
+  const gathered = () => {
+    const count = others.length + 1
+    return `${mode === 'waiting' ? tr('Ждём друзей', 'Waiting for friends')
+      : count === partySize ? tr('Все в сборе', 'Group full') : tr('На прогулке', 'On this walk')}<b>${count} / ${partySize}</b>`
+  }
+  // Friends come and go. A name that is being typed stays where it is, and only the rows around it change.
+  let onPage
+  function redraw() {
+    if (onPage === drawn()) return
+    if (showing()) return open()
+    const own = naming() && el('ownName').closest('.companion')
+    if (!own) return
+    const list = document.createElement('div')
+    list.innerHTML = roster()
+    const rows = [...list.children], at = rows.findIndex(row => row.classList.contains('own'))
+    for (const row of [...own.parentNode.children]) if (row !== own) row.remove()
+    own.before(...rows.slice(0, at))
+    own.after(...rows.slice(at + 1))
+    modal.querySelector('.partyCount').innerHTML = gathered()
+    onPage = drawn()
   }
   function open() {
     const title = '<h2>' + icon(UsersRound, 24) + label() + '</h2>'
@@ -509,12 +679,11 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       'Друзья находят друг друга через PeerJS, HiveMQ и EMQX и играют напрямую, поэтому могут видеть IP-адреса друг друга. Если сети не дают соединиться напрямую, игра идёт через HiveMQ или EMQX в зашифрованном виде. Приглашайте только тех, кому доверяете.',
       'Friends find each other through PeerJS, HiveMQ and EMQX and play over a direct link, so they may see each other’s IP addresses. If your networks allow no direct link, play goes through HiveMQ or EMQX, encrypted. Invite only people you trust.',
     )
-    const end = action(
-      'leaveWalk',
-      LogOut,
-      host ? tr('Завершить', 'End walk') : tr('Выйти', 'Leave'),
-      'quiet',
-    )
+    // Whoever leads can also leave the walk to a friend.
+    const heir = party.heir
+    const end = heir !== undefined
+      ? action('leaveWalk', LogOut, tr('Уйти', 'Leave'), 'quiet') + action('endWalk', CircleX, tr('Закончить для всех', 'End for everyone'), 'quiet')
+      : action('leaveWalk', LogOut, host ? tr('Завершить', 'End walk') : tr('Выйти', 'Leave'), 'quiet')
     if (privateCopy) {
       const url = new URL('Kuznechnoe-Friends.html', location.href)
       if (s.mode === 'walk')
@@ -545,15 +714,6 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     }
     let content = ''
     if (mode === 'connected' || mode === 'waiting') {
-      const count = others.length + 1
-      const roster = [party.slot, ...others.map(p => p.slot)].sort().map(slot => {
-        const me = slot === party.slot
-        const who = me ? tr('Вы', 'You') : playerName(slot)
-        const role = [slot === 0 && tr('Ведущий', 'Host'), !me && connection(slot)].filter(Boolean).join(' · ').replace(/^./, letter => letter.toUpperCase())
-        const person = others.find(p => p.slot === slot)
-        const near = person?.hid || s.hid && (me || person) ? me || person.hid ? tr('прячется', 'hiding') : '' : person && last ? Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m') : ''
-        return `<div class="companion">${number(slot)}<div>${who}<small>${role}</small></div><b>${near}</b></div>`
-      }).join('')
       const copy = standalone ? tr('Скопировать код', 'Copy code') : tr('Скопировать ссылку', 'Copy invite link')
       const hint = standalone
         ? tr('Передайте друзьям файл Kuznechnoe-Friends.html и этот код. Откройте «Вместе» и вставьте код.',
@@ -563,14 +723,14 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
               'This link opens here only. On another device, paste it into Together in the Friends edition.')
           : tr('Отправьте одну ссылку трём друзьям. Не закрывайте эту вкладку.',
               'Send the same link to up to three friends. Keep this tab open.')
-      const invite = host && count < partySize
-      content = `<div class="partyCount">${mode === 'waiting' ? tr('Ждём друзей', 'Waiting for friends')
-        : count === partySize ? tr('Все в сборе', 'Group full') : tr('На прогулке', 'On this walk')}<b>${count} / ${partySize}</b></div>
-        <div class="partyRoster">${roster}</div>
+      const invite = host && others.length + 1 < partySize
+      content = `<div class="partyCount">${gathered()}</div>
+        <div class="partyRoster">${roster()}</div>
         ${newest && newest !== page ? '<p class="newerPage">' + tr('Вышла новая версия игры. Обновите страницу, прогулка продолжится.', 'A newer version is out. Reload the page and the walk carries on.') + '</p>' : ''}
         ${mode === 'connected' ? `<button id="hide" class="hideAway" role="switch" aria-checked="${!!s.hid}">${icon(EyeOff)}<span>${tr('Я прячусь', 'I’m hiding')}</span><i class="switch"></i></button>` : ''}
         ${invite ? '<p>' + hint + '</p><input id="inviteLink" aria-label="' + copy + '" readonly>' : ''}
         <div class="pairActions">${invite ? action('copyInvite', Copy, copy) : ''}${end}</div>
+        ${heir === undefined ? '' : '<small id="heir"></small>'}
         <small>${mode === 'waiting'
           ? tr('Можно гулять, пока ждёте друзей. Приглашение действует до конца прогулки.',
             'Keep exploring while you wait. The invite works until you end the walk.')
@@ -590,6 +750,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         '<p>' +
         info +
         '</p>' +
+        '<label class="ownName">' + tr('Ваше имя для друзей', 'Your name for friends') + nameField() + '</label>' +
         (guestCode
           ? ''
           : action(
@@ -619,11 +780,13 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         '</small>'
     }
     dialog(title + content, 'together')
+    onPage = drawn()
     if (el('hide')) el('hide').onclick = () => {
       s.hid = !s.hid
       el('hide').setAttribute('aria-checked', String(s.hid))
       refreshGroup()
     }
+    if (el('ownName')) listenToName(el('ownName'))
     if (el('hostWalk')) el('hostWalk').onclick = () => begin()
     if (el('invitation')) {
       const field = el('invitation')
@@ -656,13 +819,24 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         }
       }
     }
+    if (el('heir')) el('heir').textContent = tr('Если уйдёте, дальше поведёт ', 'If you leave, ') + playerName(heir) + tr('.', ' leads on.')
     if (el('leaveWalk'))
       el('leaveWalk').onclick = () => {
-        party.leave()
-        guestCode = ''
+        // Somebody may have looked away since this was drawn.
+        const first = party.heir, next = heir !== undefined && first !== undefined && playerName(first)
+        // They can come back by the same invite.
+        guestCode = next ? pass : ''
+        if (next) party.handOver()
+        else party.leave()
         modal.close()
-        tell(tr('Вы гуляете самостоятельно', 'Walking solo'))
+        tell(next ? tr('Вы гуляете самостоятельно. Друзей ведёт ', 'Walking solo. Your friends follow ') + next : tr('Вы гуляете самостоятельно', 'Walking solo'))
       }
+    if (el('endWalk')) el('endWalk').onclick = () => {
+      guestCode = ''
+      party.leave()
+      modal.close()
+      tell(tr('Вы гуляете самостоятельно', 'Walking solo'))
+    }
   }
   function acceptLink() {
     if (!world || !location.hash.startsWith('#together=')) return false
@@ -690,15 +864,17 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   }
   // Alone too: a refresh leaves the town as it was.
   function keepWorld() {
-    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), tea: tea().row(), home: Object.fromEntries(Object.entries(home()).map(([name, thing]) => [name, thing.row()])), planted: writePlanted(s.planted ?? []) })
+    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), ropes: ropes().keep(), summits: summits().news(), tea: tea().row(), home: Object.fromEntries(Object.entries(home()).map(([name, thing]) => [name, thing.row()])), planted: writePlanted(s.planted ?? []) })
   }
   function returnWorld() {
-    const { items, doors: row, fires: lit, heavy: moved, angels: made, tea: poured, home: played, planted } = lastTown()
+    const { items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted } = lastTown()
     party.layOut(items)
     if (readDoors(row)) doors.match(row, true)
     fires().rekindle(lit)
     if (typeof moved === 'string') heavy().match(moved)
     angels().restore(made)
+    ropes().restore(hung)
+    summits().restore(written)
     tea().match(poured)
     for (const [name, thing] of Object.entries(home())) if (typeof played?.[name] === 'string') thing.match(played[name])
     if (typeof planted === 'string') s.planted = readPlanted(planted) ?? []
@@ -744,6 +920,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     // Confetti on their hat and shoulders.
     dust: (slot, color, from) => visitors.get(slot)?.avatar.dust(color, from),
     nameOf: playerName,
+    talk,
     // Show a bur on the friend at once. Their own list settles it.
     stickBur(slot, bur, seed) {
       const hope = { slot, bur }
@@ -764,6 +941,10 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     askFire: party.askFire,
     tellAngel: party.tellAngel,
     askAngel: party.askAngel,
+    tellRope: party.tellRope,
+    askRope: party.askRope,
+    tellSummit: party.tellSummit,
+    askSummit: party.askSummit,
     tellTea: party.tellTea,
     askTea: party.askTea,
     tellHome: party.tellHome,
@@ -784,8 +965,10 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       resume(world && lastGroup())
     },
     get others() { return others },
+    // Whoever stands there until the host is back feels nothing, and what they are given is lost.
+    get awake() { return away ? [] : others },
     // Somebody else decides what the cats do.
-    get led() { return others.length > 0 && !party.leads },
+    get led() { return mode === 'connected' && others.length > 0 && !party.leads },
     // Nobody is on the map of someone who hides, and they are on nobody's.
     get shown() { return s.hid ? [] : others.filter(p => !p.hid) },
     get waving() { return others.some(p => visitors.get(p.slot).incoming > 0) },
@@ -805,7 +988,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         invalidate()
       }
       const turned = doors.changes()
-      if (!others.length) return
+      // The last words of a friend who has gone can still be read.
+      if (!others.length) return talk.step(dt)
       for (const [i, way] of turned) party.turnDoor(i, way)
       if (swinging > 0) {
         swinging -= dt
@@ -845,6 +1029,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         entry.moving = Math.max(entry.moving, .5)
         if (s.mode === 'map') invalidate()
       }
+      carry(others, camera && { ...camera, slot: party.slot, crouch: s.crouch, depth: s.immersion, onShoulders: s.onShoulders, jumping: s.jump > .03, climbing: player.climbing, seatYaw: s.seat?.yaw }, dt, p => visitors.get(p.slot).even)
+      laden = camera && !s.crouch && others.some(p => p.onMe) ? laden + dt : 0
       for (const p of others) {
         const entry = visitors.get(p.slot), { even } = entry
         // Nor can they be seen from above.
@@ -867,12 +1053,15 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
           entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
           if (entry.strike || entry.five % 1) invalidate()
           // The figure compares them with the frame before.
-          entry.avatar.update(even ? { ...p } : sledding()?.shown(p) ?? p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? home().sofa?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
+          const there = world.swaying?.(p) ?? p
+          entry.avatar.update(even ? { ...there } : sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? home().sofa?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
           if (plain(p) && (entry.moving > 0 || p.sparkTime || p.lit || p.eating || p.blowing || p.pet != null)) invalidate()
           entry.moving -= dt
         }
+        if (entry.tag.step(dt, { gone: !camera || p.hid || s.hid || document.body.classList.contains('clean'), night: s.timeOfDay === 'night', thick: s.weather === 'mist' })) invalidate()
       }
       if (camera) showFriends(camera.y)
+      talk.step(dt, camera && { x: s.x, y: camera.y, z: s.z })
     },
     // A bang makes those close to it jump.
     startle({ x, y, z }, reach = 13, but) {
@@ -886,7 +1075,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       status: mode,
       ...(party.active ? { ways: Object.fromEntries(Array.from(ways, ([slot, { way }]) => [slot, way])), servers: party.servers } : {}),
       ...(party.active ? { host, slot: party.slot, players: others } : {}),
-      ...(others.length ? { friend: others[0] } : {}),
+      ...(others.length ? { friend: others[0], names: others.map(p => playerName(p.slot)), talk: talk.state() } : {}),
       ...(waving ? { waving: true } : {}),
       ...(others.some(p => visitors.get(p.slot).incoming) ? { friendWaving: true } : {}),
     }),

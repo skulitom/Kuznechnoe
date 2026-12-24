@@ -221,6 +221,9 @@ test('weather, water, the New Year tree and quarry blasts count where they happe
   t.wait()
   t.player.onRoof = true
   t.wait()
+  assert.ok(!t.won.includes('roof'), 'the bed of a lorry is no roof')
+  const [, ring] = town.buildings.find(b => b[2] === 'apartments'), middle = k => ring.reduce((sum, p) => sum + p[k], 0) / ring.length
+  t.land(middle(0), middle(1))
   t.quarry.event = { elapsed: 0 }
   t.wait()
   assert.ok(!t.won.includes('quarry'))

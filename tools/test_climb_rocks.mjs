@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { climbBlocks, climbDistance, climbFaces, climbLines, climbWood } from '../src/climbPlan.js'
-import { cragBlocks, cragFace } from '../src/cragBlocks.js'
+import { cragField } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
 import { eastGrade, eastMap } from '../src/eastRidge.js'
 import { sampler } from '../src/landscape.js'
@@ -17,8 +17,8 @@ const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
 const file = readFileSync('public/geo/height.bin')
 const raw = new Int16Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.length))
 eastGrade(raw, town)
-const H = sampler(raw), crags = cragPlan(climbFaces(H), H), cliff = cragFace(crags, cragBlocks(crags))
-const floor = (x, z) => crags.level(x, z, H(x, z)), face = (x, z) => cliff.level(x, z, -Infinity)
+const H = sampler(raw), crags = cragPlan(climbFaces(H), H), field = cragField(crags)
+const floor = (x, z) => field.level(x, z, H(x, z)), rock = { faces: field.faces, near: field.near, wet: () => 0 }
 const beneath = (x, z) => floor(x, z) > H(x, z) + .05 ? 'stone' : undefined
 const roads = roadIndex(town.roads)
 const areas = [[1318, 141, 1876, 648], [1920, -205, 2706, 262], [1938, -561, 2623, -242]]
@@ -49,7 +49,7 @@ test('a visitor can walk up to every step and climb it by hand', () => {
       const far = c.reach + 1.1
       const s = { x: c.x + c.nx * far, z: c.z + c.nz * far, yaw: Math.atan2(c.nx, c.nz), pitch: 0, season: 1, weather: 'clear', mode: 'walk', sunUpper: false, stairStep: 0 }
       if (!openGround(s.x, s.z)) return false
-      const w = walker(town, s, true, floor, H, [], undefined, { beneath, face, chance: numbers(11) })
+      const w = walker(town, s, true, floor, H, [], undefined, { beneath, rock, chance: numbers(11) })
       const y = () => w.surface(s.x, s.z) + s.jump
       for (let t = 0, next = 0; t < 40; t += 1 / 60) {
         if (!w.climbing && !s.jump && t > next) {

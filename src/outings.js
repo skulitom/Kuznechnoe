@@ -6,6 +6,7 @@ import { mast } from './mastPlan.js'
 import { ledge } from './eastRidge.js'
 import { pitEdge, ruinsLocal } from './forestPlan.js'
 import { bogLake } from './volkovskoye.js'
+import { inRing } from './edgeField.js'
 import { findPond } from './forestPondPlan.js'
 import { quarryDistance } from './quarry.js'
 import { partySize } from './partyPlayers.js'
@@ -90,7 +91,8 @@ export function outings({ s, player, bag, data, friends, snow, quarry }) {
       if (s.timeOfDay === 'morning') bag.unlock('sunrise')
       if (!bag.hills.some(([a, b]) => hypot(a - x, b - z) < apart)) bag.climb(round(x), round(z))
     }
-    if (player.onRoof) bag.unlock('roof')
+    // A lorry or a stack of slabs holds people as well, but it is no roof.
+    if (player.onRoof && !bag.earned.has('roof') && data.buildings.some(([, ring]) => inRing(ring, x, z))) bag.unlock('roof')
     if (s.onIce) bag.unlock('ice')
     if (s.swimming) swum += moved
     else if (!s.wading) swum = 0

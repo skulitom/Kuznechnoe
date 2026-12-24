@@ -1999,7 +1999,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   finishBrickwork(redWalls, scene, surface, assets)
   const concrete = assets.concrete_wall_004
   const updateStairs = stairwell(scene, surface, !!shop)
-  const updateOffice = stationBuilding({ frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants, petals, surface })
+  const updateOffice = stationBuilding({ roof, frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants, petals, surface })
   await breathe()
   const plaza = apron.finish(scene, concrete, flat)
   plaza.material.userData.pavement = true

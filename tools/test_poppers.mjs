@@ -329,15 +329,15 @@ test('a small soft clap, much quieter than a banger', () => {
   assert.equal(crackerLevel('popper', 200), 0)
 })
 
-test('the bag names it, says how it works and keeps it at the end of the list', () => {
+test('the bag names it, says how it works and keeps it behind everything that was there before', () => {
   const c = party()
   c.give(3)
   const [item] = carried(c.s, c.bag).filter(i => i.id === popperId)
   assert.equal(item.count, 3)
   assert.match(item.use, /верёвочку|string/)
   assert.ok(item.held && item.key)
-  // Friends with an older page know every other number.
-  assert.deepEqual(foodIds.slice(-2), [popperId, 'rest-' + popperId])
+  // Friends with an older page know every other number. Whatever is new goes behind it.
+  assert.deepEqual(foodIds.slice(475, 478), [popperId, 'rest-' + popperId, 'verevka'])
   assert.equal(food(popperId).price, 0)
   assert.equal(eyeHeight(c.s) > 1.5, true)
 })

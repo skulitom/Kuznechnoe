@@ -31,6 +31,7 @@ import { trackMargin } from './forestPlan.js'
 import { branchAtlas } from './branchAtlas.js'
 import { fireweed } from './plantAtlas.js'
 import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL, woodGLSL, standingStem } from './treeDetail.js'
+import { climbTrees } from './climbTrees.js'
 import { plantTree, plantShrub, treePose, heldAt, raised, variationGLSL } from './treePlacement.js'
 import { brightest, formLimits, treeViews, viewGLSL } from './treeViews.js'
 import { clearing, onExercisePad } from './centralPlan.js'
@@ -88,7 +89,7 @@ import { onTurnLawn } from './gagarinaPlan.js'
 import * as T from 'three'
 import { plantGlade } from './glades.js'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
-import { treeIndex } from './fallenSticks.js'
+import { hash, treeIndex } from './fallenSticks.js'
 import { drawnKind, grownAmongOthers, isLeafy, treeHeight, treeKind } from './treeKinds.js'
 import { groveGround } from './groveGround.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
@@ -1226,6 +1227,9 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   }
 }
 
+// Trees from this height on stand in the same places for everybody, on a phone too.
+export const everywhere = 12
+
 // The box around the town, with its station, its ponds and the hill behind them.
 export const inTown = (x, z) => x > -400 && x < 2110 && z > -740 && z < 1320
 
@@ -1248,6 +1252,8 @@ export function forest(
   breeze,
   drowned = () => false,
   taken = () => false,
+  // Where the roots of a tree find a hold.
+  foothold = (x, z) => [x, z],
 ) {
   const geom = new T.InstancedBufferGeometry()
   geom.setAttribute(
@@ -1257,13 +1263,16 @@ export function forest(
   geom.setIndex([0, 1, 2, 0, 2, 3])
   const pos = [],
     colour = []
+  // Trees that this device leaves out, with the same four numbers as in `pos`.
+  const spared = []
+  // Which of them grow on phones too.
+  const common = []
   for (let i = 0; i < trees.length; i += 3) {
     const x = trees[i] / 10 - 2800,
       z = trees[i + 1] / 10 - 2800
     const kind = treeKind(trees[i + 2])
     let h = treeHeight(trees[i + 2])
     let broad = isLeafy(kind) > 0
-    if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
       onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onBackyard(x, z, .8) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || onLakePlots(x, z) ||
       beachClearing(x, z, 1.6) ||
@@ -1376,7 +1385,18 @@ export function forest(
     broad ||= loversBirch(x, z)
     // Bare limes and birches close the views from the crossroads, not firs.
     if (!broad && cornerGrove(x, z)) { broad = true; h = Math.min(h * 0.72, 11.5) }
-    plantTree(pos, x, treeGround(x, z), z, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
+    // A phone draws fewer of the low trees. Everything else about the forest is the same on every
+    // device, because friends climb its trees together and tie their ropes to them.
+    const share = hash(x, z, 5), rare = h < everywhere && share < 0.45
+    const [u, v] = foothold(x, z), tall = marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H)
+    if (software ? share < 0.88 : small && rare) {
+      // Its neighbours still grew up beside it.
+      plantTree(spared, u, 0, v, tall, broad)
+      for (let j = 0; j < 4; j++) rand()
+      continue
+    }
+    common.push(!rare)
+    plantTree(pos, u, treeGround(u, v), v, tall, broad)
     colour.push(drawnKind(kind, broad, Math.floor(rand() * 4)), rand(), rand(), rand())
   }
   // The remaining entries include loose sprays on independently modelled
@@ -1421,9 +1441,10 @@ export function forest(
       } else {
         // A tall lift is the upper part of a tree with a separate 3D trunk.
         near[planted.push(pos.length / 4) - 1] = share
-        const foot = rooted ? treeGround(x, z) + Math.min(0, lift) : H(x, z) + lift
-        if (h > 2) posts.push(x, foot + h, z, .012 * h)
-        plantTree(pos, x, foot, z, rooted ? marshTreeHeight(x, z, h, H) : h, k >= 0)
+        const [u, v] = rooted ? foothold(x, z) : [x, z]
+        const foot = rooted ? treeGround(u, v) + Math.min(0, lift) : H(x, z) + lift
+        if (h > 2) posts.push(u, foot + h, v, .012 * h)
+        plantTree(pos, u, foot, v, rooted ? marshTreeHeight(x, z, h, H) : h, k >= 0)
         colour.push(4 + k, hue, shade, rooted ? variation : raised(variation))
       }
     }
@@ -1451,7 +1472,7 @@ export function forest(
     }
     colour.push(4 + k, shrubs[i + 5], shrubs[i + 6], d)
   }
-  grownAmongOthers(pos, colour)
+  grownAmongOthers(pos, colour, spared)
   geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(pos), 4))
   geom.setAttribute('species', new T.InstancedBufferAttribute(new Float32Array(colour), 4))
   const range = small ? 76 : 112
@@ -1648,7 +1669,7 @@ export function forest(
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
   const prepareSeasons = renderer => { views.take(renderer, true) }
-  return { refreshTrees, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), stand: [geom.attributes.base.array, forestCount, small ? (software ? .12 : .73) : 1, geom.attributes.species.array, pos.length / 4] }
+  return { refreshTrees, shoots: updateDetail, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared.length / 4), geom.attributes.species.array, pos.length / 4] }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

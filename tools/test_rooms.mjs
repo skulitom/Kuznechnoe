@@ -80,7 +80,7 @@ test('things fly over a train and a shop, however full it is', () => {
   ]) for (const blocked of [p.wallAt, p.snowBlocked]) {
     assert.ok(blocked(x, floor + 1, z) && blocked(x, floor + 2, z), name)
     assert.ok(!blocked(x, floor + top, z) && !blocked(x, floor + 12, z), 'above the ' + name)
-    assert.ok(p.blockedAt(x, z, floor + top), 'nobody walks there')
+    assert.ok(p.blockedAt(x, z, floor) && p.blockedAt(x, z, floor + 2), 'nobody walks through the ' + name)
   }
 })
 

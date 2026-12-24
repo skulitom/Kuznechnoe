@@ -320,7 +320,7 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     if (!count) return
     const root = new Float32Array(count * 4), rank = new Float32Array(count)
     for (let n = 0; n < count; n++) {
-      root.set(tufts.subarray(5 * n, 5 * n + 4), 4 * n)
+      for (let c = 0; c < 4; c++) root[4 * n + c] = tufts[5 * n + c]
       rank[n] = tufts[5 * n + 4]
     }
     for (const spot of low.get(plotKey(i, j)) ?? []) shorten(root, ...spot)
@@ -358,7 +358,13 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
       for (const [key, plot] of plots) if (plotGap(plot.i, plot.j, x, z) > reach * 1.8) drop(key, plot)
     }
     const until = performance.now() + 2
-    while (waiting.length && (jumped && waiting.at(-1)[2] < 26 || performance.now() < until)) make(...waiting.pop())
+    while (waiting.length) {
+      const [i, j, gap] = waiting.at(-1), atOnce = jumped && gap < 26
+      if (!atOnce && performance.now() >= until) break
+      if (!atOnce && !plan.further(i, j)) continue
+      make(i, j)
+      waiting.pop()
+    }
   }
 
   // One batch for each kind of flower and each distance, filled again after a few steps.

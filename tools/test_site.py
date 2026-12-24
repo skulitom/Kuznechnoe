@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
@@ -396,6 +397,15 @@ def swimming(mobile=False):
         step(1100)
         assert 1.8 < state()['velocity']['z'] < 1.9
         p.keyboard.up('w')
+        # One tap on the button beside it dives, and the next comes up again.
+        low = p.locator('#duck')
+        assert low.inner_text() == 'Нырнуть'
+        low.tap()
+        step(1200)
+        assert state()['crouching'] and low.inner_text() == 'Всплыть'
+        low.tap()
+        step(1200)
+        assert not state()['crouching'] and low.inner_text() == 'Нырнуть'
     else:
         p.keyboard.press('Space')
     step(300)
@@ -691,7 +701,8 @@ def inventory(mobile=False):
     def quiet():
         said = p.locator('#status')
         words = said.inner_text() if said.is_visible() else ''
-        assert not words or any(w in words for w in ('WASD', 'Stick to', 'Джойстик', 'Achievement', 'Достижение')), words
+        # Only a find or a lesson may be on the line.
+        assert not words or re.search(r'WASD|Stick|Джойстик|Achievement|Достижение|· \d+ (of|из) |look around|осмотреться|Shift|phone|телефон|[Mm]ap|арта', words), words
     def fire():
         # Reacquiring mouse look consumes a click. A walk link to another
         # position at the till can release it again.
@@ -847,6 +858,23 @@ def map_places(mobile=False):
     box = p.locator('#walkView').bounding_box()
     assert box['x'] + box['width'] <= p.viewport_size['width'], box
     walk_back()
+    # Shown the way there, a walker stays where they were.
+    open_map()
+    open_pin()
+    press('#leadThere')
+    expect(not mobile)
+    step(50)
+    after = state()
+    assert after['mode'] == 'walk' and all(abs(after[k] - before[k]) < .02 for k in ('x', 'z', 'elevation')), after
+    assert p.locator('#goal').is_visible()
+    if not mobile:
+        key('Escape')
+        expect(False)
+    # Next door one is there already. Otherwise the arrow stops when it is pressed.
+    if after['goal']:
+        press('#goal')
+        step(50)
+        assert not state()['goal'] and not p.locator('#goal').is_visible()
     open_map()
     open_pin()
     press('#walkHere')
@@ -913,13 +941,17 @@ def back_and_refresh(mobile=False):
             box = p.locator(selector).bounding_box()
             assert min(box['width'], box['height']) >= 44, (selector, box)
     assert state()['mode'] == 'walk'
-    finger('#settings', '#season', '#together', '#north', '#phoneButton', '#bagButton', '#flashlight', '#jump')
+    finger('#settings', '#season', '#together', '#north', '#phoneButton', '#bagButton', '#flashlight', '#jump', '#duck')
     if mobile:
         press('#phoneButton')
     else:
         key('KeyQ')
     finger('#dismiss')
-    press('[data-app=cats]')
+    if mobile:
+        press('[data-app=cats]')
+    else:
+        # On the walk the space bar jumps, but in a panel it presses what has the focus.
+        p.locator('[data-app=cats]').press('Space')
     back("!!document.querySelector('.screen[data-page=home]')")
     assert p.locator('.screen[data-page=home]').is_visible()
     back("!document.querySelector('#dialog').checkVisibility()")
@@ -1008,7 +1040,7 @@ def pet_cat(mobile=False):
     # Nyusha stays indoors, so she is in the album but not among the roaming cats.
     locals = album()
     assert sorted(locals) == sorted([c['name'] for c in moved] + ['Nyusha']), locals
-    assert (' м · ' if mobile else ' m · ') in p.locator('[data-cat=Ryzhik]').inner_text()
+    assert (' м · ' if mobile else ' m · ') in p.locator('[data-lead=Ryzhik]').inner_text()
     if mobile:
         p.locator('[data-cats=visitors]').tap()
     else:
@@ -1286,6 +1318,9 @@ with sync_playwright() as pw:
         click('[data-season="1"]')
         swimming()
         # Restore the town overview for the later map hit test.
+        key("Home")
+        assert state()["mode"] == "walk", 'Home throws nobody out of a walk'
+        click('[data-mode=aerial]')
         key("Home")
         assert state()["mode"] == "aerial"
         click("#season")

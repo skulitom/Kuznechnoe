@@ -1,0 +1,336 @@
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import test from 'node:test'
+import { app, newPage, page, status, Tag } from './smallPage.mjs'
+
+const { toggleLanguage } = await import('../src/language.js')
+const { talking } = await import('../src/talk.js')
+
+const field = () => page.activeElement
+// A walk along z with friends in front, `up` metres higher than this player.
+function walk(...friends) {
+  const others = friends.map(([slot, z = -9, up = 0]) => ({ slot, x: 0, y: up, z })), all = [...others]
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, fov: 73, bob: 0, crouch: 0, weather: 'clear' }, tags = new Map(), sent = [], told = [], count = { let: 0, lock: 0, drawn: 0 }
+  newPage()
+  const hud = new Tag('div')
+  Object.assign(hud, { id: 'walkFriend', box: [32, 16, 300, 62] })
+  app.append(hud)
+  const tagOf = slot => {
+    const p = all.find(o => o.slot === slot)
+    if (!tags.has(slot)) tags.set(slot, { said: [], raised: 0, size: { width: 0, height: 34 }, say(list) {
+      this.said = list
+      if (list.length) this.size = { width: 160, height: 34 + 20 * list.length + 20 }
+    }, raise(pixels) { this.raised = pixels } })
+    return Object.assign(tags.get(slot), { at: { x: p.x, y: p.y + 2.2, z: p.z }, face: { x: p.x, y: p.y + 1.7, z: p.z } })
+  }
+  const talk = talking({ s, modal: { open: false }, hud, icon: () => '', tell: text => told.push(text), sight: () => ({ distance: Infinity }), others, nameOf: slot => 'Friend' + slot, number: slot => `<i>${slot + 1}</i>`, tagOf,
+    me: () => 0, send: text => sent.push(text), sound() {}, letGo: () => count.let++, lockMouse: () => count.lock++, invalidate: () => count.drawn++, connected: () => !s.cut })
+  talk.mount()
+  const heard = app.querySelector('#heard')
+  const key = (k, code = 'Key' + k.toUpperCase(), more) => {
+    const target = field(), e = target.fire('keydown', { key: k === 'enter' ? 'Enter' : k === 'escape' ? 'Escape' : k, code, repeat: false, ...more })
+    // What the field keeps for itself never reaches the game.
+    return e.stopped ? 'field' : window.fire('keydown', { target, ...more }).stopped ? 'nobody' : talk.key({ code, target, repeat: false, ...more }, k) ? 'talk' : 'game'
+  }
+  const go = (seconds, eye = { x: 0, y: 0, z: 0 }) => { for (let t = 0; t < seconds - .01; t += .05) talk.step(.05, eye) }
+  return {
+    s, talk, others, tagOf, sent, told, count, hud, heard, key, go,
+    say: (slot, text) => talk.receive(text, slot),
+    // What can be read at the top of the screen.
+    lines: () => heard.children.filter(line => !line.classList.contains('over')).map(line => line.children.at(-1).textContent),
+    under: () => parseFloat(heard.style['--under']),
+  }
+}
+
+test('T and a digit call a phrase, and the digits are for things again afterwards', () => {
+  const { key, sent, talk, go, lines } = walk([1])
+  assert.equal(key('1', 'Digit1'), 'game')
+  assert.equal(key('t'), 'talk')
+  assert.equal(talk.state().open, 'list')
+  assert.equal(key('w'), 'game', 'one walks on meanwhile')
+  assert.equal(key('3', 'Digit3'), 'talk')
+  assert.deepEqual(sent, ['/look Смотри!'])
+  assert.equal(talk.state().open, '')
+  assert.equal(key('3', 'Digit3'), 'game')
+  go(.1)
+  assert.deepEqual(lines(), ['Смотри!'], 'one sees that it went out')
+  key('t')
+  go(8)
+  assert.equal(key('2', 'Digit2', { repeat: true }), 'talk')
+  go(2)
+  assert.equal(talk.state().open, '', 'a list that nobody uses goes away')
+  assert.equal(sent.length, 1)
+})
+
+test('no key of the game acts while somebody writes, and Escape gives the mouse back', () => {
+  const { key, sent, talk, count } = walk([1])
+  page.pointerLockElement = {}
+  assert.equal(key('enter', 'Enter'), 'talk')
+  assert.ok(talk.typing && field().tagName === 'INPUT')
+  assert.equal(count.let, 1, 'whoever was running stops')
+  for (const [k, code] of [['w'], ['h'], ['1', 'Digit1'], ['t'], [' ', 'Space'], ['e']]) assert.equal(key(k, code), 'field', k)
+  field().value = ' /Я на  скале! '
+  field().parentNode.fire('submit')
+  assert.deepEqual(sent, ['Я на скале!'])
+  assert.ok(!talk.typing && field() === page.body && field().value === '')
+  // The browser takes this Escape for itself and only lets go of the mouse.
+  key('enter', 'Enter')
+  page.pointerLockElement = null
+  page.fire('pointerlockchange')
+  assert.ok(!talk.typing)
+  assert.equal(count.lock, 1)
+  assert.equal(key('w'), 'game')
+})
+
+test('with the interface hidden, talking brings it back instead of taking keys unseen', () => {
+  for (const [k, code, what] of [['t', 'KeyT', 'list'], ['enter', 'Enter', 'field']]) {
+    const { key, talk, count, go } = walk([1])
+    page.body.classList.add('clean')
+    assert.equal(key(k, code), 'talk')
+    go(.1)
+    assert.equal(talk.state().open, what)
+    assert.ok(!page.body.classList.contains('clean') && count.drawn, k)
+    assert.equal(field().tagName, what === 'field' ? 'INPUT' : 'BODY', 'the field really takes the letters')
+    // Hidden again with the list open.
+    page.body.classList.add('clean')
+    go(.1)
+    assert.equal(talk.state().open, '')
+    assert.ok(page.body.classList.contains('clean'), 'closing does not bring it back')
+    assert.equal(key('2', 'Digit2'), what === 'list' ? 'game' : 'nobody')
+  }
+})
+
+test('nobody else on the walk: the last words stay to be read, and no letter moves the game', () => {
+  const { key, talk, others, say, go, lines } = walk([1])
+  key('enter', 'Enter')
+  say(1, 'Мне пора, до завтра!')
+  go(.5)
+  // Their page is closed. The arrows go, and the field with them.
+  others.length = 0
+  go(.1)
+  assert.deepEqual(lines(), ['Мне пора, до завтра!'])
+  assert.ok(!talk.typing)
+  for (const k of ['h', 'm', 'w']) assert.equal(key(k), 'nobody', 'still on the way to the field')
+  assert.equal(key('w', 'KeyW', { repeat: true }), 'nobody')
+  assert.ok(!window.fire('keydown', { target: new Tag('input') }).stopped, 'any other field takes its letters')
+  go(1)
+  assert.equal(key('w'), 'game')
+  go(8)
+  assert.deepEqual(lines(), [], 'and then it is quiet')
+})
+
+test('words over a head take no line away from somebody out of sight', () => {
+  const { say, go, lines, tagOf } = walk([1, -9], [2, 30], [3, 34])
+  say(2, 'Где вы?')
+  for (const words of ['Иди сюда!', 'Смотри!', 'Тут белка']) {
+    say(1, words)
+    go(.2)
+  }
+  assert.deepEqual(tagOf(1).said, ['Смотри!', 'Тут белка'])
+  assert.deepEqual(lines(), ['Где вы?'])
+  for (const words of ['раз', 'два', 'три']) say(3, words)
+  go(.1)
+  assert.deepEqual(lines(), ['раз', 'два', 'три'], 'three lines at the most')
+})
+
+test('words that would hang behind the interface are at the top', () => {
+  const ahead = walk([1])
+  ahead.say(1, 'Сюда!')
+  ahead.go(1)
+  assert.deepEqual([ahead.tagOf(1).said, ahead.lines()], [['Сюда!'], []])
+
+  // Up on a rock, right behind the buttons.
+  const above = walk([1, -9, 3.6])
+  above.hud.box = [500, 20, 780, 75]
+  above.say(1, 'Отсюда видно озеро')
+  above.go(1)
+  assert.deepEqual([above.tagOf(1).said, above.lines()], [[], ['Отсюда видно озеро']])
+  // They do not jump back over the head while somebody reads them, and the next words are looked at anew.
+  above.hud.box = null
+  above.go(2)
+  assert.deepEqual(above.lines(), ['Отсюда видно озеро'])
+  above.say(1, 'Лезьте!')
+  above.go(1)
+  assert.deepEqual([above.tagOf(1).said, above.lines()], [['Отсюда видно озеро', 'Лезьте!'], []])
+
+  // So are those behind what somebody else says.
+  const two = walk([1, -9, 3.6], [2, 30])
+  two.heard.box = [410, 34, 870, 120]
+  two.say(2, 'Где вы?')
+  two.say(1, 'Наверху')
+  two.go(1)
+  assert.deepEqual(two.lines(), ['Где вы?', 'Наверху'])
+})
+
+test('the lines stay clear of the arrows, of the list and of what the game says', () => {
+  const { say, go, hud, heard, under, key } = walk([1, 30], [2, 34])
+  heard.box = [410, 34, 870, 90]
+  say(1, 'Где вы?')
+  go(.1)
+  assert.equal(under(), 34)
+  hud.box = [32, 16, 532, 62]
+  say(2, 'Мы у магазина')
+  assert.equal(under(), 68)
+  status.hidden = false
+  status.box = [410, 34, 870, 76]
+  hud.querySelector('#talkPanel').box = [33, 67, 420, 385]
+  key('t')
+  assert.equal(under(), 391)
+  key('t')
+  assert.equal(under(), 82)
+})
+
+test('while the connection is gone, words stay in the field and whoever writes is told', () => {
+  const { s, key, sent, told, talk, lines } = walk([1])
+  s.cut = true
+  key('t')
+  key('3', 'Digit3')
+  key('enter')
+  field().value = 'где вы?'
+  field().parentNode.onsubmit({ preventDefault() {} })
+  assert.deepEqual([sent, lines(), told.length, talk.state().open, field().value], [[], [], 2, 'field', 'где вы?'])
+  s.cut = false
+  field().parentNode.onsubmit({ preventDefault() {} })
+  assert.deepEqual([sent.length, talk.state().open], [1, ''])
+})
+
+test('what a friend sends is only ever text, in lines that no flood can fill', () => {
+  const { say, go, heard, talk } = walk([1, 30])
+  say(1, '<img src=x onerror=alert(1)>')
+  assert.equal(heard.children[0].children.at(-1).own, '<img src=x onerror=alert(1)>')
+  // A tab in the background takes messages and draws nothing.
+  for (let i = 0; i < 300; i++) say(1, 'раз ' + i)
+  assert.ok(heard.children.length < 10)
+  go(.1)
+  assert.equal(talk.state().lines.length, 3)
+  assert.doesNotThrow(() => { for (const odd of ['', '/', '/nope', '/come', '\n']) say(1, odd) })
+  say(7, 'Кто это?')
+  go(20)
+  assert.equal(heard.children.length, 0)
+})
+
+test('whoever talks too fast is asked to slow down, in both languages', () => {
+  const { key, sent, told } = walk([1])
+  const call = () => {
+    key('t')
+    key('1', 'Digit1')
+    key('escape', 'Escape')
+  }
+  for (let i = 0; i < 4; i++) call()
+  assert.equal(sent.length, 3)
+  assert.equal(told.length, 1)
+  toggleLanguage()
+  call()
+  toggleLanguage()
+  assert.ok(/[а-я]/i.test(told[0]) && !/[а-я]/i.test(told[1]))
+})
+
+// The page's own keeping of friends, with somebody else's voice in place of the network.
+registerHooks({
+  resolve: (name, from, next) => name === './walkParty.js' && from.parentURL.endsWith('/together.js') ? { url: 'pretend:party', shortCircuit: true } : next(name, from),
+  load: (url, from, next) => url === 'pretend:party' ? { format: 'module', shortCircuit: true, source: `export * from '${import.meta.resolve('../src/walkParty.js')}'; export const walkParty = hooks => globalThis.pretendParty(hooks)` } : next(url, from),
+})
+const { position } = await import('../src/walkParty.js')
+const { together } = await import('../src/together.js')
+function group() {
+  newPage()
+  const stands = { climbing: false, onRoof: false, surface: () => 0, giveWay: () => false }
+  const person = z => ({ mode: 'walk', x: 0, z, yaw: 0, pitch: 0, fov: 73, bob: 0, crouch: 0, immersion: 0, jump: 0, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity, season: 1, weather: 'clear', timeOfDay: 'daytime' })
+  const s = person(0), told = [], modal = Object.assign(new Tag('dialog'), { close() { modal.open = false } }), net = { slot: 0, active: true, session: {}, moved() {}, say() {}, start() {}, lying() {} }
+  app.append(modal, ...['tools', 'menu'].map(id => Object.assign(new Tag('div'), { id })))
+  globalThis.pretendParty = hooks => Object.assign(net, { hooks })
+  const friends = together({ world: { sight: () => ({ distance: Infinity }), addVisitor() {}, cats: {}, tv: {} }, s, player: stands, modal, icon: () => '<svg></svg>', tell: text => told.push(text), startHost: () => true, reduced: true,
+    dialog(html, kind) {
+      modal.innerHTML = html
+      modal.className = kind
+      modal.open = true
+    },
+    points: { forget() {}, arm: () => null }, invalidate() {}, heavy: () => ({ hands: () => null }), belaying: () => null, doing: () => page.hidden ? 'away' : null, onWords() {}, letGo() {}, lockMouse() {} })
+  friends.mount()
+  const { hooks } = net, go = () => friends.update(.05)
+  return {
+    friends, hooks, told, go, modal,
+    open: () => page.getElementById('together').onclick(),
+    come(slot, z = -9, y = 0) {
+      hooks.receive(position(person(z), { ...stands, surface: () => y }), false, slot)
+      go()
+    },
+    badge: slot => app.querySelector('#bearings').children.find(b => b.textContent.startsWith(slot + 1)),
+  }
+}
+
+test('a name stays with its owner, on the arrow, over the head and in what the game says', () => {
+  const { friends, hooks, told, come, go, badge } = group()
+  hooks.changed('connected')
+  come(1)
+  come(2)
+  assert.deepEqual(friends.state().names, ['Игрок 2', 'Игрок 3'])
+  hooks.onNamed('Маша', 1)
+  hooks.onNamed('Олег', 2)
+  go()
+  assert.deepEqual(friends.state().names, ['Маша', 'Олег'])
+  assert.equal(badge(1)['aria-label'], 'Маша · 9 м')
+  hooks.onWave(1)
+  assert.equal(told.at(-1), 'Маша машет рукой!')
+  hooks.removed(1)
+  assert.equal(told.at(-1), 'Маша уходит')
+  // Somebody else gets the number, and has said no name.
+  come(1, -20, 4)
+  assert.deepEqual(friends.state().names, ['Игрок 2', 'Олег'])
+  assert.ok(badge(1)['aria-label'].startsWith('Игрок 2 · ') && badge(1)['aria-label'].endsWith(' · выше'))
+  assert.equal(badge(1).querySelector('b').dataset.high, 1)
+  hooks.onNamed('', 2)
+  assert.equal(friends.nameOf(2), 'Игрок 3', 'a name can be taken back')
+})
+
+test('a new walk knows no names of the last one', () => {
+  const { hooks, told, come, open } = group()
+  hooks.changed('connected')
+  come(1)
+  hooks.onNamed('Маша', 1)
+  hooks.changed('ended')
+  open()
+  page.getElementById('hostWalk').onclick()
+  // This comes before the first sight of whoever it is about.
+  hooks.onWays(new Map([[1, { way: 'direct', old: true }]]))
+  assert.ok(told.at(-1).startsWith('Игрок 2: '), told.at(-1))
+})
+
+test('friends come and go while somebody types their own name into the list', () => {
+  const { hooks, come, open, modal } = group()
+  hooks.changed('connected')
+  come(1)
+  open()
+  const field = page.getElementById('ownName'), rows = () => modal.querySelectorAll('.companion').map(row => row.contains(field) ? field.value : row.textContent)
+  field.focus()
+  field.value = 'Ан'
+  come(2)
+  hooks.onNamed('Олег', 2)
+  assert.equal(page.getElementById('ownName'), field)
+  assert.deepEqual(rows(), ['Ан', '2Игрок 2', '3Олег'])
+  assert.equal(modal.querySelector('.partyCount').textContent, 'На прогулке3 / 4')
+  hooks.removed(1)
+  field.value = 'Аня <3'
+  field.onkeydown({ key: 'Enter', preventDefault() {} })
+  assert.deepEqual(rows(), ['Аня 3', '3Олег'])
+  assert.equal(hooks.named(), 'Аня 3')
+  modal.close()
+})
+
+test('friends see who is writing, and that nobody is looking when the page is hidden', () => {
+  const { friends, hooks, come, go } = group()
+  hooks.changed('connected')
+  come(1)
+  assert.equal(friends.remember().busy, undefined)
+  assert.ok(friends.talk.key({ code: 'Enter', target: page.body, repeat: false }, 'enter'))
+  assert.equal(friends.remember().busy, 'phone')
+  page.hidden = true
+  assert.equal(friends.remember().busy, 'away')
+  page.hidden = false
+  // The last friend says something and goes.
+  hooks.onSay('/thanks Thanks!', 1)
+  hooks.changed('ended')
+  go()
+  assert.ok(app.querySelector('#heard').textContent.includes('Спасибо!'))
+  assert.equal(friends.talk.typing, false)
+})

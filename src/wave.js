@@ -60,8 +60,9 @@ export function openHand(closeUp = false, pointing = false) {
   return hand
 }
 
-// A forearm in front of the camera, with the wrist at the origin.
-export function sleeveView(camera, hand) {
+// A forearm in front of the camera, with the wrist at the origin. It is longer than a real one, so
+// that it ends out of sight, unless an elbow is drawn as well.
+export function sleeveView(camera, hand, long = .46) {
   const sleeve = new T.Group()
   const jacket = new T.MeshLambertMaterial({ userData: { held: true } })
   sleeve.add(hand)
@@ -74,7 +75,7 @@ export function sleeveView(camera, hand) {
   }
   const knit = new T.MeshLambertMaterial({ userData: { held: true }, color: 0x233442 })
   const gold = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xfbc758 })
-  band(0.061, 0.096, 0.46, -0.293, jacket)
+  band(0.061, long < .4 ? 0.084 : 0.096, long, -0.063 - long / 2, jacket)
   band(0.05, 0.058, 0.07, -0.033, knit)
   for (const y of [-0.016, -0.031]) band(0.055, 0.056, 0.006, y, gold)
   return { sleeve, jacket }

@@ -1,0 +1,75 @@
+#waitingNote {
+  position: absolute;
+  left: var(--gutter);
+  top: calc(max(25px, env(safe-area-inset-top)) + 78px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(330px, calc(100vw - 2 * var(--gutter)));
+  box-sizing: border-box;
+  padding: 9px 16px 9px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  line-height: 1.35;
+  pointer-events: none;
+  animation: noteIn .35s ease-out;
+}
+#waitingNote[hidden] {
+  display: none;
+}
+#waitingNote svg {
+  flex: none;
+  color: var(--sun);
+  animation: waiting 1.6s ease-in-out infinite alternate;
+}
+@keyframes noteIn {
+  from { opacity: 0; translate: 0 -5px; }
+}
+@keyframes waiting {
+  from { opacity: .35; }
+}
+@media (max-width: 990px), (max-height: 600px) {
+  #waitingNote {
+    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+  }
+  /* Messages wait below it. On the map they are at the bottom anyway. */
+  #app:not([data-mode='map']):has(#waitingNote:not([hidden])) #status {
+    top: calc(max(14px, env(safe-area-inset-top)) + 152px);
+  }
+}
+/* On a tablet the name of the game reaches down there, except where the arrows of the friends are. */
+@media (min-width: 761px) and (max-width: 990px) and (min-height: 601px) {
+  #app[data-mode='aerial'] #waitingNote,
+  #app[data-mode='walk']:not(.locked):has(#walkFriend[hidden]) #waitingNote {
+    top: calc(max(25px, env(safe-area-inset-top)) + 78px);
+  }
+}
+#app.locked #waitingNote {
+  top: max(16px, env(safe-area-inset-top));
+}
+/* Under the arrows of the friends, while they are there. */
+#app[data-mode='walk']:has(#walkFriend:not([hidden])) #waitingNote {
+  margin-top: 54px;
+}
+/* On the map it stands below the search. */
+#app[data-mode='map'] #waitingNote {
+  top: calc(max(25px, env(safe-area-inset-top)) + 127px);
+}
+/* On a narrow screen the 3D view has its switch there. */
+@media (max-width: 760px) {
+  #app:not([data-mode='walk']) #waitingNote {
+    top: calc(max(14px, env(safe-area-inset-top)) + 103px);
+  }
+}
+@media (max-height: 540px) {
+  #app[data-mode='map'] #waitingNote {
+    top: 115px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #waitingNote,
+  #waitingNote svg {
+    animation: none;
+  }
+}
