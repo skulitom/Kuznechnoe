@@ -105,21 +105,22 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
     const asked = new Map()
     s.hearing = new Set()
 
-    function attempt() {
+    // `fresh` looks for another connection beside the one there is.
+    function attempt(fresh = false) {
       clearTimeout(retry)
       retry = null
-      if (closed || socket) return
+      if (closed || (socket && !fresh)) return
       if (waiting.size >= 4) return again()
       begun = Date.now()
       let mine
       try {
         mine = new Socket(url, 'mqtt')
       } catch {
-        return lost()
+        return socket || lost()
       }
       mine.binaryType = 'arraybuffer'
       const about = { opened: false, timers: [
-        setTimeout(() => about.opened ? lost() : drop(mine), (pressing ? 4000 : 8000) / speed),
+        setTimeout(() => about.opened ? socket || lost() : drop(mine), (pressing ? 4000 : 8000) / speed),
         setTimeout(() => drop(mine), 25000 / speed),
       ] }
       waiting.set(mine, about)
@@ -129,7 +130,10 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
           forget(mine)
           clearTimeout(retry)
           retry = null
+          const old = socket
           socket = mine
+          asked.clear()
+          old?.close()
           for (const other of [...waiting.keys()]) drop(other)
           for (const topic of ears.keys()) subscribe(topic)
         } else if (socket !== mine) return
@@ -190,7 +194,7 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
       lost()
     }
     function again() {
-      if (!closed) retry ??= setTimeout(attempt, (pressing ? 1200 : Math.min(120000, 3000 * 2 ** tries++)) / speed)
+      if (!closed) retry ??= setTimeout(() => attempt(), (pressing ? 1200 : Math.min(120000, 3000 * 2 ** tries++)) / speed)
     }
     function lost() {
       Object.assign(s, { open: false, down: true })
@@ -244,6 +248,12 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
         if (!socket && since > (waiting.size ? 5000 : 1000) / speed) attempt()
       },
       attempt,
+      // It answers, but does not bring what a friend says. Now and then one of
+      // these servers passes nothing on to a connection. The old one stays
+      // until a new one has let us in.
+      renew() {
+        if (socket && !waiting.size) attempt(true)
+      },
       quit() {
         clearTimeout(retry)
         clearTimeout(checking)

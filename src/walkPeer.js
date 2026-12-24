@@ -22,6 +22,8 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
   const links = new Map(), over = new Set()
   const ready = new Set(), roads = new Map()
   const farewells = new Map()
+  // Guests who called, and have not been heard on any road yet.
+  const expected = new Map()
   let inner = null, mayBeDirect = true, stopHearing
   Object.assign(peer, { id, open: false, disconnected: false, destroyed: false })
 
@@ -114,6 +116,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
   }
   function greet(message, road, src, reply) {
     const { k, a, back, meta, page: theirs } = message
+    expected.delete(src)
     if (typeof k !== 'string' || !/^[a-f0-9]{16}$/.test(k)) return
     let link = links.get(k)
     if (!link && (back || over.has(k))) return reply({ c: 'gone', k })
@@ -355,6 +358,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
         host, secret: pass.key, line, speed,
         deliver: message => {
           if (message.type === 'ANSWER') peer.friend = message.payload.talk ?? 1
+          if (host && message.type === 'OFFER' && message.payload.talk) expected.set(message.src, Date.now())
           this._handleMessage(message)
         },
         lost: noWay,
@@ -409,7 +413,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
     for (const w of ['bye', 'wait']) say[w] = await server.prepare(to, { type: 'PLAY', c: 'word', w, ...about })
     farewells.set(server, say)
   }
-  let troubled = false, ticked = Date.now()
+  let troubled = false, ticked = Date.now(), renewals = 0, renewedAt = 0
   function tick() {
     if (peer.destroyed) return
     const now = Date.now(), frozen = now - ticked - 700 / speed
@@ -421,11 +425,25 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1 } 
       if (link.begun) link.begun += frozen
       if (link.attempt) link.attempt.until += frozen
     }
-    let trouble = false
+    let trouble = false, unheard = false
     for (const link of [...links.values()]) {
       link.tick(now)
       if (!host) seek(link, now)
       if (!link.old && !link.closed && (now - link.heard) * speed > 2500 && (host || link.open || now - link.begun > 2500 / speed)) trouble = true
+      if (host ? !link.old && (now - link.heard) * speed > 7000 : link.asking && (now - link.asking) * speed > 2500) unheard = true
+    }
+    for (const [src, at] of expected) {
+      if ((now - at) * speed > 20000 || [...links.values()].some(l => l.src === src && !l.silent)) expected.delete(src)
+      else if ((now - at) * speed > 3500) unheard = true
+    }
+    // Somebody should be there. Perhaps the servers no longer bring us
+    // anything, which only a new connection shows. Less and less often, since
+    // most of the time the friend is simply gone.
+    if (!unheard) renewals = 0
+    else if (!renewals || (now - renewedAt) * speed > 5000 * 2 ** renewals) {
+      renewals++
+      renewedAt = now
+      line.list.forEach(s => s.renew())
     }
     if (trouble) line.check()
     if (trouble !== troubled || trouble) line.press(troubled = trouble)

@@ -6,7 +6,8 @@ import { EventEmitter } from 'node:events'
 // Enough of an MQTT server for the walk, with everything that passes through
 // it. `down` refuses connections, `deaf` swallows everything without a word,
 // `limit` passes on only so many messages a second from each connection, and
-// `queue` is how long somebody new waits to be let in.
+// `queue` is how long somebody new waits to be let in. A socket that is `numb`
+// still answers, but nothing is passed on to it or from it.
 export function townSquare({ pieces = false, delay = 1, limit = Infinity } = {}) {
   const topics = new Map(), overheard = [], sockets = new Set()
   const square = { overheard, topics, sockets, down: false, deaf: false, opened: 0, dropped: 0, delay, limit, queue: 0,
@@ -60,7 +61,7 @@ export function townSquare({ pieces = false, delay = 1, limit = Infinity } = {})
         if (this.recent.length >= square.limit) return void square.dropped++
         this.recent.push(now)
         overheard.push({ topic, bytes, at: now, from: this })
-        for (const socket of topics.get(topic) ?? []) socket.receive(bytes.slice())
+        if (!this.numb) for (const socket of topics.get(topic) ?? []) if (!socket.numb) socket.receive(bytes.slice())
       }
     }
     close() {
@@ -118,7 +119,7 @@ export function stopwatch() {
 // on that computer finds: its PeerJS and its sockets.
 export function internet() {
   const hive = townSquare(), emqx = townSquare()
-  const clouds = new Map(), pairs = new Map(), wires = new Set()
+  const clouds = new Map(), pairs = new Map(), wires = new Set(), dialled = new Map()
   const net = {
     hive, emqx, wires,
     // Computers with no network, that PeerJS turns away, or that allow no direct link.
@@ -126,6 +127,8 @@ export function internet() {
     // A direct link holds back what it cannot deliver, or loses it.
     lossy: false,
     online: name => !net.offline.has(name),
+    // How often a computer connected to a server beyond the first time for each.
+    renewed: name => dialled.get(name) - 2,
     allows: (a, b) => net.online(a) && net.online(b) && !net.strict.has(a) && !net.strict.has(b),
   }
   for (const square of [hive, emqx]) square.cut = socket => net.offline.has(socket.who)
@@ -248,6 +251,7 @@ export function internet() {
     function Socket(url, protocol) {
       const square = url.includes('hivemq') ? hive : emqx
       square.who = name
+      dialled.set(name, (dialled.get(name) ?? 0) + 1)
       return new square.Socket(url, protocol)
     }
     return { Peer, Socket }

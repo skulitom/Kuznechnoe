@@ -32,8 +32,10 @@ errors = []
 # an open one fall silent. `online` false swallows everything without a word.
 # Servers in `down` refuse connections, those in `deaf` never answer, and
 # those in `slow` take 16 seconds to let anybody in, as HiveMQ sometimes does.
+# Those in `numb` answer, but pass nothing on to the first connection, as EMQX
+# has been seen to do.
 network = r"""(() => {
-  const net = window.testNet = Object.assign({ direct: true, online: true, down: [], deaf: [], slow: [] }, SETTINGS)
+  const net = window.testNet = Object.assign({ direct: true, online: true, down: [], deaf: [], slow: [], numb: [] }, SETTINGS)
   const sockets = new Set(), links = new Set()
   net.said = []
   const cut = socket => !net.online || net.deaf.includes(socket.host)
@@ -53,6 +55,14 @@ network = r"""(() => {
       for (const kind of ['open', 'close']) this.addEventListener(kind, () => note(kind + ' ' + host))
       this.addEventListener('close', () => sockets.delete(this))
       for (const kind of ['open', 'message']) this.addEventListener(kind, e => cut(this) && e.stopImmediatePropagation())
+      if (net.numb.includes(host)) {
+        net.numb = net.numb.filter(h => h !== host)
+        this.addEventListener('message', e => {
+          if (new Uint8Array(e.data)[0] >> 4 !== 3) return
+          note('nothing passed on by ' + host)
+          e.stopImmediatePropagation()
+        })
+      }
       const calledAt = Date.now()
       this.addEventListener('message', e => {
         const early = net.slow.includes(host) && calledAt + 16000 - Date.now()
@@ -249,6 +259,7 @@ def joins():
         ('EMQX down', dict(down=[emqx]), dict(down=[emqx]), 'direct'),
         ('HiveMQ down, no direct link', dict(down=[hive], direct=False), dict(down=[hive]), 'server'),
         ('EMQX down, no direct link', dict(down=[emqx], direct=False), dict(down=[emqx]), 'server'),
+        ('HiveMQ down and EMQX passes nothing on, no direct link', dict(down=[hive], numb=[emqx], direct=False), dict(down=[hive]), 'server'),
         ('HiveMQ silent, no direct link', dict(deaf=[hive], direct=False), dict(deaf=[hive]), 'server'),
         ('HiveMQ slow to let in, no direct link', dict(slow=[hive], direct=False), dict(slow=[hive]), 'server'),
         ('HiveMQ slow to let in and EMQX down, no direct link', dict(slow=[hive], down=[emqx], direct=False), dict(slow=[hive], down=[emqx]), 'server'),

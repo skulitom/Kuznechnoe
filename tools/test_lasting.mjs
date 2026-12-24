@@ -190,6 +190,54 @@ test('a guest who got to the host through PeerJS still waits for a slow server',
   host.peer.destroy()
 })
 
+// Seen on EMQX: the connection answers, but nothing comes through it.
+for (const who of ['host', 'guest']) {
+  test(`a guest gets in although the server passes nothing on for the ${who}`, async () => {
+    const net = internet()
+    net.hive.fail()
+    net.strict.add('guest')
+    const host = end(net, 'host', { host: true }), guest = end(net, 'guest'), emqx = e => e.peer.line.list[1]
+    await until(() => [host, guest].every(e => e.peer.open && emqx(e).open))
+    for (const s of net.emqx.sockets) if (s.who === who) s.numb = true
+    const took = stopwatch()
+    guest.dial()
+    await until(() => guest.link.open || guest.link.closed, 9000)
+    assert.ok(guest.link.open, 'given up: ' + guest.link.why)
+    within(took, 10000)
+    assert.equal(guest.link.way, 'server')
+    guest.peer.destroy()
+    host.peer.destroy()
+  })
+  test(`the walk goes on after the only server stops passing things on for the ${who}`, async () => {
+    const net = internet()
+    net.hive.fail()
+    const { a, b, stop } = await pair(net, { strict: ['guest'] }), talk = chatter(a, b)
+    await wait(100)
+    for (const s of net.emqx.sockets) if (s.who === who) s.numb = true
+    await until(() => a.way === 'searching' && b.way === 'searching')
+    const took = stopwatch()
+    await until(() => a.way === 'server' && b.way === 'server', 9000)
+    within(took, 10000)
+    await talk.settle()
+    stop()
+  })
+}
+
+test('a friend who is gone does not make anybody connect again and again', async () => {
+  const net = internet(), { b, stop } = await pair(net, { strict: ['guest'] })
+  await wait(100)
+  net.offline.add('guest')
+  const before = net.hive.opened + net.emqx.opened
+  await wait(40000 / speed)
+  // The guest's own attempts count here as well, every second or so.
+  const again = [...net.hive.sockets, ...net.emqx.sockets].filter(s => s.who === 'host').length
+  assert.equal(again, 2, 'the host has one connection to each server')
+  assert.ok(net.renewed('host') <= 10, 'the host connected again ' + net.renewed('host') + ' times')
+  assert.ok(net.hive.opened + net.emqx.opened > before)
+  assert.ok(!b.open || b.way === 'searching')
+  stop()
+})
+
 test('a slow server does not keep anybody from the other one', async () => {
   const net = internet(), took = stopwatch()
   net.hive.queue = 12000 / speed
