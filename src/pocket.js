@@ -30,6 +30,16 @@ export const album = {
   Tuman: ['Туман', 'У лесного пруда', 'Forest pond'],
   Luchik: ['Лучик', 'На площади у бюста', 'Square by the bust'],
   Metel: ['Метель', 'У Камнетёса', 'Stonemason park'],
+  // The hidden ones have a riddle, and the place itself for those who have found them.
+  Zaychik: ['Зайчик', 'Едет зайцем и смотрит в окно', 'Rides without a ticket, by the window', 'В вагоне электрички', 'In a carriage of the train'],
+  Pugovka: ['Пуговка', 'Не все на верхней полке игрушки', 'Not everyone on the top shelf is a toy', 'На стеллаже в «Умке»', 'On a shelf in Umka'],
+  Tishka: ['Тишка', 'Выше только чердак', 'Only the attic is higher up', 'Последний этаж, Новостроек 4', 'Top floor, 4 Novostroyek'],
+  Volt: ['Вольт', 'Там всегда тепло и что-то гудит', 'It is always warm there, and something hums', 'На пульте старой подстанции', 'On the desk of the old substation'],
+  Vintik: ['Винтик', 'Телевизор не показывает, а место всё равно лучшее', 'The television is dead, but it is still the best seat', 'На старом телевизоре у «Солнышка»', 'On the old television near Solnishko'],
+  Kirpich: ['Кирпич', 'Сторожит бак, в котором давно нет воды', 'Guards a tank that has long been dry', 'В баке водонапорной башни', 'In the tank of the water tower'],
+  Ozornik: ['Озорник', 'Дразнит собаку с крыши гаража', 'Teases a dog from the roof of a garage', 'На крыше гаража над будкой', 'On the garage above the kennel'],
+  Ryska: ['Рыська', 'Стережёт тетрадь на вершине', 'Looks after a notebook on a hilltop', 'У тура на скале с видом на храм', 'By the cairn on the church overlook'],
+  Ugolyok: ['Уголёк', 'Ждёт у старого кострища, вдруг принесут колбаски', 'Waits by an old campfire in case somebody brings sausages', 'У кострища в лесу на северо-востоке', 'By a fire ring in the northeast woods'],
 }
 
 // Keep the old lake colourways available, including the selected one in a v1 save.
