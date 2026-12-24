@@ -26,11 +26,12 @@ export function chains(scene, prepare) {
   mesh.name = 'chains'
   scene.add(mesh)
   const at = new T.Vector3(), way = new T.Vector3(), up = new T.Vector3(0, 1, 0), turn = new T.Quaternion(), twist = new T.Quaternion(), size = new T.Vector3(1, 1, 1), matrix = new T.Matrix4()
-  return (list, ground) => {
+  // The peg is driven into the soil, and the chain lies on whatever covers it.
+  return (list, ground, stand = ground) => {
     mesh.count = 0
     for (const { ring, hook, chain, seed } of list) {
       if (mesh.count + links > links * dogs) break
-      const line = chainLine([ring[0], ground(...ring) + .19, ring[1]], hook, chain, ground, seed)
+      const line = chainLine([ring[0], ground(...ring) + .19, ring[1]], hook, chain, stand, seed)
       for (let i = 0; i < links; i++) {
         const a = line[max(0, i - 1)], b = line[min(links - 1, i + 1)], gap = hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / (i && i < links - 1 ? 2 : 1)
         way.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize()
