@@ -1047,9 +1047,9 @@ export const places = [
     photos: ['okunovka-road', 'okunovka-wood', 'okunovka-verge', 'okunovka-path'],
     render: true,
     aboutRu:
-      'Слева за канавой между соснами видно озеро. За поворотом две калитки в синем заборе выходят на тропинку к пляжу. Летом у воды слышен шелест камышей. Лес вдоль дороги, старый асфальт, грунт за развилкой и валуны у бокового проезда сделаны по панорамам 2025 года, канава и склон к озеру — по двум зимним панорамам 2017 года. Место каждого дерева выбрано на глаз.',
+      'Слева за канавой между соснами видно озеро. За поворотом две калитки в синем заборе выходят на тропинку к пляжу. Летом у воды слышен шелест камышей. За развилкой старый асфальт сменяется грунтом, у бокового проезда лежат валуны. Место каждого дерева выбрано на глаз.',
     about:
-      'Look left across the ditch for a glimpse of the lake between the pines. Beyond the bend, two openings in the blue fence lead to a sandy trail. In summer you can hear the reeds rustling by the water. The wood, the old asphalt, the packed dirt past the fork and the boulders by the side track follow street views from 2025, and the ditch and the slope to the lake follow two winter views from 2017. The place of each tree is a guess.',
+      'Look left across the ditch for a glimpse of the lake between the pines. Beyond the bend, two openings in the blue fence lead to a sandy trail. In summer you can hear the reeds rustling by the water. Past the fork the old asphalt gives way to packed dirt, and boulders lie by the side track. The place of each tree is a guess.',
   },
   {
     id: 'pond-fork',
@@ -1549,9 +1549,9 @@ export const places = [
     photos: ['ladozhskaya', 'ladozhskaya-house'],
     render: true,
     aboutRu:
-      'Короткая улица ведёт от Пионерской во двор кирпичного общежития. Над входом нависает бетонный козырёк на двух зелёных столбах, рядом клонится старый клён, на балконах сушится бельё. Асфальт потрескался, в ямах стоят лужи. В начале улицы магазинчик под синей крышей, за ивами мастерская в доме 6. Двор и магазин сделаны по снимкам 2019 и 2025 годов, торец и западная стена общежития по фотографии 2020 года. Скрытые стороны дома 6, сараи в конце улицы и высота деревьев приблизительные.',
+      'Короткая улица ведёт от Пионерской во двор кирпичного общежития. Над входом нависает бетонный козырёк на двух зелёных столбах, рядом клонится старый клён, на балконах сушится бельё. Асфальт потрескался, в ямах стоят лужи. В начале улицы магазинчик под синей крышей, за ивами мастерская в доме 6. Скрытые стороны дома 6, сараи в конце улицы и высота деревьев приблизительные.',
     about:
-      'A short street leads from Pionerskaya into the yard of the brick dormitory. A concrete canopy hangs over the entrance on two green posts, an old maple leans beside it, and washing dries on the balconies. The asphalt is cracked, with puddles in the holes. A small shop with a blue roof stands at the start of the street, and the workshop at No. 6 is behind the willows. The yard and the shop follow street views of 2019 and 2025. The end wall and the west wall of the dormitory follow a photo of 2020. The hidden sides of No. 6, the sheds at the far end and the heights of the trees are estimates.',
+      'A short street leads from Pionerskaya into the yard of the brick dormitory. A concrete canopy hangs over the entrance on two green posts, an old maple leans beside it, and washing dries on the balconies. The asphalt is cracked, with puddles in the holes. A small shop with a blue roof stands at the start of the street, and the workshop at No. 6 is behind the willows. The hidden sides of No. 6, the sheds at the far end and the heights of the trees are estimates.',
   },
   {
     id: 'reed-lake',
@@ -1605,9 +1605,9 @@ export const places = [
     photos: ['shkolnaya', 'shkolnaya-blue-house', 'kooperatsii'],
     render: true,
     aboutRu:
-      'Школьная улица это само шоссе в сосновом лесу, почти в двух километрах к юго-западу от станции. Здесь остановка, старый бревенчатый дом 1 и поворот на улицу Кооперации. Ещё один кусок улицы лежит в километре западнее: там бревенчатый дом на поляне и синий дом с оранжевым забором. К 2025 году дом 1 сгорел, поэтому он стоит таким, каким виден на более старом снимке сверху. Остальное сделано по панорамам мая 2025 года. Высота домов, скрытые стены и места столбов приблизительные.',
+      'Школьная улица это само шоссе в сосновом лесу, почти в двух километрах к юго-западу от станции. Здесь остановка, старый бревенчатый дом 1 и поворот на улицу Кооперации. Ещё один кусок улицы лежит в километре западнее: там бревенчатый дом на поляне и синий дом с оранжевым забором. К 2025 году дом 1 сгорел, поэтому он стоит таким, каким виден на более старом снимке сверху. Высота домов, скрытые стены и места столбов приблизительные.',
     about:
-      'Shkolnaya Street is the highway itself, among pines almost two kilometres south-west of the station. There is a bus stop, the old log house No. 1 and the turning to Kooperatsii Street. A second piece of the street lies a kilometre further west, with a timber house in a clearing and a blue house behind an orange fence. No. 1 had burnt down by 2025, so it stands here as an older view from above shows it. The rest follows street views of May 2025. The heights of the houses, their hidden walls and the places of the poles are estimates.',
+      'Shkolnaya Street is the highway itself, among pines almost two kilometres south-west of the station. There is a bus stop, the old log house No. 1 and the turning to Kooperatsii Street. A second piece of the street lies a kilometre further west, with a timber house in a clearing and a blue house behind an orange fence. No. 1 had burnt down by 2025, so it stands here as an older view from above shows it. The heights of the houses, their hidden walls and the places of the poles are estimates.',
   },
   {
     id: 'almaz',
