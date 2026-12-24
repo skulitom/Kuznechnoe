@@ -325,6 +325,84 @@ test('letting go high up is a fall, hands that find the rock again are a catch, 
   assert.equal(down.bag.climbs.fall, 0, JSON.stringify(down.bag.climbs))
 })
 
+// Somebody who comes to the edge of a wall from above and climbs down over it.
+function descend(c) {
+  const earned = [], bag = drawer().open(id => earned.push(id))
+  let log
+  const who = visitor(c.x - 3 * c.nx, c.z - 3 * c.nz, atan2(-c.nx, -c.nz), { tell: (kind, limb) => log?.tell(kind, limb) }), { s, player } = who
+  log = climbLog({ s, player, bag })
+  const step = (side, lift) => {
+    player.step(1 / 60, side, lift, false)
+    log.step(1 / 60)
+  }
+  for (let i = 0; i < 600 && !player.edgeBelow(); i++) step(0, -.5)
+  assert.ok(player.climbDown(), 'there is a way down')
+  return { ...who, step, bag, earned, foot: c.top - c.rise }
+}
+
+test('a fall that ends flat on the back counts like any other', () => {
+  // How it ends depends on the rock and on luck, so let go in several places.
+  const lay = [7.5, 8, 8.5, 9, 9.5, 10, 10.5].some(height => {
+    const v = climb(wallNear(1198, -1493), { until: up => up > height }), from = v.feet()
+    v.player.step(1 / 60, 0, 0, false, undefined, true)
+    for (let i = 0; i < 300 && !v.s.seat; i++) v.step(0, 0)
+    if (!v.s.seat?.fallen) return false
+    assert.ok(from - v.feet() > 5 && abs(v.bag.climbs.fall - (from - v.feet())) < .3, `${(from - v.feet()).toFixed(1)} m, ${JSON.stringify(v.bag.climbs)}`)
+    return true
+  })
+  assert.ok(lay, 'one of them did')
+})
+
+test('a hop onto a block at the foot of a wall is part of the wall, unless one stays up there', () => {
+  const wall = (pause, blocks = 1) => {
+    let ground = 0
+    const bag = drawer().open(), s = { mode: 'walk', x: 0, z: 0, jump: 0 }, log = climbLog({ s, bag, player: { climbing: false, onRoof: false, surface: () => ground } })
+    const go = (seconds, jump = 0) => {
+      s.jump = jump
+      for (let t = 0; t < seconds; t += 1 / 60) log.step(1 / 60)
+    }
+    go(1)
+    while (blocks--) {
+      go(.1, 1.6)
+      ground += 1.5
+      go(pause)
+    }
+    go(.1, .5)
+    s.climb = { y: ground + .5 }
+    log.tell('grab')
+    for (; s.climb.y < 9; s.climb.y += .1) log.step(1 / 60)
+    s.climb = null
+    ground = 9
+    log.tell('over')
+    go(.3)
+    return bag.climbs.wall
+  }
+  assert.ok(abs(wall(.1) - 9) < .01, wall(.1) + ' m with a hop')
+  assert.ok(abs(wall(1) - 7.5) < .01, wall(1) + ' m after a rest')
+  assert.ok(wall(.1, 4) < 5, 'nobody climbs a hill by hopping up on it')
+})
+
+test('on the way down from the top a fall begins where the hands let go, not at the top', () => {
+  const v = descend(wallNear(1198, -1493)), { s, player, step, earned, bag } = v
+  while (s.climb && v.feet() > v.foot + 7) step(0, 1)
+  // From hold to hold, to the side: the hands were never off for long.
+  let leapt = 0
+  for (let i = 0; i < 240 && leapt < 2; i++) {
+    if (!leapt && s.climb && s.climb.side) player.jump()
+    if (!s.climb) leapt = 1
+    else if (leapt) leapt = 2
+    step(1, 0)
+  }
+  assert.equal(leapt, 2, 'one leap along the wall')
+  assert.ok(!earned.includes('caught'))
+  for (let i = 0; i < 3600 && s.climb && v.feet() > v.foot + 2; i++) step(0, 1)
+  assert.ok(s.climb, 'still on the wall')
+  const from = v.feet()
+  player.step(1 / 60, 0, 0, false, undefined, true)
+  for (let i = 0; i < 300; i++) step(0, 0)
+  assert.ok(from - v.feet() < 4 && bag.climbs.fall < 4, `${(from - v.feet()).toFixed(1)} m, ${JSON.stringify(bag.climbs)}`)
+})
+
 test('the highest point counts on foot, not on a roof or after a jump over the map', () => {
   const bag = drawer().open(), s = { mode: 'walk', x: 0, z: 0, jump: 0 }, player = { climbing: false, onRoof: false, surface: x => 20 + x / 10 }, log = climbLog({ s, player, bag })
   bag.walk = { from: [0, 0], at: [0, 0], via: [] }

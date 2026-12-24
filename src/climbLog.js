@@ -7,6 +7,8 @@ const stroll = 2.5
 const sway = .4
 // Farther down than a jump on the spot comes back.
 const fell = 1.6
+// No jump gets the boots higher up than this.
+const hop = 2
 // Farther than a sprint could go in one frame is a trip over the map.
 const trip = 12
 const heights = [[5, 'offGround'], [10, 'tenMetres'], [20, 'quarryWall']]
@@ -43,7 +45,8 @@ export function climbLog({ s, player, bag }) {
     // After a fall the way down starts again.
     if (top !== undefined) climb.high = y
     climb.over = climb.rest = false
-    top = undefined
+    // From here on a fall begins where the hands were, not where the boots last stood.
+    top = stood = undefined
   }
   function reach(y) {
     if (climb.other) return
@@ -55,18 +58,21 @@ export function climbLog({ s, player, bag }) {
     for (const [metres, id] of heights) if (climb.best >= metres) bag.unlock(id)
     if (climb.high - y >= 8) bag.unlock('downClimb')
   }
+  function land(y) {
+    if (top - y > 2) bag.climbedTo({ fall: top - y })
+  }
   function stand(y) {
-    const drop = top - y
-    if (drop > 2) bag.climbedTo({ fall: drop })
+    land(y)
     // Down again, on the ground or on some ledge.
-    if (drop > fell) finish()
+    if (top - y > fell) finish()
     if (climb && !climb.rest) {
       if (climb.over) reach(y)
       if (climb.over && !climb.other && raining(s.weather) && y - climb.low >= 4) bag.unlock('wetRock')
       Object.assign(climb, { rest: true, x: s.x, z: s.z, y })
       write()
     } else if (climb && (hypot(s.x - climb.x, s.z - climb.z) > stroll || abs(y - climb.y) > 1)) finish()
-    stood = y
+    // A hop onto a block at the foot of a wall is part of the wall, unless one stays up there.
+    stood = top !== undefined && y - stood < hop ? min(y, stood) : y
     top = undefined
   }
   return {
@@ -76,6 +82,8 @@ export function climbLog({ s, player, bag }) {
       // On a sled, on a bench or on a friend nobody climbs or falls.
       const carried = s.ride || s.seat || s.onShoulders
       if (carried || hypot(s.x - lastX, s.z - lastZ) > trip) {
+        // The longest falls end flat on the back, and that is a seat as well.
+        if (s.seat?.fallen) land(feet())
         finish()
         stood = top = undefined
       }
