@@ -46,8 +46,10 @@ about.duck = about.duckling = about.drake
 export const isAbout = (kind, s) => about[kind](s)
 
 // What a hand can offer them. Ducks, pigeons and sparrows know very well what bread is.
-const crumbly = new Set(['borodinsky', 'darnitsky', 'nareznoy', 'bulochka', 'vatrushka', 'solomka', 'semechki', 'fire-bread', 'pryanik'])
+const crumbly = new Set(['borodinsky', 'darnitsky', 'nareznoy', 'kirpich', 'fire-bread', 'bublik', 'sushki', 'solomka', 'semechki', 'palochki',
+  'bulochka', 'slivochnaya', 'vatrushka', 'kalitka', 'pirozhok', 'sloyka', 'pryanik', 'kurabye', 'ovsyanoe', 'sweets-jubilee', 'sweets-vanilla', 'sweets-tea'])
 export const crumbs = food => crumbly.has(food)
+export const crumbIds = [...crumbly]
 export const beggars = new Set(['drake', 'duck', 'duckling', 'pigeon', 'sparrow'])
 
 // Flocks on the water, close enough to the bank to be seen from there. `water` gives the

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { periods, skies } from '../src/conditions.js'
-import { birdIds, birds, crew, crumbs, cranePair, groundFlock, gulls, inWedge, isAbout, swifts, underRoof, waterFlocks, wedge } from '../src/birdPlan.js'
+import { birdIds, birds, crew, crumbIds, crumbs, cranePair, groundFlock, gulls, inWedge, isAbout, swifts, underRoof, waterFlocks, wedge } from '../src/birdPlan.js'
 import { flocks, sight } from '../src/birds.js'
 import { birdGeometry, birdShapes, birdView } from '../src/birdView.js'
 import { calls } from '../src/farCalls.js'
@@ -148,7 +148,9 @@ test('standing quietly with bread brings the ducks over, and crumbs feed them', 
   assert.ok(fed.near < 5 && fed.crumbs > 6 && fed.eaten > 3, JSON.stringify(fed))
   assert.ok(without.near > fed.near && without.crumbs === 0)
   for (const id of foodIds) assert.equal(typeof crumbs(id), 'boolean')
-  for (const id of ['borodinsky', 'nareznoy', 'semechki', 'fire-bread']) assert.ok(isFood(id) && crumbs(id))
+  // Everything on the list can be held, and no kind of loaf is left out.
+  for (const id of crumbIds) assert.ok(isFood(id), id)
+  for (const id of ['borodinsky', 'darnitsky', 'nareznoy', 'kirpich', 'fire-bread', 'bublik', 'semechki']) assert.ok(crumbs(id), id)
   assert.ok(!crumbs('kvas') && !crumbs(undefined))
 })
 
