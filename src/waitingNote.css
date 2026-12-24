@@ -38,6 +38,13 @@
     top: calc(max(14px, env(safe-area-inset-top)) + 152px);
   }
 }
+/* On a tablet the name of the game reaches down there, except where the arrows of the friends are. */
+@media (min-width: 761px) and (max-width: 990px) and (min-height: 601px) {
+  #app[data-mode='aerial'] #waitingNote,
+  #app[data-mode='walk']:not(.locked):has(#walkFriend[hidden]) #waitingNote {
+    top: calc(max(25px, env(safe-area-inset-top)) + 78px);
+  }
+}
 #app.locked #waitingNote {
   top: max(16px, env(safe-area-inset-top));
 }
@@ -49,8 +56,9 @@
 #app[data-mode='map'] #waitingNote {
   top: calc(max(25px, env(safe-area-inset-top)) + 127px);
 }
+/* On a narrow screen the 3D view has its switch there. */
 @media (max-width: 760px) {
-  #app[data-mode='map'] #waitingNote {
+  #app:not([data-mode='walk']) #waitingNote {
     top: calc(max(14px, env(safe-area-inset-top)) + 103px);
   }
 }

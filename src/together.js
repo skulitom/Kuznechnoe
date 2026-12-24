@@ -203,6 +203,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     lost: tr('Связь потеряна. Попробуйте подключиться снова.', 'Connection lost. Try joining again.'),
     ended: expired ? tr('Ведущий не вернулся. Прогулка закончилась.', 'The host didn’t come back. The walk is over.') : tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
   })
+  const leftAlone = () => tr('Друг вышел. Приглашение ещё действует.', 'Your friend left. The invite is still active.')
   // A guest starts out beside the friend who invited them. After that, finding
   // each other again is part of the walk.
   function meet(p) {
@@ -412,6 +413,11 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       entry.pace.clear()
       refreshGroup()
       if (others.length) tell(playerName(slot) + tr(' вышел', ' left'), 2300)
+      // The last one who was expected back.
+      else if (mode === 'waiting') {
+        away = s.hid = false
+        tell(leftAlone())
+      }
     },
     onPoint(at, slot) {
       if (!others.some(o => o.slot === slot)) return
@@ -466,12 +472,13 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         settling = performance.now() + 2600
         catNews = 0
         if (showing()) modal.close()
-        if (was === 'returning') {
+        if (away) {
           // What they have planted and what clings to them is told anew.
           standing.clear()
-          clothes.clear()
-        }
-        if (away) {
+          for (const slot of [...clothes.keys()]) {
+            clothes.delete(slot)
+            dress(slot)
+          }
           reunion = performance.now() + 3000
           if (gone !== 'heir') tell(tr('Снова вместе', 'Together again'), 2300)
         } else tell(tr('Друг рядом', 'Walking together'), 2300)
@@ -481,12 +488,13 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         if (gone === 'heir') tell(successor, 6000)
         if (showing()) open()
       } else if (next !== 'idle') {
-        if (next !== 'waiting' || gone === 'heir' && !others.length) away = false
-        if (was === 'connected' && next === 'waiting')
-          tell(tr('Друг вышел. Приглашение ещё действует.', 'Your friend left. The invite is still active.'))
+        if (next !== 'waiting' || gone === 'heir' && !others.length) away = s.hid = false
+        if (was === 'connected' && next === 'waiting') tell(leftAlone())
         if (showing()) open()
         else if (message) tell(message, 5000)
       }
+      // A phone may drop this tab without a word, and then it has to know who leads.
+      if (document.hidden && party.active) keepSession()
     },
   })
   function updateButton() {
@@ -689,7 +697,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     if (el('heir')) el('heir').textContent = tr('Если уйдёте, дальше поведёт ', 'If you leave, ') + playerName(heir) + tr('.', ' leads on.')
     if (el('leaveWalk'))
       el('leaveWalk').onclick = () => {
-        const next = heir !== undefined && playerName(heir)
+        // Somebody may have looked away since this was drawn.
+        const first = party.heir, next = heir !== undefined && first !== undefined && playerName(first)
         // They can come back by the same invite.
         guestCode = next ? pass : ''
         if (next) party.handOver()
@@ -698,6 +707,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
         tell(next ? tr('Вы гуляете самостоятельно. Друзей ведёт ', 'Walking solo. Your friends follow ') + next : tr('Вы гуляете самостоятельно', 'Walking solo'))
       }
     if (el('endWalk')) el('endWalk').onclick = () => {
+      guestCode = ''
       party.leave()
       modal.close()
       tell(tr('Вы гуляете самостоятельно', 'Walking solo'))
@@ -817,6 +827,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       resume(world && lastGroup())
     },
     get others() { return others },
+    // Whoever stands there until the host is back feels nothing, and what they are given is lost.
+    get awake() { return away ? [] : others },
     // Somebody else decides what the cats do.
     get led() { return mode === 'connected' && others.length > 0 && !party.leads },
     // Nobody is on the map of someone who hides, and they are on nobody's.

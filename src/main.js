@@ -3277,7 +3277,7 @@ async function start() {
     },
     invalidate: () => { dirty = true },
   })
-  pals = palPlay({ s, player, bag, friends: () => friends.others, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
+  pals = palPlay({ s, player, bag, friends: () => friends.awake, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
     spend() {
       remedy.spend()
       bag.unlock('plantain')
