@@ -27,7 +27,7 @@ export function carrying() {
         const dry = !(base.depth > .03)
         Object.assign(r, { on: base.slot, x: base.x - p.x, y: dry ? base.y + shoulderHeight(base) - p.y : 0, z: base.z - p.z })
         p.onMe = base === me
-      }
+      } else r.on = null
       // Nobody jumps from one place to the other.
       r.share = base ? min(1, r.share + 7 * dt) : max(0, r.share - 4 * dt)
       p.x += r.x * r.share

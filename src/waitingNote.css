@@ -33,8 +33,8 @@
   #waitingNote {
     top: calc(max(14px, env(safe-area-inset-top)) + 52px);
   }
-  /* Messages wait below it. */
-  #app:has(#waitingNote:not([hidden])) #status {
+  /* Messages wait below it. On the map they are at the bottom anyway. */
+  #app:not([data-mode='map']):has(#waitingNote:not([hidden])) #status {
     top: calc(max(14px, env(safe-area-inset-top)) + 152px);
   }
 }
@@ -44,6 +44,20 @@
 /* Under the arrows of the friends, while they are there. */
 #app[data-mode='walk']:has(#walkFriend:not([hidden])) #waitingNote {
   margin-top: 54px;
+}
+/* On the map it stands below the search. */
+#app[data-mode='map'] #waitingNote {
+  top: calc(max(25px, env(safe-area-inset-top)) + 127px);
+}
+@media (max-width: 760px) {
+  #app[data-mode='map'] #waitingNote {
+    top: calc(max(14px, env(safe-area-inset-top)) + 103px);
+  }
+}
+@media (max-height: 540px) {
+  #app[data-mode='map'] #waitingNote {
+    top: 115px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   #waitingNote,

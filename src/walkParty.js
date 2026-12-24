@@ -403,16 +403,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     return !room?.host ? [] : [...room.links.values()].filter(link => link.t !== undefined && link.conn.open)
       .sort((a, b) => late(a) - late(b) || number(a.id) - number(b.id))
   }
-  // Leave the walk to a friend. They agree first, so that somebody surely leads before the
-  // others are sent looking for them.
+  // Leave the walk to a friend. First comes a question, to be sure that somebody hears it. Who
+  // leads is said to everybody at once and only one time, or two of them would.
   function handOver() {
     const waiting = heirs()
     if (!waiting.length) return end()
     const r = quit()
-    let over = false
+    let over = false, left
     function finish(...words) {
+      if (over) return
       over = true
-      clearTimeout(r.wait)
+      clearInterval(r.timer)
       for (const { conn } of r.links.values()) if (conn.open) for (const word of words) conn.send(word)
       // Then the invitation is free for whoever leads now.
       setTimeout(() => r.peer?.destroy(), 300)
@@ -420,13 +421,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     function ask() {
       const next = waiting.shift()
       if (!next) return finish('bye')
-      const word = 'heir ' + next.id
+      left = waiting.length ? 15 : 40
       // Older pages only hear that they should wait.
-      next.conn.on('data', text => !over && text === word && finish(word, 'wait'))
-      next.conn.send(word)
-      r.wait = setTimeout(ask, 1500)
+      next.conn.on('data', text => text === 'lead' && finish('heir ' + next.id, 'wait'))
+      next.conn.send('lead')
     }
     ask()
+    // In small steps, so that a page that stutters still hears the answer first.
+    r.timer = setInterval(() => --left || ask(), 100)
     changed('idle', null)
   }
   function broadcast(message, source = 0, reliable = false) {
@@ -542,7 +544,6 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       local.clear()
       nextItem = Math.max(nextItem, ...Array.from(r.items.keys(), id => id + 1))
       for (const [id, item] of r.items) local.set(id > 0 ? id : nextItem++, item)
-      link.conn.send('heir ' + next)
       const { peer } = quit()
       setTimeout(() => peer.destroy(), 300)
       // Those who are about to come back find their places free.
@@ -605,6 +606,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (r.links.get(link.id) !== link) return
         if (data === 'bye') return drop(link, 'ended')
         if (!host && data === 'wait') return drop(link, 'wait')
+        // The host is about to leave and asks whether I am there to lead.
+        if (!host && data === 'lead') return conn.send('lead')
         if (!host && data.startsWith('heir ')) {
           const next = guestSlots.find(slot => data === 'heir ' + slot)
           if (next) succeed(next, link)

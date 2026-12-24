@@ -86,12 +86,18 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   function standStill(p) {
     p.busy = 'away'
     if (p.jumping || p.onShoulders) Object.assign(p, { y: player.surface(p.x, p.z), jumping: false, onShoulders: false })
-    const { badge, pace } = visitors.get(p.slot)
-    badge.classList.add('away')
-    pace.clear()
+    const entry = visitors.get(p.slot)
+    entry.badge.classList.add('away')
+    entry.pace.clear()
+    // Whatever they are doing when they come back is news.
+    entry.told = null
+    entry.moving = 0.64
+    invalidate()
   }
 
   const carry = carrying()
+  // For how long I have been standing upright with somebody on my shoulders.
+  let laden = 0
   // Whether anybody stands on the shoulders of someone at this spot.
   const carries = p => [s, ...others].some(q => q !== p && q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 1)
   function busy() {
@@ -133,10 +139,10 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     return Math.hypot(p.x - camera.x, p.z - camera.z) < 24 ? close : far
   }
   function showFriends(y) {
-    const wet = s.immersion > .03
+    const wet = s.immersion > .03, below = s.onShoulders && others.find(p => !p.onShoulders && Math.hypot(p.x - s.x, p.z - s.z) < 1)
     let cue = s.flip ? tr('Сальто назад!', 'Backflip!')
       : !s.onShoulders ? '' : s.waterLevel != null ? tr('Прыгай, когда друг выныривает', 'Jump as they come up')
-        : tr('Прыгай, когда друг встаёт', 'Jump as they stand')
+        : below?.crouch < .1 ? '' : tr('Прыгай, когда друг встаёт', 'Jump as they stand')
     for (const p of others) {
       const { badge, pointer, metres, incoming } = visitors.get(p.slot)
       const dx = p.x - s.x, dz = p.z - s.z
@@ -152,6 +158,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       badge.classList.toggle('hid', !!(p.hid || s.hid))
       badge.classList.toggle('calling', visitors.get(p.slot).calling > 0)
       badge.classList.toggle('waving', incoming > 0 || !!points.arm(p.slot))
+      if (!cue && p.onMe && laden && laden < 5) cue = tr('Можно идти, друг держится', 'You can walk, they hold on')
       if (!cue && p.onShoulders && s.crouch >= 0.55 && distance < 2)
         cue = wet ? tr('Вынырни для толчка', 'Come up to boost') : tr('Встань для толчка', 'Stand to boost')
       if (!cue && p.crouch >= 0.55 && s.crouch < 0.55 && !p.onShoulders && !p.jumping && !p.climbing && !s.jump && distance < 3.5 && !carries(p))
@@ -250,7 +257,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     // The host leaves, and somebody else leads and looks after the town from now on.
     onHeir(next, left, mine) {
       if (mine) for (const kept of [fires(), angels()]) kept.adopt()
-      successor = playerName(left) + tr(' вышел. ', ' left. ') + (mine ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
+      successor = playerName(left) + tr(' уходит. ', ' left. ') + (mine ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
     },
     // Frames are what friends walk in. A pose is as old as the last one.
     clock: () => document.timeline?.currentTime ?? performance.now(),
@@ -865,6 +872,7 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, riding: s.onShoulders } : null, now = performance.now()
       for (const p of others) visitors.get(p.slot).even = visitors.get(p.slot).pace.step(dt, now, p)
       carry(others, camera && { ...camera, slot: party.slot, crouch: s.crouch, depth: s.immersion, onShoulders: s.onShoulders, jumping: s.jump > .03, climbing: player.climbing, seatYaw: s.seat?.yaw }, dt, p => visitors.get(p.slot).even)
+      laden = camera && !s.crouch && others.some(p => p.onMe) ? laden + dt : 0
       for (const p of others) {
         const entry = visitors.get(p.slot), { even } = entry
         // Nor can they be seen from above.

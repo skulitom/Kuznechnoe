@@ -359,6 +359,22 @@ test('a friend who does not answer is passed over', async t => {
   assert.equal(two.party.session.host, true)
 })
 
+// Seen in the browser: a page that stuttered as its player left had asked two friends by the time
+// it heard the first of them, and then both led with the same invitation.
+for (const [late, leads] of [[[1700, 0], 2], [[1700, 1800], 1], [[2900, 900], 2], [[0, 0], 1]]) {
+  test(`only one friend ever leads, though they answer after ${late.join(' and ')} ms`, async t => {
+    const { wait, host, all: [, ...friends] } = await group(t, 2, today)
+    friends.forEach(({ peer: { links: [link] } }, i) => {
+      const { send } = link
+      link.send = data => data === 'lead' ? setTimeout(send, late[i], data) : send(data)
+    })
+    host.party.handOver()
+    await wait(10)
+    assert.deepEqual(friends.map(w => [w.party.leads, w.party.lead, w.states.at(-1)]), [[leads === 1, leads, 'connected'], [leads === 2, leads, 'connected']])
+    assert.deepEqual(friends.map(sees), [[[2, 20]], [[1, 10]]])
+  })
+}
+
 function visit(type, stored, wasDiscarded = false) {
   return {
     document: { wasDiscarded }, performance: { getEntriesByType: () => [{ type }] },

@@ -5,9 +5,11 @@ import test from 'node:test'
 import { internet, until, wait } from './coopNetwork.mjs'
 import { campfirePlay } from '../src/campfire.js'
 import { makeFire, writeFire } from '../src/firePlan.js'
+import { heavyPlay } from '../src/heavy.js'
 import { pocket } from '../src/pocket.js'
 import { ropePlay } from '../src/ropes.js'
 import { sharedDoors } from '../src/sharedDoors.js'
+import { teaPlay } from '../src/teaPlay.js'
 import { position, walkParty } from '../src/walkParty.js'
 import { walkPeer } from '../src/walkPeer.js'
 
@@ -19,6 +21,8 @@ function page(net, name, x) {
   const me = { s, x, seen: new Map(), states: [], doors: sharedDoors(s) }, guest = () => !!me.party && !me.party.schedulesBlasts
   me.fires = campfirePlay({ s, player, bag: pocket(() => {}, null, null), guest, send: text => me.party.tellFire(text), ask: deed => me.party.askFire(deed) })
   me.ropes = ropePlay({ guest, send: text => me.party.tellRope(text), ask: deed => me.party.askRope(deed) })
+  me.tea = teaPlay({ s, bag: pocket(() => {}, null, null), offBy: () => 1, guest, send: text => me.party.tellTea(text), ask: deed => me.party.askTea(deed) })
+  me.heavy = heavyPlay({ s, player, guest })
   me.party = walkParty({
     makePeer: (id, pass) => walkPeer(Peer, id, pass, { Socket }), clock: () => performance.now(), sample: () => position(s, player),
     receive: (p, first, slot) => me.seen.set(slot, p), removed: slot => me.seen.delete(slot),
@@ -29,6 +33,8 @@ function page(net, name, x) {
     },
     onFire: (text, pose) => pose ? me.fires.requested(text, pose) : me.fires.receive(text), fireNews: () => me.fires.news(),
     onRope: (text, pose) => pose ? me.ropes.requested(text, pose) : me.ropes.receive(text), ropeNews: () => me.ropes.news(),
+    onTea: (text, pose, slot) => pose ? me.tea.requested(text, pose, slot) : me.tea.match(text), teaNow: () => me.tea.row(),
+    onHeavy: text => me.heavy.match(text), heavyNow: () => me.heavy.row(),
     onDoor: (i, way) => me.doors.turn(i, way), onDoors: (row, first) => me.doors.match(row, first), doorsNow: () => me.doors.row(),
     onHeir: (next, left, mine) => {
       me.news = [next, left, mine]
@@ -37,7 +43,7 @@ function page(net, name, x) {
   })
   me.town = () => ({
     fires: Array.from(me.fires.fires.values(), f => [f.id, Math.round(f.wood), f.lit]).filter(f => f[1]).sort((a, b) => a[0] - b[0]),
-    ropes: me.ropes.ropes, doors: me.doors.row(), things: Array.from(me.party.drops.values(), i => [i.k, i.x, i.by]).sort((a, b) => a[1] - b[1]),
+    ropes: me.ropes.ropes, doors: me.doors.row(), tea: me.tea.row(), heavy: me.heavy.row(), things: Array.from(me.party.drops.values(), i => [i.k, i.x, i.by]).sort((a, b) => a[1] - b[1]),
   })
   return me
 }
@@ -59,12 +65,17 @@ for (const [how, strict] of [['over direct links', []], ['through a server', ['o
     assert.ok(one.ropes.use({ x: 1, y: 11, z: 1, yaw: 0, length: 9 }, one.s ? { x: 1, y: 10, z: 1 } : null))
     one.doors.turn(3, 1)
     one.party.turnDoor(3, 1)
+    // Four glasses left in the pot, one on the table, and the log and the car are not where they were.
+    const poured = '- 4 02000', moved = '650.1 -140.2 0.3 0 2'
+    one.tea.match(poured)
+    one.party.tellTea(one.tea.row())
+    one.heavy.match(moved)
     const number = Object.fromEntries([one, two, three].map((p, i) => [i, p.party.slot]))
     three.party.toss({ k: 'sticks', x: 22, y: 10, z: 1, a: 0, s: 7 })
     two.party.toss({ k: 'leaves', x: 12, y: 10, z: 1, a: 0, s: 8 })
-    await until(() => [two, three].every(p => p.town().things.length === 2 && p.town().fires.length && p.town().ropes.length && p.doors.row() === one.doors.row()))
+    await until(() => [two, three].every(p => p.town().things.length === 2 && p.town().fires.length && p.town().ropes.length && p.doors.row() === one.doors.row() && p.heavy.row() === moved && p.tea.row() === poured))
     const town = one.town()
-    assert.deepEqual([town.fires, town.ropes.length, town.doors[3]], [[[140, 5, true]], 1, '1'])
+    assert.deepEqual([town.fires, town.ropes.length, town.doors[3], town.tea, town.heavy], [[[140, 5, true]], 1, '1', poured, moved])
 
     // Whoever joined second leads now. They may have found their way in either order.
     const heir = [two, three].find(p => p.party.slot === one.party.heir), other = heir === two ? three : two, before = Date.now()
@@ -83,7 +94,7 @@ for (const [how, strict] of [['over direct links', []], ['through a server', ['o
     // Somebody comes late, by the link that was sent at the beginning.
     four.party.start(one.code)
     await until(() => four.seen.size === 2 && four.party.slot === 0, 9000)
-    await until(() => four.town().things.length === 2 && four.town().fires.length === 1)
+    await until(() => four.town().things.length === 2 && four.town().fires.length === 1 && four.heavy.row() === moved)
     assert.deepEqual({ ...four.town(), ropes: town.ropes }, town)
     assert.deepEqual([numbers(four), numbers(heir), numbers(other)], [[1, 2], [0, 2], [0, 1]])
     assert.deepEqual([one.party.active, one.town().things.length, number[0]], [false, 2, 0])

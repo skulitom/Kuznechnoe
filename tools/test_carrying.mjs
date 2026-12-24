@@ -188,3 +188,17 @@ test('from a friend’s shoulders the climb starts higher up, and the friend sta
     assert.ok(from > 2 && b.s.climb, `${from} m up, at cliff ${c.index}`)
   }
 })
+
+test('whoever jumps from one friend to another is drawn on the right shoulders', () => {
+  const carry = carrying(), first = { slot: 0, x: 0, y: 10, z: 0 }, second = { slot: 1, x: 2, y: 10, z: 0 }
+  // What their page says every time, and where they are drawn.
+  const drawn = (x, onShoulders, frames) => {
+    let p
+    for (let i = 0; i < frames; i++) carry([first, second, p = { slot: 2, x, y: 11.4, z: 0, onShoulders }], null, 1 / 60)
+    return p
+  }
+  assert.ok(abs(drawn(.3, true, 30).x) < .01 && abs(drawn(.3, true, 1).y - 11.5) < .01)
+  assert.ok(drawn(1, false, 2).x < 1, 'gliding over')
+  assert.ok(abs(drawn(1.8, true, 30).x - 2) < .01)
+  assert.equal(drawn(3.5, false, 30).x, 3.5)
+})
