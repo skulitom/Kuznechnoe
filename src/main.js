@@ -51,6 +51,7 @@ import {
   Hand,
   HandHelping,
   Megaphone,
+  BottleWine,
   CircuitBoard,
   TrainFront,
   CircleDot,
@@ -138,6 +139,7 @@ import { cans, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, nearbyThing } from './fireworks.js'
 import { tossPlay } from './toss.js'
 import { openings } from './bins.js'
+import { withstands } from './glassPlan.js'
 import { newOpenings } from './litterPlan.js'
 import { campfirePlay, stokeTime } from './campfire.js'
 import { along, askFor } from './tossPlan.js'
@@ -156,6 +158,7 @@ import { cookPlay } from './cooking.js'
 import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
 import { food, fromFire, isFood, isRest } from './foodPlan.js'
+import { isPart } from './partPlan.js'
 import { dryBurs, findOrder, handful, isFind, mouthful } from './foragePlan.js'
 import { Mushroom } from './mushroomIcon.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
@@ -1315,7 +1318,7 @@ function tapeFailed() {
 }
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 function pickupTarget() {
-  return friends && nearbyThing(friends.drops, s, player)
+  return friends && (nearbyThing(friends.drops, s, player) ?? tosses?.top())
 }
 function putInHand(item) {
   if (s.binoculars) lowerLens()
@@ -1679,10 +1682,14 @@ const providers = [
     return what && { kind: 'pal', what, off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
   },
   () => remedy?.ready() && { kind: 'leaf', what: true, off: near },
-  () => !s.seat && tosses?.bin() && { kind: 'bin', what: true, off: 0 },
+  // Next to a bin a bottle on the ground goes first while you look at the bottle, but no seat does.
+  () => {
+    const b = !s.seat && tosses?.bin()
+    return b && { kind: 'bin', what: true, off: Math.min(.2, Math.max(0, offBy(b) - .12)) }
+  },
   () => {
     const what = !s.seat && wild?.target()
-    return what && { kind: 'plant', what, off: offBy(ground(what, .2)) }
+    return what && { kind: 'plant', what, off: offBy(ground(what, what.kind === 'part' ? .04 : .2)) }
   },
   () => {
     const what = campfire?.target()
@@ -1988,7 +1995,7 @@ function syncDoor() {
       burdock: tr('Оторвать репьи', 'Pull off burs'), branch: tr('Поднять палку', 'Pick up a stick'),
     }[plant.kind]
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, plantain: Plantain, branch: FlameKindling, mushroom: Mushroom, part: CircuitBoard }[plant?.kind] ?? Leaf, 17) + name
+      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, plantain: Plantain, branch: FlameKindling, mushroom: Mushroom, part: isPart(plant?.food) ? CircuitBoard : BottleWine }[plant?.kind] ?? Leaf, 17) + name
   } else if (hearth) {
     const { act, count, need, id } = hearth
     const name = act === 'lay' ? tr('Сложить костёр', 'Build a campfire')
@@ -3440,6 +3447,7 @@ async function start() {
       friends.throwSnowball(snow.aimed)
       return true
     },
+    strength: (x, z, high) => withstands(high ? 'stone' : bareIce(x, z) ? 'ice' : underfoot({ x, z, season: s.season, stairStep: s.stairStep }, false, player.stand(x, z)), s.season === 3 && !indoors(x, z) && !bareIce(x, z)),
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads, newOpenings(data)) : [] })
   chart = atlas(map, data, H, () => { dirty = true })
   guide = mapGuide(places, chart, icon, result => {

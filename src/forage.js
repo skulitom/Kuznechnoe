@@ -1,5 +1,6 @@
 import { bounds, eyeHeight } from './walk.js'
 import { crops, dryBurs, findIds, finds, handful, mouthful, ripe } from './foragePlan.js'
+import { isPart } from './partPlan.js'
 import { fall, hand } from './rooms.js'
 
 export const eatTime = .82, throwTime = .5
@@ -115,7 +116,7 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
       picked.set(p, { mask: 1, time })
       revision++
       sound(p.kind === 'part' ? 'clink' : 'pluck', p)
-      if (p.kind === 'part') tasted(p.food)
+      if (isPart(p.food)) tasted(p.food)
       return p.food
     }
     const id = finds[p.kind], room = handful[id] - s[id]

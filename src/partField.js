@@ -1,4 +1,5 @@
-import { collection, junkBox, oldSet } from './litterPlan.js'
+import { emptyBottles } from './glassPlan.js'
+import { collection, junkBox, litter, oldSet } from './litterPlan.js'
 import { market, yardBins } from './novostroyekPlan.js'
 import { binSpots, shopPoint } from './shopPlan.js'
 import { partIds } from './partPlan.js'
@@ -14,7 +15,7 @@ const home = [
   // Round the old television and the box of junk, and on top of them.
   on(22.9, 48.2, box, .345), row(23.5, 48.3), row(22.5, 48.05), on(24.08, 48.78, set, .575), row(23.36, 47.86), row(22.62, 48.56), row(24.2, 48.05), row(21.9, 47.72),
   // In front of the bins, on two of the lids and in the open bin.
-  row(20.62, 48.36), row(18.95, 48.5), row(17.3, 48.7), on(21.4, 49.08, lid(2), 1.363), on(18.5, 49.08, lid(0), 1.363), on(22.75, 49.2, lid(3), 1.216),
+  row(20.62, 48.36), row(18.95, 48.5), row(17.3, 48.7), on(21.4, 49.08, lid(2), 1.363), on(18.5, 49.08, lid(0), 1.363), on(22.75, 49.2, lid(3), .93),
   // By the bin at the door, the one on the square and the one at the stop.
   { at: [1205.75, 87.8] }, { at: [1192.6, 64.9] }, { at: [1250.95, 72] },
 ]
@@ -32,6 +33,10 @@ export function partSpots(day = today()) {
   }
   return [...home.map(spot(1)), ...away.map(spot(4))]
 }
+
+// Empty glass bottles among the litter, to pick up like the parts.
+export const bottleSpots = data => litter(data).filter(p => p.kind === 'bottle').map(({ x, z, turn, shade }) => (
+  { kind: 'part', food: emptyBottles[Math.floor(shade * 97) % emptyBottles.length], x, z, yaw: turn, seed: shade, size: 1, crop: 1 }))
 
 // The parts near a place. `ground` is the height of the land, and `drawn` that of the paving on
 // it, which is only known once the town is there.

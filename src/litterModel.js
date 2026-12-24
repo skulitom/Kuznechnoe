@@ -66,7 +66,7 @@ export function boxParts(kind, { width: w, depth: d, height: top }) {
   ])
 }
 
-// Cast concrete with upright ribs, wider at the top. The rubbish comes nearly up to the rim.
+// Cast concrete with upright ribs, wider at the top. The rubbish on the bottom leaves room for more.
 export function urnParts(kind, { width: w, depth: d, height: top }) {
   const paint = kind === 'white' ? 0xe4e2da : 0xb3aea2
   const at = (y, inset) => {
@@ -76,13 +76,13 @@ export function urnParts(kind, { width: w, depth: d, height: top }) {
   const ribs = [0, 1, 2, 3].flatMap(i => [-.12, -.04, .04, .12].map(u =>
     part(new T.BoxGeometry(.035, top - .14, .02).rotateX(.07).translate(u, top / 2, w / 2 - .018).rotateY(i * PI / 2), shaded(paint, i % 2 ? .95 : 1.02))))
   return merge([
-    ...vessel(at, .02, top, top - .2, .05, [paint, shaded(paint, .94)], shaded(paint, 1.05), 0x57524a), ...ribs,
-    block(.05, top - .15, -.04, .14, .08, .11, 0xdedcd2, .4, .3), block(-.07, top - .14, .05, .1, .07, .12, 0x8fa6bd, -.5, -.2), block(-.04, top - .15, -.09, .12, .05, .07, 0xb98a4e, 1, .2),
-    ...kind === 'urn' ? [part(new T.CylinderGeometry(.03, .032, .2, 9).rotateZ(.5).translate(.09, top - .04, .08), 0x7fa287)] : [],
+    ...vessel(at, .02, top, top - .3, .05, [paint, shaded(paint, .94)], shaded(paint, 1.05), 0x57524a), ...ribs,
+    block(.05, top - .27, -.04, .14, .06, .11, 0xdedcd2, .4, .3), block(-.06, top - .27, .05, .1, .05, .11, 0x8fa6bd, -.5, -.2), block(-.03, top - .27, -.08, .12, .05, .07, 0xb98a4e, 1, .2),
+    ...kind === 'urn' ? [part(new T.CylinderGeometry(.03, .032, .2, 9).rotateZ(.5).translate(.07, top - .16, .08), 0x7fa287)] : [],
   ])
 }
 
-// A steel container on four wheels, rusty along the bottom, with bags up to the brim.
+// A steel container on four wheels, rusty along the bottom, with bags up to about two thirds.
 export function containerParts({ width: w, depth: d, height: top }) {
   const foot = .17, green = 0x47705c
   const at = (y, inset) => {
@@ -92,14 +92,14 @@ export function containerParts({ width: w, depth: d, height: top }) {
   const worn = shade => (x, y) => y < foot + .02 ? 0x6b4632 : shaded(green, shade)
   const bags = [[-.34, .1, .25, 0x2c2f33], [.05, -.16, .27, 0xd9d8d2], [.36, .12, .24, 0x36383c], [-.12, .2, .19, 0x5b86a8], [.3, -.2, .17, 0xc9b482]]
   return merge([
-    ...vessel(at, foot, top, top - .34, .02, [worn(1), worn(.9)], 0x33493f, 0x3a322b),
+    ...vessel(at, foot, top, top - .62, .02, [worn(1), worn(.9)], 0x33493f, 0x3a322b),
     ...[[0, d / 2, w + .05, .05], [0, -d / 2, w + .05, .05]].map(([x, z, l, t]) => block(x, top - .02, z, l, .055, t, 0x36534a)),
     ...[-1, 1].map(s => block(s * w / 2, top - .02, 0, .05, .055, d, 0x36534a)),
     // Upright creases, and the pins that the lorry lifts it by.
     ...[-1, 1].flatMap(s => [-.36, 0, .36].map(x => part(new T.BoxGeometry(.06, .82, .025).rotateX(s * .14).translate(x, .69, s * (d / 2 - .062)), 0x3e6351))),
     ...[-1, 1].map(s => part(new T.CylinderGeometry(.035, .035, .16, 8).rotateZ(PI / 2).translate(s * (w / 2 + .05), .93, 0), 0x55524c)),
     ...[-1, 1].flatMap(s => [-1, 1].map(t => part(new T.CylinderGeometry(.085, .085, .05, 10).rotateZ(PI / 2).translate(s * .4, .085, t * .27), 0x26272a))),
-    ...bags.flatMap(([x, z, r, color], i) => sack(r, color, i).map(g => g.rotateY(i).translate(x, top - .13 + .03 * (i % 2), z))),
+    ...bags.flatMap(([x, z, r, color], i) => sack(r, color, i).map(g => g.rotateY(i).translate(.94 * x, top - .5 + .03 * (i % 2), .94 * z))),
   ])
 }
 
@@ -197,6 +197,8 @@ export function drawLitter({ scene, data, H, material, season, lay }) {
   }))
   const roads = roadIndex([...data.roads, ...collectionWalks(data)]), groups = new Map()
   for (const { x, z, kind, turn: way, shade } of litter(data)) {
+    // Bottles are drawn one by one, because they can be picked up.
+    if (kind === 'bottle') continue
     const group = cellKey(x, z, 416)
     const under = paving.find(([ring, , west, east, north, south]) => x >= west && x <= east && z >= north && z <= south && Math.abs(ring[0][0] - x) < 30 && Math.abs(ring[0][1] - z) < 30 && outlineDistance(ring, x, z) > 0)
     const y = H(x, z) + (under ? under[1] : roads.blocked(x, z, null, 0) ? .066 : .012)
