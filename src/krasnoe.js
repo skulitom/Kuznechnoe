@@ -29,7 +29,7 @@ function front({ local, box, Batch, steps, angle, base, terrace }, root, map, si
   }
   put(mid, sill + 2.31, 0.17, 1.519, 0.3, 0.134, black)
   put(mid, head - 0.006, -deep / 2 + 0.05, wide, 0.012, deep + 0.1, reveal)
-  put(mid, sill - 0.04, -deep / 2 + 0.05, wide, 0.08, deep + 0.1, 0x8d867b)
+  put(mid, sill - 0.036, -deep / 2 + 0.05, wide, 0.08, deep + 0.1, 0x8d867b)
 
   const c = (pane.left + pane.right) / 2, broad = pane.right - pane.left, low = sill + pane.low, high = sill + pane.high, y = (low + high) / 2, tall = high - low
   for (const s of [-1, 1]) {

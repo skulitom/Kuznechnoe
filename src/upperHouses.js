@@ -295,7 +295,7 @@ export function upperHouses({
         const span = j ? 0.286 : 0.867
         const b = Math.min(low, H(...point(door, d))) - 0.186
         box(door, (b + y) * 0.5, d - span / 2, 1.555, y - b, span, 0x817765)
-        box(door, y - 0.042, d - 0.114, 1.63, 0.084, 0.261, 0xa8a092)
+        box(door, y - 0.037, d - 0.114, 1.63, 0.084, 0.261, 0xa8a092)
         steps.add(local(door, 0, d - span / 2), angle, 1.59, span, y)
         if (count >= 4) {
           const side = door + 0.742
