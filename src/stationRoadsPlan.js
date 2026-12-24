@@ -85,7 +85,7 @@ export const sandLots = [
   // The way into the open yard by the round building.
   [...[[206, 2.4], [210, 5], [215, 8.4], [219, 11.6]].map(p => xz(station, ...p)), [780.6, 984.6], [772.6, 994], [764.4, 1000.4], [764.6, 1009], [772, 1017], [786, 1012], [794, 1009], [799, 1003.4], ...[[262, 2.4]].map(p => xz(station, ...p))],
   // The mouth of the lane by No. 7.
-  [[867.6, 1086], [874.6, 1090.4], [883.4, 1087.6], [885.4, 1091.8], [880.6, 1096], [879.4, 1101.6], [873.4, 1097]],
+  [[867.6, 1086], [874.6, 1090.4], [879.6, 1089.4], [884.8, 1089.4], [880.9, 1094.2], [879.2, 1096.6], [879.9, 1099.6], [879.4, 1101.6], [873.4, 1097]],
   // The worn edge past the shop, where the lane from the platform comes out.
   [[262, 2.4], [263, 8], [270, 9.4], [278, 7.6], [286, 6.2], [298, 5.4], [310, 4.3], [318, 2.4]].map(p => xz(station, ...p)),
   // Round the garage of the quarry, and the two yards across the road.
@@ -116,7 +116,7 @@ export const roadPoles = [...roadside, ...measured, ...beyond].map(([u, w], i) =
 // The timber pole with its strut at the corner, one on the grass by the lane, and a thin concrete one behind it.
 const [cornerX, cornerZ, cornerA] = station.spot(14.6, -6.3)
 export const cornerPole = { x: cornerX, z: cornerZ, a: cornerA, high: 8.6 }
-export const lanePoles = [{ x: 877.6, z: 1080.6, high: 7.4, timber: true }, { x: 906.6, z: 1068.4, high: 8.6 }]
+export const lanePoles = [{ x: 877.6, z: 1080.6, high: 7.4, timber: true }, { x: 909.3, z: 1068.4, high: 8.6 }]
 // Faces the drivers who leave the street.
 export const yieldSign = (([x, z, a]) => ({ x, z, a: a + PI / 2 }))(station.spot(11.4, -5.2))
 

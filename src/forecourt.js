@@ -506,7 +506,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     [-47.8, -67.21, 14, 1],
     [-60.1, -68, 12, 3],
     [-3.6, -82.13, 10, 2],
-    [13.14, -95.91, 8.94, 0],
+    [8.96, -95.19, 8.94, 0],
   ]) {
     tree(u, w, h, k, w < -60, hue, light)
   }
