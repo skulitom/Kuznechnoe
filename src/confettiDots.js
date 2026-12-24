@@ -3,7 +3,7 @@ import { flakeShape, paperPaint } from './popperModel.js'
 
 // Confetti that has come down on somebody's hat and shoulders. It drops off by
 // itself after a minute or so, and at once in the water.
-const most = 12, size = .0125
+const most = 14, size = .0125
 let shape, paint
 const nothing = new T.Matrix4().makeScale(0, 0, 0)
 export function confettiDots() {

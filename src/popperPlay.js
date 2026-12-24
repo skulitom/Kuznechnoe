@@ -6,7 +6,7 @@ import { eyeHeight } from './walk.js'
 // Party poppers. Friends only say that they are pulling the string, which they
 // do anyway, and every screen makes its own confetti from that.
 const { hypot, min, max, floor, round } = Math
-const mostOn = 12, apart = .16
+const mostOn = 14, apart = .16
 // Milliseconds of looking about in one step of the game.
 const effort = 2
 
@@ -108,7 +108,7 @@ export function popperPlay({ s, player, rooms, friends = () => [], cling = () =>
     return pop
   }
   // Some of it stays on the hats and shoulders of whoever is in the way.
-  function shower({ flakes }, who) {
+  function shower({ flakes, from }, who) {
     for (const p of friends()) {
       if (p.slot === who || p.swimming || p.x === undefined) continue
       let caught = 0
@@ -119,7 +119,7 @@ export function popperPlay({ s, player, rooms, friends = () => [], cling = () =>
           const high = at.y - p.y + (p.crouch || 0)
           if (high < .9) break
           if (hypot(at.x - p.x, at.z - p.z) > .36 || high > 2) continue
-          due.push({ slot: p.slot, at: now + t, color: f.color })
+          due.push({ slot: p.slot, at: now + t, color: f.color, from })
           caught++
           break
         }
@@ -157,8 +157,8 @@ export function popperPlay({ s, player, rooms, friends = () => [], cling = () =>
     for (const enough = clock() + effort; falling.length && (falling.at(-1).down < now + .15 || clock() < enough);) settle(falling.pop())
     for (let i = due.length - 1; i >= 0; i--) {
       if (due[i].at > now) continue
-      const [{ slot, color }] = due.splice(i, 1)
-      if (cling(slot, color)) dusted++
+      const [{ slot, color, from }] = due.splice(i, 1)
+      if (cling(slot, color, from)) dusted++
     }
     while (puffs.length && now > puffs[0].born + smokeLasts) puffs.shift()
     return now < until || falling.length > 0 || puffs.length > 0

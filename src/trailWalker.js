@@ -224,12 +224,14 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     cloth[part].node.add(model)
     downy.push({ model, left: 7 + 6 * Math.random() })
   }
-  // Confetti drifts down on hats, collars and shoulders, from any side.
+  // Confetti comes down on hats, collars and shoulders, on the side it was shot from.
   const dots = confettiDots()
-  function dust(color, random = Math.random) {
-    for (let i = 0; i < 6; i++) {
-      const a = 2 * Math.PI * random(), high = random() < .5, wide = high ? .11 : .2, way = out.set(-Math.sin(a), -1.5, -Math.cos(a)).normalize()
-      at.set(wide * (2 * random() - 1), high ? 1.86 : 1.44, (high ? .11 : .07) * (2 * random() - 1)).addScaledVector(way, -.5)
+  function dust(color, from, random = Math.random) {
+    root.worldToLocal(at.set(from.x, from.y, from.z))
+    const side = Math.atan2(at.x, at.z)
+    for (let i = 0; i < 8; i++) {
+      const a = side + 2 * (random() - .5), high = random() < .45, wide = high ? .13 : .21, way = out.set(-Math.sin(a), -.1 - .7 * random(), -Math.cos(a)).normalize()
+      at.set(wide * (2 * random() - 1), high ? 1.8 + .1 * random() : 1.28 + .2 * random(), (high ? .1 : .06) * (2 * random() - 1)).addScaledVector(way, -.5)
       const spot = view.settleOn(at, way)
       if (!spot) continue
       dots.add(spot, color)
