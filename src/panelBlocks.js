@@ -181,7 +181,7 @@ export function panelBlocks({
   function stack(u, w, j) {
     // The backing stops inside the side walls, clear of the ends of the slabs.
     box(u, 7.98, 0.051, w - 0.05, 14.91, 0.08, 0x46494a)
-    for (const side of [-1, 1]) box(u + side * (w * 0.5 - 0.052), 8.036, 0.641, 0.082, 14.95, 1.271, 0xb3b0a7)
+    for (const side of [-1, 1]) box(u + side * (w * 0.5 - 0.061), 8.036, 0.641, 0.082, 14.95, 1.271, 0xb3b0a7)
     box(u, 15.22, 0.632, w, 0.166, 1.32, 0x5c605e)
     box(u, 15.55, 1.208, w - 0.022, 0.632, 0.16, teal)
     for (let n = 0; n < 5; n++) {
