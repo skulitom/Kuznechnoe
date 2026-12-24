@@ -29,3 +29,11 @@ test('phones never hear about keys', () => {
     for (const note of [place.about, place.aboutRu])
       assert(!/(press|\u043d\u0430\u0436\u043c\u0438\u0442\u0435) [A-Z\u0415]\b|left.click|\u041b\u041a\u041c/i.test(note || ''), place.id)
 })
+
+test('place notes tell about the town, not about how the model was made', () => {
+  // Where a wall or a tree comes from belongs in the comments of its plan.
+  const making = /снимк|фотограф|панорам|приблизит|примерн|воссозда|реконструкц|модел|вид[уа]? сверху|street view|photo|panorama|satellite|estimate|approximate|reconstruct|\bmodels?\b|view from above/i
+  for (const place of places)
+    for (const note of [place.about, place.aboutRu])
+      assert(!making.test(note || ''), `${place.id}: ${making.exec(note || '')?.[0]}`)
+})

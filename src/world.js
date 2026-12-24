@@ -74,6 +74,8 @@ import { waterField, waterLevels } from './swimming.js'
 import { findPond } from './forestPondPlan.js'
 import { waterLilies } from './waterLilies.js'
 import * as mat from './railMat.js'
+import { openAir } from './openAir.js'
+import { raining } from './conditions.js'
 import { railReeds, reedPlots, wetWood } from './railReedPlan.js'
 import { creekStones, creekWood, groveBox } from './creekWood.js'
 import { homeWood } from './homeWood.js'
@@ -923,7 +925,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     rush += ((state.ride && mode === 'walk' && !reduced && !state.binoculars ? T.MathUtils.smoothstep(state.ride.speed, 3, 13) : 0) - rush) * Math.min(1, 5 * Math.max(0, Math.min(.1, time - drawnAt)))
     if (rush > .002) fov += 6 * rush
     else rush = 0
-    const near = mode === 'walk' ? 0.12 : Math.max(0.23, Math.min(4, r * 0.007))
+    let near = mode === 'walk' ? 0.12 : Math.max(0.23, Math.min(4, r * 0.007))
+    if (mode === 'aerial' && !at && !shells?.length) {
+      // Rain and snow fill the air in front of the camera too.
+      const wet = raining(state.weather) || state.weather === 'snow', { x, y, z } = camera.position
+      near = Math.max(near, Math.min(wet ? .04 * (y - H(x, z)) : Infinity, openAir(camera.position, view, Math.tan(fov * Math.PI / 360), H, hearth?.around().some(f => f.lit) ? 80 : 38)))
+    }
     if (fov !== camera.fov || camera.near !== near) {
       camera.fov = fov
       camera.near = near

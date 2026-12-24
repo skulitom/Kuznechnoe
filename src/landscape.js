@@ -89,6 +89,7 @@ import * as T from 'three'
 import { plantGlade } from './glades.js'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
 import { treeIndex } from './fallenSticks.js'
+import { drawnKind, isLeafy, treeHeight, treeKind } from './treeKinds.js'
 import { groveGround } from './groveGround.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
@@ -1247,8 +1248,9 @@ export function forest(
   for (let i = 0; i < trees.length; i += 3) {
     const x = trees[i] / 10 - 2800,
       z = trees[i + 1] / 10 - 2800
-    let h = (trees[i + 2] & 255) / 10
-    let broad = trees[i + 2] > 255
+    const kind = treeKind(trees[i + 2])
+    let h = treeHeight(trees[i + 2])
+    let broad = isLeafy(kind) > 0
     if (small && rand() < (software ? 0.88 : 0.27)) continue
     if (
       inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onBackyard(x, z, .8) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || byMiddleStreet(x, z) || onMiddleFloor(x, z, 1.2) || onLakePlots(x, z) || onLadozhskaya(x, z) ||
@@ -1347,12 +1349,9 @@ export function forest(
       broad = true
       h = Math.min(h * 0.68, 10.5)
     }
-    // Pockets of lighter birch interrupt the mature, darker pine stands.
-    // Keep the seed sequence and the skyline caps of the ridge.
+    // The stands of the ridge differ in height. Keep its skyline caps.
     if (x > 1290 && x < 1910 && z > 15 && z < 546) {
       const stand = Math.sin(x * 0.067 + z * 0.021) + Math.cos(z * 0.093 - x * 0.047) + Math.sin(z * 0.17 + x * 0.1)
-      if (stand > 1.21) broad = true
-      else if (stand < -0.39) broad = false
       h *= 0.85 - stand * 0.083 + 0.104 * Math.sin(x * 1.9 - z)
     }
     h = loversTreeHeight(x, z, schoolRegrowth(x, z, h), H(x, z))
@@ -1362,7 +1361,7 @@ export function forest(
     // Bare limes and birches close the views from the crossroads, not firs.
     if (!broad && cornerGrove(x, z)) { broad = true; h = Math.min(h * 0.72, 11.5) }
     plantTree(pos, x, treeGround(x, z), z, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
-    colour.push((broad ? 4 : 0) + Math.floor(rand() * 4), rand(), rand(), rand())
+    colour.push(drawnKind(kind, broad, Math.floor(rand() * 4)), rand(), rand(), rand())
   }
   // The remaining entries include loose sprays on independently modelled
   // town trees. Never give those a second stem or a root-level fern.
@@ -1443,20 +1442,37 @@ export function forest(
 
   // In late autumn the poplars lose their leaves before some of the
   // smaller garden trees. Use the same silhouettes in the shadow pass.
+  // In the woods aspens are bare first, and alders keep their green leaves longest.
   const defoliation = variationGLSL + `float leafless(vec4 base,vec4 species,vec3 season){
     if(species.x<3.5||species.x>11.5)return 0.;
     if(season.z>.5)return 1.;
     if(species.w<0.)return 0.;
     bool centre=base.x>1160.&&base.x<1340.&&base.z< -120.&&base.z> -386.;
-    float chance=species.x<7.5?(centre?.69:.26):(centre?.41:.14);
+    float chance=species.x>7.5?(centre?.41:.14):centre?.69:species.x<5.5?.2:species.x>6.1&&species.x<6.5?.1:species.x>6.9?.32:.26;
     return season.y>.5&&fract(species.y*8.3+species.z*3.3)<chance?1.:0.;
   }`
+  // Satellite views of ten autumns show how the leafy woods turn here in October: gold, with
+  // hardly any red, while the wet hollows stay green. The colours of the kinds follow that.
   const foliageGLSL = defoliation + `
     vec3 treeTint(vec4 base,vec4 species,float leaf,vec3 season) {
+      float kind=species.x;
+      bool birchen=kind<5.5, alder=kind>6.1&&kind<6.5, rowan=kind>6.5&&kind<6.9, aspen=kind>6.9&&kind<7.5;
       vec3 pine=mix(vec3(.018,.054,.033),vec3(.098,.156,.06),species.y);
+      // Sunlit needles are olive, not blue, and a pine is lighter than a spruce.
+      pine*=kind<.5||kind>11.5?vec3(1.42,1.08,.72):vec3(1.08,.98,.74);
       vec3 birch=mix(vec3(.047,.147,.046),vec3(.219,.354,.087),species.y);
+      if(alder)birch*=vec3(.74,.84,.84);
+      if(aspen)birch*=vec3(.94,.95,1.24);
       birch=mix(birch,vec3(.27,.49,.101),season.x*.62);
-      birch=mix(birch,mix(vec3(.38,.070,.011),vec3(.71,.37,.038),species.z),season.y);
+      vec3 low=vec3(.44,.15,.017), high=vec3(.75,.45,.042);
+      if(birchen){low=vec3(.45,.33,.032);high=vec3(.79,.54,.05);}
+      else if(alder){low=vec3(.075,.125,.032);high=vec3(.21,.24,.055);}
+      else if(rowan){low=vec3(.46,.09,.018);high=vec3(.72,.31,.035);}
+      else if(aspen){low=vec3(.60,.25,.022);high=vec3(.82,.52,.04);}
+      vec3 autumn=mix(low,high,species.z);
+      // Some birches and aspens have only begun to turn.
+      if(birchen||aspen)autumn=mix(autumn,vec3(.25,.30,.05),.8*smoothstep(.74,.95,fract(species.y*5.1+species.z*2.7)));
+      birch=mix(birch,autumn,season.y);
       vec3 tint=mix(pine,birch,leaf)*(.61+species.z*.67);
       // Barberry and the like, planted for their red leaves.
       if(species.z>1.5) tint=mix(vec3(.105,.019,.017),vec3(.21,.047,.029),species.y);
@@ -1471,8 +1487,6 @@ export function forest(
       if(base.x>1370.&&base.x<1730.&&base.z> -813.&&base.z< -478.){
         tint*=mix(vec3(1.),vec3(.59,.65,.57),smoothstep(2.,9.,base.w));
       }
-      // Sunlit needles by the lake road are olive, not blue.
-      if(leaf<.5 && base.x< -272. && base.x> -1012. && base.z< -640. && base.z> -1745.)tint*=species.x<.5?vec3(1.42,1.08,.72):vec3(1.08,.98,.74);
       if(base.x< -625. && base.x> -1045. && base.z< -1160. && base.z> -1570.){
         tint*=mix(vec3(1.),vec3(.62,.71,.68),smoothstep(3.,10.,base.w));
       }

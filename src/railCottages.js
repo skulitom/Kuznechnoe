@@ -112,7 +112,7 @@ function stationOutbuilding({ frame, rod, garageBatches, strip, gravel }) {
       rod(point(bend, sill + h), point(last.to, last.rise + h), .024, steel)
     }
   }
-  strip(gravel, [formerToilets.point(.5, 5.86), [870.4, 1150.5]], 1.48, .038, 0x998c7b, 2.68, 0, 1.4)
+  strip(gravel, [formerToilets.point(.5, 5.86), [870.4, 1150.5]], 1.48, .038, 0x998c7b, 2.68)
 }
 
 function workshop(context, site, i) {
@@ -183,7 +183,7 @@ function approaches({ strip, gravel }) {
     [[[1088, 1145], [1093.3, 1143.8], [1107.8, 1155.74], [1111.7, 1156.57]], 4.7],
     [[[881.03, 1169], [884.36, 1166.8]], 1.47],
     [[[906.88, 1178.65], [904.87, 1176.5], [901.04, 1175], [897.91, 1170.8]], 1.09],
-  ]) strip(gravel, line, width, 0.041, 0x968371, 2.68, 0, 1.4)
+  ]) strip(gravel, line, width, 0.041, 0x968371, 2.68)
 }
 
 function orchard({ plants, roadLookup, H }) {
