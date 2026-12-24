@@ -1,5 +1,6 @@
 import { roadFurniture } from './roadFurniture.js'
-import { onRailApron } from './zelyonaya.js'
+import { joined } from './streetLine.js'
+import { driveStart, onRailApron } from './zelyonaya.js'
 import {
   zelyonayaName, laneWidth, laneLength, spot, backLane, plotDrive, sideTracks, plotTrees, woodTrees, polePlaces, bracedPole, lampPoles, cellar, slab, beds,
   hedges, rubble, gasPost, woodpiles, onPlotFloor,
@@ -11,7 +12,7 @@ const same = (line, other) => line.length === other.length && line[0][0] === oth
 // Returns true when it has laid this line of the map.
 export function zelyonayaRoad(line, name, w, { strip, gravel, footway, boulder }) {
   if (name === zelyonayaName && w === laneWidth) {
-    strip(gravel, line, w, .087, 0xc3b3a6)
+    strip(gravel, joined(line, [driveStart]), w, .087, 0xc3b3a6)
     for (const stone of rubble) boulder(...stone, 0xcfc8b8)
     return true
   }
