@@ -173,6 +173,7 @@ export function shkolnayaStreet(kit) {
   }
 
   {
+    plants.posts?.push(snag.x, H(snag.x, snag.z) + snag.high, snag.z, .36)
     const { local } = at(snag.x, snag.z), bark = [0x6d5a4c, 0x7d6250, 0x8a6348], high = snag.high
     const bend = y => [.16 * sin(.5 * y), .1 * sin(.7 * y + 1)]
     for (let y = -.3; y < high; y += 1.1) { const t = min(high, y + 1.14), [u, v] = bend(y), [p, q] = bend(t); rod(local(u, y, v), local(p, t, q), .36 - .012 * y, bark[floor(y / 2.6) % 3] ?? bark[0]) }

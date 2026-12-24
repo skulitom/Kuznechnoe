@@ -649,5 +649,6 @@ export function routePlants(data, H, roads) {
   }
   const stand = trees.filter(clear)
   stand.push([560.46, -116.97, 13.94, 1], [558.93, -117.21, 12.31, 3], [299.5, -117.38, 9.94, 3])
-  return trimPondVerge({ trees: stand, shrubs: brush, grass: tufts, flowers, meadow: blades }, data, H)
+  // `posts` takes x, the height of the top, z and a radius of whatever stands like a trunk: planted trees, lamps, poles.
+  return { ...trimPondVerge({ trees: stand, shrubs: brush, grass: tufts, flowers, meadow: blades }, data, H), posts: [] }
 }

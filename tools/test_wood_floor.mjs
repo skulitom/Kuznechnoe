@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { eastGrade, eastMap } from '../src/eastRidge.js'
+import { treeIndex } from '../src/fallenSticks.js'
 import { groveGround } from '../src/groveGround.js'
 import { sampler } from '../src/landscape.js'
 import { surveyWoods } from '../src/mushroomPlan.js'
@@ -133,6 +134,10 @@ test('a corner between two trunks does not trap you, and neither does standing i
   assert.ok(back.s.z > s.z + 1.5)
   const within = hike(.1, .05, 1, 0, 1, { floor: () => 0, round: (x, z, visit) => visit(0, 0, .45) })
   assert.ok(within.s.x > 1.5)
+})
+
+test('the trunks in the farthest villages are known too', () => {
+  assert.equal(treeIndex(new Float32Array([-2790, 0, 2790, 20]), 1).trunk(-2790, 2790, 1), 0)
 })
 
 test('the forest can still be crossed on foot in every direction', () => {
