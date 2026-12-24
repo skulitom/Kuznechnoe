@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import * as T from 'three'
@@ -97,6 +97,22 @@ test('editing paths stay separate from the Pages build', () => {
   assert.equal(texturePath('foliage', true), 'textures/foliage.webp')
   assert.equal(texturePath('pioner13', true, ['pioner13']), 'textures/pioner13.jpg')
   for (const name of masks) assert.ok(existsSync('public/' + maskPath(name, false)), name)
+})
+
+test('the grey maps of the land go to the graphics card with one number for each point, and no shader asks for more', async () => {
+  assert.match(readFileSync('src/world.js', 'utf8'), /of \[coast, cover, assets\.haul\]\) map\.format = T\.RedFormat/)
+  for (const name of ['shore', 'cover', 'haul']) assert.equal((await sharp('public/' + maskPath(name, false)).metadata()).channels, 1, name)
+  const found = new Set()
+  for (const file of readdirSync('src').filter(name => name.endsWith('.js'))) {
+    const source = readFileSync('src/' + file, 'utf8')
+    for (const { 0: call, 1: name, index } of source.matchAll(/texture(?:2D|Lod|Grad)?\(\s*(shore|cover|haul)\s*,/g)) {
+      let end = index + call.length
+      for (let open = 1; open; end++) open += source[end] === '(' ? 1 : source[end] === ')' ? -1 : 0
+      assert.match(source.slice(end, end + 3), /^\.r\W/, `${file} reads ${name}`)
+      found.add(name)
+    }
+  }
+  assert.equal(found.size, 3)
 })
 
 test('painters cut the same parts out of a whole picture and out of a strip', async () => {
