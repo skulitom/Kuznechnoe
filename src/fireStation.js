@@ -661,7 +661,12 @@ export function fireStation({
   // Garden soil behind the white kerb.
   const mat = (ring, y, scale = 2.6) => soil.face(ring.map(([u, w]) => local(u, y, w)), 0xffffff,
     ring.flatMap(([u, w]) => [u / scale, w / scale]), ring.slice(2).flatMap((_, i) => [0, i + 1, i + 2]))
-  for (const ring of garden) mat(ring, gardenLevel)
+  for (const ring of garden) {
+    mat(ring, gardenLevel)
+    // It stands higher than the wall, and ends in a low bank behind the pickets.
+    const [, , [u, w], [U, W]] = ring, foot = wallTop - 0.1
+    soil.face([local(u, foot, w), local(U, foot, W), local(U, gardenLevel, W), local(u, gardenLevel, w)], 0xffffff, [u / 2.6, 0, U / 2.6, 0, U / 2.6, 0.15, u / 2.6, 0.15])
+  }
   const chalk = [0xe4e3dc, 0xd8d7cf, 0xe9e8e1]
   function kerbs(points, y, height = 0.2) {
     for (let i = 1; i < points.length; i++) {
@@ -916,7 +921,8 @@ function siteFixtures({ frame, local, box, rod, cable, solid, H, at, random, sce
   // Cracked concrete strip along the east wall and a post at the corner.
   for (let i = 0; i < 11; i++) {
     const w = -0.9 - i * 1.55, y = ground(-0.55, w)
-    if (y > -0.5) chunk(north, -1.02 - 0.05 * random(), -0.08, y - 0.2, y + 0.045 + 0.03 * random(), w - 1.5, w, [0xa9a59b, 0x9d998f, 0xb2aea4][i % 3])
+    const low = Math.min(...[-1.05, -0.08].flatMap(u => [ground(u, w), ground(u, w - 1.5)]))
+    if (y > -0.5) chunk(north, -1.02 - 0.05 * random(), -0.08, low - 0.1, y + 0.045 + 0.03 * random(), w - 1.5, w, [0xa9a59b, 0x9d998f, 0xb2aea4][i % 3])
   }
   box(-0.28, 0.72, 0.38, 0.12, 1.6, 0.12, 0x9fb0bb)
   box(-0.28, 0.04, 0.38, 0.26, 0.2, 0.24, 0xa39f96)
