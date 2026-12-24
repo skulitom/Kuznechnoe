@@ -1,5 +1,6 @@
 import './hypot.js'
 import { aptekaFloor, aptekaPrint, aptekaSigns } from './aptekaPrint.js'
+import { barkMarks } from './barkMarks.js'
 import { bendKerbPaint } from './bendRoad.js'
 import { clothesFloorPrint, clothesPrint, porchPaint } from './clothesPrint.js'
 import { dormitoryArt, dormitoryBricks } from './dormitory.js'
@@ -62,6 +63,9 @@ export const painters = {
   yardShadows,
 }
 
+// These two are worked out as plain numbers instead of drawn.
+const numbers = { barkMarks, gritLayers }
+
 // A worker needs the page's help when it first draws, and again for each new
 // kind of letter. Do that at the start: soon the page is too busy to answer.
 function warmUp() {
@@ -109,10 +113,8 @@ export async function picture(name, [first, ...rest]) {
 
 async function work({ data: [id, name, args] }) {
   try {
-    if (name === 'gritLayers') {
-      const layers = gritLayers(...args)
-      return postMessage([id, layers], [layers.data.buffer])
-    }
+    const worked = numbers[name]?.(...args)
+    if (worked) return postMessage([id, worked], [worked.data.buffer])
     const bitmap = await picture(name, args)
     postMessage([id, bitmap], [bitmap])
   } catch (error) {
