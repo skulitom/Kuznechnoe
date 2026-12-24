@@ -2073,6 +2073,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     pondRocks,
     stuckCar,
     roof,
+    onPad: edges.paved,
     stairHeight: (x, z, h) =>
       churchFloor(x, z, localFloor(x, z, stairHeight(x, z, hospitalFloor(x, z, restHouseFloor(x, z, fireStationFloor(x, z, cornerFloor(x, z, h))))))),
   }

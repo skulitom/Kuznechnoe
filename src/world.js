@@ -400,7 +400,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const banked = await ground.banks()
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad } = await town(
     scene,
     data,
     H,
@@ -620,8 +620,10 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Trunks that have come down, boulders, stumps and anthills lie away from the
   // paths, the houses and the campfires.
   const brush = thickets(bushes), everyTree = surveyWoods(new Uint16Array(trees))
+  // Nothing wild comes up through the paving of a yard or a bus stop. A wide spot is tried all round.
+  const offPads = (x, z, r) => !onPad(x, z) && (r < 1 || [.5, 1].every(t => [0, 1, 2, 3, 4, 5, 6, 7].every(k => !onPad(x + t * r * Math.cos(k * Math.PI / 4), z + t * r * Math.sin(k * Math.PI / 4)))))
   const openWood = (x, z, r) => !trodden.blocked(x, z, null, r + .35) && !onBackyard(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
-    !lakeAt(x, z) && !exposed(x, z) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) &&
+    !lakeAt(x, z) && !exposed(x, z) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) && offPads(x, z, r) &&
     houses(x - 12, z, x + 12, z) && houses(x, z - 12, x, z + 12)
   forestPlants = woodPlants(patches, everyTree, soil, (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, .15), (x, z) => {
     const brook = streams.nearest(x, z, 3)

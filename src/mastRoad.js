@@ -35,10 +35,10 @@ function outbound({ frame, rod, H, tops, asphalt }) {
       const [x, z] = platform.point(side ? side * 6.332 : (i - 6.5) * 0.907, side ? (i - 2) * 0.889 : 2.225)
       frame(x, H(x, z), z, platform.a).box(
         0,
-        0.055,
+        0.09,
         0,
         side ? 0.13 : 0.902,
-        0.266,
+        0.3,
         side ? 0.882 : 0.142,
         (i + (side < 0 ? 1 : 0)) % 2 ? 0x4b4741 : 0xe5e3d8,
       )
