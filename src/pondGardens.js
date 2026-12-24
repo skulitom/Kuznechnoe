@@ -51,7 +51,7 @@ export const huts = [
 ]
 const greenhouses = [
   [plot(-9.05, 20.07, 2.32, 5.24, 1.15), false],
-  [plotAt(248.5, 18.6, 2.34, 4.8, 2.2), true],
+  [plotAt(250.5, 18.6, 2.34, 4.8, 2.2), true],
   [plot(12.36, 23.26, 2.33, 4.16, 0.21), false],
 ]
 const gateU = 1.62
