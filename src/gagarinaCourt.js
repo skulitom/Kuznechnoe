@@ -44,7 +44,9 @@ export const officeTrees = [
 ]
 export function officeObstacles(at) {
   at(slide)(0.801, 0, 4.37, 1.22)
-  at(frameBars)(0, 0, 2.98, 1.083)
+  // One walks under the bars, between the ladder and the two posts.
+  at(frameBars)(-1.42, 0, 0.07, 1.05)
+  for (const w of [-0.492, 0.492]) at(frameBars)(1.427, w, 0.07, 0.07)
   at(sandpit)(0, 0, 2.26, 1.76)
   at(fence)(5.89, 0, 11.83, 0.083, 0.67)
 }

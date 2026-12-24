@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { eastGrade, eastMap } from '../src/eastRidge.js'
 import { treeIndex } from '../src/fallenSticks.js'
 import { groveGround } from '../src/groveGround.js'
+import { drawnKinds } from '../src/treeKinds.js'
 import { sampler } from '../src/landscape.js'
 import { surveyWoods } from '../src/mushroomPlan.js'
 import { openGround } from '../src/outskirts.js'
@@ -180,8 +181,39 @@ test('a trunk, a stump and a low stone are good to sit on', () => {
 test('the ground knows how thick the woods around it are', () => {
   const rows = []
   woods.each(1500, 300, 60, (x, z, tall) => rows.push(x, 0, z, tall))
-  const dim = 1401, density = groveGround(new Float32Array(rows), rows.length / 4, dim)
-  const at = (x, z) => density[Math.round((z + 2800) / 4) * dim + Math.round((x + 2800) / 4)]
+  const dim = 1401, { thick } = groveGround(new Float32Array(rows), rows.length / 4, dim)
+  const at = (x, z) => thick[Math.round((z + 2800) / 4) * dim + Math.round((x + 2800) / 4)]
   assert.ok(at(1500, 300) > 150)
   assert.equal(at(890, 90), 0)
+})
+
+test('it also knows whether pines, spruces or leafy trees stand there', () => {
+  // A row of ten trees of each sort, 200 m from the next.
+  const sorts = [drawnKinds.pine, drawnKinds.youngPine, drawnKinds.closedSpruce, drawnKinds.birch, drawnKinds.aspen], rows = [], species = []
+  sorts.forEach((kind, k) => { for (let i = 0; i < 10; i++) { rows.push(200 * k, 0, 4 * i, 12); species.push(kind, .5, .5, .5) } })
+  const dim = 1401, { thick, leafy, spruce } = groveGround(new Float32Array(rows), 50, dim, 1, new Float32Array(species))
+  const at = (list, k) => list[(700 + 4) * dim + 700 + 50 * k]
+  sorts.forEach((_, k) => assert.ok(at(thick, k) > 100))
+  assert.deepEqual(sorts.map((_, k) => at(leafy, k)), [0, 0, 0, 255, 255])
+  assert.deepEqual(sorts.map((_, k) => at(spruce, k)), [0, 0, 255, 0, 0])
+  // One of three.
+  const mixed = groveGround(new Float32Array([0, 0, 0, 9, 1, 0, 0, 9, 0, 0, 1, 9]), 3, dim, 1, new Float32Array([0, 0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0]))
+  for (const part of [mixed.leafy, mixed.spruce]) assert.ok(Math.abs(part[700 * dim + 700] - 85) < 2)
+})
+
+test('leaves lie under trees planted by hand too, and no line parts two kinds of floor', () => {
+  // Pines in the west and planted birches in the east. The last row is a spray of leaves on a branch.
+  const rows = [], species = [], dim = 1401
+  for (let x = -60; x < 0; x += 5) for (let z = -40; z <= 40; z += 5) { rows.push(x, 0, z, 14); species.push(drawnKinds.pine, 0, 0, 0) }
+  const count = rows.length / 4
+  for (let x = 2; x < 60; x += 5) for (let z = -40; z <= 40; z += 5) { rows.push(x, 0, z, 9); species.push(drawnKinds.birch, 0, 0, 0) }
+  rows.push(400, 0, 0, 9)
+  species.push(9, 0, 0, 0)
+  const { thick, leafy } = groveGround(new Float32Array(rows), count, dim, 1, new Float32Array(species), rows.length / 4)
+  const at = (list, x) => list[700 * dim + 700 + x / 4]
+  assert.ok(at(thick, -32) > 200 && at(thick, 32) === 0)
+  assert.equal(at(leafy, -32), 0)
+  assert.equal(at(leafy, 32), 255)
+  assert.equal(at(leafy, 400), 0)
+  for (let x = -40; x < 40; x += 4) assert.ok(Math.abs(at(leafy, x) - at(leafy, x + 4)) < 110)
 })

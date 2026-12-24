@@ -13,6 +13,12 @@ export const tower = {
   // One window over the doorway and one a quarter turn further each time.
   windows: { half: .45, sill: 39.6, head: 41.35 },
 }
+// Up in the tower. `iron` runs f from the axis away from the doorway and r to the right of it, like
+// the ladders in waterTower.js. The landing under the left window, the hatch over the caged ladder,
+// the floor of the empty tank, and an estimated ladder on its lining up to the broken eaves.
+export const landing = { f: [-.165, .765], r: [-1.98, -1.18], y: 39.56 }
+export const hatchway = { f: [.1, 1], r: [-1.72, -.82] }
+export const tank = { floor: 44.93, lining: 2.78, ladder: 150, rungs: [45.25, 51.01] }
 const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t) }
 
 // Two ways to say where something is. `inTower` runs x to the right and d in from the doorway,
@@ -21,6 +27,7 @@ const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t
 const inward = tower.facing.map((v) => -v), right = [-inward[1], inward[0]]
 export const inTower = (x, d) => [tower.x + right[0] * x + inward[0] * (d - tower.plinthRadius), tower.z + right[1] * x + inward[1] * (d - tower.plinthRadius)]
 export const round = (r, deg) => { const a = deg * PI / 180; return [tower.x + r * (cos(a) * inward[0] + sin(a) * right[0]), tower.z + r * (cos(a) * inward[1] + sin(a) * right[1])] }
+export const iron = (f, r) => inTower(r, f + tower.plinthRadius)
 const coords = (x, z) => { const u = x - tower.x, v = z - tower.z; return [u * right[0] + v * right[1], u * inward[0] + v * inward[1]] }
 
 // Ash and broken brick cover the floor, and the heap grows towards the far side.
@@ -39,16 +46,17 @@ export const oldTower = {
   level: tower.floor, room: { left: -1.5, right: 1.5, front: 1.33, back: 4.33 }, point: inTower,
   doorsteps: [[[inTower(0, -1.4), inTower(0, .4)], 1.5]],
   inside: (x, z) => towerFloor(x, z) !== undefined, floor: towerFloor,
-  over: (feet) => feet > tower.ceiling + 1,
+  over: (feet) => feet > tower.tank - .4,
   ceiling(x, z, feet = tower.floor) {
     if (towerFloor(x, z) === undefined || feet > tower.ceiling) return Infinity
     return hypot(...coords(x, z)) < tower.inner ? tower.ceiling : tower.door.head
   },
   beside: (x, z) => hypot(x - tower.x, z - tower.z) < 3.6,
-  blocked(x, z) {
+  // The empty tank is wider than the room below it, and has no doorway.
+  blocked(x, z, s, feet = -Infinity) {
     const [a, f] = coords(x, z), r = hypot(a, f)
-    if (r > tower.plinthRadius + skin || r < tower.inner - skin) return false
-    return !(f < 0 && Math.abs(a) < tower.door.half - .255)
+    if (r > tower.plinthRadius + skin || r < (feet > tank.floor ? tank.lining : tower.inner) - skin) return false
+    return !(f < 0 && Math.abs(a) < tower.door.half - .255 && feet < tower.door.head - 1)
   },
 }
 
@@ -158,8 +166,10 @@ const boxed = ([a, b, wide, deep, turn], x, z, gap) => {
   const c = cos(turn), s = sin(turn), u = x - a, v = z - b
   return Math.abs(u * c + v * s) < wide / 2 + gap && Math.abs(v * c - u * s) < deep / 2 + gap
 }
+// The lean-to at the lower end of the shed.
+export const lean = [shed.x - 5.1 * cos(shed.turn), shed.z - 5.1 * sin(shed.turn), 3.6, 2.9, shed.turn]
 const footprints = [
-  [shed.x - .9, shed.z, shed.wide + 4.4, shed.deep, shed.turn], [greenhouse.x, greenhouse.z, greenhouse.wide, greenhouse.long, greenhouse.turn],
+  [shed.x, shed.z, shed.wide, shed.deep, shed.turn], lean, [greenhouse.x, greenhouse.z, greenhouse.wide, greenhouse.long, greenhouse.turn],
   ...huts.map(([x, z, wide, deep, , , , , turn]) => [x, z, wide, deep, turn]),
 ]
 export const onHut = (x, z, gap = 0) => footprints.some((p) => boxed(p, x, z, gap))

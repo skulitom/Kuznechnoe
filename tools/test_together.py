@@ -110,7 +110,7 @@ def refresh_walk():
         unmoved(before)
         host.click('#together')
         assert host.input_value('#inviteLink') == link
-        host.click('#leaveWalk')
+        host.click('#endWalk')
         until(guest, "t.status==='ended'")
         assert not errors, errors
         print('Host refresh passed', flush=True)
@@ -172,7 +172,7 @@ def water_walk():
         # The same address again would not move anyone.
         guest.evaluate("location.hash='walk=" + near + ",271,0,73'")
         until(host, "Math.abs(t.players[0].x-s.x-1.2)<.1 && t.players[0].swimming")
-        box = guest.locator('#duoCrouch').bounding_box()
+        box = guest.locator('#duck').bounding_box()
         def hold():
             guest.mouse.move(box['x'] + box['width']/2, box['y'] + box['height']/2)
             guest.mouse.down()
@@ -633,7 +633,7 @@ def group_walk():
         until(host, '!s.mouseLocked')
         host.click('#together')
         shot(host, 'four-full')
-        host.click('#leaveWalk')
+        host.click('#endWalk')
         for p in pages[1:]:
             until(p, "t.status!=='connected' && !t.friend")
         assert not errors, errors
@@ -840,7 +840,7 @@ with sync_playwright() as pw:
         host.evaluate('document.exitPointerLock()')
         until(host, '!s.mouseLocked')
         host.click('#together')
-        host.click('#leaveWalk')
+        host.click('#endWalk')
         until(guest,"!t.friend&&t.status!=='connected'")
         guest.click('#together')
         assert guest.locator('#hostWalk').is_visible()

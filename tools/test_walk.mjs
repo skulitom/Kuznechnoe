@@ -1923,11 +1923,13 @@ test('the slab path to 5A clears the play equipment and the wooded path retains 
   assert.ok(H(913.5, -55.5) - H(929, -65.31) > 3.55)
   for (const [x, z] of [
     [988.46, -59.01],
-    [984.67, -52.82],
+    [983.34, -53.32],
     [992.56, -59.1],
     [981.72, -48.47],
   ])
     assert.notDeepEqual(player.start(x, z), { x, z })
+  // Under the monkey bars, between the ladder and the posts, there is only air.
+  assert.deepEqual(player.start(984.67, -52.82), { x: 984.67, z: -52.82 })
 })
 
 test('footpath clears the mapped transmission tower and matches the tour', () => {
@@ -6748,10 +6750,13 @@ test('the two substation views start outside the fence and its equipment stays i
   }
   for (const [x, z] of [...powerBoundary(town), ...town.buildings.find(([id]) => id === powerGarage)[1]])
     assert.ok(powerClearing(x, z, 0.2))
-  for (const [x, z] of [...stands, ...tanks, ...cabinets]) {
+  // A stand has two legs, with room to walk between them.
+  const legs = stands.flatMap(([x, z]) => [[x - 1.71, z], [x + 1.71, z]])
+  for (const [x, z] of [...legs, ...tanks, ...cabinets]) {
     assert.ok(powerClearing(x, z))
     assert.ok(player.start(x, z, 0).error)
   }
+  for (const [x, z] of stands) assert.ok(!player.start(x, z, 0).error)
   const terminals = town.lines.flatMap(([line, high]) =>
     high ? [line[0], line.at(-1)].filter(([x, z]) => powerClearing(x, z)) : [])
   assert.equal(terminals.length, 4)

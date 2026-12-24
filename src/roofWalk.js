@@ -67,7 +67,8 @@ export const handReach = 2.16
 export function findGrip(roof, x, z, dx, dz, feet, freePeak, clear) {
   const handHeight = feet + handReach
   const at = (d, side = 0) => roof.height(x + dx * d - dz * side, z + dz * d + dx * side, false, handHeight + 0.55)
-  if (at(0) > feet + 0.04) return // Already underneath an overhang.
+  const over = (d, y) => roof.lid(x + dx * d, z + dz * d, y)
+  if (over(0, feet + 0.04) <= handHeight) return // Already underneath an overhang.
   for (let i = 1; i <= 16; i++) {
     const distance = i * 0.05
     const lip = at(distance)
@@ -85,13 +86,13 @@ export function findGrip(roof, x, z, dx, dz, feet, freePeak, clear) {
       let blocked = false
       for (let j = 1; j <= i + steps; j++) {
         const d = j * 0.05
-        if (roof.lid(x + dx * d, z + dz * d, clearance) < clearance + 1.8 || !clear(x + dx * d, z + dz * d, clearance)) {
+        if (over(d, clearance) < clearance + 1.8 || !clear(x + dx * d, z + dz * d, clearance)) {
           blocked = true
           break
         }
       }
       if (!blocked) return { x, z, feet, dx: dx * end, dz: dz * end, top, clearance, time: 0,
-        duration: 0.36 + 0.16 * (clearance - feet) }
+        duration: 0.36 + 0.16 * (clearance - feet), lip: { far: distance, y: lip } }
     }
   }
 }
@@ -105,6 +106,13 @@ function ease(t) {
 export function pullUp(grip, dt) {
   grip.time += dt
   const t = grip.time / grip.duration
+  // Over something thin there is nowhere to stand. The legs swing across, and the body hangs from
+  // the hands on the far side.
+  if (grip.across) {
+    const over = ease((t - 0.42) / 0.36)
+    return { x: grip.x + grip.dx * over, z: grip.z + grip.dz * over, done: t >= 1,
+      y: grip.feet + (grip.clearance - grip.feet) * ease(t / 0.52) + (grip.top - grip.clearance) * ease((t - 0.66) / 0.34) }
+  }
   const across = ease((t - 0.61) / 0.39)
   const y = grip.feet + (grip.clearance - grip.feet) * ease(t / 0.61)
     + (grip.top - grip.clearance) * ease((t - 0.88) / 0.12)

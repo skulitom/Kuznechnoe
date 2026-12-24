@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { foldedRod, offered } from './grocerStock.js'
+import { ropeId } from './ropePlan.js'
 import { blade, bright, cycle, side as against, spread } from './shopKit.js'
 import { cloth, covered, kitchen, room, table, tools, wall, yard } from './volcanoPlan.js'
 
@@ -173,10 +174,19 @@ function toolWall(kit) {
   spread(0.7, 1.32, 3, (t, i) => { w.box(t, 1.76, 0.07, 0.026, 0.46, 0.02, honey, 0, 0.05); w.box(t + 0.04, 1.96, 0.07, 0.15, 0.07, 0.022, i === 1 ? 0xb5302a : iron); w.box(t + 0.112, 1.96, 0.07, 0.014, 0.12, 0.012, 0xdfe4e6) })
   spread(1.4, 2.34, 5, (t, i) => { w.box(t, 1.84, 0.065, 0.02, 0.27, 0.018, i % 2 ? honey : 0xc8403a); w.box(t, 1.975, 0.065, 0.1, 0.032, 0.03, iron) })
   spread(0.12, 1.0, 5, (t, i) => { for (const s of [-1, 1]) { w.box(t + s * 0.018, 1.3, 0.055, 0.013, 0.15, 0.014, cycle([0xc8403a, 0x2f75b8, 0xe8b53a], i), 0, s * 0.13); w.box(t + s * 0.007, 1.41, 0.055, 0.014, 0.07, 0.014, steel, 0, s * 0.08) } })
-  for (const [t, color] of [[1.24, 0xe6d9b4], [1.55, 0x4f8f8a]]) for (let k = 0; k < 4; k++) hoop(w, t, 1.36 + 0.004 * k, 0.05 + k * 0.016, 0.105, 0.0085, color)
+  for (let k = 0; k < 4; k++) hoop(w, 1.2, 1.36 + 0.004 * k, 0.05 + k * 0.016, 0.105, 0.0085, 0xe6d9b4)
+  // The long one has knots for climbing.
+  offered(kit, ropeId, w.at(1.52, 1.35, 0.09), [0.1, 0.34, 0.3], () => {
+    for (let k = 0; k < 7; k++) {
+      const t = 1.52 + 0.012 * sin(k * 2.4), y = 1.36 + 0.01 * cos(k * 1.7), v = 0.05 + k * 0.013
+      hoop(w, t, y, v, 0.128, 0.0075, k % 3 ? 0xc8452c : 0xb83e28)
+      for (let i = 0; i < 3; i++) w.ball(t + 0.128 * sin(k * 1.3 + i * 2.1), y + 0.128 * cos(k * 1.3 + i * 2.1), v, 0.014, 0.014, 0.014, 0xd2543a)
+    }
+    w.box(1.52, 1.488, 0.09, 0.05, 0.07, 0.12, 0xb83e28)
+  }, { open: true })
   spread(1.8, 2.34, 4, (t, i) => { w.box(t, 1.36, 0.06, 0.06, 0.055, 0.024, i % 2 ? 0xc9a24d : iron); hoop(w, t, 1.388, 0.06, 0.02, 0.005, steel, { from: -PI / 2, to: PI / 2 }) })
   spread(1.72, 2.34, 3, (t, i) => { for (const s of [-1, 1]) w.ball(t + s * 0.04, 1.62, 0.06, 0.036, 0.075, 0.014, i % 2 ? 0x8fb7c0 : 0xf0ead8, 0, s * 0.1) })
-  for (const [id, t, y] of [['axe', 1, 1.46], ['rope', 1.4, 1.2], ['glove', 2.03, 1.5]]) tag(w, id, t, y, 0.05)
+  for (const [id, t, y] of [['axe', 1, 1.46], ['rope', 1.2, 1.2], ['knots', 1.52, 1.175], ['glove', 2.03, 1.5]]) tag(w, id, t, y, 0.05)
   // A bench of nail boxes, with paint cans underneath.
   w.box(mid / 2, 0.8, deep / 2, mid - 0.04, 0.04, deep - 0.02, honey)
   w.box(mid / 2, 0.24, deep / 2, mid - 0.08, 0.03, deep - 0.06, honey)

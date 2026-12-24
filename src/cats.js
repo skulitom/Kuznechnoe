@@ -1130,6 +1130,7 @@ export function neighbourhoodCats(scene, terrain, roads, random) {
   }
   function place(c) {
     c.root = new T.Group()
+    c.root.userData.alive = true
     c.root.updateMatrixWorld = updateCatMatrices
     c.body = new T.Group()
     c.root.add(c.body)

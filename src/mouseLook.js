@@ -1,8 +1,8 @@
 // Keep a similar horizontal angle on desktop and ultrawide monitors.
 // A fixed 73° vertical lens made a wide desktop show over 110° across.
-export function walkLens(width, height) {
-  const vertical = (2 * Math.atan((Math.tan((48 * Math.PI) / 180) * height) / width) * 180) / Math.PI
-  return Math.min(73, Math.max(44, vertical))
+export function walkLens(width, height, across = 96) {
+  const vertical = (2 * Math.atan((Math.tan((across * Math.PI) / 360) * height) / width) * 180) / Math.PI
+  return Math.min(across > 96 ? 90 : 73, Math.max(44, vertical))
 }
 
 // Prefer relative device motion, so desktop acceleration and cursor
@@ -19,7 +19,7 @@ export async function captureMouse(canvas) {
 // A single stray pointer-lock delta can turn the view by a quarter turn.
 // Apply ordinary motion immediately. An unusually large sample needs a
 // neighbouring sample of comparable size in roughly the same direction.
-export function mouseLook(view) {
+export function mouseLook(view, taste = { look: 1 }) {
   let lastX, lastY, lastSize, lastTime, pending
   function reset() {
     lastX = lastY = lastSize = 0
@@ -29,9 +29,9 @@ export function mouseLook(view) {
   reset()
 
   function turn(dx, dy) {
-    const sensitivity = 0.0023 * Math.min(1, (view.fov ?? 73) / (view.walkLens ?? 73))
+    const sensitivity = 0.0023 * taste.look * Math.min(1, (view.fov ?? 73) / (view.walkLens ?? 73))
     view.yaw -= dx * sensitivity
-    view.pitch = Math.max(-1.5, Math.min(1.5, view.pitch + dy * sensitivity))
+    view.pitch = Math.max(-1.5, Math.min(1.5, view.pitch + (taste.invert ? -dy : dy) * sensitivity))
   }
 
   function sample({ movementX: dx, movementY: dy, timeStamp: time }) {

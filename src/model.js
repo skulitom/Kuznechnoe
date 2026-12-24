@@ -244,10 +244,10 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   tops.roof = roof
   const rotation = new T.Quaternion(),
     up = V(0, 1, 0)
-  // Poles, masts and the legs of pylons stop a person like trunks: whatever is thicker than an arm,
-  // stands on the ground and is taller than he is.
+  // Poles, masts, signs and the legs of pylons stop a person like trunks: whatever is as thick as a
+  // wrist, stands on the ground and is taller than he is.
   function stand(x, low, z, high, r) {
-    if (r < .07 || r > .3 || high - low < 2) return
+    if (r < .035 || r > .3 || high - low < 2) return
     const ground = H(x, z)
     if (low < ground + .45 && high > ground + 2.5) plants.posts.push(x, high, z, r)
   }
@@ -1977,7 +1977,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   finishBrickwork(redWalls, scene, surface, assets)
   const concrete = assets.concrete_wall_004
   const updateStairs = stairwell(scene, surface, !!shop)
-  const updateOffice = stationBuilding({ frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants, petals, surface })
+  const updateOffice = stationBuilding({ roof, frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants, petals, surface })
   await breathe()
   const plaza = apron.finish(scene, concrete, flat)
   plaza.material.userData.pavement = true

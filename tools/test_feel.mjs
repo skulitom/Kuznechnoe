@@ -1,0 +1,124 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { gamepad, stick } from '../src/gamepad.js'
+import { mouseLook, walkLens } from '../src/mouseLook.js'
+import { firm } from '../src/tread.js'
+import { eyeHeight, walker } from '../src/walk.js'
+
+const empty = { buildings: [], areas: [], roads: [], rails: [], lakes: [], lines: [], streams: [], waterways: [], route: [], outcrops: [] }
+function on(ground) {
+  const s = { mode: 'walk', season: 1, weather: 'clear', x: 0, z: 0, yaw: 0, pitch: 0 }
+  const p = walker(empty, s, false, ground, undefined, [], undefined, { tread: () => firm, chance: () => 1 })
+  return { s, p, eye: () => p.surface(s.x, s.z) + s.jump + eyeHeight(s) }
+}
+// The furthest the eye goes up or down from one frame to the next.
+function jolt(ground, run) {
+  const { p, eye } = on(ground)
+  let most = 0, last = eye()
+  for (let i = 0; i < 150; i++) {
+    p.step(1 / 60, 0, -1, run)
+    most = Math.max(most, Math.abs(eye() - last))
+    last = eye()
+  }
+  return most
+}
+function pace(degrees, run) {
+  const rise = Math.tan(degrees * Math.PI / 180), { s, p } = on((x, z) => -rise * z)
+  for (let i = 0; i < 90; i++) p.step(1 / 60, 0, -1, run)
+  const from = s.z
+  for (let i = 0; i < 60; i++) p.step(1 / 60, 0, -1, run)
+  return from - s.z
+}
+
+test('kerbs of any height are taken softly', () => {
+  for (const high of [.03, .05, .064, .1]) {
+    const edge = (x, z) => z < -3 ? high : 0
+    assert.ok(jolt(edge, false) < .025, `${high} m walking: ${jolt(edge, false)}`)
+    assert.ok(jolt(edge, true) < .03, `${high} m running: ${jolt(edge, true)}`)
+  }
+})
+
+// Legs lift the body by 2.4 m in a second at most.
+test('a steep hillside takes breath, a road does not', () => {
+  for (const run of [false, true]) {
+    const flat = pace(0, run)
+    assert.ok(Math.abs(flat - (run ? 8 : 3.8)) < .1, flat)
+    assert.ok(Math.abs(pace(8, run) - flat) < .1, 'a road up a hill')
+    assert.ok(pace(45, run) < .7 * flat && pace(45, run) > 2.2, 'and still nobody crawls')
+    assert.ok(pace(-20, run) >= flat - .01, 'downhill')
+  }
+  assert.ok(pace(20, true) < .9 * 8 && pace(30, true) < .6 * 8 && pace(30, true) > 3.8, 'a run gets slower first')
+})
+
+const pad = more => ({ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), ...more })
+
+test('a worn stick rests in the middle, and the way out is even', () => {
+  assert.deepEqual(stick(.1, -.1), [0, 0])
+  assert.ok(Math.abs(Math.hypot(...stick(0, -1)) - 1) < 1e-9)
+  assert.ok(Math.hypot(...stick(.9, -.9)) <= 1.0001)
+  const half = -stick(0, -.58)[1]
+  assert.ok(half > .45 && half < .55, half)
+  assert.ok(-stick(0, -.58, 1.7)[1] < half)
+})
+
+test('a button goes down once and comes up once, also when the pad is pulled out', () => {
+  const p = pad()
+  let list = [null, p]
+  p.buttons[0].pressed = true
+  const poll = gamepad(() => list)
+  assert.deepEqual(poll().pressed, [], 'held already on arrival')
+  p.buttons[0].pressed = false
+  assert.deepEqual(poll().released, ['a'])
+  p.buttons[0].pressed = true
+  assert.deepEqual(poll().pressed, ['a'])
+  assert.deepEqual(poll().pressed, [])
+  list = []
+  const gone = poll()
+  assert.equal(gone.on, false)
+  assert.deepEqual(gone.released, ['a'])
+})
+
+test('an unknown layout is left alone, and the pad in use counts', () => {
+  const odd = pad({ mapping: '' }), a = pad(), b = pad({ index: 1 })
+  let list = [odd]
+  const poll = gamepad(() => list)
+  assert.equal(poll().on, false)
+  list = [a, b]
+  a.axes[1] = -1
+  assert.equal(poll().move[1], -1)
+  b.buttons[2].pressed = true
+  b.axes[1] = 1
+  assert.equal(poll().move[1], 1)
+})
+
+test('look speed, inverted look and field of view follow the settings', () => {
+  const turned = taste => {
+    const view = { yaw: 0, pitch: 0, fov: 70, walkLens: 70 }, look = mouseLook(view, taste)
+    for (let i = 0; i < 4; i++) look.move({ movementX: 10, movementY: 10, timeStamp: 100 + 8 * i })
+    return view
+  }
+  const usual = turned({ look: 1 }), quick = turned({ look: 2 }), over = turned({ look: 1, invert: true })
+  assert.ok(Math.abs(usual.yaw) > .05)
+  assert.ok(Math.abs(quick.yaw - 2 * usual.yaw) < 1e-9)
+  assert.ok(Math.abs(over.pitch + usual.pitch) < 1e-9 && over.yaw === usual.yaw)
+  assert.ok(walkLens(1280, 800, 80) < walkLens(1280, 800) && walkLens(1280, 800) < walkLens(1280, 800, 110))
+  assert.equal(walkLens(390, 844), 73)
+})
+
+test('settings are kept, and a name is cleaned before it is shown', async () => {
+  const kept = new Map([['kuznechnoe.look', '1.7'], ['kuznechnoe.lens', '400'], ['kuznechnoe.invert', 'true'], ['kuznechnoe.name', '<Аня "x">']])
+  const store = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: k => kept.delete(k) }
+  globalThis.window ??= {}
+  Object.assign(window, { localStorage: store, sessionStorage: store, location: { protocol: 'https:', search: '' } })
+  const { tune, tuning, tuningSheet } = await import('../src/tuning.js')
+  assert.deepEqual([tuning.look, tuning.lens, tuning.invert, tuning.stride, tuning.name], [1.7, 96, true, false, 'Аня x'])
+  tune('name', '  Bob &amp; Co  ')
+  assert.equal(tuning.name, 'Bob amp Co')
+  assert.equal(kept.get('kuznechnoe.name'), 'Bob amp Co')
+  for (const touch of [false, true]) {
+    const html = tuningSheet({ touch, sound: true })
+    assert.match(html, /value="Bob amp Co"/)
+    assert.equal(html.includes('data-tune="swipe"'), touch)
+    assert.equal(html.includes('data-tune="stride"'), !touch)
+  }
+})

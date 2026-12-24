@@ -100,11 +100,15 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
   panel([0, -8.65], [0, 0], eave)
   // The shallow profiled roof runs behind a taller cross gable over the door.
   const ridge = 7.161
-  const plane = (pts, col) =>
+  const plane = (pts, col) => {
+    tops.roof?.face(pts.map((p) => local(...p)))
     tin.face(
       pts.map((p) => local(...p)),
       col,
     )
+  }
+  for (const [u, w, width, depth] of [[4.065, -4.315, 8.73, 7.186], [10.32, -7.341, 3.96, 1.12]])
+    tops.roof?.face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => local(u + i * width / 2, ridge + .05, w + j * depth / 2)))
   for (const [edge, back] of [
     [0.44, false],
     [-9.09, true],

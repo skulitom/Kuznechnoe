@@ -40,8 +40,10 @@ export const onBathSteps = ([x, z]) => links.some(([a, b]) => a === x && z === b
 export function bathObstacles(block) {
   block(2.34, 0, 3.37, 7.55)
   for (const s of [-1, 1]) {
-    block(9.29, s * 5.85, 4.39, 8.75)
-    block(11.46, s * 5.85, 0.08, 8.75)
+    // The wall under the rail, the rail beside the stair and the planters. The terrace itself is open.
+    block(7.25, s * 5.85, 0.35, 8.75)
+    block(9.26, s * 1.44, 4.27, 0.08)
+    block(10.15, s * 8.04, 1.06, 3.43)
     block(2.31, s * 5.91, 3.52, 0.07)
   }
 }

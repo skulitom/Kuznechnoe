@@ -26,8 +26,20 @@ export const tile = {
   bells: 21,
   fruit: 22,
   fir: 23,
+  cowwheat: 24,
+  blades: 25,
+  plume: 26,
+  bramble: 27,
+  rowan: 28,
+  juniper: 29,
+  polypody: 30,
+  orpine: 31,
+  maylily: 32,
+  hairgrass: 33,
+  seal: 34,
+  meadowsweet: 35,
 }
-export const atlasRows = 6
+export const atlasRows = 9
 
 const { sin, cos, PI } = Math
 function stroke(g, colour, width, x, y, u, v) {
@@ -87,7 +99,7 @@ export function fireweed(g, rand) {
 // A branching bilberry spray for the undergrowth, only leaves and twigs.
 export function bilberry(g, rand) {
   // Many thin green stems that fork, with small leaves all the way up.
-  const greens = ['#3f6a2b', '#56843a', '#6f9a41', '#4a7634', '#83a84c']
+  const greens = ['#46713a', '#588a4e', '#6f9f58', '#4d7d45', '#86ad63']
   const leaf = (x, y, a, w) => {
     oval(g, greens[Math.floor(rand() * 5)], x + sin(a) * w, y - cos(a) * w, w * .52, w, a)
     stroke(g, '#93b45f', .9, x, y, x + sin(a) * w * 1.5, y - cos(a) * w * 1.5)
@@ -108,20 +120,20 @@ export function bilberry(g, rand) {
   for (let j = -3; j <= 3; j++) shoot(128 + 5 * j, 254, .2 * j + .1 * (rand() - .5), 212 - 13 * Math.abs(j) - 30 * rand(), 3, true)
 }
 
-// The same lobed frond is used in the shade beneath mature trees. Its leaflets
-// almost touch and are cut in their turn, longest a third of the way up.
+// The same lobed frond is used in the shade beneath mature trees. There is light between
+// its leaflets, which are cut in their turn and longest a third of the way up.
 export function frond(g) {
   stroke(g, '#a9bf6a', 2.5, 128, 254, 128, 6)
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 25; i++) {
-      const t = Math.max(0, (i + .3 * side) / 25)
+    for (let i = 0; i < 19; i++) {
+      const t = Math.max(0, (i + .3 * side) / 19)
       const len = 100 * Math.min(1, .5 + 1.7 * t) * (1 - t ** 1.9) ** .85 * (.95 + .05 * sin(i * 23)) + 3
       g.save()
       g.translate(128, 226 - t * 219)
       g.rotate(side * (1.44 - .62 * t))
-      const wide = 5.2 - 2.9 * t, light = 37 + 11 * t + 4 * sin(i * 13), cuts = Math.max(3, Math.round(len / 6))
+      const wide = 5 - 2.6 * t, light = 36 + 11 * t + 6 * sin(i * 13), cuts = Math.max(3, Math.round(len / 6))
       // One narrow leaflet, with teeth that hardly stand out of it.
-      g.fillStyle = 'hsl(108 34% ' + light + '%)'
+      g.fillStyle = 'hsl(108 29% ' + light + '%)'
       g.beginPath()
       g.moveTo(0, 0)
       for (const way of [-1, 1]) for (let k = 0; k <= cuts; k++) {
@@ -339,23 +351,8 @@ export function plantAtlas() {
       }
     })
   // Wiry heather. Small scale leaves below, spikes of mauve bells above.
-  paint(tile.heather, () => {
-    for (let i = 0; i < 15; i++) {
-      const foot = 88 + 80 * rand(), x = 18 + 15.6 * i + 10 * rand(), y = 16 + 92 * rand()
-      const at = (t) => [foot + (x - foot) * t ** 1.4, 254 + (y - 254) * t]
-      flower(tile.heather, x, y)
-      for (let k = 0; k < 6; k++) stroke(g, '#6b4a35', 3 - 0.3 * k, ...at(k / 6), ...at((k + 1) / 6))
-      for (let k = 0; k < 46; k++) {
-        const t = 0.16 + 0.84 * (k / 46), [u, v] = at(t), side = k % 2 ? 1 : -1, bloom = t > 0.52 + 0.1 * rand()
-        const colour = bloom
-          ? ['#b0689c', '#cf93bf', '#8f4c80', '#d9a9cb'][Math.floor(4 * rand())]
-          : ['#4f6636', '#6d8147', '#3c5130'][Math.floor(3 * rand())]
-        const l = bloom ? 5.5 : 8
-        oval(g, colour, u + side * l * 0.8, v - l * 0.5, bloom ? 3.4 : 2, bloom ? 4.6 : l * 0.8, side * 0.8)
-      }
-    }
-  })
-  // Lingonberry: short stems with thick, shiny oval leaves.
+  // Heather is painted last. The lots it used to draw here keep the pictures that follow as they were.
+  for (let i = 0; i < 1425; i++) rand()
   paint(tile.lingon, () => {
     for (let i = 0; i < 11; i++) {
       const foot = 78 + 100 * rand(), x = 22 + 21 * i + 12 * rand(), y = 34 + 88 * rand()
@@ -442,6 +439,253 @@ export function plantAtlas() {
     }
     for (let i = 0; i < 7; i++) for (const way of [-1, 1]) twig(128, 226 - 27 * i, way * (.98 - .035 * i), 104 * (1 - (i / 7.6) ** 1.5) + 8)
     twig(128, 254, 0, 232)
+  })
+  // The plants of the last rows are drawn from photographs of the woods round Kuznechnoe.
+  // Cow-wheat: thin stems with narrow leaves in pairs, and yellow tubes that all look one way.
+  paint(tile.cowwheat, () => {
+    for (let i = 0; i < 3; i++) {
+      const foot = 106 + 44 * rand(), x = 44 + 76 * i + 18 * rand(), y = 30 + 78 * rand(), way = i ? -1 : 1
+      const at = t => [foot + (x - foot) * t ** 1.25, 254 + (y - 254) * t]
+      for (let k = 0; k < 6; k++) stroke(g, k < 3 ? '#5c4a4e' : '#6b6a4a', 3.4 - .3 * k, ...at(k / 6), ...at((k + 1) / 6))
+      // The pairs of leaves are crossed, so every other one points at us and looks short.
+      for (let k = 0; k < 7; k++) {
+        const t = .16 + .84 * k / 7, [u, v] = at(t), l = (k % 2 ? 15 : 30) - 9 * t
+        for (const side of [-1, 1]) {
+          const a = side * (1.36 - .35 * t + .3 * rand()), hue = ['#527a43', '#688f55', '#86ab6b'][Math.floor(3 * rand())]
+          oval(g, hue, u + sin(a) * l, v - cos(a) * l, k % 2 ? 6 : 5.4, l, a)
+        }
+        if (k !== 5 - i) continue
+        for (const lift of [0, 8]) {
+          oval(g, '#dcc348', u + way * 11, v - 8 - lift, 3.2, 9, way * 1.05)
+          oval(g, '#f0e06a', u + way * 18, v - 11.5 - lift, 3.3, 3.9, way * .6)
+        }
+      }
+    }
+  })
+  // The arching leaves of small-reed, bowed over to both sides, and its narrow plume.
+  paint(tile.blades, () => {
+    for (let i = 0; i < 22; i++) {
+      const u = -1 + 2 * i / 21 + .16 * (rand() - .5), foot = 128 + 17 * u, x = 128 + 116 * u, y = 18 + 104 * u * u + 62 * rand()
+      const colour = i % 9 === 4 ? '#a39a69' : ['#4f7046', '#637f55', '#769768', '#8fae7c'][Math.floor(4 * rand())]
+      const bent = t => [(1 - t) ** 2 * foot + 2 * t * (1 - t) * (foot + 20 * u) + t * t * x, (1 - t) ** 2 * 256 + 2 * t * (1 - t) * (y - 18) + t * t * y]
+      for (let k = 0; k < 9; k++) stroke(g, colour, 4.3 - 2.6 * k / 9, ...bent(k / 9), ...bent((k + 1) / 9))
+      stroke(g, colour, 1.5, x, y, x + 9 * u, y + 9 + 9 * rand())
+    }
+  })
+  paint(tile.plume, () => {
+    for (let i = 0; i < 3; i++) {
+      const foot = 118 + 10 * i, x = 74 + 54 * i + 12 * rand(), y = 10 + 34 * rand()
+      const at = t => [foot + (x - foot) * t ** 1.6, 254 + (y - 254) * t]
+      for (let k = 0; k < 8; k++) stroke(g, '#7f8d58', 3.4 - .24 * k, ...at(k / 8), ...at((k + 1) / 8))
+      // A narrow loose head, silvery green with some violet in it.
+      for (let k = 0; k < 34; k++) {
+        const t = .84 + .165 * k / 34, [u, v] = at(t), side = (k % 2 ? 1 : -1) * (.25 + .75 * rand()), wide = 8.5 * Math.sin(PI * Math.min(1, (1.03 - t) * 5.2)) + 1
+        oval(g, ['#8f9e76', '#a3ae88', '#938b8a', '#b4bc98'][Math.floor(4 * rand())], u + side * wide, v + 3 * rand(), 1.6, 3.7, side * .5)
+      }
+    }
+  })
+  // One leaf of stone bramble from above: three toothed leaflets with deep veins.
+  function leaflet(x, y, a, l, w, greens, teeth) {
+    g.save()
+    g.translate(x, y)
+    g.rotate(a)
+    for (const side of [-1, 1]) {
+      g.fillStyle = greens[side < 0 ? 0 : 1]
+      g.beginPath()
+      g.moveTo(0, 0)
+      for (let k = 1; k <= 2 * teeth; k++) {
+        const t = k / (2 * teeth)
+        g.lineTo(side * w * Math.sin(PI * t ** .8) ** .8 * (k % 2 ? 1.08 : .93), -t * l)
+      }
+      g.fill()
+      for (let k = 1; k < 7; k++) stroke(g, greens[2], 1.6, 0, -l * (.07 + .115 * k), side * w * .86 * Math.sin(PI * (k / 7.6) ** .8), -l * (.17 + .125 * k))
+    }
+    stroke(g, greens[2], 2.4, 0, 0, 0, -l * .96)
+    g.restore()
+  }
+  paint(tile.bramble, () => {
+    const greens = ['#6f9a63', '#83ad72', '#b4ce95']
+    stroke(g, '#8f6a55', 5, 128, 254, 128, 150)
+    leaflet(126, 156, -1.24, 116, 41, greens, 9)
+    leaflet(130, 156, 1.24, 116, 41, greens, 9)
+    leaflet(128, 154, 0, 146, 52, greens, 10)
+  })
+  // One leaf of a rowan, thirteen or fifteen narrow leaflets along a stalk.
+  paint(tile.rowan, () => {
+    stroke(g, '#93805a', 3.4, 128, 254, 128, 44)
+    for (let i = 0; i < 7; i++) for (const side of [-1, 1])
+      leaflet(128, 206 - 25 * i, side * (1.24 - .05 * i), 92 - 5 * Math.abs(i - 2.4), 14.5, ['#668a5c', '#7da06d', '#a9c491'], 9)
+    leaflet(128, 48, 0, 44, 13, ['#668a5c', '#7da06d', '#a9c491'], 7)
+  })
+  // Juniper: loose twigs with short sharp needles on every side, light at the tips, and dead
+  // brown ones among them.
+  paint(tile.juniper, () => {
+    const twig = (x, y, a, l, dry) => {
+      const n = Math.max(4, Math.round(l / 4))
+      for (let i = 0; i < n; i++) {
+        const u = x + sin(a) * l / n, v = y - cos(a) * l / n, tip = i / n
+        stroke(g, dry ? '#7d5a42' : '#6b5038', 2.3 - 1.3 * tip, x, y, u, v)
+        for (let k = 0; k < 5; k++) {
+          const b = a + (k % 2 ? 1 : -1) * (.35 + .95 * rand()), long = 5 + 6.5 * rand(), t = rand()
+          const hues = dry ? ['#94613f', '#7d5439', '#6a4e3b'] : tip + rand() > 1.05 ? ['#83a067', '#9ab57c', '#6f8f58'] : ['#4a6440', '#5b774b', '#3d5535']
+          stroke(g, hues[Math.floor(3 * rand())], 1.8, x + (u - x) * t, y + (v - y) * t, x + (u - x) * t + sin(b) * long, y + (v - y) * t - cos(b) * long)
+        }
+        // The tips hang a little.
+        a += (a > 0 ? 1 : -1) * .035 + .16 * (rand() - .5)
+        x = u
+        y = v
+      }
+    }
+    for (let i = 0; i < 6; i++) stroke(g, '#7a5a44', 5 - .6 * i, 128 + 3 * sin(i), 256 - 36 * i, 128 + 3 * sin(i + 1), 220 - 36 * i)
+    for (let i = 0; i < 15; i++) {
+      const way = i % 2 ? 1 : -1, t = i / 15, y = 232 - 178 * t + 9 * (rand() - .5), l = (104 - 66 * t) * (.7 + .4 * rand())
+      twig(128 + 2 * sin(i), y, way * (1.05 - .5 * t + .5 * (rand() - .5)), i === 2 ? .5 * l : l, i === 2)
+    }
+    for (const a of [-.32, .3, 0]) twig(128, 78, a, 66 - 60 * Math.abs(a), false)
+  })
+  // Polypody: a leathery frond cut to the rib into blunt lobes.
+  paint(tile.polypody, () => {
+    stroke(g, '#a3a863', 3.6, 128, 254, 128, 12)
+    for (let i = 0; i < 17; i++) for (const side of [-1, 1]) {
+      const t = (i + .5 * (side > 0)) / 17, l = 74 * Math.min(1, .55 + 2.2 * t) * (1 - t ** 2.4) + 7
+      const y = 214 - 200 * t, a = side * (1.36 - .3 * t)
+      oval(g, ['#4f7440', '#5f864b', '#6c9455'][Math.floor(3 * rand())], 128 + sin(a) * l * .5, y - cos(a) * l * .5, 6.6 - 1.6 * t, l * .54, a)
+      stroke(g, '#93b071', 1.3, 128, y, 128 + sin(a) * l * .9, y - cos(a) * l * .9)
+    }
+  })
+  // Orpine: a thick stem with fleshy grey-green leaves and a flat head of small yellow-white flowers.
+  paint(tile.orpine, () => {
+    for (let i = 0; i < 3; i++) {
+      const foot = 112 + 16 * i, x = 62 + 66 * i, y = 44 + 26 * rand()
+      const at = t => [foot + (x - foot) * t, 254 + (y - 254) * t]
+      stroke(g, '#8f5a5c', 5, ...at(0), ...at(1))
+      for (let k = 0; k < 11; k++) {
+        const [u, v] = at(.1 + .8 * k / 11), side = k % 2 ? 1 : -1, l = 21 - 8 * k / 11, a = side * (1.15 - .04 * k)
+        oval(g, ['#66876a', '#7b9b77', '#567759'][Math.floor(3 * rand())], u + sin(a) * l, v - cos(a) * l, l * .52, l, a)
+      }
+      for (let k = 0; k < 46; k++) {
+        const a = 2.4 * k, r = 30 * Math.sqrt(k / 46)
+        oval(g, ['#dcd7a2', '#c9c98c', '#eee9c4'][k % 3], x + r * cos(a), y - 6 + .42 * r * sin(a), 3.1, 3.1)
+      }
+    }
+  })
+  // May lily from above: heart-shaped leaves in pairs, and the short white spikes between them.
+  paint(tile.maylily, () => {
+    for (let i = 0; i < 13; i++) {
+      const r = 98 * Math.sqrt((i + .3) / 13), x = 128 + r * cos(2.4 * i), y = 128 + r * sin(2.4 * i), l = 25 + 12 * rand()
+      g.save()
+      g.translate(x, y)
+      g.rotate(6.28 * rand())
+      for (const side of [-1, 1]) {
+        g.fillStyle = ['#44703f', '#5d8a55', '#74a465', '#86b86e'][Math.floor(4 * rand())]
+        g.beginPath()
+        g.moveTo(0, l * .72)
+        g.bezierCurveTo(side * l * .5, l * 1.02, side * l * .98, l * .42, side * l * .6, -l * .1)
+        g.quadraticCurveTo(side * l * .3, -l * .62, 0, -l)
+        g.fill()
+        stroke(g, '#b7d29a', 1.1, side * l * .3, l * .62, side * l * .12, -l * .6)
+      }
+      stroke(g, '#4f7449', 2, 0, l * .72, 0, -l)
+      g.restore()
+    }
+    for (let i = 0; i < 9; i++) {
+      const x = 48 + 160 * rand(), y = 44 + 150 * rand()
+      for (let k = 0; k < 9; k++) oval(g, k % 2 ? '#ffffff' : '#ecefdc', x + 5 * cos(2.4 * k), y + 26 - 5.4 * k, 3.7 - .2 * k, 3.7 - .2 * k)
+    }
+  })
+  // Wavy hair-grass: a tuft of threads and thin stems with loose silvery heads.
+  paint(tile.hairgrass, () => {
+    for (let i = 0; i < 80; i++) {
+      const u = -1 + 2 * rand(), foot = 128 + 26 * u, tall = 58 + 62 * rand()
+      g.strokeStyle = ['#5f8248', '#78995a', '#8fae6b', '#b9b47c'][Math.floor(3.4 * rand())]
+      g.lineWidth = 1.7
+      g.beginPath()
+      g.moveTo(foot, 256)
+      g.quadraticCurveTo(foot + 22 * u, 254 - tall, foot + 74 * u, 262 - tall * (1 - .34 * u * u))
+      g.stroke()
+    }
+    for (let i = 0; i < 4; i++) {
+      const foot = 112 + 32 * rand(), x = 38 + 58 * i, y = 12 + 46 * rand()
+      const at = t => [foot + (x - foot) * t ** 1.5, 254 + (y - 254) * t]
+      for (let k = 0; k < 8; k++) stroke(g, '#a88f6c', 1.8, ...at(k / 8), ...at((k + 1) / 8))
+      for (let k = 0; k < 17; k++) {
+        const t = .68 + .32 * k / 17, [u, v] = at(t), l = 24 * (1.08 - t) / .4 + 3, a = (k % 2 ? 1 : -1) * (.75 + .3 * rand())
+        stroke(g, '#b39b7c', 1, u, v, u + sin(a) * l, v - cos(a) * l)
+        oval(g, ['#a08d77', '#8b7763', '#b3a48d'][k % 3], u + sin(a) * l, v - cos(a) * l, 1.7, 3.9, a)
+      }
+    }
+  })
+  // Heather: a brush of thin shoots on bare grey wood, green farther up, with short rows of
+  // pale bells near the ends and a green tip beyond them.
+  paint(tile.heather, () => {
+    for (let i = 0; i < 26; i++) {
+      const back = i < 13, foot = 96 + 64 * rand(), x = 14 + 17.6 * (i % 13) + 12 * rand(), y = (back ? 14 : 58) + 74 * rand()
+      const at = t => [foot + (x - foot) * t ** 1.35, 254 + (y - 254) * t]
+      for (let k = 0; k < 7; k++) stroke(g, ['#8d8276', '#7a6a5a', '#9b9084'][i % 3], 3.2 - .3 * k, ...at(k / 7), ...at((k + 1) / 7))
+      const bare = .24 + .2 * rand(), blooms = rand() < .62
+      if (blooms) flower(tile.heather, ...at(.88))
+      for (let k = 0; k < 40; k++) {
+        const t = bare + (1 - bare) * k / 40, [u, v] = at(t), side = k % 2 ? 1 : -1, l = 4 + 11 * (1 - t) + 4 * rand(), a = side * (.35 + .5 * rand())
+        stroke(g, (back ? ['#55692f', '#647a38', '#4a5d2c'] : ['#6d8740', '#7f9a4c', '#93ab5b'])[Math.floor(3 * rand())], 2.5, u, v, u + sin(a) * l, v - cos(a) * l)
+      }
+      if (blooms) for (let k = 0; k < 17; k++) {
+        const [u, v] = at(.66 + .29 * k / 17), side = k % 3 ? 1 : -1
+        oval(g, ['#d9afc6', '#e6c6d6', '#c797b4', '#ead3dc'][Math.floor(4 * rand())], u + side * (2 + 3 * rand()), v + 2 * rand(), 2.5, 3.3, side * .5)
+      }
+    }
+  })
+  // Angular Solomon's seal: one stem bends over and carries its broad leaves in two rows.
+  paint(tile.seal, () => {
+    const at = t => [70 + 150 * t ** 1.7, 254 - 214 * Math.sin(1.32 * t) + 10 * t]
+    const leaf = (x, y, a, l, w, hue) => {
+      g.save()
+      g.translate(x, y)
+      g.rotate(a)
+      g.fillStyle = hue
+      g.beginPath()
+      g.moveTo(0, 0)
+      g.quadraticCurveTo(w * 1.15, -l * .42, 0, -l)
+      g.quadraticCurveTo(-w * 1.15, -l * .42, 0, 0)
+      g.fill()
+      for (const v of [-.5, 0, .5]) {
+        g.strokeStyle = '#8fb385'
+        g.lineWidth = v ? .9 : 1.4
+        g.beginPath()
+        g.moveTo(0, -2)
+        g.quadraticCurveTo(w * v * 1.05, -l * .44, 0, -l * .95)
+        g.stroke()
+      }
+      g.restore()
+    }
+    for (let k = 0; k < 12; k++) stroke(g, '#8aa06c', 4.2 - .22 * k, ...at(k / 12), ...at((k + 1) / 12))
+    for (let k = 0; k < 11; k++) {
+      const t = .3 + .068 * k, [x, y] = at(t), side = k % 2 ? 1 : -1, l = 80 - 34 * Math.abs(t - .55) * 1.6
+      leaf(x, y, side > 0 ? 1.15 - .1 * k * .4 : -.42 + .035 * k, l, 19, side > 0 ? '#456f45' : ['#578452', '#66935c'][k % 4 ? 0 : 1])
+    }
+  })
+  // Meadowsweet: wine-red stems, leaves with a big lobed end leaflet, and heads of cream foam.
+  paint(tile.meadowsweet, () => {
+    const leaflet = (x, y, a, l, w) => {
+      const hue = ['#4f7a41', '#5d8a49', '#70a058'][Math.floor(3 * rand())]
+      oval(g, hue, x + sin(a) * l * .5, y - cos(a) * l * .5, w, l * .52, a)
+      stroke(g, '#86aa76', 1, x, y, x + sin(a) * l * .9, y - cos(a) * l * .9)
+    }
+    for (let i = 0; i < 3; i++) {
+      const foot = 116 + 12 * i, x = [58, 134, 200][i], y = [52, 30, 62][i]
+      const at = t => [foot + (x - foot) * t ** 1.5, 254 + (y - 254) * t]
+      for (let k = 0; k < 6; k++) stroke(g, '#83404a', 4.4 - .4 * k, ...at(k / 6), ...at((k + 1) / 6))
+      for (let k = 0; k < 6; k++) {
+        const [u, v] = at(.08 + .13 * k), side = (k + i) % 2 ? 1 : -1, a = side * (1.12 - .05 * k), l = 58 - 5.5 * k
+        const tip = [u + sin(a) * l, v - cos(a) * l]
+        stroke(g, '#8a5a50', 1.7, u, v, ...tip)
+        for (const t of [.35, .68]) for (const s of [-1, 1]) leaflet(u + sin(a) * l * t, v - cos(a) * l * t, a + s * 1.05, 17 - k, 4.6)
+        for (const s of [-1, 0, 1]) leaflet(...tip, a + .75 * s, s ? 21 - k : 27 - k, 6.2)
+      }
+      for (let k = 0; k < 90; k++) {
+        const a = 2.4 * k, r = Math.sqrt(k / 90), u = x + 21 * r * cos(a) * (1 + .3 * sin(5 * a)), v = y - 10 + 27 * r * sin(a)
+        oval(g, ['#e9e3bd', '#f4f0cf', '#d6d1a2', '#c3c78f'][Math.floor(4 * rand())], u + 5 * rand(), v, 2.7, 2.4)
+      }
+    }
   })
   const texture = new T.CanvasTexture(canvas)
   texture.premultiplyAlpha = true

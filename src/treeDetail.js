@@ -22,7 +22,8 @@ function trunkShape(type, draw) {
   return {
     width,
     stem: t => new T.Vector3(lean * t + Math.sin(t * 11) * width * 0.39, t, Math.sin(t * 8) * width * 0.42),
-    radius: t => width * (1 - 0.89 * t) * (1 + 0.74 * Math.max(0, 1 - Math.max(0, t) * 26)),
+    // The last shoot runs out to a point.
+    radius: t => width * (1 - 0.89 * t) * (1 + 0.74 * Math.max(0, 1 - Math.max(0, t) * 26)) * Math.min(1, Math.max(.05, (.985 - t) / .07)),
   }
 }
 // The same for one tree as it stands in the forest, `up` metres above its foot. It follows
@@ -37,7 +38,8 @@ export function standingStem(base, species, i) {
   }
 }
 
-export function treeShape(type) {
+// `limbs` collects where each branch leaves the stem, bends and ends, in heights of the tree.
+export function treeShape(type, limbs) {
   const pine = type === 0,
     closed = type === 11,
     spruce = type === 1 || closed,
@@ -249,6 +251,7 @@ export function treeShape(type) {
       const reach = size * (0.09 + 0.1 * random()), rise = Math.min(0.985 - h, -0.012 + 0.085 * t + 0.035 * random())
       const foot = stem(h), knee = foot.clone().add(radial(theta - 0.3, reach * 0.46, rise * 0.3 + 0.008))
       const tip = foot.clone().add(radial(theta, reach, rise)), r = Math.max(0.0022, radius(h) * 0.34)
+      limbs?.push({ t: h, foot, knee, tip, r, dead: false })
       wood(foot, knee, r, r * 0.66, 5)
       wood(knee, tip, r * 0.66, r * 0.2)
       const w = 0.052 + 0.03 * size
@@ -264,6 +267,7 @@ export function treeShape(type) {
     for (let j = 0; j < 11; j++) {
       const a = stem(0.2 + 0.028 * j), out = 0.012 + 0.03 * random() * (0.4 + 0.06 * j)
       const b = a.clone().add(radial(2.34 * j + random(), out, 0.006 - 0.012 * random()))
+      limbs?.push({ t: a.y, foot: a, knee: b, tip: b, r: 0.0024, dead: true })
       wood(a, b, 0.0024, 0.0009, 3)
     }
     return finish()
@@ -277,7 +281,9 @@ export function treeShape(type) {
         const reach = (0.25 - 0.18 * t) * (0.78 + 0.4 * random()), foot = stem(0.07 + 0.8 * t)
         const knee = foot.clone().add(radial(theta - 0.15, reach * 0.5, reach * (0.12 + 0.2 * t)))
         const tip = foot.clone().add(radial(theta, reach, reach * (0.4 + 0.45 * t + 0.2 * random()))), w = 0.072 - 0.034 * t
-        wood(foot, knee, radius(0.1 + t) * 0.42 + 0.0012, 0.0022, 4)
+        const r = radius(0.1 + t) * 0.42 + 0.0012
+        limbs?.push({ t: foot.y, foot, knee, tip, r, dead: false })
+        wood(foot, knee, r, 0.0022, 4)
         wood(knee, tip, 0.0022, 0.001, 3)
         fan(foot.clone().lerp(knee, 0.7), tip.clone().add(radial(theta, 0.02, 0.035)), w, 0, 0.9 * random() - 0.45)
         fan(knee.clone().lerp(tip, 0.1), tip.clone().add(radial(theta, 0.012, 0.055)), w * 0.9, 0, 1.15 + 0.6 * random())
@@ -305,6 +311,7 @@ export function treeShape(type) {
       .add(radial(theta - 0.34, reach * 0.39, rise * (broad ? 0.43 : 0.14) - (spruce ? 0.026 : 0)))
     const tip = foot.clone().add(radial(theta, reach, rise))
     const r = radius(h) * (broad ? 0.56 : 0.26)
+    limbs?.push({ t: h, foot, knee, tip, r, dead: false })
     wood(foot, knee, r, r * 0.68, 5)
     wood(knee, tip, r * 0.7, r * 0.16)
     const tile = birch ? 1 : broad ? 2 : 0
@@ -328,8 +335,10 @@ export function treeShape(type) {
   if (closed) for (let j = 0; j < 22; j++) {
     const a = stem(0.06 + 0.0098 * j), out = 0.03 + 0.075 * random() * (0.5 + 0.024 * j)
     const knee = a.clone().add(radial(j * 2.4 + random(), out * 0.6, -0.006))
+    const tip = a.clone().add(radial(j * 2.4 + random(), out, -0.022 - 0.02 * random()))
+    limbs?.push({ t: a.y, foot: a, knee, tip, r: 0.0021, dead: true })
     wood(a, knee, 0.0021, 0.0013, 3)
-    wood(knee, a.clone().add(radial(j * 2.4 + random(), out, -0.022 - 0.02 * random())), 0.0013, 0.0005, 3)
+    wood(knee, tip, 0.0013, 0.0005, 3)
   }
   for (let j = 1; j <= (broad ? 3 : 8); j++) {
     const t = start * ((broad ? 0.53 : 0.27) + j * 0.078)
@@ -337,6 +346,7 @@ export function treeShape(type) {
       angle = 2.34 * j
     const knot = a.clone().add(radial(angle, 0.012 + 0.014 * random(), random() * 0.013))
     const b = knot.clone().add(radial(angle + 0.52, 0.006 + 0.009 * random(), random() * 0.016))
+    limbs?.push({ t, foot: a, knee: knot, tip: b, r: 0.0029, dead: true })
     wood(a, knot, 0.0029, 0.0019)
     wood(knot, b, 0.0019, 0.00073)
   }
@@ -359,8 +369,9 @@ export function treeLimits({ base, species }, forestCount, planted, range, near 
   for (let i = 0; i < forestCount; i++) assign(i)
   planted.forEach((i, j) => {
     assign(i)
-    // A closed wood hides its own depth, so its trees can turn flat sooner.
-    if (near[j]) limits[i] = Math.round(limits[i] * near[j])
+    // A closed wood hides its own depth, so its trees can turn flat sooner, but not round somebody
+    // who sits in the crown.
+    if (near[j]) limits[i] = Math.max(Math.round(limits[i] * near[j]), Math.ceil(1.5 * base.getW(i)))
   })
   // Bushes and the crowns on modelled branches. A flat one turns to face the viewer,
   // which shows more the larger and the nearer it is.
@@ -477,6 +488,8 @@ const solidTrees = foliageGLSL => ({
         // Their trunk is dark below, so no white birch goes on from it.
         if(!fern && species.w>1.5 && kind>3.5 && kind<5.5)kind=6.;
         toEye=cameraPosition-p;
+        // Up in a crown the leaves give way a little farther from the eyes, for the view out.
+        if(!fern)toEye/=1.+.42*smoothstep(1.9,3.4,cameraPosition.y-base.y);
         vec4 view=viewMatrix*vec4(p,1.);
         vViewPosition=-view.xyz;
         gl_Position=projectionMatrix*view;
@@ -532,7 +545,8 @@ const solidTrees = foliageGLSL => ({
           c=leaf*leaf;
           if(!berry){
             c*=mix(vec3(.82,.86,.72),vec3(1.06,1.22,.78),season.x);
-            c=mix(c,vec3(.58+.96*frost,.31+.48*frost,.116)*c.g,season.y);
+            // By autumn most of the leaves are crimson, and some bushes are still green.
+            c=mix(c,vec3(1.32,.42,.24)*c.g,season.y*smoothstep(.12,.62,frost)*.92);
           }
           c*=(.05+.62*st.y)*(.36+.46*frost+.22*abs(dot(lightNormal,sunRay))*(1.-overcast));
         }else if(st.z>3.5){
@@ -547,7 +561,8 @@ const solidTrees = foliageGLSL => ({
             // takes over, which makes them a little stronger.
             vec4 texel=texture2D(branches,sprayAt,bare>.5?1.4:.5);
           #else
-            vec4 texel=texture2D(branches,sprayAt);
+            // The gaps between the leaflets of a fern show from a little farther off.
+            vec4 texel=texture2D(branches,sprayAt,fern?-1.2:0.);
           #endif
           if(texel.a<(fern?.37:.285))discard;
           float tone=texel.g/max(.5,texel.a);
@@ -555,7 +570,7 @@ const solidTrees = foliageGLSL => ({
           float radial=(.39+.76*st.y)*(.79+.55*sun*(1.-overcast));
           c=tint*(.19+1.91*tone*tone)*radial*(.55+.86*level);
           if(fern){
-            vec3 fernTint=mix(vec3(.052,.142,.041),vec3(.152,.262,.056),frost);
+            vec3 fernTint=mix(vec3(.07,.148,.056),vec3(.165,.272,.092),frost);
             c=mix(fernTint,vec3(.43,.197,.041),season.y)*tone*radial*(.65+.81*st.y);
           }
           else if(texel.r>texel.g){
@@ -579,6 +594,12 @@ const solidTrees = foliageGLSL => ({
   `,
 })
 
+// What comes up round a wild tree: how much there is, what part of it is fern and what part
+// grass. The rest are bilberries, in a mound round the foot of every other pine and of every
+// third spruce or leafy tree. The needles of a spruce wood stay bare for the most part. Ferns
+// like the damp ground of alders.
+const company = kind => kind < .5 ? [.85, .02, .4, .55] : kind < 3.6 ? [.5, .06, .12, .34] : kind > 6 && kind < 6.5 ? [.9, .5, .38, .34] : [.8, .06, .7, .34]
+
 // Reuse the terrain's spatial index. Only rebuild the list of potential
 // trees and generate undergrowth when crossing a cell boundary.
 export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL, ground, clear, { forestCount, range }) {
@@ -589,7 +610,8 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
   // Standing trees, and after the undergrowth the crowns on branches, large and small, the bushes and the pine boughs.
   const undergrown = [4, 5, 6], standingTypes = [0, 1, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14]
   const group = Array.from({ length: 15 }, (_, type) => {
-    const shape = treeShape(type)
+    // Climbers ask for the branches of the trees, which come with the shape.
+    const shape = type < 4 || type > 10 ? limbedTree(type) : treeShape(type)
     const mesh = new T.Mesh(shape, mat)
     mesh.frustumCulled = false
     mesh.visible = false
@@ -615,6 +637,50 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
     shape.instanceCount = data.length / buffer.stride
   }
 
+  // What comes up round one tree, in rows of eight: kind, place, size and three numbers for the colour.
+  // It stays the same, and a walker passes the same trees many times.
+  const grown = new Map()
+  function shootsOf(i) {
+    if (grown.has(i)) return grown.get(i)
+    if (grown.size > 4000) grown.clear()
+    const hue = species.getY(i),
+      tone = species.getZ(i),
+      spin = species.getW(i)
+    const x = base.getX(i),
+      z = base.getZ(i)
+    const rows = [], count = uniforms.detailRadius.value < 20 ? 6 : 14
+    const [much, ferns, grass, mounds] = company(species.getX(i)), mound = (7.3 * spin + .4) % 1 < mounds
+    for (let j = 0; j < much * (count * tone + 2); j++) {
+      const a = spin * 6.28 + j * 2.4
+      const roll = (spin + j * 0.418) % 1, light = (spin + j * 0.67) % 1
+      const what = roll < ferns ? 4 : roll < ferns + grass ? 5 : 6
+      if (what === 6 && !mound) continue
+      // The bilberries stand in a mound round the foot of the tree, the others wherever there is room.
+      const radius = what === 6 ? .38 + .115 * j : 0.51 + j * 0.239 / much
+      const u = x + Math.sin(a) * radius + (what === 6 ? 0 : hue - 0.5)
+      const v = z + Math.cos(a) * radius
+      if (!clear(u, v)) continue
+      if (what !== 6) {
+        const size = 0.29 + 0.48 * ((hue + j * 0.39) % 1)
+        rows.push(what, u, ground(u, v), v, what === 4 ? size : size * .62, hue, tone, light)
+        continue
+      }
+      // Sample the slope under each shoot, highest in the middle of the mound.
+      for (let k = 0; k < 3; k++) {
+        const angle = a + k * 2.4, r = k * (.17 + .07 * light)
+        const X = u + Math.cos(angle) * r, Z = v + Math.sin(angle) * r
+        if (!clear(X, Z)) continue
+        const turn = (light + k * .421) % 1
+        rows.push(6, X, ground(X, Z), Z, .2 + .19 * turn - .006 * j, light, tone, turn)
+      }
+    }
+    const kept = Float64Array.from(rows)
+    grown.set(i, kept)
+    return kept
+  }
+  // Nothing wild comes up round the planted town trees.
+  const bushy = i => i < forestCount && treeLimit.getX(i) > 0 && species.getZ(i) >= 0.12
+
   const stands = []
   function undergrowth(band) {
     // Include trees up to six metres beyond the fade, since a shoot
@@ -633,51 +699,25 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
       patch.changed = true
     }
     for (const i of stands) {
-      if (i >= forestCount || !treeLimit.getX(i)) continue
+      if (!bushy(i)) continue
       if (Math.abs(band - base.getY(i)) > range + 9 || !inReach(base.getX(i), base.getZ(i), range + 6)) continue
-      const hue = species.getY(i),
-        tone = species.getZ(i),
-        spin = species.getW(i)
-      const x = base.getX(i),
-        z = base.getZ(i)
-      // Wild bracken grows in patches away from the planted town trees.
-      if (tone < 0.12) continue
-      const count = range < 20 ? 6 : 14
-      for (let j = 0; j < count * tone + 2; j++) {
-        const a = spin * 6.28 + j * 2.4
-        const radius = 0.51 + j * 0.239
-        const u = x + Math.sin(a) * radius + hue - 0.5
-        const v = z + Math.cos(a) * radius
-        if (!inReach(u, v, range + 1.1) || !clear(u, v)) continue
-        const size = 0.29 + 0.48 * ((hue + j * 0.39) % 1)
-        const glade = Math.sin(u * .59 + v * .38) + Math.cos(v * .73 - u * .42)
-        const fern = (spin + j * 0.418) % 1 > 0.61 + glade * .13
-        const light = (spin + j * 0.67) % 1
-        const y = ground(u, v)
-        group[fern ? 4 : 5].roots.push(u, y, v, fern ? size : size * 0.7, 8, hue, tone, light, 0)
-        // Repeat a few small offshoots in drifts. Sample the slope under
-        // each individual crown and leave the low spots between stands open.
-        const shoots = glade > .95 ? 4 : glade > -.25 ? 2 : fern ? 1 : 0
-        for (let k = 0; k < shoots; k++) {
-          const angle = a + k * 2.4
-          const r = .25 + .18 * k + .23 * light
-          const X = u + Math.cos(angle) * r, Z = v + Math.sin(angle) * r
-          if (!inReach(X, Z, range) || !clear(X, Z)) continue
-          const turn = (light + k * .421) % 1
-          const bracken = fern && k === 0
-          const h = bracken ? size * .67 : .17 + .16 * turn + .068 * glade
-          group[bracken ? 4 : 6].roots.push(X, ground(X, Z), Z, h, 8, light, tone, turn, 0)
-        }
+      const rows = shootsOf(i)
+      for (let o = 0; o < rows.length; o += 8) {
+        const kind = rows[o]
+        if (inReach(rows[o + 1], rows[o + 3], kind === 6 ? range : range + 1.1))
+          group[kind].roots.push(rows[o + 1], rows[o + 2], rows[o + 3], rows[o + 4], 8, rows[o + 5], rows[o + 6], rows[o + 7], 0)
       }
     }
     // The soil samples this contact map later in the same frame.
-    for (const i of undergrown) {
-      const { roots: data } = group[i]
-      for (let j = 0; j < data.length; j += 9) {
-        const x = data[j], z = data[j + 2]
-        shade.stamp(x, z, .17 + data[j + 3] * (i === 6 ? 1.34 : .68), i === 5 ? .51 : .85)
+    shade.settle(() => {
+      for (const i of undergrown) {
+        const { roots: data } = group[i]
+        for (let j = 0; j < data.length; j += 9) {
+          const x = data[j], z = data[j + 2]
+          shade.stamp(x, z, .17 + data[j + 3] * (i === 6 ? 1.34 : .68), i === 5 ? .51 : .85)
+        }
       }
-    }
+    })
   }
 
   // Stamp the entire patch once. Only send plants within the shader fade
@@ -729,9 +769,9 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
     treeEye.copy(camera.position)
     const vertical = Math.round(treeEye.y / 16) * 16
     const winter = uniforms.season?.value.z > .5
-    if (version !== shade.map.version || band !== vertical || frozen !== winter) {
+    if (version !== shade.square || band !== vertical || frozen !== winter) {
       frozen = winter
-      version = shade.map.version
+      version = shade.square
       band = vertical
       fresh = true
       shade.collect(candidates, range)
@@ -801,7 +841,28 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
       upload(tree)
     }
   }
+  // One job for each tree of a square whose shoots nobody has asked for yet.
+  update.ahead = square => (shade.cells.get(square) ?? []).filter(i => bushy(i) && !grown.has(i)).map(i => () => shootsOf(i))
+  // Berries or mushrooms were found here, and the ferns leave them room.
+  update.forget = (x, z) => {
+    const r = 5.5, cell = v => Math.floor(v / 16)
+    for (let a = cell(x - r); a <= cell(x + r); a++) for (let b = cell(z - r); b <= cell(z + r); b++)
+      for (const i of shade.cells.get(1000 * a + b) ?? []) if (Math.hypot(base.getX(i) - x, base.getZ(i) - z) < r) grown.delete(i)
+    shade.found(x, z)
+  }
   update.shapes = group.map(({ mesh }) => mesh.geometry)
   update.shader = { ...solidTrees(foliageGLSL), uniforms }
   return update
+}
+
+// The branches of a kind from the lowest up, the same for every tree of the kind.
+const ladders = []
+function limbedTree(type) {
+  const list = [], shape = treeShape(type, list)
+  ladders[type] ??= list.sort((a, b) => a.t - b.t)
+  return shape
+}
+export function treeLimbs(type) {
+  if (!ladders[type]) limbedTree(type)
+  return ladders[type]
 }

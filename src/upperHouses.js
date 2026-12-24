@@ -73,6 +73,7 @@ function materials(surface, assets, rand) {
 }
 
 export function upperHouses({
+  tops,
   scene,
   data,
   surface,
@@ -213,6 +214,7 @@ export function upperHouses({
         const du = (w + 0.874) / 3.41,
           dv = Math.hypot(half + 0.417, rise) / 4.27
         cladding.face([a, b, n, m], roofing, [0, 0, du, 0, du, dv, 0, dv])
+        tops.roof?.face([a, b, n, m])
         box(w / 2, lo - 0.048, 0.397, w + 0.866, 0.144, 0.078, trim)
         tube([-0.419, lo - 0.022, 0.485], [w + 0.42, lo - 0.022, 0.485], 0.074, 0x878880)
         if (i === primary) {
@@ -271,13 +273,15 @@ export function upperHouses({
             )
         }
       }
+      const porch = [
+        local(l - 0.182, roof, depth + 0.276),
+        local(r + 0.182, roof, depth + 0.276),
+        local(r + 0.182, roof + 0.533, -0.056),
+        local(l - 0.182, roof + 0.533, -0.056),
+      ]
+      tops.roof?.face(porch, undefined, false)
       cladding.face(
-        [
-          local(l - 0.182, roof, depth + 0.276),
-          local(r + 0.182, roof, depth + 0.276),
-          local(r + 0.182, roof + 0.533, -0.056),
-          local(l - 0.182, roof + 0.533, -0.056),
-        ],
+        porch,
         paint,
         [0, 0, span / 3.16, 0, span / 3.16, depth / 4, 0, depth / 4],
       )

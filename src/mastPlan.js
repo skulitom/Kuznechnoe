@@ -12,6 +12,12 @@ export const hutPath = [
   [1766.4, -24.43],
   [1768.3, -22.72],
 ]
+// The two railed platforms: the middle of the plate and its top, above the feet of the mast. The
+// ladder goes up through a hatch in both. The walls are for those who stand up there.
+export const galleries = [60.2, 63.6].map(h => ({ h, top: h + .079 }))
+export const hatch = { left: -.35, right: .35, back: -.06, front: .75 }
+export const galleryRails = base => galleries.flatMap(({ top }) => [[0, -1.34, 2.72, .04], [0, 1.34, 2.72, .04], [-1.34, 0, .04, 2.72], [1.34, 0, .04, 2.72]]
+  .map(([u, w, width, depth]) => ({ ring: site(...mast.point(u, w), width, depth, mast.a).ring, from: base + top - .4, to: base + top + 1.5 })))
 export const footings = mast.ring.map(([x, z]) => site(x, z, 1.15, 1.15, mast.a))
 
 // South side of the bend, across from the monument's island.

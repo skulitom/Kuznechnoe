@@ -3,6 +3,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { block, gloss, merge, part, plain, solid } from './foodParts.js'
 import { cordModel, sledModel } from './sledModel.js'
 import { discInHand, discModel } from './discModel.js'
+import { ropeCoil, ropeInHand } from './ropeModel.js'
+import { ropeId } from './ropePlan.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 
 const steel = 0xb4babd, shade = 0x7f868a
@@ -69,7 +71,13 @@ function disc() {
   group.add(body)
   return { group, hold: ['handle'], cord: discInHand, lips: new T.Vector3(), show() {} }
 }
-export const lostModels = { thermos, whistle, 'flask-tea': cup, [sledId]: sled, [discId]: disc }
+function rope() {
+  const group = new T.Group(), body = ropeCoil()
+  body.castShadow = body.receiveShadow = true
+  group.add(body)
+  return { group, hold: ['coil'], cord: ropeInHand, lips: new T.Vector3(), show() {} }
+}
+export const lostModels = { thermos, whistle, 'flask-tea': cup, [sledId]: sled, [discId]: disc, [ropeId]: rope }
 
 // The canvas day pack, on somebody's back.
 export function wearPack(back, box) {
