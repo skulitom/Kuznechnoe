@@ -6,8 +6,7 @@ import { trailWalker } from './trailWalker.js'
 const canvas = 0x77704f, fold = 0x5b5539, bark = 0x7a6247
 
 export function herdsman(reduced) {
-  const figure = trailWalker(reduced, false, 0x5d6048), { chest, head, limbs, collar } = figure
-  for (const part of collar) part.visible = false
+  const figure = trailWalker(reduced, false, 0x5d6048, { hatless: true }), { chest, head, limbs } = figure
   const cloth = new T.MeshLambertMaterial({ color: canvas, side: T.DoubleSide }), dark = new T.MeshLambertMaterial({ color: fold, side: T.DoubleSide }), wood = new T.MeshLambertMaterial({ color: bark })
   // The cape falls in folds, wider towards the hem.
   const cape = new T.LatheGeometry([[.06, .7], [.12, .672], [.185, .628], [.27, .565], [.325, .47], [.35, .3], [.385, .1], [.4, .06]].map(([x, y]) => new T.Vector2(x, y)), 40), p = cape.attributes.position
@@ -17,7 +16,7 @@ export function herdsman(reduced) {
   }
   cape.computeVertexNormals()
   chest.add(new T.Mesh(cape, cloth))
-  const hood = new T.Mesh(new T.SphereGeometry(.195, 22, 14, Math.PI * .72, Math.PI * 1.56, 0, Math.PI * .72).rotateY(Math.PI * 1.5), cloth)
+  const hood = new T.Mesh(new T.SphereGeometry(.195, 22, 14, Math.PI * .72, Math.PI * 1.56, 0, Math.PI * .72).rotateY(Math.PI), cloth)
   hood.position.set(0, .125, .012)
   hood.scale.set(.96, 1.06, 1.02)
   head.add(hood)

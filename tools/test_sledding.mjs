@@ -332,6 +332,30 @@ test('friends push off, jump on behind, lean and brake', () => {
   assert.ok(a.play.status().riding.speed < .1)
 })
 
+test('whoever sits behind keeps their height when the one in front gets up', () => {
+  const game = hill(2), [a, b] = game.everybody
+  a.s.food = sledId
+  a.play.press()
+  Object.assign(b.s, { x: 0, z: 1.1 })
+  game.run(.4)
+  assert.ok(b.play.join(b.play.target()))
+  game.run(.5)
+  assert.deepEqual(a.play.status().train, [1])
+  a.s.seat = null
+  let sat = 0
+  game.run(1, () => {
+    for (const [me, friend] of [[a, a.others[0]], [b, b.others[0]]]) {
+      if (me.s.seat) {
+        sat++
+        assert.ok(Number.isFinite(me.s.seat.y), 'their own seat')
+      }
+      const { x, y, z, tip = 0, bank = 0 } = me.play.shown(friend)
+      assert.ok([x, y, z, tip, bank].every(Number.isFinite), `the friend they see: ${[x, y, z, tip, bank]}`)
+    }
+  })
+  assert.ok(sat > 0)
+})
+
 test('three on their discs hold on to each other all the way down, and whoever lets go slides on alone', () => {
   const game = hill(3), [a, b, c] = game.everybody
   for (const [i, me] of game.everybody.entries()) Object.assign(me.s, { food: discId, x: 0, z: 1.3 * i })

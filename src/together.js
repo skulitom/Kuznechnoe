@@ -1,6 +1,7 @@
 import { UsersRound, Check, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, ChevronsDown, EyeOff } from 'lucide'
 import { tr } from './language.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
+import { eyeHeight } from './walk.js'
 import { trailWalker } from './trailWalker.js'
 import { heldItem } from './pocket.js'
 import { markerColor, partySize } from './partyPlayers.js'
@@ -22,7 +23,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sledding = () => {}, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea }) {
+export function together({ world, s, player, sledding = () => {}, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, onRocket, onCracker, onSign, onBur, onStick, onBlow, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, tea, doing = () => null }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0
   // Friends who come back after a refresh are not announced one by one.
@@ -95,6 +96,15 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       visitors.set(slot, { avatar, badge, pointer: badge.querySelector('svg'), metres: badge.querySelector('b'), incoming: 0, every: 40 })
     }
     return visitors.get(slot)
+  }
+  // The floor under the feet of those close by, and the eyes they may look back at.
+  const eye = { x: 0, y: 0, z: 0 }, close = { ground: (x, z) => player.surface(x, z), eye }, far = { eye }
+  function near(p, camera) {
+    if (!camera) return {}
+    eye.x = camera.x
+    eye.z = camera.z
+    eye.y = camera.y + eyeHeight(s)
+    return Math.hypot(p.x - camera.x, p.z - camera.z) < 24 ? close : far
   }
   function showFriends(y) {
     const wet = s.immersion > .03
@@ -173,12 +183,16 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
     return true
   }
   function remember() {
+    s.busy = party.active ? doing() : null
     if (party.active && s.mode === 'walk') last = position(s, player)
     else if (last?.sparkTime != null) {
       delete last.stroke
       if (s.sparkler) last.sparkTime = s.sparkTime
       else delete last.sparkTime
     }
+    // Looking at the map from above, they stand where they left off.
+    if (last && s.busy) last.busy = s.busy
+    else delete last?.busy
     return last
   }
   const party = walkParty({
@@ -314,6 +328,8 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
       const index = others.findIndex(o => o.slot === slot)
       const old = others[index]
       const current = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }
+      // Asked for only when it is drawn, and no part of what they sent.
+      Object.defineProperty(current, 'lamp', { get: () => p.torch ? entry.avatar.lamp() : null })
       if (!old || Object.keys(current).length !== Object.keys(old).length || Object.keys(current).some(k => !same(current[k], old[k]))) {
         // Keep arrival time local. A first step after a pause gets the whole frame.
         const now = performance.now(), gap = now - (entry.steppedAt ?? 0)
@@ -671,7 +687,12 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
   })
   window.addEventListener('pageshow', e => e.persisted && resume(lastGroup(window, true)))
   // A phone can drop a hidden tab without saying so.
-  document.addEventListener('visibilitychange', () => document.hidden ? keepSession() : party.active && keepGroup(null))
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) keepSession()
+    else if (party.active) keepGroup(null)
+    // Friends see at once that nobody is looking.
+    party.moved(true)
+  })
   return {
     mount,
     wave,
@@ -804,12 +825,16 @@ export function together({ world, s, player, sledding = () => {}, dialog, modal,
           entry.strike = Math.max(0, (entry.strike ?? 0) - dt)
           entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
           if (entry.strike || entry.five % 1) invalidate()
-          entry.avatar.update(sledding()?.shown(p) ?? p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? sledding()?.pushing(p) ?? null, entry.every)
+          entry.avatar.update(sledding()?.shown(p) ?? p, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? sledding()?.pushing(p) ?? null, entry.every, near(p, camera))
           if (entry.moving > 0 || p.sparkTime || p.lit || p.pet != null) invalidate()
           entry.moving -= dt
         }
       }
       if (camera) showFriends(camera.y)
+    },
+    // A bang makes those close to it jump.
+    startle({ x, y, z }, reach = 13) {
+      for (const p of others) if (Math.hypot(p.x - x, p.y - y, p.z - z) < reach) visitors.get(p.slot).avatar.startle()
     },
     // Whether a friend in or above a lake has just moved.
     get stirring() {

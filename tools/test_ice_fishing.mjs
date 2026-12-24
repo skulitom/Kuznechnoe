@@ -379,10 +379,12 @@ test('a cat comes out to an angler on the ice, and to nobody else there', () => 
 const lowest = node => {
   const at = new T.Vector3()
   let least = Infinity
-  node.updateWorldMatrix(true, true)
+  node.parent?.updateWorldMatrix(true, false)
+  // As before each picture: the skin of a figure follows its joints only then.
+  node.updateMatrixWorld(true)
   node.traverse(o => {
     if (!o.isMesh) return
-    for (let i = 0; i < o.geometry.attributes.position.count; i++) least = Math.min(least, at.fromBufferAttribute(o.geometry.attributes.position, i).applyMatrix4(o.matrixWorld).y)
+    for (let i = 0; i < o.geometry.attributes.position.count; i++) least = Math.min(least, o.getVertexPosition(i, at).applyMatrix4(o.matrixWorld).y)
   })
   return least
 }
@@ -406,7 +408,7 @@ test('the line goes into the hole and the fish lies on the ice, for the angler a
       time += 1 / 60
       hands(s, { lift: 1, release: 9 }, true, 1, true)
       Object.assign(friend, { line: stage, fish: id, bend: .4, floatX: other.x, floatZ: other.z, ice })
-      avatar.update(friend, 1 / 60, 2, { x: mine.x, z: mine.z, y: level }, false)
+      avatar.update(friend, 1 / 60, 2, { x: mine.x, z: mine.z, y: level }, false, null, 0, null, Infinity, null, 0, null, 40, { ground: () => level, eye: camera.position })
       camera.updateMatrixWorld(true)
       view.draw({ line: s.line, ...hands.tackle() }, [{ slot: 2, line: stage, x: other.x, z: other.z, id, ...avatar.root.userData.tackle }], time, new T.Color(1, 1, 1), () => ({ level, depth: 1 }), ice)
     }

@@ -180,6 +180,7 @@ import { loadingBar } from './loadingBar.js'
 import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { backButton } from './backButton.js'
 import { makeBelt } from './belt.js'
+import { doingNow, useTime } from './busyPlan.js'
 
 const $ = (q) => document.querySelector(q)
 const el = (id) => document.getElementById(id)
@@ -1677,11 +1678,21 @@ function offer() {
   if (s.hang) return { kind: 'bar', what: s.hang }
   return choose(providers)
 }
+// Friends see a hand go out to whatever is opened, taken, lit or stroked.
+const handled = new Set(['pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'lamp', 'burs', 'animal', 'secret', 'find'])
+function reachOut(left = useTime, door) {
+  if (!friends?.others.length || !world?.sight) return
+  const { from, way, distance } = world.sight(), far = Math.min(distance, 1.4)
+  s.use = { x: from.x + far * way.x, y: from.y + far * way.y, z: from.z + far * way.z, left }
+  // A door opens by its handle, wherever they look.
+  if (door) s.use.y = Math.min(s.use.y, player.surface(s.x, s.z) + 1.1)
+}
 function interact() {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   const { kind, what, id } = offer() ?? {}
   if (!kind) return
   dirty = true
+  if (handled.has(kind) || kind === 'action' && what !== 'computer' && what !== 'diagram') reachOut(kind === 'animal' ? 1.6 : useTime, kind === 'action')
   if (kind === 'action') {
     if (what === 'pickup') return pickUp(id)
     if (what === 'can') {
@@ -3137,7 +3148,7 @@ async function start() {
   world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
   petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
-    sound: ambience.cracker, send: shot => friends.throwCracker(shot),
+    sound: ambience.cracker, send: shot => friends.throwCracker(shot), bangs: at => friends?.startle(at, at.kind === 'owls' ? 13 : 5),
     drawn: groundSeen })
   fluff = dandelionPlay({ s, player, inside: indoors,
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
@@ -3213,6 +3224,8 @@ async function start() {
   points = pointPlay({ s, player, reduced, sight: world?.sight,
     busy: () => player.climbing || !!world.cats.petting, send: at => friends.point(at) })
   friends = together({
+    doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
+      page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),
     world, s, player, sledding: () => sledding, dialog, modal, icon, tell, startHost, travel, reduced, points,
     onThrow: snow.receive,
     onPaint: (strokes, link) => spray?.receive(strokes, link),
@@ -3348,6 +3361,7 @@ async function start() {
     if (tea.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (toys.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (s.use && (s.use.left -= dt) <= 0) s.use = null
     if (fishing.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     ambience.sleds(sledding.sleds)

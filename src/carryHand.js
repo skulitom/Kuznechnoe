@@ -21,7 +21,7 @@ import { food, mealPose, mealTime, plated, remainder, remains } from './foodPlan
 import { lasts, lineOut, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 
-const wool = new T.MeshLambertMaterial({ userData: { held: true }, color: 0x334b64 })
+export const wool = new T.MeshLambertMaterial({ userData: { held: true }, color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xffbf54 })
 const grips = {}
 
@@ -440,13 +440,14 @@ function tornStrip() {
   }
   return new T.Mesh(strip, foil)
 }
-// The left hand, for small things: the finger and thumb meet at the origin.
-export function leftPinch() {
+// The left hand, for small things: the finger and thumb meet at the origin. With
+// side 1 it is the right one, for things that take two hands.
+export function leftPinch(side = -1) {
   const whole = new T.Group(), hand = carryHand('pinch', new T.Group()), torn = tornStrip()
-  hand.scale.x = -1
+  hand.scale.x = side
   torn.visible = false
   whole.add(hand, torn)
-  whole.userData = { torn, joint: new T.Vector3(-.072, -.088, .026) }
+  whole.userData = { torn, joint: new T.Vector3(side * .072, -.088, .026) }
   return whole
 }
 

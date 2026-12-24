@@ -24,6 +24,7 @@ import { blowTime, puffs, readBlow } from './dandelion.js'
 import { soreness } from './remedy.js'
 import { readDoor, readDoors } from './sharedDoors.js'
 import { readCats } from './sharedCats.js'
+import { doings, readUse, writeUse } from './busyPlan.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
@@ -97,6 +98,8 @@ export function position(s, player) {
     ...(s.pull > .1 && { pull: Math.round(4 * s.pull) / 4 }),
     // Climbers have their hands full.
     ...(s.fling < Infinity || s.climb ? {} : held(s)),
+    ...(s.busy && { busy: s.busy }),
+    ...(s.use && { use: writeUse(s.use) }),
     ...(s.pack && { pack: true }),
     ...(s.offer && { up: s.offer }),
     ...(s.hold && { hold: s.hold }),
@@ -210,6 +213,9 @@ export function readPosition(raw) {
   if (Number.isInteger(p.pet) && inside(p.pet, 0, 40)) pose.pet = p.pet
   if (climbing && Array.isArray(p.hang) && p.hang.length === 2 && inside(p.hang[0], .5, 2.8) && inside(p.hang[1], -3.142, 3.142)) pose.hang = p.hang
   if (climbing && !pose.hang && readGrip(p.grip)) pose.grip = p.grip
+  if (doings.includes(p.busy)) pose.busy = p.busy
+  const use = readUse(p.use, pose)
+  if (use) pose.use = use
   if (p.pack === true) pose.pack = true
   if (p.up === 'five' || p.up === 'clink') pose.up = p.up
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
@@ -223,22 +229,24 @@ export function readPosition(raw) {
   return pose
 }
 
-// The host passes on what it has checked, and names things by their numbers again, as they came.
-const byNumber = ['can', 'cracker', 'finds', 'food', 'line', 'pot']
-function asSent(pose, raw) {
-  if (!byNumber.some(key => key in pose)) return pose
-  const p = JSON.parse(raw), sent = { ...pose }
-  for (const key of byNumber) if (key in sent) sent[key] = p[key]
-  if (pose.pot?.ready) sent.ready = true
-  if (pose.line) for (const key of ['fish', 'bend', 'floatX', 'floatZ']) delete sent[key]
-  return sent
+// What a host passes on to the others: only what has been checked, but written the way it
+// came. Otherwise they would not see what somebody holds.
+export function passOn(raw, pose = readPosition(raw)) {
+  if (!pose) return
+  const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, ...out } = pose
+  for (const key of ['can', 'cracker', 'finds', 'food', 'line', 'use']) if (key in out) out[key] = sent[key]
+  if (pose.pot) {
+    out.pot = sent.pot
+    if (pose.pot.ready) out.ready = true
+  }
+  return JSON.stringify(out)
 }
 
 // Compare validated poses only. A continuous change in aim, position,
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'helmet', 'pc', 'hid', 'sore']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'helmet', 'pc', 'hid', 'sore', 'busy']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime || (a.seatYaw == null) !== (b.seatYaw == null)) return true
@@ -866,8 +874,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         const first = !link.ready
         link.ready = true
         if (host) {
-          link.pose = JSON.stringify(pose)
-          link.wire = JSON.stringify(asSent(pose, data))
+          link.pose = passOn(data, pose)
           // A guest has already waited for its own movement tick. Forward
           // the first change in this interval without waiting a second time.
           // If a step was followed by a jump or hand change, relay it too.
@@ -877,7 +884,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             link.forwarded = pose
             for (const other of r.links.values()) {
               if (other !== link && other.ready && !other.sendConditions && canSend(other.conn))
-                relay(other, link.id, link.wire)
+                relay(other, link.id, link.pose)
             }
           }
         }
@@ -947,9 +954,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         // Existing guests arrive before the initial host pose so the new
         // walker can avoid their positions when choosing a spawn.
         if (host) {
-          for (const { id, wire, planted, worn, name } of r.links.values()) {
-            if (id === link.id || !wire) continue
-            relay(link, id, wire)
+          for (const { id, pose, planted, worn, name } of r.links.values()) {
+            if (id === link.id || !pose) continue
+            relay(link, id, pose)
             // A new guest ignores these until the host's own pose has arrived.
             if (link.ready) {
               stand(link, id, planted, 'planted')

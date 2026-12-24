@@ -58,6 +58,8 @@ export function makeBelt({ root, s, bag, icon, touch, pick, openBag }) {
   return {
     show,
     hide,
+    // Called up by hand, not by itself.
+    get opened() { return opened },
     // It may already be up because something changed. The first tap keeps it there.
     toggle() {
       if (opened) return hide()

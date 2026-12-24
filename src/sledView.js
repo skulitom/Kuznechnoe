@@ -198,7 +198,7 @@ export function sledView(scene, roads, { reduced = false, ready = () => {} } = {
     // Your own legs, sleeves and mittens.
     if (riding && !me) ready((me = trailWalker(reduced, true)).root)
     if (me) {
-      if (riding) me.update({ busy: !!heldItem(s) && !isSled(s.food), x: s.x, y: s.seat.y, z: s.z, yaw: s.yaw, pitch: s.pitch, crouch: 0, depth: 0, seatYaw: s.seat.yaw, ride: s.ride.own ? slot : -1, disc: s.ride.disc, heels: s.ride.heels, tip: s.ride.tip, bank: s.ride.bank, turn: s.ride.turn, pushing: s.ride.pushing, slot, pack: s.pack }, dt, slot, null)
+      if (riding) me.update({ handed: !!heldItem(s) && !isSled(s.food), x: s.x, y: s.seat.y, z: s.z, yaw: s.yaw, pitch: s.pitch, crouch: 0, depth: 0, seatYaw: s.seat.yaw, ride: s.ride.own ? slot : -1, disc: s.ride.disc, heels: s.ride.heels, tip: s.ride.tip, bank: s.ride.bank, turn: s.ride.turn, pushing: s.ride.pushing, slot, pack: s.pack }, dt, slot, null)
       else me.update(null)
     }
     for (const [key, model] of shown) if (!sleds.some(a => a.key === key && a.make === model.name)) {

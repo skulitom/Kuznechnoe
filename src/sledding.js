@@ -148,7 +148,8 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     return 'go'
   }
   function end() {
-    if (r?.make === sledId) towed.set('me', { x: r.x - .1, z: r.z, yaw: r.yaw, moved: 0 })
+    // Somebody may still sit on it, and needs to know how high and how steep it is.
+    if (r?.make === sledId) towed.set('me', { x: r.x - .1, y: r.y, z: r.z, yaw: r.yaw, tip: r.tip, bank: r.bank, moved: 0 })
     r = lead = tail = seat = s.ride = null
     kick = 0
   }
@@ -382,7 +383,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
         at.tip = (at.tip ?? tip) + ((air ? at.tip ?? 0 : tip) - (at.tip ?? tip)) * k
         at.bank = (at.bank ?? bank) + ((air ? 0 : bank) - (at.bank ?? bank)) * k
         seen.set(p.slot, at)
-        towed.set(p.slot, { x: at.x, z: at.z, yaw: at.yaw, moved: 0, pace: 0 })
+        towed.set(p.slot, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, tip: at.tip, bank: at.bank, moved: 0, pace: 0 })
         show(p.slot, at, { make: makeOf(p), ridden: true, on: winter() && player.sled.ice(at.x, at.z) ? 'ice' : snowy, speed: hypot(at.vx, at.vz), heels: p.heels, air: air ? 1 : 0, vx: at.vx, vz: at.vz })
         here.add(p.slot)
       } else if (has(p) && !p.climbing) {
