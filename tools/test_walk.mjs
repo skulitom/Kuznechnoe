@@ -7629,8 +7629,9 @@ test('winter beach huts, fence and benches stay in step with the view from the p
     s.season = season
     p.step(1.1, 1, 0, false)
     assert.ok(s.x > x + 1.75)
+    // Back again they slide round it.
     p.step(1.5, -1, 0, false)
-    assert.ok(s.x > x + 0.7)
+    assert.ok(Math.hypot(s.x - x, s.z - z) > 1.1 && !p.start(s.x, s.z, 0).error)
   }
 })
 

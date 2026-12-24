@@ -46,6 +46,20 @@ test('a narrow way between two walls is no harder to walk askew', () => {
   }
 })
 
+test('a wall that was touched before does not lead away from the next one', () => {
+  // Off the end of one wall, over open ground, and at 30 degrees along another.
+  const turned = (degrees, u, w, ring) => ring.map(([a, b]) => {
+    const c = Math.cos(degrees * Math.PI / 180), sn = Math.sin(degrees * Math.PI / 180)
+    return [u + c * a - sn * b, w + sn * a + c * b]
+  })
+  for (const turn of turns) for (const angle of [60, 75, 85]) for (const run of [false, true]) {
+    const p = place(turn, [box(-5, -.5, 1, 0), turned(30 - angle, 1, -6, box(-9, -.5, 60, 0))])
+    p.go(angle, run ? 4 : 8, run)
+    const metres = Math.hypot(...p.go(angle, 1, run)), usual = (run ? 8 : 3.8) * Math.cos(Math.PI / 6)
+    assert.ok(Math.abs(metres - usual) < .1, `${metres} m/s instead of ${usual} after a wall at ${angle}°, turned by ${turn}°`)
+  }
+})
+
 test('a corner holds a walker still and lets go at once', () => {
   for (const turn of turns) for (const angle of [20, 45, 65]) {
     const p = place(turn, [box(-9, -.3, 0, 0), box(0, -.3, .3, 9)], -1, 1)
