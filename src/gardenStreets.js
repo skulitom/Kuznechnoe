@@ -74,7 +74,7 @@ export function gardenStreets(kit) {
       const u = (i - (n - 1) / 2) * .24 + (row % 2) * .1, y = .08 + .195 * row
       rod(on(u, y, .3 + .04 * rand()), on(u, y, -.3 - .04 * rand()), .104, [0x8b7655, 0x77583a, 0xa98a5e, 0x65503a][floor(4 * rand())])
     }
-    laid(0, 1.08, 0, long + .24, .05, .84, 0x5a554c)
+    laid(0, .985, 0, long + .24, .05, .84, 0x5a554c)
   }
   for (const [n, { x, z, w, d, a }] of plots.entries()) {
     const c = cos(a), s = sin(a), many = round(d / .7), steps = max(2, round(w / 2)), wide = d / many

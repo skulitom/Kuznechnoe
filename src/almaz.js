@@ -71,7 +71,7 @@ export function almazStreet(kit) {
       const u = (i - (n - 1) / 2) * .24 + (row % 2) * .1, y = .08 + .195 * row
       rod(on(u, y, .3 + .04 * rand()), on(u, y, -.3 - .04 * rand()), .104, [0x8b7655, 0x77583a, 0xa98a5e, 0x65503a][floor(4 * rand())])
     }
-    laid(0, 1.08, 0, long + .24, .05, .84, 0x5a554c)
+    laid(0, .985, 0, long + .24, .05, .84, 0x5a554c)
   }
   // ----- Hay, raked together in the mown field -----
   for (const [x, z, r] of heaps) {

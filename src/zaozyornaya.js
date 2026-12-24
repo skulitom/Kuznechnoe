@@ -130,8 +130,8 @@ export function zaozyornayaStreet({ H, V, frame, rod, cable, solid, tops, strip,
       const u = (i - (n - 1) / 2) * .24 + (row % 2) * .1, h = .1 + row * .2
       rod(on(u, h, .3 + .05 * rand()), on(u, h, -.3 - .05 * rand()), .106, [0x8b7655, 0x77583a, 0xa98a5e, 0x65503a][floor(4 * rand())])
     }
-    laid(0, 1.12, 0, long + .24, .05, .86, tarp ? 0x3f6f96 : 0x5a554c)
-    if (tarp) for (const k of [-1, 1]) laid(0, .92, k * .43, long + .2, .4, .02, 0x3a678c)
+    laid(0, 1.03, 0, long + .24, .05, .86, tarp ? 0x3f6f96 : 0x5a554c)
+    if (tarp) for (const k of [-1, 1]) laid(0, .83, k * .43, long + .2, .4, .02, 0x3a678c)
   }
   for (const [x, z, a, w, d] of slabs) at(x, z, a).laid(0, .06, 0, w, .26, d, 0xb5afa2)
 

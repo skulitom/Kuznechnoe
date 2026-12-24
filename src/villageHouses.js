@@ -142,7 +142,7 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
       if (h.foot < .2) return
       // Steps down to the ground.
       const p = f.local(u, 0, .9), drop = p.y - H(p.x, p.z), n = max(1, ceil(drop / .19))
-      for (let j = 0; j < n; j++) f.box(u, -drop * j / n - (drop - drop * j / n + .5) / 2, .17 + .28 * j, w + .5, drop - drop * j / n + .5, .3, [0x9a9080, 0x7f7666][j % 2])
+      for (let j = 0; j < n; j++) f.box(u, -drop * j / n - (drop - drop * j / n + .5) / 2, .16 + .28 * j, w + .5, drop - drop * j / n + .5, .28, [0x9a9080, 0x7f7666][j % 2])
     }
   }
   function wall(h, f, long, holes, end) {
@@ -325,6 +325,8 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
       for (const k of [-1, 1]) laid(u, .04, k * wide / 2, long / n, .24, .04, 0x8b7a62)
       solid.face([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([k, v]) => on(u + k * long / n / 2, .12, v * wide / 2)), 0x4c3d2f)
     }
+    // The earth goes down to the ground at the open ends.
+    for (const k of [-1, 1]) solid.face([[.12, -1], [.12, 1], [-.06, 1], [-.06, -1]].map(([y, v]) => on(k * long / 2, y, v * (wide / 2 - .02))), 0x4c3d2f)
     for (let u = -long / 2 + .3; u < long / 2; u += .5) { const q = on(u, .1, .5 * (rand() - .5)); plants.meadow.push(q.x, q.y, q.z, .14 + .18 * rand()) }
   }
 
