@@ -90,6 +90,12 @@
   background: var(--sun);
   color: var(--ink);
 }
+/* With this button the arrows of three friends reach under what stands in the middle of the screen. */
+@media (min-width: 991px) and (max-width: 1500px) {
+  #app.locked:has(#walkFriend:not([hidden]) #bearings > :nth-child(3)) #status {
+    top: 68px;
+  }
+}
 /* What friends say out of sight. */
 #heard {
   position: absolute;
@@ -159,6 +165,7 @@
 /* An upright phone: below the arrows, and clear of the round buttons on the right. */
 @media (max-width: 600px) and (orientation: portrait) {
   #walkFriend {
+    flex-wrap: wrap;
     max-width: calc(100vw - 2 * var(--gutter));
   }
   #heard {
@@ -180,8 +187,22 @@
   }
 }
 @media (max-width: 600px) and (orientation: portrait), (max-height: 520px) and (min-width: 601px) {
-  #heard p:nth-last-child(n + 3) {
+  /* Two lines. Those over a head take no room. */
+  #heard p:nth-last-child(n + 3 of :not(.over)) {
     display: none;
+  }
+}
+/* On a low one the round buttons stand right beside the arrows. */
+@media (max-width: 600px) and (max-height: 600px) and (orientation: portrait) {
+  #walkFriend {
+    max-width: calc(100vw - 77px);
+  }
+  #bearings {
+    gap: 5px;
+    padding: 0 4px;
+  }
+  #talk {
+    margin-left: 0;
   }
 }
 /* Large buttons for thumbs, and for windows too narrow for a list beside the messages. */

@@ -16,8 +16,9 @@ import { tune, tuning } from './tuning.js'
 import { longest } from './names.js'
 import { friendTag } from './tags.js'
 import { heightMark } from './words.js'
-import { talking } from './talk.js'
 import './together.css'
+// Its rules refine those of the arrows, so they come after them.
+import { talking } from './talk.js'
 
 const el = (id) => document.getElementById(id)
 // Hanging, climbing and cooking come as lists and objects, new ones with every pose.
