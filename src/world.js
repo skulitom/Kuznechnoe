@@ -331,6 +331,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   Object.assign(sun.shadow.camera, { left: -900, right: 900, top: 900, bottom: -900, near: 10, far: 2250 })
   sun.shadow.normalBias = 0.28
   sun.shadow.bias = -0.00014
+  // Three draws the shadows as distances and as colours, and only ever looks at the distances.
+  // Let the colours take as little room on the graphics card as they can.
+  const { updateMatrices } = sun.shadow
+  sun.shadow.updateMatrices = function (light, camera) {
+    this.map.texture.format = T.RedFormat
+    updateMatrices.call(this, light, camera)
+  }
   renderer.shadowMap.enabled = !software
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
