@@ -1,3 +1,4 @@
+import './hypot.js'
 import '@fontsource-variable/onest'
 import './style.css'
 import { badges } from './badges.js'
