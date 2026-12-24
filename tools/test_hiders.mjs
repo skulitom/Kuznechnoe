@@ -21,7 +21,7 @@ const { abs, atan2, cos, hypot, sin, PI } = Math
 const find = name => hiders.find(c => c.name === name), tick = 1 / 30
 const heightOf = c => c.y ?? terrain(c.x, c.z) + c.up
 // How high the feet are of somebody who stands in front of a cat.
-const footing = { Zaychik: .458, Pugovka: 1.97, Volt: .8 }
+const footing = { Zaychik: .458, Pugovka: 1.97, Volt: .8, Vintik: .66, Ugolyok: .3 }
 
 // Somebody who stands so far from a cat, on the side it looks to, and looks at it.
 function before(c, far = 1.3, more = {}) {

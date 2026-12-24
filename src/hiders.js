@@ -42,7 +42,7 @@ export const hiders = [
   { name: 'Ryska', ru: 'Рыську', coat: 'lynx', at: [cairn.x + 1.05, cairn.z - .5], y: 37.27, face: 1.7, lies: true },
   // On a log by an old fire ring.
   { name: 'Ugolyok', ru: 'Уголька', coat: 'ember', at: [fireside.x + side * cos(fireside.a), fireside.z + side * sin(fireside.a)], up: 2 * log.thick - .02, face: towards([fireside.x, fireside.z], camps[7]) },
-].map(({ at: [x, z], face, reach = .6, lens = .695, ...more }) => ({ surface: more.y === undefined ? 'grass' : 'paving', ...more, x, z, heading: face, reach, lens, hidden: true }))
+].map(({ at: [x, z], face, reach = 1, lens = .695, ...more }) => ({ surface: more.y === undefined ? 'grass' : 'paving', ...more, x, z, heading: face, reach, lens, hidden: true }))
 
 // Nobody sits down on a cat.
 export const sitting = hiders.map(({ x, z }) => ({ x, z, seatYaw: 0 }))
