@@ -190,6 +190,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         float pale=smoothstep(.13,.3,dot(diffuseColor.rgb,vec3(.3,.6,.1)));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.083,.1,.043),pale*smoothstep(0.,.6,wooded));
       }
+      // Red roofs in the aerial view must not stain the gravel beside them.
+      diffuseColor.r=min(diffuseColor.r,mix(1.,1.27*diffuseColor.g,weights.z));
       vec3 grain=grassGrain*max(0.,1.-dot(weights,vec3(1.)));
       if(weights.x>0.)grain+=weights.x*texture2D(floorMap,m/7.).rgb*vec3(2.3,2.72,3.8);
       if(weights.y>0.)grain+=weights.y*sandTone(m/11.)*1.83;
@@ -490,7 +492,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         vec3 rock=granite(rockP,n,pit,season.z,vViewPosition.z);
         if(pit<.95){
           // Turf, moss and needles fill the hollows. Ribs and steeper slabs stay bare.
-          float rib=texture2D(crust,mat2(.021,.008,-.012,.034)*m+offset*.2).g;
+          // Stretched this far the picture shows the squares of its compression, so it is read coarsely.
+          float rib=texture2D(crust,mat2(.021,.008,-.012,.034)*m+offset*.2+(chips-.27)*.03,3.).g;
           float tuft=texture2D(crust,m*.17).g;
           float hold=smoothstep(.06,.34,grade);
           float turf=smoothstep(.31,.385,rib*.74+tuft*.2+chips*.14-.13*hold)*(1.-pit);
