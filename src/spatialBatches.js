@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { variationOf } from './treePlacement.js'
+import { nearSides } from './nearSides.js'
 
 // A sphere around a long street or flat ground tile can cover a lot of
 // empty sky. Keep the sphere for sorting / LOD, but let each pass test
@@ -223,17 +224,16 @@ export function propMesh(geo, material, parts) {
   mesh.boundingSphere = mesh.boundingBox.getBoundingSphere(new T.Sphere())
   cullByBox(mesh, mesh.boundingBox)
   if (sizes[0] < Infinity) reaches.set(mesh, (height, zoom) => Math.max(95, sizes[0] * Math.max(850, height)) * zoom)
-  // Cylinder groups start with the side wall. The caps are only needed
-  // close up. Re-select both count and index for every camera and shadow.
-  const full = geo.index
-  const sides = rod && new T.Uint16BufferAttribute(full.array.subarray(0, geo.groups[0].count), 1)
+  // The ends of a rod are only needed close up. Re-select both count and
+  // index for every camera and shadow.
+  const { whole, near, open } = nearSides(geo, material)
   const endRange = Math.max(95, Math.sqrt(radius) * 1200)
   mesh.onBeforeRender = (renderer, scene, camera) => {
     const { x, z } = camera.position
     const dx = Math.max(0, left - x, x - right), dz = Math.max(0, back - z, z - front)
     const depth = Math.max(mesh.boundingSphere.distanceToPoint(camera.position),
       Math.sqrt(dx * dx + dz * dz)) / camera.projectionMatrix.elements[5]
-    if (rod) geo.setIndex(depth > endRange ? sides : full)
+    geo.setIndex(depth > endRange ? open : near)
     const limit = depth < 95 ? 0 : depth / Math.max(850, renderer.domElement.height)
     let i = 0
     while (i < sizes.length && sizes[i] >= limit) i++
@@ -241,7 +241,7 @@ export function propMesh(geo, material, parts) {
   }
   mesh.onBeforeShadow = () => {
     mesh.count = total
-    if (rod) geo.setIndex(full)
+    geo.setIndex(whole)
   }
   return mesh
 }
