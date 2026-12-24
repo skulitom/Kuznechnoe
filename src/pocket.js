@@ -1,4 +1,8 @@
 import { cats, albumCats, visitors } from './cats.js'
+import { hiders } from './hiders.js'
+import { camps } from './firePlan.js'
+import { fishIds } from './fishPlan.js'
+import { mushroomIds } from './mushroomPlan.js'
 import { secrets } from './secrets.js'
 import { canIds } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
@@ -31,6 +35,16 @@ export const album = {
   Tuman: ['Туман', 'У лесного пруда', 'Forest pond'],
   Luchik: ['Лучик', 'На площади у бюста', 'Square by the bust'],
   Metel: ['Метель', 'У Камнетёса', 'Stonemason park'],
+  // The hidden ones have a riddle, and the place itself for those who have found them.
+  Zaychik: ['Зайчик', 'Едет зайцем и смотрит в окно', 'Rides without a ticket, by the window', 'В вагоне электрички', 'In a carriage of the train'],
+  Pugovka: ['Пуговка', 'Не все на верхней полке игрушки', 'Not everyone on the top shelf is a toy', 'На стеллаже в «Умке»', 'On a shelf in Umka'],
+  Tishka: ['Тишка', 'Выше только чердак', 'Only the attic is higher up', 'Последний этаж, Новостроек 4', 'Top floor, 4 Novostroyek'],
+  Volt: ['Вольт', 'Там всегда тепло и что-то гудит', 'It is always warm there, and something hums', 'На пульте старой подстанции', 'On the desk of the old substation'],
+  Vintik: ['Винтик', 'Телевизор не показывает, а место всё равно лучшее', 'The television is dead, but it is still the best seat', 'На старом телевизоре у «Солнышка»', 'On the old television near Solnishko'],
+  Kirpich: ['Кирпич', 'Сторожит бак, в котором давно нет воды', 'Guards a tank that has long been dry', 'В баке водонапорной башни', 'In the tank of the water tower'],
+  Ozornik: ['Озорник', 'Дразнит собаку с крыши гаража', 'Teases a dog from the roof of a garage', 'На крыше гаража над будкой', 'On the garage above the kennel'],
+  Ryska: ['Рыська', 'Стережёт тетрадь на вершине', 'Looks after a notebook on a hilltop', 'У тура на скале с видом на храм', 'By the cairn on the church overlook'],
+  Ugolyok: ['Уголёк', 'Ждёт у старого кострища, вдруг принесут колбаски', 'Waits by an old campfire in case somebody brings sausages', 'У кострища в лесу на северо-востоке', 'By a fire ring in the northeast woods'],
 }
 
 // Keep the old lake colourways available, including the selected one in a v1 save.
@@ -72,11 +86,16 @@ const key = 'kuznechnoe.pocket.v1'
 const catIds = albumCats.map((c) => c.name)
 const secretIds = secrets.map((e) => e.id)
 const berryIds = Object.keys(mouthful)
+// What only counts once of each kind: fish caught, mushrooms picked, paint found, old campfires
+// come across and seasons walked in.
+const noted = { fishes: fishIds, mushrooms: mushroomIds, paint: canIds, rings: camps.map((_, i) => i), seasons: [0, 1, 2, 3] }
 const placeIds = places.map(p => p.id), topIds = tops.map(top => top.id)
 // The numbers of the climbing log in metres, and the most each can sensibly be: the highest wall without
 // touching the ground, all the way up rock put together, the highest point on foot and the longest fall.
 const metres = { wall: 200, up: 1e6, high: 200, fall: 200 }
 const mostSignatures = 60
+// How far from a bin a throw has to start to be worth telling, in metres.
+export const longThrow = 5.6
 const point = at => Array.isArray(at) && at.length === 2 && at.every(v => Number.isFinite(v) && Math.abs(v) < 5000)
 const known = (values, ids) => new Set(ids.filter((id) => Array.isArray(values) && values.includes(id)))
 
@@ -164,6 +183,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const signed = known(data.signed, topIds)
   let signatures = Array.isArray(data.signatures) ? data.signatures.filter(text => readEntry(text)).slice(-mostSignatures) : []
   const climbs = Object.fromEntries(Object.entries(metres).map(([id, most]) => [id, data.climbs?.[id] > 0 && data.climbs[id] <= most ? data.climbs[id] : 0]))
+  const notes = Object.fromEntries(Object.entries(noted).map(([kind, ids]) => [kind, known(data.notes?.[kind], ids)]))
+  // How many things have gone into bins, up to what the achievement takes.
+  let binned = Number.isSafeInteger(data.binned) && data.binned > 0 ? Math.min(goals.tidy, data.binned) : 0
   const berries = () => berryIds.filter(id => tasted.has(id)).length
   const dishes = () => dishIds.filter(id => tasted.has(id)).length
   const parts = () => partIds.filter(id => tasted.has(id)).length
@@ -175,6 +197,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     berries, snacks: () => tasted.size - berries() - dishes() - roasts() - parts(), kitchen: dishes, radio: parts,
     threeTops: () => signed.size, allTops: () => signed.size,
     cats: () => cats.filter(c => petted.has(c.name)).length, visitors: () => visitors.filter(c => petted.has(c.name)).length,
+    hiders: () => hiders.filter(c => petted.has(c.name)).length, allCats: () => petted.size,
+    ...Object.fromEntries(Object.keys(noted).map(kind => [kind, () => notes[kind].size])),
+    rares: () => Object.keys(hunted).length, tidy: () => binned,
   }
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
   let wallpaper = availableThemes().includes(data.wallpaper) ? data.wallpaper : null
@@ -199,6 +224,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(tasted.size && { tasted: [...tasted] }),
       ...(hills.length && { hills }),
       ...(walk && { walk }),
+      ...(Object.values(notes).some(set => set.size) && { notes: Object.fromEntries(Object.entries(notes).filter(([, set]) => set.size).map(([kind, set]) => [kind, [...set]])) }),
+      ...(binned && { binned }),
       ...(signed.size && { signed: [...signed], signatures }),
       ...(Object.values(climbs).some(Boolean) && { climbs }),
       wallpaper,
@@ -233,6 +260,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     unlock('pet')
     if (complete(cats)) unlock('cats')
     if (complete(visitors)) unlock('visitors')
+    if (hiders.some(c => c.name === name)) unlock('peek')
+    if (complete(hiders)) unlock('hiders')
+    if (complete(albumCats)) unlock('allCats')
   }
   function discover(id) {
     if (!secretIds.includes(id) || found.has(id)) return
@@ -267,6 +297,20 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     signed.add(id)
     signatures = [...signatures, text].slice(-mostSignatures)
     reach('threeTops', 'allTops')
+  }
+  function note(kind, id) {
+    if (!noted[kind].includes(id) || notes[kind].has(id)) return
+    notes[kind].add(id)
+    if (kind !== 'seasons') tellCount(kind, id)
+    if (kind === 'fishes') unlock('fish')
+    reach(kind)
+  }
+  // Something has gone into a bin, thrown from so many metres away.
+  function bin(far = 0) {
+    if (far >= longThrow) unlock('farBin')
+    if (binned >= goals.tidy) return
+    binned++
+    reach('tidy')
   }
   // These numbers only grow, a centimetre or more at a time.
   function climbedTo(marks) {
@@ -318,6 +362,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (!rareIds.includes(id) || !Number.isSafeInteger(day)) return
       hunted[id] = day
       save()
+      unlock('rare')
+      reach('rares')
     },
     get sparklers() { return sparklers },
     takeSparklers(count) {
@@ -392,6 +438,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     sign,
     climbs,
     climbedTo,
+    note,
+    noted: notes,
+    bin,
     taste,
     get walk() { return walk },
     // Written down with the next footstep.
