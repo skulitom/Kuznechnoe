@@ -153,10 +153,12 @@ test('a page in the background catches up once a second without seeing anybody r
   for (let i = 0; i < 4; i++) {
     await wait(1000)
     const now = performance.now()
-    for (let left = (now - caught) / 1000; left > .1; left -= .1) {
-      page.friends.update(.1, now - 1000 * (left - .1))
+    // The steps that src/main.js takes. The last one is shorter, or the next would be longer than it says.
+    for (let left = (now - caught) / 1000; left > 0; left -= .1) {
+      const dt = Math.min(.1, left)
+      page.friends.update(dt, now - 1000 * Math.max(0, left - .1))
       const { x } = page.friends.others[0]
-      if (i) fastest = Math.max(fastest, (x - was) / .1)
+      if (i) fastest = Math.max(fastest, (x - was) / dt)
       was = x
     }
     caught = now
