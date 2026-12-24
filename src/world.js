@@ -155,7 +155,7 @@ import { soreness } from './remedy.js'
 import { graspView, gripView } from './gripView.js'
 import { rockHands } from './rockHands.js'
 import { gritTexture } from './grit.js'
-import { barkTexture } from './branchAtlas.js'
+import { barkTexture, branchAtlas } from './branchAtlas.js'
 import { cats as catHomes, neighbourhoodCats } from './cats.js'
 import { catPaths } from './catPaths.js'
 import { solidHouses } from './solidHouses.js'
@@ -336,6 +336,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const tracks = trackTexture(painting)
   assets.grits = gritTexture(painting, small || software ? 512 : 1024)
   barkTexture(painting)
+  branchAtlas(painting)
   const shade = treeShade()
   const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
   // In each pause from here on, send the graphics card one picture that is
