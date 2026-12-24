@@ -33,39 +33,31 @@ export function roofField(terrain) {
     const p = (i, j) => local(u + width * i / 2, y, w + depth * j / 2)
     face([p(-1,-1), p(1,-1), p(1,1), p(-1,1)], undefined, false)
   }
-  // `below` leaves out whatever is higher, such as the roof over a balcony.
-  function height(x, z, solidOnly = false, below = Infinity) {
-    let top = -Infinity
-    const bin = grid.get(key(cell(x), cell(z)))
-    if (!bin) return top
-    for (const p of bin) {
+  // The highest roof here up to some height, and the lowest one above that. An
+  // entrance canopy often lies under the eaves of its house.
+  let top, over
+  function find(x, z, solidOnly, most) {
+    top = -Infinity
+    over = Infinity
+    for (const p of grid.get(key(cell(x), cell(z))) ?? []) {
       if ((solidOnly && !p.solid) || (p.enabled && !p.enabled())) continue
       const dx = x - p.x, dz = z - p.z
       const u = dx * p.ux + dz * p.uz, v = dx * p.vx + dz * p.vz
-      if (u >= -1e-7 && v >= -1e-7 && u + v <= 1.0000001) {
-        const y = p.y + u * p.dy + v * p.dv
-        if (y <= below && y > top) top = y
-      }
+      if (u < -1e-7 || v < -1e-7 || u + v > 1.0000001) continue
+      const y = p.y + u * p.dy + v * p.dv
+      if (y > most) over = Math.min(over, y)
+      else top = Math.max(top, y)
     }
+  }
+  function height(x, z, solidOnly = false, most = Infinity) {
+    find(x, z, solidOnly, most)
     return top
   }
-  // The lowest floor, eave or canopy that is higher than y.
-  function above(x, z, y) {
-    let low = Infinity
-    const bin = grid.get(key(cell(x), cell(z)))
-    if (!bin) return low
-    for (const p of bin) {
-      if (p.enabled && !p.enabled()) continue
-      const dx = x - p.x, dz = z - p.z
-      const u = dx * p.ux + dz * p.uz, v = dx * p.vx + dz * p.vz
-      if (u >= -1e-7 && v >= -1e-7 && u + v <= 1.0000001) {
-        const h = p.y + u * p.dy + v * p.dv
-        if (h > y && h < low) low = h
-      }
-    }
-    return low
+  function lid(x, z, most) {
+    find(x, z, false, most)
+    return over
   }
-  return { face, sheet, awning, height, above }
+  return { face, sheet, awning, height, lid }
 }
 
 export const handReach = 2.16
@@ -75,7 +67,7 @@ export const handReach = 2.16
 export function findGrip(roof, x, z, dx, dz, feet, freePeak, clear) {
   const handHeight = feet + handReach
   const at = (d, side = 0) => roof.height(x + dx * d - dz * side, z + dz * d + dx * side, false, handHeight + 0.55)
-  const over = (d, y) => roof.above(x + dx * d, z + dz * d, y)
+  const over = (d, y) => roof.lid(x + dx * d, z + dz * d, y)
   if (over(0, feet + 0.04) <= handHeight) return // Already underneath an overhang.
   for (let i = 1; i <= 16; i++) {
     const distance = i * 0.05
@@ -94,7 +86,7 @@ export function findGrip(roof, x, z, dx, dz, feet, freePeak, clear) {
       let blocked = false
       for (let j = 1; j <= i + steps; j++) {
         const d = j * 0.05
-        if (over(d, clearance) < clearance + 1.2 || !clear(x + dx * d, z + dz * d, clearance)) {
+        if (over(d, clearance) < clearance + 1.8 || !clear(x + dx * d, z + dz * d, clearance)) {
           blocked = true
           break
         }

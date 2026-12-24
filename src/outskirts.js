@@ -1,6 +1,8 @@
 // The walk used to stay inside one rectangle. Some named streets lie past its edges, where the
 // map and the woods go on for some hundred metres. Out there only the ways that lead to
-// a street are open, with some room beside them to step in among the trees.
+// a street are open, with some room beside them to step in among the trees. East of the big bend
+// a whole wood is open, for its rocks.
+import { climbWood, inClimbWood } from './climbPlan.js'
 import { streetLine } from './streetLine.js'
 import { oldWest, trailEnd, westward } from './hikePlan.js'
 import { shorePath, streets, woodPath } from './gardenStreetsPlan.js'
@@ -63,7 +65,7 @@ const outward = (x, z) => reach.some(({ along, length, half, west, east, north, 
 export function openGround(x, z) {
   if (x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south) return false
   if (x < oldWest) return westward(x, z)
-  return (x <= oldEast && z >= oldNorth && z <= oldSouth) || outward(x, z)
+  return (x <= oldEast && z >= oldNorth && z <= oldSouth) || inClimbWood(x, z) || outward(x, z)
 }
 
 // Outlines of all of it, for the map. They overlap.
@@ -76,5 +78,7 @@ export function openOutlines() {
     }
     return [...left, ...right.reverse()]
   })
-  return [[[oldWest, oldNorth], [oldEast, oldNorth], [oldEast, oldSouth], [oldWest, oldSouth]], ...lanes]
+  const { west, north, east, south } = climbWood
+  return [[[oldWest, oldNorth], [oldEast, oldNorth], [oldEast, oldSouth], [oldWest, oldSouth]],
+    [[west, north], [east, north], [east, south], [west, south]], ...lanes]
 }

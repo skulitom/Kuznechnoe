@@ -137,7 +137,7 @@ export const places = [
     nearby: 'garden-steps',
     shortRu: 'Подстанция',
     aboutRu:
-      'Слева от гаражных ворот есть калитка со звонком. У другого конца гаража на бетонной ограде видна надпись красной и чёрной краской. Внутри дорога огибает два трансформатора, а в длинном здании открыт старый щит управления: прихожая с касками на крючках, тёмный коридор, комнаты с приборами и телефон с диском.',
+      'Слева от гаражных ворот есть калитка со звонком. У другого конца гаража на бетонной ограде видна надпись красной и чёрной краской. Внутри дорога огибает два трансформатора, а в длинном здании открыт старый щит управления. Главный вход — в торце, рядом с въездом: прихожая с касками на крючках, тёмный коридор, комнаты с приборами и телефон с диском.',
     name: 'Kuznechnaya substation',
     ru: 'Подстанция «Кузнечная»',
     label: 'Substation',
@@ -160,7 +160,7 @@ export const places = [
     render: true,
     stop: 'Substation',
     about:
-      'There is a door with a buzzer left of the garage bays. At the far end of the garage, look for red and black graffiti on the concrete wall. Inside, a drive curves past two transformers, and the old control house in the long building is open: helmets on hooks in the entry hall, a dark corridor, rooms full of switches and a telephone with a dial.',
+      'There is a door with a buzzer left of the garage bays. At the far end of the garage, look for red and black graffiti on the concrete wall. Inside, a drive curves past two transformers, and the old control house in the long building is open. Its main door is in the end wall next to the entrance: helmets on hooks in the hall, a dark corridor, rooms full of switches and a telephone with a dial.',
   },
   {
     id: 'rail',
@@ -1664,6 +1664,34 @@ export const places = [
       'Садовый посёлок у озера, в двух километрах к юго-востоку от станции: Центральная, Берёзовая, Клёновая, Калиновая и Лесная улицы. Ещё один кусок Центральной лежит в полукилометре восточнее, за лесом. Дома, сараи и теплицы здесь такие, какими были в 2016 году. Вдоль озера и через лес идут тропы.',
     about:
       'A garden settlement by the lake, two kilometres south-east of the station: Tsentralnaya, Beryozovaya, Klenovaya, Kalinovaya and Lesnaya Streets. Another piece of Tsentralnaya lies half a kilometre further east, beyond a wood. The houses, sheds and greenhouses are as they were in 2016. Paths run along the lake and through the wood.',
+  },
+  {
+    id: 'granite-steps',
+    shortRu: 'Гранитные уступы',
+    name: 'Granite steps',
+    ru: 'Гранитные уступы в лесу',
+    label: 'Granite steps',
+    icon: Mountain,
+    pose: [2190, 195, 0.5, 0.6, 190, 8],
+    walk: [2203.5, 217.5],
+    heading: 320,
+    tilt: -0.05,
+    walkFov: 66,
+    otherWalk: {
+      ru: 'К уступам у болота',
+      en: 'To the steps by the bog',
+      walk: [2392.6, -478.5],
+      heading: 340,
+      tilt: -0.05,
+      walkFov: 66,
+    },
+    high: 5,
+    photos: ['granite-steps', 'granite-steps-bog', 'granite-steps-ridge'],
+    render: true,
+    aboutRu:
+      'На холме к востоку от церкви и в лесах по обе стороны шоссе из-под сосен выходит гранит. Стенки высотой с дом стоят ступенями, под ними лежат острые глыбы. На стенку можно залезть: подойдите вплотную и прыгните. А можно искать обходной путь по полкам и расщелинам.',
+    about:
+      'On the hill east of the church, and in the woods on both sides of the highway, granite comes out from under the pines. Walls as high as a house stand in steps, with sharp blocks below them. You can climb a wall: walk right up to it and jump. Or look for a way round along the ledges and clefts.',
   },
 ]
 // The photographs behind some of the wall textures, with their authors. Players

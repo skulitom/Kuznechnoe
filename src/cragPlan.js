@@ -81,7 +81,7 @@ export function cragPlan(crags = [], H, blocked = () => false) {
         const u = (rand() - 0.5) * w, v = column.reach + r * 0.35 + (cut ? 3.6 + 1.5 * pile : 4.6) * rand() ** (pile > 2 ? 1.2 : 2.1)
         const X = x + tx * u + column.nx * v, Z = z + tz * u + column.nz * v
         const spin = 6.283 * rand(), flat = 0.5 + 0.42 * rand(), deep = 0.62 + 0.36 * rand()
-        if (!blocked(X, Z, null, r + 0.4)) fallen.push({ x: X, z: Z, r, spin, flat, deep, cut })
+        if (!blocked(X, Z, null, r + 0.4)) fallen.push({ x: X, z: Z, r, spin, flat, deep, cut, order })
       }
     }
   })

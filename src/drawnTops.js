@@ -76,7 +76,7 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
       return found.sort((a, b) => b - a).find(y => holds(x, z, y, true)) ?? none
     },
     // The lowest thing over the head that is higher than y.
-    above(x, z, y) {
+    lid(x, z, y) {
       const found = []
       each(x, z, h => { if (h > y) found.push(h) })
       return found.sort((a, b) => a - b).find(h => holds(x, z, h, false)) ?? Infinity

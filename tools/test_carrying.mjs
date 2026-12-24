@@ -177,7 +177,7 @@ test('nobody is carried through a low lintel', () => {
   // A beam two metres up, across the way.
   const beam = { x: 0, z: -4 }, clear = z => abs(z - beam.z) > .3
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, season: 1, crouch: 0, immersion: 0, jump: 0 }
-  const roof = { height: (x, z) => clear(z) ? -Infinity : 2.2, above: (x, z, y) => clear(z) || y > 2.1 ? Infinity : 2.1 }
+  const roof = { height: (x, z) => clear(z) ? -Infinity : 2.2, lid: (x, z, y) => clear(z) || y > 2.1 ? Infinity : 2.1 }
   const w = walker({ buildings: [], lakes: [], roads: [] }, s, true, () => 0, undefined, [], roof)
   const mate = { slot: 1, x: 0, y: 0, z: 0, crouch: .67, depth: 0, jumping: false, climbing: false }
   w.jump()

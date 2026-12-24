@@ -107,6 +107,10 @@ import {
   Grape,
   Flower,
   Flame,
+  CassetteTape,
+  Sofa,
+  Tent,
+  Square,
   FlameKindling,
   Trash2,
   SlidersHorizontal,
@@ -123,6 +127,9 @@ import { thunderstorm } from './thunderstorm.js'
 import { powerCut, powered } from './powerCut.js'
 import { snowPlay } from './snowPlay.js'
 import { sandPrints } from './sandPrints.js'
+import { tapePlay } from './tapePlay.js'
+import { fortPlay } from './fortPlay.js'
+import { cassettes } from './tapePlan.js'
 import { sprayPaint } from './spray.js'
 import { pointPlay } from './pointing.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
@@ -231,7 +238,8 @@ const lines = lineUp({
     el('status').textContent = text
     el('status').hidden = !text
   },
-  covered: () => modal.open || !!el('loading') || document.body.classList.contains('clean'),
+  // Nor does anybody read them in another tab.
+  covered: () => document.hidden || modal.open || !!el('loading') || document.body.classList.contains('clean'),
 })
 function award(id) {
   const first = bag.earned.size === 1
@@ -302,6 +310,8 @@ let player,
   meals, toys, poppers, fishing, sledding, ropes, loose,
   kitchen,
   tea,
+  music,
+  fort,
   campfire,
   fluff,
   outing,
@@ -379,7 +389,7 @@ function tell(text, ms = 3300) {
 }
 // A tip worth showing only until the player knows it.
 function hint(id, text, ms, times = 1) {
-  if (learned(id, times)) return
+  if (document.hidden || learned(id, times)) return
   learn(id)
   tell(text, ms)
 }
@@ -970,8 +980,9 @@ function walkFrom(p) {
   if (p) Object.assign(s, { x: p.pose[0], z: p.pose[1] })
   startWalk(p)
 }
-// Where a newcomer sets out.
-const firstStep = { x: 1157, z: -154, yaw: 1.256 }
+// Where a newcomer sets out: at the staircase door of 4 Novostroyek, looking out into the yard.
+// Remembered: walks started from the flat.
+const firstStep = { x: 1203.3, z: 86.6, yaw: 1.92 }
 // Shown the way on foot, from wherever the walk was left. Asked again, it stops.
 function leadTo(p) {
   const from = walkSpot() || firstStep, far = ([x, z]) => hypot(x - from.x, z - from.z)
@@ -1633,6 +1644,11 @@ const providers = [
     const what = summits?.target()
     return what && { kind: 'tin', what, off: Math.max(0, offBy(ground(what, .6)) - .3) }
   },
+  // A cushion of the house is taken even while a friend sits behind it.
+  () => {
+    const what = !s.seat && fort?.target()
+    return what && (what.act === 'in' || s.fort.list[what.n].at !== 'home') && { kind: 'fort', what, off: what.off }
+  },
   () => {
     const what = !s.ride && pals?.target()
     return what && { kind: 'pal', what, off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
@@ -1656,8 +1672,16 @@ const providers = [
     return what && { kind: 'tea', what, off: what.off }
   },
   () => {
+    const what = !s.seat && music?.target()
+    return what && { kind: 'tape', what, off: what.off }
+  },
+  () => {
     const what = kitchen?.target()
     return what && { kind: 'dish', what, off: what.bowl ? .05 : 0 }
+  },
+  () => {
+    const what = !s.seat && fort?.target()
+    return what && { kind: 'fort', what, off: what.off }
   },
   () => {
     const what = s.seat || player?.seatAction(friends?.others)
@@ -1688,11 +1712,16 @@ const providers = [
 ]
 function offer() {
   if (s.mode !== 'walk' || !player) return
+  // With a cushion of the sofa in both arms there is only one thing to do.
+  if (fort?.carrying()) {
+    const what = fort.target()
+    return what && { kind: 'fort', what, off: 0 }
+  }
   if (s.hang) return { kind: 'bar', what: s.hang }
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'lamp', 'burs', 'animal', 'secret', 'find', 'tin'])
+const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'burs', 'animal', 'secret', 'find', 'tin'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight(), far = Math.min(distance, 1.4)
@@ -1774,6 +1803,8 @@ function interact() {
   else if (kind === 'ware') shop()
   else if (kind === 'dish') cook()
   else if (kind === 'tea') serveTea()
+  else if (kind === 'tape') dirty = !!music.use() || dirty
+  else if (kind === 'fort') dirty = !!fort.use(what) || dirty
   else if (kind === 'lamp') toggleLamp(s, what.name)
   else if (kind === 'duty') useHouse(s, what)
   else if (kind === 'burs') takeOffBurs()
@@ -1867,7 +1898,7 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
+    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
@@ -1876,7 +1907,7 @@ function syncDoor() {
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || light || duty || hearth || pal || help || find || tin || load || slippery || soothing))
+  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || tape || build || light || duty || hearth || pal || help || find || tin || load || slippery || soothing))
   button.classList.toggle('buy', !!ware)
   const tv = action === 'tv' && world.tv[nearSet()]
   button.classList.toggle('watching', !!tv.on)
@@ -1957,9 +1988,21 @@ function syncDoor() {
             : who?.me ? tr('Налить себе чаю', 'Pour yourself some tea')
               : who ? tr('Налить чаю · ', 'Pour tea for ') + friends.nameOf(who.slot) : tr('Налить стакан чая', 'Pour a glass of tea')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
+  } else if (build) {
+    const { act, n, piece } = build
+    const name = act === 'in' ? tr('Залезть внутрь', 'Crawl in')
+      : act === 'home' ? tr('Вернуть на диван', 'Put it back on the sofa')
+        : act === 'lift' ? s.fort.list[n].at === 'home' ? tr('Снять подушку с дивана', 'Take the cushion off') : tr('Взять подушку', 'Take the cushion')
+          : piece.at === 'up' ? tr('Поставить', 'Stand it up') : piece.at === 'roof' ? tr('Положить сверху', 'Lay it across') : tr('Положить', 'Lay it down')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'in' ? Tent : Sofa, 17) + name
+  } else if (tape) {
+    const name = tape.act === 'swap' ? tr('Поставить: ', 'Put on: ') + tr(...cassettes[tape.next].title)
+      : tape.act === 'stop' ? tr('Остановить кассету', 'Stop the tape') : tr('Включить кассету', 'Play the tape')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(tape.act === 'swap' ? CassetteTape : tape.act === 'stop' ? Square : Play, 17) + name
   } else if (light) {
-    const name = light.on ? tr('Выключить свет', 'Turn off the light') : tr('Включить свет', 'Turn on the light')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Lightbulb, 17) + name
+    const name = light.flame ? light.on ? tr('Задуть свечу', 'Blow out the candle') : tr('Зажечь свечу', 'Light the candle')
+      : light.on ? tr('Выключить свет', 'Turn off the light') : tr('Включить свет', 'Turn on the light')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(light.flame ? Flame : Lightbulb, 17) + name
   } else if (duty) {
     const hat = duty.act.startsWith('do') && helmets[duty.n - 1]
     const name = { lift: tr('Снять трубку', 'Lift the receiver'), dial: tr('Набрать номер', 'Dial a number'), hang: tr('Положить трубку', 'Hang up'),
@@ -3207,8 +3250,8 @@ async function start() {
       // Whoever is tied in has the rope at the waist, and it hangs nowhere else.
       ropes: (...at) => s.tied ? belaying.knots(...at) : ropes?.knots(...at), ropeBy: (...at) => s.tied ? undefined : ropes?.by(...at),
       belay: { stop: (...at) => belaying.stop(...at), caught: () => belaying.caught(), draws: (...at) => belaying.draws(...at) }, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
-    // Small things meet the car as it is drawn.
-    blocked: (x, z, drawn) => !drawn && !!heavy?.blocks(x, z) || !!world?.animals.blocks(x, z) })
+    // Small things meet the car and the cushions as they are drawn.
+    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z)) || !!world?.animals.blocks(x, z) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
     if (muted !== undefined && !menuOpen())
@@ -3317,6 +3360,10 @@ async function start() {
     friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellTea(text), ask: text => friends.askTea(text),
     treated: slot => tell(friends.nameOf(slot) + tr(' угощает вас чаем', ' poured you some tea'), 2300) })
+  music = tapePlay({ s, offBy, sound: ambience.forage, guest: () => !!friends && !friends.schedulesBlasts,
+    send: text => friends?.tellHome('tape ' + text), ask: text => friends.askHome('tape ' + text) })
+  fort = fortPlay({ s, player, offBy, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
+    send: text => friends?.tellHome('sofa ' + text), ask: text => friends.askHome('sofa ' + text), empty: () => putInHand(null), sound: ambience.forage })
   heavy = heavyPlay({ s, player, reduced, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   treads = sandPrints(s, player, (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)))
@@ -3397,6 +3444,7 @@ async function start() {
     angels: () => angels,
     summits: () => summits,
     tea: () => tea,
+    home: () => ({ tape: music, sofa: fort }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -3498,20 +3546,22 @@ async function start() {
     for (const event of breaks(people, dt)) {
       if (event.who !== 'me') ambience.water(event.kind, event, event.kind === 'bubble' ? .1 : event.size)
       else if (event.kind === 'bubble') continue
-      world.splash(event)
+      if (!document.hidden) world.splash(event)
       dirty = true
     }
-    if (friends.stirring) world.reflect()
+    const { stirring } = friends
+    if (stirring > 1) world.reflect()
+    else if (stirring) world.ripple(simTime)
     if (world.splashing) dirty = true
   }
-  const update = (dt) => {
+  const update = (dt, now) => {
     const time = (simTime += dt * 1000)
     input(dt)
     lines.step(dt)
     way.step(dt)
     back.sync()
     watchComputer()
-    friends.update(dt)
+    friends.update(dt, now)
     stirWater(dt)
     const schedule = friends.schedulesBlasts
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3533,6 +3583,8 @@ async function start() {
     climbs.step(dt)
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (tea.step(dt) && s.mode === 'walk') dirty = true
+    if (music.step(dt) && s.mode === 'walk') dirty = true
+    if (fort.step(dt)) dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (toys.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (poppers.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3595,7 +3647,7 @@ async function start() {
       if (f === 1) flight = null
       dirty = true
     }
-    if (route && !phone.isOpen() && (dirty || route.playing)) {
+    if (route && !document.hidden && !phone.isOpen() && (dirty || route.playing)) {
       routeUpdate(dt)
       dirty = true
     }
@@ -3691,6 +3743,8 @@ async function start() {
         belay: belaying.status(),
         kitchen: kitchen.status(),
         tea: tea.status(),
+        music: music.status(),
+        fort: fort.status(),
         campfire: campfire.status(),
         toss: tosses.status(),
         pointing: points.status(),
@@ -3793,7 +3847,8 @@ async function start() {
     const now = performance.now()
     let left = friends.others.length && friends.schedulesBlasts ? Math.min(60, (now - elapsed) / 1000) : 0
     elapsed = now
-    for (; left > 0; left -= .1) update(Math.min(.1, left))
+    // Each step at its own moment, or friends would run through the whole second in the first.
+    for (; left > 0; left -= .1) update(Math.min(.1, left), now - 1000 * Math.max(0, left - .1))
   }, 1000)
   await world?.shown()
   closeTips()

@@ -305,6 +305,20 @@ function hill(count, k = .16) {
 }
 const apart = (a, b) => hypot(a.x - b.x, a.z - b.z)
 
+test('friends are drawn a moment late, but push from where they are', () => {
+  const game = hill(2, 0), [a, b] = game.everybody
+  a.s.food = sledId
+  a.play.press()
+  Object.assign(b.s, { x: 0, z: 1.1 })
+  let most = 0
+  game.run(1.4, me => {
+    if (me === b) b.s.z -= 1.7 / 60
+    else if (!a.others[0].told) a.others = a.others.map(p => ({ ...p, z: p.z + .4, told: p }))
+    most = Math.max(most, a.play.status().shove)
+  })
+  assert.ok(most > 1 && a.play.status().riding.speed > 1.2, `${most} ${a.play.status().riding.speed}`)
+})
+
 test('friends push off, jump on behind, lean and brake', () => {
   const game = hill(2, 0), [a, b] = game.everybody
   a.s.food = sledId

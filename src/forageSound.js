@@ -379,6 +379,26 @@ const recipes = {
     puff(w, rate, r, { at: 0.03, attack: 0.05, decay: 13, length: 0.24, hertz: 5600, q: 0.9, level: 0.8, rough: 0.12 })
     puff(w, rate, r, { at: 0.275, attack: 0.003, decay: 70, length: 0.1, hertz: 3400, q: 0.6, level: 0.75, rough: 0.2 })
   } },
+  // A big stuffed cushion lands on a carpet.
+  plump: { level: 0.1, reach: 9, seconds: 0.5, paint(w, r) {
+    puff(w, rate, r, { at: 0.004, attack: 0.012, decay: 19, length: 0.4, hertz: 150, q: 0.6, level: 1, rough: 0.2 })
+    puff(w, rate, r, { at: 0.01, attack: 0.02, decay: 24, length: 0.3, hertz: 520, q: 0.5, level: 0.4, rough: 0.5 })
+    puff(w, rate, r, { at: 0.03, attack: 0.05, decay: 17, length: 0.42, hertz: 1700, q: 0.5, level: 0.1, rough: 0.6 })
+  } },
+  // A key of the cassette player goes down on its spring and catches.
+  key: { level: 0.05, reach: 7, seconds: 0.34, paint(w, r) {
+    strike(w, rate, r, { at: 0.012, level: 0.45, soft: 0.002, modes: [[340, 1, 60], [820, 0.6, 95], [1650, 0.25, 160]] })
+    strike(w, rate, r, { at: 0.075, level: 0.8, soft: 0.0015, modes: [[265, 1, 48], [610, 0.7, 80], [1420, 0.35, 150], [2600, 0.12, 240]] })
+    puff(w, rate, r, { at: 0.07, attack: 0.004, decay: 60, length: 0.09, hertz: 900, q: 0.6, level: 0.35, rough: 0.5 })
+  } },
+  // The little door springs open, one cassette comes out, another goes in, and it is pushed shut.
+  cassette: { level: 0.055, reach: 7, seconds: 1.4, paint(w, r) {
+    for (const [at, level, k] of [[0.02, 0.6, 1.1], [0.36, 0.28, 1.5], [0.46, 0.24, 1.35], [0.8, 0.4, 1.25], [1.13, 1, 0.9]]) {
+      strike(w, rate, r, { at, level: level * 0.75, soft: 0.002, modes: [[290 * k, 1, 50], [690 * k, 0.65, 85], [1500 * k, 0.3, 150]] })
+      puff(w, rate, r, { at, attack: 0.005, decay: 55, length: 0.1, hertz: 1100, q: 0.6, level: level * 0.35, rough: 0.5 })
+    }
+    grains(w, rate, r, { at: 0.4, length: 0.34, count: 26, low: 900, high: 3200, level: 0.12, decay: 800 })
+  } },
 }
 export const forageSounds = Object.keys(recipes)
 
