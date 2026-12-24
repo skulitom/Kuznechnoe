@@ -519,7 +519,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
     rows.length = kept
   }
-  for (const rows of [plants.grass, plants.meadow, plants.flowers]) keepDry(rows)
+  // Grass and flowers still get their turn, once all of them are there.
   keepDry(plants.shrubs, 8)
   const greens = pondGreens(data.lakes, streams.pondGround, (x, z, gap) => roads.blocked(x, z, null, gap))
   for (const v of greens.shrubs) plants.shrubs.push(v)
