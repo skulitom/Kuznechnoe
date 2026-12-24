@@ -3,7 +3,7 @@ import { blockCorners, blockIndex, cragBlocks, lipDrop } from './cragBlocks.js'
 // The rock of the cliffs exactly as it is drawn close by. Boots stand on these ledges, hands
 // take hold of these edges and nobody passes through the bulge of a block. Everything is
 // worked out where somebody is, and kept for the next step there.
-const { PI, cos, floor: whole, max, min, sin } = Math
+const { PI, abs, cos, floor: whole, max, min, sin } = Math
 
 // What a face is made of, for whoever climbs it.
 export const natural = 1, quarried = 2, turf = 3, bark = 4, cord = 5
@@ -22,12 +22,20 @@ export function cragField(plan, blocks = cragBlocks(plan)) {
     shaped.set(i, b = { at, low, high })
     return b
   }
+  // A block lies within its three axes, and its broken front sticks out by 64 cm at most. So most of
+  // those around need not be shaped to know that they are too far away.
+  function apart(i, x0, z0, x1, z1) {
+    const { matrix: m } = blocks, k = 16 * i
+    const x = abs(m[k]) + abs(m[k + 4]) + abs(m[k + 8]) + .65, z = abs(m[k + 2]) + abs(m[k + 6]) + abs(m[k + 10]) + .65
+    return m[k + 12] - x > x1 || m[k + 12] + x < x0 || m[k + 14] - z > z1 || m[k + 14] + z < z0
+  }
   // Hands over three corners and the material of every face in a box, against the clock as seen
   // from outside.
   function faces(x0, y0, z0, x1, y1, z1, add) {
     plan.around(x0, z0, x1, z1, c => {
       const kind = c.cut ? quarried : natural
       for (let i = blocks.first[c.index]; i < blocks.first[c.index + 1]; i++) {
+        if (apart(i, x0, z0, x1, z1)) continue
         const { at, low, high } = shape(i)
         if (low[0] > x1 || high[0] < x0 || low[1] > y1 || high[1] < y0 || low[2] > z1 || high[2] < z0) continue
         for (let k = 0; k < blockIndex.length; k += 3) {
@@ -58,6 +66,7 @@ export function cragField(plan, blocks = cragBlocks(plan)) {
     if ([-0.7, 1.7].some(a => [-0.7, 1.7].some(b => plan.near(i + a, j + b)))) {
       plan.around(i, j, i + 1, j + 1, c => {
         for (let n = blocks.first[c.index]; n < blocks.first[c.index + 1]; n++) {
+          if (apart(n, i, j, i + 1, j + 1)) continue
           const { at, low, high } = shape(n)
           if (low[0] > i + 1 || high[0] < i || low[2] > j + 1 || high[2] < j) continue
           for (let k = 0; k < blockIndex.length; k += 3) {
