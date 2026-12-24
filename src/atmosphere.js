@@ -232,7 +232,8 @@ export function outdoorMaterials(uniforms, misty = true) {
         if (mat.userData.cabin) {
           shader.uniforms.flashlight = uniforms.flashlight
           shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', `
-            gl_FragColor.rgb += beamLight(gl_FragColor.rgb) * max(1. - gl_FragColor.rgb, 0.);
+            // A dark room can name the colour its things have in the light.
+            gl_FragColor.rgb += beamLight(${mat.userData.bare ?? 'gl_FragColor.rgb'}) * max(1. - gl_FragColor.rgb, 0.);
             #include <colorspace_fragment>
           `)
           return

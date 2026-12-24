@@ -157,6 +157,7 @@ import { shoreRock } from './shoreRock.js'
 import { shoreBlocks } from './shoreRockPlan.js'
 import { farHills } from './farHills.js'
 import { byTower, gradeTower } from './waterTowerPlan.js'
+import { gradePowerHouse } from './powerHousePlan.js'
 import { outcrop } from './outcrop.js'
 import { sampler, sky, turf, forest, water, clamp, verges } from './landscape.js'
 import { town, mix, dist, paintWith } from './model.js'
@@ -279,6 +280,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   gradeGardens(raw, data.lakes)
   gradeVolcano(raw)
   gradeTower(raw)
+  gradePowerHouse(raw)
   assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
   assets.bog.magFilter = T.LinearFilter
   assets.bog.minFilter = T.LinearMipmapLinearFilter
@@ -385,7 +387,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const banked = await ground.banks()
   const { level: ridges, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
     scene,
     data,
     H,
@@ -967,6 +969,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     updateGrocer(camera.position, state)
     updateShops(camera.position, state)
     updatePower?.(state)
+    updatePowerHouse?.(camera.position, state, [state.helmet, ...(others ?? []).map(p => p.helmet)].filter(Boolean))
     updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value)
     showNotes(state)
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)

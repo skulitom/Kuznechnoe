@@ -57,6 +57,7 @@ import { platformWays, depotBuildings, railLocal, yardFrames } from './stationPl
 import { platform as buildPlatform } from './platform.js'
 import { lakeBeach } from './beach.js'
 import { garageId as powerGarage } from './substationPlan.js'
+import { yardWall } from './powerHousePlan.js'
 import { substation } from './substation.js'
 import { oldHouses } from './pionerskaya.js'
 import { stadium } from './stadium.js'
@@ -359,6 +360,16 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         len = dist(p, q)
       let pt = ([x, z], l) => [x, l, z]
       let face = (l, r) => [pt(p, l), pt(q, l), pt(q, r), pt(p, r)]
+      if (id === powerGarage) {
+        // The yard lies much lower than the lane. The control house has its door and windows on that side.
+        const foot = Math.min(y - h + 0.59, Math.max(H(...p), H(...q)) + 0.55)
+        for (const [l, r, low, high, base] of yardWall(p, q, floor - 1, foot, y)) {
+          const [a, b] = [mix(p, q, l / len), mix(p, q, r / len)]
+          solid.face([pt(a, low), pt(b, low), pt(b, high), pt(a, high)], base ? 0x8a8177 : color)
+        }
+        solid.face(face(y, y + 0.24), roof)
+        continue
+      }
       solid.face(face(floor - 1, y - h + 0.59), 0x8a8177)
       const u = Math.max(1, Math.round(len / 3.3)) / 6,
         v = levelsKnown / 6
@@ -1071,7 +1082,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const updateBeach = lakeBeach({ scene, data, H: shoreHeight, frame, rod, rocks, solid, tops, assets, Batch, plants, roadLookup, season, fixtureGroup })
   // Cull the fine steelwork as a group when the yard is out of sight.
   const boxStart = boxes.length, rodStart = rods.length
-  const { pins: yardPins, updatePower } = substation({ data, scene, H, frame, rod, cable, Batch, assets, season, gravel, surface, plants }) ?? {}
+  const { pins: yardPins, updatePower, updatePowerHouse } = substation({ data, scene, H, frame, rod, cable, Batch, assets, season, gravel, surface, plants }) ?? {}
   if (yardPins) {
     instances(new T.BoxGeometry(), boxes.splice(boxStart))
     instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(rodStart))
@@ -2065,9 +2076,10 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       for (const update of yardRooms) update(eye, state)
     },
     updatePower,
+    updatePowerHouse,
     updateStairs,
     // Rooms that can be furnished in advance. Each step returns what it added.
-    rooms: [...[updateStairs, updateMarket, updateSunShop, updateGrocer].map(update => update.furnish), ...fronts, ...[updateMilka, ...yardRooms].filter(Boolean).map(update => update.furnish)],
+    rooms: [...[updateStairs, updateMarket, updateSunShop, updateGrocer].map(update => update.furnish), ...fronts, ...[updateMilka, updatePowerHouse, ...yardRooms].filter(Boolean).map(update => update.furnish)],
     rocks,
     pondRocks,
     stuckCar,

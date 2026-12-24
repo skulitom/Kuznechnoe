@@ -77,6 +77,7 @@ import { restingPlaces } from './flatSeats.js'
 import { throughWindow, useWindow } from './casements.js'
 import { flatStep } from './flatPlan.js'
 import { openShops, shopAt } from './openShops.js'
+import { houseSeats, powerHouse } from './powerHousePlan.js'
 import { towerId, towerObstacles } from './waterTowerPlan.js'
 import { milkaId, milkaObstacles } from './milkaPlan.js'
 import { grocerId, grocerBlocked, grocerCeiling, grocerFloor, inGrocer, onGrocerRoof } from './grocerPlan.js'
@@ -249,6 +250,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (data.buildings.some(([id]) => id === schoolId))
     for (const barrier of [...stadiumObstacles(), ...schoolFrontObstacles()]) index(barrier)
   const seats = addLandings(data, terrain ?? (() => 0), (ring, top, winter) => index({ ring, top, winter }))
+  if (shops.includes(powerHouse)) seats.push(...houseSeats)
   for (const item of litterObstacles(data)) index(item)
   for (const rail of handrails) index(rail)
   if (data.buildings.some(([id]) => id === formerToiletsId)) {

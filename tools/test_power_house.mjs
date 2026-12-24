@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { eastMap } from '../src/eastRidge.js'
+import { flooring } from '../src/footing.js'
+import { sampler } from '../src/landscape.js'
+import { shopAt } from '../src/openShops.js'
+import {
+  advanceHouse, chair, corner, desk, dialling, dialTurn, figures, gradePowerHouse, helmets, houseAction, houseSeats, inner, keys, lengthways, level, opening, panels, phoneAt,
+  powerHouse, readHelmet, ringing, room, useHouse, windows, yardLevel, yardWall,
+} from '../src/powerHousePlan.js'
+import { crops, size } from '../src/powerPrint.js'
+import { garageId } from '../src/substationPlan.js'
+import { hums, humMap } from '../src/townHums.js'
+import { doorKinds, leaves } from '../src/doorAudio.js'
+import { walker } from '../src/walk.js'
+import { position, readPosition } from '../src/walkParty.js'
+
+const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const file = readFileSync('public/geo/height.bin')
+const raw = new Int16Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)), before = raw.slice()
+gradePowerHouse(raw)
+const H = sampler(raw)
+const at = (x, d, more) => { const [X, Z] = powerHouse.point(x, d); return { mode: 'walk', season: 1, timeOfDay: 'daytime', weather: 'clear', x: X, z: Z, yaw: 0, pitch: 0, crouch: 0, jump: 0, stairStep: 0, ...more } }
+const open = { powerHouseOpen: true, powerHouseSwing: 1 }
+function visit(x, d, more) {
+  const s = at(x, d, more), p = walker(town, s, true, (x, z) => powerHouse.floor(x, z) ?? H(x, z), H)
+  const go = (x, d, seconds = 9) => {
+    const [a, b] = powerHouse.point(x, d)
+    for (let t = 0; t < seconds && Math.hypot(s.x - a, s.z - b) > 0.15; t += 0.05) { s.yaw = Math.atan2(s.x - a, s.z - b); p.step(0.05, 0, -1, false) }
+    return Math.hypot(s.x - a, s.z - b) <= 0.15
+  }
+  return { s, p, go }
+}
+// Somebody at (x, d) who looks at a point in the room, y above its floor.
+function looking(x, d, [u, y, v], more) {
+  const s = at(x, d, more), [X, Z] = powerHouse.point(u, v), dx = X - s.x, dz = Z - s.z
+  s.yaw = Math.atan2(-dx, -dz); s.pitch = Math.atan2(level + 1.62 - (level + y), Math.hypot(dx, dz))
+  return s
+}
+const eye = level + 1.62, call = [desk.x + 0.62, phoneAt.y - level, desk.d + 0.02]
+
+test('the house fills one end of the mapped building and the ground stays below its floor', () => {
+  const ring = town.buildings.find(([id]) => id === garageId)[1]
+  assert.ok(ring.some(([x, z]) => Math.hypot(x - corner[0], z - corner[1]) < 0.2))
+  let moved = 0
+  for (let i = 0; i < raw.length; i++) moved += raw[i] !== before[i]
+  assert.ok(moved > 0 && moved <= 5, 'only a few points of the survey change')
+  for (let x = room.left; x <= room.right; x += 0.5) for (let d = room.front; d <= room.back; d += 0.5) assert.ok(H(...powerHouse.point(x, d)) < level - 0.02, [x, d, H(...powerHouse.point(x, d))])
+  assert.ok(Math.abs(yardLevel + powerHouse.sill - level) < 1e-9)
+})
+
+test('the entry hall leads straight into the dark corridor and on to every room of switches', () => {
+  // Standing in the doorway, nothing hides the wall of panels at the far end.
+  const line = (opening.left + opening.right) / 2
+  for (const wall of inner) if (lengthways(wall) && wall.left < line && wall.right > line) assert.ok(wall.gap[0] < line - 0.4 && wall.gap[1] > line + 0.4 && wall.top > 2, 'the way ahead is open')
+  assert.ok(panels.left < line && panels.right > line)
+  const { s, go } = visit(line, -3, open)
+  assert.ok(!shopAt(s.x, s.z))
+  assert.ok(go(line, 1.2) && shopAt(s.x, s.z) === powerHouse && flooring(s) === 'boards', 'hall')
+  assert.ok(go(line, 4.85) && flooring(s) === 'tile', 'corridor')
+  for (const [name, ...way] of [['relays', [3.4, 4.85], [line, 4.85]], ['knife switches', [12.4, 4.85], [line, 4.85]], ['control panels', [line, 7.4], [2, 7.7], [14, 7.7], [line, 7.4], [line, 4.85]], ['duty room', [line, 2.1], [4, 2.3], [6.6, 2], [line, 2]]])
+    for (const [x, d] of way) assert.ok(go(x, d), `${name}: ${[x, d]}, stopped at ${powerHouse.coords(s.x, s.z)}`)
+  assert.ok(go(line, -3) && !shopAt(s.x, s.z), 'and out again')
+})
+
+test('walls, furniture and the locked room hold', () => {
+  const { s, go } = visit(7.6, 2, open)
+  for (const [x, d] of [[11, 2], [2.7, 0.9], [7.6, 9.4], [12, 6.1], [3, 3.7]]) {
+    go(7.6, 2); go(x, d, 3)
+    const [u, v] = powerHouse.coords(s.x, s.z)
+    assert.ok(Math.hypot(u - x, v - d) > 0.3, [x, d])
+    go(u, 4.85, 1); go(7.6, 4.85, 5)
+  }
+  const shut = visit(7.6, -2, { powerHouseOpen: false, powerHouseSwing: 0 })
+  assert.ok(!shut.go(7.6, 1.2, 4), 'a closed door is closed')
+  assert.ok(windows.filter(w => w.milky).every(w => w.left > 9.65), 'nobody can look into the locked room')
+})
+
+test('the outer wall leaves out the door and the windows and nothing else', () => {
+  const p = [454.9, -102.3], q = [486.5, -102.5], low = 17, foot = 19.4, high = 25.4, long = Math.hypot(q[0] - p[0], q[1] - p[1])
+  const area = pieces => pieces.reduce((sum, [a, b, c, d]) => sum + (b - a) * (d - c), 0)
+  const holes = (opening.right - opening.left) * opening.top + windows.reduce((sum, w) => sum + (w.right - w.left) * (w.high - w.low), 0)
+  for (const [a, b] of [[p, q], [q, p]]) {
+    const pieces = yardWall(a, b, low, foot, high)
+    assert.ok(Math.abs(area(pieces) + holes - long * (high - low)) < 0.02)
+    assert.ok(pieces.every(([a, b, c, d]) => b >= a && d > c))
+  }
+  assert.equal(yardWall([0, 0], [10, 0], low, foot, high).length, 2)
+  assert.equal(yardWall([454.9, -102.3], [454.8, -118], low, foot, high).length, 2, 'the short side has no windows')
+})
+
+test('the telephone is lifted, dialled and put back', () => {
+  const s = looking(3.25, 1.75, call), act = () => houseAction(s, eye)?.act, run = seconds => { for (let t = 0; t < seconds; t += 0.05) advanceHouse(s, 0.05, false) }
+  assert.equal(act(), 'lift')
+  useHouse(s, houseAction(s, eye)); run(1)
+  assert.equal(s.dutyPhoneSwing, 1); assert.equal(act(), 'dial')
+  useHouse(s, houseAction(s, eye)); run(1)
+  assert.equal(act(), 'hang')
+  run(dialling)
+  assert.ok(s.dutyCall > ringing - 2 && !s.dutyDialOpen)
+  assert.equal(act(), 'hang', 'a call can be ended while it rings')
+  run(ringing + 1)
+  assert.ok(!s.dutyCall); assert.equal(act(), 'hang')
+  useHouse(s, houseAction(s, eye)); run(1)
+  assert.equal(act(), 'lift'); assert.equal(s.dutyPhoneSwing, 0)
+  // Whoever walks off leaves it on the hook, unless a friend is still there.
+  useHouse(s, { act: 'lift' }); const [x, z] = powerHouse.point(7.6, 4.85), friend = { x: s.x, z: s.z }
+  Object.assign(s, { x, z }); advanceHouse(s, 0.05, false, [friend]); assert.ok(s.dutyPhoneOpen)
+  advanceHouse(s, 0.05, false); assert.ok(!s.dutyPhoneOpen)
+  assert.equal(houseAction(looking(3.25, 1.75, call, { mode: 'aerial' }), eye), undefined)
+  // The dial goes one way round and comes to rest between two figures.
+  for (let k = 0; k <= figures.length; k++) assert.ok(Math.abs(dialTurn(k / figures.length)) < 1e-9)
+  for (let t = 0; t <= 1; t += 0.01) assert.ok(dialTurn(t) <= 0 && dialTurn(t) > -2 * Math.PI)
+})
+
+test('the back rooms are dark until somebody turns the light on', () => {
+  for (const [i, { spot: [x, y, d], open, at }] of keys.entries()) {
+    const s = looking(...(i ? [7.6, 5.2] : [8, 2.5]), [x, y, d]), first = houseAction(s, eye)
+    assert.deepEqual([first.act, first.n], ['light', i])
+    useHouse(s, first); advanceHouse(s, 0.2, false)
+    assert.ok(s[open] && s[at] === 1); assert.equal(houseAction(s, eye).act, 'dark')
+    assert.ok(leaves.some(leaf => leaf.open === open && leaf.at === at && leaf.kind === 'switch'), 'friends see and hear it')
+  }
+})
+
+test('helmets hang on the right of the hall, one for each head', () => {
+  assert.ok(helmets.length >= 4)
+  for (const [i, { spot: [x, y, d], ru, en }] of helmets.entries()) {
+    assert.ok(x > 9 && x < 9.5 && d > 0.6 && d < 3.2 && ru && en, 'to the right of whoever comes in')
+    const s = looking(8.2, d, [x, y, d]), take = houseAction(s, eye)
+    assert.deepEqual([take.act, take.n], ['don', i + 1])
+    assert.notEqual(houseAction(s, eye, [i + 1])?.n, i + 1, 'a friend is wearing that one')
+    useHouse(s, take); assert.equal(s.helmet, i + 1); assert.equal(houseAction(s, eye).act, 'doff')
+    const { s: walking, p } = visit(8.2, d, { ...open, helmet: i + 1 })
+    p.reset()
+    assert.equal(readPosition(JSON.stringify(position(walking, p)))?.helmet, i + 1, 'friends see it')
+    useHouse(s, houseAction(s, eye)); assert.equal(s.helmet, undefined)
+  }
+  for (const n of [0, -1, 1.5, '1', null, helmets.length + 1]) assert.equal(readHelmet(n), undefined)
+})
+
+test('the hum never stops inside, and the receiver has its own tones', () => {
+  const mix = humMap(town), hear = (x, d, more) => mix(at(x, d, more), false, 0)
+  for (const name of ['dialtone', 'ringing']) assert.ok(hums.includes(name))
+  for (const kind of ['receiver', 'dial', 'switch']) assert.ok(doorKinds.includes(kind))
+  const hall = hear(7.6, 2), back = hear(12, 5)
+  assert.ok(hall.transformer >= 0.15 && back.transformer > hall.transformer, 'louder behind')
+  assert.ok(!hall.dialtone && !hall.ringing)
+  assert.ok(hear(3.2, 1.8, { dutyPhoneOpen: true }).dialtone > 0.02)
+  assert.ok(hear(3.2, 1.8, { dutyPhoneOpen: true, dutyCall: 5 }).ringing > 0.02)
+})
+
+test('seats stand free, and the printed sheet has room for everything', () => {
+  assert.equal(houseSeats.length, 2)
+  for (const seat of houseSeats) assert.ok(powerHouse.inside(seat.x, seat.z) && seat.y > level + 0.3 && seat.y < level + 0.6)
+  assert.ok(chair[1] > desk.d + desk.depth / 2)
+  for (const [name, [x, y, w, h]] of Object.entries(crops)) assert.ok(x >= 0 && y >= 0 && x + w <= size && y + h <= size, name)
+})

@@ -79,7 +79,7 @@ export function flooring(s) {
   if (inShop(x, z, true) || inTicketOffice(x, z) || inGrocer(x, z)) return 'tile'
   if (inSunShop(x, z)) return 'boards'
   const shop = shopAt(x, z)
-  if (shop) return shop.underfoot
+  if (shop) return shop.floorAt?.(x, z) ?? shop.underfoot
   if (!inStairs(x, z)) return
   const room = s.stairStep === flatStep && flatRoom(x, z)
   return room ? tiled.has(room) ? 'tile' : 'boards' : 'concrete'

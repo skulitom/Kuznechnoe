@@ -1,4 +1,5 @@
-import { creak, dice, draw, finish, impact, puff } from './synth.js'
+import { creak, dice, draw, finish, impact, puff, tau } from './synth.js'
+import { dialling, figures, keys } from './powerHousePlan.js'
 import { doorSounds } from './openShops.js'
 
 const rate = 32000
@@ -14,6 +15,9 @@ export const leaves = [
   ...doorSounds,
   { kind: 'rope', open: 'ladderDown', at: 'ladder' },
   { kind: 'gate', open: 'powerOpen', at: 'powerSwing' },
+  { kind: 'receiver', open: 'dutyPhoneOpen', at: 'dutyPhoneSwing' },
+  { kind: 'dial', open: 'dutyDialOpen', at: 'dutyDialSwing' },
+  ...keys.map(({ open, at }) => ({ kind: 'switch', open, at })),
   { kind: 'steel', open: 'stairOpen', at: 'stairSwing' },
   { kind: 'flat', open: 'apartmentOpen', at: 'apartmentSwing' },
 ]
@@ -142,6 +146,24 @@ const recipes = {
     pane(w, r, 0.006, 0.34)
     latch(w, r, 0.25, 0.3)
   } },
+  // The receiver leaves its fork and the hook springs up. Laid back, it nudges the bell.
+  receiver: { gain: 0.07, seconds: 0.9, open: (w, r) => {
+    for (const [at, level] of [[0.004, 0.7], [0.05, 0.35], [0.11, 0.5]]) impact(w, rate, r, { at, level, balance: [-34, -22, -10, -5, -6, -9, -14, -22], decay: 60 })
+  }, close: (w, r) => impact(w, rate, r, { at: 0.004, level: 0.12, balance: click, decay: 60 }), shut: (w, r) => {
+    for (const [at, level] of [[0.004, 0.9], [0.045, 0.5]]) impact(w, rate, r, { at, level, balance: [-26, -15, -7, -5, -7, -11, -17, -25], decay: 48 })
+    for (let i = 0; i < w.length; i++) { const t = i / rate - 0.012; if (t > 0) w[i] += 0.055 * Math.exp(-t * 7) * (Math.sin(tau * 1840 * t) + 0.5 * Math.sin(tau * 2415 * t) + 0.24 * Math.sin(tau * 4310 * t)) }
+  } },
+  // Three figures: the spring is wound up to the stop, then the governor lets it run back.
+  dial: { gain: 0.05, seconds: dialling, open: (w, r) => {
+    const each = dialling / figures.length
+    figures.forEach((n, k) => {
+      const at = k * each, back = 0.5 * each, pulses = n + 1
+      puff(w, rate, r, { at: at + 0.02, attack: 0.1, decay: 9, length: 0.36 * each, hertz: 1900, q: 0.8, level: 0.07 })
+      impact(w, rate, r, { at: at + 0.36 * each, level: 0.4, balance: click, decay: 60 })
+      for (let i = 0; i < pulses; i++) impact(w, rate, r, { at: at + 0.37 * each + (i + 0.6) * back / pulses, level: 0.22 + 0.05 * r(), balance: [-40, -30, -18, -9, -5, -6, -8, -14], decay: 90 })
+      impact(w, rate, r, { at: at + 0.88 * each, level: 0.34, balance: click, decay: 70 })
+    })
+  }, close: (w, r) => impact(w, rate, r, { at: 0.004, level: 0.06, balance: click, decay: 90 }), shut: (w, r) => impact(w, rate, r, { at: 0.004, level: 0.1, balance: click, decay: 90 }) },
   // A wide plastic key tips over its spring and knocks on the plate.
   switch: { gain: 0.045, seconds: 0.16, open: (w, r) => key(w, r, 1), close: (w, r) => key(w, r, 0.5), shut: (w, r) => key(w, r, 0.86) },
 }
