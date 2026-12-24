@@ -11,12 +11,14 @@ const ramp = (v, a, b) => {
 // The joints of somebody standing straight, in metres above the soles. -Z is ahead and
 // side 1 is the right.
 export const hipHeight = .929, shoulderX = .205, shoulderY = .499, hipX = .1, upperArm = .299, foreArm = .3, thigh = .425, calf = .395, neckY = .64
+// How far the middle of the hand is from the elbow.
+export const handDown = .321
 export const ankleHeight = hipHeight - thigh - calf
 const crown = hipHeight + neckY, sides = [['L', -1], ['R', 1]]
 export const restAt = { hips: [0, hipHeight, 0], chest: [0, hipHeight, 0], head: [0, crown, 0], lipT: [0, crown, 0], lipB: [0, crown, 0] }
 for (const [s, side] of sides) Object.assign(restAt, {
   ['eye' + s]: [0, crown, 0], ['brow' + s]: [0, crown, 0], ['corner' + s]: [0, crown, 0],
-  ['arm' + s]: [side * shoulderX, hipHeight + shoulderY, 0], ['fore' + s]: [side * shoulderX, hipHeight + shoulderY - upperArm, 0], ['hand' + s]: [side * shoulderX, hipHeight + shoulderY - upperArm - foreArm, 0],
+  ['arm' + s]: [side * shoulderX, hipHeight + shoulderY, 0], ['fore' + s]: [side * shoulderX, hipHeight + shoulderY - upperArm, 0], ['hand' + s]: [side * shoulderX, hipHeight + shoulderY - upperArm - handDown, 0],
   ['leg' + s]: [side * hipX, hipHeight, 0], ['shin' + s]: [side * hipX, hipHeight - thigh, 0], ['foot' + s]: [side * hipX, ankleHeight, 0], ['toe' + s]: [side * hipX, .035, -.105],
 })
 export const boneNames = Object.keys(restAt)
@@ -45,6 +47,7 @@ export const lookOf = slot => looks[slot] ?? looks[0]
 // Pieces that are bound to joints and painted, to become one mesh.
 function pieces() {
   const list = [], paint = new T.Color()
+  let set = 0
   // `to` is a joint, or gives the joints of a point and their shares.
   function add(geometry, colour, to) {
     const g = geometry.index ? geometry : mergeVertices(geometry), n = g.attributes.position.count, p = g.attributes.position
@@ -62,9 +65,10 @@ function pieces() {
     g.setAttribute('color', new T.BufferAttribute(colours, 3))
     g.setAttribute('skinIndex', new T.BufferAttribute(joints, 4))
     g.setAttribute('skinWeight', new T.BufferAttribute(shares, 4))
-    list.push(g)
+    ;(list[set] ??= []).push(g)
   }
-  return { add, done: () => mergeGeometries(list) }
+  // Sets can be drawn with different materials.
+  return { add, into: n => { set = n }, done: () => list.length > 1 ? mergeGeometries(list.map(some => mergeGeometries(some)), true) : mergeGeometries(list[0]) }
 }
 function smooth(geometry) {
   geometry.deleteAttribute('uv')
@@ -134,30 +138,33 @@ function tube(top, bottom, length, columns = 10) {
 }
 
 const made = new Map()
-// The whole figure as one mesh. `bare` is your own body, seen from inside its head, and
-// somebody `hatless` wears something else there.
-export function bodyShape(slot = 0, { bare = false, hatless = false, coat } = {}) {
-  const key = [slot, bare, hatless, coat].join()
+// The whole figure as one mesh. Your own body has three sets: the limbs, the coat and the
+// head. Somebody `hatless` wears something else there.
+export function bodyShape(slot = 0, { own = false, hatless = false, coat } = {}) {
+  const key = [slot, own, hatless, coat].join()
   if (made.has(key)) return made.get(key)
-  const { add, done } = pieces(), { hat, skin, hair } = lookOf(slot)
+  const { add, into, done } = pieces(), { hat, skin, hair } = lookOf(slot)
   const jacket = new T.Color(coat ?? jacketColor(slot)), shade = jacket.clone().multiplyScalar(.62), navy = 0x2b3947, dark = 0x1b242d, cream = 0xf3dfb6, boot = 0x6a4a35, sole = 0x2a2522
   // The coat hangs from the shoulders. Its skirt goes with the legs, so that it lies in the
   // lap of somebody who sits.
   const drapes = (x, y, z) => {
-    const up = ramp(y - hipHeight, -.05, .11), low = ramp(hipHeight - y, -.05, .11) * (.35 + .45 * ramp(-z, -.12, .06)), right = ramp(x, -.1, .1)
+    const up = ramp(y - hipHeight, -.05, .11), low = ramp(hipHeight - y, -.05, .11) * (.2 + .62 * ramp(-z, -.02, .12)), right = ramp(x, -.1, .1)
     return [['chest', up * (1 - low)], ['hips', (1 - up) * (1 - low)], ['legL', low * (1 - right)], ['legR', low * right]]
   }
   const raise = (g, y = hipHeight, x = 0, z = 0) => g.translate(x, y, z)
-  const coatRings = [[-.125, .208, .158], [-.06, .208, .154], [.05, .203, .147], [.2, .2, .144], [.35, .2, .139], [.44, .197, .131], [.5, .18, .117], [.545, .14, .102], [.57, .1, .09]]
+  const coatRings = [[-.125, .217, .16], [-.06, .216, .156], [.05, .208, .149], [.2, .2, .144], [.35, .2, .139], [.44, .197, .131], [.5, .18, .117], [.545, .14, .102], [.57, .1, .09]]
+  if (own) into(1)
   add(raise(loft(coatRings, 16)), jacket, drapes)
-  add(raise(loft([[-.142, .204, .155], [-.135, .216, .166], [-.1, .215, .164], [-.092, .205, .155]], 16)), shade, drapes)
+  add(raise(loft([[-.142, .213, .157], [-.135, .225, .168], [-.1, .224, .166], [-.092, .214, .157]], 16)), shade, drapes)
   // The zip lies on the front of the coat and its hem.
   add(raise(each(new T.BoxGeometry(.02, .63, .02, 1, 10, 1).translate(0, .172, 0), v => {
     const i = max(1, coatRings.findIndex(([y]) => y >= v.y)), [low, , a] = coatRings[i - 1], [high, , b] = coatRings[i]
     v.z -= a + (b - a) * max(0, (v.y - low) / (high - low)) - (v.y < -.09 ? 0 : .006)
   })), dark, drapes)
-  if (!bare) add(raise(loft([[.525, .1, .094], [.54, .134, .12], [.575, .142, .127], [.606, .13, .117], [.614, .112, .1], [.59, .08, .08]], 14, 2.2)), shade, 'chest')
-  add(raise(loft([[-.11, .12, .095], [-.09, .155, .112], [0, .165, .118], [.06, .15, .11]], 12)), navy, 'hips')
+  if (own) into(2)
+  add(raise(loft([[.525, .1, .094], [.54, .134, .12], [.575, .142, .127], [.606, .13, .117], [.614, .112, .1], [.59, .08, .08]], 14, 2.2)), shade, 'chest')
+  into(0)
+  add(raise(loft([[-.11, .11, .09], [-.09, .145, .108], [0, .155, .115], [.06, .14, .105]], 12)), navy, 'hips')
   for (const [s, side] of sides) {
     const from = (name, g) => {
       const [x, y, z] = restAt[name + s]
@@ -168,9 +175,9 @@ export function bodyShape(slot = 0, { bare = false, hatless = false, coat } = {}
     add(from('fore', loft([[-.292, .04, .04], [-.286, .055, .055], [-.243, .061, .061], [-.236, .052, .052]], 10, 2)), shade, 'fore' + s)
     add(from('fore', lump(.031, .045, .034, 2, 8, 6).translate(0, -.297, 0)), skin, 'fore' + s)
     // A mitten of a hand: the palm with its fingers together, and a thumb.
-    add(from('hand', lump(.034, .063, .047, 2.3, 10, 8).translate(0, -.05, -.003)), skin, 'hand' + s)
-    add(from('hand', lump(.0165, .036, .0175, 2, 8, 6).rotateX(-.55).translate(-side * .012, -.034, -.047)), skin, 'hand' + s)
-    add(from('leg', tube(.097, .084, thigh)), navy, 'leg' + s)
+    add(from('hand', lump(.034, .063, .047, 2.3, 10, 8).translate(0, -.029, -.003)), skin, 'hand' + s)
+    add(from('hand', lump(.0165, .036, .0175, 2, 8, 6).rotateX(-.55).translate(-side * .012, -.013, -.047)), skin, 'hand' + s)
+    add(from('leg', tube(.093, .084, thigh)), navy, 'leg' + s)
     add(from('shin', tube(.084, .073, .3)), navy, 'shin' + s)
     // Boots with a round toe that bends when the heel comes up.
     const bends = (x, y, z) => {
@@ -182,36 +189,35 @@ export function bodyShape(slot = 0, { bare = false, hatless = false, coat } = {}
     add(from('foot', flat(lump(.07, .075, .142, 2.7, 14, 10).translate(0, -.05, -.05))), boot, bends)
     add(from('foot', loft([[-.109, .066, .13], [-.105, .072, .143], [-.088, .073, .146], [-.082, .066, .13]], 14, 2.5).translate(0, 0, -.05)), sole, bends)
   }
-  if (!bare) {
-    const onHead = (g, x = 0, y = 0, z = 0) => g.translate(x, crown + y, z)
-    const shell = (grow, shape = () => 1, across = 18, down = 14) => each(lump(1, 1, 1, soft, across, down), v => {
-      const y = skull.y + v.y * skull.h, k = grow * shape(v)
-      v.set(v.x * skull.w * chin(y) * k, y + v.y * skull.h * (k - 1), skull.z + v.z * skull.d * k)
-    })
-    add(onHead(loft([[-.07, .058, .058], [.03, .062, .062]], 10, 2)), skin, 'head')
-    add(onHead(shell(1)), skin, 'head')
-    // Hair at the back and the temples. Ahead it is hidden inside the head.
-    add(onHead(shell(1, v => .94 + .1 * max(ramp(v.z, -.32, -.12) * ramp(v.y, -.75, -.45), ramp(v.y, .42, .6)))), hair, 'head')
-    add(onHead(lump(.02, .021, .022, 2, 10, 8), 0, .102, faceAt(0, .102) - .006), new T.Color(skin).multiplyScalar(.93), 'head')
-    for (const [s, side] of sides) {
-      add(onHead(lump(.018, .034, .024, 2, 8, 8), side * .135, .118, .004), skin, 'head')
-      // Dark eyes and brows are easy to read from far away.
-      const face = (g, x, y, out) => each(g, v => { v.z += faceAt(x + v.x, y + v.y) - out }).translate(x, crown + y, 0)
-      add(face(lump(.0118, .0185, .006, 2, 10, 8), side * eyeSpot.x, eyeSpot.y, .001), 0x241a18, 'eye' + s)
-      add(face(new T.CapsuleGeometry(.0058, .031, 3, 7).rotateZ(PI / 2 + side * .04), side * .047, browY, .003), hair, 'brow' + s)
-    }
-    // One dark shape is the mouth: a line when it is shut.
-    const lips = new T.PlaneGeometry(2, 1, 10, 3)
-    each(lips, v => {
-      const u = v.x, x = u * .031, y = v.y * .0085 * (1 - .75 * u * u)
-      v.set(x, crown + mouthY + y, faceAt(x, mouthY + y) - .0035 - .002 * (1 - u * u))
-    })
-    add(lips, 0x5d2b26, (x, y) => {
-      const u = min(1, abs(x) / .031) ** 2, up = max(0, min(1, (y - crown - mouthY) / .0085 / (1 - .75 * u) + .5))
-      return [[x < 0 ? 'cornerL' : 'cornerR', u], ['lipT', (1 - u) * up], ['lipB', (1 - u) * (1 - up)]]
-    })
-    if (!hatless) hats[hat]((g, colour) => add(onHead(g, 0, 0, skull.z), colour, 'head'), { jacket, shade, cream })
+  if (own) into(2)
+  const onHead = (g, x = 0, y = 0, z = 0) => g.translate(x, crown + y, z)
+  const shell = (grow, shape = () => 1, across = 18, down = 14) => each(lump(1, 1, 1, soft, across, down), v => {
+    const y = skull.y + v.y * skull.h, k = grow * shape(v)
+    v.set(v.x * skull.w * chin(y) * k, y + v.y * skull.h * (k - 1), skull.z + v.z * skull.d * k)
+  })
+  add(onHead(loft([[-.07, .058, .058], [.03, .062, .062]], 10, 2)), skin, 'head')
+  add(onHead(shell(1)), skin, 'head')
+  // Hair at the back and the temples. Ahead it is hidden inside the head.
+  add(onHead(shell(1, v => .94 + .1 * max(ramp(v.z, -.32, -.12) * ramp(v.y, -.75, -.45), ramp(v.y, .42, .6)))), hair, 'head')
+  add(onHead(lump(.02, .021, .022, 2, 10, 8), 0, .102, faceAt(0, .102) - .006), new T.Color(skin).multiplyScalar(.93), 'head')
+  for (const [s, side] of sides) {
+    add(onHead(lump(.018, .034, .024, 2, 8, 8), side * .135, .118, .004), skin, 'head')
+    // Dark eyes and brows are easy to read from far away.
+    const face = (g, x, y, out) => each(g, v => { v.z += faceAt(x + v.x, y + v.y) - out }).translate(x, crown + y, 0)
+    add(face(lump(.0118, .0185, .006, 2, 10, 8), side * eyeSpot.x, eyeSpot.y, .001), 0x241a18, 'eye' + s)
+    add(face(new T.CapsuleGeometry(.0058, .031, 3, 7).rotateZ(PI / 2 - side * .02), side * .047, browY, .003), hair, 'brow' + s)
   }
+  // One dark shape is the mouth: a line when it is shut.
+  const lips = new T.PlaneGeometry(2, 1, 10, 3)
+  each(lips, v => {
+    const u = v.x, x = u * .031, y = v.y * .0085 * (1 - .75 * u * u)
+    v.set(x, crown + mouthY + y, faceAt(x, mouthY + y) - .0035 - .002 * (1 - u * u))
+  })
+  add(lips, 0x5d2b26, (x, y) => {
+    const u = min(1, abs(x) / .031) ** 2, up = max(0, min(1, (y - crown - mouthY) / .0085 / (1 - .75 * u) + .5))
+    return [[x < 0 ? 'cornerL' : 'cornerR', u], ['lipT', (1 - u) * up], ['lipB', (1 - u) * (1 - up)]]
+  })
+  if (!hatless) hats[hat]((g, colour) => add(onHead(g, 0, 0, skull.z), colour, 'head'), { jacket, shade, cream })
   const geometry = done()
   geometry.boundingSphere = new T.Sphere(new T.Vector3(0, .95, 0), 1.2)
   const result = { geometry, tone: skin }

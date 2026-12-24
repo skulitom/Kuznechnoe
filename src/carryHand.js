@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { hanging } from './discModel.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { around, feel } from './gripFit.js'
 import { rocketModel } from './rocketModel.js'
@@ -370,13 +371,18 @@ export function findsHand(kind) {
 
 // Food in the hand that suits its shape. `userData.lips` is what goes to the
 // mouth, and `userData.show` opens the pack and takes the bites.
+let ready
 export function foodHand(id) {
-  const { group: model, hold: [kind, deep, along], lips, show, piece, crumb, rod } = foodModel(id), { way, portions } = food(id)
+  const { group: model, hold: [kind, deep, along], lips, show, piece, crumb, rod, cord } = foodModel(id), { way, portions } = food(id)
   const plate = kind === 'plate', about = { id, kind: kind === 'pinch' ? 'grip' : kind, lips, way, piece, crumb, portions, item: model, rod, show }
   // The fingers close on the full pack.
   show(portions, false)
   let hand
-  if (kind === 'ball' || kind === 'skewer' || kind === 'rod') {
+  if (kind === 'cord' || kind === 'handle') {
+    // The end of a rope, with whatever it pulls left behind, or a handle.
+    hand = carryHand(true, about.item = cord())
+    about.wrist = new T.Vector3(.039, -.023, .05)
+  } else if (kind === 'ball' || kind === 'skewer' || kind === 'rod') {
     // A ball on the hand, or a stick in the fist with something at its end.
     hand = carryHand(kind === 'ball' ? kind : true, model)
     about.wrist = hand.userData.wrist ?? new T.Vector3(.039, -.023, .05)
@@ -397,7 +403,7 @@ export function foodHand(id) {
     about.level = plate && plated(id)
     about.wrist = plate ? new T.Vector3(.06, .028, .075) : new T.Vector3(.06, -.075, .024)
   }
-  if (!['skewer', 'grip', 'pinch', 'rod', 'fish'].includes(kind)) about.show = (left = portions, eating = false) => {
+  if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle'].includes(kind)) about.show = (left = portions, eating = false) => {
     show(left, eating || left < portions)
     model.visible = left > 0 || way !== 'bite'
   }
@@ -785,6 +791,14 @@ export function carryView(camera, ball) {
       } else if (kind === 'rod') {
         pole.fish = s.line.id
         angling(s, meals[meal], h, narrow, size, reduced)
+      } else if (kind === 'handle') {
+        // Held out low and flat, like a racket.
+        group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * (-.62 + .16 * narrow), -.5)
+        group.quaternion.copy(ready ??= hanging([-.86, .16, .5], [-.5, -.34, -.8]))
+      } else if (kind === 'cord') {
+        // Low beside the coat, where the rope goes back.
+        group.position.set(h * camera.aspect * (.58 - .05 * narrow), h * (-.66 + .2 * narrow), -.43)
+        group.quaternion.setFromEuler(euler.set(.35, -.2, .16))
       } else if (kind === 'fish') {
         // Level across the view, with its nose to the right.
         group.position.set(h * camera.aspect * (.4 - .16 * narrow), h * (-.42 + .14 * narrow), -.47)

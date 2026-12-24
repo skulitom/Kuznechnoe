@@ -9,9 +9,11 @@ export const calm = () => ({ closed: 0, wide: 0, squint: 0, gazeX: 0, gazeY: 0, 
 
 // One skin over the joints of a figure, drawn in one go. Eyes, brows and the mouth are
 // moved by joints too.
-export function bodyView(root, { hips, chest, head, limbs }, { bare = false, hatless = false, coat } = {}) {
+export function bodyView(root, { hips, chest, head, limbs }, { own = false, hatless = false, coat } = {}) {
   const frames = Object.fromEntries(boneNames.map(name => [name, new T.Matrix4()])), skeleton = new T.Skeleton(boneNames.map(name => ({ matrixWorld: frames[name] })), boneInverses)
-  const material = fineGrain([330, .05]), body = new T.SkinnedMesh(new T.BufferGeometry(), material), face = calm()
+  const material = fineGrain([330, .05]), face = calm()
+  // You are inside your own head, so it is not drawn.
+  const body = new T.SkinnedMesh(new T.BufferGeometry(), own ? [material, material, new T.MeshBasicMaterial({ visible: false })] : material)
   body.name = 'body'
   // The joints are given in the frame of the figure, not of the scene.
   body.bindMode = 'detached'
@@ -25,12 +27,13 @@ export function bodyView(root, { hips, chest, head, limbs }, { bare = false, hat
   function dress(slot) {
     if (slot === worn) return tone
     worn = slot
-    const made = bodyShape(slot, { bare, hatless, coat })
+    const made = bodyShape(slot, { own, hatless, coat })
     body.geometry = made.geometry
     return tone = made.tone
   }
   const inverse = new T.Matrix4(), local = new T.Matrix4(), place = new T.Vector3(), turn = new T.Quaternion(), size = new T.Vector3(1, 1, 1), euler = new T.Euler(0, 0, 0, 'YXZ')
   const inFigure = (name, node) => frames[name].multiplyMatrices(inverse, node.matrixWorld)
+  const vanish = name => frames[name].makeScale(0, 0, 0).setPosition(place.setFromMatrixPosition(frames[name]))
   function settle() {
     inverse.copy(root.matrixWorld).invert()
     inFigure('hips', hips)
@@ -40,15 +43,16 @@ export function bodyView(root, { hips, chest, head, limbs }, { bare = false, hat
       const s = side < 0 ? 'L' : 'R', [a, b, c] = restAt['foot' + s], [d, e, f] = restAt['toe' + s]
       inFigure('arm' + s, arm)
       inFigure('fore' + s, fore)
+      inFigure('hand' + s, fist)
       // The plain hand is away while another one holds something.
-      if (fist.visible) inFigure('hand' + s, fist)
-      else frames['hand' + s].makeScale(0, 0, 0).setPosition(place.setFromMatrixPosition(frames['fore' + s]))
+      if (!arm.visible) for (const name of ['arm', 'fore', 'hand']) vanish(name + s)
+      else if (!fist.visible) vanish('hand' + s)
       inFigure('leg' + s, leg)
       inFigure('shin' + s, shin)
       inFigure('foot' + s, foot)
       frames['toe' + s].multiplyMatrices(frames['foot' + s], local.compose(place.set(d - a, e - b, f - c), turn.setFromEuler(euler.set(foot.userData.toe ?? 0, 0, 0)), size.set(1, 1, 1)))
     }
-    if (!bare) express()
+    if (!own) express()
     // The frame of its last pose would hide it.
     body.boundingBox = null
   }
@@ -79,7 +83,13 @@ export function bodyView(root, { hips, chest, head, limbs }, { bare = false, hat
     if (root.visible) settle()
     updateMatrixWorld.call(this, force)
   }
-  return { body, face, material, dress, settle, skeleton, frames }
+  // Leaves only the shadow of your own coat and head.
+  function hollow() {
+    if (body.material[1] !== material) return
+    const shade = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+    body.material = [material, shade, shade]
+  }
+  return { body, face, material, dress, settle, hollow, skeleton, frames }
 }
 
 // Everything in a group as one mesh. It keeps its own colours, unless a material is given.

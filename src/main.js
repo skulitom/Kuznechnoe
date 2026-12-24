@@ -11,6 +11,10 @@ import { footing } from './footing.js'
 import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
 import { fishPlay } from './fishing.js'
+import { sledPlay } from './sledding.js'
+import { Disc } from './discIcon.js'
+import { discId, sledId } from './sledPlan.js'
+import { Sled } from './sledIcon.js'
 import { fish } from './fishPlan.js'
 import { outings } from './outings.js'
 import { makePhone } from './phone.js'
@@ -161,6 +165,7 @@ import { loadingBar } from './loadingBar.js'
 import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { backButton } from './backButton.js'
 import { makeBelt } from './belt.js'
+import { doingNow, useTime } from './busyPlan.js'
 
 const $ = (q) => document.querySelector(q)
 const el = (id) => document.getElementById(id)
@@ -238,7 +243,7 @@ let player,
   // Keep eating berries while the button is down.
   nibbling = false,
   wild,
-  meals, toys, fishing,
+  meals, toys, fishing, sledding,
   kitchen,
   tea,
   campfire,
@@ -1390,9 +1395,11 @@ function pickUp(id) {
   friends.pickUp(id)
 }
 const canThrow = () => s.mode === 'walk' && !modal.open && !world.cats.petting
+// Nobody throws what they are sitting on.
+const underMe = () => !!s.ride && food(s.food)?.way === 'sled'
 // Draw the arm back. A painted line or a stroke of light ends first.
 function windUp() {
-  if (!canThrow()) return
+  if (!canThrow() || underMe()) return
   letGo()
   tosses.press()
   dirty = true
@@ -1427,7 +1434,7 @@ function rodTip(stage, id) {
 }
 function syncThrow() {
   const button = el('throw'), force = tosses?.charging ? .06 + .94 * tosses.force : 0, cast = fishing?.line.stage === 'swing' && .06 + .94 * fishing.line.force
-  button.toggleAttribute('hidden', s.mode !== 'walk' || !tosses?.inHand())
+  button.toggleAttribute('hidden', s.mode !== 'walk' || underMe() || !tosses?.inHand())
   for (const [ring, full] of [[button, force], [el('aim'), cast || force]]) {
     ring.classList.toggle('power', full > 0)
     ring.style.setProperty('--force', full.toFixed(3))
@@ -1492,6 +1499,10 @@ const ground = (p, up) => ({ x: p.x, y: (p.y ?? player.surface(p.x, p.z)) + up, 
 // but a seat does when that thing lies well to the side.
 const near = .13, roomy = .12
 const providers = [
+  () => {
+    const what = sledding?.target()
+    return what && { kind: 'sled', what, off: 0 }
+  },
   () => fishing?.line.stage === 'caught' && { kind: 'fish', what: fishing.action(), off: 0 },
   () => {
     const what = heavy?.target()
@@ -1531,7 +1542,7 @@ const providers = [
     return what && { kind: 'find', what, off: offBy(ground(what, what.tall)) }
   },
   () => {
-    const what = pals?.target()
+    const what = !s.ride && pals?.target()
     return what && { kind: 'pal', what, off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
   },
   () => !s.seat && tosses?.bin() && { kind: 'bin', what: true, off: 0 },
@@ -1580,11 +1591,19 @@ function offer() {
   if (s.hang) return { kind: 'bar', what: s.hang }
   return choose(providers)
 }
+// Friends see a hand go out to whatever is opened, taken, lit or stroked.
+const handled = new Set(['pal', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'lamp', 'burs', 'animal', 'secret', 'find'])
+function reachOut(left = useTime) {
+  if (!friends?.others.length || !world?.sight) return
+  const { from, way, distance } = world.sight(), far = Math.min(distance, 1.4)
+  s.use = { x: from.x + far * way.x, y: from.y + far * way.y, z: from.z + far * way.z, left }
+}
 function interact() {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   const { kind, what, id } = offer() ?? {}
   if (!kind) return
   dirty = true
+  if (handled.has(kind) || kind === 'action' && what !== 'computer' && what !== 'diagram') reachOut(kind === 'animal' ? 1.6 : useTime)
   if (kind === 'action') {
     if (what === 'pickup') return pickUp(id)
     if (what === 'can') {
@@ -1640,7 +1659,12 @@ function interact() {
   else if (kind === 'tea') serveTea()
   else if (kind === 'lamp') toggleLamp(s, what.name)
   else if (kind === 'burs') takeOffBurs()
-  else if (kind === 'fish') {
+  else if (kind === 'sled') {
+    if (!sledding.join(what)) return
+    el('status').hidden = true
+    standStill()
+    friends.moved()
+  } else if (kind === 'fish') {
     fishing.letGo()
     el('status').hidden = true
   }
@@ -1684,8 +1708,11 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = offer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish')
-  button.toggleAttribute('hidden', !here || cuppa?.act === 'wait' || !!world?.cats.petting)
+    dish = is('dish'), cuppa = is('tea'), light = is('lamp'), seat = is('seat'), bar = is('bar'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), find = is('find'), load = is('heavy'), slippery = is('fish'), lift = is('sled')
+  // During a ride nothing covers the view. E still gets up, and on a phone
+  // there has to be something to press.
+  const gliding = s.ride?.speed > 1.2 && finePointer()
+  button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || light || hearth || pal || find || load || slippery))
@@ -1696,10 +1723,13 @@ function syncDoor() {
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!beast || !!secret)
   button.classList.toggle('switch', !!secret)
-  button.classList.toggle('bench', !!seat || !!bar || !!snowy)
+  button.classList.toggle('bench', !!seat || !!bar || !!snowy || !!lift)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
-  if (slippery) {
+  if (lift) {
+    const name = lift.act === 'train' ? tr('Прицепиться сзади', 'Hold on behind') : lift.act === 'behind' ? tr('Сесть сзади', 'Sit behind') : tr('Сесть на санки', 'Sit on the sled')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(lift.act === 'train' ? Disc : Sled, 17) + name
+  } else if (slippery) {
     const name = tr('Отпустить ', 'Let the ') + tr(fish[slippery].name[1], fish[slippery].name[2] + ' go')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(FishIcon, 17) + name
   } else if (load) {
@@ -1710,11 +1740,11 @@ function syncDoor() {
     }[load.act]
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pal || find) {
-    const name = find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos') }[find.id]
+    const name = find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider') }[find.id]
       : pal.act === 'found' ? tr('Нашёл!', 'Found you!') : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur')
         : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
+      button.querySelector('span').innerHTML = icon(find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
@@ -2222,6 +2252,12 @@ function primaryAction(aim) {
       windUp()
       lobbing = true
     } else if (way === 'fish') useRod()
+    else if (way === 'sled') {
+      if (!sledding.press()) return
+      el('status').hidden = true
+      dirty = true
+      friends.moved()
+    }
     else if (['cook', 'rest', 'look'].includes(way)) belt.show()
     else if (campfire.press() || meals.press()) dirty = true
     return
@@ -2799,6 +2835,14 @@ function navigate() {
       const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun')
       const duck = ctrlHeld() || keys.has('c') || (keys.has('touchCrouch') && friends.others.length > 0)
       if (s.hold) [x, z] = heavy.steer(x, z)
+      // On a sled they steer, push and brake.
+      if (sledding?.active) {
+        if (sledding.drive(dt, x, z)) {
+          dirty = true
+          friends.moved()
+        }
+        x = z = 0
+      }
       if (player.step(dt, x, z, fast && !s.hold, footfall, duck, friends.others)) {
         dirty = true
         friends.moved()
@@ -2884,7 +2928,7 @@ async function start() {
   world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
   world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface })
   petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
-    sound: ambience.cracker, send: shot => friends.throwCracker(shot),
+    sound: ambience.cracker, send: shot => friends.throwCracker(shot), bangs: at => friends?.startle(at, at.kind === 'owls' ? 13 : 5),
     drawn: groundSeen })
   fluff = dandelionPlay({ s, player, inside: indoors,
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
@@ -2923,6 +2967,8 @@ async function start() {
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   const underfoot = footing(data), softly = new Set(['grass', 'leaves', 'litter', 'earth', 'sand', 'bog'])
   treads = sandPrints(s, player, (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)))
+  sledding = sledPlay({ s, player, reduced, indoors, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, underfoot: (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)),
+    sound: ambience.forage, puff: snow.puff, splash: event => world?.splash(event) })
   angels = angelPlay({ s, player, reduced, friends: () => friends?.others ?? [], fires: campfire.around, guest: () => !!friends && !friends.schedulesBlasts,
     soft: (x, z) => !indoors(x, z) && (!!player.waterAt(x, z) || !onRink(x, z) && softly.has(underfoot({ x, z, season: s.season }, false, player.stand(x, z)))),
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
@@ -2946,7 +2992,9 @@ async function start() {
   points = pointPlay({ s, player, reduced, sight: world?.sight,
     busy: () => player.climbing || !!world.cats.petting, send: at => friends.point(at) })
   friends = together({
-    world, s, player, dialog, modal, icon, tell, startHost, travel, reduced, points,
+    doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
+      page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),
+    world, s, player, sledding: () => sledding, dialog, modal, icon, tell, startHost, travel, reduced, points,
     onThrow: snow.receive,
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
@@ -3070,7 +3118,10 @@ async function start() {
     if (tea.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (toys.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if (s.use && (s.use.left -= dt) <= 0) s.use = null
     if (fishing.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+    ambience.sleds(sledding.sleds)
     if (world?.sloshing && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (campfire.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3161,7 +3212,7 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads)
+      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding)
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)
@@ -3208,6 +3259,7 @@ async function start() {
         food: meals.status(),
         toys: toys.status(),
         fishing: fishing.status(),
+        sledding: sledding.status(),
         kitchen: kitchen.status(),
         tea: tea.status(),
         campfire: campfire.status(),

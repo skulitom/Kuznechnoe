@@ -114,12 +114,11 @@ test('a friend’s arm and finger run towards the spot, but not behind their bac
     const fores = [], hands = []
     avatar.root.traverse(o => {
       if (o.position.y === -.299) fores.push(o)
-      // The index finger is the longest straight part of the pointing hand.
-      if (o.visible && o.parent?.visible && o.geometry?.type === 'CapsuleGeometry' && o.position.y === .09 && o.position.x === -.035) hands.push(o)
+      if (o.name === 'pointing hand') hands.push(o)
     })
     const fore = fores.find(f => f.parent.position.x > 0)
     return { fore, shoulder: fore.parent.getWorldPosition(new T.Vector3()), wrist: fore.localToWorld(new T.Vector3(0, -.3, 0)),
-      finger: hands[0]?.parent.visible ? new T.Vector3(0, 1, 0).transformDirection(hands[0].parent.matrixWorld) : null }
+      finger: hands[0]?.visible ? new T.Vector3(0, 1, 0).transformDirection(hands[0].matrixWorld) : null }
   }
   const from = new T.Vector3(still.x, still.y + 1.4, still.z)
   const spots = { ahead: [1, 0, 0], left: [.4, -1, 0], right: [.1, 1, 0], 'at the sky': [.5, .1, 2], 'at the ground': [1, .2, -.9] }

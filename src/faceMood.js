@@ -62,7 +62,7 @@ export function feelings(seed = 1, reduced = false) {
       const near = eyes && !watch && abs(eyes.x) < 1.05 ? 1 - ramp(eyes.d, 2, 6) : 0
       goal.smile = max(.22 + .2 * near, .3 * glad, joy)
       goal.open = max(.32 * ramp(joy, .75, 1), .55 * thrill)
-      goal.brow = max(.25 * joy, .5 * thrill, .3 * near * joy)
+      goal.brow = max(.14, .25 * joy, .5 * thrill, .3 * near * joy)
       if (reading) {
         goal.frown = .28
         goal.squint = .22

@@ -9,13 +9,13 @@ export const handsFull = busy => busy != null && busy !== 'away' && busy !== 'sh
 const pages = { railMap: 'rail', computer: 'pc' }
 
 // `view` is what the screen of this player shows.
-export function doingNow({ hidden, mode, dialog, page, belt, menu, fov, lens, still }) {
+export function doingNow({ hidden, mode = 'walk', dialog, page, belt, menu, fov, lens, moving } = {}) {
   if (hidden) return 'away'
   if (mode !== 'walk') return 'map'
   if (dialog) return pages[dialog] ?? (dialog === 'phone' && page === 'inventory' ? 'bag' : 'phone')
   if (belt) return 'bag'
   if (menu) return 'phone'
-  if (fov < 34 && !lens && still) return 'shade'
+  if (fov < 34 && !lens && !moving) return 'shade'
 }
 
 // A hand goes out to whatever is opened, taken, lit or poured. The place is the same for

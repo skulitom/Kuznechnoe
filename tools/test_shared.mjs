@@ -150,7 +150,7 @@ test('a friend who strokes a cat kneels with a hand on its head', () => {
   assert.ok(height() < tall - .35, 'on one level with the cat')
   let closest = Infinity
   const at = new T.Vector3()
-  friend.root.traverse(o => { if (o.isMesh) closest = Math.min(closest, o.getWorldPosition(at).distanceTo(new T.Vector3(cat.x, cat.y, cat.z))) })
+  for (const { fist } of friend.limbs) closest = Math.min(closest, fist.getWorldPosition(at).distanceTo(new T.Vector3(cat.x, cat.y, cat.z)))
   assert.ok(closest < .13, 'the hand reaches it: ' + closest.toFixed(2))
   // The coat and the pack come along when only what has changed is redrawn.
   assert.equal(friend.root.matrixWorldNeedsUpdate, false)

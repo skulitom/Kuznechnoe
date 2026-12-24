@@ -19,6 +19,7 @@ import { findIds } from './foragePlan.js'
 import { blowTime, puffs, readBlow } from './dandelion.js'
 import { readDoor, readDoors } from './sharedDoors.js'
 import { readCats } from './sharedCats.js'
+import { doings, readUse, writeUse } from './busyPlan.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
@@ -79,13 +80,19 @@ export function position(s, player) {
   return {
     x: round(s.x),
     z: round(s.z),
-    y: round(player.surface(s.x, s.z) + s.jump),
+    // A sled can be in the air.
+    y: round(s.ride && s.seat ? s.seat.y : player.surface(s.x, s.z) + s.jump),
     yaw: round(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))),
     pitch: round(s.pitch),
     crouch: round(s.crouch),
     ...(s.seat && { seatYaw: round(s.seat.yaw), ...(s.seat.lying && { lying: true }), ...(s.seat.snow && { sweep: round(s.sweep) }) }),
+    // Whose sled they sit on. Their own has their own number. On a disc of
+    // their own it is whoever they hold on to.
+    ...(s.ride && s.seat && { ride: s.ride.at, ...(s.ride.disc && { disc: true }), ...(s.ride.lean && { lean: s.ride.lean }), ...(s.ride.heels && { heels: true }), ...(s.ride.pushing && { feet: true }) }),
     ...(s.pull > .1 && { pull: Math.round(4 * s.pull) / 4 }),
     ...(s.fling < Infinity ? {} : held(s)),
+    ...(s.busy && { busy: s.busy }),
+    ...(s.use && { use: writeUse(s.use) }),
     ...(s.pack && { pack: true }),
     ...(s.offer && { up: s.offer }),
     ...(s.hold && { hold: s.hold }),
@@ -139,6 +146,12 @@ export function readPosition(raw) {
       pose.lying = true
       // Making a snow angel: how far the arms and legs are out.
       if (inside(p.sweep, 0, 1)) pose.sweep = p.sweep
+    } else if (Number.isInteger(p.ride) && inside(p.ride, 0, partySize)) {
+      pose.ride = p.ride
+      if (p.disc === true) pose.disc = true
+      if (p.lean === 1 || p.lean === -1) pose.lean = p.lean
+      if (p.heels === true) pose.heels = true
+      else if (p.feet === true) pose.feet = true
     }
   }
   if (p.lens === true) {
@@ -188,6 +201,9 @@ export function readPosition(raw) {
   if (inside(p.pull, .1, 1)) pose.pull = p.pull
   if (Number.isInteger(p.pet) && inside(p.pet, 0, 40)) pose.pet = p.pet
   if (climbing && Array.isArray(p.hang) && p.hang.length === 2 && inside(p.hang[0], .5, 2.8) && inside(p.hang[1], -3.142, 3.142)) pose.hang = p.hang
+  if (doings.includes(p.busy)) pose.busy = p.busy
+  const use = readUse(p.use, pose)
+  if (use) pose.use = use
   if (p.pack === true) pose.pack = true
   if (p.up === 'five' || p.up === 'clink') pose.up = p.up
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
@@ -198,13 +214,27 @@ export function readPosition(raw) {
   return pose
 }
 
+// What a host passes on to the others: only what has been checked, but written the way it
+// came. Otherwise they would not see what somebody holds.
+export function passOn(raw, pose = readPosition(raw)) {
+  if (!pose) return
+  const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, ...out } = pose
+  for (const key of ['can', 'cracker', 'finds', 'food', 'line', 'use']) if (key in out) out[key] = sent[key]
+  if (pose.pot) {
+    out.pot = sent.pot
+    if (pose.pot.ready) out.ready = true
+  }
+  return JSON.stringify(out)
+}
+
 // Compare validated poses only. A continuous change in aim, position,
 // crouch depth or a burning fuse must not consume the extra action packet.
-const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'seatYaw', 'lying',
+const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'hid']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'hid', 'busy']
 function changedAction(a, b) {
-  if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime) return true
+  // A sled turns under whoever sits on it, so only sitting down and getting up count.
+  if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime || (a.seatYaw == null) !== (b.seatYaw == null)) return true
   for (const key of actionKeys) if (a[key] !== b[key]) return true
   return false
 }
@@ -794,7 +824,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         const first = !link.ready
         link.ready = true
         if (host) {
-          link.pose = JSON.stringify(pose)
+          link.pose = passOn(data, pose)
           // A guest has already waited for its own movement tick. Forward
           // the first change in this interval without waiting a second time.
           // If a step was followed by a jump or hand change, relay it too.

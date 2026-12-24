@@ -105,14 +105,14 @@ test('a soda machine pours another glass after a short wait', t => {
 })
 
 // A paper plane is folded from a page.
-const found = ['thermos', 'flask-tea', 'whistle', 'samolyotik', ...mushroomIds, ...fishIds]
+const found = ['thermos', 'flask-tea', 'whistle', 'sanki', 'samolyotik', ...mushroomIds, ...fishIds]
 const toys = ['blow', 'soap', 'squirt']
 test('the menu holds what can be eaten, cooked or played with', () => {
   assert.equal(new Set(foodIds).size, foodIds.length)
   for (const id of foodIds) {
     const { name, ask, way, portions, price } = food(id)
     assert.ok(name.every(Boolean) && ask.every(Boolean), id)
-    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest', 'look', 'fish'].includes(way), id)
+    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest', 'look', 'fish', 'sled'].includes(way), id)
     // The thermos holds six cups, and the last portion is the thermos itself.
     assert.ok(toys.includes(way) ? portions === 1 : way === 'fold' ? portions === 12 : portions >= (edible(id) ? 3 : 1) && portions - keeps(id) <= 6, `${id}: ${portions}`)
     // What is made at home has no price, nor has an empty bottle, and everything in a shop has one.
@@ -404,7 +404,7 @@ test('every food opens, shrinks and reaches the lips', () => {
     }
     model.show(portions, false)
     const whole = size()
-    assert.ok(Math.max(whole.x, whole.y, whole.z) > .035 && Math.max(whole.x, whole.y, whole.z) < (id === rodId ? 1.1 : isSkewer(id) ? .6 : isFish(id) ? .65 : .4), `${id}: ${whole.toArray()}`)
+    assert.ok(Math.max(whole.x, whole.y, whole.z) > .035 && Math.max(whole.x, whole.y, whole.z) < (id === rodId || food(id).way === 'sled' ? 1.1 : isSkewer(id) ? .6 : isFish(id) ? .65 : .4), `${id}: ${whole.toArray()}`)
     if (!edible(id)) {
       model.show(1, true)
       assert.deepEqual(size().toArray(), whole.toArray(), `${id} stays as it was bought`)
@@ -418,7 +418,8 @@ test('every food opens, shrinks and reaches the lips', () => {
       assert.ok(isSkewer(id) || last.x * last.y * last.z < full.x * full.y * full.z * .97, `${id} gets smaller`)
       assert.ok(before.distanceTo(model.lips) > .02, `${id}: the bite moves towards the hand`)
     }
-    for (const eating of edible(id) ? [false, true] : [false]) {
+    // The sled is pulled along on its rope.
+    for (const eating of id === 'sanki' ? [] : edible(id) ? [false, true] : [false]) {
       const { held, right, head } = friend({ food: id, left: Math.max(1, portions - 1), ...(eating && { eating }) }, avatar)
       // The glove stays on the end of the arm.
       assert.ok(spot(held, ...held.userData.wrist.toArray()).distanceTo(spot(right, 0, -foreArm, 0)) < .012, id)

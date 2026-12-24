@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { block, gloss, merge, part, plain, solid } from './foodParts.js'
+import { cordModel, sledModel } from './sledModel.js'
+import { discInHand, discModel } from './discModel.js'
+import { discId, isSled, sledId } from './sledPlan.js'
 
 const steel = 0xb4babd, shade = 0x7f868a
 const made = {}
@@ -53,7 +56,20 @@ function whistle() {
   for (const m of group.children) m.position.x = -.02
   return { group, hold: ['edge'], lips: new T.Vector3(-.057, .0068, 0), show() {} }
 }
-export const lostModels = { thermos, whistle, 'flask-tea': cup }
+// The sled as it stands in the snow. The hand has only the end of its rope.
+function sled() {
+  const group = new T.Group(), body = sledModel()
+  body.castShadow = body.receiveShadow = true
+  group.add(body)
+  return { group, hold: ['cord'], cord: cordModel, lips: new T.Vector3(), show() {} }
+}
+function disc() {
+  const group = new T.Group(), body = discModel()
+  body.castShadow = body.receiveShadow = true
+  group.add(body)
+  return { group, hold: ['handle'], cord: discInHand, lips: new T.Vector3(), show() {} }
+}
+export const lostModels = { thermos, whistle, 'flask-tea': cup, [sledId]: sled, [discId]: disc }
 
 // The canvas day pack, on somebody's back.
 export function wearPack(back, box) {
@@ -66,7 +82,7 @@ export function wearPack(back, box) {
   for (const side of [-1, 1]) box(back, 0x18242e, side * .098, .155, .311, .022, .059, .035)
 }
 
-// All three where they were left, for as long as this player has none.
+// All of them where they were left, for as long as this player has none.
 export function lostView(scene) {
   const shown = new Map(), colors = new Map()
   const paint = c => colors.get(c) ?? colors.set(c, new T.MeshLambertMaterial({ color: c })).get(c)
@@ -88,19 +104,20 @@ export function lostView(scene) {
       const { group: thing, show } = lostModels[id]()
       show(1)
       inner.add(thing)
-      if (id === 'whistle') inner.position.y = .0125, inner.rotation.x = -Math.PI / 2 + .06
+      if (isSled(id)) inner.position.y = 0
+      else if (id === 'whistle') inner.position.y = .0125, inner.rotation.x = -Math.PI / 2 + .06
       else inner.position.y = .11
     }
     return group
   }
   return (spots, eye, gone) => {
-    for (const { id, x, y, z, a } of spots) {
-      const near = !gone(id) && !!eye && Math.hypot(x - eye.x, z - eye.z) < 60
-      let it = shown.get(id)
+    for (const spot of spots) {
+      const { id, x, y, z, a, tip = 0, bank = 0 } = spot, near = !gone(id, spot) && !!eye && Math.hypot(x - eye.x, z - eye.z) < 60
+      let it = shown.get(spot)
       if (near && !it) {
-        shown.set(id, it = model(id))
+        shown.set(spot, it = model(id))
         it.position.set(x, y, z)
-        it.rotation.y = a
+        it.rotation.set(tip, a, bank, 'YXZ')
         scene.add(it)
       }
       if (it) it.visible = near

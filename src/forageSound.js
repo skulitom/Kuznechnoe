@@ -1,4 +1,4 @@
-import { dice, draw, finish, grains, puff, strike, tau } from './synth.js'
+import { creak, dice, draw, finish, grains, puff, strike, tau } from './synth.js'
 
 const rate = 32000
 
@@ -322,6 +322,24 @@ const recipes = {
     puff(w, rate, r, { at: 0, attack: 0.03, decay: 9, length: 0.5, hertz: 520, q: 0.6, level: 0.8, rough: 0.5 })
     puff(w, rate, r, { at: 0.03, attack: 0.04, decay: 12, length: 0.4, hertz: 240, q: 0.9, level: 0.6, rough: 0.3 })
     for (const [at, hertz] of [[0.31, 540], [0.44, 690], [0.6, 610]]) strike(w, rate, r, { at, level: 0.12, soft: 0.009, modes: [[hertz, 1, 42], [hertz * 1.6, 0.3, 56]] })
+  } },
+  // Wooden slats and a steel frame take somebody's weight.
+  creak: { level: 0.06, reach: 14, seconds: 0.62, paint(w, r) {
+    creak(w, rate, r, { at: 0.03, length: 0.24, from: 62, to: 38, hertz: [380, 910, 1640], level: 0.5 })
+    creak(w, rate, r, { at: 0.34, length: 0.16, from: 46, to: 30, hertz: [340, 820], level: 0.26 })
+    puff(w, rate, r, { at: 0, attack: 0.02, decay: 20, length: 0.3, hertz: 240, q: 0.7, level: 0.5, rough: 0.4 })
+  } },
+  // A sled comes down on snow, or goes over a bump.
+  thump: { level: 0.15, reach: 28, seconds: 0.42, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.005, decay: 26, length: 0.28, hertz: 125, q: 0.7, level: 1, rough: 0.25 })
+    puff(w, rate, r, { at: 0.004, attack: 0.012, decay: 17, length: 0.36, hertz: 1050, q: 0.5, level: 0.3, rough: 0.7 })
+    strike(w, rate, r, { at: 0.006, level: 0.13, soft: 0.002, modes: [[510, 1, 48], [1270, 0.4, 70]] })
+  } },
+  // Its curved front meets something hard.
+  knock: { level: 0.13, reach: 28, seconds: 0.45, paint(w, r) {
+    strike(w, rate, r, { at: 0.001, level: 0.42, soft: 0.0015, modes: [[330, 1, 44], [760, 0.6, 52], [1540, 0.3, 60], [2480, 0.12, 80]] })
+    puff(w, rate, r, { at: 0, attack: 0.003, decay: 34, length: 0.2, hertz: 190, q: 0.7, level: 0.9, rough: 0.25 })
+    strike(w, rate, r, { at: 0.09, level: 0.1, soft: 0.002, modes: [[350, 1, 60], [800, 0.4, 80]] })
   } },
 }
 export const forageSounds = Object.keys(recipes)

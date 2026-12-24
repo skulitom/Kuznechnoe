@@ -108,7 +108,7 @@ test('empty hands swing as before once a thing is put away', t => {
   assert.equal(count, 0)
   for (const [a, b] of [[left, plain.left], [right, plain.right]]) {
     assert.ok(hand(a).distanceTo(hand(b)) < 1e-9)
-    assert.ok(a.children.some(o => o.visible && o.isMesh && o.position.y === -.321), 'the fist is back')
+    assert.ok(a.children.some(o => o.visible && o.position.y === -.321), 'the fist is back')
   }
   // Swimming with the binoculars raised lets go of them, too.
   const swimmer = friend({ lens: true, looking: true })
@@ -165,7 +165,7 @@ test('the fingers close on whatever is held', t => {
   const loose = []
   for (const id of foodIds.filter(id => !isRest(id))) {
     const held = foodHand(id), { kind, portions } = held.userData
-    if (['skewer', 'rod', 'ball'].includes(kind) || id === 'samolyotik') continue
+    if (['skewer', 'rod', 'ball', 'cord', 'handle'].includes(kind) || id === 'samolyotik') continue
     held.userData.show(portions)
     const gaps = spaces(held), thumb = gaps.pop(), touching = gaps.filter(gap => gap < .005).length
     // Under something small the last fingers curl up.

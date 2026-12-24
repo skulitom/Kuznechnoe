@@ -138,6 +138,8 @@ export function eyeHeight(state) {
 const scrape = 2.4, scramble = 0.35
 // The pace left in the middle of a thick bush: crouching, walking and running.
 const pushing = { crouch: 0.6, walk: 0.9, run: 1.5 }
+// The highest step that the runners of a sled still get over.
+const sledStep = 0.3
 
 // The world adds what only it knows: the height of the ice on a stream and how
 // thick the bushes are, from 0 in the open to 1 in the middle of one.
@@ -835,6 +837,28 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.onShoulders || (!s.jump && !vy) || grace > 0) launch(surface(s.x, s.z) + s.jump)
     else if (vy <= 0) queued = 0.15
   }
+  // What stops a sled whose runners are at the height `y`, with somebody on it.
+  function stopsSled(x, z, y) {
+    const head = y + 1.35
+    if (obstacle(x, z, true, y + sledStep)) return true
+    if (hasStation && (aboard(x, z) || head > ticketCeiling(x, z))) return true
+    if (hasSun && head > sunCeiling(x, z, s.sunUpper, y)) return true
+    if (hasGrocer && head > grocerCeiling(x, z, y)) return true
+    if (hasStairs && !Number.isFinite(roofY) && head > stairCeiling(x, z, s.stairStep)) return true
+    const cover = roof?.height(x, z) ?? -Infinity
+    return head > shopCeiling(x, z, y) || cover > y + sledStep && cover < head || supportSurface(x, z) > y + sledStep
+  }
+  // Move along with it, and say how high the ground is there.
+  function carrySled(x, z, y) {
+    if (stopsSled(x, z, y)) return
+    const cover = roof?.height(x, z) ?? -Infinity, base = supportSurface(x, z), support = cover <= y + sledStep && cover > base ? cover : -Infinity
+    s.x = x
+    s.z = z
+    roofY = support
+    if (hasStairs && !Number.isFinite(support)) s.stairStep = stairStep(x, z, s.stairStep)
+    if (hasSun && (s.sunUpper || inSunShop(x, z))) s.sunUpper = sunUpper(x, z, s.sunUpper)
+    return Math.max(base, support)
+  }
   function canStand(ground) {
     const feet = ground + s.jump
     const ceiling = roof?.height(s.x, s.z)
@@ -1162,6 +1186,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   return {
     start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow, stepTo, scale,
     rest: seat => toggleSeat(undefined, seat),
+    // A sled under the player goes by the same walls, steps and roofs.
+    sled: { stops: stopsSled, carry: carrySled, level: (x, z) => Math.max(supportSurface(x, z), Number.isFinite(roofY) ? roof?.height(x, z) ?? -Infinity : -Infinity), thick: (x, z) => Number.isFinite(roofY) ? 0 : brush(x, z, 0),
+      ice(x, z) { const ice = iceAt(x, z); return Number.isFinite(ice) && baseSurface(x, z) <= ice + .01 } },
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
     snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? iceAt(x, z)),
     room,
