@@ -88,7 +88,7 @@ import { stickView } from './stickModel.js'
 import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
 import { mushroomView } from './mushroomModel.js'
 import { woodPlants } from './woodPlants.js'
-import { fieldPlan, houseDistance, landCover, planted } from './fieldPlan.js'
+import { fieldPlan, houseDistance, landCover, openFlowers, planted } from './fieldPlan.js'
 import { fieldView } from './fieldView.js'
 import { woodFloor, trunkRadius } from './woodFloorPlan.js'
 import { woodFloorView } from './woodFloorModel.js'
@@ -636,6 +636,7 @@ export async function createWorld(canvas, townData, progress) {
   await rest()
   const insects = smallWings({
     heads: flowerHeads({ patches, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
+      field: (i, j, season) => openFlowers(fieldGround.plot(i, j).blooms, season),
       open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1) }),
     ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
   })

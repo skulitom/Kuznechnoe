@@ -5,7 +5,7 @@ import { hash } from './fallenSticks.js'
 import { drift } from './woodPlants.js'
 import { kinds } from './wildPlants.js'
 
-const { abs, ceil, floor, max, min, sqrt } = Math
+const { abs, ceil, cos, floor, fround, max, min, sin, sqrt, PI } = Math
 export const side = 16, tuftsPerPlot = 2000
 const reach = 2800, cell = 4, across = 2 * reach / cell
 
@@ -63,6 +63,25 @@ export function planted(lists, least = 3) {
 export const flowers = ['dandelion', 'buttercup', 'daisy', 'bellflower', 'lupin', 'knapweed', 'yarrow', 'tansy']
 // Out in spring, summer, autumn and winter. Tansy keeps its brown heads all winter.
 export const blooming = { dandelion: [1, 0, 0, 0], buttercup: [.45, 1, 0, 0], daisy: [0, 1, 0, 0], bellflower: [0, 1, 0, 0], lupin: [0, 1, 0, 0], knapweed: [0, 1, .3, 0], yarrow: [0, 1, .7, 0], tansy: [0, .55, 1, 1] }
+// From 0 to 1, in which order the flowers of a kind open and wither.
+export function turnOf(x, z) {
+  const t = (x * 7.13 + z * 3.71) % 1
+  return t < 0 ? t + 1 : t
+}
+// How far the highest flower stands from the middle of its plant, in heights of the plant.
+const reachOf = { dandelion: .2, buttercup: .1, daisy: .05, bellflower: .09, lupin: 0, knapweed: .06, yarrow: 0, tansy: 0 }
+// Open flowers of one plot for the butterflies and the bees, with the same turning and
+// swaying as in the plants' vertex shader. One in several is plenty.
+export function openFlowers(rows, season, most = 110) {
+  const open = [], every = ceil(rows.length / 5 / most)
+  for (let k = 0; k < rows.length; k += 5 * every) {
+    const x = rows[k], z = rows[k + 2], high = rows[k + 3], kind = flowers[rows[k + 4]]
+    if (turnOf(x, z) >= blooming[kind][season]) continue
+    const seed = fround(fround(x * fround(41.17)) + fround(z * fround(29.83))), turn = 2 * PI * (seed - floor(seed)), r = reachOf[kind] * high
+    open.push({ kind, x: x + r * cos(turn) + .105 * high, y: rows[k + 1] + high + .006, z: z - r * sin(turn) + .0455 * high, rx: x, rz: z, sx: .3 * high, sz: .13 * high })
+  }
+  return open
+}
 // Metres across a patch, how much of the ground has any, how many to a square metre there, height.
 const habits = {
   dandelion: [15, .55, 4, .15, .12], buttercup: [19, .4, 1.8, .36, .24], daisy: [23, .42, 3, .4, .26], bellflower: [11, .3, 1.3, .36, .22],

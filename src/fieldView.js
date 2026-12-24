@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { breezeGLSL } from './treeDetail.js'
 import { outsideView, viewSlope } from './spatialBatches.js'
-import { blooming, flowers, plotGap, plotKey, plotOf, side, tuftsPerPlot } from './fieldPlan.js'
+import { blooming, flowers, plotGap, plotKey, plotOf, side, tuftsPerPlot, turnOf } from './fieldPlan.js'
 
 const { PI, ceil, cos, floor, hypot, max, min, sin, sqrt } = Math
 export const mostWalkers = 6
@@ -375,7 +375,7 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
       if (!plot.blooms.length || plotGap(plot.i, plot.j, x, z) > bloomReach + 3) continue
       const rows = plot.blooms
       for (let k = 0; k < rows.length; k += 5) {
-        const share = blooming[flowers[rows[k + 4]]][time], d = hypot(rows[k] - x, rows[k + 2] - z), seed = (rows[k] * 7.13 + rows[k + 2] * 3.71) % 1, rank = seed < 0 ? seed + 1 : seed
+        const share = blooming[flowers[rows[k + 4]]][time], d = hypot(rows[k] - x, rows[k + 2] - z), rank = turnOf(rows[k], rows[k + 2])
         if (rank >= share || rank / share > left(max(0, d - 3) / bloomReach)) continue
         beds[rows[k + 4]][d < rich ? 0 : 1].rows.push(rows[k], rows[k + 1], rows[k + 2], rows[k + 3], rank / share)
       }
@@ -435,14 +435,5 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
       fresh = false
     }
   }
-  // Flowers that are open now, for the butterflies and the bees.
-  function heads(x, z, r, time) {
-    const found = []
-    for (const plot of plots.values()) if (plotGap(plot.i, plot.j, x, z) < r) for (let k = 0, rows = plot.blooms; k < rows.length; k += 5) {
-      const name = flowers[rows[k + 4]], seed = (rows[k] * 7.13 + rows[k + 2] * 3.71) % 1
-      if ((seed < 0 ? seed + 1 : seed) < blooming[name][time] && hypot(rows[k] - x, rows[k + 2] - z) < r) found.push({ kind: name, x: rows[k], y: rows[k + 1], z: rows[k + 2], size: rows[k + 3] })
-    }
-    return found
-  }
-  return { draw, part, heads, plots, most: tuftsPerPlot }
+  return { draw, part, plots, most: tuftsPerPlot }
 }

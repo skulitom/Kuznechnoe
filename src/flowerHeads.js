@@ -12,7 +12,7 @@ const wind = [1, .42]
 const spring = 0, summer = 1, autumn = 2
 const gust = (t, x, z) => .68 * sin(t * 1.39 - (.36 * x + .18 * z)) + .32 * sin(t * 2.49 + z * .74 - x * .41)
 
-export function flowerHeads({ patches, painted, cards = [], drawn, wild = [], ground, open = () => true }) {
+export function flowerHeads({ patches, painted, cards = [], drawn, wild = [], field = () => [], ground, open = () => true }) {
   const shapes = {}
   for (const kind of ['clover', 'cream', 'heath']) shapes[kind] = plantShape(kind).userData.blooms
   const boxes = (rows, step) => {
@@ -78,7 +78,9 @@ export function flowerHeads({ patches, painted, cards = [], drawn, wild = [], gr
     wildIn ??= boxes(wild, 1)
     for (const row of cardsIn.get(key) ?? []) card(row, season, out)
     for (const plant of wildIn.get(key) ?? []) dandelion(plant, season, out)
-    return out
+    // The wild meadow knows its own open flowers.
+    const i = Math.round(key / 1000)
+    return out.concat(field(i, key - 1000 * i, season))
   }
   function around(x, z, r, season) {
     if (season !== at || known.size > 300) {

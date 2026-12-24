@@ -91,7 +91,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], cranes, where, wa
     }
     const tree = !water_ && f.kind !== 'pigeon' && f.kind !== 'crane' && (!goal || random() < .45) ? crown(f.x, f.z, 45) : null
     f.members.forEach((b, i) => {
-      b.alarm = between(0, .16) + .07 * i
+      b.alarm = between(0, .14) + .05 * i
       if (tree) b.escape = { x: tree.x + between(-.6, .6), y: tree.y + between(-1, 1), z: tree.z + between(-.6, .6), hide: true }
       else if (goal) {
         const spread = 1 + .5 * f.members.length
@@ -384,7 +384,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], cranes, where, wa
         if (!flies || b.mode === 'fly') continue
         const scare = people.find(p => {
           const d = hypot(p.x - b.x, p.z - b.z), offer = p.offer && beggars.has(b.kind) && p.pace < 2
-          return d < (offer ? .7 : b.mode === 'swim' ? p.pace > 5 ? shy * .8 : 1.1 : shy * (p.pace > 5 ? 1.7 : p.pace > .35 ? 1 : .6) * (p.crouch > .3 ? .6 : 1))
+          return d < (offer ? .7 : b.mode === 'swim' ? p.pace > 5 ? shy * .8 : 1.1 : shy * (p.pace > 5 ? 2.6 : p.pace > .35 ? 1 : .6) * (p.crouch > .3 ? .6 : 1))
         })
         if (scare) {
           flee(f, scare)
