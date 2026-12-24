@@ -75,7 +75,7 @@ export function roadCorners(nodes, paved = () => false, beside = () => []) {
     const core = max(...arms.map((arm, i) => max(arm.width / 2 + .6, 4 * grow[i])), ...arcs.map(arc => arc.reach + .3))
     // Another strip may end inside this junction without sharing its point.
     const height = max(...arms.map(arm => arm.height), ...beside({ x, z, arms }, 1).map(arm => arm.height))
-    found.push({ x, z, arms, grow, arcs, whole, core, radius: core + (whole ? 2.4 : .6), height })
+    found.push({ x, z, arms, grow, arcs, whole, notch, core, radius: core + (whole ? 2.4 : .6), height })
   }
   return found
 }
@@ -118,9 +118,9 @@ export function cornerSurface(corners, { scene, H, Batch, assets, season }) {
   const columns = 1 + max(...corners.map(c => 2 * (c.arms.length + c.arcs.length)))
   const rows = new Float32Array(columns * corners.length * 4)
   const ground = new Batch()
-  corners.forEach(({ x, z, arms, grow, arcs, whole, core, radius, height }, i) => {
+  corners.forEach(({ x, z, arms, grow, arcs, whole, notch, core, radius, height }, i) => {
     const row = i * columns * 4
-    rows.set([arms.length, whole ? arcs.length : -1, core, radius], row)
+    rows.set([arms.length + (notch ? .5 : 0), whole ? arcs.length : -1, core, radius], row)
     arms.forEach((arm, j) => {
       const { r, g, b } = new T.Color(arm.tone)
       rows.set([arm.dx, arm.dz, arm.run, coatHalf(arm), r, g, b, grow[j] + 10 * arm.station], row + 4 + 8 * j)
@@ -179,7 +179,8 @@ const turning = `
     // A road has a loose shoulder and a paved walk hardly any.
     shoulder += weight * (arm.w < 1.15 ? .06 : station > .5 ? .15 * arm.w : .4);
   }
-  bend = max(bend, (1. - smoothstep(-.02, .12, ahead)) * smoothstep(-.8, -.5, edge));
+  // The outside of two square ends, unless it lies on other paving.
+  if (fract(node.x) > .1) bend = (1. - smoothstep(-.02, .12, ahead)) * smoothstep(-.8, -.5, edge);
   for (int i = 0; i < int(node.y); i++) {
     vec4 arc = texelFetch(corners, ivec2(1 + 2*(arms + i), row), 0);
     vec2 way = texelFetch(corners, ivec2(2 + 2*(arms + i), row), 0).xy;

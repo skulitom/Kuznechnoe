@@ -100,11 +100,10 @@ export function wornEdges(buildings = []) {
   function ends(nodes) {
     for (const { x, z, arms } of nodes) {
       if (arms.length !== 1 || arms[0].surface === 'foot') continue
-      const [{ dx, dz, width, height }] = arms, r = width / 2
+      const [{ dx, dz, width, height }] = arms
       // Nothing where paving carries on, nor where the end only just looks out from under a road.
-      const open = o => meets({ lift: height }, x - dx * .5 - dz * o, z - dz * .5 + dx * o) === 2 && meets({ lift: height }, x + dx - dz * o, z + dz + dx * o)
-      // A gravel shoulder looks out on both sides of one.
-      if (!open(0) && !(open(r - .3) && open(.3 - r))) continue
+      if (meets({ lift: height }, x - dx * .5, z - dz * .5) !== 2 || !meets({ lift: height }, x + dx, z + dz)) continue
+      const r = width / 2
       outline.push({ x: x - dz * r, z: z + dx * r, dx: 2 * dz * r, dz: -2 * dx * r, side: 1, lift: height, style: 3 })
     }
   }

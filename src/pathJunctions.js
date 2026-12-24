@@ -87,13 +87,14 @@ export function pathNetwork(wooded) {
     const [to, back] = beside(node, 0, tracks)
     // One that starts under another strip of the same road has no mouth of its own.
     const cosine = to ? lane.dx * to.dx + lane.dz * to.dz : 0
-    if (Math.abs(cosine) > .9) return to.height > lane.height ? null : { ...node, arms: [lane, cosine < 0 ? to : back] }
+    if (Math.abs(cosine) > .9) return to.height > lane.height ? null :
+      { ...node, arms: to.width > lane.width + 1 ? [lane, to, back] : [lane, cosine < 0 ? to : back] }
     const sine = to ? lane.dx * to.dz - lane.dz * to.dx : 0
     if (Math.abs(sine) < .35) return node
     const t = to.side / sine, on = t * cosine
     return { ...node, x: node.x - t * lane.dx, z: node.z - t * lane.dz, arms: [
       { ...lane, length: lane.length + t, run: lane.run + t }, { ...to, length: to.length + on }, { ...back, length: back.length - on },
-    ] }
+    ].filter(arm => arm.length > 1) }
   }
   function add(points, width, height, surface, tone = 0x808080, station = 0) {
     if (points.length < 2) return
@@ -335,7 +336,7 @@ const crossing = `
     float projection = dot(p, arm.xy);
     float along = clamp(projection, 0., arm.z);
     float d = length(p - arm.xy * max(projection, 0.));
-    float signedWidth = min(arm.w - d, arm.z + 1. - projection);
+    float signedWidth = arm.w - d;
     if (soil.w < -1.5) {
       // Asphalt that stops here is broken back unevenly, and loose stone
       // lies all along the end of it, out to both of its corners.
