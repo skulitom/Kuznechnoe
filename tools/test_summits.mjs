@@ -621,7 +621,7 @@ test('chalk lies on real holds of six to eight walls, from where hands start up 
 test('the rock under the chalk is in the first picture after a jump across the map', () => {
   // The scene looks where a still thing lies in every eighth frame, so jump in two different frames.
   for (const frames of [16, 17]) {
-    const scene = new Scene(), camera = new PerspectiveCamera(62, 1.5, .1, 9000), renderer = { shadowMap: {} }, drawNear = skipStill(scene)
+    const scene = new Scene(), camera = new PerspectiveCamera(62, 1.5, .1, 9000), renderer = { shadowMap: {}, renderLists: {} }, drawNear = skipStill(scene)
     scene.matrixAutoUpdate = false
     const cliffs = cragMeshes(scene, crags, { value: 1 }, null)
     scene.traverse(skipEmpty)
