@@ -1,3 +1,5 @@
+import { nearest, outside, region } from './convex.js'
+
 // Settlement hospital, Gagarina 2А (OSM 166152625). Local +u runs west along
 // the street front from its east corner, +w points out over the forecourt.
 // Bays, doors and the split ground level follow the 2019 and 2025 street
@@ -37,21 +39,7 @@ export const forecourtLevel = u => 33.42 + 0.0125 * (u - 38)
 export const courtLevel = 31.3
 export const bermLevel = 32.7
 
-// Distance to a convex outline, zero inside.
-export function outside(ring, u, w) {
-  let gap = Infinity, side = 0, within = true
-  for (let i = 0; i < ring.length; i++) {
-    const [a, b] = ring[i], [A, B] = ring[(i + 1) % ring.length]
-    const du = A - a, dw = B - b
-    const turn = Math.sign(du * (w - b) - dw * (u - a))
-    if (turn && side && turn !== side) within = false
-    side ||= turn
-    const t = Math.min(1, Math.max(0, ((u - a) * du + (w - b) * dw) / (du * du + dw * dw)))
-    gap = Math.min(gap, Math.hypot(u - a - t * du, w - b - t * dw))
-  }
-  return within ? 0 : gap
-}
-const nearest = (rings, u, w) => Math.min(...rings.map(ring => outside(ring, u, w)))
+export { outside }
 
 // Each landing meets a door. Risers continue down to the paving or the bank.
 const eastRise = (groundFloor - 0.02 - forecourtLevel(1.2) - pavingLift) / 4
@@ -78,13 +66,14 @@ export const hedges = [
   [[6.3, 21.3], [2, 14.7], [-1.4, 10.6], [-2.9, 8.2], [-2.9, 0.4]],
 ]
 
+const onForecourt = region(forecourt), onAsphalt = region([...serviceCourt, rearApron, throat])
 export function hospitalFloor(x, z, ground) {
   if (x < 915 || x > 1022 || z < 68 || z > 152) return ground
   const [u, w] = hospitalCoords(x, z)
   for (const p of porches)
     if (u >= p.left && u <= p.right && w >= -0.2 && w <= p.landing + p.treads * p.run) return porchLevel(p, w)
-  if (nearest(forecourt, u, w) < 1e-6) return forecourtLevel(u) + pavingLift
-  if (nearest([...serviceCourt, rearApron, throat], u, w) < 1e-6) return ground + pavingLift
+  if (onForecourt(u, w)) return forecourtLevel(u) + pavingLift
+  if (onAsphalt(u, w)) return ground + pavingLift
   return ground
 }
 
@@ -92,7 +81,7 @@ export function onHospital(x, z, pad = 0) {
   if (x < 862 || x > 1022 || z < 66 || z > 164) return false
   const [u, w] = hospitalCoords(x, z)
   if (u > -pad - 0.5 && u < front.length + pad + 0.5 && w < pad && w > -front.depth - pad) return true
-  return nearest([...forecourt, ...serviceCourt, rearApron, throat, fencedYard], u, w) < pad + 1e-6 ||
+  return onGrounds(u, w, pad) ||
     porches.some(p => u > p.left - pad && u < p.right + pad && w > 0 && w < p.landing + p.treads * p.run + pad)
 }
 
@@ -127,6 +116,7 @@ export function gradeHospital(raw) {
 // The enclosure keeps its mapped outline. The hut and gate are approximate.
 const yardCorners = [[871.4, 146.2], [894.5, 152.6], [898.5, 138.2], [875.4, 131.8]]
 export const fencedYard = yardCorners.map(p => hospitalCoords(...p))
+const onGrounds = region([...forecourt, ...serviceCourt, rearApron, throat, fencedYard])
 export const yardHut = { x: 885.1, z: 144.6, w: 7.4, d: 4.5, a: Math.atan2(6.4, 23.1) }
 
 const box = (u, w, width, depth) => [[-1, -1], [-1, 1], [1, 1], [1, -1]]
