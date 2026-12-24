@@ -1137,7 +1137,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
             continue
           }
           const { box } = frame(x, H(x, z), z, ang)
-          box(0, 4.1, 3.9, 0.32, 8.7, 0.32, 0x7c756b)
+          box(0, 3.95, 3.9, 0.32, 9, 0.32, 0x7c756b)
           box(0, 6.9, 1.7, 0.14, 0.18, 5, 0x554b43)
           carry += 46
         }

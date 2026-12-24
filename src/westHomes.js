@@ -381,7 +381,7 @@ export function westHomes(scene, assets, rod, steps) {
         for (const dir of [-1, 1]) {
           box(u + dir * 1.07, 1.32, 0.197, 0.28, 2.65, 0.415, 0xbfb8ac)
           for (let i = 0; i < 3; i++)
-            pipe(u + dir * (0.967 + i * 0.097), 0, u + dir * (0.967 + i * 0.097), 2.72, 1.54, 0.028, 0x82b9ae)
+            pipe(u + dir * (0.967 + i * 0.097), -0.35, u + dir * (0.967 + i * 0.097), 2.72, 1.54, 0.028, 0x82b9ae)
         }
       }
       return true

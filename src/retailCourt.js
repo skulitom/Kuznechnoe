@@ -69,7 +69,7 @@ export function shoppingFront({ box, shadow, tube, image }, length, gaps = []) {
       box(u + side * 3.298, 0.844, 1.589, 0.33, 0.086, 3.251, 0xb6b4ae)
       if (i) continue
       const x = u + side * 2.722
-      for (const v of [1.46, 2.971]) tube([x, 0.321, v], [x, v < 2 ? 1.652 : 1.117, v], 0.029, 0x483b32)
+      for (const v of [1.46, 2.971]) tube([x, 0.05, v], [x, v < 2 ? 1.652 : 1.117, v], 0.029, 0x483b32)
       tube([x, 1.652, 1.46], [x, 1.117, 2.971], 0.037, 0x47392b)
     }
   }

@@ -149,7 +149,7 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
     f.box((l + open) / 2, -.5, deep + .34, 1.3, .7, .66, 0x8f897c)
     // Washing on a line from the porch to a stake beyond the corner, and an old tyre.
     const from = p(r, 1.86, deep - .1), to = p(r + 5.4, 1.8, 1.5)
-    rod(to.clone().setY(to.y - 2.6), to.clone().setY(to.y + .1), .035, 0x8b8070)
+    rod(to.clone().setY(H(to.x, to.z) - .3), to.clone().setY(to.y + .1), .035, 0x8b8070)
     rod(from, to, .006, 0xd8d5cc)
     for (const [t, wide, drop, tint] of [[.14, .85, .62, 0xe29a86], [.44, .72, .66, 0x5d5f86], [.66, .8, .54, 0xe6dfcf]]) {
       const a = from.clone().lerp(to, t), b = from.clone().lerp(to, t + wide / from.distanceTo(to)), pts = [a.clone().setY(a.y - drop), b.clone().setY(b.y - drop * .92), b, a]
@@ -157,7 +157,7 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
       solid.face([pts[1], pts[0], pts[3], pts[2]], tint)
     }
     const tyre = p(r + 3.4, 0, 1.3), ground = H(tyre.x, tyre.z)
-    rod(tyre.clone().setY(ground - .02), tyre.clone().setY(ground + .2), .33, 0x2d2c2b)
+    rod(tyre.clone().setY(ground - .1), tyre.clone().setY(ground + .2), .33, 0x2d2c2b)
     rod(tyre.clone().setY(ground + .19), tyre.clone().setY(ground + .21), .19, 0x4c4234)
   }
 
