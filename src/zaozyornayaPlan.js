@@ -8,7 +8,7 @@
 import { site } from './allotmentPlan.js'
 import { sampler } from './paving.js'
 import { streetLine } from './streetLine.js'
-import { covers, patch, strips } from './patches.js'
+import { bySquares, covers, patch, strips } from './patches.js'
 
 const { min, max, hypot, round, ceil, PI } = Math
 
@@ -285,13 +285,15 @@ const homeRooms = homes.map(ring => {
 })
 const onTrack = strips([{ points: track, reach: 1 }, ...pads.map(({ points, width }) => ({ points, reach: width / 2 - .1 }))])
 // Houses with their porches, sheds, beds, frames and trodden ground, where no grass or bush may stand.
-export function onLakeFloor(x, z, margin = 0) {
-  if (!(x > 250 && x < 570 && z > 680 && z < 1320) && !(x > 675 && x < 790 && z > 1985 && z < 2080)) return false
-  return hypot(x - 324, z - 1021.3) < 2.6 + margin || onTrack(x, z, margin) || homeRooms.some(([a, b, r]) => hypot(x - a, z - b) < r + .4 + margin) || lakeSheds.some(s => s.contains(x, z, .3 + margin)) ||
+const onFloor = bySquares((x, z, margin) =>
+  hypot(x - 324, z - 1021.3) < 2.6 + margin || onTrack(x, z, margin) || homeRooms.some(([a, b, r]) => hypot(x - a, z - b) < r + .4 + margin) || lakeSheds.some(s => s.contains(x, z, .3 + margin)) ||
     glasshouses.some(s => s.contains(x, z, .3 + margin)) || beds.some(([a, b, turn, long, wide]) => {
       const c = Math.cos(turn), s = Math.sin(turn), u = (x - a) * c + (z - b) * s, v = (z - b) * c - (x - a) * s
       return Math.abs(u) < long / 2 + .1 + margin && Math.abs(v) < wide / 2 + .1 + margin
-    })
+    }))
+export function onLakeFloor(x, z, margin = 0) {
+  if (!(x > 250 && x < 570 && z > 680 && z < 1320) && !(x > 675 && x < 790 && z > 1985 && z < 2080)) return false
+  return onFloor(x, z, margin)
 }
 
 // Garden plots and open meadow, where the only trees are the ones listed above.
