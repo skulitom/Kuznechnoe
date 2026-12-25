@@ -2939,6 +2939,10 @@ function navigate() {
     windUp()
     throwIt()
   }
+  // The right button draws or moves the view, and may be let go over a label or a button.
+  window.addEventListener('contextmenu', e => {
+    if ((s.mode === 'map' || s.mode === 'aerial') && !e.target.closest?.('input, a, dialog')) e.preventDefault()
+  })
   for (const layer of [canvas, map]) {
     layer.oncontextmenu = (e) => e.preventDefault()
     layer.onpointerdown = (e) => {

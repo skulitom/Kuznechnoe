@@ -263,8 +263,10 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     for (const line of book.lines.values()) {
       const all = line.points.length / 2
       // Friends' lines come in pieces, and grow evenly all the same.
-      if (line.shown < all) line.shown = reduced ? all : min(all, line.shown + max((all - line.shown) * (1 - exp(-dt / .12)), 8 * dt))
-      if (now - line.grown < 1300 && !book.mine(line.id)) lively = true
+      if (line.shown < all) {
+        line.shown = reduced ? all : min(all, line.shown + max((all - line.shown) * (1 - exp(-dt / .12)), 8 * dt))
+        lively = true
+      } else if (now - line.grown < 1300 && !book.mine(line.id)) lively = true
     }
     if (redrawn || lively || before || painted !== book.version) paint(now)
   }

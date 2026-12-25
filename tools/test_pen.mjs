@@ -358,3 +358,18 @@ test('a friend’s line comes in pieces and grows evenly', t => {
   p.frames(60)
   assert.equal(curves.at(-1).parts, 48)
 })
+
+test('what a friend has drawn while I walked is there in full once I open the map', t => {
+  const p = page(t), f = friend(p), id = f.book.begin(0, 0, Date.now())
+  p.s.mode = 'walk'
+  for (let i = 1; i <= 40; i++) f.book.extend(id, i * 5, 30 * (i % 2), Date.now())
+  f.carry()
+  p.wait(9000)
+  p.s.mode = 'map'
+  p.sketch.step(.016, true)
+  p.frames(90)
+  assert.equal(curves.at(-1).parts, 40)
+  const { length } = curves
+  p.frames(60)
+  assert.equal(curves.length, length, 'then the map rests')
+})
