@@ -26,6 +26,7 @@ import { bankTrees, forkBalconies } from './gagarinaFork.js'
 import { supermarketCars } from './novostroyekPlan.js'
 import { slopeCars } from './novostroyekAscent.js'
 import { yardCars } from './shopPlan.js'
+import { railPoint, yardCars as depotCars } from './stationPlan.js'
 import { approachCars, approachTrees } from './shopApproaches.js'
 import { courtParked, officeTrees, officeObstacles } from './gagarinaCourt.js'
 import { streetLine, streetTrunks, bracedPole, farPole } from './gagarinaPlan.js'
@@ -38,15 +39,16 @@ import { visitorCar } from './restHousePlan.js'
 // Fitted from photographs 186284, 186286 and 186302–8. These are
 // approximate positions of garden features, not surveyed tree records.
 // Stationary cars follow the position, size and colour in the street
-// photographs approximately. The third value points towards the bonnet.
+// photographs approximately. The third value points towards the bonnet, and a
+// last one is how far the paving there lies above the graded ground.
 export const parked = [
-  [382.74, 25.91, -0.34, 0x46494e, 'wagon'],
+  [382.74, 25.91, -0.34, 0x46494e, 'wagon', 0],
   // Gravel parking on either side of Zelyonaya.
   [502.7, 523.1, -0.21, 0x9b9fa2, 'wagon'],
   [521.2, 533.3, -0.32, 0x293f55, 'car'],
   [777.85, 837.53, -2.112, 0x284364, '4x4'],
   [782.66, 845.07, 1.09959, 0x4f5258, 'suv'],
-  [899.61, 1035.38, 4.17, 0x344455, 'car'],
+  [899.61, 1035.38, 4.17, 0x344455, 'car', 0.03],
   [990.03, -7.19, 1.623, 0x40475a, 'suv'],
   [993.46, -5.71, 1.85, 0xc1bdb1, 'car'],
   [987.59, -8.16, 1.78, 0x5d6272, 'car'],
@@ -54,12 +56,12 @@ export const parked = [
   ...courtParked,
   [1177.43, -163.29, -2.72, 0x383f48, 'car'],
   // Turnout facing the grocery on Privokzalnaya.
-  [817.21, 1004.77, -2.2, 0xe4e2db, 'van'],
-  [821.98, 1007.28, 2.39, 0x383e47, 'car'],
-  [824.75, 1011.21, 2.56, 0x434751, 'wagon'],
-  [1008.26, -116.16, 0.436, 0xd0cfc8, 'van'],
-  [1006.04, -112.26, 0.349, 0x363844, 'suv'],
-  [1002.56, -109.44, 0.384, 0x455068, 'car'],
+  [817.21, 1004.77, -2.2, 0xe4e2db, 'van', 0.107],
+  [821.98, 1007.28, 2.39, 0x383e47, 'car', 0.107],
+  [824.75, 1011.21, 2.56, 0x434751, 'wagon', 0.107],
+  [1008.26, -116.16, 0.436, 0xd0cfc8, 'van', 0.04],
+  [1006.04, -112.26, 0.349, 0x363844, 'suv', 0.04],
+  [1002.56, -109.44, 0.384, 0x455068, 'car', 0.04],
   ...yardCars,
   ...supermarketCars,
   ...approachCars,
@@ -86,6 +88,7 @@ export const parked = [
   [983.21, 1101.81, 0.48, 0x625e56, 'wagon'],
   ...gardenCars,
   ...homeCars,
+  ...depotCars.map(([u, w, ...rest]) => [...railPoint(u, w), ...rest]),
 ]
 export const eastTrees = [
   ...terraceTrees,

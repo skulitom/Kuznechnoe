@@ -154,8 +154,8 @@ export const sign = at(311.4, -5.4)
 // By the lane to No. 10, on the hill lane, and at the corner of No. 7.
 const downhill = lanes.dirt.spot(14)[2]
 export const homeCars = [
-  [...by('dirt', 20.4, 2.6), downhill, 0x35393d, 'hatch'], [...by('dirt', 10.6, 2.5), downhill, 0x6b2f33, 'car'],
-  [...at(304.6, 6), -.36, 0x8f8878, 'car'], [...at(299.4, -4), up, 0x2c4a8a, 'hatch'],
+  [...by('dirt', 20.4, 2.5), downhill, 0x35393d, 'hatch', 0.033], [...by('dirt', 10.6, 2.5), downhill, 0x6b2f33, 'car', 0.033],
+  [...at(304.6, 6), -.36, 0x8f8878, 'car'], [...at(299.4, -4), up, 0x2c4a8a, 'hatch', 0.04],
 ]
 
 // ----- Trees: [x, z, height, kind] -----
