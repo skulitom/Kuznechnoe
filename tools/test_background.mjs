@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import { breathe } from '../src/frameBudget.js'
-import { groundCrew } from '../src/groundCrew.js'
+import { groundCrew, groundWorker } from '../src/groundCrew.js'
 import { outcropSurface } from '../src/outcropShape.js'
 import { bankShapes, cliffTop, cragFaces, highShapes, highSites, openHeath, rockBuffers, schoolSide, shoreShapes, wholeHeath } from '../src/rockWork.js'
 import { hillPaths, hillRock } from '../src/lookout.js'
@@ -279,6 +279,23 @@ test('the page shapes the ground itself when no worker answers', async t => {
   assert.ok(broken.worker.gone && silent.worker.gone)
   assert.deepEqual(await groundCrew(data, [], small, () => plain, () => { throw new Error('not allowed') }).now(), own)
   assert.deepEqual(await groundCrew(data, [], small, () => plain, null).now(), own)
+})
+
+test('the page does not wait for a worker whose script could not be fetched', async () => {
+  globalThis.Worker ??= class {}
+  const lost = { postMessage() { this.asked = true }, terminate() { this.gone = true } }, hired = groundWorker(() => lost)
+  // The browser tells this once, while the page is still waiting for the heights of the land.
+  lost.onerror?.(new Error('not found'))
+  const crew = groundCrew(town, [], heights, () => plan, () => hired), soon = new Promise(resolve => setTimeout(resolve, 30, 'still waiting'))
+  for (const part of [crew.heath, crew.trees, crew.cliffs]) assert.equal(await Promise.race([part(() => 'own', 900), soon]), 'own')
+  assert.ok(lost.gone && !lost.asked)
+  // One that is well gets its work, and anything that goes wrong later still sends it home.
+  const well = { postMessage() { this.asked = true }, terminate() { this.gone = true } }, other = groundCrew(town, [], heights, () => plan, () => groundWorker(() => well))
+  assert.ok(well.asked && !well.gone)
+  well.onerror(new Error('blocked'))
+  assert.ok(well.gone)
+  assert.equal(await other.heath(() => 'own', 900), 'own')
+  assert.equal(groundWorker(() => { throw new Error('not allowed') }), null)
 })
 
 test('only the page holds a part that it has taken, so a phone can let go of the numbers', async () => {

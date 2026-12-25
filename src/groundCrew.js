@@ -4,7 +4,10 @@ const newWorker = () => new Worker(new URL('./groundWorker.js', import.meta.url)
 // Hire one before there is any work, so that its script is there in time.
 export function groundWorker(hire = newWorker) {
   try {
-    return hire()
+    const worker = hire()
+    // If its script cannot be fetched, it says so only once, long before anybody asks it for a part.
+    worker.onerror = () => { worker.failed = true }
+    return worker
   } catch {
     return null
   }
@@ -28,7 +31,8 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops,
     worker = hire()
     worker.onmessage = ({ data: [name, part] }) => arrived[name]?.(part)
     worker.onerror = worker.onmessageerror = stop
-    worker.postMessage([{ lakes, streams, waterways, infill, crags, outcrops, doorways, roads, streets }, heights])
+    if (worker.failed) stop()
+    else worker.postMessage([{ lakes, streams, waterways, infill, crags, outcrops, doorways, roads, streets }, heights])
   } catch { stop() }
   async function get(name, here, limit = 1500) {
     let late
