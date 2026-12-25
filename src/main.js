@@ -1063,6 +1063,8 @@ function startBar() {
   }
 }
 let wantLock = false, lockWorks = false, lockAsked = 0, resumed = false
+// For how long somebody has walked on since the cursor was freed.
+let strolled = 0
 // With a free cursor, a click only takes the mouse back.
 function paused() {
   return (lockWorks || resumed) && document.pointerLockElement !== canvas
@@ -1084,8 +1086,9 @@ function playWith(pad) {
   dirty = true
 }
 // Whoever has freed the cursor in a walk, or refreshed the page, is told how to get back into the view.
+// Those who just walk on do without the mouse, and nothing stands in their view any longer.
 function syncGoOn() {
-  const node = el('goOn'), show = s.mode === 'walk' && paused() && !modal.open && !padded && performance.now() - lockAsked > 600
+  const node = el('goOn'), show = s.mode === 'walk' && paused() && strolled < .7 && !modal.open && !padded && performance.now() - lockAsked > 600
   const words = tr('Щёлкните, чтобы продолжить', 'Click to go on')
   if (show && node.textContent !== words) node.textContent = words
   if (show === node.hidden) node.hidden = !show
@@ -2853,6 +2856,7 @@ function navigate() {
   document.addEventListener('pointerlockchange', () => {
     syncWalkKeyboard()
     const locked = document.pointerLockElement === canvas
+    strolled = 0
     syncBare()
     if (locked) {
       fingers.clear()
@@ -3474,6 +3478,7 @@ function navigate() {
       dirty = true
     }
     if (s.mode === 'walk') {
+      if ((x || z) && paused()) strolled += dt
       if (slideDoor(s, dt, reduced)) dirty = true
       if (swingSunDoors(s, dt, reduced)) dirty = true
       if (swingTicketDoor(s, dt, reduced)) dirty = true

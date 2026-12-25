@@ -337,6 +337,23 @@ test('what is kept for the next visit and for a refresh comes back as it was', (
   }
 })
 
+test('what was rubbed out in the moment before a refresh stays away', () => {
+  const walk = new Walk(dice(19)), host = walk.add(), guest = walk.add(), third = walk.add()
+  const theirs = draw(guest.book, [[0, 0], [5, 5]]), mine = draw(host.book, [[9, 9], [20, 9]])
+  walk.settle(50)
+  walk.leave(guest)
+  walk.settle(20)
+  // The friend who is still there has not heard of it.
+  for (const line of [theirs, mine]) assert.ok(host.book.rub(line))
+  const { mineToKeep, othersToKeep } = JSON.parse(JSON.stringify({ mineToKeep: host.book.mineToKeep, othersToKeep: host.book.othersToKeep }))
+  host.book = sketchBook(mineToKeep)
+  host.book.bringBack(othersToKeep)
+  walk.lead(host)
+  walk.settle(50)
+  walk.same()
+  assert.equal(third.book.lines.size, 0)
+})
+
 test('nobody can draw or rub out in the name of somebody else, or flood the map', () => {
   const host = sketchBook(), friend = {}, rogue = {}
   host.own = 0

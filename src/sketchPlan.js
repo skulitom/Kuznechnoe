@@ -445,11 +445,13 @@ export function sketchBook(kept) {
     // My own lines for the next visit, unless my other window sees to them. Friends may still have some
     // that I have rubbed out since we met.
     get mineToKeep() {
-      const mine = ([id]) => markOf(id) === own
-      return borrowed ? null : { mark: own, lines: written(id => mine([id])), rubbed: [...gone].filter(mine).slice(-300).map(([id, turn]) => id + signs[turn]) }
+      return borrowed ? null : { mark: own, lines: written(book.mine), rubbed: rubbedOut(book.mine) }
     },
     // The others' for a refresh.
-    get othersToKeep() { return { numbers: [...numbers].filter(([who]) => who !== own).map(([who, n]) => who + n), lines: written(id => markOf(id) !== own) } },
+    get othersToKeep() {
+      const others = id => !book.mine(id)
+      return { numbers: [...numbers].filter(([who]) => who !== own).map(([who, n]) => who + n), lines: written(others), rubbed: rubbedOut(others) }
+    },
     // Whatever comes out of the browser's storage may have been written by another version.
     bringBack(from) {
       for (const name of Array.isArray(from?.numbers) ? from.numbers.slice(0, 200) : []) {
@@ -465,11 +467,12 @@ export function sketchBook(kept) {
       }
       for (const item of Array.isArray(from?.rubbed) ? from.rubbed.slice(0, 300) : []) {
         const [, id, turn] = /^([\w-]{7})([\w-])$/.exec(item) ?? []
-        if (id && markOf(id) === own && !lines.has(id) && worth.get(turn) % 2) gone.set(id, worth.get(turn))
+        if (id && !lines.has(id) && worth.get(turn) % 2) gone.set(id, worth.get(turn))
       }
     },
   }
   const written = which => [...lines.values()].filter(({ id }) => which(id)).map(({ id, points, turn }) => [id, writeRun(points), ...turn ? [turn] : []])
+  const rubbedOut = which => [...gone].filter(([id]) => which(id)).slice(-300).map(([id, turn]) => id + signs[turn])
   book.bringBack({ lines: kept?.lines, rubbed: kept?.rubbed })
   return book
 }
