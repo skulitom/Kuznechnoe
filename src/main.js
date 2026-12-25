@@ -1935,17 +1935,19 @@ function useRope(what) {
   }
   friends.moved()
 }
-function writeNotebook(fresh) {
-  const id = modal.dataset.top, top = topOf(id), held = modal.querySelector('.held')
+function writeNotebook(by) {
+  const id = modal.dataset.top, top = topOf(id), held = modal.querySelector('.held'), page = held.querySelector('ol')
+  // Whoever is reading further up stays there while a friend writes.
+  const place = by === 'friend' && page.scrollTop + page.clientHeight < page.scrollHeight - 8 ? page.scrollTop : null, reading = !!page && document.activeElement === page
   held.innerHTML = notebookPage({ top, level: player.surface(top.x, top.z), entries: summits.entries(id), mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
   const lines = held.querySelector('ol')
-  if (summits.entries(id).length) lines.scrollTop = lines.scrollHeight
-  if (fresh) lines.lastElementChild.classList.add('fresh')
+  if (summits.entries(id).length) lines.scrollTop = place ?? lines.scrollHeight
+  if (by) lines.lastElementChild.classList.add('fresh')
   const sign = held.querySelector('[data-sign]'), shut = held.querySelector('[data-shut]')
   if (sign) sign.onclick = () => {
     if (!summits.sign(id)) return
     ambience.forage('scratch', s)
-    writeNotebook(true)
+    writeNotebook('me')
   }
   else shut.onclick = e => {
     // A double click on the button that was here a moment ago would shut the book on the new line.
@@ -1953,7 +1955,7 @@ function writeNotebook(fresh) {
     ambience.forage('clunk', s)
     modal.close()
   }
-  ;(sign ?? shut).focus({ preventScroll: true })
+  ;(reading ? lines : sign ?? shut).focus({ preventScroll: true })
 }
 function takeFind({ id, day }) {
   if (id !== 'backpack' && !fits(s, bag, id)) return refuse()
@@ -3515,7 +3517,7 @@ async function start() {
     send: text => friends.tellSummit(text), ask: text => friends.askSummit(text),
     signed({ top, name }) {
       tell((name || tr('Кто-то', 'Somebody')) + tr(' · запись в тетради: ', ' signed the notebook: ') + tr(...topOf(top).name), 3600)
-      if (readingNotebook() && modal.dataset.top === top) writeNotebook()
+      if (readingNotebook() && modal.dataset.top === top) writeNotebook('friend')
     } })
   s.pack = bag.pack
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: rareSpots(today()) })
