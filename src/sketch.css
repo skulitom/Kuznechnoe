@@ -105,4 +105,15 @@
     font-size: 11px;
     letter-spacing: -.2px;
   }
+  .sketchBar div:has(+ #rubMine:not([hidden])) {
+    display: none;
+  }
+  .sketchBar .pill {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 8px;
+    line-height: 1.15;
+    white-space: normal;
+  }
 }
