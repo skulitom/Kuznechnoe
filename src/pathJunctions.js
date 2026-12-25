@@ -284,7 +284,9 @@ export function junctionSurface(joins, { scene, H, Batch, assets, season }) {
     }
     order.forEach((arm, j) => {
       const { dx, dz, length, width, surface, past, side = 0, inside = own.length > 1 } = arm
-      const track = surface === 'asphalt' ? (past || own.length > 1 ? -1 : -2.3) : surface === 'foot' || width < 2.5 ? 0 : surface === 'gravel' ? .79 : .19 * width
+      // The shoulder that runs along under a road has no ruts and no mouth.
+      const under = surface !== 'asphalt' && hard.some(road => road.dx * dx + road.dz * dz > .97 && road.width < width)
+      const track = under ? 9 : surface === 'asphalt' ? (past || own.length > 1 ? -1 : -2.3) : surface === 'foot' || width < 2.5 ? 0 : surface === 'gravel' ? .79 : .19 * width
       const at = start + 8 + j * 8
       // Crushed granite on the quarry roads.
       const { r: red, b: blue } = new T.Color(arm.tone), granite = surface === 'gravel' && blue > red * 1.1
@@ -379,9 +381,11 @@ const crossing = `
       float turn = dot(cut.xy, aside);
       if (abs(turn) > .35) cut.w = min(cut.w, max(dot(p, aside) * sign(turn) - arm.w + .3, dot(p, cut.xy) - 4.5));
     }
+    // The strips have corners on the outside of a bend, so the round between them is made a little wider.
+    signedWidth += arm.w * clamp(-.2 * projection, 0., .06);
     float off = dot(arm.xy, across.xy);
     if (abs(off) > .25) ahead = max(ahead, (dot(p, across.xy) - across.z) * sign(off));
-    if (kerb > -99.) {
+    if (kerb > -99. && soil.w < 9.) {
       // Turning wheels widen the last metres of a lane, and trodden grass
       // does the same to a path. Neither carries on across the road.
       bool lane = arm.w > 1.2;
