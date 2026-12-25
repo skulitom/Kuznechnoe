@@ -206,7 +206,8 @@ export function wildSpots(clear = () => true) {
 }
 
 // Tall grass would hide the low ones, and the snakes. Rows start with x, y, z and a height.
-const clearKey = (x, z) => floor(x / 4) * 8192 + floor(z / 4)
+// Every square of 4 m on the map has a number of its own, and a bit that is set if a patch lies near.
+const across = 1408, clearKey = (x, z) => (floor(x / 4) + across / 2) * across + floor(z / 4) + across / 2
 let clearCells, clearOnes
 function clearings() {
   const cells = new Map()
@@ -219,18 +220,17 @@ function clearings() {
       }
   return cells
 }
+const hides = (key, x, z, high) => clearCells.get(key).some(([a, b, r, low]) => high > low && (x - a) ** 2 + (z - b) ** 2 < r * r)
 export function clearPatches(rows, stride = 4) {
-  const cells = clearCells ??= clearings()
-  // A bit map answers for nearly every tuft that no patch is near.
   if (!clearOnes) {
-    clearOnes = new Uint8Array(65536)
-    for (const key of cells.keys()) clearOnes[key & 65535] = 1
+    clearCells = clearings()
+    clearOnes = new Uint32Array(across * across / 32)
+    for (const key of clearCells.keys()) clearOnes[key >> 5] |= 1 << key
   }
   let kept = 0
   for (let i = 0; i < rows.length; i += stride) {
-    const x = rows[i], z = rows[i + 2]
-    const key = clearKey(x, z), found = clearOnes[key & 65535] && cells.get(key)
-    if (found && found.some(([a, b, r, low]) => rows[i + 3] > low && (x - a) ** 2 + (z - b) ** 2 < r * r)) continue
+    const key = clearKey(rows[i], rows[i + 2])
+    if (clearOnes[key >> 5] >> key & 1 && hides(key, rows[i], rows[i + 2], rows[i + 3])) continue
     if (i !== kept) for (let j = 0; j < stride; j++) rows[kept + j] = rows[i + j]
     kept += stride
   }
