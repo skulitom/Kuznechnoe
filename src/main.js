@@ -3103,7 +3103,7 @@ function navigate() {
   stick.onlostpointercapture = letStickGo
   // Low for as long as the thumb stays, or after a tap until the next one, so that both thumbs are
   // free to creep about.
-  let thumb = false, stay = false, tapped = 0
+  let thumb = false, stay = false, tapped = 0, swam = false
   el('duck').onpointerdown = (e) => {
     e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -3514,8 +3514,10 @@ function navigate() {
       teacher.step(dt, x, z, fast, duck)
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
       if (climbing.step(dt)) dirty = true
-      // The walker has felt even the shortest tap by now.
-      if (!thumb && (!stay || s.climb || s.hang || s.seat)) keys.delete('touchCrouch')
+      // The walker has felt even the shortest tap by now. Whoever creeps into deep water does not want
+      // to go straight to the bottom.
+      if (!thumb && (!stay || s.climb || s.hang || s.seat || s.swimming && !swam)) keys.delete('touchCrouch')
+      swam = !!s.swimming
       if (syncJump.shown !== thumbs()) syncJump()
       if (s.swimming) bag.unlock('swim')
       outing.step(dt)
