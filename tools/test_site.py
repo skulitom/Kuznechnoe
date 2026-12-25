@@ -535,7 +535,9 @@ def shopping(mobile=False):
         else:
             p.keyboard.press('e')
         step(900)
-    assert state()['shop']['action']=='open' and p.locator('#shopDoor').is_visible()
+    # The button may come a tenth of a second late.
+    p.locator('#shopDoor').wait_for()
+    assert state()['shop']['action']=='open'
     walk_key('w',4)
     assert -3.3<here()[1]<-3.14
     door()
