@@ -10,7 +10,7 @@ const file = 'kuznechnoe.sketch.v1'
 const { exp, floor, hypot, max, min, round } = Math
 const dark = '#152d30'
 
-export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends, walker, tell, hint, refresh, browser = window }) {
+export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends, walker, tell, hint, drew, refresh, browser = window }) {
   const el = id => document.getElementById(id), app = el('app'), root = el('sketch'), c = root.getContext('2d')
   const book = sketchBook(stored()), paths = new WeakMap(), history = []
   let tool = null, unsaved = false
@@ -86,6 +86,7 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     if (done.kind === 'pen') {
       done.trace.rest()
       history.push({ drew: done.id })
+      drew?.()
     } else if (done.rubbed.length) history.push({ rubbed: done.rubbed })
     unsaved = true
     save()

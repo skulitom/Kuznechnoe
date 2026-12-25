@@ -3570,7 +3570,7 @@ async function start() {
       dirty = true
       friends?.moved()
     } })
-  teacher = lessons({ s, player, lines, hand: lastHand, looking: () => lastHand() !== 'keys' || document.pointerLockElement === canvas })
+  teacher = lessons({ s, player, lines, hand: lastHand, looking: () => lastHand() !== 'keys' || document.pointerLockElement === canvas, company: () => !!friends?.others.length })
   quarry = quarryEvents({
     state: s,
     buildings: data.buildings,
@@ -3746,7 +3746,7 @@ async function start() {
   })
   points = pointPlay({ s, player, reduced, sight: world?.sight,
     busy: () => player.climbing || !!world.cats.petting, send: at => friends.point(at) })
-  sketch = sketchMap({ s, chart, icon, bar, reduced, mouse: finePointer, padded: () => padded, friends: () => friends, walker: walkSpot, tell, hint,
+  sketch = sketchMap({ s, chart, icon, bar, reduced, mouse: finePointer, padded: () => padded, friends: () => friends, walker: walkSpot, tell, hint, drew: () => teacher?.did('draw'),
     refresh() {
       dock()
       dirty = true
