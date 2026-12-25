@@ -116,9 +116,10 @@ export class LastingLink extends Emitter {
     return { s, m }
   }
   get more() { return this.#waiting.length > 0 || this.#again < this.#sent.length }
-  hear({ a, s, m, again }) {
+  // `here` unless it came by another road, which says nothing about this one.
+  hear({ a, s, m, again }, here = true) {
     if (this.closed) return
-    this.heard = Date.now()
+    if (here) this.heard = Date.now()
     if (whole(a)) while (this.#sent.length && this.#sent[0].s <= a) {
       this.#sent.shift()
       this.#again = Math.max(0, this.#again - 1)

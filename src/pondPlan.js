@@ -227,6 +227,8 @@ export const growth = [
   [sedge, .75, 9, [[2001, 792], [1994, 872]]],
   // The long green lake: small colonies along the north-eastern shore.
   [lily, .92, 8, [[1344, 761], [1362, 774]]], [lily, .92, 6, [[1414, 811], [1425, 823]]],
+  // The tip of the lake in the mire. Two dragonflies were photographed on lily leaves here on 15 July 2022.
+  [lily, .8, 6, [[1509, -701], [1521, -697]]],
   [lily, .92, 9, [[1672, 1014], [1728, 1049], [1766, 1081]]], [lily, .92, 8, [[1787, 1108], [1801, 1146]]],
 ]
 // The pond in the northern woods is deep, blue and bare. The long lake is green with algae.

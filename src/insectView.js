@@ -22,7 +22,7 @@ const leafy = {
   hind: [[.02, .12], [.36, .14], [.68, .1], [.8, -.1], [.88, -.32], [.68, -.52], [.44, -.66], [.22, -.58], [.07, -.3]],
 }
 const shapes = { brimstone: leafy, tortoiseshell: angular, peacock: angular, admiral: angular, mourningCloak: angular }
-const outline = points => new T.CatmullRomCurve3(points.map(([x, y]) => new T.Vector3(x, y, 0)), true, 'catmullrom', .5).getPoints(points.length * 4).slice(0, -1)
+export const outline = points => new T.CatmullRomCurve3(points.map(([x, y]) => new T.Vector3(x, y, 0)), true, 'catmullrom', .5).getPoints(points.length * 4).slice(0, -1)
 
 // Four pictures across: two rows of the upper sides, each above its undersides.
 const side = 256, unit = 150, across = 4, down = 4

@@ -83,8 +83,8 @@ export function roadCorners(nodes, paved = () => false, beside = () => []) {
   return found
 }
 
-// Clear low plants from the ground that the wider corners now cover.
-export function trimCorners(corners, plants) {
+// Tells whether a place lies on one of the wider corners, or no farther than `margin` from it.
+export function onCorners(corners) {
   const cell = 16, grid = new Map()
   for (const corner of corners) {
     const { x, z, core } = corner
@@ -95,13 +95,18 @@ export function trimCorners(corners, plants) {
         grid.get(key).push(corner)
       }
   }
-  const covered = (x, z, margin) => grid.get(Math.floor(x / cell) * 65536 + Math.floor(z / cell))?.some(corner => {
+  return (x, z, margin) => grid.get(Math.floor(x / cell) * 65536 + Math.floor(z / cell))?.some(corner => {
     const u = x - corner.x, v = z - corner.z
     return corner.arcs.some(arc => {
       const a = u - arc.x, b = v - arc.z, d = Math.hypot(a, b)
       return d > arc.r - margin && d < arc.r / arc.open + 1 && a * arc.bx + b * arc.bz > d * arc.open
     })
   })
+}
+
+// Clear low plants from the ground that the wider corners now cover.
+export function trimCorners(corners, plants) {
+  const covered = onCorners(corners)
   for (const [rows, stride] of [[plants.shrubs, 8], [plants.grass, 4]]) {
     let kept = 0
     for (let i = 0; i < rows.length; i += stride) {
