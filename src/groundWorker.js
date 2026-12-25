@@ -5,6 +5,7 @@ import { channels } from './streams.js'
 import { buffersOf, groundTiles } from './groundTiles.js'
 import { bankShapes, cliffTop, highShapes, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
 import { outcropStones } from './outcropStones.js'
+import { lateShapes } from './lateShapes.js'
 import { oldGroves } from './oldTrees.js'
 import { buffersIn, waterline, waterside } from './waterside.js'
 
@@ -26,6 +27,8 @@ onmessage = ({ data: [data, heights] }) => {
   postMessage(['growth', growth], buffersIn(growth))
   const stones = outcropStones(data.outcrops, H, roads, waterline(data.lakes, streams))
   postMessage(['stones', stones], [stones.buffer])
+  const late = lateShapes(H, streams.shoreHeight)
+  postMessage(['late', late], buffersIn(late))
   const tiles = groundTiles(heights, streams, data.infill)
   postMessage(['tiles', tiles], buffersOf(tiles))
 }

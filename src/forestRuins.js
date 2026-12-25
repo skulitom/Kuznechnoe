@@ -1,7 +1,9 @@
 import * as T from 'three'
-import { distantDetail, gridIndex, preparedDetail } from './cellMeshes.js'
+import { distantDetail, preparedDetail } from './cellMeshes.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { trackMargin, courses, excavation, pit, pitEdge, ruinsPoint, wallDistance, wallTop } from './forestPlan.js'
+import { pit, ruinsPoint, wallDistance, wallTop } from './forestPlan.js'
+import { gravelHeight, scatter, wallBlocks } from './ridgeShapes.js'
+import { unshaped } from './unshaped.js'
 
 // All surfaces use tiled CC0 materials. Vertex channels store distance
 // from a wall, plant cover and the uncovered gravel/sandy soil mixture.
@@ -84,111 +86,18 @@ function material(assets, season, slab) {
   return m
 }
 
-function scatter(u, v, d) {
-  // Preserve the relative positions of the moss patches across the expanded bays.
-  u /= 1.3
-  v /= 1.3
-  const local = (x, z, w, r) => Math.exp(-(((u - x) / w) ** 2 + ((v - z) / r) ** 2))
-  const g =
-    0.076 +
-    0.57 * Math.max(0, 1 - d / 1.39) +
-    0.085 * Math.cos(u * 1.27 + v * 0.91) +
-    0.092 * Math.sin(v * 2.13 - u * 0.65)
-  return Math.min(
-    1,
-    g +
-      0.81 * local(2.23, -6, 1.28, 4.2) +
-      0.52 * local(-2.8, -6.16, 1.16, 0.9) +
-      0.83 * local(1.55, 8.75, 4, 2.6) +
-      0.66 * local(6.85, 4.21, 2.7, 1.9) +
-      0.79 * local(-7, -1.26, 2.4, 2.98) +
-      0.35 * (Math.abs(u) > 7.7 ? 1 : 0),
-  )
-}
-
 export function forestRuins(scene, H, season, assets, plants, rand) {
-  const floor = (u, v) => excavation(u, v, H(...ruinsPoint(u, v)))
-  const add = (geo, mat, shadow = true) => {
-    const mesh = new T.Mesh(geo, mat)
+  const floor = gravelHeight(H)
+  const add = (name, mat, shadow, ready) => {
+    const mesh = unshaped(name, ['position', 'normal', 'uv', 'color'], mat, sparse => ready(mesh, sparse))
     mesh.castShadow = shadow
     mesh.receiveShadow = true
-    if (geo === ground) preparedDetail(mesh, 0.5, gridIndex(geo, 2))
-    else if ((geo.index ?? geo.attributes.position).count > 24000) distantDetail(mesh, 0.35)
     scene.add(mesh)
   }
-  const ground = new T.PlaneGeometry(56, 44, 224, 176).rotateX(-Math.PI / 2)
-  const { position, uv } = ground.attributes,
-    channels = []
-  for (let i = 0; i < position.count; i++) {
-    const u = position.getX(i),
-      v = position.getZ(i),
-      [x, z] = ruinsPoint(u, v)
-    position.setXYZ(i, x, floor(u, v), z)
-    uv.setXY(i, u, v)
-    const d = wallDistance(u, v)
-    const bank = T.MathUtils.smoothstep(pitEdge(u, v), -0.66, 0.95)
-    const wear = bank ? 1 - T.MathUtils.smoothstep(trackMargin(x, z), -0.28, 0.58) : 0
-    const cover =
-      scatter(u, v, d) * (1 - bank) +
-      bank * (0.26 + 0.13 * Math.sin(u * 1.43 + v) + 0.47 * Number(Math.abs(u) > 13 || Math.abs(v) > 19))
-    channels.push(Math.min(1, Math.max(0, d)), cover * (1 - wear), bank * (1 - 0.57 * wear))
-  }
-  ground.setAttribute('color', new T.Float32BufferAttribute(channels, 3))
-  ground.computeVertexNormals()
-  add(ground, material(assets, season, false), false)
-
-  const parts = []
-  for (const [i, [u, v, a, b, w]] of courses.entries()) {
-    const length = a - u + b - v,
-      sections = Math.max(1, Math.min(Math.floor(length / 1.5), Math.ceil(length / (2.54 + rand() * 0.62))))
-    const angle = Math.atan2(b - v, a - u) - (61 * Math.PI) / 180
-    const start = ruinsPoint(u, v)
-    const at = (d) => [start[0] + Math.cos(angle) * d, start[1] + Math.sin(angle) * d]
-    // Two courses with offset joints, buried below the lowest gravel.
-    // Keep the cap and upper block together, including their chipped ends.
-    let left = 0, lowerLeft = 0
-    for (let j = 0; j < sections; j++) {
-      const right = j + 1 === sections ? length : ((j + 1) * length) / sections + rand() * 0.18 - 0.09
-      const lowerRight = j + 1 === sections ? length : right + Math.min(0.74, length / sections - 1.32)
-      const y = wallTop - 0.014 * rand() - 0.004 * (i % 2)
-      for (const [cap, offset, height, from, to] of [
-        [true, 0, 0.15, left, right],
-        [false, 0.13, 0.74, left, right],
-        [false, 0.86, 1.08, lowerLeft, lowerRight],
-      ]) {
-        const [x, z] = at((from + to) / 2)
-        const L = to - from - (cap ? 0.014 : 0.005)
-        const chunk = new T.BoxGeometry(L, height, cap ? w : w - 0.035, Math.ceil(L * 5), cap ? 1 : 3, 4)
-        const { position, uv, normal } = chunk.attributes,
-          colours = []
-        const variant = 0.35 + 0.65 * rand(),
-          phase = rand() * 7
-        for (let k = 0; k < position.count; k++) {
-          let p = position.getX(k),
-            h = position.getY(k),
-            r = position.getZ(k)
-          const end = Math.abs(p) > L * 0.5 - 0.001
-          const chip = Math.sin(271 * p + 316 * h + 193 * r) * 0.5 + 0.5
-          if (end) p -= Math.sign(p) * chip ** 4 * (cap ? 0.041 : 0.018)
-          if (cap) {
-            r -= Math.sign(r) * 0.048 * chip ** 3
-            h -= chip ** 3 * (end ? 0.058 : 0.026)
-          } else if (h > 0) h += 0.014 * chip
-          const top = normal.getY(k) > 0.5
-          const depth = offset + height / 2 - h
-          position.setXYZ(k, p, -depth, r)
-          uv.setXY(k, phase + (Math.abs(normal.getX(k)) > 0.9 ? r : p), top ? r + phase : depth)
-          colours.push(Number(top), depth, variant)
-        }
-        chunk.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
-        chunk.rotateY(-angle).translate(x, y, z)
-        parts.push(chunk)
-      }
-      left = right
-      lowerLeft = lowerRight
-    }
-  }
-  add(mergeGeometries(parts), material(assets, season, true))
+  add('gravel', material(assets, season, false), false, (mesh, sparse) => preparedDetail(mesh, 0.5, sparse))
+  add('walls', material(assets, season, true), true, mesh => distantDetail(mesh, 0.35))
+  // The dice go on from behind the blocks of the walls.
+  wallBlocks(rand)
   debris(scene, season, rand, floor)
   for (let i = 0; i < 4700; i++) {
     const u = pit.left + rand() * (pit.right - pit.left),

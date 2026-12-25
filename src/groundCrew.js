@@ -16,7 +16,7 @@ export function groundWorker(hire = newWorker) {
 // the streams, which the page may still be working out.
 export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops }, roads, heights, plan, hire = newWorker) {
   const arrived = {}, parts = {}
-  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'tiles']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
+  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'stones', 'late', 'tiles']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
   const stop = () => { for (const name in arrived) arrived[name](null) }
   let worker
   if (!hire || typeof Worker === 'undefined') stop()
@@ -41,6 +41,7 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops 
     trees: (here, limit) => get('trees', here, limit),
     growth: (here, limit) => get('growth', here, limit),
     stones: (here, limit) => get('stones', here, limit),
+    late: (here, limit) => get('late', here, limit),
     // The last part, so the worker can go.
     async now(limit = 10000) {
       const tiles = await get('tiles', () => groundTiles(heights, plan(), infill), limit)

@@ -143,6 +143,8 @@ import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
 import { hillPaths, hillRock } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
+import { lateShapes } from './lateShapes.js'
+import { settle } from './unshaped.js'
 import { cragPlan } from './cragPlan.js'
 import { cragMeshes } from './crags.js'
 import { cragField } from './cragField.js'
@@ -507,6 +509,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   if (alone) await landscape.ready()
   else await assets.geology.userData.file
   await progress.stage('forest')
+  settle(await ground.late(() => lateShapes(H, streams.shoreHeight)))
   lay(await ground.now())
   const surface = document.createElement('canvas')
   surface.width = surface.height = 1401
