@@ -124,13 +124,14 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
     },
     // What carries a foot, at most `rise` higher than it is now: a road, paving, a doorstep. A change
     // of level needs a place for most of the foot, so feet go over kerb stones and narrow gaps.
-    // Whoever has landed on a kerb stone stays on it.
+    // Whoever has landed on a kerb stone stays on it. Undefined before the town is measured there.
     under(x, z, feet, rise) {
       const knees = max(0, floor(2 * feet + 1)), top = (x, z, below) => {
         let high = none
         each(x, z, (y, up) => { if (up && y > high && y <= below) high = y }, knees)
         return high
       }
+      if (!tile(floor(x / wide), floor(z / wide), knees)) return
       const y = top(x, z, feet + rise)
       if (abs(y - feet) < .05) return y
       const most = sole.map(([a, b]) => top(x + 1.5 * a, z + 1.5 * b, feet + .8)).sort((a, b) => b - a)[4]

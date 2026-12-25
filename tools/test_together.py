@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to lay a plantain leaf on a friend's nettle sting, --pigeons to feed one flock on the square together, or --fireworks to find the rare rockets of the day and light them together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to lay a plantain leaf on a friend's nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, or --fireworks to find the rare rockets of the day and light them together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -628,6 +628,177 @@ def popper_walk():
             p.context.browser.close()
 
 
+def snowman_walk():
+    """A computer and a phone roll three balls on the lawn by the school, lift the heavy one together and dress the snowman. It is there for both after a refresh."""
+    pages = []
+    snowy = '?season=winter&time=daytime&sky=clear#walk='
+    place = lambda x, z, bearing, tilt: f'{61.123 - z / 111430:.7f},{29.86 + x / 53890:.7f},{bearing:.2f},{tilt},65'
+    def go(page, x, z, bearing, tilt):
+        page.evaluate("at=>{location.hash='walk='+at}", place(x, z, bearing, tilt))
+        until(page, f"Math.hypot(s.x-({x}),s.z-({z}))<.3")
+        page.wait_for_timeout(350)
+    def door(page, words):
+        page.wait_for_function("words=>{const d=document.querySelector('#shopDoor');return !d.hidden&&d.innerText.includes(words)}", arg=words)
+    def press(page):
+        page.locator('#shopDoor').tap() if page is guest else page.keyboard.press('e')
+    def heaps(page):
+        return state(page)['snowmen']['list']
+    def heap(page, id):
+        return next(h for h in heaps(page) if h['id'] == id)
+    def bearing(a, b):
+        return math.degrees(math.atan2(b['x'] - a['x'], a['z'] - b['z'])) % 360
+    def start(page, x, z, towards):
+        go(page, x, z, towards, 42)
+        until(page, "s.snow.action==='scoop'")
+        page.touchscreen.tap(195, 330) if page is guest else page.mouse.click(560, 340)
+        door(page, 'Катить ком')
+        press(page)
+        until(page, "s.snowmen.rolling?.leads")
+        return state(page)['snowmen']['rolling']['id']
+    def push(page, done, seconds=30):
+        page.keyboard.down('w')
+        try:
+            page.wait_for_function("()=>{const s=JSON.parse(render_game_to_text()),m=s.snowmen,t=s.together;return " + done + "}", timeout=seconds * 1000)
+        finally:
+            page.keyboard.up('w')
+    def let_go(page):
+        door(page, 'Отпустить')
+        press(page)
+        until(page, "!s.snowmen.rolling")
+        page.wait_for_timeout(400)
+    def behind(page, ball, target, side=0):
+        """Stand where it can be pushed towards the target, or at the shoulder of whoever does."""
+        a = math.radians(bearing(ball, target)) + side
+        far = ball['balls'][0] + .55
+        x, z = ball['x'] - far * math.sin(a), ball['z'] + far * math.cos(a)
+        go(page, x, z, bearing({'x': x, 'z': z}, ball), 38)
+    def same():
+        for _ in range(40):
+            a, b = [[{k: v for k, v in h.items()} for h in heaps(p)] for p in pages]
+            if a == b:
+                return a
+            host.wait_for_timeout(100)
+        raise AssertionError((a, b))
+    try:
+        host = open_game(base + snowy + place(1022.5, -349, 0, 42), motion='no-preference', bag='{"food":{"carrot":4,"tarelka":1}}')
+        pages.append(host)
+        guest = None
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        guest = open_game(link, True, motion='no-preference', bag='{"food":{"carrot":4}}')
+        pages.append(guest)
+        guest.locator('#joinWalk').tap()
+        for p in pages:
+            until(p, "t.players?.length===1")
+        # A ball stops at a person's feet, and goes on when they step aside.
+        low = start(host, 1022.5, -349, 0)
+        go(guest, 1022.5, -352, 180, 20)
+        push(host, "s.z<-350&&Math.hypot(t.players[0].x-s.x,t.players[0].z-s.z)<1.6")
+        host.keyboard.down('w')
+        host.wait_for_timeout(700)
+        host.keyboard.up('w')
+        assert heap(host, low)['z'] > -351.9, heap(host, low)
+        go(guest, 1025.5, -352, 250, 20)
+        # The big one, which the phone helps to push.
+        push(host, "m.rolling.r>.3")
+        until(guest, f"s.snowmen.list.some(h=>h.id==={low}&&h.by[0]===0)")
+        ball, me = heap(host, low), state(host)
+        go(guest, me['x'] + .7, me['z'], bearing({'x': me['x'] + .7, 'z': me['z']}, ball), 30)
+        door(guest, 'Помочь катить')
+        press(guest)
+        until(host, "s.snowmen.rolling.crew===2")
+        host.keyboard.down('w')
+        host.wait_for_timeout(1500)
+        shot(guest, 'snowman-side-by-side')
+        host.keyboard.up('w')
+        push(host, "m.rolling.r>.36")
+        print('Pushed together', heap(host, low), flush=True)
+        let_go(host)
+        # Whoever helped has it alone now, or has lost hold of it if they were a step behind.
+        guest.wait_for_timeout(600)
+        if state(guest)['snowmen']['rolling']:
+            let_go(guest)
+        until(host, "s.snowmen.list[0].by.every(n=>n<0)")
+        base_ball = same()[0]
+        # The phone rolls the middle one. It is too heavy for one.
+        from_ = {'x': base_ball['x'] + 1.5, 'z': base_ball['z'] + 10.5}
+        middle = start(guest, from_['x'], from_['z'], bearing(from_, base_ball))
+        go(host, base_ball['x'] + 2.4, base_ball['z'] + 2, 200, 14)
+        guest.keyboard.down('w')
+        until(guest, "s.snowmen.rolling?.r>.24")
+        shot(host, 'snowman-phone-rolls')
+        push(guest, "/сверху/.test(document.querySelector('#shopDoor').innerText)")
+        assert .3 < heap(guest, middle)['balls'][0] < .33, heaps(guest)
+        press(guest)
+        guest.wait_for_function("()=>document.body.innerText.includes('Тяжёлый')")
+        me, ball = state(guest), heap(guest, middle)
+        at = {'x': me['x'] + .6 * math.cos(math.radians(me['heading'])), 'z': me['z'] + .6 * math.sin(math.radians(me['heading']))}
+        go(host, at['x'], at['z'], bearing(at, ball), 30)
+        door(host, 'Помочь катить')
+        press(host)
+        until(guest, "s.snowmen.rolling.crew===2")
+        shot(host, 'snowman-lift')
+        press(guest)
+        until(host, "s.snowmen.list.length===1&&s.snowmen.list[0].balls.length===2")
+        same()
+        print('Lifted together', heaps(host), flush=True)
+        # The head is light enough for one.
+        from_ = {'x': base_ball['x'] - 1.3, 'z': base_ball['z'] + 5}
+        top = start(host, from_['x'], from_['z'], bearing(from_, base_ball))
+        push(host, "m.rolling.r>.2")
+        let_go(host)
+        behind(host, heap(host, top), base_ball)
+        door(host, 'Катить ком')
+        press(host)
+        until(host, "s.snowmen.rolling?.leads")
+        push(host, "!m.rolling||/сверху/.test(document.querySelector('#shopDoor').innerText)")
+        press(host)
+        until(guest, "s.snowmen.list.length===1&&s.snowmen.list[0].balls.length===3")
+        man = same()[0]
+        # A nose from the phone, a hat from the computer.
+        go(guest, man['x'] + .5, man['z'] + 1.25, bearing({'x': man['x'] + .5, 'z': man['z'] + 1.25}, man), 0)
+        guest.locator('#bagButton').tap()
+        guest.locator('#belt [data-item=carrot]').tap()
+        door(guest, 'Приделать нос')
+        press(guest)
+        until(host, "s.snowmen.list[0].nose===1")
+        until(guest, "!s.food.held")
+        go(host, man['x'] - .6, man['z'] + 1.25, bearing({'x': man['x'] - .6, 'z': man['z'] + 1.25}, man), 2)
+        # Food and toys share one key, which goes through them.
+        for _ in range(4):
+            host.keyboard.press('3')
+            host.wait_for_timeout(500)
+            if state(host)['food']['held'] == 'tarelka':
+                break
+        door(host, 'Надеть на голову')
+        press(host)
+        until(guest, "s.snowmen.list[0].hat===2")
+        finished = same()
+        go(host, man['x'] - 1.4, man['z'] + 3.2, bearing({'x': man['x'] - 1.4, 'z': man['z'] + 3.2}, man), 2)
+        shot(host, 'snowman-finished')
+        for page in (guest, host):
+            page.reload(timeout=120000)
+            page.wait_for_selector('#loading', state='detached', timeout=120000)
+            for p in pages:
+                until(p, "t.status==='connected'&&t.players?.length===1&&s.snowmen.list.length===1")
+            assert same() == finished
+        assert not errors, errors
+        print('A snowman together passed', flush=True)
+    except Exception:
+        for i, p in enumerate(pages):
+            shot(p, 'snowman-failure-' + str(i))
+            now = state(p)
+            print(i, now['x'], now['z'], now['heading'], now['snowmen'], p.inner_text('#shopDoor'), now['food'], str(now['together'])[:500], flush=True)
+        print(errors, flush=True)
+        raise
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
 def sledding_walk():
     """Ride down a hill on one sled, and then in a train, on a computer and a phone."""
     pages = []
@@ -849,6 +1020,9 @@ with sync_playwright() as pw:
         sys.exit(0)
     if '--poppers' in sys.argv:
         popper_walk()
+        sys.exit(0)
+    if '--snowman' in sys.argv:
+        snowman_walk()
         sys.exit(0)
     if '--sledding' in sys.argv:
         sledding_walk()

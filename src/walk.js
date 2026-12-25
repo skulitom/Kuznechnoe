@@ -1535,7 +1535,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // Nobody runs or climbs with a friend on their shoulders.
     const laden = friends.some(p => p.onMe)
     const duck = crouch || plunge > 0 || buckled > 0
-    if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && settled() &&
+    // Whoever has just been put down here has yet to stand on what is drawn here.
+    const put = tops && (laid.x !== s.x || laid.z !== s.z)
+    if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && !put && settled() &&
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
         (s.crouch === (duck ? crouchDrop : 0) || (!duck && !canStand(surface(s.x, s.z))))) return changed
     let ground = surface(s.x, s.z)
@@ -1728,10 +1730,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         // Nobody steps off a roof into a gap without a way out, like the one between two rows of garages.
         if (Number.isFinite(roofY) && !Number.isFinite(support) && feet > base + 1.5 && start(x, z, 1, false, true).error) return false
         top = Math.max(base, support)
-        // Feet stand on what is drawn there, and not in it.
+        // Feet stand on what is drawn there, and not in it. For a moment after a jump on the map
+        // nobody knows what that is.
         paved = outside && tops ? tops.under(x, z, feet, allowed) : -Infinity
         if (paved > top + .02) top = paved
-        else paved = -Infinity
+        else if (paved !== undefined) paved = -Infinity
         if (lid < (airborne ? feet : top) + height) return false
         // Whoever holds a friend's rope is tied to the tree as well, and takes no step over the edge
         // or on to rock that nobody can stand on.
@@ -1784,7 +1787,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (hasSun && (s.sunUpper || inSunShop(x, z))) s.sunUpper = sunUpper(x, z, s.sunUpper)
         next = top
         nextRoof = support
-        Object.assign(laid, { x, z, y: paved })
+        if (paved !== undefined) Object.assign(laid, { x, z, y: paved })
         return part
       }
       // Along the wall that was touched last, with the part of the pace that goes that way. Hands and
@@ -1844,7 +1847,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           vx *= part
           vz *= part
         }
-      }
+      } else if (put && !go(s.x, s.z)) Object.assign(laid, { x: s.x, z: s.z, y: -Infinity })
 
       if (hands) {
         incline += (slope - incline) * (1 - Math.exp(-10 * t))

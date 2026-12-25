@@ -39,6 +39,7 @@ import { snowView } from './snowView.js'
 import { sandPrintView } from './sandPrints.js'
 import { angelView } from './angelView.js'
 import { stepAhead } from './stepAhead.js'
+import { snowmanView } from './snowmanView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
 import { fitPonds, pondBlocks } from './pondPlan.js'
@@ -901,6 +902,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showNotes = notesView(scene, reduced), showLost = lostView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
   const showSnow = snowView(scene, camera, trodden, reduced)
   let showTreads
+  const showSnowmen = snowmanView(scene, { reduced })
   const showAngels = angelView(scene, { reduced, ready: model => addVisitor(model) })
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
@@ -990,7 +992,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose, snowmen) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -1095,6 +1097,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     unrolling = showRopes?.(ropes.hung, camera.position, time, strung.filter(rope => rope.climber).map(rope => rope.id))
     if (strung.length) showTaut ??= tautView(scene, rock.faces)
     showTaut?.(strung, p => p.me ? p : figure(p.slot)?.position ?? p, belaying.hands)
+    if (snowmen) showSnowmen(state, snowmen, player.snowGround, mode === 'walk' ? camera.position : null, time, climate.sunRay.value, Math.min(1, sun.intensity / 2.7))
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
@@ -1163,7 +1166,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
     if (state.rub) showWash ??= washView(scene)
     showWash?.(mode === 'walk' && !at ? state.rub : null, camera, slot)
-    showGrasp(mode === 'walk' && (heavy?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
+    showGrasp(mode === 'walk' && (heavy?.hands(state) || snowmen?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
     showBeacons(others, hearth?.around(), mode === 'walk' ? camera.position : null, time, reduced)
     if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)
     roadside(camera)
@@ -1246,7 +1249,10 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     yield
     showTreads ??= sandPrintView(scene, trodden)
     const snow = yield* showSnow.furnish()
-    return [snow, showAngels.furnish(), camera, showPoints.group, showSplash.group, showToys.group, showLines.group, showTreads.group]
+    yield
+    const snowmen = showSnowmen.furnish()
+    yield
+    return [snow, showAngels.furnish(), snowmen, camera, showPoints.group, showSplash.group, showToys.group, showLines.group, showTreads.group]
   })
   function resize() {
     renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))
