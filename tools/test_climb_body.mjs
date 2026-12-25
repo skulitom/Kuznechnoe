@@ -10,7 +10,7 @@ import { seatView } from '../src/seating.js'
 import { eyeHeight, walker } from '../src/walk.js'
 import { crags, floor, numbers, rock, terrain, town, visitor } from './land.mjs'
 
-const { abs, atan2, cos, hypot, max, min, PI, sin } = Math
+const { abs, atan2, hypot, max, min, PI } = Math
 const column = index => crags.columns.find(c => c.index === index)
 // Somebody in front of a piece of cliff, with the face to it.
 const facing = (c, away = 1.6, more) => {
