@@ -14,6 +14,7 @@ import { barPoint, beachBar } from '../src/pullUpBar.js'
 import { clump, driftwood, sawnLog } from '../src/beachBank.js'
 import { nearSlab } from '../src/beachStone.js'
 import { kinds, plantPatches } from '../src/wildPlants.js'
+import { everyPatch } from './everyPatch.mjs'
 import { footpaths } from '../src/footpaths.js'
 import { yardStraw } from '../src/oldTrees.js'
 import { heldAt, leavesAt, leavesOnly, variationGLSL } from '../src/treePlacement.js'
@@ -57,7 +58,7 @@ test('young pines and brush keep out of the photographed views', () => {
   }
   const inside = [gardenPoint(-6, -18), gardenPoint(0, 12), cornerPoint(18, -20), clump]
   for (const [x, z] of inside) around(x, z, 6)
-  const rows = plantPatches({ grass, meadow: [] }, roads, footpaths(), () => false)
+  const rows = everyPatch(plantPatches({ grass, meadow: [] }, roads, footpaths(), () => false))
   const tall = [...rows.values()].flatMap(list => {
     const found = []
     for (let i = 0; i < list.length; i += 8) if (kinds.indexOf('pine') === list[i + 4] || kinds.indexOf('brush') === list[i + 4]) found.push([list[i], list[i + 2]])

@@ -70,10 +70,10 @@ test('the line stands still behind the phone', () => {
 })
 
 // Somebody who does what the lessons are about, with a memory of their own.
-function pupil({ hand = 'keys', known = [], can = false } = {}) {
+function pupil({ hand = 'keys', known = [], can = false, company } = {}) {
   const { page, lines, go } = screen(), seen = new Set(known), learnt = []
   const s = { x: 0, z: 0, yaw: 0, pitch: 0, swimming: false }, player = { climbing: false, canPull: () => can }
-  const teacher = lessons({ s, player, lines, hand: () => hand,
+  const teacher = lessons({ s, player, lines, hand: () => hand, company,
     memory: { learned: id => seen.has(id), learn(id) { seen.add(id); learnt.push(id) } } })
   // `pace` in metres a second. Zero while pushing is a wall.
   const act = (seconds, { push = 0, pace = push ? 3.8 : 0, fast = false, duck = false, turn = 0 } = {}) => go(seconds, dt => {
@@ -143,7 +143,29 @@ test('a newcomer meets one lesson at a time, and none that they have done alread
   q.teacher.did('map')
   q.act(200, { push: 1 })
   assert.equal(q.page.seen.length, 1)
-  assert.deepEqual(q.teacher.left, ['pull', 'dive'])
+  assert.deepEqual(q.teacher.left, ['pull', 'dive', 'draw'])
+})
+
+test('friends hear once that they can draw on the map, and nobody who walks alone', () => {
+  let near = false
+  const known = ['walk', 'look', 'run', 'phone'], p = pupil({ known: [...known, 'map'], company: () => near })
+  p.act(200, { push: 1 })
+  assert.deepEqual(p.page.seen, [])
+  near = true
+  p.act(30, { push: 1 })
+  assert.deepEqual(p.page.seen, [], 'first there is a friend to look at')
+  p.act(30, { push: 1 })
+  assert.equal(p.page.seen.length, 1)
+  assert.match(p.page.seen[0], /^M .*рисовать/)
+  // On the map they see the pen.
+  p.teacher.did('map')
+  p.act(900, { push: 1 })
+  assert.equal(p.page.seen.length, 1)
+  // Whoever has drawn before does not need it.
+  const q = pupil({ known, company: () => true })
+  q.teacher.did('draw')
+  q.act(90, { push: 1 })
+  assert.deepEqual(q.page.seen, [])
 })
 
 test('a lesson goes as soon as it has been followed, and comes back less and less until then', () => {
@@ -183,7 +205,7 @@ test('pushing against something in reach of the hands teaches the jump, once', (
 })
 
 test('the first swim teaches the dive, and nobody is told to run in the water', () => {
-  const p = pupil({ known: ['walk', 'look', 'run', 'phone', 'map', 'pull'] })
+  const p = pupil({ known: ['walk', 'look', 'run', 'phone', 'map', 'draw', 'pull'] })
   p.s.swimming = true
   p.act(1.4, { push: 1 })
   assert.match(p.page.text, /C, чтобы нырнуть/)

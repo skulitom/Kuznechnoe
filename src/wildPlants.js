@@ -96,7 +96,8 @@ export function plantShape(kind) {
       spray(p, p.clone().add(radial(a, r, 0.23 * t + 0.012)), 0.99 * r, tile.divided, 0.47 * sin(i * 4), 0.055)
     }
     for (let i = 0; i < 4; i++)
-      spray(root, radial(1.6 * i, 0.23, 0.58 + 0.15 * sin(i * 4)), 0.4, tile.herb, 0.81 * i)
+      // Leaves from the foot, gone in winter.
+      spray(root, radial(1.6 * i, 0.23, 0.58 + 0.15 * sin(i * 4)), 0.4, tile.herb + .25, 0.81 * i)
     spray(head.clone().multiplyScalar(0.73), radial(1, 0.065, 1.05), 0.22, tile.herb, 0.87)
   } else if (kind === 'heath') {
     // Loose shoots from one foot. Those in the middle stand, the others lean out between them.
@@ -304,23 +305,54 @@ export function plantShape(kind) {
 
 // Reuse the surveyed grass clearances and ground heights, including raised
 // lawns. Do not consume the town's random sequence or plant on flower cards.
+// There is room for 400,000 of these plants and nobody sees farther than a few patches of 16 m, so a patch is set out
+// when somebody comes near. Until then every place only belongs to a square of 60 m. The cells of 54 cm and the stands
+// of 3 m in which plants keep their distance end where a square ends, so none of them has to know another.
+const square = 60
 export function plantPatches(plants, roads, walks, wet) {
-  const patches = new Map()
-  // A bit for each square of 54 cm on the map, set when a plant stands there. A Set of so many lies all over the memory, and each look at it has to wait.
-  const across = 10400, occupied = new Uint32Array(across * across / 32),
-    wood = new Set()
-  const rows = []
-  for (const points of [plants.grass, plants.meadow]) {
+  const { grass, meadow, heath = [] } = plants, squares = new Map(), beds = new Map()
+  // Five numbers for a place: x, y, z, size, and the kind if that is known. A square lists where those of its places begin.
+  let places = new Float64Array(5 * (grass.length / 4 + meadow.length / 4 + heath.length / 5)), end = 0, last, mine
+  function note(x, y, z, size, kind) {
+    const key = floor(x / square) * 1000 + floor(z / square)
+    // Neighbours in the lists mostly share a square.
+    if (key !== last) {
+      mine = squares.get(last = key)
+      if (!mine) squares.set(key, mine = [])
+    }
+    mine.push(end)
+    places[end++] = x
+    places[end++] = y
+    places[end++] = z
+    places[end++] = size
+    places[end++] = kind
+  }
+  for (const points of [grass, meadow]) {
     for (let i = 0; i < points.length; i += 4) {
       const x = points[i],
         z = points[i + 2],
         h = points[i + 3]
       if (h < 0.09 || h > 1.16) continue
       const seed = x * 17.391 + z * 53.719
+      if (seed - floor(seed) > (points === grass ? 0.44 : 0.33)) continue
+      note(x, points[i + 1] + (points === grass ? 0.042 : 0.006), z, h, -1)
+    }
+  }
+  for (let i = 0; i < heath.length; i += 5) note(heath[i], heath[i + 1], heath[i + 2], heath[i + 3], kinds.indexOf(heath[i + 4] ? 'lichen' : 'heath'))
+  places = places.slice(0, end)
+
+  function setOut(list) {
+    const occupied = new Set(), wood = new Set(), rows = []
+    for (const i of list) {
+      const x = places[i], y = places[i + 1], z = places[i + 2], h = places[i + 3]
+      if (places[i + 4] >= 0) {
+        if (trackMargin(x, z) >= h && !roads.blocked(x, z, null, h * 0.6) && !wet(x, z, 0.11)) rows.push(x, y, z, h, places[i + 4], i)
+        continue
+      }
+      const cell = floor(x * 1.85) * 10400 + floor(z * 1.85)
+      if (occupied.has(cell)) continue
+      const seed = x * 17.391 + z * 53.719
       const roll = seed - floor(seed)
-      if (roll > (points === plants.grass ? 0.44 : 0.33)) continue
-      const cell = (floor(x * 1.85) + across / 2) * across + floor(z * 1.85) + across / 2
-      if (occupied[cell >> 5] >> cell & 1) continue
       const t = seed * 7.37 - floor(seed * 7.37)
       const wave = h < 0.26 || t >= 0.7 ? 0 : sin(x * 0.61 + z * 0.32) + cos(z * 0.87 - x * 0.36)
       const u = seed * 31.17 - floor(seed * 31.17)
@@ -353,44 +385,67 @@ export function plantPatches(plants, roads, walks, wet) {
         wet(x, z, 0.11) || trodden(x, z) || youthTrodden(x, z) || jubileeTrodden(x, z) || onShkolnayaFloor(x, z, spread) || onAlmazFloor(x, z, spread) || onBackyard(x, z, spread * .6) || onGardenFloor(x, z, spread) || onMiddleFloor(x, z, spread)
       )
         continue
-      occupied[cell >> 5] |= 1 << cell
+      occupied.add(cell)
       if (kind === 'pine' || kind === 'brush') wood.add(stand)
-      rows.push(x, points[i + 1] + (points === plants.grass ? 0.042 : 0.006), z, size, kinds.indexOf(kind))
+      rows.push(x, y, z, size, kinds.indexOf(kind), i)
+    }
+    walks.trim(rows, 6)
+    for (let i = 0; i < rows.length; i += 6) {
+      const key = floor(rows[i] / 16) * 1000 + floor(rows[i + 2] / 16)
+      if (!beds.has(key)) beds.set(key, [])
+      beds.get(key).push(rows.slice(i, i + 6))
     }
   }
-  const low = plants.heath ?? []
-  for (let i = 0; i < low.length; i += 5) {
-    const x = low[i], z = low[i + 2], size = low[i + 3]
-    if (trackMargin(x, z) < size || roads.blocked(x, z, null, size * 0.6) || wet(x, z, 0.11)) continue
-    rows.push(x, low[i + 1], z, size, kinds.indexOf(low[i + 4] ? 'lichen' : 'heath'))
-  }
-  walks.trim(rows, 5)
-  // Neighbours in the list mostly share a patch. All patches together fill a single array.
-  let last, patch
-  for (let i = 0; i < rows.length; i += 5) {
-    const key = floor(rows[i] / 16) * 1000 + floor(rows[i + 2] / 16)
-    if (key !== last) {
-      patch = patches.get(last = key)
-      if (!patch) patches.set(key, patch = [])
+  return onArrival(key => {
+    const i = Math.round(key / 1000), west = 16 * i, north = 16 * (key - 1000 * i)
+    for (let a = floor(west / square); a <= floor((west + 15) / square); a++) for (let b = floor(north / square); b <= floor((north + 15) / square); b++) {
+      const list = squares.get(a * 1000 + b)
+      if (list) setOut(list)
+      squares.delete(a * 1000 + b)
     }
-    patch.push(i)
+    const bed = beds.get(key)
+    if (!bed) return
+    beds.delete(key)
+    // In the order of the lists, whichever square they come from.
+    bed.sort((a, b) => a[5] - b[5])
+    const rows = new Float32Array(5 * bed.length)
+    bed.forEach((plant, k) => rows.set(plant.slice(0, 5), 5 * k))
+    return rows
+  })
+}
+
+// Patches of plants that `make(key)` sets out once somebody asks for them.
+export function onArrival(make) {
+  const made = new Map(), spots = new Map()
+  return {
+    get(key) {
+      if (!made.has(key)) {
+        const rows = make(key)
+        made.set(key, rows)
+        for (const spot of spots.get(key) ?? []) keepLow(rows, ...spot)
+        spots.delete(key)
+      }
+      return made.get(key)
+    },
+    set: (key, rows) => made.set(key, rows),
+    // Before that, it only takes a note of the spots where they have to stay small.
+    wait(key, spot) {
+      if (made.has(key)) return false
+      if (!spots.has(key)) spots.set(key, [])
+      return !!spots.get(key).push(spot)
+    },
   }
-  const all = new Float32Array(rows.length)
-  let filled = 0
-  for (const [key, starts] of patches) {
-    const from = filled
-    for (const i of starts) for (let k = 0; k < 5; k++) all[filled++] = rows[i + k]
-    patches.set(key, all.subarray(from, filled))
-  }
-  return patches
 }
 
 // The same plants, kept small where they would hide something on the ground.
+function keepLow(rows = [], x, z, r) {
+  for (let k = 0; k < rows.length; k += 5) if (Math.hypot(rows[k] - x, rows[k + 2] - z) < r + .5 * rows[k + 3]) rows[k + 3] = Math.min(rows[k + 3], .13)
+}
 export function partPlants(patches, x, z, r) {
   const reach = r + 1, a = floor((x - reach) / 16), b = floor((x + reach) / 16), c = floor((z - reach) / 16), d = floor((z + reach) / 16)
   for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) {
-    const rows = patches.get(i * 1000 + j) ?? []
-    for (let k = 0; k < rows.length; k += 5) if (Math.hypot(rows[k] - x, rows[k + 2] - z) < r + .5 * rows[k + 3]) rows[k + 3] = Math.min(rows[k + 3], .13)
+    const key = i * 1000 + j
+    if (!patches.wait?.(key, [x, z, r])) keepLow(patches.get(key), x, z, r)
   }
 }
 // How far each kind has grown in late May and what is left of it early in October: its size and the
@@ -400,11 +455,18 @@ export const seasonal = {
   mugwort: [.35, 1, 1, 1], meadowsweet: [.7, 1, 1, 1], horsetail: [.75, 1, .8, .6], grass: [.6, 1, 1, 1], cream: [.75, 1, 1, 1], clover: [.7, 1, 1, 1],
   bramble: [.75, 1, 1, 1], strawberry: [.85, 1, 1, 1], maylily: [.8, 1, 1, .6], lily: [.9, 1, .9, .75], seal: [1, 1, 1, .5], cowwheat: [1, 1, .85, .15],
 }
+// What stands above the snow in winter, as the share of the plants: the brown stalks of mugwort and
+// meadowsweet, some plumes of small-reed and the tips of the heather. The plant records of the region
+// name them from January to March. The shares are estimates.
+export const standing = { mugwort: .35, meadowsweet: .5, reed: .12, heath: .5 }
+// How far their feet are down in the snow.
+const buried = { heath: .2 }
 // `time` counts from spring.
 export const grownTo = (kind, time) => time % 2 ? 1 : seasonal[kind]?.[time] ?? 1
-export const stillUp = (kind, time) => time % 2 ? 1 : seasonal[kind]?.[time + 1] ?? 1
+export const stillUp = (kind, time) => time === 3 ? woodyKinds.has(kind) ? 1 : standing[kind] ?? 0 : time === 1 ? 1 : seasonal[kind]?.[time + 1] ?? 1
 
-export function wildPlants(scene, patches, season, overcast, breeze, small, atlas = plantAtlas()) {
+// `high` tells how high the plants of a patch can stand.
+export function wildPlants(scene, patches, season, overcast, breeze, small, atlas = plantAtlas(), high = () => Infinity) {
   const eye = new T.Vector3()
   const material = new T.ShaderMaterial({
     side: T.DoubleSide,
@@ -421,7 +483,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
       attribute vec3 surface;
       uniform vec3 season;
       varying vec3 st, toEye;
-      varying float fade, tone, light;
+      varying float fade, light;
+      flat varying float tone;
       ${breezeGLSL}
       ${detailGLSL}
       void main(){
@@ -466,7 +529,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
       uniform vec3 season;
       uniform float overcast;
       varying vec3 st, toEye;
-      varying float fade, tone, light;
+      varying float fade, light;
+      flat varying float tone;
       ${detailGLSL}
       void main(){
         float cover=fade;
@@ -477,6 +541,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           c=st.z< -3.5?mix(vec3(.13,.19,.055),vec3(.3,.17,.06),season.y):st.z< -2.5?vec3(.135,.106,.079):st.z< -1.5?vec3(.162,.048,.045):vec3(.119,.057,.032);
           float fleck=sin(37.*st.x+sin(212.*st.y))*sin(21.*st.x+57.*st.y);
           c*=.82+.28*st.x+.13*st.y+.18*fleck;
+          if(season.z>.5 && st.z>-2.5 && st.z<-1.5)c=vec3(.13,.085,.055)*(.8+.4*st.x);
         } else {
           float id=floor(st.z+.5);
           vec2 cell=vec2(mod(id,4.),${atlasRows - 1}.-floor(id/4.));
@@ -573,6 +638,27 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
             }
             c=mix(c,straw,season.y*dryness);
           }
+          if(season.z>.5){
+            // Brown stalks with their seed heads stand above the snow, and it lies on the heather.
+            if(id==${tile.divided}. || id==${tile.blades}.)discard;
+            if(id==${tile.herb}.){
+              // Mugwort keeps a loose head of short twigs with small round fruits.
+              float off=abs(st.x-.5);
+              if(st.z>${tile.herb}.1 || st.y<.2 || (off>.035 && length(fract(vec2(st.x*11.,st.y*15.+5.*off))-.5)>.4))discard;
+              c=vec3(.17,.11,.065)*(.45+.9*rgb.g);
+            }
+            else if(id==${tile.meadowsweet}.){if(rgb.g>rgb.r)discard;c=vec3(.2,.13,.08)*(.4+rgb.g);}
+            else if(id==${tile.plume}.)c=mix(c,vec3(1.5,1.16,.75)*c.g,.8);
+            else if(id==${tile.heather}.)c=mix(vec3(.15,.09,.06)*(.4+.8*rgb.g),vec3(.67,.73,.79),.5*smoothstep(.75,1.,st.y));
+          }
+          // Wood sorrel flowers in May, with small white stars all over its mats.
+          if(season.x>.5 && st.z>${tile.mat}.1 && st.z<${tile.mat}.5){
+            vec2 q=st.xy*3.+7.*tone, k=floor(q);
+            float w=max(fwidth(q.x),fwidth(q.y)), dice=fract(sin(dot(k+17.*tone,vec2(12.9898,78.233)))*43758.5453);
+            q-=k+.32+.36*fract(vec2(7.,13.)*dice);
+            float star=length(q)*(1.+.22*cos(5.*atan(q.y,q.x)+6.*dice));
+            c=mix(c,vec3(1.1,1.08,1.1)-vec3(.3,.35,.9)*step(star,.035),step(.7,dice)*(1.-smoothstep(.16,.16+w,star))*(1.-smoothstep(.25,.7,w)));
+          }
         }
         gl_FragColor=vec4(c*light*mix(vec3(1.),vec3(.63,.74,.81),overcast),1.);
         #include <colorspace_fragment>
@@ -593,6 +679,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
   // follows the surface. Winter batches contain just wood and needles.
   function stampPlants(stamp) {
     for (const { roots, woody } of groups) {
+      if (!woody && season.value.z > .5) continue
       for (let i = 0; i < roots.length; i += 4) {
         const size = Math.abs(roots[i + 3])
         stamp(roots[i], roots[i + 2], 0.18 + size * (woody ? 0.29 : 0.52), woody ? 0.92 : 0.56)
@@ -602,7 +689,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
 
   // Stream one batch per plant, only when crossing a cell boundary. Keep
   // enough extra roots for the whole camera cell, including its corners.
-  const tiles = Math.ceil(Math.max(...groups.map((g) => g.range)) / 16)
+  const farthest = Math.max(...groups.map((g) => g.range)), tiles = Math.ceil(farthest / 16)
   const centre = new T.Vector3(Infinity, Infinity, Infinity)
   const lastSeason = new T.Vector3(-1, -1, -1)
   return (camera) => {
@@ -613,21 +700,27 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
     if (x === centre.x && y === centre.y && z === centre.z && lastSeason.equals(season.value)) return
     centre.set(x, y, z)
     lastSeason.copy(season.value)
-    const winter = season.value.z, time = winter > .5 ? 3 : season.value.y > .5 ? 2 : season.value.x > .5 ? 0 : 1
+    const time = season.value.z > .5 ? 3 : season.value.y > .5 ? 2 : season.value.x > .5 ? 0 : 1
     for (const g of groups) {
+      const { name } = g.mesh
       g.roots.length = 0
-      g.size = grownTo(g.mesh.name, time)
-      g.share = stillUp(g.mesh.name, time)
+      g.size = grownTo(name, time)
+      g.share = stillUp(name, time)
+      g.down = time < 3 || g.woody ? 0 : buried[name] ?? .3
+      // Lower bushes are lingonberries, and lie under the snow.
+      g.least = time === 3 && name === 'heath' ? heatherHeight : 0
     }
     for (let a = x - tiles; a <= x + tiles; a++) {
       for (let b = z - tiles; b <= z + tiles; b++) {
+        // Flying over them, nobody sees them, and to set out a patch takes a few milliseconds.
+        if (high(a, b) < y * 16 - farthest) continue
         const rows = patches.get(a * 1000 + b)
         if (!rows) continue
         for (let i = 0; i < rows.length; i += 5) {
           const group = groups[rows[i + 4]]
-          if (winter && !group.woody) continue
+          if (!group.share || rows[i + 3] < group.least) continue
           const u = rows[i],
-            v = rows[i + 1],
+            v = rows[i + 1] - group.down,
             w = rows[i + 2]
           if (group.share < 1 && ((u * 7.13 + w * 3.71) % 1 + 1) % 1 >= group.share) continue
           const dx = Math.max(0, Math.abs(u - x * 16 - 8) - 8)

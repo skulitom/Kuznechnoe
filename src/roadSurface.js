@@ -7,6 +7,11 @@ export function gravelWidth(width) {
   return width + (width < 2 ? 0.26 : 0.85)
 }
 
+// The old coats carry their own dusty shoulder inside the width of the strip.
+export function coatHalf({ width, station }) {
+  return width * (station ? .42 : .5)
+}
+
 // A batch can also include individually laid aprons with unrelated UVs.
 // Keep those at zero width. Record one range per strip, then expand it once
 // after clipping so inserted terrain vertices carry identical dimensions.

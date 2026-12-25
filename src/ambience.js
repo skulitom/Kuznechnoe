@@ -889,6 +889,9 @@ export function walkAmbience(data, state, notify) {
   }
 
   let footfalls = 0, underfoot = null, nextStep = 0, stepTake = 0
+  const stepOf = (surface, take) => [surface + take, () => stepSound(context, surface, take)]
+  // Making the first sound of all takes longer than a frame. Do it before anybody walks.
+  const firstSteps = () => stage.stock((state.season === 3 ? ['concrete', 'tile', 'boards'] : ['asphalt', 'grass', 'earth', 'litter']).map(surface => stepOf(surface, 0)))
   // Echo from the space around the feet.
   const echoes = { concrete: ['stairs', .5], tile: ['hall', .3], carriage: ['hall', .18], boards: ['hall', .14] }
   function dryStep(surface, pace, landing) {
@@ -898,9 +901,9 @@ export function walkAmbience(data, state, notify) {
     // Don't stack footsteps after a long frame or a simulated time jump.
     if (now < nextStep) return
     nextStep = now + .24
-    const make = take => [surface + take, () => stepSound(context, surface, take)]
-    stepTake = (stepTake + 1 + Math.floor(Math.random() * (stepTakes - 1))) % stepTakes
-    const buffer = stage.sound(...make(stepTake))
+    // The first step on another ground takes the sound that may be there already.
+    stepTake = surface === underfoot ? (stepTake + 1 + Math.floor(Math.random() * (stepTakes - 1))) % stepTakes : 0
+    const buffer = stage.sound(...stepOf(surface, stepTake))
     const inside = !last?.onRoof && indoors(state.x, state.z)
     const [room, echo] = inside ? echoes[surface] ?? [] : []
     const level = stepLevel(surface, pace, landing, state.crouch > .3) * (.88 + .2 * Math.random())
@@ -913,7 +916,7 @@ export function walkAmbience(data, state, notify) {
       const take = stepTake % 3
       stage.play(stage.sound('wet' + take, () => wetStep(context, take)), { ...step, level: level * .75 })
     }
-    if (surface !== underfoot) stage.stock(Array.from({ length: stepTakes }, (_, take) => make(take)))
+    if (surface !== underfoot) stage.stock(Array.from({ length: stepTakes }, (_, take) => stepOf(surface, take)))
     underfoot = surface
     footfalls++
   }
@@ -1193,6 +1196,7 @@ export function walkAmbience(data, state, notify) {
         breeze.connect(master)
         stage = soundStage(context, master)
         ground = footing(data)
+        firstSteps()
       } catch {
         return
       }

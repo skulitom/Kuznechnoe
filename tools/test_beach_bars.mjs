@@ -12,6 +12,7 @@ import { waterField } from '../src/swimming.js'
 import { footpaths } from '../src/footpaths.js'
 import { roadIndex } from '../src/roads.js'
 import { kinds, plantPatches } from '../src/wildPlants.js'
+import { everyPatch } from './everyPatch.mjs'
 import { eyeHeight, walker } from '../src/walk.js'
 import { position, readPosition } from '../src/walkParty.js'
 import { advancePull, barPoint, barPost, barRows, beachBar, hangDrop, handsOnBar, pullHeight, pullTime, startPull } from '../src/pullUpBar.js'
@@ -56,7 +57,7 @@ test('the granite is as big as beside the people in the photos and stays on dry 
 test('grass beside the slabs never grows up into a young pine or brush', () => {
   const grass = []
   for (let x = -850; x < -800; x += .31) for (let z = -1526; z < -1510; z += .37) grass.push(x, H(x, z), z, .6)
-  const tall = [...plantPatches({ grass, meadow: [] }, roadIndex([]), footpaths(), () => false).values()].flatMap(rows => {
+  const tall = [...everyPatch(plantPatches({ grass, meadow: [] }, roadIndex([]), footpaths(), () => false)).values()].flatMap(rows => {
     const found = []
     for (let i = 0; i < rows.length; i += 5) if (['pine', 'brush'].includes(kinds[rows[i + 4]])) found.push([rows[i], rows[i + 2]])
     return found

@@ -38,7 +38,6 @@ const links = [
 ]
 export const onBathSteps = ([x, z]) => links.some(([a, b]) => a === x && z === b)
 export function bathObstacles(block) {
-  block(2.34, 0, 3.37, 7.55)
   for (const s of [-1, 1]) {
     // The wall under the rail, the rail beside the stair and the planters. The terrace itself is open.
     block(7.25, s * 5.85, 0.35, 8.75)

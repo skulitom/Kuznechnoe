@@ -76,3 +76,33 @@ export const turnOut = (kerb, turn = 3) => {
   return [[s, off * .85], ...end]
 }
 export const turnIn = (kerb, turn) => turnOut([...kerb].reverse(), turn)
+// The edge of a street from one side road to the next, on its right (1) or left (-1). Painted
+// lines stop at the mouths of the lanes that share a point with it.
+export function edgeRuns(line, width, side, roads) {
+  const at = [0], last = line.length - 1, key = ([x, z]) => x * 65536 + z
+  for (let i = 1; i <= last; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
+  const knots = new Map(line.map((p, i) => [key(p), i])), { spot } = streetLine(line), gaps = [[at[last], Infinity]]
+  for (const [way, wide, , , , stairs] of roads) {
+    if (way === line || wide < 2.5 || stairs) continue
+    way.forEach((p, i) => {
+      const k = knots.get(key(p))
+      if (k === undefined) return
+      const [a, b] = [line[Math.max(0, k - 1)], line[Math.min(last, k + 1)]], dx = b[0] - a[0], dz = b[1] - a[1]
+      for (const next of [way[i - 1], way[i + 1]]) {
+        if (!next) continue
+        const u = next[0] - p[0], v = next[1] - p[1], size = Math.hypot(u, v) * Math.hypot(dx, dz)
+        const across = side * (v * dx - u * dz) / size
+        if (across < .25) continue
+        const middle = at[k] + width / 2 * (u * dx + v * dz) / size / across, half = wide / 2 / across + 2
+        gaps.push([middle - half, middle + half])
+      }
+    })
+  }
+  const runs = []
+  let from = 0
+  for (const [start, end] of gaps.sort((a, b) => a[0] - b[0])) {
+    if (start - from > 2) runs.push([spot(from).slice(0, 2), ...line.filter((_, i) => at[i] > from + .01 && at[i] < start - .01), spot(start).slice(0, 2)])
+    from = Math.max(from, end)
+  }
+  return runs
+}

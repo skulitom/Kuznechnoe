@@ -105,14 +105,19 @@ const words = {
     // There is nothing to pick a place with.
     pad: ['View — карта. Нажмите ещё раз, чтобы вернуться', 'View opens the map. Press it again to come back'],
   },
+  draw: {
+    keys: ['M — карта. Она у вас с друзьями общая, и на ней можно рисовать', 'M opens the map. You share it with your friends and can draw on it'],
+    touch: ['Карта вверху у вас с друзьями общая, и на ней можно рисовать', 'You share the map at the top with your friends and can draw on it'],
+    pad: ['View — карта. Она у вас с друзьями общая, и на ней можно рисовать', 'View opens the map. You share it with your friends and can draw on it'],
+  },
 }
 
 // Things to learn, the most useful first. One at a time, only while the line is free, and never
 // again once somebody has done it, with a tip or without. Whoever does not care for one is left
 // alone for longer and longer.
-export function lessons({ s, player, lines, hand = () => 'keys', looking = () => true, memory = { learn, learned } }) {
+export function lessons({ s, player, lines, hand = () => 'keys', looking = () => true, company = () => false, memory = { learn, learned } }) {
   const left = new Set(Object.keys(words).filter(id => !memory.learned(id))), shown = {}, away = {}
-  let walked = 0, ran = 0, turned = 0, stuck = 0, afloat = 0, dived = 0, calm = 0, edge = false, was = null
+  let walked = 0, together = 0, ran = 0, turned = 0, stuck = 0, afloat = 0, dived = 0, calm = 0, edge = false, was = null
   const due = {
     walk: () => true,
     pull: () => edge,
@@ -122,8 +127,11 @@ export function lessons({ s, player, lines, hand = () => 'keys', looking = () =>
     // By now the first places have been found, and those lines need room too.
     phone: () => walked > 50,
     map: () => walked > 100,
+    draw: () => together > 45 && company(),
   }
   function did(id) {
+    // Whoever has followed that line to the map sees the pen there.
+    if (id === 'map' && shown.draw) did('draw')
     if (!left.delete(id)) return
     memory.learn(id)
     lines.drop(id)
@@ -138,6 +146,7 @@ export function lessons({ s, player, lines, hand = () => 'keys', looking = () =>
       if (turn < .4) turned += turn
       const pace = hypot(s.x - was.x, s.z - was.z) / dt
       if (push && !s.seat) walked += dt
+      if (left.has('draw') && company()) together += dt
       if (push && fast && !s.swimming && pace > 1) ran += dt
       // Whoever comes to a wall at a slant still slips along it, at up to seven tenths of their speed.
       stuck = push && pace < (fast ? 5.6 : 2.7) ? stuck + dt : 0
