@@ -229,12 +229,19 @@ test('whoever moves again after a long rest is seen at once, and what comes too 
   const step = (x, ago = 0) => c.emit('data', JSON.stringify({ ...pose, x, t: (Date.now() + 100000 - ago) % 100000 }))
   step(0)
   // The clock in the steps starts anew every 100 seconds.
-  for (const rest of [2, 39, 41, 49, 51, 60, 97, 97.5, 99.9, 100, 103, 198.5]) {
+  for (const rest of [2, 19.9, 20.1, 50, 79.9, 80.1, 97, 97.5, 99.9, 100, 103, 198.5]) {
     t.mock.timers.tick(rest * 1000)
     step(rest)
     assert.equal(seen.at(-1), rest)
     // A direct link sends again what got lost on the way.
-    for (const ago of [100, 3200, 20000]) step(-1, ago)
+    for (const ago of [100, 3200, 15000]) step(-1, ago)
     assert.equal(seen.at(-1), rest)
+  }
+  // After a cut the last step from before it comes first, and right behind it the newest.
+  for (const cut of [30, 50, 58, 70, 75]) {
+    t.mock.timers.tick(cut * 1000)
+    step(-1, cut * 1000)
+    step(cut)
+    assert.equal(seen.at(-1), cut)
   }
 })
