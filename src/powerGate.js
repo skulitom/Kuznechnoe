@@ -26,7 +26,7 @@ export function powerGate({ scene, frame, rod, H, gravel, surface }) {
   }
   box((right + left) / 2, 2.85, 0, right - left, 0.102, 0.219, dark)
   box(0, 2.59, 0, width, 0.53, 0.134, 0x526760)
-  box(0, -0.093, 0, width, 0.192, 0.227, steel)
+  box(0, -0.193, 0, width, 0.392, 0.227, steel)
   box(0, height + 0.048, 0, width, 0.081, 0.2, dark)
   box(0, 2.57, 0.19, 1.99, 0.076, 0.63, steel)
   box(0, 2.54, 0.502, 2.03, 0.085, 0.066, dark)

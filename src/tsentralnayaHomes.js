@@ -65,7 +65,7 @@ export function tsentralnayaHomes(kit) {
 
   // ----- The unfinished garage: poured walls with the marks of the boards, rusty frames, planks on end -----
   {
-    const { ring, x, z, w, d, a, high } = unfinished, base = max(H(...ring[1]), H(...ring[2])) + .02, { local, box } = frame(x, base, z, a)
+    const { ring, x, z, w, d, a, high } = unfinished, base = max(H(...ring[1]), H(...ring[2])) + .02, { local, box, laid } = frame(x, base, z, a)
     const grey = [0xb7ac97, 0xaea38f, 0xc0b5a1], cast = grey.map(c => tone(c, 1.9).multiply(new T.Color(.98, .97, 1.3)))
     // Each lift of concrete is one board high, and shows the grain of the boards.
     const pour = (l, r, v, deep, top) => { for (let y = -.5, k = 0; y < top - .01; y += .32, k++) box((l + r) / 2, Math.min(top, y + .32) - (Math.min(top, y + .32) - y) / 2, v, r - l, Math.min(top, y + .32) - y, deep, grey[(k + floor(3 * abs(l))) % 3])
@@ -93,8 +93,11 @@ export function tsentralnayaHomes(kit) {
     }
     for (const [y, v] of [[1.72, -d / 2 + .5], [1.3, 0]]) rod(local(-w / 2 + .3, y, v), local(w / 2 - .3, y, v), .055, 0x86807a)
     // Broken blocks and a few pallets on the floor.
-    for (let i = 0; i < 34; i++) { const u = (rand() - .5) * (w - 1.6), v = (rand() - .5) * (d - 2); box(u, .05 + .12 * rand(), v, .2 + .3 * rand(), .16, .18 + .2 * rand(), [0x9b978e, 0xaaa69c, 0x87837a][i % 3]) }
-    for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) box(2.2 + .05 * i, .16 + .15 * i, -1 + .2 * k, 1.2, .03, .13, 0x8a8172)
+    for (let i = 0; i < 34; i++) { const u = (rand() - .5) * (w - 1.6), v = (rand() - .5) * (d - 2); laid(u, .05 * rand(), v, .2 + .3 * rand(), .16, .18 + .2 * rand(), [0x9b978e, 0xaaa69c, 0x87837a][i % 3]) }
+    for (let i = 0; i < 4; i++) {
+      for (let k = 0; k < 6; k++) laid(2.2 + .05 * i, .16 + .15 * i, -1 + .2 * k, 1.2, .03, .13, 0x8a8172)
+      for (const k of [-.5, .5]) laid(2.2 + .05 * i + k, .085 + .15 * i, -.5, .1, .12, 1.13, 0x776e60)
+    }
   }
 
   // ----- Heaps of sand and gravel -----
@@ -108,31 +111,32 @@ export function tsentralnayaHomes(kit) {
 
   // ----- Plastic on hoops, a low white frame, and the slate canopy of No. 7 -----
   for (const { x, z, w, d, a, high } of tunnels) {
-    const { local } = at(x, z, a), n = 7, bows = 7, arch = k => { const t = PI * k / n; return [-d / 2 * cos(t), -.15 + (high + .15) * sin(t) ** .7] }
+    const { local, on } = at(x, z, a), n = 7, bows = 7, arch = k => { const t = PI * k / n; return [-d / 2 * cos(t), -.15 + (high + .15) * sin(t) ** .7] }
+    const p = (u, k) => { const [v, y] = arch(k); return (k % n ? local : on)(u, y, v) }
     for (let i = 0; i <= bows; i++) for (let k = 0; k < n; k++) {
-      const u = -w / 2 + w * i / bows, [v, y] = arch(k), [q, t] = arch(k + 1)
-      rod(local(u, y, v), local(u, t, q), .02, 0x9a9d98)
-      if (i < bows) tops.face([local(u, y, v), local(u, t, q), local(u + w / bows, t, q), local(u + w / bows, y, v)].reverse(), [0xd3dcd8, 0xc6d1ce, 0xdbe2dd][(i + 2 * k) % 3])
+      const u = -w / 2 + w * i / bows
+      rod(p(u, k), p(u, k + 1), .02, 0x9a9d98)
+      if (i < bows) tops.face([p(u, k), p(u, k + 1), p(u + w / bows, k + 1), p(u + w / bows, k)].reverse(), [0xd3dcd8, 0xc6d1ce, 0xdbe2dd][(i + 2 * k) % 3])
     }
     for (const k of [-1, 1]) {
-      const rim = Array.from({ length: n + 1 }, (_, i) => { const [v, y] = arch(k > 0 ? n - i : i); return local(k * w / 2, y, v) })
+      const rim = Array.from({ length: n + 1 }, (_, i) => p(k * w / 2, k > 0 ? n - i : i))
       solid.face(rim, 0xcbd4d0, null, Array.from({ length: n - 1 }, (_, i) => [0, i + 1, i + 2]).flat())
-      solid.face([[-.42, .02], [.42, .02], [.42, 1.65], [-.42, 1.65]].map(([v, y]) => local(k * (w / 2 + .03), y, -k * v)), 0x9aa5a2)
+      solid.face([[-.42, .02], [.42, .02], [.42, 1.65], [-.42, 1.65]].map(([v, y]) => (y < 1 ? on : local)(k * (w / 2 + .03), y, -k * v)), 0x9aa5a2)
     }
   }
   for (const { x, z, w, d, a, high } of frames) {
-    const { local, box } = at(x, z, a)
-    for (const u of [-w / 2, -w / 6, w / 6, w / 2]) for (const v of [-d / 2, d / 2]) rod(local(u, 0, v), local(u, high, v), .03, 0xe6e4db)
+    const { local, on, box } = at(x, z, a)
+    for (const u of [-w / 2, -w / 6, w / 6, w / 2]) for (const v of [-d / 2, d / 2]) rod(on(u, -.1, v), local(u, high, v), .03, 0xe6e4db)
     for (const y of [.12, high]) { for (const v of [-d / 2, d / 2]) rod(local(-w / 2, y, v), local(w / 2, y, v), .03, 0xe6e4db); for (const u of [-w / 2, w / 2]) rod(local(u, y, -d / 2), local(u, y, d / 2), .03, 0xe6e4db) }
-    box(0, high * .3, 0, w - .1, high * .5, d - .1, 0x6f6a58)
+    box(0, high * .275 - .15, 0, w - .1, high * .55 + .3, d - .1, 0x6f6a58)
   }
   {
-    const { x, z, w, d, a, high, low } = canopy, { local } = at(x, z, a), on = (u, v, y) => local(u * (w / 2 + .15), y, v * (d / 2 + .2))
+    const { x, z, w, d, a, high, low } = canopy, { local, on: ground } = at(x, z, a), on = (u, v, y) => local(u * (w / 2 + .15), y, v * (d / 2 + .2))
     for (const u of [-1, 0, 1]) for (const [v, y] of [[-1, high], [1, low]]) rod(local(u * w / 2, -.2, v * d / 2), local(u * w / 2, y, v * d / 2), .06, 0x6a5c4c)
     garageBatches.cover(on(-1, 1, low + .05), on(1, 1, low + .05), on(-1, -1, high + .05), tone(0xa9a69e, 1.9))
     solid.face([on(-1, 1, low), on(1, 1, low), on(1, -1, high), on(-1, -1, high)], 0x4e443a)
     // Firewood and boards kept dry under it.
-    for (let row = 0; row < 4; row++) for (let i = 0; i < 9; i++) rod(local(-w / 2 + .5 + .23 * i + .1 * (row % 2), .1 + .19 * row, -d / 2 + .3), local(-w / 2 + .5 + .23 * i + .1 * (row % 2), .1 + .19 * row, -d / 2 + .8), .1, [0x8b7655, 0x77583a, 0xa98a5e][floor(3 * rand())])
+    for (let row = 0; row < 4; row++) for (let i = 0; i < 9; i++) rod(ground(-w / 2 + .5 + .23 * i + .1 * (row % 2), .1 + .19 * row, -d / 2 + .3), ground(-w / 2 + .5 + .23 * i + .1 * (row % 2), .1 + .19 * row, -d / 2 + .8), .1, [0x8b7655, 0x77583a, 0xa98a5e][floor(3 * rand())])
   }
 
   // ----- Gates, kerbs and small things -----

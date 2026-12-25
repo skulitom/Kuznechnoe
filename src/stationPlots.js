@@ -131,14 +131,16 @@ function gardenBuildings({ frame, H, rod, solid, tops, garageBatches }, sites) {
     const step = p(0, 0, d + 0.42)
     const drop = y + 0.12 - H(step.x, step.z)
     const count = Math.max(1, Math.ceil(drop / 0.18))
+    const end = p(0, 0, d + 0.34 + count * 0.254)
+    const low = Math.min(bottom, H(end.x, end.z) - y - 0.3)
     for (let j = 0; j < count; j++) {
       const high = 0.115 - (drop * j) / count
       box(
         0,
-        (high + bottom) / 2,
+        (high + low) / 2,
         d + 0.21 + j * 0.254,
         timber ? 1.65 : 2.71,
-        high - bottom,
+        high - low,
         0.257,
         0x857f70,
       )

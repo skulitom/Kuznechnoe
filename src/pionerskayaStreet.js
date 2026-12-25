@@ -100,8 +100,8 @@ export function pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, bould
 
   // Broken blocks and slabs: a tilted box each, resting on the ones below.
   const block = ([s, off, l, d, t, turn, tilt, lift], top, side) => {
-    const [x, y, z, angle] = ground(s, off), { local } = frame(x, y, z, angle + turn)
-    const p = (u, v, w) => local(u * l / 2, lift + (w > 0 ? t : -.12 * t) + tilt * u * l / 2, v * d / 2 * (w > 0 ? .96 : 1))
+    const [x, y, z, angle] = ground(s, off), { on } = frame(x, y, z, angle + turn)
+    const p = (u, v, w) => on(u * l / 2, lift + (w > 0 ? t : -.12 * t) + tilt * u * l / 2, v * d / 2 * (w > 0 ? .96 : 1))
     cover([p(-1, -1, 1), p(-1, 1, 1), p(1, 1, 1), p(1, -1, 1)], top)
     for (const [[a, b], [c, e]] of [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]])
       solid.face([p(a, b, -1), p(c, e, -1), p(c, e, 1), p(a, b, 1)], side)

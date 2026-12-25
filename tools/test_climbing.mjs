@@ -252,6 +252,14 @@ test('hands find what is drawn close by, and never the same rock twice', () => {
   assert.deepEqual(count(400, 0), [1, 1])
   for (let i = 0; i < 99 && !drawn.prepareNear(400, 0, 32, 5); i++);
   assert.deepEqual(count(400, 0), [13, 1])
+  // A room that is furnished during the walk joins when it is told of, and what was known stays.
+  add(400, 5, new T.MeshLambertMaterial())
+  for (let i = 0; i < 99 && !drawn.prepareNear(400, 0, 32, 5); i++);
+  assert.deepEqual(count(400, 5), [1, 1])
+  drawn.refresh()
+  assert.deepEqual([drawn.measured(400, 0), ...count(400, 0)], [false, 13, 1])
+  for (let i = 0; i < 99 && !drawn.prepareNear(400, 0, 32, 5); i++);
+  assert.deepEqual([drawn.measured(400, 0), ...count(400, 0), ...count(400, 5)], [true, 13, 1, 13, 1])
 })
 
 const context = {

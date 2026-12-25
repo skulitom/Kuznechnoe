@@ -3973,7 +3973,7 @@ async function start() {
     elapsed = time
     draw()
   }
-  await world?.ready()
+  await world?.ready(s)
   elapsed = simTime
   frame(elapsed)
   // A page in the background draws nothing, but the host's friends play on in its world.

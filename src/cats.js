@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { raining } from './conditions.js'
+import { stepwise } from './frameBudget.js'
 import { catLighting, catModel, petModel, strideLength, trotLength, turnRadius } from './catModel.js'
 import { acts, angling, comfort, dash, doze, fright, interest, keen, lie, natures, offered, pastime, sees, sit, solitude, springs, stalk, stretch, stretching, wash, welcome } from './catNature.js'
 import { cries, cryKinds, cryTakes, mouthAt } from './catVoice.js'
@@ -1187,13 +1188,13 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     c.body.add(c.hand)
   }
   // A cat gets its model when it comes into sight, or in advance with the rest.
-  function furnish() {
-    for (const c of all) {
-      if (!c.root) place(c)
-      if (!c.hand) reach(c)
-    }
-    return all.map(c => c.root)
-  }
+  const models = all.map(c => stepwise(function* () {
+    if (!c.root) place(c)
+    yield
+    if (!c.hand) reach(c)
+    return c.root
+  }, { getWorldPosition: to => to.set(c.x, c.y, c.z) }))
+  const furnish = () => models.map(make => make())
   const vertical = new T.Vector3(0, 1, 0), up = new T.Vector3()
   function draw(s, time, camera, view, fov, reduced, aspect) {
     // Only build models in sight. Animate neighbours before a close-up
@@ -1255,7 +1256,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
   return {
     materials: all.flatMap(({ lighting }) => [lighting.material, lighting.heart]),
     locations: s => (s ? spots.filter(c => outNow(c, s)) : roaming).map(({ name, x, z }) => ({ name, x, z })),
-    action, step, pet, status, draw, furnish, news, hear, words,
+    action, step, pet, status, draw, models, furnish, news, hear, words,
     // Where the ground is open and how high it is, once the walker knows, and where the birds are.
     explore: more => Object.assign(land, more),
     // Whether friends should hear at once what a cat is up to.

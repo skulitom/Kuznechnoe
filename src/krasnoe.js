@@ -113,9 +113,10 @@ export function krasnoeShop(ctx) {
   }, { furnish: rest })
 }
 
-function furnish(group, surface, glass) {
+function* furnish(group, surface, glass) {
   // People come in, go round the island and queue along the till.
   const at = (x, d) => [x - room.left, d - room.front], way = till.right + 0.6
   const floor = krasnoeFloor(surface, { wide: room.right - room.left, deep: room.back - room.front, paths: [[at(3.7, 0.5), at(3.5, 2.2), at(4.3, 4.2), at(4.3, 6.8), at(1.4, 6.9), at(1.4, 4.4), at(way, 4.1), at(way, 1.4)], [at(3.5, 2.2), at(way, 2.5)]] })
-  stockKit(group, surface, glass, krasnoePrint, 3, 'Красное и Белое', kit => fitOut(kit, floor))
+  yield
+  yield* stockKit(group, surface, glass, krasnoePrint, 3, 'Красное и Белое', kit => fitOut(kit, floor))
 }
