@@ -1056,7 +1056,7 @@ def pet_cat(mobile=False):
     # Nyusha stays indoors, so she is in the album but not among the roaming cats.
     locals = album()
     assert sorted(locals) == sorted([c['name'] for c in moved] + ['Nyusha']), locals
-    assert (' м · ' if mobile else ' m · ') in p.locator('[data-lead=Ryzhik]').inner_text()
+    assert (' м · ' if mobile else ' m · ') in p.locator('[data-find=Ryzhik]').inner_text()
     if mobile:
         p.locator('[data-cats=visitors]').tap()
     else:
@@ -1072,7 +1072,7 @@ def pet_cat(mobile=False):
     hidden = album()
     assert len(hidden) == 9 and not set(hidden) & {*locals, *guests}, hidden
     assert all(p.locator('[data-cat]').evaluate_all('lines => lines.map(l => !l.hidden && l.textContent.length > 15)'))
-    assert not p.locator('[data-lead]:visible').count()
+    assert not p.locator('[data-find]:visible').count()
     key('q')
 
 
