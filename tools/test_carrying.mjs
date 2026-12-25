@@ -13,7 +13,7 @@ import { roofField } from '../src/roofWalk.js'
 import { walker } from '../src/walk.js'
 import { position, readPosition } from '../src/walkParty.js'
 
-const { hypot, sin, cos, atan2, abs, max, min, PI } = Math
+const { hypot, sin, cos, atan2, abs, max, PI } = Math
 let seed = 5
 const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
 // Three pages, each with its own walker and its own view of the others.
