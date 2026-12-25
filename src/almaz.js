@@ -5,7 +5,7 @@ import {
   beds, endTrees, fences, fourth, first, greenhouse, heaps, houses, lampPoles, lines, onAlmazFloor, onAlmazPlots, northRoad, onMown, piles, poleRuns, road, roadWidth, second, spruces, third, tracks, yards,
 } from './almazPlan.js'
 import { ways } from './outskirts.js'
-import { streetLine } from './streetLine.js'
+import { joined, streetLine } from './streetLine.js'
 import { village } from './villageHouses.js'
 
 const { PI, cos, floor, max, sin, sqrt } = Math
@@ -19,14 +19,15 @@ export function almazRoad(line, { strip, gravel }) {
   // The road itself is brown where it leaves the town and turns pale towards the settlement.
   if (same(line, northRoad)) {
     strip(gravel, road.beside(0, 150, 0, 4), roadWidth + .6, .066, between)
-    strip(gravel, road.beside(149, road.length, 0, 4), roadWidth, .068, pale)
+    strip(gravel, joined(road.beside(149, road.length, 0, 4), [first, second, third].map(([start]) => start)), roadWidth, .068, pale)
     return true
   }
   const i = [first, second, third, fourth].findIndex(other => same(line, other))
   if (i < 0) return false
-  const { beside, length } = lines[i], [paved, wide] = [[31, 4], [length, 4.8], [76, 4.2], [length, 4.6]][i]
-  strip(gravel, beside(0, paved, 0, 4), wide, .074, pale)
-  if (paved < length - 1) strip(gravel, beside(paved - 3, length, 0, 4), 2.6, .066, between)
+  const { along, beside, length } = lines[i], [paved, wide] = [[31, 4], [length, 4.8], [76, 4.2], [length, 4.6]][i]
+  const starts = tracks.map(({ points }) => points[0]).filter(p => { const [s, off] = along(...p); return s < paved && Math.abs(off) < .1 })
+  strip(gravel, joined(beside(0, paved, 0, 4), starts), wide, .074, pale)
+  if (paved < length - 1) strip(gravel, beside(paved, length, 0, 4), 2.6, .066, between)
   return true
 }
 

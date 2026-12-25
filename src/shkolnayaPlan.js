@@ -39,15 +39,14 @@ export const mouths = {
 
 // Tracks that the map leaves out: from the bus stop to the yard of No. 1, and the drives in the west.
 export const tracks = [
-  { points: [[166, 2742], [161.4, 2736.4], [158.6, 2729], [157.6, 2720], [152.4, 2709.4], [146.6, 2701.6], [140, 2697]], width: 3.4, tone: 0xb8a696 },
+  { points: [[166, 2742], [161.4, 2736.4], [158.6, 2729], [157.6, 2720], [152.4, 2709.4], [148.6, 2703.4], [148, 2699]], width: 3.4, tone: 0xb8a696 },
   { points: [[-814, 2747], [-812.8, 2757], [-809.6, 2766], [-804.8, 2774.6], [-801.4, 2781]], width: 3, tone: 0xb4a89b },
-  { points: [[-803.6, 2700], [-800, 2688], [-795.4, 2674], [-792.6, 2662]], width: 2.4, tone: 0xb09f8b },
+  { points: [village.spot(48).slice(0, 2), [-800, 2688], [-795.4, 2674], [-792.6, 2662]], width: 2.4, tone: 0xb09f8b },
 ]
 // The sandy ground between the houses, and the wide gravel mouth of Kooperatsii.
 export const yards = [
-  { points: [[199.6, 2712.6], [207.4, 2711], [214.6, 2713.4], [221, 2720]], width: 5.4, tone: 0xb99a89 },
-  { points: [[126, 2694], [137, 2697.4], [150, 2697.6], [160, 2698.4], [166, 2701.4]], width: 5.6, tone: 0xcdb79c },
-  { points: [[132, 2700], [142, 2700.4], [152, 2701.6]], width: 5, tone: 0xc9b298 },
+  { points: [east.spot(142).slice(0, 2), [207.4, 2711], [214.6, 2713.4], [221, 2720]], width: 5.4, tone: 0xb99a89 },
+  { points: [[126, 2694.6], [137, 2698.2], [148, 2699], [160, 2699.4], [166, 2701.4]], width: 7.4, tone: 0xcdb79c },
   { points: [[222.4, 2718], [230.2, 2725.6], [241.6, 2740.2], [250.8, 2752.4], [259.4, 2766], [266, 2776.6]], width: 7.6, tone: 0xc7a28f },
 ]
 // Raised asphalt behind a kerb, and between it and the road a bay with a yellow zigzag. `sign` is where

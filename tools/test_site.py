@@ -75,6 +75,17 @@ def state():
     return json.loads(p.evaluate("render_game_to_text()"))
 
 
+# What is drawn under the boots is measured in the first moments at a new place, and the eyes follow
+# smoothly. Wait until they have been still for a second.
+def stand():
+    p.evaluate("delete window.stood")
+    p.wait_for_function("""() => {
+        const { elevation, eyeHeight } = JSON.parse(render_game_to_text()), at = elevation + ' ' + eyeHeight, now = performance.now()
+        if (window.stood?.at !== at) window.stood = { at, now }
+        return eyeHeight === 1.77 && now - window.stood.now > 1000
+    }""")
+
+
 def click(selector):
     p.locator(selector).click(timeout=5000 * busy)
 
@@ -1144,6 +1155,7 @@ with sync_playwright() as pw:
         assert not p.locator("#strip").count()
         # The first walk explains the keys once.
         assert 'WASD' in p.locator('#status').inner_text()
+        stand()
         start = state()
         shot("walk")
         assert not start["crouching"] and start["eyeHeight"] == 1.77
@@ -1384,6 +1396,7 @@ with sync_playwright() as pw:
         assert not p.locator('#bottom a').count()
         # After a jump the insects come with the first frame that is drawn there.
         p.wait_for_function("Object.keys(JSON.parse(render_game_to_text()).insects.kinds).length")
+        stand()
         before = state()
         setting('language')
         p.wait_for_function("document.querySelector('#address').textContent.includes('Гагарина')")
