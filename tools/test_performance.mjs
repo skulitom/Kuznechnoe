@@ -34,12 +34,12 @@ import { carPlan } from '../src/carPlan.js'
 import { shell } from '../src/carShape.js'
 import { meadow, meadowPlots } from '../src/meadow.js'
 import { housing, plainHousing } from '../src/lampPosts.js'
-import { frameBudget, inSlices, stepwise } from '../src/frameBudget.js'
+import { atOnce, frameBudget, inSlices, inTurns, stepwise } from '../src/frameBudget.js'
 import { treeShape } from '../src/treeDetail.js'
 import { cellOf, forms, frameOf, sheetSize, treeViews, viewsOf } from '../src/treeViews.js'
 import { woodland } from '../src/undergrowth.js'
 import { paintLater } from '../src/latePaint.js'
-import { changePrograms, drawLater, drawPart, laterShape, nearestFirst, portions, prepareFacades, surfacesOf } from '../src/warmUp.js'
+import { changePrograms, drawLater, drawPart, laterShape, nearestFirst, portions, prepareFacades, roomsAhead, sized, surfacesOf } from '../src/warmUp.js'
 
 test('batched timber keeps tapered branches, bark seams and outward faces', () => {
   const scene = new T.Scene()
@@ -2585,6 +2585,83 @@ test('the room nearest to the walker is ready first, and no room waits for the s
   assert.ok(log.indexOf('sun shop') < log.indexOf('street 5'))
   // The streets go on while a shop has to wait.
   assert.ok(log.slice(log.indexOf('sun shop'), log.indexOf('ready market')).filter(entry => entry.startsWith('street')).length >= 5)
+})
+
+test('on a phone each room is prepared on the way to it, one after the other', async () => {
+  const street = new T.Group(), asked = []
+  street.position.z = 10
+  const rooms = [['market', 300], ['flat', 100], ['sun shop', 130]].map(([name, x]) => {
+    const at = new T.Object3D()
+    at.position.x = x
+    street.add(at)
+    return Object.assign(() => at, { at, title: name })
+  })
+  let ready
+  const look = roomsAhead(rooms, ({ title }) => new Promise(resolve => {
+    asked.push(title)
+    ready = () => { resolve(); return new Promise(setImmediate) }
+  }))
+  look({ x: -30, z: 10 })
+  assert.deepEqual(asked, [], 'too far away')
+  look({ x: 0, z: 10 })
+  look({ x: 40, z: 10 })
+  assert.deepEqual(asked, ['flat'], 'the walk has to go on meanwhile')
+  await ready()
+  look({ x: 40, z: 10 })
+  await ready()
+  look({ x: 90, z: 10 })
+  assert.deepEqual(asked, ['flat', 'sun shop'])
+  look({ x: 290, z: 10 })
+  await ready()
+  look({ x: 100, z: 10 })
+  assert.deepEqual(asked, ['flat', 'sun shop', 'market'], 'each of them once')
+})
+
+test('a sheet that only the program of a material knows is painted in the pauses and sent before the room is drawn', async () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), at = new T.Group(), log = []
+  const shade = new T.CanvasTexture({ width: 8, height: 8 }), material = new T.MeshLambertMaterial()
+  at.add(new T.Mesh(new T.BoxGeometry(), material))
+  scene.add(at, camera)
+  paintLater(shade, (function* () { log.push('first strokes'); yield; log.push('last strokes') })())
+  const renderer = {
+    info: { programs: [] }, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {}, compile() {},
+    properties: { get: asked => asked === material ? { uniforms: { shade: { value: shade }, size: { value: 2 } } } : {} },
+    initTexture(map) { log.push(map === shade ? 'sent' : 'another') },
+    render() { log.push('drawn') },
+  }
+  await drawLater(renderer, scene, camera, () => [], [{ at, surfaces: at.children }], () => new Promise(setImmediate))
+  assert.deepEqual(log, ['first strokes', 'last strokes', 'sent', 'drawn'])
+})
+
+test('long work gives everybody else a turn, and comes to the same as in one go', async () => {
+  function* sum(of) {
+    let all = 0
+    for (const value of of) { yield; all += value }
+    return all
+  }
+  let turns = 0
+  const pause = async () => { turns++ }
+  assert.equal(await inTurns(sum([1, 2, 3]), pause, 0), 6)
+  assert.equal(turns, 3)
+  assert.equal(await inTurns(sum([1, 2, 3]), pause, 1000), 6)
+  assert.equal(turns, 3, 'short work needs none')
+  assert.equal(atOnce(sum([1, 2, 3])), 6)
+})
+
+test('what the first picture measures is measured before it, one shape at a time', () => {
+  const scene = new T.Scene(), shape = (count, usage) => {
+    const position = new T.BufferAttribute(new Float32Array(3 * count), 3)
+    if (usage) position.setUsage(usage)
+    const mesh = new T.Mesh(new T.BufferGeometry().setAttribute('position', position))
+    scene.add(mesh)
+    return mesh
+  }
+  const hill = shape(3000), twin = new T.Mesh(hill.geometry), house = shape(2400), cup = shape(30), sails = shape(3000, T.DynamicDrawUsage), hidden = shape(3000)
+  scene.add(twin)
+  hidden.visible = false
+  assert.equal([...sized(scene)].length, 2)
+  assert.ok(hill.geometry.boundingSphere && house.geometry.boundingSphere)
+  for (const mesh of [cup, sails, hidden]) assert.equal(mesh.geometry.boundingSphere, null)
 })
 
 test('the map does not wait for its relief, which is worked out a little at a time with every height read once', () => {

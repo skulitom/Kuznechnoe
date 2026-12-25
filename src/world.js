@@ -156,7 +156,7 @@ import { approaches, routePlants } from './okunovka.js'
 import { asset, binary } from './assets.js'
 import { pictures } from './pictures.js'
 import { roomLamps } from './roomLamps.js'
-import { alone as only, changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programKind, programsReady, sized, surfacesOf } from './warmUp.js'
+import { alone as only, changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programKind, programsReady, roomsAhead, sized, surfacesOf } from './warmUp.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
@@ -1197,6 +1197,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
     limitRidges(mode === 'walk' ? camera.position : null, canvas.height, camera.projectionMatrix.elements[5])
     renderer.render(scene, camera)
+    if (mode === 'walk') furnishAhead?.(camera.position)
     showPoints?.look(marks)
     tv.project(state, visitors)
   }
@@ -1249,8 +1250,20 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // The furniture of the rooms, the cats and the things for the pockets. Any of this would
   // stop the walk for as long as it takes, so it is made a step at a time, whenever the page
   // has nothing else to do. Whoever comes near earlier gets the rest at once. A phone has
-  // less memory, so there each thing waits until it is needed.
+  // less memory, so there each thing waits until it is needed, and a room until somebody is on
+  // the way to it.
   const later = small ? [] : [...rooms, ...cats.models, lovers.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]
+  // A mirror would draw the lake shore once more.
+  const known = new Set(lake.mirrors)
+  function madeLater(make) {
+    let surfaces
+    return { make, at: make.at, ahead: make.ahead, dry: () => painting?.dry(60000), get surfaces() { return surfaces ??= surfacesOf([make()].flat(), known) } }
+  }
+  const furnishAhead = small && !software ? roomsAhead(rooms, async make => {
+    await drawLater(renderer, scene, camera, () => [], [madeLater(make)])
+    // Hands and feet find the furniture from now on too.
+    seen.refresh()
+  }) : null
   async function meanwhile(wait) {
     let waiting = true
     const over = () => { waiting = false }
@@ -1269,12 +1282,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // The page has things of its own to do while the last programs compile and the last sheets
   // dry. It waits for them right before the first picture. `s` is where the visit begins.
   async function ready(s) {
-    // A mirror would draw the lake shore once more.
-    const known = new Set(lake.mirrors), spot = new T.Vector3()
-    const indoors = later.map(make => {
-      let surfaces
-      return { make, at: make.at, ahead: make.ahead, dry: () => painting?.dry(60000), get surfaces() { return surfaces ??= surfacesOf([make()].flat(), known) } }
-    })
+    const indoors = later.map(madeLater), spot = new T.Vector3()
     // What is in sight from the start has to be there now, and so do its programs.
     const inSight = ({ make, at }) => make === showNewYear.furnish ? s.event === 'new-year' :
       at && s.mode === 'walk' && at.getWorldPosition(spot).distanceTo({ x: s.x, y: spot.y, z: s.z }) < make.reach

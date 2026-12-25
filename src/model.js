@@ -145,7 +145,7 @@ import { hangLamp, roadsidePosts } from './lampPosts.js'
 import { stairwell } from './stairwell.js'
 import { residences } from './residences.js'
 import { rand } from './landscape.js'
-import { paintLater } from './latePaint.js'
+import { letGo, paintLater } from './latePaint.js'
 import { frontNumbers, houseFronts, sandNumbers, vergeSand } from './streetPaint.js'
 import { roofSnow } from './roofSnow.js'
 
@@ -158,7 +158,7 @@ let shop
 // Lend the workers of a paint shop to the town. Without them, or once the shop
 // is closed, the page paints everything itself.
 export const paintWith = help => { shop = help }
-function surface(width, height, draw, { away, ...options } = {}) {
+export function surface(width, height, draw, { away, ...options } = {}) {
   const map = new T.Texture()
   function paint() {
     const cv = document.createElement('canvas')
@@ -170,6 +170,9 @@ function surface(width, height, draw, { away, ...options } = {}) {
     map.image = cv
     map.needsUpdate = true
     if (strokes?.next) paintLater(map, strokes)
+    // The graphics card has it from then on, and the page can paint it again. On a phone the
+    // sheets of all the rooms would take 350 MB.
+    if (away) map.onUpdate = () => letGo(map, paint)
   }
   if (!away || !shop?.order(map, away, paint)) paint()
   map.anisotropy = 8

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { putAway } from './putAway.js'
+import { atOnce } from './frameBudget.js'
 
 // Local y is measured from the floor and d increases towards the back wall.
 // Batch fixtures, merchandise and printed faces without individual draw calls.
@@ -80,13 +81,15 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
     const pt = (u, v) => [x - u * nd, y + v, d + u * nx]
     panel(map, [pt(-w / 2, -h / 2), pt(w / 2, -h / 2), pt(w / 2, h / 2), pt(-w / 2, h / 2)], uv, color)
   }
-  function finish() {
+  // One mesh after the other, for whoever has only a moment at a time.
+  function* steps() {
     for (const [list, geo] of [
       [cubes, () => new T.BoxGeometry()],
       [round, () => new T.CylinderGeometry(1, 1, 1, sides)],
       [fruit, () => new T.SphereGeometry(1, ...ball)],
     ]) {
       if (!list.length) continue
+      yield
       const g = geo()
       const n = g.getAttribute('normal'),
         colors = []
@@ -131,6 +134,7 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
       meshes.set([cubes, round, fruit].indexOf(list), inst)
     }
     for (const [map, f] of faces) {
+      yield
       const g = new T.BufferGeometry()
       g.setIndex(f.indices)
       g.setAttribute('position', new T.Float32BufferAttribute(f.p, 3))
@@ -142,5 +146,5 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
       group.add(new T.Mesh(g, mat))
     }
   }
-  return { box, cylinder, produce, panel, sheet, label, finish, mark, since, hide: putAway(meshes) }
+  return { box, cylinder, produce, panel, sheet, label, steps, finish: () => atOnce(steps()), mark, since, hide: putAway(meshes) }
 }
