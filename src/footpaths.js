@@ -126,7 +126,7 @@ export function footpaths(wooded) {
       looseGround(s, assets)
     }
   }
-  return { add, keepClear, trim, draw, clear: () => [drawn, bare].forEach(tiles => tiles.clear()) }
+  return { add, keepClear, trim, draw }
 }
 
 // All materials share world-space grain. Use the clearest tread and blend

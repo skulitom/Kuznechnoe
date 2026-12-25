@@ -103,7 +103,7 @@ import { quickSheets } from './sheetUpload.js'
 import { cutExcavation, ruinsLocal, ruinsZone, trackMargin, trail as ruinsTrail, wallDistance } from './forestPlan.js'
 import { camps } from './firePlan.js'
 import { meadow } from './meadow.js'
-import { plantPatches, wildPlants, partPlants } from './wildPlants.js'
+import { onArrival, partPlants, plantPatches, wildPlants } from './wildPlants.js'
 import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
 import { fallenSticks } from './fallenSticks.js'
@@ -659,26 +659,21 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const patches = plantPatches(plants, roads, cleared, (x, z, gap) => streams.inside(x, z, gap) || streams.inPond(x, z))
   await rest()
   const atlas = plantAtlas()
-  // The plants of the forest join them once its trees are known.
-  let forestPlants
-  // So do those of the meadows, but they stay in lists of their own.
-  let fieldGround
-  const joined = new Map()
-  const lowPlants = {
-    get(key) {
-      const near = (forestPlants ?? patches).get(key), i = Math.round(key / 1000), more = fieldGround?.plot(i, key - 1000 * i).herbs
-      if (!more?.length) return near
-      if (!near?.length) return more
-      if (!joined.has(key)) {
-        const all = new Float32Array(near.length + more.length)
-        all.set(near)
-        all.set(more, near.length)
-        joined.set(key, all)
-      }
-      return joined.get(key)
-    },
-  }
-  const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas)
+  // The plants of the forest join them once its trees are known. So do those of the meadows, but they
+  // stay in lists of their own.
+  let forestPlants, fieldGround
+  const lowPlants = onArrival(key => {
+    const near = forestPlants.get(key), i = Math.round(key / 1000), more = fieldGround.plot(i, key - 1000 * i).herbs
+    if (!more.length) return near
+    if (!near?.length) return more
+    const all = new Float32Array(near.length + more.length)
+    all.set(near)
+    all.set(more, near.length)
+    return all
+  })
+  // The highest ground in a patch, and ten metres more for what grows on rocks.
+  const summit = (i, j) => 10 + Math.max(...Array.from({ length: 25 }, (_, k) => H(16 * i + 4 * (k % 5), 16 * j + 4 * Math.floor(k / 5))))
+  const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas, summit)
   await rest()
   const forage = wildSpots((x, z) => !trodden.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
   const showForage = forageView(scene, camera, forage, floor, season, breeze, small, (x, z, r, far) => lowBerries(x, z, r).concat(plantains(x, z, r), nettles(x, z, far)))
@@ -817,7 +812,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showSnakes = snakeView(scene)
   await rest()
   const insects = smallWings({
-    heads: flowerHeads({ patches, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
+    // After a jump the insects look round before any plant is drawn, so what grows in the woods there is set out for them.
+    heads: flowerHeads({ patches: { get: key => (lowPlants.get(key), patches.get(key)) }, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
       field: (i, j, season) => openFlowers(fieldGround.plot(i, j).blooms, season),
       open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1) }),
     ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
@@ -905,7 +901,6 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showCrickets = cricketView(scene, material => materials.prepare(material))
   let rippled = 0
   const cats = neighbourhoodCats(scene, H, trodden)
-  walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
   const showNotes = notesView(scene, reduced), showLost = lostView(scene), showTapes = tapeView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
