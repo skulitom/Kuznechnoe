@@ -3,6 +3,7 @@
 import { isMushroom } from './mushroomPlan.js'
 import { sledId } from './sledPlan.js'
 import { mains } from './powerCut.js'
+import { reading } from './posterPlan.js'
 
 const { hypot } = Math
 
@@ -16,7 +17,7 @@ const leap = 60
 
 export function feats({ s, player, bag, friends, fishing, sledding, campfire, cats, animals }) {
   const walked = [0, 0, 0, 0], others = new Map()
-  let followed = 0, leapt = -Infinity, began
+  let followed = 0, leapt = -Infinity, began, gaze
 
   function alone(moved) {
     if (fishing?.line.stage === 'caught') bag.note('fishes', fishing.line.id)
@@ -29,6 +30,10 @@ export function feats({ s, player, bag, friends, fishing, sledding, campfire, ca
     if (animals()?.held?.kind === 'squirrel') bag.unlock('squirrel')
     if (s.swimming && s.season === 1 && s.timeOfDay === 'night') bag.unlock('whiteSwim')
     if (mains(s) < .5) bag.unlock('dark')
+    // A poster has been read after two looks in a row, not in passing.
+    const poster = reading(s, player.surface(s.x, s.z) + s.jump)
+    if (poster && poster === gaze) bag.hear(poster.name)
+    gaze = poster
     // Rare rockets were there to be found before they counted for anything.
     const [rares, all] = bag.progress('rares')
     if (rares) bag.unlock('rare')

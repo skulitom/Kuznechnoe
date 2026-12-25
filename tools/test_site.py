@@ -1082,23 +1082,21 @@ def pet_cat(mobile=False):
     # Nyusha stays indoors, so she is in the album but not among the roaming cats.
     locals = album()
     assert sorted(locals) == sorted([c['name'] for c in moved] + ['Nyusha']), locals
-    assert (' м · ' if mobile else ' m · ') in p.locator('[data-find=Ryzhik]').inner_text()
+    # The one petted above has a bearing. About the others there is only what they were last seen near.
+    ways = p.locator('[data-find]:visible')
+    assert ways.count() == 1 and (' м · ' if mobile else ' m · ') in p.locator('[data-find=Ryzhik]').inner_text()
+    assert p.locator('[data-cat=Persik]').inner_text().startswith('Видели рядом: ' if mobile else 'Last seen near: ')
     if mobile:
         p.locator('[data-cats=visitors]').tap()
     else:
         click('[data-cats=visitors]')
     guests = album()
     assert len(guests) == 9 and not set(guests) & set(locals), guests
-    assert p.locator('[data-out]').inner_text() == '0 / 9'  # a clear summer day
-    # The third page has a riddle for each hidden cat and no way to it.
-    if mobile:
-        p.locator('[data-cats=hiders]').tap()
-    else:
-        click('[data-cats=hiders]')
-    hidden = album()
-    assert len(hidden) == 9 and not set(hidden) & {*locals, *guests}, hidden
+    assert p.locator('[data-out]').is_hidden()  # a clear summer day
+    # A rumour about each, and no way to it. Nobody has read a poster, so there is no word of the missing ones.
     assert all(p.locator('[data-cat]').evaluate_all('lines => lines.map(l => !l.hidden && l.textContent.length > 15)'))
     assert not p.locator('[data-find]:visible').count()
+    assert not p.locator('[data-cats=hiders]').count()
     key('q')
 
 

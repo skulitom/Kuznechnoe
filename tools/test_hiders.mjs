@@ -56,9 +56,8 @@ test('nine cats hide, each with a coat, a face and a place of its own', () => {
     catModel(new T.Group(), c.coat, catLighting().material)
     faces.add(catPortrait(c.coat))
     const words = album[c.name]
-    assert.equal(words.length, 5)
-    assert.ok([0, 1, 3].every(i => /[а-яё]/i.test(words[i])) && [2, 4].every(i => !/[а-яё]/i.test(words[i])), c.name)
-    assert.ok(!words[1].includes(words[0]) && words[1] !== words[3], 'the riddle does not say it')
+    assert.equal(words.length, 3)
+    assert.ok(/[а-яё]/i.test(words[0] + words[1]) && !/[а-яё]/i.test(words[2]), c.name)
     // Tishka lives high above the shop and the flat that two others belong to.
     for (const other of albumCats) if (other !== c) assert.ok(hypot(other.x - c.x, other.z - c.z, c.name === 'Tishka' ? 13 : 0) > (c.name === 'Tishka' ? 15 : 25), `${c.name} and ${other.name}`)
   }

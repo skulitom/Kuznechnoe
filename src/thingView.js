@@ -127,7 +127,7 @@ export function thingView(scene, reduced) {
       }
       const { x, y, z } = item, age = item.age ?? 0
       // Not on its way into this player's hands, nor lying far off. From a high roof it may fly there.
-      mesh.visible = !(age - item.asked < .7) && !(item.g && age >= item.crash) && (!eye || age < item.touch || Math.hypot(x - eye.x, z - eye.z) < 120)
+      mesh.visible = !item.held && !(age - item.asked < .7) && !(item.g && age >= item.crash) && (!eye || age < item.touch || Math.hypot(x - eye.x, z - eye.z) < 120)
       if (!mesh.visible) continue
       if (!item.k) {
         mesh.position.set(x, y + .185, z)

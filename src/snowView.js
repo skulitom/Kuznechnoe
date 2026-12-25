@@ -2,6 +2,7 @@ import * as T from 'three'
 import { maxPrints, printLife, radius } from './snowPlay.js'
 import { carryView } from './carryHand.js'
 import { snowWriting } from './sparklerView.js'
+import { smooth } from './throwPose.js'
 
 // One sole, mirrored for the other boot. The bright lip is displaced powder,
 // with a darker toe and heel where the lugs compressed the snow.
@@ -153,8 +154,9 @@ export function snowView(scene, camera, roads, reduced) {
     writing?.(play)
     balls.count = powder.count = 0
     for (const b of play.balls) {
-      if (!b.remote && b.age < 0.025) continue
-      matrix.makeRotationX(b.age * 8).setPosition(b.x, b.y, b.z)
+      if (b.age < b.held) continue
+      const [x, y, z] = b.aside, f = 1 - smooth(b.age, b.held, .4)
+      matrix.makeRotationX(b.age * 8).setPosition(b.x + f * x, b.y + f * y, b.z + f * z)
       balls.setMatrixAt(balls.count++, matrix)
     }
     for (const burst of play.bursts) {

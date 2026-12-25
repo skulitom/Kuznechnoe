@@ -1,6 +1,7 @@
 import { bounds, eyeHeight } from './walk.js'
 import { crackerIds, crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
 import { fall, hand as letGo } from './rooms.js'
+import { leavesAt } from './throwPose.js'
 
 export const maxLive = 40, maxBlasts = 24
 export const smokeLife = { petards: 2.6, owls: 5.2 }
@@ -57,12 +58,13 @@ export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = ()
       vz: trim(-cos(yaw) * cos(pitch) * speed + .6 * run.z),
       left: trim(max(tick, left)), seed: Math.floor(Math.random() * 0x100000000), at: Date.now(),
     }
+    s.flung = max(0, (effort - .36) / 1.2)
     if (s.cracker === lit) s.crackerThrow = 0
     s.crackerLit = 0
     lit = null
     queued = false
     noise('toss', shot)
-    receive(shot)
+    receive({ ...shot, held: leavesAt('arm', s.flung) })
     send(shot)
   }
   function use() {

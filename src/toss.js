@@ -16,6 +16,7 @@ import { blowTime, puffs } from './dandelion.js'
 import { strewTime } from './feedPlan.js'
 import { along, flingTime, gliders, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
 import { hand, meets, rebound } from './rooms.js'
+import { leavesAt, throwWay } from './throwPose.js'
 
 const gravity = 9.81
 export const thick = .05
@@ -271,7 +272,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
 // `hold` takes something else in hand, `stop` ends a meal after this mouthful,
 // and `drops` is everything lying about.
 export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bins = [], fits = () => true, self = () => 0, take = () => {}, strength = () => 7.3, random = Math.random }) {
-  s.pull = 0
+  s.pull = s.flung = 0
   s.fling = Infinity
   let held, pressed = false, late = false, after, thrown = 0, waiting = false, swept = 0, trod
   const time = () => held ?? 0
@@ -402,6 +403,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     const thing = quiet() && !eating() && inHand()
     if (!thing || thing.k === deckId) return
     thrown++
+    s.flung = force
     const { k, lit } = thing
     // These have throws of their own: a burning fuse, hooks that cling to a
     // coat, and snow that bursts.
@@ -456,7 +458,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (!send(item)) return
     if (!given) {
       after = part(thing)
-      s.fling = 0
+      s.fling = s.flung = 0
     }
     sound('toss', s)
     return thing.k
@@ -493,7 +495,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
         legs: [[from.x - x, from.y - y, from.z - z, (x - from.x) / t, (y - from.y) / t + gravity / 2 * t, (z - from.z) / t, t]] })
     }
     if (isRest(s.food)) {
-      s.fling = 0
+      s.fling = s.flung = 0
       after = null
     }
     return true
@@ -536,15 +538,19 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (s.fling < Infinity) {
       moving = true
       s.fling += dt
-      if (s.fling >= flingTime) hold(after ?? null)
+      // The thumb tucks itself in under the next burr by itself.
+      if (s.fling >= flingTime) after === 'burs' && s.finds === after ? changed() : hold(after ?? null)
     }
     waiting = false
+    // Your own throw is still in the hand for a moment.
+    const holding = s.fling < leavesAt(throwWay(s.finds || s.food), s.flung)
     const sweeping = (swept += dt) > 5
     if (sweeping) swept = 0
     for (const [id, item] of drops()) {
       if (!item.k) continue
       const before = item.age ?? 0
       item.age = before + dt
+      item.held = holding && item.age < .2 && item.by === self()
       const flying = before < (item.time ?? 0)
       if (flying && item.age >= item.time && item.b !== undefined && item.by === self()) bag.bin(hypot(item.legs[0][0], item.legs[0][2]))
       if (id > 0 && caught(item)) {

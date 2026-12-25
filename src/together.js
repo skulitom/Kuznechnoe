@@ -44,6 +44,12 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
   let yaw, pitch, back = false
   const actionChanged = poseActions()
   const visitors = new Map()
+  // A friend's arm swings as something leaves their hand, and their thumb flicks a bur.
+  function throws(slot, what, force = 1) {
+    const avatar = visitors.get(slot)?.avatar
+    if (what === 'burs') avatar?.flick()
+    else avatar?.fling(Math.max(0, Math.min(1, force)))
+  }
   // The rockets each friend has left standing, by player.
   const standing = new Map()
   // Burs on each friend's clothes, and those just thrown that they have not
@@ -333,7 +339,10 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     sample: remember,
     conditions: () => s,
     onConditions,
-    onThrow,
+    onThrow(p, slot) {
+      throws(slot, 'snowball', ((p.speed ?? 17) - 6) / 13)
+      onThrow(p, slot)
+    },
     onPaint,
     nextPaint,
     onSketch: (text, link, guest, who, me) => sketch?.receive(text, link, guest, who, me),
@@ -346,7 +355,10 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       if (p) p.planted = points
       invalidate()
     },
-    onCracker,
+    onCracker(shot, slot) {
+      throws(slot, 'cracker', Math.hypot(shot.vx, shot.vy, shot.vz) / 12)
+      onCracker(shot)
+    },
     worn: () => s.worn ?? [],
     onWorn(burs, slot) {
       clothes.set(slot, burs)
@@ -378,7 +390,10 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       onSign(what, p, to === party.slot && what !== 'bur')
       invalidate()
     },
-    onBur,
+    onBur(shot, slot) {
+      throws(slot, 'burs')
+      onBur(shot, slot)
+    },
     onBlow,
     onFeed,
     onStick({ bur, seed }, slot) {
@@ -446,10 +461,12 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       world.cats.hear(list, s, performance.now() < settling)
       invalidate()
     },
-    // A friend's arm swings as the thing leaves their hand.
     onItems(item) {
       keeping = Math.min(keeping, 2)
-      if (item?.legs && item.by !== party.slot) visitors.get(item.by)?.avatar.fling()
+      if (item?.legs && item.by !== party.slot) {
+        const [, , , a, b, c] = item.legs[0]
+        throws(item.by, item.k, (Math.hypot(a, b, c) - 3) / 11)
+      }
       if (item?.k) onThing(item)
       invalidate()
     },

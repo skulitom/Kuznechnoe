@@ -6,6 +6,7 @@ import { isCracker } from './crackerPlan.js'
 import { food, isFood, isRest, staysInHand } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
 import { fall } from './rooms.js'
+import { leavesAt, swingTime } from './throwPose.js'
 
 export const printLife = 20
 export const maxPrints = 256
@@ -192,6 +193,8 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
       x: p.x, z: p.z, y: p.y + (p.seat || p.seatYaw != null ? .7 : 1.63 - p.crouch),
       vx: -Math.sin(p.yaw) * horizontal, vy: -Math.sin(p.pitch) * fast, fast,
       vz: -Math.cos(p.yaw) * horizontal, remote, source, age: 0,
+      // Drawn from the hand, a little to the right of the eyes. Your own leaves it a moment later.
+      held: remote ? 0 : leavesAt('arm', s.flung), aside: [.17 * Math.cos(p.yaw), -.16, -.17 * Math.sin(p.yaw)],
     })
     if (!remote) sound('throw')
     return true
@@ -211,6 +214,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
       sound('scoop')
     } else if (choice === 'throw') {
       aimed = aim(fast)
+      if (!fast) s.flung = 1
       if (!launch({ ...s, y: player.surface(s.x, s.z) + s.jump, ...aimed }, false)) return
       s.hasSnowball = s.snowball = false
       thrown = time
@@ -302,7 +306,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
       prints.shift()
       revision++
     }
-    const moving = balls.length || bursts.length || lifting || time - thrown < 0.28
+    const moving = balls.length || bursts.length || lifting || time - thrown < swingTime + .05
     while (bursts.length && time - bursts[0].born >= burstLife) bursts.shift()
     if (balls.length) {
       const targets = friends.map(p => body(p))

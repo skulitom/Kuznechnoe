@@ -107,13 +107,15 @@ import {
   Moon,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
-import { badges, chapters } from './badges.js'
-import { album, slotKey, slotKeys, themes } from './pocket.js'
+import { badges, chapters, riddles, sealed } from './badges.js'
+import { posterOf } from './posterPlan.js'
+import { places } from './places.js'
+import { album, rumours, slotKey, slotKeys, themes } from './pocket.js'
 import { kindName, pockets, verbOf } from './items.js'
 import { cassettes, deckId, isTape, tapeNumber } from './tapeList.js'
 import { kinds as inPockets, space } from './lostPlan.js'
 import { secrets } from './secrets.js'
-import { tr, english } from './language.js'
+import { tr, english, labelOf } from './language.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
 import { Mushroom } from './mushroomIcon.js'
@@ -229,17 +231,22 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
   const amount = n => n.toLocaleString(english ? 'en-US' : 'ru-RU')
-  // Nyusha never leaves her flat, nor does a hidden cat its hiding place, so the phone knows where
-  // they are once somebody has met them. The name of a cat is only told to those who have.
+  // Where a cat is just now, for those who have met it. Nyusha never leaves her flat, nor does a
+  // hidden cat its hiding place.
   const spotOf = (name, out) => {
-    const met = bag.seen.has(name), home = cats.find(c => c.name === name), stays = name === 'Nyusha' || home.hidden
-    const at = out.find(c => c.name === name) ?? (stays && met ? home : null)
-    return at && { x: at.x, z: at.z, name: met ? [album[name][0], name] : ['Кошка', 'A cat'] }
+    const home = cats.find(c => c.name === name), stays = name === 'Nyusha' || home.hidden
+    const at = bag.seen.has(name) && (out.find(c => c.name === name) ?? (stays ? home : null))
+    return at && { x: at.x, z: at.z, name: [album[name][0], name] }
   }
-  // Where a cat lives. A hidden one that nobody has found has a riddle instead.
-  const haunt = name => {
-    const [, where, place, ...found] = album[name]
-    return found.length && bag.seen.has(name) ? text(found) : tr(where, place)
+  // Where a cat lives. About one that you have not met there is only what people say.
+  const haunt = (name, out = []) => {
+    if (bag.seen.has(name)) return tr(...album[name].slice(1))
+    const words = posterOf(name)?.words ?? rumours[name], at = !words && out.find(c => c.name === name)
+    return words ? text(words) : at ? tr('Видели рядом: ', 'Last seen near: ') + labelOf(nearest(at)) : tr('Бродит где-то по посёлку', 'Somewhere about the town')
+  }
+  const nearest = ({ x, z }) => {
+    const far = ({ walk }) => Math.hypot(walk[0] - x, walk[1] - z)
+    return places.reduce((best, place) => far(place) < far(best) ? place : best)
   }
   // How far it is and in which direction, for somebody on foot.
   function bearingTo({ x, z }) {
@@ -265,45 +272,49 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
     if (page !== 'cats') return
     const walking = s.mode === 'walk' && catLocations
     const positions = walking ? catLocations(s) : []
-    let count = 0
+    let stranger = false
     for (const cat of cats) {
       const hint = modal.querySelector(`[data-cat="${cat.name}"]`)
       if (!hint) continue
       const here = outNow(cat, s)
       if (cat.when) {
-        hint.closest('.portrait').classList.toggle('out', here)
-        if (here) count++
+        hint.closest('.portrait').classList.toggle('out', here && bag.seen.has(cat.name))
+        stranger ||= here && !bag.seen.has(cat.name)
       }
       const spot = walking && spotOf(cat.name, positions), way = hint.nextElementSibling
       way.hidden = !spot
       hint.hidden = !!spot && !cat.hidden
-      let label = haunt(cat.name)
+      let label = haunt(cat.name, positions)
       if (spot) label = bearingTo(spot)
       const line = spot ? way.lastElementChild : hint
       if (line.textContent !== label) line.textContent = label
     }
     const out = modal.querySelector('[data-out]')
-    if (out) out.textContent = count + ' / ' + visitors.length
+    if (out) out.hidden = !stranger
   }
   function achievements() {
     const entry = id => {
-      const words = badges[id], done = bag.earned.has(id), count = !done && bag.progress(id)
+      const words = badges[id], done = bag.earned.has(id), count = !done && bag.progress(id), riddle = !done && riddles[id]
       return `<div class="entry ${done ? 'earned' : ''}" data-badge="${id}">
         <i>${icon(badgeIcons[id], 22)}</i>
-        <div><b>${text(words)}</b><small>${tr(words[2], words[3])}</small>
+        <div><b>${text(words)}${sealed.has(id) ? `<u title="${tr('Было тайным', 'Was a secret')}">${icon(Sparkles, 13)}</u>` : ''}</b><small>${riddle ? text(riddle) : tr(words[2], words[3])}</small>
         ${count?.[0] ? `<progress value="${count[0]}" max="${count[1]}" aria-label="${count[0]} / ${count[1]}"></progress>` : ''}</div>
         ${done ? `<span aria-label="${tr('Получено', 'Unlocked')}" role="img">${icon(Check, 18)}</span>`
           : count?.[0] ? `<em aria-hidden="true">${amount(count[0])}<small>/ ${amount(count[1])}</small></em>` : ''}
       </div>`
     }
-    return chapters.map(({ name, note, ids }) => `<h3 class="chapter">${text(name)}
+    // The secret ones only show how many are left. What they are comes out when they happen.
+    const secret = left => left ? `<div class="secrets" role="img" aria-label="${tr('Тайные', 'Secret')}: ${left}">${'<i aria-hidden="true">?</i>'.repeat(left)}</div>` : ''
+    return `<p class="chapterNote">${tr('За каждым «?» стоит тайное достижение. Оно откроется, когда случится', 'Behind every “?” is a secret achievement. It opens when it happens')}</p>
+    ${chapters.map(({ name, note, ids }) => `<h3 class="chapter">${text(name)}
       <span>${ids.filter(id => bag.earned.has(id)).length} / ${ids.length}</span></h3>
-      ${note ? `<p class="chapterNote">${text(note)}</p>` : ''}${ids.map(entry).join('')}`).join('')
+      ${note ? `<p class="chapterNote">${text(note)}</p>` : ''}${ids.filter(bag.revealed).map(entry).join('')}${secret(ids.filter(id => !bag.revealed(id)).length)}`).join('')}`
   }
   function catAlbum() {
     catTab ??= visitors.some(cat => outNow(cat, s)) ? 'visitors' : 'locals'
     const guests = catTab === 'visitors', hidden = catTab === 'hiders'
-    const group = cats.filter(c => (c.hidden ? 'hiders' : c.when ? 'visitors' : 'locals') === catTab)
+    const all = bag.knownCats(), group = all.filter(c => (c.hidden ? 'hiders' : c.when ? 'visitors' : 'locals') === catTab)
+    const missing = all.some(c => c.hidden), more = missing && all.length < cats.length
     const cards = group.map(({ name, coat, when }) => {
       const seen = bag.seen.has(name)
       const [ru] = album[name]
@@ -311,22 +322,22 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
         ? `<span role="img" aria-label="${tr('Поглажен', 'Petted')}">${icon(Heart, 14)}</span>` : ''
       const clue = when && visitClues[when]
       return `<div class="portrait ${seen ? 'met' : ''}">
-        ${catPortrait(seen ? coat : 'unknown')}
-        <div><b>${seen ? tr(ru, name) : tr('Не найден', 'Not found')}${heart}</b>
+        ${catPortrait(seen || hidden ? coat : 'unknown')}
+        <div>${seen || hidden ? `<b>${tr(ru, name)}${heart}</b>` : ''}
         <small data-cat="${name}">${haunt(name)}</small>
         <button class="catWay" data-find="${name}" title="${tr('Показать на карте', 'Show on the map')}" hidden>${icon(MapPinned, 13)}<em></em></button></div>
-        ${clue ? `<div class="visitWhen">${icon(clue[2], 16)}${text(clue)}</div>` : ''}
+        ${clue && seen ? `<div class="visitWhen">${icon(clue[2], 16)}${text(clue)}</div>` : ''}
       </div>`
     })
     return `<div class="catSwitch">
-      ${[['locals', PawPrint, tr('Местные', 'Locals')], ['visitors', MoonStar, tr('Гости', 'Visitors')], ['hiders', Search, tr('Тайные', 'Hidden')]]
+      ${[['locals', PawPrint, tr('Местные', 'Locals')], ['visitors', MoonStar, tr('Гости', 'Visitors')], ...missing ? [['hiders', Search, tr('Пропавшие', 'Missing')]] : []]
         .map(([id, shape, label]) => `<button data-cats="${id}" aria-pressed="${id === catTab}">${icon(shape, 15)}${label}</button>`).join('')}
     </div>
-    ${hidden ? `<div class="visitCount">${tr('Сидят на месте в любую погоду. Слушайте, кто мяукает', 'They stay put in any weather. Listen for a meow')}
-      <b>${group.filter(c => bag.seen.has(c.name)).length} / ${group.length}</b></div>` : group.some(c => !bag.seen.has(c.name)) ? `<div class="visitCount">${tr('Погладьте кошку, чтобы добавить её в альбом', 'Pet a cat to add it to your album')}</div>` : ''}
-    ${guests ? `<div class="visitCount">${tr('Сейчас на прогулке', 'Out now')} <b data-out></b></div>` : ''}
+    ${hidden ? '' : group.some(c => !bag.seen.has(c.name)) ? `<div class="visitCount">${tr('Погладьте кошку, чтобы добавить её в альбом', 'Pet a cat to add it to your album')}</div>` : ''}
+    ${guests ? `<div class="visitCount" data-out hidden><b>${tr('Сейчас на улице кто-то незнакомый', 'Somebody you have not met is out now')}</b></div>` : ''}
     <div class="album${guests ? ' visitors' : hidden ? ' hiders' : ''}">${cards.join('')}</div>
-    <div class="tip">${icon(Heart, 15)}${tr('Поглажено', 'Petted')} · ${bag.petted.size} / ${cats.length}</div>`
+    <div class="tip">${icon(hidden && more ? Search : Heart, 15)}${hidden && more ? tr('Кто-то ещё не вернулся домой. Читайте объявления и слушайте, кто мяукает', 'Somebody else has not come home. Read the posters and listen for a meow')
+      : `${tr('Поглажено', 'Petted')} · ${bag.petted.size} / ${all.length}`}</div>`
   }
   function secretList() {
     const complete = bag.found.size === secrets.length
@@ -473,7 +484,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
     const kinds = inPockets(s, bag).length
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],
-      cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, cats.length],
+      cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, bag.knownCats().length],
       secrets: [tr('Секреты', 'Secrets'), Orbit, bag.found.size, secrets.length],
       inventory: [tr('Инвентарь', 'Inventory'), Backpack, kinds, space(bag)],
       summits: [tr('Вершины', 'Summits'), FlagTriangleRight, bag.signed.size, tops.length],

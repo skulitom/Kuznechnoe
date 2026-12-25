@@ -8,10 +8,11 @@ import { isGlass } from './glassPlan.js'
 import { puffs } from './dandelion.js'
 import { sparkLife } from './snowPlay.js'
 
+export { swingTime as flingTime } from './throwPose.js'
+
 // Whatever is in the hand can be thrown. A quick click is a gentle toss to a
 // friend, and holding on puts more into it.
 export const tapTime = .17, fullTime = 1.15
-export const flingTime = .3
 export const power = held => Math.max(0, Math.min(1, (held - tapTime) / (fullTime - tapTime)))
 export const speedOf = force => 2.9 + 11.1 * force
 // Sweets are lobbed, and a hard throw goes nearly where you look.
