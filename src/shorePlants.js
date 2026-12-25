@@ -12,7 +12,7 @@ import { okunovka, shoreRock } from './shoreRockPlan.js'
 const { floor, hypot, max, min, sqrt } = Math
 const smooth = (a, b, v) => (v = min(1, max(0, (v - a) / (b - a)))) * v * (3 - 2 * v)
 // Rows of plants hold the place of the kind in this list.
-const sorts = ['bogbean', 'cinquefoil', 'calla', 'cream', 'horsetail', 'loosestrife', 'lobelia']
+const sorts = ['bogbean', 'cinquefoil', 'calla', 'umbel', 'waterhorsetail', 'loosestrife', 'lobelia']
 const tall = { bogbean: .27, cinquefoil: .42, calla: .2 }
 
 // The closed belts of the photographs, along the bank from one point to the next. Each point says how
@@ -35,7 +35,7 @@ const rafts = [
 // They are moved to where the lake has its bank here and no boulder lies, the first loosestrife by 20 m
 // and the others by a few.
 const singles = [
-  ['horsetail', -739.9, -1259.9, 3, 1.1], ['horsetail', -681.5, -1190.5, 3, .8],
+  ['waterhorsetail', -739.9, -1259.9, 3, 1.1], ['waterhorsetail', -681.5, -1190.5, 3, .8],
   ['loosestrife', -989.9, -1407.6, 1, 1], ['loosestrife', -1045.4, -1496.2, 1, 1.1], ['loosestrife', -748.5, -1265, 1, .95],
   ['lobelia', -987.6, -1414.4, 7, 1], ['lobelia', -944.3, -1361.2, 3, 1],
 ]
@@ -151,7 +151,7 @@ export function shorePlan(lakes, streams, roads) {
   // Single white umbels of cowbane and milk-parsley, one to every twelve metres of the belt.
   for (let n = 0; n < way.long / 12; n++) {
     const along = 12 * (n + hash(n, 0, 912)), [x, z] = way.at(along, .7 * hash(n, 0, 913) - .5)
-    if (belt[floor(2 * along)]?.wide > 1.5) put('cream', x, z, .75 + .2 * hash(n, 0, 914))
+    if (belt[floor(2 * along)]?.wide > 1.5) put('umbel', x, z, .78 + .22 * hash(n, 0, 914))
   }
 
   // Loose groups, strung out along the bank.

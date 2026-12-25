@@ -116,7 +116,7 @@ test('the new plants have finite shapes of a modest size, drawn on their own pic
     oakfern: 64, hairgrass: 8, sward: 10, rowan: 80, juniper: 170, strawberry: 16, seal: 40, meadowsweet: 24,
   }
   // Those of the lake shore grow in closed carpets, so there the limits are what they have now.
-  const shore = { bogbean: 28, cinquefoil: 16, calla: 24, loosestrife: 6, lobelia: 120 }
+  const shore = { bogbean: 28, cinquefoil: 16, calla: 24, loosestrife: 6, lobelia: 120, waterhorsetail: 170, umbel: 168 }
   Object.assign(most, shore)
   for (const kind of [...forest, ...Object.keys(shore)]) {
     const g = plantShape(kind), at = g.attributes.position, surface = g.attributes.surface

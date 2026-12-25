@@ -104,7 +104,7 @@ test('the beach, the ice hole, the granite, the lookout and all paths stay open'
 
 test('the plants are as high as they were measured', () => {
   // Metres from the ground to the highest leaf, without the flowers of late May.
-  const high = Object.entries({ bogbean: [.22, .36], cinquefoil: [.35, .51], calla: [.15, .28], cream: [.75, 1], horsetail: [.7, 1.25], loosestrife: [.7, .9], lobelia: [.15, .25] })
+  const high = Object.entries({ bogbean: [.22, .36], cinquefoil: [.35, .51], calla: [.15, .28], umbel: [.75, 1], waterhorsetail: [.7, 1.25], loosestrife: [.7, .9], lobelia: [.15, .25] })
   for (const [kind, [low, tall]] of high) {
     const { position: at, surface } = plantShape(kind).attributes
     let top = 0
@@ -118,14 +118,14 @@ test('what stands alone on the photographs stands alone here', () => {
   const only = kind => all.filter(p => p.kind === kind)
   assert.equal(only('loosestrife').length, 3)
   for (const [x, z, r] of [[-1003, -1393, 21], [-1043, -1494, 4], [-749, -1265, 2]]) assert.equal(near(x, z, r, only('loosestrife')).length, 1)
-  assert.equal(only('horsetail').length, 6)
-  for (const [x, z, r] of [[-745, -1262, 8], [-683, -1183, 10]]) assert.equal(near(x, z, r, only('horsetail')).length, 3)
+  assert.equal(only('waterhorsetail').length, 6)
+  for (const [x, z, r] of [[-745, -1262, 8], [-683, -1183, 10]]) assert.equal(near(x, z, r, only('waterhorsetail')).length, 3)
   // The stems of lobelia by five, off the west shore, and in the eastern arm of the next lake.
   assert.equal(near(-988, -1413, 6, only('lobelia')).length, 7)
   assert.equal(near(-949, -1355, 9, only('lobelia')).length, 3)
   const beyond = only('lobelia').filter(p => p.x < -1100), [height, other] = town.lakes.find(([, outline]) => outlineDistance(outline, -1206, -1522.5) > 0)
   assert.ok(beyond.length === 3 && beyond.every(p => outlineDistance(other, p.x, p.z) > .5 && abs(p.y - height + .03) < .001))
-  assert.ok(only('lobelia').length <= 30 && only('cream').length > 20 && only('cream').length < 80)
+  assert.ok(only('lobelia').length <= 30 && only('umbel').length > 20 && only('umbel').length < 80)
 })
 
 test('a walker has few enough of them around, and the fullest square is quickly set out', () => {
