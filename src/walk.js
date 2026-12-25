@@ -310,8 +310,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (data.buildings.some(([id]) => id === 23155802)) for (const p of squareObstacles()) index(p)
   const waterAt = waterField(data.lakes)
 
-  // The camera and the movement solver must agree about what is underfoot.
+  // The camera and the movement solver must agree about what is underfoot. `laid` is the paving or the
+  // step that the feet have come to, at that very place.
   let roofY = -Infinity, grip = null
+  const laid = { x: 0, z: 0, y: -Infinity }
   function iceAt(x, z) {
     if (s.season !== 3) return -Infinity
     return waterAt(x, z)?.level ?? (hasStation && onRink(x, z) ? iceLevel : frozen(x, z))
@@ -322,7 +324,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   function surface(x, z) {
     if (s.seat && x === s.x && z === s.z) return s.seat.y
     const base = supportSurface(x, z)
-    return x === s.x && z === s.z ? Math.max(base, roofY) : base
+    return x === s.x && z === s.z ? Math.max(base, roofY, x === laid.x && z === laid.z ? laid.y : -Infinity) : base
   }
   // `bare` leaves out the logs, stones and slabs that lie on the ground.
   function baseSurface(x, z, bare) {
@@ -702,7 +704,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     give = off ? firm : tread()
     fallX = fallZ = 0
     // Whoever is on a bridge does not feel the bank under it.
-    if (off || ground > land(s.x, s.z) + 0.1) return
+    if (off || ground > land(s.x, s.z) + 0.12) return
     const reach = 0.3
     fallX = (land(s.x - reach, s.z) - land(s.x + reach, s.z)) / (2 * reach)
     fallZ = (land(s.x, s.z - reach) - land(s.x, s.z + reach)) / (2 * reach)
@@ -1699,7 +1701,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (Math.abs(vz) < 0.001) vz = 0
 
       const allowed = airborne ? 0.015 : stepHeight, fromX = s.x, fromZ = s.z, up = outside && aloft()
-      let next = ground, pull = 0, nextRoof = roofY, top = 0, support = -Infinity, lean = 0, slope = 0, wall = false
+      let next = ground, pull = 0, nextRoof = roofY, top = 0, support = -Infinity, paved = -Infinity, lean = 0, slope = 0, wall = false
       // Whether the body fits there, and how high it would stand. Only the step that the
       // player asks for is `pushing`: it can shorten a jump or bring the hands up to a ledge.
       function fits(x, z, pushing) {
@@ -1726,6 +1728,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         // Nobody steps off a roof into a gap without a way out, like the one between two rows of garages.
         if (Number.isFinite(roofY) && !Number.isFinite(support) && feet > base + 1.5 && start(x, z, 1, false, true).error) return false
         top = Math.max(base, support)
+        // Feet stand on what is drawn there, and not in it.
+        paved = outside && tops ? tops.under(x, z, feet, allowed) : -Infinity
+        if (paved > top + .02) top = paved
+        else paved = -Infinity
         if (lid < (airborne ? feet : top) + height) return false
         // Whoever holds a friend's rope is tied to the tree as well, and takes no step over the edge
         // or on to rock that nobody can stand on.
@@ -1778,6 +1784,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (hasSun && (s.sunUpper || inSunShop(x, z))) s.sunUpper = sunUpper(x, z, s.sunUpper)
         next = top
         nextRoof = support
+        Object.assign(laid, { x, z, y: paved })
         return part
       }
       // Along the wall that was touched last, with the part of the pace that goes that way. Hands and
@@ -1846,8 +1853,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         pressed = wall && Math.hypot(vx, vz) < .4 * wish ? pressed + t : Math.max(0, pressed - 3 * t)
       }
       const drop = ground - next
-      // Over the edge of a rock the boots lose it at once, at any pace.
-      const off = drop > .06 && rock?.near(s.x, s.z) && drop > .03 + 1.7 * Math.hypot(s.x - fromX, s.z - fromZ)
+      // Over the edge of a rock the boots lose it at once, at any pace. Steps beside it are steps.
+      const off = drop > .06 && laid.y < next && rock?.near(s.x, s.z) && drop > .03 + 1.7 * Math.hypot(s.x - fromX, s.z - fromZ)
       if (!airborne && !off && drop <= stretch) {
         stretch -= Math.abs(drop)
         // Any sudden edge is eased, however low. An even slope is no edge.
