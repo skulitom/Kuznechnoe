@@ -297,7 +297,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   assets.haul = landscape.load(asset(maskPath('haul')))
   // These maps are grey. One number for each point takes a quarter of the room on the graphics card.
   for (const map of [coast, cover, assets.haul]) map.format = T.RedFormat
-  for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'), !small)
+  for (const name of ['lemonade', 'korochki']) {
+    const photo = assets[name] = landscape.load(asset('textures/' + name + '.jpg'), !small)
+    // They are sent before the shop with their shelves is furnished, so this cannot wait for it.
+    photo.colorSpace = T.SRGBColorSpace
+    photo.anisotropy = 8
+  }
   foodPhotos(assets)
   const [data, elevation, beyond] = await geography
   await progress.stage('terrain')
@@ -369,9 +374,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   branchAtlas(painting)
   const shade = treeShade()
   const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
-  // In each pause from here on, send the graphics card one picture that is
-  // ready. Two are for the shelves of a shop that is furnished later on.
-  const shelved = [assets.lemonade, assets.korochki]
+  // In each pause from here on, send the graphics card one picture that is ready.
   // Ask for some of the programs too, once they are known. The graphics card takes one
   // thing after another, and the page stands still while too much is waiting there.
   let unasked = [], watching = false, upTo = 0
@@ -387,7 +390,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       gl.flush()
     }
     if (!small) for (const sheet of painting?.collect() ?? []) renderer.initTexture(sheet)
-    images.uploadSome(renderer, shelved, 1)
+    images.uploadSome(renderer, [], 1)
     return breathe()
   }
   await rest()

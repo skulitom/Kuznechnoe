@@ -116,11 +116,8 @@ export function snackShape(art) {
 }
 
 export function brandedStock(group, atlas, assets) {
-  function material(map) {
-    map.anisotropy = 8
-    map.colorSpace = T.SRGBColorSpace
-    return new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
-  }
+  // The graphics card already has these two photographs, so all settings of them were made when they were loaded.
+  const material = map => new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
   const soda = material(assets.lemonade),
     snack = material(assets.korochki)
   const printed = new T.MeshBasicMaterial({ map: atlas.print, vertexColors: true, side: T.DoubleSide })
