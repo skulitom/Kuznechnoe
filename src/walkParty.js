@@ -453,6 +453,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     const waiting = heirs()
     if (!waiting.length) return end()
     const r = quit()
+    if (r.peer) r.peer.leaving = true
     let over = false, left, asked
     function finish(...words) {
       if (over) return
@@ -580,6 +581,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       tellWays()
       if (!r.links.size) {
         r.started = Date.now()
+        if (!r.peer.open) Object.assign(r, { until: r.started + patience, gone: 'lost' })
         status(r.peer.open ? 'waiting' : 'connecting')
       }
     }
@@ -599,7 +601,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     }
     // Their world is now the one that everybody shares. My own waits until I am alone.
     function lead(next, faces, items, pause = 0) {
-      const before = [...local.values()]
+      const before = r.shared ? [] : [...local.values()]
       local.clear()
       nextItem = Math.max(nextItem, ...Array.from(items.keys(), id => id + 1))
       for (const [id, item] of items) local.set(id > 0 ? id : nextItem++, item)
@@ -629,7 +631,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (was) local.clear()
       quit().peer?.destroy()
       start(pass.code, { host: false, slot: was?.slot ?? 0, me: r.me, faces: was?.faces ?? r.faces.join(''), term: r.term,
-        along: { gone, back: true, seen: r.seen, missing: new Set(r.seen), due: Infinity, ...(was && { things, ways: was.ways }),
+        along: { gone, back: true, shared: !was, seen: r.seen, missing: new Set(r.seen), due: Infinity, ...(was && { things, ways: was.ways }),
           // The place is taken, but perhaps only by my own page from before. That shows soon.
           ...(gone === 'taken' && { waited: calm, until: r.until || Date.now() + patience }) } })
     }
@@ -1205,9 +1207,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       // A page that was refreshed meanwhile waits like the others.
       if (!host && clock && r.back && r.state === 'returning') {
         r.waited += step
-        // Asked in vain over a connection that works, or else it may be me who is cut off.
+        // Asked in vain over a connection that works, or else it may be me who is cut off. Before a
+        // server lets me in, the host may be there and only out of reach.
+        const servers = r.peer?.line?.list ?? []
         if (r.peer?.friend || r.peer?.disconnected) r.asked = 0
-        else if (r.peer?.open) r.asked += step
+        else if (r.peer?.open) r.asked += servers.some(s => s.open) || servers.every(s => s.down && !s.slow()) ? step : step / 3
         const mine = number(r.slot), before = [...r.seen].filter(n => n !== number(0) && n < mine).length / 4
         if (r.waited > calm * (1 + before) && r.asked > calm * (1 / 3 + before)) return takeOver()
       }
@@ -1219,6 +1223,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         broadcast('doors ' + doorsNow(), 0, true)
       }
       const clothes = writeWorn(worn?.() ?? []), called = writeName(named?.())
+      const reach = host || r.peer?.line?.list.some(s => s.open)
       function stand(link, id, list, topic) {
         if (!list || (link.standing.get(topic + id) ?? '[]') === list) return
         link.conn.send((id === r.slot ? '' : 'from ' + id + ' ') + topic + ' ' + list)
@@ -1229,10 +1234,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         link.passed = 0
         link.earlyAction = false
         const last = heard(link)
-        link.quiet = last === link.last ? link.quiet + step : 0
+        // Nobody can be heard while my own way to the servers is gone.
+        link.quiet = last === link.last ? link.quiet + (reach ? step : 0) : 0
         link.last = last
-        // The host says nothing, though my own way to a server works.
-        const deserted = !host && clock && link.conn.lasting && link.quiet > calm * 1.4 && r.peer?.line?.list.some(s => s.open)
+        const deserted = !host && reach && clock && link.conn.lasting && link.quiet > calm * 1.4
         if (deserted || now - last > (link.conn.lasting ? link.conn.patience : link.ready ? 35000 : 15000)) {
           drop(link)
           continue
@@ -1347,7 +1352,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (host && err.type === 'network' && r.state === 'waiting') return
         if (err.type === 'peer-unavailable' && r.state === 'returning') return
         // I led this walk, and the place of the host is taken. Perhaps by a friend.
-        if (host && before && clock && err.type === 'unavailable-id') return stepBack('taken')
+        if (host && (before || r.until) && clock && err.type === 'unavailable-id') return stepBack('taken')
         fail(err.type === 'peer-unavailable' ? 'expired' : 'offline')
       })
       peer.on('taken', () => live() && host && clock && [...r.links.values()].every(l => l.conn.way === 'searching') && stepBack('taken'))

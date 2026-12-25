@@ -20,9 +20,9 @@ const player = { surface: () => 10, snowGround: () => 10, climbing: false, onRoo
 function page(net, name, x, calm) {
   const { Peer, Socket } = net.on(name)
   const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0, season: 3, weather: 'clear', fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
-  const me = { s, x, seen: new Map(), states: [], doors: sharedDoors(s) }, guest = () => !!me.party && !me.party.schedulesBlasts
+  const me = { s, x, seen: new Map(), states: [], bag: 0, doors: sharedDoors(s) }, guest = () => !!me.party && !me.party.schedulesBlasts
   me.fires = campfirePlay({ s, player, bag: pocket(() => {}, null, null), guest, send: text => me.party.tellFire(text), ask: deed => me.party.askFire(deed) })
-  me.ropes = ropePlay({ guest, send: text => me.party.tellRope(text), ask: deed => me.party.askRope(deed) })
+  me.ropes = ropePlay({ guest, gain: () => me.bag++, send: text => me.party.tellRope(text), ask: deed => me.party.askRope(deed) })
   me.tea = teaPlay({ s, bag: pocket(() => {}, null, null), offBy: () => 1, guest, send: text => me.party.tellTea(text), ask: deed => me.party.askTea(deed) })
   me.heavy = heavyPlay({ s, player, guest })
   me.angels = angelPlay({ s, player, guest, send: text => me.party.tellAngel(text), ask: text => me.party.askAngel(text) })
@@ -188,6 +188,9 @@ describe('when the host is just gone', { concurrency: true }, () => {
     const net = internet(), pages = await walk(net, strict, Array(3).fill(2000)), [one, two, three] = pages
     const before = pages.map(p => p.states.length)
     try {
+      one.party.toss({ k: 'sticks', x: 2, y: 10, z: 1, a: 0, s: 7 })
+      assert.ok(one.ropes.use({ x: 1, y: 11, z: 1, yaw: 0, length: 9 }, { x: 1, y: 10, z: 1 }))
+      await until(() => [two, three].every(p => p.town().things.length && p.town().ropes.length))
       net.offline.add('one')
       await until(() => together([two, three]), 20000)
       assert.equal(two.party.session.host, true)
@@ -198,6 +201,12 @@ describe('when the host is just gone', { concurrency: true }, () => {
       assert.deepEqual(pages.map(p => [p.party.slot, p.party.session.host]), [[0, false], [1, true], [2, false]])
       assert.deepEqual(one.news, [1, 0, false])
       for (const [i, p] of pages.entries()) for (const word of ['idle', 'ended', 'offline', 'lost', 'expired']) assert.ok(!p.states.slice(before[i]).includes(word), 'nobody left the walk')
+      // When the lead comes back to them, their rope hangs there once, and so do things lie.
+      two.party.handOver()
+      await until(() => together([one, three]) && one.party.session.host, 20000)
+      assert.deepEqual([one.ropes.ropes.length, one.bag, one.town().things.length], [1, 0, 1])
+      one.party.leave()
+      assert.equal(one.town().things.length, 1)
     } finally {
       pages.forEach(p => p.party.leave())
       net.close()
@@ -222,6 +231,58 @@ describe('when the host is just gone', { concurrency: true }, () => {
       assert.deepEqual([now, again].map(p => [p.party.slot, p.party.session.host]), [[2, true], [0, false]])
     } finally {
       pages.forEach(p => p.party.leave())
+      net.close()
+    }
+  })
+
+  test('a guest whose network was gone for a while has missed nothing', async () => {
+    const net = internet(), pages = await walk(net, true, Array(3).fill(2000)), [one, two] = pages, before = pages.map(p => p.states.length)
+    try {
+      const shut = one.doors.row()
+      net.offline.add('two')
+      for (const { sockets } of [net.hive, net.emqx]) for (const socket of [...sockets]) if (socket.who === 'two') socket.close()
+      two.doors.turn(3, 1)
+      two.party.turnDoor(3, 1)
+      await wait(5000)
+      net.offline.delete('two')
+      await until(() => pages.every(p => p.doors.row() !== shut), 20000)
+      assert.deepEqual(pages.map((p, i) => p.states.slice(before[i])), [[], [], []])
+    } finally {
+      pages.forEach(p => p.party.leave())
+      net.close()
+    }
+  })
+
+  test('a host who has a friend with them keeps the lead, though somebody took over alone', async () => {
+    const net = internet(), pages = await walk(net, false, Array(3).fill(2000)), [one, two, three] = pages, before = two.states.length
+    // The first two are at home together, and only the way out is gone.
+    const { allows } = net
+    net.allows = (a, b) => a !== 'three' && b !== 'three' || allows(a, b)
+    try {
+      for (const name of ['one', 'two']) net.offline.add(name)
+      await until(() => three.party.session.host && three.states.at(-1) === 'waiting', 20000)
+      one.party.toss({ k: 'sticks', x: 2, y: 10, z: 1, a: 0, s: 7 })
+      net.offline.clear()
+      await until(() => together(pages), 25000)
+      assert.equal(one.party.session.host, true)
+      assert.deepEqual([two.states.slice(before), two.town().things.length], [[], 1])
+      await until(() => three.town().things.length)
+    } finally {
+      pages.forEach(p => p.party.leave())
+      net.close()
+    }
+  })
+
+  for (const [how, strict] of [['over direct links', false], ['through a server', true]]) test(`whoever comes just as the host leaves is let in by the next one, ${how}`, async () => {
+    const net = internet(), pages = await walk(net, strict, [2000, 2000]), [one, two] = pages, late = page(net, 'late', 30, 2000)
+    if (strict) net.strict.add('late')
+    try {
+      one.party.handOver()
+      late.party.start(one.code)
+      await until(() => together([two, late]), 20000)
+      assert.deepEqual([late.states.slice(-2), late.party.slot], [['connecting', 'connected'], 0])
+    } finally {
+      for (const p of [...pages, late]) p.party.leave()
       net.close()
     }
   })
