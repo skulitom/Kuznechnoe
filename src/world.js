@@ -113,6 +113,7 @@ import { bottleSpots, partField, partSpots } from './partField.js'
 import { woodPlants } from './woodPlants.js'
 import { boulderPlants, knollField } from './knollPlants.js'
 import { fieldPlan, houseDistance, landCover, openFlowers, planted } from './fieldPlan.js'
+import { greenness } from './greenness.js'
 import { nettleBeds, plantainSpots } from './weedPlan.js'
 import { fieldView } from './fieldView.js'
 import { woodFloor, trunkRadius } from './woodFloorPlan.js'
@@ -250,9 +251,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const drawNear = skipStill(scene)
   skipHidden(camera)
   const geography = Promise.all([townData, binary('height'), binary('far')].map(progress.fetching))
-  // The land can take shape before these two are here.
-  const [statue, woodland] = [binary('stonemason'), binary('trees')].map(progress.fetching)
-  for (const file of [statue, woodland]) file.catch(() => {})
+  // The land can take shape before these three are here.
+  const [statue, woodland, july] = [binary('stonemason'), binary('trees'), binary('greens')].map(progress.fetching)
+  for (const file of [statue, woodland, july]) file.catch(() => {})
   // Start downloads in dependency order. The page's painters need the pixels
   // of three pictures. Everything else only needs handles until the first
   // frame, so keep loading it while the town is being built.
@@ -607,7 +608,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Filed now, so that the first touch of a tree does not hold up a frame.
   climbs.treeAt(0, 0)
   const landKind = landCover(data.areas)
-  ground.planted(...stand, landKind.cover)
+  const fromAbove = new Uint8Array(await july), verdure = greenness(fromAbove)
+  ground.planted(...stand, landKind.cover, fromAbove)
   // Keep the tufts off the paths and out of the strawberries.
   const cleared = {
     trim(rows, stride) {
@@ -687,7 +689,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Wild grass and flowers on open ground, away from all that is planted by hand.
   fieldGround = fieldPlan({
     kind: landKind, house: houseDistance(data.buildings), taken: planted([plants.meadow, plants.grass]), woods: everyTree, soil,
-    clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r),
+    clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r), grit: (x, z) => trodden.blocked(x, z, null, 2.5), seen: verdure,
   })
   // All that was to be planted stands by now, and the lists would stay for the whole walk.
   for (const rows of [plants.trees, plants.shrubs, plants.grass, plants.meadow]) rows.length = 0
@@ -1248,7 +1250,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     }
     return wait
   }
-  shelter(await ground.groves(), ...stand, landKind.cover)
+  shelter(await ground.groves(), ...stand, landKind.cover, fromAbove)
   await progress.stage('lights')
   await townImages.ready()
   await landscape.ready()
@@ -1329,7 +1331,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       const tree = !reduced && p.grip && climbs.treeAt(p.x, p.z, .8)
       if (!tree) return p
       const by = swayed(tree, p.y + 1, breeze.value)
-      return { ...p, x: p.x + by.x, z: p.z + by.z }
+      return { ...p, x: p.x + by.x, z: p.z + by.z, by }
     },
     H: floor,
     terrain: H,

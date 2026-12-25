@@ -48,7 +48,7 @@ function open(slot = 0) {
 // A friend on another page.
 async function friend(name, more, hosts) {
   const { Peer, Socket } = net.on(name), g = { s: stands(more), seen: new Map() }
-  g.party = walkParty({ makePeer: (id, pass) => walkPeer(Peer, id, pass, { Socket }), clock: () => performance.now(), sample: () => position(g.s, player), receive: (p, first, slot) => g.seen.set(slot, p), changed: state => { g.state = state } })
+  g.party = walkParty({ makePeer: (id, pass) => walkPeer(Peer, id, pass, { Socket }), clock: () => performance.now(), sample: () => ({ ...position(g.s, player), ...g.also }), receive: (p, first, slot) => g.seen.set(slot, p), changed: state => { g.state = state } })
   if (hosts) g.party.start(code, { host: true, code, slot: 0, me: 'd'.repeat(32) })
   else g.party.start(code)
   await until(() => hosts ? g.state === 'waiting' : g.seen.has(0), 8000)
@@ -135,6 +135,36 @@ test('a friend who stops is drawn where they stopped, on the map and in the wate
   assert.equal(await swim(), 1)
   await asked(page, 60)
   assert.equal(page.friends.stirring, 0)
+})
+
+test('whoever stands on my shoulders can rest there, and falls asleep on the ground when I walk off', async t => {
+  const page = open(), one = await friend('one', { x: 0, z: 0, onShoulders: true, jump: 1.5 })
+  t.after(() => {
+    one.party.leave()
+    heard.pagehide()
+  })
+  await until(() => page.friends.others.length === 1)
+  const [they] = page.friends.others, up = () => page.friends.others[0].y - 10
+  await asked(page, 80)
+  assert.ok(they.onShoulders && up() > 1)
+  assert.equal(await asked(page, 60), 0)
+  assert.equal(page.friends.stirring, 0)
+  // Their page is in the background and says the same as before.
+  one.s.busy = 'away'
+  one.party.moved()
+  await asked(page, 30)
+  assert.ok(up() > 1)
+  await asked(page, 60, () => { page.s.x += .06 })
+  assert.equal(up(), 0)
+  Object.assign(one.s, { onShoulders: false })
+  one.party.moved()
+  await asked(page, 30)
+  assert.equal(up(), 0, 'nor in the middle of a jump')
+  // But on a rock they hold on.
+  one.also = { climbing: true }
+  one.party.moved()
+  await asked(page, 30)
+  assert.equal(up(), 1.5)
 })
 
 test('a page in the background catches up once a second without seeing anybody run', async t => {

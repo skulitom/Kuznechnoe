@@ -150,7 +150,7 @@ export function pondGravel(s, assets, part) {
       gravel=mix(gravel,fines,.62*powder);
       gravel*=1.-.26*smoothstep(1.32,1.98,road)*(1.-arm);
       vec3 leaves=texture2D(laneGrass,q/3.8).rgb*vec3(.43,.66,.248)*clamp(.47+1.84*fleck,.64,1.36);
-      vec3 turf=mix(leaves,vec3(.164,.087,.034)*(.52+1.87*grit),.63*season.y);
+      vec3 turf=mix(leaves,vec3(.164,.087,.034)*(.52+1.87*grit),.3*season.y);
       turf*=1.-.42*green;
       turf+=vec3(.019,.04,.009)*fleck*green;
       float tufts=smoothstep(.15,.84,mask+1.52*(grit-.27)+1.44*(patchiness-.27)+.38*(pieces-.41));

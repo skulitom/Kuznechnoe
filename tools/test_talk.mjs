@@ -205,6 +205,13 @@ test('what a friend sends is only ever text, in lines that no flood can fill', (
   assert.equal(talk.state().lines.length, 3)
   assert.doesNotThrow(() => { for (const odd of ['', '/', '/nope', '/come', '\n']) say(1, odd) })
   say(7, 'Кто это?')
+  // The page of a host goes on in the background, but nobody reads there.
+  document.hidden = true
+  go(20)
+  assert.ok(heard.children.length > 3)
+  document.hidden = false
+  go(.1)
+  assert.equal(talk.state().lines.length, 3)
   go(20)
   assert.equal(heard.children.length, 0)
 })
