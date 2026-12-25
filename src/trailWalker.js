@@ -862,10 +862,13 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   // hand or a boot that has a new hold swings over to it.
   const onRock = Array.from({ length: 4 }, () => ({ from: new T.Vector3(), to: new T.Vector3(), at: new T.Vector3(), t: 1 }))
   const local = onRock.map(() => new T.Vector3()), joint = new T.Vector3(), nearer = new T.Vector3(), passing = .2
+  const swung = { x: 0, z: 0 }
   let loose = 0
   function onHolds(p, dt, still) {
-    const [wall, ...cm] = p.grip, nx = Math.sin(wall), nz = Math.cos(wall)
+    const [wall, ...cm] = p.grip, nx = Math.sin(wall), nz = Math.cos(wall), { x, z } = p.by ?? { x: 0, z: 0 }
     onRock.forEach((h, i) => {
+      // A tree in the wind takes its holds along.
+      for (const v of [h.from, h.to, h.at]) v.set(v.x + x - swung.x, v.y, v.z + z - swung.z)
       spot.set(p.x + cm[3 * i] / 100, p.y + cm[3 * i + 1] / 100, p.z + cm[3 * i + 2] / 100)
       if (still || !previous) {
         h.at.copy(spot)
@@ -879,6 +882,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
         h.t = 0
       }
     })
+    Object.assign(swung, { x, z })
     freshen(root)
     onRock.forEach((h, i) => {
       if (h.t < 1) {
