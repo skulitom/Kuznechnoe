@@ -283,6 +283,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   }
   // Sticks in the fist, upright and leaning a little ahead.
   const bundled = { low: pose([.2, .27, -.35], [-.34, .1, -.06]), high: pose([.2, .27, -.35], [-.34, .1, -.06]), flat: pose([.16, .3, -.36], [-.8, .1, 0]) }
+  // Burrs in a loose fist on its side, and the way they are aimed and flicked.
+  const fisted = { low: pose([.2, .3, -.36], [.1, .2, 0]), high: pose([.13, -.13, -.4], [.1, .1, 0]), flat: pose([.12, .22, -.27], [-1.2, .2, 0]) }
   // A plantain leaf by its stalk, and how it is laid on the back of the left hand.
   const patch = [-.03, -.31, -.36]
   const leafy = { low: upright.low, high: pose([.045, -.27, -.37], [-.5, .1, 1.1]), flat: upright.flat }
@@ -536,19 +538,26 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     pinchAt(between, want.copy(picking).slerp(feeding, carry), busy)
     pinch.userData.torn.visible = reach > .3 && open && tears(hand.userData.id)
   }
-  // Draw the arm back for a throw, then swing it forward and let go.
-  let drawn = 0, flung = Infinity
-  const swingTime = .42
-  const back = new T.Vector3(.43, .72, .17), front = new T.Vector3(.1, .56, -.52), done = new T.Vector3(.02, .22, -.42)
+  // Draw the arm back for a throw, then swing it forward and let go. A gentle
+  // toss comes from beside the hip, a hard one goes over the shoulder, and the
+  // back turns with it. A burr is flicked from in front of the face instead.
+  let drawn = 0, flung = Infinity, might = 1, flicked = Infinity
+  const swingTime = .42, flicking = p => p.finds === 'burs' && (drawn > .1 || flicked < .4)
+  const [back, front, done] = [[[.36, -.02, .2], [.43, .72, .17]], [[.17, .4, -.52], [.1, .56, -.52]], [[.16, .52, -.44], [.02, .22, -.42]]].map(ends => ends.map(p => new T.Vector3(...p)))
+  const partWay = (ends, f, to) => to.lerpVectors(...ends, f), from = new T.Vector3()
+  function wring() {
+    const f = flung / swingTime, wound = f < 1 ? might * (1 - T.MathUtils.smoothstep(f, 0, .4)) : T.MathUtils.smoothstep(drawn, .4, 1), past = f < 1 ? might * T.MathUtils.smoothstep(f, .1, .45) * (1 - T.MathUtils.smoothstep(f, .6, 1)) : 0
+    return .38 * past - .42 * wound
+  }
   function throwing(limb) {
     const { arm, fore } = limb, f = flung / swingTime
     wristNow.set(0, -foreArm, 0).applyQuaternion(fore.quaternion).add(tip.set(0, -upperArm, 0)).applyQuaternion(arm.quaternion).add(arm.position)
     if (f < 1) {
-      if (f < .4) target.lerpVectors(back, front, T.MathUtils.smoothstep(f, 0, .4))
-      else target.lerpVectors(front, done, T.MathUtils.smoothstep(f, .4, .75))
+      const early = f < .4
+      partWay(early ? back : front, might, target).lerp(partWay(early ? front : done, might, from), early ? T.MathUtils.smoothstep(f, 0, .4) : T.MathUtils.smoothstep(f, .4, .75))
       wristNow.lerp(target, 1 - T.MathUtils.smoothstep(f, .7, 1))
-    } else wristNow.lerp(back, drawn)
-    const far = f < 1 ? 1 - T.MathUtils.smoothstep(f, 0, .5) : drawn
+    } else wristNow.lerp(partWay(back, T.MathUtils.smoothstep(drawn, .4, 1), target), Math.min(1, drawn / .35))
+    const far = f < 1 ? might * (1 - T.MathUtils.smoothstep(f, 0, .5)) : T.MathUtils.smoothstep(drawn, .4, 1)
     reachFor(limb, wristNow, aside.set(.5 + .5 * far, -.8, .3 + .4 * far))
   }
   // Kneel to a cat and stroke its head. In your own view you only lean over,
@@ -1125,9 +1134,10 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     chest.position.y = -0.06 * duck
     chest.position.z = seated ? -0.024 : 0
     chest.rotation.x = -0.56 * duck - .05 * pace - .15 * rush - 0.49 * tuck - lean * heave - .5 * knees + (reduced ? 0 : .009 * Math.sin(1.75 * breath))
-    chest.rotation.y = -squared * aside_ - 1.75 * twist
+    const wrung = !p.lens && !flicking(p) && !wave && !p.climbing && !p.swimming ? wring() : 0
+    chest.rotation.y = wrung - squared * aside_ - 1.75 * twist
     chest.rotation.z = -roll
-    headTurn = -aside_ * (1 - squared) + .75 * twist
+    headTurn = -aside_ * (1 - squared) + .75 * twist - wrung
     if (seated) {
       // Under a low roof the back is bent, with the chin up and the legs out of the door.
       hips.position.y = 0.1
@@ -1159,8 +1169,10 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     lend(p, dt, still, yaw)
     // The sled is not held up in front. Its rope runs back from the fist.
     const cord = p.food === sledId, leads = rides && sitOnSled(p, dt, still)
-    const carrying = !handsFull(doing) && !(grasp && p.food === deckId) && !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food && !cord && !(rides && isSled(p.food))) && !wave && !p.climbing && !p.swimming
+    // Nothing stays in a hand that has just thrown it, even if word of that comes later.
+    const carrying = !handsFull(doing) && !(flung < swingTime) && !(grasp && p.food === deckId) && !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food && !cord && !(rides && isSled(p.food))) && !wave && !p.climbing && !p.swimming
     flung += dt
+    flicked += dt
     drawn += ((carrying && p.pull || 0) - drawn) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 12))
     if (pinch) pinch.visible = false
     if (second) second.visible = false
@@ -1304,7 +1316,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
           }
           puffed = p.blowing ? puffed + dt : 0
           if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
-          else if (p.finds) gathered[p.finds].userData.show(mouthful[p.finds] > 1 ? 11 : p.finds === 'sticks' ? 5 : p.finds === 'leaves' ? 2 : 4, p.dry)
+          else if (p.finds === 'burs') gathered.burs.userData.show(4, p.dry, flicked)
+          else if (p.finds) gathered[p.finds].userData.show(mouthful[p.finds] > 1 ? 11 : p.finds === 'sticks' ? 5 : 2)
           if (p.snowball && !snowball) {
             const snow = part(fore, new T.SphereGeometry(.079, 16, 12), 0xeef6ff, 0, 0, 0)
             snowball = skinned(carryHand('ball', snow))
@@ -1334,9 +1347,9 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             spark.update(p.sparkTime, reduced)
           }
           const cupped = p.snowball ? snowball : p.finds && gathered[p.finds]
-          raise += ((p.food ? meal.raise : p.eating || p.blowing || p.finds === 'leaves' && p.sore === 3 ? 1 : p.finds === 'leaves' ? strike : 0) - raise) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * (p.food ? 30 : 13)))
+          raise += ((p.food ? meal.raise : p.eating || p.blowing || p.finds === 'leaves' && p.sore === 3 ? 1 : p.finds === 'leaves' ? strike : flicking(p) ? 1 : 0) - raise) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * (p.food ? 30 : 13)))
           peer += ((p.looking ? 1 : 0) - peer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 10))
-          if (cupped) bring(limbs[1], cupped, p.finds === 'clocks' ? upright : p.finds === 'leaves' ? leafy : p.finds === 'sticks' ? bundled : palmUp, reachDown, p.lying)
+          if (cupped) bring(limbs[1], cupped, p.finds === 'clocks' ? upright : p.finds === 'leaves' ? leafy : p.finds === 'sticks' ? bundled : p.finds === 'burs' ? fisted : palmUp, reachDown, p.lying)
           else if (p.food) {
             const hand = meals[p.food]
             held += ((p.roasting ? 1 : 0) - held) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 7))
@@ -1363,7 +1376,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
         for (const id in bangers) bangers[id].visible = carrying && p.cracker === id
         for (const id in gathered) gathered[id].visible = carrying && p.finds === id
         for (const id in meals) meals[id].visible = carrying && p.food === id
-        if ((flung < swingTime || (drawn > .01 && !p.lens)) && !wave && !p.climbing && !p.swimming) throwing(limbs[1])
+        if ((flung < swingTime || (drawn > .01 && !p.lens)) && !flicking(p) && !wave && !p.climbing && !p.swimming) throwing(limbs[1])
         const lift = wave?.lift ?? 0
         const swing = wave?.swing ?? 0
         if (lift) {
@@ -1429,5 +1442,12 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   return { root, chest, head, limbs, face: view.face, view, update, touch, wear, fluff, dust,
     // Where the light in their hand comes out.
     lamp: () => shining && root.visible ? shining.children[0].userData.lens.localToWorld(lens.set(0, .0905, 0)) : null,
-    fling() { if (!reduced) flung = 0 }, startle() { moods?.startle() } }
+    // `force` is 0 for a gentle toss and 1 for all their strength.
+    fling(force = 1) {
+      if (reduced) return
+      flung = 0
+      might = T.MathUtils.smoothstep(force, .08, .5)
+    },
+    flick() { if (!reduced) flicked = 0 },
+    startle() { moods?.startle() } }
 }
