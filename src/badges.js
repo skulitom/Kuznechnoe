@@ -18,6 +18,7 @@ export const badges = {
   swim: ['Заплыв', 'Making waves', 'Поплавайте в озере', 'Swim in the lake'],
   farSwim: ['Дальний заплыв', 'The long swim', 'Проплывите 300 м, не выходя на берег', 'Swim 300 m without coming ashore'],
   ice: ['По тонкому льду', 'On thin ice', 'Зимой выйдите на лёд', 'Walk out onto the ice in winter'],
+  snowman: ['Снежная баба', 'Snow company', 'Слепите снеговика с руками, глазами и носом-морковкой', 'Build a snowman with arms, eyes and a carrot nose'],
   berries: ['Лесное лукошко', 'Berry picker', 'Попробуйте три вида лесных ягод', 'Taste three kinds of wild berries'],
   snake: ['Ужик', 'Small and shy', 'Разглядите ужа. Он маленький, совсем не опасный и живёт у воды', 'Get a good look at a grass snake. They are small, harmless and live near water'],
   plantain: ['До свадьбы заживёт', 'Good as new', 'Приложите подорожник после крапивы, как в детстве', 'Lay a plantain leaf on a nettle sting, as children do'],
@@ -98,7 +99,7 @@ export const badges = {
 // The phone lists them in these chapters.
 export const chapters = [
   { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'whiteSwim', 'ice', 'storm', 'dark', 'newYear', 'seasons', 'farSteps'] },
-  { name: ['Дела и забавы', 'Pastimes'], ids: ['snacks', 'kitchen', 'campfire', 'radio', 'fish', 'fishes', 'sled', 'oldSled', 'angel', 'den', 'clean', 'glass', 'farBin', 'tidy', 'paint', 'rare', 'rares'] },
+  { name: ['Дела и забавы', 'Pastimes'], ids: ['snacks', 'kitchen', 'campfire', 'radio', 'fish', 'fishes', 'sled', 'oldSled', 'angel', 'snowman', 'den', 'clean', 'glass', 'farBin', 'tidy', 'paint', 'rare', 'rares'] },
   { name: ['Природа', 'Nature'], ids: ['berries', 'mushrooms', 'snake', 'plantain', 'pigeons', 'squirrel', 'dog'] },
   { name: ['Походы', 'Hikes'], note: ['Засчитываются, если прийти пешком', 'These count when you arrive on foot'],
     ids: ['summit', 'hills', 'sunrise', 'trek', 'ruins', 'overlook', 'mast', 'pond', 'bog', 'almaz', 'rings', 'quarry', 'places'] },

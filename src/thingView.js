@@ -19,7 +19,7 @@ import { dollRound } from './toyModel.js'
 import { dollAt, topAt } from './toyPlan.js'
 
 const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }
-function model({ k, n, r, t }, cold) {
+export function model({ k, n, r, t }, cold) {
   if (isFood(k)) {
     const { group, show, rod } = foodModel(k)
     rod?.winter(cold)
