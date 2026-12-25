@@ -6,7 +6,8 @@ function glowMaterial() {
   if (halo) return halo
   const c = document.createElement('canvas')
   c.width = c.height = 128
-  const g = c.getContext('2d')
+  // Painted by the page itself. The graphics card would first have to learn how, and the walk would wait.
+  const g = c.getContext('2d', { willReadFrequently: true })
   const gradient = g.createRadialGradient(64, 64, 0, 64, 64, 64)
   gradient.addColorStop(0, '#ffffff')
   gradient.addColorStop(.08, '#fffed9')

@@ -106,7 +106,7 @@ export function discs(scene, count, glowing) {
 function sootTexture() {
   const c = document.createElement('canvas')
   c.width = c.height = 128
-  const g = c.getContext('2d'), rand = seeded(77)
+  const g = c.getContext('2d', { willReadFrequently: true }), rand = seeded(77)
   const spread = g.createRadialGradient(64, 64, 2, 64, 64, 60)
   spread.addColorStop(0, '#1b1614d8')
   spread.addColorStop(.3, '#2a2420a0')
@@ -243,7 +243,8 @@ export function crackerView(scene, reduced) {
   function patches(draw, count) {
     const c = document.createElement('canvas')
     c.width = c.height = 128
-    draw(c.getContext('2d'))
+    // Painted by the page itself. The graphics card would first have to learn how, and the walk would wait.
+    draw(c.getContext('2d', { willReadFrequently: true }))
     const shine = new T.MeshBasicMaterial({
       map: new T.CanvasTexture(c), transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     })

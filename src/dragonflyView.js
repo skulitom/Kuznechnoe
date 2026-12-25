@@ -132,7 +132,8 @@ function wingSheet() {
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
-  paintLater(map, paintings(canvas.getContext('2d')))
+  // By the page itself. The graphics card would first have to learn how, and the walk would wait.
+  paintLater(map, paintings(canvas.getContext('2d', { willReadFrequently: true })))
   return map
 }
 

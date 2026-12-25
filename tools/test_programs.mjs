@@ -37,6 +37,7 @@ function pretendCard() {
     },
     compile(root) {
       root.traverse(object => {
+        assert.ok(Object.hasOwn(object, 'geometry'), 'whatever others are made from is drawn more slowly')
         const { material } = object
         if (!kept.has(material)) kept.set(material, { programs: new Map() })
         const { programs } = kept.get(material), kind = object.isInstancedMesh ? 'copies' : 'single'
@@ -267,6 +268,55 @@ test('each material of a thing and each kind of thing waits for its own program'
   card.work()
   queue.ask()
   assert.equal(picture(card, [doors]), 'door')
+})
+
+test('the ground has no hole while one of its programs is still being made', async () => {
+  const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 4, rest)
+  const [near, far, other] = ['near', 'far', 'other'].map(name => thing(name)), grounds = [far.material, near.material]
+  for (const material of grounds) material.standIns = grounds
+  card.held.add('far')
+  queue.guard(scene)
+  queue.add(near, () => 0)
+  queue.add(far, () => 0)
+  queue.add(other, () => 0)
+  assert.equal(picture(card, [near, far, other]), '', 'nothing is ready yet')
+  queue.ask()
+  card.work(3)
+  queue.ask()
+  assert.equal(picture(card, [near, far, other]), 'near,near,other')
+  let whole = false
+  queue.complete().then(() => { whole = true })
+  await next()
+  assert.ok(!whole, 'the first picture still waits for the right one')
+  card.held.clear()
+  await next()
+  await next()
+  assert.ok(whole)
+  assert.equal(picture(card, [near, far, other]), 'near,far,other')
+})
+
+test('a thing that has no shape yet is asked for only once it has one, and is not drawn before', async () => {
+  const card = pretendCard(), queue = programQueue(card, null, null, 4), angel = thing('snow'), wall = thing('wall'), { geometry } = angel
+  queue.guard(scene)
+  angel.geometry = new T.BufferGeometry()
+  queue.add(angel, () => 0)
+  queue.add(wall, () => 0)
+  queue.ask()
+  assert.deepEqual(card.asked, ['wall'])
+  card.work()
+  queue.ask()
+  assert.equal(picture(card, [angel, wall]), 'wall')
+  queue.whole = true
+  assert.equal(picture(card, [angel, wall]), 'wall', 'three.js would make a program for it on the spot')
+  queue.whole = false
+  angel.geometry = geometry
+  queue.add(angel, () => 0)
+  assert.ok(!queue.there(angel))
+  assert.equal(picture(card, [angel, wall]), 'wall')
+  queue.ask()
+  card.work()
+  queue.ask()
+  assert.equal(picture(card, [angel, wall]), 'snow,wall')
 })
 
 test('a whole picture waits for its programs, and a graphics card that lost them all makes them while it draws', async () => {

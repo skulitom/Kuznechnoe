@@ -55,7 +55,8 @@ function paintWings() {
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
-  paintLater(map, wings(canvas.getContext('2d')))
+  // By the page itself. The graphics card would first have to learn how, and the walk would wait.
+  paintLater(map, wings(canvas.getContext('2d', { willReadFrequently: true })))
   return map
 }
 function paintWing(g, id, wing, under, line) {

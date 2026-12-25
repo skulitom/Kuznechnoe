@@ -205,7 +205,8 @@ function banner(group) {
 function treeLight(group) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
-  const g = canvas.getContext('2d')
+  // Painted by the page itself. The graphics card would first have to learn how, and the walk would wait.
+  const g = canvas.getContext('2d', { willReadFrequently: true })
   const glow = g.createRadialGradient(64, 64, 0, 64, 64, 64)
   glow.addColorStop(0, '#ffb24e00')
   glow.addColorStop(.69, '#ffb24eac')

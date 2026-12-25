@@ -17,6 +17,8 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
 
   // `when` works out how soon a thing is needed.
   function add(object, when) {
+    // A thing without a shape takes another program, which nobody needs. It is asked for once it has one.
+    if (!shaped(object)) return
     const kind = programKind(object)
     let soon
     for (const material of [object.material].flat()) {
@@ -72,6 +74,13 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
     const few = Math.max(2, Math.min(8, cores / 2)), most = loading ? lanes : missed.size > 0 ? Math.max(few, cores - 1) : few
     if (making.size < most || loading && left[0]?.when <= 0) return left.shift()
   }
+  // The thing wears only this material for a moment. A copy made with Object.create would leave it alone, but
+  // the browser reads whatever others are made from more slowly, and each picture reads every thing again.
+  function compile({ material, object }) {
+    const own = object.material
+    object.material = material
+    try { renderer.compile(alone(object), camera, lit) } finally { object.material = own }
+  }
   // Ask for the next ones, for a few milliseconds.
   function ask(time = 20) {
     const end = performance.now() + time
@@ -80,9 +89,8 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
     note(renderer.info.programs)
     settle(end)
     while (performance.now() < end && (entry = next())) {
-      const { material, object } = entry
-      renderer.compile(alone(Object.create(object, { material: { value: material } })), camera, lit)
-      entry.programs = [...renderer.properties.get(material).programs.values()]
+      compile(entry)
+      entry.programs = [...renderer.properties.get(entry.material).programs.values()]
       note(entry.programs)
       asked.push(entry)
       any = true
@@ -146,13 +154,21 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
     }
     return true
   }
+  // Another material that looks nearly the same and can be drawn already. Without it there would be a hole in the ground.
+  function standIn({ standIns }, object) {
+    const kind = programKind(object)
+    return standIns?.find(other => known.get(other)?.get(kind)?.ready)
+  }
   // From now on pictures of the scene do without what is not there yet. Whatever else changes the drawing
   // has to come before this.
   function guard(scene) {
     const { renderBufferDirect: draw } = renderer
     renderer.renderBufferDirect = (camera, where, geometry, material, object, group) => {
-      if (!self.whole && where === scene && lacks(material, object)) return
-      draw(camera, where, geometry, material, object, group)
+      if (where === scene) {
+        if (!shaped(object)) return
+        if (!self.whole && lacks(material, object)) material = standIn(material, object)
+      }
+      if (material) draw(camera, where, geometry, material, object, group)
     }
   }
   // A graphics card that has lost everything makes it all again while it draws.
@@ -167,6 +183,8 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
   const self = { news: false, whole: false, add, there, ask, begin, complete, finish, guard }
   return self
 }
+
+const shaped = ({ geometry }) => !!geometry?.attributes.position
 
 // Tells how soon a thing is needed. `places` are where the visit begins and where it is likely to go on.
 // What stands ahead there is needed at once, and so is what looks large from there, whichever way the

@@ -781,6 +781,9 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
     }
     return mat
   })
+  // The graphics driver takes seconds for each of these programs. They differ only in the places that lie on
+  // their tiles, so far away one that is ready does for another. See programQueue.js.
+  for (const mat of grounds) mat.standIns = grounds
   // Most tiles have neither infill nor banks. Share their zeros on the CPU and GPU.
   const blank = new T.BufferAttribute(new Uint8Array(4 * (n + 1) ** 2), 4, true)
   const dry = new T.BufferAttribute(new Float32Array((n + 1) ** 2), 1)
