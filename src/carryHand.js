@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { hanging } from './discModel.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { around, feel } from './gripFit.js'
+import { feel } from './gripFit.js'
+import { glove } from './handModel.js'
 import { rocketModel } from './rocketModel.js'
 import { bundleModel } from './stickModel.js'
 import { embers, sparklerModel } from './sparklerView.js'
@@ -28,196 +29,43 @@ import { barAt } from './tapeModel.js'
 
 export const wool = new T.MeshLambertMaterial({ userData: { held: true }, color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xffbf54 })
-const grips = {}
 
-// Local -Z points away from the walker. Shape the glove around the actual
-// stick, can or ball, then use the same mesh at the camera and on other walkers.
-// `touch` knows the outline of what the fingers close on.
-function glove(shape, touch) {
-  const parts = [], fingers = []
-  let palm
-  function oval(x, y, z, w, h, d) {
-    parts.push(new T.SphereGeometry(1, 16, 10).scale(w, h, d).translate(x, y, z))
-  }
-  function finger(radius, ...points) {
-    const curve = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)))
-    fingers.push({ radius, curve })
-    parts.push(new T.TubeGeometry(curve, 14, radius, 10))
-    oval(...points.at(-1), radius, radius, radius)
-  }
-  // A finger with nothing beside it curls up under the ones that hold.
-  const curled = (x, y, r) => finger(r, [x, y, -.004], [x - .014, y - .001, -.024], [x - .034, y - .002, -.021], [x - .036, y - .003, -.002], [x - .022, y - .003, .006])
-  if (shape === 'wrap' || shape === 'handle') {
-    // Round a bottle, an apple or a carton, along its outline at each finger.
-    const handle = shape === 'handle', top = handle ? .02 : .024, step = handle ? .0245 : .0238
-    const wide = palm = Math.max(.008, touch.reach(top - 3 * step, top, .045))
-    if (handle) {
-      oval(wide + .021, top - .036, .002, .025, .053, .041)
-      oval(wide + .02, top - .046, .034, .032, .043, .038)
-    } else {
-      oval(wide + .017, -.012, .012, .026, .058, .045)
-      oval(wide + .0115, -.03, .034, .028, .046, .034)
-    }
-    // From the palm to where the outline begins.
-    const round = (r, y, length, near, closes) => {
-      const points = touch.band(y, r).flat()
-      if (!points.length) return
-      const line = around(points, r - .001, length, near, closes).map(([x, z]) => [x, y, z]), gap = wide + r - line[0][0]
-      return gap > .012 ? [[wide + .6 * r, y, line[0][2] * .5], ...line] : line
-    }
-    for (let i = 0; i < 4; i++) {
-      const r = .0132 - .0007 * (i === 3), y = top - step * i, line = round(r, y, .148 - .008 * Math.abs(i - 1), false, .7)
-      if (line) finger(r, ...line)
-      else curled(wide + .008, y, r)
-    }
-    const thumb = [top - .018, top - .03, top - .008].map(y => round(.0165, y, .086, true, .36)).find(Boolean)
-    if (thumb) finger(.0165, [wide + .016, thumb[0][1] - .014, .022], ...thumb.slice(3))
-  } else if (shape === 'edge') {
-    // By the edge: the fingers lie flat behind it and the thumb in front.
-    const spread = .0225, near = touch.side(-.012, .0155, -.016, .034, 1) ?? touch.side(-.002, .0155, -.016, .034, 1) ?? touch.side(-.028, .0155, -.016, .034, 1)
-    // On a slope, such as the side of a bowl, it takes more room.
-    const slope = (f, x) => Math.min(1.8, Math.hypot(1, (f(x + .003) - f(x - .003)) / .006))
-    const front = x => near ? near(x) + .0157 * slope(near, x) : .014, far = []
-    let last
-    for (let i = 0; i < 4; i++) {
-      const y = .014 - spread * i, reach = [.026, .034, .029, .014][i], found = touch.side(y, .0125, -reach, .034, -1)
-      // At the end of something round it lies beside its neighbour.
-      const behind = found?.right < .012 ? last : found
-      last = found && behind
-      if (!behind) {
-        curled(.044, y, .0125)
-        continue
-      }
-      // It ends just past the far edge of something narrow.
-      const back = x => behind(x) - .0127 * slope(behind, x), end = Math.max(-reach, behind.left - .002), at = f => .03 + (end - .03) * f
-      far.push(back(.03))
-      finger(.0125, [.052, y, back(.034) * .45], [.045, y, back(.034) * .9], ...[.15, .45, .75, 1].map(f => [at(f), y + .001, back(at(f))]))
-    }
-    const behind = far.length ? Math.min(...far) : -.014, ahead = front(.03)
-    oval(.05, -.034, (behind + ahead) / 2 + .004, .021, .046, Math.max(.034, (ahead - behind) / 2))
-    oval(.053, -.004, behind * .5, .015, .026, Math.max(.018, -behind * .6))
-    const tip = near ? Math.max(-.014, near.left) : 0, at = f => .028 + (tip - .028) * f
-    finger(.0155, [.05, -.05, ahead * .55], [.044, -.034, ahead * .94], [at(0), -.021, front(at(0))], [at(.5), -.013, front(at(.5))], [at(1), -.007, front(at(1))])
-  } else if (shape === 'can') {
-    // Three fingers and the thumb close around the tin. The index finger
-    // rests on the nozzle.
-    const wrap = (degrees, y, r = .046) => {
-      const a = degrees * Math.PI / 180
-      return [r * Math.cos(a), y, -r * Math.sin(a)]
-    }
-    oval(.056, -.012, .012, .027, .058, .045)
-    oval(.05, -.03, .034, .03, .046, .034)
-    for (let i = 0; i < 3; i++) {
-      const y = .004 - .027 * i
-      finger(.0135, wrap(-12, y, .056), wrap(35, y, .049), wrap(85, y - .001), wrap(135, y - .003), wrap(182 - 6 * i, y - .005))
-    }
-    finger(.0165, wrap(-34, .0, .06), wrap(-68, .008, .053), wrap(-104, .01, .05), wrap(-138, .008, .049))
-    finger(.0128, [.058, .026, .004], [.05, .068, -.006], [.03, .1, -.004], [.006, .108, .001])
-  } else if (shape === 'pinch') {
-    // Finger and thumb hold something no thicker than a pencil.
-    oval(.056, -.055, .006, .026, .046, .034)
-    finger(.0125, [.054, -.024, -.012], [.037, .008, -.028], [.013, .005, -.023], [.001, -.012, -.0165])
-    finger(.0145, [.047, -.052, .03], [.031, -.03, .037], [.013, -.017, .027], [.001, -.014, .0175])
-    for (let i = 0; i < 3; i++) {
-      const y = -.042 - .021 * i, x = .004 * i
-      finger(.0132 - .0008 * i, [.058, y, -.01], [.038 + x, y + .003, -.03 + .004 * i], [.016 + x, y - .002, -.021 + .003 * i], [.021 + x, y - .005, 0])
-    }
-  } else if (shape === 'box') {
-    // Four fingers behind a pocket box, the thumb across its lower corner.
-    oval(.048, -.032, -.002, .021, .046, .034)
-    for (let i = 0; i < 4; i++) {
-      const y = .014 - .0225 * i
-      finger(.0125, [.05, y, -.008], [.036, y, -.033], [.004, y + .001, -.0345], [-.022 - .003 * (i % 2), y, -.033])
-    }
-    finger(.0155, [.046, -.05, .022], [.04, -.03, .036], [.024, -.016, .038], [.008, -.008, .0365])
-  } else if (shape === true) {
-    oval(.035, 0, 0, .028, .055, .049)
-    oval(.034, -.01, .035, .034, .043, .042)
-    for (let i = 0; i < 4; i++) {
-      const y = .039 - .026 * i
-      const x = i === 3 ? -.021 : -.024
-      finger(i === 3 ? .012 : .0135, [.036, y, -.008], [.012, y, -.025],
-        [x, y, -.018], [x, y - .002, .012], [-.005, y - .003, .022])
-    }
-    // Thumb crosses the curled index and middle fingers on the near side.
-    finger(.017, [.044, .003, .032], [.024, .029, .043], [-.005, .024, .044], [-.026, .01, .032])
-  } else if (shape === 'barrel') {
-    // Round the outside of a barrel along Z: the palm beside it, the fingers
-    // over the top with the index finger nearest the eye, the thumb below.
-    const round = (degrees, z, r = barrelRadius + .0125) => {
-      const a = degrees * Math.PI / 180
-      return [r * Math.cos(a), r * Math.sin(a), z]
-    }
-    oval(.066, -.026, -.006, .02, .046, .047)
-    oval(.056, -.056, .008, .024, .034, .04)
-    oval(.064, -.078, .004, .03, .03, .034)
-    for (let i = 0; i < 4; i++) {
-      const z = .027 - .0245 * i, long = [118, 124, 116, 98][i]
-      finger([.0135, .0137, .013, .0118][i], round(-8, z, barrelRadius + .021), round(32, z, barrelRadius + .0165), round(.62 * long, z), round(long, z))
-    }
-    finger(.0158, [.062, -.06, .026], round(-52, .038, barrelRadius + .018), round(-74, .043, barrelRadius + .016), round(-98, .04, barrelRadius + .0145))
-  } else if (shape === 'ball') {
-    // The same open hand wrapped round something the size of a snowball.
-    const under = (x, degrees, r = .092) => {
-      const a = degrees * Math.PI / 180, rho = Math.sqrt(r * r - x * x)
-      return [x, -rho * Math.cos(a), -rho * Math.sin(a)]
-    }
-    oval(...under(0, -14, .095), .05, .021, .05)
-    oval(...under(.03, -30, .097), .026, .024, .036)
-    oval(...under(-.028, -32, .096), .024, .022, .036)
-    oval(0, -.078, .074, .036, .029, .032)
-    for (let i = 0; i < 4; i++) {
-      const x = .037 - .0247 * i, long = [88, 97, 90, 72][i]
-      oval(...under(x, 2, .094), .0145, .015, .024)
-      finger([.0137, .0137, .013, .0118][i], under(x, 8), under(x, .4 * long), under(x, .72 * long), under(x * .9, long))
-    }
-    finger(.0165, [.034, -.08, .046], [.064, -.064, .032], [.084, -.036, .012], [.09, -.008, -.004])
-  } else {
-    // An open right hand, palm up: fingers ahead, thumb on the outside.
-    oval(0, -.079, .028, .05, .02, .05)
-    oval(.031, -.07, .044, .025, .023, .037)
-    oval(-.031, -.072, .042, .022, .021, .038)
-    oval(0, -.073, .072, .036, .027, .03)
-    for (let i = 0; i < 4; i++) {
-      const x = .0375 - .025 * i, long = [.94, 1.04, .96, .76][i], z = -.004 + (i === 3 ? .008 : 0)
-      oval(x * .97, -.077, z + .012, .0145, .015, .024)
-      finger([.0137, .0137, .013, .0118][i], [x, -.074, z], [x * 1.05, -.072, z - .032 * long], [x * 1.02, -.056, z - .062 * long], [x * .93, -.031, z - .081 * long])
-    }
-    finger(.0162, [.036, -.069, .052], [.06, -.061, .032], [.071, -.045, .008], [.068, -.027, -.014])
-  }
-  const whole = mergeGeometries(parts)
-  // The last one is the thumb. `test_hold.mjs` checks that they touch what they hold.
-  // `palm` is how far to the right the side of the thing is.
-  Object.assign(whole.userData, { fingers, palm })
-  return whole
+// These are the same however a thing looks. The others close on the thing
+// itself, so each kind of thing has its own glove.
+const shared = new Set(['cup', 'ball', 'barrel', 'box', 'lighter', 'tin', 'bar'])
+const gloves = {}
+const gloveFor = (key, way, item, frame, sizes = []) => gloves[key] ??= glove(way, item && feel(item, frame), ...sizes)
+// Where the forearm joins the hand that wears a glove, and the way it goes on.
+function joinArm({ userData }, mitten) {
+  mitten.updateMatrix()
+  const { wrist, elbow } = mitten.geometry.userData
+  userData.wrist = wrist.clone().applyMatrix4(mitten.matrix)
+  userData.elbow = elbow.clone().applyQuaternion(mitten.quaternion)
 }
-
-// Where the forearm meets the hands that a whole arm has to reach with.
-const barrelRadius = .0445
-const wrists = { cup: new T.Vector3(0, -.072, .09), ball: new T.Vector3(0, -.077, .092), barrel: new T.Vector3(.064, -.094, .004) }
-
-// These close on the thing itself, so each kind of thing has its own glove.
-const fitted = new Set(['wrap', 'edge', 'handle'])
-// A hand holds a rocket or a stick (true), a can, or cups something. `key` is
-// the name of a glove that fits one thing, and `turned` is how it sits about it.
-export function carryHand(shape, item, key = shape, turned) {
-  const hand = new T.Group(), fits = fitted.has(shape), mitten = new T.Mesh(undefined, wool)
+// A hand round an item, in the frame of the item: local -Z points away from the
+// walker. The same hand is used at the camera and on other walkers. `way` is one
+// of the grips in `handGrip.js`, with its sizes after it. `key` is the name of a
+// glove that fits one thing, and `turned` is how it sits about it.
+export function carryHand(way, item, key, turned) {
+  const [kind, ...sizes] = [way].flat(), hand = new T.Group(), mitten = new T.Mesh(undefined, wool), fits = !shared.has(kind)
   if (turned) {
     mitten.rotation.set(...turned)
     mitten.updateMatrix()
   }
-  mitten.geometry = grips[key] ??= glove(shape, fits && feel(item, mitten.matrix))
-  hand.add(mitten, item ??= rocketModel())
+  mitten.geometry = gloveFor([way, fits && key].flat().join(), kind, fits && item, mitten.matrix, sizes)
+  hand.add(mitten, item ??= new T.Group())
   hand.userData.item = item
-  if (wrists[shape]) hand.userData.wrist = wrists[shape]
+  joinArm(hand, mitten)
   return hand
 }
-const canGrip = -.098
+export const rocketHand = () => carryHand('fist', rocketModel(), 'rocket')
+const canGrip = -.098, canRadius = .0325
 export function sprayHand(id) {
   // Turn the label towards the eye. The nozzle still points ahead.
   const can = canModel(id, false, .42)
   can.position.y = canGrip
-  return carryHand('can', can)
+  const [x, y, z] = nozzle
+  return carryHand(['tin', canRadius, [x, y + canGrip, z]], can)
 }
 
 // The little ones are pinched like a match, the big one fills the fist.
@@ -228,7 +76,7 @@ export function crackerHand(kind) {
   if (kind === 'petards') model.scale.setScalar(1.22)
   sparks.group.scale.setScalar(kind === 'owls' ? .5 : .42)
   model.add(sparks.group)
-  const hand = kind === 'owls' ? carryHand('handle', model, 'of owls') : carryHand('pinch', model)
+  const hand = carryHand(kind === 'owls' ? 'wrap' : 'pinch', model, kind)
   // `left` is the time to the bang in seconds, or 0 before it is lit.
   hand.userData.show = (left, reduced, there = true) => {
     const { fuse } = crackerKinds[kind]
@@ -264,7 +112,7 @@ function flame() {
 // Bake both barrels, the hinge and the ribbed focusing wheel into a single
 // mesh shared by all walkers. The origin is on the hinge, between the eyes.
 let optics
-const lensSize = .64, betweenBarrels = .157 * lensSize
+const lensSize = .64, betweenBarrels = .157 * lensSize, barrelRadius = .0445
 export function binocularModel() {
   if (!optics) {
     const parts = []
@@ -317,14 +165,16 @@ export function binocularModel() {
 }
 export function binocularHands(both = true) {
   const rig = new T.Group(), glass = binocularModel()
-  grips.barrel ??= glove('barrel')
   rig.add(glass)
   rig.userData.wrists = (both ? [1, -1] : [1]).map(side => {
-    const hand = new T.Mesh(grips.barrel, wool)
+    const hand = carryHand(['barrel', barrelRadius])
     hand.position.x = side * betweenBarrels / 2
     hand.scale.x = side
     rig.add(hand)
-    return wrists.barrel.clone().setX(side * (betweenBarrels / 2 + wrists.barrel.x))
+    const { wrist, elbow } = hand.userData
+    hand.userData = {}
+    rig.userData.elbow ??= elbow
+    return wrist.multiply(hand.scale).add(hand.position)
   })
   rig.userData.wrist = rig.userData.wrists[0]
   rig.userData.item = glass
@@ -344,16 +194,17 @@ const heap = {
 export function findsHand(kind) {
   if (kind === 'sticks') {
     // The fist opens as the armful grows. Twigs give way.
-    const bundle = bundleModel(), hand = carryHand(true, bundle), [mitten] = hand.children
+    const bundle = bundleModel(), hand = carryHand('wrap', bundle, 'sticks'), [mitten] = hand.children
     hand.userData.show = count => {
       const size = count < 2 ? 1 : count < 6 ? 5 : 9, key = size + ' sticks'
-      mitten.geometry = grips[key] ??= glove('handle', feel(bundle.userData.bare(size)))
+      mitten.geometry = gloveFor(key, 'wrap', bundle.userData.bare(size))
+      joinArm(hand, mitten)
       bundle.userData.show(count)
     }
     return hand
   }
   if (kind === 'clocks') {
-    const clock = clockModel(), hand = carryHand('pinch', clock)
+    const clock = clockModel(), hand = carryHand('pinch', clock, kind)
     hand.userData.show = clock.userData.show
     return hand
   }
@@ -361,13 +212,13 @@ export function findsHand(kind) {
     // By the stalks, so that the ribbed blades stand up out of the fingers.
     const posy = new T.Group(), blades = [[0, 0, 0], [.012, -.3, -.003], [-.012, .34, -.006]].map(([x, lean, z], i) => {
       const blade = new T.Mesh(plantainLeaf(), looseMaterial())
-      blade.position.set(x * .2, -.024, z - .0008)
+      blade.position.set(x * .2, .012, z + .0008)
       blade.rotation.set(0, .3 * i, lean)
       blade.scale.setScalar(1 - .07 * i)
       posy.add(blade)
       return blade
     })
-    const hand = carryHand('pinch', posy)
+    const hand = carryHand('pinch', posy, kind)
     hand.userData.show = count => blades.forEach((blade, i) => { blade.visible = i < count })
     return hand
   }
@@ -394,41 +245,42 @@ export function findsHand(kind) {
 // mouth, and `userData.show` opens the pack and takes the bites.
 let ready
 export function foodHand(id) {
-  const { group: model, hold: [kind, deep, along], lips, show, piece, crumb, rod, cord } = foodModel(id), { way, portions } = food(id)
-  const plate = kind === 'plate', about = { id, kind: kind === 'pinch' ? 'grip' : kind, lips, way, piece, crumb, portions, item: model, rod, show }
+  const { group: model, hold: [kind, ...sizes], lips, show, piece, crumb, rod, cord } = foodModel(id), { way, portions } = food(id)
+  const plate = kind === 'plate', about = { id, kind: kind === 'pinch' ? 'grip' : kind, lips, way, piece, crumb, portions, rod, show }
   // The fingers close on the full pack.
   show(portions, false)
   let hand
-  if (['cord', 'handle', 'coil', 'bar'].includes(kind)) {
-    // The end of a rope, with whatever it pulls left behind, a handle, or a whole rope coiled up.
-    hand = carryHand(true, about.item = cord())
-    about.wrist = new T.Vector3(.039, -.023, .05)
-  } else if (kind === 'ball' || kind === 'skewer' || kind === 'rod') {
-    // A ball on the hand, or a stick in the fist with something at its end.
-    hand = carryHand(kind === 'ball' ? kind : true, model)
-    about.wrist = hand.userData.wrist ?? new T.Vector3(.039, -.023, .05)
-  } else if (kind === 'pinch') {
+  // The end of a rope, with whatever it pulls left behind, a handle, or a whole rope coiled up.
+  if (['cord', 'handle', 'coil', 'bar'].includes(kind)) hand = carryHand('fist', cord(), id)
+  // A stick in the fist with something at its end.
+  else if (kind === 'skewer' || kind === 'rod') hand = carryHand('fist', model, id)
+  // On the open hand, or in it.
+  else if (kind === 'ball' || kind === 'cup') hand = carryHand([kind, ...sizes], model)
+  else if (kind === 'pinch') {
     // The keel of a paper plane, between finger and thumb.
-    hand = carryHand('pinch', model, 'keel', [0, -Math.PI / 2, 0])
-    hand.children[0].position.set(0, deep, along)
-    about.wrist = new T.Vector3(-.026, deep - .088, along + .072)
-  } else if (kind === 'grip') {
-    hand = carryHand('handle', model, 'of ' + id)
-    about.wrist = new T.Vector3(.039, -.04, .055)
-  } else if (kind === 'wrap' || kind === 'fish') {
-    // Round the thickest part. A fish lies with its belly in the palm.
-    hand = carryHand('wrap', model, 'of ' + id)
-    about.wrist = new T.Vector3(hand.children[0].geometry.userData.palm + .028, -.052, deep + .02)
-  } else {
-    hand = carryHand('edge', model, 'of ' + id, plate && [-Math.PI / 2, 0, 0])
+    hand = carryHand('pinch', model, id, [0, -Math.PI / 2, 0])
+    hand.children[0].position.set(0, ...sizes)
+    joinArm(hand, hand.children[0])
+  }
+  // A lollipop or a whistle, by its stick or its ring.
+  else if (kind === 'stem') hand = carryHand('pinch', model, id)
+  else if (['grip', 'wrap'].includes(kind)) hand = carryHand('wrap', model, id)
+  else if (kind === 'fish') {
+    // A fish lies across the hand, so the forearm comes straight from behind it.
+    hand = carryHand('wrap', model, id)
+    hand.userData.elbow.set(.15, -.15, .98)
+  }
+  else {
+    const under = kind === 'under'
+    hand = carryHand(under ? kind : plate ? ['edge', true] : 'edge', model, id, (plate || under) && [-Math.PI / 2, 0, 0])
     about.level = plate && plated(id)
-    about.wrist = plate ? new T.Vector3(.06, .028, .075) : new T.Vector3(.06, -.075, .024)
   }
   if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle', 'coil', 'bar'].includes(kind)) about.show = (left = portions, eating = false) => {
     show(left, eating || left < portions)
     model.visible = left > 0 || way !== 'bite'
   }
-  hand.userData = about
+  // Food on a stick stands in the hand like a bottle, a whistle lies across it.
+  Object.assign(hand.userData, about, kind === 'stem' && { kind: sizes[0] })
   return hand
 }
 
@@ -448,11 +300,12 @@ function tornStrip() {
 // The left hand, for small things: the finger and thumb meet at the origin. With
 // side 1 it is the right one, for things that take two hands.
 export function leftPinch(side = -1) {
-  const whole = new T.Group(), hand = carryHand('pinch', new T.Group()), torn = tornStrip()
+  const whole = new T.Group(), hand = carryHand('pinch'), { wrist, elbow } = hand.userData, torn = tornStrip()
   hand.scale.x = side
   torn.visible = false
   whole.add(hand, torn)
-  whole.userData = { torn, joint: new T.Vector3(side * .072, -.088, .026) }
+  hand.userData = {}
+  whole.userData = { torn, joint: wrist.multiply(hand.scale), elbow: elbow.multiply(hand.scale) }
   return whole
 }
 
@@ -461,19 +314,20 @@ function sideGrip(item, x, y, key) {
   const whole = new T.Group(), mitten = new T.Mesh(undefined, wool)
   mitten.position.set(x, y, 0)
   mitten.updateMatrix()
-  mitten.geometry = grips[key] ??= glove('edge', feel(item, mitten.matrix))
+  mitten.geometry = gloveFor(key, 'edge', item, mitten.matrix)
   whole.add(mitten)
-  return { whole, wrist: new T.Vector3(x + .06, y - .075, .024) }
+  joinArm(whole, mitten)
+  return whole
 }
 
 // The left hand holds a fish by the middle, level and with its nose to the left.
 // `wrist` is where the arm joins it.
 export function fishHand(id) {
-  const hand = foodHand(id), { wrist, item } = hand.userData, whole = new T.Group()
+  const hand = foodHand(id), { wrist, elbow, item } = hand.userData, whole = new T.Group(), turned = ({ x, y, z }) => new T.Vector3(-y, -x, z)
   hand.scale.x = -1
   hand.rotation.z = Math.PI / 2
   whole.add(hand)
-  whole.userData = { item, wrist: new T.Vector3(-wrist.y, -wrist.x, wrist.z) }
+  whole.userData = { item, wrist: turned(wrist), elbow: turned(elbow) }
   return whole
 }
 
@@ -505,7 +359,6 @@ export function carryView(camera, ball) {
     return arm
   }
   const arm = forearm(group)
-  arm.rotation.set(-.82, 0, .48)
   // Burs that friends have thrown show on the sleeve.
   const caught = []
   function sleeves(worn = []) {
@@ -529,35 +382,36 @@ export function carryView(camera, ball) {
   const other = new HandGroup(), helpers = {}, bangers = {}
   other.visible = false
   camera.add(other)
+  const leftArm = forearm(other)
+  let inLeft
+  // A left hand is a right one in a mirror.
+  function leftHand(way, item) {
+    const whole = new T.Group(), hand = carryHand(way)
+    hand.scale.x = -1
+    whole.add(hand, item)
+    for (const key of ['wrist', 'elbow']) whole.userData[key] = hand.userData[key].multiply(hand.scale)
+    other.add(whole)
+    return whole
+  }
   function helper(kind) {
-    if (!other.children.length) {
-      forearm(other)
-    }
-    other.children[0].rotation.set(-.86, 0, -.42)
     if (kind && !helpers[kind]) {
-      const hand = carryHand(kind === 'owls' || 'box', new T.Group()), item = prop(kind === 'owls' ? 'lighter' : 'box')
-      hand.scale.x = -1
-      item.position.y = kind === 'owls' ? .03 : .021
-      const whole = new T.Group()
-      whole.add(hand, item)
-      if (kind === 'owls') item.add(whole.userData.flame = flame())
-      other.add(whole)
-      helpers[kind] = whole
+      const lighter = kind === 'owls', item = prop(lighter ? 'lighter' : 'box')
+      helpers[kind] = leftHand(lighter ? ['lighter', .03] : ['box', .032, .047, .021, .021], item)
+      item.position.y = lighter ? .03 : .021
+      if (lighter) item.add(helpers[kind].userData.flame = flame())
     }
     for (const id in helpers) helpers[id].visible = id === kind
     for (const id in snacks) snacks[id].visible = false
-    other.children[0].position.set(-.058, -.075, .03)
-    return helpers[kind]
+    return inLeft = helpers[kind]
   }
   let fist, palm, wand, spark, binoculars
-  const joint = new T.Vector3()
   const tins = new Map(), gathered = {}, meals = {}, snacks = {}
   const make = {
-    rocket() { if (!fist) group.add(fist = carryHand(true)) },
+    rocket() { if (!fist) group.add(fist = rocketHand()) },
     sparkler() {
       if (wand) return
       spark = sparklerModel()
-      group.add(wand = carryHand(true, spark.stick))
+      group.add(wand = carryHand('fist', spark.stick, 'sparkler'))
     },
     lens() { if (!binoculars) group.add(binoculars = binocularHands(false)) },
     can(id) {
@@ -570,7 +424,7 @@ export function carryView(camera, ball) {
       if (gathered[id]) return
       group.add(gathered[id] = findsHand(id))
       // The forearm comes from the right, so the open hand points up and left.
-      if (gathered[id].userData.wrist) gathered[id].rotation.y = .5
+      if (!['clocks', 'leaves', 'sticks'].includes(id)) gathered[id].rotation.y = .5
     },
     meal(id) { if (!meals[id]) group.add(meals[id] = foodHand(id)) },
     palm() {
@@ -580,34 +434,42 @@ export function carryView(camera, ball) {
       group.add(palm)
     },
   }
-  // The arm comes from the lower right however the hand is turned.
-  const armTurn = new T.Quaternion().setFromEuler(new T.Euler(-.8, 0, .48)), leftTurn = new T.Quaternion().setFromEuler(new T.Euler(-.72, 0, -.5)), sideTurn = new T.Quaternion().setFromEuler(new T.Euler(-.6, 0, -.92)), lowTurn = new T.Quaternion().setFromEuler(new T.Euler(-.5, 0, -.3)), handTurn = new T.Quaternion(), mealTurn = new T.Quaternion()
+  // However far a hand has turned, its forearm comes from below on its own side,
+  // as far as the wrist allows.
+  const ways = Object.fromEntries(Object.entries({ right: [.46, -.62, .64], side: [.81, -.43, .4], left: [-.48, -.66, .58], reel: [-.8, -.5, .34], low: [-.3, -.84, .46] }).map(([id, way]) => [id, new T.Vector3(...way).normalize()]))
+  const handTurn = new T.Quaternion(), mealTurn = new T.Quaternion(), toElbow = new T.Vector3(), elbow = new T.Vector3(), down = new T.Vector3(0, -1, 0), wristBend = .6
+  function bendArm(arm, hand, way) {
+    elbow.copy(hand.userData.elbow).applyQuaternion(hand.quaternion)
+    toElbow.copy(ways[way]).applyQuaternion(handTurn.copy(arm.parent.quaternion).invert())
+    const bent = elbow.angleTo(toElbow)
+    handTurn.setFromUnitVectors(toElbow, elbow)
+    if (bent > wristBend) toElbow.applyQuaternion(mealTurn.identity().slerp(handTurn, 1 - wristBend / bent))
+    arm.quaternion.setFromUnitVectors(down, toElbow)
+  }
   const euler = new T.Euler(), spot = new T.Vector3(), mouth = new T.Vector3()
   // A piece out of the packet, between the finger and thumb of the left hand.
   // The same hand opens a new pack.
   function snackHand(id, make = () => new T.Group()) {
     if (!snacks[id]) {
-      const hand = carryHand('pinch', new T.Group()), bit = make(), whole = new T.Group()
-      hand.scale.x = -1
+      const bit = make()
       bit.rotation.set(.4, .5, .3)
       bit.position.y = .006
-      whole.add(hand, whole.userData.bit = bit)
-      snacks[id] = whole
+      snacks[id] = leftHand('pinch', bit)
+      snacks[id].userData.bit = bit
     }
     helper(null)
-    other.add(snacks[id])
+    inLeft = snacks[id]
     for (const key in snacks) snacks[key].visible = key === id
     return snacks[id].userData.bit
   }
   // The cassette player hangs from the fist. For another cassette it comes up in front.
   let rummage
   const hung = { at: new T.Vector3(), turn: new T.Quaternion() }, sideways = new T.Quaternion().setFromEuler(new T.Euler(0, 0, -Math.PI / 2)), upright = sideways.clone().invert()
-  const barTurn = new T.Quaternion().setFromEuler(new T.Euler(-.75, 0, .95))
   function choosing(s, h, narrow, size) {
     rummage ??= tapeHands(camera, new HandGroup(), { forearm, pinch: leftPinch,
       edge(item) {
-        const { whole, wrist } = sideGrip(item, .122, .078, 'side of ' + deckId), sleeve = forearm(whole)
-        sleeve.position.copy(wrist)
+        const whole = sideGrip(item, .122, .078, 'side of ' + deckId), sleeve = forearm(whole)
+        sleeve.position.copy(whole.userData.wrist)
         return { whole, sleeve }
       } })
     hung.at.set(-barAt[1], 0, -barAt[2]).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
@@ -654,27 +516,26 @@ export function carryView(camera, ball) {
       helper(null)
       if (snacks[key].parent !== other) other.add(snacks[key])
       snacks[key].visible = true
-      const { item, wrist } = snacks[key].userData, up = reduced || line.stage === 'caught' ? 1 : T.MathUtils.smoothstep(age, .35, lasts.lifting - .1)
+      inLeft = snacks[key]
+      const { item } = inLeft.userData, up = reduced || line.stage === 'caught' ? 1 : T.MathUtils.smoothstep(age, .35, lasts.lifting - .1)
       item.visible = line.stage === 'caught'
-      other.children[0].position.copy(wrist)
       // It beats its tail now and then, less and less.
       const lively = reduced || line.stage !== 'caught' ? 0 : Math.exp(-age * .35) * Math.max(0, Math.sin(age * 2.1)) ** 3
       other.position.set(-h * camera.aspect * (.27 - .06 * narrow), h * (-.34 - 1.1 * (1 - up) + .012 * lively * Math.sin(age * 31)), -.5)
       other.rotation.set(.16, .3 + .1 * lively * Math.sin(age * 27), .07 + .05 * lively * Math.sin(age * 23))
     } else if (reeling) {
       snackHand('reel')
-      other.children[0].position.set(-.072, -.088, .026)
       const a = pole.wound, [left, up, front, round] = rod.knob
       knob.set(left, up - round * Math.sin(a), front + round * Math.cos(a)).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
       other.position.copy(knob)
       other.rotation.set(-.2, .35, -.95)
     }
     other.visible = fishing || reeling
-    if (!other.visible) return
     other.scale.setScalar(size)
     // From the side, or the sleeve would hide the reel.
-    other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(ice ? lowTurn : reeling ? sideTurn : leftTurn)
+    leftWay = ice ? 'low' : reeling ? 'reel' : 'left'
   }
+  let leftWay = 'left'
   // The rod and the hand under the fish, for the line between them.
   const tackle = () => ({ rod: { ...meals.udochka.userData.rod, model: meals.udochka.userData.item, long: pole.long }, palm: snacks['fish ' + pole.fish]?.userData.item })
   // A few crumbs fall as a bite comes off.
@@ -715,6 +576,7 @@ export function carryView(camera, ball) {
   function draw(s, play, visible, slot, reduced) {
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food
     camera.userData.nozzle = null
+    leftWay = 'left'
     const follow = !reduced && !cracker && !finds && !meal && play?.release < .23
     other.visible = false
     rummage?.hide()
@@ -740,14 +602,6 @@ export function carryView(camera, ball) {
     if (palm) palm.visible = !rocket && !sparkler && !can && !cracker && !finds && !meal && !s.lens
     ball.visible = !!s.snowball
     sleeve.color.setHex(jacketColor(slot))
-    if (rocket || sparkler || finds === 'sticks') arm.position.set(.039, -.023, .05)
-    else if (can) arm.position.set(.068, -.052, .058)
-    else if (cracker || finds === 'clocks' || finds === 'leaves') arm.position.set(...(cracker === 'owls' ? [.039, -.023, .05] : [.072, -.088, .026]))
-    else {
-      const hand = s.lens ? binoculars : finds ? gathered[finds] : meal ? meals[meal] : palm
-      arm.position.copy(joint.copy(hand.userData.wrist).applyQuaternion(hand.quaternion))
-    }
-
     // Bring the new item up from below the frame, briefly towards the
     // centre of view, then settle the wrist back into the carrying pose.
     const reach = follow && !s.snowball ? 1 - play.release / .23 : 0
@@ -758,7 +612,6 @@ export function carryView(camera, ball) {
     const h = .43 / camera.projectionMatrix.elements[5]
     const narrow = 1 - T.MathUtils.smoothstep(camera.aspect, .52, .94)
     if (s.lens) {
-      arm.rotation.set(-.12, 0, .46)
       group.scale.setScalar(h * Math.min(3.25, camera.aspect * 3.55))
       group.position.set(h * camera.aspect * (.55 - .13 * narrow), h * (-.45 + .13 * narrow), -.43)
       group.rotation.set(-.76, -.1, .15)
@@ -767,7 +620,6 @@ export function carryView(camera, ball) {
       const scale = Math.min(2.18, camera.aspect * 2.83)
       group.scale.setScalar(h * scale)
       group.rotation.set(-.18 - .23 * extend, 0, .28 + .44 * extend)
-      arm.rotation.set(-.82 - .24 * extend, 0, .48 - .49 * extend)
       // Keep the burning end under the reticle as the coating burns down.
       const tip = spark.update(s.sparkTime, reduced) * scale
       group.position.set(h * (.62 * camera.aspect * (1 - extend) + Math.sin(.72) * tip * extend),
@@ -784,7 +636,6 @@ export function carryView(camera, ball) {
       const beat = Math.cos(Math.PI * (age - .12) / rattleBeat)
       group.position.y += h * .055 * shake * beat
       group.rotation.set(.1 - .16 * extend + .12 * shake * beat, .16 + .12 * extend, .13 - .05 * extend + .07 * shake * beat)
-      arm.rotation.set(-.78 - .1 * extend, 0, .5 - .08 * extend)
     } else if (cracker) {
       const ease = T.MathUtils.smoothstep
       const owl = cracker === 'owls', left = s.crackerLit || 0
@@ -802,7 +653,6 @@ export function carryView(camera, ball) {
       const y = mix(-.56 + .15 * narrow + (lit ? .05 : 0), owl ? -.56 : -.6 + .2 * swipe, meet) + swing * .3
       group.position.set(h * x, h * y, -.43 - .16 * swing)
       group.rotation.set(-.12 - .34 * swing, 0, mix(.2, owl ? .38 : .92, meet) - .2 * swing)
-      arm.rotation.set(-.8, 0, .46)
       if (thrown < throwTime) lift = thrown < .3 ? 1 - ease(thrown, .18, .3) : ease(thrown, .34, throwTime)
       // The other hand waits low, and comes up only to strike.
       const up = reduced ? 0 : meet, whole = helper(cracker)
@@ -840,7 +690,6 @@ export function carryView(camera, ball) {
         other.position.lerp(mouth.set(-h * .22 * wide, -h * .5, -.62), swing).lerp(mouth.set(-h * .8 * wide, -h * 1.7, -.42), back)
         other.position.y += h * .1 * Math.sin(Math.PI * swing)
         other.rotation.set(-.2 - .55 * swing, .25 + .3 * swing, -.95 + .55 * swing)
-        other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(leftTurn)
       } else if (kind === 'skewer') {
         // Carried upright, and held out over the fire.
         const out = reduced ? Number(!!s.roasting) : s.roastReach || 0
@@ -906,8 +755,7 @@ export function carryView(camera, ball) {
           spot.add(mouth.set(-h * .07 * twist, -h * .26 * twist, .02 * twist))
           other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, reach)
           other.rotation.set(-.3, .25, -.85 + .25 * twist)
-          other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(leftTurn)
-        }
+          }
       } else if (reach > 0) {
         // Bring the pack over to the other hand, which turns the cap or tears
         // the paper.
@@ -921,7 +769,6 @@ export function carryView(camera, ball) {
         if (way !== 'drink') spot.add(mouth.set(-h * .16 * twist, h * .05 * twist, 0))
         other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, reach)
         other.rotation.set(-.25 + (way === 'drink' ? 0 : .3 * twist), .25 - (way === 'drink' ? 1.25 * twist : 0), -.95 + .35 * twist)
-        other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(leftTurn)
       } else if (way === 'bag') {
         // Tip the packet towards the other hand.
         group.position.x -= h * .16 * raise
@@ -936,7 +783,6 @@ export function carryView(camera, ball) {
         other.position.lerp(mouth.set(-h * .05, -h * .7, -.27), carry).lerp(mouth.set(-h * .7, -h * 1.7, -.36), away)
         other.position.y += h * .12 * Math.sin(Math.PI * carry)
         other.rotation.set(-.2 + .75 * carry, .25, -.95 + .3 * carry)
-        other.children[0].quaternion.copy(handTurn.copy(other.quaternion).invert()).multiply(leftTurn)
       } else if (raise > 0) {
         // Turn what is left towards the face and bring its end to the lips. A
         // bottle goes up further as it empties.
@@ -953,7 +799,6 @@ export function carryView(camera, ball) {
           if (crumb && !reduced) crumbs(age, h, mouth, crumb)
         }
       }
-      arm.quaternion.copy(handTurn.copy(group.quaternion).invert()).multiply(kind === 'bar' ? barTurn : armTurn)
     } else if (finds === 'clocks') {
       const ease = T.MathUtils.smoothstep, age = s.blowing ?? blowTime, blowing = reduced ? blowTime : age
       // Up to the lips, a long breath that shakes it, and down again.
@@ -966,7 +811,6 @@ export function carryView(camera, ball) {
       group.scale.setScalar(h * size)
       group.position.set(h * mix(camera.aspect * (.5 - .04 * narrow), .1), h * mix(-.74 + .17 * narrow, -.66), -.43 + .03 * raise)
       group.rotation.set(-.1 - .12 * raise + .012 * shake, 0, mix(.13, .05) + .01 * shake)
-      arm.rotation.set(-.8, 0, .46)
     } else if (finds === 'leaves') {
       // Across to the other hand, a gentle press, and back.
       const ease = T.MathUtils.smoothstep, age = s.tended ? layTime : s.laying ?? layTime, laying = age < layTime
@@ -978,12 +822,10 @@ export function carryView(camera, ball) {
       group.scale.setScalar(h * Math.min(2.75, camera.aspect * 3.1))
       group.position.set(h * mix(camera.aspect * (.5 - .04 * narrow), camera.aspect * (-.03 + .06 * narrow)), h * (mix(-.74 + .17 * narrow, -.63 + .07 * narrow) - .03 * press), -.43 - .02 * press)
       group.rotation.set(mix(-.1, -.3), 0, mix(.13, 1.02))
-      arm.rotation.set(mix(-.8, -.62), 0, mix(.46, -.2))
     } else if (finds === 'sticks') {
       // Lean over and lay one on the fire.
       const since = reduced ? 1 : s.stoking ?? 1, reach = since < .5 ? Math.sin(Math.PI * since / .5) : 0
       gathered.sticks.userData.show(s.sticks)
-      arm.rotation.set(-.82, 0, .48)
       group.scale.setScalar(h * Math.min(2.05, camera.aspect * 2.8))
       group.position.set(h * (camera.aspect * (.6 - .06 * narrow) - .3 * reach), h * (-.62 + .17 * narrow - .05 * reach), -.43 - .2 * reach)
       group.rotation.set(-.34 - .75 * reach, 0, .36 + .2 * reach)
@@ -995,13 +837,11 @@ export function carryView(camera, ball) {
       const swing = thrown < .3 ? Math.sin(Math.PI * thrown / .3) : 0
       const chew = eating > .5 && eating < 1 ? .012 * Math.sin(eating * 38) : 0
       gathered[finds].userData.show(s[finds], s.burDry)
-      arm.rotation.set(-.82 - .2 * bite, 0, .48 - .3 * bite)
       const x = camera.aspect * (.56 - .06 * narrow), y = -.53 + .16 * narrow
       group.scale.setScalar(h * Math.min(2.65, camera.aspect * 3.4))
       group.position.set(h * (x * (1 - bite) + .02 * bite - .34 * swing), h * (y - .22 * bite + .34 * swing + chew), -.43 + .06 * bite - .17 * swing)
       group.rotation.set(.3 + .36 * bite - .4 * swing, 0, .06 + .2 * bite - .2 * swing)
     } else {
-      arm.rotation.set(-.82, 0, .48)
       const rest = rocket ? .79 + .22 * narrow : .91 + .16 * narrow
       group.scale.setScalar(h * Math.min(rocket ? 2.15 : 2.65, camera.aspect * (rocket ? 2.95 : 3.4)))
       group.position.set(h * camera.aspect * (.56 - .06 * narrow - .33 * reach),
@@ -1039,6 +879,12 @@ export function carryView(camera, ball) {
     group.position.y += h * (.09 * present - .59 * (1 - lift))
     group.rotation.x -= .36 * (1 - lift)
     group.rotation.z += .08 * present
+    arm.position.copy(shown.userData.wrist).applyQuaternion(shown.quaternion)
+    bendArm(arm, shown, meals[meal]?.userData.kind === 'bar' ? 'side' : 'right')
+    if (other.visible) {
+      leftArm.position.copy(inLeft.userData.wrist)
+      bendArm(leftArm, inLeft, leftWay)
+    }
     if (meal === deckId && s.tapesUp > 0) choosing(s, h, narrow, h * Math.min(2.45, camera.aspect * 3.1))
     if (can) {
       group.updateMatrix()

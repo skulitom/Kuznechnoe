@@ -2,7 +2,7 @@ import * as T from 'three'
 import { helmetGeometry } from './helmet.js'
 import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
-import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, sprayHand, tears, wool as knitted } from './carryHand.js'
+import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, rocketHand, sprayHand, tears, wool as knitted } from './carryHand.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { hanging } from './discModel.js'
@@ -269,19 +269,23 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     hand.quaternion.copy(turn.copy(arm.quaternion).multiply(fore.quaternion).invert()).multiply(want)
     hand.position.set(0, -foreArm, 0).sub(tip.copy(wrist).applyQuaternion(hand.quaternion))
   }
+  // The same for a hand that turns with the forearm.
+  function seat(hand) {
+    hand.position.set(0, -foreArm, 0).sub(tip.copy(hand.userData.wrist).applyQuaternion(hand.quaternion))
+  }
   // How a hand is carried in front of the body, and where it goes at the lips:
-  // the place and turn of what it holds, and where the wrist joins it.
-  const pose = (place, angles, wrist) => ({ place: new T.Vector3(...place), turn: new T.Quaternion().setFromEuler(new T.Euler(...angles)), wrist: wrist && new T.Vector3(...wrist) })
+  // the place and turn of what it holds.
+  const pose = (place, angles) => ({ place: new T.Vector3(...place), turn: new T.Quaternion().setFromEuler(new T.Euler(...angles)) })
   const palmUp = { low: pose([.165, .315, -.36], [.06, .3, 0]), high: pose([.012, .062, -.2], [.62, 1.12, .1]), flat: pose([.1, .2, -.27], [-1.45, .2, 0]) }
   const upright = {
-    low: pose([.19, .31, -.38], [0, .1, 0], [.04, -.03, .046]), high: pose([.005, -.1, -.33], [.02, .45, -.1], [.062, -.08, .026]),
-    flat: pose([.16, .3, -.36], [-.5, .1, 0], [.04, -.03, .046]),
+    low: pose([.19, .31, -.38], [0, .1, 0]), high: pose([.005, -.1, -.33], [.02, .45, -.1]),
+    flat: pose([.16, .3, -.36], [-.5, .1, 0]),
   }
   // Sticks in the fist, upright and leaning a little ahead.
-  const bundled = { low: pose([.2, .27, -.35], [-.34, .1, -.06], [.04, -.03, .046]), high: pose([.2, .27, -.35], [-.34, .1, -.06], [.04, -.03, .046]), flat: pose([.16, .3, -.36], [-.8, .1, 0], [.04, -.03, .046]) }
+  const bundled = { low: pose([.2, .27, -.35], [-.34, .1, -.06]), high: pose([.2, .27, -.35], [-.34, .1, -.06]), flat: pose([.16, .3, -.36], [-.8, .1, 0]) }
   // A plantain leaf by its stalk, and how it is laid on the back of the left hand.
   const patch = [-.03, -.31, -.36]
-  const leafy = { low: upright.low, high: pose([.045, -.27, -.37], [-.5, .1, 1.1], [.062, -.08, .026]), flat: upright.flat }
+  const leafy = { low: upright.low, high: pose([.045, -.27, -.37], [-.5, .1, 1.1]), flat: upright.flat }
   let poultice, sorely = 0, aching = 0
   // The left hand is held up in front with its back on top. It is shaken when it has
   // just been stung, and kept still while there is a leaf on it.
@@ -320,13 +324,12 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     // Level, whatever the back is doing.
     want.copy(rest.turn)
     if (!lying) want.premultiply(level.setFromAxisAngle(across, -chest.rotation.x))
-    join.copy(rest.wrist ?? hand.userData.wrist)
+    join.copy(hand.userData.wrist)
     if (raise > .001) {
       target.lerp(lips.copy(high.place).applyQuaternion(head.quaternion).add(head.position), raise)
       // Clear the chest on the way up.
       target.z -= .07 * Math.sin(Math.PI * raise)
       want.slerp(turn.copy(head.quaternion).multiply(high.turn), raise)
-      if (high.wrist) join.lerp(high.wrist, raise)
     }
     target.add(tip.copy(join).applyQuaternion(want))
     reachFor(limb, target, aside.set(.42 + .3 * raise, -1, .3 - .3 * raise))
@@ -479,8 +482,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   // The left hand has a finger and thumb for small things. `busy` goes from 0,
   // where it hangs beside the body, to 1, where they meet at `place`.
   let pinch, second
-  const grown = new T.Quaternion()
-  const hang = [-1, 1].map(side => new T.Quaternion().setFromUnitVectors(new T.Vector3(side * .072, -.088, .026).normalize(), new T.Vector3(0, 1, 0)))
+  const grown = new T.Quaternion(), straight = new T.Vector3(0, 1, 0)
   function pinchAt(place, turned, busy, limb = limbs[0]) {
     const { side, arm, fore } = limb
     if (side < 0 && !pinch) fore.add(pinch = skinned(leftPinch()))
@@ -494,7 +496,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     // The elbow points back while the arm hangs, and out once it is up.
     reachFor(limb, wristNow, aside.set(side * .6 * busy, -1, 1.1 - .85 * busy))
     // By then it is turned as asked. Before that it follows the forearm.
-    grown.copy(arm.quaternion).multiply(fore.quaternion).multiply(hang[side < 0 ? 0 : 1])
+    grown.copy(arm.quaternion).multiply(fore.quaternion).multiply(holds.userData.hang ??= new T.Quaternion().setFromUnitVectors(tip.copy(holds.userData.joint).normalize(), straight))
     attach(limb, holds, grown.slerp(turned, T.MathUtils.smoothstep(busy, .2, .95)), join)
     holds.visible = true
     limb.fist.visible = false
@@ -727,7 +729,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const lowered = { map: .62, phone: .8, bag: .95, pc: .5, rail: .02, away: .92 }
   const doubled = new T.Vector3(), tap = new T.Vector3()
   const holdsPaper = [-1, 1].map(side => new T.Quaternion().setFromEuler(new T.Euler(-.75, side * -.35, side * 1.05)))
-  const taps = new T.Quaternion().setFromEuler(new T.Euler(-.5, .1, -.75)), rummages = new T.Quaternion().setFromEuler(new T.Euler(-.1, .2, -.9))
+  const taps = new T.Quaternion().setFromEuler(new T.Euler(-.5, .1, -.75)), rummages = new T.Quaternion().setFromEuler(new T.Euler(-.1, 0, -.9))
   const phoneAt = { low: pose([.085, .335, -.33], [-.62, .12, .04]), flat: pose([.07, .33, -.3], [-.7, .1, .04]) }
   phoneAt.high = phoneAt.low
   function byArm(limb, share, move) {
@@ -1270,26 +1272,23 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             chest.add(binoculars)
           }
           if (p.rocket && !rocket) {
-            rocket = skinned(carryHand(true))
-            rocket.position.set(-.035, -.338, -.023)
+            rocket = skinned(rocketHand())
             rocket.rotation.x = -1.5
+            seat(rocket)
             fore.add(rocket)
           }
           if (p.sparkler && !wand) {
             spark = sparklerModel()
-            wand = skinned(carryHand(true, spark.stick))
-            wand.position.set(-.035, -.338, -.023)
+            wand = skinned(carryHand('fist', spark.stick, 'sparkler'))
             fore.add(wand)
           }
           if (p.can && !tins.has(p.can)) {
             const tin = skinned(sprayHand(p.can))
-            tin.position.set(-.035, -.338, -.03)
             tins.set(p.can, tin)
             fore.add(tin)
           }
           if (p.cracker && !bangers[p.cracker]) {
             const hand = bangers[p.cracker] = skinned(crackerHand(p.cracker))
-            hand.position.set(-.035, -.338, -.023)
             fore.add(hand)
           }
           if (p.finds && !gathered[p.finds]) {
@@ -1317,16 +1316,21 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
           arm.rotation.z = p.reaching ? -.2 : .17
           fore.rotation.x = (p.reaching ? .35 : p.rocket ? 1.16 : 1.3) - chest.rotation.x - .98 * reachDown
           // Keep the tin upright however the arm is bent.
-          if (p.can) tins.get(p.can).rotation.x = -arm.rotation.x - fore.rotation.x - chest.rotation.x
+          if (p.can) {
+            tins.get(p.can).rotation.x = -arm.rotation.x - fore.rotation.x - chest.rotation.x
+            seat(tins.get(p.can))
+          }
           if (p.cracker) {
             // Held up and away from the coat once it is burning.
             burnt = p.lit ? burnt + dt : 0
             if (p.lit) arm.rotation.x += .5
             bangers[p.cracker].rotation.x = -1.5
+            seat(bangers[p.cracker])
             bangers[p.cracker].userData.show(p.lit ? Math.max(.1, crackerKinds[p.cracker].fuse - burnt) : 0, reduced)
           }
           if (p.sparkler) {
             wand.rotation.x = p.reaching ? -2.83 - .32 * p.pitch : -1.68
+            seat(wand)
             spark.update(p.sparkTime, reduced)
           }
           const cupped = p.snowball ? snowball : p.finds && gathered[p.finds]

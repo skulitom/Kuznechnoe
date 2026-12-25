@@ -154,9 +154,7 @@ export function phoneHand() {
   ])
   const phone = new T.Group()
   phone.add(new T.Mesh(phoneShape, new T.MeshLambertMaterial({ userData: { held: true }, vertexColors: true })), new T.Mesh(screenShape, new T.MeshBasicMaterial({ vertexColors: true })))
-  const hand = carryHand('edge', phone, 'of phone')
-  hand.userData.wrist = new T.Vector3(.055, -.07, .03)
-  return hand
+  return carryHand('edge', phone, 'phone')
 }
 
 // An open canvas bag, held by its rim.
@@ -199,8 +197,7 @@ export function torchHand() {
   }
   const model = new T.Mesh(torchShape, new T.MeshLambertMaterial({ userData: { held: true }, vertexColors: true })), lens = new T.Mesh(new T.CircleGeometry(.022, 18).rotateX(-Math.PI / 2).translate(0, .0905, 0), new T.MeshBasicMaterial({ color: 0xfff0c4 })), torch = new T.Group()
   torch.add(model, lens)
-  const hand = carryHand('handle', torch, 'of torch')
-  hand.userData.wrist = new T.Vector3(.039, -.04, .055)
+  const hand = carryHand('wrap', torch, 'torch')
   hand.userData.lens = lens
   return hand
 }
