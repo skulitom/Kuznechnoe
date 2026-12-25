@@ -55,7 +55,7 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops,
     survey: trees => worker?.postMessage(trees),
     crowded: limit => get('crowded', () => null, limit),
     grass: (here, limit) => get('grass', here, limit),
-    // Tell the worker where the trees stand in the end, for the ground under them.
+    // Tell the worker where the trees stand in the end and how green the open ground is, for all that covers it.
     planted: (...stand) => worker?.postMessage(stand),
     // The last part, so the worker can go.
     async groves(limit) {

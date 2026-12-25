@@ -125,9 +125,6 @@ export const pondPoles = [
   [1938.2, 125.1], [1935.1, 164.6], [1928.4, 200.8], [1922.8, 231.3],
   [1918.8, 270.2], [1917, 310], [1914.8, 352],
 ]
-export const pondObstacles = [
-  ...pondHuts, ...pondPoles.map(([x, z]) => site(x, z, 0.3, 0.3, 0)),
-]
 export function pondOpening(x, z) {
   if (x < 1805 || x > 2110 || z < -26 || z > 295) return false
   return pondTrails.blocked(x, z, null, 1) || (x < 1940 && Math.abs(z - (x - 1808) * 0.4 + 14) < 11) ||

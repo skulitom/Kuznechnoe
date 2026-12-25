@@ -168,6 +168,5 @@ export function centralObstacles() {
       3.46,
       5.73,
     )
-  for (const [x, z] of [...powerPoles, ...lights]) rect((a, b) => [a, b], x, z, 0.21, 0.21)
   return rings
 }

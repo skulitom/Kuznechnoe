@@ -6,7 +6,7 @@ import { roadLampSites } from '../src/lampPosts.js'
 import { linePaint, novostroyekRoad, novostroyekVerges, shoulderTone } from '../src/novostroyekRoad.js'
 import {
   brokenLines, coatWidth, crossingAt, crossingSigns, freshTar, mouths, poles, poleSpot, prioritySigns, road, roadsideShop, route, sandLots, shoreStart, shoulders, solidLines, stopSign, streetName,
-  stretch, townBlocks, townGrowth, townObstacles, townOpening,
+  stretch, townBlocks, townGrowth, townOpening,
 } from '../src/novostroyekRoadPlan.js'
 import { sampler } from '../src/paving.js'
 
@@ -74,7 +74,6 @@ test('trees, bushes and stones keep off the roads and out of the houses', () => 
   for (const { x, z, r } of blocks) assert.ok(street(x, z) - r > 6 && lane(x, z) > r * .5, [x, z])
   for (const ring of sandLots) for (const [x, z] of trees) assert.ok(!inside(x, z, ring), [x, z])
   assert.equal(townGrowth(town), townGrowth(town))
-  assert.equal(townObstacles(town).length, trees.filter(([, , h]) => h > 8).length + poles.length + 5)
   // The shop stays in view from the road.
   assert.ok(!trees.some(([x, z]) => x > 1290 && x < 1350 && z > -40 && z < 50 && road.along(x, z)[1] > 0))
   assert.ok(!townOpening(1500, -60, 12) && !townOpening(...road.spot(980, -9).slice(0, 2), 2))

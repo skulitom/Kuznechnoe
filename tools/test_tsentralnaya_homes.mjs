@@ -64,10 +64,10 @@ test('the zones cover the gardens and nothing beyond the street', () => {
   assert.ok(bushes.every(([x, z, h]) => h > .4 && h < 4 && Number.isFinite(x + z)))
 })
 
-test('walls, fences and trunks stop walkers, and the street and both lanes stay open', () => {
+test('walls and fences stop walkers, and the street and both lanes stay open', () => {
   const player = walker(town, { heightAt: H })
   for (const s of [...Object.values(homes), ...sheds, ...blocks]) assert.ok(player.start(s.x, s.z, 0).error, spot(s.x, s.z))
-  for (const [x, z] of [...pillars, ...trees.filter(([, , h]) => h > 8), ...thicket.filter(([, , h]) => h > 8)]) assert.ok(player.start(x, z, 0).error, spot(x, z))
+  for (const [x, z] of pillars) assert.ok(player.start(x, z, 0).error, spot(x, z))
   for (const [x, z] of spread(middleStreet, 3)) if (street.along(x, z)[0] < 350) assert.ok(!player.start(x, z, 0).error, spot(x, z))
   for (const lane of [lanes.paved, lanes.dirt]) for (let s = 1; s < lane.length - 1; s += 3) { const [x, z] = lane.spot(s); assert.ok(!player.start(x, z, 0).error, spot(x, z)) }
   assert.ok(middleObstacles().every((o) => (o.ring ?? o).flat().every(Number.isFinite)))

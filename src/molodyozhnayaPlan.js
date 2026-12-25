@@ -203,9 +203,6 @@ export function streetObstacles() {
     const l = Math.hypot(c - a, d - b), x = (d - b) / l * r, z = (a - c) / l * r
     list.push({ ring: [[a + x, b + z], [c + x, d + z], [c - x, d - z], [a - x, b - z]], height })
   }
-  for (const [s, off, r] of trunks) list.push({ ring: street.box(s, off, 1.7 * r, 1.7 * r) })
-  for (const [x, z, h] of meadowTrees) list.push({ ring: square(x, z, Math.max(.1, .015 * h)) })
-  for (const [s, off] of lamps) list.push({ ring: street.box(s, off, .27, .27) })
   for (const { from, to, off } of railings) list.push(...street.wall(from, to, off, railHigh, Math.ceil((to - from) / 14)))
   for (const [x, z, w, h, turn] of rocks) if (h > .6) {
     const c = Math.cos(turn), t = Math.sin(turn), u = w * .4, v = w * .3
@@ -213,7 +210,7 @@ export function streetObstacles() {
   }
   for (const path of [...mesh, slats, ...schoolFence, plotFence]) for (let i = 1; i < path.length; i++) wall(path[i - 1], path[i], undefined)
   wall(...gate, undefined)
-  list.push({ ring: square(bin[0], bin[1], .4), height: .7 }, { ring: square(driveLamp[0], driveLamp[1], .08) })
+  list.push({ ring: square(bin[0], bin[1], .4), height: .7 })
   for (const [x, z, a, half] of [[...bars, 1.9], [...swing, 1.6]]) for (const side of [-1, 1])
     list.push({ ring: square(x + side * half * Math.cos(a), z + side * half * Math.sin(a), .07) })
   {

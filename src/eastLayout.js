@@ -3,14 +3,13 @@ import { homeCars } from './tsentralnayaHomesPlan.js'
 import { retailCar, shopObstacles } from './retailPlan.js'
 import { fairCars, magnitId, fairObstacles } from './fairPlan.js'
 import { fountainCars } from './fountainPlan.js'
-import { yardPoles, yieldPost } from './eastStores.js'
+import { yieldPost } from './eastStores.js'
 import { kniCars, kniObstacles } from './kniPlan.js'
 import {
   shopPad,
   terraceCars,
   terraceTrees,
   yardSeats,
-  courtPoles,
   courtEdges,
   terraces,
   panelRun,
@@ -18,18 +17,17 @@ import {
 } from './terracePlan.js'
 import { bathId, bathAxis, bathCars, bathTrees, bathObstacles } from './bathPlan.js'
 import { yardCars as ladozhskayaCars } from './ladozhskayaPlan.js'
-import { schoolCars, schoolTrees, warnings, tyreBed, shed } from './schoolLane.js'
+import { schoolCars, schoolTrees, tyreBed, shed } from './schoolLane.js'
 import { hillCars, hillObstacles } from './hillCourt.js'
 import { plotCars } from './upperPlots.js'
-import { laneCars, laneLamps, laneHatch, laneTrees, vergeTrees } from './lane.js'
-import { bankTrees, forkBalconies } from './gagarinaFork.js'
+import { laneCars, laneHatch } from './lane.js'
+import { forkBalconies } from './gagarinaFork.js'
 import { supermarketCars } from './novostroyekPlan.js'
 import { slopeCars } from './novostroyekAscent.js'
 import { yardCars } from './shopPlan.js'
 import { railPoint, yardCars as depotCars } from './stationPlan.js'
 import { approachCars, approachTrees } from './shopApproaches.js'
 import { courtParked, officeTrees, officeObstacles } from './gagarinaCourt.js'
-import { streetLine, streetTrunks, bracedPole, farPole } from './gagarinaPlan.js'
 import { stationCars } from './fireStationPlan.js'
 import { cornerCars } from './tsentralnayaPlan.js'
 import { elevations } from './frontage.js'
@@ -139,8 +137,6 @@ export const lockerEnd = (id, forward) => railHip.has(id) && forward === (id ===
 export function eastObstacles(data) {
   const shapes = []
   const ids = new Set(data.buildings.map(([id]) => id))
-  const street = streetLine(data.roads ?? [])
-  const trunks = street ? streetTrunks(street) : []
   if (ids.has(magnitId)) shapes.push(...fairObstacles())
   if (ids.has(23984016)) shapes.push(...shopObstacles.map((p) => p.ring))
   const at = ([x, z, angle = 0]) => {
@@ -203,8 +199,6 @@ export function eastObstacles(data) {
   if (ids.has(mail.id)) {
     const box = at(mail.front)
     box(...mail.stairs)
-    for (const [u, w] of mail.trees) box(u, w, 0.35, 0.35)
-    at(mail.sign)(0, 0, 0.08, 0.08)
   }
   if (ids.has(58901616)) hillObstacles(at)
   if (ids.has(38615526)) kniObstacles(at)
@@ -213,22 +207,13 @@ export function eastObstacles(data) {
     const kiosk = at(shopPad)
     kiosk(16.103, -4.954, 0.49, 11.43)
     for (const u of [-1.07, 1.474, 4.018]) kiosk(u, 4.362, 2.4, 0.821)
-    for (const u of [6.777, 8.569]) kiosk(u, 1.26, 0.083, 0.083)
     kiosk(9.522, 1, 0.537, 0.538)
   }
   if (ids.has(39472082)) {
     for (const seat of yardSeats) at(seat)(0, 0, 2.18, 0.65, 0.568)
-    for (const pole of courtPoles) at(pole)(0, 0, 0.213, 0.213)
     courtEdges((x, z, a, len) => at([x, z, a])(len / 2, 0, len, 0.087, 1.24))
   }
-  if (ids.has(75039773)) {
-    for (const [x, z, , r] of bankTrees) at([x, z])(0, 0, r * 2, r * 2)
-    for (const p of trunks) at(p)(0, 0, .31, .31)
-    for (const p of [...bracedPole, farPole]) at(p)(0, 0, .28, .28)
-    for (const p of [...laneTrees, ...vergeTrees]) at(p)(0, 0, 0.23, 0.23)
-    for (const p of laneLamps) at(p)(0, 0, 0.215, 0.215)
-    at(laneHatch)(0, 0, 1.86, 1.53)
-  }
+  if (ids.has(75039773)) at(laneHatch)(0, 0, 1.86, 1.53)
   if (ids.has(69713250)) {
     for (const [u, w] of playPosts) at(climbingFrame)(u, w, 0.091, 0.091)
     at(climbingFrame)(-0.33, 0, 0.08, 1.38)
@@ -242,18 +227,10 @@ export function eastObstacles(data) {
         ]),
       )
   if (ids.has(138475042)) at(fence)(4.14, 0, 8.28, 0.108, 1.36)
-  if (ids.has(60382270)) {
-    at(pole)(0, 0, 0.199, 0.199)
-    officeObstacles(at)
-  }
-  if (ids.has(166152622)) for (const [x, z] of eastTrees) at([x, z])(0, 0, 0.247, 0.247)
-  if (ids.has(175525465)) for (const p of warnings) at(p)(0, 0, 0.211, 0.211)
+  if (ids.has(60382270)) officeObstacles(at)
   if (ids.has(bathId)) bathObstacles(at(bathAxis))
   if (ids.has(146972226)) at(tyreBed)(0, 0, 1.32, 0.82)
   if (ids.has(132125886)) at(shed)(0, 0, 15.4, 6.07)
-  if (ids.has(621990901)) {
-    at(yieldPost)(0, 0, 0.068, 0.068)
-    for (const p of yardPoles) at(p)(0, 0, 0.182, 0.182)
-  }
+  if (ids.has(621990901)) at(yieldPost)(0, 0, 0.068, 0.068)
   return shapes
 }

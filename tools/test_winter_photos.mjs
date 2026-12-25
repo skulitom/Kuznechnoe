@@ -32,9 +32,8 @@ test('the new trees, poles and scrub leave every road clear', () => {
   }
 })
 
-test('thick trunks stop a walker, and the steps and both roads stay open', () => {
+test('the steps and both roads stay open', () => {
   const p = walker(town, {}, true, H)
-  for (const [x, z] of [...highwayTrees, ...yardTrees, ...knollPines, ...gardenTrees]) assert.ok(p.start(x, z, 0).error, `${x}, ${z}`)
   assert.ok(!p.start(...landingEye, 0).error)
   for (let w = -60; w <= 60; w += 1.5) assert.ok(!p.start(...cornerPoint(0, w), 0).error, 'the highway at ' + w)
   for (let u = 6; u <= 60; u += 1.5) assert.ok(!p.start(...cornerPoint(u, 1.1), 0).error, 'the lane at ' + u)

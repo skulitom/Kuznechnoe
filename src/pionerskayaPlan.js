@@ -153,8 +153,7 @@ export const streetLawn = (x, z) => {
 
 export function streetObstacles() {
   const list = []
-  for (const [s, off, r] of trunks) list.push({ ring: street.box(s, off, 1.7 * r, 1.7 * r) })
-  for (const [s, off] of [...lamps, lotLamp]) list.push({ ring: street.box(s, off, 0.27, 0.27) })
+  for (const [s, off] of rowans) list.push({ ring: street.box(s, off, .2, .2) })
   for (const [s, off, w, h, turn] of boulders) list.push({ ring: street.box(s, off, w * 0.82, w * 0.6, turn), height: h * 0.8 })
   for (const [s, off, l, d, t, turn, , lift] of [...waste, ...slabs]) list.push({ ring: street.box(s, off, l, d, turn), height: t + lift })
   list.push(...street.wall(fence.from, fence.to, fence.off, fence.high, 6))

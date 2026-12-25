@@ -174,10 +174,10 @@ test('the build only uses packed pictures of the originals as they are now', asy
 })
 
 // The whole town, built once for three tests.
-let leaks, posts
+let leaks, posts, planted
 const photographed = usedParts(16, built => {
-  leaks = gaps(built, solidHouses(built.data.buildings, built.H), 250)
-  posts = built.plants.posts
+  leaks = gaps(built, solidHouses(built.data.buildings, built.H), 250);
+  ({ posts, trees: planted } = built.plants)
 })
 photographed.catch(() => {})
 
@@ -188,6 +188,48 @@ test('lamps, poles and the legs of pylons stop a person like trunks', async () =
   for (const [x, z] of [[250.86, 534.87], [710.98, 769.37], [285.7, 562.6], [-21.3, -446.9], [-37.47, -535.36], [-39.96, -539.93]]) assert.ok(found(x, z), `${x} ${z}`)
   assert.ok(posts.every(Number.isFinite) && posts.length > 4 * 2000)
   for (let i = 3; i < posts.length; i += 4) assert.ok(posts[i] >= .035 && posts[i] < .7, posts.slice(i - 3, i + 1).join(' '))
+
+  // Whatever the plans of the streets and yards call a trunk or a pole is among them, or among the
+  // trees that the forest plants and adds later. Some lean or part into several stems.
+  const cells = new Map(), key = (x, z) => Math.floor(x / 2) * 4096 + Math.floor(z / 2)
+  const add = (x, z, r) => cells.get(key(x, z))?.push([x, z, r]) ?? cells.set(key(x, z), [[x, z, r]])
+  for (let i = 0; i < posts.length; i += 4) add(posts[i], posts[i + 2], posts[i + 3])
+  for (const [x, z, h] of planted) if (h > 2) add(x, z, .012 * h)
+  const near = (x, z) => [-2, 0, 2].some(i => [-2, 0, 2].some(j => cells.get(key(x + i, z + j))?.some(([a, b, r]) => Math.hypot(a - x, b - z) < r + .35)))
+  const spots = v => typeof v.x === 'number' ? [[v.x, v.z]] : typeof v[0] === 'number' ? [v] : v.flatMap(spots)
+  const town = JSON.parse(readFileSync('public/geo/town.json', 'utf8'))
+  let checked = 0
+  for (const [file, names, to = () => (...p) => p] of [
+    ['almazPlan', 'poleRuns spruces'], ['bathPlan', 'bathTrees'], ['centralPlan', 'powerPoles lights'], ['centrePlan', 'gardenPoles crossingPosts'], ['courtGardens', 'courtTrees'],
+    ['creekPlan', 'trees vergePosts'], ['eastStores', 'yardPoles'], ['forestPondPlan', 'pondPoles'],
+    ['gagarinaPlan', 'bracedPole farPole'], ['gardenStreetsPlan', 'poleRuns trees'], ['kniPlan', 'highwayTrees yardTrees hedgeLamp nestPole kniTrees brickLaneTrees'],
+    ['ladozhskayaPlan', 'trees lampPole pole shopPole'], ['lane', 'laneLamps laneTrees vergeTrees'], ['lookout', 'gardenLamp'],
+    ['marshAlders', 'bankClumps'], ['mastPlan', 'lights vergePines vergeTrees'], ['novostroyekAscent', 'utilityPoles'], ['pioneerGreen', 'spans'], ['pondGardens', 'knollPines gardenTrees'],
+    ['railBendPlan', 'bendTrees'], ['retailPlan', 'frontTrees'], ['schoolFrontPlan', 'lamps'], ['schoolLane', 'schoolTrees warnings'], ['shkolnayaPlan', 'poleRuns maples yardTrees post signs'],
+    ['shopApproaches', 'approachTrees'], ['southRoadPlan', 'plainPoles flagpole creeper'], ['terracePlan', 'courtPoles'], ['tsentralnayaHomesPlan', 'trees thicket'],
+    ['tsentralnayaPlan', 'cornerTrees fruitTrees poles'], ['upperPlots', 'plotTrees plotPosts'], ['waterTowerPlan', 'pines birch oldTrees'],
+    ['zaozyornayaPlan', 'meterPole farPole northPoles lanePoles plotTrees'], ['zelyonayaPlan', 'polePlaces plotTrees'],
+    ['fireStationPlan', 'trees gardenTrees streetLamps streetPole yieldSign', m => m.stationPoint], ['hospitalPlan', 'lampPole birches', m => m.hospitalPoint], ['molodyozhnayaPlan', 'trunks lamps', m => m.spot],
+    ['novostroyekPlan', 'wingPines', m => m.wing.point], ['novostroyekPlan', 'yardPole', m => m.market.point], ['novostroyekRoadPlan', 'poles', m => (...p) => m.poleSpot(p)],
+    ['pionerskayaPlan', 'trunks lamps lotLamp', m => m.spot], ['plazas', 'squareTrees hallBirches hallSign speedSign cornerSign', m => m.clubPoint], ['restHousePlan', 'birches saplings', m => m.restPoint],
+    ['shopPlan', 'yardTree', m => m.shopPoint], ['southRoadPlan', 'lampRow lampRowNorth', m => m.southRoad(town).spot],
+    ['stationPlan', 'wirePosts', m => m.railPoint], ['yubileynayaPlan', 'trees', m => m.spot],
+    ['lakeWoods', 'lakeWood'], ['northRoad', 'northStand'], ['novostroyekRoadPlan', 'townGrowth'], ['pineRoadPlan', 'growth'], ['southRoadPlan', 'southGrowth'], ['stationRoadsPlan', 'stationGrowth'],
+  ]) {
+    const plan = await import(`../src/${file}.js`), at = to(plan)
+    for (const name of names.split(' ')) {
+      const v = plan[name], wood = v.call && v(name === 'northStand' ? town.roads : town)
+      // Whatever is lower than five metres may be a bush.
+      const list = spots(wood ? wood.stems ?? wood.trunks ?? wood.trees : v).filter(([, , h]) => !(h < 5 && h > .5)), lost = list.filter(p => !near(...at(...p)))
+      assert.ok(lost.length <= Math.max(1, list.length * .1), `${file} ${name}: ${lost.length} of ${list.length}, such as ${lost[0]}`)
+      checked += list.length
+    }
+  }
+  assert.ok(checked > 4000, checked)
+  // The pines on the rocks and in the bog are drawn outside the town's own model.
+  const wood = { posts: [], trees: [], shrubs: [] }
+  woodland({ add() {} }, () => 3, {}, wood, () => .5).tree(10, 20, 9, .15, true)
+  assert.deepEqual(wood.posts, [10, 12, 20, .15])
 })
 
 test('nothing can be seen through a house that hides what is behind it', async () => {

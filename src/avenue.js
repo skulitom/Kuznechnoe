@@ -13,7 +13,6 @@ export function avenueTree(at, random, rod, plants) {
     split = at(lean * 0.4, 0.9 + lean * 0.45, 0)
   rod(at(0, -0.19, 0), split, r + 0.02, 0xd5d2c7)
   rod(split, elbow, r, bark)
-  plants.posts?.push(...at(0, rise, 0), r + 0.02)
   const size = 7.42 + random() * 4.6
   const crown = at(lean * 1.62, 4.97, lean * 0.54)
   rod(elbow, crown, r * 0.74, bark)

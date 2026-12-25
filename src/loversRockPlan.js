@@ -232,10 +232,5 @@ export function lilies() {
   return found
 }
 
-// Trunks and rings that stop a walker.
-export function loversBlocked(x, z) {
-  if (x < 690 || x > 762 || z < 420 || z > 500) return false
-  return rockPines.some(([a, b, h, r]) => h > 2 && hypot(a - x, b - z) < r + 0.25) ||
-    hypot(deadTree.x - x, deadTree.z - z) < deadTree.r + 0.25 ||
-    poles.some((p) => hypot(p.x - x, p.z - z) < ringRadius + 0.24)
-}
+// The rings of stones that stop a walker.
+export const loversBlocked = (x, z) => poles.some((p) => hypot(p.x - x, p.z - z) < ringRadius + 0.24)

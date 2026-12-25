@@ -56,6 +56,7 @@ function plantSlope(scene, H, season, assets, plants, overcast, ground) {
     top.x += rand() * 1.1 - .55
     top.z += rand() * .84 - .42
     wood(bottom, top, r, .025, 0x534a3e)
+    plants.posts.push(bottom.x, top.y, bottom.z, r)
     for (let i = 0; i < 19; i++) {
       const fork = bottom.clone().lerp(top, .2 + .04 * i + rand() * .035)
       const angle = i * 2.4 + u, len = .1 + rand() ** 1.4 * 1.59

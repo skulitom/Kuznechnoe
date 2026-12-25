@@ -302,19 +302,15 @@ export function bankBlocks(data) {
 }
 
 const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
-export function southObstacles(data) {
-  const road = southRoad(data)
+export function southObstacles() {
   const strips = sheetFences.flatMap(({ line, high }) => line.slice(1).map(([X, Z], i) => {
     const [x, z] = line[i], run = hypot(X - x, Z - z), a = (X - x) / run * .06, b = (Z - z) / run * .06
     return { ring: [[x - b, z + a], [X - b, Z + a], [X + b, Z - a], [x + b, z - a]], height: high }
   }))
-  const trunks = southGrowth(data).trees.filter(([, , h]) => h > 8).map(([x, z, h]) => ({ ring: square(x, z, .011 * h + .06) }))
   return [
-    ...strips, ...trunks, ...roadSheds.map(({ ring }) => ({ ring })), ...roadUnmapped.map(([, ring]) => ({ ring })),
+    ...strips, ...roadSheds.map(({ ring }) => ({ ring })), ...roadUnmapped.map(([, ring]) => ({ ring })),
     ...longHouses.flatMap(h => [h.annex && { ring: annexRing(h) }, h.porch && { ring: porchRing(h) }].filter(Boolean)),
-    { ring: townStone.ring }, { ring: square(flagpole[0], flagpole[1], .08) }, ...flowerBeds.map(([x, z, r]) => ({ ring: square(x, z, r * .8), height: .3 })),
-    ...plainPoles.map(([x, z]) => ({ ring: square(x, z, .17) })), { ring: square(creeper[0], creeper[1], .3) },
-    ...[...lampRow, ...lampRowNorth].map(([s, off]) => ({ ring: square(...road.spot(s, off).slice(0, 2), .17) })),
+    { ring: townStone.ring }, ...flowerBeds.map(([x, z, r]) => ({ ring: square(x, z, r * .8), height: .3 })),
   ]
 }
 export { annexRing, footing, porchRing }

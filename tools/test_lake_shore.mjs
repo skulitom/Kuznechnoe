@@ -8,7 +8,7 @@ import { detailObstacles, iceHole, pitLogs, sandpit } from '../src/beachDetails.
 import { bankDistance, farthest } from '../src/lakeBed.js'
 import { places } from '../src/places.js'
 import {
-  lakeLevel, okunovka, shoreBlocked, shoreBlocks, shoreClearing, shoreLookout, shorePines, shoreRock, shoreSites,
+  lakeLevel, okunovka, shoreBlocks, shoreClearing, shoreLookout, shorePines, shoreRock, shoreSites,
 } from '../src/shoreRockPlan.js'
 import { shoreWander } from '../src/shoreline.js'
 import { walker } from '../src/walk.js'
@@ -30,7 +30,7 @@ test('the lake is found by its level and only its own south shore turns to rock'
   assert.deepEqual(shoreSites(H, []), [])
   assert.deepEqual(shoreBlocks([]), [])
   // The beach on the other side stays sand.
-  assert.ok(rock.bare(-822, -1530) < 0 && !shoreClearing(rock, -822, -1530) && !shoreBlocked(-822, -1530))
+  assert.ok(rock.bare(-822, -1530) < 0 && !shoreClearing(rock, -822, -1530))
   assert.equal(floor(-822, -1530), H(-822, -1530))
 })
 
@@ -73,10 +73,9 @@ test('the lookout on the granite is open, reachable from the wood and looks over
   assert.ok(Math.hypot(s.x - walk[0], s.z - walk[1]) > 4, 'stuck on the rock')
 })
 
-test('pines stand on the rock and stop the walker, and blocks lie at its foot', () => {
-  for (const [x, z, h] of shorePines) {
+test('pines stand on the rock, and blocks lie at its foot', () => {
+  for (const [x, z] of shorePines) {
     assert.ok(rock.bare(x, z) > -1 && rock.shore(x, z) > 0, `${x}, ${z}`)
-    assert.equal(shoreBlocked(x, z), h > 3)
     assert.ok(shoreClearing(rock, x, z))
   }
   const blocks = shoreBlocks(town.lakes)

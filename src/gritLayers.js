@@ -1,7 +1,7 @@
-// Two seamless squares of ground, worked out in the background while the town is built:
-// crushed stone in the first layer, and in the second the soft dents that feet leave in
-// dry sand. Four numbers for each point: the slope towards x and towards z, a tone and
-// the height. The slope catches the light, and blurs to level ground in the distance.
+// Three seamless squares of ground, worked out in the background while the town is built:
+// crushed stone in the first layer, in the second the soft dents that feet leave in dry
+// sand, and in the third the blades of a meadow from above. Four numbers for each point:
+// the slope towards x and towards z, a tone and the height. The slope catches the light, and blurs to level ground in the distance.
 export const steepest = 1.6
 
 const dice = seed => () => (seed = (Math.imul(seed, 1664525) + 1013904223) | 0, (seed >>> 0) / 4294967296)
@@ -117,6 +117,34 @@ function settle(size, field) {
   return next
 }
 
+// The square of grass is 2.4 metres wide. Its blades come up between each other, lean over to
+// every side and end in a tip. Each has a fold along the middle with one side in the light.
+// One in nine is a dry one of last year, pale and lower down than the rest.
+export const bladeCount = 9000
+function blades(size, height, tone, random) {
+  const scale = size / 1024, last = size - 1
+  for (let n = 0; n < bladeCount; n++) {
+    const old = n % 9 === 0, long = scale * (45 + 85 * random()), wide = scale * (1.1 + 1.5 * random() ** 2), from = 6 * random(), rise = old ? .8 + .5 * random() : 2.5 + 5.5 * random(), shade = old ? .86 + .12 * random() : .24 + .38 * random()
+    let x = size * random(), y = size * random(), turn = 7 * random()
+    const bend = (random() - .5) * 2.4 / long, steps = Math.ceil(1.7 * long)
+    for (let k = 0; k < steps; k++) {
+      const t = k / steps, c = Math.cos(turn), s = Math.sin(turn), half = wide * Math.min(1, .55 + 2 * t, 3.2 * (1 - t)), level = from + rise * Math.sin(2.3 * t) / .95
+      for (let q = -Math.ceil(half); q <= Math.ceil(half); q++) {
+        const off = q / half
+        if (off < -1 || off > 1) continue
+        const at = (Math.floor(y + q * c) & last) * size + (Math.floor(x - q * s) & last), h = level - .35 * Math.abs(off)
+        if (h <= height[at]) continue
+        height[at] = h
+        // Light from one side: a blade that runs across it is brighter on that side of its fold.
+        tone[at] = shade + (old ? .02 : .1) * Math.sign(off) * (.6 * c - .8 * s) + .06 * t
+      }
+      x += c * long / steps
+      y += s * long / steps
+      turn += bend * long / steps
+    }
+  }
+}
+
 // Slopes come from the neighbours on either side, across the seam as well.
 function write(data, from, size, height, tone, low, high) {
   const code = v => Math.max(0, Math.min(255, Math.round(v)))
@@ -133,7 +161,7 @@ function write(data, from, size, height, tone, low, high) {
 }
 
 export function gritLayers(size) {
-  const data = new Uint8Array(size * size * 8), scale = size / 1024
+  const data = new Uint8Array(size * size * 12), scale = size / 1024
   const random = dice(90210)
   const height = new Float32Array(size * size), tone = new Float32Array(size * size)
   // Fines fill the gaps, and every face is a little rough.
@@ -155,5 +183,8 @@ export function gritLayers(size) {
     tone[i] = .5 + .26 * patches[i]
   }
   write(data, size * size * 4, size, lie, tone, -9 * scale, 2 * scale)
-  return { data, width: size, height: size, depth: 2 }
+  const grass = new Float32Array(size * size), sheen = new Float32Array(size * size).fill(.2)
+  blades(size, grass, sheen, random)
+  write(data, size * size * 8, size, grass, sheen, 0, 14)
+  return { data, width: size, height: size, depth: 3 }
 }

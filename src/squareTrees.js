@@ -42,6 +42,7 @@ export function plantedTrees({ Batch, scene, H, rod, plants, assets }, local) {
     const fork = local(u + lean, y + height, w + 0.09)
     const stem = local(u + lean * 1.54, y + height + 2.47, w + 0.21)
     const girth = 0.153 + 0.023 * Math.sin(i * 1.72)
+    plants.posts.push(knee.x, stem.y, knee.z, girth)
     const wash = w < 55 || i % 3 === 1 ? 1.16 + 0.16 * Math.cos(i * 3.5) : -0.37
     const rings = [
       [local(u, y - 0.17, w), girth * 1.81],

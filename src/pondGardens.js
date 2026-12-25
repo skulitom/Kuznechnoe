@@ -141,7 +141,6 @@ export function gardenObstacles() {
     ...panels.map(({ ring }) => ({ ring, height: 1.36 })),
     ...huts.map(([p]) => p),
     ...greenhouses.map(([p]) => p),
-    ...[...knollPines, ...gardenTrees].map(([x, z, , r]) => site(x, z, r * 2, r * 2, 0)),
   ]
 }
 

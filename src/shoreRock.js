@@ -51,6 +51,7 @@ export function shoreRock(scene, { lakes, H, raw, season, overcast, assets, plan
       return joints
     }
     const lower = stem(base, 8, h * 0.075, r, -1.75, (t) => (t < 0.4 ? 0x5d4b3e : 0x8a5a41))
+    plants.posts?.push(lower[1].x, lower[8].y, lower[1].z, r + .1)
     const upper = [stem(lower.at(-1), 7, h * 0.07, r * 0.5, -2.7, () => 0xa9673f), stem(lower.at(-1), 6, h * 0.08, r * 0.42, 0.2, () => 0xa9673f)]
     for (const [n, joints] of [lower, ...upper].entries())
       for (let i = n ? 1 : 4; i < joints.length; i++) for (let j = 0; j < (n ? 3 : 1); j++) {

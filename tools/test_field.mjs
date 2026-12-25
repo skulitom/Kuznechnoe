@@ -106,7 +106,7 @@ test('each season has its own flowers', () => {
   for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) all.push(plan.plot(i, j).blooms)
   const open = season => new Set(all.flatMap(rows => openFlowers(rows, season).map(f => f.kind)))
   assert.ok(open(0).has('dandelion') && !open(0).has('daisy'))
-  for (const kind of ['buttercup', 'daisy', 'lupin', 'knapweed']) assert.ok(open(1).has(kind), kind)
+  for (const kind of ['buttercup', 'daisy', 'knapweed']) assert.ok(open(1).has(kind), kind)
   assert.ok(open(2).has('tansy') && !open(2).has('lupin'))
   for (const kind of flowers) assert.ok(blooming[kind].length === 4 && blooming[kind].every(v => v >= 0 && v <= 1))
   for (let i = -30; i < 30; i++) assert.ok(turnOf(3.7 * i, -9.1 * i) >= 0 && turnOf(3.7 * i, -9.1 * i) < 1)

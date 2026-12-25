@@ -450,6 +450,8 @@ const solidTrees = foliageGLSL => ({
         float h,wide,a; vec3 foot;
         treePose(base,species,h,wide,a,foot);
         if(fern){h=base.w;wide=mix(.82,1.18,species.y);a=species.w*6.2831853;foot=base.xyz;}
+        // In late May the fronds are still unrolling.
+        if(fern && surface.z<3.5){h*=1.-.45*season.x;wide*=1.-.25*season.x;}
         mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
         vec3 p=position*h;
         p.xz=turn*p.xz*wide;
@@ -551,7 +553,7 @@ const solidTrees = foliageGLSL => ({
           c*=(.05+.62*st.y)*(.36+.46*frost+.22*abs(dot(lightNormal,sunRay))*(1.-overcast));
         }else if(st.z>3.5){
           c=mix(vec3(.063,.106,.023),vec3(.321,.333,.101),frost)*(.23+st.y*st.y);
-          c=mix(c,vec3(.32,.17,.045)*(.35+st.y),season.y);
+          c=mix(c,vec3(.24,.205,.07)*(.35+st.y),season.y);
         }else{
           bool fern=st.z>2.5;
           vec2 tile=vec2(fern?0.:floor(st.z+.5),fern?0.:1.-bare);
@@ -571,7 +573,8 @@ const solidTrees = foliageGLSL => ({
           c=tint*(.19+1.91*tone*tone)*radial*(.55+.86*level);
           if(fern){
             vec3 fernTint=mix(vec3(.07,.148,.056),vec3(.165,.272,.092),frost);
-            c=mix(fernTint,vec3(.43,.197,.041),season.y)*tone*radial*(.65+.81*st.y);
+            // By October one fern in three is brown, the others are yellowish green.
+            c=mix(fernTint,mix(vec3(.25,.25,.065),vec3(.43,.197,.041),step(.6,frost)),season.y)*tone*radial*(.65+.81*st.y);
           }
           else if(texel.r>texel.g){
             wood=true;

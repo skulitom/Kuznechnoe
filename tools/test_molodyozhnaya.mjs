@@ -4,7 +4,7 @@ import test from 'node:test'
 import * as T from 'three'
 import {
   molodyozhnaya, route, half, streetLength, spot, along, asphaltFrom, kerbs, pavements, railings, lamps, signs, trunks, bump, zebras, trails, gapPath,
-  playground, meadow, meadowTrees, rocks, gate, wicket, schoolFence, greenhouse, driveLamp, onMeadow, onStreet, trodden, streetObstacles,
+  playground, meadow, meadowTrees, rocks, gate, wicket, schoolFence, greenhouse, onMeadow, onStreet, trodden, streetObstacles,
 } from '../src/molodyozhnayaPlan.js'
 import { molodyozhnayaFences, molodyozhnayaRoad } from '../src/molodyozhnayaStreet.js'
 import { annexeId, schoolAnnexe } from '../src/schoolAnnexe.js'
@@ -125,5 +125,5 @@ test('the street, both pavements, the sports ground, the meadow and the wicket c
     }
   }
   const p = walker(town, {}, true, H)
-  for (const [x, z] of [greenhouse, driveLamp, rocks[0]]) assert.ok(p.start(x, z, 0).error, [x, z])
+  for (const [x, z] of [greenhouse, rocks[0]]) assert.ok(p.start(x, z, 0).error, [x, z])
 })

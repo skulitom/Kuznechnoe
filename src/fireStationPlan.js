@@ -236,7 +236,6 @@ const strip = ([u, w], [U, W], width) => {
 export const openGate = [gate.hinge[0] - 1.38, gate.hinge[1] + 0.22]
 export function fireStationObstacles() {
   const level = y => () => base + y
-  const post = ([u, w], size = 0.28) => ({ ring: block(u, w, size, size) })
   const rail = railing.from + (railing.posts - 1) * railing.step
   const fence = fencePosts.map(([u, w]) => [u, w])
   return [
@@ -249,7 +248,6 @@ export function fireStationObstacles() {
     { ring: strip([railing.u, railing.from], [railing.u, rail], 0.07), height: railing.height },
     { ring: block(table.u, table.w, table.depth, table.length), top: level(table.top) },
     ...[chest, cabinet, ...planters].map(([u, w, width, depth, top]) => ({ ring: block(u, w, width, depth), top: level(top) })),
-    ...[...trees, ...gardenTrees].filter(([, , h]) => h > 5.5).map(p => post(p, 0.32)),
-    ...[...flagpoles, ...arbour, ...streetLamps, streetPole, yieldSign].map(p => post(p, 0.16)),
+    ...arbour.map(([u, w]) => ({ ring: block(u, w, 0.16, 0.16) })),
   ]
 }

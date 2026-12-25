@@ -173,6 +173,7 @@ function growBirches({ scene, assets, plants, surface, Batch, frame, rod, H }) {
     const r = 0.096 + rand() * 0.093,
       lean = (rand() - 0.41) * 0.119
     const trunk = (y) => p(y * lean + Math.sin(y * 1.31) * 0.059, y, y * 0.018 + 0.098 * Math.sin(y * 0.79))
+    plants.posts.push(trunk(1).x, trunk(h).y, trunk(1).z, r)
     const ring = (y, k) => {
       const a = k * 0.2 * Math.PI,
         t = r * (1.039 - (0.94 * y) / h + 0.84 * Math.exp(-3.14 * Math.max(y, 0)))

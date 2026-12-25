@@ -116,7 +116,7 @@ export const trunks = [
 ]
 export function yubileynayaObstacles() {
   const list = []
-  for (const [s, off, r] of trunks) list.push({ ring: street.box(s, off, 1.7 * r, 1.7 * r) })
+  for (const [s, off] of rowans) list.push({ ring: street.box(s, off, .15, .15) })
   const [s, off, r, height] = hatch
   list.push({ ring: Array.from({ length: 10 }, (_, i) => spot(s + r * Math.cos(i * Math.PI / 5), off + r * Math.sin(i * Math.PI / 5)).slice(0, 2)), height })
   for (const path of fence) for (let i = 1; i < path.length; i++) {
