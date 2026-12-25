@@ -13,8 +13,10 @@ export const logShapes = [
   { length: 9.4, foot: .17, tip: .06, wood: 'spruce' },
   { length: 6.2, foot: .155, tip: .085, wood: 'birch' },
   { length: 4.3, foot: .23, tip: .19, wood: 'rotten' },
+  // Grey, without its bark. These and the thin stumps lie and stand only at the edge of the lakes.
+  { length: 4.6, foot: .1, tip: .06, wood: 'bare' },
 ]
-export const stumpShapes = [{ radius: .23, height: .34 }, { radius: .2, height: .52 }]
+export const stumpShapes = [{ radius: .23, height: .34 }, { radius: .2, height: .52 }, { radius: .1, height: .42, wood: 'bare' }, { radius: .085, height: .9, wood: 'bare' }, { radius: .055, height: 2.6, wood: 'bare' }]
 export const boulderShapes = 4
 export const anthill = { radius: 1.1, height: .86 }
 
@@ -38,9 +40,14 @@ export function boulderTop(shape, u, v) {
 export const anthillTop = out => out >= 1 ? 0 : (1 - out ** 1.45) ** 1.5
 
 // `soil` is the bare ground, `clear` says where there is room for something, and
-// `streams` holds the lines of the brooks with half their width at each point.
-export function woodFloor(woods, soil, clear = () => true, streams = [], grown = () => {}) {
+// `streams` holds the lines of the brooks with half their width at each point. `laid` are
+// things that lie in places of their own, and everything else keeps out of their way.
+export function woodFloor(woods, soil, clear = () => true, streams = [], grown = () => {}, laid = []) {
   const known = new Map(), bridges = new Map()
+  const file = p => {
+    const k = key(floor(p.x / cell), floor(p.z / cell))
+    bridges.set(k, [...bridges.get(k) ?? [], p])
+  }
   const apart = (list, x, z, r) => list.every(p => hypot(p.x - x, p.z - z) > r + p.reach)
   const free = (x, z, r) => {
     let room = true
@@ -156,8 +163,7 @@ export function woodFloor(woods, soil, clear = () => true, streams = [], grown =
           const found = log(p.x, p.z, turn, shape, size, (a, b) => hypot(a - p.x, b - p.z) < p.w + 1.7)
           if (!found) continue
           found.bridge = true
-          const k = key(floor(p.x / cell), floor(p.z / cell))
-          bridges.set(k, [...bridges.get(k) ?? [], found])
+          file(found)
           next = 90 + 110 * hash(p.x, p.z, 98)
           break
         }
@@ -165,6 +171,7 @@ export function woodFloor(woods, soil, clear = () => true, streams = [], grown =
     }
   }
   overStreams()
+  laid.forEach(file)
 
   const each = (x, z, r, visit) => {
     // A long trunk reaches out into the corners around its own.
@@ -185,7 +192,7 @@ export function woodFloor(woods, soil, clear = () => true, streams = [], grown =
       const c = cos(p.yaw), s = sin(p.yaw), h = boulderTop(p.shape, (u * c - v * s) / p.size, (u * s + v * c) / p.size)
       return p.y + p.height * h
     }
-    if (p.kind === 'stump') return hypot(u, v) < p.radius + .06 ? p.y + p.height : -Infinity
+    if (p.kind === 'stump' && !p.solid.length) return hypot(u, v) < p.radius + .06 ? p.y + p.height : -Infinity
     return -Infinity
   }
   return {
@@ -228,7 +235,7 @@ export function woodFloor(woods, soil, clear = () => true, streams = [], grown =
         if (p.kind === 'log') {
           const t = p.solid.length ? .38 : .28, r = p.foot + (p.tip - p.foot) * t, a = p.x + p.dx * p.length * (t - .5), b = p.z + p.dz * p.length * (t - .5), y = p.from + (p.to - p.from) * t + r
           if (y - soil(a, b) > .22 && y - soil(a, b) < .8) rows.push({ x: a, z: b, y, a: atan2(p.dz, p.dx), width: .36 * p.length, slope: (p.to - p.from) / p.length, edge: .02 })
-        } else if (p.kind === 'stump') rows.push({ x: p.x, z: p.z, y: p.y + p.height, a: p.yaw, width: .68, edge: .02 })
+        } else if (p.kind === 'stump' && p.radius > .15) rows.push({ x: p.x, z: p.z, y: p.y + p.height, a: p.yaw, width: .68, edge: .02 })
         else if (p.kind === 'boulder' && p.height > .3 && p.height < .72) rows.push({ x: p.x, z: p.z, y: top(p, p.x, p.z), a: p.yaw, width: .7 + .5 * p.size, edge: .5 * p.size })
       })
       // Looking a little down, at the forest floor ahead.

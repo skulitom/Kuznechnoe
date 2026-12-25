@@ -1,15 +1,18 @@
 import * as T from 'three'
 import { breezeGLSL } from './treeDetail.js'
+import { fanMaterial, fanShape } from './sedgeFans.js'
 import { outsideView, viewSlope } from './spatialBatches.js'
 
 // Tufts of sedge and reeds with brown heads along the ponds and in the floating beds. `tufts` has
 // six numbers for each: x, y, z, size, kind and a number of its own between 0 and 1. Kind 0 is sedge,
 // 1 bulrush with brown heads, 2 tall reed with plumes, 3 the pale sedge of a floating mat with its
-// cotton grass, 4 tall meadow grass. `beds` are plots whose tufts are only worked out when a visitor comes near.
+// cotton grass, 4 tall meadow grass, 5 thread sedge and 5.5 a tussock of cotton grass (sedgeFans.js).
+// `beds` are plots whose tufts are only worked out when a visitor comes near.
 const plot = 28, far = 96
-export function sedgePlots(tufts) {
+export function sedgePlots(tufts, wanted = () => true) {
   const plots = new Map()
   for (let i = 0; i < tufts.length; i += 6) {
+    if (!wanted(tufts[i + 4])) continue
     const key = Math.floor(tufts[i] / plot) * 4096 + Math.floor(tufts[i + 2] / plot)
     if (!plots.has(key)) plots.set(key, [])
     plots.get(key).push(i)
@@ -162,14 +165,16 @@ export function pondSedge(scene, tufts, season, overcast, small, breeze, beds = 
         #include <colorspace_fragment>
       }`,
   })
-  const grown = sedgePlots(tufts).map(list => {
+  const fans = { ...drawn(fanShape(small)), material: fanMaterial(season, overcast, breeze, far) }
+  const formOf = ({ fan, reed }) => fan ? fans : reed ? stems : tuft
+  const grown = [false, true].flatMap(fan => sedgePlots(tufts, kind => kind > 4.5 === fan).map(list => {
     const box = new T.Box3(), point = new T.Vector3()
     for (const i of list) box.expandByPoint(point.set(tufts[i], tufts[i + 1], tufts[i + 2]))
-    return { list, sphere: box.expandByScalar(1.4).getBoundingSphere(new T.Sphere()), mesh: null }
-  })
-  const plots = grown.concat(beds.map(({ centre, radius, make, reed }) => ({ make, reed, sphere: new T.Sphere(new T.Vector3(...centre), radius), mesh: null })))
-  function plant({ list, make, reed, sphere }) {
-    const { shared, near } = reed ? stems : tuft
+    return { list, fan, sphere: box.expandByScalar(1.4).getBoundingSphere(new T.Sphere()), mesh: null }
+  }))
+  const plots = grown.concat(beds.map(({ centre, radius, make, reed, fan }) => ({ make, reed, fan, sphere: new T.Sphere(new T.Vector3(...centre), radius), mesh: null })))
+  function plant(item) {
+    const { list, make, sphere } = item, { shared, near, material: own = material } = formOf(item)
     const rows = make ? make() : tufts, count = make ? rows.length / 6 : list.length
     const root = new Float32Array(count * 4), kind = new Float32Array(count * 2)
     for (let n = 0; n < count; n++) {
@@ -184,7 +189,7 @@ export function pondSedge(scene, tufts, season, overcast, small, breeze, beds = 
     geometry.instanceCount = count
     geometry.setIndex(near)
     geometry.boundingSphere = sphere
-    const mesh = new T.Mesh(geometry, material)
+    const mesh = new T.Mesh(geometry, own)
     mesh.matrixAutoUpdate = false
     mesh.visible = false
     scene.add(mesh)
@@ -210,7 +215,7 @@ export function pondSedge(scene, tufts, season, overcast, small, breeze, beds = 
       }
       item.mesh ??= plant(item)
       item.mesh.visible = true
-      const { near, distant } = item.reed ? stems : tuft
+      const { near, distant } = formOf(item)
       const wanted = d2 < (close + radius) ** 2 ? near : distant
       if (item.mesh.geometry.index !== wanted) item.mesh.geometry.setIndex(wanted)
     }

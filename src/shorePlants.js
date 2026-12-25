@@ -3,11 +3,12 @@
 // lobelia. The stretches and spots listed here were photographed on 20 July 2025. Of the shore between
 // them nothing is known, so where it has such a belt and how wide that is are estimates, and so are
 // the lilies there. The beach and the granite stay open.
+import { bankWay, onBeach, onGranite, westernLake } from './bankWay.js'
 import { drift, hash } from './fallenSticks.js'
 import { bedGrid } from './lakeBed.js'
-import { outlineDistance } from './outline.js'
-import { shoreWander } from './shoreline.js'
 import { okunovka, shoreRock } from './shoreRockPlan.js'
+import { shoreAlders, woodRows } from './shoreWood.js'
+import { threadSedge, wetSpots } from './threadSedge.js'
 
 const { floor, hypot, max, min, sqrt } = Math
 const smooth = (a, b, v) => (v = min(1, max(0, (v - a) / (b - a)))) * v * (3 - 2 * v)
@@ -40,57 +41,10 @@ const singles = [
   ['lobelia', -987.6, -1414.4, 7, 1], ['lobelia', -944.3, -1361.2, 3, 1],
 ]
 
-// The bank as a way round the lake. It runs where the ground dips under the water, a little inside
-// the outline of the map. `near` tells how far along it a spot lies and how far out on the water,
-// or below zero how far inland, and `at` turns that round.
-function bankWay(ring) {
-  const reach = 18, cell = 9, sides = [], filed = new Map(), key = (i, j) => i * 4096 + j
-  let area = 0, long = 0
-  ring.forEach(([a, b], k) => {
-    const [u, v] = ring[(k + 1) % ring.length], length = hypot(u - a, v - b)
-    area += a * v - b * u
-    if (length) sides.push({ a, b, dx: (u - a) / length, dz: (v - b) / length, length, from: long })
-    long += length
-  })
-  const inward = area > 0 ? 1 : -1
-  sides.forEach((side, k) => {
-    const { a, b, dx, dz, length } = side, last = sides.at(k - 1), next = sides[(k + 1) % sides.length]
-    // At a corner both sides count, or a spot behind it would seem to lie on the wrong side.
-    side.out = [last, side, next].map((p, n) => n === 1 ? [-dz * inward, dx * inward] : [-(p.dz + dz) * inward, (p.dx + dx) * inward])
-    for (let i = floor((min(a, a + dx * length) - reach) / cell); i <= (max(a, a + dx * length) + reach) / cell; i++)
-      for (let j = floor((min(b, b + dz * length) - reach) / cell); j <= (max(b, b + dz * length) + reach) / cell; j++)
-        filed.set(key(i, j), [...filed.get(key(i, j)) ?? [], side])
-  })
-  return {
-    long, cells: [...filed.keys()].map(k => [floor(k / 4096 + .5) * cell, (k - 4096 * floor(k / 4096 + .5)) * cell, cell]),
-    near(x, z) {
-      let least = reach * reach, found
-      for (const side of filed.get(key(floor(x / cell), floor(z / cell))) ?? []) {
-        const { a, b, dx, dz, length, from, out } = side, t = min(length, max(0, (x - a) * dx + (z - b) * dz))
-        const u = x - a - t * dx, v = z - b - t * dz, d = u * u + v * v
-        if (d >= least) continue
-        const [m, n] = out[t === 0 ? 0 : t === length ? 2 : 1]
-        least = d
-        found = { along: from + t, out: u * m + v * n < 0 ? -1 : 1 }
-      }
-      if (found) found.out = found.out * sqrt(least) - shoreWander(x, z)
-      return found
-    },
-    at(along, out = 0) {
-      const { a, b, dx, dz, from } = sides.find(side => along <= side.from + side.length) ?? sides.at(-1), t = along - from
-      const x = a + dx * t, z = b + dz * t, off = out + shoreWander(x, z)
-      return [x - dz * inward * off, z + dx * inward * off]
-    },
-  }
-}
-
-const onBeach = (x, z) => x > -870 && x < -760 && z < -1490
-const onGranite = (x, z) => x > -846 && x < -732 && z > -1304 && z < -1254
-
 export function shorePlan(lakes, streams, roads) {
   const { west, north, step, cols, rows: lines } = bedGrid, cover = new Uint8Array(3 * cols * lines), lake = okunovka(lakes)
-  if (!lake) return { plants: new Float32Array(), cover }
-  const [level, ring] = lake, way = bankWay(ring), rows = [], bare = shoreRock(lakes).bare
+  if (!lake) return { plants: new Float32Array(), cover, tufts: new Float64Array(), wood: new Float32Array(), alders: new Float32Array() }
+  const [level, ring] = lake, way = bankWay(ring), rows = [], bare = shoreRock(lakes).bare, western = westernLake(lakes)
   const height = (x, z) => streams.shoreHeight(x, z) - level
   // Nothing floats, stands on a path or grows out of the granite. A plant in the water stands a little below its surface.
   const put = (kind, x, z, size, margin = .5) => {
@@ -176,8 +130,7 @@ export function shorePlan(lakes, streams, roads) {
     more--
   }
   // Another lake to the west has some in its eastern arm.
-  const arm = lakes.find(([, outline]) => outlineDistance(outline, -1206, -1522.5) > 0)
-  if (arm) for (let n = 0; n < 3; n++) rows.push(sorts.indexOf('lobelia'), -1206.6 + .7 * n, arm[0] - .03, -1523.2 + .8 * n + .3 * (n % 2), 1)
+  if (western) for (let n = 0; n < 3; n++) rows.push(sorts.indexOf('lobelia'), -1206.6 + .7 * n, western.level - .03, -1523.2 + .8 * n + .3 * (n % 2), 1)
 
   // The lilies are painted on the water, from their share of every square of the bed.
   for (let j = 0; j < lines; j++) for (let i = 0; i < cols; i++) {
@@ -197,7 +150,11 @@ export function shorePlan(lakes, streams, roads) {
     }
     cover.set([small * (1 - belted), white * (1 - belted), belted].map(v => Math.round(255 * v)), 3 * n)
   }
-  return { plants: new Float32Array(rows), cover }
+  const land = { height: streams.shoreHeight, clear: (x, z, gap) => !roads.blocked(x, z, null, gap) && bare(x, z) < -.3 }
+  return {
+    plants: new Float32Array(rows), cover, tufts: new Float64Array([...threadSedge({ way, level }, belt, western, land), ...wetSpots(land)]),
+    wood: new Float32Array(woodRows({ way, level }, western, land.clear)), alders: new Float32Array(shoreAlders({ way })),
+  }
 }
 
 // The plants of the plan by squares of 16 m, as the woods ask for them. Boulders lie all along this

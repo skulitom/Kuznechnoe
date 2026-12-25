@@ -311,6 +311,10 @@ export function pondFinder(levels) {
   }
 }
 
+// Bulrush is known from the village, and it comes up where the ground was dug over: at the old quarry,
+// above the garages and west of the freight yard. The other ponds in the forest get sedge in its place.
+// That is an estimate, as nobody has written down what grows there.
+const disturbed = [[1030, -1304], [1161, -888], [256, -815]]
 // Sedge, reeds, willow bushes and alders. `H` is the ground with its banks, `blocked(x, z, gap)`
 // says where roads and paths are.
 export function pondGreens(lakes, H, blocked) {
@@ -321,6 +325,7 @@ export function pondGreens(lakes, H, blocked) {
   // Nobody walks to the ponds beyond the lake. Their bushes and trees show from afar.
   const walked = x => x > west
   // `kind`: 0 sedge, 1 reeds with brown heads
+  let brown = 1
   const tuft = (x, z, level, size, kind) => tufts.push(x, max(H(x, z), level - .32) - .05, z, size, kind, random())
   const banks = (level, outer, holes, inBox) => {
     for (const ring of [outer, ...holes]) {
@@ -348,7 +353,7 @@ export function pondGreens(lakes, H, blocked) {
           const d = reeds ? -2.3 * random() + .5 : 1.75 * random() ** 1.3 - .55
           const a = x + dx * s + nx * d, b = z + dz * s + nz * d
           if (blocked(a, b, .35)) continue
-          tuft(a, b, level, (reeds ? .85 : .5) + .4 * random() * lush, reeds && random() < .6 ? 1 : 0)
+          tuft(a, b, level, (reeds ? .85 : .5) + .4 * random() * lush, reeds && random() < .6 ? brown : 0)
         }
         // Short grass over the lip of the bank, thinner under the bushes farther up.
         for (let s = random() * .5; walked(x) && s < length; s += .3 + .5 * random()) {
@@ -372,10 +377,11 @@ export function pondGreens(lakes, H, blocked) {
     }
   }
   for (const [level, outer, holes = []] of wildPonds(lakes)) {
-    banks(level, outer, holes, inBox)
-    // The floating beds.
     const xs = outer.map(p => p[0]), zs = outer.map(p => p[1])
     const x0 = min(...xs), x1 = max(...xs), z0 = min(...zs), z1 = max(...zs)
+    brown = (z0 + z1) / 2 > -700 && (x0 + x1) / 2 > -400 || disturbed.some(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1) ? 1 : 0
+    banks(level, outer, holes, inBox)
+    // The floating beds.
     for (const [kind, , reach, bed] of growth) {
       if (kind !== sedge || bed[0][0] < x0 - 9 || bed[0][0] > x1 + 9 || bed[0][1] < z0 - 9 || bed[0][1] > z1 + 9) continue
       const far = reach + 5, bx = bed.map(p => p[0]), bz = bed.map(p => p[1])
@@ -384,11 +390,12 @@ export function pondGreens(lakes, H, blocked) {
           const u = a + .8 * random(), v = b + .8 * random(), roll = random()
           if (roll > bedCover(u, v) || H(u, v) > level - .1) continue
           const tall = sin(.21 * u + .17 * v) + sin(.33 * v - .14 * u) > .9
-          tuft(u, v, level, .6 + .36 * random() + (tall ? .35 : 0), tall && random() < .4 ? 1 : 0)
+          tuft(u, v, level, .6 + .36 * random() + (tall ? .35 : 0), tall && random() < .4 ? brown : 0)
         }
     }
   }
   // The far bank comes last, with numbers of its own, so that all the others keep their plants.
+  brown = 1
   const [level, ring] = gardenLake(lakes) ?? []
   if (!ring) return { tufts, shrubs, trees, grass }
   seed = 27361

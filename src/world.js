@@ -89,6 +89,8 @@ import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { groundCrew, groundWorker } from './groundCrew.js'
 import { shoreGrowth } from './shorePlants.js'
+import { layWood } from './shoreWood.js'
+import { offStones, reedStand } from './threadSedge.js'
 import { sow, strewStones, waterline, waterside } from './waterside.js'
 import { graniteField } from './granite.js'
 import { outcropStones } from './outcropStones.js'
@@ -103,7 +105,7 @@ import { meadow } from './meadow.js'
 import { plantPatches, wildPlants, partPlants } from './wildPlants.js'
 import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
-import { fallenSticks } from './fallenSticks.js'
+import { fallenSticks, hash } from './fallenSticks.js'
 import { stickView } from './stickModel.js'
 import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
 import { isPart, partIds } from './partPlan.js'
@@ -186,7 +188,7 @@ import { browSite } from './churchScarp.js'
 import { loversBlocks, loversClearing } from './loversRockPlan.js'
 import { loversRock } from './loversRock.js'
 import { shoreRock } from './shoreRock.js'
-import { shoreBlocks } from './shoreRockPlan.js'
+import { lakeLevel, shoreBlocks } from './shoreRockPlan.js'
 import { farHills } from './farHills.js'
 import { byTower, gradeTower } from './waterTowerPlan.js'
 import { gradePowerHouse } from './powerHousePlan.js'
@@ -572,7 +574,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   }
   creekWood({ streams, H, blocked: pathClose, plants, taken: standing })
   homeWood({ H, plants, survey, standing: plants.trees, clear: (x, z, margin) => !roads.blocked(x, z, null, margin) })
-  const sedge = pondSedge(scene, greens.tufts, season, overcast, small, breeze, reedPlots(wetland, mat, H, pathClose))
+  for (let i = 0; i < growth.shore.alders.length; i += 3) {
+    const [x, z, tall] = growth.shore.alders.subarray(i, i + 3)
+    // A little below the ground, as with the trees along the rest of this shore. With numbers of their own they move no other tree.
+    plants.trees.push([x, z, tall, 2, -.06, undefined, undefined, hash(x, z, 990), hash(x, z, 991), hash(x, z, 992)])
+  }
+  const sedge = pondSedge(scene, [...greens.tufts, ...offStones(growth.shore.tufts, rockFloor)], season, overcast, small, breeze, [...reedPlots(wetland, mat, H, pathClose), reedStand(lakeLevel)])
   const reedTops = reedCanopy(scene, wetland, H, season, overcast)
   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
   for (const [line, width] of [...doorways, ...shops.flatMap(shop => shop.doorsteps)]) walks.keepClear(line, width)
@@ -669,14 +676,17 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   forestPlants = woodPlants(patches, everyTree, soil, (x, z, r) => openWood(x, z, r, false) && !lying.covers(x, z, .15), (x, z) => {
     const brook = streams.nearest(x, z, 3)
     return !!brook && brook.dist < 11 + 3 * Math.sin(.31 * x + .17 * z)
-  }, knollField(mask, H), (i, j) => [...onStones(i, j), ...lovers.grown(i, j), ...shoreGreen.grown(i, j)])
+  }, knollField(mask, H), (i, j) => [...onStones(i, j), ...lovers.grown(i, j), ...shoreGreen.grown(i, j).filter(([, x, , z]) => !lying.covers(x, z, .04))])
   lying = woodFloor(everyTree, soil, openWood, streams.lines, p => {
     for (let s = -p.reach; s <= p.reach; s += .8) if (p.kind === 'log' || !s) {
       grassVisibility.part(p.x + (p.dx ?? 0) * s, p.z + (p.dz ?? 0) * s, .7)
       // Only what has been planted so far: the forest's own plants keep clear of it by themselves.
       partPlants(patches, p.x + (p.dx ?? 0) * s, p.z + (p.dz ?? 0) * s, .55)
     }
-  })
+  }, layWood(growth.shore.wood, soil, (x, z, r) => !trodden.blocked(x, z, null, r + .35) && everyTree.trunk(x, z, 3) > r + .3 && posts.trunk(x, z, 3) > r + .5, (x, z) => {
+    const ground = streams.shoreHeight(x, z)
+    return rockFloor(x, z, ground) > ground + .05
+  }))
   // Wild grass and flowers on open ground, away from all that is planted by hand.
   fieldGround = fieldPlan({
     kind: landKind, house: houseDistance(data.buildings), taken: planted([plants.meadow, plants.grass]), woods: everyTree, soil,

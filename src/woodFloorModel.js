@@ -99,9 +99,9 @@ function log(shape, small) {
   // A little crooked, but never so much that the boots would miss it.
   const spine = t => [length * (t - .5), .12 * foot * sin(7 * t + seed), .2 * foot * sin(5 * t + 2 * seed)]
   const thick = t => (foot + (tip - foot) * t) * (wood === 'rotten' ? 1 + .06 * sin(17 * t) : 1)
-  parts.push(...round(Array.from({ length: pieces + 1 }, (_, i) => [...spine(i / pieces), thick(i / pieces) * (i ? 1 : 1.12)]), sides, { seed, rough: wood === 'rotten' ? .14 : .06 }))
+  parts.push(...round(Array.from({ length: pieces + 1 }, (_, i) => [...spine(i / pieces), thick(i / pieces) * (i ? 1 : 1.12)]), sides, { seed, rough: { rotten: .14, bare: .1 }[wood] ?? .06 }))
   // What is left of the branches, mostly towards the tip and seldom below.
-  const stubs = { pine: 8, spruce: small ? 12 : 22, birch: 6, rotten: 2 }[wood]
+  const stubs = { pine: 8, spruce: small ? 12 : 22, birch: 6, rotten: 2, bare: 4 }[wood]
   for (let i = 0; i < stubs; i++) {
     const t = .24 + .74 * (i + .8 * dice(i * 3.3 + seed)) / stubs, turn = -.45 + (PI + .9) * dice(i * 7.7 + seed), r = thick(t), p = spine(t)
     const reach = (wood === 'spruce' ? .22 + .75 * dice(i + 9 * seed) : .1 + .42 * dice(i + 5 * seed) ** 2) * (1.1 - .5 * t), start = wood === 'spruce' ? .014 : .03, up = sin(turn), side = cos(turn)
@@ -130,13 +130,13 @@ function log(shape, small) {
 }
 
 function stump(shape, small) {
-  const { radius, height } = stumpShapes[shape], sides = small ? 14 : 22, sawn = shape === 0, place = [], uv = [], index = []
+  const { radius, height, wood } = stumpShapes[shape], sides = (small ? 14 : 22) / (wood ? 2 : 1), sawn = shape === 0, place = [], uv = [], index = []
   // The roots spread at the foot, five of them.
   const levels = [-.16, 0, .05, .13, .26, 1]
   levels.forEach((level, i) => {
     for (let k = 0; k <= sides; k++) {
       const turn = 2 * PI * k / sides, low = max(0, 1 - max(0, level) * 3.4) ** 2, r = radius * (1 + low * (.28 + .5 * max(0, cos(5 * turn + 1)) ** 2) + .05 * sin(3 * turn))
-      const jag = sawn || i < levels.length - 1 ? 0 : -.16 * dice((k % sides) * 1.7) * (.5 + .5 * sin(turn))
+      const jag = sawn || i < levels.length - 1 ? 0 : -.16 * dice((k % sides) * 1.7 + (wood ? shape : 0)) * (.5 + .5 * sin(turn))
       place.push(cos(turn) * r, height * level + jag, sin(turn) * r)
       uv.push(k / sides, height * level * .32 + .4)
       if (!i || k === sides) continue
@@ -151,7 +151,13 @@ function stump(shape, small) {
     rings.push(place[last + 3 * k], place[last + 3 * k + 2])
     if (k) fan.push(0, k + 1, k)
   }
-  return [bark, build(top, rings, fan, skin.wood)]
+  const parts = [bark, build(top, rings, fan, skin.wood)]
+  // Bracket fungi crowd together under the broken top of an old one.
+  if (shape === 3) for (let i = 0; i < 5; i++) {
+    const turn = 1.2 + .75 * i, size = .05 + .025 * dice(i + 2)
+    parts.push(heap([.5, .85, 1, .9], 7, () => size, (x, z, out = 0) => out === .9 ? -.012 : size * .5 * max(0, 1 - (hypot(x, z) / size) ** 2) ** .5, skin.fungus).translate(cos(turn) * radius * 1.05, height * (.66 + .22 * dice(i)), sin(turn) * radius * 1.05))
+  }
+  return parts
 }
 
 const boulder = (shape, small) => [heap(small ? [.3, .6, .85, .97, 1, 1.02] : [.16, .32, .48, .62, .75, .86, .94, .985, 1, 1.02], small ? 16 : 32, turn => boulderRim(shape, turn),
@@ -203,6 +209,14 @@ function floorMaterial(season, fade, assets) {
         c=mix(c,vec3(.215,.2,.18),smoothstep(.5,.75,lump)*(vTrait.z<1.5?.6:.2))*rough;
         relief=.016*bark.r+.006*crack;
         if(vTrait.z>1.5 && vTrait.z<2.5)c=mix(c*.6,vec3(.6,.575,.52)*(.66+.4*bark.r+.24*crack),smoothstep(.12,.92,bark.g));
+        // Without its bark the wood is split along the grain, silvery where the sun reaches it and
+        // brown below. Under water it turns yellow with algae.
+        if(vTrait.z>3.5){
+          float split=texture2D(barkMap,lieUv*vec2(4.,.55)+own).r;
+          c=vTrait.z<4.5?mix(vec3(.17,.125,.082),vec3(.31,.29,.245),smoothstep(.2,.75,lump+.35*n.y)):mix(vec3(.19,.135,.035),vec3(.33,.255,.1),lump);
+          c*=.42+.8*split+.35*(fine-.5);
+          relief=.014*split;
+        }
       }else if(vSkin<1.5){
         float r=length(lieUv)*(1.+.06*small);
         c=mix(vec3(.33,.2,.1),vec3(.47,.32,.175),.5+.5*sin(r*330.))*(.6+.55*small);
@@ -232,7 +246,9 @@ function floorMaterial(season, fade, assets) {
       }
       c*=vTrait.y;
       float tuft=.3+.62*small+.4*grain3(lieP*23.,w)+.55*fine;
-      float moss=hold*smoothstep(.16,.42,n.y*.62+.95*(lump-.5)+.5*(small-.5)+.2*(fine-.5)+vTrait.x-.38);
+      // Bare wood is mossy only near the ground.
+      float low=vTrait.z>3.5?.42*(1.-smoothstep(.41,.54,lieUv.y)):0.;
+      float moss=hold*smoothstep(.16,.42,n.y*.62+.95*(lump-.5)+.5*(small-.5)+.2*(fine-.5)+vTrait.x+low-.38);
       c=mix(c,mossy(lieP.xz+.3*lieP.y,tuft,season.y),.95*moss);
       relief=mix(relief,.03*tuft,moss);
       // Fallen needles and leaves lie on top in autumn.
@@ -257,8 +273,9 @@ function floorMaterial(season, fade, assets) {
   return material
 }
 
-const woods = ['pine', 'spruce', 'birch', 'rotten']
-const mossiness = { log: p => [.18, .2, .06, .55][p.shape] + .26 * dice(p.seed * 60), stump: p => .24 + .34 * dice(p.seed * 60), boulder: p => .02 + .42 * dice(p.seed * 60), anthill: () => 0 }
+const woods = ['pine', 'spruce', 'birch', 'rotten', 'bare', 'sunken']
+const woodOf = p => p.kind === 'log' ? woods.indexOf(p.wood ?? logShapes[p.shape].wood) : p.kind === 'stump' ? stumpShapes[p.shape].wood ? woods.indexOf(stumpShapes[p.shape].wood) : p.shape : 0
+const mossiness = { log: p => p.moss ?? [.18, .2, .06, .55, -.1][p.shape] + .26 * dice(p.seed * 60), stump: p => (stumpShapes[p.shape].wood ? -.06 : .24) + .34 * dice(p.seed * 60), boulder: p => .02 + .42 * dice(p.seed * 60), anthill: () => 0 }
 
 // Ants hurry over the heap and out along their roads. Each keeps to its own way.
 const crowd = 70
@@ -303,11 +320,11 @@ export function woodFloorView(scene, camera, things, season, small, assets) {
     for (const p of lying) {
       const mesh = meshes.get(p.kind + p.shape)
       if (mesh.count === count) continue
-      tilt.set(0, p.yaw, p.kind === 'log' ? atan2(p.to - p.from, p.length) : 0)
+      tilt.set(0, p.yaw, p.kind === 'log' ? atan2(p.to - p.from, p.length) : p.lean ?? 0)
       if (p.kind === 'boulder') size.set(p.size, p.height, p.size)
       else size.setScalar(p.size)
       matrix.compose(at.set(p.x, p.y, p.z), turn.setFromEuler(tilt), size)
-      mesh.geometry.attributes.trait.setXYZW(mesh.count, mossiness[p.kind](p), .82 + .36 * dice(p.seed * 90), p.kind === 'log' ? woods.indexOf(logShapes[p.shape].wood) : p.kind === 'stump' ? p.shape : 0, p.seed)
+      mesh.geometry.attributes.trait.setXYZW(mesh.count, mossiness[p.kind](p), .82 + .36 * dice(p.seed * 90), woodOf(p), p.seed)
       mesh.setMatrixAt(mesh.count++, matrix)
     }
     for (const mesh of meshes.values()) {
