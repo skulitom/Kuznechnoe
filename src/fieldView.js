@@ -404,7 +404,8 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
         vec3 p=root.xyz;
         p.xz+=axis*q.xz*root.w;
         p.xz+=(vec2(.3,.13)*(gust(root.xz)+.35)*root.w+way.xy)*t*t;
-        p.y+=q.y*root.w*up*way.z;
+        // Their feet are under the snow.
+        p.y+=q.y*root.w*up*way.z-.2*season.z;
         vec3 c=paint.rgb;
         if(paint.a>.5)c*=seed<.62?vec3(.17,.12,.6):seed<.86?vec3(.5,.16,.42):vec3(.74,.7,.74);
         else if(paint.a<0.)c=mix(c,vec3(.2,.17,.08),.25*season.y);
