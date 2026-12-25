@@ -5,6 +5,7 @@ import {
   farPole, northPoles, cutBranches, lanePoles, lampPoles, nameBoard, mintHouse, glasshouses, beds, rows, woodpiles, slabs, rubble, pads, track,
   hedges, plotTrees, corridor, corridorTrees, shoulders, onLakeFloor,
 } from './zaozyornayaPlan.js'
+import { joined } from './streetLine.js'
 
 const { sin, cos, max, min, sqrt, floor, ceil, hypot, PI } = Math
 const same = (line, other) => line.length === other.length && line[0][0] === other[0][0] && line[0][1] === other[0][1]
@@ -15,7 +16,8 @@ export function zaozyornayaRoad(line, name, w, { strip, gravel, footway, asphalt
   if (name === zaozyornayaName && w === 5.8) {
     const street = lanes.find(other => same(line, other.line))
     if (!street) return false
-    strip(gravel, line, laneWidth, .087, 0xcf9c88)
+    // The path to the yard by the lake turns off the northern lane.
+    strip(gravel, line[0][0] === northLane[0][0] ? joined(line, [pads.at(-1).points[0]]) : line, laneWidth, .087, 0xcf9c88)
     if (line[0][0] === lane[0][0]) {
       strip(asphalt, street.beside(0, 3.4, 0, .6), 7, .092, 0xa3958c)
       strip(asphalt, street.beside(street.length - 15, street.length, 0, 3), 5.4, .092, 0xa39a92)
@@ -29,7 +31,8 @@ export function zaozyornayaRoad(line, name, w, { strip, gravel, footway, asphalt
     return true
   }
   if (same(line, longDrive)) {
-    strip(gravel, line, 4, .074, 0xc4b6a9)
+    // The yard goes on from here at its own width.
+    strip(gravel, [...line.slice(0, -1), pads.at(-2).points[0]], 4, .074, 0xc4b6a9)
     return true
   }
   return false

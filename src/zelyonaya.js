@@ -8,6 +8,8 @@ const plot = (u, v, width, depth, turn = 0) => site(...point(u, v), width, depth
 const brickHut = site(500.35, 511.05, 8.45, 12.5, -0.236) // OSM 799400803
 const parking = [site(504.6, 522.7, 10.6, 6.5, -0.22), site(517.4, 533.2, 12, 4.8, -0.19)]
 const drive = plot(13.1, 10.9, 23.4, 3.6, -0.08)
+// In the middle of the lane.
+export const driveStart = drive.point(-13.1 / Math.cos(0.08), 0)
 const heaps = [plot(6.12, -2, 4.3, 4.45), plot(6.56, 2.68, 4, 4.4)]
 const fence = [
   plot(14.5, 13.93, 16.4, 0.11),
@@ -286,7 +288,7 @@ export function zelyonaya(context) {
   let seed = 6491
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   for (const pad of [drive, ...parking]) {
-    strip(gravel, [pad.point(-pad.w / 2, 0), pad.point(pad.w / 2, 0)], pad.d, 0.063, 0x998879, 4.5)
+    strip(gravel, [pad === drive ? driveStart : pad.point(-pad.w / 2, 0), pad.point(pad.w / 2, 0)], pad.d, 0.063, 0x998879, 4.5)
   }
   yardOffice(context)
   gardenEdge(context)

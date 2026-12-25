@@ -24,18 +24,18 @@ export const third = [[-857.9, -2727.2], [-969.6, -2676]]
 export const fourth = [[-927, -2800], [-970.5, -2777.6], [-996.9, -2767], [-1011.3, -2761.1]]
 export const road = streetLine(northRoad), lines = [first, second, third, fourth].map(streetLine)
 
-// Wheel tracks that the map leaves out: up to the blue house, and to the yard of No. 161.
+// Wheel tracks that the map leaves out: up to the blue house, to the yards of No. 161 and No. 27, and a path to the door there.
 export const tracks = [
-  { points: [[-863.4, -2626.8], [-873, -2628.4], [-884.2, -2629.4], [-895.6, -2634.8], [-902.6, -2639.4]], width: 2.6 },
-  { points: [[-850.1, -2539.5], [-847, -2534.6], [-845.4, -2529]], width: 2.6 },
+  { points: [lines[1].spot(34).slice(0, 2), [-873, -2628.4], [-884.2, -2629.4], [-895.6, -2634.8], [-902.6, -2639.4]], width: 2.6 },
+  { points: [[-850.1, -2539.5], [-847, -2534.6], [-849.4, -2529]], width: 2.6 },
+  { points: [lines[3].spot(66.5).slice(0, 2), [-988.4, -2780], [-994.2, -2789], [-996.4, -2796]], width: 2.6 },
+  { points: [[-988.4, -2780], [-986.7, -2784.6], [-986.2, -2788.3]], width: 1.2 },
 ]
 // Bare ground. In 2016 the yard of No. 161 was still sand, with boards and blocks lying about.
 export const yards = [
-  { points: [[-873.6, -2517.4], [-866, -2523.6], [-857, -2528], [-846, -2529]], width: 6.4 },
-  { points: [[-849.4, -2530], [-850.6, -2516], [-851.8, -2503], [-852.4, -2492]], width: 6.8 },
+  { points: [[-873.6, -2517.4], [-866, -2523.6], [-857, -2528], [-849.4, -2529]], width: 6.4 },
+  { points: [[-849.4, -2529], [-850.6, -2516], [-851.8, -2503], [-852.4, -2492]], width: 6.8 },
   { points: [[-900.2, -2619.2], [-893, -2615]], width: 5.4 },
-  { points: [[-996.4, -2796], [-994.2, -2789]], width: 3.6 },
-  { points: [[-981.4, -2788.6], [-978.8, -2782.4]], width: 2.6 },
   { points: [[-918.4, -2704.2], [-920.2, -2709.6]], width: 2.6 },
 ]
 
@@ -119,8 +119,9 @@ export const beds = [[-923.2, -2683.4, -.43, 5, 1.2], [-922.4, -2681.6, -.43, 5,
 
 // ----- Fences -----
 export const fences = [
-  // Tall brown sheets all round the red house. The gate to the 3rd Line stands open.
-  { points: [[-919.7, -2705.2], [-927, -2701.2], [-944.3, -2740.6], [-922.4, -2750.4], [-905.5, -2712.9], [-916.7, -2706.8]], kind: 'sheets', high: 1.95, tone: 0x6d4a3a },
+  // Tall brown sheets all round the red house. The gate to the 3rd Line stands open, and a footpath comes in at the far corner.
+  { points: [[-919.7, -2705.2], [-927, -2701.2], [-943.5, -2738.8]], kind: 'sheets', high: 1.95, tone: 0x6d4a3a },
+  { points: [[-943, -2741.2], [-922.4, -2750.4], [-905.5, -2712.9], [-916.7, -2706.8]], kind: 'sheets', high: 1.95, tone: 0x6d4a3a },
   { points: [[-919.7, -2705.2], [-920.4, -2708.2]], kind: 'sheets', high: 1.9, tone: 0x75503f },
   // Posts and wire round No. 27, and old pickets beside No. 3.
   { points: [[-1008.8, -2798.6], [-998.6, -2773.2]], kind: 'wire', high: 1.3, tone: 0x7d7463 },

@@ -29,7 +29,7 @@ export function bendFootway(line, strip, asphalt) {
   const [x, z] = line[0]
   if (x === 757.5 && z === 749.1) return true
   if (x === 661.4 && z === 793.9) {
-    strip(asphalt, [line[0], [697.1, 774.61]], 1.72, 0.062, 0x928c86)
+    strip(asphalt, [line[0], [665.5, 791.2], [697.1, 774.61]], 1.72, 0.062, 0x928c86)
     return true
   }
   if (x !== 620.7 || z !== 809.2) return false
@@ -44,7 +44,7 @@ export function bendFootway(line, strip, asphalt) {
 
 function platforms(ctx) {
   const { H, frame, asphalt, solid } = ctx
-  const top = (x, z) => H(x, z) + pavementRise(x)
+  const top = (x, z) => H(x, z) + pavementRise(x, z)
   const pave = (batch, ring, h, tint, ground = H) =>
     paving(
       batch,
