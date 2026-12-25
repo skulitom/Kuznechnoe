@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { birdCherries, isCherry, thicket } from '../src/birdCherry.js'
+import { birdCherries, blossomGLSL, isCherry, thicket } from '../src/birdCherry.js'
 import { house, land, roads } from './land.mjs'
 
 test('one wild bush in ten is a bird cherry, and nothing that was planted by hand', () => {
@@ -37,4 +37,9 @@ test('the blossom shows near by and from afar, and in spring only', () => {
   const near = readFileSync(new URL('../src/treeDetail.js', import.meta.url), 'utf8'), far = readFileSync(new URL('../src/landscape.js', import.meta.url), 'utf8')
   assert.ok(near.includes('inBlossom(kind,season)') && far.includes('inBlossom(species.x,season)'))
   assert.ok(readFileSync(new URL('../src/treeViews.js', import.meta.url), 'utf8').includes('mod(floor(species.x+.01),2.)'), 'a marked bush keeps its picture')
+  // The condition of the shader, worked out here for the four seasons and for a bush without the mark.
+  const says = new Function('kind', 'season', 'abs', 'fract', 'return ' + blossomGLSL.match(/return (.+);\}/)[1])
+  const inBlossom = (kind, x, y, z) => says(kind, { x, y, z }, Math.abs, v => v - Math.floor(v))
+  assert.ok(isCherry(5.3) && !isCherry(5))
+  assert.deepEqual([inBlossom(9.3, 1, 0, 0), inBlossom(9.3, 0, 0, 0), inBlossom(9.3, 0, 1, 0), inBlossom(9.3, 0, 0, 1), inBlossom(9, 1, 0, 0)], [true, false, false, false, false])
 })

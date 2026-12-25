@@ -116,7 +116,7 @@ import { bottleSpots, partField, partSpots } from './partField.js'
 import { woodPlants } from './woodPlants.js'
 import { boulderPlants, knollField } from './knollPlants.js'
 import { birdCherries } from './birdCherry.js'
-import { fieldPlan, houseDistance, landCover, openFlowers, planted } from './fieldPlan.js'
+import { fieldPlan, houseDistance, landCover, openFlowers, planted, plotOf } from './fieldPlan.js'
 import { greenness } from './greenness.js'
 import { nettleBeds, plantainSpots } from './weedPlan.js'
 import { fieldView } from './fieldView.js'
@@ -258,7 +258,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   skipHidden(camera)
   const geography = Promise.all([townData, binary('height'), binary('far')].map(progress.fetching))
   // The land can take shape before these three are here.
-  const [statue, woodland, july] = [binary('stonemason'), binary('trees'), binary('greens')].map(progress.fetching)
+  // Without the greenness of July every meadow has the same closed turf, and nobody has to wait for that.
+  const [statue, woodland, july] = [binary('stonemason'), binary('trees'), binary('greens').catch(() => null)].map(progress.fetching)
   for (const file of [statue, woodland, july]) file.catch(() => {})
   // Start downloads in dependency order. The page's painters need the pixels
   // of three pictures. Everything else only needs handles until the first
@@ -605,6 +606,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const landKind = landCover(data.areas)
   await rest()
   const nearHouse = houseDistance(data.buildings)
+  await rest()
   birdCherries(plants.shrubs, (x, z) => (landKind(x, z) === 1 || landKind(x, z) === 2) && nearHouse(x, z) > 25 && !exposed(x, z), streams.treeGround)
   // No fern comes up where berries or mushrooms grow.
   const smallGrowth = smallPlaces((x, z) => shoots.forget(x, z))
@@ -634,7 +636,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Filed now, so that the first touch of a tree does not hold up a frame.
   climbs.treeAt(0, 0)
   await rest()
-  const fromAbove = new Uint8Array(await july), verdure = greenness(fromAbove)
+  const measured = await july, fromAbove = measured ? new Uint8Array(measured) : undefined, verdure = fromAbove && greenness(fromAbove)
   ground.planted(...stand, landKind.cover, fromAbove)
   // Grass creeps over the edge of a paved yard, but what grows from the ground does not come up through
   // the middle of it. Weeds in a joint are planted near the top of the paving and stay.
@@ -730,12 +732,14 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // All that was to be planted stands by now, and the lists would stay for the whole walk.
   for (const rows of [plants.trees, plants.shrubs, plants.grass, plants.meadow]) rows.length = 0
   const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
+  await rest()
   // Nothing grows up through the cairns.
   for (const { x, z } of tops) {
     grassVisibility.part(x, z, .8)
     field.part(x, z, .8)
     partPlants(lowPlants, x, z, .7)
     smallGrowth.add(x, z, .9)
+    await rest()
   }
   await rest()
   // Most of what comes now is drawn only close to somebody on foot, so its programs are asked for last.
@@ -1338,6 +1342,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       const { surfaces } = room
       if (near && parallel) for (const object of surfaces) renderer.compile(only(object), camera, lit)
     }
+    // The first picture asks for every plot round the start. They grow here, with pauses.
+    function* meadows() {
+      const [a, b] = plotOf(s.x, s.z), r = small ? 2 : 3
+      for (let i = a - r; i <= a + r; i++) for (let j = b - r; j <= b + r; j++) while (!fieldGround.further(i, j)) yield
+    }
+    if (s.mode === 'walk') await inTurns(meadows(), rest)
     const streets = surfacesOf([scene], known)
     await meanwhile(Promise.all([parallel && programsReady(s.mode === 'walk' ? programs : programs.filter(program => !spare.has(program))), painting?.dry()]))
     await inTurns(sized(scene))

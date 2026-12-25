@@ -2,7 +2,7 @@
 // and that low plants keep to thin swards.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { dampness, fieldPlan, flowers, plotOf, side, stands, thinness } from '../src/fieldPlan.js'
+import { blooming, dampness, fieldPlan, flowers, plotOf, side, stands, thinness } from '../src/fieldPlan.js'
 import { greenness } from '../src/greenness.js'
 import { grownTo, kinds, seasonal, standing, stillUp } from '../src/wildPlants.js'
 import { house, land, roads, seen, terrain, trees, water } from './land.mjs'
@@ -41,6 +41,24 @@ test('every stand that somebody photographed is there', () => {
     assert.ok(here >= .7 * count, `${here} of ${count} ${name} at ${x} ${z}`)
   }
   for (const [x, z] of [[205, 1140], [213, 532]]) assert.ok(around('herbs', x, z, 4).filter(row => kinds[row[4]] === 'hawkmat').length > 80, `carpet at ${x} ${z}`)
+})
+
+test('nothing of a meadow grows on a road, round the documented stands neither', () => {
+  const plots = new Set(stands.map(([, x, z]) => plotOf(x, z).join()))
+  for (let i = -112; i < 112; i += 9) for (let j = -112; j < 112; j += 7) plots.add(`${i},${j}`)
+  let looked = 0
+  for (const at of plots) {
+    const { blooms, herbs } = plan.plot(...at.split(',').map(Number))
+    for (const rows of [blooms, herbs]) for (let k = 0; k < rows.length; k += 5) {
+      looked++
+      assert.ok(!roads.blocked(rows[k], rows[k + 2], null, .3), `${rows[k]} ${rows[k + 2]}`)
+    }
+  }
+  assert.ok(looked > 1e4, looked)
+})
+
+test('dry stalks of yarrow, knapweed and tansy look out of the snow, and no other flower does', () => {
+  assert.deepEqual(flowers.filter(name => blooming[name][3] > 0).sort(), ['knapweed', 'tansy', 'yarrow'])
 })
 
 test('low plants keep to thin swards, tall grass to rich ground, and nobody finds a stray lupin', () => {

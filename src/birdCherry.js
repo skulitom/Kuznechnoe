@@ -1,5 +1,6 @@
-// Bird cherry is the white cloud at the edge of a wood in the last days of May. Of the bushes that
-// grow wild one in ten is a bird cherry, and three stand where somebody photographed their thicket.
+// Bird cherry is the white cloud at the edge of a wood in the last days of May. Of the wild bushes that
+// stand alone and are 1.3 to 4.5 m high one in ten is a bird cherry, and three stand where somebody
+// photographed their thicket.
 // The time of the blossom follows the plant records of the region, 24 from 15 to 24 May, 31 from the
 // rest of the month and 10 from early June. How many bushes it is, and which, is an estimate.
 const { abs, floor, hypot } = Math
