@@ -43,7 +43,8 @@ import { stepAhead } from './stepAhead.js'
 import { snowmanView } from './snowmanView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
-import { fitPonds, pondBlocks } from './pondPlan.js'
+import { fitPonds, lifeAt, pondBlocks } from './pondPlan.js'
+import { lilyShare } from './lakeBed.js'
 import { pondSedge } from './pondSedge.js'
 import { shopWalks } from './shopApproaches.js'
 import { pavedYards } from './litterPlan.js'
@@ -136,6 +137,8 @@ import { elkPlaces } from './animalPlan.js'
 import { animalView } from './animalView.js'
 import { betweenHouses, flowerHeads } from './flowerHeads.js'
 import { insects as smallWings } from './insects.js'
+import { dragonflyLife } from './dragonflies.js'
+import { besideBrook, perches } from './dragonflyPlan.js'
 import { glowworms as shiningWorms } from './glowworms.js'
 import { glowwormView } from './glowwormView.js'
 import { crickets as chirpers } from './crickets.js'
@@ -145,6 +148,7 @@ import { flocks } from './birds.js'
 import { birdView } from './birdView.js'
 import { onBackyard } from './backyardPlan.js'
 import { insectView } from './insectView.js'
+import { dragonflyView } from './dragonflyView.js'
 import { plantAtlas } from './plantAtlas.js'
 import { snakeView } from './snakeView.js'
 import { stationFloor } from './stationPlan.js'
@@ -487,6 +491,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   sow(growth.marsh.grass, plants.grass)
   strewStones(growth.marsh.stones, rocks)
   lake.grow(growth.shore.cover)
+  const rafts = lilyShare(growth.shore.cover)
   // The meshes have cells of their own later on, so do not hold on to the numbers.
   growth.marsh = null
   await rest()
@@ -841,6 +846,18 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
   })
   const showInsects = insectView(scene)
+  await rest()
+  const dragonflies = dragonflyLife({
+    places: perches({
+      water: lakeAt, ground: floor, lilies: (x, z) => Math.max(lifeAt(x, z, 0), rafts(x, z)),
+      brook: (x, z) => besideBrook(x, z) ? streams.nearest(x, z, 1)?.dist ?? Infinity : Infinity,
+      free: (x, z) => !brush(x, z) && !roofed(x, z) && !exposed(x, z) && !trodden.blocked(x, z, null, .3),
+      bare: (x, z) => !roofed(x, z) && (exposed(x, z) || trodden.blocked(x, z, null, -.2)),
+    }),
+    water: lakeAt, ground: floor, clear: houses, reduced,
+  })
+  const showDragonflies = dragonflyView(scene)
+  await rest()
   // Birds keep to the lakes, the paths and the yards. In tall grass nobody would see them.
   const busy = houseDistance(data.buildings.filter(b => ['apartments', 'retail', 'commercial', 'train_station', 'kiosk', 'supermarket'].includes(b[2])))
   const ringOf = [[9, 0], [-9, 0], [0, 9], [0, -9]]
@@ -1210,6 +1227,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     if (mode === 'walk') showWoodFloor.draw(reduced ? 0 : time)
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
+    showDragonflies(mode === 'walk' && !at ? dragonflies : null, state.season, camera)
     showCrickets(mode === 'walk' && !at ? crickets.list : [], camera, reduced ? 0 : time)
     showBirds(mode === 'walk' && !at ? birds.list : [], animals.scraps.length ? [...birds.scraps, ...animals.scraps] : birds.scraps, camera, mode === 'walk' && !at ? birds.grain : undefined)
     showAnimals(mode === 'walk' && !at ? animals : null, camera, time)
@@ -1392,6 +1410,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     cats,
     snakes,
     insects,
+    dragonflies,
     glowworms,
     crickets,
     birds,

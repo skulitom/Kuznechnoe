@@ -15,7 +15,7 @@ import { ridgeHeight } from './eastRidge.js'
 import { eastSurface, parishSoil, noise } from './stoneSurface.js'
 import { looseGround } from './grit.js'
 import { pondFinder, wildPonds } from './pondPlan.js'
-import { lifeTexture, lilyPads, pondWater } from './pondWater.js'
+import { lifeTexture, lilyPads, mireLilies, pondWater } from './pondWater.js'
 import { runningWater } from './streams.js'
 import { minerals } from './granite.js'
 import { knollGround, knollLight } from './knollGround.js'
@@ -1084,6 +1084,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
           c=mix(bog*.54,reflected,glass);
           float leaf=smoothstep(.851,.962,noise(p*18.)*.74+.4*fbm(.61*p));
           c=mix(c,vec3(.143,.144,.037),leaf*(1.-smoothstep(.025,.25,depth)));
+          ${mireLilies}
         }
         else if(p.x>182.&&p.x<299.&&p.y< -90.&&p.y> -384.){
           // From duckweed under the deck into one sheltered, reflective lake.

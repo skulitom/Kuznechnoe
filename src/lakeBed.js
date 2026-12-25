@@ -43,6 +43,11 @@ export function growOnBed(map, cover) {
   for (let i = 0; i < cols * rows; i++) for (let k = 0; k < 3; k++) data[4 * i + k + 1] = cover[3 * i + k]
   map.needsUpdate = true
 }
+// How much of the water lies under leaves of either lily at a place, from the same grid.
+export function lilyShare(cover) {
+  const grown = Float32Array.from({ length: cols * rows }, (_, i) => Math.min(1, (cover[3 * i] + cover[3 * i + 1]) / 255))
+  return (x, z) => grown[Math.round((z - north) / step) * cols + Math.round((x - west) / step)] * +(x > west && x < west + (cols - 1) * step && z > north) || 0
+}
 const onBed = `texture2D(bed,(p-vec2(${(west - step / 2).toFixed(1)},${(north - step / 2).toFixed(1)}))/vec2(${(cols * step).toFixed(1)},${(rows * step).toFixed(1)}))`
 
 // Rafts of lilies have holes and dense corners a few steps across. This is how thick they lie at a
