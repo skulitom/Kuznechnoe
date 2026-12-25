@@ -76,7 +76,8 @@ def state():
 
 
 # What is drawn under the boots is measured in the first moments at a new place, and the eyes follow
-# smoothly. Wait until they have been still for a second.
+# smoothly. Without a graphics card that begins up to one and a half seconds late, so wait until they
+# have been still for longer than that.
 def stand():
     p.evaluate("delete window.stood")
     p.wait_for_function("""() => {
