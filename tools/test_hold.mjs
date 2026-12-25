@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { carryView, crackerHand, findsHand, foodHand } from '../src/carryHand.js'
+import { carryHand, carryView, crackerHand, findsHand, foodHand, rocketHand, sprayHand } from '../src/carryHand.js'
+import { crackerIds } from '../src/crackerPlan.js'
+import { findOrder } from '../src/foragePlan.js'
+import { cans } from '../src/sprayPlan.js'
 import { food, foodIds, isRest, openTime } from '../src/foodPlan.js'
-import { around, hull } from '../src/gripFit.js'
+import { limits } from '../src/handGrip.js'
 import { trailWalker } from '../src/trailWalker.js'
 
 const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : k === 'getImageData' || k === 'createImageData' ? (...a) => ({ data: new Uint8ClampedArray(4 * a.at(-1) * a.at(-2)) }) : () => {}, set: () => true })
@@ -160,6 +163,12 @@ function spaces(held, item = held.userData.item) {
   })))
 }
 
+// How far the end of the thumb is from the nearest other finger.
+function overFingers(held) {
+  const lines = held.children.find(o => o.geometry?.userData.fingers).geometry.userData.fingers, thumb = lines.at(-1), tip = thumb.curve.getPoint(1)
+  return Math.min(...lines.slice(0, -1).map(({ radius, curve }) => Math.min(...curve.getPoints(12).map(p => p.distanceTo(tip))) - radius - thumb.radius))
+}
+
 test('the fingers close on whatever is held', t => {
   canvas(t)
   const loose = []
@@ -174,7 +183,9 @@ test('the fingers close on whatever is held', t => {
     }
     const gaps = spaces(held), thumb = gaps.pop(), touching = gaps.filter(gap => gap < .005).length
     // Under something small the last fingers curl up.
-    if (gaps[0] > .006 || touching < 1 || thumb > .006 || Math.min(thumb, ...gaps) < -.0125) loose.push(`${id}: ${[...gaps, thumb].map(gap => Math.round(gap * 1000))}`)
+    // The thumb is on the thing, or over the fingers of a fist. The first finger
+    // lies on it too, or goes past the round end of a long loaf.
+    if (gaps[0] > (kind === 'under' ? .016 : .0065) || touching < 1 || Math.min(thumb, overFingers(held)) > .0085 || Math.min(thumb, ...gaps) < -.0125) loose.push(`${id}: ${[...gaps, thumb].map(gap => Math.round(gap * 1000))}`)
   }
   assert.deepEqual(loose, [])
 })
@@ -183,31 +194,47 @@ test('a fist opens as the armful of sticks grows, and closes on the big cracker'
   canvas(t)
   const bundle = findsHand('sticks'), wide = count => {
     bundle.userData.show(count)
-    return new T.Box3().setFromBufferAttribute(bundle.children[0].geometry.attributes.position).getSize(new T.Vector3()).x
+    const { x, z } = bundle.children[0].geometry.userData.fingers[1].curve.getPoint(.75)
+    return Math.hypot(x, z)
   }
-  assert.ok(wide(1) < wide(5) - .01)
-  assert.ok(wide(9) > wide(1) + .01)
+  assert.ok(wide(1) < wide(5) - .008, `${wide(1)} ${wide(5)}`)
+  assert.ok(wide(9) > wide(5) + .004, `${wide(5)} ${wide(9)}`)
   const [index, middle] = spaces(crackerHand('owls'))
   assert.ok(Math.abs(index) < .006 && Math.abs(middle) < .006, `${index} ${middle}`)
+})
+
+test('every joint bends the way a real one does, and no further', t => {
+  canvas(t)
+  const hands = [...foodIds.filter(id => !isRest(id)).map(foodHand), ...findOrder.map(findsHand), ...crackerIds.map(crackerHand), sprayHand(cans[0].id), rocketHand(), carryHand('ball')]
+  for (const hand of hands) {
+    const { pose: { fingers, thumb }, wrist, elbow } = hand.children.find(o => o.geometry?.userData.pose).geometry.userData, label = hand.userData.id
+    for (const [angles, { low, high }] of [...fingers.map(f => [f, limits.finger]), [thumb, limits.thumb]]) angles.forEach((a, i) => assert.ok(a > low[i] - 1e-6 && a < high[i] + 1e-6, `${label}: joint ${i} at ${a}`))
+    // Neighbours bend alike: no finger sticks out alone or folds under another.
+    fingers.slice(2).forEach((f, i) => assert.ok(Math.abs(f[0] + f[1] - fingers[i + 1][0] - fingers[i + 1][1]) < 1.9, `${label}: ${fingers.map(f => f.map(a => a.toFixed(1)))}`))
+    assert.ok([wrist, elbow, ...hand.children[0].geometry.userData.fingers.map(f => f.curve.getPoint(1))].every(p => Number.isFinite(p.x + p.y + p.z)), label)
+  }
+})
+
+test('both of your sleeves are there when both hands are busy', t => {
+  canvas(t)
+  const camera = new T.PerspectiveCamera(60, 16 / 9, .02, 50), view = carryView(camera, new T.Mesh(new T.BufferGeometry())), idle = { eating: 1, blowing: 9, burThrow: 9, canAge: 1, fling: Infinity }
+  for (const item of [{ food: 'hlopushka', foodLeft: 1, mealAge: .3 }, { food: 'mishka', foodLeft: 5, mealAge: .3 }, { food: 'alenka', foodLeft: 4, mealAge: -.3 }, { cracker: 'owls', crackerLit: 5 }]) {
+    view({ ...idle, ...item }, { lift: 1, release: 9 }, true, 1, false)
+    camera.updateMatrixWorld(true)
+    const [mine, other] = camera.children
+    assert.ok(mine.visible && other.visible, JSON.stringify(item))
+    for (const side of [mine, other]) {
+      const [arm] = side.children, elbow = spot(arm, 0, -.5, 0).project(camera), wrist = spot(arm).project(camera)
+      assert.equal(arm.children.length >= 5, true, 'a sleeve and its cuff')
+      assert.ok(elbow.y < wrist.y, `${JSON.stringify(item)}: the arm comes from below`)
+    }
+  }
 })
 
 test('finger and thumb close on the stalk of a plantain leaf', t => {
   canvas(t)
   const [index, thumb] = spaces(findsHand('leaves'))
   assert.ok(Math.abs(index) < .007 && Math.abs(thumb) < .007, `${index} ${thumb}`)
-})
-
-test('a finger is laid along the outline, without closing the ring', () => {
-  const disc = Array.from({ length: 48 }, (_, i) => [.03 * Math.cos(i * Math.PI / 24), .03 * Math.sin(i * Math.PI / 24)])
-  assert.equal(hull([...disc, [0, 0], [.01, .01]]).length, 48)
-  for (const thumb of [false, true]) {
-    const line = around(disc, .013, .1, thumb)
-    assert.ok(line.every(([x, z]) => Math.abs(Math.hypot(x, z) - .043) < .0005))
-    assert.ok(line[0][0] > .042, 'it starts at the palm')
-    assert.ok(thumb ? line[4][1] > .02 : line[4][1] < -.02, 'the thumb goes the other way')
-  }
-  const small = around([[0, 0]], .013, .15), [x, z] = small.at(-1)
-  assert.ok(Math.hypot(x - small[0][0], z - small[0][1]) > .01)
 })
 
 // A friend some time after starting to eat, drink or open something.

@@ -143,13 +143,13 @@ export function mushroomGeometry(id, small = false) {
 }
 
 // In the hand it is held by the stem, a little below the cap.
-const grips = { bely: [.05, .033], osinovik: [.072, .0215], berezovik: [.07, .0185], maslenok: [.026, .0145], mokhovik: [.04, .0135], lisichka: [.012, .011], syroezhka: [.03, .0145], ryzhik: [.02, .0145], openok: [.02, .021], muhomor: [.05, .0195] }
+const stems = { bely: .05, osinovik: .072, berezovik: .07, maslenok: .026, mokhovik: .04, lisichka: .012, syroezhka: .03, ryzhik: .02, openok: .02, muhomor: .05 }
 export function mushroomModel(id) {
-  const group = new T.Group(), scale = .8, [at, thick] = grips[id], mesh = new T.Mesh(mushroomGeometry(id), ['maslenok', 'muhomor'].includes(id) ? gloss() : plain())
+  const group = new T.Group(), scale = .8, at = stems[id], mesh = new T.Mesh(mushroomGeometry(id), ['maslenok', 'muhomor'].includes(id) ? gloss() : plain())
   mesh.scale.setScalar(scale)
   mesh.position.y = -at * scale
   group.add(mesh)
-  return { group, hold: ['wrap', thick * scale + .004], lips: new T.Vector3(0, .06, 0), show() {} }
+  return { group, hold: ['wrap'], lips: new T.Vector3(0, .06, 0), show() {} }
 }
 
 // The ones around the camera. They shrink away before they are too far to see.
