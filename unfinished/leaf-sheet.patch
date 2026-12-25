@@ -1,0 +1,70 @@
+commit 6e7eae8ed684ddedf75fb35bc332050d90eb1a8f
+Author: Claude <noreply@anthropic.com>
+Date:   Thu Dec 24 23:22:23 2026 +0000
+
+    Leave out the colours of leaves that nobody sees
+    
+    The sheet with cut-out leaves is one of the largest pictures of a first visit, 893 kB. The windows of the parked cars only take the shapes from it, and the windows of the Solnishko shop are painted from its upper half with an opacity of 40 percent. So the build now leaves out the colours of the lower half and stores those of the upper half at the quality of the large sheets with houses. The shapes stay exact, so the cars look the same.
+    
+    The file has 581 kB. That is 0.25 s less on a line of 10 Mbit/s and 0.10 s on 25. Against windows painted from the original, the finished shop window is off by 1.7 of 255 on average instead of 1.3. By the measures of tools/pack_pictures.mjs it is still much closer (46.6 dB, structure 0.989) than a WebP of the build is to its own photograph (41.4 dB, 0.962).
+    
+
+diff --git a/tools/pagesAssets.mjs b/tools/pagesAssets.mjs
+index 68e352c..1f3f954 100644
+--- a/tools/pagesAssets.mjs
++++ b/tools/pagesAssets.mjs
+@@ -84,6 +84,15 @@ export const webp = (name, source) => sharp(source).webp({
+   alphaQuality: 100,
+ })
+ 
++// Nobody sees most colours of these leaves. The windows of the parked cars only take their
++// shapes, which stay exact. The windows of the Solnishko shop are painted from the upper half,
++// but faintly, so that a little less does for them.
++export async function leaves(source) {
++  const { data, info } = await sharp(source).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
++  for (let i = data.length / 2; i < data.length; i++) if (i % 4 < 3) data[i] = 0
++  return sharp(data, { raw: info }).webp({ quality: 76, alphaQuality: 100 })
++}
++
+ export async function pagesAssets(dir, packed) {
+   for (const name in layouts) {
+     const stem = join(dir, 'geo', name)
+@@ -113,7 +122,7 @@ export async function pagesAssets(dir, packed) {
+       const source = join(dir, texturePath(name, false))
+       const output = join(dir, texturePath(name, true, []))
+       if (output === source) continue
+-      await webp(name, source).toFile(output)
++      await (name === 'foliage' ? await leaves(source) : webp(name, source)).toFile(output)
+       await unlink(source)
+     }
+   }
+diff --git a/tools/test_performance.mjs b/tools/test_performance.mjs
+index d0f8eb2..888362e 100644
+--- a/tools/test_performance.mjs
++++ b/tools/test_performance.mjs
+@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
+ import { gunzipSync } from 'node:zlib'
+ import sharp from 'sharp'
+ import * as T from 'three'
+-import { bits, packData, packedPictures, print } from './pagesAssets.mjs'
++import { bits, leaves, packData, packedPictures, print } from './pagesAssets.mjs'
+ import { cell, usedParts } from './usedPhotos.mjs'
+ import { gaps } from './solidWalls.mjs'
+ import { layouts, unpack } from '../src/dataPack.js'
+@@ -115,6 +115,16 @@ test('the grey maps of the land go to the graphics card with one number for each
+   assert.equal(found.size, 3)
+ })
+ 
++test('the leaves keep their shapes, and nothing uses the colours that the build leaves out', async () => {
++  const source = 'public/' + texturePath('foliage', false), shapes = file => sharp(file).extractChannel(3).raw().toBuffer()
++  assert.ok((await shapes(await (await leaves(source)).toBuffer())).equals(await shapes(source)))
++  const code = Object.fromEntries(readdirSync('src').map(name => [name, readFileSync('src/' + name, 'utf8')]))
++  assert.deepEqual(Object.keys(code).filter(name => code[name].includes('assets.foliage')), ['parkedCars.js', 'photoPaint.js'])
++  const glass = [...code['parkedCars.js'].matchAll(/texture2D\(map,.*?\)(\.\w+)?;/g)]
++  assert.ok(glass.length && glass.every(([, part]) => part === '.a'))
++  assert.match(code['photoPaint.js'], /assets\.foliage\.image,\s*\(j % 4\) \* 768,\s*0,\s*768,\s*768,/)
++})
++
+ test('painters cut the same parts out of a whole picture and out of a strip', async () => {
+   for (const name in pieces) {
+     const whole = await sharp('public/' + texturePath(name, false)).metadata()

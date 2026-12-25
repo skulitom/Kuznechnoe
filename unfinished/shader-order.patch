@@ -1,0 +1,1171 @@
+Based on 0c5f9815cabce7fd0a09efc7f95e7fd001d88714 of main.
+
+    3b5ee26 Fetch the photographs of the shop shelves after everything else
+    
+    The bottles of lemonade and the bags of croutons in the market carry two photographs of 0.66 MB, and
+    every visit waited for them, wherever it began. Now they are fetched once all other pictures are there.
+    Only a visit that begins at the market still waits for them, and the shop is not shown on the graphics
+    card before they have arrived.
+    
+    
+    11c83b3 Send the map of the lamplight only when the lamps are lit
+    
+    The light of the street lamps on the ground comes from a map of the whole town, one point for each
+    square metre, which takes 40 MB of the graphics card. By day and in the morning no surface looks at
+    it, but every visit sent it while the town loaded. Now it goes with the first picture in which the
+    lamps burn. A visit starts by day unless another hour was chosen, so the card has 40 MB more room,
+    also on phones, and loading does not wait for the sending, which kept the page busy for 41 ms on the
+    test computer. Whoever comes in the evening or at night gets the map with the first picture instead
+    of just before it. Every hour looks as it did, and in the town square on a night with snow the lamps
+    light the street as before.
+    
+    
+
+diff --git a/src/drawOrder.js b/src/drawOrder.js
+index 464d3c7..750e730 100644
+--- a/src/drawOrder.js
++++ b/src/drawOrder.js
+@@ -66,10 +66,10 @@ const most = 4096, layersMost = 32, placesMost = 8192, stepsMost = 2 ** 21
+ const placeOf = ({ drawPlace = 0 }) => drawPlace
+ export function drawOrder({ properties, info }) {
+   const ranks = new Map(), known = [], layers = [0], keys = new Float64Array(most), sorted = []
+-  // A material has no program until it is first drawn. Settle its place after that.
++  // A material has no program until it is first drawn, or one that is still being made. Settle its place after that.
+   function place(material) {
+     const program = properties.get(material).currentProgram
+-    if (!program) return 0
++    if (!program?.isReady()) return 0
+     if (!ranks.has(program.id)) {
+       ranks.set(program.id, material.id)
+       const { map } = program.getUniforms()
+diff --git a/src/main.js b/src/main.js
+index 889409a..8d5e30f 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -3493,11 +3493,19 @@ function navigate() {
+   }
+ }
+ 
++// Where the visit begins and where it is likely to go on, as far as that is known before there is a town.
++function beginning() {
++  const place = lastPlace()
++  if (place) return [{ ...place, mode: 'walk' }]
++  if (!location.hash || location.hash.startsWith('#together=')) return [s, { ...firstStep, mode: 'walk' }]
++  const [lat, lon, bearing] = /^#walk=(.+)$/.exec(location.hash)?.[1].split(',').map(Number) ?? []
++  return Number.isFinite(bearing) ? [{ mode: 'walk', x: (lon - 29.86) * 53890, z: (61.123 - lat) * 111430, yaw: -bearing * Math.PI / 180 }] : []
++}
+ async function start() {
+   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap)
+   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
+   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
+-    world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0)
++    world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning())
+     // A lost graphics card comes back with an empty picture, even when nobody moves.
+     canvas.addEventListener('webglcontextrestored', () => { dirty = true })
+     data = world.data
+@@ -3917,6 +3925,7 @@ async function start() {
+     if (belaying.step(dt) && s.mode !== 'map') dirty = true
+     if (loose.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+     if (world?.sloshing && s.mode === 'walk') dirty = true
++    if (world?.news && (s.mode === 'walk' || s.mode === 'aerial' || s.mode === 'photo' && compareModel)) dirty = true
+     if (remedy.step(dt) && s.mode === 'walk') dirty = true
+     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+     if (campfire.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
+@@ -4037,6 +4046,7 @@ async function start() {
+     }
+   }
+   window.advanceTime = (ms) => {
++    world?.whole()
+     const n = Math.max(1, Math.ceil(ms / 16.667))
+     for (let i = 0; i < n; i++) update(ms / (n * 1000))
+     // A deterministic frame step must draw animated water even with
+@@ -4187,6 +4197,10 @@ async function start() {
+       if (s.climb) s.arms = Math.max(s.arms, arms)
+     }
+   }, 1000)
++  if (await world?.complete()) {
++    dirty = true
++    draw()
++  }
+   await world?.shown()
+   closeTips()
+   el('loading').remove()
+diff --git a/src/programQueue.js b/src/programQueue.js
+new file mode 100644
+index 0000000..87af051
+--- /dev/null
++++ b/src/programQueue.js
+@@ -0,0 +1,213 @@
++import { Box3, Matrix4, Sphere, Vector3 } from 'three'
++import { breathe } from './frameBudget.js'
++import { alone, look, pause, programKind } from './warmUp.js'
++
++// The town takes some two hundred and fifty programs on the graphics card, and its rooms another
++// seventy. Making them keeps a computer with four cores busy for longer than the page needs to
++// build the town, while the first picture shows only a good half of them. So those come first. The
++// others are asked for while few are being made, also after the visit has begun. Until its programs
++// are there, a thing is left out of the picture. Drawing it anyway would stop the page until then.
++export function programQueue(renderer, camera, lit, cores = navigator.hardwareConcurrency || 4, rest = pause) {
++  const gl = renderer.getContext()
++  // Each material on each kind of thing: how soon it is needed, and its programs once they have been
++  // asked for. Zero stands for the first picture, and whatever a picture had to do without comes before that.
++  const known = new Map(), waiting = new Set(), missed = new Set(), met = new WeakSet()
++  const seen = new Set(), making = new Set(), lanes = Math.max(4, cores)
++  let left = [], asked = [], sorted = true, loading = true, going = false
++
++  // `when` works out how soon a thing is needed.
++  function add(object, when) {
++    const kind = programKind(object)
++    let soon
++    for (const material of [object.material].flat()) {
++      if (!known.has(material)) known.set(material, new Map())
++      const kinds = known.get(material)
++      let entry = kinds.get(kind)
++      if (entry && (entry.programs || entry.when <= 0)) continue
++      soon ??= when(object)
++      if (!entry) {
++        kinds.set(kind, entry = { material, object, when: soon })
++        waiting.add(material)
++        left.push(entry)
++      }
++      entry.when = Math.min(entry.when, soon)
++      sorted = false
++    }
++    if (!loading) finish()
++  }
++  // Whether a thing can be drawn without waiting.
++  const there = ({ material }) => material.isMaterial ? !waiting.has(material) : !material.some(one => waiting.has(one))
++
++  function note(some) {
++    for (const program of some) if (!seen.has(program)) {
++      seen.add(program)
++      making.add(program)
++    }
++  }
++  // Look over what has been finished in the meantime. That happens about in the order in which they were
++  // asked for, so it is enough to ask about the oldest ones. Each question may be a trip to the graphics card.
++  function settle(end) {
++    let open = 0
++    for (const program of making) {
++      if (open === lanes || performance.now() > end) break
++      // One that nobody uses any more never gets ready.
++      if (program.usedTimes === 0) making.delete(program)
++      else if (program.isReady()) {
++        look(program)
++        making.delete(program)
++      } else open++
++    }
++    asked = asked.filter(entry => {
++      if (entry.programs.some(program => making.has(program))) return true
++      entry.ready = true
++      if (missed.delete(entry) && !loading) self.news = true
++      if ([...known.get(entry.material).values()].every(({ ready }) => ready)) waiting.delete(entry.material)
++      return false
++    })
++  }
++  function next() {
++    if (!sorted) left.sort((a, b) => a.when - b.when)
++    sorted = true
++    // Leave some of the computer to the visit once it has begun, but less while something is lacking.
++    const few = Math.max(2, Math.min(8, cores / 2)), most = loading ? lanes : missed.size > 0 ? Math.max(few, cores - 1) : few
++    if (making.size < most || loading && left[0]?.when <= 0) return left.shift()
++  }
++  // Ask for the next ones, for a few milliseconds.
++  function ask(time = 20) {
++    const end = performance.now() + time
++    let any = false, entry
++    // The ground, the shadows and the views of the trees ask for programs of their own.
++    note(renderer.info.programs)
++    settle(end)
++    while (performance.now() < end && (entry = next())) {
++      const { material, object } = entry
++      renderer.compile(alone(Object.create(object, { material: { value: material } })), camera, lit)
++      entry.programs = [...renderer.properties.get(material).programs.values()]
++      note(entry.programs)
++      asked.push(entry)
++      any = true
++    }
++    if (any) gl.flush()
++  }
++  // Everything for the first picture has been asked for, and it can be drawn as far as it goes. What
++  // others have asked for has to be there.
++  async function begin() {
++    do {
++      ask()
++      await breathe()
++    } while (left.some(({ when }) => when <= 0))
++    const own = new Set(asked.flatMap(({ programs }) => programs)), theirs = [...making].filter(program => !own.has(program))
++    while (theirs.some(program => making.has(program))) {
++      await rest()
++      ask()
++    }
++  }
++  // Whatever that picture lacked is there now. Returns whether there was anything.
++  async function complete() {
++    const some = missed.size > 0
++    while (missed.size > 0) {
++      await rest()
++      ask()
++    }
++    loading = false
++    finish()
++    return some
++  }
++  // The others in the pauses of the visit, and later whatever joins it. This does not wait for frames,
++  // because slow ones would hold it up and a page in the background gets none.
++  async function finish() {
++    if (going) return
++    going = true
++    try {
++      while (left.length > 0 || asked.length > 0) {
++        await rest()
++        ask(2)
++      }
++    } catch (error) {
++      // Rather a walk that stops for a moment than a thing that never turns up.
++      self.whole = true
++      throw error
++    } finally { going = false }
++  }
++  function lacks(material, object) {
++    // Nobody has asked for the things in a room whose turn has not come yet when somebody walks in.
++    if (!met.has(object)) {
++      met.add(object)
++      add(object, () => -1)
++    }
++    if (!waiting.has(material)) return false
++    const entry = known.get(material).get(programKind(object))
++    if (!entry || entry.ready) return false
++    if (!missed.has(entry)) {
++      missed.add(entry)
++      entry.when = -1
++      sorted = false
++    }
++    return true
++  }
++  // From now on pictures of the scene do without what is not there yet. Whatever else changes the drawing
++  // has to come before this.
++  function guard(scene) {
++    const { renderBufferDirect: draw } = renderer
++    renderer.renderBufferDirect = (camera, where, geometry, material, object, group) => {
++      if (!self.whole && where === scene && lacks(material, object)) return
++      draw(camera, where, geometry, material, object, group)
++    }
++  }
++  // A graphics card that has lost everything makes it all again while it draws.
++  renderer.domElement.addEventListener('webglcontextrestored', () => {
++    left = []
++    asked = []
++    for (const some of [making, waiting, missed]) some.clear()
++    self.whole = true
++  })
++  // `news` tells that something has come since the last picture that it lacked. A `whole` picture lacks
++  // nothing, however long the page has to wait for it.
++  const self = { news: false, whole: false, add, there, ask, begin, complete, finish, guard }
++  return self
++}
++
++// Tells how soon a thing is needed. `places` are where the visit begins and where it is likely to go on.
++// What stands ahead there is needed at once, and so is what looks large from there, whichever way the
++// visitor turns. The rest follows by size: how many times half its own size it is away. What is still hidden
++// often turns up when somebody comes close, so whatever is near takes its turn among those. If nobody knows a
++// place, anything may be in the first picture.
++const large = 15, last = 1e6
++export function firstView(places, aspect) {
++  // A little wider than the lens.
++  const ahead = Math.atan(aspect), views = places.map(({ x, z, yaw, pitch = 0, r = 0, mode }) => {
++    const ax = -Math.sin(yaw), az = -Math.cos(yaw), back = mode === 'walk' ? 0 : r, level = back * Math.cos(pitch)
++    return { x: x - level * ax, z: z - level * az, ax, az, up: back * Math.sin(pitch) }
++  })
++  return object => {
++    if (!views.length) return 0
++    if (object.isInstancedMesh && !object.count) return last
++    let hidden = false
++    for (let o = object; o; o = o.parent) hidden ||= !o.visible
++    const { center, radius } = around(object)
++    // Nobody knows where these are going to be.
++    if (!object.frustumCulled || radius < 0) return hidden ? last : 0
++    return Math.min(...views.map(({ x, z, ax, az, up }, later) => {
++      const dx = center.x - x, dz = center.z - z, away = Math.hypot(dx, dz, up) / Math.max(radius, .1)
++      if (hidden) return later + large + away
++      return later + (away < large || Math.abs(Math.atan2(dx * az - dz * ax, dx * ax + dz * az)) < ahead ? 0 : away)
++    }))
++  }
++}
++
++// About where a thing is, and how large. Its shape may still grow while the town is being built. So
++// this does not ask three.js, which would take the answer for good, and looks at some of the points.
++const ball = new Sphere(), box = new Box3(), spot = new Vector3(), copy = new Matrix4()
++function around(object, some = 12) {
++  const { geometry, instanceMatrix } = object, known = instanceMatrix ? object.boundingSphere : geometry.boundingSphere
++  object.updateWorldMatrix(true, false)
++  if (known) return ball.copy(known).applyMatrix4(object.matrixWorld)
++  const { position } = geometry.attributes, copies = instanceMatrix ? object.count : 1
++  box.makeEmpty()
++  for (let n = 0; n < some && position?.count; n++) {
++    spot.fromBufferAttribute(position, Math.floor(n * position.count / some))
++    if (instanceMatrix) spot.applyMatrix4(copy.fromArray(instanceMatrix.array, 16 * Math.floor(n * copies / some)))
++    box.expandByPoint(spot.applyMatrix4(object.matrixWorld))
++  }
++  return box.getBoundingSphere(ball)
++}
+diff --git a/src/warmUp.js b/src/warmUp.js
+index 0920d16..7d8c4e0 100644
+--- a/src/warmUp.js
++++ b/src/warmUp.js
+@@ -1,44 +1,19 @@
+ import { BufferAttribute, BufferGeometry, Object3D, Sphere, StaticDrawUsage, Vector3, WebGLRenderTarget } from 'three'
+-import { breathe, inSlices } from './frameBudget.js'
++import { inSlices } from './frameBudget.js'
+ import { pendingPaint, strokesFor, strokesOf, unpainted } from './latePaint.js'
+ import { sendSheet } from './sheetUpload.js'
+ 
+ const plain = Object3D.prototype
+ 
++export const pause = () => new Promise(resolve => setTimeout(resolve, 10))
++
+ // Programs are compiled side by side in the background. Asking for a result
+-// too early holds up the page, so wait until every one of them is finished.
+-export async function programsReady(programs) {
+-  // Every question is a trip to the graphics card and back, so ask about one at a time.
+-  // Look at the finished ones while the others are still on their way.
+-  let end = performance.now() + 40
+-  for (const program of [...programs]) {
+-    while (!program.isReady()) await pause()
+-    look(program)
+-    if (performance.now() < end) continue
+-    await breathe()
+-    end = performance.now() + 40
+-  }
+-}
+-const pause = () => new Promise(resolve => setTimeout(resolve, 10))
+-function look(program) {
++// too early holds up the page, so do it only when they are finished.
++export function look(program) {
+   program.getUniforms()
+   program.getAttributes()
+ }
+ 
+-// Tell apart what is still hidden among the things that joined the scene after the first `from`.
+-// `others` stands in for the scene without it.
+-export function setAside(scene, from = 0) {
+-  const unseen = object => !object.visible || (object.geometry ? object.isInstancedMesh && !object.count : object.children.every(unseen))
+-  const hidden = new Set(scene.children.slice(from).filter(unseen))
+-  return {
+-    hidden,
+-    others: {
+-      traverse: see => { for (const child of scene.children) if (!hidden.has(child)) child.traverse(see) },
+-      traverseVisible() {},
+-    },
+-  }
+-}
+-
+ // Three measures a shape when it first looks whether it is in the picture. For the first picture
+ // that would be all of them at once, so measure the large ones before it, one after the other.
+ export function* sized(scene, least = 2000) {
+@@ -105,12 +80,12 @@ export function prepareFacades(renderer, scene) {
+ // frame: draw them into a picture of one pixel, with the rooms and seasonal
+ // things that are still hidden.
+ // The rooms do not wait for the streets, because the walk may lead into a shop
+-// at once. Ask for the programs of all of them first. Then prepare whichever is
+-// the nearest at the time. Each has its surfaces and the object it stands `at`.
+-// What has no place, like the things in a pocket, comes last. A room that nobody has come
+-// near to yet is empty. Then `ahead` holds the steps that are left to furnish it, and `dry`
+-// tells when the workers have painted what it ordered.
+-export async function drawLater(renderer, scene, camera, streets, rooms = [], frame = () => new Promise(requestAnimationFrame), now = () => performance.now()) {
++// at once. The `queue` makes the programs of all of them, the nearest first. Then
++// prepare whichever is the nearest to the `eye` at the time. Each has its surfaces and the
++// object it stands `at`. What has no place, like the things in a pocket, comes last. A room
++// that nobody has come near to yet is empty. Then `ahead` holds the steps that are left to
++// furnish it, and `dry` tells when the workers have painted what it ordered.
++export async function drawLater(renderer, scene, camera, queue, streets, rooms = [], eye = () => camera.position, frame = () => new Promise(requestAnimationFrame), now = () => performance.now()) {
+   const dot = new WebGLRenderTarget(1, 1), prepared = new Set(), spot = new Vector3()
+   // Streets and rooms take turns with the walk, each with a little time in a frame.
+   function pace() {
+@@ -147,45 +122,43 @@ export async function drawLater(renderer, scene, camera, streets, rooms = [], fr
+       drawPart(renderer, scene, camera, part.filter(object => within(scene, object)), dot)
+     }
+   }
+-  const gap = ({ at }) => at ? at.getWorldPosition(spot).distanceTo(camera.position) : 1e9
++  function gap({ at }) {
++    const { x, z } = eye()
++    return at ? Math.hypot(at.getWorldPosition(spot).x - x, spot.z - z) : 1e9
++  }
+   function* nearest(left = [...rooms]) {
+     while (left.length) {
+       const gaps = left.map(gap)
+       yield left.splice(gaps.indexOf(Math.min(...gaps)), 1)[0]
+     }
+   }
++  // Only things with programs of their own can be drawn. Come back for the others.
++  async function outdoors() {
++    const rest = pace()
++    for (let left = streets(); left.length > 0;) {
++      const some = [], others = []
++      for (const object of left) (queue.there(object) ? some : others).push(object)
++      if (some.length > 0) await send(some, rest)
++      else await rest(true)
++      left = others
++    }
++  }
+   async function indoors() {
+-    const rest = pace(), { programs } = renderer.info, known = new Set(programs), asked = [], needs = new Map(), lit = lightsOf(scene)
++    const rest = pace(), sheets = new Map()
+     for (const room of nearest()) {
+       if (room.ahead) await inSlices(room.ahead())
+-      for (const object of room.surfaces) {
+-        await rest()
+-        renderer.compile(alone(object), camera, lit)
+-      }
+-      for (const program of programs) if (!known.has(program)) {
+-        known.add(program)
+-        asked.push(program)
+-      }
+-      needs.set(room, { count: asked.length, sheets: room.dry?.() })
++      // From the middle of a room to its walls it is some five metres.
++      for (const object of room.surfaces) queue.add(object, () => gap(room) / 5)
++      sheets.set(room, room.dry?.())
+     }
+-    let ready = 0
+     for (const room of nearest()) {
+-      const { count, sheets } = needs.get(room)
+-      for (; ready < count; ready++) {
+-        let waited = false
+-        while (!asked[ready].isReady()) {
+-          await pause()
+-          waited = true
+-        }
+-        await rest(waited)
+-        look(asked[ready])
+-      }
+-      await sheets
++      while (!room.surfaces.every(queue.there)) await rest(true)
++      await sheets.get(room)
+       await send(room.surfaces, rest)
+     }
+   }
+   await frame()
+-  await Promise.all([send(streets(), pace()), rooms.length && indoors()])
++  await Promise.all([outdoors(), indoors()])
+   // Goods that are not on any shelf yet.
+   for (const strokes of unpainted()) await inSlices(strokes)
+   dot.dispose()
+diff --git a/src/world.js b/src/world.js
+index 527b49e..4f6043b 100644
+--- a/src/world.js
++++ b/src/world.js
+@@ -162,7 +162,8 @@ import { approaches, routePlants } from './okunovka.js'
+ import { asset, binary } from './assets.js'
+ import { pictures } from './pictures.js'
+ import { roomLamps } from './roomLamps.js'
+-import { alone as only, changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programKind, programsReady, roomsAhead, setAside, sized, surfacesOf } from './warmUp.js'
++import { changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, roomsAhead, sized, surfacesOf } from './warmUp.js'
++import { firstView, programQueue } from './programQueue.js'
+ import { unpainted } from './latePaint.js'
+ import { sightline } from './sightline.js'
+ import { pointView } from './pointView.js'
+@@ -232,8 +233,9 @@ function compileShadows(renderer, scene, sun, ambient, seen) {
+ 
+ slimText(T.ShaderChunk)
+ 
+-// `misty` says whether the visit begins with mist on the ground.
+-export async function createWorld(canvas, townData, progress, misty = false) {
++// `misty` says whether the visit begins with mist on the ground. `places` are where it begins and where
++// it is likely to go on, as far as that is known.
++export async function createWorld(canvas, townData, progress, misty = false, places = []) {
+   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+   // Reading the error logs of two hundred programs back from the graphics card holds up the
+   // first frame. The site test asks for them, so a broken shader still fails before release.
+@@ -383,17 +385,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   // In each pause from here on, send the graphics card one picture that is ready.
+   // Ask for some of the programs too, once they are known. The graphics card takes one
+   // thing after another, and the page stands still while too much is waiting there.
+-  let unasked = [], watching = false, upTo = 0
+-  const listed = new Map(), shadowed = new Set(), lit = lightsOf(scene)
++  let queue = null, upTo = 0
++  const inView = firstView(places, innerWidth / innerHeight), shadowed = new Set()
+   function rest() {
+     // What has been built since the last pause. All of it is looked through again now and then.
+-    if (watching) for (; upTo < scene.children.length; upTo++) scene.children[upTo].traverse(list)
+-    if (unasked.length) {
+-      const end = performance.now() + 20
+-      let i = 0
+-      while (i < unasked.length && performance.now() < end) renderer.compile(only(unasked[i++]), camera, lit)
+-      unasked = unasked.slice(i)
+-      gl.flush()
++    if (queue) {
++      for (; upTo < scene.children.length; upTo++) scene.children[upTo].traverse(list)
++      queue.ask()
+     }
+     if (!small) for (const sheet of painting?.collect() ?? []) renderer.initTexture(sheet)
+     images.uploadSome(renderer, [], 1)
+@@ -412,16 +410,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   function list(object) {
+     if (!object.material) return
+     if (object !== dome) materials.outside(object.material)
+-    const kind = programKind(object)
+-    let fresh = false
+-    for (const material of [object.material].flat()) {
+-      output.prepare(material)
+-      const kinds = listed.get(material) ?? []
+-      if (kinds.includes(kind)) continue
+-      listed.set(material, [...kinds, kind])
+-      fresh = true
+-    }
+-    if (fresh) unasked.push(object)
++    for (const material of [object.material].flat()) output.prepare(material)
++    queue.add(object, inView)
+   }
+   // Start the expensive terrain programs while the CPU builds the town.
+   if (parallel) {
+@@ -431,7 +421,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+       renderer.compile(tile, camera, scene)
+     }
+     gl.flush()
+-    watching = true
++    queue = programQueue(renderer, camera, lightsOf(scene))
+   }
+   // Without the workers the page paints from all of these photographs itself.
+   await sources.ready()
+@@ -463,9 +453,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   if (!small) prepareFacades(renderer, scene)
+   await rest()
+   // Most programs are known by now. Let them compile during the planting.
+-  function gather(all = scene) {
++  function gather() {
+     if (!parallel) return
+-    all.traverse(list)
++    scene.traverse(list)
+     upTo = scene.children.length
+     if (!small) compileShadows(renderer, scene, sun, ambient, shadowed)
+   }
+@@ -733,9 +723,6 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+     smallGrowth.add(x, z, .9)
+   }
+   await rest()
+-  // Most of what comes now is drawn only close to somebody on foot, so its programs are asked for last.
+-  watching = false
+-  const farAndWide = scene.children.length
+   const showWoodFloor = woodFloorView(scene, camera, lying, season, small, assets)
+   const sticks = fallenSticks(woods, floor, (x, z) => !lying.covers(x, z, .4) && !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
+   const showSticks = stickView(scene, camera, sticks, floor, season, small)
+@@ -921,12 +908,10 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   campLogs(scene, floor, season)
+   cairns(scene, floor, season, assets)
+   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
+-  // The mushrooms, the animals and so on stay hidden until then.
+-  const { hidden: closeUp, others } = setAside(scene, farAndWide)
+   materials.finish(scene, dome, lamps, cats.materials)
+   const weatherFX = precipitation(scene, camera, H, small, inRoom)
+   const showLightning = lightningView(scene, climate.lightning)
+-  gather(others)
++  gather()
+   await rest()
+   cullCells(scene)
+   const limitHaze = hazeCells(scene)
+@@ -941,6 +926,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H))
+   drawNear(renderer, limitRidges.land)
+   drawStretches(renderer, scene, limitRidges.land)
++  queue?.guard(scene)
+   const updateSky = skyUpdates(lake, renderer.shadowMap)
+   const gatherMist = mistOver(climate, async () => {
+     const land = inSlices(layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) }))
+@@ -1225,6 +1211,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+     // The sun still sees the full shadow frustum, even on a misty day.
+     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
+     limitRidges(mode === 'walk' ? camera.position : null, canvas.height, camera.projectionMatrix.elements[5])
++    // The mirror lacked the same.
++    if (queue.news) {
++      queue.news = false
++      lake.refresh()
++    }
+     renderer.render(scene, camera)
+     if (mode === 'walk') furnishAhead?.(camera.position)
+     showPoints?.look(marks)
+@@ -1271,18 +1262,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+     lake.refresh()
+   }
+   resize()
+-  // Queue the rest of the shared programs before the first frame. A visit that begins above the
+-  // town does not wait for those that only show up close.
+-  const { programs } = renderer.info
+-  let spare = new Set()
+-  if (parallel) {
+-    unasked = []
+-    renderer.compile(others, camera, scene)
+-    const count = programs.length
+-    for (const thing of closeUp) renderer.compile(thing, camera, scene)
+-    spare = new Set(programs.slice(count))
+-    gl.flush()
+-  }
++  gather()
++  // The rooms and the visitors join it later and ask for their programs themselves.
++  upTo = Infinity
++  // A browser that makes programs only one after the other has not asked for any yet.
++  queue ??= programQueue(renderer, camera, lightsOf(scene))
++  // Without a graphics card a second picture would take longer than the programs that the first one lacks.
++  if (software) queue.whole = true
+   // The furniture of the rooms, the cats and the things for the pockets. Any of this would
+   // stop the walk for as long as it takes, so it is made a step at a time, whenever the page
+   // has nothing else to do. Whoever comes near earlier gets the rest at once. A phone has
+@@ -1296,7 +1282,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+     return { make, at: make.at, ahead: make.ahead, dry: () => Promise.all([painting?.dry(60000), make === updateMarket.furnish && stocked.catch(() => {})]), get surfaces() { return surfaces ??= surfacesOf([make()].flat(), known) } }
+   }
+   const furnishAhead = small && !software ? roomsAhead(rooms, async make => {
+-    await drawLater(renderer, scene, camera, () => [], [madeLater(make)])
++    await drawLater(renderer, scene, camera, queue, () => [], [madeLater(make)])
+     // Hands and feet find the furniture from now on too.
+     seen.refresh()
+   }) : null
+@@ -1331,17 +1317,21 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+       if (!near && painting?.open) continue
+       for (const _ of room.ahead()) await rest()
+       const { surfaces } = room
+-      if (near && parallel) for (const object of surfaces) renderer.compile(only(object), camera, lit)
++      if (near) for (const object of surfaces) queue.add(object, () => 0)
+     }
+     const streets = surfacesOf([scene], known)
+-    await meanwhile(Promise.all([parallel && programsReady(s.mode === 'walk' ? programs : programs.filter(program => !spare.has(program))), painting?.dry()]))
++    await meanwhile(Promise.all([queue.begin(), painting?.dry()]))
+     await inTurns(sized(scene))
++    queue.finish()
++    // Somebody above the town is going to set out from the last of these places.
++    const eye = () => s.mode === 'walk' ? camera.position : places.at(-1) ?? camera.position
+     // The painters go on with the sheets of the rooms.
+     if (small) painting?.close()
+-    else programsReady(programs).then(() => drawLater(renderer, scene, camera, () => nearestFirst(streets, camera.position), indoors)).then(() => {
++    else drawLater(renderer, scene, camera, queue, () => nearestFirst(streets, eye()), indoors, eye).then(() => {
+       painting?.close()
+       // Hands and feet find the furniture from now on too.
+       seen.refresh()
++      queue.whole = true
+     })
+   }
+   if (small && !software) {
+@@ -1441,8 +1431,18 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+     resize,
+     ready,
+     render,
++    // What the first picture had to do without is there now. Returns true if there was anything, so it has to be drawn again.
++    async complete() {
++      if (!await meanwhile(queue.complete())) return false
++      lake.refresh()
++      return true
++    },
+     // Drawing without a graphics card finishes each picture before the next anyway.
+     shown: () => software ? null : meanwhile(drawn(gl)),
++    // Whether something has come that the last picture lacked.
++    get news() { return queue.news },
++    // From now on no picture lacks anything, even if the page has to wait for it.
++    whole() { queue.whole = true },
+     point,
+     groundAt,
+     sight,
+diff --git a/tools/test_performance.mjs b/tools/test_performance.mjs
+index f532e7c..12f5fde 100644
+--- a/tools/test_performance.mjs
++++ b/tools/test_performance.mjs
+@@ -40,7 +40,8 @@ import { treeShape } from '../src/treeDetail.js'
+ import { cellOf, forms, frameOf, sheetSize, treeViews, viewsOf } from '../src/treeViews.js'
+ import { woodland } from '../src/undergrowth.js'
+ import { paintLater } from '../src/latePaint.js'
+-import { changePrograms, drawLater, drawPart, laterShape, nearestFirst, portions, prepareFacades, roomsAhead, setAside, sized, surfacesOf } from '../src/warmUp.js'
++import { changePrograms, drawLater, drawPart, laterShape, lightsOf, nearestFirst, portions, prepareFacades, roomsAhead, sized, surfacesOf } from '../src/warmUp.js'
++import { programQueue } from '../src/programQueue.js'
+ 
+ test('batched timber keeps tapered branches, bark seams and outward faces', () => {
+   const scene = new T.Scene()
+@@ -655,7 +656,7 @@ test('solid things that share a program are drawn together', () => {
+   const programs = new Map(), renderer = { properties: { get: m => ({ currentProgram: programs.get(m) }) } }
+   const item = (program, z, renderOrder = 0) => {
+     const material = new T.MeshBasicMaterial()
+-    if (program) programs.set(material, { id: program, getUniforms: () => ({ map: {} }) })
++    if (program) programs.set(material, { id: program, isReady: () => true, getUniforms: () => ({ map: {} }) })
+     return { material, geometry: new T.BufferGeometry(), groupOrder: 0, renderOrder, materialVariant: 0, z, id: z, program }
+   }
+   const items = [item(7, 1), item(3, 2), item(7, 3), item(3, 4, -1), item(3, 5), item(7, 6)]
+@@ -682,7 +683,10 @@ test('solid things that share a program are drawn together', () => {
+   items.push(fresh)
+   sorted()
+   assert.equal(fresh.material.drawRank, undefined)
+-  programs.set(fresh.material, { id: 3, getUniforms: () => ({ map: {} }) })
++  // Asking a program that is still being made would stop the page.
++  programs.set(fresh.material, { id: 3, isReady: () => false, getUniforms: () => assert.fail() })
++  sorted()
++  programs.set(fresh.material, { id: 3, isReady: () => true, getUniforms: () => ({ map: {} }) })
+   fresh.program = 3
+   const again = arrange().map(i => i.program)
+   assert.equal(again.slice(1).filter((p, i, all) => i && p !== all[i - 1]).length, 1)
+@@ -699,7 +703,7 @@ test('the drawing order is the one that a full comparison gives, also when mater
+   for (let round = 0; round < 60; round++) {
+     for (let i = 0; i < 6; i++) {
+       const material = new T.MeshBasicMaterial()
+-      programs.set(material, { id: pick(9), getUniforms: () => ({ map: {} }) })
++      programs.set(material, { id: pick(9), isReady: () => true, getUniforms: () => ({ map: {} }) })
+       materials.push(material)
+     }
+     if (round % 7 === 3) materials.splice(pick(materials.length), 1)[0].dispose()
+@@ -2620,9 +2624,9 @@ test('the town behind you and its rooms are sent in small portions after the fir
+   // One program needs a little longer. Every look at a program counts as a millisecond.
+   let clock = 0, frames = 0, wait = 3
+   const program = slow => ({ isReady: () => !slow || --wait < 0, getUniforms() { assert.ok(!slow || wait < 0); clock++ }, getAttributes() {} })
+-  const compiled = []
++  const compiled = [], kept = new Map()
+   const renderer = {
+-    info: { programs: [] },
++    info: { programs: [] }, properties: { get: material => kept.get(material) ?? {} }, getContext: () => ({ flush() {} }), domElement: new EventTarget(),
+     // Every fifth thing in the rooms needs another program.
+     compile(root, at, where) {
+       // The programs depend on the lights, the haze and the surroundings of the town.
+@@ -2630,7 +2634,10 @@ test('the town behind you and its rooms are sent in small portions after the fir
+       where.traverseVisible(o => { if (o.isLight) lights.push(o) })
+       assert.deepEqual(lights, [sun])
+       assert.ok(at === camera && where.isScene && where.fog === scene.fog && where.environment === scene.environment)
+-      root.traverse(o => { if (compiled.push(o.name) % 5 === 1) this.info.programs.push(program(compiled.length === 11)) })
++      root.traverse(o => {
++        if (compiled.push(o.name) % 5 === 1) this.info.programs.push(program(compiled.length === 11))
++        kept.set(o.material, { programs: new Map([['one', this.info.programs.at(-1)]]) })
++      })
+     },
+     shadowMap: { needsUpdate: true },
+     getRenderTarget: () => target, setRenderTarget(to) { target = to },
+@@ -2651,7 +2658,9 @@ test('the town behind you and its rooms are sent in small portions after the fir
+   const outdoors = new Set(['snow', 'wall', 'porch', 'street'])
+   assert.deepEqual(outside.map(o => o.name), [...outdoors])
+   assert.equal(portions(inside).length, 6)
+-  await drawLater(renderer, scene, camera, () => [...outside, removed], [{ at: room, surfaces: inside }], async () => { frames++ }, () => clock)
++  const frame = async () => { frames++ }, queue = programQueue(renderer, camera, lightsOf(scene), 4, frame)
++  await queue.complete()
++  await drawLater(renderer, scene, camera, queue, () => [...outside, removed], [{ at: room, surfaces: inside }], undefined, frame, () => clock)
+   assert.equal(pictures.length, 7)
+   assert.ok(frames >= pictures.length + 3, String(frames))
+   assert.ok(wait < 0)
+@@ -2669,34 +2678,6 @@ test('the town behind you and its rooms are sent in small portions after the fir
+   assert.ok(renderer.shadowMap.needsUpdate && scene.matrixWorldAutoUpdate)
+ })
+ 
+-test('a visit from above does not wait for what only shows up close to a walker', () => {
+-  const scene = new T.Scene(), shape = new T.BoxGeometry(), paint = new T.MeshBasicMaterial()
+-  const mesh = (name, parent = scene, thing = new T.Mesh(shape, paint)) => (parent.add(thing), Object.assign(thing, { name }))
+-  const copies = (name, count, parent) => Object.assign(mesh(name, parent, new T.InstancedMesh(shape, paint, 9)), { count })
+-  const group = (name, visible = true) => Object.assign(new T.Group(), { name, visible })
+-  // What was there before counts as part of the town, hidden or not.
+-  mesh('wall')
+-  mesh('party').visible = false
+-  const from = scene.children.length, cats = group('cats', false), ants = group('ants'), swans = group('swans')
+-  mesh('cat', cats)
+-  copies('ant', 0, ants)
+-  copies('swan', 0, swans)
+-  copies('cygnet', 3, swans)
+-  scene.add(cats, ants, swans)
+-  copies('mushrooms', 0)
+-  copies('birches', 4)
+-  mesh('bench')
+-  const { hidden, others } = setAside(scene, from), seen = []
+-  others.traverse(o => seen.push(o.name))
+-  assert.deepEqual([...hidden].map(o => o.name), ['cats', 'ants', 'mushrooms'])
+-  assert.deepEqual(seen, ['wall', 'party', 'swans', 'swan', 'cygnet', 'birches', 'bench'])
+-  // What joins the scene later belongs to the others, and the compiler looks for lights elsewhere.
+-  mesh('rain')
+-  others.traverse(o => seen.push(o.name))
+-  others.traverseVisible(() => assert.fail())
+-  assert.equal(seen.at(-1), 'rain')
+-})
+-
+ test('street sheets are sent once before a turn without starting any deferred room painting', () => {
+   const scene = new T.Scene(), sent = []
+   const sheet = (width = 1024, nodeName = 'CANVAS') => {
+@@ -2741,7 +2722,7 @@ test('the warm-up budget separates texture uploads even when a group fits in a s
+     render() { seen.push([frame, 'draw']) },
+     initTexture(map) { seen.push([frame, map]); clock += 5 },
+   }
+-  await drawLater(renderer, scene, camera, () => [first, second, removed], [], async () => { frame++ }, () => clock)
++  await drawLater(renderer, scene, camera, { there: () => true }, () => [first, second, removed], [], undefined, async () => { frame++ }, () => clock)
+   assert.deepEqual(seen, [[1, wall], [2, light], [3, 'draw']])
+ })
+ 
+@@ -2760,14 +2741,19 @@ test('the room nearest to the walker is ready first, and no room waits for the s
+   camera.add(pocket)
+   const rooms = [{ surfaces: [pocket] }, room('station shop', 700), room('market', 90), room('sun shop', 40)]
+   scene.updateMatrixWorld()
+-  let frames = 0
++  let frames = 0, most = 0
++  const kept = new Map(), frame = () => new Promise(resolve => setImmediate(() => { frames++; resolve() }))
+   const renderer = {
+-    info: { programs: [] }, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+-    compile(root) { root.traverse(({ name }) => {
++    info: { programs: [] }, properties: { get: material => kept.get(material) ?? {} }, getContext: () => ({ flush() {} }), domElement: new EventTarget(),
++    shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
++    compile(root) { root.traverse(({ name, material }) => {
+       log.push('ask ' + name)
+-      // The market's program takes twelve frames.
+-      const slow = name === 'market' && frames + 12
+-      this.info.programs.push({ isReady: () => !slow || frames >= slow, getUniforms() { log.push('ready ' + name) }, getAttributes() {} })
++      // The market's program takes thirty frames, and that of one street even longer.
++      const ready = frames + ({ market: 30, 'street 2': 60 }[name] ?? 0)
++      const program = { isReady: () => frames >= ready, getUniforms() { log.push('ready ' + name) }, getAttributes() {} }
++      this.info.programs.push(program)
++      kept.set(material, { programs: new Map([['one', program]]) })
++      most = Math.max(most, this.info.programs.filter(program => !program.isReady()).length)
+     }) },
+     render(scene) {
+       const { name } = scene.children.find(o => o.isMesh)
+@@ -2776,15 +2762,20 @@ test('the room nearest to the walker is ready first, and no room waits for the s
+       if (name === 'sun shop') camera.position.x = 690
+     },
+   }
+-  await drawLater(renderer, scene, camera, () => streets, rooms, () => new Promise(resolve => setImmediate(() => { frames++; resolve() })))
+-  const indoors = log.filter(entry => !entry.startsWith('street'))
+-  assert.deepEqual(indoors.slice(0, 4), ['ask sun shop', 'ask market', 'ask station shop', 'ask pocket'], 'ask for everything at once, the closest first')
++  const queue = programQueue(renderer, camera, lightsOf(scene), 4, frame)
++  queue.add(streets[2], () => 0)
++  await queue.complete()
++  await drawLater(renderer, scene, camera, queue, () => streets, rooms, undefined, frame)
++  const indoors = log.filter(entry => !entry.includes('street'))
++  assert.deepEqual(indoors.filter(entry => entry.startsWith('ask')), ['ask sun shop', 'ask market', 'ask station shop', 'ask pocket'], 'the closest first')
++  assert.ok(most <= 2, 'only a few at a time')
+   assert.deepEqual(indoors.filter(entry => !/^(ask|ready)/.test(entry)), ['sun shop', 'station shop', 'market', 'pocket'])
+-  for (const name of ['sun shop', 'market', 'station shop', 'pocket']) assert.ok(log.indexOf('ready ' + name) < log.indexOf(name), name)
++  for (const name of ['sun shop', 'market', 'station shop', 'pocket', 'street 2']) assert.ok(log.indexOf('ready ' + name) < log.indexOf(name), name)
+   assert.equal(log.filter(entry => entry.startsWith('street')).length, 30)
+   assert.ok(log.indexOf('sun shop') < log.indexOf('street 5'))
+-  // The streets go on while a shop has to wait.
++  // The streets go on while a shop has to wait, and the others while one of them has to.
+   assert.ok(log.slice(log.indexOf('sun shop'), log.indexOf('ready market')).filter(entry => entry.startsWith('street')).length >= 5)
++  assert.equal(log.at(-1), 'street 2')
+ })
+ 
+ test('on a phone each room is prepared on the way to it, one after the other', async () => {
+@@ -2829,7 +2820,7 @@ test('a sheet that only the program of a material knows is painted in the pauses
+     initTexture(map) { log.push(map === shade ? 'sent' : 'another') },
+     render() { log.push('drawn') },
+   }
+-  await drawLater(renderer, scene, camera, () => [], [{ at, surfaces: at.children }], () => new Promise(setImmediate))
++  await drawLater(renderer, scene, camera, { add() {}, there: () => true }, () => [], [{ at, surfaces: at.children }], undefined, () => new Promise(setImmediate))
+   assert.deepEqual(log, ['first strokes', 'last strokes', 'sent', 'drawn'])
+ })
+ 
+@@ -2922,11 +2913,11 @@ test('a room is furnished in the pauses of the walk before its turn, or at once
+   let turns = 0
+   const count = setInterval(() => log.push('turn ' + ++turns))
+   const renderer = {
+-    info: { programs: [] }, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+-    compile(root) { root.traverse(({ name }) => log.push('ask ' + name)) },
++    shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+     render(scene) { log.push(scene.children.find(o => o.isMesh).name) },
+   }
+-  await drawLater(renderer, scene, camera, () => [], [market, kiosk, library], () => new Promise(resolve => setImmediate(resolve)))
++  const queue = { add: ({ name }) => log.push('ask ' + name), there: () => true }
++  await drawLater(renderer, scene, camera, queue, () => [], [market, kiosk, library], undefined, () => new Promise(resolve => setImmediate(resolve)))
+   clearInterval(count)
+   const work = log.filter(entry => !entry.startsWith('turn')), parts = name => ['walls', 'shelves', 'goods'].map(part => part + ' of the ' + name)
+   assert.deepEqual(work, [...parts('kiosk'), 'ask kiosk', ...parts('market'), 'ask market', 'ask library', 'kiosk', 'market', 'library'])
+diff --git a/tools/test_programs.mjs b/tools/test_programs.mjs
+new file mode 100644
+index 0000000..d02561d
+--- /dev/null
++++ b/tools/test_programs.mjs
+@@ -0,0 +1,302 @@
++import assert from 'node:assert/strict'
++import test from 'node:test'
++import * as T from 'three'
++import { firstView, programQueue } from '../src/programQueue.js'
++
++// A graphics card that makes two programs at a time, in the order in which it is asked for them. Each material takes
++// one program for single things and another one for copies.
++function pretendCard() {
++  let kept = new Map()
++  const asked = [], drawn = []
++  const programOf = (material, object) => kept.get(material)?.programs.get(object.isInstancedMesh ? 'copies' : 'single')
++  const card = {
++    // Some are not ready before the test says so.
++    held: new Set(), asked, drawn, info: { programs: [] }, domElement: new EventTarget(),
++    properties: { get: material => kept.get(material) },
++    getContext: () => ({ flush() {} }),
++    make(name, work = 1) {
++      const program = {
++        name, work, looked: 0,
++        isReady: () => program.work <= 0 && !card.held.has(name),
++        getUniforms() { assert.ok(program.isReady(), 'nobody asks a program that is still being made'); program.looked++ },
++        getAttributes() {},
++      }
++      asked.push(name)
++      this.info.programs.push(program)
++      return program
++    },
++    compile(root) {
++      root.traverse(object => {
++        const { material } = object
++        if (!kept.has(material)) kept.set(material, { programs: new Map() })
++        const { programs } = kept.get(material), kind = object.isInstancedMesh ? 'copies' : 'single'
++        if (!programs.has(kind)) programs.set(kind, this.make(material.name + (kind === 'copies' ? ' copies' : '')))
++      })
++    },
++    // Three starts with new lists after that.
++    lose() {
++      kept = new Map()
++      this.info = { programs: [] }
++      this.domElement.dispatchEvent(new Event('webglcontextrestored'))
++    },
++    work(times = 1) {
++      for (; times > 0; times--) for (const program of this.info.programs.filter(p => !p.isReady() && p.usedTimes !== 0).slice(0, 2)) program.work--
++    },
++    renderBufferDirect(camera, scene, geometry, material, object) {
++      const program = programOf(material, object)
++      assert.ok(card.stops || !scene || program?.isReady(), 'drawing would stop the page')
++      if (program) program.work = 0
++      drawn.push(material.name)
++    },
++  }
++  return card
++}
++const thing = (name, copies = 0) => {
++  const material = Object.assign(new T.MeshBasicMaterial(), { name })
++  return copies ? new T.InstancedMesh(new T.BoxGeometry(), material, copies) : new T.Mesh(new T.BoxGeometry(), material)
++}
++// Everything is drawn once, and the names of what was drawn come back.
++const scene = new T.Scene()
++function picture(card, things, where = scene) {
++  card.drawn.length = 0
++  for (const object of things) for (const material of [object.material].flat()) card.renderBufferDirect(null, where, object.geometry, material, object, null)
++  return card.drawn.join()
++}
++// The pauses of the visit come when the test says so.
++function visit() {
++  let waiting = []
++  return {
++    rest: () => new Promise(resolve => { waiting.push(resolve) }),
++    async next() {
++      const some = waiting
++      waiting = []
++      for (const go of some) go()
++      await new Promise(setImmediate)
++      return some.length > 0
++    },
++  }
++}
++
++test('the programs of the first picture come before the others, and the large things before the small', () => {
++  const card = pretendCard(), queue = programQueue(card, null, null, 4)
++  const add = (name, when) => queue.add(thing(name), () => when)
++  add('mushroom', 1e6)
++  add('fence', 90)
++  for (let i = 0; i < 6; i++) add('house ' + i, 0)
++  add('tower', 20)
++  queue.ask()
++  const houses = Array.from({ length: 6 }, (_, i) => 'house ' + i)
++  assert.deepEqual(card.asked, houses, 'all of the first, and the others have to wait')
++  card.work()
++  queue.ask()
++  assert.deepEqual(card.asked, houses, 'four are still in the making')
++  card.work()
++  queue.ask()
++  assert.deepEqual(card.asked.slice(6), ['tower', 'fence'])
++  // One that turns up late still goes first.
++  add('gate', 0)
++  queue.ask()
++  assert.deepEqual(card.asked.slice(8), ['gate'])
++  card.work(3)
++  queue.ask()
++  assert.deepEqual(card.asked.slice(9), ['mushroom'])
++  assert.ok(card.info.programs.slice(0, 9).every(({ looked }) => looked === 1), 'each is looked over once, as soon as it is there')
++})
++
++test('a thing that turns out to be needed at first moves up, and none is asked for twice', () => {
++  const card = pretendCard(), queue = programQueue(card, null, null, 4), wall = thing('wall'), far = thing('far'), other = new T.Mesh(wall.geometry, wall.material)
++  for (let i = 0; i < 4; i++) queue.add(thing('house ' + i), () => 0)
++  queue.add(far, () => 30)
++  queue.add(wall, () => 50)
++  let looked = 0
++  queue.add(other, () => { looked++; return 0 })
++  queue.add(wall, () => { looked++; return 70 })
++  queue.ask()
++  assert.deepEqual(card.asked.slice(4), ['wall'])
++  assert.equal(looked, 1, 'what is needed at once cannot be needed any sooner')
++  card.work(9)
++  queue.ask()
++  queue.add(wall, () => assert.fail())
++  // Copies of the same take another program.
++  queue.add(new T.InstancedMesh(wall.geometry, wall.material, 2), () => 0)
++  queue.ask()
++  assert.deepEqual(card.asked.slice(5), ['far', 'wall copies'])
++})
++
++test('the first picture is drawn as far as it goes, and whatever it lacked is there before the visit begins', async t => {
++  const card = pretendCard(), ground = card.make('ground', 12), queue = programQueue(card, null, null, 4)
++  const houses = Array.from({ length: 8 }, (_, i) => thing('house ' + i)), hidden = thing('hidden'), surprise = thing('surprise')
++  for (const house of houses) queue.add(house, () => 0)
++  for (const other of [hidden, surprise]) queue.add(other, () => 1e6)
++  queue.guard(scene)
++  for (const name of ['house 7', 'surprise']) card.held.add(name)
++  const clock = setInterval(() => card.work(), 4), { MessageChannel } = globalThis
++  // An open channel would keep the test running.
++  globalThis.MessageChannel = undefined
++  t.after(() => {
++    clearInterval(clock)
++    globalThis.MessageChannel = MessageChannel
++  })
++  // One of a thing that is gone again before it was there.
++  Object.assign(card.make('scaffold', Infinity), { usedTimes: 0 })
++  await queue.begin()
++  assert.ok(ground.isReady(), 'nothing can stand in for the ground')
++  const before = picture(card, [...houses, surprise])
++  assert.ok(before.startsWith('house 0') && !before.includes('house 7') && !before.includes('surprise'), before)
++  assert.ok(queue.there(houses[0]) && !queue.there(houses[7]))
++  // Shadows and other scenes have programs of their own.
++  assert.equal(picture(card, [thing('shade')], null), 'shade')
++  card.held.clear()
++  assert.equal(await queue.complete(), true)
++  assert.equal(picture(card, [...houses, surprise]), [...houses.map(({ material }) => material.name), 'surprise'].join())
++  assert.equal(queue.news, false, 'the caller draws again anyway')
++  assert.equal(await queue.complete(), false)
++})
++
++test('after the start only a few are made at a time, whatever comes into view goes first, and a picture follows', async () => {
++  const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 6, rest), things = Array.from({ length: 9 }, (_, i) => thing('thing ' + i))
++  const making = () => card.info.programs.filter(p => !p.isReady()).length
++  things.forEach((it, i) => queue.add(it, () => 20 + i))
++  queue.guard(scene)
++  await queue.complete()
++  await next()
++  await next()
++  assert.deepEqual([card.asked.length, making()], [3, 3], 'half of six processors')
++  assert.equal(picture(card, things.slice(6)), '')
++  await next()
++  assert.deepEqual([card.asked.length, making()], [5, 5], 'they make haste while something is lacking')
++  let told = 0
++  for (let i = 0; i < 40; i++) {
++    if (i % 2) card.work()
++    await next()
++    if (queue.news) {
++      told++
++      queue.news = false
++    }
++  }
++  assert.deepEqual(card.asked, [0, 1, 2, 6, 7, 8, 3, 4, 5].map(i => 'thing ' + i))
++  assert.ok(told >= 1 && told <= 3, 'only when something has come that a picture lacked')
++  assert.equal(picture(card, things).split(',').length, 9)
++  assert.equal(await next(), false, 'nobody asks for more pauses')
++})
++
++test('whatever nobody has asked for yet comes first when it turns up in a picture', async () => {
++  const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 4, rest), shelf = thing('shelf'), wall = thing('wall')
++  queue.guard(scene)
++  queue.add(wall, () => 0)
++  await queue.complete()
++  await next()
++  card.work()
++  await next()
++  assert.equal(picture(card, [wall, shelf]), 'wall', 'somebody has walked into a shop')
++  await next()
++  assert.deepEqual(card.asked, ['wall', 'shelf'])
++  assert.ok(!queue.there(shelf) && !queue.news)
++  card.work()
++  await next()
++  assert.ok(queue.there(shelf) && queue.news)
++  assert.equal(picture(card, [wall, shelf]), 'wall,shelf')
++  // It asks again as soon as there is something else.
++  queue.add(thing('cat'), () => 5)
++  await next()
++  assert.deepEqual(card.asked, ['wall', 'shelf', 'cat'])
++})
++
++test('each material of a thing and each kind of thing waits for its own program', async () => {
++  const card = pretendCard(), queue = programQueue(card, null, null, 4), wall = thing('wall'), row = new T.InstancedMesh(wall.geometry, wall.material, 3), house = thing('door')
++  house.material = [wall.material, house.material]
++  queue.add(wall, () => 0)
++  queue.guard(scene)
++  queue.ask()
++  card.work()
++  queue.ask()
++  queue.add(row, () => 0)
++  queue.add(house, () => 0)
++  assert.equal(picture(card, [wall, row, house]), 'wall,wall', 'the wall and the wall of the house')
++  queue.ask()
++  card.work()
++  queue.ask()
++  assert.equal(picture(card, [wall, row, house]), 'wall,wall,wall,door')
++  // Copies of the door that nobody has asked for.
++  const doors = new T.InstancedMesh(house.geometry, house.material[1], 2)
++  assert.equal(picture(card, [doors]), '')
++  queue.ask()
++  card.work()
++  queue.ask()
++  assert.equal(picture(card, [doors]), 'door')
++})
++
++test('a whole picture waits for its programs, and a graphics card that lost them all makes them while it draws', async () => {
++  for (const change of [(card, queue) => { queue.whole = true }, card => card.lose()]) {
++    const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 4, rest), things = ['one', 'two', 'three'].map(name => thing(name)), late = thing('late')
++    for (const it of things) queue.add(it, () => 0)
++    queue.guard(scene)
++    queue.ask()
++    assert.equal(picture(card, things), '')
++    change(card, queue)
++    card.stops = true
++    assert.equal(picture(card, things), 'one,two,three')
++    // The rooms still get theirs in the pauses.
++    const pauses = async () => { for (let i = 0; i < 4; i++) {
++      card.work()
++      await next()
++    } }
++    await Promise.all([queue.complete(), pauses()])
++    queue.add(late, () => 0)
++    assert.equal(queue.there(late), false)
++    await pauses()
++    assert.equal(queue.there(late), true)
++  }
++})
++
++test('what stands ahead or looks large from where the visit begins is needed first', () => {
++  const box = new T.BoxGeometry(2, 2, 2).toNonIndexed()
++  const at = (x, z, size = 1) => {
++    const it = new T.Mesh(box.clone())
++    it.position.set(x, 0, z)
++    it.scale.setScalar(size)
++    return it
++  }
++  // Looking north, along the negative z. A link to a place says no more than this.
++  const walk = { mode: 'walk', x: 100, z: 200, yaw: 0 }, soon = firstView([walk], 1.6), last = 1e6
++  assert.equal(soon(at(100, -900)), 0, 'far ahead')
++  assert.equal(soon(at(170, 150)), 0, 'at the edge of the view')
++  assert.equal(soon(at(100, 210)), 0, 'right behind')
++  assert.equal(soon(at(100, 500, 30)), 0, 'a tower behind')
++  const shed = soon(at(100, 300)), barn = soon(at(100, 300, 2)), stone = soon(at(100, 300, .1))
++  assert.ok(barn > 15 && barn < shed && shed < stone, [barn, shed, stone].join())
++  const room = new T.Group().add(at(0, 0))
++  room.position.set(100, 0, 190)
++  assert.equal(soon(room.children[0]), 0, 'it stands where its group stands')
++  room.visible = false
++  const inside = soon(room.children[0]), elsewhere = soon(Object.assign(at(100, 300), { visible: false }))
++  assert.ok(inside > 15 && inside < barn && elsewhere > shed && elsewhere < stone, [inside, elsewhere].join())
++  const anywhere = Object.assign(at(100, 300), { frustumCulled: false })
++  assert.equal(soon(anywhere), 0, 'nobody knows where it is')
++  anywhere.visible = false
++  assert.equal(soon(anywhere), last)
++  // Many copies stand somewhere else than their shape.
++  const trees = new T.InstancedMesh(box.clone(), undefined, 40)
++  for (let i = 0; i < 40; i++) trees.setMatrixAt(i, new T.Matrix4().makeTranslation(100 + i / 10, 0, 1500))
++  assert.ok(soon(trees) > 15)
++  for (let i = 0; i < 40; i++) trees.setMatrixAt(i, new T.Matrix4().makeTranslation(100 + 100 * (i % 2), 0, 1500 - 40 * i))
++  assert.equal(soon(trees), 0)
++  trees.count = 0
++  assert.equal(soon(trees), last)
++  assert.equal(soon(new T.Mesh()), 0, 'an empty shape may turn out to be anywhere')
++  assert.equal(trees.boundingSphere, null, 'three.js still has to measure them when they are complete')
++  const hill = at(100, 300)
++  soon(hill)
++  assert.equal(hill.geometry.boundingSphere, null)
++  // From above the eye is behind the place that it looks at, and high up.
++  const eye = { mode: 'aerial', x: 100, z: 200, yaw: 0, pitch: .5, r: 700 }, above = firstView([eye], 1.6)
++  assert.equal(above(at(100, 210)), 0)
++  assert.equal(above(at(100, 700)), 0)
++  assert.ok(above(at(100, 900)) > 100)
++  // From there somebody may go on to a walk at another place.
++  const next = { mode: 'walk', x: 100, z: 2000, yaw: 0 }, both = firstView([eye, next], 1.6)
++  assert.deepEqual([both(at(100, 210)), both(at(100, 1900)), both(at(100, 2010))], [0, 1, 1])
++  assert.equal(both(at(100, 2300)), 1 + firstView([next], 1.6)(at(100, 2300)))
++  // Without a place anything may be in the picture.
++  assert.equal(firstView([], 1.6)(Object.assign(at(0, 0), { visible: false })), 0)
++})

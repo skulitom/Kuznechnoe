@@ -1,0 +1,636 @@
+Based on 1a8402813f660bb1498558d0865bc6a19986dc2a of main.
+
+
+diff --git a/src/cellMeshes.js b/src/cellMeshes.js
+index 2833cc6..0f6abff 100644
+--- a/src/cellMeshes.js
++++ b/src/cellMeshes.js
+@@ -1,6 +1,6 @@
+ import * as T from 'three'
+ import { cullByBox } from './spatialBatches.js'
+-import { measure } from './stretches.js'
++import { measure, roomsAlong } from './stretches.js'
+ 
+ const plain = T.Object3D.prototype
+ 
+@@ -56,7 +56,7 @@ export function faceCells(position, index, stride = 3, limit = 24000, span = 220
+   return cells
+ }
+ 
+-// The same as computeBoundingSphere, straight from the numbers.
++// The same as computeBoundingSphere, straight from the numbers: the middle and the radius.
+ function sphereAround(position) {
+   const { array, itemSize, count } = position
+   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity
+@@ -75,7 +75,16 @@ function sphereAround(position) {
+     const a = x - array[k], b = y - array[k + 1], c = z - array[k + 2], d = a * a + b * b + c * c
+     if (d > most) most = d
+   }
+-  return new T.Sphere(new T.Vector3(x, y, z), Math.sqrt(most))
++  return [x, y, z, Math.sqrt(most)]
++}
++
++// All that is arithmetic about dividing a wide shape. The worker that cuts the streets to the
++// ground does this for them as well, and `cullCells` finds it in the shape's `userData.cells`.
++export function cellsOf(position, index, least = 18000, reach = 110) {
++  if (index.length / 3 < least) return null
++  const sphere = sphereAround(position), parts = sphere[3] > reach ? faceCells(position, index) : []
++  const faces = parts.map(part => position.count > 65535 ? part : Uint16Array.from(part))
++  return { sphere, faces, rooms: faces.map(part => roomsAlong(part, position)) }
+ }
+ 
+ function eligible(mesh) {
+@@ -114,7 +123,9 @@ export function cullCells(scene, least = 18000, reach = 110) {
+   })
+   let split = 0
+   for (const [geometry, meshes] of owners) {
+-    const mesh = meshes[0], { position } = geometry.attributes
++    const mesh = meshes[0], { position } = geometry.attributes, { cells: done } = geometry.userData
++    // A phone lets go of the faces as soon as the graphics card has them, so do not keep them here.
++    delete geometry.userData.cells
+     if (!position) continue
+     const stride = mesh.isLineSegments ? 2 : 3
+     const count = (geometry.index ?? position).count
+@@ -122,19 +133,21 @@ export function cullCells(scene, least = 18000, reach = 110) {
+     if (count / stride < least || !meshes.every(eligible)) continue
+     if (!geometry.boundingSphere) {
+       if (position.isInterleavedBufferAttribute || geometry.morphAttributes.position) geometry.computeBoundingSphere()
+-      else geometry.boundingSphere = sphereAround(position)
++      else {
++        const [x, y, z, radius] = done?.sphere ?? sphereAround(position)
++        geometry.boundingSphere = new T.Sphere(new T.Vector3(x, y, z), radius)
++      }
+     }
+     const span = geometry.userData.cellSpan
+     if (!span && !(geometry.boundingSphere.radius > reach)) continue
+-    const index = geometry.index?.array ?? sequence(count)
+-    const cells = faceCells(position, index, stride, undefined, span)
++    const cells = done?.faces ?? faceCells(position, geometry.index?.array ?? sequence(count), stride, undefined, span)
+     if (cells.length < 2) continue
+     const pack = position.count > 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute
+     cells.forEach((part, i) => {
+       const piece = i ? new T.BufferGeometry() : geometry
+       if (i) for (const [name, value] of Object.entries(geometry.attributes)) piece.setAttribute(name, value)
+-      piece.setIndex(new pack(part, 1))
+-      piece.boundingBox = measure(piece)
++      piece.setIndex(done ? new T.BufferAttribute(part, 1) : new pack(part, 1))
++      piece.boundingBox = measure(piece, done?.rooms[i])
+       piece.boundingSphere = piece.boundingBox.getBoundingSphere(new T.Sphere())
+       // Leave room for raised winter surfaces and decals.
+       const box = piece.boundingBox.clone().expandByScalar(0.5)
+diff --git a/src/forecourt.js b/src/forecourt.js
+index 79682af..8ee850f 100644
+--- a/src/forecourt.js
++++ b/src/forecourt.js
+@@ -412,10 +412,10 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
+   // road. Opposite, the hedge opens around a gravel parking bay.
+   // On this apron UVs hold the station coordinates. Pass their scale
+   // to the gravel shader so the tyre tracks line up with the gate.
+-  const start = gravel.vertices.length / 3
++  const start = gravel.count
+   pave([[-60.2, -60.22], [-57.6, -46.7], [-54.38, -39.75], [-42, -39.75],
+     [-36.24, -46], [-36.24, -60.22]], gravel, 0xa2988c, 0.105)
+-  gravelProfile.record(start, gravel.vertices.length / 3, 0, repeat)
++  gravelProfile.record(start, gravel.count, 0, repeat)
+   for (const [u, w, v, z, tint, gate] of yardPanels) {
+     const length = Math.hypot(v - u, z - w)
+     const fence = site(u, w, ground((u + v) / 2, (w + z) / 2), Math.atan2(z - w, v - u))
+diff --git a/src/groundCrew.js b/src/groundCrew.js
+index e7c7b9d..265b859 100644
+--- a/src/groundCrew.js
++++ b/src/groundCrew.js
+@@ -19,7 +19,7 @@ export function groundWorker(hire = newWorker) {
+ // the streams, which the page may still be working out.
+ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops, doorways, roads: streets }, roads, heights, plan, hire = newWorker) {
+   const arrived = {}, parts = {}
+-  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'crowded', 'grass', 'groves']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
++  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'ordered', 'crowded', 'grass', 'groves']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
+   let worker
+   // What has not come by then never will, so let nobody wait for it.
+   const stop = () => {
+@@ -56,6 +56,9 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops,
+     late: (here, limit) => get('late', here, limit),
+     // After ten seconds without the ground, do the rest without the worker too.
+     now: (limit = 10000) => get('tiles', () => (stop(), groundTiles(heights, plan(), infill)), limit),
++    // What the town leaves for the worker to shape, see pavers.js.
++    order: orders => worker?.postMessage({ orders }),
++    ordered: (here, limit) => get('ordered', here, limit),
+     // The trees of the survey have a file of their own. The worker looks for their places once it is here.
+     survey: trees => worker?.postMessage(trees),
+     crowded: limit => get('crowded', () => null, limit),
+diff --git a/src/groundWorker.js b/src/groundWorker.js
+index 9b9c596..9f2a38c 100644
+--- a/src/groundWorker.js
++++ b/src/groundWorker.js
+@@ -10,6 +10,7 @@ import { woodlandRoad } from './eastRidge.js'
+ import { bankShapes, cliffTop, cragFaces, highShapes, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
+ import { outcropStones } from './outcropStones.js'
+ import { lateShapes } from './lateShapes.js'
++import { buffersOfStreets, pave } from './pavers.js'
+ import { oldGroves } from './oldTrees.js'
+ import { roadsideGrass } from './roadsideGrass.js'
+ import { shoreClearing, shoreRock } from './shoreRockPlan.js'
+@@ -43,7 +44,7 @@ onmessage = ({ data: [data, heights] }) => {
+   const beside = tiles.map(({ position }, tile) => besideGrid(position, tile, dim))
+   postMessage(['tiles', tiles], buffersOf(tiles))
+   // The trees of the survey come in a message of their own, and the page wants to plant them next.
+-  onmessage = ({ data: trees }) => {
++  expect(H, trees => {
+     const rock = shoreRock(data.lakes), tracks = roadIndex(data.streets.filter(([line]) => woodlandRoad(line)))
+     const open = openGround(data, tracks, cliffs, (x, z, margin) => shoreClearing(rock, x, z, margin), streams)
+     const crowded = crowdedTrees(new Uint16Array(trees), noRoom(roadIndex([...data.roads, ...data.doorways]), streams.shoreHeight, open))
+@@ -51,13 +52,22 @@ onmessage = ({ data: [data, heights] }) => {
+     // Grass grows along the town's own streets only, not along the paths that were added to them.
+     const grass = roadsideGrass(data.streets, streams.pondGround, roads)
+     postMessage(['grass', grass], buffersIn(grass))
+-    onmessage = spread(beside, dim)
++    expect(H, spread(beside, dim))
++  })
++}
++
++// The orders of the town may come before the trees or after them, as soon as the page has built the houses.
++function expect(H, next) {
++  onmessage = ({ data }) => {
++    if (!data.orders) return next(data)
++    const streets = pave(data.orders, H)
++    postMessage(['ordered', streets], buffersOfStreets(streets))
+   }
+ }
+ 
+ // By now the page plants the trees. It tells where they stand, and the woods spread over the ground. This does
+ // not hold on to the plans above, so while the worker waits for the trees it takes up less memory.
+-const spread = (beside, dim) => ({ data: [rows, count, share, species, total, cover, greens] }) => {
++const spread = (beside, dim) => ([rows, count, share, species, total, cover, greens]) => {
+   const near = groves(rows, count, share, species, total, cover, beside, dim, greens)
+   postMessage(['groves', near], near.flatMap(buffersIn))
+ }
+diff --git a/src/model.js b/src/model.js
+index dd770ed..275ee83 100644
+--- a/src/model.js
++++ b/src/model.js
+@@ -104,6 +104,7 @@ import { woodland } from './patches.js'
+ import { pathNetwork, junctionSurface, trimJunctions } from './pathJunctions.js'
+ import { roadCorners, cornerSurface, trimCorners } from './roadCorners.js'
+ import { wornEdges } from './wornEdges.js'
++import { onSlabs } from './pavers.js'
+ import { drape, roadSections, crossSection, pavementLevels } from './paving.js'
+ import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
+ import { gagarinaRoad, gagarinaStreet, turnLawn } from './gagarinaStreet.js'
+@@ -191,7 +192,7 @@ function tone(colour) {
+ }
+ const square = [0, 1, 2, 0, 2, 3]
+ 
+-class Batch {
++export class Batch {
+   constructor(Kind) {
+     this.Kind = Kind
+     this.clear()
+@@ -231,7 +232,10 @@ class Batch {
+     const { array } = index
+     for (let i = 0; i < indices.length; i++) array[k++] = start + indices[i]
+   }
+-  finish(scene, map = null, options = {}, cast = false, sharedMaterial = null) {
++  get count() {
++    return this.vertices.length / 3
++  }
++  shape() {
+     const geo = new T.BufferGeometry()
+     for (const [k, v, s] of [
+       ['position', this.vertices, 3],
+@@ -244,6 +248,10 @@ class Batch {
+     geo.setIndex(new Index(this.index.used, 1))
+     indexedNormals(geo)
+     this.clear()
++    return geo
++  }
++  finish(scene, map = null, options = {}, cast = false, sharedMaterial = null) {
++    const geo = this.shape()
+     const material = sharedMaterial ?? new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, ...options })
+     const mesh = new T.Mesh(geo, material)
+     mesh.castShadow = cast
+@@ -254,7 +262,7 @@ class Batch {
+ }
+ 
+ // `breathe` gives the page a turn between two parts of the town.
+-export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}, groves = () => oldGroves(H)) {
++export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}, groves = () => oldGroves(H), orders = null) {
+   const boxes = [],
+     lamps = [],
+     rods = [],
+@@ -491,7 +499,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
+   function strip(batch, points, width, dy, color, repeat = 8, offset = 0) {
+     const laid = width >= 1 && dy >= 0.034 && dy <= 0.09 && offset === 0
+     const profile = laid && profiles.get(batch)
+-    const first = batch.vertices.length / 3
++    const first = batch.count
+     const nominal = width
+     if (laid && batch === gravel) width = gravelWidth(width)
+     const sections = roadSections(points, Math.abs(offset) + width / 2)
+@@ -557,23 +565,25 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
+       }
+       s += len
+     }
+-    if (profile) profile.record(first, batch.vertices.length / 3, width, s / repeat * (flareEnd(points) ? -1 : 1))
++    if (profile) profile.record(first, batch.count, width, s / repeat * (flareEnd(points) ? -1 : 1))
+   }
+-  const roseRoad = new Batch(),
+-    forestLane = new Batch(),
+-    downhill = new Batch(),
+-    turnoff = new Batch(),
+-    footway = new Batch(),
+-    sandyPath = new Batch(),
+-    stationRoad = new Batch(),
+-    gardenLane = new Batch(),
+-    northRoad = new Batch(),
+-    asphalt = new Batch(),
+-    gravel = new Batch(),
+-    roads = new Batch(),
++  // A worker cuts them to the ground if there is one. It finds the slabs in `orders`.
++  const Street = orders ? onSlabs(Batch, H, orders) : Batch
++  const roseRoad = new Street(),
++    forestLane = new Street(),
++    downhill = new Street(),
++    turnoff = new Street(),
++    footway = new Street(),
++    sandyPath = new Street(),
++    stationRoad = new Street(),
++    gardenLane = new Street(),
++    northRoad = new Street(),
++    asphalt = new Street(),
++    gravel = new Street(),
++    roads = new Street(),
+     paint = new Batch()
+   const apron = new Batch(Float64Array)
+-  const profiles = new Map([asphalt, gravel, roads].map(batch => [batch, roadProfiles()]))
++  const profiles = new Map([asphalt, gravel, roads].map(batch => [batch, batch.profile?.() ?? roadProfiles()]))
+   edges.collect(asphalt, H, 'asphalt')
+   edges.collect(gravel, H, 'gravel')
+   edges.collect(apron, H, 'slab')
+@@ -1295,6 +1305,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
+     scene,
+     assets,
+     data,
++    contact: new Street(),
+     Batch,
+   })
+   await breathe()
+@@ -1461,8 +1472,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
+   trimCorners(corners, plants)
+   edges.ends(paths.nodes.values())
+   edges.draw({ scene, H, Batch, assets, season, plants })
+-  cornerSurface(corners, { scene, H, Batch, assets, season })
+-  junctionSurface(joins, { scene, H, Batch, assets, season })
++  cornerSurface(corners, { scene, H, Batch: Street, assets, season })
++  junctionSurface(joins, { scene, H, Batch: Street, assets, season })
+   await breathe()
+   // Paving already follows the terrain with a physical height offset.
+   // A slope bias drags it in front of contact shadows at grazing angles.
+diff --git a/src/numbers.js b/src/numbers.js
+index 1ab7663..28b2f05 100644
+--- a/src/numbers.js
++++ b/src/numbers.js
+@@ -20,9 +20,14 @@ export class Numbers {
+     this.at = count
+     return 0
+   }
+-  push(...numbers) {
+-    const from = this.room(numbers.length), { array } = this
+-    for (let i = 0; i < numbers.length; i++) array[from + i] = numbers[i]
++  // The streets alone add five million times two or three numbers. A list of what is given would
++  // be made anew for each of them.
++  push(a, b, c) {
++    const count = arguments.length, from = this.room(count), { array } = this
++    if (count > 0) array[from] = a
++    if (count > 1) array[from + 1] = b
++    if (count > 2) array[from + 2] = c
++    for (let i = 3; i < count; i++) array[from + i] = arguments[i]
+   }
+   // The numbers so far in one piece, which may be changed there.
+   get used() {
+diff --git a/src/pavers.js b/src/pavers.js
+new file mode 100644
+index 0000000..809c57d
+--- /dev/null
++++ b/src/pavers.js
+@@ -0,0 +1,85 @@
++import { cellsOf } from './cellMeshes.js'
++import { addNormals, normalize } from './meshNormals.js'
++import { Numbers } from './numbers.js'
++import { drape } from './paving.js'
++import { unfilled } from './unshaped.js'
++import { buffersIn } from './waterside.js'
++
++// The streets, the paths and the shadows on them lie on the triangles of the ground, which cut them
++// into a million and a half corners. The page only notes down the slabs before they are cut. The
++// worker for the ground cuts them while the page plants the woods, and `settle` hands the result to
++// the meshes. `orders` gets one entry for each of them.
++export const onSlabs = (Batch, H, orders) => class extends Batch {
++  clear() {
++    super.clear()
++    this.slabs = new Numbers(Float64Array)
++    this.noted = 0
++    this.widths = null
++  }
++  // What has steps of its own is cut at once, and so lies between the slabs.
++  note(quad, dy, { r, g, b }, height) {
++    if (height !== H) return false
++    this.slabs.push(this.vertices.length / 3, this.index.length, quad.length, dy, r, g, b)
++    for (const [x, z, u, v] of quad) this.slabs.push(x, z, u, v)
++    this.noted++
++    return true
++  }
++  // Until it is cut, a slab counts as one corner.
++  get count() {
++    return super.count + this.noted
++  }
++  // In place of `roadProfiles`, as the corners get their widths when they are cut.
++  profile() {
++    const widths = this.widths = []
++    return { record: (first, end, width, repeats) => { if (end > first) widths.push(first, end, width, repeats) }, attach() {} }
++  }
++  shape() {
++    const { vertices, uv, colours, index, slabs, widths } = this, name = 'paving ' + Object.keys(orders).length
++    orders[name] = { vertices: vertices.used, uv: uv.used, colours: colours.used, index: index.used, slabs: slabs.used, widths }
++    this.clear()
++    return unfilled(name, ['position', 'color', 'uv', 'normal', ...widths ? ['roadSize'] : []])
++  }
++}
++
++export const pave = (orders, H) => Object.fromEntries(Object.entries(orders).map(([name, slabs]) => [name, cut(slabs, H)]))
++// The memory behind all of it, which leaves the worker without a copy.
++export const buffersOfStreets = streets => Object.values(streets).flatMap(({ cells, ...lists }) => [lists, ...cells?.faces ?? []].flatMap(buffersIn))
++
++// Cuts the slabs of one surface along the ground, in the order in which they and the other faces were laid.
++function cut({ vertices, uv, colours, index, slabs, widths }, H) {
++  const all = { vertices: new Numbers(), uv: new Numbers(), colours: new Numbers(), index: new Numbers(Uint32Array) }, sizes = widths && new Numbers()
++  let corner = 0, face = 0, item = 0, strip = 0
++  // The next thing on the page's list has come out as so many corners. Give them the width of their road.
++  function measured(corners) {
++    while (widths[strip + 1] <= item) strip += 4
++    const [width, repeats] = item >= widths[strip] ? [widths[strip + 2], widths[strip + 3]] : [0, 0]
++    for (let i = 0; i < corners; i++) sizes.push(width, repeats)
++    item++
++  }
++  function upTo(corners, faces) {
++    const shift = all.vertices.length / 3 - corner
++    for (; face < faces; face++) all.index.push(index[face] + shift)
++    for (; corner < corners; corner++) {
++      all.vertices.push(vertices[3 * corner], vertices[3 * corner + 1], vertices[3 * corner + 2])
++      all.uv.push(uv[2 * corner], uv[2 * corner + 1])
++      all.colours.push(colours[3 * corner], colours[3 * corner + 1], colours[3 * corner + 2])
++      if (sizes) measured(1)
++    }
++  }
++  for (let i = 0; i < slabs.length;) {
++    const [corners, faces, sides, dy, r, g, b] = slabs.subarray(i, i += 7), quad = []
++    for (; quad.length < sides; i += 4) quad.push([slabs[i], slabs[i + 1], slabs[i + 2], slabs[i + 3]])
++    upTo(corners, faces)
++    const first = all.vertices.length / 3
++    drape(all, quad, dy, { r, g, b }, H)
++    if (sizes) measured(all.vertices.length / 3 - first)
++  }
++  upTo(vertices.length / 3, index.length)
++  const position = all.vertices.used, faces = all.index.used, normal = new Float32Array(position.length)
++  addNormals(position, faces, normal)
++  normalize(normal)
++  return {
++    position, color: all.colours.used, uv: all.uv.used, normal, ...sizes && { roadSize: sizes.used },
++    index: position.length > 3 * 65535 ? faces : Uint16Array.from(faces), cells: cellsOf({ array: position, itemSize: 3, count: position.length / 3 }, faces),
++  }
++}
+diff --git a/src/paving.js b/src/paving.js
+index 5e9fca4..5e0aeea 100644
+--- a/src/paving.js
++++ b/src/paving.js
+@@ -71,6 +71,8 @@ export function crossSection(join, k, part = 0) {
+ // The pieces of each cut stay in buffers that are used again, since a town has a million of them.
+ const pieces = Array.from({ length: 4 }, () => [new Float64Array(256), new Float64Array(256), new Float64Array(256)])
+ export function drape(batch, quad, dy, colour, height) {
++  // The slabs of the streets are cut later on, see pavers.js.
++  if (batch.note?.(quad, dy, colour, height)) return
+   const { vertices, uv, colours, index } = batch, { r, g, b: blue } = colour
+   function split(poly, count, axis) {
+     if (axis === 3) {
+diff --git a/src/stretches.js b/src/stretches.js
+index 5c6ece5..d673172 100644
+--- a/src/stretches.js
++++ b/src/stretches.js
+@@ -46,8 +46,8 @@ export function remember(geometry, boxes) {
+   if (!rooms.has(geometry)) rooms.set(geometry, new Map())
+   rooms.get(geometry).set(index, { boxes, behind: new Int32Array(boxes.length / 6 - 1) })
+ }
+-export function measure(geometry) {
+-  const boxes = roomsAlong(geometry.index.array, geometry.attributes.position), whole = boxes.length - 6
++export function measure(geometry, boxes = roomsAlong(geometry.index.array, geometry.attributes.position)) {
++  const whole = boxes.length - 6
+   remember(geometry, boxes)
+   return new T.Box3(new T.Vector3().fromArray(boxes, whole), new T.Vector3().fromArray(boxes, whole + 3))
+ }
+diff --git a/src/unshaped.js b/src/unshaped.js
+index 628fbdf..12709c2 100644
+--- a/src/unshaped.js
++++ b/src/unshaped.js
+@@ -3,26 +3,29 @@ import * as T from 'three'
+ // Some shapes take long to work out, are nothing but numbers, and are not looked at before the walk
+ // begins. Their meshes join the scene without them. The worker for the ground makes the numbers
+ // while the page builds the houses, see lateShapes.js, and `settle` hands them to the meshes.
+-const sizes = { position: 3, normal: 3, uv: 2, color: 3, relief: 1, rock: 4, rockSide: 3, tone: 4 }
++const sizes = { position: 3, normal: 3, uv: 2, color: 3, roadSize: 2, relief: 1, rock: 4, rockSide: 3, tone: 4 }
+ const waiting = new Map()
+ 
+ // The program of a mesh depends on the names of its lists, so those are there from the start.
+ // `ready` is called with the shorter list of faces for a view from afar, if there is one.
+-export function unshaped(name, lists, material, ready) {
+-  const mesh = new T.Mesh(new T.BufferGeometry(), material)
+-  for (const list of lists) mesh.geometry.setAttribute(list, new T.Float32BufferAttribute([], sizes[list]))
+-  waiting.set(name, { mesh, ready })
+-  return mesh
++export const unshaped = (name, lists, material, ready) => new T.Mesh(unfilled(name, lists, ready), material)
++export function unfilled(name, lists, ready) {
++  const geometry = new T.BufferGeometry()
++  for (const list of lists) geometry.setAttribute(list, new T.Float32BufferAttribute([], sizes[list]))
++  waiting.set(name, { geometry, ready })
++  return geometry
+ }
+ 
+ export function settle(shapes) {
+-  for (const [name, { mesh: { geometry }, ready }] of waiting) {
+-    const { index, sparse, ...lists } = shapes[name]
++  for (const [name, { geometry, ready }] of waiting) {
++    if (!shapes[name]) continue
++    const { index, sparse, cells, ...lists } = shapes[name]
++    waiting.delete(name)
+     for (const list in lists) geometry.setAttribute(list, new T.BufferAttribute(lists[list], sizes[list]))
+     if (index) geometry.setIndex(new T.BufferAttribute(index, 1))
++    if (cells) geometry.userData.cells = cells
+     ready?.(sparse && new T.BufferAttribute(sparse, 1))
+   }
+-  waiting.clear()
+ }
+ 
+ // Only the numbers of a shape, which can leave a worker without a copy.
+diff --git a/src/westRoad.js b/src/westRoad.js
+index c518b31..08bb447 100644
+--- a/src/westRoad.js
++++ b/src/westRoad.js
+@@ -133,11 +133,11 @@ export function westRoad({
+   scene,
+   assets,
+   data,
++  contact,
+   Batch,
+ }) {
+   // Ground contact in diffuse light. Keep these patches on the same
+   // triangles as the road surface, including on the steeper verges.
+-  const contact = new Batch()
+   function shade(x, z, r, amount, depth = r, angle = 0) {
+     const { local } = frame(x, 0, z, angle)
+     const quad = [
+diff --git a/src/world.js b/src/world.js
+index cc83414..95a93dc 100644
+--- a/src/world.js
++++ b/src/world.js
+@@ -147,6 +147,7 @@ import { crossingFloor } from './levelCrossing.js'
+ import { hillPaths, hillRock } from './lookout.js'
+ import { ridgeDetails } from './ridges.js'
+ import { lateShapes } from './lateShapes.js'
++import { pave } from './pavers.js'
+ import { settle } from './unshaped.js'
+ import { cragPlan } from './cragPlan.js'
+ import { cragMeshes, cragShapes } from './crags.js'
+@@ -438,6 +439,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+   await rest()
+   const banked = await ground.banks()
++  // The ground worker cuts the streets to the ground while the woods are planted.
++  const orders = digger && {}
+   const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
+   const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
+     scene,
+@@ -452,7 +455,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+     streams.shoreHeight,
+     rest,
+     () => ground.trees(() => oldGroves(H)),
++    orders,
+   )
++  if (orders) ground.order(orders)
+   await rest()
+   if (!small) prepareFacades(renderer, scene)
+   await rest()
+@@ -917,6 +922,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   const showLightning = lightningView(scene, climate.lightning)
+   gather(others)
+   await rest()
++  if (orders) settle(await ground.ordered(() => pave(orders, H)))
++  // The town still knows these lists. A phone would keep their numbers in memory for the whole visit.
++  for (const name in orders) delete orders[name]
+   cullCells(scene)
+   const limitHaze = hazeCells(scene)
+   const shopLamps = roomLamps(climate.flashlight)
+diff --git a/tools/test_background.mjs b/tools/test_background.mjs
+index 891b047..78384ea 100644
+--- a/tools/test_background.mjs
++++ b/tools/test_background.mjs
+@@ -20,10 +20,13 @@ import { heath } from '../src/heath.js'
+ import { loversSites } from '../src/loversRockPlan.js'
+ import { shoreClearing, shoreRock, shoreSites } from '../src/shoreRockPlan.js'
+ import * as T from 'three'
+-import { distantDetail } from '../src/cellMeshes.js'
++import { cullCells, distantDetail } from '../src/cellMeshes.js'
++import { Batch } from '../src/model.js'
++import { buffersOfStreets, onSlabs, pave } from '../src/pavers.js'
+ import { keepOnCard } from '../src/onCard.js'
+ import { buffersOf, groundTiles } from '../src/groundTiles.js'
+-import { sampler } from '../src/paving.js'
++import { paving, sampler } from '../src/paving.js'
++import { roadProfiles } from '../src/roadSurface.js'
+ import { roadIndex } from '../src/roads.js'
+ import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
+ import { gridFaces, roomsAlong } from '../src/stretches.js'
+@@ -472,7 +475,17 @@ test('the worker finds the same trees without room as the page, and the same gro
+   await import('../src/groundWorker.js')
+   const desk = { postMessage: message => globalThis.onmessage({ data: structuredClone(message) }), terminate() {} }
+   const crew = groundCrew({ ...town, doorways }, paved, heights, () => plan, () => desk)
++  // The orders come whenever the page has built the town, here before the trees and once more after them.
++  const orders = {}, street = new (onSlabs(Batch, H, orders))()
++  layStreets(street, H)
++  street.finish(new T.Scene())
++  crew.order(orders)
++  const streets = pave(orders, H)
++  assert.deepEqual(parts.ordered, streets)
++  parts.ordered = null
+   crew.survey(survey.buffer)
++  crew.order(orders)
++  assert.deepEqual(parts.ordered, streets)
+   for (const [name, part] of Object.entries(parts)) desk.onmessage({ data: [name, part] })
+   const crowded = await crew.crowded()
+   // The page looks at its own cliffs, streams and roads.
+@@ -511,7 +524,7 @@ test('the worker finds the same trees without room as the page, and the same gro
+   const beside = parts.tiles.map(({ position }, tile) => besideGrid(position, tile, 1401))
+   assert.deepEqual(near, groves(...stand, cover, beside, 1401, greens))
+   assert.ok(near.length === 196 && groves(...stand, cover, beside, 1401).some(four => !four), 'nothing at all for a bare tile')
+-  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
++  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'ordered', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
+   assert.deepEqual(parts.grass, roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)))
+   assert.deepEqual(parts.cliffs, cragShapes(crags))
+   const nobody = groundCrew(town, paved, heights, () => plan, null)
+@@ -580,6 +593,59 @@ test('some meshes stand in the scene from the start and take their shapes from t
+   assert.ok(blocks.length > 300 && thrown > 2 * blocks.length)
+ })
+ 
++// Rows of road with a ramp of its own height and a kerb of plain faces in between, wide enough to be drawn in cells.
++function layStreets(batch, H, profile) {
++  const tint = new T.Color(0x8d8b88), ramp = (x, z) => H(x, z) + .3
++  const slab = (x, z, height = H) => paving(batch, [[x, z, 0, 0], [x, z + 6.5, 1, 0], [x + 23, z + 6.5, 1, 2.9], [x + 25, z, 0, 3.1]], .07, tint, height)
++  for (let row = 0; row < 60; row++) {
++    const z = 13 * row - 700, first = batch.count
++    for (let x = 100; x < 900; x += 24) slab(x, z)
++    if (row % 3) profile?.record(first, batch.count, 3 + row / 8, row % 2 ? 9 : -9)
++    if (row % 4 === 1) slab(100, z + 6.5, ramp)
++    if (row % 5 === 2) batch.face([[100, 1, z], [100, 1, z + 1], [101, 2, z + 1], [101, 2, z]], 0x554433, [0, 0, 1, 0, 1, 1, 0, 1])
++  }
++  // This one is cut to three corners, and nothing follows it.
++  paving(batch, [[0, 0, 0, 0], [0, 9, 0, 1], [9, 9, 1, 1]], .05, tint, H)
++}
++
++test('the streets are the same cut to the ground by the worker and by the page', async () => {
++  const H = sampler(heights), orders = {}, Street = onSlabs(Batch, H, orders), at = new T.Scene(), later = new T.Scene()
++  const roads = new Batch(), profile = roadProfiles()
++  layStreets(roads, H, profile)
++  profile.attach(roads.finish(at))
++  layStreets(roads, H)
++  roads.finish(at)
++  const noted = new Street(), widths = noted.profile()
++  layStreets(noted, H, widths)
++  widths.attach(noted.finish(later))
++  layStreets(noted, H)
++  noted.finish(later)
++  // The programs are chosen by the names and widths of the lists, before there is anything in them.
++  const lists = ({ geometry: { attributes } }) => Object.keys(attributes).map(name => name + attributes[name].itemSize).join()
++  assert.deepEqual(later.children.map(lists), at.children.map(lists))
++  assert.ok(later.children.every(({ geometry }) => !geometry.attributes.position.count))
++  const cutUp = pave(structuredClone(orders), H), buffers = buffersOfStreets(cutUp), moved = structuredClone(cutUp, { transfer: buffers })
++  assert.equal(new Set(buffers).size, buffers.length)
++  assert.ok(buffers.every(buffer => !buffer.byteLength), 'nothing is copied')
++  settle(moved)
++  for (const scene of [at, later]) assert.ok(cullCells(scene) > 4)
++  const all = scene => {
++    const found = []
++    scene.traverse(({ isMesh, geometry: g }) => isMesh && found.push([Object.entries(g.attributes).map(([name, { array }]) => [name, array]), g.index.array, g.boundingBox, g.boundingSphere]))
++    return found
++  }
++  assert.deepEqual(all(later), all(at))
++  const { roadSize } = later.children[0].geometry.attributes
++  assert.ok(roadSize.array.includes(3 + 7 / 8) && roadSize.array.includes(-9) && roadSize.array.includes(0))
++  globalThis.Worker ??= class {}
++  let worker
++  const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage(message) { this.sent = message }, terminate() {} })
++  crew.order(orders)
++  assert.deepEqual(worker.sent, { orders })
++  worker.onmessage({ data: ['ordered', moved] })
++  assert.equal(await crew.ordered(() => 'own'), moved)
++})
++
+ test('every outcrop deals its own stones, so that the worker can set them out without the page', async () => {
+   const H = sampler(heights), roads = roadIndex(town.roads), water = waterline(town.lakes, plan)
+   const stones = outcrops => outcropStones(outcrops, H, roads, water)

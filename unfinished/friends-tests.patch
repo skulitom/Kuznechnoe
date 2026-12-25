@@ -1,0 +1,46 @@
+Based on 0c5f9815cabce7fd0a09efc7f95e7fd001d88714 of main.
+
+    5946b34 Check that friends with a slow page walk on evenly in Safari too
+    
+    A slow page says each step once and does not repeat it before its next picture.
+    In Chrome and Firefox the timeline of a page stands still between two pictures,
+    but in Safari it runs on, so the page keeps the time at which it began the last
+    one. Only the part that all browsers share had a test. This one gives the page a
+    timeline that runs on. Without the time of the picture such a page says every step
+    twice, and friends see its walker stop each time.
+    
+    
+
+diff --git a/tools/test_friends_page.mjs b/tools/test_friends_page.mjs
+index eb4568a..580c481 100644
+--- a/tools/test_friends_page.mjs
++++ b/tools/test_friends_page.mjs
+@@ -137,6 +137,28 @@ test('a friend who stops is drawn where they stopped, on the map and in the wate
+   assert.equal(page.friends.stirring, 0)
+ })
+ 
++test('a page that draws seldom says every step once, though the timeline of Safari runs on between two pictures', async t => {
++  const page = open(), one = await friend('one', { x: 6, z: -4 }), places = []
++  let picture
++  document.timeline = { get currentTime() { return picture ?? performance.now() } }
++  t.after(() => {
++    delete document.timeline
++    one.party.leave()
++    heard.pagehide()
++  })
++  await until(() => page.friends.others.length === 1)
++  one.seen = { set: (_, p) => places.push(p.x) }
++  for (let i = 0; i < 7; i++) {
++    picture = performance.now()
++    page.s.x++
++    page.friends.moved()
++    page.friends.update(.1)
++    picture = null
++    await wait(160)
++  }
++  assert.deepEqual(places.filter(Boolean), [1, 2, 3, 4, 5, 6, 7])
++})
++
+ test('whoever stands on my shoulders can rest there, and falls asleep on the ground when I walk off', async t => {
+   const page = open(), one = await friend('one', { x: 0, z: 0, onShoulders: true, jump: 1.5 })
+   t.after(() => {

@@ -1,0 +1,1826 @@
+Based on 0c5f9815cabce7fd0a09efc7f95e7fd001d88714 of main.
+
+    c5613d7 Leave out road signs and other scattered shapes that are out of view
+    
+    Shapes such as all the road signs, kerb stones or cracks in the asphalt are one small shape each, scattered over
+    the whole town. Three knows only one ball around each of them, so they were drawn in nearly every picture, though
+    mostly nothing of them was in view. Like the long roads they are now looked at in stretches, finer ones, and left
+    out if none of them can be seen. They are measured when they are first drawn, all small ones at once.
+    
+    Three also got the material ready for things of which nothing was to be drawn (45 times in the ten pictures). That
+    is now left out as well.
+    
+    At the ten viewpoints (summer, 1280x720): 2,768 draws instead of 2,806, 3,050 changes of the shape instead of 3,100,
+    803 changes of the program instead of 822, 22.7 instead of 23.0 million triangles. Of the 38 draws that went away and
+    the 407 that became shorter none had a visible point in what was left out.
+    
+    
+    9250007 WIP pieces in one call
+    
+    
+    cbb3638 WIP cells in one call
+    
+    
+    ad110dd WIP plants in one bed
+    
+    
+    bae1220 WIP round the walker
+    
+    
+    bb4bd88 WIP far ground in one shape
+    
+    
+
+diff --git a/src/cellMeshes.js b/src/cellMeshes.js
+index 2833cc6..abbc506 100644
+--- a/src/cellMeshes.js
++++ b/src/cellMeshes.js
+@@ -129,9 +129,10 @@ export function cullCells(scene, least = 18000, reach = 110) {
+     const index = geometry.index?.array ?? sequence(count)
+     const cells = faceCells(position, index, stride, undefined, span)
+     if (cells.length < 2) continue
+-    const pack = position.count > 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute
++    const pack = position.count > 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute, pieces = geometry.userData.pieces = []
+     cells.forEach((part, i) => {
+       const piece = i ? new T.BufferGeometry() : geometry
++      pieces.push(piece)
+       if (i) for (const [name, value] of Object.entries(geometry.attributes)) piece.setAttribute(name, value)
+       piece.setIndex(new pack(part, 1))
+       piece.boundingBox = measure(piece)
+diff --git a/src/fieldView.js b/src/fieldView.js
+index 45b34e2..cc875b0 100644
+--- a/src/fieldView.js
++++ b/src/fieldView.js
+@@ -1,4 +1,5 @@
+ import * as T from 'three'
++import { bedGLSL, mixedBed } from './mixedBed.js'
+ import { breezeGLSL } from './treeDetail.js'
+ import { outsideView, viewSlope } from './spatialBatches.js'
+ import { blooming, flowers, plotGap, plotKey, plotOf, side, tuftsPerPlot, turnOf } from './fieldPlan.js'
+@@ -387,18 +388,18 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
+       ${breezeGLSL}
+       ${leftGLSL}
+       ${partGLSL}
+-      attribute vec4 root, paint;
+-      attribute vec3 hub;
+-      attribute float rank;
++      ${bedGLSL(3, 2)}
+       uniform vec3 season;
+       varying vec3 tint;
+       void main(){
+-        float range=distance(root.xyz,cameraPosition), up=grown(rank,range);
++        vec4 root=plantAt(0), first=cornerAt(0), next=cornerAt(1), paint=vec4(next.zw,cornerAt(2).xy);
++        vec3 at=first.xyz, hub=vec3(first.w,next.xy);
++        float rank=plantAt(1).x, range=distance(root.xyz,cameraPosition), up=grown(rank,range);
+         if(up<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+         float seed=fract(dot(root.xz,vec2(41.17,29.83))), rot=seed*6.283;
+         mat2 axis=mat2(cos(rot),-sin(rot),sin(rot),cos(rot));
+         // From afar the heads count more than their true size.
+-        vec3 q=hub+(position-hub)*(1.+.05*max(0.,range-6.));
++        vec3 q=hub+(at-hub)*(1.+.05*max(0.,range-6.));
+         vec3 way=parted(root.xz,root.w);
+         float t=clamp(hub.y,0.,1.);
+         vec3 p=root.xyz;
+@@ -515,45 +516,25 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
+     plot.time = time
+     return plot.open = open
+   }
+-  // One batch for each kind of flower and each distance, filled again after a few steps. A small device
+-  // has the plain form of some kinds even close by.
++  // Each kind of flower has a shape for close by and one for farther off. They are chosen anew after a few
++  // steps. A small device has the plain form of some kinds even close by.
+   const plain = small ? ['pink', 'scabious', 'goldclover', 'stjohnswort'] : []
+-  const beds = flowers.map(name => [true, false].map(close => {
+-    const mesh = new T.Mesh(flowerShape(name, close && !plain.includes(name)), bloom)
+-    mesh.name = name
+-    mesh.matrixAutoUpdate = mesh.frustumCulled = mesh.visible = false
+-    scene.add(mesh)
+-    return { mesh, rows: [] }
+-  }))
++  const bed = mixedBed(flowers.flatMap(name => [true, false].map(close => flowerShape(name, close && !plain.includes(name)))), ['position', 'hub', 'paint'], 5, bloom)
++  bed.mesh.name = 'field flowers'
++  scene.add(bed.mesh)
++  const picked = flowers.flatMap(() => [[], []])
+   function pack(x, z, time) {
+-    for (const pair of beds) for (const bed of pair) bed.rows.length = 0
++    for (const rows of picked) rows.length = 0
+     for (const plot of plots.values()) {
+       if (!plot.blooms.length || plotGap(plot.i, plot.j, x, z) > bloomReach + 3) continue
+       const rows = opened(plot, time)
+       for (let k = 0; k < rows.length; k += 6) {
+         const d = hypot(rows[k] - x, rows[k + 2] - z)
+         if (rows[k + 5] > left(max(0, d - 3) / bloomReach)) continue
+-        beds[rows[k + 4]][d < rich && !plain.includes(flowers[rows[k + 4]]) ? 0 : 1].rows.push(rows[k], rows[k + 1], rows[k + 2], rows[k + 3], rows[k + 5])
+-      }
+-    }
+-    for (const pair of beds) for (const { mesh, rows } of pair) {
+-      const { geometry } = mesh, count = rows.length / 5
+-      mesh.visible = count > 0
+-      if (!count) continue
+-      if (!geometry.attributes.root || geometry.attributes.root.count < count) {
+-        if (geometry.attributes.root) geometry.dispose()
+-        const room = max(64, floor(count * 1.6))
+-        geometry.setAttribute('root', new T.InstancedBufferAttribute(new Float32Array(4 * room), 4).setUsage(T.DynamicDrawUsage))
+-        geometry.setAttribute('rank', new T.InstancedBufferAttribute(new Float32Array(room), 1).setUsage(T.DynamicDrawUsage))
+-      }
+-      const { root, rank } = geometry.attributes
+-      for (let n = 0; n < count; n++) {
+-        for (let c = 0; c < 4; c++) root.array[4 * n + c] = rows[5 * n + c]
+-        rank.array[n] = rows[5 * n + 4]
++        picked[2 * rows[k + 4] + (d < rich && !plain.includes(flowers[rows[k + 4]]) ? 0 : 1)].push(rows[k], rows[k + 1], rows[k + 2], rows[k + 3], rows[k + 5])
+       }
+-      root.needsUpdate = rank.needsUpdate = true
+-      geometry.instanceCount = count
+     }
++    bed.fill(picked)
+   }
+ 
+   function draw(camera, people = []) {
+@@ -574,7 +555,10 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
+           if (array[m] < keep) a = m + 1
+           else b = m
+         }
+-        count = a
++        // The shader leaves out what is too far away. Rounded up, the number stays the same for some
++        // steps, and so long the plots can go out in one call (see inOneCall.js).
++        const part = winter ? 1 : 1 << max(0, 29 - Math.clz32(a))
++        count = min(plot.count, ceil(a / part) * part)
+       }
+       const close = range < reach * .3
+       if (count && close) plot.near ??= plant(plot, full)
+diff --git a/src/forageView.js b/src/forageView.js
+index dbf3bad..9305e67 100644
+--- a/src/forageView.js
++++ b/src/forageView.js
+@@ -2,6 +2,7 @@ import * as T from 'three'
+ import { berryGeometry, blueberryBush, burdockGeometry, burGeometry, burSize, clockSize, dandelionGeometry, lingonberryBush, looseMaterial, nettleClump, plantainRosette, plantMaterial, raspberryCanes, seedGeometry, silkMaterial, strawberryGeometry } from './forageModel.js'
+ import { maxSeeds } from './dandelion.js'
+ import { ripe } from './foragePlan.js'
++import { cullCopies } from './spatialBatches.js'
+ 
+ const { hypot } = Math
+ export const maxLoose = 72
+@@ -46,6 +47,7 @@ export function forageView(scene, camera, plants, ground, season, breeze, small,
+   for (const layer of layers) {
+     layer.trait = new T.InstancedBufferAttribute(new Float32Array(layer.mesh.instanceMatrix.count * 4), 4).setUsage(T.DynamicDrawUsage)
+     layer.mesh.geometry.setAttribute('trait', layer.trait)
++    cullCopies(layer.mesh, .3)
+   }
+   const burs = [false, true].map(dry => batch(burGeometry(dry), maxLoose, looseMaterial()))
+   const floating = batch(seedGeometry(13, .026), maxSeeds, silkMaterial())
+diff --git a/src/granite.js b/src/granite.js
+index 39524d2..a4da3f2 100644
+--- a/src/granite.js
++++ b/src/granite.js
+@@ -1,6 +1,6 @@
+ import * as T from 'three'
+ import { outcropStones, rubbleSize, stoneLook } from './outcropStones.js'
+-import { boundInstances } from './spatialBatches.js'
++import { boundInstances, choose } from './spatialBatches.js'
+ import { natural, quarried } from './cragField.js'
+ import { rockCrusts } from './knollGround.js'
+ 
+@@ -487,7 +487,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
+         left = Math.min(left, x); right = Math.max(right, x)
+         back = Math.min(back, z); front = Math.max(front, z)
+       }
+-      mesh.onBeforeRender = (renderer, _, camera) => {
++      choose(mesh, (renderer, _, camera) => {
+         const { x, z } = camera.position
+         const dx = Math.max(0, left - x, x - right), dz = Math.max(0, back - z, z - front)
+         const depth = Math.max(Math.hypot(dx, dz), center.distanceTo(camera.position) - radius) / camera.projectionMatrix.elements[5]
+@@ -500,7 +500,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
+           else high = middle
+         }
+         mesh.count = low
+-      }
++      })
+       mesh.onBeforeShadow = () => (mesh.count = total)
+     }
+     mesh.receiveShadow = true
+diff --git a/src/inOneCall.js b/src/inOneCall.js
+new file mode 100644
+index 0000000..c2ae9a4
+--- /dev/null
++++ b/src/inOneCall.js
+@@ -0,0 +1,325 @@
++import { BufferAttribute, InstancedBufferGeometry, Points, PointsMaterial, Sphere } from 'three'
++import { layoutOf } from './quietShapes.js'
++import { onlyChooses } from './spatialBatches.js'
++
++// The browser checks every call to the graphics card and passes it on to another process, and there it is
++// put into the words of the system. That takes longer than what the page does for it. So what follows each
++// other in the drawing order and shares its material and its corners goes out in one call.
++
++// The pieces of a large shape (see cellMeshes.js) differ only in their list of faces. Put these lists one
++// after the other in a single one. The whole has no copies: Three gets the graphics card ready for it and
++// draws nothing.
++export function joinPieces(scene) {
++  scene.traverse(({ geometry }) => {
++    const pieces = geometry?.userData.pieces
++    if (!pieces || geometry.part) return
++    const whole = new InstancedBufferGeometry(), faces = new geometry.index.array.constructor(pieces.reduce((sum, { index }) => sum + index.count, 0))
++    whole.instanceCount = 0
++    whole.attributes = geometry.attributes
++    whole.index = new BufferAttribute(faces, 1)
++    let first = 0
++    for (const piece of pieces) {
++      const { index } = piece
++      faces.set(index.array, first)
++      index.array = faces.subarray(first, first + index.count)
++      piece.part = { whole, first, own: index }
++      first += index.count
++    }
++  })
++}
++
++// From far away each tile of the ground is drawn with the same short list of faces, and with a tenth of its own
++// corners. Copy these corners of all tiles into one shape, then the far tiles go out together as its pieces.
++// What it returns belongs into the scene. It shows nothing, but Three sends the numbers of what is in there.
++export function* joinFar(tiles, far) {
++  const corners = [...new Set(far.array)], places = new Map(corners.map((corner, i) => [corner, i])), order = far.array.map(corner => places.get(corner))
++  const whole = new InstancedBufferGeometry(), faces = new Uint32Array(tiles.length * far.count)
++  whole.instanceCount = 0
++  whole.boundingSphere = new Sphere()
++  whole.index = new BufferAttribute(faces, 1)
++  const lists = tiles.map(({ attributes }) => attributes)
++  for (const name of new Set(lists.flatMap(Object.getOwnPropertyNames))) {
++    const { itemSize: size, normalized, array: { constructor: Numbers } } = lists.find(list => list[name])[name]
++    const all = new Numbers(tiles.length * corners.length * size)
++    let at = 0
++    for (const { [name]: list } of lists) {
++      const { data = list, offset = 0 } = list ?? {}, stride = data?.stride ?? size
++      // A list that a tile does not have reads as 0, 0, 0, 1 on the graphics card.
++      if (list) for (const corner of corners) for (let k = 0; k < size; k++) all[at++] = data.array[corner * stride + offset + k]
++      else for (let i = 0; i < corners.length; i++) for (let k = 0; k < size; k++) all[at++] = k < 3 ? 0 : normalized ? 255 : 1
++      yield
++    }
++    whole.setAttribute(name, new BufferAttribute(all, size, normalized))
++  }
++  tiles.forEach((tile, i) => {
++    const first = i * far.count
++    for (let k = 0; k < far.count; k++) faces[first + k] = i * corners.length + order[k]
++    tile.part = { whole, first, own: far }
++  })
++  const holder = new Points(whole, new PointsMaterial({ visible: false }))
++  holder.frustumCulled = holder.matrixAutoUpdate = false
++  return holder
++}
++
++const unmoved = ({ matrixWorld: { elements: e } }) => e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0
++
++// `known` tells what Three has set up for a thing, and the program of a material. `ready` gets the graphics
++// card ready for a thing and returns whether Three has done it. `use` switches to a shape.
++export function inOneCall(renderer, known, ready, use) {
++  const gl = renderer.getContext()
++  let atOnce, kinds, rows
++  function begin() {
++    atOnce = gl.getExtension?.('WEBGL_multi_draw')
++    kinds = new WeakMap()
++    rows = new WeakMap()
++  }
++  begin()
++  // A graphics card that has lost everything gets new lists.
++  renderer.domElement.addEventListener('webglcontextrestored', begin)
++
++  // Copies of a stone or a board stand in cells, so that those out of view can be left out. Each cell has
++  // lists of its own on the graphics card, with the place and the colour of every copy. Have the card put
++  // the lists of all cells in view one after the other in a longer one, and draw them from there with one
++  // call. That holds until another cell comes into view or one of them shows more or fewer of its copies.
++  const types = new Map([[Float32Array, gl.FLOAT], [Uint8Array, gl.UNSIGNED_BYTE], [Int8Array, gl.BYTE], [Uint16Array, gl.UNSIGNED_SHORT], [Int16Array, gl.SHORT]])
++  // What a cell is drawn with: its own lists, and those that it shares with other cells of its kind.
++  function study(object, geometry, { program, shape, layout, copies, tints }) {
++    const attributes = program.getAttributes(), own = [], shared = [], cell = { object, program, layout, copies, tints, own, kind: null, place: 0 }
++    use(shape)
++    for (const name in attributes) {
++      const { location } = attributes[name], list = geometry.attributes[name] ?? (name === 'instanceMatrix' ? copies : name === 'instanceColor' ? tints : null)
++      if (!list || location < 0) continue
++      const { data = list } = list, Numbers = data.numbers ?? data.array.constructor, bytes = Numbers.BYTES_PER_ELEMENT
++      const part = { name, list, from: gl.getVertexAttrib(location, gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING), type: types.get(Numbers), bytes, step: (data.stride ?? list.itemSize) * bytes }
++      if (!part.from || !part.type || list.isFloat16BufferAttribute || data.isInstancedInterleavedBuffer) return cell
++      if (!list.isInstancedBufferAttribute) shared.push(part)
++      else if (list.meshPerAttribute === 1) own.push(part)
++      else return cell
++    }
++    const { position } = geometry.attributes
++    if (!kinds.has(position)) kinds.set(position, [])
++    const others = kinds.get(position)
++    cell.kind = others.find(kind => kind.program === program && kind.lists.length === shared.length && kind.lists.every(({ list, from }, i) => list === shared[i].list && from === shared[i].from))
++    if (!cell.kind) others.push(cell.kind = { program, lists: shared })
++    return cell
++  }
++  // Three has to have drawn it by itself before, as it is now.
++  function cellOf(object, geometry, program) {
++    if (!(object.isInstancedMesh || geometry.isInstancedBufferGeometry) || geometry.drawRange.count !== Infinity || !onlyChooses(object) || !unmoved(object)) return
++    const item = known(object), { instanceMatrix, instanceColor } = object
++    if (item?.program !== program || item.layout !== layoutOf(geometry) || item.copies !== instanceMatrix || item.tints !== instanceColor) return
++    let { cell } = item
++    if (!cell || cell.program !== program || cell.layout !== item.layout || cell.copies !== instanceMatrix || cell.tints !== instanceColor) item.cell = cell = study(object, geometry, item)
++    return cell.kind && cell.own.length ? cell : undefined
++  }
++  // A shape like those of the cells of this kind, with lists that all of them fit into.
++  function build({ kind, own }, { shape, index, type, program }, shaded) {
++    const attributes = program.getAttributes()
++    use(shape)
++    const faces = gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING)
++    const row = { kind, index, type, shaded, shape: gl.createVertexArray(), lists: own.map(({ step }) => ({ to: gl.createBuffer(), step })), room: 0, total: 0, picture: 0, lasted: Infinity, wait: 0, cells: [], counts: [], versions: [], items: [], next: [], many: [] }
++    use(row.shape)
++    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, faces)
++    const read = ({ name, type, bytes, step, list: { itemSize, normalized, offset = 0 } }, buffer, each) => {
++      const { location, locationSize } = attributes[name], size = itemSize / locationSize
++      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
++      for (let i = 0; i < locationSize; i++) {
++        gl.enableVertexAttribArray(location + i)
++        gl.vertexAttribPointer(location + i, size, type, normalized, step, (offset + i * size) * bytes)
++        if (each) gl.vertexAttribDivisor(location + i, 1)
++      }
++    }
++    for (const part of kind.lists) read(part, part.from)
++    own.forEach((part, i) => read(part, row.lists[i].to, true))
++    return row
++  }
++  function rowOf(material, cell, item, index, shaded) {
++    if (!rows.has(material)) rows.set(material, [])
++    const made = rows.get(material)
++    let row = made.find(row => row.kind === cell.kind && row.index === index && row.shaded === shaded)
++    if (!row && item.index === index) made.push(row = build(cell, item, shaded))
++    if (!row || row.picture === picture) return
++    row.picture = picture
++    row.items.length = row.next.length = row.many.length = 0
++    return row
++  }
++  function versionOf({ own }) {
++    let sum = 0
++    for (let i = 0; i < own.length; i++) sum += own[i].list.version
++    return sum
++  }
++  const holds = ({ cells, counts, versions }, cell, count) => cells[cell.place] === cell && counts[cell.place] === count && versions[cell.place] === versionOf(cell)
++  // Returns whether the cells can be drawn together this time.
++  function gather(row) {
++    const { cells, counts, versions, lists, next, many } = row
++    let same = 0, total = 0, at = 0
++    while (same < next.length && holds(row, next[same], many[same])) same++
++    if (same === next.length && same === cells.length) {
++      row.lasted++
++      return true
++    }
++    // While the walker turns, lists that change with every picture are not worth it. Try again after a while.
++    if (row.wait > 0) {
++      row.wait--
++      return false
++    }
++    if (row.lasted < 2) {
++      row.lasted = Infinity
++      row.wait = 8
++      return false
++    }
++    for (const count of many) total += count
++    if (total > row.room) {
++      row.room = Math.ceil(1.5 * total)
++      for (const { to, step } of lists) {
++        gl.bindBuffer(gl.COPY_WRITE_BUFFER, to)
++        gl.bufferData(gl.COPY_WRITE_BUFFER, row.room * step, gl.STATIC_DRAW)
++      }
++      cells.length = 0
++    }
++    // What stands at the beginning already stays there.
++    same = 0
++    while (same < next.length && next[same] === cells[same] && holds(row, next[same], many[same])) at += many[same++]
++    lists.forEach(({ to, step }, k) => {
++      gl.bindBuffer(gl.COPY_WRITE_BUFFER, to)
++      let place = at * step
++      for (let i = same; i < next.length; i++) {
++        gl.bindBuffer(gl.COPY_READ_BUFFER, next[i].own[k].from)
++        gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, place, many[i] * step)
++        place += many[i] * step
++      }
++    })
++    cells.length = counts.length = versions.length = next.length
++    next.forEach((cell, i) => {
++      cells[i] = cell
++      counts[i] = many[i]
++      versions[i] = versionOf(cell)
++      cell.place = i
++    })
++    row.total = total
++    row.lasted = 0
++    return true
++  }
++
++  // Looks through what is about to be drawn, in its order. The first of those that go out together brings
++  // the others along, and these are taken off the list.
++  const open = [], used = []
++  let picture = 0
++  function arrange(items, scene, camera, mirrored) {
++    let last, run, program, taken = 0
++    picture++
++    used.length = 0
++    for (let i = 0; i < items.length; i++) {
++      const item = items[i], { object, geometry, material } = item, { part } = geometry
++      if (material !== last) {
++        last = material
++        open.length = 0
++        run = null
++        // A mirror sees the town from elsewhere, in between. There each cell is drawn by itself.
++        program = mirrored ? null : known(material)
++      }
++      if (part) {
++        if (run?.geometry.part.whole === part.whole && object.receiveShadow === run.object.receiveShadow &&
++            !(run.group?.others.length > most - 2) && object.matrixWorld.equals(run.object.matrixWorld)) {
++          run.group ??= { others: [] }
++          run.group.others.push(object)
++          items[i] = null
++          taken++
++        } else run = item
++        continue
++      }
++      const cell = program && cellOf(object, geometry, program)
++      if (!cell) continue
++      object.onBeforeRender(renderer, scene, camera, geometry, material, null)
++      const count = object.isInstancedMesh ? object.count : Math.min(geometry.instanceCount, geometry._maxInstanceCount), { index } = geometry, { receiveShadow: shaded } = object
++      if (!count) continue
++      let row
++      for (const other of open) if (other.kind === cell.kind && other.index === index && other.shaded === shaded) row = other
++      if (!row) {
++        row = rowOf(material, cell, known(object), index, shaded)
++        if (!row) continue
++        open.push(row)
++        used.push(row)
++      }
++      row.items.push(i)
++      row.next.push(cell)
++      row.many.push(count)
++    }
++    for (const row of used) if (row.next.length > 1 && gather(row)) {
++      items[row.items[0]].group = { row }
++      for (let i = 1; i < row.items.length; i++) items[row.items[i]] = null
++      taken += row.items.length - 1
++    }
++    if (!taken) return
++    let kept = 0
++    for (let i = 0; i < items.length; i++) if (items[i]) items[kept++] = items[i]
++    items.length = kept
++  }
++
++  const most = 64, starts = new Int32Array(most), counts = new Int32Array(most)
++  let pieces = 0
++  // The first of the pieces that go out together.
++  let lead
++  function add(camera, scene, surface, mesh, size) {
++    const { geometry } = mesh, { part, index, drawRange } = geometry
++    // It has chosen another list of faces for this distance.
++    if (index !== part.own) {
++      renderer.renderBufferDirect(camera, scene, geometry, surface, mesh, null)
++      return
++    }
++    const start = Math.max(0, drawRange.start), count = Math.min(drawRange.start + drawRange.count, index.count) - start
++    if (count <= 0) return
++    if (!pieces) lead = mesh
++    starts[pieces] = (part.first + start) * size
++    counts[pieces++] = count
++  }
++  function drawPieces(camera, scene, surface, first, others) {
++    const { whole } = first.geometry.part, size = whole.index.array.BYTES_PER_ELEMENT, type = size === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT
++    pieces = 0
++    add(camera, scene, surface, first, size)
++    if (others) for (const mesh of others) {
++      mesh.modelViewMatrix.copy(first.modelViewMatrix)
++      mesh.normalMatrix.copy(first.normalMatrix)
++      mesh.onBeforeRender(renderer, scene, camera, mesh.geometry, surface, null)
++      add(camera, scene, surface, mesh, size)
++      mesh.onAfterRender(renderer, scene, camera, mesh.geometry, surface, null)
++    }
++    if (!pieces) return
++    if (!ready(camera, scene, whole, surface, lead, null)) use(known(lead).shape)
++    let sum = 0
++    for (let i = 0; i < pieces; i++) sum += counts[i]
++    if (pieces > 1 && atOnce) atOnce.multiDrawElementsWEBGL(gl.TRIANGLES, counts, 0, type, starts, 0, pieces)
++    else for (let i = 0; i < pieces; i++) gl.drawElements(gl.TRIANGLES, counts[i], type, starts[i])
++    renderer.info.update(sum, gl.TRIANGLES, 1)
++  }
++  function drawRow(camera, scene, surface, first, { shape, kind, cells, index, type, total }) {
++    const { geometry } = first, holder = first.isInstancedMesh ? first : geometry, name = first.isInstancedMesh ? 'count' : 'instanceCount', copies = holder[name]
++    // With no copies to draw, Three only gets everything ready.
++    holder[name] = 0
++    ready(camera, scene, geometry, surface, first, null)
++    holder[name] = copies
++    // It may have taken another program, which looks for the numbers elsewhere.
++    if (renderer.properties.get(surface).currentProgram !== kind.program) {
++      for (const { object } of cells) {
++        object.modelViewMatrix.copy(first.modelViewMatrix)
++        object.normalMatrix.copy(first.normalMatrix)
++        object.onBeforeRender(renderer, scene, camera, object.geometry, surface, null)
++        renderer.renderBufferDirect(camera, scene, object.geometry, surface, object, null)
++      }
++      return
++    }
++    use(shape)
++    const { count } = index ?? geometry.attributes.position
++    if (index) gl.drawElementsInstanced(gl.TRIANGLES, count, type, 0, total)
++    else gl.drawArraysInstanced(gl.TRIANGLES, 0, count, total)
++    renderer.info.update(count, gl.TRIANGLES, total)
++  }
++  // Returns whether it has drawn the thing.
++  function draw(camera, scene, geometry, surface, object, group) {
++    if (group?.row) drawRow(camera, scene, surface, object, group.row)
++    else if (group?.others || geometry.part?.own === geometry.index) drawPieces(camera, scene, surface, object, group?.others)
++    else return false
++    return true
++  }
++  return { arrange, draw }
++}
+diff --git a/src/landscape.js b/src/landscape.js
+index 21d33e1..2dc5392 100644
+--- a/src/landscape.js
++++ b/src/landscape.js
+@@ -70,6 +70,7 @@ import { gridFaces, inStrips, remember } from './stretches.js'
+ import { hash, treeIndex } from './fallenSticks.js'
+ import { drawnKind, grownAmongOthers, isLeafy, treeHeight, treeKind } from './treeKinds.js'
+ import { besideGrid, groves } from './groveGround.js'
++import { joinFar } from './inOneCall.js'
+ import { Reflector } from 'three/addons/objects/Reflector.js'
+ 
+ export const rand = (() => {
+@@ -861,7 +862,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
+     m.receiveShadow = true
+     return m
+   })
+-  return { samples, lay, shelter }
++  const gatherFar = () => joinFar(laid.filter(g => g.userData.full), coarse)
++  return { samples, lay, shelter, gatherFar }
+ }
+ 
+ // Fractal cirrus, haze at the horizon and a warm directional glow.
+diff --git a/src/mixedBed.js b/src/mixedBed.js
+new file mode 100644
+index 0000000..d01990f
+--- /dev/null
++++ b/src/mixedBed.js
+@@ -0,0 +1,87 @@
++import * as T from 'three'
++
++// Plants of many kinds stand round the walker, only a few of each. One call to the graphics card for every
++// kind took far longer than the drawing itself. Here all of them go out in one. The list of corners only
++// says which corner of which shape it is, and to which plant it belongs. The shader looks up both of them.
++const across = 256, highest = 65535
++
++function table(entries) {
++  const rows = Math.max(1, Math.ceil(entries / across)), sheet = new T.DataTexture(new Float32Array(4 * across * rows), across, rows, T.RGBAFormat, T.FloatType)
++  sheet.needsUpdate = true
++  return sheet
++}
++
++// The numbers of a corner and those of a plant are packed by fours: cornerAt(0) has the first four of them and
++// cornerAt(1) the next. `each` and `own` say how many fours there are.
++export const bedGLSL = (each, own) => `
++  uniform sampler2D corners, plants;
++  vec4 entry(sampler2D from,int i){return texelFetch(from,ivec2(i&${across - 1},i>>${Math.log2(across)}),0);}
++  vec4 cornerAt(int k){return entry(corners,${each}*int(position.x*${highest}.+.5)+k);}
++  vec4 plantAt(int k){return entry(plants,${own}*int(position.y*${highest}.+.5)+k);}`
++
++// `lists` are the names of the numbers of each corner, `size` counts those of each plant.
++export function mixedBed(shapes, lists, size, material) {
++  const each = Math.ceil(lists.reduce((sum, name) => sum + shapes[0].attributes[name].itemSize, 0) / 4), own = Math.ceil(size / 4)
++  let total = 0
++  const parts = shapes.map(({ attributes: { position: { count } }, index: { array } }) => ({ first: (total += count) - count, count, faces: array }))
++  const corners = table(each * total)
++  shapes.forEach(({ attributes }, n) => {
++    for (let i = 0; i < parts[n].count; i++) {
++      let at = 4 * each * (parts[n].first + i)
++      for (const name of lists) for (let k = 0, { array, itemSize } = attributes[name]; k < itemSize; k++) corners.image.data[at++] = array[itemSize * i + k]
++    }
++  })
++  Object.assign(material.uniforms, { corners: { value: corners }, plants: { value: table(1) } })
++  const geometry = new T.BufferGeometry(), mesh = new T.Mesh(geometry, material)
++  // Whole numbers would have to be turned into others first on some systems. Parts of one need not.
++  const room = (points, faces) => {
++    geometry.setAttribute('position', new T.BufferAttribute(new Uint16Array(2 * points), 2, true).setUsage(T.DynamicDrawUsage))
++    geometry.setIndex(new T.BufferAttribute(new Uint32Array(faces), 1).setUsage(T.DynamicDrawUsage))
++  }
++  room(3, 3)
++  geometry.setDrawRange(0, 0)
++  geometry.boundingSphere = new T.Sphere(new T.Vector3(), Infinity)
++  mesh.matrixAutoUpdate = mesh.frustumCulled = mesh.visible = false
++
++  // `rows` has a list for each shape, with the numbers of one plant after the other.
++  function fill(rows) {
++    let many = 0, points = 0, faces = 0
++    for (let n = 0; n < parts.length; n++) {
++      const count = rows[n].length / size
++      many += count
++      points += count * parts[n].count
++      faces += count * parts[n].faces.length
++    }
++    mesh.visible = many > 0
++    if (!many) return
++    if (geometry.attributes.position.count < points || geometry.index.count < faces) {
++      geometry.dispose()
++      room(Math.ceil(1.4 * points), Math.ceil(1.4 * faces))
++    }
++    const { plants } = material.uniforms
++    if (plants.value.image.height * across < own * many) {
++      plants.value.dispose()
++      plants.value = table(1.4 * own * many)
++    }
++    const { attributes: { position }, index } = geometry, { data } = plants.value.image, places = position.array, order = index.array
++    let plant = 0, point = 0, face = 0
++    for (let n = 0; n < parts.length; n++) {
++      const { first, count, faces } = parts[n], list = rows[n]
++      for (let from = 0; from < list.length; from += size, plant++) {
++        for (let k = 0; k < size; k++) data[4 * own * plant + k] = list[from + k]
++        for (let k = 0; k < faces.length; k++) order[face++] = point + faces[k]
++        for (let k = 0; k < count; k++, point++) {
++          places[2 * point] = first + k
++          places[2 * point + 1] = plant
++        }
++      }
++    }
++    for (const [list, count] of [[position, 2 * points], [index, faces]]) {
++      list.addUpdateRange(0, count)
++      list.needsUpdate = true
++    }
++    plants.value.needsUpdate = true
++    geometry.setDrawRange(0, faces)
++  }
++  return { mesh, fill }
++}
+diff --git a/src/mushroomModel.js b/src/mushroomModel.js
+index 4483f92..d90a473 100644
+--- a/src/mushroomModel.js
++++ b/src/mushroomModel.js
+@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+ import { gloss, plain } from './foodParts.js'
+ import { ripe } from './foragePlan.js'
+ import { mushroomIds } from './mushroomPlan.js'
++import { cullCopies } from './spatialBatches.js'
+ 
+ // Mushrooms as they stand in the moss, in metres, with the ground at zero.
+ const { sin, cos, PI, max, min, abs, floor } = Math
+@@ -171,6 +172,7 @@ export function mushroomView(scene, camera, middle, near, season, small, { geome
+     mesh.count = 0
+     mesh.visible = false
+     mesh.frustumCulled = false
++    cullCopies(mesh)
+     mesh.receiveShadow = true
+     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+     mesh.name = name + id
+diff --git a/src/onCard.js b/src/onCard.js
+index 4ef07d1..3e288f2 100644
+--- a/src/onCard.js
++++ b/src/onCard.js
+@@ -36,7 +36,7 @@ function letGo(gl, holder, buffer) {
+   // Three calls this after each upload. What was needed once stays.
+   delete holder.onUploadCallback
+   holder.onUploadCallback()
+-  holder.numberSize = Numbers.BYTES_PER_ELEMENT
++  holder.numbers = Numbers
+   const hold = value => Object.defineProperty(holder, 'array', { configurable: true, enumerable: true, writable: true, value })
+   Object.defineProperty(holder, 'array', {
+     configurable: true,
+diff --git a/src/quietShapes.js b/src/quietShapes.js
+index ab56e9f..a69c107 100644
+--- a/src/quietShapes.js
++++ b/src/quietShapes.js
+@@ -75,6 +75,7 @@ for (const name of ['setAttribute', 'deleteAttribute', 'clone', 'toNonIndexed',
+   prototype[name] = function (...rest) {
+     wake(this)
+     layouts.delete(this)
++    layouts.delete(this.part?.whole)
+     return own.apply(this, rest)
+   }
+ }
+diff --git a/src/sameAgain.js b/src/sameAgain.js
+index eb2f96c..3f43324 100644
+--- a/src/sameAgain.js
++++ b/src/sameAgain.js
+@@ -1,3 +1,4 @@
++import { inOneCall } from './inOneCall.js'
+ import { layoutOf } from './quietShapes.js'
+ 
+ // For each thing it draws, Three goes through some fifty questions about its material, looks up
+@@ -7,22 +8,26 @@ import { layoutOf } from './quietShapes.js'
+ export function drawAgain(renderer) {
+   const gl = renderer.getContext(), { render, renderBufferDirect: draw } = renderer
+   // What Three last set up for each thing, and for each shape on the graphics card. Things with
+-  // the same shape may take turns in giving it another list of corners.
+-  let known = new WeakMap()
++  // the same shape may take turns in giving it another list of corners. Another program draws a
++  // material when it is seen in a mirror, so what is known of that is kept apart.
++  let ahead = new WeakMap(), mirrored = new WeakMap(), known = ahead
+   const shapes = new WeakMap()
+   // The material in use, and what it was set up for.
+   let material, version, program, shaded, turned, inView, inWorld, slanted
+   // The shape in use, and the one that Three takes to be in use.
+   let used, believed
+   const inUse = () => gl.getParameter(gl.VERTEX_ARRAY_BINDING)
+-  const mirrored = ({ matrixWorld }) => matrixWorld.determinantAffine() < 0
+-  const forget = ({ target }) => known.delete(target)
++  const flipped = ({ matrixWorld }) => matrixWorld.determinantAffine() < 0
++  const forget = ({ target }) => {
++    ahead.delete(target)
++    mirrored.delete(target)
++  }
+   const fits = (item, object, geometry) => item !== undefined && item.program === program && item.layout === layoutOf(geometry) &&
+     item.index === geometry.index && item.version === item.index?.version && item.copies === object.instanceMatrix && item.tints === object.instanceColor
+   function remember(object, geometry) {
+     const { index, morphAttributes } = geometry
+     if (!object.isMesh || object.isSkinnedMesh || object.isBatchedMesh || material.wireframe || morphAttributes.position) return
+-    const shape = inUse(), size = index && (index.numberSize ?? index.array.BYTES_PER_ELEMENT)
++    const shape = inUse(), size = index && (index.numbers ?? index.array.constructor).BYTES_PER_ELEMENT
+     // There is none in the moment after the browser has lost the graphics card.
+     if (!shape) return
+     if (object.isInstancedMesh) object.addEventListener('dispose', forget)
+@@ -35,41 +40,73 @@ export function drawAgain(renderer) {
+     return item
+   }
+ 
+-  renderer.renderBufferDirect = (camera, scene, geometry, surface, object, group) => {
++  // Gets the graphics card ready for a thing. Returns whether Three has drawn it on the way.
++  function ready(camera, scene, geometry, surface, object, group) {
+     let item = known.get(object)
+     if (surface !== material || surface.version !== version || surface.uniformsNeedUpdate || group !== null ||
+-        object.receiveShadow !== shaded || !fits(item, object, geometry) || mirrored(object) !== turned) {
++        object.receiveShadow !== shaded || !fits(item, object, geometry) || flipped(object) !== turned) {
+       if (used !== believed) gl.bindVertexArray(believed)
+       draw(camera, scene, geometry, surface, object, group)
+       material = used = believed = undefined
+       // The material of the shadows is changed for each of them. They are drawn without a scene.
+-      if (!scene || group !== null) return
++      if (!scene || group !== null) return true
+       material = surface
+       version = surface.version
+-      program = renderer.properties.get(surface).currentProgram
++      known.set(surface, program = renderer.properties.get(surface).currentProgram)
+       ;({ modelViewMatrix: inView, normalMatrix: slanted, modelMatrix: inWorld } = program.getUniforms().map)
+       shaded = object.receiveShadow
+-      turned = mirrored(object)
+-      // Three does not even switch to a shape of which it draws nothing.
+-      const switched = geometry.drawRange.start <= (geometry.index ?? geometry.attributes.position)?.count
+-      if (switched && !fits(item, object, geometry)) item = remember(object, geometry)
+-      used = believed = switched ? item?.shape : undefined
+-      return
++      turned = flipped(object)
++      if (!fits(item, object, geometry)) item = remember(object, geometry)
++      used = believed = item?.shape
++      return true
+     }
+-    const { index, attributes, drawRange } = geometry, start = Math.max(0, drawRange.start)
+-    const count = Math.min(drawRange.start + drawRange.count, (index ?? attributes.position).count) - start
+-    const many = object.isInstancedMesh || geometry.isInstancedBufferGeometry
+-    const copies = object.isInstancedMesh ? object.count : many ? Math.min(geometry.instanceCount, geometry._maxInstanceCount ?? Infinity) : 1
+-    if (count < 0 || copies === 0) return
+     inView?.setValue(gl, object.modelViewMatrix)
+     slanted?.setValue(gl, object.normalMatrix)
+     inWorld?.setValue(gl, object.matrixWorld)
+-    if (used !== item.shape) {
+-      believed ??= inUse()
+-      gl.bindVertexArray(used = item.shape)
++    return false
++  }
++  function use(shape) {
++    if (used === shape) return
++    if (believed === undefined) believed = inUse()
++    gl.bindVertexArray(used = shape)
++  }
++
++  const { arrange, draw: drawTogether } = inOneCall(renderer, thing => known.get(thing), ready, use), taught = new WeakSet()
++  // The picture that is being drawn.
++  let view
++  // Three puts what is in view into a list and sorts it. Then it is time to look for what goes together.
++  function follow({ renderLists }) {
++    if (!renderLists) return
++    const { get } = renderLists
++    renderLists.get = (...rest) => {
++      const list = get(...rest), { opaque } = list
++      if (taught.has(opaque)) return list
++      taught.add(opaque)
++      const { sort } = opaque
++      opaque.sort = function (by) {
++        sort.call(this, by)
++        arrange(this, view[0], view[1], known === mirrored)
++        return this
++      }
++      return list
+     }
+-    if (index && many) gl.drawElementsInstanced(gl.TRIANGLES, count, item.type, start * item.size, copies)
+-    else if (index) gl.drawElements(gl.TRIANGLES, count, item.type, start * item.size)
++  }
++  follow(renderer)
++
++  renderer.renderBufferDirect = (camera, scene, geometry, surface, object, group) => {
++    if (drawTogether(camera, scene, geometry, surface, object, group)) return
++    const { index, attributes, drawRange } = geometry, start = Math.max(0, drawRange.start)
++    const count = Math.min(drawRange.start + drawRange.count, (index ?? attributes.position)?.count) - start
++    const many = object.isInstancedMesh || geometry.isInstancedBufferGeometry
++    const copies = object.isInstancedMesh ? object.count : many ? Math.min(geometry.instanceCount, geometry._maxInstanceCount ?? Infinity) : 1
++    // Three would get the material ready before it finds that there is nothing to draw, and it would
++    // not even switch to the shape.
++    if (!(count > 0) || copies === 0) return
++    if (ready(camera, scene, geometry, surface, object, group)) return
++    const { shape, type, size } = known.get(object)
++    use(shape)
++    if (index && many) gl.drawElementsInstanced(gl.TRIANGLES, count, type, start * size, copies)
++    else if (index) gl.drawElements(gl.TRIANGLES, count, type, start * size)
+     else if (many) gl.drawArraysInstanced(gl.TRIANGLES, start, count, copies)
+     else gl.drawArrays(gl.TRIANGLES, start, count)
+     renderer.info.update(count, gl.TRIANGLES, copies)
+@@ -77,11 +114,19 @@ export function drawAgain(renderer) {
+   // A mirror draws the scene in the middle of another picture. The next picture sets up everything
+   // anew, except the shape that Three takes to be in use.
+   renderer.render = function (...rest) {
++    const outer = [view, known]
+     material = undefined
++    known = view || this.getRenderTarget() ? mirrored : ahead
++    view = rest
+     render.apply(this, rest)
++    ;[view, known] = outer
+     if (used !== believed) gl.bindVertexArray(believed)
+     material = used = believed = undefined
+   }
+-  // A graphics card that has lost everything gets new shapes.
+-  renderer.domElement.addEventListener('webglcontextrestored', () => { known = new WeakMap() })
++  // A graphics card that has lost everything gets new shapes, and Three has made new lists for it.
++  renderer.domElement.addEventListener('webglcontextrestored', () => {
++    known = ahead = new WeakMap()
++    mirrored = new WeakMap()
++    follow(renderer)
++  })
+ }
+diff --git a/src/spatialBatches.js b/src/spatialBatches.js
+index 2d38b4f..aae9c4c 100644
+--- a/src/spatialBatches.js
++++ b/src/spatialBatches.js
+@@ -100,6 +100,35 @@ export function boundInstances(mesh) {
+   mesh.intersectsFrustum = standInView
+ }
+ 
++// The few stones, sticks and berry bushes round the walker are chosen anew every few steps. Often all copies of
++// one kind are behind him. Then none is drawn. `room` is for what sways in the wind.
++const ball = new T.Sphere(), cone = new T.Frustum(), projection = new T.Matrix4()
++let eye, picture
++export function cullCopies(mesh, room = 0) {
++  const { geometry } = mesh
++  if (!geometry.boundingSphere) geometry.computeBoundingSphere()
++  const { center, radius } = geometry.boundingSphere, reach = center.length() + radius + room
++  let count
++  function inSight({ array: e }) {
++    for (let i = 0; i < 16 * count; i += 16) {
++      ball.center.fromArray(e, i + 12)
++      ball.radius = reach * Math.sqrt(Math.max(e[i] ** 2 + e[i + 1] ** 2 + e[i + 2] ** 2, e[i + 4] ** 2 + e[i + 5] ** 2 + e[i + 6] ** 2, e[i + 8] ** 2 + e[i + 9] ** 2 + e[i + 10] ** 2))
++      if (cone.intersectsSphere(ball)) return true
++    }
++    return false
++  }
++  mesh.onBeforeRender = ({ info: { render: { frame } } }, scene, camera) => {
++    if (camera !== eye || frame !== picture) {
++      eye = camera
++      picture = frame
++      cone.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth)
++    }
++    count = mesh.count
++    if (!inSight(mesh.instanceMatrix)) mesh.count = 0
++  }
++  mesh.onAfterRender = () => { mesh.count = count }
++}
++
+ // Enclose the camera and its reflection in a horizontal wedge. Use the
+ // widest edge of the tilted view. A view that includes straight up or
+ // down needs all directions, as does an orthographic camera.
+@@ -142,16 +171,24 @@ export function* propCells(parts, span = 320) {
+   }
+ }
+ 
++// Just before a batch is drawn it says how many of its copies are drawn, and with which faces. Nothing else
++// may happen then, as several batches are asked one after the other before any of them is drawn (see inOneCall.js).
++const choices = new WeakSet([T.Object3D.prototype.onBeforeRender])
++export function choose(mesh, choice) {
++  choices.add(mesh.onBeforeRender = choice)
++}
++export const onlyChooses = ({ onBeforeRender }) => choices.has(onBeforeRender)
++
+ // Keep the original surfaces and UVs. Tiny cut edges and end caps no
+ // longer need triangles in the distance. Use the nearest point of the
+ // whole group, including for the reflected camera and binoculars.
+ export function edgeDetail(mesh, surface, distance, distant = surface, far = Infinity, stand) {
+   const geo = mesh.geometry, full = geo.index
+-  mesh.onBeforeRender = (renderer, scene, camera) => {
++  choose(mesh, (renderer, scene, camera) => {
+     const near = (stand ?? mesh.boundingSphere).distanceToPoint(camera.position) / camera.projectionMatrix.elements[5]
+     const scale = Math.max(1, (renderer?.domElement.height ?? 0) / 1080)
+     geo.setIndex(near > far * scale ? distant : near > distance ? surface : full)
+-  }
++  })
+   mesh.onBeforeShadow = () => geo.setIndex(full)
+ }
+ 
+@@ -234,7 +271,7 @@ export function propMesh(geo, material, parts) {
+   // Paint and snowballs look for the whole shape.
+   geo.userData.full = whole
+   const endRange = Math.max(95, Math.sqrt(radius) * 1200)
+-  mesh.onBeforeRender = (renderer, scene, camera) => {
++  choose(mesh, (renderer, scene, camera) => {
+     const { x, z } = camera.position
+     const dx = Math.max(0, left - x, x - right), dz = Math.max(0, back - z, z - front)
+     const depth = Math.max(mesh.boundingSphere.distanceToPoint(camera.position),
+@@ -244,7 +281,7 @@ export function propMesh(geo, material, parts) {
+     let i = 0
+     while (i < sizes.length && sizes[i] >= limit) i++
+     mesh.count = i ? counts[i - 1] : 0
+-  }
++  })
+   mesh.onBeforeShadow = () => {
+     mesh.count = total
+     geo.setIndex(whole)
+@@ -306,10 +343,10 @@ export function billboardTiles(source, material, span, forest = false) {
+       // Test the closest possible base, including on the mirrored pass.
+       // The sun has no range cutoff and must see the entire patch.
+       const bases = bounds.clone(), all = list.length
+-      mesh.onBeforeRender = (_, scene, camera) => {
++      choose(mesh, (_, scene, camera) => {
+         const d = bases.distanceToPoint(camera.position) - 1 // leave a metre for float rounding
+         geo.instanceCount = d > forestRange.far ? 0 : d > forestRange.mid ? farCount : d > forestRange.shrubs ? trees : all
+-      }
++      })
+       mesh.onBeforeShadow = () => { geo.instanceCount = all }
+       if (farCount) reaches.set(mesh, () => forestRange.far)
+       else reaches.set(mesh, () => trees ? forestRange.mid : forestRange.shrubs)
+diff --git a/src/stickModel.js b/src/stickModel.js
+index ade22d7..1802763 100644
+--- a/src/stickModel.js
++++ b/src/stickModel.js
+@@ -1,6 +1,7 @@
+ import * as T from 'three'
+ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+ import { late } from './liquid.js'
++import { cullCopies } from './spatialBatches.js'
+ 
+ // Dead wood off the forest floor: lying about, in a bundle in the hand, on the
+ // fire, and sharpened to hold bread and sausages in the flames.
+@@ -137,6 +138,7 @@ export function stickView(scene, camera, near, ground, season, small) {
+     const mesh = new T.InstancedMesh(branchGeometry(seed, { sides: small ? 5 : 7 }), material, count)
+     mesh.count = 0
+     mesh.frustumCulled = false
++    cullCopies(mesh)
+     mesh.receiveShadow = true
+     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+     mesh.name = 'fallen sticks'
+diff --git a/src/stretches.js b/src/stretches.js
+index 5c6ece5..4b2659d 100644
+--- a/src/stretches.js
++++ b/src/stretches.js
+@@ -8,7 +8,11 @@ import * as T from 'three'
+ //
+ // The choice leaves some room, so it holds until the walker has gone on or turned a little. Most
+ // pictures cost next to nothing this way.
+-const step = 3 * 1024, least = 2 * step
++//
++// A small shape that is scattered over the town, such as all the road signs, is seldom in view at all.
++// It is cut finer, and left out if none of its stretches can be seen.
++const most = 3 * 1024, large = 2 * most, small = 3 * 64, wide = 150
++const stepOf = count => Math.min(most, 3 * Math.ceil(count / 48))
+ // How far the walker may go and the view may turn before the next choice.
+ const stride = 1, turn = 2 * Math.PI / 180, straight = 1 + 2 * Math.cos(turn)
+ // Room for raised snow and for what sways in the wind.
+@@ -17,7 +21,7 @@ const questions = 300
+ 
+ // Six numbers for each stretch, and at the end the room of all of them.
+ export function roomsAlong(list, { array, itemSize }) {
+-  const whole = 6 * Math.ceil(list.length / step), boxes = new Float32Array(whole + 6)
++  const step = stepOf(list.length), whole = 6 * Math.ceil(list.length / step), boxes = new Float32Array(whole + 6)
+   boxes.set([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], whole)
+   for (let at = 0, i = 0; at < whole; at += 6) {
+     let west = Infinity, low = Infinity, north = Infinity, east = -Infinity, high = -Infinity, south = -Infinity
+@@ -44,7 +48,7 @@ const rooms = new WeakMap()
+ export function remember(geometry, boxes) {
+   const { index } = geometry
+   if (!rooms.has(geometry)) rooms.set(geometry, new Map())
+-  rooms.get(geometry).set(index, { boxes, behind: new Int32Array(boxes.length / 6 - 1) })
++  rooms.get(geometry).set(index, { boxes, step: stepOf(index.count), behind: new Int32Array(boxes.length / 6 - 1) })
+ }
+ export function measure(geometry) {
+   const boxes = roomsAlong(geometry.index.array, geometry.attributes.position), whole = boxes.length - 6
+@@ -52,12 +56,17 @@ export function measure(geometry) {
+   return new T.Box3(new T.Vector3().fromArray(boxes, whole), new T.Vector3().fromArray(boxes, whole + 3))
+ }
+ 
+-function fits({ isMesh, isInstancedMesh, isSkinnedMesh, geometry, material }) {
+-  if (!isMesh || isInstancedMesh || isSkinnedMesh || geometry.isInstancedBufferGeometry || !(geometry.index?.count >= least)) return false
+-  const { attributes: { position }, drawRange } = geometry
++function fits({ isMesh, isInstancedMesh, isSkinnedMesh, frustumCulled, parent, geometry, material }) {
++  if (!isMesh || isInstancedMesh || isSkinnedMesh || geometry.isInstancedBufferGeometry || !(geometry.index?.count >= small)) return false
++  const { index, attributes: { position }, drawRange } = geometry
+   if (drawRange.count !== Infinity || position.isInterleavedBufferAttribute || !(position.array instanceof Float32Array)) return false
+   // A shader of its own may put the corners elsewhere.
+-  return !Array.isArray(material) && (!material.isShaderMaterial || material.userData.still)
++  if (Array.isArray(material) || material.isShaderMaterial && !material.userData.still) return false
++  if (index.count >= large) return true
++  // One that stands in one place is either in view or not, and Three knows that already.
++  if (!frustumCulled || !parent.isScene) return false
++  if (!geometry.boundingSphere) geometry.computeBoundingSphere()
++  return geometry.boundingSphere.radius > wide
+ }
+ const unmoved = ({ matrixWorld: { elements: e } }) => e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0
+ // A phone has let go of the numbers by now.
+@@ -153,13 +162,13 @@ export function drawStretches(renderer, scene, land) {
+     for (let k = 0; k < cuts; k++) if (inmost(boxes, 6 * i, cutting[k]) + margin < 0) return false
+     return !revision || !covered(room, i, mesh)
+   }
+-  // One new shape for each picture, because it takes a while.
++  // One new large shape for each picture, because it takes a while.
+   function roomOf(geometry) {
+     const { index, attributes: { position } } = geometry, room = rooms.get(geometry)?.get(index)
+-    if (room || index.count < least || !atHand(position) || !atHand(index)) return room
+-    if (measured) open = true
++    if (room || !atHand(position) || !atHand(index)) return room
++    if (measured && index.count >= large) open = true
+     else {
+-      measured = true
++      measured ||= index.count >= large
+       measure(geometry)
+       return rooms.get(geometry).get(index)
+     }
+@@ -173,7 +182,7 @@ export function drawStretches(renderer, scene, land) {
+       open = false
+       if (list !== geometry.index || !room) room = roomOf(geometry)
+       list = geometry.index
+-      const all = room ? room.behind.length : 0
++      const step = room?.step ?? 0, all = room ? room.behind.length : 0
+       let first = 0, last = all
+       cuts = 0
+       if (room) for (let side = 0; side < 24; side += 4) if (outmost(room.boxes, 6 * all, side) < 0) cutting[cuts++] = side
+@@ -190,7 +199,7 @@ export function drawStretches(renderer, scene, land) {
+     mesh.onBeforeRender = function (its, scene, eye, shape, material, group) {
+       before.call(this, its, scene, eye, shape, material, group)
+       if (camera !== eye || frame !== renderer.info.render.frame) begin(eye)
+-      if (apart || position.version || geometry.index.version || !unmoved(this)) return
++      if (apart || geometry.attributes.position !== position || position.version || geometry.index.version || !unmoved(this)) return
+       if (chosen !== round || list !== geometry.index) choose()
+       drawRange.start = start
+       drawRange.count = count
+diff --git a/src/wildPlants.js b/src/wildPlants.js
+index d2ba671..6fd9410 100644
+--- a/src/wildPlants.js
++++ b/src/wildPlants.js
+@@ -11,6 +11,7 @@ import { streetLawn as youthLawn, trodden as youthTrodden } from './molodyozhnay
+ import { trodden as jubileeTrodden } from './yubileynayaPlan.js'
+ import * as T from 'three'
+ import { atlasRows, plantAtlas, tile } from './plantAtlas.js'
++import { bedGLSL, mixedBed } from './mixedBed.js'
+ import { heatherHeight } from './heath.js'
+ import { breezeGLSL, detailGLSL } from './treeDetail.js'
+ import { trackMargin } from './forestPlan.js'
+@@ -417,14 +418,15 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
+       detailRadius: { value: small ? 18 : 27 },
+     },
+     vertexShader: `
+-      attribute vec4 root;
+-      attribute vec3 surface;
++      ${bedGLSL(2, 1)}
+       uniform vec3 season;
+       varying vec3 st, toEye;
+       varying float fade, tone, light;
+       ${breezeGLSL}
+       ${detailGLSL}
+       void main(){
++        vec4 root=plantAt(0), first=cornerAt(0);
++        vec3 at=first.xyz, surface=vec3(first.w,cornerAt(1).xy);
+         float d=distance(treeEye,root.xyz);
+         bool woody=root.w<0.;
+         float range=detailRadius*(woody?1.6:1.);
+@@ -433,11 +435,11 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
+         vec2 seed=fract(root.xz*vec2(17.543,19.73)+root.zx*vec2(.75,.23));
+         float a=seed.x*6.283;
+         mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+-        vec3 p=position*abs(root.w);
++        vec3 p=at*abs(root.w);
+         // Cow-wheat lives for one summer. In late May it is a seedling.
+         if(surface.z==${tile.cowwheat}.) p*=season.x>.5?.35:1.;
+         p.xz=turn*p.xz*(.86+.38*seed.y);
+-        float bend=position.y*position.y*abs(root.w)*(woody?.032:.108);
++        float bend=at.y*at.y*abs(root.w)*(woody?.032:.108);
+         p.xz+=vec2(1.,.42)*gust(root.xz)*bend;
+         p+=root.xyz;
+         toEye=treeEye-p;
+@@ -458,7 +460,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
+         else if(st.z==${tile.heather}. && root.w<${heatherHeight}) st.z=${tile.lingon}.;
+         tone=seed.y;
+         // The mats touch, so none of them may be much lighter than the next.
+-        light=(surface.z==${tile.hawkmat}.?1.24+.1*seed.x:.68+.51*seed.x)*(.41+.69*smoothstep(-.06,surface.z==${tile.maylily + .25}?.42:surface.z==${tile.lichen}.?.3:surface.z==${tile.hawkmat}.?.05:.85,position.y));
++        light=(surface.z==${tile.hawkmat}.?1.24+.1*seed.x:.68+.51*seed.x)*(.41+.69*smoothstep(-.06,surface.z==${tile.maylily + .25}?.42:surface.z==${tile.lichen}.?.3:surface.z==${tile.hawkmat}.?.05:.85,at.y));
+         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+       }`,
+     fragmentShader: `
+@@ -578,15 +580,13 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
+         #include <colorspace_fragment>
+       }`,
+   })
++  const { mesh, fill } = mixedBed(kinds.map(plantShape), ['position', 'surface'], 4, material)
++  mesh.name = 'wild plants'
++  scene.add(mesh)
+   const groups = kinds.map((kind) => {
+-    const mesh = new T.Mesh(plantShape(kind), material)
+-    mesh.name = kind
+-    mesh.frustumCulled = false
+-    mesh.visible = false
+-    scene.add(mesh)
+     const woody = woodyKinds.has(kind)
+     const range = material.uniforms.detailRadius.value * (woody ? 1.6 : 1)
+-    return { mesh, woody, range, roots: [] }
++    return { kind, woody, range, roots: [] }
+   })
+ 
+   // Stamp into the terrain's contact map, so even on a bank each shadow
+@@ -600,8 +600,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
+     }
+   }
+ 
+-  // Stream one batch per plant, only when crossing a cell boundary. Keep
+-  // enough extra roots for the whole camera cell, including its corners.
++  // Choose the plants only when crossing a cell boundary. Keep enough
++  // extra roots for the whole camera cell, including its corners.
+   const tiles = Math.ceil(Math.max(...groups.map((g) => g.range)) / 16)
+   const centre = new T.Vector3(Infinity, Infinity, Infinity)
+   const lastSeason = new T.Vector3(-1, -1, -1)
+@@ -616,8 +616,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
+     const winter = season.value.z, time = winter > .5 ? 3 : season.value.y > .5 ? 2 : season.value.x > .5 ? 0 : 1
+     for (const g of groups) {
+       g.roots.length = 0
+-      g.size = grownTo(g.mesh.name, time)
+-      g.share = stillUp(g.mesh.name, time)
++      g.size = grownTo(g.kind, time)
++      g.share = stillUp(g.kind, time)
+     }
+     for (let a = x - tiles; a <= x + tiles; a++) {
+       for (let b = z - tiles; b <= z + tiles; b++) {
+@@ -638,21 +638,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
+         }
+       }
+     }
+-    for (const { mesh, roots } of groups) {
+-      mesh.visible = roots.length > 0
+-      if (!mesh.visible) continue
+-      const geo = mesh.geometry
+-      let buffer = geo.getAttribute('root')
+-      if (!buffer || buffer.array.length < roots.length) {
+-        if (buffer) geo.dispose()
+-        buffer = new T.InstancedBufferAttribute(new Float32Array(Math.max(128, roots.length * 2)), 4)
+-        buffer.setUsage(T.DynamicDrawUsage)
+-        geo.setAttribute('root', buffer)
+-      }
+-      geo.instanceCount = roots.length / 4
+-      buffer.array.set(roots)
+-      buffer.needsUpdate = true
+-    }
++    fill(groups.map(({ roots }) => roots))
+     return stampPlants
+   }
+ }
+diff --git a/src/woodFloorModel.js b/src/woodFloorModel.js
+index 7640d0d..0297806 100644
+--- a/src/woodFloorModel.js
++++ b/src/woodFloorModel.js
+@@ -2,6 +2,7 @@ import * as T from 'three'
+ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+ import { barkTexture } from './branchAtlas.js'
+ import { litterMap } from './forestFloor.js'
++import { cullCopies } from './spatialBatches.js'
+ import { noise } from './stoneSurface.js'
+ import { anthill, anthillTop, boulderRim, boulderShapes, boulderTop, logShapes, stumpShapes } from './woodFloorPlan.js'
+ 
+@@ -277,6 +278,7 @@ export function woodFloorView(scene, camera, things, season, small, assets) {
+     mesh.count = 0
+     mesh.visible = false
+     mesh.frustumCulled = false
++    cullCopies(mesh)
+     mesh.receiveShadow = true
+     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+     mesh.name = kind
+diff --git a/src/world.js b/src/world.js
+index 527b49e..2bcdedc 100644
+--- a/src/world.js
++++ b/src/world.js
+@@ -182,6 +182,7 @@ import { catPaths } from './catPaths.js'
+ import { solidHouses } from './solidHouses.js'
+ import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
+ import { orderDrawing } from './drawOrder.js'
++import { joinPieces } from './inOneCall.js'
+ import { drawAgain } from './sameAgain.js'
+ import { foodPhotos } from './foodModel.js'
+ import { flow } from './liquid.js'
+@@ -379,7 +380,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   barkTexture(painting)
+   branchAtlas(painting)
+   const shade = treeShade()
+-  const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
++  const { samples, lay, shelter, gatherFar } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
+   // In each pause from here on, send the graphics card one picture that is ready.
+   // Ask for some of the programs too, once they are known. The graphics card takes one
+   // thing after another, and the page stands still while too much is waiting there.
+@@ -937,6 +938,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   })
+   orderDrawing(renderer)
+   drawAgain(renderer)
++  // A phone lets go of each piece by itself.
++  if (!small || software) joinPieces(scene)
+   await rest()
+   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H))
+   drawNear(renderer, limitRidges.land)
+@@ -1342,7 +1345,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+       painting?.close()
+       // Hands and feet find the furniture from now on too.
+       seen.refresh()
+-    })
++      return inSlices(gatherFar())
++    }).then(ground => scene.add(ground))
+   }
+   if (small && !software) {
+     keepOnCard(gl, scene)
+diff --git a/tools/bed.mjs b/tools/bed.mjs
+new file mode 100644
+index 0000000..a4da621
+--- /dev/null
++++ b/tools/bed.mjs
+@@ -0,0 +1,23 @@
++import assert from 'node:assert/strict'
++
++// The plants that a bed draws (see src/mixedBed.js), read the way the shader does it: the number of the shape
++// and the numbers of the plant. Each of them has every face of its shape.
++export function plantsIn({ geometry, material, visible }, shapes, lists, size) {
++  if (!visible) return []
++  const { attributes: { position: { array: places } }, index: { array: index }, drawRange: { start, count } } = geometry
++  const numbers = (name, i, many) => Array.from(material.uniforms[name].value.image.data.slice(i, i + many))
++  const width = lists.reduce((sum, name) => sum + shapes[0].attributes[name].itemSize, 0), step = 4 * Math.ceil(width / 4)
++  const firsts = [], found = []
++  let total = 0
++  for (const { attributes } of shapes) {
++    firsts.push(total)
++    for (let i = 0; i < attributes.position.count; i++, total++)
++      assert.deepEqual(numbers('corners', step * total, width), lists.flatMap(name => Array.from(attributes[name].array.slice(attributes[name].itemSize * i, attributes[name].itemSize * (i + 1)))))
++  }
++  for (let at = start; at < start + count;) {
++    const corner = places[2 * index[at]], plant = places[2 * index[at] + 1], kind = firsts.findLastIndex(first => first <= corner)
++    for (const k of shapes[kind].index.array) assert.deepEqual([...places.slice(2 * index[at], 2 * index[at++] + 2)], [firsts[kind] + k, plant])
++    found.push([kind, ...numbers('plants', 4 * Math.ceil(size / 4) * plant, size)])
++  }
++  return found
++}
+diff --git a/tools/test_field.mjs b/tools/test_field.mjs
+index d5d1655..abd39ee 100644
+--- a/tools/test_field.mjs
++++ b/tools/test_field.mjs
+@@ -7,6 +7,8 @@ import { fieldView, flowerShape } from '../src/fieldView.js'
+ import { flowerHeads } from '../src/flowerHeads.js'
+ import { insects } from '../src/insects.js'
+ import { kinds } from '../src/wildPlants.js'
++import { mixedBed } from '../src/mixedBed.js'
++import { plantsIn } from './bed.mjs'
+ import { treeKinds } from '../src/treeKinds.js'
+ import * as T from 'three'
+ 
+@@ -143,6 +145,17 @@ test('every flower has a sound shape, near and far', () => {
+   }
+ })
+ 
++test('plants of many kinds go out in one call, each with the corners of its own shape', () => {
++  const lists = ['position', 'hub', 'paint'], shapes = flowers.slice(0, 3).map(name => flowerShape(name, true)), material = new T.ShaderMaterial(), { mesh, fill } = mixedBed(shapes, lists, 5, material)
++  const plants = (kind, count) => Array.from({ length: count }, (_, i) => [kind, 10 * kind + i, 1, i, .5, i / 256]), rows = list => shapes.map((_, kind) => list.filter(p => p[0] === kind).flatMap(p => p.slice(1)))
++  // More and more of them, then a few, then none, then a few of another kind.
++  for (const list of [[...plants(0, 2), ...plants(2, 1)], [...plants(0, 30), ...plants(1, 500), ...plants(2, 20)], plants(1, 3), [], plants(2, 4)]) {
++    fill(rows(list))
++    assert.equal(mesh.visible, list.length > 0)
++    assert.deepEqual(plantsIn(mesh, shapes, lists, 5), list)
++  }
++})
++
+ test('the grass near the walker is drawn, and gives way round a mushroom', () => {
+   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.5, .1, 300), plan = fieldPlan({ ...bare, soil: () => 0 })
+   camera.position.set(40, 1.7, 40)
+diff --git a/tools/test_performance.mjs b/tools/test_performance.mjs
+index f532e7c..94724b5 100644
+--- a/tools/test_performance.mjs
++++ b/tools/test_performance.mjs
+@@ -10,13 +10,14 @@ import { cell, usedParts } from './usedPhotos.mjs'
+ import { gaps } from './solidWalls.mjs'
+ import { layouts, unpack } from '../src/dataPack.js'
+ import { maskPath, masks, piece, pieceAt, pieces, texturePath } from '../src/sceneAssets.js'
+-import { batchBox, billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
++import { batchBox, billboardTiles, boundInstances, choose, cullByBox, cullCopies, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
+ import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
+ import { solidHouses } from '../src/solidHouses.js'
+ import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
+ import { orderDrawing, settle, shareLights } from '../src/drawOrder.js'
+ import { hillshade } from '../src/atlas.js'
+ import { hush, wakeAll } from '../src/quietShapes.js'
++import { joinFar, joinPieces } from '../src/inOneCall.js'
+ import { drawAgain } from '../src/sameAgain.js'
+ import { saplings } from '../src/saplings.js'
+ import { graniteField } from '../src/granite.js'
+@@ -595,6 +596,37 @@ test('effect layers with nothing in them are left out, also when they join later
+   assert.deepEqual([smoke, powder].map(drawn), [false, true])
+ })
+ 
++test('logs round the walker are left out while all of them are behind him, and never while a corner is in view', () => {
++  const logs = new T.InstancedMesh(new T.BoxGeometry(5, .4, .4).translate(1, 0, 0), new T.MeshBasicMaterial(), 3), camera = new T.PerspectiveCamera(60, 1.6, .1, 100)
++  const { position } = logs.geometry.attributes, v = new T.Vector3(), frustum = new T.Frustum(), matrix = new T.Matrix4(), seen = [0, 0]
++  cullCopies(logs)
++  const renderer = { info: { render: { frame: 0 } } }
++  const places = [[4, 0, 9, 1], [-7, 1, 6, .5], [2, 0, -3, 1.4]]
++  for (let count = 0; count <= 3; count++) {
++    logs.count = count
++    places.slice(0, count).forEach(([x, y, z, size], i) => logs.setMatrixAt(i, matrix.makeRotationY(i).scale(v.setScalar(size)).setPosition(x, y, z)))
++    for (let turn = 0; turn < 72; turn++) {
++      camera.rotation.y = turn * Math.PI / 36
++      camera.updateMatrixWorld()
++      frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
++      renderer.info.render.frame++
++      logs.onBeforeRender(renderer, null, camera)
++      const drawn = logs.count > 0
++      assert.ok(!drawn || logs.count === count)
++      logs.onAfterRender(renderer, null, camera)
++      assert.equal(logs.count, count)
++      let corner = false
++      for (let i = 0; i < count; i++) for (let k = 0; k < position.count; k++) {
++        logs.getMatrixAt(i, matrix)
++        corner ||= frustum.containsPoint(v.fromBufferAttribute(position, k).applyMatrix4(matrix))
++      }
++      assert.ok(drawn || !corner)
++      seen[+drawn]++
++    }
++  }
++  assert.ok(seen[0] > 130 && seen[1] > 60)
++})
++
+ test('the shadow matrix of the sun is sent only when it changes', () => {
+   const sent = [], uniform = { setValue(gl, list) { sent.push(list.map(m => [...m.elements])) } }, sun = new T.Matrix4()
+   settle(uniform)
+@@ -761,7 +793,7 @@ test('a shape that never changes is not asked again, and any change, copy or los
+ })
+ 
+ test('what shares its material with the thing before it is drawn the short way, unless anything about it has changed', () => {
+-  let bound = null, believed = null, place, thing, full = 0, hook = () => {}
++  let bound = null, believed = null, place, thing, full = 0, hook = () => {}, target = null
+   const drawn = [], shapes = new Map()
+   const gl = { TRIANGLES: 4, UNSIGNED_SHORT: 'two', UNSIGNED_INT: 'four', getParameter: () => bound, bindVertexArray(shape) { bound = shape } }
+   for (const name of ['drawElements', 'drawElementsInstanced', 'drawArrays', 'drawArraysInstanced']) gl[name] = (...rest) => {
+@@ -772,7 +804,7 @@ test('what shares its material with the thing before it is drawn the short way,
+   // Like Three, it only switches to a shape if it takes another one to be in use, also from one picture to
+   // the next, and it leaves out a shape of which nothing is to be drawn.
+   const renderer = {
+-    domElement: new EventTarget(), info: { update() {} }, getContext: () => gl, properties: { get: () => ({ currentProgram: programs[0] }) },
++    domElement: new EventTarget(), info: { update() {} }, getContext: () => gl, properties: { get: () => ({ currentProgram: programs[0] }) }, getRenderTarget: () => target,
+     render(scene, camera) {
+       for (const object of scene.children) {
+         hook(object)
+@@ -784,9 +816,11 @@ test('what shares its material with the thing before it is drawn the short way,
+     renderBufferDirect(camera, scene, geometry, material, object) {
+       if (geometry.drawRange.start > (geometry.index ?? geometry.attributes.position).count) return
+       const key = object.isInstancedMesh ? object : geometry
+-      if (!shapes.has(key)) shapes.set(key, { key: key.id })
+-      if (believed !== shapes.get(key)) gl.bindVertexArray(believed = shapes.get(key))
+-      assert.equal(bound, shapes.get(key), 'it draws the shape that it means to draw')
++      if (!shapes.has(key)) shapes.set(key, new Map())
++      const kinds = shapes.get(key), [program] = programs
++      if (!kinds.has(program)) kinds.set(program, { key: key.id })
++      if (believed !== kinds.get(program)) gl.bindVertexArray(believed = kinds.get(program))
++      assert.equal(bound, kinds.get(program), 'it draws the shape that it means to draw')
+       bound.index = geometry.index
+       full++
+     },
+@@ -815,6 +849,17 @@ test('what shares its material with the thing before it is drawn the short way,
+     ])
+   }
+   short()
++  // A mirror takes another program for the same things.
++  const mirror = () => {
++    target = {}
++    programs.reverse()
++    picture()
++    target = null
++    programs.reverse()
++    return full
++  }
++  assert.deepEqual([mirror(), mirror()], [6, 2])
++  short()
+   // Each of these is seen once by Three, and then the short way is right again.
+   const list = () => new T.InstancedBufferAttribute(new Float32Array(48), 16)
+   for (const change of [
+@@ -849,14 +894,16 @@ test('what shares its material with the thing before it is drawn the short way,
+   short()
+   hook = object => { if (object === row) material.needsUpdate = true }
+   assert.equal(picture(), 3)
+-  // A mirror draws a picture in the middle of the other one.
+-  hook = object => {
+-    if (object !== row) return
+-    hook = () => {}
+-    renderer.render(scene, new T.Camera())
++  // A mirror draws a picture in the middle of the other one. The first time everything is new to it.
++  for (const count of [9, 5]) {
++    hook = object => {
++      if (object !== row) return
++      hook = () => {}
++      renderer.render(scene, new T.Camera())
++    }
++    assert.equal(picture(), count)
++    short()
+   }
+-  assert.equal(picture(), 5)
+-  short()
+   // The material of the shadows is changed for each of them, and they are drawn without a scene.
+   const shadow = new T.MeshDepthMaterial()
+   hook = object => { if (object === row) for (const other of [second, last]) renderer.renderBufferDirect(camera, null, other.geometry, shadow, other, null) }
+@@ -904,7 +951,7 @@ test('what shares its material with the thing before it is drawn the short way,
+   picture()
+   assert.deepEqual([picture(), drawn.length], [3, 1])
+   road.geometry.setDrawRange(Infinity, Infinity)
+-  assert.deepEqual([picture(), drawn.length], [2, 1])
++  assert.deepEqual([picture(), drawn.length], [3, 0], 'the material is only got ready for the thing after it')
+   road.geometry.setDrawRange(0, Infinity)
+   assert.deepEqual([picture(), drawn.length], [3, 1])
+   // A picture that ends the short way, before one that begins with the thing that Three saw last.
+@@ -1980,6 +2027,303 @@ test('splitting a town-wide surface keeps every face, its order and its buffers'
+   assert.ok(ground.children.every(part => part.castShadow))
+ })
+ 
++// A graphics card for the real renderer of Three. It keeps lists and shapes, and notes what each call draws:
++// where the copies stand, or the faces of a thing that stands alone.
++function noteCard() {
++  let number = 0x10000, shape
++  const none = { at: [] }, bound = {}, calls = [], canvas = Object.assign(new EventTarget(), { width: 100, height: 100, style: {} })
++  const lists = [['position', 'FLOAT_VEC3', 0], ['instanceMatrix', 'FLOAT_MAT4', 1], ['instanceColor', 'FLOAT_VEC3', 5]]
++  const bytes = ({ buffer, byteOffset, byteLength }) => new Uint8Array(buffer.slice(byteOffset, byteOffset + byteLength))
++  const list = target => target === gl.ELEMENT_ARRAY_BUFFER ? shape.faces : bound[target]
++  const read = (at, copy, k = 0) => {
++    const { on, each, buffer, step, from } = shape.at[at]
++    assert.deepEqual([on, each], [true, 1])
++    return new Float32Array(buffer.data.buffer, copy * step + from + 4 * k, 1)[0]
++  }
++  shape = none
++  const gl = new Proxy({
++    canvas, calls, copied: 0, getContextAttributes: () => ({}), isContextLost: () => false, getExtension: () => null, getProgramInfoLog: () => '', getShaderInfoLog: () => '',
++    getShaderPrecisionFormat: () => ({ precision: 23 }),
++    getParameter: name => name === gl.VERTEX_ARRAY_BINDING ? shape === none ? null : shape : name === gl.ELEMENT_ARRAY_BUFFER_BINDING ? shape.faces : name === gl.VERSION ? 'WebGL 2.0' : name === gl.VIEWPORT || name === gl.SCISSOR_BOX ? [0, 0, 100, 100] : 16,
++    createShader: () => ({}), createProgram: () => ({}), createFramebuffer: () => ({}), createRenderbuffer: () => ({}), createTexture: () => ({}), createBuffer: () => ({}), createVertexArray: () => ({ at: [] }),
++    getProgramParameter: (program, name) => name === gl.ACTIVE_UNIFORMS ? 0 : name === gl.ACTIVE_ATTRIBUTES ? lists.length : true,
++    getActiveAttrib: (program, i) => ({ name: lists[i][0], type: gl[lists[i][1]], size: 1 }), getAttribLocation: (program, name) => lists.find(([other]) => other === name)[2],
++    checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE,
++    bindVertexArray(next) { shape = next ?? none },
++    bindBuffer(target, buffer) {
++      if (target === gl.ELEMENT_ARRAY_BUFFER) shape.faces = buffer
++      else bound[target] = buffer
++    },
++    bufferData(target, data) { list(target).data = typeof data === 'number' ? new Uint8Array(data) : bytes(data) },
++    bufferSubData(target, to, data) { list(target).data.set(bytes(data), to) },
++    copyBufferSubData(a, b, from, to, size) {
++      gl.copied++
++      assert.ok(from + size <= bound[a].data.length && to + size <= bound[b].data.length)
++      bound[b].data.set(bound[a].data.slice(from, from + size), to)
++    },
++    enableVertexAttribArray(i) { (shape.at[i] ??= {}).on = true },
++    vertexAttribDivisor(i, each) { (shape.at[i] ??= {}).each = each },
++    vertexAttribPointer(i, size, type, normalized, step, from) { Object.assign(shape.at[i] ??= {}, { buffer: bound[gl.ARRAY_BUFFER], step, from }) },
++    getVertexAttrib: i => shape.at[i]?.buffer,
++    drawElementsInstanced(mode, count, type, at, copies) { calls.push(Array.from({ length: copies }, (_, copy) => read(4, copy) + (shape.at[5]?.on ? read(5, copy, 1) : 0))) },
++    drawElements(mode, count) { calls.push(`${count} of ${shape.faces.data.length / 2}`) },
++  }, { get: (own, name) => name in own ? own[name] : own[name] = /^[A-Z]/.test(name) ? number++ : () => {} })
++  return gl
++}
++
++test('copies of a thing that stand in cells are drawn in one call, as soon as the same of them are in view for a while', () => {
++  const gl = noteCard(), renderer = new T.WebGLRenderer({ canvas: gl.canvas, context: gl }), scene = new T.Scene(), camera = new T.PerspectiveCamera()
++  drawAgain(renderer)
++  camera.lookAt(1, 0, 0)
++  const box = new T.BoxGeometry(), coarse = new T.BufferAttribute(box.index.array.slice(0, 6), 1), material = new T.MeshBasicMaterial(), wanted = []
++  const place = new T.Matrix4(), paint = new T.Color()
++  // Four copies each, at 10 to 13, 20 to 23 and so on. The hundredths are their colour.
++  const shapeOf = geometry => geometry.setAttribute('position', box.attributes.position).setIndex(box.index)
++  const cells = [1, 2, 3, 4].map(k => {
++    const cell = new T.InstancedMesh(shapeOf(new T.BufferGeometry()), material, 4)
++    for (let i = 0; i < 4; i++) {
++      cell.setMatrixAt(i, place.setPosition(10 * k + i, 0, 0))
++      cell.setColorAt(i, paint.setRGB(0, k / 128, 0))
++    }
++    wanted[k] = 4
++    choose(cell, () => { cell.count = wanted[k] })
++    return cell
++  })
++  const all = (k, count = 4, more = k / 128) => Array.from({ length: count }, (_, i) => 10 * k + i + more), [first, second, third, last] = cells
++  const show = (...things) => {
++    scene.children = things
++    for (const thing of things) thing.frustumCulled = false
++  }
++  // What the next picture draws, and how many lists the card copies for that.
++  const picture = () => {
++    gl.calls.length = gl.copied = 0
++    renderer.render(scene, camera)
++    return [[...gl.calls], gl.copied]
++  }
++  show(...cells)
++  assert.deepEqual(picture(), [[all(1), all(2), all(3), all(4)], 0], 'the first time each by itself')
++  assert.deepEqual(picture(), [[[...all(1), ...all(2), ...all(3), ...all(4)]], 8])
++  for (let i = 0; i < 3; i++) assert.deepEqual(picture(), [[[...all(1), ...all(2), ...all(3), ...all(4)]], 0])
++  // One of them is further away and shows fewer. What stands before it can stay.
++  wanted[3] = 2
++  assert.deepEqual(picture(), [[[...all(1), ...all(2), ...all(3, 2), ...all(4)]], 4])
++  for (let i = 0; i < 3; i++) picture()
++  show(...cells.slice(1))
++  assert.deepEqual(picture(), [[[...all(2), ...all(3, 2), ...all(4)]], 6])
++  // Seen from the other end the last one is the nearest, and that alone changes nothing.
++  for (let i = 0; i < 3; i++) picture()
++  camera.position.x = 60
++  camera.lookAt(0, 0, 0)
++  assert.deepEqual(picture(), [[[...all(2), ...all(3, 2), ...all(4)]], 0])
++  // A copy is painted and another one moved.
++  second.setColorAt(3, paint.setRGB(0, .5, 0))
++  third.setMatrixAt(1, place.setPosition(39, 0, 0))
++  second.instanceColor.needsUpdate = third.instanceMatrix.needsUpdate = true
++  const changed = [...all(4), 30 + 3 / 128, 39 + 3 / 128, ...all(2, 3), 23.5]
++  assert.deepEqual(picture(), [[changed], 6])
++  // While the cells in view change all the time, each of them is drawn by itself.
++  const counts = []
++  for (let i = 0; i < 20; i++) {
++    wanted[2] = 1 + i % 3
++    const [calls] = picture()
++    assert.deepEqual(calls.flat().sort(), [...all(4), 30 + 3 / 128, 39 + 3 / 128, ...all(2, wanted[2])].sort())
++    counts.push(calls.length)
++  }
++  assert.ok(counts.filter(n => n === 3).length > 14, counts.join())
++  for (let i = 0; i < 10; i++) picture()
++  assert.equal(picture()[0].length, 1)
++  camera.position.x = 0
++  camera.lookAt(1, 0, 0)
++  // One that is not in view at this distance, and one that is drawn with fewer faces.
++  Object.assign(wanted, { 1: 4, 2: 0, 3: 1 })
++  show(...cells)
++  first.geometry.setIndex(coarse)
++  last.geometry.setIndex(coarse)
++  for (let i = 0; i < 12; i++) picture()
++  assert.deepEqual(picture(), [[[...all(1), ...all(4)], all(3, 1)], 0])
++  first.geometry.setIndex(box.index)
++  last.geometry.setIndex(box.index)
++  // Whatever does more before it is drawn, stands elsewhere or has another shadow stays by itself.
++  wanted[2] = wanted[3] = 1
++  let done = 0
++  first.onBeforeRender = () => done++
++  for (let i = 0; i < 12; i++) picture()
++  assert.deepEqual([picture()[0], done], [[all(1), [...all(2, 1), ...all(3, 1), ...all(4)]], 13])
++  second.position.x = 1
++  third.receiveShadow = true
++  for (let i = 0; i < 12; i++) picture()
++  assert.deepEqual(picture()[0], [all(1), all(2, 1), all(3, 1), all(4)])
++  second.position.x = 0
++  third.receiveShadow = false
++  // A mirror sees the town from elsewhere while the picture is drawn.
++  const target = new T.WebGLRenderTarget(8, 8), mirror = new T.Mesh(new T.PlaneGeometry(), new T.MeshBasicMaterial())
++  let seen
++  mirror.onBeforeRender = () => {
++    mirror.visible = false
++    wanted[4] = 2
++    renderer.setRenderTarget(target)
++    renderer.render(scene, new T.PerspectiveCamera())
++    renderer.setRenderTarget(null)
++    seen = gl.calls.splice(0)
++    wanted[4] = 4
++    mirror.visible = true
++  }
++  mirror.renderOrder = -1
++  show(...cells, mirror)
++  for (let i = 0; i < 12; i++) picture()
++  assert.deepEqual(picture()[0], ['6 of 6', all(1), [...all(2, 1), ...all(3, 1), ...all(4)]])
++  assert.deepEqual(seen, [all(1), all(2, 1), all(3, 1), all(4, 2)])
++  // Another one is finished before the picture begins.
++  show(...cells)
++  scene.onBeforeRender = () => {
++    if (renderer.getRenderTarget()) return
++    renderer.setRenderTarget(target)
++    renderer.render(scene, new T.PerspectiveCamera())
++    renderer.setRenderTarget(null)
++    seen = gl.calls.splice(0)
++  }
++  for (let i = 0; i < 3; i++) picture()
++  assert.deepEqual([picture()[0], seen.length], [[all(1), [...all(2, 1), ...all(3, 1), ...all(4)]], 4])
++  scene.onBeforeRender = () => {}
++  // Copies of a shape with lists of its own.
++  const woods = [5, 6, 7].map(k => {
++    const shape = shapeOf(new T.InstancedBufferGeometry()), places = new T.InstancedBufferAttribute(new Float32Array(64), 16)
++    for (let i = 0; i < 4; i++) place.setPosition(10 * k + i, 0, 0).toArray(places.array, 16 * i)
++    const wood = new T.Mesh(shape.setAttribute('instanceMatrix', places), new T.MeshBasicMaterial())
++    choose(wood, () => { shape.instanceCount = k === 6 ? 3 : Infinity })
++    return wood
++  })
++  woods[1].material = woods[2].material = woods[0].material
++  show(...woods, ...cells.slice(1))
++  for (let i = 0; i < 12; i++) picture()
++  const together = [[...all(2, 1), ...all(3, 1), ...all(4)], [...all(5, 4, 0), ...all(6, 3, 0), ...all(7, 4, 0)]]
++  assert.deepEqual(picture(), [together, 0])
++  // A new graphics card knows nothing of the old lists.
++  gl.canvas.dispatchEvent(new Event('webglcontextrestored'))
++  assert.equal(picture()[0].length, 6)
++  assert.deepEqual(picture()[0], together)
++})
++
++test('pieces of a shape are drawn in one call, and each of them only as far as it wants', () => {
++  const position = [], index = []
++  for (let i = 0; i < 100000; i++) {
++    const x = (i * 7919) % 1600 - 800, z = (i * 104729) % 1400 - 700, k = position.length / 3
++    position.push(x, 0, z, x + 2, 0, z, x, 0, z + 2)
++    index.push(k, k + 1, k + 2)
++  }
++  function pictures(together, extension) {
++    const material = new T.MeshLambertMaterial(), scene = new T.Scene(), camera = new T.Camera(), calls = []
++    const ground = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(position, 3)).setIndex(index), material)
++    const stone = new T.Mesh(new T.BoxGeometry(), material)
++    scene.add(ground, stone)
++    cullCells(scene)
++    const parts = [ground, ...ground.children], hooks = []
++    assert.ok(parts.length > 4)
++    // Another thing with the same material stands in the middle. The first piece is out of sight, and of the next one only a part is in view.
++    const things = [...parts.slice(0, 3), stone, ...parts.slice(3)]
++    let picture = 0
++    things.forEach((mesh, i) => {
++      const full = mesh.geometry.index, coarse = new T.BufferAttribute(full.array.slice(0, 30), 1)
++      mesh.onBeforeRender = function (...rest) {
++        hooks.push(['before', this === mesh && rest[3] === mesh.geometry && rest[4] === material && rest.length, i])
++        if (i < 2) mesh.geometry.setDrawRange(i ? 300 : Infinity, 600)
++        // Later on some of them take fewer faces for the distance.
++        if (i === 2 || i === 4 || i === 6) mesh.geometry.setIndex(picture > 2 ? coarse : full)
++      }
++      mesh.onAfterRender = function () {
++        hooks.push(['after', this === mesh, i])
++        mesh.geometry.setDrawRange(0, Infinity)
++      }
++    })
++    let bound, whole
++    const elements = geometry => geometry.index.array, faces = [], stones = []
++    const draw = (count, at) => {
++      const { array } = whole.index, first = at / array.BYTES_PER_ELEMENT
++      ;(whole === stone.geometry ? stones : faces).push(...array.slice(first, first + count))
++    }
++    const gl = {
++      TRIANGLES: 4, UNSIGNED_SHORT: 2, UNSIGNED_INT: 4, getParameter: () => bound, bindVertexArray(shape) { bound = shape; whole = shape.geometry },
++      getExtension: name => extension && name === 'WEBGL_multi_draw' ? {
++        multiDrawElementsWEBGL(mode, counts, a, type, starts, b, n) {
++          calls.push(n)
++          assert.deepEqual([mode, type, a, b], [4, 4, 0, 0])
++          for (let i = 0; i < n; i++) draw(counts[i], starts[i])
++        },
++      } : null,
++      drawElements(mode, count, type, at) { calls.push(1); draw(count, at) },
++    }
++    const opaque = [], shapes = new Map(), map = {}
++    const renderer = {
++      domElement: new EventTarget(), info: { update() {} }, getContext: () => gl, properties: { get: () => ({ currentProgram: { getUniforms: () => ({ map }) } }) },
++      renderLists: { get: () => ({ opaque }) }, getRenderTarget: () => null,
++      render(scene, camera) {
++        const { opaque } = this.renderLists.get(scene, 0)
++        opaque.length = 0
++        for (const object of things) opaque.push({ object, geometry: object.geometry, material, group: null })
++        opaque.sort(() => 0)
++        for (const { object, geometry, group } of opaque) {
++          object.onBeforeRender(this, scene, camera, geometry, material, group)
++          this.renderBufferDirect(camera, scene, geometry, material, object, group)
++          object.onAfterRender(this, scene, camera, geometry, material, group)
++        }
++      },
++      renderBufferDirect(camera, scene, geometry) {
++        if (!shapes.has(geometry)) shapes.set(geometry, { geometry })
++        gl.bindVertexArray(shapes.get(geometry))
++        const { drawRange: { start, count }, index } = geometry
++        if (geometry.instanceCount !== 0) gl.drawElements(4, Math.min(count, index.count - start), 4, start * elements(geometry).BYTES_PER_ELEMENT)
++      },
++    }
++    scene.updateMatrixWorld()
++    drawAgain(renderer)
++    if (together) joinPieces(scene)
++    const found = []
++    for (; picture < 5; picture++) {
++      calls.length = faces.length = stones.length = hooks.length = 0
++      renderer.render(scene, camera)
++      found.push({ calls: [...calls], faces: [...faces], stones: [...stones], hooks: hooks.filter(([kind]) => kind === 'before').sort((a, b) => a[2] - b[2]), pieces: parts.length })
++    }
++    assert.ok(hooks.every(([, right]) => right))
++    return found
++  }
++  const apart = pictures(false, true), together = pictures(true, true), without = pictures(true, false)
++  for (let i = 0; i < 5; i++) for (const other of [together, without]) {
++    const inOrder = ({ faces }) => i > 2 ? [...faces].sort((a, b) => a - b) : faces
++    assert.deepEqual(inOrder(other[i]), inOrder(apart[i]))
++    assert.deepEqual([other[i].stones, other[i].hooks], [apart[i].stones, apart[i].hooks])
++  }
++  for (const { calls, pieces } of together.slice(0, 3)) assert.deepEqual(calls, [pieces - 1, 1])
++  assert.equal(without[2].calls.length, apart[2].calls.length)
++})
++
++test('far tiles of the ground take the same corners from one shape as they have themselves', () => {
++  const n = 5, far = new T.BufferAttribute(new Uint16Array([0, 10, 2, 2, 10, 12, 12, 4, 2, 14, 4, 12, 24, 14, 12]), 1)
++  const numbers = (size, by) => Float32Array.from({ length: n * n * size }, (_, i) => by * i + i % 7)
++  const tiles = [1, 2, 3].map(by => {
++    const tile = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(numbers(3, by), 3)).setAttribute('uv', new T.BufferAttribute(numbers(2, by), 2))
++    tile.setAttribute('moss', new T.BufferAttribute(Uint8Array.from(numbers(1, by)), 1, true))
++    // One tile stands in the open.
++    if (by !== 2) tile.setAttribute('grove', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(Uint8Array.from(numbers(6, by)), 6), 4, 1, true))
++    return tile
++  })
++  const steps = joinFar(tiles, far)
++  let step
++  do step = steps.next(); while (!step.done)
++  const { value: holder } = step
++  const { whole } = tiles[0].part, scene = new T.Scene().add(holder)
++  scene.updateMatrixWorld()
++  assert.ok(whole.index.count === 3 * far.count && whole.attributes.position.count < 3 * n * n, 'only the corners that are needed')
++  assert.ok(!holder.isMesh && !holder.material.visible && !holder.frustumCulled && holder.geometry === whole && whole.instanceCount === 0, 'it is sent, but never drawn')
++  const read = (list, corner) => Array.from({ length: list.itemSize }, (_, k) => list.getComponent(corner, k))
++  tiles.forEach(({ attributes, part }, i) => {
++    assert.ok(part.whole === whole && part.own === far)
++    for (let k = 0; k < far.count; k++) for (const name of ['position', 'uv', 'moss', 'grove']) {
++      const corner = whole.index.array[part.first + k]
++      assert.deepEqual(read(whole.attributes[name], corner), attributes[name] ? read(attributes[name], far.array[k]) : [0, 0, 0, 1], `${name} of tile ${i}`)
++    }
++  })
++})
++
+ test('dense saplings keep their roots and shared detail while groups behind the eye can be skipped', () => {
+   const scene = new T.Scene()
+   const roots = Array.from({ length: 256 }, (_, i) => [2 + 4 * (i % 16), 2 + 4 * (i >> 4), 1])
+diff --git a/tools/test_stretches.mjs b/tools/test_stretches.mjs
+index e3515f7..40c3359 100644
+--- a/tools/test_stretches.mjs
++++ b/tools/test_stretches.mjs
+@@ -90,7 +90,7 @@ test('of a long shape only the part that can be in view is drawn, also after a s
+ 
+ test('only fixed shapes are drawn in parts, one is measured for each picture, and their own hooks stay', () => {
+   const scene = new T.Scene(), camera = eye(3), calls = []
+-  const first = road(), second = road(), moved = new T.Mesh(first.geometry, first.material), changing = road(), short = road(index.slice(0, 6000))
++  const first = road(), second = road(), moved = new T.Mesh(first.geometry, first.material), changing = road(), short = new T.Mesh(new T.SphereGeometry(20), first.material)
+   moved.position.x = 40
+   second.onBeforeRender = second.onAfterRender = function (...rest) { calls.push([this, rest.length]) }
+   scene.add(first, second, moved, changing, short)
+@@ -109,6 +109,27 @@ test('only fixed shapes are drawn in parts, one is measured for each picture, an
+   assert.deepEqual(parts(), [true, false, false, false, false])
+ })
+ 
++test('a small shape that is scattered over the town is left out while nothing of it can be in view', () => {
++  // Signs stand in groups along the road.
++  const signs = () => road(index.filter((_, i) => i % 11250 < 360)), scene = new T.Scene(), [mesh, other, part, always] = Array.from({ length: 4 }, signs)
++  always.frustumCulled = false
++  mesh.add(part)
++  scene.add(mesh, other, always)
++  const { renderer, draw } = painter(scene)
++  drawStretches(renderer, scene, flat)
++  // Three does not ask whether the last one is in view, and the part goes with the thing that it belongs to.
++  for (const { onBeforeRender } of [part, always]) assert.equal(onBeforeRender, T.Object3D.prototype.onBeforeRender)
++  let nothing = 0
++  for (let turn = 0; turn < 60; turn++) {
++    const camera = eye(turn), drawn = draw(camera)
++    complete(camera, mesh, drawn.get(mesh))
++    // All of them are measured for the first picture.
++    assert.deepEqual(drawn.get(other), drawn.get(mesh))
++    if (drawn.get(mesh).share === 0) nothing++
++  }
++  assert.ok(nothing > 12, `${nothing}`)
++})
++
+ test('a shape that takes another list of faces from further away chooses again', () => {
+   const scene = new T.Scene(), mesh = road(), near = mesh.geometry.index, camera = eye(3)
+   // Every fifth face.
+diff --git a/tools/test_walk.mjs b/tools/test_walk.mjs
+index c2e5940..91eb2e3 100644
+--- a/tools/test_walk.mjs
++++ b/tools/test_walk.mjs
+@@ -145,7 +145,8 @@ import { addCrown, heldAt, plantShrub, plantTree } from '../src/treePlacement.js
+ import { treeShade } from '../src/treeShade.js'
+ import { driftingLeaves } from '../src/forestFloor.js'
+ import { lilyBeds, waterLilies } from '../src/waterLilies.js'
+-import { plantPatches, wildPlants } from '../src/wildPlants.js'
++import { kinds as plantKinds, plantPatches, plantShape, wildPlants } from '../src/wildPlants.js'
++import { plantsIn } from './bed.mjs'
+ import { nearbyTrees, treeLimits, treeShape } from '../src/treeDetail.js'
+ import { footpaths, pathLift } from '../src/footpaths.js'
+ import { roadProfiles, gravelWidth } from '../src/roadSurface.js'
+@@ -4962,22 +4963,14 @@ test('walking past a cell edge keeps plant roots fixed and snow clears only soft
+   const patches = plantPatches(plants, roadIndex([]), footpaths(), () => false)
+   const season = { value: new THREE.Vector3() }
+   const camera = new THREE.PerspectiveCamera()
+-  const stream = wildPlants(scene, patches, season, { value: 0 }, { value: 0 }, true, null)
++  const stream = wildPlants(scene, patches, season, { value: 0 }, { value: 0 }, true, null), shapes = plantKinds.map(plantShape)
++  assert.ok(shapes.every(({ attributes }) => attributes.position.array.every(Number.isFinite)))
+   function visit(x, y = 1) {
+     camera.position.set(x, y, 0)
+     shade.update(camera.position, stream(camera))
+-    const nearby = []
+-    for (const { name, geometry: geo, visible } of scene.children) {
+-      if (!visible) continue
+-      assert.ok(geo.attributes.position.array.every(Number.isFinite))
+-      assert.ok(geo.index.array.every(n => n < geo.attributes.position.count))
+-      const { root } = geo.attributes
+-      for (let i = 0; i < geo.instanceCount; i++) {
+-        const p = new THREE.Vector4().fromBufferAttribute(root, i)
+-        if (Math.hypot(p.x - 16, p.z) < 12) nearby.push([name, ...p.toArray()])
+-      }
+-    }
+-    return nearby
++    assert.equal(scene.children.length, 1, 'all kinds go out in one call')
++    const all = plantsIn(scene.children[0], shapes, ['position', 'surface'], 4)
++    return all.filter(([, x, , z]) => Math.hypot(x - 16, z) < 12).map(([kind, ...root]) => [plantKinds[kind], ...root])
+   }
+   const summer = visit(15.99)
+   assert.equal(new Set(summer.map(row => row[0])).size, 7)

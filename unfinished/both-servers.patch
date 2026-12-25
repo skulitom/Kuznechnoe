@@ -1,0 +1,65 @@
+diff -ru /home/user/Kuznechnoe/.claude/worktrees/wf_54e244b5-9e2-8/src/evenPace.js p2/src/evenPace.js
+--- /home/user/Kuznechnoe/.claude/worktrees/wf_54e244b5-9e2-8/src/evenPace.js	2026-12-24 20:26:46.823516567 +0000
++++ p2/src/evenPace.js	2026-12-24 23:08:48.855364221 +0000
+@@ -32,6 +32,8 @@
+     // Older pages do not say when, and sleds have their own way.
+     if (t === undefined || p.ride != null) return clear(), false
+     const last = steps.at(-1)
++    // The same step by another road.
++    if (last && (t - last.t) % wrap === 0) return true
+     let start = last, at = t, gap = usual
+     if (last) {
+       at = last.t + ((t - last.t) % wrap + 1.5 * wrap) % wrap - wrap / 2
+diff -ru /home/user/Kuznechnoe/.claude/worktrees/wf_54e244b5-9e2-8/src/walkParty.js p2/src/walkParty.js
+--- /home/user/Kuznechnoe/.claude/worktrees/wf_54e244b5-9e2-8/src/walkParty.js	2026-12-24 23:04:11.496025681 +0000
++++ p2/src/walkParty.js	2026-12-24 23:07:53.032091155 +0000
+@@ -691,6 +691,13 @@
+           link = { id, conn, me: conn.metadata?.me, lastSeen: Date.now(), ready: false, sendConditions: host && !!conditions, sendTV: new Set(Object.keys(channels)), sent: new Map(), standing: new Map(), times: new Map() }
+           r.links.set(id, link)
+           conn.on('way', () => r.links.get(id) === link && tellWays())
++          const lent = new Map()
++          conn.on('spare', lend => {
++            if (r.links.get(id) !== link || !link.lastPose) return
++            const give = (who, step, t) => { if (lent.get(who) !== step) { lent.set(who, step); lend((who === r.slot ? '' : 'from ' + who + ' ') + shorten(stamped(step, t))) } }
++            give(r.slot, JSON.stringify(sample()), time())
++            if (host) for (const other of r.links.values()) if (other !== link && other.step) give(other.id, other.step, other.t)
++          })
+           // A parcel is about to leave for a server. It takes the newest step along.
+           conn.on('leaving', () => {
+             if (r.links.get(id) !== link || !link.lastPose) return
+diff -ru /home/user/Kuznechnoe/.claude/worktrees/wf_54e244b5-9e2-8/src/walkPeer.js p2/src/walkPeer.js
+--- /home/user/Kuznechnoe/.claude/worktrees/wf_54e244b5-9e2-8/src/walkPeer.js	2026-12-24 22:44:10.465103996 +0000
++++ p2/src/walkPeer.js	2026-12-24 23:07:53.028596181 +0000
+@@ -66,6 +66,16 @@
+       timer = due - early > now ? setTimeout(leave, due - now) : (queueMicrotask(leave), true)
+     }
+     const say = (link, c, more) => server.send(host ? link.src : pass.id, { type: 'PLAY', c, k: link.id, ...more })
++    // The other server takes the newest steps as well, in case this one is held up.
++    let extra
++    function spare() {
++      const other = line.list.find(s => s !== server && s.open), h = []
++      extra = setTimeout(spare, other?.pace ?? 500)
++      if (!other || peer.destroyed) return
++      for (const link of links.values()) if (link.road === road && link.open) link.emit('spare', text => h.push([link.id, text]))
++      if (h.length) other.send(host ? all : pass.id, { type: 'PLAY', h })
++    }
++    setTimeout(spare, 0)
+     const road = {
+       kind: 'server', server,
+       get backlog() { return server.backlog },
+@@ -203,7 +213,14 @@
+   }
+ 
+   function play(message, server) {
+-    const { c, k, l, m, src } = message
++    const { c, k, l, m, src, h } = message
++    if (Array.isArray(h)) {
++      for (const [id, text] of h) {
++        const link = links.get(id)
++        if (link?.open && typeof text === 'string') { link.heard = Date.now(); link.emit('data', text, true) }
++      }
++      return
++    }
+     if (c === 'lead') return rival(message, server)
+     const road = roadOf(server)
+     if (Array.isArray(l) && Array.isArray(m)) {

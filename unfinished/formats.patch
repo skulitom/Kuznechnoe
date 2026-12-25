@@ -1,0 +1,282 @@
+Based on c0166bcc86c881e58e400b02cea887842bf9a05a of main.
+
+
+diff --git a/src/groundTiles.js b/src/groundTiles.js
+index d2fd5af..c3a99dd 100644
+--- a/src/groundTiles.js
++++ b/src/groundTiles.js
+@@ -8,9 +8,9 @@ const clamp = (x, low, high) => Math.max(low, Math.min(high, x))
+ 
+ // The shape of the ground, in 14 by 14 tiles. This is plain arithmetic on two
+ // million points, so a worker does it while the page builds the town. What a
+-// tile has in common with the others stays empty here: its list of faces, its
+-// dryness and its lack of infill. A worker has the time to measure the stretches
+-// of the lists as well (see stretches.js). The page does that later, bit by bit.
++// tile has in common with the others stays empty here: its list of faces and
++// its lack of infill. A worker has the time to measure the stretches of the
++// lists as well (see stretches.js). The page does that later, bit by bit.
+ export function groundTiles(heights, streams, infill, measuring = false) {
+   const dim = Math.sqrt(heights.length),
+     cell = 5600 / (dim - 1),
+@@ -22,7 +22,6 @@ export function groundTiles(heights, streams, infill, measuring = false) {
+     for (let col = 0; col < 14; col++) {
+       const g = new T.BufferGeometry()
+       const positions = new Float32Array(count * 3),
+-        uv = new Float32Array(count * 2),
+         normals = new Float32Array(count * 3)
+       for (let j = 0, k = 0; j <= n; j++)
+         for (let i = 0; i <= n; i++, k++) {
+@@ -32,8 +31,6 @@ export function groundTiles(heights, streams, infill, measuring = false) {
+           positions[k * 3] = x * cell - 2800
+           positions[k * 3 + 1] = heights[q] * 0.01
+           positions[k * 3 + 2] = z * cell - 2800
+-          uv[k * 2] = x / (dim - 1)
+-          uv[k * 2 + 1] = 1 - z / (dim - 1)
+           const a = (heights[q - 1] ?? 0) - (heights[q + 1] ?? 0),
+             b = cell * 200,
+             c = (heights[q - dim] ?? 0) - (heights[q + dim] ?? 0),
+@@ -44,10 +41,16 @@ export function groundTiles(heights, streams, infill, measuring = false) {
+         }
+       g.setAttribute('position', new T.BufferAttribute(positions, 3))
+       g.setAttribute('normal', new T.BufferAttribute(normals, 3))
+-      g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+       const banks = []
+       const index = streams.carve(row, col, g, null, banks)
+       const { array } = g.attributes.position, points = array.length / 3
++      // Numbers of 16 bits are finer than anybody can see here and take up half the room. The graphics card
++      // wants four of them for a normal, so the last one tells how wet the bank is.
++      const normal = g.attributes.normal.array, wet = g.attributes.wet?.array, facing = new Int16Array(points * 4)
++      for (let k = 0; k < points; k++) {
++        for (let i = 0; i < 3; i++) facing[4 * k + i] = Math.round(normal[3 * k + i] * 32767)
++        if (wet) facing[4 * k + 3] = Math.round(wet[k] * 32767)
++      }
+       // Four local masks in the same four bytes as a single float. Interpolate
+       // on the ground mesh so the trails follow the slope without decals.
+       let fill = null
+@@ -68,9 +71,7 @@ export function groundTiles(heights, streams, infill, measuring = false) {
+       g.computeBoundingBox()
+       tiles.push({
+         position: array,
+-        normal: g.attributes.normal.array,
+-        uv: g.attributes.uv.array,
+-        wet: index && g.attributes.wet.array,
++        normal: facing,
+         fill,
+         index: index && index.array,
+         rooms: measuring && roomsAlong(index ? index.array : whole, g.attributes.position),
+@@ -85,7 +86,7 @@ export function groundTiles(heights, streams, infill, measuring = false) {
+ // The memory behind the tiles, to hand over instead of copying it.
+ export function buffersOf(tiles) {
+   const found = new Set()
+-  for (const { position, normal, uv, wet, fill, index, rooms, banks } of tiles)
+-    for (const array of [position, normal, uv, wet, fill, index, rooms, ...banks.map(bank => bank.index)]) if (array) found.add(array.buffer)
++  for (const { position, normal, fill, index, rooms, banks } of tiles)
++    for (const array of [position, normal, fill, index, rooms, ...banks.map(bank => bank.index)]) if (array) found.add(array.buffer)
+   return [...found]
+ }
+diff --git a/src/landscape.js b/src/landscape.js
+index 21d33e1..0c0ed1d 100644
+--- a/src/landscape.js
++++ b/src/landscape.js
+@@ -121,16 +121,18 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
+     courtWinter(s, season, assets)
+     minerals(s, assets)
+     s.vertexShader =
+-      'attribute float wet; attribute vec4 grove; attribute vec4 fillDepth; varying float bankWet,sandFill; varying vec4 stand; varying vec3 woodland;\n' +
++      'attribute vec4 wet; attribute vec4 grove; attribute vec4 fillDepth; varying float bankWet,sandFill; varying vec4 stand; varying vec3 woodland;\n' +
+       s.vertexShader.replace(
+         '#include <begin_vertex>',
+         `
+       #include <begin_vertex>
+-      bankWet=wet; stand=grove; sandFill=fillDepth.x; woodland=fillDepth.yzw;
++      bankWet=wet.w; stand=grove; sandFill=fillDepth.x; woodland=fillDepth.yzw;
+       rockP=position;
+       rockN=normal;
+     `,
+       )
++      // The aerial image and the maps cover all of the ground, with north at the top.
++      .replace('#include <uv_vertex>', 'vMapUv=(position.xz*vec2(1.,-1.)+2800.)/5600.;')
+     s.uniforms.season = season
+     for (const [k, v] of Object.entries({
+       cover,
+@@ -781,22 +783,19 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
+     }
+     return mat
+   })
+-  // Most tiles have neither infill nor banks. Share their zeros on the CPU and GPU.
+-  const blank = new T.BufferAttribute(new Uint8Array(4 * (n + 1) ** 2), 4, true)
+-  const dry = new T.BufferAttribute(new Float32Array((n + 1) ** 2), 1)
+   const boxOf = ([x, y, z, u, v, w]) => new T.Box3(new T.Vector3(x, y, z), new T.Vector3(u, v, w))
+   const laid = []
+   // Lay the tiles once their shapes are known. See groundTiles.js.
+   function lay(shapes) {
++    // Most tiles have no infill. Share the zeros of the largest one on the CPU and GPU.
++    const blank = new T.BufferAttribute(new Uint8Array(4 * Math.max(...shapes.map(({ position }) => position.length / 3))), 4, true)
+     shapes.forEach((shape, i) => {
+       const row = Math.floor(i / 14), col = i % 14
+       const g = new T.BufferGeometry()
+-      const points = shape.position.length / 3
+       g.setAttribute('position', new T.BufferAttribute(shape.position, 3))
+-      g.setAttribute('normal', new T.BufferAttribute(shape.normal, 3))
+-      g.setAttribute('uv', new T.BufferAttribute(shape.uv, 2))
+-      g.setAttribute('wet', shape.wet ? new T.BufferAttribute(shape.wet, 1) : dry)
+-      g.setAttribute('fillDepth', shape.fill || points !== blank.count ? new T.BufferAttribute(shape.fill ?? new Uint8Array(points * 4), 4, true) : blank)
++      g.setAttribute('normal', new T.BufferAttribute(shape.normal, 4, true))
++      g.setAttribute('wet', g.attributes.normal)
++      g.setAttribute('fillDepth', shape.fill ? new T.BufferAttribute(shape.fill, 4, true) : blank)
+       const near = shape.index ? new T.BufferAttribute(shape.index, 1) : fine
+       g.setIndex(near)
+       if (shape.rooms) remember(g, shape.rooms)
+diff --git a/src/streams.js b/src/streams.js
+index 544eb9c..c143c99 100644
+--- a/src/streams.js
++++ b/src/streams.js
+@@ -272,10 +272,7 @@ export function channels(data, H, roads) {
+   // on the original terrain triangles. Both levels share the same rim.
+   function carve(row, col, g, original, banks) {
+     const patch = tiles.get(row * 14 + col)
+-    if (!patch) {
+-      g.setAttribute('wet', dry)
+-      return original
+-    }
++    if (!patch) return original
+     // Each subdivided cell replaces one coarse quad. Write straight to
+     // the final index buffer, including the untouched part of the tile.
+     let count = 10201, quads = 10000 - patch.length
+@@ -297,10 +294,8 @@ export function channels(data, H, roads) {
+     }
+     for (const [i, j] of squares) if (!cells.has(key(col * 100 + i, row * 100 + j))) quad(j * 101 + i, 101)
+     const positions = new Float32Array(count * 3),
+-      uv = new Float32Array(count * 2),
+       wet = new Float32Array(count)
+     positions.set(g.attributes.position.array)
+-    uv.set(g.attributes.uv.array)
+     const streamStart = cursor
+     // Each fine cell has its own vertices. Write neighbouring cells
+     // consecutively so a busy tile can draw just the banks in view.
+@@ -321,8 +316,6 @@ export function channels(data, H, roads) {
+           positions[3 * k + 1] = s?.y ?? h
+           positions[3 * k + 2] = z
+           wet[k] = s?.wet ?? 0
+-          uv[k * 2] = x / 5600 + 0.5
+-          uv[k * 2 + 1] = 0.5 - z / 5600
+           if (i < n && j < n) quad(k, n + 1)
+           k++
+         }
+@@ -337,14 +330,13 @@ export function channels(data, H, roads) {
+     }
+     const normal = g.attributes.normal.array
+     g.setAttribute('position', new T.BufferAttribute(positions, 3))
+-    g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+     g.setAttribute('wet', new T.BufferAttribute(wet, 1))
+     g.setIndex(new T.BufferAttribute(idx, 1))
+     indexedNormals(g, normal, streamStart)
+     if (split) g.setIndex(new T.BufferAttribute(idx.subarray(0, streamStart), 1))
+     return g.index
+   }
+-  const dry = new T.BufferAttribute(new Float32Array(10201), 1), squares = inStrips(100)
++  const squares = inStrips(100)
+   function inside(x, z, margin = 0) {
+     if (nearMarsh(x, z)) return marshDepth(x, z) > -1.21 - margin
+     if (!cut[grid(x, z)]) return false
+diff --git a/src/streetLighting.js b/src/streetLighting.js
+index 9d27195..abefc27 100644
+--- a/src/streetLighting.js
++++ b/src/streetLighting.js
+@@ -41,17 +41,20 @@ export function lampField(lights) {
+ // The terrain already uses the available texture units on small GPUs.
+ // Interpolate the same footprint on the terrain grid with one byte per vertex.
+ // The banks of a tile are drawn from the points of the tile, so they share its light too.
++// No lamp reaches most tiles. They all share the zeros of the largest one.
+ export function terrainLight(geometry, field) {
+-  const p = geometry.attributes.position, lit = field.lit ??= new Map()
++  const p = geometry.attributes.position, lit = field.lit ??= new Map(), dark = field.dark ??= new T.BufferAttribute(new Uint8Array(), 1, true)
+   if (!lit.has(p)) {
+     const { data, width, height } = field.map.image
+     const intensity = new Uint8Array(p.count)
+     const { array, count } = p, { x: west, y: north } = field.box
++    let any = 0
+     for (let i = 0; i < count; i++) {
+       const x = Math.floor(array[3 * i] - west), z = Math.floor(array[3 * i + 2] - north)
+-      if (x >= 0 && z >= 0 && x < width && z < height) intensity[i] = data[2 * (z * width + x)]
++      if (x >= 0 && z >= 0 && x < width && z < height) any |= intensity[i] = data[2 * (z * width + x)]
+     }
+-    lit.set(p, new T.BufferAttribute(intensity, 1, true))
++    if (!any && count > dark.count) Object.assign(dark, { array: intensity, count })
++    lit.set(p, any ? new T.BufferAttribute(intensity, 1, true) : dark)
+   }
+   geometry.setAttribute('streetLight', lit.get(p))
+ }
+diff --git a/tools/test_background.mjs b/tools/test_background.mjs
+index 891b047..0e13ad0 100644
+--- a/tools/test_background.mjs
++++ b/tools/test_background.mjs
+@@ -222,16 +222,26 @@ test('the ground is whole: tiles meet at their edges and every list of faces sta
+   assert.equal(shaped.length, 14 * 14)
+   const side = (Math.sqrt(heights.length) - 1) / 14 + 1
+   const corner = (tile, row, col) => [...tile.position.slice((row * side + col) * 3, (row * side + col) * 3 + 3)]
++  let damp = 0
+   for (let i = 0; i < shaped.length; i++) {
+     const tile = shaped[i], points = tile.position.length / 3
+-    assert.ok(tile.normal.length === points * 3 && tile.uv.length === points * 2 && (!tile.fill || tile.fill.length === points * 4))
+-    assert.ok(!tile.index || tile.wet.length === points, 'a tile with its own faces knows where it is wet')
++    assert.ok(tile.normal.length === points * 4 && (!tile.fill || tile.fill.length === points * 4))
++    // Four numbers of 16 bits: a normal, and how wet it is there.
++    let bent = 0, wet = 0
++    for (let k = 0; k < tile.normal.length; k += 4) {
++      bent = Math.max(bent, Math.abs(Math.hypot(tile.normal[k], tile.normal[k + 1], tile.normal[k + 2]) - 32767))
++      if (tile.normal[k + 3]) wet++
++    }
++    assert.ok(tile.normal instanceof Int16Array && bent < 2, `${bent}`)
++    assert.ok(tile.index ? wet < points : !wet, 'only a tile with faces of its own is wet, and not all of it')
++    if (wet) damp++
+     for (const list of [tile.index, ...tile.banks.map(bank => bank.index)]) if (list) assert.ok(list.every(k => k < points))
+     if (i % 14 < 13 && !tile.index && !shaped[i + 1].index) for (const row of [0, side >> 1, side - 1])
+       assert.deepEqual(corner(tile, row, side - 1), corner(shaped[i + 1], row, 0))
+   }
+   assert.ok(shaped.some(tile => tile.index) && shaped.some(tile => !tile.index))
+   assert.equal(shaped.filter(tile => tile.fill).length, 6)
++  assert.ok(damp > 80, `${damp} tiles with a wet bank`)
+ })
+ 
+ test('the worker also tells how much room each stretch of the ground takes up', () => {
+diff --git a/tools/test_okunovka.mjs b/tools/test_okunovka.mjs
+index bb1d650..338b285 100644
+--- a/tools/test_okunovka.mjs
++++ b/tools/test_okunovka.mjs
+@@ -86,6 +86,6 @@ test('the separately culled Okunovka banks keep every triangle and fit their bou
+     }
+   }
+   assert.equal(offset, whole.index.count)
+-  for (const key of ['position', 'wet', 'uv', 'normal'])
++  for (const key of ['position', 'wet', 'normal'])
+     assert.deepEqual(parts.attributes[key].array, whole.attributes[key].array)
+ })
+diff --git a/tools/test_walk.mjs b/tools/test_walk.mjs
+index c2e5940..a974ad9 100644
+--- a/tools/test_walk.mjs
++++ b/tools/test_walk.mjs
+@@ -4548,8 +4548,8 @@ test('every tile of ground keeps the shader details of the places on it', () =>
+   const places = findPlaces(glsl)
+   assert.deepEqual(places.map((p) => p.box), [[10, 30, -20, 20], [-90.5, -60, -8, 0], [40, Infinity, -Infinity, Infinity]])
+   // The texture coordinates behind `town` start at the south-west corner of the ground.
+-  const [ground, shapes] = ['landscape', 'groundTiles'].map(name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8'))
+-  assert.ok(shapes.includes('uv[k * 2 + 1] = 1 - z / (dim - 1)') && ground.includes('vec2 town=m-vec2(2800.);'))
++  const ground = readFileSync(new URL('../src/landscape.js', import.meta.url), 'utf8')
++  assert.ok(ground.includes('vMapUv=(position.xz*vec2(1.,-1.)+2800.)/5600.;') && ground.includes('vec2 town=m-vec2(2800.);'))
+   const none = withPlaces(glsl, new Set())
+   for (const kept of ['only a comment', 'd=3.', 'd=4.', 'd=5.', 'd=7.']) assert.ok(none.includes(kept), kept)
+   for (const cut of ['d=1.', 'd=2.', 'd=6.']) assert.ok(!none.includes(cut), cut)
+@@ -9039,6 +9039,12 @@ test('every roadside pole has a lens, halo and light on the road, including slop
+   assert.equal(bank.attributes.streetLight, terrain.attributes.streetLight)
+   assert.notEqual(other.attributes.streetLight, terrain.attributes.streetLight)
+   assert.deepEqual(other.attributes.streetLight.array, terrain.attributes.streetLight.array)
++  // No lamp reaches these. One list of zeros does for all of them, as long as the largest needs it.
++  const far = [3, 5, 2].map(n => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * n).fill(9000), 3)))
++  for (const tile of far) terrainLight(tile, field)
++  const dark = far[0].attributes.streetLight
++  assert.ok(far.every(tile => tile.attributes.streetLight === dark) && dark.count === 5)
++  assert.deepEqual([...dark.array], [0, 0, 0, 0, 0])
+   const m = new THREE.Matrix4()
+   let concrete = 0
+   lights.forEach(({ bulb }, i) => {

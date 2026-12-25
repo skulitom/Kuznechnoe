@@ -1,0 +1,2783 @@
+Based on f20e92c711980f013eb2c5fa7726feba63b7321d of main.
+
+    b997a8d Set out the small plants of the town only where somebody walks
+    
+    While the town loaded, the page set out every fern, clover and heather on the
+    whole map, 19,053 patches of 16 m, and then kept those small that stand beside
+    cairns, camps and fallen logs. Nobody sees farther than three patches. Now it
+    only notes in which square of 60 m each place lies. A patch is set out when
+    somebody on foot, a snake or an insect asks for it, a flight high above asks
+    for none, and what has to stay small is noted for the patch as well.
+    
+    In Node the noting takes 74 ms where the plants took about 480 ms, so the page
+    is ready about half a second sooner. The noted places keep some 15 MB more.
+    
+    All patches hold the same plants as before, whichever is asked for first (new
+    test), the 3,600 objects of the finished town are the same by day and on a
+    phone, and so are all 64,170 draws of 180 pictures at ten places and on the
+    walks from there. For this last comparison the old version got the one line that
+    sets out the plants before the insects look round after a jump. Until now they
+    knew only the flowers of the meadows then. Where they fly is left to chance on
+    every visit.
+    
+    
+    72de2d6 Plan the forest with three loops that do their work only once
+    
+    Rows of numbers from the worker are now appended by index instead of number by
+    number through an iterator (1.2 million of them take 13 to 17 ms in Node instead
+    of 32 to 37). The index of the trees works out the square of each tree once
+    instead of three times (29 to 35 ms instead of 52 to 68 for the three indices
+    together). The map of the land cover fills a whole stretch of a field at once
+    instead of square by square (24 to 29 ms instead of 43 to 51).
+    
+    Together about 60 ms less of the page's thread. The lists, the indices and the
+    map are the same number by number.
+    
+    
+    918ea87 Shape berries, nettles, birds and insects in the worker and paint snakes in the pauses
+    
+    Before the town appeared, the page shaped 42 small plants and animals point by
+    point: burdock, raspberries, nettles and the like took about 145 ms in Node,
+    the birds 47 ms and the butterflies and bees 33 ms. Then it painted the scales of
+    the snakes for another 48 ms. Nobody sees any of this from the first view.
+    
+    The worker for the ground now makes these shapes while the page plants the
+    trees, and the page takes them by name. What does not arrive in time it still
+    makes itself. The scales are painted in the pauses of the walk, like the rooms,
+    or on the spot if a snake is seen first.
+    
+    About 270 ms less of the page's thread. The shapes are the same number by number
+    (new test), and so are the 3,600 objects of the finished town. The price is a
+    larger script for the worker, 185 KB on the wire instead of 162. It is fetched
+    beside the page's own scripts.
+    
+    
+    0d33f3d Find the places of all surveyed trees in the worker
+    
+    The forest begins with a survey of 256,684 trees. For each one the page asked
+    whether it has room, how high it stands, whether it is one of the birches or
+    low stands of the photographs and where its roots hold on to the rock, and it
+    sowed the openings between them with grass and bushes: about 415 ms in Node on a
+    busy machine. The worker went through the same list already, only to say
+    which trees have no room.
+    
+    Now it does all of this once and hands over the trees and the openings as rows
+    of numbers. The page deals each tree the four numbers that it used up before,
+    so that nothing else in the town moves, and leaves out those on stones that only
+    the page knows. That takes 79 ms on the same machine, about 300 ms less. If the
+    worker is missing or late, the page calls the same function itself.
+    
+    The trees, bushes and tufts are the same (new test, with and without the
+    worker), and so are the 3,600 objects of the town by day and on a phone.
+    
+    
+    66dfe33 Cut the grass of the town back from paths, ponds and yards in the worker
+    
+    Before the first picture, the page went through 1.1 million tufts of grass to
+    take away those on a path, in a pond, among strawberries or, of late, under the
+    middle of a paved yard, and then sorted the tall ones into tiles with the box and
+    the height of each. That took about 470 ms in Node on a busy machine, and the
+    new look at the paved yards some 100 ms more.
+    
+    The page now sends its lists, its paths and its paved yards to the worker for the
+    ground before it plants the trees, and gets the finished tiles back when it
+    wants to draw them. About 120 ms are left on the page: packing the lists, and
+    the tufts in the openings of the woods, which it only knows after the trees. The
+    paths and the paved yards can now be asked without drawing them (pathTiles.js,
+    pavedGround.js), so that both sides use the same code.
+    
+    The tufts that are left are the same ones in the same order (new test with
+    paths, ponds and a yard), and so are the 3,600 objects of the town by day and on
+    a phone. Cutting keeps the worker busy for about 400 ms. If a slow machine is
+    not done with it in time, the page waits up to a second and a half and then
+    cuts the grass itself.
+    
+    
+    da6d1e1 Split far-reaching shapes into cells in one pass over their faces
+    
+    Shapes that reach across the town are cut into cells, so that only those in view
+    are drawn. For that the page went over all of their faces twice: once to learn
+    how large the pieces would be, and once more to sort them. The size of each
+    piece is now taken down while its faces are sorted, and the sphere round a shape
+    is only worked out if it is not cut in the end.
+    
+    About 50 ms less of the page's thread (the largest shapes, made up for a test,
+    take 229 to 300 ms in Node instead of 332 to 367). The same 91 pieces with the
+    same faces and the same bounds come out, and so do the 3,600 objects of the town.
+    
+    
+
+diff --git a/src/birdView.js b/src/birdView.js
+index dec100d..71f052a 100644
+--- a/src/birdView.js
++++ b/src/birdView.js
+@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+ import { birdIds, birds } from './birdPlan.js'
+ import { mostSeeds } from './feedPlan.js'
+ import { outsideView, viewSlope } from './spatialBatches.js'
++import { readyMade } from './unshaped.js'
+ 
+ const { PI, abs, cos, floor, hypot, max, min, sin, sqrt } = Math
+ const mix = (a, b, t) => a + (b - a) * t
+@@ -420,7 +421,7 @@ export function birdView(scene) {
+   }
+   const meshes = {}
+   for (const id of birdShapes) {
+-    const geometry = birdGeometry(id)
++    const geometry = readyMade(id, () => birdGeometry(id))
+     meshes[id] = batch(geometry, feathers(geometry.userData.hinge, geometry.userData.joints), most[id] ?? 30, true)
+   }
+   const flat = more => new T.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, ...more })
+diff --git a/src/cellMeshes.js b/src/cellMeshes.js
+index 2833cc6..2ce17fd 100644
+--- a/src/cellMeshes.js
++++ b/src/cellMeshes.js
+@@ -10,6 +10,14 @@ function sequence(length) {
+   return ids
+ }
+ 
++const noBounds = () => [Infinity, -Infinity, Infinity, -Infinity]
++function widen(bounds, x, z) {
++  if (x < bounds[0]) bounds[0] = x
++  if (x > bounds[1]) bounds[1] = x
++  if (z < bounds[2]) bounds[2] = z
++  if (z > bounds[3]) bounds[3] = z
++}
++
+ // Order the faces so each leaf covers a compact piece of ground. Faces keep
+ // their original order inside a leaf, including thin decals over a surface.
+ export function faceCells(position, index, stride = 3, limit = 24000, span = 220) {
+@@ -24,18 +32,11 @@ export function faceCells(position, index, stride = 3, limit = 24000, span = 220
+     x[i] = sx / stride
+     z[i] = sz / stride
+   }
+-  const cells = [], stack = [sequence(faces)]
++  // Both halves of a list stay in its place, one behind the other. Their bounds are known once they are told apart.
++  const cells = [], spare = new Uint32Array(faces), stack = [[sequence(faces), noBounds()]]
++  for (let i = 0; i < faces; i++) widen(stack[0][1], x[i], z[i])
+   while (stack.length) {
+-    const list = stack.pop()
+-    let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity
+-    for (let i = 0; i < list.length; i++) {
+-      const u = x[list[i]], w = z[list[i]]
+-      if (u < west) west = u
+-      if (u > east) east = u
+-      if (w < north) north = w
+-      if (w > south) south = w
+-    }
+-    const wide = east - west > south - north
++    const [list, [west, east, north, south]] = stack.pop()
+     // Small leaves cost more in draw calls than they save in vertices.
+     if (list.length <= limit || Math.max(east - west, south - north) < span) {
+       const part = new Uint32Array(list.length * stride)
+@@ -44,20 +45,23 @@ export function faceCells(position, index, stride = 3, limit = 24000, span = 220
+       cells.push(part)
+       continue
+     }
+-    const axis = wide ? x : z, middle = wide ? (west + east) / 2 : (north + south) / 2
+-    let count = 0
+-    for (let i = 0; i < list.length; i++) if (axis[list[i]] < middle) count++
+-    const near = new Uint32Array(count), far = new Uint32Array(list.length - count)
+-    for (let i = 0, a = 0, b = 0; i < list.length; i++)
+-      if (axis[list[i]] < middle) near[a++] = list[i]
+-      else far[b++] = list[i]
+-    stack.push(far, near)
++    const wide = east - west > south - north, axis = wide ? x : z, middle = wide ? (west + east) / 2 : (north + south) / 2
++    const near = noBounds(), far = noBounds()
++    let a = 0, b = 0
++    for (let i = 0; i < list.length; i++) {
++      const f = list[i], first = axis[f] < middle
++      if (first) list[a++] = f
++      else spare[b++] = f
++      widen(first ? near : far, x[f], z[f])
++    }
++    list.set(spare.subarray(0, b), a)
++    stack.push([list.subarray(a), far], [list.subarray(0, a), near])
+   }
+   return cells
+ }
+ 
+-// The same as computeBoundingSphere, straight from the numbers.
+-function sphereAround(position) {
++// The same as computeBoundingSphere, straight from the numbers. Nothing for a shape that reaches farther.
++function sphereAround(position, reach) {
+   const { array, itemSize, count } = position
+   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity
+   for (let i = 0, k = 0; i < count; i++, k += itemSize) {
+@@ -69,6 +73,7 @@ function sphereAround(position) {
+     if (z < z0) z0 = z
+     if (z > z1) z1 = z
+   }
++  if (Math.max(x1 - x0, z1 - z0) > 2 * reach) return
+   const x = (x0 + x1) * .5, y = (y0 + y1) * .5, z = (z0 + z1) * .5
+   let most = 0
+   for (let i = 0, k = 0; i < count; i++, k += itemSize) {
+@@ -122,18 +127,20 @@ export function cullCells(scene, least = 18000, reach = 110) {
+     if (count / stride < least || !meshes.every(eligible)) continue
+     if (!geometry.boundingSphere) {
+       if (position.isInterleavedBufferAttribute || geometry.morphAttributes.position) geometry.computeBoundingSphere()
+-      else geometry.boundingSphere = sphereAround(position)
++      else geometry.boundingSphere = sphereAround(position, reach) ?? null
+     }
+     const span = geometry.userData.cellSpan
+-    if (!span && !(geometry.boundingSphere.radius > reach)) continue
++    if (!span && geometry.boundingSphere && !(geometry.boundingSphere.radius > reach)) continue
+     const index = geometry.index?.array ?? sequence(count)
+     const cells = faceCells(position, index, stride, undefined, span)
+-    if (cells.length < 2) continue
+-    const pack = position.count > 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute
++    if (cells.length < 2) {
++      geometry.boundingSphere ??= sphereAround(position)
++      continue
++    }
+     cells.forEach((part, i) => {
+       const piece = i ? new T.BufferGeometry() : geometry
+       if (i) for (const [name, value] of Object.entries(geometry.attributes)) piece.setAttribute(name, value)
+-      piece.setIndex(new pack(part, 1))
++      piece.setIndex(new T.BufferAttribute(position.count > 65535 ? part : new Uint16Array(part), 1))
+       piece.boundingBox = measure(piece)
+       piece.boundingSphere = piece.boundingBox.getBoundingSphere(new T.Sphere())
+       // Leave room for raised winter surfaces and decals.
+diff --git a/src/cutGrass.js b/src/cutGrass.js
+new file mode 100644
+index 0000000..e0d9024
+--- /dev/null
++++ b/src/cutGrass.js
+@@ -0,0 +1,63 @@
++import { clearPatches } from './foragePlan.js'
++import { onBendPaving } from './railBendPlan.js'
++import { cellKey } from './spatialBatches.js'
++import { sow } from './waterside.js'
++
++// Nothing that belongs in a meadow or a wood stands in a pond, or on the pavement by the station.
++export function keepDry(rows, inPond, stride = 4, covered = () => false) {
++  let kept = 0
++  for (let i = 0; i < rows.length; i += stride) {
++    if (inPond(rows[i], rows[i + 2]) || (stride === 4 && onBendPaving(rows[i], rows[i + 2], 0)) || covered(rows[i], rows[i + 1], rows[i + 2])) continue
++    if (kept !== i) for (let k = 0; k < stride; k++) rows[kept + k] = rows[i + k]
++    kept += stride
++  }
++  rows.length = kept
++}
++// Keeps the tufts off the paths, out of the strawberries and out of the ponds.
++export function clearing(paths, inPond, onPad, H) {
++  // Grass creeps over the edge of a paved yard, but what grows from the ground does not come up through
++  // the middle of it. Weeds in a joint are planted near the top of the paving and stay.
++  const underPad = (x, y, z) => onPad(x, z) && y < H(x, z) + .02 && onPad(x - .4, z) && onPad(x + .4, z) && onPad(x, z - .4) && onPad(x, z + .4)
++  return {
++    trim(rows, stride) {
++      paths.trim(rows, stride)
++      clearPatches(rows, stride)
++      keepDry(rows, inPond, stride, underPad)
++    },
++  }
++}
++
++// All grass of the town but that in the openings of the woods, which is sown with the trees. `along` is the grass by the
++// roads. The tall tufts are sorted into the tiles in which they are drawn. Half a million tufts take a while, so the
++// worker for the ground does it.
++export function cutGrass({ grass, flowers, meadow }, along, cleared) {
++  const tall = [], heads = [], short = []
++  for (const [numbers, rows] of [[grass, tall], [along.tufts, tall], [flowers, heads], [meadow, short]]) sow(numbers, rows)
++  for (const rows of [tall, heads, short]) cleared.trim(rows)
++  // A negative height selects the flower texture without another draw.
++  for (let i = 0; i < heads.length; i += 4) tall.push(heads[i], heads[i + 1] + .08, heads[i + 2], -heads[i + 3])
++  return { grass: Float64Array.from(tall), flowers: Float64Array.from(heads), meadow: Float64Array.from(short), tiles: grassTiles(tall, 160), sown: along.sown }
++}
++
++// Each tile has the box round its tufts and the height of the tallest one.
++export function grassTiles(tufts, span) {
++  const all = Float32Array.from(tufts), cells = new Map()
++  for (let i = 0; i < all.length; i += 4) {
++    const key = cellKey(all[i], all[i + 2], span)
++    if (!cells.has(key)) cells.set(key, [])
++    cells.get(key).push(i)
++  }
++  return [...cells.values()].map(starts => {
++    const base = new Float32Array(4 * starts.length), box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
++    let high = 0
++    starts.forEach((from, n) => {
++      for (let k = 0; k < 3; k++) {
++        const at = base[4 * n + k] = all[from + k]
++        if (at < box[k]) box[k] = at
++        if (at > box[k + 3]) box[k + 3] = at
++      }
++      high = Math.max(high, Math.abs(base[4 * n + 3] = all[from + 3]))
++    })
++    return { base, box, high }
++  })
++}
+diff --git a/src/fallenSticks.js b/src/fallenSticks.js
+index 642b58c..d7107d0 100644
+--- a/src/fallenSticks.js
++++ b/src/fallenSticks.js
+@@ -13,15 +13,15 @@ export const hash = (x, z, k) => {
+ // `trees` has x, y, z and a height for each tree, `count` of them, and every
+ // one is filed under its corner of the forest.
+ export function treeIndex(trees, count) {
+-  const start = new Uint32Array(size * size + 1), filed = new Uint32Array(count)
+-  const where = n => {
++  const start = new Uint32Array(size * size + 1), filed = new Uint32Array(count), where = new Int32Array(count)
++  for (let n = 0; n < count; n++) {
+     const i = floor(trees[4 * n] / cell), j = floor(trees[4 * n + 2] / cell)
+-    return inside(i) && inside(j) ? key(i, j) : -1
++    where[n] = inside(i) && inside(j) ? key(i, j) : -1
++    if (where[n] >= 0) start[where[n] + 1]++
+   }
+-  for (let n = 0; n < count; n++) if (where(n) >= 0) start[where(n) + 1]++
+   for (let k = 0; k < size * size; k++) start[k + 1] += start[k]
+   const next = start.slice()
+-  for (let n = 0; n < count; n++) if (where(n) >= 0) filed[next[where(n)]++] = n
++  for (let n = 0; n < count; n++) if (where[n] >= 0) filed[next[where[n]]++] = n
+   const each = (x, z, r, visit) => {
+     for (let i = floor((x - r) / cell); i <= floor((x + r) / cell); i++) for (let j = floor((z - r) / cell); j <= floor((z + r) / cell); j++) {
+       if (!inside(i) || !inside(j)) continue
+diff --git a/src/feedPlan.js b/src/feedPlan.js
+index 0cd5096..d370ae5 100644
+--- a/src/feedPlan.js
++++ b/src/feedPlan.js
+@@ -1,6 +1,6 @@
+ // Feeding pigeons with sunflower seeds: a handful on the ground, and who comes for it.
+ // A handful is one message. Everybody lets the same seeds fall in the same places.
+-import { bounds } from './walk.js'
++import { bounds } from './outskirts.js'
+ 
+ const { PI, abs, cos, floor, hypot, imul, max, min, round, sin, sqrt } = Math
+ const trim = n => round(n * 1000) / 1000
+diff --git a/src/fieldPlan.js b/src/fieldPlan.js
+index cf0f92e..79e245c 100644
+--- a/src/fieldPlan.js
++++ b/src/fieldPlan.js
+@@ -14,8 +14,8 @@ const reach = 2800, cell = 4, across = 2 * reach / cell
+ export function landCover(areas) {
+   const cover = new Uint8Array(across * across)
+   // Where the edge of an area crosses each row, going round it once.
+-  const rows = Array.from({ length: across }, () => [])
+-  for (const [kind, ring] of areas) {
++  const rows = Array.from({ length: across }, () => []), column = x => max(0, min(across, ceil((x + reach) / cell - .5)))
++  for (const [kind, ring] of [...areas].sort((a, b) => a[0] - b[0])) {
+     let first = across, last = -1
+     for (let n = 0; n < ring.length; n++) {
+       const [a, b] = ring[n], [c, d] = ring[(n || ring.length) - 1]
+@@ -30,9 +30,7 @@ export function landCover(areas) {
+     }
+     for (let j = first; j <= last; j++) {
+       const cuts = rows[j].sort((a, b) => a - b)
+-      for (let k = 0; k + 1 < cuts.length; k += 2)
+-        for (let i = max(0, ceil((cuts[k] + reach) / cell - .5)); i < min(across, (cuts[k + 1] + reach) / cell - .5); i++)
+-          cover[j * across + i] = max(cover[j * across + i], kind)
++      for (let k = 0; k + 1 < cuts.length; k += 2) cover.fill(kind, j * across + column(cuts[k]), j * across + column(cuts[k + 1]))
+       cuts.length = 0
+     }
+   }
+diff --git a/src/firePlan.js b/src/firePlan.js
+index d43d3d2..4185982 100644
+--- a/src/firePlan.js
++++ b/src/firePlan.js
+@@ -1,6 +1,6 @@
+ import { goodMushrooms } from './mushroomPlan.js'
+ import { inPieces, wholeFish } from './fishPlan.js'
+-import { bounds } from './walk.js'
++import { bounds } from './outskirts.js'
+ 
+ // A campfire: how it burns, what it does to bread, sausages and potatoes, and
+ // how friends are told about it. Wood is counted in sticks.
+diff --git a/src/footpaths.js b/src/footpaths.js
+index 9434dda..543cd46 100644
+--- a/src/footpaths.js
++++ b/src/footpaths.js
+@@ -2,88 +2,16 @@ import * as T from 'three'
+ import { courtWinter } from './courtWinter.js'
+ import { looseGround } from './grit.js'
+ import { litterMap } from './forestFloor.js'
++import { cell, pathTiles } from './pathTiles.js'
+ 
+ // Use the terrain's 4 m squares. Each square is drawn once, regardless of
+ // how many treads meet in it. Distance to a capped line also covers forks
+ // between mapped nodes and the inside of a bend, without stacked ribbons.
+ export const pathLift = .0325
+-const cell = 4
+-const key = (x, z) => x * 65536 + z
+-const side = 1404, half = side / 2
+-const clamp = t => Math.min(1, Math.max(0, t))
+ 
+ // `wooded` tells where a path runs under trees.
+ export function footpaths(wooded) {
+-  const drawn = new Map(), bare = new Map()
+-  // Most plants stand in a square without any path. One look at this table settles that.
+-  const crossed = new Uint8Array(side * side)
+-  // The share of a link that lies in a wood, so that the edge of a wood is not a hard line.
+-  const woods = (x, z, dx, dz) => [0, .25, .5, .75, 1].filter(t => wooded?.(x + t * dx, z + t * dz)).length / 5
+-  function add(points, width, gravel = false, tiles = drawn) {
+-    const r = width * .5
+-    // Allow for scattered grit and tufts leaning in from the verge.
+-    const reach = r + .65
+-    for (let i = 1; i < points.length; i++) {
+-      const { x, z } = points[i - 1]
+-      const dx = points[i].x - x, dz = points[i].z - z
+-      const length2 = dx * dx + dz * dz
+-      if (length2 < .0001) continue
+-      const part = { x, z, dx, dz, inv: 1 / length2, r, gravel, wood: woods(x, z, dx, dz) }
+-      // Clip the centreline to each expanded row before finding its columns.
+-      // This keeps long diagonal trails linear in length.
+-      const low = Math.floor((Math.min(z, z + dz) - reach) / cell)
+-      const high = Math.floor((Math.max(z, z + dz) + reach) / cell)
+-      for (let j = low; j <= high; j++) {
+-        const a = dz ? clamp((j * cell - reach - z) / dz) : 0
+-        const b = dz ? clamp(((j + 1) * cell + reach - z) / dz) : 1
+-        const first = Math.floor((x + Math.min(a * dx, b * dx) - reach) / cell)
+-        const last = Math.floor((x + Math.max(a * dx, b * dx) + reach) / cell)
+-        for (let k = first; k <= last; k++) {
+-          const id = key(k, j)
+-          let tile = tiles.get(id)
+-          if (!tile) {
+-            tile = { x: k * cell, z: j * cell, parts: [] }
+-            tiles.set(id, tile)
+-            if (Math.min(k, j) >= -half && Math.max(k, j) < half) crossed[(k + half) * side + j + half] = 1
+-          }
+-          tile.parts.push(part)
+-        }
+-      }
+-    }
+-  }
+-
+-  // Paving that is drawn elsewhere, and only has to stay free of plants.
+-  const keepClear = (points, width) => add(points.map(([x, z]) => ({ x, z })), width / .82, false, bare)
+-
+-  function under(tile, x, z, margin) {
+-    if (!tile) return false
+-    for (const s of tile.parts) {
+-      const u = x - s.x, v = z - s.z
+-      const t = clamp((u * s.dx + v * s.dz) * s.inv)
+-      if ((u - t * s.dx) ** 2 + (v - t * s.dz) ** 2 < (s.r * .82 + margin) ** 2) return true
+-    }
+-    return false
+-  }
+-
+-  // The verge generator runs after the model is built. Filter at the end
+-  // so replacement routes also clear tufts seeded alongside the old ways.
+-  function trim(rows, stride = 4) {
+-    let kept = 0
+-    const keep = i => {
+-      if (i !== kept) for (let j = 0; j < stride; j++) rows[kept + j] = rows[i + j]
+-      kept += stride
+-    }
+-    for (let i = 0; i < rows.length; i += stride) {
+-      const x = rows[i], z = rows[i + 2]
+-      const k = Math.floor(x / cell), j = Math.floor(z / cell), known = k >= -half && k < half && j >= -half && j < half
+-      if (known && !crossed[(k + half) * side + j + half]) { keep(i); continue }
+-      const id = key(k, j)
+-      const crown = stride === 8 && (rows[i + 4] >= 8 || rows[i + 7] < 0)
+-      const margin = Math.min(.57, rows[i + 3] * (stride === 8 ? .7 : .36))
+-      if (crown || !under(drawn.get(id), x, z, margin) && !under(bare.get(id), x, z, margin)) keep(i)
+-    }
+-    rows.length = kept
+-  }
++  const { drawn, ...paths } = pathTiles(wooded)
+ 
+   function draw({ scene, H, Batch, assets, season }) {
+     const tiles = drawn
+@@ -126,7 +54,7 @@ export function footpaths(wooded) {
+       looseGround(s, assets)
+     }
+   }
+-  return { add, keepClear, trim, draw, clear: () => [drawn, bare].forEach(tiles => tiles.clear()) }
++  return { ...paths, draw }
+ }
+ 
+ // All materials share world-space grain. Use the clearest tread and blend
+diff --git a/src/forageModel.js b/src/forageModel.js
+index 2b09f74..d6c01fd 100644
+--- a/src/forageModel.js
++++ b/src/forageModel.js
+@@ -1,6 +1,5 @@
+ import * as T from 'three'
+ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+-import { headCount } from './foragePlan.js'
+ 
+ const { sin, cos, PI, sqrt, min, max, round, floor } = Math
+ const up = new T.Vector3(0, 1, 0)
+@@ -763,7 +762,8 @@ export function burdockGeometry(fine = true) {
+     const size = .25 - .035 * i
+     b.leaf(v(.04, y, a), a, .5, size, size * .72, { region: 'burdock', droop: .45, fold: .2, wave: .03, id: part.frond, across: 2, along: 4 })
+   }
+-  for (let j = 0; j < headCount / 3; j++) {
++  // As many as `headCount` in foragePlan.js.
++  for (let j = 0; j < 4; j++) {
+     const a = j * 2.4 + .3, y = [1.24, 1.0, .86, .74][j], r = [.05, .24, .3, .33][j], h = y + [.17, .24, .2, .17][j]
+     const foot = new T.CatmullRomCurve3(stem).getPoint(min(1, y / 1.26)), fork = v(r, h, a)
+     b.tube([foot, foot.clone().lerp(fork, .5).add(v(.03, -.03, a)), fork], [.0085, .005], [0x8a6a55, 0x8f8b5a], part.stem, 0, 5)
+@@ -845,6 +845,16 @@ export function plantainRosette(fine = true) {
+   return b.geometry()
+ }
+ 
++// The plants of forageView.js by name. From farther off all but the low strawberries have a plainer shape.
++export const forageShapes = { strawberry: strawberryGeometry }
++for (const [name, make] of Object.entries({
++  burdock: burdockGeometry, dandelion: dandelionGeometry, blueberry: blueberryBush, lingonberry: lingonberryBush,
++  raspberry: raspberryCanes, nettle: nettleClump, plantain: plantainRosette,
++})) {
++  forageShapes[name] = () => make(true)
++  forageShapes['far ' + name] = () => make(false)
++}
++
+ // One plantain leaf by itself, stalk at the origin and the tip up +Y. It is
+ // pressed between two fingers, thrown to a friend or laid on a sting.
+ export const leafLong = .155
+diff --git a/src/foragePlan.js b/src/foragePlan.js
+index 668d9ce..bf9da68 100644
+--- a/src/foragePlan.js
++++ b/src/foragePlan.js
+@@ -206,7 +206,8 @@ export function wildSpots(clear = () => true) {
+ }
+ 
+ // Tall grass would hide the low ones, and the snakes. Rows start with x, y, z and a height.
+-const clearKey = (x, z) => floor(x / 4) * 8192 + floor(z / 4)
++// Every square of 4 m on the map has a number of its own, and a bit that is set if a patch lies near.
++const across = 1408, clearKey = (x, z) => (floor(x / 4) + across / 2) * across + floor(z / 4) + across / 2
+ let clearCells, clearOnes
+ function clearings() {
+   const cells = new Map()
+@@ -219,18 +220,17 @@ function clearings() {
+       }
+   return cells
+ }
++const hides = (key, x, z, high) => clearCells.get(key).some(([a, b, r, low]) => high > low && (x - a) ** 2 + (z - b) ** 2 < r * r)
+ export function clearPatches(rows, stride = 4) {
+-  const cells = clearCells ??= clearings()
+-  // A bit map answers for nearly every tuft that no patch is near.
+   if (!clearOnes) {
+-    clearOnes = new Uint8Array(65536)
+-    for (const key of cells.keys()) clearOnes[key & 65535] = 1
++    clearCells = clearings()
++    clearOnes = new Uint32Array(across * across / 32)
++    for (const key of clearCells.keys()) clearOnes[key >> 5] |= 1 << key
+   }
+   let kept = 0
+   for (let i = 0; i < rows.length; i += stride) {
+-    const x = rows[i], z = rows[i + 2]
+-    const key = clearKey(x, z), found = clearOnes[key & 65535] && cells.get(key)
+-    if (found && found.some(([a, b, r, low]) => rows[i + 3] > low && (x - a) ** 2 + (z - b) ** 2 < r * r)) continue
++    const key = clearKey(rows[i], rows[i + 2])
++    if (clearOnes[key >> 5] >> key & 1 && hides(key, rows[i], rows[i + 2], rows[i + 3])) continue
+     if (i !== kept) for (let j = 0; j < stride; j++) rows[kept + j] = rows[i + j]
+     kept += stride
+   }
+diff --git a/src/forageView.js b/src/forageView.js
+index dbf3bad..6b2a03c 100644
+--- a/src/forageView.js
++++ b/src/forageView.js
+@@ -1,7 +1,8 @@
+ import * as T from 'three'
+-import { berryGeometry, blueberryBush, burdockGeometry, burGeometry, burSize, clockSize, dandelionGeometry, lingonberryBush, looseMaterial, nettleClump, plantainRosette, plantMaterial, raspberryCanes, seedGeometry, silkMaterial, strawberryGeometry } from './forageModel.js'
++import { berryGeometry, burGeometry, burSize, clockSize, forageShapes, looseMaterial, plantMaterial, seedGeometry, silkMaterial } from './forageModel.js'
+ import { maxSeeds } from './dandelion.js'
+ import { ripe } from './foragePlan.js'
++import { readyMade } from './unshaped.js'
+ 
+ const { hypot } = Math
+ export const maxLoose = 72
+@@ -25,23 +26,24 @@ export function forageView(scene, camera, plants, ground, season, breeze, small,
+     group.add(mesh)
+     return mesh
+   }
++  const shape = name => readyMade(name, forageShapes[name])
+   const far = small ? 46 : 78, close = small ? 9 : 15, edge = small ? 4.5 : 8, lawn = small ? 20 : 34
+   const layers = [
+-    { kind: 'strawberry', from: 0, to: small ? 17 : 27, last: true, mesh: batch(strawberryGeometry(), 96, material) },
+-    { kind: 'burdock', from: 0, to: close, reach: far, mesh: batch(burdockGeometry(true), 12, material) },
+-    { kind: 'burdock', from: close, to: far, last: true, mesh: batch(burdockGeometry(false), 40, material) },
+-    { kind: 'dandelion', from: 0, to: edge, reach: lawn, mesh: batch(dandelionGeometry(true), 30, material) },
+-    { kind: 'dandelion', from: edge, to: lawn, last: true, mesh: batch(dandelionGeometry(false), 64, material) },
+-    { kind: 'blueberry', from: 0, to: edge, reach: lawn, mesh: batch(blueberryBush(true), 34, material) },
+-    { kind: 'blueberry', from: edge, to: lawn, last: true, mesh: batch(blueberryBush(false), 80, material) },
+-    { kind: 'lingonberry', from: 0, to: edge, reach: lawn, mesh: batch(lingonberryBush(true), 40, material) },
+-    { kind: 'lingonberry', from: edge, to: lawn, last: true, mesh: batch(lingonberryBush(false), 80, material) },
+-    { kind: 'raspberry', from: 0, to: close, reach: far, mesh: batch(raspberryCanes(true), 16, material) },
+-    { kind: 'raspberry', from: close, to: far, last: true, mesh: batch(raspberryCanes(false), 48, material) },
+-    { kind: 'nettle', from: 0, to: close, reach: far, mesh: batch(nettleClump(true), 30, material) },
+-    { kind: 'nettle', from: close, to: far, last: true, mesh: batch(nettleClump(false), 110, material) },
+-    { kind: 'plantain', from: 0, to: edge, reach: lawn, mesh: batch(plantainRosette(true), 40, material) },
+-    { kind: 'plantain', from: edge, to: lawn, last: true, mesh: batch(plantainRosette(false), 120, material) },
++    { kind: 'strawberry', from: 0, to: small ? 17 : 27, last: true, mesh: batch(shape('strawberry'), 96, material) },
++    { kind: 'burdock', from: 0, to: close, reach: far, mesh: batch(shape('burdock'), 12, material) },
++    { kind: 'burdock', from: close, to: far, last: true, mesh: batch(shape('far burdock'), 40, material) },
++    { kind: 'dandelion', from: 0, to: edge, reach: lawn, mesh: batch(shape('dandelion'), 30, material) },
++    { kind: 'dandelion', from: edge, to: lawn, last: true, mesh: batch(shape('far dandelion'), 64, material) },
++    { kind: 'blueberry', from: 0, to: edge, reach: lawn, mesh: batch(shape('blueberry'), 34, material) },
++    { kind: 'blueberry', from: edge, to: lawn, last: true, mesh: batch(shape('far blueberry'), 80, material) },
++    { kind: 'lingonberry', from: 0, to: edge, reach: lawn, mesh: batch(shape('lingonberry'), 40, material) },
++    { kind: 'lingonberry', from: edge, to: lawn, last: true, mesh: batch(shape('far lingonberry'), 80, material) },
++    { kind: 'raspberry', from: 0, to: close, reach: far, mesh: batch(shape('raspberry'), 16, material) },
++    { kind: 'raspberry', from: close, to: far, last: true, mesh: batch(shape('far raspberry'), 48, material) },
++    { kind: 'nettle', from: 0, to: close, reach: far, mesh: batch(shape('nettle'), 30, material) },
++    { kind: 'nettle', from: close, to: far, last: true, mesh: batch(shape('far nettle'), 110, material) },
++    { kind: 'plantain', from: 0, to: edge, reach: lawn, mesh: batch(shape('plantain'), 40, material) },
++    { kind: 'plantain', from: edge, to: lawn, last: true, mesh: batch(shape('far plantain'), 120, material) },
+   ]
+   for (const layer of layers) {
+     layer.trait = new T.InstancedBufferAttribute(new Float32Array(layer.mesh.instanceMatrix.count * 4), 4).setUsage(T.DynamicDrawUsage)
+diff --git a/src/granite.js b/src/granite.js
+index 35db2c1..39524d2 100644
+--- a/src/granite.js
++++ b/src/granite.js
+@@ -294,13 +294,12 @@ function together(shapes) {
+ // boulder field can fill one with thousands of stones. Bound each dense
+ // quadrant separately so a turn can leave the whole slope behind.
+ const fieldSpan = 950
+-function stoneGroups(list) {
++function stoneGroups(list, rows) {
+   if (list.length <= 3200) return [list]
+   const parts = [[], [], [], []]
+   for (const rock of list) {
+-    const e = rock.matrix.elements
+-    const column = Math.floor(e[12] * 2 / fieldSpan) & 1
+-    const row = Math.floor(e[14] * 2 / fieldSpan) & 1
++    const column = Math.floor(rows[20 * rock + 12] * 2 / fieldSpan) & 1
++    const row = Math.floor(rows[20 * rock + 14] * 2 / fieldSpan) & 1
+     parts[column + row * 2].push(rock)
+   }
+   return parts.filter(part => part.length)
+@@ -393,38 +392,9 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
+   }
+   let seed = 151
+   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+-  const add = (matrix, cut = 0) => place(matrix, cut, ...stoneLook(matrix.elements, cut, rand, waterline))
+-  function place(matrix, cut, shape, tone, water) {
+-    const e = matrix.elements,
+-      x = e[12],
+-      z = e[14],
+-      r = Math.hypot(e[0], e[2])
+-    if (r < rubbleSize) {
+-      put(rubble, Math.floor(x / 300) + 32 * Math.floor(z / 300), { matrix, cut, tone, shape, water })
+-      return
+-    }
+-    const rock = { matrix, cut, tone, shape, water, r, flat: e[5] < 0.16, inverse: null, seen: 0 }
+-    put(groups, Math.floor(x / fieldSpan) + 20 * Math.floor(z / fieldSpan), rock)
+-    const reach = r + Math.hypot(e[8], e[10])
+-    for (let i = Math.floor((x - reach) / 12); i <= Math.floor((x + reach) / 12); i++)
+-      for (let j = Math.floor((z - reach) / 12); j <= Math.floor((z + reach) / 12); j++) put(bins, i * 1024 + j, rock)
+-  }
+-  for (const [matrix] of stones) add(matrix)
+-  // Blocks below the cliffs and benches lean with the slope of the scree.
+-  for (const { x, z, r, spin, flat, deep, cut, y = H(x, z) } of fallen) {
+-    const c = Math.cos(spin), s = Math.sin(spin), b = r * deep, h = r * flat
+-    const dx = (H(x + r, z) - H(x - r, z)) / (2 * r), dz = (H(x, z + r) - H(x, z - r)) / (2 * r)
+-    add(new T.Matrix4().set(
+-      c * r, 0, -s * b, x,
+-      0.6 * r * (c * dx + s * dz), h, 0.6 * b * (-s * dx + c * dz), y - (cut ? 0.2 : 0.34) * h,
+-      s * r, 0, c * b, z, 0, 0, 0, 1), cut)
+-  }
+-  for (let i = 0; i < strewn.length; i += 20)
+-    place(new T.Matrix4().fromArray(strewn, i), strewn[i + 16], strewn[i + 17], strewn[i + 18], strewn[i + 19])
+   // A broken block on the approach, stepped faces on the scarp, and
+   // shallow slabs along the crowns. Use the same triangles for walking.
+-  seed = 9842
+-  for (const [x, z, yaw, length, width, rise] of [
++  const slabs = [
+     [1805.2, 258.1, -0.34, 1.62, 1.12, 1.72],
+     [1805.8, 259.4, 0.67, 0.86, 0.56, 0.7],
+     [1806.7, 258.8, 0.2, 0.61, 0.49, 0.48],
+@@ -441,26 +411,70 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
+     [1632.6, 595.5, 0.46, 1.74, 1.72, 1.35],
+     [1630.5, 598, 0.13, 2.84, 1.78, 1.52],
+     [1635.8, 597, -0.41, 1.42, 1.3, 0.93],
+-  ]) {
++  ]
++  // A stone is a row of twenty numbers, see outcropStones.js, and goes by the number of its row. There are over a hundred
++  // thousand of them, and it took longer to make an object with a matrix for each than to do all the rest. Those that somebody
++  // may stand on come first. The small ones fill the rows from the end, and are let go once they are in their meshes.
++  const count = stones.length + fallen.length + slabs.length + strewn.length / 20, radii = []
++  let rows = new Float64Array(20 * count), large = 0, end = count
++  function place(row, from = 0) {
++    const r = Math.hypot(row[from], row[from + 2]), x = row[from + 12], z = row[from + 14]
++    const rock = r < rubbleSize ? --end : large++
++    for (let k = 0; k < 20; k++) rows[20 * rock + k] = row[from + k]
++    if (r < rubbleSize) {
++      put(rubble, Math.floor(x / 300) + 32 * Math.floor(z / 300), rock)
++      return
++    }
++    radii.push(r)
++    put(groups, Math.floor(x / fieldSpan) + 20 * Math.floor(z / fieldSpan), rock)
++    const reach = r + Math.hypot(row[from + 8], row[from + 10])
++    for (let i = Math.floor((x - reach) / 12); i <= Math.floor((x + reach) / 12); i++)
++      for (let j = Math.floor((z - reach) / 12); j <= Math.floor((z + reach) / 12); j++) put(bins, i * 1024 + j, rock)
++  }
++  const add = (matrix, cut = 0) => place([...matrix, cut, ...stoneLook(matrix, cut, rand, waterline)])
++  // Makes a stone the copy number i of a mesh.
++  function copy(mesh, i, rock, shape = rows[20 * rock + 17]) {
++    const matrices = mesh.instanceMatrix.array, looks = mesh.instanceColor.array, at = 20 * rock
++    for (let k = 0; k < 16; k++) matrices[16 * i + k] = rows[at + k]
++    looks[3 * i] = rows[at + 16]
++    looks[3 * i + 1] = rows[at + 18]
++    looks[3 * i + 2] = packWater(shape, rows[at + 19])
++  }
++  function makeRoom(mesh, copies) {
++    mesh.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(copies * 16), 16)
++    mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(copies * 3), 3)
++  }
++  for (const [matrix] of stones) add(matrix.elements)
++  // Blocks below the cliffs and benches lean with the slope of the scree.
++  for (const { x, z, r, spin, flat, deep, cut, y = H(x, z) } of fallen) {
++    const c = Math.cos(spin), s = Math.sin(spin), b = r * deep, h = r * flat
++    const dx = (H(x + r, z) - H(x - r, z)) / (2 * r), dz = (H(x, z + r) - H(x, z - r)) / (2 * r)
++    add([
++      c * r, 0.6 * r * (c * dx + s * dz), s * r, 0, 0, h, 0, 0,
++      -s * b, 0.6 * b * (-s * dx + c * dz), c * b, 0, x, y - (cut ? 0.2 : 0.34) * h, z, 1], cut)
++  }
++  for (let i = 0; i < strewn.length; i += 20) place(strewn, i)
++  seed = 9842
++  for (const [x, z, yaw, length, width, rise] of slabs) {
+     if (roads.blocked(x, z, null, length + 0.4)) continue
+     const slab = new T.Matrix4().makeRotationY(yaw)
+     slab.scale(new T.Vector3(length, rise, width))
+     slab.setPosition(x, H(x, z) - 0.18 * rise, z)
+-    add(slab)
++    add(slab.elements)
+   }
+-  const loose = [], tint = new T.Color()
+-  const fields = [...groups.values()].flatMap(stoneGroups)
++  const loose = []
++  const fields = [...groups.values()].flatMap(list => stoneGroups(list, rows))
+   fields.push(...rubble.values())
+   for (const list of fields) {
+-    const small = list[0].r === undefined
++    const small = list[0] >= large
+     // Largest first, so that a distant group can leave out stones too small to see.
+-    if (!small) list.sort((a, b) => b.r - a.r)
+-    const mesh = new T.InstancedMesh(plainShapes, small ? chips : plain, list.length)
++    if (!small) list.sort((a, b) => radii[b] - radii[a])
++    // With their number given here, every copy would first get a matrix that is thrown away.
++    const mesh = new T.InstancedMesh(plainShapes, small ? chips : plain, 0)
++    mesh.count = list.length
++    makeRoom(mesh, list.length)
+     mesh.renderOrder = rockOrder
+-    list.forEach(({ matrix, cut, tone, shape, water }, i) => {
+-      mesh.setMatrixAt(i, matrix)
+-      mesh.setColorAt(i, tint.setRGB(cut, tone, packWater(shape, water)))
+-    })
++    list.forEach((rock, i) => copy(mesh, i, rock))
+     boundInstances(mesh)
+     if (small) loose.push(mesh)
+     else {
+@@ -468,9 +482,10 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
+       mesh.customDepthMaterial = depth
+       const { center, radius } = mesh.boundingSphere, total = list.length
+       let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity
+-      for (const { matrix: { elements: e } } of list) {
+-        left = Math.min(left, e[12]); right = Math.max(right, e[12])
+-        back = Math.min(back, e[14]); front = Math.max(front, e[14])
++      for (const rock of list) {
++        const x = rows[20 * rock + 12], z = rows[20 * rock + 14]
++        left = Math.min(left, x); right = Math.max(right, x)
++        back = Math.min(back, z); front = Math.max(front, z)
+       }
+       mesh.onBeforeRender = (renderer, _, camera) => {
+         const { x, z } = camera.position
+@@ -481,7 +496,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
+         let low = 0, high = total
+         while (low < high) {
+           const middle = (low + high) >> 1
+-          if (list[middle].r > limit) low = middle + 1
++          if (radii[list[middle]] > limit) low = middle + 1
+           else high = middle
+         }
+         mesh.count = low
+@@ -493,6 +508,8 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
+   }
+   // The small stones are drawn from copies and nobody walks on them.
+   rubble.clear()
++  rows = rows.slice(0, 20 * large)
++  const seen = new Uint32Array(large), inverses = new Array(large)
+   // The plain copies cast the shadows, so these can change without a new shadow map.
+   const close = shapes.map(({ near }) => {
+     const mesh = new T.InstancedMesh(near, mat, 256)
+@@ -514,24 +531,19 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
+     for (let i = u - span; i <= u + span; i++)
+       for (let j = v - span; j <= v + span; j++)
+         for (const rock of bins.get(i * 1024 + j) ?? []) {
+-          if (rock.seen === visit) continue
+-          rock.seen = visit
+-          const e = rock.matrix.elements
+-          if (Math.hypot(e[12] - x, e[14] - z) < ring(rock.r)) found[rock.shape].push(rock)
++          if (seen[rock] === visit) continue
++          seen[rock] = visit
++          const at = 20 * rock
++          if (Math.hypot(rows[at + 12] - x, rows[at + 14] - z) < ring(radii[rock])) found[rows[at + 17]].push(rock)
+         }
+     close.forEach((mesh, i) => {
+       const list = found[i]
+       if (list.length > mesh.instanceMatrix.count) {
+-        const room = Math.ceil(list.length * 1.4)
+         mesh.instanceMatrix.dispose?.()
+         mesh.instanceColor.dispose?.()
+-        mesh.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(room * 16), 16)
+-        mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(room * 3), 3)
++        makeRoom(mesh, Math.ceil(list.length * 1.4))
+       }
+-      list.forEach((rock, k) => {
+-        mesh.setMatrixAt(k, rock.matrix)
+-        mesh.setColorAt(k, tint.setRGB(rock.cut, rock.tone, packWater(1, rock.water), T.LinearSRGBColorSpace))
+-      })
++      list.forEach((rock, k) => copy(mesh, k, rock, 1))
+       mesh.count = list.length
+       mesh.visible = mesh.count > 0
+       mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+@@ -546,11 +558,11 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
+     const nearby = bins.get(key(x, z))
+     if (!nearby) return ground
+     for (const rock of nearby) {
+-      const { matrix, shape, flat } = rock
+-      if (flat) continue
++      const at = 20 * rock, high = rows[at + 5], shape = rows[at + 17]
++      if (high < 0.16) continue
+       // Hardly anybody comes near most of the stones, so only the others are ever turned round.
+-      rock.inverse ??= matrix.clone().invert()
+-      local.set(x, 0, z).applyMatrix4(rock.inverse)
++      inverses[rock] ??= new T.Matrix4().fromArray(rows, at).invert()
++      local.set(x, 0, z).applyMatrix4(inverses[rock])
+       if (Math.abs(local.x) > 1.02 || Math.abs(local.z) > 1.02) continue
+       const v = shapes[shape].near.attributes.position.array
+       for (const j of footings[shape](local.x, local.z)) {
+@@ -566,7 +578,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
+           b = (w * ax - u * az) / det
+         if (a < 0 || b < 0 || a + b > 1) continue
+         const top = v[j + 1] * (1 - a - b) + a * v[j + 4] + b * v[j + 7]
+-        ground = Math.max(ground, (top - local.y) * matrix.elements[5])
++        ground = Math.max(ground, (top - local.y) * high)
+       }
+     }
+     return ground
+@@ -578,17 +590,18 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
+     const c = new Float64Array(9)
+     for (let i = Math.floor(x0 / 12); i <= Math.floor(x1 / 12); i++) for (let j = Math.floor(z0 / 12); j <= Math.floor(z1 / 12); j++)
+       for (const rock of bins.get(i * 1024 + j) ?? []) {
+-        if (rock.seen === visit || rock.flat) continue
+-        rock.seen = visit
+-        const e = rock.matrix.elements, reach = rock.r + Math.hypot(e[8], e[10])
++        const e = rows.subarray(20 * rock)
++        if (seen[rock] === visit || e[5] < 0.16) continue
++        seen[rock] = visit
++        const reach = radii[rock] + Math.hypot(e[8], e[10])
+         if (e[12] + reach < x0 || e[12] - reach > x1 || e[14] + reach < z0 || e[14] - reach > z1) continue
+         if (e[13] + e[5] + Math.abs(e[1]) + Math.abs(e[9]) < y0 || e[13] - 1.85 * e[5] - Math.abs(e[1]) - Math.abs(e[9]) > y1) continue
+-        const v = shapes[rock.shape].near.attributes.position.array
++        const v = shapes[e[17]].near.attributes.position.array
+         for (let k = 0; k < v.length; k += 9) {
+           for (let n = 0; n < 9; n += 3) for (let m = 0; m < 3; m++) c[n + m] = e[m] * v[k + n] + e[4 + m] * v[k + n + 1] + e[8 + m] * v[k + n + 2] + e[12 + m]
+           if (Math.min(c[0], c[3], c[6]) > x1 || Math.max(c[0], c[3], c[6]) < x0 || Math.min(c[1], c[4], c[7]) > y1 ||
+               Math.max(c[1], c[4], c[7]) < y0 || Math.min(c[2], c[5], c[8]) > z1 || Math.max(c[2], c[5], c[8]) < z0) continue
+-          add(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], rock.cut ? quarried : natural)
++          add(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], e[16] ? quarried : natural)
+         }
+       }
+   }
+diff --git a/src/groundCrew.js b/src/groundCrew.js
+index e7c7b9d..70b5dcd 100644
+--- a/src/groundCrew.js
++++ b/src/groundCrew.js
+@@ -19,7 +19,7 @@ export function groundWorker(hire = newWorker) {
+ // the streams, which the page may still be working out.
+ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops, doorways, roads: streets }, roads, heights, plan, hire = newWorker) {
+   const arrived = {}, parts = {}
+-  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'crowded', 'grass', 'groves']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
++  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'stands', 'grass', 'little', 'groves']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
+   let worker
+   // What has not come by then never will, so let nobody wait for it.
+   const stop = () => {
+@@ -58,8 +58,15 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops,
+     now: (limit = 10000) => get('tiles', () => (stop(), groundTiles(heights, plan(), infill)), limit),
+     // The trees of the survey have a file of their own. The worker looks for their places once it is here.
+     survey: trees => worker?.postMessage(trees),
+-    crowded: limit => get('crowded', () => null, limit),
++    stands: limit => get('stands', () => null, limit),
++    // Tell the worker what grass there is and on which paths and yards none may grow, so that it cuts it back.
++    mow(lists, ways, yards) {
++      const [grass, flowers, meadow] = [lists.grass, lists.flowers, lists.meadow].map(list => Float64Array.from(list))
++      worker?.postMessage([{ grass, flowers, meadow }, ways, yards], [grass.buffer, flowers.buffer, meadow.buffer])
++    },
+     grass: (here, limit) => get('grass', here, limit),
++    // Whatever is missing here is worked out where it is needed.
++    little: limit => get('little', () => ({}), limit),
+     // Tell the worker where the trees stand in the end and how green the open ground is, for all that covers it.
+     planted: (...stand) => worker?.postMessage(stand),
+     // The last part, so the worker can go.
+diff --git a/src/groundWorker.js b/src/groundWorker.js
+index 9b9c596..4f847ef 100644
+--- a/src/groundWorker.js
++++ b/src/groundWorker.js
+@@ -4,16 +4,23 @@ import { roadIndex } from './roads.js'
+ import { channels } from './streams.js'
+ import { buffersOf, groundTiles } from './groundTiles.js'
+ import { besideGrid, groves } from './groveGround.js'
++import { cragField } from './cragField.js'
+ import { cragPlan } from './cragPlan.js'
+ import { cragShapes } from './crags.js'
+ import { woodlandRoad } from './eastRidge.js'
+-import { bankShapes, cliffTop, cragFaces, highShapes, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
++import { clearing, cutGrass } from './cutGrass.js'
++import { atOnce } from './frameBudget.js'
++import { bankShapes, cliffTop, cragFaces, highShapes, rootGround, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
+ import { outcropStones } from './outcropStones.js'
+ import { lateShapes } from './lateShapes.js'
++import { littleShapes } from './littleShapes.js'
+ import { oldGroves } from './oldTrees.js'
++import { pathTiles } from './pathTiles.js'
++import { pavedGround } from './pavedGround.js'
+ import { roadsideGrass } from './roadsideGrass.js'
+ import { shoreClearing, shoreRock } from './shoreRockPlan.js'
+-import { crowdedTrees, noRoom, openGround } from './treeRoom.js'
++import { surveyedTrees } from './surveyedTrees.js'
++import { noRoom, openGround } from './treeRoom.js'
+ import { buffersIn, waterline, waterside } from './waterside.js'
+ 
+ // In the order in which the page wants them. It waits for the first part, so send that alone.
+@@ -32,8 +39,9 @@ onmessage = ({ data: [data, heights] }) => {
+   const roads = roadIndex(data.roads), streams = channels(data, H, roads)
+   const growth = waterside(data.lakes, streams, H, roads)
+   postMessage(['growth', growth], buffersIn(growth))
++  // The blocks of the cliffs stay here as well, for the trees that stand on them.
+   const drawn = cragShapes(cliffs)
+-  postMessage(['cliffs', drawn], [drawn, ...drawn.batches].flatMap(buffersIn))
++  postMessage(['cliffs', drawn], drawn.batches.flatMap(buffersIn))
+   const stones = outcropStones(data.outcrops, H, roads, waterline(data.lakes, streams))
+   postMessage(['stones', stones], [stones.buffer])
+   const late = lateShapes(H, streams.shoreHeight)
+@@ -46,12 +54,22 @@ onmessage = ({ data: [data, heights] }) => {
+   onmessage = ({ data: trees }) => {
+     const rock = shoreRock(data.lakes), tracks = roadIndex(data.streets.filter(([line]) => woodlandRoad(line)))
+     const open = openGround(data, tracks, cliffs, (x, z, margin) => shoreClearing(rock, x, z, margin), streams)
+-    const crowded = crowdedTrees(new Uint16Array(trees), noRoom(roadIndex([...data.roads, ...data.doorways]), streams.shoreHeight, open))
+-    postMessage(['crowded', crowded], [crowded.buffer])
++    const trodden = roadIndex([...data.roads, ...data.doorways]), field = cragField(cliffs, drawn.blocks)
++    const stands = atOnce(surveyedTrees(new Uint16Array(trees), {
++      crowded: noRoom(trodden, streams.shoreHeight, open), H: streams.shoreHeight, roads: trodden, drowned: streams.inPond,
++      ground: rootGround(H, streams, cliffs, field, data.lakes, banks, high, low), foothold: (x, z) => field.foothold(x, z, H),
++      clear: (x, z, r) => !trodden.blocked(x, z, null, r) && !open(x, z) && !streams.inside(x, z, .1),
++    }))
++    postMessage(['stands', stands], buffersIn(stands))
+     // Grass grows along the town's own streets only, not along the paths that were added to them.
+-    const grass = roadsideGrass(data.streets, streams.pondGround, roads)
+-    postMessage(['grass', grass], buffersIn(grass))
+-    onmessage = spread(beside, dim)
++    const along = roadsideGrass(data.streets, streams.pondGround, roads), little = littleShapes()
++    postMessage(['little', little], buffersIn(little))
++    // While it plants the trees, the page sends the rest of the grass, and the paths and yards on which none may grow.
++    onmessage = ({ data: [sown, ways, yards] }) => {
++      const grass = cutGrass(sown, along, clearing(pathTiles(undefined, ways), streams.inPond, pavedGround(yards).paved, H))
++      postMessage(['grass', grass], [grass, ...grass.tiles].flatMap(buffersIn))
++      onmessage = spread(beside, dim)
++    }
+   }
+ }
+ 
+diff --git a/src/insectView.js b/src/insectView.js
+index e4de2a5..ddaaa9a 100644
+--- a/src/insectView.js
++++ b/src/insectView.js
+@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+ import { bees, butterflies, mostBees, mostButterflies } from './insectPlan.js'
+ import { paintLater } from './latePaint.js'
+ import { outsideView, viewSlope } from './spatialBatches.js'
++import { readyMade } from './unshaped.js'
+ 
+ const { PI, sin, cos, min, max, hypot } = Math
+ 
+@@ -351,6 +352,9 @@ function beeWings() {
+     wing([[.03, .15], [.3, .1], [.5, .06], [.52, -.03], [.38, -.09], [.14, 0]], s, .12, none),
+   ])).deleteAttribute('uv')
+ }
++export const insectShapes = { 'bee wings': beeWings }
++for (const { id } of butterflies) insectShapes[id] = () => butterflyGeometry(id)
++for (const { id } of bees) insectShapes[id] = () => beeGeometry(id)
+ 
+ // Wings turn about the body in the vertex shader. Each insect sends the
+ // angle, how far they are folded back, and how light its colours are.
+@@ -400,9 +404,10 @@ export function insectView(scene) {
+   const fur = hinged(new T.MeshLambertMaterial({ vertexColors: true }), { key: 'bee', hinge: [.05, .2] })
+   const clear = hinged(new T.MeshLambertMaterial({ color: 0xdfe6ea, transparent: true, opacity: .42, depthWrite: false }), { key: 'bee-wing', hinge: [.05, .2] })
+   const meshes = {}
+-  for (const { id } of butterflies) meshes[id] = batch(butterflyGeometry(id), scales, mostButterflies)
+-  for (const { id } of bees) meshes[id] = batch(beeGeometry(id), fur, mostBees)
+-  const fans = batch(beeWings(), clear, mostBees)
++  const shape = name => readyMade(name, insectShapes[name])
++  for (const { id } of butterflies) meshes[id] = batch(shape(id), scales, mostButterflies)
++  for (const { id } of bees) meshes[id] = batch(shape(id), fur, mostBees)
++  const fans = batch(shape('bee wings'), clear, mostBees)
+   const all = [...Object.values(meshes), fans]
+ 
+   const matrix = new T.Matrix4(), turn = new T.Quaternion(), tilt = new T.Euler(0, 0, 0, 'YXZ'), at = new T.Vector3(), size = new T.Vector3(), forward = new T.Vector3()
+diff --git a/src/knollPlants.js b/src/knollPlants.js
+index 055adc1..42a357d 100644
+--- a/src/knollPlants.js
++++ b/src/knollPlants.js
+@@ -68,17 +68,19 @@ export function knollPlant(x, z, open, steep, trees, drift) {
+ // numbers for each stone, see outcropStones.js, `top` is the height of the stones over the ground
+ // and `clear` tells where a fern may stand.
+ export function boulderPlants(strewn, ground, top, side, clear) {
++  // Only what is needed of the few that count, so that all the numbers can go.
+   const corners = new Map()
+   for (let i = 0; i < strewn.length; i += 20) {
+-    if (strewn[i + 16] || hypot(strewn[i], strewn[i + 2]) < .8) continue
+-    const key = floor(strewn[i + 12] / side) * 1000 + floor(strewn[i + 14] / side), stones = corners.get(key)
+-    if (stones) stones.push(i)
+-    else corners.set(key, [i])
++    const r = hypot(strewn[i], strewn[i + 2]), x = strewn[i + 12], z = strewn[i + 14]
++    if (strewn[i + 16] || r < .8) continue
++    const key = floor(x / side) * 1000 + floor(z / side), stones = corners.get(key)
++    if (stones) stones.push([x, z, r])
++    else corners.set(key, [[x, z, r]])
+   }
+   return (a, b) => {
+     const found = []
+-    for (const i of corners.get(1000 * a + b) ?? []) {
+-      const r = hypot(strewn[i], strewn[i + 2]), x = strewn[i + 12], z = strewn[i + 14], kind = hash(x, z, 70), turn = 6.28 * hash(x, z, 71)
++    for (const [x, z, r] of corners.get(1000 * a + b) ?? []) {
++      const kind = hash(x, z, 70), turn = 6.28 * hash(x, z, 71)
+       // Polypody roots in the moss on top, in clumps along one side.
+       if (kind < .4) for (let n = 0; n < min(5, 1 + r * 1.5); n++) {
+         const a = turn + .5 * (n - 1) + .3 * hash(x, z, 72 + n), out = r * (.28 + .3 * hash(x, z, 80 + n)), u = x + out * cos(a), v = z + out * sin(a), y = top(u, v)
+diff --git a/src/landscape.js b/src/landscape.js
+index 21d33e1..7fd1aef 100644
+--- a/src/landscape.js
++++ b/src/landscape.js
+@@ -1,6 +1,6 @@
+ import { findPlaces, sharePlaces, withPlaces } from './groundPlaces.js'
+ import { onRailApron } from './zelyonaya.js'
+-import { isBroadleaf, onPlotFloor } from './zelyonayaPlan.js'
++import { onPlotFloor } from './zelyonayaPlan.js'
+ import { onLakeFloor } from './zaozyornayaPlan.js'
+ import { onLadozhskayaFloor } from './ladozhskayaPlan.js'
+ import { onBendPaving } from './railBendPlan.js'
+@@ -11,7 +11,6 @@ import { waterVisibility, reuseReflection, spareView } from './waterVisibility.j
+ import { snowPrints, winterSand, winterIce } from './lakeWinter.js'
+ import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAccess.js'
+ import { pathDistance } from './ridgeClearings.js'
+-import { ridgeHeight } from './eastRidge.js'
+ import { eastSurface, parishSoil, noise } from './stoneSurface.js'
+ import { looseGround } from './grit.js'
+ import { pondFinder, wildPonds } from './pondPlan.js'
+@@ -23,7 +22,6 @@ import { atOnce, inSlices } from './frameBudget.js'
+ import { forestFloor } from './treeShade.js'
+ import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
+ import { groveGLSL } from './creekWood.js'
+-import { homeLeaf } from './homeWood.js'
+ import { trackMargin } from './forestPlan.js'
+ import { branchAtlas } from './branchAtlas.js'
+ import { fireweed } from './plantAtlas.js'
+@@ -36,7 +34,7 @@ import { courtWinter } from './courtWinter.js'
+ import { yardWood } from './stationRoads.js'
+ import { onCentreBay } from './centrePlan.js'
+ import { onHospital } from './hospitalPlan.js'
+-import { onLawn, onRestHouse, restGrove } from './restHousePlan.js'
++import { onLawn, onRestHouse } from './restHousePlan.js'
+ import { mistGLSL } from './groundMist.js'
+ import { onMilka } from './milkaPlan.js'
+ import { bankGround } from './dutyPlan.js'
+@@ -54,21 +52,18 @@ import { vergeSurface } from './okunovkaVerge.js'
+ import { lakeFloor } from './lakeWoods.js'
+ import { matPicture, matStep, matWater } from './railMat.js'
+ import { meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
+-import { cornerGrove } from './crossroads.js'
+ import { thinSnow } from './junctionSnow.js'
+ import { bankSurface, forkMargin } from './gagarinaFork.js'
+ import { trodden } from './pionerskayaPlan.js'
+ import { inHedge } from './molodyozhnayaPlan.js'
+-import { onStadium, schoolRegrowth } from './stadiumPlan.js'
+-import { loversBirch, loversTreeHeight } from './loversRockPlan.js'
++import { onStadium } from './stadiumPlan.js'
+ import { powerClearing, onPowerApron } from './substationPlan.js'
+-import { railLocal } from './stationPlan.js'
+ import * as T from 'three'
+-import { plantGlade } from './glades.js'
+-import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
++import { chosen, leafy, rare, surveyedTrees } from './surveyedTrees.js'
++import { billboards, billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
+ import { gridFaces, inStrips, remember } from './stretches.js'
+-import { hash, treeIndex } from './fallenSticks.js'
+-import { drawnKind, grownAmongOthers, isLeafy, treeHeight, treeKind } from './treeKinds.js'
++import { treeIndex } from './fallenSticks.js'
++import { drawnKind, grownAmongOthers, treeKind } from './treeKinds.js'
+ import { besideGrid, groves } from './groveGround.js'
+ import { Reflector } from 'three/addons/objects/Reflector.js'
+ 
+@@ -1239,9 +1234,6 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
+   }
+ }
+ 
+-// Trees from this height on stand in the same places for everybody, on a phone too.
+-export const everywhere = 12
+-
+ // Paint a small atlas of layered branches. The instanced crowns lean toward
+ // overhead cameras, keeping a full silhouette at high viewing angles.
+ export const forest = (...all) => atOnce(plantForest(...all))
+@@ -1265,6 +1257,7 @@ export function* plantForest(
+   taken = () => false,
+   // Where the roots of a tree find a hold.
+   foothold = (x, z) => [x, z],
++  surveyed,
+ ) {
+   const geom = new T.InstancedBufferGeometry()
+   geom.setAttribute(
+@@ -1278,80 +1271,32 @@ export function* plantForest(
+   const spared = []
+   // Which of them grow on phones too.
+   const common = []
+-  function survey(i) {
+-    const x = trees[i] / 10 - 2800,
+-      z = trees[i + 1] / 10 - 2800
+-    const kind = treeKind(trees[i + 2])
+-    let h = treeHeight(trees[i + 2])
+-    let broad = isLeafy(kind) > 0
+-    if (crowded(x, z, h, i / 3)) {
+-      for (let i = 0; i < 4; i++) rand()
+-      return
+-    }
+-    if (!h) {
+-      for (let i = 0; i < 4; i++) rand()
+-      plantGlade(plants, x, z, treeGround, (u, v, r) => !roads.blocked(u, v, null, r) && !exposed(u, v) && !inChannel(u, v, 0.1))
+-      return
+-    }
+-    // Whatever would stand in a pond still uses up its numbers, so that no other plant moves.
+-    if (drowned(x, z)) {
+-      for (let i = 0; i < 4; i++) rand()
+-      return
+-    }
+-    // Winter views down the sidings show a low deciduous fringe on the bank
+-    // and a clear strip between the outermost tracks.
+-    if (x > 700 && x < 1060 && z > 1070 && z < 1480) {
+-      const [u, w] = railLocal(x, z)
+-      if (u > 40 && u < 430 && w > -29 && w < 100) {
+-        const fringe = u < 360 && (w < -2 || w > 46)
+-        if ((w >= -2 && w <= 46) || (w > 46 && w < 68 && roads.blocked(x, z, null, 1.5)) ||
+-            (fringe && (trees[i] * 7 + trees[i + 1]) % 5 < 2)) {
+-          for (let j = 0; j < 4; j++) rand()
+-          return
+-        }
+-        if (fringe) {
+-          broad = true
+-          h = Math.min(h * 0.7, 9.6)
+-        }
+-      }
+-    }
+-    const grove = restGrove(x, z)
+-    if (grove) {
+-      if ((trees[i] * 7 + trees[i + 1] * 3) % 20 >= grove * 20) {
+-        for (let j = 0; j < 4; j++) rand()
+-        return
+-      }
+-      broad = true
+-      h = Math.min(h * 0.68, 10.5)
+-    }
+-    // The stands of the ridge differ in height. Keep its skyline caps.
+-    if (x > 1290 && x < 1910 && z > 15 && z < 546) {
+-      const stand = Math.sin(x * 0.067 + z * 0.021) + Math.cos(z * 0.093 - x * 0.047) + Math.sin(z * 0.17 + x * 0.1)
+-      h *= 0.85 - stand * 0.083 + 0.104 * Math.sin(x * 1.9 - z)
+-    }
+-    h = loversTreeHeight(x, z, schoolRegrowth(x, z, h), H(x, z))
+-    if (!broad && isBroadleaf(x, z)) { broad = true; h *= .74 }
+-    if (!broad && homeLeaf(x, z)) { broad = true; h *= .82 }
+-    broad ||= loversBirch(x, z)
+-    // Bare limes and birches close the views from the crossroads, not firs.
+-    if (!broad && cornerGrove(x, z)) { broad = true; h = Math.min(h * 0.72, 11.5) }
+-    // A phone draws fewer of the low trees. Everything else about the forest is the same on every
+-    // device, because friends climb its trees together and tie their ropes to them.
+-    const share = hash(x, z, 5), rare = h < everywhere && share < 0.45
+-    const [u, v] = foothold(x, z), tall = marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H)
+-    if (software ? share < 0.88 : small && rare) {
++  // The worker for the ground may have found their places already. Only `crowded` it could not ask then.
++  const { rows, kinds, glades } = surveyed ?? (yield* surveyedTrees(trees, {
++    crowded, H, roads, ground: treeGround, drowned, foothold,
++    clear: (u, v, r) => !roads.blocked(u, v, null, r) && !exposed(u, v) && !inChannel(u, v, 0.1),
++  }))
++  const full = surveyed ? crowded : () => false, lost = n => full(trees[3 * n] / 10 - 2800, trees[3 * n + 1] / 10 - 2800)
++  for (let n = 0; n < kinds.length; n++) {
++    if (n % 1024 === 0) yield
++    // Whatever becomes of a tree, it uses up its numbers, so that no other plant moves.
++    const dice = Math.floor(rand() * 4), hue = rand(), shade = rand(), turn = rand(), kind = kinds[n]
++    if (!kind || lost(n)) continue
++    if (software ? !(kind & chosen) : small && kind & rare) {
+       // Its neighbours still grew up beside it.
+-      plantTree(spared, u, 0, v, tall, broad)
+-      for (let j = 0; j < 4; j++) rand()
+-      return
++      spared.push(rows[4 * n], rows[4 * n + 1], rows[4 * n + 2], rows[4 * n + 3])
++      continue
+     }
+-    common.push(!rare)
+-    plantTree(pos, u, treeGround(u, v), v, tall, broad)
+-    colour.push(drawnKind(kind, broad, Math.floor(rand() * 4)), rand(), rand(), rand())
++    common.push(!(kind & rare))
++    pos.push(rows[4 * n], rows[4 * n + 1], rows[4 * n + 2], rows[4 * n + 3])
++    colour.push(drawnKind(treeKind(trees[3 * n + 2]), (kind & leafy) > 0, dice), hue, shade, turn)
+   }
+-  for (let i = 0; i < trees.length; i += 3) {
+-    if (i % 768 === 0) yield
+-    survey(i)
++  for (const [name, stride] of [['shrubs', 8], ['meadow', 4]]) {
++    const all = glades[name], openings = glades.openings[name], list = plants[name]
++    for (let k = 0; k < openings.length; k++) {
++      if (lost(openings[k]) || full(all[stride * k], all[stride * k + 2])) continue
++      for (let j = 0; j < stride; j++) list.push(all[stride * k + j])
++    }
+   }
+   // The remaining entries include loose sprays on independently modelled
+   // town trees. Never give those a second stem or a root-level fern.
+@@ -1432,7 +1377,7 @@ export function* plantForest(
+   grownAmongOthers(pos, colour, spared)
+   geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(pos), 4))
+   geom.setAttribute('species', new T.InstancedBufferAttribute(new Float32Array(colour), 4))
+-  // `survey` would keep both lists for as long as the trees are drawn.
++  // The functions below would keep both lists for as long as the trees are drawn.
+   pos.length = colour.length = 0
+   const range = small ? 76 : 112
+   const limits = treeLimits(geom.attributes, forestCount, planted, range, near)
+@@ -1632,13 +1577,10 @@ export function* plantForest(
+ }
+ 
+ // Low roadside growth is only drawn at walking and low flight heights.
+-// Draws all the grass and flowers of the town as small cards. They are painted with what is left of
+-// the sequence of numbers that set the grass along the roads.
+-export function verges(scene, sown, season, plants, overcast, breeze, walks) {
++// Draws all the grass and flowers of the town as small cards, in the tiles of cutGrass. They are painted
++// with what is left of the sequence of numbers that set the grass along the roads.
++export function verges(scene, sown, season, plants, overcast, breeze, tiles) {
+   const rand = () => (sown = (Math.imul(sown, 1664525) + 1013904223) >>> 0) / 4294967296
+-  const positions = plants.grass
+-  walks.trim(positions)
+-  walks.trim(plants.flowers)
+   const c = document.createElement('canvas')
+   c.width = 512
+   c.height = 1024
+@@ -1700,15 +1642,9 @@ export function verges(scene, sown, season, plants, overcast, breeze, walks) {
+   const spires = fireweed(g, prng).map(([x, y]) => [x / 256 - 1, (.496 - y / 1024) / .492])
+   plants.flowerHeads = { umbels, spires }
+   g.restore()
+-  // A negative height selects the flower texture without another draw.
+-  for (let j = 0; j < plants.flowers.length; j += 4) {
+-    const [x, y, z, h] = plants.flowers.slice(j, j + 4)
+-    positions.push(x, y + 0.08, z, -h)
+-  }
+-  const geom = new T.InstancedBufferGeometry()
+-  geom.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3))
+-  geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(positions), 4))
+-  geom.setIndex([0, 1, 2, 0, 2, 3])
++  const card = new T.InstancedBufferGeometry()
++  card.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3))
++  card.setIndex([0, 1, 2, 0, 2, 3])
+   const mat = new T.ShaderMaterial({
+     uniforms: { tuft: { value: new T.CanvasTexture(c) }, season, overcast, breeze },
+     vertexShader: `
+@@ -1757,7 +1693,13 @@ export function verges(scene, sown, season, plants, overcast, breeze, walks) {
+   })
+   // Keep the shader's 140 m cutoff, but avoid submitting all of the
+   // distant road edges and flowers just to reject them on the GPU.
+-  const patches = billboardTiles(geom, mat, 160)
++  const patches = tiles.map(({ base, box, high }) => {
++    const geo = new T.InstancedBufferGeometry()
++    geo.setIndex(card.index)
++    geo.setAttribute('position', card.attributes.position)
++    geo.setAttribute('base', new T.InstancedBufferAttribute(base, 4))
++    return billboards(geo, mat, new T.Box3(new T.Vector3().fromArray(box), new T.Vector3().fromArray(box, 3)), high)
++  })
+   scene.add(...patches)
+   const looked = new T.Vector3(Infinity)
+   let grows
+diff --git a/src/littleShapes.js b/src/littleShapes.js
+new file mode 100644
+index 0000000..64fff06
+--- /dev/null
++++ b/src/littleShapes.js
+@@ -0,0 +1,14 @@
++import { birdGeometry, birdShapes } from './birdView.js'
++import { forageShapes } from './forageModel.js'
++import { insectShapes } from './insectView.js'
++import { numbers } from './unshaped.js'
++
++// Small plants and animals, by the names under which the page asks for them. Each has thousands of points, and nobody
++// sees them from afar.
++export function littleShapes() {
++  const shapes = {}, add = (name, shape) => { shapes[name] = { ...numbers(shape), userData: shape.userData } }
++  for (const name in forageShapes) add(name, forageShapes[name]())
++  for (const name in insectShapes) add(name, insectShapes[name]())
++  for (const name of birdShapes) add(name, birdGeometry(name))
++  return shapes
++}
+diff --git a/src/loversRock.js b/src/loversRock.js
+index 6216b5e..a2615a6 100644
+--- a/src/loversRock.js
++++ b/src/loversRock.js
+@@ -1,6 +1,7 @@
+ import * as T from 'three'
+ import { stepwise } from './frameBudget.js'
+-import { outcrop, outcrops, rockRoots } from './outcrop.js'
++import { outcrop, rockRoots } from './outcrop.js'
++import { outcrops } from './outcropShape.js'
+ import { woodland } from './undergrowth.js'
+ import { pineSprays } from './bogForest.js'
+ import { deadTree, hearth, jointNear, ledgePlants, lilies, loversSites, poles, ringRadius, rockPines, summit } from './loversRockPlan.js'
+diff --git a/src/model.js b/src/model.js
+index 756dd75..f820d71 100644
+--- a/src/model.js
++++ b/src/model.js
+@@ -2142,6 +2142,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
+     stuckCar,
+     roof,
+     onPad: edges.paved,
++    yards: edges.laid,
+     stairHeight: (x, z, h) =>
+       churchFloor(x, z, localFloor(x, z, stairHeight(x, z, hospitalFloor(x, z, restHouseFloor(x, z, fireStationFloor(x, z, cornerFloor(x, z, h))))))),
+   }
+diff --git a/src/outcrop.js b/src/outcrop.js
+index b3126a7..d06a5e5 100644
+--- a/src/outcrop.js
++++ b/src/outcrop.js
+@@ -111,20 +111,6 @@ export function outcrop(scene, site, H, season, assets, shape) {
+   return level
+ }
+ 
+-// The height on several pieces of rock that lie together. Most questions are about places far from all of them.
+-export function outcrops(sites, levels) {
+-  const side = k => sites.map(({ box }) => box[k])
+-  const west = Math.min(...side(0)), north = Math.min(...side(1)), east = Math.max(...side(2)), south = Math.max(...side(3))
+-  const together = (x, z, y) => {
+-    if (x < west || x > east || z < north || z > south) return y
+-    for (const level of levels) y = level(x, z, y)
+-    return y
+-  }
+-  // For hands and boots.
+-  together.faces = (...box) => { for (const level of levels) level.faces(...box) }
+-  return together
+-}
+-
+ // Pine roots feel their way over the rock and dive into cracks and soil.
+ // Each tree is [x, z, trunk radius]. One mesh holds all of them.
+ export function rockRoots(scene, trees, ground, assets) {
+diff --git a/src/outcropShape.js b/src/outcropShape.js
+index 5040569..1d6f17b 100644
+--- a/src/outcropShape.js
++++ b/src/outcropShape.js
+@@ -108,6 +108,20 @@ export function outcropLevel(site, { height, relief }) {
+   }
+ }
+ 
++// The height on several pieces of rock that lie together. Most questions are about places far from all of them.
++export function outcrops(sites, levels) {
++  const side = k => sites.map(({ box }) => box[k])
++  const west = Math.min(...side(0)), north = Math.min(...side(1)), east = Math.max(...side(2)), south = Math.max(...side(3))
++  const together = (x, z, y) => {
++    if (x < west || x > east || z < north || z > south) return y
++    for (const level of levels) y = level(x, z, y)
++    return y
++  }
++  // For hands and boots.
++  together.faces = (...box) => { for (const level of levels) level.faces(...box) }
++  return together
++}
++
+ // And so do the hands, see climb.js: every triangle that reaches into a box.
+ export function outcropFaces(site, { height, relief }) {
+   const { west, north, east, south, c, s, x0, z0, wide, deep, cols, rows, step } = frame(site)
+diff --git a/src/pathTiles.js b/src/pathTiles.js
+new file mode 100644
+index 0000000..756f69a
+--- /dev/null
++++ b/src/pathTiles.js
+@@ -0,0 +1,82 @@
++// Which paths run through each of the terrain's 4 m squares.
++export const cell = 4
++const key = (x, z) => x * 65536 + z
++const side = 1404, half = side / 2
++const clamp = t => Math.min(1, Math.max(0, t))
++
++// `wooded` tells where a path runs under trees. The worker for the ground starts from the `ways` of the page.
++export function pathTiles(wooded, given = []) {
++  const drawn = new Map(), bare = new Map(), ways = []
++  // Most plants stand in a square without any path. One look at this table settles that.
++  const crossed = new Uint8Array(side * side)
++  // The share of a link that lies in a wood, so that the edge of a wood is not a hard line.
++  const woods = (x, z, dx, dz) => [0, .25, .5, .75, 1].filter(t => wooded?.(x + t * dx, z + t * dz)).length / 5
++  function add(points, width, gravel = false, tiles = drawn) {
++    ways.push([points.map(({ x, z }) => ({ x, z })), width, tiles === bare])
++    const r = width * .5
++    // Allow for scattered grit and tufts leaning in from the verge.
++    const reach = r + .65
++    for (let i = 1; i < points.length; i++) {
++      const { x, z } = points[i - 1]
++      const dx = points[i].x - x, dz = points[i].z - z
++      const length2 = dx * dx + dz * dz
++      if (length2 < .0001) continue
++      const part = { x, z, dx, dz, inv: 1 / length2, r, gravel, wood: woods(x, z, dx, dz) }
++      // Clip the centreline to each expanded row before finding its columns.
++      // This keeps long diagonal trails linear in length.
++      const low = Math.floor((Math.min(z, z + dz) - reach) / cell)
++      const high = Math.floor((Math.max(z, z + dz) + reach) / cell)
++      for (let j = low; j <= high; j++) {
++        const a = dz ? clamp((j * cell - reach - z) / dz) : 0
++        const b = dz ? clamp(((j + 1) * cell + reach - z) / dz) : 1
++        const first = Math.floor((x + Math.min(a * dx, b * dx) - reach) / cell)
++        const last = Math.floor((x + Math.max(a * dx, b * dx) + reach) / cell)
++        for (let k = first; k <= last; k++) {
++          const id = key(k, j)
++          let tile = tiles.get(id)
++          if (!tile) {
++            tile = { x: k * cell, z: j * cell, parts: [] }
++            tiles.set(id, tile)
++            if (Math.min(k, j) >= -half && Math.max(k, j) < half) crossed[(k + half) * side + j + half] = 1
++          }
++          tile.parts.push(part)
++        }
++      }
++    }
++  }
++
++  // Paving that is drawn elsewhere, and only has to stay free of plants.
++  const keepClear = (points, width) => add(points.map(([x, z]) => ({ x, z })), width / .82, false, bare)
++
++  function under(tile, x, z, margin) {
++    if (!tile) return false
++    for (const s of tile.parts) {
++      const u = x - s.x, v = z - s.z
++      const t = clamp((u * s.dx + v * s.dz) * s.inv)
++      if ((u - t * s.dx) ** 2 + (v - t * s.dz) ** 2 < (s.r * .82 + margin) ** 2) return true
++    }
++    return false
++  }
++
++  // The verge generator runs after the model is built. Filter at the end
++  // so replacement routes also clear tufts seeded alongside the old ways.
++  function trim(rows, stride = 4) {
++    let kept = 0
++    const keep = i => {
++      if (i !== kept) for (let j = 0; j < stride; j++) rows[kept + j] = rows[i + j]
++      kept += stride
++    }
++    for (let i = 0; i < rows.length; i += stride) {
++      const x = rows[i], z = rows[i + 2]
++      const k = Math.floor(x / cell), j = Math.floor(z / cell), known = k >= -half && k < half && j >= -half && j < half
++      if (known && !crossed[(k + half) * side + j + half]) { keep(i); continue }
++      const id = key(k, j)
++      const crown = stride === 8 && (rows[i + 4] >= 8 || rows[i + 7] < 0)
++      const margin = Math.min(.57, rows[i + 3] * (stride === 8 ? .7 : .36))
++      if (crown || !under(drawn.get(id), x, z, margin) && !under(bare.get(id), x, z, margin)) keep(i)
++    }
++    rows.length = kept
++  }
++  for (const [points, width, clear] of given) add(points, width, false, clear ? bare : drawn)
++  return { drawn, ways, add, keepClear, trim }
++}
+diff --git a/src/pavedGround.js b/src/pavedGround.js
+new file mode 100644
+index 0000000..82eb7ab
+--- /dev/null
++++ b/src/pavedGround.js
+@@ -0,0 +1,39 @@
++const { floor, max, min } = Math
++const wide = 16
++
++export function inside(ring, x, z) {
++  let within = false
++  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
++    const p = ring[i], q = ring[j], b = p[1], d = q[1]
++    if (b > z !== d > z && x < p[0] + (q[0] - p[0]) * (z - b) / (d - b)) within = !within
++  }
++  return within
++}
++// Rounded at the bends and square at both ends of the strip.
++export function along({ x, z, dx, dz, inv, r, first, last }, a, b) {
++  const u = a - x, v = b - z, s = (u * dx + v * dz) * inv
++  if ((first && s < 0) || (last && s > 1)) return false
++  const t = max(0, min(1, s))
++  return (u - t * dx) ** 2 + (v - t * dz) ** 2 <= r * r
++}
++// Most of what lies in a square of the grid is nowhere near a given point.
++export const beyond = (item, x, z) => x < item.west || x > item.east || z < item.north || z > item.south
++
++// Yards, forecourts, strips of road and the walls of houses, filed by squares of 16 m.
++export function pavedGround(items = []) {
++  const grid = new Map(), key = (i, j) => i * 65536 + j
++  function file(item) {
++    for (let i = floor(item.west / wide); i <= floor(item.east / wide); i++)
++      for (let j = floor(item.north / wide); j <= floor(item.south / wide); j++) {
++        const k = key(i, j)
++        if (!grid.has(k)) grid.set(k, [])
++        grid.get(k).push(item)
++      }
++  }
++  const near = (x, z) => grid.get(key(floor(x / wide), floor(z / wide))) ?? []
++  const solid = item => !item.wall && item.kind !== 'gravel' && (item.ring || item.kind === 'asphalt')
++  const paved = (x, z) => near(x, z).some(item => solid(item) && !beyond(item, x, z) && (item.ring ? inside(item.ring, x, z) : along(item, x, z)))
++  items.forEach(file)
++  // `laid` is all that counts as paving, for the worker that cuts back the grass.
++  return { file, near, paved, laid: () => [...new Set([...grid.values()].flat())].filter(solid) }
++}
+diff --git a/src/ridges.js b/src/ridges.js
+index cb50020..48d51a3 100644
+--- a/src/ridges.js
++++ b/src/ridges.js
+@@ -5,12 +5,12 @@ import { undergrowth } from './undergrowth.js'
+ import { pineSprays } from './bogForest.js'
+ import { rockShip } from './rockShip.js'
+ import { forestRuins } from './forestRuins.js'
+-import { ruinsZone, ruinsLocal, ruinsFloor, pitEdge, trackMargin, ridge, ridgePoint } from './forestPlan.js'
++import { ruinsZone, ruinsLocal, pitEdge, trackMargin, ridge, ridgePoint } from './forestPlan.js'
+ import { ridgeDice, rise } from './ridgeShapes.js'
+ import { unshaped } from './unshaped.js'
+ 
+ import { hill, hillRock, hillTrees } from './lookout.js'
+-import { schoolSide } from './rockWork.js'
++import { ridgeLevel } from './rockWork.js'
+ import { bankTrees } from './gagarinaFork.js'
+ import { outcrop, rockRoots } from './outcrop.js'
+ import { schoolRock } from './schoolRock.js'
+@@ -80,18 +80,7 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, o
+   scene.add(bare)
+   const hillLevel = outcrop(scene, hillRock, H, season, assets, hillShape)
+   const schoolLevel = schoolRock(scene, H, season, assets, plants, overcast, schoolShape)
+-  function level(x, z, base) {
+-    if (z < schoolSide) return schoolLevel(x, z, base)
+-    if (ruinsZone(x, z)) return ruinsFloor(x, z, base)
+-    if (z < -7) return hillLevel(x, z, base)
+-    if (x < 1064 || x > 1154 || z > 180) return base
+-    for (const s of [ridge]) {
+-      const [u, v] = planCoordinates(s, x, z)
+-      if (Math.abs(u) > s.rx || Math.abs(v) > s.rz) continue
+-      return base + Math.max(0, rise(u, v))
+-    }
+-    return base
+-  }
++  const level = ridgeLevel(hillLevel, schoolLevel)
+   forestRuins(scene, H, season, assets, plants, rand)
+   const needles = undergrowth(scene, H, season, assets, plants, roads, rand, ridgePoint, (x, z) => level(x, z, H(x, z)))
+   pineSprays(scene, needles, season, overcast, rand)
+diff --git a/src/rockWork.js b/src/rockWork.js
+index 7d96719..a1d2f93 100644
+--- a/src/rockWork.js
++++ b/src/rockWork.js
+@@ -1,13 +1,16 @@
+ import { pineDistance } from './eastRidge.js'
+ import { browSite, scarpFaces } from './churchScarp.js'
+ import { climbFaces } from './climbPlan.js'
++import { ridge, ruinsFloor, ruinsZone } from './forestPlan.js'
+ import { heath } from './heath.js'
+ import { hikeHeath } from './hikePlan.js'
+ import { lakeHeath } from './lakeWoods.js'
+ import { hillRock } from './lookout.js'
+ import { loversFaces, loversSites } from './loversRockPlan.js'
+-import { outcropBuffers, outcropLevel, outcropShape } from './outcropShape.js'
++import { outcropBuffers, outcropLevel, outcrops, outcropShape } from './outcropShape.js'
++import { planCoordinates } from './plazas.js'
+ import { pathDistance, sandDistance } from './ridgeClearings.js'
++import { rise } from './ridgeShapes.js'
+ import { schoolSite } from './schoolLedges.js'
+ import { ratnoyeEdge } from './shoreline.js'
+ import { okunovka, shoreSites } from './shoreRockPlan.js'
+@@ -42,6 +45,26 @@ export const highSites = H => [browSite, ...loversSites(H)]
+ export const cliffTop = (plan, H) => (x, z) => plan.level(x, z, H(x, z))
+ export const highShapes = (H, top) => highSites(H).map(site => outcropShape(site, top))
+ 
++// The rock in the woods beside the town: the bank of the lookout, the ledges behind the school, the ruins and the ridge.
++export const ridgeLevel = (hill, school) => (x, z, base) => {
++  if (z < schoolSide) return school(x, z, base)
++  if (ruinsZone(x, z)) return ruinsFloor(x, z, base)
++  if (z < -7) return hill(x, z, base)
++  if (x < 1064 || x > 1154 || z > 180) return base
++  const [u, v] = planCoordinates(ridge, x, z)
++  return Math.abs(u) > ridge.rx || Math.abs(v) > ridge.rz ? base : base + Math.max(0, rise(u, v))
++}
++// What the roots of a tree find, on the rocks as well. Those of the cliffs hold on to the ledges that are drawn, so that
++// no trunk is stuck in a block. `onRock` knows the other rocks.
++export const rootLevel = (streams, ridges, crags, cliffRock, onRock) => (x, z) =>
++  onRock(x, z, (crags.front(x, z) ? cliffRock : crags).level(x, z, ridges(x, z, streams.treeGround(x, z))))
++// The same for the worker, from nothing but shapes.
++export function rootGround(H, streams, crags, cliffRock, lakes, banks, high, low) {
++  const levels = (sites, shapes) => sites.map((site, i) => outcropLevel(site, shapes[i]))
++  const sites = [...highSites(H), ...shoreSites(H, lakes)]
++  return rootLevel(streams, ridgeLevel(...levels([hillRock, schoolSite], banks)), crags, cliffRock, outcrops(sites, levels(sites, [...high, ...low])))
++}
++
+ // All heath in the order of the page, on the rocks as well.
+ export function wholeHeath(H, top, banks, low, high, lakes, bank = shoreGround(H, lakes)) {
+   const sites = highSites(H), [brow, ...lovers] = sites.map((site, i) => outcropLevel(site, high[i]))
+diff --git a/src/shoreRock.js b/src/shoreRock.js
+index 3731558..59ab8e7 100644
+--- a/src/shoreRock.js
++++ b/src/shoreRock.js
+@@ -1,5 +1,6 @@
+ import * as T from 'three'
+-import { outcrop, outcrops, rockRoots } from './outcrop.js'
++import { outcrop, rockRoots } from './outcrop.js'
++import { outcrops } from './outcropShape.js'
+ import { woodland } from './undergrowth.js'
+ import { pineSprays } from './bogForest.js'
+ import { rockPine } from './loversRock.js'
+diff --git a/src/snakeView.js b/src/snakeView.js
+index a956a6a..3166a57 100644
+--- a/src/snakeView.js
++++ b/src/snakeView.js
+@@ -1,6 +1,7 @@
+ import * as T from 'three'
+ import { snakeLength } from './snakePlan.js'
+ import { sight } from './snakes.js'
++import { paintLater } from './latePaint.js'
+ 
+ const { PI, sin, cos, max, min, floor, abs, hypot } = Math
+ const smooth = T.MathUtils.smoothstep
+@@ -30,8 +31,7 @@ const coats = [
+   { back: [52, 53, 51], bars: [21, 21, 22], collar: [236, 205, 92], belly: [178, 179, 170] },
+ ]
+ const nape = [17, 17, 18], long = 512, wide = 56
+-function skin({ back, bars, collar, belly }) {
+-  const data = new Uint8Array(long * wide * 4)
++function* paint(data, { back, bars, collar, belly }) {
+   // One pixel, blended in place: new lists for each step of each pixel were most of the work here.
+   const c = [0, 0, 0], other = [0, 0, 0]
+   const mix = (a, b, t, out = c) => {
+@@ -39,6 +39,7 @@ function skin({ back, bars, collar, belly }) {
+     return out
+   }
+   for (let j = 0; j < wide; j++) for (let i = 0; i < long; i++) {
++    if (!i) yield
+     const mm = (i + .5) / long * 300
+     // From the middle of the back (0) round to the belly (1), on either side.
+     const turn = (j + .5) / wide * 2 - 1, side = abs(turn)
+@@ -69,7 +70,10 @@ function skin({ back, bars, collar, belly }) {
+     for (let n = 0; n < 3; n++) data[k + n] = max(0, min(255, c[n]))
+     data[k + 3] = 255
+   }
+-  const map = new T.DataTexture(data, long, wide)
++}
++// Nobody sees the scales from afar, so they are painted in the pauses of the walk.
++function skin(coat) {
++  const data = new Uint8Array(long * wide * 4), map = new T.DataTexture(data, long, wide)
+   map.colorSpace = T.SRGBColorSpace
+   map.magFilter = T.LinearFilter
+   map.minFilter = T.LinearMipmapLinearFilter
+@@ -77,6 +81,7 @@ function skin({ back, bars, collar, belly }) {
+   map.wrapT = T.RepeatWrapping
+   map.anisotropy = 4
+   map.needsUpdate = true
++  paintLater(map, paint(data, coat))
+   return map
+ }
+ 
+diff --git a/src/spatialBatches.js b/src/spatialBatches.js
+index 2d38b4f..900733a 100644
+--- a/src/spatialBatches.js
++++ b/src/spatialBatches.js
+@@ -257,6 +257,14 @@ export const forestRange = { shrubs: 430, mid: 1520, far: 2700 }
+ // Billboards are positioned in the vertex shader. Three's default bound would
+ // enclose only the unit quad at the origin. Use the real bases and leave room
+ // for the tallest crown to turn, lean and sway, including in the shadow pass.
++export function billboards(geo, material, bounds, height) {
++  geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
++  geo.boundingSphere.radius += 2 * height
++  const mesh = new T.Mesh(geo, material)
++  cullByBox(mesh, bounds.clone().expandByScalar(2 * height))
++  mesh.matrixAutoUpdate = false
++  return mesh
++}
+ export function billboardTiles(source, material, span, forest = false) {
+   const { base } = source.attributes
+   const cells = new Map()
+@@ -298,24 +306,19 @@ export function billboardTiles(source, material, span, forest = false) {
+     }
+     let height = 0
+     for (const i of list) height = Math.max(height, Math.abs(base.getW(i)))
+-    const bounds = new T.Box3().setFromBufferAttribute(geo.attributes.base)
+-    geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
+-    geo.boundingSphere.radius += 2 * height
+-    const mesh = new T.Mesh(geo, material)
++    const bounds = new T.Box3().setFromBufferAttribute(geo.attributes.base), mesh = billboards(geo, material, bounds, height)
+     if (forest) {
+       // Test the closest possible base, including on the mirrored pass.
+       // The sun has no range cutoff and must see the entire patch.
+-      const bases = bounds.clone(), all = list.length
++      const all = list.length
+       mesh.onBeforeRender = (_, scene, camera) => {
+-        const d = bases.distanceToPoint(camera.position) - 1 // leave a metre for float rounding
++        const d = bounds.distanceToPoint(camera.position) - 1 // leave a metre for float rounding
+         geo.instanceCount = d > forestRange.far ? 0 : d > forestRange.mid ? farCount : d > forestRange.shrubs ? trees : all
+       }
+       mesh.onBeforeShadow = () => { geo.instanceCount = all }
+       if (farCount) reaches.set(mesh, () => forestRange.far)
+       else reaches.set(mesh, () => trees ? forestRange.mid : forestRange.shrubs)
+     }
+-    cullByBox(mesh, bounds.expandByScalar(2 * height))
+-    mesh.matrixAutoUpdate = false
+     meshes.push(mesh)
+   }
+   return meshes
+diff --git a/src/surveyedTrees.js b/src/surveyedTrees.js
+new file mode 100644
+index 0000000..3d258c9
+--- /dev/null
++++ b/src/surveyedTrees.js
+@@ -0,0 +1,79 @@
++import { cornerGrove } from './crossroads.js'
++import { ridgeHeight } from './eastRidge.js'
++import { hash } from './fallenSticks.js'
++import { plantGlade } from './glades.js'
++import { homeLeaf } from './homeWood.js'
++import { loversBirch, loversTreeHeight } from './loversRockPlan.js'
++import { marshTreeHeight } from './railMarsh.js'
++import { restGrove } from './restHousePlan.js'
++import { schoolRegrowth } from './stadiumPlan.js'
++import { railLocal } from './stationPlan.js'
++import { isLeafy, treeHeight, treeKind } from './treeKinds.js'
++import { plantTree } from './treePlacement.js'
++import { isBroadleaf } from './zelyonayaPlan.js'
++
++// Trees from this height on stand in the same places for everybody, on a phone too.
++export const everywhere = 12
++// What `kinds` says about an entry of the survey: whether a tree stands there, whether it is a leafy one, whether
++// phones leave it out and whether it is one of the few that are drawn without a graphics card.
++export const stands = 1, leafy = 2, rare = 4, chosen = 8
++
++// Where the trees of the survey stand and how high they are, by the photographs and by the ground, and what grows in the
++// openings between them. Not a word of it needs the page, so the worker for the ground can go through them all.
++// `rows` has x, y, z and height of each tree. A bush and a tuft of grass know the number of their opening.
++export function* surveyedTrees(trees, { crowded, H, roads, ground, drowned, foothold, clear }) {
++  const count = trees.length / 3, rows = new Float64Array(4 * count), kinds = new Uint8Array(count), plants = { shrubs: [], meadow: [] }, openings = { shrubs: [], meadow: [] }, row = []
++  for (let n = 0, i = 0; n < count; n++, i += 3) {
++    if (n % 256 === 0) yield
++    const x = trees[i] / 10 - 2800, z = trees[i + 1] / 10 - 2800
++    let h = treeHeight(trees[i + 2]), broad = isLeafy(treeKind(trees[i + 2])) > 0
++    if (crowded(x, z, h)) continue
++    if (!h) {
++      plantGlade(plants, x, z, ground, clear)
++      while (8 * openings.shrubs.length < plants.shrubs.length) openings.shrubs.push(n)
++      while (4 * openings.meadow.length < plants.meadow.length) openings.meadow.push(n)
++      continue
++    }
++    if (drowned(x, z)) continue
++    // Winter views down the sidings show a low deciduous fringe on the bank
++    // and a clear strip between the outermost tracks.
++    if (x > 700 && x < 1060 && z > 1070 && z < 1480) {
++      const [u, w] = railLocal(x, z)
++      if (u > 40 && u < 430 && w > -29 && w < 100) {
++        const fringe = u < 360 && (w < -2 || w > 46)
++        if ((w >= -2 && w <= 46) || (w > 46 && w < 68 && roads.blocked(x, z, null, 1.5)) ||
++            (fringe && (trees[i] * 7 + trees[i + 1]) % 5 < 2)) continue
++        if (fringe) {
++          broad = true
++          h = Math.min(h * 0.7, 9.6)
++        }
++      }
++    }
++    const grove = restGrove(x, z)
++    if (grove) {
++      if ((trees[i] * 7 + trees[i + 1] * 3) % 20 >= grove * 20) continue
++      broad = true
++      h = Math.min(h * 0.68, 10.5)
++    }
++    // The stands of the ridge differ in height. Keep its skyline caps.
++    if (x > 1290 && x < 1910 && z > 15 && z < 546) {
++      const stand = Math.sin(x * 0.067 + z * 0.021) + Math.cos(z * 0.093 - x * 0.047) + Math.sin(z * 0.17 + x * 0.1)
++      h *= 0.85 - stand * 0.083 + 0.104 * Math.sin(x * 1.9 - z)
++    }
++    h = loversTreeHeight(x, z, schoolRegrowth(x, z, h), H(x, z))
++    if (!broad && isBroadleaf(x, z)) { broad = true; h *= .74 }
++    if (!broad && homeLeaf(x, z)) { broad = true; h *= .82 }
++    broad ||= loversBirch(x, z)
++    // Bare limes and birches close the views from the crossroads, not firs.
++    if (!broad && cornerGrove(x, z)) { broad = true; h = Math.min(h * 0.72, 11.5) }
++    const [u, v] = foothold(x, z)
++    row.length = 0
++    plantTree(row, u, ground(u, v), v, marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H), broad)
++    rows.set(row, 4 * n)
++    // A phone draws fewer of the low trees. Everything else about the forest is the same on every
++    // device, because friends climb its trees together and tie their ropes to them.
++    const share = hash(x, z, 5)
++    kinds[n] = stands | (broad && leafy) | (h < everywhere && share < .45 && rare) | (share >= .88 && chosen)
++  }
++  return { rows, kinds, glades: { shrubs: Float64Array.from(plants.shrubs), meadow: Float64Array.from(plants.meadow), openings: { shrubs: Uint32Array.from(openings.shrubs), meadow: Uint32Array.from(openings.meadow) } } }
++}
+diff --git a/src/treeRoom.js b/src/treeRoom.js
+index d2a626c..1ef3523 100644
+--- a/src/treeRoom.js
++++ b/src/treeRoom.js
+@@ -47,7 +47,6 @@ import { onForecourt } from './stationPlan.js'
+ import { stationRoadsOpening } from './stationRoadsPlan.js'
+ import { inStationYard } from './stationYard.js'
+ import { powerClearing } from './substationPlan.js'
+-import { treeHeight } from './treeKinds.js'
+ import { byMiddleStreet, onMiddleFloor } from './tsentralnayaHomesPlan.js'
+ import { cornerPlot, onCorner } from './tsentralnayaPlan.js'
+ import { inPlots } from './upperPlots.js'
+@@ -143,10 +142,3 @@ export function noRoom(roads, H, open) {
+     )
+   )
+ }
+-
+-// The same for the whole survey at once: a byte for each tree, 1 where it has no room.
+-export function crowdedTrees(trees, crowded) {
+-  const list = new Uint8Array(trees.length / 3)
+-  for (let n = 0, i = 0; n < list.length; n++, i += 3) list[n] = crowded(trees[i] / 10 - 2800, trees[i + 1] / 10 - 2800, treeHeight(trees[i + 2]))
+-  return list
+-}
+diff --git a/src/unshaped.js b/src/unshaped.js
+index 628fbdf..f9784db 100644
+--- a/src/unshaped.js
++++ b/src/unshaped.js
+@@ -25,6 +25,21 @@ export function settle(shapes) {
+   waiting.clear()
+ }
+ 
++// The shapes of small plants and animals come from the worker too, before the page asks for them by name. It works
++// out those that are missing.
++const made = new Map()
++export const bring = shapes => { for (const name in shapes) made.set(name, shapes[name]) }
++export function readyMade(name, make) {
++  if (!made.has(name)) return make()
++  const { index, userData, ...lists } = made.get(name), shape = new T.BufferGeometry(), points = lists.position.length / 3
++  // Only the shape holds the numbers from now on, so a phone can let go of them.
++  made.delete(name)
++  for (const list in lists) shape.setAttribute(list, new T.BufferAttribute(lists[list], lists[list].length / points))
++  if (index) shape.setIndex(new T.BufferAttribute(index, 1))
++  shape.userData = userData
++  return shape
++}
++
+ // Only the numbers of a shape, which can leave a worker without a copy.
+ export function numbers({ attributes, index }) {
+   const lists = index ? { index: index.array } : {}
+diff --git a/src/waterside.js b/src/waterside.js
+index 69eb2f7..8c4bf45 100644
+--- a/src/waterside.js
++++ b/src/waterside.js
+@@ -27,7 +27,7 @@ export function waterline(lakes, streams) {
+ 
+ // Adds rows of numbers to a list of plants, and stones to the rocks: seven numbers each for turn, size and place.
+ export function sow(rows, list) {
+-  for (const v of rows) list.push(v)
++  for (let i = 0; i < rows.length; i++) list.push(rows[i])
+ }
+ export function strewStones(stones, rocks) {
+   for (let i = 0; i < stones.length; i += 7) {
+diff --git a/src/wildPlants.js b/src/wildPlants.js
+index d2ba671..bf7ca67 100644
+--- a/src/wildPlants.js
++++ b/src/wildPlants.js
+@@ -304,23 +304,54 @@ export function plantShape(kind) {
+ 
+ // Reuse the surveyed grass clearances and ground heights, including raised
+ // lawns. Do not consume the town's random sequence or plant on flower cards.
++// There is room for 400,000 of these plants and nobody sees farther than a few patches of 16 m, so a patch is set out
++// when somebody comes near. Until then every place only belongs to a square of 60 m. The cells of 54 cm and the stands
++// of 3 m in which plants keep their distance end where a square ends, so none of them has to know another.
++const square = 60
+ export function plantPatches(plants, roads, walks, wet) {
+-  const patches = new Map()
+-  // A bit for each square of 54 cm on the map, set when a plant stands there. A Set of so many lies all over the memory, and each look at it has to wait.
+-  const across = 10400, occupied = new Uint32Array(across * across / 32),
+-    wood = new Set()
+-  const rows = []
+-  for (const points of [plants.grass, plants.meadow]) {
++  const { grass, meadow, heath = [] } = plants, squares = new Map(), beds = new Map()
++  // Five numbers for a place: x, y, z, size, and the kind if that is known. A square lists where those of its places begin.
++  let places = new Float64Array(5 * (grass.length / 4 + meadow.length / 4 + heath.length / 5)), end = 0, last, mine
++  function note(x, y, z, size, kind) {
++    const key = floor(x / square) * 1000 + floor(z / square)
++    // Neighbours in the lists mostly share a square.
++    if (key !== last) {
++      mine = squares.get(last = key)
++      if (!mine) squares.set(key, mine = [])
++    }
++    mine.push(end)
++    places[end++] = x
++    places[end++] = y
++    places[end++] = z
++    places[end++] = size
++    places[end++] = kind
++  }
++  for (const points of [grass, meadow]) {
+     for (let i = 0; i < points.length; i += 4) {
+       const x = points[i],
+         z = points[i + 2],
+         h = points[i + 3]
+       if (h < 0.09 || h > 1.16) continue
+       const seed = x * 17.391 + z * 53.719
++      if (seed - floor(seed) > (points === grass ? 0.44 : 0.33)) continue
++      note(x, points[i + 1] + (points === grass ? 0.042 : 0.006), z, h, -1)
++    }
++  }
++  for (let i = 0; i < heath.length; i += 5) note(heath[i], heath[i + 1], heath[i + 2], heath[i + 3], kinds.indexOf(heath[i + 4] ? 'lichen' : 'heath'))
++  places = places.slice(0, end)
++
++  function setOut(list) {
++    const occupied = new Set(), wood = new Set(), rows = []
++    for (const i of list) {
++      const x = places[i], y = places[i + 1], z = places[i + 2], h = places[i + 3]
++      if (places[i + 4] >= 0) {
++        if (trackMargin(x, z) >= h && !roads.blocked(x, z, null, h * 0.6) && !wet(x, z, 0.11)) rows.push(x, y, z, h, places[i + 4], i)
++        continue
++      }
++      const cell = floor(x * 1.85) * 10400 + floor(z * 1.85)
++      if (occupied.has(cell)) continue
++      const seed = x * 17.391 + z * 53.719
+       const roll = seed - floor(seed)
+-      if (roll > (points === plants.grass ? 0.44 : 0.33)) continue
+-      const cell = (floor(x * 1.85) + across / 2) * across + floor(z * 1.85) + across / 2
+-      if (occupied[cell >> 5] >> cell & 1) continue
+       const t = seed * 7.37 - floor(seed * 7.37)
+       const wave = h < 0.26 || t >= 0.7 ? 0 : sin(x * 0.61 + z * 0.32) + cos(z * 0.87 - x * 0.36)
+       const u = seed * 31.17 - floor(seed * 31.17)
+@@ -353,44 +384,67 @@ export function plantPatches(plants, roads, walks, wet) {
+         wet(x, z, 0.11) || trodden(x, z) || youthTrodden(x, z) || jubileeTrodden(x, z) || onShkolnayaFloor(x, z, spread) || onAlmazFloor(x, z, spread) || onBackyard(x, z, spread * .6) || onGardenFloor(x, z, spread) || onMiddleFloor(x, z, spread)
+       )
+         continue
+-      occupied[cell >> 5] |= 1 << cell
++      occupied.add(cell)
+       if (kind === 'pine' || kind === 'brush') wood.add(stand)
+-      rows.push(x, points[i + 1] + (points === plants.grass ? 0.042 : 0.006), z, size, kinds.indexOf(kind))
++      rows.push(x, y, z, size, kinds.indexOf(kind), i)
+     }
+-  }
+-  const low = plants.heath ?? []
+-  for (let i = 0; i < low.length; i += 5) {
+-    const x = low[i], z = low[i + 2], size = low[i + 3]
+-    if (trackMargin(x, z) < size || roads.blocked(x, z, null, size * 0.6) || wet(x, z, 0.11)) continue
+-    rows.push(x, low[i + 1], z, size, kinds.indexOf(low[i + 4] ? 'lichen' : 'heath'))
+-  }
+-  walks.trim(rows, 5)
+-  // Neighbours in the list mostly share a patch. All patches together fill a single array.
+-  let last, patch
+-  for (let i = 0; i < rows.length; i += 5) {
+-    const key = floor(rows[i] / 16) * 1000 + floor(rows[i + 2] / 16)
+-    if (key !== last) {
+-      patch = patches.get(last = key)
+-      if (!patch) patches.set(key, patch = [])
++    walks.trim(rows, 6)
++    for (let i = 0; i < rows.length; i += 6) {
++      const key = floor(rows[i] / 16) * 1000 + floor(rows[i + 2] / 16)
++      if (!beds.has(key)) beds.set(key, [])
++      beds.get(key).push(rows.slice(i, i + 6))
+     }
+-    patch.push(i)
+   }
+-  const all = new Float32Array(rows.length)
+-  let filled = 0
+-  for (const [key, starts] of patches) {
+-    const from = filled
+-    for (const i of starts) for (let k = 0; k < 5; k++) all[filled++] = rows[i + k]
+-    patches.set(key, all.subarray(from, filled))
++  return onArrival(key => {
++    const i = Math.round(key / 1000), west = 16 * i, north = 16 * (key - 1000 * i)
++    for (let a = floor(west / square); a <= floor((west + 15) / square); a++) for (let b = floor(north / square); b <= floor((north + 15) / square); b++) {
++      const list = squares.get(a * 1000 + b)
++      if (list) setOut(list)
++      squares.delete(a * 1000 + b)
++    }
++    const bed = beds.get(key)
++    if (!bed) return
++    beds.delete(key)
++    // In the order of the lists, whichever square they come from.
++    bed.sort((a, b) => a[5] - b[5])
++    const rows = new Float32Array(5 * bed.length)
++    bed.forEach((plant, k) => rows.set(plant.slice(0, 5), 5 * k))
++    return rows
++  })
++}
++
++// Patches of plants that `make(key)` sets out once somebody asks for them.
++export function onArrival(make) {
++  const made = new Map(), spots = new Map()
++  return {
++    get(key) {
++      if (!made.has(key)) {
++        const rows = make(key)
++        made.set(key, rows)
++        for (const spot of spots.get(key) ?? []) keepLow(rows, ...spot)
++        spots.delete(key)
++      }
++      return made.get(key)
++    },
++    set: (key, rows) => made.set(key, rows),
++    // Before that, it only takes a note of the spots where they have to stay small.
++    wait(key, spot) {
++      if (made.has(key)) return false
++      if (!spots.has(key)) spots.set(key, [])
++      return !!spots.get(key).push(spot)
++    },
+   }
+-  return patches
+ }
+ 
+ // The same plants, kept small where they would hide something on the ground.
++function keepLow(rows = [], x, z, r) {
++  for (let k = 0; k < rows.length; k += 5) if (Math.hypot(rows[k] - x, rows[k + 2] - z) < r + .5 * rows[k + 3]) rows[k + 3] = Math.min(rows[k + 3], .13)
++}
+ export function partPlants(patches, x, z, r) {
+   const reach = r + 1, a = floor((x - reach) / 16), b = floor((x + reach) / 16), c = floor((z - reach) / 16), d = floor((z + reach) / 16)
+   for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) {
+-    const rows = patches.get(i * 1000 + j) ?? []
+-    for (let k = 0; k < rows.length; k += 5) if (Math.hypot(rows[k] - x, rows[k + 2] - z) < r + .5 * rows[k + 3]) rows[k + 3] = Math.min(rows[k + 3], .13)
++    const key = i * 1000 + j
++    if (!patches.wait?.(key, [x, z, r])) keepLow(patches.get(key), x, z, r)
+   }
+ }
+ // How far each kind has grown in late May and what is left of it early in October: its size and the
+@@ -404,7 +458,8 @@ export const seasonal = {
+ export const grownTo = (kind, time) => time % 2 ? 1 : seasonal[kind]?.[time] ?? 1
+ export const stillUp = (kind, time) => time % 2 ? 1 : seasonal[kind]?.[time + 1] ?? 1
+ 
+-export function wildPlants(scene, patches, season, overcast, breeze, small, atlas = plantAtlas()) {
++// `high` tells how high the plants of a patch can stand.
++export function wildPlants(scene, patches, season, overcast, breeze, small, atlas = plantAtlas(), high = () => Infinity) {
+   const eye = new T.Vector3()
+   const material = new T.ShaderMaterial({
+     side: T.DoubleSide,
+@@ -602,7 +657,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
+ 
+   // Stream one batch per plant, only when crossing a cell boundary. Keep
+   // enough extra roots for the whole camera cell, including its corners.
+-  const tiles = Math.ceil(Math.max(...groups.map((g) => g.range)) / 16)
++  const farthest = Math.max(...groups.map((g) => g.range)), tiles = Math.ceil(farthest / 16)
+   const centre = new T.Vector3(Infinity, Infinity, Infinity)
+   const lastSeason = new T.Vector3(-1, -1, -1)
+   return (camera) => {
+@@ -621,6 +676,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
+     }
+     for (let a = x - tiles; a <= x + tiles; a++) {
+       for (let b = z - tiles; b <= z + tiles; b++) {
++        // Flying over them, nobody sees them, and to set out a patch takes a few milliseconds.
++        if (high(a, b) < y * 16 - farthest) continue
+         const rows = patches.get(a * 1000 + b)
+         if (!rows) continue
+         for (let i = 0; i < rows.length; i += 5) {
+diff --git a/src/world.js b/src/world.js
+index 940504c..f8f787b 100644
+--- a/src/world.js
++++ b/src/world.js
+@@ -90,6 +90,7 @@ import { marshPlants } from './marshPlants.js'
+ import { channels, banks } from './streams.js'
+ import { groundCrew, groundWorker } from './groundCrew.js'
+ import { sow, strewStones, waterline, waterside } from './waterside.js'
++import { clearing, cutGrass, keepDry } from './cutGrass.js'
+ import { roadsideGrass } from './roadsideGrass.js'
+ import { noRoom, openGround } from './treeRoom.js'
+ import { graniteField } from './granite.js'
+@@ -103,8 +104,8 @@ import { quickSheets } from './sheetUpload.js'
+ import { cutExcavation, ruinsLocal, ruinsZone, trackMargin, trail as ruinsTrail, wallDistance } from './forestPlan.js'
+ import { camps } from './firePlan.js'
+ import { meadow } from './meadow.js'
+-import { plantPatches, wildPlants, partPlants } from './wildPlants.js'
+-import { clearPatches, wildSpots } from './foragePlan.js'
++import { onArrival, partPlants, plantPatches, wildPlants } from './wildPlants.js'
++import { wildSpots } from './foragePlan.js'
+ import { forageView } from './forageView.js'
+ import { fallenSticks } from './fallenSticks.js'
+ import { stickView } from './stickModel.js'
+@@ -149,7 +150,7 @@ import { crossingFloor } from './levelCrossing.js'
+ import { hillPaths, hillRock } from './lookout.js'
+ import { ridgeDetails } from './ridges.js'
+ import { lateShapes } from './lateShapes.js'
+-import { settle } from './unshaped.js'
++import { bring, settle } from './unshaped.js'
+ import { cragPlan } from './cragPlan.js'
+ import { cragMeshes, cragShapes } from './crags.js'
+ import { cragField } from './cragField.js'
+@@ -187,7 +188,7 @@ import { foodPhotos } from './foodModel.js'
+ import { flow } from './liquid.js'
+ import { ledgeBlocks, schoolSite } from './schoolLedges.js'
+ import { heath } from './heath.js'
+-import { cragFaces, openHeath } from './rockWork.js'
++import { cragFaces, openHeath, rootLevel } from './rockWork.js'
+ import { climbBlocks, climbFaces } from './climbPlan.js'
+ import { browSite } from './churchScarp.js'
+ import { loversBlocks } from './loversRockPlan.js'
+@@ -442,7 +443,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   await rest()
+   const banked = await ground.banks()
+   const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
+-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad } = await town(
++  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad, yards } = await town(
+     scene,
+     data,
+     H,
+@@ -565,18 +566,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+ 
+   await rest()
+   const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
+-  // Nothing that belongs in a meadow or a wood stands in a pond, or on the pavement by the station.
+-  function keepDry(rows, stride = 4, covered = () => false) {
+-    let kept = 0
+-    for (let i = 0; i < rows.length; i += stride) {
+-      if (streams.inPond(rows[i], rows[i + 2]) || (stride === 4 && onBendPaving(rows[i], rows[i + 2], 0)) || covered(rows[i], rows[i + 1], rows[i + 2])) continue
+-      if (kept !== i) for (let k = 0; k < stride; k++) rows[kept + k] = rows[i + k]
+-      kept += stride
+-    }
+-    rows.length = kept
+-  }
+   // Grass and flowers still get their turn, once all of them are there.
+-  keepDry(plants.shrubs, 8)
++  keepDry(plants.shrubs, streams.inPond, 8)
+   const greens = growth.ponds
+   sow(greens.shrubs, plants.shrubs)
+   sow(greens.grass, plants.meadow)
+@@ -597,13 +588,17 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
+   for (const [line, width] of [...doorways, ...shops.flatMap(shop => shop.doorsteps)]) walks.keepClear(line, width)
+   walks.trim(plants.shrubs, 8)
++  // More of the short grass comes up in the openings of the woods, once the trees are planted.
++  const cleared = clearing(walks, streams.inPond, onPad, H), sown = { ...plants }
++  ground.mow(sown, walks.ways, yards())
++  plants.meadow = []
+   // No fern comes up where berries or mushrooms grow.
+   const smallGrowth = smallPlaces((x, z) => shoots.forget(x, z))
+-  const crowded = await ground.crowded(), full = noRoom(trodden, streams.shoreHeight, open)
++  const surveyed = await ground.stands(), full = noRoom(trodden, streams.shoreHeight, open)
+   const { refreshTrees, shoots, prepareSeasons, askViews, forgetViews, bushes, woods, posts, stems, climbs, stand } = await inTurns(plantForest(
+     scene,
+     new Uint16Array(trees),
+-    (x, z, h, n) => stony(x, z) || (crowded ? crowded[n] : full(x, z, h)),
++    surveyed ? stony : (x, z, h) => stony(x, z) || full(x, z, h),
+     streams.shoreHeight,
+     season,
+     small,
+@@ -612,14 +607,14 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+     plants,
+     overcast,
+     exposed,
+-    // The trees of the cliffs grow on the ledges that are drawn, so that no trunk is stuck in a block.
+-    (x, z) => onRock(x, z, (crags.front(x, z) ? cliffRock : crags).level(x, z, ridges(x, z, streams.treeGround(x, z)))),
++    rootLevel(streams, ridges, crags, cliffRock, onRock),
+     streams.inside,
+     shade,
+     breeze,
+     streams.inPond,
+     (x, z) => smallGrowth.has(x, z) || !!lying?.covers(x, z, .1),
+     (x, z) => cliffRock.foothold(x, z, H),
++    surveyed,
+   ), rest)
+   if (parallel) askViews(renderer)
+   // Filed now, so that the first touch of a tree does not hold up a frame.
+@@ -628,24 +623,16 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   const landKind = landCover(data.areas)
+   const fromAbove = new Uint8Array(await july), verdure = greenness(fromAbove)
+   ground.planted(...stand, landKind.cover, fromAbove)
+-  // Grass creeps over the edge of a paved yard, but what grows from the ground does not come up through
+-  // the middle of it. Weeds in a joint are planted near the top of the paving and stay.
+-  const underPad = (x, y, z) => onPad(x, z) && y < H(x, z) + .02 && onPad(x - .4, z) && onPad(x + .4, z) && onPad(x, z - .4) && onPad(x, z + .4)
+-  // Keep the tufts off the paths and out of the strawberries.
+-  const cleared = {
+-    trim(rows, stride) {
+-      walks.trim(rows, stride)
+-      clearPatches(rows, stride)
+-      keepDry(rows, stride, underPad)
+-    },
+-  }
+   gather()
+   await rest()
++  const cut = await ground.grass(() => cutGrass(sown, roadsideGrass(data.roads, streams.pondGround, roads), cleared)), short = cut.meadow.length
+   cleared.trim(plants.meadow)
++  const everyMeadow = new Float64Array(short + plants.meadow.length)
++  everyMeadow.set(cut.meadow)
++  everyMeadow.set(plants.meadow, short)
++  Object.assign(plants, { grass: cut.grass, flowers: cut.flowers, meadow: everyMeadow })
+   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
+-  const along = await ground.grass(() => roadsideGrass(data.roads, streams.pondGround, roads))
+-  sow(along.tufts, plants.grass)
+-  const roadside = verges(scene, along.sown, season, plants, overcast, breeze, cleared)
++  const roadside = verges(scene, cut.sown, season, plants, overcast, breeze, cut.tiles)
+   plants.heath = [...await ground.heath(() => [
+     ...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
+     ...openHeath(H), ...heath(lovers.sites, lovers.level, cliffTop),
+@@ -656,28 +643,24 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   const patches = plantPatches(plants, roads, cleared, (x, z, gap) => streams.inside(x, z, gap) || streams.inPond(x, z))
+   await rest()
+   const atlas = plantAtlas()
+-  // The plants of the forest join them once its trees are known.
+-  let forestPlants
+-  // So do those of the meadows, but they stay in lists of their own.
+-  let fieldGround
+-  const joined = new Map()
+-  const lowPlants = {
+-    get(key) {
+-      const near = (forestPlants ?? patches).get(key), i = Math.round(key / 1000), more = fieldGround?.plot(i, key - 1000 * i).herbs
+-      if (!more?.length) return near
+-      if (!near?.length) return more
+-      if (!joined.has(key)) {
+-        const all = new Float32Array(near.length + more.length)
+-        all.set(near)
+-        all.set(more, near.length)
+-        joined.set(key, all)
+-      }
+-      return joined.get(key)
+-    },
+-  }
+-  const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas)
++  // The plants of the forest join them once its trees are known. So do those of the meadows, but they
++  // stay in lists of their own.
++  let forestPlants, fieldGround
++  const lowPlants = onArrival(key => {
++    const near = forestPlants.get(key), i = Math.round(key / 1000), more = fieldGround.plot(i, key - 1000 * i).herbs
++    if (!more.length) return near
++    if (!near?.length) return more
++    const all = new Float32Array(near.length + more.length)
++    all.set(near)
++    all.set(more, near.length)
++    return all
++  })
++  // The highest ground in a patch, and ten metres more for what grows on rocks.
++  const summit = (i, j) => 10 + Math.max(...Array.from({ length: 25 }, (_, k) => H(16 * i + 4 * (k % 5), 16 * j + 4 * Math.floor(k / 5))))
++  const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas, summit)
+   await rest()
+   const forage = wildSpots((x, z) => !trodden.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
++  bring(await ground.little())
+   const showForage = forageView(scene, camera, forage, floor, season, breeze, small, (x, z, r, far) => lowBerries(x, z, r).concat(plantains(x, z, r), nettles(x, z, far)))
+   const lakeAt = waterField(data.lakes)
+   // Room for a campfire: soft level ground among the trees, away from roads,
+@@ -720,7 +703,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+     clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r), grit: (x, z) => trodden.blocked(x, z, null, 2.5), seen: verdure,
+   })
+   // All that was to be planted stands by now, and the lists would stay for the whole walk.
+-  for (const rows of [plants.trees, plants.shrubs, plants.grass, plants.meadow]) rows.length = 0
++  for (const rows of [plants.trees, plants.shrubs, sown.grass, sown.meadow, sown.flowers]) rows.length = 0
++  plants.grass = plants.meadow = []
+   const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
+   // Nothing grows up through the cairns.
+   for (const { x, z } of tops) {
+@@ -814,7 +798,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   const showSnakes = snakeView(scene)
+   await rest()
+   const insects = smallWings({
+-    heads: flowerHeads({ patches, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
++    // After a jump the insects look round before any plant is drawn, so what grows in the woods there is set out for them.
++    heads: flowerHeads({ patches: { get: key => (lowPlants.get(key), patches.get(key)) }, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
+       field: (i, j, season) => openFlowers(fieldGround.plot(i, j).blooms, season),
+       open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1) }),
+     ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
+@@ -902,7 +887,6 @@ export async function createWorld(canvas, townData, progress, misty = false) {
+   const showCrickets = cricketView(scene, material => materials.prepare(material))
+   let rippled = 0
+   const cats = neighbourhoodCats(scene, H, trodden)
+-  walks.clear() // Only the packed GPU data is needed after planting.
+   const spray = sprayView(scene, camera, H, partySize - 1)
+   drawUrns(scene, H)
+   const showNotes = notesView(scene, reduced), showLost = lostView(scene), showTapes = tapeView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
+diff --git a/src/wornEdges.js b/src/wornEdges.js
+index d67474f..632f2ff 100644
+--- a/src/wornEdges.js
++++ b/src/wornEdges.js
+@@ -1,19 +1,10 @@
+ import * as T from 'three'
+ import { onShoulder } from './bendRoadPlan.js'
+ import { looseGround } from './grit.js'
++import { along, beyond, inside, pavedGround } from './pavedGround.js'
+ 
+ const { abs, ceil, floor, hypot, max, min } = Math
+-const cell = 4, wide = 16
+-const key = (a, b) => a * 65536 + b
+-
+-function inside(ring, x, z) {
+-  let within = false
+-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+-    const p = ring[i], q = ring[j], b = p[1], d = q[1]
+-    if (b > z !== d > z && x < p[0] + (q[0] - p[0]) * (z - b) / (d - b)) within = !within
+-  }
+-  return within
+-}
++const cell = 4
+ 
+ // Pads, forecourts and parking bays are laid as plain polygons, and a lane
+ // stops where its mapped line does. Collect both and work out which stretches
+@@ -21,30 +12,21 @@ function inside(ring, x, z) {
+ // where they meet the grass, and a dusty joint where they meet other paving.
+ export function wornEdges(buildings = []) {
+   const pads = [], outline = []
+-  const grid = new Map()
+-  function file(item, x0, z0, x1, z1) {
+-    // Most of what lies in a square of the grid is nowhere near a given point.
+-    Object.assign(item, { west: x0 - 1e-6, north: z0 - 1e-6, east: x1 + 1e-6, south: z1 + 1e-6 })
+-    for (let i = floor(x0 / wide); i <= floor(x1 / wide); i++)
+-      for (let j = floor(z0 / wide); j <= floor(z1 / wide); j++) {
+-        const k = key(i, j)
+-        if (!grid.has(k)) grid.set(k, [])
+-        grid.get(k).push(item)
+-      }
+-  }
++  const ground = pavedGround(), { near, paved, laid } = ground
++  const file = (item, x0, z0, x1, z1) => ground.file(Object.assign(item, { west: x0 - 1e-6, north: z0 - 1e-6, east: x1 + 1e-6, south: z1 + 1e-6 }))
+   function box(ring) {
+     const xs = ring.map(p => p[0]), zs = ring.map(p => p[1])
+     return [min(...xs), min(...zs), max(...xs), max(...zs)]
+   }
+   for (const [, ring] of buildings) file({ ring, wall: true }, ...box(ring))
+ 
+-  function collect(batch, ground, kind) {
++  function collect(batch, level, kind) {
+     batch.outline = (ring, lift, colour, height) => {
+       // Pale paving is concrete, whichever batch it was laid in.
+       const type = kind === 'asphalt' && colour.g > .42 ? 'slab' : kind
+       // Levelled forecourts have kerbs and walls of their own. They still
+       // hide the edges of whatever they are laid against.
+-      if (height !== ground) return file({ ring, lift: 0, kind: type }, ...box(ring))
++      if (height !== level) return file({ ring, lift: 0, kind: type }, ...box(ring))
+       let area = 0
+       ring.forEach(([x, z], i) => {
+         const [u, v] = ring[(i + 1) % ring.length]
+@@ -65,15 +47,6 @@ export function wornEdges(buildings = []) {
+     }
+   }
+ 
+-  // Rounded at the bends and square at both ends of the strip.
+-  function along({ x, z, dx, dz, inv, r, first, last }, a, b) {
+-    const u = a - x, v = b - z, s = (u * dx + v * dz) * inv
+-    if ((first && s < 0) || (last && s > 1)) return false
+-    const t = max(0, min(1, s))
+-    return (u - t * dx) ** 2 + (v - t * dz) ** 2 <= r * r
+-  }
+-  const near = (x, z) => grid.get(key(floor(x / wide), floor(z / wide))) ?? []
+-  const beyond = (item, x, z) => x < item.west || x > item.east || z < item.north || z > item.south
+   // 0 hidden or the same material carrying on, 1 against other paving, 2 against open ground.
+   function meets(pad, x, z) {
+     let found = 2
+@@ -92,14 +65,6 @@ export function wornEdges(buildings = []) {
+     return found
+   }
+ 
+-  function paved(x, z) {
+-    return near(x, z).some(item => {
+-      if (item.wall || item.kind === 'gravel' || beyond(item, x, z)) return false
+-      if (item.ring) return inside(item.ring, x, z)
+-      return item.kind === 'asphalt' && along(item, x, z)
+-    })
+-  }
+-
+   // Dead ends. A strip stops square at its last mapped point.
+   function ends(nodes) {
+     for (const { x, z, arms } of nodes) {
+@@ -204,7 +169,7 @@ export function wornEdges(buildings = []) {
+       looseGround(shader, assets)
+     }
+   }
+-  return { collect, strip, ends, draw, trace, paved, outline }
++  return { collect, strip, ends, draw, trace, paved, laid, outline }
+ }
+ 
+ // Signed distance to the nearest exposed edge, positive on the paving. Round
+diff --git a/tools/everyPatch.mjs b/tools/everyPatch.mjs
+new file mode 100644
+index 0000000..d4978c9
+--- /dev/null
++++ b/tools/everyPatch.mjs
+@@ -0,0 +1,9 @@
++// All patches of low plants in the town, by their numbers. The town sets each of them out only when somebody comes near.
++export function everyPatch(plants) {
++  const found = new Map()
++  for (let i = -176; i < 176; i++) for (let j = -176; j < 176; j++) {
++    const rows = plants.get(i * 1000 + j)
++    if (rows) found.set(i * 1000 + j, rows)
++  }
++  return found
++}
+diff --git a/tools/test_background.mjs b/tools/test_background.mjs
+index 891b047..5032e3b 100644
+--- a/tools/test_background.mjs
++++ b/tools/test_background.mjs
+@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
+ import { readFileSync } from 'node:fs'
+ import { setFlagsFromString } from 'node:v8'
+ import { runInNewContext } from 'node:vm'
+-import { breathe } from '../src/frameBudget.js'
++import { atOnce, breathe } from '../src/frameBudget.js'
+ import { groundCrew, groundWorker } from '../src/groundCrew.js'
+ import { outcropSurface } from '../src/outcropShape.js'
+-import { bankShapes, cliffTop, cragFaces, highShapes, highSites, openHeath, rockBuffers, schoolSide, shoreShapes, wholeHeath } from '../src/rockWork.js'
++import { bankShapes, cliffTop, cragFaces, highShapes, highSites, openHeath, rockBuffers, rootGround, schoolSide, shoreShapes, wholeHeath } from '../src/rockWork.js'
+ import { hillPaths, hillRock } from '../src/lookout.js'
+ import { yardTracks } from '../src/novYards.js'
+ import { shopWalks } from '../src/shopApproaches.js'
+@@ -35,13 +35,21 @@ import { ridgeDetails } from '../src/ridges.js'
+ import { ridgeDice, wallBlocks } from '../src/ridgeShapes.js'
+ import { graniteBust } from '../src/graniteBust.js'
+ import { lateShapes } from '../src/lateShapes.js'
+-import { settle } from '../src/unshaped.js'
++import { littleShapes } from '../src/littleShapes.js'
++import { clearing, cutGrass } from '../src/cutGrass.js'
++import { footpaths } from '../src/footpaths.js'
++import { wornEdges } from '../src/wornEdges.js'
++import { forageView } from '../src/forageView.js'
++import { insectView } from '../src/insectView.js'
++import { birdView } from '../src/birdView.js'
++import { bring, settle } from '../src/unshaped.js'
+ import { slabs } from '../src/beachStone.js'
+ import { roadsideGrass } from '../src/roadsideGrass.js'
+ import { pavedYards } from '../src/litterPlan.js'
+ import { landCover } from '../src/fieldPlan.js'
+ import { closeness, greenness, within } from '../src/greenness.js'
+ import { besideGrid, groveGround, groves } from '../src/groveGround.js'
++import { surveyedTrees } from '../src/surveyedTrees.js'
+ import { noRoom, openGround } from '../src/treeRoom.js'
+ import { treeHeight } from '../src/treeKinds.js'
+ import { woodlandRoad } from '../src/eastRidge.js'
+@@ -362,8 +370,8 @@ test('open rock and heath are the same from the worker and from the page', async
+     return here.level
+   })
+   const [hill, school, ledges, lowest, brow, ...lovers] = levels
+-  // On the page `ridges` tells the two banks apart in this way, and the hill lies away from its other parts.
+-  assert.match(read('../src/ridges.js').toString(), /if \(z < schoolSide\) return schoolLevel\(x, z, base\)\s+if \(ruinsZone\(x, z\)\) .*\s+if \(z < -7\) return hillLevel/)
++  // On the page `ridgeLevel` tells the two banks apart in this way, and the hill lies away from its other parts.
++  assert.match(read('../src/rockWork.js').toString(), /if \(z < schoolSide\) return school\(x, z, base\)\s+if \(ruinsZone\(x, z\)\) .*\s+if \(z < -7\) return hill\(/)
+   assert.ok(hillRock.box[1] > schoolSide && hillRock.box[3] < -7.8 && !ruinsZone(1087, -34) && schoolSite.box[3] < -460)
+   const own = [
+     ...heath([hillRock, schoolSite], (x, z, y) => (z < schoolSide ? school : hill)(x, z, y), H), ...heath([browSite], brow, cliff),
+@@ -462,7 +470,7 @@ test('the grass along the roads is the same from the worker and from the page',
+   assert.deepEqual(await groundCrew(town, paved, heights, () => plan, null).grass(() => 'own'), 'own')
+ })
+ 
+-test('the worker finds the same trees without room as the page, and the same ground under the others', async t => {
++test('the worker goes through the trees of the survey as the page does, and finds the same ground under the others', async t => {
+   const H = sampler(heights), paved = [...town.roads, ...hillPaths, ...yardTracks, ...shopWalks], doorways = pavedYards(town), trees = read('geo/trees.bin')
+   const survey = new Uint16Array(trees.buffer.slice(trees.byteOffset, trees.byteOffset + trees.length)), parts = {}
+   // The script of the worker itself, which answers with one part after the other.
+@@ -474,19 +482,48 @@ test('the worker finds the same trees without room as the page, and the same gro
+   const crew = groundCrew({ ...town, doorways }, paved, heights, () => plan, () => desk)
+   crew.survey(survey.buffer)
+   for (const [name, part] of Object.entries(parts)) desk.onmessage({ data: [name, part] })
+-  const crowded = await crew.crowded()
++  const stands = await crew.stands()
+   // The page looks at its own cliffs, streams and roads.
+   const streams = channels(town, H, roadIndex(paved)), crags = cragPlan(cragFaces(town.crags, H), H, roadIndex(paved).blocked), rock = shoreRock(town.lakes)
+   const open = openGround(town, roadIndex(town.roads.filter(([line]) => woodlandRoad(line))), crags, (x, z, margin) => shoreClearing(rock, x, z, margin), streams)
+-  const full = noRoom(roadIndex([...paved, ...doorways]), streams.shoreHeight, open)
+-  let some = 0
++  const trodden = roadIndex([...paved, ...doorways]), full = noRoom(trodden, streams.shoreHeight, open), field = cragField(crags), shapes = [bankShapes(H), highShapes(H, cliffTop(crags, H)), shoreShapes(H, town.lakes)]
++  const { rows: places, kinds, glades } = atOnce(surveyedTrees(survey, {
++    crowded: full, H: streams.shoreHeight, roads: trodden, drowned: streams.inPond,
++    ground: rootGround(H, streams, crags, field, town.lakes, ...shapes), foothold: (x, z) => field.foothold(x, z, H),
++    clear: (x, z, r) => !trodden.blocked(x, z, null, r) && !open(x, z) && !streams.inside(x, z, .1),
++  }))
++  assert.deepEqual(stands, { rows: places, kinds, glades })
++  let crowded = 0, openings = 0, high = 0
+   for (let n = 0, i = 0; i < survey.length; n++, i += 3) {
+-    const own = full(survey[i] / 10 - 2800, survey[i + 1] / 10 - 2800, treeHeight(survey[i + 2]))
+-    if (own) some++
+-    if (!!crowded[n] !== !!own) assert.fail(`tree ${n}: worker ${crowded[n]}, page ${own}`)
++    const h = treeHeight(survey[i + 2]), own = full(survey[i] / 10 - 2800, survey[i + 1] / 10 - 2800, h)
++    if (own) crowded++
++    else if (!h) openings++
++    if (kinds[n] && (own || !h)) assert.fail(`tree ${n} stands where there is no room`)
++    if (kinds[n] && places[4 * n + 1] > H(places[4 * n], places[4 * n + 2]) + .5) high++
+   }
+-  assert.ok(crowded.length === survey.length / 3 && some > 8000 && some < 40000, `${some} without room`)
+-  // Then the page tells where its trees stand. Woods and meadows reach every corner of the ground, those by the brooks too.
++  assert.ok(crowded > 8000 && crowded < 40000 && openings > 10000 && high > 100, `${crowded} without room, ${openings} openings, ${high} on the rocks`)
++  // While it plants the trees, the page sends the rest of the grass, its paths and its paved yards.
++  const sown = (step, high) => {
++    const list = []
++    for (let i = 0; i < survey.length; i += 3 * step) list.push(survey[i] / 10 - 2800, i / 1e4, survey[i + 1] / 10 - 2800, high)
++    return list
++  }
++  const lists = { grass: sown(7, .5), flowers: sown(40, .6), meadow: sown(9, .3) }, walks = footpaths()
++  for (const [line, width, dirt] of town.roads) dirt ? walks.add(line.map(([x, z]) => ({ x, z })), width, true) : walks.keepClear(line, width)
++  const yard = [[-700, -900], [700, -900], [700, -300], [-700, -300]], edges = wornEdges([['house', [[0, 0], [9, 0], [9, 9]]]]), batch = {}
++  edges.collect(batch, H, 'asphalt')
++  batch.outline(yard, .05, { g: .2 }, H)
++  edges.strip([{ x: 900, z: -400 }, { x: 1400, z: 200 }], 40, .05, 'asphalt')
++  edges.strip([{ x: 900, z: 400 }, { x: 1400, z: 900 }], 40, .05, 'gravel')
++  assert.equal(edges.laid().length, 2, 'neither the house nor the gravel is sent')
++  crew.mow(lists, walks.ways, edges.laid())
++  desk.onmessage({ data: ['grass', parts.grass] })
++  const cut = await crew.grass(), along = roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)), fresh = cutGrass(lists, along, clearing(walks, streams.inPond, edges.paved, H))
++  assert.deepEqual(cut, fresh)
++  const inYard = rows => { let n = 0; for (let i = 0; i < rows.length; i += 4) if (Math.abs(rows[i]) < 699 && Math.abs(rows[i + 2] + 600) < 299 && rows[i + 1] < H(rows[i], rows[i + 2])) n++; return n }
++  assert.ok(inYard(lists.meadow) > 300 && !inYard(cut.meadow) && !inYard(cut.grass), 'nothing comes up through the middle of a yard')
++  assert.ok(cut.meadow.length > 60000 && cut.meadow.length < lists.meadow.length - 60 && cut.grass.length > along.tufts.length && cut.tiles.length > 200, `${cut.meadow.length} numbers for the meadows, ${cut.grass.length} for the tall grass in ${cut.tiles.length} tiles`)
++  // Then it tells where its trees stand. Woods and meadows reach every corner of the ground, those by the brooks too.
+   const { cover } = landCover(town.areas), rows = Float32Array.from({ length: 80000 }, (_, n) => n % 4 === 3 ? 9 : survey[3 * (3 * (n >> 2)) + (n % 4 >> 1)] / 10 - 2800)
+   const species = Float32Array.from(rows, (_, n) => [0, 1, 5, 8][(n >> 2) % 4]), stand = [rows, 16000, .5, species, 20000]
+   const greens = new Uint8Array(read('geo/greens.bin')), { green } = greenness(greens)
+@@ -511,11 +548,10 @@ test('the worker finds the same trees without room as the page, and the same gro
+   const beside = parts.tiles.map(({ position }, tile) => besideGrid(position, tile, 1401))
+   assert.deepEqual(near, groves(...stand, cover, beside, 1401, greens))
+   assert.ok(near.length === 196 && groves(...stand, cover, beside, 1401).some(four => !four), 'nothing at all for a bare tile')
+-  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
+-  assert.deepEqual(parts.grass, roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)))
++  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'stands', 'little', 'grass', 'groves'], 'each as soon as there is all that it takes')
+   assert.deepEqual(parts.cliffs, cragShapes(crags))
+   const nobody = groundCrew(town, paved, heights, () => plan, null)
+-  assert.equal(await nobody.crowded(), null, 'the page asks for each tree itself')
++  assert.equal(await nobody.stands(), null, 'the page goes through the survey itself')
+   nobody.survey(survey.buffer)
+   nobody.planted(...stand, cover, greens)
+   assert.equal(await nobody.groves(), null, 'and spreads the woods itself')
+@@ -538,6 +574,30 @@ test('the old trees come from the worker whole, with the dice for their needles
+   assert.equal(await crew.trees(() => 'own'), moved)
+ })
+ 
++test('small plants and animals have the same shapes from the worker as from the page', () => {
++  const sent = littleShapes(), buffers = buffersIn(sent), moved = structuredClone(sent, { transfer: buffers })
++  assert.ok(new Set(buffers).size === buffers.length && buffers.every(buffer => !buffer.byteLength), 'nothing is copied')
++  const shapes = () => {
++    const scene = new T.Scene(), found = []
++    forageView(scene, new T.PerspectiveCamera(), [], () => 0, { value: new T.Vector3() }, { value: 0 }, false)
++    insectView(scene)
++    birdView(scene)
++    scene.traverse(({ geometry }) => { if (geometry) found.push(geometry) })
++    return found
++  }
++  const own = shapes()
++  bring(moved)
++  const brought = shapes()
++  for (const [i, { attributes, index, userData }] of own.entries()) {
++    const other = brought[i], lists = Object.keys(attributes).sort()
++    assert.deepEqual(Object.keys(other.attributes).sort(), lists)
++    for (const name of lists) for (const key of ['array', 'itemSize', 'normalized']) assert.deepEqual(other.attributes[name][key], attributes[name][key], name)
++    assert.deepEqual([other.index?.array, other.userData], [index?.array, userData])
++  }
++  const used = new Set(brought.flatMap(({ attributes, index }) => [...Object.values(attributes), index].map(list => list?.array)))
++  assert.ok(Object.values(moved).every(({ userData, ...lists }) => Object.values(lists).every(list => used.has(list))), 'nothing is made in vain')
++})
++
+ test('some meshes stand in the scene from the start and take their shapes from the worker later', async t => {
+   const H = sampler(heights), here = lateShapes(H, plan.shoreHeight), sent = lateShapes(H, plan.shoreHeight), buffers = buffersIn(sent), moved = structuredClone(sent, { transfer: buffers })
+   assert.equal(new Set(buffers).size, buffers.length)
+diff --git a/tools/test_beach_bars.mjs b/tools/test_beach_bars.mjs
+index 1c882a9..ec92fc4 100644
+--- a/tools/test_beach_bars.mjs
++++ b/tools/test_beach_bars.mjs
+@@ -12,6 +12,7 @@ import { waterField } from '../src/swimming.js'
+ import { footpaths } from '../src/footpaths.js'
+ import { roadIndex } from '../src/roads.js'
+ import { kinds, plantPatches } from '../src/wildPlants.js'
++import { everyPatch } from './everyPatch.mjs'
+ import { eyeHeight, walker } from '../src/walk.js'
+ import { position, readPosition } from '../src/walkParty.js'
+ import { advancePull, barPoint, barPost, barRows, beachBar, hangDrop, handsOnBar, pullHeight, pullTime, startPull } from '../src/pullUpBar.js'
+@@ -56,7 +57,7 @@ test('the granite is as big as beside the people in the photos and stays on dry
+ test('grass beside the slabs never grows up into a young pine or brush', () => {
+   const grass = []
+   for (let x = -850; x < -800; x += .31) for (let z = -1526; z < -1510; z += .37) grass.push(x, H(x, z), z, .6)
+-  const tall = [...plantPatches({ grass, meadow: [] }, roadIndex([]), footpaths(), () => false).values()].flatMap(rows => {
++  const tall = [...everyPatch(plantPatches({ grass, meadow: [] }, roadIndex([]), footpaths(), () => false)).values()].flatMap(rows => {
+     const found = []
+     for (let i = 0; i < rows.length; i += 5) if (['pine', 'brush'].includes(kinds[rows[i + 4]])) found.push([rows[i], rows[i + 2]])
+     return found
+diff --git a/tools/test_climb_trees.mjs b/tools/test_climb_trees.mjs
+index 945a848..5e80141 100644
+--- a/tools/test_climb_trees.mjs
++++ b/tools/test_climb_trees.mjs
+@@ -7,7 +7,9 @@ import { treeLimbs, treeShape } from '../src/treeDetail.js'
+ import { drawnKinds, shapeOf } from '../src/treeKinds.js'
+ import { climbTrees, closer, swayed } from '../src/climbTrees.js'
+ import { climbable } from '../src/climbable.js'
+-import { everywhere, sampler } from '../src/landscape.js'
++import { sampler } from '../src/landscape.js'
++import { atOnce } from '../src/frameBudget.js'
++import { everywhere, surveyedTrees } from '../src/surveyedTrees.js'
+ import { noRoom } from '../src/treeRoom.js'
+ import { walker } from '../src/walk.js'
+ import { trailWalker } from '../src/trailWalker.js'
+@@ -172,15 +174,30 @@ test('anybody can jump at a trunk, climb into the crown, go round the stem and c
+   }
+ })
+ 
++// The whole forest on a bare map. Every page draws its random numbers from the start, so each gets the module for itself.
++const read = name => { const b = readFileSync(new URL('../public/geo/' + name, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
++const H = sampler(new Int16Array(read('height.bin'))), trees = new Uint16Array(read('trees.bin')), roads = { blocked: () => false }, room = noRoom(roads, H, () => false)
++async function grow(page, small, crowded, exposed = () => false, surveyed) {
++  const { forest } = await import('../src/landscape.js?' + page), scene = new T.Scene(), quiet = new Proxy({}, { get: () => () => {} })
++  const plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [], posts: [] }
++  const woods = forest(scene, trees, crowded, H, { value: new T.Vector3() }, small, false, roads, plants, { value: 0 }, exposed, H, () => false, quiet, { value: 0 }, undefined, undefined, undefined, surveyed)
++  return { ...woods, scene, plants }
++}
++
++test('the forest is the same if the worker has gone through the survey', async () => {
++  // The bog is only known to the page.
++  const bog = (x, z) => Math.sin(.011 * x) + Math.cos(.013 * z) > 1.2
++  const surveyed = atOnce(surveyedTrees(trees, { crowded: room, H, roads, ground: H, drowned: () => false, foothold: (x, z) => [x, z], clear: () => true }))
++  const own = await grow('own', false, (x, z, h) => bog(x, z) || room(x, z, h), bog), sent = await grow('sent', false, bog, bog, surveyed)
++  assert.deepEqual(sent.stand, own.stand)
++  assert.deepEqual(sent.plants, own.plants)
++  assert.ok(own.stand[1] > 150000 && own.stand[1] < 230000 && own.bushes.length > 10000 && own.plants.meadow.length > 100000, `${own.stand[1]} trees, ${own.bushes.length / 3} bushes, ${own.plants.meadow.length / 4} tufts`)
++  for (let i = 0; i < own.stand[0].length; i += 4) if (i < 4 * own.stand[1] && bog(own.stand[0][i], own.stand[0][i + 2])) assert.fail('a tree in the bog')
++})
++
+ test('a phone grows the same forest as a computer, only with fewer low trees', async () => {
+-  const read = name => { const b = readFileSync(new URL('../public/geo/' + name, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
+-  const H = sampler(new Int16Array(read('height.bin'))), trees = new Uint16Array(read('trees.bin')), quiet = new Proxy({}, { get: () => () => {} })
+-  const roads = { blocked: () => false }, crowded = noRoom(roads, H, () => false)
+-  // Every page draws its random numbers from the start, so each gets the module for itself.
+   const woods = async small => {
+-    const { forest } = await import('../src/landscape.js?small=' + small)
+-    const scene = new T.Scene(), plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [], posts: [] }
+-    const { stand: [base, count, share, , total], climbs } = forest(scene, trees, crowded, H, { value: new T.Vector3() }, small, false, roads, plants, { value: 0 }, () => false, H, () => false, quiet, { value: 0 })
++    const { stand: [base, count, share, , total], climbs, scene } = await grow('small=' + small, small, room)
+     assert.equal(total, base.length / 4, 'the ground hears of every tree')
+     const rows = new Map(), shapes = new Map()
+     for (let i = 0; i < base.length / 4; i++) rows.set(base[4 * i] + ' ' + base[4 * i + 2], base.slice(4 * i, 4 * i + 4).join(' '))
+diff --git a/tools/test_door_yards.mjs b/tools/test_door_yards.mjs
+index a910c37..0e2313e 100644
+--- a/tools/test_door_yards.mjs
++++ b/tools/test_door_yards.mjs
+@@ -136,10 +136,12 @@ test('plants leave the new paving, and nothing is drawn for it as a trodden path
+   const scene = new T.Scene()
+   walks.draw({ scene, H })
+   assert.equal(scene.children.length, 0)
+-  walks.clear()
+-  const again = [middle[0], 0, middle[1], .2]
++  // Plants are still set out during the walk, long after the paths are drawn.
++  const again = [middle[0], 0, middle[1], .2], elsewhere = again.slice()
+   walks.trim(again)
+-  assert.equal(again.length, 4)
++  assert.equal(again.length, 0)
++  footpaths().trim(elsewhere)
++  assert.equal(elsewhere.length, 4)
+ })
+ 
+ test('the furniture keeps its measured size, and the paving faces the sky', () => {
+diff --git a/tools/test_forage.mjs b/tools/test_forage.mjs
+index 8069cd9..e1df02b 100644
+--- a/tools/test_forage.mjs
++++ b/tools/test_forage.mjs
+@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events'
+ import * as T from 'three'
+ import { blueberryPatches, burdockStands, clearPatches, crops, cropAt, dandelionPatches, dryBurs, findIds, findOrder, finds, handful, isFind, mouthful, raspberryPatches, ripe, strawberryPatches, wildSpots } from '../src/foragePlan.js'
+ import { blowTime, breathAt, breathFor, dandelionPlay, fluffLeft, inPuff, maxSeeds, puffs, readBlow } from '../src/dandelion.js'
+-import { clockModel } from '../src/forageModel.js'
++import { clockModel, forageShapes, part } from '../src/forageModel.js'
+ import { findsHand } from '../src/carryHand.js'
+ import { bodyParts, eatTime, foragePlay, looseLife, maxWorn, readBur, readStick, readWorn, throwTime, wornLife, writeStick, writeWorn } from '../src/forage.js'
+ import { forageView } from '../src/forageView.js'
+@@ -80,6 +80,13 @@ test('tall grass makes way for a patch and the rest stays', () => {
+   assert.deepEqual(rows, [x + .3, 5, z, .1, x + 30, 5, z, .5])
+ })
+ 
++test('a burdock bears as many heads as can be picked from it', () => {
++  const heads = new Set(), { array } = forageShapes.burdock().attributes.part
++  for (let i = 0; i < array.length; i += 2) if (array[i] === part.fruit) heads.add(array[i + 1])
++  assert.equal(heads.size, crops.burdock.most)
++  assert.equal(Math.max(...heads), crops.burdock.most - 1)
++})
++
+ test('each plant has its season', () => {
+   assert.deepEqual([0, 1, 2, 3].map(n => cropAt('strawberry', n)), [false, true, false, false])
+   assert.deepEqual([0, 1, 2, 3].map(n => cropAt('raspberry', n)), [false, true, false, false])
+diff --git a/tools/test_performance.mjs b/tools/test_performance.mjs
+index d39c242..0318808 100644
+--- a/tools/test_performance.mjs
++++ b/tools/test_performance.mjs
+@@ -10,7 +10,8 @@ import { cell, usedParts } from './usedPhotos.mjs'
+ import { gaps } from './solidWalls.mjs'
+ import { layouts, unpack } from '../src/dataPack.js'
+ import { maskPath, masks, piece, pieceAt, pieces, texturePath } from '../src/sceneAssets.js'
+-import { batchBox, billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
++import { grassTiles } from '../src/cutGrass.js'
++import { batchBox, billboards, billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
+ import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
+ import { solidHouses } from '../src/solidHouses.js'
+ import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
+@@ -281,6 +282,18 @@ test('culling keeps billboard attributes aligned and includes the tips of crowns
+   assert.deepEqual(seen.sort(), [0, 1, 2, 3])
+ })
+ 
++test('grass that comes in tiles is cut into the same pieces, with the same bounds', () => {
++  const rows = Array.from({ length: 1200 }, (_, n) => n % 4 === 1 ? Math.sin(n) : n % 4 === 3 ? Math.cos(n) : 300 * Math.sin(1.7 * n)), source = new T.InstancedBufferGeometry(), material = new T.ShaderMaterial()
++  source.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(rows), 4))
++  const own = billboardTiles(source, material, 160), sent = grassTiles(rows, 160)
++  assert.ok(own.length > 9 && own.length === sent.length)
++  for (const [i, { base, box, high }] of sent.entries()) {
++    const geo = new T.InstancedBufferGeometry(), { geometry } = own[i]
++    billboards(geo, material, new T.Box3(new T.Vector3().fromArray(box), new T.Vector3().fromArray(box, 3)), high)
++    assert.deepEqual([base, geo.boundingSphere], [geometry.attributes.base.array, geometry.boundingSphere])
++  }
++})
++
+ test('forest batches keep all nearby trees, crop distant bands and restore them for shadows', () => {
+   const source = new T.InstancedBufferGeometry()
+   const attr = values => new T.InstancedBufferAttribute(new Float32Array(values), 4)
+diff --git a/tools/test_walk.mjs b/tools/test_walk.mjs
+index 1955b55..2f9c6ed 100644
+--- a/tools/test_walk.mjs
++++ b/tools/test_walk.mjs
+@@ -145,7 +145,8 @@ import { addCrown, heldAt, plantShrub, plantTree } from '../src/treePlacement.js
+ import { treeShade } from '../src/treeShade.js'
+ import { driftingLeaves } from '../src/forestFloor.js'
+ import { lilyBeds, waterLilies } from '../src/waterLilies.js'
+-import { plantPatches, wildPlants } from '../src/wildPlants.js'
++import { partPlants, plantPatches, wildPlants } from '../src/wildPlants.js'
++import { everyPatch } from './everyPatch.mjs'
+ import { nearbyTrees, treeLimits, treeShape } from '../src/treeDetail.js'
+ import { footpaths, pathLift } from '../src/footpaths.js'
+ import { roadProfiles, gravelWidth } from '../src/roadSurface.js'
+@@ -4936,8 +4937,8 @@ test('wild plants reuse clear ground and leave treads, roads, the trail and wate
+     grass.push(x, 10, z, i % 3 ? .63 : .18)
+     meadow.push(1164 + x * .21, 20, 132 + z * .22, .58)
+   }
+-  const patches = plantPatches({ grass, meadow }, roads, walks, wet)
+-  assert.deepEqual(patches, plantPatches({ grass, meadow }, roads, walks, wet))
++  const patches = everyPatch(plantPatches({ grass, meadow }, roads, walks, wet))
++  assert.deepEqual(patches, everyPatch(plantPatches({ grass, meadow }, roads, walks, wet)))
+   const kinds = new Set()
+   for (const rows of patches.values()) {
+     for (let i = 0; i < rows.length; i += 5) {
+@@ -4951,7 +4952,44 @@ test('wild plants reuse clear ground and leave treads, roads, the trail and wate
+     }
+   }
+   assert.equal(kinds.size, 7)
+-  assert.equal(plantPatches({ grass: [0, 0, 0, -.5], meadow: [] }, roads, walks, wet).size, 0)
++  assert.equal(everyPatch(plantPatches({ grass: [0, 0, 0, -.5], meadow: [] }, roads, walks, wet)).size, 0)
++})
++
++test('low plants come up the same whichever patch is asked for first, and stay small where that was wanted before', () => {
++  const grass = [], heath = []
++  for (let i = 0; i < 24000; i++) grass.push(i % 200 - 100 + .4 * Math.sin(i), 1, Math.floor(i / 200) - 60 + .4 * Math.cos(3 * i), .1 + i % 97 / 99)
++  for (let i = 0; i < 400; i++) heath.push(90 * Math.sin(i), 1, 55 * Math.cos(2.4 * i), .4, i % 3 === 0)
++  const plan = () => plantPatches({ grass, meadow: [], heath }, roadIndex([]), footpaths(), () => false)
++  const whole = everyPatch(plan()), keys = [...whole.keys()], late = plan(), spots = [[59.6, 3, 2.1], [-60, -60, 1.9], [16, 16, 1.5], [16.4, 15.8, 1.7]]
++  let count = 0
++  for (const rows of whole.values()) count += rows.length / 5
++  assert.ok(count > 8000 && keys.length > 80, count + ' plants in ' + keys.length)
++  // From the far end, and one spot before anything grows there, the next one after it.
++  for (const spot of spots) partPlants(whole, ...spot)
++  partPlants(late, ...spots[0])
++  for (const key of keys.reverse()) assert.ok(late.get(key) === late.get(key))
++  for (const spot of spots.slice(1)) partPlants(late, ...spot)
++  let small = 0
++  for (const [key, rows] of whole) {
++    assert.deepEqual(late.get(key), rows, 'patch ' + key)
++    for (let i = 0; i < rows.length; i += 5) small += spots.some(([x, z, r]) => Math.hypot(rows[i] - x, rows[i + 2] - z) < r) && rows[i + 3] < .14
++  }
++  assert.ok(small > 12, small + ' small ones')
++})
++
++test('flying high over the town sets out no low plants, and coming down does', () => {
++  let asked = 0
++  const patches = { get() { asked++; return new Float32Array([3, 12, 3, .5, 1]) } }
++  const stream = wildPlants(new THREE.Scene(), patches, { value: new THREE.Vector3() }, { value: 0 }, { value: 0 }, false, null, () => 12)
++  const camera = new THREE.PerspectiveCamera()
++  for (const x of [0, 40, 80]) {
++    camera.position.set(x, 90, 0)
++    stream(camera)
++  }
++  assert.equal(asked, 0)
++  camera.position.set(3, 40, 3)
++  stream(camera)
++  assert.equal(asked, 49)
+ })
+ 
+ test('walking past a cell edge keeps plant roots fixed and snow clears only soft growth and its shade', () => {
+diff --git a/tools/test_winter_photos.mjs b/tools/test_winter_photos.mjs
+index 725c2c2..da9b773 100644
+--- a/tools/test_winter_photos.mjs
++++ b/tools/test_winter_photos.mjs
+@@ -14,6 +14,7 @@ import { barPoint, beachBar } from '../src/pullUpBar.js'
+ import { clump, driftwood, sawnLog } from '../src/beachBank.js'
+ import { nearSlab } from '../src/beachStone.js'
+ import { kinds, plantPatches } from '../src/wildPlants.js'
++import { everyPatch } from './everyPatch.mjs'
+ import { footpaths } from '../src/footpaths.js'
+ import { yardStraw } from '../src/oldTrees.js'
+ import { heldAt, leavesAt, leavesOnly, variationGLSL } from '../src/treePlacement.js'
+@@ -57,7 +58,7 @@ test('young pines and brush keep out of the photographed views', () => {
+   }
+   const inside = [gardenPoint(-6, -18), gardenPoint(0, 12), cornerPoint(18, -20), clump]
+   for (const [x, z] of inside) around(x, z, 6)
+-  const rows = plantPatches({ grass, meadow: [] }, roads, footpaths(), () => false)
++  const rows = everyPatch(plantPatches({ grass, meadow: [] }, roads, footpaths(), () => false))
+   const tall = [...rows.values()].flatMap(list => {
+     const found = []
+     for (let i = 0; i < list.length; i += 8) if (kinds.indexOf('pine') === list[i + 4] || kinds.indexOf('brush') === list[i + 4]) found.push([list[i], list[i + 2]])
