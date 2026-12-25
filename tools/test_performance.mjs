@@ -30,7 +30,8 @@ import { apartment } from '../src/apartment.js'
 import { batch } from '../src/shopBatch.js'
 import { waterVisibility, reuseReflection } from '../src/waterVisibility.js'
 import { coarseIndex, cullCells, distantDetail, gridIndex, hazeCells, preparedDetail } from '../src/cellMeshes.js'
-import { wheelOutline } from '../src/parkedCars.js'
+import { carPlan } from '../src/carPlan.js'
+import { shell } from '../src/carShape.js'
 import { meadow, meadowPlots } from '../src/meadow.js'
 import { housing, plainHousing } from '../src/lampPosts.js'
 import { frameBudget, inSlices, stepwise } from '../src/frameBudget.js'
@@ -2216,14 +2217,21 @@ test('regular relief grids keep their rim, winding and shared full detail for zo
   assert.equal(geo.index, full)
 })
 
-test('distant wheel strips join adjacent slices without crossing into the next tyre', () => {
-  const list = [], base = 812
-  wheelOutline(list, base)
-  assert.equal(list.length, 10 * 5 * 3)
-  assert.ok(list.every(i => i >= base && i < base + 20 * 8 * 4))
-  for (let i = 0; i < 10; i++) {
-    assert.equal(list[i * 15], base + 64 * i)
-    assert.equal(list[i * 15 + 14], base + 64 * i + 62)
+test('a parked car keeps its size at a distance, and its roof and bonnet hold up the walker', () => {
+  for (const type of ['car', 'wagon', 'hatch', 'suv', '4x4', 'offroad', 'van']) {
+    const { body, length, width, point, plane, top } = carPlan(20, 7, 0.7, type, (x, z) => 0.03 * x - 0.02 * z)
+    const [near, far] = [shell(body), shell(body, true)].map(({ position, index }) => {
+      const geo = new T.BufferGeometry().setIndex(index).setAttribute('position', new T.Float32BufferAttribute(position, 3))
+      return new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide }))
+    })
+    assert.ok(far.geometry.index.count < near.geometry.index.count / 3)
+    const [a, b] = [near, far].map(({ geometry }) => new T.Box3().setFromObject(new T.Mesh(geometry)).getSize(new T.Vector3()))
+    assert.ok(Math.abs(a.x - b.x) < 0.1 && a.x < length + 0.2 && b.z <= width, type)
+    for (const u of [-0.6, -0.2, 1.4, 1.7]) for (const w of [-0.4, 0, 0.5]) for (const mesh of [near, far]) {
+      const [hit] = new T.Raycaster(new T.Vector3(u, 9, w), new T.Vector3(0, -1, 0)).intersectObject(mesh)
+      const [x, z] = point(u, w)
+      assert.ok(Math.abs(hit.point.y + plane(u, w) - top(x, z)) < 0.05, `${type} at ${u}, ${w}`)
+    }
   }
 })
 

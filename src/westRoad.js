@@ -455,7 +455,7 @@ export function westRoad({
     shade(...stall.point(0, -.45), stall.w, .96, 1.97, stall.a)
     shade(stall.x, stall.z, stall.w * .83, 1.12, .87, stall.a)
   }
-  parkedCars({ scene, season, Batch, H, frame, rod, shade, assets })
+  parkedCars({ scene, season, H, frame, rod, shade, assets, surface })
   // Keep planting in the other districts stable as the western plots change.
   seed = 3738551696
   for (const [u, w] of hallBirches) {
