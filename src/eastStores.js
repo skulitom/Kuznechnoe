@@ -122,12 +122,12 @@ function storeSection(id, first, fronts, ring, { H, frame, garageBatches, rod })
     const seed = Math.abs(id) + first
     for (let i = 0; i < f.count; i++) {
       const u = span * (i + 0.5)
-      const ground = Math.max(...[-width / 2, 0, width / 2].map((t) => H(...point(u + t, 0.11))))
-      const y = ground + 0.094
+      const ground = [-width / 2, 0, width / 2].map((t) => H(...point(u + t, 0.11)))
+      const y = Math.max(...ground) + 0.094, low = Math.min(...ground) - 0.15
       const colour = id === 621990901 && !side && i === 10 ? 0xa3382d : paint[(seed + i * 3) % paint.length]
       const pos = p(u, y, 0)
       shedDoor(frame(pos.x, pos.y, pos.z, f.angle), garageBatches, width, 2.18, colour, seed + i)
-      trim(u, y - 0.185, 0.131, width + 0.25, 0.37, 0.29, 0x827668)
+      trim(u, (y + low) / 2, 0.131, width + 0.25, y - low, 0.29, 0x827668)
       trim(u, y + 2.316, 0.058, width + 0.36, 0.099, 0.126, 0x958d80)
       if (i % 2) {
         const at = u + span * 0.5 - 0.108

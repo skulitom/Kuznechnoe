@@ -194,7 +194,7 @@ export function pioneerGreen({
     for (let j = 0; j < 10; j++) box(u - 0.61 + 0.133 * j, 1.411, 0.183, 0.029, 2.196, 0.032, 0x717b81)
     box(u, 2.76, 0.089, 1.326, 0.368, 0.153, 0x282f37)
   }
-  box(7.34, 0.081, 0.395, 14.97, 0.28, 1.29, 0x8c8980)
+  box(7.34, -0.29, 0.395, 14.97, 1.022, 1.29, 0x8c8980)
   box(7.34, 2.23, 0.258, 0.981, 0.36, 0.082, 0xae9066)
   art.finish()
   for (const [i, path] of cutThroughs.entries()) strip(footway, path, i ? 0.75 : 1.19, 0.056, 0x92775b, 2.97)

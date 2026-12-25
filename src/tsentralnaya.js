@@ -449,7 +449,7 @@ export function tsentralnaya({
     solid.face([local(left, low, out + 0.12), local(left, high, 0.02), local(left - 0.15, high, 0.02), local(left - 0.15, low, out + 0.12)], 0x5c4a3a)
 
     // Deck, posts and railings. The left end is open towards the lane.
-    box((v.left + v.right) / 2, v.deck / 2 - 0.12, (out + v.out) / 2, v.right - v.left, v.deck + 0.2, v.out - out, 0x8a7a64)
+    box((v.left + v.right) / 2, v.deck / 2 - 0.27, (out + v.out) / 2, v.right - v.left, v.deck + 0.5, v.out - out, 0x8a7a64)
     box((v.left + v.right) / 2, v.deck - 0.02, (out + v.out) / 2, v.right - v.left + 0.08, 0.05, v.out - out + 0.08, 0xb9a183)
     const bays = 5, posts = Array.from({ length: bays + 1 }, (_, i) => v.left + 0.1 + i * (v.right - v.left - 0.2) / bays)
     for (const u of posts) {
@@ -467,7 +467,7 @@ export function tsentralnaya({
     rail([posts[1], v.out - 0.08], [posts[bays], v.out - 0.08], 30)
     rail([posts[bays], v.out - 0.08], [posts[bays], out], 12)
     rail([posts[0], out + 0.9], [posts[0], out], 4)
-    for (const [k, y] of [[0, 0.2], [1, 0.08]]) box(v.left - 0.18 - k * 0.32, y - 0.08, v.out - 1.05, 0.34, 0.2, 1.7, k ? 0xa9682f : 0xb87434)
+    for (const [k, y] of [[0, 0.2], [1, 0.08]]) box(v.left - 0.18 - k * 0.32, y / 2 - 0.14, v.out - 1.05, 0.34, y + 0.32, 1.7, k ? 0xa9682f : 0xb87434)
     // Fairy lights under the eave, a table, a white panel and a ladder.
     for (let i = 0; i < 44; i++) {
       const u = v.left + 0.3 + i * (v.right - v.left - 0.6) / 44, y = v.eave - 0.12
@@ -475,7 +475,7 @@ export function tsentralnaya({
     }
     box(12.4, v.deck + 0.74, 4.7, 2.2, 0.05, 0.85, 0x9a6b3e)
     for (const u of [11.5, 13.3]) box(u, v.deck + 0.36, 4.7, 0.09, 0.72, 0.7, 0x85582f)
-    solid.face([local(5.5, 0, 6.3), local(7.2, 0, 6.4), local(7.2, 0.95, 6.1), local(5.5, 0.95, 6)], 0xe2e4e5)
+    solid.face([f.on(5.5, -0.02, 6.3), f.on(7.2, -0.02, 6.4), local(7.2, 0.95, 6.1), local(5.5, 0.95, 6)], 0xe2e4e5)
     for (const k of [0, 1]) rod(side.local(0.45 + k * 0.42, -0.1, 0.62), side.local(0.55 + k * 0.42, 2.85, 0.05), 0.03, 0x8e8a80)
     for (let i = 1; i < 9; i++) {
       const t = i / 9, y = -0.1 + 2.95 * t, w = 0.62 - 0.57 * t
@@ -812,7 +812,7 @@ function grounds({ frame, H, rod, cable, solid, plants, petals, asphalt, art, ra
 
   // Greenhouses of cellular polycarbonate on arched frames.
   for (const [x, z, length, width, height, a] of greenhouses) {
-    const f = spot(x, z, a), { local } = f, n = 8, bays = round(length / 1), edge = 0.35
+    const { local, on } = spot(x, z, a), n = 8, bays = round(length / 1), edge = 0.35
     const section = (i, u) => {
       const t = PI * i / n
       return local(u, edge + (height - edge) * sin(t), width / 2 * cos(t))
@@ -825,12 +825,15 @@ function grounds({ frame, H, rod, cable, solid, plants, petals, asphalt, art, ra
     for (let k = 0; k <= bays; k++) for (let i = 0; i < n; i++) rod(section(i, -length / 2 + k * length / bays), section(i + 1, -length / 2 + k * length / bays), 0.018, 0x8d9693)
     for (const k of [-1, 1]) {
       const u = k * length / 2
+      const top = t => edge + (height - edge) * Math.sqrt(max(0, 1 - 4 * t * t))
       for (const [l, r] of [[-0.5, -0.18], [-0.18, 0.18], [0.18, 0.5]]) {
-        const top = t => edge + (height - edge) * Math.sqrt(max(0, 1 - 4 * t * t))
-        art.face([local(u, -0.1, l * width), local(u, -0.1, r * width), local(u, top(r), r * width), local(u, top(l), l * width)], abs(l + r) < 0.01 ? 0xeef2f0 : 0xd2dbd6, part(tiles.film, 0.05, 0.2))
+        art.face([on(u, -0.1, l * width), on(u, -0.1, r * width), local(u, top(r), r * width), local(u, top(l), l * width)], abs(l + r) < 0.01 ? 0xeef2f0 : 0xd2dbd6, part(tiles.film, 0.05, 0.2))
       }
-      for (const w of [-0.18, 0.18]) rod(local(u, 0, w * width), local(u, height * 0.93, w * width), 0.02, 0x7e8785)
-      solid.face([local(-length / 2, -0.3, k * width / 2), local(length / 2, -0.3, k * width / 2), local(length / 2, edge, k * width / 2), local(-length / 2, edge, k * width / 2)], 0x6d5b46)
+      // The film above the straight tops of the panes, up to the arch.
+      for (const side of [-1, 1]) art.face([0, 1, 2, 3, 4].map(i => section(side > 0 ? i : n - i, u)).concat([0.18, 0].map(t => local(u, top(0.18), side * t * width))), 0xd2dbd6,
+        Array(7).fill(part(tiles.film, 0.05, 0.2).slice(4, 6)).flat(), [0, 1, 5, 1, 2, 5, 2, 3, 5, 3, 4, 5, 4, 6, 5])
+      for (const w of [-0.18, 0.18]) rod(on(u, 0, w * width), local(u, height * 0.93, w * width), 0.02, 0x7e8785)
+      solid.face([on(-length / 2, -0.3, k * width / 2), on(length / 2, -0.3, k * width / 2), local(length / 2, edge, k * width / 2), local(-length / 2, edge, k * width / 2)], 0x6d5b46)
     }
   }
   // Dug beds with boards along the sides and rows of green.
@@ -861,18 +864,18 @@ function grounds({ frame, H, rod, cable, solid, plants, petals, asphalt, art, ra
 
   // Logs under a blue tarpaulin, beside a leaning picket fence.
   {
-    const [x, z, length, width, a] = woodpile, f = spot(x, z, a), { local } = f
+    const [x, z, length, width, a] = woodpile, { on } = spot(x, z, a)
     for (let i = 0; i < 64; i++) {
       const row = floor(i / 16), u = -length / 2 + 0.2 + (i % 16 + row % 2 / 2) * (length - 0.4) / 16
-      rod(local(u, 0.13 + row * 0.24, width * (0.42 + 0.08 * random())), local(u, 0.13 + row * 0.24, -width * 0.45), 0.12, pick([0x8a6b47, 0xa07c50, 0x6d563e, 0xb08e60]))
+      rod(on(u, 0.13 + row * 0.24, width * (0.42 + 0.08 * random())), on(u, 0.13 + row * 0.24, -width * 0.45), 0.12, pick([0x8a6b47, 0xa07c50, 0x6d563e, 0xb08e60]))
     }
     const fold = [0, 0.3, 0.62, 0.85, 1].map((t, i) => [(t - 0.5) * (length + 0.5), [0.75, 1.24, 1.36, 1.2, 0.7][i]])
     for (let i = 1; i < fold.length; i++) {
       const [[u, y], [U, Y]] = [fold[i - 1], fold[i]], blue = [0x44587a, 0x3a4d6e, 0x506488, 0x3f5274][i - 1]
       for (const k of [-1, 1]) {
         const drop = k > 0 ? 0.42 : 0.85
-        solid.face([local(u, y, 0), local(U, Y, 0), local(U, Y - drop * 0.35, k * width * 0.42), local(u, y - drop * 0.3, k * width * 0.42)], blue)
-        solid.face([local(u, y - drop * 0.3, k * width * 0.42), local(U, Y - drop * 0.35, k * width * 0.42), local(U, Y - drop, k * width * 0.56), local(u, y - drop * 0.92, k * width * 0.55)], new T.Color(blue).multiplyScalar(0.8))
+        solid.face([on(u, y, 0), on(U, Y, 0), on(U, Y - drop * 0.35, k * width * 0.42), on(u, y - drop * 0.3, k * width * 0.42)], blue)
+        solid.face([on(u, y - drop * 0.3, k * width * 0.42), on(U, Y - drop * 0.35, k * width * 0.42), on(U, Y - drop, k * width * 0.56), on(u, y - drop * 0.92, k * width * 0.55)], new T.Color(blue).multiplyScalar(0.8))
       }
     }
     for (let i = 0; i < 17; i++) {
@@ -920,8 +923,10 @@ function grounds({ frame, H, rod, cable, solid, plants, petals, asphalt, art, ra
     const barrow = spot(0.4, -210.4, 1.1)
     barrow.box(0, 0.44, 0, 0.72, 0.26, 0.55, 0x7c4b35)
     for (const w of [-0.24, 0.24]) rod(barrow.local(-0.2, 0.32, w), barrow.local(1, 0.62, w), 0.02, 0x54595b)
+    for (const w of [-0.2, 0.2]) rod(barrow.on(0.25, -0.02, w), barrow.local(0.25, 0.32, w), 0.018, 0x54595b)
+    rod(barrow.on(-0.42, 0.17, -0.04), barrow.on(-0.42, 0.17, 0.04), 0.18, 0x2a2b2c)
     const barrel = spot(0.3, -207.6, 0.5)
-    rod(barrel.local(-0.5, 0.28, 0), barrel.local(0.5, 0.28, 0), 0.29, 0x7d4630)
+    rod(barrel.on(-0.5, 0.26, 0), barrel.on(0.5, 0.26, 0), 0.29, 0x7d4630)
     for (const [x, z] of [[-6.2, -205.6], [-5.5, -205.1], [-8.9, -207.1]]) {
       const f = spot(x, z)
       for (let i = 0; i < 10; i++) rod(f.local(0.28 * cos(i * PI / 5), 0.09, 0.28 * sin(i * PI / 5)), f.local(0.28 * cos((i + 1) * PI / 5), 0.09, 0.28 * sin((i + 1) * PI / 5)), 0.09, 0x2a2b2c)

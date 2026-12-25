@@ -101,13 +101,13 @@ export function zelyonayaStreet({ H, V, frame, rod, cable, solid, tops, apron, s
     }
   }
   for (const [x, z, a, long] of woodpiles) {
-    const { local, box } = frame(x, H(x, z), z, a), n = Math.floor(long / .21)
-    box(0, .5, 0, long, 1.1, .42, 0x4a3a2c)
+    const { on, laid } = frame(x, H(x, z), z, a), n = Math.floor(long / .21)
+    laid(0, .5, 0, long, 1.1, .42, 0x4a3a2c)
     for (let row = 0; row < 6; row++) for (let i = 0; i < n; i++) {
       const u = (i - (n - 1) / 2) * .21 + (row % 2) * .08, h = .1 + row * .18
-      rod(local(u, h, .3 + .05 * rand()), local(u, h, -.3 - .05 * rand()), .094, [0x8b7655, 0x77583a, 0xa98a5e, 0x65503a][Math.floor(4 * rand())])
+      rod(on(u, h, .3 + .05 * rand()), on(u, h, -.3 - .05 * rand()), .094, [0x8b7655, 0x77583a, 0xa98a5e, 0x65503a][Math.floor(4 * rand())])
     }
-    box(0, 1.15, 0, long + .3, .05, .84, 0x5a554c)
+    laid(0, 1.15, 0, long + .3, .05, .84, 0x5a554c)
   }
   {
     const [x, z] = gasPost, { box } = frame(x, H(x, z), z, .5)

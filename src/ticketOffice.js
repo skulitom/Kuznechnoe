@@ -133,7 +133,8 @@ export function ticketOffice({ scene, surface, local: p, box, rod, plants, petal
     rod(p(x, 3.135, 4.216), p(x, 3.248, 4.216), 0.058, white)
   }
   // Concrete edging with a low strip of marigolds against the timber skirt.
-  for (let k = 0; k < 9; k++) box(-0.462 + 0.643 * k, 0.147, 4.839, 0.634, 0.137, 0.09, 0xc3b9a3)
+  for (let k = 0; k < 9; k++) box(-0.462 + 0.643 * k, 0.06, 4.839, 0.634, 0.311, 0.09, 0xc3b9a3)
+  box(2.11, 0.02, 4.42, 5.75, 0.23, 0.8, 0x4f4134)
   for (let j = 0; j < 145; j++) {
     const x = -0.717 + j * 0.0392,
       z = 4.48 + 0.269 * Math.cos(j * 2.5),
