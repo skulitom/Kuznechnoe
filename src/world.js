@@ -169,6 +169,7 @@ import { climbView } from './climbView.js'
 import { soreView } from './soreView.js'
 import { soreness } from './remedy.js'
 import { graspView, gripView } from './gripView.js'
+import { washView } from './washHands.js'
 import { gritTexture } from './grit.js'
 import { barkTexture, branchAtlas } from './branchAtlas.js'
 import { cats as catHomes, neighbourhoodCats } from './cats.js'
@@ -954,7 +955,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   }
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
   const figure = slot => visitors.find(({ userData }) => userData.slot === slot && userData.fists)
-  let showWave, showSore, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, showRopes, showTaut, unrolling, hugged = {}, stampWild, burned, drawnAt = 0, rush = 0
+  let showWave, showSore, showPoints, showSplash, showToys, showLines, showSled, showGrip, showWash, showClimb, showRopes, showTaut, unrolling, hugged = {}, stampWild, burned, drawnAt = 0, rush = 0
   // Shade that stays while the walker is in one square, and that of berries and mushrooms, which come and go.
   function stampStill(press) {
     stampWild?.(press)
@@ -1148,6 +1149,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value)
     showNotes(state)
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
+    if (state.rub) showWash ??= washView(scene)
+    showWash?.(mode === 'walk' && !at ? state.rub : null, camera, slot)
     showGrasp(mode === 'walk' && (heavy?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
     showBeacons(others, hearth?.around(), mode === 'walk' ? camera.position : null, time, reduced)
     if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)

@@ -3286,6 +3286,7 @@ test('the couches seat a walker and both beds let one lie down, within the room 
     ['returnSeat', 1.4, 6.9, -1.3],
     ['sofaBed', 4.6, -1.8, -Math.PI / 2],
     ['studyChair', 5.1, -1.9, Math.PI / 2],
+    ['wc', 1.42, -1.1, -Math.PI / 2],
     // Four places around one table, picked by looking at them.
     ['kitchenStool', 2.55, -3.6, Math.PI],
     ['bench', 2.6, -3.58, 2.7],
