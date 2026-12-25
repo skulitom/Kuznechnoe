@@ -185,8 +185,10 @@ test('everything gathered has a place in the hand and in the backpack', t => {
       return n
     }
     const empty = shown(0)
-    for (const n of [1, 2, 3, 5]) assert.equal(shown(n), empty + n, id)
-    assert.ok(shown(handful[id]) > empty + 4)
+    // One bur lies on the thumb and the fist keeps two. The bar has their number.
+    const most = id === 'burs' ? 3 : 99
+    for (const n of [1, 2, 3, 5]) assert.equal(shown(n), empty + Math.min(n, most), id)
+    assert.ok(shown(handful[id]) >= empty + Math.min(5, most))
   }
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, immersion: 0, season: 1, eating: .1 }
   const player = { surface: () => 7, climbing: false, onRoof: false }

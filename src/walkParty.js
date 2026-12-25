@@ -104,7 +104,7 @@ export function position(s, player) {
     ...(s.ride && s.seat && { ride: s.ride.at, ...(s.ride.disc && { disc: true }), ...(s.ride.lean && { lean: s.ride.lean }), ...(s.ride.heels && { heels: true }), ...(s.ride.pushing && { feet: true }) }),
     ...(s.pull > .1 && { pull: Math.round(4 * s.pull) / 4 }),
     // Climbers have their hands full.
-    ...(s.fling < Infinity || s.climb ? {} : held(s)),
+    ...(s.fling < Infinity && s.finds !== 'burs' || s.climb ? {} : held(s)),
     ...(s.busy && { busy: s.busy }),
     ...(s.use && { use: writeUse(s.use) }),
     ...(s.pack && { pack: true }),
@@ -1113,7 +1113,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (previous && (host && now < previous.next || previous.seed === shot.seed && previous.at === shot.at)) return
           link.crackers.set(source, { next: now + 300, seed: shot.seed, at: shot.at })
           if (host) broadcast('cracker ' + JSON.stringify(shot), source, true)
-          onCracker?.(shot)
+          onCracker?.(shot, number(source))
           return
         }
         // The host collects everyone's paint and passes it on in order.
