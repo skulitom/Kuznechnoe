@@ -103,12 +103,13 @@ export const forestFloor = `
   uniform sampler2D rootShade;
   uniform vec2 shadeCentre;
   // Interpolate the materials, never the numeric land-cover classes.
-  vec3 coverWeights(vec2 p) {
+  // Wood, beach, stone or cinders, and what is mown: gardens, parks and pitches.
+  vec4 coverWeights(vec2 p) {
     float id=texture2D(cover,p).r*255.;
-    return vec3(float(abs(id-1.)<.46),float(abs(id-11.)<.49),
-                float((id>3.5 && id<6.5) || id>11.5));
+    return vec4(float(abs(id-1.)<.46),float(abs(id-11.)<.49),
+                float((id>3.5 && id<6.5) || id>11.5),float(abs(id-7.)<.46 || (id>8.5 && id<10.5)));
   }
-  vec3 groundWeights(vec2 uv) {
+  vec4 groundWeights(vec2 uv) {
     vec2 dim=vec2(textureSize(cover,0));
     vec2 pos=uv*dim-.5;
     vec2 centre=(floor(pos)+.5)/dim;

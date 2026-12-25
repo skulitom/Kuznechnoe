@@ -173,7 +173,7 @@ export const bankSurface = `
     meadow*=smoothstep(-29.,-25.,q.y);
     vec3 lawn=mix(vec3(.068,.119,.021),vec3(.183,.267,.036),smoothstep(.14,.5,moss+.32*clump));
     float tuft=texture2D(grass,q.yx*.118).g;
-    lawn*=clamp(.07+clump*2.28+grit*.65,.38,1.53)*mix(vec3(1.),vec3(1.16,.79,.65),season.y);
+    lawn*=clamp(.07+clump*2.28+grit*.65,.38,1.53)*mix(vec3(1.),vec3(1.04,.92,.86),season.y);
     lawn*=mix(vec3(.48,.74,.54),vec3(1.18,1.3,.94),smoothstep(.14,.55,tuft+.22*clump));
     // The grass thins in a broad fan where the two shortcuts meet.
     float fan=length((rockP.xz-vec2(1065.54,-60.1))*vec2(.25,.55));

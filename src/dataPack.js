@@ -1,4 +1,4 @@
-// The published site has the terrain, the trees and the statue in a form that
+// The published site has the terrain, the trees, the statue and the greenness of the ground in a form that
 // compresses well. Every number is stored as its distance from a guess, and the
 // low and high bytes are kept apart. Whole numbers restore everything exactly.
 
@@ -34,6 +34,8 @@ export const layouts = {
     ...columns(2 + 3 * points, (length - 4 - 7 * points) / 6, 3),
     { from: length - points, step: 1, count: points, bytes: true },
   ],
+  // A square of bytes and one with half as many to a side.
+  greens: length => [{ from: 0, step: 1, count: length, row: Math.sqrt(length * .8), bytes: true }],
 }
 function partsOf(name, length, points) {
   const parts = layouts[name](length, points), size = parts.reduce((sum, p) => sum + p.count * (p.bytes ? 1 : 2), 0)

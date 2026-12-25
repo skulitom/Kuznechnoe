@@ -388,11 +388,13 @@ export function ferns(scene, sprouts, season, rand, ground) {
   const material = new T.MeshLambertMaterial({ map, alphaTest: .31, side: T.DoubleSide })
   material.onBeforeCompile = (s) => {
     s.uniforms.season = season
+    // In late May the fronds are still unrolling.
+    s.vertexShader = 'uniform vec3 season;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed *= 1. - .42 * season.x;')
     s.fragmentShader = 'uniform vec3 season;\n' + s.fragmentShader.replace(
       '#include <map_fragment>', `
         #include <map_fragment>
         if (season.z > .5) discard;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.42,.65,.19)*diffuseColor.g, season.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.2,.95,.32)*diffuseColor.g, season.y*.75);
         diffuseColor.rgb *= .44+.68*vMapUv.y;
       `)
   }

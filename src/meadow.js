@@ -51,8 +51,9 @@ export function meadow(scene, points, season, overcast, small, breeze) {
         p.y+=t*height-.044;
         p.xz+=vec2(.23,.10)*wind*(t*t+straighten.w*blend)*height;
         vec3 green=mix(vec3(.054,.115,.026),vec3(.31,.33,.082),.44*tone+.18*seed+.38*swath);
-        green=mix(green,vec3(.32,.18,.052),season.y*.73);
+        green=mix(green,vec3(.25,.2,.075),season.y*mix(.2,.75,step(.75,tone)));
         green=mix(green,vec3(.184,.312,.055),season.x*.48);
+        green=mix(green,vec3(.34,.28,.15),season.x*step(.82,tone)*.6);
         tint=green*(.31+.89*t+.24*tone+.08*wind*t);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,

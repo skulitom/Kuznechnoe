@@ -33,6 +33,7 @@ import { oldGroves } from '../src/oldTrees.js'
 import { roadsideGrass } from '../src/roadsideGrass.js'
 import { pavedYards } from '../src/litterPlan.js'
 import { landCover } from '../src/fieldPlan.js'
+import { closeness, greenness, within } from '../src/greenness.js'
 import { besideGrid, groveGround, groves } from '../src/groveGround.js'
 import { noRoom, openGround } from '../src/treeRoom.js'
 import { treeHeight } from '../src/treeKinds.js'
@@ -455,30 +456,35 @@ test('the worker finds the same trees without room as the page, and the same gro
   // Then the page tells where its trees stand. Woods and meadows reach every corner of the ground, those by the brooks too.
   const { cover } = landCover(town.areas), rows = Float32Array.from({ length: 80000 }, (_, n) => n % 4 === 3 ? 9 : survey[3 * (3 * (n >> 2)) + (n % 4 >> 1)] / 10 - 2800)
   const species = Float32Array.from(rows, (_, n) => [0, 1, 5, 8][(n >> 2) % 4]), stand = [rows, 16000, .5, species, 20000]
-  crew.planted(...stand, cover)
+  const greens = new Uint8Array(read('geo/greens.bin')), { green } = greenness(greens)
+  crew.planted(...stand, cover, greens)
   desk.onmessage({ data: ['groves', parts.groves] })
   const near = await crew.groves(), { thick, leafy, spruce } = groveGround(rows, 16000, 1401, .5, species, 20000), kind = landCover(town.areas)
   let woods = 0, meadows = 0, birches = 0, spruces = 0, bends = 0
   for (const [tile, { position }] of parts.tiles.entries()) for (let k = 0; k < position.length / 3; k++) {
     const x = position[3 * k], z = position[3 * k + 2], n = Math.round((z + 2800) / 4) * 1401 + Math.round((x + 2800) / 4)
     const [wood, meadow, leaves, others] = near[tile]?.subarray(4 * k, 4 * k + 4) ?? [0, 0, 0, 255]
-    if (wood !== thick[n] || meadow !== (kind(x, z) === 8 ? 255 : 0) || leaves !== leafy[n] || others !== 255 - spruce[n]) assert.fail(`corner ${k} of tile ${tile}`)
+    // The corners by the brooks take the turf from the one to the north-west and the rest from the nearest.
+    const own = kind(4 * Math.round(x / 4), 4 * Math.round(z / 4)), u = 4 * Math.floor(x / 4), v = 4 * Math.floor(z / 4)
+    const turf = Math.max(kind(x, z) === 8 ? .85 : 0, within(u, v) ? closeness(green(u, v)) : .45)
+    if (wood !== Math.floor((own === 7 || own === 9 ? .4 : 1) * thick[n]) || meadow !== Math.floor(255 * turf) || leaves !== leafy[n] || others !== 255 - spruce[n]) assert.fail(`corner ${k} of tile ${tile}: ${wood} ${meadow} ${leaves} ${others}`)
     if (wood) woods++
-    if (meadow) meadows++
+    if (meadow > 200) meadows++
     if (leaves) birches++
     if (others < 255) spruces++
     if (k > 10200 && (wood || meadow)) bends++
   }
   assert.ok(woods > 100000 && meadows > 50000 && birches > 100000 && spruces > 100000 && bends > 50000, `${[woods, meadows, birches, spruces, bends]}`)
-  assert.ok(near.length === 196 && near.some(four => !four), 'nothing at all for a bare tile')
-  assert.deepEqual(near, groves(...stand, cover, parts.tiles.map(({ position }, tile) => besideGrid(position, tile, 1401)), 1401))
+  const beside = parts.tiles.map(({ position }, tile) => besideGrid(position, tile, 1401))
+  assert.deepEqual(near, groves(...stand, cover, beside, 1401, greens))
+  assert.ok(near.length === 196 && groves(...stand, cover, beside, 1401).some(four => !four), 'nothing at all for a bare tile')
   assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
   assert.deepEqual(parts.grass, roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)))
   assert.deepEqual(parts.cliffs, cragShapes(crags))
   const nobody = groundCrew(town, paved, heights, () => plan, null)
   assert.equal(await nobody.crowded(), null, 'the page asks for each tree itself')
   nobody.survey(survey.buffer)
-  nobody.planted(...stand, cover)
+  nobody.planted(...stand, cover, greens)
   assert.equal(await nobody.groves(), null, 'and spreads the woods itself')
 })
 

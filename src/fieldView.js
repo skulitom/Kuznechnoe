@@ -9,6 +9,9 @@ export const mostWalkers = 6
 // How many of the tufts are left at a distance, from 1 at the feet. Those
 // that remain grow wider, so the meadow looks as thick as before.
 const left = u => 1 / (1 + (4.5 * u) ** 1.7)
+// Low plants are lost among the others so many times sooner.
+const lowly = { rosettes: 2.2, hawkweed: 1.5, eyebright: 2, goldclover: 1.5, trefoil: 1.5, pink: 1.4 }
+const sooner = (rank, times) => left((1 / max(rank, .001) - 1) ** (1 / 1.7) / 4.5 / times)
 const leftGLSL = `
   uniform float limit;
   float left(float u){return 1./(1.+pow(4.5*u,1.7));}
@@ -30,7 +33,8 @@ const partGLSL = `
     return vec3(push*.42*high,1.-.62*down);
   }`
 
-// A tuft of bent blades, and two stalks with ears that stand above them.
+// A tuft of bent blades, and two stalks with ears that stand above them. On dry ground the ears are
+// loose panicles: slivers round the stalk, which have no width where it is damp.
 function tuft(small) {
   let seed = 90127
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -44,18 +48,26 @@ function tuft(small) {
       for (const s of last ? [0] : [-1, 1]) {
         position.push(x + a * bend * t * t, t * high, z + b * bend * t * t)
         lateral.push(-b * s * wide * w, a * s * wide * w)
-        look.push(tone, ear ? min(1, max(0, (t - .7) * 8)) : 0)
+        look.push(tone, ear ? min(1, max(0, (t - .7) * 8)) : 0, 0)
       }
       if (last) full.push(at - 2, at - 1, at)
       else if (n) full.push(at - 2, at - 1, at, at, at - 1, at + 1)
     })
     if (ear) simple.push(k + 4, k + 5, k + 6)
     else simple.push(k, k + 1, k + 4)
+    if (ear) [[.8, .025], [.86, .02], [.92, .015], [.96, .01]].forEach(([t, out], n) => {
+      for (const [far, turn, up] of [[0, 0, 0], [out, 2.4 * n, .03], [out, 2.4 * n + .5, .045]]) {
+        position.push(x + a * bend * t * t, t * high + up, z + b * bend * t * t)
+        lateral.push(far * cos(turn), far * sin(turn))
+        look.push(tone, 1, 1)
+      }
+      full.push(k + 7 + 3 * n, k + 8 + 3 * n, k + 9 + 3 * n)
+    })
   }
   for (let i = 0; i < (small ? 9 : 15); i++) blade(2 * PI * random(), sqrt(random()) * .3, .34 + .62 * random() ** 1.3, .005 + .006 * random(), .06 + .24 * random(), random())
   for (let i = 0; i < 2; i++) blade(2 * PI * random(), .16 * random(), 1.02 + .34 * random(), .0021, .04 + .12 * random(), random(), true)
   return {
-    attributes: { position: new T.Float32BufferAttribute(position, 3), lateral: new T.Float32BufferAttribute(lateral, 2), look: new T.Float32BufferAttribute(look, 2) },
+    attributes: { position: new T.Float32BufferAttribute(position, 3), lateral: new T.Float32BufferAttribute(lateral, 2), look: new T.Float32BufferAttribute(look, 3) },
     full: new T.Uint16BufferAttribute(full, 1), simple: new T.Uint16BufferAttribute(simple, 1),
   }
 }
@@ -77,11 +89,11 @@ export function flowerShape(name, rich) {
     for (const [p, w] of [[a, wide], [b, wide * .7]]) for (const s of [-1, 1]) vertex([p[0] + s * w, p[1], p[2] + s * w * .6], colour)
     index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3)
   }
-  // `dyed` is -1 for leaves that stay green in autumn.
-  function leaf(a, turn, long, wide, rise, tone = green, dyed = 0) {
+  // `dyed` is -1 for leaves that stay green in autumn. Those with a `middle` spread from it far off.
+  function leaf(a, turn, long, wide, rise, tone = green, dyed = 0, middle = null) {
     const c = cos(turn), s = sin(turn), k = position.length / 3
-    vertex(a, tone === green ? dark : tone.map(v => .75 * v), a, dyed)
-    for (const p of [[a[0] + c * long * .5 - s * wide, a[1] + rise * .7, a[2] + s * long * .5 + c * wide], [a[0] + c * long * .5 + s * wide, a[1] + rise * .7, a[2] + s * long * .5 - c * wide], [a[0] + c * long, a[1] + rise, a[2] + s * long]]) vertex(p, tone, p, dyed)
+    vertex(a, tone === green ? dark : tone.map(v => .75 * v), middle ?? a, dyed)
+    for (const p of [[a[0] + c * long * .5 - s * wide, a[1] + rise * .7, a[2] + s * long * .5 + c * wide], [a[0] + c * long * .5 + s * wide, a[1] + rise * .7, a[2] + s * long * .5 - c * wide], [a[0] + c * long, a[1] + rise, a[2] + s * long]]) vertex(p, tone, middle ?? p, dyed)
     index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3)
   }
   // Petals round a centre, tilted towards `turn`. `cup` lifts their tips.
@@ -187,7 +199,7 @@ export function flowerShape(name, rich) {
     // Mouse-ear hawkweed: flat rosettes of felted leaves that touch each other. One unit is some 27 cm.
     for (let i = 0; i < 6; i++) {
       const [x, z] = ring(i, .4 * sqrt(i)), n = rich ? 6 : 3
-      for (let k = 0; k < n; k++) leaf([x, .02, z], 2 * PI * k / n + i, .24 + .05 * (k % 2), rich ? .045 : .11, .05 + .05 * (k % 2), dye('#b4cfa4'), -1)
+      for (let k = 0; k < n; k++) leaf([x, .02, z], 2 * PI * k / n + i, .24 + .05 * (k % 2), rich ? .045 : .11, .05 + .05 * (k % 2), dye('#b4cfa4'), -1, [x, .07, z])
     }
   } else if (name === 'hawkweed') {
     // Its heads stand one by one on bare stalks. Every third has gone to seed.
@@ -320,8 +332,9 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
       ${leftGLSL}
       ${partGLSL}
       attribute vec4 root;
-      attribute float rank;
-      attribute vec2 lateral, look;
+      attribute float rank, arid;
+      attribute vec2 lateral;
+      attribute vec3 look;
       uniform vec3 season;
       varying vec3 tint;
       void main(){
@@ -331,10 +344,14 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
         if(up<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
         float seed=fract(dot(root.xz,vec2(63.289,19.557))), rot=seed*6.283;
         mat2 axis=mat2(cos(rot),-sin(rot),sin(rot),cos(rot));
-        float t=position.y, high=root.w*(1.-.42*season.x-.16*season.y-.2*season.z);
+        // Every tuft has the same blades, so each gives them another turn. In late May one in five is
+        // last year's straw and lies low.
+        float own=fract(look.x+7.31*seed), old=step(.8,own)*(1.-step(.5,look.y))*season.x;
+        float t=position.y, high=root.w*(1.-.42*season.x-.16*season.y-.2*season.z)*(1.-.6*old);
         float spread=.6+.7*root.w, wide=season.z>.5?.62:pow(max(.05,left(range/limit)),-.62);
+        wide=mix(wide*(1.+look.y*arid*step(.3,range/limit)*(1.-season.z)),arid*(1.-season.x)*(1.-season.z),look.z);
         // Ears come out in summer.
-        if(look.y>0.&&season.x>.5)high*=.72;
+        if(look.y>0.&&season.x>.5)high*=.6;
         float swath=.5+.25*sin(dot(root.xz,vec2(.23,.17)))+.25*cos(dot(root.xz,vec2(.13,-.31)));
         vec3 way=parted(root.xz,high);
         vec3 p=root.xyz;
@@ -344,15 +361,21 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
         p.y+=t*high*up*way.z;
         vec3 leaf=mix(vec3(.06,.125,.026),vec3(.27,.31,.07),.4*look.x+.2*seed+.4*swath);
         vec3 ear=mix(vec3(.36,.29,.13),vec3(.3,.17,.12),step(.5,fract(seed*7.)));
+        // Bent grass flowers in a pinkish haze where it is dry.
+        ear=mix(ear,vec3(.39,.22,.25),.75*arid*step(.35,fract(seed*7.)));
         vec3 dry=vec3(.43,.31,.13)*(.75+.45*look.x);
         leaf=mix(leaf,vec3(.15,.29,.05)*(.8+.4*look.x),season.x*.7);
-        leaf=mix(leaf,dry,max(season.y*.72,season.z));
+        leaf=mix(leaf,vec3(.46,.38,.19),arid*(own<.42?.6:.12)*(1.-.55*season.x));
+        leaf=mix(leaf,vec3(.36,.3,.17)*(.8+.3*seed),old);
+        // In early October two blades of three are still olive.
+        leaf=mix(leaf,dry,max(season.y*mix(.15,.82,step(.66,own)),season.z))*(1.-.3*season.y);
         ear=mix(ear,dry*1.08,max(season.y,season.z));
         ear=mix(ear,vec3(.2,.31,.09),season.x);
         // It is dark down between the blades.
         tint=mix(leaf,ear,look.y*.8)*(.3+.82*t+.1*wind*t);
         // Far off it takes the colour of the ground that goes on behind it.
-        tint=mix(tint,mix(vec3(.1,.105,.024),vec3(.13,.095,.035),season.y)*(.8+.4*swath),.75*smoothstep(.4,.95,range/limit)*(1.-season.z));
+        vec3 beyond=mix(mix(mix(vec3(.1,.105,.024),vec3(.15,.122,.05),.4*arid),vec3(.099,.096,.025),season.y),vec3(.104,.112,.028),season.x);
+        tint=mix(tint,beyond*(.8+.4*swath),.75*smoothstep(.4,.95,range/limit)*(1.-season.z));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: output,
@@ -405,6 +428,7 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute)
     geometry.setAttribute('root', plot.root)
     geometry.setAttribute('rank', plot.rank)
+    geometry.setAttribute('arid', plot.arid)
     geometry.setIndex(index)
     geometry.boundingSphere = new T.Sphere(new T.Vector3(), Infinity)
     const mesh = new T.Mesh(geometry, grass)
@@ -414,7 +438,8 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     return mesh
   }
   // The shared programs need something to draw before the first plot is there.
-  plant({ root: new T.InstancedBufferAttribute(new Float32Array(4), 4), rank: new T.InstancedBufferAttribute(new Float32Array(1), 1) }, full).geometry.instanceCount = 0
+  const one = size => new T.InstancedBufferAttribute(new Float32Array(size), size)
+  plant({ root: one(4), rank: one(1), arid: one(1) }, full).geometry.instanceCount = 0
 
   const shorten = (rows, x, z, r) => {
     let any = false
@@ -425,7 +450,7 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     return any
   }
   function make(i, j) {
-    const { tufts, blooms } = plan.plot(i, j), count = tufts.length / 5, plot = { i, j, count, blooms, near: null, far: null }
+    const { tufts, arid, blooms } = plan.plot(i, j), count = tufts.length / 5, plot = { i, j, count, blooms, near: null, far: null }
     plots.set(plotKey(i, j), plot)
     if (blooms.length) fresh = true
     if (!count) return
@@ -437,6 +462,7 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     for (const spot of low.get(plotKey(i, j)) ?? []) shorten(root, ...spot)
     plot.root = new T.InstancedBufferAttribute(root, 4)
     plot.rank = new T.InstancedBufferAttribute(rank, 1)
+    plot.arid = new T.InstancedBufferAttribute(arid, 1)
   }
   function drop(key, plot) {
     for (const mesh of [plot.near, plot.far]) if (mesh) {
@@ -478,9 +504,22 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     }
   }
 
-  // One batch for each kind of flower and each distance, filled again after a few steps.
+  // What is open on a plot in this season: the same rows with one number more, the rank at which it fades.
+  function opened(plot, time) {
+    if (plot.time === time) return plot.open
+    const { blooms } = plot, open = []
+    for (let k = 0; k < blooms.length; k += 5) {
+      const name = flowers[blooms[k + 4]], share = blooming[name][time], rank = turnOf(blooms[k], blooms[k + 2]) / share
+      if (rank < 1) open.push(blooms[k], blooms[k + 1], blooms[k + 2], blooms[k + 3], blooms[k + 4], lowly[name] ? sooner(rank, lowly[name]) : rank)
+    }
+    plot.time = time
+    return plot.open = open
+  }
+  // One batch for each kind of flower and each distance, filled again after a few steps. A small device
+  // has the plain form of some kinds even close by.
+  const plain = small ? ['pink', 'scabious', 'goldclover', 'stjohnswort'] : []
   const beds = flowers.map(name => [true, false].map(close => {
-    const mesh = new T.Mesh(flowerShape(name, close), bloom)
+    const mesh = new T.Mesh(flowerShape(name, close && !plain.includes(name)), bloom)
     mesh.name = name
     mesh.matrixAutoUpdate = mesh.frustumCulled = mesh.visible = false
     scene.add(mesh)
@@ -490,11 +529,11 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     for (const pair of beds) for (const bed of pair) bed.rows.length = 0
     for (const plot of plots.values()) {
       if (!plot.blooms.length || plotGap(plot.i, plot.j, x, z) > bloomReach + 3) continue
-      const rows = plot.blooms
-      for (let k = 0; k < rows.length; k += 5) {
-        const share = blooming[flowers[rows[k + 4]]][time], d = hypot(rows[k] - x, rows[k + 2] - z), rank = turnOf(rows[k], rows[k + 2])
-        if (rank >= share || rank / share > left(max(0, d - 3) / bloomReach)) continue
-        beds[rows[k + 4]][d < rich ? 0 : 1].rows.push(rows[k], rows[k + 1], rows[k + 2], rows[k + 3], rank / share)
+      const rows = opened(plot, time)
+      for (let k = 0; k < rows.length; k += 6) {
+        const d = hypot(rows[k] - x, rows[k + 2] - z)
+        if (rows[k + 5] > left(max(0, d - 3) / bloomReach)) continue
+        beds[rows[k + 4]][d < rich && !plain.includes(flowers[rows[k + 4]]) ? 0 : 1].rows.push(rows[k], rows[k + 1], rows[k + 2], rows[k + 3], rows[k + 5])
       }
     }
     for (const pair of beds) for (const { mesh, rows } of pair) {
