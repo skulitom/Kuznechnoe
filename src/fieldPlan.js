@@ -72,9 +72,10 @@ export const flowers = [
   'rosettes', 'hawkweed', 'bedstraw', 'whitestraw', 'stjohnswort', 'eyebright', 'zigzag', 'goldclover', 'trefoil', 'pink', 'hawkbit', 'scabious',
   'vetchling', 'vetch', 'cranesbill', 'avens',
 ]
-// How many are out in late May, July, early October and winter. Tansy keeps its brown heads all winter.
+// How many are out in late May, July, early October and winter. Tansy keeps its brown heads all winter,
+// and some knapweed and yarrow stand above the snow with it.
 export const blooming = {
-  dandelion: [1, 0, 0, 0], buttercup: [.45, 1, 0, 0], daisy: [0, 1, 0, 0], bellflower: [0, 1, .3, 0], lupin: [0, 1, 0, 0], knapweed: [0, 1, .2, 0], yarrow: [0, 1, .5, 0], tansy: [0, .55, 1, 1],
+  dandelion: [1, 0, 0, 0], buttercup: [.45, 1, 0, 0], daisy: [0, 1, 0, 0], bellflower: [0, 1, .3, 0], lupin: [0, 1, 0, 0], knapweed: [0, 1, .2, .2], yarrow: [0, 1, .5, .3], tansy: [0, .55, 1, 1],
   rosettes: [1, 1, 1, 0], hawkweed: [0, .5, 0, 0], bedstraw: [0, 1, 0, 0], whitestraw: [0, 1, .15, 0], stjohnswort: [0, 1, .05, 0], eyebright: [0, .3, .05, 0],
   zigzag: [0, 1, 0, 0], goldclover: [0, 1, 0, 0], trefoil: [0, 1, 0, 0], pink: [0, 1, 0, 0], hawkbit: [0, .8, .3, 0], scabious: [0, 1, .05, 0],
   vetchling: [0, 1, 0, 0], vetch: [0, 1, 0, 0], cranesbill: [.25, .15, 0, 0], avens: [1, 0, 0, 0],

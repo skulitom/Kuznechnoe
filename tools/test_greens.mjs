@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dampness, fieldPlan, flowers, plotOf, side, stands, thinness } from '../src/fieldPlan.js'
 import { greenness } from '../src/greenness.js'
-import { grownTo, kinds, seasonal, stillUp } from '../src/wildPlants.js'
+import { grownTo, kinds, seasonal, standing, stillUp } from '../src/wildPlants.js'
 import { house, land, roads, seen, terrain, trees, water } from './land.mjs'
 
 const plan = fieldPlan({
@@ -77,7 +77,10 @@ test('low plants grow up in spring and wither in autumn, and all stand full grow
     assert.ok(kinds.includes(name), name)
     assert.ok(row.length === 4 && row.every(v => v > 0 && v <= 1), name)
   }
-  for (const name of kinds) for (const time of [1, 3]) assert.ok(grownTo(name, time) === 1 && stillUp(name, time) === 1)
+  for (const name of kinds) assert.ok(grownTo(name, 1) === 1 && grownTo(name, 3) === 1 && stillUp(name, 1) === 1)
+  // Snow lies on nearly all of them. Small trees and some dry stalks look out of it.
+  assert.deepEqual(kinds.filter(name => stillUp(name, 3)), ['mugwort', 'brush', 'pine', 'heath', 'fir', 'reed', 'rowan', 'juniper', 'meadowsweet'])
+  for (const [name, share] of Object.entries(standing)) assert.ok(stillUp(name, 3) === share && share <= .5)
   // Bracken unrolls late in May. Wood small-reed and mugwort are half as high as in July or less.
   assert.ok(grownTo('bracken', 0) <= .5 && stillUp('bracken', 0) < 1 && grownTo('mugwort', 0) < .5 && grownTo('reed', 0) <= .5)
   assert.ok(stillUp('cowwheat', 2) < .3 && stillUp('oakfern', 2) < .5 && stillUp('juniper', 2) === 1)
