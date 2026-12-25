@@ -5,6 +5,7 @@ import { carryHand, carryView, crackerHand, findsHand, foodHand, rocketHand, spr
 import { crackerIds } from '../src/crackerPlan.js'
 import { findOrder } from '../src/foragePlan.js'
 import { cans } from '../src/sprayPlan.js'
+import { nozzle } from '../src/sprayTin.js'
 import { food, foodIds, isRest, openTime } from '../src/foodPlan.js'
 import { limits } from '../src/handGrip.js'
 import { trailWalker } from '../src/trailWalker.js'
@@ -212,6 +213,16 @@ test('every joint bends the way a real one does, and no further', t => {
     // Neighbours bend alike: no finger sticks out alone or folds under another.
     fingers.slice(2).forEach((f, i) => assert.ok(Math.abs(f[0] + f[1] - fingers[i + 1][0] - fingers[i + 1][1]) < 1.9, `${label}: ${fingers.map(f => f.map(a => a.toFixed(1)))}`))
     assert.ok([wrist, elbow, ...hand.children[0].geometry.userData.fingers.map(f => f.curve.getPoint(1))].every(p => Number.isFinite(p.x + p.y + p.z)), label)
+  }
+})
+
+test('the first finger lies on the button of a spray can', t => {
+  canvas(t)
+  for (const { id } of cans) {
+    const hand = sprayHand(id), { radius, curve } = hand.children.find(o => o.geometry?.userData.fingers).geometry.userData.fingers[0], can = hand.children.find(o => !o.geometry?.userData.fingers)
+    const [x, y, z] = nozzle, tip = curve.getPoint(1), top = y + can.position.y
+    assert.ok(Math.hypot(tip.x - x, tip.z - z) < .008, `${id}: ${tip.toArray()}`)
+    assert.ok(Math.abs(tip.y - radius - top) < .008, `${id}: ${tip.y - radius - top}`)
   }
 })
 

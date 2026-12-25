@@ -290,7 +290,7 @@ export const grips = {
     const body = rod(r, y - .034), cap = rod(.0085, y)
     return grip({
       solid: (a, b, c) => min(body(a, b, c), cap(a - x, b, c - z)),
-      hand: { at: [r * .98, -.002, r * .14], faces: [-1, .02, -.14], fingers: [-.2, .38, -.9] },
+      hand: { at: [r * .98, -.004, r * .11], faces: [-1, -.46, -.11], fingers: [-.05, 1.1, -.9] },
       wrap: [1, 2, 3], to: { 0: { at: [x + .001, y, z + .001], faces: [0, -1, 0], rest: [.1, .95, .5, 0] } },
       thumb: { at: around(r, 262, .012), faces: [.14, 0, -.99] },
     })
