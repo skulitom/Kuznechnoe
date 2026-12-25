@@ -891,6 +891,153 @@ export function plantAtlas() {
     }
     g.restore()
   })
+  // The plants of the lake shore, from photographs of lake Okunovka, with random numbers of their
+  // own. Each picture is a whole bunch of leaves on their stalks, because they grow in closed
+  // carpets. The flowers in the lower corners are cut out by the shader and shown on their own.
+  seed = 94127
+  // A smooth leaf, its two halves in different light. `broad` is how far along it is widest.
+  function blade(x, y, a, l, w, [dark, light, vein], broad = .58) {
+    g.save()
+    g.translate(x, y)
+    g.rotate(a)
+    for (const side of [-1, 1]) {
+      g.fillStyle = side < 0 ? dark : light
+      g.beginPath()
+      g.moveTo(0, 0)
+      g.bezierCurveTo(side * w * .5, -l * .12, side * w * 1.1, -l * (broad - .28), side * w, -l * broad)
+      g.bezierCurveTo(side * w * .9, -l * (broad + .25), side * w * .4, -l * .96, 0, -l)
+      g.fill()
+    }
+    stroke(g, vein, 1.5, 0, 0, 0, -l * .93)
+    g.restore()
+  }
+  const stalk = (colour, wide, x, y, u, v) => {
+    g.strokeStyle = colour
+    g.lineWidth = wide
+    g.beginPath()
+    g.moveTo(x, y)
+    g.quadraticCurveTo(x + .35 * (u - x), y + .75 * (v - y), u, v)
+    g.stroke()
+  }
+  // Where the leaves of a bunch sit, with their stalks behind them. The lowest come first, because
+  // the upper ones hang over them. The sides hang a little lower.
+  const bunch = (count, reach, top, depth, colours, wide) => {
+    const leaves = Array.from({ length: count }, (_, i) => {
+      const t = 1 - (i + .7 * rand()) / count, u = 2 * ((.618 * i + .2 * rand() + .4) % 1) - 1
+      return [128 + reach * u * (1 - .4 * t), top + depth * t + 20 * u * u, u, t]
+    })
+    for (const [x, y, , t] of leaves) stalk(colours[t > .5 ? 0 : 1], wide, 114 + 28 * rand(), 256, x, y)
+    return leaves
+  }
+  // Bogbean: three smooth leaflets on every stalk, half folded together, so that one side of them
+  // is in the light. It gets dark between the lower ones.
+  paint(tile.bogbean, () => {
+    const greens = [['#4d7a47', '#79a077', '#a5c9a4'], ['#5d8757', '#97be9c', '#cbe3cb'], ['#3f643a', '#6c916c', '#93b68f'], ['#2a4529', '#406545', '#5c8059']]
+    for (const [n, [x, y, u, t]] of bunch(9, 66, 80, 84, ['#3f5a33', '#5d7d49'], 3.6).entries()) {
+      const hues = greens[t > .6 ? 2 + n % 2 : [1, 0, 2, 1, 0][n % 5]], lean = .5 * u + .9 * (rand() - .5), l = 56 + 14 * rand(), fold = .8 + .5 * rand()
+      for (const way of rand() < .5 ? [-1, 1, 0] : [1, -1, 0]) blade(x, y, lean + way * (fold + .3 * rand()), l * (way ? .94 : 1), 18 * (.75 + .35 * rand()), hues)
+    }
+    // A spike of fringed white stars, pink in the bud.
+    stroke(g, '#8d9b66', 3, 30, 256, 30, 172)
+    for (let k = 0; k < 17; k++) {
+      const x = 30 + (k % 2 ? 1 : -1) * (10 - .45 * k) * (.6 + .5 * rand()), y = 244 - 4.4 * k
+      if (k > 13) oval(g, '#dba9b0', x, y, 3.2, 4)
+      else for (let n = 0; n < 5; n++) oval(g, n % 2 ? '#fbfaf6' : '#ecebe4', x + 4 * cos(1.257 * n), y + 4 * sin(1.257 * n), 3.8, 2.1, 1.257 * n)
+    }
+  })
+  // Marsh cinquefoil: stems with leaves like a hand, five to seven toothed leaflets each, and
+  // dark red stars at the top.
+  paint(tile.cinquefoil, () => {
+    const greens = [['#4c7341', '#6c9b6b', '#a0c79c'], ['#5d8f66', '#95c298', '#cbe6cd'], ['#3d6038', '#5a8a58', '#8db38a'], ['#29462b', '#4b6e4d', '#6d9370']]
+    const finger = (x, y, a, l, w, [dark, light, vein]) => {
+      g.save()
+      g.translate(x, y)
+      g.rotate(a)
+      for (const side of [-1, 1]) {
+        g.fillStyle = side < 0 ? dark : light
+        g.beginPath()
+        g.moveTo(0, 0)
+        for (let k = 1; k <= 12; k++) g.lineTo(side * w * Math.sin(PI * (k / 12.6) ** 1.25) * (k % 2 ? 1.16 : .84), -l * k / 12)
+        g.lineTo(0, -l)
+        g.fill()
+      }
+      stroke(g, vein, 1.2, 0, 0, 0, -l * .92)
+      g.restore()
+    }
+    for (const [x, y, u, t] of bunch(17, 94, 54, 146, ['#5e4436', '#8a6450'], 2.3)) {
+      const hues = greens[t > .6 ? 2 + Math.floor(2 * rand()) : Math.floor(3 * rand())], lean = .8 * u + .9 * (rand() - .5), l = 30 + 13 * rand(), count = rand() < .4 ? 7 : 5
+      for (let k = count - 1; k >= 0; k--) {
+        const way = (k % 2 ? 1 : -1) * Math.ceil(k / 2) / Math.floor(count / 2)
+        finger(x, y, lean + 1.7 * way, l * (1 - .24 * Math.abs(way)), 7, hues)
+      }
+    }
+    for (const [x, y] of [[92, 20], [148, 14], [182, 30]]) {
+      stalk('#7d5648', 2, 128, 150, x, y)
+      for (let n = 0; n < 5; n++) blade(x, y, 1.257 * n + .3, 11, 4.2, ['#89324e', '#9b405f', '#733639'], .4)
+      oval(g, '#5a2233', x, y, 3.6, 3.6)
+    }
+  })
+  // Water arum: glossy heart-shaped leaves, each on its own stalk.
+  paint(tile.calla, () => {
+    const greens = [['#476e24', '#67943a', '#9dbd70'], ['#5a8434', '#86ad5c', '#c2d9a4'], ['#3a5c1e', '#54802e', '#82a558'], ['#2a4518', '#43692a', '#64883f']]
+    const heart = (x, y, a, l, wide, [dark, light, vein]) => {
+      g.save()
+      g.translate(x, y)
+      g.rotate(a)
+      g.scale(wide, 1)
+      for (const side of [-1, 1]) {
+        g.fillStyle = side < 0 ? dark : light
+        g.beginPath()
+        g.moveTo(0, 0)
+        g.bezierCurveTo(side * l * .12, l * .24, side * l * .52, l * .16, side * l * .5, -l * .22)
+        g.bezierCurveTo(side * l * .47, -l * .56, side * l * .16, -l * .66, 0, -l * .84)
+        g.fill()
+        for (const k of [.2, .36]) {
+          g.strokeStyle = vein
+          g.lineWidth = .8
+          g.beginPath()
+          g.moveTo(0, 0)
+          g.bezierCurveTo(side * l * k * 1.2, -l * .05, side * l * k * 1.1, -l * .5, 0, -l * .8)
+          g.stroke()
+        }
+      }
+      stroke(g, vein, 2, 0, 0, 0, -l * .8)
+      // The sky on the wax of the leaf.
+      oval(g, '#dcebd455', l * .24, -l * .3, l * .11, l * .27, -.15)
+      g.restore()
+    }
+    for (const [x, y, u, t] of bunch(6, 80, 92, 64, ['#55713a', '#7d9a4e'], 4.4))
+      heart(x, y, .5 * u + 1.1 * (rand() - .5), 88 + 24 * rand(), .72 + .22 * rand(), greens[t > .6 ? 2 + Math.floor(2 * rand()) : Math.floor(3 * rand())])
+    // The white bract with its short club of flowers, and the red berries.
+    stroke(g, '#7d9a4e', 4, 30, 256, 30, 232)
+    heart(30, 233, .1, 52, .86, ['#e4e4d2', '#f2f1e4', '#cfd4b4'])
+    oval(g, '#c3cc6a', 31, 220, 5, 11.5, .1)
+    stroke(g, '#7d9a4e', 4, 226, 256, 226, 226)
+    oval(g, '#8f2f42', 226, 211, 11, 17)
+    for (let k = 0; k < 30; k++) {
+      const t = k / 30, out = 12 * Math.sqrt(1 - (2 * t - 1) ** 2) * cos(2.4 * k)
+      oval(g, ['#bb4960', '#a93a4d', '#cf6a78'][k % 3], 226 + out, 229 - 37 * t, 4.4, 4.4)
+      oval(g, '#e39aa2', 225 + out, 227.8 - 37 * t, 1.3, 1.3)
+    }
+  })
+  // Yellow loosestrife: one stem with leaves in twos and threes under a pyramid of yellow
+  // flowers. The card is about half as wide as high, so everything is drawn wider than it is.
+  paint(tile.loosestrife, () => {
+    const greens = [['#4b5f36', '#5d7541', '#8fa66b'], ['#718e44', '#7d915a', '#b3cc86'], ['#8aa862', '#c7dd99', '#d9ebb4']]
+    g.translate(128, 254)
+    g.scale(1.75, 1)
+    stroke(g, '#7d8a4c', 3, 0, 0, 0, -238)
+    for (let k = 0; k < 11; k++) {
+      const y = -26 - 15.5 * k, l = 34 - 13 * Math.abs(k / 10 - .45)
+      for (const a of k % 2 ? [-1.1, .95] : [-.8, .3, 1.15]) blade(0, y, a + .5 * (rand() - .5), l * (Math.abs(a) < .5 ? .6 : 1), 5.6, greens[k > 7 ? 1 + Math.floor(2 * rand()) : Math.floor(2.4 * rand())], .42)
+    }
+    for (let k = 0; k < 46; k++) {
+      const t = k / 46, y = -176 - 66 * t, reach = 17 * (1 - t) ** .8 + 2, x = reach * (2 * rand() - 1)
+      if (k % 3 === 0) stroke(g, '#8b9a4a', 1, 0, y + 7, x, y)
+      for (let n = 0; n < 5; n++) oval(g, ['#ddc926', '#f8ea2e', '#e8d62a'][(n + k) % 3], x + 2.6 * cos(1.257 * n + k), y + 2.6 * sin(1.257 * n + k), 2.4, 1.6, 1.257 * n + k)
+      oval(g, '#c39a1e', x, y, .9, .9)
+    }
+  })
   const texture = new T.CanvasTexture(canvas)
   texture.premultiplyAlpha = true
   texture.anisotropy = 2
