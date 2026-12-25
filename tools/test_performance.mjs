@@ -737,7 +737,8 @@ test('what shares its material with the thing before it is drawn the short way, 
     drawn.push([name, bound.key, place, ...rest.slice(1)])
   }
   const map = { modelMatrix: { setValue(_, matrix) { place = matrix.elements[12] } } }, programs = [{ getUniforms: () => ({ map }) }, { getUniforms: () => ({ map }) }]
-  // Like Three, it only switches to a shape if it takes another one to be in use, and lets go of all after a picture.
+  // Like Three, it only switches to a shape if it takes another one to be in use, also from one picture to
+  // the next, and it leaves out a shape of which nothing is to be drawn.
   const renderer = {
     domElement: new EventTarget(), info: { update() {} }, getContext: () => gl, properties: { get: () => ({ currentProgram: programs[0] }) },
     render(scene, camera) {
@@ -747,9 +748,9 @@ test('what shares its material with the thing before it is drawn the short way, 
         thing = object
         this.renderBufferDirect(camera, scene, object.geometry, object.material, object, null)
       }
-      gl.bindVertexArray(believed = null)
     },
     renderBufferDirect(camera, scene, geometry, material, object) {
+      if (geometry.drawRange.start > (geometry.index ?? geometry.attributes.position).count) return
       const key = object.isInstancedMesh ? object : geometry
       if (!shapes.has(key)) shapes.set(key, { key: key.id })
       if (believed !== shapes.get(key)) gl.bindVertexArray(believed = shapes.get(key))
@@ -860,6 +861,23 @@ test('what shares its material with the thing before it is drawn the short way, 
   first.onBeforeRender = last.onBeforeRender
   picture()
   short(['drawElements', first.geometry.id, 4, 6, 'two', 0])
+  // The first of its material is a long road, and no part of it is in view this time.
+  const shown = list => {
+    scene.children = list
+    list.forEach((object, i) => { object.position.x = i })
+    scene.updateMatrixWorld()
+  }
+  const road = box(), sign = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial())
+  shown([sign, road, second, new T.Mesh(sign.geometry, new T.MeshBasicMaterial())])
+  picture()
+  assert.deepEqual([picture(), drawn.length], [3, 1])
+  road.geometry.setDrawRange(Infinity, Infinity)
+  assert.deepEqual([picture(), drawn.length], [2, 1])
+  road.geometry.setDrawRange(0, Infinity)
+  assert.deepEqual([picture(), drawn.length], [3, 1])
+  // A picture that ends the short way, before one that begins with the thing that Three saw last.
+  shown([first, second])
+  for (let i = 0; i < 3; i++) assert.deepEqual([picture(), drawn.length], [1, 1])
 })
 
 test('a movable object is only recomputed on the frames it moves in', () => {
