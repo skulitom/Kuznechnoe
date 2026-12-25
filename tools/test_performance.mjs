@@ -41,7 +41,8 @@ import { treeShape } from '../src/treeDetail.js'
 import { cellOf, forms, frameOf, sheetSize, treeViews, viewsOf } from '../src/treeViews.js'
 import { woodland } from '../src/undergrowth.js'
 import { paintLater } from '../src/latePaint.js'
-import { changePrograms, drawLater, drawPart, laterShape, nearestFirst, portions, prepareFacades, roomsAhead, setAside, sized, surfacesOf } from '../src/warmUp.js'
+import { changePrograms, drawLater, drawPart, laterShape, lightsOf, nearestFirst, portions, prepareFacades, roomsAhead, sized, surfacesOf } from '../src/warmUp.js'
+import { programQueue } from '../src/programQueue.js'
 
 test('batched timber keeps tapered branches, bark seams and outward faces', () => {
   const scene = new T.Scene()
@@ -668,7 +669,7 @@ test('solid things that share a program are drawn together', () => {
   const programs = new Map(), renderer = { properties: { get: m => ({ currentProgram: programs.get(m) }) } }
   const item = (program, z, renderOrder = 0) => {
     const material = new T.MeshBasicMaterial()
-    if (program) programs.set(material, { id: program, getUniforms: () => ({ map: {} }) })
+    if (program) programs.set(material, { id: program, isReady: () => true, getUniforms: () => ({ map: {} }) })
     return { material, geometry: new T.BufferGeometry(), groupOrder: 0, renderOrder, materialVariant: 0, z, id: z, program }
   }
   const items = [item(7, 1), item(3, 2), item(7, 3), item(3, 4, -1), item(3, 5), item(7, 6)]
@@ -695,7 +696,10 @@ test('solid things that share a program are drawn together', () => {
   items.push(fresh)
   sorted()
   assert.equal(fresh.material.drawRank, undefined)
-  programs.set(fresh.material, { id: 3, getUniforms: () => ({ map: {} }) })
+  // Asking a program that is still being made would stop the page.
+  programs.set(fresh.material, { id: 3, isReady: () => false, getUniforms: () => assert.fail() })
+  sorted()
+  programs.set(fresh.material, { id: 3, isReady: () => true, getUniforms: () => ({ map: {} }) })
   fresh.program = 3
   const again = arrange().map(i => i.program)
   assert.equal(again.slice(1).filter((p, i, all) => i && p !== all[i - 1]).length, 1)
@@ -712,7 +716,7 @@ test('the drawing order is the one that a full comparison gives, also when mater
   for (let round = 0; round < 60; round++) {
     for (let i = 0; i < 6; i++) {
       const material = new T.MeshBasicMaterial()
-      programs.set(material, { id: pick(9), getUniforms: () => ({ map: {} }) })
+      programs.set(material, { id: pick(9), isReady: () => true, getUniforms: () => ({ map: {} }) })
       materials.push(material)
     }
     if (round % 7 === 3) materials.splice(pick(materials.length), 1)[0].dispose()
@@ -2633,9 +2637,9 @@ test('the town behind you and its rooms are sent in small portions after the fir
   // One program needs a little longer. Every look at a program counts as a millisecond.
   let clock = 0, frames = 0, wait = 3
   const program = slow => ({ isReady: () => !slow || --wait < 0, getUniforms() { assert.ok(!slow || wait < 0); clock++ }, getAttributes() {} })
-  const compiled = []
+  const compiled = [], kept = new Map()
   const renderer = {
-    info: { programs: [] },
+    info: { programs: [] }, properties: { get: material => kept.get(material) ?? {} }, getContext: () => ({ flush() {} }), domElement: new EventTarget(),
     // Every fifth thing in the rooms needs another program.
     compile(root, at, where) {
       // The programs depend on the lights, the haze and the surroundings of the town.
@@ -2643,7 +2647,10 @@ test('the town behind you and its rooms are sent in small portions after the fir
       where.traverseVisible(o => { if (o.isLight) lights.push(o) })
       assert.deepEqual(lights, [sun])
       assert.ok(at === camera && where.isScene && where.fog === scene.fog && where.environment === scene.environment)
-      root.traverse(o => { if (compiled.push(o.name) % 5 === 1) this.info.programs.push(program(compiled.length === 11)) })
+      root.traverse(o => {
+        if (compiled.push(o.name) % 5 === 1) this.info.programs.push(program(compiled.length === 11))
+        kept.set(o.material, { programs: new Map([['one', this.info.programs.at(-1)]]) })
+      })
     },
     shadowMap: { needsUpdate: true },
     getRenderTarget: () => target, setRenderTarget(to) { target = to },
@@ -2664,7 +2671,9 @@ test('the town behind you and its rooms are sent in small portions after the fir
   const outdoors = new Set(['snow', 'wall', 'porch', 'street'])
   assert.deepEqual(outside.map(o => o.name), [...outdoors])
   assert.equal(portions(inside).length, 6)
-  await drawLater(renderer, scene, camera, () => [...outside, removed], [{ at: room, surfaces: inside }], async () => { frames++ }, () => clock)
+  const frame = async () => { frames++ }, queue = programQueue(renderer, camera, lightsOf(scene), 4, frame)
+  await queue.complete()
+  await drawLater(renderer, scene, camera, queue, () => [...outside, removed], [{ at: room, surfaces: inside }], undefined, frame, () => clock)
   assert.equal(pictures.length, 7)
   assert.ok(frames >= pictures.length + 3, String(frames))
   assert.ok(wait < 0)
@@ -2680,34 +2689,6 @@ test('the town behind you and its rooms are sent in small portions after the fir
   assert.deepEqual(look(), before)
   assert.equal(target, null)
   assert.ok(renderer.shadowMap.needsUpdate && scene.matrixWorldAutoUpdate)
-})
-
-test('a visit from above does not wait for what only shows up close to a walker', () => {
-  const scene = new T.Scene(), shape = new T.BoxGeometry(), paint = new T.MeshBasicMaterial()
-  const mesh = (name, parent = scene, thing = new T.Mesh(shape, paint)) => (parent.add(thing), Object.assign(thing, { name }))
-  const copies = (name, count, parent) => Object.assign(mesh(name, parent, new T.InstancedMesh(shape, paint, 9)), { count })
-  const group = (name, visible = true) => Object.assign(new T.Group(), { name, visible })
-  // What was there before counts as part of the town, hidden or not.
-  mesh('wall')
-  mesh('party').visible = false
-  const from = scene.children.length, cats = group('cats', false), ants = group('ants'), swans = group('swans')
-  mesh('cat', cats)
-  copies('ant', 0, ants)
-  copies('swan', 0, swans)
-  copies('cygnet', 3, swans)
-  scene.add(cats, ants, swans)
-  copies('mushrooms', 0)
-  copies('birches', 4)
-  mesh('bench')
-  const { hidden, others } = setAside(scene, from), seen = []
-  others.traverse(o => seen.push(o.name))
-  assert.deepEqual([...hidden].map(o => o.name), ['cats', 'ants', 'mushrooms'])
-  assert.deepEqual(seen, ['wall', 'party', 'swans', 'swan', 'cygnet', 'birches', 'bench'])
-  // What joins the scene later belongs to the others, and the compiler looks for lights elsewhere.
-  mesh('rain')
-  others.traverse(o => seen.push(o.name))
-  others.traverseVisible(() => assert.fail())
-  assert.equal(seen.at(-1), 'rain')
 })
 
 test('street sheets are sent once before a turn without starting any deferred room painting', () => {
@@ -2754,7 +2735,7 @@ test('the warm-up budget separates texture uploads even when a group fits in a s
     render() { seen.push([frame, 'draw']) },
     initTexture(map) { seen.push([frame, map]); clock += 5 },
   }
-  await drawLater(renderer, scene, camera, () => [first, second, removed], [], async () => { frame++ }, () => clock)
+  await drawLater(renderer, scene, camera, { there: () => true }, () => [first, second, removed], [], undefined, async () => { frame++ }, () => clock)
   assert.deepEqual(seen, [[1, wall], [2, light], [3, 'draw']])
 })
 
@@ -2773,14 +2754,19 @@ test('the room nearest to the walker is ready first, and no room waits for the s
   camera.add(pocket)
   const rooms = [{ surfaces: [pocket] }, room('station shop', 700), room('market', 90), room('sun shop', 40)]
   scene.updateMatrixWorld()
-  let frames = 0
+  let frames = 0, most = 0
+  const kept = new Map(), frame = () => new Promise(resolve => setImmediate(() => { frames++; resolve() }))
   const renderer = {
-    info: { programs: [] }, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
-    compile(root) { root.traverse(({ name }) => {
+    info: { programs: [] }, properties: { get: material => kept.get(material) ?? {} }, getContext: () => ({ flush() {} }), domElement: new EventTarget(),
+    shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+    compile(root) { root.traverse(({ name, material }) => {
       log.push('ask ' + name)
-      // The market's program takes twelve frames.
-      const slow = name === 'market' && frames + 12
-      this.info.programs.push({ isReady: () => !slow || frames >= slow, getUniforms() { log.push('ready ' + name) }, getAttributes() {} })
+      // The market's program takes thirty frames, and that of one street even longer.
+      const ready = frames + ({ market: 30, 'street 2': 60 }[name] ?? 0)
+      const program = { isReady: () => frames >= ready, getUniforms() { log.push('ready ' + name) }, getAttributes() {} }
+      this.info.programs.push(program)
+      kept.set(material, { programs: new Map([['one', program]]) })
+      most = Math.max(most, this.info.programs.filter(program => !program.isReady()).length)
     }) },
     render(scene) {
       const { name } = scene.children.find(o => o.isMesh)
@@ -2789,15 +2775,20 @@ test('the room nearest to the walker is ready first, and no room waits for the s
       if (name === 'sun shop') camera.position.x = 690
     },
   }
-  await drawLater(renderer, scene, camera, () => streets, rooms, () => new Promise(resolve => setImmediate(() => { frames++; resolve() })))
-  const indoors = log.filter(entry => !entry.startsWith('street'))
-  assert.deepEqual(indoors.slice(0, 4), ['ask sun shop', 'ask market', 'ask station shop', 'ask pocket'], 'ask for everything at once, the closest first')
+  const queue = programQueue(renderer, camera, lightsOf(scene), 4, frame)
+  queue.add(streets[2], () => 0)
+  await queue.complete()
+  await drawLater(renderer, scene, camera, queue, () => streets, rooms, undefined, frame)
+  const indoors = log.filter(entry => !entry.includes('street'))
+  assert.deepEqual(indoors.filter(entry => entry.startsWith('ask')), ['ask sun shop', 'ask market', 'ask station shop', 'ask pocket'], 'the closest first')
+  assert.ok(most <= 2, 'only a few at a time')
   assert.deepEqual(indoors.filter(entry => !/^(ask|ready)/.test(entry)), ['sun shop', 'station shop', 'market', 'pocket'])
-  for (const name of ['sun shop', 'market', 'station shop', 'pocket']) assert.ok(log.indexOf('ready ' + name) < log.indexOf(name), name)
+  for (const name of ['sun shop', 'market', 'station shop', 'pocket', 'street 2']) assert.ok(log.indexOf('ready ' + name) < log.indexOf(name), name)
   assert.equal(log.filter(entry => entry.startsWith('street')).length, 30)
   assert.ok(log.indexOf('sun shop') < log.indexOf('street 5'))
-  // The streets go on while a shop has to wait.
+  // The streets go on while a shop has to wait, and the others while one of them has to.
   assert.ok(log.slice(log.indexOf('sun shop'), log.indexOf('ready market')).filter(entry => entry.startsWith('street')).length >= 5)
+  assert.equal(log.at(-1), 'street 2')
 })
 
 test('on a phone each room is prepared on the way to it, one after the other', async () => {
@@ -2842,7 +2833,7 @@ test('a sheet that only the program of a material knows is painted in the pauses
     initTexture(map) { log.push(map === shade ? 'sent' : 'another') },
     render() { log.push('drawn') },
   }
-  await drawLater(renderer, scene, camera, () => [], [{ at, surfaces: at.children }], () => new Promise(setImmediate))
+  await drawLater(renderer, scene, camera, { add() {}, there: () => true }, () => [], [{ at, surfaces: at.children }], undefined, () => new Promise(setImmediate))
   assert.deepEqual(log, ['first strokes', 'last strokes', 'sent', 'drawn'])
 })
 
@@ -2935,11 +2926,11 @@ test('a room is furnished in the pauses of the walk before its turn, or at once 
   let turns = 0
   const count = setInterval(() => log.push('turn ' + ++turns))
   const renderer = {
-    info: { programs: [] }, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
-    compile(root) { root.traverse(({ name }) => log.push('ask ' + name)) },
+    shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
     render(scene) { log.push(scene.children.find(o => o.isMesh).name) },
   }
-  await drawLater(renderer, scene, camera, () => [], [market, kiosk, library], () => new Promise(resolve => setImmediate(resolve)))
+  const queue = { add: ({ name }) => log.push('ask ' + name), there: () => true }
+  await drawLater(renderer, scene, camera, queue, () => [], [market, kiosk, library], undefined, () => new Promise(resolve => setImmediate(resolve)))
   clearInterval(count)
   const work = log.filter(entry => !entry.startsWith('turn')), parts = name => ['walls', 'shelves', 'goods'].map(part => part + ' of the ' + name)
   assert.deepEqual(work, [...parts('kiosk'), 'ask kiosk', ...parts('market'), 'ask market', 'ask library', 'kiosk', 'market', 'library'])

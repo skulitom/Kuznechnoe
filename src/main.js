@@ -3533,11 +3533,19 @@ function navigate() {
   }
 }
 
+// Where the visit begins and where it is likely to go on, as far as that is known before there is a town.
+function beginning() {
+  const place = lastPlace()
+  if (place) return [{ ...place, mode: 'walk' }]
+  if (!location.hash || location.hash.startsWith('#together=')) return [s, { ...firstStep, mode: 'walk' }]
+  const [lat, lon, bearing] = /^#walk=(.+)$/.exec(location.hash)?.[1].split(',').map(Number) ?? []
+  return Number.isFinite(bearing) ? [{ mode: 'walk', x: (lon - 29.86) * 53890, z: (61.123 - lat) * 111430, yaw: -bearing * Math.PI / 180 }] : []
+}
 async function start() {
   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap)
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
-    world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0)
+    world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning())
     // A lost graphics card comes back with an empty picture, even when nobody moves.
     canvas.addEventListener('webglcontextrestored', () => { dirty = true })
     data = world.data
@@ -3968,6 +3976,7 @@ async function start() {
     if (belaying.step(dt) && s.mode !== 'map') dirty = true
     if (loose.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (world?.sloshing && s.mode === 'walk') dirty = true
+    if (world?.news && (s.mode === 'walk' || s.mode === 'aerial' || s.mode === 'photo' && compareModel)) dirty = true
     if (remedy.step(dt) && s.mode === 'walk') dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (campfire.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -4096,6 +4105,7 @@ async function start() {
     sketchedAt = time
   }
   window.advanceTime = (ms) => {
+    world?.whole()
     const n = Math.max(1, Math.ceil(ms / 16.667))
     for (let i = 0; i < n; i++) update(ms / (n * 1000))
     // A deterministic frame step must draw animated water even with
@@ -4247,6 +4257,10 @@ async function start() {
       if (s.climb) s.arms = Math.max(s.arms, arms)
     }
   }, 1000)
+  if (await world?.complete()) {
+    dirty = true
+    draw()
+  }
   await world?.shown()
   closeTips()
   el('loading').remove()

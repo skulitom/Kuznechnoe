@@ -1,0 +1,302 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { firstView, programQueue } from '../src/programQueue.js'
+
+// A graphics card that makes two programs at a time, in the order in which it is asked for them. Each material takes
+// one program for single things and another one for copies.
+function pretendCard() {
+  let kept = new Map()
+  const asked = [], drawn = []
+  const programOf = (material, object) => kept.get(material)?.programs.get(object.isInstancedMesh ? 'copies' : 'single')
+  const card = {
+    // Some are not ready before the test says so.
+    held: new Set(), asked, drawn, info: { programs: [] }, domElement: new EventTarget(),
+    properties: { get: material => kept.get(material) },
+    getContext: () => ({ flush() {} }),
+    make(name, work = 1) {
+      const program = {
+        name, work, looked: 0,
+        isReady: () => program.work <= 0 && !card.held.has(name),
+        getUniforms() { assert.ok(program.isReady(), 'nobody asks a program that is still being made'); program.looked++ },
+        getAttributes() {},
+      }
+      asked.push(name)
+      this.info.programs.push(program)
+      return program
+    },
+    compile(root) {
+      root.traverse(object => {
+        const { material } = object
+        if (!kept.has(material)) kept.set(material, { programs: new Map() })
+        const { programs } = kept.get(material), kind = object.isInstancedMesh ? 'copies' : 'single'
+        if (!programs.has(kind)) programs.set(kind, this.make(material.name + (kind === 'copies' ? ' copies' : '')))
+      })
+    },
+    // Three starts with new lists after that.
+    lose() {
+      kept = new Map()
+      this.info = { programs: [] }
+      this.domElement.dispatchEvent(new Event('webglcontextrestored'))
+    },
+    work(times = 1) {
+      for (; times > 0; times--) for (const program of this.info.programs.filter(p => !p.isReady() && p.usedTimes !== 0).slice(0, 2)) program.work--
+    },
+    renderBufferDirect(camera, scene, geometry, material, object) {
+      const program = programOf(material, object)
+      assert.ok(card.stops || !scene || program?.isReady(), 'drawing would stop the page')
+      if (program) program.work = 0
+      drawn.push(material.name)
+    },
+  }
+  return card
+}
+const thing = (name, copies = 0) => {
+  const material = Object.assign(new T.MeshBasicMaterial(), { name })
+  return copies ? new T.InstancedMesh(new T.BoxGeometry(), material, copies) : new T.Mesh(new T.BoxGeometry(), material)
+}
+// Everything is drawn once, and the names of what was drawn come back.
+const scene = new T.Scene()
+function picture(card, things, where = scene) {
+  card.drawn.length = 0
+  for (const object of things) for (const material of [object.material].flat()) card.renderBufferDirect(null, where, object.geometry, material, object, null)
+  return card.drawn.join()
+}
+// The pauses of the visit come when the test says so.
+function visit() {
+  let waiting = []
+  return {
+    rest: () => new Promise(resolve => { waiting.push(resolve) }),
+    async next() {
+      const some = waiting
+      waiting = []
+      for (const go of some) go()
+      await new Promise(setImmediate)
+      return some.length > 0
+    },
+  }
+}
+
+test('the programs of the first picture come before the others, and the large things before the small', () => {
+  const card = pretendCard(), queue = programQueue(card, null, null, 4)
+  const add = (name, when) => queue.add(thing(name), () => when)
+  add('mushroom', 1e6)
+  add('fence', 90)
+  for (let i = 0; i < 6; i++) add('house ' + i, 0)
+  add('tower', 20)
+  queue.ask()
+  const houses = Array.from({ length: 6 }, (_, i) => 'house ' + i)
+  assert.deepEqual(card.asked, houses, 'all of the first, and the others have to wait')
+  card.work()
+  queue.ask()
+  assert.deepEqual(card.asked, houses, 'four are still in the making')
+  card.work()
+  queue.ask()
+  assert.deepEqual(card.asked.slice(6), ['tower', 'fence'])
+  // One that turns up late still goes first.
+  add('gate', 0)
+  queue.ask()
+  assert.deepEqual(card.asked.slice(8), ['gate'])
+  card.work(3)
+  queue.ask()
+  assert.deepEqual(card.asked.slice(9), ['mushroom'])
+  assert.ok(card.info.programs.slice(0, 9).every(({ looked }) => looked === 1), 'each is looked over once, as soon as it is there')
+})
+
+test('a thing that turns out to be needed at first moves up, and none is asked for twice', () => {
+  const card = pretendCard(), queue = programQueue(card, null, null, 4), wall = thing('wall'), far = thing('far'), other = new T.Mesh(wall.geometry, wall.material)
+  for (let i = 0; i < 4; i++) queue.add(thing('house ' + i), () => 0)
+  queue.add(far, () => 30)
+  queue.add(wall, () => 50)
+  let looked = 0
+  queue.add(other, () => { looked++; return 0 })
+  queue.add(wall, () => { looked++; return 70 })
+  queue.ask()
+  assert.deepEqual(card.asked.slice(4), ['wall'])
+  assert.equal(looked, 1, 'what is needed at once cannot be needed any sooner')
+  card.work(9)
+  queue.ask()
+  queue.add(wall, () => assert.fail())
+  // Copies of the same take another program.
+  queue.add(new T.InstancedMesh(wall.geometry, wall.material, 2), () => 0)
+  queue.ask()
+  assert.deepEqual(card.asked.slice(5), ['far', 'wall copies'])
+})
+
+test('the first picture is drawn as far as it goes, and whatever it lacked is there before the visit begins', async t => {
+  const card = pretendCard(), ground = card.make('ground', 12), queue = programQueue(card, null, null, 4)
+  const houses = Array.from({ length: 8 }, (_, i) => thing('house ' + i)), hidden = thing('hidden'), surprise = thing('surprise')
+  for (const house of houses) queue.add(house, () => 0)
+  for (const other of [hidden, surprise]) queue.add(other, () => 1e6)
+  queue.guard(scene)
+  for (const name of ['house 7', 'surprise']) card.held.add(name)
+  const clock = setInterval(() => card.work(), 4), { MessageChannel } = globalThis
+  // An open channel would keep the test running.
+  globalThis.MessageChannel = undefined
+  t.after(() => {
+    clearInterval(clock)
+    globalThis.MessageChannel = MessageChannel
+  })
+  // One of a thing that is gone again before it was there.
+  Object.assign(card.make('scaffold', Infinity), { usedTimes: 0 })
+  await queue.begin()
+  assert.ok(ground.isReady(), 'nothing can stand in for the ground')
+  const before = picture(card, [...houses, surprise])
+  assert.ok(before.startsWith('house 0') && !before.includes('house 7') && !before.includes('surprise'), before)
+  assert.ok(queue.there(houses[0]) && !queue.there(houses[7]))
+  // Shadows and other scenes have programs of their own.
+  assert.equal(picture(card, [thing('shade')], null), 'shade')
+  card.held.clear()
+  assert.equal(await queue.complete(), true)
+  assert.equal(picture(card, [...houses, surprise]), [...houses.map(({ material }) => material.name), 'surprise'].join())
+  assert.equal(queue.news, false, 'the caller draws again anyway')
+  assert.equal(await queue.complete(), false)
+})
+
+test('after the start only a few are made at a time, whatever comes into view goes first, and a picture follows', async () => {
+  const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 6, rest), things = Array.from({ length: 9 }, (_, i) => thing('thing ' + i))
+  const making = () => card.info.programs.filter(p => !p.isReady()).length
+  things.forEach((it, i) => queue.add(it, () => 20 + i))
+  queue.guard(scene)
+  await queue.complete()
+  await next()
+  await next()
+  assert.deepEqual([card.asked.length, making()], [3, 3], 'half of six processors')
+  assert.equal(picture(card, things.slice(6)), '')
+  await next()
+  assert.deepEqual([card.asked.length, making()], [5, 5], 'they make haste while something is lacking')
+  let told = 0
+  for (let i = 0; i < 40; i++) {
+    if (i % 2) card.work()
+    await next()
+    if (queue.news) {
+      told++
+      queue.news = false
+    }
+  }
+  assert.deepEqual(card.asked, [0, 1, 2, 6, 7, 8, 3, 4, 5].map(i => 'thing ' + i))
+  assert.ok(told >= 1 && told <= 3, 'only when something has come that a picture lacked')
+  assert.equal(picture(card, things).split(',').length, 9)
+  assert.equal(await next(), false, 'nobody asks for more pauses')
+})
+
+test('whatever nobody has asked for yet comes first when it turns up in a picture', async () => {
+  const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 4, rest), shelf = thing('shelf'), wall = thing('wall')
+  queue.guard(scene)
+  queue.add(wall, () => 0)
+  await queue.complete()
+  await next()
+  card.work()
+  await next()
+  assert.equal(picture(card, [wall, shelf]), 'wall', 'somebody has walked into a shop')
+  await next()
+  assert.deepEqual(card.asked, ['wall', 'shelf'])
+  assert.ok(!queue.there(shelf) && !queue.news)
+  card.work()
+  await next()
+  assert.ok(queue.there(shelf) && queue.news)
+  assert.equal(picture(card, [wall, shelf]), 'wall,shelf')
+  // It asks again as soon as there is something else.
+  queue.add(thing('cat'), () => 5)
+  await next()
+  assert.deepEqual(card.asked, ['wall', 'shelf', 'cat'])
+})
+
+test('each material of a thing and each kind of thing waits for its own program', async () => {
+  const card = pretendCard(), queue = programQueue(card, null, null, 4), wall = thing('wall'), row = new T.InstancedMesh(wall.geometry, wall.material, 3), house = thing('door')
+  house.material = [wall.material, house.material]
+  queue.add(wall, () => 0)
+  queue.guard(scene)
+  queue.ask()
+  card.work()
+  queue.ask()
+  queue.add(row, () => 0)
+  queue.add(house, () => 0)
+  assert.equal(picture(card, [wall, row, house]), 'wall,wall', 'the wall and the wall of the house')
+  queue.ask()
+  card.work()
+  queue.ask()
+  assert.equal(picture(card, [wall, row, house]), 'wall,wall,wall,door')
+  // Copies of the door that nobody has asked for.
+  const doors = new T.InstancedMesh(house.geometry, house.material[1], 2)
+  assert.equal(picture(card, [doors]), '')
+  queue.ask()
+  card.work()
+  queue.ask()
+  assert.equal(picture(card, [doors]), 'door')
+})
+
+test('a whole picture waits for its programs, and a graphics card that lost them all makes them while it draws', async () => {
+  for (const change of [(card, queue) => { queue.whole = true }, card => card.lose()]) {
+    const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 4, rest), things = ['one', 'two', 'three'].map(name => thing(name)), late = thing('late')
+    for (const it of things) queue.add(it, () => 0)
+    queue.guard(scene)
+    queue.ask()
+    assert.equal(picture(card, things), '')
+    change(card, queue)
+    card.stops = true
+    assert.equal(picture(card, things), 'one,two,three')
+    // The rooms still get theirs in the pauses.
+    const pauses = async () => { for (let i = 0; i < 4; i++) {
+      card.work()
+      await next()
+    } }
+    await Promise.all([queue.complete(), pauses()])
+    queue.add(late, () => 0)
+    assert.equal(queue.there(late), false)
+    await pauses()
+    assert.equal(queue.there(late), true)
+  }
+})
+
+test('what stands ahead or looks large from where the visit begins is needed first', () => {
+  const box = new T.BoxGeometry(2, 2, 2).toNonIndexed()
+  const at = (x, z, size = 1) => {
+    const it = new T.Mesh(box.clone())
+    it.position.set(x, 0, z)
+    it.scale.setScalar(size)
+    return it
+  }
+  // Looking north, along the negative z. A link to a place says no more than this.
+  const walk = { mode: 'walk', x: 100, z: 200, yaw: 0 }, soon = firstView([walk], 1.6), last = 1e6
+  assert.equal(soon(at(100, -900)), 0, 'far ahead')
+  assert.equal(soon(at(170, 150)), 0, 'at the edge of the view')
+  assert.equal(soon(at(100, 210)), 0, 'right behind')
+  assert.equal(soon(at(100, 500, 30)), 0, 'a tower behind')
+  const shed = soon(at(100, 300)), barn = soon(at(100, 300, 2)), stone = soon(at(100, 300, .1))
+  assert.ok(barn > 15 && barn < shed && shed < stone, [barn, shed, stone].join())
+  const room = new T.Group().add(at(0, 0))
+  room.position.set(100, 0, 190)
+  assert.equal(soon(room.children[0]), 0, 'it stands where its group stands')
+  room.visible = false
+  const inside = soon(room.children[0]), elsewhere = soon(Object.assign(at(100, 300), { visible: false }))
+  assert.ok(inside > 15 && inside < barn && elsewhere > shed && elsewhere < stone, [inside, elsewhere].join())
+  const anywhere = Object.assign(at(100, 300), { frustumCulled: false })
+  assert.equal(soon(anywhere), 0, 'nobody knows where it is')
+  anywhere.visible = false
+  assert.equal(soon(anywhere), last)
+  // Many copies stand somewhere else than their shape.
+  const trees = new T.InstancedMesh(box.clone(), undefined, 40)
+  for (let i = 0; i < 40; i++) trees.setMatrixAt(i, new T.Matrix4().makeTranslation(100 + i / 10, 0, 1500))
+  assert.ok(soon(trees) > 15)
+  for (let i = 0; i < 40; i++) trees.setMatrixAt(i, new T.Matrix4().makeTranslation(100 + 100 * (i % 2), 0, 1500 - 40 * i))
+  assert.equal(soon(trees), 0)
+  trees.count = 0
+  assert.equal(soon(trees), last)
+  assert.equal(soon(new T.Mesh()), 0, 'an empty shape may turn out to be anywhere')
+  assert.equal(trees.boundingSphere, null, 'three.js still has to measure them when they are complete')
+  const hill = at(100, 300)
+  soon(hill)
+  assert.equal(hill.geometry.boundingSphere, null)
+  // From above the eye is behind the place that it looks at, and high up.
+  const eye = { mode: 'aerial', x: 100, z: 200, yaw: 0, pitch: .5, r: 700 }, above = firstView([eye], 1.6)
+  assert.equal(above(at(100, 210)), 0)
+  assert.equal(above(at(100, 700)), 0)
+  assert.ok(above(at(100, 900)) > 100)
+  // From there somebody may go on to a walk at another place.
+  const next = { mode: 'walk', x: 100, z: 2000, yaw: 0 }, both = firstView([eye, next], 1.6)
+  assert.deepEqual([both(at(100, 210)), both(at(100, 1900)), both(at(100, 2010))], [0, 1, 1])
+  assert.equal(both(at(100, 2300)), 1 + firstView([next], 1.6)(at(100, 2300)))
+  // Without a place anything may be in the picture.
+  assert.equal(firstView([], 1.6)(Object.assign(at(0, 0), { visible: false })), 0)
+})

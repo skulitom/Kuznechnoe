@@ -66,10 +66,10 @@ const most = 4096, layersMost = 32, placesMost = 8192, stepsMost = 2 ** 21
 const placeOf = ({ drawPlace = 0 }) => drawPlace
 export function drawOrder({ properties, info }) {
   const ranks = new Map(), known = [], layers = [0], keys = new Float64Array(most), sorted = []
-  // A material has no program until it is first drawn. Settle its place after that.
+  // A material has no program until it is first drawn, or one that is still being made. Settle its place after that.
   function place(material) {
     const program = properties.get(material).currentProgram
-    if (!program) return 0
+    if (!program?.isReady()) return 0
     if (!ranks.has(program.id)) {
       ranks.set(program.id, material.id)
       const { map } = program.getUniforms()
