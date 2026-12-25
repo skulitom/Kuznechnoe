@@ -1,0 +1,195 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { drawStretches, inStrips, measure } from '../src/stretches.js'
+
+// A path that winds through the town, and jumps to another part of it now and then.
+const position = [], index = []
+for (let i = 0; i < 60000; i++) {
+  const t = i / 180, k = position.length / 3
+  const x = 200 * Math.sin(t / 9) + 300 * Math.floor(i / 10000) - 700, y = 3 * Math.sin(t), z = 260 * Math.cos(t / 14)
+  position.push(x, y, z, x + 1, y, z, x, y, z + 1)
+  index.push(k, k + 1, k + 2)
+}
+const road = (list = index) => new T.Mesh(
+  new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(position, 3)).setIndex(list),
+  new T.MeshLambertMaterial(),
+)
+
+// Draws the scene the way Three does, and returns which part of each shape was drawn.
+function painter(scene) {
+  const renderer = { target: null, getRenderTarget: () => renderer.target, info: { render: { frame: 0 } } }
+  function draw(camera, target = null) {
+    const drawn = new Map()
+    renderer.target = target
+    renderer.info.render.frame++
+    for (const mesh of scene.children) {
+      const { geometry, material } = mesh, { drawRange } = geometry, as = { ...drawRange }, rest = [renderer, scene, camera, geometry, material, null]
+      mesh.onBeforeRender(...rest)
+      const { start } = drawRange, end = Math.min(start + drawRange.count, geometry.index.count)
+      drawn.set(mesh, { start, end, share: Math.max(0, end - start) / geometry.index.count })
+      mesh.onAfterRender(...rest)
+      // Whoever looks for a face later finds all of them, and so do the shadows.
+      assert.deepEqual({ ...drawRange }, as)
+    }
+    return drawn
+  }
+  return { renderer, draw }
+}
+// Land without a hill to hide anything.
+const flat = { revision: 0, hidden: () => assert.fail('nobody walks here') }
+function eye(turn, step = 0, look = 0) {
+  const camera = new T.PerspectiveCamera(50, 16 / 9, .1, 4000)
+  camera.position.set(700 * Math.sin(turn * 2.3) + step, 2 + turn % 7, 260 * Math.cos(turn * 1.9) - step)
+  camera.rotation.set(.1 * Math.sin(turn), turn * 1.1 + look, 0, 'YXZ')
+  camera.updateMatrixWorld()
+  return camera
+}
+// Whether everything in view was drawn, except what is known to be hidden.
+const corner = new T.Vector3(), frustum = new T.Frustum()
+function complete(camera, { geometry: { index, attributes: { position } } }, { start, end }, hidden = () => false) {
+  frustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+  for (let i = 0; i < index.count; i++) if (i < start || i >= end)
+    if (frustum.containsPoint(corner.fromArray(position.array, 3 * index.array[i]))) assert.ok(hidden(corner), 'a face in view was left out')
+}
+
+test('of a long shape only the part that can be in view is drawn, also after a small step or turn', () => {
+  // The road, and a dense fence that crosses the view from one side to the other.
+  const fence = road(), { array } = fence.geometry.attributes.position
+  for (let i = 0; i < array.length; i += 9) for (let k = 0; k < 9; k += 3) array.set([(i / 9 - 30000) * .008 + k / 300, 1 + k % 2, 0], i + k)
+  const along = (turn, step = 0, look = 0) => {
+    const camera = eye(0)
+    camera.position.set(turn * 7.3 % 60 - 30 + 2 * step, 2, 90)
+    camera.rotation.set(0, .3 * Math.sin(turn) + look, 0)
+    camera.updateMatrixWorld()
+    return camera
+  }
+  for (const [mesh, from] of [[road(), eye], [fence, along]]) {
+    const scene = new T.Scene()
+    scene.add(mesh)
+    const { renderer, draw } = painter(scene)
+    drawStretches(renderer, scene, flat)
+    let sum = 0
+    for (let turn = 0; turn < 40; turn++) {
+      const camera = from(turn), part = draw(camera).get(mesh)
+      complete(camera, mesh, part)
+      assert.ok(part.start === Infinity || part.start % 3 === 0)
+      sum += part.share
+      // The choice holds for a while, and nothing is missing at the edge of the view.
+      for (const [step, look] of [[.49, 0], [-.49, 0], [0, .034], [0, -.034], [.49, -.02]]) {
+        const next = from(turn, step, look)
+        assert.deepEqual(draw(next).get(mesh), part)
+        complete(next, mesh, part)
+      }
+      const further = from(turn, 0, .1)
+      complete(further, mesh, draw(further).get(mesh))
+    }
+    assert.ok(sum / 40 < .6, `${sum / 40}`)
+  }
+})
+
+test('only fixed shapes are drawn in parts, one is measured for each picture, and their own hooks stay', () => {
+  const scene = new T.Scene(), camera = eye(3), calls = []
+  const first = road(), second = road(), moved = new T.Mesh(first.geometry, first.material), changing = road(), short = road(index.slice(0, 6000))
+  moved.position.x = 40
+  second.onBeforeRender = second.onAfterRender = function (...rest) { calls.push([this, rest.length]) }
+  scene.add(first, second, moved, changing, short)
+  scene.updateMatrixWorld()
+  const { renderer, draw } = painter(scene)
+  drawStretches(renderer, scene, flat)
+  assert.equal(short.onBeforeRender, T.Object3D.prototype.onBeforeRender)
+  const parts = () => { const drawn = draw(camera); return scene.children.map(mesh => drawn.get(mesh).share < 1) }
+  assert.deepEqual(parts(), [true, false, false, false, false])
+  assert.deepEqual(parts(), [true, true, false, false, false])
+  assert.deepEqual(parts(), [true, true, false, true, false])
+  assert.deepEqual(calls, Array(6).fill([second, 6]))
+  changing.geometry.attributes.position.needsUpdate = true
+  second.position.y = 9
+  scene.updateMatrixWorld()
+  assert.deepEqual(parts(), [true, false, false, false, false])
+})
+
+test('a shape that takes another list of faces from further away chooses again', () => {
+  const scene = new T.Scene(), mesh = road(), near = mesh.geometry.index, camera = eye(3)
+  // Every fifth face.
+  const far = new T.BufferAttribute(near.array.filter((_, i) => Math.floor(i / 3) % 5 === 0), 1)
+  let list = near
+  mesh.onBeforeRender = () => mesh.geometry.setIndex(list)
+  scene.add(mesh)
+  const { renderer, draw } = painter(scene)
+  drawStretches(renderer, scene, flat)
+  assert.ok(draw(camera).get(mesh).share < 1)
+  for (list of [far, near, far]) {
+    const { start, share } = draw(camera).get(mesh)
+    assert.ok(share < 1 && (start < list.count || start === Infinity))
+  }
+})
+
+test('a phone that keeps its shapes on the card draws in parts what was measured before', () => {
+  const scene = new T.Scene(), camera = eye(3), known = road(), other = road()
+  const box = measure(known.geometry)
+  known.geometry.computeBoundingBox()
+  assert.ok(box.equals(known.geometry.boundingBox))
+  scene.add(other, known)
+  const { renderer, draw } = painter(scene)
+  drawStretches(renderer, scene, flat)
+  for (const { geometry: { index, attributes: { position } } } of [known, other]) for (const holder of [index, position])
+    Object.defineProperty(holder, 'array', { get: () => assert.fail('the numbers would have to come back from the card') })
+  for (let i = 0; i < 2; i++) {
+    const drawn = draw(camera)
+    assert.ok(drawn.get(known).share < 1)
+    assert.equal(drawn.get(other).share, 1)
+  }
+})
+
+test('mirrors get the whole shape, and a warm-up keeps what it has set', () => {
+  const scene = new T.Scene(), mesh = road(), camera = eye(3), { drawRange } = mesh.geometry
+  scene.add(mesh)
+  const { renderer, draw } = painter(scene)
+  drawStretches(renderer, scene, flat)
+  const { start, end, share } = draw(camera).get(mesh)
+  assert.ok(share < 1)
+  assert.equal(draw(eye(17), {}).get(mesh).share, 1)
+  assert.deepEqual(draw(camera).get(mesh), { start, end, share })
+  // It draws one triangle of everything into a picture of its own.
+  drawRange.count = 3
+  assert.deepEqual(draw(camera, {}).get(mesh), { start: 0, end: 3, share: 3 / index.length })
+  assert.equal(mesh.onBeforeShadow, T.Object3D.prototype.onBeforeShadow)
+})
+
+test('the ground lists each of its squares once, and those that follow each other lie together', () => {
+  for (const stride of [1, 2, 4]) {
+    const squares = inStrips(100, stride)
+    assert.equal(squares.length, (100 / stride) ** 2)
+    assert.equal(new Set(squares.map(String)).size, squares.length)
+    for (const [x, z] of squares) assert.ok(x >= 0 && x < 100 && z >= 0 && z < 100 && x % stride === 0 && z % stride === 0)
+    for (let i = 0; i + 128 <= squares.length; i += 128) for (const k of [0, 1]) {
+      const along = squares.slice(i, i + 128).map(square => square[k])
+      assert.ok(Math.max(...along) - Math.min(...along) < 33 * stride)
+    }
+  }
+})
+
+test('what lies behind a hill is left out, once the land has been asked about it from this place', () => {
+  const scene = new T.Scene(), { geometry: { index: list, attributes }, material } = road(), camera = eye(3), beyond = 100
+  const meshes = Array.from({ length: 100 }, () => new T.Mesh(new T.BufferGeometry().setAttribute('position', attributes.position).setIndex(list), material))
+  const land = { revision: 0, asked: 0, hidden({ min }, mesh) { assert.ok(meshes.includes(mesh)); this.asked++; return min.x > beyond } }
+  for (const mesh of meshes) measure(mesh.geometry)
+  scene.add(...meshes)
+  const { renderer, draw } = painter(scene)
+  drawStretches(renderer, scene, land)
+  const open = draw(camera).get(meshes[0]).share
+  assert.equal(land.asked, 0)
+  for (land.revision = 1; land.revision < 3; land.revision++) {
+    const before = land.asked, shares = []
+    let last = 0
+    for (let i = 0; i < 5; i++) {
+      last = land.asked
+      shares.push(draw(camera).get(meshes.at(-1)).share)
+      assert.ok(land.asked - last <= 300, 'not all at the same time')
+    }
+    assert.ok(land.asked > before + 300 && land.asked === last, `once from each place, ${land.asked - before}`)
+    assert.ok(shares[4] < open && shares[4] <= shares[0], `${shares} of ${open}`)
+  }
+  complete(camera, meshes[5], draw(camera).get(meshes[5]), ({ x }) => x > beyond)
+})

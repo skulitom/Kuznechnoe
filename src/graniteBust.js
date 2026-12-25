@@ -2,6 +2,7 @@ import * as T from 'three'
 import { distantDetail } from './cellMeshes.js'
 import { noise } from './stoneSurface.js'
 import { club, clubPoint, bustCentre } from './plazas.js'
+import { unshaped } from './unshaped.js'
 
 // Static granite bust at 8B. Heights above the dark joint in metres.
 // The frontal reference gives the shoulder span, jaw and crown. The
@@ -336,13 +337,12 @@ export function graniteBust({ scene, H, season, assets }) {
       `,
       )
   }
-  const mesh = new T.Mesh(bustGeometry(), mat)
+  const mesh = unshaped('bust', ['position', 'normal', 'color'], mat, () => distantDetail(mesh, 0.05))
   mesh.position.set(x, H(x, z) + 0.103, z)
   mesh.rotation.y = -club.angle
   mesh.receiveShadow = mesh.castShadow = true
   // It never moves, so the index of drawn faces can keep its 51 000 triangles sorted.
   mesh.updateMatrix()
   mesh.matrixAutoUpdate = false
-  distantDetail(mesh, 0.05)
   scene.add(mesh)
 }

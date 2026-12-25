@@ -25,6 +25,20 @@ function look(program) {
   program.getAttributes()
 }
 
+// Tell apart what is still hidden among the things that joined the scene after the first `from`.
+// `others` stands in for the scene without it.
+export function setAside(scene, from = 0) {
+  const unseen = object => !object.visible || (object.geometry ? object.isInstancedMesh && !object.count : object.children.every(unseen))
+  const hidden = new Set(scene.children.slice(from).filter(unseen))
+  return {
+    hidden,
+    others: {
+      traverse: see => { for (const child of scene.children) if (!hidden.has(child)) child.traverse(see) },
+      traverseVisible() {},
+    },
+  }
+}
+
 // Three measures a shape when it first looks whether it is in the picture. For the first picture
 // that would be all of them at once, so measure the large ones before it, one after the other.
 export function* sized(scene, least = 2000) {

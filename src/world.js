@@ -95,6 +95,7 @@ import { graniteField } from './granite.js'
 import { outcropStones } from './outcropStones.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
+import { drawStretches } from './stretches.js'
 import { breathe, frameBudget, inSlices, inTurns, stepwise } from './frameBudget.js'
 import { keepOnCard } from './onCard.js'
 import { quickSheets } from './sheetUpload.js'
@@ -146,6 +147,8 @@ import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
 import { hillPaths, hillRock } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
+import { lateShapes } from './lateShapes.js'
+import { settle } from './unshaped.js'
 import { cragPlan } from './cragPlan.js'
 import { cragMeshes, cragShapes } from './crags.js'
 import { cragField } from './cragField.js'
@@ -158,7 +161,7 @@ import { approaches, routePlants } from './okunovka.js'
 import { asset, binary } from './assets.js'
 import { pictures } from './pictures.js'
 import { roomLamps } from './roomLamps.js'
-import { alone as only, changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programKind, programsReady, roomsAhead, sized, surfacesOf } from './warmUp.js'
+import { alone as only, changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programKind, programsReady, roomsAhead, setAside, sized, surfacesOf } from './warmUp.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
@@ -296,7 +299,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   assets.haul = landscape.load(asset(maskPath('haul')))
   // These maps are grey. One number for each point takes a quarter of the room on the graphics card.
   for (const map of [coast, cover, assets.haul]) map.format = T.RedFormat
-  for (const name of ['lemonade', 'korochki']) assets[name] = landscape.load(asset('textures/' + name + '.jpg'), !small)
+  for (const name of ['lemonade', 'korochki']) {
+    const photo = assets[name] = landscape.load(asset('textures/' + name + '.jpg'), !small)
+    // They are sent before the shop with their shelves is furnished, so this cannot wait for it.
+    photo.colorSpace = T.SRGBColorSpace
+    photo.anisotropy = 8
+  }
   foodPhotos(assets)
   const [data, elevation, beyond] = await geography
   await progress.stage('terrain')
@@ -368,9 +376,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   branchAtlas(painting)
   const shade = treeShade()
   const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
-  // In each pause from here on, send the graphics card one picture that is
-  // ready. Two are for the shelves of a shop that is furnished later on.
-  const shelved = [assets.lemonade, assets.korochki]
+  // In each pause from here on, send the graphics card one picture that is ready.
   // Ask for some of the programs too, once they are known. The graphics card takes one
   // thing after another, and the page stands still while too much is waiting there.
   let unasked = [], watching = false, upTo = 0
@@ -386,7 +392,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       gl.flush()
     }
     if (!small) for (const sheet of painting?.collect() ?? []) renderer.initTexture(sheet)
-    images.uploadSome(renderer, shelved, 1)
+    images.uploadSome(renderer, [], 1)
     return breathe()
   }
   await rest()
@@ -401,7 +407,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const output = sceneOutput(renderer, materials.prepare, materials.variant)
   function list(object) {
     if (!object.material) return
-    if (object !== dome) materials.prepare(object.material)
+    if (object !== dome) materials.outside(object.material)
     const kind = programKind(object)
     let fresh = false
     for (const material of [object.material].flat()) {
@@ -453,13 +459,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   if (!small) prepareFacades(renderer, scene)
   await rest()
   // Most programs are known by now. Let them compile during the planting.
-  function gather() {
+  function gather(all = scene) {
     if (!parallel) return
-    scene.traverse(list)
+    all.traverse(list)
     upTo = scene.children.length
+    if (!small) compileShadows(renderer, scene, sun, ambient, shadowed)
   }
   gather()
-  if (parallel && !small) compileShadows(renderer, scene, sun, ambient, shadowed)
   await rest()
   const growth = await ground.growth(() => waterside(data.lakes, streams, H, roads))
   banks(streams, plants)
@@ -524,6 +530,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   if (alone) await landscape.ready()
   else await assets.geology.userData.file
   await progress.stage('forest')
+  settle(await ground.late(() => lateShapes(H, streams.shoreHeight)))
   lay(await ground.now())
   const surface = document.createElement('canvas')
   surface.width = surface.height = 1401
@@ -613,6 +620,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     (x, z) => smallGrowth.has(x, z) || !!lying?.covers(x, z, .1),
     (x, z) => cliffRock.foothold(x, z, H),
   ), rest)
+  if (parallel) askViews(renderer)
   // Filed now, so that the first touch of a tree does not hold up a frame.
   climbs.treeAt(0, 0)
   await rest()
@@ -721,6 +729,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     smallGrowth.add(x, z, .9)
   }
   await rest()
+  // Most of what comes now is drawn only close to somebody on foot, so its programs are asked for last.
+  watching = false
+  const farAndWide = scene.children.length
   const showWoodFloor = woodFloorView(scene, camera, lying, season, small, assets)
   const sticks = fallenSticks(woods, floor, (x, z) => !lying.covers(x, z, .4) && !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
@@ -906,12 +917,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   campLogs(scene, floor, season)
   cairns(scene, floor, season, assets)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
-  // From here on, the glow of the lamps, the snow and the rooms are not part of the weather outside.
-  watching = false
+  // The mushrooms, the animals and so on stay hidden until then.
+  const { hidden: closeUp, others } = setAside(scene, farAndWide)
   // The map of the street light is large, so it does not wait for the first picture.
   renderer.initTexture(materials.finish(scene, dome, lamps, cats.materials))
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const showLightning = lightningView(scene, climate.lightning)
+  gather(others)
   await rest()
   cullCells(scene)
   const limitHaze = hazeCells(scene)
@@ -922,10 +934,10 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   })
   orderDrawing(renderer)
   drawAgain(renderer)
-  gather()
   await rest()
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H))
   drawNear(renderer, limitRidges.land)
+  drawStretches(renderer, scene, limitRidges.land)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const gatherMist = mistOver(climate, async () => {
     const land = inSlices(layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) }))
@@ -1255,12 +1267,16 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     lake.refresh()
   }
   resize()
-  // Queue the rest of the shared programs before the first frame.
+  // Queue the rest of the shared programs before the first frame. A visit that begins above the
+  // town does not wait for those that only show up close.
+  const { programs } = renderer.info
+  let spare = new Set()
   if (parallel) {
     unasked = []
-    if (!small) compileShadows(renderer, scene, sun, ambient, shadowed)
-    askViews(renderer)
-    renderer.compile(scene, camera)
+    renderer.compile(others, camera, scene)
+    const count = programs.length
+    for (const thing of closeUp) renderer.compile(thing, camera, scene)
+    spare = new Set(programs.slice(count))
     gl.flush()
   }
   // The furniture of the rooms, the cats and the things for the pockets. Any of this would
@@ -1311,11 +1327,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       if (near && parallel) for (const object of surfaces) renderer.compile(only(object), camera, lit)
     }
     const streets = surfacesOf([scene], known)
-    await meanwhile(Promise.all([parallel && programsReady(renderer.info.programs), painting?.dry()]))
+    await meanwhile(Promise.all([parallel && programsReady(s.mode === 'walk' ? programs : programs.filter(program => !spare.has(program))), painting?.dry()]))
     await inTurns(sized(scene))
     // The painters go on with the sheets of the rooms.
     if (small) painting?.close()
-    else drawLater(renderer, scene, camera, () => nearestFirst(streets, camera.position), indoors).then(() => {
+    else programsReady(programs).then(() => drawLater(renderer, scene, camera, () => nearestFirst(streets, camera.position), indoors)).then(() => {
       painting?.close()
       // Hands and feet find the furniture from now on too.
       seen.refresh()

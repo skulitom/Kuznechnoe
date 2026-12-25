@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { cullByBox } from './spatialBatches.js'
+import { measure } from './stretches.js'
 
 const plain = T.Object3D.prototype
 
@@ -53,20 +54,6 @@ export function faceCells(position, index, stride = 3, limit = 24000, span = 220
     stack.push(far, near)
   }
   return cells
-}
-
-function bounds({ array, itemSize }, part) {
-  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity
-  for (let i = 0; i < part.length; i++) {
-    const k = part[i] * itemSize, x = array[k], y = array[k + 1], z = array[k + 2]
-    if (x < x0) x0 = x
-    if (x > x1) x1 = x
-    if (y < y0) y0 = y
-    if (y > y1) y1 = y
-    if (z < z0) z0 = z
-    if (z > z1) z1 = z
-  }
-  return new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1))
 }
 
 // The same as computeBoundingSphere, straight from the numbers.
@@ -147,7 +134,7 @@ export function cullCells(scene, least = 18000, reach = 110) {
       const piece = i ? new T.BufferGeometry() : geometry
       if (i) for (const [name, value] of Object.entries(geometry.attributes)) piece.setAttribute(name, value)
       piece.setIndex(new pack(part, 1))
-      piece.boundingBox = bounds(position, part)
+      piece.boundingBox = measure(piece)
       piece.boundingSphere = piece.boundingBox.getBoundingSphere(new T.Sphere())
       // Leave room for raised winter surfaces and decals.
       const box = piece.boundingBox.clone().expandByScalar(0.5)

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import { breathe } from '../src/frameBudget.js'
-import { groundCrew } from '../src/groundCrew.js'
+import { groundCrew, groundWorker } from '../src/groundCrew.js'
 import { outcropSurface } from '../src/outcropShape.js'
 import { bankShapes, cliffTop, cragFaces, highShapes, highSites, openHeath, rockBuffers, schoolSide, shoreShapes, wholeHeath } from '../src/rockWork.js'
 import { hillPaths, hillRock } from '../src/lookout.js'
@@ -26,10 +26,17 @@ import { buffersOf, groundTiles } from '../src/groundTiles.js'
 import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
 import { discard, quickSheets, sendSheet, upend } from '../src/sheetUpload.js'
+import { gridFaces, roomsAlong } from '../src/stretches.js'
 import { channels } from '../src/streams.js'
 import { drawn } from '../src/warmUp.js'
 import { outcropStones } from '../src/outcropStones.js'
 import { oldGroves } from '../src/oldTrees.js'
+import { ridgeDetails } from '../src/ridges.js'
+import { ridgeDice, wallBlocks } from '../src/ridgeShapes.js'
+import { graniteBust } from '../src/graniteBust.js'
+import { lateShapes } from '../src/lateShapes.js'
+import { settle } from '../src/unshaped.js'
+import { slabs } from '../src/beachStone.js'
 import { roadsideGrass } from '../src/roadsideGrass.js'
 import { pavedYards } from '../src/litterPlan.js'
 import { landCover } from '../src/fieldPlan.js'
@@ -209,7 +216,7 @@ const terrain = read('geo/height.bin')
 const town = JSON.parse(read('geo/town.json'))
 const heights = new Int16Array(terrain.buffer.slice(terrain.byteOffset, terrain.byteOffset + terrain.byteLength))
 const plan = channels(town, sampler(heights), roadIndex(town.roads))
-const shaped = groundTiles(heights, plan, town.infill)
+const shaped = groundTiles(heights, plan, town.infill, true)
 
 test('the ground is whole: tiles meet at their edges and every list of faces stays inside its tile', () => {
   assert.equal(shaped.length, 14 * 14)
@@ -225,6 +232,15 @@ test('the ground is whole: tiles meet at their edges and every list of faces sta
   }
   assert.ok(shaped.some(tile => tile.index) && shaped.some(tile => !tile.index))
   assert.equal(shaped.filter(tile => tile.fill).length, 6)
+})
+
+test('the worker also tells how much room each stretch of the ground takes up', () => {
+  const plain = new Uint16Array(gridFaces((Math.sqrt(heights.length) - 1) / 14))
+  for (const { position, index, rooms, box } of shaped) {
+    assert.deepEqual(rooms, roomsAlong(index ?? plain, new T.BufferAttribute(position, 3)))
+    if (!index) assert.deepEqual([...rooms.slice(-6)], box)
+  }
+  assert.ok(groundTiles(heights.slice(0, 29 * 29), { carve: () => null }, town.infill).every(tile => !tile.rooms), 'the page has no time for it now')
 })
 
 test('tiles go over without a copy, each piece of memory once', () => {
@@ -263,6 +279,23 @@ test('the page shapes the ground itself when no worker answers', async t => {
   assert.ok(broken.worker.gone && silent.worker.gone)
   assert.deepEqual(await groundCrew(data, [], small, () => plain, () => { throw new Error('not allowed') }).now(), own)
   assert.deepEqual(await groundCrew(data, [], small, () => plain, null).now(), own)
+})
+
+test('the page does not wait for a worker whose script could not be fetched', async () => {
+  globalThis.Worker ??= class {}
+  const lost = { postMessage() { this.asked = true }, terminate() { this.gone = true } }, hired = groundWorker(() => lost)
+  // The browser tells this once, while the page is still waiting for the heights of the land.
+  lost.onerror?.(new Error('not found'))
+  const crew = groundCrew(town, [], heights, () => plan, () => hired), soon = new Promise(resolve => setTimeout(resolve, 30, 'still waiting'))
+  for (const part of [crew.heath, crew.trees, crew.cliffs]) assert.equal(await Promise.race([part(() => 'own', 900), soon]), 'own')
+  assert.ok(lost.gone && !lost.asked)
+  // One that is well gets its work, and anything that goes wrong later still sends it home.
+  const well = { postMessage() { this.asked = true }, terminate() { this.gone = true } }, other = groundCrew(town, [], heights, () => plan, () => groundWorker(() => well))
+  assert.ok(well.asked && !well.gone)
+  well.onerror(new Error('blocked'))
+  assert.ok(well.gone)
+  assert.equal(await other.heath(() => 'own', 900), 'own')
+  assert.equal(groundWorker(() => { throw new Error('not allowed') }), null)
 })
 
 test('only the page holds a part that it has taken, so a phone can let go of the numbers', async () => {
@@ -478,7 +511,7 @@ test('the worker finds the same trees without room as the page, and the same gro
   const beside = parts.tiles.map(({ position }, tile) => besideGrid(position, tile, 1401))
   assert.deepEqual(near, groves(...stand, cover, beside, 1401, greens))
   assert.ok(near.length === 196 && groves(...stand, cover, beside, 1401).some(four => !four), 'nothing at all for a bare tile')
-  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
+  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
   assert.deepEqual(parts.grass, roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)))
   assert.deepEqual(parts.cliffs, cragShapes(crags))
   const nobody = groundCrew(town, paved, heights, () => plan, null)
@@ -503,6 +536,48 @@ test('the old trees come from the worker whole, with the dice for their needles 
   const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
   worker.onmessage({ data: ['trees', moved] })
   assert.equal(await crew.trees(() => 'own'), moved)
+})
+
+test('some meshes stand in the scene from the start and take their shapes from the worker later', async t => {
+  const H = sampler(heights), here = lateShapes(H, plan.shoreHeight), sent = lateShapes(H, plan.shoreHeight), buffers = buffersIn(sent), moved = structuredClone(sent, { transfer: buffers })
+  assert.equal(new Set(buffers).size, buffers.length)
+  assert.ok(buffers.length === 6 + 6 + 5 + 6 + 4 && buffers.every(buffer => !buffer.byteLength), 'nothing is copied')
+  assert.deepEqual(moved, here)
+  for (const { index, sparse, ...lists } of Object.values(moved)) {
+    const points = lists.position.length / 3
+    assert.ok(points > 5000 && lists.normal.length === 3 * points && Object.values(lists).every(list => list.every(Number.isFinite)))
+    assert.ok([index, sparse].every(faces => !faces || faces.length > 20000 && faces.every(k => k < points)))
+  }
+  // The slabs lie on the bank that is drawn at the shore, not on the bare ground.
+  const shore = plan.shoreHeight, start = shore(...slabs[0].at), corners = moved.slabs.position.length / 3 / slabs.length
+  for (const [i, { at }] of slabs.entries()) {
+    const heights = Array.from({ length: corners }, (_, k) => moved.slabs.position[3 * (i * corners + k) + 1])
+    assert.ok(Math.abs(start + Math.min(...heights) + .16 - shore(...at)) < .001)
+  }
+  assert.ok(slabs.some(({ at }) => shore(...at) !== H(...at)))
+  globalThis.Worker ??= class {}
+  let worker
+  const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
+  worker.onmessage({ data: ['late', moved] })
+  assert.equal(await crew.late(() => 'own'), moved)
+
+  const before = globalThis.document, paint = new Proxy(() => paint, { get: (_, name) => name === Symbol.toPrimitive ? () => 0 : paint, set: () => true })
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
+  t.after(() => { globalThis.document = before })
+  const scene = new T.Scene(), season = { value: new T.Vector3() }, assets = new Proxy({}, { get: (all, name) => all[name] ??= new T.Texture() }), plants = { meadow: [], shrubs: [], trees: [], grass: [], posts: [] }
+  ridgeDetails(scene, H, season, assets, plants, roadIndex(town.roads), false, { value: 0 }, bankShapes(H))
+  graniteBust({ scene, H, season, assets })
+  const empty = scene.children.filter(({ geometry }) => !geometry.attributes.position.count)
+  // The programs are chosen before the shapes arrive, by the names and the widths of the lists.
+  const lists = () => empty.map(({ geometry: { attributes } }) => Object.keys(attributes).map(name => name + attributes[name].itemSize).sort().join()), names = lists()
+  settle(moved)
+  assert.deepEqual(lists(), names)
+  assert.deepEqual(empty.map(({ geometry }) => geometry.attributes.position.array), [moved.rock, moved.gravel, moved.walls, moved.bust].map(({ position }) => position))
+  assert.ok(empty.every(({ geometry }) => geometry.index.count && geometry.boundingSphere.radius > 1))
+  // The grit and the plants of the ruins go on from the dice that the blocks of the walls leave.
+  let thrown = 0
+  const dice = ridgeDice(), blocks = wallBlocks(() => (thrown++, dice()))
+  assert.ok(blocks.length > 300 && thrown > 2 * blocks.length)
 })
 
 test('every outcrop deals its own stones, so that the worker can set them out without the page', async () => {
