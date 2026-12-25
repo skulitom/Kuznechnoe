@@ -1140,6 +1140,51 @@ test('a group in which nothing moves rests as a whole, and wakes for whatever is
   assert.equal(count, 2)
 })
 
+test('a shop goes on resting after its room has been furnished, and the room is in place as soon as it is shown', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.6, .1, 400), shape = new T.BoxGeometry()
+  scene.matrixAutoUpdate = false
+  const renderer = { shadowMap: { enabled: false }, renderLists: {} }
+  // A house stands in front of everything.
+  skipStill(scene)(renderer, { revision: 1, hidden: () => true })
+  shape.computeBoundingSphere()
+  scene.add(camera)
+  // The room comes before the shop has come to rest or after that, out of sight or before somebody's eyes.
+  // A flat lies deeper inside its house.
+  for (const wait of [20, 41, 100, 102]) for (const way of ['unseen', 'seen', 'deep inside']) {
+    const shop = new T.Group(), hall = new T.Group(), room = new T.Group(), goods = new T.Mesh(shape), told = `${way}, after ${wait} frames`
+    const drawn = (frames, move = 0) => {
+      let given
+      for (let i = 0; i < frames; i++) {
+        goods.position.y += move
+        scene.updateMatrixWorld()
+        scene.onBeforeRender(renderer, scene, camera, null)
+        given = scene.children.includes(shop)
+        scene.onAfterRender(renderer, scene, camera)
+      }
+      return given
+    }
+    hall.add(new T.Mesh(shape))
+    shop.add(new T.Mesh(shape), hall)
+    shop.position.set(2, 0, -50)
+    scene.add(shop)
+    drawn(wait)
+    room.add(goods)
+    room.visible = way === 'seen'
+    ;(way === 'deep inside' ? hall : shop).add(room)
+    if (!room.visible) {
+      assert.equal(drawn(60), false, told)
+      assert.equal(drawn(60, .1), false, 'nobody sees what stirs in there')
+      room.visible = true
+    }
+    goods.position.x = 3
+    assert.equal(drawn(1), true, told)
+    assert.equal(goods.matrixWorld.elements[12], 5, told)
+    assert.equal(drawn(60), false, 'it rests again with the room in it')
+    assert.equal(drawn(60, .1), true, 'something moves in it')
+    scene.remove(shop)
+  }
+})
+
 test('a drawing is given only what can be in view, and the scene gets its whole list back', () => {
   let seed = 11
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
