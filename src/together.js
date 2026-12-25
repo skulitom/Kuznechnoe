@@ -830,8 +830,8 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       el('leaveWalk').onclick = () => {
         // Somebody may have looked away since this was drawn.
         const first = party.heir, next = heir !== undefined && first !== undefined && playerName(first)
-        // They can come back by the same invite.
-        guestCode = next ? pass : ''
+        // They can come back by the same invite, unless the walk ends with them.
+        if (host) guestCode = next ? pass : ''
         if (next) party.handOver()
         else party.leave()
         modal.close()
