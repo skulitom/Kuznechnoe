@@ -490,7 +490,9 @@ export const seasonal = {
   bracken: [.5, .7, .9, 1], fern: [.55, 1, 1, 1], oakfern: [.65, .8, .9, .35], reed: [.5, 1, 1, 1], hairgrass: [.8, 1, 1, 1], sward: [.75, 1, 1, 1],
   mugwort: [.35, 1, 1, 1], meadowsweet: [.7, 1, 1, 1], horsetail: [.75, 1, .8, .6], grass: [.6, 1, 1, 1], cream: [.75, 1, 1, 1], clover: [.7, 1, 1, 1],
   bramble: [.75, 1, 1, 1], strawberry: [.85, 1, 1, 1], maylily: [.8, 1, 1, .6], lily: [.9, 1, .9, .75], seal: [1, 1, 1, .5], cowwheat: [1, 1, .85, .15],
-  tallhawkweed: [.35, 1, 1, 1],
+  whiteclover: [.7, 1, .9, 1], silverweed: [.6, .8, 1, .8], tallhawkweed: [.35, 1, 1, 1], dock: [.5, 1, 1, .8],
+  bogbean: [.7, 1, 1, .5], cinquefoil: [.5, 1, 1, 1], calla: [.7, 1, 1, .4], loosestrife: [.6, 1, 1, 1], lobelia: [1, 0, 1, .5],
+  waterhorsetail: [.6, 1, .95, .7], umbel: [.4, 1, .9, .6],
 }
 // What stands above the snow in winter, as the share of the plants: the brown stalks of mugwort and
 // meadowsweet, some plumes of small-reed and the tips of the heather. The plant records of the region

@@ -93,7 +93,7 @@ test('low plants keep to thin swards, tall grass to rich ground, and nobody find
 test('low plants grow up in spring and wither in autumn, and all stand full grown in summer', () => {
   for (const [name, row] of Object.entries(seasonal)) {
     assert.ok(kinds.includes(name), name)
-    assert.ok(row.length === 4 && row.every(v => v > 0 && v <= 1), name)
+    assert.ok(row.length === 4 && row.every((v, i) => (i % 2 ? v >= 0 : v > 0) && v <= 1), name)
   }
   for (const name of kinds) assert.ok(grownTo(name, 1) === 1 && grownTo(name, 3) === 1 && stillUp(name, 1) === 1)
   // Snow lies on nearly all of them. Small trees and some dry stalks look out of it.
@@ -102,4 +102,6 @@ test('low plants grow up in spring and wither in autumn, and all stand full grow
   // Bracken unrolls late in May. Wood small-reed and mugwort are half as high as in July or less.
   assert.ok(grownTo('bracken', 0) <= .5 && stillUp('bracken', 0) < 1 && grownTo('mugwort', 0) < .5 && grownTo('reed', 0) <= .5)
   assert.ok(stillUp('cowwheat', 2) < .3 && stillUp('oakfern', 2) < .5 && stillUp('juniper', 2) === 1)
+  // Water lobelia sends up its stems after spring.
+  assert.ok(stillUp('lobelia', 0) === 0 && stillUp('bogbean', 0) === 1 && stillUp('bogbean', 2) === .5)
 })
