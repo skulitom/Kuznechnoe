@@ -535,7 +535,9 @@ def shopping(mobile=False):
         else:
             p.keyboard.press('e')
         step(900)
-    assert state()['shop']['action']=='open' and p.locator('#shopDoor').is_visible()
+    # The button may come a tenth of a second late.
+    p.locator('#shopDoor').wait_for()
+    assert state()['shop']['action']=='open'
     walk_key('w',4)
     assert -3.3<here()[1]<-3.14
     door()
@@ -667,8 +669,9 @@ def inventory(mobile=False):
         p.locator('.slot[data-item=rockets]').dblclick()
     step(300)
     assert held() == 'rockets' and not p.locator('#dialog').is_visible()
-    # Toss one away from the till and pick it up again.
-    p.evaluate("location.hash='walk=61.12246520,29.88209237,201.0032,12,60,2'")
+    # Toss one away from the till and pick it up again. Down at the floor, because a press takes longer
+    # on a busy computer, and a harder throw may end by the wall where nobody can stand.
+    p.evaluate("location.hash='walk=61.12246520,29.88209237,201.0032,70,60,2'")
     step(200)
     if mobile:
         use('#throw')

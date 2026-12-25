@@ -13,10 +13,12 @@ export const talk = 2
 // Stands in for PeerJS's own server connection. `cloud` is that connection.
 // `deliver` hands PeerJS a message as if its server had sent it, `lost` says
 // that no way is left, and `found` that there is one again. `sure` is a host
-// who has asked in vain for whoever has their place, and `taken` tells one who
-// has lost it.
+// who has asked in vain for whoever has their place. PeerJS keeps it for 90
+// seconds, and if it is still taken a minute after that question, somebody is
+// there after all. `taken` tells one who has lost it.
 export function meeting({ cloud, host, secret, deliver, lost, found, taken, sure, line, Socket, urls, speed = 1 }) {
   let run = null
+  const began = Date.now()
   // Kept when every way was lost for a moment and tried again.
   const seen = new Set(), sent = new Map(), heard = new Set(), described = new Set(), early = new Map()
 
@@ -94,7 +96,7 @@ export function meeting({ cloud, host, secret, deliver, lost, found, taken, sure
         return missing(message.src)
       }
       if (['ID-TAKEN', 'ERROR', 'INVALID-KEY'].includes(message.type)) {
-        if (message.type === 'ID-TAKEN' && !(sure && [...me.servers.values()].some(w => !w.down))) {
+        if (message.type === 'ID-TAKEN' && !(sure && (Date.now() - began) * speed < 60000 && [...me.servers.values()].some(w => !w.down))) {
           if (!me.announced) return deliver(message)
           taken?.()
           if (!active()) return

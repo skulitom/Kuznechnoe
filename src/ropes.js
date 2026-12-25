@@ -76,8 +76,10 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
   // The host has left, and this player looks after the ropes of the walk from here on.
   function adopt() {
     if (away) {
-      // Those that hung in my own town before go back into the bag.
-      for (const _ of own) gain()
+      // Those that hung in my own town before go back into the bag, but not what I tied while I led
+      // this same walk.
+      const theirs = new Set([...away.values()].map(writeRope))
+      for (const rope of own.values()) if (!theirs.has(writeRope(rope))) gain()
       own.clear()
       for (const [id, rope] of away) {
         own.set(id, rope)

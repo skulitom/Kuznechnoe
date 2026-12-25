@@ -5,12 +5,12 @@ import { EventEmitter } from 'node:events'
 
 // Enough of an MQTT server for the walk, with everything that passes through
 // it. `down` refuses connections, `deaf` swallows everything without a word,
-// `limit` passes on only so many messages a second from each connection, and
+// `limit` passes on only so many messages a `second` from each connection, and
 // `queue` is how long somebody new waits to be let in. A socket that is `numb`
 // still answers, but nothing is passed on to it or from it.
 export function townSquare({ pieces = false, delay = 1, limit = Infinity } = {}) {
   const topics = new Map(), overheard = [], sockets = new Set()
-  const square = { overheard, topics, sockets, down: false, deaf: false, opened: 0, dropped: 0, delay, limit, queue: 0,
+  const square = { overheard, topics, sockets, down: false, deaf: false, opened: 0, dropped: 0, delay, limit, second: 1000, queue: 0,
     fail() {
       square.down = true
       for (const socket of [...sockets]) socket.close()
@@ -57,7 +57,7 @@ export function townSquare({ pieces = false, delay = 1, limit = Infinity } = {})
         topics.set(topic, (topics.get(topic) ?? []).filter(s => s !== this))
       } else if (kind === 0x30) {
         const now = Date.now()
-        this.recent = this.recent.filter(t => now - t < 1000)
+        this.recent = this.recent.filter(t => now - t < square.second)
         if (this.recent.length >= square.limit) return void square.dropped++
         this.recent.push(now)
         overheard.push({ topic, bytes, at: now, from: this })
@@ -230,8 +230,13 @@ export function internet() {
         const key = 'dc_' + Math.random().toString(36).slice(2), wire = new Wire(name, to, metadata, key)
         this.wires.add(wire)
         pairs.set(key, wire)
-        this.socket.send({ type: 'OFFER', dst: to, payload: { connectionId: key, type: 'data', metadata, serialization: 'raw' } })
+        this.call('OFFER', to, { connectionId: key, type: 'data', metadata, serialization: 'raw' })
         return wire
+      }
+      // A browser tells every address that it finds in a message of its own.
+      call(type, dst, payload) {
+        this.socket.send({ type, dst, payload })
+        for (const candidate of ['home', 'street', 'town']) this.socket.send({ type: 'CANDIDATE', dst, payload: { connectionId: payload.connectionId, type: 'data', candidate: { candidate } } })
       }
       _handleMessage({ type, src, payload }) {
         if (type === 'OPEN') {
@@ -248,7 +253,7 @@ export function internet() {
           wire.other = other
           other.other = wire
           this.emit('connection', wire)
-          this.socket.send({ type: 'ANSWER', dst: src, payload: { connectionId: payload.connectionId, type: 'data' } })
+          this.call('ANSWER', src, { connectionId: payload.connectionId, type: 'data' })
         } else if (type === 'ANSWER') {
           const wire = pairs.get(payload.connectionId)
           if (!wire?.other || wire.gone) return

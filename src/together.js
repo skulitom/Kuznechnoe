@@ -37,7 +37,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
   // Friends who come back after a refresh are not announced one by one.
   let away = false, reunion = 0
   // Why everybody waits, who leads after a host who left, and whether a host never came back.
-  let gone, successor = '', expired = false
+  let gone, successor = '', expired = false, farewell = false
   const others = []
   let yaw, pitch, back = false
   const actionChanged = poseActions()
@@ -280,7 +280,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     // The host leaves, and somebody else leads and looks after the town from now on. `late` if
     // that happened while I was away. Then it may have been my own lead.
     onHeir(next, left, mine, late) {
-      if (mine) for (const kept of [fires(), angels(), ropes(), summits()]) kept.adopt()
+      if (mine) for (const kept of [fires(), angels(), ropes(), summits(), ...Object.values(home())]) kept?.adopt?.()
       successor = (left === party.slot ? '' : playerName(left) + tr(' уходит. ', ' left. ')) + (mine ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
       if (late) tell(successor, 6000)
     },
@@ -554,9 +554,11 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       } else if (next === 'returning') {
         away = true
         if (gone === 'heir') tell(successor, 6000)
+        // Whoever takes over from a host who fell silent has been looking for them already.
+        farewell = gone === 'heir' && was === 'connected'
         if (showing()) open()
       } else if (next !== 'idle') {
-        if (next !== 'waiting' || gone === 'heir' && !others.length) away = s.hid = false
+        if (next !== 'waiting' || farewell && was === 'returning' && !others.length) away = s.hid = false
         if (was === 'connected' && next === 'waiting') tell(leftAlone())
         if (showing()) open()
         else if (message) tell(message, 5000)
@@ -1055,7 +1057,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
           if (entry.strike || entry.five % 1) invalidate()
           // The figure compares them with the frame before.
           const there = world.swaying?.(p) ?? p
-          entry.avatar.update(even ? { ...there } : sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? home().sofa?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
+          entry.avatar.update(even ? { ...there } : sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? home().sofa?.hands(p) ?? home().snow?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
           if (plain(p) && (entry.moving > 0 || p.sparkTime || p.lit || p.eating || p.blowing || p.pet != null)) invalidate()
           entry.moving -= dt
         }
