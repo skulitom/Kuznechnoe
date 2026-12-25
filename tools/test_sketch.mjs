@@ -60,6 +60,20 @@ test('a hand that moves straight leaves few points, and a bend stays where it is
   assert.ok(round.length <= before + 1)
 })
 
+test('a pen that rests for long does not take more and more time', () => {
+  const kept = [], pen = tracer((x, z) => kept.push([x, z]), 1), chance = dice(3)
+  for (let x = 0; x <= 50; x++) pen.move(x, 0)
+  const before = performance.now()
+  for (let i = 0; i < 15000; i++) pen.move(50 + .3 * chance(), .3 * chance())
+  const took = performance.now() - before
+  assert.ok(took < 700, Math.round(took) + ' ms')
+  // And then it goes on, round a bend and straight ahead for a long way.
+  for (let z = 1; z <= 900; z++) pen.move(50, z)
+  pen.rest()
+  assert.ok(kept.length <= 6 && kept.some(([x, z]) => Math.hypot(x - 50, z) < 1.5), JSON.stringify(kept))
+  assert.deepEqual(kept.at(-1), [50, 900])
+})
+
 test('a curve runs through all of its points, and a sharp corner stays sharp', () => {
   // A circle of twelve points: the middle of each part is nearly as far out as its ends.
   const ring = Array.from({ length: 26 }, (_, i) => Math.round(400 * (i % 2 ? Math.sin : Math.cos)((i >> 1) * Math.PI / 6)))
@@ -335,6 +349,23 @@ test('what is kept for the next visit and for a refresh comes back as it was', (
     assert.match(book.mark, /^[\w-]{4}$/)
     assert.ok(book.begin(1, 1))
   }
+})
+
+test('what was rubbed out in the moment before a refresh stays away', () => {
+  const walk = new Walk(dice(19)), host = walk.add(), guest = walk.add(), third = walk.add()
+  const theirs = draw(guest.book, [[0, 0], [5, 5]]), mine = draw(host.book, [[9, 9], [20, 9]])
+  walk.settle(50)
+  walk.leave(guest)
+  walk.settle(20)
+  // The friend who is still there has not heard of it.
+  for (const line of [theirs, mine]) assert.ok(host.book.rub(line))
+  const { mineToKeep, othersToKeep } = JSON.parse(JSON.stringify({ mineToKeep: host.book.mineToKeep, othersToKeep: host.book.othersToKeep }))
+  host.book = sketchBook(mineToKeep)
+  host.book.bringBack(othersToKeep)
+  walk.lead(host)
+  walk.settle(50)
+  walk.same()
+  assert.equal(third.book.lines.size, 0)
 })
 
 test('nobody can draw or rub out in the name of somebody else, or flood the map', () => {

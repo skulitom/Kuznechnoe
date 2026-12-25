@@ -95,8 +95,25 @@
     font-size: 13px;
     letter-spacing: -.2px;
   }
-  .sketchBar small {
+  .sketchBar :is(b, small) {
     line-height: 1.25;
+    white-space: normal;
+  }
+}
+@media (max-width: 340px) {
+  .sketchBar small {
+    font-size: 11px;
+    letter-spacing: -.2px;
+  }
+  .sketchBar div:has(+ #rubMine:not([hidden])) {
+    display: none;
+  }
+  .sketchBar .pill {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 8px;
+    line-height: 1.15;
     white-space: normal;
   }
 }
