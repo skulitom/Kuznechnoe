@@ -156,6 +156,28 @@ test('a friend who stops is drawn where they stopped, on the map and in the wate
   assert.equal(page.friends.stirring, 0)
 })
 
+test('a page that draws seldom says every step once, though the timeline of Safari runs on between two pictures', async t => {
+  const page = open(), one = await friend('one', { x: 6, z: -4 }), places = []
+  let picture
+  document.timeline = { get currentTime() { return picture ?? performance.now() } }
+  t.after(() => {
+    delete document.timeline
+    one.party.leave()
+    heard.pagehide()
+  })
+  await until(() => page.friends.others.length === 1)
+  one.seen = { set: (_, p) => places.push(p.x) }
+  for (let i = 0; i < 7; i++) {
+    picture = performance.now()
+    page.s.x++
+    page.friends.moved()
+    page.friends.update(.1)
+    picture = null
+    await wait(160)
+  }
+  assert.deepEqual(places.filter(Boolean), [1, 2, 3, 4, 5, 6, 7])
+})
+
 test('whoever stands on my shoulders can rest there, and falls asleep on the ground when I walk off', async t => {
   const page = open(), one = await friend('one', { x: 0, z: 0, onShoulders: true, jump: 1.5 })
   t.after(() => {
