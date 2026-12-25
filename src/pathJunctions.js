@@ -296,7 +296,7 @@ export function junctionSurface(joins, { scene, H, Batch, assets, season }) {
       // Needles lie on the paths under trees.
       const earth = pale ? [.3, .225, .2] : granite ? [.278, .254, .24] :
         (soil[surface] ?? trail(arm)).map((c, k) => c + (arm.wood ?? 0) * (litter[k] - c))
-      rows.set(surface === 'asphalt' ? [side, +inside, 0, track] : [...earth, track], at + 4)
+      rows.set(surface === 'asphalt' ? [side, +inside, +!!past, track] : [...earth, track], at + 4)
     })
     const point = (a, b) => [x + a, z + b, a, b]
     const r = radius
@@ -343,7 +343,8 @@ const crossing = `
   vec4 tint = vec4(.0312,.0248,.0185,.1) * .001;
   float rounding = min(2.2, node.y * .8);
   vec4 cut = vec4(0., 0., -100., 0.);
-  vec3 last = vec3(0.);
+  vec3 last = vec3(0.), across = vec3(0.);
+  float ahead = -100.;
   for (int i = 0; i < int(node.x); i++) {
     vec4 arm = texelFetch(arms, ivec2(2 + 2*i, row), 0);
     vec4 soil = texelFetch(arms, ivec2(3 + 2*i, row), 0);
@@ -368,6 +369,7 @@ const crossing = `
       kerb = max(kerb, past);
       if (soil.y > .5) {
         base = node.y - 1.3;
+        if (soil.z > .5) across = vec3(-arm.y, arm.x, soil.x);
         within = 1.;
       }
       continue;
@@ -377,6 +379,8 @@ const crossing = `
       float turn = dot(cut.xy, aside);
       if (abs(turn) > .35) cut.w = min(cut.w, max(dot(p, aside) * sign(turn) - arm.w + .3, dot(p, cut.xy) - 4.5));
     }
+    float off = dot(arm.xy, across.xy);
+    if (abs(off) > .25) ahead = max(ahead, (dot(p, across.xy) - across.z) * sign(off));
     if (kerb > -99.) {
       // Turning wheels widen the last metres of a lane, and trodden grass
       // does the same to a path. Neither carries on across the road.
@@ -403,6 +407,8 @@ const crossing = `
     float rut = 1. - smoothstep(.04, .37 + .14 * soil.w, lane);
     wear = max(wear, rut * smoothstep(.34 * base, 1.35 * base, along) * (1. - smoothstep(arm.z - 1.4, arm.z, projection)));
   }
+  // The far side of a road that runs straight past may have a mouth of its own.
+  if (ahead > -99. && ahead < 0.) discard;
   if (cut.z > -99.) pavedEdge = max(pavedEdge, min(cut.z, cut.w + 2.6 * sand + 1.9 * bank + 1.1 * grit));
   // Distance across a quadratic turn tangent to the pair of through arms.
   // Project onto their bisector to parameterise it without a search.
