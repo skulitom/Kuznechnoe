@@ -86,6 +86,9 @@ export function stonemason({ scene, frame, H, rod, assets, statue, season, plant
     mesh.rotation.y = -angle
     mesh.position.set(x, y, z)
     mesh.castShadow = mesh.receiveShadow = true
+    // As with the bust on the square, the index of drawn faces has to know that it stays.
+    mesh.updateMatrix()
+    mesh.matrixAutoUpdate = false
     if ((geo.index ?? geo.attributes.position).count > 9000) distantDetail(mesh, 0.05)
     scene.add(mesh)
     return mesh

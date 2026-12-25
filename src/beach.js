@@ -686,6 +686,8 @@ function cutGranite(scene, H, shadow, assets, season) {
   const mesh = new T.Mesh(mergeGeometries(slabs.map((slab, i) => slabGeometry(slab, i, H, ox, oy, oz))), stone)
   mesh.name = 'Beach granite'
   mesh.position.set(ox, oy, oz)
+  mesh.updateMatrix()
+  mesh.matrixAutoUpdate = false
   mesh.castShadow = mesh.receiveShadow = true
   scene.add(mesh)
   for (const { at, width, depth, angle } of slabs) shadow(at, width * 0.55 + 0.4, depth * 0.55 + 0.3, 0.86, angle)
