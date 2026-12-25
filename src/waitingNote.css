@@ -38,7 +38,7 @@
     top: calc(max(14px, env(safe-area-inset-top)) + 152px);
   }
 }
-/* On a tablet the name of the game reaches down there, except where the arrows of the friends are. */
+/* On a tablet the name of the game reaches down there, except where the friends are. */
 @media (min-width: 761px) and (max-width: 990px) and (min-height: 601px) {
   #app[data-mode='aerial'] #waitingNote,
   #app[data-mode='walk']:not(.locked):has(#walkFriend[hidden]) #waitingNote {
@@ -48,7 +48,7 @@
 #app.locked #waitingNote {
   top: max(16px, env(safe-area-inset-top));
 }
-/* Under the arrows of the friends, while they are there. */
+/* Under the friends, while they are there. */
 #app[data-mode='walk']:has(#walkFriend:not([hidden])) #waitingNote {
   margin-top: 54px;
 }

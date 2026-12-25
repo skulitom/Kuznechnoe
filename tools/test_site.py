@@ -858,23 +858,25 @@ def map_places(mobile=False):
     box = p.locator('#walkView').bounding_box()
     assert box['x'] + box['width'] <= p.viewport_size['width'], box
     walk_back()
-    # Shown the way there, a walker stays where they were.
-    open_map()
-    open_pin()
-    press('#leadThere')
-    expect(not mobile)
+    # Nothing on a walk points anywhere. Whatever the phone knows about is shown on the map.
+    assert not p.locator('#north').is_visible()
+    if mobile:
+        press('#phoneButton')
+    else:
+        key('KeyQ')
+    press('[data-app="summits"]')
+    press('[data-peak="lovers"]')
     step(50)
     after = state()
+    assert after['mode'] == 'map' and after['marked']['x'] == 735.5, after
+    assert not p.locator('#dialog').is_visible()
+    key('KeyM')
+    expect(not mobile)
+    after = state()
     assert after['mode'] == 'walk' and all(abs(after[k] - before[k]) < .02 for k in ('x', 'z', 'elevation')), after
-    assert p.locator('#goal').is_visible()
     if not mobile:
         key('Escape')
         expect(False)
-    # Next door one is there already. Otherwise the arrow stops when it is pressed.
-    if after['goal']:
-        press('#goal')
-        step(50)
-        assert not state()['goal'] and not p.locator('#goal').is_visible()
     open_map()
     open_pin()
     press('#walkHere')
@@ -941,7 +943,7 @@ def back_and_refresh(mobile=False):
             box = p.locator(selector).bounding_box()
             assert min(box['width'], box['height']) >= 44, (selector, box)
     assert state()['mode'] == 'walk'
-    finger('#settings', '#season', '#together', '#north', '#phoneButton', '#bagButton', '#flashlight', '#jump', '#duck')
+    finger('#settings', '#season', '#together', '#phoneButton', '#bagButton', '#flashlight', '#jump', '#duck')
     if mobile:
         press('#phoneButton')
     else:

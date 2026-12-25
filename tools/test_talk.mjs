@@ -262,11 +262,11 @@ function group() {
       hooks.receive(position(person(z), { ...stands, surface: () => y }), false, slot)
       go()
     },
-    badge: slot => app.querySelector('#bearings').children.find(b => b.textContent.startsWith(slot + 1)),
+    badge: slot => app.querySelector('#company').children.find(b => b.textContent.startsWith(slot + 1)),
   }
 }
 
-test('a name stays with its owner, on the arrow, over the head and in what the game says', () => {
+test('a name stays with its owner, at the number, over the head and in what the game says', () => {
   const { friends, hooks, told, come, go, badge } = group()
   hooks.changed('connected')
   come(1)
@@ -276,7 +276,7 @@ test('a name stays with its owner, on the arrow, over the head and in what the g
   hooks.onNamed('Олег', 2)
   go()
   assert.deepEqual(friends.state().names, ['Маша', 'Олег'])
-  assert.equal(badge(1)['aria-label'], 'Маша · 9 м')
+  assert.equal(badge(1)['aria-label'], 'Маша')
   hooks.onWave(1)
   assert.equal(told.at(-1), 'Маша машет рукой!')
   hooks.removed(1)
@@ -284,10 +284,21 @@ test('a name stays with its owner, on the arrow, over the head and in what the g
   // Somebody else gets the number, and has said no name.
   come(1, -20, 4)
   assert.deepEqual(friends.state().names, ['Игрок 2', 'Олег'])
-  assert.ok(badge(1)['aria-label'].startsWith('Игрок 2 · ') && badge(1)['aria-label'].endsWith(' · выше'))
-  assert.equal(badge(1).querySelector('b').dataset.high, 1)
+  assert.equal(badge(1)['aria-label'], 'Игрок 2')
   hooks.onNamed('', 2)
   assert.equal(friends.nameOf(2), 'Игрок 3', 'a name can be taken back')
+})
+
+test('nothing in the corner turns or counts while a friend walks about', () => {
+  const { hooks, come, badge } = group(), look = () => [badge(1).innerHTML, badge(1).className, badge(1)['aria-label']].join('|')
+  hooks.changed('connected')
+  come(1)
+  const still = look()
+  for (const [z, y] of [[-40, 0], [25, 0], [-3, 12], [-3, -12], [-900, 30]]) {
+    come(1, z, y)
+    assert.equal(look(), still, z + ' m away, ' + y + ' m up')
+  }
+  assert.ok(!/svg|\d+ ?м/.test(still), still)
 })
 
 test('a new walk knows no names of the last one', () => {

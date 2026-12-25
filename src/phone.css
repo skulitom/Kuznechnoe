@@ -314,10 +314,6 @@ dialog.phone::backdrop {
   background: #ffffff12;
   border-radius: 12px;
 }
-.entry.top button[aria-pressed='true'] {
-  background: var(--sun);
-  color: var(--ink);
-}
 .earned.top span {
   color: inherit;
 }
@@ -628,7 +624,7 @@ dialog.phone::backdrop {
 .portrait span svg {
   fill: currentColor;
 }
-/* How far a cat is. Press it to be shown the way. */
+/* How far a cat is. Press it to see it on the map. */
 .catWay {
   gap: 6px;
   min-height: 28px;
@@ -645,11 +641,6 @@ dialog.phone::backdrop {
 }
 .catWay svg {
   color: var(--sun);
-}
-.catWay[aria-pressed='true'],
-.catWay[aria-pressed='true'] svg {
-  background: var(--sun);
-  color: var(--ink);
 }
 .album:is(.visitors, .hiders) {
   grid-template-columns: 1fr;
@@ -701,7 +692,7 @@ dialog.phone::backdrop {
   border-color: #7ae3cf52;
   background: #64ccb51a;
 }
-.visitors .out .catWay:not([aria-pressed='true']),
+.visitors .out .catWay,
 .visitors .out small,
 .visitors .out .visitWhen {
   color: #8ce7d6;

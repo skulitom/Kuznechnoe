@@ -149,7 +149,7 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
     e.stopPropagation()
   }, true)
 
-  // The lines hang right below whatever the game itself says, and clear of the friends' arrows and the list.
+  // The lines hang right below whatever the game itself says, and clear of the friends' numbers and the list.
   function place() {
     if (!lines.length) return
     const { left } = heard.getBoundingClientRect()
@@ -162,7 +162,7 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
   moved.observe(app, { attributes: true, attributeFilter: ['class', 'data-mode'] })
   window.addEventListener('resize', place)
 
-  // Nobody learns where somebody hides, and who hides sees no arrows.
+  // Nobody learns where somebody hides, and who hides is not told where the others are.
   function wayTo(slot) {
     const p = others.find(o => o.slot === slot)
     return p && here && !p.hid && !s.hid ? whereabouts(here, s.yaw, p) : ''

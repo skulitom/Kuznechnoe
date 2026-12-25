@@ -162,7 +162,7 @@
     display: none;
   }
 }
-/* An upright phone: below the arrows, and clear of the round buttons on the right. */
+/* An upright phone: below the friends, and clear of the round buttons on the right. */
 @media (max-width: 600px) and (orientation: portrait) {
   #walkFriend {
     flex-wrap: wrap;
@@ -175,7 +175,7 @@
     max-width: calc(100vw - 94px);
   }
 }
-/* A phone on its side has room beside the arrows, and none to spare in the middle of the view. */
+/* A phone on its side has room beside the friends, and none to spare in the middle of the view. */
 @media (max-height: 520px) and (min-width: 601px) {
   #heard {
     left: auto;
@@ -184,12 +184,6 @@
     transform: none;
     justify-items: end;
     max-width: min(44vw, max(290px, calc(100vw - 500px)));
-  }
-}
-/* What the game says stands between them there, in up to two lines. */
-@media (max-height: 520px) and (min-width: 800px) {
-  #app[data-mode='walk']:has(#status:not([hidden])):has(#goal:not([hidden])) #heard {
-    top: calc(max(14px, env(safe-area-inset-top)) + 120px);
   }
 }
 @media (max-width: 600px) and (orientation: portrait), (max-height: 520px) and (min-width: 601px) {
@@ -204,13 +198,12 @@
     display: none;
   }
 }
-/* On a low one the round buttons stand right beside the arrows. */
+/* On a low one the round buttons stand right beside the friends. */
 @media (max-width: 600px) and (max-height: 600px) and (orientation: portrait) {
   #walkFriend {
     max-width: calc(100vw - 77px);
   }
-  #bearings {
-    gap: 5px;
+  #company {
     padding: 0 4px;
   }
   #talk {
@@ -236,10 +229,7 @@
     text-align: center;
   }
 }
-/* While the list is open it covers the way to a goal, and what the game says hangs below it, or beside it on a low screen. */
-#app:has(#talkPanel:not([hidden])) #goal {
-  display: none;
-}
+/* While the list is open what the game says hangs below it, or beside it on a low screen. */
 @media (max-width: 900px) and (min-height: 521px) {
   #app[data-mode='walk']:has(#walkFriend:not([hidden])):has(#talkPanel:not([hidden])) #status {
     top: calc(max(14px, env(safe-area-inset-top)) + 294px);
@@ -268,7 +258,7 @@
     width: min(340px, calc(100vw - 2 * var(--gutter) - 12px));
   }
 }
-/* On a phone on its side messages of the game stand beside the arrows, and the lines of friends below them. */
+/* On a phone on its side messages of the game stand beside the friends, and the lines of friends below them. */
 @media (min-width: 800px) and (max-height: 600px) and (pointer: coarse) {
   #app[data-mode='walk']:has(#walkFriend:not([hidden])) #status {
     top: calc(max(14px, env(safe-area-inset-top)) + 52px);
@@ -277,7 +267,7 @@
   }
 }
 @media (min-width: 800px) and (max-height: 520px) and (pointer: coarse) {
-  #app[data-mode='walk']:has(#status:not([hidden])):is(*, :has(#goal:not([hidden]))) #heard {
+  #app[data-mode='walk']:has(#status:not([hidden])) #heard {
     top: var(--under);
   }
 }

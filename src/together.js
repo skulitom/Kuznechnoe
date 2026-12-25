@@ -1,4 +1,4 @@
-import { UsersRound, Check, CircleX, Copy, Footprints, UserRoundPlus, LogOut, Hand, Navigation2, EyeOff } from 'lucide'
+import { UsersRound, Check, CircleX, Copy, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
 import { tr } from './language.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
@@ -18,9 +18,8 @@ import { carrying } from './carrying.js'
 import { tune, tuning } from './tuning.js'
 import { longest } from './names.js'
 import { friendTag } from './tags.js'
-import { heightMark } from './words.js'
 import './together.css'
-// Its rules refine those of the arrows, so they come after them.
+// Its rules refine those of the friends' numbers, so they come after them.
 import { talking } from './talk.js'
 
 const el = (id) => document.getElementById(id)
@@ -68,9 +67,9 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
   hud.id = 'walkFriend'
   hud.className = 'glass'
   hud.hidden = true
-  hud.innerHTML = `<div id="bearings"></div><div class="jumpCue" hidden></div>
+  hud.innerHTML = `<div id="company"></div><div class="jumpCue" hidden></div>
     <button id="wave" aria-keyshortcuts="V">${icon(Hand, 19)}<span></span><kbd aria-hidden="true">V</kbd></button>`
-  const bearings = hud.querySelector('#bearings')
+  const company = hud.querySelector('#company')
   const jumpCue = hud.querySelector('.jumpCue')
   const button = hud.querySelector('#wave')
   const caption = button.querySelector('span')
@@ -120,7 +119,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     invalidate()
   }
   function refreshGroup() {
-    bearings.replaceChildren(...others.map(p => visitors.get(p.slot).badge))
+    company.replaceChildren(...others.map(p => visitors.get(p.slot).badge))
     hud.hidden = !others.length
     if (mode === 'connected') redraw()
     invalidate()
@@ -145,8 +144,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       const badge = document.createElement('div')
       badge.title = playerName(slot)
       badge.style.setProperty('--jacket', markerColor(slot))
-      badge.innerHTML = number(slot) + icon(Navigation2, 15) + '<b></b>'
-      visitors.set(slot, { avatar, tag, badge, pointer: badge.querySelector('svg'), metres: badge.querySelector('b'), incoming: 0, every: 40, pace: evenPace() })
+      badge.innerHTML = number(slot) + '<b></b>'
+      visitors.set(slot, { avatar, tag, badge, note: badge.querySelector('b'), incoming: 0, every: 40, pace: evenPace() })
     }
     return visitors.get(slot)
   }
@@ -167,20 +166,13 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       : !s.onShoulders ? '' : s.waterLevel != null ? tr('Прыгай, когда друг выныривает', 'Jump as they come up')
         : below?.crouch < .1 ? '' : tr('Прыгай, когда друг встаёт', 'Jump as they stand')
     for (const p of others) {
-      const entry = visitors.get(p.slot), { badge, pointer, metres, incoming } = entry
-      const dx = p.x - s.x, dz = p.z - s.z
-      const angle = Math.atan2(dx, -dz) + s.yaw
-      const turn = 'rotate(' + Math.round(angle * 180 / Math.PI) + 'deg)'
-      if (pointer.style.transform !== turn) pointer.style.transform = turn
-      const distance = Math.hypot(dx, dz, p.y - y)
-      const label = p.hid ? tr('прячется', 'hiding') : s.hid ? '' : Math.round(distance) + tr(' м', ' m')
-      if (metres.textContent !== label) metres.textContent = label
-      // Climbers need to know most of all who is above whom.
-      entry.high = p.hid || s.hid ? 0 : heightMark(p.y - y, entry.high)
-      if (metres.dataset.high !== String(entry.high)) metres.dataset.high = entry.high
-      const spoken = [playerName(p.slot), label, entry.high && (entry.high > 0 ? tr('выше', 'higher up') : tr('ниже', 'lower down'))].filter(Boolean).join(' · ')
+      const entry = visitors.get(p.slot), { badge, note, incoming } = entry
+      const distance = Math.hypot(p.x - s.x, p.z - s.z, p.y - y)
+      // Who is there, and nothing that moves while one walks. Where they are, the land and the map tell.
+      const label = p.hid ? tr('прячется', 'hiding') : ''
+      if (note.textContent !== label) note.textContent = label
+      const spoken = [playerName(p.slot), label].filter(Boolean).join(' · ')
       if (entry.spoken !== spoken) badge.setAttribute('aria-label', entry.spoken = spoken)
-      badge.classList.toggle('hid', !!(p.hid || s.hid))
       badge.classList.toggle('calling', visitors.get(p.slot).calling > 0)
       badge.classList.toggle('waving', incoming > 0 || !!points.arm(p.slot))
       if (!cue && p.onMe && laden && laden < 5) cue = tr('Можно идти, друг держится', 'You can walk, they hold on')
@@ -304,7 +296,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     },
     onSay(text, slot) {
       talk.receive(text, slot)
-      // Their arrow stirs, as it does for a whistle.
+      // Their number stirs, as it does for a whistle.
       if (visitors.has(slot)) visitors.get(slot).calling = 1.2
     },
     onOld: () => tell(tr('Друг не может войти: у него старая версия игры. Попросите обновить страницу.', 'A friend can’t join because they have an older version open. Ask them to reload the page.'), 8000),
@@ -593,7 +585,6 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     shared.id = 'sharedConditions'
     shared.innerHTML = icon(UsersRound, 16) + tr('Общие настройки группы', 'Shared with everyone')
     el('menu').prepend(shared)
-    bearings.title = tr('Направление и расстояние до друзей', 'Direction and distance to friends')
     talk.mount()
     updateButton()
   }
@@ -739,8 +730,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
         <small>${mode === 'waiting'
           ? tr('Можно гулять, пока ждёте друзей. Приглашение действует до конца прогулки.',
             'Keep exploring while you wait. The invite works until you end the walk.')
-          : tr('Кто прячется, того нет ни на стрелках, ни на карте, пока его не найдут.',
-            'Whoever hides has no arrow and is not on the map until somebody finds them.')}</small>`
+          : tr('Кто прячется, того нет на карте, пока его не найдут.',
+            'Whoever hides is not on the map until somebody finds them.')}</small>`
     } else if (mode === 'connecting' || mode === 'returning') {
       content =
         '<p role="status">' +

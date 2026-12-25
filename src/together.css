@@ -12,17 +12,21 @@
 #app:not([data-mode='walk']) #walkFriend {
   display: none;
 }
-#bearings, #bearings > div {
+/* Who is on the walk. Nothing here moves while one walks, or it would draw the eye. */
+#company, #company > div {
   display: flex;
   align-items: center;
 }
-#bearings {
-  gap: 11px;
-  padding: 0 11px 0 5px;
+#company {
+  gap: 6px;
+  padding: 0 9px 0 5px;
 }
-#bearings > div {
-  gap: 4px;
+#company > div {
+  gap: 6px;
   white-space: nowrap;
+}
+#company b:empty {
+  display: none;
 }
 .playerNumber {
   display: grid;
@@ -36,31 +40,15 @@
   font-weight: 800;
   font-style: normal;
 }
-/* Somebody whistled over there. */
-.calling svg {
+/* Somebody whistled or said something. */
+.calling .playerNumber {
   animation: calling .6s ease-in-out infinite alternate;
 }
 @keyframes calling {
-  to { color: #ffd37a; scale: 1.5; }
-}
-.hid svg {
-  display: none;
-}
-/* A friend well above or below. */
-#bearings b:is([data-high='1'], [data-high='-1'])::after {
-  content: '';
-  display: inline-block;
-  width: 9px;
-  height: 8px;
-  margin-left: 4px;
-  background: var(--sun);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
-#bearings b[data-high='-1']::after {
-  rotate: 180deg;
+  to { box-shadow: 0 0 0 3px #ffd37a; }
 }
 /* Their connection is being mended. */
-#bearings > .away {
+#company > .away {
   opacity: .45;
 }
 .hideAway {
@@ -78,10 +66,6 @@
 }
 .waving .playerNumber {
   box-shadow: 0 0 0 2px white;
-}
-#bearings svg {
-  color: var(--jacket);
-  fill: currentColor;
 }
 #walkFriend .jumpCue {
   position: absolute;
@@ -139,40 +123,28 @@
   }
 }
 @media (max-width: 710px), (pointer: coarse) {
-  #bearings {
-    gap: 8px;
-    padding: 0 7px;
+  #company {
+    gap: 5px;
+    padding: 0 7px 0 5px;
   }
-  #bearings > div {
+  /* The word for somebody who hides goes below the number, so that three of them fit. */
+  #company > div {
     display: grid;
-    grid-template-columns: 20px 14px;
-    gap: 1px 2px;
-    justify-content: center;
+    justify-items: center;
+    gap: 1px;
   }
-  #bearings b {
-    grid-column: 1 / -1;
-    text-align: center;
+  #company b {
     font-size: 11px;
   }
-  #bearings .playerNumber {
+  #company .playerNumber {
+    height: 24px;
+    width: 24px;
+    font-size: 13px;
+  }
+  #company > div:has(b:not(:empty)) .playerNumber {
     height: 20px;
     width: 20px;
     font-size: 12px;
-  }
-  /* This word is wider than any metres. */
-  #bearings > .hid {
-    grid-template-columns: auto;
-    justify-items: center;
-  }
-  /* Beside the arrow, so that the metres of two friends do not touch. */
-  #bearings > div:has([data-high='1'], [data-high='-1']) {
-    position: relative;
-    padding-right: 11px;
-  }
-  #bearings b::after {
-    position: absolute;
-    right: 0;
-    top: 6px;
   }
 }
 /* Keep the longer jump cues clear of the centred walking instructions. */

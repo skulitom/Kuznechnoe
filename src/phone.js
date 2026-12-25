@@ -59,7 +59,6 @@ import {
   Flame,
   Link,
   PartyPopper,
-  Navigation2,
   ShieldCheck,
   HeartHandshake,
   Grab,
@@ -71,7 +70,6 @@ import {
   BookOpenCheck,
   PenLine,
   FlagTriangleRight,
-  Navigation,
   Radio,
   Leaf,
   FishSymbol,
@@ -108,7 +106,6 @@ import { carried } from './items.js'
 import { kinds as inPockets, space } from './lostPlan.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
-import { lead, leads } from './guide.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
 import { Mushroom } from './mushroomIcon.js'
@@ -215,25 +212,24 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, rocketAction, aimedRocket, catLocations, quarry, level }) {
+export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap }) {
   let page, first, resumeLook, timer, catTab, chosen
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
   const amount = n => n.toLocaleString(english ? 'en-US' : 'ru-RU')
-  // Nyusha never leaves her flat, nor does a hidden cat its hiding place, so there is a way to
-  // them once somebody has met them. The name of a cat is only told to those who have.
-  const wayTo = (name, out) => {
+  // Nyusha never leaves her flat, nor does a hidden cat its hiding place, so the phone knows where
+  // they are once somebody has met them. The name of a cat is only told to those who have.
+  const spotOf = (name, out) => {
     const met = bag.seen.has(name), home = cats.find(c => c.name === name), stays = name === 'Nyusha' || home.hidden
     const at = out.find(c => c.name === name) ?? (stays && met ? home : null)
-    return at && { x: at.x, z: at.z, [stays ? 'place' : 'cat']: name, name: met ? [album[name][0], name] : ['Кошка', 'A cat'] }
+    return at && { x: at.x, z: at.z, name: met ? [album[name][0], name] : ['Кошка', 'A cat'] }
   }
   // Where a cat lives. A hidden one that nobody has found has a riddle instead.
   const haunt = name => {
     const [, where, place, ...found] = album[name]
     return found.length && bag.seen.has(name) ? text(found) : tr(where, place)
   }
-  const topGoal = ({ x, z, name }) => ({ x, z, y: level(x, z), name })
   // How far it is and in which direction, for somebody on foot.
   function bearingTo({ x, z }) {
     const compass = tr(['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'], ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])
@@ -255,7 +251,6 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     if (page === 'summits' && s.mode === 'walk') for (const spot of modal.querySelectorAll('[data-top]')) {
       const top = tops.find(top => top.id === spot.dataset.top), label = bearingTo(top)
       if (spot.textContent !== label) spot.textContent = label
-      modal.querySelector(`[data-way="${top.id}"]`).setAttribute('aria-pressed', leads(s, topGoal(top)))
     }
     if (page !== 'cats') return
     const walking = s.mode === 'walk' && catLocations
@@ -269,10 +264,9 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         hint.closest('.portrait').classList.toggle('out', here)
         if (here) count++
       }
-      const spot = walking && wayTo(cat.name, positions), way = hint.nextElementSibling
+      const spot = walking && spotOf(cat.name, positions), way = hint.nextElementSibling
       way.hidden = !spot
       hint.hidden = !!spot && !cat.hidden
-      if (spot) way.setAttribute('aria-pressed', leads(s, spot))
       let label = haunt(cat.name)
       if (spot) label = bearingTo(spot)
       const line = spot ? way.lastElementChild : hint
@@ -310,7 +304,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         ${catPortrait(seen ? coat : 'unknown')}
         <div><b>${seen ? tr(ru, name) : tr('Не найден', 'Not found')}${heart}</b>
         <small data-cat="${name}">${haunt(name)}</small>
-        <button class="catWay" data-lead="${name}" title="${tr('Показать дорогу', 'Lead me there')}" hidden>${icon(Navigation2, 13)}<em></em></button></div>
+        <button class="catWay" data-find="${name}" title="${tr('Показать на карте', 'Show on the map')}" hidden>${icon(MapPinned, 13)}<em></em></button></div>
         ${clue ? `<div class="visitWhen">${icon(clue[2], 16)}${text(clue)}</div>` : ''}
       </div>`
     })
@@ -349,13 +343,12 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     const marks = [[wall, tr('самая высокая стена', 'highest wall')], [up, tr('по скалам всего', 'climbed altogether')],
       [high, tr('выше всего пешком', 'highest on foot')], [fall, tr('самое большое падение', 'longest fall')]]
     const far = ({ x, z }) => Math.hypot(x - s.x, z - s.z), list = walking ? [...tops].sort((a, b) => far(a) - far(b)) : tops
-    const way = tr('Показать дорогу', 'Show the way')
     return `<div class="climbs">${marks.map(([value, name]) => `<div><b>${value ? metres(value) : '—'}</b><small>${name}</small></div>`).join('')}</div>
     ${list.map(top => {
       const done = bag.signed.has(top.id)
       return `<div class="entry top ${done ? 'earned' : ''}"><i>${icon(done ? NotebookPen : FlagTriangleRight, 20)}</i>
         <div><b>${text(top.name)}</b><small>${tr('высота ', 'height ')}${metres(level(top.x, top.z))}${done ? tr(' · подпись\u00a0есть', ' · signed') : ''}${walking ? `<br><span data-top="${top.id}"></span>` : ''}</small></div>
-        ${walking ? `<button data-way="${top.id}">${icon(Navigation, 15)}${way}</button>` : ''}</div>`
+        <button data-peak="${top.id}">${icon(MapPinned, 15)}${tr('На карте', 'On the map')}</button></div>`
     }).join('')}
     <div class="tip">${icon(NotebookPen, 17)}${tr('На каждой вершине стоит тур, в нём коробка с тетрадью. Распишитесь и положите на место.', 'Every top has a cairn with a tin in it, and a notebook in the tin. Sign it and put it back.')}</div>`
   }
@@ -594,12 +587,10 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         else tick()
         return
       }
-      if (b.dataset.lead) {
-        const way = wayTo(b.dataset.lead, catLocations(s))
-        // A cat that has just gone home takes no other goal away.
-        if (way && lead(s, way)) modal.close()
-        else tick()
-        return
+      if (b.dataset.find) {
+        // It may have gone home just now.
+        const spot = spotOf(b.dataset.find, catLocations(s))
+        return spot ? showOnMap(spot) : tick()
       }
       if (b.dataset.cats) {
         catTab = b.dataset.cats
@@ -629,11 +620,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         modal.close()
         return
       }
-      if (b.dataset.way) {
-        if (lead(s, topGoal(tops.find(top => top.id === b.dataset.way)))) modal.close()
-        else tick()
-        return
-      }
+      if (b.dataset.peak) return showOnMap(tops.find(top => top.id === b.dataset.peak))
       if (b.dataset.rocket) {
         modal.close()
         return rocketAction(b.dataset.rocket)

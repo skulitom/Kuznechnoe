@@ -36,6 +36,7 @@ import { tr } from './language.js'
 import { inSlices } from './frameBudget.js'
 import { roadIndex } from './mapLayout.js'
 import { houseNumber, mapText } from './mapText.js'
+import { tops } from './summitPlan.js'
 // Directional relief, lit from the northwest, with a pixel for every `step` metres. The map shares
 // the walking grid. Reading a height from that takes a while, and two million of them seconds, so
 // there are pauses in between. Neighbouring pixels share their samples.
@@ -76,6 +77,7 @@ export function atlas(canvas, data, H, redraw = () => {}) {
   const numbers = data.buildings.filter(b => b[5] && !later.has(b[0])).map(b => houseNumber(b[1], b[5])).filter(Boolean)
   const lakes = data.lakes.map(joinMarsh)
   const shore = beachPlan(data.beach)
+  const peaks = tops.map(top => ({ ...top, high: Math.round(H(top.x, top.z)) }))
   let relief, shading, goOn, open
   // The map opens at once. A rough relief follows after some frames, and then the fine one.
   // Work on it rests while the map is closed.
@@ -490,7 +492,7 @@ export function atlas(canvas, data, H, redraw = () => {}) {
     }
     c.save()
     c.setTransform(d, 0, 0, d, 0, 0)
-    mapText(c, point, s, runs, numbers, layout)
+    mapText(c, point, s, runs, numbers, peaks, layout)
     c.restore()
     if (state.picking) {
       // Leave out one open piece after another, so that they may overlap.
