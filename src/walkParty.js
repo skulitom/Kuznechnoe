@@ -382,7 +382,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   const time = () => clock && Math.round(clock()) % 100000
   // A hasty step may get lost, except for the first.
   function sendPose(link, message, now, hasty) {
-    const step = stamped(message, time())
+    const step = stamped(message, link.stamp = time())
     link.unsure = hasty && link.lastPose !== undefined && !!link.conn.hurry?.(shorten(step))
     if (!link.unsure) link.conn.send(step)
     link.lastSend = now
@@ -1284,7 +1284,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
 
         // Steps leave with the frame that made them. This is for pages that draw too seldom, and
         // for the last step, in case it got lost.
-        if (message === link.lastPose ? now - link.lastSend > (link.unsure ? 100 : 1900) : !(now - link.stepped < 36)) sendPose(link, message, link.stepped = now)
+        // Between two pictures of a slow page nobody has stopped or moved on, only turned perhaps.
+        const same = link.stamp !== undefined && time() === link.stamp
+        if (message === link.lastPose ? now - link.lastSend > (link.unsure && !same ? 100 : 1900) : !(now - link.stepped < 36)) {
+          sendPose(link, message, now)
+          if (!same) link.stepped = now
+        }
         if (host && link.ready && !link.toldDark) {
           link.toldDark = true
           // A host who came back has power again, even if it was dark before.
