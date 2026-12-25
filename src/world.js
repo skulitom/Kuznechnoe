@@ -88,6 +88,7 @@ import { reedCanopy } from './railReeds.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { groundCrew, groundWorker } from './groundCrew.js'
+import { shoreGrowth } from './shorePlants.js'
 import { sow, strewStones, waterline, waterside } from './waterside.js'
 import { graniteField } from './granite.js'
 import { outcropStones } from './outcropStones.js'
@@ -460,6 +461,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   sow(growth.marsh.shrubs, plants.shrubs)
   sow(growth.marsh.grass, plants.grass)
   strewStones(growth.marsh.stones, rocks)
+  lake.grow(growth.shore.cover)
   // The meshes have cells of their own later on, so do not hold on to the numbers.
   growth.marsh = null
   await rest()
@@ -663,11 +665,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const openWood = (x, z, r, rock) => !trodden.blocked(x, z, null, r + .35) && !onBackyard(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
     !lakeAt(x, z) && !exposed(x, z, rock) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) &&
     houses(x - 12, z, x + 12, z) && houses(x, z - 12, x, z + 12)
-  const onStones = boulderPlants(strewn, H, (x, z) => rockFloor(x, z, H(x, z)), 16, (x, z, r) => openWood(x, z, r, false))
+  const onStones = boulderPlants(strewn, H, (x, z) => rockFloor(x, z, H(x, z)), 16, (x, z, r) => openWood(x, z, r, false)), shoreGreen = shoreGrowth(growth.shore, rockFloor)
   forestPlants = woodPlants(patches, everyTree, soil, (x, z, r) => openWood(x, z, r, false) && !lying.covers(x, z, .15), (x, z) => {
     const brook = streams.nearest(x, z, 3)
     return !!brook && brook.dist < 11 + 3 * Math.sin(.31 * x + .17 * z)
-  }, knollField(mask, H), (i, j) => [...onStones(i, j), ...lovers.grown(i, j)])
+  }, knollField(mask, H), (i, j) => [...onStones(i, j), ...lovers.grown(i, j), ...shoreGreen.grown(i, j)])
   lying = woodFloor(everyTree, soil, openWood, streams.lines, p => {
     for (let s = -p.reach; s <= p.reach; s += .8) if (p.kind === 'log' || !s) {
       grassVisibility.part(p.x + (p.dx ?? 0) * s, p.z + (p.dz ?? 0) * s, .7)
