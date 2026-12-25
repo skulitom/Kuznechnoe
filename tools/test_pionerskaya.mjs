@@ -118,7 +118,7 @@ test('the two concrete walls stand in the ground and meet the tower', () => {
 })
 
 test('the brick shell is closed, and its doorway and windows go right through', () => {
-  const made = {}, plants = { trees: [], shrubs: [], meadow: [], grass: [] }
+  const made = {}, plants = { trees: [], shrubs: [], meadow: [], grass: [], posts: [] }
   class Batch {
     list = []; colours = new Numbers(); vertices = []
     face(points, colour, uv, index = [0, 1, 2, 0, 2, 3]) {

@@ -121,7 +121,6 @@ export function gradeStadium(grid) {
 }
 export function stadiumObstacles() {
   const shapes = []
-  for (const [u, v, , r] of [...schoolPines, ...schoolSnags]) barrier(school, u, v, r * 2, r * 2)
   function barrier(site, u, v, w, d, h) {
     const p = site.point
     shapes.push({

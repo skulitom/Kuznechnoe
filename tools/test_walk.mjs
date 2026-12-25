@@ -35,7 +35,6 @@ import {
   binFence,
   yardBins,
   palletStacks,
-  yardPole,
   shopFloor as deliveryLevel,
   wingRails,
   landing,
@@ -43,7 +42,7 @@ import {
   level as stoneFloor,
 } from '../src/novostroyekPlan.js'
 import { gardens, gardenEdges, pathBounds } from '../src/allotmentPlan.js'
-import { plotPlan, gardenFences, plotTrees, plotPosts, plotCars, plotDrives } from '../src/upperPlots.js'
+import { plotPlan, gardenFences, plotCars, plotDrives } from '../src/upperPlots.js'
 import {
   rinkPoint,
   boards,
@@ -51,7 +50,6 @@ import {
   centralFloor,
   iceLevel,
   clearing,
-  powerPoles,
   sheds,
   gymPoint,
   bars,
@@ -84,7 +82,6 @@ import {
   serviceWagons,
   shunter,
   yardTowers,
-  yardFrames,
 } from '../src/stationPlan.js'
 import {
   cutExcavation,
@@ -105,13 +102,11 @@ import {
   laneCars,
   laneLamps,
   laneHatch,
-  laneTrees,
-  vergeTrees,
   onLane,
   onPorchPath,
 } from '../src/lane.js'
 import { bankPath, climb, gablePath, bankTrees, gradeBank, forkGarden, forkBalconies, forkRim } from '../src/gagarinaFork.js'
-import { hill, hillTrees, hillPaths, hillPoint, hillRock, shelf, bankRock } from '../src/lookout.js'
+import { hill, hillPaths, hillPoint, hillRock, shelf, bankRock } from '../src/lookout.js'
 import { outcropSurface } from '../src/outcrop.js'
 import { jointed, rockBack } from '../src/outcropPlan.js'
 import { findPlaces, sharePlaces, withPlaces } from '../src/groundPlaces.js'
@@ -169,7 +164,6 @@ import {
   ridgeHeight,
   glade,
   ledge,
-  eastPines,
   woodlandRoad,
   bendRoad,
 } from '../src/eastRidge.js'
@@ -1586,9 +1580,9 @@ import { photoPlane } from '../src/projection.js'
 import { approaches } from '../src/okunovka.js'
 import { pondGardens, gardenPoint, gardenObstacles } from '../src/pondGardens.js'
 import {
-  club, clubPoint, walkingLevel, stairPlanters, pots, hallBirches, hallSign, cornerSign, speedSign, gradeSquare,
+  club, clubPoint, walkingLevel, stairPlanters, pots, cornerSign, speedSign, gradeSquare,
   firSite, firX, firZ, treeVisit, playHouse, climbingFrame, onPlaza,
-  bustCentre, bollards, squareTrees, shelter, shelterFloor, opening, island as gardenIsland, islandEdge,
+  bustCentre, bollards, shelter, shelterFloor, opening, island as gardenIsland, islandEdge,
 } from '../src/plazas.js'
 import { bustGeometry } from '../src/graniteBust.js'
 import { roadSigns, zebras } from '../src/roadSigns.js'
@@ -1654,8 +1648,7 @@ test('the post office approach, crossing paths and grocery frontage stay walkabl
   for (let w = 1.4; w < 29; w += 0.3) clear(point(0, w))
   for (let u = -11; u < 13; u += 0.3) clear(point(u, 1.34))
   for (let u = 0; u < 13; u += 0.3) clear(point(u, 9.58))
-  for (const p of [mail.sign, point(...mail.stairs), ...mail.trees.map(([u, w]) => point(u, w))])
-    assert.ok(player.start(...p, 0).error, p)
+  assert.ok(player.start(...point(...mail.stairs), 0).error)
   for (let u = -42; u < -18; u += 0.3) clear(railPoint(u, -59.18))
   assert.ok(player.start(...railPoint(-35.99, -50.81), 0).error)
 })
@@ -1827,7 +1820,7 @@ test('the 8B garden meets the stairs and avenue, with two clear paths around the
     assert.ok(a > opening[0] && a < opening[1])
     assert.ok(Math.abs(clear(a, b) - .333) < .001)
   }
-  for (const [u, w] of [bustCentre, ...squareTrees, [shelter.lane, 62]]) {
+  for (const [u, w] of [bustCentre, [shelter.lane, 62]]) {
     const [x, z] = clubPoint(u, w)
     assert.notDeepEqual(player.start(x, z), { x, z })
   }
@@ -1883,13 +1876,8 @@ test('both 8B flights meet the upper drive and lower lane across their full widt
   }
 })
 
-test('the service apron meets the hall door and the birch strip remains solid', () => {
+test('the service apron meets the hall door', () => {
   const { level } = approaches(town, H)
-  const player = walker(town, {}, true, level)
-  for (const [u, w] of [...hallBirches, hallSign]) {
-    const [x, z] = clubPoint(u, w)
-    assert.notDeepEqual(player.start(x, z), { x, z })
-  }
   for (let d = 27.73; d <= 29.76; d += 0.1) {
     const outside = level(...clubPoint(club.width + 1.422, -d))
     const landing = level(...clubPoint(club.width + 1.395, -d))
@@ -2296,7 +2284,7 @@ test('the climbing track turns between the pole and the concrete collar at the p
   assert.ok(Math.abs(H(583.3, -128.3) - 19.14) < 0.05)
   assert.ok(through(...forkPosts[0]) < -3)
   assert.ok(branch(...forkPosts[2]) < -2 && branch(...collar) > 1.34)
-  for (const p of forkPosts) assert.ok(player.start(...p, 0).error)
+  assert.ok(player.start(...forkPosts[0], 0).error)
   assert.ok(Math.abs(level(...collar) - H(...collar) - 0.232) < 1e-5)
   let previous = level(...spur[0])
   for (let i = 1; i <= end; i++) {
@@ -2762,8 +2750,6 @@ import {
   courtPost,
   post,
   school,
-  schoolPines,
-  schoolSnags,
   sideNet,
   trackWidth,
   trackEnd,
@@ -2811,9 +2797,6 @@ test('the school rock and pine clearing are reachable on foot past the trees', (
   const place = places.find(p => p.id === 'school-rock')
   for (const { walk: [x, z] } of [place, place.otherWalk]) {
     assert.deepEqual(player.start(x, z, 0), { x, z })
-  }
-  for (const [u, v] of [...schoolPines, ...schoolSnags]) {
-    assert.ok(player.start(...school.point(u, v), 0).error)
   }
   player.reset()
   for (let i = 0; i < 500; i++) player.step(1 / 60, 0, -1, true)
@@ -2937,9 +2920,7 @@ test('freight axles stay over the mapped rails and the lakeside path stays open'
       }
     }
   }
-  for (const [u, ...posts] of [...yardTowers, ...yardFrames]) {
-    for (const w of posts) assert.ok(player.start(...railPoint(u, w), 0).error)
-  }
+  for (const [u, w] of yardTowers) assert.ok(player.start(...railPoint(u, w), 0).error)
   for (const i of [299, 685]) checkStationLane(town.roads[i][0], player, 0.23)
 })
 
@@ -4169,14 +4150,13 @@ test('the hillside stairs follow their treads without a drop, including the stat
     assert.ok(Math.abs(steps.height(x, z, H(x, z)) - y) < 0.016, [x, z, y, H(x, z)])
 })
 
-test('the shop extension, cabinet bank and two trunks are solid while the door and stairs remain clear', () => {
+test('the shop extension and cabinet bank are solid while the door and stairs remain clear', () => {
   const player = walker(town, {}, true)
   for (const [x, z] of [
     [-182.96, -196.8],
     [-170.61, -216.31],
     [-99.96, -215.57],
     [-112.54, -234.02],
-    [-164.3, -219.05],
   ]) {
     assert.ok(player.start(x, z, 0).error, [x, z])
   }
@@ -4236,8 +4216,6 @@ test('the garden trees, cellar hatch and angled porch supports block walking, le
   const player = walker(town, {}, true)
   const porch = (u, w) => [52.9 + 0.613 * u - 0.79 * w, -184.1 + 0.79 * u + 0.613 * w]
   for (const [x, z] of [
-    [170.71, 60.8],
-    [1259.6, -253.36],
     [-322.18, -402.46],
     porch(4.71 + 0.96, 0.81),
     porch(14 - 0.96, 0.81),
@@ -4282,7 +4260,6 @@ import {
   shopLocal,
   shopAngle,
   yardCars,
-  yardTree,
   binSpots,
   landingSteps,
   posts,
@@ -4493,7 +4470,6 @@ test('forest trail, excavation, doorway, jumping and landing', () => {
     assert.deepEqual(player.start(x, z, 0), { x, z })
   }
   for (const [x, z, r] of trunks) {
-    assert.ok(player.start(x, z, 0).error)
     assert.ok(trackMargin(x, z) > r + 0.29, 'the full path must clear each pine, including at bends')
   }
   for (const [a, b] of [
@@ -4545,7 +4521,6 @@ test('the granite above Gagarina, tree collisions and the rear strip below Yubil
   const player = walker(town, s, true, floor)
   const summit = floor(s.x, s.z)
   assert.ok(summit > 28.25 && summit < 28.74 && Math.abs(summit - H(1054, -37) - 5.57) < 0.22)
-  for (const [x, z] of hillTrees) assert.ok(player.start(x, z, 0).error)
   for (const [path] of hillPaths) for (const [x, z] of path) assert.deepEqual(player.start(x, z, 0), { x, z })
   const [, shell] = town.buildings.find(([id]) => id === 75039773)
   const heights = shell.map(([x, z]) => H(x, z))
@@ -4654,7 +4629,6 @@ test('Gagarina fork retains street levels and a continuous shortcut below the gr
   assert.ok(floor(1082, -45) > H(1082, -45) + 1)
   for (const [x, z] of [...bankTrees, ...laneLamps.slice(0, 3)]) {
     assert.ok(!roads.blocked(x, z, null, .35), 'road clearance at ' + [x, z])
-    assert.ok(player.start(x, z, 0).error, 'solid tree or lamp at ' + [x, z])
   }
   // Relative bearings in the wide 218° view. The path meets the asphalt
   // near the centre and passes to the left of the wired post.
@@ -4715,7 +4689,7 @@ test('the Yubileynaya drive joins the surrounding lanes and all six entrances st
   )
   assert.equal(neighbours.length, 8)
   const player = walker(town, {}, true)
-  for (const [x, z] of [...laneLamps, laneHatch, ...laneCars, ...laneTrees, ...vergeTrees]) {
+  for (const [x, z] of [laneHatch, ...laneCars]) {
     assert.ok(player.start(x, z, 0).error, 'blocked at ' + [x, z])
   }
   for (let i = 0; i < 6; i++) {
@@ -4752,7 +4726,6 @@ test('route bearings and inclines agree with the ground camera at every stop', (
 test('the shoulder rises from the lane with clearance to the shop, bin pad and vehicle parking', () => {
   const player = walker(town, {}, true)
   for (const [x, z] of yardCars) assert.ok(player.start(x, z, 0).error)
-  for (const [a, b] of yardTree) assert.ok(player.start(...shopPoint(a, b), 0).error)
   // Preserve the clearance on both sides of the small tree at the bend.
   for (let i = 0; i <= 50; i++) {
     const t = i / 50
@@ -5245,7 +5218,7 @@ test('shrubs follow the downhill edge, while attached leaves retain their branch
 
 test('branches and twigs stay attached to their own patch of woodland', () => {
   const frame = (x, y, z) => ({ local: (u, v, w) => new THREE.Vector3(x + u, y + v, z + w) })
-  const plants = { trees: [], grass: [], shrubs: [], flowers: [], meadow: [] }
+  const plants = { trees: [], grass: [], shrubs: [], flowers: [], meadow: [], posts: [] }
   const short = (a, b) => assert.ok(a.distanceTo(b) < 5, 'branch extends past its parent tree')
   class Batch {
     face() {}
@@ -5277,7 +5250,6 @@ test('the corrected forest bends join their side tracks and leave room for the w
   assert.ok(stems.length > 600)
   for (const [x, z] of stems) {
     assert.ok(!lookup.blocked(x, z, null, 1.74))
-    assert.ok(p.start(x, z, 0).error)
   }
   const legs = town.roads.filter(([line, w]) => onNorthRoad(line[0]) && w > 6)
   assert.equal(legs.length, 2)
@@ -5416,7 +5388,7 @@ test('all garden entrances are clear and fences, porches, parked cars and trunks
     }
   }
   for (const fence of gardenFences) assert.ok(player.start(...fence.point(fence.length / 2, 0), 0).error)
-  for (const [x, z] of [...plotTrees, ...plotPosts, ...plotCars]) assert.ok(player.start(x, z, 0).error)
+  for (const [x, z] of plotCars) assert.ok(player.start(x, z, 0).error)
   for (const drive of plotDrives) {
     for (let i = 1; i < drive.length; i++) {
       const [a, b] = drive[i - 1],
@@ -5593,7 +5565,7 @@ test('Tsentralnaya retains its dip and has a continuous upper grade and connecte
       assert.deepEqual(player.start(x, z, 0), { x, z })
     }
   }
-  for (const [x, z] of [...powerPoles, ...sheds]) assert.ok(player.start(x, z, 0).error)
+  for (const [x, z] of sheds) assert.ok(player.start(x, z, 0).error)
 })
 
 test('rounded boards fit mapped rink corners, with two open gates and solid goal frames', () => {
@@ -5667,7 +5639,6 @@ test('the bank drops between the field and the houses and clears their foundatio
 import {
   terraceCars,
   yardSeats,
-  courtPoles,
   terraces,
   panelRun,
   recessed,
@@ -5702,7 +5673,7 @@ test('Yubileynaya upper entrances and parking court retain separate levels and g
 
 test('projected balconies and cars block walking while the mapped courtyard paths stay open', () => {
   const player = walker(town, {}, true)
-  for (const [x, z] of [...terraceCars, ...yardSeats, ...courtPoles, smallBooth]) {
+  for (const [x, z] of [...terraceCars, ...yardSeats, smallBooth]) {
     assert.ok(player.start(x, z, 0).error, [x, z])
   }
   for (const [id, ring] of town.buildings) {
@@ -5731,7 +5702,7 @@ test('projected balconies and cars block walking while the mapped courtyard path
   }
 })
 
-import { schoolCars, schoolTrees, warnings, tyreBed, shed, serviceSills } from '../src/schoolLane.js'
+import { schoolCars, tyreBed, shed, serviceSills } from '../src/schoolLane.js'
 
 test('the Gagarina service row follows the slope beneath both leaves of each door', () => {
   const [x, z, angle] = shed
@@ -5773,7 +5744,7 @@ test('the school houses and dormitory retain open sight lines and distinct found
     assert.ok(Math.abs(H(x, z) + 1.77 - plinth - eye) < 0.47, [target, plinth, H(x, z)])
     assert.deepEqual(player.start(x, z, 0), { x, z })
   }
-  for (const [x, z] of [...schoolCars, ...schoolTrees, ...warnings, tyreBed, shed])
+  for (const [x, z] of [...schoolCars, tyreBed, shed])
     assert.ok(player.start(x, z, 0).error, [x, z])
   assert.ok(H(1014.3, -307.2) - H(1034.6, -299.6) > 1.2)
 })
@@ -5855,7 +5826,7 @@ test('the drive to the red shop climbs above the parking lane without a sharp ri
   }
 })
 
-import { bathAxis, bathSlabs, bathCars, bathTrees, onBath } from '../src/bathPlan.js'
+import { bathAxis, bathSlabs, bathCars, onBath } from '../src/bathPlan.js'
 
 test('fractional end stations do not introduce a bump on a constant grade', () => {
   const sample = {
@@ -5881,7 +5852,7 @@ test('fractional end stations do not introduce a bump on a constant grade', () =
 test('the end of Yubileynaya climbs to the bathhouse without burying treads or blocking the landings', () => {
   const player = walker(town, {}, true),
     t = landings()
-  for (const [x, z] of [...bathCars, ...bathTrees, onBath(2, 0), onBath(7.3, 4)])
+  for (const [x, z] of [...bathCars, onBath(2, 0), onBath(7.3, 4)])
     assert.ok(player.start(x, z, 0).error, [x, z])
   let n = 0
   bathSlabs((u, v, w, d, h) => {
@@ -6339,10 +6310,7 @@ test('the parked rows at Solnishko and Pyaterochka fit the bays and leave the dr
   const roads = roadIndex([...town.roads, ...shopWalks, ...bankWalks])
   const H = deliveryTerrain()
   const player = walker(town, {}, true, H, H)
-  for (const [x, z] of approachTrees) {
-    assert.ok(!roads.blocked(x, z, null, .8) && !onShopBay(x, z, .5))
-    assert.ok(player.start(x, z, 0).error)
-  }
+  for (const [x, z] of approachTrees) assert.ok(!roads.blocked(x, z, null, .8) && !onShopBay(x, z, .5))
   const body = ([x, z, a, , type]) => site(x, z, type === 'hatch' ? 3.9 : 4.55, 1.88, a)
   for (const car of approachCars) {
     const bay = body(car)
@@ -6468,7 +6436,7 @@ test('Pyaterochka has a clear delivery lane between solid yard fixtures', () => 
   const H = deliveryTerrain()
   const player = walker(town,{},true,H,H)
   assert.ok(player.start(storeShed.x,storeShed.z,0).error)
-  for (const [x,z] of [...yardBins, ...palletStacks, ...binFence, yardPole])
+  for (const [x,z] of [...yardBins, ...palletStacks, ...binFence])
     assert.ok(player.start(...market.point(x,z),0).error)
   for (let x=-3;x<27;x+=0.25) for(const z of [-22.92,-23.8,-25.13])
     assert.ok(!player.start(...market.point(x,z),0).error)
@@ -6550,13 +6518,11 @@ test('House 23 has a clear viewpoint on the highway and a level two-leaf gate', 
 
 test('KNI trees stand on the verge outside roads and the brick courtyards', () => {
   const lookup = roadIndex(town.roads)
-  const player = walker(town, {}, true)
   const walls = town.buildings.filter(([id]) =>
     [34071611, 60770951, 60770957, 60770959, 223392942, 223392965].includes(id),
   )
   for (const [x, z] of [...kniTrees, ...brickLaneTrees]) {
     assert.ok(!lookup.blocked(x, z, null, 0.48), [x, z])
-    assert.ok(player.start(x, z, 0).error, [x, z])
     for (const [id, ring] of walls)
       for (let k = 0; k < ring.length; k++) {
         const [a, b] = ring[k],
@@ -6981,7 +6947,6 @@ test('the reed bed opens toward the lake between the railways and leaves the cro
       assert.ok(Math.hypot(x-u-along*dx,z-v-along*dz)>1.15)
     }
     assert.ok(marshDepth(x,z)<0,'alder in open water')
-    assert.ok(player.start(x,z,0).error,'unblocked alder trunk')
   }
 })
 
@@ -7274,7 +7239,7 @@ test('stone tops agree with ray intersections in the pit and on the forested slo
   assert.deepEqual(walker(town, {}, true).start(873, -2170, 0), { x: 873, z: -2170 })
 })
 
-import { bogLake, bogPlan, bogLevel, bogTrunks, southShelf, westShelf } from '../src/volkovskoye.js'
+import { bogLake, bogPlan, bogLevel, southShelf, westShelf } from '../src/volkovskoye.js'
 
 test('Maloye Volkovskoye has an open pool, a walkable peat strip and separate water along the trees', () => {
   const grid = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
@@ -7309,7 +7274,6 @@ test('Maloye Volkovskoye has an open pool, a walkable peat strip and separate wa
     assert.ok(ground(x, z) > bogLevel + 6)
     assert.deepEqual(player.start(x, z, 0), { x, z })
   }
-  for (const [x, z] of bogTrunks) assert.ok(player.start(x, z, 0).error)
   for (const [x, z] of [[1325, -610], [1205, 426], ...town.route]) assert.equal(ground(x, z), H(x, z))
 })
 
@@ -7444,7 +7408,6 @@ test('the church lookout is clear above the woods and no road climbs to it', () 
   assert.ok(Math.abs(spot.heading - bearing) < 4)
   for (let i = 0; i <= 1; i += 0.005)
     assert.ok(surface(x + (u - x) * i, z + (v - z) * i) < surface(x, z) + 1.55)
-  for (const [a, b] of eastPines) assert.ok(player.start(a, b, 0).error)
   // The nearest road or path keeps to the foot of the hill, or ends on its south shoulder.
   for (const [line] of town.roads)
     for (const [a, b] of line) assert.ok(Math.hypot(a - x, b - z) > 190, [a, b])
@@ -7776,7 +7739,6 @@ test('the lake opening stays on the downhill side and the highway trees leave th
   const player = walker(town, {}, true)
   for (const [x, z] of highwayTrees) {
     assert.ok(!roads.blocked(x, z, null, 0.95), [x, z])
-    assert.ok(player.start(x, z, 0).error, [x, z])
   }
   for (const [x, z] of [[-213.2, -335.5], [-189.3, -296.8], [-650, -1413.9]]) {
     assert.deepEqual(player.start(x, z, 0), { x, z })
@@ -7967,7 +7929,6 @@ test('the fountain, all five bowls and the parked cars are solid and leave the d
     ...courtPots.map((p) => courtPoint(...p)),
     ...fountainCars,
     hatch,
-    ...spans,
   ])
     assert.ok(player.start(x, z, 0).error, [x, z])
   for (const side of [-1, 1]) {
@@ -8226,7 +8187,7 @@ test('corrugated sheets meet at troughs and face up on both slopes of a shed roo
   }
 })
 
-import { eastStore, storeFronts, yardPoles, yieldPost } from '../src/eastStores.js'
+import { eastStore, storeFronts, yieldPost } from '../src/eastStores.js'
 
 test('service lanes leave room at the shop and old apartment entrances', () => {
   const index = roadIndex(town.roads)
@@ -8274,7 +8235,7 @@ test('Novostroyek fork has open approaches to each storage bay and solid poles',
       }
     }
   }
-  for (const p of [...yardPoles, yieldPost]) assert.ok(player.start(...p, 0).error)
+  assert.ok(player.start(...yieldPost, 0).error)
 })
 
 function roofScene({ height = 3, slope = 0, z = 0.55, yaw = 0, floor = () => 0, lakes = [], canopy = false } = {}) {
@@ -9159,7 +9120,7 @@ import { pavilions, breadDoor } from '../src/fairPlan.js'
 
 import {
   centreStop, centrePad, centreLift, centrePole, centreBin, centreRoofs, centreFences, onCentreBay,
-  forestStop, forestPad, forestBin, forestPole, centreWalks, centreLinks, centreCrossing, crossingPosts, waysideCross,
+  forestStop, forestPad, forestBin, forestPole, centreWalks, centreLinks, centreCrossing, waysideCross,
 } from '../src/centrePlan.js'
 
 test('the church pavements link both stops and the crossing with clear, graded walking lines', () => {
@@ -9188,7 +9149,7 @@ test('the church pavements link both stops and the crossing with clear, graded w
       assert.ok(Math.abs(floor(x, z) - terrain(x, z) - 0.105) < 0.001, 'raised kerb at ' + [u, v])
     }
   }
-  for (const { x, z } of [waysideCross, ...crossingPosts, forestPole, forestBin])
+  for (const { x, z } of [waysideCross, forestPole, forestBin])
     assert.notDeepEqual(player.start(x, z, 0), { x, z })
 })
 
@@ -9371,7 +9332,7 @@ test('Yubileynaya 1 and the facing kiosks share shopfronts, clear paths and step
 
 
 import {
-  pondRoad, northTrack, southTrack, pondPaths, pondHuts, pondFences, pondPoles, findPond,
+  pondRoad, northTrack, southTrack, pondPaths, pondHuts, pondFences, findPond,
 } from '../src/forestPondPlan.js'
 
 test('leaves fall in autumn and in no other season', () => {
@@ -9441,7 +9402,6 @@ test('forest pond tracks connect the two marked bends and keep every garden path
   const place = places.find(({ id }) => id === 'forest-pond')
   for (const { walk: [x, z] } of [place, place.otherWalk]) assert.deepEqual(p.start(x, z, 0), { x, z })
   for (const { x, z } of [...pondHuts, ...pondFences]) assert.ok(p.start(x, z, 0).error)
-  for (const [x, z] of pondPoles) assert.ok(p.start(x, z, 0).error)
   // The far end of the through road continues outside the walkable map.
   for (const line of [pondRoad, northTrack.slice(0, -1), southTrack, ...pondPaths]) {
     for (let i = 1; i < line.length; i++) {

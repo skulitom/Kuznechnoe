@@ -96,6 +96,5 @@ export function restHouseObstacles() {
   return [
     { ring: quad(0, front.length, -front.depth, 0) },
     { ring: quad(tower.left, tower.right, -0.1, tower.out) },
-    ...[...birches, ...saplings].map(([u, w]) => ({ ring: quad(u - 0.14, u + 0.14, w - 0.14, w + 0.14) })),
   ]
 }

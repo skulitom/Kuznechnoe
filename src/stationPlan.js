@@ -255,11 +255,9 @@ export function depotObstacles() {
   const blueMid = cabStart + (carLength * cars) / 2
   rect(blueMid, blueW(blueMid), carLength * cars, 3.46, blueTurn)
   for (const { u, w, length, turn } of islandTrain) rect(u, w, length, 3.15, turn)
-  for (const [u, w] of wirePosts) rect(u, w, 0.24, 0.23)
   // The pipe rails of the steps up to the duty office.
   const bankRail = (x, z) => datum + flightLine(-railLocal(x, z)[1]) + .98
   for (const k of [-1, 1]) rect(flight.u + k * handrail.off, -(flight.from + flightEnd) / 2, .055, flightEnd - flight.from + .2, 0, { top: bankRail })
-  rect(wirePosts[2][0] - 1.43, wirePosts[2][1], 0.24, 0.23)
   const { base, left, right } = accessRamp
   const rampRail = (x, z) => {
     const t = Math.max(0, Math.min(1, (base.u - railLocal(x, z)[0]) / base.length))
@@ -270,10 +268,6 @@ export function depotObstacles() {
   for (const [u, w, angle] of serviceWagons) rect(u, w, 13.46, 3.14, angle)
   rect(...shunter.slice(0, 2), 16.05, 3.14, shunter[2])
   for (const [u, w] of yardTowers) rect(u, w, 1.25, 1.25)
-  for (const [u, near, far] of yardFrames) {
-    rect(u, near, 0.26, 0.26)
-    rect(u, far, 0.26, 0.26)
-  }
   rect(31.45, -2.37, 3.36, 0.09, 0, { top: () => datum + deck + 2.375 })
   rect(31.45, -2.02, 2.87, 0.52, 0, { top: () => datum + deck + 0.481 })
   for (const u of [29.84, 33.06]) rect(u, -1.99, 0.05, 0.78, 0, { top: () => datum + deck + 2.375 })

@@ -174,9 +174,3 @@ export function townOpening(x, z, h) {
   const [s, off] = road.along(x, z)
   return s > 962 && s < 1002 && off > -15 && off < -4 && h > 8 || off < 0 && off > -13 && poles.some(p => abs(p[0] - s) < 2.4 && abs(p[1] - off) < 2.4)
 }
-
-const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
-export const townObstacles = data => [
-  ...townGrowth(data).trees.filter(([, , h]) => h > 8).map(([x, z, h]) => ({ ring: square(x, z, .011 * h + .06) })),
-  ...poles.map(p => ({ ring: square(...poleSpot(p).slice(0, 2), .17) })), ...[...prioritySigns, ...crossingSigns, stopSign].map(p => ({ ring: square(p.x, p.z, .07) })),
-]

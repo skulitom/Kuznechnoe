@@ -460,6 +460,7 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
   wood.finish(scene, furrowed).name = 'tower trees'
   white.finish(scene, new T.MeshLambertMaterial({ vertexColors: true })).name = 'tower birch'
   plants.trees.push(...lotTrees, ...knollTrees)
+  for (const [x, z, h, r] of [...pines, [...birch, .165], ...oldTrees.map(([x, z, h, stems]) => [x, z, h, .15 + .06 * stems])]) plants.posts.push(x, H(x, z) + h, z, r)
   for (const [x, z, h] of knollShrubs) plants.shrubs.push(x, H(x, z) - .1, z, h, 5, .3, .55, .4)
 
   // Straw-coloured tufts come through the thin snow all winter.

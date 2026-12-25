@@ -28,7 +28,8 @@ export function grove(H, seed, leaf = 1) {
   const rand = () => (seed = roll(seed)) / 4294967296
   const between = (a, b) => a + (b - a) * rand()
   const { wood, buffers } = timber()
-  const shoots = [], needles = [], shrubs = []
+  // The trunks stop a person: x, top, z, radius.
+  const shoots = [], needles = [], shrubs = [], posts = []
   const side = V(), across = V()
   // Turn away from a limb by an angle, in a direction around its axis.
   function away(d, angle, spin) {
@@ -105,6 +106,7 @@ export function grove(H, seed, leaf = 1) {
       const foot = V(x + cos(around) * out, y - 0.22, z + sin(around) * out)
       const splay = stems > 1 ? between(0.09, 0.2) : 0, girth = stems > 1 ? r * between(0.62, 0.86) : r
       const dir = V(cos(around) * splay + lean[0] / h, 1, sin(around) * splay + lean[1] / h).normalize()
+      posts.push(foot.x, y + h, foot.z, girth)
       const ankle = foot.clone().addScaledVector(dir, 0.22 + lime * between(0.92, 1.06))
       const white = lime > 0.3
       wood(foot, foot.clone().addScaledVector(dir, 0.42), girth * 1.36, girth * 1.1, white ? washFoot : bark)
@@ -139,6 +141,7 @@ export function grove(H, seed, leaf = 1) {
   // An old bole cut back to stubs, with one long limb left on it.
   function pruned(x, z, h, r, { lean = [0.4, 0], stubs = [] } = {}) {
     const y = H(x, z), bark = 0x4a4137, trunk = [V(x, y - 0.25, z)]
+    posts.push(x, y + h, z, r)
     wood(trunk[0], V(x, y + 0.5, z), r * 1.35, r * 1.12, washFoot)
     wood(V(x, y + 0.46, z), V(x, y + 1.12, z), r * 1.12, r * 1.04, wash)
     let at = V(x, y + 1.08, z)
@@ -162,6 +165,7 @@ export function grove(H, seed, leaf = 1) {
   // A mature Scots pine: a long clear bole, orange above, and an open, flattened crown.
   function pine(x, z, h, r, { clear = 0.5, spread = 0.2, lean = 0.03 } = {}) {
     const y = H(x, z), a0 = rand() * 6.28, joints = 13, trunk = [V(x, y - 0.2, z)]
+    posts.push(x, y + h, z, r)
     const low = new T.Color(0x5a5046), high = new T.Color(0x94664a)
     for (let i = 1; i <= joints; i++) {
       const t = i / joints, off = h * lean * (t + 0.35 * sin(5.1 * t + a0))
@@ -274,15 +278,16 @@ export function grove(H, seed, leaf = 1) {
 
   // `seed` says where the dice have got to. The pictures of the needles and the hedge go on from there.
   const settled = () => ({
-    wood: buffers(), shoots: new Float32Array(shoots), canes: new Float32Array(canes), shrubs: new Float64Array(shrubs), cards, needles, seed,
+    wood: buffers(), shoots: new Float32Array(shoots), canes: new Float32Array(canes), shrubs: new Float64Array(shrubs), cards, needles, posts, seed,
   })
   return { broad, pruned, pine, sapling, bush, hedge, settled }
 }
 
 // Each site gets meshes of its own, so the far one can be culled.
-export function raiseTrees({ scene, assets, plants, season, overcast }, { wood, shoots, canes, shrubs, cards, needles, seed }, reach) {
+export function raiseTrees({ scene, assets, plants, season, overcast }, { wood, shoots, canes, shrubs, cards, needles, posts, seed }, reach) {
   const rand = () => (seed = roll(seed)) / 4294967296, mesh = timberMesh(wood, assets)
   for (const v of shrubs) plants.shrubs.push(v)
+  plants.posts.push(...posts)
   mesh.name = 'old trees'
   scene.add(mesh)
   fineTwigs(scene, shoots, 0x2b251f, reach, 0.72, 0.0125)

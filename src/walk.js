@@ -3,16 +3,13 @@ import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { seatTaken, walkers } from './partyPlayers.js'
 import { shopId as marketId, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
-import { hatch, spans } from './pioneerGreen.js'
+import { hatch } from './pioneerGreen.js'
 import { pionerskaya, streetObstacles } from './pionerskayaPlan.js'
 import { molodyozhnaya, streetObstacles as youthObstacles } from './molodyozhnayaPlan.js'
 import { yubileynaya, yubileynayaObstacles } from './yubileynayaPlan.js'
 import { basin, potRings } from './fountainPlan.js'
 import { novBuildings, yardFences } from './novYards.js'
 import { churchBarriers, parishId } from './churchPlan.js'
-import { eastPines } from './eastRidge.js'
-import { bogTrunks, nearBog } from './volkovskoye.js'
-import { bankClumps } from './marshAlders.js'
 import { marshCrossing } from './railMarsh.js'
 import { waterField } from './swimming.js'
 import { crouchDrop, eyeSink, shoulderHeight, under } from './dive.js'
@@ -20,7 +17,7 @@ import { clasp } from './gripPlan.js'
 import { firm, slick } from './tread.js'
 import { kioskId } from './fairPlan.js'
 import { easternObstacles } from './novostroyekPlan.js'
-import { pondObstacles, pondFences } from './forestPondPlan.js'
+import { pondHuts, pondFences } from './forestPondPlan.js'
 import { gardens, gardenEdges, panelHeight } from './allotmentPlan.js'
 import { squareObstacles, firX, firZ, firSite } from './plazas.js'
 import { laneObstacles } from './zelyonaya.js'
@@ -33,9 +30,8 @@ import { gardenStreetObstacles, isGardenStreetHouse } from './gardenStreetsPlan.
 import { isMiddleHome, middleObstacles } from './tsentralnayaHomesPlan.js'
 import { dormitoryId, isLadozhskayaHouse, ladozhskayaObstacles } from './ladozhskayaPlan.js'
 import { isRedrawn, longHouses, southObstacles } from './southRoadPlan.js'
-import { roadsideShop, townObstacles } from './novostroyekRoadPlan.js'
 import { stationRoadsObstacles } from './stationRoadsPlan.js'
-import { lakePlan, lanePlan, plotPlan, roadPlan, gardenFences, plotTrees, plotPosts } from './upperPlots.js'
+import { lakePlan, lanePlan, plotPlan, roadPlan, gardenFences } from './upperPlots.js'
 import { lakeApproach } from './lakeRoad.js'
 import { centralObstacles, iceLevel, onRink } from './centralPlan.js'
 import { creekObstacles } from './creekPlan.js'
@@ -50,16 +46,12 @@ import { cornerObstacles, cornerShops, hotel, serviceHouse, vergeObstacles } fro
 import { hallId, pineRoadObstacles } from './pineRoadPlan.js'
 import { shelterObstacles } from './entrancePlan.js'
 import { urns } from './bins.js'
-import { railStop, stopSign, returnSign, litterBin, railSigns, bendPriority, bendTrees, plotScreens, porch as bendPorch } from './railBendPlan.js'
+import { railStop, stopSign, returnSign, litterBin, railSigns, bendPriority, plotScreens, porch as bendPorch } from './railBendPlan.js'
 import { vergeRail, spanFeet } from './crossingYard.js'
-import { centreRoofs, centreFences, centrePlatforms, crossingPosts, waysideCross, gardenPoles } from './centrePlan.js'
+import { centreRoofs, centreFences, centrePlatforms, waysideCross } from './centrePlan.js'
 import { signalFoot, wirePosts } from './railFootpath.js'
 import { forkPosts } from './pondFork.js'
 import { culvertInlet } from './shoreline.js'
-import { northStand } from './northRoad.js'
-import { lakeWood } from './lakeWoods.js'
-import { hillTrees, gardenLamp } from './lookout.js'
-import { trunks } from './forestPlan.js'
 import {
   aboard, trainBlocked, trainSeat, depotObstacles, stationFloor, datum, deck,
   express, railPoint, railLocal, bearing,
@@ -96,7 +88,6 @@ import { clamp } from './landscape.js'
 import { hikeBlocked } from './hikePlan.js'
 import { openGround } from './outskirts.js'
 import { loversBlocked } from './loversRockPlan.js'
-import { shoreBlocked } from './shoreRockPlan.js'
 
 // The box round everything that is open. Near its edges only some ways are, see outskirts.js.
 export { bounds } from './outskirts.js'
@@ -139,10 +130,10 @@ function halve(good, bad, passes, times) {
   return good
 }
 
-// The room between the middle of a body and a wall or the bark of a tree. Something small in the
-// air needs next to none. Once the drawn faces are measured, those tell where the walls end that
-// have no height of their own, and until then nothing flies over such a wall.
-const body = { wall: 0.42, bark: 0.29 }, small = { wall: 0.03, bark: 0.09 }, seen = { ...small, faces: true }
+// The room between the middle of a body and a wall. Something small in the air needs next to none,
+// and it comes that much closer to a trunk. Once the drawn faces are measured, those tell where the
+// walls end that have no height of their own, and until then nothing flies over such a wall.
+const body = { wall: 0.42, bark: 0 }, small = { wall: 0.03, bark: 0.2 }, seen = { ...small, faces: true }
 
 // The soles stay on the same surface as the view and collision height lower.
 const standingHeight = 1.87
@@ -238,7 +229,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const ring of laneThings) index(ring)
     for (const ring of lakeThings) index(ring)
     for (const lot of [...plotPlan(data.buildings), ...lanePlan(data.buildings), ...roadPlan(data.buildings), ...lakePlan(data.buildings)]) index(lot.returns)
-    for (const item of [...pondObstacles, ...gardens, ...novBuildings]) index(item.ring)
+    for (const item of [...pondHuts, ...gardens, ...novBuildings]) index(item.ring)
     for (const { ring, i } of [...gardenEdges, ...pondFences, ...yardFences(data)]) index({ ring, height: panelHeight(i) })
     for (const { ring, wire, height } of gardenFences) index({ ring, height: height ?? (wire ? 1.026 : 1.18) })
     for (const [hut] of cornerHuts) index(hut.ring)
@@ -248,7 +239,6 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       for (const ring of shelterObstacles(stop, pole)) index(ring)
       index({ ring: bin.ring, height: 0.76 })
     }
-    for (const post of crossingPosts) index(post.ring)
     index(waysideCross.ring)
     for (const p of [
       ...easternObstacles(),
@@ -261,8 +251,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       ...(lakeApproach(data)?.obstacles || []),
     ])
       index(p)
-    for (const [x, z] of [hatch, ...spans, signalFoot, ...wirePosts, ...forkPosts, ...bankClumps, ...plotTrees, ...plotPosts, ...gardenPoles]) {
-      const r = x === hatch[0] ? 0.586 : x === signalFoot[0] ? 0.287 : 0.14
+    for (const [[x, z], r] of [[hatch, 0.586], [signalFoot, 0.287], ...[...wirePosts, forkPosts[0]].map((p) => [p, 0.14])]) {
       index([
         [x - r, z - r],
         [x + r, z - r],
@@ -271,14 +260,6 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       ])
     }
   }
-  if (data.roads)
-    for (const [x, z, , r] of [...northStand(data.roads).trunks, ...bendTrees, ...lakeWood(data).stems.map((t) => [t.x, t.z, t.h, t.r])])
-      index([
-        [x - r, z - r],
-        [x + r, z - r],
-        [x + r, z + r],
-        [x - r, z + r],
-      ])
   for (const p of westObstacles(data)) index(p)
   for (const p of eastObstacles(data)) index(p)
   if (hasSun) for (const p of shopObstacles()) index(p)
@@ -310,7 +291,6 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (data.buildings.some(([id]) => cornerShops.has(id))) for (const item of cornerObstacles()) index(item)
   if (data.buildings.some(([id]) => id === hallId)) for (const item of pineRoadObstacles(data)) index(item)
   if (data.buildings.some(([id]) => id === longHouses[0].id)) for (const item of southObstacles(data)) index(item)
-  if (data.buildings.some(([id]) => id === roadsideShop)) for (const item of townObstacles(data)) index(item)
   for (const item of stationRoadsObstacles(data)) index(item)
   if (data.buildings.some(([id]) => id === 223392936)) {
     for (const { ring } of newPlots) index(ring)
@@ -441,7 +421,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Trunks, posts and anthills are round. Whoever is inside one, after a jump from
   // another place, can still walk out of it, and what is above its top goes past.
   function against(x, z, moving, clearance, size) {
-    const own = moving && size === body, wide = size.bark - body.bark - (own ? 0.06 : 0)
+    const own = moving && size === body, wide = own ? -0.06 : -size.bark
     let hit = false
     round?.(x, z, (a, b, r, top) => {
       const d = Math.hypot(x - a, z - b)
@@ -510,22 +490,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (hasMarket && shopBlocked(x, z, s) && under(25, baseSurface(x, z) + 5.5)) return 'wall'
     if (powerFence && powerDoorBlocked(x, z, s) && under(baseSurface(x, z) + 3, baseSurface(x, z) + 3)) return 'wall'
     if (!size.faces && marshCrossing(x, z) === 'rail') return 'wall'
-    if (x > 1570 && x < 1596 && z > 442 && z < 474)
-      for (const [a, b, , r] of eastPines) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
-    if (nearBog(x, z))
-      for (const [a, b, , r] of bogTrunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
     if (!openGround(x, z)) return 'edge'
     if (against(x, z, moving, clearance, size)) return 'tree'
-    if (hikeBlocked(x, z) || loversBlocked(x, z) || shoreBlocked(x, z)) return 'tree'
-    if (x > 1105 && x < 1145 && z > 141 && z < 167)
-      for (const [a, b, r] of trunks) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
-    if (
-      (x - gardenLamp[0]) ** 2 + (z - gardenLamp[1]) ** 2 < 0.4 ** 2 ||
-      (x - 1228.36) ** 2 + (z - 9.03) ** 2 < 0.36 ** 2
-    )
-      return 'wall'
-    if (x > 1061 && x < 1119 && z > -55 && z < -5)
-      for (const [a, b, , r] of hillTrees) if ((x - a) ** 2 + (z - b) ** 2 < (r + size.bark) ** 2) return 'tree'
+    if (hikeBlocked(x, z) || loversBlocked(x, z)) return 'tree'
     const test = grid.get(cell(x) * 256 + cell(z))
     if (!test) return
     for (const b of test) {

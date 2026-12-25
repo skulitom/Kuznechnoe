@@ -133,7 +133,7 @@ test('a walker can go along the lanes and to every front door', () => {
   for (const { x, z } of [...lakeSheds, ...glasshouses].filter((s) => s.z < 1900)) assert.ok(player.start(x, z, 0).error, [x, z])
   const place = places.find((p) => p.id === 'zaozyornaya')
   for (const [x, z] of [place.walk, place.otherWalk.walk]) assert.deepEqual(player.start(x, z, 0), { x, z })
-  assert.ok(lakeThings.every((ring) => ring.length === 4 && ring.flat().every(Number.isFinite)))
+  assert.ok(lakeThings.every((o) => (o.ring ?? o).length === 4 && (o.ring ?? o).flat().every(Number.isFinite)))
 })
 
 test('the surveyed trees give way to the plots, not to the wood', () => {

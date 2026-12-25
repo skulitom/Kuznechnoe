@@ -385,7 +385,7 @@ const strip = ([a, b], [c, d], r = .07) => {
 }
 export function gardenStreetObstacles() {
   return [
-    ...houses.map(h => h.ring), ...greenhouses.map(h => h.ring), ...poleRuns.flat().map(([x, z]) => square(x, z, .16)), ...trees.filter(([, , h]) => h > 5).map(([x, z, h]) => square(x, z, h > 9 ? .18 : .12)),
+    ...houses.map(h => h.ring), ...greenhouses.map(h => h.ring),
     ...woodpiles.map(([x, z, a, l]) => ({ ring: site(x, z, l, .9, a).ring, height: 1.1 })), ...tanks.map(([x, z, r, h]) => ({ ring: square(x, z, r * .85), height: h })),
     ...fences.flatMap(({ points, high }) => points.slice(1).map((p, i) => ({ ring: strip(points[i], p), height: high }))),
   ]

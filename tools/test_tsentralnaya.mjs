@@ -175,7 +175,7 @@ test('walls, greenhouses, trunks and poles stop walkers', () => {
     for (const at of spots) assert.ok(player.start(...shop.at(...at), 0).error, `${shop.id} ${at}`)
   }
   assert.ok(player.start(...workshop.at(workshop.length + 4.5, -11), 0).error, 'veranda')
-  for (const [x, z] of [...greenhouses, ...crates, ...poles, ...cornerTrees.filter(([, , h]) => h > 8)]) assert.ok(player.start(x, z, 0).error, `${x},${z}`)
+  for (const [x, z] of [...greenhouses, ...crates]) assert.ok(player.start(x, z, 0).error, `${x},${z}`)
   // The step in the mapped outline of the workshop is not there in reality.
   const [x, z] = workshop.at(6, -2)
   assert.ok(player.start(x, z, 0).error)

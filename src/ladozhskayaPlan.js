@@ -231,11 +231,10 @@ export function ladozhskayaObstacles() {
     list.push({ ring: block((a + x) / 2, (b + z) / 2, hypot(x - a, z - b), .12, turn), height: 1.9 })
   })
   list.push({ ring: block(gritHeap.x, gritHeap.z, gritHeap.w * .7, gritHeap.d * .7, .3), height: 1 })
-  list.push({ ring: block(...lampPole, .4) }, { ring: block(...pole, .36) }, { ring: block(...shopPole, .36) }, { ring: block(...gasPost, .12), height: 1.5 })
+  list.push({ ring: block(...gasPost, .12), height: 1.5 })
   for (const [x, z, r, h] of wells) list.push({ ring: block(x, z, 1.7 * r), height: h })
   for (const [x, z, w, h, turn] of stones) list.push({ ring: block(x, z, w * .8, w * .6, turn), height: h * .8 })
   for (const [x, z, turn, w, d] of sheds) list.push({ ring: block(x, z, w, d, turn) })
   list.push({ ring: block(...maple, .62) })
-  for (const [x, z, h] of trees) if (h > 5) list.push({ ring: block(x, z, .034 * h) })
   return list
 }

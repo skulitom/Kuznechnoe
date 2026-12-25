@@ -41,7 +41,6 @@ export const hillCars = [
   [-298.92, -418.8, 2.14, 0x42535a, 'wagon'],
 ]
 export function hillObstacles(at) {
-  for (const p of trees) at(p)(0, 0, 0.27, 0.27)
   at(hut)(0, 0, 1.36, 1.36)
   at(hut)(1.85, 0, 2.44, 0.73)
   at(hut)(-1.18, 0, 1.07, 0.82)

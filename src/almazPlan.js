@@ -187,7 +187,7 @@ const strip = ([a, b], [c, d], r = .07) => {
 }
 export function almazObstacles() {
   return [
-    ...houses.map(h => h.ring), greenhouse.ring, ...poleRuns.flat().map(([x, z]) => square(x, z, .16)), ...spruces.filter(([, , h]) => h > 5).map(([x, z]) => square(x, z, .16)),
+    ...houses.map(h => h.ring), greenhouse.ring,
     ...piles.map(([x, z, a, l]) => ({ ring: site(x, z, l, .9, a).ring, height: .9 })), ...heaps.map(([x, z, r]) => ({ ring: square(x, z, r * .7), height: 1.1 })),
     ...fences.flatMap(({ points, high, worn }) => worn ? [] : points.slice(1).map((p, i) => ({ ring: strip(points[i], p), height: high }))),
   ]

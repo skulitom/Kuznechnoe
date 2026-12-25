@@ -247,7 +247,7 @@ const strip = ([a, b], [c, d], r = .07) => {
 export function middleObstacles() {
   return [
     ...solids.filter(s => s !== canopy && !frames.includes(s)).map(s => s.ring), ...frames.map(({ ring, high }) => ({ ring, height: high })),
-    ...[...trees, ...thicket].filter(([, , h]) => h > 5).map(([x, z, h]) => square(x, z, h > 15 ? .22 : .16)), ...pillars.map(([x, z]) => square(x, z, .3)),
+    ...pillars.map(([x, z]) => square(x, z, .3)),
     ...heaps.map(([x, z, r, w, h]) => ({ ring: site(x, z, r * 1.2, w * 1.2, up).ring, height: h * .8 })), ...tyres.map(([x, z]) => ({ ring: square(x, z, .3), height: .46 })),
     ...fences.flatMap(({ points, high, worn }) => worn ? [] : points.slice(1).map((p, i) => ({ ring: strip(points[i], p), height: high }))),
     ...wickets.map(({ p: [x, z], a, wide, high }) => ({ ring: strip([x - wide / 2 * cos(a), z - wide / 2 * sin(a)], [x + wide / 2 * cos(a), z + wide / 2 * sin(a)]), height: high })),

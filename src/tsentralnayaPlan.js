@@ -308,8 +308,5 @@ export function cornerObstacles() {
     { ring: block(woodpile[0], woodpile[1], woodpile[2], woodpile[3], woodpile[4]), height: 1.2 },
     ...crates.map(([x, z, w, d, h, a]) => ({ ring: block(x, z, w, d, a), height: h })),
     ...kerbBlocks.map(([x, z, w, d, h, a]) => ({ ring: block(x, z, w, d, a), height: h })),
-    ...cornerTrees.filter(([, , h]) => h > 8).map(([x, z]) => ({ ring: block(x, z, 0.3, 0.3) })),
-    ...fruitTrees.map(([x, z]) => ({ ring: block(x, z, 0.2, 0.2) })),
-    ...poles.map(([x, z]) => ({ ring: block(x, z, 0.24, 0.24) })),
   ]
 }

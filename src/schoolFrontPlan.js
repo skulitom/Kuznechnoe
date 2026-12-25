@@ -87,6 +87,5 @@ export function schoolFrontObstacles() {
     const u = doorway + side, r = portico.thick / 2
     list.push({ ring: [[u - r, portico.from], [u + r, portico.from], [u + r, portico.to], [u - r, portico.to]].map((p) => outside(...p)) })
   }
-  for (const [x, z] of lamps) list.push({ ring: [[x - .08, z - .08], [x + .08, z - .08], [x + .08, z + .08], [x - .08, z + .08]] })
   return list
 }

@@ -226,11 +226,8 @@ export function stationGrowth(data) {
 // Rough granite between the road and the drive of 51/1.
 export const cornerBlocks = data => present(data) ? [[660.6, 805.4, .72], [659.5, 804.1, .56], [661.6, 806.9, .48], [660.1, 806.2, .34]].map(([x, z, r], i) => ({ x, z, r, spin: 1.7 * i + .4, flat: .68, deep: .84, cut: 0 })) : []
 
-const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
 const slab = ([[a, b], [x, z]], thick) => box((a + x) / 2, (b + z) / 2, hypot(x - a, z - b), thick, atan2(z - b, x - a)).ring
 export const stationRoadsObstacles = data => present(data) ? [
-  ...stationGrowth(data).trees.filter(([, , h]) => h > 8).map(([x, z, h]) => ({ ring: square(x, z, .011 * h + .06) })),
-  ...posts.map(([x, z]) => ({ ring: square(x, z, .14) })),
   ...shelterWalls.map(wall => ({ ring: slab(wall, .1), height: shelter.high })), { ring: slab(yardWall, .16), height: 2.3 },
   ...lorries.map(({ ring }) => ({ ring })), ...diggers.map(({ ring }) => ({ ring })),
 ] : []
