@@ -192,7 +192,21 @@ export function pathNetwork(wooded) {
         const at = Math.min(arm.length, 4)
         arm.wood = [.25, .5, .75, 1].filter(t => wooded(node.x + t * at * arm.dx, node.z + t * at * arm.dz)).length / 4
       }
-      joins.push({ ...node, arms: a, height, through, radius, core: half + 0.6 + mouth })
+      const core = half + .6 + mouth
+      // Lanes that run out within a step of each other share one patch, or the rim of one crosses the other.
+      const twin = node.end && joins.find(j => j.end && Math.hypot(j.x - node.x, j.z - node.z) < 1.5 &&
+        ![...j.arms, ...a].some(r => r.surface === 'asphalt'))
+      if (twin) {
+        const [lane, ...rest] = a, far = Math.min(lane.run, radius)
+        const u = node.x + far * lane.dx - twin.x, v = node.z + far * lane.dz - twin.z, l = Math.hypot(u, v)
+        twin.arms.push({ ...lane, dx: u / l, dz: v / l }, ...rest.filter(r => !twin.arms.some(s => s.dx * r.dx + s.dz * r.dz > .9)))
+        twin.height = Math.max(twin.height, height)
+        twin.radius = Math.max(twin.radius, radius)
+        twin.core = Math.max(twin.core, core)
+        twin.through ??= through
+        continue
+      }
+      joins.push({ ...node, arms: a, height, through, radius, core })
     }
     return joins
   }
