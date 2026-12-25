@@ -493,7 +493,7 @@ export function westRoad({
     Batch,
     roadLookup,
   })
-  creekBanks({ H, frame, rod, cable, plants, shade, random, roadLookup, grass, strip, gravel, data, solid })
+  creekBanks({ H, frame, rod, cable, plants, shade, random, roadLookup, grass, data, solid })
   centralYards({
     garageBatches,
     scene,
