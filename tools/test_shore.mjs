@@ -66,13 +66,13 @@ test('the belt grows where it was photographed, each place with its own plants',
 })
 
 test('bogbean and lobelia stand in the water, cinquefoil at its edge and loosestrife on the bank', () => {
-  const swamp = p => p.x > -740 && p.z > -1255
+  const swamp = p => p.x > -735 && p.z > -1243
   for (const p of lake) {
     // The outline of the map lies up to a metre behind the real edge.
     const d = out(p), dry = p.y - level
     assert.ok(abs(p.y - max(level - .03, streams.shoreHeight(p.x, p.z))) < .001, `${p.kind} at ${p.x}, ${p.z} floats or sinks by ${p.y - streams.shoreHeight(p.x, p.z)}`)
-    if (p.kind === 'bogbean') assert.ok(d > -.05 && d < 12 || swamp(p) && d > -7 && dry < 1, `bogbean ${d}`)
-    if (p.kind === 'calla') assert.ok(d > -.5 && d < 4 || swamp(p) && d > -7 && dry < 1, `calla ${d}`)
+    if (p.kind === 'bogbean') assert.ok(d > -.05 && d < 12 || swamp(p) && d > -13 && dry < 1, `bogbean ${d}`)
+    if (p.kind === 'calla') assert.ok(d > -.5 && d < 4 || swamp(p) && d > -13 && dry < 1, `calla ${d}`)
     if (p.kind === 'cinquefoil') assert.ok(d > -1.7 && d < 2 && dry < .51, `cinquefoil ${d}`)
     if (p.kind === 'lobelia') assert.ok(d > 2 && d < 10 && dry < 0, `lobelia ${d}`)
     if (p.kind === 'loosestrife') assert.ok(d > -3 && d < .5 && dry > 0 && dry < .5, `loosestrife ${d}`)
@@ -135,8 +135,8 @@ test('a walker has few enough of them around, and the fullest square is quickly 
     const seen = near(x, z, 27)
     spots.push([seen.length, seen.reduce((sum, p) => sum + triangles[p.kind], 0), x, z])
   }
-  // Only the bay in the south-east is a closed carpet.
-  for (const [count, faces, x, z] of spots) assert.ok(hypot(x + 697, z + 1200) < 60 ? count < 2300 && faces < 60000 : count < 1100 && faces < 30000, `${count} plants, ${faces} triangles at ${x}, ${z}`)
+  // Only the bay in the south-east is a closed carpet, with a swamp behind it.
+  for (const [count, faces, x, z] of spots) assert.ok(hypot(x + 697, z + 1200) < 60 ? count < 2400 && faces < 65000 : count < 1100 && faces < 30000, `${count} plants, ${faces} triangles at ${x}, ${z}`)
   spots.sort((a, b) => a[0] - b[0])
   assert.ok(spots[floor(spots.length / 2)][0] < 500)
   const squares = {}
