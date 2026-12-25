@@ -205,7 +205,7 @@ const turning = `
     float stones = texture2D(aggregate, p * .57).g - .266;
     float wash = texture2D(aggregate, p * .185).g - .266;
     float rim = edge + .52 + .62 * stones + .51 * fine + .96 * wash;
-    vec3 loose = mix(vec3(.186,.155,.119), vec3(.333,.283,.22), smoothstep(-.08,.1,wash + .52 * stones))
+    vec3 loose = mix(vec3(.195,.156,.141), vec3(.361,.301,.275), smoothstep(-.08,.1,wash + .52 * stones))
       * clamp(1. + .2 * fine + .6 * stones, .55, 1.45) * (.8 + .2 * smoothstep(0.,.28,rim));
     float paved = smoothstep(-.07, .0, border);
     stony = .52 * (1. - paved) * (1. - .85 * season.z);

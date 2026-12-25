@@ -26,7 +26,7 @@ import { onLadozhskaya } from './ladozhskayaPlan.js'
 import { clearPatches } from './foragePlan.js'
 import { nettleStands } from './weedPlan.js'
 
-const { abs, floor, hypot, max, min, sqrt } = Math
+const { abs, cos, floor, hypot, max, min, sin, sqrt } = Math
 
 // Mown strips and plots that follow photographs of their own. Only flat plants grow there.
 const tidy = (x, z) => mownLawn(x, z) || streetLawn(x, z) || youthLawn(x, z) || onLakePlots(x, z) || onShkolnayaPlots(x, z) || onAlmazPlots(x, z) ||
@@ -56,7 +56,7 @@ const shade = [
 const mixes = {
   // Nobody has found hawkweed rosettes beside asphalt. Green tufts of horsetail stand there.
   open: {
-    asphalt: [{ ...mats(0), hairgrass: [.3, .13, .11], horsetail: [.08, .3, .1] }, behind(0), tall],
+    asphalt: [{ ...mats(0), hairgrass: [.3, .13, .11], fieldhorsetail: [.08, .3, .1] }, behind(0), tall],
     gravel: [mats(.1), behind(.12), tall], track: [mats(.14), behind(.18), tall], path: [mats(.14), behind(.18)],
   },
   shady: { asphalt: shade, gravel: shade, track: shade, path: shade },
@@ -85,7 +85,18 @@ const accents = [
   ['mugwort', .03, .8, .55, third], ['tansy', .035, .55, .45, third], ['meadowsweet', .015, .7, .5, third],
 ]
 const harebells = [['bellflower', .1, .25, .15, second]], hawkweeds = [['tallhawkweed', .04, .45, .25, second]]
-// The loose heads of zigzag clover, three to a flower, stand over its leaves.
+// Small flowers on the grit and just behind it, in the same terms. Each kind keeps to drifts of its own, some four metres wide.
+const little = (dandelion, chamomile, pink) => [
+  ['trefoil', .16, .12, .13, first], ['dandelion', dandelion, .12, .1, first], ['chamomile', chamomile, .3, .25, first], ['pineapple', .15, .1, .05, first],
+  ['trefoil', .16, .12, .13, second], ['eyebright', .1, .1, .1, second], ['yarrow', .08, .3, .15, second], ['pink', pink, .15, .1, second],
+]
+const outer = [['knapweed', .08, .35, .25, third], ['toadflax', .06, .35, .15, third], ['bellflower', .05, .25, .1, third]]
+const small = {
+  asphalt: [...little(.12, .05, 0), ...outer], gravel: [...little(.12, .05, .05), ...outer],
+  track: [...little(.06, 0, .05), ...outer], path: little(.06, 0, .05),
+}
+const drifts = new Map([...new Set(small.gravel.map(([name]) => name))].map((name, n) => [name, 540 + n]))
+// Loose heads of zigzag clover, three to a flower.
 const zigzag = [0, .32, .14]
 const singles = {
   open: { asphalt: accents, gravel: accents, track: hawkweeds, path: hawkweeds },
@@ -95,8 +106,32 @@ const singles = {
 const flat = new Set(['whiteclover', 'silverweed', 'rosettes']), high = new Set(accents.map(([name]) => name))
 const flowerOf = new Map(flowers.map((name, i) => [name, i])), kindOf = new Map(kinds.map((name, i) => [name, i]))
 
+// Where visitors photographed a plant of the edges: the place in metres of the map, how high it was or how wide a mat, how
+// many there were and how far they spread. Most places are good to some 30 m. So what grew by a road or a path stands at
+// the edge of the nearest one here, and only the places that end in `true`, on open ground, are taken as they are.
+export const edgeRecords = {
+  soapwort: [[443, 711, .5, 5, .7], [371, 665, .7, 12, .6], [307, 600, .8, 16, 1], [233, 531, .48, 8, .6]],
+  silverweed: [[45, 16, .32, 9, 1], [298, 1064, .3, 4, .4], [864, 723, .34, 14, .6]],
+  whiteclover: [[194, 145, .6, 7, .5], [-591, -1263, .65, 8, .7], [250, 455, .5, 5, .5]],
+  clover: [[-560, -1144, .8, 14, .75], [-664, -1045, .72, 9, .8], [246, 537, .75, 11, .7]],
+  rosettes: [[191, 567, .5, 24, 1.1, true], [1222, 488, .45, 5, .4]],
+  eyebright: [[746, 907, .2, 40, .75], [212, 559, .15, 24, .9, true], [210, 1122, .15, 9, 1.2, true]],
+  pink: [[176, 141, .2, 8, .3], [166, 474, .2, 8, .5, true], [218, 547, .16, 8, .5, true]],
+  trefoil: [[384, 678, .14, 8, .4], [229, 519, .22, 7, .3], [181, 485, .24, 9, .5], [-533, -457, .24, 4, .3]],
+  toadflax: [[333, 618, .44, 5, .4], [671, 779, .4, 5, .4], [271, 264, .4, 5, .5, true], [-637, -741, .3, 4, .4]],
+  dock: [[384, 678, 1, 3, .8], [387, 678, 1.1, 2, .5], [940, 433, .75, 2, .4], [905, 1133, 1.15, 3, .7, true], [743, 761, .7, 2, .4]],
+  tallhawkweed: [[245, 551, .6, 20, 2.5]],
+  chamomile: [[535, 801, .5, 5, .3], [-472, -446, .3, 2, .2], [905, 1133, .45, 2, .4, true]],
+  pineapple: [[382, 674, .12, 8, .4], [383, 678, .12, 5, 1], [903, 1124, .27, 7, .5]],
+  fieldhorsetail: [[540, 800, .35, 4, .8], [387, 678, .35, 6, 1.2]],
+}
+
 const wide = 2.36 // of a mat of rosettes, for each metre that its row gives as height
 const step = 2, fine = 6, cells = side / step, share = (step / fine) ** 2
+const smooth = (a, b, v) => {
+  const t = min(1, max(0, (v - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
 
 // `woods` finds the trees, `house` says how far the next house is, `kind` what the map calls the ground, `bushy` whether
 // a bush covers a place, `footing` how high the loose margin of a road lies there, and `clear(x, z, r)` where nothing is in the way.
@@ -135,8 +170,8 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
   // The nearest edge of a road: how far it is, and the way there from the road. Between two roads that meet, it bends round.
   // Half a metre of loose ground beside it lies at least `rise` above the soil.
   const edge = { gap: 9, s: undefined, u: 0, v: 0, rise: 0 }
-  function beside(x, z, here) {
-    edge.gap = 9
+  function beside(x, z, here, far = 9) {
+    edge.gap = far
     edge.s = undefined
     for (const way of here) {
       const off = reach(x, z, way), gap = off - sortOf(way).half
@@ -165,14 +200,43 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
     return [...all]
   }
 
+  // Sets out what was photographed at one place, on the nearest ground with room for it. Beside a way the plants stand in a strip.
+  const seen = Object.entries(edgeRecords).flatMap(([name, places]) => places.map(row => ({ name, row, plants: null })))
+  function settle({ name, row: [x, z, tall, many, spread, apart] }) {
+    const deep = apart ? spread : min(spread, .75), rim = high.has(name) ? .35 : .1, here = new Set()
+    for (const a of [-16, 0, 16]) for (const b of [-16, 0, 16]) for (const s of ways.near(x + a, z + b) ?? []) here.add(s)
+    const free = (a, b, r) => clear(a, b, r) && footing(a, b) !== undefined && !tidy(a, b) && !bare(a, b) && !nettleStands.some(([c, d]) => hypot(a - c, b - d) < 3)
+    let best = []
+    for (let n = 0; n < 40 && best.length < .8 * many; n++) {
+      let a = x + 1.6 * sqrt(n) * cos(2.4 * n), b = z + 1.6 * sqrt(n) * sin(2.4 * n), u = 1, v = 0
+      const near = !apart && beside(a, b, here, 15)
+      if (near.s) {
+        const out = deep + rim + .15 * (n % 3) - near.gap
+        u = near.u
+        v = near.v
+        a += u * out
+        b += v * out
+      }
+      if (!free(a, b, .3)) continue
+      const plants = []
+      for (let m = 0; m < many; m++) {
+        const turn = 2.4 * m + 6 * hash(x, z, 550), r = sqrt((m + .3 + .4 * hash(x + m, z, 551)) / many), p = deep * r * cos(turn), q = spread * r * sin(turn)
+        const c = a + u * p - v * q, d = b + v * p + u * q
+        if (free(c, d, high.has(name) ? .3 : .08)) plants.push([c, d, tall])
+      }
+      if (plants.length > best.length) best = plants
+    }
+    return best
+  }
+
   return function* (i, j) {
     const x0 = i * side, z0 = j * side, herbs = [], blooms = [], done = { herbs, blooms }
-    const near = around(ways, x0, z0), lines = around(tracks, x0, z0)
-    if (!near.length && !lines.length) return done
+    const near = around(ways, x0, z0), lines = around(tracks, x0, z0), known = seen.filter(({ row: [x, z] }) => abs(x - x0 - side / 2) < 52 && abs(z - z0 - side / 2) < 52)
+    if (!near.length && !lines.length && !known.length) return done
     const nettles = nettleStands.filter(([x, z]) => abs(x - x0 - side / 2) < side && abs(z - z0 - side / 2) < side)
     const stinging = (x, z) => nettles.some(([a, b, turn = 0, long = 1.6, deep = .55]) => {
       const u = x - a, v = z - b
-      return abs(u * Math.cos(turn) + v * Math.sin(turn)) < long + .3 && abs(v * Math.cos(turn) - u * Math.sin(turn)) < deep + .3
+      return abs(u * cos(turn) + v * sin(turn)) < long + .3 && abs(v * cos(turn) - u * sin(turn)) < deep + .3
     })
     // The same waves as in the meadows, each worked out only if some plant asks for it.
     const waves = new Map()
@@ -245,12 +309,37 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
         if (!plant(name, [, least, more], x, z, u, v, gap, rise) || name !== 'tansy') return
         // Tansy comes in twos and threes.
         for (let n = 0; n < (roll > -.5 * odds ? 1 : 2); n++) {
-          const a = 6.283 * hash(x, z, 531 + n), X = x + .28 * Math.cos(a), Z = z + .28 * Math.sin(a)
+          const a = 6.283 * hash(x, z, 531 + n), X = x + .28 * cos(a), Z = z + .28 * sin(a)
           plant(name, [, least, more], X, Z, u, v, gap, rise)
         }
         return
       }
     }
+
+    // The loose heads of zigzag clover over its leaves.
+    function heads(x, z, u, v, gap, rise) {
+      for (let n = 0; n < 2; n++) {
+        const a = 6.283 * hash(x, z, 533 + n), far = .1 + .16 * hash(x, z, 535 + n)
+        plant('zigzag', zigzag, x + far * cos(a), z + far * sin(a), u, v, gap, rise)
+      }
+    }
+    // Pineapple weed grows on trodden ground: on gravel, and elsewhere near the houses. Nobody has seen eyebright in a paved street.
+    const likes = (name, sort, x, z) => name === 'pineapple' ? sort === 'gravel' || house(x, z) < 30 : name !== 'eyebright' || sort !== 'asphalt' || house(x, z) >= 20
+    function strew(sort, limits, x, z, u, v, gap, rise) {
+      let roll = hash(x, z, 537)
+      for (const row of small[sort]) {
+        const [name, many, least, more, zone] = row, [from, to] = zone(limits)
+        if (gap < from || gap >= to || !likes(name, sort, x, z)) continue
+        roll -= many / (to - from) * share * 2 * smooth(.4, .75, wave(4, drifts.get(name))(x, z))
+        if (roll < 0) return void plant(name, [, least, more], x, z, u, v, gap, rise)
+      }
+    }
+
+    for (const place of known) for (const [x, z, tall] of place.plants ??= settle(place)) if (floor(x / side) === i && floor(z / side) === j) {
+      const { gap, u, v, rise } = beside(x, z, near)
+      if (gap > 0 && plant(place.name, [, .85 * tall, .3 * tall], x, z, u, v, gap, rise) && place.name === 'clover') heads(x, z, u, v, gap, rise)
+    }
+    if (!near.length && !lines.length) return done
 
     for (let a = 0; a < cells; a++) {
       yield
@@ -298,12 +387,11 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
           const grown = .5 + wave(5, 300 + belt)(x, z)
           if (hash(x, z, 503) < thick[group][sort.name][belt] * grown * share * (neat ? .5 : 1)) {
             const name = choose(mix, belt + (dark ? 20 : 0), x, z)
-            if (plant(name, mix[name], x, z, u, v, gap, edge.rise) && dark && name === 'clover') for (let n = 0; n < 2; n++) {
-              const a = 6.283 * hash(x, z, 533 + n), far = .1 + .16 * hash(x, z, 535 + n)
-              plant('zigzag', zigzag, x + far * Math.cos(a), z + far * Math.sin(a), u, v, gap, edge.rise)
-            }
+            if (plant(name, mix[name], x, z, u, v, gap, edge.rise) && dark && name === 'clover') heads(x, z, u, v, gap, edge.rise)
           }
-          if (!neat) single(singles[group][sort.name], limits, x, z, u, v, gap, edge.rise)
+          if (neat) continue
+          single(singles[group][sort.name], limits, x, z, u, v, gap, edge.rise)
+          if (!dark) strew(sort.name, limits, x, z, u, v, gap, edge.rise)
         }
         if (b === 3) yield
       }

@@ -70,6 +70,7 @@ export const flowers = [
   'dandelion', 'buttercup', 'daisy', 'bellflower', 'lupin', 'knapweed', 'yarrow', 'tansy',
   'rosettes', 'hawkweed', 'bedstraw', 'whitestraw', 'stjohnswort', 'eyebright', 'zigzag', 'goldclover', 'trefoil', 'pink', 'hawkbit', 'scabious',
   'vetchling', 'vetch', 'cranesbill', 'avens',
+  'toadflax', 'soapwort', 'pineapple', 'chamomile',
 ]
 // How many are out in late May, July, early October and winter. Tansy keeps its brown heads all winter.
 export const blooming = {
@@ -77,6 +78,7 @@ export const blooming = {
   rosettes: [1, 1, 1, 0], hawkweed: [0, .5, 0, 0], bedstraw: [0, 1, 0, 0], whitestraw: [0, 1, .15, 0], stjohnswort: [0, 1, .05, 0], eyebright: [0, .3, .05, 0],
   zigzag: [0, 1, 0, 0], goldclover: [0, 1, 0, 0], trefoil: [0, 1, 0, 0], pink: [0, 1, 0, 0], hawkbit: [0, .8, .3, 0], scabious: [0, 1, .05, 0],
   vetchling: [0, 1, 0, 0], vetch: [0, 1, 0, 0], cranesbill: [.25, .15, 0, 0], avens: [1, 0, 0, 0],
+  toadflax: [0, .8, .25, 0], soapwort: [0, .9, .15, 0], pineapple: [0, 1, .4, 0], chamomile: [0, 1, .4, 0],
 }
 // From 0 to 1, in which order the flowers of a kind open and wither.
 export function turnOf(x, z) {
@@ -84,7 +86,7 @@ export function turnOf(x, z) {
   return t < 0 ? t + 1 : t
 }
 // How far the highest flower stands from the middle of its plant, in heights of the plant.
-const reachOf = { dandelion: .2, buttercup: .1, daisy: .05, bellflower: .09, lupin: 0, knapweed: .06, yarrow: 0, tansy: 0 }
+const reachOf = { dandelion: .2, buttercup: .1, daisy: .05, bellflower: .09, lupin: 0, knapweed: .06, yarrow: 0, tansy: 0, toadflax: .05, soapwort: .1, pineapple: .1, chamomile: .1 }
 // Open flowers of one plot for the butterflies and the bees, with the same turning and
 // swaying as in the plants' vertex shader. One in several is plenty.
 export function openFlowers(rows, season, most = 110) {

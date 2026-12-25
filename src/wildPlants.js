@@ -25,7 +25,7 @@ export const kinds = [
   'clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine', 'heath', 'lichen', 'bracken', 'horsetail', 'lily', 'sorrel', 'fir',
   'cowwheat', 'reed', 'bramble', 'maylily', 'oakfern', 'hairgrass', 'rowan', 'juniper', 'sward',
   'strawberry', 'seal', 'meadowsweet', 'polypody', 'orpine',
-  'whiteclover', 'silverweed', 'tallhawkweed', 'dock',
+  'whiteclover', 'silverweed', 'tallhawkweed', 'dock', 'fieldhorsetail',
 ]
 // Those that still stand in winter.
 const woodyKinds = new Set(['pine', 'brush', 'fir', 'rowan', 'juniper'])
@@ -261,6 +261,12 @@ export function plantShape(kind) {
     for (let i = 0; i < 7; i++) {
       const a = 2.4 * i + .5, long = .3 - .03 * (i % 3)
       piece(radial(a, .02, -.02), radial(a, long, .02 + .07 * (i % 2)), .1, tile.dock, [.645, .01, .985, .99], .3 * sin(5 * i), .1)
+    }
+  } else if (kind === 'fieldhorsetail') {
+    // On bare grit its thin shoots lean out all round and make a low green brush. The leaves of fine grass look the same.
+    for (let i = 0; i < 6; i++) {
+      const a = 2.4 * i, p = radial(a, .05, -.03)
+      piece(p, p.clone().add(radial(a, i ? .24 : 0, i ? .5 : .62)), 1.05 - .05 * i, tile.hairgrass, [.02, .01, .98, .435], 1.05 * i)
     }
   } else if (kind === 'seal') {
     // A loose row of stems that all lean towards the light.

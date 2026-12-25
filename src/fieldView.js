@@ -282,6 +282,55 @@ export function flowerShape(name, rich) {
       bell(tip, rich ? .022 : .032, rich ? .045 : .06, dye('#765155'), 0, 1, false)
       if (rich) bell([tip[0], tip[1] - .038, tip[2]], .02, .012, dye('#e8ab7c'), 0, 1, false)
     }
+  } else if (name === 'toadflax') {
+    // Thin stems full of narrow blue-green leaves, and a loose spike of pale yellow flowers with an orange lip and a long spur.
+    const blue = dye('#6f8560'), yellow = dye('#eae05a')
+    for (let i = 0; i < (rich ? 3 : 2); i++) {
+      const [x, z] = ring(i, .05 + .1 * i), y = 1 - .17 * i, at = t => [x * (.25 + .75 * t), y * t, z * (.25 + .75 * t)]
+      stem([.25 * x, 0, .25 * z], [x, y, z], .006, blue)
+      for (let k = 0; k < (rich ? 11 : 4); k++) leaf(at((k + 1) / (rich ? 17 : 7)), 2.4 * k + i, rich ? .13 : .19, rich ? .009 : .022, .07, blue)
+      for (let k = 0; k < (rich ? i ? 5 : 8 : 3); k++) {
+        const a = 2.4 * k + i, p = at(1 - (rich ? .032 : .08) * k), young = 1 - .05 * (7 - k) * (rich ? 1 : 0)
+        leaf(p, a, .05 * young, rich ? .016 : .024, .03, yellow)
+        leaf([p[0], p[1] - .006, p[2]], a, .054 * young, rich ? .018 : .026, -.004, yellow)
+        if (!rich) continue
+        leaf([p[0] + .024 * cos(a), p[1] + .003, p[2] + .024 * sin(a)], a, .024 * young, .01, .008, dye('#f1a324'))
+        leaf(p, a + PI, .008, .004, -.05 * young, yellow)
+      }
+    }
+  } else if (name === 'soapwort') {
+    // Upright stems with pairs of broad leaves. Each ends in a round bunch of cups, dusty pink where the pale flowers are over.
+    for (let i = 0; i < 3; i++) {
+      const [x, z] = ring(i, .1 + .09 * i), y = 1 - .11 * i, tone = dye(i ? '#547c30' : '#66903e'), at = t => [x * (.3 + .7 * t), y * t, z * (.3 + .7 * t)]
+      stem([.3 * x, 0, .3 * z], [x, y - .04, z], .007, tone)
+      for (let k = 0; k < (rich ? 6 : 2); k++) for (const way of [0, PI]) leaf(at(rich ? .1 + .14 * k : .26 + .34 * k), i + 1.57 * k + way, (rich ? .17 : .22) - .012 * k, rich ? .034 : .055, rich ? .08 : .11, tone)
+      const old = i === 2
+      for (let k = 0; k < (rich ? 7 : old ? 2 : 1); k++) {
+        const a = 2.4 * k + i, lean = .47 * sqrt(k), c = cos(a) * sin(lean), s = sin(a) * sin(lean), long = .046
+        const cup = [x + long * c, y - long + long * cos(lean), z + long * s]
+        stem([x, y - long, z], cup, rich ? old ? .012 : .008 : .03, dye(old ? k % 3 ? '#b2828f' : '#a8707c' : '#c39a94'))
+        if (!old) head([cup[0] + .004 * c, cup[1] + .004, cup[2] + .004 * s], rich ? .022 : .052, 5, dye('#ebcdd6'), null, a, rich ? lean : .4, rich ? -.2 : -.5)
+      }
+    }
+  } else if (name === 'pineapple') {
+    // Pineapple weed: a low bush of threads, with green and yellow cones that have no rays.
+    const tone = dye('#608751')
+    for (let i = 0; i < (rich ? 9 : 4); i++) {
+      const [x, z] = ring(i, .1 + .15 * sqrt(i)), y = 1 - .07 * i
+      stem([.15 * x, 0, .15 * z], [x, y - .05, z], .011, tone)
+      for (let k = 0; k < (rich ? 6 : 2); k++) leaf([x * (.25 + .12 * k), y * (.12 + .14 * k), z * (.25 + .12 * k)], 2.4 * k + 2 * i, rich ? .22 : .34, rich ? .014 : .045, .12, tone)
+      bell([x, y + .02, z], rich ? .042 : .06, .085, dye('#b8c03e'), 0, 1, false)
+    }
+  } else if (name === 'chamomile') {
+    // Scentless mayweed: an airy bush of threads. The yellow middle of a head is high, and in old ones the rays hang down.
+    const tone = dye('#5f8a3a')
+    for (let i = 0; i < (rich ? 9 : 4); i++) {
+      const [x, z] = ring(i, .08 + .13 * sqrt(i)), y = 1 - .06 * i, old = i % 3 === 2, r = rich ? .046 : .07
+      stem([.12 * x, .02 * i, .12 * z], [x, y, z], .005, tone)
+      for (let k = 0; k < (rich ? 6 : 1); k++) leaf([x * (.25 + .11 * k), y * (.14 + .12 * k), z * (.25 + .11 * k)], 2.4 * k + 2 * i, .13, rich ? .006 : .03, .06, tone)
+      head([x, y, z], r, 11, petal.white, rich ? null : petal.gold, 2.4 * i, .3, old ? -.6 : -.1, .4)
+      if (rich) bell([x, y + .42 * r, z], .4 * r, .4 * r, petal.gold, 0, 1, false)
+    }
   } else {
     // Flat clusters of small heads: yarrow and tansy.
     const tansy = name === 'tansy', count = rich ? 9 : 4

@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { eastMap } from '../src/eastRidge.js'
-import { belts, edgePlants } from '../src/edgePlants.js'
-import { fieldPlan, flowers, houseDistance, landCover, side } from '../src/fieldPlan.js'
+import { belts, edgePlants, edgeRecords } from '../src/edgePlants.js'
+import { blooming, fieldPlan, flowers, houseDistance, landCover, side } from '../src/fieldPlan.js'
 import { flowerShape } from '../src/fieldView.js'
 import { mownLawn } from '../src/gagarinaPlan.js'
 import { onGardenStreets } from '../src/gardenStreetsPlan.js'
@@ -60,13 +60,13 @@ test('low mats and tufts stand at the edge, clover and grass behind them, and th
   // Small flowers may stand among them.
   const low = rows.filter(p => (kinds.includes(p.name) || p.name === 'rosettes') && !accents.includes(p.name))
   const near = low.filter(p => p.gap < b - .2), then = low.filter(p => p.gap > b + .2 && p.gap < c - .2), last = low.filter(p => p.gap > c + .2)
-  assert.deepEqual(named(near), ['hairgrass', 'horsetail', 'silverweed', 'whiteclover'])
+  assert.deepEqual(named(near), ['fieldhorsetail', 'hairgrass', 'silverweed', 'whiteclover'])
   assert.deepEqual(named(then), ['clover', 'grass', 'whiteclover'])
   assert.deepEqual(named(last), ['clover', 'cream', 'grass'])
   const mean = rows => rows.reduce((s, p) => s + p.size, 0) / rows.length
   assert.ok(mean(near.filter(p => p.name === 'hairgrass')) < .2 && mean(last.filter(p => p.name === 'grass')) > 1.5 * mean(then.filter(p => p.name === 'grass')))
   // Everybody who counts them finds the shares that were asked for, however many kinds there are.
-  for (const [belt, name, part] of [[near, 'whiteclover', .357], [near, 'silverweed', .19], [near, 'horsetail', .095], [then, 'grass', .366], [last, 'grass', .684], [last, 'cream', .079]])
+  for (const [belt, name, part] of [[near, 'whiteclover', .357], [near, 'silverweed', .19], [near, 'fieldhorsetail', .095], [then, 'grass', .366], [last, 'grass', .684], [last, 'cream', .079]])
     assert.ok(abs(share(belt, name) - part) < .05, `${name} ${share(belt, name).toFixed(3)} and not ${part}`)
   for (const [from, to, many] of [[a, b, 2.08], [b, c, 3.22], [c, end, 1.4]]) {
     const found = low.filter(p => p.gap >= from && p.gap < to).length / long / 2
@@ -94,7 +94,7 @@ test('narrower ways have narrower belts, and nobody has found hawkweed rosettes 
 })
 
 test('under three trees it is strawberries, bramble, lilies and tall clover, but not close to the houses', () => {
-  const under = ['bramble', 'cowwheat', 'lily', 'strawberry', 'sward'], open = ['grass', 'cream', 'silverweed', 'horsetail', 'rosettes', ...accents]
+  const under = ['bramble', 'cowwheat', 'lily', 'strawberry', 'sward'], open = ['grass', 'cream', 'silverweed', 'fieldhorsetail', 'rosettes', ...accents]
   for (const [name, [width, dirt]] of Object.entries(ways)) {
     const rows = beside(straight(width, dirt), { woods: treesEvery(6) })
     for (const kind of under) assert.ok(rows.some(p => p.name === kind), `${kind} beside ${name}`)
@@ -136,6 +136,54 @@ test('docks, mugwort and tansy rise singly beside open roads, with meadowsweet w
     assert.ok(!rows.some(p => accents.includes(p.name)))
     assert.ok(hawkweed.length > .02 * 2 * long && hawkweed.length < .06 * 2 * long && hawkweed.every(p => p.size >= .45 && p.size <= .7), hawkweed.length)
   }
+})
+
+// Lowest, tallest and the belts of the small flowers, and how many come up on a metre of one side.
+const little = {
+  trefoil: [.12, .25, 0, 2], dandelion: [.12, .22, 0, 1], chamomile: [.3, .55, 0, 1], pineapple: [.1, .15, 0, 1], eyebright: [.1, .2, 1, 2],
+  yarrow: [.3, .45, 1, 2], pink: [.15, .25, 1, 2], knapweed: [.35, .6, 2, 3], toadflax: [.35, .5, 2, 3], bellflower: [.25, .35, 2, 3],
+}
+test('small flowers stand on the grit and behind it, two for every three metres of one side', () => {
+  const asked = {
+    asphalt: { trefoil: .26, dandelion: .095, chamomile: .04, eyebright: .08, yarrow: .065, knapweed: .06, toadflax: .045, bellflower: .04 },
+    gravel: { trefoil: .25, dandelion: .095, chamomile: .04, pineapple: .12, eyebright: .08, yarrow: .065, pink: .04, knapweed: .06, toadflax: .05, bellflower: .04 },
+    track: { trefoil: .23, dandelion: .045, eyebright: .08, yarrow: .06, pink: .04, knapweed: .06, toadflax: .045, bellflower: .04 },
+    path: { trefoil: .245, dandelion: .045, eyebright: .08, yarrow: .06, pink: .04 },
+  }
+  for (const [name, [width, dirt]] of Object.entries(ways)) {
+    const rows = beside(straight(width, dirt)).filter(p => little[p.name]), limits = belts.open[name]
+    assert.deepEqual(named(rows), Object.keys(asked[name]).sort(), name)
+    for (const [kind, many] of Object.entries(asked[name])) {
+      const found = rows.filter(p => p.name === kind).length / long / 2
+      assert.ok(found > .6 * many && found < 1.5 * many, `${found.toFixed(3)} and not ${many} of ${kind} beside ${name}`)
+    }
+    const all = Object.values(asked[name]).reduce((sum, many) => sum + many)
+    assert.ok(abs(rows.length / long / 2 - all) < .15 * all, `${rows.length / long / 2} flowers beside ${name}`)
+    for (const p of rows) {
+      const [low, tall, first, last] = little[p.name]
+      assert.ok(p.size >= low && p.size <= tall && p.gap >= limits[first] && p.gap < limits[last], `${p.name} of ${p.size} at ${p.gap} beside ${name}`)
+    }
+  }
+})
+
+test('each small flower keeps to drifts of its own and to the ground where it was seen', () => {
+  // Strewn evenly, the numbers on every four metres of one side would differ by no more than their mean.
+  const count = new Float64Array(long / 2)
+  for (const p of beside(straight(6, false))) if (p.name === 'trefoil') count[2 * floor((p.x - west) / 4) + (p.z > middle)]++
+  const mean = count.reduce((a, b) => a + b) / count.length, spread = count.reduce((sum, n) => sum + (n - mean) ** 2, 0) / count.length / mean
+  assert.ok(spread > 1.35, spread)
+  const near = house => Object.fromEntries(Object.entries(ways).map(([name, [width, dirt]]) => [name, named(beside(straight(width, dirt), { house: () => house }))]))
+  const [village, street, wild] = [near(12), near(25), near(48)]
+  for (const name in ways) {
+    // Pineapple weed grows on trodden ground, on gravel or near the houses.
+    assert.ok(village[name].includes('pineapple') && street[name].includes('pineapple'))
+    assert.equal(wild[name].includes('pineapple'), name === 'gravel')
+    // Nobody has photographed eyebright in a paved street or maiden pinks beside asphalt.
+    assert.equal(village[name].includes('eyebright'), name !== 'asphalt')
+    assert.ok(street[name].includes('eyebright') && wild[name].includes('pink') === (name !== 'asphalt'))
+  }
+  // Under trees only harebells are left of them.
+  for (const [width, dirt] of Object.values(ways)) assert.deepEqual(named(beside(straight(width, dirt), { woods: treesEvery(6) }).filter(p => little[p.name])), ['bellflower'])
 })
 
 test('plants stand on the loose margin and not in it, and nothing comes up where a road is firm', () => {
@@ -246,6 +294,22 @@ test('the narrow-leaved hawkweed stands where it was photographed, by the curve 
   assert.ok(share(belt, 'tallhawkweed') > .5, share(belt, 'tallhawkweed'))
 })
 
+test('plants that visitors photographed grow near the place, by the road or on the open ground where they stood', () => {
+  let all = 0
+  for (const [name, places] of Object.entries(edgeRecords)) for (const [x, z, tall, many, spread, open] of places) {
+    const own = around(x, z, 16).filter(p => p.name === name && wide(p) > .84 * tall && wide(p) < 1.16 * tall)
+    // The densest group of them, and how far its middle is from the photograph.
+    const group = own.map(a => own.filter(b => hypot(a.x - b.x, a.z - b.z) < 1.3 * spread + .3)).reduce((a, b) => b.length > a.length ? b : a, [])
+    const [a, b] = ['x', 'z'].map(k => group.reduce((sum, p) => sum + p[k], 0) / group.length), off = hypot(a - x, b - z), at = `${name} of ${x}, ${z}`
+    assert.ok(many > 1 && many <= 40 && group.length >= .75 * many, `${group.length} of ${many}: ${at}`)
+    assert.ok(off < (open ? 2.5 : 13), `${at} is ${off.toFixed(1)} m off`)
+    // By a road they stand in the strip beside it, unless there is no road near.
+    if (!open && roads.blocked(x, z, null, 15)) for (const p of group) assert.ok(roads.blocked(p.x, p.z, null, 2.6), `${at} is off the road`)
+    all += group.length
+  }
+  assert.ok(all < 450, all)
+})
+
 test('mown strips have only flat plants, and the nettles are left alone', () => {
   let n = 0
   for (const [x, z, tidy] of [[1102, -109, mownLawn], [1281, -307, streetLawn], [2329, 2691, onGardenStreets]]) for (const p of around(x, z, 40)) if (tidy(p.x, p.z)) {
@@ -281,13 +345,14 @@ test('they come up in the plots of the meadow, in the numbers that the shaders a
   assert.ok(herbs.some((k, i) => i % 5 === 4 && kinds[k] === 'whiteclover'))
 })
 
+function measure({ attributes, index }) {
+  const at = attributes.position.array
+  let low = 9, high = -9, reach = 0
+  for (let i = 0; i < at.length; i += 3) low = min(low, at[i + 1]), high = max(high, at[i + 1]), reach = max(reach, hypot(at[i], at[i + 2]))
+  return { low, high, reach, faces: index.count / 3 }
+}
+
 test('the new plants have the size and the shape of the real ones', () => {
-  const measure = ({ attributes, index }) => {
-    const at = attributes.position.array
-    let low = 9, high = -9, reach = 0
-    for (let i = 0; i < at.length; i += 3) low = min(low, at[i + 1]), high = max(high, at[i + 1]), reach = max(reach, hypot(at[i], at[i + 2]))
-    return { low, high, reach, faces: index.count / 3 }
-  }
   const [clover, silver, hawk, dock] = ['whiteclover', 'silverweed', 'tallhawkweed', 'dock'].map(name => {
     const shape = plantShape(name), { array } = shape.attributes.surface
     for (let i = 0; i < array.length; i += 3) assert.ok(array[i] >= 0 && array[i] <= 1 && array[i + 1] >= 0 && array[i + 1] <= 1 && array[i + 2] === tile[name], name)
@@ -299,7 +364,52 @@ test('the new plants have the size and the shape of the real ones', () => {
   assert.ok(silver.reach > .7 && silver.reach < .8 && silver.high < .3)
   for (const tall of [hawk, dock]) assert.ok(tall.high > .9 && tall.high < 1.05 && tall.reach < .6)
   for (const { faces } of [clover, silver, hawk, dock]) assert.ok(faces <= 40, faces)
+  // Field horsetail makes a low round brush on the grit, wider than it is high.
+  const brush = measure(plantShape('fieldhorsetail'))
+  assert.ok(brush.high > .5 && brush.high < .7 && brush.reach > .5 && brush.reach < .8 && brush.faces <= 12, JSON.stringify(brush))
   // The rows of the rosettes give a height, from which their width follows.
   const flat = measure(flowerShape('rosettes', true))
   assert.ok(abs(2 * flat.reach - 2.36) < .2 && flat.high < .25, JSON.stringify(flat))
+})
+
+test('toadflax, soapwort, pineapple weed and chamomile have the flowers of the real ones', () => {
+  const tones = name => {
+    const { array } = flowerShape(name, true).attributes.paint
+    return Array.from({ length: array.length / 4 }, (_, i) => array.slice(4 * i, 4 * i + 3))
+  }
+  const part = (name, is) => tones(name).filter(([r, g, b]) => is(r, g, b)).length / tones(name).length
+  const white = (r, g, b) => min(r, g, b) > .55 && max(r, g, b) - min(r, g, b) < .1, gold = (r, g, b) => r > .5 && b < .15, pink = (r, g, b) => r > 1.12 * g && b > g && r > .35, green = (r, g, b) => g > 1.2 * r && g > b
+  // Pineapple weed has no rays, only green and yellow cones. A chamomile has white ones round a yellow middle.
+  assert.equal(part('pineapple', white), 0)
+  assert.ok(part('pineapple', green) > .7 && part('pineapple', (r, g, b) => r > .3 && g > r && b < .1) > .08)
+  assert.ok(part('chamomile', white) > .3 && part('chamomile', gold) > .05 && part('chamomile', green) > .3)
+  // Toadflax is yellow with an orange lip, soapwort pale pink, and a third of it is over and darker.
+  assert.ok(part('toadflax', gold) > .4 && part('toadflax', (r, g, b) => r > .7 && g < .5 && b < .05) > .05 && part('toadflax', white) === 0)
+  const old = part('soapwort', (r, g, b) => pink(r, g, b) && r < .5), all = part('soapwort', (r, g, b) => pink(r, g, b))
+  assert.ok(all > .5 && old > .15 * all && old < .5 * all, `${old} of ${all}`)
+  for (const name of ['toadflax', 'soapwort', 'pineapple', 'chamomile']) {
+    const [near, far] = [true, false].map(rich => measure(flowerShape(name, rich)))
+    for (const { low, high, reach } of [near, far]) assert.ok(low > -.1 && high > .95 && high < 1.1 && reach > .2 && reach < .7, `${name} ${low} ${high} ${reach}`)
+    assert.ok(near.faces < 400 && far.faces <= 52, `${name}: ${near.faces} and ${far.faces} triangles`)
+    // They open in summer, a few are left in October, and nothing stands in spring or winter.
+    const [spring, summer, autumn, winter] = blooming[name]
+    assert.ok(summer >= .8 && autumn > 0 && autumn < .5 && spring + winter === 0)
+  }
+})
+
+test('loose margins, rounded corners and village paths are strewn with the same pink and grey granite', () => {
+  const colours = (file, start) => {
+    const text = readFileSync(`src/${file}.js`, 'utf8'), at = text.indexOf(start)
+    assert.ok(at > 0, `${file}: ${start}`)
+    return [...text.slice(at).matchAll(/vec3\(([\d.]+),([\d.]+),([\d.]+)\)/g)].map(([, ...v]) => v.map(Number))
+  }
+  const [dark, light] = colours('roadSurface', 'vec3 dust = mix('), [path] = colours('footpaths', 'dirt = mix(dirt, vec3(')
+  assert.deepEqual(colours('roadCorners', 'vec3 loose = mix(').slice(0, 2), [dark, light])
+  // Measured on photographs of six places, the grit runs from #7a6e69 to #a2958f.
+  const shown = v => 255 * (v < .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055)
+  for (const colour of [dark, light, path]) {
+    const [r, g, b] = colour.map(shown)
+    assert.ok(r > 116 && r < 168 && g > .88 * r && g < .94 * r && b > .84 * r && b < .9 * r, [r, g, b].map(Math.round).join(' '))
+  }
+  assert.ok(light[0] > 1.7 * dark[0])
 })

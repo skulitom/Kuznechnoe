@@ -227,7 +227,8 @@ export const shoulderWear = `
     float rim = side + .62 * grit + .51 * fine + .96 * sand - .094;
     bool past = rim < 0.;
     if (past && !${strewn('-rim')}) discard;
-    vec3 dust = mix(vec3(.186,.155,.119), vec3(.333,.283,.22), smoothstep(-.08,.1,sand + .52 * grit));
+    // Crushed granite, pink and grey.
+    vec3 dust = mix(vec3(.195,.156,.141), vec3(.361,.301,.275), smoothstep(-.08,.1,sand + .52 * grit));
     vec3 loose = dust * clamp(1. + .2 * fine + .6 * grit, .55, 1.45);
     // Traffic packs a wide shoulder into smooth reddish dirt.
     float packed = wide * smoothstep(.02, .6, rim);

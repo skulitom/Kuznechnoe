@@ -177,8 +177,10 @@ const soil = `
   float grain = clamp(.98 + .2*grit + .3*fine + .5*stones + .6*silt, .6,1.45);
   float tint = smoothstep(-.16,.17,earth + .62*silt + .87*dust);
   vec3 dirt = mix(vec3(.14,.085,.051),vec3(.289,.196,.132), tint);
-  vec3 soil = mix(dirt, vec3(.338,.292,.24), gravel*.65);
-  soil = mix(soil,vec3(.45,.343,.245),packed*.78);
+  // Paths are strewn with the same pink and grey granite as the shoulders, earth paths thinly.
+  dirt = mix(dirt, vec3(.352,.301,.275) * (.6 + .6*tint), .3 * (1.-wood));
+  vec3 soil = mix(dirt, vec3(.352,.301,.275), gravel*.65);
+  soil = mix(soil,mix(vec3(.45,.343,.245),vec3(.44,.381,.356),gravel),packed*.78);
   // The three shortcuts below Gagarina 5 are worn through the short
   // turf to grey sand. Use the merged path distance, including at the
   // Y on the hill, so the arms share a single pale centre and soft rim.
