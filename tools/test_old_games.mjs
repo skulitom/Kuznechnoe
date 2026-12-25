@@ -6,6 +6,7 @@ import { pilot, pilots } from '../src/friendScreen.js'
 import { longRoad, roofTops } from '../src/gameRoads.js'
 import { cast, rooms } from '../src/gameRooms.js'
 import { across, down, route, squads } from '../src/gameSquads.js'
+import { toggleLanguage } from '../src/language.js'
 import { controls, games } from '../src/oldGames.js'
 import { atComputer, oldNames, readScreen, screens } from '../src/screenPlan.js'
 import { position, readPosition } from '../src/walkParty.js'
@@ -211,8 +212,15 @@ test('keys, a finger and the buttons reach the game once each', () => {
   assert.deepEqual([input.read().x, input.read().y], [0, 0])
 })
 
+test('a game speaks the language of the page, which can change after its module has run', t => {
+  const before = games()
+  toggleLanguage()
+  t.after(toggleLanguage)
+  for (const id of oldNames) for (const words of ['act', 'help']) assert.notEqual(games()[id][words], before[id][words])
+})
+
 test('a friend in the room sees which game is on, and an old number is refused', () => {
-  assert.deepEqual(Object.keys(games), oldNames)
+  assert.deepEqual(Object.keys(games()), oldNames)
   assert.deepEqual(Object.keys(pilots), oldNames)
   const player = { surface: () => 31, onRoof: false, climbing: false }, s = { x: 1212, z: 94, yaw: 0, pitch: 0, crouch: 0, jump: 0, fling: Infinity, immersion: 0 }
   for (let n = 1; n <= screens.length; n++) assert.equal(readPosition(JSON.stringify(position({ ...s, pc: n }, player)))?.pc, n)
@@ -230,7 +238,7 @@ test('what plays on the friend\'s screen goes on by itself and starts again at t
   const chance = t.mock.method(Math, 'random')
   for (const id of oldNames) for (let seed = 1; seed <= 12; seed++) {
     chance.mock.mockImplementation(dice(seed * 7919))
-    const shown = pilot(id, games[id].make), where = ({ game: g }) => JSON.stringify(g.me ? [g.me.x, g.me.y, g.me.at, g.me.a] : g.all.map(s => [s.x, s.y]))
+    const shown = pilot(id, games()[id].make), where = ({ game: g }) => JSON.stringify(g.me ? [g.me.x, g.me.y, g.me.at, g.me.a] : g.all.map(s => [s.x, s.y]))
     let before, still = 0, longest = 0
     for (let i = 0; i < 700; i++) {
       shown.step(0.15)

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { branchAtlas } from '../src/branchAtlas.js'
 import { drawnKind, drawnKinds, grownAmongOthers, isLeafy, shapeOf, standAt, treeHeight, treeKind, treeKinds } from '../src/treeKinds.js'
 import { treeShape } from '../src/treeDetail.js'
 import { surveyWoods } from '../src/mushroomPlan.js'
@@ -86,4 +87,41 @@ test('old pines carry their needles high, young ones and firs in the open down t
   assert.ok(lowest(0) > .4 && lowest(12) > .38 && lowest(14) > .38, 'pines and slim leafy trees')
   assert.ok(lowest(13) < .12 && lowest(1) < .08, 'young pines and lone spruces')
   assert.ok(lowest(11) > .1 && lowest(11) < .3 && lowest(2) < .3, 'spruces and birches')
+})
+
+test('the corners of a spray hold every twig, needle and leaf of its picture', () => {
+  // Watch the painter's hand instead of the paper.
+  const painted = [[], [], []], kept = [], page = globalThis.document
+  let shift = [0, 0], from
+  const put = (x, y) => { if (!shift[1] && Math.min(x, y) > 4 && Math.max(x, y) < 508) painted[shift[0] / 512]?.push([x / 512, 1 - y / 512]) }
+  const pen = {
+    save: () => kept.push([...shift]), restore: () => { shift = kept.pop() }, translate: (x, y) => { shift[0] += x; shift[1] += y },
+    moveTo: (x, y) => put(...from = [x, y]), lineTo: put,
+    quadraticCurveTo(a, b, x, y) {
+      const [u, v] = from
+      for (const t of [.25, .5, .75, 1]) put((1 - t) ** 2 * u + 2 * t * (1 - t) * a + t * t * x, (1 - t) ** 2 * v + 2 * t * (1 - t) * b + t * t * y)
+      from = [x, y]
+    },
+  }
+  const nothing = () => ({ addColorStop() {} })
+  globalThis.document = { createElement: () => ({ getContext: () => new Proxy(pen, { get: (its, name) => its[name] ?? nothing, set: () => true }) }) }
+  try { branchAtlas() } finally { globalThis.document = page }
+  assert.ok(painted.every(({ length }) => length > 30000))
+  for (let type = 0; type < 15; type++) {
+    const { index: { array }, attributes: { surface } } = treeShape(type), sides = new Map()
+    for (let i = 0; i < array.length; i += 6) {
+      const tile = surface.getZ(array[i]), corners = [...new Set(array.slice(i, i + 6))].map(k => [surface.getX(k), surface.getY(k)])
+      if (tile >= 0 && tile < 3) sides.set(tile + ':' + corners, [tile, corners])
+    }
+    assert.equal(sides.size % 2, 0)
+    for (const [tile, corners] of sides.values()) {
+      const right = corners.some(([x]) => x > .5), turn = Math.sign(corners.reduce((sum, [x, y], k) => sum + x * corners[(k + 1) % 4][1] - y * corners[(k + 1) % 4][0], 0))
+      // A bush shows either of the two leafy sprays.
+      for (const [u, v] of type >= 7 && type < 10 ? [...painted[1], ...painted[2]] : painted[tile]) if (right === u > .5)
+        for (const [k, [x, y]] of corners.entries()) {
+          const [p, q] = corners[(k + 1) % 4], beyond = -turn * ((p - x) * (v - y) - (q - y) * (u - x)) / Math.hypot(p - x, q - y)
+          if (beyond > .5 / 512) assert.fail(`${type}: ${u}, ${v} lies ${beyond * 512} points outside`)
+        }
+    }
+  }
 })

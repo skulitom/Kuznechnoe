@@ -300,9 +300,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   assets.haul = landscape.load(asset(maskPath('haul')))
   // These maps are grey. One number for each point takes a quarter of the room on the graphics card.
   for (const map of [coast, cover, assets.haul]) map.format = T.RedFormat
+  // Photographs for the shelves of the market. Only a visit that begins there waits for them, so
+  // they come after all other pictures.
+  const goods = images.batch(Promise.allSettled([sources, townImages, landscape].map(group => group.ready())))
   for (const name of ['lemonade', 'korochki']) {
-    const photo = assets[name] = landscape.load(asset('textures/' + name + '.jpg'), !small)
-    // They are sent before the shop with their shelves is furnished, so this cannot wait for it.
+    const photo = assets[name] = goods.load(asset('textures/' + name + '.jpg'), !small)
+    // They may be sent before the market is furnished, so this cannot wait for it.
     photo.colorSpace = T.SRGBColorSpace
     photo.anisotropy = 8
   }
@@ -920,8 +923,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
   // The mushrooms, the animals and so on stay hidden until then.
   const { hidden: closeUp, others } = setAside(scene, farAndWide)
-  // The map of the street light is large, so it does not wait for the first picture.
-  renderer.initTexture(materials.finish(scene, dome, lamps, cats.materials))
+  materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const showLightning = lightningView(scene, climate.lightning)
   gather(others)
@@ -998,7 +1000,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     tick++
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others, crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose, snowmen) {
+  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others = [], crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose, snowmen) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
       drawnTick = tick
@@ -1291,7 +1293,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const known = new Set(lake.mirrors)
   function madeLater(make) {
     let surfaces
-    return { make, at: make.at, ahead: make.ahead, dry: () => painting?.dry(60000), get surfaces() { return surfaces ??= surfacesOf([make()].flat(), known) } }
+    return { make, at: make.at, ahead: make.ahead, dry: () => Promise.all([painting?.dry(60000), make === updateMarket.furnish && stocked.catch(() => {})]), get surfaces() { return surfaces ??= surfacesOf([make()].flat(), known) } }
   }
   const furnishAhead = small && !software ? roomsAhead(rooms, async make => {
     await drawLater(renderer, scene, camera, () => [], [madeLater(make)])
@@ -1313,6 +1315,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await townImages.ready()
   await landscape.ready()
   await images.upload(renderer)
+  const stocked = goods.ready().then(() => images.upload(renderer))
+  stocked.catch(() => {})
   // The page has things of its own to do while the last programs compile and the last sheets
   // dry. It waits for them right before the first picture. `s` is where the visit begins.
   async function ready(s) {
@@ -1320,6 +1324,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     // What is in sight from the start has to be there now, and so do its programs.
     const inSight = ({ make, at }) => make === showNewYear.furnish ? s.event === 'new-year' :
       at && s.mode === 'walk' && at.getWorldPosition(spot).distanceTo({ x: s.x, y: spot.y, z: s.z }) < make.reach
+    if (inSight(madeLater(updateMarket.furnish))) await stocked
     for (const room of indoors) {
       const near = inSight(room)
       // Without the workers the page would paint the goods in the middle of the walk.

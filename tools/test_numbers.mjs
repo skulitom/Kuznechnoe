@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
+import { Float32BufferAttribute } from 'three'
 import { Numbers } from '../src/numbers.js'
 
 test('a growing list keeps all its numbers in order, however they come and whenever it is read', () => {
@@ -27,11 +28,19 @@ test('a growing list keeps all its numbers in order, however they come and whene
   }
 })
 
-// Such a list is no array, and list[i] would quietly give nothing. Other files may have arrays of these names.
+test('whoever spreads a growing list or makes an array or an attribute of it gets its numbers', () => {
+  const list = new Numbers(), plain = Array.from({ length: 900 }, (_, i) => i / 4)
+  list.push(...plain)
+  for (const numbers of [[...list], Array.from(list), new Float32BufferAttribute(list, 3).array]) assert.deepEqual([...numbers], plain)
+})
+
+// It is still no array. list[i] would quietly give nothing, and a shape that gets its corners and
+// its index straight from a batch cannot be drawn. Other files may have arrays of these names.
 test('whoever lays faces into a batch reads its lists only by what is used', () => {
+  const wrong = /(?<!\.\.)\.(vertices|colours|uv|index)(\[|\.(at|slice|splice|map|forEach|pop|concat)\()|(Attribute|concat)\([\w.]+\.(vertices|colours)\b(?!\.used)/
+  for (const line of ['apron.uv[i * 2] * 3', 'batch.vertices[i + 1] += rise', 'plaster.colours.splice(i, 3)', 'Float32BufferAttribute(section.vertices, 3)']) assert.match(line, wrong)
   for (const name of readdirSync(new URL('../src/', import.meta.url))) if (name.endsWith('.js')) {
     const code = readFileSync(new URL('../src/' + name, import.meta.url), 'utf8')
-    if (!/\.face\(|\bBatch\b/.test(code)) continue
-    assert.ok(!/\.(vertices|colours|index)(\[|\.(at|slice|splice|map|forEach|pop|concat)\()/.test(code), name)
+    if (/\.face\(|\bbatch\b/i.test(code)) assert.equal(code.match(wrong)?.[0], undefined, name)
   }
 })

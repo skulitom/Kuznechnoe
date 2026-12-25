@@ -79,7 +79,7 @@ export function friendScreen() {
         const id = screens[n - 1]
         if (n > 1) import('./oldGames.js').then(({ games }) => {
           if (shown !== n) return
-          const { make, field = [320, 200] } = games[id]
+          const { make, field = [320, 200] } = games()[id]
           playing = pilot(id, make)
           picture = sheet(...field)
         }, () => {}) // Without a connection the desktop is all there is to see.

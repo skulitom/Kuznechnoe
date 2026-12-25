@@ -59,10 +59,10 @@ def open_view(mobile=False, fallback=False):
     page.goto(url)
     page.wait_for_selector("#loading", state="detached", timeout=load_timeout)
     if not fallback:
-        # A direct walk link can display the shelf on the first frame.
-        assert page.evaluate("""() => ['lemonade', 'korochki'].every(name =>
+        # The photographs for the shelves of the market come after everything else.
+        page.wait_for_function("""() => ['lemonade', 'korochki'].every(name =>
             performance.getEntriesByName(new URL('textures/'+name+'.jpg', location.href).href)
-                .some(resource => resource.decodedBodySize > 0))""")
+                .some(resource => resource.decodedBodySize > 0))""", timeout=load_timeout)
     return page
 
 

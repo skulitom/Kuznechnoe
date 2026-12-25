@@ -248,6 +248,9 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     else delete last?.busy
     return last
   }
+  // When the last picture was begun. In some browsers the timeline runs on between two of them.
+  const timeline = () => document.timeline?.currentTime ?? performance.now()
+  let framed = timeline()
   const party = walkParty({
     // PeerJS probes WebRTC on import. Keep that work out of solo walks.
     loadPeer: async () => {
@@ -286,7 +289,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       if (late) tell(successor, 6000)
     },
     // Frames are what friends walk in. A pose is as old as the last one.
-    clock: () => document.timeline?.currentTime ?? performance.now(),
+    clock: () => framed,
     named: () => tuning.name,
     onNamed(name, slot) {
       if (name === (names.get(slot) ?? '')) return
@@ -907,7 +910,10 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
   return {
     mount,
     wave,
-    moved: party.moved,
+    moved(action) {
+      framed = timeline()
+      party.moved(action)
+    },
     stopWave() {
       waving = 0
       s.wave = null
@@ -990,6 +996,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       return party.active && last
     },
     update(dt, now = performance.now()) {
+      framed = timeline()
       if (waving) {
         waving = s.mode === 'walk' && !busy() ? Math.max(0, waving - dt) : 0
         s.wave = waving ? { ...wavePose(waving, reduced), slot: party.slot } : null

@@ -245,3 +245,102 @@ test('whoever moves again after a long rest is seen at once, and what comes too 
     assert.equal(seen.at(-1), cut)
   }
 })
+
+// What a friend sees of somebody who walks 1.4 m a second, as shares of that pace, one for each picture.
+function seen(letters, from = 3000) {
+  const pace = evenPace(), shown = { ...pose }, shares = []
+  letters.sort((a, b) => a[0] - b[0])
+  for (let now = 0; now < letters.at(-1)[0] - 200; now += 1000 / 60) {
+    while (letters[0][0] <= now) pace.hear(letters[0][2], letters[0][1], letters.shift()[0], shown)
+    const { x } = shown
+    pace.step(1 / 60, now, shown)
+    if (now > from) shares.push((shown.x - x) * 60 / 1.4)
+  }
+  return shares
+}
+const even = shares => assert.ok(Math.min(...shares) > .8 && Math.max(...shares) < 1.25, `${Math.min(...shares).toFixed(2)} to ${Math.max(...shares).toFixed(2)} of the pace`)
+
+test('whoever says the same moment twice, or turns between two pictures, has not stopped', () => {
+  for (const turning of [false, true]) {
+    const letters = []
+    for (let t = 0; t < 9000; t += 165) {
+      const step = { ...pose, x: t * .0014 }
+      letters.push([t + 30, t, step], [t + 150, t, turning ? { ...step, yaw: t * .0001 } : step])
+    }
+    even(seen(letters))
+  }
+})
+
+test('a network that waits a moment every second or so stops nobody', () => {
+  const letters = []
+  for (let i = 0; i < 600; i++) {
+    const t = Math.round(i * 1000 / 60), since = t % 1200
+    letters.push([t + 30 + Math.max(0, 150 - since), t, { ...pose, x: t * .0014 }])
+  }
+  even(seen(letters))
+})
+
+test('a page that draws seldom says each step once, and the last one again when it has stopped', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter(), c = Object.assign(new EventEmitter(), { open: true, serialization: 'raw', out: [], hasty: [], send(text) { this.out.push(text) }, hurry(text) { return !!this.hasty.push(text) }, close() {} })
+  peer.destroy = () => {}
+  let ticket, x = 0, frame = 0
+  const host = walkParty({ makePeer: () => peer, changed: (_, key) => { ticket = key }, receive() {}, sample: () => ({ ...pose, x }), clock: () => frame })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  peer.emit('connection', c)
+  c.emit('data', 'join ' + invitation(ticket).key)
+  c.emit('data', JSON.stringify({ ...pose, t: 0 }))
+  const picture = moved => {
+    frame = Date.now()
+    if (moved) {
+      x++
+      host.moved()
+    }
+    for (let i = 0; i < 16; i++) t.mock.timers.tick(10)
+  }
+  picture()
+  c.out.length = 0
+  for (let i = 0; i < 20; i++) picture(true)
+  assert.deepEqual([c.hasty.length, c.out.length], [20, 0])
+  picture()
+  assert.deepEqual(c.out.map(text => JSON.parse(text).x), [20])
+})
+
+test('whoever comes back from another tab after a minute and a half is seen at once, and may lead again', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter()
+  peer.destroy = () => {}
+  let ticket
+  const places = [], host = walkParty({ makePeer: () => peer, changed: (_, key) => { ticket = key }, sample: () => pose, clock: Date.now, receive: (p, _, slot) => slot === 1 && places.push(p.x) })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const [a] = [1, 2].map(() => {
+    const c = Object.assign(new EventEmitter(), { open: true, serialization: 'raw', send() {}, hurry: () => true, close() {} })
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify({ ...pose, t: 0 }))
+    return c
+  })
+  const say = (more, at, hasty) => a.emit('data', JSON.stringify({ ...pose, ...more, t: at }), hasty)
+  t.mock.timers.tick(100)
+  assert.equal(host.heir, 1)
+  say({ busy: 'away' }, 5000, true)
+  assert.equal(host.heir, 2)
+  // The clock of a page that draws nothing stands still.
+  for (let i = 0; i < 97; i++) {
+    t.mock.timers.tick(1000)
+    if (i % 2) say({ busy: 'away' }, 5000)
+  }
+  t.mock.timers.tick(500)
+  for (let i = 1; i <= 30; i++) {
+    t.mock.timers.tick(17)
+    say({ x: i }, 2500 + i * 17, true)
+    assert.deepEqual([places.at(-1), host.heir], [i, 1])
+  }
+  // What has been overtaken on the way still does not count.
+  say({ x: 29.5 }, 2500 + 29 * 17 + 8, true)
+  assert.equal(places.at(-1), 30)
+})

@@ -24,13 +24,27 @@ function faceEye(shader) {
 }
 
 const known = new WeakMap(), list = numbers => new T.Uint16BufferAttribute(numbers, 1)
+const numbersOf = ({ index, attributes }) => [index, ...Object.values(attributes)].map(part => part?.array).join(';')
+const unitBox = numbersOf(new T.BoxGeometry()), unitRod = numbersOf(new T.CylinderGeometry(1, 1, 1, 6))
+// A material that leaves out the sides that face away, and whose program can be told to turn one. That is
+// done once: between two batches of one material the scene may have added its own part to the program.
+const turning = new WeakSet()
+const usual = material => material.side === T.FrontSide && !material.isShaderMaterial &&
+  (turning.has(material) || material.onBeforeCompile === T.Material.prototype.onBeforeCompile)
 
 // The faces of a unit box or rod: all of them for the sun, one of each pair for the eye, and
-// those without the ends of the rod, which are too small to see from afar.
+// those without the ends of the rod, which are too small to see from afar. Only these two shapes
+// come in such pairs. Any other is drawn whole, and so is one of an unusual material.
 export function nearSides(geo, material) {
-  material.onBeforeCompile = faceEye
-  if (!known.has(geo)) known.set(geo, geo.type === 'CylinderGeometry' ? rod(geo) : box(geo))
-  return known.get(geo)
+  if (!known.has(geo)) {
+    const numbers = numbersOf(geo)
+    known.set(geo, numbers === unitBox ? box(geo) : numbers === unitRod ? rod(geo) : { whole: geo.index })
+  }
+  const sides = known.get(geo), { whole, near } = sides
+  if (!near || !usual(material)) return { whole, near: whole, open: whole }
+  if (!turning.has(material)) material.onBeforeCompile = faceEye
+  turning.add(material)
+  return sides
 }
 
 // Three makes the sides in pairs: right and left, top and bottom, front and back.
