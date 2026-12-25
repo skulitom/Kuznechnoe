@@ -781,19 +781,6 @@ div.slot {
 .slot u[style] {
   color: color-mix(in srgb, var(--paint) 78%, white);
 }
-/* Several gathered kinds under one number. */
-.slot i {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px;
-  width: 36px;
-  margin-top: 9px;
-}
-.slot i b {
-  font-size: 12px;
-  line-height: 15px;
-}
 .phone .slot[aria-pressed='true'] {
   border-color: var(--highlight);
   background: #45dbc322;
@@ -876,6 +863,8 @@ div.slot {
 }
 .groceries > div > span {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .groceries small {
   display: block;
@@ -895,11 +884,36 @@ div.slot {
   background: var(--highlight);
   color: #102125;
 }
-.groceries meter {
-  display: block;
-  width: 64px;
-  height: 6px;
-  margin-top: 3px;
+.phone .groceries .lay {
+  min-width: 40px;
+  padding: 6px;
+}
+/* The keys of the cassette player. */
+.deckFace {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.phone .deckFace button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  background: #ffffff14;
+}
+.phone .deckFace button[data-music='0']:enabled {
+  background: var(--highlight);
+  color: #102125;
+}
+.phone .deckFace button svg {
+  color: inherit;
+}
+.deckFace > span {
+  flex: 1;
+  min-width: 0;
+  margin-left: 5px;
 }
 .itemActions button {
   border-radius: 11px;

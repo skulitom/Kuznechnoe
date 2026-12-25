@@ -4,8 +4,7 @@
   left: 50%;
   bottom: 28px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
   gap: 4px;
   width: max-content;
   max-width: calc(100vw - 24px);
@@ -25,6 +24,15 @@
 #app.locked #belt {
   bottom: 10px;
 }
+/* With a second row it is taller, and what E does stays above it. */
+@media (pointer: fine) {
+  #app:has(#belt.show .uses) #shopDoor {
+    bottom: 128px;
+  }
+  #app.locked:has(#belt.show .uses) #shopDoor {
+    bottom: 110px;
+  }
+}
 /* The street name and the bar take turns in the same place. */
 #app:has(#belt.show) #bottom.walkInfo {
   visibility: hidden;
@@ -43,6 +51,30 @@
   padding: 0 12px;
   border-radius: 13px;
   background: #ffffff0f;
+}
+/* What can be done with the cassette player, above the things themselves. */
+#belt > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+#belt .uses button {
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+#belt .uses svg {
+  margin: 0;
+}
+#belt .uses kbd {
+  position: static;
+  font-size: 11px;
+  opacity: 0.65;
 }
 #belt button[aria-pressed='true'] {
   background: var(--sun);
@@ -148,5 +180,18 @@
   #belt {
     bottom: 22px;
     max-width: calc(100vw - 250px);
+  }
+  #belt b {
+    display: none;
+  }
+  #belt > div {
+    gap: 3px;
+  }
+  #belt .things button {
+    min-width: 40px;
+    padding: 0 7px;
+  }
+  #app:has(#belt.show .uses) #shopDoor {
+    bottom: 124px;
   }
 }

@@ -711,6 +711,29 @@ def inventory(mobile=False):
         p.evaluate('document.exitPointerLock()')
         expect(False)
     assert held() is None
+    # The same without a throw: laid down from the inventory, which stays open, and picked up again.
+    if mobile:
+        use('#bagButton')
+        use('#belt [data-bag]')
+    else:
+        key('i')
+    use('.slot[data-item=rockets]')
+    use('[data-put=rockets]')
+    step(200)
+    [thing] = state()['toss']['lying']
+    assert thing['k'] == 'rockets' and not thing['flying'] and state()['fireworks']['rockets'] == 5 and state()['phone']['page'] == 'inventory', thing
+    assert p.locator('.slot[data-item=rockets] span').inner_text() == '5' and held() is None
+    use('#dismiss')
+    p.wait_for_selector('#shopDoor.rocket')
+    use('#shopDoor') if mobile else key('e')
+    step(300)
+    assert state()['fireworks']['rockets'] == 6 and not state()['toss']['lying']
+    if mobile:
+        use('#bagButton') if not p.locator('#belt.show').count() else None
+        use('#belt [data-item=rockets]')
+    else:
+        key('2')
+    assert held() is None
     # Using things says nothing. A firecracker works here, a rocket does not.
     def quiet():
         said = p.locator('#status')
