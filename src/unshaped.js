@@ -1,0 +1,33 @@
+import * as T from 'three'
+
+// Some shapes take long to work out, are nothing but numbers, and are not looked at before the walk
+// begins. Their meshes join the scene without them. The worker for the ground makes the numbers
+// while the page builds the houses, see lateShapes.js, and `settle` hands them to the meshes.
+const sizes = { position: 3, normal: 3, uv: 2, color: 3, relief: 1, rock: 4, rockSide: 3, tone: 4 }
+const waiting = new Map()
+
+// The program of a mesh depends on the names of its lists, so those are there from the start.
+// `ready` is called with the shorter list of faces for a view from afar, if there is one.
+export function unshaped(name, lists, material, ready) {
+  const mesh = new T.Mesh(new T.BufferGeometry(), material)
+  for (const list of lists) mesh.geometry.setAttribute(list, new T.Float32BufferAttribute([], sizes[list]))
+  waiting.set(name, { mesh, ready })
+  return mesh
+}
+
+export function settle(shapes) {
+  for (const [name, { mesh: { geometry }, ready }] of waiting) {
+    const { index, sparse, ...lists } = shapes[name]
+    for (const list in lists) geometry.setAttribute(list, new T.BufferAttribute(lists[list], sizes[list]))
+    if (index) geometry.setIndex(new T.BufferAttribute(index, 1))
+    ready?.(sparse && new T.BufferAttribute(sparse, 1))
+  }
+  waiting.clear()
+}
+
+// Only the numbers of a shape, which can leave a worker without a copy.
+export function numbers({ attributes, index }) {
+  const lists = index ? { index: index.array } : {}
+  for (const name in attributes) lists[name] = attributes[name].array
+  return lists
+}

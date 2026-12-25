@@ -25,6 +25,7 @@ import { yardRoofs } from '../src/yardRoofs.js'
 import { indexedNormals } from '../src/meshNormals.js'
 import { sceneOutput } from '../src/sceneOutput.js'
 import { atmosphere, outdoorMaterials, skyUpdates } from '../src/atmosphere.js'
+import { precipitation } from '../src/precipitation.js'
 import { animalGeometry } from '../src/animalModel.js'
 import { apartment } from '../src/apartment.js'
 import { batch } from '../src/shopBatch.js'
@@ -39,7 +40,7 @@ import { treeShape } from '../src/treeDetail.js'
 import { cellOf, forms, frameOf, sheetSize, treeViews, viewsOf } from '../src/treeViews.js'
 import { woodland } from '../src/undergrowth.js'
 import { paintLater } from '../src/latePaint.js'
-import { changePrograms, drawLater, drawPart, laterShape, nearestFirst, portions, prepareFacades, roomsAhead, sized, surfacesOf } from '../src/warmUp.js'
+import { changePrograms, drawLater, drawPart, laterShape, nearestFirst, portions, prepareFacades, roomsAhead, setAside, sized, surfacesOf } from '../src/warmUp.js'
 
 test('batched timber keeps tapered branches, bark seams and outward faces', () => {
   const scene = new T.Scene()
@@ -736,7 +737,8 @@ test('what shares its material with the thing before it is drawn the short way, 
     drawn.push([name, bound.key, place, ...rest.slice(1)])
   }
   const map = { modelMatrix: { setValue(_, matrix) { place = matrix.elements[12] } } }, programs = [{ getUniforms: () => ({ map }) }, { getUniforms: () => ({ map }) }]
-  // Like Three, it only switches to a shape if it takes another one to be in use, and lets go of all after a picture.
+  // Like Three, it only switches to a shape if it takes another one to be in use, also from one picture to
+  // the next, and it leaves out a shape of which nothing is to be drawn.
   const renderer = {
     domElement: new EventTarget(), info: { update() {} }, getContext: () => gl, properties: { get: () => ({ currentProgram: programs[0] }) },
     render(scene, camera) {
@@ -746,9 +748,9 @@ test('what shares its material with the thing before it is drawn the short way, 
         thing = object
         this.renderBufferDirect(camera, scene, object.geometry, object.material, object, null)
       }
-      gl.bindVertexArray(believed = null)
     },
     renderBufferDirect(camera, scene, geometry, material, object) {
+      if (geometry.drawRange.start > (geometry.index ?? geometry.attributes.position).count) return
       const key = object.isInstancedMesh ? object : geometry
       if (!shapes.has(key)) shapes.set(key, { key: key.id })
       if (believed !== shapes.get(key)) gl.bindVertexArray(believed = shapes.get(key))
@@ -859,6 +861,23 @@ test('what shares its material with the thing before it is drawn the short way, 
   first.onBeforeRender = last.onBeforeRender
   picture()
   short(['drawElements', first.geometry.id, 4, 6, 'two', 0])
+  // The first of its material is a long road, and no part of it is in view this time.
+  const shown = list => {
+    scene.children = list
+    list.forEach((object, i) => { object.position.x = i })
+    scene.updateMatrixWorld()
+  }
+  const road = box(), sign = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial())
+  shown([sign, road, second, new T.Mesh(sign.geometry, new T.MeshBasicMaterial())])
+  picture()
+  assert.deepEqual([picture(), drawn.length], [3, 1])
+  road.geometry.setDrawRange(Infinity, Infinity)
+  assert.deepEqual([picture(), drawn.length], [2, 1])
+  road.geometry.setDrawRange(0, Infinity)
+  assert.deepEqual([picture(), drawn.length], [3, 1])
+  // A picture that ends the short way, before one that begins with the thing that Three saw last.
+  shown([first, second])
+  for (let i = 0; i < 3; i++) assert.deepEqual([picture(), drawn.length], [1, 1])
 })
 
 test('a movable object is only recomputed on the frames it moves in', () => {
@@ -1743,6 +1762,40 @@ test('the flat keeps its own lighting when a shop has already loaded', () => {
   assert.notEqual(middle(shaders[0].uniforms.flatLight.value), night)
 })
 
+test('the glow of the lamps, the rain and the snow keep their own light at night and in haze', t => {
+  const { matchMedia } = globalThis
+  globalThis.matchMedia = () => ({ matches: false })
+  t.after(() => { globalThis.matchMedia = matchMedia })
+  const scene = new T.Scene(), renderer = {}, materials = outdoorMaterials(atmosphere(), false)
+  const output = sceneOutput(renderer, materials.prepare, materials.variant), known = new Set()
+  // The loading does this again and again, to ask early for the programs of what has joined the scene.
+  const list = () => scene.traverse(({ material }) => {
+    if (!material) return
+    known.add(material)
+    materials.outside(material)
+    output.prepare(material)
+  })
+  const wall = new T.MeshLambertMaterial(), fence = new T.MeshLambertMaterial()
+  scene.add(new T.Mesh(new T.BoxGeometry(), wall))
+  list()
+  scene.add(new T.Mesh(new T.BoxGeometry(), fence))
+  materials.finish(scene, null, [{ x: 0, y: 5, z: 0, bulb: new T.Vector3(0, 5, 0), size: 1 }])
+  precipitation(scene, new T.PerspectiveCamera(), () => 0, false, () => false)
+  list()
+  output.attach(scene)
+  let count = 0
+  for (const material of known) {
+    const own = material !== wall && material !== fence, basic = T.ShaderLib.lambert
+    const shader = { uniforms: {}, vertexShader: material.vertexShader ?? basic.vertexShader, fragmentShader: material.fragmentShader ?? basic.fragmentShader }
+    material.onBeforeCompile(shader, renderer)
+    assert.match(shader.fragmentShader, /if \(toScreen\)/)
+    if (!material.isShaderMaterial && own) continue // the lamp heads are part of the town
+    assert.equal(/\*= daylight|depthInAir/.test(shader.fragmentShader), !own, material.type)
+    count += own
+  }
+  assert.ok(count >= 2, 'the glow and what falls from the sky')
+})
+
 test('the mist joins the programs only when a night with mist comes', () => {
   const scene = new T.Scene(), stone = new T.MeshLambertMaterial(), seat = new T.MeshLambertMaterial()
   seat.userData.cabin = true
@@ -2537,6 +2590,34 @@ test('the town behind you and its rooms are sent in small portions after the fir
   assert.deepEqual(look(), before)
   assert.equal(target, null)
   assert.ok(renderer.shadowMap.needsUpdate && scene.matrixWorldAutoUpdate)
+})
+
+test('a visit from above does not wait for what only shows up close to a walker', () => {
+  const scene = new T.Scene(), shape = new T.BoxGeometry(), paint = new T.MeshBasicMaterial()
+  const mesh = (name, parent = scene, thing = new T.Mesh(shape, paint)) => (parent.add(thing), Object.assign(thing, { name }))
+  const copies = (name, count, parent) => Object.assign(mesh(name, parent, new T.InstancedMesh(shape, paint, 9)), { count })
+  const group = (name, visible = true) => Object.assign(new T.Group(), { name, visible })
+  // What was there before counts as part of the town, hidden or not.
+  mesh('wall')
+  mesh('party').visible = false
+  const from = scene.children.length, cats = group('cats', false), ants = group('ants'), swans = group('swans')
+  mesh('cat', cats)
+  copies('ant', 0, ants)
+  copies('swan', 0, swans)
+  copies('cygnet', 3, swans)
+  scene.add(cats, ants, swans)
+  copies('mushrooms', 0)
+  copies('birches', 4)
+  mesh('bench')
+  const { hidden, others } = setAside(scene, from), seen = []
+  others.traverse(o => seen.push(o.name))
+  assert.deepEqual([...hidden].map(o => o.name), ['cats', 'ants', 'mushrooms'])
+  assert.deepEqual(seen, ['wall', 'party', 'swans', 'swan', 'cygnet', 'birches', 'bench'])
+  // What joins the scene later belongs to the others, and the compiler looks for lights elsewhere.
+  mesh('rain')
+  others.traverse(o => seen.push(o.name))
+  others.traverseVisible(() => assert.fail())
+  assert.equal(seen.at(-1), 'rain')
 })
 
 test('street sheets are sent once before a turn without starting any deferred room painting', () => {

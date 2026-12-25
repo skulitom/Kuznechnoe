@@ -175,11 +175,12 @@ test('anybody can jump at a trunk, climb into the crown, go round the stem and c
 test('a phone grows the same forest as a computer, only with fewer low trees', async () => {
   const read = name => { const b = readFileSync(new URL('../public/geo/' + name, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
   const H = sampler(new Int16Array(read('height.bin'))), trees = new Uint16Array(read('trees.bin')), quiet = new Proxy({}, { get: () => () => {} })
+  const roads = { blocked: () => false }, crowded = noRoom(roads, H, () => false)
   // Every page draws its random numbers from the start, so each gets the module for itself.
   const woods = async small => {
     const { forest } = await import('../src/landscape.js?small=' + small)
-    const scene = new T.Scene(), roads = { blocked: () => false }, plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [], posts: [] }
-    const { stand: [base, count, share, , total], climbs } = forest(scene, trees, noRoom(roads, H, () => false), H, { value: new T.Vector3() }, small, false, roads, plants, { value: 0 }, () => false, H, () => false, quiet, { value: 0 })
+    const scene = new T.Scene(), plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [], posts: [] }
+    const { stand: [base, count, share, , total], climbs } = forest(scene, trees, crowded, H, { value: new T.Vector3() }, small, false, roads, plants, { value: 0 }, () => false, H, () => false, quiet, { value: 0 })
     assert.equal(total, base.length / 4, 'the ground hears of every tree')
     const rows = new Map(), shapes = new Map()
     for (let i = 0; i < base.length / 4; i++) rows.set(base[4 * i] + ' ' + base[4 * i + 2], base.slice(4 * i, 4 * i + 4).join(' '))

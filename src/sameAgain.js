@@ -20,9 +20,8 @@ export function drawAgain(renderer) {
   const fits = (item, object, geometry) => item !== undefined && item.program === program && item.layout === layoutOf(geometry) &&
     item.index === geometry.index && item.version === item.index?.version && item.copies === object.instanceMatrix && item.tints === object.instanceColor
   function remember(object, geometry) {
-    const { index, attributes, morphAttributes, drawRange } = geometry, corners = (index ?? attributes.position)?.count
-    // Three does not even switch to a shape of which it draws nothing.
-    if (!object.isMesh || object.isSkinnedMesh || object.isBatchedMesh || material.wireframe || morphAttributes.position || !(drawRange.start <= corners)) return
+    const { index, morphAttributes } = geometry
+    if (!object.isMesh || object.isSkinnedMesh || object.isBatchedMesh || material.wireframe || morphAttributes.position) return
     const shape = inUse(), size = index && (index.numberSize ?? index.array.BYTES_PER_ELEMENT)
     // There is none in the moment after the browser has lost the graphics card.
     if (!shape) return
@@ -51,8 +50,10 @@ export function drawAgain(renderer) {
       ;({ modelViewMatrix: inView, normalMatrix: slanted, modelMatrix: inWorld } = program.getUniforms().map)
       shaded = object.receiveShadow
       turned = mirrored(object)
-      if (!fits(item, object, geometry)) item = remember(object, geometry)
-      used = believed = item?.shape
+      // Three does not even switch to a shape of which it draws nothing.
+      const switched = geometry.drawRange.start <= (geometry.index ?? geometry.attributes.position)?.count
+      if (switched && !fits(item, object, geometry)) item = remember(object, geometry)
+      used = believed = switched ? item?.shape : undefined
       return
     }
     const { index, attributes, drawRange } = geometry, start = Math.max(0, drawRange.start)
@@ -73,11 +74,12 @@ export function drawAgain(renderer) {
     else gl.drawArrays(gl.TRIANGLES, start, count)
     renderer.info.update(count, gl.TRIANGLES, copies)
   }
-  // A mirror draws the scene in the middle of another picture. After each picture Three lets go
-  // of everything.
+  // A mirror draws the scene in the middle of another picture. The next picture sets up everything
+  // anew, except the shape that Three takes to be in use.
   renderer.render = function (...rest) {
     material = undefined
     render.apply(this, rest)
+    if (used !== believed) gl.bindVertexArray(believed)
     material = used = believed = undefined
   }
   // A graphics card that has lost everything gets new shapes.

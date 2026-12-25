@@ -35,7 +35,8 @@ function openShop(install, ...args) {
   }
   return { meshes, triangles, printed }
 }
-const market = openShop(installMarket, surface, new THREE.Texture(), { lemonade: new THREE.Texture(), korochki: new THREE.Texture() })
+const photos = { lemonade: new THREE.Texture(), korochki: new THREE.Texture() }
+const market = openShop(installMarket, surface, new THREE.Texture(), photos)
 const sun = openShop(installSunShop, surface)
 const { slots, width, height } = classicPrint(surface)
 
@@ -53,6 +54,12 @@ test('every classic has its own packet and price card on one sheet', () => {
     assert.ok(x > 0 && y > 0 && x + w < 1 && y + h < 1)
     for (const [u, v, l, t] of rects.slice(i + 1)) assert.ok(x + w <= u || u + l <= x || y + h <= v || v + t <= y)
   }
+})
+
+test('the shop leaves its two photographs as they are, since the graphics card has them long before it is furnished', () => {
+  assert.ok(market.meshes.some(({ material }) => material.map === photos.lemonade) && market.meshes.some(({ material }) => material.map === photos.korochki))
+  const { colorSpace, anisotropy, version } = new THREE.Texture()
+  for (const photo of Object.values(photos)) assert.deepEqual([photo.colorSpace, photo.anisotropy, photo.version], [colorSpace, anisotropy, version])
 })
 
 test('every packet is drawn once, whether on the approach or on sight', async () => {

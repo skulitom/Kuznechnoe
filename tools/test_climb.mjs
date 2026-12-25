@@ -155,6 +155,18 @@ test('every block of a cliff is drawn, walked on and climbed from the same corne
     }
   }
   assert.equal(frontLines.length ** 2, 36)
+  // A hand finds each block by the corner that sticks out farthest on each side.
+  for (let i = 0; i < blocks.count; i += 211) {
+    const at = blockCorners(blocks, i), corners = Array.from({ length: 40 }, (_, k) => at.slice(3 * k, 3 * k + 3))
+    for (const k of [0, 2]) for (const side of [-1, 1]) {
+      const [x, y, z] = corners.reduce((a, b) => side * (b[k] - a[k]) > 0 ? b : a)
+      let found = false
+      field.faces(x - .01, y - .01, z - .01, x + .01, y + .01, z + .01, (...face) => {
+        for (let j = 0; j < 9; j += 3) found ||= face[j] === x && face[j + 1] === y && face[j + 2] === z
+      })
+      assert.ok(found, `block ${i} at ${[x, y, z]}`)
+    }
+  }
   // Boots stand on the highest face under them, which the hands get as well.
   for (const c of [...tall(0, 8, 6), ...tall(1, 10, 6)]) for (const d of [-.6, .1, .5]) {
     const x = c.x + c.nx * (c.out + d), z = c.z + c.nz * (c.out + d), top = field.top(x, z)
