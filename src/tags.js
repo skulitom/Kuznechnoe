@@ -15,7 +15,7 @@ export const bubble = { width: 268, height: 138, line: 236, lines: 6 }
 const above = .43 // metres from the neck to the plate, clear of any hat
 const gap = 5
 
-// Up close one sees who it is, and far away there are the arrows. Binoculars bring a friend nearer.
+// Up close one sees who it is, and for far away there is the map. Binoculars bring a friend nearer.
 export const clearness = (metres, zoom = 1) => ramp(metres, 3.2, 6) * (1 - ramp(metres / zoom, 125, 170))
 
 function pill(c, x, y, w, h, r) {

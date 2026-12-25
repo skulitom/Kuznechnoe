@@ -7,7 +7,7 @@ globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContex
 globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
 const { toggleLanguage } = await import('../src/language.js')
 const { cleanWords, longestWords } = await import('../src/names.js')
-const { allowance, heightMark, onScreen, ownWords, phrases, readingTime, readWords, wayName, whereabouts, wrapWords, writePhrase } = await import('../src/words.js')
+const { allowance, onScreen, ownWords, phrases, readingTime, readWords, wayName, whereabouts, wrapWords, writePhrase } = await import('../src/words.js')
 const { position, walkParty } = await import('../src/walkParty.js')
 
 function inEnglish(run) {
@@ -74,16 +74,6 @@ test('nobody can say more than the pages of the others let through', () => {
 test('words stay long enough to be read, and not much longer', () => {
   assert.ok(readingTime('Да') > 3 && readingTime('Да') < 5)
   assert.ok(readingTime('я'.repeat(longestWords)) > 9 && readingTime('я'.repeat(longestWords)) < 13)
-})
-
-test('the arrow says who is above whom, and does not flicker about it', () => {
-  assert.equal(heightMark(2.4), 0)
-  assert.equal(heightMark(2.6), 1)
-  assert.equal(heightMark(2.2, 1), 1, 'still up there')
-  assert.equal(heightMark(1.9, 1), 0)
-  assert.equal(heightMark(-2.2, 1), 0)
-  assert.equal(heightMark(-2.6), -1)
-  assert.equal(heightMark(-2.6, 1), -1)
 })
 
 test('somebody out of sight is said to be where one has to look', () => {

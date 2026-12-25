@@ -26,7 +26,7 @@ const waterNames = [
   [1404, 946, 'Кузнечное', 'Kuznechnoe'],
 ]
 
-export function mapText(c, point, scale, runs, numbers, { space, focus, streetLabel }) {
+export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, streetLabel, mark, signed }) {
   c.lineJoin = 'round'
   c.textAlign = 'center'
   c.textBaseline = 'middle'
@@ -49,6 +49,32 @@ export function mapText(c, point, scale, runs, numbers, { space, focus, streetLa
       if (width < 182 * scale && space.reserve(u, v, width + 5, 20))
         print(name, u, v, 0, '#235b75', '#a0d7e3', 3)
     }
+  }
+  // The tops with a notebook, as on any map of hills: a triangle and the height. One that has been
+  // signed is filled in.
+  for (const { id, x, z, high, name } of peaks) {
+    const [u, v] = point(x, z)
+    if (u < -20 || v < -20 || u > innerWidth + 20 || v > innerHeight + 20) continue
+    c.beginPath()
+    c.moveTo(u, v - 7)
+    c.lineTo(u + 6.5, v + 4.5)
+    c.lineTo(u - 6.5, v + 4.5)
+    c.closePath()
+    c.lineWidth = 5
+    c.strokeStyle = '#fffef4'
+    c.stroke()
+    c.fillStyle = signed?.has(id) ? '#7a4a24' : '#fffef4'
+    c.fill()
+    c.lineWidth = 1.8
+    c.strokeStyle = '#7a4a24'
+    c.stroke()
+    c.font = '680 12px "Onest Variable", sans-serif'
+    const width = c.measureText(high).width
+    if (space.reserve(u + 11 + width / 2, v, width, 14, 2)) print(high, u + 11 + width / 2, v, 0, '#5d3819', '#fffef4', 3.5)
+    if (scale < .5 || mark?.x === x && mark.z === z) continue
+    const text = tr(...name)
+    c.font = 'italic 560 12px "Onest Variable", sans-serif'
+    if (space.reserve(u, v + 17, c.measureText(text).width, 15, 2)) print(text, u, v + 17, 0, '#5d3819', '#fffef4', 3.5)
   }
   const used = new Map()
   if (streetLabel) {
@@ -84,11 +110,21 @@ export function mapText(c, point, scale, runs, numbers, { space, focus, streetLa
       print(text, u, v, a, active ? '#073d53' : '#48504d', active ? '#def6ff' : '#fffef4', 3.5)
     }
   }
-  if (scale < 1.22) return
   c.font = '650 11px "Onest Variable", sans-serif'
-  for (const { number, clearance, x, z } of numbers) {
+  if (scale >= 1.22) for (const { number, clearance, x, z } of numbers) {
     const [u, v] = point(x, z)
     if (clearance * scale < 12 || !space.reserve(u, v, c.measureText(number).width + 5, 15, 2)) continue
     print(number, u, v, 0, '#493d37', '#f1e6da', 2.6)
   }
+  if (!mark) return
+  const [u, v] = point(mark.x, mark.z)
+  for (const [ink, weight] of [['#fffef4', 7], ['#b3301f', 3.2]]) {
+    c.beginPath()
+    c.arc(u, v, 13, 0, 2 * Math.PI)
+    c.lineWidth = weight
+    c.strokeStyle = ink
+    c.stroke()
+  }
+  c.font = '700 14px "Onest Variable", sans-serif'
+  print(tr(...mark.name), u, v - 27, 0, '#8f2416', '#fffef4', 4)
 }

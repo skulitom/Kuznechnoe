@@ -124,7 +124,8 @@ export function mapGuide(places, chart, icon, invalidate) {
     clear.hidden = true
     root.querySelector('kbd').hidden = false
   }
-  function layout(state, pins, origin, friends, spot, open) {
+  // `mark` is something that was looked up on the phone, and `signed` the tops where the notebook has been signed.
+  function layout(state, pins, origin, friends, spot, open, mark, signed) {
     const w = innerWidth, h = innerHeight
     const small = w <= 760
     const { metres, pixels } = mapScale(chart.view.scale, small ? 69 : 122)
@@ -136,6 +137,10 @@ export function mapGuide(places, chart, icon, invalidate) {
       if (!p) continue
       const [x, y] = chart.point(p.x, p.z)
       blocked.push({ left: x - 35, top: y - 48, right: x + 35, bottom: y + 19 })
+    }
+    if (mark) {
+      const [x, y] = chart.point(mark.x, mark.z), half = chart.textWidth(tr(...mark.name), 14) / 2 + 6
+      blocked.push({ left: x - half, top: y - 40, right: x + half, bottom: y + 18 })
     }
     const space = labelSpace(w, h, blocked)
     const focus = open || selected
@@ -181,7 +186,7 @@ export function mapGuide(places, chart, icon, invalidate) {
         n.hidden = false
       }
     }
-    return { space, focus, streetLabel }
+    return { space, focus, streetLabel, mark, signed }
   }
   return { mount, reset, layout, focus: () => input.focus() }
 }

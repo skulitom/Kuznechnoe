@@ -124,7 +124,6 @@ import {
   Trash2,
   SlidersHorizontal,
   Volume2,
-  Navigation2,
   VolumeX,
   HardHat,
   Phone,
@@ -218,9 +217,9 @@ import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
-import { hadGroup, keepGoal, keepPlace, lastGoal, lastPlace } from './resume.js'
-import { goalBadge, lead, leads, wayfinder } from './guide.js'
+import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { backButton } from './backButton.js'
+import { compass } from './compass.js'
 import { makeBelt } from './belt.js'
 import { doingNow, useTime } from './busyPlan.js'
 
@@ -244,6 +243,7 @@ const { sin, cos, atan2, hypot, round } = Math
 const reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
 const compact = () => innerWidth < 760
 const local = window.localViews || []
+const needle = compass(el('compass'))
 const canvas = el('world'),
   map = el('map'),
   bar = el('bottom'),
@@ -618,6 +618,7 @@ const closeMenus = () => {
 }
 function header() {
   guide.mount()
+  needle.print()
   $('nav').innerHTML = modes
     .map(([id, img, text]) => `<button data-mode="${id}" title="${t(text)}" aria-label="${t(text)}">${icon(img, 18)}<span>${t(text)}</span></button>`)
     .join('')
@@ -812,7 +813,7 @@ function pins() {
       const [x, y] = chart.point(spot.x, spot.z)
       Object.assign(el('spawn').style, { left: x + 'px', top: y + 'px' })
     }
-    if (onMap) return guide.layout(s, all, walkSpot(), friends.shown, spot, selected)
+    if (onMap) return guide.layout(s, all, walkSpot(), friends.shown, spot, selected, marked, bag.signed)
     if (el('pins').hidden) return
     const used = []
     const W = innerWidth,
@@ -910,7 +911,9 @@ function sync() {
   soundButton()
   el('controls').hidden = !!route
   el('labels').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk'
-  el('north').hidden = s.mode === 'photo'
+  // On a walk there is a compass at the top instead.
+  el('north').hidden = s.mode === 'photo' || s.mode === 'walk'
+  el('compass').hidden = s.mode !== 'walk'
   el('elevation').hidden = s.mode === 'photo' || s.picking
   syncReset()
   el('pins').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk' || !!route
@@ -948,7 +951,7 @@ function leave() {
   route = null
   s.target = null
   s.orbitFov = null
-  selected = null
+  selected = marked = null
   flight = null
   keys.clear()
   s.picking = false
@@ -1008,13 +1011,17 @@ function walkFrom(p) {
 // Where a newcomer sets out: at the staircase door of 4 Novostroyek, looking out into the yard.
 // Remembered: walks started from the flat.
 const firstStep = { x: 1203.3, z: 86.6, yaw: 1.92 }
-// Shown the way on foot, from wherever the walk was left. Asked again, it stops.
-function leadTo(p) {
-  const from = walkSpot() || firstStep, far = ([x, z]) => hypot(x - from.x, z - from.z)
-  const [[x, z]] = [p.walk || p.pose, p.otherWalk?.walk].filter(Boolean).sort((a, b) => far(a) - far(b))
-  const on = lead(s, { x, z, place: p.id, name: [p.shortRu || p.ru || p.label, p.label] })
-  el('leadThere').setAttribute('aria-pressed', on)
-  if (on) travel(from, true)
+// Where something is, marked on the map for as long as that stays open. Nothing on a walk points
+// the way there, because finding it by the land is the game.
+let marked = null
+function showOnMap({ x, z, name }) {
+  switchMode('map')
+  marked = { x, z, name }
+  const from = walkSpot() ?? { x, z }
+  // Close enough to see the paths, with the walker in the picture as well.
+  Object.assign(chart.view, { x: (x + from.x) / 2, z: (z + from.z) / 2,
+    scale: clamp(Math.min((innerWidth - 170) / Math.abs(x - from.x), (innerHeight - 340) / Math.abs(z - from.z)), .05, 1.1) })
+  dirty = true
 }
 function pickStart(point) {
   const where = point ? player.start(...point, 25, false, true) : null
@@ -2354,7 +2361,6 @@ function detail(p) {
     <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}<p>${tr(p.aboutRu, p.about)}</p>
     <div class="actions">
     <button id="walkHere" class="accent pill">${icon(Footprints, 16)}${t('Walk here')}</button>
-    ${world ? `<button id="leadThere" class="pill" aria-pressed="${leads(s, { place: p.id })}">${icon(Navigation2, 16)}${tr('Показать дорогу', 'Lead me there')}</button>` : ''}
     ${p.id === 'station' ? `<button class="pill" id="railMapButton">${icon(TrainFront, 16)}${tr('Схема электрички', 'Rail map')}</button>` : ''}
     ${p.otherWalk ? '<button id="otherWalk" class="pill">' + icon(Camera, 16) + tr(p.otherWalk.ru, p.otherWalk.en) + '</button>' : ''}
     ${p.lookout ? '<button class="pill" id="lookout">' + icon(Camera, 16) + tr('Вид из окна', 'Window view') + '</button>' : ''}
@@ -2363,7 +2369,6 @@ function detail(p) {
     </div></section>${btn('close', X, 'Close place', 'round')}`
   el('photo').onclick = () => gallery(p)
   el('walkHere').onclick = () => walkFrom(p)
-  if (world) el('leadThere').onclick = () => leadTo(p)
   if (p.id === 'station') el('railMapButton').onclick = showRailMap
   if (p.otherWalk) el('otherWalk').onclick = () => {
     leave()
@@ -2684,7 +2689,7 @@ function navigate() {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, rocketAction, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
+  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
   let resumeLook = false, strolled = 0
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
@@ -3733,9 +3738,6 @@ async function start() {
     startle: p => friends.startle(p, .5), call: slot => friends.talk.receive(tr('Камень!', 'Rock!'), slot) })
   outing = outings({ s, player, bag, data, friends, snow, quarry,
     also: feats({ s, player, bag, friends, fishing, sledding, campfire, cats: () => world?.cats, animals: () => world?.animals }).step })
-  s.goal = lastGoal()
-  const way = wayfinder({ s, feet: () => player.surface(s.x, s.z) + s.jump, cats: () => world?.cats.locations(s) ?? [], say: lines.news,
-    show: goalBadge({ root: el('app'), icon, stop: () => lead(s, null) }) })
   ambience.loudness(tuning.volume)
   header()
   drawPins = pins()
@@ -3760,10 +3762,7 @@ async function start() {
   // Right after the tap or key that opened something. On a slow phone, Back
   // can come before the next frame.
   for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
-  const remember = () => {
-    keepPlace(s.mode === 'walk' ? standing() : overWalk && stood)
-    keepGoal(s.goal)
-  }
+  const remember = () => keepPlace(s.mode === 'walk' ? standing() : overWalk && stood)
   window.addEventListener('pagehide', remember)
   document.addEventListener('visibilitychange', () => document.hidden && remember())
   window.onresize = () => {
@@ -3799,7 +3798,6 @@ async function start() {
     const time = (simTime += dt * 1000)
     input(dt)
     lines.step(dt)
-    way.step(dt)
     back.sync()
     watchComputer()
     // Before the friends, who sit where their sleds are now.
@@ -3953,7 +3951,8 @@ async function start() {
         const altitude = s.mode === 'walk' ? player.surface(s.x, s.z) + s.jump : H(at.x, at.z)
         const elevation = $('#elevation span'), metres = round(altitude) + tr(' м', ' m')
         if (elevation.textContent !== metres) elevation.textContent = metres
-        $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
+        if (s.mode === 'walk') needle.turn(s.yaw)
+        else $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
       }
       lastFrame = time
       dirty = false
@@ -3976,7 +3975,6 @@ async function start() {
       {
         mode: s.mode,
         line: el('status').hidden ? null : el('status').textContent,
-        goal: s.goal ?? null,
         together: friends.state(),
         fireworks: { rockets: bag.rockets, held: !!s.rocket, pickup: pickupTarget() || null,
           sparklers: bag.sparklers, sparkler: !!s.sparkler, burning: s.sparkTime || 0, reaching: !!s.reaching,
@@ -4029,7 +4027,7 @@ async function start() {
         heading: facing,
         pitchDown: (s.pitch * 180) / Math.PI,
         ...(s.mode === 'walk' ? { verticalFov: s.fov } : {}),
-        ...(s.mode === 'map' ? { scale: chart.view.scale, picking: !!s.picking, start: spot } : {}),
+        ...(s.mode === 'map' ? { scale: chart.view.scale, picking: !!s.picking, start: spot, marked } : {}),
         ...(s.mode === 'walk'
           ? {
               jump: s.jump,

@@ -100,8 +100,8 @@ const words = {
     pad: ['Y — телефон: в нём кошки, достижения и секреты', 'Y opens your phone, with cats, achievements and secrets'],
   },
   map: {
-    keys: ['M — карта. Выберите на ней место, и вам покажут дорогу', 'M opens the map. Pick a place and be shown the way'],
-    touch: ['Карта вверху. Выберите на ней место, и вам покажут дорогу', 'The map is at the top. Pick a place and be shown the way'],
+    keys: ['M — карта: на ней видно, где вы и куда смотрите', 'M opens the map. It shows where you stand and which way you face'],
+    touch: ['Карта вверху: на ней видно, где вы и куда смотрите', 'The map is at the top. It shows where you stand and which way you face'],
     // There is nothing to pick a place with.
     pad: ['View — карта. Нажмите ещё раз, чтобы вернуться', 'View opens the map. Press it again to come back'],
   },
