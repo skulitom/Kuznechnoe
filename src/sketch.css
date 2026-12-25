@@ -91,6 +91,10 @@
   .sketchBar div {
     padding: 0 4px 0 8px;
   }
+  .sketchBar b {
+    font-size: 13px;
+    letter-spacing: -.2px;
+  }
   .sketchBar small {
     line-height: 1.25;
     white-space: normal;
