@@ -444,8 +444,10 @@ const crossing = `
     road = vec3(.215,.191,.179) * (1. + .16 * compact) * (1. - .42 * verge);
   }
   road *= mix(grain, 1., .19 * compact) * clamp(1. + .34 * bank, .74, 1.19);
-  vec3 snow = vec3(.83, .87, .93) * (.92 + .17 * grain - .12 * compact);
-  diffuseColor.rgb = mix(road, snow, season.z * clamp(.84 + .86 * scatter - .13 * compact, .35, 1.));
+  // As much earth shows through the snow as on the lanes. Paths lie whiter.
+  float white = smoothstep(.25, .48, .39 + .5 * grit + .45 * stone - .07 * compact);
+  vec3 snow = vec3(.89, .92, .97) * (1. + 1.2 * sand);
+  diffuseColor.rgb = mix(road, snow, season.z * mix(.9, .26 + .7 * white, smoothstep(.8, 1.2, broad)));
   stony = mix(mix(.4, .17, compact) + .2 * loose, .3, verge) + .18 * granite * (1. - compact);
   stony = mix(stony, 1., spill * smoothstep(-.1, .1, pavedEdge)) * (1. - .85 * season.z);
   sandy = .5 * season.z;
