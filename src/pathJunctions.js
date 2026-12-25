@@ -441,7 +441,7 @@ const crossing = `
   road = mix(road, earth * mix(.36, .97, granite), verge * (.61 + .24 * mould));
   // Match the grey screenings on Zelyonaya, either side of the garden turn.
   if (distance(vColor.xy,vec2(514.,543.)) < 30.) {
-    road = vec3(.215,.191,.179) * (1. + .16 * compact) * (1. - .42 * verge);
+    road = dot(road, vec3(.21, .72, .07)) * vec3(1.13, .98, .88) * (1. - .22 * compact);
   }
   road *= mix(grain, 1., .19 * compact) * clamp(1. + .34 * bank, .74, 1.19);
   // As much earth shows through the snow as on the lanes. Paths lie whiter.
