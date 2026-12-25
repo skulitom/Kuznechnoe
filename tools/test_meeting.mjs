@@ -148,6 +148,17 @@ test('a host lets PeerJS say first whether the invite is already in use', async 
   host.line.close()
 })
 
+test('whoever took over believes PeerJS once it would have forgotten a page that is gone', async () => {
+  const square = townSquare(), begun = Date.now(), speed = 400
+  let told
+  const line = meeting({ cloud: new Cloud(cloud => cloud.emit('message', { type: 'ID-TAKEN' })), host: true, secret, urls: ['wss://one.test'], Socket: square.Socket, speed, sure: true,
+    deliver() {}, lost() {}, taken() { told ??= (Date.now() - begun) * speed / 1000 } })
+  line.start('host', 'token')
+  await until(() => told)
+  assert.ok(told > 60, `${told} s`)
+  line.close()
+})
+
 test('losing one way is quiet and losing every way is not', async () => {
   const square = townSquare()
   const host = side('host', { square, answer: working })

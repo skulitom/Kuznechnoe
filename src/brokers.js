@@ -94,7 +94,7 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
 
   function server(url, rank) {
     const name = new URL(url).hostname
-    const s = { name, rank, pace: (paces[name] ?? usualPace) / speed, open: false, down: false, parcels: 0, bytes: 0,
+    const s = { name, rank, pace: (paces[name] ?? usualPace) / speed, open: false, down: false, beside: 0, parcels: 0, bytes: 0,
       // What a slow network has not taken yet.
       get backlog() { return socket?.bufferedAmount ?? 0 },
     }
@@ -230,8 +230,14 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
       // Whether it has answered and may still let us in.
       slow: () => !socket && [...waiting.values()].some(w => w.opened),
       subscribe,
-      // Sealing takes a moment. Messages must still leave in order.
-      send(to, message) {
+      // Sealing takes a moment. Messages must still leave in order. On a server that takes only so
+      // many a second, the addresses of a call follow each other slowly, and play makes room for them.
+      send(to, message, play) {
+        if (!play && s.name in paces) {
+          const now = Date.now(), at = Math.max(now, s.beside)
+          s.beside = at + 2 * s.pace
+          if (at > now && message.type === 'CANDIDATE') return void setTimeout(() => closed || s.send(to, message, true), at - now)
+        }
         writing = writing.then(async () => publish(await wrap(to, message))).catch(() => {})
       },
       // Something that can be sent at once later, while the page is closing.

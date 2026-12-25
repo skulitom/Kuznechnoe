@@ -192,11 +192,31 @@ test('an answer that overtakes the greeting on a server is not lost', async () =
   const link = guest.dial()
   link.on('data', () => known.push(link.open))
   link.send('join')
+  await until(() => host.links.length)
+  const took = stopwatch()
   await until(() => link.news.length > 1)
+  // Nobody has to say it again, which would take 1.5 seconds.
+  within(took, 700)
   guest.peer.destroy()
   host.peer.destroy()
   assert.ok(late)
   assert.deepEqual([link.news, known], [['welcome', 'pose'], [true, true]])
+})
+
+test('only the host a guest has chosen can end their link', async () => {
+  const net = internet(), { host, a, b, stop } = await pair(net, { strict: ['host'] })
+  // Whoever led this walk before has slept meanwhile, and answers to the same links.
+  const say = more => host.peer.line.list.forEach(s => s.send(a.src, { type: 'PLAY', k: b.id, ...more }))
+  say({ c: 'end', visit: 'long ago' })
+  say({ c: 'hi', visit: 'long ago', a: 0 })
+  await wait(60)
+  a.send('still here')
+  await until(() => b.news.includes('still here'))
+  assert.ok(!b.closed)
+  // Older pages do not say who they are.
+  say({ c: 'end' })
+  await until(() => b.closed)
+  stop()
 })
 
 test('nobody listening on a server learns what is said', async () => {
@@ -528,7 +548,7 @@ test('nothing is repeated to somebody who cannot hear', async () => {
 test('three guests share each parcel from the host, within what EMQX passes on', async () => {
   const net = internet()
   net.hive.fail()
-  net.emqx.limit = 10 * speed
+  Object.assign(net.emqx, { limit: 10, second: 1000 / speed })
   net.emqx.delay = 6
   net.strict.add('host')
   const host = end(net, 'host', { host: true }), guests = ['one', 'two', 'three'].map(name => end(net, name))
@@ -543,6 +563,15 @@ test('three guests share each parcel from the host, within what EMQX passes on',
   const from = net.emqx.overheard.slice(before).filter(m => m.from.who === 'host').length, seconds = (Date.now() - start) / 1000 * speed
   assert.ok(from / seconds < 10, 'the host sent ' + (from / seconds).toFixed(1) + ' parcels a second')
   assert.ok(net.emqx.dropped < 8, net.emqx.dropped + ' dropped')
+  // Everybody tries for a direct link once more while they walk, and play makes room for the calls.
+  net.emqx.dropped = 0
+  for (const link of [...host.links, ...guests.map(g => g.link)]) link.news.length = 0
+  const { calls } = net, more = guests.map(g => chatter(host.links.find(l => l.metadata.me === g.link.metadata.me), g.link))
+  for (const g of guests) Object.assign(g.link, { attempt: null, directAt: 0 })
+  await wait(300)
+  for (const talk of more) await talk.settle(8000)
+  assert.ok(net.calls >= calls + 3)
+  assert.ok(net.emqx.dropped < 8, net.emqx.dropped + ' dropped beside the calls')
   for (const e of [...guests, host]) e.peer.destroy()
 })
 

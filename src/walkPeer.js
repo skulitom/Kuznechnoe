@@ -51,7 +51,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
           return place.get(text)
         }), ...part.again ? [1] : []])
       }
-      if (l.length) server.send(host ? all : pass.id, { type: 'PLAY', l, m: words })
+      if (l.length) server.send(host ? all : pass.id, { type: 'PLAY', l, m: words }, true)
       if (dirty.size) plan()
     }
     function plan() {
@@ -61,11 +61,11 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
       const early = globalThis.document?.hidden ? 20 / speed : 0
       if (timer === true || (timer && now < due - early)) return
       clearTimeout(timer)
-      due = Math.max(now, last + server.pace)
+      due = Math.max(now, last + server.pace * (server.beside > now ? 2 : 1))
       // What one moment brings goes into one parcel, and needs no timer.
       timer = due - early > now ? setTimeout(leave, due - now) : (queueMicrotask(leave), true)
     }
-    const say = (link, c, more) => server.send(host ? link.src : pass.id, { type: 'PLAY', c, k: link.id, ...more })
+    const say = (link, c, more) => server.send(host ? link.src : pass.id, { type: 'PLAY', c, k: link.id, ...host && { visit }, ...more })
     const road = {
       kind: 'server', server,
       get backlog() { return server.backlog },
@@ -145,6 +145,8 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     expected.delete(src)
     if (typeof k !== 'string' || !/^[a-f0-9]{16}$/.test(k)) return
     let link = links.get(k)
+    // Whoever takes over will hear them ask again.
+    if (!link && peer.leaving) return
     if (!link && (back || over.has(k))) return reply({ c: 'gone', k })
     const fresh = !link
     if (fresh) {
@@ -165,9 +167,11 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
   function welcomed({ k, a, page: theirs, visit: which }, road) {
     const link = links.get(k)
     if (!link) return
+    const silent = quiet(link)
+    // Somebody who led this walk before has woken up and does not know it yet.
+    if (link.visit && link.visit !== which && !silent) return
     link.page = typeof theirs === 'string' ? theirs.slice(0, 40) : ''
     link.visit = which
-    const silent = quiet(link)
     link.hear({ a })
     // The first answer wins, unless this road is better than the present one.
     if (link.road !== road && (silent || better(road, link.road))) {
@@ -178,6 +182,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     peer.friend = talk
     link.asking = 0
     link.begin()
+    for (const part of link.early?.splice(0) ?? []) link.hear(part)
   }
   // Not heard for a while, although asked on this road. Whoever answers on
   // another one meanwhile is there, and it is the road that is gone.
@@ -193,11 +198,14 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
   }
 
   // Two pages can believe that they lead the same walk. Each says so when it
-  // comes to a server, and the one who took over last stays.
-  const claim = server => server.send(pass.id, { type: 'PLAY', c: 'lead', visit, term, who })
+  // comes to a server. Whoever still has a friend with them stays, or else the
+  // one who took over last. After standing still nobody knows who is there.
+  const followed = () => Date.now() - woke > 5000 / speed && [...links.values()].some(l => l.open && !l.silent)
+  const claim = server => server.send(pass.id, { type: 'PLAY', c: 'lead', visit, term, who, led: followed() })
   function rival(other, server) {
     if (!host || other.visit === visit || ![other.term, other.who].every(Number.isInteger)) return
-    const [theirs, mine] = other.term !== term ? [other.term, term] : other.who !== who ? [who, other.who] : [String(other.visit), visit]
+    const led = followed()
+    const [theirs, mine] = typeof other.led === 'boolean' && other.led !== led ? [other.led, led] : other.term !== term ? [other.term, term] : other.who !== who ? [who, other.who] : [String(other.visit), visit]
     if (theirs > mine) peer.emit('rival')
     else claim(server)
   }
@@ -209,8 +217,13 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     if (Array.isArray(l) && Array.isArray(m)) {
       for (const part of l) {
         const link = Array.isArray(part) && links.get(part[0])
-        // What overtakes the greeting comes again.
-        if (!link?.open || !Array.isArray(part[4])) continue
+        if (!link || !Array.isArray(part[4])) continue
+        // I am in, and only the answer to my greeting is late or lost. Ask once more.
+        if (!link.open) {
+          (link.early ??= []).push({ s: part[3], m: part[4].map(i => m[i]) })
+          askOn(server, link, Date.now(), 250)
+          continue
+        }
         follow(link, part[2], road)
         link.hear({ a: part[1], s: part[3], m: part[4].map(i => m[i]), again: part[5] })
       }
@@ -231,7 +244,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     else if (c === 'gone' && !host) {
       over.add(k)
       link.close(true)
-    } else control(link, c, road)
+    } else if (host || !message.visit || !link.visit || message.visit === link.visit) control(link, c, road)
   }
   // Everything a direct link brings, once it speaks this language.
   function overDirect(conn, road) {
@@ -488,17 +501,20 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     for (const w of ['bye', 'wait']) say[w] = await server.prepare(to, { type: 'PLAY', c: 'word', w, ...about })
     farewells.set(server, say)
   }
-  let troubled = false, ticked = Date.now(), renewals = 0, renewedAt = 0
+  let troubled = false, woke = 0, ticked = Date.now(), renewals = 0, renewedAt = 0
   function tick() {
     if (peer.destroyed) return
     const now = Date.now(), frozen = now - ticked - 700 / speed
     ticked = now
     // This page itself stood still, as it does while somebody new is drawn for
     // the first time. What arrived meanwhile is about to be read.
-    if (frozen > 0 && !globalThis.document?.hidden) for (const link of links.values()) {
-      link.heard = Math.min(now, link.heard + frozen)
-      if (link.begun) link.begun += frozen
-      if (link.attempt) link.attempt.until += frozen
+    if (frozen > 0 && !globalThis.document?.hidden) {
+      woke = now
+      for (const link of links.values()) {
+        link.heard = Math.min(now, link.heard + frozen)
+        if (link.begun) link.begun += frozen
+        if (link.attempt) link.attempt.until += frozen
+      }
     }
     let trouble = false, unheard = false
     for (const link of [...links.values()]) {
