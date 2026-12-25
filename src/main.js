@@ -1063,6 +1063,8 @@ function startBar() {
   }
 }
 let wantLock = false, lockWorks = false, lockAsked = 0, resumed = false
+// For how long somebody has walked on since the cursor was freed.
+let strolled = 0
 // With a free cursor, a click only takes the mouse back.
 function paused() {
   return (lockWorks || resumed) && document.pointerLockElement !== canvas
@@ -1084,8 +1086,9 @@ function playWith(pad) {
   dirty = true
 }
 // Whoever has freed the cursor in a walk, or refreshed the page, is told how to get back into the view.
+// Those who just walk on do without the mouse, and nothing stands in their view any longer.
 function syncGoOn() {
-  const node = el('goOn'), show = s.mode === 'walk' && paused() && !modal.open && !padded && performance.now() - lockAsked > 600
+  const node = el('goOn'), show = s.mode === 'walk' && paused() && strolled < .7 && !modal.open && !padded && performance.now() - lockAsked > 600
   const words = tr('Щёлкните, чтобы продолжить', 'Click to go on')
   if (show && node.textContent !== words) node.textContent = words
   if (show === node.hidden) node.hidden = !show
@@ -2853,6 +2856,7 @@ function navigate() {
   document.addEventListener('pointerlockchange', () => {
     syncWalkKeyboard()
     const locked = document.pointerLockElement === canvas
+    strolled = 0
     syncBare()
     if (locked) {
       fingers.clear()
@@ -3099,7 +3103,7 @@ function navigate() {
   stick.onlostpointercapture = letStickGo
   // Low for as long as the thumb stays, or after a tap until the next one, so that both thumbs are
   // free to creep about.
-  let thumb = false, stay = false, tapped = 0
+  let thumb = false, stay = false, tapped = 0, swam = false
   el('duck').onpointerdown = (e) => {
     e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -3474,6 +3478,7 @@ function navigate() {
       dirty = true
     }
     if (s.mode === 'walk') {
+      if ((x || z) && paused()) strolled += dt
       if (slideDoor(s, dt, reduced)) dirty = true
       if (swingSunDoors(s, dt, reduced)) dirty = true
       if (swingTicketDoor(s, dt, reduced)) dirty = true
@@ -3509,8 +3514,10 @@ function navigate() {
       teacher.step(dt, x, z, fast, duck)
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
       if (climbing.step(dt)) dirty = true
-      // The walker has felt even the shortest tap by now.
-      if (!thumb && (!stay || s.climb || s.hang || s.seat)) keys.delete('touchCrouch')
+      // The walker has felt even the shortest tap by now. Whoever creeps into deep water does not want
+      // to go straight to the bottom.
+      if (!thumb && (!stay || s.climb || s.hang || s.seat || s.swimming && !swam)) keys.delete('touchCrouch')
+      swam = !!s.swimming
       if (syncJump.shown !== thumbs()) syncJump()
       if (s.swimming) bag.unlock('swim')
       outing.step(dt)

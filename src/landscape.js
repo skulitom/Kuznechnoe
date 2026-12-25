@@ -160,7 +160,9 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       #include <map_fragment>
       vec2 m=vMapUv*5600.;
       vec3 grassGrain=texture2D(grass,m/6.).rgb*vec3(2.12,2.03,2.8);
-      vec4 covered=groundWeights(vMapUv+clamp(grassGrain.rb-.75,-.6,.6)*.000064);
+      // The map of the ground cover has square cells. Its borders wander a metre or so to either side.
+      vec2 stray=sin(m.yx*.43+2.1*sin(m*.17))+.55*sin(m.yx*1.37+1.7*sin(m*.61));
+      vec4 covered=groundWeights(vMapUv+(clamp(grassGrain.rb-.75,-.6,.6)*.36+stray*.85)/5600.);
       vec3 weights=covered.xyz;
       float mown=covered.w;
       // The aerial view under the trees round the quarry bleeds in from the white stone.

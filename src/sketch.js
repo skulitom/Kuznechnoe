@@ -209,7 +209,8 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
         c.stroke()
       }
     }
-    chart.people(c, d, walker(), friends()?.shown ?? [])
+    const others = friends()?.shown ?? []
+    chart.people(c, d, walker(), others, others.length ? markerColor(book.number()) : undefined)
     // Whose pen it is, for as long as it moves.
     c.setTransform(d, 0, 0, d, 0, 0)
     c.textAlign = 'center'
