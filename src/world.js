@@ -162,7 +162,8 @@ import { approaches, routePlants } from './okunovka.js'
 import { asset, binary } from './assets.js'
 import { pictures } from './pictures.js'
 import { roomLamps } from './roomLamps.js'
-import { alone as only, changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, programKind, programsReady, roomsAhead, setAside, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, roomsAhead, sized, surfacesOf } from './warmUp.js'
+import { firstView, programQueue } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
@@ -232,8 +233,9 @@ function compileShadows(renderer, scene, sun, ambient, seen) {
 
 slimText(T.ShaderChunk)
 
-// `misty` says whether the visit begins with mist on the ground.
-export async function createWorld(canvas, townData, progress, misty = false) {
+// `misty` says whether the visit begins with mist on the ground. `places` are where it begins and where
+// it is likely to go on, as far as that is known.
+export async function createWorld(canvas, townData, progress, misty = false, places = []) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   // Reading the error logs of two hundred programs back from the graphics card holds up the
   // first frame. The site test asks for them, so a broken shader still fails before release.
@@ -383,17 +385,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // In each pause from here on, send the graphics card one picture that is ready.
   // Ask for some of the programs too, once they are known. The graphics card takes one
   // thing after another, and the page stands still while too much is waiting there.
-  let unasked = [], watching = false, upTo = 0
-  const listed = new Map(), shadowed = new Set(), lit = lightsOf(scene)
+  let queue = null, upTo = 0
+  const inView = firstView(places, innerWidth / innerHeight), shadowed = new Set()
   function rest() {
     // What has been built since the last pause. All of it is looked through again now and then.
-    if (watching) for (; upTo < scene.children.length; upTo++) scene.children[upTo].traverse(list)
-    if (unasked.length) {
-      const end = performance.now() + 20
-      let i = 0
-      while (i < unasked.length && performance.now() < end) renderer.compile(only(unasked[i++]), camera, lit)
-      unasked = unasked.slice(i)
-      gl.flush()
+    if (queue) {
+      for (; upTo < scene.children.length; upTo++) scene.children[upTo].traverse(list)
+      queue.ask()
     }
     if (!small) for (const sheet of painting?.collect() ?? []) renderer.initTexture(sheet)
     images.uploadSome(renderer, [], 1)
@@ -412,16 +410,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   function list(object) {
     if (!object.material) return
     if (object !== dome) materials.outside(object.material)
-    const kind = programKind(object)
-    let fresh = false
-    for (const material of [object.material].flat()) {
-      output.prepare(material)
-      const kinds = listed.get(material) ?? []
-      if (kinds.includes(kind)) continue
-      listed.set(material, [...kinds, kind])
-      fresh = true
-    }
-    if (fresh) unasked.push(object)
+    for (const material of [object.material].flat()) output.prepare(material)
+    queue.add(object, inView)
   }
   // Start the expensive terrain programs while the CPU builds the town.
   if (parallel) {
@@ -431,7 +421,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       renderer.compile(tile, camera, scene)
     }
     gl.flush()
-    watching = true
+    queue = programQueue(renderer, camera, lightsOf(scene))
   }
   // Without the workers the page paints from all of these photographs itself.
   await sources.ready()
@@ -463,9 +453,9 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   if (!small) prepareFacades(renderer, scene)
   await rest()
   // Most programs are known by now. Let them compile during the planting.
-  function gather(all = scene) {
+  function gather() {
     if (!parallel) return
-    all.traverse(list)
+    scene.traverse(list)
     upTo = scene.children.length
     if (!small) compileShadows(renderer, scene, sun, ambient, shadowed)
   }
@@ -733,9 +723,6 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     smallGrowth.add(x, z, .9)
   }
   await rest()
-  // Most of what comes now is drawn only close to somebody on foot, so its programs are asked for last.
-  watching = false
-  const farAndWide = scene.children.length
   const showWoodFloor = woodFloorView(scene, camera, lying, season, small, assets)
   const sticks = fallenSticks(woods, floor, (x, z) => !lying.covers(x, z, .4) && !trodden.blocked(x, z, null, .5) && !streams.inside(x, z, .3) && !lakeAt(x, z) && !exposed(x, z) && Math.abs(floor(x, z) - H(x, z)) < .3)
   const showSticks = stickView(scene, camera, sticks, floor, season, small)
@@ -921,12 +908,10 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   campLogs(scene, floor, season)
   cairns(scene, floor, season, assets)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
-  // The mushrooms, the animals and so on stay hidden until then.
-  const { hidden: closeUp, others } = setAside(scene, farAndWide)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const showLightning = lightningView(scene, climate.lightning)
-  gather(others)
+  gather()
   await rest()
   cullCells(scene)
   const limitHaze = hazeCells(scene)
@@ -941,6 +926,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H))
   drawNear(renderer, limitRidges.land)
   drawStretches(renderer, scene, limitRidges.land)
+  queue?.guard(scene)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const gatherMist = mistOver(climate, async () => {
     const land = inSlices(layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) }))
@@ -1225,6 +1211,11 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
     limitRidges(mode === 'walk' ? camera.position : null, canvas.height, camera.projectionMatrix.elements[5])
+    // The mirror lacked the same.
+    if (queue.news) {
+      queue.news = false
+      lake.refresh()
+    }
     renderer.render(scene, camera)
     if (mode === 'walk') furnishAhead?.(camera.position)
     showPoints?.look(marks)
@@ -1271,18 +1262,13 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     lake.refresh()
   }
   resize()
-  // Queue the rest of the shared programs before the first frame. A visit that begins above the
-  // town does not wait for those that only show up close.
-  const { programs } = renderer.info
-  let spare = new Set()
-  if (parallel) {
-    unasked = []
-    renderer.compile(others, camera, scene)
-    const count = programs.length
-    for (const thing of closeUp) renderer.compile(thing, camera, scene)
-    spare = new Set(programs.slice(count))
-    gl.flush()
-  }
+  gather()
+  // The rooms and the visitors join it later and ask for their programs themselves.
+  upTo = Infinity
+  // A browser that makes programs only one after the other has not asked for any yet.
+  queue ??= programQueue(renderer, camera, lightsOf(scene))
+  // Without a graphics card a second picture would take longer than the programs that the first one lacks.
+  if (software) queue.whole = true
   // The furniture of the rooms, the cats and the things for the pockets. Any of this would
   // stop the walk for as long as it takes, so it is made a step at a time, whenever the page
   // has nothing else to do. Whoever comes near earlier gets the rest at once. A phone has
@@ -1296,7 +1282,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     return { make, at: make.at, ahead: make.ahead, dry: () => Promise.all([painting?.dry(60000), make === updateMarket.furnish && stocked.catch(() => {})]), get surfaces() { return surfaces ??= surfacesOf([make()].flat(), known) } }
   }
   const furnishAhead = small && !software ? roomsAhead(rooms, async make => {
-    await drawLater(renderer, scene, camera, () => [], [madeLater(make)])
+    await drawLater(renderer, scene, camera, queue, () => [], [madeLater(make)])
     // Hands and feet find the furniture from now on too.
     seen.refresh()
   }) : null
@@ -1331,17 +1317,21 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       if (!near && painting?.open) continue
       for (const _ of room.ahead()) await rest()
       const { surfaces } = room
-      if (near && parallel) for (const object of surfaces) renderer.compile(only(object), camera, lit)
+      if (near) for (const object of surfaces) queue.add(object, () => 0)
     }
     const streets = surfacesOf([scene], known)
-    await meanwhile(Promise.all([parallel && programsReady(s.mode === 'walk' ? programs : programs.filter(program => !spare.has(program))), painting?.dry()]))
+    await meanwhile(Promise.all([queue.begin(), painting?.dry()]))
     await inTurns(sized(scene))
+    queue.finish()
+    // Somebody above the town is going to set out from the last of these places.
+    const eye = () => s.mode === 'walk' ? camera.position : places.at(-1) ?? camera.position
     // The painters go on with the sheets of the rooms.
     if (small) painting?.close()
-    else programsReady(programs).then(() => drawLater(renderer, scene, camera, () => nearestFirst(streets, camera.position), indoors)).then(() => {
+    else drawLater(renderer, scene, camera, queue, () => nearestFirst(streets, eye()), indoors, eye).then(() => {
       painting?.close()
       // Hands and feet find the furniture from now on too.
       seen.refresh()
+      queue.whole = true
     })
   }
   if (small && !software) {
@@ -1441,8 +1431,18 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     resize,
     ready,
     render,
+    // What the first picture had to do without is there now. Returns true if there was anything, so it has to be drawn again.
+    async complete() {
+      if (!await meanwhile(queue.complete())) return false
+      lake.refresh()
+      return true
+    },
     // Drawing without a graphics card finishes each picture before the next anyway.
     shown: () => software ? null : meanwhile(drawn(gl)),
+    // Whether something has come that the last picture lacked.
+    get news() { return queue.news },
+    // From now on no picture lacks anything, even if the page has to wait for it.
+    whole() { queue.whole = true },
     point,
     groundAt,
     sight,

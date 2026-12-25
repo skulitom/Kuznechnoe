@@ -1,0 +1,213 @@
+import { Box3, Matrix4, Sphere, Vector3 } from 'three'
+import { breathe } from './frameBudget.js'
+import { alone, look, pause, programKind } from './warmUp.js'
+
+// The town takes some two hundred and fifty programs on the graphics card, and its rooms another
+// seventy. Making them keeps a computer with four cores busy for longer than the page needs to
+// build the town, while the first picture shows only a good half of them. So those come first. The
+// others are asked for while few are being made, also after the visit has begun. Until its programs
+// are there, a thing is left out of the picture. Drawing it anyway would stop the page until then.
+export function programQueue(renderer, camera, lit, cores = navigator.hardwareConcurrency || 4, rest = pause) {
+  const gl = renderer.getContext()
+  // Each material on each kind of thing: how soon it is needed, and its programs once they have been
+  // asked for. Zero stands for the first picture, and whatever a picture had to do without comes before that.
+  const known = new Map(), waiting = new Set(), missed = new Set(), met = new WeakSet()
+  const seen = new Set(), making = new Set(), lanes = Math.max(4, cores)
+  let left = [], asked = [], sorted = true, loading = true, going = false
+
+  // `when` works out how soon a thing is needed.
+  function add(object, when) {
+    const kind = programKind(object)
+    let soon
+    for (const material of [object.material].flat()) {
+      if (!known.has(material)) known.set(material, new Map())
+      const kinds = known.get(material)
+      let entry = kinds.get(kind)
+      if (entry && (entry.programs || entry.when <= 0)) continue
+      soon ??= when(object)
+      if (!entry) {
+        kinds.set(kind, entry = { material, object, when: soon })
+        waiting.add(material)
+        left.push(entry)
+      }
+      entry.when = Math.min(entry.when, soon)
+      sorted = false
+    }
+    if (!loading) finish()
+  }
+  // Whether a thing can be drawn without waiting.
+  const there = ({ material }) => material.isMaterial ? !waiting.has(material) : !material.some(one => waiting.has(one))
+
+  function note(some) {
+    for (const program of some) if (!seen.has(program)) {
+      seen.add(program)
+      making.add(program)
+    }
+  }
+  // Look over what has been finished in the meantime. That happens about in the order in which they were
+  // asked for, so it is enough to ask about the oldest ones. Each question may be a trip to the graphics card.
+  function settle(end) {
+    let open = 0
+    for (const program of making) {
+      if (open === lanes || performance.now() > end) break
+      // One that nobody uses any more never gets ready.
+      if (program.usedTimes === 0) making.delete(program)
+      else if (program.isReady()) {
+        look(program)
+        making.delete(program)
+      } else open++
+    }
+    asked = asked.filter(entry => {
+      if (entry.programs.some(program => making.has(program))) return true
+      entry.ready = true
+      if (missed.delete(entry) && !loading) self.news = true
+      if ([...known.get(entry.material).values()].every(({ ready }) => ready)) waiting.delete(entry.material)
+      return false
+    })
+  }
+  function next() {
+    if (!sorted) left.sort((a, b) => a.when - b.when)
+    sorted = true
+    // Leave some of the computer to the visit once it has begun, but less while something is lacking.
+    const few = Math.max(2, Math.min(8, cores / 2)), most = loading ? lanes : missed.size > 0 ? Math.max(few, cores - 1) : few
+    if (making.size < most || loading && left[0]?.when <= 0) return left.shift()
+  }
+  // Ask for the next ones, for a few milliseconds.
+  function ask(time = 20) {
+    const end = performance.now() + time
+    let any = false, entry
+    // The ground, the shadows and the views of the trees ask for programs of their own.
+    note(renderer.info.programs)
+    settle(end)
+    while (performance.now() < end && (entry = next())) {
+      const { material, object } = entry
+      renderer.compile(alone(Object.create(object, { material: { value: material } })), camera, lit)
+      entry.programs = [...renderer.properties.get(material).programs.values()]
+      note(entry.programs)
+      asked.push(entry)
+      any = true
+    }
+    if (any) gl.flush()
+  }
+  // Everything for the first picture has been asked for, and it can be drawn as far as it goes. What
+  // others have asked for has to be there.
+  async function begin() {
+    do {
+      ask()
+      await breathe()
+    } while (left.some(({ when }) => when <= 0))
+    const own = new Set(asked.flatMap(({ programs }) => programs)), theirs = [...making].filter(program => !own.has(program))
+    while (theirs.some(program => making.has(program))) {
+      await rest()
+      ask()
+    }
+  }
+  // Whatever that picture lacked is there now. Returns whether there was anything.
+  async function complete() {
+    const some = missed.size > 0
+    while (missed.size > 0) {
+      await rest()
+      ask()
+    }
+    loading = false
+    finish()
+    return some
+  }
+  // The others in the pauses of the visit, and later whatever joins it. This does not wait for frames,
+  // because slow ones would hold it up and a page in the background gets none.
+  async function finish() {
+    if (going) return
+    going = true
+    try {
+      while (left.length > 0 || asked.length > 0) {
+        await rest()
+        ask(2)
+      }
+    } catch (error) {
+      // Rather a walk that stops for a moment than a thing that never turns up.
+      self.whole = true
+      throw error
+    } finally { going = false }
+  }
+  function lacks(material, object) {
+    // Nobody has asked for the things in a room whose turn has not come yet when somebody walks in.
+    if (!met.has(object)) {
+      met.add(object)
+      add(object, () => -1)
+    }
+    if (!waiting.has(material)) return false
+    const entry = known.get(material).get(programKind(object))
+    if (!entry || entry.ready) return false
+    if (!missed.has(entry)) {
+      missed.add(entry)
+      entry.when = -1
+      sorted = false
+    }
+    return true
+  }
+  // From now on pictures of the scene do without what is not there yet. Whatever else changes the drawing
+  // has to come before this.
+  function guard(scene) {
+    const { renderBufferDirect: draw } = renderer
+    renderer.renderBufferDirect = (camera, where, geometry, material, object, group) => {
+      if (!self.whole && where === scene && lacks(material, object)) return
+      draw(camera, where, geometry, material, object, group)
+    }
+  }
+  // A graphics card that has lost everything makes it all again while it draws.
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    left = []
+    asked = []
+    for (const some of [making, waiting, missed]) some.clear()
+    self.whole = true
+  })
+  // `news` tells that something has come since the last picture that it lacked. A `whole` picture lacks
+  // nothing, however long the page has to wait for it.
+  const self = { news: false, whole: false, add, there, ask, begin, complete, finish, guard }
+  return self
+}
+
+// Tells how soon a thing is needed. `places` are where the visit begins and where it is likely to go on.
+// What stands ahead there is needed at once, and so is what looks large from there, whichever way the
+// visitor turns. The rest follows by size: how many times half its own size it is away. What is still hidden
+// often turns up when somebody comes close, so whatever is near takes its turn among those. If nobody knows a
+// place, anything may be in the first picture.
+const large = 15, last = 1e6
+export function firstView(places, aspect) {
+  // A little wider than the lens.
+  const ahead = Math.atan(aspect), views = places.map(({ x, z, yaw, pitch = 0, r = 0, mode }) => {
+    const ax = -Math.sin(yaw), az = -Math.cos(yaw), back = mode === 'walk' ? 0 : r, level = back * Math.cos(pitch)
+    return { x: x - level * ax, z: z - level * az, ax, az, up: back * Math.sin(pitch) }
+  })
+  return object => {
+    if (!views.length) return 0
+    if (object.isInstancedMesh && !object.count) return last
+    let hidden = false
+    for (let o = object; o; o = o.parent) hidden ||= !o.visible
+    const { center, radius } = around(object)
+    // Nobody knows where these are going to be.
+    if (!object.frustumCulled || radius < 0) return hidden ? last : 0
+    return Math.min(...views.map(({ x, z, ax, az, up }, later) => {
+      const dx = center.x - x, dz = center.z - z, away = Math.hypot(dx, dz, up) / Math.max(radius, .1)
+      if (hidden) return later + large + away
+      return later + (away < large || Math.abs(Math.atan2(dx * az - dz * ax, dx * ax + dz * az)) < ahead ? 0 : away)
+    }))
+  }
+}
+
+// About where a thing is, and how large. Its shape may still grow while the town is being built. So
+// this does not ask three.js, which would take the answer for good, and looks at some of the points.
+const ball = new Sphere(), box = new Box3(), spot = new Vector3(), copy = new Matrix4()
+function around(object, some = 12) {
+  const { geometry, instanceMatrix } = object, known = instanceMatrix ? object.boundingSphere : geometry.boundingSphere
+  object.updateWorldMatrix(true, false)
+  if (known) return ball.copy(known).applyMatrix4(object.matrixWorld)
+  const { position } = geometry.attributes, copies = instanceMatrix ? object.count : 1
+  box.makeEmpty()
+  for (let n = 0; n < some && position?.count; n++) {
+    spot.fromBufferAttribute(position, Math.floor(n * position.count / some))
+    if (instanceMatrix) spot.applyMatrix4(copy.fromArray(instanceMatrix.array, 16 * Math.floor(n * copies / some)))
+    box.expandByPoint(spot.applyMatrix4(object.matrixWorld))
+  }
+  return box.getBoundingSphere(ball)
+}
