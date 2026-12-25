@@ -120,6 +120,7 @@ import {
   Sofa,
   Tent,
   Square,
+  PencilLine,
   FlameKindling,
   Trash2,
   SlidersHorizontal,
@@ -142,6 +143,7 @@ import { waterPlay } from './waterPlay.js'
 import { fortPlay } from './fortPlay.js'
 import { cassettes } from './tapePlan.js'
 import { sprayPaint } from './spray.js'
+import { sketchMap } from './sketch.js'
 import { pointPlay } from './pointing.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, nearbyThing } from './fireworks.js'
@@ -348,6 +350,7 @@ let player,
   world,
   data,
   chart,
+  sketch,
   H,
   trip,
   viewer,
@@ -890,7 +893,7 @@ function sync() {
   document
     .querySelectorAll('[data-mode]')
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === s.mode))
-  map.hidden = s.mode !== 'map'
+  map.hidden = el('sketch').hidden = s.mode !== 'map'
   el('mapGuide').hidden = map.hidden || s.picking
   el('mapScale').hidden = map.hidden
   if (map.hidden) overWalk = false
@@ -1017,13 +1020,19 @@ let marked = null
 function showOnMap({ x, z, name }) {
   switchMode('map')
   marked = { x, z, name }
-  const from = walkSpot() ?? { x, z }
-  // Close enough to see the paths, with the walker in the picture as well.
-  Object.assign(chart.view, { x: (x + from.x) / 2, z: (z + from.z) / 2,
-    scale: clamp(Math.min((innerWidth - 170) / Math.abs(x - from.x), (innerHeight - 340) / Math.abs(z - from.z)), .05, 1.1) })
+  mapAround([x, z, x, z])
+}
+// The map around a box in metres (left, top, right, bottom), with the walker in the picture as well and
+// close enough to see the paths.
+function mapAround([left, top, right, bottom]) {
+  const at = walkSpot()
+  if (at) [left, top, right, bottom] = [Math.min(left, at.x), Math.min(top, at.z), Math.max(right, at.x), Math.max(bottom, at.z)]
+  Object.assign(chart.view, { x: (left + right) / 2, z: (top + bottom) / 2,
+    scale: clamp(Math.min((innerWidth - 170) / (right - left), (innerHeight - 340) / (bottom - top)), .05, 1.1) })
   dirty = true
 }
 function pickStart(point) {
+  sketch?.take(null)
   const where = point ? player.start(...point, 25, false, true) : null
   s.picking = true
   spot = where?.error ? null : where
@@ -1238,7 +1247,7 @@ const stepsIn = () => [
   s.mode !== 'aerial' || route || selected || s.orbitFov,
   overWalk,
   s.mode === 'map' && selected,
-  s.picking,
+  s.picking || sketch?.tool,
   menuOpen(),
   modal.open,
   phone.deep,
@@ -1246,6 +1255,7 @@ const stepsIn = () => [
 // Step back once: out of a card, back from the map, off the route.
 function stepBack() {
   if (s.picking) el('cancelPick').click()
+  else if (sketch?.tool) sketch.take(null)
   else if (s.mode === 'walk') switchMode('aerial')
   else if (selected) el('close').click()
   else if (overWalk) switchMode('walk', false)
@@ -1314,6 +1324,9 @@ function switchMode(mode, capture = true) {
     s.mode = 'map'
     if (p || prev === 'photo' || hadRoute || prev === 'walk' || s.r < 500)
       Object.assign(chart.view, { x: p ? p.pose[0] : s.x, z: p ? p.pose[1] : s.z, scale: 0.62 })
+    // Friends have drawn something, and that is what the map was opened for.
+    const news = !p && sketch?.unseen
+    if (news) mapAround(news)
   } else if (mode === 'walk') {
     const fallback = prev === 'aerial' && s.r > 500 && !hadRoute
     if (prev === 'map') {
@@ -2250,6 +2263,7 @@ function updateWalkInfo() {
   if (addressLabel.textContent !== name) addressLabel.textContent = name
 }
 function dock() {
+  if (s.mode === 'map' && sketch?.tool) return sketch.show()
   if (s.mode === 'walk') {
     bar.className = 'walkInfo glass'
     // On a touchscreen the bar is a small label. Tap it for the walk link.
@@ -2292,7 +2306,7 @@ function dock() {
   // Somebody who has not walked yet sees first where the walk begins.
   const fresh = !onMap && world && !walkSpot()
   bar.innerHTML = `<div class="dockHead">${fresh ? '<button id="startWalk" class="pill accent">' + icon(Footprints, 17) + tr('Начать прогулку', 'Start walking') + '</button>' : ''}<button class="pill glass" id="collapse">${icon(Images, 17)} ${t('Places')} ${icon(collapsed ? ChevronUp : ChevronDown, 14)}</button>
-    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : world ? '<button id="route" class="pill ' + (fresh ? 'glass' : 'accent') + '" aria-label="' + t('Okunovka route') + '">' + icon(Route, 18) + '<span>' + t('Okunovka route') + '</span></button><button hidden id="walkView" class="pill glass">' + icon(Footprints, 17) + t('Walk here') + '</button>' : ''}
+    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : ''}${onMap && sketch ? `<button id="draw" class="pill glass" aria-keyshortcuts="P" title="${tr('Рисовать на карте', 'Draw on the map')} · P">${icon(PencilLine, 17)}<span>${tr('Рисовать', 'Draw')}</span></button>` : !onMap && world ? '<button id="route" class="pill ' + (fresh ? 'glass' : 'accent') + '" aria-label="' + t('Okunovka route') + '">' + icon(Route, 18) + '<span>' + t('Okunovka route') + '</span></button><button hidden id="walkView" class="pill glass">' + icon(Footprints, 17) + t('Walk here') + '</button>' : ''}
     ${onMap ? (world ? '<button id="mapRoute" class="pill glass">' + t('Okunovka route') + ' · ' +
       (trip.length / 1000).toLocaleString(english ? 'en' : 'ru', { maximumFractionDigits: 1 }) + tr(' км', ' km') + '</button>' : '') :
       learned('orbit') ? '' : '<span class="instruction">' + icon(Orbit, 15) + tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom') + '</span>'}</div>
@@ -2321,6 +2335,7 @@ function dock() {
     dirty = true
   }
   if (el('pick')) el('pick').onclick = () => pickStart()
+  if (el('draw')) el('draw').onclick = () => sketch.take('pen')
   if (el('route')) el('route').onclick = () => beginRoute()
   if (el('startWalk')) el('startWalk').onclick = () => switchMode('walk')
   if (el('walkView')) {
@@ -2903,11 +2918,13 @@ function navigate() {
       })
       if (fingers.size > 1) for (const f of fingers.values()) f.tap = false
       pan = e.button !== 0 || e.shiftKey
+      if (layer === map) sketch.down(e, fingers.size > 1)
     }
     layer.onpointermove = (e) => {
       const f = fingers.get(e.pointerId)
       if (!f || route || document.pointerLockElement === canvas) return
       if (hypot(e.clientX - f.startX, e.clientY - f.startY) > 5) f.tap = false
+      if (layer === map && sketch.move(e)) return void Object.assign(f, { x: e.clientX, y: e.clientY })
       if (s.mode === 'map' && f.tap) return
       const dx = e.clientX - f.x,
         dy = e.clientY - f.y
@@ -2937,10 +2954,14 @@ function navigate() {
       }
       dirty = true
     }
-    layer.onlostpointercapture = layer.onpointercancel = (e) => fingers.delete(e.pointerId)
+    layer.onlostpointercapture = layer.onpointercancel = (e) => {
+      fingers.delete(e.pointerId)
+      if (layer === map) sketch.up(e)
+    }
     layer.onpointerup = (e) => {
       const f = fingers.get(e.pointerId)
       fingers.delete(e.pointerId)
+      if (layer === map && sketch.up(e)) return
       if (!f?.tap || hypot(e.clientX - f.startX, e.clientY - f.startY) > 5) return
       clearTimeout(f.chews)
       if (layer === canvas && !f.spark && (e.pointerType !== 'mouse' || !finePointer())) {
@@ -3065,8 +3086,12 @@ function navigate() {
     return /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
   }
   window.onkeydown = (e) => {
-    if (e.altKey || e.metaKey) return
     const k = keyName(e)
+    if (s.mode === 'map' && !e.altKey && !modal.open && !s.picking && !selected && e.target.tagName !== 'INPUT' && sketch.key(e, k)) {
+      e.preventDefault()
+      return
+    }
+    if (e.altKey || e.metaKey) return
     // Q is the phone. I goes straight to the inventory on it.
     if ((k === 'q' || k === 'i') && !e.ctrlKey && (!modal.open || phone.isOpen()) && e.target.tagName !== 'INPUT') {
       e.preventDefault()
@@ -3139,7 +3164,7 @@ function navigate() {
         el(open).focus({ preventScroll: true })
         return
       }
-      if (s.picking) {
+      if (s.picking || sketch.tool) {
         stepBack()
         return
       }
@@ -3299,6 +3324,8 @@ function navigate() {
     }
     if (route) return b === 'a' ? el('play').click() : b === 'b' ? stepBack() : undefined
     if (b === 'view') return switchMode(s.mode === 'map' && walkSpot() ? 'walk' : 'map', false)
+    if (s.mode === 'map' && (b === 'rt' || b === 'lt')) return sketch.press(b === 'rt' ? 'pen' : 'rubber')
+    if (s.mode === 'map' && b === 'x') return sketch.undo()
     if (s.mode !== 'walk') return b === 'a' ? switchMode('walk', false) : b === 'b' && stepsIn() ? stepBack() : undefined
     if (b === 'a') paddling() ? keys.add('swimFast') : jumpOrStand()
     else if (b === 'b') keys.add('padDuck')
@@ -3312,6 +3339,7 @@ function navigate() {
     else if (b === 'down') friends.wave()
   }
   function lift(b) {
+    if (b === 'rt' || b === 'lt') sketch.lift()
     if (b === 'a') keys.delete('swimFast')
     else if (b === 'b') keys.delete('padDuck')
     else if (b === 'lt') throwIt()
@@ -3642,7 +3670,15 @@ async function start() {
   })
   points = pointPlay({ s, player, reduced, sight: world?.sight,
     busy: () => player.climbing || !!world.cats.petting, send: at => friends.point(at) })
+  sketch = sketchMap({ s, chart, icon, bar, reduced, mouse: finePointer, padded: () => padded, friends: () => friends, walker: walkSpot, tell, hint,
+    refresh() {
+      dock()
+      dirty = true
+    } })
+  // Friends have moved while the map is open: they are drawn again, and later its labels.
+  let stirred = false, crowded = false
   friends = together({
+    sketch,
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
       page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),
     world, s, player, sledding: () => sledding, ropes: () => ropes, belaying: () => belaying, dialog, modal, icon, tell, startHost, travel, reduced, points,
@@ -3713,7 +3749,10 @@ async function start() {
       Object.assign(s, changes)
       showConditions()
     },
-    invalidate: () => { dirty = true },
+    invalidate() {
+      if (s.mode === 'map') stirred = crowded = true
+      else dirty = true
+    },
   })
   pals = palPlay({ s, player, bag, friends: () => friends.awake, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
     spend() {
@@ -3906,10 +3945,14 @@ async function start() {
     el('murk').hidden = !cover
     el('murk').style.setProperty('--cover', cover.toFixed(3))
   }
-  let placed = false, placedAt = -Infinity
+  let placed = false, placedAt = -Infinity, sketchedAt = 0
   function draw() {
     const time = simTime
     syncMurk()
+    // Friends walk about on top of the map. Its labels make way for them now and then.
+    if (crowded && time - lastFrame > 400) dirty = true
+    let redrawn = stirred
+    stirred = false
     // The walker may have come to a stop just after the last question.
     if (askAgain && performance.now() - offeredAt >= 100) dirty = true
     if (placed && s.mode === 'walk' && !document.pointerLockElement && time - placedAt > 250) {
@@ -3927,7 +3970,8 @@ async function start() {
     ) {
       if (s.mode === 'map') {
         chart.constrain()
-        chart.draw(s, walkSpot(), friends.shown, drawPins())
+        chart.draw(s, drawPins())
+        redrawn = true
       } else if (s.mode === 'photo' && compareModel) {
         const p = local[photo]
         const [x, z, heading] = p.match || [p.x, p.z, 270]
@@ -3955,8 +3999,10 @@ async function start() {
         else $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
       }
       lastFrame = time
-      dirty = false
+      dirty = crowded = false
     }
+    if (s.mode === 'map') sketch.step(clamp((time - sketchedAt) / 1000, 0, .1), redrawn)
+    sketchedAt = time
   }
   window.advanceTime = (ms) => {
     const n = Math.max(1, Math.ceil(ms / 16.667))
@@ -4027,7 +4073,7 @@ async function start() {
         heading: facing,
         pitchDown: (s.pitch * 180) / Math.PI,
         ...(s.mode === 'walk' ? { verticalFov: s.fov } : {}),
-        ...(s.mode === 'map' ? { scale: chart.view.scale, picking: !!s.picking, start: spot, marked } : {}),
+        ...(s.mode === 'map' ? { scale: chart.view.scale, picking: !!s.picking, start: spot, marked, sketch: sketch.status() } : {}),
         ...(s.mode === 'walk'
           ? {
               jump: s.jump,

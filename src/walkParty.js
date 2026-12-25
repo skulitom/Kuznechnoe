@@ -325,7 +325,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, clock,
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, clock,
   // Most people just close the tab. After so long without the host, the friend with the lowest
   // number leads on, and after a quarter as long again the next one.
   calm = 25000 }) {
@@ -1124,6 +1124,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           onPaint?.(data.slice(6), link)
           return
         }
+        // So does everybody's drawing on the map.
+        if (data.startsWith('sketch ')) {
+          if (!link.ready) return
+          const now = Date.now()
+          link.ink = Math.min(400, (link.ink ?? 400) + (now - (link.inked ?? now)) * .06)
+          link.inked = now
+          if (link.ink < 1) return
+          link.ink--
+          onSketch?.(data.slice(7), link, !host, number(link.id), number(r.slot))
+          return
+        }
         if (data.startsWith('throw ')) {
           const origin = link.ready && readPosition(data.slice(6))
           const { speed } = origin ? JSON.parse(data.slice(6)) : {}
@@ -1297,6 +1308,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const strokes = nextPaint(link, !host && !r.back)
           if (!strokes) break
           conn.send('paint ' + strokes)
+        }
+        for (let i = 0; i < paintLimit && link.ready && nextSketch && canSend(conn); i++) {
+          const lines = nextSketch(link, !host, number(r.slot))
+          if (!lines) break
+          conn.send('sketch ' + lines)
         }
         // The host needs our first pose before it can accept edits.
         if (!host) sendSky(r, link)

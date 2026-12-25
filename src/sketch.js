@@ -1,0 +1,348 @@
+import { Check, Eraser, PencilLine, Undo2 } from 'lucide'
+import { tr, english } from './language.js'
+import { markerColor } from './partyPlayers.js'
+import { bends, grain, long, sketchBook, tracer } from './sketchPlan.js'
+import './sketch.css'
+
+// Drawing on the map. Whoever is on the walk sees it at once, each line in the colour of the one who
+// drew it. My own lines are there again on the next visit.
+const file = 'kuznechnoe.sketch.v1'
+const { exp, floor, hypot, max, min, round } = Math
+const dark = '#152d30'
+
+export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends, walker, tell, hint, refresh, browser = window }) {
+  const el = id => document.getElementById(id), app = el('app'), root = el('sketch'), c = root.getContext('2d')
+  const book = sketchBook(stored()), paths = new WeakMap(), history = []
+  let tool = null, unsaved = false
+  // The finger, mouse or stick that draws or rubs just now.
+  let hand = null
+  let painted = 0, lively = false, seen = Date.now(), dyed
+  const told = new Map()
+  // On a walk my colour goes with my number.
+  function dye() {
+    const n = book.number()
+    if (n !== dyed) app.style.setProperty('--crayon', markerColor(dyed = n))
+  }
+  dye()
+
+  function stored() {
+    try {
+      return JSON.parse(browser.localStorage[file])
+    } catch { /* Nothing has been drawn yet, or the browser keeps nothing. */ }
+  }
+  function save() {
+    const mine = unsaved && book.mineToKeep
+    unsaved = false
+    try {
+      if (mine) browser.localStorage[file] = JSON.stringify(mine)
+    } catch { /* Then it is there until the page is closed. */ }
+  }
+  browser.addEventListener('pagehide', save)
+  document.addEventListener('visibilitychange', () => document.hidden && save())
+  const full = () => tell(tr('На карте больше нет места. Сотрите что-нибудь.', 'The map is full. Rub something out.'), 3200)
+
+  // `quick` is a stroke without a pen in hand. Then a mere tap is still a tap on the map.
+  function start(kind, x, y, quick = false) {
+    hand = { kind, quick, from: chart.unproject(x, y), at: performance.now(), rested: 0, rubbed: [] }
+    if (kind === 'rubber') go(x, y)
+  }
+  function begin() {
+    const id = book.begin(...hand.from)
+    if (!id) {
+      hand = null
+      full()
+      return
+    }
+    unsaved = true
+    // What bends by less than a pixel is a straight line.
+    const trace = tracer((x, z) => book.extend(id, x, z), max(.75 / chart.view.scale, .3))
+    trace.move(...hand.from)
+    return Object.assign(hand, { id, trace })
+  }
+  function go(x, y) {
+    const [mx, mz] = chart.unproject(x, y), [ax, az] = hand.tip ?? hand.from
+    if (hand.kind === 'rubber') {
+      for (const id of book.near(ax, az, 9 / chart.view.scale, mx, mz)) {
+        const line = book.rub(id)
+        if (line) hand.rubbed.push(line)
+        else if (hand.refused !== (hand.refused = true)) hint('notMine', tr('Чужую линию сотрёт только тот, кто её провёл', 'Only whoever drew that line can rub it out'), 2800, 2)
+      }
+      hand.tip = [mx, mz]
+      return
+    }
+    if (!hand.id && (hypot(mx - hand.from[0], mz - hand.from[1]) * chart.view.scale < 3 || !begin())) return
+    hand.trace.move(mx, mz)
+    hand.tip = [mx, mz]
+  }
+  // Says whether something has been drawn or rubbed out.
+  function end() {
+    const done = hand
+    if (!done || done.kind === 'pen' && !done.id && (done.quick || !begin())) return void (hand = null)
+    hand = null
+    if (done.kind === 'pen') {
+      done.trace.rest()
+      history.push({ drew: done.id })
+    } else if (done.rubbed.length) history.push({ rubbed: done.rubbed })
+    unsaved = true
+    save()
+    if (tool) label()
+    return true
+  }
+  // A second finger moves the map. What the first one has only just begun was no drawing.
+  function drop() {
+    if (!hand) return
+    if (hand.id && performance.now() - hand.at < 350) {
+      book.rub(hand.id)
+      hand = null
+    } else if (hand.id || hand.rubbed.length) end()
+    else hand = null
+  }
+  function undo() {
+    if (hand) return
+    for (let last; (last = history.pop());) {
+      if (last.drew ? !book.rub(last.drew) : !last.rubbed.filter(line => book.putBack(line)).length) continue
+      unsaved = true
+      save()
+      break
+    }
+    if (tool) label()
+  }
+  function rubMine() {
+    const rubbed = [...book.lines.keys()].filter(book.mine).map(book.rub).filter(Boolean)
+    if (rubbed.length) history.push({ rubbed })
+    unsaved = true
+    save()
+    label()
+  }
+  function take(next) {
+    drop()
+    tool = next
+    refresh()
+  }
+
+  // The tools take the place of the bar below the map.
+  function show() {
+    const button = (id, shape, key, name, pressed) => `<button id="${id}" class="round" title="${name} · ${key}" aria-label="${name}" aria-keyshortcuts="${key}"${pressed == null ? '' : ` aria-pressed="${pressed}"`}>${icon(shape, 20)}</button>`
+    bar.className = 'sketchBar glass'
+    bar.innerHTML = button('pen', PencilLine, 'P', tr('Карандаш', 'Pen'), tool === 'pen') + button('rubber', Eraser, 'X', tr('Ластик', 'Rubber'), tool === 'rubber') +
+      button('undoSketch', Undo2, 'Z', tr('Отменить', 'Undo')) + '<div><b></b><small></small></div>' +
+      `<button id="rubMine" class="pill quiet"${tool === 'rubber' ? '' : ' hidden'}>${tr('Стереть всё моё', 'Clear my lines')}</button>` +
+      `<button id="penAway" class="round" title="${tr('Готово', 'Done')} · Esc" aria-label="${tr('Готово', 'Done')}">${icon(Check, 21)}</button>`
+    el('pen').onclick = () => take('pen')
+    el('rubber').onclick = () => take('rubber')
+    el('undoSketch').onclick = undo
+    el('rubMine').onclick = rubMine
+    el('penAway').onclick = () => take(null)
+    label()
+  }
+  function label() {
+    const [line, how] = bar.querySelectorAll('.sketchBar b, .sketchBar small')
+    if (!line) return
+    const metres = hand?.id && long(book.lines.get(hand.id) ?? { points: [] })
+    line.textContent = metres > 20 ? metres < 995 ? round(metres / 10) * 10 + tr(' м', ' m') : (metres / 1000).toLocaleString(english ? 'en' : 'ru', { maximumFractionDigits: 1 }) + tr(' км', ' km')
+      : tool === 'pen' ? tr('Рисуйте на карте', 'Draw on the map') : tr('Проведите по линии', 'Wipe over a line')
+    how.textContent = padded() ? tr('Правый курок рисует, левый стирает', 'The right trigger draws, the left one rubs out')
+      : mouse() ? tr('Правая кнопка двигает карту', 'The right button moves the map') : tr('Карту двигают двумя пальцами', 'Two fingers move the map')
+    el('undoSketch').disabled = !history.length
+    el('rubMine').disabled = ![...book.lines.keys()].some(book.mine)
+  }
+
+  function pathOf(line) {
+    const { points, shown } = line, all = points.length / 2, whole = shown >= all || all < 2, old = paths.get(line)
+    if (whole && old?.all === all) return old.path
+    let run = points
+    if (!whole) {
+      // On the way from one point to the next.
+      const i = max(1, floor(shown)), part = max(0, shown - i), [x, z, X, Z] = points.slice(2 * i - 2, 2 * i + 2)
+      run = [...points.slice(0, 2 * i), x + (X - x) * part, z + (Z - z) * part]
+    }
+    const path = new Path2D()
+    path.moveTo(run[0], run[1])
+    // A single point is drawn as well.
+    if (run.length < 4) path.lineTo(run[0] + .01, run[1])
+    for (const part of bends(run)) path.bezierCurveTo(...part)
+    path.tip = run.slice(-2)
+    if (whole) paths.set(line, { all, path })
+    return path
+  }
+  function paint(now) {
+    const d = min(devicePixelRatio, 2), { scale } = chart.view, px = grain / scale
+    if (root.width !== floor(innerWidth * d) || root.height !== floor(innerHeight * d)) {
+      root.width = innerWidth * d
+      root.height = innerHeight * d
+    }
+    c.setTransform(d, 0, 0, d, 0, 0)
+    c.clearRect(0, 0, innerWidth, innerHeight)
+    chart.onto(c, d)
+    c.scale(1 / grain, 1 / grain)
+    const [left, top] = chart.unproject(-12, -12), [right, bottom] = chart.unproject(innerWidth + 12, innerHeight + 12), tips = []
+    for (const line of book.lines.values()) {
+      const { id, box, points } = line
+      if (!points.length || box[0] > right * grain || box[2] < left * grain || box[1] > bottom * grain || box[3] < top * grain) continue
+      const path = pathOf(line), wide = points.length < 4 ? 9 : 4.5
+      c.lineWidth = (wide + 2.4) * px
+      c.strokeStyle = dark
+      c.stroke(path)
+      c.lineWidth = wide * px
+      c.strokeStyle = markerColor(book.number(id))
+      c.stroke(path)
+      if (now - line.grown < 1300 && !book.mine(id)) tips.push([path.tip, line])
+    }
+    // From the last bend to where the pen is.
+    const mine = hand?.id && book.lines.get(hand.id)
+    if (mine) {
+      const at = mine.points.slice(-2), to = hand.tip.map(v => v * grain)
+      for (const [wide, color] of [[6.9, dark], [4.5, markerColor(book.number())]]) {
+        c.beginPath()
+        c.moveTo(...at)
+        c.lineTo(...to)
+        c.lineWidth = wide * px
+        c.strokeStyle = color
+        c.stroke()
+      }
+    }
+    chart.people(c, d, walker(), friends()?.shown ?? [])
+    // Whose pen it is, for as long as it moves.
+    c.setTransform(d, 0, 0, d, 0, 0)
+    c.textAlign = 'center'
+    c.font = '750 13px "Onest Variable", sans-serif'
+    for (const [[x, z], line] of tips) {
+      const [u, v] = chart.point(x / grain, z / grain), n = book.number(line.id), age = now - line.grown
+      c.globalAlpha = min(1, (1300 - age) / 300)
+      c.beginPath()
+      c.arc(u, v, 10, 0, 7)
+      c.fillStyle = markerColor(n)
+      c.fill()
+      c.lineWidth = 2
+      c.strokeStyle = dark
+      c.stroke()
+      c.fillStyle = dark
+      c.fillText(n + 1, u, v + 5)
+      c.globalAlpha = 1
+    }
+    // A stick draws through the middle of the map.
+    if (padded() && !s.picking) {
+      const [u, v] = [innerWidth / 2, innerHeight * .48]
+      for (const [wide, color] of [[5, dark], [2.5, markerColor(book.number())]]) {
+        c.beginPath()
+        c.arc(u, v, 8, 0, 7)
+        c.lineWidth = wide
+        c.strokeStyle = color
+        c.stroke()
+      }
+    }
+    painted = book.version
+  }
+  // Each frame while the map is open. `redrawn` if the map below has just been drawn again.
+  function step(dt, redrawn) {
+    const now = Date.now(), time = performance.now(), before = lively
+    // Whatever else needs the bar takes the pen away.
+    if (tool && !bar.classList.contains('sketchBar')) tool = null
+    app.classList.toggle('sketching', !!tool)
+    app.classList.toggle('rubbing', tool === 'rubber')
+    app.classList.remove('sketched')
+    dye()
+    seen = now
+    if (hand?.pad) go(innerWidth / 2, innerHeight * .48)
+    if (hand?.id && time - hand.rested > 140) {
+      hand.trace.rest()
+      hand.rested = time
+      if (tool) label()
+    }
+    lively = !!hand
+    for (const line of book.lines.values()) {
+      const all = line.points.length / 2
+      // Friends' lines come in pieces, and grow evenly all the same.
+      if (line.shown < all) line.shown = reduced ? all : min(all, line.shown + max((all - line.shown) * (1 - exp(-dt / .12)), 8 * dt))
+      if (now - line.grown < 1300 && !book.mine(line.id)) lively = true
+    }
+    if (redrawn || lively || before || painted !== book.version) paint(now)
+  }
+
+  // Somebody else has drawn while I was looking at the town. Their number's colour is on the Map button
+  // until I have seen it.
+  function news(who, live) {
+    if (s.mode === 'map') return
+    const now = Date.now()
+    app.style.setProperty('--sketcher', markerColor(who))
+    app.classList.add('sketched')
+    if (!live || now - (told.get(who) ?? -Infinity) < 150000 || s.mode !== 'walk') return
+    told.set(who, now)
+    tell(friends().nameOf(who) + tr(' рисует на карте', ' is drawing on the map') + (mouse() && !padded() ? ' · M' : ''), 2800)
+  }
+
+  return {
+    show,
+    step,
+    take,
+    undo,
+    drop,
+    get tool() { return tool },
+    // A finger, the mouse or a pen comes down on the map. `many` if it is not the first.
+    down(e, many) {
+      if (many) return drop()
+      if (s.picking) return
+      const pen = e.pointerType === 'pen', rubs = pen && (e.button === 5 || e.buttons & 32)
+      if (rubs || tool && e.button === 0 && !e.shiftKey) start(rubs ? 'rubber' : tool, e.clientX, e.clientY)
+      else if (!tool && (pen ? e.button === 0 : e.button === 2)) start('pen', e.clientX, e.clientY, true)
+      if (hand) hand.pointer = e.pointerId
+    },
+    // These say whether the pointer draws, so that it does nothing else.
+    move(e) {
+      if (!hand || hand.pointer !== e.pointerId) return false
+      // Between two frames a quick hand comes a long way.
+      const steps = e.getCoalescedEvents?.() ?? []
+      for (const { clientX, clientY } of steps.length ? steps : [e]) if (hand) go(clientX, clientY)
+      return true
+    },
+    up: e => hand?.pointer === e.pointerId && !!end(),
+    // A gamepad draws with the right trigger and rubs with the left one, wherever the map is moved to.
+    press(kind) {
+      if (hand || s.picking) return
+      start(kind, innerWidth / 2, innerHeight * .48)
+      hand.pad = true
+    },
+    lift: () => hand?.pad && end(),
+    key(e, k) {
+      const control = e.ctrlKey || e.metaKey
+      if (k === 'z' && !e.shiftKey) undo()
+      else if (control) return false
+      else if (k === 'p' || k === 'x') e.repeat || take(tool === (k === 'p' ? 'pen' : 'rubber') ? null : k === 'p' ? 'pen' : 'rubber')
+      else return false
+      return true
+    },
+    // Where friends have drawn since I last looked, in metres: left, top, right, bottom.
+    get unseen() {
+      const box = [Infinity, Infinity, -Infinity, -Infinity]
+      for (const line of book.lines.values()) if (line.grown > seen && !book.mine(line.id)) box.forEach((v, i) => { box[i] = (i < 2 ? min : max)(v, line.box[i] / grain) })
+      return box[0] < Infinity ? box : null
+    },
+    // From here on it is about the others on the walk.
+    next(link, guest, me) {
+      book.own = me
+      return book.next(link, guest)
+    },
+    receive(text, link, guest, who, me) {
+      book.own = me
+      const { drew, more, full: lost } = book.receive(text, link, guest, who)
+      for (const n of drew) news(n, true)
+      for (const n of more) news(n, false)
+      if (lost) full()
+    },
+    begin(host) {
+      book.renew()
+      if (host) book.own = 0
+      told.clear()
+    },
+    left: who => book.left(who),
+    // Nobody else is here any more, or they all say anew who they are.
+    alone: () => book.alone(),
+    keep: () => book.othersToKeep,
+    bringBack: kept => book.bringBack(kept),
+    status() {
+      const by = [0, 0, 0, 0]
+      for (const id of book.lines.keys()) by[book.number(id)]++
+      return { lines: book.lines.size, by, mine: [...book.lines.keys()].filter(book.mine).length, own: book.number(), tool, drawing: !!hand?.id }
+    },
+  }
+}

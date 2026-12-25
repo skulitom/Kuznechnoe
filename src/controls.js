@@ -57,7 +57,18 @@ export function controlSheet({ icon, touch, mode, pad = false }) {
       ]
   const chart = [
     [touch ? tr('Коснуться', 'Tap') : tr('Щёлкнуть', 'Click'), tr('начать прогулку оттуда', 'start a walk there')],
-    ...(touch ? [] : [[keys('/'), tr('найти место или улицу', 'find a place or street')]]),
+    ...(touch
+      ? [
+          [tr('Карандаш', 'Pen'), tr('рисовать пальцем, двумя пальцами двигать карту; все на прогулке видят рисунок', 'draw with a finger, move the map with two; everybody on the walk sees it')],
+          [tr('Ластик', 'Rubber'), tr('провести по своей линии', 'wipe over a line of your own')],
+        ]
+      : [
+          [keys('/'), tr('найти место или улицу', 'find a place or street')],
+          [keys(tr('ПКМ', 'Right-drag')), tr('рисовать; все на прогулке видят рисунок', 'draw; everybody on the walk sees it')],
+          [keys('P'), tr('карандаш в руку: рисует левая кнопка, правая двигает карту', 'take the pen: the left button draws, the right one moves the map')],
+          [keys('X'), tr('ластик', 'rubber')],
+          [keys('Z'), tr('отменить', 'undo')],
+        ]),
   ]
   const items = touch
     ? []
@@ -85,6 +96,7 @@ export function controlSheet({ icon, touch, mode, pad = false }) {
         [keys('↑'), tr('фонарик', 'flashlight')],
         [keys('↓'), tr('помахать', 'wave')],
         [keys('View'), tr('карта и обратно', 'map and back')],
+        [keys('RT') + keys('LT'), tr('на карте рисовать и стирать', 'draw and rub out on the map')],
         [keys('Menu'), tr('меню', 'menu')],
       ]
     : []
@@ -118,6 +130,7 @@ export function controlSheet({ icon, touch, mode, pad = false }) {
     tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
     tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),
     tr('Кнопка «Вместе» приглашает на прогулку до трёх друзей.', 'Together invites up to three friends on your walk.'),
+    tr('Карта общая, и на ней можно рисовать, каждый своим цветом. Отметьте, где встретиться, проведите дорогу, обведите хорошую скалу.', 'The map is shared, and everybody can draw on it in their own colour. Mark where to meet, draw the way there, circle a good rock.'),
     tr('В настройках можно изменить скорость взгляда, поле зрения, громкость и имя, которое видят друзья. Геймпад тоже работает.', 'Settings change how fast you look around, the field of view, the volume and the name friends see. A gamepad works too.'),
   ]
   const part = (shape, title, body) => `<section><h3>${icon(shape, 18)}${title}</h3>${body}</section>`
