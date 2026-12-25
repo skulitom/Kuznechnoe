@@ -3,22 +3,17 @@
 // wood, little but cow-wheat and thin grass under birches, lilies and bracken under aspens, tall
 // herbs and ferns under alders. They come up in drifts, and only in the corners of the forest
 // that somebody visits.
-import { hash } from './fallenSticks.js'
+import { drift, hash } from './fallenSticks.js'
 import { floraRecords } from './floraRecords.js'
 import { coverAt, knollPlant } from './knollPlants.js'
 import { standAt } from './treeKinds.js'
 import { kinds } from './wildPlants.js'
 
+export { drift }
 const { cos, sin } = Math
 const side = 16, spots = 6
 
-// Smooth hills and hollows between 0 and 1, `size` metres apart.
-export function drift(x, z, size, k) {
-  const u = x / size, v = z / size, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b)
-  const low = hash(i, j, k) * (1 - p) + hash(i + 1, j, k) * p, high = hash(i, j + 1, k) * (1 - p) + hash(i + 1, j + 1, k) * p
-  return low * (1 - q) + high * q
-}
-// How high those hills are where they cover a share of the ground.
+// How high the hills of `drift` are where they cover a share of the ground.
 const above = share => share > 0 ? .5 + 1.053 * ((1 - share) ** .14 - share ** .14) : 2
 
 // The share of the ground where each plant comes up in a pure wood of pines, of spruces, of
