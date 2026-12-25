@@ -137,7 +137,7 @@ test('the brick shell is closed, and its doorway and windows go right through', 
       V, solid, tops, petals: new Batch(), plants, late: (...s) => stones.push(s), roadLookup: { blocked: () => false }, H: () => 30, scene, assets: { rocky_gravel: { name: 'ash' } },
       surface: (w, h, draw) => ({ name: draw.name }), season: { value: new T.Vector3() }, overcast: { value: 0 }, Batch, strip() {},
       rod: (a, b, r) => assert.ok([...a, ...b, r].every(Number.isFinite) && r > 0),
-      frame: () => ({ box: (...b) => assert.ok(b.every(Number.isFinite)) }),
+      frame: () => ({ box: (...b) => assert.ok(b.every(Number.isFinite)), laid: (...b) => assert.ok(b.every(Number.isFinite)) }),
     })
   } finally { globalThis.document = canvas }
   assert.deepEqual(Object.keys(made).sort(), ['ash', 'boards', 'bricks', 'innerWall'])

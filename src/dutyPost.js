@@ -115,7 +115,7 @@ export function dutyPost({ H, frame, rod, solid, tops, plants, petals, garageBat
   // ----- Concrete steps up the bank between pipe rails -----
   const [ox, oz] = railPoint(0, 0), rail = frame(ox, datum, oz, bearing), { u, half } = flight
   for (const [from, to, y] of treads) {
-    const down = Math.max(.35, y - .1)
+    const down = Math.max(.35, y + .05)
     rail.box(u, y - down / 2 - .012, -(from + to) / 2, 2 * half, down, to - from, 0x9d978a)
     tops.face([[-half, from], [half, from], [half, to], [-half, to]].map(([k, out]) => rail.local(u + k, y, -out)), 0xbdb7a9)
   }
@@ -127,7 +127,7 @@ export function dutyPost({ H, frame, rod, solid, tops, plants, petals, garageBat
 
   // ----- Limewashed kerbs, bowls of flowers and a bed on the bank -----
   const spot = (u, w) => { const [x, z] = railPoint(u, w); return frame(x, H(x, z), z, bearing) }
-  for (let k = -long / 2 + .3; k < long / 2; k += .62) main.box(k, -.16, deep / 2 + .62, .5, .3, .14, 0xe6e2d6)
+  for (let k = -long / 2 + .3; k < long / 2; k += .62) main.laid(k, .12, deep / 2 + .62, .5, .3, .14, 0xe6e2d6)
   for (const [u, w] of bowls) {
     const { local } = spot(u, w)
     for (const [from, to, r] of [[-.15, .12, .3], [.1, .24, .46], [.22, .42, .56]]) rod(local(0, from, 0), local(0, to, 0), r, 0xdcd8cc)

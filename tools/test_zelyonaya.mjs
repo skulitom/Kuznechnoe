@@ -118,7 +118,9 @@ test('the road is laid once, and everything that is drawn has finite places', ()
   const batch = { face: (points) => put(points) }, plants = { trees: [], shrubs: [], meadow: [], grass: [] }
   const frame = (x, y, z, a) => {
     const m = new T.Matrix4().makeRotationY(-a).setPosition(x, y, z), local = (...p) => V(...p).applyMatrix4(m)
-    return { local, box: (u, h, v, w, t, d) => { assert.ok([w, t, d].every((n) => n > 0)); put(local(u, h, v)) }, lamp: (a, b) => put(local(...a), local(...b)) }
+    const on = (u, h, v) => { const p = local(u, 0, v); return p.setY(H(p.x, p.z) + h) }
+    const box = (u, h, v, w, t, d) => { assert.ok([w, t, d].every((n) => n > 0)); put(local(u, h, v)) }
+    return { local, on, box, laid: box, lamp: (a, b) => put(local(...a), local(...b)) }
   }
   zelyonayaStreet({
     H, V, frame, rod: put, cable: put, solid: batch, tops: batch, apron: batch, strip: (...a) => strips.push(a), gravel: 'gravel', plants,

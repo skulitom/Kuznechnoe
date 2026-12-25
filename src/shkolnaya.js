@@ -51,9 +51,9 @@ export function shkolnayaStreet(kit) {
   porchOfHut(houses.find(({ id }) => id === 1))
   function porchOfHut({ x, z, a, w, d, eave, over }) {
     // Split logs are stacked under the eave of the hut.
-    const { local } = at(x, z, a)
-    for (let row = 0; row < 5; row++) for (let i = 0; i < 9; i++) rod(local(-w / 2 - 1.9 + i * .2 + .1 * (row % 2), .1 + .18 * row, d / 2), local(-w / 2 - 1.9 + i * .2 + .1 * (row % 2), .1 + .18 * row, d / 2 - .5), .1, [0xb89c70, 0x8f7450, 0xa88b60][floor(3 * rand())])
-    for (const u of [-w / 2, w / 2]) rod(local(u, -.1, d / 2 + over - .1), local(u, eave, d / 2 + over - .1), .06, 0x7d6549)
+    const { local, on } = at(x, z, a)
+    for (let row = 0; row < 5; row++) for (let i = 0; i < 9; i++) rod(on(-w / 2 - 1.9 + i * .2 + .1 * (row % 2), .1 + .18 * row, d / 2), on(-w / 2 - 1.9 + i * .2 + .1 * (row % 2), .1 + .18 * row, d / 2 - .5), .1, [0xb89c70, 0x8f7450, 0xa88b60][floor(3 * rand())])
+    for (const u of [-w / 2, w / 2]) rod(on(u, -.1, d / 2 + over - .1), local(u, eave, d / 2 + over - .1), .06, 0x7d6549)
   }
 
   // ----- The unfinished house of pale blocks -----
@@ -121,7 +121,7 @@ export function shkolnayaStreet(kit) {
   }
   {
     const { box, local } = at(shelter.x, shelter.z, shelter.a), { w, d } = shelter, green = 0x3f7a4c
-    box(0, .03, 0, w + .5, .16, d + .8, 0x9d988c)
+    box(0, -.02, 0, w + .5, .26, d + .8, 0x9d988c)
     for (const u of [-w / 2, 0, w / 2]) for (const v of [-d / 2, d / 2]) rod(local(u, 0, v), local(u, 2 + .12 * (v < 0), v), .035, 0x3a5f45)
     for (const [p, q] of [[[-w / 2, -d / 2], [w / 2, -d / 2]], [[-w / 2, -d / 2], [-w / 2, d / 2]], [[w / 2, -d / 2], [w / 2, d / 2]]]) metal.face([local(p[0], .15, p[1]), local(q[0], .15, q[1]), local(q[0], 1.7, q[1]), local(p[0], 1.7, p[1])], green, [0, 0, 1.6, 0, 1.6, 1, 0, 1])
     garageBatches.cover(local(-w / 2 - .2, 1.96, d / 2 + .25), local(w / 2 + .2, 1.96, d / 2 + .25), local(-w / 2 - .2, 2.16, -d / 2 - .2), green)

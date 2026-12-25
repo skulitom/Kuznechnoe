@@ -293,7 +293,7 @@ function utilityPoles({ H, frame, rod, cable }) {
     const { box, local } = fixed(axis)
     const colour = axis === brace ? 0xd8d4c3 : 0x918578
     box(0, 4.95, 0, 0.241, 10.74, 0.232, colour)
-    rod(local(3.38, -0.83, 0), local(0.036, 8.47, 0), 0.147, colour)
+    rod(local(3.56, -1.33, 0), local(0.036, 8.47, 0), 0.147, colour)
     box(0, 1.72, 0, 0.26, 0.175, 0.25, 0x484742)
     const wires = []
     for (let i = 0; i < 3; i++) {

@@ -502,7 +502,7 @@ export function schoolHomes(side, skin) {
     // above the two doors. The left door at No. 5 has a barrel canopy.
     const x = no === 8 ? L * 0.36 : 0.11,
       y = no === 6 ? 3.93 : 3.54
-    tube([x, 0.05, 0.117], [x, y, 0.117], 0.043, 0xb19c61)
+    tube([x, -0.1, 0.117], [x, y, 0.117], 0.043, 0xb19c61)
     tube([x, y, 0.117], [L - 0.14, y - 0.12, 0.117], 0.044, 0xc0a669)
     for (let u = x + 0.48; u < L; u += 2.37) box(u, y - (0.12 * u) / L, 0.075, 0.055, 0.164, 0.15, dark)
     for (let i = 0; i < doors.length; i++) {

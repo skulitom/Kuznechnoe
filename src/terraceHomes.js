@@ -437,10 +437,10 @@ export function tradingBlock(ctx, skin) {
       const top = entry(u, 21, { d: 1.86, w: 1.526, threshold: 0.664, canopy: 0x565d5f })
       for (const dir of [-1, 1]) {
         const x = u + dir * 1.095
-        tube([x, 0.665, 1.695], [x, top, 1.695], 0.043)
-        tube([x, 1.63, 0.11], [x, 1.63, 1.797])
+        tube([x, -0.4, 1.695], [x, top, 1.695], 0.043)
+        for (const y of [0.65, 1.63]) tube([x, y, 0.11], [x, y, 1.797])
         tube([x, 1.63, 1.797], [x, 1.04, 2.961])
-        tube([x, 0.12, 2.961], [x, 1.04, 2.961])
+        tube([x, -0.4, 2.961], [x, 1.04, 2.961])
         for (let j = 0; j < 9; j++) tube([x, 0.64, 0.15 + j * 0.18], [x, 1.63, 0.15 + j * 0.18], 0.013)
       }
     }
