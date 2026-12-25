@@ -1,21 +1,40 @@
-import test from 'node:test'
+import { afterEach, test as nodeTest } from 'node:test'
 import assert from 'node:assert/strict'
 import { internet, stopwatch, until, wait } from './coopNetwork.mjs'
+import { ownTime } from './ownTime.mjs'
 import { LastingLink } from '../src/lastingLink.js'
 import { walkPeer } from '../src/walkPeer.js'
 
 const speed = 12, secret = '0123456789abcdef'.repeat(2), pass = { id: 'kuz1-' + 'ab'.repeat(16), key: secret }
-// Time runs twelve times faster here, and so does every hitch of a busy
-// computer. tools/test_network.py checks the real limits.
-const slack = 1.6
+// Time runs twelve times faster here, on a clock that a busy computer does not
+// disturb. tools/test_network.py checks the real limits.
+const time = ownTime()
+// None of them takes half a second, and one that never ends must not hold up the rest.
+const test = (name, run) => nodeTest(name, { timeout: 15000 }, run)
 function within(took, limit) {
   const ms = took() * speed
-  assert.ok(ms < limit * slack, 'took ' + ms)
+  assert.ok(ms < limit, 'took ' + ms)
 }
+// A test that fails never gets to its last line, and one page or timer left
+// open would keep the whole run from ending.
+const opened = new Set()
+afterEach(() => {
+  for (const close of opened) close()
+  opened.clear()
+})
+function every(ms, then) {
+  const timer = setInterval(then, ms)
+  opened.add(() => clearInterval(timer))
+  return timer
+}
+// After 2.8 seconds of silence a road is given up. The guest looks every fifth
+// of a second, and then has to ask on another one and be answered.
+const silence = 3300
 let number = 0
 function end(net, name, { host = false, id = host ? pass.id : 'guest-' + ++number, page = 'one' } = {}) {
   const { Peer, Socket } = net.on(name)
   const e = { name, links: [], errors: [], peer: walkPeer(Peer, id, pass, { Socket, page, speed }) }
+  opened.add(() => e.peer.destroy())
   const keep = link => {
     e.links.push(link)
     link.news = []
@@ -41,11 +60,11 @@ async function pair(net, { strict = [], banned = [] } = {}) {
 // Both talk all the time, and everything must arrive once and in order.
 function chatter(a, b) {
   let n = 0
-  const timer = setInterval(() => {
+  const timer = every(5, () => {
     n++
     a.send('host ' + n)
     b.send('guest ' + n)
-  }, 5)
+  })
   return {
     async settle(ms = 5000) {
       clearInterval(timer)
@@ -237,7 +256,7 @@ test('play moves to a server when the direct link falls silent, and back when it
   net.strict.add('host')
   const took = stopwatch()
   await until(() => a.way === 'server' && b.way === 'server')
-  within(took, 2900)
+  within(took, silence)
   await wait(150)
   net.strict.delete('host')
   await until(() => a.way === 'direct' && b.way === 'direct', 9000)
@@ -280,7 +299,7 @@ for (const how of ['closes', 'falls silent']) test(`play moves to the other serv
   if (how === 'closes') net.hive.fail()
   else net.hive.deaf = true
   await until(() => net.emqx.overheard.length > before + 6 && b.way === 'server' && b.road?.server.name === 'broker.emqx.io')
-  within(took, how === 'closes' ? 1000 : 2900)
+  within(took, how === 'closes' ? 1000 : silence)
   await wait(200)
   net.hive.down = net.hive.deaf = false
   await until(() => b.road?.server.name === 'broker.hivemq.com' && a.road.server.name === 'broker.hivemq.com', 9000)
@@ -391,17 +410,41 @@ test('one friend who is gone does not disturb the server the others play through
 })
 
 test('a direct link that opens but never holds is tried less and less often', async () => {
-  const net = internet(), { a, b, stop } = await pair(net), talk = chatter(a, b)
-  const cut = setInterval(() => { for (const wire of net.wires) if (wire.open) wire.close() }, 1000 / speed)
-  await wait(40000 / speed)
+  const net = internet(), { a, b, stop } = await pair(net), talk = chatter(a, b), tries = [Date.now()]
+  const cut = every(1000 / speed, () => { for (const wire of net.wires) if (wire.open) wire.close() })
+  while (tries.length < 5) {
+    await until(() => net.calls > tries.length, 90000 / speed)
+    tries.push(Date.now())
+  }
   clearInterval(cut)
-  assert.ok(net.calls > 2 && net.calls < 7, net.calls + ' calls')
+  const pauses = tries.slice(1).map((at, i) => (at - tries[i]) * speed / 1000), told = 'seconds between the tries: ' + pauses.join(', ')
+  assert.ok(pauses[0] < 8, told)
+  assert.ok(pauses.every((pause, i) => !i || pause > 1.4 * pauses[i - 1]), told)
+  await talk.settle()
+  stop()
+})
+
+test('a guest leaves a direct link that died as they moved to it, although the host is still heard on the server', async () => {
+  const net = internet(), { a, b, stop } = await pair(net, { strict: ['host'] }), talk = chatter(a, b)
+  let took
+  // Nothing the guest says on it arrives, so the host does not know of the move and goes on where they were.
+  b.on('way', way => {
+    if (way !== 'direct' || took) return
+    net.strict.add('host')
+    took = stopwatch()
+    b.send('over here')
+  })
+  net.strict.delete('host')
+  await until(() => took, 80000 / speed)
+  await until(() => a.news.includes('over here'))
+  within(took, silence)
+  assert.deepEqual([a.way, b.way], ['server', 'server'])
   await talk.settle()
   stop()
 })
 
 test('whoever is heard again after a hitch is no longer looked for', async () => {
-  const net = internet(), { a, b, stop } = await pair(net), timer = setInterval(() => a.send('{"x":1}'), 5)
+  const net = internet(), { a, b, stop } = await pair(net), timer = every(5, () => a.send('{"x":1}'))
   // By then a direct link needs no server.
   await wait(33000 / speed)
   net.offline.add('host')
@@ -521,7 +564,7 @@ test('a page that stood still for a while does not think its friends are gone', 
     await wait(150)
     for (const link of [a, b]) link.ways.length = 0
     for (let i = 0; i < 3; i++) {
-      for (const end = Date.now() + 12000 / speed; Date.now() < end;);
+      time.stand(12000 / speed)
       await wait(60)
     }
     await talk.settle()
@@ -612,10 +655,10 @@ test('a parcel takes along the step that is newest when it leaves, and still wai
   await wait(100)
   a.news.length = 0
   b.on('leaving', () => {
-    left.push(performance.now())
+    left.push(Date.now())
     b.send('{"left":' + left.length + '}')
   })
-  const timer = setInterval(() => b.send('{"x":1}'), 2)
+  const timer = every(2, () => b.send('{"x":1}'))
   await until(() => a.news.length > 8)
   clearInterval(timer)
   assert.ok(a.news.slice(1).every(text => text.includes('left')), a.news.join())

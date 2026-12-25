@@ -2,7 +2,7 @@ import { BoomBox, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, C
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
-import { findOrder, isFind } from './foragePlan.js'
+import { findOrder, isFind, mouthful } from './foragePlan.js'
 import { Mushroom } from './mushroomIcon.js'
 import { goodMushrooms, isMushroom } from './mushroomPlan.js'
 import { fishIds, isFish, rodId } from './fishPlan.js'
@@ -17,8 +17,8 @@ import { Petard } from './petardIcon.js'
 import { popperId } from './popperPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
 import { tr } from './language.js'
-import { heldItem, slotKeys } from './pocket.js'
-import { cassettes, deckId, isTape } from './tapeList.js'
+import { heldItem, slotKeys, slotOf } from './pocket.js'
+import { cassettes, deckId } from './tapeList.js'
 import { cans } from './sprayPlan.js'
 
 // One line on what each thing does. The words suit a click and a tap alike.
@@ -174,9 +174,26 @@ export function foodItem(id, bag) {
       (rest && rest < portions ? ' ' + tr(`Осталось ${rest} из ${portions}.`, `${rest} of ${portions} left.`) : '') }
 }
 
+// Things that share a number, by what they are together.
+const together = {
+  mushrooms: ['Грибы', 'Mushrooms'],
+  fish: ['Рыба', 'Fish'],
+  parts: ['Радиодетали', 'Radio parts'],
+  rares: ['Редкие ракеты', 'Rare rockets'],
+  tapes: ['Кассеты', 'Cassettes'],
+}
+export const shared = slot => slot in together
+export const kindName = slot => tr(...together[slot])
+// What a click does with food, for a button that does it straight away.
+const verbs = { drink: ['Выпить', 'Drink'], bite: ['Съесть', 'Eat'], bag: ['Съесть', 'Eat'], blow: ['Свистнуть', 'Blow it'] }
+export function verbOf(id, bag) {
+  if (mouthful[id]) return tr(...verbs.bag)
+  const way = food(id)?.way
+  return way in verbs && bag.portions(id) > keeps(id) ? tr(...verbs[way]) : null
+}
+
 // Everything on the player, in the order of the number keys. This also gives new
-// things their numbers. What was gathered or bought shares one number, so each
-// kind follows the last under the same key.
+// things their numbers. Whatever has none, because all ten are taken, comes last.
 export function carried(s, bag) {
   const held = heldItem(s)
   const count = {
@@ -190,24 +207,31 @@ export function carried(s, bag) {
   }
   const stacks = id => ['rockets', 'sparklers'].includes(id) || crackerIds.includes(id) || isFind(id) || (id === 'lens' && bag.lenses > 1)
   // The last sparkler is still in the hand while it burns.
-  const inHand = id => isFind(id) ? s.finds === id : held === id
-  const here = Object.keys(count).filter(id => count[id] || inHand(id) || (id === 'rockets' && s.planted?.length))
-  const foods = bag.foods(), slotOf = id => isFind(id) ? 'finds' : id
-  bag.settle([...new Set([...here.map(slotOf), ...(foods.length || bag.rests().length ? ['finds'] : [])])])
-  // All cassettes go in one box.
-  const tapes = foods.filter(isTape), top = tapes.find(id => id === s.food) ?? tapes[0]
-  const shopping = foods.filter(id => !isTape(id) || id === top).map(id => ({ ...foodItem(id, bag), slot: 'finds', key: bag.slotFor('finds'), held: s.food === id,
-    ...(id === top && tapes.length > 1 && { count: tapes.length, ...(s.food !== id && { name: tr('Кассеты', 'Cassettes'), use: tr('Нажимайте, чтобы перебрать их, или вставьте одну в магнитофон.', 'Press to look through them, or put one in the cassette player.') }) }) }))
+  const here = Object.keys(count).filter(id => count[id] || held === id || (id === 'rockets' && s.planted?.length))
+  const all = here.map(id => {
+    const [shape, name, use, colour] = kinds[id]
+    return { id, shape, name: tr(...name), use: tr(...use), colour, count: stacks(id) ? count[id] : null, held: held === id }
+  })
+  for (const id of bag.foods()) all.push({ ...foodItem(id, bag), held: s.food === id })
   // Everything empty shares one place, after the rest.
   const rests = bag.rests()
   if (rests.length) {
     const inHand = isRest(s.food), [id] = inHand ? [s.food] : rests, empties = rests.reduce((n, id) => n + bag.amount(id), 0)
-    shopping.push({ id, slot: 'finds', key: bag.slotFor('finds'), held: inHand, food: true, rest: 1, portions: 1, count: empties > 1 ? empties : null, shape: Trash2, colour: '#b9c2bd',
+    all.push({ id, held: inHand, food: true, rest: 1, portions: 1, count: empties > 1 ? empties : null, shape: Trash2, colour: '#b9c2bd',
       name: empties > 1 && !inHand ? tr('Пустые упаковки', 'Empties') : tr(...food(id).name), use: tr('Бросьте в урну или другу.', 'Throw it in a bin, or to a friend.') })
   }
-  return here.map(id => {
-    const [shape, name, use, colour] = kinds[id], slot = slotOf(id)
-    return { id, slot, key: bag.slotFor(slot), shape, name: tr(...name), use: tr(...use), colour,
-      count: stacks(id) ? count[id] : null, held: inHand(id) }
-  }).concat(shopping).sort((a, b) => slotKeys.indexOf(a.key) - slotKeys.indexOf(b.key))
+  bag.settle([...new Set(all.map(i => slotOf(i.id)))])
+  const place = i => i.key ? slotKeys.indexOf(i.key) : slotKeys.length
+  return all.map(i => ({ ...i, slot: slotOf(i.id), key: bag.slotFor(slotOf(i.id)) })).sort((a, b) => place(a) - place(b))
+}
+
+// The same by number: one place for each, with what is in the hand on top, or else the whole kind.
+export function pockets(s, bag) {
+  const all = carried(s, bag)
+  return [...new Set(all.map(i => i.slot))].map(slot => {
+    const items = all.filter(i => i.slot === slot), top = items.find(i => i.held) ?? items[0]
+    if (items.length === 1) return { ...top, items }
+    const count = items.reduce((n, i) => n + (i.count ?? 1), 0)
+    return { ...top, items, count, ...(!top.held && { name: kindName(slot) }) }
+  })
 }

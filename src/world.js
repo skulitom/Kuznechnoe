@@ -43,7 +43,8 @@ import { stepAhead } from './stepAhead.js'
 import { snowmanView } from './snowmanView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
-import { fitPonds, pondBlocks } from './pondPlan.js'
+import { fitPonds, lifeAt, pondBlocks } from './pondPlan.js'
+import { lilyShare } from './lakeBed.js'
 import { pondSedge } from './pondSedge.js'
 import { shopWalks } from './shopApproaches.js'
 import { pavedYards } from './litterPlan.js'
@@ -89,8 +90,9 @@ import { reedCanopy } from './railReeds.js'
 import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { groundCrew, groundWorker } from './groundCrew.js'
+import { shoreGrowth } from './shorePlants.js'
 import { sow, strewStones, waterline, waterside } from './waterside.js'
-import { roadsideGrass } from './roadsideGrass.js'
+import { roadsideGrass, vergeTaken } from './roadsideGrass.js'
 import { noRoom, openGround } from './treeRoom.js'
 import { graniteField } from './granite.js'
 import { outcropStones } from './outcropStones.js'
@@ -118,6 +120,7 @@ import { boulderPlants, knollField } from './knollPlants.js'
 import { birdCherries } from './birdCherry.js'
 import { fieldPlan, houseDistance, landCover, openFlowers, planted, plotOf } from './fieldPlan.js'
 import { greenness } from './greenness.js'
+import { edgePlants } from './edgePlants.js'
 import { nettleBeds, plantainSpots } from './weedPlan.js'
 import { fieldView } from './fieldView.js'
 import { woodFloor, trunkRadius } from './woodFloorPlan.js'
@@ -133,6 +136,8 @@ import { elkPlaces } from './animalPlan.js'
 import { animalView } from './animalView.js'
 import { betweenHouses, flowerHeads } from './flowerHeads.js'
 import { insects as smallWings } from './insects.js'
+import { dragonflyLife } from './dragonflies.js'
+import { besideBrook, perches } from './dragonflyPlan.js'
 import { glowworms as shiningWorms } from './glowworms.js'
 import { glowwormView } from './glowwormView.js'
 import { crickets as chirpers } from './crickets.js'
@@ -142,6 +147,7 @@ import { flocks } from './birds.js'
 import { birdView } from './birdView.js'
 import { onBackyard } from './backyardPlan.js'
 import { insectView } from './insectView.js'
+import { dragonflyView } from './dragonflyView.js'
 import { plantAtlas } from './plantAtlas.js'
 import { snakeView } from './snakeView.js'
 import { stationFloor } from './stationPlan.js'
@@ -446,7 +452,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const banked = await ground.banks()
   const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad } = await town(
+  const { railway, walks, footing, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad } = await town(
     scene,
     data,
     H,
@@ -483,6 +489,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   sow(growth.marsh.shrubs, plants.shrubs)
   sow(growth.marsh.grass, plants.grass)
   strewStones(growth.marsh.stones, rocks)
+  lake.grow(growth.shore.cover)
+  const rafts = lilyShare(growth.shore.cover)
   // The meshes have cells of their own later on, so do not hold on to the numbers.
   growth.marsh = null
   await rest()
@@ -702,12 +710,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const openWood = (x, z, r, rock) => !trodden.blocked(x, z, null, r + .35) && !onBackyard(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
     !lakeAt(x, z) && !exposed(x, z, rock) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) && offPads(x, z, r) &&
     houses(x - 12, z, x + 12, z) && houses(x, z - 12, x, z + 12)
-  const onStones = boulderPlants(strewn, H, (x, z) => rockFloor(x, z, H(x, z)), 16, (x, z, r) => openWood(x, z, r, false))
+  const onStones = boulderPlants(strewn, H, (x, z) => rockFloor(x, z, H(x, z)), 16, (x, z, r) => openWood(x, z, r, false)), shoreGreen = shoreGrowth(growth.shore, rockFloor)
   await rest()
   forestPlants = woodPlants(patches, everyTree, soil, (x, z, r) => openWood(x, z, r, false) && !lying.covers(x, z, .15), (x, z) => {
     const brook = streams.nearest(x, z, 3)
     return !!brook && brook.dist < 11 + 3 * Math.sin(.31 * x + .17 * z)
-  }, knollField(mask, H), (i, j) => [...onStones(i, j), ...lovers.grown(i, j)])
+  }, knollField(mask, H), (i, j) => [...onStones(i, j), ...lovers.grown(i, j), ...shoreGreen.grown(i, j)])
   await rest()
   lying = woodFloor(everyTree, soil, openWood, streams.lines, p => {
     for (let s = -p.reach; s <= p.reach; s += .8) if (p.kind === 'log' || !s) {
@@ -716,11 +724,20 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       partPlants(patches, p.x + (p.dx ?? 0) * s, p.z + (p.dz ?? 0) * s, .55)
     }
   })
-  // Wild grass and flowers on open ground, away from all that is planted by hand.
+  const roofed = underRoof(data.buildings)
+  // Nettles, plantain and the plants of the road edges leave the pavements, the rails and the bare rock alone.
+  const weedy = (x, z, gap) => !trodden.blocked(x, z, null, gap) && !roofed(x, z) && floor(x, z) - H(x, z) < .03 && !railLines.blocked(x, z, null, .4) &&
+    !streams.inside(x, z, .1) && !streams.inPond(x, z) && !lakeAt(x, z) && !exposed(x, z) && !onBendPaving(x, z, .2) && ![4, 5, 11].includes(landKind(x, z))
+  // Wild grass and flowers on open ground, away from all that is planted by hand, and the belts along roads and rails.
   await rest()
   fieldGround = fieldPlan({
     kind: landKind, house: nearHouse, taken: planted([plants.meadow, plants.grass]), woods: everyTree, soil,
     clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r), grit: (x, z) => trodden.blocked(x, z, null, 2.5), seen: verdure,
+    edge: edgePlants({
+      roads: data.roads, rails: data.rails, soil, footing, house: nearHouse, woods: everyTree, kind: landKind, bushy: brush,
+      clear: (x, z, r) => weedy(x, z, r) && trackMargin(x, z) > r && !vergeTaken(x, z, roads) && !lying.covers(x, z, r) && !brush(x, z) &&
+        Math.abs(soil(x, z) - H(x, z)) < .3,
+    }),
   })
   // All that was to be planted stands by now, and the lists would stay for the whole walk.
   for (const rows of [plants.trees, plants.shrubs, plants.grass, plants.meadow]) rows.length = 0
@@ -765,9 +782,6 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     partPlants(lowPlants, x, z, 1.3)
     for (const p of bushes) smallGrowth.add(p.x, p.z, .3)
   })
-  // Nettles and plantain leave the pavements, the rails and the bare rock alone.
-  const weedy = (x, z, gap) => !trodden.blocked(x, z, null, gap) && !roofed(x, z) && floor(x, z) - H(x, z) < .03 && !railLines.blocked(x, z, null, .4) &&
-    !streams.inside(x, z, .1) && !streams.inPond(x, z) && !lakeAt(x, z) && !exposed(x, z) && !onBendPaving(x, z, .2) && ![4, 5, 11].includes(landKind(x, z))
   // They fill the damp corners of the unfinished foundations too, but not the tops of the walls.
   const nettles = nettleBeds(floor, (x, z) => ruinsZone(x, z) && wallDistance(...ruinsLocal(x, z)) > .2 && floor(x, z) < 27.2 || weedy(x, z, .3))
   const plantains = plantainSpots(trodden.near, floor, (x, z) => weedy(x, z, .08) && trackMargin(x, z) > .08, (x, z) => nearHouse(x, z) < 40 ? .85 : .3, plants => {
@@ -826,9 +840,21 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
   })
   const showInsects = insectView(scene)
+  await rest()
+  const dragonflies = dragonflyLife({
+    places: perches({
+      water: lakeAt, ground: floor, lilies: (x, z) => Math.max(lifeAt(x, z, 0), rafts(x, z)),
+      brook: (x, z) => besideBrook(x, z) ? streams.nearest(x, z, 1)?.dist ?? Infinity : Infinity,
+      free: (x, z) => !brush(x, z) && !roofed(x, z) && !exposed(x, z) && !trodden.blocked(x, z, null, .3),
+      bare: (x, z) => !roofed(x, z) && (exposed(x, z) || trodden.blocked(x, z, null, -.2)),
+    }),
+    water: lakeAt, ground: floor, clear: houses, reduced,
+  })
+  const showDragonflies = dragonflyView(scene)
+  await rest()
   // Birds keep to the lakes, the paths and the yards. In tall grass nobody would see them.
   const busy = houseDistance(data.buildings.filter(b => ['apartments', 'retail', 'commercial', 'train_station', 'kiosk', 'supermarket'].includes(b[2])))
-  const roofed = underRoof(data.buildings), ringOf = [[9, 0], [-9, 0], [0, 9], [0, -9]]
+  const ringOf = [[9, 0], [-9, 0], [0, 9], [0, -9]]
   function birdGround(x, z, bird) {
     if (roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .2) || railLines.blocked(x, z, null, .6)) return
     const kind = landKind(x, z), path = trodden.blocked(x, z, null, .1)
@@ -1193,6 +1219,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     if (mode === 'walk') showWoodFloor.draw(reduced ? 0 : time)
     showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
     showInsects(mode === 'walk' && !at ? insects.list : [], camera)
+    showDragonflies(mode === 'walk' && !at ? dragonflies : null, state.season, camera)
     showCrickets(mode === 'walk' && !at ? crickets.list : [], camera, reduced ? 0 : time)
     showBirds(mode === 'walk' && !at ? birds.list : [], animals.scraps.length ? [...birds.scraps, ...animals.scraps] : birds.scraps, camera, mode === 'walk' && !at ? birds.grain : undefined)
     showAnimals(mode === 'walk' && !at ? animals : null, camera, time)
@@ -1375,6 +1402,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     cats,
     snakes,
     insects,
+    dragonflies,
     glowworms,
     crickets,
     birds,

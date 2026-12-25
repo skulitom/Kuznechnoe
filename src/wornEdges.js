@@ -43,8 +43,8 @@ export function wornEdges(buildings = []) {
       // Pale paving is concrete, whichever batch it was laid in.
       const type = kind === 'asphalt' && colour.g > .42 ? 'slab' : kind
       // Levelled forecourts have kerbs and walls of their own. They still
-      // hide the edges of whatever they are laid against.
-      if (height !== ground) return file({ ring, lift: 0, kind: type }, ...box(ring))
+      // hide the edges of whatever they are laid against. Loose sand on a yard thins out by itself.
+      if (height !== ground || kind === 'margin') return file({ ring, lift: 0, kind: type }, ...box(ring))
       let area = 0
       ring.forEach(([x, z], i) => {
         const [u, v] = ring[(i + 1) % ring.length]
@@ -55,17 +55,18 @@ export function wornEdges(buildings = []) {
       if (abs(area) >= 3) pads.push(pad)
     }
   }
-  function strip(points, width, lift, kind) {
+  // The outer part of a strip is loose, up to `loose` metres from its edge.
+  function strip(points, width, lift, kind, loose = 0) {
     for (let i = 1; i < points.length; i++) {
       const { x, z } = points[i - 1], dx = points[i].x - x, dz = points[i].z - z
       const d2 = dx * dx + dz * dz, r = width / 2
-      if (d2 > 0) file({ x, z, dx, dz, inv: 1 / d2, r, lift, kind, first: i === 1, last: i === points.length - 1 },
+      if (d2 > 0) file({ x, z, dx, dz, inv: 1 / d2, r, lift, kind, loose, first: i === 1, last: i === points.length - 1 },
         min(x, x + dx) - r, min(z, z + dz) - r, max(x, x + dx) + r, max(z, z + dz) + r)
     }
   }
 
   // Rounded at the bends and square at both ends of the strip.
-  function along({ x, z, dx, dz, inv, r, first, last }, a, b) {
+  function along({ x, z, dx, dz, inv, first, last }, a, b, r) {
     const u = a - x, v = b - z, s = (u * dx + v * dz) * inv
     if ((first && s < 0) || (last && s > 1)) return false
     const t = max(0, min(1, s))
@@ -77,12 +78,12 @@ export function wornEdges(buildings = []) {
   function meets(pad, x, z) {
     let found = 2
     for (const item of near(x, z)) {
-      if (item === pad || beyond(item, x, z)) continue
+      if (item === pad || item.kind === 'margin' || beyond(item, x, z)) continue
       if (item.ring) {
         if (!inside(item.ring, x, z)) continue
         if (item.wall || item.lift > pad.lift + .0015) return 0
       } else {
-        if (!along(item, x, z)) continue
+        if (!along(item, x, z, item.r)) continue
         if (item.lift > pad.lift) return 0
       }
       if (item.kind === pad.kind) return 0
@@ -91,13 +92,28 @@ export function wornEdges(buildings = []) {
     return found
   }
 
-  const yard = (x, z) => (grid.get(key(floor(x / wide), floor(z / wide))) ?? []).some(item => item.ring && inside(item.ring, x, z))
+  const yard = (x, z) => (grid.get(key(floor(x / wide), floor(z / wide))) ?? []).some(item => item.ring && item.kind !== 'margin' && inside(item.ring, x, z))
   function paved(x, z) {
     return near(x, z).some(item => {
-      if (item.wall || item.kind === 'gravel' || beyond(item, x, z)) return false
+      if (item.wall || item.kind === 'gravel' || item.kind === 'margin' || beyond(item, x, z)) return false
       if (item.ring) return inside(item.ring, x, z)
-      return item.kind === 'asphalt' && along(item, x, z)
+      return item.kind === 'asphalt' && along(item, x, z, item.r)
     })
+  }
+
+  // How high the loose margin of a road lies on the soil, 0 beside it, and nothing where the ground is paved or driven on.
+  function footing(x, z) {
+    let top = 0
+    for (const item of near(x, z)) {
+      if (item.wall || beyond(item, x, z)) continue
+      if (item.ring) {
+        if (inside(item.ring, x, z)) return
+      } else if (along(item, x, z, item.r)) {
+        if (item.loose < item.r && along(item, x, z, item.r - item.loose)) return
+        top = max(top, item.lift)
+      }
+    }
+    return top
   }
 
   // Dead ends. A strip stops square at its last mapped point.
@@ -208,7 +224,7 @@ export function wornEdges(buildings = []) {
       looseGround(shader, assets)
     }
   }
-  return { collect, strip, ends, draw, trace, paved, yard, outline }
+  return { collect, strip, ends, draw, trace, paved, yard, footing, outline }
 }
 
 // Signed distance to the nearest exposed edge, positive on the paving. Round

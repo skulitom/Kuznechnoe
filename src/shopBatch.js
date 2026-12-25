@@ -34,8 +34,12 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
       const lum = d > 0 && y < 2.18 ? (y < 0.71 ? 0.59 : 0.85) * (y === pts[0][1] ? 0.83 : 1.08) : 1
       f.colors.push(tint.r * lum, tint.g * lum, tint.b * lum)
     }
-    const [u, v, w, h] = uv
-    f.uv.push(u, 1 - v - h, u + w, 1 - v - h, u + w, 1 - v, u, 1 - v)
+    // Part of a sheet, or a place on it for each of the four corners.
+    if (uv.length === 8) f.uv.push(...uv)
+    else {
+      const [u, v, w, h] = uv
+      f.uv.push(u, 1 - v - h, u + w, 1 - v - h, u + w, 1 - v, u, 1 - v)
+    }
     f.indices.push(k, k + 1, k + 2, k, k + 2, k + 3)
   }
   // A curved surface through a grid of points, shaded smoothly from its own

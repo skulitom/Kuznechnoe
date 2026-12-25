@@ -4,7 +4,7 @@ import './style.css'
 import './quickShapes.js'
 import { badges } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
-import { carried, titleOf } from './items.js'
+import { carried, pockets, shared, titleOf } from './items.js'
 import { fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
 import { helpUp } from './helpUp.js'
@@ -98,6 +98,7 @@ import {
   Route,
   Play,
   Pause,
+  ArrowDownToLine,
   X,
   Mountain,
   NotebookPen,
@@ -173,7 +174,7 @@ import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
 import { food, fromFire, isFood, isRest, single } from './foodPlan.js'
 import { isPart } from './partPlan.js'
-import { dryBurs, findOrder, handful, isFind, mouthful } from './foragePlan.js'
+import { dryBurs, handful, isFind, mouthful } from './foragePlan.js'
 import { Mushroom } from './mushroomIcon.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
 import { layTime, remedyPlay } from './remedy.js'
@@ -414,7 +415,7 @@ function syncWalkKeyboard() {
   )
 }
 
-const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, openBag: () => phone.open('inventory') })
+const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: deckUses, openBag: () => phone.open('inventory') })
 function tell(text, ms = 3300) {
   clearTimeout(toastTimer)
   el('status').classList.remove('alone')
@@ -588,6 +589,7 @@ function flashlightButton() {
     ? tr('Выключить фонарик (F)', 'Turn off flashlight (F)')
     : tr('Включить фонарик (F)', 'Turn on flashlight (F)')
   button.setAttribute('aria-pressed', String(s.flashlight))
+  el('menuFlashlight').setAttribute('aria-checked', String(s.flashlight))
 }
 
 function toggleFlashlight() {
@@ -646,7 +648,7 @@ function header() {
   const key = (k) => (finePointer() ? `<kbd aria-hidden="true">${k}</kbd>` : '')
   const row = (id, shape, label, end = '', attrs = '') =>
     `<button id="${id}" ${attrs}>${icon(shape)}<span>${label}</span>${end}</button>`
-  const toggle = (id, shape, label, end = '') => row(id, shape, label, end + '<i class="switch"></i>', 'role="switch"')
+  const toggle = (id, shape, label, end = '', attrs = '') => row(id, shape, label, end + '<i class="switch"></i>', 'role="switch" ' + attrs)
   el('tools').innerHTML =
     `<div id="weather" class="dropdown"><button class="glass pill" id="season" aria-controls="menu" aria-expanded="false"></button>
     <div hidden class="glass menu" id="menu">
@@ -659,6 +661,8 @@ function header() {
     </div></div>
     <div class="dropdown"><button class="round glass" id="settings" aria-controls="settingsMenu" aria-expanded="false" title="${t('Menu')}" aria-label="${t('Menu')}">${icon(MenuIcon)}</button>
     <div hidden class="glass menu" id="settingsMenu">
+      ${row('menuPhone', Smartphone, tr('Телефон', 'Phone'), key('Q'), 'class="onWalk" aria-keyshortcuts="Q"')}
+      ${toggle('menuFlashlight', Flashlight, tr('Фонарик', 'Flashlight'), key('F'), 'class="onWalk" aria-keyshortcuts="F"')}
       ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1"')}
       ${row('tuning', SlidersHorizontal, tr('Настройки', 'Settings'))}
       ${toggle('sound', Volume2, tr('Звуки', 'Sounds'), key('N'))}
@@ -684,7 +688,8 @@ function header() {
   el('bagButton').setAttribute('aria-controls', 'belt')
   el('bagButton').onclick = () => belt.toggle()
   el('flashlight').setAttribute('aria-keyshortcuts', 'F')
-  el('flashlight').onclick = toggleFlashlight
+  el('flashlight').onclick = el('menuFlashlight').onclick = toggleFlashlight
+  el('menuPhone').onclick = () => phone.open()
   el('sound').setAttribute('aria-keyshortcuts', 'N')
   el('sound').onclick = ambience.toggle
   el('language').onclick = changeLanguage
@@ -1086,10 +1091,12 @@ function playWith(pad) {
   dirty = true
 }
 // Whoever has freed the cursor in a walk, or refreshed the page, is told how to get back into the view.
-// Those who just walk on do without the mouse, and nothing stands in their view any longer.
+// Those who just walk on do without the mouse, and nothing stands in their view any longer. Before the
+// first click the same line says what the click is for. It is the only prompt for a free cursor.
 function syncGoOn() {
-  const node = el('goOn'), show = s.mode === 'walk' && paused() && strolled < .7 && !modal.open && !padded && performance.now() - lockAsked > 600
-  const words = tr('Щёлкните, чтобы продолжить', 'Click to go on')
+  const node = el('goOn'), before = finePointer() && !lockWorks && !resumed && document.pointerLockElement !== canvas
+  const show = s.mode === 'walk' && (before || paused() && strolled < .7) && !route && !modal.open && !padded && performance.now() - lockAsked > 600
+  const words = before ? t('Click the view to look around') : tr('Щёлкните, чтобы продолжить', 'Click to go on')
   if (show && node.textContent !== words) node.textContent = words
   if (show === node.hidden) node.hidden = !show
 }
@@ -1413,11 +1420,16 @@ function endPress() {
   if (fishing?.release()) dirty = true
   letGo()
 }
+// `id` is a thing, or the number that a whole kind shares. Pressed again, such a number goes on to
+// the next one, and after the last the hand is empty. Cassettes have keys of their own for that.
 function toggleItem(id) {
   if (world.cats.petting) return
-  if (id === 'finds') return nextFind()
+  if (shared(id)) {
+    const all = carried(s, bag).filter(i => i.slot === id).map(i => i.id), at = all.indexOf(s.food)
+    return all.length ? take(id === 'tapes' && at >= 0 ? null : all[at + 1] ?? null) : belt.show()
+  }
+  if (id === 'rests') return take(isRest(s.food) ? null : bag.rests()[0] ?? null)
   if (isFind(id)) return take(s.finds === id ? null : id)
-  if (id === 'rest') return take(isRest(s.food) ? null : bag.rests()[0] ?? null)
   if (isFood(id)) return take(s.food === id ? null : id)
   if (heldItem(s) === id) return take(null)
   if (isCan(id)) return holdCan(id)
@@ -1450,13 +1462,20 @@ function syncNozzle() {
   button.setAttribute('aria-label', tr('Толщина линии: ', 'Line width: ') + button.title.toLowerCase())
   button.style.setProperty('--paint', '#' + cans.find(c => c.id === s.can).paint.toString(16).padStart(6, '0'))
 }
-// Berries first, then burs and dandelions, then food from the shops, then an
-// empty hand.
-function nextFind() {
-  const now = s.finds ?? s.food, rests = bag.rests(), tape = isTape(now) ? now : bag.foods().find(isTape), order = [...findOrder.filter(id => s[id]), ...bag.foods().filter(id => !isTape(id) || id === tape), ...(isRest(now) ? [now] : rests.slice(0, 1))]
-  if (order.length) return take(order[order.indexOf(now) + 1] ?? null)
-  if (now) return take(null)
-  belt.show()
+// Lay down what is in the hand, or something straight from the bag.
+function putDown(id) {
+  if (s.mode !== 'walk' || world.cats.petting) return
+  if (s.tapes || (id ?? s.food) === deckId) return putDeck()
+  if (!id && !heldItem(s)) return belt.show()
+  const done = tosses.put(id)
+  if (done === 'full' || done === 'nowhere') refuse()
+  if (done) dirty = true
+}
+// A mouthful straight from the bag. The rest of it stays in the hand.
+function consume(id) {
+  if ((s.finds ?? s.food) !== id) take(id)
+  primaryAction()
+  letGo()
 }
 function shop() {
   const result = meals.buy()
@@ -1493,7 +1512,9 @@ function gather() {
   if ((s.finds ?? s.food) !== result) putInHand(result)
   belt.show()
 }
-function useWater() {
+function useWater(what) {
+  // Hands are washed empty.
+  if (what.act === 'on' && what.tap !== 'shower' && heldItem(s)) putInHand(null)
   if (plumbing.use() !== 'bathe') return
   el('status').hidden = true
   standStill()
@@ -1562,15 +1583,29 @@ function tapes(done) {
 const leafTapes = by => tapes(music.flip(by))
 // It is far too dear to throw. It is put down.
 function putDeck() {
-  if (s.tapes) return tapes(music.cancel())
-  if (s.food === deckId) tapes(music.put())
+  tapes(s.tapes ? music.cancel() : music.put())
+}
+// Play or stop it, wherever it is within reach: in the hand, in the bag or beside you.
+const playMusic = () => tapes(music?.toggle())
+let deckKeys = ''
+// Its keys, for the bar with the things you carry. On a computer they are only named there, so in
+// the bag there is nothing but the one that works from there.
+function deckUses() {
+  if (!music?.mine()) return []
+  const held = s.food === deckId, touch = !finePointer(), pad = lastHand() === 'pad', { on } = s.deck
+  return [
+    (held || on || touch) && { key: pad ? held ? 'RT' : '▸' : 'P', shape: on ? Square : Play, name: on ? tr('Остановить', 'Stop') : tr('Включить', 'Play'), run: playMusic },
+    held !== touch && music.choices().length > 0 && { key: pad ? '◂ ▸' : 'R', shape: CassetteTape, name: tr('Кассета', 'Cassette'), run: () => tapes(music.change(1)) },
+    held !== touch && { key: pad ? 'LT' : 'Z', shape: ArrowDownToLine, name: tr('Поставить', 'Put down'), run: putDeck },
+  ].filter(Boolean)
 }
 function deckTip(done) {
   dirty = true
+  belt.sync()
+  phone?.refresh()
   if (done === 'take') {
-    belt.show(2400, { [deckId]: 1 })
-    hint('deck', { keys: tr('ЛКМ — музыка · R — кассеты · Z — поставить', 'Click for music · R for cassettes · Z to put it down'), pad: tr('RT — музыка · ◂ ▸ — кассеты · LT — поставить', 'RT for music · ◂ ▸ for cassettes · LT to put it down'),
-      touch: tr('Коснитесь экрана, чтобы включить музыку', 'Tap the view to play music') }[lastHand()], 4600, 3)
+    // The bar names its keys too, so it stays a little longer.
+    belt.show(3600, { [deckId]: 1 })
   } else if (done === 'given') tell(tr('Магнитофон теперь у вас', 'The cassette player is yours to carry'), 2600)
 }
 // Draw the arm back. A painted line or a stroke of light ends first.
@@ -1660,30 +1695,15 @@ function rocketAction(action) {
   const ready = bag.rockets ? 'rocket' : rareIds.find(id => bag.portions(id))
   if (action !== 'launch' && !ready) return belt.show()
   if (action === 'hold') return take(s.rocket || rare ? null : ready)
-  if (action === 'drop') {
-    const point = !s.swimming && !player.climbing && player.dropPoint()
-    if (!point) return refuse()
-    if (rare) {
-      if (!friends.toss({ ...point, k: rare, r: 1, a: Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw)), s: Math.floor(Math.random() * 1e6), legs: null })) return refuse()
-      bag.eatFood(rare)
-      return putInHand(null)
-    }
-    if (!bag.rockets) return belt.show()
-    if (!friends.dropRocket(point)) return refuse()
-    bag.useRocket()
-  } else {
-    const result = fireworkShow.launch()
-    if (!result) return
-    if (result === 'empty' || result === 'closer') return belt.show()
-    // Under a roof, in the water or with no room for it.
-    if (result !== 'planted' && result !== 'lit') return refuse()
-    // With the hand empty, the next press lights the rare one that you have just planted.
-    if (rare) return putInHand(result === 'lit' ? rare : null)
-    // Keep the next one ready, so several can go up in a row.
-    return putInHand(bag.rockets > 0 && (s.rocket || result === 'planted') ? 'rocket' : null)
-  }
-  s.rocket = false
-  dirty = true
+  const result = fireworkShow.launch()
+  if (!result) return
+  if (result === 'empty' || result === 'closer') return belt.show()
+  // Under a roof, in the water or with no room for it.
+  if (result !== 'planted' && result !== 'lit') return refuse()
+  // With the hand empty, the next press lights the rare one that you have just planted.
+  if (rare) return putInHand(result === 'lit' ? rare : null)
+  // Keep the next one ready, so several can go up in a row.
+  putInHand(bag.rockets > 0 && (s.rocket || result === 'planted') ? 'rocket' : null)
 }
 // Nothing is said when something can't be done here. The hand shows it.
 function refuse() {
@@ -1947,7 +1967,11 @@ function interact() {
   } else if (kind === 'find') takeFind(what)
   else if (kind === 'tin') showNotebook(what)
   else if (kind === 'pal' && what.act === 'give' && what.k === deckId) tapes(music.give(what.friend.slot))
-  else if (kind === 'pal') pals.use(what)
+  else if (kind === 'pal') {
+    // A raised hand is met with an empty one.
+    if (what.act === 'five' && heldItem(s)) putInHand(null)
+    pals.use(what)
+  }
   else if (kind === 'help') {
     el('status').hidden = true
     if (helping.use(what) !== 'rest') standStill()
@@ -1970,7 +1994,7 @@ function interact() {
   else if (kind === 'tea') serveTea()
   else if (kind === 'tape') tapes(music.use(what))
   else if (kind === 'fort') dirty = !!fort.use(what) || dirty
-  else if (kind === 'water') useWater()
+  else if (kind === 'water') useWater(what)
   else if (kind === 'lump') {
     const act = snowmen.use(what)
     if (act === 'start') hint('snowman', tr('Идите вперёд: ком растёт на свежем снегу. Шаг назад, и вы его отпустите', 'Walk on: it grows as it rolls over fresh snow. Step back to let go'), 4600, 2)
@@ -2311,7 +2335,7 @@ function dock() {
     // On a touchscreen the bar is a small label. Tap it for the walk link.
     const tag = finePointer() ? 'div' : 'button'
     bar.innerHTML =
-      `<${tag} id="where"${finePointer() ? '' : ' aria-expanded="false"'}><b id="address"></b><small id="geo">${finePointer() ? t('Click the view to look around') : ''}</small></${tag}>` +
+      `<${tag} id="where"${finePointer() ? '' : ' aria-expanded="false"'}><b id="address"></b><small id="geo"></small></${tag}>` +
       btn('copySpot', Link, location.protocol === 'file:' ? 'Copy coordinates' : 'Copy walk link', 'round')
     updateWalkInfo()
     if (!finePointer()) el('where').onclick = () =>
@@ -2751,8 +2775,8 @@ function navigate() {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
-  let resumeLook = false, strolled = 0
+  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
+  let resumeLook = false
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
     if (resumeLook) document.exitPointerLock()
@@ -3200,7 +3224,7 @@ function navigate() {
     if (digit) {
       e.preventDefault()
       if (e.repeat) return
-      const id = carried(s, bag).find(i => i.key === digit)?.slot
+      const id = pockets(s, bag).find(i => i.key === digit)?.slot
       if (!id) return belt.show()
       toggleItem(id)
       return
@@ -3208,9 +3232,14 @@ function navigate() {
     if (s.mode === 'walk' && !e.ctrlKey && e.target.tagName !== 'INPUT' && ['x', 'z', 'r', 'y'].includes(k)) {
       if (e.repeat) return
       if (k === 'r' && s.can) changeNozzle()
-      else if (k === 'r' && s.tapes || k === 'z' && (s.tapes || s.food === deckId)) putDeck()
+      else if (k === 'z') putDown()
+      else if (k === 'r' && s.tapes) putDeck()
       else if (k === 'r' && (s.food === deckId || isTape(s.food))) leafTapes(1)
-      else rocketAction({ r: 'launch', x: 'hold', z: 'drop', y: 'sparkler' }[k])
+      else rocketAction({ r: 'launch', x: 'hold', y: 'sparkler' }[k])
+      return
+    }
+    if (k === 'p' && !e.ctrlKey && s.mode === 'walk' && e.target.tagName !== 'INPUT') {
+      if (!e.repeat) playMusic()
       return
     }
     if (k === 't' && !e.ctrlKey && nearSet()) {
@@ -3373,11 +3402,12 @@ function navigate() {
     page?.scrollBy(0, by * 1100)
   }
   function nextItem(by) {
-    const list = carried(s, bag).filter(i => i.key).map(i => i.slot)
+    // Everything in turn, with one place for all the cassettes.
+    const list = pockets(s, bag).flatMap(i => i.slot === 'tapes' ? i : i.items).filter(i => i.count !== 0 || i.held)
     if (!list.length) return belt.show()
     // Between the last thing and the first one the hand is empty.
-    const next = list[(Math.max(0, list.indexOf(heldItem(s)) + 1) + by + list.length + 1) % (list.length + 1) - 1]
-    next ? toggleItem(next) : take(null)
+    const next = list[(list.findIndex(i => i.held) + 1 + by + list.length + 1) % (list.length + 1) - 1]
+    next ? toggleItem(next.id) : take(null)
   }
   function press(b) {
     const box = modal.open ? modal : menuOpen() && el(menus[menuOpen()])
@@ -3411,6 +3441,8 @@ function navigate() {
     // With cassettes in the hands these go through them.
     if (s.tapes && ['left', 'right', 'lb', 'rb', 'b'].includes(b)) return b === 'b' ? putDeck() : leafTapes(b === 'left' || b === 'lb' ? -1 : 1)
     if ((b === 'left' || b === 'right') && (s.food === deckId || isTape(s.food))) return leafTapes(b === 'left' ? -1 : 1)
+    if (b === 'left') return putDown()
+    if (b === 'right') return playMusic()
     if (b === 'a') paddling() ? keys.add('swimFast') : jumpOrStand()
     else if (b === 'b') keys.add('padDuck')
     else if (b === 'x') interact()
@@ -3956,6 +3988,12 @@ async function start() {
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (tea.step(dt) && s.mode === 'walk') dirty = true
     if (music.step(dt, now) && s.mode === 'walk') dirty = true
+    // Its keys in the inventory go by what it is doing now.
+    const keys = phone?.page === 'inventory' ? [music.handy(), s.deck.on, s.deck.tape, s.deck.mine].join() : ''
+    if (keys !== deckKeys) {
+      deckKeys = keys
+      if (keys) phone.refresh()
+    }
     if (fort.step(dt)) dirty = true
     if (plumbing.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
@@ -3999,6 +4037,7 @@ async function start() {
     if (world?.crickets.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.crickets.close || time - lastFrame > 28)) dirty = true
     for (const voice of world?.crickets.sounds ?? []) ambience.chirp(voice)
     if (world?.insects.step(s, dt, friends.others, wild) && !world.software && (world.insects.close || time - lastFrame > 28)) dirty = true
+    if (world?.dragonflies.step(s, dt, friends.others) && !world.software && (world.dragonflies.close || time - lastFrame > 28)) dirty = true
     // The clock on the wall is the same for everybody, and so is what passes high above.
     if (world?.birds.step(s, dt, friends.others, Date.now() / 1000, world.cats.prowling) && !world.software && (world.birds.close || time - lastFrame > 28)) dirty = true
     if (world) ambience.birds(world.birds)
@@ -4144,7 +4183,7 @@ async function start() {
         computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [], game: pc?.playing?.status },
         outing: outing.status(),
         phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
-          held: heldItem(s) ?? null, shortcuts: Array.from(slotKeys, bag.itemAt),
+          held: heldItem(s) ?? null, shortcuts: (list => Array.from(slotKeys, key => list.find(i => i.key === key)?.slot))(pockets(s, bag)),
           nearbySecret: world?.ship.action(s, walkEye) ? 'granite' : null },
         rockShip: world?.ship.status(),
         season: seasons[s.season],
@@ -4206,6 +4245,7 @@ async function start() {
               cats: world.cats.locations(s),
               snakes: world.snakes.status(s),
               insects: world.insects.status(s),
+              dragonflies: world.dragonflies.status(s),
               glowworms: world.glowworms.status(s),
               crickets: world.crickets.status(s),
               birds: world.birds.status(s),
