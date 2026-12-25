@@ -9,7 +9,7 @@ import { ahead, behind, behindBack, chase, discEye, discId, isSled, ride, shoveO
 // rope, with somebody on it if they like.
 const { hypot, sin, cos, atan, abs, max, min } = Math
 
-export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoors = () => false, underfoot = () => 'grass', sound = () => {}, puff = () => {}, splash = () => {}, reduced = false }) {
+export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoors = () => false, underfoot = () => 'grass', drawn = () => {}, sound = () => {}, puff = () => {}, splash = () => {}, reduced = false }) {
   // `r` is your own ride, and `lead` the friend whose sled you are on or whom
   // you hold on to. Then `tail` is your own disc.
   let r = null, lead = null, tail = null, seat = null, kick = 0, shove = 0, time = 0, wasBack = false, from = null, joined = 0, told = '', runs = 0, start = null, rushed = 0, strain = 0
@@ -28,8 +28,20 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     const what = underfoot(x, z)
     return kind = softGround(what, s.season) ? winter() ? 'snow' : 'grass' : winter() ? 'road' : 'hard'
   }
+  // Roads are drawn a few centimetres above the simplified ground. The runners are long enough to
+  // make a ramp of an edge.
+  const shown = (x, z, y) => player.onRoof || indoors(x, z) ? y : drawn(x, y, z) ?? y
+  function rise(x, z) {
+    const f = ahead(r.yaw)
+    return [-.4, .4].reduce((sum, a) => { const at = [x + a * f.x, z + a * f.z], y = player.sled.level(...at); return sum + (shown(...at, y) - y) / 2 }, 0)
+  }
   const land = {
     ...player.sled, on: groundAt,
+    level: (x, z) => player.sled.level(x, z) + rise(x, z),
+    carry(x, z, y) {
+      const level = player.sled.carry(x, z, y)
+      return level === undefined ? level : level + rise(x, z)
+    },
     deep: (x, z) => !winter() && player.waterAt(x, z)?.depth > .35 && player.sled.level(x, z) <= player.waterAt(x, z).level + .05,
   }
   const free = () => s.mode === 'walk' && !s.seat && !s.swimming && !player.climbing && !s.hang && !s.onShoulders && !s.hold && !s.wave && !s.binoculars && !(s.fling < Infinity)
@@ -334,7 +346,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   // How a sled lies on the ground at some place.
   function lies(at, level) {
     const f = ahead(at.yaw), h = (a, b) => {
-      const y = player.surface(at.x + f.x * a - f.z * b, at.z + f.z * a + f.x * b)
+      const x = at.x + f.x * a - f.z * b, z = at.z + f.z * a + f.x * b, y = shown(x, z, player.surface(x, z))
       return level != null && abs(y - level) > 1.3 ? level : y
     }
     const front = h(.4, 0), back = h(-.4, 0)
@@ -353,7 +365,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   function show(key, at, more) {
     const open = winter() && !indoors(at.x, at.z), ground = open ? player.snowGround(at.x, at.z) : 0
     sleds.push({ key, x: at.x, y: at.y, z: at.z, yaw: at.yaw, tip: at.tip ?? 0, bank: at.bank ?? 0, speed: 0, skid: 0, ...more })
-    log.mark(key, at, open && abs(at.y - ground) < .09, time, more.make)
+    log.mark(key, at, open && abs(at.y - ground) < .14, time, more.make)
   }
   function step(dt) {
     time += dt
