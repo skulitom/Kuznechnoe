@@ -246,6 +246,49 @@ export function trimJunctions(joins, plants) {
   }
 }
 
+// Hard paving comes first, so the soft arms can follow its edge. A lane carries straight on over a
+// narrow paved walk. `own` are the paved arms that begin at the junction itself.
+function sortArms(arms) {
+  const lane = arms.some(arm => arm.surface !== 'asphalt' && arm.width >= 2.5)
+  const walks = arms.filter(arm => arm.surface === 'asphalt' && arm.width < 2.4)
+  const hard = arms.filter(arm => arm.surface === 'asphalt' && !(lane && walks.length > 1 && walks.includes(arm)))
+  return { hard, own: hard.filter(arm => !arm.past), soft: arms.filter(arm => arm.surface !== 'asphalt') }
+}
+
+// How far a place lies inside the worn ground of these junctions, where lanes and paths widen
+// towards a road. It is less than 0 beside them. The patches below draw the same shapes.
+export function onMouths(joins) {
+  const cell = 16, grid = new Map()
+  for (const { x, z, arms, core, radius } of joins) {
+    const { hard, own, soft } = sortArms(arms), far = (core + radius) / 2
+    const mouth = { x, z, far, soft, hard: hard.filter(arm => arm.past || own.length > 1), within: own.length > 1 || hard.some(arm => arm.inside) }
+    for (let i = Math.floor((x - far) / cell); i <= Math.floor((x + far) / cell); i++)
+      for (let j = Math.floor((z - far) / cell); j <= Math.floor((z + far) / cell); j++) {
+        const key = i * 65536 + j
+        if (!grid.has(key)) grid.set(key, [])
+        grid.get(key).push(mouth)
+      }
+  }
+  function inside({ dx, dz, length, run = length, side = 0 }, u, v, half) {
+    const a = u + dz * side, b = v - dx * side, t = Math.max(0, Math.min(run, a * dx + b * dz))
+    return half - Math.hypot(a - dx * t, b - dz * t)
+  }
+  return (x, z) => {
+    let deep = -9
+    for (const { x: a, z: b, far, soft, hard, within } of grid.get(Math.floor(x / cell) * 65536 + Math.floor(z / cell)) ?? []) {
+      const u = x - a, v = z - b
+      if (Math.hypot(u, v) > far) continue
+      const kerb = Math.max(-99, ...hard.map(arm => inside(arm, u, v, halfWidth(arm))))
+      for (const arm of soft) {
+        const half = halfWidth(arm), lane = half > 1.2, flare = Math.max(0, 1 + Math.min(kerb, 0) / (lane ? 2.5 : 1.2))
+        const wide = inside(arm, u, v, half) + (lane ? 1.35 : .5) * flare * flare
+        deep = Math.max(deep, within ? Math.min(wide, u * arm.dx + v * arm.dz + .3) : wide)
+      }
+    }
+    return deep
+  }
+}
+
 // One texture row per junction, starting with the blend distances and the
 // two through directions. Each arm stores its tangent, length, half-width,
 // mineral colour and wheel spacing. Negative spacing reserves hard paving.
@@ -267,14 +310,9 @@ export function junctionSurface(joins, { scene, H, Batch, assets, season }) {
   const rows = new Float32Array(columns * joins.length * 4)
   const ground = new Batch()
   joins.forEach(({ x, z, arms, through, radius, core, height }, i) => {
-    // Hard paving comes first, so the soft arms can follow its edge. Where it
-    // stops, the end is worn back to the near side of the lane that passes it.
-    // A lane carries straight on over a narrow paved walk.
-    const lane = arms.some(arm => arm.surface !== 'asphalt' && arm.width >= 2.5)
-    const walks = arms.filter(arm => arm.surface === 'asphalt' && arm.width < 2.4)
-    const hard = arms.filter(arm => arm.surface === 'asphalt' && !(lane && walks.length > 1 && walks.includes(arm)))
-    const own = hard.filter(arm => !arm.past)
-    const order = [...hard, ...arms.filter(arm => arm.surface !== 'asphalt')]
+    // Where a paved arm stops, its end is worn back to the near side of the lane that passes it.
+    const { hard, own, soft } = sortArms(arms)
+    const order = [...hard, ...soft]
     const start = i * columns * 4
     const bend = through ? Math.min(core * 1.55, through[0].length, through[1].length) : 0
     rows.set([order.length, core, radius, bend], start)

@@ -102,8 +102,8 @@ import { crossingDetails } from './okunovka.js'
 import { asphaltWear, footWear, gravelWidth, roadProfiles, roadVarying, shoulderWear, townAsphalt, unpavedWear } from './roadSurface.js'
 import { footpaths, pathLift } from './footpaths.js'
 import { woodland } from './patches.js'
-import { pathNetwork, junctionSurface, trimJunctions } from './pathJunctions.js'
-import { roadCorners, cornerSurface, trimCorners } from './roadCorners.js'
+import { pathNetwork, junctionSurface, onMouths, trimJunctions } from './pathJunctions.js'
+import { roadCorners, cornerSurface, onCorners, trimCorners } from './roadCorners.js'
 import { wornEdges } from './wornEdges.js'
 import { drape, roadSections, crossSection, pavementLevels } from './paving.js'
 import { courtRoad, gagarinaCourt } from './gagarinaCourt.js'
@@ -519,7 +519,12 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       const coat = batch === northRoad ? color === freshTar ? [0x82868a, 2] : color === smoothTar || color === wornTar ? [0x91908d, 2] : [0x8c8a87, 3] :
         [color, batch === asphalt ? 0 : batch === turnoff ? .85 : 1]
       if (surface && nominal <= 9) paths.add(sections, nominal, dy, surface, ...coat)
-      if (surface) edges.strip(sections, width, dy, surface)
+      // The smooth asphalt has its loose margin in a strip of its own, on the other roads it is part of the picture.
+      if (surface) edges.strip(sections, width, dy, surface, batch === asphalt ? 0 : .6)
+    }
+    if (batch === roads && width > .4 && dy < .1) {
+      const middle = offset ? sections.map(p => crossSection(p, offset)).map(([x, z]) => ({ x, z })) : sections
+      edges.strip(middle, width, dy, 'margin', width)
     }
     let prev,
       s = 0
@@ -585,6 +590,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   edges.collect(asphalt, H, 'asphalt')
   edges.collect(gravel, H, 'gravel')
   edges.collect(apron, H, 'slab')
+  edges.collect(roads, H, 'margin')
   const pathTypes = new Map([
     [asphalt, 'asphalt'], [stationRoad, 'asphalt'], [gardenLane, 'asphalt'], [northRoad, 'asphalt'],
     [gravel, 'gravel'], [roseRoad, 'red'], [downhill, 'trail'], [turnoff, 'trail'],
@@ -2039,6 +2045,9 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   edges.draw({ scene, H, Batch, assets, season, plants })
   cornerSurface(corners, { scene, H, Batch, assets, season })
   junctionSurface(joins, { scene, H, Batch, assets, season })
+  // How high loose ground lies on the soil where plants of the road edge can stand, and nothing on the roads and yards themselves.
+  const rounded = onCorners(corners), worn = onMouths(joins)
+  const footing = (x, z) => rounded(x, z, -.1) || worn(x, z) > .1 ? undefined : edges.footing(x, z)
   await breathe()
   finishBrickwork(redWalls, scene, surface, assets)
   const concrete = assets.concrete_wall_004
@@ -2125,6 +2134,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   return {
     railway,
     walks,
+    footing,
     lamps,
     trail,
     thread,

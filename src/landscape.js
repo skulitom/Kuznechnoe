@@ -15,7 +15,7 @@ import { ridgeHeight } from './eastRidge.js'
 import { eastSurface, parishSoil, noise } from './stoneSurface.js'
 import { looseGround } from './grit.js'
 import { pondFinder, wildPonds } from './pondPlan.js'
-import { lifeTexture, lilyPads, pondWater } from './pondWater.js'
+import { lifeTexture, lilyPads, mireLilies, pondWater } from './pondWater.js'
 import { runningWater } from './streams.js'
 import { minerals } from './granite.js'
 import { knollGround, knollLight } from './knollGround.js'
@@ -50,7 +50,7 @@ import { onAlmazFloor } from './almazPlan.js'
 import { onBackyard } from './backyardPlan.js'
 import { onGardenFloor } from './gardenStreetsPlan.js'
 import { onMiddleFloor, onMiddlePlots } from './tsentralnayaHomesPlan.js'
-import { bedTexture, clearWater, troddenSand } from './lakeBed.js'
+import { bedTexture, clearWater, growOnBed, lakeLilies, lilyRafts, troddenSand } from './lakeBed.js'
 import { vergeSurface } from './okunovkaVerge.js'
 import { lakeFloor } from './lakeWoods.js'
 import { matPicture, matStep, matWater } from './railMat.js'
@@ -1029,6 +1029,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       uniform vec4 swimmer;
       ${noise}
       ${lilyPads}
+      ${lilyRafts}
       void main(){
         vec3 ray=cameraPosition-wp;float dist=length(ray);ray/=dist;
         float t=clock*.36;
@@ -1085,6 +1086,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
           c=mix(bog*.54,reflected,glass);
           float leaf=smoothstep(.851,.962,noise(p*18.)*.74+.4*fbm(.61*p));
           c=mix(c,vec3(.143,.144,.037),leaf*(1.-smoothstep(.025,.25,depth)));
+          ${mireLilies}
         }
         else if(p.x>182.&&p.x<299.&&p.y< -90.&&p.y> -384.){
           // From duckweed under the deck into one sheltered, reflective lake.
@@ -1106,7 +1108,10 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
             c*=.41+.59*smoothstep(.51,1.39,shade);
           }
         }
-        else if(okunovka) c+=vec3(.64,.8,.91)*smoothstep(.82,.98,ripple)*.05;
+        else if(okunovka){
+          c+=vec3(.64,.8,.91)*smoothstep(.82,.98,ripple)*.05;
+          ${lakeLilies(small)}
+        }
         else {
           ${pondWater}
         }
@@ -1225,6 +1230,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   return {
     target: lake.getRenderTarget(),
     mirrors: [lake, creek.mesh],
+    // What is planted on Okunovka once its shore is known.
+    grow: cover => growOnBed(u.bed.value, cover),
     tick: (t, state) => {
       u.clock.value = t
       walking = state.mode === 'walk' && !state.target
