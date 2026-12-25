@@ -66,7 +66,7 @@ test('the belt grows where it was photographed, each place with its own plants',
 })
 
 test('bogbean and lobelia stand in the water, cinquefoil at its edge and loosestrife on the bank', () => {
-  const swamp = p => p.x > -735 && p.z > -1243
+  const swamp = p => p.x > -735 && p.x < -674 && p.z > -1243 && p.z < -1174
   for (const p of lake) {
     // The outline of the map lies up to a metre behind the real edge.
     const d = out(p), dry = p.y - level
@@ -135,8 +135,8 @@ test('a walker has few enough of them around, and the fullest square is quickly 
     const seen = near(x, z, 27)
     spots.push([seen.length, seen.reduce((sum, p) => sum + triangles[p.kind], 0), x, z])
   }
-  // Only the bay in the south-east is a closed carpet, with a swamp behind it.
-  for (const [count, faces, x, z] of spots) assert.ok(hypot(x + 697, z + 1200) < 60 ? count < 2400 && faces < 65000 : count < 1100 && faces < 30000, `${count} plants, ${faces} triangles at ${x}, ${z}`)
+  // Only the bay in the south-east is a closed carpet.
+  for (const [count, faces, x, z] of spots) assert.ok(hypot(x + 697, z + 1200) < 60 ? count < 2300 && faces < 60000 : count < 1100 && faces < 30000, `${count} plants, ${faces} triangles at ${x}, ${z}`)
   spots.sort((a, b) => a[0] - b[0])
   assert.ok(spots[floor(spots.length / 2)][0] < 500)
   const squares = {}

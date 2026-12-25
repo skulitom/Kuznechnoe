@@ -130,7 +130,7 @@ export function shorePlan(lakes, streams, roads) {
     if (calla && patch && out > -.3 && out < deep) return lot < calla * gaps ? 'calla' : undefined
     if (out < -1.5) {
       // The mapped swamp behind the south-eastern bay, as far as the ground is low enough here.
-      if (swamp && x > -735 && z > -1243 && height(x, z) < 1 && lot < .3) return drift(x, z, 5, 907) > .5 ? 'calla' : 'bogbean'
+      if (swamp && x > -735 && x < -674 && z > -1243 && z < -1174 && height(x, z) < 1 && lot < .25) return drift(x, z, 5, 907) > .5 ? 'calla' : 'bogbean'
       return
     }
     if (height(x, z) > .5) return
