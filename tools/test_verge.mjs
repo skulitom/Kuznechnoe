@@ -274,7 +274,7 @@ test('the belts stay cheap where most of them come together, and are worked out 
   assert.deepEqual(idle.next(), { value: { herbs: [], blooms: [] }, done: true })
 })
 
-test('they come up together with the meadow, and butterflies find the ground they know', () => {
+test('they come up in the plots of the meadow, in the numbers that the shaders and the insects read', () => {
   const field = fieldPlan({ kind: () => 8, house: () => 48, taken: () => false, woods: { each() {} }, soil: () => 0, clear: () => true, edge: lay({ roads: [straight(6, false)] }) })
   const { herbs, blooms, tufts } = field.plot(floor(west / side) + 2, floor(middle / side))
   assert.ok(herbs instanceof Float32Array && blooms instanceof Float32Array && tufts.length > 0)
