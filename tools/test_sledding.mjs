@@ -273,7 +273,7 @@ test('the tail of a train keeps hold, comes along and swings out in a turn', () 
 
 // ----- Together -----
 // Players on one long slope who tell each other where they are ten times a second.
-function hill(count, k = .16) {
+function hill(count, k = .16, drawn) {
   const level = (x, z) => k * z, everybody = []
   for (let slot = 0; slot < count; slot++) {
     const s = { x: slot, z: 0, yaw: 0, pitch: 0, jump: 0, crouch: 0, immersion: 0, season: 3, mode: 'walk', fling: Infinity, seat: null, food: null, foodLeft: 1, sweep: 0 }, heard = []
@@ -283,7 +283,7 @@ function hill(count, k = .16) {
       rest(seat) { s.seat = seat }, toggleSeat() { s.seat = null },
     }
     const me = { s, player, heard, slot, others: [], input: [0, 0] }
-    me.play = sledPlay({ s, player, friends: () => me.others, slot: () => slot, underfoot: () => 'grass', sound: kind => heard.push(kind) })
+    me.play = sledPlay({ s, player, friends: () => me.others, slot: () => slot, underfoot: () => 'grass', drawn, sound: kind => heard.push(kind) })
     everybody.push(me)
   }
   let frame = 0
@@ -534,4 +534,18 @@ test('the runners make a soft sound that goes round without a click', () => {
   assert.ok(level() > level({ speed: 2 }) && level({ speed: 2 }) > 0)
   assert.ok(!(level({ speed: 0 }) > 0) && !(level({ air: 1 }) > .001) && !(level({ distance: sledReach }) > .001))
   assert.ok(rushLevel(2) === 0 && rushLevel(9) > 0 && rushLevel(30) < .1)
+})
+
+test('the runners stand on a road as it is drawn, ridden or pulled, and take its edge in their stride', () => {
+  // The road north of z = -3 is drawn 9 cm above the simplified ground.
+  const game = hill(1, 0, (x, y, z) => z < -3 ? y + .09 : y), [{ s, play, input }] = game.everybody, heights = []
+  s.food = sledId
+  game.run(2, () => s.z -= .05)
+  assert.ok(abs(play.sleds[0].y - .09) < 1e-6, `pulled at ${play.sleds[0].y}`)
+  s.z = 0
+  play.press()
+  input[1] = -1
+  game.run(3, () => heights.push(play.sleds[0]?.y ?? 0))
+  assert.ok(s.z < -4 && abs(heights.at(-1) - .09) < 1e-6, `ridden at ${heights.at(-1)}, z ${s.z}`)
+  assert.ok(heights.every((y, i) => !i || y - heights[i - 1] < .06), 'no jump at the edge')
 })
