@@ -72,6 +72,7 @@ export function crossSection(join, k, part = 0) {
 const pieces = Array.from({ length: 4 }, () => [new Float64Array(256), new Float64Array(256), new Float64Array(256)])
 export function drape(batch, quad, dy, colour, height) {
   const { vertices, uv, colours, index } = batch, { r, g, b: blue } = colour
+  const from = vertices.length / 3
   function split(poly, count, axis) {
     if (axis === 3) {
       const start = vertices.length / 3
@@ -120,6 +121,10 @@ export function drape(batch, quad, dy, colour, height) {
   const last = pieces[3], whole = last[0].length < 4 * quad.length ? last[0] = new Float64Array(8 * quad.length) : last[0]
   for (let i = 0; i < quad.length; i++) for (let k = 0; k < 4; k++) whole[4 * i + k] = quad[i][k]
   split(whole, quad.length, 0)
+  if (height !== batch.constructor.ground) return
+  const before = batch.draped.at(-1), to = vertices.length / 3
+  if (before?.to === from) before.to = to
+  else batch.draped.push({ from, to, height })
 }
 
 // A pad laid by hand. Batches that collect outlines get a worn edge drawn
