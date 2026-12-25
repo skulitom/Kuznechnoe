@@ -57,7 +57,7 @@ const stairEdges = doorsAt.flatMap((u, i) =>
     ...(i ? [] : [place(u + s * 2.722, 2.215, 0.058, 1.55)]),
   ]),
 )
-export const shopObstacles = [press, blueBooth, ...frontTrees, ...seats, ...bins, ...stairEdges]
+export const shopObstacles = [press, blueBooth, ...seats, ...bins, ...stairEdges]
 export function retailGround(x, z) {
   if (x < 1269 || x > 1349 || z < -137 || z > -94) return false
   const u = (x - arcade.x) * Math.cos(arcade.a) + (z - arcade.z) * Math.sin(arcade.a)

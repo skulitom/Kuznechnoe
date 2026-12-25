@@ -130,7 +130,5 @@ export function hospitalObstacles() {
     { ring: [[a, b], [a + 0.42, b], [A + 0.42, B + 0.2], [A, B + 0.2]].map(p => hospitalPoint(...p)), top: () => top },
     { ring: box(0.19, 0.52, 0.38, 1.04) },
     { ring: box(front.length - 0.19, 0.52, 0.38, 1.04) },
-    { ring: box(...lampPole, 0.28, 0.28) },
-    ...birches.map(([u, w]) => ({ ring: box(u, w, 0.28, 0.28) })),
   ]
 }

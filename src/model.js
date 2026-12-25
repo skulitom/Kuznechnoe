@@ -269,11 +269,18 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const rotation = new T.Quaternion(),
     up = V(0, 1, 0)
   // Poles, masts, signs and the legs of pylons stop a person like trunks: whatever is as thick as a
-  // wrist, stands on the ground and is taller than he is.
-  function stand(x, low, z, high, r) {
-    if (r < .035 || r > .3 || high - low < 2) return
-    const ground = H(x, z)
-    if (low < ground + .45 && high > ground + 2.5) plants.posts.push(x, high, z, r)
+  // wrist, stands on the ground and is taller than he is. A piece that goes on where the one before
+  // it ends, at `top` over X, Z, belongs to the same pole.
+  let pole = {}
+  function stand(x, low, z, top, r, X = x, Z = z) {
+    if (r < .035 || r > .3 || top - low < .5) return
+    if (low > pole.low + .3 && low < pole.top + .1 && top > pole.top && Math.hypot(x - pole.X, z - pole.Z) < .2) Object.assign(pole, { top, X, Z, r: Math.max(pole.r, r) })
+    else pole = { x, z, low, top, r, X, Z }
+    if (pole.at) plants.posts[pole.at] = top
+    else if (top - pole.low > 2) {
+      const ground = H(pole.x, pole.z)
+      if (pole.low < ground + .45 && top > ground + 2.5) pole.at = plants.posts.push(pole.x, top, pole.z, pole.r) - 3
+    }
   }
   function block(x, y, z, w, h, d, color, yaw = 0) {
     stand(x, y - h / 2, z, y + h / 2, Math.max(w, d) / 2)
@@ -281,8 +288,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     boxes.push([new T.Matrix4().compose(V(x, y, z), rotation, V(w, h, d)), color])
   }
   function rod(a, b, r, c) {
-    const d = b.clone().sub(a), foot = d.y < 0 ? b : a
-    if (Math.abs(d.y) > 2 * Math.hypot(d.x, d.z)) stand(foot.x, foot.y, foot.z, foot.y + Math.abs(d.y), r)
+    const d = b.clone().sub(a), [foot, head] = d.y < 0 ? [b, a] : [a, b]
+    if (Math.abs(d.y) > 2 * Math.hypot(d.x, d.z)) stand(foot.x, foot.y, foot.z, head.y, r, head.x, head.z)
     rotation.setFromUnitVectors(up, d.clone().normalize())
     rods.push([new T.Matrix4().compose(a.clone().lerp(b, 0.5), rotation, V(r, d.length(), r)), c])
   }

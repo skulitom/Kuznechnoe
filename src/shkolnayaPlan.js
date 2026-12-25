@@ -236,7 +236,7 @@ const open = [
 const openings = open.map(points => patch([0, points]))
 export const onShkolnayaPlots = (x, z) => here(x, z) && openings.some(p => covers(p, x, z))
 
-// What a visitor cannot walk through. Outlines of the houses, posts, and fences with their heights.
+// What a visitor cannot walk through. Outlines of the houses and fences with their heights.
 const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
 const strip = ([a, b], [c, d], r = .07) => {
   const l = hypot(c - a, d - b), u = -(d - b) / l * r, v = (c - a) / l * r
@@ -244,8 +244,7 @@ const strip = ([a, b], [c, d], r = .07) => {
 }
 export function shkolnayaObstacles() {
   return [
-    ...[...houses, ...shell.parts].map(h => h.ring), ...poleRuns.flat().map(([x, z]) => square(x, z, .16)), square(...post, .14), square(notice.x, notice.z, .08), ...signs.map(([x, z]) => square(x, z, .08)),
-    ...gateposts.map(([x, z]) => square(x, z, .27)), ...[...maples, ...yardTrees].filter(([, , h]) => h > 5).map(([x, z]) => square(x, z, .16)), site(shelter.x, shelter.z, shelter.w, shelter.d, shelter.a).ring,
+    ...[...houses, ...shell.parts].map(h => h.ring), square(notice.x, notice.z, .08), ...gateposts.map(([x, z]) => square(x, z, .27)), site(shelter.x, shelter.z, shelter.w, shelter.d, shelter.a).ring,
     ...fences.flatMap(({ points, high, worn }) => worn ? [] : points.slice(1).map((p, i) => ({ ring: strip(points[i], p), height: high }))),
   ]
 }

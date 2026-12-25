@@ -108,6 +108,7 @@ export function forestShoulders({ scene, H: base, plants, roads, Batch, assets, 
     if (!tiles.has(k)) tiles.set(k, new Batch())
     const bark = tiles.get(k),
       y = H(x, z)
+    plants.posts.push(x, y + h, z, r)
     const leanX = random() - 0.5,
       leanZ = random() - 0.5
     const stem = (t) => [x + leanX * t, y + h * t, z + leanZ * t]

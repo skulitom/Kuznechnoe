@@ -1,4 +1,3 @@
-import { courtTrees } from './courtGardens.js'
 import { elevations } from './frontage.js'
 
 export const stripedHouse = 58881418
@@ -53,7 +52,7 @@ export function westObstacles(data) {
         if (length > 16) {
           rect(salon.left, salon.right, 0, salon.depth)
           rect(0.96, 5.36, 0, 0.93)
-        } else for (const u of [3.15, 8.66]) rect(u - 0.062, u + 0.062, 2.198, 2.322)
+        }
       } else if (twins.has(id) && length < 16 && c > 0) {
         for (const u of cabinetRow(id, length)) rect(u - 0.47, u + 0.47, 0, 0.631)
       }
@@ -67,15 +66,6 @@ export function westObstacles(data) {
         ]),
       )
     }
-  }
-  if (data.buildings.some(([id]) => id === 171779352)) {
-    for (const [x, z] of [...courtTrees, [170.71, 60.8], [1259.6, -253.36]])
-      result.push([
-        [x - 0.12, z - 0.12],
-        [x - 0.12, z + 0.12],
-        [x + 0.12, z + 0.12],
-        [x + 0.12, z - 0.12],
-      ])
   }
   return result
 }

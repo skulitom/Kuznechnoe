@@ -82,7 +82,7 @@ test('visitors can walk from the drive up the steps to the entrance', () => {
   }
 })
 
-test('the walls, tower, bench, birches and parked car stop walkers', () => {
+test('the walls, tower, bench and parked car stop walkers', () => {
   const wall = visitor(6, 4, facing(0, -1))
   wall.player.step(3, 0, -1, false)
   assert.ok(wall.at()[1] > 0.3 && wall.at()[1] < 0.6, String(wall.at()))
@@ -90,7 +90,6 @@ test('the walls, tower, bench, birches and parked car stop walkers', () => {
   nose.player.step(3, 0, -1, false)
   assert.ok(nose.at()[1] > tower.out + 0.2, String(nose.at()))
   const player = walker(town, {}, true, floor, H)
-  for (const [u, w] of [...birches, ...saplings]) assert.ok(player.start(...restPoint(u, w), 0).error)
   assert.ok(player.start(...bench.slice(0, 2), 0).error)
   assert.ok(parked.includes(visitorCar) && player.start(...visitorCar.slice(0, 2), 0).error)
   // The drive carries on past the car towards the far end of the house.

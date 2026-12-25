@@ -199,7 +199,6 @@ export function roadsidePosts(scene, roads, H, frame, rod, surface, solid = []) 
   const posts = []
   for (const [x, z, ang, old] of roadLampSites(roads)) {
     const { box, local, lamp } = frame(x, H(x, z), z, ang)
-    solid.push(x, H(x, z) + 7.5, z, .17)
     if (old) {
       // Brown with age, without the painted foot, and a steel collar for the arm.
       const tones = [0x54463c, 0x5d4f44, 0x584a3f, 0x4f4339]
@@ -210,6 +209,7 @@ export function roadsidePosts(scene, roads, H, frame, rod, surface, solid = []) 
       continue
     }
     posts.push({ foot: local(0, 0, 0), angle: ang })
+    solid.push(x, H(x, z) + 7.5, z, .17)
     box(0, 7.48, 0, 0.203, 0.065, 0.203, 0x696d6b)
     for (const y of [6.67, 7.04]) box(0, y, 0, 0.22, 0.062, 0.22, 0x50514d)
     box(0, 6.85, -0.116, 0.125, 0.51, 0.064, 0x606264)

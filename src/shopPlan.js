@@ -130,7 +130,6 @@ export function shopObstacles() {
   for (const u of binSpots) rect(u - 0.678, u + 0.678, 48.91, 50.123, 1.3)
   rect(17.27, 23.837, 50.219, 50.328, 1.38)
   for (const [u, w] of [
-    ...yardTree,
     [0.83, 5.13],
     [-0.12, 5.67],
     [24.87, 41.7],

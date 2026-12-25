@@ -205,9 +205,6 @@ export function towerObstacles() {
     list.push({ ring: [wallPoint(a, -wallThick / 2), wallPoint(b, -wallThick / 2), wallPoint(b, out), wallPoint(a, out)], top: () => top })
   }
   for (const p of footprints) list.push({ ring: box(...p) })
-  for (const [x, z, , r] of pines) list.push({ ring: box(x, z, 2 * r, 2 * r) })
-  list.push({ ring: box(birch[0], birch[1], .3, .3) })
-  for (const [x, z, , stems] of oldTrees) list.push({ ring: box(x, z, .3 + .12 * stems, .3 + .12 * stems) })
   for (let i = 1; i < gardenFence.length; i++) {
     const [a, b] = gardenFence[i - 1], [c, d] = gardenFence[i]
     list.push({ ring: box((a + c) / 2, (b + d) / 2, hypot(c - a, d - b), .12, atan2(d - b, c - a)), height: 1.4 })

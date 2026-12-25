@@ -4,7 +4,7 @@ import { bendLift } from './railBendPlan.js'
 import { mastClearing, mastObstacles, platform, platformLift } from './mastPlan.js'
 import { site } from './allotmentPlan.js'
 import { outlineDistance } from './ridgeClearings.js'
-import { gradeAscents, railings, utilityPoles, ascentFloor } from './novostroyekAscent.js'
+import { gradeAscents, railings, ascentFloor } from './novostroyekAscent.js'
 const { sin, cos, hypot, abs, atan2, PI } = Math
 
 // Novostroyek 4 has one OSM outline for two different roof levels.
@@ -320,8 +320,6 @@ export function easternObstacles() {
       const v = (z - retaining.z) * cos(retaining.a) - (x - retaining.x) * sin(retaining.a)
       return retainingHeight(Math.max(0, Math.min(4, Math.round(2 + 5 * v / retaining.d)))) + 0.063
     } },
-    ...utilityPoles.map(([x, z]) => site(x, z, 0.22, 0.22, 0).ring),
-    ...wingPines.map(([u, v]) => site(...wing.point(u, v), 0.38, 0.38, wing.a).ring),
     ...wingRails.map(([u, v, w, d], i) => ({
       ring: site(...wing.point(u, v), w, d, wing.a).ring,
       top: (x, z) => {
@@ -335,19 +333,15 @@ export function easternObstacles() {
     flags.ring,
     ...stopObstacles(),
     ...mastObstacles(),
-    rect(0.094, 3.736, 0.124, 0.124),
-    rect(4.493, 3.736, 0.124, 0.124),
     rect(4.04, 1.39, 0.711, 1.46),
     rect(20.86, 1.097, 1.82, 2.091),
     rect(26.63, 1.097, 6.36, 2.091),
     storeShed.ring,
     ...binFence.map((p) => ({ ring: rect(...p), height: marketLift + 1.896 })),
-    rect(...yardPole, 0.23, 0.23),
     rect(24.682, -18.621, 0.633, 0.951),
     bankRail(39.38, bankStairs.v - 1.49, 12.58, 0.19),
     bankRail(bankStairs.top + 2.45, bankStairs.v + 0.57, 4.9, 0.052),
     bankRail(38.14, bankStairs.v + 1.49, 15.08, 0.19),
-    site(...wing.point(46.22, -21.46), 0.21, 0.21, wing.a).ring,
   ]
   for (const { wall, mid, width, depth, dir } of docks) {
     const rail = (x, v, w, d) => site(...wall.point(x, v), w, d, wall.a).ring

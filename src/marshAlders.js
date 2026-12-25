@@ -51,6 +51,7 @@ export function marshAlders({ frame, H, level, rod, cable, plants }) {
   for (const [x, z, h] of bankClumps) {
     const base = marshBed(x, z, H(x, z))?.y ?? level(x, z)
     const { local } = frame(x, base, z, 0)
+    plants.posts.push(x, base + h, z, .14)
     const leaves = []
     for (let n = 0; n < 7; n++) {
       const a = 2.4 * n + rand() * 0.61

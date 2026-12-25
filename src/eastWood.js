@@ -89,6 +89,7 @@ export function eastWood(scene, data, H, assets, plants, roads, season, overcast
   const V = (...p) => new T.Vector3(...p)
   for (const [x, z, h, r] of eastPines) {
     let base = V(x, stand(x, z) - 0.14, z)
+    plants.posts.push(x, base.y + h, z, r)
     for (let j = 0; j < 11; j++) {
       const t = j / 11
       const mid = base.clone().add(V(0.072 * rand() - 0.036, h / 11, 0.065 * rand() - 0.032))

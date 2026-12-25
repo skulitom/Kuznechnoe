@@ -219,6 +219,5 @@ export const woodpiles = [[641.6, 699.6, 1.24, 5.2], [644.4, 706.8, 1.24, 3.6], 
 const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
 export const laneThings = [
   ...plotSheds.map(({ ring }) => ring), site(cellar.x, cellar.z, cellar.w + 1, cellar.d + .6, cellar.a).ring, ...unmapped.map(([, ring]) => ring),
-  ...polePlaces.map(([x, z]) => square(x, z, .16)), ...plotTrees.filter(([, , h]) => h > 5).map(([x, z, h]) => square(x, z, h > 18 ? .42 : .16)),
   square(...gasPost, .1), ...woodpiles.map(([x, z, a, w]) => site(x, z, w, .8, a).ring),
 ]
