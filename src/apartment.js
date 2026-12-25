@@ -1,5 +1,6 @@
 import { candles } from './candles.js'
 import * as T from 'three'
+import { stepwise } from './frameBudget.js'
 import { batch } from './shopBatch.js'
 import { bathroom, toilet } from './flatBath.js'
 import { flatHeight as H, flatEntry, furniture, walls, openings, rooms, roomAt, yardWindows, cactusWindow } from './flatPlan.js'
@@ -17,7 +18,7 @@ import { flatWindows, pane, rearWindow } from './flatWindows.js'
 import { sofaCushions } from './fortView.js'
 import { tapeDeck } from './tapeView.js'
 import { teaThings } from './teaView.js'
-import { flatLight, flatLightGLSL } from './flatLight.js'
+import { flatLight, flatLightGLSL, survey } from './flatLight.js'
 import { lamps } from './flatLamps.js'
 
 const enamel = 0xfff7df, brass = 0xd69a45, iron = 0x393334, skirting = 0xb27c4c, dark = 0x583126,
@@ -472,10 +473,12 @@ function plant({ lathe, board, oval, rod, twig }, x, y, d, size, cactus = false)
   }
 }
 
-function lounge(kit) {
+function* lounge(kit) {
   entrance(kit)
-  livingRoom(kit, plant)
-  bedrooms(kit, plant)
+  yield
+  yield* livingRoom(kit, plant)
+  yield
+  yield* bedrooms(kit, plant)
   plant(kit, 5.75, 0, 7.58, 1.15)
   // Leave the middle of the balcony sill clear for the window that opens.
   for (let i = 0; i < 3; i++) plant(kit, 3.66 + i * 0.22, 0.95, 8.02, 0.43, true)
@@ -651,27 +654,39 @@ export const flatPatterns = surface => ({
   textile: textiles(surface), weave: fabrics(surface), glaze: wetPatterns(surface),
 })
 
-export function apartment(root, surface, patterns = flatPatterns(surface)) {
+// The flat is furnished in steps, so that a walk can go on in between.
+export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
   const light = flatLight(), lights = { ...light.uniforms, shadeMap: { value: floorShade(surface) } }
   lights.shadeMap.value.wrapS = lights.shadeMap.value.wrapT = T.RepeatWrapping
   const maps = { map: flatPaint(surface), ...patterns }
   const kit = fittings(root, maps, lights, { sides: 12, ball: [10, 7] })
   Object.assign(kit, { weave: maps.weave, wet: maps.glaze, light: material => lighting(material, lights), chair })
+  yield
   shell(kit)
   switches(kit)
-  kitchen(kit)
-  lounge(kit)
+  yield
+  yield* kitchen(kit)
+  yield
+  yield* lounge(kit)
+  yield
   study(kit, { books, armchair })
   const labels = tvCabinet(kit, surface)
   passage(kit)
+  yield
   bathroom(kit, root)
   toilet(kit)
+  yield
   kit.finish()
+  yield
   const showWindows = flatWindows(root, group => fittings(group, maps, lights), kit.veils)
   const showTea = teaThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
+  yield
   const showSofa = sofaCushions(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
+  yield
   const showDeck = tapeDeck(root, labels, group => fittings(group, maps, lights, { sides: 14, ball: [10, 7] }))
+  yield
   const showCandles = candles(root, light, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
+  yield
   const tree = new T.Group(), ficus = new T.Group()
   root.add(tree, ficus)
   function update(state, time = 0, ray) {
@@ -691,5 +706,7 @@ export function apartment(root, surface, patterns = flatPatterns(surface)) {
     light.update(state, ray)
     showCandles(state, time)
   }
+  yield* survey()
   return update
 }
+export const apartment = (...all) => stepwise(() => furnishFlat(...all))()

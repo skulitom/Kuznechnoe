@@ -466,8 +466,11 @@ function odds(kit) {
   for (const y of [0.16, 0.6]) box((radiator.left + radiator.right) / 2, y, 0.39, radiator.right - radiator.left, 0.05, 0.05, 0xf1f0e6)
 }
 
-export function fitOut(kit, surfaces) {
+export function* fitOut(kit, surfaces) {
   shellOfRoom(kit, surfaces)
   const all = { ...kit, tiles: surfaces.tiles }
-  for (const part of [vegetables, bakery, milk, middle, butchery, checkout, sodaWater, odds]) part(all)
+  for (const part of [vegetables, bakery, milk, middle, butchery, checkout, sodaWater, odds]) {
+    yield
+    part(all)
+  }
 }

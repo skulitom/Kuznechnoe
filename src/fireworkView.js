@@ -3,6 +3,7 @@ import { ascent, fuseTime, maxShells, rocketPath } from './fireworks.js'
 import { flight, mostDots, palettes, paletteOf, starsOf, styleOf, turning } from './burstPlan.js'
 import { rocketModel } from './rocketModel.js'
 import { embers } from './sparklerView.js'
+import { stepwise } from './frameBudget.js'
 
 const gold = [1, .64, .19], hot = [1, .94, .72]
 // A quick, steady answer between 0 and 1 for each spark at each moment.
@@ -110,13 +111,14 @@ export function fireworkView(scene, reduced) {
   }
   let points
   const p = new T.Vector3(), now = [0, 0, 0]
-  function furnish() {
+  const furnish = stepwise(function* () {
     points ??= cloud(scene)
     points.mesh.visible = false
+    yield
     const [first] = planted[0] ??= [plantedRocket(scene)]
     first.model.visible = false
     return [points.mesh, first.model]
-  }
+  })
   function draw(shells, local, others) {
     used.length = 0
     for (const p of local ?? []) place(p)

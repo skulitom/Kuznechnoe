@@ -1,10 +1,9 @@
 import { findPlaces, sharePlaces, withPlaces } from './groundPlaces.js'
-import { inRailClearing, onRailApron } from './zelyonaya.js'
-import { isBroadleaf, onLanePlots, onPlotFloor } from './zelyonayaPlan.js'
-import { onLakeFloor, onLakePlots } from './zaozyornayaPlan.js'
-import { onLadozhskaya, onLadozhskayaFloor } from './ladozhskayaPlan.js'
-import { bendClearing, onBendPaving } from './railBendPlan.js'
-import { inCrossingYard } from './crossingYard.js'
+import { onRailApron } from './zelyonaya.js'
+import { isBroadleaf, onPlotFloor } from './zelyonayaPlan.js'
+import { onLakeFloor } from './zaozyornayaPlan.js'
+import { onLadozhskayaFloor } from './ladozhskayaPlan.js'
+import { onBendPaving } from './railBendPlan.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
 import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
@@ -20,9 +19,6 @@ import { lifeTexture, lilyPads, pondWater } from './pondWater.js'
 import { runningWater } from './streams.js'
 import { minerals } from './granite.js'
 import { knollGround, knollLight } from './knollGround.js'
-import { onEastSite } from './novostroyekPlan.js'
-import { onShopBay } from './shopApproaches.js'
-import { kniClearing } from './kniPlan.js'
 import { inSlices } from './frameBudget.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
@@ -35,13 +31,8 @@ import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL, woodGLSL, standingStem
 import { climbTrees } from './climbTrees.js'
 import { plantTree, plantShrub, treePose, heldAt, raised, variationGLSL } from './treePlacement.js'
 import { brightest, formLimits, treeViews, viewGLSL } from './treeViews.js'
-import { clearing, onExercisePad } from './centralPlan.js'
-import { inGrocer } from './grocerPlan.js'
-import { inPlots } from './upperPlots.js'
+import { clearing } from './centralPlan.js'
 import { courtWinter } from './courtWinter.js'
-import { inLakeBend } from './lakeRoad.js'
-import { townOpening } from './novostroyekRoadPlan.js'
-import { stationRoadsOpening } from './stationRoadsPlan.js'
 import { yardWood } from './stationRoads.js'
 import { onCentreBay } from './centrePlan.js'
 import { onHospital } from './hospitalPlan.js'
@@ -50,49 +41,35 @@ import { mistGLSL } from './groundMist.js'
 import { onMilka } from './milkaPlan.js'
 import { bankGround } from './dutyPlan.js'
 import { onFireStation, stationGrounds } from './fireStationPlan.js'
-import { cornerPlot, onCorner } from './tsentralnayaPlan.js'
+import { onCorner } from './tsentralnayaPlan.js'
 import { onPineRoad } from './pineRoadPlan.js'
-import { onRoadPlots, onSouthRoad, stoneView } from './southRoadPlan.js'
-import { onShkolnayaFloor, onShkolnayaPlots } from './shkolnayaPlan.js'
-import { onAlmazFloor, onAlmazPlots } from './almazPlan.js'
+import { onSouthRoad, stoneView } from './southRoadPlan.js'
+import { onShkolnayaFloor } from './shkolnayaPlan.js'
+import { onAlmazFloor } from './almazPlan.js'
 import { onBackyard } from './backyardPlan.js'
-import { onGardenFloor, onGardenStreets } from './gardenStreetsPlan.js'
-import { byMiddleStreet, onMiddleFloor, onMiddlePlots } from './tsentralnayaHomesPlan.js'
-import { pondOpening } from './forestPondPlan.js'
-import { inGarden } from './allotmentPlan.js'
+import { onGardenFloor } from './gardenStreetsPlan.js'
+import { onMiddleFloor, onMiddlePlots } from './tsentralnayaHomesPlan.js'
 import { bedTexture, clearWater, troddenSand } from './lakeBed.js'
 import { vergeSurface } from './okunovkaVerge.js'
-import { lakeFloor, woodClearing } from './lakeWoods.js'
+import { lakeFloor } from './lakeWoods.js'
 import { matPicture, matStep, matWater } from './railMat.js'
-import { reedOpening, meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
-import { gardenMargin } from './pondGardens.js'
-import { cornerView, cornerGrove } from './crossroads.js'
+import { meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
+import { cornerGrove } from './crossroads.js'
 import { thinSnow } from './junctionSnow.js'
-import { atShop } from './shopPlan.js'
-import { onEastLawn } from './eastGardens.js'
-import { courtLawn } from './courtGardens.js'
 import { bankSurface, forkMargin } from './gagarinaFork.js'
-import { inClearing } from './ridges.js'
-import { onPionerskaya } from './pionerskaya.js'
-import { onStreet, trodden } from './pionerskayaPlan.js'
-import { inHedge, onStreet as onMolodyozhnaya } from './molodyozhnayaPlan.js'
-import { planted as onYubileynaya } from './yubileynayaPlan.js'
-import { knollOpen, lotMeadow } from './waterTowerPlan.js'
-import { onStadium, schoolClearing, schoolRegrowth } from './stadiumPlan.js'
+import { trodden } from './pionerskayaPlan.js'
+import { inHedge } from './molodyozhnayaPlan.js'
+import { onStadium, schoolRegrowth } from './stadiumPlan.js'
 import { loversBirch, loversTreeHeight } from './loversRockPlan.js'
 import { powerClearing, onPowerApron } from './substationPlan.js'
-import { inStationYard } from './stationYard.js'
-import { stationClearing } from './stationGardens.js'
-import { onRailApproach } from './levelCrossing.js'
-import { onForecourt, onYardDrive, railLocal } from './stationPlan.js'
-import { onPlaza } from './plazas.js'
-import { onTurnLawn } from './gagarinaPlan.js'
+import { railLocal } from './stationPlan.js'
 import * as T from 'three'
 import { plantGlade } from './glades.js'
 import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
+import { gridFaces, inStrips, remember } from './stretches.js'
 import { hash, treeIndex } from './fallenSticks.js'
 import { drawnKind, grownAmongOthers, isLeafy, treeHeight, treeKind } from './treeKinds.js'
-import { groveGround } from './groveGround.js'
+import { besideGrid, groves } from './groveGround.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
 export const rand = (() => {
@@ -106,34 +83,33 @@ export { sampler } from './paving.js'
 function terrainIndex(n, stride) {
   const indices = [],
     row = n + 1
-  for (let z = 0; z < n; z += stride)
-    for (let x = 0; x < n; x += stride) {
-      const a = z * row + x,
-        b = a + stride,
-        c = a + stride * row,
-        d = c + stride
-      if (stride === 1 || (x > 0 && x + stride < n && z > 0 && z + stride < n)) {
-        indices.push(a, c, b, b, c, d)
-      } else {
-        const center = (a + d) / 2
-        for (const [u, v, step, split] of [
-          [a, c, row, x === 0],
-          [c, d, 1, z + stride === n],
-          [d, b, -row, x + stride === n],
-          [b, a, -1, z === 0],
-        ]) {
-          if (split) for (let j = u; j !== v; j += step) indices.push(j, j + step, center)
-          else indices.push(u, v, center)
-        }
+  for (const [x, z] of inStrips(n, stride)) {
+    const a = z * row + x,
+      b = a + stride,
+      c = a + stride * row,
+      d = c + stride
+    if (x > 0 && x + stride < n && z > 0 && z + stride < n) {
+      indices.push(a, c, b, b, c, d)
+    } else {
+      const center = (a + d) / 2
+      for (const [u, v, step, split] of [
+        [a, c, row, x === 0],
+        [c, d, 1, z + stride === n],
+        [d, b, -row, x + stride === n],
+        [b, a, -1, z === 0],
+      ]) {
+        if (split) for (let j = u; j !== v; j += step) indices.push(j, j + step, center)
+        else indices.push(u, v, center)
       }
     }
+  }
   return new T.Uint16BufferAttribute(indices, 1)
 }
 export function turf(scene, heights, ground, season, assets, cover, tracks, shade) {
   const dim = Math.sqrt(heights.length),
     cell = 5600 / (dim - 1),
     n = (dim - 1) / 14
-  const fine = terrainIndex(n, 1),
+  const fine = new T.Uint16BufferAttribute(gridFaces(n), 1),
     middle = terrainIndex(n, 2),
     coarse = n % 4 ? middle : terrainIndex(n, 4)
   cover.minFilter = cover.magFilter = T.NearestFilter
@@ -778,6 +754,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       g.setAttribute('fillDepth', shape.fill || points !== blank.count ? new T.BufferAttribute(shape.fill ?? new Uint8Array(points * 4), 4, true) : blank)
       const near = shape.index ? new T.BufferAttribute(shape.index, 1) : fine
       g.setIndex(near)
+      if (shape.rooms) remember(g, shape.rooms)
       g.userData.full = near
       g.boundingSphere = new T.Sphere(new T.Vector3(...shape.sphere), shape.sphere[3])
       g.boundingBox = boxOf(shape.box)
@@ -804,6 +781,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         for (const [name, attr] of Object.entries(g.attributes)) part.setAttribute(name, attr)
         laid.push(part)
         part.setIndex(index)
+        // How much of it is drawn is decided below, and nowhere else.
+        part.drawRange.count = index.count
         part.boundingBox = box
         part.boundingSphere = box.getBoundingSphere(new T.Sphere())
         const mesh = new T.Mesh(part, m.material)
@@ -820,30 +799,15 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
     })
   }
   // Needles, leaves and moss spread under the trees that were planted, and grass where the
-  // map has a meadow. Each corner has four bytes: how thick the wood is, whether it is
-  // meadow, how much of the wood is leafy, and how much of it is not spruce. In that way the
-  // ground of a tile without any of this, which reads 0, 0, 0 and 1, is that of a pine wood.
-  function shelter(rows, count, share, species, total, meadow = () => false) {
-    const { thick, leafy, spruce } = groveGround(rows, count, dim, share, species, total), spread = new Map()
+  // map has a meadow. The worker may have the four bytes for each corner ready, tile by tile.
+  function shelter(near, rows, count, share, species, total, cover) {
+    // A tile shares its corners with its banks.
+    const tiles = [...new Set(laid.map(g => g.attributes.position))]
+    near ??= groves(rows, count, share, species, total, cover, tiles.map(({ array }, tile) => besideGrid(array, tile, dim)), dim)
+    const spread = near.map(four => four && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(four, 4), 4, 0, true))
     for (const g of laid) {
-      const { position } = g.attributes
-      if (!spread.has(position)) {
-        const near = new Uint8Array(4 * position.count)
-        const { array, count } = position
-        let used = false
-        for (let i = 0; i < count; i++) {
-          const x = array[3 * i], z = array[3 * i + 2]
-          const n = Math.round((z + 2800) / cell) * dim + Math.round((x + 2800) / cell)
-          const k = 4 * i
-          near[k] = thick[n]
-          near[k + 1] = meadow(x, z) ? 255 : 0
-          near[k + 2] = leafy[n]
-          near[k + 3] = 255 - spruce[n]
-          used ||= near[k] + near[k + 1] + near[k + 2] + spruce[n] > 0
-        }
-        spread.set(position, used && new T.InterleavedBufferAttribute(new T.InterleavedBuffer(near, 4), 4, 0, true))
-      }
-      if (spread.get(position)) g.setAttribute('grove', spread.get(position))
+      const grove = spread[tiles.indexOf(g.attributes.position)]
+      if (grove) g.setAttribute('grove', grove)
     }
   }
   // A small square for each program, so they can start compiling early.
@@ -1233,14 +1197,12 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
 // Trees from this height on stand in the same places for everybody, on a phone too.
 export const everywhere = 12
 
-// The box around the town, with its station, its ponds and the hill behind them.
-export const inTown = (x, z) => x > -400 && x < 2110 && z > -740 && z < 1320
-
 // Paint a small atlas of layered branches. The instanced crowns lean toward
 // overhead cameras, keeping a full silhouette at high viewing angles.
 export function forest(
   scene,
   trees,
+  crowded,
   H,
   season,
   small,
@@ -1276,68 +1238,7 @@ export function forest(
     const kind = treeKind(trees[i + 2])
     let h = treeHeight(trees[i + 2])
     let broad = isLeafy(kind) > 0
-    if (
-      onShkolnayaPlots(x, z) || onShkolnayaFloor(x, z, 1.2) || onAlmazPlots(x, z) || onAlmazFloor(x, z, 1.2) || onBackyard(x, z, .8) || onGardenStreets(x, z) || onGardenFloor(x, z, 1.2) || onLakePlots(x, z) ||
-      beachClearing(x, z, 1.6) ||
-      shoreOpening(x, z) || woodClearing(x, z) ||
-      (x < -300 && x > -853 && z < -576 && z > -1596 && roads.blocked(x, z, null, Math.min(4, h * 0.32))) ||
-      (x > -858 && x < -775 && z > -1545 && z < -1513) ||
-      onSandHeaps(x, z, H) ||
-      exposed(x, z) ||
-      roads.blocked(x, z, null, 0.14) ||
-      // Places in the town. Nearly three trees of four stand outside of it and need not be asked about them.
-      inTown(x, z) && (
-      inRailClearing(x, z) || bendClearing(x, z) || inCrossingYard(x, z) || onLanePlots(x, z) || byMiddleStreet(x, z) || onMiddleFloor(x, z, 1.2) || onLadozhskaya(x, z) ||
-      hallMeadow(x, z) ||
-      onPioneerPaving(x, z, 2.3) ||
-      inCourt(x, z, 2.49) ||
-      (x > 1274 && x < 1298 && z < -199 && z > -245) ||
-      byYard(x, z, 2.49) ||
-      (x > 145 && x < 223 && z > 0 && z < 145 && roads.blocked(x, z, null, 1.5)) ||
-      (x > 1064 && x < 1235 && z > -80 && z < -10 && roads.blocked(x, z, null, 1.3)) ||
-      onCentreBay(x, z, 2) ||
-      townOpening(x, z, h) || stationRoadsOpening(x, z, h) ||
-      (inLakeBend(x, z) &&
-        (roads.blocked(x, z, null, Math.max(4, h * 0.44)) || (x > 942 && z > 420 && z < 467 && x < 1010))) ||
-      onEastSite(x, z) || onShopBay(x, z, 1.65) ||
-      (x > 1293 && x < 1537 && z > -124 && z < 75 && roads.blocked(x, z, null, h * 0.36)) ||
-      inGarden(x, z, 2.32) ||
-      pondOpening(x, z) ||
-      (x > 655 && x < 870 && z > -116 && z < 54 && roads.blocked(x, z, null, h * 0.36)) ||
-      gardenMargin(x, z) ||
-      reedOpening(x, z) ||
-      (x > 278 && x < 322 && z > -148 && z < -83 && h > 7 && x > 290 + 0.1 * (z + 121)) ||
-      (x > 328 && x < 435 && z > -54 && z < 115 && x > 329 + 0.34 * z && x < 412 + 0.31 * z) ||
-      (x > 190 && x < 306 && z > 171 && z < 396 && roads.blocked(x, z, null, 3.12)) ||
-      clearing(x, z) ||
-      kniClearing(x, z) ||
-      cornerPlot(x, z) || cornerView(x, z) || onPineRoad(x, z, 1.2) || onSouthRoad(x, z, 1.4) || onRoadPlots(x, z) ||
-      (x > -290 && x < 30 && z < -41 && z > -306 && roads.blocked(x, z, null, Math.min(4, h * 0.34))) ||
-      (x > -204 && x < 19 && z < -231 && z > -506 && roads.blocked(x, z, null, 2.82)) ||
-      (z > -288 && z < -236 && Math.abs(x - 0.724 * z - 184.3) < 8) ||
-      inPlots(x, z) ||
-      atShop(x, z) ||
-      onEastLawn(x, z) ||
-      courtLawn(x, z) ||
-      onForecourt(x, z) ||
-      onPlaza(x, z) ||
-      onTurnLawn(x, z) ||
-      (x > -128 && x < -59 && z > -263 && z < -173) ||
-      (x > -198 && x < -145 && z > -246 && z < -179) ||
-      (x > -256 && x < -201 && z > -377 && z < -327) ||
-      (x > -372 && x < -341 && z > -437 && z < -402) ||
-      onRailApproach(x, z) ||
-      inStationYard(x, z) ||
-      stationClearing(x, z) ||
-      powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
-      onPionerskaya(x, z) || onStreet(x, z) || onMolodyozhnaya(x, z) || onYubileynaya(x, z) || lotMeadow(x, z) || knollOpen(x, z) ||
-      schoolClearing(x, z) ||
-      (x > 570 && x < 589 && z < -119 && z > -142) ||
-      (x > 579 && x < 597 && z < -97 && z > -115) ||
-      inClearing(x, z) ||
-      (x > 980 && x < 1410 && Math.abs(z + 159 - (x - 1143) * 0.369) < 19 && roads.blocked(x, z, null, 1.35))
-      )
-    ) {
+    if (crowded(x, z, h, i / 3)) {
       for (let i = 0; i < 4; i++) rand()
       continue
     }
@@ -1676,69 +1577,11 @@ export function forest(
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.
-export function verges(scene, data, H, season, roads, plants, overcast, breeze, walks) {
-  // A sequence of its own. With the shared one, a tree planted anywhere moved every flower by the roads.
-  let sown = 48271
+// Draws all the grass and flowers of the town as small cards. They are painted with what is left of
+// the sequence of numbers that set the grass along the roads.
+export function verges(scene, sown, season, plants, overcast, breeze, walks) {
   const rand = () => (sown = (Math.imul(sown, 1664525) + 1013904223) >>> 0) / 4294967296
   const positions = plants.grass
-  for (const [line, w, dirt] of data.roads) {
-    for (let j = 1; j < line.length; j++) {
-      const [x, z] = line[j - 1],
-        dx = line[j][0] - x,
-        dz = line[j][1] - z
-      const l = Math.hypot(dx, dz)
-      if (Math.max(Math.abs(x), Math.abs(z)) > 2100 || l < 0.4) continue
-      for (let i = 0; i < l; i += 0.68 + rand() * 0.44) {
-        for (let side of [-1, 1]) {
-          const off = (w * 0.5 + 0.54 + rand() * 2.7) * side
-          const a = x + (dx * i - dz * off) / l,
-            b = z + (dz * i + dx * off) / l
-          const h = (0.13 + rand() ** 3 * 0.71) * (dirt ? 1.16 : 0.68)
-          if (
-            a > -298 &&
-            a < -250 &&
-            b > -427 &&
-            b < -376 &&
-            Math.abs((a + 274) * 0.895 - (b + 400) * 0.446) < 10.85 &&
-            Math.abs((a + 274) * 0.446 + (b + 400) * 0.895) < 17.4
-          )
-            continue
-          if (a > 1067 && a < 1075 && b > -76 && b < -70.5) continue
-          if (a > -185 && a < -154 && b > -229 && b < -202) continue
-          if (a > 344 && a < 407 && b > -3 && b < 29 && roads.blocked(a, b, null, 2.35)) continue
-          if (a > 310 && a < 333 && b > 18 && b < 38) continue
-          if (a > 254 && a < 300 && b > -152 && b < -80) continue
-          if (a > 570 && a < 594 && b > -139 && b < -110) continue
-          if (onRailApron(a, b, 0.14) || onYardDrive(a, b) || gardenMargin(a, b) || onPowerApron(a, b, 0.24)) continue
-          if (a > 592 && a < 645 && b > -110 + (a - 596) * 0.45 && roads.blocked(a, b, null, 2.4)) continue
-          if (
-            onPioneerPaving(a, b, 0.22) || onShopBay(a, b, 0.32) || onCentreBay(a, b, 0.55) || onBendPaving(a, b, .38) ||
-            onHospital(a, b, 0.2) || onRestHouse(a, b, 0.15) || onCorner(a, b, 0.15) || onPineRoad(a, b, 0.1) || onSouthRoad(a, b, 0.1) || onMilka(a, b, 0.05) || onLakeFloor(a, b, 0.1) || onLadozhskayaFloor(a, b, 0.1) || onShkolnayaFloor(a, b, 0.1) || onAlmazFloor(a, b, 0.1) || onBackyard(a, b) || onGardenFloor(a, b, 0.1) || onMiddleFloor(a, b, 0.1) || onFireStation(a, b, 0.2) || stationGrounds(a, b) ||
-            onStadium(a, b, 1.3) ||
-            inCourt(a, b, 0.16) ||
-            byYard(a, b, 0.16) ||
-            beachClearing(a, b, 0.12)
-          )
-            continue
-          if (a > -847 && a < -772 && b > -1554 && b < -1507) continue
-          if (onEastSite(a, b) || atShop(a, b) || onExercisePad(a, b) || inGrocer(a, b)) continue
-          if (inGarden(a, b, 0.61) || onPlaza(a, b) || trodden(a, b) || roads.blocked(a, b, line, 1.12)) continue
-          positions.push(a, H(a, b) - 0.06, b, h)
-          // Low tufts reach the worn margins in clumps, with clear runs
-          // between them. Reuse the verge samples to keep the planting seed.
-          if (dirt && w < 5 && Math.sin(a * .97 + b * .68) + Math.cos(b * 1.3 - a * .38) > -.2) {
-            const inset = (w * .5 + .11 + h * .34) * side
-            const X = x + (dx * i - dz * inset) / l
-            const Z = z + (dz * i + dx * inset) / l
-            if (!roads.blocked(X, Z, line, .74) && !onStadium(X, Z, 1) && !onPowerApron(X, Z, .24)
-                && !onForecourt(X, Z) && !beachClearing(X, Z, .2) && !onPioneerPaving(X, Z, .28)
-                && !onShopBay(X, Z, .16) && !onCentreBay(X, Z, .18) && !onBendPaving(X, Z, .18) && !inGrocer(X, Z))
-              positions.push(X, H(X, Z) - .019, Z, .11 + .36 * h)
-          }
-        }
-      }
-    }
-  }
   walks.trim(positions)
   walks.trim(plants.flowers)
   const c = document.createElement('canvas')

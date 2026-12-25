@@ -102,7 +102,8 @@ export function sweetShopFront(ctx) {
   }, { furnish: rest })
 }
 
-function furnish(group, surface, glass) {
+function* furnish(group, surface, glass) {
   const floor = terrazzo(surface, { wide: room.right - room.left, deep: room.back - room.front, fine: 0.55 })
-  stockKit(group, surface, glass, sweetShopPrint, 3.5, 'Юбилейная', kit => fitOut(kit, floor))
+  yield
+  yield* stockKit(group, surface, glass, sweetShopPrint, 3.5, 'Юбилейная', kit => fitOut(kit, floor))
 }

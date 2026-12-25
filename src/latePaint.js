@@ -19,20 +19,26 @@ export function paintLater(texture, strokes) {
 }
 
 // Inspect the source before reading .image, which would finish it immediately.
-export const pendingPaint = texture => unfinished.has(texture.source) || sent.has(texture.source)
+export const pendingPaint = texture => unfinished.has(texture.source) || elsewhere.has(texture.source)
 
 // The page needs a sheet from a worker only until the graphics card has it. Keep
 // the way to paint it instead of up to sixteen megabytes. When the browser loses
 // what is on the card, the page paints the sheet once more.
-const sent = new WeakSet()
 export function letGo(texture, paint) {
+  discard(texture.source.data)
+  paintOnDemand(texture, paint)
+}
+
+// The page has only the way to paint this sheet. Whoever asks for the picture gets it
+// painted on the spot.
+const elsewhere = new WeakSet()
+export function paintOnDemand(texture, paint) {
   const { source } = texture
   const hold = value => {
-    sent.delete(source)
+    elsewhere.delete(source)
     Object.defineProperty(source, 'data', { configurable: true, enumerable: true, writable: true, value })
   }
-  discard(source.data)
-  sent.add(source)
+  elsewhere.add(source)
   Object.defineProperty(source, 'data', {
     configurable: true,
     enumerable: true,

@@ -111,7 +111,8 @@ export function packages(parent, name, map, side = new T.Vector4()) {
     if (!batches.has(shape)) batches.set(shape, [])
     return [shape, batches.get(shape).push(item) - 1]
   }
-  function finish(shapes, bare) {
+  // One shape after another, for whoever has to pause in between.
+  function* steps(shapes, bare) {
     const material = finishMaterial(map, side), unprinted = [0, 0, 0, 0]
     const obj = new T.Object3D(), tint = new T.Color()
     obj.rotation.order = 'YXZ'
@@ -135,7 +136,11 @@ export function packages(parent, name, map, side = new T.Vector4()) {
       })
       parent.add(mesh)
       meshes.set(shape, mesh)
+      yield
     }
   }
-  return { add, finish, hide: putAway(meshes) }
+  function finish(...shapes) {
+    for (const _ of steps(...shapes));
+  }
+  return { add, steps, finish, hide: putAway(meshes) }
 }

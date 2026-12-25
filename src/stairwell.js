@@ -1,9 +1,10 @@
 import * as T from 'three'
+import { stepwise } from './frameBudget.js'
 import { mains, powered, roomLevel } from './powerCut.js'
 import { batch } from './shopBatch.js'
 import { stairPaint } from './stairPaint.js'
 import { lampOn } from './flatLamps.js'
-import { apartment, flatPatterns } from './apartment.js'
+import { flatPatterns, furnishFlat } from './apartment.js'
 import { flatStep, flatDepth, flatEntry, yardWindows, cactusWindow } from './flatPlan.js'
 import {
   stairBay,
@@ -716,13 +717,16 @@ export function stairwell(scene, surface, preparePatterns = false) {
     panes.instanceColor.needsUpdate = true
   }
   let updateFlat
-  function furnish() {
-    if (updateFlat) return flat
-    updateFlat = apartment(flat, surface, patterns)
+  const furnish = stepwise(function* () {
+    const update = yield* furnishFlat(flat, surface, patterns)
     // The corner has a fir in winter and a ficus for the rest of the year.
-    for (const season of [3, 1]) updateFlat({ season })
+    for (const season of [3, 1]) {
+      update({ season })
+      yield
+    }
+    updateFlat = update
     return flat
-  }
+  }, flat)
   function update(eye, state, time, ray) {
     lamp.value = (state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? 0.27 : 0) * mains(state)
     stairPower.value.set(roomLevel(state), mains(state))

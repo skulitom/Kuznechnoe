@@ -353,14 +353,16 @@ function odds(kit) {
   loaf(facing(kit, u, bench.front, 0, 1), 'nareznoy', 0, 0.64, -0.24, 0.96)
 }
 
-export function fitOut(kit, ground) {
+export function* fitOut(kit, ground) {
   shellOfRoom(kit, ground)
+  yield
   backShelves(kit)
+  yield
   serving(kit)
+  yield
   glassFridges(kit, against(kit, room.right, fridges.back, -1, 0), (fridges.back - fridges.front) / 2, fridges.right - fridges.left, [{ coat: lit(0x2c78b5, 1.1), rows: cold.milk }, { coat: lit(0xc4491f, 1.1), rows: cold.drinks }])
-  vegetables(kit)
-  byTheDoor(kit)
-  forestTable(kit)
-  odds(kit)
-  household(kit)
+  for (const part of [vegetables, byTheDoor, forestTable, odds, household]) {
+    yield
+    part(kit)
+  }
 }

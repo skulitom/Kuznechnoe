@@ -1,0 +1,208 @@
+import * as T from 'three'
+
+// All the roads of the town are one shape, and so are its fences and its roofs, because each shape
+// costs time to draw. But from any one place most of them lie behind the walker, off to the side,
+// or behind a hill or a house. Their faces were made place by place, so a thousand that follow each
+// other also stand next to each other. Note how much room each such stretch takes up, and have the
+// graphics card begin with the first one that can be seen and stop after the last.
+//
+// The choice leaves some room, so it holds until the walker has gone on or turned a little. Most
+// pictures cost next to nothing this way.
+const step = 3 * 1024, least = 2 * step
+// How far the walker may go and the view may turn before the next choice.
+const stride = 1, turn = 2 * Math.PI / 180, straight = 1 + 2 * Math.cos(turn)
+// Room for raised snow and for what sways in the wind.
+const slack = .5
+const questions = 300
+
+// Six numbers for each stretch, and at the end the room of all of them.
+export function roomsAlong(list, { array, itemSize }) {
+  const whole = 6 * Math.ceil(list.length / step), boxes = new Float32Array(whole + 6)
+  boxes.set([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], whole)
+  for (let at = 0, i = 0; at < whole; at += 6) {
+    let west = Infinity, low = Infinity, north = Infinity, east = -Infinity, high = -Infinity, south = -Infinity
+    for (const end = Math.min(list.length, i + step); i < end; i++) {
+      const k = list[i] * itemSize, x = array[k], y = array[k + 1], z = array[k + 2]
+      if (x < west) west = x
+      if (x > east) east = x
+      if (y < low) low = y
+      if (y > high) high = y
+      if (z < north) north = z
+      if (z > south) south = z
+    }
+    boxes[at] = west; boxes[at + 1] = low; boxes[at + 2] = north
+    boxes[at + 3] = east; boxes[at + 4] = high; boxes[at + 5] = south
+    for (let k = 0; k < 3; k++) {
+      boxes[whole + k] = Math.min(boxes[whole + k], boxes[at + k])
+      boxes[whole + k + 3] = Math.max(boxes[whole + k + 3], boxes[at + k + 3])
+    }
+  }
+  return boxes
+}
+// Shapes may share a list of faces, and some take another one from further away.
+const rooms = new WeakMap()
+export function remember(geometry, boxes) {
+  const { index } = geometry
+  if (!rooms.has(geometry)) rooms.set(geometry, new Map())
+  rooms.get(geometry).set(index, { boxes, behind: new Int32Array(boxes.length / 6 - 1) })
+}
+export function measure(geometry) {
+  const boxes = roomsAlong(geometry.index.array, geometry.attributes.position), whole = boxes.length - 6
+  remember(geometry, boxes)
+  return new T.Box3(new T.Vector3().fromArray(boxes, whole), new T.Vector3().fromArray(boxes, whole + 3))
+}
+
+function fits({ isMesh, isInstancedMesh, isSkinnedMesh, geometry, material }) {
+  if (!isMesh || isInstancedMesh || isSkinnedMesh || geometry.isInstancedBufferGeometry || !(geometry.index?.count >= least)) return false
+  const { attributes: { position }, drawRange } = geometry
+  if (drawRange.count !== Infinity || position.isInterleavedBufferAttribute || !(position.array instanceof Float32Array)) return false
+  // A shader of its own may put the corners elsewhere.
+  return !Array.isArray(material) && (!material.isShaderMaterial || material.userData.still)
+}
+const unmoved = ({ matrixWorld: { elements: e } }) => e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0
+// A phone has let go of the numbers by now.
+const atHand = holder => !!Object.getOwnPropertyDescriptor(holder, 'array').value
+
+// The squares of a tile of ground in strips, up one and down the next. In rows across the whole
+// tile every stretch would be as wide as the tile. Here it is a compact piece, and the graphics
+// card also has most corners still at hand from the squares beside them.
+export function inStrips(n, stride = 1, wide = 8 * stride) {
+  const squares = []
+  for (let west = 0; west < n; west += wide)
+    for (let k = 0; k < n; k += stride)
+      for (let x = west; x < Math.min(n, west + wide); x += stride) squares.push([x, west / wide % 2 ? n - stride - k : k])
+  return squares
+}
+export function gridFaces(n) {
+  const faces = []
+  for (const [x, z] of inStrips(n)) {
+    const a = z * (n + 1) + x, c = a + n + 1
+    faces.push(a, c, a + 1, a + 1, c, c + 1)
+  }
+  return faces
+}
+
+export function drawStretches(renderer, scene, land) {
+  const frustum = new T.Frustum(), view = new T.Matrix4(), hull = new T.Box3(), eye = new T.Vector3()
+  // Four numbers for each side of the view, and which of them cut through the shape in question.
+  const sides = new Float64Array(24), cutting = new Int32Array(6)
+  // How the walker stood and looked when the present round of choices began, and the number of the round.
+  const place = new T.Matrix4(), lens = new T.Matrix4()
+  let round = 0, revision = 0, cuts = 0
+  // The picture that is being drawn, and what has been done for it.
+  let camera = null, frame = -1, apart = false, asked = 0, measured = false, open = false
+
+  function holds({ matrixWorld: { elements: a }, projectionMatrix }) {
+    const b = place.elements
+    return revision === land.revision && Math.abs(a[12] - b[12]) + Math.abs(a[13] - b[13]) + Math.abs(a[14] - b[14]) < stride &&
+      a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6] + a[8] * b[8] + a[9] * b[9] + a[10] * b[10] > straight &&
+      lens.equals(projectionMatrix)
+  }
+  function begin(next) {
+    camera = next
+    frame = renderer.info.render.frame
+    // Mirrors see the town from elsewhere, and a warm-up has its own way.
+    apart = !!renderer.getRenderTarget()
+    if (apart) return
+    asked = 0
+    measured = false
+    if (round && holds(camera)) return
+    round++
+    revision = land.revision
+    eye.setFromMatrixPosition(place.copy(camera.matrixWorld))
+    view.multiplyMatrices(lens.copy(camera.projectionMatrix), camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth)
+    frustum.planes.forEach(({ normal: { x, y, z }, constant }, i) => {
+      sides.set([x, y, z, constant + stride + slack * (Math.abs(x) + Math.abs(y) + Math.abs(z))], 4 * i)
+    })
+  }
+
+  // How far inside this side of the view the box lies, at its innermost corner and at its outermost.
+  function inmost(boxes, at, side) {
+    const x = sides[side], y = sides[side + 1], z = sides[side + 2]
+    return x * boxes[x > 0 ? at + 3 : at] + y * boxes[y > 0 ? at + 4 : at + 1] + z * boxes[z > 0 ? at + 5 : at + 2] + sides[side + 3]
+  }
+  function outmost(boxes, at, side) {
+    const x = sides[side], y = sides[side + 1], z = sides[side + 2]
+    return x * boxes[x > 0 ? at : at + 3] + y * boxes[y > 0 ? at + 1 : at + 4] + z * boxes[z > 0 ? at + 2 : at + 5] + sides[side + 3]
+  }
+  // The further away, the more a turn of the view moves its sides.
+  function moves(boxes, at) {
+    const x = Math.max(eye.x - boxes[at], boxes[at + 3] - eye.x)
+    const y = Math.max(eye.y - boxes[at + 1], boxes[at + 4] - eye.y)
+    const z = Math.max(eye.z - boxes[at + 2], boxes[at + 5] - eye.z)
+    return turn * Math.sqrt(x * x + y * y + z * z)
+  }
+  // Behind a hill or a house, as far as the land knows. The answer holds until the walker has gone on
+  // a little. Then only a few hundred are asked about again for each picture, and the others are drawn.
+  function covered({ boxes, behind }, i, mesh) {
+    if (behind[i] !== revision && behind[i] !== -revision) {
+      if (asked === questions) {
+        open = true
+        return false
+      }
+      asked++
+      hull.min.fromArray(boxes, 6 * i).addScalar(-slack)
+      hull.max.fromArray(boxes, 6 * i + 3).addScalar(slack)
+      behind[i] = land.hidden(hull, mesh) ? -revision : revision
+    }
+    return behind[i] < 0
+  }
+  function seen(room, i, mesh) {
+    const { boxes } = room, margin = cuts && moves(boxes, 6 * i)
+    for (let k = 0; k < cuts; k++) if (inmost(boxes, 6 * i, cutting[k]) + margin < 0) return false
+    return !revision || !covered(room, i, mesh)
+  }
+  // One new shape for each picture, because it takes a while.
+  function roomOf(geometry) {
+    const { index, attributes: { position } } = geometry, room = rooms.get(geometry)?.get(index)
+    if (room || index.count < least || !atHand(position) || !atHand(index)) return room
+    if (measured) open = true
+    else {
+      measured = true
+      measure(geometry)
+      return rooms.get(geometry).get(index)
+    }
+  }
+
+  function follow(mesh) {
+    const { geometry, onBeforeRender: before, onAfterRender: after } = mesh, { drawRange, attributes: { position } } = geometry
+    // What was chosen, from which list of faces, and in which round.
+    let list, room, chosen = 0, start = 0, count = Infinity
+    function choose() {
+      open = false
+      if (list !== geometry.index || !room) room = roomOf(geometry)
+      list = geometry.index
+      const all = room ? room.behind.length : 0
+      let first = 0, last = all
+      cuts = 0
+      if (room) for (let side = 0; side < 24; side += 4) if (outmost(room.boxes, 6 * all, side) < 0) cutting[cuts++] = side
+      if (cuts || revision) {
+        while (first < last && !seen(room, first, mesh)) first++
+        while (first < last && !seen(room, last - 1, mesh)) last--
+      }
+      // Beyond the end there is nothing to draw.
+      start = first < last || !room ? first * step : Infinity
+      count = last - first < all ? (last - first) * step : Infinity
+      // What was not found out is asked about again for the next picture.
+      chosen = open ? 0 : round
+    }
+    mesh.onBeforeRender = function (its, scene, eye, shape, material, group) {
+      before.call(this, its, scene, eye, shape, material, group)
+      if (camera !== eye || frame !== renderer.info.render.frame) begin(eye)
+      if (apart || position.version || geometry.index.version || !unmoved(this)) return
+      if (chosen !== round || list !== geometry.index) choose()
+      drawRange.start = start
+      drawRange.count = count
+    }
+    // Between two pictures a snowball or a click has to find every face.
+    mesh.onAfterRender = function (its, scene, eye, shape, material, group) {
+      if (!apart) {
+        drawRange.start = 0
+        drawRange.count = Infinity
+      }
+      after.call(this, its, scene, eye, shape, material, group)
+    }
+  }
+  scene.traverse(mesh => { if (mesh.geometry && fits(mesh)) follow(mesh) })
+}

@@ -119,7 +119,7 @@ export function volcanoShop(ctx) {
   }, { furnish: rest })
 }
 
-function furnish(group, surface, glass, lit) {
+function* furnish(group, surface, glass, lit) {
   const at = (x, d) => [x - room.left, d - room.front], middle = (opening.left + opening.right) / 2, gate = (arch.front + arch.back) / 2, near = counter.front - 0.45
   const floor = volcanoFloor(surface, {
     wide: room.right - room.left, deep: room.back - room.front,
@@ -136,5 +136,6 @@ function furnish(group, surface, glass, lit) {
     pane.geometry.rotateY(-PI / 2).translate(room.right - 0.012, (low + high) / 2, -(front + back) / 2)
     group.add(pane)
   }
-  stockKit(group, surface, glass, volcanoPrint, 3, 'Вулкан', kit => fitOut(kit, floor))
+  yield
+  yield* stockKit(group, surface, glass, volcanoPrint, 3, 'Вулкан', kit => fitOut(kit, floor))
 }

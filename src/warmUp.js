@@ -21,6 +21,20 @@ function look(program) {
   program.getAttributes()
 }
 
+// Tell apart what is still hidden among the things that joined the scene after the first `from`.
+// `others` stands in for the scene without it.
+export function setAside(scene, from = 0) {
+  const unseen = object => !object.visible || (object.geometry ? object.isInstancedMesh && !object.count : object.children.every(unseen))
+  const hidden = new Set(scene.children.slice(from).filter(unseen))
+  return {
+    hidden,
+    others: {
+      traverse: see => { for (const child of scene.children) if (!hidden.has(child)) child.traverse(see) },
+      traverseVisible() {},
+    },
+  }
+}
+
 // For a shape that is worked out on approach. Three makes a different program for a shape
 // without points, so the one that is needed later would stop the walk. Start with one triangle
 // that may turn out to be anywhere, or the real shape would be taken to be as small as this.
@@ -75,7 +89,9 @@ export function prepareFacades(renderer, scene) {
 // The rooms do not wait for the streets, because the walk may lead into a shop
 // at once. Ask for the programs of all of them first. Then prepare whichever is
 // the nearest at the time. Each has its surfaces and the object it stands `at`.
-// What has no place, like the things in a pocket, comes last.
+// What has no place, like the things in a pocket, comes last. A room that nobody has come
+// near to yet is empty. Then `ahead` holds the steps that are left to furnish it, and `dry`
+// tells when the workers have painted what it ordered.
 export async function drawLater(renderer, scene, camera, streets, rooms = [], frame = () => new Promise(requestAnimationFrame), now = () => performance.now()) {
   const dot = new WebGLRenderTarget(1, 1), prepared = new Set(), spot = new Vector3()
   // Streets and rooms take turns with the walk, each with a little time in a frame.
@@ -121,6 +137,7 @@ export async function drawLater(renderer, scene, camera, streets, rooms = [], fr
   async function indoors() {
     const rest = pace(), { programs } = renderer.info, known = new Set(programs), asked = [], needs = new Map(), lit = lightsOf(scene)
     for (const room of nearest()) {
+      if (room.ahead) await inSlices(room.ahead())
       for (const object of room.surfaces) {
         await rest()
         renderer.compile(alone(object), camera, lit)
@@ -129,11 +146,12 @@ export async function drawLater(renderer, scene, camera, streets, rooms = [], fr
         known.add(program)
         asked.push(program)
       }
-      needs.set(room, asked.length)
+      needs.set(room, { count: asked.length, sheets: room.dry?.() })
     }
     let ready = 0
     for (const room of nearest()) {
-      for (; ready < needs.get(room); ready++) {
+      const { count, sheets } = needs.get(room)
+      for (; ready < count; ready++) {
         let waited = false
         while (!asked[ready].isReady()) {
           await pause()
@@ -142,6 +160,7 @@ export async function drawLater(renderer, scene, camera, streets, rooms = [], fr
         await rest(waited)
         look(asked[ready])
       }
+      await sheets
       await send(room.surfaces, rest)
     }
   }

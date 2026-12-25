@@ -1,7 +1,6 @@
 import { pineDistance } from './eastRidge.js'
 import { browSite, scarpFaces } from './churchScarp.js'
 import { climbFaces } from './climbPlan.js'
-import { cragPlan } from './cragPlan.js'
 import { heath } from './heath.js'
 import { hikeHeath } from './hikePlan.js'
 import { lakeHeath } from './lakeWoods.js'
@@ -40,10 +39,7 @@ export const rockBuffers = shapes => shapes.flatMap(outcropBuffers)
 export const cragFaces = (crags, H) => [...(crags ?? []), ...scarpFaces(H), ...ledgeFaces, ...loversFaces(H), ...climbFaces(H)]
 // The rock above the church and Lovers' Rock stand on top of the cliffs.
 export const highSites = H => [browSite, ...loversSites(H)]
-export const cliffTop = (crags, H) => {
-  const plan = cragPlan(cragFaces(crags, H), H)
-  return (x, z) => plan.level(x, z, H(x, z))
-}
+export const cliffTop = (plan, H) => (x, z) => plan.level(x, z, H(x, z))
 export const highShapes = (H, top) => highSites(H).map(site => outcropShape(site, top))
 
 // All heath in the order of the page, on the rocks as well.
