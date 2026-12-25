@@ -599,9 +599,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           if(id==${tile.heather}. && length(vec2(dFdx(st.y),dFdy(st.y)))<.3*length(vec2(dFdx(st.x),dFdy(st.x))))discard;
           vec3 rgb=min(vec3(1.),t.rgb/max(t.a,.47));
           c=rgb*rgb*(.62+.49*st.y);
-          if(id==${tile.mat}.) c*=st.z>${tile.mat}.1?vec3(3.3,2.4,2.1):vec3(2.9,1.95,1.8);
-          // The leaves on the flowering stems of clover are as light as its mat.
-          else if(id==${tile.pink}. || id==${tile.white}. || id==${tile.leaves}. || id==${tile.spent}.) c*=mix(vec3(1.),vec3(2.4,1.5,1.35),smoothstep(0.,.06,rgb.g-rgb.r));
+          if(id==${tile.mat}.) c*=st.z>${tile.mat}.1?vec3(1.56,2.,1.43):vec3(1.9);
           if(id>${tile.fir}.5) {
             // Painted in the colours of the photographs already. Spring has no yellow on the
             // cow-wheat, no plumes on the grasses and no berries. May lily is over or still in bud.
