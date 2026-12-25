@@ -8,7 +8,7 @@ import { hutEnd, onHut, trackSide } from './heavyPlan.js'
 // line starts at /, and _ keeps two words together.
 const walls = {
   // A point on the face of the wall and the way it looks.
-  board: [-142.8, -252.139, -.0139], bus: [-57.174, -117.326, 2.3714], centre: [1043.163, 378.269, -2.1697], forest: [1060.881, 318.234, .9452],
+  board: [-142.8, -252.139, -.0139], bus: [-57.174, -117.326, 2.344], centre: [1043.163, 378.269, -2.1697], forest: [1060.881, 318.234, .9452],
   grocery: [806.228, 1007.452, 2.2175], market: [1320.086, 12.942, .8446], hut: [-805.055, -1537.724, -.2547], shed: [-799.872, -1533.781, -.2553],
   counter: [1190.734, 58.023, -.3666], boxes: [1212.316, 86.686, -.3805], landing: [1211.061, 89.282, 2.7611],
   tickets: [799.016, 1071.276, 2.1857], hutEnd: [...Object.values(onHut(1.35, -6.25)), hutEnd], vent: [...Object.values(onHut(-.98, 1.9)), trackSide],
@@ -44,11 +44,14 @@ roof | plain | Наверху хорошо. В одиночку не залез�
 front-row | card | Первый ряд. Поезда по_расписанию, облака — без. | Front row. Trains on schedule, clouds whenever. | vent 0 17.24
 garage-back | squared | Куплю гараж./С доставкой. | Wanted: garage. Must be delivered. | everest .02 26.62`
 
+// Where a sheet of paper hangs that is so far to the right along a wall.
+export function onWall(wall, along) {
+  const [x, z, face] = walls[wall], out = proud.has(wall) ? .036 : .012
+  return { wall, indoors: indoors.has(wall), face, x: x + along * Math.cos(face) + out * Math.sin(face), z: z - along * Math.sin(face) + out * Math.cos(face) }
+}
 export const notes = list.trim().split('\n').map(line => {
-  const [id, paper, ru, en, place] = line.split(' | '), [wall, along, y] = place.split(' '), [x, z, face] = walls[wall], out = proud.has(wall) ? .036 : .012
-  const u = Number(along)
-  return { id, paper, words: [ru, en].map(text => text.replaceAll('_', '\u00a0')), wall, indoors: indoors.has(wall), face, y: Number(y),
-    x: x + u * Math.cos(face) + out * Math.sin(face), z: z - u * Math.sin(face) + out * Math.cos(face) }
+  const [id, paper, ru, en, place] = line.split(' | '), [wall, along, y] = place.split(' ')
+  return { id, paper, words: [ru, en].map(text => text.replaceAll('_', '\u00a0')), y: Number(y), ...onWall(wall, Number(along)) }
 })
 
 // Break the words into lines, as large as they fit on the paper.

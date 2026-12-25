@@ -2,7 +2,7 @@ import './hypot.js'
 import '@fontsource-variable/onest'
 import './style.css'
 import './quickShapes.js'
-import { badges } from './badges.js'
+import { badges, sealed } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
 import { carried, pockets, shared, titleOf } from './items.js'
 import { fits, lostPlay } from './lostPlan.js'
@@ -37,6 +37,7 @@ import { bareIce, byHoles } from './icePlan.js'
 import { outings } from './outings.js'
 import { feats } from './feats.js'
 import { sitting } from './hiders.js'
+import { posterOf } from './posterPlan.js'
 import { makePhone } from './phone.js'
 import { networking, together } from './together.js'
 import { holdScripts } from './pageVersion.js'
@@ -269,9 +270,10 @@ const lines = lineUp({
 })
 function award(id) {
   const first = bag.earned.size === 1
-  lines.news(() => badgeLine(badges[id], first, lastHand()), first ? 5 : 2.6)
+  lines.news(() => badgeLine(badges[id], first, lastHand(), sealed.has(id)), first ? 5 : 2.6)
 }
-const calledIt = (kind, id) => kind === 'places' ? labelOf(places.find(p => p.id === id)) : kind === 'cats' ? tr(album[id][0], id)
+const calledIt = (kind, id) => kind === 'places' ? labelOf(places.find(p => p.id === id)) : kind === 'cats' || kind === 'missing' ? tr(album[id][0], id)
+  : kind === 'poster' ? tr(...posterOf(id).title) + ' ' + tr(album[id][0], id)
   : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : kind === 'rings' ? tr('Старое кострище', 'An old campfire')
   : kind === 'paint' ? tr(...cans.find(c => c.id === id).name) : titleOf(id)
 let phone, showRailMap, chooseTape, pc, showComputer, showNotebook
@@ -303,7 +305,7 @@ if (local.length) modes.push(['photo', Camera, '360°'])
 const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const pose = ([x, z, yaw, pitch, r, lift]) => ({ x, z, yaw, pitch, r, lift })
-const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: false, ...openAllDay, ...standingOpen }
+const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: false, petted: bag.petted, ...openAllDay, ...standingOpen }
 s.folded = readPreference('folded') === 'true'
 const look = mouseLook(s, tuning)
 const finePointer = () => matchMedia('(pointer:fine)').matches

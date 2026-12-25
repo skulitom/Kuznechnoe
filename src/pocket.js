@@ -12,7 +12,7 @@ import { isPart, partIds } from './partPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
 import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
-import { badges, goals } from './badges.js'
+import { badges, collected, goals, sealed } from './badges.js'
 import { readEntry, tops } from './summitPlan.js'
 
 // Match the existing stable English IDs. The names used by the petting prompt
@@ -36,16 +36,31 @@ export const album = {
   Tuman: ['Туман', 'У лесного пруда', 'Forest pond'],
   Luchik: ['Лучик', 'На площади у бюста', 'Square by the bust'],
   Metel: ['Метель', 'У Камнетёса', 'Stonemason park'],
-  // The hidden ones have a riddle, and the place itself for those who have found them.
-  Zaychik: ['Зайчик', 'Едет зайцем и смотрит в окно', 'Rides without a ticket, by the window', 'В вагоне электрички', 'In a carriage of the train'],
-  Pugovka: ['Пуговка', 'Не все на верхней полке игрушки', 'Not everyone on the top shelf is a toy', 'На стеллаже в «Умке»', 'On a shelf in Umka'],
-  Tishka: ['Тишка', 'Выше только чердак', 'Only the attic is higher up', 'Последний этаж, Новостроек 4', 'Top floor, 4 Novostroyek'],
-  Volt: ['Вольт', 'Там всегда тепло и что-то гудит', 'It is always warm there, and something hums', 'На пульте старой подстанции', 'On the desk of the old substation'],
-  Vintik: ['Винтик', 'Телевизор не показывает, а место всё равно лучшее', 'The television is dead, but it is still the best seat', 'На старом телевизоре у «Солнышка»', 'On the old television near Solnishko'],
-  Kirpich: ['Кирпич', 'Сторожит бак, в котором давно нет воды', 'Guards a tank that has long been dry', 'В баке водонапорной башни', 'In the tank of the water tower'],
-  Ozornik: ['Озорник', 'Дразнит собаку с крыши гаража', 'Teases a dog from the roof of a garage', 'На крыше гаража над будкой', 'On the garage above the kennel'],
-  Ryska: ['Рыська', 'Стережёт тетрадь на вершине', 'Looks after a notebook on a hilltop', 'У тура на скале с видом на храм', 'By the cairn on the church overlook'],
-  Ugolyok: ['Уголёк', 'Ждёт у старого кострища, вдруг принесут колбаски', 'Waits by an old campfire in case somebody brings sausages', 'У кострища в лесу на северо-востоке', 'By a fire ring in the northeast woods'],
+  // What there is to know about the hidden ones before that is on their posters, in posterPlan.js.
+  Zaychik: ['Зайчик', 'В вагоне электрички', 'In a carriage of the train'],
+  Pugovka: ['Пуговка', 'На стеллаже в «Умке»', 'On a shelf in Umka'],
+  Tishka: ['Тишка', 'Последний этаж, Новостроек 4', 'Top floor, 4 Novostroyek'],
+  Volt: ['Вольт', 'На пульте старой подстанции', 'On the desk of the old substation'],
+  Vintik: ['Винтик', 'На старом телевизоре у «Солнышка»', 'On the old television near Solnishko'],
+  Kirpich: ['Кирпич', 'В баке водонапорной башни', 'In the tank of the water tower'],
+  Ozornik: ['Озорник', 'На крыше гаража над будкой', 'On the garage above the kennel'],
+  Ryska: ['Рыська', 'У тура на скале с видом на храм', 'By the cairn on the church overlook'],
+  Ugolyok: ['Уголёк', 'У кострища в лесу на северо-востоке', 'By a fire ring in the northeast woods'],
+}
+
+// All there is about the others until you have met them. The street cats walk about, so the phone
+// says where one was seen last.
+export const rumours = {
+  Nyusha: ['На улицу только смотрит', 'Only ever looks out at the street'],
+  Luna: ['Встречает ночную смену там, где спят машинисты', 'Meets the night shift where the train drivers sleep'],
+  Iskra: ['Ужинает за магазином, когда стемнеет', 'Has her supper behind a shop after dark'],
+  Nochka: ['Чёрная, как верхний двор, когда все спят', 'As dark as the upper courtyard when everybody is asleep'],
+  Snezhok: ['Приходит, когда на коробке встаёт лёд', 'Comes when there is ice on the hockey rink'],
+  Plyushka: ['Когда всё заметёт, сидит у больницы', 'Sits by the hospital when everything is under snow'],
+  Kaplya: ['Все бегут под крышу, а она выходит на ступеньки', 'While all run for shelter, she comes out onto the steps'],
+  Tuman: ['Пруда не видно, а он где-то там ходит', 'The pond is out of sight, and he is walking there somewhere'],
+  Luchik: ['Первым на площади встречает солнце', 'First on the square to greet the sun'],
+  Metel: ['Ночью в снегопад кто-то обходит Камнетёса', 'On a night of falling snow, somebody walks round the Stonemason'],
 }
 
 // Keep the old lake colourways available, including the selected one in a v1 save.
@@ -87,7 +102,7 @@ export function slotKey(e) {
 }
 
 const key = 'kuznechnoe.pocket.v1'
-const catIds = albumCats.map((c) => c.name)
+const catIds = albumCats.map((c) => c.name), hidingIds = hiders.map(c => c.name), openIds = catIds.filter(id => !hidingIds.includes(id))
 const secretIds = secrets.map((e) => e.id)
 const berryIds = Object.keys(mouthful)
 // What only counts once of each kind: fish caught, mushrooms picked, paint found, old campfires
@@ -167,6 +182,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // Old saves also recorded cats when the prompt appeared. Only hearts count now.
   const petted = known(data.petted, catIds)
+  // The missing cats whose posters have been read.
+  const heard = known(data.heard, hidingIds)
   const complete = group => group.every(c => petted.has(c.name))
   const found = known(data.found, secretIds)
   const earned = known(data.earned, Object.keys(badges))
@@ -218,6 +235,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       steps,
       seen: [...petted],
       petted: [...petted],
+      ...(heard.size && { heard: [...heard] }),
       found: [...found],
       earned: [...earned],
       ...(Object.keys(slots).some(id => kept.has(id)) && { slots: numbers(slots) }),
@@ -265,14 +283,27 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!catIds.includes(name) || petted.has(name)) return
     petted.add(name)
     save()
-    counted('cats', name, petted.size, catIds.length)
+    // Nobody is told how many of the others there are.
+    if (hidingIds.includes(name)) counted('missing', name)
+    else counted('cats', name, openIds.filter(id => petted.has(id)).length, openIds.length)
     unlock('pet')
     if (complete(cats)) unlock('cats')
     if (complete(visitors)) unlock('visitors')
-    if (hiders.some(c => c.name === name)) unlock('peek')
+    if (hidingIds.includes(name)) unlock('peek')
     if (complete(hiders)) unlock('hiders')
     if (complete(albumCats)) unlock('allCats')
   }
+  // Somebody has read the poster about a missing cat.
+  function hear(name) {
+    if (!hidingIds.includes(name) || heard.has(name) || petted.has(name)) return
+    heard.add(name)
+    save()
+    counted('poster', name)
+  }
+  // Every cat the phone knows of.
+  const knownCats = () => albumCats.filter(c => !c.hidden || heard.has(c.name) || petted.has(c.name))
+  // Whether the phone tells about an achievement yet.
+  const revealed = id => earned.has(id) || !sealed.has(id) && !(collected.has(id) && !tally[id]())
   function discover(id) {
     if (!secretIds.includes(id) || found.has(id)) return
     found.add(id)
@@ -445,6 +476,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     state,
     unlock,
     petCat,
+    hear,
+    heard,
+    knownCats,
+    revealed,
     discover,
     visited,
     hills,
