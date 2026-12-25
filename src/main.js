@@ -3468,10 +3468,12 @@ async function start() {
   seeds = seedPlay({ s, player, meals, inside: indoors, carried: (x, z) => !!aboard(x, z), sound: (name, at) => ambience.forage(name, at, s.season === 3 ? .5 : 1),
     strew: shot => world?.birds.strew(shot), send: shot => friends.strewSeeds(shot), thrown: seedTip,
     open: (x, z) => !player.start(x, z, 0).error })
-  toys = toyPlay({ s, player, friends: () => friends?.others ?? [], sound: ambience.forage, splash: event => world?.splash(event) })
+  // They would all wait for the first picture that somebody sees.
+  const splash = event => { if (!document.hidden) world?.splash(event) }
+  toys = toyPlay({ s, player, friends: () => friends?.others ?? [], sound: ambience.forage, splash })
   poppers = popperPlay({ s, player, rooms, friends: () => friends?.others ?? [], sound: ambience.cracker,
     cling: (slot, color, from) => friends.dust(slot, color, from), heard: (at, who) => friends?.startle(at, 4, who) })
-  fishing = fishPlay({ s, player, bag, friends: () => friends?.others ?? [], hold: putInHand, stow: id => meals.stow(id), sound: ambience.forage, splash: event => world?.splash(event), turned: rodTip })
+  fishing = fishPlay({ s, player, bag, friends: () => friends?.others ?? [], hold: putInHand, stow: id => meals.stow(id), sound: ambience.forage, splash, turned: rodTip })
   campfire = campfirePlay({ s, player, bag, fits: room, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
     guest: () => !!friends && !friends.schedulesBlasts, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
   kitchen = cookPlay({ s, bag, fits: room, offBy, hold: putInHand, sound: ambience.forage })
@@ -3491,7 +3493,7 @@ async function start() {
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   treads = sandPrints(s, player, (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)))
   sledding = sledPlay({ s, player, reduced, indoors, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, underfoot: (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)),
-    sound: ambience.forage, puff: snow.puff, splash: event => world?.splash(event) })
+    sound: ambience.forage, puff: snow.puff, splash })
   angels = angelPlay({ s, player, reduced, friends: () => friends?.others ?? [], fires: campfire.around, guest: () => !!friends && !friends.schedulesBlasts,
     soft: (x, z) => !indoors(x, z) && (player.waterAt(x, z) ? bareIce(x, z) : !onRink(x, z) && softGround(underfoot({ x, z, season: s.season }, false, player.stand(x, z)), s.season)),
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
@@ -3677,7 +3679,7 @@ async function start() {
     for (const event of breaks(people, dt)) {
       if (event.who !== 'me') ambience.water(event.kind, event, event.kind === 'bubble' ? .1 : event.size)
       else if (event.kind === 'bubble') continue
-      if (!document.hidden) world.splash(event)
+      splash(event)
       dirty = true
     }
     const { stirring } = friends
@@ -3983,7 +3985,11 @@ async function start() {
     let left = friends.others.length && friends.schedulesBlasts ? Math.min(60, (now - elapsed) / 1000) : 0
     elapsed = now
     // Each step at its own moment, or friends would run through the whole second in the first.
-    for (; left > 0; left -= .1) update(Math.min(.1, left), now - 1000 * Math.max(0, left - .1))
+    // Nobody can look for a better hold, so the arms do not tire.
+    for (const { arms } = s; left > 0; left -= .1) {
+      update(Math.min(.1, left), now - 1000 * Math.max(0, left - .1))
+      if (s.climb) s.arms = Math.max(s.arms, arms)
+    }
   }, 1000)
   await world?.shown()
   closeTips()

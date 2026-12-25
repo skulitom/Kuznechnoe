@@ -241,6 +241,8 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
   }
   function step(dt, feet) {
     here = feet
+    // A page in the background waits with everything that has been said.
+    if (document.hidden) return
     deaf -= dt
     if (open && (s.mode !== 'walk' || !others.length || dark())) {
       if (open === 'field') deaf = pause

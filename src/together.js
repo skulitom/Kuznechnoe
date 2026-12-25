@@ -87,11 +87,12 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     else if (gone === 'heir') note(host ? lost : tr('Ждём, пока подойдёт ', 'Waiting for ') + playerName(lead), 3000)
     else note(tr('Возвращаемся на прогулку…', 'Getting back to the walk…'), 700)
   }
-  // While the host is away, friends stay where they were with their eyes closed. Nobody is left
-  // hanging in the air.
+  // Nobody is left hanging in the air without anything to hold on to.
+  const land = p => (p.jumping || p.onShoulders) && !p.climbing && Object.assign(p, { y: player.surface(p.x, p.z), jumping: false, onShoulders: false })
+  // While the host is away, friends stay where they were with their eyes closed.
   function standStill(p) {
     p.busy = 'away'
-    if (p.jumping || p.onShoulders) Object.assign(p, { y: player.surface(p.x, p.z), jumping: false, onShoulders: false })
+    land(p)
     const entry = visitors.get(p.slot)
     entry.badge.classList.add('away')
     entry.pace.clear()
@@ -1027,13 +1028,17 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       if (lighter) onSpark()
       const camera = s.mode === 'walk' ? { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump, riding: s.onShoulders } : null
       for (const p of others) {
-        const entry = visitors.get(p.slot), { x, z, yaw } = p
+        const entry = visitors.get(p.slot), { x, z, yaw } = entry.was ?? p
         entry.even = entry.pace.step(dt, now, p)
+        // Shoulders may carry them on from there.
+        entry.was = { x: p.x, z: p.z, yaw: p.yaw }
         if (p.x === x && p.z === z && p.yaw === yaw) continue
         // Their feet still have to settle after the last step.
         entry.moving = Math.max(entry.moving, .5)
         if (s.mode === 'map') invalidate()
       }
+      // Whoever looks at another tab says the same all the time, even when the shoulders walk off.
+      for (const p of others) if (p.busy === 'away' && (p.jumping || ![camera, ...others].some(q => q && q !== p && !q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 1.4))) land(p)
       carry(others, camera && { ...camera, slot: party.slot, crouch: s.crouch, depth: s.immersion, onShoulders: s.onShoulders, jumping: s.jump > .03, climbing: player.climbing, seatYaw: s.seat?.yaw }, dt, p => visitors.get(p.slot).even)
       laden = camera && !s.crouch && others.some(p => p.onMe) ? laden + dt : 0
       for (const p of others) {

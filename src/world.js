@@ -1326,7 +1326,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       const tree = !reduced && p.grip && climbs.treeAt(p.x, p.z, .8)
       if (!tree) return p
       const by = swayed(tree, p.y + 1, breeze.value)
-      return { ...p, x: p.x + by.x, z: p.z + by.z }
+      return { ...p, x: p.x + by.x, z: p.z + by.z, by }
     },
     H: floor,
     terrain: H,
