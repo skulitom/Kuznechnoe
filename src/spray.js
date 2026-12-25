@@ -18,8 +18,8 @@ const between = (a, b, f) => ({
 })
 const apart = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
-// Holding the button paints along the line of sight. Nothing is stored: the
-// paint and the cans in the backpack both last until the page is reloaded.
+// Holding the button paints along the line of sight. The paint is not stored and
+// lasts until the page is reloaded.
 export function sprayPaint({ s, player, view, surfaces, found, blocked = () => false, needed = () => false }) {
   const log = paintLog()
   let set, centre, age = 0
@@ -65,6 +65,11 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
   function take(id) {
     found.add(id)
     view.take(id)
+  }
+
+  // Back in its hiding place.
+  function bring(id) {
+    if (found.delete(id)) view.bring(id)
   }
 
   function lay(dab, faces) {
@@ -212,7 +217,7 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
     return waiting.length && catchUp() || changed
   }
   return {
-    target, take, step, release, receive,
+    target, take, bring, step, release, receive,
     next: (link, own) => log.next(link, own),
     // A quick tap still leaves one dab.
     press() {

@@ -156,6 +156,7 @@ export function sprayView(scene, camera, height, others) {
     can: id => hidden.get(id),
     place: id => hidden.get(id).position,
     take(id) { hidden.get(id).visible = false },
+    bring(id) { hidden.get(id).visible = true },
     draw(state, friends, time, reduced) {
       const clock = reduced ? time * .3 : time
       const { nozzle } = camera.userData

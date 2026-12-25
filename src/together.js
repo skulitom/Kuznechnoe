@@ -10,7 +10,9 @@ import { strikeTime } from './pals.js'
 import { canShare, sparkCatcher } from './sparkShare.js'
 import { readPlanted, writePlanted } from './fireworks.js'
 import { readDoors, sharedDoors } from './sharedDoors.js'
-import { keepGroup, keepTown, lastGroup, lastTown } from './resume.js'
+import { dawnNote } from './dawnNote.js'
+import { dawnVote } from './dawn.js'
+import { keepGroup, lastGroup, townBook } from './resume.js'
 import { newestPage, page } from './pageVersion.js'
 import { waitingNote } from './waitingNote.js'
 import { evenPace, stay } from './evenPace.js'
@@ -31,7 +33,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, tea, home = () => ({}), doing = () => null, onWords, letGo, lockMouse }) {
+export function together({ world, s, player, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSign, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, tea, home = () => ({}), doing = () => null, onWords, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -59,7 +61,12 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     invalidate()
   }
   const catchSpark = sparkCatcher()
-  const doors = sharedDoors(s)
+  const doors = sharedDoors(s), untouched = doors.row()
+  // What this browser remembers of the town, and in how many seconds it is written down again.
+  const book = townBook(), often = 20
+  // `mine` is what of my own town has had to make room for a friend's while I am there: what there
+  // is only one of, or all of it once I lead their walk.
+  let mine = null, settled = false, closed = false, keeping = often
   // How each friend is connected, and whose page is out of date.
   let ways = new Map(), newest
   // Time left for a friend's door to swing into this player, until the next
@@ -82,6 +89,15 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
   button.onclick = wave
   el('app').append(hud)
   const note = waitingNote(el('app'), icon)
+  const morning = dawnVote({ self: () => party.slot, present: () => away ? [] : others.filter(p => p.busy !== 'away').map(p => p.slot), leads: () => party.schedulesBlasts,
+    ask: word => party.askDawn(word), tell: word => party.tellDawn(word), begin() {
+      const led = party.schedulesBlasts
+      onDawn(() => newDay(led))
+    },
+    told(how, who) {
+      if (who !== party.slot) sign.refused(who === undefined ? '' : number(who), who === undefined ? '' : playerName(who))
+    } })
+  const sign = dawnNote(el('app'), icon, yes => morning.answer(yes))
   function tellWait() {
     const lead = party.lead, back = tr('Ждём, пока вернётся ', 'Waiting for ') + playerName(lead) + tr('', ' to come back')
     const lost = tr('Связь прервалась. Подключаемся снова…', 'Connection lost. Reconnecting…')
@@ -288,10 +304,20 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     },
     // The host leaves, and somebody else leads and looks after the town from now on. `late` if
     // that happened while I was away. Then it may have been my own lead.
-    onHeir(next, left, mine, late) {
-      if (mine) for (const kept of [fires(), angels(), ropes(), summits(), ...Object.values(home())]) kept?.adopt?.(left)
-      if (mine) sketch?.alone()
-      successor = (left === party.slot ? '' : playerName(left) + tr(' уходит. ', ' left. ')) + (mine ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
+    onHeir(next, left, lead, late, shared) {
+      morning.forget()
+      if (lead) {
+        // Theirs is the town that everybody shares, and mine waits. If it was mine before somebody
+        // else led for a while, it is mine again.
+        if (shared && !mine?.items) mine = null
+        else {
+          const { planted, summits, ...rest } = ownTown()
+          mine = rest
+        }
+        for (const kept of [fires(), angels(), ropes(), summits(), ...Object.values(home())]) kept?.adopt?.(left)
+        sketch?.alone()
+      }
+      successor = (left === party.slot ? '' : playerName(left) + tr(' уходит. ', ' left. ')) + (lead ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
       if (late) tell(successor, 6000)
     },
     // Frames are what friends walk in. A pose is as old as the last one.
@@ -400,6 +426,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     summitNews: () => summits().news(),
     onTea(text, pose, slot) {
       invalidate()
+      if (!pose) visiting()
       return pose ? tea().requested(text, pose, slot) : tea().match(text)
     },
     teaNow: () => tea().row(),
@@ -407,19 +434,25 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     onHome(text, pose, slot) {
       const [, name, rest] = /^(\w+) (.*)$/.exec(text) ?? [], thing = Object.hasOwn(home(), name ?? '') && home()[name]
       if (!thing) return false
+      if (!pose) visiting()
       invalidate()
       return pose ? thing.requested(rest, pose, slot) : thing.match(rest)
     },
     homeNow: () => Object.entries(home()).map(([name, thing]) => name + ' ' + thing.row()),
-    onHeavy: text => heavy().match(text),
+    onHeavy(text) {
+      visiting()
+      return heavy().match(text)
+    },
     heavyNow: () => heavy().row(),
     onDoor(i, way, slot) {
+      visiting()
       const by = others.find(o => o.slot === slot)
       doors.turn(i, way, by && { x: by.x, z: by.z })
       swinging = 1.4
       invalidate()
     },
     onDoors(row, first) {
+      visiting()
       if (doors.match(row, first)) swinging = 1.4
       invalidate()
     },
@@ -429,12 +462,17 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       invalidate()
     },
     onItems(item) {
+      keeping = Math.min(keeping, 2)
       if (item?.legs && item.by !== party.slot) {
         const [, , , a, b, c] = item.legs[0]
         throws(item.by, item.k, (Math.hypot(a, b, c) - 3) / 11)
       }
       if (item?.k) onThing(item)
       invalidate()
+    },
+    onDawn(word, by) {
+      invalidate()
+      morning.heard(word, by)
     },
     onBlast,
     onLightning,
@@ -555,6 +593,9 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       if (!party.active) {
         last = null
         sketch?.alone()
+        morning.forget()
+        // Home again. Everything there is as I left it.
+        if (was !== 'idle') goHome()
       }
       if (mode !== 'connected') ways = new Map()
       expired = next === 'ended' && was === 'returning'
@@ -888,13 +929,24 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     last = group.at
     back = !!last?.hid
   }
-  // Alone too: a refresh leaves the town as it was.
-  function keepWorld() {
-    if (world) keepTown({ sketch: sketch?.keep(), items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), ropes: ropes().keep(), summits: summits().news(), tea: tea().row(), home: Object.fromEntries(Object.entries(home()).map(([name, thing]) => [name, thing.row()])), planted: writePlanted(s.planted ?? []) })
+  // The town as it is in front of me, and my own, wherever I am.
+  const played = () => Object.fromEntries(Object.entries(home()).map(([name, thing]) => [name, thing.row()]))
+  const single = () => ({ doors: doors.row(), heavy: heavy().row(), tea: tea().row(), home: played() })
+  const town = () => ({ items: party.lying(), fires: fires().keep(), angels: angels().news(), ropes: ropes().keep(), summits: summits().news(), planted: writePlanted(s.planted ?? []), ...single() })
+  const ownTown = () => ({ ...town(), ...mine })
+  // The first word of a friend's town is about to take the place of something in mine.
+  function visiting() {
+    if (!party.schedulesBlasts) mine ??= single()
   }
-  function returnWorld() {
-    const { sketch: drawn, items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted } = lastTown()
-    sketch?.bringBack(drawn)
+  // Nothing has been touched yet.
+  function freshTown() {
+    party.sweep()
+    doors.match(untouched, true)
+    for (const thing of [fires(), ropes(), angels(), heavy(), tea(), ...Object.values(home())]) thing.fresh()
+  }
+  // Lays out a whole town, or only what there is one of.
+  function putBack({ items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted }) {
+    if (items) freshTown()
     party.layOut(items)
     if (readDoors(row)) doors.match(row, true)
     fires().rekindle(lit)
@@ -905,6 +957,56 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     tea().match(poured)
     for (const [name, thing] of Object.entries(home())) if (typeof played?.[name] === 'string') thing.match(played[name])
     if (typeof planted === 'string') s.planted = readPlanted(planted) ?? []
+    clearWay()
+  }
+  // Something may stand where I do now.
+  function clearWay() {
+    if (s.mode === 'walk') player.giveWay()
+    invalidate()
+  }
+  function goHome() {
+    if (mine) {
+      const own = mine
+      mine = null
+      putBack(own)
+    }
+    if (world && !closed) onTown(ownTown())
+  }
+  // Everybody has agreed, or there is nobody to ask. Whoever `led` puts the town back and says so
+  // in the words that friends know already. If the walk has changed hands since, nobody does.
+  function newDay(led) {
+    if (led !== party.schedulesBlasts) return
+    if (led) {
+      freshTown()
+      for (const text of fires().news()) party.tellFire(text)
+      for (const text of ropes().news()) party.tellRope(text)
+      party.tellTea(tea().row())
+      for (const [name, row] of Object.entries(played())) party.tellHome(name + ' ' + row)
+      party.tellDoors()
+    } else {
+      visiting()
+      for (const thing of [angels(), heavy()]) thing.fresh()
+    }
+    s.planted = []
+    clearWay()
+    keepWorld()
+    onTown(ownTown())
+  }
+  // The town stays as it was left. A refresh among friends also needs theirs: what I was holding is
+  // in my hand there.
+  function keepWorld() {
+    keeping = often
+    if (!world || !settled || closed) return
+    const own = ownTown(), drawn = { sketch: sketch?.keep() }
+    book.keep(party.active && mine ? { ...town(), ...drawn, own: mine } : { ...own, ...drawn }, own)
+  }
+  function returnWorld(back) {
+    const { sketch: drawn, own, ...rest } = book.last(back)
+    sketch?.bringBack(drawn)
+    putBack(rest)
+    mine = own ?? null
+    book.begin(ownTown())
+    settled = true
   }
   function keepSession() {
     keepWorld()
@@ -914,9 +1016,18 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
   }
   window.addEventListener('pagehide', () => {
     keepSession()
+    // Some browsers say that the page is hidden only after this, when the walk is over already.
+    closed = true
     party.pause()
   })
-  window.addEventListener('pageshow', e => e.persisted && resume(lastGroup(window, true)))
+  window.addEventListener('pageshow', e => {
+    if (!e.persisted) return
+    closed = false
+    const group = lastGroup(window, true)
+    if (group && world) returnWorld(true)
+    else goHome()
+    resume(group)
+  })
   // A phone can drop a hidden tab without saying so.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) keepSession()
@@ -993,8 +1104,16 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     acceptLink,
     resume() {
       if (world) returnWorld()
-      resume(world && lastGroup())
+      const group = world && lastGroup()
+      if (group) {
+        onTown(ownTown(), true)
+        resume(group)
+      } else if (world) goHome()
     },
+    // Someone would like a new morning. With friends there it is a question first.
+    propose: () => morning.propose(),
+    answer: yes => morning.answer(yes),
+    get question() { return morning.question },
     get others() { return others },
     // Whoever stands there until the host is back feels nothing, and what they are given is lost.
     get awake() { return away ? [] : others },
@@ -1014,6 +1133,11 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     },
     update(dt, now = performance.now()) {
       framed = timeline()
+      keeping -= dt
+      if (keeping < 0) keepWorld()
+      morning.step(dt)
+      const asked = morning.question
+      sign.ask(asked && { ...asked, name: playerName(asked.by), badge: number(asked.by) }, dt)
       if (waving) {
         waving = s.mode === 'walk' && !busy() ? Math.max(0, waving - dt) : 0
         s.wave = waving ? { ...wavePose(waving, reduced), slot: party.slot } : null
@@ -1089,7 +1213,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
           entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
           if (entry.strike || entry.five % 1) invalidate()
           // The figure compares them with the frame before.
-          const there = world.swaying?.(p) ?? p
+          const seen = world.swaying?.(p) ?? p, there = morning.question?.by === p.slot ? { ...seen, drowsy: true } : seen
           entry.avatar.update(even ? { ...there } : sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? home().sofa?.hands(p) ?? home().tape?.hands(p) ?? home().snow?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
           if (plain(p) && (entry.moving > 0 || p.sparkTime || p.lit || p.eating || p.blowing || p.pet != null)) invalidate()
           entry.moving -= dt

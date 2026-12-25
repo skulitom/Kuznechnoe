@@ -151,7 +151,7 @@ export function waterPlay({ s, player, offBy, free = () => true, sound = () => {
     if (gap > 0.5) step(gap)
   }
   return {
-    target, use, requested, match, step, row: () => writeWater(water),
+    target, use, requested, match, step, row: () => writeWater(water), fresh: () => match(writeWater(fresh())),
     status: () => {
       const found = target()
       return { ...Object.fromEntries(tapNames.map(tap => [tap, water[tap] !== null])), filling: full(water) ? 0 : Math.round(refill - water.flush), bathing: me(), washing: !!s.rub, used: water.used,

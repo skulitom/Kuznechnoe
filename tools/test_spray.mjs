@@ -66,7 +66,7 @@ test('a can is offered only up close and near the centre of view', () => {
   assert.ok(!aimedAt({ ...s, pitch: Math.atan2(eye, far) }, eye, { ...can, z: -far }))
 })
 
-test('found cans take the first free number and never reach a save', () => {
+test('found cans take the first free number and are still there on the next visit', () => {
   let data = null
   const storage = () => ({ getItem: () => data, setItem: (_, value) => { data = value } })
   const bag = pocket(undefined, storage)
@@ -78,13 +78,14 @@ test('found cans take the first free number and never reach a save', () => {
   bag.assignSlot('lens', '5')
   assert.deepEqual(Array.from('125', bag.itemAt), ['sprayBlue', undefined, 'lens'])
   bag.step()
-  assert.ok(!data.includes('spray'))
   const after = pocket(undefined, storage)
-  assert.equal(after.cans.size, 0)
-  assert.equal(after.itemAt('5'), 'lens')
+  assert.deepEqual([...after.cans], ['sprayBlue'])
+  assert.deepEqual(Array.from('15', after.itemAt), ['sprayBlue', 'lens'])
+  after.cans.delete('sprayBlue')
+  assert.equal(pocket(undefined, storage).cans.size, 0)
   canIds.forEach(id => after.cans.add(id))
   carried(s, after)
-  assert.deepEqual(canIds.map(after.slotFor), ['1', '2', '3'])
+  assert.deepEqual(canIds.map(after.slotFor), ['2', '1', '3'], 'the blue one has its old number')
   assert.equal(heldItem({ can: 'sprayGreen' }), 'sprayGreen')
   assert.ok(isCan('sprayRed') && !isCan('lens') && !isCan(undefined))
 })

@@ -1,4 +1,4 @@
-#waitingNote {
+:is(#waitingNote, #dawnNote) {
   position: absolute;
   left: var(--gutter);
   top: calc(max(25px, var(--safe)) + 78px);
@@ -15,12 +15,14 @@
   pointer-events: none;
   animation: noteIn .35s ease-out;
 }
-#waitingNote[hidden] {
+:is(#waitingNote, #dawnNote)[hidden] {
   display: none;
 }
-#waitingNote svg {
+:is(#waitingNote, #dawnNote) > svg {
   flex: none;
   color: var(--sun);
+}
+#waitingNote svg {
   animation: waiting 1.6s ease-in-out infinite alternate;
 }
 @keyframes noteIn {
@@ -30,46 +32,46 @@
   from { opacity: .35; }
 }
 @media (max-width: 990px), (max-height: 600px) {
-  #waitingNote {
+  :is(#waitingNote, #dawnNote) {
     top: calc(max(14px, var(--safe)) + 52px);
   }
   /* Messages wait below it. On the map they are at the bottom anyway. */
-  #app:not([data-mode='map']):has(#waitingNote:not([hidden])) #status {
+  #app:not([data-mode='map']):has(:is(#waitingNote, #dawnNote):not([hidden])) #status {
     top: calc(max(14px, var(--safe)) + 152px);
   }
 }
 /* On a tablet the name of the game reaches down there, except where the friends are. */
 @media (min-width: 761px) and (max-width: 990px) and (min-height: 601px) {
-  #app[data-mode='aerial'] #waitingNote,
-  #app[data-mode='walk']:not(.locked):has(#walkFriend[hidden]) #waitingNote {
+  #app[data-mode='aerial'] :is(#waitingNote, #dawnNote),
+  #app[data-mode='walk']:not(.locked):has(#walkFriend[hidden]) :is(#waitingNote, #dawnNote) {
     top: calc(max(25px, var(--safe)) + 78px);
   }
 }
-#app.locked #waitingNote {
+#app.locked :is(#waitingNote, #dawnNote) {
   top: max(16px, env(safe-area-inset-top));
 }
 /* Under the friends, while they are there. */
-#app[data-mode='walk']:has(#walkFriend:not([hidden])) #waitingNote {
+#app[data-mode='walk']:has(#walkFriend:not([hidden])) :is(#waitingNote, #dawnNote) {
   margin-top: 54px;
 }
 /* On the map it stands below the search. */
-#app[data-mode='map'] #waitingNote {
+#app[data-mode='map'] :is(#waitingNote, #dawnNote) {
   top: calc(max(25px, var(--safe)) + 127px);
 }
 /* On a narrow screen the 3D view has its switch there. */
 @media (max-width: 760px) {
-  #app:not([data-mode='walk']) #waitingNote {
+  #app:not([data-mode='walk']) :is(#waitingNote, #dawnNote) {
     top: calc(max(14px, var(--safe)) + 103px);
   }
 }
 @media (max-height: 540px) {
-  #app[data-mode='map'] #waitingNote {
+  #app[data-mode='map'] :is(#waitingNote, #dawnNote) {
     top: 115px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #waitingNote,
-  #waitingNote svg {
+  :is(#waitingNote, #dawnNote),
+  :is(#waitingNote, #dawnNote) svg {
     animation: none;
   }
 }

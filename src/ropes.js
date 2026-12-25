@@ -76,10 +76,7 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
   // The host has left, and this player looks after the ropes of the walk from here on.
   function adopt() {
     if (away) {
-      // Those that hung in my own town before go back into the bag, but not what I tied while I led
-      // this same walk.
-      const theirs = new Set([...away.values()].map(writeRope))
-      for (const rope of own.values()) if (!theirs.has(writeRope(rope))) gain()
+      // Those of my own town hang there again when the walk is over, see together.js.
       own.clear()
       for (const [id, rope] of away) {
         own.set(id, rope)
@@ -89,6 +86,11 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
     forget()
   }
   const keep = () => [...own.values()].map(writeRope)
+  // A new morning takes down all of them, except where somebody has their hands on one.
+  function fresh() {
+    for (const [id, rope] of own) if (!used(rope)) own.delete(id)
+    revision++
+  }
 
   // Where each of them lies and hangs. Everybody finds that out alone, once for every rope.
   const ways = new Map()
@@ -167,7 +169,7 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
     return best
   }
   return {
-    use, receive, keep, adopt, target, tie, act, by,
+    use, receive, keep, adopt, fresh, target, tie, act, by,
     requested(text, pose) {
       const deed = readKnot(text)
       return !!deed && !!apply(deed, pose)

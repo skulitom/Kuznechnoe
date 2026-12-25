@@ -147,7 +147,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     if (gap > .5) step(gap)
   }
   return {
-    target, use, requested, match, step, row: () => writeTea(tea),
+    target, use, requested, match, step, row: () => writeTea(tea), fresh: () => match(writeTea(fresh())),
     status: () => {
       const found = target()
       return { boil: tea.boil, hot: hot(tea), pot: tea.pot, cups: [...tea.cups], busy: tea.act?.act ?? null, offer: found ? { act: found.act, ...(found.place !== undefined && { place: found.place }), ...(found.who && { who: found.who.me ? 'me' : found.who.slot }) } : null }

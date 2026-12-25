@@ -78,8 +78,7 @@ export const themes = {
 // the mushrooms, fish, radio parts, rare rockets and cassettes, and everything empty.
 export const slotKeys = '1234567890'
 export const slotOf = id => isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
-// Spray cans turn up on a walk and are gone after a reload, so a save leaves them out.
-const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...crackerIds, ...findOrder, ...foodIds.map(slotOf)])
+const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf)])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
 
 export function heldItem(s) {
@@ -147,9 +146,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     }
   }
   data ||= {}
-  const cans = new Set()
-  // Thrown binoculars are back after a reload, like the cans in their places.
-  let lenses = 1
+  const cans = known(data.cans, canIds)
+  for (const change of ['add', 'delete']) cans[change] = id => {
+    const done = Set.prototype[change].call(cans, id)
+    save()
+    return done
+  }
+  // Everybody starts with a pair of binoculars. Those left lying in the town stay there, see
+  // keepsakes in main.js.
+  let lenses = Number.isSafeInteger(data.lenses) && data.lenses >= 0 ? data.lenses : 1
   function numbers(from) {
     const to = {}
     for (const [id, digit] of Object.entries(from ?? {})) if (kept.has(id) && isDigit(digit) && !Object.values(to).includes(digit)) to[id] = digit
@@ -197,7 +202,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // What is only carried for now, and belongs to the walk. It is never saved.
   const lent = new Set(), keepable = () => Object.fromEntries([...meals].filter(([id]) => !lent.has(id)))
   let pack = data.pack === true
-  // The day on which each rare rocket was last found.
+  // The day on which each rare rocket was last found, or 0 when it is back in its place.
   const hunted = Object.fromEntries(rareIds.filter(id => Number.isSafeInteger(data.hunted?.[id])).map(id => [id, data.hunted[id]]))
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
   const visited = known(data.visited, placeIds), tasted = known(data.tasted, [...berryIds, ...foodIds])
@@ -240,6 +245,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       earned: [...earned],
       ...(Object.keys(slots).some(id => kept.has(id)) && { slots: numbers(slots) }),
       ...(Object.keys(chosen).some(id => kept.has(id)) && { chosen: numbers(chosen) }),
+      ...(lenses !== 1 && { lenses }),
+      ...(cans.size && { cans: [...cans] }),
       ...(rockets && { rockets }),
       ...(sparklers && { sparklers }),
       ...Object.fromEntries(crackerIds.filter(id => crackers[id]).map(id => [id, crackers[id]])),
@@ -389,8 +396,16 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     settle,
     assignSlot,
     get lenses() { return lenses },
-    takeLens() { lenses++ },
-    useLens() { return lenses > 0 && !!lenses-- },
+    takeLens() {
+      lenses++
+      save()
+    },
+    useLens() {
+      if (!lenses) return false
+      lenses--
+      save()
+      return true
+    },
     // The backpack is never taken off again.
     get pack() { return pack },
     takePack() {
@@ -404,6 +419,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       unlock('rare')
       reach('rares')
+    },
+    // A new morning: they can all be found again.
+    forgetHunts() {
+      for (const id of Object.keys(hunted)) hunted[id] = 0
+      save()
     },
     get sparklers() { return sparklers },
     takeSparklers(count) {

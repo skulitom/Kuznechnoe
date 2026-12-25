@@ -328,7 +328,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, clock,
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, clock,
   // Most people just close the tab. After so long without the host, the friend with the lowest
   // number leads on, and after a quarter as long again the next one.
   calm = 25000 }) {
@@ -337,7 +337,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   const number = place => room?.faces[place] ?? place
   // Solo drops stay with this world when hosting. Visiting another world
   // temporarily swaps in its ground items without merging inventories.
-  const local = new Map(), capacity = 80
+  const local = new Map(), capacity = 400
   let nextItem = 1
   // Rockets put down for a friend are only a place. Thrown things also say
   // what they are and how they flew.
@@ -592,7 +592,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // for them there and keeps their number.
     function succeed(next, link) {
       const faces = succeeded(r.faces, next), mine = next === r.slot
-      onHeir?.(number(next), number(0), mine)
+      onHeir?.(number(next), number(0), mine, ...r.shared ? [false, true] : [])
       hide(number(0))
       if (!mine) {
         r.faces = faces
@@ -613,13 +613,13 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       // Those who are about to come back find their places free.
       const kept = Array.from(r.ways.matchAll(/(\d)./g), ([, id]) => +id).filter(id => id !== next)
       start(pass.code, { host: true, slot: 0, me: r.me, faces: faces.join(''), term: r.term + 1,
-        along: { gone: 'heir', pause, sure: true, before, kept, was: { slot: next, faces: r.faces.join(''), ways: r.ways }, seen: r.seen, missing: new Set(r.seen), due: Date.now() + 20000 } })
+        along: { shared: r.shared, gone: 'heir', pause, sure: true, before, kept, was: { slot: next, faces: r.faces.join(''), ways: r.ways }, seen: r.seen, missing: new Set(r.seen), due: Date.now() + 20000 } })
     }
     // The host has not come back, or I led this walk and nobody else does.
     function takeOver() {
       const next = r.slot
       if (next) {
-        onHeir?.(number(next), number(0), true)
+        onHeir?.(number(next), number(0), true, ...r.shared ? [false, true] : [])
         hide(number(0))
         return lead(next, succeeded(r.faces, next), r.things ?? new Map())
       }
@@ -629,12 +629,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     }
     // Somebody else leads this walk by now, or may. I look for them as one of the group.
     function stepBack(gone) {
-      // What everybody shares was mine to keep only while I led.
+      // What everybody shares was mine to keep only while I led, unless it is my own town.
       const { was } = r, things = was && new Map(local)
-      if (was) local.clear()
+      if (was && !r.shared) local.clear()
       quit().peer?.destroy()
       start(pass.code, { host: false, slot: was?.slot ?? 0, me: r.me, faces: was?.faces ?? r.faces.join(''), term: r.term,
-        along: { gone, back: true, shared: !was, seen: r.seen, missing: new Set(r.seen), due: Infinity, ...(was && { things, ways: was.ways }),
+        along: { gone, back: true, shared: r.shared || !was, seen: r.seen, missing: new Set(r.seen), due: Infinity, ...(was && { things, ways: was.ways }),
           // The place is taken, but perhaps only by my own page from before. That shows soon.
           ...(gone === 'taken' && { waited: calm, until: r.until || Date.now() + patience }) } })
     }
@@ -895,6 +895,21 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (link.signing < 1 || !onSummit?.(text, JSON.parse(link.pose))) return
           link.signing--
           broadcast(data, 0, true)
+          return
+        }
+        // A new morning for the whole town, see dawn.js. Friends ask for it, agree or refuse, and
+        // the host says who asks, who would rather not, and when it comes.
+        if (data.startsWith('dawn ')) {
+          const [, word, who] = link.ready && /^dawn ([a-z]{2,4})(?: ([0-3]))?$/.exec(data) || []
+          if (!word || !(host ? ['ask', 'yes', 'no'] : ['ask', 'no', 'late', 'off', 'now']).includes(word)) return
+          if (host) {
+            const now = Date.now()
+            link.wishes = Math.min(4, (link.wishes ?? 4) + (now - (link.wishedAt ?? now)) / 5000)
+            link.wishedAt = now
+            if (link.wishes < 1) return
+            link.wishes--
+          }
+          onDawn?.(word, host ? number(link.id) : who === undefined ? undefined : +who)
           return
         }
         // The whole row of doors, some time after the last one moved.
@@ -1501,9 +1516,22 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     tellCats(news) {
       if (room?.host) for (const text of news) broadcast('cats ' + text)
     },
-    // After a refresh everything lies where it lay. A refresh gives back your
-    // own binoculars and hides your spray cans again, so those stay away.
-    lying: () => lying().filter(([id, text]) => !/"k":"(lens|spray)/.test(text) || (local.get(id).by ?? 0) !== (room?.host ? number(0) : 0)).map(([, text]) => text),
+    // Everything lies where it lay, after a refresh and on the next visit.
+    lying: () => lying().map(([, text]) => text),
+    // Nothing lies about any more, and friends on the walk hear of it.
+    sweep() {
+      for (const id of [...local.keys()]) take(id, nobody)
+    },
+    // At once, and again for whoever had a hand on one of them just then.
+    tellDoors() {
+      if (!room?.host) return
+      broadcast('doors ' + doorsNow(), 0, true)
+      room.doorsAt = Date.now() + settled
+    },
+    askDawn: word => !!room && !room.host && request('dawn ' + word, true),
+    tellDawn(word) {
+      if (room?.host) broadcast('dawn ' + word, 0, true)
+    },
     layOut(texts) {
       if (!Array.isArray(texts)) return
       for (const text of texts.slice(0, capacity)) {

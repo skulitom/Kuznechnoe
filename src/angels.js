@@ -9,13 +9,13 @@ const stride = soles - neck
 const turns = [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3, PI]
 
 // Look down at untouched snow, fall over backwards and sweep the arms and legs.
-// Everybody sees it, and it stays until the snow melts.
+// Everybody sees it. In the other seasons it cannot be seen, and with the snow it is there again.
 export function angelPlay({ s, player, soft = () => true, friends = () => [], fires = () => [], guest = () => false, send = () => {}, ask = () => {}, empty = () => {}, sound = () => {}, puff = () => {}, reduced = false }) {
   // As with things on the ground, visiting a friend's world only swaps it in.
   const own = angelField(), shared = angelField()
   const field = () => guest() ? shared : own
   let mine = null, phase = 0, goal = 0, falling = 0, pressed = false, told = 0, swishes = 0
-  let known = '', found, winter = s.season === 3
+  let known = '', found
   const heard = new Map()
   s.sweep = s.aside = 0
 
@@ -84,12 +84,6 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
   }
   function step(dt) {
     if (!guest()) shared.clear()
-    if (s.season !== 3) {
-      own.clear()
-      // Somebody who joins from summer hears of the angels before the winter.
-      if (winter) shared.clear()
-    }
-    winter = s.season === 3
     listen()
     if (!s.seat?.snow || !mine) {
       if (mine && told) tell()
@@ -137,7 +131,7 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
       return true
     },
     release() { pressed = false },
-    get list() { return field().list },
+    get list() { return s.season === 3 ? field().list : [] },
     get revision() { return field().revision },
     get busy() { return !!mine },
     // Somebody may be about to lie down, so the figure can be made ready.
@@ -159,6 +153,8 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
       own.clear()
       for (const angel of shared.list) own.add(angel)
     },
+    // A new morning finds the snow untouched.
+    fresh: () => field().clear(),
     restore(texts) {
       if (Array.isArray(texts)) for (const text of texts) {
         const angel = readAngel(text)

@@ -145,7 +145,8 @@ import { sandPrints } from './sandPrints.js'
 import { tapePlay } from './tapePlay.js'
 import { waterPlay } from './waterPlay.js'
 import { fortPlay } from './fortPlay.js'
-import { cassettes } from './tapePlan.js'
+import { eyelids } from './eyelids.js'
+import { cassettes, readDeck } from './tapePlan.js'
 import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { tapeSpots } from './tapeSpots.js'
 import { sprayPaint } from './spray.js'
@@ -168,7 +169,7 @@ import { foodPlay } from './foodPlay.js'
 import { toyPlay } from './toyPlay.js'
 import { popperPlay } from './popperPlay.js'
 import { popperId, popperPack } from './popperPlan.js'
-import { today } from './partField.js'
+import { tuesday } from './partField.js'
 import { isRare, rareIds, rareSpots } from './rarePlan.js'
 import { cookPlay } from './cooking.js'
 import { teaPlay } from './teaPlay.js'
@@ -225,7 +226,7 @@ import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
-import { hadGroup, keepPlace, lastPlace, lastTown } from './resume.js'
+import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { backButton } from './backButton.js'
 import { compass } from './compass.js'
 import { makeBelt } from './belt.js'
@@ -667,6 +668,7 @@ function header() {
       ${toggle('menuFlashlight', Flashlight, tr('Фонарик', 'Flashlight'), key('F'), 'class="onWalk" aria-keyshortcuts="F"')}
       ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1"')}
       ${row('tuning', SlidersHorizontal, tr('Настройки', 'Settings'))}
+      ${row('putBack', Sunrise, tr('Вернуть всё на места', 'Put everything back'))}
       ${toggle('sound', Volume2, tr('Звуки', 'Sounds'), key('N'))}
       ${toggle('labels', MapPin, tr('Названия мест', 'Place names'))}
       ${row('fullscreen', document.fullscreenElement ? Minimize : Maximize, t('Fullscreen'), key('G'), 'aria-keyshortcuts="G"')}
@@ -720,6 +722,8 @@ function header() {
   }
   el('help').onclick = help
   el('tuning').onclick = settingsPage
+  el('putBack').hidden = !world
+  el('putBack').onclick = fallAsleep
   el('credits').onclick = () => {
     closeMenus()
     dialog(sources())
@@ -1381,6 +1385,49 @@ function blackOut() {
   for (const set of ['study', 'lounge']) if (world?.tv[set].on) world.tv[set].power(null)
   if (pc?.on) pc.fail()
 }
+// What there is only one of is never lost. My own binoculars, a hidden cassette that I have found
+// and a spray can are with me, or lie in my own town where I left them. Otherwise, as when a friend's
+// town or the last day is over, they come back: the cans to their hiding places, the rest to the bag.
+// Not while I am `away` on a walk, where they may lie as well.
+function keepsakes({ items, home }, away) {
+  const things = items.map(text => JSON.parse(text)), lies = new Set(things.map(i => i.k)), inside = readDeck(home.tape)?.deck.tape
+  for (const { id } of cans) bag.cans.has(id) || lies.has(id) ? spray?.take(id) : spray?.bring(id)
+  if (away) return
+  if (!bag.lenses && !things.some(i => i.k === 'lens' && !i.by)) bag.takeLens()
+  for (const id of bag.noted.tapes) if (!bag.portions(id) && !lies.has(id) && tapeNumber(id) !== inside) bag.buyFood(id)
+}
+// Whoever lies in one of the beds of the flat can sleep until the next morning.
+let lids, abed = false
+const inBed = () => !!s.seat?.lying && !s.seat.fallen && !s.seat.snow && s.stairStep === flatStep
+// The night goes by, and with the eyes shut everything goes back to its place. `turn` does that for
+// the town, see together.js. What stays with the walker is decided here: the bag and all that they
+// know. Only the rare rockets they have found can be found again. Nobody says that it is morning:
+// a rooster crows somewhere, and the light has changed.
+function nightPasses(turn) {
+  lids.night(() => {
+    turn()
+    bag.forgetHunts()
+    wild.regrow()
+    if (friends.schedulesBlasts) {
+      for (const set of ['study', 'lounge']) if (world.tv[set].on) switchTV(false, set)
+      if (s.timeOfDay !== 'morning') {
+        savePreference('timeOfDay', s.timeOfDay = 'morning')
+        friends.changeCondition('timeOfDay', 'morning')
+      }
+      showConditions()
+    }
+    ambience.yard({ kind: 'cock', x: s.x + 70, z: s.z - 40, take: 0 })
+    dirty = true
+  })
+}
+// From the bed or the menu. With a friend's question open it is a yes.
+function fallAsleep() {
+  closeMenus()
+  const { question } = friends
+  if (question) return question.answered || friends.answer(true)
+  abed = inBed()
+  lids.doze(() => friends.propose())
+}
 function tapeFailed() {
   tell(tr('Не удалось воспроизвести видео', 'Couldn’t play this video'))
   dirty = true
@@ -1852,6 +1899,7 @@ const providers = [
     const what = snowmen?.target()
     return what && what.act !== 'start' && { kind: 'lump', what, off: what.off }
   },
+  () => inBed() && { kind: 'bed', what: true, off: roomy },
   () => {
     const what = s.seat || player?.seatAction(friends?.others)
     return what && { kind: 'seat', what, off: roomy }
@@ -2020,6 +2068,7 @@ function interact() {
     el('status').hidden = true
     standStill()
   }
+  else if (kind === 'bed') fallAsleep()
   else if (kind === 'seat') {
     const rising = !!s.seat
     if (!player.toggleSeat(friends.others) || rising) return
@@ -2117,7 +2166,7 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = recentOffer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), lump = is('lump'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
+    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), lump = is('lump'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bed = is('bed'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
@@ -2135,7 +2184,7 @@ function syncDoor() {
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!beast || !!secret)
   button.classList.toggle('switch', !!secret)
-  button.classList.toggle('bench', !!seat || !!bar || !!edge || !!rope || !!belay || !!snowy || !!lift)
+  button.classList.toggle('bench', !!seat || !!bed || !!bar || !!edge || !!rope || !!belay || !!snowy || !!lift)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   if (lift) {
@@ -2265,6 +2314,9 @@ function syncDoor() {
   } else if (snowy) {
     const name = tr('Упасть в снег', 'Fall back in the snow')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
+  } else if (bed) {
+    const name = tr('Спать до утра', 'Sleep until morning')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(MoonStar, 17) + name
   } else if (cat || beast || seat || secret) {
     const name = secret ? tr('Нажать на знак', 'Press the mark') : beast ? world.animals.friendly(beast) && !meals?.treat(likesOf(beast.kind)) ? tr('Погладить ' + creatures[beast.kind].ru, 'Pet ' + creatures[beast.kind].en) : tr('Угостить ' + creatures[beast.kind].ru, 'Feed ' + creatures[beast.kind].en) : cat ? meals?.treat() ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
       : s.seat ? s.seat.tub ? tr('Выйти из ванны', 'Step out of the bath') : s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
@@ -3147,7 +3199,7 @@ function navigate() {
     keys.add('touchCrouch')
   }
   function jumpOrStand() {
-    if (s.seat?.tub) player.toggleSeat(friends.others)
+    if (s.seat?.tub || inBed()) player.toggleSeat(friends.others)
     else if (s.seat) interact()
     else if (!belaying?.clings()) player.jump()
     syncJump()
@@ -3215,6 +3267,12 @@ function navigate() {
     if (k === 'f1') {
       e.preventDefault()
       if (!e.repeat) help()
+      return
+    }
+    // A friend has asked for a new morning.
+    if ((k === 'y' || k === 'n') && !e.ctrlKey && e.target.tagName !== 'INPUT' && friends.question && !friends.question.answered) {
+      e.preventDefault()
+      if (!e.repeat) friends.answer(k === 'y')
       return
     }
     // In front of a TV set T still chooses the video.
@@ -3412,6 +3470,7 @@ function navigate() {
     next ? toggleItem(next.id) : take(null)
   }
   function press(b) {
+    if (lids.dozing) return lids.wake()
     const box = modal.open ? modal : menuOpen() && el(menus[menuOpen()])
     if (b === 'menu') {
       if (modal.open) return modal.close()
@@ -3625,6 +3684,10 @@ async function start() {
       friends?.moved()
     } })
   teacher = lessons({ s, player, lines, hand: lastHand, looking: () => lastHand() !== 'keys' || document.pointerLockElement === canvas, company: () => !!friends?.others.length })
+  lids = eyelids(el('app'))
+  // Anything that is pressed wakes whoever is falling asleep.
+  window.addEventListener('keydown', e => !e.repeat && lids.wake(), true)
+  window.addEventListener('pointerdown', () => lids.wake(), true)
   quarry = quarryEvents({
     state: s,
     buildings: data.buildings,
@@ -3781,7 +3844,7 @@ async function start() {
     done: () => bag.unlock('snowman') })
   snow.men = snowmen
   s.pack = bag.pack
-  finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(today()), ...tapeSpots] })
+  finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(tuesday), ...tapeSpots] })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
     crack: petards.hurl, prick: wild.toss,
@@ -3831,6 +3894,8 @@ async function start() {
       if (mine) return pals.met(what, friend)
       ambience.forage({ five: 'clap', clink: 'cheers', bur: 'rip' }[what], friend)
     },
+    onDawn: nightPasses,
+    onTown: keepsakes,
     onRocket: shot => { if (!document.hidden) fireworkShow.receive(shot) },
     onCracker: shot => { if (!document.hidden) petards.receive(shot) },
     onBur: (shot, slot) => { if (!document.hidden) wild.receive(shot, slot) },
@@ -3920,8 +3985,6 @@ async function start() {
     resumed = finePointer()
   } else openLocation()
   friends.resume()
-  // The hidden cassettes that were found are at home by the next visit, wherever they were left.
-  if (!lastTown().home) for (const id of bag.noted.tapes) if (!bag.portions(id)) bag.buyFood(id)
   const back = backButton({
     open: stepsIn,
     close() {
@@ -3975,6 +4038,10 @@ async function start() {
     if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     ambience.sleds(sledding.sleds)
     friends.update(dt, now)
+    // Up again, so not asleep.
+    if (lids.dozing && abed && !inBed()) lids.wake()
+    const { question } = friends
+    lids.heavy(question ? question.answered ? .38 : .2 : 0)
     stirWater(dt)
     const schedule = friends.schedulesBlasts
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true

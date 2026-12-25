@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events'
 import * as T from 'three'
 import { campfirePlay } from '../src/campfire.js'
 import { addStick, light, makeFire, readFire, writeFire } from '../src/firePlan.js'
-import { keepTown, lastTown } from '../src/resume.js'
+import { townBook } from '../src/resume.js'
 import { readThing } from '../src/tossPlan.js'
 import { invitation, position, walkParty } from '../src/walkParty.js'
 import { readDoor, readDoors, sharedDoors } from '../src/sharedDoors.js'
@@ -170,7 +170,7 @@ test('things on the ground outlast a refresh of the host, and friends get them a
   before.toss(lyingAt('sprayRed', 1193))
   before.dropRocket({ x: 1194, y: 27, z: 60 })
   const kept = before.lying()
-  assert.equal(kept.length, 3, 'your own binoculars and the hidden cans come back by themselves')
+  assert.equal(kept.length, 5)
   const peer = new EventEmitter(), out = [], seen = []
   let ticket
   peer.destroy = () => {}
@@ -180,7 +180,7 @@ test('things on the ground outlast a refresh of the host, and friends get them a
   assert.deepEqual(after.lying(), kept)
   after.layOut(['{"k":"baikal"}', 7, null, 'x'.repeat(500)])
   after.layOut('nonsense')
-  assert.equal(after.drops.size, 3)
+  assert.equal(after.drops.size, 5)
   after.start()
   peer.emit('open')
   const conn = new EventEmitter()
@@ -189,7 +189,7 @@ test('things on the ground outlast a refresh of the host, and friends get them a
   conn.emit('data', 'join ' + invitation(ticket).key)
   conn.emit('data', JSON.stringify(position({ x: 1190, z: 60, yaw: 0, pitch: 0, crouch: 0, sunUpper: false, immersion: 0, jump: 0 }, { surface: () => 27, climbing: false, onRoof: false })))
   const items = out.filter(text => text.startsWith('item '))
-  assert.equal(items.length, 3)
+  assert.equal(items.length, 5)
   const drink = readThing(items[0].replace(/^item \d+ /, ''))
   assert.deepEqual([drink.k, drink.r, drink.legs, drink.x], ['baikal', 3, undefined, 1190])
 })
@@ -210,14 +210,41 @@ test('a campfire burns on after a refresh', () => {
   assert.ok(again.fires.get(104).lit)
 })
 
-test('the town is only put back after a refresh', () => {
-  const stored = new Map()
-  const visit = type => ({
-    performance: { getEntriesByType: () => [{ type }] }, document: {},
-    sessionStorage: { getItem: k => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v), removeItem: k => stored.delete(k) },
-  })
-  keepTown({ items: ['a'], doors: '1' }, visit('navigate'))
-  assert.deepEqual(lastTown(visit('reload')), { items: ['a'], doors: '1' })
-  assert.deepEqual(lastTown(visit('navigate')), {})
-  assert.deepEqual(lastTown({ get performance() { return { getEntriesByType: () => [{ type: 'reload' }] } }, document: {}, get sessionStorage() { throw new Error('blocked') } }), {})
+// Two tabs of one browser: each has a storage of its own, and one that they share.
+const browserOf = () => {
+  const shared = new Map(), storage = map => ({ getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), removeItem: k => map.delete(k) })
+  const tab = () => {
+    const own = new Map()
+    return type => ({ performance: { getEntriesByType: () => [{ type }] }, document: {}, sessionStorage: storage(own), localStorage: storage(shared) })
+  }
+  return { tab, shared }
+}
+test('the town is there again after a refresh, and on every later visit', () => {
+  const { tab } = browserOf(), first = tab(), town = { items: ['a'], doors: '1' }
+  const book = townBook(first('navigate'))
+  assert.deepEqual(book.last(), {})
+  book.begin({ items: [] })
+  book.keep({ ...town, sketch: 'theirs' }, town)
+  assert.deepEqual(townBook(first('reload')).last(), { ...town, sketch: 'theirs' })
+  assert.deepEqual(townBook(first('navigate')).last(), town, 'the drawings of friends are only for a refresh')
+  assert.deepEqual(townBook(tab()('navigate')).last(), town)
+  const shut = { get performance() { return { getEntriesByType: () => [{ type: 'reload' }] } }, document: {}, get sessionStorage() { throw new Error('blocked') }, get localStorage() { throw new Error('blocked') } }
+  assert.deepEqual(townBook(shut).last(), {})
+  townBook(shut).keep(town)
+})
+
+test('a town that is only led for a friend comes back after a refresh and not on the next visit', () => {
+  const { tab } = browserOf(), here = tab(), mine = { items: ['mine'] }
+  townBook(here('navigate')).keep({ items: ['theirs'], own: mine }, mine)
+  assert.deepEqual(townBook(here('reload')).last(), { items: ['theirs'], own: mine })
+  assert.deepEqual(townBook(here('navigate')).last(), mine)
+})
+
+test('a second tab that nobody touches does not put an old town over a newer one', () => {
+  const { tab } = browserOf(), old = { items: ['old'] }, one = townBook(tab()('navigate')), two = townBook(tab()('navigate'))
+  one.begin(old)
+  two.begin(old)
+  one.keep({ items: ['new'] })
+  two.keep({ items: ['old'] })
+  assert.deepEqual(townBook(tab()('navigate')).last(), { items: ['new'] })
 })
