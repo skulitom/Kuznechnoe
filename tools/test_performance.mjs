@@ -1744,7 +1744,10 @@ test('the flat keeps its own lighting when a shop has already loaded', () => {
   assert.notEqual(middle(shaders[0].uniforms.flatLight.value), night)
 })
 
-test('the glow of the lamps, the rain and the snow keep their own light at night and in haze', () => {
+test('the glow of the lamps, the rain and the snow keep their own light at night and in haze', t => {
+  const { matchMedia } = globalThis
+  globalThis.matchMedia = () => ({ matches: false })
+  t.after(() => { globalThis.matchMedia = matchMedia })
   const scene = new T.Scene(), renderer = {}, materials = outdoorMaterials(atmosphere(), false)
   const output = sceneOutput(renderer, materials.prepare, materials.variant), known = new Set()
   // The loading does this again and again, to ask early for the programs of what has joined the scene.
