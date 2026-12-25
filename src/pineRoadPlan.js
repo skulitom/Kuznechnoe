@@ -152,9 +152,5 @@ export function pineRoadObstacles(data) {
     const [x, z] = line[i], run = hypot(X - x, Z - z), a = (X - x) / run * r, b = (Z - z) / run * r
     return { ring: [[x - b, z + a], [X - b, Z + a], [X + b, Z - a], [x + b, z - a]], height }
   })
-  const trunks = growth(data).trees.filter(([, , h]) => h > 8).map(([x, z, h]) => {
-    const r = 0.012 * h + 0.06
-    return [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
-  })
-  return [...trunks, ...wall(gabions, 0.5, 1.6), ...road ? wall(railPosts(road), 0.07, 0.74) : [], ...wings.map(place => ({ ring: rect(place).map(p => place.at(...p)) }))]
+  return [...wall(gabions, 0.5, 1.6), ...road ? wall(railPosts(road), 0.07, 0.74) : [], ...wings.map(place => ({ ring: rect(place).map(p => place.at(...p)) }))]
 }

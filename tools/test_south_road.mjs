@@ -110,14 +110,14 @@ test('a walker can follow the road and reach the stone, but not walk through it'
     assert.deepEqual(player.start(x, z, 0), { x, z }, `${s} ${off}`)
   }
   for (let s = layby.from + 2; s < layby.to; s += 3) { const [x, z] = road.spot(s, layby.off); assert.deepEqual(player.start(x, z, 0), { x, z }, s) }
-  for (const [x, z] of [[townStone.x, townStone.z], flagpole, ...roadSheds.map((s) => [s.x, s.z])]) assert.ok(player.start(x, z, 0).error, [x, z])
+  for (const [x, z] of [[townStone.x, townStone.z], ...roadSheds.map((s) => [s.x, s.z])]) assert.ok(player.start(x, z, 0).error, [x, z])
   for (const h of longHouses) for (const ring of [h.porch && porchRing(h), h.annex && annexRing(h)].filter(Boolean)) {
     const [x, z] = [0, 1].map((k) => (ring[0][k] + ring[2][k]) / 2)
     assert.ok(player.start(x, z, 0).error, h.id)
   }
   const place = places.find((p) => p.id === 'town-stone')
   for (const [x, z] of [place.walk, place.otherWalk.walk]) assert.deepEqual(player.start(x, z, 0), { x, z })
-  for (const { ring } of southObstacles(town)) assert.ok(ring.length >= 4 && ring.flat().every(Number.isFinite))
+  for (const { ring } of southObstacles()) assert.ok(ring.length >= 4 && ring.flat().every(Number.isFinite))
 })
 
 test('everything that is drawn has a finite place', () => {

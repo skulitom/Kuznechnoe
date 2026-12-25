@@ -7,7 +7,7 @@ import { places } from '../src/places.js'
 import { walker } from '../src/walk.js'
 import {
   bay, bays, birches, courtLevel, fencedYard, forecourt, forecourtLevel, front, gradeHospital, groundFloor,
-  hospitalCoords, hospitalFloor, hospitalId, hospitalPoint, hospitalYardId, lampPole, onHospital, outside,
+  hospitalCoords, hospitalFloor, hospitalId, hospitalPoint, hospitalYardId, onHospital, outside,
   pavingLift, porchLevel, porches, rearApron, retaining, serviceCourt, throat, yardHut,
 } from '../src/hospitalPlan.js'
 
@@ -119,7 +119,6 @@ test('the parapet, walls, lamp and birches stop walkers', () => {
   wall.player.step(3, 0, -1, false)
   assert.ok(wall.at()[1] > 0.3 && wall.at()[1] < 0.6)
   const player = walker(town, {}, true, floor, H)
-  for (const p of [lampPole, ...birches]) assert.ok(player.start(...hospitalPoint(...p), 0).error)
   // The lower yard is reached along its own drive, clear to the back wall.
   const yard = visitor(52, 22, facing(0, -1))
   yard.player.step(8, 0, -1, false)

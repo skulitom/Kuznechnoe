@@ -78,7 +78,6 @@ export function creekObstacles() {
     rect(portal, 0, s * 2.53, 0.33, 0.33)
     rect(portal, -3.92, s * 2.53, 0.29, 0.29)
   }
-  for (const p of [...trees, ...vergePosts]) rect(p, 0, 0, 0.18, 0.18)
   rect(glasshouse, 0, 0, 6.1, 3)
   rect(mast, 0, 0, 1.61, 1.61)
   return rings

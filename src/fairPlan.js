@@ -112,6 +112,5 @@ export function fairObstacles() {
     if (stall !== parasol) rings.push(site(...stall.point(0, -1.52), stall.w, 0.084, stall.a).ring)
     for (const [u, v] of tentPosts(stall)) rings.push(site(...stall.point(u, v), 0.07, 0.07, stall.a).ring)
   }
-  for (const p of porchPiers) rings.push(site(...p, 0.32, 0.32, shopFront.a).ring)
   return rings
 }

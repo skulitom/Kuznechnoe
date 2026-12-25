@@ -6,7 +6,7 @@ import { sampler } from '../src/landscape.js'
 import { roadLampSites } from '../src/lampPosts.js'
 import { places } from '../src/places.js'
 import {
-  alongside, beside, emptyOpenings, frontTrees, gabions, gradePineRoad, growth, hall, hallBack, hallDoor, hallId, hallWindows, lane, layby,
+  alongside, beside, emptyOpenings, gabions, gradePineRoad, growth, hall, hallBack, hallDoor, hallId, hallWindows, lane, layby,
   onPineRoad, parking, path, pineRoad, rail, wings,
 } from '../src/pineRoadPlan.js'
 import { gradeTsentralnaya } from '../src/tsentralnayaPlan.js'
@@ -109,13 +109,12 @@ test('visitors can walk the road, the lane by No. 10 and the path to the garages
   follow([hall.at(6.5, 9), hall.at(6.5, 0.7)])
 })
 
-test('walls, crates and trunks are solid', () => {
+test('walls and crates are solid', () => {
   const player = walker(town, {}, true, H, H)
   for (const place of [hall, ...wings]) assert.ok(player.start(...place.at(place.length / 2, -place.depth / 2), 0).error)
   assert.ok(!player.start(...wings[0].at(16, -10), 0).error, 'courtyard')
   const [[x, z], [X, Z]] = gabions.slice(1)
   assert.ok(player.start((x + X) / 2, (z + Z) / 2, 0).error)
-  for (const [a, b, h] of frontTrees) if (h > 8) assert.ok(player.start(a, b, 0).error)
   assert.ok(rail.offset > 7.5 / 2 && Math.abs(layby.offset) - layby.width / 2 < 3.2)
   assert.ok(alongside(...beside(12, -7)).every((v, i) => Math.abs(v - [12, -7][i]) < 0.01))
 })

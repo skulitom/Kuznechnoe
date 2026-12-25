@@ -113,7 +113,10 @@ export function woodland(scene, H, assets, plants, rand, ground = H) {
   const up = new T.Vector3(0, 1, 0)
   function tree(x, z, h, r, pine = false, needles = false, trunk) {
     const base = ground(x, z)
-    if (pine) pineStems.push([x, z, base, r])
+    if (pine) {
+      pineStems.push([x, z, base, r])
+      plants.posts?.push(x, base + h, z, r)
+    }
     let center = new T.Vector3(x, base - 0.183, z)
     trunk?.push(center)
     const shade = 0x696255

@@ -171,14 +171,7 @@ export const culvert = [...cornerPoint(-4.6, -27.5), 0.53]
 export const ditch = [[-4.75, -27], [-5.1, -20], [-5.6, -14], [-6.4, -9.6], [-7.6, -6.4]].map((p) => cornerPoint(...p))
 
 export function kniObstacles(at) {
-  for (const [x, z, , r, form] of highwayTrees) {
-    const wide = r * (form?.stems > 1 ? 3.6 : 2)
-    at([x, z])(0, 0, wide, wide)
-  }
-  for (const [x, z, , r] of yardTrees) at([x, z])(0, 0, r * 2, r * 2)
-  for (const [x, z] of [hedgeLamp, nestPole]) at([x, z])(0, 0, 0.3, 0.3)
   at(wellRing)(0, 0, 1.02, 1.02, 0.46)
-  for (const [x, z] of [...kniTrees, ...brickLaneTrees, [-94.25, -170.8]]) at([x, z])(0, 0, 0.224, 0.224)
   const stop = at(kniStop)
   stop(0, -0.856, 4.76, 0.112)
   for (const side of [-1, 1]) stop(side * 2.34, -0.092, 0.105, 1.67)

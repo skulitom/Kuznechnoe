@@ -7,8 +7,8 @@ import { sampler } from '../src/landscape.js'
 import { outcropSurface } from '../src/outcrop.js'
 import { outlineDistance } from '../src/outline.js'
 import {
-  bareRock, deadTree, hearth, lilies, loversBirch, loversBlocked, loversBlocks, loversClearing, loversFaces, loversSites, loversTreeHeight,
-  poles, rockPines, summit, wayDistance,
+  bareRock, hearth, lilies, loversBirch, loversBlocked, loversBlocks, loversClearing, loversFaces, loversSites, loversTreeHeight,
+  poles, summit, wayDistance,
 } from '../src/loversRockPlan.js'
 import { places } from '../src/places.js'
 import { walker } from '../src/walk.js'
@@ -68,7 +68,6 @@ test('a walker can climb from the mapped path to the top and look around', () =>
 test('nothing stands in the way, and what is built keeps off the rock', () => {
   for (const { x, z, r } of loversBlocks()) assert.ok(wayDistance(x, z) > r + 1 || Math.hypot(x - hearth[0], z - hearth[1]) < 1, [x, z, r])
   for (const p of poles) assert.ok(loversBlocked(p.x, p.z) && inside(p.x, p.z) < 0, [p.x, p.z])
-  assert.ok(loversBlocked(deadTree.x, deadTree.z) && rockPines.filter((p) => p[2] > 2).every(([x, z]) => loversBlocked(x, z)))
   assert.ok(!loversBlocked(...summit) && !loversBlocked(...hearth) && inside(...hearth) < 1)
   const found = lilies()
   assert.ok(found.length > 300)

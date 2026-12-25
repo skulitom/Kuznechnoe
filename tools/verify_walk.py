@@ -810,8 +810,8 @@ with sync_playwright() as pw:
     if hill:
         levels=[v['elevation'] for v in records]
         print("Rock and rear path elevations",levels)
-        assert 28.2 < levels[6] < 28.78 and 20.8 < levels[-1] < 21.9
-        assert all(21 < h < 22.65 for h in levels[12:-1])
+        assert 28.2 < levels[7] < 28.78 and 20.8 < levels[-1] < 21.9
+        assert all(21 < h < 22.65 for h in levels[13:-1])
     if east:
         steps = [v['elevation'] for v in records[1:41]]
         rise = steps[-1] - records[0]['elevation']

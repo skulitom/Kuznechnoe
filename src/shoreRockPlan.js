@@ -124,9 +124,6 @@ export function shoreClearing(rock, x, z, margin = 0) {
   return [...shorePines, ...shoreBirches].some(([a, b, h]) => hypot(a - x, b - z) < (h > 5 ? 1.7 : 0.9)) ||
     (x > -811.5 && x < -801 && z < -1268.5)
 }
-export function shoreBlocked(x, z) {
-  return near(x, z) && shorePines.some(([a, b, h, r]) => h > 3 && hypot(a - x, b - z) < r + 0.25)
-}
 
 // Blocks that came off the ledges lie in the shallows and at the foot of the steps.
 export function shoreBlocks(lakes) {

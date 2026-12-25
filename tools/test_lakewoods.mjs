@@ -66,13 +66,12 @@ test('the same trees come up every time, and other places do not wait for them',
   assert.deepEqual(lakeWood({ roads: [[[[0, 0], [10, 0]], 4]] }), { stones: [], stems: [], trees: [], saplings: [], tufts: [], ferns: [] })
 })
 
-test('a walker can go the whole way and meets trunks beside the road', () => {
+test('a walker can go the whole way', () => {
   const p = walker(town, {}, true)
   for (let s = 100; s < woodLength; s += 3) for (const off of [-1.4, 0, 1.4]) {
     const [x, z] = woodSpot(s, off)
     assert.deepEqual(p.start(x, z, 0), { x, z })
   }
-  for (const { x, z } of wood.stems) assert.ok(p.start(x, z, 0).error, [x, z])
 })
 
 test('the ground sounds like what the road is made of', () => {

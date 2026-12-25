@@ -203,11 +203,7 @@ export function squareObstacles() {
       clubPoint(u - a, w + b),
     ] })
   }
-  for (const [u, w] of hallBirches) add(u, w, 0.137, 0.137)
-  add(...hallSign, 0.058, 0.058)
-  for (const [u, w] of squareTrees) add(u, w, 0.14, 0.14)
   for (const [u, w] of pots) add(u, w, 0.39, 0.39)
-  for (const p of [speedSign, cornerSign]) add(...p, 0.056, 0.056)
   add(...serviceCover, 0.94, 0.81)
   const { near, far, lane, yard } = shelter
   add(lane, (near + far) / 2, 0.06, (far - near) / 2)

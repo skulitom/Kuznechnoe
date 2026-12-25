@@ -313,7 +313,7 @@ export function onLakePlots(x, z) {
 const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
 export const lakeThings = [
   ...lakeSheds.map(({ ring }) => ring), ...glasshouses.map(({ ring }) => ring), ...lakeUnmapped.map(([, ring]) => ring),
-  ...[meterPole, timberPair.pole, timberPair.brace, farPole, ...northPoles, ...lanePoles].map(([x, z]) => square(x, z, .16)), square(willow.x, willow.z, .55), square(...stump, .2),
-  site(nameBoard.x, nameBoard.z, nameBoard.wide, .12, nameBoard.a).ring, ...plotTrees.filter(([, , h]) => h > 5).map(([x, z]) => square(x, z, .16)),
+  square(willow.x, willow.z, .55), { ring: square(...stump, .15), height: .36 },
+  site(nameBoard.x, nameBoard.z, nameBoard.wide, .12, nameBoard.a).ring,
   ...woodpiles.map(([x, z, a, w]) => site(x, z, w, .8, a).ring),
 ]

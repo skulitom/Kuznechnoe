@@ -24,7 +24,6 @@ export const maples = [
   [-29.6, -5.9], [-20.8, -8.4], [-9.7, -8], [2.1, -7.2], [6.8, -7.6], [8.2, -6.9], [18, -8.1],
   [-11.4, 5.4],
 ]
-export const streetTrunks = (line) => maples.map(([z, off]) => streetPoint(line, z, off))
 
 // The lawns on both sides below the fork are mown, so no young pines come up in them.
 export const mownLawn = (x, z) => x > 1045 && x < 1101 && z > -176 && z < -96
