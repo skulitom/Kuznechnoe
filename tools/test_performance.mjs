@@ -513,6 +513,21 @@ test('a post of any other shape or material keeps all its sides, near and far, a
   }
 })
 
+test('posts and rails that join the scene later keep the last step of the colours and what else their paint has', () => {
+  const scene = new T.Scene(), shape = new T.BoxGeometry(), plain = new T.MeshLambertMaterial(), mossy = new T.MeshLambertMaterial(), times = (text, part) => text.split(part).length - 1
+  mossy.onBeforeCompile = shader => { shader.fragmentShader += '// moss' }
+  sceneOutput({}).attach(scene)
+  // One paint for two batches, and each of them joins the scene at once.
+  for (const paint of [plain, mossy]) for (const x of [0, 400]) scene.add(propMesh(shape, paint, [[new T.Matrix4().setPosition(x, 0, 0), 0xffffff]]))
+  for (const paint of [plain, mossy]) {
+    const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+    paint.onBeforeCompile(shader, {})
+    assert.deepEqual(['if (toScreen)', '// moss'].map(part => times(shader.fragmentShader, part)), [1, +(paint === mossy)])
+    // What has a program of its own is drawn whole.
+    assert.equal(times(shader.vertexShader, 'faceTheEye();'), +(paint === plain))
+  }
+})
+
 test('distant roofs keep all four sheet corners and restore corrugations at higher resolution', () => {
   const roofs = yardRoofs(), scene = new T.Scene(), camera = new T.PerspectiveCamera(90)
   roofs.cover(new T.Vector3(), new T.Vector3(3, 0, 0), new T.Vector3(0, -1, 3), 0xffffff)

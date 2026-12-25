@@ -26,9 +26,11 @@ function faceEye(shader) {
 const known = new WeakMap(), list = numbers => new T.Uint16BufferAttribute(numbers, 1)
 const numbersOf = ({ index, attributes }) => [index, ...Object.values(attributes)].map(part => part?.array).join(';')
 const unitBox = numbersOf(new T.BoxGeometry()), unitRod = numbersOf(new T.CylinderGeometry(1, 1, 1, 6))
-// A material that leaves out the sides that face away, and whose program can be told to turn one.
-const usual = ({ side, isShaderMaterial, onBeforeCompile }) =>
-  side === T.FrontSide && !isShaderMaterial && [T.Material.prototype.onBeforeCompile, faceEye].includes(onBeforeCompile)
+// A material that leaves out the sides that face away, and whose program can be told to turn one. That is
+// done once: between two batches of one material the scene may have added its own part to the program.
+const turning = new WeakSet()
+const usual = material => material.side === T.FrontSide && !material.isShaderMaterial &&
+  (turning.has(material) || material.onBeforeCompile === T.Material.prototype.onBeforeCompile)
 
 // The faces of a unit box or rod: all of them for the sun, one of each pair for the eye, and
 // those without the ends of the rod, which are too small to see from afar. Only these two shapes
@@ -40,7 +42,8 @@ export function nearSides(geo, material) {
   }
   const sides = known.get(geo), { whole, near } = sides
   if (!near || !usual(material)) return { whole, near: whole, open: whole }
-  material.onBeforeCompile = faceEye
+  if (!turning.has(material)) material.onBeforeCompile = faceEye
+  turning.add(material)
   return sides
 }
 
