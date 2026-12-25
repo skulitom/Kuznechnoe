@@ -28,15 +28,31 @@ const { together } = await import('../src/together.js')
 const { keepGroup } = await import('../src/resume.js')
 const { position, walkParty } = await import('../src/walkParty.js')
 const { walkPeer } = await import('../src/walkPeer.js')
+const { sketchMap } = await import('../src/sketch.js')
 
 const code = 'K1-' + 'a'.repeat(32) + '-' + 'b'.repeat(32)
 const player = { surface: () => 10, climbing: false, onRoof: false, giveWay: () => false, beside: p => ({ x: p.x + 1, z: p.z }) }
 const stands = more => ({ mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, immersion: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', event: 'none', planted: [], worn: [], ...more })
+// A map to draw on, a metre to the pixel. What is drawn stays in the page's own browser.
+function paper(s, friends, shelf = {}) {
+  const sketch = sketchMap({ s, icon: () => '', bar: element(), reduced: true, mouse: () => true, padded: () => false, friends, walker: () => null, tell: nothing, hint: nothing, refresh: nothing,
+    chart: { view: { x: 0, z: 0, scale: 1 }, unproject: (x, z) => [x, z], point: (x, z) => [x, z], onto: nothing, people: nothing }, browser: { localStorage: shelf, addEventListener: nothing } })
+  return Object.assign(sketch, {
+    line(x, z) {
+      const at = (clientX, clientY) => ({ pointerId: 1, pointerType: 'mouse', button: 2, buttons: 2, clientX, clientY })
+      sketch.down(at(x, z))
+      for (let i = 1; i < 30; i++) sketch.move(at(x + 9 * i, z + 20 * (i % 2)))
+      sketch.up(at(x, z))
+    },
+    // How many lines there are of each number.
+    count: () => sketch.status().by.join(),
+  })
+}
 const quiet = known => () => new Proxy(known, { get: (o, k) => o[k] ?? nothing })
 // This page comes back from a refresh and carries on as the host, or as a guest.
-function open(slot = 0) {
-  const s = stands(), seen = { asked: 0, figures: [], s }
-  const friends = together({ s, player, reduced: false, invalidate: () => seen.asked++, icon: () => '', tell: nothing, dialog: nothing, startHost: () => true, travel: at => Object.assign(s, at), onConditions: nothing,
+function open(slot = 0, shelf) {
+  const s = stands(), seen = { asked: 0, figures: [], s, sketch: paper(s, () => friends, shelf) }
+  const friends = together({ s, player, sketch: seen.sketch, reduced: false, invalidate: () => seen.asked++, icon: () => '', tell: nothing, dialog: nothing, startHost: () => true, travel: at => Object.assign(s, at), onConditions: nothing,
     modal: { open: false, classList: page.classList, close: nothing }, points: { arm: () => null, forget: nothing, receive: nothing },
     world: { addVisitor: root => seen.figures.push(root.userData.slot), cats: { hear: nothing, news: () => [], at: () => null }, tv: { study: { elapsed: null }, lounge: { elapsed: null } } },
     ...Object.fromEntries(['fires', 'heavy', 'angels', 'tea', 'ropes', 'belaying', 'summits'].map(k => [k, quiet({ news: () => [], row: () => '' })])) })
@@ -48,10 +64,13 @@ function open(slot = 0) {
 // A friend on another page.
 async function friend(name, more, hosts) {
   const { Peer, Socket } = net.on(name), g = { s: stands(more), seen: new Map() }
-  g.party = walkParty({ makePeer: (id, pass) => walkPeer(Peer, id, pass, { Socket }), clock: () => performance.now(), sample: () => ({ ...position(g.s, player), ...g.also }), receive: (p, first, slot) => g.seen.set(slot, p), changed: state => { g.state = state } })
+  g.sketch = paper(g.s, () => ({ nameOf: () => '', shown: [] }))
+  g.sketch.begin(!!hosts)
+  g.party = walkParty({ makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }), clock: () => performance.now(), sample: () => ({ ...position(g.s, player), ...g.also }), receive: (p, first, slot) => g.seen.set(slot, p), changed: state => { g.state = state },
+    onSketch: (...news) => g.sketch.receive(...news), nextSketch: (...link) => g.sketch.next(...link), removed: slot => hosts && g.sketch.left(slot) })
   if (hosts) g.party.start(code, { host: true, code, slot: 0, me: 'd'.repeat(32) })
   else g.party.start(code)
-  await until(() => hosts ? g.state === 'waiting' : g.seen.has(0), 8000)
+  await until(() => hosts ? g.state === 'waiting' : g.seen.size, 8000)
   return g
 }
 // How often the friends ask for the whole picture in so many steps of the game.
@@ -215,4 +234,65 @@ test('whoever hides stays hidden while the host refreshes the page', async t => 
   host = await friend('other', {}, true)
   await until(() => host.seen.has(1), 12000)
   assert.ok(host.seen.get(1).hid)
+})
+
+test('everybody has the same drawings on the map: friends, whoever comes later, and a page after a refresh', async t => {
+  const shelf = {}
+  let page = open(0, shelf)
+  const one = await friend('one', { x: 6, z: -4 }), people = [one]
+  t.after(() => {
+    for (const { party } of people) party.leave()
+    heard.pagehide()
+  })
+  page.sketch.line(100, 100)
+  one.sketch.line(100, 200)
+  one.sketch.line(100, 300)
+  await until(() => page.sketch.count() === '1,2,0,0' && one.sketch.count() === '1,2,0,0', 5000)
+  const two = await friend('two', { x: -6, z: -4 })
+  people.push(two)
+  await until(() => two.sketch.count() === '1,2,0,0', 5000)
+  two.sketch.line(100, 400)
+  await until(() => [page, one, two].every(p => p.sketch.count() === '1,2,1,0'), 5000)
+  // The host loads the page again, and draws on.
+  heard.pagehide()
+  await wait(300)
+  page = open(0, shelf)
+  await until(() => one.state === 'connected' && two.state === 'connected' && page.friends.others.length === 2, 12000)
+  page.sketch.line(100, 500)
+  await until(() => [page, one, two].every(p => p.sketch.count() === '2,2,1,0'), 5000)
+  // Undone, it is gone for everybody.
+  page.sketch.undo()
+  await until(() => [page, one, two].every(p => p.sketch.count() === '1,2,1,0'), 5000)
+})
+
+test('whoever leads on after the host has all the drawings, and anybody may rub out those of the one who left', async t => {
+  kept.clear()
+  const host = await friend('other', {}, true), people = [host]
+  const page = open(1)
+  t.after(() => {
+    for (const { party } of people) party.leave()
+    heard.pagehide()
+  })
+  await until(() => host.seen.has(1) && page.friends.others.length === 1, 8000)
+  const one = await friend('one', { x: 6, z: -4 })
+  people.push(one)
+  host.sketch.line(100, 100)
+  page.sketch.line(100, 200)
+  one.sketch.line(100, 300)
+  await until(() => [host, page, one].every(p => p.sketch.count() === '1,1,1,0'), 5000)
+  const rub = sketch => {
+    for (const [what, y] of [['down', 80], ['move', 140], ['up', 140]]) sketch[what]({ pointerId: 1, pointerType: 'pen', button: 5, buttons: 32, clientX: 150, clientY: y })
+  }
+  rub(page.sketch)
+  await wait(300)
+  assert.equal(page.sketch.count(), '1,1,1,0', 'not while they are here')
+  host.party.handOver()
+  await until(() => page.friends.state().host && page.friends.others.length === 1, 12000)
+  const two = await friend('two', { x: -6, z: -4 })
+  people.push(two)
+  await until(() => two.sketch.status().lines === 3, 5000)
+  assert.equal(two.sketch.status().mine, 0)
+  rub(two.sketch)
+  await until(() => [page, one, two].every(p => p.sketch.status().lines === 2), 5000)
+  assert.deepEqual([page, one, two].map(p => p.sketch.status().mine), [1, 1, 0])
 })

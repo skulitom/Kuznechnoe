@@ -96,7 +96,8 @@ export function plantShape(kind) {
       spray(p, p.clone().add(radial(a, r, 0.23 * t + 0.012)), 0.99 * r, tile.divided, 0.47 * sin(i * 4), 0.055)
     }
     for (let i = 0; i < 4; i++)
-      spray(root, radial(1.6 * i, 0.23, 0.58 + 0.15 * sin(i * 4)), 0.4, tile.herb, 0.81 * i)
+      // Leaves from the foot, gone in winter.
+      spray(root, radial(1.6 * i, 0.23, 0.58 + 0.15 * sin(i * 4)), 0.4, tile.herb + .25, 0.81 * i)
     spray(head.clone().multiplyScalar(0.73), radial(1, 0.065, 1.05), 0.22, tile.herb, 0.87)
   } else if (kind === 'heath') {
     // Loose shoots from one foot. Those in the middle stand, the others lean out between them.
@@ -454,9 +455,15 @@ export const seasonal = {
   mugwort: [.35, 1, 1, 1], meadowsweet: [.7, 1, 1, 1], horsetail: [.75, 1, .8, .6], grass: [.6, 1, 1, 1], cream: [.75, 1, 1, 1], clover: [.7, 1, 1, 1],
   bramble: [.75, 1, 1, 1], strawberry: [.85, 1, 1, 1], maylily: [.8, 1, 1, .6], lily: [.9, 1, .9, .75], seal: [1, 1, 1, .5], cowwheat: [1, 1, .85, .15],
 }
+// What stands above the snow in winter, as the share of the plants: the brown stalks of mugwort and
+// meadowsweet, some plumes of small-reed and the tips of the heather. The plant records of the region
+// name them from January to March. The shares are estimates.
+export const standing = { mugwort: .35, meadowsweet: .5, reed: .12, heath: .5 }
+// How far their feet are down in the snow.
+const buried = { heath: .2 }
 // `time` counts from spring.
 export const grownTo = (kind, time) => time % 2 ? 1 : seasonal[kind]?.[time] ?? 1
-export const stillUp = (kind, time) => time % 2 ? 1 : seasonal[kind]?.[time + 1] ?? 1
+export const stillUp = (kind, time) => time === 3 ? woodyKinds.has(kind) ? 1 : standing[kind] ?? 0 : time === 1 ? 1 : seasonal[kind]?.[time + 1] ?? 1
 
 // `high` tells how high the plants of a patch can stand.
 export function wildPlants(scene, patches, season, overcast, breeze, small, atlas = plantAtlas(), high = () => Infinity) {
@@ -476,7 +483,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
       attribute vec3 surface;
       uniform vec3 season;
       varying vec3 st, toEye;
-      varying float fade, tone, light;
+      varying float fade, light;
+      flat varying float tone;
       ${breezeGLSL}
       ${detailGLSL}
       void main(){
@@ -521,7 +529,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
       uniform vec3 season;
       uniform float overcast;
       varying vec3 st, toEye;
-      varying float fade, tone, light;
+      varying float fade, light;
+      flat varying float tone;
       ${detailGLSL}
       void main(){
         float cover=fade;
@@ -532,6 +541,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           c=st.z< -3.5?mix(vec3(.13,.19,.055),vec3(.3,.17,.06),season.y):st.z< -2.5?vec3(.135,.106,.079):st.z< -1.5?vec3(.162,.048,.045):vec3(.119,.057,.032);
           float fleck=sin(37.*st.x+sin(212.*st.y))*sin(21.*st.x+57.*st.y);
           c*=.82+.28*st.x+.13*st.y+.18*fleck;
+          if(season.z>.5 && st.z>-2.5 && st.z<-1.5)c=vec3(.13,.085,.055)*(.8+.4*st.x);
         } else {
           float id=floor(st.z+.5);
           vec2 cell=vec2(mod(id,4.),${atlasRows - 1}.-floor(id/4.));
@@ -628,6 +638,27 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
             }
             c=mix(c,straw,season.y*dryness);
           }
+          if(season.z>.5){
+            // Brown stalks with their seed heads stand above the snow, and it lies on the heather.
+            if(id==${tile.divided}. || id==${tile.blades}.)discard;
+            if(id==${tile.herb}.){
+              // Mugwort keeps a loose head of short twigs with small round fruits.
+              float off=abs(st.x-.5);
+              if(st.z>${tile.herb}.1 || st.y<.2 || (off>.035 && length(fract(vec2(st.x*11.,st.y*15.+5.*off))-.5)>.4))discard;
+              c=vec3(.17,.11,.065)*(.45+.9*rgb.g);
+            }
+            else if(id==${tile.meadowsweet}.){if(rgb.g>rgb.r)discard;c=vec3(.2,.13,.08)*(.4+rgb.g);}
+            else if(id==${tile.plume}.)c=mix(c,vec3(1.5,1.16,.75)*c.g,.8);
+            else if(id==${tile.heather}.)c=mix(vec3(.15,.09,.06)*(.4+.8*rgb.g),vec3(.67,.73,.79),.5*smoothstep(.75,1.,st.y));
+          }
+          // Wood sorrel flowers in May, with small white stars all over its mats.
+          if(season.x>.5 && st.z>${tile.mat}.1 && st.z<${tile.mat}.5){
+            vec2 q=st.xy*3.+7.*tone, k=floor(q);
+            float w=max(fwidth(q.x),fwidth(q.y)), dice=fract(sin(dot(k+17.*tone,vec2(12.9898,78.233)))*43758.5453);
+            q-=k+.32+.36*fract(vec2(7.,13.)*dice);
+            float star=length(q)*(1.+.22*cos(5.*atan(q.y,q.x)+6.*dice));
+            c=mix(c,vec3(1.1,1.08,1.1)-vec3(.3,.35,.9)*step(star,.035),step(.7,dice)*(1.-smoothstep(.16,.16+w,star))*(1.-smoothstep(.25,.7,w)));
+          }
         }
         gl_FragColor=vec4(c*light*mix(vec3(1.),vec3(.63,.74,.81),overcast),1.);
         #include <colorspace_fragment>
@@ -648,6 +679,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
   // follows the surface. Winter batches contain just wood and needles.
   function stampPlants(stamp) {
     for (const { roots, woody } of groups) {
+      if (!woody && season.value.z > .5) continue
       for (let i = 0; i < roots.length; i += 4) {
         const size = Math.abs(roots[i + 3])
         stamp(roots[i], roots[i + 2], 0.18 + size * (woody ? 0.29 : 0.52), woody ? 0.92 : 0.56)
@@ -668,11 +700,15 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
     if (x === centre.x && y === centre.y && z === centre.z && lastSeason.equals(season.value)) return
     centre.set(x, y, z)
     lastSeason.copy(season.value)
-    const winter = season.value.z, time = winter > .5 ? 3 : season.value.y > .5 ? 2 : season.value.x > .5 ? 0 : 1
+    const time = season.value.z > .5 ? 3 : season.value.y > .5 ? 2 : season.value.x > .5 ? 0 : 1
     for (const g of groups) {
+      const { name } = g.mesh
       g.roots.length = 0
-      g.size = grownTo(g.mesh.name, time)
-      g.share = stillUp(g.mesh.name, time)
+      g.size = grownTo(name, time)
+      g.share = stillUp(name, time)
+      g.down = time < 3 || g.woody ? 0 : buried[name] ?? .3
+      // Lower bushes are lingonberries, and lie under the snow.
+      g.least = time === 3 && name === 'heath' ? heatherHeight : 0
     }
     for (let a = x - tiles; a <= x + tiles; a++) {
       for (let b = z - tiles; b <= z + tiles; b++) {
@@ -682,9 +718,9 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
         if (!rows) continue
         for (let i = 0; i < rows.length; i += 5) {
           const group = groups[rows[i + 4]]
-          if (winter && !group.woody) continue
+          if (!group.share || rows[i + 3] < group.least) continue
           const u = rows[i],
-            v = rows[i + 1],
+            v = rows[i + 1] - group.down,
             w = rows[i + 2]
           if (group.share < 1 && ((u * 7.13 + w * 3.71) % 1 + 1) % 1 >= group.share) continue
           const dx = Math.max(0, Math.abs(u - x * 16 - 8) - 8)

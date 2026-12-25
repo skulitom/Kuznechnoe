@@ -4992,7 +4992,7 @@ test('flying high over the town sets out no low plants, and coming down does', (
   assert.equal(asked, 49)
 })
 
-test('walking past a cell edge keeps plant roots fixed and snow clears only soft growth and its shade', () => {
+test('walking past a cell edge keeps plant roots fixed and snow leaves only wood and dry stalks', () => {
   const plants = { grass: [], meadow: [] }
   for (let i = 0; i < 3600; i++)
     plants.grass.push(i % 60 - 15, 1, Math.floor(i / 60) - 30, i % 5 ? .66 : .16)
@@ -5023,8 +5023,13 @@ test('walking past a cell edge keeps plant roots fixed and snow clears only soft
   assert.deepEqual(visit(16.01), summer)
   const green = shade.map.image.data.slice()
   season.value.z = 1
-  const winter = visit(16.01)
-  assert.deepEqual(winter, summer.filter(([kind]) => ['pine', 'brush'].includes(kind)))
+  const winter = visit(16.01), mugwort = rows => rows.filter(([kind]) => kind === 'mugwort')
+  assert.deepEqual(winter.filter(([kind]) => kind !== 'mugwort'), summer.filter(([kind]) => ['pine', 'brush'].includes(kind)))
+  // About a third of the mugwort still stands, each stalk over its summer root and with its foot under the snow.
+  const stalks = mugwort(winter), grown = mugwort(summer)
+  assert.ok(stalks.length > .15 * grown.length && stalks.length < .55 * grown.length, `${stalks.length} of ${grown.length}`)
+  for (const [, x, y, z, size] of stalks)
+    assert.ok(grown.some(([, a, b, c, d]) => a === x && c === z && d === size && b - y > .25 && b - y < .35))
   assert.ok(shade.map.image.data.some((v, i) => v < green[i]))
   assert.deepEqual(visit(16, 200), [])
   season.value.z = 0
@@ -5890,8 +5895,10 @@ test('fractional end stations do not introduce a bump on a constant grade', () =
 test('the end of Yubileynaya climbs to the bathhouse without burying treads or blocking the landings', () => {
   const player = walker(town, {}, true),
     t = landings()
-  for (const [x, z] of [...bathCars, onBath(2, 0), onBath(7.3, 4)])
+  for (const [x, z] of [...bathCars, onBath(7.3, 4)])
     assert.ok(player.start(x, z, 0).error, [x, z])
+  // Soil between the two lower flights is no wall.
+  assert.ok(!player.start(...onBath(2, 0), 0).error)
   let n = 0
   bathSlabs((u, v, w, d, h) => {
     const [x, z] = onBath(u, v)
