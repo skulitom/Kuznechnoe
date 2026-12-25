@@ -165,7 +165,7 @@ export function stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, p
 
   // ----- Two excavators, known only as yellow shapes from above -----
   for (const [i, { x, z, a }] of diggers.entries()) {
-    const { local, box } = at(x, z, a), yellow = 0xc09a35, dark = 0x33332f
+    const { local, box } = frame(x, H(x, z) - .1, z, a), yellow = 0xc09a35, dark = 0x33332f
     for (const k of [-1, 1]) {
       box(0, .44, k * .98, 3.3, .74, .5, dark)
       for (const u of [-1.55, 1.55]) rod(local(u, .44, k * .74), local(u, .44, k * 1.22), .37, dark)

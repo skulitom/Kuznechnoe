@@ -112,7 +112,7 @@ export function stationYard({ garageBatches, frame, H, rod, cable, solid, tops, 
     [25.7, 3.5, 5, 15],
     [-18.96, 5, 7, 10],
   ]) {
-    const { local: log } = base(u, w)
+    const { on: log } = base(u, w)
     for (let j = 0; j < rows; j++)
       for (let k = 0; k < n - Math.floor(j / 2); k++) {
         const x = (k - (n - 1) * 0.5) * 0.189 + (j % 2) * 0.075,
@@ -126,14 +126,14 @@ export function stationYard({ garageBatches, frame, H, rod, cable, solid, tops, 
   // Low glasshouse in the garden facing the train tracks.
   const [u, w, a, b] = sheds[2]
   const glass = base(u, w)
-  glass.box(0, 0.71, 0, a, 1.73, b, 0x637071)
+  glass.box(0, 0.54, 0, a, 2.07, b, 0x637071)
   for (const sign of [-1, 1]) {
     const e = (x, y, z) => glass.local((x * a) / 2, y, (z * sign * b) / 2)
     tops.face([e(-1, 1.58, 1), e(1, 1.58, 1), e(1, 2.29, 0), e(-1, 2.29, 0)], 0x97a4a7)
     solid.face([e(sign, 1.58, 1), e(sign, 1.58, -1), e(sign, 2.29, 0)], 0x889296, null, [0, 1, 2])
     for (let j = 0; j <= 8; j++) {
       const t = j * 0.25 - 1
-      rod(e(t, -0.14, 1), e(t, 1.59, 1), 0.04, 0xddd7c7)
+      rod(e(t, -0.48, 1), e(t, 1.59, 1), 0.04, 0xddd7c7)
       rod(e(t, 1.59, 1), e(t, 2.33, 0), 0.042, 0xc4c8c4)
     }
     for (const h of [0.17, 1.57]) glass.box(0, h, sign * b * 0.5, a + 0.12, 0.126, 0.087, 0xb1aba2)

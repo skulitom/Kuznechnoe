@@ -285,18 +285,18 @@ export function shelter(
   const panel = galvanized ? 0x92999b : 0x296448,
     trim = galvanized ? 0x60696c : 0x294d40
   for (const u of [-1.88, 1.88]) {
-    for (const v of [-0.766, 0.76]) box(u, 1.115, v, 0.072, 2.49, 0.072, trim)
-    box(u, 0.357, 0, 0.049, 0.721, 1.521, panel)
+    for (const v of [-0.766, 0.76]) box(u, 0.965, v, 0.072, 2.79, 0.072, trim)
+    box(u, 0.207, 0, 0.049, 1.021, 1.521, panel)
     for (const h of [0.755, 1.98, 2.264]) box(u, h, 0, 0.075, 0.049, 1.536, trim)
     for (let i = -4; i <= 4; i++) box(u, 1.389, i * 0.151, 0.02, 1.24, 0.02, panel)
   }
   for (let j = -1; j <= 1; j++) {
     const u = j * 1.246
-    box(u, 1.117, -0.78, 1.224, 2.34, 0.037, panel)
+    box(u, 1.017, -0.78, 1.224, 2.54, 0.037, panel)
     for (let i = -5; i <= 5; i++) box(u + 0.109 * i, 1.104, -0.752, 0.041, 2.25, 0.038, galvanized ? 0xa9afb2 : 0x326e4e)
   }
-  for (const u of [-0.625, 0.625]) box(u, 1.186, -0.738, 0.06, 2.453, 0.055, trim)
-  for (const u of [-1.37, 0, 1.37]) box(u, 0.184, -0.337, 0.074, 0.54, 0.41, trim)
+  for (const u of [-0.625, 0.625]) box(u, 1.036, -0.738, 0.06, 2.753, 0.055, trim)
+  for (const u of [-1.37, 0, 1.37]) box(u, 0.084, -0.337, 0.074, 0.74, 0.41, trim)
   for (let j = 0; j < 4; j++) box(0, 0.464, -0.512 + j * 0.126, 3.27, 0.064, 0.11, 0x926341)
   for (const y of [0.698, 0.856, 0.991]) box(0, y, -0.598, 3.27, 0.105, 0.044, 0x9a6b44)
   const edge = (u, i) => p(u, 2.315 + Math.sin((Math.PI * i) / 12) * 0.38, -0.977 + (2.084 * i) / 12)
@@ -311,8 +311,8 @@ export function shelter(
   for (const sign of Array.isArray(pole) ? pole : [pole]) {
     const { local: q, box: b } = frame(sign.x, H(sign.x, sign.z) + poleLift, sign.z, sign.a)
     const metal = 0x868884
-    rod(q(0, -0.14, 0), q(0, 3.096, 0), 0.036, metal)
-    b(0, 0.036, 0, 0.18, 0.073, 0.18, 0x66615a)
+    rod(q(0, -0.35, 0), q(0, 3.096, 0), 0.036, metal)
+    b(0, -0.064, 0, 0.18, 0.273, 0.18, 0x66615a)
     b(0, 2.805, 0.038, 0.711, 1.01, 0.043, metal)
     if (!sign.paired) for (const y of [2.5, 3.094]) {
       b(0, y, 0.009, 0.63, 0.069, 0.037, 0x6b716e)
