@@ -328,7 +328,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, clock,
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, clock,
   // Most people just close the tab. After so long without the host, the friend with the lowest
   // number leads on, and after a quarter as long again the next one.
   calm = 25000 }) {
@@ -382,7 +382,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   const time = () => clock && Math.round(clock()) % 100000
   // A hasty step may get lost, except for the first.
   function sendPose(link, message, now, hasty) {
-    const step = stamped(message, time())
+    const step = stamped(message, link.stamp = time())
     link.unsure = hasty && link.lastPose !== undefined && !!link.conn.hurry?.(shorten(step))
     if (!link.unsure) link.conn.send(step)
     link.lastSend = now
@@ -1127,6 +1127,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           onPaint?.(data.slice(6), link)
           return
         }
+        // So does everybody's drawing on the map.
+        if (data.startsWith('sketch ')) {
+          if (!link.ready) return
+          const now = Date.now()
+          link.ink = Math.min(400, (link.ink ?? 400) + (now - (link.inked ?? now)) * .06)
+          link.inked = now
+          if (link.ink < 1) return
+          link.ink--
+          onSketch?.(data.slice(7), link, !host, number(link.id), number(r.slot))
+          return
+        }
         if (data.startsWith('throw ')) {
           const origin = link.ready && readPosition(data.slice(6))
           const { speed } = origin ? JSON.parse(data.slice(6)) : {}
@@ -1145,8 +1156,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         // What they do is judged by where they were when they did it, which comes in order.
         if (host && !hasty) link.pose = step
         const now = Date.now()
-        if (overtaken(pose.t, link.times.get(source), now)) return
-        link.times.set(source, { t: pose.t, at: now })
+        const last = link.times.get(source)
+        if (overtaken(pose.t, last, now)) return
+        // A page in another tab says the same again and again, with a clock that stands still.
+        if (!last || last.t !== pose.t || now - last.at >= 100000) link.times.set(source, { t: pose.t, at: now })
         if (!host && source) return show(pose, false, source)
         link.lastSeen = Date.now()
         const first = !link.ready
@@ -1282,7 +1295,12 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
 
         // Steps leave with the frame that made them. This is for pages that draw too seldom, and
         // for the last step, in case it got lost.
-        if (message === link.lastPose ? now - link.lastSend > (link.unsure ? 100 : 1900) : !(now - link.stepped < 36)) sendPose(link, message, link.stepped = now)
+        // Between two pictures of a slow page nobody has stopped or moved on, only turned perhaps.
+        const same = link.stamp !== undefined && time() === link.stamp
+        if (message === link.lastPose ? now - link.lastSend > (link.unsure && !same ? 100 : 1900) : !(now - link.stepped < 36)) {
+          sendPose(link, message, now)
+          if (!same) link.stepped = now
+        }
         if (host && link.ready && !link.toldDark) {
           link.toldDark = true
           // A host who came back has power again, even if it was dark before.
@@ -1300,6 +1318,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const strokes = nextPaint(link, !host && !r.back)
           if (!strokes) break
           conn.send('paint ' + strokes)
+        }
+        for (let i = 0; i < paintLimit && link.ready && nextSketch && canSend(conn); i++) {
+          const lines = nextSketch(link, !host, number(r.slot))
+          if (!lines) break
+          conn.send('sketch ' + lines)
         }
         // The host needs our first pose before it can accept edits.
         if (!host) sendSky(r, link)

@@ -10,7 +10,7 @@ export function inside(ring, x, z) {
   return within
 }
 // Rounded at the bends and square at both ends of the strip.
-export function along({ x, z, dx, dz, inv, r, first, last }, a, b) {
+export function along({ x, z, dx, dz, inv, r: half, first, last }, a, b, r = half) {
   const u = a - x, v = b - z, s = (u * dx + v * dz) * inv
   if ((first && s < 0) || (last && s > 1)) return false
   const t = max(0, min(1, s))
@@ -31,7 +31,7 @@ export function pavedGround(items = []) {
       }
   }
   const near = (x, z) => grid.get(key(floor(x / wide), floor(z / wide))) ?? []
-  const solid = item => !item.wall && item.kind !== 'gravel' && (item.ring || item.kind === 'asphalt')
+  const solid = item => !item.wall && item.kind !== 'gravel' && item.kind !== 'margin' && (item.ring || item.kind === 'asphalt')
   const paved = (x, z) => near(x, z).some(item => solid(item) && !beyond(item, x, z) && (item.ring ? inside(item.ring, x, z) : along(item, x, z)))
   items.forEach(file)
   // `laid` is all that counts as paving, for the worker that cuts back the grass.

@@ -25,6 +25,8 @@ export const kinds = [
   'clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine', 'heath', 'lichen', 'bracken', 'horsetail', 'lily', 'sorrel', 'fir',
   'cowwheat', 'reed', 'bramble', 'maylily', 'oakfern', 'hairgrass', 'rowan', 'juniper', 'sward',
   'strawberry', 'seal', 'meadowsweet', 'polypody', 'orpine', 'hawkmat',
+  'whiteclover', 'silverweed', 'tallhawkweed', 'dock',
+  'bogbean', 'cinquefoil', 'calla', 'loosestrife', 'lobelia', 'waterhorsetail', 'umbel',
 ]
 // Those that still stand in winter.
 const woodyKinds = new Set(['pine', 'brush', 'fir', 'rowan', 'juniper'])
@@ -61,6 +63,15 @@ export function plantShape(kind) {
       if (i) indices.push(n - 2, n - 1, n, n, n - 1, n + 1)
     }
   }
+  // The same with only a piece of the picture, given by its corners from the bottom left.
+  function piece(a, b, width, id, [left, low, right, high], roll = 0, arch = 0) {
+    const n = positions.length / 3
+    spray(a, b, width, id, roll, arch, 2)
+    for (let i = 3 * n; i < surface.length; i += 3) {
+      surface[i] = left + (right - left) * surface[i]
+      surface[i + 1] = low + (high - low) * surface[i + 1]
+    }
+  }
   // Tapered stems share the same draw as the leaves.
   function stem(a, b, width, taper, id) {
     const axis = b.clone().sub(a).normalize()
@@ -75,6 +86,12 @@ export function plantShape(kind) {
         k = n + ((i + 1) % sides) * 2
       indices.push(j, j + 1, k, k, j + 1, k + 1)
     }
+  }
+  // A single thin triangle for whatever is as fine as a bristle.
+  function needle(a, b, width, id) {
+    const n = positions.length / 3, side = b.clone().sub(a).cross(up).setLength(width)
+    for (const p of [a.clone().add(side), a.clone().sub(side), b]) vertex(p, .5, .5, id)
+    indices.push(n, n + 1, n + 2)
   }
   if (kind === 'clover') {
     // Cupped carpet visible from above and short, raised flowering stems.
@@ -96,7 +113,8 @@ export function plantShape(kind) {
       spray(p, p.clone().add(radial(a, r, 0.23 * t + 0.012)), 0.99 * r, tile.divided, 0.47 * sin(i * 4), 0.055)
     }
     for (let i = 0; i < 4; i++)
-      spray(root, radial(1.6 * i, 0.23, 0.58 + 0.15 * sin(i * 4)), 0.4, tile.herb, 0.81 * i)
+      // Leaves from the foot, gone in winter.
+      spray(root, radial(1.6 * i, 0.23, 0.58 + 0.15 * sin(i * 4)), 0.4, tile.herb + .25, 0.81 * i)
     spray(head.clone().multiplyScalar(0.73), radial(1, 0.065, 1.05), 0.22, tile.herb, 0.87)
   } else if (kind === 'heath') {
     // Loose shoots from one foot. Those in the middle stand, the others lean out between them.
@@ -230,12 +248,85 @@ export function plantShape(kind) {
     for (let i = 0; i < 3; i++) spray(radial(2.1 * i, .05, -.03), radial(2.1 * i, .13, 1 - .07 * i), .78, tile.meadowsweet, 1.05 * i, .05)
   } else if (kind === 'orpine') {
     for (let i = 0; i < 3; i++) spray(radial(2.1 * i, .06, -.04), radial(2.1 * i, .2, .97 - .08 * i), .86, tile.orpine, 1.05 * i, .05)
+  } else if (kind === 'whiteclover') {
+    // A low mat, highest in the middle, and three rows of heads that stand in it.
+    vertex(radial(0, 0, .1), .5, .375, tile.whiteclover)
+    for (let i = 0; i < 8; i++) {
+      const a = PI * i / 4
+      vertex(radial(a, .52, -.02), .5 + .485 * cos(a), .375 + .364 * sin(a), tile.whiteclover)
+      indices.push(0, 1 + (i + 1) % 8, 1 + i)
+    }
+    for (let i = 0; i < 3; i++) piece(radial(2.1 * i, .13, 0), radial(2.1 * i, .16, .175 - .015 * i), .84, tile.whiteclover, [.02, .757, .98, .99])
+  } else if (kind === 'silverweed') {
+    // Feather leaves bow outwards from one foot, with two runners between them and a flower.
+    for (let i = 0; i < 7; i++) {
+      const a = 2.4 * i, long = .5 - .055 * (i % 3), left = i % 4 === 1 ? .385 : .008
+      piece(radial(a, .02, -.02), radial(a, long, .03 + .05 * (i % 2)), .38 * long, tile.silverweed, [left, .01, left + .36, .97], .3 * sin(4 * i), .11)
+    }
+    for (const a of [1.3, 4.1]) piece(radial(a, .1, .02), radial(a + .2, .76, -.01), .24, tile.silverweed, [.77, .015, .99, .72])
+    piece(radial(.4, .08, .19), radial(.4, .15, .22), .075, tile.silverweed, [.77, .77, .99, .98])
+  } else if (kind === 'tallhawkweed') {
+    for (let i = 0; i < 3; i++) spray(radial(2.1 * i, .12, -.05), radial(2.1 * i, .2, 1 - .06 * i), .62, tile.tallhawkweed, 1.05 * i)
+  } else if (kind === 'dock') {
+    // Three groups of stems, and long leaves that bow outwards from their foot.
+    for (let i = 0; i < 3; i++) piece(radial(2.1 * i, .03, -.03), radial(2.1 * i, .09, .97 - .07 * i), .39, tile.dock, [0, 0, .63, 1], 1.05 * i)
+    for (let i = 0; i < 7; i++) {
+      const a = 2.4 * i + .5, long = .3 - .03 * (i % 3)
+      piece(radial(a, .02, -.02), radial(a, long, .02 + .07 * (i % 2)), .1, tile.dock, [.645, .01, .985, .99], .3 * sin(5 * i), .1)
+    }
   } else if (kind === 'seal') {
     // A loose row of stems that all lean towards the light.
     for (let i = 0; i < 5; i++) {
       const p = radial(2.4 * i, .3 * Math.sqrt(i) * .9, -.04), tilt = .3 * sin(2.3 * i)
       spray(p, p.clone().add(new T.Vector3(.12 * cos(tilt), 1 - .07 * i, .12 * sin(tilt) + .1 * (i % 2))), 1.05, tile.seal, .55 * sin(3 * i), .07)
     }
+  } else if (kind === 'bogbean' || kind === 'calla' || kind === 'cinquefoil') {
+    // Whole bunches of leaves that lean out to every side and close over the water. Each card has a
+    // knee: the stalks stand, and the leaves above it stand too or are held level. A slope between the
+    // two would show its edge to somebody on the bank.
+    const id = tile[kind], [count, wide, high, long, steep] = { bogbean: [6, 1.25, .42, .74, 1.3], calla: [5, 1.25, .46, .78, 1.2], cinquefoil: [4, 1, .38, .68, 1.35] }[kind]
+    for (let i = 0; i < count; i++) {
+      const level = i % 2 && kind !== 'cinquefoil', a = 2.4 * i, tilt = level ? .16 - .06 * i : steep - .09 * i
+      const side = radial(a + PI / 2 + .3 * sin(5 * i), wide / 2, 0), n = positions.length / 3, knee = radial(a, .12 + .08 * i, level ? high + .2 : high)
+      for (const [p, v] of [[radial(a, .06 + .04 * i, -.1), 0], [knee, .36], [knee.clone().add(radial(a + .4 * sin(3 * i), long * cos(tilt), long * sin(tilt))), 1]])
+        for (const s of [-1, 1]) vertex(p.clone().addScaledVector(side, s), (s + 1) / 2, v, id)
+      for (const k of [n, n + 2]) indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3)
+    }
+    // The fraction marks flowers and berries, on two crossed cards.
+    if (kind !== 'cinquefoil') for (const roll of [0, 1.57]) spray(radial(1, .22, .78), radial(1, .3, kind === 'calla' ? 1.16 : 1.31), .3, id + .25, roll)
+  } else if (kind === 'loosestrife') {
+    for (const roll of [0, 1.05, 2.1]) spray(radial(1, .01, -.04), radial(1, .03, .8), .46, tile.loosestrife, roll)
+  } else if (kind === 'lobelia') {
+    // Bare stems out of the water, each with a few small bells near the top.
+    for (let i = 0; i < 5; i++) {
+      const a = 2.4 * i, foot = radial(a, .15 * Math.sqrt(i), -.08), top = foot.clone().add(radial(a + 1, .02, .3 - .03 * i))
+      stem(foot, top, .003, .002, -5)
+      for (let k = 0; k < 3; k++) {
+        const p = foot.clone().lerp(top, .68 + .14 * k)
+        stem(p, p.clone().add(radial(a + 2.1 * k, .015, -.007)), .0025, .0055, -6)
+      }
+    }
+  } else if (kind === 'waterhorsetail') {
+    // Thin dark stems that end like a whip, with whorls of fine branches only lower down.
+    for (let i = 0; i < 5; i++) {
+      const foot = radial(2.4 * i, .16 * Math.sqrt(i), -.1), top = foot.clone().add(radial(5 * i, .06, 1.1 - .09 * i))
+      stem(foot, top, .006, .003, -7)
+      for (let k = 0; k < 28; k++) {
+        const whorl = floor(k / 7), p = foot.clone().lerp(top, .27 + .09 * whorl)
+        needle(p, p.clone().add(radial(.9 * k + whorl, .14 - .02 * whorl, .05)), .003, -4)
+      }
+    }
+  } else if (kind === 'umbel') {
+    // Cowbane and milk-parsley: one thin stem with feathered leaves, and flat umbels of small white balls.
+    const top = radial(1, .06, .94), second = radial(3.6, .16, .8)
+    stem(root, top, .005, .003, -4)
+    stem(radial(1, .035, .5), second, .003, .002, -4)
+    for (const [p, wide] of [[top, .06], [second, .042]]) for (let k = 0; k < 10; k++) {
+      const r = wide * Math.sqrt((k + .5) / 10), q = p.clone().add(radial(2.4 * k, r, .035 - 2 * r * r))
+      needle(p, q, .002, -4)
+      stem(p.clone().lerp(q, .5), q, .003, .0095, -6)
+    }
+    for (let i = 0; i < 4; i++) spray(radial(2.4 * i, .02, .04 + .13 * i), radial(2.4 * i, .32 - .04 * i, .2 + .15 * i), .28 - .03 * i, tile.divided, .3 * sin(3 * i), .05, 2)
   } else if (kind === 'fir') {
     const top = radial(1, .02, .94)
     stem(root, top, .019, .003, -1)
@@ -453,10 +544,19 @@ export const seasonal = {
   bracken: [.5, .7, .9, 1], fern: [.55, 1, 1, 1], oakfern: [.65, .8, .9, .35], reed: [.5, 1, 1, 1], hairgrass: [.8, 1, 1, 1], sward: [.75, 1, 1, 1],
   mugwort: [.35, 1, 1, 1], meadowsweet: [.7, 1, 1, 1], horsetail: [.75, 1, .8, .6], grass: [.6, 1, 1, 1], cream: [.75, 1, 1, 1], clover: [.7, 1, 1, 1],
   bramble: [.75, 1, 1, 1], strawberry: [.85, 1, 1, 1], maylily: [.8, 1, 1, .6], lily: [.9, 1, .9, .75], seal: [1, 1, 1, .5], cowwheat: [1, 1, .85, .15],
+  whiteclover: [.7, 1, .9, 1], silverweed: [.6, .8, 1, .8], tallhawkweed: [.35, 1, 1, 1], dock: [.5, 1, 1, .8],
+  bogbean: [.7, 1, 1, .5], cinquefoil: [.5, 1, 1, 1], calla: [.7, 1, 1, .4], loosestrife: [.6, 1, 1, 1], lobelia: [1, 0, 1, .5],
+  waterhorsetail: [.6, 1, .95, .7], umbel: [.4, 1, .9, .6],
 }
+// What stands above the snow in winter, as the share of the plants: the brown stalks of mugwort and
+// meadowsweet, some plumes of small-reed and the tips of the heather. The plant records of the region
+// name them from January to March. The shares are estimates.
+export const standing = { mugwort: .35, meadowsweet: .5, reed: .12, heath: .5 }
+// How far their feet are down in the snow.
+const buried = { heath: .2 }
 // `time` counts from spring.
 export const grownTo = (kind, time) => time % 2 ? 1 : seasonal[kind]?.[time] ?? 1
-export const stillUp = (kind, time) => time % 2 ? 1 : seasonal[kind]?.[time + 1] ?? 1
+export const stillUp = (kind, time) => time === 3 ? woodyKinds.has(kind) ? 1 : standing[kind] ?? 0 : time === 1 ? 1 : seasonal[kind]?.[time + 1] ?? 1
 
 // `high` tells how high the plants of a patch can stand.
 export function wildPlants(scene, patches, season, overcast, breeze, small, atlas = plantAtlas(), high = () => Infinity) {
@@ -476,7 +576,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
       attribute vec3 surface;
       uniform vec3 season;
       varying vec3 st, toEye;
-      varying float fade, tone, light;
+      varying float fade, light;
+      flat varying float tone;
       ${breezeGLSL}
       ${detailGLSL}
       void main(){
@@ -511,9 +612,20 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           else if(season.x<.5)st.z=${tile.lily}.;
         }
         else if(st.z==${tile.heather}. && root.w<${heatherHeight}) st.z=${tile.lingon}.;
+        // Every fifth bogbean and every third water arum flowers at the end of spring. In July one
+        // arum in ten has red berries. They stand in the lower corners of the two pictures.
+        else if(st.z==${tile.bogbean + .25}||st.z==${tile.calla + .25}) {
+          bool arum=st.z>${tile.calla}.;
+          if(fract(seed.x*13.+seed.y*7.)>=(season.x>.5?(arum?.33:.2):arum&&season.y<.5?.1:0.)){gl_Position=vec4(2.,2.,2.,1.);return;}
+          st.xy=vec2(season.x>.5?.008:.772,0.)+(arum?vec2(.22,.3):vec2(.18,.35))*st.xy;
+        }
+        // Lobelia and white umbels come up only after spring.
+        else if(st.z< -4.5 && st.z> -6.5 && season.x>.5) {gl_Position=vec4(2.,2.,2.,1.);return;}
         tone=seed.y;
         // The mats touch, so none of them may be much lighter than the next.
-        light=(surface.z==${tile.hawkmat}.?1.24+.1*seed.x:.68+.51*seed.x)*(.41+.69*smoothstep(-.06,surface.z==${tile.maylily + .25}?.42:surface.z==${tile.lichen}.?.3:surface.z==${tile.hawkmat}.?.05:.85,position.y));
+        light=(surface.z==${tile.hawkmat}.?1.24+.1*seed.x:.68+.51*seed.x)*(.41+.69*smoothstep(-.06,surface.z==${tile.maylily + .25}?.42:surface.z==${tile.lichen}.?.3:surface.z==${tile.hawkmat}.?.05:surface.z==${tile.silverweed}.?.15:surface.z==${tile.dock}.?.35:.85,position.y));
+        // A mat of clover gets its light up to the rim.
+        if(surface.z==${tile.whiteclover}.) light=(.68+.51*seed.x)*(.8+.3*smoothstep(-.06,.1,position.y));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
@@ -521,7 +633,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
       uniform vec3 season;
       uniform float overcast;
       varying vec3 st, toEye;
-      varying float fade, tone, light;
+      varying float fade, light;
+      flat varying float tone;
       ${detailGLSL}
       void main(){
         float cover=fade;
@@ -529,9 +642,10 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
         if(cover<1. && treeDither(gl_FragCoord.xy)>=cover) discard;
         vec3 c;
         if(st.z<0.){
-          c=st.z< -3.5?mix(vec3(.13,.19,.055),vec3(.3,.17,.06),season.y):st.z< -2.5?vec3(.135,.106,.079):st.z< -1.5?vec3(.162,.048,.045):vec3(.119,.057,.032);
+          c=st.z< -6.5?mix(vec3(.058,.105,.042),vec3(.2,.13,.05),.8*season.y):st.z< -5.5?mix(vec3(.68,.74,.7),vec3(.2,.13,.07),season.y):st.z< -4.5?vec3(.047,.058,.037):st.z< -3.5?mix(vec3(.13,.19,.055),vec3(.3,.17,.06),season.y):st.z< -2.5?vec3(.135,.106,.079):st.z< -1.5?vec3(.162,.048,.045):vec3(.119,.057,.032);
           float fleck=sin(37.*st.x+sin(212.*st.y))*sin(21.*st.x+57.*st.y);
           c*=.82+.28*st.x+.13*st.y+.18*fleck;
+          if(season.z>.5 && st.z>-2.5 && st.z<-1.5)c=vec3(.13,.085,.055)*(.8+.4*st.x);
         } else {
           float id=floor(st.z+.5);
           vec2 cell=vec2(mod(id,4.),${atlasRows - 1}.-floor(id/4.));
@@ -542,7 +656,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           if(id==${tile.heather}. && length(vec2(dFdx(st.y),dFdy(st.y)))<.3*length(vec2(dFdx(st.x),dFdy(st.x))))discard;
           vec3 rgb=min(vec3(1.),t.rgb/max(t.a,.47));
           c=rgb*rgb*(.62+.49*st.y);
-          if(id==${tile.mat}.) c*=st.z>${tile.mat}.1?vec3(3.3,2.4,2.1):vec3(1.18,1.32,1.34);
+          if(id==${tile.mat}.) c*=st.z>${tile.mat}.1?vec3(1.56,2.,1.43):vec3(1.9);
           if(id>${tile.fir}.5) {
             // Painted in the colours of the photographs already. Spring has no yellow on the
             // cow-wheat, no plumes on the grasses and no berries. May lily is over or still in bud.
@@ -628,6 +742,79 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
             }
             c=mix(c,straw,season.y*dryness);
           }
+          if(season.z>.5){
+            // Brown stalks with their seed heads stand above the snow, and it lies on the heather.
+            if(id==${tile.divided}. || id==${tile.blades}.)discard;
+            if(id==${tile.herb}.){
+              // Mugwort keeps a loose head of short twigs with small round fruits.
+              float off=abs(st.x-.5);
+              if(st.z>${tile.herb}.1 || st.y<.2 || (off>.035 && length(fract(vec2(st.x*11.,st.y*15.+5.*off))-.5)>.4))discard;
+              c=vec3(.17,.11,.065)*(.45+.9*rgb.g);
+            }
+            else if(id==${tile.meadowsweet}.){if(rgb.g>rgb.r)discard;c=vec3(.2,.13,.08)*(.4+rgb.g);}
+            else if(id==${tile.plume}.)c=mix(c,vec3(1.5,1.16,.75)*c.g,.8);
+            else if(id==${tile.heather}.)c=mix(vec3(.15,.09,.06)*(.4+.8*rgb.g),vec3(.67,.73,.79),.5*smoothstep(.75,1.,st.y));
+          }
+          // Wood sorrel flowers in May, with small white stars all over its mats.
+          if(season.x>.5 && st.z>${tile.mat}.1 && st.z<${tile.mat}.5){
+            vec2 q=st.xy*3.+7.*tone, k=floor(q);
+            float w=max(fwidth(q.x),fwidth(q.y)), dice=fract(sin(dot(k+17.*tone,vec2(12.9898,78.233)))*43758.5453);
+            q-=k+.32+.36*fract(vec2(7.,13.)*dice);
+            float star=length(q)*(1.+.22*cos(5.*atan(q.y,q.x)+6.*dice));
+            c=mix(c,vec3(1.1,1.08,1.1)-vec3(.3,.35,.9)*step(star,.035),step(.7,dice)*(1.-smoothstep(.16,.16+w,star))*(1.-smoothstep(.25,.7,w)));
+          }
+          // Plants of road edges and railway banks.
+          if(id>${tile.meadowsweet}.5 && id<${tile.dock}.5) {
+            c=rgb*rgb*.8;
+            if(id==${tile.whiteclover}.) {
+              // The leaves stay green till the snow comes, only duller. The heads open in summer and are
+              // brown by autumn.
+              float head=smoothstep(-.05,-.015,rgb.r-rgb.g);
+              if(season.x>.5 && st.y>.753)discard;
+              c=mix(c,vec3(.95,.86,.42)*c.g,season.y*.45);
+              c=mix(c,vec3(.12,.17,.1),head*season.x);
+              c=mix(c,vec3(.24,.15,.09)*(.3+.7*rgb.g),head*season.y);
+            } else if(id==${tile.silverweed}.) {
+              // One plant in four has its flower open in July. By autumn every fourth leaf is red.
+              if(st.x>.76 && st.y>.75 && (tone>.25 || season.x+season.y>.5))discard;
+              if(st.x>.375 && st.x<.76)c=mix(c,vec3(1.9,.72,.2)*c.g,season.y);
+            } else if(id==${tile.tallhawkweed}.) {
+              // In autumn its leaves are yellow-brown and tan tufts stand where the flowers were.
+              float gold=smoothstep(.3,.45,rgb.r-rgb.b)*step(.55,st.y);
+              if(gold>.5 && season.x>.5)discard;
+              c*=mix(vec3(1.35,1.5,1.6),vec3(1.),gold);
+              c=mix(c,mix(vec3(1.35,1.,.45)*c.g,vec3(.36,.29,.2),gold),season.y*.75);
+            } else {
+              // Dock has only its long leaves in late May. In July every other plant is already brown with
+              // fruit, and by autumn the stems are dead and dark.
+              bool stems=st.x<.63;
+              if(stems && season.x>.5)discard;
+              float fruit=stems?smoothstep(-.14,-.09,rgb.r-rgb.g):0.;
+              c=mix(c,mix(vec3(.29,.15,.075),vec3(.13,.045,.028),season.y)*(.5+rgb.g),fruit*max(step(.5,tone)*.8,season.y));
+              c=mix(c,vec3(1.5,.8,.3)*c.g,season.y*.5*(1.-fruit));
+            }
+          }
+          // The plants of the lake shore.
+          if(id>${tile.bogbean}.-.5&&id<${tile.loosestrife}.5) {
+            bool bloom=st.z>id+.1;
+            if(bloom) c=rgb*rgb*.85;
+            else if(id==${tile.bogbean}.?st.x<.19&&st.y<.35:id==${tile.calla}.&&abs(st.x-.5)>.28&&st.y<.3)discard;
+            else c*=mix(.6,1.12,smoothstep(.15,.65,st.y));
+            if(id==${tile.bogbean}.&&!bloom) c=mix(c*mix(vec3(1.),vec3(1.02,1.12,.8),season.x),vec3(.66,.6,.13)*c.g,season.y*(.75+.25*tone));
+            else if(id==${tile.cinquefoil}.) {
+              // Only every fourth plant is in flower, and in spring it is all blue-green leaves.
+              if(rgb.r>1.9*rgb.g&&(tone>.25||season.x+season.y>.5))discard;
+              c=mix(mix(c,vec3(.42,.84,.55)*c.g,season.x),vec3(.68,.33,.16)*c.g,season.y*(.8+.2*tone));
+            }
+            // One leaf in fifteen is yellow already in July, and all of them in autumn.
+            else if(id==${tile.calla}.&&!bloom) c=mix(c,vec3(1.75,1.35,.2)*c.g,max(.92*season.y,.8*(1.-season.x)*step(.86,tone)*step(st.x,.42)*step(.5,st.y)));
+            else if(id==${tile.loosestrife}.) {
+              // The flowers open in July. Before that the top is green, and afterwards brown.
+              float petal=smoothstep(.45,.6,rgb.r-rgb.b)*step(.6,st.y);
+              c=mix(c,vec3(.14,.22,.05)*(.5+.6*rgb.g),petal*season.x);
+              c=mix(c,vec3(.19,.105,.04)*(.3+.9*rgb.g),season.y*(.7+.3*tone));
+            }
+          }
         }
         gl_FragColor=vec4(c*light*mix(vec3(1.),vec3(.63,.74,.81),overcast),1.);
         #include <colorspace_fragment>
@@ -648,6 +835,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
   // follows the surface. Winter batches contain just wood and needles.
   function stampPlants(stamp) {
     for (const { roots, woody } of groups) {
+      if (!woody && season.value.z > .5) continue
       for (let i = 0; i < roots.length; i += 4) {
         const size = Math.abs(roots[i + 3])
         stamp(roots[i], roots[i + 2], 0.18 + size * (woody ? 0.29 : 0.52), woody ? 0.92 : 0.56)
@@ -668,11 +856,15 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
     if (x === centre.x && y === centre.y && z === centre.z && lastSeason.equals(season.value)) return
     centre.set(x, y, z)
     lastSeason.copy(season.value)
-    const winter = season.value.z, time = winter > .5 ? 3 : season.value.y > .5 ? 2 : season.value.x > .5 ? 0 : 1
+    const time = season.value.z > .5 ? 3 : season.value.y > .5 ? 2 : season.value.x > .5 ? 0 : 1
     for (const g of groups) {
+      const { name } = g.mesh
       g.roots.length = 0
-      g.size = grownTo(g.mesh.name, time)
-      g.share = stillUp(g.mesh.name, time)
+      g.size = grownTo(name, time)
+      g.share = stillUp(name, time)
+      g.down = time < 3 || g.woody ? 0 : buried[name] ?? .3
+      // Lower bushes are lingonberries, and lie under the snow.
+      g.least = time === 3 && name === 'heath' ? heatherHeight : 0
     }
     for (let a = x - tiles; a <= x + tiles; a++) {
       for (let b = z - tiles; b <= z + tiles; b++) {
@@ -682,9 +874,9 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
         if (!rows) continue
         for (let i = 0; i < rows.length; i += 5) {
           const group = groups[rows[i + 4]]
-          if (winter && !group.woody) continue
+          if (!group.share || rows[i + 3] < group.least) continue
           const u = rows[i],
-            v = rows[i + 1],
+            v = rows[i + 1] - group.down,
             w = rows[i + 2]
           if (group.share < 1 && ((u * 7.13 + w * 3.71) % 1 + 1) % 1 >= group.share) continue
           const dx = Math.max(0, Math.abs(u - x * 16 - 8) - 8)

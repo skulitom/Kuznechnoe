@@ -509,6 +509,38 @@ test('a side of a box or a rod turned half round is the side across from it, so 
   }
 })
 
+test('a post of any other shape or material keeps all its sides, near and far, and its own program', () => {
+  const camera = new T.PerspectiveCamera(), paint = options => new T.MeshLambertMaterial(options), box = () => new T.BoxGeometry()
+  for (const [geo, material] of [
+    [new T.CylinderGeometry(1, 1, 1, 8), paint()], [new T.CylinderGeometry(.6, 1, 1, 6), paint()], [new T.CylinderGeometry(1, 1, 1, 6, 1, true), paint()],
+    [new T.BoxGeometry(1, 1, 1, 2), paint()], [box().translate(0, .5, 0), paint()], [new T.IcosahedronGeometry(), paint()],
+    [box(), paint({ side: T.DoubleSide, transparent: true })], [box(), Object.assign(paint(), { onBeforeCompile() {} })], [box(), new T.ShaderMaterial()],
+  ]) {
+    const { index } = geo, { onBeforeCompile } = material, mesh = propMesh(geo, material, [[new T.Matrix4(), 0xffffff]])
+    for (const z of [3, 3000]) {
+      camera.position.z = z
+      mesh.onBeforeRender({ domElement: { height: 1080 } }, null, camera)
+      assert.equal(geo.index, index)
+    }
+    assert.equal(material.onBeforeCompile, onBeforeCompile)
+  }
+})
+
+test('posts and rails that join the scene later keep the last step of the colours and what else their paint has', () => {
+  const scene = new T.Scene(), shape = new T.BoxGeometry(), plain = new T.MeshLambertMaterial(), mossy = new T.MeshLambertMaterial(), times = (text, part) => text.split(part).length - 1
+  mossy.onBeforeCompile = shader => { shader.fragmentShader += '// moss' }
+  sceneOutput({}).attach(scene)
+  // One paint for two batches, and each of them joins the scene at once.
+  for (const paint of [plain, mossy]) for (const x of [0, 400]) scene.add(propMesh(shape, paint, [[new T.Matrix4().setPosition(x, 0, 0), 0xffffff]]))
+  for (const paint of [plain, mossy]) {
+    const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+    paint.onBeforeCompile(shader, {})
+    assert.deepEqual(['if (toScreen)', '// moss'].map(part => times(shader.fragmentShader, part)), [1, +(paint === mossy)])
+    // What has a program of its own is drawn whole.
+    assert.equal(times(shader.vertexShader, 'faceTheEye();'), +(paint === plain))
+  }
+})
+
 test('distant roofs keep all four sheet corners and restore corrugations at higher resolution', () => {
   const roofs = yardRoofs(), scene = new T.Scene(), camera = new T.PerspectiveCamera(90)
   roofs.cover(new T.Vector3(), new T.Vector3(3, 0, 0), new T.Vector3(0, -1, 3), 0xffffff)
@@ -1151,6 +1183,51 @@ test('a group in which nothing moves rests as a whole, and wakes for whatever is
   frame()
   assert.equal(x(door), 2)
   assert.equal(count, 2)
+})
+
+test('a shop goes on resting after its room has been furnished, and the room is in place as soon as it is shown', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.6, .1, 400), shape = new T.BoxGeometry()
+  scene.matrixAutoUpdate = false
+  const renderer = { shadowMap: { enabled: false }, renderLists: {} }
+  // A house stands in front of everything.
+  skipStill(scene)(renderer, { revision: 1, hidden: () => true })
+  shape.computeBoundingSphere()
+  scene.add(camera)
+  // The room comes before the shop has come to rest or after that, out of sight or before somebody's eyes.
+  // A flat lies deeper inside its house.
+  for (const wait of [20, 41, 100, 102]) for (const way of ['unseen', 'seen', 'deep inside']) {
+    const shop = new T.Group(), hall = new T.Group(), room = new T.Group(), goods = new T.Mesh(shape), told = `${way}, after ${wait} frames`
+    const drawn = (frames, move = 0) => {
+      let given
+      for (let i = 0; i < frames; i++) {
+        goods.position.y += move
+        scene.updateMatrixWorld()
+        scene.onBeforeRender(renderer, scene, camera, null)
+        given = scene.children.includes(shop)
+        scene.onAfterRender(renderer, scene, camera)
+      }
+      return given
+    }
+    hall.add(new T.Mesh(shape))
+    shop.add(new T.Mesh(shape), hall)
+    shop.position.set(2, 0, -50)
+    scene.add(shop)
+    drawn(wait)
+    room.add(goods)
+    room.visible = way === 'seen'
+    ;(way === 'deep inside' ? hall : shop).add(room)
+    if (!room.visible) {
+      assert.equal(drawn(60), false, told)
+      assert.equal(drawn(60, .1), false, 'nobody sees what stirs in there')
+      room.visible = true
+    }
+    goods.position.x = 3
+    assert.equal(drawn(1), true, told)
+    assert.equal(goods.matrixWorld.elements[12], 5, told)
+    assert.equal(drawn(60), false, 'it rests again with the room in it')
+    assert.equal(drawn(60, .1), true, 'something moves in it')
+    scene.remove(shop)
+  }
 })
 
 test('a drawing is given only what can be in view, and the scene gets its whole list back', () => {

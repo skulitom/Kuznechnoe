@@ -129,7 +129,7 @@ function behindTill(kit) {
 // Wine along the left wall and groceries across the back.
 function walls(kit) {
   const levels = [0.16, 0.53, 0.9, 1.26, 1.62], top = 1.98
-  shelving(kit, against(kit, room.left, wines.front, 1, 0), 0.02, wines.back - wines.front, wines.right - wines.left, levels, top, [stock.red, stock.red.toReversed(), stock.white, stock.white.toReversed()], [['redRow', 1.13, 0.17], ['whiteRow', 1.13, 0.17]])
+  shelving(kit, against(kit, room.left, wines.front, 1, 0), 0.02, wines.back - wines.front, wines.right - wines.left, levels, top, [stock.red, [...stock.red].reverse(), stock.white, [...stock.white].reverse()], [['redRow', 1.13, 0.17], ['whiteRow', 1.13, 0.17]])
   const w = against(kit, rack.left, room.back, 0, -1), long = rack.right - rack.left, deep = rack.back - rack.front, order = ['tins', 'grocery', 'tea', 'sweets']
   shelving(kit, w, 0, long, deep, [0.18, 0.55, 0.92, 1.27, 1.62], top, order.map(id => stock[id]), order.map(id => ['head_' + id, 0.92, 0.152]))
   // Printed gift tins and boxes on top, out of reach.

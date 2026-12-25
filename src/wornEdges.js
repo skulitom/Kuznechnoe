@@ -25,24 +25,24 @@ export function wornEdges(buildings = []) {
       // Pale paving is concrete, whichever batch it was laid in.
       const type = kind === 'asphalt' && colour.g > .42 ? 'slab' : kind
       // Levelled forecourts have kerbs and walls of their own. They still
-      // hide the edges of whatever they are laid against.
-      if (height !== level) return file({ ring, lift: 0, kind: type }, ...box(ring))
+      // hide the edges of whatever they are laid against. Loose sand on a yard thins out by itself.
+      if (height !== level || kind === 'margin') return file({ ring, lift: 0, kind: type }, ...box(ring))
       let area = 0
       ring.forEach(([x, z], i) => {
         const [u, v] = ring[(i + 1) % ring.length]
         area += x * v - u * z
       })
-      if (abs(area) < 3) return
       const pad = { ring, lift, kind: type, turn: area > 0 ? 1 : -1 }
-      pads.push(pad)
       file(pad, ...box(ring))
+      if (abs(area) >= 3) pads.push(pad)
     }
   }
-  function strip(points, width, lift, kind) {
+  // The outer part of a strip is loose, up to `loose` metres from its edge.
+  function strip(points, width, lift, kind, loose = 0) {
     for (let i = 1; i < points.length; i++) {
       const { x, z } = points[i - 1], dx = points[i].x - x, dz = points[i].z - z
       const d2 = dx * dx + dz * dz, r = width / 2
-      if (d2 > 0) file({ x, z, dx, dz, inv: 1 / d2, r, lift, kind, first: i === 1, last: i === points.length - 1 },
+      if (d2 > 0) file({ x, z, dx, dz, inv: 1 / d2, r, lift, kind, loose, first: i === 1, last: i === points.length - 1 },
         min(x, x + dx) - r, min(z, z + dz) - r, max(x, x + dx) + r, max(z, z + dz) + r)
     }
   }
@@ -51,12 +51,12 @@ export function wornEdges(buildings = []) {
   function meets(pad, x, z) {
     let found = 2
     for (const item of near(x, z)) {
-      if (item === pad || beyond(item, x, z)) continue
+      if (item === pad || item.kind === 'margin' || beyond(item, x, z)) continue
       if (item.ring) {
         if (!inside(item.ring, x, z)) continue
         if (item.wall || item.lift > pad.lift + .0015) return 0
       } else {
-        if (!along(item, x, z)) continue
+        if (!along(item, x, z, item.r)) continue
         if (item.lift > pad.lift) return 0
       }
       if (item.kind === pad.kind) return 0
@@ -65,12 +65,30 @@ export function wornEdges(buildings = []) {
     return found
   }
 
+  const yard = (x, z) => near(x, z).some(item => item.ring && item.kind !== 'margin' && inside(item.ring, x, z))
+
+  // How high the loose margin of a road lies on the soil, 0 beside it, and nothing where the ground is paved or driven on.
+  function footing(x, z) {
+    let top = 0
+    for (const item of near(x, z)) {
+      if (item.wall || beyond(item, x, z)) continue
+      if (item.ring) {
+        if (inside(item.ring, x, z)) return
+      } else if (along(item, x, z, item.r)) {
+        if (item.loose < item.r && along(item, x, z, item.r - item.loose)) return
+        top = max(top, item.lift)
+      }
+    }
+    return top
+  }
+
   // Dead ends. A strip stops square at its last mapped point.
   function ends(nodes) {
     for (const { x, z, arms } of nodes) {
       if (arms.length !== 1 || arms[0].surface === 'foot') continue
       const [{ dx, dz, width, height }] = arms
-      if (meets({ lift: height }, x - dx * .5, z - dz * .5) !== 2) continue
+      // Nothing where paving carries on, nor where the end only just looks out from under a road.
+      if (meets({ lift: height }, x - dx * .5, z - dz * .5) !== 2 || !meets({ lift: height }, x + dx, z + dz)) continue
       const r = width / 2
       outline.push({ x: x - dz * r, z: z + dx * r, dx: 2 * dz * r, dz: -2 * dx * r, side: 1, lift: height, style: 3 })
     }
@@ -122,8 +140,10 @@ export function wornEdges(buildings = []) {
     if (plants) tufts(plants.grass, H)
     const tiles = new Map()
     for (const part of outline) {
-      const { x, z, dx, dz, lift, style } = part
-      const reach = style === 3 ? 1.75 : 1.05
+      const { x, z, dx, dz, style } = part
+      // Along a raised terrace the soil lies at its foot.
+      const lift = part.lift > .12 ? .03 : part.lift
+      const reach = style === 3 ? 1.5 : 1.05
       const level = Math.round(lift * 1000)
       for (let i = floor((min(x, x + dx) - reach) / cell); i <= floor((max(x, x + dx) + reach) / cell); i++)
         for (let j = floor((min(z, z + dz) - reach) / cell); j <= floor((max(z, z + dz) + reach) / cell); j++) {
@@ -156,6 +176,7 @@ export function wornEdges(buildings = []) {
     }
     const field = new T.DataTexture(data, columns * 2, rows, T.RGBAFormat, T.FloatType)
     field.needsUpdate = true
+    ground.draped = [{ from: 0, to: ground.vertices.length / 3, height: H }]
     const mesh = ground.finish(scene, assets.gravel_road, { transparent: true, depthWrite: false, side: T.FrontSide })
     mesh.renderOrder = -2.75 // over the footpaths, under the junctions
     mesh.material.userData.pavement = true
@@ -169,7 +190,7 @@ export function wornEdges(buildings = []) {
       looseGround(shader, assets)
     }
   }
-  return { collect, strip, ends, draw, trace, paved, laid, outline }
+  return { collect, strip, ends, draw, trace, paved, laid, yard, footing, outline }
 }
 
 // Signed distance to the nearest exposed edge, positive on the paving. Round
@@ -178,7 +199,7 @@ const rim = `
   vec2 p = vMapUv;
   ivec3 tile = ivec3(vColor + .5);
   int cols = textureSize(outline, 0).x / 2;
-  float near = 100., side = -1., square = -1., second = 100.;
+  float near = 100., side = -1., square = -1., second = 100., end = -10., back = 0.;
   vec4 style = vec4(0.);
   for (int i = 0; i < tile.z; i++) {
     int col = tile.x + i;
@@ -186,9 +207,21 @@ const rim = `
     vec4 line = texelFetch(outline, loc, 0);
     vec4 kind = texelFetch(outline, loc + ivec2(1,0), 0);
     vec2 v = p - line.xy;
+    float across = (v.x * line.w - v.y * line.z) * sqrt(kind.x) * kind.y;
+    if (kind.z > 2.5) {
+      // A dead end wears round within the width of its lane.
+      float wide = .5 / sqrt(kind.x), bow = min(wide, .95);
+      vec2 q = vec2(abs(dot(v, line.zw) * kind.x * 2. - 1.) * wide - wide - .12, across - bow) + bow;
+      float within = bow - length(max(q, 0.)) - min(max(q.x, q.y), 0.);
+      // A short pad has another end close by.
+      if (across > -1.7 && within > end) {
+        end = within;
+        back = -across;
+      }
+      continue;
+    }
     float d = length(v - line.zw * clamp(dot(v, line.zw) * kind.x, 0., 1.));
     // At a shared corner the edge seen most squarely decides the side.
-    float across = (v.x * line.w - v.y * line.z) * sqrt(kind.x) * kind.y;
     if (d < near - .001 || (d < near + .001 && abs(across) > square)) {
       if (near < 99. && abs(d - near) > .02) second = near;
       near = d;
@@ -197,8 +230,8 @@ const rim = `
     } else second = min(second, d);
     style[int(kind.z + .5)] += exp2(-5. * d);
   }
+  if (near > 1.05 && end < -.3) discard;
   style /= max(.0001, dot(style, vec4(1.)));
-  if (near > 1.75) discard;
   float edge = near * side;
   if (side > 0.) edge -= .16 * smoothstep(.7, .0, second - near) * smoothstep(1.1, .1, near);
   float fine = texture2D(aggregate, p * 1.31).g - .266;
@@ -208,15 +241,22 @@ const rim = `
   float silt = texture2D(map, p * .193).g - .35;
   float speck = texture2D(map, p.yx * 1.61).g - .35;
   float wander = clamp(.42 * grit + .62 * stones + 1.15 * wash + .7 * silt, -.3, .3);
-  // slab, joint, pad against grass, dead end
-  float inner = dot(style, vec4(.13, .3, .56, 1.25));
-  float outer = dot(style, vec4(.24, .26, .62, 1.15));
-  float e = edge + wander * dot(style, vec4(.45, .8, 1., 1.9)) + .1 * fine;
+  // slab, joint, pad against grass
+  float inner = max(.1, dot(style.xyz, vec3(.13, .3, .56)));
+  float outer = max(.1, dot(style.xyz, vec3(.24, .26, .62)));
+  float e = edge + wander * dot(style.xyz, vec3(.45, .8, 1.)) + .1 * fine;
   float cover = smoothstep(-outer, -.34 * outer, e) * (1. - smoothstep(.12 * inner, inner, e));
   float joint = style.y;
   // Dust lies thinly over other paving and collects in the joint itself.
   float seam = (1. - smoothstep(.015, .085, abs(edge + .16 * wander) + .1 * grit));
   cover = mix(cover, max(cover * smoothstep(-.12, .2, wash + .8 * silt + .5 * grit) * .62, seam * .5), joint);
+  float moist = smoothstep(-.6 * outer, .55 * inner, e);
+  end += wander + .1 * fine;
+  float tail = smoothstep(.0, .5, end) * (1. - smoothstep(.1, 1.15, back + 1.6 * wander));
+  if (tail > cover) {
+    cover = tail;
+    moist = smoothstep(.1, .9, end);
+  }
   if (cover < .004) discard;
   // The stones and grains themselves come from grit.js.
   float grain = clamp(.97 + .25 * fine + .5 * grit + .7 * stones + .25 * speck, .55, 1.5);
@@ -224,7 +264,7 @@ const rim = `
   vec3 earth = mix(vec3(.158,.118,.072), vec3(.335,.27,.2), tint);
   vec3 dust = mix(vec3(.3,.252,.195), vec3(.44,.375,.3), tint);
   // Dark damp soil under the grass roots, paler dust where wheels carry it.
-  vec3 soil = mix(earth * .74, dust, smoothstep(-.6 * outer, .55 * inner, e));
+  vec3 soil = mix(earth * .74, dust, moist);
   soil = mix(soil, vec3(.52,.475,.4), .15 * smoothstep(.13, .33, fine + .7 * grit));
   soil *= grain;
   soil = mix(soil, vec3(.085,.077,.066) * grain, joint * seam * .8);

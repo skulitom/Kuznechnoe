@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { treeShape } from './treeDetail.js'
 
 // A distant tree is a picture of the solid one that stands there when the walker comes
 // close. Each form is photographed from several sides at the start, and the mirrored
@@ -79,7 +80,7 @@ export const viewGLSL = `
     vec2 sheet=vec2(${width}.,bare>.5?${tall.bare}.:${tall.leafy}.);
     cell=(form<${upright}?vec2(${standing.cell.map(n => n + '.')}):vec2(${sprays.cell.map(n => n + '.')}))/sheet;
     vec2 first=form<${upright}?vec2(${standing.views}.*(float(form)-(bare>.5?${needled}.:0.)),0.)
-      :vec2(form<11?${sprays.views}.*mod(species.x,2.):0.,float(form-${upright})+(bare>.5?${spraysFrom(true) / sprays.cell[1]}.:${spraysFrom(false) / sprays.cell[1]}.));
+      :vec2(form<11?${sprays.views}.*mod(floor(species.x+.01),2.):0.,float(form-${upright})+(bare>.5?${spraysFrom(true) / sprays.cell[1]}.:${spraysFrom(false) / sprays.cell[1]}.));
     one=viewAt(floor(turn),views,first,cell);
     other=viewAt(floor(turn)+1.,views,first,cell);
     between=smoothstep(.4,.6,fract(turn));
@@ -106,7 +107,7 @@ export const viewGLSL = `
 // Take the pictures with the shader of the solid trees. A shape is drawn at twice the size
 // of its cell and halved, which smooths the twigs. The leafless ones wait for the first need.
 export function treeViews({ vertexShader, fragmentShader, uniforms, shapes, small }) {
-  const scale = small ? 0.5 : 1, frames = forms.map(({ type }) => frameOf(shapes[type]))
+  const scale = small ? 0.5 : 1, frames = forms.map(({ type }) => frameOf(treeShape(type, null, true)))
   const target = bare => {
     const [w, h] = sheetSize(bare)
     return new T.WebGLRenderTarget(w * scale, h * scale, {

@@ -150,7 +150,15 @@ export function atlas(canvas, data, H, redraw = () => {}) {
     c.font = '650 ' + size + 'px "Onest Variable", sans-serif'
     return c.measureText(text).width
   }
-  function draw(state, origin, friends, layout) {
+  // Metres of the map onto a canvas over the whole window.
+  function onto(c, d) {
+    c.setTransform(d, 0, 0, d, 0, 0)
+    c.translate(innerWidth / 2, innerHeight * 0.48)
+    c.scale(view.scale, view.scale)
+    c.translate(-view.x, -view.z)
+    c.lineJoin = c.lineCap = 'round'
+  }
+  function draw(state, layout) {
     const d = Math.min(devicePixelRatio, 2),
       s = view.scale
     if (canvas.width !== Math.floor(innerWidth * d) || canvas.height !== Math.floor(innerHeight * d)) {
@@ -161,10 +169,7 @@ export function atlas(canvas, data, H, redraw = () => {}) {
     c.setTransform(d, 0, 0, d, 0, 0)
     c.fillStyle = '#dce7d6'
     c.fillRect(0, 0, innerWidth, innerHeight)
-    c.translate(innerWidth / 2, innerHeight * 0.48)
-    c.scale(s, s)
-    c.translate(-view.x, -view.z)
-    c.lineJoin = c.lineCap = 'round'
+    onto(c, d)
     const fill = (p, color) => {
       c.fillStyle = color
       c.fill(path(p))
@@ -514,6 +519,12 @@ export function atlas(canvas, data, H, redraw = () => {}) {
       for (const { path } of open) c.stroke(path)
       c.restore()
     }
+  }
+  // Where I am, and where friends are, over whatever has been drawn on the map.
+  // `mine` is the colour of my number on a walk together. Then my arrow wears it like my lines do.
+  function people(c, d, origin, friends, mine) {
+    const s = view.scale
+    onto(c, d)
     if (origin) {
       c.save()
       c.translate(origin.x, origin.z)
@@ -533,10 +544,10 @@ export function atlas(canvas, data, H, redraw = () => {}) {
       c.lineTo(0, 6)
       c.lineTo(-10, 10)
       c.closePath()
-      c.fillStyle = '#056aa0'
+      c.fillStyle = mine ?? '#056aa0'
       c.fill()
       c.lineWidth = 2.5
-      c.strokeStyle = 'white'
+      c.strokeStyle = mine ? '#152d30' : 'white'
       c.stroke()
       c.restore()
     }
@@ -576,5 +587,5 @@ export function atlas(canvas, data, H, redraw = () => {}) {
       c.restore()
     }
   }
-  return { point, unproject, view, reveal, zoom, home, resize, draw, constrain, textWidth, streets }
+  return { point, unproject, view, reveal, zoom, home, resize, draw, onto, people, constrain, textWidth, streets }
 }

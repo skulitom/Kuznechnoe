@@ -6,15 +6,15 @@ import { tr } from './language.js'
 
 // The games that everybody had on such a computer. The names are those of the
 // real ones; what plays here is drawn and written for this town. The module
-// loads when the first of them starts.
-const arrows = tr('Стрелки или WASD', 'Arrows or WASD')
-export const games = {
+// runs soon after the walk has begun (pageVersion.js), and the language of the
+// page can change after that, so a game looks up its words when it starts.
+export const games = (arrows = tr('Стрелки или WASD', 'Arrows or WASD')) => ({
   half: { make: () => rooms('lab'), act: tr('Удар', 'Swing'), help: tr(`${arrows}: идти и поворачиваться. Пробел или щелчок: ударить монтировкой. Разбивайте ящики, соберите 4 батареи и дойдите до лифта с полосатым верхом.`, `${arrows}: walk and turn. Space or a click: swing the crowbar. Break the crates, collect 4 batteries and reach the lift with the striped top.`) },
   half2: { make: () => rooms('town'), act: tr('Бросить', 'Throw'), second: tr('Взять', 'Pull in'), help: tr(`${arrows}: идти и поворачиваться. E или правая кнопка: притянуть бочку. Пробел или щелчок: бросить её. Уберите с улиц всех прыгунов и выходите через ворота.`, `${arrows}: walk and turn. E or the right button: pull a barrel in. Space or a click: throw it. Clear the streets of hoppers and leave by the gate.`) },
   gta2: { make: roofTops, act: tr('Сесть / выйти', 'Get in / out'), help: tr(`${arrows}: идти или ехать. Пробел или E: сесть в машину или выйти. Зелёный круг: звонит телефон. Жёлтый: туда нужно успеть. Выполните 5 поручений.`, `${arrows}: walk or drive. Space or E: get in or out of a car. The green ring: a phone is ringing. The yellow one: be there in time. Do 5 errands.`) },
   andreas: { make: longRoad, act: tr('Прыжок', 'Hop'), help: tr(`${arrows}: крутить педали, тормозить и поворачивать. Пробел: прыжок. Проедьте через город, лес и пустыню к берегу, пока не село солнце.`, `${arrows}: pedal, brake and steer. Space: hop. Ride through the city, the woods and the desert to the shore before the sun goes down.`) },
   hammer: { make: squads, field: [across * tile, down * tile], act: tr('Сюда', 'Go'), second: tr('Другой отряд', 'Next squad'), help: tr('Щёлкните отряд, потом место, куда ему идти. Без мыши: стрелки, пробел и E, отряды 1–4. Стойте у маяков: они приносят очки. Раненый отряд лечится у своей базы.', 'Click a squad, then the place where it should go. Without a mouse: arrows, space and E, squads 1–4. Stand by the beacons: they bring points. A hurt squad heals at its base.') },
-}
+})
 
 const keys = {
   ArrowLeft: ['x', -1], KeyA: ['x', -1], ArrowRight: ['x', 1], KeyD: ['x', 1], ArrowUp: ['y', 1], KeyW: ['y', 1], ArrowDown: ['y', -1], KeyS: ['y', -1],
@@ -52,7 +52,7 @@ export function controls() {
 
 const slice = 1 / 60
 export function play(os, id, name) {
-  const { make: begin, field = [screen.wide, screen.tall], act, second, help } = games[id], [wide, tall] = field
+  const { make: begin, field = [screen.wide, screen.tall], act, second, help } = games()[id], [wide, tall] = field
   const w = os.open({ id, name, icon: id, width: 494, height: 392 })
   if (w.old) return
   const canvas = make('canvas', 'pcScreen'), row = make('div', 'pcPlay'), line = make('output'), hold = make('div', 'pcHold'), g = canvas.getContext('2d'), input = controls()

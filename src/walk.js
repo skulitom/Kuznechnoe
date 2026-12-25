@@ -1467,6 +1467,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (hasSun && sunCeiling(s.x, s.z, s.sunUpper, feet) < feet + 1.89) return false
     if (hasGrocer && grocerCeiling(s.x, s.z, feet) < feet + standingHeight) return false
     if (shopCeiling(s.x, s.z, feet) < feet + standingHeight) return false
+    // A table, a beam or a lorry that is drawn over somebody who has crept under it.
+    if (tops && !inRoom(s.x, s.z, feet) && tops.lid(s.x, s.z, feet + standingHeight - crouchDrop - .1) < feet + standingHeight - .1) return false
     if (hasMarket && s.jump > 0.25 && underLintel()) return false
     if (powerFence && s.jump > 0.32 && underPowerLintel(s.x, s.z)) return false
     return true

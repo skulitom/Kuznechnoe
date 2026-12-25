@@ -54,8 +54,9 @@ export function atmosphere() {
     mist: { value: new T.Vector4() },
     mistEye: { value: new T.Vector2() },
     mistLand: { value: null },
-    // Lamplight on the ground and the area it covers, filled in with the lamps.
-    streetMap: { value: null },
+    // Lamplight on the ground and the area it covers, filled in with the lamps. The map is large, and no
+    // surface looks at it by day, so it stays off the graphics card until the lamps are first lit.
+    streetMap: { value: null, sheet: null },
     streetBox: { value: new T.Vector4() },
   }
 }
@@ -132,6 +133,8 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   uniforms.dusk.value = hour.lamps
   // Below nought, the second number tells the windows of the town how many candles burn.
   uniforms.air.value.set(indoors ? 0 : haze, hour.lamps * (mains(state) - candlesLit(state)), rain ? 1 : 0, white ? 2 : night ? 1 : 0)
+  // The same limit as in the shader of the surfaces.
+  if (uniforms.air.value.y > .1) uniforms.streetMap.value = uniforms.streetMap.sheet
   uniforms.silver.value = white ? silverClouds(nightOf(Date.now() / 1000)) : 0
   scene.fog.color.copy(horizon)
   // Haze already takes the distance to the colour of the horizon on foot. Fog on top of
@@ -408,7 +411,6 @@ export function outdoorMaterials(uniforms, misty = true) {
     // Models created on approach can register a shared material in advance.
     prepare(extra)
     complete = true
-    return field.map
   }
   // Returns false if it is in there already. The programs in use stay as they are.
   function addMist() {

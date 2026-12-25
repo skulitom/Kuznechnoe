@@ -1,4 +1,4 @@
-import { Color } from 'three'
+import { Color, ShapeUtils, Vector2 } from 'three'
 import { paving } from './paving.js'
 
 // Things that stand along the measured streets. Each street has its own `spot`, which turns
@@ -155,4 +155,20 @@ export function blot(batch, [s, off, long, wide], lift, tone, { spot, H }) {
     return [x, z, x / 5.3, z / 5.3]
   })
   paving(batch, rim, lift, new Color(tone), H)
+}
+// A lot of trodden sand, which thins out over the last half metre.
+export function sandLot(batch, ring, lift, sand, H) {
+  const { hypot, max } = Math
+  const turn = Math.sign(ring.reduce((sum, [x, z], j) => sum + x * ring[(j + 1) % ring.length][1] - ring[(j + 1) % ring.length][0] * z, 0))
+  const rim = ring.map(([x, z], j) => {
+    const [a, b] = ring.at(j - 1), [c, d] = ring[(j + 1) % ring.length], p = [b - z, x - a], q = [z - d, c - x], k = hypot(...p), l = hypot(...q)
+    const nx = -p[0] / k - q[0] / l, nz = -p[1] / k - q[1] / l, n = max(.7, hypot(nx, nz)) / .8
+    return [x + turn * nx / n, z + turn * nz / n]
+  })
+  for (const [j, a] of ring.entries()) {
+    const k = (j + 1) % ring.length, long = hypot(ring[k][0] - a[0], ring[k][1] - a[1]) / 6
+    paving(batch, [[...a, .12, 0], [...ring[k], .12, long], [...rim[k], -.04, long], [...rim[j], -.04, 0]], lift, sand, H)
+  }
+  for (const corners of ShapeUtils.triangulateShape(ring.map(p => new Vector2(...p)), []))
+    paving(batch, corners.map(i => [...ring[i], .5, ring[i][1] / 6]), lift, sand, H)
 }

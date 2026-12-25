@@ -37,6 +37,7 @@ export function footpaths(wooded) {
     }
     const field = new T.DataTexture(data, columns * 2, rows, T.RGBAFormat, T.FloatType)
     field.needsUpdate = true
+    ground.draped = [{ from: 0, to: ground.vertices.length / 3, height: H }]
     const mesh = ground.finish(scene, assets.gravel_road, {
       transparent: true, depthWrite: false, side: T.FrontSide,
     })

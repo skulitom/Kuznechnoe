@@ -314,13 +314,14 @@ test('an elk lifts its head, then goes off between the trees and is gone for the
 test('on the way to an animal its body is shaped a little in every frame, and at once after a jump', t => {
   let clock = 0, time = 0
   t.mock.method(performance, 'now', () => ++clock)
-  function visit(variants) {
+  // `rate` is how many pictures a second the device manages.
+  function visit(variants, rate = 60) {
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(), draw = animalView(scene, () => {}, false), [group] = scene.children, bodies = () => group.children.filter(o => o.isSkinnedMesh).length, others = bodies()
     const list = variants.map((variant, i) => ({ id: i + 1, kind: 'hen', variant, coat: '', seed: 1, x: i, y: 0, z: 0, yaw: 0, pitch: 0, size: 1, seen: 1, pose: stillness() }))
     return x => {
       const before = clock
       camera.position.set(x, 1.7, 0)
-      draw({ list }, camera, time += 16)
+      draw({ list }, camera, time += 1 / rate)
       return [bodies() - others, clock - before]
     }
   }
@@ -336,6 +337,28 @@ test('on the way to an animal its body is shaped a little in every frame, and at
   assert.equal(known.at(-1), 2, 'both are there long before they come into sight')
   const jump = visit(['speckled', 'brown'])
   assert.deepEqual([jump(500)[0], jump(20)[0], jump(20)[0]], [0, 1, 2])
+  // A slow device draws fewer pictures, but has more time in each, so a body takes no longer there.
+  const [quick, slow] = [['rooster red', 60], ['rooster white', 15]].map(([variant, rate]) => {
+    const walk = visit([variant], rate)
+    let pictures = 1
+    for (walk(106); !walk(99)[0];) pictures++
+    return pictures / rate
+  })
+  assert.ok(slow <= quick, `${slow} s instead of ${quick} s`)
+})
+test('the herder walks along with the cows instead of standing still and jumping after them', t => {
+  const paint = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }), before = globalThis.document
+  globalThis.document = { createElement: () => ({ getContext: () => paint }) }
+  t.after(() => { globalThis.document = before })
+  const scene = new T.Scene(), draw = animalView(scene, () => {}, false), herder = { x: 0, y: 0, z: 0, yaw: PI / 2 }
+  const list = [{ id: 1, kind: 'hare', variant: '', coat: '', seed: 1, x: 5, y: 0, z: 0, yaw: 0, pitch: 0, size: 1, seen: 1, pose: stillness() }]
+  // The time of the world is in seconds.
+  for (let time = 100; time < 110; time += 1 / 60) {
+    herder.x += 1.2 / 60
+    draw({ list, herder }, new T.PerspectiveCamera(), time)
+    const gap = herder.x - scene.children[0].children.at(-1).position.x
+    assert.ok(abs(gap) < .5, `${gap} m behind`)
+  }
 })
 test('nobody appears in front of the walker', () => {
   for (const kind of ['squirrel', 'hedgehog', 'hare']) {

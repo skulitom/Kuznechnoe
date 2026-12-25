@@ -70,9 +70,10 @@ export const flowers = [
   'rosettes', 'hawkweed', 'bedstraw', 'whitestraw', 'stjohnswort', 'eyebright', 'zigzag', 'goldclover', 'trefoil', 'pink', 'hawkbit', 'scabious',
   'vetchling', 'vetch', 'cranesbill', 'avens',
 ]
-// How many are out in late May, July, early October and winter. Tansy keeps its brown heads all winter.
+// How many are out in late May, July, early October and winter. Tansy keeps its brown heads all winter,
+// and some knapweed and yarrow stand above the snow with it.
 export const blooming = {
-  dandelion: [1, 0, 0, 0], buttercup: [.45, 1, 0, 0], daisy: [0, 1, 0, 0], bellflower: [0, 1, .3, 0], lupin: [0, 1, 0, 0], knapweed: [0, 1, .2, 0], yarrow: [0, 1, .5, 0], tansy: [0, .55, 1, 1],
+  dandelion: [1, 0, 0, 0], buttercup: [.45, 1, 0, 0], daisy: [0, 1, 0, 0], bellflower: [0, 1, .3, 0], lupin: [0, 1, 0, 0], knapweed: [0, 1, .2, .2], yarrow: [0, 1, .5, .3], tansy: [0, .55, 1, 1],
   rosettes: [1, 1, 1, 0], hawkweed: [0, .5, 0, 0], bedstraw: [0, 1, 0, 0], whitestraw: [0, 1, .15, 0], stjohnswort: [0, 1, .05, 0], eyebright: [0, .3, .05, 0],
   zigzag: [0, 1, 0, 0], goldclover: [0, 1, 0, 0], trefoil: [0, 1, 0, 0], pink: [0, 1, 0, 0], hawkbit: [0, .8, .3, 0], scabious: [0, 1, .05, 0],
   vetchling: [0, 1, 0, 0], vetch: [0, 1, 0, 0], cranesbill: [.25, .15, 0, 0], avens: [1, 0, 0, 0],
@@ -140,17 +141,17 @@ export const dampness = (height, above, moist, kind) => min(1, max(0, .2 + .62 *
 export const thinness = green => smooth(.84, .58, green)
 
 // What `drift` gives for this size, to the last bit, but only for points of one plot. They
-// share a few corners, so each corner is worked out once.
+// share a few corners, so each corner is worked out once. Nothing in the plot is above `most`.
 export function driftOver(x0, z0, size, k) {
   const west = floor(x0 / size), north = floor(z0 / size), deep = floor((z0 + side) / size) - north + 2
   const corners = new Float64Array((floor((x0 + side) / size) - west + 2) * deep)
   for (let c = 0; c < corners.length; c++) corners[c] = hash(west + floor(c / deep), north + c % deep, k)
-  return (x, z) => {
+  return Object.assign((x, z) => {
     const u = x / size, v = z / size, i = floor(u), j = floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b)
     const at = (i - west) * deep + j - north
     const low = corners[at] * (1 - p) + corners[at + deep] * p, high = corners[at + 1] * (1 - p) + corners[at + deep + 1] * p
     return low * (1 - q) + high * q
-  }
+  }, { most: max(...corners) })
 }
 
 // `clear(x, z, r)` says where nothing is in the way. Every plot is worked out when
@@ -271,19 +272,25 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear, grit = () =>
       tufts.push(x, net(height, x, z) - .03, z, tall(x, z) * (.72 + .5 * hash(x, z, 44)) * (.55 + .45 * min(1, here * 1.4)) * (1.05 - .43 * t), n / tuftsPerPlot)
       arid.push(t)
     }
+    // Woods and yards have no place that is bright enough.
+    const bright = max(...sunny)
     for (const [k, name] of flowers.entries()) {
-      if (!habits[name]) continue
+      if (!habits[name] || bright < .15) continue
       yield
       const [size, share, many, low, more, damply, dryly] = habits[name], fond = d => damply + (dryly - damply) * d, want = wants[name], small = lowly.includes(name)
       if (max(fond(driest), fond(dampest)) < .05 || small && thinnest < .05) continue
       // Each kind draws its own lots. Heads of hawkweed stand where its leaves do.
       const own = c => k < 8 ? 50 + 10 * c + k : 200 + 30 * c + k
       const count = ceil(many * side * side), patches = name === 'hawkweed' ? mats : driftOver(x0, z0, size, own(2))
+      // The best chance that any place of the plot could give this kind. Most lots miss even that.
+      const best = 1.0001 * (.006 + smooth(1 - share, 1.08 - .5 * share, patches.most)) * bright * max(damply, fond(driest)) * (small ? thinnest : 1) * (want ? 2 : 1)
       for (let n = 0; n < count; n++) {
         if (n % 500 === 499) yield
         const x = x0 + side * hash(i * 97 + n, j, own(0)), z = z0 + side * hash(i, j * 97 + n, own(1))
         // Thickest in the middle of a patch, with a few outside. That decides most of them at once.
-        const lot = hash(x, z, own(3)), chance = .006 + smooth(1 - share, 1.08 - .5 * share, patches(x, z))
+        const lot = hash(x, z, own(3))
+        if (lot > best) continue
+        const chance = .006 + smooth(1 - share, 1.08 - .5 * share, patches(x, z))
         if (lot > 2 * chance) continue
         const open = net(sunny, x, z), d = net(dry, x, z)
         if (open < .15 || lot > chance * open * fond(d) * (small ? net(thin, x, z) : 1) * (want ? want(net(gritty, x, z), net(thick, x, z) - open, d) : 1) || !room(x, z, .3)) continue

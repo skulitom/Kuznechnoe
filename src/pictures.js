@@ -108,13 +108,14 @@ export function pictures(most = 0, watch = file => file) {
     return blob
   }
 
-  // A group of files that some stage of loading depends on.
-  function batch() {
+  // A group of files that some stage of loading depends on. Nobody watches a group that is
+  // fetched `after` something else.
+  function batch(after) {
     const files = []
     let failed
     function load(url, sent = true) {
       const texture = new T.Texture(), image = new Image()
-      const file = open(url, image).catch(error => {
+      const file = (after ? after.then(() => open(url, image)) : open(url, image)).catch(error => {
         // An older browser cannot read an AVIF.
         if (!url.endsWith('.avif')) throw error
         return open(url.replace(/avif$/, 'webp'), image)
@@ -130,7 +131,7 @@ export function pictures(most = 0, watch = file => file) {
       }).catch(() => { failed ??= url })
       // For a painter in a worker, which has no use for an element.
       texture.userData.file = file
-      files.push(watch(file))
+      files.push(after ? file : watch(file))
       return texture
     }
     async function ready() {

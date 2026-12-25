@@ -14,7 +14,8 @@ const { updateMatrixWorld: walk } = Object3D.prototype
 // Even the question whether a thing has moved adds up, with hundreds of single meshes that
 // never do. One that has not moved for a while is asked in every eighth frame, and a fixed one
 // whether it is flagged. If it moves after all, it is asked in every frame from then on. A group
-// rests once everything in it does.
+// rests once everything shown in it does. It may get something new at any time, such as the room
+// of a shop. That is no move, so it rests again soon.
 // What a fixed thing takes up is looked at again now and then. A layer of copies may be given
 // new places, so that one is looked at more often.
 const patience = 40, turns = 8, rarely = 64
@@ -31,7 +32,7 @@ function stands(object) {
     e[4] === (xy - wz) * s.y && e[5] === (1 - (xx + zz)) * s.y && e[6] === (yz + wx) * s.y &&
     e[8] === (xz + wy) * s.z && e[9] === (yz - wx) * s.z && e[10] === (1 - (xx + yy)) * s.z
 }
-// Returns whether the object or anything in it has moved.
+// Returns whether the object or anything shown in it has moved.
 function refresh(object, force) {
   let moved = false
   if (object.matrixAutoUpdate && (object.lastParent !== object.parent || !stands(object))) {
@@ -56,7 +57,7 @@ function refresh(object, force) {
         whole = true
       } else napping.add(child)
     }
-    if (child.updateMatrixWorld === walk) moved = refresh(child, whole) || moved
+    if (child.updateMatrixWorld === walk) moved = refresh(child, whole) && child.visible || moved
     else {
       child.updateMatrixWorld(whole)
       moved = true
@@ -138,6 +139,8 @@ export function skipStill(scene) {
   // The hidden parts of a resting group. As soon as one is shown, the group is asked again.
   // Nothing is noted for a thing that had no children when it came to rest.
   const veiled = []
+  // How many children it had when it was last seen.
+  const sizes = []
   const shown = []
   // The corners of what may lie behind a hill or a house, six numbers each, and what was last found out.
   const spans = [], behind = []
@@ -222,7 +225,7 @@ export function skipStill(scene) {
       if (known[i] !== child) {
         known[i] = child
         rest[i] = place[i] = behind[i] = 0
-        fixed[i] = 0
+        fixed[i] = sizes[i] = 0
         loose[i] = false
         veiled[i] = null
         for (let k = 4 * i; k < 4 * i + 4; k++) balls[k] = 0
@@ -245,6 +248,11 @@ export function skipStill(scene) {
         place[i] = find(child, i)
         fixed[i] = flagged.has(child) ? 1 : place[i] > 0 || (place[i] < 0 && !child.isInstancedMesh) ? rarely : turns
       } else if (visible || !group) {
+        if (sizes[i] !== child.children.length) {
+          sizes[i] = child.children.length
+          // Whatever is new in it has yet to be put in place and measured.
+          if (rest[i] > 0) rest[i] = place[i] = 0
+        }
         // Lights, and whatever is drawn wherever the eye is, always answer. So does a hidden
         // thing: it has to be in place when it appears.
         if (rest[i] > patience && visible && !child.matrixWorldNeedsUpdate) {
