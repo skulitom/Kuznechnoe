@@ -4,8 +4,8 @@ export const badges = {
   pet: ['Мур-мур', 'Purrfect', 'Погладьте кошку', 'Pet a cat'],
   cats: ['Кошачий круг', 'Cat whisperer', 'Погладьте всех 8 местных уличных кошек', 'Pet all eight local street cats'],
   visitors: ['В любую погоду', 'Come rain or shine', 'Погладьте всех 9 кошек-гостей', 'Pet all nine visiting cats'],
-  peek: ['Ку-ку', 'Peekaboo', 'Найдите спрятавшуюся кошку. Загадки в альбоме, на странице «Тайные»', 'Find a hidden cat. The riddles are in the album, on the Hidden page'],
-  hiders: ['Кошачий сыщик', 'Cat detective', 'Найдите всех 9 спрятавшихся кошек', 'Find all nine hidden cats'],
+  peek: ['Ку-ку', 'Peekaboo', 'Найдите кошку, которая спряталась', 'Find a cat that has hidden itself'],
+  hiders: ['Кошачий сыщик', 'Cat detective', 'Верните домой всех 9 пропавших кошек', 'Find all nine missing cats'],
   allCats: ['Кошачья семья', 'One big family', 'Погладьте всех 27 кошек', 'Pet all 27 cats'],
   catTreat: ['Вкусное знакомство', 'A tasty introduction', 'Угостите кошку колбасой, ветчиной или рыбой', 'Give a cat some sausage, ham or fish'],
   catTail: ['Хвостиком', 'A little shadow', 'Пройдите 30 м с кошкой, которая увязалась за вами', 'Walk 30 m with a cat that has taken to you'],
@@ -96,6 +96,25 @@ export const badges = {
   dive: ['Бомбочка', 'Cannonball', 'Прыгните в воду с плеч друга', 'Jump into the water off a friend’s shoulders'],
   four: ['Все в сборе', 'Full house', 'Соберитесь на прогулке вчетвером', 'Get four people on one walk'],
 }
+
+// Some have a riddle in the phone instead of what to do, until they are earned.
+export const riddles = {
+  storm: ['Дождитесь грома там, где летом сушат полотенца', 'Wait for the thunder where towels dry in summer'],
+  rare: ['Каждое утро кто-то заново прячет то, чего нет ни в одном магазине', 'Every morning somebody hides again what no shop sells'],
+  snake: ['Маленький, с жёлтыми пятнами за щеками. Греется у воды и боится вас больше, чем вы его', 'Small, with yellow patches behind its cheeks. It basks by the water and fears you more than you fear it'],
+  dog: ['Лает на всех, кого не знает. Но ведь можно и познакомиться', 'It barks at everybody it does not know. So get to know each other'],
+  sunrise: ['Встретьте солнце там, куда оно приходит раньше всего', 'Meet the sun where it arrives first'],
+  mast: ['Её видно отовсюду, а вблизи её мало кто видел', 'It can be seen from everywhere, yet few have seen it up close'],
+  pond: ['Вода, которой не видно ни с одной дороги. Где-то за вышкой', 'Water that no road leads past. Somewhere behind the tower'],
+  bog: ['Там, где кончается тропа и чавкает мох, начинается ещё одно озеро', 'Where the path gives out and the moss squelches, another lake begins'],
+  almaz: ['Дорога на север кончается садами', 'The road north ends among gardens'],
+  quarry: ['Сначала дрогнет земля, потом придёт звук. Будьте ближе', 'First the ground trembles, then comes the sound. Be closer'],
+}
+// These stay out of the phone until they happen. The phone only says how many there are.
+export const sealed = new Set(['whiteSwim', 'dark', 'oldSled', 'den', 'glass', 'farBin', 'squirrel', 'plantain', 'ruins', 'overlook', 'wetRock', 'caught', 'samePen',
+  'reunion', 'flip', 'dive', 'spark', 'catTail', 'peek', 'hiders', 'allCats'])
+// And these until the first find shows that there is something to collect.
+export const collected = new Set(['tapes', 'rares', 'rings'])
 
 // The phone lists them in these chapters.
 export const chapters = [

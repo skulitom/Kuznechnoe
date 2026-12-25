@@ -4,7 +4,7 @@ import { layOut, notes } from './notePlan.js'
 
 const { ceil, cos, hypot, sin } = Math
 const wide = 320, high = 240, across = 5, down = ceil(notes.length / across)
-const hand = size => `${size}px "Segoe Print", "Bad Script", "Comic Sans MS", Georgia, serif`
+export const hand = size => `${size}px "Segoe Print", "Bad Script", "Comic Sans MS", Georgia, serif`
 // The same scrap of paper every time.
 const chance = n => { const v = sin(n * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v) }
 

@@ -21,6 +21,7 @@ import { looseRockView } from './looseRockView.js'
 import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
 import { notesView } from './notes.js'
+import { postersView } from './posterView.js'
 import { lostView } from './lostModel.js'
 import { tapeView } from './tapeView.js'
 import { heavyView } from './heavyView.js'
@@ -925,7 +926,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const cats = neighbourhoodCats(scene, H, trodden)
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
-  const showNotes = notesView(scene, reduced), showLost = lostView(scene), showTapes = tapeView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
+  const showNotes = notesView(scene, reduced), showPosters = postersView(scene, reduced), showLost = lostView(scene), showTapes = tapeView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
   const showSnow = snowView(scene, camera, trodden, reduced)
   let showTreads
   const showSnowmen = snowmanView(scene, { reduced })
@@ -1187,6 +1188,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     updatePowerHouse?.(camera.position, state, [state.helmet, ...(others ?? []).map(p => p.helmet)].filter(Boolean))
     updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value)
     showNotes(state)
+    showPosters(state)
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
     if (state.rub) showWash ??= washView(scene)
     showWash?.(mode === 'walk' && !at ? state.rub : null, camera, slot)
