@@ -216,6 +216,7 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
         gap += push
         r = .42 * size
       } else if (high.has(name)) r = .3
+      if (lines.some(s => reach(x, z, s) < bank[0])) return false
       const lift = footing(x, z)
       if (lift === undefined || stinging(x, z) || !clear(x, z, r) || bare(x, z)) return false
       const y = soil(x, z) + max(lift, gap < .5 ? rise : 0), flower = flowerOf.get(name)
