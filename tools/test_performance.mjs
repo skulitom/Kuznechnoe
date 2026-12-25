@@ -496,6 +496,23 @@ test('a side of a box or a rod turned half round is the side across from it, so 
   }
 })
 
+test('a post of any other shape or material keeps all its sides, near and far, and its own program', () => {
+  const camera = new T.PerspectiveCamera(), paint = options => new T.MeshLambertMaterial(options), box = () => new T.BoxGeometry()
+  for (const [geo, material] of [
+    [new T.CylinderGeometry(1, 1, 1, 8), paint()], [new T.CylinderGeometry(.6, 1, 1, 6), paint()], [new T.CylinderGeometry(1, 1, 1, 6, 1, true), paint()],
+    [new T.BoxGeometry(1, 1, 1, 2), paint()], [box().translate(0, .5, 0), paint()], [new T.IcosahedronGeometry(), paint()],
+    [box(), paint({ side: T.DoubleSide, transparent: true })], [box(), Object.assign(paint(), { onBeforeCompile() {} })], [box(), new T.ShaderMaterial()],
+  ]) {
+    const { index } = geo, { onBeforeCompile } = material, mesh = propMesh(geo, material, [[new T.Matrix4(), 0xffffff]])
+    for (const z of [3, 3000]) {
+      camera.position.z = z
+      mesh.onBeforeRender({ domElement: { height: 1080 } }, null, camera)
+      assert.equal(geo.index, index)
+    }
+    assert.equal(material.onBeforeCompile, onBeforeCompile)
+  }
+})
+
 test('distant roofs keep all four sheet corners and restore corrugations at higher resolution', () => {
   const roofs = yardRoofs(), scene = new T.Scene(), camera = new T.PerspectiveCamera(90)
   roofs.cover(new T.Vector3(), new T.Vector3(3, 0, 0), new T.Vector3(0, -1, 3), 0xffffff)
