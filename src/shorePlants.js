@@ -129,8 +129,8 @@ export function shorePlan(lakes, streams, roads) {
     const patch = spots ? spots / 2 - Math.abs((along - from + 3 * drift(x, z, 5, 903)) % spots - spots / 2) > spots / 2 - 2 : drift(x, z, 6, 903) > .6
     if (calla && patch && out > -.3 && out < deep) return lot < calla * gaps ? 'calla' : undefined
     if (out < -1.5) {
-      // The swamp behind the south-eastern bay.
-      if (swamp && height(x, z) < 1 && lot < .3) return drift(x, z, 5, 907) > .5 ? 'calla' : 'bogbean'
+      // The mapped swamp behind the south-eastern bay, as far as the ground is low enough here.
+      if (swamp && x > -735 && z > -1243 && height(x, z) < 1 && lot < .3) return drift(x, z, 5, 907) > .5 ? 'calla' : 'bogbean'
       return
     }
     if (height(x, z) > .5) return
@@ -141,7 +141,7 @@ export function shorePlan(lakes, streams, roads) {
   for (const [a, b, side] of way.cells) for (let i = 0; i < 2 * side; i++) for (let j = 0; j < 2 * side; j++) {
     const u = a + i / 2, v = b + j / 2, x = u + .25 + .44 * (hash(u, v, 930) - .5), z = v + .25 + .44 * (hash(u, v, 931) - .5)
     const spot = way.near(x, z)
-    if (!spot || spot.out < -7 || spot.out > 13) continue
+    if (!spot || spot.out < -13 || spot.out > 13) continue
     const kind = choose(x, z, spot.along, spot.out)
     if (!kind || !put(kind, x, z, tall[kind] * (.85 + .3 * hash(x, z, 911))) || spot.out < 0) continue
     // From afar the belt is a green rim on the water, so its share of every square of the bed counts too.
