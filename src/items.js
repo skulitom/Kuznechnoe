@@ -38,7 +38,7 @@ const kinds = {
   clocks: [Flower, ['Одуванчики', 'Dandelions'], ['Подуйте, и семена разлетятся.', 'Blow, and the seeds fly off.'], '#f4f1e2'],
   sticks: [FlameKindling, ['Палки', 'Sticks'], ['Сложите костёр в лесу или наденьте на палку хлеб и сосиски.', 'Build a campfire in the woods, or toast bread and sausages on one.'], '#cfa36c'],
   ...Object.fromEntries(cans.map(({ id, paint, name }) => [id, [SprayCan, name,
-    ['Удерживайте и ведите по стене. Баллончик останется до перезагрузки страницы.', 'Hold and sweep along a wall. The can is yours until you reload the page.'],
+    ['Удерживайте и ведите по стене. Краска держится, пока открыта страница.', 'Hold and sweep along a wall. The paint stays until you reload the page.'],
     '#' + paint.toString(16).padStart(6, '0')]])),
 }
 

@@ -44,7 +44,7 @@ export const badges = {
   tidy: ['Чистый посёлок', 'Tidy town', 'Выбросьте в урны 20 вещей', 'Throw 20 things into bins'],
   glass: ['На счастье', 'For good luck', 'Разбейте стеклянную бутылку', 'Break a glass bottle'],
   paint: ['Три цвета', 'Three colours', 'Найдите все три баллончика с краской', 'Find all three cans of spray paint'],
-  rare: ['Не как у всех', 'One of a kind', 'Найдите редкую ракету. Они спрятаны по всей карте и каждый день в новых местах', 'Find a rare rocket. They are hidden all over the map, in new places every day'],
+  rare: ['Не как у всех', 'One of a kind', 'Найдите редкую ракету. Они спрятаны по всей карте', 'Find a rare rocket. They are hidden all over the map'],
   tapes: ['Полный подкассетник', 'Something for every mood', 'Найдите 6 спрятанных кассет. Они лежат там, куда просто так не заходят', 'Find the 6 hidden cassettes. They lie where nobody goes without a reason'],
   rares: ['Вся коллекция', 'The full set', 'Найдите все 5 редких ракет', 'Find all 5 rare rockets'],
   mushrooms: ['Тихая охота', 'The quiet hunt', 'Соберите 5 видов грибов', 'Pick 5 kinds of mushroom'],

@@ -152,7 +152,7 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
   }
   fort.shown = shown
   return {
-    target, use, requested, match, step, row: () => writeFort(fort.list), carrying: () => mine() >= 0,
+    target, use, requested, match, step, row: () => writeFort(fort.list), fresh: () => match(writeFort(fresh())), carrying: () => mine() >= 0,
     blocks: (x, z) => {
       if (s.stairStep !== flatStep) return false
       const p = flatAt(x, z)

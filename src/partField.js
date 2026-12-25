@@ -24,9 +24,10 @@ const away = [
   { at: market.point(yardBins[0][0] + .75, yardBins[0][1] + 1.15) }, { at: market.point(yardBins[0][0] + 1.6, yardBins[0][1] + .95) },
 ]
 
-// On another day other things have been thrown out. Neighbours in the list are never the same.
-export const today = () => Math.floor(Date.now() / 864e5)
-export function partSpots(day = today()) {
+// It is the same day every morning, a Tuesday in June, so the same things have been thrown out and
+// the rare rockets lie where they lay (rarePlan.js). Neighbours in the list are never the same.
+export const tuesday = 16959
+export function partSpots(day = tuesday) {
   const n = partIds.length, spot = step => ({ at: [x, z], foot, up }, i) => {
     const turn = 2 * PI * hash(i + step * 31 + day * 7)
     return { kind: 'part', food: partIds[(i * step + day * 2) % n], x, z, foot, up, yaw: turn, seed: hash(i + day), size: 1.25, crop: 1 }

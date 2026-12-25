@@ -356,6 +356,11 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
       const bur = loose.find(b => b.seed === seed)
       if (bur) bur.gone = true
     },
+    // A new morning: everything has grown again.
+    regrow() {
+      picked.clear()
+      revision++
+    },
     get revision() { return revision },
     status: () => {
       const p = target(), closest = plants.concat(more(s.x, s.z, 60)).reduce((a, q) => {

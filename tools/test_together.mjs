@@ -1630,11 +1630,11 @@ test('a thrown thing flies for everybody and goes to whoever picks it up first',
   assert.ok(host.drops.size <= 9, 'nobody can throw thirty at once')
   // The ground has room for the newest food, and keeps the rockets.
   host.dropRocket({ x: 0, y: 0, z: 0 })
-  for (let i = 0; i < 200; i++) assert.ok(host.toss({ ...thrown, s: 200 + i }))
-  assert.equal(host.drops.size, 80)
+  for (let i = 0; i < 500; i++) assert.ok(host.toss({ ...thrown, s: 200 + i }))
+  assert.equal(host.drops.size, 400)
   assert.equal([...host.drops.values()].filter(i => !i.k).length, 1)
   host.clear([...host.drops.keys()].at(-1))
-  assert.equal(host.drops.size, 79)
+  assert.equal(host.drops.size, 399)
 })
 
 test('the host makes the tea for everybody, and guests only ask', t => {

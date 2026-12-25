@@ -1,0 +1,48 @@
+/* The walker's own eyelids, over the view and under everything that can be pressed. `--shut` is how
+   far they have closed, and `--lids` how long they take to get there. */
+#eyelids {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+#eyelids i {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  background: #0b0807;
+  transition: translate var(--lids, .8s) ease-in-out;
+}
+#eyelids i:first-child {
+  top: 0;
+  height: 65%;
+  border-radius: 0 0 50% 50% / 0 0 30% 30%;
+  box-shadow: 0 0 34px 16px #0b0807;
+  translate: 0 calc((var(--shut, 0) - 1) * 112%);
+}
+#eyelids i:last-child {
+  bottom: 0;
+  height: 52%;
+  border-radius: 50% 50% 0 0 / 14% 14% 0 0;
+  box-shadow: 0 0 34px 16px #0b0807;
+  translate: 0 calc((1 - var(--shut, 0)) * 114%);
+}
+/* Nothing else is in sight with the eyes shut. */
+#app.asleep > :not(canvas, #eyelids, #dawnNote, dialog) {
+  opacity: 0;
+  transition: opacity var(--lids, .8s) ease-in;
+}
+/* Without the movement it only gets dark. */
+@media (prefers-reduced-motion: reduce) {
+  #app #eyelids i:first-child {
+    height: 100%;
+    border-radius: 0;
+    translate: none;
+    opacity: var(--shut, 0);
+    transition: opacity var(--lids, .8s) linear !important;
+  }
+  #eyelids i:last-child {
+    display: none;
+  }
+}

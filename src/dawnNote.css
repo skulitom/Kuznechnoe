@@ -1,0 +1,76 @@
+/* A question among friends stands where they are waited for, see waitingNote.css. */
+#dawnNote {
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 28px;
+  pointer-events: auto;
+}
+#dawnNote span:empty {
+  display: none;
+}
+#dawnNote:is([data-state='mine'], [data-state='answered']) > svg {
+  animation: waiting 1.6s ease-in-out infinite alternate;
+}
+#dawnNote button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 20px;
+  background: #ffffff1c;
+  touch-action: manipulation;
+}
+#dawnNote button:hover {
+  background: var(--sun);
+  color: var(--ink);
+}
+#dawnNote kbd {
+  padding: 1px 4px;
+  border: 1px solid #ffffff55;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 11px;
+}
+#dawnNote button:hover kbd {
+  border-color: currentColor;
+}
+/* Whoever has answered waits, whoever asked may still think better of it, and a no is only shown. */
+#dawnNote em {
+  display: none;
+}
+#dawnNote[data-state='over'] em {
+  display: grid;
+  padding-right: 6px;
+}
+#dawnNote[data-state='over'] > svg {
+  opacity: .45;
+}
+#dawnNote:not([data-state='open']) .agree,
+#dawnNote:is([data-state='answered'], [data-state='over']) .refuse {
+  display: none;
+}
+#waitingNote:not([hidden]) ~ #dawnNote {
+  translate: 0 50px;
+}
+/* Whoever has hidden everything is asked all the same. */
+.clean #app > #dawnNote:not([hidden]) {
+  display: flex !important;
+}
+/* On a phone messages wait below it. */
+@media (max-width: 990px) and (min-height: 601px), (max-width: 799px) {
+  #app:has(#walkFriend:not([hidden])):has(#dawnNote:not([hidden])) #status {
+    top: calc(max(14px, var(--safe)) + 176px);
+  }
+}
+@media (pointer: coarse) {
+  #dawnNote button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #dawnNote kbd {
+    display: none;
+  }
+}

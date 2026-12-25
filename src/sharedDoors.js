@@ -66,7 +66,7 @@ export function sharedDoors(s, now = () => performance.now()) {
     match(text, settle) {
       let moved = false
       ;[...text].forEach((digit, i) => {
-        if (+digit > 0 === last[i] > 0 || (!settle && now() - (mine.get(i) ?? -Infinity) < 1200)) return
+        if (+digit > 0 === (settle ? wayOf(i) : last[i]) > 0 || (!settle && now() - (mine.get(i) ?? -Infinity) < 1200)) return
         set(i, +digit, null, settle)
         moved = true
       })

@@ -170,9 +170,12 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
       if (abs(told - state.car) > .3) state.car = told
       return true
     },
-    home() {
+    // As on the first morning. The ladder is each player's own.
+    fresh() {
       Object.assign(state.log, logHome, { fire: 0 })
       state.car = told = 0
+      s.hold = null
+      s.ladderDown = carried = false
     },
   }
 }

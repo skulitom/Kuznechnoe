@@ -48,6 +48,12 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     }
     forget()
   }
+  // A new morning: only the old rings of stones, and nothing in them.
+  function fresh() {
+    own.clear()
+    for (const fire of campFires(player.surface)) own.set(fire.id, fire)
+    revision++
+  }
   const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || s.onShoulders || !!s.wave || !!s.binoculars || s.fling < Infinity
   const eye = () => ({ x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z })
   function aimed() {
@@ -319,7 +325,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     return moving
   }
   return {
-    target, use, stoke, press, release, after, step, receive, requested, news, keep, rekindle, adopt,
+    target, use, stoke, press, release, after, step, receive, requested, news, keep, rekindle, adopt, fresh,
     get fires() { return fires() },
     around: () => [...fires().values()],
     // A whole log, carried here by two.

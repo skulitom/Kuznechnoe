@@ -987,7 +987,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       sip: drinks ? raised : 0, blow: p.blowing ? smooth(raise, .5, 1) : way === 'soap' ? raised : 0,
       worry: p.sore === 2 ? .9 * sorely : p.sore === 1 ? .3 : 0, strain: Math.max(.9 * heave, p.sore === 2 ? .45 * sorely : 0, p.hang ? .85 : 0, p.weak ? .9 : p.grip ? .35 : 0, p.lit ? .5 : 0), peer: Math.max(doing === 'shade' ? share : 0, p.lens && p.looking ? 1 : 0, angling && ['nibble', 'bite', 'playing'].includes(p.line) ? .7 : 0, p.pull ?? 0),
       thrill: Math.max(p.jumping ? Math.max(0, falling) : 0, flip > .02 && flip < .98 ? .6 : 0), under: sunk > .4 ? 1 : 0,
-      asleep: doing === 'away' ? share : p.lying && p.sweep == null ? smooth(idle, 14, 17) : 0,
+      asleep: doing === 'away' ? share : p.drowsy ? 1 : p.lying && p.sweep == null ? smooth(idle, 14, 17) : 0,
     }, still)
   }
   function update(p, dt, slot = 0, camera, instant, wave, pickup = 0, aim = null, age = Infinity, cat = null, strike = 0, grasp = null, every = 40, around = {}) {

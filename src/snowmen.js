@@ -425,6 +425,12 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
   function adopt() {
     own = [...shared]
   }
+  // A new morning finds the snow untouched.
+  function fresh() {
+    own = []
+    push = follow = known = undefined
+    wipe()
+  }
   // A snowball in the air meets one of the balls, or the head of a snowman.
   function struck({ x, y, z }, r) {
     if (s.season !== 3) return
@@ -453,7 +459,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     return [-1, 1].map(side => ({ x: at.x + dx / d * out + side * across * dz / d, y, z: at.z + dz / d * out - side * across * dx / d }))
   }
   return {
-    target, use, steer, step, release, blocks, requested, match, adopt, struck, hit, hands, marks, spots,
+    target, use, steer, step, release, blocks, requested, match, adopt, fresh, struck, hit, hands, marks, spots,
     row: () => writeList(own),
     get list() { return s.season === 3 ? list() : [] },
     get rolling() { return !!mine() },

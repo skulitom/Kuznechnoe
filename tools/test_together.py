@@ -475,8 +475,8 @@ def firework_walk():
     """A computer finds every rare rocket of the day and a phone finds two of them. Then they light them for each other."""
     pages = []
     plan = subprocess.run(['node', '--input-type=module', '-e', """
-        const [{ rareSpots, rareNumber }, { today }, { field }] = await Promise.all(['rarePlan', 'partField', 'stadiumPlan'].map(f => import('./src/' + f + '.js')))
-        console.log(JSON.stringify({ spots: rareSpots(today()).map(p => ({ ...p, rare: rareNumber(p.id) })), open: field.point(0, 0) }))"""],
+        const [{ rareSpots, rareNumber }, { tuesday }, { field }] = await Promise.all(['rarePlan', 'partField', 'stadiumPlan'].map(f => import('./src/' + f + '.js')))
+        console.log(JSON.stringify({ spots: rareSpots(tuesday).map(p => ({ ...p, rare: rareNumber(p.id) })), open: field.point(0, 0) }))"""],
         capture_output=True, text=True, check=True).stdout
     plan = json.loads(plan)
     spots, (open_x, open_z) = plan['spots'], plan['open']

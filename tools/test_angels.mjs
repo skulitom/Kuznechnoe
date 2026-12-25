@@ -147,7 +147,7 @@ test('angels are written, checked and kept apart', () => {
   assert.equal(field.list.length, 0)
 })
 
-test('a thaw gets them up and takes the angels away', () => {
+test('a thaw gets them up and hides the angels until the next snow', () => {
   const t = lying()
   t.play.use()
   t.run(making)
@@ -155,6 +155,11 @@ test('a thaw gets them up and takes the angels away', () => {
   t.run(.2)
   assert.ok(!t.s.seat)
   assert.equal(t.play.list.length, 0)
+  t.s.season = 3
+  t.run(.2)
+  assert.equal(t.play.list.length, 1)
+  t.play.fresh()
+  assert.deepEqual([t.play.list, t.play.news()], [[], []], 'a new morning')
 })
 
 test('friends share one field, and a visit leaves your own alone', () => {
@@ -194,7 +199,7 @@ test('somebody who joins from summer finds the angels when winter arrives', () =
   assert.equal(t.play.list.length, 1)
   t.s.season = 0
   t.run(.2)
-  assert.equal(t.play.list.length, 0, 'melted')
+  assert.equal(t.play.list.length, 0, 'under the grass')
 })
 
 test('a friend is heard falling and sweeping', () => {

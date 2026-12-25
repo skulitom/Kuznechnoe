@@ -2,8 +2,8 @@ import { invitation, readConditionsMessage, readFaces, readPosition, readTerm } 
 
 // A refresh, or a phone that dropped the tab to save memory, puts you back
 // where you were walking, together with whoever you were walking with. A new
-// visit or a link starts afresh.
-const placeKey = 'kuznechnoe.place', groupKey = 'kuznechnoe.group', townKey = 'kuznechnoe.town'
+// visit or a link starts afresh, in the town as you left it.
+const placeKey = 'kuznechnoe.place', groupKey = 'kuznechnoe.group', townKey = 'kuznechnoe.town', homeKey = 'kuznechnoe.town.v1'
 
 function keep(key, value, browser) {
   try {
@@ -11,9 +11,9 @@ function keep(key, value, browser) {
     else browser.sessionStorage.removeItem(key)
   } catch { /* Storage may be blocked. */ }
 }
-function read(key, browser) {
+function read(key, browser, store = 'sessionStorage') {
   try {
-    return JSON.parse(browser.sessionStorage.getItem(key)) || null
+    return JSON.parse(browser[store].getItem(key)) || null
   } catch { return null }
 }
 function returned(browser) {
@@ -27,9 +27,27 @@ export function lastPlace(browser = window) {
   return place && ['x', 'z', 'yaw', 'pitch', 'fov'].every(k => Number.isFinite(place[k])) ? place : null
 }
 
-// What lies about, which doors stand open and which fires burn.
-export const keepTown = (town, browser = window) => keep(townKey, town, browser)
-export const lastTown = (browser = window) => (returned(browser) && read(townKey, browser)) || {}
+// What lies about, which doors stand open and which fires burn. This tab has a copy of its own for
+// a refresh, which may be the town of a walk with friends. The player's own town is there for every
+// later visit too.
+export function townBook(browser = window) {
+  let known
+  return {
+    last: (back = returned(browser)) => back && read(townKey, browser) || read(homeKey, browser, 'localStorage') || {},
+    // How the town is as this page begins. As long as nothing changes here, another tab may have
+    // something newer to say.
+    begin(own) { known = JSON.stringify(own) },
+    keep(town, own = town) {
+      keep(townKey, town, browser)
+      const text = JSON.stringify(own)
+      if (text === known) return
+      known = text
+      try {
+        browser.localStorage.setItem(homeKey, text)
+      } catch { /* Storage may be blocked or full. */ }
+    },
+  }
+}
 
 export const keepGroup = (group, browser = window) => keep(groupKey, group, browser)
 // Whether there is a walk to go back to, without reading it yet.

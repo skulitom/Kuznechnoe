@@ -19,7 +19,7 @@ export function tapePlay({ s, player, bag, offBy, touch, drops = () => [], hold 
   // `next` is what to do as soon as I have it, `back` where to put it again after that, and `asked`
   // what the host has not answered yet.
   // `patience` is how long whoever carries it may take to be back on the walk.
-  let waiting = 0, patience = 0, behind = 0, last = clock(), next, back = null, asked, again = false, still = 0, sx = 0, sz = 0, season, number = slot()
+  let waiting = 0, patience = 0, behind = 0, last = clock(), next, back = null, asked, again = false, away = false, still = 0, sx = 0, sz = 0, season, number = slot()
   s.tapes = null
   // How far the player is up in front of the eyes, for the cassettes.
   s.tapesUp = 0
@@ -294,7 +294,9 @@ export function tapePlay({ s, player, bag, offBy, touch, drops = () => [], hold 
       }
       next = undefined
       // The page has been loaded anew. I had it, or in the meantime the host has put it down beside me.
-      if (!act && (mine() ? !had : had && deck.by === null && guest() && far(deck) < reach)) again = true
+      if (!act && (mine() ? !had || away : had && deck.by === null && guest() && far(deck) < reach)) again = true
+      // It was in the hand of somebody who is not there yet, and that may be me.
+      away = !guest() && deck.by !== null && !mine() && !positionOf(deck.by)
       if (!act) patience = 20
     }
     lend()
@@ -395,6 +397,7 @@ export function tapePlay({ s, player, bag, offBy, touch, drops = () => [], hold 
   return {
     target, use, press, flip, more, cancel, put, give, place, requested, match, step, mine, chosen, taken, handy, toggle, change, choices,
     row: () => writeDeck(deck),
+    fresh: () => match(writeDeck(fresh())),
     // The host has left and I lead on. What nobody has answered did not happen.
     adopt(left) {
       waiting = 0
