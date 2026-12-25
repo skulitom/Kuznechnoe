@@ -1,17 +1,18 @@
-import { flatDepth, flatStep, roomAt } from './flatPlan.js'
-import { halfWidth, stairLocal } from './stairPlan.js'
-import { deckAt } from './tapePlan.js'
+import { flatStep } from './flatPlan.js'
+import { flatRoom } from './stairPlan.js'
+import { deskTop, home } from './tapePlan.js'
 import { bandpass, dice, tau } from './synth.js'
 
-// Three short pieces for the cassettes in the flat, written for this walk and played note by note:
-// a guitar, an accordion, and the sort of band that played for dancing. Each one goes round without
-// a seam. All of it comes through one small loudspeaker, and a tape that does not run quite evenly.
+// Short pieces for the cassettes, written for this walk and played note by note: a guitar, an
+// accordion, and the sort of band that played for dancing. Those of the hidden cassettes are in
+// tapeTunes.js. Each one goes round without a seam. All of it comes through one small loudspeaker,
+// and a tape that does not run quite evenly.
 export const musicRate = 24000
-const { sin, exp, min, round, floor } = Math
+const { sin, exp, min, abs, hypot, round, floor } = Math
 const pitch = n => 440 * 2 ** ((n - 69) / 12)
 
 // Notes ring on past the end, into the beginning.
-function plucked(wave, random, at, n, level, { dull = 0.5, last = 2.4, fall = 0.9965 } = {}) {
+export function plucked(wave, random, at, n, level, { dull = 0.5, last = 2.4, fall = 0.9965 } = {}) {
   const rate = musicRate, period = rate / pitch(n) - dull, size = floor(period), part = period - size, line = new Float32Array(size + 1)
   let soft = 0
   for (let i = 0; i <= size; i++) line[i] = soft += (random() * 2 - 1 - soft) * 0.42
@@ -35,7 +36,7 @@ function turnOf(partials, hertz) {
   return turns.get(key)
 }
 // Steady notes. `reeds` sound together, each a little off the pitch.
-function sung(wave, at, long, n, level, partials, { rise = 0.03, end = 0.05, fall = 0, sway = 0, reeds = [1] } = {}) {
+export function sung(wave, at, long, n, level, partials, { rise = 0.03, end = 0.05, fall = 0, sway = 0, reeds = [1] } = {}) {
   const rate = musicRate, first = round(at * rate), count = round((long + end) * rate), hertz = pitch(n), length = wave.length, turn = turnOf(partials, hertz)
   const fade = exp(-fall / rate)
   for (const reed of reeds) {
@@ -53,7 +54,7 @@ function sung(wave, at, long, n, level, partials, { rise = 0.03, end = 0.05, fal
 const chords = { Am: [45, 57, 60, 64], Dm: [50, 57, 62, 65], G: [43, 55, 59, 62], C: [48, 55, 60, 64], F: [41, 57, 60, 65], E: [40, 56, 59, 64],
   Gm: [43, 58, 62, 67], Cm: [48, 60, 63, 67], D7: [50, 60, 66, 69], G7: [43, 59, 62, 65], Bb: [46, 58, 62, 65], F7: [41, 60, 63, 69], A: [45, 57, 61, 64] }
 // Lines of [note, length], with 0 for a rest.
-const line = text => text.split('|').map(bar => bar.trim().split(/\s+/).map(v => v.split(':').map(Number)))
+export const line = text => text.split('|').map(bar => bar.trim().split(/\s+/).map(v => v.split(':').map(Number)))
 
 const pieces = {
   // Six to the bar, bass and three strings, with the tune on top.
@@ -134,16 +135,29 @@ const pieces = {
     return wave
   },
 }
-// How loud it is for somebody in the flat, and how much of the top is left. It is a small player
-// turned low: good to sit by, and faint from the kitchen.
+// How loud it is for somebody, and how much of the top is left. It is a small player turned low:
+// good to sit by, faint from the kitchen, and out of hearing from the far end of a beach.
 const through = { cactus: [1, 9000], hall: [0.55, 3200], nyusha: [0.42, 1900], living: [0.4, 1900], balcony: [0.42, 1900], foyer: [0.4, 2200] }
-export function deckHeard({ x, z, stairStep }) {
-  const p = stairStep === flatStep && stairLocal(x, z), room = p && roomAt(p[0] - halfWidth, -p[1] - flatDepth)
-  if (!room) return { level: 0 }
-  const [pass, tone] = through[room] ?? [0.26, 1300], away = Math.hypot(p[0] - halfWidth - deckAt[0], -p[1] - flatDepth - deckAt[1])
-  return { level: 0.26 * pass / (1 + (away / 2.6) ** 2), tone }
+export const outOfHearing = 72
+const flatFloor = home.y - deskTop, silent = { level: 0 }
+export function deckHeard({ x, z, stairStep }, deck, room = () => null, y = deck.y) {
+  // In the own hand it is right here, and in the bag it is behind a layer of cloth.
+  if (deck.mine) return deck.bagged ? { level: 0.12, tone: 1500 } : { level: 0.23, tone: 9000 }
+  const dx = deck.x - x, dz = deck.z - z
+  if (abs(dx) > outOfHearing || abs(dz) > outOfHearing) return silent
+  const cloth = deck.bagged ? 0.55 : 1, away = hypot(dx, dz, deck.y - y - 0.6), here = stairStep === flatStep && flatRoom(x, z), there = abs(deck.y - flatFloor - 0.8) < 1.6 && flatRoom(deck.x, deck.z)
+  if (here && there) {
+    const [pass, tone] = here === there ? through.cactus : there === 'cactus' ? through[here] ?? [0.26, 1300] : [0.4, 1900]
+    return { level: 0.26 * cloth * pass / (1 + (away / 2.6) ** 2), tone: tone * cloth }
+  }
+  if (away > outOfHearing) return silent
+  const fade = min(1, (outOfHearing - away) / 26), level = 0.3 * cloth * fade * fade / (1 + (away / 6) ** 2)
+  // Through a wall, or a window at the most.
+  if (here || there) return { level: 0.14 * level, tone: 700 }
+  if (room(x, z) !== room(deck.x, deck.z)) return { level: 0.3 * level, tone: 900 }
+  return { level, tone: 9000 * cloth / (1 + away / 16) }
 }
-export const tunes = ['guitar', 'waltz', 'dance']
+export const tunes = ['guitar', 'waltz', 'dance', 'kantele', 'train', 'cat', 'moon', 'eight', 'rain']
 
 // A small loudspeaker in a plastic box has no depth and no sparkle. The filters run in before the
 // start, so that the end still meets the beginning.
@@ -175,8 +189,9 @@ function* throughTape(wave, level) {
   }
   return out
 }
-export function* musicWave(tape) {
+// `hidden` has the tunes that are only fetched once somebody has found their cassette.
+export function* musicWave(tape, hidden) {
   const random = dice(5167 + 977 * tape)
   for (let i = 0; i < 8; i++) random()
-  return yield* throughTape(yield* pieces[tunes[tape]](random), 0.12)
+  return yield* throughTape(yield* (pieces[tunes[tape]] ?? hidden[tunes[tape]])(random), 0.12)
 }

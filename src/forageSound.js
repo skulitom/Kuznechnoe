@@ -419,13 +419,28 @@ const recipes = {
     strike(w, rate, r, { at: 0.075, level: 0.8, soft: 0.0015, modes: [[265, 1, 48], [610, 0.7, 80], [1420, 0.35, 150], [2600, 0.12, 240]] })
     puff(w, rate, r, { at: 0.07, attack: 0.004, decay: 60, length: 0.09, hertz: 900, q: 0.6, level: 0.35, rough: 0.5 })
   } },
-  // The little door springs open, one cassette comes out, another goes in, and it is pushed shut.
-  cassette: { level: 0.055, reach: 7, seconds: 1.4, paint(w, r) {
-    for (const [at, level, k] of [[0.02, 0.6, 1.1], [0.36, 0.28, 1.5], [0.46, 0.24, 1.35], [0.8, 0.4, 1.25], [1.13, 1, 0.9]]) {
-      strike(w, rate, r, { at, level: level * 0.75, soft: 0.002, modes: [[290 * k, 1, 50], [690 * k, 0.65, 85], [1500 * k, 0.3, 150]] })
-      puff(w, rate, r, { at, attack: 0.005, decay: 55, length: 0.1, hertz: 1100, q: 0.6, level: level * 0.35, rough: 0.5 })
-    }
-    grains(w, rate, r, { at: 0.4, length: 0.34, count: 26, low: 900, high: 3200, level: 0.12, decay: 800 })
+  // Its little door springs open against a stop, or is pushed shut.
+  lid: { level: 0.05, reach: 7, seconds: 0.3, paint(w, r) {
+    strike(w, rate, r, { at: 0.006, level: 0.3, soft: 0.002, modes: [[720, 1, 90], [1560, 0.4, 150]] })
+    strike(w, rate, r, { at: 0.06, level: 0.75, soft: 0.002, modes: [[260, 1, 46], [620, 0.65, 80], [1350, 0.3, 150]] })
+    puff(w, rate, r, { at: 0.055, attack: 0.005, decay: 55, length: 0.1, hertz: 1000, q: 0.6, level: 0.35, rough: 0.5 })
+  } },
+  // A cassette slides past plastic, or against another one, and its reels rattle a little.
+  shuffle: { level: 0.04, reach: 6, seconds: 0.3, paint(w, r) {
+    puff(w, rate, r, { at: 0.004, attack: 0.03, decay: 26, length: 0.16, hertz: 2100, q: 0.6, level: 0.3, rough: 0.6 })
+    for (const [at, level, k] of [[0.02, 0.35, 1.3], [0.085, 0.5, 1], [0.12, 0.2, 1.5]]) strike(w, rate, r, { at, level, soft: 0.0015, modes: [[880 * k, 1, 110], [1930 * k, 0.45, 180]] })
+  } },
+  // A plastic box with batteries in it is set down on its four rubber feet.
+  stand: { level: 0.075, reach: 12, seconds: 0.36, paint(w, r) {
+    puff(w, rate, r, { at: 0.006, attack: 0.006, decay: 42, length: 0.16, hertz: 170, q: 0.7, level: 1, rough: 0.2 })
+    strike(w, rate, r, { at: 0.012, level: 0.3, soft: 0.003, modes: [[210, 1, 40], [470, 0.5, 70]] })
+    strike(w, rate, r, { at: 0.075, level: 0.16, soft: 0.002, modes: [[760, 1, 95], [1500, 0.3, 160]] })
+  } },
+  // It is taken by its handle, which clicks upright.
+  lift: { level: 0.045, reach: 8, seconds: 0.3, paint(w, r) {
+    strike(w, rate, r, { at: 0.008, level: 0.35, soft: 0.002, modes: [[540, 1, 80], [1240, 0.4, 140]] })
+    puff(w, rate, r, { at: 0.03, attack: 0.03, decay: 24, length: 0.18, hertz: 700, q: 0.5, level: 0.35, rough: 0.5 })
+    strike(w, rate, r, { at: 0.11, level: 0.25, soft: 0.002, modes: [[430, 1, 70], [980, 0.4, 120]] })
   } },
   // A tap is turned: the lever clicks over and the water comes up the pipe.
   valve: { level: 0.05, reach: 7, seconds: 0.4, paint(w, r) {

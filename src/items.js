@@ -1,4 +1,4 @@
-import { CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { BoomBox, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
@@ -18,6 +18,7 @@ import { popperId } from './popperPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
 import { tr } from './language.js'
 import { heldItem, slotKeys } from './pocket.js'
+import { cassettes, deckId, isTape } from './tapeList.js'
 import { cans } from './sprayPlan.js'
 
 // One line on what each thing does. The words suit a click and a tap alike.
@@ -63,6 +64,8 @@ const shelves = [
   [Candy, '#f08bb8', 'alenka babaev vdohnov mishka shapochka belochka karakum korovka klyuchik barbaris ptichka zefir limon halva gematogen askorbinka sever lastochka burevestnik shkolnye trufel grilyazh gusi rakovye kiskis monpanse kozinaki shcherbet pastila petushok'], [Cherry, '#d8543f', 'shipovnik'],
 ].flatMap(([shape, colour, ids]) => ids.split(' ').map(id => [id, [shape, colour]]))
 const pictures = new Map(shelves)
+pictures.set(deckId, [BoomBox, '#e9b36a'])
+for (const { id, color } of cassettes) pictures.set(id, [CassetteTape, '#' + color.toString(16).padStart(6, '0')])
 // What the old favourites remind people of.
 const tastes = {
   buratino: ['Газировка в нос! Как на дне рождения', 'Bubbles up the nose! Just like a birthday'],
@@ -98,6 +101,16 @@ const tastes = {
   kisel: ['Грызть сухим вкуснее всего. Можно и сварить дома', 'Best of all chewed dry. You can cook it at home, too'],
   doshirak: ['Можно грызть сухим, а дома залить кипятком', 'Crunch it dry, or pour boiling water on it at home'],
   [popperId]: ['Направьте вверх и дёрните за верёвочку. Раздайте друзьям и хлопните вместе', 'Point it up and pull the string. Hand them round and pop them together'],
+  [deckId]: ['Нажмите, чтобы включить или остановить. Поставьте его где угодно, хоть на пляже, и музыку услышат все', 'Press to play or stop. Stand it anywhere, the beach included, and everybody hears the music'],
+  'tape-guitar': ['Тихо, чтобы не перекричать костёр', 'Quiet enough to hear the fire'],
+  'tape-waltz': ['Под неё хорошо смотреть на воду', 'Good for looking out over the water'],
+  'tape-dance': ['Как в субботу в Доме культуры', 'Like a Saturday night at the House of Culture'],
+  'tape-kantele': ['Старые карельские струны, записано на скале', 'Old Karelian strings, recorded on a rock'],
+  'tape-train': ['Для тех, кто дремлет у окна', 'For those who doze by the window'],
+  'tape-cat': ['Проверено на всех кошках двора', 'Tested on every cat in the yard'],
+  'tape-moon': ['Инструментальная музыка будущего', 'Instrumental music of the future'],
+  'tape-eight': ['Уровень пройден! Осталось ещё три жизни', 'Level complete! Three lives left'],
+  'tape-rain': ['На улице сыро, а внутри тепло', 'Wet outside, warm inside'],
   myach: ['Бросьте, и он поскачет', 'Throw it and watch it bounce'],
   tetrad: ['Из каждого листа выйдет самолётик', 'Every page makes a paper plane'],
   samolyotik: ['Запустите. Лучше всего с крыши!', 'Send it flying. Best of all from a roof!'],
@@ -181,7 +194,10 @@ export function carried(s, bag) {
   const here = Object.keys(count).filter(id => count[id] || inHand(id) || (id === 'rockets' && s.planted?.length))
   const foods = bag.foods(), slotOf = id => isFind(id) ? 'finds' : id
   bag.settle([...new Set([...here.map(slotOf), ...(foods.length || bag.rests().length ? ['finds'] : [])])])
-  const shopping = foods.map(id => ({ ...foodItem(id, bag), slot: 'finds', key: bag.slotFor('finds'), held: s.food === id }))
+  // All cassettes go in one box.
+  const tapes = foods.filter(isTape), top = tapes.find(id => id === s.food) ?? tapes[0]
+  const shopping = foods.filter(id => !isTape(id) || id === top).map(id => ({ ...foodItem(id, bag), slot: 'finds', key: bag.slotFor('finds'), held: s.food === id,
+    ...(id === top && tapes.length > 1 && { count: tapes.length, ...(s.food !== id && { name: tr('Кассеты', 'Cassettes'), use: tr('Нажимайте, чтобы перебрать их, или вставьте одну в магнитофон.', 'Press to look through them, or put one in the cassette player.') }) }) }))
   // Everything empty shares one place, after the rest.
   const rests = bag.rests()
   if (rests.length) {

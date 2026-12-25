@@ -118,6 +118,7 @@ import {
   ShowerHead,
   Droplets,
   Toilet,
+  BoomBox,
   Sofa,
   Tent,
   Square,
@@ -142,6 +143,8 @@ import { tapePlay } from './tapePlay.js'
 import { waterPlay } from './waterPlay.js'
 import { fortPlay } from './fortPlay.js'
 import { cassettes } from './tapePlan.js'
+import { deckId, isTape, tapeNumber } from './tapeList.js'
+import { tapeSpots } from './tapeSpots.js'
 import { sprayPaint } from './spray.js'
 import { pointPlay } from './pointing.js'
 import { cans, isCan, nozzles } from './sprayPlan.js'
@@ -218,7 +221,7 @@ import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
-import { hadGroup, keepPlace, lastPlace } from './resume.js'
+import { hadGroup, keepPlace, lastPlace, lastTown } from './resume.js'
 import { backButton } from './backButton.js'
 import { compass } from './compass.js'
 import { makeBelt } from './belt.js'
@@ -880,7 +883,6 @@ function syncJump() {
   low.classList.toggle('held', down)
   syncJump.shown = thumbs()
   if (!s.swimming) keys.delete('swimFast')
-  el('throw').textContent = tr('Бросить', 'Throw')
 }
 function sync() {
   syncWalkKeyboard()
@@ -1434,7 +1436,7 @@ function syncNozzle() {
 // Berries first, then burs and dandelions, then food from the shops, then an
 // empty hand.
 function nextFind() {
-  const now = s.finds ?? s.food, rests = bag.rests(), order = [...findOrder.filter(id => s[id]), ...bag.foods(), ...(isRest(now) ? [now] : rests.slice(0, 1))]
+  const now = s.finds ?? s.food, rests = bag.rests(), tape = isTape(now) ? now : bag.foods().find(isTape), order = [...findOrder.filter(id => s[id]), ...bag.foods().filter(id => !isTape(id) || id === tape), ...(isRest(now) ? [now] : rests.slice(0, 1))]
   if (order.length) return take(order[order.indexOf(now) + 1] ?? null)
   if (now) return take(null)
   belt.show()
@@ -1534,8 +1536,29 @@ function pickUp(id) {
 const canThrow = () => s.mode === 'walk' && !modal.open && !world.cats.petting
 // Nobody throws what they are sitting on.
 const underMe = () => !!s.ride && food(s.food)?.way === 'sled'
+// The cassette player and its cassettes, in the hand or in front of you.
+function tapes(done) {
+  if (done === 'refused') return refuse()
+  if (done) dirty = true
+}
+// Look for another cassette, or go on to the next one.
+const leafTapes = by => tapes(music.flip(by))
+// It is far too dear to throw. It is put down.
+function putDeck() {
+  if (s.tapes) return tapes(music.cancel())
+  if (s.food === deckId) tapes(music.put())
+}
+function deckTip(done) {
+  dirty = true
+  if (done === 'take') {
+    belt.show(2400, { [deckId]: 1 })
+    hint('deck', { keys: tr('ЛКМ — музыка · R — кассеты · Z — поставить', 'Click for music · R for cassettes · Z to put it down'), pad: tr('RT — музыка · ◂ ▸ — кассеты · LT — поставить', 'RT for music · ◂ ▸ for cassettes · LT to put it down'),
+      touch: tr('Коснитесь экрана, чтобы включить музыку', 'Tap the view to play music') }[lastHand()], 4600, 3)
+  } else if (done === 'given') tell(tr('Магнитофон теперь у вас', 'The cassette player is yours to carry'), 2600)
+}
 // Draw the arm back. A painted line or a stroke of light ends first.
 function windUp() {
+  if (canThrow() && (s.tapes || s.food === deckId)) return putDeck()
   if (!canThrow() || underMe()) return
   letGo()
   tosses.press()
@@ -1584,7 +1607,12 @@ function rodTip(stage, id) {
 }
 function syncThrow() {
   const button = el('throw'), force = tosses?.charging ? .06 + .94 * tosses.force : 0, cast = fishing?.line.stage === 'swing' && .06 + .94 * fishing.line.force
-  button.toggleAttribute('hidden', s.mode !== 'walk' || underMe() || !tosses?.inHand())
+  button.toggleAttribute('hidden', s.mode !== 'walk' || underMe() || !!s.tapes || !tosses?.inHand())
+  const verb = s.food === deckId ? tr('Поставить', 'Put down') : tr('Бросить', 'Throw')
+  if (button.textContent !== verb) button.classList.toggle('long', (button.textContent = verb).length > 7)
+  el('leaf').toggleAttribute('hidden', s.mode !== 'walk' || s.tapes?.stage !== 'look' || finePointer())
+  // Beside a friend or a bench the big button is for them.
+  el('mixtape').toggleAttribute('hidden', s.mode !== 'walk' || !!s.tapes || finePointer() || !music?.more())
   for (const [ring, full] of [[button, force], [el('aim'), cast || force]]) {
     if (!full && !ring.classList.contains('power')) continue
     ring.classList.toggle('power', full > 0)
@@ -1768,7 +1796,7 @@ const providers = [
     return what && { kind: 'tea', what, off: what.off }
   },
   () => {
-    const what = !s.seat && music?.target()
+    const what = music?.target()
     return what && { kind: 'tape', what, off: what.off }
   },
   () => {
@@ -1831,6 +1859,7 @@ function offer() {
     return what && { kind: 'lump', what, off: 0 }
   }
   if (s.hang) return { kind: 'bar', what: s.hang }
+  if (s.tapes) return { kind: 'tape', what: music.target(), off: 0 }
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
@@ -1900,6 +1929,7 @@ function interact() {
     bag.discover('granite')
   } else if (kind === 'find') takeFind(what)
   else if (kind === 'tin') showNotebook(what)
+  else if (kind === 'pal' && what.act === 'give' && what.k === deckId) tapes(music.give(what.friend.slot))
   else if (kind === 'pal') pals.use(what)
   else if (kind === 'help') {
     el('status').hidden = true
@@ -1921,7 +1951,7 @@ function interact() {
   else if (kind === 'ware') shop()
   else if (kind === 'dish') cook()
   else if (kind === 'tea') serveTea()
-  else if (kind === 'tape') dirty = !!music.use() || dirty
+  else if (kind === 'tape') tapes(music.use(what))
   else if (kind === 'fort') dirty = !!fort.use(what) || dirty
   else if (kind === 'water') useWater()
   else if (kind === 'lump') {
@@ -2020,7 +2050,12 @@ function takeFind({ id, day }) {
     bag.hunt(id, day)
     hint('rare', tr('Редкая ракета! Когда стемнеет, поставьте её на улице и подожгите', 'A rare rocket! When it is dark, stand it outside and light it'), 5200, 2)
   }
-  bag.buyFood(id)
+  if (isTape(id)) {
+    bag.note('tapes', id)
+    if (!learned('tapes', 1)) hint('tapes', tr('Спрятанная кассета! Послушайте её на магнитофоне, он в квартире на Новостроек, 4', 'A hidden cassette! Play it on the cassette player in the flat at 4 Novostroyek'), 5600)
+  }
+  // One that a friend gave you is the same as this one.
+  if (!isTape(id) || !bag.portions(id)) bag.buyFood(id)
   take(id, { [id]: 1 })
 }
 function recentOffer() {
@@ -2046,7 +2081,7 @@ function syncDoor() {
   const press = lastHand() === 'pad' ? 'X' : 'E', key = button.querySelector('kbd')
   if (key.textContent !== press) key.textContent = press
   button.classList.toggle('pad', press === 'X')
-  button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || !!world?.cats.petting)
+  button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
@@ -2086,11 +2121,11 @@ function syncDoor() {
     const name = help.act === 'give' ? tr('Подать руку · ', 'Give a hand to ') + friends.nameOf(help.friend.slot) : help.act === 'take' ? tr('Взяться за руку', 'Take the hand') : tr('Убрать руку', 'Take your hand back')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pal || find) {
-    const name = find && isRare(find.id) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider') }[find.id]
+    const name = find && (isRare(find.id) || isTape(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider') }[find.id]
       : pal.act === 'found' ? tr('Нашёл!', 'Found you!') : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur') : pal.act === 'leaf' ? tr('Приложить подорожник · ', 'Plantain leaf for ') + friends.nameOf(pal.friend.slot)
         : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
+      button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
@@ -2150,9 +2185,11 @@ function syncDoor() {
       top: ['Поставить сверху', 'Lift it on top'], off: ['Снять верхний ком', 'Take the top one off'], fix: ['Поправить голову', 'Straighten the head'] }[act])
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
   } else if (tape) {
-    const name = tape.act === 'swap' ? tr('Поставить: ', 'Put on: ') + tr(...cassettes[tape.next].title)
-      : tape.act === 'stop' ? tr('Остановить кассету', 'Stop the tape') : tr('Включить кассету', 'Play the tape')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(tape.act === 'swap' ? CassetteTape : tape.act === 'stop' ? Square : Play, 17) + name
+    const { act } = tape, title = cassettes[tape.tape]?.title, called = title && tr(`«${title[0]}»`, `“${title[1]}”`)
+    const name = act === 'chosen' || act === 'insert' ? tr('Вставить ', 'Put in ') + called : act === 'tape' ? tr('Взять кассету ', 'Take ') + called
+      : act === 'take' ? tr('Взять магнитофон', 'Take the cassette player') : act === 'choose' ? tr('Выбрать кассету', 'Choose a cassette')
+        : act === 'stop' ? tr('Остановить кассету', 'Stop the tape') : tr('Включить кассету', 'Play the tape')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'stop' ? Square : act === 'play' ? Play : act === 'take' ? BoomBox : CassetteTape, 17) + name
   } else if (wet) {
     const { act, tap } = wet
     const name = act === 'flush' ? tr('Смыть', 'Flush') : act === 'bathe' ? tr('Встать под душ', 'Take a shower')
@@ -2589,6 +2626,7 @@ function point(aim) {
 function primaryAction(aim) {
   if (!canThrow() || s.fling < Infinity) return
   if (tosses.charging) return tosses.cancel()
+  if (s.tapes) return tapes(music.press())
   if (s.lens) return useLens(true)
   if (s.can) {
     if (spray.press()) dirty = true
@@ -2624,6 +2662,10 @@ function primaryAction(aim) {
       friends.moved()
     }
     else if (way === 'rocket') rocketAction('launch')
+    else if (way === 'deck' || way === 'tape') {
+      const done = music.press()
+      done ? tapes(done) : way === 'tape' && belt.show()
+    }
     else if (['cook', 'rest', 'look'].includes(way)) belt.show()
     else if (campfire.press() || meals.press()) dirty = true
     return
@@ -2832,7 +2874,28 @@ function navigate() {
     changeNozzle(turned < 0 ? 1 : -1)
     turned = 0
   }
+  // The same for the cassettes in the hands.
+  function turnTapes(e) {
+    if (e.timeStamp - turnedAt > 260) turned = 0
+    turnedAt = e.timeStamp
+    turned += e.deltaMode ? e.deltaY * 33 : e.deltaY
+    if (Math.abs(turned) < 60) return
+    leafTapes(turned < 0 ? -1 : 1)
+    turned = 0
+  }
   el('nozzle').onclick = () => changeNozzle()
+  el('mixtape').innerHTML = icon(CassetteTape, 21)
+  el('mixtape').setAttribute('aria-label', tr('Выбрать кассету', 'Choose a cassette'))
+  el('mixtape').onclick = () => leafTapes(1)
+  for (const [i, [shape, label]] of [[ChevronLeft, tr('Предыдущая кассета', 'Previous cassette')], [X, tr('Убрать кассеты', 'Put the cassettes away')], [ChevronRight, tr('Следующая кассета', 'Next cassette')]].entries()) {
+    const one = el('leaf').children[i]
+    one.innerHTML = icon(shape, 21)
+    one.setAttribute('aria-label', label)
+  }
+  el('leaf').onclick = e => {
+    const by = Number(e.target.closest('button')?.value)
+    by ? leafTapes(by) : tapes(music.cancel())
+  }
   // A second mouse button makes no pointer events of its own while the first
   // is down, so the throw listens to the mouse.
   canvas.onmousedown = (e) => {
@@ -2963,6 +3026,7 @@ function navigate() {
     layer.onwheel = (e) => {
       e.preventDefault()
       if (layer === canvas && s.mode === 'walk' && s.can) return turnCap(e)
+      if (layer === canvas && s.mode === 'walk' && (s.food === deckId || isTape(s.food))) return turnTapes(e)
       zoom(Math.exp(-clamp(e.deltaY, -150, 150) * 0.00195), e.clientX, e.clientY)
     }
     layer.ondblclick = (e) => {
@@ -3110,12 +3174,19 @@ function navigate() {
     if (s.mode === 'walk' && !e.ctrlKey && e.target.tagName !== 'INPUT' && ['x', 'z', 'r', 'y'].includes(k)) {
       if (e.repeat) return
       if (k === 'r' && s.can) changeNozzle()
+      else if (k === 'r' && s.tapes || k === 'z' && (s.tapes || s.food === deckId)) putDeck()
+      else if (k === 'r' && (s.food === deckId || isTape(s.food))) leafTapes(1)
       else rocketAction({ r: 'launch', x: 'hold', z: 'drop', y: 'sparkler' }[k])
       return
     }
     if (k === 't' && !e.ctrlKey && nearSet()) {
       e.preventDefault()
       if (!e.repeat) chooseTape()
+      return
+    }
+    if (s.mode === 'walk' && s.tapes && (k === 'arrowleft' || k === 'arrowright' || k === 'escape')) {
+      e.preventDefault()
+      k === 'escape' ? putDeck() : leafTapes(k === 'arrowleft' ? -1 : 1)
       return
     }
     if (k === 'b' && !e.ctrlKey && s.mode === 'walk') {
@@ -3301,6 +3372,9 @@ function navigate() {
     if (route) return b === 'a' ? el('play').click() : b === 'b' ? stepBack() : undefined
     if (b === 'view') return switchMode(s.mode === 'map' && walkSpot() ? 'walk' : 'map', false)
     if (s.mode !== 'walk') return b === 'a' ? switchMode('walk', false) : b === 'b' && stepsIn() ? stepBack() : undefined
+    // With cassettes in the hands these go through them.
+    if (s.tapes && ['left', 'right', 'lb', 'rb', 'b'].includes(b)) return b === 'b' ? putDeck() : leafTapes(b === 'left' || b === 'lb' ? -1 : 1)
+    if ((b === 'left' || b === 'right') && (s.food === deckId || isTape(s.food))) return leafTapes(b === 'left' ? -1 : 1)
     if (b === 'a') paddling() ? keys.add('swimFast') : jumpOrStand()
     else if (b === 'b') keys.add('padDuck')
     else if (b === 'x') interact()
@@ -3495,7 +3569,7 @@ async function start() {
     s, player, view: world.spray, surfaces: world.surfaces, found: new Set(),
     blocked: () => modal.open || !!world.cats.petting,
     // Anything thrown indoors has to land on the shelves and counters you see.
-    needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker || p.food === popperId) || s.food === popperId ||
+    needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker || p.food === popperId) || s.food === popperId || s.food === deckId ||
       s.finds === 'burs' || (s.snowball && indoors(s.x, s.z)),
   })
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
@@ -3563,7 +3637,8 @@ async function start() {
     friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellTea(text), ask: text => friends.askTea(text),
     treated: slot => tell(friends.nameOf(slot) + tr(' угощает вас чаем', ' poured you some tea'), 2300) })
-  music = tapePlay({ s, offBy, sound: ambience.forage, guest: () => !!friends && !friends.schedulesBlasts,
+  music = tapePlay({ s, player, bag, offBy, reduced, sound: ambience.forage, eye: () => walkEye() + (s.jump || 0), touch: rooms && ((...ray) => rooms.touch(...ray)), changed: deckTip, hold: putInHand,
+    drops: () => friends?.drops ?? [], friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellHome('tape ' + text), ask: text => friends.askHome('tape ' + text) })
   fort = fortPlay({ s, player, offBy, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellHome('sofa ' + text), ask: text => friends.askHome('sofa ' + text), empty: () => putInHand(null), sound: ambience.forage })
@@ -3624,7 +3699,7 @@ async function start() {
     done: () => bag.unlock('snowman') })
   snow.men = snowmen
   s.pack = bag.pack
-  finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: rareSpots(today()) })
+  finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(today()), ...tapeSpots] })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
     crack: petards.hurl, prick: wild.toss,
@@ -3752,6 +3827,8 @@ async function start() {
     resumed = finePointer()
   } else openLocation()
   friends.resume()
+  // The hidden cassettes that were found are at home by the next visit, wherever they were left.
+  if (!lastTown().home) for (const id of bag.noted.tapes) if (!bag.portions(id)) bag.buyFood(id)
   const back = backButton({
     open: stepsIn,
     close() {
@@ -3827,7 +3904,7 @@ async function start() {
     if (snowmen.step(dt)) dirty = true
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
     if (tea.step(dt) && s.mode === 'walk') dirty = true
-    if (music.step(dt) && s.mode === 'walk') dirty = true
+    if (music.step(dt, now) && s.mode === 'walk') dirty = true
     if (fort.step(dt)) dirty = true
     if (plumbing.step(dt) && s.mode === 'walk') dirty = true
     if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true

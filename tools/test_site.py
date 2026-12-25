@@ -1160,7 +1160,8 @@ with sync_playwright() as pw:
             step(400)
             low = state()
             assert low["crouching"] and low["eyeHeight"] == 1.10
-            assert (low["x"], low["z"], low["elevation"]) == (start["x"], start["z"], start["elevation"])
+            # As soon as the drawn road has been measured, the feet come up on to it.
+            assert (low["x"], low["z"]) == (start["x"], start["z"]) and 0 <= low["elevation"] - start["elevation"] < .12
             if button == "ControlLeft":
                 shot("crouch")
             p.keyboard.up(button)

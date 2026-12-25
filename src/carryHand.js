@@ -22,6 +22,9 @@ import { foodModel } from './foodModel.js'
 import { food, mealPose, mealTime, plated, remainder, remains } from './foodPlan.js'
 import { lasts, lineOut, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
+import { deckId } from './tapeList.js'
+import { tapeHands } from './tapeHands.js'
+import { barAt } from './tapeModel.js'
 
 export const wool = new T.MeshLambertMaterial({ userData: { held: true }, color: 0x334b64 })
 const trim = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xffbf54 })
@@ -396,7 +399,7 @@ export function foodHand(id) {
   // The fingers close on the full pack.
   show(portions, false)
   let hand
-  if (kind === 'cord' || kind === 'handle' || kind === 'coil') {
+  if (['cord', 'handle', 'coil', 'bar'].includes(kind)) {
     // The end of a rope, with whatever it pulls left behind, a handle, or a whole rope coiled up.
     hand = carryHand(true, about.item = cord())
     about.wrist = new T.Vector3(.039, -.023, .05)
@@ -421,7 +424,7 @@ export function foodHand(id) {
     about.level = plate && plated(id)
     about.wrist = plate ? new T.Vector3(.06, .028, .075) : new T.Vector3(.06, -.075, .024)
   }
-  if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle', 'coil'].includes(kind)) about.show = (left = portions, eating = false) => {
+  if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle', 'coil', 'bar'].includes(kind)) about.show = (left = portions, eating = false) => {
     show(left, eating || left < portions)
     model.visible = left > 0 || way !== 'bite'
   }
@@ -451,6 +454,16 @@ export function leftPinch(side = -1) {
   whole.add(hand, torn)
   whole.userData = { torn, joint: new T.Vector3(side * .072, -.088, .026) }
   return whole
+}
+
+// The right hand round the side of a box that is held up in front.
+function sideGrip(item, x, y, key) {
+  const whole = new T.Group(), mitten = new T.Mesh(undefined, wool)
+  mitten.position.set(x, y, 0)
+  mitten.updateMatrix()
+  mitten.geometry = grips[key] ??= glove('edge', feel(item, mitten.matrix))
+  whole.add(mitten)
+  return { whole, wrist: new T.Vector3(x + .06, y - .075, .024) }
 }
 
 // The left hand holds a fish by the middle, level and with its nose to the left.
@@ -586,6 +599,24 @@ export function carryView(camera, ball) {
     for (const key in snacks) snacks[key].visible = key === id
     return snacks[id].userData.bit
   }
+  // The cassette player hangs from the fist. For another cassette it comes up in front.
+  let rummage
+  const hung = { at: new T.Vector3(), turn: new T.Quaternion() }, sideways = new T.Quaternion().setFromEuler(new T.Euler(0, 0, -Math.PI / 2)), upright = sideways.clone().invert()
+  const barTurn = new T.Quaternion().setFromEuler(new T.Euler(-.75, 0, .95))
+  function choosing(s, h, narrow, size) {
+    rummage ??= tapeHands(camera, new HandGroup(), { forearm, pinch: leftPinch,
+      edge(item) {
+        const { whole, wrist } = sideGrip(item, .122, .078, 'side of ' + deckId), sleeve = forearm(whole)
+        sleeve.position.copy(wrist)
+        return { whole, sleeve }
+      } })
+    hung.at.set(-barAt[1], 0, -barAt[2]).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
+    hung.turn.copy(group.quaternion).multiply(sideways)
+    // The foremost cassette stays above the button that says what it is.
+    const button = -1 + 2 * (166 + 122 * narrow) / Math.max(420, globalThis.innerHeight ?? 700)
+    rummage.draw(s, s.tapesUp, { size, x: h * .03, y: h * button + .02 * size, drop: h * (1.1 + button) / size + .24 }, hung)
+    group.visible = false
+  }
   // The rod leans towards the float and stays where it is while the eyes move
   // up and down. The left hand winds the reel and takes the fish. The short
   // winter rod is held out over the hole, and the fish goes on the snow.
@@ -686,6 +717,7 @@ export function carryView(camera, ball) {
     camera.userData.nozzle = null
     const follow = !reduced && !cracker && !finds && !meal && play?.release < .23
     other.visible = false
+    rummage?.hide()
     if (bits) bits.visible = false
     group.visible = visible && (rocket || sparkler || can || !!cracker || !!finds || !!meal || !!s.lens || !!s.snowball || follow)
     if (!group.visible) return
@@ -833,6 +865,10 @@ export function carryView(camera, ball) {
         // Held out low and flat, like a racket.
         group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * (-.62 + .16 * narrow), -.5)
         group.quaternion.copy(ready ??= hanging([-.86, .16, .5], [-.5, -.34, -.8]))
+      } else if (kind === 'bar') {
+        // Low on the right, with its front in view.
+        group.position.set(h * camera.aspect * (.6 - .12 * narrow), h * (-.34 + .1 * narrow), -.52)
+        group.quaternion.setFromEuler(euler.set(.22, -.34, .03)).multiply(upright)
       } else if (kind === 'coil') {
         // Held up a little, so that the turns can be seen.
         group.position.set(h * camera.aspect * (.52 - .1 * narrow), h * (-.2 + .06 * narrow), -.62)
@@ -917,7 +953,7 @@ export function carryView(camera, ball) {
           if (crumb && !reduced) crumbs(age, h, mouth, crumb)
         }
       }
-      arm.quaternion.copy(handTurn.copy(group.quaternion).invert()).multiply(armTurn)
+      arm.quaternion.copy(handTurn.copy(group.quaternion).invert()).multiply(kind === 'bar' ? barTurn : armTurn)
     } else if (finds === 'clocks') {
       const ease = T.MathUtils.smoothstep, age = s.blowing ?? blowTime, blowing = reduced ? blowTime : age
       // Up to the lips, a long breath that shakes it, and down again.
@@ -1003,6 +1039,7 @@ export function carryView(camera, ball) {
     group.position.y += h * (.09 * present - .59 * (1 - lift))
     group.rotation.x -= .36 * (1 - lift)
     group.rotation.z += .08 * present
+    if (meal === deckId && s.tapesUp > 0) choosing(s, h, narrow, h * Math.min(2.45, camera.aspect * 3.1))
     if (can) {
       group.updateMatrix()
       const [x, y, z] = nozzle

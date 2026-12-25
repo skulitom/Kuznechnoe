@@ -45,6 +45,7 @@ export const badges = {
   glass: ['На счастье', 'For good luck', 'Разбейте стеклянную бутылку', 'Break a glass bottle'],
   paint: ['Три цвета', 'Three colours', 'Найдите все три баллончика с краской', 'Find all three cans of spray paint'],
   rare: ['Не как у всех', 'One of a kind', 'Найдите редкую ракету. Они спрятаны по всей карте и каждый день в новых местах', 'Find a rare rocket. They are hidden all over the map, in new places every day'],
+  tapes: ['Полный подкассетник', 'Something for every mood', 'Найдите 6 спрятанных кассет. Они лежат там, куда просто так не заходят', 'Find the 6 hidden cassettes. They lie where nobody goes without a reason'],
   rares: ['Вся коллекция', 'The full set', 'Найдите все 5 редких ракет', 'Find all 5 rare rockets'],
   mushrooms: ['Тихая охота', 'The quiet hunt', 'Соберите 5 видов грибов', 'Pick 5 kinds of mushroom'],
   pigeons: ['Гули-гули', 'Bird feeder', 'Насыпьте семечек и соберите вокруг себя 10 голубей', 'Scatter sunflower seeds and gather ten pigeons around you'],
@@ -99,7 +100,7 @@ export const badges = {
 // The phone lists them in these chapters.
 export const chapters = [
   { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'whiteSwim', 'ice', 'storm', 'dark', 'newYear', 'seasons', 'farSteps'] },
-  { name: ['Дела и забавы', 'Pastimes'], ids: ['snacks', 'kitchen', 'campfire', 'radio', 'fish', 'fishes', 'sled', 'oldSled', 'angel', 'snowman', 'den', 'clean', 'glass', 'farBin', 'tidy', 'paint', 'rare', 'rares'] },
+  { name: ['Дела и забавы', 'Pastimes'], ids: ['snacks', 'kitchen', 'campfire', 'radio', 'fish', 'fishes', 'sled', 'oldSled', 'angel', 'snowman', 'den', 'clean', 'glass', 'farBin', 'tidy', 'paint', 'tapes', 'rare', 'rares'] },
   { name: ['Природа', 'Nature'], ids: ['berries', 'mushrooms', 'snake', 'plantain', 'pigeons', 'squirrel', 'dog'] },
   { name: ['Походы', 'Hikes'], note: ['Засчитываются, если прийти пешком', 'These count when you arrive on foot'],
     ids: ['summit', 'hills', 'sunrise', 'trek', 'ruins', 'overlook', 'mast', 'pond', 'bog', 'almaz', 'rings', 'quarry', 'places'] },
@@ -111,4 +112,4 @@ export const chapters = [
 
 // How many it takes for those that count something.
 export const goals = { steps: 100, farSteps: 10000, berries: 3, snacks: 10, kitchen: 5, radio: 6, hills: 3, places: 25, threeTops: 3, allTops: 12, cats: 8, visitors: 9,
-  hiders: 9, allCats: 27, fishes: 4, mushrooms: 5, paint: 3, rares: 5, rings: 5, seasons: 4, clean: 3, tidy: 20 }
+  hiders: 9, allCats: 27, fishes: 4, mushrooms: 5, paint: 3, tapes: 6, rares: 5, rings: 5, seasons: 4, clean: 3, tidy: 20 }
