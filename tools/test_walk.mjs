@@ -8547,9 +8547,14 @@ test('morning and evening reverse the sun direction, mist clears above town and 
   const cloudy = {}
   const show = (weather, timeOfDay = 'daytime', view = {}) =>
     lightScene(uniforms, scene, sun, ambient, cloudy, { weather, timeOfDay, ...view }, camera, () => 0)
+  // The large map of the lamplight stays off the graphics card until the lamps are lit.
+  const sheet = uniforms.streetMap.sheet = {}
+  show('clear', 'daytime')
   show('clear', 'morning')
+  assert.equal(uniforms.streetMap.value, null)
   assert.ok(uniforms.sunRay.value.x > 0.9)
   show('clear', 'evening')
+  assert.equal(uniforms.streetMap.value, sheet)
   assert.ok(uniforms.sunRay.value.x < -0.9)
   show('rain', 'night')
   assert.equal(uniforms.air.value.z, 1)
@@ -9026,7 +9031,7 @@ test('every roadside pole has a lens, halo and light on the road, including slop
     }))
   assert.equal(heads.length, lights.length)
   assert.equal(glows.geometry.attributes.position.count, lights.length)
-  assert.equal(climate.streetMap.value, field.map)
+  assert.equal(climate.streetMap.sheet, field.map)
   const terrain = new THREE.BufferGeometry().setFromPoints(lights.map(({ bulb }) => bulb))
   terrainLight(terrain, field)
   // A bank is drawn from the points of its tile, so one list of light does for both. Points of its own get a list of their own.

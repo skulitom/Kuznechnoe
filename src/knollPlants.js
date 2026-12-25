@@ -68,17 +68,19 @@ export function knollPlant(x, z, open, steep, trees, drift) {
 // numbers for each stone, see outcropStones.js, `top` is the height of the stones over the ground
 // and `clear` tells where a fern may stand.
 export function boulderPlants(strewn, ground, top, side, clear) {
+  // Only what is needed of the few that count, so that all the numbers can go.
   const corners = new Map()
   for (let i = 0; i < strewn.length; i += 20) {
-    if (strewn[i + 16] || hypot(strewn[i], strewn[i + 2]) < .8) continue
-    const key = floor(strewn[i + 12] / side) * 1000 + floor(strewn[i + 14] / side), stones = corners.get(key)
-    if (stones) stones.push(i)
-    else corners.set(key, [i])
+    const r = hypot(strewn[i], strewn[i + 2]), x = strewn[i + 12], z = strewn[i + 14]
+    if (strewn[i + 16] || r < .8) continue
+    const key = floor(x / side) * 1000 + floor(z / side), stones = corners.get(key)
+    if (stones) stones.push([x, z, r])
+    else corners.set(key, [[x, z, r]])
   }
   return (a, b) => {
     const found = []
-    for (const i of corners.get(1000 * a + b) ?? []) {
-      const r = hypot(strewn[i], strewn[i + 2]), x = strewn[i + 12], z = strewn[i + 14], kind = hash(x, z, 70), turn = 6.28 * hash(x, z, 71)
+    for (const [x, z, r] of corners.get(1000 * a + b) ?? []) {
+      const kind = hash(x, z, 70), turn = 6.28 * hash(x, z, 71)
       // Polypody roots in the moss on top, in clumps along one side.
       if (kind < .4) for (let n = 0; n < min(5, 1 + r * 1.5); n++) {
         const a = turn + .5 * (n - 1) + .3 * hash(x, z, 72 + n), out = r * (.28 + .3 * hash(x, z, 80 + n)), u = x + out * cos(a), v = z + out * sin(a), y = top(u, v)

@@ -181,7 +181,7 @@ export function animalView(scene, prepare, reduced) {
   }
   let then
   return (wild, camera, time) => {
-    const dt = min(.1, max(0, time - (then ?? time)) / 1000), opening = then === undefined
+    const dt = min(.1, max(0, time - (then ?? time))), opening = then === undefined
     then = time
     const list = wild?.list ?? [], eye = camera.position, slope = list.length ? viewSlope(camera, forward) : 0, ids = new Set()
     let mayMake = true, waiting = false

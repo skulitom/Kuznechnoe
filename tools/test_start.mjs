@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { parseSync } from 'vite'
 
-// Two faults that stop the page and that no other test can see, because nothing else runs all of
+// Three faults that stop the page and that no other test can see, because nothing else runs all of
 // the code. Every push to main publishes it.
 const isFunction = n => n?.type === 'ArrowFunctionExpression' || n?.type === 'FunctionExpression' || n?.type === 'FunctionDeclaration'
 const names = p => !p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? p.properties.flatMap(q => names(q.value ?? q.argument))
@@ -113,4 +113,10 @@ test('nothing is used while the page loads before it is defined', () => {
   assert.deepEqual(tooEarly('go()\nfunction go() { const far = 1; if (far) return\nlater() }\nlet later'), [])
   assert.deepEqual(tooEarly('const hand = () => 1\ngo()\nfunction go() { hand(); if (hand() > 1) later(); on(() => later) }\nlet later'), [])
   assert.deepEqual(tooEarly(readFileSync('src/main.js', 'utf8')), [])
+})
+
+test('no call needs a newer browser than there is for Windows 7', () => {
+  // That is Chrome 109. The build changes what it cannot read, but does not add what it lacks.
+  const late = /\.(toReversed|toSorted|toSpliced|with|groupBy|withResolvers|fromAsync)\(/g
+  for (const file of readdirSync('src').filter(name => name.endsWith('.js'))) assert.deepEqual(readFileSync('src/' + file, 'utf8').match(late) ?? [], [], 'src/' + file)
 })

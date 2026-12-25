@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { treeShape } from './treeDetail.js'
 
 // A distant tree is a picture of the solid one that stands there when the walker comes
 // close. Each form is photographed from several sides at the start, and the mirrored
@@ -106,7 +107,7 @@ export const viewGLSL = `
 // Take the pictures with the shader of the solid trees. A shape is drawn at twice the size
 // of its cell and halved, which smooths the twigs. The leafless ones wait for the first need.
 export function treeViews({ vertexShader, fragmentShader, uniforms, shapes, small }) {
-  const scale = small ? 0.5 : 1, frames = forms.map(({ type }) => frameOf(shapes[type]))
+  const scale = small ? 0.5 : 1, frames = forms.map(({ type }) => frameOf(treeShape(type, null, true)))
   const target = bare => {
     const [w, h] = sheetSize(bare)
     return new T.WebGLRenderTarget(w * scale, h * scale, {

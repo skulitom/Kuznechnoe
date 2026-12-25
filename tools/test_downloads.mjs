@@ -2,9 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { webcrypto } from 'node:crypto'
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { downloads } from '../src/downloads.js'
+import { holdScripts } from '../src/pageVersion.js'
 import { firstFiles, markFiles, markOf } from './pagesAssets.mjs'
 import { parts } from '../vite.config.js'
 
@@ -122,4 +124,17 @@ test('the script is cut at files that exist, its first part changes what all oth
   assert.ok(needed.has('model.js') && needed.has('residences.js') && !needed.has('pageVersion.js'))
   // What the page imports for its effect alone, such as the quicker Math.hypot, has to run before all other modules.
   for (const [, file] of readFileSync('src/main.js', 'utf8').matchAll(/^import '\.\/([\w-]+\.js)'/gm)) assert.match('src/' + file, parts.three)
+})
+
+test('what the next publication takes away has run before that', async t => {
+  const ran = [], hooks = registerHooks({ resolve(name, from, next) {
+    if (from.parentURL?.endsWith('/pageVersion.js')) ran.push(name)
+    return next(name, from)
+  } })
+  t.after(() => hooks.deregister())
+  for (const { reason } of await holdScripts()) assert.ifError(reason)
+  // All of ours that the rest of the page only asks for on demand.
+  const later = readdirSync('src').filter(name => name !== 'pageVersion.js').flatMap(name => [...readFileSync('src/' + name, 'utf8').matchAll(/\bimport\('(\.[^']+)'\)/g)].map(([, file]) => file))
+  assert.deepEqual(ran.sort(), [...new Set(later)].sort())
+  assert.match(readFileSync('src/main.js', 'utf8'), /setTimeout\(holdScripts, /)
 })
