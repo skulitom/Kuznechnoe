@@ -25,6 +25,7 @@ export const kinds = [
   'clover', 'grass', 'cream', 'mugwort', 'fern', 'brush', 'pine', 'heath', 'lichen', 'bracken', 'horsetail', 'lily', 'sorrel', 'fir',
   'cowwheat', 'reed', 'bramble', 'maylily', 'oakfern', 'hairgrass', 'rowan', 'juniper', 'sward',
   'strawberry', 'seal', 'meadowsweet', 'polypody', 'orpine',
+  'bogbean', 'cinquefoil', 'calla', 'loosestrife', 'lobelia',
 ]
 // Those that still stand in winter.
 const woodyKinds = new Set(['pine', 'brush', 'fir', 'rowan', 'juniper'])
@@ -231,6 +232,32 @@ export function plantShape(kind) {
     for (let i = 0; i < 5; i++) {
       const p = radial(2.4 * i, .3 * Math.sqrt(i) * .9, -.04), tilt = .3 * sin(2.3 * i)
       spray(p, p.clone().add(new T.Vector3(.12 * cos(tilt), 1 - .07 * i, .12 * sin(tilt) + .1 * (i % 2))), 1.05, tile.seal, .55 * sin(3 * i), .07)
+    }
+  } else if (kind === 'bogbean' || kind === 'calla' || kind === 'cinquefoil') {
+    // Whole bunches of leaves that lean out to every side and close over the water. Each card has a
+    // knee: the stalks stand, and the leaves above it stand too or are held level. A slope between the
+    // two would show its edge to somebody on the bank.
+    const id = tile[kind], [count, wide, high, long, steep] = { bogbean: [6, 1.25, .42, .74, 1.3], calla: [5, 1.25, .46, .78, 1.2], cinquefoil: [4, 1, .38, .68, 1.35] }[kind]
+    for (let i = 0; i < count; i++) {
+      const level = i % 2 && kind !== 'cinquefoil', a = 2.4 * i, tilt = level ? .16 - .06 * i : steep - .09 * i
+      const side = radial(a + PI / 2 + .3 * sin(5 * i), wide / 2, 0), n = positions.length / 3, knee = radial(a, .12 + .08 * i, level ? high + .2 : high)
+      for (const [p, v] of [[radial(a, .06 + .04 * i, -.1), 0], [knee, .36], [knee.clone().add(radial(a + .4 * sin(3 * i), long * cos(tilt), long * sin(tilt))), 1]])
+        for (const s of [-1, 1]) vertex(p.clone().addScaledVector(side, s), (s + 1) / 2, v, id)
+      for (const k of [n, n + 2]) indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3)
+    }
+    // The fraction marks flowers and berries, on two crossed cards.
+    if (kind !== 'cinquefoil') for (const roll of [0, 1.57]) spray(radial(1, .22, .78), radial(1, .3, kind === 'calla' ? 1.16 : 1.31), .3, id + .25, roll)
+  } else if (kind === 'loosestrife') {
+    for (const roll of [0, 1.05, 2.1]) spray(radial(1, .01, -.04), radial(1, .03, .8), .46, tile.loosestrife, roll)
+  } else if (kind === 'lobelia') {
+    // Bare stems out of the water, each with a few small bells near the top.
+    for (let i = 0; i < 5; i++) {
+      const a = 2.4 * i, foot = radial(a, .15 * Math.sqrt(i), -.08), top = foot.clone().add(radial(a + 1, .02, .3 - .03 * i))
+      stem(foot, top, .003, .002, -5)
+      for (let k = 0; k < 3; k++) {
+        const p = foot.clone().lerp(top, .68 + .14 * k)
+        stem(p, p.clone().add(radial(a + 2.1 * k, .015, -.007)), .0025, .0055, -6)
+      }
     }
   } else if (kind === 'fir') {
     const top = radial(1, .02, .94)
@@ -441,6 +468,14 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           else if(season.x<.5)st.z=${tile.lily}.;
         }
         else if(st.z==${tile.heather}. && root.w<${heatherHeight}) st.z=${tile.lingon}.;
+        // Every fifth bogbean and every third water arum flowers at the end of spring. In July one
+        // arum in ten has red berries. They stand in the lower corners of the two pictures.
+        else if(st.z==${tile.bogbean + .25}||st.z==${tile.calla + .25}) {
+          bool arum=st.z>${tile.calla}.;
+          if(fract(seed.x*13.+seed.y*7.)>=(season.x>.5?(arum?.33:.2):arum&&season.y<.5?.1:0.)){gl_Position=vec4(2.,2.,2.,1.);return;}
+          st.xy=vec2(season.x>.5?.008:.772,0.)+(arum?vec2(.22,.3):vec2(.18,.35))*st.xy;
+        }
+        else if(st.z< -4.5 && season.x>.5) {gl_Position=vec4(2.,2.,2.,1.);return;}
         tone=seed.y;
         light=(.68+.51*seed.x)*(.41+.69*smoothstep(-.06,surface.z==${tile.maylily + .25}?.42:surface.z==${tile.lichen}.?.3:.85,position.y));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -458,7 +493,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
         if(cover<1. && treeDither(gl_FragCoord.xy)>=cover) discard;
         vec3 c;
         if(st.z<0.){
-          c=st.z< -3.5?mix(vec3(.13,.19,.055),vec3(.3,.17,.06),season.y):st.z< -2.5?vec3(.135,.106,.079):st.z< -1.5?vec3(.162,.048,.045):vec3(.119,.057,.032);
+          c=st.z< -5.5?vec3(.6,.6,.68):st.z< -4.5?vec3(.047,.058,.037):st.z< -3.5?mix(vec3(.13,.19,.055),vec3(.3,.17,.06),season.y):st.z< -2.5?vec3(.135,.106,.079):st.z< -1.5?vec3(.162,.048,.045):vec3(.119,.057,.032);
           float fleck=sin(37.*st.x+sin(212.*st.y))*sin(21.*st.x+57.*st.y);
           c*=.82+.28*st.x+.13*st.y+.18*fleck;
         } else {
@@ -539,6 +574,27 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
             // Wood sorrel stays green till the snow comes, only paler.
             if(st.z>${tile.mat}.1&&st.z<${tile.mat}.5)c=mix(c,vec3(.6+.35*tone,1.02,.25)*c.g,season.y*.8);
             else c=mix(c,straw,season.y*.93);
+          }
+          // The plants of the lake shore.
+          if(id>${tile.bogbean}.-.5&&id<${tile.loosestrife}.5) {
+            bool bloom=st.z>id+.1;
+            if(bloom) c=rgb*rgb*.85;
+            else if(id==${tile.bogbean}.?st.x<.19&&st.y<.35:id==${tile.calla}.&&abs(st.x-.5)>.28&&st.y<.3)discard;
+            else c*=mix(.6,1.12,smoothstep(.15,.65,st.y));
+            if(id==${tile.bogbean}.&&!bloom) c=mix(c*mix(vec3(1.),vec3(1.02,1.12,.8),season.x),vec3(.66,.6,.13)*c.g,season.y*(.75+.25*tone));
+            else if(id==${tile.cinquefoil}.) {
+              // Only every fourth plant is in flower, and in spring it is all blue-green leaves.
+              if(rgb.r>1.9*rgb.g&&(tone>.25||season.x+season.y>.5))discard;
+              c=mix(mix(c,vec3(.42,.84,.55)*c.g,season.x),vec3(.68,.33,.16)*c.g,season.y*(.8+.2*tone));
+            }
+            // One leaf in fifteen is yellow already in July, and all of them in autumn.
+            else if(id==${tile.calla}.&&!bloom) c=mix(c,vec3(1.75,1.35,.2)*c.g,max(.92*season.y,.8*step(.86,tone)*step(st.x,.42)*step(.5,st.y)));
+            else if(id==${tile.loosestrife}.) {
+              // The flowers open in July. Before that the top is green, and afterwards brown.
+              float petal=smoothstep(.45,.6,rgb.r-rgb.b)*step(.6,st.y);
+              c=mix(c,vec3(.14,.22,.05)*(.5+.6*rgb.g),petal*season.x);
+              c=mix(c,vec3(.19,.105,.04)*(.3+.9*rgb.g),season.y*(.7+.3*tone));
+            }
           }
         }
         gl_FragColor=vec4(c*light*mix(vec3(1.),vec3(.63,.74,.81),overcast),1.);
