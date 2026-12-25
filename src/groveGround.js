@@ -1,6 +1,6 @@
 // How thick the woods are over each corner of the terrain, from 0 in the open
 // to 255 among trees that stand as close as in the forest. The map leaves half of the woods out.
-const { ceil, floor, max, min } = Math
+const { ceil, floor, max, min, round } = Math
 const reach = 9, litter = 13
 
 // How much of the wood round each corner is leafy, and how much spruce. Leaves blow farther than
@@ -61,4 +61,43 @@ export function groveGround(rows, count, dim, share = 1, species, total = count)
     thick[i] = 255 * t * t * (3 - 2 * t)
   }
   return { thick, ...species && litterKinds(rows, total, dim, species) }
+}
+
+// The brooks give their tiles more corners than the grid has. For each of those: which of the tile's first
+// corners is the nearest, and which one lies to the north-west of it.
+export function besideGrid(position, tile, dim) {
+  const n = (dim - 1) / 14, first = (n + 1) ** 2, cell = 5600 / (dim - 1), west = tile % 14 * n, north = floor(tile / 14) * n
+  const list = new Uint16Array(2 * (position.length / 3 - first))
+  const at = (i, j) => (j - north) * (n + 1) + i - west
+  for (let m = 0, k = 3 * first; m < list.length; m += 2, k += 3) {
+    const x = (position[k] + 2800) / cell, z = (position[k + 2] + 2800) / cell
+    list[m] = at(round(x), round(z))
+    list[m + 1] = at(floor(x), floor(z))
+  }
+  return list
+}
+// Four bytes for each corner of each tile: how thick the wood is, whether it is meadow, how much of the wood is
+// leafy, and how much of it is not spruce. In that way the ground of a tile without any of this, which reads
+// 0, 0, 0 and 1, is that of a pine wood, and there is null for it here. `cover` is the map of the land, every
+// four metres, and `beside` has the lists from above.
+export function groves(rows, count, share, species, total, cover, beside, dim) {
+  const { thick, leafy, spruce } = groveGround(rows, count, dim, share, species, total), n = (dim - 1) / 14, across = dim - 1
+  return beside.map((more, tile) => {
+    const near = new Uint8Array(4 * (n + 1) ** 2 + 2 * more.length), west = tile % 14 * n, north = floor(tile / 14) * n
+    let k = 0, used = false
+    for (let j = north; j <= north + n; j++) for (let i = west; i <= west + n; i++, k += 4) {
+      const at = j * dim + i
+      near[k] = thick[at]
+      near[k + 1] = i < across && j < across && cover[j * across + i] === 8 ? 255 : 0
+      near[k + 2] = leafy[at]
+      near[k + 3] = 255 - spruce[at]
+      used ||= near[k] + near[k + 1] + near[k + 2] + spruce[at] > 0
+    }
+    for (let m = 0; m < more.length; m += 2, k += 4) {
+      const nearest = 4 * more[m]
+      near.copyWithin(k, nearest, nearest + 4)
+      near[k + 1] = near[4 * more[m + 1] + 1]
+    }
+    return used ? near : null
+  })
 }

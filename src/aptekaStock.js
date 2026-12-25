@@ -229,11 +229,13 @@ function odds(kit) {
   for (let i = 0; i < 10; i++) box(m, 0.024, room.front + 0.14 + i * 0.062, 1.24, 0.005, 0.022, 0x2f3733)
 }
 
-export function fitOut(kit, ground, ill) {
+export function* fitOut(kit, ground, ill) {
   shell(kit, ground)
   backWall(kit, ill)
+  yield
   serving(kit, ill)
   selfService(kit, ill)
+  yield
   windowTable(kit)
   glassesStand(kit)
   odds(kit)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { paintLater } from './latePaint.js'
 import { cans, canTall } from './sprayPlan.js'
 
 // An old enamel tin with rolled rims, a small dent and years of wear. The
@@ -13,11 +14,7 @@ const bottom = .007, top = .1565
 const swatch = { steel: 575, coat: 600, cream: 624 }
 const labels = { sprayRed: 'КРАСНАЯ', sprayBlue: 'СИНЯЯ', sprayGreen: 'ЗЕЛЁНАЯ' }
 
-function drawTin(can) {
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const g = canvas.getContext('2d')
+function* paintTin(g, can) {
   let seed = 311 + 97 * cans.indexOf(can)
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const tint = (hex, k) => '#' + new T.Color(hex).multiplyScalar(k).getHexString()
@@ -34,6 +31,7 @@ function drawTin(can) {
   g.fillStyle = '#6d452e4a'
   for (let i = 0; i < 26; i++) g.fillRect(rand() * width, swatch.steel - 14 + rand() * 20, 2 + rand() * 14, 1 + rand() * 5)
 
+  yield
   g.save()
   g.beginPath()
   g.rect(0, 0, width, sheet)
@@ -102,6 +100,7 @@ function drawTin(can) {
   text(labels[can.id], 445, 62, 300)
   text('ПФ-115 · 520 мл · ОГНЕОПАСНО', 492, 20, 316)
 
+  yield
   // Dirt settles into the ink. The can has been knocked about most along
   // its two edges, where the enamel has chipped to primer and steel.
   for (let i = 0; i < 260; i++) {
@@ -110,6 +109,7 @@ function drawTin(can) {
     g.ellipse(rand() * width, rand() * sheet, 1 + rand() * 12, 1 + rand() * 5, rand() * PI, 0, 2 * PI)
     g.fill()
   }
+  yield
   function chip(x, y, r) {
     for (const [k, colour] of [[1.25, tint(can.coat, .5)], [1, '#8b8a83'], [.45, '#6a4a34']]) {
       g.fillStyle = colour
@@ -156,10 +156,17 @@ function drawTin(can) {
     g.fill()
   }
   g.restore()
+}
+// Seen from close by only, so it is painted in a pause of the walk.
+function drawTin(can) {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
   const map = new T.CanvasTexture(canvas)
   map.wrapS = T.RepeatWrapping
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
+  paintLater(map, paintTin(canvas.getContext('2d'), can))
   return map
 }
 

@@ -36,10 +36,11 @@ export function landCover(areas) {
       cuts.length = 0
     }
   }
-  return (x, z) => {
+  const kind = (x, z) => {
     const i = floor((x + reach) / cell), j = floor((z + reach) / cell)
     return i < 0 || j < 0 || i >= across || j >= across ? 0 : cover[j * across + i]
   }
+  return Object.assign(kind, { cover })
 }
 
 // How far the nearest house is, up to `most` metres.

@@ -459,7 +459,7 @@ function customers(kit) {
   for (const y of [0.13, 0.53]) box((radiator.left + radiator.right) / 2, y, 0.36, radiator.right - radiator.left, 0.05, 0.05, 0xf1f0e6)
 }
 
-export function fitOut(kit, floorMap) {
+export function* fitOut(kit, floorMap) {
   const { box, print } = kit
   shellOfRoom(kit, floorMap)
   const run = room.back - shelf - reach - 0.05, side = run / 4
@@ -467,11 +467,14 @@ export function fitOut(kit, floorMap) {
   const left = against(kit, room.left, reach + 0.05, 1, 0), right = against(kit, room.right, room.back - shelf, -1, 0), back = against(kit, room.left, room.back, 0, -1)
   bays(kit, left, side, [named('sweets'), named('tea'), named('bread'), named('home')])
   breadShelves(kit, left, 2.5 * side, side)
+  yield
   const end = staffDoor.left - 0.08 - room.left, part = end / 5
   bays(kit, back, part, [named('tins', four, 1.9), named('fish', four, 1.9), named('grocery', four, 1.9), named('pasta', four, 1.9), named('water', low, 1.9)])
+  yield
   bays(kit, right, side, [named('drinks', tall), named('snacks'), named('beach'), named('lake', five.slice(0, 2))])
   beachBays(kit, right, side, 2)
   beachEnd(kit)
+  yield
   // The mountain the shop is named after, over the back shelves.
   back.box(end / 2, 2.44, 0.03, 4.2, 0.66, 0.05, dark)
   back.art('mural', end / 2, 2.44, 0.06, 4.14, 0.61, bright(1.12))
@@ -498,6 +501,7 @@ export function fitOut(kit, floorMap) {
     box(x + aisle / 2, 0.5, reach, aisle - 0.12, 0.74, 0.016, lit(0x5f9cc4, 1.15))
     box(x + aisle / 2, 0.97, reach + 0.03, aisle, 0.035, 0.1, pine)
   }
+  yield
   // Along the back: a chilled case, the board with the till, and more glass.
   const from = counter, to = wings.right.left - inner + counter
   board(kit, north, 0, from)
@@ -510,6 +514,7 @@ export function fitOut(kit, floorMap) {
   register(kit, 6.96, 0.98, desk)
   saucer(kit, 6.5, 0.98, desk - 0.12)
   abacus(kit, 6.5, 0.98, desk + 0.12)
+  yield
   shopkeeper(kit, print, { position: seller, hair: 0x8a5a3a, apron: 0x2f6f9f, shirt: 0xf3efe4, skin: 0xf6c4a2 })
   iceCream(kit)
   customers(kit)

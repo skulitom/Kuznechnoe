@@ -506,17 +506,10 @@ function rightCorner(kit) {
   w.art('tea', 0.42, 1.62, 0.012, 0.54, 0.72, bright(1.1))
 }
 
-export function fitOut(kit, ground) {
+export function* fitOut(kit, ground) {
   shell(kit, ground)
-  sweetsCounter(kit)
-  sweetShelves(kit)
-  pickAndMix(kit)
-  butchery(kit)
-  breadCorner(kit)
-  windowWall(kit)
-  stoneCounter(kit)
-  iceCream(kit)
-  flowerCorner(kit)
-  packingTable(kit)
-  rightCorner(kit)
+  for (const part of [sweetsCounter, sweetShelves, pickAndMix, butchery, breadCorner, windowWall, stoneCounter, iceCream, flowerCorner, packingTable, rightCorner]) {
+    yield
+    part(kit)
+  }
 }

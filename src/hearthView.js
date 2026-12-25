@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { stepwise } from './frameBudget.js'
 import { late } from './liquid.js'
 import { camps, glow, log, logsAt, most, ring } from './firePlan.js'
 import { branchGeometry } from './stickModel.js'
@@ -331,8 +332,7 @@ export function hearthView(scene, climate, ground, season, { reduced, small, sof
   const group = new T.Group()
   group.name = 'campfires'
   scene.add(group)
-  let shapes
-  const pool = []
+  const pool = [], shapes = {}
   const stonePaint = new T.MeshLambertMaterial({ userData: late, vertexColors: true })
   stonePaint.customProgramCacheKey = () => 'hearthstones'
   stonePaint.onBeforeCompile = shader => {
@@ -344,11 +344,12 @@ export function hearthView(scene, climate, ground, season, { reduced, small, sof
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84, .88, .94), season.z * .92 * smoothstep(.62, .86, way.y));
       }`)
   }
+  const twoSticks = () => [1, 4].map(seed => branchGeometry(seed, { twigs: 1, thick: .019, thin: .011, length: 1, sides: 7 }))
   function build() {
-    shapes ??= {
-      stones: stoneRing(), ash: ashBed(), sticks: [1, 4].map(seed => branchGeometry(seed, { twigs: 1, thick: .019, thin: .011, length: 1, sides: 7 })),
-      flames: new T.BoxGeometry(box.wide, box.tall, box.wide).translate(0, box.tall / 2, 0),
-    }
+    shapes.stones ??= stoneRing()
+    shapes.ash ??= ashBed()
+    shapes.sticks ??= twoSticks()
+    shapes.flames ??= new T.BoxGeometry(box.wide, box.tall, box.wide).translate(0, box.tall / 2, 0)
     const own = {
       // Height of the flames, glow of the coals, how burnt it is, and smoke.
       state: { value: new T.Vector4() }, clock: { value: 0 }, fresh: { value: 9 }, lean: { value: new T.Vector2() }, bright: { value: 1 }, snowy: { value: 0 }, pixel: { value: new T.Vector2(.001, 0) },
@@ -474,10 +475,18 @@ export function hearthView(scene, climate, ground, season, { reduced, small, sof
     })
   }
   // One of everything, so that nothing has to be prepared beside the fire.
-  function furnish() {
+  const furnish = stepwise(function* () {
+    shapes.stones ??= stoneRing()
+    yield
+    shapes.ash ??= ashBed()
+    yield
+    shapes.sticks ??= twoSticks()
+    yield
+    noise()
+    yield
     if (!pool.length) pool.push(build())
     return pool[0].hearth
-  }
+  })
   return Object.assign(draw, { furnish })
 }
 

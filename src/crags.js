@@ -145,13 +145,18 @@ function rockMaterial(season, assets, faces, zone) {
   return mat
 }
 
-export function cragMeshes(scene, plan, season, assets, blocks = cragBlocks(plan)) {
-  const focus = () => {}
-  if (!plan.columns.length) return { focus, blocks }
-  const zone = { value: new T.Vector3() }
-  const shape = jointBlock()
-  const face = rockMaterial(season, assets, true), plain = rockMaterial(season, assets, true, zone)
-  const brow = rockMaterial(season, assets, false)
+const copy = ({ matrix, look }, list, toMatrix, toLook) => list.forEach((block, i) => {
+  toMatrix.set(matrix.subarray(16 * block, 16 * block + 16), 16 * i)
+  toLook.set(look.subarray(3 * block, 3 * block + 3), 3 * i)
+})
+// What a block fills before its matrix gives it size and place.
+const cube = new T.Box3(new T.Vector3(-1, -1, -1), new T.Vector3(1, 1, 1))
+
+// The numbers of all cliffs: the blocks, the batches in which they are drawn with the brow on top, and
+// which of them lie in which square. They follow from the plan alone, so the worker for the ground can
+// have them ready.
+export function cragShapes(plan) {
+  const blocks = cragBlocks(plan), batches = [], one = new T.Box3(), place = new T.Matrix4()
   const cells = new Map(), squares = new Map()
   const cell = (c) => {
     // A few large batches. These are on show from most of the map, so every one costs a draw call.
@@ -189,28 +194,55 @@ export function cragMeshes(scene, plan, season, assets, blocks = cragBlocks(plan
       group.index.push(first, first + 1, first + 2, first + 2, first + 1, first + 3)
     }
   })
-  const copy = (list, to) => list.forEach((block, i) => {
-    to.instanceMatrix.array.set(blocks.matrix.subarray(16 * block, 16 * block + 16), 16 * i)
-    to.instanceColor.array.set(blocks.look.subarray(3 * block, 3 * block + 3), 3 * i)
-  })
   for (const { blocks: own, vertices, shade, index, sparse } of cells.values()) {
-    const mesh = new T.InstancedMesh(shape.far, plain, own.length)
-    mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3 * own.length), 3)
-    copy(own, mesh)
+    const matrix = new Float32Array(16 * own.length), look = new Float32Array(3 * own.length), box = new T.Box3()
+    copy(blocks, own, matrix, look)
     // The plain joint blocks only use the inset front and the back
     // corners. The chipped faces below still keep their wider bound.
-    mesh.computeBoundingBox()
-    mesh.boundingSphere = mesh.boundingBox.getBoundingSphere(new T.Sphere())
-    cullByBox(mesh, mesh.boundingBox)
+    for (let i = 0; i < matrix.length; i += 16) box.union(one.copy(cube).applyMatrix4(place.fromArray(matrix, i)))
     const cap = new T.BufferGeometry()
     cap.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-    cap.setAttribute('look', new T.Float32BufferAttribute(shade, 2))
     cap.setIndex(index)
     indexedNormals(cap)
-    const top = new T.Mesh(cap, brow), full = cap.index
-    const light = new T.BufferAttribute(new full.array.constructor(sparse), 1)
     cap.computeBoundingSphere()
     cap.computeBoundingBox()
+    const { attributes: { position, normal }, index: { array: full }, boundingBox, boundingSphere } = cap
+    batches.push({
+      matrix, look, box,
+      cap: { position: position.array, look: new Float32Array(shade), normal: normal.array, index: full, sparse: new full.constructor(sparse), box: boundingBox, sphere: boundingSphere },
+    })
+    for (const block of own) {
+      const u = Math.floor(blocks.matrix[16 * block + 12] / square), v = Math.floor(blocks.matrix[16 * block + 14] / square), k = u * 1000 + v
+      if (!squares.has(k)) squares.set(k, { x: (u + 0.5) * square, z: (v + 0.5) * square, blocks: [] })
+      squares.get(k).blocks.push(block)
+    }
+  }
+  return { blocks, batches, squares: [...squares.values()] }
+}
+
+export function cragMeshes(scene, plan, season, assets, { blocks, batches, squares } = cragShapes(plan)) {
+  const focus = () => {}
+  if (!batches.length) return { focus, blocks }
+  const zone = { value: new T.Vector3() }
+  const shape = jointBlock()
+  const face = rockMaterial(season, assets, true), plain = rockMaterial(season, assets, true, zone)
+  const brow = rockMaterial(season, assets, false)
+  for (const { matrix, look, box, cap: { position, look: shade, normal, index, sparse, box: around, sphere } } of batches) {
+    const mesh = new T.InstancedMesh(shape.far, plain, 0)
+    mesh.count = matrix.length / 16
+    mesh.instanceMatrix = new T.InstancedBufferAttribute(matrix, 16)
+    mesh.instanceColor = new T.InstancedBufferAttribute(look, 3)
+    mesh.boundingBox = new T.Box3().copy(box)
+    mesh.boundingSphere = mesh.boundingBox.getBoundingSphere(new T.Sphere())
+    cullByBox(mesh, mesh.boundingBox)
+    const cap = new T.BufferGeometry(), full = new T.BufferAttribute(index, 1), light = new T.BufferAttribute(sparse, 1)
+    cap.setAttribute('position', new T.BufferAttribute(position, 3))
+    cap.setAttribute('look', new T.BufferAttribute(shade, 2))
+    cap.setAttribute('normal', new T.BufferAttribute(normal, 3))
+    cap.setIndex(full)
+    cap.boundingBox = new T.Box3().copy(around)
+    cap.boundingSphere = new T.Sphere().copy(sphere)
+    const top = new T.Mesh(cap, brow)
     cullByBox(top, cap.boundingBox)
     top.onBeforeRender = (_, __, camera) =>
       cap.setIndex(cap.boundingSphere.distanceToPoint(camera.position) > 260 && camera.fov > 45 ? light : full)
@@ -221,13 +253,7 @@ export function cragMeshes(scene, plan, season, assets, blocks = cragBlocks(plan
       m.renderOrder = rockOrder
       scene.add(m)
     }
-    for (const block of own) {
-      const u = Math.floor(blocks.matrix[16 * block + 12] / square), v = Math.floor(blocks.matrix[16 * block + 14] / square), k = u * 1000 + v
-      if (!squares.has(k)) squares.set(k, { x: (u + 0.5) * square, z: (v + 0.5) * square, blocks: [] })
-      squares.get(k).blocks.push(block)
-    }
   }
-  const all = [...squares.values()]
   // The plain copies cast the shadows, so these can change without a new shadow map.
   const close = new T.InstancedMesh(shape.near, face, 1024)
   close.instanceColor = new T.InstancedBufferAttribute(new Float32Array(1024 * 3), 3)
@@ -247,7 +273,7 @@ export function cragMeshes(scene, plan, season, assets, blocks = cragBlocks(plan
       if (zone.value.z && Math.hypot(x - zone.value.x, z - zone.value.y) < 14) return
       // Nudged past the shader's own rounding. An extra copy hides inside the full block.
       zone.value.set(x, z, detail)
-      const found = all.filter((s) => Math.hypot(s.x - x, s.z - z) < detail + 0.05).flatMap((s) => s.blocks)
+      const found = squares.filter((s) => Math.hypot(s.x - x, s.z - z) < detail + 0.05).flatMap((s) => s.blocks)
       const count = found.length
       if (count > close.instanceMatrix.count) {
         const room = Math.ceil(count * 1.4)
@@ -256,7 +282,7 @@ export function cragMeshes(scene, plan, season, assets, blocks = cragBlocks(plan
         close.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(room * 16), 16)
         close.instanceColor = new T.InstancedBufferAttribute(new Float32Array(room * 3), 3)
       }
-      copy(found, close)
+      copy(blocks, found, close.instanceMatrix.array, close.instanceColor.array)
       close.count = count
       close.visible = count > 0
       for (const a of [close.instanceMatrix, close.instanceColor]) {

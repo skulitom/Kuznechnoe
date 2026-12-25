@@ -138,8 +138,8 @@ export function snowView(scene, camera, roads, reduced) {
     group.add(mesh)
   }
   const matrix = new T.Matrix4()
-  function furnish() {
-    hold.furnish()
+  function* furnish() {
+    yield* hold.furnish()
     writing ??= snowWriting(group, roads)
     return group
   }

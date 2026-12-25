@@ -418,12 +418,14 @@ export function passage(kit) {
 
 // The refrigerator, laundry and washing-up area form one continuous run.
 // Around the corner the cooker stands by itself against the wall with the door.
-export function kitchen(kit) {
+export function* kitchen(kit) {
   refrigerator(kit)
   laundry(kit)
+  yield
   counter(kit)
   cooker(kit)
-  dining(kit)
+  yield
+  yield* dining(kit)
   // Square foam tiles on the ceiling.
   const [near, far] = [rooms.kitchen[1] + 0.06, rooms.kitchen[3] - 0.06]
   for (let x = 0.5; x < 3.2; x += 0.5) kit.box(x, H - 0.001, (near + far) / 2, 0.007, 0.003, far - near, 0xc9c1b0)
