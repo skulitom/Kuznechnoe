@@ -1918,7 +1918,8 @@ function useRope(what) {
   const done = ropes.act(what)
   if (done === 'bare') tell(tr('Верёвку нужно к чему-то привязать. Поищите дерево у края', 'The rope has to be tied to something. Look for a tree near the edge'), 3200)
   else if (done === 'level') tell(tr('Встаньте у края обрыва и посмотрите вниз', 'Stand at the edge of a cliff and look over it'), 3200)
-  if (!done || done === 'bare' || done === 'level') return
+  if (!done) return refuse()
+  if (done === 'bare' || done === 'level') return
   dirty = true
   el('status').hidden = true
   if (done === 'up' || done === 'down') {

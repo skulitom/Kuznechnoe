@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import { climber } from '../src/climb.js'
 import { openGround } from '../src/outskirts.js'
 import { hallLevel, inTicketOffice } from '../src/ticketPlan.js'
-import { walker } from '../src/walk.js'
+import { seatView } from '../src/seating.js'
+import { eyeHeight, walker } from '../src/walk.js'
 import { crags, floor, numbers, rock, terrain, town, visitor } from './land.mjs'
 
 const { abs, atan2, cos, hypot, max, min, PI, sin } = Math
@@ -252,6 +253,52 @@ test('a climber stays inside the open land and still gets along its edge', () =>
     if (s.climb && s.x < -1929.98) top = max(top, feet())
   }
   assert.ok(top > from + 9, `${top - from}`)
+})
+
+test('no way down leads out of the open land', () => {
+  let brows = 0, offered = 0
+  for (const c of crags.columns) {
+    if (c.rise < 2.5 || !openGround(c.x - c.nx * 2, c.z - c.nz * 2) || openGround(c.x + c.nx * (c.out + .4), c.z + c.nz * (c.out + .4))) continue
+    const { s, player } = visitor(c.x - c.nx * 1.6, c.z - c.nz * 1.6, atan2(-c.nx, -c.nz)), start = player.start(s.x, s.z, s.yaw, false, true)
+    if (start.error || start.offset) continue
+    brows++
+    for (let i = 0; i < 90 && !s.climb; i++) {
+      const offer = player.edgeBelow()
+      if (offer) offered++
+      assert.ok(!offer || openGround(offer.x, offer.z), `${c.index}: down to ${offer?.x} ${offer?.z}`)
+      player.step(1 / 60, 0, -1, false, undefined, true)
+    }
+    assert.ok(openGround(s.x, s.z), `${c.index}: outside at ${s.x} ${s.z}`)
+  }
+  assert.ok(brows > 10, `${brows} brows, ${offered} offers`)
+})
+
+test('the eyes follow the hands to the wall instead of jumping there', () => {
+  const eyes = ({ s, player }) => {
+    const at = { x: s.x, y: player.surface(s.x, s.z) + eyeHeight(s) + s.jump, z: s.z }
+    seatView(s, at, { set() {} })
+    return at
+  }
+  let held = 0, body = 0
+  for (const c of crags.columns.filter((c, i) => i % 97 === 5 && c.rise > 3 && openGround(c.x + c.nx * (c.reach + 2), c.z + c.nz * (c.reach + 2)))) {
+    const who = facing(c), { s, player } = who
+    if (player.start(s.x, s.z, s.yaw, false, true).offset) continue
+    let before = eyes(who)
+    for (let t = 0, after = 0; t < 300 && after < 20; t++) {
+      if (!s.climb && !player.climbing && !s.jump && t % 50 === 20) player.jump()
+      const was = s.climb, { x, z } = s
+      player.step(1 / 60, 0, after ? 0 : -1, false)
+      const now = eyes(who), moved = hypot(now.x - before.x, now.z - before.z)
+      if (s.climb && !was) {
+        held++
+        body = max(body, hypot(s.x - x, s.z - z))
+      }
+      if (s.climb && (was || !after)) assert.ok(moved < .15, `${c.index}: the view jumps ${moved} m`)
+      if (s.climb) after++
+      before = now
+    }
+  }
+  assert.ok(held > 25 && body > .3, `${held} grabs, up to ${body} m`)
 })
 
 test('below a jutting block the view stays with the climber, and letting go leads down', () => {
