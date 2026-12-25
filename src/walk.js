@@ -1133,15 +1133,18 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // Granite is sharp to hands that catch it in the middle of a fall.
     if (vy < -5 && !c.ladder && !c.limbs[0].bark && !c.limbs[0].cord) scraped()
     stop()
-    vy = s.sink = mire = landed = 0
+    // The hands are there at once, and the eyes a moment later.
+    glide(.18, () => {
+      vy = s.sink = mire = landed = 0
+      reach = roofY = -Infinity
+      s.climb = c
+      s.x = c.x
+      s.z = c.z
+      s.jump = lifted(c.x, c.y, c.z)
+    })
     s.flip = earlyJump = clutch = pressed = 0
     s.onShoulders = flung = false
-    reach = roofY = -Infinity
     leapt = null
-    s.climb = c
-    s.x = c.x
-    s.z = c.z
-    s.jump = lifted(c.x, c.y, c.z)
     c.wait = below
     s.arms = Math.max(0, s.arms - cost)
     tell('grab')
@@ -1332,7 +1335,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       for (const down of [1.15, 1.45, 1.8]) {
         const c = hands.begin(x + dx * .4, y - down, z + dz * .4, -dx, -dz, { far: 1.9, front: 1.4, from: .3, to: down - .15, slab: 1.1, known })
         // Onto a ledge it is only a step.
-        if (typeof c === 'string' || standAt(c.x, c.z, c.y + .9) >= c.y - .1 || supportSurface(c.x, c.z) > c.y + .4) continue
+        if (typeof c === 'string' || standAt(c.x, c.z, c.y + .9) >= c.y - .1 || supportSurface(c.x, c.z) > c.y + .4 || !openGround(c.x, c.z)) continue
         c.edge = d
         return below = c
       }
@@ -1941,7 +1944,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           vz = down.z * 1.2
           reach = -Infinity
         }
-      }
+      } else if (s.jump > .3) jammed = 0
       // The last fractional substep can stop just short of a diagonal
       // rail. Keep the climbing pose through that one physics tick.
       if (!s.jump || s.onShoulders || (!right && !back) || vy < -gravity / 120) pulling = false
