@@ -19,7 +19,7 @@ import { lifeTexture, lilyPads, pondWater } from './pondWater.js'
 import { runningWater } from './streams.js'
 import { minerals } from './granite.js'
 import { knollGround, knollLight } from './knollGround.js'
-import { inSlices } from './frameBudget.js'
+import { atOnce, inSlices } from './frameBudget.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
 import { groveGLSL } from './creekWood.js'
@@ -1196,7 +1196,8 @@ export const everywhere = 12
 
 // Paint a small atlas of layered branches. The instanced crowns lean toward
 // overhead cameras, keeping a full silhouette at high viewing angles.
-export function forest(
+export const forest = (...all) => atOnce(plantForest(...all))
+export function* plantForest(
   scene,
   trees,
   crowded,
@@ -1229,7 +1230,7 @@ export function forest(
   const spared = []
   // Which of them grow on phones too.
   const common = []
-  for (let i = 0; i < trees.length; i += 3) {
+  function survey(i) {
     const x = trees[i] / 10 - 2800,
       z = trees[i + 1] / 10 - 2800
     const kind = treeKind(trees[i + 2])
@@ -1237,17 +1238,17 @@ export function forest(
     let broad = isLeafy(kind) > 0
     if (crowded(x, z, h, i / 3)) {
       for (let i = 0; i < 4; i++) rand()
-      continue
+      return
     }
     if (!h) {
       for (let i = 0; i < 4; i++) rand()
       plantGlade(plants, x, z, treeGround, (u, v, r) => !roads.blocked(u, v, null, r) && !exposed(u, v) && !inChannel(u, v, 0.1))
-      continue
+      return
     }
     // Whatever would stand in a pond still uses up its numbers, so that no other plant moves.
     if (drowned(x, z)) {
       for (let i = 0; i < 4; i++) rand()
-      continue
+      return
     }
     // Winter views down the sidings show a low deciduous fringe on the bank
     // and a clear strip between the outermost tracks.
@@ -1258,7 +1259,7 @@ export function forest(
         if ((w >= -2 && w <= 46) || (w > 46 && w < 68 && roads.blocked(x, z, null, 1.5)) ||
             (fringe && (trees[i] * 7 + trees[i + 1]) % 5 < 2)) {
           for (let j = 0; j < 4; j++) rand()
-          continue
+          return
         }
         if (fringe) {
           broad = true
@@ -1270,7 +1271,7 @@ export function forest(
     if (grove) {
       if ((trees[i] * 7 + trees[i + 1] * 3) % 20 >= grove * 20) {
         for (let j = 0; j < 4; j++) rand()
-        continue
+        return
       }
       broad = true
       h = Math.min(h * 0.68, 10.5)
@@ -1294,18 +1295,24 @@ export function forest(
       // Its neighbours still grew up beside it.
       plantTree(spared, u, 0, v, tall, broad)
       for (let j = 0; j < 4; j++) rand()
-      continue
+      return
     }
     common.push(!rare)
     plantTree(pos, u, treeGround(u, v), v, tall, broad)
     colour.push(drawnKind(kind, broad, Math.floor(rand() * 4)), rand(), rand(), rand())
+  }
+  for (let i = 0; i < trees.length; i += 3) {
+    if (i % 768 === 0) yield
+    survey(i)
   }
   // The remaining entries include loose sprays on independently modelled
   // town trees. Never give those a second stem or a root-level fern.
   const forestCount = pos.length / 4
   const planted = [], near = [], { posts } = plants
   // A tree that brings all three of its numbers draws none, so nothing planted later moves.
+  let turns = 0
   for (const [x, z, h, k, lift = 0, crowns, share, own, light, turn] of plants.trees) {
+    if (++turns % 256 === 0) yield
     const rooted = !crowns && k < 4 && lift <= 0.5
     if (
       onCentreBay(x, z, 2) || onBendPaving(x, z, 1) ||
@@ -1354,6 +1361,7 @@ export function forest(
   const bushes = []
   const { shrubs } = plants
   for (let i = 0; i < shrubs.length; i += 8) {
+    if (i % 2048 === 0) yield
     const x = shrubs[i], y = shrubs[i + 1], z = shrubs[i + 2], h = shrubs[i + 3], k = shrubs[i + 4], d = shrubs[i + 7]
     // Shrub cards pivot to face the camera. Check their spread at the
     // road edge as well as the stem, leaving high branch sprays alone.
@@ -1376,6 +1384,8 @@ export function forest(
   grownAmongOthers(pos, colour, spared)
   geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(pos), 4))
   geom.setAttribute('species', new T.InstancedBufferAttribute(new Float32Array(colour), 4))
+  // `survey` would keep both lists for as long as the trees are drawn.
+  pos.length = colour.length = 0
   const range = small ? 76 : 112
   const limits = treeLimits(geom.attributes, forestCount, planted, range, near)
   // Windows makes the program a second time at the first drawing if a shape brings whole numbers.
@@ -1570,7 +1580,7 @@ export function forest(
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
   const prepareSeasons = renderer => { views.take(renderer, true) }
-  return { refreshTrees, shoots: updateDetail, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared.length / 4), geom.attributes.species.array, pos.length / 4] }
+  return { refreshTrees, shoots: updateDetail, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared.length / 4), geom.attributes.species.array, geom.attributes.base.count] }
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.

@@ -1,5 +1,5 @@
-import { BufferAttribute, BufferGeometry, Object3D, Sphere, Vector3, WebGLRenderTarget } from 'three'
-import { inSlices } from './frameBudget.js'
+import { BufferAttribute, BufferGeometry, Object3D, Sphere, StaticDrawUsage, Vector3, WebGLRenderTarget } from 'three'
+import { breathe, inSlices } from './frameBudget.js'
 import { pendingPaint, strokesOf, unpainted } from './latePaint.js'
 import { sendSheet } from './sheetUpload.js'
 
@@ -10,15 +10,33 @@ const plain = Object3D.prototype
 export async function programsReady(programs) {
   // Every question is a trip to the graphics card and back, so ask about one at a time.
   // Look at the finished ones while the others are still on their way.
+  let end = performance.now() + 40
   for (const program of [...programs]) {
     while (!program.isReady()) await pause()
     look(program)
+    if (performance.now() < end) continue
+    await breathe()
+    end = performance.now() + 40
   }
 }
 const pause = () => new Promise(resolve => setTimeout(resolve, 10))
 function look(program) {
   program.getUniforms()
   program.getAttributes()
+}
+
+// Three measures a shape when it first looks whether it is in the picture. For the first picture
+// that would be all of them at once, so measure the large ones before it, one after the other.
+export function* sized(scene, least = 2000) {
+  const shapes = new Set()
+  scene.traverseVisible(({ geometry: shape, frustumCulled }) => {
+    const { position } = shape?.attributes ?? {}
+    if (frustumCulled && shape?.boundingSphere === null && position?.count >= least && position.usage === StaticDrawUsage) shapes.add(shape)
+  })
+  for (const shape of shapes) {
+    shape.computeBoundingSphere()
+    yield
+  }
 }
 
 // For a shape that is worked out on approach. Three makes a different program for a shape
