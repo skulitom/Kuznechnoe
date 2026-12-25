@@ -7,6 +7,8 @@
   --glass: rgba(17, 34, 38, 0.86);
   --edge: rgba(255, 255, 255, 0.19);
   --gutter: clamp(18px, 2.5vw, 44px);
+  /* What is taken at the top edge: a camera in the screen, and on a walk the compass. */
+  --safe: env(safe-area-inset-top, 0px);
   font-synthesis: none;
 }
 * {
@@ -24,6 +26,9 @@ body,
 #app {
   position: relative;
   user-select: none;
+}
+#app[data-mode='walk'] {
+  --safe: calc(env(safe-area-inset-top, 0px) + 22px);
 }
 button,
 a,
@@ -194,7 +199,7 @@ nav,
 }
 header {
   position: absolute;
-  top: max(25px, env(safe-area-inset-top));
+  top: max(25px, var(--safe));
   left: var(--gutter);
   right: var(--gutter);
   justify-content: space-between;
@@ -1153,7 +1158,7 @@ dialog.gallery {
     --gutter: 16px;
   }
   header {
-    top: max(14px, env(safe-area-inset-top));
+    top: max(14px, var(--safe));
   }
   #brand {
     font-size: 21px;
@@ -1205,8 +1210,8 @@ dialog.gallery {
   .menu {
     position: fixed;
     right: 12px;
-    top: calc(max(14px, env(safe-area-inset-top)) + 48px);
-    max-height: calc(100dvh - 78px - env(safe-area-inset-top));
+    top: calc(max(14px, var(--safe)) + 48px);
+    max-height: calc(100dvh - 78px - var(--safe));
     padding: 13px;
   }
   #north {
@@ -1330,11 +1335,11 @@ dialog.gallery {
     font-size: 12px;
   }
   #status {
-    top: calc(max(14px, env(safe-area-inset-top)) + 92px);
+    top: calc(max(14px, var(--safe)) + 92px);
     font-size: 13px;
   }
   #app:is([data-mode='walk'], [data-mode='map']) #status {
-    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+    top: calc(max(14px, var(--safe)) + 52px);
   }
   #joystick {
     bottom: 206px;
@@ -1342,7 +1347,7 @@ dialog.gallery {
 }
 @media (max-height: 600px) {
   header {
-    top: 9px;
+    top: max(9px, var(--safe));
   }
   nav {
     top: 0;
@@ -1357,7 +1362,7 @@ dialog.gallery {
   }
   #controls {
     gap: 4px;
-    top: 60px;
+    top: calc(max(9px, var(--safe)) + 51px);
   }
   #controls .round,
   #north {

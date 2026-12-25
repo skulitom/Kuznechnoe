@@ -1,7 +1,7 @@
 #walkFriend {
   position: absolute;
   left: var(--gutter);
-  top: calc(max(25px, env(safe-area-inset-top)) + 78px);
+  top: calc(max(25px, var(--safe)) + 78px);
   display: flex;
   align-items: center;
   padding: 3px;
@@ -150,7 +150,7 @@
 /* Keep the longer jump cues clear of the centred walking instructions. */
 @media (min-width: 991px) and (max-width: 1760px) and (min-height: 601px) {
   #app[data-mode='walk']:not(.locked):has(#walkFriend:not([hidden])) #status {
-    top: calc(max(25px, env(safe-area-inset-top)) + 136px);
+    top: calc(max(25px, var(--safe)) + 136px);
   }
   #app.locked:has(#walkFriend:not([hidden])) #status {
     top: calc(max(16px, env(safe-area-inset-top)) + 56px);
@@ -158,18 +158,18 @@
 }
 @media (max-width: 990px), (max-height: 600px) {
   #walkFriend {
-    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+    top: calc(max(14px, var(--safe)) + 52px);
   }
   /* Messages wait below the friends. */
   #app[data-mode='walk']:has(#walkFriend:not([hidden])) #status {
-    top: calc(max(14px, env(safe-area-inset-top)) + 152px);
+    top: calc(max(14px, var(--safe)) + 152px);
   }
 }
 /* On a phone on its side that would be the middle of the view. There is room beside them. */
 @media (min-width: 800px) and (max-height: 600px) and (pointer: coarse) {
   #app[data-mode='walk']:has(#walkFriend:not([hidden])) #status {
     left: calc(50% + 48px);
-    top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+    top: calc(max(14px, var(--safe)) + 52px);
     max-width: calc(100vw - 2 * (262px + var(--gutter)));
   }
 }

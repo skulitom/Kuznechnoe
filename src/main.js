@@ -214,6 +214,7 @@ import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
 import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { backButton } from './backButton.js'
+import { compass } from './compass.js'
 import { makeBelt } from './belt.js'
 import { doingNow, useTime } from './busyPlan.js'
 
@@ -237,6 +238,7 @@ const { sin, cos, atan2, hypot, round } = Math
 const reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
 const compact = () => innerWidth < 760
 const local = window.localViews || []
+const needle = compass(el('compass'))
 const canvas = el('world'),
   map = el('map'),
   bar = el('bottom'),
@@ -609,6 +611,7 @@ const closeMenus = () => {
 }
 function header() {
   guide.mount()
+  needle.print()
   $('nav').innerHTML = modes
     .map(([id, img, text]) => `<button data-mode="${id}" title="${t(text)}" aria-label="${t(text)}">${icon(img, 18)}<span>${t(text)}</span></button>`)
     .join('')
@@ -901,8 +904,9 @@ function sync() {
   soundButton()
   el('controls').hidden = !!route
   el('labels').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk'
-  // Only for looking down on the town. On a walk nothing in the corner of the eye turns with the view.
+  // On a walk there is a compass at the top instead.
   el('north').hidden = s.mode === 'photo' || s.mode === 'walk'
+  el('compass').hidden = s.mode !== 'walk'
   el('elevation').hidden = s.mode === 'photo' || s.picking
   syncReset()
   el('pins').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk' || !!route
@@ -3849,7 +3853,8 @@ async function start() {
         const altitude = s.mode === 'walk' ? player.surface(s.x, s.z) + s.jump : H(at.x, at.z)
         const elevation = $('#elevation span'), metres = round(altitude) + tr(' м', ' m')
         if (elevation.textContent !== metres) elevation.textContent = metres
-        if (s.mode !== 'walk') $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
+        if (s.mode === 'walk') needle.turn(s.yaw)
+        else $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
       }
       lastFrame = time
       dirty = false

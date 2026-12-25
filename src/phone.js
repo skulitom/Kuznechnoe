@@ -1,4 +1,5 @@
 import './phone.css'
+import { winds } from './compass.js'
 import {
   Signal,
   BatteryFull,
@@ -232,10 +233,9 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
   }
   // How far it is and in which direction, for somebody on foot.
   function bearingTo({ x, z }) {
-    const compass = tr(['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'], ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])
     const dx = x - s.x, dz = z - s.z, metres = Math.hypot(dx, dz)
     const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
-    return metres <= 2 ? tr('Рядом', 'Nearby') : amount(Math.round(metres)) + tr(' м · ', ' m · ') + compass[heading]
+    return metres <= 2 ? tr('Рядом', 'Nearby') : amount(Math.round(metres)) + tr(' м · ', ' m · ') + winds()[heading]
   }
   const tick = () => {
     const now = new Date()
