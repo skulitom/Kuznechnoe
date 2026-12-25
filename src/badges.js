@@ -38,6 +38,7 @@ export const badges = {
   oldSled: ['Санки с историей', 'A sled with a past', 'Найдите старые деревянные санки', 'Find the old wooden sled'],
   angel: ['Снежный ангел', 'Snow angel', 'Лягте в нетронутый снег и взмахните руками', 'Lie down in untouched snow and sweep your arms'],
   den: ['Наш штаб', 'Headquarters', 'Постройте в квартире домик из подушек и заберитесь внутрь', 'Build a house of cushions in the flat and climb inside'],
+  clean: ['Залог здоровья', 'Squeaky clean', 'Смойте за собой, помойте руки и примите душ в квартире', 'Flush, wash your hands and take a shower in the flat'],
   farBin: ['Точно в урну', 'Nothing but bin', 'Попадите в урну или контейнер с 6 метров', 'Throw something into a bin from 6 m away'],
   tidy: ['Чистый посёлок', 'Tidy town', 'Выбросьте в урны 20 вещей', 'Throw 20 things into bins'],
   glass: ['На счастье', 'For good luck', 'Разбейте стеклянную бутылку', 'Break a glass bottle'],
@@ -97,7 +98,7 @@ export const badges = {
 // The phone lists them in these chapters.
 export const chapters = [
   { name: ['Прогулка', 'Out and about'], ids: ['steps', 'bench', 'train', 'roof', 'swim', 'farSwim', 'whiteSwim', 'ice', 'storm', 'dark', 'newYear', 'seasons', 'farSteps'] },
-  { name: ['Дела и забавы', 'Pastimes'], ids: ['snacks', 'kitchen', 'campfire', 'radio', 'fish', 'fishes', 'sled', 'oldSled', 'angel', 'den', 'glass', 'farBin', 'tidy', 'paint', 'rare', 'rares'] },
+  { name: ['Дела и забавы', 'Pastimes'], ids: ['snacks', 'kitchen', 'campfire', 'radio', 'fish', 'fishes', 'sled', 'oldSled', 'angel', 'den', 'clean', 'glass', 'farBin', 'tidy', 'paint', 'rare', 'rares'] },
   { name: ['Природа', 'Nature'], ids: ['berries', 'mushrooms', 'snake', 'plantain', 'pigeons', 'squirrel', 'dog'] },
   { name: ['Походы', 'Hikes'], note: ['Засчитываются, если прийти пешком', 'These count when you arrive on foot'],
     ids: ['summit', 'hills', 'sunrise', 'trek', 'ruins', 'overlook', 'mast', 'pond', 'bog', 'almaz', 'rings', 'quarry', 'places'] },
@@ -109,4 +110,4 @@ export const chapters = [
 
 // How many it takes for those that count something.
 export const goals = { steps: 100, farSteps: 10000, berries: 3, snacks: 10, kitchen: 5, radio: 6, hills: 3, places: 25, threeTops: 3, allTops: 12, cats: 8, visitors: 9,
-  hiders: 9, allCats: 27, fishes: 4, mushrooms: 5, paint: 3, rares: 5, rings: 5, seasons: 4, tidy: 20 }
+  hiders: 9, allCats: 27, fishes: 4, mushrooms: 5, paint: 3, rares: 5, rings: 5, seasons: 4, clean: 3, tidy: 20 }

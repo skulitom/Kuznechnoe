@@ -177,6 +177,7 @@ export const couches = [
   { room: 'kitchen', name: 'windowBench', x: 2.55, d: -4.95, width: 0.68, faces: 'd', pitch: 0.28, aim: 5 },
   { room: 'kitchen', name: 'trestle', x: 2.26, d: -4.55, width: 0.68, faces: 'x', pitch: 0.28, aim: 5 },
   { room: 'kitchen', name: 'kitchenStool', x: 2.64, d: -4.12, width: 0.68, faces: '-d', pitch: 0.28, aim: 5 },
+  { room: 'toilet', name: 'wc', x: 0.7, d: -1.105, width: 0.68, faces: 'x', pitch: 0.12 },
 ]
 // Lie with the head on the pillow, looking a little towards the cat or the
 // window. Nyusha keeps the near side of her bed.

@@ -35,6 +35,8 @@ import { under } from './dive.js'
 import { hums, humMap, humLoop } from './townHums.js'
 import { deckSpot, playing as tapeRuns } from './tapePlan.js'
 import { deckHeard, musicRate, musicWave } from './tapeMusic.js'
+import { runRate, waterVoices } from './tapSound.js'
+import { spot } from './teaPlan.js'
 import { powered } from './powerCut.js'
 import { callWatch, callSound, hearing } from './farCalls.js'
 import { birds } from './birdPlan.js'
@@ -554,6 +556,16 @@ export function walkAmbience(data, state, notify) {
     tune.filter.frequency.setTargetAtTime(tone, time, .15)
     tune.pan?.pan.setTargetAtTime(.5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.4, Math.hypot(dx, dz)), time, .12)
   }
+  // Taps, the shower and the cistern of the flat.
+  let plumbing
+  const syncWater = heard => (plumbing ??= waterVoices(context, master, (key, steps) => Promise.resolve(stage.sound(key, () => inSlices(function* () {
+    const wave = yield* steps(), buffer = context.createBuffer(1, wave.length, runRate)
+    buffer.getChannelData(0).set(wave)
+    return buffer
+  }()))), at => {
+    const p = spot(at), dx = p.x - state.x, dz = p.z - state.z
+    return .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, Math.hypot(dx, dz))
+  }))(state, heard)
   function syncHearth() {
     const level = active && burning && state.mode === 'walk' ? hearthLevel(burning) * (indoors(state.x, state.z) ? .35 : 1) : 0, time = context.currentTime
     if (level < .0015) {
@@ -1100,6 +1112,7 @@ export function walkAmbience(data, state, notify) {
     }
     syncHearth()
     syncDeck()
+    syncWater(active && state.mode === 'walk' && !last?.onRoof)
     syncSleds()
     liven(time, onRoof)
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)

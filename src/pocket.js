@@ -88,7 +88,7 @@ const secretIds = secrets.map((e) => e.id)
 const berryIds = Object.keys(mouthful)
 // What only counts once of each kind: fish caught, mushrooms picked, paint found, old campfires
 // come across and seasons walked in.
-const noted = { fishes: fishIds, mushrooms: mushroomIds, paint: canIds, rings: camps.map((_, i) => i), seasons: [0, 1, 2, 3] }
+const noted = { fishes: fishIds, mushrooms: mushroomIds, paint: canIds, rings: camps.map((_, i) => i), seasons: [0, 1, 2, 3], clean: ['flush', 'hands', 'shower'] }
 const placeIds = places.map(p => p.id), topIds = tops.map(top => top.id)
 // The numbers of the climbing log in metres, and the most each can sensibly be: the highest wall without
 // touching the ground, all the way up rock put together, the highest point on foot and the longest fall.
@@ -301,7 +301,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function note(kind, id) {
     if (!noted[kind].includes(id) || notes[kind].has(id)) return
     notes[kind].add(id)
-    if (kind !== 'seasons') tellCount(kind, id)
+    if (kind !== 'seasons' && kind !== 'clean') tellCount(kind, id)
     if (kind === 'fishes') unlock('fish')
     reach(kind)
   }
