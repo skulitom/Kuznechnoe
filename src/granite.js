@@ -294,13 +294,12 @@ function together(shapes) {
 // boulder field can fill one with thousands of stones. Bound each dense
 // quadrant separately so a turn can leave the whole slope behind.
 const fieldSpan = 950
-function stoneGroups(list) {
+function stoneGroups(list, rows) {
   if (list.length <= 3200) return [list]
   const parts = [[], [], [], []]
   for (const rock of list) {
-    const e = rock.matrix.elements
-    const column = Math.floor(e[12] * 2 / fieldSpan) & 1
-    const row = Math.floor(e[14] * 2 / fieldSpan) & 1
+    const column = Math.floor(rows[20 * rock + 12] * 2 / fieldSpan) & 1
+    const row = Math.floor(rows[20 * rock + 14] * 2 / fieldSpan) & 1
     parts[column + row * 2].push(rock)
   }
   return parts.filter(part => part.length)
@@ -393,38 +392,9 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
   }
   let seed = 151
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const add = (matrix, cut = 0) => place(matrix, cut, ...stoneLook(matrix.elements, cut, rand, waterline))
-  function place(matrix, cut, shape, tone, water) {
-    const e = matrix.elements,
-      x = e[12],
-      z = e[14],
-      r = Math.hypot(e[0], e[2])
-    if (r < rubbleSize) {
-      put(rubble, Math.floor(x / 300) + 32 * Math.floor(z / 300), { matrix, cut, tone, shape, water })
-      return
-    }
-    const rock = { matrix, cut, tone, shape, water, r, flat: e[5] < 0.16, inverse: null, seen: 0 }
-    put(groups, Math.floor(x / fieldSpan) + 20 * Math.floor(z / fieldSpan), rock)
-    const reach = r + Math.hypot(e[8], e[10])
-    for (let i = Math.floor((x - reach) / 12); i <= Math.floor((x + reach) / 12); i++)
-      for (let j = Math.floor((z - reach) / 12); j <= Math.floor((z + reach) / 12); j++) put(bins, i * 1024 + j, rock)
-  }
-  for (const [matrix] of stones) add(matrix)
-  // Blocks below the cliffs and benches lean with the slope of the scree.
-  for (const { x, z, r, spin, flat, deep, cut, y = H(x, z) } of fallen) {
-    const c = Math.cos(spin), s = Math.sin(spin), b = r * deep, h = r * flat
-    const dx = (H(x + r, z) - H(x - r, z)) / (2 * r), dz = (H(x, z + r) - H(x, z - r)) / (2 * r)
-    add(new T.Matrix4().set(
-      c * r, 0, -s * b, x,
-      0.6 * r * (c * dx + s * dz), h, 0.6 * b * (-s * dx + c * dz), y - (cut ? 0.2 : 0.34) * h,
-      s * r, 0, c * b, z, 0, 0, 0, 1), cut)
-  }
-  for (let i = 0; i < strewn.length; i += 20)
-    place(new T.Matrix4().fromArray(strewn, i), strewn[i + 16], strewn[i + 17], strewn[i + 18], strewn[i + 19])
   // A broken block on the approach, stepped faces on the scarp, and
   // shallow slabs along the crowns. Use the same triangles for walking.
-  seed = 9842
-  for (const [x, z, yaw, length, width, rise] of [
+  const slabs = [
     [1805.2, 258.1, -0.34, 1.62, 1.12, 1.72],
     [1805.8, 259.4, 0.67, 0.86, 0.56, 0.7],
     [1806.7, 258.8, 0.2, 0.61, 0.49, 0.48],
@@ -441,26 +411,70 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     [1632.6, 595.5, 0.46, 1.74, 1.72, 1.35],
     [1630.5, 598, 0.13, 2.84, 1.78, 1.52],
     [1635.8, 597, -0.41, 1.42, 1.3, 0.93],
-  ]) {
+  ]
+  // A stone is a row of twenty numbers, see outcropStones.js, and goes by the number of its row. There are over a hundred
+  // thousand of them, and it took longer to make an object with a matrix for each than to do all the rest. Those that somebody
+  // may stand on come first. The small ones fill the rows from the end, and are let go once they are in their meshes.
+  const count = stones.length + fallen.length + slabs.length + strewn.length / 20, radii = []
+  let rows = new Float64Array(20 * count), large = 0, end = count
+  function place(row, from = 0) {
+    const r = Math.hypot(row[from], row[from + 2]), x = row[from + 12], z = row[from + 14]
+    const rock = r < rubbleSize ? --end : large++
+    for (let k = 0; k < 20; k++) rows[20 * rock + k] = row[from + k]
+    if (r < rubbleSize) {
+      put(rubble, Math.floor(x / 300) + 32 * Math.floor(z / 300), rock)
+      return
+    }
+    radii.push(r)
+    put(groups, Math.floor(x / fieldSpan) + 20 * Math.floor(z / fieldSpan), rock)
+    const reach = r + Math.hypot(row[from + 8], row[from + 10])
+    for (let i = Math.floor((x - reach) / 12); i <= Math.floor((x + reach) / 12); i++)
+      for (let j = Math.floor((z - reach) / 12); j <= Math.floor((z + reach) / 12); j++) put(bins, i * 1024 + j, rock)
+  }
+  const add = (matrix, cut = 0) => place([...matrix, cut, ...stoneLook(matrix, cut, rand, waterline)])
+  // Makes a stone the copy number i of a mesh.
+  function copy(mesh, i, rock, shape = rows[20 * rock + 17]) {
+    const matrices = mesh.instanceMatrix.array, looks = mesh.instanceColor.array, at = 20 * rock
+    for (let k = 0; k < 16; k++) matrices[16 * i + k] = rows[at + k]
+    looks[3 * i] = rows[at + 16]
+    looks[3 * i + 1] = rows[at + 18]
+    looks[3 * i + 2] = packWater(shape, rows[at + 19])
+  }
+  function makeRoom(mesh, copies) {
+    mesh.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(copies * 16), 16)
+    mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(copies * 3), 3)
+  }
+  for (const [matrix] of stones) add(matrix.elements)
+  // Blocks below the cliffs and benches lean with the slope of the scree.
+  for (const { x, z, r, spin, flat, deep, cut, y = H(x, z) } of fallen) {
+    const c = Math.cos(spin), s = Math.sin(spin), b = r * deep, h = r * flat
+    const dx = (H(x + r, z) - H(x - r, z)) / (2 * r), dz = (H(x, z + r) - H(x, z - r)) / (2 * r)
+    add([
+      c * r, 0.6 * r * (c * dx + s * dz), s * r, 0, 0, h, 0, 0,
+      -s * b, 0.6 * b * (-s * dx + c * dz), c * b, 0, x, y - (cut ? 0.2 : 0.34) * h, z, 1], cut)
+  }
+  for (let i = 0; i < strewn.length; i += 20) place(strewn, i)
+  seed = 9842
+  for (const [x, z, yaw, length, width, rise] of slabs) {
     if (roads.blocked(x, z, null, length + 0.4)) continue
     const slab = new T.Matrix4().makeRotationY(yaw)
     slab.scale(new T.Vector3(length, rise, width))
     slab.setPosition(x, H(x, z) - 0.18 * rise, z)
-    add(slab)
+    add(slab.elements)
   }
-  const loose = [], tint = new T.Color()
-  const fields = [...groups.values()].flatMap(stoneGroups)
+  const loose = []
+  const fields = [...groups.values()].flatMap(list => stoneGroups(list, rows))
   fields.push(...rubble.values())
   for (const list of fields) {
-    const small = list[0].r === undefined
+    const small = list[0] >= large
     // Largest first, so that a distant group can leave out stones too small to see.
-    if (!small) list.sort((a, b) => b.r - a.r)
-    const mesh = new T.InstancedMesh(plainShapes, small ? chips : plain, list.length)
+    if (!small) list.sort((a, b) => radii[b] - radii[a])
+    // With their number given here, every copy would first get a matrix that is thrown away.
+    const mesh = new T.InstancedMesh(plainShapes, small ? chips : plain, 0)
+    mesh.count = list.length
+    makeRoom(mesh, list.length)
     mesh.renderOrder = rockOrder
-    list.forEach(({ matrix, cut, tone, shape, water }, i) => {
-      mesh.setMatrixAt(i, matrix)
-      mesh.setColorAt(i, tint.setRGB(cut, tone, packWater(shape, water)))
-    })
+    list.forEach((rock, i) => copy(mesh, i, rock))
     boundInstances(mesh)
     if (small) loose.push(mesh)
     else {
@@ -468,9 +482,10 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       mesh.customDepthMaterial = depth
       const { center, radius } = mesh.boundingSphere, total = list.length
       let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity
-      for (const { matrix: { elements: e } } of list) {
-        left = Math.min(left, e[12]); right = Math.max(right, e[12])
-        back = Math.min(back, e[14]); front = Math.max(front, e[14])
+      for (const rock of list) {
+        const x = rows[20 * rock + 12], z = rows[20 * rock + 14]
+        left = Math.min(left, x); right = Math.max(right, x)
+        back = Math.min(back, z); front = Math.max(front, z)
       }
       mesh.onBeforeRender = (renderer, _, camera) => {
         const { x, z } = camera.position
@@ -481,7 +496,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
         let low = 0, high = total
         while (low < high) {
           const middle = (low + high) >> 1
-          if (list[middle].r > limit) low = middle + 1
+          if (radii[list[middle]] > limit) low = middle + 1
           else high = middle
         }
         mesh.count = low
@@ -493,6 +508,8 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
   }
   // The small stones are drawn from copies and nobody walks on them.
   rubble.clear()
+  rows = rows.slice(0, 20 * large)
+  const seen = new Uint32Array(large), inverses = new Array(large)
   // The plain copies cast the shadows, so these can change without a new shadow map.
   const close = shapes.map(({ near }) => {
     const mesh = new T.InstancedMesh(near, mat, 256)
@@ -514,24 +531,19 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     for (let i = u - span; i <= u + span; i++)
       for (let j = v - span; j <= v + span; j++)
         for (const rock of bins.get(i * 1024 + j) ?? []) {
-          if (rock.seen === visit) continue
-          rock.seen = visit
-          const e = rock.matrix.elements
-          if (Math.hypot(e[12] - x, e[14] - z) < ring(rock.r)) found[rock.shape].push(rock)
+          if (seen[rock] === visit) continue
+          seen[rock] = visit
+          const at = 20 * rock
+          if (Math.hypot(rows[at + 12] - x, rows[at + 14] - z) < ring(radii[rock])) found[rows[at + 17]].push(rock)
         }
     close.forEach((mesh, i) => {
       const list = found[i]
       if (list.length > mesh.instanceMatrix.count) {
-        const room = Math.ceil(list.length * 1.4)
         mesh.instanceMatrix.dispose?.()
         mesh.instanceColor.dispose?.()
-        mesh.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(room * 16), 16)
-        mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(room * 3), 3)
+        makeRoom(mesh, Math.ceil(list.length * 1.4))
       }
-      list.forEach((rock, k) => {
-        mesh.setMatrixAt(k, rock.matrix)
-        mesh.setColorAt(k, tint.setRGB(rock.cut, rock.tone, packWater(1, rock.water), T.LinearSRGBColorSpace))
-      })
+      list.forEach((rock, k) => copy(mesh, k, rock, 1))
       mesh.count = list.length
       mesh.visible = mesh.count > 0
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
@@ -546,11 +558,11 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     const nearby = bins.get(key(x, z))
     if (!nearby) return ground
     for (const rock of nearby) {
-      const { matrix, shape, flat } = rock
-      if (flat) continue
+      const at = 20 * rock, high = rows[at + 5], shape = rows[at + 17]
+      if (high < 0.16) continue
       // Hardly anybody comes near most of the stones, so only the others are ever turned round.
-      rock.inverse ??= matrix.clone().invert()
-      local.set(x, 0, z).applyMatrix4(rock.inverse)
+      inverses[rock] ??= new T.Matrix4().fromArray(rows, at).invert()
+      local.set(x, 0, z).applyMatrix4(inverses[rock])
       if (Math.abs(local.x) > 1.02 || Math.abs(local.z) > 1.02) continue
       const v = shapes[shape].near.attributes.position.array
       for (const j of footings[shape](local.x, local.z)) {
@@ -566,7 +578,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
           b = (w * ax - u * az) / det
         if (a < 0 || b < 0 || a + b > 1) continue
         const top = v[j + 1] * (1 - a - b) + a * v[j + 4] + b * v[j + 7]
-        ground = Math.max(ground, (top - local.y) * matrix.elements[5])
+        ground = Math.max(ground, (top - local.y) * high)
       }
     }
     return ground
@@ -578,17 +590,18 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     const c = new Float64Array(9)
     for (let i = Math.floor(x0 / 12); i <= Math.floor(x1 / 12); i++) for (let j = Math.floor(z0 / 12); j <= Math.floor(z1 / 12); j++)
       for (const rock of bins.get(i * 1024 + j) ?? []) {
-        if (rock.seen === visit || rock.flat) continue
-        rock.seen = visit
-        const e = rock.matrix.elements, reach = rock.r + Math.hypot(e[8], e[10])
+        const e = rows.subarray(20 * rock)
+        if (seen[rock] === visit || e[5] < 0.16) continue
+        seen[rock] = visit
+        const reach = radii[rock] + Math.hypot(e[8], e[10])
         if (e[12] + reach < x0 || e[12] - reach > x1 || e[14] + reach < z0 || e[14] - reach > z1) continue
         if (e[13] + e[5] + Math.abs(e[1]) + Math.abs(e[9]) < y0 || e[13] - 1.85 * e[5] - Math.abs(e[1]) - Math.abs(e[9]) > y1) continue
-        const v = shapes[rock.shape].near.attributes.position.array
+        const v = shapes[e[17]].near.attributes.position.array
         for (let k = 0; k < v.length; k += 9) {
           for (let n = 0; n < 9; n += 3) for (let m = 0; m < 3; m++) c[n + m] = e[m] * v[k + n] + e[4 + m] * v[k + n + 1] + e[8 + m] * v[k + n + 2] + e[12 + m]
           if (Math.min(c[0], c[3], c[6]) > x1 || Math.max(c[0], c[3], c[6]) < x0 || Math.min(c[1], c[4], c[7]) > y1 ||
               Math.max(c[1], c[4], c[7]) < y0 || Math.min(c[2], c[5], c[8]) > z1 || Math.max(c[2], c[5], c[8]) < z0) continue
-          add(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], rock.cut ? quarried : natural)
+          add(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], e[16] ? quarried : natural)
         }
       }
   }
