@@ -156,10 +156,10 @@ export function localFrontages({ data, H, frame, rod, tops, solid, apron, glazin
     [1068.3, -171.4],
   ])
   pad([
-    [1061.4, -156],
     [1058.4, -157.1],
-    [1063.15, -171.36],
-    [1066.42, -170.03],
+    [1061.4, -156],
+    [1062.84, -160.03],
+    [1059.77, -161.21],
   ])
   function kerb(a, b) {
     const length = Math.hypot(b[1] - a[1], b[0] - a[0])

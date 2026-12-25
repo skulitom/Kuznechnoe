@@ -1,3 +1,4 @@
+import { FrontSide } from 'three'
 import { along, entry, fixed, landing, opening, pharmacy, rails, room, sill, treads } from './pharmacyPlan.js'
 import { crops, pharmacyFloor, pharmacyPrint, size } from './pharmacyPrint.js'
 import { fitOut } from './pharmacyStock.js'
@@ -38,7 +39,7 @@ function canopy({ scene, Batch, local, rod, porchLight }) {
     sheets.face(s > 0 ? quad : [...quad].reverse(), i % 2 ? 0x8f9a96 : 0x7d8884)
     sheets.face(s > 0 ? [...quad].reverse() : quad, i % 2 ? 0x5e6664 : 0x545b5a)
   }
-  sheets.finish(scene, null, {}, true).material.userData.streetObjects = true
+  sheets.finish(scene, null, { side: FrontSide }, true).material.userData.streetObjects = true
   const bar = (a, b, r = 0.017, color = 0xd9dcda) => rod(at(...a), at(...b), r, color)
   bar([mid - half, low, out], [mid + half, low, out], 0.022)
   for (const s of [-1, 1]) {

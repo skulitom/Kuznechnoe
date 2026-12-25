@@ -190,7 +190,7 @@ export function yubileynaya(side, art, steps) {
       box(u, (y + low) / 2, w / 2, 2.21, y - low, w, 0x7f7972)
       box(u, y - 0.036, w - 0.12, 2.24, 0.072, 0.274, 0xaaa69f)
       slab(u - 1.113, u + 1.113, i ? w - run : 0, w, y, i % 2 ? 0xc5baaf : 0xc1b8ae)
-      finish(u - 1.104, u + 1.104, y - rise, y - 0.068, w + 0.004, 0x9b948c)
+      finish(u - 1.104, u + 1.104, y - rise, y - 0.068, w + 0.012, 0x9b948c)
       steps.add(local(u, 0, w / 2), angle, 2.21, w, pad + y)
     }
     const rail = 0x6f4037
@@ -262,7 +262,7 @@ export function yubileynaya(side, art, steps) {
       const span = doors[j + 1].u - d.u - 2.21
       const mid = d.u + 1.105 + span / 2
       const low = Math.min(side.at(mid, 2), side.at(mid + span / 2, 2), side.at(mid - span / 2, 2)) - 0.18
-      box(mid, (landing + low) / 2, 1.026, span, landing - low, 2.053, 0x918d82)
+      box(mid, (landing + low) / 2, 1.011, span, landing - low, 2.023, 0x918d82)
       box(mid, landing - 0.054, 1.895, span, 0.094, 0.354, 0xbab4a9)
       slab(mid - span / 2, mid + span / 2, 0.01, 2.057, landing, 0xc7bfb4)
       for (let i = 0; i < 6; i++) {
