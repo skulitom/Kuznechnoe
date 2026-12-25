@@ -12,6 +12,7 @@ import { unshaped } from './unshaped.js'
 import { barPoint, barPost, beachBar } from './pullUpBar.js'
 import { detailObstacles, iceHoleView, sandpitView, westWood } from './beachDetails.js'
 import { iceView } from './iceView.js'
+import { onTrim } from './spatialBatches.js'
 
 // The fence, entrances, seats, cabins, picnic and court centres come
 // from OSM. Spans, hut turns, colours and tree positions are estimates.
@@ -347,7 +348,7 @@ export function lakeBeach({
           0x3898cb,
         )
         panels.face(
-          [local(s * 1.14, 2.12, -0.79), local(s * 1.14, 2.12, 0.79), local(s * 1.14, 2.48, 0)],
+          [local(s * 1.14, 2.13, -0.79), local(s * 1.14, 2.13, 0.79), local(s * 1.14, 2.48, 0)],
           0x328ac0,
           null,
           [0, 1, 2],
@@ -615,7 +616,7 @@ function winterFittings(group, H, frame, Batch, shadow, roof, season) {
         local(0.876 * s, 2.237, 0)], 0x612822, null, [0, 1, 2])
     }
   }
-  paint.finish(group, hutPaint())
+  paint.finish(group, hutPaint(), onTrim)
   snow.finish(group, null, {}, true)
   for (const [x, z, a] of winterBeach.bench) {
     const { box } = frame(x, H(x, z), z, a)

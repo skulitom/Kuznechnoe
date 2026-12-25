@@ -2,6 +2,7 @@ import { redBrick, shopGlass } from './photoPaint.js'
 import { shopAngle, shopPoint, landingSteps, posts, curb, shopRails } from './shopPlan.js'
 import { doorX, leaf } from './sunPlan.js'
 import { installSunShop } from './sunInterior.js'
+import { onTrim } from './spatialBatches.js'
 
 function signArt(surface) {
   return surface(768, 384, (g, W, h) => {
@@ -336,7 +337,7 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
   }
   for (const section of shopRails) rail(...section)
   glass.finish(scene, shopGlass(surface, assets))
-  const logo = sign.finish(scene, signArt(surface))
+  const logo = sign.finish(scene, signArt(surface), onTrim)
   logo.material.emissiveMap = logo.material.map
   logo.material.emissiveIntensity = 0.209
   logo.material.emissive.setHex(0xffffff)

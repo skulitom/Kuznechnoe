@@ -75,7 +75,8 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
     tops.roof.sheet(on(0, l), on(0, r), on(run, l))
   }
   function roof(h, f, { l, r, tint = [1.16, 1.15, 1.12], ridge = h.ridge, knee, gable, boards: planks = tone(0x8d8272, 1.35) }, moss) {
-    const half = h.depth / 2, lap = knee ? .3 : .48, start = l < .1 ? l - .34 : l, end = r > h.length - .1 ? r + .34 : r
+    // Where two roofs of a house meet, each reaches a little past the gable between them.
+    const half = h.depth / 2, lap = knee ? .3 : .48, start = l - (l < .1 ? .34 : .04), end = r + (r > h.length - .1 ? .34 : .04)
     // From the eave to the ridge as [distance from the ridge line, height].
     const pitch = knee ? (knee[1] - h.eaves) / knee[0] : (ridge - h.eaves) / half
     const line = [[half + lap, h.eaves - pitch * lap], ...knee ? [[half - knee[0], knee[1]]] : [], [0, ridge]]
