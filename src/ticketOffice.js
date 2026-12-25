@@ -8,7 +8,9 @@ export function platformWall(photo, front, local, box) {
   function section(l, r, low, high) {
     const w = r - l,
       h = high - low
-    box((l + r) / 2, (low + high) / 2, 3.94, w, h, 0.145, 0x895126)
+    // At the corners it ends behind the photographs on the side walls.
+    const from = Math.max(l, -5.47), to = Math.min(r, 5.47)
+    box((from + to) / 2, (low + high) / 2, 3.93, to - from, h, 0.125, 0x895126)
     if (r <= -0.74 && high <= 3.88) {
       for (let y = low; y < high; y += 0.146) {
         const step = Math.min(high - y, 0.146)
@@ -116,15 +118,15 @@ export function ticketOffice({ scene, surface, local: p, box, rod, plants, petal
   }
   for (const side of [-1, 1])
     box(
-      entry.x + side * (entry.width / 2 + 0.052),
+      entry.x + side * (entry.width / 2 + 0.05),
       sill + entry.height / 2,
       4.014,
-      0.104,
+      0.108,
       entry.height,
       0.35,
       trim,
     )
-  box(entry.x, sill + entry.height + 0.059, 4.014, 1.425, 0.118, 0.35, trim)
+  box(entry.x, sill + entry.height + 0.054, 4.014, 1.425, 0.118, 0.35, trim)
   box(entry.x, sill - 0.015, entry.w, entry.width, 0.052, 0.418, 0x827363)
   box(entry.x, 3.164, 4.078, 0.98, 0.287, 0.092, trim)
   box(-4.865, 1.985, 4.078, 0.586, 1.073, 0.092, 0x573924)

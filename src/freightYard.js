@@ -21,10 +21,10 @@ export function freightYard({ scene, Batch, surface, frame, rod }, truck) {
     box(0, 1.32, 0, 13.97, 0.19, 0.42, steel)
     for (const s of [-1, 1]) {
       // The interior is dark even when the outer paint is sunlit.
-      box(0, mid, 1.46 * s, 13.42, high - 1.4, 0.106, 0x413632)
+      box(0, mid, 1.442 * s, 13.42, high - 1.4, 0.07, 0x413632)
       walls.face([p(-6.68 * s, 1.42, 1.53 * s), p(6.68 * s, 1.42, 1.53 * s),
         p(6.68 * s, high, 1.53 * s), p(-6.68 * s, high, 1.53 * s)], coat, [0, 0, 1, 0, 1, 1, 0, 1])
-      for (const y of [1.53, high]) box(0, y, 1.51 * s, 13.47, 0.113, 0.197, rust)
+      for (const y of [1.53, high]) box(0, y, 1.522 * s, 13.47, 0.113, 0.173, rust)
       for (let j = -5; j <= 5; j++) {
         const x = 1.324 * j
         box(x, mid, 1.56 * s, 0.13, high - 1.44, 0.14, coat)

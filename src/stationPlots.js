@@ -78,7 +78,7 @@ function gardenBuildings({ frame, H, rod, solid, tops, garageBatches }, sites) {
     const wood = site.tone ? new T.Color(plain).multiplyScalar(site.tone) : plain
     const timber = !site.sheet && i % 3 === 0
     const wall = (a, b, w) =>
-      (site.rendered ? garageBatches.stone : site.sheet ? garageBatches.metal : boards).face([a(0.12), b(0.12), b(eave), a(eave)], wood, [0, 0, w / 2.35, 0, w / 2.35, 1, 0, 1])
+      (site.rendered ? garageBatches.stone : site.sheet ? garageBatches.metal : boards).face([a(0.16), b(0.16), b(eave), a(eave)], wood, [0, 0, w / 2.35, 0, w / 2.35, 1, 0, 1])
     for (const k of [-1, 1]) {
       wall(
         (h) => p(-r, h, k * d),
@@ -177,7 +177,7 @@ function wires({ frame, H, rod, cable }) {
       a.y = H(a.x, a.z)
       const height = 1.35 + 0.07 * Math.sin(a.x * 5)
       const q = frame(...a, angle).local
-      rod(q(0, -0.15, 0), q(0.036, height, 0), green ? .034 : 0.054, green ? 0x2c6b4c : j % 3 === 1 ? 0x706052 : 0x4d4b42)
+      rod(q(0, -0.15, 0), q(0.036, height, 0), green ? .034 : 0.054, green ? 0x2c6b4c : Math.round(a.x * 7) % 3 === 1 ? 0x706052 : 0x4d4b42)
       if (prev && green) {
         // Welded mesh between thin painted posts.
         for (let h = .1; h < 1.34; h += .155) rod(prev(.02, h, 0), q(.02, h, 0), .007, 0x3a8a63)

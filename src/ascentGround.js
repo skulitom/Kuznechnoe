@@ -11,8 +11,8 @@ function stairs({ frame, rod, apron }) {
     const { local: p, box } = frame(t.x, t.top, t.z, t.a)
     const u = t.w / 2,
       w = t.d / 2
-    box(0, -0.249, 0, t.w, 0.434, t.d - 0.055, 0x736f66)
-    box(0, -0.044, 0, t.w - 0.007, 0.081, t.d, 0x8c877c)
+    box(0.0075, -0.249, 0, t.w - 0.015, 0.434, t.d - 0.055, 0x736f66)
+    box(0.0058, -0.049, 0, t.w - 0.0185, 0.071, t.d, 0x8c877c)
     const off = i * 0.137
     apron.face(
       [p(-u, 0, -w), p(-u, 0, w), p(u - 0.006, 0, w), p(u - 0.006, 0, -w)],
@@ -155,7 +155,7 @@ export function ascentGround(ctx) {
   for (let i = 0; i < 5; i++) {
     const v = ((i - 2) * retaining.d) / 5
     const y = retainingHeight(i)
-    box(0, y - 1.6, v, 0.324, 3.2, retaining.d / 5 - 0.016, 0x89867b)
+    box(0.01, y - 1.6, v, 0.304, 3.2, retaining.d / 5 - 0.016, 0x89867b)
     box(0, y + 0.024, v, 0.383, 0.077, retaining.d / 5 - 0.016, 0x9b978b)
     apron.face(
       [
