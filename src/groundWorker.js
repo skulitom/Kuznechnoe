@@ -9,6 +9,7 @@ import { cragShapes } from './crags.js'
 import { woodlandRoad } from './eastRidge.js'
 import { bankShapes, cliffTop, cragFaces, highShapes, shoreGround, shoreShapes, wholeHeath } from './rockWork.js'
 import { outcropStones } from './outcropStones.js'
+import { lateShapes } from './lateShapes.js'
 import { oldGroves } from './oldTrees.js'
 import { roadsideGrass } from './roadsideGrass.js'
 import { shoreClearing, shoreRock } from './shoreRockPlan.js'
@@ -35,6 +36,8 @@ onmessage = ({ data: [data, heights] }) => {
   postMessage(['cliffs', drawn], [drawn, ...drawn.batches].flatMap(buffersIn))
   const stones = outcropStones(data.outcrops, H, roads, waterline(data.lakes, streams))
   postMessage(['stones', stones], [stones.buffer])
+  const late = lateShapes(H, streams.shoreHeight)
+  postMessage(['late', late], buffersIn(late))
   const tiles = groundTiles(heights, streams, data.infill, true), dim = Math.sqrt(heights.length)
   // The tiles themselves go over to the page, so note for the last part where their corners are.
   const beside = tiles.map(({ position }, tile) => besideGrid(position, tile, dim))

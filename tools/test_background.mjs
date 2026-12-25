@@ -31,6 +31,12 @@ import { channels } from '../src/streams.js'
 import { drawn } from '../src/warmUp.js'
 import { outcropStones } from '../src/outcropStones.js'
 import { oldGroves } from '../src/oldTrees.js'
+import { ridgeDetails } from '../src/ridges.js'
+import { ridgeDice, wallBlocks } from '../src/ridgeShapes.js'
+import { graniteBust } from '../src/graniteBust.js'
+import { lateShapes } from '../src/lateShapes.js'
+import { settle } from '../src/unshaped.js'
+import { slabs } from '../src/beachStone.js'
 import { roadsideGrass } from '../src/roadsideGrass.js'
 import { pavedYards } from '../src/litterPlan.js'
 import { landCover } from '../src/fieldPlan.js'
@@ -507,6 +513,48 @@ test('the old trees come from the worker whole, with the dice for their needles 
   const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
   worker.onmessage({ data: ['trees', moved] })
   assert.equal(await crew.trees(() => 'own'), moved)
+})
+
+test('some meshes stand in the scene from the start and take their shapes from the worker later', async t => {
+  const H = sampler(heights), here = lateShapes(H, plan.shoreHeight), sent = lateShapes(H, plan.shoreHeight), buffers = buffersIn(sent), moved = structuredClone(sent, { transfer: buffers })
+  assert.equal(new Set(buffers).size, buffers.length)
+  assert.ok(buffers.length === 6 + 6 + 5 + 6 + 4 && buffers.every(buffer => !buffer.byteLength), 'nothing is copied')
+  assert.deepEqual(moved, here)
+  for (const { index, sparse, ...lists } of Object.values(moved)) {
+    const points = lists.position.length / 3
+    assert.ok(points > 5000 && lists.normal.length === 3 * points && Object.values(lists).every(list => list.every(Number.isFinite)))
+    assert.ok([index, sparse].every(faces => !faces || faces.length > 20000 && faces.every(k => k < points)))
+  }
+  // The slabs lie on the bank that is drawn at the shore, not on the bare ground.
+  const shore = plan.shoreHeight, start = shore(...slabs[0].at), corners = moved.slabs.position.length / 3 / slabs.length
+  for (const [i, { at }] of slabs.entries()) {
+    const heights = Array.from({ length: corners }, (_, k) => moved.slabs.position[3 * (i * corners + k) + 1])
+    assert.ok(Math.abs(start + Math.min(...heights) + .16 - shore(...at)) < .001)
+  }
+  assert.ok(slabs.some(({ at }) => shore(...at) !== H(...at)))
+  globalThis.Worker ??= class {}
+  let worker
+  const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
+  worker.onmessage({ data: ['late', moved] })
+  assert.equal(await crew.late(() => 'own'), moved)
+
+  const before = globalThis.document, paint = new Proxy(() => paint, { get: (_, name) => name === Symbol.toPrimitive ? () => 0 : paint, set: () => true })
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
+  t.after(() => { globalThis.document = before })
+  const scene = new T.Scene(), season = { value: new T.Vector3() }, assets = new Proxy({}, { get: (all, name) => all[name] ??= new T.Texture() }), plants = { meadow: [], shrubs: [], trees: [], grass: [] }
+  ridgeDetails(scene, H, season, assets, plants, roadIndex(town.roads), false, { value: 0 }, bankShapes(H))
+  graniteBust({ scene, H, season, assets })
+  const empty = scene.children.filter(({ geometry }) => !geometry.attributes.position.count)
+  // The programs are chosen before the shapes arrive, by the names and the widths of the lists.
+  const lists = () => empty.map(({ geometry: { attributes } }) => Object.keys(attributes).map(name => name + attributes[name].itemSize).sort().join()), names = lists()
+  settle(moved)
+  assert.deepEqual(lists(), names)
+  assert.deepEqual(empty.map(({ geometry }) => geometry.attributes.position.array), [moved.rock, moved.gravel, moved.walls, moved.bust].map(({ position }) => position))
+  assert.ok(empty.every(({ geometry }) => geometry.index.count && geometry.boundingSphere.radius > 1))
+  // The grit and the plants of the ruins go on from the dice that the blocks of the walls leave.
+  let thrown = 0
+  const dice = ridgeDice(), blocks = wallBlocks(() => (thrown++, dice()))
+  assert.ok(blocks.length > 300 && thrown > 2 * blocks.length)
 })
 
 test('every outcrop deals its own stones, so that the worker can set them out without the page', async () => {
