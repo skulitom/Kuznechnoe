@@ -553,6 +553,35 @@ test('while a server still holds the place of the old page, nobody leads, and th
   assert.deepEqual(here.map(sees), [[[1, 10], [2, 20]], [[0, 5], [2, 20]], [[0, 5], [1, 10]]])
 })
 
+test('while a server may still let them in, a guest who was cut off does not take over', async t => {
+  const { net, wait, host, all: [, one] } = await group(t, 1, today), server = { open: false, down: false, slow: () => true }
+  net.out.add(one)
+  host.party.pause()
+  await wait(60)
+  net.out.delete(one)
+  // The host may be there all along, and can only be reached through this server.
+  await wait(6)
+  one.peer.line = { list: [server] }
+  await wait(12)
+  assert.equal(one.party.session.host, false)
+  server.open = true
+  await wait(10)
+  assert.equal(one.party.session.host, true)
+})
+
+test('a host whose own network was gone for long still finds the others', async t => {
+  const { net, wait, host, all: [, one] } = await group(t, 1, today)
+  net.out.add(host)
+  net.peers.clear()
+  Object.assign(host.peer, { open: false, disconnected: true })
+  for (const link of host.peer.links) link.send = link.other.send = () => {}
+  await wait(100)
+  assert.deepEqual([host.states.at(-1), one.party.session.host], ['returning', true])
+  net.out.delete(host)
+  await wait(20)
+  assert.deepEqual([host, one].map(w => [w.party.slot, w.party.session.host, w.states.at(-1)]), [[0, false, 'connected'], [1, true, 'connected']])
+})
+
 test('whoever leads now hears only once that the host has left', async t => {
   const { wait, host, all: [, one] } = await group(t, 1, today)
   host.party.handOver()

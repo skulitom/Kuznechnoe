@@ -38,7 +38,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
   // Friends who come back after a refresh are not announced one by one.
   let away = false, reunion = 0
   // Why everybody waits, who leads after a host who left, and whether a host never came back.
-  let gone, successor = '', expired = false
+  let gone, successor = '', expired = false, farewell = false
   const others = []
   let yaw, pitch, back = false
   const actionChanged = poseActions()
@@ -562,9 +562,11 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       } else if (next === 'returning') {
         away = true
         if (gone === 'heir') tell(successor, 6000)
+        // Whoever takes over from a host who fell silent has been looking for them already.
+        farewell = gone === 'heir' && was === 'connected'
         if (showing()) open()
       } else if (next !== 'idle') {
-        if (next !== 'waiting' || gone === 'heir' && !others.length) away = s.hid = false
+        if (next !== 'waiting' || farewell && was === 'returning' && !others.length) away = s.hid = false
         if (was === 'connected' && next === 'waiting') tell(leftAlone())
         if (showing()) open()
         else if (message) tell(message, 5000)
