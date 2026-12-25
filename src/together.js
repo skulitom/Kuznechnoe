@@ -31,7 +31,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, tea, home = () => ({}), doing = () => null, onWords, letGo, lockMouse }) {
+export function together({ world, s, player, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onRocket, onCracker, onSign, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, tea, home = () => ({}), doing = () => null, onWords, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -284,6 +284,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     // that happened while I was away. Then it may have been my own lead.
     onHeir(next, left, mine, late) {
       if (mine) for (const kept of [fires(), angels(), ropes(), summits(), ...Object.values(home())]) kept?.adopt?.(left)
+      if (mine) sketch?.alone()
       successor = (left === party.slot ? '' : playerName(left) + tr(' уходит. ', ' left. ')) + (mine ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
       if (late) tell(successor, 6000)
     },
@@ -309,6 +310,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     onThrow,
     onPaint,
     nextPaint,
+    onSketch: (text, link, guest, who, me) => sketch?.receive(text, link, guest, who, me),
+    nextSketch: (link, guest, me) => sketch?.next(link, guest, me),
     onRocket,
     planted: () => s.planted,
     onPlanted(points, slot) {
@@ -465,6 +468,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       }
     },
     removed(slot) {
+      if (host) sketch?.left(slot)
       standing.delete(slot)
       clothes.delete(slot)
       hopes = hopes.filter(h => h.slot !== slot)
@@ -531,7 +535,10 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
         }
         invalidate()
       }
-      if (!party.active) last = null
+      if (!party.active) {
+        last = null
+        sketch?.alone()
+      }
       if (mode !== 'connected') ways = new Map()
       expired = next === 'ended' && was === 'returning'
       const message = errors()[next]
@@ -606,6 +613,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     guestCode = code || ''
     // Nobody from an earlier walk is here.
     names.clear()
+    sketch?.begin(host)
     // A phone can leave the cursor in the field while another button is tapped.
     el('ownName')?.blur()
     party.start(code)
@@ -825,8 +833,8 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
       el('leaveWalk').onclick = () => {
         // Somebody may have looked away since this was drawn.
         const first = party.heir, next = heir !== undefined && first !== undefined && playerName(first)
-        // They can come back by the same invite.
-        guestCode = next ? pass : ''
+        // They can come back by the same invite, unless the walk ends with them.
+        if (host) guestCode = next ? pass : ''
         if (next) party.handOver()
         else party.leave()
         modal.close()
@@ -865,10 +873,11 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
   }
   // Alone too: a refresh leaves the town as it was.
   function keepWorld() {
-    if (world) keepTown({ items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), ropes: ropes().keep(), summits: summits().news(), tea: tea().row(), home: Object.fromEntries(Object.entries(home()).map(([name, thing]) => [name, thing.row()])), planted: writePlanted(s.planted ?? []) })
+    if (world) keepTown({ sketch: sketch?.keep(), items: party.lying(), doors: doors.row(), fires: fires().keep(), heavy: heavy().row(), angels: angels().news(), ropes: ropes().keep(), summits: summits().news(), tea: tea().row(), home: Object.fromEntries(Object.entries(home()).map(([name, thing]) => [name, thing.row()])), planted: writePlanted(s.planted ?? []) })
   }
   function returnWorld() {
-    const { items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted } = lastTown()
+    const { sketch: drawn, items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted } = lastTown()
+    sketch?.bringBack(drawn)
     party.layOut(items)
     if (readDoors(row)) doors.match(row, true)
     fires().rekindle(lit)

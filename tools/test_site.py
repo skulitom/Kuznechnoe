@@ -872,8 +872,10 @@ def map_places(mobile=False):
     box = p.locator('#walkView').bounding_box()
     assert box['x'] + box['width'] <= p.viewport_size['width'], box
     walk_back()
-    # Nothing on a walk points anywhere. Whatever the phone knows about is shown on the map.
+    # Nothing on a walk points at a place. Whatever the phone knows about is shown on the map,
+    # and the strip at the top only tells the winds.
     assert not p.locator('#north').is_visible()
+    assert p.locator('#compass').is_visible() and p.evaluate("getComputedStyle(document.querySelector('#compass')).pointerEvents") == 'none'
     if mobile:
         press('#phoneButton')
     else:
