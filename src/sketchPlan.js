@@ -70,6 +70,8 @@ export function tracer(add, fine) {
         since = []
       }
       since.push([x, z])
+      // A pen that rests says nearly the same again and again. Every second place will do then.
+      if (since.length > 64) since = since.filter((_, i) => i % 2 === 0)
     },
     rest() {
       const tip = since.at(-1)
