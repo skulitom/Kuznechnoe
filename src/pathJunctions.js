@@ -252,7 +252,7 @@ export function trimJunctions(joins, plants) {
 const soil = {
   gravel: [.283, .228, .171],
   red: [.25, .155, .112],
-  foot: [.25, .18, .125],
+  foot: [.29, .214, .15],
 }
 // The other tracks are tinted by the colour of their strip.
 const trail = ({ tone, station }) => {
