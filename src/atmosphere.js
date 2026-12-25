@@ -392,6 +392,13 @@ export function outdoorMaterials(uniforms, misty = true) {
       }
     }
   }
+  // For whatever the scene holds while it is being built. Once `finish` has been through it, all that
+  // belongs outside is known. The glow of the lamps, the rain, the snow and whatever comes later
+  // must not be darkened by the night or lost in the haze like a wall.
+  let complete = false
+  function outside(material) {
+    if (!complete) prepare(material)
+  }
   function finish(scene, sky, lights, extra = []) {
     const { glows, field } = streetLighting(scene, lights, uniforms)
     scene.traverse((object) => {
@@ -400,6 +407,7 @@ export function outdoorMaterials(uniforms, misty = true) {
     })
     // Models created on approach can register a shared material in advance.
     prepare(extra)
+    complete = true
     return field.map
   }
   // Returns false if it is in there already. The programs in use stay as they are.
@@ -408,6 +416,6 @@ export function outdoorMaterials(uniforms, misty = true) {
     misty = true
     return news
   }
-  return { prepare, finish, variant, addMist }
+  return { prepare, outside, finish, variant, addMist }
 }
 

@@ -2,18 +2,21 @@ import * as T from 'three'
 import { pathDistance, sandDistance, sedgeDistance, stripDistance } from './ridgeClearings.js'
 import { thicketDistance } from './churchThicket.js'
 import { basinDistance, pineDistance } from './eastRidge.js'
+import { gridFaces, roomsAlong } from './stretches.js'
 
 const clamp = (x, low, high) => Math.max(low, Math.min(high, x))
 
 // The shape of the ground, in 14 by 14 tiles. This is plain arithmetic on two
 // million points, so a worker does it while the page builds the town. What a
 // tile has in common with the others stays empty here: its list of faces, its
-// dryness and its lack of infill.
-export function groundTiles(heights, streams, infill) {
+// dryness and its lack of infill. A worker has the time to measure the stretches
+// of the lists as well (see stretches.js). The page does that later, bit by bit.
+export function groundTiles(heights, streams, infill, measuring = false) {
   const dim = Math.sqrt(heights.length),
     cell = 5600 / (dim - 1),
     n = (dim - 1) / 14,
-    count = (n + 1) ** 2
+    count = (n + 1) ** 2,
+    whole = measuring && gridFaces(n)
   const tiles = []
   for (let row = 0; row < 14; row++)
     for (let col = 0; col < 14; col++) {
@@ -70,6 +73,7 @@ export function groundTiles(heights, streams, infill) {
         wet: index && g.attributes.wet.array,
         fill,
         index: index && index.array,
+        rooms: measuring && roomsAlong(index ? index.array : whole, g.attributes.position),
         banks: banks.map(({ box, index }) => ({ box: [...box.min, ...box.max], index: index.array })),
         box: [...g.boundingBox.min, ...g.boundingBox.max],
         sphere: [...g.boundingSphere.center, g.boundingSphere.radius],
@@ -81,7 +85,7 @@ export function groundTiles(heights, streams, infill) {
 // The memory behind the tiles, to hand over instead of copying it.
 export function buffersOf(tiles) {
   const found = new Set()
-  for (const { position, normal, uv, wet, fill, index, banks } of tiles)
-    for (const array of [position, normal, uv, wet, fill, index, ...banks.map(bank => bank.index)]) if (array) found.add(array.buffer)
+  for (const { position, normal, uv, wet, fill, index, rooms, banks } of tiles)
+    for (const array of [position, normal, uv, wet, fill, index, rooms, ...banks.map(bank => bank.index)]) if (array) found.add(array.buffer)
   return [...found]
 }

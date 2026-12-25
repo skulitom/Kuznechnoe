@@ -4,7 +4,10 @@ const newWorker = () => new Worker(new URL('./groundWorker.js', import.meta.url)
 // Hire one before there is any work, so that its script is there in time.
 export function groundWorker(hire = newWorker) {
   try {
-    return hire()
+    const worker = hire()
+    // If its script cannot be fetched, it says so only once, long before anybody asks it for a part.
+    worker.onerror = () => { worker.failed = true }
+    return worker
   } catch {
     return null
   }
@@ -16,7 +19,7 @@ export function groundWorker(hire = newWorker) {
 // the streams, which the page may still be working out.
 export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops, doorways, roads: streets }, roads, heights, plan, hire = newWorker) {
   const arrived = {}, parts = {}
-  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'tiles', 'crowded', 'grass', 'groves']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
+  for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'crowded', 'grass', 'groves']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
   let worker
   // What has not come by then never will, so let nobody wait for it.
   const stop = () => {
@@ -28,7 +31,8 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops,
     worker = hire()
     worker.onmessage = ({ data: [name, part] }) => arrived[name]?.(part)
     worker.onerror = worker.onmessageerror = stop
-    worker.postMessage([{ lakes, streams, waterways, infill, crags, outcrops, doorways, roads, streets }, heights])
+    if (worker.failed) stop()
+    else worker.postMessage([{ lakes, streams, waterways, infill, crags, outcrops, doorways, roads, streets }, heights])
   } catch { stop() }
   async function get(name, here, limit = 1500) {
     let late
@@ -49,6 +53,7 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops,
     growth: (here, limit) => get('growth', here, limit),
     cliffs: (here, limit) => get('cliffs', here, limit),
     stones: (here, limit) => get('stones', here, limit),
+    late: (here, limit) => get('late', here, limit),
     // After ten seconds without the ground, do the rest without the worker too.
     now: (limit = 10000) => get('tiles', () => (stop(), groundTiles(heights, plan(), infill)), limit),
     // The trees of the survey have a file of their own. The worker looks for their places once it is here.

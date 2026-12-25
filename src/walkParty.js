@@ -24,6 +24,7 @@ import { findIds } from './foragePlan.js'
 import { blowTime, puffs, readBlow } from './dandelion.js'
 import { readFeed, strewRest } from './feedPlan.js'
 import { soreness } from './remedy.js'
+import { deckId } from './tapeList.js'
 import { readDoor, readDoors } from './sharedDoors.js'
 import { readCats } from './sharedCats.js'
 import { doings, readUse, writeUse } from './busyPlan.js'
@@ -59,7 +60,7 @@ export function poseActions() {
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
     const use = s.sparkler ? (s.reaching ? 'drawing' : s.sparkTime > 0 ? 'lit' : '') :
       s.cracker ? s.crackerLit > 0 : s.can ? !!s.spraying : s.lens ? !!s.binoculars :
-      s.food === rodId ? s.line?.stage + s.line?.out : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
+      s.food === rodId ? s.line?.stage + s.line?.out : s.tapes ? 'tapes' : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
     const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts
     hurts = sore
@@ -85,7 +86,7 @@ const held = s => ({
   ...(s.finds && { finds: findIds.indexOf(s.finds), ...(s.burDry && { dry: true }), ...(s.eating < eatTime && { eating: true }),
     ...(s.finds === 'clocks' && { fluff: s.fluff, ...(s.blowing < blowTime && { blowing: true }) }) }),
   ...(s.food === rodId && s.line && { line: writeLine(s.line) }),
-  ...(s.food && { food: foodIds.indexOf(s.food), left: s.foodLeft, ...(isSkewer(s.food) && { toast: Math.round(20 * (s.toasts?.[s.food] ?? 0)), ...(s.roasting && { roasting: true }) }), ...(s.mealAge < mealTime[food(s.food).way] && { eating: true, ...(s.mealMore && { more: true }) }) }),
+  ...(s.food && { food: foodIds.indexOf(s.food), left: s.foodLeft, ...(isSkewer(s.food) && { toast: Math.round(20 * (s.toasts?.[s.food] ?? 0)), ...(s.roasting && { roasting: true }) }), ...(s.mealAge < mealTime[food(s.food).way] && { eating: true, ...(s.mealMore && { more: true }) }), ...(s.food === deckId && s.tapes && { eating: true }) }),
 })
 export function position(s, player) {
   return {
@@ -205,7 +206,9 @@ export function readPosition(raw, short) {
     }
     // What the rod is doing, and where the float is.
     if (pose.food === rodId) Object.assign(pose, readLine(p.line, pose))
-    if (p.eating === true) {
+    // Looking through cassettes, or else having a bite.
+    if (p.eating === true && pose.food === deckId) pose.tapes = true
+    else if (p.eating === true) {
       pose.eating = true
       if (p.more === true) pose.more = true
     }
@@ -781,7 +784,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           const now = Date.now()
           link.played = Math.min(8, (link.played ?? 8) + (now - (link.playedAt ?? now)) * .005)
           link.playedAt = now
-          if (link.played >= 1 && onHome?.(data.slice(5), JSON.parse(link.pose), link.id)) link.played--
+          if (link.played >= 1 && onHome?.(data.slice(5), JSON.parse(link.pose), number(link.id))) link.played--
           return
         }
         if (host && link.ready && /^take [1-9]\d{0,9}$/.test(data)) {

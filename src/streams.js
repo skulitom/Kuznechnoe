@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { indexedNormals } from './meshNormals.js'
+import { inStrips } from './stretches.js'
 import { findPond } from './forestPondPlan.js'
 import { pondEdges } from './pondPlan.js'
 import { atSpillway, culvertInlet, lakeEdge, ratnoyeEdge } from './shoreline.js'
@@ -294,11 +295,7 @@ export function channels(data, H, roads) {
       idx[cursor++] = a + stride
       idx[cursor++] = a + stride + 1
     }
-    for (let j = 0; j < 100; j++)
-      for (let i = 0; i < 100; i++) {
-        if (cells.has(key(col * 100 + i, row * 100 + j))) continue
-        quad(j * 101 + i, 101)
-      }
+    for (const [i, j] of squares) if (!cells.has(key(col * 100 + i, row * 100 + j))) quad(j * 101 + i, 101)
     const positions = new Float32Array(count * 3),
       uv = new Float32Array(count * 2),
       wet = new Float32Array(count)
@@ -347,7 +344,7 @@ export function channels(data, H, roads) {
     if (split) g.setIndex(new T.BufferAttribute(idx.subarray(0, streamStart), 1))
     return g.index
   }
-  const dry = new T.BufferAttribute(new Float32Array(10201), 1)
+  const dry = new T.BufferAttribute(new Float32Array(10201), 1), squares = inStrips(100)
   function inside(x, z, margin = 0) {
     if (nearMarsh(x, z)) return marshDepth(x, z) > -1.21 - margin
     if (!cut[grid(x, z)]) return false
@@ -481,6 +478,7 @@ export function runningWater(scene, plan, uniforms, mainLevel, noise, overcast) 
     transparent: true,
     depthWrite: false,
     forceSinglePass: true,
+    userData: { still: true },
     uniforms: { ...uniforms, overcast, mainLevel: { value: mainLevel }, mirror },
     vertexShader: `
       uniform mat4 textureMatrix;
