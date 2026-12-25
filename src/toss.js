@@ -285,12 +285,18 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (s.sparkler) return s.sparkTime || bag.sparklers ? { k: 'sparklers', r: max(0, s.sparkTime || 0) } : undefined
     if (s.can) return { k: s.can }
     if (s.cracker) return s.crackerLit > 0 ? { k: s.cracker, lit: true } : !(s.crackerThrow < crackerTime) && bag.crackers(s.cracker) ? { k: s.cracker } : undefined
-    if (s.finds) {
-      if (!s[s.finds]) return
-      return { k: s.finds, ...(mouthful[s.finds] > 1 && { n: min(mouthful[s.finds], s[s.finds]) }), ...(s.finds === 'clocks' ? { r: s.fluff } : s.finds === 'burs' && { r: s.burDry ? 1 : 0 }) }
-    }
-    if (s.food) return s.foodLeft ? { k: s.food, r: s.foodLeft, ...(isSkewer(s.food) && { t: s.toasts?.[s.food] ?? 0 }) } : undefined
+    if (s.finds || s.food) return one(s.finds || s.food)
     if (s.snowball) return { k: 'snowball' }
+  }
+  // The next one of a kind, in the hand or in the bag.
+  function one(k) {
+    if (isFind(k)) return s[k] ? { k, ...(mouthful[k] > 1 && { n: min(mouthful[k], s[k]) }), ...(k === 'clocks' ? { r: s.fluff } : k === 'burs' && { r: s.burDry ? 1 : 0 }) } : undefined
+    if (isFood(k)) {
+      const r = k === s.food ? s.foodLeft : left(k, bag.portions(k))
+      return r ? { k, r, ...(isSkewer(k) && { t: s.toasts?.[k] ?? 0 }) } : undefined
+    }
+    if (k === 'sparklers') return bag.sparklers ? { k, r: 0 } : undefined
+    if (k === 'lens' ? bag.lenses : k === 'rockets' ? bag.rockets : k === 'snowball' ? s.hasSnowball : isCan(k) ? bag.cans.has(k) : bag.crackers(k)) return { k }
   }
   // One leaves the bag. Says what the hand holds next.
   function part({ k, n = 1, r }) {
@@ -408,6 +414,35 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     s.fling = 0
     sound('toss', s)
     return k
+  }
+  // Laid down and not thrown: on whatever flat thing is looked at, or else on the ground ahead, and
+  // into a bin if that is what one looks into. `k` comes straight from the bag. Without it, it is
+  // what the hand holds.
+  const feeler = {}
+  function spotAhead() {
+    const y = player.surface(s.x, s.z) + s.jump + eyeHeight(s), c = cos(s.pitch), dx = -sin(s.yaw) * c, dy = -sin(s.pitch), dz = -cos(s.yaw) * c
+    const hit = rooms?.touch?.(feeler, s.x, y, s.z, dx, dy, dz, 2.1), flat = hit?.ny > .8
+    // Looking at the wall behind a desk or over a table, it goes on what is under there.
+    const far = flat ? hit.distance : hit ? max(.3, hit.distance - .14) : .85, x = s.x + dx * far, z = s.z + dz * far
+    const under = flat ? hit : rooms?.touch?.(feeler, x, y + dy * far, z, 0, -1, 0, 2)
+    if (under?.ny > .8) {
+      const water = s.season !== 3 && player.waterAt(x, z)
+      if (!water || under.y > water.level) return { x, y: under.y, z }
+    }
+    return player.dropPoint((random() - .5) * .5)
+  }
+  function put(k) {
+    const own = inHand(), mine = k === undefined || k === own?.k, thing = mine ? own : one(k)
+    if (!thing || thing.lit || thing.k === deckId || !quiet() || held !== undefined || s.fling < Infinity) return
+    if (mine && eating()) return stop()
+    if (mine && binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch)) return go(0)
+    const at = spotAhead()
+    if (!at) return 'nowhere'
+    if (!send({ ...thing, ...at, a: random() * 6.28 - 3.14, s: floor(random() * 1e6), legs: null })) return 'full'
+    const next = part(thing)
+    sound(landing(thing.k), at, .35)
+    if (mine) hold(next ?? null)
+    return thing.k
   }
   // Into the hands of the friend in front of you, and to their feet if they
   // have no room for it. `given` is something that was not in the hand itself.
@@ -599,7 +634,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
   }
   return {
-    press, release, cancel, step, changed, refuses, give, collect, inHand, bin, tidy, empties, top,
+    press, release, cancel, step, changed, refuses, give, put, collect, inHand, bin, tidy, empties, top,
     get charging() { return held !== undefined },
     // Whatever is drawn is measured a little at a time, ahead of a throw and
     // while something new lies near.

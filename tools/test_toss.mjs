@@ -24,7 +24,7 @@ const open = { surface: () => 0, wallAt: () => false, roofTop: () => -Infinity }
 const from = (speed, up = .3, y = 1.6) => ({ x: 0, y, z: 0, vx: 0, vy: speed * Math.sin(up), vz: -speed * Math.cos(up) })
 const far = end => Math.hypot(end.x, end.z)
 
-function thrower(state = {}, ground = open, random = () => .37, bins = []) {
+function thrower(state = {}, ground = open, random = () => .37, bins = [], more = {}) {
   const lying = new Map(), bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season: 1, ...state }
   const player = { climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), waterAt: () => {}, snowGround: () => 0, ...ground }
@@ -47,7 +47,7 @@ function thrower(state = {}, ground = open, random = () => .37, bins = []) {
       lying.set(++id, thing)
       return true
     },
-    remove: id => lying.delete(id), sound: kind => heard.push(kind), random, bins,
+    remove: id => lying.delete(id), sound: kind => heard.push(kind), random, bins, ...more,
   })
   hold(null)
   const run = time => { for (let t = 0; t < time - 1e-9; t += 1 / 60) { toss.step(1 / 60); meals.step(1 / 60) } }
@@ -184,6 +184,69 @@ test('a bite is swallowed before the rest is thrown', () => {
   run(4)
   assert.equal(lying.size, 1)
   assert.equal(lying.get(1).r, food('pirozhok').portions - 1)
+})
+
+// Flat tops as `[x, z, half as wide, height, how level]`, with the ground under them.
+const tops = list => ({ rooms: { touch(item, x, y, z, dx, dy, dz, long) {
+  let best
+  for (const [a, b, r, h, ny = 1] of [...list, [0, 0, 99, 0]]) {
+    const far = (h - y) / dy
+    if (dy < 0 && far >= 0 && far <= Math.min(long, best?.distance ?? long) && Math.abs(x + dx * far - a) <= r && Math.abs(z + dz * far - b) <= r) best = { distance: far, ny, y: h }
+  }
+  return best
+} } })
+const feet = t => ({ dropPoint: turn => ({ x: -Math.sin(t.yaw + turn) * .9, y: 0, z: -Math.cos(t.yaw + turn) * .9 }) })
+
+test('Z lays anything down where you look, without a throw, and it can be picked up again', () => {
+  const spots = [['rockets', 'rocket', t => t.bag.takeRockets(1)], ['lens', 'lens', () => {}], ...crackerIds.map(id => [id, id, t => t.bag.takeCrackers(id, 1)]), ...cans.map(({ id }) => [id, id, t => t.bag.cans.add(id)]),
+    ...findIds.map(id => [id, id, t => { t.s[id] = 2 }]), ...foodIds.filter(id => id !== deckId).map(id => [id, id, t => t.bag.buyFood(id)])]
+  for (const [kind, item, give] of spots) for (const from of ['hand', 'bag']) {
+    const t = thrower({ pitch: .62 }, { ...open, ...feet({ yaw: 0 }) }, undefined, [], tops([[0, -1.2, .4, .75]]))
+    give(t)
+    if (from === 'hand') t.hold(item)
+    assert.equal(t.toss.put(from === 'hand' ? undefined : kind), kind, `${kind} from the ${from}`)
+    const thing = t.lying.get(1)
+    assert.deepEqual([thing.k, thing.y, thing.legs ?? null], [kind, .75, null], 'on the table, at rest')
+    assert.ok(Math.abs(thing.x) < .4 && Math.abs(thing.z + 1.2) < .4)
+    assert.equal(t.s.fling, Infinity, 'the arm does not swing')
+    t.run(.1)
+    assert.equal(t.toss.collect(thing).item, item)
+  }
+})
+
+test('over the back of a table, on a slope and in the open there is still a place for it', () => {
+  const put = (state, list) => {
+    const t = thrower(state, { ...open, ...feet({ yaw: 0 }) }, undefined, [], tops(list))
+    t.bag.buyFood('alenka')
+    assert.equal(t.toss.put('alenka'), 'alenka')
+    return t.lying.get(1)
+  }
+  // Looking level across the room, there is a table right in front.
+  assert.equal(put({ pitch: 0 }, [[0, -1, .4, .75]]).y, .75)
+  // A steep roof would not hold it, so it goes at the feet.
+  assert.equal(put({ pitch: .62 }, [[0, -1.2, .4, .75, .5]]).y, 0)
+  assert.equal(put({ pitch: 0 }, []).y, 0)
+  const t = thrower({}, { ...open, dropPoint: () => undefined })
+  t.bag.buyFood('alenka')
+  assert.equal(t.toss.put('alenka'), 'nowhere')
+  assert.equal(t.bag.portions('alenka'), food('alenka').portions, 'it stays in the bag')
+  t.fill()
+  t.player.dropPoint = () => ({ x: 0, y: 0, z: -.9 })
+  assert.equal(t.toss.put('alenka'), 'full')
+  assert.ok(!t.lying.size)
+})
+
+test('laying something down from the bag leaves the hand alone', () => {
+  const t = thrower({}, { ...open, ...feet({ yaw: 0 }) })
+  for (const id of ['alenka', 'buratino']) t.bag.buyFood(id)
+  t.hold('buratino')
+  assert.equal(t.toss.put('alenka'), 'alenka')
+  assert.equal(t.s.food, 'buratino')
+  assert.equal(t.toss.put(), 'buratino')
+  assert.equal(t.s.food, null)
+  assert.equal(t.toss.put(), undefined, 'nothing is left in the hand')
+  t.bag.buyFood(deckId)
+  assert.equal(t.toss.put(deckId), undefined, 'the player has a way of its own')
 })
 
 test('with no room for it the thing stays in the hand', () => {

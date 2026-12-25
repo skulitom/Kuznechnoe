@@ -77,7 +77,8 @@ export function controlSheet({ icon, touch, mode, pad = false }) {
         [keys('Y'), tr('бенгальский огонь', 'sparkler')],
         [keys('X'), tr('ракета', 'rocket')],
         [keys('R'), tr('поставить и поджечь ракету, толщина краски', 'plant and light a rocket, paint width')],
-        [keys('Z'), tr('положить ракету другу', 'leave a rocket for a friend')],
+        [keys('Z'), tr('положить то, что в руке: на стол или на землю', 'put down what you hold, on a table or the ground')],
+        [keys('P'), tr('включить или остановить магнитофон, даже в рюкзаке', 'play or stop the cassette player, even in the bag')],
         [keys('T'), tr('своё видео у телевизора', 'your own video at the TV')],
         [keys('J') + keys('L'), tr('повернуть камеру', 'turn the camera')],
       ]
@@ -95,6 +96,8 @@ export function controlSheet({ icon, touch, mode, pad = false }) {
         [keys('LB RB'), tr('другой предмет или пустая рука', 'another item, or an empty hand')],
         [keys('↑'), tr('фонарик', 'flashlight')],
         [keys('↓'), tr('помахать', 'wave')],
+        [keys('←'), tr('положить то, что в руке', 'put down what you hold')],
+        [keys('→'), tr('включить или остановить магнитофон', 'play or stop the cassette player')],
         [keys('View'), tr('карта и обратно', 'map and back')],
         [keys('RT') + keys('LT'), tr('на карте рисовать и стирать', 'draw and rub out on the map')],
         [keys('Menu'), tr('меню', 'menu')],

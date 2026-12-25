@@ -1,10 +1,7 @@
 import { camps, logsAt } from './firePlan.js'
 import { isRest } from './foodPlan.js'
 import { carried } from './items.js'
-import { isMushroom } from './mushroomPlan.js'
-import { isFish } from './fishPlan.js'
-import { isPart } from './partPlan.js'
-import { isRare } from './rarePlan.js'
+import { slotOf } from './pocket.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { deckId, isTape } from './tapeList.js'
 import { field, seats } from './stadiumPlan.js'
@@ -34,7 +31,7 @@ export const lost = [
 // all the mushrooms, all the fish, all the radio parts and all the rare rockets. The cassette player
 // has a handle and cassettes hardly take any room, so they always fit. Whoever already carries more keeps it all.
 const light = id => id === 'snowball' || id === deckId || isTape(id)
-const alike = (a, b) => a === b || isMushroom(a) && isMushroom(b) || isFish(a) && isFish(b) || isPart(a) && isPart(b) || isRare(a) && isRare(b)
+const alike = (a, b) => slotOf(a) === slotOf(b)
 export const space = bag => bag.pack ? 20 : 10
 export const kinds = (s, bag) => carried(s, bag).filter((i, n, all) => !light(i.id) && (i.count !== 0 || i.held) && n === all.findIndex(j => alike(i.id, j.id)))
 export function fits(s, bag, ...ids) {

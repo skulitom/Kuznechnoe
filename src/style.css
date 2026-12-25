@@ -1427,17 +1427,18 @@ dialog.gallery {
 .clean #app > #status.alone:not([hidden]) {
   display: block !important;
 }
-/* With a free cursor in the walk. A click goes through it to the view. */
+/* With a free cursor in the walk: a line of plain words at the bottom, clear of the view. A click goes
+   through it. */
 #goOn {
   position: absolute;
   z-index: 3;
   left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 12px 22px;
-  border-radius: 30px;
+  bottom: 34px;
+  transform: translateX(-50%);
   font-size: 15px;
   font-weight: 620;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #061619, 0 0 12px #061619cc;
   pointer-events: none;
   animation: goOn 0.25s 0.35s both;
 }
@@ -1446,9 +1447,59 @@ dialog.gallery {
     opacity: 0;
   }
 }
-#app:has(#menu:not([hidden]), #settingsMenu:not([hidden])) #goOn,
-#app:has(#goOn:not([hidden])) #geo:not(.spot) {
+/* The bar of things in hand takes the same place, and the compass is for walking. */
+#app:has(#menu:not([hidden]), #settingsMenu:not([hidden]), #belt.show) #goOn,
+#app:has(#goOn:not([hidden])) #compass {
   display: none;
+}
+/* With a mouse and keys the walk keeps to the edges. Q and F do what the round buttons do, and the menu
+   lists them. The address is a line of text over the altitude. */
+@media (pointer: fine) {
+  #app[data-mode='walk'] :is(#controls, #brand span) {
+    display: none;
+  }
+  #app[data-mode='walk'] #bottom.walkInfo {
+    left: var(--gutter);
+    bottom: 32px;
+    transform: none;
+    max-width: calc(50vw - var(--gutter) - 130px);
+    padding: 0;
+    gap: 4px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    text-shadow: 0 1px 4px #132420;
+  }
+  #app[data-mode='walk'] #copySpot {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  #app[data-mode='walk'] #copySpot:hover {
+    background: #ffffff2b;
+  }
+}
+/* In a narrow window the prompt stands above the address. */
+@media (pointer: fine) and (max-width: 700px) {
+  #app[data-mode='walk'] #bottom.walkInfo {
+    max-width: calc(100vw - 2 * var(--gutter) - 60px);
+  }
+  #goOn {
+    bottom: 74px;
+  }
+}
+/* Everywhere else the round buttons are in reach. */
+.onWalk {
+  display: none !important;
+}
+@media (pointer: fine) {
+  #app[data-mode='walk'] .onWalk {
+    display: flex !important;
+  }
 }
 /* The header hangs lower on a tablet held upright. */
 @media (min-width: 761px) and (max-width: 990px) and (min-height: 601px) {
