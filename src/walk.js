@@ -1770,9 +1770,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             // step assist from the downhill side. Only extend a real jump
             // to a known handhold, never to arbitrary steep terrain.
             // On rock the hands look for an edge with room to stand, see `grab`.
-            const ledge = feet + rise <= reach && rise <= 0.8, rocky = hands && rock.near(x, z)
-            const rail = !ledge && !shortHop && rise <= handReach && top === landingHeight(x, z)
-            if (ledge && rocky) bumped = .15
+            const built = top === landingHeight(x, z), ledge = feet + rise <= reach && rise <= 0.8
+            const rail = !ledge && !shortHop && rise <= handReach && built
+            if (ledge && !built && hands && rock.near(x, z)) bumped = .15
             else if (ledge || rail) pull = Math.max(pull, rise)
           }
           return false
