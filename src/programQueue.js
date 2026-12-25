@@ -1,6 +1,6 @@
 import { Box3, Matrix4, Sphere, Vector3 } from 'three'
 import { breathe } from './frameBudget.js'
-import { alone, look, pause, programKind } from './warmUp.js'
+import { alone, calm, look, pause, programKind } from './warmUp.js'
 
 // The town takes some two hundred and fifty programs on the graphics card, and its rooms another
 // seventy. Making them keeps a computer with four cores busy for longer than the page needs to
@@ -114,13 +114,14 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
     return some
   }
   // The others in the pauses of the visit, and later whatever joins it. This does not wait for frames,
-  // because slow ones would hold it up and a page in the background gets none.
+  // because slow ones would hold it up and a page in the background gets none. Nor does it ask about programs
+  // while the graphics card is busy with something else.
   async function finish() {
     if (going) return
     going = true
     try {
       while (left.length > 0 || asked.length > 0) {
-        await rest()
+        await calm(gl, rest)
         ask(2)
       }
     } catch (error) {

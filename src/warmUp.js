@@ -40,13 +40,25 @@ export function laterShape() {
 // The first picture brings along everything in view, more than the graphics card
 // can take in one frame. The loading screen stays until that picture is finished,
 // so that the walk does not begin with a stop.
-export async function drawn(gl, patience = 3000) {
+export async function drawn(gl, patience = 3000, rest = pause) {
   const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), late = performance.now() + patience
-  if (!mark) return
+  if (!mark) return rest()
   gl.flush()
-  do await pause()
+  do await rest()
   while (gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() < late)
   gl.deleteSync(mark)
+}
+
+// A question to the graphics card is only answered after everything it was sent before. During the walk
+// that may be a whole street, and the page would stand still until then. So wait for a moment in which
+// it gets through all of it at once. One that is always busy has to be asked anyway in the end.
+export async function calm(gl, rest = pause, now = () => performance.now(), patience = 1000) {
+  const late = now() + patience
+  let sent
+  do {
+    sent = now()
+    await drawn(gl, patience, rest)
+  } while (now() - sent > 40 && now() < late)
 }
 
 // A turn opens several streets at once. Get their large painted sheets to

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { firstView, programQueue } from '../src/programQueue.js'
+import { calm } from '../src/warmUp.js'
 
 // A graphics card that makes two programs at a time, in the order in which it is asked for them. Each material takes
 // one program for single things and another one for copies.
@@ -13,11 +14,20 @@ function pretendCard() {
     // Some are not ready before the test says so.
     held: new Set(), asked, drawn, info: { programs: [] }, domElement: new EventTarget(),
     properties: { get: material => kept.get(material) },
-    getContext: () => ({ flush() {} }),
+    // It takes in what it was sent at once, unless the test says how many pauses that takes.
+    behind: 0,
+    getContext: () => ({
+      TIMEOUT_EXPIRED: 'later', flush() {}, deleteSync() {},
+      fenceSync: () => ({}),
+      clientWaitSync: () => card.behind > 0 ? (card.behind--, 'later') : 'now',
+    }),
     make(name, work = 1) {
       const program = {
         name, work, looked: 0,
-        isReady: () => program.work <= 0 && !card.held.has(name),
+        isReady() {
+          assert.equal(card.behind, 0, 'the question waits for everything that was sent before')
+          return program.work <= 0 && !card.held.has(name)
+        },
         getUniforms() { assert.ok(program.isReady(), 'nobody asks a program that is still being made'); program.looked++ },
         getAttributes() {},
       }
@@ -178,6 +188,39 @@ test('after the start only a few are made at a time, whatever comes into view go
   assert.ok(told >= 1 && told <= 3, 'only when something has come that a picture lacked')
   assert.equal(picture(card, things).split(',').length, 9)
   assert.equal(await next(), false, 'nobody asks for more pauses')
+})
+
+test('during the visit nobody asks about programs while the graphics card has much to take in', async () => {
+  const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 4, rest), post = thing('post')
+  await queue.complete()
+  card.behind = 7
+  queue.add(post, () => 5)
+  for (let i = 0; i < 7; i++) {
+    await next()
+    assert.deepEqual(card.asked, [], 'a street is on its way')
+  }
+  await next()
+  assert.deepEqual(card.asked, ['post'])
+  card.work()
+  await next()
+  assert.ok(queue.there(post))
+})
+
+test('a graphics card counts as calm once it gets through everything at once, and one that never does is asked in the end', async () => {
+  let clock = 0, late = 0, marks = 0
+  const now = () => clock, rest = async () => { clock += 10 }
+  const gl = { TIMEOUT_EXPIRED: 0, flush() {}, deleteSync() {}, fenceSync: () => (marks++, {}), clientWaitSync: () => late-- > 0 ? 0 : 1 }
+  await calm(gl, rest, now)
+  assert.deepEqual([clock, marks], [10, 1])
+  late = 9
+  await calm(gl, rest, now)
+  assert.deepEqual([clock, marks], [10 + 100 + 10, 3], 'after a long wait more may have come, so it looks again')
+  await calm({ ...gl, clientWaitSync: () => clock % 60 ? 0 : 1 }, rest, now)
+  assert.ok(clock >= 1120 && clock < 1300, clock)
+  // One that is lost gives no marks.
+  const before = clock
+  await calm({ ...gl, fenceSync: () => null }, rest, now)
+  assert.equal(clock, before + 10)
 })
 
 test('whatever nobody has asked for yet comes first when it turns up in a picture', async () => {

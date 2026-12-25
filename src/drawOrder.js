@@ -67,9 +67,10 @@ const placeOf = ({ drawPlace = 0 }) => drawPlace
 export function drawOrder({ properties, info }) {
   const ranks = new Map(), known = [], layers = [0], keys = new Float64Array(most), sorted = []
   // A material has no program until it is first drawn, or one that is still being made. Settle its place after that.
+  // Asking the program itself might stop the page, but Three lists what it needs when it first draws with it.
   function place(material) {
-    const program = properties.get(material).currentProgram
-    if (!program?.isReady()) return 0
+    const { currentProgram: program, uniformsList } = properties.get(material)
+    if (!uniformsList) return 0
     if (!ranks.has(program.id)) {
       ranks.set(program.id, material.id)
       const { map } = program.getUniforms()

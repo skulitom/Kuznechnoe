@@ -666,10 +666,11 @@ test('a program is told about the lights only when they have changed since it la
 })
 
 test('solid things that share a program are drawn together', () => {
-  const programs = new Map(), renderer = { properties: { get: m => ({ currentProgram: programs.get(m) }) } }
+  const programs = new Map(), used = new Set(), renderer = { properties: { get: m => ({ currentProgram: programs.get(m), uniformsList: used.has(m) ? [] : null }) } }
   const item = (program, z, renderOrder = 0) => {
     const material = new T.MeshBasicMaterial()
-    if (program) programs.set(material, { id: program, isReady: () => true, getUniforms: () => ({ map: {} }) })
+    if (program) programs.set(material, { id: program, getUniforms: () => ({ map: {} }) })
+    if (program) used.add(material)
     return { material, geometry: new T.BufferGeometry(), groupOrder: 0, renderOrder, materialVariant: 0, z, id: z, program }
   }
   const items = [item(7, 1), item(3, 2), item(7, 3), item(3, 4, -1), item(3, 5), item(7, 6)]
@@ -697,9 +698,10 @@ test('solid things that share a program are drawn together', () => {
   sorted()
   assert.equal(fresh.material.drawRank, undefined)
   // Asking a program that is still being made would stop the page.
-  programs.set(fresh.material, { id: 3, isReady: () => false, getUniforms: () => assert.fail() })
+  programs.set(fresh.material, { id: 3, isReady: () => assert.fail(), getUniforms: () => assert.fail() })
   sorted()
-  programs.set(fresh.material, { id: 3, isReady: () => true, getUniforms: () => ({ map: {} }) })
+  programs.set(fresh.material, { id: 3, isReady: () => assert.fail(), getUniforms: () => ({ map: {} }) })
+  used.add(fresh.material)
   fresh.program = 3
   const again = arrange().map(i => i.program)
   assert.equal(again.slice(1).filter((p, i, all) => i && p !== all[i - 1]).length, 1)
@@ -708,7 +710,7 @@ test('solid things that share a program are drawn together', () => {
 test('the drawing order is the one that a full comparison gives, also when materials come and go', () => {
   let seed = 3
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = n => Math.floor(rand() * n)
-  const programs = new Map(), renderer = { properties: { get: m => ({ currentProgram: programs.get(m) }) }, setOpaqueSort(f) { this.compare = f } }
+  const programs = new Map(), renderer = { properties: { get: m => ({ currentProgram: programs.get(m), uniformsList: [] }) }, setOpaqueSort(f) { this.compare = f } }
   const kept = { opaque: [] }, shape = new T.BufferGeometry()
   renderer.renderLists = { get: () => kept }
   orderDrawing(renderer)
@@ -716,7 +718,7 @@ test('the drawing order is the one that a full comparison gives, also when mater
   for (let round = 0; round < 60; round++) {
     for (let i = 0; i < 6; i++) {
       const material = new T.MeshBasicMaterial()
-      programs.set(material, { id: pick(9), isReady: () => true, getUniforms: () => ({ map: {} }) })
+      programs.set(material, { id: pick(9), getUniforms: () => ({ map: {} }) })
       materials.push(material)
     }
     if (round % 7 === 3) materials.splice(pick(materials.length), 1)[0].dispose()
@@ -2639,7 +2641,7 @@ test('the town behind you and its rooms are sent in small portions after the fir
   const program = slow => ({ isReady: () => !slow || --wait < 0, getUniforms() { assert.ok(!slow || wait < 0); clock++ }, getAttributes() {} })
   const compiled = [], kept = new Map()
   const renderer = {
-    info: { programs: [] }, properties: { get: material => kept.get(material) ?? {} }, getContext: () => ({ flush() {} }), domElement: new EventTarget(),
+    info: { programs: [] }, properties: { get: material => kept.get(material) ?? {} }, getContext: () => ({ flush() {}, fenceSync: () => null }), domElement: new EventTarget(),
     // Every fifth thing in the rooms needs another program.
     compile(root, at, where) {
       // The programs depend on the lights, the haze and the surroundings of the town.
@@ -2757,7 +2759,7 @@ test('the room nearest to the walker is ready first, and no room waits for the s
   let frames = 0, most = 0
   const kept = new Map(), frame = () => new Promise(resolve => setImmediate(() => { frames++; resolve() }))
   const renderer = {
-    info: { programs: [] }, properties: { get: material => kept.get(material) ?? {} }, getContext: () => ({ flush() {} }), domElement: new EventTarget(),
+    info: { programs: [] }, properties: { get: material => kept.get(material) ?? {} }, getContext: () => ({ flush() {}, fenceSync: () => null }), domElement: new EventTarget(),
     shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
     compile(root) { root.traverse(({ name, material }) => {
       log.push('ask ' + name)
