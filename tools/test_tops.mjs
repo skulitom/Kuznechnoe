@@ -12,7 +12,7 @@ import { walker } from '../src/walk.js'
 const ground = 10, H = () => ground, material = new T.MeshLambertMaterial()
 const box = (x, y, z, w, h, d) => new T.BoxGeometry(w, h, d).translate(x, ground + y + h / 2, z)
 const outline = (x, z, w, d) => ({ ring: [[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]] })
-function yard(parts, rings, { closed = () => false, more = [] } = {}) {
+function yard(parts, rings, { closed = () => false, more = [], towers } = {}) {
   const scene = new T.Scene()
   for (const g of parts) scene.add(new T.Mesh(g, material))
   for (const o of more) scene.add(o)
@@ -22,7 +22,7 @@ function yard(parts, rings, { closed = () => false, more = [] } = {}) {
   const tops = drawnTops(seen, H, closed, () => time), said = []
   const s = { x: 0, z: 0, yaw: 0, pitch: 0, season: 0, mode: 'walk', event: 'none' }
   const p = walker({ buildings: [], roads: [], rails: [], areas: [], lakes: [], streams: [], lines: [] }, s, true, H, H, rings, roofField(H),
-    { rock: { ...climbable([], seen, closed), tops, wet: () => 0, tell: kind => said.push(kind) }, chance: () => 1 })
+    { rock: { ...climbable([], seen, closed, towers), tops, wet: () => 0, tell: kind => said.push(kind) }, chance: () => 1 })
   const feet = () => p.surface(s.x, s.z) + s.jump - ground
   const go = (seconds, right, back, until = () => false) => { for (let t = 0; t < seconds && !until(); t += 1 / 60) { p.step(1 / 60, right, back, false); time += 1000 / 60 } }
   const put = (x, z, yaw = 0) => { p.reset(); Object.assign(s, { x, z, yaw, jump: 0, climb: null, seat: null, hang: null, arms: 1 }); go(.1, 0, 0) }
@@ -203,7 +203,7 @@ test('a lattice tower is climbed from its corners as well as from its sides', ()
       bar(X, y + .6, Z, x, y + 1.6, z)
     }
   })
-  const { s, p, feet, go, put } = yard(bars, [outline(0, 0, 2 * half, 2 * half)])
+  const { s, p, feet, go, put } = yard(bars, [outline(0, 0, 2 * half, 2 * half)], { towers: [[0, 0]] })
   for (let k = 0; k < 16; k++) {
     const a = k * Math.PI / 8, from = `from ${k * 22.5}°`
     put(4 * Math.sin(a), 4 * Math.cos(a), a)
@@ -216,6 +216,11 @@ test('a lattice tower is climbed from its corners as well as from its sides', ()
     }
     assert.ok(up >= 8, `${from}: ${up.toFixed(1)} m`)
   }
+  // The same bars anywhere else are no way up.
+  const fence = yard(bars.map(g => g.clone()), [outline(0, 0, 2 * half, 2 * half)])
+  fence.put(0, 3)
+  for (let i = 0; i < 12; i++) { fence.p.jump(); fence.go(1, 0, -1) }
+  assert.ok(!fence.s.climb && fence.feet() < 2, `${fence.feet()}`)
   // Through the gaps there is nothing to stand on, and a single pole gives no hold.
   const pole = yard([box(0, 0, 0, .1, 9, .1)], [outline(0, 0, .1, .1)])
   pole.put(0, 2)
@@ -242,23 +247,22 @@ test('an open wagon is climbed into and out of again', () => {
   assert.ok(s.z < -1.6 && feet() < .1, `out again at ${s.z}, ${feet()}`)
 })
 
-test('behind a high wall the body hangs from its top until the key is let go, and does not climb back', () => {
+test('behind a high wall the body drops from its top, and over one that is too high nobody goes', () => {
   // Three metres and a half on the far side, two on this one.
-  const { s, p, feet, go, put } = yard([box(0, 0, 0, 6, 3.6, .1), box(0, 0, 1.6, 6, 1.4, 3.1)], [outline(0, 0, 6, .1), { ...outline(0, 1.6, 6, 3.1), height: 1.4 }])
-  put(0, 1.5)
-  near(feet(), 1.4, .01)
-  go(.5, 0, -1)
-  p.jump()
-  go(2.5, 0, -1)
-  assert.ok(s.climb && s.z < -.3, `hangs on the far side, ${s.z}`)
-  const y = feet()
-  near(y, 2.2, .25)
-  go(2, 0, -1)
-  near(feet(), y, .02, 'still there with the key held')
-  go(.1, 0, 0)
-  p.jump()
-  go(2, 0, 0)
-  assert.ok(feet() < .1 && s.z < -.4, `down at ${feet()}, ${s.z}`)
+  const over = high => {
+    const v = yard([box(0, 0, 0, 6, high, .1), box(0, 0, 1.6, 6, high - 2.2, 3.1)], [outline(0, 0, 6, .1), { ...outline(0, 1.6, 6, 3.1), height: high - 2.2 }]), { s, p, feet, go, put } = v
+    put(0, 1.5)
+    near(feet(), high - 2.2, .01)
+    go(.5, 0, -1)
+    p.jump()
+    go(3, 0, -1, () => { assert.ok(!s.climb, 'nobody hangs on a wall'); return false })
+    return v
+  }
+  const low = over(3.6)
+  assert.ok(low.feet() < .1 && low.s.z < -.4, `down at ${low.feet()}, ${low.s.z}`)
+  assert.ok(!low.s.limp && !low.s.seat)
+  const high = over(5.2)
+  assert.ok(high.s.z > 0 && high.feet() > 2.9, `still on this side at ${high.feet()}, ${high.s.z}`)
 })
 
 test('under an eave the hands find its edge, and a beam beside the knees stops no jump', () => {

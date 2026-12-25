@@ -2258,7 +2258,7 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(BicepsFlexed, 17) + name
   } else if (edge) {
-    const name = tr('Слезть по скале', 'Climb down')
+    const name = tr('Слезть', 'Climb down')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Mountain, 17) + name
   } else if (snowy) {
     const name = tr('Упасть в снег', 'Fall back in the snow')
@@ -3592,7 +3592,7 @@ async function start() {
     tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),
     rock: world && { ...world.nature.rock,
       // Whoever is tied in has the rope at the waist, and it hangs nowhere else.
-      ropes: (...at) => s.tied ? belaying.knots(...at) : ropes?.knots(...at), ropeBy: (...at) => s.tied ? undefined : ropes?.by(...at),
+      ropes: (...at) => s.tied ? belaying.knots(...at) : ropes?.knots(...at), ropeBy: (...at) => s.tied ? belaying.stop(...at) : ropes?.by(...at),
       belay: { stop: (...at) => belaying.stop(...at), caught: () => belaying.caught(), draws: (...at) => belaying.draws(...at) }, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
     // Small things meet the car and the cushions as they are drawn.
     blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z) || !!snowmen?.blocks(x, z)) || !!world?.animals.blocks(x, z) })

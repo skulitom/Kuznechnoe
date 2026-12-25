@@ -1,7 +1,8 @@
 import { raining } from './conditions.js'
+import { iron } from './cragField.js'
 
 const { max, min, hypot, abs } = Math
-// Climbing on after a rest on a ledge is still the same wall. A walk along it starts a new one.
+// Going on after a rest on a ledge is still the same wall. A walk along it starts a new one.
 const stroll = 2.5
 // Less up and down than this is only the body moving on its holds.
 const sway = .4
@@ -13,8 +14,9 @@ const hop = 2
 const trip = 12
 const heights = [[5, 'offGround'], [10, 'tenMetres'], [20, 'quarryWall']]
 
-// The climbing log on the phone: metres that were really climbed, with no points for them. The few
-// achievements that ask for a height are told from the same numbers.
+// The climbing log on the phone: metres that were really climbed, by the ledges of a rock or on a rope
+// beside it, with no points for them. The few achievements that ask for a height are told from the same
+// numbers.
 export function climbLog({ s, player, bag }) {
   // The climb under way: its lowest and highest point, and where the climber stood on a ledge.
   let climb = null, up = 0
@@ -32,24 +34,27 @@ export function climbLog({ s, player, bag }) {
     if (climb) write()
     climb = null
   }
-  // Ladders, masts, walls, trees and ropes have holds for hands as well, but this is about rock.
-  const strange = limb => limb?.pole || limb?.bark || limb?.cord || limb?.hand && !limb.kind
-  // What climbPlay hears from the walker: hands on the rock, and the body over the edge.
+  // Ladders, masts and trees have holds for hands as well, but this is about rock.
+  const strange = limb => limb?.pole || limb?.bark || limb?.hand && (!limb.kind || limb.kind === iron)
+  // What climbPlay hears from the walker: hands on a rope, and the body over an edge. Of an edge `limb`
+  // tells what it is made of, nothing for anything built.
   function tell(kind, limb) {
-    // Whoever is tied to the rope and helps themselves with a knot climbs on from there.
-    if (climb && limb?.cord && s.tied) {
-      write()
-      Object.assign(climb, { low: feet(), peak: feet(), high: feet(), best: 0 })
-    } else if (climb && strange(limb)) climb.other = true
-    if (kind === 'over' && climb) climb.over = true
+    const y = feet(), low = min(y, stood ?? y), begin = () => climb ??= { low, peak: low, high: max(y, stood ?? y), best: 0 }
+    if (kind === 'over') {
+      if (limb?.kind) begin()
+      if (!climb) return
+      climb.other ||= limb?.kind === 0
+      climb.over = true
+      climb.rest = false
+      return void (top = stood = undefined)
+    }
+    if (climb && strange(limb)) climb.other = true
     if (kind !== 'grab') return
-    const y = feet(), limbs = s.climb?.limbs ?? []
-    if (top - y > fell && !s.tied && limbs.some(limb => limb.hand && !strange(limb))) bag.unlock('caught')
-    const low = min(y, stood ?? y)
-    climb ??= { low, peak: low, high: max(y, stood ?? y), best: 0 }
-    // That holds from the first moment, before a hand has moved. A rope is no rock either, except for
-    // somebody who is tied to it.
-    climb.other ||= limbs.some(limb => strange(limb) && !(limb.cord && s.tied))
+    const limbs = s.climb?.limbs ?? []
+    if (top - y > fell && !s.tied && limbs.some(limb => limb.hand && (limb.bark || limb.cord))) bag.unlock('caught')
+    begin()
+    // That holds from the first moment, before a hand has moved.
+    climb.other ||= limbs.some(strange)
     // After a fall the way down starts again.
     if (top !== undefined) climb.high = y
     climb.over = climb.rest = false
@@ -78,7 +83,15 @@ export function climbLog({ s, player, bag }) {
       if (climb.over && raining(s.weather) && y - climb.low >= 4) bag.unlock('wetRock')
       Object.assign(climb, { rest: true, x: s.x, z: s.z, y })
       write()
-    } else if (climb && (hypot(s.x - climb.x, s.z - climb.z) > stroll || abs(y - climb.y) > 1)) finish()
+    } else if (climb) {
+      const near = hypot(s.x - climb.x, s.z - climb.z) < stroll, rise = y - climb.y
+      // Between two ledges a jump can be enough.
+      if (near && top !== undefined && rise > .6 && rise < hop) {
+        reach(y)
+        Object.assign(climb, { x: s.x, z: s.z, y })
+        write()
+      } else if (!near || abs(rise) > 1) finish()
+    }
     // A hop onto a block at the foot of a wall is part of the wall, unless one stays up there.
     stood = top !== undefined && y - stood < hop ? min(y, stood) : y
     top = undefined

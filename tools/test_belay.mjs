@@ -1,4 +1,4 @@
-// Climbing with a rope from above: who holds it, who ties in, and how every fall ends on it.
+// Going up a rope that a friend holds from above: who holds it, who ties in, and how every fall ends on it.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
@@ -46,7 +46,7 @@ function party(rock, ...places) {
     const me = { slot, s, news: [], said: [], sounds: [], held: [] }, friends = () => pages.filter(o => o !== me).map(o => ({ ...o.pose(), ...o.seen?.(), slot: o.slot }))
     let ropes, belay
     me.player = walker({ buildings: [], lakes: [], roads: [] }, s, false, rock.level, rock.level, [], null, { chance: () => .999, rock: { near: () => true, faces: rock.faces, wet: () => 0, tell: kind => me.news.push(kind),
-      ropes: (...v) => s.tied ? belay.knots(...v) : ropes.knots(...v), ropeBy: (...v) => s.tied ? undefined : ropes.by(...v),
+      ropes: (...v) => s.tied ? belay.knots(...v) : ropes.knots(...v), ropeBy: (...v) => s.tied ? belay.stop(...v) : ropes.by(...v),
       belay: { stop: (...v) => belay.stop(...v), caught: () => belay.caught(), draws: (...v) => belay.draws(...v) } } })
     me.player.start(at.x, at.z, at.yaw, false, true)
     Object.assign(s, { pitch: .5, ...at })
@@ -166,12 +166,12 @@ test('nobody is asked to hold a rope from the wrong place, for nobody, or with h
   assert.equal(act(side, foot, s => { s.seat = { x: 1.3, z: -.4, y: 9 } }), undefined)
 })
 
-test('whoever is tied in climbs the rock and leaves the rope alone', () => {
+test('whoever is tied in goes up the rope, never the bare rock', () => {
   const { top, low, run } = roped()
   low.walk = [0, -1, false, false]
   let highest = 0, longest = 0
   const took = run(20, () => {
-    assert.ok(!onRope(low), 'the hands take the rock')
+    assert.ok(!low.s.climb || onRope(low), 'the hands stay on the rope')
     longest = max(longest, JSON.stringify(position(low.s, low.player)).length)
     highest = max(highest, low.height())
     return !low.s.tied
@@ -209,10 +209,10 @@ test('a fall ends on the rope, where the arms rest until the climb goes on', () 
   assert.equal(low.belay.strung()[0].climber.fists.length, 2, 'both hands on the rope')
   assert.ok(low.s.arms > .85 && abs(low.height() - hangs) < .05, `${low.s.arms}`)
   assert.equal(top.belay.kick(), null)
-  // The rock is right there again.
+  // And on up the rope.
   low.walk = [0, -1, false, false]
   run(1.2)
-  assert.ok(low.s.climb && !onRope(low) && low.height() > hangs + .5)
+  assert.ok(onRope(low) && low.height() > hangs + .5)
   run(14, () => !low.s.tied)
   assert.ok(low.height() > 8.9)
 })
@@ -280,25 +280,24 @@ test('friends see and hear that a climber has no strength left', () => {
   assert.ok(shakes(true, true)[1] < .004)
 })
 
-test('the rope lets nobody get far to the side, and draws a climber back on the way up', () => {
+test('the rope lets nobody get far to the side, up on it and at its foot', () => {
   const { low, run } = roped()
   low.walk = [0, -1, false, false]
   run(3)
-  low.walk = [1, 0, false, false]
-  run(12, () => low.news.includes('tight'))
-  assert.ok(low.news.includes('tight'))
-  low.s.arms = 1
-  run(1)
-  const far = low.s.x, at = low.height()
-  assert.ok(far > 3 && far < 6.5, `${far}`)
-  low.walk = [0, -1, false, false]
+  // A run along the wall ends in a swing back.
+  low.walk = [1, 0, true, false]
+  let out = 0
+  run(4, () => { out = max(out, abs(low.s.x)); assert.ok(onRope(low)) })
+  assert.ok(out < 4, `${out}`)
+  low.walk = [0, 0, false, false]
   run(3)
-  assert.ok(low.s.x < far - .5 && low.height() > at + .8, 'up and back at once')
-  low.walk = [-1, 0, false, false]
-  low.s.arms = 1
-  const x = low.s.x
-  run(2)
-  assert.ok(low.s.x < x - 1, 'the way back is free')
+  assert.ok(abs(low.s.x) < .8, `${low.s.x}`)
+  // Whoever drops off the wall beside it hangs on it at once.
+  Object.assign(low.s, { climb: null, x: .1, z: .7, jump: 5 })
+  const from = low.height()
+  run(3, () => onRope(low))
+  assert.ok(onRope(low), `slid to ${low.height()}`)
+  assert.ok(from - low.height() < 1.6, `${from} ${low.height()}`)
 })
 
 test('careful steps at the edge, and nobody walks off while a friend is up on the rock', () => {
@@ -310,6 +309,7 @@ test('careful steps at the edge, and nobody walks off while a friend is up on th
   assert.ok(top.height() > 8.9 && top.pose().up === 'belay' && top.s.z < .1, `${top.s.z}`)
   low.walk = [0, -1, false, false]
   run(2.5)
+  low.walk = [0, 0, false, false]
   assert.ok(low.s.climb)
   top.walk = [0, 1, false, false]
   run(4)
@@ -438,20 +438,16 @@ test('two teams side by side keep their own ropes', () => {
   const teams = [{ rope: 1, by: 0, top: true, climber: 1 }, { rope: 2, by: 2, top: true, climber: 3 }]
   const check = when => { for (const me of [a, b, c, d]) assert.deepEqual(me.belay.status().ropes, teams, when) }
   check('at the foot')
-  // One goes up and over to the side, right above the other one.
-  b.walk = [0, -1, false, false]
-  run(5)
+  // At the foot the climbers walk past each other, and their ropes cross.
   b.walk = [1, 0, false, false]
-  let furthest = 0
-  run(6, () => {
-    furthest = max(furthest, b.s.x)
-    check(`${b.s.x}`)
-  })
-  assert.ok(furthest > 1.8, `${furthest}`)
   d.walk = [-1, 0, false, false]
-  run(1.2)
-  assert.ok(d.s.x < b.s.x, 'they have changed sides')
+  run(3, () => b.s.x > d.s.x + .4)
+  assert.ok(b.s.x > d.s.x, `they have changed sides, ${b.s.x} ${d.s.x}`)
   check('crossed')
+  // Everybody goes up on the own one all the same.
+  b.walk = d.walk = [0, -1, false, false]
+  run(4, () => check('on the way up'))
+  assert.ok(onRope(b) && onRope(d) && b.s.x < d.s.x, `${b.s.x} ${d.s.x}`)
   // Someone who already hangs on a rope needs no other.
   a.belay.use()
   run(.1)

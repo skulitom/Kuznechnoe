@@ -26,6 +26,7 @@ import { fitPonds } from '../src/pondPlan.js'
 import { gradePowerHouse } from '../src/powerHousePlan.js'
 import { fitRailLake } from '../src/railMarsh.js'
 import { roadIndex } from '../src/roads.js'
+import { ropePath } from '../src/ropePath.js'
 import { cragFaces, highSites } from '../src/rockWork.js'
 import { schoolSite } from '../src/schoolLedges.js'
 import { shopWalks } from '../src/shopApproaches.js'
@@ -77,36 +78,43 @@ export const rock = climbable([cliffs, {
 // The same chances every time.
 export const numbers = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647
 // Somebody standing there who looks along `yaw`, with whatever the walker says about climbing in `news`.
-export function visitor(x, z, yaw = 0, { wet = 0, round, sitting, tell = () => {}, ...look } = {}) {
+// There can be a `rope` from `ropeOver`.
+export function visitor(x, z, yaw = 0, { wet = 0, round, sitting, rope, tell = () => {}, ...look } = {}) {
   const s = { mode: 'walk', x, z, yaw, pitch: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', sunUpper: false, stairStep: 0, ...look }, news = []
   const player = walker(town, s, false, floor, terrain, [], undefined, {
     round, sitting, beneath: (a, b) => floor(a, b) > terrain(a, b) + .05 ? 'stone' : undefined,
-    rock: { ...rock, wet: () => wet, tell(kind, limb) { news.push(kind); tell(kind, limb) } }, chance: numbers(11),
+    rock: { ...rock, wet: () => wet,
+      ropes(x, y, z, add) { for (const k of rope?.knots ?? []) if (k.y > y - 1 && k.y < y + 3.2 && Math.hypot(k.x - x, k.z - z) < 1.8) add(k.x, k.y, k.z) },
+      ropeBy: (x, y, z) => rope?.knots.some(k => k.y > y + .9 && k.y < y + 2 && Math.hypot(k.x - x, k.z - z) < .9) ? rope : undefined,
+      tell(kind, limb) { news.push(kind); tell(kind, limb) } }, chance: numbers(11),
   })
   return { s, player, news, feet: () => player.surface(s.x, s.z) + s.jump }
 }
 // The piece of cliff that is nearest to a place.
 export const wallNear = (x, z) => crags.columns.reduce((a, b) => Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b)
-// Somebody who walks up to a wall, jumps at it or just leans on it, holds on and goes straight up, and
-// rests wherever a ledge carries the boots. `along` starts them that many metres to the side. What
-// `watch` gives back is told what the walker tells, and is stepped along.
-export function climbWall(c, { seconds = 90, along = 0, jumps = true, watch = () => ({}), until = () => false, ...look } = {}) {
-  const d = c.reach + 1.4, x = c.x + c.nx * d - c.nz * along, z = c.z + c.nz * d + c.nx * along
+// A rope of thirty metres that hangs over the edge of a wall, from a tree `back` metres behind it.
+export function ropeOver(c, back = 4) {
+  const x = c.x - c.nx * back, z = c.z - c.nz * back, floorAt = (a, b, y) => { const h = floor(a, b); return h <= y ? h : -Infinity }
+  return ropePath({ x, y: floor(x, z) + .75, z, yaw: Math.atan2(-c.nx, -c.nz), length: 30 }, { floorAt, faces: rock.faces })
+}
+// Somebody who goes up such a rope from the foot of the wall as far as `until` says, or over the edge.
+// What `watch` gives back is told what the walker tells, and is stepped along.
+export function climbRope(c, { seconds = 90, watch = () => ({}), until = () => false, ...look } = {}) {
+  const rope = ropeOver(c), d = c.reach + 1.4
   let eye
-  const who = visitor(x, z, Math.atan2(c.nx, c.nz), { ...look, tell: (kind, limb) => eye?.tell?.(kind, limb) }), { s, player, feet } = who
+  const who = visitor(c.x + c.nx * d, c.z + c.nz * d, Math.atan2(c.nx, c.nz), { ...look, rope, tell: (kind, limb) => eye?.tell?.(kind, limb) }), { s, player, feet } = who
   eye = watch(who)
-  const base = feet(), step = (side, lift) => {
-    player.step(1 / 60, side, lift, false)
+  const base = feet(), step = (side, lift, bent) => {
+    player.step(1 / 60, side, lift, false, undefined, bent)
     eye.step?.(1 / 60)
   }
-  let resting = false, t = 0
+  let t = 0
   for (; t < seconds * 60; t++) {
-    const ledge = s.climb && Math.max(...s.climb.limbs.map(f => f.hand || f.t < 1 ? 0 : f.q)) > .52 && s.climb.lean > -.15
-    resting = !!ledge && s.arms < (resting ? .97 : .7)
-    if (jumps && !s.climb && !player.climbing && !s.jump && t % 40 === 20) player.jump()
-    step(0, resting ? 0 : -1)
+    // From the ground or a block, wherever the rope is in reach.
+    if (!s.climb && !player.climbing && t % 40 === 20) player.takeRope(rope)
+    step(0, -1)
     if (until(feet() - base, s) || !s.climb && !player.climbing && !s.jump && feet() > c.top - 1.2) break
   }
   for (let i = 0; i < 30 && !s.climb; i++) step(0, 0)
-  return { ...who, eye, step, base, seconds: t / 60 }
+  return { ...who, eye, step, base, rope, seconds: t / 60 }
 }

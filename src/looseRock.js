@@ -36,7 +36,7 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
 
   const below = (x, y, z) => max(player.floor(x, z, y), ground(x, z))
 
-  // Something comes off under a hand or a boot. `by` is the friend who climbs there.
+  // Something comes off under a boot or a hand. `by` is the friend who climbs there.
   function crumble({ x, y, z }, kind, nx, nz, by) {
     const loose = looseness(x, y, z, kind), at = square(x, y, z), key = at.join()
     if (!loose || gone.has(key)) return
@@ -58,8 +58,8 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
     // The fright costs some strength.
     s.arms = max(0, s.arms - .06)
     jerk = max(jerk, .5)
-    if (friends().some(under)) hint('loose', tr('Камень вырвался, и вы крикнули друзьям внизу: «Камень!»', 'That hold came off, and you shouted “Rock!” to your friends below'), 3600, 3)
-    else hint('loose', tr('Камень вырвался из-под руки. Проверяйте зацепки', 'That hold came off. Test them before you trust them'), 3400, 2)
+    if (friends().some(under)) hint('loose', tr('Камень вырвался, и вы крикнули друзьям внизу: «Камень!»', 'That foothold came off, and you shouted “Rock!” to your friends below'), 3600, 3)
+    else hint('loose', tr('Камень вырвался из-под ноги. Проверяйте, куда ступаете', 'That foothold came off. Test them before you trust them'), 3400, 2)
   }
   // For whatever the walker's own hands and boots do.
   function tell(what, limb) {

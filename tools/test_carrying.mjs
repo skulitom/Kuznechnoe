@@ -4,19 +4,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { carrying } from '../src/carrying.js'
-import { cragField } from '../src/cragField.js'
-import { cragPlan } from '../src/cragPlan.js'
 import { shoulderHeight } from '../src/dive.js'
 import { eastMap } from '../src/eastRidge.js'
 import { evenPace, stay } from '../src/evenPace.js'
 import { hutTop, onHut } from '../src/heavyPlan.js'
 import { sampler } from '../src/landscape.js'
-import { cragFaces } from '../src/rockWork.js'
 import { roofField } from '../src/roofWalk.js'
 import { walker } from '../src/walk.js'
 import { position, readPosition } from '../src/walkParty.js'
 
-const { hypot, sin, cos, atan2, abs, max, min, PI } = Math
+const { hypot, sin, cos, atan2, abs, max, PI } = Math
 let seed = 5
 const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
 // Three pages, each with its own walker and its own view of the others.
@@ -192,24 +189,33 @@ test('nobody is carried through a low lintel', () => {
   assert.ok(s.z > beam.z, `and left standing before it, at ${s.z}`)
 })
 
-test('from a friend’s shoulders the climb starts higher up, and the friend stays on the ground', () => {
-  const plan = cragPlan(cragFaces(town.crags, height), height), field = cragField(plan), level = (x, z) => field.level(x, z, height(x, z))
-  const rock = { near: field.near, faces: field.faces, wet: () => 0, tell() {} }, all = plan.columns.filter(c => !c.cut && c.rise > 8.5 && abs(c.x) < 1900 && abs(c.z) < 2050)
-  for (const part of [.1, .3, .5, .7, .9]) {
-    const c = all[Math.floor(part * all.length)], d = c.reach + 3.5, x = c.x + c.nx * d, z = c.z + c.nz * d, yaw = atan2(c.nx, c.nz)
-    const walk = company(s => walker({ ...town, roads: [], buildings: [] }, s, false, level, height, [], null, { rock, chance: () => .999 }), [[x, z, yaw], [x + .1, z, yaw]]), { pages: [a, b], run } = walk
-    mount(walk)
-    a.press = { back: -1 }
-    run(6, () => assert.ok(!a.s.climb, 'the one below only pushes'))
-    a.press = {}
-    run(.4)
-    assert.ok(b.s.onShoulders)
-    let from
-    b.player.jump()
+test('from a friend’s shoulders a ledge is in reach that nobody gets up on alone', () => {
+  // A wall of rock with level ground on top.
+  const up = (tall, helped) => {
+    const faces = (x0, y0, z0, x1, y1, z1, add) => {
+      for (const at of [[-9, 0, 0, 9, 0, 0, 9, tall, 0], [-9, 0, 0, 9, tall, 0, -9, tall, 0], [-9, tall, 0, 9, tall, 0, 9, tall, -20], [-9, tall, 0, 9, tall, -20, -9, tall, -20]]) add(...at, 1)
+    }
+    const rock = { near: () => true, faces, wet: () => 0, tell() {} }, level = (x, z) => z < 0 ? tall : 0
+    const walk = company(s => walker({ buildings: [], lakes: [], roads: [] }, s, false, level, () => 0, [], null, { rock, chance: () => .999 }), [[0, 1.6, 0], [helped ? .1 : 3, 1.6, 0]]), { pages: [a, b], run } = walk
+    if (helped) {
+      mount(walk)
+      a.press = { back: -1 }
+      run(3, () => assert.ok(!a.s.climb, 'the one below only pushes'))
+      a.press = {}
+      run(.4)
+      assert.ok(b.s.onShoulders)
+    }
     b.press = { back: -1 }
-    run(1, () => from ??= b.s.climb && b.s.climb.y - a.player.surface(a.s.x, a.s.z))
-    assert.ok(from > 2 && b.s.climb, `${from} m up, at cliff ${c.index}`)
+    run(helped ? .1 : 1)
+    b.player.jump()
+    run(3, () => assert.ok(!b.s.climb))
+    assert.ok(a.player.surface(a.s.x, a.s.z) < .1, 'the friend stays on the ground')
+    return b.player.surface(b.s.x, b.s.z) + b.s.jump
   }
+  assert.ok(abs(up(3.3, false) - 3.3) < .05)
+  assert.ok(up(4.6, false) < .1)
+  assert.ok(abs(up(4.6, true) - 4.6) < .05, `${up(4.6, true)}`)
+  assert.ok(up(6.5, true) < 1.7)
 })
 
 test('whoever jumps from one friend to another is drawn on the right shoulders', () => {

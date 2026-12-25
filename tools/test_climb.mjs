@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
-import { climber, wallView } from '../src/climb.js'
+import { climber } from '../src/climb.js'
 import { blockCorners, cragBlocks, frontLines, lipDrop } from '../src/cragBlocks.js'
-import { cragField, natural, quarried } from '../src/cragField.js'
+import { bark, cragField, iron, natural, quarried } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
 import { eastMap } from '../src/eastRidge.js'
 import { outcropFaces, outcropLevel, outcropShape } from '../src/outcropShape.js'
@@ -23,8 +23,9 @@ const tall = (cut, rise, count) => {
 }
 const still = () => .999
 
-// A wall that faces +z from y = 0 up. Each strip is [width, foot, top, how far out], and `kind` is the rock.
-function strips(list, kind = natural) {
+// A wall that faces +z from y = 0 up. Each strip is [left, right, foot, top, how far out], and `kind` is
+// what it is made of. Hands go up iron and bark, and on rock they only look for an edge to get up on.
+function strips(list, kind = iron) {
   return (x0, y0, z0, x1, y1, z1, add) => {
     for (const [left, right, foot, top, out] of list) {
       add(left, foot, out, right, foot, out, right, top, out, kind)
@@ -78,33 +79,34 @@ test('hands reach from ledge to ledge up a wall and the body goes over the top',
   assert.ok(highestHand > 5.5)
 })
 
-test('smooth walls give nothing to hold, slopes are walked up and nothing is grabbed out of reach', () => {
+test('hands go up bark and iron, never rock or bricks, and grab nothing out of reach', () => {
   const plain = [[-4, 4, 0, 9, 0]], at = (faces, z = .6, dx = 0, dz = -1) => climber({ faces, floorAt: () => 0 }).begin(0, 0, z, dx, dz)
-  // The same wall in plaster and in coarse granite.
-  assert.equal(at(strips(plain, 0)), 'smooth')
-  assert.equal(typeof at(strips(plain, natural)), 'object')
-  assert.equal(at(strips(plain), 2.2), 'far')
-  assert.equal(at(strips(plain), .6, 0, 1), 'far')
+  assert.equal(typeof at(strips(plain, bark)), 'object')
+  assert.equal(typeof at(strips(steps, iron)), 'object')
+  // Granite is as coarse as bark and has an edge for the fingers every half metre here. It stays a wall.
+  for (const kind of [0, natural, quarried]) for (const list of [plain, steps]) assert.equal(at(strips(list, kind)), 'smooth', `kind ${kind}`)
+  assert.equal(at(strips(steps), 2.2), 'far')
+  assert.equal(at(strips(steps), .6, 0, 1), 'far')
   // Leaning back by more than 45 degrees, it is walked up.
   assert.equal(typeof at((...box) => {
-    box.at(-1)(-4, 0, 0, 4, 0, 0, 4, 9, -10, natural)
-    box.at(-1)(-4, 0, 0, 4, 9, -10, -4, 9, -10, natural)
+    box.at(-1)(-4, 0, 0, 4, 0, 0, 4, 9, -10, bark)
+    box.at(-1)(-4, 0, 0, 4, 9, -10, -4, 9, -10, bark)
   }, .1), 'string')
 })
 
-test('a climber on bare rock tires, rests on a ledge, and rain makes it harder', () => {
-  const plain = [[-4, 4, 0, 30, 0]], hands = climber({ faces: strips(plain, quarried), floorAt: () => 0, chance: still })
+test('a climber on bare bark tires, rests where the boots stand well, and rain makes it harder', () => {
+  const plain = [[-4, 4, 0, 30, 0]], hands = climber({ faces: strips(plain, bark), floorAt: () => 0, chance: still })
   const c = hands.begin(0, 0, .6, 0, -1)
   go(hands, c, 6, 0, 1)
   assert.ok(c.y > 2, c.y)
   const dry = hands.strain(c, true, false), hurry = hands.strain(c, true, true), still_ = hands.strain(c, false, false)
   assert.ok(dry > .03 && hurry > 1.5 * dry && still_ < dry && still_ > 0, [dry, hurry, still_])
-  const wet = climber({ faces: strips(plain, quarried), floorAt: () => 0, wet: () => 1, chance: still })
+  const wet = climber({ faces: strips(plain, bark), floorAt: () => 0, wet: () => 1, chance: still })
   const w = wet.begin(0, 0, .6, 0, -1)
   go(wet, w, 6, 0, 1)
   assert.ok(w.y < c.y - .2, [w.y, c.y])
   assert.ok(wet.strain(w, true, false) > dry)
-  // Feet on a ledge take the weight.
+  // Feet on an edge take the weight.
   const ledges = climber({ faces: strips(steps.map(([...row], i) => [...row.slice(0, 4), -.12 * i])), floorAt: () => 0, chance: still }), l = ledges.begin(0, 0, .6, 0, -1)
   go(ledges, l, 3, 0, 1)
   go(ledges, l, 1.5, 0, 0)
@@ -116,14 +118,14 @@ test('climbing along a wall follows it round an outer corner and stops where it 
     for (let y = 0; y < 6; y += .5) {
       const out = y % 1 ? -.05 : 0
       const quad = (ax, az, bx, bz) => {
-        add(ax, y, az, bx, y, bz, bx, y + .5, bz, natural)
-        add(ax, y, az, bx, y + .5, bz, ax, y + .5, az, natural)
+        add(ax, y, az, bx, y, bz, bx, y + .5, bz, iron)
+        add(ax, y, az, bx, y + .5, bz, ax, y + .5, az, iron)
       }
       quad(-4, out, 1, out)
       quad(1 + out, 0, 1 + out, -5)
       for (const [a, b] of [[-4, 1]]) {
-        add(a, y + .5, 0, b, y + .5, 0, b, y + .5, -.3, natural)
-        add(a, y + .5, 0, b, y + .5, -.3, a, y + .5, -.3, natural)
+        add(a, y + .5, 0, b, y + .5, 0, b, y + .5, -.3, iron)
+        add(a, y + .5, 0, b, y + .5, -.3, a, y + .5, -.3, iron)
       }
     }
   }
@@ -190,65 +192,89 @@ function atFoot(c, rock, away = 2.5) {
   return { s, p }
 }
 
-test('anybody can walk up to a natural cliff, jump, and climb to the top of it', () => {
-  let topped = 0
-  const list = tall(0, 8.5, 12)
-  for (const c of list) {
-    const { s, p } = atFoot(c, world())
-    let climbed = 0
-    for (let t = 0; t < 60; t += 1 / 60) {
-      const v = p.velocity()
-      if (!p.climbing && !s.jump && t > .5 && Math.hypot(v.x, v.z) < .5) p.jump()
-      p.step(1 / 60, 0, -1, false)
-      if (s.climb) climbed += 1 / 60
-      assert.ok(Number.isFinite(s.x + s.z + s.jump + s.yaw) && s.arms >= 0 && s.arms <= 1)
-      if (!s.climb && !s.jump && !p.climbing && p.surface(s.x, s.z) > c.top - 1) {
-        assert.ok(climbed > 2, 'the walker ran up the wall')
-        topped++
-        break
+const numbers = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647
+function visit(c, look = {}, rock = {}) {
+  const d = c.reach + 1.1, news = []
+  const s = { x: c.x + c.nx * d, z: c.z + c.nz * d, yaw: Math.atan2(c.nx, c.nz), pitch: 0, season: 1, weather: 'clear', mode: 'walk', ...look }
+  const p = walker(town, s, false, (x, z) => field.level(x, z, H(x, z)), H, [], undefined, { rock: { ...world(), tell: kind => news.push(kind), ...rock }, chance: numbers(11) })
+  return { s, p, news, y: () => p.surface(s.x, s.z) + s.jump }
+}
+const inside = ({ s, y }, up) => field.top(s.x, s.z) > y() + up
+
+// A wall of rock with a ledge at `high` that is `deep`, and nine metres of bare granite above it.
+function shelf(high, deep, at = {}) {
+  const list = [[-4, 4, 0, high, deep], [-4, 4, high, 9, 0]], news = [], s = { x: 0, z: deep + 2, yaw: 0, pitch: 0, season: 1, weather: 'clear', mode: 'walk', ...at }
+  const level = (x, z) => Math.abs(x) > 4 || z < -3 || z > deep ? 0 : z > 0 ? high : 9
+  const p = walker({ buildings: [], lakes: [], roads: [] }, s, true, level, () => 0, [], null, { rock: { near: () => true, faces: strips(list, natural), wet: () => 0, tell: kind => news.push(kind) }, chance: still })
+  const feet = () => p.surface(s.x, s.z) + s.jump
+  // Up to the wall, and then jump after jump at it.
+  let most = 0
+  for (let t = 0; t < 8 * 60; t++) {
+    if (t > 60 && t % 60 === 0 && !s.jump && !p.climbing) p.jump()
+    p.step(1 / 60, 0, t < 7 * 60 ? -1 : 0, false)
+    assert.ok(!s.climb, 'nobody hangs on rock')
+    most = Math.max(most, feet())
+  }
+  return { s, p, news, most, feet: feet() }
+}
+
+test('a jump at a ledge pulls the body up on it, if there is room to stand and it is within reach', () => {
+  for (const high of [1.7, 2.4, 3.1, 3.5]) {
+    const { feet, s, news } = shelf(high, 1)
+    assert.ok(Math.abs(feet - high) < .02 && s.z > 0 && s.z < 1.1, `${high} m: at ${feet}, ${s.z}`)
+    assert.ok(news.includes('over'))
+  }
+  // Higher than two hands get in a jump, too narrow for the boots, or nothing but the wall.
+  for (const [high, deep] of [[3.9, 1], [5, 1], [2.4, .12], [2.4, 0]]) {
+    const { feet, most, news } = shelf(high, deep)
+    assert.ok(feet < .1 && most < 1.6, `${high} m and ${deep} deep: up to ${most}`)
+    assert.ok(!news.includes('over'))
+  }
+})
+
+// Every wall of the woods and of the quarry that people get to, with somebody who walks at it and jumps
+// again and again, now and then a little to the side.
+test('no cliff and no quarry wall is climbed by its bare face, only from ledge to ledge', () => {
+  let pulls = 0, topped = 0, walls = 0
+  for (const c of [...tall(0, 6, 24), ...tall(1, 6, 24)]) {
+    const v = visit(c), { s, p, y } = v
+    let stood = y(), way = 0, last = 0, still_ = 0
+    walls++
+    for (let t = 0; t < 25 * 60; t++) {
+      if (t % 45 === 30 && !s.jump && !p.climbing) p.jump()
+      if (t % 200 === 0) way = [0, .5, -.5][t / 200 % 3]
+      p.step(1 / 60, way, -1, false)
+      assert.ok(!s.climb, `${c.index}: hands on bare rock after ${(t / 60).toFixed(1)} s`)
+      if (v.news.includes('over')) {
+        v.news.length = 0
+        pulls++
+        // From the ground a jump and two arms are all there is.
+        assert.ok(p.climbing)
       }
+      still_ = s.jump || p.climbing ? 0 : still_ + 1
+      if (still_ < 3) continue
+      const now = y(), step = now - last
+      if (still_ > 3) assert.ok(step < .6, `${c.index}: ${step} m up in one step`)
+      else assert.ok(now - stood < 3.75, `${c.index}: ${(now - stood).toFixed(2)} m higher at once`)
+      stood = last = now
     }
+    if (y() > c.top - .75) topped++
   }
-  assert.ok(topped >= list.length - 1, `${topped} of ${list.length}`)
+  assert.ok(walls > 40 && pulls > 10, `${pulls} ledges on ${walls} walls`)
+  // Where a wall has no ledges its top is reached by another way.
+  assert.ok(topped < walls / 5, `${topped} of ${walls}`)
 })
 
-test('steep rock cannot simply be walked up, and a long push against it is enough to take hold', () => {
-  for (const c of tall(0, 9, 5)) {
-    // Without hands.
-    const none = atFoot(c, { ...world(), faces() {} }), foot = none.p.surface(none.s.x, none.s.z)
-    for (let t = 0; t < 8; t += 1 / 60) none.p.step(1 / 60, 0, -1, true)
-    assert.ok(none.p.surface(none.s.x, none.s.z) < foot + .55 * c.rise, [c.index, none.p.surface(none.s.x, none.s.z) - foot, c.rise])
-  }
-  let held = 0
-  for (const c of tall(0, 9, 5)) {
-    const { s, p } = atFoot(c, world())
-    for (let t = 0; t < 6 && !s.climb; t += 1 / 60) p.step(1 / 60, 0, -1, false)
-    if (s.climb) held++
-  }
-  assert.ok(held >= 4, held)
-})
-
-test('letting go drops the climber to the foot, and a push off the wall carries further', () => {
-  const c = tall(0, 11, 4)[1], land = leave => {
-    const { s, p } = atFoot(c, world())
-    for (let t = 0; t < 20 && !(s.climb && s.jump > 3); t += 1 / 60) {
-      if (!s.climb && !s.jump) p.jump()
-      p.step(1 / 60, 0, -1, false)
+test('steep rock is not walked up, however long somebody pushes against it', () => {
+  // With hands and without them.
+  for (const rock of [world(), { ...world(), faces() {} }]) for (const c of tall(0, 9, 5)) {
+    const { s, p } = atFoot(c, rock), foot = p.surface(s.x, s.z)
+    for (let t = 0; t < 8; t += 1 / 60) {
+      p.step(1 / 60, 0, -1, true)
+      assert.ok(!s.climb && !p.climbing)
     }
-    assert.ok(s.climb, 'not on the wall')
-    const from = { x: s.x, z: s.z }, { nx, nz } = s.climb
-    leave(s, p)
-    assert.ok(!s.climb)
-    for (let t = 0; t < 4; t += 1 / 60) p.step(1 / 60, 0, 0, false)
-    assert.ok(!s.jump && !s.climb)
-    return (s.x - from.x) * nx + (s.z - from.z) * nz
+    assert.ok(p.surface(s.x, s.z) < foot + .55 * c.rise, [c.index, p.surface(s.x, s.z) - foot, c.rise])
   }
-  const dropped = land((s, p) => p.step(1 / 60, 0, 0, false, undefined, true))
-  const pushed = land((s, p) => {
-    s.yaw += Math.PI
-    p.jump()
-  })
-  assert.ok(dropped > -.6 && pushed > dropped + 1, [dropped, pushed])
 })
 
 test('nobody stands in the middle of a steep face', () => {
@@ -267,23 +293,27 @@ test('nobody stands in the middle of a steep face', () => {
   }
 })
 
-test('a climber can also start from the top, face to the rock, and get down', () => {
-  let down = 0
-  const list = tall(0, 9, 8)
-  for (const c of list) {
-    const { s, p } = atFoot(c, world())
-    const foot = p.surface(s.x, s.z)
-    Object.assign(s, { x: c.x - c.nx * 2, z: c.z - c.nz * 2, yaw: Math.atan2(-c.nx, -c.nz) })
-    for (let t = 0; t < 3 && !p.edgeBelow(); t += 1 / 60) p.step(1 / 60, 0, -.5, false)
-    if (!p.climbDown()) continue
-    for (let t = 0; t < 1; t += 1 / 60) p.step(1 / 60, 0, 0, false)
-    if (!s.climb) continue
-    // Facing the wall now.
-    assert.ok(Math.cos(s.yaw - Math.atan2(c.nx, c.nz)) > .5)
-    for (let t = 0; t < 40 && s.climb; t += 1 / 60) p.step(1 / 60, 0, s.arms < .3 ? 0 : 1, false)
-    if (p.surface(s.x, s.z) + s.jump < foot + 5) down++
+test('whoever steps over the brow of a cliff falls down its face, outside of the blocks', () => {
+  let falls = 0, deep = 0
+  for (const c of tall(0, 9, 12)) {
+    const v = visit(c), { s, p, y } = v, foot = y()
+    Object.assign(s, { x: c.x - c.nx * 1.5, z: c.z - c.nz * 1.5, yaw: Math.atan2(-c.nx, -c.nz) })
+    const from = y()
+    let air = 0
+    for (let t = 0; t < 8 * 60; t++) {
+      p.step(1 / 60, 0, t < 120 ? -1 : 0, false)
+      assert.ok(!s.climb, 'nobody holds on to bare rock')
+      if (s.jump) {
+        air++
+        deep += inside(v, .6)
+      }
+    }
+    assert.ok(!s.jump)
+    if (air > 20 && y() < from - 3) falls++
+    assert.ok(y() < from + .5 && y() > foot - 4, `${c.index}: ${y()}`)
   }
-  assert.ok(down >= list.length / 2, `${down} of ${list.length}`)
+  assert.ok(falls > 8, `${falls}`)
+  assert.ok(deep < 12, `${deep} frames inside the rock`)
 })
 
 test('outcrops and boulders hand over the triangles that boots stand on', () => {
@@ -307,76 +337,10 @@ test('outcrops and boulders hand over the triangles that boots stand on', () => 
 })
 
 // Cliffs all over the map, natural ones and old workings, as far as people can get to them.
-const numbers = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647
-function visit(c, look = {}, rock = {}) {
-  const d = c.reach + 1.1, news = []
-  const s = { x: c.x + c.nx * d, z: c.z + c.nz * d, yaw: Math.atan2(c.nx, c.nz), pitch: 0, season: 1, weather: 'clear', mode: 'walk', ...look }
-  const p = walker(town, s, false, (x, z) => field.level(x, z, H(x, z)), H, [], undefined, { rock: { ...world(), tell: kind => news.push(kind), ...rock }, chance: numbers(11) })
-  return { s, p, news, y: () => p.surface(s.x, s.z) + s.jump }
-}
 const open = plan.columns.filter((c, i) => i % 97 === 0 && c.rise > 3.5 && Math.hypot(c.x - 1200, c.z) < 2600).filter(c => {
   const { s, p, y } = visit(c), from = [s.x, s.z]
   p.step(.3, 0, 1, false)
   return c.top - y() > 3 && Math.hypot(s.x - from[0], s.z - from[1]) > .4
-})
-const press = ({ p }, seconds, right, back, watch = () => {}) => {
-  for (let t = 0; t < seconds; t += 1 / 60) {
-    p.step(1 / 60, right, back, false)
-    if (watch(t) === false) return t
-  }
-  return seconds
-}
-function climb(v, seconds = 60, watch) {
-  press(v, .5, 0, -1)
-  v.p.jump()
-  return press(v, seconds, 0, -1, watch)
-}
-const inside = ({ s, y }, up) => field.top(s.x, s.z) > y() + up
-
-test('cliffs all over the map can be climbed by pushing forward, never inside the rock', () => {
-  assert.ok(open.length > 25, String(open.length))
-  let deep = 0, topped = 0, high = -Infinity
-  const list = open.slice(0, 26)
-  for (const c of list) {
-    const v = visit(c)
-    let next = 0, held = false
-    const took = press(v, 60, 0, -1, t => {
-      if (!v.p.climbing && !v.s.jump && t > next) {
-        v.p.jump()
-        next = t + .9
-      }
-      held ||= !!v.s.climb
-      deep += !!v.s.climb && inside(v, .6)
-      // Nobody floats up past the edge.
-      if (v.s.climb) high = Math.max(high, v.y() - Math.max(c.top, field.level(v.s.x - c.nx, v.s.z - c.nz, -Infinity)))
-      return v.s.jump || v.p.climbing || v.y() < c.top - .75
-    })
-    if (held && took < 60) topped++
-  }
-  assert.ok(topped >= list.length - 1, `${topped} of ${list.length}`)
-  assert.ok(deep < 6, `${deep} frames inside the rock`)
-  assert.ok(high < 1.2, `${high} over the top`)
-})
-
-test('the climber can rest, move along the face, and climb down to the foot', () => {
-  let tried = 0
-  for (const c of open.filter(c => c.rise > 8 && c.before)) {
-    const v = visit(c), foot = v.y()
-    if (climb(v, 12, () => !(v.s.climb && v.y() > foot + 3)) >= 12) continue
-    tried++
-    // The body comes to rest and stays there.
-    press(v, .5, 0, 0)
-    const y = v.y()
-    press(v, 2, 0, 0)
-    assert.ok(v.s.climb && Math.abs(v.y() - y) < .01, `resting keeps the hold: ${v.y() - y}`)
-    const from = [v.s.x, v.s.z]
-    press(v, 1.2, 1, 0)
-    if (v.s.climb) assert.ok(Math.hypot(v.s.x - from[0], v.s.z - from[1]) > .1 || v.s.climb.stuck > .5, 'along the face')
-    press(v, 14, 0, 1, () => !!v.s.climb || !!v.s.jump)
-    assert.ok(!v.s.climb && v.y() < y - .4, 'down on the ground or a ledge')
-    if (tried === 6) break
-  }
-  assert.equal(tried, 6)
 })
 
 test('a tree on a cliff stands on a ledge that is drawn, with rock or soil all round its foot', () => {
@@ -396,162 +360,6 @@ test('a tree on a cliff stands on a ledge that is drawn, with rock or soil all r
   assert.ok(sunk > asked / 20, `${sunk}`)
   // Away from the face nothing changes, and it costs nothing.
   assert.deepEqual(field.foothold(1000, 1000, H), [1000, 1000])
-})
-
-test('letting go falls down the face, outside of the blocks, and the hands can catch hold again', () => {
-  const list = open.filter(c => c.rise > 9 && !c.cut).slice(0, 4), scrapes = []
-  let caught = 0
-  for (const c of list) {
-    const v = visit(c), foot = v.y()
-    if (climb(v, 14, () => !(v.s.climb && v.y() > foot + 5)) >= 14) continue
-    const y = v.y()
-    let deep = 0
-    v.p.step(1 / 60, 0, 0, false, undefined, true)
-    assert.ok(!v.s.climb)
-    const t = press(v, 8, 0, 0, () => {
-      deep += inside(v, .6)
-      return !!v.s.jump
-    })
-    assert.ok(t < 8 && v.y() < y - 1.5, `${v.y() - y} in ${t} s`)
-    assert.ok(deep < 4, `${deep} frames inside the rock`)
-    const again = visit(c)
-    if (climb(again, 14, () => !(again.s.climb && again.y() > foot + 6)) >= 14) continue
-    const high = again.y()
-    again.p.step(1 / 60, 0, 0, false, undefined, true)
-    press(again, .25, 0, 0)
-    again.p.jump()
-    press(again, .6, 0, -1)
-    if (again.s.climb && again.y() < high - .3) caught++
-    // Sharp rock scrapes the hands of whoever catches it late.
-    const late = visit(c)
-    if (climb(late, 14, () => !(late.s.climb && late.y() > foot + 7)) >= 14) continue
-    late.p.step(1 / 60, 0, 0, false, undefined, true)
-    press(late, .42, 0, 0)
-    late.p.jump()
-    press(late, .5, 0, -1)
-    if (late.s.climb) scrapes.push(late.s.slips)
-  }
-  assert.ok(caught >= 2, caught)
-  assert.ok(scrapes.length && scrapes.every(n => n >= 1), `${scrapes}`)
-})
-
-test('wet and icy rock is slower, boots slip a little way, and ledges give rest even in rain', () => {
-  const list = open.filter(c => c.rise > 9 && !c.cut).slice(0, 5)
-  const height = (look, wet) => {
-    let sum = 0, slips = 0
-    for (const c of list) {
-      const v = visit(c, look, { wet: () => wet }), foot = v.y()
-      climb(v, 5)
-      sum += v.y() - foot
-      slips += v.news.filter(kind => kind === 'slip').length
-    }
-    return [sum, slips]
-  }
-  const [dry, few] = height({}, 0), [rain, more] = height({}, 1), [ice] = height({ season: 3 }, 0)
-  assert.ok(rain < dry - 1 && ice < dry - .5, `${dry} ${rain} ${ice}`)
-  assert.ok(more > few, `${few} ${more}`)
-  // Whoever rests in time gets up in the rain as well.
-  let topped = 0
-  for (const c of list) {
-    const v = visit(c, {}, { wet: () => 1 })
-    let next = 0, resting = false
-    for (let t = 0; t < 120; t += 1 / 60) {
-      if (v.s.arms < .25) resting = true
-      if (v.s.arms > .8 || !v.s.climb) resting = false
-      v.p.step(1 / 60, 0, resting ? 0 : -1, false)
-      if (!v.p.climbing && !v.s.jump && t > next) {
-        if (v.y() > c.top - .75) break
-        v.p.jump()
-        next = t + .9
-      }
-    }
-    if (v.y() > c.top - .75) topped++
-  }
-  assert.ok(topped >= 4, topped)
-})
-
-test('arms that have given out need a rest before they hold again', () => {
-  const c = open.find(c => c.rise > 9 && !c.cut), v = visit(c)
-  assert.ok(climb(v, 8, () => !(v.s.climb && v.s.jump > 1)) < 8)
-  v.s.arms = 0
-  press(v, .1, 0, -1)
-  assert.ok(!v.s.climb && v.news.includes('fall'))
-  press(v, 3, 0, 0, () => !!v.s.jump)
-  v.p.jump()
-  press(v, .5, 0, -1)
-  assert.ok(!v.s.climb && v.news.includes('spent') || v.s.arms > .5)
-  press(v, 5, 0, 0)
-  assert.equal(v.s.arms, 1)
-  assert.ok(climb(v, 8, () => !v.s.climb) < 8, 'holds again')
-})
-
-test('the view does not tremble on the way up', () => {
-  const c = open.find(c => c.rise > 9 && !c.cut), v = visit(c)
-  let before, turns = 0, way = 0, frames = 0
-  climb(v, 5, () => {
-    const out = (v.s.x - c.x) * c.nx + (v.s.z - c.z) * c.nz, step = before === undefined ? 0 : out - before
-    if (v.s.climb && Math.abs(step) > .002) {
-      turns += way * step < 0
-      way = Math.sign(step)
-    }
-    frames++
-    before = out
-  })
-  assert.ok(turns < 14, `${turns} times in and out in ${frames} frames`)
-})
-
-test('at rest the view stays where it is, and nothing has to be drawn again', () => {
-  let rests = 0, sways = 0
-  for (const c of open.slice(0, 26)) {
-    const v = visit(c)
-    climb(v, 4)
-    if (!v.s.climb) continue
-    // From the moment the keys are let go, also while the body still settles round a corner.
-    const from = v.s.yaw
-    press(v, 8, 0, 0)
-    if (!v.s.climb) continue
-    rests++
-    v.s.arms = 1
-    let drawn = 0, most = 0
-    for (let i = 0; i < 120; i++) {
-      if (v.p.step(1 / 60, 0, 0, false)) drawn++
-      most = Math.max(most, Math.abs(v.s.yaw - from))
-    }
-    sways = Math.max(sways, most)
-    assert.ok(drawn < 3, `${c.x} ${c.z}: ${drawn} of 120 frames`)
-    // The first push is worth a picture.
-    assert.ok(v.p.step(1 / 60, 0, -1, false))
-  }
-  assert.ok(rests > 15, `${rests}`)
-  assert.ok(sways < .002, `${sways}`)
-})
-
-test('the view follows the body round a corner with the next move, unless somebody has looked round', () => {
-  // The hands take hold of one side of this corner, and the body comes to rest on the other.
-  const c = plan.columns.filter(c => c.rise > 3.5).reduce((a, b) => Math.hypot(b.x - 446, b.z + 1547) < Math.hypot(a.x - 446, a.z + 1547) ? b : a)
-  let corners = 0
-  for (const look of [0, .4]) for (const side of [-.6, -.3, 0, .3, .6]) {
-    const v = visit(c, { x: c.x + c.nx * (c.reach + 1.1) + c.nz * side, z: c.z + c.nz * (c.reach + 1.1) - c.nx * side })
-    climb(v, 6, () => !v.s.climb)
-    if (!v.s.climb) continue
-    const from = v.s.yaw
-    press(v, 1.5, 0, 0)
-    if (!v.s.climb || Math.abs(v.s.climb.owed) < .25) continue
-    corners++
-    assert.equal(v.s.yaw, from)
-    v.s.yaw += look
-    const before = v.s.yaw, owed = v.s.climb.owed
-    // What the corner itself turns the body by in the meantime.
-    let more = 0
-    for (let i = 0; i < 36 && v.s.climb; i++) {
-      v.p.step(1 / 60, 0, -1, false)
-      more += v.s.climb?.turning ?? 0
-    }
-    const by = v.s.yaw - before - more
-    if (look) assert.ok(Math.abs(by) < .02, `${by}`)
-    else assert.ok(by / owed > .8 && by / owed < 1.001, `${by} of ${owed}`)
-  }
-  assert.ok(corners > 3, `${corners}`)
 })
 
 test('the gap under a lip whose top block ends lower is closed, and hands feel it', () => {

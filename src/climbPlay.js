@@ -55,20 +55,21 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
   function step(dt) {
     asked = max(0, asked - dt)
     silent = max(0, silent - dt)
-    if (s.smooth && !silent) {
+    // Only somebody who jumps at a wall wants to get up there.
+    if (s.smooth && s.jump && !silent) {
       silent = 6
-      hint('smooth', tr('Здесь не за что ухватиться. Поищите полку или трещину', 'Nothing to hold on to here. Look for a ledge or a crack'), 3200, 3)
+      hint('smooth', tr('Стенку не взять. Поищите уступ пониже или обходной путь', 'This wall is too much. Look for a lower ledge or a way round'), 3200, 3)
     }
     let changed = false
     if (s.climb) {
-      if (s.climb.rope && s.climb.stuck > .6 && s.climb.lift < 0) hint('ropeEnd', tr('Верёвка кончилась. Дальше по скале или обратно наверх', 'This is the end of the rope. Climb on down the rock, or back up'), 3600, 3)
+      if (s.climb.rope && s.climb.stuck > .6 && s.climb.lift < 0) hint('ropeEnd', tr('Верёвка кончилась. Спрыгните или лезьте обратно', 'This is the end of the rope. Let go, or climb back up'), 3600, 3)
       if (s.arms < tired) {
         breath -= dt
         if (breath <= 0) {
           breath = 1.1 + 1.3 * s.arms / tired
           sound('pant', s, .6 + .6 * (1 - s.arms / tired))
         }
-        hint('tired', tr('Руки устали. Встаньте на уступ и передохните', 'Your arms are tired. Stand on a ledge and rest'), 4200, 2)
+        hint('tired', tr('Руки устали. Встаньте поудобнее и передохните', 'Your arms are tired. Find a good foothold and rest'), 4200, 2)
       }
     } else if (!player.climbing && !s.jump) from = null
     // The mark by the crosshair follows the arms in small steps.
