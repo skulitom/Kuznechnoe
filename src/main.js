@@ -298,6 +298,8 @@ const finePointer = () => matchMedia('(pointer:fine)').matches
 // What they play with: whatever was used last. The first prompt is drawn while the page still loads.
 let padded = false
 const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
+// What was on offer, and when. A key asks anew, so the button may be a moment late.
+let offered, offeredAt = -Infinity, askAgain = false
 let player,
   friends,
   ambience,
@@ -1798,6 +1800,7 @@ function reachOut(left = useTime, door) {
 function interact() {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   const { kind, what, id } = offer() ?? {}
+  offeredAt = -Infinity
   if (!kind) return
   dirty = true
   if (handled.has(kind) || kind === 'action' && what !== 'computer' && what !== 'diagram') reachOut(kind === 'animal' ? 1.6 : useTime, kind === 'action')
@@ -1967,6 +1970,13 @@ function takeFind({ id, day }) {
   bag.buyFood(id)
   take(id, { [id]: 1 })
 }
+function recentOffer() {
+  const now = performance.now()
+  askAgain = now - offeredAt < 100 && s.mode === 'walk'
+  if (askAgain) return offered
+  offeredAt = now
+  return offered = offer()
+}
 function syncDoor() {
   const quick = el('bagButton')
   if (quick) {
@@ -1974,7 +1984,7 @@ function syncDoor() {
     belt.sync()
   }
   const button = el('shopDoor')
-  const here = offer(), is = kind => here?.kind === kind && here.what
+  const here = recentOffer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
     dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), light = is('lamp'), duty = is('duty'), seat = is('seat'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
   // During a ride nothing covers the view. E still gets up, and on a phone
@@ -3796,9 +3806,17 @@ async function start() {
     el('murk').hidden = !cover
     el('murk').style.setProperty('--cover', cover.toFixed(3))
   }
+  let placed = false, placedAt = -Infinity
   function draw() {
     const time = simTime
     syncMurk()
+    // The walker may have come to a stop just after the last question.
+    if (askAgain && performance.now() - offeredAt >= 100) dirty = true
+    if (placed && s.mode === 'walk' && !document.pointerLockElement && time - placedAt > 250) {
+      placed = false
+      placedAt = time
+      updateWalkInfo()
+    }
     if (
       dirty ||
       (world?.tv.needsFrame && time - lastFrame > (world.software ? 80 : 20)) ||
@@ -3828,9 +3846,8 @@ async function start() {
         if (s.mode !== 'map') drawPins()
         syncReset()
         const at = s.mode === 'map' ? spot || chart.view : s
-        if (s.mode === 'walk' && !document.pointerLockElement) {
-          updateWalkInfo()
-        }
+        // The name of the street and the two links need not follow every step.
+        placed = true
         const altitude = s.mode === 'walk' ? player.surface(s.x, s.z) + s.jump : H(at.x, at.z)
         const elevation = $('#elevation span'), metres = round(altitude) + tr(' м', ' m')
         if (elevation.textContent !== metres) elevation.textContent = metres
@@ -3845,7 +3862,8 @@ async function start() {
     for (let i = 0; i < n; i++) update(ms / (n * 1000))
     // A deterministic frame step must draw animated water even with
     // reduced motion enabled in the test browser.
-    dirty = true
+    dirty = placed = true
+    placedAt = offeredAt = -Infinity
     draw()
     elapsed = performance.now()
   }

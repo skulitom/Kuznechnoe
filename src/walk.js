@@ -894,7 +894,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const other = [...walkers(party), ...sitting]
     if (Number.isFinite(roofY)) return findSeat(seats.filter(row => row.roof), s, (x, z) => roof.height(x, z, false, roofY + .5), (x, z) => !Number.isFinite(roof.height(x, z, false, roofY + .5)), other)
     if (hasStation && aboard(s.x, s.z)) return trainSeat(s, other)
-    let rows = rests ? seats.concat(rests(s.x, s.z)) : seats
+    let rows = seats, nearby = rests?.(s.x, s.z)
     if (hasStation && inTicketOffice(s.x, s.z)) {
       // At the corner the adjacent row can be closer than the chair in front.
       const sx = Math.sin(s.yaw), cz = Math.cos(s.yaw)
@@ -903,11 +903,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         return dx * sx + dz * cz > 0.55 * Math.hypot(dx, dz) &&
           !seatTaken(other, c.x, c.z)
       })
+      nearby = []
     }
     const blocked = (x, z) => obstacle(x, z) || (waterAt(x, z) && !s.onIce)
     const flat = hasStairs && restingPlaces(s)
     if (flat) return findBed(flat.beds, s, blocked, other) ?? findSeat(flat.couches, s, surface, blocked, other)
-    return findSeat(rows, s, surface, blocked, other)
+    return findSeat(rows, s, surface, blocked, other, nearby)
   }
   // Move the walker at once and let the camera catch up.
   function glide(time, change) {

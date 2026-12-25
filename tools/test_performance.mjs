@@ -2325,7 +2325,7 @@ test('meadow keeps swaying edges, pitched views and the same roots on a return t
   assert.deepEqual(shown(), [...front, [24, -12], [0, 9]])
   camera.rotation.x = 0
   assert.deepEqual(shown(), front)
-  camera.position.z = -4
+  camera.position.z = -10
   assert.deepEqual(shown(), [[0, -12], [0, -70]])
 })
 
