@@ -21,6 +21,25 @@ export const breathe = () => new Promise(resolve => {
   door.port2.postMessage(0)
 })
 
+// Do a long piece of loading work with such a turn after every so many milliseconds.
+export async function inTurns(steps, pause = breathe, span = 40) {
+  for (let end = performance.now() + span; ;) {
+    const step = steps.next()
+    if (step.done) return step.value
+    if (performance.now() < end) continue
+    await pause()
+    end = performance.now() + span
+  }
+}
+
+// The same work in one go.
+export function atOnce(steps) {
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
+}
+
 // Do long work in short batches, with input and drawing in between. What is of no
 // use for a while can wait for `wanted` before each of them.
 export async function inSlices(steps, wanted = () => {}) {

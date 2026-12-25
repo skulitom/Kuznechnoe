@@ -128,7 +128,7 @@ export function installMarket(scene, surface, signs, assets) {
 
 function* salesFloor(parent, surface, assets) {
   const parts = batch(parent)
-  const { box, cylinder, produce, panel, label, finish } = parts
+  const { box, cylinder, produce, panel, label } = parts
   const dice = seed => () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const start = 197684472, roll = dice(start)
   const atlas = printStock(surface)
@@ -652,9 +652,8 @@ function* salesFloor(parent, surface, assets) {
   }
   yield
   const staff = checkoutStaff(parent, surface, parts)
-  products.finish()
+  yield* products.steps()
   yield* shelves.steps()
-  yield
-  finish()
+  yield* parts.steps()
   return staff
 }
