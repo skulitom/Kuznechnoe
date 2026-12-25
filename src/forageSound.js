@@ -456,6 +456,25 @@ const recipes = {
       puff(w, rate, r, { at, attack: 0.03, decay: 20, length: 0.2, hertz: 270, q: 1, level: 0.5 * level, rough: 0.4 })
     }
   } },
+  // Dry snow gives way under a heavy ball, with the short creak that frost makes.
+  pack: { level: 0.06, reach: 16, seconds: 0.62, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.09, decay: 9, length: 0.58, hertz: 330, q: 0.6, level: 0.8, rough: 0.55 })
+    creak(w, rate, r, { at: 0.04, length: 0.34, from: 84, to: 58, hertz: [640, 1150], level: 0.2, q: 3 })
+    grains(w, rate, r, { at: 0.03, length: 0.42, count: 46, low: 700, high: 2600, level: 0.2, decay: 520 })
+  } },
+  // Mittens pat snow firm, twice.
+  pat: { level: 0.055, reach: 11, seconds: 0.5, paint(w, r) {
+    for (const [at, level] of [[0.004, 1], [0.19, 0.75]]) {
+      puff(w, rate, r, { at, attack: 0.012, decay: 32, length: 0.17, hertz: 270, q: 0.6, level, rough: 0.3 })
+      grains(w, rate, r, { at: at + 0.004, length: 0.07, count: 16, low: 800, high: 2900, level: level * 0.2, decay: 620 })
+    }
+  } },
+  // One ball of snow settles on another.
+  heap: { level: 0.09, reach: 16, seconds: 0.6, paint(w, r) {
+    puff(w, rate, r, { at: 0.004, attack: 0.014, decay: 18, length: 0.4, hertz: 140, q: 0.6, level: 1, rough: 0.25 })
+    puff(w, rate, r, { at: 0.012, attack: 0.03, decay: 13, length: 0.5, hertz: 720, q: 0.5, level: 0.36, rough: 0.65 })
+    creak(w, rate, r, { at: 0.07, length: 0.2, from: 70, to: 46, hertz: [520, 980], level: 0.12, q: 3 })
+  } },
 }
 export const forageSounds = Object.keys(recipes)
 

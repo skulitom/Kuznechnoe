@@ -23,6 +23,7 @@ export function brickWing({
   Batch,
   surface,
   bricks,
+  facings,
   concrete,
   redWalls,
   tops,
@@ -36,10 +37,10 @@ export function brickWing({
   const span = wing.w,
     height = 4.96
   const front = (l, r, y, top, z) => [p(l, y, z), p(l, top, z), p(r, top, z), p(r, y, z)]
-  const tile = (pt, l, r, y, h, z, red = false) => {
+  const tile = (pt, l, r, y, h, z, red = false, plain = bricks) => {
     const w = (r - l) / (red ? 4.08 : 5.08)
     const v = (h - y) / (red ? 3.04 : 1.19)
-    const material = red ? redWalls : bricks
+    const material = red ? redWalls : plain
     material.face([pt(l, y, z), pt(l, h, z), pt(r, h, z), pt(r, y, z)], red ? 0xd9c9c3 : 0xfff1e2, [
       0,
       0,
@@ -51,6 +52,7 @@ export function brickWing({
       0,
     ])
   }
+  const facing = (...at) => tile(...at, false, facings)
   const render = (pt, l, r, y, h, z) => {
     const w = (r - l) / 4,
       v = (h - y) / 3.96
@@ -73,7 +75,7 @@ export function brickWing({
       [p(left, height, 0), p(right, height, 0), p(right, height, -depth), p(left, height, -depth)],
       0x686464,
     )
-    box((left + right) / 2, -2.54, -depth / 2, right - left - 0.034, 5.31, depth - 0.09, 0x807466)
+    box((left + right) / 2, -2.54, -depth / 2, right - left - 0.16, 5.31, depth - 0.16, 0x807466)
     box((left + right) / 2, height - 0.25, -depth / 2, right - left, 0.414, depth - 0.11, 0x574f49)
   }
   for (const [x, z, a, w] of [
@@ -87,8 +89,8 @@ export function brickWing({
     tile(q, 0, w, -4.8, height, 0)
     tile(q, 0, w, 3.46, height, 0.018, true)
     b(w / 2, height, 0, w + 0.13, 0.146, 0.278, 0x625854)
-    if (a === -PI / 2) laneFacade({ q, b, w, tile, render, glazing, atlas, rod, badge })
-    else if (a === PI) rearFacade({ q, b, w, tile, rod })
+    if (a === -PI / 2) laneFacade({ q, b, w, tile, facing, render, glazing, atlas, rod, badge })
+    else if (a === PI) rearFacade({ q, b, w, tile, facing, rod })
     else for (let j = 0; j < w - 0.33; j += 3.16) b(j, 2.38, 0.025, 0.258, 5.118, 0.161, 0xbab19b)
   }
   tile(p, 0, span, -1.714, 3.477, 0)
@@ -100,7 +102,7 @@ export function brickWing({
   for (let i = 0; i <= 14; i++) {
     const u = bay * i
     box(u, 2.277, 0.031, 0.678, 5.37, 0.343, 0xb3a38e)
-    tile(p, u - 0.339, u + 0.339, -0.86, height, 0.212)
+    facing(p, u - 0.339, u + 0.339, -0.86, height, 0.212)
     box(u, height + 0.061, 0.062, 0.844, 0.158, 0.482, 0x7e776e)
     if (i === 14 || i === 4 || i === 10 || i === 9) continue
     const mid = u + bay / 2
@@ -170,7 +172,7 @@ export function brickWing({
   badge(p, 38.635)
   for (const u of [37.55, 39.69]) tube([u, 5, -0.21], [u, 5.73, 0.08], 0.031)
   letters.finish(scene, barSigns(surface), { transparent: true, depthWrite: false, alphaTest: 0.04 })
-  terrace(box, tube, p, apron, tile, frame)
+  terrace(box, tube, p, apron, tile, facing, frame)
 }
 
 // The back of the bar faces the lane between the two public stairs.
@@ -196,7 +198,7 @@ function boardedWindow(b, x, width, seed) {
   b(x, 0.747, 0.196, width + 0.138, 0.076, 0.319, 0x77665a)
 }
 
-function rearFacade({ q, b, w, tile, rod }) {
+function rearFacade({ q, b, w, tile, facing, rod }) {
   const bay = 3.295,
     end = 4 * bay
   tile(q, -0.044, w, -4.86, -0.108, 0.047, true)
@@ -205,7 +207,7 @@ function rearFacade({ q, b, w, tile, rod }) {
   for (let i = 0; i <= 4; i++) {
     const x = i * bay
     b(x, 2.406, 0.066, 0.689, 5.09, 0.359, 0xbaaa94)
-    tile(q, x - 0.344, x + 0.344, -0.09, 4.98, 0.249)
+    facing(q, x - 0.344, x + 0.344, -0.09, 4.98, 0.249)
     b(x, 5.032, 0.088, 0.804, 0.134, 0.477, 0x696860)
     if (i === 4) break
     const u = x + bay / 2
@@ -238,7 +240,7 @@ function rearFacade({ q, b, w, tile, rod }) {
 // The long elevation facing the lane runs back from the bar corner.
 // Its first five bays are glazed above a rough basement. Blinds and
 // boarded lights continue above the exposed brick at the far end.
-function laneFacade({ q, b, w, tile, render, glazing, atlas, rod, badge }) {
+function laneFacade({ q, b, w, tile, facing, render, glazing, atlas, rod, badge }) {
   const post = (a, b, r = 0.026, color = metal) => rod(q(...a), q(...b), r, color)
   const bay = w / 11
   const shade = (x, y, width, h, z, colour) => {
@@ -281,7 +283,7 @@ function laneFacade({ q, b, w, tile, render, glazing, atlas, rod, badge }) {
   for (let i = 0; i <= 11; i++) {
     const x = i * bay
     b(x, 2.389, 0.046, 0.66, 5.036, 0.343, 0xb3a38e)
-    tile(q, x - 0.33, x + 0.33, -0.108, 4.96, 0.222)
+    facing(q, x - 0.33, x + 0.33, -0.108, 4.96, 0.222)
     b(x, 5.006, 0.071, 0.795, 0.144, 0.46, 0x898078)
     if (i === 11) break
     const u = x + bay / 2
@@ -336,9 +338,9 @@ function laneFacade({ q, b, w, tile, render, glazing, atlas, rod, badge }) {
   }
 }
 
-function terrace(box, tube, p, apron, tile, frame) {
+function terrace(box, tube, p, apron, tile, facing, frame) {
   const f = wingStairs
-  box(30.425, -0.956, 1.981, 10.87, 1.841, 3.96, 0x90857d)
+  box(30.425, -0.956, 1.966, 10.87, 1.841, 3.93, 0x90857d)
   box(30.425, -0.065, 1.98, 10.94, 0.13, 3.96, 0xb0a79d)
   const slab = (x, y, z, w, d, shade) =>
     apron.face([p(x, y, z), p(x, y, z + d), p(x + w, y, z + d), p(x + w, y, z)], shade, [
@@ -413,7 +415,7 @@ function terrace(box, tube, p, apron, tile, frame) {
         top = start - i * rise
       box(u, top - 0.819, v, run, 1.63, w, 0x867d74)
       box(u, top - 0.04, v, run - 0.011, 0.08, w + 0.046, 0xaca49b)
-      box(u + run / 2 - 0.04, top - 0.026, v, 0.082, 0.055, w + 0.054, 0xc1b9a9)
+      box(u + run / 2 - 0.035, top - 0.026, v, 0.082, 0.055, w + 0.054, 0xc1b9a9)
       slab(u - run / 2 + 0.007, top + 0.009, v - w / 2, run - 0.086, w, 0xbfb4a8)
     }
   }
@@ -427,7 +429,7 @@ function terrace(box, tube, p, apron, tile, frame) {
   const endPier = (u, v, y, h, w) => {
     const origin = p(u, 0, v)
     const { local: face } = frame(origin.x, origin.y, origin.z, wing.a - PI / 2)
-    tile(face, -w / 2, w / 2, y, y + h, w / 2 + 0.009)
+    facing(face, -w / 2, w / 2, y, y + h, w / 2 + 0.009)
   }
   for (const [u, v] of [
     [25.05, 3.91],
@@ -444,14 +446,14 @@ function terrace(box, tube, p, apron, tile, frame) {
       l = side < 0 ? 33.09 : left
     const edge = z + 0.136 * side
     tile(p, l, g.top, y - 2.21, y - 0.28, edge, true)
-    tile(p, l, g.top, y - 0.28, y + 0.24, edge)
+    facing(p, l, g.top, y - 0.28, y + 0.24, edge)
     box((l + g.top) / 2, y + 0.094, z, g.top - l, 0.291, 0.236, 0xb5a187)
     box((l + g.top) / 2, y + 0.258, z, g.top - l, 0.061, 0.282, 0x967e68)
     const n = Math.ceil((g.top - l) / 2.1)
     for (let i = 0; i <= n; i++) {
       const x = l + ((g.top - l) * i) / n
       box(x, y + 0.692, z, 0.366, 1.39, 0.359, 0xb9a387)
-      tile(p, x - 0.183, x + 0.183, y, y + 1.38, z + side * 0.184)
+      facing(p, x - 0.183, x + 0.183, y, y + 1.38, z + side * 0.184)
       endPier(x, z, y, 1.38, 0.366)
       box(x, y + 1.39, z, 0.396, 0.066, 0.41, 0xd0baa0)
       globe(x, y + 1.426, z)
@@ -465,11 +467,11 @@ function terrace(box, tube, p, apron, tile, frame) {
       const x = g.top + i * g.run,
         h = y - i * g.rise + 0.31
       box(x + g.run / 2, h - 0.96, z, g.run + 0.003, 1.92, 0.237, 0xa9957b)
-      for (const s of [-1, 1]) tile(p, x, x + g.run, h - 1.89, h, z + s * 0.123)
+      for (const s of [-1, 1]) facing(p, x, x + g.run, h - 1.89, h, z + s * 0.123)
       box(x + g.run / 2, h + 0.019, z, g.run, 0.052, 0.262, 0xd2c4bb)
     }
     box(bottomStart, bottom + 0.581, z, 0.414, 1.173, 0.417, 0xa69278)
-    tile(p, bottomStart - 0.205, bottomStart + 0.205, bottom, bottom + 1.16, z + side * 0.213)
+    facing(p, bottomStart - 0.205, bottomStart + 0.205, bottom, bottom + 1.16, z + side * 0.213)
     endPier(bottomStart, z, bottom, 1.16, 0.417)
     box(bottomStart, bottom + 1.188, z, 0.437, 0.069, 0.447, 0xdcc9a9)
     globe(bottomStart, bottom + 1.22, z)
