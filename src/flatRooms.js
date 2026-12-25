@@ -351,7 +351,7 @@ function crystal({ lathe }, x, y, d, n, across, seed) {
 }
 
 // The unit by the doorway: books towards the tree, glass towards the door.
-function bookUnit(kit) {
+function* bookUnit(kit) {
   const { box, oval, face, label, block, glass, top } = kit
   const [l, a, r, b] = furniture.cabinet, split = 2.6
   const mid = (a + b) / 2, deep = b - a
@@ -377,7 +377,9 @@ function bookUnit(kit) {
   for (const [i, y] of [0.911, 1.211, 1.531].entries()) books(kit, split + 0.03, y, b - 0.105, i === 1 ? 0.36 : 0.49, [0.25, 0.24, 0.27][i], 0, 1, i * 29 + 5)
   books(kit, split + 0.03, 0.571, b - 0.13, 0.49, 0.25, 0, 1, 97)
   top('lace', 2.83, 0.573, b - 0.09, 0.3, 0.15, 0xf2c9b8)
+  yield
   keepsakes(kit, b - 0.066, [1.531, 1.211, 0.911, 0.571])
+  yield
 
   // A toy lamb and a glazed bear live on the shelf by the door, between a pile
   // of books and a dark tray that leans on the side.
@@ -388,6 +390,7 @@ function bookUnit(kit) {
   kit.sheet(kit.glaze, tray, { color: 0x2a2e3c })
   kit.tube(tray.map(row => row[1]), 0.0032, 0xd8cfc0, { segments: 6 })
 
+  yield
   // Crystal on glass shelves, a nutcracker and the green clock.
   box((l + split) / 2, 0.99, a + 0.026, split - l - 0.03, 0.82, 0.006, 0x8f8a80)
   label(glass, (l + split) / 2, 1.0, mid - 0.02, split - l - 0.03, 0.006, 0, 1)
@@ -409,7 +412,7 @@ function bookUnit(kit) {
 }
 
 // The long unit between the armchair and the corner sofa.
-function wallUnit(kit) {
+function* wallUnit(kit) {
   const { box, block, oval, lathe, label, glass } = kit
   const [l, a, r, b] = furniture.wallUnit, split = (a + b) / 2, mid = (l + r) / 2
   box(l + 0.012, 1.18, split, 0.022, 2.3, b - a, dark)
@@ -429,6 +432,7 @@ function wallUnit(kit) {
   books(kit, front, 1.432, split + 0.03, 0.79, 0.29, 1, 0, 90)
   books(kit, front, 0.972, split + 0.03, 0.79, 0.3, 1, 0, 140)
   books(kit, front, 0.512, split + 0.03, 0.5, 0.3, 1, 0, 190)
+  yield
   // Coral, a ball of green glass and a vase with a small bouquet.
   coral(kit, front - 0.055, 1.432, a + 0.57)
   lathe(front - 0.04, 1.432, a + 0.475, [[0, 0.066], [0.018, 0.063], [0.03, 0.05], [0.034, 0.033], [0.029, 0.016], [0.016, 0.004], [0, 0]], 0x9fbfae, { segments: 20 })
@@ -535,11 +539,13 @@ function cornerSofa(kit) {
   cushion('feathers', 0.02, 0.67, 7.16, 0.6, 0.38, 0.16, 0.66, -0.75, { lean: 0.34, roll: 0.04 })
 }
 
-function sittingArea(kit, plant) {
+function* sittingArea(kit, plant) {
   const { box, rod, oval, cylinder, lathe, board, cushion } = kit
   armchair(kit, 'armchair', 1)
   cushion('plush', -0.24, 0.66, 2.98, 0.42, 0.42, 0.16, 0.95, -0.3, { lean: 0.35, tint: 0xa8713a })
+  yield
   cornerSofa(kit)
+  yield
   // Oval tea table on two uprights, with magazines on the lower deck.
   const tx = 0.864, td = 6.155
   for (const [y, rx, rd] of [[0.05, 0.25, 0.34], [0.33, 0.2, 0.28], [0.6, 0.274, 0.365]]) {
@@ -609,12 +615,14 @@ function sittingArea(kit, plant) {
   }
 }
 
-export function livingRoom(kit, plant) {
+export function* livingRoom(kit, plant) {
   kit.mat('carpet', 1.234, 0.012, 4.818, 3.482, 5.351, 0xe8e0d6)
-  bookUnit(kit)
+  yield* bookUnit(kit)
+  yield
   homework(kit)
-  sittingArea(kit, plant)
-  wallUnit(kit)
+  yield* sittingArea(kit, plant)
+  yield
+  yield* wallUnit(kit)
 }
 
 // A fitted blanket with a softly rounded drop, a free hem and a raised
@@ -692,7 +700,7 @@ function nyushaRoom(kit) {
   lathe(3.88, 2.46, 6.704, [[0, 0.03], [0.026, 0.015], [0.026, -0.015], [0, -0.03]], ink, { segments: 10 })
 }
 
-function cactusRoom(kit, plant) {
+function* cactusRoom(kit, plant) {
   const { box, mat, oval, cylinder, rod, cushion, lathe, board, block, ficus } = kit
   // Rust and cream textile, two small animal cushions and a walnut chest.
   mat('persian', 4.889, 0.013, 2.3, 2.6, 2.1, 0xc4a898)
@@ -716,7 +724,9 @@ function cactusRoom(kit, plant) {
       oval(x + 0.275 * s - 0.003, y + 0.036, a - 0.0365, 0.0045, 0.0045, 0.0045, 0xffffff)
     }
   }
+  yield
   princess(kit, 3.67, 0.862, 3.7)
+  yield
   ringLamp(kit, 3.95, 0.862, 3.69)
   framed(kit, 'cathedral', 4.18, 1.74, 3.934, 0.55, 0, -1, 0x6b472f)
   for (const [u, y] of [[3.4, 1.47], [3.5, 0.98]]) {
@@ -741,6 +751,7 @@ function cactusRoom(kit, plant) {
   box(cx + 0.005, 0.7, cd + 0.13, 0.02, 0.012, 0.11, honey, 0.7)
   catToys(kit, cx - 0.12, 0.357, cd - 0.13)
 
+  yield
   // Dark table along the wall, with two of the old chairs pulled up.
   const [tl, ta, tr, tb] = furniture.worktable, tx = (tl + tr) / 2, td = (ta + tb) / 2
   block('walnut', tx, 0.742, td, tr - tl, 0.034, tb - ta, { tint: 0xb79a8a })
@@ -762,7 +773,8 @@ function cactusRoom(kit, plant) {
   for (const [i, u] of [1.62, 1.8, 2.02, 2.24, 2.5].entries()) plant(kit, 6.262, 0.985, u, [0.3, 0.24, 0.34, 0.27, 0.3][i], true)
 }
 
-export function bedrooms(kit, plant) {
+export function* bedrooms(kit, plant) {
   nyushaRoom(kit)
-  cactusRoom(kit, plant)
+  yield
+  yield* cactusRoom(kit, plant)
 }

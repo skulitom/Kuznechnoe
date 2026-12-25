@@ -147,10 +147,13 @@ export function groceryShelves(parent, surface, parts) {
     }
   }
 
-  function finish() {
-    packs.finish(shelfShapes(), new Set(['bottle']))
-    classics.finish()
+  function* steps() {
+    yield* packs.steps(shelfShapes(), new Set(['bottle']))
+    yield* classics.steps()
   }
-  return { fill, finish, classics }
+  function finish() {
+    for (const _ of steps());
+  }
+  return { fill, steps, finish, classics }
 }
 

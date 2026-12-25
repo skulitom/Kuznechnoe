@@ -99,9 +99,10 @@ export function aptekaShop(ctx) {
   }, { furnish: rest })
 }
 
-function furnish(group, surface, glass) {
+function* furnish(group, surface, glass) {
   // People walk from the door to the counter, and along it.
   const at = (x, d) => [x - room.left, d - room.front], middle = (opening.left + opening.right) / 2, near = counter.front - 0.45
   const floor = aptekaFloor(surface, { wide: room.right - room.left, deep: room.back - room.front, paths: [[at(middle, 0.4), at(chemist[0], near)], [at(0.95, near), at(5.1, near)], [at(middle, 1.2), at(3.6, 1.5), at(4.6, 1.4)]] })
-  stockKit(group, surface, glass, aptekaPrint, 3, 'Аптека 7', kit => fitOut(kit, floor, { ...kit, print: pharmacyPrint(surface, kit) }))
+  yield
+  yield* stockKit(group, surface, glass, aptekaPrint, 3, 'Аптека 7', kit => fitOut(kit, floor, { ...kit, print: pharmacyPrint(surface, kit) }))
 }

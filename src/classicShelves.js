@@ -233,5 +233,5 @@ export function classicStock(parent, surface, { label }, name) {
   // Round packages end up turned a little further than square ones.
   const round = key => labelled[slots.get(key).pack.shape] !== undefined
 
-  return { place, ticket, row, map, slots, finish: () => packs.finish(packForms(), bare) }
+  return { place, ticket, row, map, slots, steps: () => packs.steps(packForms(), bare), finish: () => packs.finish(packForms(), bare) }
 }

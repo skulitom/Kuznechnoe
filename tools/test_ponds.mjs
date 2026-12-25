@@ -124,7 +124,9 @@ test('boulders lie at the water’s edge, clear of the roads and of each other',
 
 test('new trees leave the flowers along the roads where they are', () => {
   // The planting by the roads runs after all trees, so it must not share their numbers.
-  const source = readFileSync(new URL('../src/landscape.js', import.meta.url), 'utf8'), at = source.indexOf('export function verges(')
-  assert.ok(source.indexOf('const rand = () => (sown =', at) < source.indexOf('for (const [line, w, dirt] of data.roads)', at))
-  assert.ok(source.indexOf('const rand = () => (sown =', at) > at)
+  const read = name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8'), own = 'const rand = () => (sown ='
+  const grass = read('roadsideGrass'), cards = read('landscape'), at = cards.indexOf('export function verges(scene, sown, ')
+  assert.ok(grass.indexOf(own) > 0 && grass.indexOf(own) < grass.indexOf('for (const [line, w, dirt] of lines)'))
+  // The cards for the grass are painted with the rest of the same sequence.
+  assert.ok(at > 0 && cards.indexOf(own, at) > at && cards.indexOf(own, at) < cards.indexOf("document.createElement('canvas')", at))
 })
