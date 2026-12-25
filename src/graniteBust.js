@@ -340,6 +340,9 @@ export function graniteBust({ scene, H, season, assets }) {
   mesh.position.set(x, H(x, z) + 0.103, z)
   mesh.rotation.y = -club.angle
   mesh.receiveShadow = mesh.castShadow = true
+  // It never moves, so the index of drawn faces can keep its 51 000 triangles sorted.
+  mesh.updateMatrix()
+  mesh.matrixAutoUpdate = false
   distantDetail(mesh, 0.05)
   scene.add(mesh)
 }

@@ -67,6 +67,32 @@ test('whatever is drawn between the knees and the eyes stops a person on foot', 
   }
 })
 
+test('feet stand on a road and on steps as they are drawn, and go over a kerb stone', () => {
+  // A road, three steps up to a slab with a way down over its edge, and a kerb.
+  const steps = [1, 2, 3].map(n => box(20, 0, -.3 * n, 2, .17 * n, .3))
+  const { s, p, feet, go, put } = yard([box(0, 0, 0, 6, .08, 4), ...steps, box(20, 0, -2.05, 2, .51, 2), box(40, 0, 0, 6, .15, .15)], [])
+  const walk = x => {
+    const heights = new Set()
+    put(x, 3)
+    go(3, 0, -1, () => { heights.add(+feet().toFixed(3)); return s.jump || s.z < -4 })
+    assert.ok(s.z < -4, `stopped at ${s.z}`)
+    return [...heights]
+  }
+  assert.deepEqual(walk(0), [0, .08], 'on the road')
+  assert.equal(feet(), 0, 'beside it')
+  put(0, 0)
+  go(.1, 1, 0)
+  p.jump()
+  go(2, 0, 0, () => !s.jump)
+  near(feet(), .08, 1e-6, 'back on the road')
+  put(20, 3)
+  go(3, 0, -1, () => s.z < -1.5)
+  near(feet(), .51, 1e-6, 'up on the slab')
+  go(3, 0, 1, () => s.z > 1)
+  assert.deepEqual([feet(), s.jump], [0, 0])
+  assert.deepEqual(walk(40), [0], 'over the kerb')
+})
+
 test('rails and poles are in the way of somebody on foot, wires and blades of grass are not', () => {
   const rod = (x, a, b, r) => {
     const from = new T.Vector3(...a), along = new T.Vector3(...b).sub(from), turn = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), along.clone().normalize())
