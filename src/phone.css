@@ -865,6 +865,7 @@ div.slot {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  hyphens: auto;
 }
 .groceries small {
   display: block;
