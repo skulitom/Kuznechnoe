@@ -84,6 +84,15 @@ export const webp = (name, source) => sharp(source).webp({
   alphaQuality: 100,
 })
 
+// Nobody sees most colours of these leaves. The windows of the parked cars only take their
+// shapes, which stay exact. The windows of the Solnishko shop are painted from the upper half,
+// but faintly, so that a little less does for them.
+export async function leaves(source) {
+  const { data, info } = await sharp(source).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  for (let i = data.length / 2; i < data.length; i++) if (i % 4 < 3) data[i] = 0
+  return sharp(data, { raw: info }).webp({ quality: 76, alphaQuality: 100 })
+}
+
 export async function pagesAssets(dir, packed) {
   for (const name in layouts) {
     const stem = join(dir, 'geo', name)
@@ -113,7 +122,7 @@ export async function pagesAssets(dir, packed) {
       const source = join(dir, texturePath(name, false))
       const output = join(dir, texturePath(name, true, []))
       if (output === source) continue
-      await webp(name, source).toFile(output)
+      await (name === 'foliage' ? await leaves(source) : webp(name, source)).toFile(output)
       await unlink(source)
     }
   }

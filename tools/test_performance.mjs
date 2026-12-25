@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import * as T from 'three'
 import { WebGLLights } from 'three/src/renderers/webgl/WebGLLights.js'
-import { bits, packData, packedPictures, print } from './pagesAssets.mjs'
+import { bits, leaves, packData, packedPictures, print } from './pagesAssets.mjs'
 import { cell, usedParts } from './usedPhotos.mjs'
 import { gaps } from './solidWalls.mjs'
 import { layouts, unpack } from '../src/dataPack.js'
@@ -131,6 +131,16 @@ test('three looks at the distances of the shadows and never at their colours, wh
   lights.setup([sun])
   assert.equal(lights.state.directionalShadowMap[0], map.depthTexture)
   assert.match(T.ShaderChunk.shadowmap_pars_fragment, /SHADOWMAP_TYPE_PCF \)\s+uniform sampler2DShadow directionalShadowMap/)
+})
+
+test('the leaves keep their shapes, and nothing uses the colours that the build leaves out', async () => {
+  const source = 'public/' + texturePath('foliage', false), shapes = file => sharp(file).extractChannel(3).raw().toBuffer()
+  assert.ok((await shapes(await (await leaves(source)).toBuffer())).equals(await shapes(source)))
+  const code = Object.fromEntries(readdirSync('src').map(name => [name, readFileSync('src/' + name, 'utf8')]))
+  assert.deepEqual(Object.keys(code).filter(name => code[name].includes('assets.foliage')), ['parkedCars.js', 'photoPaint.js'])
+  const glass = [...code['parkedCars.js'].matchAll(/texture2D\(leaves,.*?\)(\.\w+)?;/g)]
+  assert.ok(glass.length && glass.every(([, part]) => part === '.a'))
+  assert.match(code['photoPaint.js'], /assets\.foliage\.image,\s*\(j % 4\) \* 768,\s*0,\s*768,\s*768,/)
 })
 
 test('painters cut the same parts out of a whole picture and out of a strip', async () => {
