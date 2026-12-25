@@ -80,8 +80,9 @@ test('narrower ways have narrower belts, and nobody has found hawkweed rosettes 
   for (const [name, [width, dirt]] of Object.entries(ways)) for (const more of [{}, { woods: treesEvery(6) }]) {
     const rows = beside(straight(width, dirt), more), limits = (more.woods ? belts.shady : belts.open)[name], end = limits.at(-1)
     assert.ok(rows.length > 2000 && min(...rows.map(p => p.gap)) >= limits[0], name)
-    // A mat keeps off the way with half its width, everything else stays in its belt. Two more tansies may stand a step farther on.
-    for (const p of rows) assert.ok(mats.includes(p.name) ? p.gap >= .5 * wide(p) - 1e-6 && p.gap < max(end, .41) : p.gap < end + (p.name === 'tansy' ? .3 : 0), `${p.name} at ${p.gap} beside ${name}`)
+    // A mat keeps off the way with half its width, everything else stays in its belt. More tansies and the heads of
+    // a clover may stand a step farther on.
+    for (const p of rows) assert.ok(mats.includes(p.name) ? p.gap >= .5 * wide(p) - 1e-6 && p.gap < max(end, .41) : p.gap < end + (['tansy', 'zigzag'].includes(p.name) ? .3 : 0), `${p.name} at ${p.gap} beside ${name}`)
     if (!more.woods) {
       assert.ok(end < last)
       last = end
@@ -100,13 +101,16 @@ test('under three trees it is strawberries, bramble, lilies and tall clover, but
     for (const kind of open) assert.ok(!rows.some(p => p.name === kind), `${kind} beside ${name}`)
     assert.ok(rows.some(p => p.name === 'bellflower'))
     assert.ok(rows.filter(p => p.name === 'clover').every(p => p.size > .59 && p.size < .86))
+    // Eight or nine heads of zigzag clover stand on a square metre of the outer belt, three to a flower.
+    const [, from, to] = belts.shady[name], heads = 3 * rows.filter(p => p.name === 'zigzag').length / (2 * long * (to - from))
+    assert.ok(heads > 7.5 && heads < 11, `${heads.toFixed(1)} heads beside ${name}`)
     for (const more of [{ house: () => 39 }, { woods: { each(x, z, r, visit) { visit(x, z); visit(x + 1, z) } } }]) {
       const lit = beside(straight(width, dirt), { woods: treesEvery(6), ...more })
       assert.ok(!lit.some(p => under.includes(p.name)) && lit.some(p => p.name === 'grass'), name)
     }
   }
   // Needles cover the grit of an asphalt road in the wood, so that fewer plants stand on it than by a lane.
-  const count = (width, dirt) => beside(straight(width, dirt), { woods: treesEvery(6) }).filter(p => p.gap > .2 && p.gap < .4).length
+  const count = (width, dirt) => beside(straight(width, dirt), { woods: treesEvery(6) }).filter(p => p.gap > .2 && p.gap < .4 && p.name !== 'zigzag').length
   assert.ok(count(6, false) < .85 * count(5, true))
 })
 
@@ -126,7 +130,12 @@ test('docks, mugwort and tansy rise singly beside open roads, with meadowsweet w
   const some = more => beside(straight(6, false), more).filter(p => accents.includes(p.name)).length
   assert.ok(some({ kind: () => 6 }) > 1.6 * some({}) && some({ kind: () => 7 }) < .65 * some({}))
   assert.equal(some({ house: () => 3 }), 0)
-  for (const [width, dirt] of [ways.track, ways.path]) assert.ok(!beside(straight(width, dirt)).some(p => accents.includes(p.name)))
+  // Tracks and paths have none of them, only now and then a narrow-leaved hawkweed.
+  for (const [width, dirt] of [ways.track, ways.path]) {
+    const rows = beside(straight(width, dirt)), hawkweed = rows.filter(p => p.name === 'tallhawkweed')
+    assert.ok(!rows.some(p => accents.includes(p.name)))
+    assert.ok(hawkweed.length > .02 * 2 * long && hawkweed.length < .06 * 2 * long && hawkweed.every(p => p.size >= .45 && p.size <= .7), hawkweed.length)
+  }
 })
 
 test('plants stand on the loose margin and not in it, and nothing comes up where a road is firm', () => {

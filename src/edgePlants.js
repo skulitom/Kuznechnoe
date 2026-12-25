@@ -84,9 +84,11 @@ const accents = [
   ['dock', .019, .6, .6, () => [.15, .6]], ['dock', .019, .6, .6, b => [b[1], b[3]]],
   ['mugwort', .03, .8, .55, third], ['tansy', .035, .55, .45, third], ['meadowsweet', .015, .7, .5, third],
 ]
-const harebells = [['bellflower', .1, .25, .15, second]]
+const harebells = [['bellflower', .1, .25, .15, second]], hawkweeds = [['tallhawkweed', .04, .45, .25, second]]
+// The loose heads of zigzag clover, three to a flower, stand over its leaves.
+const zigzag = [0, .32, .14]
 const singles = {
-  open: { asphalt: accents, gravel: accents, track: [], path: [] },
+  open: { asphalt: accents, gravel: accents, track: hawkweeds, path: hawkweeds },
   shady: { asphalt: harebells, gravel: harebells, track: harebells, path: harebells },
   bank: [['knapweed', .1, .35, .25, first], ['yarrow', .08, .3, .15, first], ['bellflower', .12, .25, .1, first]],
 }
@@ -296,7 +298,10 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
           const grown = .5 + wave(5, 300 + belt)(x, z)
           if (hash(x, z, 503) < thick[group][sort.name][belt] * grown * share * (neat ? .5 : 1)) {
             const name = choose(mix, belt + (dark ? 20 : 0), x, z)
-            plant(name, mix[name], x, z, u, v, gap, edge.rise)
+            if (plant(name, mix[name], x, z, u, v, gap, edge.rise) && dark && name === 'clover') for (let n = 0; n < 2; n++) {
+              const a = 6.283 * hash(x, z, 533 + n), far = .1 + .16 * hash(x, z, 535 + n)
+              plant('zigzag', zigzag, x + far * Math.cos(a), z + far * Math.sin(a), u, v, gap, edge.rise)
+            }
           }
           if (!neat) single(singles[group][sort.name], limits, x, z, u, v, gap, edge.rise)
         }
