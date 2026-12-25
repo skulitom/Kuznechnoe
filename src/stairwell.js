@@ -133,6 +133,13 @@ function kit(parent, map, inside = false) {
       -Math.atan2(dx, l),
     )
   }
+  // Bare concrete in the plane at x, at its own scale and never stretched. The
+  // corners are [d, y], with the highest one nearest the start of the step last.
+  function side(x, corners, shift) {
+    const [from, high] = corners[3], scale = 480
+    panel(paint, corners.map(([d, y]) => [x, y, d]),
+      corners.flatMap(([d, y]) => [(890 + shift + Math.abs(d - from) * scale) / 2048, 1 - (1150 + (high - y) * scale) / 2048]))
+  }
   function finish() {
     parts.finish()
     for (const o of parent.children) {
@@ -141,7 +148,7 @@ function kit(parent, map, inside = false) {
       else if (o.isInstancedMesh) o.castShadow = true
     }
   }
-  return { ...parts, face, top, rod, finish, paintSlope: (pts) => panel(paint, pts, uv(plaster)) }
+  return { ...parts, face, top, rod, side, finish, paintSlope: (pts) => panel(paint, pts, uv(plaster)) }
 }
 
 function metalDoor(parent, map) {
@@ -182,9 +189,11 @@ function porch(parts) {
       high - low,
     )
   }
-  wall(-1.57, lo, 0, 2.67)
-  wall(hi, 1.57, 0, 2.67)
-  wall(lo, hi, height, 2.67)
+  // The wall ends inside the frame, never flush with it.
+  const cover = 0.02
+  wall(-1.57, lo - cover, 0, 2.67)
+  wall(hi + cover, 1.57, 0, 2.67)
+  wall(lo - cover, hi + cover, height + cover, 2.67)
   for (const side of [-1, 1]) {
     box(x + side * (width / 2 + 0.021), height / 2, 0.015, 0.042, height, 0.257, 0x53332c)
     box(x + side * (width / 2 + 0.058), height / 2, -0.041, 0.04, height, 0.03, 0x918576)
@@ -235,7 +244,7 @@ function porch(parts) {
     face([768, 1230, 512, 59], 0, y - 0.057, -z - 0.002, 3.56, 0.105)
   }
   box(0, -0.297, -0.97, 3.55, 0.15, 1.936, 0x666051)
-  box(0, -0.29, -1.932, 3.54, 0.157, 0.013, 0x6b6158)
+  box(0, -0.304, -1.934, 3.54, 0.157, 0.013, 0x6b6158)
   box(x, 0.011, -0.412, 0.674, 0.021, 0.458, 0x252321)
   top([1216, 768, 512, 256], x, 0.023, -0.412, 0.67, 0.45)
 }
@@ -310,7 +319,7 @@ function flatDoor({ box, rod, face }, x, floor, d, nx, finish) {
   rod(at(0, 1.513, 0.124), at(0, 1.513, 0.13), 0.012, iron)
   block(hand * 0.36, 0.929, 0.123, 0.047, 0.204, 0.019, 0xa38b55)
   block(hand * 0.36, 0.97, 0.152, 0.026, 0.026, 0.064, iron)
-  block(hand * 0.303, 0.97, 0.183, 0.14, 0.023, 0.031, 0xd9b179)
+  block(hand * 0.299, 0.97, 0.183, 0.14, 0.023, 0.031, 0xd9b179)
   block(hand * 0.36, 0.88, 0.136, 0.012, 0.025, 0.01, iron)
   block(hand * 0.62, 1.34, 0.023, 0.064, 0.11, 0.036, 0xe0ccaa)
   block(hand * 0.62, 1.34, 0.046, 0.027, 0.035, 0.016, iron)
@@ -380,10 +389,11 @@ function movingDoor(hall, map) {
       // The warm timber lining, raised mouldings and locks travel with
       // the steel leaf. The frame and outward sweep stay on the landing.
       leaf.box(-0.5, 1.05, 0.036, 0.965, 2.055, 0.009, 0x8f5135)
-      // Bands and pores of the veneer.
-      for (let i = 0; i < 30; i++) {
-        const w = 0.006 + 0.03 * Math.abs(Math.sin(i * 2.3)), x = -0.975 + 0.95 * ((i * 0.618) % 1)
-        leaf.box(Math.max(-0.978 + w / 2, x), 1.05, 0.0404 + i * 0.00001, w, 2.05, 0.0006, [0x8a4d32, 0x935539, 0x8d5034][i % 3])
+      // Bands and pores of the veneer, side by side so that none shows through another.
+      for (let i = 0, x = -0.978; x < -0.03; i++) {
+        const w = 0.006 + 0.03 * Math.abs(Math.sin(i * 2.3)), plain = 0.004 + 0.022 * ((i * 0.618) % 1)
+        leaf.box(x + w / 2, 1.05, 0.0408, w, 2.05, 0.0012, [0x8a4d32, 0x935539, 0x8d5034][i % 3])
+        x += w + plain
       }
       // A tall panel with an arched head, a bowl at its foot and scooped
       // corners. The lower panel dips along its top to follow the bowl.
@@ -437,6 +447,9 @@ function landing(parts, n) {
   }
   slab(skin, front, y)
   slab(rear, back, h)
+  // A beam along the edge of the landing takes in the ends of both flights.
+  if (n) box(0, y - 0.257, front - 0.07, width, 0.106, 0.24, 0xa59b90)
+  box(0, h - 0.257, rear + 0.07, width, 0.106, 0.24, 0xa59b90)
   for (const sign of [-1, 1]) {
     const x = sign * halfWidth
     face(plaster, x, y + pitch / 2, front / 2, front, pitch, -sign, 0)
@@ -518,19 +531,23 @@ function landing(parts, n) {
 }
 
 function flight(parts, n) {
-  const { box, rod, top, face } = parts
+  const { box, rod, top, face, side } = parts
   const sign = n % 2 ? -1 : 1,
     start = sign > 0 ? front : rear
   const x = (sign * (halfWidth + gap)) / 2,
     width = halfWidth - gap
   const y = (n * pitch) / 2
   const slope = Math.atan2(rise, run) * sign
-  // A sloping soffit and eight individually walkable concrete treads.
+  // A sloping soffit and eight individually walkable concrete treads. They end
+  // a little short of the open side, which is one flat face of its own below.
+  const set = 0.0015,
+    core = width - set,
+    mid = x + (sign * set) / 2
   box(
-    x,
+    mid,
     y + 4 * rise - 0.173,
     (rear + front) / 2,
-    width,
+    core,
     0.176,
     Math.hypot(rear - front, pitch / 2),
     0xada293,
@@ -540,16 +557,21 @@ function flight(parts, n) {
   for (let i = 0; i < 8; i++) {
     const d = start + sign * i * run,
       h = y + (i + 1) * rise
-    box(x, h - 0.11, d + (sign * run) / 2, width, 0.208, run, 0xb6a89a)
+    box(mid, h - 0.11, d + (sign * run) / 2, core, 0.208, run, 0xb6a89a)
     top([0, 1536, 768, 192], x, h, d + (sign * run) / 2, width, run * sign)
     face([0, 1728, 768, 128], x, h - rise / 2, d - sign * 0.002, width, rise, 0, -sign)
-    box(x, h - 0.019, d - sign * 0.007, width + 0.005, 0.031, 0.033, 0xc8bcb0)
+    box(x, h - 0.019, d - sign * 0.007, width + 0.01, 0.031, 0.033, 0xc8bcb0)
+    // The end of the step and of the slab below it, down to the soffit.
+    const next = d + sign * run, low = h - rise - 0.274
+    side(sign * gap, [[d, low], [next, low + rise], [next, h], [d, h]], (i * 37 + n * 53) % 90)
   }
-  // Welded balusters set into the inside stringer. Cream replacement
-  // grips follow the black rails continuously around each turn.
+  // The plaster is rounded over along the lower edge.
+  rod([sign * gap, y - 0.268, start], [sign * gap, y + 8 * rise - 0.268, start + sign * 8 * run], 0.009, 0xada293)
+  // Welded balusters set into the treads, with a rail just above the nosings.
+  // Cream replacement grips follow the black rails continuously around each turn.
   const edge = sign * (gap + 0.026)
   const point = (t, lift = 0) => [edge, y + t * 8 * rise + lift, start + sign * t * 8 * run]
-  rod(point(0, 0.088), point(1, 0.088), 0.021, iron)
+  rod(point(0, rise + 0.045), point(1, rise + 0.045), 0.017, iron)
   for (let i = 0; i <= 16; i++) rod(point(i / 16), point(i / 16, 1.02), i % 8 === 0 ? 0.021 : 0.013, iron)
   const grip = n % 3 === 1 ? 0x322c2b : enamel
   rod(point(0, 1.02), point(1, 1.02), 0.036, grip)
@@ -582,25 +604,27 @@ function vestibule(parts) {
     [right, halfWidth],
   ]) {
     face(plaster, (a + b) / 2, 1.35, 0.139, b - a, 2.7, 0, 1)
-    box((a + b) / 2, 0.052, 0.157, b - a, 0.105, 0.039, 0x4c4b40)
+    const end = a === right ? a + 0.01 : a, stop = b === left ? b - 0.01 : b
+    box((end + stop) / 2, 0.052, 0.157, stop - end, 0.105, 0.039, 0x4c4b40)
   }
   box(x, 2.424, 0.084, width, 0.48, 0.144, 0xd6ceb7)
   // Locked utility cupboard beneath the return flight and closed plinth
   // below the first landing, so there is no terrain visible inside.
   box(0, -0.135, (front + back) / 2, halfWidth * 2, 0.27, back - front, cement)
   top(paving, 0, 0.002, (front + back) / 2, halfWidth * 2, back - front)
-  box(0, 0.662, back / 2 + rear / 2, halfWidth * 2, 1.32, back - rear, 0x5a695f)
+  box(0, 0.6, back / 2 + rear / 2, halfWidth * 2, 1.196, back - rear, 0x5a695f)
   box(-0.808, 1.31, front + 0.03, 1.42, 2.62, 0.088, 0x729082)
   box(-0.806, 1.036, front - 0.036, 1.04, 2.072, 0.049, 0x4b322c)
   face([512, 0, 448, 1024], -0.806, 1.012, front - 0.068, 0.94, 2.018)
   box(-0.453, 0.981, front - 0.096, 0.071, 0.161, 0.051, iron)
   box(-0.526, 1.014, front - 0.136, 0.186, 0.027, 0.042, 0xc7af8a)
   // Infill follows the underside of the first returning flight.
+  const under = -gap - 0.004
   parts.paintSlope([
-    [-gap, 0, front],
-    [-gap, 0, rear],
-    [-gap, pitch / 2 - 0.177, rear],
-    [-gap, pitch - 0.177, front],
+    [under, 0, front],
+    [under, 0, rear],
+    [under, pitch / 2 - 0.177, rear],
+    [under, pitch - 0.177, front],
   ])
   box(-0.8, 0.05, front - 0.031, 1.41, 0.106, 0.077, 0x504a43)
   // One row of three mailboxes for each residential landing.
@@ -614,7 +638,7 @@ function vestibule(parts) {
       box(-1.35, h - 0.032, d - 0.057, 0.015, 0.04, 0.094, enamel)
       rod([-1.35, h - 0.039, d + 0.094], [-1.327, h - 0.039, d + 0.094], 0.014, iron)
     }
-  box(0, ceiling + 0.088, (skin + back) / 2, 3.15, 0.176, back - skin, 0xe6ddc7)
+  box(0, ceiling + 0.088, (skin + back) / 2, 3.045, 0.176, back - skin, 0xe6ddc7)
   // Guard the space over the last return flight at the fifth floor.
   for (let i = 0; i <= 9; i++) {
     const x = -0.13 - i * 0.15

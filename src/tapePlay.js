@@ -90,7 +90,8 @@ export function tapePlay({ s, player, bag, offBy, touch, drops = () => [], hold 
       const id = tapeIds[what], old = tapeIds[deck.old]
       if (bag?.portions(id)) bag.eatFood(id)
       if (old && !bag?.portions(old)) bag?.buyFood(old)
-      s.tapes = { ...s.tapes ?? { list: [what], at: 0, slide: 0, age: 9 }, stage: 'insert', chosen: what }
+      // From the inventory it is changed without a look.
+      if (s.food === deckId && (act === 'swap' || s.tapes || back)) s.tapes = { ...s.tapes ?? { list: [what], at: 0, slide: 0, age: 9 }, stage: 'insert', chosen: what }
       changed('swap')
     } else if (act === 'take') {
       lend()
@@ -148,6 +149,15 @@ export function tapePlay({ s, player, bag, offBy, touch, drops = () => [], hold 
       next = undefined
     }
     return act(found.act)
+  }
+  // Its keys can be reached without taking it out: while I carry it, or where it stands close by.
+  const handy = () => s.mode === 'walk' && !s.tapes && !(waiting > 0) && !(deck.swap > 0) && (mine() || deck.by === null && far(deck) < reach && reaches({ x: s.x, y: feet(), z: s.z }, deck) && !walled(deck))
+  const toggle = () => handy() ? act(deck.on ? 'stop' : 'play') : undefined
+  // Another cassette goes in while the player stays where it is, in the hand or in the bag. Without
+  // a number it is the next one, or the one before.
+  function change(by, tape = choices().at(by < 0 ? -1 : 0)) {
+    if (!handy() || !mine() || tape === undefined || tape === deck.tape || !bag?.portions(tapeIds[tape])) return
+    return act('quick', tape)
   }
   // A press with the player or a cassette in the hand.
   function press() {
@@ -374,7 +384,7 @@ export function tapePlay({ s, player, bag, offBy, touch, drops = () => [], hold 
   }
   // Where a friend holds it up in front, to change the cassette.
   function held(p) {
-    if (deck.by !== p.slot || !(deck.swap > 0 || p.food === deckId && p.tapes) || p.swimming || p.climbing) return null
+    if (deck.by !== p.slot || p.food !== deckId || !(deck.swap > 0 || p.tapes) || p.swimming || p.climbing) return null
     return { x: p.x - 0.36 * sin(p.yaw), y: p.y + (p.seatYaw != null ? 0.62 : 0.98) - min(0.3, (p.crouch ?? 0) * 0.7), z: p.z - 0.36 * cos(p.yaw), a: p.yaw }
   }
   // A page in the background stands still, but its guests go on.
@@ -383,7 +393,7 @@ export function tapePlay({ s, player, bag, offBy, touch, drops = () => [], hold 
     if (gap > 0.5) step(gap)
   }
   return {
-    target, use, press, flip, more, cancel, put, give, place, requested, match, step, mine, chosen, taken,
+    target, use, press, flip, more, cancel, put, give, place, requested, match, step, mine, chosen, taken, handy, toggle, change, choices,
     row: () => writeDeck(deck),
     // The host has left and I lead on. What nobody has answered did not happen.
     adopt(left) {

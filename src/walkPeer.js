@@ -172,9 +172,10 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     if (link.visit && link.visit !== which && !silent) return
     link.page = typeof theirs === 'string' ? theirs.slice(0, 40) : ''
     link.visit = which
-    link.hear({ a })
     // The first answer wins, unless this road is better than the present one.
-    if (link.road !== road && (silent || better(road, link.road))) {
+    const move = link.road !== road && (silent || better(road, link.road))
+    link.hear({ a }, move || link.road === road)
+    if (move) {
       if (link.road?.kind === 'direct') link.directAt = later(link)
       link.turn++
       link.travel(road)
@@ -187,6 +188,9 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
   // Not heard for a while, although asked on this road. Whoever answers on
   // another one meanwhile is there, and it is the road that is gone.
   const quiet = link => link.silent || (Date.now() - link.heard) * speed > 2800
+  // The host goes on where they last heard the guest. A guest whose own words
+  // get lost on a new road must not take that for an answer to them.
+  const here = (link, road) => host || link.road === road
   const rank = road => road.kind === 'direct' ? -1 : road.server.rank
   const better = (a, b) => !b || rank(a) < rank(b)
 
@@ -225,7 +229,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
           continue
         }
         follow(link, part[2], road)
-        link.hear({ a: part[1], s: part[3], m: part[4].map(i => m[i]), again: part[5] })
+        link.hear({ a: part[1], s: part[3], m: part[4].map(i => m[i]), again: part[5] }, here(link, road))
       }
       return
     }
@@ -265,7 +269,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
       if (c === 'gone' && !host) return link.close(true)
       if (c) return control(link, c, road)
       follow(link, message.n, road)
-      link.hear(message)
+      link.hear(message, here(link, road))
     })
   }
   function begin(k, metadata) {
