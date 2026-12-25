@@ -1145,8 +1145,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         // What they do is judged by where they were when they did it, which comes in order.
         if (host && !hasty) link.pose = step
         const now = Date.now()
-        if (overtaken(pose.t, link.times.get(source), now)) return
-        link.times.set(source, { t: pose.t, at: now })
+        const last = link.times.get(source)
+        if (overtaken(pose.t, last, now)) return
+        // A page in another tab says the same again and again, with a clock that stands still.
+        if (!last || last.t !== pose.t || now - last.at >= 100000) link.times.set(source, { t: pose.t, at: now })
         if (!host && source) return show(pose, false, source)
         link.lastSeen = Date.now()
         const first = !link.ready

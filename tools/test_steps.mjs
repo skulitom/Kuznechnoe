@@ -245,3 +245,40 @@ test('whoever moves again after a long rest is seen at once, and what comes too 
     assert.equal(seen.at(-1), cut)
   }
 })
+
+test('whoever comes back from another tab after a minute and a half is seen at once, and may lead again', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter()
+  peer.destroy = () => {}
+  let ticket
+  const places = [], host = walkParty({ makePeer: () => peer, changed: (_, key) => { ticket = key }, sample: () => pose, clock: Date.now, receive: (p, _, slot) => slot === 1 && places.push(p.x) })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const [a] = [1, 2].map(() => {
+    const c = Object.assign(new EventEmitter(), { open: true, serialization: 'raw', send() {}, hurry: () => true, close() {} })
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify({ ...pose, t: 0 }))
+    return c
+  })
+  const say = (more, at, hasty) => a.emit('data', JSON.stringify({ ...pose, ...more, t: at }), hasty)
+  t.mock.timers.tick(100)
+  assert.equal(host.heir, 1)
+  say({ busy: 'away' }, 5000, true)
+  assert.equal(host.heir, 2)
+  // The clock of a page that draws nothing stands still.
+  for (let i = 0; i < 97; i++) {
+    t.mock.timers.tick(1000)
+    if (i % 2) say({ busy: 'away' }, 5000)
+  }
+  t.mock.timers.tick(500)
+  for (let i = 1; i <= 30; i++) {
+    t.mock.timers.tick(17)
+    say({ x: i }, 2500 + i * 17, true)
+    assert.deepEqual([places.at(-1), host.heir], [i, 1])
+  }
+  // What has been overtaken on the way still does not count.
+  say({ x: 29.5 }, 2500 + 29 * 17 + 8, true)
+  assert.equal(places.at(-1), 30)
+})
