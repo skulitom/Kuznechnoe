@@ -60,28 +60,29 @@ export function zaozyornayaStreet({ H, V, frame, rod, cable, solid, tops, strip,
 
   // Old window frames on a low timber wall, and frames that have lost their glass.
   for (const { x, z, w, d, a, eave, rise, panes } of glasshouses) {
-    const { local: p } = at(x, z, a), r = w / 2, l = d / 2, n = ceil(w / 1.1), iron = panes ? 0xb4b6ae : 0x8d8c84
+    const { local: p, on } = at(x, z, a), r = w / 2, l = d / 2, n = ceil(w / 1.1), iron = panes ? 0xb4b6ae : 0x8d8c84
+    const foot = Math.min(...[-r, r].flatMap(u => [on(u, -.3, -l).y, on(u, -.3, l).y])) - H(x, z), board = .3 - .42 * (.42 - foot)
     for (let i = 0; i <= n; i++) {
       const u = -r + w * i / n
       for (const k of [-1, 1]) {
-        rod(p(u, -.3, k * l), p(u, eave, k * l), .026, iron)
+        rod(p(u, foot, k * l), p(u, eave, k * l), .026, iron)
         rod(p(u, eave, k * l), p(u, eave + rise, 0), .022, iron)
       }
     }
     for (const [h, v] of [[eave, l], [eave, -l], [eave + rise, 0], [.42, l], [.42, -l]]) rod(p(-r, h, v), p(r, h, v), .024, iron)
-    for (const u of [-r, r]) { rod(p(u, eave, -l), p(u, eave, l), .024, iron); rod(p(u, 0, 0), p(u, eave + rise, 0), .024, iron) }
+    for (const u of [-r, r]) { rod(p(u, eave, -l), p(u, eave, l), .024, iron); rod(p(u, foot, 0), p(u, eave + rise, 0), .024, iron) }
     if (!panes) continue
     const glass = [0x93a7a6, 0xa3b5b2, 0x879b9a, 0x9caeab]
     for (let i = 0; i < n; i++) {
       const u = -r + w * i / n, v = u + w / n
       for (const k of [-1, 1]) {
-        garageBatches.boards.face([p(u, -.3, k * l), p(v, -.3, k * l), p(v, .42, k * l), p(u, .42, k * l)], 0x7b6d5a, [0, 0, .5, 0, .5, .3, 0, .3])
+        garageBatches.boards.face([p(u, foot, k * l), p(v, foot, k * l), p(v, .42, k * l), p(u, .42, k * l)], 0x7b6d5a, [0, board, .5, board, .5, .3, 0, .3])
         solid.face([p(u, .42, k * l), p(v, .42, k * l), p(v, eave, k * l), p(u, eave, k * l)], glass[(i + k + 4) % 4])
         tops.face([p(u, eave, k * l), p(v, eave, k * l), p(v, eave + rise, 0), p(u, eave + rise, 0)], glass[(i + k + 5) % 4])
       }
     }
     for (const u of [-r, r]) {
-      garageBatches.boards.face([p(u, -.3, -l), p(u, -.3, l), p(u, .42, l), p(u, .42, -l)], 0x7b6d5a, [0, 0, 1.2, 0, 1.2, .3, 0, .3])
+      garageBatches.boards.face([p(u, foot, -l), p(u, foot, l), p(u, .42, l), p(u, .42, -l)], 0x7b6d5a, [0, board, 1.2, board, 1.2, .3, 0, .3])
       // Two rows of old window sashes in each gable, with white glazing bars, then the triangle.
       for (let k = 0; k < 4; k++) for (const [j, [low, high]] of [[.42, .96], [.96, eave]].entries()) {
         const [v, q] = [-l + d * k / 4, -l + d * (k + 1) / 4]
@@ -123,16 +124,16 @@ export function zaozyornayaStreet({ H, V, frame, rod, cable, solid, tops, strip,
     }
   }
   for (const [x, z, a, long, tarp] of woodpiles) {
-    const { local, box } = at(x, z, a), n = floor(long / .24)
-    box(0, .46, 0, long, 1.06, .42, 0x4a3a2c)
+    const { on, laid } = at(x, z, a), n = floor(long / .24)
+    laid(0, .46, 0, long, 1.06, .42, 0x4a3a2c)
     for (let row = 0; row < 5; row++) for (let i = 0; i < n; i++) {
       const u = (i - (n - 1) / 2) * .24 + (row % 2) * .1, h = .1 + row * .2
-      rod(local(u, h, .3 + .05 * rand()), local(u, h, -.3 - .05 * rand()), .106, [0x8b7655, 0x77583a, 0xa98a5e, 0x65503a][floor(4 * rand())])
+      rod(on(u, h, .3 + .05 * rand()), on(u, h, -.3 - .05 * rand()), .106, [0x8b7655, 0x77583a, 0xa98a5e, 0x65503a][floor(4 * rand())])
     }
-    box(0, 1.12, 0, long + .24, .05, .86, tarp ? 0x3f6f96 : 0x5a554c)
-    if (tarp) for (const k of [-1, 1]) box(0, .92, k * .43, long + .2, .4, .02, 0x3a678c)
+    laid(0, 1.03, 0, long + .24, .05, .86, tarp ? 0x3f6f96 : 0x5a554c)
+    if (tarp) for (const k of [-1, 1]) laid(0, .83, k * .43, long + .2, .4, .02, 0x3a678c)
   }
-  for (const [x, z, a, w, d] of slabs) at(x, z, a).box(0, .06, 0, w, .26, d, 0xb5afa2)
+  for (const [x, z, a, w, d] of slabs) at(x, z, a).laid(0, .06, 0, w, .26, d, 0xb5afa2)
 
   plant({ H, plants, petals, roadLookup }, rand)
   // The dug earth and the grit take the light of the lamps, and snow from above.
@@ -266,7 +267,7 @@ function mouth({ H, at, rod, heap, soil, plants, roadLookup }, rand) {
   const { x, z, w, d, a } = cutBranches, pile = at(x, z, a)
   for (let i = 0; i < 74; i++) {
     const u = (rand() - .5) * w, v = (rand() - .5) * d, h = .08 + .5 * rand() * (1 - (2 * u / w) ** 2), t = .5 * (rand() - .5), long = .7 + 1.1 * rand()
-    rod(pile.local(u - long * cos(t) / 2, h, v - long * sin(t) / 2), pile.local(u + long * cos(t) / 2, h + .24 * (rand() - .4), v + long * sin(t) / 2), .009 + .014 * rand(), [0x6f5e4d, 0x7f6a55, 0x8a7a66, 0x5f5044][i % 4])
+    rod(pile.on(u - long * cos(t) / 2, h, v - long * sin(t) / 2), pile.on(u + long * cos(t) / 2, h + .24 * (rand() - .4), v + long * sin(t) / 2), .009 + .014 * rand(), [0x6f5e4d, 0x7f6a55, 0x8a7a66, 0x5f5044][i % 4])
   }
   for (let i = 0; i < 40; i++) {
     const p = x + (rand() - .5) * w * 1.3, q = z + (rand() - .5) * w

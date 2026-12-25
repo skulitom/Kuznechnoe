@@ -88,7 +88,9 @@ test('the drawing uses its own numbers and stays within a small budget', () => {
     const count = {}, batch = (name) => ({ vertices: [], face(points, colour, uv, index) { count[name] = (count[name] ?? 0) + (index?.length ?? 6) / 3; for (const p of points) { const q = p.isVector3 ? [p.x, p.y, p.z] : p; assert.ok(q.every(Number.isFinite), name) } this.vertices.push(...points) }, finish() { return { geometry: { setAttribute() {} }, material: { userData: {} } } } })
     const frame = (x, y, z, a) => {
       const local = (u, h, w) => V(x + u * cos(a) - w * sin(a), y + h, z + u * sin(a) + w * cos(a))
-      return { local, box(...n) { assert.ok(n.slice(0, 6).every(Number.isFinite)); count.box = (count.box ?? 0) + 1 }, lamp() {}, flood() {} }
+      const on = (u, h, w) => { const p = local(u, 0, w); return p.setY(H(p.x, p.z) + h) }
+      const box = (...n) => { assert.ok(n.slice(0, 6).every(Number.isFinite)); count.box = (count.box ?? 0) + 1 }
+      return { local, on, box, laid: box, lamp() {}, flood() {} }
     }
     const line = (name) => (a, b) => { assert.ok([a.x, a.y, a.z, b.x, b.y, b.z].every(Number.isFinite), name); count[name] = (count[name] ?? 0) + 1 }
     const plants = Object.fromEntries(['trees', 'shrubs', 'meadow', 'grass', 'flowers'].map((k) => [k, []])), petals = batch('petals')

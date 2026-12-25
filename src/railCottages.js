@@ -65,7 +65,7 @@ function cottage(context, site, i) {
     windowFrame(f, w * 0.19, v, 0.93, w * 0.25, 1.16, trim)
   }
   windowFrame(side, -d * 0.19, 0, 0.94, 1.02, 1.14, trim)
-  for (const k of [-1, 1]) windowFrame(back, k * w / 4, v, 0.91, 0.84, 1.19, trim)
+  for (const k of [-1, 1]) windowFrame(back, k * w / 4, 0, 0.91, 0.84, 1.19, trim)
   box(w * 0.14, eave + rise - 0.43, d * 0.22, .33, 2.46, .33, 0x775748)
   box(w * 0.14, eave + rise + 0.82, d * 0.22, .43, 0.1, .43, 0x524942)
 }
@@ -74,7 +74,7 @@ function cottage(context, site, i) {
 // heights are estimates. Keep these in the same batches as the yard.
 function stationOutbuilding({ frame, rod, garageBatches, strip, gravel }) {
   const { x, z, w, d, a } = formerToilets
-  const { box, local: p } = frame(x, datum, z, a)
+  const { box, on, local: p } = frame(x, datum, z, a)
   const u = w / 2, v = d / 2, trim = 0xd4d0be
   box(0, .16, 0, w + .04, .94, d + .04, 0x595950)
   const wall = (l, r, width) => garageBatches.stone.face([l(.6), r(.6), r(3.28), l(3.28)],
@@ -106,7 +106,7 @@ function stationOutbuilding({ frame, rod, garageBatches, strip, gravel }) {
     const bend = stationSteps[0].to
     for (const at of [2.83, bend, 5.01, last.to]) {
       const height = sill - Math.max(0, (at - bend) / (last.to - bend)) * (sill - last.rise)
-      rod(point(at, height - .16), point(at, height + .93), .025, steel)
+      rod(on(rail.u, -.1, at), point(at, height + .93), .025, steel)
     }
     for (const h of [.45, .93]) {
       rod(point(2.83, sill + h), point(bend, sill + h), .024, steel)

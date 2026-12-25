@@ -429,7 +429,7 @@ export function westRoad({
         u = s * length
       box(u, y + 0.639, 0, span, 1.182, 0.089, colour)
       box(u, y + 1.24, 0, span + 0.027, 0.057, 0.144, 0x797268)
-      box(u - span / 2, y + 0.657, 0, 0.127, 1.418, 0.165, 0x686359)
+      box(u - span / 2, y + 0.582, 0, 0.127, 1.568, 0.165, 0x686359)
       for (let j = 0; j < 8; j++) box(u - span / 2 + (span * j) / 8, y + 0.636, 0, 0.036, 1.17, 0.113, colour)
     }
   }
