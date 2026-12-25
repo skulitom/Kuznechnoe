@@ -16,7 +16,6 @@ import { tiles, wetPatterns } from './flatTiles.js'
 import { tvCabinet } from './tvCabinet.js'
 import { flatWindows, pane, rearWindow } from './flatWindows.js'
 import { sofaCushions } from './fortView.js'
-import { tapeDeck } from './tapeView.js'
 import { teaThings } from './teaView.js'
 import { waterThings } from './waterView.js'
 import { flatLight, flatLightGLSL, survey } from './flatLight.js'
@@ -685,7 +684,6 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
   yield
   const showSofa = sofaCushions(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
   yield
-  const showDeck = tapeDeck(root, labels, group => fittings(group, maps, lights, { sides: 14, ball: [10, 7] }))
   yield
   const showWater = waterThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }), material => lighting(material, lights), glass)
   yield
@@ -705,7 +703,6 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
     }
     showWindows(state)
     if (state.tea) showTea(state.tea, time)
-    if (state.deck) showDeck(state.deck, time)
     showSofa(state.fort, time)
     if (state.water) showWater(state, time)
     light.update(state, ray)

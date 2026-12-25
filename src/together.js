@@ -280,7 +280,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     // The host leaves, and somebody else leads and looks after the town from now on. `late` if
     // that happened while I was away. Then it may have been my own lead.
     onHeir(next, left, mine, late) {
-      if (mine) for (const kept of [fires(), angels(), ropes(), summits(), ...Object.values(home())]) kept?.adopt?.()
+      if (mine) for (const kept of [fires(), angels(), ropes(), summits(), ...Object.values(home())]) kept?.adopt?.(left)
       successor = (left === party.slot ? '' : playerName(left) + tr(' уходит. ', ' left. ')) + (mine ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
       if (late) tell(successor, 6000)
     },
@@ -1057,7 +1057,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
           if (entry.strike || entry.five % 1) invalidate()
           // The figure compares them with the frame before.
           const there = world.swaying?.(p) ?? p
-          entry.avatar.update(even ? { ...there } : sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? home().sofa?.hands(p) ?? home().snow?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
+          entry.avatar.update(even ? { ...there } : sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? home().sofa?.hands(p) ?? home().tape?.hands(p) ?? home().snow?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
           if (plain(p) && (entry.moving > 0 || p.sparkTime || p.lit || p.eating || p.blowing || p.pet != null)) invalidate()
           entry.moving -= dt
         }

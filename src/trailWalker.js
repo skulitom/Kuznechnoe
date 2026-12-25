@@ -9,6 +9,7 @@ import { hanging } from './discModel.js'
 import { discHigh, isSled, sledHigh, sledId } from './sledPlan.js'
 import { wearPack } from './lostModel.js'
 import { again, food, mealPose, openTime, sealed, swallow } from './foodPlan.js'
+import { deckId } from './tapeList.js'
 import { burModel, seedModel } from './forageModel.js'
 import { fluffLeft } from './dandelion.js'
 import { looseMaterial, plantainLeaf } from './forageModel.js'
@@ -413,7 +414,9 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     limb.fist.visible = false
   }
   let besideLeg
-  function holdFood(hand, lying) {
+  const lined = (...axes) => new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(...axes.map(a => new T.Vector3(...a))))
+  const atSide = lined([0, 1, 0], [0, 0, -1], [-1, 0, 0]), onKnees = lined([0, 1, 0], [-1, 0, 0], [0, 0, 1])
+  function holdFood(hand, { lying, seatYaw }) {
     const { kind, way, lips, level } = hand.userData, side = kind !== 'wrap', plate = kind === 'plate'
     carried.place.set((side ? .15 : .19) - .1 * cheer, (lying ? .24 : side ? .335 : .31) + .13 * cheer, -.37 - .13 * cheer)
     carried.turn.setFromEuler(euler.set(plate ? level ? .04 : .2 : lying ? -.5 : 0, side ? .12 : .1, 0))
@@ -423,6 +426,14 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       carried.turn.setFromEuler(euler.set(-.4 - 1.42 * held, .1 * (1 - held), -.06 * (1 - held)))
       lifted.turn.setFromEuler(euler.set(.5, 0, .95))
       lifted.place.set(0, .045, -.165).sub(sip.copy(lips).applyQuaternion(lifted.turn))
+      return
+    }
+    if (kind === 'bar') {
+      // The cassette player hangs beside the leg with its front outward. Whoever sits has it on their knees.
+      const sits = seatYaw != null && !lying
+      hand.userData.item.rotation.x = Math.PI
+      carried.place.set(...(sits ? [.08, .29, -.27] : [.31, -.1, -.01]))
+      carried.turn.copy(sits ? onKnees : atSide)
       return
     }
     if (kind === 'coil') {
@@ -1146,7 +1157,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     lend(p, dt, still, yaw)
     // The sled is not held up in front. Its rope runs back from the fist.
     const cord = p.food === sledId, leads = rides && sitOnSled(p, dt, still)
-    const carrying = !handsFull(doing) && !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food && !cord && !(rides && isSled(p.food))) && !wave && !p.climbing && !p.swimming
+    const carrying = !handsFull(doing) && !(grasp && p.food === deckId) && !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food && !cord && !(rides && isSled(p.food))) && !wave && !p.climbing && !p.swimming
     flung += dt
     drawn += ((carrying && p.pull || 0) - drawn) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 12))
     if (pinch) pinch.visible = false
@@ -1326,7 +1337,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             const hand = meals[p.food]
             held += ((p.roasting ? 1 : 0) - held) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 7))
             if (hand.userData.kind === 'rod') holdRod(hand, p, facing, dt, snap || instant || reduced)
-            else holdFood(hand, p.lying)
+            else holdFood(hand, p)
             bring(limbs[1], hand, mealPoses, reachDown, p.lying)
             if (p.eating && (way === 'bag' || meal.reach)) nibble(hand, meal)
           }

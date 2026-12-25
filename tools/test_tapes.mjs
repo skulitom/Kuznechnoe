@@ -1,122 +1,585 @@
+// The cassette player: taking it along, its cassettes, one player for everybody on a walk, and the
+// hidden cassettes.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { deckHeard, musicRate, musicWave, tunes } from '../src/tapeMusic.js'
-import { apply, casesSpot, cassettes, deckSpot, fresh, playing, readDeck, side, swapping, wind, writeDeck } from '../src/tapePlan.js'
-import { tapePlay } from '../src/tapePlay.js'
+import { badges, goals } from '../src/badges.js'
 import { flatStep } from '../src/flatPlan.js'
-import { spot } from '../src/teaPlan.js'
+import { food, foodIds } from '../src/foodPlan.js'
 import { forageSounds } from '../src/forageSound.js'
+import { fits, kinds, lostPlay } from '../src/lostPlan.js'
+import { pocket } from '../src/pocket.js'
+import { hides } from '../src/rarePlan.js'
+import { coaches, datum, deck, express, railPoint, trainBlocked } from '../src/stationPlan.js'
+import { deckId, isTape, secretTapes, tapeIds, tapeNumber } from '../src/tapeList.js'
+import { deckHeard, musicRate, musicWave, outOfHearing, tunes } from '../src/tapeMusic.js'
+import { apply, beats, caseSpots, cassettes, fresh, home, playing, readDeck, readDeed, side, swapping, wind, writeDeck, writeDeed } from '../src/tapePlan.js'
+import { tapePlay } from '../src/tapePlay.js'
+import { tapeSpots } from '../src/tapeSpots.js'
+import { hidden } from '../src/tapeTunes.js'
+import { spot } from '../src/teaPlan.js'
+import { powerHouse } from '../src/powerHousePlan.js'
 
-const floor = spot([0, 0]).y
-function listener(links = {}) {
-  const heard = [], sent = [], s = { mode: 'walk', yaw: 0, pitch: 0, stairStep: flatStep }
-  const offBy = p => {
-    const dx = p.x - s.x, dy = p.y - floor - 1.6, dz = p.z - s.z, far = Math.hypot(dx, dy, dz)
-    return Math.acos(Math.min(1, (Math.cos(s.pitch) * (-Math.sin(s.yaw) * dx - Math.cos(s.yaw) * dz) - Math.sin(s.pitch) * dy) / far))
-  }
-  let now = 0
-  const play = tapePlay({ s, offBy, sound: kind => heard.push(kind), send: text => sent.push(text), clock: () => now, ...links })
-  const look = (at, from = [4.75, 1.9]) => {
-    const a = spot(from)
-    Object.assign(s, { x: a.x, z: a.z, yaw: Math.atan2(a.x - at.x, a.z - at.z), pitch: Math.atan2(floor + 1.6 - at.y, Math.hypot(a.x - at.x, a.z - at.z)) })
-  }
-  const run = time => { for (let t = 0; t < time - 1e-6; t += 0.05) { now += 50; play.step(0.05) } }
-  return { s, play, look, run, heard, sent, skip: ms => { now += ms } }
+const { abs, acos, atan2, cos, hypot, max, min, sin } = Math
+const floor = spot([0, 0]).y, near = (a, b, by = .02) => abs(a - b) < by
+function memory() {
+  const kept = {}
+  return { getItem: key => kept[key] ?? null, setItem: (key, value) => { kept[key] = value } }
 }
+// Somebody with a bag and two hands. Out of doors the ground is flat and `pond` says where water is.
+function person({ store = memory(), ground = floor, pond = () => undefined, tops = [], ...links } = {}) {
+  const heard = [], sent = [], told = [], s = { mode: 'walk', yaw: 0, pitch: 0, stairStep: flatStep, season: 1, x: 0, z: 0, food: null, foodLeft: 0 }
+  const bag = pocket(() => {}, () => store, null), high = links.high ?? 0
+  const surface = () => ground + high, eye = () => ground + high + 1.6
+  const player = { surface, waterAt: (x, z) => pond(x, z), dropPoint: () => ({ x: s.x - .9 * sin(s.yaw), y: ground + high, z: s.z - .9 * cos(s.yaw) }) }
+  // The floor and the tops of tables: [x, z, half as wide, height].
+  const touch = (feeler, x, y, z, dx, dy, dz, long) => {
+    let best
+    for (const [a, b, r, h] of [[0, 0, 1e4, ground + high], ...tops]) {
+      const far = (h - y) / dy
+      if (dy < 0 && far >= 0 && far <= long && far < (best?.distance ?? Infinity) && abs(x + dx * far - a) <= r && abs(z + dz * far - b) <= r) best = { distance: far, ny: 1, y: h }
+    }
+    return best
+  }
+  const offBy = p => {
+    const dx = p.x - s.x, dy = p.y - eye(), dz = p.z - s.z, far = hypot(dx, dy, dz)
+    return acos(min(1, (cos(s.pitch) * (-sin(s.yaw) * dx - cos(s.yaw) * dz) - sin(s.pitch) * dy) / far))
+  }
+  const hold = id => Object.assign(s, { food: id, foodLeft: id ? bag.portions(id) : 0 })
+  let now = 0
+  const play = tapePlay({ s, player, bag, offBy, touch, eye, hold, sound: kind => heard.push(kind), send: text => sent.push(text), changed: kind => told.push(kind), clock: () => now, ...links })
+  const stand = (x, z, at) => Object.assign(s, { x, z, yaw: atan2(x - at.x, z - at.z), pitch: atan2(eye() - at.y, hypot(x - at.x, z - at.z)) })
+  const look = (at, from = [4.75, 1.9]) => { const a = spot(from); stand(a.x, a.z, at) }
+  const run = time => { for (let t = 0; t < time - 1e-6; t += .05) { now += 50; play.step(.05) } }
+  const me = { s, bag, play, look, stand, run, heard, sent, told, hold, store, player, skip: ms => { now += ms } }
+  run(.1)
+  return me
+}
+const part = (deck, u, up) => ({ x: deck.x + u * cos(deck.a), y: deck.y + up, z: deck.z - u * sin(deck.a) })
+const handle = deck => part(deck, 0, .26), speaker = deck => part(deck, -.15, .06), door = deck => part(deck, .15, .06)
 
-test('a tape is started, stopped and changed, and goes on where it stood', () => {
-  const me = listener()
-  me.look(deckSpot)
-  assert.equal(me.play.target().act, 'play')
-  assert.equal(me.play.use(), 'play')
+// ----- Alone -----
+test('the player goes along in the hand, plays there, and stands wherever it is put down', () => {
+  const me = person(), { s, bag, play } = me
+  me.look(handle(home))
+  assert.equal(play.target().act, 'take')
+  assert.equal(play.use(), 'take')
+  assert.ok(s.food === deckId && bag.portions(deckId) && play.mine() && !s.deck.home)
+  assert.equal(play.press(), 'play')
   me.run(3)
-  assert.equal(me.play.use(), 'stop')
-  me.run(5)
-  assert.ok(Math.abs(me.s.deck.at - 3) < 0.1)
-  assert.equal(me.play.use(), 'play')
-  me.look(casesSpot)
-  assert.deepEqual([me.play.target().act, me.play.target().next], ['swap', 1])
-  assert.equal(me.play.use(), 'swap')
-  assert.ok(!playing(me.s.deck), 'silent while the door is open')
-  me.run(swapping + 0.1)
-  assert.ok(playing(me.s.deck) && me.s.deck.tape === 1)
-  assert.deepEqual(me.heard, ['key', 'key', 'key', 'cassette'])
-  assert.ok(me.heard.every(kind => forageSounds.includes(kind)))
-  for (let i = 0; i < 2; i++) { me.play.use(); me.run(2) }
-  assert.equal(me.s.deck.tape, 0, 'after the last one comes the first')
+  me.stand(40, 60, { x: 40, y: floor, z: 20 })
+  me.run(1)
+  assert.ok(near(s.deck.x, 40) && near(s.deck.z, 60) && near(s.deck.at, 4, .11), 'it comes along and plays on')
+  // Away in the bag it is still heard, but only just.
+  const open = deckHeard(s, s.deck).level
+  me.hold(null)
+  me.run(.1)
+  assert.ok(s.deck.bagged && deckHeard(s, s.deck).level < .7 * open)
+  me.hold(deckId)
+  assert.equal(play.put(), 'put')
+  assert.ok(s.food === null && !bag.portions(deckId) && s.deck.by === null && playing(s.deck))
+  assert.ok(near(s.deck.y, floor) && hypot(s.deck.x - s.x, s.deck.z - s.z) < 1.5, 'on the ground ahead')
+  me.run(2)
+  // From in front, the loudspeaker side stops it and the handle takes it up again.
+  const front = d => [s.deck.x + d * sin(s.deck.a), s.deck.z + d * cos(s.deck.a)]
+  me.stand(...front(1.3), speaker(s.deck))
+  assert.equal(play.target().act, 'stop')
+  assert.equal(play.use(), 'stop')
+  me.stand(...front(1.3), handle(s.deck))
+  assert.equal(play.use(), 'take')
+  // Looking at the desk puts it back where it belongs.
+  me.look(home)
+  assert.equal(me.play.place()?.home, false, 'with nothing in the way it goes on the floor')
+  const desk = person({ tops: [[home.x, home.z, .3, home.y]] })
+  desk.look(handle(home))
+  desk.play.use()
+  desk.look({ ...home, y: home.y })
+  assert.equal(desk.play.put(), 'put')
+  assert.deepEqual([desk.s.deck.home, desk.s.deck.x, desk.s.deck.a], [true, home.x, home.a])
+  assert.ok([...me.heard, ...desk.heard].every(kind => forageSounds.includes(kind)))
 })
 
-test('nobody reaches it from the next room or through a wall, and the key springs up at the end', () => {
-  const me = listener()
-  me.look(deckSpot, [4.9, 0.4])
+test('it is never left in the water, and it goes home when the ice melts', () => {
+  const lake = () => ({ level: floor + .4 }), me = person({ pond: lake }), { s, play } = me
+  me.look(handle(home))
+  play.use()
+  me.stand(300, 300, { x: 300, y: floor, z: 290 })
+  assert.equal(play.put(), 'refused')
+  assert.ok(play.mine())
+  s.season = 3
+  s.onIce = true
+  me.run(.1)
+  assert.equal(play.put(), 'put')
+  me.run(1)
+  assert.ok(!s.deck.home)
+  s.season = 0
+  me.run(.1)
+  assert.ok(s.deck.home && near(s.deck.x, home.x))
+})
+
+test('each cassette is a thing of its own, and one is chosen, put in and played', () => {
+  const me = person(), { s, bag, play } = me
+  // The first one is in the player. The two beside it are taken one by one, and are gone from the desk.
+  assert.deepEqual(caseSpots.map(at => at.tape), [0, 1, 2])
+  for (const at of caseSpots.slice(1)) {
+    me.look(at)
+    assert.deepEqual([play.target()?.act, play.target()?.tape], ['tape', at.tape])
+    assert.equal(play.use(), 'tape')
+    assert.equal(s.food, tapeIds[at.tape])
+    assert.notEqual(play.target()?.tape, at.tape)
+  }
+  me.run(.1)
+  assert.deepEqual(s.deck.beside, [false, false, false])
+  for (const id of ['tape-cat', 'tape-moon']) bag.buyFood(id)
+  me.look(handle(s.deck))
+  play.use()
+  assert.ok(play.more())
+  assert.equal(play.flip(1), 'choose')
+  me.run(.5)
+  assert.deepEqual(s.tapes.list.map(i => tapeIds[i]), ['tape-waltz', 'tape-dance', 'tape-cat', 'tape-moon'], 'what is in the player is not among them')
+  assert.ok(near(s.tapesUp, 1))
+  play.flip(-1)
+  assert.equal(tapeIds[play.chosen()], 'tape-moon', 'round to the last one')
+  play.flip(1); play.flip(1); play.flip(1)
+  assert.equal(tapeIds[play.chosen()], 'tape-cat')
+  assert.deepEqual(play.target(), { act: 'chosen', tape: tapeNumber('tape-cat'), off: 0 })
+  me.heard.length = 0
+  assert.equal(play.press(), 'swap')
+  assert.ok(!playing(s.deck), 'silent while the door is open')
+  assert.ok(bag.portions('tape-guitar') && !bag.portions('tape-cat'), 'the old one comes back into the bag')
+  assert.equal(play.press(), undefined, 'nothing can be pressed meanwhile')
+  me.run(swapping + .1)
+  assert.deepEqual([s.deck.tape, playing(s.deck)], [tapeNumber('tape-cat'), true])
+  assert.deepEqual(me.heard, beats.map(([, kind]) => kind))
+  assert.ok(me.heard.every(kind => forageSounds.includes(kind)))
+  me.run(.5)
+  assert.ok(s.tapes === null && s.food === deckId)
+  // A cassette held in the hand is meant.
+  me.hold('tape-dance')
+  assert.equal(play.press(), 'swap')
+  assert.equal(s.deck.tape, tapeNumber('tape-dance'))
+  me.run(4)
+  play.flip(1)
+  assert.equal(play.cancel(), 'cancel')
+  assert.equal(s.tapes, null)
+})
+
+test('a player that stands there is taken up for another cassette and set back in its place', () => {
+  const me = person(), { s, bag, play } = me
+  bag.buyFood('tape-waltz')
+  me.look(handle(home))
+  play.use()
+  me.stand(100, 100, { x: 100, y: floor, z: 95 })
+  play.put()
+  const { x, z, a } = s.deck
+  me.stand(x + 1.2 * sin(a), z + 1.2 * cos(a), door(s.deck))
+  assert.equal(play.target().act, 'choose')
+  assert.equal(play.use(), 'take')
+  assert.ok(s.tapes?.stage === 'look')
+  me.run(.4)
+  play.press()
+  me.run(swapping + 1)
+  assert.deepEqual([s.deck.by, s.deck.x, s.deck.z, s.deck.a, s.deck.tape], [null, x, z, a, 1])
+  assert.ok(playing(s.deck) && s.food === null)
+})
+
+test('with reduced motion the change is short', () => {
+  const me = person({ reduced: true }), { s, bag, play } = me
+  me.look(handle(home))
+  play.use()
+  assert.ok(!play.more(), 'nothing to choose from')
+  bag.buyFood('tape-waltz')
+  play.flip(1)
+  me.run(.05)
+  assert.equal(s.tapesUp, 1)
+  play.press()
+  me.run(1)
+  assert.ok(playing(s.deck) && s.deck.tape === 1)
+})
+
+test('nobody reaches the desk from the next room, and the key springs up at the end of a side', () => {
+  const me = person()
+  me.look(handle(home), [4.9, .4])
   assert.equal(me.play.target(), undefined)
-  me.look(deckSpot, [4.6, 3])
-  assert.equal(me.play.target(), undefined)
-  const deck = { ...fresh(), on: true, at: side - 0.04 }
-  assert.ok(wind(deck, 0.05))
+  const deck = { ...fresh(), on: true, at: side - .04 }
+  assert.ok(wind(deck, .05))
   assert.deepEqual([deck.on, deck.at], [false, 0])
   assert.ok(!apply(deck, 'stop') && apply(deck, 'play') && !apply(deck, 'play'))
 })
 
-test('friends hear the same place on the same tape, and the host decides', () => {
-  const host = listener(), asked = [], guest = listener({ guest: () => true, ask: text => asked.push(text) })
-  guest.look(deckSpot)
-  assert.equal(guest.play.use(), 'play')
-  assert.deepEqual(asked, ['play'])
-  assert.ok(!guest.s.deck.on, 'only once the host agrees')
-  assert.equal(guest.play.target(), undefined, 'one press is enough')
-  const pose = { ...spot([4.75, 1.9]) }
-  assert.ok(!host.play.requested('play', { ...pose, x: pose.x + 9 }))
-  assert.ok(!host.play.requested('play', { ...pose, y: pose.y - 3 }), 'not from the flat below')
-  assert.ok(!host.play.requested('eject', pose))
-  assert.ok(host.play.requested('play', pose))
-  assert.ok(guest.play.match(host.sent.at(-1)))
-  assert.deepEqual(guest.heard, ['key'])
-  host.run(12); guest.run(12)
-  assert.ok(playing(guest.s.deck) && Math.abs(guest.s.deck.at - host.s.deck.at) < 0.2)
-  // The host's page slept for a while.
-  host.look(deckSpot, [4.6, 3])
+test('the bag keeps the cassettes and lends the player, and neither fills it up', () => {
+  const store = memory(), me = person({ store }), { s, bag, play } = me
+  bag.buyFood('tape-moon')
+  bag.note('tapes', 'tape-moon')
+  me.look(handle(home))
+  play.use()
+  assert.ok(!kinds(s, bag).some(i => i.id === deckId || isTape(i.id)))
+  assert.ok(fits(s, bag, deckId, ...tapeIds))
+  const later = person({ store })
+  assert.ok(later.bag.portions('tape-moon') && !later.bag.portions(deckId) && later.bag.noted.tapes.has('tape-moon'))
+  assert.ok(later.s.deck.home, 'on the next visit it is on the desk')
+})
+
+// ----- Together -----
+// A walk with a host and guests. Everything the host says reaches every guest.
+function walk(count, more = {}) {
+  const people = [], poses = () => people.map((p, i) => ({ slot: i, x: p.s.x, y: floor, z: p.s.z, yaw: p.s.yaw, food: p.s.food, tapes: !!p.s.tapes }))
+  const lost = new Set(), others = i => () => people.length ? poses().filter(p => p.slot !== i && !lost.has(p.slot)) : []
+  // Questions are on their way for a moment.
+  const wire = [], deliver = () => { for (const [text, i] of wire.splice(0)) if (!lost.has(i)) people[0].play.requested(text, poses()[i], i) }
+  const join = i => people[i] = person({
+    ...more, slot: () => i, friends: others(i), guest: () => i > 0,
+    send: text => { for (const [k, p] of people.entries()) if (k && !lost.has(k)) p.play.match(text) },
+    ask: text => wire.push([text, i]),
+  })
+  for (let i = 0; i < count; i++) join(i)
+  return { people, join, lost, run(time) {
+    for (let t = 0; t < time - 1e-6; t += .05) {
+      deliver()
+      people.forEach((p, i) => lost.has(i) || p.run(.05))
+    }
+  } }
+}
+const same = (a, b) => {
+  for (const key of ['tape', 'on', 'by', 'home']) assert.equal(a.s.deck[key], b.s.deck[key], key)
+  assert.ok(near(a.s.deck.at, b.s.deck.at, .2), 'at the same place on the tape')
+  for (const key of ['x', 'y', 'z']) assert.ok(near(a.s.deck[key], b.s.deck[key], .02), key)
+}
+
+test('there is one player on a walk: a guest carries it to the beach and everybody hears it', () => {
+  const { people: [host, guest], run } = walk(2)
+  guest.bag.buyFood('tape-waltz')
+  guest.look(handle(home))
+  host.look(handle(home), [4.5, 2])
+  assert.equal(guest.play.use(), 'take')
+  assert.ok(!guest.play.mine(), 'only once the host agrees')
+  run(.05)
+  assert.ok(guest.play.mine() && guest.s.food === deckId && !host.play.mine() && host.s.deck.by === 1)
+  assert.equal(host.play.target()?.act, undefined, 'it is in the hands of somebody else')
+  guest.stand(500, 40, { x: 500, y: floor, z: 0 })
+  run(.2)
+  assert.equal(guest.play.flip(1), 'choose')
+  run(.4)
+  // The host sees it held up in front of the friend, in both hands.
+  const pose = { slot: 1, x: 500, y: floor, z: 40, yaw: guest.s.yaw, food: deckId, tapes: true }
+  assert.ok(host.play.held(pose).y > floor + .8 && host.play.hands(pose).length === 2)
+  assert.equal(host.play.hands({ ...pose, tapes: false }), null)
+  assert.equal(guest.play.press(), 'swap')
+  run(swapping + 5)
+  same(host, guest)
+  assert.ok(playing(host.s.deck) && host.s.deck.tape === 1)
+  assert.equal(guest.play.put(), 'put')
+  run(.1)
+  same(host, guest)
+  // Whoever comes along may take it over.
+  host.stand(host.s.deck.x + 1.2 * sin(host.s.deck.a), host.s.deck.z + 1.2 * cos(host.s.deck.a), handle(host.s.deck))
+  assert.equal(host.play.use(), 'take')
+  run(1)
+  same(host, guest)
+  assert.ok(host.play.mine() && !guest.bag.portions(deckId))
+  // Or it is handed over.
+  guest.stand(host.s.x + 1, host.s.z, { x: host.s.x, y: floor + 1, z: host.s.z })
+  assert.equal(host.play.give(1), 'give')
+  assert.ok(guest.play.mine() && guest.bag.portions(deckId) && !host.bag.portions(deckId))
+  assert.equal(guest.told.at(-1), 'given')
+})
+
+test('two hands at the same time get one player, and nobody takes it from far away', () => {
+  const { people: [host, a, b], run } = walk(3)
+  for (const p of [a, b]) p.look(handle(home))
+  assert.equal(a.play.use(), 'take')
+  assert.equal(b.play.use(), 'take')
+  run(2)
+  assert.ok(a.play.mine() && !b.play.mine() && !b.bag.portions(deckId) && b.s.food === null)
+  const pose = { x: a.s.x, y: floor, z: a.s.z }
+  for (const [text, at, by] of [['stop', pose, 2], ['put home', pose, 2], ['swap 3', pose, 2], ['give 2', pose, 2], ['take', pose, 2], ['eject', pose, 1], ['give 7', pose, 1]]) assert.ok(!host.play.requested(text, at, by), text)
+  a.stand(200, 200, { x: 200, y: floor, z: 190 })
+  run(.1)
+  a.play.put()
+  run(.1)
+  assert.ok(!host.play.requested('take', { x: 200, y: floor + 3, z: 199 }, 2), 'not from another floor')
+  assert.ok(!host.play.requested('take', { x: 210, y: floor, z: 199 }, 2))
+  assert.ok(!host.play.requested('put g99999,0,0,0', pose, 1))
+})
+
+test('whoever joins later hears the same place on the tape, and a refresh changes nothing', () => {
+  const party = walk(2), { people, run, join } = party, [host, guest] = people
+  guest.bag.buyFood('tape-waltz')
+  guest.look(handle(home))
+  guest.play.use()
+  run(.1)
+  guest.play.flip(1)
+  guest.play.press()
+  run(swapping + 20)
+  // A late one gets the whole row, in the middle of the tape and while it is carried.
+  const late = join(2)
+  assert.ok(late.play.match(host.play.row()))
+  run(.1)
+  same(host, late)
+  assert.ok(playing(late.s.deck) && late.s.deck.by === 1 && !late.play.mine())
+  // The host's page is loaded anew and reads the row that it had kept. The friend who has the player
+  // walks on, and is only back on the line after a few seconds.
+  const row = host.play.row(), again = join(0)
+  Object.assign(again.s, { x: host.s.x, z: host.s.z })
+  party.lost.add(1)
+  assert.ok(again.play.match(row))
+  again.run(6)
+  assert.equal(again.s.deck.by, 1, 'it is not left anywhere meanwhile')
+  guest.stand(guest.s.x + 12, guest.s.z, { x: 0, y: 0, z: 0 })
+  guest.run(6)
+  party.lost.delete(1)
+  party.run(.1)
+  same(again, guest)
+  assert.ok(playing(again.s.deck) && again.s.deck.by === 1, 'and the friend goes on carrying it')
+  // The one who carries it does: it stands there for a moment, and is in the hand again.
+  party.lost.add(1)
+  again.run(.1)
+  assert.ok(again.s.deck.by === null && playing(again.s.deck) && near(again.s.deck.x, guest.s.x))
+  party.lost.delete(1)
+  const back = join(1)
+  Object.assign(back.s, { x: guest.s.x, z: guest.s.z })
+  back.play.match(row)
+  back.play.match(again.play.row())
+  party.run(.2)
+  assert.ok(back.play.mine() && back.s.food === deckId && again.s.deck.by === 1)
+  same(again, back)
+})
+
+test('when somebody leaves it stands where they were, and a new leader carries on', () => {
+  const party = walk(3), { people: [host, a, b], run, lost } = party
+  a.look(handle(home))
+  a.play.use()
+  run(.1)
+  a.play.press()
+  a.stand(700, 300, { x: 700, y: floor, z: 290 })
+  run(2)
+  lost.add(1)
+  run(.1)
+  assert.ok(host.s.deck.by === null && playing(host.s.deck) && near(host.s.deck.x, 700) && near(host.s.deck.y, floor))
+  same(host, b)
+  // Now the host has it and goes, and b leads with the number 2.
+  host.stand(host.s.deck.x + 1, host.s.deck.z, handle(host.s.deck))
+  host.play.use()
+  run(1)
+  const heir = person({ slot: () => 2, friends: () => [], guest: () => false })
+  Object.assign(heir.s, { x: 690, z: 300 })
+  heir.play.match(host.play.row())
+  Object.assign(heir.s.deck, { x: 701, z: 300, low: floor })
+  heir.play.adopt(0)
+  heir.run(.1)
+  assert.ok(heir.s.deck.by === null && playing(heir.s.deck) && near(heir.s.deck.x, 701))
+  assert.ok(near(heir.s.deck.at, host.s.deck.at, .3))
+  heir.stand(701, 301.2, handle(heir.s.deck))
+  assert.equal(heir.play.use(), 'take')
+  assert.ok(heir.play.mine())
+})
+
+test('on a slow page the tape keeps up with the clock', () => {
+  let now = 0
+  const s = { mode: 'walk', yaw: 0, pitch: 0, stairStep: flatStep, season: 1, x: 0, z: 0, food: null }
+  const play = tapePlay({ s, offBy: () => 9, clock: () => now })
+  s.deck.on = true
+  // Three frames a second, of which the game counts a tenth of a second each.
+  for (let i = 0; i < 90; i++) play.step(.1, now += 333)
+  assert.ok(near(s.deck.at, 30, .15), String(s.deck.at))
+  // Frames that come a little early or late change nothing.
+  for (let i = 0; i < 600; i++) { now += 16 + 9 * (i % 2 ? 1 : -1); play.step(.016, now) }
+  assert.ok(near(s.deck.at, 39.6, .2), String(s.deck.at))
+  // A host in the background makes up for a second in ten steps.
+  for (let i = 0; i < 10; i++) play.step(.1, now += 100)
+  assert.ok(near(s.deck.at, 40.6, .2), String(s.deck.at))
+})
+
+test('whoever does not come back leaves it where they were last seen', () => {
+  for (const pond of [undefined, () => ({ level: floor + .5 })]) {
+    const { people: [host, guest], run } = walk(2)
+    guest.look(handle(home))
+    guest.play.use()
+    run(.1)
+    guest.stand(400, 90, { x: 400, y: floor, z: 0 })
+    run(1)
+    const back = person({ slot: () => 0, friends: () => [], guest: () => false, pond })
+    back.play.match(host.play.row())
+    back.run(19)
+    assert.equal(back.s.deck.by, 1)
+    back.run(2)
+    assert.equal(back.s.deck.by, null)
+    if (pond) assert.ok(back.s.deck.home, 'nobody finds it in the lake')
+    else assert.ok(near(back.s.deck.x, 400) && near(back.s.deck.z, 90) && near(back.s.deck.y, floor))
+  }
+})
+
+test('after a refresh it is in the hand again, alone too', () => {
+  const me = person()
+  me.look(handle(home))
+  me.play.use()
+  me.play.press()
+  me.run(5)
+  const again = person()
+  Object.assign(again.s, { x: me.s.x, z: me.s.z })
+  again.play.match(me.play.row())
+  again.run(.1)
+  assert.ok(again.play.mine() && again.s.food === deckId && playing(again.s.deck) && again.s.deck.at > 4.5)
+})
+
+test('a sleeping page catches up, and an answer that never comes does no harm', () => {
+  const { people: [host] } = walk(1)
+  host.look(handle(home))
+  host.play.use()
+  host.play.press()
+  host.run(2)
   host.skip(20000)
-  assert.ok(host.play.requested('stop', pose))
-  assert.ok(Math.abs(host.s.deck.at - 32) < 0.3)
+  assert.ok(host.play.requested('give 0', { x: 0, y: 0, z: 0 }, 1) === false)
+  assert.ok(near(host.s.deck.at, 22, .3))
+  const lonely = person({ guest: () => true, ask: () => true, slot: () => 1 })
+  lonely.look(handle(home))
+  assert.equal(lonely.play.use(), 'take')
+  assert.equal(lonely.play.target(), undefined, 'one press is enough')
+  lonely.run(2)
+  assert.ok(!lonely.play.mine() && lonely.play.target()?.act === 'take')
 })
 
 test('the state survives the wire, and nonsense does not', () => {
-  const deck = { tape: 2, on: true, at: 61.24 }
-  assert.deepEqual(readDeck(writeDeck(deck)), { deck: { tape: 2, on: true, at: 61.2 } })
-  assert.equal(readDeck(writeDeck(deck, 'swap')).act, 'swap')
-  for (const bad of [undefined, 7, '', '3 1 0', '0 2 0', '0 1 -4', '0 1 9999', '0 1 10 dance', '0 1']) assert.equal(readDeck(bad), undefined, String(bad))
+  const stands = { ...fresh(), tape: 7, on: true, at: 61.24, home: false, x: -823.12, y: 44.5, z: -1540.07, a: 1.25 }
+  const back = readDeck(writeDeck(stands)).deck
+  for (const key of ['tape', 'on', 'home', 'by']) assert.equal(back[key], stands[key])
+  for (const key of ['at', 'x', 'y', 'z', 'a']) assert.ok(near(back[key], stands[key], .051), key)
+  const busy = readDeck(writeDeck({ ...stands, by: 3, swap: 1.4, at: 0 }, 'swap'))
+  assert.ok(busy.act === 'swap' && busy.deck.by === 3 && near(busy.deck.swap, 1.4, .051))
+  const held = readDeck(writeDeck({ ...stands, by: 2, low: 43.6 })).deck
+  assert.ok(held.by === 2 && near(held.low, 43.6) && near(held.x, stands.x))
+  assert.ok(readDeck(writeDeck(fresh())).deck.home)
+  for (const bad of [undefined, 7, '', '99 1 0', '0 2 0', '0 1 9999', '0 1 10 dance', '0 1', '0 1 10 b99', '0 1 10 b1g2', '0 1 10 g1,2', '0 1 10 gx,1,1,1']) assert.equal(readDeck(bad), undefined, String(bad))
+  const at = { home: false, x: 12.3, y: 4.5, z: -6.7, a: .5 }
+  for (const [act, what] of [['play'], ['take'], ['give', 4], ['swap', 5], ['put', at], ['put', { home: true, ...home }]]) {
+    const deed = readDeed(writeDeed(act, what))
+    assert.equal(deed.act, act)
+    if (typeof what === 'number') assert.equal(deed.what, what)
+  }
+  for (const bad of [undefined, '', 'left', 'swap', 'swap 99', 'give x', 'put', 'put here', 'open']) assert.ok(!readDeed(bad), String(bad))
 })
 
+// ----- The music -----
 test('the music is quiet, clean, in time and goes round without a click', () => {
   assert.equal(tunes.length, cassettes.length)
+  assert.deepEqual(Object.keys(hidden).length, secretTapes.length)
   for (const [i, name] of tunes.entries()) {
-    const run = musicWave(i)
+    const run = musicWave(i, hidden)
     let next, slowest = 0
     do {
       const start = performance.now()
       next = run.next()
-      slowest = Math.max(slowest, performance.now() - start)
+      slowest = max(slowest, performance.now() - start)
     } while (!next.done)
     const wave = next.value, seconds = wave.length / musicRate
     let sum = 0, peak = 0, mean = 0
-    for (const v of wave) { sum += v * v; mean += v; peak = Math.max(peak, Math.abs(v)) }
+    for (const v of wave) { sum += v * v; mean += v; peak = max(peak, abs(v)) }
     assert.ok(seconds > 45 && seconds < 60, name)
-    assert.ok(peak < 0.7 && peak > 0.3, name + peak)
-    assert.ok(Math.abs(mean / wave.length) < 1e-3, name)
-    assert.ok(Math.abs(Math.sqrt(sum / wave.length) - 0.115) < 0.01, name)
+    assert.ok(peak < .7 && peak > .3, name + peak)
+    assert.ok(abs(mean / wave.length) < 1e-3, name)
+    assert.ok(abs(Math.sqrt(sum / wave.length) - .115) < .01, name)
     // The step over the seam is like any other.
     let step = 0
-    for (let k = 1; k < 4000; k++) step = Math.max(step, Math.abs(wave[k] - wave[k - 1]))
-    assert.ok(Math.abs(wave[0] - wave.at(-1)) <= step * 1.5 + 0.01, name)
+    for (let k = 1; k < 24000; k++) step = max(step, abs(wave[k] - wave[k - 1]))
+    assert.ok(abs(wave[0] - wave.at(-1)) <= step * 1.5 + .01, name)
     assert.ok(slowest < 60, `${name} holds up a frame for ${slowest} ms`)
   }
 })
 
-test('it is heard best beside it, dully from the other rooms, and not outside the flat', () => {
-  const at = (x, d) => deckHeard({ ...spot([x, d]), stairStep: flatStep }), near = at(4.75, 1.9), hall = at(4.8, 0.3), lounge = at(1.4, 5), kitchen = at(1.5, -4.4)
-  assert.ok(near.level > hall.level && hall.level > lounge.level && lounge.level > 0 && kitchen.level < 0.02)
-  assert.ok(near.tone > hall.tone && hall.tone > kitchen.tone && near.level < 0.3)
-  assert.equal(deckHeard({ ...spot([4.75, 1.9]), stairStep: flatStep - 16 }).level, 0)
-  assert.equal(deckHeard({ ...spot([20, 1.9]), stairStep: flatStep }).level, 0)
+test('it is heard best beside it, dully from other rooms, and fades along the beach', () => {
+  const desk = fresh(), at = (x, d, step = flatStep) => deckHeard({ ...spot([x, d]), stairStep: step }, desk)
+  const by = at(4.75, 1.9), hall = at(4.8, .3), lounge = at(1.4, 5), kitchen = at(1.5, -4.4)
+  assert.ok(by.level > hall.level && hall.level > lounge.level && lounge.level > 0 && kitchen.level < .02)
+  assert.ok(by.tone > hall.tone && hall.tone > kitchen.tone && by.level < .3)
+  assert.ok(at(20, 1.9).level < .012, 'hardly at all outside the house')
+  const out = { ...fresh(), home: false, x: -823, y: 44.4, z: -1520 }, heard = far => deckHeard({ x: -823 + far, z: -1520, stairStep: 0 }, out)
+  let before = heard(1)
+  assert.ok(before.level > .2 && before.level < .35)
+  for (const far of [4, 9, 20, 40, 60]) {
+    const now = heard(far)
+    assert.ok(now.level < before.level && now.tone < before.tone && now.level > 0, String(far))
+    before = now
+  }
+  assert.ok(heard(25).level > .008 && heard(outOfHearing + 1).level === 0)
+  // Through a wall it is dull, whichever side one is on.
+  const wall = deckHeard({ x: -820, z: -1520, stairStep: 0 }, out, x => x > -821 ? 'hut' : null)
+  assert.ok(wall.level < .4 * heard(3).level && wall.tone < 1200)
+})
+
+// ----- The hidden cassettes -----
+test('six cassettes are hidden, each with a tune, a name and a place in the badge', () => {
+  assert.equal(secretTapes.length, 6)
+  assert.deepEqual(tapeSpots.map(it => it.id), secretTapes)
+  assert.equal(goals.tapes, 6)
+  assert.ok(badges.tapes)
+  // The numbers in the list of food are what friends are sent, so new things only come at its end.
+  const first = foodIds.indexOf(deckId)
+  assert.deepEqual(foodIds.slice(first, first + 1 + tapeIds.length), [deckId, ...tapeIds])
+  for (const id of tapeIds) assert.ok(food(id).name.every(Boolean) && food(id).ask.every(Boolean) && cassettes[tapeNumber(id)].title.every(Boolean))
+  for (const [i, a] of tapeSpots.entries()) {
+    for (const b of tapeSpots.slice(i + 1)) assert.ok(hypot(a.x - b.x, a.z - b.z) > 150, `${a.id} and ${b.id}`)
+    for (const [x, z] of hides) assert.ok(hypot(a.x - x, a.z - z) > 6, a.id)
+  }
+})
+
+test('a hidden cassette is found once by every walker, and is home again on the next visit', () => {
+  const bag = pocket(() => {}, () => memory(), null), s = { mode: 'walk', season: 1, pitch: 0, yaw: 0 }, player = { surface: () => 0 }
+  const finds = lostPlay({ s, player, bag, ground: () => 0, hidden: tapeSpots.map(it => ({ ...it, y: undefined, up: 0 })) }), it = tapeSpots[0]
+  Object.assign(s, { x: it.x, z: it.z + .3 })
+  assert.equal(finds.target()?.id, it.id)
+  bag.note('tapes', it.id)
+  assert.equal(finds.target(), undefined)
+  assert.ok(finds.gone(it.id, it) && !finds.gone(tapeSpots[1].id, tapeSpots[1]))
+})
+
+// Whether somebody who stands somewhere can walk to where the hand reaches the cassette.
+function reached(player, s, spot, y, from, { step = .4, most = 40, level = () => player.surface(s.x, s.z) } = {}) {
+  const name = (i, j) => i + ' ' + j, seen = new Set([name(0, 0)]), queue = [[0, 0]], start = [...from]
+  const at = (i, j) => [start[0] + i * step, start[1] + j * step]
+  const up = (u, v) => player.surface(u, v)
+  while (queue.length) {
+    const [i, j] = queue.shift(), [x, z] = at(i, j), here = up(x, z)
+    if (hypot(x - spot.x, z - spot.z) < 1.9 && abs(y - here) < 1.55) return true
+    for (const [u, v] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      const [a, b] = at(u, v)
+      if (seen.has(name(u, v)) || hypot(u, v) * step > most || player.blockedAt(a, b, here + .5) || abs(up(a, b) - here) > .45) continue
+      seen.add(name(u, v))
+      queue.push([u, v])
+    }
+  }
+  return false
+}
+
+test('those on the ground and in rooms lie in the open, and one can walk up to them', async () => {
+  const { floor: land, terrain, visitor, water, trees } = await import('./land.mjs')
+  const [rock, train, fire, , shelf] = tapeSpots
+  const heightOf = it => it.y ? it.y(terrain) : land(it.x, it.z) + it.up
+  for (const it of [rock, fire]) {
+    // From twenty metres away on some side.
+    const y = heightOf(it), ways = Array.from({ length: 12 }, (_, k) => [it.x + 20 * sin(k * Math.PI / 6), it.z + 20 * cos(k * Math.PI / 6)])
+    const { s, player } = visitor(...ways[0])
+    assert.ok(!player.waterAt(it.x, it.z), it.id)
+    assert.ok(ways.filter(from => !player.blockedAt(...from, player.surface(...from) + .5) && reached(player, s, it, y, from)).length > 3, `${it.id} cannot be reached`)
+  }
+  // The view opens below the rock.
+  assert.ok(Array.from({ length: 16 }, (_, k) => land(rock.x + 4 * sin(k * Math.PI / 8), rock.z + 4 * cos(k * Math.PI / 8))).some(y => y < heightOf(rock) - 3))
+  // Along the train from an open door, and into the old substation from inside its door.
+  const entry = railPoint(coaches[1].doors.find(d => d.open).u, express.w), ride = { surface: () => datum + deck, blockedAt: trainBlocked }
+  assert.ok(reached(ride, {}, train, heightOf(train), entry, { step: .15 }), 'the train')
+  const inside = powerHouse.point(7.6, 1.2), house = visitor(...inside)
+  assert.ok(reached(house.player, house.s, shelf, heightOf(shelf), inside, { step: .3 }), 'the substation')
+})
+
+test('those up high lie on the floors that ladders lead to', async () => {
+  const { usedParts } = await import('./usedPhotos.mjs'), { ladders } = await import('../src/ladders.js')
+  await usedParts(16, t => {
+    const list = ladders(t.H)
+    for (const [it, way] of [[tapeSpots[3], list[0].exits.at(-1)], [tapeSpots[5], list[6].exits.at(-1)]]) {
+      const y = it.y(t.H)
+      assert.ok(near(way.y, y, .1), `${it.id} is at ${y} and the ladder ends at ${way.y}`)
+      // Nothing is above it, and the floor goes on all the way from the ladder.
+      const long = hypot(it.x - way.x, it.z - way.z)
+      assert.ok(long < 18, it.id)
+      if (it === tapeSpots[5]) for (let d = 0; d <= long; d += .5) assert.ok(near(t.roof.height(way.x + (it.x - way.x) * d / long, way.z + (it.z - way.z) * d / long), y, .1), `${it.id}: ${d} m`)
+    }
+  })
 })

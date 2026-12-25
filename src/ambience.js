@@ -33,7 +33,7 @@ import { rushLevel, sledRate, sledTone, sledWave } from './sledSound.js'
 import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { under } from './dive.js'
 import { hums, humMap, humLoop } from './townHums.js'
-import { deckSpot, playing as tapeRuns } from './tapePlan.js'
+import { own as ownTapes, playing as tapeRuns } from './tapePlan.js'
 import { deckHeard, musicRate, musicWave } from './tapeMusic.js'
 import { runRate, waterVoices } from './tapSound.js'
 import { spot } from './teaPlan.js'
@@ -510,12 +510,12 @@ export function walkAmbience(data, state, notify) {
   }
   // The nearest campfire, while there is one to hear.
   let blaze, burning
-  // The cassette player in the flat. The tape stands at the same place for everybody, and another
-  // room only hears it dully, through the doorways.
+  // The cassette player, wherever it is. The tape stands at the same place for everybody, and through
+  // a wall it is only heard dully.
   let tune
   function syncDeck() {
     const deck = state.deck, time = context.currentTime
-    const { level, tone } = active && state.mode === 'walk' && !last?.onRoof && deck && tapeRuns(deck) ? deckHeard(state) : { level: 0 }
+    const { level, tone } = active && state.mode === 'walk' && deck && tapeRuns(deck) ? deckHeard(state, deck, roomAround) : { level: 0 }
     if (tune && (level < .0005 || tune.tape !== deck.tape)) {
       tune.gain.gain.setTargetAtTime(0, time, .03)
       tune.src?.stop(time + .25)
@@ -532,11 +532,15 @@ export function walkAmbience(data, state, notify) {
       if (pan) chain.connect(pan).connect(master)
       else chain.connect(master)
       // Played note by note the first time that somebody listens to it.
-      Promise.resolve(stage.sound('tape' + deck.tape, () => inSlices(function* () {
-        const wave = yield* musicWave(it.tape), buffer = context.createBuffer(1, wave.length, musicRate)
-        buffer.getChannelData(0).set(wave)
-        return buffer
-      }()))).then(buffer => { if (tune === it) it.buffer = buffer })
+      // The hidden tunes are fetched only then.
+      Promise.resolve(stage.sound('tape' + deck.tape, async () => {
+        const { hidden } = it.tape < ownTapes ? {} : await import('./tapeTunes.js')
+        return inSlices(function* () {
+          const wave = yield* musicWave(it.tape, hidden), buffer = context.createBuffer(1, wave.length, musicRate)
+          buffer.getChannelData(0).set(wave)
+          return buffer
+        }())
+      })).then(buffer => { if (tune === it) it.buffer = buffer }).catch(() => {})
     }
     if (tune.buffer) {
       // Start it where it has got to, and again if it has fallen out of step with the friends.
@@ -551,10 +555,10 @@ export function walkAmbience(data, state, notify) {
         tune.from = time - deck.at
       }
     }
-    const dx = deckSpot.x - state.x, dz = deckSpot.z - state.z
+    const dx = deck.x - state.x, dz = deck.z - state.z
     tune.gain.gain.setTargetAtTime(level, time, .12)
     tune.filter.frequency.setTargetAtTime(tone, time, .15)
-    tune.pan?.pan.setTargetAtTime(.5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.4, Math.hypot(dx, dz)), time, .12)
+    tune.pan?.pan.setTargetAtTime(deck.mine ? .12 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.4, Math.hypot(dx, dz)), time, .12)
   }
   // Taps, the shower and the cistern of the flat.
   let plumbing
