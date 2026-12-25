@@ -229,12 +229,13 @@ export const wallTiles = surface => surface(512, 512, g => {
 // `fine` makes the chips smaller.
 export const terrazzo = (surface, { wide, deep, fine }) => {
   const W = 1536, H = 896
-  return away(surface, 'terrazzo', { wide, deep, fine })(W, H, g => {
+  return away(surface, 'terrazzo', { wide, deep, fine })(W, H, function* (g) {
     const random = chance(1977), sx = W / wide, sy = H / deep
     g.fillStyle = '#b3aea3'
     g.fillRect(0, 0, W, H)
     const chips = ['#e9e4d8', '#8d8a84', '#c79a86', '#f3efe6', '#6f6d6a', '#d8c7a8', '#a8685a', '#cfcac0']
     for (let i = 0; i < 9000 / fine ** 2; i++) {
+      if (i % 300 === 299) yield
       const x = random() * W, y = random() * H, r = (1.5 + random() ** 2 * 7) * fine, a = random() * 6
       g.fillStyle = chips[floor(random() * chips.length)]
       g.beginPath()

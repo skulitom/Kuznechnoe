@@ -111,6 +111,22 @@ test('a step that is late makes them wait, and then they go on from there', () =
   assert.ok(pace.status().wait < 270)
 })
 
+test('a hitch every second is remembered until the next one, however many steps come in between', () => {
+  const pace = evenPace(), shown = { ...base }
+  let still = 0, was, held = 0
+  for (let i = 0; i < 1800; i++) {
+    const now = i * 1000 / 60
+    // Everything waits for a tenth of a second, and then it all comes at once.
+    if (now % 1200 < 100) held++
+    else for (; held >= 0; held--) pace.hear({ ...base, x: (i - held) * .1 }, Math.round((i - held) * 1000 / 60), now, shown)
+    held = max(0, held)
+    pace.step(1 / 60, now, shown)
+    if (i > 300 && shown.x - was < .02) still++
+    was = shown.x
+  }
+  assert.equal(still, 0)
+})
+
 test('old news that somebody stands there does not hold up their next steps', () => {
   const pace = evenPace(), shown = { ...base }, letters = [], place = t => .003 * (min(t, 2000) + max(0, t - 3500))
   for (let t = 0; t < 5000; t += 33) if (t < 2030 || t > 3490) letters.push([t + 30, t, { ...base, z: place(t) }])

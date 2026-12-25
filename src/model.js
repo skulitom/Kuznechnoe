@@ -145,7 +145,7 @@ import { hangLamp, roadsidePosts } from './lampPosts.js'
 import { stairwell } from './stairwell.js'
 import { residences } from './residences.js'
 import { rand } from './landscape.js'
-import { paintLater } from './latePaint.js'
+import { letGo, paintLater } from './latePaint.js'
 import { frontNumbers, houseFronts, sandNumbers, vergeSand } from './streetPaint.js'
 import { roofSnow } from './roofSnow.js'
 
@@ -158,7 +158,7 @@ let shop
 // Lend the workers of a paint shop to the town. Without them, or once the shop
 // is closed, the page paints everything itself.
 export const paintWith = help => { shop = help }
-function surface(width, height, draw, { away, ...options } = {}) {
+export function surface(width, height, draw, { away, ...options } = {}) {
   const map = new T.Texture()
   function paint() {
     const cv = document.createElement('canvas')
@@ -170,6 +170,9 @@ function surface(width, height, draw, { away, ...options } = {}) {
     map.image = cv
     map.needsUpdate = true
     if (strokes?.next) paintLater(map, strokes)
+    // The graphics card has it from then on, and the page can paint it again. On a phone the
+    // sheets of all the rooms would take 350 MB.
+    if (away) map.onUpdate = () => letGo(map, paint)
   }
   if (!away || !shop?.order(map, away, paint)) paint()
   map.anisotropy = 8
@@ -1411,23 +1414,33 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   crossingYard({ frame, H, rod, solid, plants, garageBatches, roadLookup }, data.buildings)
   zelyonaya({ frame, H, rod, cable, solid, tops, plants, garageBatches, strip, gravel })
   zelyonayaStreet({ H, V, frame, rod, cable, solid, tops, apron, strip, gravel, plants, garageBatches, roadLookup })
+  await breathe()
   zaozyornayaStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, scene, season })
+  await breathe()
   ladozhskayaStreet({
     data, H, V, frame, rod, cable, solid, tops, apron, asphalt, gravel, roads, strip, boulder, plants, petals, garageBatches, roadLookup, Batch, surface, scene, season, overcast,
   })
+  await breathe()
   const hasOutskirts = data.buildings.some(([id]) => id === schoolHouse)
   if (hasOutskirts) shkolnayaStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, asphalt, roads, plants, petals, garageBatches, roadLookup, Batch, surface, scene, boulder })
+  await breathe()
   if (data.buildings.some(([id]) => id === markHouse)) almazStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
   if (data.buildings.some(([id]) => id === markHouse)) gardenStreets({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
+  await breathe()
   if (data.buildings.some(([id]) => id === markHouse)) backyards({ H, V, frame, rod, cable, solid, strip, footway, garageBatches })
   if (hasOutskirts) tsentralnayaHomes({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
+  await breathe()
   if (hasOutskirts) novostroyekVerges({ data, H, V, frame, rod, cable, solid, plants })
   southRoadside({ data, frame, H, V, scene, rod, cable, solid, tops, plants, petals, surface, season, Batch, garageBatches, strip, gravel, roads, boulder })
+  await breathe()
   stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
   dutyPost({ H, frame, rod, solid, tops, plants, petals, garageBatches, Batch, surface, scene, roadLookup })
+  await breathe()
   if (data.buildings.some(([id]) => id === bendHouseId))
     railBend({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, asphalt, Batch, scene, surface, assets, season, overcast })
+  await breathe()
   stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, plants, garageBatches, scene, season, overcast })
+  await breathe()
   instances(new T.BoxGeometry(), boxes.splice(gardenBoxes))
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(gardenRods))
   await breathe()
@@ -1435,8 +1448,11 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   garageBatches.boards.finish(scene, boardMap, {}, true)
   sheets.finish(scene, assets, season)
   forestShoulders({ scene, H: shoreHeight, plants, roads: data.roads, Batch, assets, frame, rod, cable })
+  await breathe()
   lakeWoods({ H, data, plants, rod, frame })
+  await breathe()
   if (hasOutskirts) outskirtWoods({ H, plants, clear: (x, z, margin) => !roadLookup.blocked(x, z, null, margin) && !onShkolnayaPlots(x, z) && !onShkolnayaFloor(x, z, margin) && !onBackyard(x, z, margin) && !onAlmazPlots(x, z) && !onAlmazFloor(x, z, margin) && !onGardenStreets(x, z) && !onGardenFloor(x, z, margin) && (z < oldSouth || x < 1740 || H(x, z) > lakeLevel + .14) })
+  await breathe()
   walks.draw({ scene, H, Batch, assets, season })
   await breathe()
   const joins = paths.junctions(edges.paved)

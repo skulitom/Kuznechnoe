@@ -4,7 +4,7 @@ import { onForecourt } from './stationPlan.js'
 import { inLakeBend } from './lakeRoad.js'
 import { streetName } from './novostroyekRoadPlan.js'
 import { stationStreet, worksStreet, worksWidth } from './stationRoadsPlan.js'
-import { cellKey, edgeDetail } from './spatialBatches.js'
+import { boundInstances, cellKey, edgeDetail } from './spatialBatches.js'
 import { onFireStation } from './fireStationPlan.js'
 import { onLane } from './lane.js'
 import { gagarina, lamps as gagarinaLamps, streetPoint } from './gagarinaPlan.js'
@@ -122,9 +122,9 @@ export function lampHeads(scene, lights) {
       } else matrix.elements[13] += 0.135 * size
       mesh.setMatrixAt(i, matrix)
     })
-    mesh.matrixAutoUpdate = false
     mesh.castShadow = true
-    mesh.computeBoundingSphere()
+    // A street is long and flat. No hill is high enough to hide a ball around it.
+    boundInstances(mesh)
     if (!flood) edgeDetail(mesh, medium, 26, distant, 130)
     scene.add(mesh)
   }

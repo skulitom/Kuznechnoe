@@ -192,13 +192,14 @@ export function krasnoePrint(surface, parts) {
 
 // Stone-look tiles of three sizes in brown, pink and grey, worn paler where
 // people walk.
-export const krasnoeFloor = (surface, { wide, deep, paths }) => away(surface, 'krasnoeFloor', { wide, deep, paths })(1024, 1264, (g, W, H) => {
+export const krasnoeFloor = (surface, { wide, deep, paths }) => away(surface, 'krasnoeFloor', { wide, deep, paths })(1024, 1264, function* (g, W, H) {
   const random = chance(2609), tones = [[24, 20, 55], [16, 26, 62], [20, 8, 60], [28, 24, 48], [12, 22, 56], [30, 12, 66]]
   const unit = 0.2, nx = Math.ceil(wide / unit), ny = Math.ceil(deep / unit), a = W * unit / wide, b = H * unit / deep, taken = new Set()
   g.fillStyle = '#4f4640'
   g.fillRect(0, 0, W, H)
   const free = (i, j, n, m) => { for (let q = 0; q < m; q++) for (let p = 0; p < n; p++) if (i + p >= nx || taken.has((j + q) * 999 + i + p)) return false; return true }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (!i) yield
     if (taken.has(j * 999 + i)) continue
     const shapes = [[2, 2], [3, 2], [2, 3], [2, 1], [1, 2]], k = Math.floor(random() * shapes.length)
     const [n, m] = [...shapes.slice(k), ...shapes.slice(0, k), [1, 1]].find(([n, m]) => free(i, j, n, m))

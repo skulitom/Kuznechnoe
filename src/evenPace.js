@@ -2,8 +2,9 @@
 // friend’s own clock, and is shown a moment late, so that the next one is already here when it is
 // needed. How late depends on how unevenly the steps have been arriving. Nobody walks on by guess.
 const { min, max, abs, atan2, sin, cos, hypot } = Math
-// The last steps tell how late to be, and it is never more than this after the quickest of them.
-const remembered = 48, latest = 260
+// The last steps, at least those of this many milliseconds, tell how late to be, and it is never
+// more than this after the quickest of them.
+const remembered = 48, memory = 1600, latest = 260
 // Whoever goes further than this in one step has been taken there, and does not run.
 const leap = 7.5, fastest = 20
 const wrap = 100000
@@ -58,7 +59,7 @@ export function evenPace() {
     heard = now
     lags.push(now - at)
     needs.push(now - start.t)
-    if (needs.length > remembered) {
+    while (needs.length > max(remembered, memory / usual)) {
       needs.shift()
       lags.shift()
     }

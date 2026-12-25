@@ -1,5 +1,6 @@
 import { commuterInterior } from './commuterInterior.js'
 import { bearing, datum, railPoint, express, coaches, deck, doorway, islandTrain } from './stationPlan.js'
+import { onTrim } from './spatialBatches.js'
 
 // One printed sheet for the vehicle markings, destination blinds and windows.
 // Draw the graphics locally. The panes on the cab follow its inclined shell.
@@ -201,7 +202,7 @@ export function passengerTrains({ frame, rod, scene, solid, surface, Batch }, tr
   }
   function islandBody(f, len) {
     const { box, local: p } = f, half = 1.548
-    box(0, 2.692, 0, len, 2.65, half * 2, grey)
+    box(0, 2.8385, 0, len, 2.357, half * 2, grey)
     box(0, 1.39, 0, len + 0.016, 0.584, 2 * half + 0.013, skirt)
     box(0, 0.977, 0, len * 0.43, 0.588, 2.33, charcoal)
     roof(f, -len / 2, len / 2, half, 0x83878b)
@@ -325,6 +326,6 @@ export function passengerTrains({ frame, rod, scene, solid, surface, Batch }, tr
       }
     }
   }
-  prints.finish(scene, sheet, { alphaTest: 0.45 })
+  prints.finish(scene, sheet, { alphaTest: 0.45, ...onTrim })
   return commuterInterior(scene, surface, Batch)
 }

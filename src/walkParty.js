@@ -96,7 +96,8 @@ export function position(s, player) {
     yaw: round(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))),
     pitch: round(s.pitch),
     crouch: round(s.crouch),
-    ...(s.seat && { seatYaw: round(Math.atan2(Math.sin(s.seat.yaw), Math.cos(s.seat.yaw))), ...(s.seat.lying && { lying: true }), ...(s.seat.den != null && { low: true }), ...(s.seat.snow && { sweep: round(s.sweep) }) }),
+    // Whoever is under the shower stands in the bath.
+    ...(s.seat && !s.seat.tub && { seatYaw: round(Math.atan2(Math.sin(s.seat.yaw), Math.cos(s.seat.yaw))), ...(s.seat.lying && { lying: true }), ...(s.seat.den != null && { low: true }), ...(s.seat.snow && { sweep: round(s.sweep) }) }),
     // Whose sled they sit on. Their own has their own number. On a disc of
     // their own it is whoever they hold on to.
     ...(s.ride && s.seat && { ride: s.ride.at, ...(s.ride.disc && { disc: true }), ...(s.ride.lean && { lean: s.ride.lean }), ...(s.ride.heels && { heels: true }), ...(s.ride.pushing && { feet: true }) }),
@@ -248,8 +249,9 @@ const stamped = (pose, t) => t === undefined ? pose : pose.slice(0, -1) + ',"t":
 const usual = { crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
 const needless = new RegExp(`,"(${Object.keys(usual).join('|')})":(0|false)(?=[,}])`, 'g')
 export const shorten = step => step.replace(needless, '')
-// Steps can overtake each other, but not by more than a moment.
-const overtaken = (t, last) => t !== last && (last - t + 100000) % 100000 < 3000
+// Steps can overtake each other. Their clock starts anew every 100 seconds, so after a long rest, or
+// after a cut that a link may survive for 75, it would take new ones for old.
+const overtaken = (t, last, now) => !!last && t !== last.t && now - last.at < 20000 && (last.t - t + 100000) % 100000 < 20000
 
 // What a host passes on to the others: only what has been checked, but written the way it
 // came. Otherwise they would not see what somebody holds.
@@ -439,7 +441,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   // Who could lead the walk from here, the lowest number first, and those who are not looking or
   // cannot be heard just now last. Older pages, whose steps carry no time, would not know what to do.
   function heirs() {
-    const late = link => (link.conn.way === 'searching') * 2 + /"busy":"away"/.test(link.pose)
+    const late = link => (link.conn.way === 'searching') * 2 + /"busy":"away"/.test(link.step)
     return !room?.host ? [] : [...room.links.values()].filter(link => link.t !== undefined && link.conn.open)
       .sort((a, b) => late(a) - late(b) || number(a.id) - number(b.id))
   }
@@ -772,7 +774,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (link.pours >= 1 && onTea?.(data.slice(4), JSON.parse(link.pose), number(link.id))) link.pours--
           return
         }
-        // Things to play with in the flat: the cassette player and the big cushions of the sofa.
+        // Things to use in the flat: the cassette player, the big cushions of the sofa and the taps.
         if (host && link.ready && data.startsWith('home ')) {
           const now = Date.now()
           link.played = Math.min(8, (link.played ?? 8) + (now - (link.playedAt ?? now)) * .005)
@@ -1137,8 +1139,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         const step = host && passOn(data, pose)
         // What they do is judged by where they were when they did it, which comes in order.
         if (host && !hasty) link.pose = step
-        if (overtaken(pose.t, link.times.get(source))) return
-        link.times.set(source, pose.t)
+        const now = Date.now()
+        if (overtaken(pose.t, link.times.get(source), now)) return
+        link.times.set(source, { t: pose.t, at: now })
         if (!host && source) return show(pose, false, source)
         link.lastSeen = Date.now()
         const first = !link.ready

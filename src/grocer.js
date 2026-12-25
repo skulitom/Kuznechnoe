@@ -123,5 +123,5 @@ function* furnish(group, surface) {
     yield
   }
   yield* classics.steps()
-  parts.finish()
+  yield* parts.steps()
 }

@@ -10,6 +10,7 @@ import { houseDistance, landCover } from '../src/fieldPlan.js'
 import { gradeFireStation } from '../src/fireStationPlan.js'
 import { cutExcavation } from '../src/forestPlan.js'
 import { gradeGardens } from '../src/gardenStreetsPlan.js'
+import { greenness } from '../src/greenness.js'
 import { gradeHospital } from '../src/hospitalPlan.js'
 import { sampler } from '../src/landscape.js'
 import { hillPaths, hillRock } from '../src/lookout.js'
@@ -53,6 +54,7 @@ for (const grade of [gradeVolcano, gradeTower, gradePowerHouse]) grade(raw)
 
 export const terrain = sampler(raw)
 export const roads = roadIndex([...town.roads, ...hillPaths, ...yardTracks, ...shopWalks]), land = landCover(town.areas), house = houseDistance(town.buildings)
+export const seen = greenness(new Uint8Array(bytes('greens.bin')))
 // Every step of the page counts. The blocks of all the cliffs come out of one long row of chances, so a pond
 // beside one of them gives all that follow other ledges.
 yardGrade(raw, terrain, roads)

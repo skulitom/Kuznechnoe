@@ -333,7 +333,7 @@ export function surfaces(scene) {
       if (ready) work ??= { steps: measure() }
     },
     // Whether everything around a point has been found.
-    measured: (x, z) => ready || !!round && Math.hypot(x - round.x, z - round.z) < round.r - 4,
+    measured: (x, z, room = 4) => ready || !!round && Math.hypot(x - round.x, z - round.z) < round.r - room,
     get ready() { return ready },
     get size() { return known.size },
   }
@@ -390,9 +390,9 @@ export function drawnGround(surfaces, x, y, z) {
 
 // Only the sheets of ground: soil, roads, paving and pitches, which lie a few centimetres above
 // one another. That is little enough to measure for the paws of a cat or a sparrow. `y` is the
-// simplified ground there. Nothing comes back until all of them are measured.
+// simplified ground there. Only those around `me` are measured, and nothing comes back before that.
 export function groundSheets(scene, now = () => performance.now()) {
-  const rises = new Map(), tiles = new Map(), wide = 8
+  const rises = new Map(), tiles = new Map(), wide = 8, reach = 104
   let sheets, last = -Infinity
   // All of it in one square of the town, kept for the next steps there.
   function tile(x, z) {
@@ -404,7 +404,7 @@ export function groundSheets(scene, now = () => performance.now()) {
     }
     return faces
   }
-  return (x, y, z) => {
+  return (x, y, z, me = { x, z }) => {
     // Under the roof of a kennel or a coop somebody may ask from up there, and somebody from below.
     const cell = Math.round(5 * x) * 1e5 + Math.round(5 * z) + Math.round(y) * 1e11
     let rise = rises.get(cell)
@@ -413,12 +413,13 @@ export function groundSheets(scene, now = () => performance.now()) {
         const { terrain, pavement } = o.material?.userData ?? {}
         if (terrain || pavement || o.userData.ground) see(o)
       }) })
-      if (!sheets.ready) {
-        // A little at a time, and once in a frame at most.
-        if (now() - last < 8) return
+      // A little at a time, and once in a frame at most.
+      if (now() - last >= 8) {
         last = now()
-        if (!sheets.prepare(1)) return
+        sheets.prepareNear(me.x, me.z, reach, 1)
       }
+      // The far corner of the square has to be known as well.
+      if (!sheets.measured(x, z, 1.5 * wide)) return
       // On a step or a bridge the ground lies further down, and nobody stands there.
       rise = (cast(tile(x, z), x, y + .45, z, 0, -1, 0, .8)?.y ?? y) - y
       if (rise < -.03) rise = 0

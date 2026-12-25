@@ -10,6 +10,7 @@ import { climbable } from '../src/climbable.js'
 import { everywhere, sampler } from '../src/landscape.js'
 import { noRoom } from '../src/treeRoom.js'
 import { walker } from '../src/walk.js'
+import { trailWalker } from '../src/trailWalker.js'
 
 const paint = new Proxy({}, { get: (_, k) => /Gradient$|Pattern$/.test(k) ? () => ({ addColorStop() {} }) : /ImageData$/.test(k) ? (a, b, w = a, h = b) => ({ data: new Uint8ClampedArray(4 * w * h), width: w, height: h }) : () => {}, set: () => true })
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
@@ -95,6 +96,18 @@ test('the wind moves a climber as far as the bark', () => {
   }
   assert.ok(most > .12 && most < .221, `${most}`)
   near(swayed(tree, 40, 1).x, swayed(tree, 23, 1).x, 1e-9)
+  // And the hands stay on it.
+  const body = trailWalker(), fist = new T.Vector3(), pose = { y: 17, yaw: 0, pitch: 0, crouch: 0, depth: 0, climbing: true, grip: [0, -15, 165, -28, 15, 150, -28, -14, 15, -28, 14, 30, -28] }
+  let first
+  for (let i = 0; i < 1200; i++) {
+    const by = swayed(tree, 18, i / 60), p = { ...pose, x: 12 + by.x, z: -39.55 + by.z, by }
+    body.update(p, 1 / 60, 1, { x: 12, y: 17, z: -36 }, false, null, 0, null, Infinity, null, 0, null, 0)
+    body.root.updateMatrixWorld(true)
+    if (i < 60) continue
+    const { x, z } = fist.setFromMatrixPosition(body.limbs[0].fist.matrixWorld)
+    first ??= [x - p.x, z - p.z]
+    near(hypot(x - p.x - first[0], z - p.z - first[1]), 0, .02, 'hand')
+  }
 })
 
 test('palms and soles lie on the bark that is drawn, also where the stem is thin', () => {
@@ -166,7 +179,8 @@ test('a phone grows the same forest as a computer, only with fewer low trees', a
   const woods = async small => {
     const { forest } = await import('../src/landscape.js?small=' + small)
     const scene = new T.Scene(), roads = { blocked: () => false }, plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [], posts: [] }
-    const { stand: [base, count, share], climbs } = forest(scene, trees, noRoom(roads, H, () => false), H, { value: new T.Vector3() }, small, false, roads, plants, { value: 0 }, () => false, H, () => false, quiet, { value: 0 })
+    const { stand: [base, count, share, , total], climbs } = forest(scene, trees, noRoom(roads, H, () => false), H, { value: new T.Vector3() }, small, false, roads, plants, { value: 0 }, () => false, H, () => false, quiet, { value: 0 })
+    assert.equal(total, base.length / 4, 'the ground hears of every tree')
     const rows = new Map(), shapes = new Map()
     for (let i = 0; i < base.length / 4; i++) rows.set(base[4 * i] + ' ' + base[4 * i + 2], base.slice(4 * i, 4 * i + 4).join(' '))
     // The pictures of far trees hold every tree with its kind.

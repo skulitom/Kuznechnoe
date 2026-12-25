@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { heatherHeight } from './heath.js'
 import { tile } from './plantAtlas.js'
-import { kinds, plantShape } from './wildPlants.js'
+import { grownTo, kinds, plantShape } from './wildPlants.js'
 
 const { sin, cos, floor, hypot, fround, sign, abs, PI } = Math
 const fract = v => v - floor(v)
@@ -32,6 +32,7 @@ export function flowerHeads({ patches, painted, cards = [], drawn, wild = [], fi
   function bloom(kind, x, y, z, size, season, out) {
     const a = fract(fround(fround(x * 17.543) + fround(z * .75))), b = fract(fround(fround(z * 19.73) + fround(x * .23)))
     if (kind === 'clover' ? season !== summer || b < .37 : kind === 'cream' ? season > summer : season !== summer || size < heatherHeight || b < .6) return
+    size *= grownTo(kind, season)
     const turn = a * 6.283, c = cos(turn), s = sin(turn), wide = .86 + .38 * b
     for (const { a: low, b: high, across, width, id } of shapes[kind]) {
       const spots = painted?.[id] ?? [[0, .72]]

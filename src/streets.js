@@ -5,6 +5,7 @@ import { hasKerb } from './yubileynayaPlan.js'
 import * as T from 'three'
 import { railPoint, datum, deck, bearing, nameBoards, yardFrames } from './stationPlan.js'
 import { paving } from './paving.js'
+import { onTrim } from './spatialBatches.js'
 
 // Approximate details on the four town streets. Distances follow each
 // centreline in metres. Signed lateral offsets put inlets by the kerbs.
@@ -209,7 +210,7 @@ export function stationBoards({ Batch, frame, rod, scene, surface, tops }) {
   }
   const atlas = surface(1024, 512, boardPaint)
   atlas.wrapS = atlas.wrapT = T.ClampToEdgeWrapping
-  const boards = faces.finish(scene, atlas, { side: T.FrontSide }, true)
+  const boards = faces.finish(scene, atlas, { side: T.FrontSide, ...onTrim }, true)
   boards.material.userData.streetObjects = true
 }
 

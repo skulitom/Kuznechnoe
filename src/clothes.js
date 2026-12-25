@@ -122,6 +122,5 @@ function* furnish(group, surface, glass) {
   frontRoom(kit)
   yield
   backRoom(kit)
-  yield
-  parts.finish()
+  yield* parts.steps()
 }

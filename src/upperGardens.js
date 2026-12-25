@@ -48,7 +48,7 @@ export function upperGardens({
     for (let j = 0; j <= count; j++) {
       const u = span * j
       const y = foot(u)
-      const width = wire ? 0.067 : 0.115
+      const width = (wire ? 0.067 : 0.115) + (k % 5) * 0.008 // neighbouring fences share their end posts
       // At the crossroads the posts stand behind the boards and end below their tops.
       const back = fixedHeight && !wire
       box(u, y + height * (back ? 0.4 : 0.45), back ? side * 0.12 : 0, width, height + (back ? -0.2 : 0.285), width + 0.04, wire ? metal : endGrain)

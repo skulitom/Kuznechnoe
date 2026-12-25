@@ -1,3 +1,5 @@
+import { closeness, greenness, within } from './greenness.js'
+
 // How thick the woods are over each corner of the terrain, from 0 in the open
 // to 255 among trees that stand as close as in the forest. The map leaves half of the woods out.
 const { ceil, floor, max, min, round } = Math
@@ -76,19 +78,24 @@ export function besideGrid(position, tile, dim) {
   }
   return list
 }
-// Four bytes for each corner of each tile: how thick the wood is, whether it is meadow, how much of the wood is
+// Four bytes for each corner of each tile: how thick the wood is, how closed the turf is, how much of the wood is
 // leafy, and how much of it is not spruce. In that way the ground of a tile without any of this, which reads
 // 0, 0, 0 and 1, is that of a pine wood, and there is null for it here. `cover` is the map of the land, every
-// four metres, and `beside` has the lists from above.
-export function groves(rows, count, share, species, total, cover, beside, dim) {
+// four metres, and `beside` has the lists from above. `greens` are the bytes for greenness.js. Without them only
+// the meadows of the map have turf.
+export function groves(rows, count, share, species, total, cover, beside, dim, greens) {
   const { thick, leafy, spruce } = groveGround(rows, count, dim, share, species, total), n = (dim - 1) / 14, across = dim - 1
+  const cell = 5600 / across, green = greens && greenness(greens).green
+  // The meadows of the map are closed. Farther out than the satellite pictures were read, the rest is middling.
+  const turf = (kind, x, z) => max(kind === 8 ? .85 : 0, !green ? 0 : within(x, z) ? closeness(green(x, z)) : .45)
   return beside.map((more, tile) => {
     const near = new Uint8Array(4 * (n + 1) ** 2 + 2 * more.length), west = tile % 14 * n, north = floor(tile / 14) * n
     let k = 0, used = false
     for (let j = north; j <= north + n; j++) for (let i = west; i <= west + n; i++, k += 4) {
-      const at = j * dim + i
-      near[k] = thick[at]
-      near[k + 1] = i < across && j < across && cover[j * across + i] === 8 ? 255 : 0
+      const at = j * dim + i, kind = i < across && j < across ? cover[j * across + i] : 0
+      // In gardens and parks people keep the grass going under their trees.
+      near[k] = kind === 7 || kind === 9 ? .4 * thick[at] : thick[at]
+      near[k + 1] = 255 * turf(kind, i * cell - 2800, j * cell - 2800)
       near[k + 2] = leafy[at]
       near[k + 3] = 255 - spruce[at]
       used ||= near[k] + near[k + 1] + near[k + 2] + spruce[at] > 0
