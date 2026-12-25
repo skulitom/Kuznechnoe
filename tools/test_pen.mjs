@@ -41,6 +41,7 @@ function page(t, { kept = {}, mouse = true, padded = false } = {}) {
     down: (x, y, e, many = false) => sketch.down({ pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientX: x, clientY: y, ...e }, many),
     move: (x, y, e) => sketch.move({ pointerId: 1, clientX: x, clientY: y, ...e }),
     up: e => sketch.up({ pointerId: 1, ...e }),
+    cancel: e => sketch.cancel({ pointerId: 1, ...e }),
     // From one place to the next. Says whether that was drawing.
     stroke(points, e) {
       p.down(...points[0], e)
@@ -94,6 +95,72 @@ test('two fingers move the map also with the pen in hand', t => {
   p.down(600, 500, { ...finger, pointerId: 2 }, true)
   assert.equal(p.lines, 1)
   assert.equal(p.move(900, 900, finger), false)
+})
+
+test('two fingers never rub anything out, and a finger that the system takes away leaves no dot', t => {
+  const p = page(t, { mouse: false })
+  p.sketch.take('pen')
+  p.stroke(across, finger)
+  p.sketch.take('rubber')
+  p.down(350, 500, finger)
+  assert.equal(p.lines, 0)
+  p.wait(80)
+  p.down(600, 500, { ...finger, pointerId: 2 }, true)
+  assert.equal(p.lines, 1, 'the first finger only came down to move the map')
+  p.sketch.take('pen')
+  p.down(700, 700, finger)
+  p.wait(900)
+  p.cancel(finger)
+  assert.equal(p.lines, 1)
+  assert.equal(p.up(finger), false)
+  // What has been drawn until then stays.
+  p.down(700, 700, finger)
+  for (const x of [720, 740, 760]) {
+    p.wait(200)
+    p.move(x, 700, finger)
+  }
+  p.cancel(finger)
+  assert.equal(p.lines, 2)
+})
+
+test('the map can be moved on under a pen that rests, and opens without a pen', t => {
+  const p = page(t)
+  p.sketch.take('pen')
+  p.down(500, 480)
+  p.move(520, 480)
+  for (let i = 0; i < 20; i++) {
+    p.chart.view.x += 15
+    p.wait(16)
+    p.sketch.step(.016, true)
+  }
+  p.up()
+  assert.equal(p.sketch.status().metres, 320)
+  p.down(500, 480)
+  p.move(560, 480)
+  p.wait(400)
+  p.sketch.close()
+  assert.equal(p.sketch.tool, null)
+  assert.equal(p.sketch.status().drawing, false)
+  assert.equal(p.lines, 2)
+})
+
+test('a full map says so, also in the middle of a line', t => {
+  const p = page(t)
+  p.sketch.take('pen')
+  // Points that all lie on one line would be left out.
+  const zigzag = (n, y) => Array.from({ length: n }, (_, i) => [i % 1000, y + 40 * (i % 2)])
+  for (let i = 0; i < 12; i++) p.stroke(zigzag(990, 50 * i))
+  assert.equal(p.said.length, 0)
+  p.stroke(zigzag(990, 700))
+  assert.deepEqual(p.said, ['На карте больше нет места. Сотрите что-нибудь.'])
+  const { lines } = p
+  p.stroke(across)
+  assert.equal(p.lines, lines)
+  assert.equal(p.said.length, 2)
+  p.sketch.undo()
+  p.stroke(across)
+  assert.equal(p.lines, lines)
+  assert.equal(p.said.length, 2)
 })
 
 test('the right mouse button draws at once, and with the pen in hand it moves the map', t => {
@@ -256,6 +323,22 @@ test('on a walk I hear of it when a friend draws, and the map opens where they d
   p.stroke([[500, 0], [500, 900], [500, 0], [500, 900]])
   assert.equal(p.lines, 1)
   assert.equal(p.hints.length, 1)
+})
+
+test('with the map open I only hear of a friend who draws where I cannot see it', t => {
+  const p = page(t), f = friend(p), dash = (x, z) => {
+    const id = f.book.begin(x, z, Date.now())
+    for (let i = 1; i < 6; i++) f.book.extend(id, x + 20 * i, z + 9 * (i % 2), Date.now())
+    f.carry()
+    p.frames(2)
+  }
+  dash(-200, 100)
+  assert.deepEqual(p.said, [])
+  p.wait(2000)
+  dash(1500, 100)
+  assert.deepEqual(p.said, ['Friend 1 рисует в другом месте карты'])
+  dash(1500, 200)
+  assert.equal(p.said.length, 1)
 })
 
 test('a friend’s line comes in pieces and grows evenly', t => {

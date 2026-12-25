@@ -55,14 +55,15 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     }
     unsaved = true
     // What bends by less than a pixel is a straight line.
-    const trace = tracer((x, z) => book.extend(id, x, z), max(.75 / chart.view.scale, .3))
+    const stroke = hand, trace = tracer((x, z) => { stroke.over ||= !book.extend(id, x, z) }, max(.75 / chart.view.scale, .3))
     trace.move(...hand.from)
     return Object.assign(hand, { id, trace })
   }
   function go(x, y) {
     const [mx, mz] = chart.unproject(x, y), [ax, az] = hand.tip ?? hand.from
+    hand.screen = [x, y]
     if (hand.kind === 'rubber') {
-      for (const id of book.near(ax, az, 9 / chart.view.scale, mx, mz)) {
+      for (const id of book.near(ax, az, (mouse() ? 9 : 14) / chart.view.scale, mx, mz)) {
         const line = book.rub(id)
         if (line) hand.rubbed.push(line)
         else if (hand.refused !== (hand.refused = true)) hint('notMine', tr('Чужую линию сотрёт только тот, кто её провёл', 'Only whoever drew that line can rub it out'), 2800, 2)
@@ -73,6 +74,9 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     if (!hand.id && (hypot(mx - hand.from[0], mz - hand.from[1]) * chart.view.scale < 3 || !begin())) return
     hand.trace.move(mx, mz)
     hand.tip = [mx, mz]
+    if (!hand.over) return
+    end()
+    full()
   }
   // Says whether something has been drawn or rubbed out.
   function end() {
@@ -88,14 +92,14 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     if (tool) label()
     return true
   }
-  // A second finger moves the map. What the first one has only just begun was no drawing.
+  // A second finger moves the map. What the first one has only just begun was not meant.
   function drop() {
     if (!hand) return
-    if (hand.id && performance.now() - hand.at < 350) {
-      book.rub(hand.id)
-      hand = null
-    } else if (hand.id || hand.rubbed.length) end()
-    else hand = null
+    const { id, rubbed, at } = hand, done = id || rubbed.length
+    if (done && performance.now() - at > 350) return end()
+    hand = null
+    if (id) book.rub(id)
+    rubbed.forEach(book.putBack)
   }
   function undo() {
     if (hand) return
@@ -165,8 +169,12 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     if (whole) paths.set(line, { all, path })
     return path
   }
+  function inView({ points, box }, edge) {
+    const [left, top] = chart.unproject(-edge, -edge), [right, bottom] = chart.unproject(innerWidth + edge, innerHeight + edge)
+    return points.length && box[0] < right * grain && box[2] > left * grain && box[1] < bottom * grain && box[3] > top * grain
+  }
   function paint(now) {
-    const d = min(devicePixelRatio, 2), { scale } = chart.view, px = grain / scale
+    const d = min(devicePixelRatio, 2), { scale } = chart.view, px = grain / scale, tips = []
     if (root.width !== floor(innerWidth * d) || root.height !== floor(innerHeight * d)) {
       root.width = innerWidth * d
       root.height = innerHeight * d
@@ -175,10 +183,9 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     c.clearRect(0, 0, innerWidth, innerHeight)
     chart.onto(c, d)
     c.scale(1 / grain, 1 / grain)
-    const [left, top] = chart.unproject(-12, -12), [right, bottom] = chart.unproject(innerWidth + 12, innerHeight + 12), tips = []
     for (const line of book.lines.values()) {
-      const { id, box, points } = line
-      if (!points.length || box[0] > right * grain || box[2] < left * grain || box[1] > bottom * grain || box[3] < top * grain) continue
+      const { id, points } = line
+      if (!inView(line, 12)) continue
       const path = pathOf(line), wide = points.length < 4 ? 9 : 4.5
       c.lineWidth = (wide + 2.4) * px
       c.strokeStyle = dark
@@ -243,7 +250,9 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     app.classList.remove('sketched')
     dye()
     seen = now
+    // The map can also move under a hand that rests.
     if (hand?.pad) go(innerWidth / 2, innerHeight * .48)
+    else if (hand?.screen && redrawn) go(...hand.screen)
     if (hand?.id && time - hand.rested > 140) {
       hand.trace.rest()
       hand.rested = time
@@ -262,13 +271,15 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
   // Somebody else has drawn while I was looking at the town. Their number's colour is on the Map button
   // until I have seen it.
   function news(who, live) {
-    if (s.mode === 'map') return
-    const now = Date.now()
-    app.style.setProperty('--sketcher', markerColor(who))
-    app.classList.add('sketched')
-    if (!live || now - (told.get(who) ?? -Infinity) < 150000 || s.mode !== 'walk') return
+    const now = Date.now(), map = s.mode === 'map'
+    if (!map) {
+      app.style.setProperty('--sketcher', markerColor(who))
+      app.classList.add('sketched')
+    }
+    if (!live || now - (told.get(who) ?? -Infinity) < 150000 || !map && s.mode !== 'walk') return
+    if (map && [...book.lines.values()].some(line => now - line.grown < 1000 && book.number(line.id) === who && inView(line, 0))) return
     told.set(who, now)
-    tell(friends().nameOf(who) + tr(' рисует на карте', ' is drawing on the map') + (mouse() && !padded() ? ' · M' : ''), 2800)
+    tell(friends().nameOf(who) + (map ? tr(' рисует в другом месте карты', ' is drawing on another part of the map') : tr(' рисует на карте', ' is drawing on the map') + (mouse() && !padded() ? ' · M' : '')), 2800)
   }
 
   return {
@@ -278,6 +289,11 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     undo,
     drop,
     get tool() { return tool },
+    // The map is closed.
+    close() {
+      drop()
+      tool = null
+    },
     // A finger, the mouse or a pen comes down on the map. `many` if it is not the first.
     down(e, many) {
       if (many) return drop()
@@ -296,6 +312,7 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
       return true
     },
     up: e => hand?.pointer === e.pointerId && !!end(),
+    cancel: e => hand?.pointer === e.pointerId && drop(),
     // A gamepad draws with the right trigger and rubs with the left one, wherever the map is moved to.
     press(kind) {
       if (hand || s.picking) return
@@ -342,7 +359,8 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     status() {
       const by = [0, 0, 0, 0]
       for (const id of book.lines.keys()) by[book.number(id)]++
-      return { lines: book.lines.size, by, mine: [...book.lines.keys()].filter(book.mine).length, own: book.number(), tool, drawing: !!hand?.id }
+      return { lines: book.lines.size, by, mine: [...book.lines.keys()].filter(book.mine).length, own: book.number(), tool, drawing: !!hand?.id,
+        metres: round([...book.lines.values()].reduce((sum, line) => sum + long(line), 0)) }
     },
   }
 }

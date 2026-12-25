@@ -64,11 +64,16 @@
   color: var(--crayon);
 }
 /* A friend has drawn something that I have not seen. */
-#app.sketched nav button[data-mode='map']::after {
+#app.sketched nav button[data-mode='map'] {
+  position: relative;
+}
+#app.sketched nav button[data-mode='map']::before {
   content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
   width: 9px;
   height: 9px;
-  margin-left: -1px;
   border-radius: 50%;
   background: var(--sketcher);
 }

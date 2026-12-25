@@ -953,6 +953,7 @@ function leave() {
   letGo()
   friends?.remember()
   look.reset()
+  sketch?.close()
   route = null
   s.target = null
   s.orbitFov = null
@@ -3019,7 +3020,7 @@ function navigate() {
     }
     layer.onlostpointercapture = layer.onpointercancel = (e) => {
       fingers.delete(e.pointerId)
-      if (layer === map) sketch.up(e)
+      if (layer === map) sketch.cancel(e)
     }
     layer.onpointerup = (e) => {
       const f = fingers.get(e.pointerId)
