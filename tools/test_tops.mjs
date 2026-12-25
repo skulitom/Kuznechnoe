@@ -126,6 +126,18 @@ test('nobody is caught by a thing they are in already', () => {
   }
 })
 
+test('nobody stands up through a table that they have crept under, and everybody does beside it', () => {
+  const { s, p, put } = yard([box(0, 1.25, 0, 2, .05, 2)], [])
+  const creep = (n, back, low) => { for (let i = 0; i < n; i++) p.step(1 / 60, 0, back, false, undefined, low) }
+  put(0, 2.5)
+  creep(10, 0, true)
+  creep(80, -1, true)
+  creep(30, 0, false)
+  assert.ok(Math.abs(s.z) < .8 && s.crouch > .6, `at ${s.z}, ${s.crouch} low`)
+  creep(150, -1, false)
+  assert.ok(s.z < -1 && s.crouch === 0, `upright behind it at ${s.z}`)
+})
+
 test('a fence with a known top is climbed over as before', () => {
   const { s, p, feet, go, put } = yard([box(0, 0, 0, 6, 1.9, .1)], [{ ...outline(0, 0, 6, .1), height: 1.9 }])
   put(0, 1.5)
