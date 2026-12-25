@@ -58,7 +58,7 @@ export function terrainLight(geometry, field) {
 
 export function streetLighting(scene, lights, climate) {
   const field = lampField(lights)
-  climate.streetMap.value = field.map
+  climate.streetMap.sheet = field.map
   climate.streetBox.value = field.box
   lampHeads(scene, lights)
 

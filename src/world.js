@@ -917,8 +917,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
   // The mushrooms, the animals and so on stay hidden until then.
   const { hidden: closeUp, others } = setAside(scene, farAndWide)
-  // The map of the street light is large, so it does not wait for the first picture.
-  renderer.initTexture(materials.finish(scene, dome, lamps, cats.materials))
+  materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const showLightning = lightningView(scene, climate.lightning)
   gather(others)
