@@ -376,10 +376,10 @@ test('a worker that never answers does not hold up the town', async () => {
 
 // Stand-ins for the browser: every file is `sizes[url]` megapixels.
 function browser(t, sizes) {
-  const decoding = [], bitmaps = new Map()
+  const decoding = [], bitmaps = new Map(), asked = []
   const before = {}
   const fake = {
-    fetch: async url => ({ ok: true, blob: async () => ({ url }) }),
+    fetch: async url => (asked.push(url), { ok: true, blob: async () => ({ url }) }),
     Image: class { set src(url) { this.naturalWidth = sizes[url] * 1000; this.naturalHeight = 1000; queueMicrotask(() => sizes[url] ? this.onload() : this.onerror(new Error('unreadable'))) } },
     ImageData: class {},
     document: { createElement: () => ({ getContext: () => ({ drawImage() {}, getImageData: () => ({ data: [0] }) }) }) },
@@ -400,7 +400,7 @@ function browser(t, sizes) {
   const sent = []
   const renderer = { initTexture: texture => sent.push(texture.image.url) }
   const settle = async () => { for (let i = 0; i < 30; i++) await turn() }
-  return { decoding, bitmaps, sent, renderer, settle }
+  return { asked, decoding, bitmaps, sent, renderer, settle }
 }
 
 test('decoded pictures keep to the memory allowance and cannot block each other', async t => {
@@ -457,6 +457,20 @@ test('a browser that cannot read an AVIF gets the WebP', async t => {
   const broken = images.batch()
   broken.load('neither.avif')
   await assert.rejects(broken.ready(), /neither/)
+})
+
+test('pictures that only one shop needs come after all others, and nobody counts them', async t => {
+  const { asked, settle } = browser(t, { a: 5, b: 5, shelf: 5 }), counted = []
+  const images = pictures(72, file => (counted.push(file), file)), town = images.batch(), land = images.batch()
+  town.load('a')
+  land.load('missing')
+  land.load('b')
+  const goods = images.batch(Promise.allSettled([town, land].map(group => group.ready()))), shelf = goods.load('shelf')
+  assert.deepEqual(asked, ['a', 'missing', 'b'])
+  await goods.ready()
+  await settle()
+  assert.deepEqual(asked, ['a', 'missing', 'b', 'shelf'], 'one that is missing does not hold them back')
+  assert.deepEqual([shelf.image.naturalWidth, shelf.version, counted.length], [5000, 1, 3])
 })
 
 test('one picture goes over in a pause, and one that is only cut out is never sent', async t => {
