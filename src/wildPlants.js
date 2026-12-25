@@ -243,13 +243,13 @@ export function plantShape(kind) {
     for (let i = 0; i < 3; i++) spray(radial(2.1 * i, .06, -.04), radial(2.1 * i, .2, .97 - .08 * i), .86, tile.orpine, 1.05 * i, .05)
   } else if (kind === 'whiteclover') {
     // A low mat, highest in the middle, and three rows of heads that stand in it.
-    vertex(radial(0, 0, .15), .5, .375, tile.whiteclover)
+    vertex(radial(0, 0, .1), .5, .375, tile.whiteclover)
     for (let i = 0; i < 8; i++) {
       const a = PI * i / 4
-      vertex(radial(a, .52, -.04), .5 + .485 * cos(a), .375 + .364 * sin(a), tile.whiteclover)
+      vertex(radial(a, .52, -.02), .5 + .485 * cos(a), .375 + .364 * sin(a), tile.whiteclover)
       indices.push(0, 1 + (i + 1) % 8, 1 + i)
     }
-    for (let i = 0; i < 3; i++) piece(radial(2.1 * i, .13, 0), radial(2.1 * i, .16, .19 - .015 * i), .84, tile.whiteclover, [.02, .757, .98, .99])
+    for (let i = 0; i < 3; i++) piece(radial(2.1 * i, .13, 0), radial(2.1 * i, .16, .175 - .015 * i), .84, tile.whiteclover, [.02, .757, .98, .99])
   } else if (kind === 'silverweed') {
     // Feather leaves bow outwards from one foot, with two runners between them and a flower.
     for (let i = 0; i < 7; i++) {
@@ -261,7 +261,12 @@ export function plantShape(kind) {
   } else if (kind === 'tallhawkweed') {
     for (let i = 0; i < 3; i++) spray(radial(2.1 * i, .12, -.05), radial(2.1 * i, .2, 1 - .06 * i), .62, tile.tallhawkweed, 1.05 * i)
   } else if (kind === 'dock') {
-    for (let i = 0; i < 3; i++) spray(radial(2.1 * i, .05, -.03), radial(2.1 * i, .13, 1 - .07 * i), .55, tile.dock, 1.05 * i, .05)
+    // Three groups of stems, and long leaves that bow outwards from their foot.
+    for (let i = 0; i < 3; i++) piece(radial(2.1 * i, .03, -.03), radial(2.1 * i, .09, .97 - .07 * i), .39, tile.dock, [0, 0, .63, 1], 1.05 * i)
+    for (let i = 0; i < 7; i++) {
+      const a = 2.4 * i + .5, long = .3 - .03 * (i % 3)
+      piece(radial(a, .02, -.02), radial(a, long, .02 + .07 * (i % 2)), .1, tile.dock, [.645, .01, .985, .99], .3 * sin(5 * i), .1)
+    }
   } else if (kind === 'seal') {
     // A loose row of stems that all lean towards the light.
     for (let i = 0; i < 5; i++) {
@@ -498,7 +503,9 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
         else if(st.z==${tile.heather}. && root.w<${heatherHeight}) st.z=${tile.lingon}.;
         tone=seed.y;
         // The mats touch, so none of them may be much lighter than the next.
-        light=(surface.z==${tile.hawkmat}.?1.24+.1*seed.x:.68+.51*seed.x)*(.41+.69*smoothstep(-.06,surface.z==${tile.maylily + .25}?.42:surface.z==${tile.lichen}.?.3:surface.z==${tile.hawkmat}.?.05:surface.z==${tile.whiteclover}. || surface.z==${tile.silverweed}.?.15:.85,position.y));
+        light=(surface.z==${tile.hawkmat}.?1.24+.1*seed.x:.68+.51*seed.x)*(.41+.69*smoothstep(-.06,surface.z==${tile.maylily + .25}?.42:surface.z==${tile.lichen}.?.3:surface.z==${tile.hawkmat}.?.05:surface.z==${tile.silverweed}.?.15:surface.z==${tile.dock}.?.35:.85,position.y));
+        // A mat of clover gets its light up to the rim.
+        if(surface.z==${tile.whiteclover}.) light=(.68+.51*seed.x)*(.8+.3*smoothstep(-.06,.1,position.y));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
@@ -640,9 +647,11 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           if(id>${tile.meadowsweet}.5 && id<${tile.dock}.5) {
             c=rgb*rgb*.8;
             if(id==${tile.whiteclover}.) {
-              // The leaves stay green till the snow comes. The heads open in summer and are brown by autumn.
+              // The leaves stay green till the snow comes, only duller. The heads open in summer and are
+              // brown by autumn.
               float head=smoothstep(-.05,-.015,rgb.r-rgb.g);
               if(season.x>.5 && st.y>.753)discard;
+              c=mix(c,vec3(.95,.86,.42)*c.g,season.y*.45);
               c=mix(c,vec3(.12,.17,.1),head*season.x);
               c=mix(c,vec3(.24,.15,.09)*(.3+.7*rgb.g),head*season.y);
             } else if(id==${tile.silverweed}.) {
@@ -655,10 +664,12 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
               if(gold>.5 && season.x>.5)discard;
               c=mix(c,mix(vec3(1.35,1.,.45)*c.g,vec3(.36,.29,.2),gold),season.y*.75);
             } else {
-              // Dock has only leaves in late May. In July every other plant is already brown with fruit.
-              float fruit=smoothstep(.46,.54,st.y), stalk=step(.02,rgb.r-rgb.g);
-              if(season.x>.5 && st.y+.3*stalk>.36)discard;
-              c=mix(c,vec3(.29,.15,.075)*(.5+rgb.g),fruit*max(step(.5,tone)*.8,season.y));
+              // Dock has only its long leaves in late May. In July every other plant is already brown with
+              // fruit, and by autumn the stems are dead and dark.
+              bool stems=st.x<.63;
+              if(stems && season.x>.5)discard;
+              float fruit=stems?smoothstep(-.14,-.09,rgb.r-rgb.g):0.;
+              c=mix(c,mix(vec3(.29,.15,.075),vec3(.13,.045,.028),season.y)*(.5+rgb.g),fruit*max(step(.5,tone)*.8,season.y));
               c=mix(c,vec3(1.5,.8,.3)*c.g,season.y*.5*(1.-fruit));
             }
           }
