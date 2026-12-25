@@ -1,8 +1,9 @@
-// The body of a climber on the real cliffs: it stays outside the rock, gets round corners and out of cracks,
-// and whoever lets go comes down where they hung.
+// The body on the real cliffs: it stays outside the rock on the way from ledge to ledge, gets out of cracks,
+// and nowhere hands take hold of what they should not.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { climber } from '../src/climb.js'
+import { bark, iron } from '../src/cragField.js'
 import { openGround } from '../src/outskirts.js'
 import { hallLevel, inTicketOffice } from '../src/ticketPlan.js'
 import { seatView } from '../src/seating.js'
@@ -17,22 +18,19 @@ const facing = (c, away = 1.6, more) => {
   return visitor(c.x + c.nx * d, c.z + c.nz * d, atan2(c.nx, c.nz), more)
 }
 // Up the wall for a while, now and then to a side, as somebody does who looks for the way.
-function wander(c, seconds, watch) {
-  const who = facing(c), { s, player } = who, chance = numbers(c.index * 17 + 5)
-  let side = 0, lift = -1, left = 0
+function wander(c, seconds, watch, away) {
+  const who = facing(c, away), { s, player } = who, chance = numbers(c.index * 17 + 5)
+  let side = 0, left = 0
   for (let t = 0; t < seconds * 60; t++) {
     if (left-- <= 0) {
       const r = chance()
       left = 30 + 80 * chance()
-      side = !s.climb || r < .55 ? 0 : r < .78 ? 1 : -1
-      lift = !s.climb || r < .9 ? -1 : 0
+      side = r < .4 ? 0 : r < .7 ? .8 : -.8
     }
-    if (!s.climb && !player.climbing && !s.jump && t % 45 === 30) player.jump()
-    if (s.climb && s.arms < .3) s.arms = .8
-    const was = s.climb
-    player.step(1 / 60, side, lift, false)
-    watch(who, was, t / 60)
-    if (was && !s.climb && !player.climbing && !s.jump && who.feet() > c.top - 1.5) break
+    if (!player.climbing && !s.jump && t % 45 === 30) player.jump()
+    player.step(1 / 60, side, -1, false)
+    watch(who, t / 60)
+    if (!player.climbing && !s.jump && who.feet() > c.top - 1) break
   }
   return who
 }
@@ -55,39 +53,35 @@ function enters(a, b) {
 
 test('nobody is pushed through the rock or thrown out of a corner', () => {
   // Corners, chimneys and blocks one behind the other.
-  let climbed = 0
+  let jumped = 0
   for (const index of [488, 775, 1427, 1923, 2323, 3345, 3748, 4259, 9850, 10614]) {
     let before = null
-    const past = []
-    wander(column(index), 30, ({ s }, was, t) => {
-      const now = s.climb && [s.x, s.climb.y + 1, s.z]
-      if (now) climbed++
-      if (now && before && was === s.climb) {
-        assert.ok(hypot(now[0] - before[0], now[2] - before[2]) < .12, `${index}: ${hypot(now[0] - before[0], now[2] - before[2])} m in one step after ${t} s`)
+    wander(column(index), 30, ({ s, player, feet }, t) => {
+      assert.ok(!s.climb, `${index}: hands on bare rock after ${t} s`)
+      const now = s.jump && !player.climbing && [s.x, feet() + 1, s.z]
+      if (now) jumped++
+      if (now && before) {
+        assert.ok(hypot(now[0] - before[0], now[2] - before[2]) < .15, `${index}: ${hypot(now[0] - before[0], now[2] - before[2])} m in one step after ${t} s`)
         assert.ok(!enters(before, now), `${index}: into the rock after ${t} s at ${now.map(v => v.toFixed(2))}`)
       }
-      if (now) past.push(now)
-      const early = past.length > 15 && past.shift()
-      if (now && early) assert.ok(hypot(now[0] - early[0], now[2] - early[2]) < 1, `${index}: shoved after ${t} s`)
-      if (!now) past.length = 0
       before = now
     })
   }
-  assert.ok(climbed > 60 * 60, `${climbed}`)
+  assert.ok(jumped > 60 * 60, `${jumped}`)
 })
 
 test('hands take hold only where there is room for the body', () => {
   // Two walls that face each other, and more or less room between them.
   const between = room => (x0, y0, z0, x1, y1, z1, add) => {
     for (let y = 0; y < 6; y += .5) {
-      const out = -.05 * y, near = out - .025
-      add(-4, y, out, 4, y, out, 4, y + .5, out, 1)
-      add(-4, y, out, 4, y + .5, out, -4, y + .5, out, 1)
-      add(-4, y + .5, out, 4, y + .5, out, 4, y + .5, near, 1)
-      add(-4, y + .5, out, 4, y + .5, near, -4, y + .5, near, 1)
+      const out = -.12 * y, near = out - .06
+      add(-4, y, out, 4, y, out, 4, y + .5, out, iron)
+      add(-4, y, out, 4, y + .5, out, -4, y + .5, out, iron)
+      add(-4, y + .5, out, 4, y + .5, out, 4, y + .5, near, iron)
+      add(-4, y + .5, out, 4, y + .5, near, -4, y + .5, near, iron)
     }
-    add(-4, 0, room, -4, 6, room, 4, 6, room, 1)
-    add(-4, 0, room, 4, 6, room, 4, 0, room, 1)
+    add(-4, 0, room, -4, 6, room, 4, 6, room, iron)
+    add(-4, 0, room, 4, 6, room, 4, 0, room, iron)
   }
   const begin = room => climber({ faces: between(room), floorAt: () => 0, chance: () => .999 }).begin(0, 0, .2, 0, -1)
   assert.equal(typeof begin(1.4), 'object')
@@ -100,10 +94,10 @@ test('a hold that is lost at once leaves the view whole', () => {
   const faces = (x0, y0, z0, x1, y1, z1, add) => {
     if (there) for (let y = 0; y < 6; y += .5) {
       const out = -.05 * y
-      add(-4, y, out, 4, y, out, 4, y + .5, out, 1)
-      add(-4, y, out, 4, y + .5, out, -4, y + .5, out, 1)
-      add(-4, y + .5, out, 4, y + .5, out, 4, y + .5, out - .025, 1)
-      add(-4, y + .5, out, 4, y + .5, out - .025, -4, y + .5, out - .025, 1)
+      add(-4, y, out, 4, y, out, 4, y + .5, out, bark)
+      add(-4, y, out, 4, y + .5, out, -4, y + .5, out, bark)
+      add(-4, y + .5, out, 4, y + .5, out, 4, y + .5, out - .025, bark)
+      add(-4, y + .5, out, 4, y + .5, out - .025, -4, y + .5, out - .025, bark)
     }
   }
   const s = { mode: 'walk', x: 0, z: .7, yaw: 0, pitch: 0, season: 1, weather: 'clear' }
@@ -128,10 +122,10 @@ test('nobody gets hold of the walls in the ticket hall', () => {
   const wall = (x, z, foot) => (x0, y0, z0, x1, y1, z1, add) => {
     for (let y = foot; y < foot + 4; y += .5) {
       const out = z - .5 - .05 * (y - foot)
-      add(x - 4, y, out, x + 4, y, out, x + 4, y + .5, out, 1)
-      add(x - 4, y, out, x + 4, y + .5, out, x - 4, y + .5, out, 1)
-      add(x - 4, y + .5, out, x + 4, y + .5, out, x + 4, y + .5, out - .025, 1)
-      add(x - 4, y + .5, out, x + 4, y + .5, out - .025, x - 4, y + .5, out - .025, 1)
+      add(x - 4, y, out, x + 4, y, out, x + 4, y + .5, out, bark)
+      add(x - 4, y, out, x + 4, y + .5, out, x - 4, y + .5, out, bark)
+      add(x - 4, y + .5, out, x + 4, y + .5, out, x + 4, y + .5, out - .025, bark)
+      add(x - 4, y + .5, out, x + 4, y + .5, out - .025, x - 4, y + .5, out - .025, bark)
     }
   }
   const tries = (x, z, foot) => {
@@ -180,25 +174,19 @@ test('at the foot of a cliff nobody is asked to climb down', () => {
   assert.ok(faced > 7, `${faced}`)
 })
 
-test('from the top the way down is still offered', () => {
-  let offered = 0, tried = 0
+test('nobody is asked to climb down the bare face of a cliff', () => {
+  let tried = 0
   for (const c of crags.columns.filter((c, i) => i % 211 === 0 && c.rise > 5 && openGround(c.x - c.nx * 3, c.z - c.nz * 3))) {
-    const { s, player, feet } = visitor(c.x - c.nx * 1.6, c.z - c.nz * 1.6, atan2(-c.nx, -c.nz))
+    const { s, player } = visitor(c.x - c.nx * 1.6, c.z - c.nz * 1.6, atan2(-c.nx, -c.nz))
     if (player.start(s.x, s.z, s.yaw, false, true).offset) continue
     tried++
-    const y = feet()
-    let offer = null
-    for (let i = 0; i < 90 && !offer; i++) {
+    for (let i = 0; i < 90; i++) {
       // Careful steps towards the edge.
       player.step(1 / 60, 0, -1, false, undefined, true)
-      offer = !s.climb && player.edgeBelow()
-      if (s.climb) offer = s.climb
+      assert.ok(!s.climb && !player.edgeBelow(), `${c.index}: after ${i} steps`)
     }
-    if (!offer) continue
-    offered++
-    assert.ok(offer.y < y + .2, `${c.index}: ${offer.y} from ${y}`)
   }
-  assert.ok(tried > 15 && offered > .6 * tried, `${offered} of ${tried}`)
+  assert.ok(tried > 15, `${tried}`)
 })
 
 test('a crack between the blocks lets everybody out again', () => {
@@ -226,33 +214,9 @@ test('a crack between the blocks lets everybody out again', () => {
   }
 })
 
-test('a climber stays inside the open land and still gets along its edge', () => {
-  let climbed = 0
-  for (const [index, way] of [[4208, -1], [4582, -1], [7825, -1], [8571, -1], [9140, -1], [9432, -1]]) {
-    const c = column(index), { s, player } = facing(c, 1.4)
-    for (let t = 0; t < 360 && !(s.climb && s.climb.y > c.top - c.rise + 1.2); t++) {
-      if (!s.climb && !player.climbing && !s.jump && t % 45 === 30) player.jump()
-      player.step(1 / 60, 0, -1, false)
-    }
-    if (!s.climb) continue
-    climbed++
-    for (const side of [way, -way]) for (let t = 0; t < 60 * 8 && s.climb; t++) {
-      s.arms = 1
-      player.step(1 / 60, side, 0, false)
-      assert.ok(openGround(s.x, s.z), `${index}: outside at ${s.x} ${s.z}`)
-    }
-  }
-  assert.ok(climbed > 3, `${climbed}`)
-  // Someone whose way up runs along the very edge still gets higher there.
-  const { s, player, feet } = facing(column(8417)), from = feet()
-  let top = -Infinity
-  for (let t = 0; t < 60 * 15; t++) {
-    if (!s.climb && !player.climbing && !s.jump && t % 45 === 30) player.jump()
-    if (s.climb && s.arms < .3) s.arms = .8
-    player.step(1 / 60, 0, -1, false)
-    if (s.climb && s.x < -1929.98) top = max(top, feet())
-  }
-  assert.ok(top > from + 9, `${top - from}`)
+test('ledges lead nobody out of the open land', () => {
+  for (const index of [4208, 4582, 7825, 8417, 8571, 9140, 9432])
+    wander(column(index), 20, ({ s }, t) => assert.ok(openGround(s.x, s.z), `${index}: outside at ${s.x} ${s.z} after ${t} s`), 1.4)
 })
 
 test('no way down leads out of the open land', () => {
@@ -273,67 +237,27 @@ test('no way down leads out of the open land', () => {
   assert.ok(brows > 10, `${brows} brows, ${offered} offers`)
 })
 
-test('the eyes follow the hands to the wall instead of jumping there', () => {
+test('the eyes follow the body on to a ledge instead of jumping there', () => {
   const eyes = ({ s, player }) => {
     const at = { x: s.x, y: player.surface(s.x, s.z) + eyeHeight(s) + s.jump, z: s.z }
     seatView(s, at, { set() {} })
     return at
   }
-  let held = 0, body = 0
+  let pulls = 0
   for (const c of crags.columns.filter((c, i) => i % 97 === 5 && c.rise > 3 && openGround(c.x + c.nx * (c.reach + 2), c.z + c.nz * (c.reach + 2)))) {
     const who = facing(c), { s, player } = who
     if (player.start(s.x, s.z, s.yaw, false, true).offset) continue
-    let before = eyes(who)
-    for (let t = 0, after = 0; t < 300 && after < 20; t++) {
-      if (!s.climb && !player.climbing && !s.jump && t % 50 === 20) player.jump()
-      const was = s.climb, { x, z } = s
-      player.step(1 / 60, 0, after ? 0 : -1, false)
-      const now = eyes(who), moved = hypot(now.x - before.x, now.z - before.z)
-      if (s.climb && !was) {
-        held++
-        body = max(body, hypot(s.x - x, s.z - z))
-      }
-      if (s.climb && (was || !after)) assert.ok(moved < .15, `${c.index}: the view jumps ${moved} m`)
-      if (s.climb) after++
+    let before = eyes(who), was = false
+    for (let t = 0; t < 420; t++) {
+      if (!player.climbing && !s.jump && t % 50 === 20) player.jump()
+      player.step(1 / 60, 0, -1, false)
+      const now = eyes(who)
+      if (player.climbing) assert.ok(hypot(now.x - before.x, now.y - before.y, now.z - before.z) < .3, `${c.index}: the view jumps ${hypot(now.x - before.x, now.y - before.y, now.z - before.z)} m`)
+      if (player.climbing && !was) pulls++
+      was = player.climbing
       before = now
     }
   }
-  assert.ok(held > 25 && body > .3, `${held} grabs, up to ${body} m`)
+  assert.ok(pulls > 10, `${pulls} ledges`)
 })
 
-test('below a jutting block the view stays with the climber, and letting go leads down', () => {
-  let below = 0
-  for (const index of [153, 324, 423, 992, 1206, 1451, 2315, 3727]) {
-    const c = column(index), { s, player, feet } = facing(c, 1.4), chance = numbers(index * 7 + 3)
-    let side = 0, lift = -1, left = 0, last
-    for (let t = 0; t < 60 * 10; t++) {
-      if (left-- <= 0) {
-        const r = chance()
-        left = 30 + 60 * chance()
-        side = !s.climb || r < .5 ? 0 : r < .75 ? 1 : -1
-        lift = !s.climb || r < .9 ? -1 : 0
-      }
-      if (!s.climb && !player.climbing && !s.jump && t % 40 === 20) player.jump()
-      if (s.climb && s.arms < .3) s.arms = .8
-      player.step(1 / 60, side, lift, false)
-      const y = feet()
-      if (!s.climb) {
-        last = undefined
-        continue
-      }
-      assert.ok(abs(y - s.climb.y) < .02, `${index}: seen at ${y} and hanging at ${s.climb.y}`)
-      if (last !== undefined) assert.ok(abs(y - last) < .3, `${index}: ${y - last} m in one step`)
-      last = y
-      if (player.surface(s.x, s.z) < y + .3) continue
-      below++
-      // The hands open.
-      for (let i = 0; i < 4; i++) player.step(1 / 60, 0, 0, false, undefined, i > 0)
-      for (let i = 0; i < 40 && !s.climb; i++) {
-        player.step(1 / 60, 0, 0, false)
-        assert.ok(feet() < y + .1, `${index}: ${feet() - y} m up after letting go`)
-      }
-      break
-    }
-  }
-  assert.ok(below > 4, `${below}`)
-})

@@ -6,21 +6,22 @@ import { climbable } from '../src/climbable.js'
 import { climbGain, climbKinds, climbLevel, climbSound, climbTakes } from '../src/climbAudio.js'
 import { climbPlay, tired } from '../src/climbPlay.js'
 import { climbView } from '../src/climbView.js'
+import { bark } from '../src/cragField.js'
 import { bends, buckles, dipAt, felt, landing, sore, sprawls } from '../src/falling.js'
 import { graniteField } from '../src/granite.js'
 import { surfaces } from '../src/surfaces.js'
 import { eyeHeight, walker } from '../src/walk.js'
 
-// A cliff that faces +z: ledges every half metre up to `tall`, level ground in front and on top.
+// A wall of bark that faces +z: edges every half metre up to `tall`, level ground in front and on top.
 function cliff(tall, { back = -20 } = {}) {
   const faces = (x0, y0, z0, x1, y1, z1, add) => {
     for (let y = 0; y < tall; y += .5) {
       const out = -.05 * y, top = Math.min(tall, y + .5)
-      add(-9, y, out, 9, y, out, 9, top, out, 1)
-      add(-9, y, out, 9, top, out, -9, top, out, 1)
+      add(-9, y, out, 9, y, out, 9, top, out, bark)
+      add(-9, y, out, 9, top, out, -9, top, out, bark)
       const far = top === tall ? back : out - .025
-      add(-9, top, out, 9, top, out, 9, top, far, 1)
-      add(-9, top, out, 9, top, far, -9, top, far, 1)
+      add(-9, top, out, 9, top, out, 9, top, far, bark)
+      add(-9, top, out, 9, top, far, -9, top, far, bark)
     }
   }
   const level = (x, z) => Math.abs(x) < 9 && z < 0 && z > back ? Math.min(tall, Math.ceil(-z / .025) * .5) : 0
@@ -316,7 +317,11 @@ test('a climber hears hands, boots and breath, and gets a few words at the right
   s.arms = 1
   play.step(.1)
   assert.equal(play.arms, null)
+  // Whoever only walks against a wall does not ask for a way up.
   s.smooth = 1
+  play.step(.1)
+  assert.ok(!hints.includes('smooth'))
+  s.jump = .5
   play.step(.1)
   play.step(.1)
   assert.equal(hints.filter(id => id === 'smooth').length, 1)

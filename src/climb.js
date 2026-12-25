@@ -1,10 +1,11 @@
 import { clamp } from './landscape.js'
-import { bark, cord, natural, quarried, turf } from './cragField.js'
+import { bark, cord, iron, natural, quarried, turf } from './cragField.js'
 import { rungs } from './ladders.js'
 
 // Climbing with hands and feet. Nothing here knows about cliffs, boulders or balconies. It gets
-// the faces that are drawn near the climber and looks for ledges, edges and cracks in them, as a
-// climber would. The body only goes where the hands find something to hold.
+// the faces that are drawn near the climber and looks for places to hold and edges to get up on.
+// Hands go up a tree, a rope or the iron of a tower. A wall of rock or bricks is not climbed: there
+// they only pull the body up on an edge within reach, if it has room to stand.
 const { abs, atan, atan2, ceil, cos, exp, floor: whole, hypot, max, min, round, sin, sqrt, tan } = Math
 const ease = (a, b, v) => {
   const t = clamp((v - a) / (b - a), 0, 1)
@@ -17,18 +18,19 @@ const columns = 21, rows = 74, across = 0.1, up = 0.05, left = -1, low = -0.7
 const column = u => round((u - left) / across), row = v => round((v - low) / up)
 const none = -Infinity
 
-// How well bare rock holds where it has no edge at all. The granite of Kuznechnoe is coarse, with
-// crystals as big as a fingernail. Fresh faces in the quarry are smoother, and anything built has none.
+// How well a sole or a palm holds where there is no edge at all. The granite of Kuznechnoe is coarse,
+// with crystals as big as a fingernail. Fresh faces in the quarry are smoother, and anything built has none.
 const rough = { [natural]: 0.3, [quarried]: 0.18, [turf]: 0.45, [bark]: 0.34 }
 // Below this there is nothing to hold.
 export const least = 0.12
+// What hands can hold on to for longer than a pull-up. A rope has knots of its own.
+const handy = kind => kind === bark || kind === iron
 
-// `ropes(x, y, z, add)` gives the knots of every rope around a body whose soles are at y, and says of
-// each whether it is on the tight rope of whoever is tied in, see belay.js.
+// `ropes(x, y, z, add)` gives the knots of every rope around a body whose soles are at y.
 export function wallView(faces, ropes) {
   const depth = new Float32Array(columns * rows), kinds = new Uint8Array(columns * rows), grip = new Float32Array(columns * rows)
   let soup = new Float32Array(10 * 512), count = 0, judged = true
-  const knots = [], knot = (x, y, z, tight = false) => knots.push({ x, y, z, tight, u: 0, v: y - at.y, w: 0 })
+  const knots = [], knot = (x, y, z) => knots.push({ x, y, z, u: 0, v: y - at.y, w: 0 })
   // Where the view was taken from and which way the wall faces, as a level direction. `tx, tz`
   // runs along the wall to the climber's right.
   const at = { x: NaN, y: 0, z: 0, nx: 0, nz: 1, tx: 1, tz: 0 }
@@ -290,6 +292,8 @@ export function wallView(faces, ropes) {
 // or a boot gets from there, the room for the chest and how far the arms keep it off the wall.
 // In the open air a rope is only so far in front of the chest.
 const shoulder = 1.44, hip = 0.88, arm = 0.86, leg = 0.98, chest = 0.3, straight = 0.18, hanging = 0.14
+// How much higher than in front of the chest an edge can be for both hands to pull the body up on it.
+const stretch = 0.8
 // Less steep than this it is walked up.
 export const walkable = 0.62
 // The heights of the knees, the chest and the eyes, none of which goes through rock.
@@ -303,7 +307,8 @@ const knotted = 0.92, braced = 0.5, running = 3.3
 // by the water and `cold` is 1 in winter.
 export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, cold = () => 0, chance = Math.random, reduced = false }) {
   const view = wallView(faces, ropes), { at } = view, steps = rungs(ladders)
-  let owner = null
+  // `apart` is how far the last body that `begin` was asked about has to stand back from the wall.
+  let owner = null, apart = 0
 
   function look(c) {
     const moved = hypot(c.x - at.x, c.y - at.y, c.z - at.z)
@@ -321,13 +326,12 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
   const worth = (q, slip) => q * (1 - slip * (0.42 - 0.26 * q))
 
   const reaches = ({ side, hand }, u, v, out, hu, hv, hw) => hypot(hu - u - side * 0.18, hv - v - (hand ? shoulder : hip), hw - out + 0.1) <= (hand ? arm : leg)
-  // The best knot of a rope for a hand or a boot. The other one has its own. Whoever is tied in
-  // climbs the rock, and goes `back` to the tight rope only to be let down, or where nothing else holds.
-  function knotFor(limb, u, v, out, wantV, back) {
+  // The best knot of a rope for a hand or a boot. The other one has its own.
+  function knotFor(limb, u, v, out, wantV) {
     let best, most = none
     for (const k of view.knots) {
       if (limb.pair.cord && hypot(limb.pair.x - k.x, limb.pair.y - k.y, limb.pair.z - k.z) < 0.1 || !reaches(limb, u, v, out, k.u, k.v, k.w)) continue
-      const score = (k.tight && !back ? 0.3 : 1.2) - 0.95 * hypot(max(0, abs(k.u - u) - 0.2), k.v - wantV)
+      const score = 1.2 - 0.95 * hypot(max(0, abs(k.u - u) - 0.2), k.v - wantV)
       if (score > most) {
         most = score
         best = k
@@ -337,7 +341,7 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
   }
   // The best place for a hand or a boot of a body at u, v and w that is on its way du, dv. `held` is
   // true while a hand is on a rope.
-  function find(limb, u, v, w, du, dv, held = false, back = dv < 0) {
+  function find(limb, u, v, w, du, dv, held = false) {
     const { side, hand } = limb, { grip } = view
     const wantU = u + side * (hand ? 0.24 : 0.16) + (hand ? 0.34 : 0.22) * du
     const wantV = v + (hand ? 1.62 + (dv > 0 ? 0.5 : 0.4) * dv : 0.16 + (dv > 0 ? 0.36 : 0.12) * dv)
@@ -350,7 +354,7 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
       if ((cu - u) * side < -0.06) continue
       for (let r = max(0, row(wantV - 0.42)); r <= min(rows - 1, row(wantV + 0.42)); r++) {
         const k = c * rows + r, q = grip[k]
-        if (q < least) continue
+        if (q < least || hand && !handy(view.kinds[k])) continue
         const cv = low + r * up
         if (!reaches(limb, u, v, out, cu, cv, view.depth[k])) continue
         const score = q - 0.95 * hypot(cu - wantU, cv - wantV)
@@ -360,7 +364,7 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
         }
       }
     }
-    const knot = view.knots.length && (hand || held && best === null) ? knotFor(limb, u, v, out, wantV, back) : null
+    const knot = view.knots.length && (hand || held && best === null) ? knotFor(limb, u, v, out, wantV) : null
     if (hand && knot?.score > most) return knot
     if (best === null) {
       // With a rope in the hands a sole only has to be pressed against the wall.
@@ -414,15 +418,16 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
 
   // Take hold of a wall ahead, in the direction dx, dz. Gives back the climb, or a word on why not:
   // 'far' without a wall or without room in front of it, 'slope' where it can be walked up and
-  // 'smooth' without holds. The wall is looked for between two heights, from `front` ahead of the
+  // 'smooth' where hands find nothing to climb by, as on any rock. The wall is looked for between two heights, from `front` ahead of the
   // body to `far` behind that. Whoever comes down from above starts on rounder rock, up to a lean of
-  // `slab`. After a fall that a tight rope has `caught`, both hands are on that. `known` is what
+  // `slab`. `known` is what
   // `around` has found here.
-  function begin(x, y, z, dx, dz, { far = 0.95, front = 0.3, from = 0.9, to = 1.7, slab = walkable, caught = false, known } = {}) {
+  function begin(x, y, z, dx, dz, { far = 0.95, front = 0.3, from = 0.9, to = 1.7, slab = walkable, known } = {}) {
     const ladder = steps.at(x, y, z, dx, dz)
     if (ladder) return steps.begin(ladder, y)
     const c = { x, y, z, nx: -dx, nz: -dz, turn: 0, turning: 0, vu: 0, vv: 0, lean: 0, hold: 0, foot: 0, stuck: 0, age: 0, slipped: 0, stood: false, sway: 0, caught: null, rope: false, run: 0, hop: 0 }
     owner = null
+    apart = 0
     gather(c, known)
     view.draw(-dx, -dz, front)
     for (let pass = 0; pass < 2; pass++) {
@@ -445,12 +450,13 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
     // begins to climb.
     if (w) for (const h of heights) w = min(w, max(0, view.way(0, h, 0, 0, h, w + 0.2) * (w + 0.2) - 0.2))
     if (!rope && (need > w + 0.42 || heights.some(h => view.way(0, h, w, 0, h, w + 0.25) < 1))) return 'far'
+    apart = w
     c.x += c.nx * w
     c.z += c.nz * w
     c.limbs = [-1, 1, -1, 1].map((side, i) => ({ side, hand: i < 2, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, ax: c.nx, ay: 0, az: c.nz, bx: c.nx, by: 0, bz: c.nz, q: 0, kind: 0, cord: false, bare: false, left: true, t: 1, time: 0.2 }))
     c.limbs.forEach((limb, i) => { limb.pair = c.limbs[i ^ 1] })
     for (const limb of c.limbs) {
-      const hold = find(limb, 0, 0, w, 0, limb.hand ? 0.25 : 0, c.rope, caught)
+      const hold = find(limb, 0, 0, w, 0, limb.hand ? 0.25 : 0, c.rope)
       if (!hold) {
         if (limb.hand) return 'smooth'
         Object.assign(limb, place(limb.side * 0.15, 0.1, view.out(limb.side * 0.15, 0.1)))
@@ -484,7 +490,7 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
       if (view.clear(u, h + 0.3, h + 1.7, 0.2) > w - d + 0.06) continue
       const wall = view.mean(u, 0.2, h + 0.9, h + 1.6)
       if (wall.share > 0.5 && wall.out > w - d - 0.55) continue
-      return { x: p.x, z: p.z, top }
+      return { x: p.x, z: p.z, top, kind: view.made(u, h - 0.1) ?? view.made(u, h - 0.3) }
     }
   }
 
@@ -797,7 +803,16 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
     const poor = 1.12 - 0.62 * c.hold - 0.28 * c.foot
     return 0.03 * steep * (0.45 + 1.5 * poor) * (going ? hurry ? 2.4 : 1.2 : 0.6) * (1 + 0.45 * slippery)
   }
-  // After `begin` found no wall: a place over a low edge right ahead of the same body.
-  const edge = () => overEdge(0, 0, 0)
-  return { view, around: view.around, begin, edge, thin: () => thin(0, 0, 0), advance, strain, ladder: (x, y, z, dx = 0, dz = 0) => steps.at(x, y, z, dx, dz, .34, .8), down: steps.down }
+  // Where a jump at a wall that is not climbed can end: `over` its edge, or `across` something thin,
+  // see `advance`. First right in front of the chest, and then as high as two hands get.
+  function pullUp(x, y, z, dx, dz) {
+    for (const lift of [0, stretch]) {
+      if (begin(x, y + lift, z, dx, dz) === 'slope') return
+      const over = overEdge(0, 0, apart)
+      if (over?.top > y + 0.3) return { over }
+      const across = thin(0, 0, apart)
+      if (across) return { across }
+    }
+  }
+  return { view, around: view.around, begin, pullUp, advance, strain, ladder: (x, y, z, dx = 0, dz = 0) => steps.at(x, y, z, dx, dz, .34, .8), down: steps.down }
 }
