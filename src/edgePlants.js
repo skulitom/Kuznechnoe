@@ -44,8 +44,8 @@ const bank = [2.4, 3.3, 5.1]
 export const belts = { open, shady, bank }
 
 // Each kind with its share of a belt, the smallest size and how much larger it may be, from the edge outwards.
-const mats = rosettes => ({ whiteclover: [.3, .45, .35], hairgrass: [.24, .13, .11], silverweed: [.16, .24, .16], rosettes: [rosettes, .35, .25] })
-const behind = rosettes => ({ grass: [.3, .3, .2], whiteclover: [.26, .45, .35], clover: [.26, .35, .15], rosettes: [rosettes, .35, .25] })
+const mats = hawkweed => ({ whiteclover: [.3, .45, .35], hairgrass: [.24, .13, .11], silverweed: [.16, .24, .16], hawkmat: [hawkweed, .35, .25] })
+const behind = hawkweed => ({ grass: [.3, .3, .2], whiteclover: [.26, .45, .35], clover: [.26, .35, .15], hawkmat: [hawkweed, .35, .25] })
 const tall = { grass: [.52, .5, .35], clover: [.18, .35, .15], cream: [.06, .5, .3] }
 const strawberry = share => ({ strawberry: [share, .16, .08] })
 const shade = [
@@ -62,7 +62,7 @@ const mixes = {
   shady: { asphalt: shade, gravel: shade, track: shade, path: shade },
   tidy: [{ whiteclover: [.56, .45, .35], hairgrass: [.44, .13, .11] }, { whiteclover: [.56, .45, .35], hairgrass: [.44, .13, .11] }],
   bank: [
-    { clover: [.35, .3, .15], hairgrass: [.3, .15, .15], whiteclover: [.2, .45, .35], rosettes: [.1, .35, .25] },
+    { clover: [.35, .3, .15], hairgrass: [.3, .15, .15], whiteclover: [.2, .45, .35], hawkmat: [.1, .35, .25] },
     { grass: [.7, .5, .4], clover: [.2, .3, .15] },
   ],
   // Narrow-leaved hawkweed closes ranks beside the curve at the northern edge of the wood. Smaller
@@ -92,10 +92,9 @@ const singles = {
   shady: { asphalt: harebells, gravel: harebells, track: harebells, path: harebells },
   bank: [['knapweed', .1, .35, .25, first], ['yarrow', .08, .3, .15, first], ['bellflower', .12, .25, .1, first]],
 }
-const flat = new Set(['whiteclover', 'silverweed', 'rosettes']), high = new Set(accents.map(([name]) => name))
+const flat = new Set(['whiteclover', 'silverweed', 'hawkmat']), high = new Set(accents.map(([name]) => name))
 const flowerOf = new Map(flowers.map((name, i) => [name, i])), kindOf = new Map(kinds.map((name, i) => [name, i]))
 
-const wide = 2.36 // of a mat of rosettes, for each metre that its row gives as height
 const step = 2, fine = 6, cells = side / step, share = (step / fine) ** 2
 
 // `woods` finds the trees, `house` says how far the next house is, `kind` what the map calls the ground, `bushy` whether
@@ -222,8 +221,8 @@ export function edgePlants({ roads, rails = [], soil, clear, house, woods, kind,
       const lift = footing(x, z)
       if (lift === undefined || stinging(x, z) || !clear(x, z, r) || bare(x, z)) return false
       const y = soil(x, z) + max(lift, gap < .5 ? rise : 0), flower = flowerOf.get(name)
-      if (flower === undefined) herbs.push(x, y + .004, z, size, kindOf.get(name))
-      else blooms.push(x, y - .01, z, name === 'rosettes' ? size / wide : size, flower)
+      if (flower === undefined) herbs.push(x, y + .004 + (flat.has(name) ? .02 * hash(x, z, 521) : 0), z, size, kindOf.get(name))
+      else blooms.push(x, y - .01, z, size, flower)
       return true
     }
     // Trees or bushes within a few metres.

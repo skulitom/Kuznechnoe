@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs'
 import { eastMap } from '../src/eastRidge.js'
 import { belts, edgePlants } from '../src/edgePlants.js'
 import { fieldPlan, flowers, houseDistance, landCover, side } from '../src/fieldPlan.js'
-import { flowerShape } from '../src/fieldView.js'
 import { mownLawn } from '../src/gagarinaPlan.js'
 import { onGardenStreets } from '../src/gardenStreetsPlan.js'
 import { vergeTaken } from '../src/roadsideGrass.js'
@@ -51,14 +50,13 @@ function beside(road, more) {
 }
 const share = (rows, name) => rows.filter(p => p.name === name).length / rows.length
 const named = rows => [...new Set(rows.map(p => p.name))].sort()
-const mats = ['whiteclover', 'silverweed', 'rosettes'], accents = ['dock', 'mugwort', 'tansy', 'meadowsweet']
-const wide = p => p.size * (p.name === 'rosettes' ? 2.36 : 1)
+const mats = ['whiteclover', 'silverweed', 'hawkmat'], accents = ['dock', 'mugwort', 'tansy', 'meadowsweet']
 const ways = { asphalt: [6, false], gravel: [5, true], track: [2.8, true], path: [1.6, true] }
 
 test('low mats and tufts stand at the edge, clover and grass behind them, and the tall grass last', () => {
   const rows = beside(straight(6, false)), [a, b, c, end] = belts.open.asphalt
   // Small flowers may stand among them.
-  const low = rows.filter(p => (kinds.includes(p.name) || p.name === 'rosettes') && !accents.includes(p.name))
+  const low = rows.filter(p => kinds.includes(p.name) && !accents.includes(p.name))
   const near = low.filter(p => p.gap < b - .2), then = low.filter(p => p.gap > b + .2 && p.gap < c - .2), last = low.filter(p => p.gap > c + .2)
   assert.deepEqual(named(near), ['hairgrass', 'horsetail', 'silverweed', 'whiteclover'])
   assert.deepEqual(named(then), ['clover', 'grass', 'whiteclover'])
@@ -82,11 +80,11 @@ test('narrower ways have narrower belts, and nobody has found hawkweed rosettes 
     assert.ok(rows.length > 2000 && min(...rows.map(p => p.gap)) >= limits[0], name)
     // A mat keeps off the way with half its width, everything else stays in its belt. More tansies and the heads of
     // a clover may stand a step farther on.
-    for (const p of rows) assert.ok(mats.includes(p.name) ? p.gap >= .5 * wide(p) - 1e-6 && p.gap < max(end, .41) : p.gap < end + (['tansy', 'zigzag'].includes(p.name) ? .3 : 0), `${p.name} at ${p.gap} beside ${name}`)
+    for (const p of rows) assert.ok(mats.includes(p.name) ? p.gap >= .5 * p.size - 1e-6 && p.gap < max(end, .41) : p.gap < end + (['tansy', 'zigzag'].includes(p.name) ? .3 : 0), `${p.name} at ${p.gap} beside ${name}`)
     if (!more.woods) {
       assert.ok(end < last)
       last = end
-      assert.equal(share(rows, 'rosettes') > .05, name !== 'asphalt')
+      assert.equal(share(rows, 'hawkmat') > .05, name !== 'asphalt')
     }
   }
   // Steps and roads under the hill have no belts.
@@ -94,7 +92,7 @@ test('narrower ways have narrower belts, and nobody has found hawkweed rosettes 
 })
 
 test('under three trees it is strawberries, bramble, lilies and tall clover, but not close to the houses', () => {
-  const under = ['bramble', 'cowwheat', 'lily', 'strawberry', 'sward'], open = ['grass', 'cream', 'silverweed', 'horsetail', 'rosettes', ...accents]
+  const under = ['bramble', 'cowwheat', 'lily', 'strawberry', 'sward'], open = ['grass', 'cream', 'silverweed', 'horsetail', 'hawkmat', ...accents]
   for (const [name, [width, dirt]] of Object.entries(ways)) {
     const rows = beside(straight(width, dirt), { woods: treesEvery(6) })
     for (const kind of under) assert.ok(rows.some(p => p.name === kind), `${kind} beside ${name}`)
@@ -146,7 +144,8 @@ test('plants stand on the loose margin and not in it, and nothing comes up where
   for (const p of rows) {
     if (firm(p.x)) assert.ok(p.gap >= 1)
     const up = p.y - .01 * (p.x - west) - (p.gap < .4 ? .05 : 0)
-    assert.ok(up > -.011 && up < .0041, `${p.name} stands ${up} above the ground`)
+    // Mats lie at heights of their own, or they would flicker where they overlap.
+    assert.ok(up > -.011 && up < (mats.includes(p.name) ? .0241 : .0041), `${p.name} stands ${up} above the ground`)
   }
   assert.ok(rows.filter(p => !firm(p.x) && p.gap < .4).length > 200)
   // The sheet of a footpath runs out over the ground beside it.
@@ -201,7 +200,7 @@ test('the ballast is bare, with a green strip at its foot and dry grass on the b
   const [foot, bank, end] = belts.bank
   assert.ok(rows.length > 4000 && rows.every(p => off(p) >= foot && off(p) < end + .1))
   const strip = rows.filter(p => off(p) < bank), slope = rows.filter(p => off(p) > bank + .1)
-  for (const name of ['clover', 'hairgrass', 'whiteclover', 'rosettes', 'knapweed', 'yarrow', 'bellflower']) assert.ok(share(strip, name) > .01, name)
+  for (const name of ['clover', 'hairgrass', 'whiteclover', 'hawkmat', 'knapweed', 'yarrow', 'bellflower']) assert.ok(share(strip, name) > .01, name)
   assert.ok(share(slope, 'grass') > .5 && !strip.some(p => p.name === 'grass' || p.name === 'tallhawkweed'))
   // Elsewhere on the line the hawkweed belt is an estimate and fills less than a quarter of the length.
   const far = grown(lay({ rails: [[[[0, 6008], [9000, 6008]], 0]] }), 0, 6000, 9000, 6016), belt = far.filter(p => p.name === 'tallhawkweed')
@@ -238,7 +237,7 @@ test('on the real map every row is sound, the ways are free and everybody sees t
     }
     if (n % 90 === 1) assert.deepEqual(rows, grown(real, x, z, x + side, z + side))
   }
-  for (const name of ['whiteclover', 'silverweed', 'rosettes', 'tallhawkweed', 'dock', 'tansy', 'mugwort', 'strawberry', 'lily', 'clover', 'grass']) assert.ok(seen[name] > 20, `${name}: ${seen[name]}`)
+  for (const name of ['whiteclover', 'silverweed', 'hawkmat', 'tallhawkweed', 'dock', 'tansy', 'mugwort', 'strawberry', 'lily', 'clover', 'grass']) assert.ok(seen[name] > 20, `${name}: ${seen[name]}`)
 })
 
 test('the narrow-leaved hawkweed stands where it was photographed, by the curve north of the village', () => {
@@ -299,7 +298,7 @@ test('the new plants have the size and the shape of the real ones', () => {
   assert.ok(silver.reach > .7 && silver.reach < .8 && silver.high < .3)
   for (const tall of [hawk, dock]) assert.ok(tall.high > .9 && tall.high < 1.05 && tall.reach < .6)
   for (const { faces } of [clover, silver, hawk, dock]) assert.ok(faces <= 40, faces)
-  // The rows of the rosettes give a height, from which their width follows.
-  const flat = measure(flowerShape('rosettes', true))
-  assert.ok(abs(2 * flat.reach - 2.36) < .2 && flat.high < .25, JSON.stringify(flat))
+  // The leaves of the hawkweed lie on the ground.
+  const flat = measure(plantShape('hawkmat'))
+  assert.ok(flat.reach > .6 && flat.reach < .75 && flat.high < .1, JSON.stringify(flat))
 })
