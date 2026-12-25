@@ -308,8 +308,6 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
     },
     onOld: () => tell(tr('Друг не может войти: у него старая версия игры. Попросите обновить страницу.', 'A friend can’t join because they have an older version open. Ask them to reload the page.'), 8000),
     sample: remember,
-    // Frames are what friends walk in. A pose is as old as the last one.
-    clock: () => document.timeline?.currentTime ?? performance.now(),
     conditions: () => s,
     onConditions,
     onThrow,
