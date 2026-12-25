@@ -1015,7 +1015,8 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       continue
     }
     if (dirt && w === 3 && line[0][0] === -294.5 && line[0][1] === -356.2) {
-      strip(turnoff, line, 3.58, 0.06, 0xaaa6a3, 4.9)
+      // The first metres lie under the forecourt of No. 5.
+      strip(turnoff, [mix(line[0], line[1], .7), ...line.slice(1)], 3.58, 0.06, 0xaaa6a3, 4.9)
       continue
     }
     if (dirt && w === 3 && Math.hypot(line[0][0] - 580.1, line[0][1] + 118.6) < 0.4) {
@@ -1049,7 +1050,6 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     }
     if (line[0][0] === 150.2 && line[0][1] === 106.1 && w === 1.61) {
       strip(footway, line, w + 0.09, 0.061, 0xcac2b6, 3.07)
-      strip(gravel, line.slice(1, -1), 0.465, 0.044, 0xa69b86, 3.67, 1.286)
       continue
     }
     if (name === 'Приозерское шоссе' && w === 6.05) {
@@ -2141,6 +2141,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     pondRocks,
     stuckCar,
     roof,
+    onPad: edges.paved,
     stairHeight: (x, z, h) =>
       churchFloor(x, z, localFloor(x, z, stairHeight(x, z, hospitalFloor(x, z, restHouseFloor(x, z, fireStationFloor(x, z, cornerFloor(x, z, h))))))),
   }

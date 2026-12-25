@@ -77,8 +77,10 @@ export const sidewalks = [north, east, south].flatMap((row, i) =>
   }),
 )
 
-export function pavementRise(x) {
-  const ramp = Math.min(1, Math.max(0, (Math.abs(x - railZebra.x) - 1.88) / 1.5))
+// It comes down to the crossing, and on the north side to the dirt road.
+export function pavementRise(x, z) {
+  const crossing = (Math.abs(x - railZebra.x) - 1.88) / 1.5, lane = z < 754 ? (Math.abs(x - 740) - 3.3) / 1.1 : 1
+  const ramp = Math.min(1, Math.max(0, Math.min(crossing, lane)))
   return zebraHeight + (platformHeight - zebraHeight) * ramp
 }
 
@@ -91,7 +93,7 @@ export function bendLift(x, z) {
     if ((a[2] - a[0]) * (z - a[1]) * side > (a[3] - a[1]) * (x - a[0]) * side) continue
     if ((b[2] - b[0]) * (z - b[1]) * side < (b[3] - b[1]) * (x - b[0]) * side) continue
     const at = (k) => a[k + 1] + ((x - a[k]) * (b[k + 1] - a[k + 1])) / (b[k] - a[k])
-    if ((z - at(0)) * side >= 0 && (z - at(2)) * side <= 0) return pavementRise(x)
+    if ((z - at(0)) * side >= 0 && (z - at(2)) * side <= 0) return pavementRise(x, z)
   }
   return 0
 }
