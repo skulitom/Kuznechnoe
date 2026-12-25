@@ -2,7 +2,7 @@ import * as T from 'three'
 import { hanging } from './discModel.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { feel } from './gripFit.js'
-import { glove } from './handModel.js'
+import { between, flex, glove } from './handModel.js'
 import { rocketModel } from './rocketModel.js'
 import { bundleModel } from './stickModel.js'
 import { embers, sparklerModel } from './sparklerView.js'
@@ -17,7 +17,7 @@ import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockM
 import { layTime, letGo, pressAt } from './remedy.js'
 import { strewAt, strewTime } from './feedPlan.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
-import { flingTime } from './tossPlan.js'
+import { burrUp, smooth, swingTime, throwPose, throwWay, thumbOut } from './throwPose.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { foodModel } from './foodModel.js'
 import { food, mealPose, mealTime, plated, remainder, remains } from './foodPlan.js'
@@ -32,7 +32,7 @@ const trim = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xffbf
 
 // These are the same however a thing looks. The others close on the thing
 // itself, so each kind of thing has its own glove.
-const shared = new Set(['cup', 'ball', 'barrel', 'box', 'lighter', 'tin', 'bar'])
+const shared = new Set(['cup', 'ball', 'barrel', 'box', 'lighter', 'tin', 'bar', 'flick'])
 const gloves = {}
 const gloveFor = (key, way, item, frame, sizes = []) => gloves[key] ??= glove(way, item && feel(item, frame), ...sizes)
 // Where the forearm joins the hand that wears a glove, and the way it goes on.
@@ -58,6 +58,10 @@ export function carryHand(way, item, key, turned) {
   joinArm(hand, mitten)
   return hand
 }
+// Let go: the fingers open from whatever they held. 0 is closed, 1 is open.
+const loose = { fingers: [[.14, .3, .2, -.06], [.2, .34, .22, -.02], [.26, .38, .24, .03], [.32, .42, .26, .1]], thumb: [.12, .05, .8, .12, .08] }
+const opened = pose => [between(pose, loose, .5), loose]
+export const letOpen = (hand, f) => flex(hand.children[0], 'open', opened, 2 * f)
 export const rocketHand = () => carryHand('fist', rocketModel(), 'rocket')
 const canGrip = -.098, canRadius = .0325
 export function sprayHand(id) {
@@ -181,7 +185,7 @@ export function binocularHands(both = true) {
   return rig
 }
 
-// Berries or burs lying in the palm. A full hand shows a small heap.
+// Berries lying in the palm. A full hand shows a small heap.
 const heap = {
   blueberries: [[0, -.039, .002], [.026, -.038, -.005], [-.024, -.038, .007], [.012, -.038, .026], [-.015, -.037, -.021], [.013, -.037, -.027], [-.012, -.038, .03],
     [.005, -.019, .005], [.026, -.018, .013], [-.017, -.019, .018], [-.015, -.018, -.009], [.017, -.019, -.013], [.005, -.001, .006]],
@@ -189,7 +193,37 @@ const heap = {
     [.014, -.009, -.008], [-.015, -.01, .01], [.016, -.009, .021]],
   berries: [[0, -.034, .012], [.03, -.035, -.012], [-.028, -.035, -.008], [.006, -.036, -.038], [.03, -.033, .03], [-.022, -.034, .036],
     [.012, -.01, -.008], [-.014, -.011, .016], [.02, -.01, .018]],
-  burs: [[.018, -.026, .016], [-.026, -.026, .012], [.002, -.026, -.03], [-.002, .012, .002], [.042, -.012, -.022]],
+}
+// A burr is flicked: it lies on the end of the thumb, which is tucked behind the
+// first finger. The other fingers keep the next ones. Places on the flat hand.
+const onThumb = [-.07, .1, -.037], inFist = [[-.004, .076, -.043], [.026, .07, -.044]]
+const sprung = pose => [
+  { ...pose, fingers: [[.72, 1.4, .78, .1], ...pose.fingers.slice(1)], thumb: [0, .22, 1.5, .33, .28] },
+  { ...pose, fingers: [[.74, 1.5, .85, .1], ...pose.fingers.slice(1)], thumb: [-.02, -.14, 1.2, -.1, -.2] },
+]
+function burrHand() {
+  const some = new T.Group(), hand = carryHand('flick', some), [mitten] = hand.children, kinds = [false, true].map(dry => burModel(dry).geometry)
+  const { place: laid } = mitten.geometry.userData, [x, y, z] = [laid.x, laid.y, laid.z].map(v => new T.Vector3(...v)), place = new T.Matrix4().makeBasis(x, y, z).setPosition(...laid.move)
+  const clear = new T.Vector3().addScaledVector(y, -.022).addScaledVector(z, -.012)
+  const [top, ...spare] = [onThumb, ...inFist].map(p => new T.Vector3(...p).applyMatrix4(place)), models = [top, ...spare].map((p, i) => {
+    const model = burModel(false)
+    model.position.copy(p)
+    model.rotation.set(.35 + 1.7 * i, 2.4 * i, .5 + .7 * i)
+    some.add(model)
+    return model
+  })
+  // `age` is the time since the last flick. Its burr is no longer counted.
+  hand.userData.show = (count, dry, age = Infinity) => {
+    const up = burrUp(age)
+    flex(mitten, 'flick', sprung, 2 * thumbOut(age))
+    models.forEach((model, i) => {
+      model.geometry = kinds[dry ? 1 : 0]
+      model.visible = i ? count > i - (up ? 0 : 1) : count > 0 && up > 0
+    })
+    // Out past the end of the first finger.
+    models[0].position.lerpVectors(spare[0], top, up).addScaledVector(clear, Math.sin(Math.PI * up))
+  }
+  return hand
 }
 export function findsHand(kind) {
   if (kind === 'sticks') {
@@ -222,22 +256,19 @@ export function findsHand(kind) {
     hand.userData.show = count => blades.forEach((blade, i) => { blade.visible = i < count })
     return hand
   }
+  if (kind === 'burs') return burrHand()
   const pile = new T.Group()
   const models = (heap[kind] ?? heap.blueberries).map(([x, y, z], i) => {
-    const [shape, size] = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }[kind] ?? []
-    const model = shape ? new T.Mesh(shape(), looseMaterial()) : burModel(false)
-    if (shape) model.scale.setScalar(size)
+    const [shape, size] = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }[kind]
+    const model = new T.Mesh(shape(), looseMaterial())
+    model.scale.setScalar(size)
     model.position.set(x, y, z)
     model.rotation.set(1.1 + i * 1.7, i * 2.4, .7 * i)
     pile.add(model)
     return model
   })
-  const dried = burModel(true).geometry, fresh = models[0].geometry
   const hand = carryHand('cup', pile)
-  hand.userData.show = (count, dry) => models.forEach((model, i) => {
-    model.visible = i < count
-    if (kind === 'burs') model.geometry = dry ? dried : fresh
-  })
+  hand.userData.show = count => models.forEach((model, i) => { model.visible = i < count })
   return hand
 }
 
@@ -424,7 +455,7 @@ export function carryView(camera, ball) {
       if (gathered[id]) return
       group.add(gathered[id] = findsHand(id))
       // The forearm comes from the right, so the open hand points up and left.
-      if (!['clocks', 'leaves', 'sticks'].includes(id)) gathered[id].rotation.y = .5
+      if (!['clocks', 'leaves', 'sticks', 'burs'].includes(id)) gathered[id].rotation.y = .5
     },
     meal(id) { if (!meals[id]) group.add(meals[id] = foodHand(id)) },
     palm() {
@@ -438,12 +469,12 @@ export function carryView(camera, ball) {
   // as far as the wrist allows.
   const ways = Object.fromEntries(Object.entries({ right: [.46, -.62, .64], side: [.81, -.43, .4], left: [-.48, -.66, .58], reel: [-.8, -.5, .34], low: [-.3, -.84, .46] }).map(([id, way]) => [id, new T.Vector3(...way).normalize()]))
   const handTurn = new T.Quaternion(), mealTurn = new T.Quaternion(), toElbow = new T.Vector3(), elbow = new T.Vector3(), down = new T.Vector3(0, -1, 0), wristBend = .6
-  function bendArm(arm, hand, way) {
+  function bendArm(arm, hand, way, most = wristBend) {
     elbow.copy(hand.userData.elbow).applyQuaternion(hand.quaternion)
     toElbow.copy(ways[way]).applyQuaternion(handTurn.copy(arm.parent.quaternion).invert())
     const bent = elbow.angleTo(toElbow)
     handTurn.setFromUnitVectors(toElbow, elbow)
-    if (bent > wristBend) toElbow.applyQuaternion(mealTurn.identity().slerp(handTurn, 1 - wristBend / bent))
+    if (bent > most) toElbow.applyQuaternion(mealTurn.identity().slerp(handTurn, 1 - most / bent))
     arm.quaternion.setFromUnitVectors(down, toElbow)
   }
   const euler = new T.Euler(), spot = new T.Vector3(), mouth = new T.Vector3()
@@ -560,6 +591,9 @@ export function carryView(camera, ball) {
     bits.instanceMatrix.needsUpdate = true
   }
   const place = new T.Matrix4()
+  // How far back the arm was when it let go, and how long a cracker had left.
+  let back = 0, burning = 0
+  const ahead = new T.Quaternion(0, Math.SQRT1_2, -Math.SQRT1_2, 0)
   // Have everything ready to be taken out, in steps.
   function* furnish() {
     const steps = (kind, ids) => ids.map(id => () => make[kind](id))
@@ -577,7 +611,7 @@ export function carryView(camera, ball) {
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food
     camera.userData.nozzle = null
     leftWay = 'left'
-    const follow = !reduced && !cracker && !finds && !meal && play?.release < .23
+    const follow = !reduced && !cracker && !finds && !meal && play?.release < swingTime
     other.visible = false
     rummage?.hide()
     if (bits) bits.visible = false
@@ -600,14 +634,18 @@ export function carryView(camera, ball) {
     if (binoculars) binoculars.visible = !!s.lens
     for (const [id, tin] of tins) tin.visible = s.can === id
     if (palm) palm.visible = !rocket && !sparkler && !can && !cracker && !finds && !meal && !s.lens
-    ball.visible = !!s.snowball
     sleeve.color.setHex(jacketColor(slot))
     // Bring the new item up from below the frame, briefly towards the
     // centre of view, then settle the wrist back into the carrying pose.
-    const reach = follow && !s.snowball ? 1 - play.release / .23 : 0
     const age = reduced || s.reaching || follow ? 1 : play.lift
     let lift = T.MathUtils.smoothstep(age, 0, .24)
     const present = cracker || meal ? 0 : lift * (1 - T.MathUtils.smoothstep(age, .15, .36))
+    // Draw the arm back while the button is held, then swing it through. What it
+    // held is not counted any more, but it stays in the hand for a moment.
+    const way = throwWay(finds || meal), pull = reduced ? 0 : s.pull || 0
+    const thrown = reduced ? -1 : s.fling < Infinity ? s.fling : follow ? play.release : cracker && s.crackerThrow < swingTime ? s.crackerThrow : finds === 'burs' && s.burThrow < tossTime ? s.burThrow : -1
+    if (thrown < 0) back = pull
+    const arms = throwPose(way, back, thrown, s.flung), gone = reduced ? s.fling < Infinity : !arms.holds
     // Keep the grip just above the Jump button on portrait displays.
     const h = .43 / camera.projectionMatrix.elements[5]
     const narrow = 1 - T.MathUtils.smoothstep(camera.aspect, .52, .94)
@@ -640,26 +678,27 @@ export function carryView(camera, ball) {
       const ease = T.MathUtils.smoothstep
       const owl = cracker === 'owls', left = s.crackerLit || 0
       const lit = left > 0, since = lit ? reduced ? 1 : crackerKinds[cracker].fuse - left : -1
-      const thrown = reduced ? 1 : s.crackerThrow ?? 1
+      const away = reduced ? 1 : s.crackerThrow ?? 1
+      if (lit) burning = left
       // Reach across, strike or light it, then hold it well away.
       const meet = lit ? ease(since, 0, .15) * (1 - ease(since, .25, .52)) : 0
       const swipe = ease(since, .15, .25)
-      const swing = thrown < .3 ? Math.sin(Math.PI * thrown / .3) : 0
       const size = Math.min(owl ? 2.35 : 2.8, camera.aspect * 3.1), wide = Math.min(1, camera.aspect)
       group.scale.setScalar(h * size)
-      bangers[cracker].userData.show(since > .19 ? left : 0, reduced, thrown > .32)
+      bangers[cracker].userData.show(since > .19 ? left : away < swingTime ? burning : 0, reduced)
       const mix = (a, b, f) => a + (b - a) * f
-      const x = mix(camera.aspect * (.53 - .03 * narrow) - (lit ? .04 : 0), owl ? .16 : .1, meet) - swing * .3
-      const y = mix(-.56 + .15 * narrow + (lit ? .05 : 0), owl ? -.56 : -.6 + .2 * swipe, meet) + swing * .3
-      group.position.set(h * x, h * y, -.43 - .16 * swing)
-      group.rotation.set(-.12 - .34 * swing, 0, mix(.2, owl ? .38 : .92, meet) - .2 * swing)
-      if (thrown < throwTime) lift = thrown < .3 ? 1 - ease(thrown, .18, .3) : ease(thrown, .34, throwTime)
+      const x = mix(camera.aspect * (.53 - .03 * narrow) - (lit ? .04 : 0), owl ? .16 : .1, meet)
+      const y = mix(-.56 + .15 * narrow + (lit ? .05 : 0), owl ? -.56 : -.6 + .2 * swipe, meet)
+      group.position.set(h * x, h * y, -.43)
+      group.rotation.set(-.12, 0, mix(.2, owl ? .38 : .92, meet))
+      // The next one comes up once the arm is out of sight.
+      if (away >= swingTime && away < throwTime) lift = ease(away, swingTime, throwTime)
       // The other hand waits low, and comes up only to strike.
       const up = reduced ? 0 : meet, whole = helper(cracker)
-      const away = lit ? ease(since, .25, .52) : thrown < throwTime ? 1 - ease(thrown, .2, throwTime) : 0
-      other.visible = up > 0 || (!owl && !narrow && away < 1)
+      const low = lit ? ease(since, .25, .52) : away < throwTime ? 1 - ease(away, .2, throwTime) : 0
+      other.visible = up > 0 || (!owl && !narrow && low < 1)
       other.scale.setScalar(h * size)
-      other.position.set(h * mix(-.62 * wide, owl ? -.16 : -.085, up), h * (mix(-1.02 - .5 * away, owl ? -.6 : -.5, up) - .4 * (1 - lift) * (1 - away)), -.43)
+      other.position.set(h * mix(-.62 * wide, owl ? -.16 : -.085, up), h * (mix(-1.02 - .5 * low, owl ? -.6 : -.5, up) - .4 * (1 - lift) * (1 - low)), -.43)
       other.rotation.set(-.1, 0, mix(.12, owl ? -.42 : .06, up))
       if (whole.userData.flame) {
         whole.userData.flame.visible = since > .07 && since < .42
@@ -825,28 +864,32 @@ export function carryView(camera, ball) {
     } else if (finds === 'sticks') {
       // Lean over and lay one on the fire.
       const since = reduced ? 1 : s.stoking ?? 1, reach = since < .5 ? Math.sin(Math.PI * since / .5) : 0
-      gathered.sticks.userData.show(s.sticks)
+      if (thrown < 0) gathered.sticks.userData.show(s.sticks)
       group.scale.setScalar(h * Math.min(2.05, camera.aspect * 2.8))
       group.position.set(h * (camera.aspect * (.6 - .06 * narrow) - .3 * reach), h * (-.62 + .17 * narrow - .05 * reach), -.43 - .2 * reach)
       group.rotation.set(-.34 - .75 * reach, 0, .36 + .2 * reach)
+    } else if (finds === 'burs') {
+      // On its side, ready to flick. The last one leaves the hand empty.
+      gathered.burs.userData.show(s.burs, s.burDry, thrown < 0 ? undefined : thrown)
+      if (!s.burs && thrown >= 0) lift *= 1 - smooth(thrown, .2, tossTime)
+      group.scale.setScalar(h * Math.min(2.95, camera.aspect * 3.4))
+      group.position.set(h * camera.aspect * (.5 - .06 * narrow), h * (-.52 + .16 * narrow), -.43)
+      group.rotation.set(0, 0, 0)
     } else if (finds) {
-      const ease = T.MathUtils.smoothstep
-      const eating = reduced ? 1 : (s.eating ?? eatTime) / eatTime, thrown = reduced ? 1 : s.burThrow ?? tossTime
+      const ease = T.MathUtils.smoothstep, eating = reduced ? 1 : (s.eating ?? eatTime) / eatTime
       // Up to the mouth, a bite, and back down.
       const bite = ease(eating, 0, .36) * (1 - ease(eating, .56, 1))
-      const swing = thrown < .3 ? Math.sin(Math.PI * thrown / .3) : 0
       const chew = eating > .5 && eating < 1 ? .012 * Math.sin(eating * 38) : 0
-      gathered[finds].userData.show(s[finds], s.burDry)
+      if (thrown < 0) gathered[finds].userData.show(s[finds])
       const x = camera.aspect * (.56 - .06 * narrow), y = -.53 + .16 * narrow
       group.scale.setScalar(h * Math.min(2.65, camera.aspect * 3.4))
-      group.position.set(h * (x * (1 - bite) + .02 * bite - .34 * swing), h * (y - .22 * bite + .34 * swing + chew), -.43 + .06 * bite - .17 * swing)
-      group.rotation.set(.3 + .36 * bite - .4 * swing, 0, .06 + .2 * bite - .2 * swing)
+      group.position.set(h * (x * (1 - bite) + .02 * bite), h * (y - .22 * bite + chew), -.43 + .06 * bite)
+      group.rotation.set(.3 + .36 * bite, 0, .06 + .2 * bite)
     } else {
       const rest = rocket ? .79 + .22 * narrow : .91 + .16 * narrow
       group.scale.setScalar(h * Math.min(rocket ? 2.15 : 2.65, camera.aspect * (rocket ? 2.95 : 3.4)))
-      group.position.set(h * camera.aspect * (.56 - .06 * narrow - .33 * reach),
-        h * (-1.44 + rest * (follow ? reach : 1) + .29 * reach), -.43 - .09 * reach)
-      group.rotation.set(-.55 * reach, 0, rocket ? .22 - .08 * narrow : .06)
+      group.position.set(h * camera.aspect * (.56 - .06 * narrow), h * (rest - 1.44), -.43)
+      group.rotation.set(0, 0, rocket ? .22 - .08 * narrow : .06)
     }
     // Hold out a drink to clink it with a friend's.
     if (meal && s.raised > .001 && s.offer !== 'five') {
@@ -854,18 +897,17 @@ export function carryView(camera, ball) {
       group.position.y += h * .2 * s.raised
       group.position.z -= .05 * s.raised + .08 * (s.strike || 0)
     }
-    // Draw the arm back while the button is held, then swing it through.
-    const pull = reduced ? 0 : s.pull || 0, fling = s.fling < Infinity ? s.fling : -1
-    // The item leaves the hand as the arm comes forward.
+    // The item leaves the hand as the arm comes forward, and the fingers open.
     const shown = s.lens ? binoculars : rocket ? fist : sparkler ? wand : can ? tins.get(s.can) : cracker ? bangers[cracker] : finds ? gathered[finds] : meal ? meals[meal] : palm
-    if (shown?.userData.item) shown.userData.item.visible = fling < 0 && (shown !== palm || !!s.snowball) && !(meal && !s.foodLeft && meals[meal].userData.way === 'bite') && !(cracker && (s.crackerThrow ?? 1) <= .32)
-    if (fling >= 0) lift *= reduced ? 0 : 1 - T.MathUtils.smoothstep(fling, .15, flingTime)
-    const swing = fling >= 0 && !reduced ? Math.sin(Math.PI * Math.min(1, fling / .24)) : 0, shake = pull > .97 ? .004 * Math.sin(47 * performance.now() / 1000) : 0
-    group.position.x += h * (camera.aspect * .07 * pull - .34 * swing + shake)
-    group.position.y += h * (.2 * pull + .24 * swing)
-    group.position.z += .07 * pull - .3 * swing
-    group.rotation.x += .55 * pull - .32 * swing
-    group.rotation.z -= .16 * pull + .3 * swing
+    if (shown?.userData.item) shown.userData.item.visible = way === 'flick' || !gone && (shown !== palm || !!s.snowball || follow) && !(meal && !s.foodLeft && meals[meal].userData.way === 'bite')
+    if (!s.lens && way !== 'flick') letOpen(shown, arms.open)
+    if (gone && reduced && way !== 'flick') lift = 0
+    const shake = pull > .97 ? .004 * Math.sin(47 * performance.now() / 1000) : 0
+    group.position.x += h * (arms.x + shake)
+    group.position.y += h * arms.y
+    group.position.z += arms.z
+    if (arms.over && (shown === palm || shown.userData.kind === 'ball')) group.quaternion.premultiply(handTurn.identity().slerp(ahead, arms.over))
+    group.quaternion.premultiply(handTurn.setFromEuler(euler.set(arms.pitch, arms.yaw, arms.roll)))
     // It cannot be used here: a short shake, or just a dip with less motion.
     const no = play?.refusal ?? 1
     if (no < 1) {
@@ -880,7 +922,8 @@ export function carryView(camera, ball) {
     group.rotation.x -= .36 * (1 - lift)
     group.rotation.z += .08 * present
     arm.position.copy(shown.userData.wrist).applyQuaternion(shown.quaternion)
-    bendArm(arm, shown, meals[meal]?.userData.kind === 'bar' ? 'side' : 'right')
+    // The wrist whips over as the arm swings through.
+    bendArm(arm, shown, meals[meal]?.userData.kind === 'bar' ? 'side' : 'right', wristBend + .55 * smooth(thrown, 0, .08))
     if (other.visible) {
       leftArm.position.copy(inLeft.userData.wrist)
       bendArm(leftArm, inLeft, leftWay)

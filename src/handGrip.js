@@ -346,6 +346,12 @@ export const grips = {
     pose: { fingers: [[.42, .5, .3, 0], [.46, .52, .32, 0], [.5, .56, .34, 0], [.56, .6, .36, .02]], thumb: [.12, .62, .75, .12, .2] },
     place: lay({ at: [0, -.053, 0], faces: [0, 1, 0], fingers: [0, 0, -1] }), arm: elbow,
   }),
+  // A loose fist on its side, with the thumb on top. Its end is tucked behind the
+  // first finger, and springs out from there.
+  flick: () => ({
+    pose: { fingers: [[.7, 1.3, .7, .1], [1, 1.15, .55, 0], [1.05, 1.2, .6, 0], [1.15, 1.25, .65, .05]], thumb: [.16, .66, 1.88, .83, .78] },
+    place: lay({ at: [0, -.02, 0], faces: [-.86, -.3, .4], fingers: [-.5, .35, -.8] }), arm: unit([.5, -.42, .76]),
+  }),
   // Round the outside of a barrel that points ahead: the fingers over the top,
   // the first one nearest the eye, and the thumb below.
   barrel: (touch, r) => grip({

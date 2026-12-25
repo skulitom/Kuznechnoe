@@ -419,7 +419,7 @@ export function crackerView(scene, reduced) {
       const i = used[p.kind] = (used[p.kind] ?? -1) + 1
       let model = flying[p.kind][i]
       if (!model) group.add(model = flying[p.kind][i] = crackerModel(p.kind))
-      model.visible = p.age > .03
+      model.visible = p.age > (p.held ?? .03)
       model.position.set(p.x, p.y + p.lift, p.z)
       // Tumble in the air, then come to rest on its side.
       if (p.rest) model.rotation.set(PI / 2, 0, p.seed % 628 / 100)
