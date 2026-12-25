@@ -145,7 +145,7 @@ test('the verges draw finite shapes and clear old plants from the open places on
   const plants = { trees: [[yardX, yardZ, 3, -4], [...far, 6, 0]], shrubs: [yardX, 0, yardZ, 2, 5, 0, 0, 0, far[0], 0, far[1], 2, 5, 0, 0, 0], grass: [yardX, 0, yardZ, .4], meadow: [far[0], 0, far[1], .4], flowers: [yardX, 0, yardZ, .4] }
   const { trees: list } = plants
   const roads = batch()
-  stationRoadsides({ data: town, H, V, frame, rod: (...r) => bars.push(r), cable: (...r) => bars.push(r), solid: batch(), tops: batch(), roads, plants, garageBatches: { stone: batch() } })
+  stationRoadsides({ data: town, H, V, frame, rod: (...r) => bars.push(r), cable: (...r) => bars.push(r), solid: batch(), tops: batch(), plants, garageBatches: { stone: batch() }, scene: new T.Group() })
   assert.equal(plants.trees, list)
   assert.deepEqual(plants.trees[0].slice(0, 2), far)
   assert.deepEqual(plants.shrubs.slice(0, 3), [far[0], 0, far[1]])

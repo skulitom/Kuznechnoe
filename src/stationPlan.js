@@ -234,7 +234,7 @@ export const yardPanels = [
   [-57.9, -39.92, -57.9, -47.4, 0x338069],
 ]
 export const yardCars = [
-  [-52.47, -45.25, 0xe1e1d9, -1.86],
+  [-52.47, -45.25, bearing - 1.86, 0xe1e1d9, 'car', 0.106],
 ]
 export function depotObstacles() {
   const shapes = []
@@ -273,7 +273,6 @@ export function depotObstacles() {
   for (const u of [29.84, 33.06]) rect(u, -1.99, 0.05, 0.78, 0, { top: () => datum + deck + 2.375 })
   rect(-21.27, -55.24, 6.32, 4.75)
   rect(-35, -50.81, 2.2, 3.08, -0.032, { height: 2.18 }) // lock-up beside the grocery
-  for (const [u, w, , angle] of yardCars) rect(u, w, 4.21, 1.74, angle)
   for (const [u, w, v, z] of yardPanels) {
     rect((u + v) / 2, (w + z) / 2, Math.hypot(v - u, z - w), 0.11, Math.atan2(z - w, v - u), { height: 2.18 })
   }

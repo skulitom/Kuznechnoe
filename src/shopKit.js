@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stepwise } from './frameBudget.js'
 import { mains } from './powerCut.js'
 import { lamplit } from './roomLamps.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -124,7 +125,7 @@ export function scrollRail({ rod, local }, { from, to, foot }) {
   const at = (t, y) => local(pick(from[0], to[0], t), pick(foot[0], foot[1], t) + y, pick(from[1], to[1], t))
   const bar = (a, b, r, color = iron) => rod(at(...a), at(...b), r, color)
   for (const y of [0.12, 0.93]) bar([0, y], [1, y], y > 0.5 ? 0.021 : 0.013)
-  for (const t of [0, 1]) bar([t, 0], [t, 0.96], 0.022)
+  for (const t of [0, 1]) bar([t, -0.08], [t, 0.96], 0.022)
   const panels = Math.round(long / 0.75)
   for (let k = 0; k < panels; k++) {
     const mid = (k + 0.5) / panels, half = 0.5 / panels
@@ -194,13 +195,13 @@ export function shopInside({ scene, local, angle }, { along, sill, room, doors: 
   const shade = new T.MeshBasicMaterial({ color: dusk }), dim = sheets(dark, shade)
   root.add(dim)
   let interior
-  function fitOut() {
-    if (interior) return interior
-    interior = lamplit(new T.Group())
-    root.add(interior)
-    furnish(interior)
+  // A walk may go on in between, so nobody sees the room before everything is in it.
+  const fitOut = stepwise(function* () {
+    const inside = lamplit(new T.Group())
+    yield* furnish(inside) ?? []
+    root.add(interior = inside)
     return interior
-  }
+  }, root, 60 + Math.abs(middle))
   return {
     root, shade,
     furnish: fitOut,

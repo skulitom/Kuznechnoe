@@ -69,14 +69,14 @@ export const yardCars = [
   // Same kerbside parking at different dates, represented once.
   [22.92, 16.224, 1.421, 0xa7b1b3, 'hatch'],
   [15.45, 24.48, Math.PI, 0x9fad51, 'car'],
-  [10.846, 26.08, 3.24, 0x38434a, 'car'],
+  [10.846, 26.08, 3.24, 0x38434a, 'car', 0.02],
   [-3.08, 1.27, -1.42, 0x283a43, 'car'],
   [-10.98, 0.507, 1.468, 0xd5d7d5, 'car'],
   [-13.83, -0.126, -1.52, 0x474f56, 'suv'],
   [-5.65, 1.61, 1.68, 0xb1b3b0, 'suv'],
   [-8.28, 1.44, 1.58, 0x3b4146, 'car'],
   [14.492, 41.336, 1.256, 0x19232b, 'offroad'],
-].map(([u, w, a, c, t]) => [...shopPoint(u, w), a + shopAngle, c, t])
+].map(([u, w, a, ...rest]) => [...shopPoint(u, w), a + shopAngle, ...rest])
 export const landingSteps = [
   [1.23, 28.011],
   [1.576, 27.862],

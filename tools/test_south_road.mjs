@@ -131,7 +131,7 @@ test('everything that is drawn has a finite place', () => {
   const batch = new Batch(), plants = { trees: [], shrubs: [], meadow: [], grass: [] }
   const frame = (x, y, z, a) => {
     const m = new T.Matrix4().makeRotationY(-a).setPosition(x, y, z), at = (...p) => V(...p).applyMatrix4(m)
-    return { local: at, box: (u, h, v, w, t, d) => { assert.ok([w, t, d].every((n) => n > 0), [w, t, d]); put(at(u, h, v)) }, lamp: (p, q) => put(at(...p), at(...q)) }
+    return { local: at, on: (u, h, v) => { const p = at(u, 0, v); return p.setY(H(p.x, p.z) + h) }, box: (u, h, v, w, t, d) => { assert.ok([w, t, d].every((n) => n > 0), [w, t, d]); put(at(u, h, v)) }, lamp: (p, q) => put(at(...p), at(...q)) }
   }
   southRoadside({
     data: town, H, V, frame, rod: put, cable: put, solid: batch, petals: batch, plants, Batch, season: {}, scene: {}, strip: (...a) => strips.push(a), gravel: 'gravel', roads: 'roads',

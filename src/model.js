@@ -307,7 +307,17 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     const flood = (u, v, w, side, size = 1) => {
       lamps.push({ bulb: local(u, v, w), angle: a + side * Math.PI / 2, size, flood: true })
     }
-    return { local, box, lamp, flood }
+    // These keep their height above the ground beneath them, for things that lie along a slope.
+    // A box leans with its ground, and its sides stay upright.
+    const on = (u, v, w) => { const p = local(u, 0, w); return p.setY(H(p.x, p.z) + v) }
+    const laid = (u, v, w, width, height, depth, colour) => {
+      const [l, r, b, f] = [[-width, 0], [width, 0], [0, -depth], [0, depth]].map(([m, n]) => on(u + m / 2, v, w + n / 2).y)
+      box(u, (l + r + b + f) / 4 - y, w, width, height, depth, colour)
+      const { elements } = boxes.at(-1)[0]
+      elements[1] = r - l
+      elements[9] = f - b
+    }
+    return { local, box, on, laid, lamp, flood }
   }
   function instances(geo, collection, cast = true, parent = scene) {
     const material = new T.MeshLambertMaterial()
@@ -755,7 +765,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         [
           [1488, -94.7],
           [1490.46, -95.93],
-          [1493.41, -100.51],
+          [1494.63, -102.4],
         ],
         3.46,
         0.065,
@@ -770,13 +780,13 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       continue
     }
     if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
-    if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway })) continue
-    if (molodyozhnayaRoad(line, name, w, { strip, asphalt, roads, footway, H })) continue
+    if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway, H })) continue
+    if (molodyozhnayaRoad(line, name, w, { strip, asphalt, gravel, roads, footway, H })) continue
     if (zelyonayaRoad(line, name, w, { strip, gravel, footway, boulder })) continue
     if (zaozyornayaRoad(line, name, w, { strip, gravel, footway, asphalt, boulder })) continue
     if (ladozhskayaRoad(line, name, w, { strip, asphalt, gravel })) continue
     if (shkolnayaRoad(line, w, { strip, asphalt, gravel, roads }) || almazRoad(line, { strip, gravel }) || gardenRoad(line, { strip, gravel }) || middleRoad(line, { strip, northRoad, gravel })) continue
-    if (schoolDrive(line, w, { strip, asphalt, roads })) continue
+    if (schoolDrive(line, w, { strip, asphalt, roads, H })) continue
     if (courtRoad(line, w, { strip, asphalt, stationRoad, footway, gravel, roads, apron, H })) continue
     // The service drive turns into the gravel apron behind Solnishko.
     // Avoid a second road, shoulder and footway crossing the same pad.
@@ -1164,7 +1174,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
             continue
           }
           const { box } = frame(x, H(x, z), z, ang)
-          box(0, 4.1, 3.9, 0.32, 8.7, 0.32, 0x7c756b)
+          box(0, 3.95, 3.9, 0.32, 9, 0.32, 0x7c756b)
           box(0, 6.9, 1.7, 0.14, 0.18, 5, 0x554b43)
           carry += 46
         }
@@ -1177,7 +1187,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const petals = new Batch()
   const school = data.buildings.some(([id]) => id === schoolId)
   stadium({
-    scene, H, frame, rod, solid, assets, season, strip, footway, apron, plants, Batch, surface,
+    scene, H, frame, rod, solid, assets, season, strip, footway, apron, gravel, plants, Batch, surface,
     fences: school && (net => {
       schoolGate({ H, V, frame, rod, solid, apron, plants, petals, roadLookup, net })
       molodyozhnayaFences({ H, V, rod, net })
@@ -1251,9 +1261,9 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     strip(downhill, porchTrack, 3.1, 0.066, 0xa89a88, 4.4)
   }
   // The one stuck in a rut on Zelyonaya Street moves, so it is drawn by itself.
-  const stuckCar = new T.Group(), others = rods.length
-  parkedCars({ scene: stuckCar, season, Batch, H: () => 0, frame, rod, shade() {}, assets, cars: [[0, 0, 0, 0x8c9a6b, 'car']] })
-  instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(others), true, stuckCar)
+  // heavyView.js adds most of the height of the road it rolls onto.
+  const stuckCar = new T.Group()
+  parkedCars({ scene: stuckCar, season, H: () => 0, shade() {}, assets, surface, cars: [[0, 0, 0, 0x8c9a6b, 'car', 0.02]] })
   await breathe()
   westRoad({
     garageBatches,
@@ -1417,7 +1427,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   dutyPost({ H, frame, rod, solid, tops, plants, petals, garageBatches, Batch, surface, scene, roadLookup })
   if (data.buildings.some(([id]) => id === bendHouseId))
     railBend({ frame, H, rod, cable, solid, tops, plants, garageBatches, roadLookup, asphalt, Batch, scene, surface, assets, season, overcast })
-  stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, roads, plants, garageBatches })
+  stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, plants, garageBatches, scene, season, overcast })
   instances(new T.BoxGeometry(), boxes.splice(gardenBoxes))
   instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(gardenRods))
   await breathe()

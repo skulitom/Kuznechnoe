@@ -34,7 +34,7 @@ export const woodPath = [[2304, 2747], [2322, 2756], [2346, 2759], [2378, 2768],
 // Footpaths between the plots.
 export const footpaths = [
   { points: shorePath, width: 1.15 }, { points: woodPath, width: 1.05 },
-  { points: [[2071, 2716], [2064, 2734], [2058, 2745], [2048, 2754]], width: 1.1 },
+  { points: [[2071.6, 2714.4], [2064, 2734], [2058, 2745], [2048, 2754]], width: 1.1 },
   { points: [[2107, 2762], [2094, 2774], [2084, 2786], [2076, 2796]], width: 1 },
   { points: [[2211.5, 2647.8], [2217.5, 2639], [2222, 2630]], width: 1.1 },
   { points: [[2289, 2719], [2297, 2734], [2304, 2747]], width: 1.1 },
@@ -166,13 +166,16 @@ export const boat = [2049.6, 2764.4, 1.9]
 // The outer edge of the reeds along the gardens, with open water on its left, and the wet flat by the piers.
 export const reedBelt = [[1836, 2498], [1882, 2565], [1896, 2600], [1903, 2618], [1927, 2672], [1945, 2713], [1968, 2730], [1999, 2750]].reverse()
 export const wetFlatRing = [[2030, 2757], [2050, 2753], [2064, 2756], [2084, 2762], [2094, 2774], [2096, 2801], [2070, 2801], [2050, 2786], [2036, 2772]]
-// Sand and gravel where cars turn: the landing runs into the water, and Beryozovaya has a wide mouth.
+// Sand and gravel where cars turn. The landing takes over from Beryozovaya, this many metres from
+// the end of the street, and widens on the way down to the water.
+export const landing = 29
+const start = lines.beryozovaya.spot(landing).slice(0, 2)
 export const sands = [
-  { points: [[2036, 2714], [2024.6, 2734.4], [2018.6, 2746], [2015.4, 2757]], width: 7.4 }, { points: [[2045.6, 2697], [2052, 2686]], width: 6.6 },
+  { points: [start, [2030.3, 2724.2]], width: 5.8 }, { points: [[2030.3, 2724.2], [2024.6, 2734.4]], width: 6.6 }, { points: [[2024.6, 2734.4], [2018.6, 2746], [2017.5, 2749.4]], width: 7.4 },
 ]
 export const pads = [
   { points: [[2066, 2679.4], [2060, 2682.4]], width: 3.6 }, { points: [[2101, 2666.6], [2105.6, 2665.6]], width: 3.6 }, { points: [[2169, 2708.2], [2174, 2700]], width: 3.6 }, { points: [[2240.4, 2692], [2246.6, 2685.4]], width: 5 },
-  { points: [[2262.4, 2764.6], [2255.6, 2771]], width: 3.2 }, { points: [[2147.6, 2776.6], [2151.6, 2783.4]], width: 4 }, { points: [[2612, 2757], [2616.4, 2762.4]], width: 3.4 }, { points: [[2674, 2743.6], [2684, 2741.4], [2685.6, 2752]], width: 3 }, { points: [[2719.6, 2735], [2726, 2742]], width: 7 },
+  { points: [[2262.4, 2764.6], [2255.6, 2771]], width: 3.2 }, { points: [[2147.6, 2776.6], [2151.6, 2783.4]], width: 4 }, { points: [[2612, 2757], [2616.4, 2762.4]], width: 3.4 }, { points: [[2674, 2743.6], [2684, 2741.4], [2685.6, 2752]], width: 3 },
 ]
 
 // ----- Ground that stays clear -----

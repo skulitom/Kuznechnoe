@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bees, butterflies, mostBees, mostButterflies } from './insectPlan.js'
+import { paintLater } from './latePaint.js'
 import { outsideView, viewSlope } from './spatialBatches.js'
 
 const { PI, sin, cos, min, max, hypot } = Math
@@ -26,15 +27,11 @@ const outline = points => new T.CatmullRomCurve3(points.map(([x, y]) => new T.Ve
 // Four pictures across: two rows of the upper sides, each above its undersides.
 const side = 256, unit = 150, across = 4, down = 4
 const pixel = (x, y) => [8 + x * unit, side / 2 - y * unit]
-function paintWings() {
-  if (typeof document === 'undefined') return null
-  const canvas = document.createElement('canvas')
-  canvas.width = across * side
-  canvas.height = down * side
-  const g = canvas.getContext('2d')
-  butterflies.forEach(({ id }, i) => {
+function* wings(g) {
+  for (const [i, { id }] of butterflies.entries()) {
     const shape = shapes[id] ?? rounded
     for (const under of [false, true]) {
+      yield
       g.save()
       g.translate(i % across * side, (Math.floor(i / across) * 2 + under) * side)
       g.beginPath()
@@ -46,10 +43,18 @@ function paintWings() {
       g.fillRect(side - 26, 0, 26, 26)
       g.restore()
     }
-  })
+  }
+}
+// Nobody sees the wings from afar, so they are painted in the pauses of the walk.
+function paintWings() {
+  if (typeof document === 'undefined') return null
+  const canvas = document.createElement('canvas')
+  canvas.width = across * side
+  canvas.height = down * side
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
+  paintLater(map, wings(canvas.getContext('2d')))
   return map
 }
 function paintWing(g, id, wing, under, line) {

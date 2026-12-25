@@ -64,3 +64,10 @@ export const run = (from, to, off, step = 6) => {
   for (let s = from; s < to - 1; s += step) points.push([s, off])
   return [...points, [to, off]]
 }
+// Where a kerb turns out of the street, from under the edge of the asphalt to its end. The paving
+// of a mouth lies between two of these.
+export const turnOut = (kerb, turn = 3) => {
+  const end = kerb.slice(-turn - 1), [s, off] = end[0]
+  return [[s, off * .85], ...end]
+}
+export const turnIn = (kerb, turn) => turnOut([...kerb].reverse(), turn)

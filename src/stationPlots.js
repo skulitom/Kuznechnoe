@@ -131,14 +131,16 @@ function gardenBuildings({ frame, H, rod, solid, tops, garageBatches }, sites) {
     const step = p(0, 0, d + 0.42)
     const drop = y + 0.12 - H(step.x, step.z)
     const count = Math.max(1, Math.ceil(drop / 0.18))
+    const end = p(0, 0, d + 0.34 + count * 0.254)
+    const low = Math.min(bottom, H(end.x, end.z) - y - 0.3)
     for (let j = 0; j < count; j++) {
       const high = 0.115 - (drop * j) / count
       box(
         0,
-        (high + bottom) / 2,
+        (high + low) / 2,
         d + 0.21 + j * 0.254,
         timber ? 1.65 : 2.71,
-        high - bottom,
+        high - low,
         0.257,
         0x857f70,
       )
@@ -420,10 +422,10 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
     [[[973.4, 1082.47], [974.64, 1087.62], [979.16, 1092.25], [987.42, 1095.54]], 1.11],
     [[[972.72, 1093.73], [976.91, 1096.57], [980.6, 1098.67], [983.45, 1102.97]], 2.47],
     [[[981.8, 1112.52], [986.26, 1114.67], [988.2, 1123], [993.6, 1125.47]], 1.02],
-    [[[987, 1117.82], [990.4, 1115.29], [995.23, 1117.9]], 0.93],
+    [[[987, 1117.82], [990.4, 1115.29], [996.1, 1118.4]], 1.02],
     [[[944, 1094.7], [950.45, 1093.53], [952.16, 1095.39]], 2.73],
     [[[941.8, 1100.47], [937.38, 1098.5], [934.1, 1095.78]], 2.87],
-    [[[954.54, 1045.13], [957.3, 1057.46], [961.56, 1069.05], [964.35, 1077.53], [965, 1085.41]], 0.78],
+    [[[954.54, 1045.13], [957.3, 1057.46], [961.56, 1069.05], [964.35, 1077.53], [965, 1085.41]], 1.02],
   ]) strip(gravel, line, width, 0.039, 0x9e8e76, 2.73)
   // Brambles follow the wire on the uphill side. Leave the gate and
   // the open ground in front of the tipper clear.

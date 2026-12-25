@@ -2,7 +2,7 @@ import * as T from 'three'
 import { roadFurniture } from './roadFurniture.js'
 import { dandelion } from './treePlacement.js'
 import {
-  beds, boat, bushes, central, centralEast, endTrees, fences, footpaths, gardens, greenhouses, houses, kalinovaya, klenovaya, lakeLevel, lampPoles, lesnaya, lines, beryozovaya, onGardenFloor, onGardenStreets,
+  beds, boat, bushes, central, centralEast, endTrees, fences, footpaths, gardens, greenhouses, houses, kalinovaya, klenovaya, lakeLevel, landing, lampPoles, lesnaya, lines, beryozovaya, onGardenFloor, onGardenStreets,
   pads, piers, plots, poleRuns, sands, spur, tanks, trees, woodpiles,
 } from './gardenStreetsPlan.js'
 import { village } from './villageHouses.js'
@@ -16,14 +16,15 @@ const same = (line, other) => line.length === other.length && line[0][0] === oth
 const pale = new T.Color(2.75, 3.3, 2.75), track = new T.Color(1.95, 2.35, 1.95), faint = new T.Color(1.16, 1.42, 1.04), sand = pale
 const laid = [
   [central, [[45, Infinity, 5.2, pale], [0, 48, 2.5, faint]]], [centralEast, [[0, Infinity, 4.6, pale]]], [spur, [[0, Infinity, 3.4, pale]]],
-  [beryozovaya, [[0, 52, 5, pale], [50, 74, 3.8, pale], [72, Infinity, 2.9, track]]], [klenovaya, [[0, 108, 2.9, track], [106, Infinity, 2.3, faint]]],
+  // It widens from the junction with Tsentralnaya, and the landing begins where it ends.
+  [beryozovaya, [[landing, 50, 5, pale], [50, 56, 6.6, pale], [56, 61, 5.7, pale], [61, 66, 4.7, pale], [66, 74, 3.8, pale], [72, Infinity, 2.9, track]]], [klenovaya, [[0, 108, 2.9, track], [106, Infinity, 2.3, faint]]],
   [kalinovaya, [[0, Infinity, 3, track]]], [lesnaya, [[92, Infinity, 3.3, track], [0, 94, 2.3, faint]]],
 ]
 export function gardenRoad(line, { strip, gravel }) {
   const found = laid.find(([points]) => same(line, points))
   if (!found) return false
   const street = Object.values(lines).find(({ spot }) => { const [x, z] = spot(0); return hypot(x - line[0][0], z - line[0][1]) < .01 })
-  found[1].forEach(([from, to, width, tint], i) => strip(gravel, street.beside(from, min(to, street.length), 0, 4), width, .066 + .003 * (found[1].length - i), tint))
+  found[1].forEach(([from, to, width, tint], i) => strip(gravel, street.beside(from, min(to, street.length), 0, 4), width, .066 + .0015 * (found[1].length - i), tint))
   return true
 }
 
@@ -39,23 +40,24 @@ export function gardenStreets(kit) {
 
   // ----- Greenhouses: a wooden frame under old glass and plastic sheet -----
   for (const { x, z, w, d, a, high } of greenhouses) {
-    const f = at(x, z, a), { local } = f, side = 1.35, bays = max(2, round(w / 1.15)), wood = 0xb9b7ac
+    const { local, on } = at(x, z, a), side = 1.35, bays = max(2, round(w / 1.15)), wood = 0xb9b7ac
     const glass = i => [0xb9c9c6, 0xaabdbc, 0xc9d3cd, 0xa3b7b8][(i * 7 + 3) % 4]
     for (let i = 0; i <= bays; i++) {
       const u = -w / 2 + w * i / bays
-      for (const k of [-1, 1]) { rod(local(u, -.2, k * d / 2), local(u, side, k * d / 2), .03, wood); rod(local(u, side, k * d / 2), local(u, high, 0), .024, wood) }
+      for (const k of [-1, 1]) { rod(on(u, -.2, k * d / 2), local(u, side, k * d / 2), .03, wood); rod(local(u, side, k * d / 2), local(u, high, 0), .024, wood) }
       if (i === bays) continue
       const v = u + w / bays
       for (const k of [-1, 1]) {
-        solid.face([[u, .25], [v, .25], [v, side], [u, side]].map(([p, y]) => local(p, y, k * d / 2)), glass(i + k + 1))
+        solid.face([on(u, .1, k * d / 2), on(v, .1, k * d / 2), local(v, side, k * d / 2), local(u, side, k * d / 2)], glass(i + k + 1))
+        rod(on(u, .05, k * d / 2), on(v, .05, k * d / 2), .07, 0x7d715e)
         const pane = [local(u, side, k * d / 2), local(v, side, k * d / 2), local(v, high, 0), local(u, high, 0)]
         tops.face(k > 0 ? pane : pane.reverse(), glass(2 * i + k + 4))
       }
     }
     for (const k of [-1, 1]) {
-      for (const y of [.12, side]) rod(local(-w / 2, y, k * d / 2), local(w / 2, y, k * d / 2), y < 1 ? .07 : .03, y < 1 ? 0x7d715e : wood)
-      solid.face([[-d / 2, .1], [d / 2, .1], [d / 2, side], [0, high], [-d / 2, side]].map(([v, y]) => local(k * w / 2, y, v)), glass(k + 6), null, [0, 1, 2, 0, 2, 3, 0, 3, 4])
-      for (const v of [-.42, .42]) rod(local(k * (w / 2 + .02), 0, v), local(k * (w / 2 + .02), 1.75, v), .028, wood)
+      rod(local(-w / 2, side, k * d / 2), local(w / 2, side, k * d / 2), .03, wood)
+      solid.face([[-d / 2, .1], [d / 2, .1], [d / 2, side], [0, high], [-d / 2, side]].map(([v, y]) => (y < 1 ? on : local)(k * w / 2, y, v)), glass(k + 6), null, [0, 1, 2, 0, 2, 3, 0, 3, 4])
+      for (const v of [-.42, .42]) rod(on(k * (w / 2 + .02), 0, v), local(k * (w / 2 + .02), 1.75, v), .028, wood)
     }
     rod(local(-w / 2, high, 0), local(w / 2, high, 0), .035, wood)
   }
@@ -67,13 +69,13 @@ export function gardenStreets(kit) {
     tops.face(rim(h - .05).reverse(), 0x2c3a3c, null, Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2]).flat())
   }
   for (const [x, z, a, long] of woodpiles) {
-    const { box, local } = at(x, z, a), n = floor(long / .24)
-    box(0, .44, 0, long, 1, .4, 0x4a3a2c)
+    const { laid, on } = at(x, z, a), n = floor(long / .24)
+    laid(0, .44, 0, long, 1, .4, 0x4a3a2c)
     for (let row = 0; row < 5; row++) for (let i = 0; i < n; i++) {
       const u = (i - (n - 1) / 2) * .24 + (row % 2) * .1, y = .08 + .195 * row
-      rod(local(u, y, .3 + .04 * rand()), local(u, y, -.3 - .04 * rand()), .104, [0x8b7655, 0x77583a, 0xa98a5e, 0x65503a][floor(4 * rand())])
+      rod(on(u, y, .3 + .04 * rand()), on(u, y, -.3 - .04 * rand()), .104, [0x8b7655, 0x77583a, 0xa98a5e, 0x65503a][floor(4 * rand())])
     }
-    box(0, 1.08, 0, long + .24, .05, .84, 0x5a554c)
+    laid(0, .985, 0, long + .24, .05, .84, 0x5a554c)
   }
   for (const [n, { x, z, w, d, a }] of plots.entries()) {
     const c = cos(a), s = sin(a), many = round(d / .7), steps = max(2, round(w / 2)), wide = d / many

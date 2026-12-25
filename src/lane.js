@@ -12,17 +12,17 @@ export function onPorchPath(x, z, h) {
 }
 export const onLane = (line) => line[0][0] === 1229.5 && line[0][1] === -14.3
 export const laneCars = [
-  [-4.12, 12.01, 3.15, 0xb4b8b9, 'hatch'],
-  [1.84, 12.01, 0.016, 0x69292a, 'van'],
-  [11.1, 12.18, 3.139, 0x6b7481, 'car'],
+  [-4.12, 11.92, 3.15, 0xb4b8b9, 'hatch'],
+  [1.84, 11.92, 0.016, 0x69292a, 'van'],
+  [11.1, 11.95, 3.139, 0x6b7481, 'car'],
   [18.77, 14.18, 1.572, 0xcac9c5, 'van'],
   [23.01, 14.16, -1.629, 0x303944, 'suv'],
-  [28.33, 12.03, 3.12, 0x292633, 'hatch'],
+  [28.33, 11.93, 3.12, 0x292633, 'hatch'],
   [35.75, 7.83, 3.114, 0x324e66, 'car'],
-  [58.24, 12.02, 0.03, 0x765b4c, 'car'],
-  [63.78, 12.02, -3.107, 0x969a9d, 'car'],
+  [58.24, 11.92, 0.03, 0x765b4c, 'car'],
+  [63.78, 11.92, -3.107, 0x969a9d, 'car'],
   [69.78, 14.08, 1.465, 0x29252b, 'hatch'],
-  [82.21, 11.97, 3.12, 0x584745, 'suv'],
+  [82.21, 11.9, 3.12, 0x584745, 'suv'],
 ].map(([a, b, ang, ...rest]) => [...lanePoint(a, b), laneAngle + ang, ...rest])
 export const forkLamps = [
   // The west post stands on the small triangle between the two shortcuts.
@@ -94,9 +94,9 @@ export function laneWorks({ strip, line, frame, H, rod, cable, stationRoad, grav
     [
       lanePoint(-10.8, 12.94),
       lanePoint(-10.31, 15.14),
-      lanePoint(-9.14, 19.2),
-      lanePoint(-5.11, 24.73),
-      lanePoint(-3, 27.3),
+      lanePoint(-8.6, 18.9),
+      lanePoint(-4.1, 23.9),
+      lanePoint(-1.9, 26.5),
     ],
     1.11,
     0.057,

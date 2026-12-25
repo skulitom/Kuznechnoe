@@ -390,7 +390,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
       f.box(-1.2, 1.35, l / 2 + 0.02, 0.62, 0.7, 0.05, white)
       f.box(-1.2, 1.35, l / 2 + 0.05, 0.48, 0.56, 0.02, 0x4a5a62)
       f.box(0, -0.35, 0, w + 0.2, 0.7, l + 0.2, 0x8a7a68)
-      f.box(1.5, -0.1, l / 2 + 0.6, 1.3, 0.16, 1.1, 0x9a8064)
+      f.box(1.5, -0.2, l / 2 + 0.6, 1.3, 0.36, 1.1, 0x9a8064)
     }
     {
       // Two canvas tents on a dark deck, with firewood kept dry below.
@@ -421,7 +421,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
         for (let i = 0; i < 3; i++) { const o = g(-w / 2 + 0.45 + k * 0.42, 0.42, l / 2 - 0.35 - k * 0.12), s = 0.26, b = i * PI / 3; blooms.face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([m, j]) => V(o.x + m * s * cos(b), o.y + j * s * 0.9, o.z + m * s * sin(b))), 0xffffff, crop(k ? 'geranium' : 'petunia')) }
       }
       const p = g(0.6, 0, l / 2 - 0.55)
-      firewood(frame(p.x, H(p.x, p.z) - 0.05, p.z, a), 3.2, 3, 15, 0.7)
+      firewood({ local: frame(p.x, 0, p.z, a).on }, 3.2, 3, 15, 0.7, -0.05)
     }
     {
       // One path of field stones that winds in on itself under the pines.
@@ -437,7 +437,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
       }
       for (const [X, Z, h, k] of [[250.7, 819.2, 13.5, 1], [243.6, 819.4, 12.1, 1], [252, 812.6, 10.6, 1], [233.6, 791.4, 11.5, 1], [225.2, 795.4, 9.4, 3], [229.5, 818.6, 12.6, 1], [233.2, 817.4, 14, 1], [219.4, 819.6, 12.8, 1], [236.4, 817.6, 11.4, 1], [231.4, 823.4, 13.2, 1], [240.4, 816.4, 9.2, 3]]) plants.trees.push([X, Z, h, k])
     }
-    firewood(spot(logs.x, logs.z, logs.angle), logs.long, 6, 19, logs.deep)
+    firewood({ local: spot(logs.x, logs.z, logs.angle).on }, logs.long, 6, 19, logs.deep)
     // Charred posts by the track up the hill.
     for (let i = 0; i < 6; i++) { const X = 219.2 + i * 0.9, Z = 802.6 - i * 1.5; rod(V(X, H(X, Z) - 0.2, Z), V(X, H(X, Z) + 0.55 + 0.16 * (i % 3), Z), 0.09, 0x2c2826) }
   }

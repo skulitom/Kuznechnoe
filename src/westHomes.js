@@ -379,9 +379,10 @@ export function westHomes(scene, assets, rod, steps) {
         box(u, 2.638, 0.793, 2.23, 0.126, 1.7, 0x8b8677)
         shadow(u, 2.73, 3.17, 1.33)
         for (const dir of [-1, 1]) {
-          box(u + dir * 1.07, 1.32, 0.197, 0.28, 2.65, 0.415, 0xbfb8ac)
+          const foot = Math.min(-0.005, at(u + dir * 1.07, 0.4)) - 0.05
+          box(u + dir * 1.07, (foot + 2.645) / 2, 0.197, 0.28, 2.645 - foot, 0.415, 0xbfb8ac)
           for (let i = 0; i < 3; i++)
-            pipe(u + dir * (0.967 + i * 0.097), 0, u + dir * (0.967 + i * 0.097), 2.72, 1.54, 0.028, 0x82b9ae)
+            pipe(u + dir * (0.967 + i * 0.097), Math.min(-0.35, at(u + dir * 1.07, 1.54) - 0.05), u + dir * (0.967 + i * 0.097), 2.72, 1.54, 0.028, 0x82b9ae)
         }
       }
       return true

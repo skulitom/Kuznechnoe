@@ -15,7 +15,7 @@ export const courtParked = [
   [1046.24, -89.11, 1.939, 0xb5a88b, 'hatch'],
   [1026.6, -69.87, -0.218, 0x9d9d99, 'car'],
   [1022.98, -83.8, 0.342, 0x454646, 'car'],
-  [1020.48, -81.54, 0.384, 0xc2c1b9, 'wagon'],
+  [1021.59, -81.09, 0.384, 0xc2c1b9, 'wagon'],
   [1019.52, -78.86, 0.429, 0x393d46, 'suv'],
   [942.4, -35.85, 0.355, 0xbdb8b2, 'hatch'],
   [936.88, -37.91, 3.497, 0x363c3f, 'van'],
@@ -86,6 +86,10 @@ export function courtRoad(line, w, { strip, asphalt, stationRoad, footway, grave
     return true
   }
   if (w < 2 && (begins(line, 1011.4, -60.6) || begins(line, 960.9, -13.3))) {
+    // The plates stop at the edge of the lanes they lead to.
+    const cut = ([x, z], [u, v], d) => { const t = d / Math.hypot(u - x, v - z); return [x + (u - x) * t, z + (v - z) * t] }
+    const [first, last] = begins(line, 960.9, -13.3) ? [4.2, 3.2] : [2.3, 0]
+    line = [cut(line[0], line[1], first), ...line.slice(1, -1), cut(line.at(-1), line.at(-2), last)]
     strip(gravel, line, 1.944, 0.031, 0xa89b84, 2.8)
     strip(roads, line, 1.55, 0.051, 0x62584b)
     // Long concrete plates set individually into the gravel. Clip the
@@ -130,6 +134,7 @@ export function courtRoad(line, w, { strip, asphalt, stationRoad, footway, grave
       begins(line, 985, -70.5) ||
       begins(line, 1011.2, -98.6))
   ) {
+    strip(roads, line, 5.5, 0.05, 0xa49780)
     strip(stationRoad, line, 4.847, 0.079, 0x9a9795, 6.4)
     return true
   }

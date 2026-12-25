@@ -1,4 +1,5 @@
 import { Color } from 'three'
+import { doorGravel } from './garages.js'
 import { paving } from './paving.js'
 import { shedDoor } from './yardDoors.js'
 
@@ -43,7 +44,7 @@ export function storeFronts(id, ring) {
   return fronts
 }
 
-export function storeRow(id, ring, { H, frame, garageBatches, rod, strip, gravel }) {
+export function storeRow(id, ring, { H, frame, garageBatches, rod, gravel }) {
   const fronts = storeFronts(id, ring)
   // The long rows climb several metres. Step the roof every few doors
   // so the downhill end never turns into a two-storey blank wall.
@@ -59,11 +60,8 @@ export function storeRow(id, ring, { H, frame, garageBatches, rod, strip, gravel
   const reach = stepped ? 2.08 : 2.49
   for (const f of fronts) {
     const { local } = frame(f.x, 0, f.z, f.angle)
-    const path = [0.02, f.width - 0.02].map((u) => {
-      const p = local(u, 0, reach)
-      return [p.x, p.z]
-    })
-    strip(gravel, path, reach * 2 + 0.02, 0.039, 0x968778, 4.94)
+    const corners = [[0.02, 0], [0.02, reach * 2], [f.width - 0.02, reach * 2], [f.width - 0.02, 0]]
+    doorGravel(gravel, corners.map(([u, v]) => { const p = local(u, 0, v); return [p.x, p.z] }), H)
   }
   for (let first = 0; first < front.count; ) {
     const start = first * bay
@@ -124,12 +122,12 @@ function storeSection(id, first, fronts, ring, { H, frame, garageBatches, rod })
     const seed = Math.abs(id) + first
     for (let i = 0; i < f.count; i++) {
       const u = span * (i + 0.5)
-      const ground = Math.max(...[-width / 2, 0, width / 2].map((t) => H(...point(u + t, 0.11))))
-      const y = ground + 0.094
+      const ground = [-width / 2, 0, width / 2].map((t) => H(...point(u + t, 0.11)))
+      const y = Math.max(...ground) + 0.094, low = Math.min(...ground) - 0.15
       const colour = id === 621990901 && !side && i === 10 ? 0xa3382d : paint[(seed + i * 3) % paint.length]
       const pos = p(u, y, 0)
       shedDoor(frame(pos.x, pos.y, pos.z, f.angle), garageBatches, width, 2.18, colour, seed + i)
-      trim(u, y - 0.185, 0.131, width + 0.25, 0.37, 0.29, 0x827668)
+      trim(u, (y + low) / 2, 0.131, width + 0.25, y - low, 0.29, 0x827668)
       trim(u, y + 2.316, 0.058, width + 0.36, 0.099, 0.126, 0x958d80)
       if (i % 2) {
         const at = u + span * 0.5 - 0.108
@@ -201,20 +199,6 @@ export function eastApron({ H, frame, strip, gravel, rod, cable, plants, roadLoo
       verge,
       H,
     )
-  strip(
-    gravel,
-    [
-      [1743, -68.6],
-      [1737, -75],
-      [1728, -86],
-      [1710, -101],
-      [1696, -116],
-    ],
-    11.1,
-    0.048,
-    0x998973,
-    5,
-  )
   strip(
     gravel,
     [

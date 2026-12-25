@@ -1,18 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { breathe } from '../src/frameBudget.js'
 import { groundCrew } from '../src/groundCrew.js'
 import { outcropSurface } from '../src/outcropShape.js'
 import { bankShapes, cliffTop, cragFaces, highShapes, highSites, openHeath, rockBuffers, schoolSide, shoreShapes, wholeHeath } from '../src/rockWork.js'
-import { hillRock } from '../src/lookout.js'
+import { hillPaths, hillRock } from '../src/lookout.js'
+import { yardTracks } from '../src/novYards.js'
+import { shopWalks } from '../src/shopApproaches.js'
 import { schoolSite } from '../src/schoolLedges.js'
 import { ruinsZone } from '../src/forestPlan.js'
 import { browSite } from '../src/churchScarp.js'
+import { cragField } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
+import { cragMeshes, cragShapes } from '../src/crags.js'
 import { heath } from '../src/heath.js'
 import { loversSites } from '../src/loversRockPlan.js'
-import { shoreSites } from '../src/shoreRockPlan.js'
+import { shoreClearing, shoreRock, shoreSites } from '../src/shoreRockPlan.js'
 import * as T from 'three'
 import { distantDetail } from '../src/cellMeshes.js'
 import { keepOnCard } from '../src/onCard.js'
@@ -24,6 +30,13 @@ import { channels } from '../src/streams.js'
 import { drawn } from '../src/warmUp.js'
 import { outcropStones } from '../src/outcropStones.js'
 import { oldGroves } from '../src/oldTrees.js'
+import { roadsideGrass } from '../src/roadsideGrass.js'
+import { pavedYards } from '../src/litterPlan.js'
+import { landCover } from '../src/fieldPlan.js'
+import { besideGrid, groveGround, groves } from '../src/groveGround.js'
+import { noRoom, openGround } from '../src/treeRoom.js'
+import { treeHeight } from '../src/treeKinds.js'
+import { woodlandRoad } from '../src/eastRidge.js'
 import { buffersIn, sow, strewStones, waterline, waterside } from '../src/waterside.js'
 
 const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
@@ -224,7 +237,7 @@ test('tiles go over without a copy, each piece of memory once', () => {
 
 test('the page shapes the ground itself when no worker answers', async t => {
   globalThis.Worker ??= class {}
-  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [], outcrops: [] }
+  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [], outcrops: [], doorways: ['door'], roads: ['street'] }
   const plain = { carve: () => null }, small = heights.slice(0, 29 * 29)
   const own = groundTiles(small, plain, town.infill)
   const crew = act => {
@@ -233,8 +246,14 @@ test('the page shapes the ground itself when no worker answers', async t => {
   }
   const good = crew(worker => queueMicrotask(() => worker.onmessage({ data: ['tiles', 'tiles'] })))
   assert.equal(await good.work.now(), 'tiles')
+  good.worker.onmessage({ data: ['grass', 'grass'] })
+  assert.equal(await good.work.grass(() => 'own'), 'grass')
+  assert.ok(!good.worker.gone, 'the ground under the trees is still to come')
+  good.worker.onmessage({ data: ['groves', 'groves'] })
+  assert.equal(await good.work.groves(), 'groves')
   assert.ok(good.worker.gone)
-  assert.deepEqual(good.worker.sent, [{ ...data, roads: ['road'] }, small])
+  assert.equal(await good.work.heath(() => 'own', 1e9), 'own', 'nobody waits for a worker that has gone')
+  assert.deepEqual(good.worker.sent, [{ ...data, roads: ['road'], streets: ['street'] }, small])
   assert.equal(small.length, 29 * 29, 'the page still needs the heights')
   const broken = crew(worker => queueMicrotask(() => worker.onerror(new Error('blocked'))))
   assert.deepEqual(await broken.work.now(), own)
@@ -245,11 +264,35 @@ test('the page shapes the ground itself when no worker answers', async t => {
   assert.deepEqual(await groundCrew(data, [], small, () => plain, null).now(), own)
 })
 
+test('only the page holds a part that it has taken, so a phone can let go of the numbers', async () => {
+  globalThis.Worker ??= class {}
+  setFlagsFromString('--expose-gc')
+  const collect = runInNewContext('gc'), refs = []
+  let worker
+  const crew = groundCrew(town, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
+  const send = name => {
+    const part = { numbers: new Float32Array(9000) }
+    refs.push(new WeakRef(part))
+    worker.onmessage({ data: [name, part] })
+  }
+  for (const [name, take] of [['growth', crew.growth], ['stones', crew.stones], ['tiles', crew.now]]) {
+    send(name)
+    assert.equal((await take()).numbers.length, 9000)
+  }
+  // This one is late, and the page has made its own.
+  assert.equal(await crew.heath(() => 'own', 1), 'own')
+  send('heath')
+  await new Promise(resolve => setTimeout(resolve, 20))
+  collect()
+  assert.deepEqual(refs.map(ref => !ref.deref()), [true, true, true, true])
+  assert.ok(crew.now, 'the crew itself is still there')
+})
+
 test('open rock and heath are the same from the worker and from the page', async () => {
   globalThis.Worker ??= class {}
   const { lakes } = town, data = { lakes, streams: [], waterways: [], infill: town.infill, crags: town.crags }, H = sampler(heights)
   // What the worker does, one part after the other.
-  const banks = bankShapes(H), low = shoreShapes(H, lakes), top = cliffTop(town.crags, H), high = highShapes(H, top), whole = wholeHeath(H, top, banks, low, high, lakes)
+  const banks = bankShapes(H), low = shoreShapes(H, lakes), top = cliffTop(cragPlan(cragFaces(town.crags, H), H), H), high = highShapes(H, top), whole = wholeHeath(H, top, banks, low, high, lakes)
   assert.ok([...banks, ...low, ...high].every(({ index, position }) => index.length > 3000 && index.every(k => k < position.length / 3)))
   let worker
   const crew = groundCrew(data, [], heights, () => plan, () => worker = { postMessage(message) { this.sent = message }, terminate() {} })
@@ -262,7 +305,6 @@ test('open rock and heath are the same from the worker and from the page', async
   worker.onmessage({ data: ['shore', low] })
   assert.equal(await crew.shore(), low)
   assert.deepEqual(await crew.high(5), [], 'late, so the page makes them')
-  assert.equal(await crew.heath(() => 'own', 5), 'own')
   worker.onmessage({ data: ['heath', whole] })
   assert.equal(await crew.heath(() => 'own'), whole)
   for (const hire of [null, () => { throw new Error('not allowed') }]) {
@@ -298,6 +340,51 @@ test('open rock and heath are the same from the worker and from the page', async
   assert.deepEqual([...whole], own)
 })
 
+test('the cliffs are the same from the worker and from the page', async () => {
+  // The worker's plan has no fallen blocks. They change nothing about the faces.
+  const H = sampler(heights), crags = cragPlan(cragFaces(town.crags, H), H, roadIndex(town.roads).blocked), here = cragShapes(crags)
+  const there = cragShapes(cragPlan(cragFaces(town.crags, H), H)), { count } = here.blocks
+  assert.deepEqual(there, here)
+  const drawn = here.batches.reduce((n, { matrix }) => n + matrix.length / 16, 0), filed = here.squares.flatMap(({ blocks }) => blocks)
+  assert.ok(count > 30000 && drawn === count && filed.length === count && new Set(filed).size === count, 'each block once in a batch and once in a square')
+  const moved = structuredClone(there, { transfer: [there, ...there.batches].flatMap(buffersIn) })
+  assert.ok(!there.blocks.matrix.length && !there.batches[0].cap.index.length, 'nothing is copied')
+  const crew = groundCrew(town, [], heights, () => plan, () => ({ postMessage() { queueMicrotask(() => this.onmessage({ data: ['cliffs', moved] })) }, terminate() {} }))
+  assert.equal(await crew.cliffs(() => 'own'), moved)
+  assert.equal(await groundCrew(town, [], heights, () => plan, null).cliffs(() => 'own'), 'own')
+  // What the page makes of them.
+  const build = shapes => {
+    const scene = new T.Group(), { focus, close, blocks } = cragMeshes(scene, crags, { value: new T.Vector3() }, {}, shapes)
+    focus({ x: 1780, y: 40, z: 440 })
+    return { meshes: scene.children, close, field: cragField(crags, blocks) }
+  }
+  const mine = build(), other = build(moved)
+  assert.ok(mine.close.count > 100)
+  assert.equal(mine.meshes.length, 2 * here.batches.length + 1)
+  for (const [i, mesh] of mine.meshes.entries()) {
+    const twin = other.meshes[i]
+    assert.deepEqual([twin.count, twin.instanceMatrix?.array, twin.instanceColor?.array], [mesh.count, mesh.instanceMatrix?.array, mesh.instanceColor?.array])
+    assert.deepEqual([twin.geometry.attributes, twin.geometry.index], [mesh.geometry.attributes, mesh.geometry.index])
+    if (mesh === mine.close) continue
+    // Three's own sums for the box and the sphere, from the finished mesh.
+    const own = mesh.isInstancedMesh ? mesh : mesh.geometry, box = own.boundingBox.clone(), sphere = own.boundingSphere.clone()
+    own.computeBoundingBox()
+    assert.deepEqual([own.boundingBox.min, own.boundingBox.max], [box.min, box.max])
+    if (mesh.isInstancedMesh) own.boundingBox.getBoundingSphere(own.boundingSphere)
+    else own.computeBoundingSphere()
+    assert.deepEqual(own.boundingSphere, sphere)
+    const same = twin.isInstancedMesh ? twin : twin.geometry
+    assert.ok(same.boundingBox.equals(box) && same.boundingSphere.equals(sphere))
+  }
+  let rock = 0
+  for (let n = 0; n < crags.columns.length; n += 9) {
+    const { x, z, nx, nz, out } = crags.columns[n], u = x + nx * out, v = z + nz * out, y = mine.field.top(u, v)
+    assert.equal(other.field.top(u, v), y)
+    if (y > 0) rock++
+  }
+  assert.ok(rock > 500, `${rock}`)
+})
+
 test('what grows by the water is the same from the worker and from the page', async () => {
   const H = sampler(heights), make = () => waterside(town.lakes, plan, H, roadIndex(town.roads)), here = make(), sent = make()
   const buffers = buffersIn(sent), moved = structuredClone(sent, { transfer: buffers })
@@ -323,6 +410,76 @@ test('what grows by the water is the same from the worker and from the page', as
   const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
   worker.onmessage({ data: ['growth', moved] })
   assert.equal(await crew.growth(() => 'own'), moved)
+})
+
+test('the grass along the roads is the same from the worker and from the page', async () => {
+  const H = sampler(heights), paths = [...hillPaths, ...yardTracks, ...shopWalks], paved = [...town.roads, ...paths], ground = plan.pondGround
+  const here = roadsideGrass(town.roads, ground, roadIndex(paved))
+  // In the worker the streets are copies. Each must still be known as one of the roads, or its own edge would keep its grass away.
+  let worker
+  const crew = groundCrew(town, paved, heights, () => plan, () => worker = { postMessage(message) { this.sent = structuredClone(message) }, terminate() {} })
+  const [data] = worker.sent, there = roadsideGrass(data.streets, ground, roadIndex(data.roads))
+  assert.deepEqual(there, here)
+  assert.ok(here.tufts.length > 200000 && here.tufts.length % 4 === 0 && here.tufts.every(Number.isFinite) && here.sown !== roadsideGrass([], H, roadIndex([])).sown)
+  const moved = structuredClone(there, { transfer: buffersIn(there) })
+  assert.ok(!there.tufts.length && moved.sown === here.sown, 'nothing is copied')
+  worker.onmessage({ data: ['grass', moved] })
+  assert.equal(await crew.grass(() => 'own'), moved)
+  assert.deepEqual(await groundCrew(town, paved, heights, () => plan, null).grass(() => 'own'), 'own')
+})
+
+test('the worker finds the same trees without room as the page, and the same ground under the others', async t => {
+  const H = sampler(heights), paved = [...town.roads, ...hillPaths, ...yardTracks, ...shopWalks], doorways = pavedYards(town), trees = read('geo/trees.bin')
+  const survey = new Uint16Array(trees.buffer.slice(trees.byteOffset, trees.byteOffset + trees.length)), parts = {}
+  // The script of the worker itself, which answers with one part after the other.
+  t.after(() => { delete globalThis.onmessage; delete globalThis.postMessage })
+  globalThis.onmessage = null
+  globalThis.postMessage = ([name, part]) => { parts[name] = part }
+  await import('../src/groundWorker.js')
+  const desk = { postMessage: message => globalThis.onmessage({ data: structuredClone(message) }), terminate() {} }
+  const crew = groundCrew({ ...town, doorways }, paved, heights, () => plan, () => desk)
+  crew.survey(survey.buffer)
+  for (const [name, part] of Object.entries(parts)) desk.onmessage({ data: [name, part] })
+  const crowded = await crew.crowded()
+  // The page looks at its own cliffs, streams and roads.
+  const streams = channels(town, H, roadIndex(paved)), crags = cragPlan(cragFaces(town.crags, H), H, roadIndex(paved).blocked), rock = shoreRock(town.lakes)
+  const open = openGround(town, roadIndex(town.roads.filter(([line]) => woodlandRoad(line))), crags, (x, z, margin) => shoreClearing(rock, x, z, margin), streams)
+  const full = noRoom(roadIndex([...paved, ...doorways]), streams.shoreHeight, open)
+  let some = 0
+  for (let n = 0, i = 0; i < survey.length; n++, i += 3) {
+    const own = full(survey[i] / 10 - 2800, survey[i + 1] / 10 - 2800, treeHeight(survey[i + 2]))
+    if (own) some++
+    if (!!crowded[n] !== !!own) assert.fail(`tree ${n}: worker ${crowded[n]}, page ${own}`)
+  }
+  assert.ok(crowded.length === survey.length / 3 && some > 8000 && some < 40000, `${some} without room`)
+  // Then the page tells where its trees stand. Woods and meadows reach every corner of the ground, those by the brooks too.
+  const { cover } = landCover(town.areas), rows = Float32Array.from({ length: 80000 }, (_, n) => n % 4 === 3 ? 9 : survey[3 * (3 * (n >> 2)) + (n % 4 >> 1)] / 10 - 2800)
+  const species = Float32Array.from(rows, (_, n) => [0, 1, 5, 8][(n >> 2) % 4]), stand = [rows, 16000, .5, species, 20000]
+  crew.planted(...stand, cover)
+  desk.onmessage({ data: ['groves', parts.groves] })
+  const near = await crew.groves(), { thick, leafy, spruce } = groveGround(rows, 16000, 1401, .5, species, 20000), kind = landCover(town.areas)
+  let woods = 0, meadows = 0, birches = 0, spruces = 0, bends = 0
+  for (const [tile, { position }] of parts.tiles.entries()) for (let k = 0; k < position.length / 3; k++) {
+    const x = position[3 * k], z = position[3 * k + 2], n = Math.round((z + 2800) / 4) * 1401 + Math.round((x + 2800) / 4)
+    const [wood, meadow, leaves, others] = near[tile]?.subarray(4 * k, 4 * k + 4) ?? [0, 0, 0, 255]
+    if (wood !== thick[n] || meadow !== (kind(x, z) === 8 ? 255 : 0) || leaves !== leafy[n] || others !== 255 - spruce[n]) assert.fail(`corner ${k} of tile ${tile}`)
+    if (wood) woods++
+    if (meadow) meadows++
+    if (leaves) birches++
+    if (others < 255) spruces++
+    if (k > 10200 && (wood || meadow)) bends++
+  }
+  assert.ok(woods > 100000 && meadows > 50000 && birches > 100000 && spruces > 100000 && bends > 50000, `${[woods, meadows, birches, spruces, bends]}`)
+  assert.ok(near.length === 196 && near.some(four => !four), 'nothing at all for a bare tile')
+  assert.deepEqual(near, groves(...stand, cover, parts.tiles.map(({ position }, tile) => besideGrid(position, tile, 1401)), 1401))
+  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
+  assert.deepEqual(parts.grass, roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)))
+  assert.deepEqual(parts.cliffs, cragShapes(crags))
+  const nobody = groundCrew(town, paved, heights, () => plan, null)
+  assert.equal(await nobody.crowded(), null, 'the page asks for each tree itself')
+  nobody.survey(survey.buffer)
+  nobody.planted(...stand, cover)
+  assert.equal(await nobody.groves(), null, 'and spreads the woods itself')
 })
 
 test('the old trees come from the worker whole, with the dice for their needles and hedges', async () => {

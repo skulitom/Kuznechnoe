@@ -35,6 +35,29 @@ export async function inSlices(steps, wanted = () => {}) {
   }
 }
 
+// Something large that is made ahead of time, one step in each pause of a walk. Calling it
+// makes the rest at once, for whoever needs it sooner, and returns the result. `make` is a
+// generator, `at` the object that tells how far away the thing is going to stand, and `reach`
+// from how many metres it is seen.
+export function stepwise(make, at, reach = 60) {
+  let steps, result, done = false
+  function step() {
+    const { value, done: last } = (steps ??= make()).next()
+    if (last) [result, done, steps] = [value, true]
+  }
+  function all() {
+    while (!done) step()
+    return result
+  }
+  function* ahead() {
+    while (!done) {
+      step()
+      yield
+    }
+  }
+  return Object.assign(all, { at, reach, ahead })
+}
+
 // Lower the drawing resolution on a graphics chip that cannot keep up, and
 // raise it again when there is room. Only an unbroken run of drawn animation
 // frames says anything about speed. A still view is redrawn less often.

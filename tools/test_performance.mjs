@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import * as T from 'three'
+import { WebGLLights } from 'three/src/renderers/webgl/WebGLLights.js'
 import { bits, packData, packedPictures, print } from './pagesAssets.mjs'
 import { cell, usedParts } from './usedPhotos.mjs'
 import { gaps } from './solidWalls.mjs'
@@ -29,10 +30,11 @@ import { apartment } from '../src/apartment.js'
 import { batch } from '../src/shopBatch.js'
 import { waterVisibility, reuseReflection } from '../src/waterVisibility.js'
 import { coarseIndex, cullCells, distantDetail, gridIndex, hazeCells, preparedDetail } from '../src/cellMeshes.js'
-import { wheelOutline } from '../src/parkedCars.js'
+import { carPlan } from '../src/carPlan.js'
+import { shell } from '../src/carShape.js'
 import { meadow, meadowPlots } from '../src/meadow.js'
 import { housing, plainHousing } from '../src/lampPosts.js'
-import { frameBudget, inSlices } from '../src/frameBudget.js'
+import { frameBudget, inSlices, stepwise } from '../src/frameBudget.js'
 import { treeShape } from '../src/treeDetail.js'
 import { cellOf, forms, frameOf, sheetSize, treeViews, viewsOf } from '../src/treeViews.js'
 import { woodland } from '../src/undergrowth.js'
@@ -114,6 +116,18 @@ test('the grey maps of the land go to the graphics card with one number for each
     }
   }
   assert.equal(found.size, 3)
+})
+
+test('three looks at the distances of the shadows and never at their colours, which take one byte', () => {
+  assert.match(readFileSync('src/world.js', 'utf8'), /this\.map\.texture\.format = T\.RedFormat/)
+  const sun = new T.DirectionalLight(), map = sun.shadow.map = new T.WebGLRenderTarget(4, 4)
+  sun.castShadow = true
+  map.texture.format = T.RedFormat
+  map.depthTexture = new T.DepthTexture(4, 4)
+  const lights = new WebGLLights({ has: () => true })
+  lights.setup([sun])
+  assert.equal(lights.state.directionalShadowMap[0], map.depthTexture)
+  assert.match(T.ShaderChunk.shadowmap_pars_fragment, /SHADOWMAP_TYPE_PCF \)\s+uniform sampler2DShadow directionalShadowMap/)
 })
 
 test('painters cut the same parts out of a whole picture and out of a strip', async () => {
@@ -824,6 +838,17 @@ test('what shares its material with the thing before it is drawn the short way, 
   shapes.clear()
   renderer.domElement.dispatchEvent(new Event('webglcontextrestored'))
   assert.equal(picture(), 6, 'a new graphics card knows none of the old shapes')
+  short()
+  // A card that has just been lost does not say which shape is in use, so the short way has to wait.
+  const { getParameter } = gl, late = box()
+  late.position.x = 9
+  late.updateMatrixWorld()
+  scene.children.splice(1, 0, late)
+  gl.getParameter = () => null
+  assert.deepEqual([picture(), picture()], [3, 3])
+  gl.getParameter = getParameter
+  assert.deepEqual([picture(), picture()], [3, 2])
+  scene.children.splice(1, 1)
   short()
   // Two of the same shape, one near and one far away, that each choose their own corners.
   const near = first.geometry.index, far = new T.BufferAttribute(near.array.slice(0, 6), 1), twins = [first, last]
@@ -2234,14 +2259,21 @@ test('regular relief grids keep their rim, winding and shared full detail for zo
   assert.equal(geo.index, full)
 })
 
-test('distant wheel strips join adjacent slices without crossing into the next tyre', () => {
-  const list = [], base = 812
-  wheelOutline(list, base)
-  assert.equal(list.length, 10 * 5 * 3)
-  assert.ok(list.every(i => i >= base && i < base + 20 * 8 * 4))
-  for (let i = 0; i < 10; i++) {
-    assert.equal(list[i * 15], base + 64 * i)
-    assert.equal(list[i * 15 + 14], base + 64 * i + 62)
+test('a parked car keeps its size at a distance, and its roof and bonnet hold up the walker', () => {
+  for (const type of ['car', 'wagon', 'hatch', 'suv', '4x4', 'offroad', 'van']) {
+    const { body, length, width, point, plane, top } = carPlan(20, 7, 0.7, type, (x, z) => 0.03 * x - 0.02 * z)
+    const [near, far] = [shell(body), shell(body, true)].map(({ position, index }) => {
+      const geo = new T.BufferGeometry().setIndex(index).setAttribute('position', new T.Float32BufferAttribute(position, 3))
+      return new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide }))
+    })
+    assert.ok(far.geometry.index.count < near.geometry.index.count / 3)
+    const [a, b] = [near, far].map(({ geometry }) => new T.Box3().setFromObject(new T.Mesh(geometry)).getSize(new T.Vector3()))
+    assert.ok(Math.abs(a.x - b.x) < 0.1 && a.x < length + 0.2 && b.z <= width, type)
+    for (const u of [-0.6, -0.2, 1.4, 1.7]) for (const w of [-0.4, 0, 0.5]) for (const mesh of [near, far]) {
+      const [hit] = new T.Raycaster(new T.Vector3(u, 9, w), new T.Vector3(0, -1, 0)).intersectObject(mesh)
+      const [x, z] = point(u, w)
+      assert.ok(Math.abs(hit.point.y + plane(u, w) - top(x, z)) < 0.05, `${type} at ${u}, ${w}`)
+    }
   }
 })
 
@@ -2621,4 +2653,50 @@ test('long work rests while nobody has a use for it', async () => {
   goOn()
   assert.equal(await work, 'done')
   assert.equal(steps, 3)
+})
+
+test('a room is furnished in the pauses of the walk before its turn, or at once for whoever comes earlier', async () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), log = []
+  const room = (name, x) => {
+    const at = new T.Group()
+    at.position.x = x
+    scene.add(at)
+    const furnish = stepwise(function* () {
+      const inside = Object.assign(new T.Mesh(new T.BoxGeometry()), { name })
+      for (const part of ['walls', 'shelves', 'goods']) {
+        log.push(part + ' of the ' + name)
+        // Longer than a pause.
+        for (const until = performance.now() + 9; performance.now() < until;);
+        yield
+      }
+      at.add(inside)
+      return inside
+    }, at)
+    return { at, furnish, ahead: furnish.ahead, get surfaces() { return [furnish()] } }
+  }
+  const market = room('market', 90), kiosk = room('kiosk', 20), library = room('library', 700)
+  // Somebody is at the door of the library when only its walls are there.
+  const early = library.ahead()
+  early.next()
+  assert.deepEqual(log, ['walls of the library'])
+  assert.equal(library.at.children.length, 0)
+  const inside = library.furnish()
+  assert.deepEqual(log, ['walls of the library', 'shelves of the library', 'goods of the library'])
+  assert.ok(library.furnish() === inside && early.next().done && library.at.children.length === 1, 'nothing is made twice')
+  log.length = 0
+  let turns = 0
+  const count = setInterval(() => log.push('turn ' + ++turns))
+  const renderer = {
+    info: { programs: [] }, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+    compile(root) { root.traverse(({ name }) => log.push('ask ' + name)) },
+    render(scene) { log.push(scene.children.find(o => o.isMesh).name) },
+  }
+  await drawLater(renderer, scene, camera, () => [], [market, kiosk, library], () => new Promise(resolve => setImmediate(resolve)))
+  clearInterval(count)
+  const work = log.filter(entry => !entry.startsWith('turn')), parts = name => ['walls', 'shelves', 'goods'].map(part => part + ' of the ' + name)
+  assert.deepEqual(work, [...parts('kiosk'), 'ask kiosk', ...parts('market'), 'ask market', 'ask library', 'kiosk', 'market', 'library'])
+  for (const name of ['kiosk', 'market']) {
+    const [walls, shelves, goods] = parts(name).map(part => log.indexOf(part))
+    assert.ok(shelves > walls + 1 && goods > shelves + 1, 'others get a turn between two steps')
+  }
 })

@@ -59,10 +59,11 @@ test('kerbs edge the asphalt and leave the drive and the side street open', () =
 })
 
 test('the road is drawn once, with its fence and footpath beside it', () => {
-  const strips = [], kit = { roads: 'roads', asphalt: 'asphalt', footway: 'footway', strip: (...a) => strips.push(a) }
+  const asphalt = { vertices: [], uv: [], colours: [], index: [] }
+  const strips = [], kit = { roads: 'roads', asphalt, footway: 'footway', strip: (...a) => strips.push(a), H: () => 0 }
   assert.equal(pionerskayaRoad(route, 'Другая улица', roadWidth, kit), false)
   assert.equal(pionerskayaRoad(route, pionerskaya, roadWidth, kit), true)
-  assert.ok(strips.some(([batch, , w]) => batch === 'asphalt' && w === roadWidth))
+  assert.ok(strips.some(([batch, , w]) => batch === asphalt && w === roadWidth))
   const paint = strips.filter(([, , w]) => w === .12)
   assert.ok(paint.length > 20)
   assert.ok(paint.every(([, points]) => points.every(([x, z]) => Math.abs(along(x, z)[0] - bump.s) > .45)), 'no paint under the bump')
@@ -136,7 +137,7 @@ test('the brick shell is closed, and its doorway and windows go right through', 
       V, solid, tops, petals: new Batch(), plants, late: (...s) => stones.push(s), roadLookup: { blocked: () => false }, H: () => 30, scene, assets: { rocky_gravel: { name: 'ash' } },
       surface: (w, h, draw) => ({ name: draw.name }), season: { value: new T.Vector3() }, overcast: { value: 0 }, Batch, strip() {},
       rod: (a, b, r) => assert.ok([...a, ...b, r].every(Number.isFinite) && r > 0),
-      frame: () => ({ box: (...b) => assert.ok(b.every(Number.isFinite)) }),
+      frame: () => ({ box: (...b) => assert.ok(b.every(Number.isFinite)), laid: (...b) => assert.ok(b.every(Number.isFinite)) }),
     })
   } finally { globalThis.document = canvas }
   assert.deepEqual(Object.keys(made).sort(), ['ash', 'boards', 'bricks', 'innerWall'])

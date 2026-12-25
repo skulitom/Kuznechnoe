@@ -1,10 +1,10 @@
 import { avenueTree } from './avenue.js'
 import { addCrown, dandelion } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
-import { roadFurniture } from './roadFurniture.js'
+import { roadFurniture, spread } from './roadFurniture.js'
 import { rowan } from './rowan.js'
 import {
-  pionerskaya, roadWidth, half, streetLength, spot, beside, kerbs, fence, footpath, gravelPath, wornPath, lawnPath,
+  pionerskaya, roadWidth, half, streetLength, spot, beside, kerbs, mouthSides, corners, fence, footpath, gravelPath, wornPath, lawnPath,
   bump, lamps, lotLamp, trodden, poplars, trees, thicket, maple, rowans, boulders, sheets, waste, slabs,
 } from './pionerskayaPlan.js'
 
@@ -12,7 +12,7 @@ const line = (points) => points.map(([s, off]) => spot(s, off).slice(0, 2))
 
 // The road, its painted line, the dirt beside it and the paths on both sides.
 // Returns true when it has laid this line of the map.
-export function pionerskayaRoad(points, name, w, { strip, asphalt, roads, footway }) {
+export function pionerskayaRoad(points, name, w, { strip, asphalt, roads, footway, H }) {
   // The footpath to the school lies between the fence and the poplars.
   if (w === 1.55 && points[0][0] === 1175.1 && points[0][1] === -341.2) {
     const { from, to, off, wide } = footpath
@@ -39,10 +39,8 @@ export function pionerskayaRoad(points, name, w, { strip, asphalt, roads, footwa
   for (const [i, wide] of [6.5, 6.25, 6].entries())
     strip(asphalt, beside(258 + i * 5.2, i === 2 ? streetLength : 263.2 + i * 5.2, 0), wide, .087, 0x938e87)
   // The mouth of Ladozhskaya is paved. The dirt starts behind the kerbs.
-  strip(asphalt, line([[138.4, -2.6], [138.3, -7], [138, -13.6]]), 6.6, .092, 0x8e8981)
-  strip(asphalt, line([[137, -3], [137, -6.4], [137, -9.8]]), 12.7, .086, 0x8e8981)
-  strip(asphalt, line([[143, -8.6], [144.2, -6.8], [146.6, -5.1], [150, -4], [154.2, -3.5]]), 2.4, .084, 0x8e8981)
-  strip(asphalt, line([[142.6, -5], [146.4, -4.1], [150, -3.7]]), 2.6, .082, 0x8e8981)
+  spread(asphalt, mouthSides, .084, 0x938e87, { spot, H })
+  for (const sides of corners) spread(asphalt, sides, .06, 0x938e87, { spot, H })
   // Worn paint: unbroken by the school and round the bend, short marks across the drive,
   // then six metres on and two off.
   const paint = (from, to) => strip(roads, beside(from, to, .05), .12, .118, 0xc3bfb4)
@@ -102,8 +100,8 @@ export function pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, bould
 
   // Broken blocks and slabs: a tilted box each, resting on the ones below.
   const block = ([s, off, l, d, t, turn, tilt, lift], top, side) => {
-    const [x, y, z, angle] = ground(s, off), { local } = frame(x, y, z, angle + turn)
-    const p = (u, v, w) => local(u * l / 2, lift + (w > 0 ? t : -.12 * t) + tilt * u * l / 2, v * d / 2 * (w > 0 ? .96 : 1))
+    const [x, y, z, angle] = ground(s, off), { on } = frame(x, y, z, angle + turn)
+    const p = (u, v, w) => on(u * l / 2, lift + (w > 0 ? t : -.12 * t) + tilt * u * l / 2, v * d / 2 * (w > 0 ? .96 : 1))
     cover([p(-1, -1, 1), p(-1, 1, 1), p(1, 1, 1), p(1, -1, 1)], top)
     for (const [[a, b], [c, e]] of [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]])
       solid.face([p(a, b, -1), p(c, e, -1), p(c, e, 1), p(a, b, 1)], side)

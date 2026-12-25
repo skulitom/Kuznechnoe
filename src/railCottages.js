@@ -1,3 +1,4 @@
+import { doorGravel } from './garages.js'
 import { gardenHouses, workshops, byTracks, greenBox, spurPole, newPlots, formerToilets, stationSteps, stationRails } from './railPlots.js'
 import { datum } from './stationPlan.js'
 import { gardenRoofs, yardPoles } from './stationGardens.js'
@@ -64,7 +65,7 @@ function cottage(context, site, i) {
     windowFrame(f, w * 0.19, v, 0.93, w * 0.25, 1.16, trim)
   }
   windowFrame(side, -d * 0.19, 0, 0.94, 1.02, 1.14, trim)
-  for (const k of [-1, 1]) windowFrame(back, k * w / 4, v, 0.91, 0.84, 1.19, trim)
+  for (const k of [-1, 1]) windowFrame(back, k * w / 4, 0, 0.91, 0.84, 1.19, trim)
   box(w * 0.14, eave + rise - 0.43, d * 0.22, .33, 2.46, .33, 0x775748)
   box(w * 0.14, eave + rise + 0.82, d * 0.22, .43, 0.1, .43, 0x524942)
 }
@@ -73,7 +74,7 @@ function cottage(context, site, i) {
 // heights are estimates. Keep these in the same batches as the yard.
 function stationOutbuilding({ frame, rod, garageBatches, strip, gravel }) {
   const { x, z, w, d, a } = formerToilets
-  const { box, local: p } = frame(x, datum, z, a)
+  const { box, on, local: p } = frame(x, datum, z, a)
   const u = w / 2, v = d / 2, trim = 0xd4d0be
   box(0, .16, 0, w + .04, .94, d + .04, 0x595950)
   const wall = (l, r, width) => garageBatches.stone.face([l(.6), r(.6), r(3.28), l(3.28)],
@@ -105,7 +106,7 @@ function stationOutbuilding({ frame, rod, garageBatches, strip, gravel }) {
     const bend = stationSteps[0].to
     for (const at of [2.83, bend, 5.01, last.to]) {
       const height = sill - Math.max(0, (at - bend) / (last.to - bend)) * (sill - last.rise)
-      rod(point(at, height - .16), point(at, height + .93), .025, steel)
+      rod(on(rail.u, -.1, at), point(at, height + .93), .025, steel)
     }
     for (const h of [.45, .93]) {
       rod(point(2.83, sill + h), point(bend, sill + h), .024, steel)
@@ -171,16 +172,14 @@ function feeder(context) {
   cable(q(0, 6.54, 0), p(0.74, 4.68, -0.4))
 }
 
-function approaches({ strip, gravel }) {
-  // A worn apron along the doors and the two accesses onto Zavodskaya.
-  for (const site of workshops.slice(0, 2)) {
-    const front = site.d / 2
-    strip(gravel, [site.point(-site.w / 2, front + 2.39), site.point(site.w / 2, front + 2.39)],
-      5.12, 0.036, 0x948c7e, 3.1)
-  }
+function approaches({ strip, gravel, H }) {
+  // A worn apron along the doors of both workshops and past the gap between them, and the access
+  // onto Zavodskaya.
+  const ends = workshops.slice(0, 2).flatMap((site) => [-1, 1].map((k) =>
+    [0, 4.95].map((v) => site.point(k * site.w / 2, site.d / 2 + v))))
+  for (let i = 1; i < 4; i++) doorGravel(gravel, [...ends[i - 1], ends[i][1], ends[i][0]], H, 0.036)
   for (const [line, width] of [
     [[[1076.4, 1124.9], [1082.8, 1126.8]], 4.9],
-    [[[1088, 1145], [1093.3, 1143.8], [1107.8, 1155.74], [1111.7, 1156.57]], 4.7],
     [[[881.03, 1169], [884.36, 1166.8]], 1.47],
     [[[906.88, 1178.65], [904.87, 1176.5], [901.04, 1175], [897.91, 1170.8]], 1.09],
   ]) strip(gravel, line, width, 0.041, 0x968371, 2.68)

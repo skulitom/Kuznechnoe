@@ -1,8 +1,10 @@
 import {
   storey, parapet, ledge, plinth, sills, windowSize, stairs, windowRow, fence, gate, wicket, high, kerbs, lamps,
-  beds, hedge, paved, standing, pines, doorway, portico,
+  beds, hedge, paved, yards, standing, pines, doorway, portico,
 } from './schoolFrontPlan.js'
+import { Color } from 'three'
 import { kerbLayer } from './kerbstones.js'
+import { paving } from './paving.js'
 import { dandelion } from './treePlacement.js'
 
 const ochre = 0xffd793, brown = 0xb8917f, red = 0xd99a84, panel = 0xf0a785
@@ -138,9 +140,10 @@ export function schoolStairs({ frame, base, bricks, tops }) {
 
 // Asphalt fills the whole width between the kerbs, the yard behind the fence and the bay
 // where cars stand. Returns true when it has laid this line of the map.
-export function schoolDrive(points, w, { strip, asphalt, roads }) {
+export function schoolDrive(points, w, { strip, asphalt, roads, H }) {
   if (w !== 4 || points[0][0] !== 1031.6 || points[0][1] !== -402.1) return false
   for (const [line, wide, height, tone] of paved) strip(asphalt, line, wide, height, tone)
+  for (const [ring, height, tone] of yards) paving(asphalt, ring.map(([x, z]) => [x, z, x / 5.3, z / 5.3]), height, new Color(tone), H)
   for (const [line, wide] of standing) strip(roads, line, wide, .058, 0xa19283)
   return true
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stepwise } from './frameBudget.js'
 import { lamplit } from './roomLamps.js'
 import { batch } from './shopBatch.js'
 import { market, lobby, shopFloor } from './novostroyekPlan.js'
@@ -94,17 +95,16 @@ export function installMarket(scene, surface, signs, assets) {
   scene.add(root)
   const slide = vestibule(root, signs)
   let fitted, gate, staff, expected
-  // Fit out the building behind the loading screen, or else on approach. No
+  // Fit out the building in the first moments of the walk, or else on approach. No
   // network calls or scene transitions are needed at the door, including in
   // the offline edition.
-  function furnish() {
-    if (fitted) return fitted
-    fitted = lamplit(new T.Group())
-    root.add(fitted)
-    gate = entranceGate(fitted, batch, surface)
-    staff = salesFloor(fitted, surface, assets)
+  const furnish = stepwise(function* () {
+    const inside = lamplit(new T.Group())
+    gate = entranceGate(inside, batch, surface)
+    staff = yield* salesFloor(inside, surface, assets)
+    root.add(fitted = inside)
     return fitted
-  }
+  }, root)
   function update(eye, state, time) {
     const distance = eye.distanceToSquared(root.position)
     root.visible = distance < 650 * 650
@@ -126,7 +126,7 @@ export function installMarket(scene, surface, signs, assets) {
   return Object.assign(update, { furnish })
 }
 
-function salesFloor(parent, surface, assets) {
+function* salesFloor(parent, surface, assets) {
   const parts = batch(parent)
   const { box, cylinder, produce, panel, label, finish } = parts
   const dice = seed => () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -143,6 +143,7 @@ function salesFloor(parent, surface, assets) {
     shop.offer(id, ...at, size, { ...more, take: gone => parts.hide(pieces, gone) })
   }
   const { chair, till } = tillFurniture(parts, surface, atlas, hang, shelves.classics)
+  yield
   // Draw the floor once including a soft skirt of occlusion around the
   // displays. Its UV origin is at the far wall. Each tile is 45 cm wide.
   // Painted in the pauses of the walk, from a sequence of its own. What is built
@@ -268,6 +269,7 @@ function salesFloor(parent, surface, assets) {
     box(x, 4.494, 8.82, 0.51, 0.39, 17.43, 0x999b9b)
     for (let i = 0; i < 11; i++) box(x, 4.49, 0.74 + 1.6 * i, 0.544, 0.408, 0.032, 0x676967)
   }
+  yield
   // Blank the rear of the street cladding. Preserve a real two-metre opening.
   for (const side of [0.141, salesEnd + 0.056]) {
     box(side, 2.43, 8.84, 0.134, 4.94, 17.61, 0xe4dfd2)
@@ -345,6 +347,7 @@ function salesFloor(parent, surface, assets) {
       box(x - 0.117, 0.524 + j * 0.443, 0.463, 0.112, 0.036, 0.01, white)
     }
   }
+  yield
   function goods(x, d, nx, nd, length, type, levels, step, bottom, front) {
     // Only the first aisle has the biscuit range. The other holds sweets.
     if (type === 'sweet' && x !== shelfX(1)) type = 'candy'
@@ -626,6 +629,7 @@ function salesFloor(parent, surface, assets) {
   for (const f of fixtures) {
     const { x, d, kind } = f
     if (kind === 'lockers' || kind === 'guide') continue
+    yield
     if (kind === 'checkout') till(f)
     else if (kind === 'chair') chair(x, d)
     else if (kind === 'produce') island(f)
@@ -646,9 +650,11 @@ function salesFloor(parent, surface, assets) {
       }
     } else display(f)
   }
+  yield
   const staff = checkoutStaff(parent, surface, parts)
   products.finish()
-  shelves.finish()
+  yield* shelves.steps()
+  yield
   finish()
   return staff
 }

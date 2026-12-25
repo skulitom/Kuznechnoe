@@ -47,9 +47,9 @@ export function addLandings(data, terrain, add) {
     add(site(x, z, width, depth, a).ring, top, options.winter)
   }
   if (ids.has(166152622)) {
-    for (const [x, z, angle, , type] of parked) {
-      const length = type === 'hatch' ? 3.829 : type === '4x4' ? 4.07 : 4.47
-      add(site(x, z, length, 1.815, angle).ring, carPlan(x, z, angle, type, terrain).top)
+    for (const [x, z, angle, , type, lift] of parked) {
+      const plan = carPlan(x, z, angle, type, terrain, lift)
+      add(site(x, z, plan.length, plan.width, angle).ring, plan.top)
     }
   }
   if (ids.has(197684472)) {

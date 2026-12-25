@@ -590,13 +590,13 @@ function hutWork({ V, H, frame, solid, rod, tops }) {
   hut(leanX, leanZ, wide, deep, 1.55, .35, 0x41362f, 0x8f8f89, S.turn, true)
   for (const h of huts) hut(...h)
   // The hoops of the greenhouse, with old turquoise film over them.
-  const G = greenhouse, gy = H(G.x, G.z) - .1, arc = (k) => [G.wide / 2 * cos(PI * k / 8), G.high * sin(PI * k / 8) ** .8]
+  const G = greenhouse, gy = Math.min(...[-1, 1].flatMap(k => [-1, 1].map(j => H(G.x + k * G.wide / 2, G.z + j * G.long / 2)))) - .1, arc = (k) => [G.wide / 2 * cos(PI * k / 8), G.high * sin(PI * k / 8) ** .8]
   for (let k = 0; k < 8; k++) {
     const [a, b] = arc(k), [p, q] = arc(k + 1), l = G.long / 2
     solid.face([V(G.x + a, gy + b, G.z - l), V(G.x + a, gy + b, G.z + l), V(G.x + p, gy + q, G.z + l), V(G.x + p, gy + q, G.z - l)], k % 2 ? 0x8fc0b8 : 0x9ccac0)
     for (const j of [-l, l]) solid.face([V(G.x, gy, G.z + j), V(G.x + a, gy + b, G.z + j), V(G.x + p, gy + q, G.z + j)], 0x86b5ad, null, [0, 1, 2])
   }
-  for (const [x, z, w, d] of beds) { const { box } = frame(x, H(x, z), z, 0); box(0, .02, 0, w, .26, d, 0x4d4034) }
+  for (const [x, z, w, d] of beds) frame(x, H(x, z), z, 0).laid(0, .02, 0, w, .26, d, 0x4d4034)
   // Old boards, a door and a mattress spring: whatever closed the gap.
   for (let i = 1; i < gardenFence.length; i++) {
     const [a, b] = gardenFence[i - 1], [p, q] = gardenFence[i], l = hypot(p - a, q - b), n = Math.round(l / .24), turn = atan2(q - b, p - a)

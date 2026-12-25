@@ -50,7 +50,7 @@ function outbound({ frame, rod, H, tops, asphalt }) {
     steel = 0x345365,
     light = 0x5587a4
   for (const s of [-1, 1]) {
-    for (const v of [-0.935, 0.93]) b(s * 2.585, 1.135, v, 0.084, 2.563, 0.081, steel)
+    for (const v of [-0.935, 0.93]) b(s * 2.585, 1.06, v, 0.084, 2.713, 0.081, steel)
     b(s * 2.597, 0.995, 0, 0.043, 1.697, 1.881, blue)
     for (let i = -8; i <= 8; i++) b(s * 2.597, 0.996, i * 0.109, 0.077, 1.696, 0.052, light)
     for (const y of [0.142, 1.859, 2.36]) b(s * 2.59, y, 0, 0.079, 0.067, 1.956, steel)

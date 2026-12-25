@@ -307,8 +307,8 @@ export function platform(ctx) {
     [-1.03, -10.51],
   ]) {
     for (const s of [-0.77, 0.77]) {
-      line([u, 0.22, w + s], [u - 0.53, 1.33, w + s], 0.085, iron)
-      line([u - 1.85, 0.22, w + s], [u - 0.53, 1.33, w + s], 0.085, iron)
+      line([u + 0.1, 0, w + s], [u - 0.53, 1.33, w + s], 0.085, iron)
+      line([u - 2.11, 0, w + s], [u - 0.53, 1.33, w + s], 0.085, iron)
     }
     box(u - 0.54, 1.27, w, 0.24, 0.29, 2.94, 0x7f4132)
     for (const s of [-0.861, 0.861]) box(u - 0.68, 1.27, w + s, 0.065, 0.261, 0.61, white)

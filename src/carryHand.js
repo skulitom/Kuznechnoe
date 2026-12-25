@@ -668,17 +668,18 @@ export function carryView(camera, ball) {
     bits.instanceMatrix.needsUpdate = true
   }
   const place = new T.Matrix4()
-  // Have everything ready to be taken out.
-  function furnish() {
-    for (const kind of ['rocket', 'sparkler', 'lens', 'palm']) make[kind]()
-    for (const { id } of cans) make.can(id)
-    for (const id of crackerIds) {
-      make.cracker(id)
-      helper(id)
+  // Have everything ready to be taken out, in steps.
+  function* furnish() {
+    const steps = (kind, ids) => ids.map(id => () => make[kind](id))
+    for (const step of [
+      ...['rocket', 'sparkler', 'lens', 'palm'].map(kind => make[kind]), ...steps('can', cans.map(({ id }) => id)), ...steps('cracker', crackerIds),
+      ...crackerIds.map(id => () => helper(id)), ...steps('finds', findOrder),
+      // Between them these five use every material that food is made of.
+      ...steps('meal', ['mishka', 'buratino', 'smetana', 'kruzhka', 'dushes']),
+    ]) {
+      step()
+      yield
     }
-    for (const id of findOrder) make.finds(id)
-    // Between them these five use every material that food is made of.
-    for (const id of ['mishka', 'buratino', 'smetana', 'kruzhka', 'dushes']) make.meal(id)
   }
   function draw(s, play, visible, slot, reduced) {
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food

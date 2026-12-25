@@ -54,7 +54,7 @@ export function yardShop({ scene, frame, surface, Batch }, { house, shop, openin
 
 export const everestRoom = ctx => yardShop(ctx, { house, shop: everestShop, openings: everestWindows, dusk: 0x3f4442, leaf, furnish })
 
-function furnish(group, surface, glass) {
+function* furnish(group, surface, glass) {
   // The trodden path runs from the door past the freezer and the counters.
   const at = (x, d) => [x - room.left, d - room.front], middle = (opening.left + opening.right) / 2, near = wings.back.front - 0.45
   const floor = everestFloor(surface, {
@@ -63,5 +63,6 @@ function furnish(group, surface, glass) {
       [at(middle, 0), at(middle, near)], [at(middle, 1.2), at(freezer.right + 0.55, 1.6), at(freezer.right + 0.55, 3.6), at(wings.left.right + 0.45, 5.4), at(wings.left.right + 0.45, near), at(wings.right.left - 0.45, near), at(wings.right.left - 0.45, 5.2), at(middle + 0.5, 1.4)],
     ],
   })
-  stockKit(group, surface, glass, everestPrint, 3.3, 'Эверест', kit => fitOut(kit, floor))
+  yield
+  yield* stockKit(group, surface, glass, everestPrint, 3.3, 'Эверест', kit => fitOut(kit, floor))
 }

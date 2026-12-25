@@ -55,7 +55,7 @@ test('kerbs run along the asphalt and stop at the drives and the apron', () => {
 
 test('the road is laid once, and the map paths under the pavements are replaced', () => {
   const strips = [], batch = () => ({ vertices: [], uv: [], colours: [], index: [] }), asphalt = batch()
-  const kit = { roads: batch(), asphalt, footway: 'footway', strip: (...a) => strips.push(a), H }
+  const kit = { roads: batch(), asphalt, gravel: batch(), footway: 'footway', strip: (...a) => strips.push(a), H }
   assert.equal(molodyozhnayaRoad(route, 'Другая улица', 5.8, kit), false)
   assert.equal(molodyozhnayaRoad(route, molodyozhnaya, 5.8, kit), true)
   const paint = strips.filter(([, , w]) => w === .12)
