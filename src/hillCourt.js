@@ -35,9 +35,9 @@ const trees = [
 // 186276 faces the gable of 9. In 186281 a silver crossover is parked
 // across the turning area at 17. Leave the marked wire gate accessible.
 export const hillCars = [
-  [-324.93, -417.32, -0.82, 0x502e37, 'suv'],
-  [-346.66, -419.17, 0.603, 0x92999f, 'suv'],
-  [-316.56, -413.7, 0.66, 0x8f8c84, 'car'],
+  [-324.93, -417.32, -0.82, 0x502e37, 'suv', 0.096],
+  [-346.66, -419.17, 0.603, 0x92999f, 'suv', 0.096],
+  [-316.56, -413.7, 0.66, 0x8f8c84, 'car', 0.094],
   [-298.92, -418.8, 2.14, 0x42535a, 'wagon'],
 ]
 export function hillObstacles(at) {

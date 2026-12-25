@@ -14,8 +14,8 @@ export const bathFlights = [
   [7.12, 11.39, 0, 2.89, 10, middle, high],
 ]
 export const bathCars = [
-  [...onBath(-13.84, 3.015), a, 0x50524c, 'car'],
-  [...onBath(-18.02, -9.66), a - Math.PI / 2, 0xbcc4c8, '4x4'],
+  [...onBath(-13.84, 3.015), a, 0x50524c, 'car', 0.115],
+  [...onBath(-18.02, -9.66), a - Math.PI / 2, 0xbcc4c8, '4x4', 0.1],
 ]
 export const bathTrees = [
   [2.54, -6.751, 11.12, 2, 1.02],
