@@ -87,6 +87,8 @@ export function residences({
   const court = courts(scene, assets, rod, steps)
   const west = westHomes(scene, assets, rod, steps)
   const bricks = new Batch(),
+    // Brick faces on piers that are boxes, a few millimetres in front of them.
+    facings = new Batch(),
     concrete = new Batch(),
     glazing = new Batch()
   // Contact shade for ledges and overhangs on the wall behind them.
@@ -250,7 +252,7 @@ export function residences({
       if (id === house23 && doors.length === 2) {
         house23Front({
           L, base, bottom, floor, pitch, eaves, angle, doors, local, box, rod, at, face, apron, H,
-          image, shadow, bricks, solid, tops, steps, numberTile: atlas.ids.get(id),
+          image, shadow, bricks, facings, solid, tops, steps, numberTile: atlas.ids.get(id),
         })
         continue
       }
@@ -266,7 +268,7 @@ export function residences({
         }))
       }
       if (school && x === 951 && z === -478.1) {
-        solid.face(face(0, L, bottom, floor + .025), 0x85817a)
+        solid.face(face(0, L, bottom, floor), 0x85817a)
         schoolWing({ L, box, face, bricks, image, eaves, floor, pitch })
         continue
       }
@@ -277,16 +279,16 @@ export function residences({
       // Number 4 on Novostroyek brings its own walls, and so do the ends of
       // 7 and 8 Gagarina. See tiledBlock.js.
       if (id !== wingId) {
-        const plinth = id === house23 ? 0x894733 : 0x85817a
-        pierced(0, L, bottom, floor + 0.025, gaps.filter(g => g.sill < floor).map(g => ({ ...g, top: Infinity })), (...at) => solid.face(face(...at), plinth))
+        const plinth = id === house23 ? 0x894733 : 0x85817a, foot = floor + 0.025
+        pierced(0, L, bottom, foot, gaps.filter(g => g.sill < floor).map(g => ({ ...g, top: Infinity })), (...at) => solid.face(face(...at), plinth))
         if (gaps.length) {
-          pierced(0, L, floor, eaves, gaps, (left, right, lo, hi) => {
+          pierced(0, L, foot, eaves, gaps, (left, right, lo, hi) => {
             const s = repeat * left / L, t = repeat * right / L
             const y = (lo - floor) / course, top = (hi - floor) / course
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           })
-        } else if (oldFinish.has(id)) oldPlaster(oldFinish.get(id), { L, low: floor, high: eaves, local, concrete, solid })
-        else if (!tiledEnd(id, L)) finish.face(face(0, L, floor, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
+        } else if (oldFinish.has(id)) oldPlaster(oldFinish.get(id), { L, low: foot, high: eaves, local, concrete, solid })
+        else if (!tiledEnd(id, L)) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
       }
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)
@@ -689,7 +691,7 @@ export function residences({
     }
   }
   data.buildings.forEach(building)
-  brickWing({ frame, rod, scene, Batch, surface, bricks, concrete, redWalls, tops, glazing, atlas, apron })
+  brickWing({ frame, rod, scene, Batch, surface, bricks, facings, concrete, redWalls, tops, glazing, atlas, apron })
   bathhouse({ data, frame, rod, solid, tops, apron, redWalls, glazing, atlas, steps, scene, Batch, surface })
   localFrontages({ data, H, frame, rod, tops, solid, apron, glazing, atlas, steps })
   cornerHouse({
@@ -730,13 +732,15 @@ export function residences({
   court.finish()
   west.finish()
   parts.finish()
-  for (const [batch, map] of [
+  for (const [batch, map, options] of [
     [bricks, materials.brick],
+    // More than the bias of the boxes.
+    [facings, materials.brick, { polygonOffset: true, polygonOffsetUnits: -4 }],
     [concrete, materials.concrete],
   ]) {
     // Cool diffuse fill on the shaded side. Keep the local brick and joint
     // colours in the bounce light, including the two-tone school masonry.
-    const facade = batch.finish(scene, map, {}, true)
+    const facade = batch.finish(scene, map, options, true)
     facade.material.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
@@ -751,9 +755,12 @@ export function residences({
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetUnits: -4,
   })
+  // Panes lie a centimetre in front of their frames, which are boxes.
   const windows = glazing.finish(scene, atlas.texture, {
+    polygonOffset: true,
+    polygonOffsetUnits: -4,
     emissive: white,
     emissiveMap: atlas.texture,
     emissiveIntensity: 0.27,

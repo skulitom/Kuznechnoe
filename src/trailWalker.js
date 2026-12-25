@@ -1099,7 +1099,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const walk = Math.sin(phase) * pace * (1 - tuck)
     const bend = duck * 1.105
     const onFeet = now === 'standing', knees = landed < .36 && !still ? .24 * Math.sin(Math.PI * landed / .36) : 0
-    const floor = around.ground && p.depth < .03 ? (x, z) => around.ground(x, z) - p.y : undefined
+    const floor = around.ground && p.depth < .03 ? (x, z) => around.ground(x, z, p.y) - p.y : undefined
     const gait = steps.walk({ x: pos.x, z: pos.z, dx, dz, dt, facing: yaw, ground: onFeet ? floor : undefined, snap: snap || instant || turned || !onFeet, glide: !!p.sliding, duck: Math.min(1, duck + knees), kneel: duck * (1 - heave) })
     // The hands need the chest to face ahead. Else the turn goes through the whole back.
     const busy = !!(grasp || aim || wave || stoop || p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food || engaged || stretch)
@@ -1154,7 +1154,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     // The floor below a seat. From a high edge the legs dangle.
     let below = -.45
     if (seated && !rides && !p.lying && around.ground) {
-      const ahead = around.ground(pos.x - .5 * Math.sin(facing), pos.z - .5 * Math.cos(facing)) - p.y
+      const ahead = around.ground(pos.x - .5 * Math.sin(facing), pos.z - .5 * Math.cos(facing), p.y - .4) - p.y
       // Down on a floor the knees are drawn up.
       below = ahead > -.62 && (ahead < -.12 || p.low) ? ahead : ahead <= -.62 ? null : below
     }

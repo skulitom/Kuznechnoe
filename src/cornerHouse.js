@@ -232,7 +232,7 @@ export function cornerHouse({
         d = i ? 0.335 : 1.11
       const width = 1.96 + i * 0.31
       box(u, top - 0.382, w, width, 0.764, d, 0x847d75)
-      box(u, top - 0.038, w + 0.019, width + 0.025, 0.076, d + 0.035, 0xaca095)
+      box(u, top - 0.033, w + 0.019, width + 0.025, 0.076, d + 0.035, 0xaca095)
       steps.add(local(u, top, w), angle, width, d, floor + top)
     }
   }

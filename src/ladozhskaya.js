@@ -151,7 +151,7 @@ function blueShop({ at, H, solid, garageBatches, rod }) {
   for (const [u, w, panes] of [[-1.5, 1.9, 3]]) {
     const y = sill + 1.62, h = 1.25
     box(u, y, l + .035, w + .16, h + .16, .06, 0xf0f1ee)
-    for (let i = 0; i < panes; i++) solid.face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => local(u - w / 2 + (i + .5) * w / panes + a * (w / panes - .09) / 2, y + b * (h - .09) / 2, l + .07)), [0x38464a, 0x2f3c40, 0x414f52][i])
+    for (let i = 0; i < panes; i++) solid.face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => local(u - w / 2 + (i + .5) * w / panes + a * (w / panes - .09) / 2, y + b * (h - .09) / 2, l + .08)), [0x38464a, 0x2f3c40, 0x414f52][i])
     box(u, y - h / 2 - .11, l + .1, w + .24, .04, .17, 0xb9bcba)
   }
   box(-r - .03, sill + 1.03, .55, .06, 2.1, 1, 0x3a2a22)
@@ -184,7 +184,7 @@ function workshopSix({ H, V, frame, rod, solid, garageBatches }) {
   function gabled({ west, east, south, north }, eave, rise, lap = .45, tint = roof, wall = 0xd0d0c8) {
     const mid = (west + east) / 2
     for (const [x, k] of [[west, -1], [east, 1]]) cover(p(x + k * lap, eave - .12, south + lap), p(x + k * lap, eave - .12, north - lap), p(mid, eave + rise, south + lap), tint)
-    for (const z of [south, north]) solid.face([p(west, eave - .1, z), p(east, eave - .1, z), p(mid, eave + rise - .06, z)], wall, null, [0, 1, 2])
+    for (const z of [south, north]) solid.face([p(west, eave, z), p(east, eave, z), p(mid, eave + rise - .06, z)], wall, null, [0, 1, 2])
     for (const [x, k] of [[west, -1], [east, 1]]) for (const z of [south + lap, north - lap]) rod(p(x + k * lap, eave - .14, z), p(mid, eave + rise - .02, z), .05, 0x4b2b25)
   }
   siding(hall, hall.high, white)

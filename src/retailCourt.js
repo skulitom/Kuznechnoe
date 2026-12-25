@@ -19,7 +19,7 @@ export function shoppingFront({ box, shadow, tube, image }, length, gaps = []) {
   ]) {
     const w = r - l,
       u = (r + l) / 2
-    box(u, 2.56, 0.218, w, 2.55, 0.09, 0x433f38)
+    box(u, 2.56, 0.218, w - 0.02, 2.55, 0.09, 0x433f38)
     for (let j = 0; j < 4; j++) {
       const h = 1.24 + j * 0.663
       box(u, h, 0.302, w, 0.289, 0.268, 0xd1bb85)
@@ -38,7 +38,7 @@ export function shoppingFront({ box, shadow, tube, image }, length, gaps = []) {
   for (const [j, { left, right }] of shopWindows.entries()) {
     const u = (left + right) / 2, w = right - left, open = gaps.some(g => g.left < u && g.right > u)
     if (!open) {
-      box(u, (ledge + top) / 2, 0.247, w, tall, 0.179, 0x424843)
+      box(u, (low + top) / 2, 0.247, w, top - low, 0.179, 0x424843)
       image(8 + (j % 6), u, low, w - 0.047, transom - low, 0.347, 0x8c9896)
       box(u, (transom + top) / 2, 0.342, w - 0.06, top - transom - 0.03, 0.012, 0x59696c)
     }

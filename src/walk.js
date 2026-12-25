@@ -2118,6 +2118,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     edgeBelow, climbDown, canPull, takeRope, roomBeside, takeHand,
     // The highest place to stand over a point that is not above y.
     floor: standAt,
+    // What a foot finds there, for somebody whose soles are at the height y.
+    footing: (x, z, y) => Math.max(surface(x, z), tops && !(hasStairs && inStairs(x, z)) && !inRoom(x, z, y) ? tops.under(x, z, y, .2) ?? -Infinity : -Infinity),
     rest: seat => toggleSeat(undefined, seat),
     // A sled under the player goes by the same walls, steps and roofs.
     sled: { stops: stopsSled, carry: carrySled, level: (x, z) => Math.max(supportSurface(x, z), Number.isFinite(roofY) ? roof?.height(x, z, false, roofY + .5) ?? -Infinity : -Infinity), thick: (x, z) => Number.isFinite(roofY) ? 0 : brush(x, z, 0),

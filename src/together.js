@@ -152,7 +152,7 @@ export function together({ world, s, player, sledding = () => {}, ropes, belayin
   // Whether a step of theirs shows. From afar the usual few frames a second are enough.
   const plain = p => reduced || world.software || s.mode !== 'walk' || Math.hypot(p.x - s.x, p.z - s.z) * (s.fov ?? 73) < 4500
   // The floor under the feet of those close by, and the eyes they may look back at.
-  const eye = { x: 0, y: 0, z: 0 }, close = { ground: (x, z) => player.surface(x, z), eye }, far = { eye }
+  const eye = { x: 0, y: 0, z: 0 }, close = { ground: player.footing, eye }, far = { eye }
   function near(p, camera) {
     if (!camera) return {}
     eye.x = camera.x

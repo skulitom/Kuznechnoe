@@ -189,7 +189,7 @@ export function gagarina(
         for (const sign of [-1, 1])
           box(u + sign * w * 0.173, y + 1.84, d + 0.091, 0.043, 1.62, 0.034, 0xd0d2cb)
       } else if (one) {
-        for (const k of [-1, 1]) box(u + (k * w) / 2, y + 0.59, 0.5, 0.022, 0.952, 0.961, c)
+        for (const k of [-1, 1]) box(u + (k * w) / 2, y + 0.59, 0.5, 0.012, 0.952, 0.961, c)
         if (j === 2) box(u - 0.647, y + 1.307, 0.821, 0.564, 0.341, 0.219, 0x78604d)
       }
     }
@@ -302,7 +302,8 @@ export function gagarina(
       for (let i = 0; i < 19; i++) {
         const a = 8.67 - i * 0.233,
           y = 0.16 + i * 0.208
-        box(a, y, 0.599, 0.244, 0.063, 1.09, 0x785034)
+        // The landing takes the place of the top tread.
+        if (i < 18) box(a, y, 0.599, 0.244, 0.063, 1.09, 0x785034)
         steps.add(local(a, 0, 0.599), angle, 0.234, 1.092, base + y + 0.0315)
         if (i % 3 === 0) box(a, y + 0.497, 1.126, 0.037, 0.966, 0.039, 0x755838)
       }
