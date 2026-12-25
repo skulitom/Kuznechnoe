@@ -3,7 +3,8 @@ import { faceFields } from './surfaces.js'
 // Whatever stands outside and has a level top holds somebody who got up there: a stack of slabs, a
 // lorry, a woodpile, the platform of a tower. Nobody writes these tops down. They come from what is
 // drawn, one square of the ground at a time, and only for somebody who is in the air, on a wall or on
-// top of something already. Everybody else is only stopped by what is drawn in their way.
+// top of something already. Everybody else is stopped by what is drawn in their way, and stands on
+// what is drawn under their feet.
 const { abs, floor, hypot, max, min, cos, sin, sqrt, PI } = Math
 const none = -Infinity
 // Squares of three metres. Things come and go with the seasons, so each is looked at again after a
@@ -29,22 +30,22 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
       west: min(x, d[o + 3], d[o + 6]), east: max(x, d[o + 3], d[o + 6]), north: min(z, d[o + 5], d[o + 8]), south: max(z, d[o + 5], d[o + 8]) }
   }
   const stays = ({ mesh, seen, at }) => mesh.visible === seen && mesh.matrixWorld.elements.every((v, i) => v === at[i])
-  // All that is drawn over a square, or with `knees` only what is in the way of a body whose knees are
-  // that many half metres up or a bit more.
+  // All that is drawn over a square, or with `knees` only what is in the way or under the feet of a
+  // body whose knees are that many half metres up or a bit more.
   function tile(i, j, knees = column) {
     const key = (i * 4096 + j) * 512 + knees, kept = tiles.get(key), time = now(), flat = knees < column
     if (kept && time - kept.time < lasting && kept.others.every(stays)) return kept
     const x = i * wide, z = j * wide, y = flat ? knees / 2 : ground(x + wide / 2, z + wide / 2) - 2
     if (!measured(x + wide / 2, z + wide / 2)) return kept
     const made = { time, tops: [], walls: [], others: [] }
-    const { data: d, count } = collect(x, y, z, x + wide, flat ? y + 1.8 : 1e4, z + wide, false, false,
+    const { data: d, count } = collect(x, flat ? y - 1 : y, z, x + wide, flat ? y + 1.8 : 1e4, z + wide, false, false,
       flat ? undefined : mesh => made.others.push({ mesh, seen: mesh.visible, at: mesh.matrixWorld.elements.slice() }))
     for (let k = 0, o = 0; k < count; k++, o += faceFields) {
-      const ny = d[o + 19], high = max(d[o + 1], d[o + 4], d[o + 7])
+      const ny = d[o + 19], high = max(d[o + 1], d[o + 4], d[o + 7]), lies = abs(ny) >= level
       // Doors and the insides of rooms have rules of their own, and wires and twigs give way.
-      if (flat ? abs(ny) >= level || d[o + 21] & 2 || narrow(d, o) : abs(ny) >= upright && abs(ny) <= level) continue
-      if (high < ground((d[o] + d[o + 3] + d[o + 6]) / 3, (d[o + 2] + d[o + 5] + d[o + 8]) / 3) + kerb) continue
-      if (flat || abs(ny) < upright) made.walls.push({ c: d.slice(o, o + 9), nx: d[o + 18], nz: d[o + 20], kind: d[o + 21], high, low: min(d[o + 1], d[o + 4], d[o + 7]),
+      if (flat ? d[o + 21] & 2 || !lies && (high < y || narrow(d, o)) : !lies && abs(ny) >= upright) continue
+      if (!(flat && lies) && high < ground((d[o] + d[o + 3] + d[o + 6]) / 3, (d[o + 2] + d[o + 5] + d[o + 8]) / 3) + kerb) continue
+      if (!lies) made.walls.push({ c: d.slice(o, o + 9), nx: d[o + 18], nz: d[o + 20], kind: d[o + 21], high, low: min(d[o + 1], d[o + 4], d[o + 7]),
         west: min(d[o], d[o + 3], d[o + 6]), east: max(d[o], d[o + 3], d[o + 6]), north: min(d[o + 2], d[o + 5], d[o + 8]), south: max(d[o + 2], d[o + 5], d[o + 8]) })
       else {
         // Seen from below it is a ceiling, unless it is a sheet with two sides.
@@ -57,8 +58,8 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
     return made
   }
   // Every level face over a point, handed to `see(y, up)`.
-  function each(x, z, see) {
-    for (const p of tile(floor(x / wide), floor(z / wide))?.tops ?? []) {
+  function each(x, z, see, knees) {
+    for (const p of tile(floor(x / wide), floor(z / wide), knees)?.tops ?? []) {
       if (x < p.west || x > p.east || z < p.north || z > p.south) continue
       const dx = x - p.x, dz = z - p.z, u = dx * p.ux + dz * p.uz, v = dx * p.vx + dz * p.vz
       if (u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001) see(p.y + u * p.dy + v * p.dv, p.up)
@@ -120,6 +121,20 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
       if (met.far >= close) return null
       const { far } = nearest(sx, sz, sx, sz, low, high)
       return far > close - .05 && met.far < far - 1e-6 ? met : null
+    },
+    // What carries a foot, at most `rise` higher than it is now: a road, paving, a doorstep. A change
+    // of level needs a place for most of the foot, so feet go over kerb stones and narrow gaps.
+    // Whoever has landed on a kerb stone stays on it.
+    under(x, z, feet, rise) {
+      const knees = max(0, floor(2 * feet + 1)), top = (x, z, below) => {
+        let high = none
+        each(x, z, (y, up) => { if (up && y > high && y <= below) high = y }, knees)
+        return high
+      }
+      const y = top(x, z, feet + rise)
+      if (abs(y - feet) < .05) return y
+      const most = sole.map(([a, b]) => top(x + 1.5 * a, z + 1.5 * b, feet + .8)).sort((a, b) => b - a)[4]
+      return y > most + .1 || abs(most - feet) < .05 ? most : y
     },
     // The other half of the year has other things standing about.
     turn(now) {
