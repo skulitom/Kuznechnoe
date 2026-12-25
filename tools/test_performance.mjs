@@ -25,6 +25,7 @@ import { yardRoofs } from '../src/yardRoofs.js'
 import { indexedNormals } from '../src/meshNormals.js'
 import { sceneOutput } from '../src/sceneOutput.js'
 import { atmosphere, outdoorMaterials, skyUpdates } from '../src/atmosphere.js'
+import { precipitation } from '../src/precipitation.js'
 import { animalGeometry } from '../src/animalModel.js'
 import { apartment } from '../src/apartment.js'
 import { batch } from '../src/shopBatch.js'
@@ -1741,6 +1742,37 @@ test('the flat keeps its own lighting when a shop has already loaded', () => {
   assert.ok(shaders.length)
   update({ season: 0, timeOfDay: 'daytime' })
   assert.notEqual(middle(shaders[0].uniforms.flatLight.value), night)
+})
+
+test('the glow of the lamps, the rain and the snow keep their own light at night and in haze', () => {
+  const scene = new T.Scene(), renderer = {}, materials = outdoorMaterials(atmosphere(), false)
+  const output = sceneOutput(renderer, materials.prepare, materials.variant), known = new Set()
+  // The loading does this again and again, to ask early for the programs of what has joined the scene.
+  const list = () => scene.traverse(({ material }) => {
+    if (!material) return
+    known.add(material)
+    materials.outside(material)
+    output.prepare(material)
+  })
+  const wall = new T.MeshLambertMaterial(), fence = new T.MeshLambertMaterial()
+  scene.add(new T.Mesh(new T.BoxGeometry(), wall))
+  list()
+  scene.add(new T.Mesh(new T.BoxGeometry(), fence))
+  materials.finish(scene, null, [{ x: 0, y: 5, z: 0, bulb: new T.Vector3(0, 5, 0), size: 1 }])
+  precipitation(scene, new T.PerspectiveCamera(), () => 0, false, () => false)
+  list()
+  output.attach(scene)
+  let count = 0
+  for (const material of known) {
+    const own = material !== wall && material !== fence, basic = T.ShaderLib.lambert
+    const shader = { uniforms: {}, vertexShader: material.vertexShader ?? basic.vertexShader, fragmentShader: material.fragmentShader ?? basic.fragmentShader }
+    material.onBeforeCompile(shader, renderer)
+    assert.match(shader.fragmentShader, /if \(toScreen\)/)
+    if (!material.isShaderMaterial && own) continue // the lamp heads are part of the town
+    assert.equal(/\*= daylight|depthInAir/.test(shader.fragmentShader), !own, material.type)
+    count += own
+  }
+  assert.ok(count >= 2, 'the glow and what falls from the sky')
 })
 
 test('the mist joins the programs only when a night with mist comes', () => {

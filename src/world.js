@@ -401,7 +401,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const output = sceneOutput(renderer, materials.prepare, materials.variant)
   function list(object) {
     if (!object.material) return
-    if (object !== dome) materials.prepare(object.material)
+    if (object !== dome) materials.outside(object.material)
     const kind = programKind(object)
     let fresh = false
     for (const material of [object.material].flat()) {
