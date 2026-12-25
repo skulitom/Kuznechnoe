@@ -115,7 +115,7 @@ function buildings({ H, frame, rod, brick, tops, garageBatches, strip, gravel })
     box(0, height - 0.055, 0, w + 0.16, 0.164, d + 0.16, 0x4d453e)
     box(0, -0.633, 0, w + 0.07, 1.728, d + 0.07, 0x766f62)
     tops.face(
-      corners.map(([u, v]) => local(u * 1.027, height + 0.031, v * 1.027)),
+      corners.map(([u, v]) => local(u * 1.027, height + 0.045, v * 1.027)),
       0x504b45,
     )
     return { b: box, p: local }

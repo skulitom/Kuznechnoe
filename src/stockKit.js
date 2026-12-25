@@ -9,5 +9,5 @@ export function* stockKit(group, surface, glass, printing, arm, name, fit) {
   yield
   yield* fit({ ...parts, print, classics, glass, shop }) ?? []
   yield* classics.steps()
-  parts.finish()
+  yield* parts.steps()
 }

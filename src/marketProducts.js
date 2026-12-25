@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { putAway } from './putAway.js'
 import { stall } from './wares.js'
+import { atOnce } from './frameBudget.js'
 
 // Texture coordinates refer to the two product pictures supplied for the shop.
 // The four flavours share one photograph. Project each onto its own profile,
@@ -146,10 +147,11 @@ export function brandedStock(group, atlas, assets) {
     shop.offer(drink ? sodaIds[flavour] : flavour === 1 ? 'korochki' : 'snack-' + flavour, x, y, d, drink ? [0.1, 0.326, 0.1] : [0.17, 0.18, 0.075],
       { angle: Math.atan2(nx, -nd), take: gone => hide([part], gone) })
   }
-  function finish() {
+  function* steps() {
     const m = new T.Object3D(),
       tint = new T.Color()
-    variants.forEach(({ geo, mat, name, list }, key) => {
+    for (const [key, { geo, mat, name, list }] of variants) {
+      yield
       const inst = new T.InstancedMesh(geo, mat, list.length)
       inst.name = name
       list.forEach(([x, y, d, angle, gain], j) => {
@@ -161,7 +163,7 @@ export function brandedStock(group, atlas, assets) {
       })
       group.add(inst)
       meshes.set(key, inst)
-    })
+    }
   }
-  return { place, finish }
+  return { place, steps, finish: () => atOnce(steps()) }
 }

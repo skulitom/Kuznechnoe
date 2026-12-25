@@ -9,7 +9,7 @@ export const cloth = {
 }
 
 export function flatPaint(surface) {
-  return away(surface, 'flatPaint')(1024, 1024, g => {
+  return away(surface, 'flatPaint')(1024, 1024, function* (g) {
     let seed = 120
     const rand = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296
     const fill = (x, y, w, h, c) => {
@@ -39,8 +39,10 @@ export function flatPaint(surface) {
         }
         g.restore()
       }
+    yield
     fill(512, 0, 256, 512, '#9a522b')
     for (let i = 0; i < 1300; i++) {
+      if (i % 400 === 399) yield
       const x = 512 + rand() * 256, y = rand() * 550 - 75
       g.strokeStyle = i % 2 ? '#5d221629' : '#f8bf691c'
       g.beginPath()
@@ -68,6 +70,7 @@ export function flatPaint(surface) {
       fill(768 + i, 768, 1, 256, 'hsl(46 44% ' + (88 + Math.cos(i / 5) * 9) + '%)')
     for (let i = 0; i < 6; i++)
       for (let j = 0; j < 7; j++) bloom(790 + i * 42, 787 + j * 36, 13, '#ffffff88')
+    yield
     const pixels = g.getImageData(0, 0, 1024, 1024)
     const data = pixels.data
     for (let i = 0; i < data.length; i += 4) {

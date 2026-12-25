@@ -8,9 +8,9 @@ const half = PI / 2
 const centre = ([l, a, r, b]) => [(l + r) / 2, (a + b) / 2]
 
 // The tiled faces of the bathroom, just clear of the plaster. The curtain
-// hangs along the bath, at its near end.
-const wet = { end: 0.155, left: -3.105, right: -1.645, near: 1.985 }
-const curtain = { d: -2.352, from: 1.43, to: 1.94, top: 2, hem: 0.4 }
+// hangs along the bath, at its near end, until somebody takes a shower.
+export const wet = { end: 0.155, left: -3.105, right: -1.645, near: 1.985 }
+export const curtain = { d: -2.352, from: 1.43, to: 1.94, top: 2, hem: 0.4 }
 
 // A closed outline seen from above: rounder as `n` falls to two. The front
 // edge can draw in at the middle.
@@ -67,7 +67,7 @@ function tiling(kit) {
   face('decor', 1.03, 1.62, right - 0.003, 0.062, 0.094, 0, -1)
 }
 
-function bath({ box, cylinder, panel, tube, block, lathe, glaze }) {
+function bath({ box, cylinder, panel, lathe, glaze }) {
   // A rolled rim, sloping enamel sides and a flat bottom. Join rounded
   // rectangles in one batch so the bath has depth up close.
   function bowl(x, d, profiles) {
@@ -114,8 +114,12 @@ function bath({ box, cylinder, panel, tube, block, lathe, glaze }) {
   lathe(0.262, 0.606, d - 0.262, [[0.058, 0.016], [0.045, 0.004], [0, 0.004]], 0x8a5a34, { stretch: 0.72, segments: 16 })
   box(0.272, 0.63, d - 0.258, 0.072, 0.034, 0.048, 0xf0672a, -0.25)
 
-  // Rod and rings for the curtain.
   cylinder((wet.end + wet.near) / 2, curtain.top + 0.02, curtain.d, 0.0125, wet.near - wet.end, white, 0, half)
+}
+// What moves when the curtain is drawn is in waterView.js: its cloth, reaching from `start` to the
+// wall, and the rings on the rod.
+export const bathCurtain = (kit, start) => kit.drape('blossom', [start, curtain.d], [curtain.to, curtain.d], curtain.top, curtain.hem, { folds: 7, depth: 0.026, flare: 0.02 })
+export function curtainRings({ tube }) {
   for (let i = 0; i < 9; i++) {
     const u = curtain.from + (i + 0.5) * (curtain.to - curtain.from) / 9
     tube(Array.from({ length: 9 }, (_, k) => [u, curtain.top + 0.012 + 0.022 * sin(k * PI / 4), curtain.d + 0.022 * cos(k * PI / 4)]), 0.003, white, { segments: 5 })
@@ -285,8 +289,9 @@ function cabinet(kit) {
 }
 
 // The mirror looks into a painted copy of the room behind the viewer. Follow
-// the reflected ray to the tiles, the curtain or out through the door.
-function mirror(root, map, light) {
+// the reflected ray to the tiles, the curtain or out through the door. A long
+// shower steams it over, and then a face shows that a finger once drew there.
+function mirror(root, map, light, { mist, cloth }) {
   const steps = 22, low = 1.2, high = 1.93, x = wet.end + 0.0265, right = -2.566
   const points = [], index = []
   for (let i = 0; i <= steps; i++) {
@@ -304,12 +309,19 @@ function mirror(root, map, light) {
   const n = v => v.toFixed(4), region = key => `vec4(${tiles[key].map(n).join()})`
   material.onBeforeCompile = function (shader, renderer) {
     lit.call(this, shader, renderer)
+    Object.assign(shader.uniforms, { bathMist: mist, bathCloth: cloth })
     shader.vertexShader = 'varying vec3 vEye;\n' + shader.vertexShader.replace('#include <project_vertex>', `
       vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz;
       #include <project_vertex>
     `)
     // The helpers read the map, so they go after its declaration.
-    const helpers = `varying vec3 vEye;
+    const helpers = `varying vec3 vEye; uniform float bathMist, bathCloth;
+      float finger(vec2 p) {
+        float ring = abs(length(p) - .088), smile = abs(length(p - vec2(0., .006)) - .05);
+        if (p.y > -.012) smile = min(length(p - vec2(.047, -.012)), length(p + vec2(.047, .012)));
+        vec2 eye = vec2(abs(p.x) - .031, max(0., abs(p.y - .026) - .009));
+        return 1. - smoothstep(.0045, .0085, min(min(ring, smile), length(eye)));
+      }
       vec3 inked(vec4 box, vec2 at) {
         return textureLod(map, vec2(box.x + at.x * box.z, 1. - box.y - (1. - at.y) * box.w), 1.).rgb;
       }
@@ -343,8 +355,8 @@ function mirror(root, map, light) {
         seen *= .74 + .26 * smoothstep(0., .4, middle);
         float cloth = (${n(-curtain.d)} - p.z) / r.z;
         vec3 c = p + r * cloth;
-        if (cloth > 0. && cloth < reach && c.x > ${n(curtain.from)} && c.x < ${n(curtain.to)} && c.y > ${n(curtain.hem)} && c.y < ${n(curtain.top)}) {
-          float u = (c.x - ${n(curtain.from)}) / ${n(curtain.to - curtain.from)};
+        if (cloth > 0. && cloth < reach && c.x > bathCloth && c.x < ${n(curtain.to)} && c.y > ${n(curtain.hem)} && c.y < ${n(curtain.top)}) {
+          float u = (c.x - bathCloth) / (${n(curtain.to)} - bathCloth);
           seen = inked(${region('blossom')}, vec2(1. - u, (c.y - ${n(curtain.hem)}) / ${n(curtain.top - curtain.hem)})) * (.8 + .17 * sin(u * 44.));
         }
         return seen;
@@ -357,6 +369,10 @@ function mirror(root, map, light) {
         // A little silver, and the glow of the lamp above.
         outgoingLight = behind(vFlat, way) * vec3(.9,.83,.74) * min(lit, 1.15) + vec3(.02,.024,.024) * field.a;
         outgoingLight *= 1. + .5 * field.a * exp(-9. * (${n(high)} - vFlat.y));
+        // It starts at the top, where the air is warmest.
+        float fog = smoothstep(0., 1., 1.9 * bathMist - 1.1 * (${n(high)} - vFlat.y));
+        fog *= .9 - .8 * finger(vec2(2.745 - vFlat.z, vFlat.y - 1.56));
+        outgoingLight = mix(outgoingLight, vec3(.8,.81,.79) * min(lit, 1.15), fog);
         #include <opaque_fragment>
       `)
   }
@@ -397,16 +413,23 @@ function towels({ cylinder, tube, sheet, print, oval, lathe, rod }) {
   rod(0.62, y - 0.02, d + 0.01, 0.004, -0.09, 0.004, 0.006, 0x3f7f4a)
 }
 
-export function bathroom(kit, root) {
+export function bathroom(kit, root, glass) {
   tiling(kit)
   bath(kit)
   basin(kit)
   taps(kit)
   dryer(kit)
   cabinet(kit)
-  mirror(root, kit.wet, kit.light)
+  mirror(root, kit.wet, kit.light, glass)
   towels(kit)
-  kit.drape('blossom', [curtain.from, curtain.d], [curtain.to, curtain.d], curtain.top, curtain.hem, { folds: 7, depth: 0.026, flare: 0.02 })
+}
+
+// The lid is up while somebody sits there, and until the water has gone down.
+const seat = 0.7
+export function toiletLid({ sheet, glaze }) {
+  const [, d] = centre(furniture.wc)
+  sheet(glaze, [outline(seat, d, 0.001, 0.001, 0.443), outline(seat, d, 0.15, 0.12, 0.44, 2.3), outline(seat, d, 0.212, 0.18, 0.434, 2.4), outline(seat, d, 0.222, 0.188, 0.426, 2.4),
+    outline(seat, d, 0.222, 0.188, 0.418, 2.4), outline(seat, d, 0.2, 0.165, 0.416, 2.4), outline(seat, d, 0.001, 0.001, 0.418)], { color: 0xfdfdfb, closed: true, shade: i => i < 5 ? 1 : 1.42 })
 }
 
 // Honey-coloured panels hide the pipes behind the toilet. The water heater
@@ -460,7 +483,7 @@ export function toilet(kit) {
   for (let i = 0; i < 6; i++) box(0.2 + 0.008 * (i % 2), 2.03, l + 0.075 + i * 0.026, 0.018, 1.14, 0.025, i % 2 ? 0xe4e2dc : 0xf7f5f0)
   tube([[0.4, 2.6, l + 0.075], [0.41, 2.3, l + 0.07], [0.42, 2.05, l + 0.085], [0.41, 1.93, l + 0.12], [0.39, 1.96, l + 0.15], [0.38, 2.1, l + 0.15]], 0.011, 0xe6e4dd)
 
-  // Close-coupled toilet: the cistern sits in the opening, the lid is down.
+  // Close-coupled toilet: the cistern sits in the opening.
   const pot = 0xfbfbf7
   sheet(glaze, [outline(0.385, d, 0.001, 0.001, 0.8), outline(0.385, d, 0.09, 0.178, 0.799, 6), outline(0.385, d, 0.097, 0.187, 0.79, 6), outline(0.385, d, 0.097, 0.187, 0.772, 6),
     outline(0.385, d, 0.09, 0.18, 0.768, 6), outline(0.385, d, 0.084, 0.162, 0.45, 5), outline(0.385, d, 0.07, 0.14, 0.42, 5)], { color: pot, closed: true })
@@ -472,11 +495,14 @@ export function toilet(kit) {
     for (const y of [0.822, 0.842, 0.862]) { box(ex + s * 0.045, y, ed, 0.004, 0.008, 0.11, 0xc23a34); box(ex, y, ed + s * 0.055, 0.09, 0.008, 0.004, 0xc23a34) }
     for (const t of [-1, 0, 1]) { box(ex + s * 0.045, 0.835, ed + t * 0.053, 0.004, 0.06, 0.006, 0xc23a34); box(ex + t * 0.042, 0.835, ed + s * 0.055, 0.006, 0.06, 0.004, 0xc23a34) }
   }
-  const seat = 0.7
+  // The bowl with its water, under the seat.
+  sheet(glaze, [outline(seat, d, 0.001, 0.001, 0.262), outline(seat, d, 0.07, 0.056, 0.262), outline(seat, d, 0.112, 0.086, 0.315), outline(seat, d, 0.15, 0.114, 0.385, 2.1), outline(seat, d, 0.166, 0.13, 0.402, 2.2)],
+    { color: 0xeef2f0, closed: true, shade: i => [0.74, 0.8, 0.88, 0.96, 1][i] })
+  sheet(glaze, [outline(seat, d, 0.001, 0.001, 0.264), outline(seat, d, 0.069, 0.055, 0.264)], { color: 0xa9c4cc, closed: true })
   sheet(glaze, [outline(seat, d, 0.215, 0.178, 0.398, 2.3), outline(seat, d, 0.222, 0.184, 0.372, 2.3), outline(seat - 0.02, d, 0.185, 0.145, 0.27, 2.2),
     outline(seat - 0.05, d, 0.135, 0.103, 0.17), outline(seat - 0.06, d, 0.128, 0.098, 0.08), outline(seat - 0.06, d, 0.155, 0.115, 0.018), outline(seat - 0.06, d, 0.155, 0.115, 0)], { color: pot, closed: true })
-  sheet(glaze, [outline(seat, d, 0.001, 0.001, 0.443), outline(seat, d, 0.15, 0.12, 0.44, 2.3), outline(seat, d, 0.212, 0.18, 0.434, 2.4), outline(seat, d, 0.222, 0.188, 0.426, 2.4),
-    outline(seat, d, 0.222, 0.188, 0.402, 2.4), outline(seat, d, 0.2, 0.165, 0.4, 2.4)], { color: 0xfdfdfb, closed: true })
+  sheet(glaze, [outline(seat, d, 0.158, 0.122, 0.401, 2.2), outline(seat, d, 0.156, 0.12, 0.412, 2.2), outline(seat, d, 0.17, 0.134, 0.4165, 2.3), outline(seat, d, 0.208, 0.174, 0.4165, 2.4),
+    outline(seat, d, 0.219, 0.185, 0.41, 2.4), outline(seat, d, 0.219, 0.185, 0.4, 2.4)], { color: 0xfdfdfb, closed: true, shade: i => [0.8, 0.92, 1, 1, 1, 0.95][i] })
   for (const s of [-1, 1]) cylinder(0.492, 0.43, d + s * 0.075, 0.012, 0.045, 0xf0f0ec, half)
 
   // Left wall: paper under a steel flap, and the brush in its cup.

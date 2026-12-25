@@ -140,6 +140,7 @@ export function meadow(scene, points, season, overcast, small, breeze) {
     }
   }
   const forward = new T.Vector3(), lastEye = new T.Vector3(), lastDirection = new T.Vector3()
+  const step = .5
   let lastSlope, lastGrowing
   return Object.assign((camera) => {
     const growing = season.value.z < 0.5
@@ -148,18 +149,19 @@ export function meadow(scene, points, season, overcast, small, breeze) {
     // Keep the bend in close views and through binoculars. Compare the
     // horizontal distance so the same choice works in the lake reflection.
     const limit = camera.isPerspectiveCamera ? Math.max(32, 20 * camera.projectionMatrix.elements[5]) : 70
+    // Going through all the roots takes longer than drawing a few beyond the edge of the view.
     if (lastGrowing === growing && (!growing ||
-        (bendRange.value === limit && lastSlope === slope && lastEye.equals(eye) && lastDirection.equals(forward)))) return
+        (bendRange.value === limit && Math.abs(lastSlope - slope) < .02 && !lastSlope === !slope && lastEye.distanceToSquared(eye) < step * step && lastDirection.distanceToSquared(forward) < .035 ** 2))) return
     bendRange.value = limit
     lastGrowing = growing
     lastEye.copy(eye)
     lastDirection.copy(forward)
     lastSlope = slope
-    const padding = Math.hypot(1, slope)
+    const padding = Math.hypot(1, slope), room = step + 69 * .055
     for (const item of plots) {
       const { center, radius } = item.sphere
       const x = center.x - eye.x, z = center.z - eye.z
-      if (!growing || center.distanceToSquared(eye) > (69 + radius) ** 2 || outsideView(x, z, forward, slope, radius * padding)) {
+      if (!growing || center.distanceToSquared(eye) > (69 + step + radius) ** 2 || outsideView(x, z, forward, slope, (radius + room) * padding)) {
         if (item.near) item.near.visible = false
         if (item.far) item.far.visible = false
         continue
@@ -172,8 +174,9 @@ export function meadow(scene, points, season, overcast, small, breeze) {
       for (let i = 0; i < roots.length; i += 4) {
         const dx = roots[i] - eye.x, dz = roots[i + 2] - eye.z
         const d2 = dx * dx + dz * dz
-        if (d2 > 69 * 69 || outsideView(dx, dz, forward, slope, 1.3 * padding)) continue
-        const close = d2 < limit * limit
+        if (d2 > (69 + step) ** 2 || outsideView(dx, dz, forward, slope, (1.3 + room) * padding)) continue
+        // The shader straightens a full blade beyond the limit, but cannot bend a simple one.
+        const close = d2 < (limit + step) ** 2
         const mesh = close ? item.near ??= plant(item, shape) : item.far ??= plant(item, tips)
         const visible = mesh.geometry.attributes.root, packed = visible.array
         const n = (close ? near++ : far++) * 4

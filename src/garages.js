@@ -1,6 +1,7 @@
 import { Color } from 'three'
 import { workshopRows } from './novYards.js'
 import { paving } from './paving.js'
+import { onTrim } from './spatialBatches.js'
 // OpenStreetMap relation 18709847 covers both sides of Priozerskoye Shosse.
 // Only the footprints and land use are mapped. Finishes and bay counts are estimates.
 // Front edge, door paints, roof and optional apron length in a courtyard.
@@ -428,14 +429,14 @@ export function garageLane({
     }
   }
   function finish() {
-    numbers.finish(scene, stencil, { alphaTest: 0.36 })
+    numbers.finish(scene, stencil, { alphaTest: 0.36, ...onTrim })
     // Use two frequencies of pitted concrete for the missing paint, runoff
     // and dirty courses at the foot of a wall. Cut the gloss at the reveals.
     for (const [batch, tile] of [
       [stone, mortar],
       [metal, steel],
     ]) {
-      const mesh = batch.finish(scene, tile, {}, true)
+      const mesh = batch.finish(scene, tile, batch === metal ? onTrim : {}, true)
       mesh.material.defines = { STEEL: batch === metal ? 1 : 0 }
       mesh.material.onBeforeCompile = (s) => {
         s.uniforms.pitting = { value: assets.concrete_moss }

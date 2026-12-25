@@ -96,7 +96,8 @@ export function position(s, player) {
     yaw: round(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))),
     pitch: round(s.pitch),
     crouch: round(s.crouch),
-    ...(s.seat && { seatYaw: round(Math.atan2(Math.sin(s.seat.yaw), Math.cos(s.seat.yaw))), ...(s.seat.lying && { lying: true }), ...(s.seat.den != null && { low: true }), ...(s.seat.snow && { sweep: round(s.sweep) }) }),
+    // Whoever is under the shower stands in the bath.
+    ...(s.seat && !s.seat.tub && { seatYaw: round(Math.atan2(Math.sin(s.seat.yaw), Math.cos(s.seat.yaw))), ...(s.seat.lying && { lying: true }), ...(s.seat.den != null && { low: true }), ...(s.seat.snow && { sweep: round(s.sweep) }) }),
     // Whose sled they sit on. Their own has their own number. On a disc of
     // their own it is whoever they hold on to.
     ...(s.ride && s.seat && { ride: s.ride.at, ...(s.ride.disc && { disc: true }), ...(s.ride.lean && { lean: s.ride.lean }), ...(s.ride.heels && { heels: true }), ...(s.ride.pushing && { feet: true }) }),
@@ -775,7 +776,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (link.pours >= 1 && onTea?.(data.slice(4), JSON.parse(link.pose), number(link.id))) link.pours--
           return
         }
-        // Things to play with in the flat: the cassette player and the big cushions of the sofa.
+        // Things to use in the flat: the cassette player, the big cushions of the sofa and the taps.
         if (host && link.ready && data.startsWith('home ')) {
           const now = Date.now()
           link.played = Math.min(8, (link.played ?? 8) + (now - (link.playedAt ?? now)) * .005)

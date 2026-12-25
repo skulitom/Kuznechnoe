@@ -43,7 +43,7 @@ function platform({ side, mid, width, depth, dir, wall }, { frame, rod, tops, so
   }
   box(seam - 0.089, 0.957, 0.216, 0.052, 0.169, 0.027, iron)
   box(seam - 0.145, 0.995, 0.259, 0.142, 0.026, 0.046, 0xcac7b7)
-  box(mid, -0.078, depth / 2, width, 0.126, depth, iron)
+  box(mid, -0.0875, depth / 2, width, 0.107, depth, iron)
   box(mid, -0.017, depth / 2, width + 0.041, 0.034, depth, 0x939189)
   for (let i = 0; i <= 3; i++) {
     const x = start + (dir * width * i) / 3

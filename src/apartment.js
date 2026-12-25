@@ -2,7 +2,7 @@ import { candles } from './candles.js'
 import * as T from 'three'
 import { stepwise } from './frameBudget.js'
 import { batch } from './shopBatch.js'
-import { bathroom, toilet } from './flatBath.js'
+import { bathroom, curtain, toilet } from './flatBath.js'
 import { flatHeight as H, flatEntry, furniture, walls, openings, rooms, roomAt, yardWindows, cactusWindow } from './flatPlan.js'
 import { fabrics, weaves } from './flatFabrics.js'
 import { kitchen, passage } from './flatKitchen.js'
@@ -18,6 +18,7 @@ import { flatWindows, pane, rearWindow } from './flatWindows.js'
 import { sofaCushions } from './fortView.js'
 import { tapeDeck } from './tapeView.js'
 import { teaThings } from './teaView.js'
+import { waterThings } from './waterView.js'
 import { flatLight, flatLightGLSL, survey } from './flatLight.js'
 import { lamps } from './flatLamps.js'
 
@@ -673,7 +674,8 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
   const labels = tvCabinet(kit, surface)
   passage(kit)
   yield
-  bathroom(kit, root)
+  const glass = { mist: { value: 0 }, cloth: { value: curtain.from } }
+  bathroom(kit, root, glass)
   toilet(kit)
   yield
   kit.finish()
@@ -684,6 +686,8 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
   const showSofa = sofaCushions(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
   yield
   const showDeck = tapeDeck(root, labels, group => fittings(group, maps, lights, { sides: 14, ball: [10, 7] }))
+  yield
+  const showWater = waterThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }), material => lighting(material, lights), glass)
   yield
   const showCandles = candles(root, light, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
   yield
@@ -703,6 +707,7 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
     if (state.tea) showTea(state.tea, time)
     if (state.deck) showDeck(state.deck, time)
     showSofa(state.fort, time)
+    if (state.water) showWater(state, time)
     light.update(state, ray)
     showCandles(state, time)
   }

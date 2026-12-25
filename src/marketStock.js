@@ -50,7 +50,7 @@ export function printStock(surface) {
   const price = (type, v) => rect((v + (type === 'soda' ? 5 : 0)) * 128, 200, 128, 42)
   const rowHeight = 104
   const sign = (i) => rect((i % 4) * 512, 256 + Math.floor(i / 4) * rowHeight, 512, rowHeight)
-  const print = away(surface, 'printStock')(width, height, (ctx) => {
+  const print = away(surface, 'printStock')(width, height, function* (ctx) {
     function fill(x, y, w, h, col) {
       ctx.fillStyle = col
       ctx.fillRect(x, y, w, h)
@@ -77,6 +77,7 @@ export function printStock(surface) {
       ctx.fill()
     }
     for (const [v, title] of names.snack.entries()) {
+      yield
       const [base, stripe] = bags[v]
       ctx.save()
       ctx.translate(v * 128, 0)
@@ -152,6 +153,7 @@ export function printStock(surface) {
       ctx.restore()
     }
     for (const [n, title] of [...names.snack, ...names.soda].entries()) {
+      yield
       ctx.save()
       ctx.translate(n * 128, 200)
       fill(0, 0, 128, 42, n % 4 ? '#faf8ef' : '#ffdb27')

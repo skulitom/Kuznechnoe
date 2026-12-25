@@ -790,7 +790,7 @@ function* furnish(site, surface, lights) {
   }
   shining.finish()
   group.traverse(({ material }) => { if (material) material.userData.cabin = true })
-  parts.finish()
+  yield* parts.steps()
   const hats = rack(group), call = telephone(group, map), tick = clockHands(group), shine = shades(group)
   group.traverse(({ material }) => { if (material) inHouse(material, lights) })
   site.add(group)
