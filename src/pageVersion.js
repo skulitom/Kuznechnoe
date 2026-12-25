@@ -8,3 +8,9 @@ export async function newestPage() {
     return named.exec(await answer.text())?.[1] ?? ''
   } catch { return '' }
 }
+// A new version of the page takes the old scripts away, also those that this page only runs on
+// demand. The page fetches them at the start, but Safari 16 lets go of them after ten minutes, and
+// Firefox 114 does not fetch them, though it says it can. What has run stays in every browser, so
+// run them once the walk has begun. PeerJS has to wait, because it probes WebRTC when it runs, but
+// its script hardly ever changes.
+export const holdScripts = () => Promise.allSettled([import('./oldGames.js'), import('./walkPeer.js')])

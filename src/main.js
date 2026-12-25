@@ -39,6 +39,7 @@ import { feats } from './feats.js'
 import { sitting } from './hiders.js'
 import { makePhone } from './phone.js'
 import { networking, together } from './together.js'
+import { holdScripts } from './pageVersion.js'
 import { asset, binary, download, photoURL, previewURL } from './assets.js'
 import {
   createElement,
@@ -4115,6 +4116,7 @@ async function start() {
   // Prepare bare branches and any remaining pictures after the first playable frame.
   setTimeout(() => world?.prepare())
   setTimeout(() => globalThis.downloads?.keep(), 10000)
+  setTimeout(holdScripts, 10000)
 }
 const closeTips = tipReader(el('tip'))
 start().catch((e) => {
