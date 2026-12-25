@@ -22,6 +22,8 @@ import { mushroomModel } from './mushroomModel.js'
 import { isMushroom } from './mushroomPlan.js'
 import { partModel } from './partModel.js'
 import { isPart } from './partPlan.js'
+import { deckId, isTape, tapeNumber } from './tapeList.js'
+import { deckInHand, tapeInHand } from './tapeModel.js'
 import { fishModel } from './fishModel.js'
 import { isFish, rodId } from './fishPlan.js'
 import { rodModel } from './rodModel.js'
@@ -506,6 +508,8 @@ export function foodModel(id) {
   if (isRare(id)) return { group: rocketModel(rareNumber(id)), hold: ['skewer'], lips: new T.Vector3(), show() {} }
   if (isMushroom(id)) return mushroomModel(id)
   if (isPart(id)) return partModel(id)
+  if (id === deckId) return deckInHand()
+  if (isTape(id)) return tapeInHand(tapeNumber(id))
   if (isFish(id)) return fishModel(id)
   if (id === rodId) {
     const rod = rodModel()

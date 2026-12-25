@@ -6,6 +6,7 @@ import { isFish } from './fishPlan.js'
 import { isPart } from './partPlan.js'
 import { isRare } from './rarePlan.js'
 import { discId, isSled, sledId } from './sledPlan.js'
+import { deckId, isTape } from './tapeList.js'
 import { field, seats } from './stadiumPlan.js'
 
 const { sin, cos, hypot } = Math
@@ -30,12 +31,14 @@ export const lost = [
 
 // Pockets hold ten different things, however many there are of each, and the
 // backpack makes that twenty. Everything empty counts as one thing, and so do
-// all the mushrooms, all the fish, all the radio parts and all the rare rockets. Whoever already carries more keeps it all.
+// all the mushrooms, all the fish, all the radio parts and all the rare rockets. The cassette player
+// has a handle and cassettes hardly take any room, so they always fit. Whoever already carries more keeps it all.
+const light = id => id === 'snowball' || id === deckId || isTape(id)
 const alike = (a, b) => a === b || isMushroom(a) && isMushroom(b) || isFish(a) && isFish(b) || isPart(a) && isPart(b) || isRare(a) && isRare(b)
 export const space = bag => bag.pack ? 20 : 10
-export const kinds = (s, bag) => carried(s, bag).filter((i, n, all) => i.id !== 'snowball' && (i.count !== 0 || i.held) && n === all.findIndex(j => alike(i.id, j.id)))
+export const kinds = (s, bag) => carried(s, bag).filter((i, n, all) => !light(i.id) && (i.count !== 0 || i.held) && n === all.findIndex(j => alike(i.id, j.id)))
 export function fits(s, bag, ...ids) {
-  const here = kinds(s, bag), fresh = ids.filter(id => id !== 'snowball' && !isRest(id) && !here.some(i => alike(i.id, id)))
+  const here = kinds(s, bag), fresh = ids.filter(id => !light(id) && !isRest(id) && !here.some(i => alike(i.id, id)))
   return !fresh.length || here.length + fresh.length <= space(bag)
 }
 
@@ -44,13 +47,16 @@ export function fits(s, bag, ...ids) {
 export function lostPlay({ s, player, bag, ground, hidden = [] }) {
   const spots = [...lost, ...hidden].map(it => {
     // The floors of the ruin and of the old tower are not the land itself.
-    const y = (it.day === undefined ? ground : player.surface)(it.x, it.z) + it.up
-    if (!isSled(it.id) || it.lean) return { ...it, y, tip: it.lean ?? it.tip ?? 0 }
-    // It lies as the hill does.
-    const n = sin(it.a), c = cos(it.a), at = (along, across) => ground(it.x - n * along + c * across, it.z - c * along - n * across)
+    const y = it.y?.(ground) ?? (it.day === undefined && !isTape(it.id) ? ground : player.surface)(it.x, it.z) + it.up
+    const loose = it.flat && !it.y && !it.up
+    if (!loose && !isSled(it.id) || it.lean) return { ...it, y, tip: it.lean ?? it.tip ?? 0 }
+    // It lies as the hill or the rock does.
+    const n = sin(it.a), c = cos(it.a), at = (along, across) => (loose ? player.surface : ground)(it.x - n * along + c * across, it.z - c * along - n * across)
+    if (loose) return { ...it, y: (at(.05, 0) + at(-.05, 0)) / 2 + .002, tip: Math.atan((at(.05, 0) - at(-.05, 0)) / .1), bank: Math.atan((at(0, .05) - at(0, -.05)) / .1) }
     return { ...it, y: Math.max(y, (at(.4, 0) + at(-.4, 0)) / 2), tip: Math.atan((at(.4, 0) - at(-.4, 0)) / .8), bank: Math.atan((at(0, .17) - at(0, -.17)) / .34) }
   })
-  const has = (id, { winter, day } = {}) => winter && s.season !== 3 || (day !== undefined ? bag.hunted(id) === day : id === 'backpack' ? bag.pack : bag.portions(id) > 0)
+  // A hidden cassette is found once, and then it is gone from there for good.
+  const has = (id, { winter, day } = {}) => winter && s.season !== 3 || (isTape(id) ? bag.noted.tapes.has(id) : day !== undefined ? bag.hunted(id) === day : id === 'backpack' ? bag.pack : bag.portions(id) > 0)
   s.lost = spots
   function target() {
     if (s.mode !== 'walk' || s.swimming || player.climbing || s.seat || s.onShoulders) return

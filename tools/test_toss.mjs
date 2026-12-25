@@ -13,6 +13,7 @@ import { snowPlay } from '../src/snowPlay.js'
 import { binAhead, bins, openings, urns } from '../src/bins.js'
 import { flight, thick, tossPlay } from '../src/toss.js'
 import { along, askFor, flingTime, fullTime, isThing, knocks, power, readThing, speedOf, tapTime, things, writeThing } from '../src/tossPlan.js'
+import { deckId } from '../src/tapeList.js'
 
 const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
@@ -125,7 +126,8 @@ test('everything that fits in a hand can be thrown and picked up again', () => {
     ...crackerIds.map(id => [id, id, t => t.bag.takeCrackers(id, 2), t => t.bag.crackers(id)]),
     ...cans.map(({ id }) => [id, id, t => t.bag.cans.add(id), t => +t.bag.cans.has(id)]),
     ...findIds.map(id => [id, id, t => { t.s[id] = 2 }, t => t.s[id]]),
-    ...foodIds.map(id => [id, id, t => t.bag.buyFood(id), t => t.bag.portions(id)]),
+    // The cassette player is put down, not thrown.
+    ...foodIds.filter(id => id !== deckId).map(id => [id, id, t => t.bag.buyFood(id), t => t.bag.portions(id)]),
   ]
   for (const [kind, item, give, count] of hands) {
     const t = thrower()
@@ -629,4 +631,12 @@ test('what is in a bin is checked, and nobody picks it up again', () => {
   assert.ok(openings(() => 10).every(b => b.y > 10.5 && b.y < 13))
   assert.equal(new Set(bins.map(b => b.x.toFixed(1) + b.z.toFixed(1))).size, bins.length)
   assert.equal(binAhead([], { x: 0, y: 1.6, z: 0 }, 0, 0), undefined)
+})
+
+test('the cassette player is never thrown', () => {
+  const t = thrower()
+  t.bag.buyFood(deckId)
+  t.hold(deckId)
+  assert.equal(t.go(.05), undefined)
+  assert.ok(!t.lying.size && t.bag.portions(deckId))
 })

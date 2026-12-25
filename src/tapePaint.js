@@ -1,5 +1,4 @@
 import { away } from './sheet.js'
-import { cassettes } from './tapePlan.js'
 
 // Two rows of sleeves, including home recordings, with tapes laid across
 // the ends. The lettering and equipment share one locally drawn texture.
@@ -49,60 +48,6 @@ export function tapePaint(surface) {
       }
       g.restore()
     })
-
-    // For the cassette player by the cacti: a card for each box, the badge, the marks under the keys,
-    // the label on a cassette, which takes its own colour, and the mesh over the loudspeaker.
-    cassettes.forEach(({ title: [name], color }, i) => {
-      const x = 706 + 106 * i, tone = '#' + color.toString(16).padStart(6, '0'), [first, ...rest] = name.split(' ')
-      fill(x - 3, 261, 102, 66, '#f1ead8')
-      fill(x, 264, 96, 20, tone)
-      fill(x, 318, 96, 6, tone)
-      g.fillStyle = '#fff8e6'
-      g.font = 'bold 13px Arial'
-      g.fillText('МК-60', 706 + 106 * i + 48, 275)
-      g.fillStyle = '#26364f'
-      g.font = 'italic bold 15px Georgia'
-      g.fillText(first, x + 48, 294, 90)
-      g.fillText(rest.join(' '), x + 48, 309, 90)
-    })
-    fill(703, 333, 242, 34, '#b4b7b8')
-    g.fillStyle = '#26272b'
-    g.font = 'bold 25px Arial'
-    g.fillText('РЯБИНА-310', 824, 351, 220)
-    fill(703, 371, 242, 32, '#b4b7b8')
-    const mark = (k, points) => {
-      g.beginPath()
-      for (const [x, y] of points) g.lineTo(706 + 39.3 * (k + 0.5) + x, 387 + y)
-      g.fillStyle = '#26272b'
-      g.fill()
-    }
-    const arrow = (k, x, way) => mark(k, [[x - 5 * way, -7], [x + 6 * way, 0], [x - 5 * way, 7]])
-    g.beginPath()
-    g.arc(706 + 19.6, 387, 7, 0, 7)
-    g.fillStyle = '#b23a30'
-    g.fill()
-    arrow(1, 0, 1)
-    for (const x of [-5, 6]) {
-      arrow(2, x, -1)
-      arrow(3, x, 1)
-    }
-    mark(4, [[-6, -6], [6, -6], [6, 6], [-6, 6]])
-    mark(5, [[-7, 2], [0, -8], [7, 2]])
-    mark(5, [[-7, 5], [7, 5], [7, 8], [-7, 8]])
-    fill(703, 409, 152, 92, '#6c6d70')
-    fill(714, 417, 130, 58, '#ffffff')
-    for (const y of [424, 431]) fill(720, y, 118, 1.5, '#8d8d8d')
-    fill(741, 440, 76, 26, '#3b3c40')
-    fill(764, 444, 30, 18, '#8a6a52')
-    for (const x of [748, 810]) {
-      g.beginPath()
-      g.arc(x, 453, 12, 0, 7)
-      g.fillStyle = '#e9e9e6'
-      g.fill()
-    }
-    fill(741, 481, 76, 14, '#4c4d51')
-    fill(859, 409, 92, 92, '#2b2c2f')
-    for (let y = 413; y < 500; y += 6) for (let x = 863 + (y % 12 ? 0 : 3); x < 948; x += 6) fill(x, y, 3.4, 3.4, '#0f1012')
 
     // Tinted, curved CRT glass with a soft reflection of the study window.
     fill(0, 512, 660, 512, '#11151a')

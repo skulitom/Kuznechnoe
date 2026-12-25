@@ -22,6 +22,7 @@ import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
 import { notesView } from './notes.js'
 import { lostView } from './lostModel.js'
+import { tapeView } from './tapeView.js'
 import { heavyView } from './heavyView.js'
 import { beaconView } from './beacons.js'
 import { drawnGround, groundSheets, surfaces } from './surfaces.js'
@@ -899,7 +900,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
-  const showNotes = notesView(scene, reduced), showLost = lostView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
+  const showNotes = notesView(scene, reduced), showLost = lostView(scene), showTapes = tapeView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
   const showSnow = snowView(scene, camera, trodden, reduced)
   let showTreads
   const showSnowmen = snowmanView(scene, { reduced })
@@ -1169,6 +1170,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     showGrasp(mode === 'walk' && (heavy?.hands(state) || snowmen?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
     showBeacons(others, hearth?.around(), mode === 'walk' ? camera.position : null, time, reduced)
     if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)
+    if (state.deck) showTapes(state, mode === 'walk' ? camera.position : null, time)
     roadside(camera)
     if (mode === 'walk') {
       lookAhead(camera.position)
