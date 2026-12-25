@@ -512,7 +512,9 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
           if(id==${tile.heather}. && length(vec2(dFdx(st.y),dFdy(st.y)))<.3*length(vec2(dFdx(st.x),dFdy(st.x))))discard;
           vec3 rgb=min(vec3(1.),t.rgb/max(t.a,.47));
           c=rgb*rgb*(.62+.49*st.y);
-          if(id==${tile.mat}.) c*=st.z>${tile.mat}.1?vec3(3.3,2.4,2.1):vec3(1.18,1.32,1.34);
+          if(id==${tile.mat}.) c*=st.z>${tile.mat}.1?vec3(3.3,2.4,2.1):vec3(2.9,1.95,1.8);
+          // The leaves on the flowering stems of clover are as light as its mat.
+          else if(id==${tile.pink}. || id==${tile.white}. || id==${tile.leaves}. || id==${tile.spent}.) c*=mix(vec3(1.),vec3(2.4,1.5,1.35),smoothstep(0.,.06,rgb.g-rgb.r));
           if(id>${tile.fir}.5) {
             // Painted in the colours of the photographs already. Spring has no yellow on the
             // cow-wheat, no plumes on the grasses and no berries, and only then May lily is in flower.
@@ -600,6 +602,7 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
               // In autumn its leaves are yellow-brown and tan tufts stand where the flowers were.
               float gold=smoothstep(.3,.45,rgb.r-rgb.b)*step(.55,st.y);
               if(gold>.5 && season.x>.5)discard;
+              c*=mix(vec3(1.35,1.5,1.6),vec3(1.),gold);
               c=mix(c,mix(vec3(1.35,1.,.45)*c.g,vec3(.36,.29,.2),gold),season.y*.75);
             } else {
               // Dock has only its long leaves in late May. In July every other plant is already brown with
