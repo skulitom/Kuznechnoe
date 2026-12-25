@@ -1101,6 +1101,31 @@ def pet_cat(mobile=False):
     key('q')
 
 
+def free_cursor():
+    """With the cursor free there is one line of help. It leaves once you walk on without the mouse."""
+    prompt = p.locator('#goOn')
+    prompt.wait_for(timeout=5000 * busy)
+    assert prompt.inner_text() == 'Click to go on'
+    # With a mouse, the phone and the flashlight wait in the menu instead of standing over the view.
+    assert not p.locator('#phoneButton').is_visible() and not p.locator('#flashlight').is_visible()
+    shot('free-cursor')
+    click('#settings')
+    assert not prompt.is_visible() and p.locator('#menuPhone').is_visible()
+    for on in (True, False):
+        click('#menuFlashlight')
+        assert state()['flashlight'] == on and p.locator('#menuFlashlight').get_attribute('aria-checked') == str(on).lower()
+    key('Escape')
+    assert not p.locator('#settingsMenu').is_visible() and prompt.is_visible()
+    p.keyboard.down('w')
+    step(1200)
+    p.keyboard.up('w')
+    prompt.wait_for(state='hidden', timeout=5000 * busy)
+    setting('menuPhone')
+    assert p.locator('#dialog').is_visible()
+    key('Escape')
+    assert not p.locator('#dialog').is_visible()
+
+
 def crouch_while_running():
     def guarded():
         return p.evaluate("!window.dispatchEvent(new Event('beforeunload', {cancelable:true}))")
@@ -1242,6 +1267,7 @@ with sync_playwright() as pw:
         crouch_while_running()
         key("Escape")
         expect(False)
+        free_cursor()
         p.mouse.click(600, 390)
         expect(True)
         # Coming back to the walk doesn't explain the keys again.

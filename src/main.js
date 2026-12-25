@@ -589,6 +589,7 @@ function flashlightButton() {
     ? tr('Выключить фонарик (F)', 'Turn off flashlight (F)')
     : tr('Включить фонарик (F)', 'Turn on flashlight (F)')
   button.setAttribute('aria-pressed', String(s.flashlight))
+  el('menuFlashlight').setAttribute('aria-checked', String(s.flashlight))
 }
 
 function toggleFlashlight() {
@@ -647,7 +648,7 @@ function header() {
   const key = (k) => (finePointer() ? `<kbd aria-hidden="true">${k}</kbd>` : '')
   const row = (id, shape, label, end = '', attrs = '') =>
     `<button id="${id}" ${attrs}>${icon(shape)}<span>${label}</span>${end}</button>`
-  const toggle = (id, shape, label, end = '') => row(id, shape, label, end + '<i class="switch"></i>', 'role="switch"')
+  const toggle = (id, shape, label, end = '', attrs = '') => row(id, shape, label, end + '<i class="switch"></i>', 'role="switch" ' + attrs)
   el('tools').innerHTML =
     `<div id="weather" class="dropdown"><button class="glass pill" id="season" aria-controls="menu" aria-expanded="false"></button>
     <div hidden class="glass menu" id="menu">
@@ -660,6 +661,8 @@ function header() {
     </div></div>
     <div class="dropdown"><button class="round glass" id="settings" aria-controls="settingsMenu" aria-expanded="false" title="${t('Menu')}" aria-label="${t('Menu')}">${icon(MenuIcon)}</button>
     <div hidden class="glass menu" id="settingsMenu">
+      ${row('menuPhone', Smartphone, tr('Телефон', 'Phone'), key('Q'), 'class="onWalk" aria-keyshortcuts="Q"')}
+      ${toggle('menuFlashlight', Flashlight, tr('Фонарик', 'Flashlight'), key('F'), 'class="onWalk" aria-keyshortcuts="F"')}
       ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1"')}
       ${row('tuning', SlidersHorizontal, tr('Настройки', 'Settings'))}
       ${toggle('sound', Volume2, tr('Звуки', 'Sounds'), key('N'))}
@@ -685,7 +688,8 @@ function header() {
   el('bagButton').setAttribute('aria-controls', 'belt')
   el('bagButton').onclick = () => belt.toggle()
   el('flashlight').setAttribute('aria-keyshortcuts', 'F')
-  el('flashlight').onclick = toggleFlashlight
+  el('flashlight').onclick = el('menuFlashlight').onclick = toggleFlashlight
+  el('menuPhone').onclick = () => phone.open()
   el('sound').setAttribute('aria-keyshortcuts', 'N')
   el('sound').onclick = ambience.toggle
   el('language').onclick = changeLanguage
@@ -1087,10 +1091,12 @@ function playWith(pad) {
   dirty = true
 }
 // Whoever has freed the cursor in a walk, or refreshed the page, is told how to get back into the view.
-// Those who just walk on do without the mouse, and nothing stands in their view any longer.
+// Those who just walk on do without the mouse, and nothing stands in their view any longer. Before the
+// first click the same line says what the click is for. It is the only prompt for a free cursor.
 function syncGoOn() {
-  const node = el('goOn'), show = s.mode === 'walk' && paused() && strolled < .7 && !modal.open && !padded && performance.now() - lockAsked > 600
-  const words = tr('Щёлкните, чтобы продолжить', 'Click to go on')
+  const node = el('goOn'), before = finePointer() && !lockWorks && !resumed && document.pointerLockElement !== canvas
+  const show = s.mode === 'walk' && (before || paused() && strolled < .7) && !route && !modal.open && !padded && performance.now() - lockAsked > 600
+  const words = before ? t('Click the view to look around') : tr('Щёлкните, чтобы продолжить', 'Click to go on')
   if (show && node.textContent !== words) node.textContent = words
   if (show === node.hidden) node.hidden = !show
 }
@@ -2329,7 +2335,7 @@ function dock() {
     // On a touchscreen the bar is a small label. Tap it for the walk link.
     const tag = finePointer() ? 'div' : 'button'
     bar.innerHTML =
-      `<${tag} id="where"${finePointer() ? '' : ' aria-expanded="false"'}><b id="address"></b><small id="geo">${finePointer() ? t('Click the view to look around') : ''}</small></${tag}>` +
+      `<${tag} id="where"${finePointer() ? '' : ' aria-expanded="false"'}><b id="address"></b><small id="geo"></small></${tag}>` +
       btn('copySpot', Link, location.protocol === 'file:' ? 'Copy coordinates' : 'Copy walk link', 'round')
     updateWalkInfo()
     if (!finePointer()) el('where').onclick = () =>
@@ -2770,7 +2776,7 @@ function navigate() {
     if (kind === 'phone') teacher.did('phone')
   }
   phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
-  let resumeLook = false, strolled = 0
+  let resumeLook = false
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
     if (resumeLook) document.exitPointerLock()
