@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { stepwise } from './frameBudget.js'
-import { outcrop, outcrops, rockRoots } from './outcrop.js'
+import { outcrop, rockRoots } from './outcrop.js'
+import { outcrops } from './outcropShape.js'
 import { woodland } from './undergrowth.js'
 import { pineSprays } from './bogForest.js'
 import { deadTree, hearth, jointNear, ledgePlants, lilies, loversSites, poles, ringRadius, rockPines, summit } from './loversRockPlan.js'

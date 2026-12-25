@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { outcrop, outcrops, rockRoots } from './outcrop.js'
+import { outcrop, rockRoots } from './outcrop.js'
+import { outcrops } from './outcropShape.js'
 import { woodland } from './undergrowth.js'
 import { pineSprays } from './bogForest.js'
 import { rockPine } from './loversRock.js'

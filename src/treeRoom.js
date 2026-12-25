@@ -47,7 +47,6 @@ import { onForecourt } from './stationPlan.js'
 import { stationRoadsOpening } from './stationRoadsPlan.js'
 import { inStationYard } from './stationYard.js'
 import { powerClearing } from './substationPlan.js'
-import { treeHeight } from './treeKinds.js'
 import { byMiddleStreet, onMiddleFloor } from './tsentralnayaHomesPlan.js'
 import { cornerPlot, onCorner } from './tsentralnayaPlan.js'
 import { inPlots } from './upperPlots.js'
@@ -142,11 +141,4 @@ export function noRoom(roads, H, open) {
     (x > 980 && x < 1410 && Math.abs(z + 159 - (x - 1143) * 0.369) < 19 && roads.blocked(x, z, null, 1.35))
     )
   )
-}
-
-// The same for the whole survey at once: a byte for each tree, 1 where it has no room.
-export function crowdedTrees(trees, crowded) {
-  const list = new Uint8Array(trees.length / 3)
-  for (let n = 0, i = 0; n < list.length; n++, i += 3) list[n] = crowded(trees[i] / 10 - 2800, trees[i + 1] / 10 - 2800, treeHeight(trees[i + 2]))
-  return list
 }

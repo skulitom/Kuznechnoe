@@ -14,8 +14,8 @@ const reach = 2800, cell = 4, across = 2 * reach / cell
 export function landCover(areas) {
   const cover = new Uint8Array(across * across)
   // Where the edge of an area crosses each row, going round it once.
-  const rows = Array.from({ length: across }, () => [])
-  for (const [kind, ring] of areas) {
+  const rows = Array.from({ length: across }, () => []), column = x => max(0, min(across, ceil((x + reach) / cell - .5)))
+  for (const [kind, ring] of [...areas].sort((a, b) => a[0] - b[0])) {
     let first = across, last = -1
     for (let n = 0; n < ring.length; n++) {
       const [a, b] = ring[n], [c, d] = ring[(n || ring.length) - 1]
@@ -30,9 +30,7 @@ export function landCover(areas) {
     }
     for (let j = first; j <= last; j++) {
       const cuts = rows[j].sort((a, b) => a - b)
-      for (let k = 0; k + 1 < cuts.length; k += 2)
-        for (let i = max(0, ceil((cuts[k] + reach) / cell - .5)); i < min(across, (cuts[k + 1] + reach) / cell - .5); i++)
-          cover[j * across + i] = max(cover[j * across + i], kind)
+      for (let k = 0; k + 1 < cuts.length; k += 2) cover.fill(kind, j * across + column(cuts[k]), j * across + column(cuts[k + 1]))
       cuts.length = 0
     }
   }

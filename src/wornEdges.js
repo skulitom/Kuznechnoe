@@ -1,19 +1,10 @@
 import * as T from 'three'
 import { onShoulder } from './bendRoadPlan.js'
 import { looseGround } from './grit.js'
+import { along, beyond, inside, pavedGround } from './pavedGround.js'
 
 const { abs, ceil, floor, hypot, max, min } = Math
-const cell = 4, wide = 16
-const key = (a, b) => a * 65536 + b
-
-function inside(ring, x, z) {
-  let within = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const p = ring[i], q = ring[j], b = p[1], d = q[1]
-    if (b > z !== d > z && x < p[0] + (q[0] - p[0]) * (z - b) / (d - b)) within = !within
-  }
-  return within
-}
+const cell = 4
 
 // Pads, forecourts and parking bays are laid as plain polygons, and a lane
 // stops where its mapped line does. Collect both and work out which stretches
@@ -21,30 +12,21 @@ function inside(ring, x, z) {
 // where they meet the grass, and a dusty joint where they meet other paving.
 export function wornEdges(buildings = []) {
   const pads = [], outline = []
-  const grid = new Map()
-  function file(item, x0, z0, x1, z1) {
-    // Most of what lies in a square of the grid is nowhere near a given point.
-    Object.assign(item, { west: x0 - 1e-6, north: z0 - 1e-6, east: x1 + 1e-6, south: z1 + 1e-6 })
-    for (let i = floor(x0 / wide); i <= floor(x1 / wide); i++)
-      for (let j = floor(z0 / wide); j <= floor(z1 / wide); j++) {
-        const k = key(i, j)
-        if (!grid.has(k)) grid.set(k, [])
-        grid.get(k).push(item)
-      }
-  }
+  const ground = pavedGround(), { near, paved, laid } = ground
+  const file = (item, x0, z0, x1, z1) => ground.file(Object.assign(item, { west: x0 - 1e-6, north: z0 - 1e-6, east: x1 + 1e-6, south: z1 + 1e-6 }))
   function box(ring) {
     const xs = ring.map(p => p[0]), zs = ring.map(p => p[1])
     return [min(...xs), min(...zs), max(...xs), max(...zs)]
   }
   for (const [, ring] of buildings) file({ ring, wall: true }, ...box(ring))
 
-  function collect(batch, ground, kind) {
+  function collect(batch, level, kind) {
     batch.outline = (ring, lift, colour, height) => {
       // Pale paving is concrete, whichever batch it was laid in.
       const type = kind === 'asphalt' && colour.g > .42 ? 'slab' : kind
       // Levelled forecourts have kerbs and walls of their own. They still
       // hide the edges of whatever they are laid against.
-      if (height !== ground) return file({ ring, lift: 0, kind: type }, ...box(ring))
+      if (height !== level) return file({ ring, lift: 0, kind: type }, ...box(ring))
       let area = 0
       ring.forEach(([x, z], i) => {
         const [u, v] = ring[(i + 1) % ring.length]
@@ -65,15 +47,6 @@ export function wornEdges(buildings = []) {
     }
   }
 
-  // Rounded at the bends and square at both ends of the strip.
-  function along({ x, z, dx, dz, inv, r, first, last }, a, b) {
-    const u = a - x, v = b - z, s = (u * dx + v * dz) * inv
-    if ((first && s < 0) || (last && s > 1)) return false
-    const t = max(0, min(1, s))
-    return (u - t * dx) ** 2 + (v - t * dz) ** 2 <= r * r
-  }
-  const near = (x, z) => grid.get(key(floor(x / wide), floor(z / wide))) ?? []
-  const beyond = (item, x, z) => x < item.west || x > item.east || z < item.north || z > item.south
   // 0 hidden or the same material carrying on, 1 against other paving, 2 against open ground.
   function meets(pad, x, z) {
     let found = 2
@@ -90,14 +63,6 @@ export function wornEdges(buildings = []) {
       found = 1
     }
     return found
-  }
-
-  function paved(x, z) {
-    return near(x, z).some(item => {
-      if (item.wall || item.kind === 'gravel' || beyond(item, x, z)) return false
-      if (item.ring) return inside(item.ring, x, z)
-      return item.kind === 'asphalt' && along(item, x, z)
-    })
   }
 
   // Dead ends. A strip stops square at its last mapped point.
@@ -204,7 +169,7 @@ export function wornEdges(buildings = []) {
       looseGround(shader, assets)
     }
   }
-  return { collect, strip, ends, draw, trace, paved, outline }
+  return { collect, strip, ends, draw, trace, paved, laid, outline }
 }
 
 // Signed distance to the nearest exposed edge, positive on the paving. Round

@@ -1,6 +1,6 @@
 // Feeding pigeons with sunflower seeds: a handful on the ground, and who comes for it.
 // A handful is one message. Everybody lets the same seeds fall in the same places.
-import { bounds } from './walk.js'
+import { bounds } from './outskirts.js'
 
 const { PI, abs, cos, floor, hypot, imul, max, min, round, sin, sqrt } = Math
 const trim = n => round(n * 1000) / 1000

@@ -1,13 +1,16 @@
 import { pineDistance } from './eastRidge.js'
 import { browSite, scarpFaces } from './churchScarp.js'
 import { climbFaces } from './climbPlan.js'
+import { ridge, ruinsFloor, ruinsZone } from './forestPlan.js'
 import { heath } from './heath.js'
 import { hikeHeath } from './hikePlan.js'
 import { lakeHeath } from './lakeWoods.js'
 import { hillRock } from './lookout.js'
 import { loversFaces, loversSites } from './loversRockPlan.js'
-import { outcropBuffers, outcropLevel, outcropShape } from './outcropShape.js'
+import { outcropBuffers, outcropLevel, outcrops, outcropShape } from './outcropShape.js'
+import { planCoordinates } from './plazas.js'
 import { pathDistance, sandDistance } from './ridgeClearings.js'
+import { rise } from './ridgeShapes.js'
 import { schoolSite } from './schoolLedges.js'
 import { ratnoyeEdge } from './shoreline.js'
 import { okunovka, shoreSites } from './shoreRockPlan.js'
@@ -41,6 +44,26 @@ export const cragFaces = (crags, H) => [...(crags ?? []), ...scarpFaces(H), ...l
 export const highSites = H => [browSite, ...loversSites(H)]
 export const cliffTop = (plan, H) => (x, z) => plan.level(x, z, H(x, z))
 export const highShapes = (H, top) => highSites(H).map(site => outcropShape(site, top))
+
+// The rock in the woods beside the town: the bank of the lookout, the ledges behind the school, the ruins and the ridge.
+export const ridgeLevel = (hill, school) => (x, z, base) => {
+  if (z < schoolSide) return school(x, z, base)
+  if (ruinsZone(x, z)) return ruinsFloor(x, z, base)
+  if (z < -7) return hill(x, z, base)
+  if (x < 1064 || x > 1154 || z > 180) return base
+  const [u, v] = planCoordinates(ridge, x, z)
+  return Math.abs(u) > ridge.rx || Math.abs(v) > ridge.rz ? base : base + Math.max(0, rise(u, v))
+}
+// What the roots of a tree find, on the rocks as well. Those of the cliffs hold on to the ledges that are drawn, so that
+// no trunk is stuck in a block. `onRock` knows the other rocks.
+export const rootLevel = (streams, ridges, crags, cliffRock, onRock) => (x, z) =>
+  onRock(x, z, (crags.front(x, z) ? cliffRock : crags).level(x, z, ridges(x, z, streams.treeGround(x, z))))
+// The same for the worker, from nothing but shapes.
+export function rootGround(H, streams, crags, cliffRock, lakes, banks, high, low) {
+  const levels = (sites, shapes) => sites.map((site, i) => outcropLevel(site, shapes[i]))
+  const sites = [...highSites(H), ...shoreSites(H, lakes)]
+  return rootLevel(streams, ridgeLevel(...levels([hillRock, schoolSite], banks)), crags, cliffRock, outcrops(sites, levels(sites, [...high, ...low])))
+}
 
 // All heath in the order of the page, on the rocks as well.
 export function wholeHeath(H, top, banks, low, high, lakes, bank = shoreGround(H, lakes)) {

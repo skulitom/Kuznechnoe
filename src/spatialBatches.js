@@ -257,6 +257,14 @@ export const forestRange = { shrubs: 430, mid: 1520, far: 2700 }
 // Billboards are positioned in the vertex shader. Three's default bound would
 // enclose only the unit quad at the origin. Use the real bases and leave room
 // for the tallest crown to turn, lean and sway, including in the shadow pass.
+export function billboards(geo, material, bounds, height) {
+  geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
+  geo.boundingSphere.radius += 2 * height
+  const mesh = new T.Mesh(geo, material)
+  cullByBox(mesh, bounds.clone().expandByScalar(2 * height))
+  mesh.matrixAutoUpdate = false
+  return mesh
+}
 export function billboardTiles(source, material, span, forest = false) {
   const { base } = source.attributes
   const cells = new Map()
@@ -298,24 +306,19 @@ export function billboardTiles(source, material, span, forest = false) {
     }
     let height = 0
     for (const i of list) height = Math.max(height, Math.abs(base.getW(i)))
-    const bounds = new T.Box3().setFromBufferAttribute(geo.attributes.base)
-    geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
-    geo.boundingSphere.radius += 2 * height
-    const mesh = new T.Mesh(geo, material)
+    const bounds = new T.Box3().setFromBufferAttribute(geo.attributes.base), mesh = billboards(geo, material, bounds, height)
     if (forest) {
       // Test the closest possible base, including on the mirrored pass.
       // The sun has no range cutoff and must see the entire patch.
-      const bases = bounds.clone(), all = list.length
+      const all = list.length
       mesh.onBeforeRender = (_, scene, camera) => {
-        const d = bases.distanceToPoint(camera.position) - 1 // leave a metre for float rounding
+        const d = bounds.distanceToPoint(camera.position) - 1 // leave a metre for float rounding
         geo.instanceCount = d > forestRange.far ? 0 : d > forestRange.mid ? farCount : d > forestRange.shrubs ? trees : all
       }
       mesh.onBeforeShadow = () => { geo.instanceCount = all }
       if (farCount) reaches.set(mesh, () => forestRange.far)
       else reaches.set(mesh, () => trees ? forestRange.mid : forestRange.shrubs)
     }
-    cullByBox(mesh, bounds.expandByScalar(2 * height))
-    mesh.matrixAutoUpdate = false
     meshes.push(mesh)
   }
   return meshes

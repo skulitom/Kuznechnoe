@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { snakeLength } from './snakePlan.js'
 import { sight } from './snakes.js'
+import { paintLater } from './latePaint.js'
 
 const { PI, sin, cos, max, min, floor, abs, hypot } = Math
 const smooth = T.MathUtils.smoothstep
@@ -30,8 +31,7 @@ const coats = [
   { back: [52, 53, 51], bars: [21, 21, 22], collar: [236, 205, 92], belly: [178, 179, 170] },
 ]
 const nape = [17, 17, 18], long = 512, wide = 56
-function skin({ back, bars, collar, belly }) {
-  const data = new Uint8Array(long * wide * 4)
+function* paint(data, { back, bars, collar, belly }) {
   // One pixel, blended in place: new lists for each step of each pixel were most of the work here.
   const c = [0, 0, 0], other = [0, 0, 0]
   const mix = (a, b, t, out = c) => {
@@ -39,6 +39,7 @@ function skin({ back, bars, collar, belly }) {
     return out
   }
   for (let j = 0; j < wide; j++) for (let i = 0; i < long; i++) {
+    if (!i) yield
     const mm = (i + .5) / long * 300
     // From the middle of the back (0) round to the belly (1), on either side.
     const turn = (j + .5) / wide * 2 - 1, side = abs(turn)
@@ -69,7 +70,10 @@ function skin({ back, bars, collar, belly }) {
     for (let n = 0; n < 3; n++) data[k + n] = max(0, min(255, c[n]))
     data[k + 3] = 255
   }
-  const map = new T.DataTexture(data, long, wide)
+}
+// Nobody sees the scales from afar, so they are painted in the pauses of the walk.
+function skin(coat) {
+  const data = new Uint8Array(long * wide * 4), map = new T.DataTexture(data, long, wide)
   map.colorSpace = T.SRGBColorSpace
   map.magFilter = T.LinearFilter
   map.minFilter = T.LinearMipmapLinearFilter
@@ -77,6 +81,7 @@ function skin({ back, bars, collar, belly }) {
   map.wrapT = T.RepeatWrapping
   map.anisotropy = 4
   map.needsUpdate = true
+  paintLater(map, paint(data, coat))
   return map
 }
 

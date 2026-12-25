@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
-import { breathe } from '../src/frameBudget.js'
+import { atOnce, breathe } from '../src/frameBudget.js'
 import { groundCrew, groundWorker } from '../src/groundCrew.js'
 import { outcropSurface } from '../src/outcropShape.js'
-import { bankShapes, cliffTop, cragFaces, highShapes, highSites, openHeath, rockBuffers, schoolSide, shoreShapes, wholeHeath } from '../src/rockWork.js'
+import { bankShapes, cliffTop, cragFaces, highShapes, highSites, openHeath, rockBuffers, rootGround, schoolSide, shoreShapes, wholeHeath } from '../src/rockWork.js'
 import { hillPaths, hillRock } from '../src/lookout.js'
 import { yardTracks } from '../src/novYards.js'
 import { shopWalks } from '../src/shopApproaches.js'
@@ -35,13 +35,21 @@ import { ridgeDetails } from '../src/ridges.js'
 import { ridgeDice, wallBlocks } from '../src/ridgeShapes.js'
 import { graniteBust } from '../src/graniteBust.js'
 import { lateShapes } from '../src/lateShapes.js'
-import { settle } from '../src/unshaped.js'
+import { littleShapes } from '../src/littleShapes.js'
+import { clearing, cutGrass } from '../src/cutGrass.js'
+import { footpaths } from '../src/footpaths.js'
+import { wornEdges } from '../src/wornEdges.js'
+import { forageView } from '../src/forageView.js'
+import { insectView } from '../src/insectView.js'
+import { birdView } from '../src/birdView.js'
+import { bring, settle } from '../src/unshaped.js'
 import { slabs } from '../src/beachStone.js'
 import { roadsideGrass } from '../src/roadsideGrass.js'
 import { pavedYards } from '../src/litterPlan.js'
 import { landCover } from '../src/fieldPlan.js'
 import { closeness, greenness, within } from '../src/greenness.js'
 import { besideGrid, groveGround, groves } from '../src/groveGround.js'
+import { surveyedTrees } from '../src/surveyedTrees.js'
 import { noRoom, openGround } from '../src/treeRoom.js'
 import { treeHeight } from '../src/treeKinds.js'
 import { woodlandRoad } from '../src/eastRidge.js'
@@ -362,8 +370,8 @@ test('open rock and heath are the same from the worker and from the page', async
     return here.level
   })
   const [hill, school, ledges, lowest, brow, ...lovers] = levels
-  // On the page `ridges` tells the two banks apart in this way, and the hill lies away from its other parts.
-  assert.match(read('../src/ridges.js').toString(), /if \(z < schoolSide\) return schoolLevel\(x, z, base\)\s+if \(ruinsZone\(x, z\)\) .*\s+if \(z < -7\) return hillLevel/)
+  // On the page `ridgeLevel` tells the two banks apart in this way, and the hill lies away from its other parts.
+  assert.match(read('../src/rockWork.js').toString(), /if \(z < schoolSide\) return school\(x, z, base\)\s+if \(ruinsZone\(x, z\)\) .*\s+if \(z < -7\) return hill\(/)
   assert.ok(hillRock.box[1] > schoolSide && hillRock.box[3] < -7.8 && !ruinsZone(1087, -34) && schoolSite.box[3] < -460)
   const own = [
     ...heath([hillRock, schoolSite], (x, z, y) => (z < schoolSide ? school : hill)(x, z, y), H), ...heath([browSite], brow, cliff),
@@ -462,7 +470,7 @@ test('the grass along the roads is the same from the worker and from the page', 
   assert.deepEqual(await groundCrew(town, paved, heights, () => plan, null).grass(() => 'own'), 'own')
 })
 
-test('the worker finds the same trees without room as the page, and the same ground under the others', async t => {
+test('the worker goes through the trees of the survey as the page does, and finds the same ground under the others', async t => {
   const H = sampler(heights), paved = [...town.roads, ...hillPaths, ...yardTracks, ...shopWalks], doorways = pavedYards(town), trees = read('geo/trees.bin')
   const survey = new Uint16Array(trees.buffer.slice(trees.byteOffset, trees.byteOffset + trees.length)), parts = {}
   // The script of the worker itself, which answers with one part after the other.
@@ -474,19 +482,48 @@ test('the worker finds the same trees without room as the page, and the same gro
   const crew = groundCrew({ ...town, doorways }, paved, heights, () => plan, () => desk)
   crew.survey(survey.buffer)
   for (const [name, part] of Object.entries(parts)) desk.onmessage({ data: [name, part] })
-  const crowded = await crew.crowded()
+  const stands = await crew.stands()
   // The page looks at its own cliffs, streams and roads.
   const streams = channels(town, H, roadIndex(paved)), crags = cragPlan(cragFaces(town.crags, H), H, roadIndex(paved).blocked), rock = shoreRock(town.lakes)
   const open = openGround(town, roadIndex(town.roads.filter(([line]) => woodlandRoad(line))), crags, (x, z, margin) => shoreClearing(rock, x, z, margin), streams)
-  const full = noRoom(roadIndex([...paved, ...doorways]), streams.shoreHeight, open)
-  let some = 0
+  const trodden = roadIndex([...paved, ...doorways]), full = noRoom(trodden, streams.shoreHeight, open), field = cragField(crags), shapes = [bankShapes(H), highShapes(H, cliffTop(crags, H)), shoreShapes(H, town.lakes)]
+  const { rows: places, kinds, glades } = atOnce(surveyedTrees(survey, {
+    crowded: full, H: streams.shoreHeight, roads: trodden, drowned: streams.inPond,
+    ground: rootGround(H, streams, crags, field, town.lakes, ...shapes), foothold: (x, z) => field.foothold(x, z, H),
+    clear: (x, z, r) => !trodden.blocked(x, z, null, r) && !open(x, z) && !streams.inside(x, z, .1),
+  }))
+  assert.deepEqual(stands, { rows: places, kinds, glades })
+  let crowded = 0, openings = 0, high = 0
   for (let n = 0, i = 0; i < survey.length; n++, i += 3) {
-    const own = full(survey[i] / 10 - 2800, survey[i + 1] / 10 - 2800, treeHeight(survey[i + 2]))
-    if (own) some++
-    if (!!crowded[n] !== !!own) assert.fail(`tree ${n}: worker ${crowded[n]}, page ${own}`)
+    const h = treeHeight(survey[i + 2]), own = full(survey[i] / 10 - 2800, survey[i + 1] / 10 - 2800, h)
+    if (own) crowded++
+    else if (!h) openings++
+    if (kinds[n] && (own || !h)) assert.fail(`tree ${n} stands where there is no room`)
+    if (kinds[n] && places[4 * n + 1] > H(places[4 * n], places[4 * n + 2]) + .5) high++
   }
-  assert.ok(crowded.length === survey.length / 3 && some > 8000 && some < 40000, `${some} without room`)
-  // Then the page tells where its trees stand. Woods and meadows reach every corner of the ground, those by the brooks too.
+  assert.ok(crowded > 8000 && crowded < 40000 && openings > 10000 && high > 100, `${crowded} without room, ${openings} openings, ${high} on the rocks`)
+  // While it plants the trees, the page sends the rest of the grass, its paths and its paved yards.
+  const sown = (step, high) => {
+    const list = []
+    for (let i = 0; i < survey.length; i += 3 * step) list.push(survey[i] / 10 - 2800, i / 1e4, survey[i + 1] / 10 - 2800, high)
+    return list
+  }
+  const lists = { grass: sown(7, .5), flowers: sown(40, .6), meadow: sown(9, .3) }, walks = footpaths()
+  for (const [line, width, dirt] of town.roads) dirt ? walks.add(line.map(([x, z]) => ({ x, z })), width, true) : walks.keepClear(line, width)
+  const yard = [[-700, -900], [700, -900], [700, -300], [-700, -300]], edges = wornEdges([['house', [[0, 0], [9, 0], [9, 9]]]]), batch = {}
+  edges.collect(batch, H, 'asphalt')
+  batch.outline(yard, .05, { g: .2 }, H)
+  edges.strip([{ x: 900, z: -400 }, { x: 1400, z: 200 }], 40, .05, 'asphalt')
+  edges.strip([{ x: 900, z: 400 }, { x: 1400, z: 900 }], 40, .05, 'gravel')
+  assert.equal(edges.laid().length, 2, 'neither the house nor the gravel is sent')
+  crew.mow(lists, walks.ways, edges.laid())
+  desk.onmessage({ data: ['grass', parts.grass] })
+  const cut = await crew.grass(), along = roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)), fresh = cutGrass(lists, along, clearing(walks, streams.inPond, edges.paved, H))
+  assert.deepEqual(cut, fresh)
+  const inYard = rows => { let n = 0; for (let i = 0; i < rows.length; i += 4) if (Math.abs(rows[i]) < 699 && Math.abs(rows[i + 2] + 600) < 299 && rows[i + 1] < H(rows[i], rows[i + 2])) n++; return n }
+  assert.ok(inYard(lists.meadow) > 300 && !inYard(cut.meadow) && !inYard(cut.grass), 'nothing comes up through the middle of a yard')
+  assert.ok(cut.meadow.length > 60000 && cut.meadow.length < lists.meadow.length - 60 && cut.grass.length > along.tufts.length && cut.tiles.length > 200, `${cut.meadow.length} numbers for the meadows, ${cut.grass.length} for the tall grass in ${cut.tiles.length} tiles`)
+  // Then it tells where its trees stand. Woods and meadows reach every corner of the ground, those by the brooks too.
   const { cover } = landCover(town.areas), rows = Float32Array.from({ length: 80000 }, (_, n) => n % 4 === 3 ? 9 : survey[3 * (3 * (n >> 2)) + (n % 4 >> 1)] / 10 - 2800)
   const species = Float32Array.from(rows, (_, n) => [0, 1, 5, 8][(n >> 2) % 4]), stand = [rows, 16000, .5, species, 20000]
   const greens = new Uint8Array(read('geo/greens.bin')), { green } = greenness(greens)
@@ -511,11 +548,10 @@ test('the worker finds the same trees without room as the page, and the same gro
   const beside = parts.tiles.map(({ position }, tile) => besideGrid(position, tile, 1401))
   assert.deepEqual(near, groves(...stand, cover, beside, 1401, greens))
   assert.ok(near.length === 196 && groves(...stand, cover, beside, 1401).some(four => !four), 'nothing at all for a bare tile')
-  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
-  assert.deepEqual(parts.grass, roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)))
+  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'stands', 'little', 'grass', 'groves'], 'each as soon as there is all that it takes')
   assert.deepEqual(parts.cliffs, cragShapes(crags))
   const nobody = groundCrew(town, paved, heights, () => plan, null)
-  assert.equal(await nobody.crowded(), null, 'the page asks for each tree itself')
+  assert.equal(await nobody.stands(), null, 'the page goes through the survey itself')
   nobody.survey(survey.buffer)
   nobody.planted(...stand, cover, greens)
   assert.equal(await nobody.groves(), null, 'and spreads the woods itself')
@@ -536,6 +572,30 @@ test('the old trees come from the worker whole, with the dice for their needles 
   const crew = groundCrew({}, [], heights, () => plan, () => worker = { postMessage() {}, terminate() {} })
   worker.onmessage({ data: ['trees', moved] })
   assert.equal(await crew.trees(() => 'own'), moved)
+})
+
+test('small plants and animals have the same shapes from the worker as from the page', () => {
+  const sent = littleShapes(), buffers = buffersIn(sent), moved = structuredClone(sent, { transfer: buffers })
+  assert.ok(new Set(buffers).size === buffers.length && buffers.every(buffer => !buffer.byteLength), 'nothing is copied')
+  const shapes = () => {
+    const scene = new T.Scene(), found = []
+    forageView(scene, new T.PerspectiveCamera(), [], () => 0, { value: new T.Vector3() }, { value: 0 }, false)
+    insectView(scene)
+    birdView(scene)
+    scene.traverse(({ geometry }) => { if (geometry) found.push(geometry) })
+    return found
+  }
+  const own = shapes()
+  bring(moved)
+  const brought = shapes()
+  for (const [i, { attributes, index, userData }] of own.entries()) {
+    const other = brought[i], lists = Object.keys(attributes).sort()
+    assert.deepEqual(Object.keys(other.attributes).sort(), lists)
+    for (const name of lists) for (const key of ['array', 'itemSize', 'normalized']) assert.deepEqual(other.attributes[name][key], attributes[name][key], name)
+    assert.deepEqual([other.index?.array, other.userData], [index?.array, userData])
+  }
+  const used = new Set(brought.flatMap(({ attributes, index }) => [...Object.values(attributes), index].map(list => list?.array)))
+  assert.ok(Object.values(moved).every(({ userData, ...lists }) => Object.values(lists).every(list => used.has(list))), 'nothing is made in vain')
 })
 
 test('some meshes stand in the scene from the start and take their shapes from the worker later', async t => {

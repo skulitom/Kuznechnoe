@@ -1,6 +1,6 @@
 import { goodMushrooms } from './mushroomPlan.js'
 import { inPieces, wholeFish } from './fishPlan.js'
-import { bounds } from './walk.js'
+import { bounds } from './outskirts.js'
 
 // A campfire: how it burns, what it does to bread, sausages and potatoes, and
 // how friends are told about it. Wood is counted in sticks.

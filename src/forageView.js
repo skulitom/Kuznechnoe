@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { berryGeometry, blueberryBush, burdockGeometry, burGeometry, burSize, clockSize, dandelionGeometry, lingonberryBush, looseMaterial, nettleClump, plantainRosette, plantMaterial, raspberryCanes, seedGeometry, silkMaterial, strawberryGeometry } from './forageModel.js'
+import { berryGeometry, burGeometry, burSize, clockSize, forageShapes, looseMaterial, plantMaterial, seedGeometry, silkMaterial } from './forageModel.js'
 import { maxSeeds } from './dandelion.js'
 import { ripe } from './foragePlan.js'
+import { readyMade } from './unshaped.js'
 
 const { hypot } = Math
 export const maxLoose = 72
@@ -25,23 +26,24 @@ export function forageView(scene, camera, plants, ground, season, breeze, small,
     group.add(mesh)
     return mesh
   }
+  const shape = name => readyMade(name, forageShapes[name])
   const far = small ? 46 : 78, close = small ? 9 : 15, edge = small ? 4.5 : 8, lawn = small ? 20 : 34
   const layers = [
-    { kind: 'strawberry', from: 0, to: small ? 17 : 27, last: true, mesh: batch(strawberryGeometry(), 96, material) },
-    { kind: 'burdock', from: 0, to: close, reach: far, mesh: batch(burdockGeometry(true), 12, material) },
-    { kind: 'burdock', from: close, to: far, last: true, mesh: batch(burdockGeometry(false), 40, material) },
-    { kind: 'dandelion', from: 0, to: edge, reach: lawn, mesh: batch(dandelionGeometry(true), 30, material) },
-    { kind: 'dandelion', from: edge, to: lawn, last: true, mesh: batch(dandelionGeometry(false), 64, material) },
-    { kind: 'blueberry', from: 0, to: edge, reach: lawn, mesh: batch(blueberryBush(true), 34, material) },
-    { kind: 'blueberry', from: edge, to: lawn, last: true, mesh: batch(blueberryBush(false), 80, material) },
-    { kind: 'lingonberry', from: 0, to: edge, reach: lawn, mesh: batch(lingonberryBush(true), 40, material) },
-    { kind: 'lingonberry', from: edge, to: lawn, last: true, mesh: batch(lingonberryBush(false), 80, material) },
-    { kind: 'raspberry', from: 0, to: close, reach: far, mesh: batch(raspberryCanes(true), 16, material) },
-    { kind: 'raspberry', from: close, to: far, last: true, mesh: batch(raspberryCanes(false), 48, material) },
-    { kind: 'nettle', from: 0, to: close, reach: far, mesh: batch(nettleClump(true), 30, material) },
-    { kind: 'nettle', from: close, to: far, last: true, mesh: batch(nettleClump(false), 110, material) },
-    { kind: 'plantain', from: 0, to: edge, reach: lawn, mesh: batch(plantainRosette(true), 40, material) },
-    { kind: 'plantain', from: edge, to: lawn, last: true, mesh: batch(plantainRosette(false), 120, material) },
+    { kind: 'strawberry', from: 0, to: small ? 17 : 27, last: true, mesh: batch(shape('strawberry'), 96, material) },
+    { kind: 'burdock', from: 0, to: close, reach: far, mesh: batch(shape('burdock'), 12, material) },
+    { kind: 'burdock', from: close, to: far, last: true, mesh: batch(shape('far burdock'), 40, material) },
+    { kind: 'dandelion', from: 0, to: edge, reach: lawn, mesh: batch(shape('dandelion'), 30, material) },
+    { kind: 'dandelion', from: edge, to: lawn, last: true, mesh: batch(shape('far dandelion'), 64, material) },
+    { kind: 'blueberry', from: 0, to: edge, reach: lawn, mesh: batch(shape('blueberry'), 34, material) },
+    { kind: 'blueberry', from: edge, to: lawn, last: true, mesh: batch(shape('far blueberry'), 80, material) },
+    { kind: 'lingonberry', from: 0, to: edge, reach: lawn, mesh: batch(shape('lingonberry'), 40, material) },
+    { kind: 'lingonberry', from: edge, to: lawn, last: true, mesh: batch(shape('far lingonberry'), 80, material) },
+    { kind: 'raspberry', from: 0, to: close, reach: far, mesh: batch(shape('raspberry'), 16, material) },
+    { kind: 'raspberry', from: close, to: far, last: true, mesh: batch(shape('far raspberry'), 48, material) },
+    { kind: 'nettle', from: 0, to: close, reach: far, mesh: batch(shape('nettle'), 30, material) },
+    { kind: 'nettle', from: close, to: far, last: true, mesh: batch(shape('far nettle'), 110, material) },
+    { kind: 'plantain', from: 0, to: edge, reach: lawn, mesh: batch(shape('plantain'), 40, material) },
+    { kind: 'plantain', from: edge, to: lawn, last: true, mesh: batch(shape('far plantain'), 120, material) },
   ]
   for (const layer of layers) {
     layer.trait = new T.InstancedBufferAttribute(new Float32Array(layer.mesh.instanceMatrix.count * 4), 4).setUsage(T.DynamicDrawUsage)

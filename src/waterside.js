@@ -27,7 +27,7 @@ export function waterline(lakes, streams) {
 
 // Adds rows of numbers to a list of plants, and stones to the rocks: seven numbers each for turn, size and place.
 export function sow(rows, list) {
-  for (const v of rows) list.push(v)
+  for (let i = 0; i < rows.length; i++) list.push(rows[i])
 }
 export function strewStones(stones, rocks) {
   for (let i = 0; i < stones.length; i += 7) {

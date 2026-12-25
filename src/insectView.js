@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { bees, butterflies, mostBees, mostButterflies } from './insectPlan.js'
 import { paintLater } from './latePaint.js'
 import { outsideView, viewSlope } from './spatialBatches.js'
+import { readyMade } from './unshaped.js'
 
 const { PI, sin, cos, min, max, hypot } = Math
 
@@ -351,6 +352,9 @@ function beeWings() {
     wing([[.03, .15], [.3, .1], [.5, .06], [.52, -.03], [.38, -.09], [.14, 0]], s, .12, none),
   ])).deleteAttribute('uv')
 }
+export const insectShapes = { 'bee wings': beeWings }
+for (const { id } of butterflies) insectShapes[id] = () => butterflyGeometry(id)
+for (const { id } of bees) insectShapes[id] = () => beeGeometry(id)
 
 // Wings turn about the body in the vertex shader. Each insect sends the
 // angle, how far they are folded back, and how light its colours are.
@@ -400,9 +404,10 @@ export function insectView(scene) {
   const fur = hinged(new T.MeshLambertMaterial({ vertexColors: true }), { key: 'bee', hinge: [.05, .2] })
   const clear = hinged(new T.MeshLambertMaterial({ color: 0xdfe6ea, transparent: true, opacity: .42, depthWrite: false }), { key: 'bee-wing', hinge: [.05, .2] })
   const meshes = {}
-  for (const { id } of butterflies) meshes[id] = batch(butterflyGeometry(id), scales, mostButterflies)
-  for (const { id } of bees) meshes[id] = batch(beeGeometry(id), fur, mostBees)
-  const fans = batch(beeWings(), clear, mostBees)
+  const shape = name => readyMade(name, insectShapes[name])
+  for (const { id } of butterflies) meshes[id] = batch(shape(id), scales, mostButterflies)
+  for (const { id } of bees) meshes[id] = batch(shape(id), fur, mostBees)
+  const fans = batch(shape('bee wings'), clear, mostBees)
   const all = [...Object.values(meshes), fans]
 
   const matrix = new T.Matrix4(), turn = new T.Quaternion(), tilt = new T.Euler(0, 0, 0, 'YXZ'), at = new T.Vector3(), size = new T.Vector3(), forward = new T.Vector3()

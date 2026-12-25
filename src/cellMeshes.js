@@ -10,6 +10,14 @@ function sequence(length) {
   return ids
 }
 
+const noBounds = () => [Infinity, -Infinity, Infinity, -Infinity]
+function widen(bounds, x, z) {
+  if (x < bounds[0]) bounds[0] = x
+  if (x > bounds[1]) bounds[1] = x
+  if (z < bounds[2]) bounds[2] = z
+  if (z > bounds[3]) bounds[3] = z
+}
+
 // Order the faces so each leaf covers a compact piece of ground. Faces keep
 // their original order inside a leaf, including thin decals over a surface.
 export function faceCells(position, index, stride = 3, limit = 24000, span = 220) {
@@ -24,18 +32,11 @@ export function faceCells(position, index, stride = 3, limit = 24000, span = 220
     x[i] = sx / stride
     z[i] = sz / stride
   }
-  const cells = [], stack = [sequence(faces)]
+  // Both halves of a list stay in its place, one behind the other. Their bounds are known once they are told apart.
+  const cells = [], spare = new Uint32Array(faces), stack = [[sequence(faces), noBounds()]]
+  for (let i = 0; i < faces; i++) widen(stack[0][1], x[i], z[i])
   while (stack.length) {
-    const list = stack.pop()
-    let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity
-    for (let i = 0; i < list.length; i++) {
-      const u = x[list[i]], w = z[list[i]]
-      if (u < west) west = u
-      if (u > east) east = u
-      if (w < north) north = w
-      if (w > south) south = w
-    }
-    const wide = east - west > south - north
+    const [list, [west, east, north, south]] = stack.pop()
     // Small leaves cost more in draw calls than they save in vertices.
     if (list.length <= limit || Math.max(east - west, south - north) < span) {
       const part = new Uint32Array(list.length * stride)
@@ -44,20 +45,23 @@ export function faceCells(position, index, stride = 3, limit = 24000, span = 220
       cells.push(part)
       continue
     }
-    const axis = wide ? x : z, middle = wide ? (west + east) / 2 : (north + south) / 2
-    let count = 0
-    for (let i = 0; i < list.length; i++) if (axis[list[i]] < middle) count++
-    const near = new Uint32Array(count), far = new Uint32Array(list.length - count)
-    for (let i = 0, a = 0, b = 0; i < list.length; i++)
-      if (axis[list[i]] < middle) near[a++] = list[i]
-      else far[b++] = list[i]
-    stack.push(far, near)
+    const wide = east - west > south - north, axis = wide ? x : z, middle = wide ? (west + east) / 2 : (north + south) / 2
+    const near = noBounds(), far = noBounds()
+    let a = 0, b = 0
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i], first = axis[f] < middle
+      if (first) list[a++] = f
+      else spare[b++] = f
+      widen(first ? near : far, x[f], z[f])
+    }
+    list.set(spare.subarray(0, b), a)
+    stack.push([list.subarray(a), far], [list.subarray(0, a), near])
   }
   return cells
 }
 
-// The same as computeBoundingSphere, straight from the numbers.
-function sphereAround(position) {
+// The same as computeBoundingSphere, straight from the numbers. Nothing for a shape that reaches farther.
+function sphereAround(position, reach) {
   const { array, itemSize, count } = position
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity
   for (let i = 0, k = 0; i < count; i++, k += itemSize) {
@@ -69,6 +73,7 @@ function sphereAround(position) {
     if (z < z0) z0 = z
     if (z > z1) z1 = z
   }
+  if (Math.max(x1 - x0, z1 - z0) > 2 * reach) return
   const x = (x0 + x1) * .5, y = (y0 + y1) * .5, z = (z0 + z1) * .5
   let most = 0
   for (let i = 0, k = 0; i < count; i++, k += itemSize) {
@@ -122,18 +127,20 @@ export function cullCells(scene, least = 18000, reach = 110) {
     if (count / stride < least || !meshes.every(eligible)) continue
     if (!geometry.boundingSphere) {
       if (position.isInterleavedBufferAttribute || geometry.morphAttributes.position) geometry.computeBoundingSphere()
-      else geometry.boundingSphere = sphereAround(position)
+      else geometry.boundingSphere = sphereAround(position, reach) ?? null
     }
     const span = geometry.userData.cellSpan
-    if (!span && !(geometry.boundingSphere.radius > reach)) continue
+    if (!span && geometry.boundingSphere && !(geometry.boundingSphere.radius > reach)) continue
     const index = geometry.index?.array ?? sequence(count)
     const cells = faceCells(position, index, stride, undefined, span)
-    if (cells.length < 2) continue
-    const pack = position.count > 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute
+    if (cells.length < 2) {
+      geometry.boundingSphere ??= sphereAround(position)
+      continue
+    }
     cells.forEach((part, i) => {
       const piece = i ? new T.BufferGeometry() : geometry
       if (i) for (const [name, value] of Object.entries(geometry.attributes)) piece.setAttribute(name, value)
-      piece.setIndex(new pack(part, 1))
+      piece.setIndex(new T.BufferAttribute(position.count > 65535 ? part : new Uint16Array(part), 1))
       piece.boundingBox = measure(piece)
       piece.boundingSphere = piece.boundingBox.getBoundingSphere(new T.Sphere())
       // Leave room for raised winter surfaces and decals.

@@ -7,7 +7,9 @@ import { treeLimbs, treeShape } from '../src/treeDetail.js'
 import { drawnKinds, shapeOf } from '../src/treeKinds.js'
 import { climbTrees, closer, swayed } from '../src/climbTrees.js'
 import { climbable } from '../src/climbable.js'
-import { everywhere, sampler } from '../src/landscape.js'
+import { sampler } from '../src/landscape.js'
+import { atOnce } from '../src/frameBudget.js'
+import { everywhere, surveyedTrees } from '../src/surveyedTrees.js'
 import { noRoom } from '../src/treeRoom.js'
 import { walker } from '../src/walk.js'
 import { trailWalker } from '../src/trailWalker.js'
@@ -172,15 +174,30 @@ test('anybody can jump at a trunk, climb into the crown, go round the stem and c
   }
 })
 
+// The whole forest on a bare map. Every page draws its random numbers from the start, so each gets the module for itself.
+const read = name => { const b = readFileSync(new URL('../public/geo/' + name, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
+const H = sampler(new Int16Array(read('height.bin'))), trees = new Uint16Array(read('trees.bin')), roads = { blocked: () => false }, room = noRoom(roads, H, () => false)
+async function grow(page, small, crowded, exposed = () => false, surveyed) {
+  const { forest } = await import('../src/landscape.js?' + page), scene = new T.Scene(), quiet = new Proxy({}, { get: () => () => {} })
+  const plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [], posts: [] }
+  const woods = forest(scene, trees, crowded, H, { value: new T.Vector3() }, small, false, roads, plants, { value: 0 }, exposed, H, () => false, quiet, { value: 0 }, undefined, undefined, undefined, surveyed)
+  return { ...woods, scene, plants }
+}
+
+test('the forest is the same if the worker has gone through the survey', async () => {
+  // The bog is only known to the page.
+  const bog = (x, z) => Math.sin(.011 * x) + Math.cos(.013 * z) > 1.2
+  const surveyed = atOnce(surveyedTrees(trees, { crowded: room, H, roads, ground: H, drowned: () => false, foothold: (x, z) => [x, z], clear: () => true }))
+  const own = await grow('own', false, (x, z, h) => bog(x, z) || room(x, z, h), bog), sent = await grow('sent', false, bog, bog, surveyed)
+  assert.deepEqual(sent.stand, own.stand)
+  assert.deepEqual(sent.plants, own.plants)
+  assert.ok(own.stand[1] > 150000 && own.stand[1] < 230000 && own.bushes.length > 10000 && own.plants.meadow.length > 100000, `${own.stand[1]} trees, ${own.bushes.length / 3} bushes, ${own.plants.meadow.length / 4} tufts`)
+  for (let i = 0; i < own.stand[0].length; i += 4) if (i < 4 * own.stand[1] && bog(own.stand[0][i], own.stand[0][i + 2])) assert.fail('a tree in the bog')
+})
+
 test('a phone grows the same forest as a computer, only with fewer low trees', async () => {
-  const read = name => { const b = readFileSync(new URL('../public/geo/' + name, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
-  const H = sampler(new Int16Array(read('height.bin'))), trees = new Uint16Array(read('trees.bin')), quiet = new Proxy({}, { get: () => () => {} })
-  const roads = { blocked: () => false }, crowded = noRoom(roads, H, () => false)
-  // Every page draws its random numbers from the start, so each gets the module for itself.
   const woods = async small => {
-    const { forest } = await import('../src/landscape.js?small=' + small)
-    const scene = new T.Scene(), plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [], posts: [] }
-    const { stand: [base, count, share, , total], climbs } = forest(scene, trees, crowded, H, { value: new T.Vector3() }, small, false, roads, plants, { value: 0 }, () => false, H, () => false, quiet, { value: 0 })
+    const { stand: [base, count, share, , total], climbs, scene } = await grow('small=' + small, small, room)
     assert.equal(total, base.length / 4, 'the ground hears of every tree')
     const rows = new Map(), shapes = new Map()
     for (let i = 0; i < base.length / 4; i++) rows.set(base[4 * i] + ' ' + base[4 * i + 2], base.slice(4 * i, 4 * i + 4).join(' '))

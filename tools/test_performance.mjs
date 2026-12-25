@@ -10,7 +10,8 @@ import { cell, usedParts } from './usedPhotos.mjs'
 import { gaps } from './solidWalls.mjs'
 import { layouts, unpack } from '../src/dataPack.js'
 import { maskPath, masks, piece, pieceAt, pieces, texturePath } from '../src/sceneAssets.js'
-import { batchBox, billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
+import { grassTiles } from '../src/cutGrass.js'
+import { batchBox, billboards, billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
 import { solidHouses } from '../src/solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from '../src/stillScene.js'
@@ -279,6 +280,18 @@ test('culling keeps billboard attributes aligned and includes the tips of crowns
     }
   }
   assert.deepEqual(seen.sort(), [0, 1, 2, 3])
+})
+
+test('grass that comes in tiles is cut into the same pieces, with the same bounds', () => {
+  const rows = Array.from({ length: 1200 }, (_, n) => n % 4 === 1 ? Math.sin(n) : n % 4 === 3 ? Math.cos(n) : 300 * Math.sin(1.7 * n)), source = new T.InstancedBufferGeometry(), material = new T.ShaderMaterial()
+  source.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(rows), 4))
+  const own = billboardTiles(source, material, 160), sent = grassTiles(rows, 160)
+  assert.ok(own.length > 9 && own.length === sent.length)
+  for (const [i, { base, box, high }] of sent.entries()) {
+    const geo = new T.InstancedBufferGeometry(), { geometry } = own[i]
+    billboards(geo, material, new T.Box3(new T.Vector3().fromArray(box), new T.Vector3().fromArray(box, 3)), high)
+    assert.deepEqual([base, geo.boundingSphere], [geometry.attributes.base.array, geometry.boundingSphere])
+  }
 })
 
 test('forest batches keep all nearby trees, crop distant bands and restore them for shadows', () => {

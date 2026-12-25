@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { headCount } from './foragePlan.js'
 
 const { sin, cos, PI, sqrt, min, max, round, floor } = Math
 const up = new T.Vector3(0, 1, 0)
@@ -763,7 +762,8 @@ export function burdockGeometry(fine = true) {
     const size = .25 - .035 * i
     b.leaf(v(.04, y, a), a, .5, size, size * .72, { region: 'burdock', droop: .45, fold: .2, wave: .03, id: part.frond, across: 2, along: 4 })
   }
-  for (let j = 0; j < headCount / 3; j++) {
+  // As many as `headCount` in foragePlan.js.
+  for (let j = 0; j < 4; j++) {
     const a = j * 2.4 + .3, y = [1.24, 1.0, .86, .74][j], r = [.05, .24, .3, .33][j], h = y + [.17, .24, .2, .17][j]
     const foot = new T.CatmullRomCurve3(stem).getPoint(min(1, y / 1.26)), fork = v(r, h, a)
     b.tube([foot, foot.clone().lerp(fork, .5).add(v(.03, -.03, a)), fork], [.0085, .005], [0x8a6a55, 0x8f8b5a], part.stem, 0, 5)
@@ -843,6 +843,16 @@ export function plantainRosette(fine = true) {
     } else b.tube([neck, tip], [.0056, .0038], 0x7c8547, part.stalk, 0, 3)
   }
   return b.geometry()
+}
+
+// The plants of forageView.js by name. From farther off all but the low strawberries have a plainer shape.
+export const forageShapes = { strawberry: strawberryGeometry }
+for (const [name, make] of Object.entries({
+  burdock: burdockGeometry, dandelion: dandelionGeometry, blueberry: blueberryBush, lingonberry: lingonberryBush,
+  raspberry: raspberryCanes, nettle: nettleClump, plantain: plantainRosette,
+})) {
+  forageShapes[name] = () => make(true)
+  forageShapes['far ' + name] = () => make(false)
 }
 
 // One plantain leaf by itself, stalk at the origin and the tip up +Y. It is

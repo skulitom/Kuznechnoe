@@ -5,12 +5,12 @@ import { undergrowth } from './undergrowth.js'
 import { pineSprays } from './bogForest.js'
 import { rockShip } from './rockShip.js'
 import { forestRuins } from './forestRuins.js'
-import { ruinsZone, ruinsLocal, ruinsFloor, pitEdge, trackMargin, ridge, ridgePoint } from './forestPlan.js'
+import { ruinsZone, ruinsLocal, pitEdge, trackMargin, ridge, ridgePoint } from './forestPlan.js'
 import { ridgeDice, rise } from './ridgeShapes.js'
 import { unshaped } from './unshaped.js'
 
 import { hill, hillRock, hillTrees } from './lookout.js'
-import { schoolSide } from './rockWork.js'
+import { ridgeLevel } from './rockWork.js'
 import { bankTrees } from './gagarinaFork.js'
 import { outcrop, rockRoots } from './outcrop.js'
 import { schoolRock } from './schoolRock.js'
@@ -80,18 +80,7 @@ export function ridgeDetails(scene, H, season, assets, plants, roads, reduced, o
   scene.add(bare)
   const hillLevel = outcrop(scene, hillRock, H, season, assets, hillShape)
   const schoolLevel = schoolRock(scene, H, season, assets, plants, overcast, schoolShape)
-  function level(x, z, base) {
-    if (z < schoolSide) return schoolLevel(x, z, base)
-    if (ruinsZone(x, z)) return ruinsFloor(x, z, base)
-    if (z < -7) return hillLevel(x, z, base)
-    if (x < 1064 || x > 1154 || z > 180) return base
-    for (const s of [ridge]) {
-      const [u, v] = planCoordinates(s, x, z)
-      if (Math.abs(u) > s.rx || Math.abs(v) > s.rz) continue
-      return base + Math.max(0, rise(u, v))
-    }
-    return base
-  }
+  const level = ridgeLevel(hillLevel, schoolLevel)
   forestRuins(scene, H, season, assets, plants, rand)
   const needles = undergrowth(scene, H, season, assets, plants, roads, rand, ridgePoint, (x, z) => level(x, z, H(x, z)))
   pineSprays(scene, needles, season, overcast, rand)

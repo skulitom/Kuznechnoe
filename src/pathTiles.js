@@ -1,0 +1,82 @@
+// Which paths run through each of the terrain's 4 m squares.
+export const cell = 4
+const key = (x, z) => x * 65536 + z
+const side = 1404, half = side / 2
+const clamp = t => Math.min(1, Math.max(0, t))
+
+// `wooded` tells where a path runs under trees. The worker for the ground starts from the `ways` of the page.
+export function pathTiles(wooded, given = []) {
+  const drawn = new Map(), bare = new Map(), ways = []
+  // Most plants stand in a square without any path. One look at this table settles that.
+  const crossed = new Uint8Array(side * side)
+  // The share of a link that lies in a wood, so that the edge of a wood is not a hard line.
+  const woods = (x, z, dx, dz) => [0, .25, .5, .75, 1].filter(t => wooded?.(x + t * dx, z + t * dz)).length / 5
+  function add(points, width, gravel = false, tiles = drawn) {
+    ways.push([points.map(({ x, z }) => ({ x, z })), width, tiles === bare])
+    const r = width * .5
+    // Allow for scattered grit and tufts leaning in from the verge.
+    const reach = r + .65
+    for (let i = 1; i < points.length; i++) {
+      const { x, z } = points[i - 1]
+      const dx = points[i].x - x, dz = points[i].z - z
+      const length2 = dx * dx + dz * dz
+      if (length2 < .0001) continue
+      const part = { x, z, dx, dz, inv: 1 / length2, r, gravel, wood: woods(x, z, dx, dz) }
+      // Clip the centreline to each expanded row before finding its columns.
+      // This keeps long diagonal trails linear in length.
+      const low = Math.floor((Math.min(z, z + dz) - reach) / cell)
+      const high = Math.floor((Math.max(z, z + dz) + reach) / cell)
+      for (let j = low; j <= high; j++) {
+        const a = dz ? clamp((j * cell - reach - z) / dz) : 0
+        const b = dz ? clamp(((j + 1) * cell + reach - z) / dz) : 1
+        const first = Math.floor((x + Math.min(a * dx, b * dx) - reach) / cell)
+        const last = Math.floor((x + Math.max(a * dx, b * dx) + reach) / cell)
+        for (let k = first; k <= last; k++) {
+          const id = key(k, j)
+          let tile = tiles.get(id)
+          if (!tile) {
+            tile = { x: k * cell, z: j * cell, parts: [] }
+            tiles.set(id, tile)
+            if (Math.min(k, j) >= -half && Math.max(k, j) < half) crossed[(k + half) * side + j + half] = 1
+          }
+          tile.parts.push(part)
+        }
+      }
+    }
+  }
+
+  // Paving that is drawn elsewhere, and only has to stay free of plants.
+  const keepClear = (points, width) => add(points.map(([x, z]) => ({ x, z })), width / .82, false, bare)
+
+  function under(tile, x, z, margin) {
+    if (!tile) return false
+    for (const s of tile.parts) {
+      const u = x - s.x, v = z - s.z
+      const t = clamp((u * s.dx + v * s.dz) * s.inv)
+      if ((u - t * s.dx) ** 2 + (v - t * s.dz) ** 2 < (s.r * .82 + margin) ** 2) return true
+    }
+    return false
+  }
+
+  // The verge generator runs after the model is built. Filter at the end
+  // so replacement routes also clear tufts seeded alongside the old ways.
+  function trim(rows, stride = 4) {
+    let kept = 0
+    const keep = i => {
+      if (i !== kept) for (let j = 0; j < stride; j++) rows[kept + j] = rows[i + j]
+      kept += stride
+    }
+    for (let i = 0; i < rows.length; i += stride) {
+      const x = rows[i], z = rows[i + 2]
+      const k = Math.floor(x / cell), j = Math.floor(z / cell), known = k >= -half && k < half && j >= -half && j < half
+      if (known && !crossed[(k + half) * side + j + half]) { keep(i); continue }
+      const id = key(k, j)
+      const crown = stride === 8 && (rows[i + 4] >= 8 || rows[i + 7] < 0)
+      const margin = Math.min(.57, rows[i + 3] * (stride === 8 ? .7 : .36))
+      if (crown || !under(drawn.get(id), x, z, margin) && !under(bare.get(id), x, z, margin)) keep(i)
+    }
+    rows.length = kept
+  }
+  for (const [points, width, clear] of given) add(points, width, false, clear ? bare : drawn)
+  return { drawn, ways, add, keepClear, trim }
+}

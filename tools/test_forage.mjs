@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events'
 import * as T from 'three'
 import { blueberryPatches, burdockStands, clearPatches, crops, cropAt, dandelionPatches, dryBurs, findIds, findOrder, finds, handful, isFind, mouthful, raspberryPatches, ripe, strawberryPatches, wildSpots } from '../src/foragePlan.js'
 import { blowTime, breathAt, breathFor, dandelionPlay, fluffLeft, inPuff, maxSeeds, puffs, readBlow } from '../src/dandelion.js'
-import { clockModel } from '../src/forageModel.js'
+import { clockModel, forageShapes, part } from '../src/forageModel.js'
 import { findsHand } from '../src/carryHand.js'
 import { bodyParts, eatTime, foragePlay, looseLife, maxWorn, readBur, readStick, readWorn, throwTime, wornLife, writeStick, writeWorn } from '../src/forage.js'
 import { forageView } from '../src/forageView.js'
@@ -78,6 +78,13 @@ test('tall grass makes way for a patch and the rest stays', () => {
   const [x, z] = strawberryPatches[0], rows = [x, 5, z, .5, x + .3, 5, z, .1, x + 30, 5, z, .5]
   clearPatches(rows)
   assert.deepEqual(rows, [x + .3, 5, z, .1, x + 30, 5, z, .5])
+})
+
+test('a burdock bears as many heads as can be picked from it', () => {
+  const heads = new Set(), { array } = forageShapes.burdock().attributes.part
+  for (let i = 0; i < array.length; i += 2) if (array[i] === part.fruit) heads.add(array[i + 1])
+  assert.equal(heads.size, crops.burdock.most)
+  assert.equal(Math.max(...heads), crops.burdock.most - 1)
 })
 
 test('each plant has its season', () => {

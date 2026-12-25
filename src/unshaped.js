@@ -25,6 +25,21 @@ export function settle(shapes) {
   waiting.clear()
 }
 
+// The shapes of small plants and animals come from the worker too, before the page asks for them by name. It works
+// out those that are missing.
+const made = new Map()
+export const bring = shapes => { for (const name in shapes) made.set(name, shapes[name]) }
+export function readyMade(name, make) {
+  if (!made.has(name)) return make()
+  const { index, userData, ...lists } = made.get(name), shape = new T.BufferGeometry(), points = lists.position.length / 3
+  // Only the shape holds the numbers from now on, so a phone can let go of them.
+  made.delete(name)
+  for (const list in lists) shape.setAttribute(list, new T.BufferAttribute(lists[list], lists[list].length / points))
+  if (index) shape.setIndex(new T.BufferAttribute(index, 1))
+  shape.userData = userData
+  return shape
+}
+
 // Only the numbers of a shape, which can leave a worker without a copy.
 export function numbers({ attributes, index }) {
   const lists = index ? { index: index.array } : {}

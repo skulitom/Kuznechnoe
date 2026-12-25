@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { birdIds, birds } from './birdPlan.js'
 import { mostSeeds } from './feedPlan.js'
 import { outsideView, viewSlope } from './spatialBatches.js'
+import { readyMade } from './unshaped.js'
 
 const { PI, abs, cos, floor, hypot, max, min, sin, sqrt } = Math
 const mix = (a, b, t) => a + (b - a) * t
@@ -420,7 +421,7 @@ export function birdView(scene) {
   }
   const meshes = {}
   for (const id of birdShapes) {
-    const geometry = birdGeometry(id)
+    const geometry = readyMade(id, () => birdGeometry(id))
     meshes[id] = batch(geometry, feathers(geometry.userData.hinge, geometry.userData.joints), most[id] ?? 30, true)
   }
   const flat = more => new T.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, ...more })

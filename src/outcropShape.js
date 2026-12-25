@@ -108,6 +108,20 @@ export function outcropLevel(site, { height, relief }) {
   }
 }
 
+// The height on several pieces of rock that lie together. Most questions are about places far from all of them.
+export function outcrops(sites, levels) {
+  const side = k => sites.map(({ box }) => box[k])
+  const west = Math.min(...side(0)), north = Math.min(...side(1)), east = Math.max(...side(2)), south = Math.max(...side(3))
+  const together = (x, z, y) => {
+    if (x < west || x > east || z < north || z > south) return y
+    for (const level of levels) y = level(x, z, y)
+    return y
+  }
+  // For hands and boots.
+  together.faces = (...box) => { for (const level of levels) level.faces(...box) }
+  return together
+}
+
 // And so do the hands, see climb.js: every triangle that reaches into a box.
 export function outcropFaces(site, { height, relief }) {
   const { west, north, east, south, c, s, x0, z0, wide, deep, cols, rows, step } = frame(site)

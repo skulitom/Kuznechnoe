@@ -13,15 +13,15 @@ export const hash = (x, z, k) => {
 // `trees` has x, y, z and a height for each tree, `count` of them, and every
 // one is filed under its corner of the forest.
 export function treeIndex(trees, count) {
-  const start = new Uint32Array(size * size + 1), filed = new Uint32Array(count)
-  const where = n => {
+  const start = new Uint32Array(size * size + 1), filed = new Uint32Array(count), where = new Int32Array(count)
+  for (let n = 0; n < count; n++) {
     const i = floor(trees[4 * n] / cell), j = floor(trees[4 * n + 2] / cell)
-    return inside(i) && inside(j) ? key(i, j) : -1
+    where[n] = inside(i) && inside(j) ? key(i, j) : -1
+    if (where[n] >= 0) start[where[n] + 1]++
   }
-  for (let n = 0; n < count; n++) if (where(n) >= 0) start[where(n) + 1]++
   for (let k = 0; k < size * size; k++) start[k + 1] += start[k]
   const next = start.slice()
-  for (let n = 0; n < count; n++) if (where(n) >= 0) filed[next[where(n)]++] = n
+  for (let n = 0; n < count; n++) if (where[n] >= 0) filed[next[where[n]]++] = n
   const each = (x, z, r, visit) => {
     for (let i = floor((x - r) / cell); i <= floor((x + r) / cell); i++) for (let j = floor((z - r) / cell); j <= floor((z + r) / cell); j++) {
       if (!inside(i) || !inside(j)) continue

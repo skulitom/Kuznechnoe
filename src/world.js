@@ -90,6 +90,7 @@ import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { groundCrew, groundWorker } from './groundCrew.js'
 import { sow, strewStones, waterline, waterside } from './waterside.js'
+import { clearing, cutGrass, keepDry } from './cutGrass.js'
 import { roadsideGrass } from './roadsideGrass.js'
 import { noRoom, openGround } from './treeRoom.js'
 import { graniteField } from './granite.js'
@@ -103,8 +104,8 @@ import { quickSheets } from './sheetUpload.js'
 import { cutExcavation, ruinsLocal, ruinsZone, trackMargin, trail as ruinsTrail, wallDistance } from './forestPlan.js'
 import { camps } from './firePlan.js'
 import { meadow } from './meadow.js'
-import { plantPatches, wildPlants, partPlants } from './wildPlants.js'
-import { clearPatches, wildSpots } from './foragePlan.js'
+import { onArrival, partPlants, plantPatches, wildPlants } from './wildPlants.js'
+import { wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
 import { fallenSticks } from './fallenSticks.js'
 import { stickView } from './stickModel.js'
@@ -149,7 +150,7 @@ import { crossingFloor } from './levelCrossing.js'
 import { hillPaths, hillRock } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
 import { lateShapes } from './lateShapes.js'
-import { settle } from './unshaped.js'
+import { bring, settle } from './unshaped.js'
 import { cragPlan } from './cragPlan.js'
 import { cragMeshes, cragShapes } from './crags.js'
 import { cragField } from './cragField.js'
@@ -187,7 +188,7 @@ import { foodPhotos } from './foodModel.js'
 import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
 import { heath } from './heath.js'
-import { cragFaces, openHeath } from './rockWork.js'
+import { cragFaces, openHeath, rootLevel } from './rockWork.js'
 import { climbBlocks, climbFaces } from './climbPlan.js'
 import { browSite } from './churchScarp.js'
 import { loversBlocks } from './loversRockPlan.js'
@@ -442,7 +443,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const banked = await ground.banks()
   const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad } = await town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad, yards } = await town(
     scene,
     data,
     H,
@@ -565,18 +566,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
 
   await rest()
   const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
-  // Nothing that belongs in a meadow or a wood stands in a pond, or on the pavement by the station.
-  function keepDry(rows, stride = 4, covered = () => false) {
-    let kept = 0
-    for (let i = 0; i < rows.length; i += stride) {
-      if (streams.inPond(rows[i], rows[i + 2]) || (stride === 4 && onBendPaving(rows[i], rows[i + 2], 0)) || covered(rows[i], rows[i + 1], rows[i + 2])) continue
-      if (kept !== i) for (let k = 0; k < stride; k++) rows[kept + k] = rows[i + k]
-      kept += stride
-    }
-    rows.length = kept
-  }
   // Grass and flowers still get their turn, once all of them are there.
-  keepDry(plants.shrubs, 8)
+  keepDry(plants.shrubs, streams.inPond, 8)
   const greens = growth.ponds
   sow(greens.shrubs, plants.shrubs)
   sow(greens.grass, plants.meadow)
@@ -597,13 +588,17 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
   for (const [line, width] of [...doorways, ...shops.flatMap(shop => shop.doorsteps)]) walks.keepClear(line, width)
   walks.trim(plants.shrubs, 8)
+  // More of the short grass comes up in the openings of the woods, once the trees are planted.
+  const cleared = clearing(walks, streams.inPond, onPad, H), sown = { ...plants }
+  ground.mow(sown, walks.ways, yards())
+  plants.meadow = []
   // No fern comes up where berries or mushrooms grow.
   const smallGrowth = smallPlaces((x, z) => shoots.forget(x, z))
-  const crowded = await ground.crowded(), full = noRoom(trodden, streams.shoreHeight, open)
+  const surveyed = await ground.stands(), full = noRoom(trodden, streams.shoreHeight, open)
   const { refreshTrees, shoots, prepareSeasons, askViews, forgetViews, bushes, woods, posts, stems, climbs, stand } = await inTurns(plantForest(
     scene,
     new Uint16Array(trees),
-    (x, z, h, n) => stony(x, z) || (crowded ? crowded[n] : full(x, z, h)),
+    surveyed ? stony : (x, z, h) => stony(x, z) || full(x, z, h),
     streams.shoreHeight,
     season,
     small,
@@ -612,14 +607,14 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     plants,
     overcast,
     exposed,
-    // The trees of the cliffs grow on the ledges that are drawn, so that no trunk is stuck in a block.
-    (x, z) => onRock(x, z, (crags.front(x, z) ? cliffRock : crags).level(x, z, ridges(x, z, streams.treeGround(x, z)))),
+    rootLevel(streams, ridges, crags, cliffRock, onRock),
     streams.inside,
     shade,
     breeze,
     streams.inPond,
     (x, z) => smallGrowth.has(x, z) || !!lying?.covers(x, z, .1),
     (x, z) => cliffRock.foothold(x, z, H),
+    surveyed,
   ), rest)
   if (parallel) askViews(renderer)
   // Filed now, so that the first touch of a tree does not hold up a frame.
@@ -628,24 +623,16 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const landKind = landCover(data.areas)
   const fromAbove = new Uint8Array(await july), verdure = greenness(fromAbove)
   ground.planted(...stand, landKind.cover, fromAbove)
-  // Grass creeps over the edge of a paved yard, but what grows from the ground does not come up through
-  // the middle of it. Weeds in a joint are planted near the top of the paving and stay.
-  const underPad = (x, y, z) => onPad(x, z) && y < H(x, z) + .02 && onPad(x - .4, z) && onPad(x + .4, z) && onPad(x, z - .4) && onPad(x, z + .4)
-  // Keep the tufts off the paths and out of the strawberries.
-  const cleared = {
-    trim(rows, stride) {
-      walks.trim(rows, stride)
-      clearPatches(rows, stride)
-      keepDry(rows, stride, underPad)
-    },
-  }
   gather()
   await rest()
+  const cut = await ground.grass(() => cutGrass(sown, roadsideGrass(data.roads, streams.pondGround, roads), cleared)), short = cut.meadow.length
   cleared.trim(plants.meadow)
+  const everyMeadow = new Float64Array(short + plants.meadow.length)
+  everyMeadow.set(cut.meadow)
+  everyMeadow.set(plants.meadow, short)
+  Object.assign(plants, { grass: cut.grass, flowers: cut.flowers, meadow: everyMeadow })
   const grassVisibility = meadow(scene, plants.meadow, season, overcast, small, breeze)
-  const along = await ground.grass(() => roadsideGrass(data.roads, streams.pondGround, roads))
-  sow(along.tufts, plants.grass)
-  const roadside = verges(scene, along.sown, season, plants, overcast, breeze, cleared)
+  const roadside = verges(scene, cut.sown, season, plants, overcast, breeze, cut.tiles)
   plants.heath = [...await ground.heath(() => [
     ...heath([hillRock, schoolSite], ridges, H), ...heath([browSite], churchBrow, cliffTop),
     ...openHeath(H), ...heath(lovers.sites, lovers.level, cliffTop),
@@ -656,28 +643,24 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const patches = plantPatches(plants, roads, cleared, (x, z, gap) => streams.inside(x, z, gap) || streams.inPond(x, z))
   await rest()
   const atlas = plantAtlas()
-  // The plants of the forest join them once its trees are known.
-  let forestPlants
-  // So do those of the meadows, but they stay in lists of their own.
-  let fieldGround
-  const joined = new Map()
-  const lowPlants = {
-    get(key) {
-      const near = (forestPlants ?? patches).get(key), i = Math.round(key / 1000), more = fieldGround?.plot(i, key - 1000 * i).herbs
-      if (!more?.length) return near
-      if (!near?.length) return more
-      if (!joined.has(key)) {
-        const all = new Float32Array(near.length + more.length)
-        all.set(near)
-        all.set(more, near.length)
-        joined.set(key, all)
-      }
-      return joined.get(key)
-    },
-  }
-  const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas)
+  // The plants of the forest join them once its trees are known. So do those of the meadows, but they
+  // stay in lists of their own.
+  let forestPlants, fieldGround
+  const lowPlants = onArrival(key => {
+    const near = forestPlants.get(key), i = Math.round(key / 1000), more = fieldGround.plot(i, key - 1000 * i).herbs
+    if (!more.length) return near
+    if (!near?.length) return more
+    const all = new Float32Array(near.length + more.length)
+    all.set(near)
+    all.set(more, near.length)
+    return all
+  })
+  // The highest ground in a patch, and ten metres more for what grows on rocks.
+  const summit = (i, j) => 10 + Math.max(...Array.from({ length: 25 }, (_, k) => H(16 * i + 4 * (k % 5), 16 * j + 4 * Math.floor(k / 5))))
+  const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas, summit)
   await rest()
   const forage = wildSpots((x, z) => !trodden.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
+  bring(await ground.little())
   const showForage = forageView(scene, camera, forage, floor, season, breeze, small, (x, z, r, far) => lowBerries(x, z, r).concat(plantains(x, z, r), nettles(x, z, far)))
   const lakeAt = waterField(data.lakes)
   // Room for a campfire: soft level ground among the trees, away from roads,
@@ -720,7 +703,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r), grit: (x, z) => trodden.blocked(x, z, null, 2.5), seen: verdure,
   })
   // All that was to be planted stands by now, and the lists would stay for the whole walk.
-  for (const rows of [plants.trees, plants.shrubs, plants.grass, plants.meadow]) rows.length = 0
+  for (const rows of [plants.trees, plants.shrubs, sown.grass, sown.meadow, sown.flowers]) rows.length = 0
+  plants.grass = plants.meadow = []
   const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
   // Nothing grows up through the cairns.
   for (const { x, z } of tops) {
@@ -814,7 +798,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showSnakes = snakeView(scene)
   await rest()
   const insects = smallWings({
-    heads: flowerHeads({ patches, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
+    // After a jump the insects look round before any plant is drawn, so what grows in the woods there is set out for them.
+    heads: flowerHeads({ patches: { get: key => (lowPlants.get(key), patches.get(key)) }, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
       field: (i, j, season) => openFlowers(fieldGround.plot(i, j).blooms, season),
       open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1) }),
     ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
@@ -902,7 +887,6 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showCrickets = cricketView(scene, material => materials.prepare(material))
   let rippled = 0
   const cats = neighbourhoodCats(scene, H, trodden)
-  walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
   const showNotes = notesView(scene, reduced), showLost = lostView(scene), showTapes = tapeView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)

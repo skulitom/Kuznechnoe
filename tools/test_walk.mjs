@@ -145,7 +145,8 @@ import { addCrown, heldAt, plantShrub, plantTree } from '../src/treePlacement.js
 import { treeShade } from '../src/treeShade.js'
 import { driftingLeaves } from '../src/forestFloor.js'
 import { lilyBeds, waterLilies } from '../src/waterLilies.js'
-import { plantPatches, wildPlants } from '../src/wildPlants.js'
+import { partPlants, plantPatches, wildPlants } from '../src/wildPlants.js'
+import { everyPatch } from './everyPatch.mjs'
 import { nearbyTrees, treeLimits, treeShape } from '../src/treeDetail.js'
 import { footpaths, pathLift } from '../src/footpaths.js'
 import { roadProfiles, gravelWidth } from '../src/roadSurface.js'
@@ -4936,8 +4937,8 @@ test('wild plants reuse clear ground and leave treads, roads, the trail and wate
     grass.push(x, 10, z, i % 3 ? .63 : .18)
     meadow.push(1164 + x * .21, 20, 132 + z * .22, .58)
   }
-  const patches = plantPatches({ grass, meadow }, roads, walks, wet)
-  assert.deepEqual(patches, plantPatches({ grass, meadow }, roads, walks, wet))
+  const patches = everyPatch(plantPatches({ grass, meadow }, roads, walks, wet))
+  assert.deepEqual(patches, everyPatch(plantPatches({ grass, meadow }, roads, walks, wet)))
   const kinds = new Set()
   for (const rows of patches.values()) {
     for (let i = 0; i < rows.length; i += 5) {
@@ -4951,7 +4952,44 @@ test('wild plants reuse clear ground and leave treads, roads, the trail and wate
     }
   }
   assert.equal(kinds.size, 7)
-  assert.equal(plantPatches({ grass: [0, 0, 0, -.5], meadow: [] }, roads, walks, wet).size, 0)
+  assert.equal(everyPatch(plantPatches({ grass: [0, 0, 0, -.5], meadow: [] }, roads, walks, wet)).size, 0)
+})
+
+test('low plants come up the same whichever patch is asked for first, and stay small where that was wanted before', () => {
+  const grass = [], heath = []
+  for (let i = 0; i < 24000; i++) grass.push(i % 200 - 100 + .4 * Math.sin(i), 1, Math.floor(i / 200) - 60 + .4 * Math.cos(3 * i), .1 + i % 97 / 99)
+  for (let i = 0; i < 400; i++) heath.push(90 * Math.sin(i), 1, 55 * Math.cos(2.4 * i), .4, i % 3 === 0)
+  const plan = () => plantPatches({ grass, meadow: [], heath }, roadIndex([]), footpaths(), () => false)
+  const whole = everyPatch(plan()), keys = [...whole.keys()], late = plan(), spots = [[59.6, 3, 2.1], [-60, -60, 1.9], [16, 16, 1.5], [16.4, 15.8, 1.7]]
+  let count = 0
+  for (const rows of whole.values()) count += rows.length / 5
+  assert.ok(count > 8000 && keys.length > 80, count + ' plants in ' + keys.length)
+  // From the far end, and one spot before anything grows there, the next one after it.
+  for (const spot of spots) partPlants(whole, ...spot)
+  partPlants(late, ...spots[0])
+  for (const key of keys.reverse()) assert.ok(late.get(key) === late.get(key))
+  for (const spot of spots.slice(1)) partPlants(late, ...spot)
+  let small = 0
+  for (const [key, rows] of whole) {
+    assert.deepEqual(late.get(key), rows, 'patch ' + key)
+    for (let i = 0; i < rows.length; i += 5) small += spots.some(([x, z, r]) => Math.hypot(rows[i] - x, rows[i + 2] - z) < r) && rows[i + 3] < .14
+  }
+  assert.ok(small > 12, small + ' small ones')
+})
+
+test('flying high over the town sets out no low plants, and coming down does', () => {
+  let asked = 0
+  const patches = { get() { asked++; return new Float32Array([3, 12, 3, .5, 1]) } }
+  const stream = wildPlants(new THREE.Scene(), patches, { value: new THREE.Vector3() }, { value: 0 }, { value: 0 }, false, null, () => 12)
+  const camera = new THREE.PerspectiveCamera()
+  for (const x of [0, 40, 80]) {
+    camera.position.set(x, 90, 0)
+    stream(camera)
+  }
+  assert.equal(asked, 0)
+  camera.position.set(3, 40, 3)
+  stream(camera)
+  assert.equal(asked, 49)
 })
 
 test('walking past a cell edge keeps plant roots fixed and snow clears only soft growth and its shade', () => {

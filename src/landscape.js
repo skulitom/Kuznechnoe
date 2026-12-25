@@ -1,6 +1,6 @@
 import { findPlaces, sharePlaces, withPlaces } from './groundPlaces.js'
 import { onRailApron } from './zelyonaya.js'
-import { isBroadleaf, onPlotFloor } from './zelyonayaPlan.js'
+import { onPlotFloor } from './zelyonayaPlan.js'
 import { onLakeFloor } from './zaozyornayaPlan.js'
 import { onLadozhskayaFloor } from './ladozhskayaPlan.js'
 import { onBendPaving } from './railBendPlan.js'
@@ -11,7 +11,6 @@ import { waterVisibility, reuseReflection, spareView } from './waterVisibility.j
 import { snowPrints, winterSand, winterIce } from './lakeWinter.js'
 import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAccess.js'
 import { pathDistance } from './ridgeClearings.js'
-import { ridgeHeight } from './eastRidge.js'
 import { eastSurface, parishSoil, noise } from './stoneSurface.js'
 import { looseGround } from './grit.js'
 import { pondFinder, wildPonds } from './pondPlan.js'
@@ -23,7 +22,6 @@ import { atOnce, inSlices } from './frameBudget.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
 import { groveGLSL } from './creekWood.js'
-import { homeLeaf } from './homeWood.js'
 import { trackMargin } from './forestPlan.js'
 import { branchAtlas } from './branchAtlas.js'
 import { fireweed } from './plantAtlas.js'
@@ -36,7 +34,7 @@ import { courtWinter } from './courtWinter.js'
 import { yardWood } from './stationRoads.js'
 import { onCentreBay } from './centrePlan.js'
 import { onHospital } from './hospitalPlan.js'
-import { onLawn, onRestHouse, restGrove } from './restHousePlan.js'
+import { onLawn, onRestHouse } from './restHousePlan.js'
 import { mistGLSL } from './groundMist.js'
 import { onMilka } from './milkaPlan.js'
 import { bankGround } from './dutyPlan.js'
@@ -54,21 +52,18 @@ import { vergeSurface } from './okunovkaVerge.js'
 import { lakeFloor } from './lakeWoods.js'
 import { matPicture, matStep, matWater } from './railMat.js'
 import { meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
-import { cornerGrove } from './crossroads.js'
 import { thinSnow } from './junctionSnow.js'
 import { bankSurface, forkMargin } from './gagarinaFork.js'
 import { trodden } from './pionerskayaPlan.js'
 import { inHedge } from './molodyozhnayaPlan.js'
-import { onStadium, schoolRegrowth } from './stadiumPlan.js'
-import { loversBirch, loversTreeHeight } from './loversRockPlan.js'
+import { onStadium } from './stadiumPlan.js'
 import { powerClearing, onPowerApron } from './substationPlan.js'
-import { railLocal } from './stationPlan.js'
 import * as T from 'three'
-import { plantGlade } from './glades.js'
-import { billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
+import { chosen, leafy, rare, surveyedTrees } from './surveyedTrees.js'
+import { billboards, billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
 import { gridFaces, inStrips, remember } from './stretches.js'
-import { hash, treeIndex } from './fallenSticks.js'
-import { drawnKind, grownAmongOthers, isLeafy, treeHeight, treeKind } from './treeKinds.js'
+import { treeIndex } from './fallenSticks.js'
+import { drawnKind, grownAmongOthers, treeKind } from './treeKinds.js'
 import { besideGrid, groves } from './groveGround.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 
@@ -1239,9 +1234,6 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   }
 }
 
-// Trees from this height on stand in the same places for everybody, on a phone too.
-export const everywhere = 12
-
 // Paint a small atlas of layered branches. The instanced crowns lean toward
 // overhead cameras, keeping a full silhouette at high viewing angles.
 export const forest = (...all) => atOnce(plantForest(...all))
@@ -1265,6 +1257,7 @@ export function* plantForest(
   taken = () => false,
   // Where the roots of a tree find a hold.
   foothold = (x, z) => [x, z],
+  surveyed,
 ) {
   const geom = new T.InstancedBufferGeometry()
   geom.setAttribute(
@@ -1278,80 +1271,32 @@ export function* plantForest(
   const spared = []
   // Which of them grow on phones too.
   const common = []
-  function survey(i) {
-    const x = trees[i] / 10 - 2800,
-      z = trees[i + 1] / 10 - 2800
-    const kind = treeKind(trees[i + 2])
-    let h = treeHeight(trees[i + 2])
-    let broad = isLeafy(kind) > 0
-    if (crowded(x, z, h, i / 3)) {
-      for (let i = 0; i < 4; i++) rand()
-      return
-    }
-    if (!h) {
-      for (let i = 0; i < 4; i++) rand()
-      plantGlade(plants, x, z, treeGround, (u, v, r) => !roads.blocked(u, v, null, r) && !exposed(u, v) && !inChannel(u, v, 0.1))
-      return
-    }
-    // Whatever would stand in a pond still uses up its numbers, so that no other plant moves.
-    if (drowned(x, z)) {
-      for (let i = 0; i < 4; i++) rand()
-      return
-    }
-    // Winter views down the sidings show a low deciduous fringe on the bank
-    // and a clear strip between the outermost tracks.
-    if (x > 700 && x < 1060 && z > 1070 && z < 1480) {
-      const [u, w] = railLocal(x, z)
-      if (u > 40 && u < 430 && w > -29 && w < 100) {
-        const fringe = u < 360 && (w < -2 || w > 46)
-        if ((w >= -2 && w <= 46) || (w > 46 && w < 68 && roads.blocked(x, z, null, 1.5)) ||
-            (fringe && (trees[i] * 7 + trees[i + 1]) % 5 < 2)) {
-          for (let j = 0; j < 4; j++) rand()
-          return
-        }
-        if (fringe) {
-          broad = true
-          h = Math.min(h * 0.7, 9.6)
-        }
-      }
-    }
-    const grove = restGrove(x, z)
-    if (grove) {
-      if ((trees[i] * 7 + trees[i + 1] * 3) % 20 >= grove * 20) {
-        for (let j = 0; j < 4; j++) rand()
-        return
-      }
-      broad = true
-      h = Math.min(h * 0.68, 10.5)
-    }
-    // The stands of the ridge differ in height. Keep its skyline caps.
-    if (x > 1290 && x < 1910 && z > 15 && z < 546) {
-      const stand = Math.sin(x * 0.067 + z * 0.021) + Math.cos(z * 0.093 - x * 0.047) + Math.sin(z * 0.17 + x * 0.1)
-      h *= 0.85 - stand * 0.083 + 0.104 * Math.sin(x * 1.9 - z)
-    }
-    h = loversTreeHeight(x, z, schoolRegrowth(x, z, h), H(x, z))
-    if (!broad && isBroadleaf(x, z)) { broad = true; h *= .74 }
-    if (!broad && homeLeaf(x, z)) { broad = true; h *= .82 }
-    broad ||= loversBirch(x, z)
-    // Bare limes and birches close the views from the crossroads, not firs.
-    if (!broad && cornerGrove(x, z)) { broad = true; h = Math.min(h * 0.72, 11.5) }
-    // A phone draws fewer of the low trees. Everything else about the forest is the same on every
-    // device, because friends climb its trees together and tie their ropes to them.
-    const share = hash(x, z, 5), rare = h < everywhere && share < 0.45
-    const [u, v] = foothold(x, z), tall = marshTreeHeight(x, z, ridgeHeight(x, z, h, H), H)
-    if (software ? share < 0.88 : small && rare) {
+  // The worker for the ground may have found their places already. Only `crowded` it could not ask then.
+  const { rows, kinds, glades } = surveyed ?? (yield* surveyedTrees(trees, {
+    crowded, H, roads, ground: treeGround, drowned, foothold,
+    clear: (u, v, r) => !roads.blocked(u, v, null, r) && !exposed(u, v) && !inChannel(u, v, 0.1),
+  }))
+  const full = surveyed ? crowded : () => false, lost = n => full(trees[3 * n] / 10 - 2800, trees[3 * n + 1] / 10 - 2800)
+  for (let n = 0; n < kinds.length; n++) {
+    if (n % 1024 === 0) yield
+    // Whatever becomes of a tree, it uses up its numbers, so that no other plant moves.
+    const dice = Math.floor(rand() * 4), hue = rand(), shade = rand(), turn = rand(), kind = kinds[n]
+    if (!kind || lost(n)) continue
+    if (software ? !(kind & chosen) : small && kind & rare) {
       // Its neighbours still grew up beside it.
-      plantTree(spared, u, 0, v, tall, broad)
-      for (let j = 0; j < 4; j++) rand()
-      return
+      spared.push(rows[4 * n], rows[4 * n + 1], rows[4 * n + 2], rows[4 * n + 3])
+      continue
     }
-    common.push(!rare)
-    plantTree(pos, u, treeGround(u, v), v, tall, broad)
-    colour.push(drawnKind(kind, broad, Math.floor(rand() * 4)), rand(), rand(), rand())
+    common.push(!(kind & rare))
+    pos.push(rows[4 * n], rows[4 * n + 1], rows[4 * n + 2], rows[4 * n + 3])
+    colour.push(drawnKind(treeKind(trees[3 * n + 2]), (kind & leafy) > 0, dice), hue, shade, turn)
   }
-  for (let i = 0; i < trees.length; i += 3) {
-    if (i % 768 === 0) yield
-    survey(i)
+  for (const [name, stride] of [['shrubs', 8], ['meadow', 4]]) {
+    const all = glades[name], openings = glades.openings[name], list = plants[name]
+    for (let k = 0; k < openings.length; k++) {
+      if (lost(openings[k]) || full(all[stride * k], all[stride * k + 2])) continue
+      for (let j = 0; j < stride; j++) list.push(all[stride * k + j])
+    }
   }
   // The remaining entries include loose sprays on independently modelled
   // town trees. Never give those a second stem or a root-level fern.
@@ -1432,7 +1377,7 @@ export function* plantForest(
   grownAmongOthers(pos, colour, spared)
   geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(pos), 4))
   geom.setAttribute('species', new T.InstancedBufferAttribute(new Float32Array(colour), 4))
-  // `survey` would keep both lists for as long as the trees are drawn.
+  // The functions below would keep both lists for as long as the trees are drawn.
   pos.length = colour.length = 0
   const range = small ? 76 : 112
   const limits = treeLimits(geom.attributes, forestCount, planted, range, near)
@@ -1632,13 +1577,10 @@ export function* plantForest(
 }
 
 // Low roadside growth is only drawn at walking and low flight heights.
-// Draws all the grass and flowers of the town as small cards. They are painted with what is left of
-// the sequence of numbers that set the grass along the roads.
-export function verges(scene, sown, season, plants, overcast, breeze, walks) {
+// Draws all the grass and flowers of the town as small cards, in the tiles of cutGrass. They are painted
+// with what is left of the sequence of numbers that set the grass along the roads.
+export function verges(scene, sown, season, plants, overcast, breeze, tiles) {
   const rand = () => (sown = (Math.imul(sown, 1664525) + 1013904223) >>> 0) / 4294967296
-  const positions = plants.grass
-  walks.trim(positions)
-  walks.trim(plants.flowers)
   const c = document.createElement('canvas')
   c.width = 512
   c.height = 1024
@@ -1700,15 +1642,9 @@ export function verges(scene, sown, season, plants, overcast, breeze, walks) {
   const spires = fireweed(g, prng).map(([x, y]) => [x / 256 - 1, (.496 - y / 1024) / .492])
   plants.flowerHeads = { umbels, spires }
   g.restore()
-  // A negative height selects the flower texture without another draw.
-  for (let j = 0; j < plants.flowers.length; j += 4) {
-    const [x, y, z, h] = plants.flowers.slice(j, j + 4)
-    positions.push(x, y + 0.08, z, -h)
-  }
-  const geom = new T.InstancedBufferGeometry()
-  geom.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3))
-  geom.setAttribute('base', new T.InstancedBufferAttribute(new Float32Array(positions), 4))
-  geom.setIndex([0, 1, 2, 0, 2, 3])
+  const card = new T.InstancedBufferGeometry()
+  card.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3))
+  card.setIndex([0, 1, 2, 0, 2, 3])
   const mat = new T.ShaderMaterial({
     uniforms: { tuft: { value: new T.CanvasTexture(c) }, season, overcast, breeze },
     vertexShader: `
@@ -1757,7 +1693,13 @@ export function verges(scene, sown, season, plants, overcast, breeze, walks) {
   })
   // Keep the shader's 140 m cutoff, but avoid submitting all of the
   // distant road edges and flowers just to reject them on the GPU.
-  const patches = billboardTiles(geom, mat, 160)
+  const patches = tiles.map(({ base, box, high }) => {
+    const geo = new T.InstancedBufferGeometry()
+    geo.setIndex(card.index)
+    geo.setAttribute('position', card.attributes.position)
+    geo.setAttribute('base', new T.InstancedBufferAttribute(base, 4))
+    return billboards(geo, mat, new T.Box3(new T.Vector3().fromArray(box), new T.Vector3().fromArray(box, 3)), high)
+  })
   scene.add(...patches)
   const looked = new T.Vector3(Infinity)
   let grows
