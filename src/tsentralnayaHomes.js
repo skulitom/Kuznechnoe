@@ -68,7 +68,8 @@ export function tsentralnayaHomes(kit) {
     const { ring, x, z, w, d, a, high } = unfinished, base = max(H(...ring[1]), H(...ring[2])) + .02, { local, box, laid } = frame(x, base, z, a)
     const grey = [0xb7ac97, 0xaea38f, 0xc0b5a1], cast = grey.map(c => tone(c, 1.9).multiply(new T.Color(.98, .97, 1.3)))
     // Each lift of concrete is one board high, and shows the grain of the boards.
-    const pour = (l, r, v, deep, top) => { for (let y = -.5, k = 0; y < top - .01; y += .32, k++) box((l + r) / 2, Math.min(top, y + .32) - (Math.min(top, y + .32) - y) / 2, v, r - l, Math.min(top, y + .32) - y, deep, grey[(k + floor(3 * abs(l))) % 3])
+    const pour = (l, r, v, deep, top) => {
+      box((l + r) / 2, top / 2 - .25, v, r - l - .02, top + .5, deep - .02, grey[floor(3 * abs(l)) % 3])
       for (const e of [-1, 1]) {
         const g = [[l, v + e * (deep / 2 + .012)], [r, v + e * (deep / 2 + .012)]], h = [[l - .012, v - deep / 2], [l - .012, v + deep / 2]], m = [[r + .012, v + deep / 2], [r + .012, v - deep / 2]]
         const side = ([[u, w], [U, W]]) => { const long = hypot(U - u, W - w), n = max(1, Math.round((top + .5) / .32)); for (let k = 0; k < n; k++) { const lo = -.5 + (top + .5) * k / n, hi = -.5 + (top + .5) * (k + 1) / n, s = .17 * ((k * 5 + floor(7 * abs(u + w))) % 6); boards.face([local(u, lo, w), local(U, lo, W), local(U, hi, W), local(u, hi, w)], cast[(k + floor(3 * abs(u))) % 3], [s, 0, s, long / 3, s + .13, long / 3, s + .13, 0]) } }

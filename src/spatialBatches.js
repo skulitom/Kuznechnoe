@@ -166,11 +166,14 @@ export function boundFurniture(mesh, size) {
   reaches.set(mesh, (height, zoom) => size * Math.max(850, height) * zoom)
 }
 
+// Trim is often flush with the wall that carries it, or only millimetres in front, so boxes
+// and rods come a little nearer than they are. A pane or a sign on a box has to beat that.
+export const onTrim = { polygonOffset: true, polygonOffsetUnits: -4 }
+
 // Static, opaque boxes and six-sided rods. Pack larger fittings first so
 // distant cells can submit just a prefix, without rebuilding GPU buffers.
 // Use the largest face, with a lower bound for very long thin railings.
 export function propMesh(geo, material, parts) {
-  // Trim is often flush with the wall that carries it, or only millimetres in front.
   Object.assign(material, { polygonOffset: true, polygonOffsetUnits: -3 })
   const rod = geo.type === 'CylinderGeometry'
   const bands = new Map()
