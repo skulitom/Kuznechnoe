@@ -727,7 +727,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
           float cover=mix(mix(.42,.12,1.-stand.w),.6,stand.z)*(.2+2.4*drifts*drifts)*(1.-.35*season.x);
           float hides=1.-exp(-cover*(.6+.22/max(.03,abs(dot(cameraPosition-rockP,rockN))/away)));
           vec3 leaves=mix(mix(vec3(.071,.096,.039),vec3(.085,.11,.045),stand.z),mix(vec3(.088,.08,.034),vec3(.125,.096,.035),stand.z),season.y);
-          diffuseColor.rgb=mix(diffuseColor.rgb,leaves*(.72+.88*noise(town*1.3)),beyond*hides);
+          diffuseColor.rgb=mix(diffuseColor.rgb,leaves*(.72+.88*mix(.5,noise(town*1.3),1.-smoothstep(20.,45.,away))),beyond*hides);
         }
       }
       diffuseColor.rgb*=1.-.56*shade*(1.-smoothstep(21.,32.,length(vViewPosition)));
@@ -744,7 +744,9 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         vec3 leaf=mix(tone*mix(vec3(.74,1.16,.26),vec3(.98,1.08,.28),season.y),diffuseColor.rgb,turfy)*(.28+1.34*blade.a)*(.45+1.3*min(blade.b,.72));
         leaf=mix(leaf,tone*vec3(2.,1.62,.95),smoothstep(.76,.86,blade.b));
         vec3 straw=tone*mix(vec3(1.36,.93,.58),vec3(1.42,1.12,.64),smoothstep(.2,.6,blade.a))*(.35+1.3*blade.a);
-        diffuseColor.rgb=mix(diffuseColor.rgb,mix(straw,leaf,smoothstep(-.05,.05,blade.a-.86+.62*max(closed,turfy))),nearby);
+        // Farther off the picture shows the mean of many blades, and a sharp limit would make them all green or all straw.
+        float soft=mix(.05,.45,smoothstep(2.,14.,length(vViewPosition)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(straw,leaf,smoothstep(-soft,soft,blade.a-.86+.62*max(closed,turfy))),nearby);
       }
       // Nothing lies loose where grass has grown over it or needles have fallen. Snow fills
       // the gaps between stones and softens the hollows in the sand.
@@ -1546,7 +1548,7 @@ export function* plantForest(
         gl_Position=projectionMatrix*view;
         bark=slenderBark(species.x,1.);
         tint=treeTint(base,species,form>${formLimits.bough}?0.:step(3.5,species.x),season);
-        if(inBlossom(species.x,season))tint=mix(tint,vec3(.5,.52,.4),.47);
+        if(inBlossom(species.x,season))tint=mix(tint,vec3(.91,.82,.81),.47);
         snow=form<${formLimits.needles}||form>${formLimits.bough}?season.z*mix(.13,.82,variationOf(species.w)):0.;
         haze=1.-exp(-pow(far*.00040,2.35));
       }`,

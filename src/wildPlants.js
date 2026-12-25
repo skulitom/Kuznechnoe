@@ -428,7 +428,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
       attribute vec3 surface;
       uniform vec3 season;
       varying vec3 st, toEye;
-      varying float fade, tone, light;
+      varying float fade, light;
+      flat varying float tone;
       ${breezeGLSL}
       ${detailGLSL}
       void main(){
@@ -473,7 +474,8 @@ export function wildPlants(scene, patches, season, overcast, breeze, small, atla
       uniform vec3 season;
       uniform float overcast;
       varying vec3 st, toEye;
-      varying float fade, tone, light;
+      varying float fade, light;
+      flat varying float tone;
       ${detailGLSL}
       void main(){
         float cover=fade;
