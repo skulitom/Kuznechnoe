@@ -82,7 +82,7 @@ def stand():
     p.wait_for_function("""() => {
         const { elevation, eyeHeight } = JSON.parse(render_game_to_text()), at = elevation + ' ' + eyeHeight, now = performance.now()
         if (window.stood?.at !== at) window.stood = { at, now }
-        return eyeHeight === 1.77 && now - window.stood.now > 1000
+        return eyeHeight === 1.77 && now - window.stood.now > 2500
     }""")
 
 
