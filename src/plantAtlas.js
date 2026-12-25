@@ -698,43 +698,50 @@ export function plantAtlas() {
   })
   // Plants of road edges and railway banks, painted in a sequence of their own.
   seed = 7321
-  // White clover. The lower three quarters are its mat from above: dusty leaves of three, each with a
-  // pale mark, and round heads. The strip over it holds the same heads from the side, on their stalks.
+  // White clover. The lower three quarters are its mat from above: loose leaves of three, each with a pale
+  // mark, and round heads. The strip over it holds the same heads from the side, on their stalks.
   paint(tile.whiteclover, () => {
-    const greens = ['#4f644a', '#5d7557', '#6c8469', '#7a9377', '#8ba68f']
+    const greens = ['#4f743f', '#5f8752', '#709a62', '#82ab73', '#97bd88']
     const head = (x, y, r, old, side) => {
-      for (let k = 0; k < 22; k++) {
-        const a = 2.4 * k, t = Math.sqrt(k / 22), low = side ? sin(a) * t > (old ? -.3 : .4) : old && t > .5
+      for (let k = 0; k < 24; k++) {
+        const a = 2.4 * k, t = Math.sqrt(k / 24), low = side ? sin(a) * t > (old ? -.3 : .4) : old && t > .5
         oval(g, low ? ['#c2a088', '#b08a70', '#cdb79c'][k % 3] : ['#dbded3', '#f1f2e9', '#e6e8d8'][k % 3], x + r * t * cos(a), y + r * t * sin(a), r * .3, r * .42, side ? .5 * PI + a : a)
+      }
+    }
+    // Leaves shrink towards the ends of the runners, and there the ground shows between them.
+    const three = (x, y, l, hue) => {
+      const turn = 6.28 * rand()
+      for (let j = 0; j < 3; j++) {
+        const b = turn + 2.094 * j, u = x + sin(b) * l * .9, v = y - cos(b) * l * .9
+        oval(g, '#3d5a35', u + .8, v + 1, l * .78, l * .9, b)
+        oval(g, greens[Math.min(4, hue + (j === 1))], u, v, l * .74, l * .86, b)
+        for (const side of [-1, 1])
+          stroke(g, '#b5cda6', .8, u + side * .5 * l * cos(b) - .05 * l * sin(b), v + side * .5 * l * sin(b) + .05 * l * cos(b), u + .3 * l * sin(b), v - .3 * l * cos(b))
       }
     }
     g.save()
     g.translate(128, 160)
     g.scale(1, .75)
-    const edge = a => 95 + 8 * sin(2 * a + 1) + 8 * sin(5 * a) + 5 * sin(9 * a + 2)
-    for (let i = 0; i < 70; i++) {
-      const a = 2.4 * i, r = .8 * edge(a) * Math.sqrt((i + .5) / 70)
-      oval(g, ['#3d4c37', '#47573f', '#384632'][i % 3], r * cos(a), r * sin(a), 14 + 5 * rand(), 11 + 4 * rand(), a)
+    const edge = a => 88 + 13 * sin(2 * a + 1) + 11 * sin(3 * a + .4) + 6 * sin(7 * a + 2)
+    for (let i = 0; i < 60; i++) {
+      const a = 2.4 * i, r = .62 * edge(a) * Math.sqrt((i + .5) / 60)
+      oval(g, ['#476640', '#3f5b38', '#52734a'][i % 3], r * cos(a), r * sin(a), 13 + 5 * rand(), 10 + 4 * rand(), a)
     }
-    for (let i = 0; i < 360; i++) {
-      const a = 2.4 * i, r = edge(a) * Math.sqrt((i + .5) / 360) * (.94 + .2 * rand()), x = r * cos(a), y = r * sin(a), l = 4.8 + 1.6 * rand(), turn = 6.28 * rand(), hue = Math.floor(5 * rand())
-      if (r > .72 * edge(a)) stroke(g, '#8b7f62', 1, x, y, .86 * x, .86 * y)
-      for (let j = 0; j < 3; j++) {
-        const b = turn + 2.094 * j, u = x + sin(b) * l * .92, v = y - cos(b) * l * .92
-        oval(g, '#384632', u + .7, v + .9, l * .8, l * .92, b)
-        oval(g, greens[Math.min(4, hue + (j === 1))], u, v, l * .76, l * .9, b)
-        stroke(g, '#b6c8ab', 1, u - .5 * l * cos(b), v - .5 * l * sin(b), u + .5 * l * cos(b), v + .5 * l * sin(b))
-      }
+    for (let i = 0; i < 300; i++) {
+      const a = 2.4 * i, t = Math.sqrt((i + .5) / 300) * (.94 + .2 * rand()), r = t * edge(a), x = r * cos(a), y = r * sin(a)
+      if (rand() < 1.6 * (t - .72)) continue
+      if (t > .66) stroke(g, '#8f8560', 1, x, y, .8 * x, .8 * y)
+      three(x, y, (7.4 - 2.2 * t) * (.8 + .4 * rand()), Math.floor(4.4 * rand()))
     }
-    for (let i = 0; i < 17; i++) {
-      const a = 2.4 * i + .4, r = .9 * edge(a) * Math.sqrt((i + .6) / 17)
-      head(r * cos(a), r * sin(a), 4.8 + rand(), i % 3 === 0, false)
+    for (let i = 0; i < 14; i++) {
+      const a = 2.4 * i + .4, r = .9 * edge(a) * Math.sqrt((i + .6) / 14)
+      head(r * cos(a), r * sin(a), 3.6 + rand(), i % 3 === 0, false)
     }
     g.restore()
-    for (let i = 0; i < 9; i++) {
-      const x = 17 + 27.5 * i + 8 * rand(), y = 11 + 26 * rand()
-      stroke(g, '#7f9166', 1.7, x + 6 - 12 * rand(), 63, x, y + 2)
-      head(x, y, 6, i % 4 === 1, true)
+    for (let i = 0; i < 10; i++) {
+      const x = 16 + 25 * i + 7 * rand(), y = 9 + 34 * rand()
+      stroke(g, '#7f9d62', 1.5, x + 5 - 10 * rand(), 63, x, y + 2)
+      head(x, y, 4.8, i % 4 === 1, true)
     }
   })
   // Silverweed: two feather leaves side by side, of which the second turns red in autumn. Right of them
@@ -755,7 +762,7 @@ export function plantAtlas() {
       g.restore()
     }
     for (const [i, x] of [47, 144].entries()) {
-      const greens = i ? ['#587553', '#70886a', '#9db093'] : ['#5f7d58', '#7b9873', '#a9bd9f']
+      const greens = i ? ['#64885a', '#80a274', '#b0c5a0'] : ['#6c935f', '#8bb17d', '#bbd0ad']
       stroke(g, '#a9905f', 3, x, 254, x, 24)
       for (let k = 0; k < 9; k++) {
         const t = k / 8.6, y = 224 - 180 * t, l = 13 + 29 * Math.min(1, 1.6 * t) - 9 * Math.max(0, t - .76) / .24 + 4 * rand()
@@ -773,7 +780,7 @@ export function plantAtlas() {
     for (let k = 0; k < 12; k++) oval(g, '#d3a916', 223 + 5 * cos(2.4 * k) * Math.sqrt(k / 12), 33 + 5 * sin(2.4 * k) * Math.sqrt(k / 12), 1.8, 1.8)
     const at = t => [223 + 9 * sin(5 * t), 252 - 178 * t]
     for (let k = 0; k < 10; k++) stroke(g, k % 3 ? '#a4503d' : '#8c4334', 4, ...at(k / 10), ...at((k + 1) / 10))
-    for (let k = 0; k < 6; k++) comb(...at(.8), 1.05 * k - 2.6, 21 + 5 * rand(), 5, ['#5f7d58', '#7b9873', '#a9bd9f'], 5)
+    for (let k = 0; k < 6; k++) comb(...at(.8), 1.05 * k - 2.6, 21 + 5 * rand(), 5, ['#6c935f', '#8bb17d', '#bbd0ad'], 5)
   })
   // Narrow-leaved hawkweed: stiff stems with narrow leaves up to the top, few of them in flower yet.
   // Drawn in centimetres, as wide as the shape that carries it.
@@ -789,7 +796,7 @@ export function plantAtlas() {
       g.quadraticCurveTo(p + cos(a) * w, q + sin(a) * w, x, y)
       g.fill()
     }
-    const greens = ['#465a2c', '#55692e', '#64793a', '#728a44', '#829c57', '#90ab6c']
+    const greens = ['#526930', '#627a37', '#728c44', '#819d4f', '#91ae62', '#a0bd78']
     for (const [i, [foot, x, y, open]] of [[-6, -17, 64, 0], [7, 18, 60, 1], [-3, -8, 76, 3], [4, 10, 73, 0], [1, 1, 68, 0]].entries()) {
       const at = t => [foot + (x - foot) * t ** 1.4, -y * t]
       for (let k = 0; k < 6; k++) stroke(g, i % 2 ? '#7d8a4e' : '#6f7c45', .62 - .06 * k, ...at(k / 6), ...at((k + 1) / 6))
@@ -806,40 +813,57 @@ export function plantAtlas() {
       }
     }
   })
-  // Northern dock: long wavy leaves at the foot and dense columns of fruit, green and tan with a red flush.
+  // Northern dock. Left are its stems with dense columns of fruit, green and tan with a red flush, right
+  // is one of the long wavy leaves of its foot.
   paint(tile.dock, () => {
-    g.translate(128, 254)
-    g.scale(5, 2.65)
-    const leaf = (x, y, a, l, w, hues, turn) => {
-      const n = 22, at = t => { const b = a + turn * t * t; return [x + sin(b) * l * t, y - cos(b) * l * t] }
+    const greens = ['#4f7a35', '#5f9242', '#74a656', '#8ab56c']
+    // Half a leaf on each side of the rib, the upper one in the light.
+    const leaf = (x, y, a, l, w, turn, dim) => {
+      const n = 26, at = t => { const b = a + turn * t * t; return [x + sin(b) * l * t, y - cos(b) * l * t] }
       for (const side of [-1, 1]) {
-        g.fillStyle = hues[side < 0 ? 0 : 1]
+        g.fillStyle = greens[(side < 0 ? 1 : 2) - dim]
         g.beginPath()
         g.moveTo(...at(0))
         for (let k = 1; k <= n; k++) {
-          const t = k / n, [u, v] = at(t), wide = w * Math.max(0, Math.sin(PI * (.06 + .94 * t) ** .85)) ** .7 * (k < n) * (1 + .17 * sin(2.1 * k + 9 * a + side))
-          g.lineTo(u + side * wide * cos(a), v + side * wide * sin(a))
+          const t = k / n, [u, v] = at(t), wide = w * (.13 + .87 * Math.min(1, 4 * Math.max(0, t - .12))) * Math.sqrt(Math.max(0, 1 - t ** 3)) * (1 + .13 * sin(2.3 * k + side))
+          g.lineTo(u + side * wide * cos(a + turn * t), v + side * wide * sin(a + turn * t))
         }
         for (let k = n; k >= 0; k--) g.lineTo(...at(k / n))
         g.fill()
+        for (let k = 0; k < 9; k++) {
+          const t = .2 + .082 * k, [u, v] = at(t), b = a + turn * t + side * 1.1, r = w * .8 * Math.sqrt(1 - t ** 3)
+          stroke(g, greens[3 - dim], .5 + w * .02, u, v, u + sin(b) * r, v - cos(b) * r)
+        }
       }
-      for (let k = 0; k < 8; k++) stroke(g, hues[2], (.5 - .035 * k) * l / 28, ...at(k / 8), ...at((k + 1) / 8))
+      for (let k = 0; k < 8; k++) stroke(g, k < 2 ? '#b98a6c' : '#c5d6a4', w * (.14 - .012 * k), ...at(k / 8), ...at((k + 1) / 8))
     }
-    const greens = [['#4b6c2c', '#5d8a44', '#a7bd86'], ['#56782f', '#6b954e', '#b0c491'], ['#41602a', '#527a3a', '#9db47e']]
-    for (const [i, [foot, x, y]] of [[-1.5, -10, 77], [1.5, 11, 69], [0, .5, 92]].entries()) {
+    leaf(208, 253, 0, 238, 33, .1, 0)
+    g.save()
+    g.beginPath()
+    g.rect(0, 0, 162, 256)
+    g.clip()
+    g.translate(79, 254)
+    // Drawn in centimetres from here on.
+    g.scale(4.1, 2.62)
+    const fruit = (at, from, to, wide) => {
+      for (let k = 0; k < 330; k++) {
+        const t = k / 330, [u, v] = at(from + (to - from) * t), r = wide * (1 - .72 * t ** 1.8) * (.72 + .28 * Math.abs(sin(9 * t + from * 7))) * (t < .05 ? .6 : 1) * Math.sqrt(rand()), a = 2.4 * k
+        oval(g, ['#b7c668', '#c9c58a', '#a5b659', '#c98a86', '#bfa872', '#93a34c', '#b8b378'][Math.floor(7 * rand())], u + r * cos(a), v + .8 * r * sin(a), .55, .62, a)
+      }
+    }
+    for (const [i, [foot, x, y]] of [[-1.5, -11, 70], [1, 8, 82], [0, -1, 94]].entries()) {
       const at = t => [foot + (x - foot) * t ** 1.3, -y * t]
-      for (let k = 0; k < 8; k++) stroke(g, k % 2 ? '#a0674a' : '#94593f', .95 - .07 * k, ...at(k / 8), ...at((k + 1) / 8))
-      for (let k = 0; k < 3; k++) leaf(...at(.2 + .12 * k), (k + i) % 2 ? .75 : -.75, 17 - 4 * k, 1.9 - .3 * k, greens[k], (k + i) % 2 ? .5 : -.5)
-      // Short branches stand close against the stem, so that it all looks like one column.
-      for (let k = 0; k < 480; k++) {
-        const t = k / 480, [u, v] = at(.52 + .48 * t), wide = (2.7 - 2.1 * t ** 1.6) * (.62 + .38 * Math.abs(sin(10 * t + i))) * (t < .04 ? .5 : 1), a = 2.4 * k, r = Math.sqrt(rand())
-        oval(g, ['#b7c668', '#c9c58a', '#a5b659', '#c98a86', '#bfa872', '#93a34c', '#b8b378'][Math.floor(7 * rand())], u + wide * r * cos(a), v + r * sin(a), .42, .55, a)
+      for (let k = 0; k < 8; k++) stroke(g, k % 2 ? '#a0674a' : '#94593f', 1.1 - .08 * k, ...at(k / 8), ...at((k + 1) / 8))
+      for (let k = 0; k < 3; k++) leaf(...at(.16 + .11 * k), (k + i) % 2 ? .8 : -.8, 17 - 3.5 * k, 2 - .35 * k, (k + i) % 2 ? .5 : -.5, k ? 0 : 1)
+      // Short branches stand close to the stem below the column.
+      for (const [t, side] of [[.42, 1], [.47, -1], [.54, 1]]) {
+        const [u, v] = at(t), up = s => [u + side * (4.2 * s ** .6 + .6 * s), v - 21 * s]
+        stroke(g, '#a0674a', .5, u, v, ...up(.5))
+        fruit(up, .1, 1, 1.5)
       }
+      fruit(at, .46, 1, 3)
     }
-    for (let i = 0; i < 10; i++) {
-      const way = i % 2 ? 1 : -1, a = way * (.98 - .098 * i)
-      leaf(way * .6, -.4, a, 31 - .8 * i - 4 * rand(), 3.5, greens[i % 3], way * .55)
-    }
+    g.restore()
   })
   const texture = new T.CanvasTexture(canvas)
   texture.premultiplyAlpha = true
