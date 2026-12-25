@@ -1,5 +1,5 @@
-import { flatDepth, furniture, rooms } from './flatPlan.js'
-import { halfWidth, stairLocal } from './stairPlan.js'
+import { flatDepth, flatStep, furniture, rooms } from './flatPlan.js'
+import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 
 // The big cushions of the corner sofa come off and make a house. Remembered: forts were built of
 // them. The sizes are guessed from the sofa in the lounge, and all six are the same: `wide`
@@ -147,6 +147,11 @@ export function pose(list, i) {
 // Carried in front of the chest. (fx, fd) is the way ahead.
 export const carriedAt = (x, d, fx, fd) => ({ at: [x + 0.44 * fx, 0.86, d + 0.44 * fd], along: up, out: [fx, 0, fd] })
 
+// The box of a lying cushion in the town.
+export function cushionBox(x, h, d, ax, ad, high) {
+  const [X, Z] = stairPoint(x + halfWidth, -d - flatDepth), [U, W] = stairPoint(x + ax + halfWidth, -d - ad - flatDepth), floor = stairBay.sill + flatStep * rise
+  return { x: X, y: floor + h - thick / 2, z: Z, a: Math.atan2(U - X, W - Z), top: floor + h + thick / 2, u: long / 2, v: wide / 2, low: floor + (high ? 0 : h - thick / 2) }
+}
 export function flatAt(x, z) {
   const p = stairLocal(x, z)
   return p && { x: p[0] - halfWidth, d: -p[1] - flatDepth }

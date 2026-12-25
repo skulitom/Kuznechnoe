@@ -9,6 +9,7 @@ import { fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
 import { helpUp } from './helpUp.js'
 import { belayPlay } from './belay.js'
+import { movables } from './solid.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
 import { summitPlay } from './summits.js'
@@ -1434,7 +1435,7 @@ function tapeFailed() {
 }
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 function pickupTarget() {
-  return friends && (nearbyThing(friends.drops, s, player) ?? tosses?.top())
+  return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player) ?? tosses?.top())
 }
 function putInHand(item) {
   if (s.binoculars) lowerLens()
@@ -2152,7 +2153,9 @@ function takeFind({ id, day }) {
 }
 function recentOffer() {
   const now = performance.now()
-  askAgain = now - offeredAt < 100 && s.mode === 'walk'
+  // Somebody may have just taken what was on offer, or it came down with its pile.
+  const gone = offered?.what === 'pickup' && !friends.drops.has(offered.id)
+  askAgain = now - offeredAt < 100 && s.mode === 'walk' && !gone
   if (askAgain) return offered
   offeredAt = now
   return offered = offer()
@@ -3664,7 +3667,8 @@ async function start() {
       ropes: (...at) => s.tied ? belaying.knots(...at) : ropes?.knots(...at), ropeBy: (...at) => s.tied ? belaying.stop(...at) : ropes?.by(...at),
       belay: { stop: (...at) => belaying.stop(...at), caught: () => belaying.caught(), draws: (...at) => belaying.draws(...at) }, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
     // Small things meet the car and the cushions as they are drawn.
-    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z) || !!snowmen?.blocks(x, z)) || !!world?.animals.blocks(x, z) })
+    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z) || !!snowmen?.blocks(x, z)) || !!world?.animals.blocks(x, z),
+    movable: movables({ s, lying: () => tosses?.solid, heavy: () => heavy, fort: () => fort, snowmen: () => snowmen }) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
     if (muted !== undefined && !menuOpen())
@@ -3782,7 +3786,7 @@ async function start() {
     friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellTea(text), ask: text => friends.askTea(text),
     treated: slot => tell(friends.nameOf(slot) + tr(' угощает вас чаем', ' poured you some tea'), 2300) })
-  music = tapePlay({ s, player, bag, offBy, reduced, sound: ambience.forage, eye: () => walkEye() + (s.jump || 0), touch: rooms && ((...ray) => rooms.touch(...ray)), changed: deckTip, hold: putInHand,
+  music = tapePlay({ s, player, bag, offBy, reduced, sound: ambience.forage, eye: () => walkEye() + (s.jump || 0), touch: rooms && ((...ray) => rooms.touch(...ray)), changed: deckTip, hold: putInHand, pile: () => tosses?.solid,
     drops: () => friends?.drops ?? [], friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellHome('tape ' + text), ask: text => friends.askHome('tape ' + text) })
   fort = fortPlay({ s, player, offBy, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
@@ -3847,6 +3851,7 @@ async function start() {
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(tuesday), ...tapeSpots] })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
+    bases: () => [...heavy?.boxes() ?? [], ...fort?.boxes() ?? [], ...music ? [['deck', music.box()]] : []],
     crack: petards.hurl, prick: wild.toss,
     lob(speed) {
       if (snow.use(speed) !== 'throw') return false

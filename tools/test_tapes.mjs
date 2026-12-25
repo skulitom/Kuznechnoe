@@ -14,6 +14,7 @@ import { deckId, isTape, secretTapes, tapeIds, tapeNumber } from '../src/tapeLis
 import { deckHeard, musicRate, musicWave, outOfHearing, tunes } from '../src/tapeMusic.js'
 import { apply, beats, caseSpots, cassettes, fresh, home, playing, readDeck, readDeed, side, swapping, wind, writeDeck, writeDeed } from '../src/tapePlan.js'
 import { tapePlay } from '../src/tapePlay.js'
+import { solidThings } from '../src/solid.js'
 import { tapeSpots } from '../src/tapeSpots.js'
 import { hidden } from '../src/tapeTunes.js'
 import { spot } from '../src/teaPlan.js'
@@ -647,4 +648,28 @@ test('those up high lie on the floors that ladders lead to', async () => {
       if (it === tapeSpots[5]) for (let d = 0; d <= long; d += .5) assert.ok(near(t.roof.height(way.x + (it.x - way.x) * d / long, way.z + (it.z - way.z) * d / long), y, .1), `${it.id}: ${d} m`)
     }
   })
+})
+
+test('the player stands on what lies about, and comes down with it', () => {
+  const solid = solidThings(), box = (k, x, y, z) => ({ ...solid.box(k, { x, y, z, a: 0 }), of: { age: 1, time: 0 } })
+  const me = person({ pile: () => solid }), { s, play } = me
+  me.look(handle(home))
+  play.use()
+  solid.add(1, box('chips-crab', 40, floor, 59))
+  solid.add(2, box('chips-crab', 40, floor + .105, 59))
+  me.stand(40, 60, { x: 40, y: floor + .2, z: 59 })
+  me.run(.2)
+  assert.equal(play.put(), 'put')
+  assert.ok(near(s.deck.x, 40) && near(s.deck.z, 59) && near(s.deck.y, floor + .21, .001), 'on top of both')
+  me.run(1)
+  assert.ok(near(s.deck.y, floor + .21, .001) && s.deck.by === null)
+  // The lower one is taken away, and the upper one has come down.
+  solid.remove(1)
+  solid.remove(2)
+  solid.add(3, box('chips-crab', 40, floor, 59))
+  me.run(.2)
+  assert.ok(near(s.deck.y, floor + .105, .001) && s.deck.by === null, String(s.deck.y - floor))
+  solid.remove(3)
+  me.run(.2)
+  assert.ok(near(s.deck.y, floor, .001) && near(s.deck.x, 40), String(s.deck.y - floor))
 })

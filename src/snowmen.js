@@ -1,7 +1,7 @@
 import { heldItem } from './pocket.js'
-import { apply, arms, bareOf, centres, crewOf, finished, fitting, goesOn, grown, heldBy, letGo, liftable, loose, pace, pieces, placed, readDeed, readList, smallest, spots, tall, thing, tips, within, worn, writeDeed, writeList } from './snowmanPlan.js'
+import { apply, arms, bareOf, centres, crewOf, finished, fitting, goesOn, grown, height, heldBy, letGo, liftable, loose, pace, pieces, placed, readDeed, readList, smallest, spots, tall, thing, tips, within, worn, writeDeed, writeList } from './snowmanPlan.js'
 
-const { sin, cos, hypot, abs, min, max, atan2, exp, PI } = Math
+const { sin, cos, hypot, abs, min, max, atan2, exp, sqrt, PI } = Math
 const wrap = a => atan2(sin(a), cos(a))
 // Small enough for one of them to make one eye.
 const counted = id => ['blueberries', 'lingonberries', 'burs'].includes(id)
@@ -72,14 +72,30 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     if (list().some(h => h !== but && hypot(place(h).x - x, place(h).z - z) < .94 * (h.balls[0] + r))) return false
     return !friends().some(p => !but?.by.includes(p.slot) && hypot(p.x - x, p.z - z) < r + .3 && abs(p.y - y) < 1.5)
   }
-  // Nobody walks through one. Whoever is too close already can still get out.
-  function blocks(x, z) {
+  // Nobody walks through one, except above `high`. Whoever is too close already can still get out.
+  function blocks(x, z, high = -Infinity) {
     if (asking || s.season !== 3 || player.onRoof) return false
     const held = mine()
     return list().some(h => {
       const at = place(h), need = h === held ? h.balls[0] + .14 : .85 * h.balls[0] + .2, d = hypot(at.x - x, at.z - z)
-      return d < need && d < hypot(at.x - s.x, at.z - s.z)
+      return d < need && d < hypot(at.x - s.x, at.z - s.z) && !(h !== held && high > player.snowGround(at.x, at.z) + height(h.balls) - .15 * h.balls.at(-1))
     })
+  }
+  // How high a foot stands there on a ball that nobody is rolling, not counting what is above `below`.
+  function footing(x, z, below) {
+    let y = -Infinity
+    if (asking || s.season !== 3) return y
+    const held = mine()
+    for (const h of list()) {
+      const at = place(h), d = hypot(at.x - x, at.z - z)
+      if (h === held || d > .8 * h.balls[0]) continue
+      const ground = player.snowGround(at.x, at.z)
+      centres(h.balls).forEach((up, i) => {
+        const r = h.balls[i], top = ground + up + (d < .8 * r ? sqrt(r * r - d * d) : -Infinity)
+        if (top <= below && top > y) y = top
+      })
+    }
+    return y
   }
 
   // ---- What can be done ----
@@ -459,7 +475,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     return [-1, 1].map(side => ({ x: at.x + dx / d * out + side * across * dz / d, y, z: at.z + dz / d * out - side * across * dx / d }))
   }
   return {
-    target, use, steer, step, release, blocks, requested, match, adopt, fresh, struck, hit, hands, marks, spots,
+    target, use, steer, step, release, blocks, footing, requested, match, adopt, fresh, struck, hit, hands, marks, spots,
     row: () => writeList(own),
     get list() { return s.season === 3 ? list() : [] },
     get rolling() { return !!mine() },

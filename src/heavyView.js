@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { english } from './language.js'
-import { carAt, hinge, hutTop, ladder, lid, logLength, plank, tilt, vent } from './heavyPlan.js'
+import { carAt, hinge, hutTop, ladder, lid, logHome, logLength, plank, tilt, vent } from './heavyPlan.js'
 import { trunk } from './hearthView.js'
 
 const { sin, cos, max, min, PI, hypot } = Math
@@ -174,9 +174,11 @@ export function heavyView(scene, ground, car) {
   flat(spread(5.4, 2.5, ground, home, .03), tracks.map)
   const under = { x: home.x + .25 * cos(home.a), z: home.z + .25 * sin(home.a), a: home.a + 1.63 }
   flat(spread(1.5, .75, ground, under, .045), sign.map, { transparent: false, depthWrite: true })
+  // Whatever is somewhere else than in the middle of the town counts as something that can move.
+  car.position.set(home.x, base, home.z)
   scene.add(car)
   const right = new T.Vector3(), ahead = new T.Vector3(), up = new T.Vector3(), basis = new T.Matrix4()
-  const log = put(scene, trunk(logLength, .15), new T.MeshLambertMaterial({ vertexColors: true }))
+  const log = put(scene, trunk(logLength, .15), new T.MeshLambertMaterial({ vertexColors: true }), logHome.x, base, logHome.z)
   const from = new T.Vector3(), to = new T.Vector3(), middle = new T.Vector3(), across = new T.Vector3(1, 0, 0), spin = new T.Quaternion()
   let language = english, go = 0, time, placed = false
   return (state, now, eye, unrolled = 0) => {

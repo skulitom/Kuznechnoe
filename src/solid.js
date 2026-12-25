@@ -1,0 +1,223 @@
+import sizes from './thingSizes.js'
+
+// Whatever lies about is solid: things come to rest on each other, a pile stops whoever walks into
+// it, and feet stand on it. Each thing is a box as big as its model, turned the way it lies.
+const { abs, cos, sin, hypot, max, min, floor } = Math
+const none = -Infinity
+
+const known = new Map(sizes.trim().split('\n').flatMap(line => {
+  const [h, l, w, ...ids] = line.split(' '), size = { high: h / 1000, u: l / 2000, v: w / 2000 }
+  return ids.map(k => [k, size])
+}))
+// Berries are too small to measure. `u` is half the length and `v` half the width.
+const least = .02
+export function sizeOf(k) {
+  const { high = 0, u = 0, v = 0 } = known.get(k) ?? {}
+  return { high: high || least, u: max(least, u), v: max(least, v) }
+}
+// Nothing stays on top of these.
+const round = new Set(['myach', 'snowball', 'nevalyashka', 'yula', 'burs'])
+
+// How far a point is from the box, seen from above, and how far inside it.
+function away(b, x, z) {
+  const dx = x - b.x, dz = z - b.z, u = abs(dx * b.s + dz * b.c) - b.u, v = abs(dx * b.c - dz * b.s) - b.v
+  return u > 0 || v > 0 ? hypot(max(u, 0), max(v, 0)) : max(u, v)
+}
+// The point of the box next to a place beside it.
+function edge(b, x, z) {
+  const dx = x - b.x, dz = z - b.z, u = max(-b.u, min(b.u, dx * b.s + dz * b.c)), v = max(-b.v, min(b.v, dx * b.c - dz * b.s))
+  return { x: b.x + u * b.s + v * b.c, z: b.z + u * b.c - v * b.s }
+}
+// The shortest way out of `b` for the box `a`, if they overlap by more than a hair.
+function out(a, b) {
+  let best = Infinity, nx = 0, nz = 0
+  for (const [x, z] of [[a.s, a.c], [a.c, -a.s], [b.s, b.c], [b.c, -b.s]]) {
+    const half = o => o.u * abs(x * o.s + z * o.c) + o.v * abs(x * o.c - z * o.s)
+    const off = (a.x - b.x) * x + (a.z - b.z) * z, far = half(a) + half(b) - abs(off)
+    if (far < .004) return
+    if (far >= best) continue
+    best = far
+    nx = off < 0 ? -x : x
+    nz = off < 0 ? -z : z
+  }
+  return { nx, nz, far: best }
+}
+// Heights come in whole millimetres and places in centimetres. What lies on a car or a cushion can
+// be a little lower than its highest place.
+const hair = .006, brim = .012
+const on = (b, x, y, z) => (b.base ? y > b.y + .08 && y < b.top + .06 : abs(y - b.top) < hair) && away(b, x, z) < brim
+const cell = v => floor(v / 1.5), key = (i, j) => i * 65536 + j
+
+export function solidThings() {
+  // Every box is kept in all the squares where somebody could touch it.
+  const boxes = new Map(), squares = new Map(), margin = .6
+  let changes = 0
+  function each(b, see) {
+    const r = hypot(b.u, b.v) + margin
+    for (let i = cell(b.x - r); i <= cell(b.x + r); i++) for (let j = cell(b.z - r); j <= cell(b.z + r); j++) see(key(i, j))
+  }
+  function add(id, b) {
+    remove(id)
+    b.id = id
+    boxes.set(id, b)
+    each(b, k => { squares.has(k) ? squares.get(k).push(b) : squares.set(k, [b]) })
+    changes++
+  }
+  function remove(id) {
+    const b = boxes.get(id)
+    if (!b) return
+    boxes.delete(id)
+    each(b, k => {
+      const rest = squares.get(k).filter(o => o !== b)
+      if (rest.length) squares.set(k, rest)
+      else squares.delete(k)
+    })
+    changes++
+    return b
+  }
+  const near = (x, z) => squares.get(key(cell(x), cell(z))) ?? []
+  function box(k, { x, y, z, a = 0 }) {
+    const { high, u, v } = sizeOf(k)
+    return { x, y, z, top: y + high, u, v, s: sin(a), c: cos(a), a, round: round.has(k), k }
+  }
+  // Where a thing of the kind `k` comes to lie, once it is over `at` with its underside at `at.y`:
+  // on top of what is under its middle, and otherwise beside it. `level(x, z)` is the height of the
+  // floor there, so that nothing is pushed into a wall, and nothing further down than `drop`.
+  function rest(k, at, level = () => at.y, drop = .05) {
+    const b = box(k, at), pushed = new Set()
+    for (let n = 0; n < 12; n++) {
+      let met, way
+      for (const o of near(b.x, b.z)) {
+        if (o.base || b.y >= o.top - .004 || b.top <= o.y + .004) continue
+        const off = out(b, o)
+        if (off && !(off.far <= way?.far)) [met, way] = [o, off]
+      }
+      if (!met) break
+      if ((met.round || away(met, b.x, b.z) > 0) && pushed.size < 6 && !pushed.has(met)) {
+        // It slides off to the side, unless there is something else there.
+        pushed.add(met)
+        const x = b.x + way.nx * (way.far + .005), z = b.z + way.nz * (way.far + .005)
+        const low = level(x, z)
+        if (low < b.y + .05 && low > b.y - drop) {
+          if (abs(low - b.y) > .02) b.y = low
+          b.top = b.y + sizeOf(k).high
+          b.x = x
+          b.z = z
+          continue
+        }
+      }
+      b.y = met.top
+      b.top = met.top + sizeOf(k).high
+    }
+    return { x: b.x, y: b.y, z: b.z }
+  }
+
+  // Whether it lies still, in the way of a walker.
+  const lies = b => !b.base && !(b.of && (b.of.age < b.of.time || b.of.asked && b.of.age - b.of.asked < 2)), lift = b => b.of?.lift ?? 0
+  return {
+    box, add, remove, rest, get: id => boxes.get(id), has: id => boxes.has(id), ids: () => boxes.keys(), get changes() { return changes },
+    // The highest thing over a point that is not above `below`, for something small that falls on it.
+    top(x, z, below) {
+      let y = none
+      for (const b of near(x, z)) if (!b.base && !b.round && b.top <= below && b.top > y && away(b, x, z) <= 0) y = b.top
+      return y
+    },
+    // Whether a point is inside something.
+    inside: (x, y, z) => near(x, z).some(b => !b.base && y > b.y && y < b.top - .02 && away(b, x, z) < .03),
+    // The one that a thing lies on.
+    under: ({ x, y, z }) => near(x, z).find(b => !b.base && on(b, x, y, z)),
+    // The same for something that stands on the drawn ground, such as the cassette player.
+    carrier: ({ x, y, z }) => near(x, z).find(b => !b.base && b.id !== 'deck' && abs(b.top + lift(b) - y) < .05 && away(b, x, z) < brim),
+    // What the eyes meet first, and where.
+    seen(x, y, z, dx, dy, dz, far) {
+      let best
+      for (let d = 0; d < far; d += .5) for (const b of near(x + dx * d, z + dz * d)) {
+        const t = lies(b) && b !== best?.box && through(b, x, y - lift(b), z, dx, dy, dz)
+        if (t?.distance < (best?.distance ?? far)) best = { ...t, box: b }
+      }
+      return best
+    },
+
+    // ---- For whoever walks ----
+    // What carries a foot, at most as high as `below`. Its edge does as well.
+    footing(x, z, below) {
+      let y = none
+      for (const b of near(x, z)) if (lies(b) && b.top + lift(b) <= below && b.top + lift(b) > y && away(b, x, z) < .11) y = b.top + lift(b)
+      return y
+    },
+    // Whether a body `wide` across from its middle meets anything between two heights. Whoever stands
+    // too close already can still get away.
+    blocks: (x, z, low, high, wide, sx, sz) => near(x, z).some(b => lies(b) && b.top + lift(b) > low && b.y + lift(b) < high && away(b, x, z) < wide && away(b, x, z) <= away(b, sx, sz)),
+    // The nearest point of all that is in the way there, for `see(x, z)`.
+    beside(x, z, low, high, see) {
+      for (const b of near(x, z)) if (lies(b) && b.top + lift(b) > low && b.y + lift(b) < high) {
+        const p = edge(b, x, z)
+        see(p.x, p.z)
+      }
+    },
+
+    // ---- When something is taken away ----
+    // What lay on the box `was`, and how far down it comes now, together with all on top of it.
+    // `items` are the lying things by number.
+    falling(was, items) {
+      const moved = []
+      const down = (o, low) => {
+        for (const [id, item] of items) {
+          if (id < 0 || !item.k || item.w || item.g || item.b !== undefined || moved.some(m => m.id === id)) continue
+          if (!on(o, item.x, item.y, item.z)) continue
+          // On to whatever else is under it, or as low as that lay.
+          let y = low
+          for (const b of near(item.x, item.z)) if (!b.base && b.id !== id && b.top < item.y + hair && b.top > y && away(b, item.x, item.z) < brim && !moved.some(m => m.id === b.id)) y = b.top
+          for (const m of moved) if (m.top < item.y && m.top > y && away(m, item.x, item.z) < brim) y = m.top
+          if (item.y - y < .003) continue
+          const b = box(item.k, item)
+          moved.push({ ...b, id, item, from: item.y, y, top: y + b.top - b.y })
+          down(b, y)
+        }
+      }
+      down(was, was.low ?? was.y)
+      return moved.map(({ id, item, from, y }) => ({ id, item, from, y }))
+    },
+  }
+}
+
+// Where a line enters a box.
+function through(b, x, y, z, dx, dy, dz) {
+  const px = x - b.x, pz = z - b.z
+  let from = 0, to = Infinity, ny = 0
+  // At least as big as a finger, or nobody could point at it.
+  for (const [p, d, low, high, up] of [[px * b.s + pz * b.c, dx * b.s + dz * b.c, -max(.035, b.u), max(.035, b.u)], [px * b.c - pz * b.s, dx * b.c - dz * b.s, -max(.035, b.v), max(.035, b.v)], [y, dy, b.y, max(b.top, b.y + .03), true]]) {
+    if (abs(d) < 1e-9) {
+      if (p < low || p > high) return
+      continue
+    }
+    const a = ((d > 0 ? low : high) - p) / d, e = ((d > 0 ? high : low) - p) / d
+    if (a > from) {
+      from = a
+      ny = up ? d > 0 ? -1 : 1 : 0
+    }
+    to = min(to, e)
+  }
+  return from > 0 && from <= to ? { distance: from, ny } : undefined
+}
+
+// Everything that can be moved, for whoever walks there. The parts come as functions, because some of
+// them begin later than the walk.
+export function movables({ s, lying, heavy, fort, snowmen }) {
+  let ticks = 0, was = false
+  return {
+    // Changes when the feet have to look again at what carries them.
+    get changes() {
+      const ball = snowmen()?.footing(s.x, s.z, Infinity) > none
+      if (ball || was) ticks++
+      was = ball
+      return ticks + (lying()?.changes ?? 0)
+    },
+    footing: (x, z, below) => max(lying()?.footing(x, z, below) ?? none, snowmen()?.footing(x, z, below) ?? none),
+    // `low` is what the feet get over.
+    stops: (x, z, low, wide) => !!lying()?.blocks(x, z, low, low + 1.4 - (s.crouch || 0), wide, s.x, s.z) || !!snowmen()?.blocks(x, z, low) || !!fort()?.blocks(x, z) && !fort().blocks(s.x, s.z),
+    beside: (x, z, low, see) => lying()?.beside(x, z, low, low + 1.4 - (s.crouch || 0), see),
+    inside: (x, y, z) => !!lying()?.inside(x, y, z),
+    car: (x, z) => heavy()?.outline(x, z),
+  }
+}

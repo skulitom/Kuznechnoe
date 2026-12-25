@@ -49,7 +49,8 @@ export function nearbyThing(drops, s, player) {
     if (id < 0 || item.b !== undefined || item.g || item.age < item.time || (s.swimming && !item.w) || !withinReach(item, pose)) continue
     const dx = item.x - s.x, dz = item.z - s.z
     const d = Math.hypot(dx, dz)
-    if (d >= best || (d > .65 && -dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw) < .42 * d)) continue
+    // Of those that lie on each other it is the upper one.
+    if (d >= best + .03 || (d > best - .03 && item.y < drops.get(nearest).y) || (d > .65 && -dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw) < .42 * d)) continue
     nearest = id
     best = d
   }

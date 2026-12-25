@@ -168,6 +168,8 @@ const sledStep = 0.3
 // Rock that rises this much within a hand's breadth of the body is a wall, and from this slope on
 // nothing stands on it.
 const girth = 0.26, wallRise = 0.62, sheer = 2.4
+// How close the middle of a body comes to a pile.
+const wide = 0.2
 
 // The world adds what only it knows: the height of the ice on a stream and how
 // thick the bushes are, from 0 in the open to 1 in the middle of one. `tread` tells how the
@@ -175,7 +177,7 @@ const girth = 0.26, wallRise = 0.62, sheer = 2.4
 // there are any, `near(x, z)`, the faces themselves in a box, how wet they are, and `tell(kind)`
 // for what happens to the hands and boots on them. Hands only pull up on their edges, and climb
 // trees, ropes and ladders, see climb.js.
-export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, soil = floor, tread, rock, sitting = [], chance = Math.random } = {}) {
+export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, soil = floor, tread, rock, sitting = [], movable, chance = Math.random } = {}) {
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
   // Plans can supply a bare wall footprint, a height above the local
@@ -352,7 +354,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Somebody in the air, on a wall or on top of something also meets what is only drawn there, see
   // drawnTops.js.
   const tops = rock?.tops
-  let supposed = false
+  let supposed = false, reaching = false
   const aloft = () => !!tops && (supposed || s.jump > 0 || vy > 0 || !!s.climb || !!grip || Number.isFinite(roofY))
   // The highest roof or top over a point that is not above `below`. Where the plans know a roof, what
   // is drawn a little higher is only its cover.
@@ -450,6 +452,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     for (; pass < 2; pass++) {
       round?.(s.x + vx * t, s.z + vz * t, (a, b, r, top) => { if (!(ground + stepHeight > top)) past(a, b, r) })
+      movable?.beside(s.x + vx * t, s.z + vz * t, ground + (s.jump || stepHeight), (a, b) => past(a, b, wide + .02))
       for (const p of friends) if (!p.onShoulders && Math.abs(p.y - ground) < 1) past(p.x, p.z, 0.5, true)
     }
   }
@@ -476,8 +479,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   function obstacle(x, z, moving = false, clearance = -Infinity, upper = s.sunUpper, step = s.stairStep, size = body) {
     // Somebody who is in something already may walk out of it.
     const own = moving && size === body
-    // Nobody jumps over a cow or the stuck car.
-    if (heavy(x, z, size.faces) && !(own && heavy(s.x, s.z)) && clearance < baseSurface(x, z) + (size === body ? 2 : 1.4)) return 'wall'
+    // Nobody jumps over a cow. A body gets over the car, a pile or a ball of snow from above.
+    if (own && !reaching && movable?.stops(x, z, clearance, wide)) return 'wall'
+    if (heavy(x, z, size.faces || own && !!movable) && !(own && heavy(s.x, s.z, !!movable)) && clearance < baseSurface(x, z) + (size === body ? 2 : 1.4)) return 'wall'
     if (s.event === 'new-year' && (x - firX) ** 2 + (z - firZ) ** 2 < firSite.radius ** 2 &&
         (!own || (s.x - firX) ** 2 + (s.z - firZ) ** 2 >= firSite.radius ** 2)) return 'tree'
     const aboveBay = moving && roof && clearance >= stairBay.sill + 15.3
@@ -497,8 +501,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (against(x, z, moving, clearance, size)) return 'tree'
     if (hikeBlocked(x, z) || loversBlocked(x, z)) return 'tree'
     const test = grid.get(cell(x) * 256 + cell(z))
-    if (!test) return
-    for (const b of test) {
+    // The stuck car is like any other, only that it moves.
+    const car = own && movable?.car(x, z)
+    if (!test && !car) return
+    for (const b of car ? [car, ...test ?? []] : test) {
       if (x < b.west || x > b.east || z < b.north || z > b.south) continue
       if (moving && b.top) continue
       // Rails of a landing high up, with free ground below.
@@ -663,7 +669,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let liftAge = -1, earlyJump = 0, takeoffYaw = 0, baseSlot
   // Standing on shoulders in a lake is not touching the water's surface.
   const footing = 0.015
-  let mates = [], sunk = 0, plunge = 0, slidFrom = null
+  let mates = [], sunk = 0, plunge = 0, slidFrom = null, shifted
   let sampledX, sampledZ, sampledSeason
   // Start partway through a step so a short tap has a prompt first contact.
   const startPhase = 0.8
@@ -1543,7 +1549,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const laden = friends.some(p => p.onMe)
     const duck = crouch || plunge > 0 || buckled > 0
     // Whoever has just been put down here has yet to stand on what is drawn here.
-    const put = tops && (laid.x !== s.x || laid.z !== s.z)
+    const changes = movable?.changes, put = (tops || movable) && (laid.x !== s.x || laid.z !== s.z) || shifted !== changes
+    shifted = changes
     if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && !put && settled() &&
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
         (s.crouch === (duck ? crouchDrop : 0) || (!duck && !canStand(surface(s.x, s.z))))) return changed
@@ -1742,6 +1749,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         paved = outside && tops ? tops.under(x, z, feet, allowed) : -Infinity
         if (paved > top + .02) top = paved
         else if (paved !== undefined) paved = -Infinity
+        // On top of whatever lies there, if there is room for the head.
+        const pile = movable?.footing(x, z, feet + allowed) ?? -Infinity
+        if (pile > top) {
+          if (pile > top + .2 && room(x, top + .1, z)?.ceiling < pile + height) return false
+          top = paved = pile
+        }
         if (lid < (airborne ? feet : top) + height) return false
         // Whoever holds a friend's rope is tied to the tree as well, and takes no step over the edge
         // or on to rock that nobody can stand on.
@@ -2138,13 +2151,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
     snowGround: (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? iceAt(x, z)),
     room,
-    // Turned a little to one side, it finds a free spot next to another one.
-    dropPoint(turn = 0) {
+    // Turned a little to one side, it finds a free spot next to another one. `far` is how far ahead.
+    dropPoint(turn = 0, far = s.seat ? 1.6 : 1.2) {
       const base = s.seat ? surface(s.seat.exit.x, s.seat.exit.z) : surface(s.x, s.z)
       let point
+      // An arm reaches over whatever lies there.
+      reaching = true
       // Walk the short segment so a drop cannot pass through a wall or counter.
-      for (let i = 1; i <= (s.seat ? 8 : 6); i++) {
-        const x = s.x - Math.sin(s.yaw + turn) * i * .2, z = s.z - Math.cos(s.yaw + turn) * i * .2
+      const steps = Math.max(1, Math.round(far / .2))
+      for (let i = 1; i <= steps; i++) {
+        const x = s.x - Math.sin(s.yaw + turn) * i * far / steps, z = s.z - Math.cos(s.yaw + turn) * i * far / steps
         const y = Number.isFinite(roofY) ? roofs(x, z, roofY + .5, undefined, true) : surface(x, z)
         if (!Number.isFinite(y) || Math.abs(y - base) > .45 ||
             obstacle(x, z, true, y + .1) || (waterAt(x, z) && !s.onIce)) {
@@ -2154,12 +2170,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         }
         point = { x, y, z }
       }
+      reaching = false
       return point
     },
     // The way of anything thrown: walls, and roofs from above or ceilings from below. `faces`
     // says that it also meets whatever is drawn.
     snowBlocked(x, y, z, faces) {
       if (hasStairs && throughWindow(x, y, z, s)) return false
+      if (movable?.inside(x, y, z)) return true
       const inside = room(x, y, z)
       if (inside) return y > inside.ceiling || !!obstacle(x, z, true, y, inside.upper, inside.step, small)
       // Only the roof itself is solid. Below eaves and porches there is air. Once the

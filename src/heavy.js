@@ -1,13 +1,13 @@
-import { between, carAt, carBlocks, handsOn, ladder, lid, logHome, logLength, places, reach, readHeavy, writeHeavy } from './heavyPlan.js'
+import { between, carAt, carBlocks, carOutline, handsOn, ladder, lid, logHome, logLength, places, reach, readHeavy, writeHeavy } from './heavyPlan.js'
 
-const { sin, cos, hypot, abs, max, min } = Math
+const { sin, cos, hypot, abs, max, min, PI } = Math
 const near = (p, x, z, r) => hypot(p.x - x, p.z - z) < r
 
 // Who has hold of what is part of everybody's pose. The host works out from it
 // where the car and the log end up, and tells the others.
 export function heavyPlay({ s, player, friends = () => [], guest = () => false, empty = () => {}, sound = () => {}, fires = () => [], feed = () => {}, reduced = false }) {
   const state = s.heavy = { log: { ...logHome, fire: 0 }, lift: [0, 0], car: 0, sway: 0, stone: 0, crew: 0 }
-  let beat = 0, carried = false, was = 0, told = 0
+  let beat = 0, carried = false, was = 0, told = 0, outline
   s.hold = null
 
   const busy = () => s.mode !== 'walk' || s.swimming || s.seat || s.jump || s.onShoulders || s.hang || s.binoculars || player.climbing
@@ -158,6 +158,18 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
   return {
     target, use, steer, step, release, state,
     blocks: (x, z) => carBlocks(state.car, x, z),
+    outline(x, z) {
+      if (outline?.go !== state.car) outline = { go: state.car, ...carOutline(state.car) }
+      return x > outline.west && x < outline.east && z > outline.north && z < outline.south ? outline : undefined
+    },
+    // Where things can lie on the bonnet or the roof of the car, and on the log.
+    boxes() {
+      const at = (id, { x, z, a }, from, to, u, v) => {
+        const low = player.snowGround(x, z)
+        return [id, { x, y: low + from, z, a: PI / 2 - a, top: low + to, u, v, low }]
+      }
+      return [at('car', carAt(state.car), .5, 1.5, 2.1, .85), at('log', state.log, .1, .34, logLength / 2, .15)]
+    },
     hands: p => p.hold ? handsOn(p.hold, state, p).map(({ x, z, up }) => ({ x, y: player.snowGround(x, z) + up, z })) : null,
     row: () => writeHeavy(state),
     // The host says where things are. What is in people's hands stays there.

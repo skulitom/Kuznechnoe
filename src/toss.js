@@ -17,6 +17,8 @@ import { strewTime } from './feedPlan.js'
 import { along, flingTime, gliders, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
 import { hand, meets, rebound } from './rooms.js'
 import { leavesAt, throwWay } from './throwPose.js'
+import { sizeOf, solidThings } from './solid.js'
+import { withinReach } from './fireworks.js'
 
 const gravity = 9.81
 export const thick = .05
@@ -44,7 +46,7 @@ const gain = (a, b) => (b[4] + .05) / (a[4] + .05)
 
 // Follow a throw to where it comes to rest. The whole way is worked out once,
 // by whoever throws, so everybody sees the same arcs and the same landing.
-export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallAt, roofTop, room = () => {}, touch, waterAt = () => {}, ice = () => false, bodies = [], snow = false, lively = false, bins = [], air, brittle }) {
+export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallAt, roofTop, room = () => {}, touch, waterAt = () => {}, ice = () => false, bodies = [], snow = false, lively = false, bins = [], air, brittle, solids, settle }) {
   const legs = [], feeler = {}, seen = touch?.(feeler, x, y, z, 0, -1, 0, .1) !== undefined, ground = seen ? soil : surface, hop = lively ? .8 : .55
   let from = { x, y, z, vx, vy, vz }, t = 0, total = 0, knocks = 0, drops = 0, floats = false, landed = false, struck, bin, heap, broken
   // `air` is the pull on something that glides, until it first touches anything.
@@ -70,15 +72,17 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
   }
   // The height of whatever a thing falls on from `h`: a floor or the ground, a roof, a shelf or
   // the bonnet of a car. A floor may be missing among the faces, with the bare earth seen under it.
-  const level = (a, h, b, inside, deep) => {
+  const floorOf = (a, h, b, inside, deep) => {
     const roof = inside ? -Infinity : roofTop(a, b), face = deep > 0 && touch?.(feeler, a, h, b, 0, -1, 0, deep)
     return max(inside ? inside.floor : ground(a, b), roof < h ? roof : -Infinity, face?.ny > .5 ? face.y : -Infinity)
   }
+  // Or something else that lies there.
+  const level = (a, h, b, inside, deep) => max(floorOf(a, h, b, inside, deep), solids?.top(a, b, h) ?? -Infinity)
   // In a room there is nothing but what you see, except for the glass on the way in or out. The
   // edge of a roof, a step or a kerb is a wall as well, and until the town is measured any roof.
   const solid = (a, h, b, seen) => {
     const here = room(x, y, z), at = room(a, h, b), top = roofTop(a, b)
-    return (!(seen && here && at) && wallAt(a, h, b, seen)) || ((at ?? here)?.floor ?? ground(a, b)) + thick > max(h, y + .16) || (h <= top && y <= top && (roofTop(x, z) < y - 1 ? h > top - .3 : !seen && h > top - .25))
+    return solids?.inside(a, h, b) || (!(seen && here && at) && wallAt(a, h, b, seen)) || ((at ?? here)?.floor ?? ground(a, b)) + thick > max(h, y + .16) || (h <= top && y <= top && (roofTop(x, z) < y - 1 ? h > top - .3 : !seen && h > top - .25))
   }
   // Glass that hits something too hard stays in pieces where it broke.
   const breaks = (into, along, limit) => {
@@ -167,13 +171,14 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
     ;[x, , z] = place()
     y = base + thick
     // On top of something, and not on the floor or the ground itself.
-    let high = base > (at ? at.floor : ground(x, z)) + .3
+    let high = floorOf(x, y + .04, z, at, .5) > (at ? at.floor : ground(x, z)) + .3
     if (!high && lake(x, z, base)) {
       floats = landed = true
       turnTo(0, 0, 0)
       break
     }
-    const lies = (a, b) => level(a, y + .1, b, at, .5)
+    // What it can roll on to, and the slope of the floor under all that lies about.
+    const onto = (a, b) => level(a, y + .1, b, at, .5), lies = (a, b) => floorOf(a, y + .1, b, at, .5)
     const [a, b] = high ? slope(lies, x, z) : at ? [0, 0] : slope(ground, x, z), long = hypot(a, 1, b)
     const into = (v.vx * -a + v.vy - v.vz * b) / long
     const [tx, ty, tz] = [v.vx + into * a / long, v.vy - into / long, v.vz + into * b / long]
@@ -205,7 +210,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
         asked = age
         speed ||= .1
       }
-      const step = max(.03, min(.08, speed / 50)), c = x + ux * step, d = z + uz * step, next = lies(c, d), hit = meets(touch, solid, feeler, x, y, z, ux, 0, uz, step + thick), wall = hit?.ny <= .5 && hit
+      const step = max(.03, min(.08, speed / 50)), c = x + ux * step, d = z + uz * step, next = onto(c, d), hit = meets(touch, solid, feeler, x, y, z, ux, 0, uz, step + thick), wall = hit?.ny <= .5 && hit
       if (!(next > y - thick - .2)) {
         // With no leg left to fall on, it stays at the edge.
         over = spare() > 11
@@ -258,6 +263,20 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
     if (y > base) legs.push([x, y, z, 0, 0, 0, sqrt((y - base) * 2 / gravity)])
     y = base
   }
+  if (settle && !bin && !floats && !broken) {
+    // On top of what lies there already, or beside it with one more little hop.
+    const to = settle({ x, y: y - thick, z }, (a, b) => solid(a, y + .02, b, seen) ? Infinity : level(a, y + .05, b, room(a, y, b), .5)), dx = to.x - x, dy = to.y + thick - y, dz = to.z - z
+    if (hypot(dx, dy, dz) > .002) {
+      const time = .1 + .25 * hypot(dx, dz)
+      if (spare() > 6) {
+        legs.push([x, y, z, dx / time, dy / time + gravity / 2 * time, dz / time, time])
+        total += time
+      }
+      x += dx
+      y += dy
+      z += dz
+    }
+  }
   // The place is where its underside rests.
   for (const leg of legs) {
     leg[0] -= x
@@ -271,10 +290,11 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
 // hand. It then belongs to whoever picks it up.
 // `hold` takes something else in hand, `stop` ends a meal after this mouthful,
 // and `drops` is everything lying about.
-export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bins = [], fits = () => true, self = () => 0, take = () => {}, strength = () => 7.3, random = Math.random }) {
+export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], fits = () => true, self = () => 0, take = () => {}, strength = () => 7.3, random = Math.random }) {
   s.pull = s.flung = 0
   s.fling = Infinity
   let held, pressed = false, late = false, after, thrown = 0, waiting = false, swept = 0, trod
+  const solid = solidThings()
   const time = () => held ?? 0
   const quiet = () => s.mode === 'walk' && !s.swimming && !player.climbing && !s.wave && !s.binoculars
   const eating = () => s.eating < eatTime || s.blowing < blowTime || s.burThrow < burTime || s.strewing < strewTime || (s.food && s.mealAge < Infinity)
@@ -390,14 +410,15 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     const aside = (random() * 2 - 1) * drift
     return [cos(s.yaw) * aside, -sink, -sin(s.yaw) * aside]
   }
-  const course = (shot, k, list, air) => flight(shot, {
-    air,
+  const course = (shot, k, list, air, a) => flight(shot, {
+    air, solids: solid, settle: (at, level) => solid.rest(k, { ...at, a }, level, 1),
     surface: player.surface, soil: player.soil, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, ice: player.sled?.ice, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach', bins: list,
     brittle: isGlass(k) && { wall: 7.3, floor: strength },
   })
   // In a bin a thing leans along the wall, not into it.
   const leaning = (b, { x, z }) => atan2(x - b.x, z - b.z) + PI / 2
-  const landed = (thing, end, a) => ({ ...thing, x: end.x, y: end.y, z: end.z, legs: end.legs, a: end.bin === undefined ? a ?? random() * 6.28 - 3.14 : leaning(bins.find(b => b.i === end.bin), end), s: floor(random() * 1e6), ...(end.floats && { w: 1 }), ...(end.bin !== undefined && { b: end.bin }), ...(end.broken && { g: end.broken }) })
+  const anyWay = () => random() * 6.28 - 3.14
+  const landed = (thing, end, a) => ({ ...thing, x: end.x, y: end.y, z: end.z, legs: end.legs, a: end.bin === undefined ? a : leaning(bins.find(b => b.i === end.bin), end), s: floor(random() * 1e6), ...(end.floats && { w: 1 }), ...(end.bin !== undefined && { b: end.bin }), ...(end.broken && { g: end.broken }) })
   function go(force) {
     held = undefined
     const thing = quiet() && !eating() && inHand()
@@ -410,37 +431,55 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (lit) return crack(.36 + 1.2 * force), k
     if (k === 'burs' && force && prick(.55 + .75 * force)) return k
     if (k === 'snowball' && force && lob(6 + 13 * force)) return k
-    const glide = gliders[k], list = glide ? [] : around(k), shot = towards(launch(force, glide), list), end = course(shot, k, list, glide && drift(glide))
-    if (!send(landed(thing, end, glide && Math.atan2(-shot.vx, -shot.vz)))) return 'full'
+    const glide = gliders[k], list = glide ? [] : around(k), shot = towards(launch(force, glide), list), a = glide ? atan2(-shot.vx, -shot.vz) : anyWay(), end = course(shot, k, list, glide && drift(glide), a)
+    if (!send(landed(thing, end, a))) return 'full'
     after = part(thing)
     s.fling = 0
     sound('toss', s)
     return k
   }
-  // Laid down and not thrown: on whatever flat thing is looked at, or else on the ground ahead, and
-  // into a bin if that is what one looks into. `k` comes straight from the bag. Without it, it is
+  // Laid down and not thrown: on whatever flat thing is looked at, on top of a pile, or else on the
+  // ground ahead, and into a bin if that is what one looks into. `k` comes straight from the bag. Without it, it is
   // what the hand holds.
   const feeler = {}
-  function spotAhead() {
+  function spotAhead(k, a) {
     const y = player.surface(s.x, s.z) + s.jump + eyeHeight(s), c = cos(s.pitch), dx = -sin(s.yaw) * c, dy = -sin(s.pitch), dz = -cos(s.yaw) * c
     const hit = rooms?.touch?.(feeler, s.x, y, s.z, dx, dy, dz, 2.1), flat = hit?.ny > .8
+    const pile = solid.seen(s.x, y, s.z, dx, dy, dz, 2.5)
+    if (pile && !pile.box.round && !(hit?.distance < pile.distance)) return onTop(pile, k, y - .1)
     // Looking at the wall behind a desk or over a table, it goes on what is under there.
     const far = flat ? hit.distance : hit ? max(.3, hit.distance - .14) : .85, x = s.x + dx * far, z = s.z + dz * far
     const under = flat ? hit : rooms?.touch?.(feeler, x, y + dy * far, z, 0, -1, 0, 2)
     if (under?.ny > .8) {
       const water = s.season !== 3 && player.waterAt(x, z)
-      if (!water || under.y > water.level) return { x, y: under.y, z }
+      if (!water || under.y > water.level) return beside(k, { x, y: under.y, z, a })
     }
-    return player.dropPoint((random() - .5) * .5)
+    // Before anything around here has been measured, the ground is where one looks.
+    const ahead = hit === undefined && dy < 0 ? eyeHeight(s) * c / -dy : Infinity
+    const at = ahead > .3 && ahead < 1.2 ? player.dropPoint(0, ahead) : player.dropPoint((random() - .5) * .5)
+    return at && beside(k, { ...at, a })
+  }
+  // Next to what lies there already, on the same floor and not in a wall.
+  const beside = (k, at) => ({ ...at, ...solid.rest(k, at, (x, z) => player.wallAt?.(x, at.y + .1, z) ? Infinity :
+    max(rooms?.touch?.(feeler, x, at.y + .1, z, 0, -1, 0, .3)?.y ?? -Infinity, player.room?.(x, at.y + .1, z)?.floor ?? player.surface(x, z), solid.top(x, z, at.y + .1))) })
+  // Straight on to the thing that is looked at, with its sides along the sides of that one. On
+  // something long it goes where one looks. `most` is as high as the hands reach.
+  function onTop({ box, distance }, k, most) {
+    const own = sizeOf(k), c = cos(s.pitch), x = s.x - sin(s.yaw) * c * distance - box.x, z = s.z - cos(s.yaw) * c * distance - box.z
+    const quarter = own.u > own.v * 1.3 === box.u > box.v * 1.3 ? 0 : PI / 2, a = atan2(sin(box.a + quarter), cos(box.a + quarter)) + (random() - .5) * .16
+    const [u, v] = quarter ? [own.v, own.u] : [own.u, own.v], keep = (way, room) => max(-room, min(room, way))
+    const p = keep(x * box.s + z * box.c, max(0, box.u - u)), q = keep(x * box.c - z * box.s, max(0, box.v - v))
+    const at = { x: box.x + p * box.s + q * box.c, y: box.top, z: box.z + p * box.c - q * box.s, a }, to = solid.rest(k, at, (x, z) => solid.top(x, z, at.y + .02))
+    return to.y < most ? { ...to, a } : undefined
   }
   function put(k) {
     const own = inHand(), mine = k === undefined || k === own?.k, thing = mine ? own : one(k)
     if (!thing || thing.lit || thing.k === deckId || !quiet() || held !== undefined || s.fling < Infinity) return
     if (mine && eating()) return stop()
     if (mine && binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch)) return go(0)
-    const at = spotAhead()
-    if (!at) return 'nowhere'
-    if (!send({ ...thing, ...at, a: random() * 6.28 - 3.14, s: floor(random() * 1e6), legs: null })) return 'full'
+    const at = spotAhead(thing.k, anyWay())
+    if (!at || at.y > player.surface(s.x, s.z) + s.jump + 1.9) return 'nowhere'
+    if (!send({ ...thing, ...at, s: floor(random() * 1e6), legs: null })) return 'full'
     const next = part(thing)
     sound(landing(thing.k), at, .35)
     if (mine) hold(next ?? null)
@@ -469,7 +508,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (item.asked || item.b !== undefined || item.g && item.age >= item.crash || item.by === undefined || item.by === self() || s.mode !== 'walk' || s.swimming || player.climbing || refuses(item)) return
     const age = item.age ?? 0
     if (item.to === self()) return age >= item.legs?.[0][6] && age < item.time + 2
-    if (item.to !== undefined || !item.legs || age >= item.time || age < .12 || inHand() || heldItem(s) || !quiet()) return
+    // What only falls because its pile gave way is no throw.
+    if (item.to !== undefined || !item.legs || !(hypot(item.legs[0][3], item.legs[0][5]) > .4) || age >= item.time || age < .12 || inHand() || heldItem(s) || !quiet()) return
     const { x, y, z } = along(item, age, spot), dx = x - s.x, dz = z - s.z, far = hypot(dx, dz), high = y - player.surface(s.x, s.z) - s.jump
     const [a, , b] = item.legs[0], fx = item.x + a - s.x, fz = item.z + b - s.z
     return far < .95 && high > .35 && high < 2.15 && (-fx * sin(s.yaw) - fz * cos(s.yaw)) / hypot(fx, fz) > .3
@@ -487,7 +527,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       if (lies >= holds(to)) {
         // Off the heap again, like anything thrown at it.
         const over = { ...from, vx: (to.x - from.x) / t, vy: (to.y - from.y) / t + gravity / 2 * t, vz: (to.z - from.z) / t }
-        send(landed({ k, r: 1 }, course(over, k, [{ ...to, full: true }])))
+        const a = anyWay()
+        send(landed({ k, r: 1 }, course(over, k, [{ ...to, full: true }], undefined, a), a))
         continue
       }
       const { x, y, z } = restIn(to, lies++)
@@ -518,6 +559,49 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     after = undefined
   }
 
+  // What lies about is solid, from the moment that it is on its way. When something is taken from
+  // under other things, they come down, and whoever has the last word tells everybody where to.
+  function solidify() {
+    for (const [id, box] of bases()) base(id, box)
+    const list = drops(), gone = []
+    for (const id of solid.ids()) {
+      const b = solid.get(id)
+      if (b.of && list.get(id) !== b.of) gone.push(id)
+    }
+    const was = gone.map(solid.remove)
+    adopt(list)
+    if (hosting()) for (const b of was) letDown(b)
+  }
+  const adopt = list => {
+    for (const [id, item] of list) if (item.k && item.b === undefined && !item.w && !item.g && !solid.has(id)) solid.add(id, { ...solid.box(item.k, item), of: item })
+  }
+  function letDown(was) {
+    const moved = solid.falling(was, drops())
+    for (const { id, item, from, y } of moved) {
+      const { to, held, asked, ...rest } = item
+      remove(id)
+      send({ ...rest, y, ...(item.k === 'sparklers' && { r: max(0, item.r - item.age) }), legs: [[0, from - y, 0, 0, 0, 0, sqrt(2 * (from - y) / gravity)]] })
+    }
+    if (moved.length) adopt(drops())
+  }
+  // Something big that things can lie on, such as a cushion or the stuck car: where it is now, or
+  // nothing once somebody has it in their hands.
+  function base(id, box) {
+    const was = solid.get(id)
+    if (was ? box && ['x', 'y', 'z', 'a', 'top'].every(k => was[k] === box[k]) : !box) return
+    solid.remove(id)
+    if (box) solid.add(id, { ...box, s: sin(box.a), c: cos(box.a), base: !box.solid })
+    if (was && hosting()) letDown(was)
+  }
+  // The thing that one looks at. In a pile it can be any of them.
+  function aimed() {
+    if (!quiet() || s.seat) return
+    const feet = player.surface(s.x, s.z) + s.jump, y = feet + eyeHeight(s), c = cos(s.pitch), way = [-sin(s.yaw) * c, -sin(s.pitch), -cos(s.yaw) * c]
+    const hit = solid.seen(s.x, y, s.z, ...way, 2.6)
+    if (!hit || !(hit.box.id > 0) || drops().get(hit.box.id) !== hit.box.of || !withinReach(hit.box.of, { x: s.x, y: feet, z: s.z })) return
+    return rooms?.touch?.(feeler, s.x, y, s.z, ...way, hit.distance)?.distance < hit.distance - .05 ? undefined : hit.box.id
+  }
+
   const spot = {}, alone = p => hypot(p.x - s.x, p.z - s.z) > 45 && !friends().some(q => hypot(p.x - q.x, p.z - q.z) < 45)
   function step(dt) {
     let moving = false
@@ -542,6 +626,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       if (s.fling >= flingTime) after === 'burs' && s.finds === after ? changed() : hold(after ?? null)
     }
     waiting = false
+    solidify()
     // Your own throw is still in the hand for a moment.
     const holding = s.fling < leavesAt(throwWay(s.finds || s.food), s.flung)
     const sweeping = (swept += dt) > 5
@@ -594,6 +679,13 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   }
   // Rest on the snow or paving you see, not on the simplified ground.
   function settle(item) {
+    const under = solid.under(item)?.of
+    if (under && under !== item) {
+      if (under.seen === undefined) settle(under)
+      item.seen = under.seen
+      if (item.age < item.touch || !item.legs) item.lift = under.lift
+      return
+    }
     const ground = player.surface(item.x, item.z)
     // A roof, a counter or the floor of a room is drawn where it is.
     const seen = abs(item.y - ground) > .1 || player.room?.(item.x, item.y + .5, item.z) ? item.y : drawn?.(item.x, ground, item.z)
@@ -640,7 +732,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
   }
   return {
-    press, release, cancel, step, changed, refuses, give, put, collect, inHand, bin, tidy, empties, top,
+    press, release, cancel, step, changed, refuses, give, put, collect, inHand, bin, tidy, empties, top, aimed, solid,
     get charging() { return held !== undefined },
     // Whatever is drawn is measured a little at a time, ahead of a throw and
     // while something new lies near.

@@ -77,7 +77,7 @@ export function controlSheet({ icon, touch, mode, pad = false }) {
         [keys('Y'), tr('бенгальский огонь', 'sparkler')],
         [keys('X'), tr('ракета', 'rocket')],
         [keys('R'), tr('поставить и поджечь ракету, толщина краски', 'plant and light a rocket, paint width')],
-        [keys('Z'), tr('положить то, что в руке: на стол или на землю', 'put down what you hold, on a table or the ground')],
+        [keys('Z'), tr('положить то, что в руке: на землю, на стол или на другую вещь', 'put down what you hold, on the ground, a table or another thing')],
         [keys('P'), tr('включить или остановить магнитофон, даже в рюкзаке', 'play or stop the cassette player, even in the bag')],
         [keys('T'), tr('своё видео у телевизора', 'your own video at the TV')],
         [keys('J') + keys('L'), tr('повернуть камеру', 'turn the camera')],

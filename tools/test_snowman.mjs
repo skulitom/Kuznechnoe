@@ -12,6 +12,7 @@ import { food } from '../src/foodPlan.js'
 import { isFind } from '../src/foragePlan.js'
 import { isPart } from '../src/partPlan.js'
 import { bounds, walker } from '../src/walk.js'
+import { movables } from '../src/solid.js'
 
 const { hypot, abs, PI, sin, cos, max } = Math
 const lake = [5, [[-90, -90], [90, -90], [90, 90], [-90, 90]], []]
@@ -539,4 +540,37 @@ test('its arms and its hat are not walls of the town, which would stay behind wh
   const seen = surfaces(scene)
   while (!seen.prepare(50));
   assert.equal(seen.collect(-2, -1, -2, 2, 3, 2, false, false).count, 0)
+})
+
+test('a rolled ball carries whoever jumps on it, and a snowman is too high', () => {
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, season: 3, stairStep: 0 }
+  let men
+  const player = walker({ buildings: [], lakes: [], roads: [] }, s, true, () => 5, () => 5, [], undefined, {
+    movable: movables({ s, lying: () => {}, heavy: () => {}, fort: () => {}, snowmen: () => men }) })
+  men = snowmanPlay({ s, player, offBy: () => 1 })
+  const heap = (id, z, balls) => ({ id, x: 0, z, yaw: 0, balls, by: [-1, -1], arms: 0, nose: 0, eyes: 0, buttons: 0, hat: 0, tip: 0 })
+  const set = (...list) => assert.ok(men.match(writeList(list)))
+  const feet = () => player.surface(s.x, s.z) + s.jump - 5
+  const go = (time, back = 0) => { for (let t = 0; t < time - 1e-6; t += 1 / 60) player.step(1 / 60, 0, back, false) }
+  player.start(0, 0, 0, false, true)
+  Object.assign(s, { x: 0, z: 0, yaw: 0 })
+  set(heap(1, -1.2, [.45]))
+  go(1.2, -1)
+  assert.ok(s.z > -.9 && feet() === 0, `stopped by it at ${s.z}, ${feet()}`)
+  player.jump()
+  for (let i = 0; i < 70 && s.z > -1.15; i++) go(1 / 60, -1)
+  go(.6)
+  assert.ok(feet() > .75 && feet() < .87, `stands on it ${feet()}`)
+  assert.equal(s.jump, 0)
+  // Somebody takes it away.
+  set()
+  go(.8)
+  assert.ok(Math.abs(feet()) < .001, String(feet()))
+  // Two on top of each other are out of reach.
+  Object.assign(s, { x: 0, z: 0 })
+  set(heap(2, -1.2, [.5, .42]))
+  go(.8, -1)
+  player.jump()
+  go(1.2, -1)
+  assert.ok(s.z > -.9 && feet() === 0, `${s.z} ${feet()}`)
 })

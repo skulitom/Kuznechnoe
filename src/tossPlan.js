@@ -60,7 +60,8 @@ export function writeThing(thing) {
 }
 function write({ x, y, z, k, n, r, t, a, s, w, b, g, by, to, legs }, fine) {
   return JSON.stringify({
-    x: trim(x), y: trim(y), z: trim(z), k, ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), ...(t > 0 && { t: trim(t) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(g && { g }), ...(by !== undefined && { by }), ...(to !== undefined && { to }),
+    // Thin things on top of each other need their height to the millimetre.
+    x: trim(x), y: Math.round(y * 1000) / 1000, z: trim(z), k, ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), ...(t > 0 && { t: trim(t) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(g && { g }), ...(by !== undefined && { by }), ...(to !== undefined && { to }),
     ...(legs?.length && { legs: legs.map(leg => leg.map((v, i) => i === (leg.length === 5 ? 3 : 6) ? Math.round(v * 1000) / 1000 : Math.round(v * fine) / fine)) }),
   })
 }

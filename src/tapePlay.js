@@ -13,13 +13,13 @@ const carriedAt = 0.62
 // or stands where somebody put it down, and everybody hears the same tape at the same place. The
 // host has the last word on all of it. The cassettes are things like any others: each player finds
 // and keeps their own, and can throw them or give them to a friend.
-export function tapePlay({ s, player, bag, offBy, touch, drops = () => [], hold = () => {}, slot = () => 0, friends = () => [], guest = () => false, send = () => {}, ask = () => false,
+export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops = () => [], hold = () => {}, slot = () => 0, friends = () => [], guest = () => false, send = () => {}, ask = () => false,
   eye = () => 1.6, sound = () => {}, changed = () => {}, clock = () => performance.now(), reduced = false }) {
   const deck = s.deck = fresh()
   // `next` is what to do as soon as I have it, `back` where to put it again after that, and `asked`
   // what the host has not answered yet.
   // `patience` is how long whoever carries it may take to be back on the walk.
-  let waiting = 0, patience = 0, behind = 0, last = clock(), next, back = null, asked, again = false, away = false, still = 0, sx = 0, sz = 0, season, number = slot()
+  let waiting = 0, patience = 0, behind = 0, last = clock(), next, back = null, asked, again = false, away = false, still = 0, sx = 0, sz = 0, season, number = slot(), rests
   s.tapes = null
   // How far the player is up in front of the eyes, for the cassettes.
   s.tapesUp = 0
@@ -236,7 +236,12 @@ export function tapePlay({ s, player, bag, offBy, touch, drops = () => [], hold 
   }
   function place() {
     const c = cos(s.pitch), dx = -sin(s.yaw) * c, dy = -sin(s.pitch), dz = -cos(s.yaw) * c, from = eye()
-    const hit = touch?.(feeler, s.x, from, s.z, dx, dy, dz, 2.3)
+    const hit = touch?.(feeler, s.x, from, s.z, dx, dy, dz, 2.3), under = pile()?.seen(s.x, from, s.z, dx, dy, dz, 2.3)
+    // On top of something big enough that lies there, and otherwise next to it.
+    if (under && !(hit?.distance < under.distance)) {
+      const { box: b } = under
+      if (!b.round && b.u > 0.045 && b.v > 0.045 && b.top < from - 0.1 && !pile().inside(b.x, b.top + 0.1, b.z)) return { home: false, x: b.x, y: b.top + (b.of?.lift ?? 0), z: b.z, a: Math.atan2(sin(s.yaw), cos(s.yaw)) }
+    }
     if (hit?.ny > 0.8) {
       const at = { x: s.x + dx * hit.distance, y: hit.y, z: s.z + dz * hit.distance }
       if (hypot(at.x - home.x, at.z - home.z) < 0.4 && abs(at.y - home.y) < 0.1) return { home: true, ...home }
@@ -343,6 +348,16 @@ export function tapePlay({ s, player, bag, offBy, touch, drops = () => [], hold 
       const { x, z, low, a, wet } = deck, by = deck.by, water = player?.waterAt?.(x, z)
       perform('left', by, wet || !Number.isFinite(low) || water && s.season !== 3 && low < water.level + 0.1 ? 'home' : { home: false, x, y: low, z, a })
     }
+    // Something has been taken away from under it.
+    if (!guest() && deck.by === null && !deck.home && pile()) {
+      const on = pile().carrier(deck)
+      if (!on && rests && pile().get(rests.id) !== rests) {
+        const { x, z, a } = deck, y = max(rests.y, pile().top(x, z, deck.y))
+        deck.by = slot()
+        perform('left', slot(), { home: false, x, y, z, a })
+      }
+      rests = on
+    } else rests = undefined
     // The ice under it has melted.
     if (!guest() && deck.by === null && !deck.home && s.season !== season) {
       const water = player?.waterAt?.(deck.x, deck.z)
@@ -397,6 +412,8 @@ export function tapePlay({ s, player, bag, offBy, touch, drops = () => [], hold 
   return {
     target, use, press, flip, more, cancel, put, give, place, requested, match, step, mine, chosen, taken, handy, toggle, change, choices,
     row: () => writeDeck(deck),
+    // As solid as anything else that stands about. Nothing stays on its handle.
+    box: () => deck.by === null && { x: deck.x, y: deck.y, z: deck.z, a: deck.a + Math.PI / 2, top: deck.y + 0.2, u: 0.155, v: 0.045, round: true, solid: true },
     fresh: () => match(writeDeck(fresh())),
     // The host has left and I lead on. What nobody has answered did not happen.
     adopt(left) {

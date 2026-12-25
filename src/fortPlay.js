@@ -1,6 +1,6 @@
 import { flatStep } from './flatPlan.js'
 import { spot } from './teaPlan.js'
-import { apply, blocks, canLift, carriedAt, dens, flatAt, fresh, heldBy, homes, inFront, joints, pose, readDeed, readFort, wide, writeDeed, writeFort } from './fortPlan.js'
+import { apply, blocks, canLift, carriedAt, cushionBox, dens, flatAt, fresh, heldBy, homes, inFront, joints, pose, readDeed, readFort, wide, writeDeed, writeFort } from './fortPlan.js'
 
 const { sin, cos, hypot, abs, atan2 } = Math
 const at3 = ([x, y, d]) => spot([x, d], y), floor = spot([0, 0]).y
@@ -158,6 +158,11 @@ export function fortPlay({ s, player, offBy, friends = () => [], slot = () => 0,
       const p = flatAt(x, z)
       return !!p && blocks(fort.list, p.x, p.d)
     },
+    // Where things can lie on the cushions, and how far down they come when one is taken away.
+    boxes: () => fort.list.map((p, i) => {
+      const flat = p.at === 'home' && !homes[i].back || p.at === 'flat' || p.at === 'roof', { at: [x, h, d], along: [ax, , ad] } = flat ? pose(fort.list, i) : homes[i]
+      return ['cushion' + i, flat && cushionBox(x, h, d, ax, ad, p.at === 'roof')]
+    }),
     // Both hands on the sides of it.
     hands(p) {
       if (heldBy(fort.list, p.slot) < 0) return null

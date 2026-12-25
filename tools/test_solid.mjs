@@ -1,0 +1,267 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { kinds, measure } from './measure_things.mjs'
+import { movables, sizeOf, solidThings } from '../src/solid.js'
+import { tossPlay } from '../src/toss.js'
+import { readThing, writeThing } from '../src/tossPlan.js'
+import { pocket } from '../src/pocket.js'
+import { food, isFood } from '../src/foodPlan.js'
+import { walker } from '../src/walk.js'
+
+// The ground as it is drawn: a plane at zero.
+const drawn = (hit, x, y, z, dx, dy, dz, far) => dy < 0 && y / -dy <= far ? Object.assign(hit, { distance: y / -dy, y: 0, nx: 0, ny: 1, nz: 0 }) : null
+const flat = { surface: () => 0, wallAt: () => false, roofTop: () => -Infinity }
+// Somebody on open ground with whatever they need in their hands. Things go through the same
+// messages as with friends.
+function thrower({ state = {}, ground = flat, random = () => .37, hosting = true, more = {} } = {}) {
+  const lying = new Map(), bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season: 1, ...state }
+  const player = { climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), waterAt: () => {}, snowGround: () => 0, dropPoint: () => ({ x: s.x - .85 * Math.sin(s.yaw), y: 0, z: s.z - .85 * Math.cos(s.yaw) }), ...ground }
+  let id = 0
+  const lay = item => {
+    const thing = readThing(writeThing(item))
+    assert.ok(thing, writeThing(item))
+    assert.ok(writeThing(item).length < 410)
+    lying.set(++id, Object.assign(thing, item.by === undefined ? {} : { by: item.by }))
+    return true
+  }
+  const toss = tossPlay({ s, player, bag, hold: k => { s.food = k }, drops: () => lying, rooms: { touch: drawn, ready: true }, send: lay, remove: id => lying.delete(id), random, hosting: () => hosting, ...more })
+  const run = time => { for (let t = 0; t < time - 1e-9; t += 1 / 60) toss.step(1 / 60) }
+  // One thing in the hand, whatever it is.
+  const take = k => { bag.buyFood(k, food(k).portions); s.food = k; s.foodLeft = food(k).portions; toss.changed(); s.eating = Infinity }
+  const items = () => [...lying.values()]
+  return { s, bag, toss, lying, items, run, take, lay,
+    put(k) { take(k); const done = toss.put(); run(.1); return done },
+    look(x, z, y = 0) { const dx = x - s.x, dz = z - s.z, eyes = 1.77 - s.crouch; s.yaw = Math.atan2(-dx, -dz); s.pitch = Math.atan2(eyes - y, Math.hypot(dx, dz)) },
+    throwOne(k, held) { take(k); toss.press(); run(held); assert.equal(toss.release(), k); run(6) } }
+}
+const eatable = kinds.filter(isFood)
+
+const corners = ({ x, z, a, k }) => { const { u, v } = sizeOf(k); return [[u, v], [u, -v], [-u, -v], [-u, v]].map(([p, q]) => [x + p * Math.sin(a) + q * Math.cos(a), z + p * Math.cos(a) - q * Math.sin(a)]) }
+// How far two of them go into each other, seen from above, by the way out of the smaller overlap.
+function overlap(a, b) {
+  const A = corners(a), B = corners(b)
+  let least = Infinity
+  for (const t of [a.a, a.a + Math.PI / 2, b.a, b.a + Math.PI / 2]) {
+    const [p, q] = [A, B].map(list => { const on = list.map(([x, z]) => x * Math.sin(t) + z * Math.cos(t)); return [Math.min(...on), Math.max(...on)] })
+    least = Math.min(least, Math.min(p[1], q[1]) - Math.max(p[0], q[0]))
+  }
+  return least
+}
+// Two things share a place only if one lies above the other.
+function through(items) {
+  const bad = []
+  items.forEach((a, i) => items.slice(0, i).forEach(b => {
+    const high = Math.min(a.y + sizeOf(a.k).high, b.y + sizeOf(b.k).high) - Math.max(a.y, b.y), flat = overlap(a, b)
+    if (high > .006 && flat > .02) bad.push([a.k, b.k, +high.toFixed(3), +flat.toFixed(3)])
+  }))
+  return bad
+}
+
+test('the sizes are those of the models', () => {
+  for (const k of kinds) {
+    const [high, long, wide] = measure(k), { high: h, u, v } = sizeOf(k)
+    if (!high) continue
+    assert.ok(Math.abs(h * 1000 - high) <= 1 && Math.abs(u * 2000 - Math.max(40, long)) <= 1 && Math.abs(v * 2000 - Math.max(40, wide)) <= 1, `${k}: run node tools/measure_things.mjs`)
+  }
+})
+
+test('things thrown on one place come to rest on or beside each other, never in each other', () => {
+  let n = 0
+  const { throwOne, items } = thrower({ random: () => (n = (n + .618034) % 1) })
+  const all = ['kirpich', 'myach', 'sanki', 'cabbage', 'raketa-iva', 'nevalyashka', 'chips-crab', 'udochka', 'borodinsky', 'treugolnik'].filter(k => eatable.includes(k))
+  for (let i = 0; i < 40; i++) throwOne(all[i % all.length], .05)
+  assert.equal(items().length, 40)
+  assert.deepEqual(through(items()), [])
+  assert.ok(items().some(i => i.y > .05), 'some lie on others')
+  for (const a of items()) {
+    assert.ok(a.y > -.001 && a.y < 1.2, String(a.y))
+    assert.ok(a.y < .001 || items().some(b => b !== a && Math.abs(b.y + sizeOf(b.k).high - a.y) < .006 && overlap(a, b) > 0), a.k + ' hangs in the air')
+  }
+})
+
+test('what is put on a thing that you look at stands on it, up to a tower', () => {
+  const { put, look, items, s, take, toss } = thrower()
+  look(0, -.9)
+  assert.equal(put('kirpich'), 'kirpich')
+  const [first] = items()
+  for (let i = 1; i < 11; i++) {
+    look(first.x, first.z, .125 * i - .03)
+    assert.equal(put('kirpich'), 'kirpich')
+  }
+  const tower = items()
+  tower.forEach((b, i) => {
+    assert.ok(Math.abs(b.y - .125 * i) < .002, `${i}: ${b.y}`)
+    assert.ok(Math.hypot(b.x - first.x, b.z - first.z) < .02)
+  })
+  assert.deepEqual(through(tower), [])
+  // Beside it, where one looks at the ground, things go on the ground.
+  look(first.x + .5, first.z)
+  put('kirpich')
+  assert.equal(items().at(-1).y, 0)
+})
+
+test('nothing stays on top of a ball', () => {
+  const { put, look, items } = thrower()
+  look(0, -.9)
+  put('myach')
+  look(items()[0].x, items()[0].z, .1)
+  put('kirpich')
+  assert.equal(items()[1].y, 0)
+  assert.deepEqual(through(items()), [])
+})
+
+test('a thing next to another moves aside, unless a wall is there', () => {
+  const { put, look, items } = thrower()
+  look(0, -.9)
+  put('sanki')
+  // Just past its near edge, so that its middle is not over the sled.
+  const { a } = items()[0], near = Math.sign(-Math.sin(a)) || 1, out = [near * Math.cos(a), near * -Math.sin(a)]
+  look(items()[0].x + .2 * out[0], items()[0].z + .2 * out[1])
+  put('kirpich')
+  assert.equal(items()[1].y, 0)
+  assert.deepEqual(through(items()), [])
+})
+
+test('when the lowest is taken the others come down, for everybody', () => {
+  const { put, look, items, lying, run, toss } = thrower()
+  look(0, -.9)
+  put('kirpich')
+  const [first] = items()
+  for (let i = 1; i < 5; i++) { look(first.x, first.z, .125 * i - .03); put('kirpich') }
+  lying.delete(1)
+  run(.02)
+  assert.deepEqual(items().map(i => i.y).sort((a, b) => a - b), [0, .125, .25, .375])
+  assert.ok(items().every(i => i.legs?.length === 1 && i.time > .1 && i.time < .3), 'they are seen to fall')
+  run(1)
+  assert.deepEqual(items().map(i => i.y).sort((a, b) => a - b), [0, .125, .25, .375], 'and only once')
+  // From the middle only those above it.
+  const [id] = [...lying].find(([, i]) => i.y === .125)
+  lying.delete(id)
+  run(1)
+  assert.deepEqual(items().map(i => i.y).sort((a, b) => a - b), [0, .125, .25])
+  lying.clear()
+  run(1)
+  assert.equal(items().length, 0)
+  assert.equal([...toss.solid.ids()].length, 0)
+})
+
+test('only one of a group lets things down, and the town of somebody else leaves them alone', () => {
+  const { put, look, items, lying, run } = thrower({ hosting: false })
+  look(0, -.9)
+  put('kirpich')
+  look(items()[0].x, items()[0].z, .1)
+  put('kirpich')
+  lying.delete(1)
+  run(1)
+  assert.deepEqual(items().map(i => i.y), [.125])
+  // The same things under other numbers, as after taking over a walk.
+  const other = thrower()
+  other.look(0, -.9)
+  other.put('kirpich')
+  other.look(other.items()[0].x, other.items()[0].z, .1)
+  other.put('kirpich')
+  const kept = other.items()
+  other.lying.clear()
+  kept.forEach((item, i) => other.lying.set(70 + i, item))
+  other.run(1)
+  assert.deepEqual(other.items().map(i => i.y), [0, .125])
+})
+
+test('the eyes pick from a pile, and a friend sees nothing of it as a throw', () => {
+  const { put, look, items, toss, run, s } = thrower()
+  look(0, -.9)
+  put('kirpich')
+  const [first] = items()
+  for (let i = 1; i < 4; i++) { look(first.x, first.z, .125 * i - .03); put('kirpich') }
+  for (let i = 0; i < 4; i++) {
+    look(first.x, first.z + .06, .125 * i + .05)
+    assert.equal(toss.aimed(), i + 1)
+  }
+  look(first.x + 1, first.z)
+  assert.equal(toss.aimed(), undefined)
+})
+
+// ---- Whoever walks there ----
+function walk(items = [], { state = {}, ceiling, more = {} } = {}) {
+  const solid = solidThings(), s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, season: 1, stairStep: 0, ...state }
+  const player = walker({ buildings: [], lakes: [], roads: [] }, s, true, () => 0, () => 0, [], ceiling && { height: () => -Infinity, lid: (x, z, y) => y < ceiling ? ceiling : Infinity }, {
+    movable: movables({ s, lying: () => solid, heavy: () => {}, fort: () => {}, snowmen: () => more.snowmen }) })
+  let id = 0
+  const lay = ({ k, x = 0, y = 0, z = 0, a = 0, ...rest }) => { solid.add(++id, { ...solid.box(k, { x, y, z, a }), of: { age: 1, time: 0, ...rest } }); return id }
+  items.forEach(lay)
+  const go = (time, back = 0, right = 0, run = false, crouch = false) => { for (let t = 0; t < time - 1e-9; t += 1 / 60) player.step(1 / 60, right, back, run, undefined, crouch) }
+  return { s, player, solid, lay, go, feet: () => player.surface(s.x, s.z) + s.jump }
+}
+const tower = (n, at = {}) => Array.from({ length: n }, (_, i) => ({ k: 'kirpich', y: .125 * i, ...at }))
+
+test('feet go up on low things and down again', () => {
+  const { s, go, feet } = walk([{ k: 'sanki', z: -1, a: Math.PI / 2 }])
+  let high = 0
+  for (let i = 0; i < 90; i++) { go(1 / 60, -1); high = Math.max(high, feet()) }
+  assert.ok(Math.abs(high - .252) < .001, String(high))
+  assert.ok(s.z < -1.7, String(s.z))
+  assert.equal(feet(), 0)
+})
+
+test('one can stand on a thing, and comes down when it is taken away', () => {
+  const { s, go, feet, solid } = walk([{ k: 'sanki', z: -.6, a: Math.PI / 2 }])
+  while (s.z > -.6) go(1 / 60, -1)
+  go(.5)
+  assert.ok(Math.abs(feet() - .252) < .001, String(feet()))
+  solid.remove(1)
+  go(.5)
+  assert.equal(feet(), 0)
+  assert.equal(s.jump, 0)
+})
+
+test('a pile higher than a step stops whoever walks into it, and they go round it', () => {
+  const { s, go, feet } = walk(tower(5, { z: -1 }))
+  let near = Infinity
+  for (let i = 0; i < 240; i++) {
+    go(1 / 60, -1)
+    near = Math.min(near, Math.hypot(s.x, s.z + 1))
+    assert.equal(feet(), 0)
+  }
+  assert.ok(near > .2 && near < .4, String(near))
+  assert.ok(s.z < -2, `past it: ${s.z}`)
+})
+
+test('from a low pile one steps to a higher one, and a jump gets up on a high one', () => {
+  const stairs = walk([1, 2, 3, 4, 5, 6].flatMap(n => tower(2 * n, { z: -.5 - .3 * n })))
+  let high = 0
+  for (let i = 0; i < 200; i++) { stairs.go(1 / 60, -1); high = Math.max(high, stairs.feet()) }
+  assert.ok(Math.abs(high - 1.5) < .01, `up the stairs ${high}`)
+  const { s, go, feet, player } = walk([-.3, -.15, 0, .15, .3].flatMap(x => [0, .13].flatMap(z => tower(9, { x, z: -1 - z }))))
+  go(1, -1)
+  assert.ok(s.z > -.8, 'stands before it')
+  player.jump()
+  for (let i = 0; i < 60 && !(s.z < -1); i++) go(1 / 60, -1)
+  go(1)
+  assert.ok(Math.abs(feet() - 1.125) < .001, `on top ${feet()}`)
+  assert.equal(s.jump, 0)
+})
+
+test('nobody gets stuck in what is piled up around their feet, or bumps their head from a pile', () => {
+  const { s, go } = walk(tower(8))
+  go(1, -1)
+  assert.ok(Math.hypot(s.x, s.z) > 1, `${s.x} ${s.z}`)
+  // Under a ceiling of 2.1 m nobody steps on to something 25 cm high, but goes past it.
+  const low = walk([{ k: 'sanki', z: -1, a: Math.PI / 2 }], { ceiling: 2.1 })
+  low.go(2, -1)
+  assert.equal(low.feet(), 0)
+  assert.ok(low.s.z > -.9)
+})
+
+test('what is still in the air carries nobody and stops nobody', () => {
+  const { s, go, feet } = walk(tower(8, { z: -1, age: 0, time: 2 }))
+  go(1, -1)
+  assert.ok(s.z < -2)
+  assert.equal(feet(), 0)
+})
+
+test('with things all around the feet there is still a place for one more', () => {
+  const { player, lay } = walk()
+  for (let i = 0; i < 8; i++) lay({ k: 'kirpich', x: .3 * Math.sin(i * Math.PI / 4), z: .3 * Math.cos(i * Math.PI / 4), a: i })
+  assert.ok(player.dropPoint())
+})

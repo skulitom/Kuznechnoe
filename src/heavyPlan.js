@@ -1,6 +1,6 @@
 // Things that take two: a stuck car, a heavy log, a stone over a children's
 // secret, and a flat roof that is out of reach except from a friend's shoulders.
-const { sin, cos, hypot, abs, atan2, PI } = Math
+const { sin, cos, hypot, abs, atan2, min, max, PI } = Math
 
 export const holds = ['log', 'car', 'stone']
 
@@ -29,6 +29,13 @@ export function carBlocks(go, x, z) {
   if (abs(x - rut.x) > 9 || abs(z - rut.z) > 9) return false
   const [u, v] = local(carAt(go), x, z)
   return abs(u) < 2.42 && abs(v) < 1.12
+}
+// Its outline, for whoever walks up to it or climbs on it, and what can lie on it.
+const halfCar = [2, .7], rim = .45
+export function carOutline(go) {
+  const at = carAt(go), p = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => { const q = world(at, i * halfCar[0], j * halfCar[1]); return [q.x, q.z] })
+  const xs = p.map(q => q[0]), zs = p.map(q => q[1])
+  return { p, west: min(...xs) - rim, east: max(...xs) + rim, north: min(...zs) - rim, south: max(...zs) + rim }
 }
 
 // Where the hands go and where two people stand to it.

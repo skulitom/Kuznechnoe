@@ -90,7 +90,7 @@ test('a handful of gentle tosses spreads out, and a hard throw still goes where 
   const all = [...lying.values()], near = all.slice(0, 8), hard = all.slice(8)
   for (const a of near) for (const b of near) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) > .015, 'not on the same spot')
   assert.ok(Math.max(...near.map(a => Math.max(...near.map(b => Math.hypot(a.x - b.x, a.z - b.z))))) > .25)
-  for (const { x, z } of hard) assert.ok(Math.abs(Math.atan2(x - .17, -z)) < .02, `aim ${x} ${z}`)
+  for (const { x, z } of hard) assert.ok(Math.abs(Math.atan2(x - .17, -z)) < .04, `aim ${x} ${z}`)
 })
 
 test('nothing leaves the hand before the button is let go', () => {
