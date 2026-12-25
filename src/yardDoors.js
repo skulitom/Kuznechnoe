@@ -6,7 +6,7 @@ export function shedDoor({ local: p, box }, { metal, boards }, width, height, pa
     pair = width > 1.55
   const steel = 0x484843,
     rust = 0x614836
-  box(0, height * 0.5, 0.026, width + 0.105, height + 0.08, 0.093, timber ? 0x3e332a : 0x393733)
+  box(0, height * 0.5, 0.015, width + 0.105, height + 0.08, 0.07, timber ? 0x3e332a : 0x393733)
   box(0, height + 0.039, 0.073, width + 0.174, 0.071, 0.115, timber ? 0x797367 : paint)
   box(0, 0.02, 0.071, width + 0.142, 0.041, 0.085, steel)
   for (const s of [-1, 1]) box(side * s, height * 0.5, 0.077, 0.044, height, 0.056, timber ? 0x584638 : paint)

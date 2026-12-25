@@ -15,6 +15,7 @@ import {
   entranceSteps,
   shopFloor,
 } from './fairPlan.js'
+import { onTrim } from './spatialBatches.js'
 
 // Share one sheet of lettering between the permanent shops, the tent
 // valances and the small handwritten price tickets on the boxes.
@@ -117,7 +118,7 @@ function lettering({ scene, surface, Batch }) {
     )
     left += width
   }
-  return { sign, finish: () => print.finish(scene, atlas) }
+  return { sign, finish: () => print.finish(scene, atlas, onTrim) }
 }
 
 // The grey pavilions have separate display windows, one shallow door
@@ -137,7 +138,7 @@ function shopPavilions({ frame, tops, glass }, sign) {
     b(0, 0.015, -d / 2, w + 0.04, 0.215, d + 0.03, 0x72716d)
     const lip = wood ? 0.32 : 0.067
     b(0, h, -d / 2, w + lip, 0.105, d + lip, 0x443a38)
-    const corner = (u, v) => p((u * (w + lip)) / 2, h + 0.055, -d / 2 + (v * (d + lip)) / 2)
+    const corner = (u, v) => p((u * (w + lip)) / 2, h + 0.075, -d / 2 + (v * (d + lip)) / 2)
     tops.face([corner(-1, -1), corner(-1, 1), corner(1, 1), corner(1, -1)], 0x75736f)
     if (wood) {
       for (const y of [0.79, 2.6, 3.08]) b(0, y, 0.039, w, 0.041, 0.07, trim)
@@ -162,20 +163,20 @@ function shopPavilions({ frame, tops, glass }, sign) {
     function pane(u, y, w, h, off = 0.084) {
       const l = u - w / 2,
         r = u + w / 2
-      b(u, y + h / 2, off - 0.035, w + 0.12, h + 0.12, 0.068, 0x413735)
+      b(u, y + h / 2, off - 0.047, w + 0.12, h + 0.12, 0.044, 0x413735)
       glass.face(
         [p(l, y, off), p(r, y, off), p(r, y + h, off), p(l, y + h, off)],
         0xacb4b8,
         [0, 0, 0.75, 0, 0.75, 1, 0, 1],
       )
-      for (const j of [l, r]) b(j, y + h / 2, off + 0.031, 0.056, h + 0.087, 0.059, frameCol)
-      for (const j of [y, y + h]) b(u, j, off + 0.031, w, 0.057, 0.059, frameCol)
+      for (const j of [l, r]) b(j, y + h / 2, off + 0.018, 0.056, h + 0.087, 0.085, frameCol)
+      for (const j of [y, y + h]) b(u, j, off + 0.018, w, 0.057, 0.085, frameCol)
     }
     function shutter(u, top, height, width) {
       b(u, top, 0.124, width + 0.104, 0.156, 0.165, 0x463c36)
       for (let j = 0; j < height; j++)
         b(u, top - 0.093 - j * 0.052, 0.151, width, 0.048, 0.056, j % 3 === 2 ? 0x635958 : 0x706764)
-      b(u, top - 0.067 - height * 0.052, 0.146, width, 0.048, 0.066, 0x383436)
+      b(u, top - 0.067 - height * 0.052, 0.152, width, 0.048, 0.066, 0x383436)
     }
     const threshold = wood ? 0.33 : 0.122
     pane(0, threshold + 0.064, 0.876, 2.256 - threshold)
@@ -261,7 +262,7 @@ function shopRow(ctx, sign) {
       box(u, high / 2 - 0.48, v, width, high + 0.96, depth, colour)
       box(u, -0.41, v, width + 0.046, 1.06, depth + 0.046, 0x787978)
       box(u, high - 0.04, v, width + 0.17, 0.12, depth + 0.17, steel)
-      const p = (i, j) => local(u + (i * width) / 2, high + 0.025, v + (j * depth) / 2)
+      const p = (i, j) => local(u + (i * width) / 2, high + 0.045, v + (j * depth) / 2)
       tops.face([p(-1, -1), p(-1, 1), p(1, 1), p(1, -1)], 0x787976)
     }
     shell(w / 2, -d / 2, w, d)
@@ -269,7 +270,7 @@ function shopRow(ctx, sign) {
       const l = u - width / 2,
         r = u + width / 2,
         h = sill + height
-      box(u, sill + height / 2, 0.026, width + 0.13, height + 0.13, 0.062, 0x565656)
+      box(u, sill + height / 2, 0.018, width + 0.13, height + 0.13, 0.046, 0x565656)
       glass.face(
         [local(l, sill, 0.064), local(r, sill, 0.064), local(r, h, 0.064), local(l, h, 0.064)],
         0xffffff,
@@ -297,7 +298,7 @@ function shopRow(ctx, sign) {
   for (const h of [1.03, 2.01, 2.99, 3.99]) box(19.255, h, 0.009, 38.51, 0.014, 0.015, 0xa5acb0)
   box(19.255, 4.61, 0.073, 38.54, 1.26, 0.183, red)
   box(19.255, 3.965, 0.076, 38.6, 0.065, 0.19, 0x80352d)
-  for (const u of [0, 38.51]) box(u, 4.61, -3.9, 0.16, 1.26, 7.94, red)
+  for (const u of [0, 38.51]) box(u, 4.61, -3.88, 0.16, 1.26, 7.9, red)
   sign(local, 12.05, 4.61, 0.174, 4.11, 0.78, 'МАГНИТ', '#b52a29', '#fffdf6', '900 124px Arial', 4)
   for (let j = 0; j < 32; j++) box(0.052 + j * 1.23, 4.61, 0.163, 0.012, 1.21, 0.012, 0x8c2925)
   for (const u of [8.2, 14.32, 20.26])

@@ -86,7 +86,7 @@ export function forecourt({
       for (const [a, b] of [[t - L / 2, left], [right, L / 2 - t]]) box((a + b) / 2, y, (t - D) / 2, b - a, height, t, tint)
     }
     walls(-0.415, 1.4, 0.094, 0x7c7366)
-    walls(h / 2, h, -0.03, col)
+    walls(h / 2, h, doorway ? -0.03 : -0.06, col)
     if (doorway) {
       const [left, right, top] = doorway
       box((left + right) / 2, (top + h) / 2, 0.1 - d / 2, right - left, h - top, 0.17, col)
@@ -123,9 +123,9 @@ export function forecourt({
     for (const s of [-1, 1]) {
       solid.face(
         [
-          local((s * l) / 2, h - 0.02, -d / 2),
+          local((s * l) / 2, h, -d / 2),
           local((s * l) / 2, h + rise - 0.025, 0),
-          local((s * l) / 2, h - 0.02, d / 2),
+          local((s * l) / 2, h, d / 2),
         ],
         gableColor,
         null,
@@ -583,7 +583,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
   cable(gate.local(0, 6.42, 0), gate.local(-5.44, 3.146, 3.651))
   for (const u of [4.65, 6.03, 12.04, 13.48]) {
     const { local, box } = site(u, -55.09, null, random() * 0.21)
-    box(0, 0.307, 0, 1.357, 0.838, 0.946, 0x88827a)
+    box(0, 0.307, 0, 1.365, 0.838, 0.96, 0x88827a)
     const p = [
       [-0.676, -0.475],
       [-0.676, 0.475],
