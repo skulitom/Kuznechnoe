@@ -57,7 +57,7 @@ onmessage = ({ data: [data, heights] }) => {
 
 // By now the page plants the trees. It tells where they stand, and the woods spread over the ground. This does
 // not hold on to the plans above, so while the worker waits for the trees it takes up less memory.
-const spread = (beside, dim) => ({ data: [rows, count, share, species, total, cover] }) => {
-  const near = groves(rows, count, share, species, total, cover, beside, dim)
+const spread = (beside, dim) => ({ data: [rows, count, share, species, total, cover, greens] }) => {
+  const near = groves(rows, count, share, species, total, cover, beside, dim, greens)
   postMessage(['groves', near], near.flatMap(buffersIn))
 }

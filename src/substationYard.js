@@ -98,7 +98,7 @@ function lawn({ scene, H, Batch, assets, season, surface }, boundary) {
         float slab = smoothstep(.69,.75,paint.b/max(paint.r,.01))*(1.-herb);
         float tone = dot(paint,vec3(.3,.55,.15));
         float grain = clamp(.39 + mix(mix(.33,grit,.45),leaf,herb) * 1.33 + .56*clumps,.57,1.59);
-        paint *= mix(vec3(1.),vec3(1.27,.78,.57),season.y*herb);
+        paint *= mix(vec3(1.),vec3(1.1,.92,.78),season.y*herb);
         float snow = season.z * mix(.56,.98,herb);
         diffuseColor.rgb *= mix(paint,vec3(.81,.86,.93),snow)*grain;
         // The wheels run where the drive is palest.
