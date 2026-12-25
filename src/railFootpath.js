@@ -477,7 +477,7 @@ export function sidingDetails({
       float terrace=marsh*smoothstep(292.2,293.2,town.x-.102*(town.y+112.))*smoothstep(1.68,3.3,side+shade-.8);
       if(terrace>0.){
         vec3 turf=texture2D(verge,town/4.1).rgb*vec3(.58,.65,.47);
-        turf=mix(turf,vec3(.58,.31,.092)*(.38+.54*grit),season.y*.7);
+        turf=mix(turf,vec3(.58,.31,.092)*(.38+.54*grit),season.y*.3);
         rock=mix(rock,turf,terrace*(1.-path));
       }
       #ifdef OUTER_TRACK

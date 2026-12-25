@@ -1,10 +1,10 @@
 import * as T from 'three'
 import { gritLayers, steepest } from './gritLayers.js'
 
-// The stones and the trodden sand of gritLayers.js as one texture with two layers, worked
-// out by the paint shop if there is one.
+// The stones, the trodden sand and the grass of gritLayers.js as one texture with three
+// layers, worked out by the paint shop if there is one.
 export function gritTexture(shop, size) {
-  const map = new T.DataArrayTexture(null, size, size, 2)
+  const map = new T.DataArrayTexture(null, size, size, 3)
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.minFilter = T.LinearMipmapLinearFilter
   map.magFilter = T.LinearFilter

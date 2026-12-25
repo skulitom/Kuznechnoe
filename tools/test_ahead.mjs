@@ -66,7 +66,7 @@ test('a square of a field grows the same in slices as at once', () => {
     assert.ok(steps > 10, steps)
     assert.equal(sliced.further(i, j), true)
     const a = whole.plot(i, j), b = sliced.plot(i, j)
-    for (const part of ['tufts', 'blooms', 'herbs']) assert.deepEqual(a[part], b[part], part + plotKey(i, j))
+    for (const part of ['tufts', 'arid', 'blooms', 'herbs']) assert.deepEqual(a[part], b[part], part + plotKey(i, j))
     assert.ok(a.tufts.length)
   }
   // Somebody who needs it in the middle of the work gets all of it.

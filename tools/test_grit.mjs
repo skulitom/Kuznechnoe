@@ -20,11 +20,11 @@ const mean = (which, channel) => {
   return sum / layer * 4 / 255
 }
 
-test('stones and trodden sand repeat without a seam and are the same on every visit', () => {
-  assert.equal(square.data.length, 2 * layer)
-  assert.deepEqual([square.width, square.height, square.depth], [size, size, 2])
+test('stones, trodden sand and grass repeat without a seam and are the same on every visit', () => {
+  assert.equal(square.data.length, 3 * layer)
+  assert.deepEqual([square.width, square.height, square.depth], [size, size, 3])
   assert.deepEqual(gritLayers(size).data, square.data)
-  for (const which of [0, 1]) for (const channel of [0, 1, 2, 3]) {
+  for (const which of [0, 1, 2]) for (const channel of [0, 1, 2, 3]) {
     // Neighbours differ across the edges by as much as they do inside.
     const step = (x, y, dx, dy) => Math.abs(square.data[point(which, x, y) + channel] - square.data[point(which, x + dx, y + dy) + channel])
     let edge = 0, inside = 0
@@ -37,7 +37,7 @@ test('stones and trodden sand repeat without a seam and are the same on every vi
 })
 
 test('far away the relief blurs to level ground of the same brightness', () => {
-  for (const which of [0, 1]) for (const channel of [0, 1]) assert.ok(Math.abs(mean(which, channel) - .5) < .01, `${which} ${channel} ${mean(which, channel)}`)
+  for (const which of [0, 1, 2]) for (const channel of [0, 1]) assert.ok(Math.abs(mean(which, channel) - .5) < .01, `${which} ${channel} ${mean(which, channel)}`)
   // The shader takes these as the middle tones, see sandTone and looseGround.
   assert.ok(Math.abs(mean(1, 2) - .486) < .02 && Math.abs(mean(1, 3) - .5) < .02)
   // Not a chequerboard: the sand has places both well above and well below the middle.
@@ -50,13 +50,31 @@ test('far away the relief blurs to level ground of the same brightness', () => {
   assert.ok(high > .05 * size * size && low > .05 * size * size)
 })
 
+test('the blades cover the ground, a few of them dry, and a meadow is as bright close by as farther off', () => {
+  // The size that phones paint, and the numbers of the ground's shader in landscape.js.
+  const all = 512 * 512, { data } = gritLayers(512)
+  let bare = 0, dry = 0, light = 0, open = 0
+  for (let i = 8 * all; i < 12 * all; i += 4) {
+    const tone = data[i + 2] / 255, high = data[i + 3] / 255
+    bare += high < .1
+    dry += tone > .8
+    light += (.28 + 1.34 * high) * (.45 + 1.3 * Math.min(tone, .72))
+    open += high > .86 - .62 * .5
+  }
+  assert.ok(bare < .2 * all, `${bare / all} of the ground shows`)
+  assert.ok(dry > .02 * all && dry < .1 * all, `${dry / all} is dry`)
+  assert.ok(Math.abs(light / all - 1) < .06, `${light / all} as bright`)
+  // Where half of the ground is green, about half of the points are blades.
+  assert.ok(Math.abs(open / all - .5) < .06, `${open / all} at one half`)
+})
+
 test('the paint shop works the squares out, and the page does if there is none', () => {
   const orders = []
   const ordered = gritTexture({ order: (...order) => orders.push(order) }, 64)
   assert.deepEqual(orders[0][1], ['gritLayers', 64])
   assert.equal(ordered.image.data, null)
   const own = gritTexture(undefined, 64)
-  assert.equal(own.image.data.length, 2 * 4 * 64 * 64)
+  assert.equal(own.image.data.length, 3 * 4 * 64 * 64)
   assert.equal(own.flipY, false)
   assert.ok(own.version > ordered.version)
   // Nobody downloads the photograph of sand that this replaced.

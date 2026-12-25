@@ -38,8 +38,17 @@ export const tile = {
   hairgrass: 33,
   seal: 34,
   meadowsweet: 35,
+  whiteclover: 36,
+  silverweed: 37,
+  tallhawkweed: 38,
+  dock: 39,
+  bogbean: 40,
+  cinquefoil: 41,
+  calla: 42,
+  loosestrife: 43,
+  hawkmat: 44,
 }
-export const atlasRows = 9
+export const atlasRows = 12
 
 const { sin, cos, PI } = Math
 function stroke(g, colour, width, x, y, u, v) {
@@ -686,6 +695,31 @@ export function plantAtlas() {
         const a = 2.4 * k, r = Math.sqrt(k / 90), u = x + 21 * r * cos(a) * (1 + .3 * sin(5 * a)), v = y - 10 + 27 * r * sin(a)
         oval(g, ['#e9e3bd', '#f4f0cf', '#d6d1a2', '#c3c78f'][Math.floor(4 * rand())], u + 5 * rand(), v, 2.7, 2.4)
       }
+    }
+  })
+  // Mouse-ear hawkweed from above. Its blunt leaves have a pale rib and rim, and the rosettes close
+  // into a mat over dark litter. Here and there one has turned red or a dry straw lies on top.
+  paint(tile.hawkmat, () => {
+    // Its outline runs out in every direction, or a carpet of these would look like a pond of lilies.
+    const out = a => .74 + .16 * sin(3 * a + 1) + .12 * sin(5 * a)
+    for (let i = 0; i < 70; i++) {
+      const a = 6.28 * rand(), r = 84 * Math.sqrt(rand()) * out(a)
+      oval(g, ['#3d3226', '#4a3d2c', '#34331f'][i % 3], 128 + r * cos(a), 128 + r * sin(a), 9 + 9 * rand(), 5 + 6 * rand(), 3 * rand())
+    }
+    for (let i = 0; i < 50; i++) {
+      const r = 118 * Math.sqrt((i + .4) / 50) * out(2.4 * i), x = 124 + r * cos(2.4 * i) + 7 * rand(), y = 124 + r * sin(2.4 * i) + 7 * rand(), n = 5 + Math.floor(3 * rand()), turn = 6.28 * rand(), long = 10 + 8 * rand()
+      for (let k = 0; k < n; k++) {
+        const a = turn + (k + .5 * (rand() - .5)) * 6.28 / n, l = long * (.75 + .45 * rand()), w = l * (.33 + .1 * rand()), u = x + l * sin(a), v = y - l * cos(a)
+        const hue = rand() < .035 ? '#a0664c' : ['#5a7b50', '#668a58', '#759962', '#83a56c', '#6b8a50'][Math.floor(5 * rand())]
+        if (r < 70) oval(g, '#3f4d31', u + 1.2, v + 2, w + .5, l, a)
+        oval(g, '#9cb58b', u, v, w, l, a)
+        oval(g, hue, u, v, w - 1, l - 1, a)
+        stroke(g, '#adc49a', .9, x + .3 * l * sin(a), y - .3 * l * cos(a), x + 1.8 * l * sin(a), y - 1.8 * l * cos(a))
+      }
+    }
+    for (let i = 0; i < 7; i++) {
+      const x = 50 + 150 * rand(), y = 50 + 150 * rand(), a = 6.28 * rand()
+      stroke(g, '#a5946a', 1.3, x, y, x + 46 * cos(a), y + 46 * sin(a))
     }
   })
   const texture = new T.CanvasTexture(canvas)
