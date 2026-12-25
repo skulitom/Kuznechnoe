@@ -4954,7 +4954,7 @@ test('wild plants reuse clear ground and leave treads, roads, the trail and wate
   assert.equal(plantPatches({ grass: [0, 0, 0, -.5], meadow: [] }, roads, walks, wet).size, 0)
 })
 
-test('walking past a cell edge keeps plant roots fixed and snow clears only soft growth and its shade', () => {
+test('walking past a cell edge keeps plant roots fixed and snow leaves only wood and dry stalks', () => {
   const plants = { grass: [], meadow: [] }
   for (let i = 0; i < 3600; i++)
     plants.grass.push(i % 60 - 15, 1, Math.floor(i / 60) - 30, i % 5 ? .66 : .16)
@@ -4985,8 +4985,13 @@ test('walking past a cell edge keeps plant roots fixed and snow clears only soft
   assert.deepEqual(visit(16.01), summer)
   const green = shade.map.image.data.slice()
   season.value.z = 1
-  const winter = visit(16.01)
-  assert.deepEqual(winter, summer.filter(([kind]) => ['pine', 'brush'].includes(kind)))
+  const winter = visit(16.01), mugwort = rows => rows.filter(([kind]) => kind === 'mugwort')
+  assert.deepEqual(winter.filter(([kind]) => kind !== 'mugwort'), summer.filter(([kind]) => ['pine', 'brush'].includes(kind)))
+  // About a third of the mugwort still stands, each stalk over its summer root and with its foot under the snow.
+  const stalks = mugwort(winter), grown = mugwort(summer)
+  assert.ok(stalks.length > .15 * grown.length && stalks.length < .55 * grown.length, `${stalks.length} of ${grown.length}`)
+  for (const [, x, y, z, size] of stalks)
+    assert.ok(grown.some(([, a, b, c, d]) => a === x && c === z && d === size && b - y > .25 && b - y < .35))
   assert.ok(shade.map.image.data.some((v, i) => v < green[i]))
   assert.deepEqual(visit(16, 200), [])
   season.value.z = 0

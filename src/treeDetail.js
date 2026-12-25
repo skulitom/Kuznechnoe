@@ -4,6 +4,7 @@ import { treePose, variationOf, leavesOnly } from './treePlacement.js'
 import { viewSlope, outsideView } from './spatialBatches.js'
 import { brightest } from './treeViews.js'
 import { shapeOf } from './treeKinds.js'
+import { blossomGLSL } from './birdCherry.js'
 
 const up = new T.Vector3(0, 1, 0)
 const radial = (angle, distance, rise = 0) =>
@@ -420,7 +421,7 @@ export const woodGLSL = `
   vec3 underCloud(float overcast){return mix(vec3(1.),vec3(.65,.7,.725),overcast);}
   // An aspen is grey-tan and smooth above a dark foot. Lichen makes alders and rowans grey.
   vec3 slenderBark(float kind,float level){
-    if(fract(kind)<.1)return vec3(.126,.092,.063);
+    if(fract(kind)<.1 || kind>7.5)return vec3(.126,.092,.063);
     return mix(vec3(.105,.095,.08),kind>7.?vec3(.29,.28,.235):vec3(.185,.18,.165),smoothstep(.02,.2,level));
   }
 `
@@ -432,7 +433,8 @@ const solidTrees = foliageGLSL => ({
       attribute vec3 surface;
       uniform vec3 season;
       varying vec3 st,lightNormal,tint;
-      varying float weight,level,bare,kind,frost;
+      varying float weight,level,bare,kind,blossom;
+      flat varying float frost;
       varying vec3 toEye,vViewPosition;
       ${detailGLSL}
       ${foliageGLSL}
@@ -498,6 +500,8 @@ const solidTrees = foliageGLSL => ({
           tint=vec3(1.);
         #endif
         frost=mix(.13,.82,variationOf(species.w));
+        // How tall the bird cherry is that flowers here.
+        blossom=sprig && inBlossom(kind,season)?h:0.;
         // Their trunk is dark below, so no white birch goes on from it.
         if(!fern && species.w>1.5 && kind>3.5 && kind<5.5)kind=6.;
         toEye=cameraPosition-p;
@@ -513,10 +517,12 @@ const solidTrees = foliageGLSL => ({
       uniform float overcast;
       uniform vec3 season;
       varying vec3 st,lightNormal,tint;
-      varying float weight,level,bare,kind,frost;
+      varying float weight,level,bare,kind,blossom;
+      flat varying float frost;
       varying vec3 toEye,vViewPosition;
       ${detailGLSL}
       ${woodGLSL}
+      ${blossomGLSL}
       #ifdef SHEET
         const vec3 sunRay=vec3(.36,.72,.593);
       #endif
@@ -593,6 +599,20 @@ const solidTrees = foliageGLSL => ({
           }else if(kind<3.5 || kind>11.5){
             snow=st.y*smoothstep(.54,.98,tone);
             c=mix(c,snowOnNeedles,season.z*frost*snow);
+          }else if(blossom>0.){
+            // White spikes 14 cm long among the young leaves, each of many small round flowers,
+            // thick on the outer shoots and few by the ground. From afar they run together.
+            vec2 q=st.xy*blossom*vec2(3.7,5.)+3.*lightNormal.xz;
+            float blur=smoothstep(.35,1.,fwidth(q.x)+fwidth(q.y));
+            q.y+=fract(.618*floor(q.x));
+            vec2 k=floor(q), r=fract(q)-.5;
+            float lot=fract(sin(dot(k,vec2(12.9898,78.233))+7.*frost)*43758.5453), more=fract(61.7*lot);
+            float thick=smoothstep(.05,.42,level)*(.72+.28*sin(1.3*q.x+1.7*sin(.9*q.y)));
+            r+=vec2((more-.5)*(.4+1.1*r.y),.24*fract(17.3*lot)-.12);
+            float size=.75+.3*more, spike=step(1.-thick,lot)*step(abs(r.x),.29*size-.2*r.y)*step(abs(r.y),.42*size);
+            vec2 flower=fract(r*vec2(5.5,11.)+.5*floor(r.y*11.))-.5;
+            spike*=1.-.4*step(.18,dot(flower,flower));
+            c=mix(c,vec3(.9,.89,.82)*(.6+.4*st.y)*radial,mix(.95*spike,.38*thick,blur));
           }
         }
         #ifdef SHEET
