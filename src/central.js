@@ -73,7 +73,8 @@ export function centralYards({
     const tan = [0x69685b, 0x7c726b, 0x675b4e, 0x858478, 0x7b645a][i % 5]
     const paint = garage ? [0x327771, 0x78635a, 0x67777d, 0xa14237, 0x73736a, 0x596567][i % 6] : 0x5e5144
     const h = 2.47 + 0.087 * Math.sin(i * 6.81)
-    box(0, h / 2 - 0.61, 0, 3.41, h + 1.22, 5.68, tan)
+    // The core shows only where the ground drops away below the walls.
+    box(0, h / 2 - 0.61, 0, 3.34, h + 1.22, 5.61, tan)
     box(0, h - 0.084, 0, 3.51, 0.166, 5.91, 0x49453f)
     const edge = (u, v) => local(u, h + 0.066 - v * 0.016, v)
     cover(edge(-1.766, -3.065), edge(1.766, -3.065), edge(-1.766, 3.065), garage ? 0xa6a49c : 0x594e49)
@@ -108,7 +109,7 @@ export function centralYards({
     )
     const sill = Math.max(0.068, Math.min(0.25, rise + 0.076))
     box(0, sill - 0.083, -2.942, 3.01, 0.166, 0.228, 0x87827a)
-    box(0, 1.08, -2.89, 2.88, 2.176, 0.07, 0x302d28)
+    box(0, 1.08, -2.87, 2.88, 2.176, 0.07, 0x302d28)
     for (const k of [-1, 1]) {
       const at = (u, y) => local(k * u, y, -2.931)
       const tint = k < 0 ? paint : paint - 0x070805

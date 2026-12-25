@@ -84,6 +84,8 @@ test('feet stand on a road and on steps as they are drawn, and go over a kerb st
   go(.5, 0, 0)
   near(feet(), .08, 1e-6, 'put down on it')
   assert.equal(p.step(1 / 60, 0, 0, false), false, 'at rest')
+  // The feet of a friend's figure: on the road, on a step and in the grass.
+  assert.deepEqual([[1, 1, .08], [20, -.6, .34], [1, 5, .08]].map(([x, z, y]) => +(p.footing(x, z, 10 + y) - 10).toFixed(3)), [.08, .34, 0])
   p.jump()
   go(2, 0, 0, () => !s.jump)
   near(feet(), .08, 1e-6, 'back on the road')

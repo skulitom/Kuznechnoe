@@ -37,7 +37,7 @@ function front({ local, box, rod, Batch }, root, map, sign) {
   const stick = (faces, id, x, y, w, wide, tall, share) => faces.face(corners.map(([i, j]) => [x + i * wide / 2, y - sill + j * tall / 2, w]), 0xffffff, outUv(id, share))
   // Pressed panels run under all the windows as far as the second door. A
   // narrow one has half as many roundels.
-  for (const { left, right } of shopWindows) if (right < 42.2) stick(flat, 'lattice', (left + right) / 2 - along, (glazing.ledge + glazing.low) / 2 + 0.01, 0.337, right - left - 0.07, glazing.low - glazing.ledge - 0.07, right - left < 1.3 ? 0.5 : 1)
+  for (const { left, right } of shopWindows) if (right < 42.2) stick(flat, 'lattice', (left + right) / 2 - along, (glazing.ledge + glazing.low) / 2 + 0.01, 0.345, right - left - 0.07, glazing.low - glazing.ledge - 0.07, right - left < 1.3 ? 0.5 : 1)
   stick(flat, 'cheese', 2.4, 1.57, 0.448, 0.62, 0.214)
   stick(flat, 'poster', 0.72, 2.62, 0.35, 0.52, 0.7)
   stick(lit, 'banner', mid, 3.11, 0.408, 1.84, 0.41)
@@ -51,7 +51,8 @@ function front({ local, box, rod, Batch }, root, map, sign) {
     rod(local(along + x, y, w), local(along + x - 0.12, y - 0.1, w), 0.006, 0x3b322c)
     for (const a of [-0.13, 0.13]) flat.face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x - 0.13 + i * 0.15 * Math.sin(a * 6 + 0.8), y - 0.12 - sill + j * 0.185, w + i * 0.15 * Math.cos(a * 6 + 0.8)]), 0xffffff, outUv('pot'))
   }
-  flat.finish(root, map, { alphaTest: 0.4, side: T.DoubleSide }, false)
+  // The panels and prints lie on boxes, which have a bias of 3 units.
+  flat.finish(root, map, { alphaTest: 0.4, side: T.DoubleSide, polygonOffset: true, polygonOffsetUnits: -4 }, false)
   lit.finish(root, map, {}, false).material = sign
 }
 
