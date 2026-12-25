@@ -1,0 +1,66 @@
+/* Which way one faces. It takes the strip above the header, which is empty otherwise, and --safe
+   in style.css keeps it free on small screens too. */
+#compass {
+  position: absolute;
+  top: max(2px, env(safe-area-inset-top));
+  left: 50%;
+  width: min(250px, 64vw);
+  height: 18px;
+  transform: translateX(-50%);
+  overflow: hidden;
+  border-radius: 9px;
+  background: #0a1c2a4d;
+  color: #ffffffe6;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
+}
+/* Two ticks between a letter and the next. */
+#compass div {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 100%;
+  will-change: transform;
+}
+#compass div::before {
+  content: '';
+  position: absolute;
+  left: -180px;
+  top: 5px;
+  width: 1080px;
+  height: 5px;
+  background: linear-gradient(90deg, transparent 29.5px, #ffffff8c 29.5px 30.5px, transparent 30.5px 59.5px, #ffffff8c 59.5px 60.5px, transparent 60.5px) 0 0 / 90px 100%;
+}
+#compass b {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  text-shadow: 0 0 3px #041511b3;
+}
+/* The four between the main ones, and north, which leads. */
+#compass b:nth-child(2n) {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: .8;
+}
+#compass b:nth-child(8n + 3) {
+  color: #ffa183;
+}
+#compass i {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 7px;
+  height: 4px;
+  transform: translateX(-50%);
+  background: var(--sun);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+/* Alone at the top during mouse look, it can be read from further away. */
+.locked #compass {
+  top: max(9px, env(safe-area-inset-top));
+  zoom: 1.2;
+}

@@ -2,7 +2,7 @@ import { tr } from './language.js'
 import { cleanWords } from './names.js'
 
 // What friends say to each other on a walk: ready phrases for busy hands, and words of their own.
-const { abs, atan2, cos, hypot, max, min, PI, sign, sin, tan } = Math
+const { abs, atan2, cos, hypot, max, min, PI, sin, tan } = Math
 
 export const phrases = new Map([
   ['come', ['Иди сюда!', 'Come here!']],
@@ -64,9 +64,6 @@ export function wrapWords(words, width, measure) {
   if (line) lines.push(line)
   return lines
 }
-
-// 1 for a friend well above, -1 for one well below. It does not flicker at the edge.
-export const heightMark = (up, was = 0) => abs(up) > (sign(up) === was ? 2 : 2.5) ? sign(up) : 0
 
 // Where somebody is, as one would say it.
 const ways = {

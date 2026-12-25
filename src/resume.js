@@ -3,7 +3,7 @@ import { invitation, readConditionsMessage, readFaces, readPosition, readTerm } 
 // A refresh, or a phone that dropped the tab to save memory, puts you back
 // where you were walking, together with whoever you were walking with. A new
 // visit or a link starts afresh.
-const placeKey = 'kuznechnoe.place', groupKey = 'kuznechnoe.group', townKey = 'kuznechnoe.town', goalKey = 'kuznechnoe.goal'
+const placeKey = 'kuznechnoe.place', groupKey = 'kuznechnoe.group', townKey = 'kuznechnoe.town'
 
 function keep(key, value, browser) {
   try {
@@ -25,13 +25,6 @@ export const keepPlace = (place, browser = window) => keep(placeKey, place, brow
 export function lastPlace(browser = window) {
   const place = returned(browser) && read(placeKey, browser)
   return place && ['x', 'z', 'yaw', 'pitch', 'fov'].every(k => Number.isFinite(place[k])) ? place : null
-}
-
-// Where they are being shown the way to.
-export const keepGoal = (goal, browser = window) => keep(goalKey, goal, browser)
-export function lastGoal(browser = window) {
-  const goal = returned(browser) && read(goalKey, browser)
-  return goal && Number.isFinite(goal.x) && Number.isFinite(goal.z) && [goal.name].flat().every(name => typeof name === 'string') ? goal : null
 }
 
 // What lies about, which doors stand open and which fires burn.
