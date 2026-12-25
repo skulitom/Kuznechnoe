@@ -5852,8 +5852,10 @@ test('fractional end stations do not introduce a bump on a constant grade', () =
 test('the end of Yubileynaya climbs to the bathhouse without burying treads or blocking the landings', () => {
   const player = walker(town, {}, true),
     t = landings()
-  for (const [x, z] of [...bathCars, onBath(2, 0), onBath(7.3, 4)])
+  for (const [x, z] of [...bathCars, onBath(7.3, 4)])
     assert.ok(player.start(x, z, 0).error, [x, z])
+  // Soil between the two lower flights is no wall.
+  assert.ok(!player.start(...onBath(2, 0), 0).error)
   let n = 0
   bathSlabs((u, v, w, d, h) => {
     const [x, z] = onBath(u, v)
