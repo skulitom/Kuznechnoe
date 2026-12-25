@@ -53,10 +53,11 @@ export function roadCorners(nodes, paved = () => false, beside = () => []) {
       }
       if (!at || r < .3) continue
       const l = Math.hypot(nx + mx, nz + mz), bx = -(nx + mx) / l, bz = -(nz + mz) / l
-      // Leave out the verge, or the whole corner, where a yard covers it.
+      // Leave out the verge, or the whole corner, where a yard covers it. The shoulders of the two arms do not count.
+      const verge = .4 + max(a.width / 2 - coatHalf(a), b.width / 2 - coatHalf(b))
       let covered = 0
       for (let k = -2; k <= 2; k++) {
-        const w = k * .24 * (PI - turn), c = cos(w) * (r - .4), s = sin(w) * (r - .4)
+        const w = k * .24 * (PI - turn), c = cos(w) * (r - verge), s = sin(w) * (r - verge)
         if (paved(x + at[0] + bx * c - bz * s, z + at[1] + bz * c + bx * s)) covered++
       }
       if (covered < 5)
@@ -221,6 +222,8 @@ const turning = `
     float rim = edge + shoulder + (.62 * stones + .51 * fine + .96 * wash) * min(1., 2.5 * shoulder);
     vec3 loose = mix(vec3(.186,.155,.119), vec3(.333,.283,.22), smoothstep(-.08,.1,wash + .52 * stones))
       * clamp(1. + .2 * fine + .6 * stones, .55, 1.45) * (.8 + .2 * smoothstep(0.,.28,rim));
+    // The smooth old coat has a paler shoulder.
+    loose *= 1. + .3 * (rolled - cracked);
     float paved = smoothstep(-.07, .0, border);
     stony = .52 * (1. - paved) * (1. - .85 * season.z);
     sandy = .5 * (1. - paved) * season.z;
@@ -244,8 +247,7 @@ const turning = `
     }
     // Away from the corners the strips keep their own edges.
     float inside = node.y < 0. ? 0. : smoothstep(.12, .75, edge + .3 * grain);
-    // Beside an old coat it gives way to the pale shoulder that this has already.
-    float cover = mix(inside, max(paved, smoothstep(.0, .14, rim) * (1. - max(bare, rolled))), bend);
+    float cover = mix(inside, max(paved, smoothstep(.0, .14, rim) * (1. - bare)), bend);
     cover *= 1. - smoothstep(node.z, node.w, from + 1.7 * grain + 1.1 * bed);
     if (cover < .004) discard;
     diffuseColor.a *= cover;
