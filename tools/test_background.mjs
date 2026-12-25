@@ -541,7 +541,7 @@ test('some meshes stand in the scene from the start and take their shapes from t
   const before = globalThis.document, paint = new Proxy(() => paint, { get: (_, name) => name === Symbol.toPrimitive ? () => 0 : paint, set: () => true })
   globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
   t.after(() => { globalThis.document = before })
-  const scene = new T.Scene(), season = { value: new T.Vector3() }, assets = new Proxy({}, { get: (all, name) => all[name] ??= new T.Texture() }), plants = { meadow: [], shrubs: [], trees: [], grass: [] }
+  const scene = new T.Scene(), season = { value: new T.Vector3() }, assets = new Proxy({}, { get: (all, name) => all[name] ??= new T.Texture() }), plants = { meadow: [], shrubs: [], trees: [], grass: [], posts: [] }
   ridgeDetails(scene, H, season, assets, plants, roadIndex(town.roads), false, { value: 0 }, bankShapes(H))
   graniteBust({ scene, H, season, assets })
   const empty = scene.children.filter(({ geometry }) => !geometry.attributes.position.count)
