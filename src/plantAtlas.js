@@ -184,7 +184,7 @@ export function plantAtlas() {
       g.rotate(2.094)
       const l = r * (0.8 + rand() * 0.2)
       oval(g, '#142d1ab5', 0.5, -l + 1, l * 0.82, l * 1.06)
-      oval(g, 'hsl(' + (96 + 43 * rand()) + ' 35% ' + (27 + 18 * rand()) + '%)', 0, -l, l * 0.77, l)
+      oval(g, 'hsl(' + (86 + 27 * rand()) + ' 27% ' + (33 + 18 * rand()) + '%)', 0, -l, l * 0.77, l)
       for (const side of [-1, 1]) stroke(g, '#d6f6ad60', l * 0.14, 0, -l * 1.28, side * l * 0.6, -0.92 * l)
       stroke(g, '#e5efb94b', 0.72, 0, 0, 0, -l * 1.84)
     }
