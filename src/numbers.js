@@ -39,4 +39,9 @@ export class Numbers {
     }
     return this.array
   }
+  // Whoever spreads the list, or makes an array or an attribute of it, gets the numbers. An attribute
+  // would be full of NaN otherwise, and nothing would say so. list[i] still gives nothing.
+  [Symbol.iterator]() {
+    return this.used[Symbol.iterator]()
+  }
 }
