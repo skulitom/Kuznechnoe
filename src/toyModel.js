@@ -40,7 +40,7 @@ function samolyotik() {
     g.computeVertexNormals()
     return g
   }, plain()).position.y = .034
-  return { group, hold: ['pinch', .047, .045], lips: new T.Vector3(0, .07, -.05), show() {} }
+  return { group, hold: ['pinch', .024, .045], lips: new T.Vector3(0, .07, -.05), show() {} }
 }
 // An orange disc with rings on it.
 export const discColors = [0xf07f2c, 0xf9c23a]

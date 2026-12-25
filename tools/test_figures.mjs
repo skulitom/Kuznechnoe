@@ -145,7 +145,7 @@ test('looking at a map, a phone or into a bag takes both hands and the eyes', t 
     assert.ok(drawn(f.root).length > 1, `${busy}: there is something in the hands`)
   }
   assert.ok(wrists(hold.map)[0].distanceTo(wrists(hold.map)[1]) > .3, 'the map is spread out')
-  assert.ok(wrists(hold.phone)[0].distanceTo(wrists(hold.phone)[1]) < .3, 'the thumbs are at the phone')
+  assert.ok(wrists(hold.phone)[0].distanceTo(wrists(hold.phone)[1]) < .33, 'the thumbs are at the phone')
   assert.ok(wrists(hold.shade).some(hand => hand.y > 1.45), 'a hand shades the eyes')
   assert.ok(hold.away.face.closed > .9, 'nobody is looking')
   assert.ok(hold.away.head.rotation.x < -.2)

@@ -3,7 +3,7 @@ import * as T from 'three'
 // What a glove needs to know about the thing in it: how far that reaches at
 // each height. Everything is in the glove's own frame, where the palm is on the
 // right, the fingers go round the far side and the thumb stays on the near one.
-const { hypot, min, max, PI, sin, cos, ceil, atan2 } = Math
+const { min, max } = Math
 
 // Every corner and triangle that can be seen, in the glove's frame. Fins, cords
 // and stalks give way, so they are marked `soft` and left out.
@@ -28,53 +28,6 @@ function shell(item, frame) {
     first += n
   }
   return { at, index }
-}
-
-// The outline of a set of points, counterclockwise from above.
-export function hull(points) {
-  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]), cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-  if (p.length < 3) return p
-  const half = list => {
-    const h = []
-    for (const q of list) {
-      while (h.length > 1 && cross(h.at(-2), h.at(-1), q) <= 0) h.pop()
-      h.push(q)
-    }
-    return h.slice(0, -1)
-  }
-  return [...half(p), ...half(p.reverse())]
-}
-
-// The path of a finger laid on that outline: its middle runs `r` away from it.
-// It starts at the palm, on the right, and goes `length` round the far side, or
-// round the near side for a thumb. It stops short of closing the ring.
-export function around(points, r, length, near = false, closes = .78) {
-  // The far side has the smaller z, so the outline is mirrored to walk it.
-  const ring = hull(near ? points : points.map(([x, z]) => [x, -z])), path = []
-  ring.forEach((p, i) => {
-    const before = ring.at(i - 1), after = ring[(i + 1) % ring.length]
-    const out = (a, b) => atan2(-(b[0] - a[0]), b[1] - a[1])
-    let from = out(before, p), to = out(p, after)
-    while (to < from) to += 2 * PI
-    if (ring.length < 2) to = from + 2 * PI
-    const steps = max(1, ceil((to - from) / .3))
-    for (let k = 0; k <= steps; k++) {
-      const a = from + (to - from) * k / steps
-      path.push([p[0] + r * cos(a), p[1] + r * sin(a)])
-    }
-  })
-  // From the point furthest right.
-  const first = path.reduce((best, p, i) => p[0] > path[best][0] + 1e-6 ? i : best, 0), loop = [...path.slice(first), ...path.slice(0, first + 1)]
-  const steps = loop.slice(1).map((p, i) => hypot(p[0] - loop[i][0], p[1] - loop[i][1])), whole = steps.reduce((a, b) => a + b, 0), goal = min(length, whole * closes), count = 9
-  const line = []
-  for (let k = 0, i = 0, gone = 0; k <= count; k++) {
-    const at = goal * k / count
-    while (i < steps.length - 1 && gone + steps[i] < at) gone += steps[i++]
-    const f = steps[i] ? (at - gone) / steps[i] : 0, a = loop[i], b = loop[i + 1]
-    const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f
-    line.push([x, near ? z : -z])
-  }
-  return line
 }
 
 export function feel(item, frame = new T.Matrix4()) {
@@ -137,5 +90,5 @@ export function feel(item, frame = new T.Matrix4()) {
     for (let i = 0; i <= 8; i++) for (const cut of slice(low + (high - low) * i / 8)) for (const p of cut) if (Math.abs(p[1]) < deep) x = max(x, p[0])
     return x
   }
-  return { band, side, reach }
+  return { slice, band, side, reach }
 }
