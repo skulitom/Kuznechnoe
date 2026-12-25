@@ -249,9 +249,9 @@ const stamped = (pose, t) => t === undefined ? pose : pose.slice(0, -1) + ',"t":
 const usual = { crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
 const needless = new RegExp(`,"(${Object.keys(usual).join('|')})":(0|false)(?=[,}])`, 'g')
 export const shorten = step => step.replace(needless, '')
-// Steps can overtake each other. Their clock starts anew every 100 seconds, so after a long rest it
-// says nothing any more.
-const overtaken = (t, last, now) => !!last && t !== last.t && now - last.at < 40000 && (last.t - t + 100000) % 100000 < 50000
+// Steps can overtake each other. Their clock starts anew every 100 seconds, so after a long rest, or
+// after a cut that a link may survive for 75, it would take new ones for old.
+const overtaken = (t, last, now) => !!last && t !== last.t && now - last.at < 20000 && (last.t - t + 100000) % 100000 < 20000
 
 // What a host passes on to the others: only what has been checked, but written the way it
 // came. Otherwise they would not see what somebody holds.

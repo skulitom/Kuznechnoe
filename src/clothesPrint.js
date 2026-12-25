@@ -264,7 +264,7 @@ function picture(t, i, w, h) {
 }
 
 export function clothesPrint(surface, parts) {
-  const map = away(surface, 'clothesPrint')(size, size, g => {
+  const map = away(surface, 'clothesPrint')(size, size, function* (g) {
     const t = tools(g)
     const at = (id, draw) => {
       const [x, y, w, h] = crops[id]
@@ -276,7 +276,7 @@ export function clothesPrint(surface, parts) {
       draw(w, h)
       g.restore()
     }
-    for (const id of garments) at(id, () => {
+    for (const id of garments) yield at(id, () => {
       const [kind, color, trim] = wear[id]
       cut(g, kind)
       g.fillStyle = color
@@ -313,7 +313,7 @@ export function clothesPrint(surface, parts) {
     socks.forEach((pair, i) => at('sock' + i, () => sock(t, pair, i)))
     for (let i = 0; i < 6; i++) at('tights' + i, (w, h) => tights(t, i, w, h))
     for (let i = 0; i < 4; i++) at('shawl' + i, w => shawl(t, i, w))
-    for (let i = 0; i < 10; i++) at('picture' + i, (w, h) => picture(t, i, w, h))
+    for (let i = 0; i < 10; i++) yield at('picture' + i, (w, h) => picture(t, i, w, h))
     // A ginger cat in a red frame, the way shopkeepers hang their own.
     at('cat', (w, h) => {
       t.rect(0, 0, w, h, '#5b2024')

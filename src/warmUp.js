@@ -1,6 +1,6 @@
-import { BufferAttribute, BufferGeometry, Object3D, Sphere, Vector3, WebGLRenderTarget } from 'three'
-import { inSlices } from './frameBudget.js'
-import { pendingPaint, strokesOf, unpainted } from './latePaint.js'
+import { BufferAttribute, BufferGeometry, Object3D, Sphere, StaticDrawUsage, Vector3, WebGLRenderTarget } from 'three'
+import { breathe, inSlices } from './frameBudget.js'
+import { pendingPaint, strokesFor, strokesOf, unpainted } from './latePaint.js'
 import { sendSheet } from './sheetUpload.js'
 
 const plain = Object3D.prototype
@@ -10,15 +10,33 @@ const plain = Object3D.prototype
 export async function programsReady(programs) {
   // Every question is a trip to the graphics card and back, so ask about one at a time.
   // Look at the finished ones while the others are still on their way.
+  let end = performance.now() + 40
   for (const program of [...programs]) {
     while (!program.isReady()) await pause()
     look(program)
+    if (performance.now() < end) continue
+    await breathe()
+    end = performance.now() + 40
   }
 }
 const pause = () => new Promise(resolve => setTimeout(resolve, 10))
 function look(program) {
   program.getUniforms()
   program.getAttributes()
+}
+
+// Three measures a shape when it first looks whether it is in the picture. For the first picture
+// that would be all of them at once, so measure the large ones before it, one after the other.
+export function* sized(scene, least = 2000) {
+  const shapes = new Set()
+  scene.traverseVisible(({ geometry: shape, frustumCulled }) => {
+    const { position } = shape?.attributes ?? {}
+    if (frustumCulled && shape?.boundingSphere === null && position?.count >= least && position.usage === StaticDrawUsage) shapes.add(shape)
+  })
+  for (const shape of shapes) {
+    shape.computeBoundingSphere()
+    yield
+  }
 }
 
 // For a shape that is worked out on approach. Three makes a different program for a shape
@@ -101,9 +119,11 @@ export async function drawLater(renderer, scene, camera, streets, rooms = [], fr
         for (const material of materials) {
           if (prepared.has(material)) continue
           prepared.add(material)
-          for (const map of [material.map, material.emissiveMap]) {
+          for (const map of sheetsOf(renderer, material)) {
             if (!map?.version || map.isVideoTexture || map.isRenderTargetTexture || prepared.has(map)) continue
             prepared.add(map)
+            const strokes = strokesFor(map)
+            if (strokes) await inSlices(strokes)
             await rest()
             for (const _ of sendSheet(renderer, map)) await rest()
           }
@@ -156,6 +176,30 @@ export async function drawLater(renderer, scene, camera, streets, rooms = [], fr
   for (const strokes of unpainted()) await inSlices(strokes)
   dot.dispose()
 }
+
+// A phone has less memory, so each of its rooms waits until somebody comes near. `prepare` the
+// next one on the way there, before anybody looks inside. Running there from this far takes ten
+// seconds, about as long as a slow phone needs to furnish the largest one in its pauses.
+export function roomsAhead(rooms, prepare, reach = 120) {
+  const left = new Map(rooms.map(room => [room, room.at.getWorldPosition(new Vector3())]))
+  let busy = false
+  return ({ x, z }) => {
+    if (busy) return
+    let room, near = reach
+    for (const [each, at] of left) {
+      const gap = Math.hypot(at.x - x, at.z - z)
+      if (gap < near) [room, near] = [each, gap]
+    }
+    if (!room) return
+    busy = true
+    left.delete(room)
+    prepare(room).finally(() => { busy = false })
+  }
+}
+
+// All pictures of a material. Those that its own program asks for are known once that is made.
+const sheetsOf = ({ properties }, material) => new Set([material.map, material.emissiveMap,
+  ...Object.values(properties?.get(material).uniforms ?? {}).map(({ value }) => value).filter(value => value?.isTexture)])
 
 // The compiler goes through all that hangs on an object. Show it only the object.
 export const alone = object => ({ traverse: see => see(object), traverseVisible() {} })

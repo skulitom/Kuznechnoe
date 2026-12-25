@@ -11,6 +11,7 @@ import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js
 import { pendingPaint } from '../src/latePaint.js'
 import { boardNumbers, frontNumbers, houseFronts, iceNumbers, iceTexture, rinkBoards, sandNumbers, vergeSand } from '../src/streetPaint.js'
 import { pictures } from '../src/pictures.js'
+import { surface } from '../src/model.js'
 import { paints, sizes, texturePath, townTextures } from '../src/sceneAssets.js'
 import { trails, yard } from '../src/milkaPlan.js'
 
@@ -285,6 +286,21 @@ test('a sheet leaves the memory once the graphics card has it, and the page can 
   map.onUpdate(map)
   map.image = 'another'
   assert.deepEqual([map.image, pendingPaint(map), painted], ['another', false, 1])
+})
+
+test('a sheet that the page has painted leaves the memory too, if it can be painted again', t => {
+  let sheets = 0
+  globalThis.document = { createElement: () => ({ number: ++sheets, getContext: () => canvas }) }
+  t.after(() => { delete globalThis.document })
+  // Nobody is there to paint it elsewhere, as on a phone after the first picture.
+  const [floor, kept] = [{ away: ['terrazzo'] }, {}].map(options => surface(8, 4, () => {}, options))
+  assert.deepEqual([floor.image.number, floor.image.width, kept.image.number], [1, 8, 2])
+  floor.onUpdate(floor)
+  assert.ok(pendingPaint(floor))
+  assert.equal(kept.onUpdate, null, 'this one needs something from the page')
+  assert.equal(floor.image.number, 3, 'painted once more for whoever asks')
+  floor.onUpdate(floor)
+  assert.ok(pendingPaint(floor), 'and let go again')
 })
 
 test('the page paints everything itself when a worker fails or is not allowed', async () => {

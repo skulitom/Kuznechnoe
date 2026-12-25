@@ -55,10 +55,11 @@ export function paintOnDemand(texture, paint) {
 
 // What is left to paint, for all pictures or for the materials of one object.
 export const unpainted = () => [...unfinished.values()]
+export const strokesFor = texture => unfinished.get(texture?.source)
 export function strokesOf({ material }) {
   const found = []
   for (const each of [material].flat()) for (const key of ['map', 'emissiveMap']) {
-    const strokes = unfinished.get(each?.[key]?.source)
+    const strokes = strokesFor(each?.[key])
     if (strokes) found.push(strokes)
   }
   return found

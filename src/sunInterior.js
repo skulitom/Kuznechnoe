@@ -248,7 +248,7 @@ export function installSunShop(scene, surface) {
       stockRoom(parts, sign, glass, upper, classics, shop)
       yield
       if (classics) yield* classics.steps()
-      parts.finish()
+      yield* parts.steps()
     }
     root.add(interior = inside)
     return interior

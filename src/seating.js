@@ -8,10 +8,11 @@ const canRest = s =>
 
 // Project onto the usable seat, so a long bench can be approached at either
 // end and two walkers can sit alongside one another.
-export function findSeat(rows, s, surface, blocked, other) {
+export function findSeat(rows, s, surface, blocked, other, nearby = []) {
   if (!canRest(s)) return
   let nearest, range = 1.85
-  for (const row of rows) {
+  for (let n = 0; n < rows.length + nearby.length; n++) {
+    const row = n < rows.length ? rows[n] : nearby[n - rows.length]
     const dx = s.x - row.x, dz = s.z - row.z
     if (abs(dx) > 4.5 || abs(dz) > 4.5) continue
     if (row.winter != null && row.winter !== (s.season === 3)) continue
