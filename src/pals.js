@@ -1,5 +1,6 @@
 import { food, isRest, keeps, single } from './foodPlan.js'
 import { heldItem } from './pocket.js'
+import { inTub } from './waterPlan.js'
 
 const { sin, cos, hypot, abs, max, min } = Math
 export const offerTime = 7, strikeTime = .42, palReach = 3, foundReach = 5
@@ -65,7 +66,8 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
       const thing = tosses().inHand()
       return thing && !thing.lit && !s.seat?.lying && !(single(thing.k) && friend.food === thing.k) ? { friend, act: 'give', k: thing.k } : undefined
     }
-    if (emptyHanded(friend) && !s.seat && !friend.lying) return { friend, act: 'five' }
+    // Not through the shower curtain.
+    if (emptyHanded(friend) && !s.seat && !friend.lying && !inTub(friend)) return { friend, act: 'five' }
   }
   // One step up to them, so that the hands can meet. Never through a wall or a fence.
   function approach({ x, z }) {

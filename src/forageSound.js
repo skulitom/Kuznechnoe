@@ -1,3 +1,4 @@
+import { bubbles } from './stepAudio.js'
 import { creak, dice, draw, finish, grains, puff, strike, tau } from './synth.js'
 
 const rate = 32000
@@ -425,6 +426,35 @@ const recipes = {
       puff(w, rate, r, { at, attack: 0.005, decay: 55, length: 0.1, hertz: 1100, q: 0.6, level: level * 0.35, rough: 0.5 })
     }
     grains(w, rate, r, { at: 0.4, length: 0.34, count: 26, low: 900, high: 3200, level: 0.12, decay: 800 })
+  } },
+  // A tap is turned: the lever clicks over and the water comes up the pipe.
+  valve: { level: 0.05, reach: 7, seconds: 0.4, paint(w, r) {
+    strike(w, rate, r, { at: 0.012, level: 0.7, soft: 0.002, modes: [[690, 1, 75], [1480, 0.45, 120], [330, 0.5, 60]] })
+    puff(w, rate, r, { at: 0.05, attack: 0.09, decay: 13, length: 0.32, hertz: 640, q: 0.6, level: 0.45, rough: 0.6 })
+  } },
+  // It is shut, and the last drops fall.
+  shut: { level: 0.045, reach: 7, seconds: 2.3, paint(w, r) {
+    strike(w, rate, r, { at: 0.012, level: 0.55, soft: 0.002, modes: [[610, 1, 80], [1320, 0.4, 125], [300, 0.5, 60]] })
+    puff(w, rate, r, { at: 0.02, attack: 0.02, decay: 16, length: 0.3, hertz: 720, q: 0.6, level: 0.35, rough: 0.6 })
+    for (const [at, level, hertz] of [[0.42, 0.42, 860], [0.95, 0.3, 980], [1.86, 0.2, 910]])
+      strike(w, rate, r, { at, level, soft: 0.004, modes: [[hertz, 1, 42], [hertz * 1.63, 0.3, 66]] })
+  } },
+  // The lid of the toilet leans back against the cistern.
+  lid: { level: 0.055, reach: 7, seconds: 0.5, paint(w, r) {
+    strike(w, rate, r, { at: 0.3, level: 0.8, soft: 0.002, modes: [[290, 1, 46], [640, 0.55, 74], [1350, 0.2, 130]] })
+    strike(w, rate, r, { at: 0.385, level: 0.2, soft: 0.002, modes: [[310, 1, 60], [690, 0.5, 90]] })
+    puff(w, rate, r, { at: 0.02, attack: 0.14, decay: 14, length: 0.3, hertz: 420, q: 0.6, level: 0.18, rough: 0.6 })
+  } },
+  // The cistern empties: a push of the button, a rush round the bowl and a gurgle at the end.
+  flush: { level: 0.12, reach: 11, seconds: 4.6, paint(w, r) {
+    strike(w, rate, r, { at: 0.01, level: 0.3, soft: 0.002, modes: [[420, 1, 70], [930, 0.5, 110]] })
+    puff(w, rate, r, { at: 0.1, attack: 0.3, decay: 1.05, length: 3.6, hertz: 380, q: 0.5, level: 1, rough: 0.35 })
+    puff(w, rate, r, { at: 0.16, attack: 0.28, decay: 1.3, length: 3.2, hertz: 1050, q: 0.5, level: 0.42, rough: 0.55 })
+    bubbles(w, rate, r, { at: 0.2, length: 3, count: 330, low: 240, high: 1300, level: 0.16 })
+    for (const [at, level] of [[2.75, 0.5], [2.98, 0.75], [3.2, 0.6], [3.5, 0.4], [3.9, 0.2]]) {
+      bubbles(w, rate, r, { at, length: 0.12, count: 7, low: 130, high: 380, level: 0.5 * level })
+      puff(w, rate, r, { at, attack: 0.03, decay: 20, length: 0.2, hertz: 270, q: 1, level: 0.5 * level, rough: 0.4 })
+    }
   } },
 }
 export const forageSounds = Object.keys(recipes)
