@@ -38,8 +38,20 @@ export function standingStem(base, species, i) {
   }
 }
 
+// The picture of a spray fills less than half of its square, so the graphics card would look at many
+// points for nothing. Four corners on either side of the fold hold every twig: how far from the
+// fold and how far along the spray. A bush shows one of the two leafy sprays, and the third
+// outline holds both of them.
+const square = [[0, 0], [1, 0], [1, 1], [0, 1]]
+const outlines = [
+  [[[0, 0], [.949, .284], [.655, .946], [0, .949]], [[0, 0], [.998, .318], [.768, .847], [0, 1]]],
+  [[[0, 0], [.879, .171], [.755, .841], [0, 1]], [[0, 0], [.987, .175], [.986, .586], [0, .947]]],
+  [[[0, 0], [.969, .022], [.998, .79], [0, 1]], [[0, 0], [.987, .09], [.986, .717], [0, 1]]],
+]
+
 // `limbs` collects where each branch leaves the stem, bends and ends, in heights of the tree.
-export function treeShape(type, limbs) {
+// `whole` sprays keep their empty corners, so that a tree is as large as in its flat pictures.
+export function treeShape(type, limbs, whole) {
   const pine = type === 0,
     closed = type === 11,
     spruce = type === 1 || closed,
@@ -101,14 +113,13 @@ export function treeShape(type, limbs) {
     if (right.lengthSq() < 0.00001) right.set(1, 0, 0)
     right.normalize().applyAxisAngle(axis, angle)
     const n = right.clone().cross(axis)
-    const start = pos.length / 3
-    for (const x of [-1, 0, 1]) {
-      const p = right.clone().multiplyScalar(x * w)
-      const edge = p.clone().addScaledVector(n, Math.abs(x) * w * 0.33)
-      vertex(a.clone().add(edge), n, (x + 1) * 0.5, 0, tile)
-      vertex(b.clone().add(edge), n, (x + 1) * 0.5, 1, tile)
+    const outline = !whole && (type >= 7 && type < 10 ? outlines[2] : outlines[tile])
+    for (const side of [-1, 1]) {
+      const start = pos.length / 3
+      for (const [x, v] of outline ? outline[(side + 1) / 2] : square)
+        vertex(a.clone().lerp(b, v).addScaledVector(right, side * x * w).addScaledVector(n, x * w * 0.33), n, (side * x + 1) * 0.5, v, tile)
+      quad(start, start + 1, start + 2, start + 3)
     }
-    for (const i of [start, start + 2]) quad(i, i + 2, i + 3, i + 1)
   }
   function finish() {
     const geom = new T.InstancedBufferGeometry()
