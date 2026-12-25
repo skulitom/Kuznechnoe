@@ -1494,7 +1494,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     tellSummit(text) {
       if (room?.host) broadcast('summit ' + text, 0, true)
     },
-    askSummit: text => !!room && !room.host && request('summit ' + text),
+    // Whoever signs has the line in their own notebook already.
+    askSummit: text => !!room && !room.host && request('summit ' + text, true),
     // Tea in the kitchen goes the same way.
     tellTea(text) {
       if (room?.host) broadcast('tea ' + text, 0, true)

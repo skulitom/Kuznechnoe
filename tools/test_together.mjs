@@ -1739,6 +1739,9 @@ test('a door opened while the connection is being mended is told afterwards', t 
   guest.turnDoor(4, 1)
   assert.ok(guest.askAngel('1 2 3'))
   assert.deepEqual(c.out.slice(-4), [JSON.stringify(base), 'door 4 1', JSON.stringify(base), 'angel 1 2 3'])
+  // The line stands in the notebook of whoever wrote it already.
+  assert.ok(guest.askSummit('a line'))
+  assert.equal(c.out.at(-1), 'summit a line')
   // Whether these can be done, the player learns at once.
   assert.ok(!guest.askFire('light 1') && !guest.askTea('boil') && !guest.toss(thrown))
 })
