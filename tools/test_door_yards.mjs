@@ -136,10 +136,12 @@ test('plants leave the new paving, and nothing is drawn for it as a trodden path
   const scene = new T.Scene()
   walks.draw({ scene, H })
   assert.equal(scene.children.length, 0)
-  walks.clear()
-  const again = [middle[0], 0, middle[1], .2]
+  // Plants are still set out during the walk, long after the paths are drawn.
+  const again = [middle[0], 0, middle[1], .2], elsewhere = again.slice()
   walks.trim(again)
-  assert.equal(again.length, 4)
+  assert.equal(again.length, 0)
+  footpaths().trim(elsewhere)
+  assert.equal(elsewhere.length, 4)
 })
 
 test('the furniture keeps its measured size, and the paving faces the sky', () => {

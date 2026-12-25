@@ -189,6 +189,9 @@ export function bathhouse({
     }
   }
   box(0.68, lower + 0.084, 0, 0.2, 0.214, 7.56, 0x978e81)
-  for (let i = 0; i < 8; i++)
+  // The flower bed rises to the edge of the terrace, and people may walk over its soil.
+  for (let i = 0; i < 8; i++) {
     box(0.97 + i * 0.412, lower + 0.047 + i * 0.14, 0, 0.431, 0.261 + i * 0.037, 7.48, 0x45362c)
+    steps.add(local(0.97 + i * 0.412, 0, 0), a, 0.431, 7.48, lower + 0.178 + i * 0.158)
+  }
 }

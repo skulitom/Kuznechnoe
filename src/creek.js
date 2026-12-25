@@ -348,7 +348,7 @@ function utilityPoles({ H, frame, rod, cable }) {
 const upright = (x, z) => { const v = Math.sin(x * 12.99 + z * 78.23) * 43758.55; return v - Math.floor(v) }
 
 export function creekBanks(ctx) {
-  const { H, frame, rod, plants, random, shade, roadLookup, grass, strip, gravel, data, solid } = ctx
+  const { H, frame, rod, plants, random, shade, roadLookup, grass, data, solid } = ctx
   utilityPoles(ctx)
   const lane = data.roads.find(([p, w, , name]) => name === 'Зелёная улица' && w === 3.45)[0]
   const between = (line, z) => {
@@ -512,22 +512,6 @@ export function creekBanks(ctx) {
     if (i % 19 === 0 && !roadLookup.blocked(x, z, null, 4.5)) plants.trees.push([x, z, 11 + random() * 6, 1])
     brush(x, z, 0.43 + random() ** 2 * 3.23)
   }
-  for (const [x, z] of [
-    [267, 317.8],
-    [249.6, 243.4],
-    [276, 373.66],
-  ]) {
-    strip(
-      gravel,
-      [
-        [x - 2, z + 0.21],
-        [x + 2, z - 0.21],
-      ],
-      4.92,
-      0.061,
-      0xb7aba0,
-      4.78,
-    )
+  for (const [x, z] of [[267, 317.8], [249.6, 243.4], [276, 373.66]])
     for (const side of [-1, 1]) grass(x, z + 3.48 * side, 6, 2, 86)
-  }
 }

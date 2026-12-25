@@ -103,7 +103,7 @@ import { quickSheets } from './sheetUpload.js'
 import { cutExcavation, ruinsLocal, ruinsZone, trackMargin, trail as ruinsTrail, wallDistance } from './forestPlan.js'
 import { camps } from './firePlan.js'
 import { meadow } from './meadow.js'
-import { plantPatches, wildPlants, partPlants } from './wildPlants.js'
+import { onArrival, partPlants, plantPatches, wildPlants } from './wildPlants.js'
 import { clearPatches, wildSpots } from './foragePlan.js'
 import { forageView } from './forageView.js'
 import { fallenSticks } from './fallenSticks.js'
@@ -115,7 +115,8 @@ import { partGeometry } from './partModel.js'
 import { bottleSpots, partField, partSpots } from './partField.js'
 import { woodPlants } from './woodPlants.js'
 import { boulderPlants, knollField } from './knollPlants.js'
-import { fieldPlan, houseDistance, landCover, openFlowers, planted } from './fieldPlan.js'
+import { birdCherries } from './birdCherry.js'
+import { fieldPlan, houseDistance, landCover, openFlowers, planted, plotOf } from './fieldPlan.js'
 import { greenness } from './greenness.js'
 import { nettleBeds, plantainSpots } from './weedPlan.js'
 import { fieldView } from './fieldView.js'
@@ -257,7 +258,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   skipHidden(camera)
   const geography = Promise.all([townData, binary('height'), binary('far')].map(progress.fetching))
   // The land can take shape before these three are here.
-  const [statue, woodland, july] = [binary('stonemason'), binary('trees'), binary('greens')].map(progress.fetching)
+  // Without the greenness of July every meadow has the same closed turf, and nobody has to wait for that.
+  const [statue, woodland, july] = [binary('stonemason'), binary('trees'), binary('greens').catch(() => null)].map(progress.fetching)
   for (const file of [statue, woodland, july]) file.catch(() => {})
   // Start downloads in dependency order. The page's painters need the pixels
   // of three pictures. Everything else only needs handles until the first
@@ -600,6 +602,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
   for (const [line, width] of [...doorways, ...shops.flatMap(shop => shop.doorsteps)]) walks.keepClear(line, width)
   walks.trim(plants.shrubs, 8)
+  await rest()
+  const landKind = landCover(data.areas)
+  await rest()
+  const nearHouse = houseDistance(data.buildings)
+  await rest()
+  birdCherries(plants.shrubs, (x, z) => (landKind(x, z) === 1 || landKind(x, z) === 2) && nearHouse(x, z) > 25 && !exposed(x, z), streams.treeGround)
   // No fern comes up where berries or mushrooms grow.
   const smallGrowth = smallPlaces((x, z) => shoots.forget(x, z))
   const crowded = await ground.crowded(), full = noRoom(trodden, streams.shoreHeight, open)
@@ -628,8 +636,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Filed now, so that the first touch of a tree does not hold up a frame.
   climbs.treeAt(0, 0)
   await rest()
-  const landKind = landCover(data.areas)
-  const fromAbove = new Uint8Array(await july), verdure = greenness(fromAbove)
+  const measured = await july, fromAbove = measured ? new Uint8Array(measured) : undefined, verdure = fromAbove && greenness(fromAbove)
   ground.planted(...stand, landKind.cover, fromAbove)
   // Grass creeps over the edge of a paved yard, but what grows from the ground does not come up through
   // the middle of it. Weeds in a joint are planted near the top of the paving and stay.
@@ -659,26 +666,21 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const patches = plantPatches(plants, roads, cleared, (x, z, gap) => streams.inside(x, z, gap) || streams.inPond(x, z))
   await rest()
   const atlas = plantAtlas()
-  // The plants of the forest join them once its trees are known.
-  let forestPlants
-  // So do those of the meadows, but they stay in lists of their own.
-  let fieldGround
-  const joined = new Map()
-  const lowPlants = {
-    get(key) {
-      const near = (forestPlants ?? patches).get(key), i = Math.round(key / 1000), more = fieldGround?.plot(i, key - 1000 * i).herbs
-      if (!more?.length) return near
-      if (!near?.length) return more
-      if (!joined.has(key)) {
-        const all = new Float32Array(near.length + more.length)
-        all.set(near)
-        all.set(more, near.length)
-        joined.set(key, all)
-      }
-      return joined.get(key)
-    },
-  }
-  const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas)
+  // The plants of the forest join them once its trees are known. So do those of the meadows, but they
+  // stay in lists of their own.
+  let forestPlants, fieldGround
+  const lowPlants = onArrival(key => {
+    const near = forestPlants.get(key), i = Math.round(key / 1000), more = fieldGround.plot(i, key - 1000 * i).herbs
+    if (!more.length) return near
+    if (!near?.length) return more
+    const all = new Float32Array(near.length + more.length)
+    all.set(near)
+    all.set(more, near.length)
+    return all
+  })
+  // The highest ground in a patch, and ten metres more for what grows on rocks.
+  const summit = (i, j) => 10 + Math.max(...Array.from({ length: 25 }, (_, k) => H(16 * i + 4 * (k % 5), 16 * j + 4 * Math.floor(k / 5))))
+  const wild = wildPlants(scene, lowPlants, season, overcast, breeze, small, atlas, summit)
   await rest()
   const forage = wildSpots((x, z) => !trodden.blocked(x, z, null, .12) && !streams.inside(x, z, .1) && !streams.inPond(x, z) && Math.abs(floor(x, z) - H(x, z)) < .4)
   const showForage = forageView(scene, camera, forage, floor, season, breeze, small, (x, z, r, far) => lowBerries(x, z, r).concat(plantains(x, z, r), nettles(x, z, far)))
@@ -719,18 +721,20 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Wild grass and flowers on open ground, away from all that is planted by hand.
   await rest()
   fieldGround = fieldPlan({
-    kind: landKind, house: houseDistance(data.buildings), taken: planted([plants.meadow, plants.grass]), woods: everyTree, soil,
+    kind: landKind, house: nearHouse, taken: planted([plants.meadow, plants.grass]), woods: everyTree, soil,
     clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r), grit: (x, z) => trodden.blocked(x, z, null, 2.5), seen: verdure,
   })
   // All that was to be planted stands by now, and the lists would stay for the whole walk.
   for (const rows of [plants.trees, plants.shrubs, plants.grass, plants.meadow]) rows.length = 0
   const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
+  await rest()
   // Nothing grows up through the cairns.
   for (const { x, z } of tops) {
     grassVisibility.part(x, z, .8)
     field.part(x, z, .8)
     partPlants(lowPlants, x, z, .7)
     smallGrowth.add(x, z, .9)
+    await rest()
   }
   await rest()
   // Most of what comes now is drawn only close to somebody on foot, so its programs are asked for last.
@@ -817,7 +821,8 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showSnakes = snakeView(scene)
   await rest()
   const insects = smallWings({
-    heads: flowerHeads({ patches, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
+    // After a jump the insects look round before any plant is drawn, so what grows in the woods there is set out for them.
+    heads: flowerHeads({ patches: { get: key => (lowPlants.get(key), patches.get(key)) }, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
       field: (i, j, season) => openFlowers(fieldGround.plot(i, j).blooms, season),
       open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1) }),
     ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
@@ -825,7 +830,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showInsects = insectView(scene)
   // Birds keep to the lakes, the paths and the yards. In tall grass nobody would see them.
   const busy = houseDistance(data.buildings.filter(b => ['apartments', 'retail', 'commercial', 'train_station', 'kiosk', 'supermarket'].includes(b[2])))
-  const nearHouse = houseDistance(data.buildings), roofed = underRoof(data.buildings), ringOf = [[9, 0], [-9, 0], [0, 9], [0, -9]]
+  const roofed = underRoof(data.buildings), ringOf = [[9, 0], [-9, 0], [0, 9], [0, -9]]
   function birdGround(x, z, bird) {
     if (roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .2) || railLines.blocked(x, z, null, .6)) return
     const kind = landKind(x, z), path = trodden.blocked(x, z, null, .1)
@@ -905,7 +910,6 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showCrickets = cricketView(scene, material => materials.prepare(material))
   let rippled = 0
   const cats = neighbourhoodCats(scene, H, trodden)
-  walks.clear() // Only the packed GPU data is needed after planting.
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
   const showNotes = notesView(scene, reduced), showLost = lostView(scene), showTapes = tapeView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
@@ -1333,6 +1337,12 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       const { surfaces } = room
       if (near && parallel) for (const object of surfaces) renderer.compile(only(object), camera, lit)
     }
+    // The first picture asks for every plot round the start. They grow here, with pauses.
+    function* meadows() {
+      const [a, b] = plotOf(s.x, s.z), r = small ? 2 : 3
+      for (let i = a - r; i <= a + r; i++) for (let j = b - r; j <= b + r; j++) while (!fieldGround.further(i, j)) yield
+    }
+    if (s.mode === 'walk') await inTurns(meadows(), rest)
     const streets = surfacesOf([scene], known)
     await meanwhile(Promise.all([parallel && programsReady(s.mode === 'walk' ? programs : programs.filter(program => !spare.has(program))), painting?.dry()]))
     await inTurns(sized(scene))

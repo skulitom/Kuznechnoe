@@ -20,6 +20,7 @@ import { runningWater } from './streams.js'
 import { minerals } from './granite.js'
 import { knollGround, knollLight } from './knollGround.js'
 import { atOnce, inSlices } from './frameBudget.js'
+import { blossomGLSL } from './birdCherry.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
 import { groveGLSL } from './creekWood.js'
@@ -159,7 +160,9 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       #include <map_fragment>
       vec2 m=vMapUv*5600.;
       vec3 grassGrain=texture2D(grass,m/6.).rgb*vec3(2.12,2.03,2.8);
-      vec4 covered=groundWeights(vMapUv+clamp(grassGrain.rb-.75,-.6,.6)*.000064);
+      // The map of the ground cover has square cells. Its borders wander a metre or so to either side.
+      vec2 stray=sin(m.yx*.43+2.1*sin(m*.17))+.55*sin(m.yx*1.37+1.7*sin(m*.61));
+      vec4 covered=groundWeights(vMapUv+(clamp(grassGrain.rb-.75,-.6,.6)*.36+stray*.85)/5600.);
       vec3 weights=covered.xyz;
       float mown=covered.w;
       // The aerial view under the trees round the quarry bleeds in from the white stone.
@@ -726,7 +729,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
           float cover=mix(mix(.42,.12,1.-stand.w),.6,stand.z)*(.2+2.4*drifts*drifts)*(1.-.35*season.x);
           float hides=1.-exp(-cover*(.6+.22/max(.03,abs(dot(cameraPosition-rockP,rockN))/away)));
           vec3 leaves=mix(mix(vec3(.071,.096,.039),vec3(.085,.11,.045),stand.z),mix(vec3(.088,.08,.034),vec3(.125,.096,.035),stand.z),season.y);
-          diffuseColor.rgb=mix(diffuseColor.rgb,leaves*(.72+.88*noise(town*1.3)),beyond*hides);
+          diffuseColor.rgb=mix(diffuseColor.rgb,leaves*(.72+.88*mix(.5,noise(town*1.3),1.-smoothstep(20.,45.,away))),beyond*hides);
         }
       }
       diffuseColor.rgb*=1.-.56*shade*(1.-smoothstep(21.,32.,length(vViewPosition)));
@@ -743,7 +746,9 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
         vec3 leaf=mix(tone*mix(vec3(.74,1.16,.26),vec3(.98,1.08,.28),season.y),diffuseColor.rgb,turfy)*(.28+1.34*blade.a)*(.45+1.3*min(blade.b,.72));
         leaf=mix(leaf,tone*vec3(2.,1.62,.95),smoothstep(.76,.86,blade.b));
         vec3 straw=tone*mix(vec3(1.36,.93,.58),vec3(1.42,1.12,.64),smoothstep(.2,.6,blade.a))*(.35+1.3*blade.a);
-        diffuseColor.rgb=mix(diffuseColor.rgb,mix(straw,leaf,smoothstep(-.05,.05,blade.a-.86+.62*max(closed,turfy))),nearby);
+        // Farther off the picture shows the mean of many blades, and a sharp limit would make them all green or all straw.
+        float soft=mix(.05,.45,smoothstep(2.,14.,length(vViewPosition)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(straw,leaf,smoothstep(-soft,soft,blade.a-.86+.62*max(closed,turfy))),nearby);
       }
       // Nothing lies loose where grass has grown over it or needles have fallen. Snow fills
       // the gaps between stones and softens the hollows in the sand.
@@ -1424,7 +1429,7 @@ export function* plantForest(
       continue
     if (d < 0 || k >= 8) pos.push(x, y - h * 0.17, z, h * 1.24)
     else {
-      plantShrub(pos, x, y, z, h, k, treeGround)
+      plantShrub(pos, x, y, z, h, Math.floor(k), treeGround)
       bushes.push(x, z, h)
     }
     colour.push(4 + k, shrubs[i + 5], shrubs[i + 6], d)
@@ -1452,7 +1457,7 @@ export function* plantForest(
   }`
   // Satellite views of ten autumns show how the leafy woods turn here in October: gold, with
   // hardly any red, while the wet hollows stay green. The colours of the kinds follow that.
-  const foliageGLSL = defoliation + `
+  const foliageGLSL = defoliation + blossomGLSL + `
     vec3 treeTint(vec4 base,vec4 species,float leaf,vec3 season) {
       float kind=species.x;
       bool birchen=kind<5.5, alder=kind>6.1&&kind<6.5, rowan=kind>6.5&&kind<6.9, aspen=kind>6.9&&kind<7.5;
@@ -1545,6 +1550,7 @@ export function* plantForest(
         gl_Position=projectionMatrix*view;
         bark=slenderBark(species.x,1.);
         tint=treeTint(base,species,form>${formLimits.bough}?0.:step(3.5,species.x),season);
+        if(inBlossom(species.x,season))tint=mix(tint,vec3(.91,.82,.81),.47);
         snow=form<${formLimits.needles}||form>${formLimits.bough}?season.z*mix(.13,.82,variationOf(species.w)):0.;
         haze=1.-exp(-pow(far*.00040,2.35));
       }`,
@@ -1719,11 +1725,12 @@ export function verges(scene, sown, season, plants, overcast, breeze, walks) {
         float d=length(cameraPosition-base.xyz);
         if(d>140.){gl_Position=vec4(2.,2.,2.,1.);return;}
         // Let tall summer growth flower in drifts. Keep the same anchors
-        // as the cleared verges and fall back to grass in cooler months.
+        // as the cleared verges and fall back to grass in spring. Half of the fireweed still
+        // stands early in October, dry and with open pods.
         float drift=sin(base.x*.47+base.z*.32)+cos(base.z*.81-base.x*.23);
         bool flower=base.w<0.;
-        bool spire=abs(base.w)>.45 && season.x+season.y<.5 && drift>(flower?.12:1.52);
-        float h=abs(base.w)*(1.-smoothstep(75.,140.,d))*(spire?1.42:1.);
+        bool spire=abs(base.w)>.45 && season.x+season.z<.5 && drift>(flower?mix(.12,.7,season.y):1.52);
+        float h=abs(base.w)*(1.-smoothstep(75.,140.,d))*(spire?1.42-.21*season.y:1.);
         vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
         float blade=6.28*fract(base.z*13.87+base.x*1.345);
         vec3 axis=vec3(sin(blade),0.,cos(blade));
@@ -1747,11 +1754,13 @@ export function verges(scene, sown, season, plants, overcast, breeze, walks) {
         float fringe=mix(.28+.34*blade,1.,side);
         bool spire=v.y<.5;
         if(t.a*fringe<(spire?.31:.42)||season.z>.5||(!spire && fract(4.*v.y)<.095*blade)||
-          (v.y<.75&&season.y>.5))discard;
+          (!spire && v.y<.75 && season.y>.5))discard;
         vec3 rgb=t.rgb*t.rgb*brightness*vec3(.55,.74,.45)*mix(vec3(1.),vec3(.66,.61,.74),overcast);
         if(v.y<.75)rgb=t.rgb*t.rgb*mix(vec3(.91),vec3(.58,.64,.7),overcast)*(spire?min(1.,brightness):1.);
         else rgb=mix(vec3(.08,.106,.032),rgb,.62+.29*fract(v.y*4.));
-        gl_FragColor=vec4(rgb*mix(vec3(1.),vec3(1.22,.94,.72),season.y),1.);
+        rgb*=mix(vec3(1.),spire?vec3(0.):vec3(1.22,.94,.72),season.y);
+        if(spire)rgb+=season.y*vec3(1.09,.79,.5)*dot(t.rgb*t.rgb,vec3(.3,.6,.1))*min(1.,brightness)*mix(1.,.63,overcast);
+        gl_FragColor=vec4(rgb,1.);
         #include <colorspace_fragment>
       }`,
   })

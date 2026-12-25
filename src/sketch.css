@@ -1,0 +1,119 @@
+/* What has been drawn lies over the map and lets every finger through. */
+#sketch {
+  pointer-events: none;
+}
+#app.sketching .pin {
+  pointer-events: none;
+  opacity: .5;
+}
+#app.sketching #map {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='4' fill='%23fff' stroke='%23152d30' stroke-width='2'/%3E%3C/svg%3E") 8 8, crosshair;
+}
+#app.rubbing #map {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%23fff9' stroke='%23152d30' stroke-width='2'/%3E%3C/svg%3E") 12 12, cell;
+}
+.sketchBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 8px;
+  width: max-content;
+  max-width: 95vw;
+}
+.sketchBar div {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+}
+.sketchBar :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sketchBar b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.sketchBar small {
+  color: #ccdcd8;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.sketchBar .round {
+  border-radius: 50%;
+}
+@media (hover: hover) {
+  .sketchBar .round:not(:disabled):hover {
+    background: #ffffff1f;
+  }
+}
+.sketchBar .round[aria-pressed='true'] {
+  color: #152d30;
+  background: var(--crayon);
+}
+.sketchBar :disabled {
+  opacity: .4;
+}
+.sketchBar .pill {
+  height: 36px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+#draw svg {
+  color: var(--crayon);
+}
+/* A friend has drawn something that I have not seen. */
+#app.sketched nav button[data-mode='map'] {
+  position: relative;
+}
+#app.sketched nav button[data-mode='map']::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--sketcher);
+}
+@media (max-width: 420px) {
+  #draw {
+    width: 39px;
+    padding: 0;
+  }
+  #draw span, .sketchBar div:has(+ #rubMine:not([hidden])) :is(b, small) {
+    display: none;
+  }
+  .sketchBar {
+    width: 95vw;
+  }
+  .sketchBar div {
+    padding: 0 4px 0 8px;
+  }
+  .sketchBar b {
+    font-size: 13px;
+    letter-spacing: -.2px;
+  }
+  .sketchBar :is(b, small) {
+    line-height: 1.25;
+    white-space: normal;
+  }
+}
+@media (max-width: 340px) {
+  .sketchBar small {
+    font-size: 11px;
+    letter-spacing: -.2px;
+  }
+  .sketchBar div:has(+ #rubMine:not([hidden])) {
+    display: none;
+  }
+  .sketchBar .pill {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 8px;
+    line-height: 1.15;
+    white-space: normal;
+  }
+}
