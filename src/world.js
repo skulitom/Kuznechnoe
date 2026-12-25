@@ -90,7 +90,7 @@ import { marshPlants } from './marshPlants.js'
 import { channels, banks } from './streams.js'
 import { groundCrew, groundWorker } from './groundCrew.js'
 import { sow, strewStones, waterline, waterside } from './waterside.js'
-import { roadsideGrass } from './roadsideGrass.js'
+import { roadsideGrass, vergeTaken } from './roadsideGrass.js'
 import { noRoom, openGround } from './treeRoom.js'
 import { graniteField } from './granite.js'
 import { outcropStones } from './outcropStones.js'
@@ -118,6 +118,7 @@ import { boulderPlants, knollField } from './knollPlants.js'
 import { birdCherries } from './birdCherry.js'
 import { fieldPlan, houseDistance, landCover, openFlowers, planted, plotOf } from './fieldPlan.js'
 import { greenness } from './greenness.js'
+import { edgePlants } from './edgePlants.js'
 import { nettleBeds, plantainSpots } from './weedPlan.js'
 import { fieldView } from './fieldView.js'
 import { woodFloor, trunkRadius } from './woodFloorPlan.js'
@@ -447,7 +448,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const banked = await ground.banks()
   const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad } = await town(
+  const { railway, walks, footing, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad } = await town(
     scene,
     data,
     H,
@@ -723,11 +724,20 @@ export async function createWorld(canvas, townData, progress, misty = false) {
       partPlants(patches, p.x + (p.dx ?? 0) * s, p.z + (p.dz ?? 0) * s, .55)
     }
   })
-  // Wild grass and flowers on open ground, away from all that is planted by hand.
+  const roofed = underRoof(data.buildings)
+  // Nettles, plantain and the plants of the road edges leave the pavements, the rails and the bare rock alone.
+  const weedy = (x, z, gap) => !trodden.blocked(x, z, null, gap) && !roofed(x, z) && floor(x, z) - H(x, z) < .03 && !railLines.blocked(x, z, null, .4) &&
+    !streams.inside(x, z, .1) && !streams.inPond(x, z) && !lakeAt(x, z) && !exposed(x, z) && !onBendPaving(x, z, .2) && ![4, 5, 11].includes(landKind(x, z))
+  // Wild grass and flowers on open ground, away from all that is planted by hand, and the belts along roads and rails.
   await rest()
   fieldGround = fieldPlan({
     kind: landKind, house: nearHouse, taken: planted([plants.meadow, plants.grass]), woods: everyTree, soil,
     clear: (x, z, r) => openWood(x, z, r) && !lying.covers(x, z, r), grit: (x, z) => trodden.blocked(x, z, null, 2.5), seen: verdure,
+    edge: edgePlants({
+      roads: data.roads, rails: data.rails, soil, footing, house: nearHouse, woods: everyTree, kind: landKind, bushy: brush,
+      clear: (x, z, r) => weedy(x, z, r) && trackMargin(x, z) > r && !vergeTaken(x, z, roads) && !lying.covers(x, z, r) && !brush(x, z) &&
+        Math.abs(soil(x, z) - H(x, z)) < .3,
+    }),
   })
   // All that was to be planted stands by now, and the lists would stay for the whole walk.
   for (const rows of [plants.trees, plants.shrubs, plants.grass, plants.meadow]) rows.length = 0
@@ -772,9 +782,6 @@ export async function createWorld(canvas, townData, progress, misty = false) {
     partPlants(lowPlants, x, z, 1.3)
     for (const p of bushes) smallGrowth.add(p.x, p.z, .3)
   })
-  // Nettles and plantain leave the pavements, the rails and the bare rock alone.
-  const weedy = (x, z, gap) => !trodden.blocked(x, z, null, gap) && !roofed(x, z) && floor(x, z) - H(x, z) < .03 && !railLines.blocked(x, z, null, .4) &&
-    !streams.inside(x, z, .1) && !streams.inPond(x, z) && !lakeAt(x, z) && !exposed(x, z) && !onBendPaving(x, z, .2) && ![4, 5, 11].includes(landKind(x, z))
   // They fill the damp corners of the unfinished foundations too, but not the tops of the walls.
   const nettles = nettleBeds(floor, (x, z) => ruinsZone(x, z) && wallDistance(...ruinsLocal(x, z)) > .2 && floor(x, z) < 27.2 || weedy(x, z, .3))
   const plantains = plantainSpots(trodden.near, floor, (x, z) => weedy(x, z, .08) && trackMargin(x, z) > .08, (x, z) => nearHouse(x, z) < 40 ? .85 : .3, plants => {
@@ -834,7 +841,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const showInsects = insectView(scene)
   // Birds keep to the lakes, the paths and the yards. In tall grass nobody would see them.
   const busy = houseDistance(data.buildings.filter(b => ['apartments', 'retail', 'commercial', 'train_station', 'kiosk', 'supermarket'].includes(b[2])))
-  const roofed = underRoof(data.buildings), ringOf = [[9, 0], [-9, 0], [0, 9], [0, -9]]
+  const ringOf = [[9, 0], [-9, 0], [0, 9], [0, -9]]
   function birdGround(x, z, bird) {
     if (roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .2) || railLines.blocked(x, z, null, .6)) return
     const kind = landKind(x, z), path = trodden.blocked(x, z, null, .1)
