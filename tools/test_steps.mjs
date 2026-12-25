@@ -201,6 +201,11 @@ test('steps on a channel of their own come with every frame, and the host passes
     const { length } = older.out.filter(text => which.test(text))
     assert.ok(length >= 25 && length <= 33, `${length}`)
   }
+  // Whoever is back from another tab can lead the walk, though only quick steps say so.
+  a.emit('data', JSON.stringify({ ...pose, x: 61, t: Date.now(), busy: 'away' }))
+  assert.equal(host.heir, 2)
+  step(62)
+  assert.equal(host.heir, 1)
   // Whoever sends far too many does not make the host do the same.
   t.mock.timers.tick(40)
   b.hasty.length = 0
@@ -208,4 +213,35 @@ test('steps on a channel of their own come with every frame, and the host passes
   assert.ok(b.hasty.length <= 4)
   t.mock.timers.tick(80)
   assert.ok(b.hasty.at(-1)[1].includes('"x":149,') && older.out.findLast(text => /^from 1 /.test(text)).includes('"x":149,'), 'but the last one arrives')
+})
+
+test('whoever moves again after a long rest is seen at once, and what comes too late is not', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 })
+  const peer = new EventEmitter(), c = Object.assign(new EventEmitter(), { open: true, serialization: 'raw', send() {}, close() {} }), seen = []
+  peer.destroy = () => {}
+  let ticket
+  const host = walkParty({ makePeer: () => peer, changed: (_, key) => { ticket = key }, sample: () => pose, clock: Date.now, receive: p => seen.push(p.x) })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  peer.emit('connection', c)
+  c.emit('data', 'join ' + invitation(ticket).key)
+  const step = (x, ago = 0) => c.emit('data', JSON.stringify({ ...pose, x, t: (Date.now() + 100000 - ago) % 100000 }))
+  step(0)
+  // The clock in the steps starts anew every 100 seconds.
+  for (const rest of [2, 19.9, 20.1, 50, 79.9, 80.1, 97, 97.5, 99.9, 100, 103, 198.5]) {
+    t.mock.timers.tick(rest * 1000)
+    step(rest)
+    assert.equal(seen.at(-1), rest)
+    // A direct link sends again what got lost on the way.
+    for (const ago of [100, 3200, 15000]) step(-1, ago)
+    assert.equal(seen.at(-1), rest)
+  }
+  // After a cut the last step from before it comes first, and right behind it the newest.
+  for (const cut of [30, 50, 58, 70, 75]) {
+    t.mock.timers.tick(cut * 1000)
+    step(-1, cut * 1000)
+    step(cut)
+    assert.equal(seen.at(-1), cut)
+  }
 })
