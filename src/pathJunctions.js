@@ -439,8 +439,8 @@ const crossing = `
   road = mix(road, earth * (1.72 - .3 * smoothstep(.36, .5, earth.r)), .74 * compact);
   road = mix(road, max(vec3(.5,.45,.37), earth * 1.25), .5 * loose);
   road = mix(road, earth * mix(.36, .97, granite), verge * (.61 + .24 * mould));
-  // Match the grey screenings at the garden turn on Zelyonaya.
-  if (distance(vColor.xy,vec2(513.3,540.7)) < 1.) {
+  // Match the grey screenings on Zelyonaya, either side of the garden turn.
+  if (distance(vColor.xy,vec2(514.,543.)) < 30.) {
     road = vec3(.215,.191,.179) * (1. + .16 * compact) * (1. - .42 * verge);
   }
   road *= mix(grain, 1., .19 * compact) * clamp(1. + .34 * bank, .74, 1.19);
