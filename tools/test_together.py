@@ -52,6 +52,11 @@ def until(page, condition):
     page.wait_for_function("()=>{const s=JSON.parse(render_game_to_text()),t=s.together;return "+condition+"}")
 
 
+def take(page, item):
+    # Its own number, as the bar shows it.
+    page.keyboard.press('1234567890'[state(page)['phone']['shortcuts'].index(item)])
+
+
 def step(page, key, duration=450):
     page.keyboard.down(key)
     page.evaluate("n=>advanceTime(n)",duration)
@@ -205,7 +210,7 @@ def fishing_walk(ice=False):
         def seen(line):
             until(friend, f"t.players[0].line==='{line}'")
             assert not errors, errors
-        until(angler, "s.phone.held==='finds'")
+        until(angler, "s.phone.held==='udochka'")
         seen('ready')
         down()
         # Through the ice the line goes straight down.
@@ -278,11 +283,8 @@ def fishing_walk(ice=False):
         until(host, "Math.abs(t.players[0].x-s.x-%s)<.6" % (1.8 if ice else 3))
         host.mouse.move(560, 320)
         host.mouse.click(560, 320)
-        host.keyboard.press('2')
-        host.wait_for_timeout(400)
-        # By day in winter the snow at one's feet comes before the rod.
-        if state(host)['phone']['held'] != 'finds':
-            host.keyboard.press('3')
+        # By day in winter the snow at one's feet has a number too.
+        take(host, 'udochka')
         catch(host, guest, host.mouse.down, host.mouse.up, lambda: host.keyboard.press('e'), 'computer')
         touch = guest.context.new_cdp_session(guest)
         def finger(event):
@@ -540,7 +542,7 @@ def firework_walk():
             host.mouse.click(560, 340)
             burst(host, guest, spot, spot['id'])
             if i < len(spots) - 1:
-                # The things in the bag share one key and take turns.
+                # Rare rockets share one key and take turns.
                 host.keyboard.press('2')
                 until(host, "s.food.held?.startsWith('raketa-')")
                 want = spots[len(spots) - 2 - i]['id']
@@ -767,12 +769,8 @@ def snowman_walk():
         until(host, "s.snowmen.list[0].nose===1")
         until(guest, "!s.food.held")
         go(host, man['x'] - .6, man['z'] + 1.25, bearing({'x': man['x'] - .6, 'z': man['z'] + 1.25}, man), 2)
-        # Food and toys share one key, which goes through them.
-        for _ in range(4):
-            host.keyboard.press('3')
-            host.wait_for_timeout(500)
-            if state(host)['food']['held'] == 'tarelka':
-                break
+        take(host, 'tarelka')
+        until(host, "s.food.held==='tarelka'")
         door(host, 'Надеть на голову')
         press(host)
         until(guest, "s.snowmen.list[0].hat===2")
@@ -877,6 +875,17 @@ def music_walk():
         shot(guest, 'music-friend-inserts')
         same(host, guest, tape=2, by=0)
         until(host, "!s.music.stage")
+        # Put away it plays on in the bag, and P stops it there for everybody.
+        take(host, 'magnitofon')
+        until(host, "!s.food.held")
+        same(host, guest, tape=2, by=0)
+        host.keyboard.press('p')
+        until(guest, "s.music.by===0&&!s.music.playing")
+        assert not state(host)['food']['held']
+        host.keyboard.press('p')
+        same(host, guest, tape=2, by=0)
+        take(host, 'magnitofon')
+        until(host, "s.food.held==='magnitofon'")
         host.keyboard.press('z')
         same(host, guest, tape=2, by=None)
         assert not music(guest)['home']
@@ -964,12 +973,8 @@ def sledding_walk():
         until(host, "Math.hypot(t.players[0].x-s.x,t.players[0].z-s.z)<1.6")
         host.mouse.move(560, 320)
         host.mouse.click(560, 320)
-        # The same key goes through all that was bought and found.
-        for n in range(4):
-            host.keyboard.press('2')
-            host.wait_for_timeout(400)
-            if state(host)['sledding']['sleds']:
-                break
+        take(host, 'sanki')
+        until(host, "s.sledding.sleds.length")
         assert state(host)['sledding']['sleds'][0]['make'] == 'sanki'
         host.mouse.click(560, 320)
         until(host, "s.sledding.riding?.own && !s.sledding.riding.disc")

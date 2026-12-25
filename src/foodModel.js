@@ -457,8 +457,6 @@ export const drinks = {
   gazirovka: [0xdcebe9, 0xe07f4e, .74], mors: [0xdcebe9, 0xb0182f, .84], travyanoy: [0xdcebe9, 0xb8791c, .8],
   'home-tea': [0xdcebe9, 0x9c3d0a, .9], 'home-coffee': [0xdcebe9, 0x2c140a, .99], 'home-barley': [0xdcebe9, 0xa06b40, 1, .4], 'home-cocoa': [0xdcebe9, 0x7b4a2e, 1, .6], 'home-kisel': [0xdcebe9, 0xa61f3c, .95, .4],
 }
-// The mitten keeps clear of glass, or it would show on the inside.
-const roomy = .005
 const fullTo = { glass: .865, pet: .9, milk: .9, soda: .774 }
 function drinkFor(id, shape, [w, h]) {
   const [, color, opacity, film] = drinks[id], outline = shape === 'soda' ? sodaOutline.map(([y, r]) => [y * h, r]) : outlines[shape].map(([y, r]) => [y * h, r * w])
@@ -518,7 +516,7 @@ export function foodModel(id) {
   if (glasses.has(id)) {
     const { group: glass, show, size: [w, h, d], grip } = glassware(id)
     group.add(glass)
-    return { group, hold: ['wrap', d / 2 + roomy], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }
+    return { group, hold: ['wrap'], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }
   }
   if (plated(id)) return dishModel(id, portions)
   if (isSkewer(id)) return { ...onSkewer(id, portions, cut), hold: ['skewer'] }
@@ -526,10 +524,10 @@ export function foodModel(id) {
   if (way === 'cook' || way === 'play') return takenHome(id, pack, content)
   if (way === 'fold') return exerciseBook(pack)
   if (way === 'bag' && inTins(id)) return tinned(id, pack, portions)
-  const [w, h, d] = content?.size ?? size, across = way !== 'drink' && !upright.has(id), plate = flat.has(id)
+  const [w, h, d] = content?.size ?? size, across = way !== 'drink' && !upright.has(id), plate = flat.has(id), loaf = across && way !== 'bag' && d > .09
   // Bars, packets and loaves hang to the left of the hand, upright things
   // stand in it.
-  const right = way === 'bag' ? .03 : .034, offset = across ? [right - w / 2, way === 'bag' ? .015 : plate ? 0 : -.014, 0] : [0, h * (.5 - (content && !pack ? .12 : holds[pack?.shape] ?? .42)), 0]
+  const right = way === 'bag' ? .03 : .034, offset = across ? [right - w / 2, way === 'bag' ? .015 : plate || loaf ? 0 : -.014, 0] : [0, h * (.5 - (content && !pack ? .12 : holds[pack?.shape] ?? .42)), 0]
   if (id === 'fruktovoe') offset[1] = h * .05
   const inner = new T.Group()
   inner.position.set(...offset)
@@ -543,8 +541,8 @@ export function foodModel(id) {
     parent.add(m)
     return m
   }
-  const lips = new T.Vector3(), gap = drinks[id] ? roomy : 0
-  const hold = plate ? ['plate'] : across ? ['edge'] : ['wrap', id === 'treugolnik' ? .042 : min(d / 2, .05) + gap]
+  const lips = new T.Vector3()
+  const hold = ['petushok', 'ledenets'].includes(id) ? ['stem', 'wrap'] : plate ? ['plate'] : loaf ? ['under'] : across ? ['edge'] : ['wrap']
   if (way === 'drink') {
     const { shape } = pack, seen = drinks[id] && drinkFor(id, shape, size), glued = shape === 'glass' || shape === 'milk'
     let skin = pack.skin
@@ -655,7 +653,7 @@ export function foodModel(id) {
 // What stays in the hand: the same bottle, tin or packet with nothing in it, a
 // crumpled wrapper with its print, a core or a strip of peel.
 function emptied(id, kind) {
-  const show = () => {}, group = new T.Group(), hold = ['ball'], lips = new T.Vector3()
+  const show = () => {}, group = new T.Group(), hold = ['cup'], lips = new T.Vector3()
   if (kind === 'tube') {
     const spent = popperModel()
     spent.show(0)
@@ -667,7 +665,7 @@ function emptied(id, kind) {
       solid([[-.03, 0], [-.029, .011], [-.022, .021], [-.018, .019]], apple, 14), solid([[-.018, .019], [-.008, .0105], [.007, .0095], [.016, .018]], flesh, 14),
       solid([[.016, .018], [.022, .021], [.028, .012], [.025, 0]], apple, 14), solid([[.024, .0012], [.043, .0018], [.044, 0]], 0x5a3d26, 6),
       ...[0, 2.2, 4.1].map(a => oval(.0095 * sin(a), -.002, .0095 * cos(a), .0022, .0046, .0014, 0x4a2a17, [0, a, 0], .5)),
-    ]), plain()))
+    ]).rotateZ(1.2).translate(-.006, -.031, .002), plain()))
     return { group, hold, lips, show }
   }
   if (kind === 'wrapper' || kind === 'peel') {
@@ -677,6 +675,8 @@ function emptied(id, kind) {
       const fold = .74 + .26 * abs(sin(1.9 * x + 2.3 * z) * cos(2.6 * y - 1.4 * x)) + .1 * sin(4.1 * y + 3.3 * z)
       p.setXYZ(i, p.getX(i) * fold * 1.12, p.getY(i) * fold * (kind === 'peel' ? .45 : .8), p.getZ(i) * fold)
     }
+    // It lies in the hollow of the hand.
+    geo.translate(0, kind === 'peel' ? -.039 : -.031, 0)
     geo.deleteAttribute('normal')
     geo.computeVertexNormals()
     const paint = packFor(id)?.skin
@@ -709,14 +709,14 @@ function takenHome(id, pack, content) {
   group.add(whole)
   if (content) {
     whole.add(new T.Mesh(content.skin, id === 'myach' ? gloss() : plain()))
-    if (w > .12) return { group, hold: ['ball'], lips: new T.Vector3(0, h / 2, 0), show() {} }
-    return { group, hold: ['wrap', d / 2], lips: new T.Vector3(0, h / 2, 0), show() {} }
+    if (w > .12) return { group, hold: ['ball', min(w, h, d) / 2], lips: new T.Vector3(0, h / 2, 0), show() {} }
+    return { group, hold: ['wrap'], lips: new T.Vector3(0, h / 2, 0), show() {} }
   }
   whole.position.y = -h * (holds[pack.shape] ?? .42)
   whole.add(new T.Mesh(pack.label, pack.skin))
   if (pack.solid) whole.add(new T.Mesh(pack.solid, pack.shape === 'tin' ? gloss() : plain()))
   if (pack.lid) whole.add(new T.Mesh(pack.lid, plain()))
-  return { group, hold: ['wrap', min(d / 2, .05)], lips: new T.Vector3(0, h * .55, 0), show() {} }
+  return { group, hold: ['wrap'], lips: new T.Vector3(0, h * .55, 0), show() {} }
 }
 // A tin or a jar with its lid on, and then open. Flat tins lie on the hand.
 function tinned(id, pack, portions) {
@@ -741,7 +741,7 @@ function tinned(id, pack, portions) {
   }
   const [x, y] = [inner.position.x, inner.position.y + tall]
   return {
-    group, piece, hold: lying ? ['plate'] : ['wrap', min(d / 2, .05)], lips: new T.Vector3(x - .008, y + .052, 0),
+    group, piece, hold: lying ? ['plate'] : ['wrap'], lips: new T.Vector3(x - .008, y + .052, 0),
     show(left, opened) {
       closed.visible = !opened
       open.visible = !!opened

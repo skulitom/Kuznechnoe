@@ -234,7 +234,7 @@ test('buy it, open it and finish it in as many goes as it has', () => {
     assert.equal(meals.use(), undefined, 'nothing in hand yet')
     assert.equal(meals.buy(), id)
     assert.equal(s.food, id)
-    assert.equal(heldItem(s), 'finds')
+    assert.equal(heldItem(s), id)
     assert.equal(s.foodLeft, portions)
     for (let go = 1; go <= portions; go++) {
       assert.ok(meals.use())

@@ -232,7 +232,7 @@ test('hands leave high voltage and the church alone', async () => {
   assert.ok(!no(mast.x, mast.z) && !no(tower.x, tower.z) && !no(1200, 0))
 })
 
-test('a lorry, a stall, an open wagon and the lights of the yard hold whoever gets up there', async () => {
+test('a lorry, a stall and the lights of the yard hold whoever gets up there, and the sides of a wagon are too high', async () => {
   await built
   const { scene, data, H, works, roof, stairHeight, plants } = play, seen = surfaces(scene), no = barred(data), told = new Set()
   while (!seen.prepare(100));
@@ -244,7 +244,7 @@ test('a lorry, a stall, an open wagon and the lights of the yard hold whoever ge
   const feet = () => p.surface(s.x, s.z) + s.jump, go = (seconds, right, back, until = () => false) => { for (let t = 0; t < seconds && !until(); t += 1 / 60) p.step(1 / 60, right, back, true) }
   const put = (x, z, yaw) => { p.reset(); Object.assign(s, { x, z, yaw, seat: null, hang: null, climb: null, arms: 1, crouch: 0 }) }
   // Up from any side, and down again on foot.
-  for (const [name, x, z, high] of [['tipper lorry', ...middle(tipper.ring), 1.4], ['wagon', 770.1, 1039.3, 1.3], ['floodlight tower', 777.6, 1061.1, 20.5], ['stall', 1262.53, -173.59, 1.2]]) {
+  for (const [name, x, z, high] of [['wagon', 770.1, 1039.3, 1.3], ['tipper lorry', ...middle(tipper.ring), 1.4], ['floodlight tower', 777.6, 1061.1, 20.5], ['stall', 1262.53, -173.59, 1.2]]) {
     let up = 0
     for (let k = 0; k < 8 && !up; k++) {
       const yaw = k * PI / 4
@@ -269,6 +269,11 @@ test('a lorry, a stall, an open wagon and the lights of the yard hold whoever ge
         }
         if (!s.climb && !s.jump && feet() - H(s.x, s.z) > high) up = feet() - H(s.x, s.z)
       }
+    }
+    // Nearly four metres of flat iron without a rung.
+    if (name === 'wagon') {
+      assert.equal(up, 0, 'a bare wall was climbed')
+      continue
     }
     assert.ok(up > high, `${name}: nobody gets up`)
     go(.5, 0, 0)

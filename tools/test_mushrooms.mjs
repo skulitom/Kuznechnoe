@@ -183,7 +183,7 @@ test('each kind has a model of its own that stands in the ground', () => {
   assert.ok(looks.size >= mushroomIds.length)
   for (const id of mushroomIds) {
     const { group, hold } = foodModel(id)
-    assert.ok(group.children.length && hold[0] === 'wrap' && hold[1] < .05, id)
+    assert.ok(group.children.length && hold[0] === 'wrap', id)
   }
 })
 

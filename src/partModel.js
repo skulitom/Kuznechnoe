@@ -95,10 +95,10 @@ const shapes = {
 const rest = {
   plata: .1 - PI / 2, lampa: PI / 2, kondensator: PI / 2, rezistory: PI / 2, tranzistor: .35 - PI / 2, transformator: 0, dinamik: -PI / 2, katushka: -PI / 2, ferrit: PI / 2,
 }
-// How the hand takes it: by its edge, so far to the left, or in the fist, so thick and so far up.
+// How the hand takes it: by its edge, so far to the left, or in the fist or between two fingers, so far up.
 const hold = {
-  plata: ['edge', -.043], lampa: ['wrap', .0145, .031], kondensator: ['wrap', .0185, .027], rezistory: ['wrap', .008, .012], tranzistor: ['edge', -.004],
-  transformator: ['edge', -.002], dinamik: ['edge', -.016], katushka: ['edge', -.013], ferrit: ['wrap', .0082, .034],
+  plata: ['edge', -.043], lampa: ['wrap', .031], kondensator: ['wrap', .027], rezistory: ['stem', .012], tranzistor: ['edge', -.004],
+  transformator: ['edge', -.002], dinamik: ['edge', -.016], katushka: ['edge', -.013], ferrit: ['wrap', .034],
 }
 
 const made = new Map()
@@ -116,11 +116,10 @@ export function partGeometry(id) {
   return made.get(id + ' lying')
 }
 export function partModel(id) {
-  const group = new T.Group(), mesh = new T.Mesh(shape(id), plain()), [kind, at, up = 0] = hold[id]
-  if (kind === 'edge') mesh.position.x = at
-  else mesh.position.y = up
+  const group = new T.Group(), mesh = new T.Mesh(shape(id), plain()), [kind, at] = hold[id]
+  mesh.position[kind === 'edge' ? 'x' : 'y'] = at
   group.add(mesh)
-  return { group, hold: kind === 'edge' ? [kind] : [kind, at], lips: new T.Vector3(0, .05, 0), show() {} }
+  return { group, hold: kind === 'stem' ? [kind, 'wrap'] : [kind], lips: new T.Vector3(0, .05, 0), show() {} }
 }
 
 // A wooden television from the seventies. The back is gone, and so are most of its valves.

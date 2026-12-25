@@ -33,7 +33,6 @@ import {
   Eye,
   EyeOff,
   Search,
-  ShoppingBasket,
   Building,
   LifeBuoy,
   ThermometerSnowflake,
@@ -68,6 +67,10 @@ import {
   Undo2,
   MoveUp,
   ArrowDownToLine,
+  Play,
+  Square,
+  SkipBack,
+  SkipForward,
   Building2,
   NotebookPen,
   BookOpenCheck,
@@ -106,7 +109,8 @@ import {
 import { albumCats as cats, visitors, outNow } from './cats.js'
 import { badges, chapters } from './badges.js'
 import { album, slotKey, slotKeys, themes } from './pocket.js'
-import { carried } from './items.js'
+import { kindName, pockets, verbOf } from './items.js'
+import { cassettes, deckId, isTape, tapeNumber } from './tapeList.js'
 import { kinds as inPockets, space } from './lostPlan.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
@@ -219,8 +223,8 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap }) {
-  let page, first, resumeLook, timer, catTab, chosen
+export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap }) {
+  let page, first, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
@@ -366,23 +370,32 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
           ${text(themes[id])}</button>`
       }).join('')}</div>`
   }
-  // Ten numbered pockets, like the number row. A touchscreen has no number row,
-  // so there it only shows what you carry.
+  // The cassette player has its own keys here, so it can be stopped without taking it out.
+  function player(disabled) {
+    const deck = s.deck, list = music()?.choices() ?? [], still = disabled || (music()?.handy() ? '' : 'disabled')
+    const key = (data, shape, label, off) => `<button data-music="${data}" aria-label="${label}" title="${label}" ${off}>${icon(shape, 19)}</button>`
+    return `<div class="deckFace">
+      ${key('-1', SkipBack, tr('Предыдущая кассета', 'Previous cassette'), list.length ? still : 'disabled')}
+      ${key('0', deck.on ? Square : Play, deck.on ? tr('Остановить', 'Stop') : tr('Включить', 'Play'), still)}
+      ${key('1', SkipForward, tr('Следующая кассета', 'Next cassette'), list.length ? still : 'disabled')}
+      <span><b>${text(cassettes[deck.tape].title)}</b><small>${deck.on ? tr('играет', 'playing') : tr('остановлен', 'stopped')}<span class="hotkey"> · P</span></small></span>
+    </div>`
+  }
+  // Ten numbered pockets, like the number row, and after them whatever has no number. A touchscreen
+  // has no number row, so there it only shows what you carry.
   function inventory() {
-    const items = carried(s, bag), keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
+    const places = pockets(s, bag), keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
     const disabled = walking ? '' : 'disabled'
-    // What was gathered shares one number, but without numbers each kind has its own tile.
-    // Food from the shops stays together.
-    const own = i => keyed ? i.slot : i.food ? 'food' : i.id
-    if (!items.some(i => own(i) === chosen)) chosen = own(items.find(i => i.held) ?? items[0])
+    // The last of something is gone: the next thing takes its place.
+    if (!places.some(i => i.slot === chosen)) chosen = (!chosen && places.find(i => i.held) || places[Math.min(chosenAt, places.length - 1)])?.slot
+    chosenAt = Math.max(0, places.findIndex(i => i.slot === chosen))
     const paint = item => item.colour ? `style="--paint:${item.colour}"` : ''
-    const tile = (key, group) => {
-      const [item] = group, name = group.map(i => i.name + (i.count === null ? '' : ', ' + i.count)).join('; ')
+    const tile = (key, item) => {
       if (!item) return `<div class="slot" data-key="${key}"><kbd>${key}</kbd></div>`
-      return `<button class="slot ${group.some(i => i.held) ? 'held' : ''}" data-key="${key}" data-item="${own(item)}"
-        aria-pressed="${own(item) === chosen}" title="${name}" aria-label="${name}"><kbd>${key}</kbd>${group.length > 1
-          ? `<i>${group.slice(0, group.length > 4 ? 3 : 4).map(i => `<u ${paint(i)}>${icon(i.shape, 15)}</u>`).join('')}${group.length > 4 ? `<b>+${group.length - 3}</b>` : ''}</i>`
-          : `<u ${paint(item)}>${icon(item.shape, 25)}</u>${item.count === null ? '' : `<span>${item.count}</span>`}`}</button>`
+      const { slot, shape, count, held } = item, name = item.name + (count === null ? '' : ', ' + count)
+      return `<button class="slot ${held ? 'held' : ''}" ${key ? `data-key="${key}"` : ''} data-item="${slot}"
+        aria-pressed="${slot === chosen}" title="${name}" aria-label="${name}">${key ? `<kbd>${key}</kbd>` : ''}
+        <u ${paint(item)}>${icon(shape, 25)}</u>${count === null ? '' : `<span>${count}</span>`}</button>`
     }
     const planted = s.planted.length, aimed = planted && aimedRocket()
     const action = (data, label, key, off = disabled) =>
@@ -390,36 +403,44 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     const extras = {
       lens: () => [action('data-use="lens"', s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through'), 'B')],
       rockets: () => [
-        ...(bag.rockets ? [action('data-rocket="drop"', tr('Положить для друга', 'Leave for a friend'), 'Z')] : []),
         ...(aimed ? [action('data-rocket="hold"', tr('Забрать эту', 'Take this one back'), 'X')] : []),
         ...(planted ? [action('data-rocket="collect"', tr('Собрать стоящие · ', 'Collect standing · ') + planted)] : []),
       ],
     }
-    const group = items.filter(i => own(i) === chosen), shopping = group.filter(i => i.food)
-    const groceries = shopping.length > 1 ? `<div class="item">
-      <div class="entry">${icon(ShoppingBasket, 32)}
-        <div><b>${tr('Еда и напитки', 'Food and drinks')}</b><small>${tr('Покупки из магазинов.', 'Your shopping.')}</small></div>
+    const place = places.find(i => i.slot === chosen), group = place?.items ?? []
+    // Several of a kind under one number: a line for each.
+    const kinds = group.length > 1 ? `<div class="item">
+      <div class="entry" ${paint(place)}>${icon(place.shape, 32)}
+        <div><b>${kindName(chosen)}</b><small>${chosen !== 'tapes' ? keyed ? tr('Нажимайте цифру ещё раз, чтобы взять следующее.', 'Press the number again for the next one.') : tr('Выберите, что взять в руку.', 'Choose what to take in hand.')
+          : s.deck?.mine ? tr('Вставьте любую: магнитофон может остаться в рюкзаке.', 'Put any of them in. The player can stay in the bag.') : tr('Их можно послушать на магнитофоне.', 'Play them on the cassette player.')}</small></div>
       </div>
-      <div class="groceries">${shopping.map(i => `<div ${paint(i)}>${icon(i.shape, 20)}
-        <span>${i.name}${i.count === null ? '' : ' × ' + i.count}${i.rest < i.portions ? `<meter min="0" max="${i.portions}" value="${i.rest}" title="${tr('Осталось', 'Left')}"></meter>` : ''}${i.taste ? `<small>${i.taste}</small>` : ''}</span>
-        <button data-hold="${i.id}" aria-pressed="${i.held}" ${disabled}>${i.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button></div>`).join('')}</div>
+      <div class="groceries">${group.map(i => `<div ${paint(i)}>${icon(i.shape, 20)}
+        <span>${i.name}${i.count === null ? '' : ' × ' + i.count}${i.taste ? `<small>${i.taste}</small>` : ''}</span>
+        ${isTape(i.id) && s.deck?.mine ? `<button data-tape="${tapeNumber(i.id)}" ${disabled || (music()?.handy() ? '' : 'disabled')}>${tr('Вставить', 'Put in')}</button>`
+          : `<button data-hold="${i.id}" aria-pressed="${i.held}" ${disabled}>${i.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button>`}
+        <button class="lay" data-put="${i.id}" aria-label="${tr('Положить', 'Put down')}" title="${tr('Положить', 'Put down')}" ${disabled}>${icon(ArrowDownToLine, 17)}</button></div>`).join('')}</div>
     </div>` : ''
-    const card = group.filter(i => !groceries || !i.food).map(item => `<div class="item">
+    const card = group.length > 1 ? '' : group.map(item => {
+      const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
+      return `<div class="item">
       <div class="entry" ${paint(item)}>${icon(item.shape, 32)}
         <div><b>${item.name}${item.count === null ? '' : ' × ' + item.count}</b><small>${item.use}</small></div>
-      </div>
+      </div>${deck ? player(disabled) : ''}
       <div class="itemActions">
-        ${item.count === 0 && !item.held ? '' : `<button class="take" data-hold="${item.id}" ${disabled}>${item.held
+        ${none ? '' : `<button class="take" data-hold="${item.id}" ${disabled}>${item.held
           ? s.sparkTime && item.id === 'sparklers' ? tr('Потушить', 'Put out') : tr('Убрать', 'Put away')
-          : tr('Взять в руку', 'Take in hand')}${group.length > 1 ? '' : `<span class="hotkey"> · ${item.key}</span>`}</button>`}
+          : tr('Взять в руку', 'Take in hand')}${item.key ? `<span class="hotkey"> · ${item.key}</span>` : ''}</button>`}
+        ${verb ? action(`data-eat="${item.id}"`, verb) : ''}
+        ${none ? '' : action(`data-put="${item.id}"`, deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down'), item.held ? 'Z' : '')}
         ${(extras[item.id]?.() ?? []).join('')}
       </div>
-    </div>`).join('')
+    </div>`
+    }).join('')
+    const loose = keyed ? places.filter(i => !i.key) : places
     const note = !walking ? tr('Предметы можно взять в руки на прогулке.', 'You can take items in hand on a walk.')
       : keyed ? tr('Чтобы сменить цифру, перетащите предмет в другую ячейку или нажмите новую.', 'To change an item’s number, drag it to another slot or press the new number.') : ''
-    return `<div class="slots ${keyed ? '' : 'loose'}">${(keyed ? Array.from(slotKeys, key => tile(key, items.filter(i => i.key === key)))
-      : [...new Set(items.map(own))].map(id => items.filter(i => own(i) === id)).map(group => tile(group[0].key, group))).join('')}</div>
-      ${card}${groceries}${note && `<small class="slotHint">${note}</small>`}`
+    return `<div class="slots ${keyed ? '' : 'loose'}">${(keyed ? Array.from(slotKeys, key => tile(key, places.find(i => i.key === key))) : []).join('')}${loose.map(i => tile('', i)).join('')}</div>
+      ${card}${kinds}${note && `<small class="slotHint">${note}</small>`}`
   }
   function cheats() {
     const km = (quarryDistance(s.x, s.z) / 1000).toLocaleString(english ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 })
@@ -512,6 +533,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
     first = view
     // Start from what is in your hand.
     chosen = undefined
+    chosenAt = 0
     resumeLook = !!document.pointerLockElement
     if (resumeLook) document.exitPointerLock()
     dialog(`<div class="screen"></div>`, 'phone')
@@ -614,8 +636,28 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
         const twice = item === chosen && event.timeStamp - lastPick < 400
         lastPick = event.timeStamp
         chosen = item
-        if (twice) return root.querySelector('.take:enabled, .groceries button:enabled')?.click()
-        return render('inventory', `[data-item="${item}"]`)
+        if (twice) return root.querySelector('.take:enabled, .groceries [data-hold]:enabled')?.click()
+        const { scrollTop } = root.querySelector('.phoneList')
+        render('inventory', `[data-item="${item}"]`)
+        // On a low screen what can be done with it is further down.
+        root.querySelector('.phoneList').scrollTop = scrollTop
+        return root.querySelector('.phoneList .item')?.scrollIntoView({ block: 'nearest' })
+      }
+      if (b.dataset.put) {
+        putDown(b.dataset.put)
+        return refresh()
+      }
+      if (b.dataset.music) {
+        b.dataset.music === '0' ? playMusic() : changeTape(Number(b.dataset.music))
+        return refresh()
+      }
+      if (b.dataset.tape) {
+        changeTape(1, Number(b.dataset.tape))
+        return refresh()
+      }
+      if (b.dataset.eat) {
+        modal.close()
+        return consume(b.dataset.eat)
       }
       if (b.dataset.hold) {
         modal.close()
@@ -638,13 +680,30 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       root.querySelector(':focus')?.scrollIntoView({ block: 'nearest' })
     }
   }
+  // Something has changed hands while the page is open.
+  function refresh() {
+    if (!isOpen() || page !== 'inventory') return
+    const list = modal.querySelector('.phoneList'), from = list.contains(document.activeElement) && document.activeElement
+    const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold'].includes(key)) || [], { scrollTop } = list
+    render('inventory')
+    const now = modal.querySelector('.phoneList')
+    now.scrollTop = scrollTop
+    if (from) (key && now.querySelector(`[data-${key}="${value}"]:enabled`) || now.querySelector('.slot[aria-pressed=true]'))?.focus({ preventScroll: true })
+  }
   function renumber(id, digit) {
     bag.assignSlot(id, digit)
     chosen = id
     render('inventory', `[data-item="${id}"]`)
   }
   function number(e) {
-    const digit = page === 'inventory' && slotKey(e)
+    if (page !== 'inventory') return
+    // What the letters do on a walk they do here, with what is picked out.
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat, digit = slotKey(e)
+    if (plain && e.code === 'KeyZ') modal.querySelector('.itemActions [data-put]:enabled')?.click()
+    if (plain && e.code === 'KeyP') {
+      playMusic()
+      refresh()
+    }
     if (!digit) return
     e.preventDefault()
     if (!e.repeat) renumber(chosen, digit)
@@ -670,6 +729,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, ro
       return deep()
     },
     number,
+    refresh,
     isOpen,
     get page() {
       return isOpen() ? page : null

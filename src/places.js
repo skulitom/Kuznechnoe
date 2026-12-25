@@ -1689,9 +1689,9 @@ export const places = [
     photos: ['granite-steps', 'granite-steps-bog', 'granite-steps-ridge'],
     render: true,
     aboutRu:
-      'На холме к востоку от церкви и в лесах по обе стороны шоссе из-под сосен выходит гранит. Стенки высотой с дом стоят ступенями, под ними лежат острые глыбы. На стенку можно залезть: подойдите вплотную и прыгните. А можно искать обходной путь по полкам и расщелинам.',
+      'На холме к востоку от церкви и в лесах по обе стороны шоссе из-под сосен выходит гранит. Стенки высотой с дом стоят ступенями, под ними лежат острые глыбы. До уступа можно допрыгнуть и подтянуться, а дальше искать путь наверх по полкам и расщелинам. Голую стенку придётся обойти.',
     about:
-      'On the hill east of the church, and in the woods on both sides of the highway, granite comes out from under the pines. Walls as high as a house stand in steps, with sharp blocks below them. You can climb a wall: walk right up to it and jump. Or look for a way round along the ledges and clefts.',
+      'On the hill east of the church, and in the woods on both sides of the highway, granite comes out from under the pines. Walls as high as a house stand in steps, with sharp blocks below them. Jump for a ledge, pull yourself up and look for a way to the top along the ledges and clefts. A bare wall you have to go round.',
   },
 ]
 // The photographs behind some of the wall textures, with their authors. Players

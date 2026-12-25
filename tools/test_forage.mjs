@@ -346,12 +346,12 @@ test('walking through burdock catches a bur once per visit', () => {
 test('a handful goes in the hand like any other item', () => {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, immersion: 0, season: 1, berries: 2, burs: 1 }
   const bag = pocket(undefined, none)
-  assert.equal(carried(s, bag).at(-1).slot, 'finds')
+  assert.equal(carried(s, bag).at(-1).slot, 'burs')
   assert.ok(isFind('burs') && !isFind('rockets'))
   const player = { surface: () => 7, snowBlocked: () => false, waterAt: none, velocity: () => ({ x: 0, z: 0 }), climbing: false, onRoof: false }
   const snow = snowPlay(s, player)
   snow.takeInHand('berries')
-  assert.equal(heldItem(s), 'finds')
+  assert.equal(heldItem(s), 'berries')
   s.eating = .2
   assert.deepEqual((({ finds, eating, dry }) => ({ finds, eating, dry }))(readPosition(JSON.stringify(position(s, player)))), { finds: 'berries', eating: true, dry: undefined })
   Object.assign(s, { finds: 'burs', burDry: true, eating: eatTime })

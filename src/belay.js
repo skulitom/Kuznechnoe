@@ -4,8 +4,8 @@ import { bark } from './cragField.js'
 import { apart } from './ropePath.js'
 
 // Top rope, the way people climb on the rocks round Kuznechnoe. One of two friends holds the rope
-// that hangs there, from the edge or from the foot of the rock. The other ties in and climbs the
-// rock itself. Every fall ends on the rope, and there the arms can rest.
+// that hangs there, from the edge or from the foot of the rock. The other ties in and climbs up on it,
+// with the boots on the rock. Every fall ends on the rope, and there the arms can rest.
 //
 // Only the jerk at the end of a fall is a message of its own. Everybody sees who holds a rope and
 // who is tied in, and finds out alone which rope that is: the nearest one.
@@ -181,19 +181,21 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
     } else if (to.act === 'tie') {
       s.tied = { alone: 0 }
       sound('cord', s)
-      say(tr('Вы привязаны, лезьте по скале. Верёвку держит ', 'You are tied in, so climb the rock. The rope is held by ') + nameOf(to.friend.slot), 4600)
+      say(tr('Вы привязаны, лезьте по верёвке. Её держит ', 'You are tied in, so climb the rope. It is held by ') + nameOf(to.friend.slot), 4600)
     } else s.tied = line = null
     known = null
     moved()
     return to.act
   }
 
-  // For walk.js, when a climber has fallen a little way: the rope that is tight now.
+  // For walk.js, when a climber takes hold of the rope or has fallen a little way: it is tight now.
   function stop(x, y, z) {
     const h = over()
     if (!h || y > h.way.path.lip.y - 1.3) return
     const { path } = h.way
-    return line = { lip: path.lip, dx: path.dx, dz: path.dz, knots: knotsOn(tight(path, knotOf(path, { x, y, z }), faces), 6) }
+    // Behind the edge it goes on along the ground, for the last pull.
+    const knots = knotsOn(tight(path, knotOf(path, { x, y, z }), faces), 6).concat(path.knots.filter(k => k.y > path.lip.y - .05))
+    return line = { lip: path.lip, dx: path.dx, dz: path.dz, knots }
   }
   // It holds. The friend at the other end feels that as well.
   function caught() {
@@ -360,7 +362,7 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
     },
     // The knots in front of whoever hangs on the tight rope.
     knots(x, y, z, add) {
-      if (line) for (const k of line.knots) if (k.y > y - 1 && k.y < y + 3.2 && hypot(k.x - x, k.z - z) < 1.8) add(k.x, k.y, k.z, true)
+      if (line) for (const k of line.knots) if (k.y > y - 1 && k.y < y + 3.2 && hypot(k.x - x, k.z - z) < 1.8) add(k.x, k.y, k.z)
       return !!line
     },
     // A tight rope draws a climber back under the place where it goes over the edge: which way, and

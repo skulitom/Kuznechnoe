@@ -1,16 +1,16 @@
 import { cats, albumCats, visitors } from './cats.js'
 import { hiders } from './hiders.js'
 import { camps } from './firePlan.js'
-import { fishIds } from './fishPlan.js'
-import { mushroomIds } from './mushroomPlan.js'
+import { fishIds, isFish } from './fishPlan.js'
+import { isMushroom, mushroomIds } from './mushroomPlan.js'
 import { secrets } from './secrets.js'
 import { canIds } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
 import { count, dishIds, fireIds, food, foodIds, isRest, roomFor, single } from './foodPlan.js'
-import { mouthful } from './foragePlan.js'
-import { partIds } from './partPlan.js'
-import { rareIds } from './rarePlan.js'
-import { deckId, secretTapes } from './tapeList.js'
+import { findOrder, mouthful } from './foragePlan.js'
+import { isPart, partIds } from './partPlan.js'
+import { isRare, rareIds } from './rarePlan.js'
+import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
 import { badges, goals } from './badges.js'
 import { readEntry, tops } from './summitPlan.js'
@@ -57,18 +57,21 @@ export const themes = {
   signal: ['Сигнал', 'Signal', '#183b68'],
 }
 
-// Everything you carry has a number key. A new thing takes the first free one,
-// so gaps fill up in order, and keeps it for as long as you have any.
+// Everything you carry has a number key of its own. A new thing takes the first free one, so gaps
+// fill up in order, and keeps it for as long as you have any. Once all ten are taken, the next thing
+// waits in the bag until one is free. What counts as one thing in the bag also shares a number: all
+// the mushrooms, fish, radio parts, rare rockets and cassettes, and everything empty.
 export const slotKeys = '1234567890'
-// Spray cans turn up on a walk and are gone after a reload, so a save leaves
-// them out. Berries, burs, dandelions and food from the shops share one key.
-const kept = ['lens', 'rockets', 'sparklers', 'snowball', ...crackerIds, 'finds']
-const items = [...kept, ...canIds]
+export const slotOf = id => isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
+// Spray cans turn up on a walk and are gone after a reload, so a save leaves them out.
+const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...crackerIds, ...findOrder, ...foodIds.map(slotOf)])
+const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
 
 export function heldItem(s) {
   if (s.can) return s.can
   if (s.cracker) return s.cracker
-  if (s.finds || s.food) return 'finds'
+  if (s.finds) return s.finds
+  if (s.food) return slotOf(s.food)
   if (s.lens) return 'lens'
   if (s.rocket) return 'rockets'
   if (s.sparkler) return 'sparklers'
@@ -134,28 +137,31 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let lenses = 1
   function numbers(from) {
     const to = {}
-    for (const id of kept) {
-      const digit = from?.[id]
-      if (typeof digit === 'string' && /^[0-9]$/.test(digit) && !Object.values(to).includes(digit)) to[id] = digit
-    }
+    for (const [id, digit] of Object.entries(from ?? {})) if (kept.has(id) && isDigit(digit) && !Object.values(to).includes(digit)) to[id] = digit
     return to
   }
   // The numbers in use, and those the player picked for things by hand. A thing
   // comes back to a picked number if that is still free.
   const slots = numbers(data.slots), chosen = numbers(data.chosen)
-  const owner = digit => items.find(id => slots[id] === digit)
+  let carrying = []
+  const owner = digit => Object.keys(slots).find(id => slots[id] === digit)
   // Called with everything carried now, each time someone looks at the numbers.
   function settle(here) {
-    const gone = items.filter(id => slots[id] && !here.includes(id)), fresh = here.filter(id => !slots[id])
-    for (const id of gone) delete slots[id]
-    for (const id of fresh) slots[id] = [chosen[id], ...slotKeys].find(digit => digit && !owner(digit))
-    if (gone.length || fresh.length) save()
+    let moved = false
+    carrying = here
+    for (const id of Object.keys(slots)) if (!here.includes(id)) moved = delete slots[id]
+    for (const id of here) {
+      const digit = !slots[id] && [chosen[id], ...slotKeys].find(digit => digit && !owner(digit))
+      if (digit) moved = !!(slots[id] = digit)
+    }
+    if (moved) save()
   }
   function assignSlot(id, digit) {
-    if (!items.includes(id) || !slots[id] || typeof digit !== 'string' || !/^[0-9]$/.test(digit) || digit === slots[id]) return
+    if (!carrying.includes(id) || !isDigit(digit) || digit === slots[id]) return
     const other = owner(digit)
-    if (other) slots[other] = slots[id]
-    for (const each of items) if (chosen[each] === digit) delete chosen[each]
+    if (other) delete slots[other]
+    if (other && slots[id]) slots[other] = slots[id]
+    for (const each of Object.keys(chosen)) if (chosen[each] === digit) delete chosen[each]
     slots[id] = chosen[id] = digit
     save()
   }
@@ -214,8 +220,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       petted: [...petted],
       found: [...found],
       earned: [...earned],
-      ...(kept.some(id => slots[id]) && { slots: numbers(slots) }),
-      ...(kept.some(id => chosen[id]) && { chosen: numbers(chosen) }),
+      ...(Object.keys(slots).some(id => kept.has(id)) && { slots: numbers(slots) }),
+      ...(Object.keys(chosen).some(id => kept.has(id)) && { chosen: numbers(chosen) }),
       ...(rockets && { rockets }),
       ...(sparklers && { sparklers }),
       ...Object.fromEntries(crackerIds.filter(id => crackers[id]).map(id => [id, crackers[id]])),

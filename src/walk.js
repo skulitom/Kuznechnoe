@@ -173,7 +173,8 @@ const girth = 0.26, wallRise = 0.62, sheer = 2.4
 // thick the bushes are, from 0 in the open to 1 in the middle of one. `tread` tells how the
 // ground under the walker gives way, see tread.js. `rock` has the faces that can be climbed: where
 // there are any, `near(x, z)`, the faces themselves in a box, how wet they are, and `tell(kind)`
-// for what happens to the hands and boots on them.
+// for what happens to the hands and boots on them. Hands only pull up on their edges, and climb
+// trees, ropes and ladders, see climb.js.
 export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, soil = floor, tread, rock, sitting = [], chance = Math.random } = {}) {
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
@@ -1017,7 +1018,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     grip = { x, z, feet, dx, dz, top: over.top, clearance: over.top + .08, time: 0,
       duration: .38 + .3 * Math.max(0, over.top - feet), rock: true, ladder: over.ladder, lip }
     handsOver()
-    tell('over')
+    tell('over', over)
     return true
   }
   // Rooms with a ceiling and walls of their own. In there hands take hold of nothing.
@@ -1044,7 +1045,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const x = s.x - dx * back, z = s.z - dz * back, y = supportSurface(x, z) + 1.4
       if (obstacle(x, z, true, feet)) return false
       if (tops.lid(x, z, feet + 1.2) < y + standingHeight) continue
-      const c = hands.begin(x, y, z, dx, dz), over = (c === 'far' || typeof c === 'object') && hands.edge()
+      const over = hands.pullUp(x, y, z, dx, dz)?.over
       if (!over) continue
       glide(.3, () => {
         s.x = x
@@ -1054,8 +1055,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     return false
   }
-  // Over something too thin to stand on, and down on its far side: with a drop from the hands, or
-  // where that is too far, with the face to the wall again.
+  // Over something too thin to stand on, and down on its far side with a drop from the hands. Where
+  // that is too far, they need something to climb down by.
   function cross({ x, z, lip, far, nx, nz }, c = s.climb) {
     // The outline of a fence can be a little wider than what is drawn.
     let more = 0
@@ -1067,10 +1068,16 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     let top = Math.max(floor, lip - 1.05), then
     if (top - floor > 2.3) {
       then = hands.begin(x, lip - 1.4, z, nx, nz, { from: .5, to: 1.3 })
-      if (typeof then !== 'object') return false
-      top = then.y
-      x = then.x
-      z = then.z
+      if (typeof then === 'object') {
+        top = then.y
+        x = then.x
+        z = then.z
+      } else {
+        // At arm's length the boots are nearer to the ground.
+        then = undefined
+        top = lip - 1.9
+        if (top - floor > 2.6) return false
+      }
     }
     stop()
     vy = 0
@@ -1112,14 +1119,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const level = rise.every((h, i) => Math.abs(h) < .12 && Math.abs(h - at(i * 2 - 1, .16)) < .012)
     s.press = { x: X, y, z: Z, nx, nz, rise: rise.map(h => h > -.3 ? h : 0), level, low: grip.feet, t: 0 }
   }
-  // Take hold of the wall in this direction, or go straight over a low one.
+  // Take hold of the ladder, the tree or the rope in this direction, or pull up on the edge of a wall.
   function grab(dx, dz, cost = 0, below = false) {
     const feet = surface(s.x, s.z) + s.jump, c = hands.begin(s.x, feet, s.z, dx, dz)
     if (typeof c === 'string') {
-      const low = c === 'far' && s.jump && (pressed || bumped), over = low && hands.edge()
-      if (over && over.top - feet > .3) return mount(s.x, s.z, feet, over)
-      const across = low && hands.thin()
-      if (across && cross(across, { x: s.x, y: feet, z: s.z })) return true
+      const edge = s.jump && vy > -4.5 && (pressed || bumped || clutch || leapt) && hands.pullUp(s.x, feet, s.z, dx, dz)
+      if (edge?.over && mount(s.x, s.z, feet, edge.over)) return true
+      if (edge?.across && cross(edge.across, { x: s.x, y: feet, z: s.z })) return true
       // A rope that hangs right here will do, whichever way the climber looks.
       const path = !spent && rock.ropeBy?.(s.x, feet, s.z)
       if (path && takeRope(path)) return true
@@ -1133,8 +1139,6 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       spent = 2
       return false
     }
-    // Granite is sharp to hands that catch it in the middle of a fall.
-    if (vy < -5 && !c.ladder && !c.limbs[0].bark && !c.limbs[0].cord) scraped()
     stop()
     // The hands are there at once, and the eyes a moment later.
     glide(.18, () => {
@@ -1309,8 +1313,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       c.limbs.some(limb => limb.t < 1 || limb.bark && !reduced) ||
       Math.abs(c.x - x) + Math.abs(c.y - y) + Math.abs(c.z - z) + Math.abs(c.lean - lean) + Math.abs(c.turn - turn) > 1e-5
   }
-  // An edge ahead with a wall below it that hands can hold: gives back the first moment of the climb
-  // down, face to the rock. The search is only repeated after a step or a turn.
+  // An edge ahead with something below it that hands can climb down: gives back the first moment of
+  // that, face to the wall. The search is only repeated after a step or a turn.
   let edgeX, edgeZ, edgeYaw, below
   function edgeBelow() {
     if (!hands || grip || s.climb || s.seat || s.hang || s.jump || vy || s.onShoulders || s.swimming) return
@@ -1362,11 +1366,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     for (const [x, y, z, ax, az, reach] of tries) {
       if (obstacle(x, z, true, y + .1)) continue
-      const c = hands.begin(x, y, z, ax, az, { slab: 1.5, caught, ...reach })
+      const c = hands.begin(x, y, z, ax, az, { slab: 1.5, ...reach })
       if (typeof c !== 'object') continue
       hangFrom(c, false, above ? .8 : caught ? .3 : .45)
+      c.tied = !!s.tied
       if (caught) {
-        c.tied = c.rest = true
+        c.rest = true
         c.slipped = 1.4
         rock.belay.caught()
       }
@@ -1764,9 +1769,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             // A rail above a raised platform can be well above the normal
             // step assist from the downhill side. Only extend a real jump
             // to a known handhold, never to arbitrary steep terrain.
-            const ledge = feet + rise <= reach && rise <= 0.8
-            const rail = !ledge && !shortHop && rise <= handReach && top === landingHeight(x, z)
-            if (ledge || rail) pull = Math.max(pull, rise)
+            // On rock the hands look for an edge with room to stand, see `grab`.
+            const built = top === landingHeight(x, z), ledge = feet + rise <= reach && rise <= 0.8
+            const rail = !ledge && !shortHop && rise <= handReach && built
+            if (ledge && !built && hands && rock.near(x, z)) bumped = .15
+            else if (ledge || rail) pull = Math.max(pull, rise)
           }
           return false
         }
