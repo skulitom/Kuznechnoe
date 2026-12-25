@@ -1529,7 +1529,8 @@ dialog.gallery {
 #app[data-mode='walk'] #aim.arms.tired {
   --strength: #ffae45;
 }
-#nozzle {
+#nozzle,
+#mixtape {
   position: absolute;
   right: calc(var(--gutter) + 9px);
   bottom: calc(max(60px, env(safe-area-inset-bottom)) + 76px);
@@ -1540,7 +1541,8 @@ dialog.gallery {
   place-items: center;
   touch-action: manipulation;
 }
-#nozzle[hidden] {
+#nozzle[hidden],
+#mixtape[hidden] {
   display: none;
 }
 #nozzle i {
@@ -1549,6 +1551,31 @@ dialog.gallery {
   border-radius: 50%;
   background: var(--paint);
   box-shadow: 0 0 0 1.5px #ffffffd9;
+}
+#leaf {
+  position: absolute;
+  right: var(--gutter);
+  bottom: calc(max(60px, env(safe-area-inset-bottom)) + 4px);
+  display: flex;
+  gap: 8px;
+}
+/* They stand in for the buttons at the same place. */
+#app:has(#leaf:not([hidden])) :is(#jump, #duck) {
+  visibility: hidden;
+}
+#leaf[hidden] {
+  display: none;
+}
+#leaf button {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  touch-action: manipulation;
+}
+#leaf button[value='0'] {
+  opacity: 0.8;
 }
 #nozzle[data-size='0'] i {
   width: 7px;
@@ -1594,6 +1621,10 @@ dialog.gallery {
   font-size: 12px;
   touch-action: none;
 }
+#throw.long {
+  padding: 0;
+  font-size: 10px;
+}
 #throw[hidden] {
   display: none;
 }
@@ -1627,6 +1658,7 @@ dialog.gallery {
   #jump,
   #duck,
   #nozzle,
+  #mixtape,
   #throw,
   #joystick {
     display: none;
@@ -1717,10 +1749,12 @@ dialog.gallery {
   #joystick {
     bottom: 120px;
   }
-  #nozzle {
+  #nozzle,
+  #mixtape {
     bottom: 196px;
   }
   #duck,
+  #leaf,
   #throw {
     bottom: 124px;
   }
@@ -1737,11 +1771,13 @@ dialog.gallery {
   #joystick {
     bottom: 40px;
   }
-  #nozzle {
+  #nozzle,
+  #mixtape {
     right: calc(var(--gutter) + 81px);
     bottom: 110px;
   }
   #duck,
+  #leaf,
   #throw {
     bottom: 44px;
   }

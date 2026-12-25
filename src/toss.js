@@ -3,6 +3,7 @@ import { binAhead, holds, restIn, roomy } from './bins.js'
 import { blow, isGlass } from './glassPlan.js'
 import { isPart } from './partPlan.js'
 import { count, food, isFood, isRest, left, roomFor, single } from './foodPlan.js'
+import { deckId } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
 import { heldItem } from './pocket.js'
 import { isCan } from './sprayPlan.js'
@@ -325,7 +326,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     begin()
   }
   function begin() {
-    if (held !== undefined || s.fling < Infinity || eating() || !quiet() || !inHand()) return
+    // Nobody throws the cassette player. It is put down.
+    if (held !== undefined || s.fling < Infinity || eating() || !quiet() || !inHand() || s.food === deckId) return
     held = 0
     return true
   }
@@ -392,7 +394,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   function go(force) {
     held = undefined
     const thing = quiet() && !eating() && inHand()
-    if (!thing) return
+    if (!thing || thing.k === deckId) return
     thrown++
     const { k, lit } = thing
     // These have throws of their own: a burning fuse, hooks that cling to a
@@ -411,7 +413,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   // have no room for it. `given` is something that was not in the hand itself.
   function give(friend, given) {
     const thing = given ?? (quiet() && !eating() && inHand())
-    if (!thing || thing.lit) return
+    if (!thing || thing.lit || thing.k === deckId) return
     const from = launch(0), y = friend.y, x = friend.x + (s.x - friend.x) * .3, z = friend.z + (s.z - friend.z) * .3, chest = 1.12 - .5 * (friend.crouch ?? 0)
     const t = .34, fall = sqrt(2 * chest / gravity), up = [from.x - x, from.y - y, from.z - z]
     const item = { ...thing, x, y, z, to: friend.slot, a: random() * 6.28 - 3.14, s: floor(random() * 1e6),

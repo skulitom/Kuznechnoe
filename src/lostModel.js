@@ -7,6 +7,8 @@ import { ropeCoil, ropeInHand } from './ropeModel.js'
 import { ropeId } from './ropePlan.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { isRare, rareNumber } from './rarePlan.js'
+import { isTape, tapeNumber } from './tapeList.js'
+import { cassetteModel, tapeSize } from './tapeModel.js'
 import { rocketModel } from './rocketModel.js'
 
 const steel = 0xb4babd, shade = 0x7f868a
@@ -96,7 +98,7 @@ export function wearPack(back, box) {
 export function lostView(scene) {
   const shown = new Map(), colors = new Map()
   const paint = c => colors.get(c) ?? colors.set(c, new T.MeshLambertMaterial({ color: c })).get(c)
-  function model(id) {
+  function model({ id, flat }) {
     const group = new T.Group(), inner = new T.Group()
     group.add(inner)
     if (id === 'backpack') {
@@ -115,6 +117,12 @@ export function lostView(scene) {
       rocket.castShadow = true
       rocket.position.y = .21
       inner.add(rocket)
+    } else if (isTape(id)) {
+      const tape = cassetteModel(tapeNumber(id))
+      tape.castShadow = tape.receiveShadow = true
+      if (flat) tape.rotation.x = -Math.PI / 2
+      tape.position.y = tapeSize[flat ? 2 : 1] / 2
+      inner.add(tape)
     } else {
       const { group: thing, show } = lostModels[id]()
       show(1)
@@ -130,7 +138,7 @@ export function lostView(scene) {
       const { id, x, y, z, a, tip = 0, bank = 0 } = spot, near = !gone(id, spot) && !!eye && Math.hypot(x - eye.x, z - eye.z) < 60
       let it = shown.get(spot)
       if (near && !it) {
-        shown.set(spot, it = model(id))
+        shown.set(spot, it = model(spot))
         it.position.set(x, y, z)
         it.rotation.set(tip, a, bank, 'YXZ')
         scene.add(it)

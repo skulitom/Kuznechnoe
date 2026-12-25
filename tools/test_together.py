@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to lay a plantain leaf on a friend's nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, or --fireworks to find the rare rockets of the day and light them together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to lay a plantain leaf on a friend's nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, --fireworks to find the rare rockets of the day and light them together, or --music to take the cassette player to the beach and hear it together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -799,6 +799,144 @@ def snowman_walk():
             p.context.browser.close()
 
 
+def music_walk():
+    """A computer brings the cassette player to the beach, and a phone and a third player hear the
+    same tape. It goes on when a page is loaded anew, and when whoever carries it or leads the walk goes."""
+    pages = []
+    def spot(x, z, to, tilt):
+        return f"walk={61.123 - z / 111430:.8f},{29.86 + x / 53890:.8f},{math.degrees(math.atan2(to[0] - x, z - to[1])) % 360:.2f},{tilt},66"
+    def stand(page, *where):
+        page.evaluate("hash=>{location.hash=hash}", spot(*where))
+    def music(page):
+        return state(page)['music']
+    def beside(page):
+        """Walk up to the player on the sand and look at its handle."""
+        x, y, z = music(page)['place']
+        stand(page, x + 1, z - .3, (x, z), 50)
+        page.wait_for_timeout(300)
+        # The walk may have begun a little to the side.
+        me = state(page)
+        stand(page, me['x'], me['z'], (x, z), round(math.degrees(math.atan2(1.36, math.dist((me['x'], me['z']), (x, z)))), 1))
+        until(page, "s.music.offer==='take'")
+    def same(*those, tape, by, playing=True):
+        """The same tape at the same second, in the same hands or at the same place."""
+        for p in those:
+            until(p, f"s.music.tape==={tape}&&s.music.playing==={json.dumps(playing)}&&s.music.by==={json.dumps(by)}")
+        # All pages are asked at nearly the same moment, and once more if a slow one held up the round.
+        for _ in range(6):
+            heard = [music(p) for p in those]
+            if max(m['at'] for m in heard) - min(m['at'] for m in heard) <= 1:
+                break
+        else:
+            raise AssertionError(heard)
+        for m in heard[1:]:
+            assert math.dist(m['place'], heard[0]['place']) < (1 if by is not None else .05), heard
+        return heard[0]
+    def reload(page):
+        page.reload(timeout=120000)
+        page.wait_for_selector('#loading', state='detached', timeout=120000)
+        for p in pages:
+            until(p, f"t.status==='connected' && t.players?.length==={len(pages) - 1}")
+    try:
+        # In front of the desk in the flat, with two more cassettes in the bag.
+        host = open_game(base + '?lang=en&season=summer&time=daytime&sky=clear#walk=61.12213793,29.88254999,259.1,40,66,25', motion='no-preference', bag='{"food":{"tape-waltz":1,"tape-dance":1}}')
+        pages.append(host)
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        guest = open_game(link, True, motion='no-preference')
+        pages.append(guest)
+        guest.locator('#joinWalk').tap()
+        for p in pages:
+            until(p, "t.players?.length===1")
+        until(host, "s.music.offer==='take'")
+        host.keyboard.press('e')
+        until(host, "s.food.held==='magnitofon'")
+        until(guest, "s.music.by===0&&t.players[0].food==='magnitofon'")
+        # On the sand, a few steps apart. The friend sees it in the hand.
+        x, z = -828, -1515.5
+        stand(host, x, z, (x - 8, z + 20), -4)
+        stand(guest, x - 1.6, z + 2.4, (x, z), 8)
+        until(host, "Math.hypot(t.players[0].x-s.x,t.players[0].z-s.z)<4")
+        host.mouse.click(560, 340)
+        same(host, guest, tape=0, by=0)
+        shot(guest, 'music-carried')
+        # Another cassette: look through them, choose, and it is put in before the friend's eyes.
+        host.keyboard.press('r')
+        until(host, "s.music.stage==='look'&&s.music.choosing===1")
+        host.keyboard.press('ArrowRight')
+        until(host, "s.music.choosing===2")
+        host.wait_for_timeout(500)
+        shot(host, 'music-choose')
+        host.mouse.click(560, 340)
+        until(guest, "s.music.swap>0&&!s.music.playing")
+        host.wait_for_timeout(1100)
+        shot(host, 'music-insert')
+        shot(guest, 'music-friend-inserts')
+        same(host, guest, tape=2, by=0)
+        until(host, "!s.music.stage")
+        host.keyboard.press('z')
+        same(host, guest, tape=2, by=None)
+        assert not music(guest)['home']
+        shot(host, 'music-beach')
+        print('Carried, changed and put down together', flush=True)
+        # Somebody joins in the middle of the tape.
+        late = open_game(link, motion='no-preference')
+        pages.append(late)
+        late.click('#joinWalk')
+        for p in pages:
+            until(p, "t.players?.length===2")
+        same(host, guest, late, tape=2, by=None)
+        print('A late joiner hears the same place on the tape', flush=True)
+        # The phone takes it with a tap, and its page is loaded anew with the player in the hand.
+        beside(guest)
+        guest.locator('#shopDoor').tap()
+        until(guest, "s.food.held==='magnitofon'")
+        same(host, guest, late, tape=2, by=1)
+        reload(guest)
+        same(host, guest, late, tape=2, by=1)
+        until(guest, "s.food.held==='magnitofon'")
+        print('It is still in the hand after a refresh', flush=True)
+        reload(host)
+        same(host, guest, late, tape=2, by=1)
+        print('It plays on after the host has refreshed', flush=True)
+        # Whoever carries it leaves, and it stands there for the others.
+        guest.locator('#together').tap()
+        guest.locator('#leaveWalk').tap()
+        guest.context.browser.close()
+        pages.remove(guest)
+        same(host, late, tape=2, by=None)
+        assert not music(late)['home']
+        # The host goes too, and the last one leads on and can take it.
+        host.click('#together')
+        host.click('#leaveWalk')
+        until(host, "t.status==='idle'")
+        host.wait_for_timeout(1500)
+        host.context.browser.close()
+        pages.remove(host)
+        late.set_default_timeout(75000)
+        until(late, "t.host&&!t.players?.length")
+        now = music(late)
+        assert now['tape'] == 2 and now['by'] is None and not now['home'], now
+        beside(late)
+        late.keyboard.press('e')
+        until(late, "s.food.held==='magnitofon'")
+        assert not errors, errors
+        print('Shared music passed', flush=True)
+    except Exception:
+        for i, p in enumerate(pages):
+            shot(p, 'music-failure-' + str(i))
+            now = state(p)
+            print(i, now['music'], now['food'], now.get('x'), now.get('z'), str(now['together'])[:700], flush=True)
+        print(errors, flush=True)
+        raise
+    finally:
+        for p in pages:
+            p.context.browser.close()
+
+
 def sledding_walk():
     """Ride down a hill on one sled, and then in a train, on a computer and a phone."""
     pages = []
@@ -1023,6 +1161,9 @@ with sync_playwright() as pw:
         sys.exit(0)
     if '--snowman' in sys.argv:
         snowman_walk()
+        sys.exit(0)
+    if '--music' in sys.argv:
+        music_walk()
         sys.exit(0)
     if '--sledding' in sys.argv:
         sledding_walk()

@@ -167,6 +167,11 @@ test('the fingers close on whatever is held', t => {
     const held = foodHand(id), { kind, portions } = held.userData
     if (['skewer', 'rod', 'ball', 'cord', 'handle', 'coil'].includes(kind) || id === 'samolyotik') continue
     held.userData.show(portions)
+    // The fist closes all the way round the thin handle of the cassette player.
+    if (kind === 'bar') {
+      if (spaces(held).some(gap => gap > 0)) loose.push(id)
+      continue
+    }
     const gaps = spaces(held), thumb = gaps.pop(), touching = gaps.filter(gap => gap < .005).length
     // Under something small the last fingers curl up.
     if (gaps[0] > .006 || touching < 1 || thumb > .006 || Math.min(thumb, ...gaps) < -.0125) loose.push(`${id}: ${[...gaps, thumb].map(gap => Math.round(gap * 1000))}`)

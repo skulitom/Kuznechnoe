@@ -11,6 +11,7 @@ import { bottleSpots } from '../src/partField.js'
 import { pocket } from '../src/pocket.js'
 import { flight, tossPlay } from '../src/toss.js'
 import { along, readThing, writeThing } from '../src/tossPlan.js'
+import { deckId } from '../src/tapeList.js'
 
 const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
@@ -224,7 +225,7 @@ test('empty bottles lie among the litter to be picked up, thrown away or broken'
 test('nothing in a bin sticks out through its wall', () => {
   // The narrowest bins are 14 cm from the middle to the wall, and square, with more room in the corners.
   const b = { x: 800, y: 12, z: 1000, i: 3, r: .3, deep: .25, wide: .1 }, v = new T.Vector3()
-  for (const [n, k] of [...foodIds.filter(id => food(id).way !== 'sled'), 'sticks', 'lens', 'snowball'].entries()) {
+  for (const [n, k] of [...foodIds.filter(id => food(id).way !== 'sled' && id !== deckId), 'sticks', 'lens', 'snowball'].entries()) {
     const p = restIn(b, n % holds(b)), scene = new T.Scene(), a = Math.atan2(p.x - b.x, p.z - b.z) + Math.PI / 2
     const item = readThing(JSON.stringify({ ...p, k, b: 3, s: n, a, ...(isFood(k) && { r: food(k).portions }) }))
     assert.ok(item, k)
