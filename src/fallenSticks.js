@@ -9,6 +9,12 @@ export const hash = (x, z, k) => {
   const v = sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453
   return v - floor(v)
 }
+// Smooth hills and hollows between 0 and 1, `size` metres apart.
+export function drift(x, z, size, k) {
+  const u = x / size, v = z / size, i = floor(u), j = floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b)
+  const low = hash(i, j, k) * (1 - p) + hash(i + 1, j, k) * p, high = hash(i, j + 1, k) * (1 - p) + hash(i + 1, j + 1, k) * p
+  return low * (1 - q) + high * q
+}
 
 // `trees` has x, y, z and a height for each tree, `count` of them, and every
 // one is filed under its corner of the forest.

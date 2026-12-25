@@ -3999,6 +3999,7 @@ async function start() {
     if (world?.crickets.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.crickets.close || time - lastFrame > 28)) dirty = true
     for (const voice of world?.crickets.sounds ?? []) ambience.chirp(voice)
     if (world?.insects.step(s, dt, friends.others, wild) && !world.software && (world.insects.close || time - lastFrame > 28)) dirty = true
+    if (world?.dragonflies.step(s, dt, friends.others) && !world.software && (world.dragonflies.close || time - lastFrame > 28)) dirty = true
     // The clock on the wall is the same for everybody, and so is what passes high above.
     if (world?.birds.step(s, dt, friends.others, Date.now() / 1000, world.cats.prowling) && !world.software && (world.birds.close || time - lastFrame > 28)) dirty = true
     if (world) ambience.birds(world.birds)
@@ -4206,6 +4207,7 @@ async function start() {
               cats: world.cats.locations(s),
               snakes: world.snakes.status(s),
               insects: world.insects.status(s),
+              dragonflies: world.dragonflies.status(s),
               glowworms: world.glowworms.status(s),
               crickets: world.crickets.status(s),
               birds: world.birds.status(s),
