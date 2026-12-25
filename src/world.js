@@ -445,7 +445,7 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const banked = await ground.banks()
   const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof } = await town(
+  const { railway, walks, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad } = await town(
     scene,
     data,
     H,
@@ -569,10 +569,10 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   await rest()
   const lilies = waterLilies(scene, season, breeze, gardenPond, streams.railLake)
   // Nothing that belongs in a meadow or a wood stands in a pond, or on the pavement by the station.
-  function keepDry(rows, stride = 4) {
+  function keepDry(rows, stride = 4, covered = () => false) {
     let kept = 0
     for (let i = 0; i < rows.length; i += stride) {
-      if (streams.inPond(rows[i], rows[i + 2]) || (stride === 4 && onBendPaving(rows[i], rows[i + 2], 0))) continue
+      if (streams.inPond(rows[i], rows[i + 2]) || (stride === 4 && onBendPaving(rows[i], rows[i + 2], 0)) || covered(rows[i], rows[i + 1], rows[i + 2])) continue
       if (kept !== i) for (let k = 0; k < stride; k++) rows[kept + k] = rows[i + k]
       kept += stride
     }
@@ -631,12 +631,15 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   const landKind = landCover(data.areas)
   const fromAbove = new Uint8Array(await july), verdure = greenness(fromAbove)
   ground.planted(...stand, landKind.cover, fromAbove)
+  // Grass creeps over the edge of a paved yard, but what grows from the ground does not come up through
+  // the middle of it. Weeds in a joint are planted near the top of the paving and stay.
+  const underPad = (x, y, z) => onPad(x, z) && y < H(x, z) + .02 && onPad(x - .4, z) && onPad(x + .4, z) && onPad(x, z - .4) && onPad(x, z + .4)
   // Keep the tufts off the paths and out of the strawberries.
   const cleared = {
     trim(rows, stride) {
       walks.trim(rows, stride)
       clearPatches(rows, stride)
-      keepDry(rows, stride)
+      keepDry(rows, stride, underPad)
     },
   }
   gather()
@@ -694,8 +697,10 @@ export async function createWorld(canvas, townData, progress, misty = false) {
   // Trunks that have come down, boulders, stumps and anthills lie away from the
   // paths, the houses and the campfires.
   const brush = thickets(bushes), everyTree = surveyWoods(new Uint16Array(trees))
+  // Nothing wild comes up through the paving of a yard or a bus stop. A wide spot is tried all round.
+  const offPads = (x, z, r) => !onPad(x, z) && (r < 1 || [.5, 1].every(t => [0, 1, 2, 3, 4, 5, 6, 7].every(k => !onPad(x + t * r * Math.cos(k * Math.PI / 4), z + t * r * Math.sin(k * Math.PI / 4)))))
   const openWood = (x, z, r, rock) => !trodden.blocked(x, z, null, r + .35) && !onBackyard(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
-    !lakeAt(x, z) && !exposed(x, z, rock) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) &&
+    !lakeAt(x, z) && !exposed(x, z, rock) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) && offPads(x, z, r) &&
     houses(x - 12, z, x + 12, z) && houses(x, z - 12, x, z + 12)
   const onStones = boulderPlants(strewn, H, (x, z) => rockFloor(x, z, H(x, z)), 16, (x, z, r) => openWood(x, z, r, false))
   await rest()

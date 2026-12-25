@@ -150,7 +150,7 @@ const sheds = [
   // OSM and the registered roof estimates disagree at the drive itself.
   // Keep the narrow crossings free where the snow tracks pass the sheds.
   yard(908.6, 1173.8, 2.78, 4.41, 1.26),
-  yard(924.8, 1165.6, 3.5, 4.62, 2.4),
+  yard(923.6, 1166.7, 3.5, 4.62, 2.4),
   yard(932.15, 1174.6, 4.2, 5.08, 2.77),
   yard(958.8, 1209, 3.87, 3.8, 3.1),
   yard(978.42, 1191.4, 4.35, 5.54, -0.64),
@@ -211,7 +211,7 @@ allotment(-51, -48, -19, -21, -30)
 fence(-19, -48, -14, -48)
 fence(-14, -48, -14, -28)
 fence(-19, -28, -14, -28)
-allotment(-59, -95, -26, -74, -51)
+allotment(-59, -93.6, -26, -74, -51)
 allotment(-25, -103, -6, -73, -18)
 allotment(-5, -103, 4, -65, -2)
 allotment(6, -104, 25, -76, 14)

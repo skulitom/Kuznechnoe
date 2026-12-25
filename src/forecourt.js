@@ -509,9 +509,10 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     [-47.8, -67.21, 14, 1],
     [-60.1, -68, 12, 3],
     [-3.6, -82.13, 10, 2],
-    [13.14, -95.91, 8.94, 0],
+    [8.96, -95.19, 8.94, 0],
   ]) {
-    tree(u, w, h, k, w < -60, hue, light)
+    // A birch, 0 or 1, is white without paint.
+    tree(u, w, h, k, w < -60 && (k < 0 || k > 1), hue, light)
   }
   for (const u of [-8.1, -2.1, 3.47, 7.99, 18.29, 20.57])
     tree(u, -66.78 + random() * 0.62, 5.66 + random() * 2, 2, true)
@@ -534,9 +535,11 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
   ]) {
     for (let i = 0; i < n; i++) shrub(a + random() * (c - a), b + random() * (d - b), 0.65 + random() * 1.73)
   }
-  for (const [a, b, c, d, count] of [
+  for (const [a, b, c, d, count, lift = -0.038] of [
     [-59, -72.6, 4, -66.2, 2800],
-    [4, -66.6, 22, -64.92, 590],
+    // Out of the joints of the slabs along the road, and on beside them.
+    [5.4, -66.6, 18.6, -64.92, 470, 0.055],
+    [18.7, -66.6, 22, -64.92, 120],
     [-7.44, -57.85, 4.69, -48.43, 1630],
     [12.58, -58.12, 46, -47.71, 2975],
     [17, -44, 52, -34.1, 1890],
@@ -548,7 +551,7 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
       const h = 0.158 + random() ** 2 * 0.371
       if ((u > -33 && u < -11 && w < -63) || (u > -60 && u < -50 && w > -61)) continue
       const [x, z] = railPoint(u, w)
-      plants.meadow.push(x, H(x, z) - 0.038, z, h)
+      plants.meadow.push(x, H(x, z) + lift, z, h)
     }
   }
   let prior

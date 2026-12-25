@@ -408,7 +408,7 @@ function kerbMesh({ scene, Batch, surface, season }, top) {
 }
 
 export function bendRoad(context) {
-  const top = (x, z) => context.H(x, z) + pavementRise(x)
+  const top = (x, z) => context.H(x, z) + pavementRise(x, z)
   roadMesh(context)
   gritMeshes(context, top, context.asphalt)
   kerbMesh(context, top)
