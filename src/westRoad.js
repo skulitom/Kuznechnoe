@@ -390,7 +390,7 @@ export function westRoad({
     asphalt,
     [
       [-349.7, -407.3],
-      [-338.2, -420.3],
+      [-342.5, -423],
       [-343.9, -429.9],
       [-354.9, -412.8],
       [-353.2, -409.1],
@@ -410,7 +410,7 @@ export function westRoad({
     [-376, -417, 14],
   ])
     plants.trees.push([x, z, h, 1])
-  clump(-342.6, -419, 2.2, 2.66)
+  clump(-341.3, -418, 2.2, 2.66)
   clump(-369, -427, 2.34, 3.64)
   grass(-237, -362, 15, 19, 1474)
   // Timber garden boundaries across the highway. Setbacks and colours
