@@ -521,7 +521,8 @@ export function atlas(canvas, data, H, redraw = () => {}) {
     }
   }
   // Where I am, and where friends are, over whatever has been drawn on the map.
-  function people(c, d, origin, friends) {
+  // `mine` is the colour of my number on a walk together. Then my arrow wears it like my lines do.
+  function people(c, d, origin, friends, mine) {
     const s = view.scale
     onto(c, d)
     if (origin) {
@@ -543,10 +544,10 @@ export function atlas(canvas, data, H, redraw = () => {}) {
       c.lineTo(0, 6)
       c.lineTo(-10, 10)
       c.closePath()
-      c.fillStyle = '#056aa0'
+      c.fillStyle = mine ?? '#056aa0'
       c.fill()
       c.lineWidth = 2.5
-      c.strokeStyle = 'white'
+      c.strokeStyle = mine ? '#152d30' : 'white'
       c.stroke()
       c.restore()
     }
