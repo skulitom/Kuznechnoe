@@ -488,7 +488,7 @@ test('the worker finds the same trees without room as the page, and the same gro
   assert.ok(woods > 100000 && meadows > 50000 && birches > 100000 && spruces > 100000 && bends > 50000, `${[woods, meadows, birches, spruces, bends]}`)
   assert.ok(near.length === 196 && near.some(four => !four), 'nothing at all for a bare tile')
   assert.deepEqual(near, groves(...stand, cover, parts.tiles.map(({ position }, tile) => besideGrid(position, tile, 1401)), 1401))
-  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
+  assert.deepEqual(Object.keys(parts), ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'crowded', 'grass', 'groves'], 'in the order in which the page wants them')
   assert.deepEqual(parts.grass, roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)))
   assert.deepEqual(parts.cliffs, cragShapes(crags))
   const nobody = groundCrew(town, paved, heights, () => plan, null)
