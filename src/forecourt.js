@@ -508,7 +508,8 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     [-3.6, -82.13, 10, 2],
     [8.96, -95.19, 8.94, 0],
   ]) {
-    tree(u, w, h, k, w < -60, hue, light)
+    // A birch, 0 or 1, is white without paint.
+    tree(u, w, h, k, w < -60 && (k < 0 || k > 1), hue, light)
   }
   for (const u of [-8.1, -2.1, 3.47, 7.99, 18.29, 20.57])
     tree(u, -66.78 + random() * 0.62, 5.66 + random() * 2, 2, true)
