@@ -996,7 +996,20 @@ def run_and_search():
         return speed
     walk, edge, run, held = drag(.7), drag(1.05), drag(1.4), drag(1)
     assert abs(walk - 3.8) < .1 and abs(edge - 3.8) < .1 and abs(run - 8) < .1 and abs(held - 8) < .1, (walk, edge, run, held)
+    # The other thumb can open the map before this one leaves the stick.
+    p.mouse.move(x, y)
+    p.mouse.down()
+    p.mouse.move(x, y - rim * 1.4)
+    assert p.locator('#joystick.run').count()
     p.locator('button[data-mode=map]').tap()
+    assert not p.locator('#joystick.run').count()
+    centre = state()
+    p.mouse.move(x, y - rim)
+    step(100)
+    p.mouse.up()
+    after = state()
+    assert centre['mode'] == after['mode'] == 'map'
+    assert (centre['x'], centre['z']) == (after['x'], after['z'])
     labels = p.locator('#labels').get_attribute('aria-checked')
     def find(text):
         p.locator('#mapQuery').tap()

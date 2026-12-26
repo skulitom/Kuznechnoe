@@ -130,8 +130,9 @@ export function mapGuide(places, chart, icon, invalidate) {
     const w = innerWidth, h = innerHeight
     const small = w <= 760
     const { metres, pixels } = mapScale(chart.view.scale, small ? 69 : 122)
+    const distance = metres >= 1000 ? metres / 1000 + tr(' км', ' km') : metres + tr(' м', ' m')
     meter.style.setProperty('--length', pixels + 'px')
-    meter.textContent = metres >= 1000 ? metres / 1000 + tr(' км', ' km') : metres + tr(' м', ' m')
+    if (meter.textContent !== distance) meter.textContent = distance
     const blocked = ['header', 'nav', '#controls', '#bottom', '.mapField', 'footer', '#together']
       .map(q => document.querySelector(q)?.getBoundingClientRect()).filter(r => r?.width)
     for (const p of [origin, ...friends, spot]) {
@@ -154,37 +155,33 @@ export function mapGuide(places, chart, icon, invalidate) {
         streetLabel = { text, u, v, angle }
     }
     if (!state.picking) {
-      const compact = []
+      // chart.point reads the viewport. Finish measuring before changing any
+      // pin, otherwise the browser can lay out the page once per marker.
+      const visible = new Map(), compact = []
       const markers = [...pins].sort((a, b) => (a === focus ? -1 : order(a)) - (b === focus ? -1 : order(b)))
       for (const p of markers) {
-        const n = p.node
-        n.hidden = true
         if (!state.labels && p !== open) continue
         const [x, y] = chart.point(...p.pose)
         if (x < 10 || y < 10 || x > w - 10 || y > h - 10) continue
-        const width = chart.textWidth(n.title, small ? 11 : 12) + (small ? 47 : 53)
-        const label = p.number == null && space.pin(x, y, width, small ? 30 : 34)
-        if (!label) {
-          compact.push([p, x, y])
-          continue
-        }
-        n.classList.remove('dot')
-        n.classList.toggle('below', label.below)
-        n.classList.toggle('focus', p === focus)
-        n.style.setProperty('--shift', label.shift + 'px')
-        n.style.left = x + 'px'
-        n.style.top = y + 'px'
-        n.hidden = false
+        const label = p.number == null && space.pin(x, y,
+          chart.textWidth(p.node.title, small ? 11 : 12) + (small ? 47 : 53), small ? 30 : 34)
+        if (label) visible.set(p, { x, y, label })
+        else compact.push([p, x, y])
       }
       for (const [p, x, y] of compact) {
-        if (!space.reserve(x, y, 32, 32, 7)) continue
-        const n = p.node
-        n.classList.add('dot')
-        n.classList.remove('below')
+        if (space.reserve(x, y, 32, 32, 7)) visible.set(p, { x, y })
+      }
+      for (const p of pins) {
+        const n = p.node, place = visible.get(p)
+        n.toggleAttribute('hidden', !place)
+        if (!place) continue
+        const { x, y, label } = place
+        n.classList.toggle('dot', !label)
+        n.classList.toggle('below', !!label?.below)
         n.classList.toggle('focus', p === focus)
+        if (label) n.style.setProperty('--shift', label.shift + 'px')
         n.style.left = x + 'px'
         n.style.top = y + 'px'
-        n.hidden = false
       }
     }
     return { space, focus, streetLabel, mark, signed }

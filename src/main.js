@@ -376,6 +376,7 @@ const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
 // What was on offer, and when. A key asks anew, so the button may be a moment late.
 let offered, offeredAt = -Infinity, askAgain = false
 let player,
+  releaseControls,
   friends,
   ambience,
   quarry,
@@ -997,10 +998,14 @@ function sync() {
 }
 // Offer the way back only once there is somewhere to come back from.
 function syncReset() {
+  if (s.mode !== 'aerial' || route) {
+    el('reset').toggleAttribute('hidden', true)
+    return
+  }
   const [x, z, yaw, pitch, r] = home()
   const settled = hypot(s.x - x, s.z - z) < 60 && Math.abs(s.r / r - 1) < 0.25 &&
     cos(s.yaw - yaw) > 0.9 && Math.abs(s.pitch - pitch) < 0.3
-  el('reset').toggleAttribute('hidden', s.mode !== 'aerial' || !!route || settled)
+  el('reset').toggleAttribute('hidden', settled)
   // Walk goes back to your own spot, so a view of somewhere else offers this.
   const mine = walkSpot()
   el('walkView')?.toggleAttribute('hidden', !mine || s.r > 500 || hypot(mine.x - s.x, mine.z - s.z) < 60)
@@ -1021,16 +1026,14 @@ function leave() {
   s.flashlight = false
   s.binoculars = null
   el('app').classList.remove('binoculars')
-  letGo()
+  releaseControls()
   friends?.remember()
-  look.reset()
   sketch?.close()
   route = null
   s.target = null
   s.orbitFov = null
   selected = marked = null
   flight = null
-  keys.clear()
   s.picking = false
   spot = null
   player.reset()
@@ -2832,8 +2835,9 @@ function navigate() {
   const fingers = new Map(), stick = el('joystick')
   let pan = false,
     joy = [0, 0]
-  let sparkPointer
-  function release() {
+  let sparkPointer, stickPointer
+  // A held thumb or drag belongs to the view where it started.
+  releaseControls = () => {
     sparkPointer = undefined
     lobbing = false
     letGo()
@@ -2842,11 +2846,12 @@ function navigate() {
     keys.clear()
     letStickGo()
     player.stop()
+    for (const f of fingers.values()) clearTimeout(f.chews)
     fingers.clear()
     dirty = true
   }
   function showPanel(html, kind) {
-    release()
+    releaseControls()
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
@@ -2858,7 +2863,7 @@ function navigate() {
   }
   // A local tape replaces the channel on this device for this session only.
   chooseTape = () => {
-    release()
+    releaseControls()
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = 'video/mp4,video/webm'
@@ -2963,7 +2968,7 @@ function navigate() {
       lockWorks = dirty = true
       if (s.mode !== 'walk' || modal.open) document.exitPointerLock()
     } else {
-      release()
+      releaseControls()
       lockAsked = 0
       if (s.mode === 'walk' && !modal.open) document.body.classList.remove('clean')
     }
@@ -3185,19 +3190,26 @@ function navigate() {
     stick.firstChild.style.transform = 'translate(' + joy[0] * out + 'px,' + joy[1] * out + 'px)'
   }
   function letStickGo() {
+    if (stickPointer == null) return
+    if (stick.hasPointerCapture(stickPointer)) stick.releasePointerCapture(stickPointer)
+    stickPointer = null
     joy = [0, 0]
     keys.delete('stickRun')
     stick.classList.remove('run')
     stick.firstChild.style.transform = ''
   }
   stick.onpointerdown = (e) => {
+    if (stickPointer != null) return
+    stickPointer = e.pointerId
     stick.setPointerCapture(e.pointerId)
     joystick(e)
   }
   stick.onpointermove = (e) => {
-    if (!modal.open && stick.hasPointerCapture(e.pointerId)) joystick(e)
+    if (!modal.open && e.pointerId === stickPointer) joystick(e)
   }
-  stick.onlostpointercapture = letStickGo
+  stick.onlostpointercapture = (e) => {
+    if (e.pointerId === stickPointer) letStickGo()
+  }
   // Low for as long as the thumb stays, or after a tap until the next one, so that both thumbs are
   // free to creep about.
   let thumb = false, stay = false, tapped = 0, swam = false
@@ -3585,7 +3597,7 @@ function navigate() {
     else return
     dirty = true
   }
-  window.onblur = release
+  window.onblur = releaseControls
   for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => playWith(false), true)
   // A knock at the table moves the mouse as well. Whoever really takes it finds the buttons again.
   let nudged = 0
