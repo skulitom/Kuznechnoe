@@ -1168,7 +1168,13 @@ def crouch_while_running():
     p.keyboard.down('w')
     p.keyboard.down('c')
     step(350)
-    assert state()['crouching'] and state()['eyeHeight'] == 1.10
+    assert state()['crouching']
+    # On a step up the eyes follow the boots a moment later, and there are two of them on the way.
+    eyes = [state()['eyeHeight']]
+    while eyes[-1] != 1.10 and len(eyes) < 8:
+        step(100)
+        eyes.append(state()['eyeHeight'])
+    assert eyes[-1] == 1.10, eyes
     assert not guarded()
     p.keyboard.up('c')
     step(350)
