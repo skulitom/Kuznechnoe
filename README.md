@@ -121,6 +121,8 @@ During morning and daytime walks, Rovnoye quarry blasts every 7–14 minutes of 
 
 ## Walk together · Вместе
 
+Nearby friends’ steps, landings, wrappers, bites and sips come from their direction. Running carries farther than crouching. Floors and doorways soften the sound. The **Footsteps** setting adjusts both your own steps and your friends’ steps. **N** mutes only what you hear.
+
 Гуляйте компанией до четырёх человек. На сайте нажмите **Вместе → Пригласить друзей → Скопировать ссылку**. Отправьте одну ссылку друзьям и оставьте вкладку открытой. Каждый друг нажимает **Присоединиться**. В отдельном файле `Kuznechnoe-Friends.html` вместо ссылки используется код. Для игры нужен интернет и по одной копии файла на каждом устройстве.
 
 1. On the hosted site choose **Together → Invite friends → Copy invite link**. With the mouse captured, press Esc to see the controls. On smaller screens look for the two-person icon.

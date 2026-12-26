@@ -16,6 +16,7 @@ import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './
 import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
+import { readCue } from './nearbySound.js'
 import { food, foodIds, isDish, isRest, mealTime } from './foodPlan.js'
 import { isSkewer } from './firePlan.js'
 import { readLine, rodId, writeLine } from './fishPlan.js'
@@ -328,7 +329,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, clock,
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, clock,
   // Most people just close the tab. After so long without the host, the friend with the lowest
   // number leads on, and after a quarter as long again the next one.
   calm = 25000 }) {
@@ -967,6 +968,20 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           r.nextBlast = Date.now() + blastCooldown * 1000
           if (host) broadcast('blast', source)
           onBlast?.()
+          return
+        }
+        // A step can coincide with a bite. Limit bursts independently for
+        // each walker, including guests arriving through the same host.
+        if (data.startsWith('cue ')) {
+          if (!link.ready) return
+          const cue = readCue(data.slice(4))
+          if (!cue) return
+          const key = source + (cue.surface ? 'feet' : 'hands'), now = Date.now()
+          link.cues ??= new Map()
+          if (now < (link.cues.get(key) ?? 0)) return
+          link.cues.set(key, now + (cue.surface ? 140 : 80))
+          if (host) broadcast(data, source)
+          onSound?.(cue, number(source))
           return
         }
         // Only the host sees to it that nobody does these too often. What it let
@@ -1608,6 +1623,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       broadcast('blast')
     },
     wave: () => broadcast('wave'),
+    sound: cue => broadcast('cue ' + cue),
     say: text => broadcast('say ' + cleanWords(text), 0, true),
     sign: (what, to) => broadcast('sign ' + what + (to === undefined ? '' : ' ' + to), 0, true),
     get slot() { return number(room?.slot ?? 0) },
