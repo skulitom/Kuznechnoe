@@ -12,6 +12,14 @@ export const doorRows = [
   'lightOn', 'lightOff', 'bench', 'couch', 'bed', 'bar',
 ]
 export const doorTakes = 2, doorStride = .72, doorLength = .665
+export const deckRows = {
+  key: [0, .48, 2], releaseKey: [.96, .48, 2], lid: [1.92, .48, 2],
+  closeLid: [2.88, .48, 2], shuffle: [3.84, .48, 3],
+}
+export function deckTake(kind, take) {
+  const [first, spacing] = deckRows[kind]
+  return { offset: first + take * spacing, duration: .41 }
+}
 // First offset, slot length and number of variations.
 export const waterRows = {
   wade: [0, .72, 5], stroke: [3.6, 1.32, 5], splash: [10.2, 1.92, 2],
@@ -40,6 +48,7 @@ const slots = {
   underfoot: [contacts, stride, contactLength],
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
   doors: [doorTakes * doorRows.length, doorStride, doorLength],
+  deck: [11, .48, .41],
   water: [1, 0, 21.305],
   winter: [1, 0, 28.98],
   fireworks: [1, 0, 34.36],
@@ -93,6 +102,13 @@ export function walkFoley(read, random = Math.random) {
       }
     },
     prepareFloors() { ask('floors') },
+    prepareDeck() { ask('deck') },
+    deck(kind) {
+      if (!Object.hasOwn(deckRows, kind)) return
+      ask('deck')
+      const buffer = buffers.get('deck')
+      if (buffer) return { buffer, ...deckTake(kind, next(kind, deckRows[kind][2])) }
+    },
     prepareDoors() { ask('doors') },
     prepareWater() { ask('water') },
     door(kind, move = '') {

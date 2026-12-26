@@ -24,7 +24,7 @@ export const side = 300
 export const swapping = 2.8, hurried = 0.9
 // What is heard on the way: the door springs open, one cassette comes out and the other goes in,
 // the door shuts and the key goes down. In seconds since the start.
-export const beats = [[0.4, 'lid', 0.8], [0.85, 'shuffle', 0.7], [1.62, 'shuffle', 1], [2.08, 'lid', 1], [2.6, 'key', 1]]
+export const beats = [[0.4, 'lid', 0.8], [0.85, 'shuffle', 0.7], [1.62, 'shuffle', 1], [2.08, 'closeLid', 1], [2.6, 'key', 1]]
 // How far away one can still reach it, and how far it can be put down.
 export const reach = 2.4, within = 3
 

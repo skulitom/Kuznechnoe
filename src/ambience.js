@@ -714,7 +714,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         pan: nearby?.pan, dull: nearby?.dull,
       })
     }
-    stage.play(stage.sound('forage' + kind, () => forageSound(context, kind)), {
+    playEffect(foley.deck(kind), 'forage' + kind, () => forageSound(context, kind), {
       level, rate: kind === 'pip' ? 1 : .92 + .16 * Math.random(), ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),
       pan: nearby?.pan ?? (distance < .5 ? 0 : (kind === 'whistle' ? .85 : .6) * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance)),
       ...(nearby && { dull: nearby.dull }),
@@ -1198,6 +1198,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     // pick up an apple and hearing the first bite. Warm it on approach.
     if (state.food || mouthful[state.finds] || friends?.some(p =>
       Math.hypot(p.x - state.x, p.z - state.z) < 10)) foley.prepareMeal()
+    if (state.deck && Math.hypot(state.deck.x - state.x, state.deck.z - state.z) < 8) foley.prepareDeck()
     fireworks.update(friends, crackers, shells)
     syncSpray()
     const below = under({ crouch: state.crouch, depth: state.immersion }) > .5

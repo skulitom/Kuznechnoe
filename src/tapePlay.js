@@ -85,7 +85,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   // Everybody hears what is done to it.
   function heard(act) {
     if (act === 'play') sound('key', deck, 1)
-    else if (act === 'stop') sound('key', deck, 0.6)
+    else if (act === 'stop') sound('releaseKey', deck, 0.6)
     else if (act === 'put' || act === 'left') sound('stand', deck, act === 'put' ? 1 : 0.6)
     else if (act === 'take') sound('lift', deck, 0.7)
     // My own hands take their time, see browse.
@@ -385,7 +385,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     sz = s.z
     const before = playing(deck), from = deck.swap > 0 ? swapping - deck.swap : 0
     const over = wind(deck, dt + late), to = deck.swap > 0 ? swapping - deck.swap : from ? swapping : 0
-    if (over) sound('key', deck, 0.8)
+    if (over) sound('releaseKey', deck, 0.8)
     if (to) for (const [at, kind, level] of beats) if (at > from && at <= to) sound(kind, deck, level)
     // Alone again, or with friends: my number is another one, and it is still in my hand.
     if (!guest() && number !== slot() && deck.by === number && !positionOf(number)) deck.by = slot()

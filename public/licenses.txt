@@ -325,6 +325,9 @@ ChatGPT Sound generated the source recordings for audio/tracks.mp3.
 Six steps each capture sand, granite, bog, railway ballast, sheet metal
 and a carriage floor. Sand combines each footfall with a sliding scrape.
 Ballast adds the crunch of loose stones to a softer step on rock.
+ChatGPT Sound generated the source effects for audio/deck.mp3.
+Separate key presses and releases, opening and closing the lid and
+sliding a cassette into place follow the hands on the player.
 ChatGPT Sound also generated the original effects in fireworks.mp3.
 The edited takes combine separate lift, whistle and burst recordings
 with cascading sparks, two sizes of firecracker, party poppers,

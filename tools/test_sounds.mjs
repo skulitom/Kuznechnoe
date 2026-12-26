@@ -615,6 +615,28 @@ test('all surfaces have recordings and the less common ones wait for a step', as
   assert.deepEqual(requests, ['steps', 'tracks'])
 })
 
+test('the cassette keys and lid have distinct movements, with three takes for handling tapes', async () => {
+  const requests = []
+  const sounds = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: 5.28 }
+  }, () => 0)
+  assert.ok(!sounds.deck('clink'))
+  assert.deepEqual(requests, [])
+  sounds.prepareDeck()
+  assert.ok(!sounds.deck('key'))
+  await Promise.resolve()
+  for (const [i, kind] of ['key', 'releaseKey', 'lid', 'closeLid', 'shuffle'].entries()) {
+    for (let take = 0; take < (kind === 'shuffle' ? 3 : 2); take++) {
+      const clip = sounds.deck(kind)
+      assert.equal(clip.buffer.name, 'deck')
+      assert.ok(Math.abs(clip.offset - (i * 2 + take) * .48) < .001)
+      assert.ok(clip.duration < .45)
+    }
+  }
+  assert.deepEqual(requests, ['deck'])
+})
+
 test('a truncated file leaves synthesis available and retries only on re-entry', async t => {
   t.mock.method(console, 'warn', () => {})
   let attempts = 0

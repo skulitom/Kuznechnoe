@@ -528,6 +528,9 @@ const recipes = {
     puff(w, rate, r, { at: 0, attack: 0.02, decay: 0.9, length: 1.66, hertz: 1100, q: 0.4, level: 0.35, rough: 0.35 })
   } },
 }
+// Until the cassette recording arrives, use the same springs in both directions.
+recipes.releaseKey = recipes.key
+recipes.closeLid = recipes.lid
 export const forageSounds = Object.keys(recipes)
 
 export function forageSound(context, kind) {

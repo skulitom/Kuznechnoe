@@ -14,7 +14,7 @@ import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src
 import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
 import { callKinds, callSound, callWatch } from '../src/farCalls.js'
 import { contacts, contactLength, stepRows, floorRows, trackRows, stride, stormRain, mouthfuls, mealLength, mealRows, mealStride,
-  doorRows, doorTakes, doorStride, doorLength, waterRows, waterTake, winterRows, winterTake } from '../src/walkFoley.js'
+  doorRows, doorTakes, doorStride, doorLength, deckRows, deckTake, waterRows, waterTake, winterRows, winterTake } from '../src/walkFoley.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
 import { catRows, catTake } from '../src/catVoice.js'
@@ -159,7 +159,7 @@ console.log(doorRows.length * doorTakes, 'door and handling clips checked')
 // These files have unequal rows. Check the actual playback windows, including
 // both edges of each loop, against the decoded assets that ship.
 for (const [file, rows, select] of [['cats', catRows, catTake], ['fireworks', fireworkRows, fireworkTake], ['water', waterRows, waterTake],
-  ['winter', winterRows, winterTake]]) {
+  ['winter', winterRows, winterTake], ['deck', deckRows, deckTake]]) {
   const samples = decode(file, 1)
   let end = 0, checked = 0
   for (const [kind, [first, spacing, count]] of Object.entries(rows)) {
