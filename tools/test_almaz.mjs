@@ -110,6 +110,53 @@ test('the northern woods are the same every time, mostly of leaf, and keep off r
   assert.ok(!trees.some(([, , , k]) => k === -4))
 })
 
+function checkGardenBuildings({ rods, wires, boards, sheets, faces }) {
+  const near = (a, b) => Math.abs(a - b) < .0001
+  const local = h => {
+    const toHouse = new T.Matrix4().makeRotationY(-h.a).setPosition(h.x, 0, h.z).invert()
+    return p => p.clone().applyMatrix4(toHouse)
+  }
+  // The two thresholds in the blue shed start at different heights.
+  const shed = houses.find(h => h.id === 528474025)
+  const doors = boards.map(points => points.map(local(shed))).filter(ps => ps.every(p => near(p.z, shed.d / 2 + .085)))
+  assert.equal(doors.length, 2)
+  for (const [i, [l, r, head]] of doors.entries()) {
+    const [u, w, bottom, top] = shed.front[i]
+    assert.ok(near(l.x, u - w / 2) && near(r.x, u + w / 2) && near(head.y - r.y, top - bottom))
+    for (const p of [l, r]) {
+      const lift = p.y - H(...shed.point(p.x, shed.d / 2 + .19))
+      assert.ok(lift > .1 && lift < .23)
+    }
+  }
+  // The hood over the glass of No. 27 falls towards the footpath.
+  const house = houses.find(h => h.id === 528476941)
+  const [u, w] = house.right[0], pane = faces.find(([, c]) => c === 0x404b4b)[0].map(local(house))
+  assert.ok(pane.every(p => Math.abs(p.z + u) < w / 2 && p.x > house.w / 2 + .06))
+  const [l, r, back] = sheets.map(pts => pts.map(local(house))).find(([p]) => near(p.x, house.w / 2 + 1))
+  assert.ok(back.y > l.y && near(r.y, l.y) && near(back.x, house.w / 2))
+  assert.ok(l.y > pane[2].y + .3 && l.z > -u + w / 2 && r.z < -u - w / 2)
+  // Three battens meet every hoop and a divided door closes each end.
+  const hoops = rods.filter(([, , r]) => r === .022).flatMap(([a, b]) => [a, b])
+  const bands = rods.filter(([, , r]) => r === .023)
+  assert.equal(bands.length, 3)
+  for (const [a, b] of bands) for (let i = 0; i <= 8; i++)
+    assert.ok(hoops.some(p => p.distanceTo(a.clone().lerp(b, i / 8)) < .0001))
+  const panels = faces.filter(([, c]) => [0x91a49e, 0xabbdb7, 0xb8c8c4].includes(c))
+  for (const side of [-1, 1]) assert.equal(panels.filter(([pts]) =>
+    pts.map(local(greenhouse)).every(p => near(p.x * side, greenhouse.w / 2 + .031) && Math.abs(p.z) < .45)).length, 3)
+  // Each drop comes from a pole insulator and stops short of the gable.
+  const terminals = rods.filter(([, , r]) => r === .049)
+  assert.equal(terminals.length, 3)
+  for (const [i, id] of [528474022, 528474024, 528474027].entries()) {
+    const h = houses.find(h => h.id === id), [, end] = terminals[i], socket = local(h)(end)
+    assert.ok(socket.x > h.w / 2 + h.over && Math.abs(socket.z) < h.d / 2)
+    for (const [x, width, sill] of h.right) if (sill > h.eave) assert.ok(Math.abs(x + socket.z) > width / 2 + .2)
+    const last = wires.findIndex(([, p]) => p.distanceTo(end) < .0001)
+    assert.ok(last >= 7)
+    assert.ok(rods.some(([, p, r]) => r === .035 && p.distanceTo(wires[last - 7][0]) < .02))
+  }
+}
+
 test('the Lines are laid once and draw only finite points', () => {
   const strips = [], kit = { gravel: 'gravel', strip: (...a) => strips.push(a) }
   assert.ok(!almazRoad([[0, 0], [10, 0]], kit))
@@ -130,11 +177,14 @@ test('the Lines are laid once and draw only finite points', () => {
   }
   const run = () => {
     const plants = { trees: [], shrubs: [], meadow: [], grass: [], flowers: [] }
+    const rods = [], wires = [], boards = [], sheets = [], faces = []
+    const record = list => (...values) => { list.push(values); put(...values) }
     almazStreet({
-      H, V, frame, rod: put, cable: put, solid: batch(), tops: batch(), strip: (...a) => strips.push(a), gravel: batch(), plants, scene: new T.Scene(), Batch, surface: () => null,
+      H, V, frame, rod: record(rods), cable: record(wires), solid: { ...batch(), face: record(faces) }, tops: batch(), strip: (...a) => strips.push(a), gravel: batch(), plants, scene: new T.Scene(), Batch, surface: () => null,
       petals: { face: (points) => put(points.map((p) => V(...(p.isVector3 ? [p.x, p.y, p.z] : p)))) },
-      garageBatches: { boards: batch(), metal: batch(), stone: batch(), cover: (...points) => put(points.slice(0, 3)) }, roadLookup: { blocked: () => false },
+      garageBatches: { boards: { face: ps => { boards.push(ps); put(ps) } }, metal: batch(), stone: batch(), cover: (a, b, c) => { sheets.push([a, b, c]); put(a, b, c) } }, roadLookup: { blocked: () => false },
     })
+    checkGardenBuildings({ rods, wires, boards, sheets, faces })
     return plants
   }
   const plants = run()

@@ -8,7 +8,7 @@ import { ways } from './outskirts.js'
 import { joined, streetLine } from './streetLine.js'
 import { village } from './villageHouses.js'
 
-const { PI, cos, floor, max, sin, sqrt } = Math
+const { PI, cos, floor, max, min, sin, sqrt } = Math
 const same = (line, other) => line.length === other.length && line[0][0] === other[0][0] && line[0][1] === other[0][1]
 
 // The four Lines: pale gravel near the road, grass between the wheels further in.
@@ -35,27 +35,106 @@ export function almazStreet(kit) {
   const { H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, roadLookup } = kit
   let seed = 41957
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const { at, house, fence, bed, poles, finish } = village(kit, rand)
+  const { at, house, fence, bed, poles, finish, quad } = village(kit, rand)
   const { wire } = roadFurniture({ H, V, frame, rod, cable, solid, plants }, road.spot)
-  for (const h of houses) house(h)
+  const gables = new Map()
+  for (const h of houses) {
+    const shed = h.id === 528474025
+    const { sides } = house(shed ? { ...h, front: [] } : h)
+    if (shed) shedDoors(h, sides.front[0])
+    if (h.id === 528476941) porch(h, sides.right[0])
+    // The power drop belongs to the taller part of the blue house.
+    if (!gables.has(h.id)) gables.set(h.id, [h, sides.right[0]])
+  }
+
+  // No. 27 faces the 4th Line. The joinery and the small hood above
+  // the existing steps are estimates. The landing stops at the footpath.
+  function porch(h, f) {
+    const [u, w, sill, head] = h.right.find(p => p[4] === 'door')
+    const { box, local } = f, trim = h.trim, iron = 0x5f564d
+    for (const side of [-1, 1]) {
+      box(u + side * (w / 2 + .055), (head + sill) / 2, .068, .11, head - sill, .09, trim)
+      box(u + side * .332, 1.525, .083, .055, .72, .042, 0x8b6a4d)
+      const x = u + side * .696
+      box(x, 2.09, .073, .087, .62, .12, trim)
+      rod(local(x, 1.85, .1), local(x, 2.227, .78), .042, iron)
+      rod(local(x, 2.37, .045), local(x, 2.2, .94), .045, iron)
+    }
+    box(u, head + .066, .064, w + .32, .132, .11, trim)
+    box(u, sill, .088, w + .14, .04, .152, 0x72614d)
+    solid.face(quad(f, u - .318, u + .318, 1.19, 1.86, .077), 0x404b4b)
+    for (const y of [1.19, 1.86]) box(u, y, .084, .68, .05, .05, 0x987456)
+    box(u, 1.525, .093, .041, .68, .04, 0xa18262)
+    box(u + w * .36 - .057, 1.04, .13, .16, .035, .051, iron)
+    // Match the colour and corrugations of the main roof.
+    const at = (x, v) => local(u + x, 2.43 - .19 * v, v)
+    kit.garageBatches.cover(at(-.87, 1), at(.87, 1), at(-.87, 0), new T.Color(h.roof).multiplyScalar(h.paint))
+    const rim = [at(-.87, 1), at(.87, 1), at(.87, 0), at(-.87, 0)]
+    solid.face(rim.map(p => p.setY(p.y - .04)).reverse(), 0x6b5145)
+    box(u, 2.21, 1, 1.74, .093, .053, trim)
+  }
+
+  // The blue-roofed shed on 2nd Line has a single dark and a double
+  // green door. Follow the slope separately at the two openings.
+  function shedDoors(h, f) {
+    for (const [u, w, bottom, head, kind] of h.front) {
+      const { box, local, on } = f, l = u - w / 2, r = u + w / 2, tall = head - bottom
+      const ground = [l, r].map(x => on(x, 0, .19).y - local(x, 0, 0).y)
+      const sill = max(...ground) + .11, foot = min(...ground) - .08
+      box(u, (foot + sill) / 2, .133, w + .23, sill - foot, .29, 0x756958)
+      const pair = kind === 'green', paint = new T.Color(pair ? 0x627969 : 0x574235).multiplyScalar(1.6)
+      kit.garageBatches.boards.face(quad(f, l, r, sill, sill + tall, .085), paint, [0, 0, w / 2.35, 0, w / 2.35, tall / 2.4, 0, tall / 2.4])
+      for (const x of [l - .05, r + .05]) box(x, sill + tall / 2, .07, .103, tall, .14, h.trim)
+      box(u, sill + tall + .06, .08, w + .28, .12, .16, h.trim)
+      box(u, sill + tall + .13, .11, w + .38, .036, .22, 0x6e858e)
+      if (pair) box(u, sill + tall / 2, .105, .046, tall, .038, 0x44574d)
+      for (const k of pair ? [-1, 1] : [-1]) {
+        const x = u + w * k / 2
+        for (const y of [sill + .29, sill + tall - .29]) {
+          box(x - k * .125, y, .102, .26, .048, .038, 0x3c3933)
+          rod(local(x, y - .074, .14), local(x, y + .074, .14), .019, 0x4b4842)
+        }
+      }
+      const latch = pair ? u : r - .052
+      box(latch, sill + .91, .137, .215, .043, .04, 0x47413b)
+      box(latch + .038, sill + .885, .168, .058, .091, .032, 0x85755f)
+    }
+  }
   for (const f of fences) fence(f)
   for (const b of beds) bed(b)
 
   // ----- The greenhouse: hoops under pale sheets of plastic -----
   {
-    const { x, z, w, d, a, high } = greenhouse, { local } = at(x, z, a), n = 7, bows = 8
+    const { x, z, w, d, a, high } = greenhouse, { local, box } = at(x, z, a), n = 8, bows = 8
     const arch = k => { const t = PI * k / n; return [-d / 2 * cos(t), -.15 + (high + .15) * sin(t) ** .7] }
     for (let i = 0; i <= bows; i++) for (let k = 0; k < n; k++) {
       const u = -w / 2 + w * i / bows, [v, y] = arch(k), [q, t] = arch(k + 1)
       rod(local(u, y, v), local(u, t, q), .022, 0x9a9d98)
       if (i < bows) tops.face([local(u, y, v), local(u, t, q), local(u + w / bows, t, q), local(u + w / bows, y, v)].reverse(), [0xd3dcd8, 0xc6d1ce, 0xdbe2dd][(i + 2 * k) % 3])
     }
+    // Longitudinal battens tie the hoops. Straps pull the skin down
+    // over the curved sides and the baseboards meet the ground.
+    const steel = 0x818985
+    for (const i of [1, n / 2, n - 1]) {
+      const [v, y] = arch(i)
+      rod(local(-w / 2, y, v), local(w / 2, y, v), .023, steel)
+    }
     for (const k of [-1, 1]) {
+      box(0, -.027, k * (d / 2 - .017), w, .213, .065, 0x807362)
       const rim = Array.from({ length: n + 1 }, (_, i) => { const [v, y] = arch(k > 0 ? n - i : i); return local(k * w / 2, y, v) })
       solid.face(rim, 0xcbd4d0, null, Array.from({ length: n - 1 }, (_, i) => [0, i + 1, i + 2]).flat())
-      const door = [[-.45, .02], [.45, .02], [.45, 1.75], [-.45, 1.75]].map(([v, y]) => local(k * (w / 2 + .03), y, -k * v))
-      solid.face(door, 0x8e9a98)
-      for (let i = 0; i < 4; i++) rod(door[i], door[(i + 1) % 4], .02, 0x83877f)
+      const end = frame(...local(k * w / 2, 0, 0).toArray(), a - k * PI / 2)
+      const [v, y] = arch(n / 2 + 1), top = high - .45 / v * (high - y)
+      end.box(0, -.044, .02, d, .172, .074, 0x82796a)
+      for (const side of [-1, 1]) {
+        end.box(side * .45, (top + .04) / 2, .027, .045, top - .04, .051, steel)
+        rod(end.local(side * .45, 1.29, .029), end.local(side * (d / 2 - .025), .05, .029), .016, steel)
+      }
+      for (const up of [.05, .68, 1.34, 1.75]) end.box(0, up, .044, .9, .04, .054, steel)
+      for (const [lo, hi, colour] of [[.05, .68, 0x91a49e], [.68, 1.34, 0xabbdb7], [1.34, 1.75, 0xb8c8c4]])
+        solid.face(quad(end, -.433, .433, lo, hi, .031), colour)
+      for (const up of [.23, 1.54]) end.box(-.445, up, .072, .086, .108, .039, 0x585b56)
+      end.box(.377, .96, .068, .046, .187, .092, 0x625e52)
     }
   }
 
@@ -85,11 +164,20 @@ export function almazStreet(kit) {
   }
 
   // ----- Poles and wires -----
-  poles(poleRuns, lampPoles, wire)
-  // Wires down to the gables.
+  // Pick up each service wire at a real crossarm insulator.
+  const ends = []
+  poles(poleRuns, lampPoles, (a, b) => { ends.push(a, b); wire(a, b) })
   for (const [[x, z], id] of [[poleRuns[1][2], 528474022], [poleRuns[1][1], 528474024], [poleRuns[2][2], 528474027]]) {
-    const h = houses.find(k => k.id === id), top = max(...h.ring.map(p => H(...p))) + h.eave + .6, [u, v] = h.point(h.w / 2, 0), [p, q] = h.point(-h.w / 2, 0), near = (u - x) ** 2 + (v - z) ** 2 < (p - x) ** 2 + (q - z) ** 2
-    wire(V(x, H(x, z) + 7.6, z), near ? V(u, top, v) : V(p, top, q))
+    // The drops used to end in the centre of the attic windows. Keep
+    // the insulators to one side and stand them clear of the overhang.
+    const [h, f] = gables.get(id), u = .88, y = h.eave + .45, v = h.over + .14
+    const anchor = f.local(u, y + .108, v)
+    f.box(u, y - .115, .055, .089, .36, .093, 0x595651)
+    rod(f.local(u, y, .07), f.local(u, y, v), .027, 0x535352)
+    rod(f.local(u, y - .27, .07), f.local(u, y, v - .09), .018, 0x535352)
+    rod(f.local(u, y, v), anchor, .049, 0xe6e1d1)
+    const nearby = ends.filter(p => Math.hypot(x - p.x, z - p.z) < .7)
+    wire(nearby.reduce((a, b) => a.distanceTo(anchor) < b.distanceTo(anchor) ? a : b), anchor)
   }
 
   // ----- Ground, trees and grass -----
