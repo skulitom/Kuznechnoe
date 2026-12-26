@@ -5,13 +5,18 @@ import { thicketDistance } from './churchThicket.js'
 import { basinDistance, pineDistance } from './eastRidge.js'
 import { gridFaces, roomsAlong } from './stretches.js'
 
+function surveyBuffers(points) {
+  return {
+    positions: new Float32Array(points * 3),
+    uv: new Float32Array(points * 2),
+    normals: new Float32Array(points * 3),
+  }
+}
+
 // Adjacent tiles calculate normals from the same neighbours on the original
 // height grid, including the samples across the tile boundary.
-function surveyTile(heights, dim, { n, cell, points: count }, row, col) {
+function surveyTile(heights, dim, { n, cell }, row, col, { positions, normals, uv }) {
   const g = new T.BufferGeometry()
-  const positions = new Float32Array(count * 3),
-    uv = new Float32Array(count * 2),
-    normals = new Float32Array(count * 3)
   for (let j = 0, k = 0; j <= n; j++)
     for (let i = 0; i <= n; i++, k++) {
       const x = col * n + i,
@@ -76,13 +81,18 @@ export function groundTiles(heights, streams, infill, measuring = false) {
   const dim = Math.sqrt(heights.length), grid = tileGrid(dim)
   const whole = measuring && gridFaces(grid.n)
   const tiles = []
+  let survey
   for (let row = 0; row < tilesAcross; row++)
     for (let col = 0; col < tilesAcross; col++) {
-      const g = surveyTile(heights, dim, grid, row, col)
+      survey ??= surveyBuffers(grid.points)
+      const g = surveyTile(heights, dim, grid, row, col, survey)
       const banks = []
       const index = streams.carve(row, col, g, null, banks)
-      // Carving can replace the arrays and append vertices. Measure the final shape.
       const { position, normal, uv, wet } = g.attributes
+      // Plain tiles keep the survey buffers. Only reuse them when carving
+      // has copied all three into longer arrays.
+      if (position.array.buffer === survey.positions.buffer || normal.array.buffer === survey.normals.buffer ||
+          uv.array.buffer === survey.uv.buffer) survey = null
       const { box, sphere } = bounds(position.array)
       tiles.push({
         position: position.array,

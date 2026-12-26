@@ -262,6 +262,10 @@ const shaped = groundTiles(heights, plan, town.infill, true)
 
 test('the ground is whole: tiles meet at their edges and every list of faces stays inside its tile', () => {
   assert.equal(shaped.length, 14 * 14)
+  // A carved tile can give the scratch buffers back. No finished tile
+  // should then be overwritten by the one that follows.
+  for (const name of ['position', 'normal', 'uv'])
+    assert.equal(new Set(shaped.map(tile => tile[name].buffer)).size, shaped.length, name)
   const side = (Math.sqrt(heights.length) - 1) / 14 + 1
   const corner = (tile, row, col) => [...tile.position.slice((row * side + col) * 3, (row * side + col) * 3 + 3)]
   for (let i = 0; i < shaped.length; i++) {

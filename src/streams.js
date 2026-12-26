@@ -96,22 +96,21 @@ function reach(line, kind, H) {
 }
 
 export function channels(data, H, roads, planTrails) {
-  // `cut` marks the same squares as `cells`. 2 means running water and
-  // 3 is dry woodland already included in the ground height sampler.
-  const cells = new Map(),
+  // 1 is a bank, 2 running water and 3 a dry trail. Only running water
+  // needs a list of segments. Every other lookup can use the cut grid.
+  const currents = new Map(),
     cut = new Uint8Array(surveyCells ** 2),
     lines = [],
     tiles = new Map()
   function register(x, z) {
     const k = key(x, z)
-    if (!cells.has(k)) {
-      cells.set(k, [])
+    if (!cut[k]) {
       cut[k] = 1
       const tile = Math.floor(z / tileCells) * tilesAcross + Math.floor(x / tileCells)
       if (!tiles.has(tile)) tiles.set(tile, [])
       tiles.get(tile).push([x, z])
     }
-    return cells.get(k)
+    return k
   }
   const shore = ratnoyeEdge(data.lakes, H, register)
   const pond = findPond(data.lakes ?? [])
@@ -163,8 +162,12 @@ export function channels(data, H, roads, planTrails) {
           x <= Math.min(surveyCells - 1, cell(Math.max(a.x, b.x) + r));
           x++
         ) {
-          register(x, z).push(seg)
-          cut[key(x, z)] = 2
+          const k = register(x, z)
+          if (cut[k] !== 2) {
+            cut[k] = 2
+            currents.set(k, [])
+          }
+          currents.get(k).push(seg)
         }
     }
   }
@@ -179,7 +182,7 @@ export function channels(data, H, roads, planTrails) {
     let best = Infinity, hit = null, along
     for (let iz = cz - radius; iz <= cz + radius; iz++)
       for (let ix = cx - radius; ix <= cx + radius; ix++) {
-        const segments = cells.get(key(ix, iz))
+        const segments = currents.get(key(ix, iz))
         if (!segments) continue
         for (const segment of segments) {
           const { a, dx, dz, len2 } = segment
@@ -244,7 +247,7 @@ export function channels(data, H, roads, planTrails) {
     const id = key(cx, cz)
     if (cut[id] === 3) return H.trailSteps(cx * spacing - terrainHalf, cz * spacing - terrainHalf)
     if (ditchCells.has(id)) return vergeSubdivisions
-    return ponds.has(cx, cz) && !cells.get(id).length ? 4 : 8
+    return ponds.has(cx, cz) && cut[id] !== 2 ? 4 : 8
   }
   function vertexOffset(x, z) {
     const h = H(x, z)
@@ -313,7 +316,7 @@ export function channels(data, H, roads, planTrails) {
     }
     const side = tileCells + 1
     for (const [i, j] of squares)
-      if (!cells.has(key(col * tileCells + i, row * tileCells + j))) quad(j * side + i, side)
+      if (!cut[key(col * tileCells + i, row * tileCells + j)]) quad(j * side + i, side)
     const positions = new Float32Array(count * 3),
       uv = new Float32Array(count * 2),
       wet = new Float32Array(count)
