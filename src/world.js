@@ -171,7 +171,7 @@ import { catPlaces } from './catPlaces.js'
 import { solidHouses } from './solidHouses.js'
 import { skipEmpty } from './stillScene.js'
 import { orderDrawing } from './drawOrder.js'
-import { drawAgain } from './sameAgain.js'
+import { alreadyDrawn, drawAgain } from './sameAgain.js'
 import { foodPhotos } from './foodModel.js'
 import { flow } from './liquid.js'
 import { ledgeBlocks, schoolSite } from './schoolLedges.js'
@@ -887,7 +887,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     lake.tick(time, state)
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
-    limitRidges(mode === 'walk' ? camera.position : null, pixels.height, camera.projectionMatrix.elements[5])
+    const flat = updateStairs.furnish.at
+    const inside = !at && flat.visible && flat.wallBoxes && alreadyDrawn(renderer, flat.wallBoxes)
+    limitRidges(mode === 'walk' ? camera.position : null, pixels.height, camera.projectionMatrix.elements[5], inside ? camera : null)
     // The mirror lacked the same.
     if (queue.news) {
       queue.news = false

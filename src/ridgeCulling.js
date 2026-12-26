@@ -1,4 +1,5 @@
 import { Matrix4 } from 'three'
+import { flatSight } from './flatSight.js'
 import { inHouse, wallAcross } from './solidHouses.js'
 import { batchBox, batchReach } from './spatialBatches.js'
 
@@ -227,7 +228,7 @@ export function ridgeHorizon(heights, houses = []) {
 
 export function ridgeCulling(scene, renderer, sun, heights, houses) {
   const horizon = ridgeHorizon(heights, houses), identity = new Matrix4()
-  const shadow = sun.shadow.getFrustum()
+  const shadow = sun.shadow.getFrustum(), flat = flatSight()
   let active = false, revision = 0, x, z, height, zoom
   // For each batch: how it is tested against the view, how far it can be seen, and what was
   // found out for the present place of the walker.
@@ -242,7 +243,7 @@ export function ridgeCulling(scene, renderer, sun, heights, houses) {
     if (!tests[i].call(this, frustum)) return false
     if (!walking || state === revision) return true
     const box = batchBox(this), reach = reaches[i]
-    const visible = !(reach && beyond(box, reach(height, zoom))) && !horizon.hidden(box)
+    const visible = !(reach && beyond(box, reach(height, zoom))) && !flat.hidden(box) && !horizon.hidden(box)
     found[i] = visible ? revision : -revision
     return visible || !this.matrixWorld.equals(identity)
   }
@@ -264,14 +265,14 @@ export function ridgeCulling(scene, renderer, sun, heights, houses) {
     get revision() { return active && !renderer.getRenderTarget() ? revision : 0 },
     hidden(box, mesh) {
       const reach = reaches[mesh.hillAt]
-      return !!reach && beyond(box, reach(height, zoom)) || horizon.hidden(box)
+      return !!reach && beyond(box, reach(height, zoom)) || flat.hidden(box) || horizon.hidden(box)
     },
   }
-  return Object.assign((eye, tall = 0, closer = 1) => {
+  return Object.assign((eye, tall = 0, closer = 1, inside = null) => {
     active = !!eye
     if (!active) return
-    const zoomed = tall !== height || closer !== zoom
-    if (!horizon.update(eye) && !zoomed) return
+    const zoomed = tall !== height || closer !== zoom, changed = flat.update(eye, inside)
+    if (!horizon.update(eye) && !zoomed && !changed) return
     revision++
     height = tall
     zoom = closer

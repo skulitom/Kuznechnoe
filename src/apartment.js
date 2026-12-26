@@ -165,6 +165,7 @@ function fittings(root, { map, textile, weave, glaze }, lights, detail, pending)
     yield* fine.steps()
     for (const mesh of fixtures.children) lighting(mesh.material, lights, shining.indexOf(mesh.material) + 1)
     root.add(fixtures)
+    if (pending) root.wallBoxes = b.boxMesh
   }
   const print = key => [ink(key), uv(key)]
   // A single piece of furniture can contain dozens of curved surfaces. Keep

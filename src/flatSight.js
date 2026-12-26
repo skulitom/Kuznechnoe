@@ -1,0 +1,78 @@
+import { flatDepth, flatHeight, flatStep, openings, roomAt, rooms, windowSpans } from './flatPlan.js'
+import { halfWidth, rise, stairBay, stairLocal } from './stairPlan.js'
+
+const floor = stairBay.sill + flatStep * rise
+const c = Math.cos(stairBay.angle), s = Math.sin(stairBay.angle)
+// Directions of x and depth on the plan, in world x and z.
+const across = [c, s], back = [s, -c]
+const stride = .12, margin = stride + .08
+
+// Any line to the street has to leave this room first. Treat every door
+// and window as open from floor to ceiling. Leave the irregular hall and
+// its foyer to the ordinary outdoor tests.
+function exits(name) {
+  const [l, a, r, b] = rooms[name]
+  const gaps = openings.filter(o => o.vertical
+    ? (o.at === l || o.at === r) && o.b > a && o.a < b
+    : (o.at === a || o.at === b) && o.b > l && o.a < r)
+  const win = windowSpans[name]
+  if (win) {
+    const { from, to } = win
+    if (from[0] === to[0]) gaps.push({ vertical: true, at: r, a: from[1], b: to[1] })
+    else gaps.push({ vertical: false, at: from[1] < 0 ? a : b, a: from[0], b: to[0] })
+  }
+  return gaps
+}
+const gaps = Object.fromEntries(['living', 'nyusha', 'balcony', 'cactus', 'kitchen', 'computer'].map(name => [name, exits(name)]))
+
+// Two planes through the eye and the jambs. Widen the gap in both
+// directions to include all eye positions within one stride. A line
+// nearly parallel to the wall needs the closer edge of that margin.
+function through({ vertical, at, a, b }, x, d) {
+  const distance = at - (vertical ? x : d), along = vertical ? d : x
+  const normal = vertical ? across : back, tangent = vertical ? back : across
+  function side(sign, end) {
+    const offset = (end - along) * sign + margin
+    const slope = Math.sign(distance) * offset / (Math.abs(distance) - Math.sign(offset) * margin)
+    return { x: slope * normal[0] - sign * tangent[0], z: slope * normal[1] - sign * tangent[1] }
+  }
+  return [side(-1, a), side(1, b)]
+}
+
+export function flatSight() {
+  let room, x, z, ways
+  function update(eye, camera) {
+    const here = camera?.isPerspectiveCamera && stairLocal(eye.x, eye.z)
+    if (here) {
+      const u = here[0] - halfWidth, d = -here[1] - flatDepth, y = eye.y - floor
+      const name = roomAt(u, d)
+      if (gaps[name]) {
+        // A wall cut by the near plane cannot be trusted.
+        const [l, a, r, b] = rooms[name], lens = camera.projectionMatrix.elements
+        const near = camera.near * Math.hypot(1, (1 + Math.abs(lens[8])) / lens[0], (1 + Math.abs(lens[9])) / lens[5])
+        if (Math.min(u - l, r - u, d - a, b - d, y, flatHeight - y) > near + margin) {
+          if (room === name && Math.hypot(eye.x - x, eye.z - z) <= stride) return false
+          room = name
+          x = eye.x
+          z = eye.z
+          ways = gaps[name].map(gap => through(gap, u, d))
+          return true
+        }
+      }
+    }
+    if (!room) return false
+    room = null
+    return true
+  }
+
+  function hidden({ min, max }) {
+    if (!room) return false
+    const left = min.x - x, right = max.x - x, front = min.z - z, rear = max.z - z
+    // Always keep the whole flat and anything that reaches into it.
+    if (left < 16 && right > -16 && front < 16 && rear > -16) return false
+    const outside = p => p.x * (p.x > 0 ? right : left) + p.z * (p.z > 0 ? rear : front) < 0
+    for (const [a, b] of ways) if (!outside(a) && !outside(b)) return false
+    return true
+  }
+  return { update, hidden }
+}
