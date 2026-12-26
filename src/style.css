@@ -1242,6 +1242,24 @@ dialog.gallery {
 #joystick.run span {
   background: var(--sun);
 }
+@media (pointer: coarse) {
+  /* Catch a thumb just off the rim without moving the centre or changing the throw. */
+  #joystick::before {
+    content: '';
+    position: absolute;
+    inset: -13px;
+    border-radius: 50%;
+  }
+}
+/* Let the side buttons recede only during a sustained push. Releasing the
+   stick or reaching for a control restores them without a delay. */
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  #app:has(#joystick.moving):not(:has(button:active, [aria-expanded='true'], #shopDoor:not([hidden]), dialog[open]))
+  #controls:not(:hover, :focus-within) :is(#phoneButton, #bagButton, #flashlight):not(.ringing, [aria-pressed='true']) {
+    opacity: 0.66;
+    transition: opacity 0.28s ease-out 1s;
+  }
+}
 /* The lake over the view while diving. Everything through it takes the colour
    of the scene, so it stays dark at night. */
 #murk {
@@ -2038,6 +2056,11 @@ dialog.gallery {
   #throw {
     right: calc(var(--gutter) + 74px);
     bottom: 192px;
+  }
+  #leaf button {
+    width: clamp(44px, (100vw - 172px) / 3, 58px);
+    height: auto;
+    aspect-ratio: 1;
   }
 }
 @media (max-height: 520px) and (pointer: coarse) {

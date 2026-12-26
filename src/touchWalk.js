@@ -5,16 +5,18 @@ import { touchStick } from './touch.js'
 export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand }) {
   const stick = el('joystick'), duck = el('duck'), jump = el('jump')
   const move = [0, 0]
-  let stickId, stickBounds, duckId, swimId
+  let stickId, stickBounds, nearest, duckId, swimId
   let stay = false, tapped, swam = false
 
   function steer(e) {
     const b = stickBounds, rim = b.width / 2
-    const { move: [x, y], runs } = touchStick(e.clientX - b.x - rim, e.clientY - b.y - b.height / 2, rim, keys.has('stickRun'))
+    const { move: [x, y], runs, reach } = touchStick(e.clientX - b.x - rim, e.clientY - b.y - b.height / 2, rim, keys.has('stickRun'), nearest)
+    nearest = Math.min(nearest, reach)
     move[0] = x
     move[1] = y
     keys[runs ? 'add' : 'delete']('stickRun')
     stick.classList.toggle('run', runs)
+    stick.classList.toggle('moving', !!(x || y))
     const out = rim * (runs ? .86 : .6)
     stick.firstChild.style.transform = 'translate(' + move[0] * out + 'px,' + move[1] * out + 'px)'
   }
@@ -23,12 +25,14 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
     move[0] = move[1] = 0
     keys.delete('stickRun')
     stick.classList.remove('run')
+    stick.classList.remove('moving')
     stick.firstChild.style.transform = ''
   }
   stick.onpointerdown = e => {
     if (stickId != null || modal.open || e.button > 0) return
     stickId = e.pointerId
     stickBounds = stick.getBoundingClientRect()
+    nearest = Infinity
     stick.setPointerCapture(stickId)
     steer(e)
   }

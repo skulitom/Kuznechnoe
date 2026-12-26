@@ -1117,6 +1117,8 @@ div.slot {
   .phoneIntro span button,
   .phone .catSwitch button,
   .phone .itemActions button,
+  .phone .deckFace.fitted button,
+  .entry.top button,
   .catWay,
   .cheatApp,
   .groceries button {

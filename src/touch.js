@@ -1,10 +1,12 @@
 // Distances are fractions of the ring, including along a diagonal. Leave a
 // little room for a resting thumb and a broad band for a steady walking pace.
-export function touchStick(x, y, rim, running) {
+export function touchStick(x, y, rim, running, from = 1) {
   const distance = Math.hypot(x, y), reach = distance / rim
-  if (reach <= .14) return { move: [0, 0], runs: false }
+  if (reach <= .14) return { move: [0, 0], runs: false, reach }
   const scale = Math.min(1, (reach - .14) / .5) / distance
-  return { move: [x * scale, y * scale], runs: reach > (running ? .95 : 1.15) }
+  // Landing just outside the ring is still a walk. Run by pushing a little farther.
+  const runs = reach > (running ? .95 : Math.max(1, from) + .15)
+  return { move: [x * scale, y * scale], runs, reach }
 }
 
 // A finger can start looking again after a pinch, but can no longer tap.
