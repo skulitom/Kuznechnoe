@@ -284,13 +284,50 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
     return { base, low, sides: { front: [sides[0][0], a], back: [sides[1][0], a + PI], left: [sides[2][0], a + PI / 2], right: [sides[3][0], a - PI / 2] } }
   }
 
+  // The narrow ochre porch beside the enclosed wing at 14 Tsentralnaya
+  // and its long brown neighbour on the front. The joinery is inferred.
+  function veranda(f, outer, { from, to, out, low, high, trim, tint, side }) {
+    const length = to - from, mid = (from + to) / 2
+    const left = from + .08, right = to - .08, edge = out - .08
+    const stop = right - (side === 'front' ? 1.1 : 0)
+    // Keep the decking on the old floor level above the stone base.
+    f.box(mid, -.004, out / 2, length, .06, out, 0x594c3c)
+    const count = round(out / .17), plank = out / count
+    for (let i = 0; i < count; i++)
+      f.box(mid, .048, (i + .5) * plank, length, .044, plank - .006, [0x87715b, 0x967f65, 0x8d8069][i % 3])
+    f.box(mid, .009, out + .023, length + .05, .123, .058, trim)
+    f.box(mid, low - .07, edge, length + .06, .147, .128, trim)
+    // End each boarded rail on a post, including the short return to
+    // the plaster. The post beyond the opening carries the last rafter.
+    const bays = max(1, round((stop - left) / 1.8))
+    const posts = Array.from({ length: bays + 1 }, (_, i) => left + i * (stop - left) / bays)
+    if (stop < right) posts.push(right)
+    for (const u of posts) {
+      f.box(u, low / 2, edge, .117, low - .104, .117, trim)
+      f.box(u, .151, edge, .153, .17, .153, trim)
+      rod(f.local(u, low - .069, edge), f.local(u, high - .054, .02), .045, trim)
+    }
+    f.box(left, .5, .076, .113, .95, .112, trim)
+    for (const y of [.124, .944]) {
+      f.box((left + stop) / 2, y, edge, stop - left, .078, .148, trim)
+      f.box(left, y, out / 2, .148, .078, out - .16, trim)
+    }
+    skin(outer, left - mid, stop - mid, .153, .918, tone(tint, 1.6), -.09)
+    for (const u of [left, right]) {
+      const toward = u === left ? 1 : -1
+      rod(f.local(u, low - .606, edge), f.local(u + toward * .511, low - .079, edge), .041, trim)
+    }
+  }
+
   // A porch or a lean-to against one side of a house. An open one has posts, a floor and a rail.
-  function lean({ base, low: ground, sides }, { side, from, to, out, high, low, walls, tint, trim, roof, paint, open, front = [], left = [], right = [], foot = .45, over = .22 }) {
+  function lean({ base, low: ground, sides }, wing) {
+    const { side, from, to, out, high, low, walls, tint, trim, roof, paint, open, front = [], left = [], right = [], foot = .45, over = .22 } = wing
     const [f, a] = sides[side], long = to - from, mid = (from + to) / 2, deep = base - ground + .5
     const face = (u, v, turn) => { const p = f.local(u, 0, v); return frame(p.x, base, p.z, a + turn) }
     const outer = face(mid, out, 0), ends = [[face(from, out / 2, PI / 2), left, 1], [face(to, out / 2, -PI / 2), right, -1]]
     const h = { walls, eave: low, tint, trim, foot }
-    if (open) {
+    if (open && wing.of === 'fourteen') veranda(f, outer, wing)
+    else if (open) {
       f.box(mid, .02, out / 2, long, .1, out, 0x8d8069)
       const n = max(1, round(long / 1.9)), post = (u, v, y) => rod(f.local(u, .02, v), f.local(u, y, v), .055, trim)
       for (let i = 0; i <= n; i++) post(from + .08 + (long - .16) * i / n, out - .08, low)

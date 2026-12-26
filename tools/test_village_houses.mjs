@@ -8,10 +8,10 @@ import { homes, wings } from '../src/tsentralnayaHomesPlan.js'
 import { village } from '../src/villageHouses.js'
 
 function build(h, porches = []) {
-  const boards = [], solid = [], sheets = [], masonry = []
+  const boards = [], solid = [], sheets = [], masonry = [], boxes = []
   const frame = (x, y, z, a) => {
     const c = Math.cos(a), s = Math.sin(a)
-    return { local: (u, v, w) => new Vector3(x + c * u - s * w, y + v, z + s * u + c * w), box() {} }
+    return { local: (u, v, w) => new Vector3(x + c * u - s * w, y + v, z + s * u + c * w), box: (...p) => boxes.push(p) }
   }
   class Batch { face() {} }
   const { house, lean, stone } = village({
@@ -22,8 +22,25 @@ function build(h, porches = []) {
   stone.face = (points, colour, uv) => masonry.push({ points, uv })
   const built = house(h)
   for (const porch of porches) lean(built, porch)
-  return { boards, solid, sheets, masonry }
+  return { boards, solid, sheets, masonry, boxes }
 }
+
+test('the porches at 14 Tsentralnaya have level decking and a post at each end of the handrail', () => {
+  const house = homes.fourteen
+  for (const wing of wings.filter(w => w.of === 'fourteen' && w.open)) {
+    const { boxes } = build(house, [wing])
+    const edge = wing.out - .08
+    const posts = boxes.filter(([, , v, , h]) => v === edge && h > 2)
+    const [u, , , span] = boxes.find(([, y, v]) => v === edge && y === .944)
+    for (const x of [u - span / 2, u + span / 2])
+      assert.ok(posts.some(([a]) => Math.abs(a - x) < .001))
+    if (wing.side === 'front') assert.ok(posts.at(-1)[0] - (u + span / 2) > 1)
+    const planks = boxes.filter(([, , , w, h]) => w === wing.to - wing.from && h === .044)
+    assert.ok(planks.length >= 12)
+    assert.ok(planks.every(([, y, , , h]) => Math.abs(y + h / 2 - .07) < .001))
+    assert.ok(Math.abs(planks.at(-1)[2] + planks.at(-1)[5] / 2 - wing.out) < .005)
+  }
+})
 
 test('each planned stove stack enters its roof and has a recessed flue within its cap', () => {
   for (const h of [...shkolnaya, ...almaz, ...gardens, ...Object.values(homes)]) {
