@@ -309,7 +309,7 @@ test('tiles go over without a copy, each piece of memory once', () => {
 
 test('the page shapes the ground itself when no worker answers', async t => {
   globalThis.Worker ??= class {}
-  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [], outcrops: [], doorways: ['door'], roads: ['street'] }
+  const data = { lakes: [], streams: [], waterways: [], infill: town.infill, crags: [], outcrops: [], doorways: ['door'], roads: ['street'], trails: { keys: [214], steps: [4], mm: new Int16Array(25) } }
   const plain = { carve: () => null }, small = heights.slice(0, 29 * 29)
   const own = groundTiles(small, plain, town.infill)
   const crew = act => {

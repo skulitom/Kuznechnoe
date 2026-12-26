@@ -25,7 +25,8 @@ import { buffersIn, waterline, waterside } from './waterside.js'
 
 // In the order in which the page wants them. It waits for the first part, so send that alone.
 onmessage = ({ data: [data, heights] }) => {
-  const H = sampler(heights)
+  const roads = roadIndex(data.roads), streams = channels(data, sampler(heights), roads)
+  const H = streams.terrain
   const banks = bankShapes(H)
   postMessage(['banks', banks])
   const bank = shoreGround(H, data.lakes), low = shoreShapes(H, data.lakes, bank)
@@ -36,7 +37,6 @@ onmessage = ({ data: [data, heights] }) => {
   postMessage(['heath', heath], [heath.buffer])
   const trees = oldGroves(H)
   postMessage(['trees', trees], trees.flatMap(buffersIn))
-  const roads = roadIndex(data.roads), streams = channels(data, H, roads)
   const growth = waterside(data.lakes, streams, H, roads)
   postMessage(['growth', growth], buffersIn(growth))
   // The blocks of the cliffs stay here as well, for the trees that stand on them.

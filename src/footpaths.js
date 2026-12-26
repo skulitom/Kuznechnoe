@@ -17,6 +17,7 @@ export function footpaths(wooded) {
     const tiles = drawn
     if (!tiles.size) return
     const ground = new Batch()
+    ground.draped = []
     // Two texels per segment, addressed by the start and count on each face.
     const columns = 512
     let total = 0
@@ -25,22 +26,35 @@ export function footpaths(wooded) {
     const data = new Float32Array(columns * rows * 8)
     let next = 0
     for (const { x, z, parts } of tiles.values()) {
-      const i = ground.vertices.length / 3
-      for (const [a, b] of [[x,z], [x,z+cell], [x+cell,z], [x+cell,z+cell]]) {
-        ground.vertices.push(a, H(a,b) + pathLift, b)
-        ground.uv.push(a, b)
+      const n = H.trailSteps?.(x, z) ?? 1, from = ground.vertices.length / 3
+      // Same half-metre triangles as the worn ground. Interpolate the four
+      // original canopy samples rather than sampling trees at each step.
+      const a = canopy(x / cell, z / cell), b = canopy(x / cell, z / cell + 1)
+      const c = canopy(x / cell + 1, z / cell), d = canopy(x / cell + 1, z / cell + 1)
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+        const u = i / n, v = j / n, X = x + cell * u, Z = z + cell * v
+        ground.vertices.push(X, H(X, Z) + pathLift, Z)
+        ground.uv.push(X, Z)
         // The integer part indexes the links, with a quarter unit left
         // for the interpolated shade. No extra vertex stream or sampler.
-        const shade = canopy(a / cell, b / cell)
+        const shade = u + v <= 1 ? a * (1 - u - v) + b * v + c * u : d * (u + v - 1) + b * (1 - u) + c * (1 - v)
         ground.colours.push(next % columns, Math.floor(next / columns), parts.length + .25 * shade)
+        if (i < n && j < n) {
+          const k = from + i * (n + 1) + j
+          ground.index.push(k, k + 1, k + n + 1, k + n + 1, k + 1, k + n + 2)
+        }
       }
-      ground.index.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
+      // Only the original coarse triangles need the wide normal filter.
+      if (n === 1) {
+        const last = ground.draped.at(-1)
+        if (last?.to === from) last.to += 4
+        else ground.draped.push({ from, to: from + 4, height: H })
+      }
       for (const s of parts)
         data.set([s.x, s.z, s.dx, s.dz, s.inv, s.r, +s.gravel, s.invLength], next++ * 8)
     }
     const field = new T.DataTexture(data, columns * 2, rows, T.RGBAFormat, T.FloatType)
     field.needsUpdate = true
-    ground.draped = [{ from: 0, to: ground.vertices.length / 3, height: H }]
     const mesh = ground.finish(scene, assets.gravel_road, {
       transparent: true, depthWrite: false, side: T.FrontSide,
     })

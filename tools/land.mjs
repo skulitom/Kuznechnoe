@@ -1,13 +1,12 @@
 // The land of the game in Node, for tools and tests that walk and climb on it: the terrain graded as on the
 // page, the cliffs, the bedrock on top of it, roads, houses, trees and what lies in the forest.
-import { gradeTerrain } from '../src/terrainPlan.js'
+import { walkingTerrain } from '../src/terrainPlan.js'
 import { readFileSync } from 'node:fs'
 import { climbable } from '../src/climbable.js'
 import { cragBlocks } from '../src/cragBlocks.js'
 import { cragField } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
 import { readHeights, readTown } from './townData.mjs'
-import { houseDistance, landCover } from '../src/fieldPlan.js'
 import { greenness } from '../src/greenness.js'
 import { hillRock } from '../src/lookout.js'
 import { surveyWoods } from '../src/mushroomPlan.js'
@@ -24,8 +23,7 @@ const bytes = name => {
   return file.buffer.slice(file.byteOffset, file.byteOffset + file.length)
 }
 export const town = readTown()
-export const { H: terrain, roads } = gradeTerrain(readHeights(), town)
-export const land = landCover(town.areas), house = houseDistance(town.buildings)
+export const { H: terrain, roads, landKind: land, nearHouse: house } = walkingTerrain(readHeights(), town)
 export const seen = greenness(new Uint8Array(bytes('greens.bin')))
 export const trees = surveyWoods(new Uint16Array(bytes('trees.bin'))), water = waterField(town.lakes)
 export const crags = cragPlan(cragFaces(town.crags, terrain), terrain, roads.blocked)

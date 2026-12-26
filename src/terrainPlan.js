@@ -1,5 +1,6 @@
 import { eastGrade } from './eastRidge.js'
 import { gradeFireStation } from './fireStationPlan.js'
+import { houseDistance, landCover } from './fieldPlan.js'
 import { cutExcavation } from './forestPlan.js'
 import { gradeGardens } from './gardenStreetsPlan.js'
 import { gradeHospital } from './hospitalPlan.js'
@@ -16,6 +17,8 @@ import { fitRailLake } from './railMarsh.js'
 import { roadIndex } from './roads.js'
 import { shopWalks } from './shopApproaches.js'
 import { gradeStadium } from './stadiumPlan.js'
+import { channels } from './streams.js'
+import { trailGround } from './trailGround.js'
 import { gradeTsentralnaya } from './tsentralnayaPlan.js'
 import { gradeVolcano } from './volcanoPlan.js'
 import { bogPlan } from './volkovskoye.js'
@@ -52,4 +55,13 @@ export function gradeTerrain(raw, data) {
   yardGrade(raw, H, roads)
   fitPonds(raw, data.lakes, roads)
   return { H, bog, paved, roads }
+}
+
+// Paths use finer triangles than the height survey. Decide where they
+// belong after the waterways, before planting or building on that ground.
+export function walkingTerrain(raw, data) {
+  const { H, bog, paved, roads } = gradeTerrain(raw, data)
+  const landKind = landCover(data.areas), nearHouse = houseDistance(data.buildings)
+  const streams = channels(data, H, roads, cut => trailGround(data, paved, landKind, nearHouse, cut))
+  return { H: streams.terrain, bog, paved, roads, streams, landKind, nearHouse }
 }

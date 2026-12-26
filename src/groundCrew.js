@@ -17,7 +17,7 @@ export function groundWorker(hire = newWorker) {
 // the roads shaped in the background. Each function gives one part once it is needed, and shapes it on
 // the page if there is no worker, if it fails, or if it stays quiet. `plan` gives the plan of
 // the streams, which the page may still be working out.
-export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops, doorways, roads: streets }, roads, heights, plan, hire = newWorker) {
+export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops, doorways, roads: streets, trails }, roads, heights, plan, hire = newWorker) {
   const arrived = {}, parts = {}
   for (const name of ['banks', 'shore', 'high', 'heath', 'trees', 'growth', 'cliffs', 'stones', 'late', 'tiles', 'stands', 'grass', 'little', 'groves']) parts[name] = new Promise(resolve => { arrived[name] = resolve })
   let worker
@@ -33,7 +33,7 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops,
     worker.onmessage = ({ data: [name, part] }) => arrived[name]?.(part)
     worker.onerror = worker.onmessageerror = stop
     if (worker.failed) stop()
-    else worker.postMessage([{ lakes, streams, waterways, infill, crags, outcrops, doorways, roads, streets }, heights])
+    else worker.postMessage([{ lakes, streams, waterways, infill, crags, outcrops, doorways, roads, streets, trails }, heights])
   } catch { stop() }
   async function get(name, here, limit = 1500) {
     let late

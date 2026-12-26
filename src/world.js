@@ -1,4 +1,4 @@
-import { gradeTerrain } from './terrainPlan.js'
+import { walkingTerrain } from './terrainPlan.js'
 import { sceneOutput } from './sceneOutput.js'
 import { slimText } from './shaderText.js'
 import { fireworkView } from './fireworkView.js'
@@ -71,7 +71,7 @@ import { creekStones, creekWood, groveBox } from './creekWood.js'
 import { homeWood } from './homeWood.js'
 import { reedCanopy } from './railReeds.js'
 import { marshPlants } from './marshPlants.js'
-import { channels, banks } from './streams.js'
+import { banks } from './streams.js'
 import { groundCrew, groundWorker } from './groundCrew.js'
 import { shoreGrowth } from './shorePlants.js'
 import { sow, strewStones, waterline, waterside } from './waterside.js'
@@ -102,7 +102,7 @@ import { bottleSpots, partField, partSpots } from './partField.js'
 import { woodPlants } from './woodPlants.js'
 import { boulderPlants, knollField } from './knollPlants.js'
 import { birdCherries } from './birdCherry.js'
-import { fieldPlan, houseDistance, landCover, planted } from './fieldPlan.js'
+import { fieldPlan, planted } from './fieldPlan.js'
 import { greenness } from './greenness.js'
 import { edgePlants } from './edgePlants.js'
 import { nettleBeds, plantainSpots } from './weedPlan.js'
@@ -207,7 +207,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const [data, elevation, beyond] = await geography
   await progress.stage('terrain')
   const raw = new Int16Array(elevation)
-  const { H, bog, paved, roads } = gradeTerrain(raw, data)
+  const { H, bog, paved, roads, streams, landKind, nearHouse } = walkingTerrain(raw, data)
   assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
   assets.bog.magFilter = T.LinearFilter
   assets.bog.minFilter = T.LinearMipmapLinearFilter
@@ -221,10 +221,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
   // The paving at the staircases came later. What is sown before it keeps its place and gets trimmed.
   const doorways = [...pavedYards(data), forkMouth], trodden = roadIndex([...paved, ...doorways])
-  // Let the worker begin at once, because the page needs the first rocks soon.
-  const ground = groundCrew({ ...data, doorways }, paved, raw, () => streams, digger && (() => digger))
+  const ground = groundCrew({ ...data, doorways, trails: streams.trails }, paved, raw, () => streams, digger && (() => digger))
   woodland.then(ground.survey, () => {})
-  const streams = channels(data, H, roads)
   await breathe()
   const tracks = trackTexture(painting)
   assets.grits = gritTexture(painting, small || software ? 512 : 1024)
@@ -429,10 +427,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
   for (const [line, width] of [...doorways, ...shops.flatMap(shop => shop.doorsteps)]) walks.keepClear(line, width)
   walks.trim(plants.shrubs, 8)
-  await rest()
-  const landKind = landCover(data.areas)
-  await rest()
-  const nearHouse = houseDistance(data.buildings)
   await rest()
   birdCherries(plants.shrubs, (x, z) => (landKind(x, z) === 1 || landKind(x, z) === 2) && nearHouse(x, z) > 25 && !exposed(x, z), streams.treeGround)
   // More of the short grass comes up in the openings of the woods, once the trees are planted.

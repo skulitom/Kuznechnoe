@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { surveyCells, terrainHalf, terrainSize, tileGrid, tilesAcross } from './terrainGrid.js'
 import { indexedNormals } from './meshNormals.js'
+import { trailHeight } from './trailGround.js'
 import { inStrips } from './stretches.js'
 import { findPond } from './forestPondPlan.js'
 import { pondEdges } from './pondPlan.js'
@@ -94,8 +95,9 @@ function reach(line, kind, H) {
   return samples
 }
 
-export function channels(data, H, roads) {
-  // `cut` marks the same squares as `cells`, for the many plants that ask only that. It says 2 where water runs.
+export function channels(data, H, roads, planTrails) {
+  // `cut` marks the same squares as `cells`. 2 means running water and
+  // 3 is dry woodland already included in the ground height sampler.
   const cells = new Map(),
     cut = new Uint8Array(surveyCells ** 2),
     lines = [],
@@ -166,6 +168,10 @@ export function channels(data, H, roads) {
         }
     }
   }
+  // Water has first choice of squares. The worker receives the exact same
+  // dry squares and heights as the page, without needing the land-use map.
+  const trails = data.trails ?? planTrails?.(cut)
+  if (trails) H = trailHeight(H, trails, cut, register)
   function nearest(x, z, radius = 0) {
     const cx = cell(x), cz = cell(z)
     // Most of the finely sampled shore and road verges contain no stream.
@@ -234,7 +240,12 @@ export function channels(data, H, roads) {
     return reach && reach.dist < reach.width + 2.14
   }
   // Banks of the wild ponds change slowly enough for steps of a metre.
-  const fine = (cx, cz) => ditchCells.has(key(cx, cz)) ? vergeSubdivisions : ponds.has(cx, cz) && !cells.get(key(cx, cz)).length ? 4 : 8
+  function fine(cx, cz) {
+    const id = key(cx, cz)
+    if (cut[id] === 3) return H.trailSteps(cx * spacing - terrainHalf, cz * spacing - terrainHalf)
+    if (ditchCells.has(id)) return vergeSubdivisions
+    return ponds.has(cx, cz) && !cells.get(id).length ? 4 : 8
+  }
   function vertexOffset(x, z) {
     const h = H(x, z)
     return (shape(x, z, h)?.y ?? h) - h
@@ -243,7 +254,8 @@ export function channels(data, H, roads) {
   // profile instead leaves gaps on steep banks and at the ditch lips.
   function treeGround(x, z) {
     const raw = H(x, z)
-    if (!cut[grid(x, z)]) return raw
+    const kind = cut[grid(x, z)]
+    if (!kind || kind === 3) return raw
     const step = spacing / fine(cell(x), cell(z))
     const a = Math.floor(x / step) * step,
       b = Math.floor(z / step) * step
@@ -259,7 +271,8 @@ export function channels(data, H, roads) {
   }
   function floor(x, z, h) {
     if (railLake && onMat(x, z, railLake[1])) return Math.max(h, matFloor(x, z))
-    if (!cut[grid(x, z)]) return h
+    const kind = cut[grid(x, z)]
+    if (!kind || kind === 3) return h
     const raw = H(x, z)
     // Gravel overlaps the foot of the birch ridge. Follow the higher
     // face all the way to the edge, even below the usual 9 cm cutoff.
@@ -271,7 +284,7 @@ export function channels(data, H, roads) {
     if (mouth(x, z) || (z <= -151 && railShore?.contains(x, z))) return treeGround(x, z)
     return shape(x, z, raw)?.y ?? h
   }
-  // Subdivide only cells touching a bank, stream or drainage ditch. The border vertices lie
+  // Subdivide only cells touching water, drainage or a woodland trail. The border vertices lie
   // on the original terrain triangles. Both levels share the same rim.
   function carve(row, col, g, original, banks) {
     const patch = tiles.get(row * tilesAcross + col)
@@ -316,13 +329,13 @@ export function channels(data, H, roads) {
     let k = tilePoints, first = k, start = cursor
     for (let c = 0; c < patch.length; c++) {
       const [cx, cz] = patch[c]
-      const n = fine(cx, cz)
+      const n = fine(cx, cz), trail = cut[key(cx, cz)] === 3
       for (let j = 0; j <= n; j++)
         for (let i = 0; i <= n; i++) {
           const x = (cx + i / n) * spacing - terrainHalf,
             z = (cz + j / n) * spacing - terrainHalf,
             h = H(x, z)
-          const s = shape(x, z, h)
+          const s = trail ? null : shape(x, z, h)
           positions[3 * k] = x
           positions[3 * k + 1] = s?.y ?? h
           positions[3 * k + 2] = z
@@ -383,7 +396,7 @@ export function channels(data, H, roads) {
   }
   const inPond = (x, z) => ponds.inside(x, z)
   const pondGround = (x, z) => ponds.sample(x, z, H(x, z))?.y ?? H(x, z)
-  return { inPond, pondGround, nearest, lines, floor, carve, inside, frozen, shoreHeight, treeGround, railLake, ridgeGrid }
+  return { terrain: H, trails, inPond, pondGround, nearest, lines, floor, carve, inside, frozen, shoreHeight, treeGround, railLake, ridgeGrid }
 }
 
 // Keep banks passable.

@@ -5,14 +5,14 @@ const side = 1404, half = side / 2
 const clamp = t => Math.min(1, Math.max(0, t))
 const verge = .65
 
-function distanceSquared(s, x, z) {
+export function distanceSquared(s, x, z) {
   const u = x - s.x, v = z - s.z
   const t = clamp((u * s.dx + v * s.dz) * s.inv)
   return (u - t * s.dx) ** 2 + (v - t * s.dz) ** 2
 }
 
 // `wooded` tells where a path runs under trees. The worker for the ground starts from the `ways` of the page.
-export function pathTiles(wooded, given = []) {
+export function pathTiles(wooded, given = [], margin = verge) {
   const drawn = new Map(), bare = new Map(), ways = []
   // Most plants stand in a square without any path. One look at this table settles that.
   const crossed = new Uint8Array(side * side)
@@ -31,7 +31,7 @@ export function pathTiles(wooded, given = []) {
     ways.push([points.map(({ x, z }) => ({ x, z })), width, tiles === bare])
     const r = width * .5
     // Allow for scattered grit and tufts leaning in from the verge.
-    const reach = r + verge
+    const reach = r + margin
     for (let i = 1; i < points.length; i++) {
       const { x, z } = points[i - 1]
       const dx = points[i].x - x, dz = points[i].z - z
