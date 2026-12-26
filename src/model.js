@@ -571,6 +571,10 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       s += len
     }
     if (profile) profile.record(first, batch.vertices.length / 3, width, s / repeat * (flareEnd(points) ? -1 : 1))
+    // The low sand under a shortcut has a frayed edge too, but no wheel
+    // profile or flared end. Keep it below the walk and out of the road index.
+    else if (batch === roads && width >= 1 && dy > 0 && dy < .034 && !offset)
+      profiles.get(roads).record(first, batch.vertices.length / 3, width, 0)
   }
   const roseRoad = new Batch(),
     forestLane = new Batch(),

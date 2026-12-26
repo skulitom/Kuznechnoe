@@ -233,7 +233,8 @@ export const shoulderWear = `
     float sand = texture2D(aggregate, courtXY * .185).g - .266;
     float side = min(vMapUv.x, 1. - vMapUv.x) * vRoadSize.x;
     // Trodden earth beside Gagarina, and wide shoulders. They narrow to nothing at the ends.
-    float wide = max(smoothstep(8.9, 9.1, vRoadSize.x), step(2.5, vRoadSize.x) * step(vRoadSize.x, 2.7));
+    bool low = vRoadSize.y == 0.;
+    float wide = low ? 0. : max(smoothstep(8.9, 9.1, vRoadSize.x), step(2.5, vRoadSize.x) * step(vRoadSize.x, 2.7));
     side -= 1.7 * wide * (1. - smoothstep(0., .8, min(vMapUv.y, vRoadSize.y - vMapUv.y)));
     float rim = side + .62 * grit + .51 * fine + .96 * sand - .094;
     bool past = rim < 0.;
@@ -245,5 +246,13 @@ export const shoulderWear = `
     vec3 soil = mix(vec3(.29,.2,.142), vec3(.47,.36,.272), smoothstep(-.16,.15,sand + .2 * grit));
     diffuseColor.rgb = mix(loose, soil * clamp(1. + .15 * fine + .4 * grit, .6, 1.4), packed) * (.8 + .2 * smoothstep(0.,.28,rim));
     stony = past ? 1. : mix(.52, .16, packed);
+    if (low && !past) {
+      // A thin lip of grit left by the passing tyres. The sandy apron
+      // behind it keeps the local colour and merges into the footpath.
+      float bank = smoothstep(.015, .36, rim);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vColor.rgb * clamp(.94 + .32*grit + .57*sand, .7, 1.16), bank);
+      stony = mix(stony, .09, bank);
+      sandy = .49 * bank;
+    }
   }
 `
