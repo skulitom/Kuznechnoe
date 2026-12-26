@@ -99,16 +99,16 @@ export function prepareFacades(renderer, scene) {
 // furnish it, and `dry` tells when the workers have painted what it ordered.
 export async function drawLater(renderer, scene, camera, queue, streets, rooms = [], eye = () => camera.position, frame = () => new Promise(requestAnimationFrame), now = () => performance.now()) {
   const dot = new WebGLRenderTarget(1, 1), prepared = new Set(), spot = new Vector3()
-  // Streets and rooms take turns with the walk, each with a little time in a frame.
-  function pace() {
-    let began = now()
-    return async wait => {
-      if (!wait && now() - began < 3) return
-      await frame()
-      began = now()
-    }
+  // Two independent requests for the next frame would both get the same one.
+  // Share the time for sheets and reserve separate refreshes for geometry.
+  let began, turn = Promise.resolve()
+  async function rest(wait) {
+    if (!wait && now() - began < 3) return
+    turn = turn.then(() => frame())
+    await turn
+    began = now()
   }
-  async function send(surfaces, rest, moved) {
+  async function send(surfaces, moved) {
     let sent = 0
     for (const part of portions(surfaces)) {
       for (const strokes of part.flatMap(strokesOf)) await inSlices(strokes)
@@ -149,7 +149,6 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
   }
   // Only things with programs of their own can be drawn. Come back for the others.
   async function outdoors() {
-    const rest = pace()
     // A block away, a different street may be just behind the walker.
     // Keep the order through turns and small steps, then reconsider only
     // the unsent part, including anything whose program has arrived since.
@@ -162,10 +161,10 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
       const some = [], others = []
       for (const object of left) (queue.there(object) ? some : others).push(object)
       if (!some.length) {
-        await rest(true)
+        await frame()
         if (!moved()) continue
       }
-      const remaining = some.length ? await send(some, rest, moved) : []
+      const remaining = some.length ? await send(some, moved) : []
       if (remaining) {
         ;({ x, z } = eye())
         left = nearestFirst(remaining.concat(others), { x, z })
@@ -186,16 +185,16 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
     }
   }
   async function indoors() {
-    const rest = pace()
     for (let i = 0; i < rooms.length; i++) {
       if (!built.length) await new Promise(resolve => { wake = resolve })
       const room = nearest(built).next().value
-      while (!room.surfaces.every(queue.there)) await rest(true)
+      while (!room.surfaces.every(queue.there)) await frame()
       await sheets.get(room)
-      await send(room.surfaces, rest)
+      await send(room.surfaces)
     }
   }
   await frame()
+  began = now()
   await Promise.all([outdoors(), furnish(), indoors()])
   // Goods that are not on any shelf yet.
   for (const strokes of unpainted()) await inSlices(strokes)

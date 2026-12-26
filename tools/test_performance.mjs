@@ -2902,6 +2902,26 @@ test('the warm-up budget separates texture uploads even when a group fits in a s
   assert.deepEqual(seen, [[1, wall], [2, light], [3, 'draw']])
 })
 
+test('a shop and a street never send geometry in the same animation frame', async () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), draws = []
+  const street = new T.Mesh(new T.BoxGeometry()), shop = street.clone()
+  scene.add(street, shop)
+  // Browsers call everyone waiting for the next refresh together.
+  let refresh = 0, waiting
+  const frame = () => waiting ??= new Promise(resolve => setImmediate(() => {
+    refresh++
+    waiting = null
+    resolve()
+  }))
+  const renderer = {
+    shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+    render(scene) { draws.push([refresh, scene.children[0].id]) },
+  }
+  const queue = { there: () => true, add() {} }
+  await drawLater(renderer, scene, camera, queue, () => [street], [{ surfaces: [shop] }], undefined, frame, () => 0)
+  assert.deepEqual(draws, [[2, street.id], [3, shop.id]])
+})
+
 test('the room nearest to the walker is ready first, and no room waits for the streets', async () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(), log = []
   const thing = name => Object.assign(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(9000 * 3), 3))), { name })
