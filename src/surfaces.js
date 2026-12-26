@@ -447,9 +447,33 @@ export function cast({ data, count }, x, y, z, dx, dy, dz, far) {
 }
 
 // Height of the ground as it is drawn, close to a point on the simplified one.
+const under = (faces, x, y, z) => cast(faces, x, y + .45, z, 0, -1, 0, .8)?.y
 export function drawnGround(surfaces, x, y, z) {
   if (!surfaces.ready) return
-  return cast(surfaces.collect(x - .1, y - .4, z - .1, x + .1, y + .5, z + .1), x, y + .45, z, 0, -1, 0, .8)?.y
+  return under(surfaces.collect(x - .1, y - .4, z - .1, x + .1, y + .5, z + .1), x, y, z)
+}
+
+// All the pieces of one break settle together. Search the scene once and
+// cast against those faces for every splinter and drop. A fall from high up
+// can scatter pieces well outside the first patch. Keep those searches local too.
+export function impactGround(surfaces, x, y, z) {
+  if (!surfaces?.ready) return
+  const patches = [], radius = 2
+  function patch(x, z) {
+    const r = radius + .1
+    const faces = surfaces.collect(x - r, y - .4, z - r, x + r, y + .5, z + r)
+    patches.push({ x, z, faces })
+    return faces
+  }
+  const home = patch(x, z)
+  return (u, v) => {
+    if (Math.abs(u - x) <= radius && Math.abs(v - z) <= radius) return under(home, u, y, v)
+    for (let i = 1; i < patches.length; i++) {
+      const p = patches[i]
+      if (Math.abs(u - p.x) <= radius && Math.abs(v - p.z) <= radius) return under(p.faces, u, y, v)
+    }
+    return under(patch(u, v), u, y, v)
+  }
 }
 
 // Only the sheets of ground: soil, roads, paving and pitches, which lie a few centimetres above

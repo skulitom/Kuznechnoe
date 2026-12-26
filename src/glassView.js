@@ -78,13 +78,14 @@ function spill(item, size, way) {
   return { spots, index }
 }
 
-// `ground` is the height of what you see near a place, if it is known.
-export function glassView(scene, reduced, ground = () => undefined) {
+// Get fresh ground for a break, and again when the final height becomes known.
+export function glassView(scene, reduced, groundAt = () => undefined) {
   let shards
   const broken = new Map(), free = [], matrix = new T.Matrix4(), turn = new T.Quaternion(), euler = new T.Euler(), at = new T.Vector3(), scale = new T.Vector3(), tint = new T.Color()
   function begin() {
     shards = new T.InstancedMesh(splinter(), paint(), most)
     shards.instanceColor = new T.InstancedBufferAttribute(new Float32Array(3 * most), 3)
+    shards.count = 0
     shards.name = 'broken glass'
     shards.frustumCulled = false
     matrix.makeScale(0, 0, 0)
@@ -94,18 +95,21 @@ export function glassView(scene, reduced, ground = () => undefined) {
     }
     scene.add(shards)
   }
-  const level = (x, y, z) => {
-    const seen = ground(x, y + .12, z)
-    return Number.isFinite(seen) && abs(seen - y) < .4 ? seen : y
+  function levels({ x, z }, y) {
+    const ground = groundAt(x, y + .12, z)
+    return (u, v) => {
+      const seen = ground?.(u, v)
+      return Number.isFinite(seen) && abs(seen - y) < .4 ? seen : y
+    }
   }
   // Roads and paving lie a little above the simplified ground. Until that is measured, a little higher
   // will do: glass under the road is not seen at all.
   const known = item => item.b !== undefined || item.seen !== undefined
   const bottom = item => item.y + (item.b !== undefined ? 0 : item.seen ?? .04)
   // Over the ground it lies on, and not across the edge of a step.
-  function wetten({ geometry, position: { x, y, z }, userData }) {
+  function wetten({ geometry, position: { x, y, z }, userData }, level) {
     const p = geometry.attributes.position, shown = [], { index } = userData
-    for (let i = 0; i < p.count; i++) p.setY(i, level(x + p.getX(i), y, z + p.getZ(i)) - y + .006)
+    for (let i = 0; i < p.count; i++) p.setY(i, level(x + p.getX(i), z + p.getZ(i)) - y + .006)
     for (let i = 0; i < index.length; i += 3) {
       const [a, b, c] = [p.getY(index[i]), p.getY(index[i + 1]), p.getY(index[i + 2])]
       if (max(a, b, c) - min(a, b, c) < .05) shown.push(index[i], index[i + 1], index[i + 2])
@@ -120,21 +124,23 @@ export function glassView(scene, reduced, ground = () => undefined) {
     // Where it broke, seen from where the pieces end up, and where they are thrown.
     const from = drop ?? (last ? [0, .05, 0] : [0, 0, 0]), l = drop && sqrt(drop[3] ** 2 + drop[5] ** 2) || 1
     const way = inBin || !last ? [0, 0] : drop ? [1.1 * drop[3] / l, 1.1 * drop[5] / l] : last.length === 7 ? [.13 * last[3], .13 * last[5]] : [0, 0]
+    const level = !inBin && levels(item, low)
     const parts = pieces(item, inBin ? 12 : each[kind], inBin ? .1 : 1, way).map((p, i) => {
       const index = free.pop()
       if (index === undefined) return
+      shards.count = max(shards.count, index + 1)
       // Down to the ground, and a little way along it.
       const high = max(.02, from[1]), t = (p.vy + sqrt(p.vy ** 2 + 2 * gravity * high)) / gravity, slide = .09 * (1 + p.lean), X = x + from[0] + p.vx * (t + slide), Z = z + from[2] + p.vz * (t + slide)
       tint.setHex(glass).lerp(white, .25 + .45 * p.lean)
       shards.setColorAt(index, tint)
-      return { ...p, index, t, X, Z, Y: (inBin ? low + .02 * p.lean : level(X, low, Z)) + .004, wide: .036 * p.size, spin: (i % 2 ? 1 : -1) * (9 + 14 * p.lean) }
+      return { ...p, index, t, X, Z, Y: (inBin ? low + .02 * p.lean : level(X, Z)) + .004, wide: .036 * p.size, spin: (i % 2 ? 1 : -1) * (9 + 14 * p.lean) }
     }).filter(Boolean)
     shards.instanceColor.needsUpdate = true
     const group = new T.Group(), { base, neck, wide } = pair(kind, id), material = paint({ color: glass, opacity: .66, flatShading: false }), ends = []
     for (const [i, form] of [base, neck].entries()) {
       if (!form || inBin && i) continue
       const { vx, vz, turn, lean } = pieces({ s: item.s + 77 * (i + 1) }, 1, .35, way)[0], mesh = new T.Mesh(form, material), X = x + .45 * vx, Z = z + .45 * vz
-      ends.push({ mesh, X, Z, Y: inBin ? low : level(X, low, Z), yaw: turn, tip: i ? PI / 2 : .5 * lean ** 3, up: i ? .42 * wide : .002 + .5 * wide * lean ** 3 })
+      ends.push({ mesh, X, Z, Y: inBin ? low : level(X, Z), yaw: turn, tip: i ? PI / 2 : .5 * lean ** 3, up: i ? .42 * wide : .002 + .5 * wide * lean ** 3 })
       group.add(mesh)
     }
     let puddle
@@ -147,7 +153,7 @@ export function glassView(scene, reduced, ground = () => undefined) {
       puddle = new T.Mesh(form, new T.MeshPhongMaterial({ userData: late, vertexColors: true, color: tint.setHex(wet).multiplyScalar(thick ? .9 : .32), transparent: true, opacity: 0, depthWrite: false, shininess: 60, specular: 0x54585a, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }))
       puddle.position.set(x, low, z)
       puddle.userData.index = index
-      wetten(puddle)
+      wetten(puddle, level)
       puddle.userData.full = thick ? .85 : .5
       group.add(puddle)
     }
@@ -157,12 +163,12 @@ export function glassView(scene, reduced, ground = () => undefined) {
   }
   // The ground has been measured since: everything goes down, or up, to where it lies.
   function settle(b) {
-    const low = bottom(b.item)
-    for (const p of b.parts) p.Y = level(p.X, low, p.Z) + .004
-    for (const e of b.ends) e.Y = level(e.X, low, e.Z)
+    const low = bottom(b.item), level = levels(b.item, low)
+    for (const p of b.parts) p.Y = level(p.X, p.Z) + .004
+    for (const e of b.ends) e.Y = level(e.X, e.Z)
     if (b.puddle) {
       b.puddle.position.y = low
-      wetten(b.puddle)
+      wetten(b.puddle, level)
     }
     b.sure = true
     b.done = false
@@ -174,6 +180,7 @@ export function glassView(scene, reduced, ground = () => undefined) {
       free.push(index)
     }
     shards.instanceMatrix.needsUpdate = true
+    if (free.length === most) shards.count = 0
     scene.remove(b.group)
     b.material.dispose()
     b.puddle?.geometry.dispose()

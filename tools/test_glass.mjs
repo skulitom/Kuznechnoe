@@ -9,6 +9,7 @@ import { blow, emptyBottles, glassKind, isGlass, pieces, withstands } from '../s
 import { newOpenings } from '../src/litterPlan.js'
 import { bottleSpots } from '../src/partField.js'
 import { pocket } from '../src/pocket.js'
+import { drawnGround, impactGround, surfaces } from '../src/surfaces.js'
 import { flight, tossPlay } from '../src/toss.js'
 import { along, readThing, writeThing } from '../src/tossPlan.js'
 import { deckId } from '../src/tapeList.js'
@@ -174,7 +175,7 @@ test('bins are emptied and glass is swept up while nobody is there to see it', (
 })
 
 test('broken glass is drawn once for everybody, lies on the ground you see, and is cleared away', () => {
-  const scene = new T.Scene(), draw = glassView(scene, false, (x, y, z) => .07), items = new Map(), at = new T.Matrix4()
+  const scene = new T.Scene(), draw = glassView(scene, false, () => () => .07), items = new Map(), at = new T.Matrix4()
   const lie = (id, k, more) => items.set(id, { x: 0, y: 0, z: 0, k, r: isRest(k) ? 1 : food(k).portions, s: 50 + id, a: 0, g: 1, legs: [[0, 1.4, 2, 0, -6, -8, .2]], crash: .2, time: .2, age: 0, ...more })
   const shown = () => {
     const mesh = scene.getObjectByName('broken glass'), all = []
@@ -207,6 +208,43 @@ test('broken glass is drawn once for everybody, lies on the ground you see, and 
     g.computeBoundingBox()
     assert.ok(g.boundingBox.min.y > -.003 && g.boundingBox.max.y < .12 && g.boundingBox.max.z - g.boundingBox.min.z > .15, id)
   }
+})
+
+test('one ground search serves a full bottle, with a fresh height after settling', () => {
+  const scene = new T.Scene(), slope = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshLambertMaterial())
+  slope.rotation.x = -Math.PI / 2 + .04
+  scene.add(slope)
+  const ground = surfaces(scene), { collect } = ground
+  let visits = 0
+  ground.collect = (...args) => { visits++; return collect(...args) }
+  assert.equal(impactGround(ground, 0, .12, 0), undefined)
+  ground.prepare(Infinity)
+  const draw = glassView(scene, false, (x, y, z) => impactGround(ground, x, y, z))
+  const item = { k: 'pepsi', x: 0, y: 0, z: 0, s: 51, r: 1, g: 1, crash: 0, age: 3 }
+  const items = new Map([[1, item]])
+  draw(items)
+  const shards = scene.getObjectByName('broken glass')
+  assert.equal(visits, 1)
+  assert.equal(shards.count, 30)
+  item.seen = 0
+  draw(items)
+  draw(items)
+  assert.equal(visits, 2)
+  const at = new T.Matrix4()
+  for (let i = 0; i < shards.count; i++) {
+    shards.getMatrixAt(i, at)
+    const [x, y, z] = at.elements.slice(12, 15)
+    assert.ok(Math.abs(y - .004 - drawnGround(ground, x, .12, z)) < 1e-6)
+  }
+  items.clear()
+  draw(items)
+  assert.equal(shards.count, 0)
+  // A neck or shard from a high wall can land outside the first patch.
+  const height = impactGround(ground, 0, .12, 0), before = visits
+  for (const x of [6, 6.2, -5, -5.1, 0]) {
+    assert.equal(height(x, 1), drawnGround({ready: true, collect}, x, .12, 1))
+  }
+  assert.equal(visits - before, 2)
 })
 
 test('empty bottles lie among the litter to be picked up, thrown away or broken', () => {

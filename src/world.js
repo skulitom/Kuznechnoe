@@ -20,7 +20,7 @@ import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
 import { story } from './gameMode.js'
 import { pickerGlade, pickerGladeAt, pickerPlay } from './pickerPlan.js'
-import { drawnGround, groundSheets, surfaces } from './surfaces.js'
+import { drawnGround, groundSheets, impactGround, surfaces } from './surfaces.js'
 import { partySize } from './partyPlayers.js'
 import { televisions } from './television.js'
 import { monitorGlass } from './computer.js'
@@ -704,7 +704,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const showAngels = angelView(scene, { reduced, ready: model => addVisitor(model) })
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
-  const showGlass = glassView(scene, reduced, (x, y, z) => paving && drawnGround(paving, x, y, z))
+  const showGlass = glassView(scene, reduced, (x, y, z) => impactGround(paving, x, y, z))
   const showThings = thingView(scene, reduced), showCooking = cookView(scene, reduced)
   const showCrackers = crackerView(scene, reduced), showConfetti = popperView(scene, reduced), showStones = looseRockView(scene)
   campLogs(scene, floor, season)
