@@ -95,22 +95,48 @@ function workshop(ctx, y) {
   shedDoor(ctx.frame(...p(0, .12, shed.w / 2), lot.a), ctx.garageBatches, 3.27, 2.39, 0x757c7a, 2)
 }
 
-function portable({ frame, garageBatches }, y) {
+function portable({ frame, garageBatches, solid }, y) {
   const { box, local: p } = frame(cabin.x, y, cabin.z, cabin.a)
   const blue = 0x375f94, v = cabin.d / 2
   box(0, 1.72, 0, 10, 2.74, cabin.d, 0xd9dddb)
   for (const h of [.39, 3.09]) box(0, h, 0, 10.16, .17, cabin.d + .16, blue)
-  box(0, 3.21, 0, 10, .18, cabin.d, zinc)
-  garageBatches.cover(p(-5.08, 3.21, v + .08), p(5.08, 3.21, v + .08), p(-5.08, 3.37, -v - .08), zinc)
-  for (let x = -5; x <= 5; x += 2.5) box(x, 1.73, v, .096, 2.69, .11, blue)
+  // The old level slab cut through the front half of the corrugated
+  // sheets. Close the space between their downslope and the top rail.
+  const half = cabin.w / 2 + .08, reach = v + .08
+  const edge = (x, z) => p(x, z > 0 ? 3.21 : 3.37, z)
+  garageBatches.cover(edge(-half, reach), edge(half, reach), edge(-half, -reach), zinc)
+  const fascia = (x, z, X, Z) => solid.face([p(x, 3.175, z), p(X, 3.175, Z), edge(X, Z), edge(x, z)], zinc)
+  for (const k of [-1, 1]) {
+    fascia(-k * half, k * reach, k * half, k * reach)
+    fascia(k * half, k * reach, k * half, -k * reach)
+  }
+  // Carry the existing panel divisions round to the railway side.
+  for (let x = -5; x <= 5; x += 2.5) {
+    box(x, 1.73, v, .096, 2.69, .11, blue)
+    box(x, 1.73, -v, .062, 2.66, .061, blue)
+  }
+  for (const k of [-1, 1]) box(5 * k, 1.73, 0, .061, 2.66, .05, blue)
   for (const x of [-3.8, 1.2]) {
     box(x, 1.54, v + .045, 1.14, 2.17, .083, blue)
     box(x, 1.54, v + .097, 1, 2.05, .05, 0xcdd4d4)
+    box(x, .626, v + .127, .98, .182, .025, 0x939ca0)
+    box(x, 2.644, v + .089, 1.21, .062, .221, blue)
     box(x + .4, 1.39, v + .15, .08, .18, .08, 0x464847)
   }
   for (const x of [-2.04, -.88, 3.6]) {
-    box(x, 2.13, v + .043, .89, 1.13, .079, 0x274361)
-    for (let i = 0; i < 7; i++) box(x, 1.68 + i * .15, v + .11, .93, .068, .07, blue)
+    // Seven pressed louvres set into the blue frame. The folds leave
+    // a dark slot visible under each blade from the crossing.
+    box(x, 2.13, v + .043, .89, 1.13, .079, 0x223447)
+    for (const k of [-1, 1]) {
+      box(x + k * .455, 2.13, v + .103, .047, 1.138, .136, blue)
+      box(x, 2.13 + k * .548, v + .103, .92, .046, .136, blue)
+    }
+    for (let i = -3; i <= 3; i++) {
+      const at = (k, h, d) => p(x + k * .44, 2.13 + i * .148 + h, v + d)
+      const l = at(-1, -.032, .165), r = at(1, -.032, .165)
+      solid.face([l, r, at(1, .07, .078), at(-1, .07, .078)], 0x4a739a)
+      solid.face([l, at(-1, -.062, .165), at(1, -.062, .165), r], blue)
+    }
   }
   for (const s of [-1, 1]) {
     box(5, 1.71, v * s, .118, 2.72, .13, blue)
