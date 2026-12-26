@@ -179,7 +179,7 @@ function shape(capped, turn) {
     const across = Math.atan2(sin(a - b), cos(a - b)) * .033
     return sum + depth * exp(-(across * across + (y - h) ** 2) / (size * size))
   }, 0)
-  function strip(points, row, shade = 0) {
+  function strip(points, row, socket = false) {
     const first = positions.length / 3
     points.forEach(([y, r], i) => {
       const [y0, r0] = points[Math.max(0, i - 1)], [y1, r1] = points[Math.min(points.length - 1, i + 1)]
@@ -192,10 +192,14 @@ function shape(capped, turn) {
           across = (dent(a + .01, y) - dent(a - .01, y)) / (.02 * r)
           along = (dent(a, y + .0005) - dent(a, y - .0005)) / .001
         }
-        positions.push(c * (r - d), y, s * (r - d))
+        // The insert sits in a flat cut in the moulded button. Leave space
+        // behind the orifice so the plastic doesn't fill the recessed jet.
+        const cut = socket && Math.abs(y - nozzle[1]) < .0053 && s * r < -.0072
+        positions.push(c * (r - d), y, cut ? -.0072 : s * (r - d))
         const nx = c * out - s * across, ny = up + along, nz = s * out + c * across, n = hypot(nx, ny, nz)
-        normals.push(nx / n, ny / n, nz / n)
-        uvs.push(.75 - j / sides + turn, row == null ? 1 - sheet / height * (top - y) / (top - bottom) : 1 - (row + shade * i) / height)
+        if (cut) normals.push(0, 0, -1)
+        else normals.push(nx / n, ny / n, nz / n)
+        uvs.push(.75 - j / sides + turn, row == null ? 1 - sheet / height * (top - y) / (top - bottom) : 1 - row / height)
       }
     })
     for (let i = 0; i + 1 < points.length; i++) for (let j = 0; j < sides; j++) {
@@ -209,11 +213,16 @@ function shape(capped, turn) {
   strip([[top, .033], [.158, .0339], [.16, .0342], [.1618, .0338], [.1625, .0325]], steel)
   strip([[.1625, .0325], [.1655, .0312], [.1688, .0278], [.171, .0225], [.172, .0165]], steel)
   if (capped) {
-    strip([[.1622, .0318], [.164, .0322], [.198, .0303], [.2022, .029], [.2044, .026], [canTall, .021], [canTall, 0]], coat)
+    strip([[.1622, .0318], [.1634, .0322], [.1655, .0322], [.1662, .0314], [.167, .0318], [.198, .0303],
+      [.2022, .029], [.2044, .026], [canTall, .024], [canTall, .022], [.2042, .021], [.2041, 0]], coat)
   } else {
     strip([[.1712, .0168], [.1745, .0172], [.1762, .016], [.1755, .0142], [.1725, .0128], [.172, .004]], steel)
-    strip([[.172, .0042], [.1768, .0044]], cream)
-    strip([[.1768, .0044], [.1768, .0082], [.1785, .0094], [.1945, .0091], [.1978, .0082], [.199, .006], [.1988, 0]], cream)
+    strip([[.172, .0042], [.173, .0055], [.1745, .0055], [.175, .0044], [.1768, .0044]], cream)
+    strip([[.1768, .0044], [.1768, .0082], [.1785, .0094], [.18, .0094], [.1805, .009], [.181, .0093],
+      [.1838, .0093], [.1854, .0093], [.1953, .0091], [.1974, .0084], [.1985, .0077], [.199, .0069]], cream, true)
+    // A shallow thumb hollow with raised concentric grip ridges.
+    strip([[.199, .0069], [.199, .0063], [.1984, .0056], [.1982, .005], [.1986, .0046], [.1981, .0041],
+      [.198, .0033], [.1984, .0029], [.1979, .0024], [.1978, 0]], cream)
   }
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
@@ -235,13 +244,32 @@ function skin(id) {
   return skins[id]
 }
 
-// The dark opening in the nozzle, ringed with whatever it last sprayed.
+// Radial profiles in millimetres from the spray origin. The painted lip
+// surrounds a dark insert and the narrow passage recessed inside it.
+function jet(profile, painted) {
+  const geometry = new T.LatheGeometry(profile.map(([r, depth]) => new T.Vector2(r * .001, -depth * .001)), 20)
+  const color = new T.Color(), colors = []
+  for (let i = 0; i < geometry.attributes.position.count; i++) {
+    const [, , light] = profile[i % profile.length]
+    const a = 2 * PI * Math.floor(i / profile.length) / 20
+    const stain = painted ? 1 + .16 * sin(5 * a) + .13 * cos(7 * a) : 1
+    color.setScalar(light * stain)
+    colors.push(color.r, color.g, color.b)
+  }
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  return geometry.rotateX(-PI / 2).translate(...nozzle)
+}
+
 let hole
 const rings = {}
 function opening(id) {
-  hole ??= [.0017, .0044].map((r, i) => new T.CircleGeometry(r, 14).rotateY(PI).translate(0, nozzle[1], nozzle[2] + .0004 * i))
-  rings.dark ??= new T.MeshLambertMaterial({ color: 0x15130f })
-  rings[id] ??= new T.MeshLambertMaterial({ color: cans.find(c => c.id === id).paint })
+  hole ??= [
+    jet([[2, .73, .54], [1.77, .46, 1], [.98, .41, .77], [.56, .59, .35], [.43, 1.85, .05], [0, 1.9, .05]], false),
+    jet([[4.2, 2.82, .48], [4.4, 1.12, .93], [4.14, .46, 1.18], [3.45, .12, .92], [2.62, 0, 1.13],
+      [2.23, .12, .94], [1.92, .4, .67], [1.92, .83, .39]], true),
+  ]
+  rings.dark ??= new T.MeshPhongMaterial({ color: 0x49443c, vertexColors: true, shininess: 14, specular: 0x181716 })
+  rings[id] ??= new T.MeshPhongMaterial({ color: cans.find(c => c.id === id).paint, vertexColors: true, shininess: 36, specular: 0x43403c })
   for (const material of [rings.dark, rings[id]]) material.userData.unpainted = true
   return [new T.Mesh(hole[0], rings.dark), new T.Mesh(hole[1], rings[id])]
 }
