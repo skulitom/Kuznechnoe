@@ -183,24 +183,17 @@ export const noise = `
   float fbm(vec2 p){
     return noise(p)*.52+noise(p*2.04)*.26+noise(p*4.2)*.13+noise(p*8.7)*.07+noise(p*17.4)*.04;
   }`
-// The same for the ground, in fewer steps. It calls noise over a hundred times and fbm ten times, and the
-// graphics driver puts a copy in for each call, so every step costs it time. The four corners are worked out
-// at once here. The sum never gets anywhere near 9, but the driver cannot know that, or it would write all
-// five layers out for each call. Everything else keeps the noise above: rounding gives one corner in some
-// hundred another value here, which would show in the clouds.
-export const groundNoise = noise.split('float noise')[0] + `float noise(vec2 x){
+// The same for the ground, with the four corners worked out at once. The ground calls noise over a hundred
+// times, and the graphics driver puts a copy in for each call, so every step costs it time. Everything else
+// keeps the form above: rounding gives one corner in some hundred another value here, which would show in
+// the clouds. A loop in fbm would be shorter still, but the card draws it a fifth more slowly.
+export const groundNoise = noise.replace(/float noise[^]*?\n  }/, `float noise(vec2 x){
     vec2 p=floor(x),f=x-p;
     f*=f*(3.-2.*f);
     vec4 c=fract(vec4(p,p+1.)*.1031),a=c.xzxz,b=c.yyww,d=a*(a+2.*b+66.66)+33.33*b;
     a+=d;
     return dot(fract((a+d+b)*a),vec4(1.-f.x,f.x,1.-f.x,f.x)*vec4(1.-f.yy,f.yy));
-  }
-  float fbm(vec2 p){
-    const float finer[5]=float[5](1.,2.04,4.2,8.7,17.4),part[5]=float[5](.52,.26,.13,.07,.04);
-    float sum=0.;
-    for(int i=0;i<5&&sum<9.;i++)sum+=part[i]*noise(p*finer[i]);
-    return sum;
-  }`
+  }`)
 
 export const parishSoil = `
  if(rockP.x>1080. && rockP.x<1246. && rockP.z>320. && rockP.z<482.){

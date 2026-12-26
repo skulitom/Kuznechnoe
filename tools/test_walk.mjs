@@ -4588,12 +4588,11 @@ test('a place counts the functions it calls, and the longest program of the grou
   assert.deepEqual([...programs[uses[0]]].sort(), [0, 1, 3])
 })
 
-test('the ground layers its noise in the same steps as everything else, and all of it runs from 0 to 1', () => {
-  const steps = [...noise.matchAll(/noise\(p(?:\*([\d.]+))?\)\*([\d.]+)/g)].map(([, finer = '1.', part]) => [finer, part].map(Number))
-  const [finer, part] = ['finer', 'part'].map(name => groundNoise.match(new RegExp(name + '\\[5\\]=float\\[5\\]\\(([^)]*)\\)'))[1].split(',').map(Number))
-  assert.deepEqual(finer.map((n, i) => [n, part[i]]), steps)
-  assert.equal(steps.length, 5)
-  assert.ok(part.reduce((a, b) => a + b) < 9, 'the loop never ends early')
+test('the ground has a noise of its own and shares the rest with everything else', () => {
+  const own = /float noise[^]*?\n  }/, [there, here] = [noise, groundNoise].map(text => text.match(own)[0])
+  assert.notEqual(there, here)
+  assert.equal(groundNoise.replace(own, ''), noise.replace(own, ''))
+  assert.equal((groundNoise.match(/float noise\(/g) ?? []).length, 1)
 })
 
 test('the thaw in the court lies within the limits the ground knows it by', () => {
