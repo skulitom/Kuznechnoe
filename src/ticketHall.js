@@ -128,21 +128,7 @@ function waitingRoom(parts, print, surface, glass) {
   for (const x of [1.65, 3.93]) {
     wall((start + x - 0.59) / 2, -3.85, x - 0.59 - start)
     start = x + 0.59
-    box(x, 0.52, -3.85, 1.18, 1.04, 0.117, raspberry)
-    box(x, 0.05, -3.85, 1.18, 0.1, 0.153, 0x6b3a2c)
-    box(x, 3.06, -3.85, 1.18, 0.56, 0.105, cream)
-    box(x, 1.041, -3.91, 1.334, 0.084, 0.47, white)
-    for (const t of [-0.589, 0, 0.589]) box(x + t, 1.91, -3.939, 0.048, 1.75, 0.351, white)
-    for (const h of [1.62, 2.2, 2.78]) box(x, h, -3.939, 1.226, 0.04, 0.12, white)
-    label(glass, x, 1.92, -3.99, 1.18, 1.72, 0, 1)
-    // Blue curtains hung behind both grilles in the view of the front from the same day.
-    for (const k of [-1, 1])
-      for (let i = 0; i < 7; i++)
-        box(x + k * (0.575 - i * 0.052), 1.95, -3.70 + 0.02 * (i % 2), 0.05, 1.72, 0.04, i % 2 ? 0x34529f : 0x2a4488)
-    box(x, 2.83, -3.69, 1.3, 0.03, 0.03, 0xb9b3a4)
-    // Plain white boards round the opening.
-    for (const k of [-1, 1]) box(x + k * 0.655, 1.9, -3.775, 0.13, 1.82, 0.06, white)
-    box(x, 2.86, -3.775, 1.44, 0.14, 0.06, white)
+    waitingWindow(parts, glass, x)
   }
   wall((start + 5.3) / 2, -3.85, 5.3 - start)
 
@@ -168,12 +154,52 @@ function waitingRoom(parts, print, surface, glass) {
   }
 }
 
+// The platform grilles frame two white windows with blue curtains in
+// the July 2013 view. Hang the cloth on the room side of the architrave.
+function waitingWindow({ box, label, sheet, cylinder }, glass, x) {
+  box(x, .52, -3.85, 1.18, 1.04, .117, raspberry)
+  for (let k = -3; k <= 3; k++) box(x + k * .148, .55, -3.79, .012, .91, .012, groove)
+  box(x, .05, -3.85, 1.18, .1, .153, 0x6b3a2c)
+  box(x, 3.06, -3.85, 1.18, .56, .105, cream)
+  box(x, 3.261, -3.85, 1.18, .11, .176, 0xe4d2b3)
+  box(x, 1.041, -3.91, 1.334, .084, .47, white)
+  box(x, .961, -3.754, 1.297, .096, .108, 0xd6cfbb)
+  box(x, 1.012, -3.68, 1.362, .038, .063, 0xe0dac9)
+  for (const t of [-.589, 0, .589]) box(x + t, 1.91, -3.939, .048, 1.75, .351, white)
+  for (const h of [1.62, 2.2, 2.78]) box(x, h, -3.939, 1.226, .04, .12, white)
+  label(glass, x, 1.92, -3.99, 1.18, 1.72, 0, 1)
+  box(x, 2.86, -3.775, 1.44, .14, .06, white)
+  cylinder(x, 2.86, -3.687, .017, 1.476, 0xb9b3a4, 0, Math.PI / 2)
+  for (const side of [-1, 1]) {
+    box(x + side * .655, 1.9, -3.775, .13, 1.82, .06, white)
+    box(x + side * .68, 2.86, -3.724, .033, .047, .108, steel)
+    // Wide at the hem, narrower midway down. Hold each gathered fold at
+    // the rail and vary the fall slightly between the two windows.
+    const full = x < 2 ? .39 : .36
+    const rows = [0, .024, .18, .54, .78, .976, 1].map(t =>
+      Array.from({ length: 19 }, (_, j) => {
+        const f = j / 18, wave = Math.sin(j * Math.PI / 3), gather = Math.sin(t * Math.PI)
+        const span = full + .028 * t - .069 * gather
+        const u = x + side * (.608 - span * f + .013 * gather * wave)
+        const y = 2.807 - 1.681 * t + t * (.009 * wave + .012 * f * side)
+        const d = -3.687 + wave * (.022 + .014 * gather) + .01 * t * f
+        return [u, y, d]
+      }))
+    for (let i = 0; i <= 18; i += 6)
+      box(rows[0][i][0], 2.83, -3.687, .029, .074, .012, 0x294282)
+    sheet(null, rows, {
+      color: 0x3d61ad,
+      shade: (i, j) => (i === 0 || i === rows.length - 1 ? .67 : 1) * (.88 + .31 * Math.sin(j * Math.PI / 3)),
+    })
+  }
+}
+
 function seating(root) {
   for (const [x, w, a, count] of chairRows) {
     const parts = batch(group(root, x, 0, -w, a))
     const { box } = parts
     const length = count * chairPitch
-    box(0, 0.24, -0.02, length - 0.18, 0.06, 0.07, black)
+    box(0, 0.24, -0.02, length - 0.128, 0.06, 0.07, black)
     for (const side of [-1, 1]) {
       const u = side * (length / 2 - 0.448)
       box(u, 0.12, -0.02, 0.06, 0.2, 0.06, black)
@@ -184,13 +210,16 @@ function seating(root) {
       // Black tube, bent under the seat and over the back, with perforated sheets between.
       box(u, 0.445, 0.03, 0.53, 0.018, 0.46, 0x343436)
       box(u, 0.715, -0.215, 0.49, 0.22, 0.016, 0x343436, 0, 0.13)
-      box(u, 0.915, -0.246, 0.46, 0.03, 0.03, black, 0, 0.13)
-      box(u, 0.36, 0.262, 0.46, 0.03, 0.03, black)
+      box(u, 0.915, -0.246, 0.528, 0.03, 0.03, black, 0, 0.13)
+      box(u, 0.36, 0.262, 0.528, 0.03, 0.03, black)
       for (const k of [-1, 1]) {
         box(u + k * 0.265, 0.445, 0.03, 0.03, 0.034, 0.5, black)
         box(u + k * 0.258, 0.68, -0.212, 0.03, 0.47, 0.03, black, 0, 0.13)
-        box(u + k * 0.262, 0.39, 0.268, 0.03, 0.12, 0.03, black)
-        box(u + k * 0.262, 0.31, 0.13, 0.03, 0.03, 0.29, black)
+        box(u + k * 0.262, 0.385, 0.268, 0.03, 0.14, 0.03, black)
+        // Return each tube under the seat to the common support rail.
+        box(u + k * .262, .311, .036, .03, .034, .489, black)
+        box(u + k * .262, .389, -.196, .03, .171, .03, black)
+        box(u + k * .262, .283, -.02, .053, .063, .084, 0x424146)
       }
     }
     parts.finish()
