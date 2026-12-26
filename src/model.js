@@ -60,6 +60,7 @@ import { crossingYard } from './crossingYard.js'
 import { railBend } from './railBend.js'
 import { sidingDetails } from './railFootpath.js'
 import { levelCrossing } from './levelCrossing.js'
+import { bufferStops } from './bufferStops.js'
 import { avenue } from './avenue.js'
 import { oldGroves, oldTrees } from './oldTrees.js'
 import { timber, timberMesh } from './undergrowth.js'
@@ -246,6 +247,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     season,
     rocks,
   })
+  bufferStops({ rails: data.rails, H, frame, rod, solid, plants })
   for (let [line, platform, main, ref] of data.rails) {
     if (platformWays.has(ref)) continue
     if (platform) {

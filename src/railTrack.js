@@ -29,7 +29,7 @@ export function benchHeight({ x, z, nx, nz }, H) {
 
 // The crossing panels, creek boards and rolling stock have fixed heights.
 // Lower the seat gradually so the steel runs into their flangeways.
-function seat(p, H) {
+export function seat(p, H) {
   const { x, z } = p
   const h = H(x, z)
   let y = benchHeight(p, H)
@@ -51,8 +51,25 @@ function seat(p, H) {
 // across way boundaries, including the exact end frames of the bridge beds.
 export function trackRuns(rails, beds, H) {
   const ends = new Map(), runs = []
-  function add(line, concrete, start, end) {
+  const junctions = new Set()
+  for (const [line, platform, , ref] of rails) {
+    if (platform || platformWays.has(ref) || line.length < 2) continue
+    junctions.add(line[0].join(','))
+    junctions.add(line.at(-1).join(','))
+  }
+  function add(line, ref, concrete, start, end) {
     if (line.length < 2) return
+    // A siding can meet the middle of a way. At the quarry the mapping
+    // even doubles back along the other branch of a pair of points.
+    let from = 0
+    for (let i = 1; i < line.length - 1; i++) {
+      if (!junctions.has(line[i].join(','))) continue
+      span(line.slice(from, i + 1), ref, concrete, from === 0 && start)
+      from = i
+    }
+    span(line.slice(from), ref, concrete, from === 0 && start, end)
+  }
+  function span(line, ref, concrete, start, end) {
     const points = []
     let count = 0
     for (let i = 1; i < line.length; i++) {
@@ -85,27 +102,34 @@ export function trackRuns(rails, beds, H) {
         ends.get(key).push(p)
       }
     }
-    runs.push({ points, concrete })
+    runs.push({ points, concrete, ref })
   }
   for (const [line, platform, main, ref] of rails) {
     if (platform || platformWays.has(ref)) continue
     const bed = beds.find(b => b.ref === ref)
     const concrete = main || ref === 129707329
     if (bed) {
-      add(bed.outer[0], concrete, null, bed.segments[0].a)
-      add(bed.outer[1], concrete, bed.segments.at(-1).b)
-    } else add(line, concrete)
+      add(bed.outer[0], ref, concrete, null, bed.segments[0].a)
+      add(bed.outer[1], ref, concrete, bed.segments.at(-1).b)
+    } else add(line, ref, concrete)
   }
   for (const list of ends.values()) {
-    if (list.length !== 2) continue
-    const [a, b] = list
-    const dot = a.nx * b.nx + a.nz * b.nz
-    if (Math.abs(dot) < .92) continue
-    const sign = Math.sign(dot), k = Math.sqrt(2 + 2 * Math.abs(dot))
-    a.nx = (a.nx + sign * b.nx) / k
-    a.nz = (a.nz + sign * b.nz) / k
-    b.nx = sign * a.nx
-    b.nz = sign * a.nz
+    if (list.length < 2) continue
+    // Cut all three roads of a turnout on the same plane. Ways can
+    // run in either direction, so align the normals before averaging.
+    const a = list[0]
+    let x = 0, z = 0
+    for (const p of list) {
+      const sign = Math.sign(a.nx * p.nx + a.nz * p.nz)
+      x += sign * p.nx
+      z += sign * p.nz
+    }
+    const length = Math.hypot(x, z)
+    for (const p of list) {
+      const sign = x * p.nx + z * p.nz < 0 ? -1 : 1
+      p.nx = sign * x / length
+      p.nz = sign * z / length
+    }
   }
   for (const { points } of runs) {
     const heights = points.map(p => p.y ?? seat(p, H))
@@ -126,6 +150,11 @@ export function trackRuns(rails, beds, H) {
         p.y = Math.max(y - .012, Math.min(y + .045, mean))
       }
     }
+  }
+  // A rise eased in from one branch must also reach the others.
+  for (const list of ends.values()) if (list.length > 1) {
+    const y = Math.max(...list.map(p => p.y))
+    for (const p of list) p.y = y
   }
   return runs
 }
