@@ -181,12 +181,12 @@ import { tossPlay } from './toss.js'
 import { openings } from './bins.js'
 import { withstands } from './glassPlan.js'
 import { newOpenings } from './litterPlan.js'
-import { campfirePlay, stokeTime } from './campfire.js'
+import { campfirePlay } from './campfire.js'
 import { along, askFor } from './tossPlan.js'
 import { drawnGround } from './surfaces.js'
 import { drawnRooms } from './rooms.js'
 import { crackerPlay } from './crackers.js'
-import { eatTime, foragePlay, throwTime } from './forage.js'
+import { foragePlay } from './forage.js'
 import { creatures, likesOf } from './animalPlan.js'
 import { foodPlay } from './foodPlay.js'
 import { toyPlay } from './toyPlay.js'
@@ -201,8 +201,8 @@ import { food, fromFire, isFood, isRest, single } from './foodPlan.js'
 import { isPart } from './partPlan.js'
 import { dryBurs, handful, isFind, mouthful } from './foragePlan.js'
 import { Mushroom } from './mushroomIcon.js'
-import { blowTime, dandelionPlay } from './dandelion.js'
-import { layTime, remedyPlay } from './remedy.js'
+import { dandelionPlay } from './dandelion.js'
+import { remedyPlay } from './remedy.js'
 import { wildlife } from './wildlife.js'
 import { seedPlay } from './seedPlay.js'
 import { Plantain } from './plantainIcon.js'
@@ -268,6 +268,7 @@ import { aerialFrame, firstStep, mapFrame, photoPosition, startsAtDoor, viewMode
 import { aerialFlight, pose, stepRoute } from './cameraMotion.js'
 import { viewState } from './viewState.js'
 import { gameLoop } from './gameLoop.js'
+import { simulation } from './simulation.js'
 import { behindDialog, walkPicture } from './frameBudget.js'
 import { drawTiming } from './drawTiming.js'
 import { backButton } from './backButton.js'
@@ -1599,7 +1600,6 @@ function putDeck() {
 }
 // Play or stop it, wherever it is within reach: in the hand, in the bag or beside you.
 const playMusic = () => tapes(music?.toggle())
-let deckKeys = ''
 // Its keys, for the bar with the things you carry. On a computer they are only named there, so in
 // the bag there is nothing but the one that works from there.
 function deckUses() {
@@ -3916,84 +3916,44 @@ async function start() {
   }
   const stirWater = lakeActivity({ s, world, friends, player, ambience, splash })
   const stepWildlife = wildlife({ s, world, friends, ambience, bag, seeds, wild })
+  let deckKeys = ''
+  const simulate = simulation({
+    s, world, friends, player, ambience, reduced, stirWater, stepWildlife,
+    sledding, storm, outage, fireworkShow, petards, points, tosses, pals, heavy, angels,
+    summits, mapper, climbs, snowmen, kitchen, tea, music, fort, plumbing, meals, seeds,
+    toys, poppers, fishing, ropes, belaying, loose, remedy, paperwork, wild, campfire,
+    fluff, quarry, snow, treads, spray,
+  }, {
+    blackOut, putInHand, tapeFailed,
+    get nibbling() { return nibbling },
+    get compareModel() { return compareModel },
+    get covered() { return modal.open },
+    syncSleep(question) {
+      if (lids.dozing && abed && !inBed()) lids.wake()
+      lids.heavy(question ? question.answered ? .38 : .2 : 0)
+    },
+    restorePower() {
+      if (usingComputer() && !pc.on) pc.power()
+    },
+    syncMap() {
+      if (mapped === canMap()) return
+      showModes()
+      if (s.mode === 'map' && !mapped) switchMode('walk', false)
+    },
+    syncDeck() {
+      // Show the controls for what the cassette player is doing now.
+      const keys = phone?.page === 'inventory' ? [music.handy(), s.deck.on, s.deck.tape, s.deck.mine].join() : ''
+      if (keys === deckKeys) return
+      deckKeys = keys
+      if (keys) phone.refresh()
+    },
+  })
   const update = (dt, time, now) => {
     input(dt)
     lines.step(dt)
     back.sync()
     watchComputer()
-    // Before the friends, who sit where their sleds are now.
-    if ((sledding.step(dt) || world?.powdery) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    ambience.sleds(sledding.sleds)
-    friends.update(dt, now)
-    // Up again, so not asleep.
-    if (lids.dozing && abed && !inBed()) lids.wake()
-    const { question } = friends
-    lids.heavy(question ? question.answered ? .38 : .2 : 0)
-    if (stirWater(dt, time)) dirty = true
-    const schedule = friends.schedulesBlasts
-    if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    const lit = powered(s)
-    if (outage.step(dt)) {
-      dirty = true
-      if (lit && !powered(s)) blackOut()
-      else if (!lit && powered(s) && usingComputer() && !pc.on) pc.power()
-    }
-    if (fireworkShow.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (petards.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (nibbling && mouthful[s.finds] && wild.use()) dirty = true
-    if (points.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (tosses.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (pals.step(dt)) dirty = true
-    if (heavy.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (angels.step(dt)) dirty = true
-    summits.step(dt)
-    if (mapper) {
-      if (mapper.step(dt, time / 1000)) dirty = true
-      if (mapped !== canMap()) {
-        showModes()
-        if (s.mode === 'map' && !mapped) switchMode('walk', false)
-      }
-    }
-    climbs.step(dt)
-    if (snowmen.step(dt)) dirty = true
-    if (kitchen.step(dt) && s.mode === 'walk') dirty = true
-    if (tea.step(dt) && s.mode === 'walk') dirty = true
-    if (music.step(dt, now) && s.mode === 'walk') dirty = true
-    // Its keys in the inventory go by what it is doing now.
-    const keys = phone?.page === 'inventory' ? [music.handy(), s.deck.on, s.deck.tape, s.deck.mine].join() : ''
-    if (keys !== deckKeys) {
-      deckKeys = keys
-      if (keys) phone.refresh()
-    }
-    if (fort.step(dt)) dirty = true
-    if (plumbing.step(dt) && s.mode === 'walk') dirty = true
-    if (meals.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (seeds.step(dt)) dirty = true
-    if (toys.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (poppers.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (s.use && (s.use.left -= dt) <= 0) s.use = null
-    if (fishing.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if ((ropes.step(dt) || world?.unrolling) && s.mode !== 'map') dirty = true
-    if (belaying.step(dt) && s.mode !== 'map') dirty = true
-    if (loose.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (world?.sloshing && s.mode === 'walk') dirty = true
-    if (world?.news && (s.mode === 'walk' || s.mode === 'aerial' || s.mode === 'photo' && compareModel)) dirty = true
-    if (remedy.step(dt) && s.mode === 'walk') dirty = true
-    if (paperwork.step(dt)) dirty = true
-    if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    if (campfire.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    ambience.hearth(campfire.nearest())
-    if (fluff.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
-    // An empty hand closes once the last berry, bur or dandelion has gone.
-    if (s.finds && !s[s.finds] && !(s.eating < eatTime) && !(s.burThrow < throwTime) && !(s.blowing < blowTime) && !(s.fling < Infinity) && !(s.stoking < stokeTime) && !(s.laying < layTime)) putInHand(null)
-    if (quarry.step(dt, schedule && !modal.open) && !reduced) dirty = true
-    if (snow.step(dt, friends.others) && s.mode === 'walk') dirty = true
-    if (treads.step(dt, friends.others) && s.mode === 'walk') dirty = true
-    if (spray?.step(dt)) dirty = true
-    if (world?.ship.step(s, dt)) dirty = true
-    if (stepWildlife(dt, time, redraw.lastFrame)) dirty = true
-    if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof, friends.others, petards.live, fireworkShow.shells)
-    if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
+    if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
     if (flight) {
       if (flight.step(time)) flight = null
       dirty = true
