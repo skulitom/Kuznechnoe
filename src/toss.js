@@ -522,7 +522,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   }
   // Everything empty goes into the bin in front of you, a few of them in sight.
   const empties = () => bag.rests().reduce((n, id) => n + bag.portions(id), 0)
-  const bin = () => quiet() && held === undefined && !eating() && empties() ? binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch) : undefined
+  const bin = () => empties() ? opening() : undefined
+  const opening = () => quiet() && held === undefined && !eating() ? binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch) : undefined
   function tidy() {
     const to = bin()
     if (!to) return
@@ -764,7 +765,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
   }
   return {
-    press, release, cancel, step, changed, refuses, give, put, collect, inHand, bin, tidy, empties, top, aimed, solid,
+    press, release, cancel, step, changed, refuses, give, put, collect, inHand, bin, opening, tidy, empties, top, aimed, solid,
     get charging() { return held !== undefined },
     // Whatever is drawn is measured a little at a time, ahead of a throw and
     // while something new lies near.

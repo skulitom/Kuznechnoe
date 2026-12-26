@@ -201,6 +201,9 @@ import { canRest, cans, canTall, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, grip as rocketGrip, nearbyThing } from './fireworks.js'
 import { thick, tossPlay } from './toss.js'
 import { openings } from './bins.js'
+import { binKey, collectionPanel } from './collection.js'
+import './collection.css'
+import { shiftTarget } from './shiftReader.js'
 import { withstands } from './glassPlan.js'
 import { newOpenings } from './litterPlan.js'
 import { campfirePlay } from './campfire.js'
@@ -404,6 +407,7 @@ const modesNow = () => modes.filter(([id]) => allowedMode(id) === id)
 const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
+  get neural() { return bag.neural },
   get sighted() { return bag.fitted('lens') },
   get padded() { return bag.fitted('felt') && bag.shoes === 'felt' },
   get canvas() { return story() && bag.layer('coat') },
@@ -434,7 +438,7 @@ let player,
   spray,
   fireworkShow,
   petards,
-  tosses,
+  tosses, collectionBins,
   pals,
   helping,
   belaying,
@@ -1021,7 +1025,7 @@ function sync() {
   el('labels').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk'
   // On a walk there is a compass at the top instead.
   el('north').hidden = s.mode === 'photo' || s.mode === 'walk'
-  el('compass').hidden = s.mode !== 'walk'
+  el('compass').hidden = s.mode !== 'walk' || story() && !s.neural
   el('elevation').hidden = s.mode === 'photo' || s.picking
   syncReset()
   el('pins').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk' || !!route
@@ -1921,6 +1925,12 @@ const providers = [
     const door = powerAction(s) || stairDoor.action(s) || apartmentDoor.action(s) || windowAction(s) || ticketAction(s) || grocerDoor.action(s) || shopDoors.action(s) || sun || doorAction(s)
     return door && { kind: 'action', what: door, off: level() }
   },
+  // A cat on the set can be very close to the same sightline.
+  () => world && shiftTarget(s, world.H, offBy),
+  () => {
+    const b = !s.seat && collectionAvailable() && tosses?.opening()
+    return b && located('parcel', b, b, .1)
+  },
   () => {
     const what = world?.cats.action(s, player.surface)
     return what && located('cat', what, ground(what, .2 + (what.snowLift || 0)))
@@ -1971,7 +1981,7 @@ const providers = [
   () => remedy?.ready() && { kind: 'leaf', what: true, off: near },
   // Next to a bin a bottle on the ground goes first while you look at the bottle, but no seat does.
   () => {
-    const b = !s.seat && tosses?.bin()
+    const b = !s.seat && !collectionAvailable() && tosses?.bin()
     return b && { kind: 'bin', what: true, at: b, off: Math.min(.2, Math.max(0, offBy(b) - .12)) }
   },
   () => {
@@ -2064,7 +2074,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
+const handled = new Set(['shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -2081,6 +2091,44 @@ function reachOut(left = useTime, door) {
     if (s.use === hand && far != null && far < 1.4) reach(far)
   })
 }
+function collectionAvailable() {
+  return s.neural && s.overnight?.gear && !s.ride && !s.jump && !s.hold && !s.onShoulders && !s.cast && s.fling === Infinity
+}
+
+function openCollection(bin) {
+  const source = binKey(bin)
+  dialog(collectionPanel(bin, bag, icon, tosses.empties()), 'collection')
+  const panel = modal.querySelector('.collectionPanel')
+  modal.setAttribute('aria-label', tr('Пункт сбора', 'Collection point'))
+  panel.onclick = e => {
+    const button = e.target.closest('button')
+    if (!button || !modal.open || turningDay) return
+    // Recheck the same opening. A friend can wake the town while it is open.
+    if (!collectionAvailable() || s.seat || tosses.opening() !== bin) return modal.close()
+    if (button.hasAttribute('data-tidy')) {
+      modal.close()
+      return tosses.tidy()
+    }
+    const id = button.dataset.sendStack, recall = !id && !bag.parcel?.ready
+    const fail = words => { panel.querySelector('[role=status]').textContent = words }
+    if (id) {
+      if (!bag.deposit(id, source)) return fail(tr('Отправление не принято. Припасы остались в сумке.',
+        'Dispatch failed. The supplies are still in your bag.'))
+      if (s.food === id || s.finds === id) putInHand(null)
+    } else if (button.hasAttribute('data-reclaim')) {
+      if (!bag.parcel || !fits(s, bag, bag.parcel.id) || !bag.collect(source))
+        return fail(tr('Проверь место в сумке. Отправление осталось в баке.', 'Check your bag space. The bin still has your parcel.'))
+    } else return
+    modal.close()
+    ambience.forage('clunk', bin)
+    friends.moved(true)
+    dirty = true
+    tell(id ? tr('Квитанция выдана. После полуночи — в любой другой бак.', 'Receipt issued. Try any other bin after midnight.')
+      : recall ? tr('Отправка отменена. Вчерашний день уведомят.', 'Dispatch cancelled. Yesterday will be notified.')
+      : tr('Выдано. Во всех остальных баках одновременно закончилось.', 'Collected. Every other bin just ran out.'))
+  }
+}
+
 function interact(expected) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   const { kind, what, id, stock, at } = prompt.action(expected) ?? {}
@@ -2211,6 +2259,12 @@ function interact(expected) {
   }
   else if (kind === 'rope') useRope(what)
   else if (kind === 'heavy') heavy.use(what)
+  else if (kind === 'shift') {
+    if (shiftTarget(s, world.H, offBy) && bag.registerKit()) {
+      ambience.forage('clunk', at)
+      friends.discover(questBits(s, bag))
+    }
+  } else if (kind === 'parcel') openCollection(what)
   else if (kind === 'bin') tosses.tidy()
   else if (kind === 'plant') gather(what, at)
   else if (kind === 'leaf') layLeaf()
@@ -2347,7 +2401,7 @@ function syncDoor() {
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(strip || bin || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
+  button.classList.toggle('gather', !!(strip || bin || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
   // An offer is remembered for a moment, and by now they may have turned away from the screen.
   const tv = action === 'tv' ? world.tv[nearSet()] : null
@@ -2433,6 +2487,11 @@ function syncDoor() {
         : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
+  } else if (is('shift') || is('parcel')) {
+    const shift = is('shift')
+    const name = !shift ? tr('Пункт сбора', 'Collection point')
+      : crew ? tr('Отметить снаряжение бригады', 'Register crew gear') : tr('Отметить снаряжение', 'Register gear')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(shift ? Backpack : Trash2, 17) + name
   } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
@@ -3031,7 +3090,14 @@ function navigate(groundStep) {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, aid, returnTo, toggleFlashlight, slot: () => friends?.slot ?? 0,
+  phone = makePhone({ modal, bag, s, icon, aid, returnTo, toggleFlashlight, bins: () => collectionBins,
+    installed() {
+      el('compass').hidden = s.mode !== 'walk'
+      needle.turn(s.yaw)
+      ambience.forage('clunk', s)
+      dirty = true
+    },
+    slot: () => friends?.slot ?? 0,
     bench: () => workbench(s, walkEye),
     retrofit(id) {
       if (fitAt(s, walkEye, bag, id)) {
@@ -3962,7 +4028,9 @@ async function start() {
     treated: slot => friends.mark(slot, 'tea') })
   // What there is to hear with an aerial. The line is quiet once somebody has lifted the receiver, and
   // without power.
-  const openBins = world ? openings(world.terrain, data.roads, newOpenings(data)) : [], ringing = { call: [phoneAt], stone: [markAt], bin: openBins }, quiet = { ...ringing, call: [] }
+  const openBins = world ? openings(world.terrain, data.roads, newOpenings(data)) : []
+  collectionBins = openBins
+  const ringing = { call: [phoneAt], stone: [markAt], bin: openBins }, quiet = { ...ringing, call: [] }
   const inTheAir = () => powered(s) && !s.dutyPhoneOpen ? ringing : quiet
   music = tapePlay({ s, player, bag, offBy, reduced, sound: ambience.forage, eye: () => walkEye() + (s.jump || 0), touch: rooms && ((...ray) => rooms.touch(...ray)), changed: deckTip, places: inTheAir, hold: putInHand, pile: () => tosses?.solid,
     drops: () => friends?.drops ?? [], friends: company, slot: mySlot, guest,
@@ -4104,7 +4172,9 @@ async function start() {
     s.workshopKnown = knowsWorkshop(bits)
     s.overnight = overnight(bits)
     if (!before) return
-    if (!before.gear && s.overnight.gear) tell(tr('Снаряжение останется до утра. Бабушка настояла.', 'Gear now survives midnight. Grandma insisted.'), 5200)
+    if (!before.gear && s.overnight.gear) tell(crew
+      ? tr('Бригада на смене. Снаряжение не подлежит ночному сбору.', 'Crew clocked in. Gear exempt from night collection.')
+      : tr('Смена началась. Снаряжение не подлежит ночному сбору.', 'Clocked in. Gear exempt from night collection.'), 5200)
     if (before.limit < s.overnight.limit) tell(tr('Полночь пошла на уступки. Мест в тайнике · ', 'Midnight made concessions. Overnight slots · ') + s.overnight.limit, 5500)
     if (phone?.page === 'inventory') phone.refresh()
   }
@@ -4451,7 +4521,7 @@ async function start() {
         const altitude = s.mode === 'walk' ? player.surface(s.x, s.z) + s.jump : H(at.x, at.z)
         const elevation = $('#elevation span'), metres = round(altitude) + tr(' м', ' m')
         if (elevation.textContent !== metres) elevation.textContent = metres
-        if (s.mode === 'walk') needle.turn(s.yaw)
+        if (s.mode === 'walk' && (!story() || s.neural)) needle.turn(s.yaw)
         else $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
       }
       picture.drawn(s, views.overWalk)

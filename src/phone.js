@@ -2,6 +2,8 @@ import './phone.css'
 import './inventory.css'
 import './daySheet.css'
 import { daySheet, tickets } from './daySheet.js'
+import { chipCard, collectionNote, gearNote } from './collection.js'
+import './collection.css'
 import { improvements } from './retrofit.js'
 import { kerchiefCard, turnCloth } from './kerchief.js'
 import { dayContext } from './questTracker.js'
@@ -243,7 +245,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, aid, returnTo, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
+export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -270,7 +272,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, slot = () => 0, 
   function bearingTo({ x, z }) {
     const dx = x - s.x, dz = z - s.z, metres = Math.hypot(dx, dz)
     const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
-    return metres <= 2 ? tr('Рядом', 'Nearby') : amount(Math.round(metres)) + tr(' м · ', ' m · ') + winds()[heading]
+    return metres <= 2 ? tr('Рядом', 'Nearby') : amount(Math.round(metres)) + tr(' м', ' m') + (s.watch && !s.neural ? '' : ' · ' + winds()[heading])
   }
   // Only replace the readout when it changes. Leave numbered pockets,
   // a drag in progress and the current side of the cloth alone.
@@ -473,7 +475,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, slot = () => 0, 
       shownContext = context()
       return `<div class="inventoryMirror"></div>
         <section class="inventoryBag daySheet" aria-label="${tr('На сегодня', 'Today')}">
-          ${daySheet(s, bag, icon, bearingTo)}
+          ${daySheet(s, bag, icon, bearingTo, bins?.())}
         </section>`
     }
     const places = pockets(s, bag), keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
@@ -570,12 +572,15 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, slot = () => 0, 
         <div class="packMeter">${icon(Backpack, 20)}<b>${title}</b>
           <progress value="${used}" max="${capacity}" aria-label="${title}"></progress><span>${used} / ${capacity}</span>
         </div>
+        ${!bag.neural ? chipCard(s, bag, icon) : ''}
         ${workshop()}
         <div class="slots ${keyed ? '' : 'loose'}">${cells.join('')}</div>
         ${card}${kinds}
         ${!packed.length && !place ? '<div class="emptyBag">' + tr('Здесь появятся ваши находки.', 'Things you pick up will appear here.') + '</div>' : ''}
+        ${bag.neural ? chipCard(s, bag, icon) : ''}
+        ${bag.parcel ? collectionNote(s, bag, icon, bearingTo, bins?.()) : ''}
         ${s.overnight ? `<div class="overnight">${icon(LockKeyhole, 16)}<div>
-          <b>${tr('До утра', 'Overnight')} · ${s.overnight.gear ? tr('Снаряжение останется', 'Gear stays') : tr('Узнайте у бабушки, как сберечь вещи', 'Ask Grandma how to keep gear')}</b>
+          <b>${tr('До утра', 'Overnight')}</b><small>${gearNote(s)}</small>
           <small>${limit ? tr('Тайник', 'Storage') + ' ' + safe.length + ' / ' + limit +
             (safe.length ? ' · ' + safe.map(titleOf).join(', ') : ' · ' + tr('Выберите припасы и нажмите на замок.', 'Select supplies and tap the lock.'))
             : tr('В полночь припасы исчезнут. Почините часы в приборе на подстанции.', 'Loose supplies vanish at midnight. Repair the clock at the substation to keep a stack.')}</small></div></div>` : ''}
@@ -766,6 +771,14 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, slot = () => 0, 
       const b = event.target.closest('button')
       if (!b) return
       if (b.type === 'submit' && b.form) return
+      if (b.hasAttribute('data-install-chip')) {
+        if (s.mode !== 'walk' || !bag.installChip()) return
+        installed?.()
+        planning = true
+        render('inventory', '[data-today]')
+        root.querySelector('.phoneList').scrollTop = root.querySelector('.inventoryBag').scrollTop = 0
+        return
+      }
       if (b.hasAttribute('data-today')) {
         planning = !planning
         render('inventory', '[data-today]')

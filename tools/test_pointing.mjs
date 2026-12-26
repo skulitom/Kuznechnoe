@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { play as setGame } from '../src/gameMode.js'
 import { armTime, circlePose, pointLife, pointPlay, pointPose, readPoint, writePoint } from '../src/pointing.js'
 import { sightline } from '../src/sightline.js'
 import { pointView } from '../src/pointView.js'
@@ -44,6 +45,37 @@ function world({ distance = 10, way = { x: 0, y: 0, z: -1 }, water, ...more } = 
   })
   return { s, play, sent, seen }
 }
+
+test('the viewer controls projections while both walkers can point and see each other’s arms', t => {
+  setGame('tuesday')
+  t.after(() => setGame('explore'))
+  const a = world(), b = world()
+  b.s.neural = true
+  assert.ok(a.play.point())
+  assert.ok(b.play.point())
+  assert.deepEqual(a.sent, [{ x: 5, y: 20, z: -3 }])
+  b.play.receive(a.sent[0], 0)
+  a.play.receive(b.sent[0], 1)
+  for (const viewer of [a, b]) {
+    viewer.play.step(.4)
+    assert.equal(viewer.play.hand.lift, 1)
+    assert.equal(viewer.play.arm(viewer === a ? 1 : 0).lift, 1)
+  }
+  assert.deepEqual(a.play.marks, [])
+  assert.deepEqual(a.play.status(), { marks: [] })
+  assert.deepEqual(b.play.marks.map(m => m.who), ['me', 0])
+  assert.deepEqual(b.play.status().marks, [{ ...b.sent[0], who: 'me' }, { ...a.sent[0], who: 0 }])
+  a.s.neural = true
+  assert.deepEqual(a.play.marks.map(m => m.who), ['me', 1])
+  for (const value of [false, 'true', 1]) {
+    b.s.neural = value
+    assert.deepEqual(b.play.marks, [])
+    assert.deepEqual(b.play.status().marks, [])
+  }
+  b.play.step(pointLife)
+  b.s.neural = true
+  assert.deepEqual(b.play.marks, [], 'hidden gestures still expire')
+})
 
 test('pointing marks what is seen, the sky and the top of the water', () => {
   const wall = world()

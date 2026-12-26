@@ -83,6 +83,8 @@ test('a complete walk has no more prompts and each find can be the last one', t 
   const bag = walk(t)
   for (const act of ['greet', 'tea', 'show', 'sew']) bag.stitch(act)
   bag.note('devices', mapperId)
+  bag.installChip()
+  bag.registerKit()
   bag.buyFood(hookId)
   bag.buyFood(wireId)
   bag.takeDial(3)
@@ -126,11 +128,14 @@ test('home, roadside and yard give local leads from the same discoveries', t => 
   const bag = walk(t)
   bag.stitch('greet')
   bag.buyFood(mapperId)
+  bag.installChip()
+  bag.registerKit()
   const bits = questBits({}, bag)
   const home = { x: 1211, z: 94 }, street = { x: 1190, z: 115 }
   const todo = (bits, at) => questRows(bits, at, bag).filter(r => !r.done).map(r => r.text)
   assert.match(todo(bits, home).join(' '), /Tea/)
-  assert.match(todo(bits, street)[0], /blue ring/)
+  assert.match(todo(bits, street)[0], /night collection/)
+  assert.match(todo(bits, street)[1], /blue ring/)
   assert.doesNotMatch(todo(bits, street).join(' '), /Tea/)
   bag.buyFood(hookId)
   assert.doesNotMatch(todo(questBits({}, bag), street).join(' '), /blue ring/)
@@ -177,6 +182,14 @@ test('a companion’s discovery cannot claim another player’s personal shortcu
   assert.match(questRows(questMask, { x: 1211, z: 94 }, bag).find(row => !row.done).text, /bins/)
   assert.match(questRows(questMask, { x: 1190, z: 115 }, bag).find(row => !row.done).text, /bins/)
   bag.buyFood(mapperId)
+  assert.match(questRows(questMask, { x: 1190, z: 115 }, bag).find(row => !row.done).text, /token/)
+  bag.installChip()
+  assert.match(questRows(questMask, { x: 1190, z: 115 }, bag).find(row => !row.done).text, /night collection/)
+  bag.buyFood('alenka')
+  assert.ok(bag.deposit('alenka', 'a'))
+  bag.nextDay({ gear: true, limit: 3 })
+  assert.match(questRows(questMask, { x: 1190, z: 115 }, bag).find(row => !row.done).text, /parcel/)
+  assert.ok(bag.collect('b'))
   assert.deepEqual(questRows(questMask, { x: 1190, z: 115 }, bag), [])
 })
 
@@ -213,4 +226,13 @@ test('friends unlock storage together but each fits the parts that match their o
   assert.doesNotMatch(todo(265, -126).join(' '), /Link the banks/)
   bag.buyFood(wireId)
   assert.match(todo(265, -126)[0], /Link the banks/)
+})
+
+test('a guest sees one open personal map lead even after the crew has already found it', t => {
+  const bag = walk(t)
+  const bits = 131072 | 1 | 2 | 4
+  for (const at of [{ x: 1211, z: 94 }, { x: 1190, z: 115 }]) {
+    const rows = questRows(bits, at, bag)
+    assert.deepEqual(rows.filter(row => /bins/.test(row.text)), [{ text: 'Look by the bins', done: false }])
+  }
 })

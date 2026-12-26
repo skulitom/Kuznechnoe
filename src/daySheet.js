@@ -1,6 +1,7 @@
 import { ArrowUpRight, Check, CupSoda, House, LockKeyhole, LockKeyholeOpen, Map as MapFold, MapPin, Sunrise } from 'lucide'
 import { tr } from './language.js'
 import { dayPlan } from './questTracker.js'
+import { chipCard, collectionNote, gearNote } from './collection.js'
 import { returnStop } from './returnVisit.js'
 import { titleOf } from './items.js'
 import { mapperId } from './mapperPlan.js'
@@ -42,7 +43,7 @@ function skyline(night) {
   </svg>`
 }
 
-export function daySheet(s, bag, icon, bearingTo) {
+export function daySheet(s, bag, icon, bearingTo, bins) {
   const { gear, limit } = s.overnight
   const { day, time } = s.watch
   const plan = dayPlan(s.discoveries ?? 0, s, bag)
@@ -72,17 +73,18 @@ export function daySheet(s, bag, icon, bearingTo) {
         <strong>${time}</strong><span>${periodName(s.timeOfDay)}</span></div>
       ${skyline(s.timeOfDay === 'night')}
     </section>
+    ${chipCard(s, bag, icon)}
     ${note}
     ${s.timeOfDay === 'morning' && s.tea?.cups.some(Boolean) ? `<div class="lastDawn">${icon(CupSoda, 19)}<span>${tr(
       'На кухне чай. Восстанавливает здоровье на ходу. Рецепт засекречен бабушкой.',
       'Tea on the kitchen table restores health on the move. Grandma has classified the recipe.')}</span></div>` : ''}
     <ol class="dayLeads">${plan.map(row => `<li><b>${tr(...row.text)}</b><small>${tr(...row.detail)}</small></li>`).join('')}</ol>
+    ${collectionNote(s, bag, icon, bearingTo, bins)}
     ${tickets(s, bag, icon, bearingTo)}
     <section class="daySaves">
       <h3>${icon(LockKeyhole, 16)}${tr('До утра', 'Overnight')}${limit ? `<span>${safe.length} / ${limit}</span>` : ''}</h3>
       <small>${storage}</small>
       ${buttons ? '<div>' + buttons + '</div>' : ''}
-      <small class="dayGear">${gear ? icon(Check, 16) + tr('Одежда и снаряжение останутся.', 'Clothes and gear stay with you.')
-        : tr('Познакомься с бабушкой, чтобы сберечь снаряжение.', 'Meet Grandma to keep your gear.')}</small>
+      <small class="dayGear">${gear ? icon(Check, 16) : ''}${gearNote(s)}</small>
     </section>`
 }

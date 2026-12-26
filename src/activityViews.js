@@ -5,6 +5,7 @@ import { strandKind } from './strandTools.js'
 import { strandView, strandMuzzle } from './strandModel.js'
 import { sightMarks } from './sightMarks.js'
 import { surveyBoxView } from './surveyBox.js'
+import { shiftReaderView } from './shiftReaderModel.js'
 import { strandMarkers } from './strandMarkers.js'
 import { grandmaView } from './grandmaView.js'
 import { pickerView } from './pickerView.js'
@@ -22,6 +23,7 @@ import { washView } from './washHands.js'
 function storyViews(scene, camera, reduced, prepare, floor, picker) {
   const showSight = sightMarks()
   const showSurvey = surveyBoxView(scene, floor, prepare, reduced)
+  const showShift = shiftReaderView(scene, floor, prepare, reduced)
   const showRoom = foldRoomView(scene, reduced, prepare)
   const showChairs = chairView(scene, reduced)
   const showSites = strandMarkers(scene, floor, prepare, reduced)
@@ -33,6 +35,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
     showPicker(state, picker.pose)
     showRoom(state, time)
     showSurvey(state, time)
+    showShift(state, time)
     showSight(state, camera, others)
     showSites(state, time, camera.position.y)
     const muzzle = state.cast && strandMuzzle(camera, strandKind(state.food))

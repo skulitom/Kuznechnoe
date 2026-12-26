@@ -3,6 +3,7 @@ import test, { afterEach } from 'node:test'
 import { loadPreferences, savePreference } from '../src/conditions.js'
 import { crewCalendar, discoveryLog, hosted, openCrew, readInvite, recordCrew, takeStart } from '../src/crewSave.js'
 import { crewAt, gameAt, gameLink, ownKey, play } from '../src/gameMode.js'
+import { questMask } from '../src/questTracker.js'
 import { inviteText } from '../src/walkParty.js'
 
 afterEach(() => play('explore'))
@@ -137,4 +138,22 @@ test('blocked storage keeps discoveries in memory and opens the group without au
   assert.equal(log.bits, 1)
   assert.equal(log.saved, false)
   assert.equal(loadPreferences(b).timeOfDay, 'morning')
+})
+
+test('old journals keep both milestones while a new registration only grants equipment', () => {
+  const b = visitor()
+  play('tuesday', one)
+  b.localStorage.setItem(ownKey('discoveries.v1'), '1')
+  b.localStorage.setItem('kuznechnoe.tuesday.groups.v1', JSON.stringify([{ id: one, bits: 1, at: 123 }]))
+  const old = discoveryLog(questMask, b)
+  assert.equal(old.bits, 1 | 131072)
+  assert.equal(hosted(b)[0].bits, old.bits)
+  assert.ok(old.save())
+  play('tuesday', two)
+  assert.ok(discoveryLog(questMask, b).add(1))
+  assert.ok(recordCrew(1, true, b))
+  assert.deepEqual(hosted(b).map(r => r.bits), [1, old.bits])
+  assert.equal(discoveryLog(questMask, b).bits, 1)
+  play('tuesday', one)
+  assert.equal(discoveryLog(questMask, b).bits, old.bits)
 })

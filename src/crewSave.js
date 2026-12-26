@@ -1,4 +1,5 @@
 import { crew, crewAt, gameLink, ownKey } from './gameMode.js'
+import { previousDiscoveries, questMask } from './questTracker.js'
 import { invitation } from './walkParty.js'
 
 const index = 'kuznechnoe.tuesday.groups.v1'
@@ -16,12 +17,13 @@ export function hosted(browser = window) {
   try {
     const list = JSON.parse(browser.localStorage.getItem(index))
     return Array.isArray(list) ? list.filter(row => valid(row?.id) && Number.isSafeInteger(row.at) &&
-      row.at > 0 && row.at < 8640000000000000 && Number.isInteger(row.bits) && row.bits >= 0 && row.bits <= 0xffffffff) : []
+      row.at > 0 && row.at < 8640000000000000 && Number.isInteger(row.bits) && row.bits >= 0 && row.bits <= 0xffffffff)
+      .map(row => row.revision === 2 ? row : { ...row, revision: 2, bits: previousDiscoveries(row.bits) }) : []
   } catch { return [] }
 }
 export function recordCrew(bits, together, browser = window) {
   if (!crew) return false
-  const row = { id: crew, bits, together: !!together, at: Date.now() }
+  const row = { id: crew, bits, revision: 2, together: !!together, at: Date.now() }
   try {
     browser.localStorage.setItem(index, JSON.stringify([row, ...hosted(browser).filter(r => r.id !== crew)]))
     return true
@@ -70,12 +72,13 @@ export function crewCalendar(browser = window) {
 }
 
 export function discoveryLog(mask, browser = window) {
-  const key = ownKey('discoveries.v1')
+  const key = ownKey('discoveries.v2')
   const valid = value => Number.isInteger(value) && value >= 0 && value <= 0xffffffff && ((value & mask) >>> 0) === value
   let bits = 0, saved = true
   try {
-    const n = JSON.parse(browser.localStorage.getItem(key))
-    if (valid(n)) bits = n
+    const value = browser.localStorage.getItem(key)
+    const n = JSON.parse(value ?? browser.localStorage.getItem(ownKey('discoveries.v1')))
+    if (valid(n)) bits = value == null && mask === questMask ? previousDiscoveries(n) : n
   } catch { /* No previous discoveries. */ }
   function save() {
     try {

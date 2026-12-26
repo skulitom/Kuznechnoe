@@ -34,7 +34,9 @@ const away = [
 export const tuesday = 16959
 export function partSpots(day = tuesday) {
   const n = partIds.length, spot = step => ({ at: [x, z], foot, up }, i) => {
-    const turn = 2 * PI * hash(i + step * 31 + day * 7)
+    const byReader = foot === set && story()
+    const turn = byReader ? -oldSet.a - PI / 2 : 2 * PI * hash(i + step * 31 + day * 7)
+    if (byReader) [x, z] = oldSet.point(.008, .082)
     return { kind: 'part', food: partIds[(i * step + day * 2) % n], x, z, foot, up, yaw: turn, seed: hash(i + day), size: 1.25, crop: 1 }
   }
   const all = [...home.map(spot(1)), ...away.map(spot(4))]

@@ -8,17 +8,21 @@ import { hookId, wireId } from './strandTools.js'
 
 // The bit numbers travel with the walk. Append new finds at the end.
 // They record things seen or done, not who is holding an object right now.
-const met = 1, tea = 2, map = 4, hook = 8, mark = 16
+// Bit 1 has always entitled the crew to carry gear. New greetings have
+// their own bit so earlier saves keep exactly the allowance they earned.
+const issued = 1, tea = 2, map = 4, hook = 8, mark = 16
 const dial = 32, hour = 64, weather = 128, season = 256
 const wire = 512, power = 1024, latch = 2048, room = 4096
 const span = 8192, survey = 16384, inside = 32768, fitted = 65536
-export const questMask = 2 * fitted - 1
+const met = 131072
+export const questMask = 2 * met - 1
+export const previousDiscoveries = bits => bits & issued ? bits | met : bits
 
 export const morningCups = (bits, walkers) => bits & tea ? Math.min(walkers, 4) + Number(!!(bits & inside)) : 0
 
 // The journal remembers a repair even when a friend takes the device home.
 export const overnight = bits => ({
-  gear: !!(bits & met),
+  gear: !!(bits & issued),
   limit: bits & season ? 3 : bits & weather ? 2 : bits & hour ? 1 : 0,
 })
 
@@ -26,6 +30,7 @@ export function questBits(s, bag) {
   if (!story()) return 0
   const cloth = bag.kerchief, devices = bag.noted.devices, level = bag.dial
   let bits = 0
+  if (bag.issued) bits |= issued
   if (cloth?.met) bits |= met
   if (cloth?.tea) bits |= tea
   if (cloth?.mark) bits |= mark
@@ -50,6 +55,7 @@ export function questBits(s, bag) {
 }
 
 const notes = {
+  [issued]: ['Отметиться у телевизора', 'Clock in at the TV'],
   [met]: ['Заглянуть к бабушке', 'Check on Grandma'],
   [tea]: ['Чай на двоих', 'Tea for two'],
   [map]: ['Осмотреться у баков', 'Look by the bins'],
@@ -92,7 +98,7 @@ const nearby = {
   yard: [wire, power, latch, room, dial],
   pond: [season, dial], bridge: [span], quarry: [survey],
 }
-const sharedOrder = [power, latch, room, hour, weather, season, inside, fitted, tea, mark, span, survey, hook, wire, dial, met, map]
+const sharedOrder = [power, latch, room, hour, weather, season, inside, fitted, tea, mark, span, survey, hook, wire, dial, met, map, issued]
 const roadOrder = [dial, inside, hour, weather, season, power, latch, room, hook, wire, fitted, span, survey, mark, met, map, tea, 0]
 
 function canStore(s, bag) {
@@ -135,7 +141,7 @@ export function dayPlan(bits, s, bag) {
       ['Вскипяти чайник, завари чай и подойди к бабушке со стаканом. Глоток поможет оправиться в пути.',
         'Boil the kettle, brew a pot and take a glass to Grandma. A sip helps you heal on the move.'])
   }
-  if (!current(map) || (area === 'bins' || done) && bag && !bag.noted.devices.has(mapperId)) add(map, 0,
+  if (!current(map) || (area === 'bins' || area === 'flat' || done) && bag && !bag.noted.devices.has(mapperId)) add(map, 0,
     ['За площадью остался старый телевизор. Рядом с ним что-то мигает.',
       'There’s an old TV by the bins across the square. Something beside it still blinks.'])
   if ((!current(hook) || area === 'bins' && bag && !bag.noted.devices.has(hookId) && !current(room)) && bits & (tea | map | power | wire | mark))
@@ -206,6 +212,31 @@ export function dayPlan(bits, s, bag) {
     add(0, 0, dark ? ['Бабушка уже спит. Вернись к ней утром.', 'Grandma is asleep. Check on her in the morning.']
       : ['Бабушка ушла по грибы. Она вернётся в квартиру.', 'Grandma is out foraging. She’ll come back to the flat.'],
       dark ? ['Навестить бабушку утром', 'Visit Grandma in the morning'] : ['Дождаться бабушку', 'Catch Grandma later'])
+  if (!current(issued) && (bag?.neural || !bag && current(map))) {
+    if (area === 'bins' || area === 'flat') order.unshift(issued)
+    else order.push(issued)
+    add(issued, map,
+      ['У баков напротив дома приложи жетон к считывателю на старом телевизоре. Выданное снаряжение ночная смена не забирает.',
+        'Check in at the reader on the old TV across from home. The night shift leaves issued gear alone.'])
+  }
+  if (bag?.noted.devices.has(mapperId) && !bag.neural) {
+    order.unshift('chip')
+    add('chip', map, ['Под картой оказался шахтёрский жетон. Открой инвентарь. На обороте жетона — контакты.',
+      'There was a miner’s token under the map. Open Inventory. The back of the token has contacts.'],
+      ['Осмотреть жетон', 'Inspect the mine token'])
+  }
+  if (current(issued) && bag?.neural && !bag.delivered && !bag.parcel && area === 'bins') {
+    order.unshift('dispatch')
+    add('dispatch', issued, ['Загляни в бак рядом с телевизором. Оставь что-нибудь съедобное или радиодеталь. Утром проверь другой бак.',
+      'Look into a bin beside the TV. Leave food or a loose radio part. Try a different bin in the morning.'],
+      ['Проверить ночной сбор', 'Try the night collection'])
+  }
+  if (bag?.parcel?.ready) {
+    order.unshift('parcel')
+    add('parcel', 0, ['Загляни в любой другой бак. Отправитель и получатель совпадают. Даты — нет.',
+      'Look into any other bin. The sender and recipient match. The dates don’t.'],
+      ['Забрать отправление', 'Collect your parcel'])
+  }
   if (canStore(s, bag)) {
     order.unshift('store')
     add('store', 0, ['В полночь проводится опись. Всё без замка спишут. Замки внизу страницы.',
@@ -217,7 +248,7 @@ export function dayPlan(bits, s, bag) {
 
 export function questRows(bits, s, bag) {
   const todo = dayPlan(bits, s, bag)
-  const tick = todo.find(row => row.after & bits)?.after
+  const tick = todo.find(row => (row.after & bits) && !todo.some(open => open.task === row.after))?.after
   const rows = todo.map(row => ({ text: tr(...row.text), done: false }))
   if (tick) rows.unshift({ text: tr(...notes[tick]), done: true })
   return rows
@@ -225,7 +256,7 @@ export function questRows(bits, s, bag) {
 
 export function dayContext(s, bag) {
   return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, s.strandA && s.strandB, s.strandLatch, s.foldOn, s.surveyOn,
-    bag.kerchief?.inside, bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
+    bag.neural, bag.delivered, bag.parcel?.ready, bag.kerchief?.inside, bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
 }

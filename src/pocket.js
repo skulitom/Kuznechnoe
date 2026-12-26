@@ -1,13 +1,13 @@
 import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
 import { hiders } from './hiders.js'
-import { camps } from './firePlan.js'
+import { camps, isSkewer } from './firePlan.js'
 import { fishIds, isFish, rodId } from './fishPlan.js'
 import { isMushroom, mushroomIds } from './mushroomPlan.js'
 import { secrets } from './secrets.js'
 import { canIds } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
-import { count, dishIds, fireIds, food, foodIds, isDevice, isRest, roomFor, single } from './foodPlan.js'
+import { count, dishIds, fireIds, food, foodCount, foodIds, isDevice, isRest, roomFor, single } from './foodPlan.js'
 import { findOrder, handful, mouthful } from './foragePlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
@@ -90,6 +90,21 @@ export const slotOf = id => isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMush
 const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf)])
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
+
+// Only stacks completely described by their id and quantity can travel.
+// Skewers have a cooking state, and burs can be fresh or dry.
+const looseFinds = findOrder.filter(id => id !== 'burs')
+const packable = new Set(foodIds.filter(id => !single(id) && !isSkewer(id) &&
+  (isPart(id) || isFish(id) || ['drink', 'bite', 'bag', 'cook'].includes(food(id).way))))
+const validSource = source => typeof source === 'string' && /^[a-z0-9:.,_+-]{1,96}$/i.test(source)
+function validStack(id, n) {
+  return Number.isSafeInteger(n) && n > 0 &&
+    (looseFinds.includes(id) ? n <= handful[id] : packable.has(id) && n <= roomFor * food(id).portions)
+}
+function readParcel(value) {
+  if (!story() || !value || !validSource(value.source) || typeof value.ready !== 'boolean' || !validStack(value.id, value.count)) return null
+  return { id: value.id, count: value.count, source: value.source, ready: value.ready }
+}
 
 export function heldItem(s) {
   if (s.can) return s.can
@@ -233,6 +248,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let pack = data.pack === true
   let care = story() && data.care
   let kerchief = story() && readKerchief(data.kerchief)
+  let neural = story() && data.neural === true
+  // Older bags predate the reader. Keep an already earned equipment allowance.
+  let issued = story() && (data.issued === true || (data.neural === undefined && !!kerchief))
   const pairs = known(story() && data.pairs, shoeRack.map(pair => pair.id))
   const fitted = known(story() && data.fitted, ['lens', 'felt'])
   if (!pairs.has('felt')) fitted.delete('felt')
@@ -282,14 +300,21 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   if (story() && Number.isSafeInteger(data.morning?.lost) && data.morning.lost >= 0 && data.morning.lost <= supplies.length)
     morning = { lost: data.morning.lost, kept: [...known(data.morning.kept, supplies)].slice(0, 3) }
   let marked = [...known(story() && data.marked, [...kept, ...foodIds])].slice(0, 3)
+  let parcel = readParcel(data.parcel), delivered = story() && data.delivered === true
+  const received = known(story() && data.received, looseFinds)
   let forage
+  function savedFind(id) {
+    if (!marked.includes(id) && !received.has(id)) return 0
+    const n = (forage ?? data.provisions)?.[id]
+    return Number.isInteger(n) && n > 0 && n <= handful[id] ? n : 0
+  }
   function bindForage(s) {
     if (!story() || forage) return
-    forage = s
     for (const id of findOrder) {
-      const n = data.provisions?.[id]
-      if (marked.includes(id) && Number.isInteger(n) && n > 0 && n <= handful[id]) s[id] = n
+      const n = savedFind(id)
+      if (n) s[id] = n
     }
+    forage = s
   }
   function canMark(id) {
     if (!story() || !id || lent.has(id)) return false
@@ -313,8 +338,51 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     save()
     return true
   }
+  const foods = () => [...meals.keys()].filter(id => !isRest(id))
+  const portions = id => meals.get(id) ?? 0
+  const stackSize = id => looseFinds.includes(id) ? forage?.[id] ?? 0 : portions(id)
+  function canDeposit(id) {
+    return story() && !parcel && !marked.includes(id) && !lent.has(id) && validStack(id, stackSize(id))
+  }
+  // Move both sides in one save. If the browser refuses the write,
+  // restore the stack and leave the previous delivery available.
+  function transfer(id, n, next) {
+    const previous = parcel, past = delivered, before = stackSize(id), tracked = received.has(id)
+    function carry(amount, remember) {
+      if (looseFinds.includes(id)) {
+        forage[id] = amount
+        if (remember) received.add(id)
+        else received.delete(id)
+      } else if (amount) meals.set(id, amount)
+      else meals.delete(id)
+    }
+    carry(n, !next)
+    if (!next && previous?.ready) delivered = true
+    parcel = next
+    if (save(true)) return true
+    parcel = previous
+    delivered = past
+    carry(before, tracked)
+    return false
+  }
+  function deposit(id, source) {
+    if (!validSource(source) || !canDeposit(id)) return false
+    return transfer(id, 0, { id, count: stackSize(id), source, ready: false })
+  }
+  function collect(source) {
+    if (!story() || !parcel || !validSource(source) || lent.has(parcel.id)) return false
+    if (parcel.ready ? source === parcel.source : source !== parcel.source) return false
+    const { id } = parcel, here = stackSize(id), n = here + parcel.count
+    if (!validStack(id, n)) return false
+    if (looseFinds.includes(id)) {
+      if (!forage) return false
+    } else if (foodCount({ foods, portions }) - count(id, here) + count(id, n) > roomFor) return false
+    return transfer(id, n, null)
+  }
   function nextDay({ gear, limit }) {
     if (!story()) return
+    if (parcel) parcel.ready = true
+    received.clear()
     marked = protectedItems(limit, gear)
     morning = { kept: [...marked], lost: atRisk(gear).length - marked.length }
     for (const id of meals.keys()) {
@@ -362,10 +430,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(pack && { pack }),
       ...(care && { care }),
       ...(kerchief && { kerchief }),
+      ...(story() && { neural, issued }),
       ...(morning && { morning }),
       ...(fitted.size && { fitted: [...fitted] }),
       ...clips.saved(),
-      ...(marked.length && { marked, provisions: Object.fromEntries(marked.filter(id => findOrder.includes(id) && forage?.[id]).map(id => [id, forage[id]])) }),
+      ...(parcel && { parcel: { ...parcel } }),
+      ...(delivered && { delivered }),
+      ...(marked.length && { marked }),
+      ...(received.size && { received: [...received] }),
+      ...((marked.length || received.size) && { provisions: Object.fromEntries(findOrder.filter(savedFind).map(id => [id, savedFind(id)])) }),
       ...(layers.size && { layers: [...layers], wearing: [...wearing] }),
       ...(pairs.size && { pairs: [...pairs], shoes }),
       ...(Object.keys(hunted).length && { hunted: { ...hunted } }),
@@ -380,12 +453,13 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       wallpaper,
     }
   }
-  function save() {
+  function save(required = false) {
     const record = JSON.stringify(state())
     try {
       storage().setItem(key, record)
     } catch {
       saved = false
+      if (required) return false
     }
     if (tab) {
       try {
@@ -394,6 +468,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
         // The main save is still available if the tab copy cannot be written.
       }
     }
+    return true
   }
   function unlock(id) {
     if (earned.has(id)) return
@@ -546,6 +621,20 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
+    get neural() { return neural },
+    get issued() { return issued },
+    installChip() {
+      if (!story() || neural || !notes.devices.has(mapperId)) return false
+      neural = true
+      save()
+      return true
+    },
+    registerKit() {
+      if (!story() || !neural || issued) return false
+      issued = true
+      save()
+      return true
+    },
     get kerchief() { return kerchief },
     stitch(act) {
       if (!story()) return
@@ -575,10 +664,13 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return true
     },
     get morning() { return morning },
+    get delivered() { return delivered },
+    get parcel() { return parcel && { ...parcel } },
+    stackSize, canDeposit, deposit, collect,
     bindForage, canMark, protectedItems, atRisk, mark, nextDay,
     equipment: id => equipment.has(id),
     keepForage() {
-      if (marked.some(id => findOrder.includes(id))) save()
+      if (received.size || marked.some(id => findOrder.includes(id))) save()
     },
     wornTools: clips.worn,
     clip: clips.clip,
@@ -656,10 +748,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return true
     },
     // Food is counted in bites and sips, so an open bottle stays open.
-    foods: () => [...meals.keys()].filter(id => !isRest(id)),
+    foods,
     // Empty bottles, tins and wrappers, the latest first.
     rests: () => [...meals.keys()].filter(isRest).reverse(),
-    portions: id => meals.get(id) ?? 0,
+    portions,
     amount: id => meals.has(id) ? count(id, meals.get(id)) : 0,
     get dial() { return meals.has(dialId) ? dialParts.length : undefined },
     takeDial(level = 0) {

@@ -105,7 +105,7 @@ test('an early reset leaves discoveries and irreplaceable tools, with clothing a
   assert.equal(next.amount('alenka') + next.amount('whistle'), 0)
 })
 
-test('meeting Grandma keeps worn and spare clothes. Fitted devices safeguard one stack per repair', t => {
+test('only registration keeps worn and spare clothes. Fitted devices safeguard one stack per repair', t => {
   const { load } = town(t, { food: { alenka: 3, buratino: 2, whistle: 1 }, pack: true, rockets: 3 })
   const bag = load(), s = { berries: 7, leaves: 2 }
   bag.bindForage(s)
@@ -114,6 +114,17 @@ test('meeting Grandma keeps worn and spare clothes. Fitted devices safeguard one
   bag.toggleLayer('legs')
   bag.tryPair('rubber')
   bag.stitch('greet')
+  assert.equal(overnight(questBits(s, load())).gear, false)
+  assert.equal(bag.installChip(), false)
+  bag.buyFood('karta')
+  assert.equal(bag.registerKit(), false)
+  assert.ok(bag.installChip())
+  assert.ok(load().neural)
+  assert.equal(bag.installChip(), false)
+  assert.equal(overnight(questBits(s, bag)).gear, false)
+  assert.ok(bag.registerKit())
+  assert.equal(bag.registerKit(), false)
+  assert.ok(load().issued)
   bag.takeDial(1)
   const first = overnight(questBits(s, bag))
   assert.deepEqual(first, { gear: true, limit: 1 })
@@ -203,4 +214,19 @@ test('the two clock faces use town time even on the last tick of the day', t => 
     }
     toggleLanguage()
   }
+})
+
+test('old allowances survive the upgrade and a new greeting cannot confer them after a reload', t => {
+  const old = town(t, { kerchief: { met: true }, pack: true }).load()
+  assert.equal(overnight(1).gear, true)
+  assert.equal(overnight(questBits({}, old)).gear, true)
+  assert.equal(old.neural, false)
+  const { load } = town(t, { pack: true })
+  const bag = load()
+  bag.stitch('greet')
+  const fresh = load(), rights = overnight(questBits({}, fresh))
+  assert.equal(rights.gear, false)
+  fresh.nextDay(rights)
+  assert.equal(load().pack, false)
+  assert.equal(load().issued, false)
 })

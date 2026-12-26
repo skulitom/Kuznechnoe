@@ -395,6 +395,9 @@ test('a returning walker catches up once without clearing the current shared tow
   host.watch.value = '9 650'
   host.use('baikal', 105)
   host.bag.stitch('greet')
+  host.bag.buyFood('karta')
+  assert.ok(host.bag.installChip())
+  assert.ok(host.bag.registerKit())
   host.bag.takeDial(1)
   host.friends.discover(questBits(host.s, host.bag))
   const town = host.town()
@@ -417,6 +420,7 @@ test('a returning walker catches up once without clearing the current shared tow
   assert.ok(await guest.sleep())
   assert.deepEqual(guest.resumed, [9])
   assert.deepEqual(guest.bag.foods().sort(), ['alenka', 'whistle'])
+  assert.equal(guest.bag.neural, false)
   assert.equal(guest.watch.value, '9 650')
   assert.deepEqual(guest.town(), town)
   assert.deepEqual(host.town(), town)

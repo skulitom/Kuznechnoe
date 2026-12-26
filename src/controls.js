@@ -120,6 +120,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         'Each day runs from 06:00 to midnight. Inventory pauses the clock when you’re alone. Friends share one clock.'),
       tr('В полночь вы проснётесь дома. Чтобы начать утро раньше, выберите «Уснуть» в меню. Открытия останутся с вами. Перед сном проверьте в инвентаре, какие припасы сохранятся.',
         'At midnight you wake up at home. Choose Sleep in the menu to start the next morning early. Discoveries stay with you. Check Inventory before bed to see which supplies will last.'),
+      tr('Указывать рукой можно сразу. Компас и метки на предметах появятся у тех, кто установит чип в инвентаре.',
+        'Everyone can point by hand. Installing the chip in Inventory adds a compass and shows where friends point.'),
       tr('Надетые вещи освобождают место в рюкзаке. В зеркальце видны травмы и действие снаряжения.',
         'Equipping an item frees up bag space. Check the pocket mirror for injuries and the effects of your gear.'),
       tr('Сначала остановите кровь. Перекус поможет восстановить силы на ходу, а домашний чай или горячее блюдо подействуют дольше.',

@@ -1,3 +1,4 @@
+import { story } from './gameMode.js'
 import { heldItem } from './pocket.js'
 
 export const pointLife = 3, armTime = 2.2
@@ -35,6 +36,8 @@ export function readPoint(text) {
 // Everyone has one circle at a time. Pointing again moves it.
 export function pointPlay({ s, player, sight, busy = () => false, send = () => {}, reduced = false }) {
   const marks = new Map(), me = 'me'
+  // The gesture belongs to the walker. The projection belongs to the viewer.
+  const projected = () => !story() || s.neural === true ? [...marks.values()] : []
   const mark = (who, at, seen) => marks.set(who, { ...at, who, age: 0, checked: seen ? 0 : -Infinity, behind: false, seen })
   // Allow a second click to overtake a slow read without building up a queue.
   let latest, pending = 0, elapsed = ready, raised = 0
@@ -101,7 +104,7 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
       elapsed = ready
       marks.clear()
     },
-    get marks() { return [...marks.values()] },
+    get marks() { return projected() },
     // Where an arm points and how far it is raised.
     arm(who = me) {
       // Raise the arm along the click ray immediately. Only the precise
@@ -117,6 +120,6 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
     },
     // Your own arm, unless the hand has found something else to do.
     get hand() { return heldItem(s) || s.wave || s.binoculars || busy() ? null : this.arm() },
-    status: () => ({ marks: [...marks.values()].map(({ who, x, y, z, behind }) => ({ who, x, y, z, ...(behind && { behind }) })) }),
+    status: () => ({ marks: projected().map(({ who, x, y, z, behind }) => ({ who, x, y, z, ...(behind && { behind }) })) }),
   }
 }
