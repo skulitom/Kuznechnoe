@@ -388,6 +388,63 @@ export function capSound(context, valve) {
   return buffer
 }
 
+// One continuous pass, including a possible stop on the line. Prepare the
+// same take as the distant train while the engine is still out of earshot.
+export function passingTrain(context, stage, output, state) {
+  const take = Math.floor(2 * Math.random())
+  let buffer, source, gain, tone, pan, hornEnd, finished
+  Promise.resolve(stage.sound('calltrain' + take, () => callSound(context, 'train', take)))
+    .then(clip => { buffer = clip })
+    .catch(error => console.warn('Could not play a passing train', error))
+  return (at, outside = 1) => {
+    if (!buffer || finished) return
+    const now = context.currentTime
+    if (!at) {
+      if (source) {
+        gain.gain.setTargetAtTime(0, now, .04)
+        source.stop(now + .18)
+      }
+      return
+    }
+    const { x, z, dx, dz, speed = 10 } = at
+    const ahead = (state.x - x) * dx + (state.z - z) * dz
+    if (!source) {
+      // At ten metres a second the horn sounds a hundred metres ahead
+      // and the clatter peaks 15 s in, midway down the 101 m freight.
+      // Join a pass already under way without repeating the horn.
+      const offset = (100 - ahead) / 10
+      if (offset < 0 || offset >= buffer.duration) return
+      source = context.createBufferSource()
+      source.buffer = buffer
+      tone = context.createBiquadFilter()
+      tone.type = 'lowpass'
+      tone.Q.value = -3
+      gain = context.createGain()
+      gain.gain.value = 0
+      pan = context.createStereoPanner?.()
+      source.connect(tone).connect(gain)
+      const end = pan ? gain.connect(pan) : gain
+      end.connect(output)
+      source.onended = () => {
+        finished = true
+        end.disconnect()
+      }
+      source.start(now, offset)
+      hornEnd = now + 3.8 - offset
+    }
+    // The horn stays at its natural pitch. The wheelbeats follow the
+    // speed, falling silent and holding their place when the train waits.
+    const horn = now < hornEnd, rate = horn ? 1 : Math.abs(speed) / 10
+    const back = horn ? 0 : 101 * clamp(.15 - .7 * ahead / 101)
+    const heard = hearing('train', [x - dx * back, z - dz * back], state)
+    const level = heard.level * fade(heard.distance, 230) * (.2 + .8 * outside) * Math.sqrt(rate)
+    source.playbackRate.setTargetAtTime(rate, now, .07)
+    gain.gain.setTargetAtTime(level, now, .06)
+    tone.frequency.setTargetAtTime(outsideCutoff(420, heard.dull, outside), now, .09)
+    pan?.pan.setTargetAtTime(heard.pan, now, .08)
+  }
+}
+
 export function walkAmbience(data, state, notify, earHeight = () => 0, ground = footing(data), pools, subtitles) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data), humsAt = humMap(data)
@@ -1255,7 +1312,20 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   // Follow what the walker does and what goes on around them. These events
   // come from the state that is drawn, so nothing sounds without a cause.
   let doors, hands, waters, swimmers, farther, flocks, lastCall = null, called = 0, breathing = 0
-  let neighbours, television
+  let neighbours, television, freight, distantTrain
+  function train(at) {
+    if (!at || !active || state.mode !== 'walk') {
+      freight?.(null)
+      freight = null
+      return
+    }
+    if (!freight) {
+      distantTrain?.stop()
+      distantTrain = null
+      freight = passingTrain(context, stage, master, state)
+    }
+    freight(at, mix?.outside)
+  }
   async function household(event) {
     if (!mix?.outside && !event.floor) return
     const { kind, take } = event, now = context.currentTime
@@ -1297,7 +1367,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       breathing = now + .5
       breeze.gain.setTargetAtTime(gust(time, state.weather === 'thunderstorm'), now, .8)
     }
-    for (const event of farther(time, state)) call(event)
+    for (const event of farther(time, state)) if (event.kind !== 'train' || !freight) call(event)
     const home = neighbours(time, state, onRoof)
     if (home) household(home)
   }
@@ -1319,10 +1389,13 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       const takes = [...new Set(times.map(t => t.take))]
       const ready = new Map(await Promise.all(takes.map(async take =>
         [take, await stage.sound('call' + kind + take, () => callSound(context, kind, take))])))
-      if (!active) return
-      for (const { delay, take, level: own } of times) stage.play(ready.get(take), {
-        level: level * own * through, delay, rate, dull: tone, room: 'open', echo, pan: pan - drift, to: pan + drift,
-      })
+      if (!active || (kind === 'train' && freight)) return
+      for (const { delay, take, level: own } of times) {
+        const source = stage.play(ready.get(take), {
+          level: level * own * through, delay, rate, dull: tone, room: 'open', echo, pan: pan - drift, to: pan + drift,
+        })
+        if (kind === 'train') distantTrain = source
+      }
     } catch (error) {
       console.warn('Could not play a distant sound', kind, error)
     }
@@ -1406,6 +1479,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         syncGlide(0)
         cycle.update()
         stopThunder()
+        train(null)
+        distantTrain = null
         stage.stop()
         television = null
         fireworks.stop()
@@ -1518,6 +1593,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   }
   return {
     update,
+    train,
     speak: voices?.speak,
     stepDialogue: voices?.step,
     loudness,

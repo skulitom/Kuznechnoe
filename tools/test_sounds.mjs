@@ -11,7 +11,7 @@ import { express, railPoint } from '../src/stationPlan.js'
 import { halfWidth, stairDoor, stairEntry, stairPoint, stairBay } from '../src/stairPlan.js'
 import { flatDepth, flatStep, rooms } from '../src/flatPlan.js'
 import { tanks } from '../src/substationPlan.js'
-import { layers, natureMap, outsideCutoff, snowSlots, snowStep, windy } from '../src/ambience.js'
+import { layers, natureMap, outsideCutoff, passingTrain, snowSlots, snowStep, windy } from '../src/ambience.js'
 import { footing } from '../src/footing.js'
 import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
 import { doorKinds, doorSound, doorWatch, leaves } from '../src/doorAudio.js'
@@ -414,6 +414,60 @@ test('calls come from their own direction, fade with distance and never pile up 
   assert.deepEqual(watch(4000, at), [])
   assert.deepEqual(watch(4000.1, at), [])
   assert.ok(callSites(town).line.length > 15 && callSites(town).yards.length > 30)
+})
+
+test('one freight take follows the engine, waits at a stop and rolls past the listener', async () => {
+  const starts = [], stops = [], state = { x: 0, z: -5, yaw: 0 }
+  const point = () => ({ setTargetAtTime(value) { this.value = value } })
+  const gain = point(), pan = point(), frequency = point(), playbackRate = point()
+  const node = { connect: target => target, disconnect() {} }
+  const audio = {
+    currentTime: 0,
+    createBufferSource: () => ({
+      ...node, playbackRate, start: (...args) => starts.push(args), stop: time => stops.push(time),
+    }),
+    createBiquadFilter: () => ({ ...node, frequency, Q: {} }),
+    createGain: () => ({ ...node, gain }),
+    createStereoPanner: () => ({ ...node, pan }),
+  }
+  const stage = { sound(key) {
+    assert.match(key, /^calltrain[01]$/)
+    return Promise.resolve({ duration: 27 })
+  } }
+  const train = passingTrain(audio, stage, {}, state)
+  const at = (x, speed = 10) => ({ x, z: 0, dx: 1, dz: 0, speed })
+  await Promise.resolve()
+  train(at(-190))
+  assert.equal(starts.length, 0)
+  audio.currentTime = 9
+  train(at(-100))
+  const approach = gain.value, distant = frequency.value
+  assert.ok(approach > 0 && pan.value < -.7)
+  audio.currentTime = 18
+  train(at(-20, 0))
+  assert.equal(playbackRate.value, 0)
+  assert.equal(gain.value, 0)
+  audio.currentTime = 24
+  train(at(-20, 5))
+  assert.equal(playbackRate.value, .5)
+  audio.currentTime = 32
+  train(at(50))
+  assert.ok(Math.abs(pan.value) < .1 && gain.value > approach && frequency.value > distant)
+  audio.currentTime = 37
+  train(at(100))
+  assert.ok(pan.value > .7)
+  state.yaw = Math.PI
+  train(at(100), 0)
+  assert.ok(pan.value < -.7 && gain.value < approach && frequency.value < distant)
+  train(null)
+  assert.equal(gain.value, 0)
+  assert.ok(stops[0] > audio.currentTime)
+  assert.deepEqual(starts, [[9, 0]])
+  // Returning to a walk mid-pass should pick up the wagons, not sound a second horn.
+  const late = passingTrain(audio, stage, {}, state)
+  await Promise.resolve()
+  late(at(50))
+  assert.deepEqual(starts[1], [37, 15])
 })
 
 test('an animal calls again in its own voice, but never the same way twice running', () => {
