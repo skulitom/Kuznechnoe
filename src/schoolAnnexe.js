@@ -18,33 +18,68 @@ export function schoolAnnexe(ring, { H, frame, brick, solid, tops, rod, Color })
       [local(a, from, out), local(b, from, out), local(b, to, out), local(a, to, out)], c,
       [a / 4.16, from / 3.08, b / 4.16, from / 3.08, b / 4.16, to / 3.08, a / 4.16, to / 3.08])
     wall(0, long, low, 1, tint(brown))
-    wall(0, long, 1, top, tint(orange, i % 2 ? 1 : .97))
+    const clay = tint(orange, i % 2 ? 1 : .97)
     box(long / 2, 1.01, .02, long + .04, .05, .07, 0x5c4a40)
     // A dark coping runs round the flat roof.
     box(long / 2, top + .05, -.06, long + .2, .3, .3, 0x4b4643)
 
     const street = x === 991.8, front = x === 987.1
     const windows = street ? annexeWindows : long > 6 ? [long * .3, long * .7] : []
+    // Carry the bond around the reveals. The half-brick setback of the
+    // white sashes and the folds of the sill are estimates.
+    const span = 1.26, sill = 2.6, h = 1.45, inset = .135
+    let start = 0
     for (const u of windows) {
-      const w = 1.26, sill = 2.6, h = 1.45
-      wall(u - w / 2 - .06, u + w / 2 + .06, 1.04, sill - .06, tint(brown, 1.12), .025)
-      solid.face([local(u - w / 2, sill, .03), local(u + w / 2, sill, .03), local(u + w / 2, sill + h, .03), local(u - w / 2, sill + h, .03)], 0x2a3036)
-      for (const s of [-1, 1]) box(u + s * (w / 2 - .03), sill + h / 2, .05, .065, h, .07, 0xd8d6cd)
-      for (const y of [.03, h - .03]) box(u, sill + y, .05, w, .065, .07, 0xd8d6cd)
-      box(u + .16, sill + h / 2, .05, .05, h, .06, 0xd8d6cd)
-      box(u, sill - .04, .09, w + .12, .045, .2, 0xb7b3a9)
-    }
-    if (front) {
-      // Faded red metal doors, nearly as high as the wall, for a lorry to back up to.
-      const w = 3.1, h = 4.2, u = long / 2
-      box(u, h / 2, .03, w + .24, h + .16, .1, 0x6e4a45)
-      for (const s of [-1, 1]) {
-        box(u + s * w / 4, h / 2 + .02, .09, w / 2 - .03, h - .1, .05, 0xb9736a)
-        for (const y of [.35, h / 2, h - .4]) box(u + s * w / 4, y, .13, w / 2 - .12, .07, .04, 0x9d5d55)
-        for (const y of [.6, h - .7]) rod(local(u + s * (w / 2 - .02), y - .12, .13), local(u + s * (w / 2 - .02), y + .12, .13), .028, 0x5a403b)
+      const l = u - span / 2, r = u + span / 2
+      wall(start, l, 1, top, clay)
+      wall(l, r, 1, sill, clay)
+      wall(l, r, sill + h, top, clay)
+      start = r
+      wall(l - .06, r + .06, 1.04, sill - .06, tint(brown, 1.12), .025)
+      const pane = d => [local(l, sill, d), local(r, sill, d), local(r, sill + h, d), local(l, sill + h, d)]
+      const outer = pane(0), inner = pane(-inset)
+      solid.face(inner, 0x2a3036)
+      for (const k of [1, 3]) {
+        const j = (k + 1) % 4, a = k === 1 ? r : l, b = a + (k === 1 ? inset : -inset)
+        brick.face([outer[k], inner[k], inner[j], outer[j]], tint(orange, .63),
+          [a / 4.16, (outer[k].y - base) / 3.08, b / 4.16, (outer[k].y - base) / 3.08,
+           b / 4.16, (outer[j].y - base) / 3.08, a / 4.16, (outer[j].y - base) / 3.08])
       }
-      rod(local(u + .06, 1.5, .14), local(u + .06, 1.9, .14), .018, 0x3d3a38)
-      box(u, .04, .75, w + .5, .14, 1.4, 0x8f8a80)
+      solid.face([outer[2], inner[2], inner[3], outer[3]], 0x625449)
+      for (const s of [-1, 1]) box(u + s * (span / 2 - .03), sill + h / 2, -.106, .065, h, .07, 0xd8d6cd)
+      for (const y of [.03, h - .03]) box(u, sill + y, -.106, span, .065, .07, 0xd8d6cd)
+      box(u + .16, sill + h / 2, -.099, .05, h, .08, 0xd8d6cd)
+      solid.face([local(l, sill - .035, .117), local(r, sill - .035, .117), inner[1], inner[0]], 0xc6c1b6)
+      box(u, sill - .053, .117, span + .12, .045, .022, 0x9a958a)
+    }
+    wall(start, long, 1, top, clay)
+    if (front) {
+      // The drive drops across the red doors. Keep one level threshold,
+      // then taper the apron down to the surveyed grade along its outer edge.
+      const w = 3.1, u = long / 2, half = w / 2 + .2
+      const grade = (v, d) => { const p = local(u + v, 0, d); return H(p.x, p.z) - base }
+      const foot = Math.max(grade(-half, 0), grade(half, 0)) + .034
+      const apron = s => local(u + s * half, grade(s * half, 1.45) + .03, 1.45)
+      const ramp = [apron(-1), apron(1), local(u + half, foot, 0), local(u - half, foot, 0)]
+      solid.face(ramp, 0x958c80)
+      for (let i = 0; i < 4; i++) {
+        const p = ramp[i], q = ramp[(i + 1) % 4]
+        solid.face([p, q, q.clone().setY(base + low), p.clone().setY(base + low)], 0x79756d)
+      }
+      const h = 4.2 - foot
+      box(u, foot + h / 2, .03, w + .24, h + .16, .1, 0x6e4a45)
+      for (const s of [-1, 1]) {
+        const leaf = u + s * w / 4, hinge = u + s * (w / 2 - .02)
+        box(leaf, foot + h / 2 + .02, .09, w / 2 - .03, h - .1, .05, s === 1 ? 0xb9736a : 0xb36d64)
+        for (const y of [foot + .33, foot + h / 2, 3.8]) box(leaf, y, .13, w / 2 - .12, .07, .04, 0x9d5d55)
+        for (const y of [foot + .52, 3.5]) {
+          box(hinge - s * .103, y, .127, .296, .118, .023, 0x71453c)
+          rod(local(hinge, y - .12, .15), local(hinge, y + .12, .15), .029, 0x5a403b)
+        }
+        box(leaf, foot + .097, .119, w / 2 - .04, .073, .031, 0x78483f)
+      }
+      for (const y of [1.5, 1.9]) rod(local(u + .084, y, .11), local(u + .084, y, .206), .019, 0x3d3a38)
+      rod(local(u + .084, 1.5, .206), local(u + .084, 1.9, .206), .018, 0x3d3a38)
     }
     if (street) {
       const pipe = long - .2

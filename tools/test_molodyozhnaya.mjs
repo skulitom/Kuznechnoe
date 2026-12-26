@@ -93,7 +93,24 @@ test('the annexe closes its mapped outline, with windows to the street and doors
     sum += up
   }
   assert.ok(Math.abs(sum - area(ring)) < .5, [sum, area(ring)])
-  assert.ok(faces.solid.filter(({ points }) => points.every((p) => along(p.x, p.z)[1] > -40.4)).length >= 4)
+  const side = ring.findIndex(p => p[0] === 991.8)
+  const [x, z] = ring[side], [X, Z] = ring[(side + 1) % ring.length]
+  const depth = p => ((p.z - z) * (X - x) - (p.x - x) * (Z - z)) / Math.hypot(X - x, Z - z)
+  const panes = faces.solid.filter(({ points }) => points.every(p => Math.abs(depth(p) + .135) < 1e-6))
+  assert.equal(panes.length, 4)
+  for (const { points } of panes) {
+    const centre = points[0].clone().lerp(points[2], .5)
+    const cast = new T.Ray(centre, V(-(Z - z), 0, X - x).normalize())
+    for (const { points: p } of faces.brick) {
+      assert.ok(!cast.intersectTriangle(p[0], p[1], p[2], false, V()))
+      assert.ok(!cast.intersectTriangle(p[0], p[2], p[3], false, V()))
+    }
+  }
+  const ramp = faces.solid.find(({ points: [a, b, c] }) => a.distanceTo(b) > 3 && a.y !== b.y && c.y > b.y)
+  const [a, b, c, d] = ramp.points
+  assert.equal(c.y, d.y)
+  assert.ok(c.y > a.y && c.y > b.y)
+  for (const p of [a, b]) assert.ok(Math.abs(p.y - H(p.x, p.z) - .03) < 1e-6)
 })
 
 test('fences leave the wicket and the way to the sports ground open', () => {
