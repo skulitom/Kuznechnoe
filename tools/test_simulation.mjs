@@ -52,7 +52,7 @@ test('a moving sled requests a paint without skipping guests, events or wildlife
 test('visibility gates only the paint and follows a map closing during the tick', () => {
   const { game, page, s } = setup('map')
   let ticks = 0
-  game.kitchen.step = () => { ticks++; return true }
+  game.meals.step = () => { ticks++; return true }
   game.mapper = { step: () => false }
   const step = simulation(game, page)
   assert.equal(step(.01, 10), false)
@@ -72,6 +72,19 @@ test('carried objects, ropes and kitchen activity repaint different views', () =
     }
     system.step = () => false
   }
+})
+
+test('world changes appear in a photo only while comparing the model', () => {
+  const { game, page } = setup('photo')
+  let moves = 0
+  game.world = { news: true, ship: { step() { moves++ } }, tv: {} }
+  const step = simulation(game, page)
+  assert.equal(step(.01, 10), false)
+  page.compareModel = true
+  assert.equal(step(.01, 20), true)
+  game.world.news = false
+  assert.equal(step(.01, 30), false)
+  assert.equal(moves, 3)
 })
 
 test('the last bite finishes before the empty hand closes and the use timer expires independently', () => {
