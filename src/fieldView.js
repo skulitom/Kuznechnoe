@@ -410,7 +410,9 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
   const { attributes, full, simple } = tuft(small)
   const plots = new Map(), low = new Map()
   const forward = new T.Vector3(), here = { x: Infinity, z: Infinity }
-  let fresh = true, packed = '', waiting = []
+  const previous = new T.Vector3(), ahead = new T.Vector3(), ranked = new T.Vector3()
+  const waiting = []
+  let fresh = true, packed = '', lastX, lastZ, leadX, leadZ, spreadAt
 
   function plant(plot, index) {
     const geometry = new T.InstancedBufferGeometry()
@@ -470,20 +472,52 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     }
   }
 
-  // New plots come one at a time, the nearest first. After a jump those close by are needed at once.
-  function tend(x, z) {
-    const jumped = hypot(x - here.x, z - here.z) > side * 1.5
-    if (jumped || waiting.length === 0 && hypot(x - here.x, z - here.z) > 4) {
+  // Keep the ground at our feet first. Then finish the current view before
+  // the one a few steps ahead, leaving the rest in the queue for a turn.
+  function tend(x, z, slope) {
+    const until = performance.now() + 2
+    const moved = hypot(x - here.x, z - here.z), jumped = moved > side * 1.5
+    const renew = jumped || !waiting.length && moved > 4
+    if (renew) {
       here.x = x
       here.z = z
       const [a, b] = plotOf(x, z), r = ceil(reach / side) + 1
-      waiting = []
+      waiting.length = 0
       for (let i = a - r; i <= a + r; i++) for (let j = b - r; j <= b + r; j++)
-        if (!plots.has(plotKey(i, j)) && plotGap(i, j, x, z) < reach + 6) waiting.push([i, j, plotGap(i, j, x, z)])
-      waiting.sort((a, b) => b[2] - a[2])
+        if (!plots.has(plotKey(i, j)) && plotGap(i, j, x, z) < reach + 6) waiting.push([i, j, 0])
       for (const [key, plot] of plots) if (plotGap(plot.i, plot.j, x, z) > reach * 1.8) drop(key, plot)
     }
-    const until = performance.now() + 2
+    if (waiting.length) {
+      // Look up to six metres ahead and a little into a turn. A jump
+      // carries no momentum. A reversal immediately replaces the old lead.
+      const dx = jumped ? 0 : x - lastX, dz = jumped ? 0 : z - lastZ
+      const steps = min(24, 6 / hypot(dx, dz)), u = x + dx * steps, v = z + dz * steps
+      if (renew || ranked.dot(forward) < .99 || Math.abs(slope - spreadAt) > .1 || hypot(u - leadX, v - leadZ) > 2) {
+        ranked.copy(forward)
+        ahead.copy(forward)
+        if (!jumped) ahead.multiplyScalar(3).addScaledVector(previous, -2).normalize()
+        leadX = u
+        leadZ = v
+        spreadAt = slope
+        const padding = 12.5 * hypot(1, slope)
+        for (const row of waiting) {
+          const [i, j] = row, gap = plotGap(i, j, x, z)
+          row[2] = gap
+          if (gap < 26) continue
+          const px = (i + .5) * side, pz = (j + .5) * side
+          const soon = plotGap(i, j, u, v)
+          row[2] = max(26, soon)
+          if (gap >= reach || outsideView(px - x, pz - z, forward, slope, padding)) {
+            row[2] += reach + 6
+            if (soon >= reach || outsideView(px - u, pz - v, ahead, slope, padding)) row[2] += reach + 6
+          }
+        }
+        waiting.sort((a, b) => b[2] - a[2])
+      }
+    }
+    previous.copy(forward)
+    lastX = x
+    lastZ = z
     while (waiting.length) {
       const [i, j, gap] = waiting.at(-1), atOnce = jumped && gap < 26
       if (!atOnce && performance.now() >= until) break
@@ -591,8 +625,8 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
   function draw(camera, people = []) {
     const { x, y, z } = camera.position
     trail.draw(people)
-    tend(x, z)
     const slope = viewSlope(camera, forward), winter = season.value.z > .5
+    tend(x, z, slope)
     for (const plot of plots.values()) {
       if (!plot.count) continue
       const gap = plotGap(plot.i, plot.j, x, z), up = max(0, y - 2 - plot.root.array[1])

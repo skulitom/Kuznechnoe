@@ -3,6 +3,7 @@
 import { plotGap, plotKey, plotOf } from './fieldPlan.js'
 
 const { abs, floor, sign } = Math
+const offsets = [0, -8, 8, -16, 16, -24, 24, -32, 32, -40, 40, -48, 48, -56, 56]
 
 // One unit at a time, including any unfinished work in the middle of a square.
 function* prepare(square, key) {
@@ -15,8 +16,8 @@ function* prepare(square, key) {
 // `find` looks round for what grows at a place, and `square` gives the jobs for one square, by its number. A job
 // that answers `false` has not finished yet.
 export function stepAhead(find, square, budget = .6, clock = () => performance.now()) {
-  const jobs = [], places = []
-  let was, bound, step, incoming = new Map()
+  const jobs = [], places = [], progress = new Uint8Array(9)
+  let lastX, lastZ, bound, step, heading, cursor = 0, incoming = new Map()
   function plan(x, z, dx, dz, radius) {
     const a = floor(x / 16), b = floor(z / 16)
     // How many frames are left until the next line on either axis.
@@ -48,27 +49,33 @@ export function stepAhead(find, square, budget = .6, clock = () => performance.n
       }
       if (i && j) add(u, v)
     }
-    const here = `${floor(x / 8)} ${floor(z / 8)}`
-    if (here === step) return
-    step = here
-    places.length = 0
-    // Beyond the 46 m that are searched every 8 m, in front of a walker who may also go slantwise.
+    // A turn can put the next search strip on the opposite side even
+    // before we leave this eight-metre square.
     const u = abs(dx) > .3 * abs(dz) ? sign(dx) : 0, v = abs(dz) > .3 * abs(dx) ? sign(dz) : 0
-    for (let k = -56; k <= 56; k += 8) {
-      if (u) places.push([x + 56 * u, z + k])
-      if (v && (!u || k !== 56 * u)) places.push([x + k, z + 56 * v])
+    const here = plotKey(floor(x / 8), floor(z / 8)), way = 3 * (u + 1) + (v + 1)
+    if (here === step && way === heading) return
+    // Resume a strip after a second reversal instead of starting it over.
+    if (here === step) progress[heading] = cursor
+    else progress.fill(0)
+    step = here
+    heading = way
+    cursor = progress[way]
+    places.length = 0
+    // Start straight ahead, beyond the 46 m that are searched every 8 m.
+    for (const k of offsets) {
+      if (u) places.push(x + 56 * u, z + k)
+      if (v && (!u || k !== 56 * u)) places.push(x + k, z + 56 * v)
     }
   }
   return ({ x, z }, radius = 3, around) => {
     // Let the first view use the prepared destination before looking farther out.
-    if (!was) {
-      was = { x, z }
-      return
-    }
-    const dx = x - was.x, dz = z - was.z, far = abs(dx) + abs(dz)
-    was = { x, z }
+    const first = lastX === undefined, dx = x - lastX, dz = z - lastZ
+    lastX = x
+    lastZ = z
+    if (first) return
+    const far = abs(dx) + abs(dz)
     if (far >= 2) {
-      jobs.length = places.length = 0
+      jobs.length = places.length = cursor = 0
       incoming.clear()
       bound = step = undefined
       return
@@ -77,9 +84,11 @@ export function stepAhead(find, square, budget = .6, clock = () => performance.n
     const end = clock() + budget
     // The rest of the forest can use what is left of this frame's budget
     // once everything in the direction of travel has been prepared.
-    while (places.length || jobs.length || around) {
-      if (places.length) find(...places.shift())
-      else if (jobs.length) {
+    while (cursor < places.length || jobs.length || around) {
+      if (cursor < places.length) {
+        find(places[cursor], places[cursor + 1])
+        cursor += 2
+      } else if (jobs.length) {
         if (jobs[0].next().done) jobs.shift()
       } else if (around(x, z, radius + 1)) break
       if (clock() >= end) break
