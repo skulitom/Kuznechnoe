@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { actionPrompt, choose, focusPosition, sameOffer, tappedOffer } from '../src/offers.js'
-import { aimedWare, stall, warePosition } from '../src/wares.js'
+import { aimedWare, stall, takeWare, warePosition } from '../src/wares.js'
 import { foodPlay } from '../src/foodPlay.js'
 
 test('only the point of the winning action is projected, using its actual height', () => {
@@ -156,6 +156,45 @@ test('a shelf correction between full searches follows the exact pack, and press
   assert.deepEqual(held[1], ['mishka'], 'nothing from the bag inherits the shelf position')
   assert.ok(!right.gone)
   assert.equal(prompt.update(26), undefined)
+})
+
+test('a quick turn skips whole shelves and still finds a narrow turned pack beside the ray', () => {
+  const group = new T.Group(), shop = stall(group, 1.2)
+  group.position.set(100, 10, 20)
+  group.rotation.y = .46
+  group.updateMatrixWorld()
+  const from = new T.Vector3(0, 1.77, 0).applyMatrix4(group.matrixWorld)
+  const aim = (yaw, slack) => aimedWare(from, group.rotation.y + yaw, 0, slack)
+  let visited = 0
+  for (let i = 0; i < 512; i++) {
+    shop.offer('alenka', 1, 1.67, .4, [.1, .2, .1])
+    Object.defineProperty(shop.goods.at(-1), 'gone', { get() { visited++; return false } })
+  }
+  assert.equal(aim(0), undefined)
+  assert.equal(visited, 0)
+  // The last shelf is still being stocked and has a longer reach than the rest.
+  shop.offer('mishka', .275, 1.67, 1.8, [.02, .2, .5], { arm: 2, angle: Math.PI / 2, open: true })
+  assert.equal(aim(0, .02), undefined)
+  assert.equal(aim(0)?.ware, shop.goods.at(-1))
+  assert.equal(aim(-Math.atan2(1, .4))?.ware, shop.goods[0])
+  assert.equal(aim(0)?.ware, shop.goods.at(-1))
+  shop.wall(0, 1.77, 1, .5, .5, .1)
+  assert.equal(aim(0), undefined)
+})
+
+test('overlapping packs retain stocking order across shelves until bought or hidden', () => {
+  const group = new T.Group(), shop = stall(group)
+  group.position.x = -100
+  group.updateMatrixWorld()
+  const aim = () => aimedWare({ x: -100, y: 1.77, z: 0 }, 0, 0)
+  shop.offer('alenka', 0, 1.67, 1.5, [.1, .2, .1], { take() {} })
+  for (let i = 0; i < 50; i++) shop.offer('alenka', -1, 1.67, 1, [.1, .2, .1])
+  shop.offer('mishka', 0, 1.67, 1.5, [.1, .2, .1])
+  assert.equal(aim()?.ware, shop.goods[0])
+  takeWare(aim())
+  assert.equal(aim()?.ware, shop.goods.at(-1))
+  shop.offer(null, 0, 1.67, 1, [.2, .2, .2])
+  assert.equal(aim(), undefined, 'the pack in front is not for sale')
 })
 
 test('a vanished pickup, a stale tap and a map visit cannot carry a target forward', () => {

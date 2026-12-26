@@ -5,20 +5,30 @@ import { food, isFood } from './foodPlan.js'
 // is what they buy, so every pack is kept with its place and size.
 const stalls = new Map()
 const { abs, max, min, hypot, sin, cos } = Math
+const batch = 16, parallel = 1e-9
 
 // Shop coordinates, like the builders: d grows towards the back wall. Goods
 // further away than an arm's length are handed over by the seller.
 export function stall(parent, arm = 2.3) {
   if (stalls.has(parent)) return stalls.get(parent)
-  const goods = [], walls = []
+  const goods = [], walls = [], shelves = []
   const shop = {
-    goods, walls, parent, arm,
+    goods, walls, shelves, parent, arm, reach: 0,
     // The middle of the base, the size and the turn. Whatever isn't for sale
     // still hides what is behind it. `take` puts the pack away or back, and
     // `refill` is how many seconds a machine needs to serve another.
     offer(id, x, y, d, [w, h, l], { angle = 0, open = false, behind = false, price, take, refill, arm: reach = shop.arm } = {}) {
       const sold = isFood(id)
       if (!sold && behind) return
+      // Packs tend to be added a shelf at a time. Bound consecutive groups
+      // in that same order so exact ties and unsold packs still hide the next one.
+      if (goods.length % batch === 0) shelves.push({ left: Infinity, right: -Infinity, back: Infinity, front: -Infinity })
+      const shelf = shelves[shelves.length - 1], radius = (w + l) / 2
+      shelf.left = min(shelf.left, x - radius)
+      shelf.right = max(shelf.right, x + radius)
+      shelf.back = min(shelf.back, -d - radius)
+      shelf.front = max(shelf.front, -d + radius)
+      shop.reach = max(shop.reach, reach)
       goods.push({
         id: sold ? id : null, price: sold ? price ?? food(id).price : 0, x, y: y + h / 2, z: -d,
         w: w / 2, h: h / 2, l: l / 2, sin: sin(angle), cos: cos(angle), open, take, refill, reach, gone: false,
@@ -39,23 +49,26 @@ export function warePosition({ ware, shop }) {
 export const allStalls = () => [...stalls.values()]
 
 // How far along the ray a turned box is met, or how widely it is missed.
-const box = { near: 0, gap: 0 }
+const box = { near: 0, far: 0, gap: 0 }
+function clip(at, along, half) {
+  if (abs(along) < parallel) {
+    if (abs(at) > half) box.far = -1
+    return
+  }
+  const a = (-half - at) / along, b = (half - at) / along
+  box.near = max(box.near, min(a, b))
+  box.far = min(box.far, max(a, b))
+}
 function meet(g, e, v) {
   const ax = e.x - g.x, az = e.z - g.z
   const x = ax * g.cos - az * g.sin, y = e.y - g.y, z = ax * g.sin + az * g.cos
   const i = v.x * g.cos - v.z * g.sin, j = v.y, k = v.x * g.sin + v.z * g.cos
-  let near = 0, far = Infinity
-  for (const [at, along, half] of [[x, i, g.w], [y, j, g.h], [z, k, g.l]]) {
-    if (abs(along) < 1e-9) {
-      if (abs(at) > half) far = -1
-      continue
-    }
-    const a = (-half - at) / along, b = (half - at) / along
-    near = max(near, min(a, b))
-    far = min(far, max(a, b))
-  }
-  if (near <= far) {
-    box.near = near
+  box.near = 0
+  box.far = Infinity
+  clip(x, i, g.w)
+  clip(y, j, g.h)
+  clip(z, k, g.l)
+  if (box.near <= box.far) {
     box.gap = 0
     return box
   }
@@ -75,28 +88,40 @@ export function aimedWare(from, yaw, pitch, slack = .035) {
     eye.set(from.x, from.y, from.z).applyMatrix4(inverse)
     if (!goods.length || abs(eye.y - 1.6) > 1.2 || hypot(eye.x, eye.z) > 40) continue
     look.set(-sin(yaw) * cos(pitch), -sin(pitch), -cos(yaw) * cos(pitch)).transformDirection(inverse)
-    let end = Infinity, hit, close, least = slack
+    let end = Infinity, hit, close, closeAt, least = slack
     for (const wall of walls) {
       const { near, gap } = meet(wall, eye, look)
       if (!gap) end = min(end, near)
     }
-    for (const g of goods) {
-      if (g.gone) continue
-      const x = eye.x - g.x, y = eye.y - g.y, z = eye.z - g.z
-      if (x * x + y * y + z * z > (g.reach + .25) ** 2) continue
-      // Only from the side it faces.
-      if (!g.open && x * g.sin + z * g.cos < 0) continue
-      const { near, gap } = meet(g, eye, look)
-      if (near > g.reach) continue
-      if (!gap && near < end) {
-        end = near
-        hit = g
-      } else if (gap && gap < least && g.id) {
-        least = gap
-        close = { g, near }
+    // Both direct hits and near misses have to fall along this segment.
+    // Allow for the near-parallel threshold in clip, even with zero slack.
+    const pad = max(0, slack) + 2 * parallel * shop.reach
+    const x2 = eye.x + look.x * shop.reach, z2 = eye.z + look.z * shop.reach
+    const left = min(eye.x, x2) - pad, right = max(eye.x, x2) + pad
+    const back = min(eye.z, z2) - pad, front = max(eye.z, z2) + pad
+    for (let start = 0; start < goods.length; start += batch) {
+      const shelf = shop.shelves[start / batch]
+      if (shelf.right < left || shelf.left > right || shelf.front < back || shelf.back > front) continue
+      for (let i = start, stop = min(start + batch, goods.length); i < stop; i++) {
+        const g = goods[i]
+        if (g.gone) continue
+        const x = eye.x - g.x, y = eye.y - g.y, z = eye.z - g.z
+        if (x * x + y * y + z * z > (g.reach + .25) ** 2) continue
+        // Only from the side it faces.
+        if (!g.open && x * g.sin + z * g.cos < 0) continue
+        const { near, gap } = meet(g, eye, look)
+        if (near > g.reach) continue
+        if (!gap && near < end) {
+          end = near
+          hit = g
+        } else if (gap && gap < least && g.id) {
+          least = gap
+          close = g
+          closeAt = near
+        }
       }
     }
-    const g = hit ?? (close && close.near < end + .06 ? close.g : undefined)
+    const g = hit ?? (close && closeAt < end + .06 ? close : undefined)
     if (g) best = { ware: g, shop }
   }
   return best?.ware.id ? best : undefined
