@@ -768,6 +768,8 @@ export function carryView(camera, ball) {
         // the paper.
         group.position.x -= h * wide * (.3 * reach - .035 * twist * reach)
         group.position.y += h * (.13 * reach - .02 * Math.sin(Math.PI * twist))
+        // Put the notebook below the frame before the plane rises in its place.
+        if (way === 'fold') group.position.y -= h * smooth(age, .84, mealTime.fold)
         group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.3, side ? .1 : -.1, side ? .12 : .2 + .1 * twist)), reach)
         snackHand('', tornStrip).visible = open && tears(meal)
         other.visible = true

@@ -262,3 +262,27 @@ test('the notebook creases a single sheet without stretching it and closes on in
   book.animate(.25)
   assert.ok(page.visible && sheet(book) === page)
 })
+
+test('the notebook goes below the frame before the plane comes up, except with reduced motion', async () => {
+  const { carryView } = await import('../src/carryHand.js')
+  for (const aspect of [.55, 1.6]) {
+    const camera = new T.PerspectiveCamera(60, aspect, .02, 50)
+    const draw = carryView(camera, new T.Mesh(new T.BufferGeometry()))
+    function top(reduced) {
+      draw({ mode: 'walk', food: 'tetrad', foodLeft: 12, mealAge: mealTime.fold - .001, fling: Infinity, pitch: 0 },
+        { lift: 1, release: 12 }, true, 1, reduced)
+      camera.updateMatrixWorld(true)
+      const book = camera.getObjectByName('folding page').parent
+      let high = -Infinity
+      const point = new T.Vector3()
+      book.traverseVisible(m => {
+        if (!m.isMesh) return
+        const p = m.geometry.attributes.position
+        for (let i = 0; i < p.count; i++) high = Math.max(high, point.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).project(camera).y)
+      })
+      return high
+    }
+    assert.ok(top(false) < -1)
+    assert.ok(top(true) > -1)
+  }
+})
