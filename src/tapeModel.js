@@ -2,6 +2,9 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { merge, part } from './foodParts.js'
 import { late } from './liquid.js'
+import { fitIds } from './fitPlan.js'
+import { plain } from './foodParts.js'
+import { partShape } from './partModel.js'
 import { cassettes, playing, swapping } from './tapePlan.js'
 import { badge, blank, faces, marks, mesh as grille, paintTapes, sheet } from './tapePrint.js'
 
@@ -14,6 +17,18 @@ const black = 0x26272b, dark = 0x17181b, silver = 0xb4b7b8, chrome = 0xd6d9da
 const front = 0.036, slot = { x: 0.064, y: 0.086, w: 0.112, h: 0.072 }, keys = 6
 // The little door turns about its lower edge.
 export const hinge = [slot.x, slot.y - slot.h / 2 - 0.004, front], wide = 0.55
+
+// Where the parts go: between the two clips on top, clear of the hand on the handle.
+export const places = {
+  ferrit: [[-0.078, 0.1705, 0.012], [0, 0, PI / 2]], katushka: [[-0.088, 0.2085, 0.012], [0, 0, 0.6]], dinamik: [[-0.092, 0.2105, 0.0305], [0, 0, 2.2]],
+}
+export function partOn(id) {
+  const one = new T.Mesh(partShape(id), plain()), [at, turn] = places[id]
+  one.position.set(...at)
+  one.rotation.set(...turn)
+  return one
+}
+const eyeAt = [-0.0072, 0.118], brass = 0xc59b46
 
 let paint, glassPaint
 function printed() {
@@ -74,6 +89,10 @@ function body() {
   // The well for the cassette, with a row of keys on top and their marks below.
   list.push(box(slot.x, slot.y, front - 0.0002, slot.w + 0.008, slot.h + 0.008, 0.004, dark), sign(slot.x, 0.1435, front + 0.0018, 0.118, 0.0115, marks))
   for (let i = 0; i < keys; i++) if (i !== 1) list.push(key(i))
+  // Two spring clips on top, for something that is not there.
+  for (const u of [-0.122, -0.034]) for (const s of [-1, 1]) list.push(box(u, 0.1622, 0.012, 0.007, 0.0014, 0.018, brass), solid(new T.BoxGeometry(0.007, 0.0115, 0.0012).rotateX(-0.16 * s).translate(u, 0.1672, 0.012 + 0.0082 * s), brass))
+  // A round eye that has gone out.
+  list.push(disc(eyeAt[0], eyeAt[1], front + 0.0022, 0.0092, 0.004, chrome), disc(eyeAt[0], eyeAt[1], front + 0.0036, 0.0076, 0.002, 0x10201a))
   // The handle stands up on its two pivots.
   const [, y, z] = barAt
   list.push(pipe([[-0.1465, 0.13, -0.004], [-0.1475, 0.17, z + 0.004], [-0.13, y, z], [-0.05, y, z], [0.05, y, z], [0.13, y, z], [0.1475, 0.17, z + 0.004], [0.1465, 0.13, -0.004]], 0.0056, dark, 40, 8))
@@ -91,13 +110,14 @@ const hub = () => merge([disc(0, 0, 0, 0.0056, 0.001, 0xf2efe6), disc(0, 0, 0.00
 // How far the door is open, what is behind it and whether the key is down, at this moment.
 export function innards(deck) {
   const t = deck.swap > 0 ? swapping - deck.swap : Infinity
-  return { open: t === Infinity ? 0 : smooth(t, 0.38, 0.62) * (1 - smooth(t, 1.9, 2.1)), inside: t < 0.8 ? deck.old ?? deck.tape : t < 1.6 ? null : deck.tape, down: deck.on && t > 2.58, runs: playing(deck) }
+  return { open: t === Infinity ? 0 : smooth(t, 0.38, 0.62) * (1 - smooth(t, 1.9, 2.1)), inside: t < 0.8 ? deck.old ?? deck.tape : t < 1.6 ? null : deck.tape, down: deck.on && t > 2.58, runs: playing(deck),
+    fit: deck.fit ?? null, eye: deck.air ? 0.12 + 0.88 * Math.sqrt(max(...Object.values(deck.air))) : 0 }
 }
 
 let shapes
 const built = new Set()
-export function deckModel() {
-  shapes ??= { body: body(), key: key(1), door: frame(), hub: hub(), pane: new T.PlaneGeometry(slot.w + 0.004, slot.h + 0.004).translate(0, slot.h / 2 + 0.004, 0.0082), lamp: new T.SphereGeometry(0.0026, 8, 6) }
+export function deckModel(shadows = false) {
+  shapes ??= { body: body(), key: key(1), door: frame(), hub: hub(), pane: new T.PlaneGeometry(slot.w + 0.004, slot.h + 0.004).translate(0, slot.h / 2 + 0.004, 0.0082), lamp: new T.SphereGeometry(0.0026, 8, 6), eye: new T.CircleGeometry(0.0068, 20) }
   const group = new T.Group(), mesh = (geo, material = printed()) => new T.Mesh(geo, material)
   const door = new T.Group(), press = mesh(shapes.key), lamp = mesh(shapes.lamp, new T.MeshBasicMaterial({ userData: late, color: 0x5a1712 }))
   const reels = [-1, 1].map(s => {
@@ -108,9 +128,22 @@ export function deckModel() {
   door.position.set(...hinge)
   door.add(mesh(shapes.door), mesh(shapes.pane, glass()), ...reels)
   lamp.position.set(0.082, 0.0165, front + 0.002)
-  group.add(mesh(shapes.body), press, door, lamp)
-  const inside = []
-  function show({ open, inside: tape, down }, turn) {
+  const eye = mesh(shapes.eye, new T.MeshBasicMaterial({ userData: late, color: 0 }))
+  eye.position.set(...eyeAt, front + 0.0049)
+  group.add(mesh(shapes.body), press, door, lamp, eye)
+  const inside = [], fitted = {}
+  function show({ open, inside: tape, down, fit, eye: glow }, turn) {
+    // In the hands a part may still be on its way.
+    const part = fitIds[deck.waits ? null : fit]
+    if (part && !fitted[part]) {
+      group.add(fitted[part] = partOn(part))
+      fitted[part].castShadow = fitted[part].receiveShadow = shadows
+    }
+    for (const id in fitted) fitted[id].visible = id === part
+    // The more there is in the air, the wider it opens.
+    eye.visible = glow > 0
+    eye.scale.setScalar(0.45 + 0.55 * glow)
+    eye.material.color.setRGB(0.08 + 0.25 * glow, 0.3 + 0.7 * glow, 0.16 + 0.34 * glow)
     door.rotation.x = wide * open
     press.position.y = down ? -0.0042 : 0
     lamp.material.color.setHex(down ? 0xff4a2c : 0x5a1712)
@@ -125,13 +158,13 @@ export function deckModel() {
       reel.rotation.z = -turn * (i ? 1.9 : 2.7)
     })
   }
-  const deck = { group, show }
+  const deck = { group, show, waits: false }
   built.add(deck)
   show(latest, turned)
   return deck
 }
 // All of them follow the one of this walk.
-let latest = { open: 0, inside: 0, down: false, runs: false }, turned = 0, shownAt = 0
+let latest = { open: 0, inside: 0, down: false, runs: false, fit: null, eye: 0 }, turned = 0, shownAt = 0
 export function syncDecks(deck, time) {
   if (!built.size) return
   latest = innards(deck)

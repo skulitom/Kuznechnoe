@@ -3,7 +3,7 @@ import { tr } from './language.js'
 import { cleanName, longest } from './names.js'
 
 // What a player sets to taste. Kept like the other preferences, as kuznechnoe.<name>.
-const ranges = { look: [.3, 2.5, .1, 1], lens: [80, 115, 1, 96], volume: [0, 1, .05, 1] }
+const ranges = { look: [.3, 2.5, .1, 1], lens: [80, 115, 1, 96], volume: [0, 1, .05, 1], footsteps: [0, 1, .05, .8] }
 const flags = ['invert', 'swipe', 'stride', 'calm']
 export const tuning = {}
 for (const [key, [low, high, , usual]] of Object.entries(ranges)) {
@@ -18,7 +18,7 @@ export function tune(key, value) {
   tuning[key] = value = key === 'name' ? cleanName(value) : value
   savePreference(key, value)
 }
-export const shown = key => key === 'look' ? '×' + tuning.look.toFixed(1) : key === 'lens' ? tuning.lens + '°' : Math.round(tuning.volume * 100) + '%'
+export const shown = key => key === 'look' ? '×' + tuning.look.toFixed(1) : key === 'lens' ? tuning.lens + '°' : Math.round(tuning[key] * 100) + '%'
 
 export function tuningSheet({ touch, sound }) {
   const names = {
@@ -29,6 +29,7 @@ export function tuningSheet({ touch, sound }) {
     lens: [tr('Поле зрения', 'Field of view')],
     calm: [tr('Меньше движения', 'Less motion'), tr('Без покачивания и тряски. После перезагрузки', 'No swaying or shaking. After a reload')],
     volume: [tr('Громкость', 'Volume')],
+    footsteps: [tr('Шаги', 'Footsteps')],
   }
   const row = key => {
     const [name, note] = names[key], words = `<span>${name}${note ? `<small>${note}</small>` : ''}</span>`
@@ -37,6 +38,6 @@ export function tuningSheet({ touch, sound }) {
     return `<label>${words}<input type="range" min="${low}" max="${high}" step="${step}" value="${tuning[key]}" data-tune="${key}"><output>${shown(key)}</output></label>`
   }
   const called = `<label><span>${tr('Ваше имя', 'Your name')}<small>${tr('Его видят друзья на прогулке', 'Friends on a walk see it')}</small></span><input type="text" maxlength="${longest}" value="${tuning.name}" data-tune="name" autocomplete="nickname" spellcheck="false"></label>`
-  const list = ['look', 'invert', touch ? 'swipe' : 'stride', 'lens', 'calm', ...(sound ? ['volume'] : [])]
+  const list = ['look', 'invert', touch ? 'swipe' : 'stride', 'lens', 'calm', ...(sound ? ['volume', 'footsteps'] : [])]
   return `<h2>${tr('Настройки', 'Settings')}</h2><div class="tuning">${called}${list.map(row).join('')}</div>`
 }

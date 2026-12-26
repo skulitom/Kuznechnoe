@@ -149,6 +149,8 @@ import { fortPlay } from './fortPlay.js'
 import { eyelids } from './eyelids.js'
 import { cassettes, readDeck } from './tapePlan.js'
 import { deckId, isTape, tapeNumber } from './tapeList.js'
+import { toolOf } from './fitPlan.js'
+import { markAt } from './rockShip.js'
 import { tapeSpots } from './tapeSpots.js'
 import { sprayPaint } from './spray.js'
 import { sketchMap } from './sketch.js'
@@ -204,7 +206,7 @@ import { advanceWindows, windowAction } from './casements.js'
 import { lampInView, settleLamps, toggleLamp } from './flatLamps.js'
 import { flatStep } from './flatPlan.js'
 import { shopAt, shopDoors, standingOpen } from './openShops.js'
-import { advanceHouse, helmets, houseAction, powerHouse, useHouse } from './powerHousePlan.js'
+import { advanceHouse, helmets, houseAction, phoneAt, powerHouse, useHouse } from './powerHousePlan.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus, sunPacks, rocketStand } from './sunPlan.js'
@@ -479,7 +481,7 @@ function settingsPage() {
   }
 }
 function retune() {
-  ambience.loudness(tuning.volume)
+  ambience.loudness(tuning.volume, tuning.footsteps)
   if (s.mode !== 'walk') return
   s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
   if (s.autoLens) s.fov = s.walkLens
@@ -1650,13 +1652,16 @@ function deckUses() {
     held !== touch && { key: pad ? 'LT' : 'Z', shape: ArrowDownToLine, name: tr('Поставить', 'Put down'), run: putDeck },
   ].filter(Boolean)
 }
-function deckTip(done) {
+function deckTip(done, back) {
   dirty = true
   belt.sync()
   phone?.refresh()
   if (done === 'take') {
     // The bar names its keys too, so it stays a little longer.
     belt.show(3600, { [deckId]: 1 })
+  } else if (done === 'fit' || done === 'unfit') {
+    // It has another name now, and what was in it is in the bag again.
+    belt.show(3600, { [deckId]: 1, ...back && { [back]: 1 } })
   } else if (done === 'given') tell(tr('Магнитофон теперь у вас', 'The cassette player is yours to carry'), 2600)
 }
 // Draw the arm back. A painted line or a stroke of light ends first.
@@ -2283,9 +2288,10 @@ function syncDoor() {
   } else if (tape) {
     const { act } = tape, title = cassettes[tape.tape]?.title, called = title && tr(`«${title[0]}»`, `“${title[1]}”`)
     const name = act === 'chosen' || act === 'insert' ? tr('Вставить ', 'Put in ') + called : act === 'tape' ? tr('Взять кассету ', 'Take ') + called
-      : act === 'take' ? tr('Взять магнитофон', 'Take the cassette player') : act === 'choose' ? tr('Выбрать кассету', 'Choose a cassette')
+      : act === 'fit' ? tr('Вставить ', 'Put in the ') + tr(...food(tape.piece).ask) : act === 'unfit' ? tr('Вынуть ', 'Take out the ') + tr(...food(tape.piece).ask)
+      : act === 'take' ? tr('Взять ', 'Take the ') + tr(...(toolOf(deckId, s.deck.fit) ?? food(deckId)).ask) : act === 'choose' ? tr('Выбрать кассету', 'Choose a cassette')
         : act === 'stop' ? tr('Остановить кассету', 'Stop the tape') : tr('Включить кассету', 'Play the tape')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'stop' ? Square : act === 'play' ? Play : act === 'take' ? BoomBox : CassetteTape, 17) + name
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'stop' ? Square : act === 'play' ? Play : act === 'take' ? BoomBox : act === 'fit' || act === 'unfit' ? CircuitBoard : CassetteTape, 17) + name
   } else if (wet) {
     const { act, tap } = wet
     const name = act === 'flush' ? tr('Смыть', 'Flush') : act === 'bathe' ? tr('Встать под душ', 'Take a shower')
@@ -2298,7 +2304,7 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(light.flame ? Flame : Lightbulb, 17) + name
   } else if (duty) {
     const hat = duty.act.startsWith('do') && helmets[duty.n - 1]
-    const name = { lift: tr('Снять трубку', 'Lift the receiver'), dial: tr('Набрать номер', 'Dial a number'), hang: tr('Положить трубку', 'Hang up'),
+    const name = { lift: tr('Снять трубку', 'Lift the handset'), dial: tr('Набрать номер', 'Dial a number'), hang: tr('Положить трубку', 'Hang up'),
       light: tr('Включить свет', 'Turn on the light'), dark: tr('Выключить свет', 'Turn off the light'), don: hat && tr(`Надеть ${hat.ru} каску`, `Put on the ${hat.en} helmet`), doff: tr('Повесить каску', 'Hang the helmet up') }[duty.act]
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(hat ? HardHat : 'light dark'.includes(duty.act) ? Lightbulb : duty.act === 'hang' ? PhoneOff : Phone, 17) + name
   } else if (rope) {
@@ -2767,6 +2773,10 @@ function primaryAction(aim) {
       const done = music.press()
       done ? tapes(done) : way === 'tape' && belt.show()
     }
+    else if (isPart(s.food)) {
+      const done = music?.press()
+      done ? tapes(done) : belt.show()
+    }
     else if (['cook', 'rest', 'look'].includes(way)) belt.show()
     else if (campfire.press() || meals.press()) dirty = true
     return
@@ -2833,7 +2843,7 @@ function navigate() {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
+  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
   let resumeLook = false
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
@@ -3578,7 +3588,7 @@ function navigate() {
       if (apartmentDoor.advance(s, dt, reduced)) dirty = true
       if (advanceWindows(s, dt, reduced)) dirty = true
       if (settleLamps(s)) dirty = true
-      if (advanceHouse(s, dt, reduced, friends.others)) dirty = true
+      if (advanceHouse(s, dt, reduced, friends.others, ambience.forage)) dirty = true
       const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun') || keys.has('padRun') || keys.has('stride')
       const duck = ctrlHeld() || keys.has('c') || keys.has('padDuck') || keys.has('touchCrouch')
       if (s.hold) [x, z] = heavy.steer(x, z)
@@ -3779,7 +3789,11 @@ async function start() {
     friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellTea(text), ask: text => friends.askTea(text),
     treated: slot => tell(friends.nameOf(slot) + tr(' угощает вас чаем', ' poured you some tea'), 2300) })
-  music = tapePlay({ s, player, bag, offBy, reduced, sound: ambience.forage, eye: () => walkEye() + (s.jump || 0), touch: rooms && ((...ray) => rooms.touch(...ray)), changed: deckTip, hold: putInHand, pile: () => tosses?.solid,
+  // What there is to hear with an aerial. The line is quiet once somebody has lifted the receiver, and
+  // without power.
+  const openBins = world ? openings(world.terrain, data.roads, newOpenings(data)) : [], ringing = { call: [phoneAt], stone: [markAt], bin: openBins }, quiet = { ...ringing, call: [] }
+  const inTheAir = () => powered(s) && !s.dutyPhoneOpen ? ringing : quiet
+  music = tapePlay({ s, player, bag, offBy, reduced, sound: ambience.forage, eye: () => walkEye() + (s.jump || 0), touch: rooms && ((...ray) => rooms.touch(...ray)), changed: deckTip, places: inTheAir, hold: putInHand, pile: () => tosses?.solid,
     drops: () => friends?.drops ?? [], friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
     send: text => friends?.tellHome('tape ' + text), ask: text => friends.askHome('tape ' + text) })
   fort = fortPlay({ s, player, offBy, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
@@ -3852,7 +3866,7 @@ async function start() {
       return true
     },
     strength: (x, z, high) => withstands(high ? 'stone' : bareIce(x, z) ? 'ice' : underfoot({ x, z, season: s.season, stairStep: s.stairStep }, false, player.stand(x, z)), s.season === 3 && !indoors(x, z) && !bareIce(x, z)),
-    friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: world ? openings(world.terrain, data.roads, newOpenings(data)) : [] })
+    friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: openBins })
   chart = atlas(map, data, H, () => { dirty = true })
   guide = mapGuide(places, chart, icon, result => {
     if (result && selected) el('close').click()
@@ -3970,7 +3984,7 @@ async function start() {
     startle: p => friends.startle(p, .5), call: slot => friends.talk.receive(tr('Камень!', 'Rock!'), slot) })
   outing = outings({ s, player, bag, data, friends, snow, quarry,
     also: feats({ s, player, bag, friends, fishing, sledding, campfire, cats: () => world?.cats, animals: () => world?.animals }).step })
-  ambience.loudness(tuning.volume)
+  ambience.loudness(tuning.volume, tuning.footsteps)
   header()
   drawPins = pins()
   const input = navigate()
@@ -4249,6 +4263,7 @@ async function start() {
         kitchen: kitchen.status(),
         tea: tea.status(),
         music: music.status(),
+        ...(s.dutyLine && { line: { group: s.dutyLine.group, left: s.dutyLine.left } }),
         fort: fort.status(),
         water: plumbing.status(),
         snowmen: snowmen.status(),

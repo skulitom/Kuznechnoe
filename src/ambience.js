@@ -20,6 +20,8 @@ import { crackerVoice } from './crackerSound.js'
 import { rareBurst } from './burstSound.js'
 import { fade, nearest, outline } from './nearby.js'
 import { footing } from './footing.js'
+import { mouthful } from './foragePlan.js'
+import { stormRain, walkFoley } from './walkFoley.js'
 import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
@@ -34,6 +36,8 @@ import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
 import { under } from './dive.js'
 import { hums, humMap, humLoop } from './townHums.js'
 import { own as ownTapes, playing as tapeRuns } from './tapePlan.js'
+import { airRate, airWave } from './airSound.js'
+import { senders } from './fitPlan.js'
 import { deckHeard, musicRate, musicWave } from './tapeMusic.js'
 import { runRate, waterVoices } from './tapSound.js'
 import { spot } from './teaPlan.js'
@@ -203,7 +207,7 @@ export function natureMap(data) {
 
 const preference = 'kuznechnoe.nature'
 export const layers = ['wind', 'birds', 'shore', 'brook', 'reeds', 'rain', 'crickets', 'frogs', 'leaves', 'frost', 'owl']
-const ambient = [...layers, ...hums, 'store']
+const ambient = [...layers, ...hums, 'store', 'downpour']
 const sounds = [...ambient, 'snow']
 // Moved by the same gusts, so the trees and the wind rise together.
 export const windy = new Set(['wind', 'leaves', 'reeds', 'frost'])
@@ -422,12 +426,18 @@ export function walkAmbience(data, state, notify) {
     // Storage can be disabled for a local file.
   }
 
+  async function decode(name) {
+    const response = await fetch(asset('audio/' + name + '.mp3'))
+    if (!response.ok) throw new Error(response.statusText)
+    return context.decodeAudioData(await response.arrayBuffer())
+  }
+  const foley = walkFoley(decode)
   let rumble, shot, report
   // Walls take the top off a far-off sound. Ease through doorways.
-  function muffle({ gain, filter, level }, sheltered, glide = .11) {
+  function muffle({ gain, filter, level, cutoff = 3800 }, sheltered, glide = .11) {
     const t = context.currentTime
     gain.gain.setTargetAtTime(level * (sheltered ? .4 : 1), t, glide)
-    filter.frequency.setTargetAtTime(sheltered ? 290 : 3800, t, glide)
+    filter.frequency.setTargetAtTime(sheltered ? 290 : cutoff, t, glide)
   }
   function stopThunder() {
     if (!rumble) return
@@ -439,7 +449,7 @@ export function walkAmbience(data, state, notify) {
     if (!active || state.mode !== 'walk' || state.weather !== 'thunderstorm') return
     stopThunder()
     const source = context.createBufferSource()
-    source.buffer = thunderSound(context, seed)
+    source.buffer = foley.thunder(distance, seed) ?? thunderSound(context, seed)
     source.playbackRate.value = .9 + (seed % 21) * .01
     const gain = context.createGain(), filter = context.createBiquadFilter()
     filter.type = 'lowpass'
@@ -452,8 +462,8 @@ export function walkAmbience(data, state, notify) {
       pan.pan.value = .58 * Math.max(-1, Math.min(1, lateral / Math.max(1, distance)))
       gain.connect(pan).connect(master)
     } else gain.connect(master)
-    rumble = { source, gain, filter, level: .9 * fade(distance, 3200) }
-    muffle(rumble, !onRoof && indoors(state.x, state.z) && !airing(state))
+    rumble = { source, gain, filter, level: .9 * fade(distance, 3200), cutoff: 6800 / (1 + distance / 650) }
+    muffle(rumble, !onRoof && indoors(state.x, state.z) && !airing(state), 0)
     source.onended = () => { if (rumble?.source === source) rumble = null }
     source.start()
   }
@@ -559,6 +569,49 @@ export function walkAmbience(data, state, notify) {
     tune.gain.gain.setTargetAtTime(level, time, .12)
     tune.filter.frequency.setTargetAtTime(tone, time, .15)
     tune.pan?.pan.setTargetAtTime(deck.mine ? .12 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.4, Math.hypot(dx, dz)), time, .12)
+  }
+  // What its aerial hears, from the same loudspeaker.
+  const aerial = {}
+  function syncAir() {
+    const deck = state.deck, air = active && state.mode === 'walk' ? deck?.air : null
+    if (!air && !Object.keys(aerial).length) return
+    const { level, tone } = air ? deckHeard(state, deck, roomAround) : { level: 0 }, time = context.currentTime
+    for (const kind of senders) {
+      const loud = air ? level * air[kind] : 0
+      let voice = aerial[kind]
+      if (loud < .0004) {
+        if (!voice) continue
+        voice.gain.gain.setTargetAtTime(0, time, .08)
+        voice.src?.stop(time + .5)
+        delete aerial[kind]
+        continue
+      }
+      if (!voice) {
+        const gain = context.createGain(), filter = context.createBiquadFilter(), pan = context.createStereoPanner?.(), it = voice = aerial[kind] = { gain, filter, pan }
+        gain.gain.value = 0
+        filter.type = 'lowpass'
+        filter.Q.value = -3
+        const chain = filter.connect(gain)
+        if (pan) chain.connect(pan).connect(master)
+        else chain.connect(master)
+        Promise.resolve(stage.sound('air' + kind, () => inSlices(function* () {
+          const wave = yield* airWave(kind), buffer = context.createBuffer(1, wave.length, airRate)
+          buffer.getChannelData(0).set(wave)
+          return buffer
+        }()))).then(buffer => {
+          if (aerial[kind] !== it) return
+          const src = it.src = context.createBufferSource()
+          src.buffer = buffer
+          src.loop = true
+          src.connect(filter)
+          src.start(0, Math.random() * buffer.duration)
+        }).catch(() => {})
+      }
+      const dx = deck.x - state.x, dz = deck.z - state.z
+      voice.gain.gain.setTargetAtTime(loud, time, .1)
+      voice.filter.frequency.setTargetAtTime(Math.min(tone, 3400), time, .15)
+      voice.pan?.pan.setTargetAtTime(deck.mine ? .12 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.4, Math.hypot(dx, dz)), time, .12)
+    }
   }
   // Taps, the shower and the cistern of the flat.
   let plumbing
@@ -713,12 +766,21 @@ export function walkAmbience(data, state, notify) {
       pan: distance < .2 ? 0 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1, distance),
     })
   }
-  function forage(kind, { x, z }, loud = 1) {
+  function forage(kind, at, loud = 1) {
+    const { x, z } = at
     if (!active || state.mode !== 'walk') return
     const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), level = (.4 + .6 * loud) * forageLevel(kind, distance)
     if (level < .002) return
+    // The hand animation sets the instant of the bite. An animal being
+    // fed nearby still has its own quieter, positional sound.
+    if (at === state && (kind === 'crunch' || kind === 'munch' || kind === 'sip')) {
+      const bite = foley.meal(kind, state.food)
+      if (bite) return stage.play(bite.buffer, {
+        level: level * 1.45, offset: bite.offset, duration: bite.duration, rate: .96 + .08 * Math.random(),
+      })
+    }
     stage.play(stage.sound('forage' + kind, () => forageSound(context, kind)), {
-      level, rate: .92 + .16 * Math.random(), ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),
+      level, rate: kind === 'pip' ? 1 : .92 + .16 * Math.random(), ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),
       pan: distance < .5 ? 0 : (kind === 'whistle' ? .85 : .6) * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance),
     })
   }
@@ -901,22 +963,29 @@ export function walkAmbience(data, state, notify) {
     // Don't stack footsteps after a long frame or a simulated time jump.
     if (now < nextStep) return
     nextStep = now + .24
-    // The first step on another ground takes the sound that may be there already.
-    stepTake = surface === underfoot ? (stepTake + 1 + Math.floor(Math.random() * (stepTakes - 1))) % stepTakes : 0
-    const buffer = stage.sound(...stepOf(surface, stepTake))
+    const contact = foley.contact(surface)
+    // For synthesized floors, use the prewarmed first take when stepping onto a new surface.
+    if (!contact) stepTake = surface === underfoot ? (stepTake + 1 + Math.floor(Math.random() * (stepTakes - 1))) % stepTakes : 0
     const inside = !last?.onRoof && indoors(state.x, state.z)
     const [room, echo] = inside ? echoes[surface] ?? [] : []
-    const level = stepLevel(surface, pace, landing, state.crouch > .3) * (.88 + .2 * Math.random())
+    const level = footsteps * stepLevel(surface, pace, landing, state.crouch > .3) * (.88 + .2 * Math.random())
     const step = {
       level, room, echo, rate: (landing ? .87 : .95) + .1 * Math.random(),
       pan: landing ? 0 : footfalls % 2 ? .09 : -.09,
     }
-    stage.play(buffer, step)
+    if (contact) {
+      // Needle litter is softer than a layer of dry autumn leaves.
+      stage.play(contact.buffer, { ...step, offset: contact.offset, duration: contact.duration,
+        dull: surface === 'litter' ? 3600 : surface === 'leaves' && raining(state.weather) ? 2400 : 20000 })
+    } else stage.play(stage.sound(...stepOf(surface, stepTake)), step)
     if (!inside && raining(state.weather) && splashes(surface)) {
-      const take = stepTake % 3
-      stage.play(stage.sound('wet' + take, () => wetStep(context, take)), { ...step, level: level * .75 })
+      const wet = foley.contact('wet'), take = stepTake % 3
+      // A run kicks more water sideways than a careful step.
+      const splash = landing ? .75 : Math.min(.75, .28 + .06 * pace)
+      if (wet) stage.play(wet.buffer, { ...step, offset: wet.offset, duration: wet.duration, level: level * splash })
+      else stage.play(stage.sound('wet' + take, () => wetStep(context, take)), { ...step, level: level * splash })
     }
-    if (surface !== underfoot) stage.stock(Array.from({ length: stepTakes }, (_, take) => stepOf(surface, take)))
+    if (!contact && surface !== underfoot) stage.stock(Array.from({ length: stepTakes }, (_, take) => stepOf(surface, take)))
     underfoot = surface
     footfalls++
   }
@@ -936,7 +1005,7 @@ export function walkAmbience(data, state, notify) {
     const rate = (landing ? 0.9 : 0.94 + 0.14 * speed) + Math.random() * 0.065
     source.playbackRate.value = rate
     const gain = landing ? snowMaxGain : footVolume * (0.31 + 0.16 * speed) * (0.92 + Math.random() * 0.08)
-    track.gain.gain.setTargetAtTime(gain * mix.snow, now, 0.005)
+    track.gain.gain.setTargetAtTime(footsteps * gain * mix.snow, now, 0.005)
     track.pan?.pan.setTargetAtTime(landing ? 0 : footfalls % 2 ? 0.1 : -0.1, now, 0.012)
     // Pick uniformly from every recording except the one that just played.
     const previous = track.slot ?? snowSlots
@@ -995,21 +1064,21 @@ export function walkAmbience(data, state, notify) {
     const track = { gain, pan }
     tracks.set(name, track)
     try {
-      if (name === 'rain') {
-        track.buffer = await rainLoop(context)
+      if (name === 'rain' || name === 'downpour') {
+        track.buffer = name === 'rain' ? await decode(name).catch(() => rainLoop(context)) : await decode(name)
         track.filter = context.createBiquadFilter()
         track.filter.type = 'lowpass'
         track.filter.Q.value = -3
         track.filter.connect(gain)
+      } else if (name === 'leaves') {
+        track.buffer = await decode('autumn').catch(() => decode('leaves'))
       } else if (hums.includes(name)) {
         track.buffer = await humLoop(context, name)
       } else if (name === 'store') {
         track.buffer = coolerLoop(context)
         track.scan = registerSounds(context, gain)
       } else {
-        const response = await fetch(asset('audio/' + name + '.mp3'))
-        if (!response.ok) throw new Error(response.statusText)
-        track.buffer = await context.decodeAudioData(await response.arrayBuffer())
+        track.buffer = await decode(name)
       }
       if (name === 'snow') return
       if (name !== 'birds' && name !== 'owl') {
@@ -1020,6 +1089,8 @@ export function walkAmbience(data, state, notify) {
         source.start(0, Math.random() * source.buffer.duration)
       }
       adjust(name, track)
+      // Keep the lighter patter up until the heavy rain is actually audible.
+      if (name === 'downpour' && tracks.has('rain')) adjust('rain', tracks.get('rain'))
     } catch (error) {
       gain.disconnect()
       pan?.disconnect()
@@ -1030,6 +1101,8 @@ export function walkAmbience(data, state, notify) {
   }
 
   function adjust(name, track) {
+    // Moving during a download must leave the gain at zero until the fade-in.
+    if (!track.buffer) return
     if (name === 'snow') {
       if (!mix.snow) track.gain.gain.setTargetAtTime(0, context.currentTime, 0.012)
       return
@@ -1049,7 +1122,11 @@ export function walkAmbience(data, state, notify) {
     // Keep the same loop playing through doorways, easing the high patter
     // out as the listener moves inside. A roof is still outdoors.
     track.filter?.frequency.setTargetAtTime(mix.sheltered ? 1650 : 18000, context.currentTime, .13)
-    track.gain.gain.setTargetAtTime(mix[name], context.currentTime, name === 'rain' ? .18 : .38)
+    const level = name === 'rain' && mix.downpour && tracks.get('downpour')?.buffer ? mix.rain * stormRain.rain : mix[name]
+    // Give close contacts room above continuous wind, water and birds.
+    // Keep the weather mix and the quieter leaf detail intact.
+    const background = layers.includes(name) && name !== 'rain' && name !== 'leaves'
+    track.gain.gain.setTargetAtTime(background ? .62 * level : level, context.currentTime, track.filter ? .18 : .38)
     track.pan?.pan.setTargetAtTime(mix[name + 'Pan'] || 0, context.currentTime, 0.18)
   }
 
@@ -1110,6 +1187,8 @@ export function walkAmbience(data, state, notify) {
 
   function update(time, onRoof = false) {
     if (!active) return
+    // Picking up food can happen while standing completely still.
+    if (state.food || mouthful[state.finds]) foley.prepareMeal()
     syncSparkler()
     syncSpray()
     const below = under({ crouch: state.crouch, depth: state.immersion }) > .5
@@ -1119,6 +1198,7 @@ export function walkAmbience(data, state, notify) {
     }
     syncHearth()
     syncDeck()
+    syncAir()
     syncWater(active && state.mode === 'walk' && !last?.onRoof)
     syncSleds()
     liven(time, onRoof)
@@ -1140,6 +1220,8 @@ export function walkAmbience(data, state, notify) {
       return
     last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air, power }
     mix = mixAt(last)
+    foley.prepare(last)
+    mix.downpour = weather === 'thunderstorm' ? mix.rain * stormRain.downpour : 0
     Object.assign(mix, humsAt({ ...last, mains: +power, stairStep: state.stairStep, sunUpper: state.sunUpper }, onRoof, mix.outside))
     if (weather !== 'thunderstorm') stopThunder()
     else if (rumble) muffle(rumble, mix.sheltered)
@@ -1203,6 +1285,7 @@ export function walkAmbience(data, state, notify) {
     }
     clearTimeout(pauseTimer)
     context.resume().catch(() => {})
+    if (!active) foley.retryMissing()
     active = true
     last = null
     // Start afresh, so a door used while muted does not slam on return.
@@ -1214,9 +1297,10 @@ export function walkAmbience(data, state, notify) {
     master.gain.setTargetAtTime(volume, context.currentTime, 0.16)
   }
 
-  let volume = 1
-  function loudness(value) {
+  let volume = 1, footsteps = .8
+  function loudness(value, stepVolume = footsteps) {
     volume = value
+    footsteps = stepVolume
     if (active) master.gain.setTargetAtTime(volume, context.currentTime, 0.05)
   }
   function toggle() {
