@@ -64,7 +64,7 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
       add(drops, mostDrops, { x: at.x, y: at.y + .02, z: at.z, vx: cos(a) * out - way.vx * .06, vy: .5 + 1.2 * random(), vz: sin(a) * out - way.vz * .06, size: .005 + .006 * random(), born: now + life, life: .16 + .2 * random() })
     }
     const last = hits.at(-1)
-    if (!last || now + life - last.at > .13) hits.push({ at: now + life, x: at.x, y: at.y, z: at.z, on })
+    if (!last || now + life - last.at > .13) hits.push({ at: now + life, x: at.x, y: at.y, z: at.z, on, by: who })
   }
   function use(who, way, age, eyes, dt) {
     let user = users.get(who)

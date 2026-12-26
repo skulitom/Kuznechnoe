@@ -6,6 +6,7 @@ import { itemReactions } from '../src/disturbance.js'
 import { readCats } from '../src/sharedCats.js'
 import { dice } from '../src/synth.js'
 import { flatStep } from '../src/flatPlan.js'
+import { pocket } from '../src/pocket.js'
 
 const home = cats[0], dt = 1 / 60, floor = () => 0
 const by = (c, dx = 0, dz = 1.3) => ({ mode: 'walk', x: c.x + dx, z: c.z + dz,
@@ -201,4 +202,38 @@ test('the host follows a friend’s whistle, the friend hears one reply, and dep
   alone.pets.step(alone.s, dt, [caller])
   assert.deepEqual(alone.run(2), [])
   assert.ok(!alone.at().visiting)
+})
+
+test('a street cat remembers a particular thrower and forgives a returning walker after treats', () => {
+  let saved = JSON.stringify({ catTrust: { Sima: 900, Busya: '5', unknown: 21 } })
+  const load = () => pocket(undefined, () => ({ getItem: () => saved, setItem: (_, value) => { saved = value } }))
+  const bag = load()
+  assert.equal(bag.catTrust.get('Sima'), 0)
+  const angry = street()
+  angry.pets.explore({ trust: bag.catTrust })
+  const paper = { k: 'tetrad', by: 0 }
+  const caller = { ...angry.s, slot: 1, y: 0 }
+  angry.actions.landing({ ...paper, by: 1 }, angry.at(), .4)
+  angry.pets.step(angry.s, dt, [caller])
+  assert.equal(bag.catTrust.get(home.name), 0, 'a friend’s prank is not mine')
+  for (let i = 0; i < 2; i++) {
+    angry.run(2.6)
+    angry.actions.landing(paper, angry.at(), .4)
+    angry.run(.1)
+  }
+  assert.deepEqual(JSON.parse(saved).catTrust, { Ryzhik: -52 })
+  function invite() {
+    const { s, pets, run, at } = street()
+    pets.explore({ open: () => true, level: floor, trust: load().catTrust })
+    Object.assign(s, by(home, 0, 11))
+    pets.whistle()
+    run(1.6)
+    return at().visiting
+  }
+  assert.equal(invite(), false)
+  const kind = street()
+  kind.pets.explore({ trust: load().catTrust })
+  assert.ok(kind.pets.pet(kind.s, floor, 'sosiski'))
+  kind.run(4.6)
+  assert.equal(invite(), true)
 })

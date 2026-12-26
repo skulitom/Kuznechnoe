@@ -163,7 +163,7 @@ function onlookers() {
     return people.map(p => {
       const key = name(p)
       let k = known.get(key)
-      if (!k) known.set(key, k = { id: key, x: p.x, z: p.z, vx: 0, vz: 0, still: 0 })
+      if (!k) known.set(key, k = { id: key, x: p.x, z: p.z, vx: 0, vz: 0, still: 0, cats: new Map() })
       const dx = p.x - k.x, dz = p.z - k.z
       // Nobody covers so much ground on foot.
       k.gone = Math.hypot(dx, dz) > 3 + 12 * dt
@@ -473,14 +473,32 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
   function part(pause = 2.4 + 3.4 * roll(), hurry = false) {
     const back = visit.track.reverse()
     Object.assign(visit, { phase: 'home', way: back, pause, hurry, look: 1 })
-    shy = solitude(c.nature, roll)
+    shy = solitude(towards(visit.k), roll)
     c.mood = hurry ? -1 : 0
     c.become(sit)
     c.news = true
   }
+  // The walker's own history survives a reload. Guests keep their own
+  // impressions for this walk, never inherited by a newcomer in the same slot.
+  function towards(k) {
+    if (!k) return c.nature
+    let known = k.cats.get(c.name)
+    if (!known) {
+      const trust = k.mine ? land.trust?.get(c.name) ?? 0 : 0
+      k.cats.set(c.name, known = { trust, bold: clamp(c.nature.bold + trust / 100, 0, 1) })
+    }
+    return known
+  }
+  function remember(k, change) {
+    if (!k) return
+    const known = towards(k)
+    known.trust = clamp(known.trust + change, -80, 80)
+    known.bold = clamp(c.nature.bold + known.trust / 100, 0, 1)
+    if (k.mine) land.trust?.set(c.name, known.trust)
+  }
   // Somebody has stroked it, or fed it. Even a shy one remembers that.
   function petted(k, treat) {
-    c.nature.bold = Math.min(1, c.nature.bold + (treat ? .22 : .07))
+    remember(k, treat ? 22 : 7)
     scared = shy = 0
     if (!land.open || !k || led) return
     if (roll() < .35 + .5 * c.nature.chatty) {
@@ -488,13 +506,13 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       c.say('trill', 12)
     }
     if (visit?.phase === 'hunt') part()
-    const more = interest(c.nature, roll) * (treat ? 1.5 : .8)
+    const more = interest(towards(k), roll) * (treat ? 1.5 : .8)
     if (visit?.phase === 'with') visit.left = Math.max(visit.left, more)
     else if (visit) {
       visit.track = [visit.way.at(-1) ?? [c.x, c.z], ...visit.way.slice(0, -1).reverse(), [c.x, c.z]]
       Object.assign(visit, { k, left: more, way: [], phase: 'with', near: true, beside: 0, asked: 1, plays: 9 })
       c.mood = 1
-    } else if (c.nature.bold > .3 && reachable(k)) {
+    } else if (towards(k).bold > .3 && reachable(k)) {
       call(k, more)
       visit.asked = 1
     }
@@ -578,8 +596,8 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     if (petting || scared || upset(c.act)) listening = null
     if (petting) return
     for (const k of people) {
-      const d = distance(k, c), reach = fright(c.nature)
-      if (k.speed < 5.4 || d > reach || scared > 9 || indoors(k.x, k.z)) continue
+      const d = distance(k, c)
+      if (k.speed < 5.4 || d > fright(towards(k)) || scared > 9 || indoors(k.x, k.z)) continue
       // Only somebody coming this way.
       if ((k.vx * (c.x - k.x) + k.vz * (c.z - k.z)) / k.speed < .35 * d) continue
       bolt(k)
@@ -593,10 +611,10 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       else {
         if ((listening.wait -= dt) > 0) return
         listening = null
-        const friendly = c.nature.bold >= .5 || k.p.crouch > .5 || offered(k.p)
+        const friendly = towards(k).bold >= .5 || k.p.crouch > .5 || offered(k.p)
         if (friendly && !visit && land.open && shy < 5 && k.still > .6 && distance(k, c) < 13 &&
             !others.some(o => o !== c && o.visits(k)) && clear([c.x, c.z], within(k))) {
-          call(k, interest(c.nature, roll))
+          call(k, interest(towards(k), roll))
         }
         if (friendly && !hushed() && !c.cry) {
           c.hush = 0
@@ -611,11 +629,11 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     for (const k of people) {
       const food = !!offered(k.p) || angling(k.p), far = distance(k, c)
       if (far > 17 || (shy && !(food && shy < 40))) continue
-      const w = welcome(c.nature, { still: k.still, crouch: k.p.crouch > .5, food })
+      const w = welcome(towards(k), { still: k.still, crouch: k.p.crouch > .5, food })
       if (!w || far > w.reach || roll() > w.rate * dt || !reachable(k)) continue
       const company = others.filter(o => o !== c && o.visits(k)).length
       if (company > (food ? 2 : 1) || !clear([c.x, c.z], within(k))) continue
-      call(k, interest(c.nature, roll))
+      call(k, interest(towards(k), roll))
       if (roll() < .3 + .7 * c.nature.chatty) say(offered(k.p) ? 'plea' : roll() < .55 ? 'trill' : 'mew')
       return
     }
@@ -689,7 +707,7 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     // A friend is worth a turn round the legs before it sits down.
     if (!v.turned && v.beside > .5 && k.still > .8 && !petting) {
       v.turned = 1
-      if (roll() < 1.15 * c.nature.bold - .15) v.round = around(k)
+      if (roll() < 1.15 * towards(k).bold - .15) v.round = around(k)
     }
     if (petting || k.speed > .7) v.round = null
     // Under their feet it is no place to sit.
@@ -973,7 +991,11 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       visit.way.push([offset.x, offset.z])
       led = null
     }
-    if (c.alarm) react(c.alarm)
+    if (c.alarm) {
+      // A distant bang startles everyone, but only a close hit has a culprit.
+      if (c.alarm.by != null && distance(c, c.alarm) < 1.25) remember(people.find(k => k.id === c.alarm.by), -26)
+      react(c.alarm)
+    }
     if (lead) think(people, others, petting, dt, hushed)
     // The ice has gone from under it, so it is back in its own street.
     if (visit && land.thawed?.(c.x, c.z)) {

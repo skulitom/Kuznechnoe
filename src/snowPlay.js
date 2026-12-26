@@ -264,7 +264,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
       const man = !blocked && !hit && play.men?.struck(ball, radius)
       if (man && !ball.remote) play.men.hit(man)
       if (blocked || hit || man) {
-        const burst = { x, y: Math.max(y, Math.min(y + radius, blocked?.y ?? y)), z, born: time, hit: !!hit, mine: !ball.remote }
+        const burst = { x, y: Math.max(y, Math.min(y + radius, blocked?.y ?? y)), z, born: time, hit: !!hit, mine: !ball.remote, by: ball.remote ? ball.source : 'me' }
         if (hit) {
           burst.target = hit.slot
           burst.outX = -ball.vx / ball.fast

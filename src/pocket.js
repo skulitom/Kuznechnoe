@@ -191,6 +191,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // Old saves also recorded cats when the prompt appeared. Only hearts count now.
   const petted = known(data.petted, catIds)
+  const trust = new Map()
+  for (const name of catIds) {
+    const value = data.catTrust?.[name]
+    if (Number.isInteger(value) && value && Math.abs(value) <= 80) trust.set(name, value)
+  }
   // The missing cats from whose posters a strip has been torn off.
   const heard = known(data.heard, hidingIds)
   const complete = group => group.every(c => petted.has(c.name))
@@ -245,6 +250,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       steps,
       seen: [...petted],
       petted: [...petted],
+      ...(trust.size && { catTrust: Object.fromEntries(trust) }),
       ...(heard.size && { heard: [...heard] }),
       found: [...found],
       earned: [...earned],
@@ -394,6 +400,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   return {
     seen: petted,
     petted,
+    catTrust: {
+      get: name => trust.get(name) ?? 0,
+      set(name, value) {
+        if (!catIds.includes(name) || !Number.isInteger(value) || Math.abs(value) > 80 || value === (trust.get(name) ?? 0)) return
+        if (value) trust.set(name, value)
+        else trust.delete(name)
+        save()
+      },
+    },
     found,
     earned,
     cans,

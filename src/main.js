@@ -3626,7 +3626,7 @@ async function start() {
   })
   outage = powerCut({ state: s, reduced, send: (left, age) => friends.dark(left, age) })
   const rooms = world && drawnRooms(world.surfaces)
-  const reactions = itemReactions(world)
+  const reactions = itemReactions(world, () => friends.slot)
   snow = snowPlay(s, player, ambience.snowEffect, reduced, rooms, reactions.snow)
   if (world) spray = sprayPaint({
     s, player, view: world.spray, surfaces: world.surfaces, found: new Set(),
@@ -3643,7 +3643,7 @@ async function start() {
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
   const underPaws = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? world.sheets(x, y, z, s) : undefined
   const iced = (x, z) => s.season === 3 && byHoles(x, z)
-  world?.cats.explore({ iced, open: (x, z) => !player.start(x, z, 0, false, iced(x, z)).error, thawed: (x, z) => s.season !== 3 && !!player.waterAt(x, z), level: player.surface, drawn: (x, y, z) => groundSeen(x, y, z) ?? underPaws(x, y, z), aloft: () => player.onRoof || player.climbing, prey: world.birds.prey })
+  world?.cats.explore({ iced, open: (x, z) => !player.start(x, z, 0, false, iced(x, z)).error, thawed: (x, z) => s.season !== 3 && !!player.waterAt(x, z), level: player.surface, drawn: (x, y, z) => groundSeen(x, y, z) ?? underPaws(x, y, z), aloft: () => player.onRoof || player.climbing, prey: world.birds.prey, trust: bag.catTrust })
   world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,

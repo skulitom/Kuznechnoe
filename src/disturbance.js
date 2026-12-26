@@ -16,10 +16,11 @@ export function stirPerches(list, event) {
 
 // Local and shared throws use the same impact points. Copy the coordinates
 // now: the flight sampler reuses its scratch point at the next bounce.
-export function itemReactions(world) {
-  function alert(kind, { x, y, z }, radius) {
+export function itemReactions(world, self = () => 0) {
+  function alert(kind, { x, y, z }, radius, by) {
     if (!world) return
     const event = { kind, x, y, z, radius }
+    if (by != null) event.by = by === self() ? 'me' : by
     world.cats.disturb(event)
     world.birds.disturb(event)
     world.animals.disturb(event)
@@ -37,13 +38,13 @@ export function itemReactions(world) {
       if (kind === 'launch') alert('blast', at, 12)
       if (kind === 'burst') alert('blast', at, 80)
     },
-    snow: at => alert('impact', at, 2),
-    squirt: at => alert('impact', at, 1.2),
-    landing({ k, g }, at, hard) {
-      if (g) alert('blast', at, 9)
-      else if (k === 'samolyotik' || k === 'tetrad' || food(k)?.kind === 'wrapper') alert('paper', at, 1.8)
+    snow: at => alert('impact', at, 2, at.by),
+    squirt: at => alert('impact', at, 1.2, at.by),
+    landing({ k, g, by }, at, hard) {
+      if (g) alert('blast', at, 9, by)
+      else if (k === 'samolyotik' || k === 'tetrad' || food(k)?.kind === 'wrapper') alert('paper', at, 1.8, by)
       // Hens peck at bread thrown into the yard and dogs go after meat.
-      else if (hard > .35 && !crumbs(k) && !treats.has(k)) alert('impact', at, 1 + 1.5 * hard)
+      else if (hard > .35 && !crumbs(k) && !treats.has(k)) alert('impact', at, 1 + 1.5 * hard, by)
     },
   }
 }
