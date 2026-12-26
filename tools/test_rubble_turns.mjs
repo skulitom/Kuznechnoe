@@ -2,6 +2,57 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { graniteField } from '../src/granite.js'
+import { stoneLook } from '../src/outcropStones.js'
+
+test('pebbles are rounder at the waterline and sharper in the cut without moving the next stone', () => {
+  function count(cut, water) {
+    const e = new T.Matrix4().makeScale(.3, .18, .25).setPosition(4, 13, 5).elements
+    const shapes = [0, 0, 0, 0]
+    for (let i = 0; i < 100; i++) {
+      const rolls = [(i % 10 + .5) / 10, (Math.floor(i / 10) + .5) / 10, .5]
+      const [shape, tone, level] = stoneLook(e, cut, () => rolls.shift(), () => water)
+      assert.equal(rolls.length, 0)
+      assert.equal(level, water - 13)
+      assert.equal(tone, .95)
+      shapes[shape]++
+    }
+    assert.ok(shapes.every(n => n > 0))
+    return shapes[0] + shapes[1]
+  }
+  const shore = count(0, 13.2), hill = count(0), pit = count(1, 13.2)
+  assert.ok(shore > hill && hill > pit && pit < 20)
+})
+
+test('the four small profiles share one draw and leave the walking surface clear', () => {
+  const scene = new T.Scene()
+  const stones = Array.from({ length: 100 }, (_, i) => [
+    new T.Matrix4().makeScale(.35, .28, .31).setPosition(i, 0, 0),
+  ])
+  const floor = graniteField(scene, { outcrops: [] }, () => 0, {}, {}, { blocked: () => true }, stones)
+  const batches = scene.children.filter(m => !floor.close.includes(m))
+  assert.equal(batches.length, 1)
+  const [{ geometry, instanceColor }] = batches
+  const forms = new Set(), crowns = new Set()
+  for (let i = 0; i < stones.length; i++) {
+    forms.add(instanceColor.getZ(i))
+    assert.equal(floor(i, 0, 0), 0)
+  }
+  assert.equal(forms.size, 4)
+  for (const kind of forms) {
+    const points = geometry.getAttribute('position' + (kind || ''))
+    assert.equal(points.count, 19)
+    let top = 0
+    for (let i = 0; i < points.count; i++) {
+      const p = new T.Vector3().fromBufferAttribute(points, i)
+      assert.ok(geometry.boundingBox.containsPoint(p) && geometry.boundingSphere.containsPoint(p))
+      assert.ok(Math.hypot(p.x, p.z) <= 1)
+      top = Math.max(top, p.y)
+    }
+    assert.ok(top > .5 && top <= 1)
+    crowns.add(top)
+  }
+  assert.equal(crowns.size, 4)
+})
 
 test('turns cull pieces of a dense rubble patch without changing its reach or stones', () => {
   const scene = new T.Scene()

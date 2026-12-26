@@ -224,35 +224,68 @@ function stone(seed, sharp) {
   const wide = Math.max(...points.map(([x, , z]) => Math.hypot(x, z))), high = points.at(-1)[1]
   for (const p of points) p.forEach((v, i) => (p[i] = i === 1 ? v / high : v / wide))
   const skirt = points.slice(0, segments).map(([x, , z]) => [x * 0.86, -1.85, z * 0.86])
-  const build = (rings, step, soft) => {
-    const corners = [], faces = []
-    for (const ring of rings) for (let i = 0; i < segments; i += step) corners.push(...ring[i])
-    corners.push(...points.at(-1))
-    const n = segments / step, top = rings.length * n
-    for (let j = 0; j < rings.length; j++)
-      for (let i = 0; i < n; i++) {
-        const a = j * n + i, b = j * n + ((i + 1) % n)
-        if (j === rings.length - 1) faces.push(a, top, b)
-        else faces.push(a, a + n, b, b, a + n, b + n)
-      }
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(corners, 3))
-    g.setIndex(faces)
-    g.computeVertexNormals()
-    // The plain shape keeps its shared corners. Its pixels find the flat of each face themselves.
-    if (soft === undefined) return g
-    const face = g.toNonIndexed(), smooth = face.attributes.normal.array.slice()
-    face.computeVertexNormals()
-    const normals = face.attributes.normal.array
-    for (let i = 0; i < normals.length; i++) normals[i] += (smooth[i] - normals[i]) * soft
-    face.normalizeNormals()
-    return face
-  }
   const ring = (i) => points.slice(i * segments, (i + 1) * segments)
   return {
-    near: build([skirt, ring(0), ring(1), ring(2), ring(3)], 1, sharp ? 0.22 : 0.86),
-    far: build([skirt, ring(1), ring(3)], 2),
+    near: stoneMesh([skirt, ring(0), ring(1), ring(2), ring(3)], points.at(-1), 1, sharp ? 0.22 : 0.86),
+    far: stoneMesh([skirt, ring(1), ring(3)], points.at(-1), 2),
   }
+}
+
+function stoneMesh(rings, crown, step, soft) {
+  const segments = rings[0].length, corners = [], faces = []
+  for (const ring of rings) for (let i = 0; i < segments; i += step) corners.push(...ring[i])
+  corners.push(...crown)
+  const n = segments / step, top = rings.length * n
+  for (let j = 0; j < rings.length; j++)
+    for (let i = 0; i < n; i++) {
+      const a = j * n + i, b = j * n + ((i + 1) % n)
+      if (j === rings.length - 1) faces.push(a, top, b)
+      else faces.push(a, a + n, b, b, a + n, b + n)
+    }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(corners, 3))
+  g.setIndex(faces)
+  g.computeVertexNormals()
+  // The plain shape keeps its shared corners. Its pixels find the flat of each face themselves.
+  if (soft === undefined) return g
+  const face = g.toNonIndexed(), smooth = face.attributes.normal.array.slice()
+  face.computeVertexNormals()
+  const normals = face.attributes.normal.array
+  for (let i = 0; i < normals.length; i++) normals[i] += (smooth[i] - normals[i]) * soft
+  face.normalizeNormals()
+  return face
+}
+
+// Small stones never switch to a more detailed copy. Give those same
+// nineteen vertices to a low water-worn pebble, a cobble with a high
+// back, a flake split along the grain and a block with a sheared corner.
+function rubbleShapes() {
+  // Each point gives x, z and the height of the upper edge. Pull that
+  // edge in towards the crown to round off the shoulders.
+  function chip(crown, inset, rim) {
+    const skirt = rim.map(([x, z]) => [.83 * x, -1.85, .83 * z])
+    const base = rim.map(([x, z]) => [x, .14, z])
+    const shoulder = rim.map(([x, z, h]) => [x + (crown[0] - x) * inset, h, z + (crown[2] - z) * inset])
+    return stoneMesh([skirt, base, shoulder], crown, 1)
+  }
+  return together([
+    chip([-.08, .69, .09], .39, [
+      [.96, .12, .48], [.38, .85, .54], [-.56, .76, .52],
+      [-.98, -.03, .47], [-.41, -.82, .5], [.54, -.71, .45],
+    ]),
+    chip([.25, .98, -.1], .31, [
+      [.89, .28, .69], [.36, .92, .77], [-.64, .66, .64],
+      [-.92, -.27, .41], [-.42, -.84, .57], [.52, -.79, .8],
+    ]),
+    chip([-.39, .67, -.04], .13, [
+      [.98, -.09, .22], [.21, .56, .39], [-.62, .57, .59],
+      [-.89, .14, .66], [-.61, -.53, .61], [.14, -.38, .45],
+    ]),
+    chip([.36, .96, .24], .11, [
+      [.87, .44, .86], [.39, .85, .94], [-.57, .78, .68],
+      [-.72, -.58, .3], [.21, -.91, .51], [.82, -.32, .68],
+    ]),
+  ])
 }
 
 // Triangles under each small square of a stone, for walking on it.
@@ -274,15 +307,15 @@ const variants = 'attribute vec3 position1,position2,position3,normal1,normal2,n
 
 function together(shapes) {
   const geo = new T.BufferGeometry()
-  geo.setIndex(shapes[0].far.index)
+  geo.setIndex(shapes[0].index)
   geo.boundingBox = new T.Box3()
-  shapes.forEach(({ far }, i) => {
+  shapes.forEach((far, i) => {
     for (const name of ['position', 'normal']) geo.setAttribute(name + (i || ''), far.attributes[name])
     // The shader selects one of four position attributes per stone.
     far.computeBoundingBox()
     geo.boundingBox.union(far.boundingBox)
   })
-  const reach = Math.max(...shapes.map(({ far }) => {
+  const reach = Math.max(...shapes.map(far => {
     far.computeBoundingSphere()
     return far.boundingSphere.center.length() + far.boundingSphere.radius
   }))
@@ -372,7 +405,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
   plain.customProgramCacheKey = () => 'plain stone'
   chips.customProgramCacheKey = () => 'rubble'
   const shapes = [stone(1489), stone(80534), stone(34498, true), stone(907, true)]
-  const plainShapes = together(shapes)
+  const plainShapes = together(shapes.map(shape => shape.far)), fragments = rubbleShapes()
   const depth = new T.MeshDepthMaterial()
   depth.onBeforeCompile = (s) => {
     s.vertexShader = variants + s.vertexShader.replace(
@@ -466,7 +499,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     // Largest first, so that a distant group can leave out stones too small to see.
     if (!small) list.sort((a, b) => radii[b] - radii[a])
     // With their number given here, every copy would first get a matrix that is thrown away.
-    const mesh = new T.InstancedMesh(plainShapes, small ? chips : plain, 0)
+    const mesh = new T.InstancedMesh(small ? fragments : plainShapes, small ? chips : plain, 0)
     mesh.count = list.length
     makeRoom(mesh, list.length)
     mesh.renderOrder = rockOrder
@@ -519,7 +552,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
       const at = 20 * rock
       // Match InstancedMesh's Float32 positions and original union order.
       for (let k = 0; k < 16; k++) transform.elements[k] = Math.fround(rows[at + k])
-      sphere.union(stoneSphere.copy(plainShapes.boundingSphere).applyMatrix4(transform))
+      sphere.union(stoneSphere.copy(fragments.boundingSphere).applyMatrix4(transform))
       put(parts, Math.floor(rows[at + 12] / 100) + 128 * Math.floor(rows[at + 14] / 100), rock)
     }
     loose.push({ sphere, meshes: Array.from(parts.values(), part => field(part, true)) })

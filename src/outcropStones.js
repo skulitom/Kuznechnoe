@@ -4,8 +4,19 @@ import { Matrix4, Vector3 } from 'three'
 export const rubbleSize = 0.59
 // What the dice make of a stone with these matrix elements: its shape, its tone and the water above its foot.
 export function stoneLook(e, cut, rand, waterline) {
-  const shape = (rand() < (cut ? 0.86 : 0.2) ? 2 : 0) + (rand() < 0.5 ? 1 : 0), water = waterline(e[12], e[14]) - e[13]
-  return Math.hypot(e[0], e[2]) < rubbleSize ? [3, 0.62 + 0.66 * rand(), water] : [shape, 0.8 + 0.4 * rand(), water]
+  // Every stone uses the same three rolls. Changing a chip must never
+  // move the next block or change a foothold on it.
+  const edge = rand(), face = rand(), water = waterline(e[12], e[14]) - e[13]
+  if (Math.hypot(e[0], e[2]) < rubbleSize) {
+    // Water wears down loose stone. Most pieces in the quarries still
+    // have a fresh break, even beside the flooded pits.
+    const washed = water > -.65 && water < .8
+    const sharp = cut ? .91 : washed ? .09 : .38
+    const shape = (edge < sharp ? 2 : 0) + (face < (washed && !cut ? .3 : .5) ? 1 : 0)
+    return [shape, .62 + .66 * rand(), water]
+  }
+  const shape = (edge < (cut ? .86 : .2) ? 2 : 0) + (face < .5 ? 1 : 0)
+  return [shape, .8 + .4 * rand(), water]
 }
 
 // The loose stones on the mapped outcrops, as twenty numbers each: the matrix, then cut, shape, tone and water.
