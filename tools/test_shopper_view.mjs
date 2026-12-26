@@ -131,3 +131,44 @@ test('the closed coat covers the upper thighs from both sides of the placket', (
     }
   }
 })
+
+test('a startle bends planted knees and protects each shopper’s belongings', () => {
+  for (const id of shoppers) {
+    const view = shopperView(id), { root } = view
+    const normal = { ...dry, loaded: true, winter: true }
+    pose(view, normal, 30)
+    const before = point(root, 'head'), hand = point(root, 'handR')
+    const startled = { ...normal, flinch: 1, attention: 1, pitch: .5 }
+    pose(view, startled, 24)
+    const right = point(root, 'handR'), left = point(root, 'handL'), head = point(root, 'head')
+    assert.ok(before.y - head.y > .09)
+    assert.ok(root.getObjectByName('eyes').scale.y < .3)
+    assert.ok(left.distanceTo(point(root, 'parcel')) < .001)
+    const mesh = root.getObjectByProperty('isSkinnedMesh', true)
+    mesh.computeBoundingBox()
+    assert.ok(Math.abs(mesh.boundingBox.min.y) < .005)
+    if (id === 'vera') {
+      assert.ok(right.y > head.y - .24 && right.y < head.y - .12)
+      assert.ok(right.x < dry.x + .1)
+    } else if (id === 'tamara') {
+      assert.ok(right.y > head.y && right.z < head.z - .18)
+    } else {
+      const paper = root.getObjectByName('parcel')
+      assert.ok(paper.localToWorld(new T.Vector3(.221, 0, 0)).distanceTo(right) < .03)
+    }
+    pose(view, normal, 50)
+    assert.ok(point(root, 'head').distanceTo(before) < .003)
+    assert.ok(point(root, 'handR').distanceTo(hand) < .003)
+  }
+})
+
+test('a startle never moves the releasing palm or animates a quiet walk', () => {
+  for (const reduced of [false, true]) {
+    const view = shopperView('vera', reduced)
+    const at = { ...dry, feed: reduced ? 0 : 1 }
+    pose(view, at, 40)
+    const hand = point(view.root, 'handR')
+    pose(view, { ...at, attention: 1, flinch: 1 }, 24)
+    assert.ok(point(view.root, 'handR').distanceTo(hand) < .001)
+  }
+})

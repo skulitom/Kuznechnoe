@@ -68,7 +68,16 @@ const builders = Object.fromEntries(['vera', 'tamara', 'pavel'].map(id => [id, s
 }, byShop)]))
 export const shopperViews = Object.values(builders)
 
+// In a startle Vera brings her free hand to her chest, Tamara shields
+// her face with her forearm and Pavel catches the paper in both hands.
+const guard = {
+  vera: { duck: .21, lean: .13, hand: [.085, .39, -.28], tilt: -.7 },
+  tamara: { duck: .39, lean: .28, hand: [.145, .665, -.374], tilt: -.34 },
+  pavel: { duck: .32, lean: .23, hand: [.1, .529, -.45], tilt: -1.27 },
+}
+
 export function shopperView(id, reduced = false) {
+  const brace = guard[id]
   builders[id]()
   const entry = models.get(id), { size, width } = entry.model
   const { root, joints } = entry.first ?? rig(id, entry.model)
@@ -87,29 +96,32 @@ export function shopperView(id, reduced = false) {
     // at a stop. A neighbour reappearing out of the shop starts on both feet.
     const dx = (x - root.position.x) / size, dz = (z - root.position.z) / size
     const snap = !placed || hypot(dx, dz) > max(.8, 4 * dt) || dt > .35
-    const gait = steps.walk({ x: x / size, z: z / size, dx, dz, dt, facing: yaw, snap, duck: .57 * feed })
+    const attention = reduced ? 0 : p.attention ?? 0
+    const flinch = reduced ? 0 : (p.flinch ?? 0) * (1 - feed)
+    const duck = .57 * feed + brace.duck * flinch
+    const gait = steps.walk({ x: x / size, z: z / size, dx, dz, dt, facing: yaw, snap, duck })
     placed = true
     root.position.set(x, y, z)
     root.rotation.y = yaw
     const time = reduced ? 0 : p.time + phase
-    const breath = sin(time * 1.59), idle = 1 - max(talk, wave, feed)
+    const breath = sin(time * 1.59), idle = 1 - max(talk, wave, feed, attention)
     const moving = smoothstep(speed, .04, .85)
     const reading = pavel && !reduced ? idle * (1 - moving) * smoothstep(cos(.68 * time), -.18, .56) : 0
     const h = gait.hips
     swing += (gait.swing[0] - swing) * (snap || reduced ? 1 : 1 - exp(-17 * dt))
     weight += ((loaded ? 1 : 0) - weight) * (snap || reduced ? 1 : 1 - exp(-4 * dt))
-    hips.position.set(h.x, h.y, .096 * feed)
-    hips.rotation.set(.68 * feed, h.turn + h.twist, h.roll, 'YXZ')
+    hips.position.set(h.x, h.y, .096 * feed + .037 * flinch)
+    hips.rotation.set(.68 * feed + .22 * flinch, h.turn + h.twist, h.roll, 'YXZ')
     coat.position.copy(hips.position)
-    const lean = (vera ? -.11 : pavel ? -.058 : -.014) - .039 * moving - .74 * feed - .052 * reading
+    const lean = (vera ? -.11 : pavel ? -.058 : -.014) - .039 * moving - .74 * feed - .052 * reading - brace.lean * flinch
     coat.rotation.set(lean + .009 * breath, h.turn * .45 - h.twist + .14 * look + .055 * talk * sin(2 * time),
       -.66 * h.roll - .024 * weight + .037 * wave, 'YXZ')
     const glance = idle * .04 * sin(.81 * time)
-    head.rotation.set(-pitch - .46 * reading - coat.rotation.x * (1 - .88 * feed) - .082 * feed + .065 * talk * sin(4.6 * time),
+    head.rotation.set(-pitch - .46 * reading - coat.rotation.x * (1 - .88 * feed) - .082 * feed - .12 * flinch + .065 * talk * sin(4.6 * time),
       look - coat.rotation.y + glance, -coat.rotation.z + .065 * talk + .03 * sin(time), 'YXZ')
     const blink = reduced ? 0 : smoothstep(cos(1.46 * time + .37 * sin(2.14 * time)), .992, .9993)
     eyes.position.set(-.006 * sin(look * 2), .144 - .004 * reading, 0)
-    eyes.scale.y = 1 - .93 * blink
+    eyes.scale.y = 1 - .93 * max(blink, flinch * .8)
     const speech = talk * (.55 + .28 * sin(13 * time) + .17 * sin(21 * time))
     mouth.position.set(0, .064 - .004 * speech, 0)
     mouth.scale.set(1 + .13 * wave - .22 * speech, 1 + 1.42 * speech + .23 * wave, 1)
@@ -122,9 +134,14 @@ export function shopperView(id, reduced = false) {
     if (pavel) {
       const hold = 1 - moving
       handL.position.set(-.322 + .145 * hold, h.y - .084 + .258 * hold + .107 * reading, -.105 + .123 * swing - .316 * hold)
-      parcel.rotation.set(-2.48 + 2.05 * hold - .19 * reading, -1.17 + 1.34 * hold, .05 + .12 * moving)
+      const paper = handL.position
+      paper.set(lerp(paper.x, -.129, flinch), lerp(paper.y, h.y + .525, flinch), lerp(paper.z, -.445, flinch))
+      parcel.rotation.set(lerp(-2.48 + 2.05 * hold - .19 * reading, -.13, flinch),
+        lerp(-1.17 + 1.34 * hold, .012, flinch), .05 + .12 * moving)
     } else {
       handL.position.set(-(vera ? .418 : .352) + h.x, h.y - .058 - .017 * weight + .017 * swing, -.086 + .156 * swing - .088 * feed)
+      handL.position.y += .152 * flinch
+      handL.position.z -= .082 * flinch
       parcel.rotation.set(-.11 * swing + .019 * moving * sin(time * 4), .08, -.032 * swing)
     }
     // Open hand, fingers up in a wave, palm offered in conversation. To
@@ -141,6 +158,13 @@ export function shopperView(id, reduced = false) {
     hand.z = lerp(lerp(hand.z, -.288, wave), -.757, feed)
     handR.rotation.set(lerp(lerp(-2.96 + .51 * swing + 1.57 * lift, -.08, wave), -2.48, feed),
       (1 - max(wave, feed)) * (-1.05 + .69 * lift), -.29 * wag * wave + .14 * lift, 'ZXY')
+
+    if (flinch) {
+      const [across, up, forward] = brace.hand
+      hand.set(lerp(hand.x, across, flinch), lerp(hand.y, h.y + up, flinch), lerp(hand.z, forward, flinch))
+      const fingers = handR.rotation
+      fingers.set(lerp(fingers.x, brace.tilt, flinch), lerp(fingers.y, -.19, flinch), lerp(fingers.z, .18, flinch), 'ZXY')
+    }
 
     for (const [i, { side, arm, fore, hand, leg, shin, boot }] of legs.entries()) {
       const foot = gait.feet[i]
