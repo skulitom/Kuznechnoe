@@ -276,11 +276,19 @@ nav button[aria-pressed='true'],
 .menu svg {
   color: var(--sun);
 }
-#settingsMenu {
-  width: min(264px, calc(100vw - 24px));
-  padding: 8px;
+#settings[aria-expanded='false'] svg:last-child,
+#settings[aria-expanded='true'] svg:first-child {
+  display: none;
 }
-#settingsMenu button {
+.dropdown > button[aria-expanded='true'] {
+  background: #102428;
+  border-color: var(--sun);
+}
+#settingsMenu {
+  width: min(306px, calc(100vw - 24px));
+  padding: 0 8px 8px;
+}
+#settingsMenu button:where(:not([data-game])) {
   display: flex;
   width: 100%;
   min-height: 44px;
@@ -290,6 +298,42 @@ nav button[aria-pressed='true'],
 }
 #settingsMenu span {
   margin-right: auto;
+}
+.menuHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#settingsMenu .menuHeading b {
+  margin: 0 12px;
+}
+#settingsMenu #language {
+  width: auto;
+  gap: 7px;
+}
+#settingsMenu [data-game] {
+  flex-direction: row;
+  min-height: 44px;
+  font-size: 13px;
+}
+.menuSwitches {
+  border-block: 1px solid var(--edge);
+  margin-block: 4px;
+  padding-block: 4px;
+}
+#putBack {
+  color: #cbdad9;
+}
+@media (pointer: coarse) {
+  .menuPair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #settingsMenu .menuPair button {
+    gap: 7px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
 }
 kbd {
   display: inline-grid;
@@ -386,7 +430,7 @@ kbd {
     padding-block: 6px;
   }
 }
-#menu button:focus-visible {
+.menu button:focus-visible {
   outline-offset: -2px;
 }
 .choices [data-event] {
@@ -397,7 +441,35 @@ kbd {
   opacity: 0.45;
 }
 #settingsMenu [role='group'] {
-  margin-bottom: 9px;
+  margin-bottom: 5px;
+}
+/* On a sideways phone, keep the shortcuts alongside the game and switches. */
+@media (pointer: coarse) and (min-width: 520px) and (max-height: 440px) {
+  #settingsMenu {
+    width: 470px;
+    display: grid;
+    grid-template-columns: 284px 1fr;
+    column-gap: 10px;
+  }
+  #settingsMenu > * {
+    grid-column: 1;
+  }
+  #settingsMenu .menuPair {
+    grid-column: 2;
+    display: block;
+    border-left: 1px solid var(--edge);
+    padding-left: 8px;
+  }
+  #settingsMenu .menuPair:has(#help) {
+    grid-row: 1 / 3;
+  }
+  #settingsMenu .menuPair:has(#credits) {
+    grid-row: 3 / 5;
+  }
+  .menuSwitches {
+    margin: 0;
+    padding: 0;
+  }
 }
 #visitTree {
   margin-top: 9px;
@@ -2144,7 +2216,7 @@ dialog.gallery {
   gap: 14px;
   width: 100%;
   min-height: 48px;
-  padding: 0;
+  padding: 5px 0;
   font-size: 14px;
   font-weight: 560;
   text-align: left;
@@ -2173,7 +2245,7 @@ dialog.gallery {
   accent-color: var(--sun);
 }
 .tuning input[type='text'] {
-  flex-basis: min(238px, 46vw);
+  flex-basis: 45%;
   height: 36px;
   padding: 0 12px;
   border: 1px solid var(--edge);
