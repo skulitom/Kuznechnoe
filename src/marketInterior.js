@@ -14,6 +14,7 @@ import {
   shelfPitch,
   shelfX,
 } from './marketPlan.js'
+import { produceIsland } from './marketProduce.js'
 import { printStock } from './marketStock.js'
 import { checkoutStaff } from './marketStaff.js'
 import { entranceGate, tillFurniture } from './marketCheckout.js'
@@ -142,7 +143,7 @@ function* salesFloor(parent, surface, assets) {
     const pieces = parts.since(before)
     shop.offer(id, ...at, size, { ...more, take: gone => parts.hide(pieces, gone) })
   }
-  const { chair, till } = tillFurniture(parts, surface, atlas, hang, shelves.classics)
+  const { chair, till, scan } = tillFurniture(parts, surface, atlas, hang, shelves.classics)
   yield
   // Draw the floor once including a soft skirt of occlusion around the
   // displays. Its UV origin is at the far wall. Each tile is 45 cm wide.
@@ -476,41 +477,6 @@ function* salesFloor(parent, surface, assets) {
     }
   }
 
-  function island({ x, d, width: l, depth: w }) {
-    // Long edge runs across the front of the shop.
-    const box = (u, y, v, width, height, depth, color) =>
-      parts.box(x + (v - d), y, d - (u - x), depth, height, width, color)
-    const produce = (u, y, v, width, height, depth, color) =>
-      parts.produce(x + (v - d), y, d - (u - x), depth, height, width, color)
-    const cylinder = (u, y, v, ...r) => parts.cylinder(x + (v - d), y, d - (u - x), ...r)
-    box(x, 0.372, d, w - 0.12, 0.384, l - 0.09, 0x202624)
-    box(x, 0.58, d, w, 0.094, l, 0x5d9741)
-    const colors = [0xb23120, 0xf48b18, 0x86a93c, 0xe4c04b, 0x9c4724, 0xcb1821, 0xd8ac63, 0x508436]
-    const fruit = ['aport', 'mandarin', 'semerenko', 'lemon', 'onion', 'tomato', 'potato', 'cucumber']
-    for (let i = 0; i < 4; i++)
-      for (const side of [-1, 1]) {
-        const u = x + side * 0.353,
-          z = d + (i - 1.5) * l * 0.245
-        const j = (i + (side > 0 ? 4 : 0) + (x > 10 ? 2 : 0)) % 8
-        box(u, 0.728, z, 0.679, 0.205, 0.739, 0x344a2d)
-        for (let k = 0; k < 3; k++) box(u + side * 0.34, 0.668 + k * 0.056, z, 0.016, 0.022, 0.725, 0x587446)
-        for (let a = 0; a < 5; a++)
-          for (let b = 0; b < 6; b++) {
-            const r = 0.064 + roll() * 0.013
-            const col = new T.Color(colors[j]).multiplyScalar(0.65 + roll() * 0.6)
-            const X = u + (a - 2) * 0.122 + 0.021 * roll(),
-              Z = z + (b - 2.5) * 0.115 + 0.026 * roll()
-            const y = 0.856 + (side === 1 ? 4 - a : a) * 0.021 + 0.054 * roll()
-            offered(fruit[j], [x + (Z - d), y - r, d - (X - x)], [2 * r, 2 * r, 2 * r], () => {
-              produce(X, y, Z, r, r * (j === 3 ? 1.42 : 1), r * 0.969, col)
-              if (j === 0 || j === 2) cylinder(X, y + r, Z, 0.007, 0.028, 0x493426)
-            }, { open: true })
-          }
-        box(u + side * 0.31, 0.966, z, 0.026, 0.129, 0.251, 0x224625)
-        shelves.classics.ticket(fruit[j], x + (z - d), 0.96, d - (u + side * 0.331 - x), 0.232, 0.079, 0, -side)
-      }
-    for (const side of [-1, 1]) box(x, 0.698, d + side * (l / 2 - 0.061), w, 0.218, 0.092, 0x508838)
-  }
   function bread({ x, d, depth: l }) {
     const box = (u, ...rest) => parts.box(2 * x - u, ...rest)
     const produce = (u, ...rest) => parts.produce(2 * x - u, ...rest)
@@ -632,7 +598,7 @@ function* salesFloor(parent, surface, assets) {
     yield
     if (kind === 'checkout') till(f)
     else if (kind === 'chair') chair(x, d)
-    else if (kind === 'produce') island(f)
+    else if (kind === 'produce') produceIsland(f, parts, shelves.classics, offered, roll)
     else if (kind === 'bakery') bread(f)
     else if (kind === 'pillar') {
       box(x, 2.46, d, 0.317, 4.79, 0.317, 0x83a07b)
@@ -655,5 +621,8 @@ function* salesFloor(parent, surface, assets) {
   yield* products.steps()
   yield* shelves.steps()
   yield* parts.steps()
-  return staff
+  return (eye, time) => {
+    staff(eye, time)
+    scan(time)
+  }
 }
