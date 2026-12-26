@@ -321,3 +321,24 @@ test('a friend winds the reel by its handle and shows the fish at the chest', t 
   const { palm } = avatar.root.userData.tackle
   assert.ok(spot(palm).y > 1.05, `${spot(palm).y}`)
 })
+
+test('the phone screen and torch lamp face outwards and stay clear of the casing', async t => {
+  canvas(t)
+  const { phoneHand, torchHand } = await import('../src/busyModel.js')
+  for (const [make, axis] of [[phoneHand, 'z'], [torchHand, 'y']]) {
+    const hand = make(), model = hand.userData.item, other = make().userData.item
+    model.updateWorldMatrix(true, true)
+    const start = new T.Vector3()
+    start[axis] = .3
+    const sight = new T.Raycaster(start, start.clone().normalize().negate())
+    const [hit] = sight.intersectObject(model)
+    assert.ok(hit?.object.material.isMeshBasicMaterial, axis)
+    if (make === torchHand) {
+      assert.equal(hit.object, hand.userData.lens)
+      assert.ok(Math.abs(hit.point.y - .0905) < .0001)
+    }
+    assert.notEqual(other.children[0], model.children[0])
+    assert.equal(other.children[0].geometry, model.children[0].geometry)
+    assert.equal(other.children[1].material, model.children[1].material)
+  }
+})
