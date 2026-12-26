@@ -44,7 +44,7 @@ import { creekWorks, valleyTower } from './creek.js'
 import { westStairs, westRoad } from './westRoad.js'
 import { parkedCars } from './parkedCars.js'
 import { forecourt } from './forecourt.js'
-import { platformWays, railLocal, yardFrames } from './stationPlan.js'
+import { platformWays } from './stationPlan.js'
 import { platform as buildPlatform } from './platform.js'
 import { lakeBeach } from './beach.js'
 import { substation } from './substation.js'
@@ -110,7 +110,7 @@ import { molodyozhnayaFences, molodyozhnayaStreet } from './molodyozhnayaStreet.
 import { yubileynayaFence, yubileynayaStreet } from './yubileynayaStreet.js'
 import { annexeId, schoolAnnexe } from './schoolAnnexe.js'
 import { houseOfCulture, stationBuilding } from './landmarks.js'
-import { streetDetails } from './streets.js'
+import { railWires, streetDetails } from './streets.js'
 import { roadSigns } from './roadSigns.js'
 import { roadsidePosts } from './lampPosts.js'
 import { streetProps } from './streetProps.js'
@@ -129,7 +129,7 @@ export { dist, mix }
 export { paintWith, surface } from './townSurface.js'
 
 // `breathe` gives the page a turn between two parts of the town.
-export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}, groves = () => oldGroves(H)) {
+export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}, groves = () => oldGroves(H), reduced = false) {
   const Batch = batchesFor(H)
   const props = streetProps(scene, H, plants.posts)
   const { block, rod, cable, frame, lamps, fixtureGroup } = props
@@ -248,41 +248,9 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     rocks,
   })
   bufferStops({ rails: data.rails, H, frame, rod, solid, plants })
-  for (let [line, platform, main, ref] of data.rails) {
-    if (platformWays.has(ref)) continue
-    if (platform) {
-      strip(roads, line, 3.8, 0.36, 0xc5beb1)
-      continue
-    }
-
-    if (main) {
-      let carry = 0
-      for (let i = 1; i < line.length; i++) {
-        let a = line[i - 1],
-          b = line[i],
-          len = dist(a, b),
-          ang = atan2(b[1] - a[1], b[0] - a[0])
-        while (carry < len) {
-          const [x, z] = mix(a, b, carry / len)
-          if (
-            (ref === 883068618 && railLocal(x, z)[0] < yardFrames.at(-1)[0]) ||
-            (ref === 883944422 && z > 743 && z < 778) ||
-            Math.hypot(x - 594, z - 823) < 57 ||
-            roadLookup.blocked(x - sin(ang) * 3.9, z + cos(ang) * 3.9, null, 0.49)
-          ) {
-            carry += 46
-            continue
-          }
-          const { box } = frame(x, H(x, z), z, ang)
-          box(0, 3.95, 3.9, 0.32, 9, 0.32, 0x7c756b)
-          box(0, 6.9, 1.7, 0.14, 0.18, 5, 0x554b43)
-          carry += 46
-        }
-        carry -= len
-        cable(V(a[0], H(...a) + 6.8, a[1]), V(b[0], H(...b) + 6.8, b[1]))
-      }
-    }
-  }
+  for (const [line, platform, , ref] of data.rails)
+    if (platform && !platformWays.has(ref)) strip(roads, line, 3.8, 0.36, 0xc5beb1)
+  railWires({ rails: data.rails, H, frame, rod, cable, roadLookup })
   await breathe()
   const petals = new Batch()
   const school = data.buildings.some(([id]) => id === schoolId)
@@ -401,7 +369,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   })
   await breathe()
   const updateTrain = buildPlatform({ frame, H, roof, scene, assets, apron, rod, cable, solid, plants, Batch, surface, season })
-  levelCrossing({ data, frame, H, rod, cable, solid, tops, apron, asphalt, roads, gravel, plants })
+  railway.crossing = levelCrossing({ scene, reduced, data, frame, H, rod, cable, solid, tops, apron, asphalt, roads, gravel, plants })
   for (const [path, width] of yardTracks)
     strip(width > 2 ? downhill : footway, path, width, 0.059, 0xb29c82, 3.48)
   pioneerGreen({

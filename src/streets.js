@@ -3,8 +3,10 @@ import { walks } from './retailPlan.js'
 import { cushion, zebras } from './roadSigns.js'
 import { hasKerb } from './yubileynayaPlan.js'
 import * as T from 'three'
-import { railPoint, datum, deck, bearing, nameBoards, yardFrames } from './stationPlan.js'
+import { railLocal, railPoint, datum, deck, bearing, nameBoards, yardFrames } from './stationPlan.js'
 import { paving } from './paving.js'
+import { firstPortal } from './levelCrossing.js'
+import { dist, mix } from './lineGeometry.js'
 import { roadIndex } from './roads.js'
 import { onTrim } from './spatialBatches.js'
 
@@ -263,7 +265,7 @@ export function stationBoards({ Batch, frame, rod, scene, surface, tops }) {
 
 // Small street-level details visible around Yubileynaya and Novostroyek.
 export function streetDetails(context) {
-  const { H, frame, rod, cable, roads, roadLookup, solid } = context
+  const { H, frame, roads, roadLookup, solid } = context
   streetIron(context)
   stationBoards(context)
   const [main, width] = roads.find(([, , , name]) => name === 'Юбилейная улица')
@@ -334,13 +336,29 @@ export function streetDetails(context) {
         )
     }
   }
-  // Catenary frames across the parallel sidings and platform tracks.
-  for (let i = 1; i < 5 + yardFrames.length; i++) {
-    const span = yardFrames[i - 5]
-    const [x, z] = span ? railPoint(span[0], 21.94) : [584 + i * 30, 830 + i * 42.5]
-    const { box, local } = frame(x, span ? datum : H(x, z), z, bearing)
-    const end = span ? span[2] - 21.94 : 24
-    for (const side of [-16, end]) {
+}
+
+// The contact network ends at the northern crossing portal. The line
+// beyond the station fan towards the marsh is diesel territory.
+export function railWires({ rails, H, frame, rod, cable, roadLookup }) {
+  // Track centres at the four portals between the crossing and the yard.
+  // The fifth and sixth wires start where the sidings branch off.
+  const tracks = [3.77, 9.99, 15.7, 21.11, 26.51, 31.89, 37.34, 42.75]
+  const portals = [
+    firstPortal,
+    { u: -200.19, tracks: [3.1, 10.02, 15.43, 21.02, 26.61] },
+    { u: -148.17, tracks: [3.51, 9.5, 16.16, 21.06, 24.44, 29.51] },
+    { u: -96.15, tracks: [3.69, 9.55, 16.03, 21.09, 26.91, 32.1] },
+    ...yardFrames.map(([u, , edge]) => ({ u, edge, tracks })),
+  ]
+  const metal = 0x48463e
+  for (const [i, span] of portals.entries()) {
+    const [x, z] = railPoint(span.u, 21.94), next = portals[i + 1]
+    const { box, local } = frame(x, datum, z, bearing)
+    // Beyond the platform, give the crossover (883068612) room under
+    // the truss by shifting the last three feet towards the second track.
+    const near = span.u > 260 ? -14.44 : -16, end = (span.edge ?? 45.94) - 21.94
+    for (const side of [near, end]) {
       const p = local(0, 0, side)
       const foot = H(p.x, p.z) - p.y - 0.34
       box(0, (11 + foot) / 2, side, 0.246, 11 - foot, 0.246, 0x96948c)
@@ -350,35 +368,67 @@ export function streetDetails(context) {
       rod(local(0, 8.8, j), local(0, 10, j + 1), 0.058, 0x646463)
       rod(local(0, 10, j + 1), local(0, 8.8, j + 2), 0.058, 0x646463)
     }
-    if (i >= 5) {
-      const metal = 0x48463e
-      rod(local(0, 7.84, -16), local(0, 7.44, -20.57), 0.036, metal)
-      rod(local(0, 7.86, -18.05), local(0, 9.05, -19.93), 0.046, metal)
-      rod(local(0, 6.11, -16), local(0, 7.86, -18.05), 0.05, metal)
-      box(0, 10.61, -16.71, 0.087, 0.087, 2.154, metal)
-      for (let d = -17.67; d < -16.11; d += 0.392) box(0, 10.77, d, 0.08, 0.258, 0.093, metal)
-      for (let j = -16; j < end - 1.05; j += 2) {
-        rod(local(0, 8.8, j), local(0, 10, j), 0.025, metal)
-        rod(local(0, 8.8, j + 1), local(0, 10, j + 1), 0.025, metal)
-      }
-      for (let w of [-18.17, -11.95, -6.24, -0.83, 4.57, 9.95, 15.4, 20.81]) {
-        const a = local(0, 7.92, w)
-        rod(local(0, 8.812, w + 0.54), a, 0.03, metal)
-        for (let h of [7.927, 8.016, 8.113]) box(0, h, w, 0.136, 0.066, 0.138, metal)
-        if (i - 5 < yardFrames.length - 1)
-          for (let j = 0; j < 8; j++) {
-            const line = (t) => local(52 * t, 7.835 - 2.874 * t * (1 - t), w)
-            cable(line(j / 8), line((j + 1) / 8), metal)
-            cable(line(j / 8), local(j * 6.5, 6.796, w), metal)
-            // The mapped through line already has its own contact wire.
-            if (w !== 4.57) cable(local(j * 6.5, 6.796, w), local((j + 1) * 6.5, 6.796, w), metal)
-          }
-      }
-      continue
+    rod(local(0, 7.84, near), local(0, 7.44, -20.57), 0.036, metal)
+    rod(local(0, 7.86, -18.05), local(0, 9.05, -19.93), 0.046, metal)
+    rod(local(0, 6.11, near), local(0, 7.86, -18.05), 0.05, metal)
+    box(0, 10.61, near - .71, 0.087, 0.087, 2.154, metal)
+    for (let d = near - 1.67; d < near - .11; d += 0.392) box(0, 10.77, d, 0.08, 0.258, 0.093, metal)
+    for (let j = -16; j < end - 1.05; j += 2) {
+      rod(local(0, 8.8, j), local(0, 10, j), 0.025, metal)
+      rod(local(0, 8.8, j + 1), local(0, 10, j + 1), 0.025, metal)
     }
-    for (let j = -13; j < 24; j += 5.4) {
-      box(0, 7.89, j, 0.12, 1.85, 0.12, 0x514e4a)
-      if (i < 10) cable(local(0, 7, j), local(52, 7, j))
+    for (const [slot, offset] of span.tracks.entries()) {
+      const w = offset - 21.94
+      rod(local(0, 8.812, w + .54), local(0, 7.92, w), .03, metal)
+      for (const h of [7.927, 8.016, 8.113]) box(0, h, w, .136, .066, .138, metal)
+      if (!next) {
+        cable(local(0, 7.92, w), local(0, 6.796, w), metal)
+        continue
+      }
+      const at = (t, h) => local((next.u - span.u) * t, h, w + (next.tracks[slot] - offset) * t)
+      const line = t => at(t, 7.92 - 2.874 * t * (1 - t))
+      for (let j = 0; j < 8; j++) {
+        const a = j / 8, b = (j + 1) / 8
+        cable(line(a), line(b), metal)
+        cable(line(a), at(a, 6.796), metal)
+        cable(at(a, 6.796), at(b, 6.796), metal)
+      }
     }
+  }
+
+  // Continue the fifth contact wire down the electrified main. Sample
+  // the grade at each support as well as the bends in the mapped line.
+  const yard = rails.find(r => r[3] === 883068618), south = rails.find(r => r[3] === 701287380)
+  if (!yard || !south) return
+  const last = portals.at(-1), start = railPoint(last.u, tracks[4])
+  const line = [start, ...yard[0].filter(p => railLocal(...p)[0] > last.u), ...south[0].slice(1)]
+  const beds = roadIndex(rails.filter(([, platform]) => !platform).map(([line]) => [line, 4.5]))
+  const spacing = 48
+  let carry = spacing, previous = new T.Vector3(start[0], datum + 6.796, start[1])
+  function contact(x, z) {
+    const h = H(x, z), p = new T.Vector3(x, h + 6.8, z)
+    cable(previous, p)
+    previous = p
+    return h
+  }
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], len = dist(a, b)
+    const angle = Math.atan2(b[1] - a[1], b[0] - a[0])
+    for (; carry < len; carry += spacing) {
+      const [x, z] = mix(a, b, carry / len)
+      const h = contact(x, z)
+      const { local, box } = frame(x, h, z, angle)
+      // Between the points a fixed offset can put a pole on a siding.
+      for (const w of [3.9, -3.9, 2.8, -2.8]) {
+        const p = local(0, 0, w)
+        if (beds.blocked(p.x, p.z, null, 0) || roadLookup.blocked(p.x, p.z, null, .49)) continue
+        const foot = H(p.x, p.z) - p.y - .55
+        box(0, (8.45 + foot) / 2, w, .32, 8.45 - foot, .32, 0x7c756b)
+        box(0, 6.89, w / 2 - Math.sign(w) * .25, .14, .18, Math.abs(w) + 1.1, 0x554b43)
+        break
+      }
+    }
+    carry -= len
+    contact(...b)
   }
 }

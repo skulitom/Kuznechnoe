@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { crossingPortal } from './crossingYard.js'
 import { paving } from './paving.js'
+import { datum, railPoint } from './stationPlan.js'
 
 // Four shared road/rail nodes. Positive u runs towards the village, w south
 // along the tracks. The slight taper follows the road up onto the panels.
@@ -68,7 +70,83 @@ export function onRailApproach(x, z) {
   return (Math.abs(u) < 24 && Math.abs(w) < 92) || (Math.abs(u) < 56 && w < 13 && w > -27)
 }
 
+// South end of the four crossing wires, in platform coordinates.
+export const firstPortal = { u: -252.22, tracks: [3.66, 9.55, 14.57, 21.26] }
+
+const gate = { u: 19.5, verge: 4.53, spindle: .287, height: 1.48 }
+const raised = Math.atan2(.054, .465), stripe = Math.hypot(.054, .465), length = stripe * 11
+
+// The short, heavy end swings away from the road as the striped arm
+// comes down over the incoming lane. Both booms share one casting.
+function movingGates(scene, posts) {
+  const parts = []
+  function paint(geometry, colour) {
+    const tint = new T.Color(colour), n = geometry.attributes.position.count
+    const rgb = new Float32Array(3 * n)
+    for (let i = 0; i < n; i++) tint.toArray(rgb, 3 * i)
+    parts.push(geometry.setAttribute('color', new T.BufferAttribute(rgb, 3)))
+  }
+  paint(new T.CylinderGeometry(.058, .058, .685, 8).translate(0, -.3425, 0), 0x555659)
+  paint(new T.BoxGeometry(.107, .31, .331).translate(0, -.635, 0), 0x464747)
+  for (let i = 0; i < 11; i++)
+    paint(new T.CylinderGeometry(.071, .071, stripe, 8).translate(0, (i + .5) * stripe, 0), i % 2 ? 0x9e2823 : 0xeeeade)
+  const arm = mergeGeometries(parts), enamel = new T.MeshLambertMaterial({ vertexColors: true })
+  enamel.userData.streetObjects = true
+  const lens = new T.CircleGeometry(.169, 16)
+  lens.attributes.position.setZ(0, .023)
+  lens.rotateY(Math.PI / 2)
+  const lamps = [0, 1].map(() => new T.MeshLambertMaterial({ color: 0x480807, emissive: 0xff210d, emissiveIntensity: 0 }))
+  const arms = posts.map(({ side, origin }) => {
+    const root = new T.Group()
+    root.position.copy(origin)
+    root.rotation.y = -crossing.angle + (side < 0 ? Math.PI : 0)
+    const boom = new T.Mesh(arm, enamel)
+    boom.position.set(gate.spindle, gate.height, 0)
+    boom.rotation.x = raised
+    boom.castShadow = boom.receiveShadow = true
+    root.add(boom)
+    for (const [i, glass] of lamps.entries()) {
+      const light = new T.Mesh(lens, glass)
+      light.position.set(1.107, 2.46, i ? .34 : -.34)
+      root.add(light)
+    }
+    scene.add(root)
+    return boom
+  })
+  return (angle, phase) => {
+    for (const boom of arms) boom.rotation.x = angle
+    for (const [i, light] of lamps.entries()) light.emissiveIntensity = phase === i || phase === 2 ? 1 : 0
+  }
+}
+
+function crossingSignals(draw, reduced) {
+  let closed = 0, lit = -1, reach = 0
+  // Signed times at the road centre. Deriving the pose directly also
+  // handles joining a walk while the train is already on the crossing.
+  function update(seconds, untilFront, sinceRear) {
+    const warning = untilFront <= 15 && sinceRear < 9
+    const phase = !warning ? -1 : reduced ? 2 : Math.floor(seconds * 2) % 2
+    const t = warning ? Math.max(0, Math.min(1, (11 - untilFront) / 6, (9 - sinceRear) / 6)) : 0
+    if (closed === t && lit === phase) return false
+    closed = t
+    lit = phase
+    const angle = raised + (Math.PI / 2 - raised) * t * t * (3 - 2 * t)
+    // Only the length below head height can stop somebody walking underneath.
+    reach = t ? Math.min(length * Math.sin(angle), .5 * Math.tan(angle)) : 0
+    draw?.(angle, phase)
+    return true
+  }
+  function blocked(x, z, clearance = 0) {
+    if (!reach || Math.abs(x - crossing.x) > 24 + clearance || Math.abs(z - crossing.z) > 16 + clearance) return false
+    const [u, w] = trackPosition(x, z), d = Math.sign(u) * w + gate.verge
+    return Math.hypot(Math.abs(u) - gate.u - gate.spindle, Math.max(0, -d, d - reach)) < clearance + .071
+  }
+  return { update, blocked }
+}
+
 export function levelCrossing({
+  scene,
+  reduced,
   data,
   frame,
   H,
@@ -174,38 +252,24 @@ export function levelCrossing({
     }
   }
   // Counterweighted booms on the driver's side of each approach.
-  const white = 0xeeeade,
-    red = 0x9e2823,
-    dark = 0x37393a
+  const posts = [], white = 0xeeeade, dark = 0x37393a
   for (const side of [-1, 1]) {
-    const u = side * 19.5,
-      w = -side * 4.53
+    const u = side * gate.u,
+      w = -side * gate.verge
     const origin = local(u, ground(u, w), w)
     const { box, local: at } = frame(...origin, crossing.angle)
+    posts.push({ side, origin })
     box(0, 0.61, 0, 0.46, 1.46, 0.53, 0x7d8586)
     stand(origin, 1.62, 0.3)
     box(0, 1.44, 0, 0.34, 0.35, 0.39, 0x525456)
-    // Raised boom. The spindle passes through the drive housing and the
-    // short counterbalance sits on its outside face, clear of the roadway.
-    const arm = side * .287
     box(0, .126, 0, .587, .214, .598, 0x8d887f)
-    rod(at(-.339, 1.48, 0), at(.339, 1.48, 0), .104, dark)
-    rod(at(arm, 1.48, 0), at(arm, .798, -side * .08), .058, 0x555659)
-    box(arm, .851, -side * .08, .107, .31, .331, 0x464747)
-    for (let i = 0; i < 11; i++) {
-      rod(
-        at(0, 1.48 + 0.465 * i, side * i * 0.054),
-        at(0, 1.48 + 0.465 * (i + 1), side * (i + 1) * 0.054),
-        0.071,
-        i % 2 ? red : white,
-      )
-    }
+    rod(at(-.339, gate.height, 0), at(.339, gate.height, 0), .104, dark)
     rod(at(side * 0.95, -0.2, 0), at(side * 0.95, 2.86, 0), 0.072, 0x727473)
     rod(at(.95 * side, 2.46, -.34), at(.95 * side, 2.46, .34), .063, 0x545150)
     for (const d of [-0.34, 0.34]) {
       rod(at(0.89 * side, 2.46, d), at(side * 1.06, 2.46, d), 0.307, dark)
       rod(at(1.06 * side, 2.46, d), at(side * 1.1, 2.46, d), 0.209, 0x512122)
-      rod(at(1.05 * side, 2.64, d), at(side * 1.3, 2.64, d), 0.134, 0x272828)
+      rod(at(1.05 * side, 2.743, d), at(side * 1.3, 2.743, d), .105, 0x272828)
     }
     for (const sign of [-1, 1]) {
       for (let i = 0; i < 12; i++) {
@@ -224,18 +288,19 @@ export function levelCrossing({
   // First portal north of the road. The station-side frames start beyond
   // the crossing hut. The four wires pass over the road uninterrupted.
   const north = crossingPortal({ frame, rod, H }, nodes)
-  for (const [u] of nodes) {
-    for (const dy of [0, 1.08]) {
+  for (const [i, [u]] of nodes.entries()) {
+    const [x, z] = railPoint(firstPortal.u, firstPortal.tracks.at(-1 - i))
+    const south = new T.Vector3(x, datum + 6.796, z)
+    for (const upper of [false, true]) {
       const start = north(u, 6.86, 0), end = local(u, ground(0, 0) + 6.86, 0)
       let prev
       for (let j = -10; j <= 10; j++) {
-        const w = j * 5
-        const contact = j < 0 ? end.clone().lerp(start, -j / 10) : local(u + w * .046, end.y, w)
+        const contact = end.clone().lerp(j < 0 ? start : south, Math.abs(j) / 10)
         const p = contact.clone()
-        p.y += dy * (1 + .56 * (j / 10) ** 2)
+        if (upper) p.y += 1.08 + (j < 0 ? .605 : .044) * (j / 10) ** 2
         if (prev) cable(prev, p, 0x302b25)
         prev = p
-        if (dy && j % 2 === 0) cable(p, contact, 0x3b3833)
+        if (upper && j % 2 === 0) cable(p, contact, 0x3b3833)
       }
     }
   }
@@ -339,4 +404,5 @@ export function levelCrossing({
       if (Math.abs(w) < 6 || (u < 0 && w < 24)) continue
       plants.shrubs.push(p.x, ground(u, w) - 0.14, p.z, 1.15 + Math.sin(k) ** 2 * 2.89, 5, 0.32, 0.51, 0.36)
     }
+  return crossingSignals(scene && movingGates(scene, posts), reduced)
 }
