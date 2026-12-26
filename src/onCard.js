@@ -37,7 +37,12 @@ function letGo(gl, holder, buffer) {
   delete holder.onUploadCallback
   holder.onUploadCallback()
   holder.numberSize = Numbers.BYTES_PER_ELEMENT
-  const hold = value => Object.defineProperty(holder, 'array', { configurable: true, enumerable: true, writable: true, value })
+  // A search for solid surfaces only needs the type until it reaches this part of town.
+  holder.arrayType = Numbers
+  const hold = value => {
+    delete holder.arrayType
+    Object.defineProperty(holder, 'array', { configurable: true, enumerable: true, writable: true, value })
+  }
   Object.defineProperty(holder, 'array', {
     configurable: true,
     enumerable: true,

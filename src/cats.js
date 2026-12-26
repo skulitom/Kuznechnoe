@@ -1190,7 +1190,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     c.root.updateMatrixWorld = updateCatMatrices
     c.body = new T.Group()
     c.root.add(c.body)
-    c.animate = catModel(c.body, c.coat, c.lighting.material)
+    c.animate = catModel(c.body, c.coat, c.lighting.material, c.name)
     scene.add(c.root)
   }
   function reach(c) {

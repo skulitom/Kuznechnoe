@@ -10,6 +10,7 @@ import { bark } from '../src/cragField.js'
 import { bends, buckles, dipAt, felt, landing, sore, sprawls } from '../src/falling.js'
 import { graniteField } from '../src/granite.js'
 import { surfaces } from '../src/surfaces.js'
+import { keepOnCard } from '../src/onCard.js'
 import { eyeHeight, walker } from '../src/walk.js'
 
 // A wall of bark that faces +z: edges every half metre up to `tall`, level ground in front and on top.
@@ -221,6 +222,49 @@ test('boulders hand over the triangles that boots stand on', () => {
   let far = 0
   field.faces(40, -9, 40, 48, 9, 48, () => far++)
   assert.equal(far, 0)
+})
+
+test('discovering footholds leaves distant walls and room furniture on the graphics card', () => {
+  const scene = new T.Scene(), reads = []
+  let buffer
+  const gl = {
+    getParameter: () => buffer,
+    bindBuffer(target, bound) { buffer = bound },
+    getBufferSubData(target, offset, into) { reads.push(buffer.name); into.set(buffer.data) },
+  }
+  const add = (name, x, indoors) => {
+    const mesh = new T.Mesh(new T.BoxGeometry(), indoors ? new T.MeshBasicMaterial() : new T.MeshLambertMaterial())
+    if (indoors) mesh.position.x = x
+    else mesh.geometry.translate(x, 0, 0)
+    mesh.name = name
+    scene.add(mesh)
+    return mesh.geometry.attributes.position
+  }
+  add('wall', 0)
+  add('counter', 100, true)
+  add('shed', 200)
+  const changed = add('changed', 300)
+  keepOnCard(gl, scene, 1)
+  for (const mesh of scene.children) {
+    const { position } = mesh.geometry.attributes
+    buffer = { name: mesh.name, data: position.array }
+    position.onUploadCallback()
+  }
+  // Replacing an uploaded attribute also replaces its type.
+  changed.array = new Uint32Array(changed.count * 3)
+  const drawn = surfaces(scene)
+  const visit = x => {
+    while (!drawn.prepareNear(x, 0, 32, 0));
+    assert.equal(drawn.collect(x - 1, -1, -1, x + 1, 1, 1).count, 12)
+  }
+  visit(0)
+  assert.deepEqual(reads, ['wall'])
+  drawn.refresh()
+  visit(100)
+  assert.deepEqual(reads, ['wall', 'counter'])
+  while (!drawn.prepare(0));
+  assert.deepEqual(reads, ['wall', 'counter', 'shed'])
+  assert.equal(drawn.size, 3)
 })
 
 test('hands find what is drawn close by, and never the same rock twice', () => {

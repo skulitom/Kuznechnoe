@@ -9,12 +9,19 @@ const twoSided = 1, unpainted = 2
 const still = new Matrix4()
 const spans = [9, 64]
 
+// Reading .array can bring an entire distant mesh back from the graphics card.
+function corners(g) {
+  const { position } = g.attributes
+  if (g.isInstancedBufferGeometry || position?.itemSize !== 3) return false
+  const type = (position.data ?? position).arrayType
+  return type ? type === Float32Array : position.array instanceof Float32Array
+}
+
 function solid({ isMesh, isSkinnedMesh, isInstancedMesh, frustumCulled, material: m, geometry: g }) {
   return !!isMesh && !isSkinnedMesh && frustumCulled && !Array.isArray(m) &&
     !!(m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial) &&
     (!!m.userData.net || !m.alphaTest && !m.userData.unpainted && (!m.transparent || !!m.userData.pavement)) &&
-    !g.isInstancedBufferGeometry && g.attributes.position?.array instanceof Float32Array && g.attributes.position.itemSize === 3 &&
-    (!isInstancedMesh || !!g.attributes.normal)
+    corners(g) && (!isInstancedMesh || !!g.attributes.normal)
 }
 // Distant models swap in a shorter list of faces. Always search the full one.
 const faceList = g => g.userData.lists?.every ?? g.userData.full ?? g.index
@@ -35,8 +42,7 @@ function alive(o) {
 // Shops and carriages come with their light painted in, on plain materials.
 // They stop whatever hits them but hold no paint.
 const roomy = ({ isMesh, isSkinnedMesh, frustumCulled, material: m, geometry: g }) =>
-  !!isMesh && !isSkinnedMesh && frustumCulled && !!m.isMeshBasicMaterial && !m.transparent &&
-    !g.isInstancedBufferGeometry && g.attributes.position?.array instanceof Float32Array && g.attributes.position.itemSize === 3
+  !!isMesh && !isSkinnedMesh && frustumCulled && !!m.isMeshBasicMaterial && !m.transparent && corners(g)
 // A jar on a shelf is as good as its box.
 const sides = [0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6]
 const crate = ({ min, max }) => ({ attributes: { position: { count: 36, array: new Float32Array(sides.flatMap(c =>

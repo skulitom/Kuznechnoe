@@ -2,36 +2,9 @@ import { morsel } from './foodModel.js'
 import * as T from 'three'
 import { raining } from './conditions.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { catFur, cream, linear, mix, pelt } from './catCoat.js'
 
-const cream = 0xfff3db, ink = 0x221b24
-// Base, markings and eyes. The mask is painted in model space, so it
-// follows the head when the cat looks up or leans into a stroke.
-const coats = {
-  black: [0x26242e, 0x1b1a21, 0xebc545],
-  ginger: [0xf49a41, 0xa13d17, 0x8fb64b],
-  smoke: [0x9397a5, 0x464052, 0xb9db76],
-  tuxedo: [0x333442, 0x161821, 0xffbd3e],
-  calico: [0xfff1d8, 0x392c31, 0x95b061],
-  brown: [0xb38159, 0x402b26, 0x9ac78a],
-  silver: [0xe4e4ea, 0x727b94, 0x72d8be],
-  tortie: [0x483237, 0xe58840, 0xffbe42],
-  midnight: [0x3a4054, 0x232432, 0xd9ee76],
-  snow: [0xfffaf0, 0xe1dbd7, 0x69caff],
-  biscuit: [0xe8bc89, 0xb97250, 0x87c498],
-  slate: [0x718496, 0x303848, 0xd8aa49],
-  seal: [0xe9d9c3, 0x49383b, 0x75bcff],
-  honey: [0xffcd66, 0xd76e28, 0xa2c949],
-  magpie: [0xfff6e6, 0x262433, 0x93cdff],
-  cream: [0xf8e3c2, 0xdcae78, 0x7fb573],
-  apricot: [0xf8c794, 0xe08a50, 0x8fb0a0],
-  ash: [0xcbc6c0, 0x8b837f, 0xd3c04e],
-  soot: [0x4d4c54, 0x2d2c33, 0xf2a53a],
-  patches: [0xf7f0e4, 0x8793a3, 0xa9bd58],
-  brick: [0xb5583c, 0x702f22, 0xe3b84e],
-  chocolate: [0x70492f, 0x40281c, 0xa6c65c],
-  lynx: [0xcfb389, 0x5b4531, 0xb9c65a],
-  ember: [0x3a3034, 0xc4532a, 0xffab36],
-}
+const ink = 0x221b24
 
 function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group()
@@ -40,13 +13,8 @@ function group(parent, x = 0, y = 0, z = 0) {
   return g
 }
 
-// The cats are some hundreds of ovals in a few tints. Work each kind out once.
-const balls = new Map(), tints = new Map(), shapes = new Map()
-function linear(tint) {
-  if (typeof tint !== 'number') return new T.Color(tint).toArray()
-  if (!tints.has(tint)) tints.set(tint, new T.Color(tint).toArray())
-  return tints.get(tint)
-}
+// Share the base meshes and the finished shapes between cats.
+const balls = new Map(), shapes = new Map()
 
 // Merge the small facial features and markings by moving part. One mesh
 // per eyelid pair, head, body and tail keeps a close-up inexpensive.
@@ -58,10 +26,19 @@ function sculpt(parent, material, name) {
     if (!known) parts.push(model())
     paints.push(paint)
   }
-  function oval(paint, x, y, z, w, h, depth, tilt = 0, detail = 16) {
+  function oval(paint, x, y, z, w, h, depth, tilt = 0, detail = 16, shape) {
     add(() => {
       if (!balls.has(detail)) balls.set(detail, new T.SphereGeometry(1, detail, Math.ceil(detail * 0.72)))
-      return new T.BufferGeometry().copy(balls.get(detail)).scale(w, h, depth).rotateZ(tilt).translate(x, y, z)
+      const g = new T.BufferGeometry().copy(balls.get(detail))
+      if (shape) {
+        const p = g.attributes.position
+        for (let i = 0; i < p.count; i++) {
+          const [x, y, z] = shape(p.getX(i), p.getY(i), p.getZ(i))
+          p.setXYZ(i, x, y, z)
+        }
+        g.computeVertexNormals()
+      }
+      return g.scale(w, h, depth).rotateZ(tilt).translate(x, y, z)
     }, paint)
   }
   function line(color, radius, ...points) {
@@ -125,7 +102,7 @@ const bounce = {
 export function catLighting() {
   // Each cat and its petting glove share a material. Two cats in view
   // can be on different surfaces, at different heights.
-  const material = new T.MeshLambertMaterial({ vertexColors: true, color: 0xeeeeee })
+  const material = new T.MeshLambertMaterial({ vertexColors: true, color: 0xf9f9f9, map: catFur() })
   const heart = new T.MeshBasicMaterial({ color: 0xff4767, side: T.DoubleSide })
   const ground = { value: new T.Color() }
   const level = { value: 0 }
@@ -192,8 +169,11 @@ function leg(root, material, shade, side, front, paws) {
     const shape = sculpt(limb, material, name)
     // Sample the fur at the real limb scale before stretching this unit
     // segment. Otherwise a small calico patch repeats down the leg.
-    const paint = color === shade ? (x, y, z) => shade(x + side * 0.045, y * 0.077, z) : color
-    shape.oval(paint, 0, 0, 0, radius, 1, depth, 0, 24)
+    const paint = (x, y, z) => {
+      const fur = shade(x + side * .045, y * .077, z)
+      return color === shade ? fur : mix(color, fur, smoothstep(y, -.24, .48))
+    }
+    shape.oval(paint, 0, 0, 0, radius, 1, depth, 0, 18, (x, y, z) => [x * (1 + .2 * y), y, z * (1 + .16 * y)])
     const mesh = shape.finish()
     const axis = new T.Vector3()
     return (x, y, z, endX, endY, endZ) => {
@@ -207,9 +187,9 @@ function leg(root, material, shade, side, front, paws) {
   const shin = segment('shin', front ? paws : shade, 0.029, 0.031)
   const heel = front ? null : segment('heel', paws, 0.023, 0.024)
   const toes = sculpt(limb, material, 'paw')
-  toes.oval(paws, 0, 0.028, 0, 0.036, 0.028, 0.047)
+  toes.oval(paws, 0, 0.028, 0, .033, .025, .043)
   for (let j = -1; j <= 1; j++)
-    toes.oval(paws, j * 0.017, 0.019, 0.03 - j * j * 0.006, 0.016, 0.019, 0.021)
+    toes.oval(paws, j * .015, .015, .027 - j * j * .004, .0145, .015, .021, 0, 12)
   const paw = toes.finish()
   paw.name = (front ? 'fore' : 'hind') + (side > 0 ? 'Left' : 'Right')
   return (rise, stride, cycle, bob, hips, shoulders, forward, bend, inverse, { lie, wash, stretch, run, crouch = 0 }, wipe) => {
@@ -287,8 +267,10 @@ function ringedTail(root, material, fur, dark, tipColor) {
   const rings = 32, sides = 10
   // The tail bends, so every cat needs its own.
   const tail = sculpt(root, material)
-  const band = 3 * (sides + 1)
-  tail.add(() => new T.CylinderGeometry(1, 1, 1, sides, rings, true), (x, y, z, i) => i < band ? tipColor : Math.floor(i / band) % 2 ? dark : fur)
+  tail.add(() => new T.CylinderGeometry(1, 1, 1, sides, rings, true), (x, y, z, i) => {
+    const at = Math.floor(i / (sides + 1)), band = .42 + .39 * Math.cos(1.03 * at + .4 * x)
+    return mix(tipColor, mix(fur, dark, band), smoothstep(at, 1, 4))
+  })
   const plume = tail.finish().geometry
   const { position, normal } = plume.attributes
   position.setUsage(T.DynamicDrawUsage)
@@ -341,36 +323,17 @@ function ringedTail(root, material, fur, dark, tipColor) {
   }
 }
 
-export function catModel(root, coat, material) {
-  const [fur, dark, iris] = coats[coat]
-  const tabby = !['tuxedo', 'calico', 'magpie', 'seal', 'snow', 'patches', 'lynx'].includes(coat)
-  const mottled = (x, y, z) => Math.sin(43 * x + 26 * z) + Math.cos(58 * y - 31 * x) > 0.62
-  const shade = (x, y, z) => {
-    if (coat === 'tortie') return mottled(x, y, z) ? dark : fur
-    if (coat === 'magpie' && y > -0.015 + 0.055 * Math.cos(z * 31 + x * 17)) return dark
-    if (coat === 'calico') {
-      if (x + 0.053 * Math.sin(y * 50 + z * 14) > 0.063) return 0xe48334
-      if (x + 0.069 * Math.cos(z * 28 + y * 19) < -0.062) return dark
-    }
-    if (coat === 'patches') {
-      if (x + 0.05 * Math.sin(y * 41 + z * 19) > 0.058) return dark
-      if (x + 0.061 * Math.cos(z * 31 + y * 22) < -0.07) return 0xf0b483
-    }
-    if (coat === 'lynx' && Math.sin(71 * x + 19 * z) * Math.cos(63 * y - 47 * z) > .52) return dark
-    if (tabby && Math.cos(y * 97 + z * 26 - 240 * x * x) > 0.55) return dark
-    return fur
-  }
+export function catModel(root, coat, material, name) {
+  const { fur, dark, iris, paws, muzzle, shade, bib, face } = pelt(coat, name)
   const shadow = contact(root)
   const belly = group(root)
   const body = sculpt(belly, material, 'belly')
-  body.oval(shade, 0, 0, 0, 0.113, 0.157, 0.159, 0, 40)
+  body.oval(shade, 0, 0, 0, .109, .157, .159, 0, 42, (x, y, z) => [x * (1 - .12 * y), y, z])
   body.finish()
   const chest = group(root)
-  const bib = sculpt(chest, material, coat === 'black' ? 'chest' : 'bib')
-  bib.oval(shade, 0, 0, 0, 0.099, 0.145, 0.109, 0, 40)
-  if (coat !== 'black') bib.oval(cream, 0, 0.012, 0.054, 0.076, 0.106, 0.066)
-  bib.finish()
-  const paws = coat === 'black' ? fur : cream
+  const front = sculpt(chest, material, 'chest')
+  front.oval(bib, 0, 0, 0, .096, .15, .112, 0, 42, (x, y, z) => [x * (1 - .2 * y), y, z - .08 * y])
+  front.finish()
   const legs = []
   for (const side of [-1, 1]) {
     legs.push(leg(root, material, shade, side, true, paws), leg(root, material, shade, side, false, paws))
@@ -381,49 +344,66 @@ export function catModel(root, coat, material) {
   const neck = group(root, 0, 0.371, 0.064)
   neck.rotation.order = 'YXZ'
   const head = sculpt(neck, material, 'head')
-  const face = (x, y, z) => {
-    const a = Math.abs(x)
-    if (coat === 'black') return fur
-    if (coat === 'seal') return a * a + (y + 0.016) ** 2 < 0.007 ? dark : fur
-    if (coat === 'magpie') return y > 0.045 || (x < -0.014 && y > -0.036) ? dark : fur
-    if (coat === 'tortie') return x > 0.013 && mottled(x, y, z) ? dark : fur
-    if (y < -0.042 || (z > 0.046 && a < 0.011 - 0.46 * y)) return cream
-    if (!tabby) return coat === 'calico' ? (x > 0 ? dark : 0xe48334) : fur
-    if (y > 0.029 && a < 0.066 && Math.sin(235 * (a - 0.3 * y)) > 0.3) return dark
-    if (a > 0.068 && y < 0.023 && Math.cos(240 * (y - 0.47 * a)) > 0.15) return dark
-    return fur
-  }
-  head.oval(face, 0, 0, 0, 0.113, 0.096, 0.099, 0, 72)
-  const eyes = group(neck, 0, 0.008, 0)
-  const gaze = sculpt(eyes, material, 'eyes')
-  const lids = sculpt(neck, material, 'lids')
-  // Small, bright reflections still go through the outdoor lighting pass.
-  const glint = new T.Color(3, 3, 3)
+  // Broad cheeks beneath the eyes, narrower chin and a little nose bridge.
+  head.oval(face, 0, 0, 0, .104, .088, .092, 0, 72, (x, y, z) => {
+    const cheek = 1 + .02 * Math.exp(-12 * (y + .17) ** 2) - .26 * Math.max(0, -y) ** 2
+    return [x * cheek, y, z + .13 * Math.exp(-21 * x * x - 12 * (y + .15) ** 2) * Math.max(z, 0)]
+  })
+  const eyes = group(neck, 0, .009, 0)
+  const gaze = sculpt(eyes, material, 'eyes'), lids = sculpt(neck, material, 'lids')
+  const ears = [], glint = new T.Color(3, 3, 3)
   for (const s of [-1, 1]) {
-    const ear = coat === 'calico' && s < 0 ? 0xe48334 : dark
-    // Tapered ears with inset pink folds.
-    for (const inner of [false, true]) {
-      head.add(() => new T.CylinderGeometry(0.1, 1, inner ? 0.067 : 0.098, 8)
-        .scale(inner ? 0.026 : 0.048, 1, inner ? 0.013 : 0.038)
-        .rotateZ(-s * 0.27).translate(s * 0.079, inner ? 0.091 : 0.086, inner ? 0.029 : 0.002), inner ? 0xef9c91 : ear)
+    // Curve the shell out at the rim, leaving a hollow for the pink lining.
+    const ear = group(neck, s * .067, .045, .002)
+    ear.name = s < 0 ? 'right ear' : 'left ear'
+    ears.push(ear)
+    const shell = sculpt(ear, material, ear.name)
+    const edge = coat === 'calico' ? (s < 0 ? 0xba5a25 : dark) : coat === 'seal' ? dark : mix(fur, dark, .53)
+    shell.oval((x, y, z) => {
+      if (z < .002 || y < -.004) return edge
+      const v = (y - .033) / .055
+      const u = (x - s * .019 * v) / (.036 - .022 * v)
+      const lining = mix(0x874b48, 0xecac9c, smoothstep(v, -.45, .61))
+      const fluff = Math.hypot(u, v) + .045 * Math.sin(492 * y + 2 * u)
+      return mix(mix(lining, mix(edge, cream, .4), smoothstep(fluff, .46, .80)), edge, smoothstep(fluff, .70, .89))
+    }, 0, .033, 0, 1, .055, 1, 0, 32, (x, y, z) =>
+      [(.036 - .022 * y) * x + s * .019 * y, y, (.028 - .01 * y) * z - .019 * Math.max(0, z) ** 3 + .009 * x * x])
+    shell.finish()
+
+    // The outer corners wrap around the cheek. Both eyelids sweep to
+    // a point, and the brow casts a shadow over the top of each iris.
+    const x = s * .042, color = coat === 'magpie' && s < 0 ? 0xf6bb54 : iris
+    const lens = (u, v, w) => [u, v * (1 - .32 * u * u) + s * .24 * u, w - s * 1.11 * u]
+    gaze.oval(ink, x, 0, .083, .0235, .0164, .009, 0, 24, lens)
+    gaze.oval((u, v) => {
+      const radius = Math.hypot((u - x) / .021, v / .014)
+      const ring = .1 * Math.cos(Math.atan2(v, u - x) * 31)
+      const shade = .58 * smoothstep(v, -.003, .014) + .4 * smoothstep(radius, .68, 1)
+      return mix(mix(color, cream, Math.max(0, .22 + ring - v * 17)), ink, shade)
+    }, x, -.0007, .085, .0208, .0142, .009, 0, 28, lens)
+    gaze.oval(0x11111a, x - s * .001, 0, .093, .0063, .0136, .0034, 0, 16,
+      (u, v, w) => [u * (1 - .39 * v * v), v, w - s * .88 * u - v * v])
+    gaze.oval(glint, x - .0037, .005, .097 + s * .0017, .0032, .0027, .0013, 0, 12)
+    gaze.oval(cream, x + .0038, -.004, .0968 - s * .002, .0013, .0012, .0009, 0, 10)
+    lids.line(ink, .00165, [x - s * .02, .006, .096], [x, .010, .089], [x + s * .021, .01, .075])
+
+    head.oval(muzzle, s * .016, -.029, .091, .028, .021, .024, s * .12, 22)
+    head.line(0x543637, .00115, [0, -.029, .113], [s * .011, -.037, .114], [s * .021, -.038, .111])
+    for (let i = -2; i <= 2; i++) {
+      const u = .028 + .0027 * i, v = -.028 + i * .004
+      const z = .091 + .024 * Math.sqrt(1 - ((u - .016) / .028) ** 2 - ((v + .029) / .021) ** 2)
+      head.oval(0x705343, s * u, v, z, .0011, .001, .0011, 0, 8)
+      head.line(0xfff4db, .00048, [s * u, v, z],
+        [s * (.078 + .004 * i), -.024 + i * .009, .123], [s * (.157 - .008 * i * i), -.039 + i * .021, .091 + i * .005])
     }
-    const x = s * 0.047
-    gaze.oval(ink, x, 0, 0.091, 0.025, 0.021, 0.012, s * 0.14)
-    gaze.oval(coat === 'magpie' && s < 0 ? 0xf6bb54 : iris, x, -0.001, 0.095, 0.0215, 0.018, 0.01)
-    gaze.oval(0x14121b, x - s * 0.002, 0, 0.101, 0.011, 0.018, 0.006)
-    gaze.oval(glint, x - 0.004, 0.007, 0.107, 0.0042, 0.0042, 0.002)
-    gaze.oval(cream, x + 0.005, -0.005, 0.107, 0.0018, 0.0018, 0.001)
-    lids.line(ink, 0.0025, [x - 0.018, 0.006, 0.098], [x, 0.014, 0.099], [x + 0.018, 0.006, 0.098])
-    head.oval(coat === 'black' ? 0x373440 : cream, s * 0.019, -0.025, 0.097, 0.032, 0.023, 0.022)
-    head.line(0x4c3031, 0.0016, [0, -0.023, 0.118], [s * 0.012, -0.033, 0.118], [s * 0.024, -0.03, 0.118])
-    for (let i = -1; i <= 1; i++) {
-      head.oval(0x65483b, s * (0.031 + i * 0.004), -0.023 + i * 0.006, 0.117, 0.0015, 0.0015, 0.0015)
-      head.line(0xfff5df, 0.00087, [0.037 * s, -0.023 + i * 0.005, 0.114],
-        [0.101 * s, -0.019 + i * 0.014, 0.122], [0.169 * s, -0.027 + i * 0.026, 0.105])
-    }
+    head.line(cream, .00043, [s * .056, .038, .061], [s * .073, .052, .08], [s * .086, .063, .084])
   }
-  head.oval(0xca6c69, 0, -0.015, 0.117, 0.013, 0.009, 0.008)
-  head.finish()
+  head.oval(muzzle, 0, -.046, .089, .023, .012, .019, 0, 24)
+  head.oval((x, y) => mix(0x8b4846, 0xe7897d, smoothstep(y, -.026, -.013)), 0, -.019, .113, .012, .008, .006, 0, 24,
+    (x, y, z) => [x * (1 + .58 * y), y, z])
+  for (const s of [-1, 1]) head.oval(0x562f30, s * .007, -.0183, .1176, .0024, .0011, .001, s * .42, 10)
+  head.line(0x543637, .0009, [0, -.025, .115], [0, -.027, .114], [0, -.03, .112])
+  head.finish().name = 'face'
   gaze.finish()
   const closed = lids.finish()
   // Only drawn while it speaks: the dark of the mouth, a tongue and the chin.
@@ -438,6 +418,7 @@ export function catModel(root, coat, material) {
   const tongue = lick.finish()
 
   const inverse = new T.Matrix4()
+  const delay = (iris % 71) * .092
   return (time, look, tilt, rub, phase, rise, stride, cycle, forward = 1, bend = 0, mood = calm) => {
     const { lie, sleep, wash, stretch, mouth, run, crouch = 0, wiggle = 0 } = mood
     const wipe = wash > 0 ? washed(mood.beat) : null, busy = wash * (wipe?.licks ?? 0), over = wash * (wipe?.over ?? 0)
@@ -468,7 +449,16 @@ export function catModel(root, coat, material) {
     chest.scale.y = 1 - 0.14 * rise - 0.24 * lie
     for (let i = 0; i < legs.length; i++) legs[i](rise, stride, cycle, i % 2 ? back : bob, hips, shoulders, forward, bend, inverse, mood, wipe)
     tail(rise, time, rub, back, hips, lean, stride, beat, mood)
-    const blink = Math.max(0, 1 - Math.abs(time % 4.3 - 2.5) * 10)
+    // Each ear listens independently. They swivel towards a sound and
+    // relax outwards under the hand, with an occasional quick flick.
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, t = (time + delay + i * 3.73) % 8.14
+      const twitch = smoothstep(t, 0, .09) * (1 - smoothstep(t, .09, .32)) * (1 - sleep)
+      const flat = .33 * rub + .35 * sleep + .47 * run * stride
+      ears[i].rotation.set(-flat - .23 * twitch, side * (.18 + .39 * twitch) + .54 * look, -side * (.07 + flat + .24 * twitch))
+    }
+    const wink = (time + delay) % 4.7
+    const blink = smoothstep(wink, 2.3, 2.39) * (1 - smoothstep(wink, 2.42, 2.58))
     const shut = Math.max(blink, rub, sleep, busy, over, 0.45 * mouth, stretch)
     eyes.scale.y = 1 - 0.98 * shut
     closed.visible = shut > 0.73
