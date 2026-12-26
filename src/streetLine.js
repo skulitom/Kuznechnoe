@@ -1,10 +1,9 @@
-// Positions along one mapped street as [s, off]: metres from its first point, and metres to
-// the right of the centre line when walking away from there.
-export function streetLine(route) {
-  const at = [0]
-  for (let i = 1; i < route.length; i++)
-    at.push(at[i - 1] + Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]))
+import { lineDistances } from './lineGeometry.js'
 
+// A position [s, off] is measured in metres from the start and to the right
+// of the centre line when walking away from there.
+function measureStreet(route) {
+  const at = lineDistances(route)
   function spot(s, off = 0) {
     let i = 1
     while (i < route.length - 1 && at[i] < s) i++
@@ -12,6 +11,11 @@ export function streetLine(route) {
     const dx = (b[0] - a[0]) / length, dz = (b[1] - a[1]) / length, d = s - at[i - 1]
     return [a[0] + dx * d - dz * off, a[1] + dz * d + dx * off, Math.atan2(dz, dx)]
   }
+  return { at, spot }
+}
+
+export function streetLine(route) {
+  const { at, spot } = measureStreet(route)
   // The way back: how far along the street a point is, and how far to its right.
   // The woods ask this for hundreds of thousands of points, so every piece is
   // measured once here, and only one that may be the nearest gets an exact distance.
@@ -79,9 +83,8 @@ export const turnIn = (kerb, turn) => turnOut([...kerb].reverse(), turn)
 // The edge of a street from one side road to the next, on its right (1) or left (-1). Painted
 // lines stop at the mouths of the lanes that share a point with it.
 export function edgeRuns(line, width, side, roads) {
-  const at = [0], last = line.length - 1, key = ([x, z]) => x * 65536 + z
-  for (let i = 1; i <= last; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
-  const knots = new Map(line.map((p, i) => [key(p), i])), { spot } = streetLine(line), gaps = [[at[last], Infinity]]
+  const { at, spot } = measureStreet(line), last = line.length - 1, key = ([x, z]) => x * 65536 + z
+  const knots = new Map(line.map((p, i) => [key(p), i])), gaps = [[at[last], Infinity]]
   for (const [way, wide, , , , stairs] of roads) {
     if (way === line || wide < 2.5 || stairs) continue
     way.forEach((p, i) => {

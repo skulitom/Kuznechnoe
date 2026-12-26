@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { sampler } from '../src/landscape.js'
-import { journey } from '../src/world.js'
+import { journey } from '../src/journey.js'
 
 export function audit(town, H) {
   const issues = []

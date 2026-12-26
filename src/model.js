@@ -149,12 +149,12 @@ import { rand } from './landscape.js'
 import { letGo, paintLater } from './latePaint.js'
 import { frontNumbers, houseFronts, sandNumbers, vergeSand } from './streetPaint.js'
 import { roofSnow } from './roofSnow.js'
+import { dist, mix } from './lineGeometry.js'
 
 const { sin, cos, PI, hypot, atan2 } = Math
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const pick = (a) => a[Math.floor(rand() * a.length)]
-export const dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1])
-export const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+export { dist, mix }
 let shop
 // Lend the workers of a paint shop to the town. Without them, or once the shop
 // is closed, the page paints everything itself.
