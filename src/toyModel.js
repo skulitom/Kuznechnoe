@@ -266,6 +266,6 @@ function pistolet() {
     trigger.rotation.x = -.57 * pull
     return pull
   }
-  return { group, hold: ['grip'], lips: new T.Vector3(...muzzle), animate, show() {} }
+  return { group, hold: ['grip'], lips: new T.Vector3(...muzzle), animate, show(left = 1) { tank.set(Math.min(1, left)) } }
 }
 export const toyModels = { samolyotik, tarelka, nevalyashka, yula, puzyri, pistolet }

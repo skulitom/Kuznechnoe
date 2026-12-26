@@ -534,7 +534,7 @@ test('steam leaves with the tea cup and respects reduced motion', () => {
   assert.ok(!steaming(Infinity, true))
 })
 
-test('drinks with a visible surface show what is left', () => {
+test('drinks and the water pistol show the liquid left in the vessel', () => {
   const planes = model => {
     model.group.updateMatrixWorld(true)
     const wet = []
@@ -568,5 +568,6 @@ test('drinks with a visible surface show what is left', () => {
     assert.ok(Math.abs(level.x - 1) < 1e-6 && Math.abs(level.y) < 1e-6, `${id}: ${level.toArray()}`)
   }
   assert.ok(clear.has('flask-tea'))
-  assert.equal(clear.size, 27 + dishIds.filter(id => food(id).way === 'drink').length)
+  assert.ok(clear.has('pistolet'), 'the water pistol has a working reservoir')
+  assert.equal(clear.size, 28 + dishIds.filter(id => food(id).way === 'drink').length)
 })
