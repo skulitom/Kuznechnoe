@@ -59,7 +59,7 @@ Numbers sent to friends come from the order of lists such as `fitIds`. Add new e
   action that any key interrupts. Short prompts on **E** and words in menus are fine.
 - **The view stays clear.** One line of help at the edge, the rest in the menu.
 - **Several ways through everything,** one of them possible alone. Check what has become true, never how it was done.
-- **No list of tasks** and no story places on the map. The phone knows only what the player has found out.
+- **Short, foldable hints** in the upper right follow discoveries. Keep story places off the map. The phone knows only what the player has found out.
 - **No jumping to a friend.** Finding each other is part of the game. Plan every pastime for friends from the start.
 - **Russian first.** The plain address is Russian and English is `?lang=en`. Every text needs both.
 - **Sounds** are quiet, soft and real, never cartoonish. **Hands** are simple cartoon mittens with correct joints.
