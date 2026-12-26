@@ -33,7 +33,7 @@ export function birdCherries(rows, wild, ground) {
   return chosen.length - boughs.size + thicket.length
 }
 
-// Whether a bush is in blossom. Its kind is counted from 8 here, see forest() in landscape.js.
+// Whether a bush is in blossom. Its kind is counted from 8 here, see placeForest() in forestPlacement.js.
 export const blossomGLSL = `
   bool inBlossom(float kind,vec3 season){return season.x>.5 && kind>7.5 && kind<11.5 && abs(fract(kind)-${mark})<.1;}
 `

@@ -2124,7 +2124,6 @@ test('other programs are made beside the walk, a few at a time, and change over 
 test('no shape brings whole numbers, for which Windows would make its program a second time', () => {
   const geometry = animalGeometry('hedgehog')
   for (const { array } of Object.values(geometry.attributes)) assert.ok(array instanceof Float32Array)
-  assert.match(readFileSync('src/landscape.js', 'utf8'), /'treeLimit', new T\.InstancedBufferAttribute\(Float32Array\.from\(/)
 })
 
 test('splitting a town-wide surface keeps every face, its order and its buffers', () => {

@@ -9,6 +9,11 @@ import { climbTrees, closer, swayed } from '../src/climbTrees.js'
 import { climbable } from '../src/climbable.js'
 import { sampler } from '../src/paving.js'
 import { atOnce } from '../src/frameBudget.js'
+import { placeForest } from '../src/forestPlacement.js'
+import { forest } from '../src/forestScene.js'
+import { roadsideGrass } from '../src/roadsideGrass.js'
+import { paintTufts } from '../src/verges.js'
+import { rand, sceneryRandom } from '../src/scenery.js'
 import { everywhere, surveyedTrees } from '../src/surveyedTrees.js'
 import { noRoom } from '../src/treeRoom.js'
 import { walker } from '../src/walk.js'
@@ -18,7 +23,7 @@ const paint = new Proxy({}, { get: (_, k) => /Gradient$|Pattern$/.test(k) ? () =
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
 
 const { hypot, cos, sin, atan2, max, PI } = Math
-// Trees planted as landscape.js does it.
+// Trees planted as in the forest.
 function stand(trees) {
   const base = [], species = []
   for (const { x, z, ground = 10, h, kind, hue = .5, tone = .5, spin = .3 } of trees) {
@@ -174,40 +179,62 @@ test('anybody can jump at a trunk, climb into the crown, go round the stem and c
   }
 })
 
-// The whole forest on a bare map. Every page draws its random numbers from the start, so each gets the module for itself.
+// The whole forest on a bare map. Each page starts with its own copy of the same random sequence.
 const read = name => { const b = readFileSync(new URL('../public/geo/' + name, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
 const H = sampler(new Int16Array(read('height.bin'))), trees = new Uint16Array(read('trees.bin')), roads = { blocked: () => false }, room = noRoom(roads, H, () => false)
-async function grow(page, small, crowded, exposed = () => false, surveyed) {
-  const { forest } = await import('../src/landscape.js?' + page), scene = new T.Scene(), quiet = new Proxy({}, { get: () => () => {} })
-  const plants = { trees: Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4]), shrubs: [], grass: [], meadow: [], flowers: [], posts: [] }
-  const woods = forest(scene, trees, crowded, H, { value: new T.Vector3() }, small, false, roads, plants, { value: 0 }, exposed, H, () => false, quiet, { value: 0 }, undefined, undefined, undefined, surveyed)
-  return { ...woods, scene, plants }
+function planting() {
+  const trees = Array.from({ length: 40 }, (_, i) => [900 + 7 * i, 1700, 6 + i % 9, i % 3 ? 1 : -4])
+  return { trees, shrubs: [], grass: [], meadow: [], flowers: [], posts: [] }
 }
 
-test('the forest is the same if the worker has gone through the survey', async () => {
+test('the forest is the same if the worker has gone through the survey', () => {
   // The bog is only known to the page.
   const bog = (x, z) => Math.sin(.011 * x) + Math.cos(.013 * z) > 1.2
-  const surveyed = atOnce(surveyedTrees(trees, { crowded: room, H, roads, ground: H, drowned: () => false, foothold: (x, z) => [x, z], clear: () => true }))
-  const own = await grow('own', false, (x, z, h) => bog(x, z) || room(x, z, h), bog), sent = await grow('sent', false, bog, bog, surveyed)
-  assert.deepEqual(sent.stand, own.stand)
-  assert.deepEqual(sent.plants, own.plants)
-  assert.ok(own.stand[1] > 150000 && own.stand[1] < 230000 && own.bushes.length > 10000 && own.plants.meadow.length > 100000, `${own.stand[1]} trees, ${own.bushes.length / 3} bushes, ${own.plants.meadow.length / 4} tufts`)
-  for (let i = 0; i < own.stand[0].length; i += 4) if (i < 4 * own.stand[1] && bog(own.stand[0][i], own.stand[0][i + 2])) assert.fail('a tree in the bog')
+  const foothold = (x, z) => [x, z], dry = () => false
+  const surveyed = atOnce(surveyedTrees(trees, { crowded: room, H, roads, ground: H, drowned: dry, foothold, clear: () => true }))
+  function grow(crowded, surveyed) {
+    const plants = planting()
+    const placed = atOnce(placeForest({
+      trees, crowded, H, roads, plants, exposed: bog, treeGround: H, inChannel: dry,
+      drowned: dry, foothold, surveyed, rand: sceneryRandom(),
+    }))
+    return { ...placed, plants }
+  }
+  const own = grow((x, z, h) => bog(x, z) || room(x, z, h)), sent = grow(bog, surveyed)
+  assert.deepEqual(sent, own)
+  const { base, forestCount, bushes, plants } = own
+  assert.ok(forestCount > 150000 && forestCount < 230000 && bushes.length > 10000 && plants.meadow.length > 100000,
+    `${forestCount} trees, ${bushes.length / 3} bushes, ${plants.meadow.length / 4} tufts`)
+  for (let i = 0; i < 4 * forestCount; i += 4) if (bog(base[i], base[i + 2])) assert.fail('a tree in the bog')
 })
 
-test('a phone grows the same forest as a computer, only with fewer low trees', async () => {
-  const woods = async small => {
-    const { stand: [base, count, share, , total], climbs, scene } = await grow('small=' + small, small, room)
+test('a phone grows the same forest as a computer, only with fewer low trees', () => {
+  function woods(small) {
+    const scene = new T.Scene(), quiet = new Proxy({}, { get: () => () => {} })
+    const { stand: [base, count, share, , total], climbs, shoots } = forest(
+      scene, trees, room, H, { value: new T.Vector3() }, small, false, roads, planting(), { value: 0 },
+      () => false, H, () => false, quiet, { value: 0 }, undefined, undefined, undefined, undefined, sceneryRandom(),
+    )
     assert.equal(total, base.length / 4, 'the ground hears of every tree')
     const rows = new Map(), shapes = new Map()
     for (let i = 0; i < base.length / 4; i++) rows.set(base[4 * i] + ' ' + base[4 * i + 2], base.slice(4 * i, 4 * i + 4).join(' '))
-    // The pictures of far trees hold every tree with its kind.
-    scene.traverse(({ geometry: { attributes: { base, species } = {} } = {} }) => {
-      if (base?.isInstancedBufferAttribute) for (let i = 0; i < base.count; i++) if (species.getX(i) < 7.5) shapes.set(base.getX(i) + ' ' + base.getZ(i), shapeOf(species.getX(i)))
+    // Check the shaders and buffers in the actual near and far views.
+    assert.ok(shoots.shader.vertexShader.includes('inBlossom(kind,season)'))
+    let pictures = 0
+    scene.traverse(({ geometry, material }) => {
+      const { base, species, treeLimit } = geometry?.attributes ?? {}
+      if (!base?.isInstancedBufferAttribute) return
+      assert.ok(material.vertexShader.includes('inBlossom(species.x,season)'))
+      assert.ok(material.vertexShader.includes('mod(floor(species.x+.01),2.)'), 'a marked bush keeps its picture')
+      assert.ok(treeLimit.isInstancedBufferAttribute && treeLimit.array instanceof Float32Array)
+      assert.equal(treeLimit.count, base.count)
+      pictures += base.count
+      for (let i = 0; i < base.count; i++) if (species.getX(i) < 7.5) shapes.set(base.getX(i) + ' ' + base.getZ(i), shapeOf(species.getX(i)))
     })
+    assert.equal(pictures, total)
     return { rows, shapes, count, share, climbs }
   }
-  const computer = await woods(false), phone = await woods(true)
+  const computer = woods(false), phone = woods(true)
   let tall = 0
   for (const [at, row] of phone.rows) assert.equal(row, computer.rows.get(at), 'the same place and height')
   for (const [at, row] of computer.rows) if (+row.split(' ')[3] >= everywhere * 1.05) {
@@ -243,4 +270,19 @@ test('a phone grows the same forest as a computer, only with fewer low trees', a
     places++
   }
   assert.ok(stems > 3 * places, `${stems} stems near ${places} places`)
+})
+
+test('planting extra trees cannot move the roadside grass or change its painted blades', () => {
+  const verge = () => roadsideGrass([[[[-1500, 1600], [-1470, 1600]], 3, true]], H, roads)
+  function blades(seed) {
+    const strokes = []
+    paintTufts({ beginPath() {}, moveTo() {}, stroke() {}, fillRect() {}, quadraticCurveTo(...line) { strokes.push(line) } }, seed)
+    return strokes
+  }
+  const before = verge(), original = blades(before.sown)
+  assert.ok(before.tufts.length && original.length)
+  for (let i = 0; i < 57; i++) rand()
+  assert.deepEqual(verge(), before)
+  assert.deepEqual(blades(before.sown), original)
+  assert.notDeepEqual(blades(before.sown + 1)[0], original[0], 'painting continues from the last grass seed')
 })

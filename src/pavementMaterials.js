@@ -11,7 +11,7 @@ import { packedStreet, plainShoulder, snowNoise, troddenLane } from './junctionS
 import { asphaltWear, footWear, roadVarying, shoulderWear, townAsphalt, unpavedWear } from './roadSurface.js'
 import { looseGround } from './grit.js'
 import { paleSand } from './novostroyekRoad.js'
-import { rand } from './landscape.js'
+import { rand } from './scenery.js'
 import { surface } from './townSurface.js'
 import { sandNumbers, vergeSand } from './streetPaint.js'
 

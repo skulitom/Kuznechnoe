@@ -27,7 +27,7 @@ export function closer(tree, x, y, z) {
   return { x: dx * gap, z: dz * gap }
 }
 
-// `base` and `species` are the numbers of all plants in landscape.js, first those of the survey
+// `base` and `species` are the numbers of all plants in forestPlacement.js, first those of the survey
 // and from `first` on the planted ones. A tree says itself that it is one: the rest are bushes,
 // sprays on modelled twigs and tops on modelled trunks. `common` tells which of the survey every
 // device has.

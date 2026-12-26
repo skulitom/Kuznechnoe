@@ -1,7 +1,6 @@
 // Which bushes are bird cherries, the white blossom of late May.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { birdCherries, blossomGLSL, isCherry, thicket } from '../src/birdCherry.js'
 import { house, land, roads } from './land.mjs'
 
@@ -33,10 +32,7 @@ test('the photographed thicket stands in the wood, off the path and away from ho
   for (const [x, z, h] of thicket) assert.ok(land(x, z) === 1 && house(x, z) > 25 && !roads.blocked(x, z, null, .3 + .74 * h), `${x} ${z}`)
 })
 
-test('the blossom shows near by and from afar, and in spring only', () => {
-  const near = readFileSync(new URL('../src/treeDetail.js', import.meta.url), 'utf8'), far = readFileSync(new URL('../src/landscape.js', import.meta.url), 'utf8')
-  assert.ok(near.includes('inBlossom(kind,season)') && far.includes('inBlossom(species.x,season)'))
-  assert.ok(readFileSync(new URL('../src/treeViews.js', import.meta.url), 'utf8').includes('mod(floor(species.x+.01),2.)'), 'a marked bush keeps its picture')
+test('only marked bushes blossom, and only in spring', () => {
   // The condition of the shader, worked out here for the four seasons and for a bush without the mark.
   const says = new Function('kind', 'season', 'abs', 'fract', 'return ' + blossomGLSL.match(/return (.+);\}/)[1])
   const inBlossom = (kind, x, y, z) => says(kind, { x, y, z }, Math.abs, v => v - Math.floor(v))

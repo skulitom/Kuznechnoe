@@ -121,12 +121,3 @@ test('boulders lie at the water’s edge, clear of the roads and of each other',
   assert.ok(blocks.length > 400 && blocks.length < 1200, `${blocks.length}`)
   for (const { x, z, r } of blocks) assert.ok(!blocked(x, z, r + .3) && r < 1.6)
 })
-
-test('new trees leave the flowers along the roads where they are', () => {
-  // The planting by the roads runs after all trees, so it must not share their numbers.
-  const read = name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8'), own = 'const rand = () => (sown ='
-  const grass = read('roadsideGrass'), cards = read('landscape'), at = cards.indexOf('export function verges(scene, sown, ')
-  assert.ok(grass.indexOf(own) > 0 && grass.indexOf(own) < grass.indexOf('for (const [line, w, dirt] of lines)'))
-  // The cards for the grass are painted with the rest of the same sequence.
-  assert.ok(at > 0 && cards.indexOf(own, at) > at && cards.indexOf(own, at) < cards.indexOf("document.createElement('canvas')", at))
-})

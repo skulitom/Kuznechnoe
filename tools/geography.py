@@ -216,7 +216,7 @@ for w in root.findall("way"):
         if road in widths:
             width = widths[road]
             # Seed tree heights and ground noise from the original road mask.
-            # landscape.js culls trunks alongside locally corrected centre lines.
+            # forestPlacement.js culls trunks alongside locally corrected centre lines.
             barriers.append(segment.buffer(width / 2 + 1.75))
             gravel = t.get("surface", "") in [
                 "gravel",
