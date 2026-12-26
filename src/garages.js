@@ -242,6 +242,13 @@ export function garageLane({
     const [back, cut] = notch ?? [W, -D]
     const wallEdges = [[0, 0, W, 0], [W, 0, W, cut], [back, -D, 0, -D], [0, -D, 0, 0]]
     if (notch) wallEdges.push([W, cut, back, cut], [back, cut, back, -D])
+    // The high edge faces the road. A folded steel skirt returns under
+    // the sheets on the sides and back, including the short yard wing.
+    // Keep the slopes parallel so the return meets the masonry all round.
+    function flashing(u, w, offset, h) {
+      const d = w === 0 ? offset : w - offset
+      return local(u === 0 ? -offset : u + offset, level(d) + h, d)
+    }
     for (const [u, v, U, V] of wallEdges) {
       const len = hypot(U - u, V - v) / 4.68
       const wall = (y, b, h, k) => [local(u, y, v), local(U, b, V), local(U, k, V), local(u, h, v)]
@@ -256,7 +263,22 @@ export function garageLane({
         1 + v * 0.016,
       ])
       apron.face(wall(Y - 3, Y - 3, Y - 0.4, Y - 0.4), 0x746d60, [0, 0, len, 0, len, 0.4, 0, 0.4])
-      metal.face(wall(level(v), level(V), level(v) + 0.143, level(V) + 0.143), 0x534f4c, [
+      if (!nov) {
+        let a = flashing(u, v, 0, 0), b = flashing(U, V, 0, 0), t = 0
+        // Offset from wall, height over masonry, steel colour, texture height.
+        for (const [offset, h, colour, next] of [
+          [0.134, 0.013, 0x423e39, 0.049],
+          [0.157, 0.015, 0x383635, 0.057],
+          [0.134, 0.047, 0x8c877e, 0.071],
+          [0.134, 0.154, roof, 0.11],
+        ]) {
+          const c = flashing(u, v, offset, h), d = flashing(U, V, offset, h)
+          metal.face([a, b, d, c], colour, [0, t, len, t, len, next, 0, next])
+          a = c
+          b = d
+          t = next
+        }
+      } else metal.face(wall(level(v), level(V), level(v) + 0.143, level(V) + 0.143), 0x534f4c, [
         0,
         0.08,
         len,
@@ -270,7 +292,7 @@ export function garageLane({
     const panel = (u, w) => local(u, level(w) + 0.151, w)
     cover(panel(-lip, lip + 0.134), panel(back + lip, lip + 0.134), panel(-lip, -D - lip), roof)
     if (notch) cover(panel(back + lip, lip + 0.134), panel(W + lip, lip + 0.134), panel(back + lip, cut - lip), roof)
-    box(W * 0.5, top + 0.086, lip, W + 0.39, 0.103, 0.067, 0x514e48)
+    if (nov) box(W * 0.5, top + 0.086, lip, W + 0.39, 0.103, 0.067, 0x514e48)
     // Drip gutter in short runs with collars and straps below the waves.
     if (nov && id % 2 === 0) {
       rod(local(-0.13, top + 0.007, 0.211), local(W + 0.13, top + 0.007, 0.211), 0.066, 0x747674)
@@ -283,7 +305,12 @@ export function garageLane({
       const u = W - 0.64,
         w = -D + 0.78
       box(u, level(w) + 0.21, w, 0.45, 0.22, 0.46, 0x4d4944)
-      rod(local(u, level(w) + 0.2, w), local(u, top + 0.73, w), 0.086, 0x63544b)
+      rod(local(u, level(w) + 0.2, w), local(u, top + (nov ? 0.73 : 0.62), w), 0.086, 0x63544b)
+      if (!nov) {
+        // Leave a vent gap under the existing cap, held on two iron tabs.
+        rod(local(u, top + 0.62, w), local(u, top + 0.624, w), 0.074, 0x282523)
+        for (const s of [-1, 1]) box(u + s * 0.083, top + 0.661, w, 0.018, 0.166, 0.038, 0x55524d)
+      }
       rod(local(u, top + 0.71, w), local(u, top + 0.79, w), 0.14, 0x393636)
     }
     if (nov) {
