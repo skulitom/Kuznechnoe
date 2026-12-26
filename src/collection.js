@@ -2,6 +2,7 @@ import { ArrowRight, Check, Compass, Package, Stamp, Trash2 } from 'lucide'
 import { bagArt } from './bagArt.js'
 import { titleOf } from './items.js'
 import { crew } from './gameMode.js'
+import { expressAvailable } from './feeder.js'
 import { food } from './foodPlan.js'
 import { tr } from './language.js'
 import { mapperId } from './mapperPlan.js'
@@ -77,23 +78,32 @@ export function collectionNote(s, bag, icon, bearingTo, bins = []) {
   if (!s.neural || !s.overnight.gear) return ''
   const parcel = bag.parcel
   const b = collectionStop(bins, s, parcel)
-  const label = !parcel ? tr('Ночной сбор', 'Night collection') : titleOf(parcel.id)
-  const info = !parcel ? tr('Сдай в бак один вид припасов. Утром забери из любого другого.', 'Leave one stack in a bin. Collect it from any other bin next morning.')
+  const fast = expressAvailable(s, bag), early = parcel?.ready && bag.expressUsed
+  const label = !parcel && fast ? tr('Линия карьера · 7–20', 'Quarry line · 7–20') : !parcel ? tr('Ночной сбор', 'Night collection') : titleOf(parcel.id)
+  const info = !parcel && fast ? tr('Первое отправление уйдёт сразу. Забери его в любом другом баке.',
+    'Your first stack travels immediately. Collect it at any other bin.')
+    : early ? tr('Прибыло досрочно. Забери в другом баке.', 'Delivered early. Claim it at any other bin.')
+    : !parcel ? tr('Сдай в бак один вид припасов. Утром забери из любого другого.', 'Leave one stack in a bin. Collect it from any other bin next morning.')
     : parcel.ready ? tr('Доставлено во все остальные баки. Забрать можно один раз.', 'Delivered to all other bins. Collect once.')
     : tr('До утра можно забрать здесь. Потом — в любом другом баке.', 'Recall at the original bin today. Collect at any other bin after dawn.')
   return `<div class="collectionNote">${icon(Package, 19)}<div><b>${label}</b>
     <small>${info}</small>${b ? `<small>${tr('Бак', 'Bin')} · ${bearingTo(b)}</small>` : ''}</div></div>`
 }
 
-export function collectionPanel(b, bag, icon, empties) {
+export function collectionPanel(b, bag, icon, empties, s) {
   const source = binKey(b), parcel = bag.parcel, here = parcel?.source === source
   const mayCollect = parcel && canRetrieve(parcel, source)
   const supplies = !parcel && bag.atRisk(true).filter(bag.canDeposit)
+  const fast = expressAvailable(s, bag)
   const info = parcel ? parcel.ready
     ? here ? tr('Этот бак уже был отправителем. Обратись в любой другой.', 'This bin was the sender. Apply at any other bin.')
+      : bag.expressUsed ? tr('Линия карьера · 7–20. Опоздание составило минус одну ночь.',
+        'Quarry line · 7–20. Your parcel is one night early.')
       : tr('Получено завтра. Подпись вчерашняя.', 'Delivery confirmed tomorrow. Signed yesterday.')
     : here ? tr('Отправится в полночь. До отправки можно забрать.', 'Leaves at midnight. You can still take it back.')
       : tr('Ещё в пути. До утра отправление можно забрать у первого бака.', 'In transit. Until dawn, recall it at the original bin.')
+    : fast ? tr('Линия карьера · 7–20. Одно срочное отправление. Сразу забери его из любого другого бака.',
+      'Quarry line · 7–20. One immediate delivery. Send a stack and collect it at any other bin now.')
     : tr('Оставь одну стопку до утра. Заберёшь в любом другом баке. Мусорный бак у нас один. Отверстий много.',
       'Send one stack overnight. Collect it from any other bin. The town has one bin and a remarkable number of openings.')
   const item = id => (bagArt({ id }) || icon(Package, 26)) +
@@ -105,7 +115,7 @@ export function collectionPanel(b, bag, icon, empties) {
     ${parcel ? `<div class="parcelLine">${item(parcel.id)}</div>
       ${mayCollect ? `<button data-reclaim>${parcel.ready ? tr('Получить', 'Collect') : tr('Вернуть в сумку', 'Take back')}${icon(ArrowRight, 18)}</button>` : ''}`
       : supplies.length ? `<div class="sendStacks">${supplies.map(id => `<button data-send-stack="${id}">${item(id)}
-        <span>${tr('Сдать', 'Send')}${icon(ArrowRight, 16)}</span></button>`).join('')}</div>`
+        <span>${fast ? tr('Срочно', 'Send now') : tr('Сдать', 'Send')}${icon(ArrowRight, 16)}</span></button>`).join('')}</div>`
         : `<p>${tr('Принимаем еду, находки и свободные радиодетали. Сними замок в инвентаре, если припасы защищены.',
           'Accepts food, foraged supplies and loose radio parts. Unlock protected stacks in Inventory first.')}</p>`}
     ${empties ? `<button data-tidy>${icon(Trash2, 17)}${tr('Выбросить пустое', 'Discard empties')} · ${empties}</button>` : ''}

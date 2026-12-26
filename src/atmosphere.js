@@ -17,6 +17,7 @@ import { streetFieldGLSL, streetLighting, terrainLight } from './streetLighting.
 import { mistAt, mistCells, mistGLSL, mistiness, mistReach } from './groundMist.js'
 import { hourOf, nightOf, silverClouds, whiteNight } from './summerNight.js'
 import { isLoose, leanFirst } from './grit.js'
+import { feederSupply } from './feeder.js'
 import { candlesLit, mains, roomLevel } from './powerCut.js'
 
 // Dawn is in the east (+x), evening in the west. Light colours are sRGB,
@@ -168,7 +169,7 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
     uniforms.roomlight.value.set(level * 1.05, level * .985, level * .87, 1)
   } else if (indoors && day && mains(state) < 1 && !inStairs(x, z) && !aboard(x, z) && shopAt(x, z) !== oldTower) {
     // By day a shop without power is darker than the street.
-    const level = roomLevel(state)
+    const level = shopAt(x, z) === powerHouse && feederSupply(state) === 1 ? 1 : roomLevel(state)
     uniforms.roomlight.value.set(r * level, g * level, b * level, 0)
   }
   return indoors
@@ -189,7 +190,8 @@ export function roomLight(state, x, y, z) {
   if (shop !== powerHouse) return aboard(x, z) ? 1 : mains(state)
   const zone = zoneOf(...powerHouse.coords(x, z))
   // The batteries of the substation keep one weak lamp alight in front.
-  return zone === 'front' ? .35 + .65 * mains(state) : Math.max(.2, mains(state) * state[keys[zone === 'corridor' ? 0 : 1].at] || 0)
+  const supply = feederSupply(state)
+  return zone === 'front' ? .35 + .65 * supply : Math.max(.2, supply * state[keys[zone === 'corridor' ? 0 : 1].at] || 0)
 }
 
 const stormLight = new T.Color(.75, .85, 1.1)

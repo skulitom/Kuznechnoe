@@ -90,7 +90,7 @@ test('a complete walk has no more prompts and each find can be the last one', t 
   bag.takeDial(3)
   bag.tryPair('felt')
   bag.retrofit('felt')
-  const s = { strandPower: true, strandSpan: true, strandLatch: true, foldOn: true, surveyOn: true }
+  const s = { strandPower: true, strandSpan: true, strandLatch: true, foldOn: true, surveyOn: true, feederOn: true }
   const bits = questBits(s, bag)
   assert.equal(bits, questMask)
   assert.deepEqual(questRows(bits), [])
@@ -235,4 +235,25 @@ test('a guest sees one open personal map lead even after the crew has already fo
     const rows = questRows(bits, at, bag)
     assert.deepEqual(rows.filter(row => /bins/.test(row.text)), [{ text: 'Look by the bins', done: false }])
   }
+})
+
+test('the yard keeps its latch lead, the duty room points back to the live meter and remembers the connection', t => {
+  const bag = walk(t)
+  const s = { x: 429, z: -99, strandWire: true }
+  let bits = questBits(s, bag)
+  const leads = () => questRows(bits, s, bag).filter(r => !r.done).map(r => r.text)
+  assert.match(leads()[0], /latch/)
+  assert.match(leads()[1], /return line/)
+  Object.assign(s, { x: 458, z: -104 })
+  assert.match(leads()[0], /return line/)
+  s.feederOn = true
+  bits |= questBits(s, bag)
+  assert.doesNotMatch(leads().join(' '), /return line/)
+  Object.assign(s, { strandWire: false, feederOn: false, surveyOn: true })
+  assert.doesNotMatch(leads().join(' '), /return line/)
+  bag.buyFood('alenka')
+  assert.ok(bag.deposit('alenka', '123,456'))
+  assert.match(leads()[0], /return line/)
+  s.surveyOn = false
+  assert.doesNotMatch(leads().join(' '), /return line/)
 })

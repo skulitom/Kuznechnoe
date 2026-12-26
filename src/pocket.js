@@ -301,6 +301,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     morning = { lost: data.morning.lost, kept: [...known(data.morning.kept, supplies)].slice(0, 3) }
   let marked = [...known(story() && data.marked, [...kept, ...foodIds])].slice(0, 3)
   let parcel = readParcel(data.parcel), delivered = story() && data.delivered === true
+  let expressUsed = story() && data.expressUsed === true
   const received = known(story() && data.received, looseFinds)
   let forage
   function savedFind(id) {
@@ -369,6 +370,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!validSource(source) || !canDeposit(id)) return false
     return transfer(id, 0, { id, count: stackSize(id), source, ready: false })
   }
+  function expedite() {
+    if (!story() || expressUsed || !parcel || parcel.ready) return false
+    parcel.ready = true
+    expressUsed = true
+    if (save(true)) return true
+    parcel.ready = false
+    expressUsed = false
+    return false
+  }
   function collect(source) {
     if (!story() || !parcel || !validSource(source) || lent.has(parcel.id)) return false
     if (parcel.ready ? source === parcel.source : source !== parcel.source) return false
@@ -381,6 +391,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   function nextDay({ gear, limit }) {
     if (!story()) return
+    expressUsed = false
     if (parcel) parcel.ready = true
     received.clear()
     marked = protectedItems(limit, gear)
@@ -435,6 +446,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(fitted.size && { fitted: [...fitted] }),
       ...clips.saved(),
       ...(parcel && { parcel: { ...parcel } }),
+      ...(expressUsed && { expressUsed }),
       ...(delivered && { delivered }),
       ...(marked.length && { marked }),
       ...(received.size && { received: [...received] }),
@@ -666,7 +678,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get morning() { return morning },
     get delivered() { return delivered },
     get parcel() { return parcel && { ...parcel } },
-    stackSize, canDeposit, deposit, collect,
+    get expressUsed() { return expressUsed },
+    stackSize, canDeposit, deposit, expedite, collect,
     bindForage, canMark, protectedItems, atRisk, mark, nextDay,
     equipment: id => equipment.has(id),
     keepForage() {

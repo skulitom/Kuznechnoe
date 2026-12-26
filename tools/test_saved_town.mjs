@@ -319,10 +319,12 @@ test('a shared story waits through a refresh, shares finds both ways and stays w
   gameMode.play('tuesday', '012345abcdef')
   const one = browser(0), two = browser(6), first = one.open()
   first.use('baikal', 105)
+  first.s.feederOn = true
   const town = first.town(), link = await invite(first)
   assert.ok(link.endsWith('~' + gameMode.crew))
   const host = one.refresh(), guest = two.open()
   assert.ok(host.friends.waiting)
+  assert.equal(host.s.feederOn, true)
   host.watch.value = '8 834'
   assert.equal(host.friends.rollover(), false, 'still in the ready check')
   guest.join(link)
@@ -351,12 +353,42 @@ test('a shared story waits through a refresh, shares finds both ways and stays w
   await until(() => guest.friends.state().host && guest.friends.state().status === 'waiting', 9000)
   assert.ok(!guest.friends.waiting)
   assert.equal(guest.friends.visiting, false)
+  assert.equal(guest.s.feederOn, true)
   guest.press('leaveWalk')
   assert.equal(guest.watch.value, '8 834', 'the shared clock belongs to the new host')
   const next = two.open()
   assert.deepEqual(next.town(), town)
+  assert.equal(next.s.feederOn, true, 'the new host saved the contact with the shared town')
   assert.equal(next.friends.state().progress, both)
   assert.ok(hosted().some(row => row.id === gameMode.crew && row.bits === both && row.together))
+})
+
+test('a guest can engage the feeder while the host powers the yard, until dawn for the whole party', async () => {
+  gameMode.play('tuesday')
+  const one = browser(0), two = browser(6), host = one.open(), guest = two.open()
+  host.s.sunOpen = true
+  const link = await invite(host)
+  guest.join(link)
+  await reunited(host, guest)
+  await until(() => guest.s.sunOpen)
+  host.s.strandWire = true
+  guest.s.feederOn = true
+  await until(() => host.s.feederOn && guest.s.strandWire)
+  const late = browser(12).open()
+  late.join(link)
+  await reunited(host, guest, late)
+  await until(() => late.s.feederOn && late.s.strandWire)
+  const back = two.refresh()
+  await reunited(host, back, late)
+  const party = [host, back, late]
+  assert.ok(party.every(p => p.s.feederOn && p.s.strandWire))
+  assert.ok(host.friends.rollover())
+  assert.deepEqual(await Promise.all(party.map(p => p.sleep())), [true, true, true])
+  await until(() => party.every(p => !p.s.feederOn && !p.s.strandWire))
+  late.press('leaveWalk')
+  back.press('leaveWalk')
+  assert.equal(back.s.feederOn, false, 'visiting did not power the private town')
+  assert.equal(one.open().s.feederOn, false, 'the new day stays clear on disk')
 })
 
 test('a morning drink appears only after sleeping, including on a solo save', async () => {

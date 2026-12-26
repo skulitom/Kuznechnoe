@@ -14,8 +14,8 @@ const issued = 1, tea = 2, map = 4, hook = 8, mark = 16
 const dial = 32, hour = 64, weather = 128, season = 256
 const wire = 512, power = 1024, latch = 2048, room = 4096
 const span = 8192, survey = 16384, inside = 32768, fitted = 65536
-const met = 131072
-export const questMask = 2 * met - 1
+const met = 131072, feeder = 262144
+export const questMask = 2 * feeder - 1
 export const previousDiscoveries = bits => bits & issued ? bits | met : bits
 
 export const morningCups = (bits, walkers) => bits & tea ? Math.min(walkers, 4) + Number(!!(bits & inside)) : 0
@@ -50,6 +50,7 @@ export function questBits(s, bag) {
   if (s.foldOn) bits |= room
   if (s.strandSpan) bits |= span
   if (s.surveyOn) bits |= survey
+  if (s.feederOn) bits |= feeder
   if (bag.fitted('felt') || bag.fitted('lens')) bits |= fitted
   return bits
 }
@@ -70,6 +71,7 @@ const notes = {
   [latch]: ['Дотянуться до защёлки', 'Reach the latch'],
   [room]: ['Проверить, что за дверью', 'Look beyond the door'],
   [span]: ['Соединить берега', 'Link the banks'],
+  [feeder]: ['Проверить обратную линию', 'Check the return line'],
   [survey]: ['Найти метку у карьера', 'Follow the quarry mark'],
   [inside]: ['Спросить про изнанку', 'Ask about the other side'],
   [fitted]: ['Улучшить одну вещь', 'Refit an old favourite'],
@@ -98,7 +100,7 @@ const nearby = {
   yard: [wire, power, latch, room, dial],
   pond: [season, dial], bridge: [span], quarry: [survey],
 }
-const sharedOrder = [power, latch, room, hour, weather, season, inside, fitted, tea, mark, span, survey, hook, wire, dial, met, map, issued]
+const sharedOrder = [power, latch, room, hour, weather, season, inside, fitted, tea, mark, span, survey, hook, wire, dial, met, map, issued, feeder]
 const roadOrder = [dial, inside, hour, weather, season, power, latch, room, hook, wire, fitted, span, survey, mark, met, map, tea, 0]
 
 function canStore(s, bag) {
@@ -172,6 +174,17 @@ export function dayPlan(bits, s, bag) {
       : ready ? ['Подходящая деталь уже в сумке. Вставь её в прибор, чтобы сохранить ещё одни припасы.',
         'The part is in your bag. Fit it to the device to protect another stack.'] : clue,
       ready ? [['Вставить конденсатор', 'Fit the capacitor'], ['Вставить плату', 'Fit the circuit board'], ['Вставить трансформатор', 'Fit the transformer']][n] : notes[next])
+  }
+  if (!s?.feederOn && (!current(feeder) || bag?.parcel?.ready === false && !bag.expressUsed) &&
+    (s ? station && (on || s.surveyOn) : bits & (power | survey))) {
+    const after = current(survey) && !on ? survey : power
+    if (station) {
+      if (area === 'yard') order.unshift(power, latch, room, feeder)
+      else order.unshift(feeder)
+    }
+    add(feeder, after,
+      ['На схеме напротив телефона стрелка ушла за ноль. Попробуй рычаг рядом с ней.',
+        'On the diagram opposite the telephone, the needle has gone below zero. Try the lever beside it.'])
   }
   const needsWire = bag && !bag.noted.devices.has(wireId) && !current(span)
   if ((!current(wire) || needsWire) && (bits & (hook | mark | dial | wire) || station)) add(wire, [hook, mark, dial].find(current),
@@ -255,7 +268,7 @@ export function questRows(bits, s, bag) {
 }
 
 export function dayContext(s, bag) {
-  return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, s.strandA && s.strandB, s.strandLatch, s.foldOn, s.surveyOn,
+  return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, s.strandA && s.strandB, s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.neural, bag.delivered, bag.parcel?.ready, bag.kerchief?.inside, bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()

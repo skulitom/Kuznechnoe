@@ -257,7 +257,8 @@ import { windowAction } from './casements.js'
 import { lampInView, toggleLamp } from './flatLamps.js'
 import { flatStep } from './flatPlan.js'
 import { shopAt, shopDoors, standingOpen } from './openShops.js'
-import { helmets, houseAction, phoneAt, powerHouse, useHouse } from './powerHousePlan.js'
+import { expressAvailable, feederLabel, feederReading, feederState, feederSupply } from './feeder.js'
+import { feederAt, feederTarget, helmets, houseAction, phoneAt, powerHouse, useHouse } from './powerHousePlan.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, sunStatus, sunPacks, sunFloor, crackerStand, popperStand, rocketStand } from './sunPlan.js'
@@ -1913,6 +1914,7 @@ const providers = [
   () => grandma?.target(),
   () => shoeOffer(s, walkEye, offBy),
   () => !care?.pending && aid?.target(offBy),
+  () => feederTarget(s, walkEye()),
   // The telephone and the helmets in the control house of the substation.
   () => {
     const what = powerHouse.inside(s.x, s.z) && houseAction(s, walkEye(), friends?.others.map(p => p.helmet))
@@ -2074,7 +2076,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
+const handled = new Set(['feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -2097,7 +2099,7 @@ function collectionAvailable() {
 
 function openCollection(bin) {
   const source = binKey(bin)
-  dialog(collectionPanel(bin, bag, icon, tosses.empties()), 'collection')
+  dialog(collectionPanel(bin, bag, icon, tosses.empties(), s), 'collection')
   const panel = modal.querySelector('.collectionPanel')
   modal.setAttribute('aria-label', tr('Пункт сбора', 'Collection point'))
   panel.onclick = e => {
@@ -2119,11 +2121,14 @@ function openCollection(bin) {
       if (!bag.parcel || !fits(s, bag, bag.parcel.id) || !bag.collect(source))
         return fail(tr('Проверь место в сумке. Отправление осталось в баке.', 'Check your bag space. The bin still has your parcel.'))
     } else return
+    const early = id && expressAvailable(s, bag) && bag.expedite()
     modal.close()
     ambience.forage('clunk', bin)
     friends.moved(true)
     dirty = true
-    tell(id ? tr('Квитанция выдана. После полуночи — в любой другой бак.', 'Receipt issued. Try any other bin after midnight.')
+    tell(early ? tr('Уже доставлено. В любом другом баке. Петля благодарит за пунктуальность.',
+      'Already delivered. Try any other bin. The loop appreciates your punctuality.')
+      : id ? tr('Квитанция выдана. После полуночи — в любой другой бак.', 'Receipt issued. Try any other bin after midnight.')
       : recall ? tr('Отправка отменена. Вчерашний день уведомят.', 'Dispatch cancelled. Yesterday will be notified.')
       : tr('Выдано. Во всех остальных баках одновременно закончилось.', 'Collected. Every other bin just ran out.'))
   }
@@ -2259,7 +2264,17 @@ function interact(expected) {
   }
   else if (kind === 'rope') useRope(what)
   else if (kind === 'heavy') heavy.use(what)
-  else if (kind === 'shift') {
+  else if (kind === 'feeder') {
+    if (turningDay || feederTarget(s, walkEye())?.what !== what) return
+    if (what === 'connect') {
+      s.feederOn = true
+      friends.moved(true)
+      dirty = true
+    } else {
+      ambience.forage('clunk', at, .4)
+      tell(feederReading(s, bag), 5400)
+    }
+  } else if (kind === 'shift') {
     if (shiftTarget(s, world.H, offBy) && bag.registerKit()) {
       ambience.forage('clunk', at)
       friends.discover(questBits(s, bag))
@@ -2401,7 +2416,7 @@ function syncDoor() {
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(strip || bin || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
+  button.classList.toggle('gather', !!(strip || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
   // An offer is remembered for a moment, and by now they may have turned away from the screen.
   const tv = action === 'tv' ? world.tv[nearSet()] : null
@@ -2487,6 +2502,9 @@ function syncDoor() {
         : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
+  } else if (is('feeder')) {
+    const name = feederLabel(is('feeder'))
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Zap, 17) + name
   } else if (is('shift') || is('parcel')) {
     const shift = is('shift')
     const name = !shift ? tr('Пункт сбора', 'Collection point')
@@ -4031,7 +4049,7 @@ async function start() {
   const openBins = world ? openings(world.terrain, data.roads, newOpenings(data)) : []
   collectionBins = openBins
   const ringing = { call: [phoneAt], stone: [markAt], bin: openBins }, quiet = { ...ringing, call: [] }
-  const inTheAir = () => powered(s) && !s.dutyPhoneOpen ? ringing : quiet
+  const inTheAir = () => feederSupply(s) > .5 && !s.dutyPhoneOpen ? ringing : quiet
   music = tapePlay({ s, player, bag, offBy, reduced, sound: ambience.forage, eye: () => walkEye() + (s.jump || 0), touch: rooms && ((...ray) => rooms.touch(...ray)), changed: deckTip, places: inTheAir, hold: putInHand, pile: () => tosses?.solid,
     drops: () => friends?.drops ?? [], friends: company, slot: mySlot, guest,
     ...homeMessages('tape') })
@@ -4416,7 +4434,29 @@ async function start() {
       if (keys) phone.refresh()
     },
   })
-  let warnedTonight = false
+  let warnedTonight = false, connected, linked = false
+  function syncFeeder() {
+    if (turningDay || !s.watch) return
+    // A joining walker can receive the contacts before the crew journal.
+    const on = !!s.feederOn, registered = on && s.neural && !!s.overnight?.gear
+    if (connected === on && linked === registered) return
+    const switched = connected === false && on
+    connected = on
+    linked = registered
+    if (!on) return
+    const early = expressAvailable(s, bag) && bag.expedite()
+    if (modal.open && modal.classList.contains('collection')) {
+      const bin = tosses.opening()
+      if (bin && collectionAvailable()) openCollection(bin)
+      else modal.close()
+    }
+    if (phone?.page === 'inventory') phone.refresh()
+    if (switched) ambience.forage('clunk', feederAt)
+    if (early) tell(tr('Карьер дал обратный ток. Твоя посылка прибыла досрочно. Проверь другой бак.',
+      'The quarry is feeding the line. Your parcel arrived early. Check another bin.'), 5600)
+    else if (switched && (Math.hypot(s.x - feederAt.x, s.z - feederAt.z) < 5 || s.neural))
+      tell(feederReading(s, bag), 5200)
+  }
   const update = (dt, time, now) => {
     if (friends.waiting) {
       friends.update(dt, now)
@@ -4449,6 +4489,7 @@ async function start() {
     back.sync()
     watchComputer()
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
+    syncFeeder()
     if (care?.step(dt)) dirty = true
     if (!modal.open && aid?.step(dt)) dirty = true
     showAid?.()
@@ -4596,6 +4637,7 @@ async function start() {
         weather: s.weather,
         ...(s.weather === 'thunderstorm' && { storm: { lightning: s.lightning ?? null, thunderIn: storm.delay } }),
         ...(!powered(s) && { power: 'out' }),
+        ...(s.watch && { feeder: { ...feederState(s), expressUsed: bag.expressUsed } }),
         timeOfDay: s.timeOfDay,
         ...(s.watch && { watch: { day: s.watch.day, time: s.watch.time, left: s.watch.left, ...s.overnight, kept: bag.protectedItems(s.overnight.limit, s.overnight.gear) } }),
         event: s.event,

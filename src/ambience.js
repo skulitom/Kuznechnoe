@@ -1358,7 +1358,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     swimmers(state, friends, water)
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
-    const air = onRoof ? 0 : airing(state), power = powered(state)
+    const air = onRoof ? 0 : airing(state), power = powered(state), feederOn = !!state.feederOn
     const runoff = Math.ceil(24 * draining(weather, time)) / 24
     if (
       last &&
@@ -1369,12 +1369,12 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       overcast === last.overcast &&
       weather === last.weather &&
       runoff === last.runoff &&
-      power === last.power &&
+      power === last.power && feederOn === last.feederOn &&
       timeOfDay === last.timeOfDay &&
       onRoof === last.onRoof && air === last.air && indoors(x, z) === indoors(last.x, last.z)
     )
       return
-    last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air, power, runoff }
+    last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air, power, feederOn, runoff }
     mix = mixAt(last)
     foley.prepare(last)
     if (!onRoof && indoors(x, z)) foley.prepareFloors()

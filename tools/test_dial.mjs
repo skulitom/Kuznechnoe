@@ -6,6 +6,7 @@ import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
 import { dialSpot, fits, lostPlay } from '../src/lostPlan.js'
 import { level, powerHouse } from '../src/powerHousePlan.js'
+import { oldSet } from '../src/litterPlan.js'
 import { partField, partSpots } from '../src/partField.js'
 import { foragePlay } from '../src/forage.js'
 import { foodCount, foodIds, roomFor, single } from '../src/foodPlan.js'
@@ -58,7 +59,14 @@ test('every socket has alternative sources, with a reachable first part in the r
   play('explore')
   const old = partSpots()
   for (const id of sockets) assert.ok(old.filter(p => p.food === id).length > 1)
-  assert.deepEqual(all.slice(0, old.length), old)
+  // On the old TV only, the same board turns to clear the reader and the cat.
+  const board = old.findIndex(p => p.foot?.[0] === oldSet.x && p.foot[1] === oldSet.z)
+  assert.ok(board >= 0)
+  assert.equal(old[board].food, sockets[1])
+  const [u, d] = oldSet.point(.008, .082)
+  const expected = old.slice()
+  expected[board] = { ...old[board], x: u, z: d, yaw: -oldSet.a - Math.PI / 2 }
+  assert.deepEqual(all.slice(0, old.length), expected)
   play('tuesday')
   const more = partField(player.surface, undefined, all)
   const first = all[old.length]

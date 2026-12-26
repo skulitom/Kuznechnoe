@@ -6,7 +6,7 @@ import { play } from '../src/gameMode.js'
 import { pharmacy } from '../src/pharmacyPlan.js'
 import { pocket } from '../src/pocket.js'
 import { fitAt, workbench } from '../src/retrofit.js'
-import { sharedDoors, readDoors } from '../src/sharedDoors.js'
+import { sharedDoors, readDoor, readDoors } from '../src/sharedDoors.js'
 import { surveyPoint } from '../src/surveyPlan.js'
 import { treadOf } from '../src/tread.js'
 import { walker } from '../src/walk.js'
@@ -111,14 +111,39 @@ test('the felt lining cushions an actual drop, leaving very high falls dangerous
   assert.ok(fall(true, 15).bruised)
 })
 
-test('friends share the marsh and quarry switches, and old rows stay in order', () => {
-  const a = { strandLatch: true, strandSpan: true, surveyOn: true }, b = {}
+test('older rows keep their switches and start with the feeder off', () => {
+  const a = { strandLatch: true, strandSpan: true, surveyOn: true, feederOn: true }, b = {}
   const row = sharedDoors(a).row(), peer = sharedDoors(b)
-  assert.equal(readDoors(row.slice(0, -2)), row.slice(0, -2) + '00')
-  assert.ok(!readDoors(row.slice(0, -1)))
+  const yard = row.slice(0, -3), quarry = row.slice(0, -1)
+  assert.equal(readDoors(yard), yard + '000')
+  assert.equal(readDoors(quarry), quarry + '0')
+  assert.ok(!readDoors(row.slice(0, -2)))
   assert.ok(!readDoors(row.slice(0, -1) + '2'))
   peer.match(readDoors(row), true)
-  assert.ok(b.strandSpan && b.surveyOn && b.strandLatch)
-  peer.match(readDoors(row.slice(0, -2)), true)
-  assert.ok(b.strandLatch && !b.strandSpan && !b.surveyOn)
+  assert.ok(b.strandSpan && b.surveyOn && b.strandLatch && b.feederOn)
+  peer.match(readDoors(quarry), true)
+  assert.ok(b.strandSpan && b.surveyOn && b.strandLatch && !b.feederOn)
+  peer.match(readDoors(yard), true)
+  assert.ok(b.strandLatch && !b.strandSpan && !b.surveyOn && !b.feederOn)
+  assert.deepEqual(peer.changes(), [])
+})
+
+test('only a story walker can engage the feeder, and there is no off command', () => {
+  const s = {}, doors = sharedDoors(s)
+  const morning = doors.row()
+  assert.equal(s.feederOn, false)
+  s.feederOn = true
+  const [[i, way]] = doors.changes()
+  assert.deepEqual(readDoor(i + ' ' + way), [i, 1])
+  assert.equal(readDoor(i + ' 0'), undefined)
+  assert.ok(doors.match(morning, true))
+  assert.equal(s.feederOn, false)
+  assert.deepEqual(doors.changes(), [])
+  play('explore')
+  const outside = {}, walk = sharedDoors(outside)
+  assert.equal(outside.feederOn, undefined)
+  outside.feederOn = true
+  assert.deepEqual(walk.changes(), [])
+  assert.equal(readDoor(i + ' 1'), undefined)
+  assert.equal(readDoors(morning), undefined)
 })

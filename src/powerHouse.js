@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { mains } from './powerCut.js'
+import { feederState, feederSupply } from './feeder.js'
+import { feederModel } from './feederModel.js'
 import { helmetGeometry } from './helmet.js'
 import { crops, feeders, outCrops, outSize, powerPrint, powerSigns, size } from './powerPrint.js'
 import { bench, boards, cabinets, chair, couch, desk, dialTurn, entry, farBoards, farChair, farPanels, height, helmets, inner, keyDesk, keys, lengthways, mainEntry, mainOpening, opening, panels, phone, poles, powerHouse, racks, room, shelf, shell, sill, teaTable, windows } from './powerHousePlan.js'
@@ -826,6 +827,7 @@ function* furnish(site, surface, lights, signal) {
   group.traverse(({ material }) => { if (material) material.userData.cabin = true })
   yield* parts.steps()
   const hats = rack(group), call = telephone(group, map), tick = clockHands(group), shine = shades(group)
+  const meter = feederModel(group)
   group.traverse(({ material }) => { if (material) inHouse(material, lights) })
   if (signal) {
     const plates = keys.flatMap(({ spots }, i) => spots.map(([x, y, d, nx, nd]) => {
@@ -835,10 +837,11 @@ function* furnish(site, surface, lights, signal) {
     group.add(sheets(plates, signal))
   }
   site.add(group)
-  return (state, worn) => {
+  return (state, worn, power) => {
     hats.forEach((hat, i) => { hat.visible = !worn.includes(i + 1) })
     call(state); tick(state)
-    const power = mains(state), [a, b] = keys.map(key => (state[key.at] || 0) * power), c = 0.22 + 0.78 * power
+    meter?.(feederState(state))
+    const [a, b] = keys.map(key => (state[key.at] || 0) * power), c = 0.22 + 0.78 * power
     lights.value.set(a, b, daylight[state.timeOfDay] ?? 1, c); shine(a, b, c)
   }
 }
@@ -864,8 +867,9 @@ export function powerHouseFront({ scene, frame, rod, surface, Batch }, signal) {
   return Object.assign((eye, state, worn = []) => {
     hinge.rotation.y = powerHouse.door.rotation(state)
     const swing = main.rotation(state); pair[0].rotation.y = swing; pair[1].rotation.y = -swing
-    shade.color.lerpColors(dusk, lamp, lamplight(state))
+    const power = feederSupply(state)
+    shade.color.lerpColors(dusk, lamp, lamplight({ timeOfDay: state.timeOfDay, mains: power }))
     update(eye)
-    show?.(state, worn)
+    show?.(state, worn, power)
   }, { furnish: rest })
 }

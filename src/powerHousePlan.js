@@ -1,7 +1,7 @@
 import { periods, skies } from './conditions.js'
 import { sockets } from './dialPlan.js'
 import { story } from './gameMode.js'
-import { powered } from './powerCut.js'
+import { feederAction, feederSupply } from './feeder.js'
 import { shopFloor } from './shopFloor.js'
 import { garageId } from './substationPlan.js'
 
@@ -150,6 +150,15 @@ export const phone = { u: -0.62, v: -0.02, turn: 0.3 }
 export const dialling = 4.6, ringing = 17
 export const phoneAt = at(desk.x - phone.u, desk.top + 0.09, desk.d - phone.v)
 
+export const feederAt = at(2.75, 1.84, 3.33)
+export function feederTarget(s, eye) {
+  if (!story() || !ready(s) || s.seat || s.ride || s.cast || s.climb || s.onShoulders || s.hold ||
+    Math.abs(s.x - feederAt.x) > 2 || Math.abs(s.z - feederAt.z) > 2 || !inDutyRoom(s.x, s.z)) return
+  const { away, off: miss } = off(s, eye, feederAt)
+  if (away < 2 && miss < .06 + Math.atan2(.2, Math.max(.5, away)))
+    return { kind: 'feeder', what: feederAction(s), off: Math.max(0, miss - .1), at: feederAt }
+}
+
 const ready = s => s.mode === 'walk' && !s.target && !s.jump && !s.wave && !s.binoculars
 function off(s, eye, p) {
   const dx = p.x - s.x, dy = p.y - eye, dz = p.z - s.z, away = hypot(dx, dy, dz)
@@ -207,7 +216,7 @@ export function stepTones(s, line, dt, sound, at) {
   }
 }
 function speak(s, dt, sound, dial) {
-  const there = s.dutyPhoneOpen && s.dutyPhoneSwing === 1 && !s.dutyDialOpen && powered(s) && onLine(s)
+  const there = s.dutyPhoneOpen && s.dutyPhoneSwing === 1 && !s.dutyDialOpen && feederSupply(s) > .5 && onLine(s)
   if (!there) return void delete s.dutyLine
   const full = dial === sockets.length && story()
   if (s.dutyLine?.full !== full) {

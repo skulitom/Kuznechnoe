@@ -12,6 +12,7 @@ import { inTicketOffice } from './ticketPlan.js'
 import { chest, cooler, grocerCoords, inGrocer } from './grocerPlan.js'
 import { aboard } from './stationPlan.js'
 import { phoneAt, powerHouse } from './powerHousePlan.js'
+import { feederSupply } from './feeder.js'
 import { powered } from './powerCut.js'
 
 // Steady sounds that belong to one place: machines, clocks and dripping
@@ -58,7 +59,8 @@ export function humMap(data) {
     }
     mix.transformerPan = weight ? 0.7 * balance / weight : 0
     // The control house is never quiet: the walls and the floor pass the hum on.
-    if (!onRoof && powerHouse.inside(x, z)) {
+    const inside = !onRoof && powerHouse.inside(x, z)
+    if (inside) {
       mix.transformer = Math.max(mix.transformer, powerHouse.floorAt(x, z) === 'tile' ? 0.21 : 0.15)
       const near = 1 / (1 + (Math.hypot(x - phoneAt.x, z - phoneAt.z) / 0.9) ** 2)
       if (s.dutyPhoneOpen && !s.dutyDialOpen && !s.dutyLine) mix[s.dutyCall ? 'ringing' : 'dialtone'] = 0.05 * near
@@ -90,7 +92,10 @@ export function humMap(data) {
       mix.fridge = 0.21 / (1 + (Math.min(reach(at, chest), reach(at, cooler)) / 3) ** 2)
     } else if (under && aboard(x, z)) mix.carriage = 0.2
     // The silence is how you notice a power cut by day.
-    if (!powered(s)) mix.transformer = mix.corona = mix.fridge = 0
+    if (!powered(s)) {
+      mix.corona = mix.fridge = 0
+      mix.transformer = inside && feederSupply(s) > .5 ? .15 : 0
+    }
 
     if (wet) {
       // Rain drums on the tin outside each window and on the carriage roof.

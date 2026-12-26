@@ -11,24 +11,27 @@ const sashes = Object.keys(casements)
 const doors = leaves.map(({ open, at }) => ({ open, at, out: /Open$/.test(open) && open.replace(/Open$/, 'Out') }))
 const row = new RegExp(`^[0-2]{${doors.length}}[01]{${sashes.length + lampNames.length}}$`)
 const regular = doors.length + sashes.length + lampNames.length
-const contacts = ['strandA', 'strandB', 'strandWire', 'strandLatch', 'foldOn', 'strandSpan', 'surveyOn']
+const contacts = ['strandA', 'strandB', 'strandWire', 'strandLatch', 'foldOn', 'strandSpan', 'surveyOn', 'feederOn']
 const contact = i => story() && contacts[i - regular]
 const count = () => regular + (story() ? contacts.length : 0)
 export function readDoors(text) {
   if (typeof text !== 'string' || !row.test(text.slice(0, regular))) return
   if (text.length === regular) return text.padEnd(count(), '0')
-  // Earlier walks stored just the five contacts in the yard.
-  if ((text.length === count() || story() && text.length === regular + 5) && /^[01]+$/.test(text.slice(regular)))
+  // Earlier walks stored just the yard, then also the marsh and quarry.
+  if (story() && [5, 7, contacts.length].includes(text.length - regular) && /^[01]+$/.test(text.slice(regular)))
     return text.padEnd(count(), '0')
 }
 export function readDoor(text) {
   const parts = /^(\d{1,2}) ([0-2])$/.exec(text), i = Number(parts?.[1]), way = Number(parts?.[2])
+  // Only a whole town row (dawn or a different town) can release this contact.
+  if (contact(i) === 'feederOn' && way !== 1) return
   if (parts && i < count() && (way < 2 || i < doors.length)) return [i, way]
 }
 const lampOf = i => lampNames[i - doors.length - sashes.length]
 const keyOf = i => contact(i) || doors[i]?.at || (lampOf(i) ? 'lamp ' + lampOf(i) : 'window ' + sashes[i - doors.length])
 
 export function sharedDoors(s, now = () => performance.now()) {
+  if (story()) s.feederOn ??= false
   const wayOf = i => {
     if (contact(i)) return +!!s[contact(i)]
     const door = doors[i]
