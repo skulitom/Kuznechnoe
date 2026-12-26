@@ -241,6 +241,23 @@ test('a quiet watchdog chases its tail in the open, then settles or breaks off t
   }
 })
 
+test('across real neighbouring yards two dogs trade four barks at dusk, then fall silent', () => {
+  for (const interrupt of [false, true]) {
+    const pack = kennels({ ground: H, random: dice(13) })
+    const s = { ...day, timeOfDay: 'evening', x: 1398, z: 54 }, heard = []
+    run(pack, s, 42, () => [person('me', s.x, s.z)], { dogs: true, each(t) {
+      for (const call of pack.calls) {
+        const c = pack.list.find(q => q.x === call.x && q.z === call.z)
+        assert.ok(yardHeard('dog', call, s).level > 0 && c.pose.bark > .9)
+        if (heard.length) assert.ok(t - heard.at(-1).t > .8)
+        heard.push({ id: c.place.id, t })
+        if (interrupt) s.weather = 'rain'
+      }
+    } })
+    assert.deepEqual(heard.map(h => h.id), interrupt ? ['row'] : ['row', 'bay', 'row', 'bay'])
+  }
+})
+
 test('a watchdog listens to a whistle, then a neighbour may answer it once', () => {
   const s = { ...day, ...off(48) }, caller = { x: rx + 24, z: rz }
   for (const chance of [.25, .75]) {

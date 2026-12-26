@@ -74,10 +74,23 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
 
   // Look towards the sound straight away, but let the whistle or bark finish
   // before answering. Remember where it came from as the caller moves on.
-  function listen(c, { x, z }, whistle) {
+  function listen(c, { x, z, id }, whistle, replies) {
     if (c.quietUntil > time || c.alarm || c.full || c.petted || c.mode === 'rush' || c.mode === 'fetch') return
-    c.listen = { x, z, whistle, barkAt: time + between(.9, 1.3), until: time + (whistle ? 4.5 : 2.5) }
-    c.quietUntil = time + 7
+    c.listen = { x, z, whistle, id, replies, barkAt: time + between(.9, 1.3), until: time + (whistle ? 4.5 : 2.5) }
+    if (replies === undefined) c.quietUntil = time + 7
+  }
+  // At dusk one sometimes starts of its own accord. Only the two that
+  // started the exchange answer, and a visitor at either gate breaks it off.
+  function acrossYards(s) {
+    if (time < nextAnswer || s.timeOfDay !== 'evening' || indoors(s)) return
+    const quiet = c => c.mode === 'rest' && c.age > 12 && !(c.quietUntil > time)
+    for (const c of list) if (quiet(c) && hypot(s.x - c.x, s.z - c.z) < 65) {
+      const other = list.find(o => o !== c && quiet(o) && hypot(c.x - o.x, c.z - o.z) < 60)
+      if (!other) continue
+      listen(c, other, false, 3)
+      nextAnswer = time + between(72, 126)
+      break
+    }
   }
   function whistle(at) {
     let nearest, least = 35
@@ -147,7 +160,7 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
       // A visitor at the gate, a meal or a fright takes precedence over
       // a distant bark. Only a whistle can call a friendly dog over.
       const busy = c.alarm || c.petted || meat || c.full || mode === 'rush' || mode === 'greet'
-      if (time >= c.listen.until || busy || !c.listen.whistle && mode !== 'rest') c.listen = null
+      if (time >= c.listen.until || busy || !c.listen.whistle && (mode !== 'rest' || indoors(s))) c.listen = null
       else {
         who = c.listen
         mode = friend && who.whistle ? 'greet' : 'watch'
@@ -263,6 +276,10 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
       if (mode === 'watch' && c.listen.barkAt && time >= c.listen.barkAt) {
         bark(c, !c.listen.whistle)
         c.listen.barkAt = 0
+        if (c.listen.replies) {
+          const other = live.get(c.listen.id)
+          if (other && (other.mode === 'rest' || other.listen?.id === c.id)) listen(other, c, false, c.listen.replies - 1)
+        }
       }
     } else if (snarl > .5 && mode === 'watch') {
       c.growl = (c.growl ?? 0) - dt
@@ -370,6 +387,7 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
         else if (d > near + 15) live.delete(id)
       }
       list = [...live.values()]
+      acrossYards(s)
       // What a friend holds out counts as well.
       for (const q of people) if (q.gave && eats('dog', q.gave)) {
         const c = reachable(q)
