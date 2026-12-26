@@ -105,6 +105,7 @@ export function crackerHand(kind) {
   sparks.group.scale.setScalar(kind === 'owls' ? .5 : .42)
   model.add(sparks.group)
   const hand = carryHand(kind === 'owls' ? 'wrap' : 'pinch', model, kind)
+  const ignition = new T.Vector3()
   // `left` is the time to the bang in seconds, or 0 before it is lit.
   hand.userData.show = (left, reduced, there = true) => {
     const { fuse } = crackerKinds[kind]
@@ -112,10 +113,13 @@ export function crackerHand(kind) {
     sparks.group.visible = there && left > 0
     sparks.group.position.copy(model.userData.burn(left > 0 ? 1 - left / fuse : 0))
     if (left > 0) sparks.update(fuse - left, reduced)
+    return ignition.copy(sparks.group.position).multiply(model.scale).add(model.position)
   }
   return hand
 }
 
+// Roll the thumb off the wheel onto the gas lever, clear of the jet.
+const strikeWheel = ({ fingers }) => [{ fingers, thumb: [.12, -.19, .81, .41, .38] }]
 function flame() {
   const c = document.createElement('canvas')
   c.width = 32
@@ -133,7 +137,8 @@ function flame() {
   map.colorSpace = T.SRGBColorSpace
   const sprite = new T.Sprite(new T.SpriteMaterial({ map, depthWrite: false, blending: T.AdditiveBlending }))
   sprite.scale.set(.022, .044, 1)
-  sprite.position.y = .077
+  sprite.center.set(.5, 4 / 64)
+  sprite.position.y = .0535
   return sprite
 }
 
@@ -691,7 +696,9 @@ export function carryView(camera, ball) {
     let lift = 1
     // Draw the arm back while the button is held, then swing it through. What it
     // held is not counted any more, but it stays in the hand for a moment.
-    const way = throwWay(finds || meal), pull = reduced ? 0 : s.pull || 0
+    // A queued throw can wind up once the match has cleared the box.
+    const lighting = cracker && s.crackerLit > 0 ? crackerKinds[cracker].fuse - s.crackerLit : Infinity
+    const way = throwWay(finds || meal), pull = reduced ? 0 : (s.pull || 0) * smooth(lighting, .23, strikeTime)
     const thrown = reduced ? -1 : s.fling < Infinity ? s.fling : follow ? play.release : cracker && s.crackerThrow < swingTime ? s.crackerThrow : finds === 'burs' && s.burThrow < tossTime ? s.burThrow : -1
     if (thrown < 0) back = pull
     const arms = throwPose(way, back, thrown, s.flung), gone = reduced ? s.fling < Infinity : !arms.holds
@@ -729,35 +736,49 @@ export function carryView(camera, ball) {
       group.rotation.set(.1 - .16 * extend + shake * (.11 * beat - .04 * lead),
         .16 + .12 * extend, .13 - .05 * extend + shake * (.06 * beat - .03 * lead))
     } else if (cracker) {
-      const ease = T.MathUtils.smoothstep
       const owl = cracker === 'owls', left = s.crackerLit || 0
-      const lit = left > 0, since = lit ? reduced ? 1 : crackerKinds[cracker].fuse - left : -1
+      const lit = left > 0, since = lit ? reduced ? 1 : lighting : -1
       const away = reduced ? 1 : s.crackerThrow ?? 1
       if (lit) burning = left
-      // Reach across, strike or light it, then hold it well away.
-      const meet = lit ? ease(since, 0, .15) * (1 - ease(since, .25, .52)) : 0
-      const swipe = ease(since, .15, .25)
-      const size = Math.min(owl ? 2.35 : 2.8, camera.aspect * 3.1), wide = Math.min(1, camera.aspect)
-      group.scale.setScalar(h * size)
-      bangers[cracker].userData.show(since > .19 ? left : away < swingTime ? burning : 0, reduced)
-      const mix = (a, b, f) => a + (b - a) * f
-      const x = mix(camera.aspect * (.53 - .03 * narrow) - (lit ? .04 : 0), owl ? .16 : .1, meet)
-      const y = mix(-.56 + .15 * narrow + (lit ? .05 : 0), owl ? -.56 : -.6 + .2 * swipe, meet)
-      group.position.set(h * x, h * y, -.43)
-      group.rotation.set(-.12, 0, mix(.2, owl ? .38 : .92, meet))
-      // The next one comes up once the arm is out of sight.
-      if (away >= swingTime && away < throwTime) lift = ease(away, swingTime, throwTime)
-      // The other hand waits low, and comes up only to strike.
-      const up = reduced ? 0 : meet, whole = helper(cracker)
-      const low = lit ? ease(since, .25, .52) : away < throwTime ? 1 - ease(away, .2, throwTime) : 0
-      other.visible = up > 0 || (!owl && !narrow && low < 1)
-      other.scale.setScalar(h * size)
-      other.position.set(h * mix(-.62 * wide, owl ? -.16 : -.085, up), h * (mix(-1.02 - .5 * low, owl ? -.6 : -.5, up) - .4 * (1 - lift) * (1 - low)), -.43)
-      other.rotation.set(-.1, 0, mix(.12, owl ? -.42 : .06, up))
-      if (whole.userData.flame) {
-        whole.userData.flame.visible = since > .07 && since < .42
-        whole.userData.flame.scale.y = .044 + .006 * Math.sin(since * 70)
-      }
+      const size = h * Math.min(owl ? 2.35 : 2.8, camera.aspect * 3.1), wide = Math.min(1, camera.aspect)
+      const hand = bangers[cracker].userData, whole = helper(cracker)
+      const ignition = hand.show(since > .19 ? left : away < swingTime ? burning : 0, reduced)
+      // Both hands aim at the same working pose. Sweep the match head up
+      // the side of the box, or hold the tip of the fuse above the jet.
+      const meet = smooth(since, 0, .145) * (1 - smooth(since, .23, strikeTime))
+      const swipe = owl ? 0 : smooth(since, .145, .23)
+      const ready = lit ? smooth(since, .23, strikeTime) : +(away < swingTime)
+      const turn = mealTurn.setFromEuler(euler.set(-.12, owl ? -.18 : -.31, owl ? .64 : 1.16 + .1 * swipe))
+      spot.set(h * wide * (owl ? .16 : .1), -h * .54 + (owl ? 0 : size * .054 * (swipe - .5)), -.43)
+      group.scale.setScalar(size)
+      group.position.set(h * (camera.aspect * (.53 - .03 * narrow) - .04 * ready), h * (-.56 + .15 * narrow + .05 * ready), -.43).lerp(spot, meet)
+      group.rotation.set(-.12, 0, .2)
+      group.quaternion.slerp(turn, meet)
+      if (away >= swingTime && away < throwTime) lift = smooth(away, swingTime, throwTime)
+
+      // Solve from the actual burning point back to the left grip, even
+      // when the hands are scaled down on a portrait screen.
+      const up = smooth(since, .012, .145) * (1 - smooth(since, .23, strikeTime))
+      const low = lit ? smooth(since, .23, strikeTime) : away < throwTime ? 1 - smooth(away, .2, throwTime) : 0
+      const wait = !owl && !narrow
+      other.visible = up > 0 || (wait && low < 1)
+      other.scale.setScalar(size)
+      other.rotation.set(-.1, (owl ? -.14 : -.38) * up, .12 - (owl ? .62 : .05) * up)
+      spot.add(ignition.applyQuaternion(turn).multiplyScalar(size))
+      if (owl) {
+        mouth.set(0, .03 + whole.userData.flame.position.y, 0)
+        spot.y -= size * .024
+        const press = smooth(since, .047, .11) * (1 - smooth(since, .26, .33))
+        if (whole.userData.press !== press) {
+          flex(whole.children[0].children[0], 'wheel', strikeWheel, press)
+          whole.userData.press = press
+        }
+        const fire = smooth(since, .092, .145) * (1 - smooth(since, .23, .31))
+        whole.userData.flame.visible = fire > 0
+        whole.userData.flame.scale.set(.02 * fire, (.042 + .004 * Math.sin(since * 70)) * fire, 1)
+      } else mouth.set(.033, .021 + .058 * (swipe - .5), .006)
+      spot.sub(mouth.applyQuaternion(other.quaternion).multiplyScalar(size))
+      other.position.set(-h * .62 * wide, -h * (wait ? 1.02 + .56 * low : 1.62), -.43).lerp(spot, up)
     } else if (meal) {
       const { kind, way, lips, show, piece, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
@@ -854,15 +875,30 @@ export function carryView(camera, ball) {
         group.position.y += h * .05 * tug
         group.position.z += .035 * tug
         if (reach > 0) {
-          snackHand('string', popperString).visible = open
+          const string = snackHand('string', popperString), dt = age - swallow.pop
+          string.visible = open || !s.foodLeft
           other.visible = true
           other.scale.setScalar(size)
+          letOpen(inLeft.children[0], .22 * (1 - smooth(age, .22, .35)))
+          // Follow the actual tab to the instant the cord tears free.
+          // The pulling hand then carries on down while the tube kicks up.
           spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
-          // Until it tears free the tab itself leads the fingertips.
-          const released = smooth(age, swallow.pop, swallow.pop + .14)
-          spot.add(mouth.set(-h * .08 * released, -h * .2 * released, .02 * released))
+          const yank = smooth(dt, 0, .13), rebound = smooth(dt, .13, .32)
+          spot.x -= h * wide * (.21 * yank - .035 * rebound)
+          spot.y -= h * (.19 * yank - .09 * rebound + .08 * tug)
+          spot.z += .026 * yank - .035 * tug
           other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, reach)
-          other.rotation.set(-.3, .25, -.85 + .25 * twist)
+          other.rotation.set(-.3, .25, -.85 + .25 * twist - .22 * yank + .12 * rebound)
+          if (string.visible) {
+            // Keep the tab pinched. The free end swings over and settles.
+            const attached = meals[meal].userData.item.getObjectByName('string')
+            const swing = smooth(dt, 0, .29)
+            string.position.set(0, 0, 0)
+            string.scale.y = 1 + .16 * (1 - yank)
+            string.quaternion.copy(group.quaternion).multiply(attached.quaternion)
+            string.quaternion.slerp(mealTurn.setFromEuler(euler.set(0, 0, 2.76 + .35 * Math.sin(23 * dt) * (1 - rebound))), swing)
+            string.quaternion.premultiply(mealTurn.copy(other.quaternion).invert())
+          }
         }
       } else if (way === 'fold' && reach > 0) {
         // Bring the book between the hands, brace against the tear, and
@@ -1089,8 +1125,10 @@ export function carryView(camera, ball) {
       free = (s.mealRound ? 0 : 1 - smooth(since, 0, .08)) + smooth(s.mealAge, duration - .12, duration)
     } else if (s.eating < eatTime) {
       free = 1 - smooth(s.eating, 0, .12) + smooth(s.eating, eatTime - .16, eatTime)
+    } else if (s.crackerLit) {
+      free = 1 - smooth(lighting, 0, .12)
     } else if (s.strewing < strewTime || s.blowing < blowTime || s.laying < layTime || s.stoking < .5 ||
-      s.crackerLit || s.tapesUp || s.cast || s.binoculars || s.raised || s.spraying || s.reaching) free = 0
+      s.tapesUp || s.cast || s.binoculars || s.raised || s.spraying || s.reaching) free = 0
     if (thrown >= 0 || reduced) free = 0
     free *= (1 - smooth(pull, 0, .27)) * (1 - Math.max(s.canReach || 0, s.sparkReach || 0, s.roastReach || 0))
     const entry = free && age < pickupTime && pickupPose(age, play.pickup, steady)

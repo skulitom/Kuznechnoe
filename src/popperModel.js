@@ -110,4 +110,4 @@ export function paperPaint(more) {
 // One piece of confetti, as it comes out of a hole punch.
 export const flakeShape = () => new T.CircleGeometry(1, 10)
 // The string once it is out, from the finger and thumb up.
-export const popperString = () => new T.Mesh(once('loose', () => cord(.078, 0)), plain())
+export const popperString = () => new T.Mesh(once('loose', () => cord(0, end - foot).translate(0, foot - end, 0)), plain())
