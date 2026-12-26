@@ -87,6 +87,10 @@ function passing(p, walker) {
   return ahead < 1.8 ? 0 : ease(ahead, 1.55, 4.5)
 }
 
+// One trip per outing. Start on the last stretch of the inbound lane and
+// leave the scene where the road bends east, before it doubles back.
+const approach = 12, home = visit + 26.7
+
 export function lakeAngler(scene, floor, reduced, prepare) {
   let root, path, setPose, clock, last
   function hide() {
@@ -94,23 +98,33 @@ export function lakeAngler(scene, floor, reduced, prepare) {
     root.visible = false
     return true
   }
-  return (s, dt, { day, surface = floor, others } = {}) => {
-    if (s.mode !== 'walk' || !fishingDay(s, day) || hypot(s.x - park.x, s.z - park.z) > 154) {
+  return (s, dt, { day, surface = floor, others, outside = true } = {}) => {
+    if (!outside || s.mode !== 'walk' || !fishingDay(s, day)) {
       clock = undefined
+      last = undefined
+      return hide()
+    }
+    if (clock >= home) return false
+    if (hypot(s.x - park.x, s.z - park.z) > (reduced ? 88 : 154)) {
+      if (clock !== undefined) clock += dt
+      last = undefined
+      return hide()
+    }
+    let pace = 1
+    if (!reduced && last && (clock < 0 || clock > visit)) {
+      let limit = passing(last, s)
+      if (others) for (const friend of others) limit = min(limit, passing(last, friend))
+      pace = max(last.pace - 2.2 * dt, min(limit, last.pace + .78 * dt))
+    }
+    clock = (clock ?? -approach) + dt * pace
+    if (clock >= home) {
       last = undefined
       return hide()
     }
     if (reduced && root?.visible) return false
     path ??= ridePath()
-    const period = visit + path.duration
-    let pace = 1
-    if (last && clock > visit) {
-      let limit = passing(last, s)
-      if (others) for (const friend of others) limit = min(limit, passing(last, friend))
-      pace = max(last.pace - 2.2 * dt, min(limit, last.pace + .78 * dt))
-    }
-    clock = reduced ? 10.4 : ((clock ?? period - 12) + dt * pace) % period
-    const p = path.sample(max(0, clock - visit), surface)
+    const now = reduced ? 10.4 : clock
+    const p = path.sample(now < 0 ? path.duration + now : max(0, now - visit), surface)
     p.pace = pace
     p.lean *= pace * pace
     last = p
@@ -123,7 +137,7 @@ export function lakeAngler(scene, floor, reduced, prepare) {
       scene.add(root)
     }
     root.visible = true
-    setPose(p, clock)
+    setPose(p, now)
     return true
   }
 }
