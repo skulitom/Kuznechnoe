@@ -91,7 +91,7 @@ function poles({ H, frame, cable, rod }) {
 }
 
 export function ascentGround(ctx) {
-  const { H, frame, rod, strip, footway, downhill, apron, plants } = ctx
+  const { H, frame, strip, footway, downhill, apron, plants } = ctx
   stairs(ctx)
   poles(ctx)
   for (const [line, width] of bankWalks) {

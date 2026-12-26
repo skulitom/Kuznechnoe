@@ -245,7 +245,7 @@ function wires({ frame, H, rod, cable }) {
   }
 }
 
-function verge({ frame, H, plants, rod }, rand) {
+function verge({ H, plants }, rand) {
   // The first is a rowan. It frames the low shed without closing off the driveway.
   for (const [u, v, h, k] of [[8.17, 6.28, 5.42, 2.75], [5.21, 25.4, 9.4, 0], [19, 20, 6.3, 3],
     [15, 32.5, 8, 2], [25, 27, 8.9, 1], [26, 2.8, 5.9, 0], [28, 18, 7, -1], [18, -9, 4.7, 2]]) {
