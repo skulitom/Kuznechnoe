@@ -1,14 +1,18 @@
+import { previewWalker } from './previewWalker.js'
+import { inspectToken } from './inspectToken.js'
 import './phone.css'
 import './inventory.css'
 import './daySheet.css'
-import { daySheet, tickets } from './daySheet.js'
-import { chipCard, collectionNote, gearNote } from './collection.js'
+import { inventoryGrid, inventoryDrag, sizeCards } from './inventoryGrid.js'
+import { daySheet } from './daySheet.js'
+import { chipCard } from './collection.js'
 import './collection.css'
 import { improvements } from './retrofit.js'
 import { kerchiefCard, turnCloth } from './kerchief.js'
 import { dayContext } from './questTracker.js'
 import { showWatch } from './storyClock.js'
-import { pocketMirror } from './pocketMirror.js'
+import { gearCells, pocketMirror } from './pocketMirror.js'
+import { clips } from './wornTools.js'
 import { bagArt } from './bagArt.js'
 import { shoeNames, canChangeShoes } from './shoes.js'
 import { winds } from './compass.js'
@@ -133,7 +137,7 @@ import { socketRows } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
 import { isPart } from './partPlan.js'
 import { cassettes, deckId, isTape, tapeNumber } from './tapeList.js'
-import { changeClip, kinds as inPockets, space } from './lostPlan.js'
+import { changeWear, kinds as inPockets, space } from './lostPlan.js'
 import { secrets } from './secrets.js'
 import { tr, english, labelOf } from './language.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
@@ -245,7 +249,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, listen, hearing = () => true }) {
+export function makePhone({ modal, dialog, icon, reduced, aid, returnTo, installed, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, listen, hearing = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -276,7 +280,8 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
   }
   // Only replace the readout when it changes. Leave numbered pockets,
   // a drag in progress and the current side of the cloth alone.
-  let lastMirror
+  let lastMirror, cardSize
+  const preview = previewWalker({ s, bag, slot, reduced })
   const detail = node => node?.dataset.wear ? '[data-wear="' + node.dataset.wear + '"]' : '.mirrorStatus'
   function reflect() {
     const panel = modal.querySelector('.inventoryMirror')
@@ -287,17 +292,19 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
     const opened = panel.querySelector('details[open]'), active = document.activeElement
     let focus
     if (panel.contains(active)) {
-      if (active.matches('summary')) focus = detail(active.closest('details')) + ' summary'
+      if (active.matches('canvas.equipmentPortrait')) focus = 'canvas.equipmentPortrait'
+      else if (active.matches('summary')) focus = detail(active.closest('details')) + ' summary'
       else if (active.dataset.shoes) focus = '[data-shoes="' + active.dataset.shoes + '"]'
       else if (active.closest('.mirrorWear')) {
         const row = active.closest('.mirrorWear')
-        const key = ['clip', 'layer', 'light', 'draw', 'inspect', 'use', 'mirror-cloth'].find(k => active.hasAttribute('data-' + k))
+        const key = ['clip', 'layer', 'light', 'draw', 'inspect', 'use'].find(k => active.hasAttribute('data-' + k))
         focus = detail(row) + (key ? ' [data-' + key + '="' + active.getAttribute('data-' + key) + '"]' : ' summary')
-      } else focus = '[data-bandage]'
+      } else focus = active.hasAttribute('data-mirror-cloth') ? '[data-mirror-cloth]' : '[data-bandage]'
     }
     const list = panel.parentNode, top = list.scrollTop, offset = panel.scrollTop
     panel.innerHTML = html
-    showWatch(panel, s)
+    preview.mount(panel.querySelector('svg.equipmentPortrait'))
+    showWatch(panel, s, bag)
     const restore = opened && panel.querySelector(detail(opened))
     if (restore) restore.open = true
     panel.scrollTop = offset
@@ -307,14 +314,13 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
   const context = () => [dayContext(s, bag), s.tea?.cups.some(Boolean)].join()
   let shownContext
   const tick = () => {
-    showWatch(modal, s)
+    if (modal.querySelector('[data-token-scene]')) return
+    showWatch(modal, s, bag)
     if (page === 'inventory') {
       if (listen) for (const button of modal.querySelectorAll('[data-listen]')) button.disabled = !hearing()
       const slip = modal.querySelector('.daySlip')
       if (slip) {
         if (shownContext !== context()) return refresh()
-        const face = slip.querySelector('strong')
-        if (face.textContent !== s.watch.time) face.textContent = s.watch.time
       }
       return reflect()
     }
@@ -454,8 +460,6 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
     </div>${deck.fit === null ? '' : `<div class="deckFace fitted">${icon(CircuitBoard, 19)}<span>${text(food(fitIds[deck.fit]).name)}</span>
       <button data-fit="" ${still}>${tr('Вынуть', 'Take out')}</button></div>`}`
   }
-  // Ten numbered pockets, like the number row, and after them whatever has no number. A touchscreen
-  // has no number row, so there it only shows what you carry.
   function workshop() {
     const id = bench?.()
     if (!id) return ''
@@ -471,6 +475,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
       ${canFit && !fitted ? `<div class="itemActions"><button data-retrofit="${id}">${label}</button></div>` : ''}
     </section>`
   }
+  let clothOpen = false
   function inventory(used) {
     if (planning) {
       shownContext = context()
@@ -479,7 +484,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
           ${daySheet(s, bag, icon, bearingTo, bins?.())}
         </section>`
     }
-    const places = pockets(s, bag), keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
+    const places = pockets(s, bag).concat(gearCells(s, bag, slot())), keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
     const disabled = walking ? '' : 'disabled'
     // Number keys follow the tool even while it is clipped to the walker.
     // Spare binoculars still share a single cell in the bag.
@@ -505,10 +510,10 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
     const tile = (key, item) => {
       if (!item) return key ? `<div class="slot" data-key="${key}"><kbd>${key}</kbd></div>` : '<div class="slot"></div>'
       const { slot, shape, count, held } = item, name = item.name + (count === null ? '' : ', ' + count)
-      return `<button class="slot ${held ? 'held' : ''}" ${key ? `data-key="${key}"` : ''} data-item="${slot}"
+      return `<button class="slot ${held ? 'held' : ''}" ${key ? `data-key="${key}"` : ''} data-item="${slot}" ${item.wear ? 'data-wear-only' : ''}
         aria-pressed="${slot === chosen}" title="${name}" aria-label="${name}">${key ? `<kbd>${key}</kbd>` : ''}
         ${item.items.some(i => safe.includes(i.id)) ? `<i class="protected">${icon(LockKeyhole, 13)}</i>` : ''}
-        <u ${paint(item)}>${bagArt(item) || icon(shape, 25)}</u>${count === null ? '' : `<span>${count}</span>`}</button>`
+        <u ${paint(item)}>${item.art || bagArt(item) || icon(shape, 25)}</u>${count === null ? '' : `<span>${count}</span>`}</button>`
     }
     const planted = s.planted.length, aimed = planted && aimedRocket()
     const action = (data, label, key, off = disabled) =>
@@ -538,7 +543,16 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
         <button class="lay" data-put="${i.id}" aria-label="${tr('Положить', 'Put down')}" title="${tr('Положить', 'Put down')}" ${disabled}>${icon(ArrowDownToLine, 17)}</button></div>`).join('')}</div>
     </div>` : ''
     const card = group.length > 1 ? '' : group.map(item => {
+      if (item.wear) {
+        const limited = ['coat', 'hands', 'legs', 'feet'].includes(item.wear) && !canChangeShoes(s)
+        return `<div class="item"><div class="entry">${item.art}
+          <div><b>${item.name}</b><small>${item.use}</small></div>
+        </div><div class="itemActions"><button class="take" data-clip="${item.id}" data-equip="${item.wear}" ${limited ? 'disabled' : ''}>
+          ${tr('Надеть', 'Equip')}</button></div></div>`
+      }
       const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
+      const compatible = Object.entries(clips()).filter(([, options]) => options.includes(item.id)).map(([place]) => place)
+      const clip = !worn.includes(item.id) && (compatible.find(place => !bag.wornTools()[place]) ?? compatible[0])
       return `<div class="item">
       <div class="entry" ${paint(item)}>${bagArt(item) || icon(item.shape, 32)}
         <div><b>${item.name}${item.count === null ? '' : ' × ' + item.count}</b>
@@ -554,39 +568,36 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
         ${isPart(item.id) && s.deck?.mine ? action(`data-fit="${item.id}"`, tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled')) : ''}
         ${none ? '' : action(`data-put="${item.id}"`, deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down'), item.held ? 'Z' : '')}
         ${(extras[item.id]?.() ?? []).join('')}
+        ${clip ? action(`data-clip="${item.id}" data-equip="${clip}"`, tr('Закрепить', 'Equip'), '', '') : ''}
         ${keep(item.id)}
       </div>
-      ${item.id === mapperId ? tickets(s, bag, icon, bearingTo) : ''}
+
     </div>`
     }).join('')
-    const loose = keyed ? packed.filter(i => !i.key) : packed
-    const note = !walking ? tr('Предметы можно взять в руки на прогулке.', 'You can take items in hand on a walk.')
-      : keyed ? tr('Чтобы сменить цифру, перетащите предмет в другую ячейку или нажмите новую.', 'To change an item’s number, drag it to another slot or press the new number.') : ''
     const title = bag.pack ? tr('Рюкзак', 'Backpack') : tr('Карманы', 'Pockets')
-    const capacity = space(bag)
-    const cells = keyed ? Array.from(slotKeys).filter(key => !worn.includes(bag.itemAt(key)))
-      .map(key => tile(key, packed.find(i => i.key === key))) : []
-    cells.push(...loose.map(i => tile('', i)))
-    if (keyed) while (cells.length < slotKeys.length) cells.push(tile(''))
+    const capacity = space(bag), grid = inventoryGrid(packed, capacity, bag)
+    const cells = grid.map((item, i) => {
+      const key = item ? item.key : slotKeys[i]
+      const available = item || !worn.includes(bag.itemAt(key))
+      return tile(keyed && available ? key : null, item)
+    })
+    const note = !walking ? tr('Предметы можно взять в руки на прогулке.', 'You can take items in hand on a walk.')
+      : keyed ? tr('Первые десять ячеек — быстрый доступ. Перетаскивай вещи между сумкой и снаряжением.',
+        'The first ten slots have shortcuts. Drag items between your bag and equipment.')
+      : tr('Перетаскивай вещи между сумкой и снаряжением.', 'Drag items between your bag and equipment.')
+    const chip = !bag.neural && chipCard(s, bag, icon), bench = workshop()
+    const cloth = clothOpen && kerchiefCard(bag.kerchief, !!s.tea?.cups.at(-1), listen)
+    const info = cloth || (chip || '') + bench + card + kinds
     return `<div class="inventoryMirror"></div>
       <section class="inventoryBag" aria-label="${title}">
         <div class="packMeter">${icon(Backpack, 20)}<b>${title}</b>
           <progress value="${used}" max="${capacity}" aria-label="${title}"></progress><span>${used} / ${capacity}</span>
         </div>
-        ${!bag.neural ? chipCard(s, bag, icon) : ''}
-        ${workshop()}
-        <div class="slots ${keyed ? '' : 'loose'}">${cells.join('')}</div>
-        ${card}${kinds}
-        ${!packed.length && !place ? '<div class="emptyBag">' + tr('Здесь появятся ваши находки.', 'Things you pick up will appear here.') + '</div>' : ''}
-        ${bag.neural ? chipCard(s, bag, icon) : ''}
-        ${bag.parcel ? collectionNote(s, bag, icon, bearingTo, bins?.()) : ''}
-        ${s.overnight ? `<div class="overnight">${icon(LockKeyhole, 16)}<div>
-          <b>${tr('До утра', 'Overnight')}</b><small>${gearNote(s)}</small>
-          <small>${limit ? tr('Тайник', 'Storage') + ' ' + safe.length + ' / ' + limit +
-            (safe.length ? ' · ' + safe.map(titleOf).join(', ') : ' · ' + tr('Выберите припасы и нажмите на замок.', 'Select supplies and tap the lock.'))
-            : tr('В полночь припасы исчезнут. Почините часы в приборе на подстанции.', 'Loose supplies vanish at midnight. Repair the clock at the substation to keep a stack.')}</small></div></div>` : ''}
-        ${note && `<small class="slotHint">${note}</small>`}
-        ${kerchiefCard(bag.kerchief, !!s.tea?.cups.at(-1), listen)}
+        <div class="slots">${cells.join('')}</div>
+        <small class="slotHint">${note}</small>
+        <section class="itemPane">
+          <div class="cardWindow"><div class="cardFlow">${info || `<div class="emptyBag">${icon(Backpack, 44)}${tr('Здесь появятся ваши находки.', 'Things you pick up will appear here.')}</div>`}</div></div>
+        </section>
       </section>`
   }
   function cheats() {
@@ -619,7 +630,10 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
   const read = () => { if (page === 'achievements') fresh.clear() }
   function render(view, focus) {
     if (view !== page) read()
-    if (view !== 'inventory') planning = false
+    if (view !== 'inventory') {
+      if (page === 'inventory') preview.dispose()
+      planning = false
+    }
     const previous = view === 'inventory' && page === view && modal.querySelector('.inventoryMirror')
     const bagTop = previous && modal.querySelector('.inventoryBag').scrollTop
     const panelTop = previous && previous.scrollTop
@@ -646,6 +660,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
       ? `
       ${lakeWallpaper(bag.wallpaper)}
       <div class="phoneIntro"><h2>${title}</h2>
+        <div class="phoneClock"><time></time>${s.watch ? '<b>' + tr('Вторник · День ', 'Tuesday · Day ') + s.watch.day + '</b>' : ''}</div>
         <span>${icon(Footprints, 16)} ${tr('Шаги', 'Steps')} · ${steps}
           <button data-app="wallpaper" title="${tr('Обои', 'Wallpaper')}" aria-label="${tr('Обои', 'Wallpaper')}">${icon(Wallpaper, 16)}</button></span>
       </div>
@@ -690,14 +705,59 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
       root.querySelector('.inventoryBag').scrollTop = bagTop
     }
     tick()
+    if (view === 'inventory') sizeCards(root)
     if (focus) root.querySelector(focus)?.focus({ preventScroll: true })
     if (view === 'achievements') root.querySelector('.entry.fresh')?.scrollIntoView({ block: 'center' })
+  }
+  function applyWear(place, id, pos) {
+    const row = modal.querySelector(`[data-wear="${place}"]`)
+    if (!row) return false
+    const previous = row.querySelector('summary').dataset.equipped
+    if (id === previous) return true
+    if (!changeWear(s, bag, place, id)) {
+      const message = row.querySelector('[role=status]')
+      if (message && row.open) {
+        message.textContent = place === 'back' && !id
+          ? tr('Освободите место в карманах для рюкзака и его содержимого.', 'Make room in your pockets for the backpack and everything in it.')
+          : tr('Нет места. Сначала освободите ячейку в сумке.', 'Bag full. Free a space before taking this off.')
+      }
+      return false
+    }
+    if (id) bag.releaseCell(id)
+    if (previous && pos != null) bag.moveCells([previous, pos])
+    if (place === 'light') flashlightButton?.()
+    gearChanged?.()
+    planning = clothOpen = false
+    chosen = id ?? previous
+    const top = modal.querySelector('.phoneList').scrollTop
+    render('inventory', detail(row) + ' summary')
+    modal.querySelector('.phoneList').scrollTop = top
+    return true
+  }
+  function readCloth() {
+    if (!isOpen()) open('inventory')
+    modal.querySelector('.mirrorStatus')?.removeAttribute('open')
+    planning = false
+    clothOpen = true
+    render('inventory')
+    modal.querySelector('[data-kerchief]')?.focus({ preventScroll: true })
+  }
+  function inspect() {
+    if (!bag.hasToken || bag.neural || s.mode !== 'walk') return
+    if (!isOpen()) open('inventory')
+    inspectToken(modal.querySelector('.screen'), () => {
+      if (!bag.installChip()) return
+      installed?.()
+      planning = true
+      render('inventory', '[data-today]')
+      modal.querySelector('.inventoryBag').scrollTop = 0
+    }, reduced)
   }
   function open(view = 'home') {
     if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
     if (modal.open) return
     basePage = view
-    planning = false
+    planning = clothOpen = false
     // Start from what is in your hand.
     chosen = undefined
     chosenAt = 0
@@ -705,6 +765,11 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
     if (resumeLook) document.exitPointerLock()
     dialog(`<div class="screen"></div>`, 'phone')
     const root = modal.querySelector('.screen')
+    cardSize?.disconnect()
+    if (typeof ResizeObserver !== 'undefined') {
+      cardSize = new ResizeObserver(() => sizeCards(root))
+      cardSize.observe(root)
+    }
     render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
     clearInterval(timer)
     timer = setInterval(tick, 1000)
@@ -727,59 +792,29 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
       const error = root.querySelector('#cheatError')
       if (error) error.textContent = ''
     }
-    // Drag an item to another pocket to swap their numbers.
-    let drag, lastPick = -Infinity
-    const pocketUnder = e => document.elementsFromPoint(e.clientX, e.clientY).find(n => n !== drag.tile && n.matches('.slot[data-key], [data-equipped][data-key]'))
-    const mark = over => root.querySelectorAll('.slot, [data-equipped]').forEach(n => n.classList.toggle('over', n === over))
-    root.onpointerdown = (e) => {
-      const tile = e.target.closest('.slot[data-item]')
-      if (!tile || e.button || e.pointerType === 'touch') return
-      drag = { tile, x: e.clientX, y: e.clientY }
-    }
-    root.onpointermove = (e) => {
-      if (!drag) return
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y
-      if (!drag.moving && Math.hypot(dx, dy) < 6) return
-      if (!drag.moving) {
-        drag.moving = true
-        drag.tile.setPointerCapture(e.pointerId)
-        drag.tile.classList.add('dragging')
-      }
-      drag.tile.style.translate = `${dx}px ${dy}px`
-      mark(pocketUnder(e))
-    }
-    root.onpointerup = root.onpointercancel = (e) => {
-      if (drag?.moving) {
-        const { tile } = drag, over = e.type === 'pointerup' && pocketUnder(e)
-        if (over) renumber(tile.dataset.item, over.dataset.key)
-        else {
-          tile.classList.remove('dragging')
-          tile.style.translate = ''
-          mark()
-        }
-      }
-      drag = null
-    }
+    let lastPick = -Infinity
+    const position = tile => Array.prototype.indexOf.call(tile.parentElement.children, tile)
+    inventoryDrag(root, (from, to) => {
+      const source = from.closest('[data-wear]')?.dataset.wear, dest = to.closest('[data-wear]')?.dataset.wear
+      const id = from.dataset.item || from.dataset.equipped
+      if (dest) return applyWear(dest, id, source ? undefined : position(from))
+      if (source) return applyWear(source, to.dataset.item ?? null, position(to))
+      const moves = [[id, position(to)]]
+      if (to.dataset.item) moves.push([to.dataset.item, position(from)])
+      bag.moveCells(...moves)
+      chosen = id
+      clothOpen = false
+      lastPick = -Infinity
+      render('inventory', `[data-item="${id}"]`)
+    })
+    root.addEventListener('toggle', event => {
+      if (event.target.matches('.mirrorStatus, .mirrorWear')) sizeCards(root)
+    }, true)
     root.onclick = (event) => {
-      const wear = event.target.closest('.mirrorWear summary')
-      if (wear) {
-        const row = wear.parentElement
-        requestAnimationFrame(() => {
-          if (row.open) row.querySelector('.wearInfo').scrollIntoView({ block: 'nearest' })
-        })
-        return
-      }
       const b = event.target.closest('button')
       if (!b) return
       if (b.type === 'submit' && b.form) return
-      if (b.hasAttribute('data-install-chip')) {
-        if (s.mode !== 'walk' || !bag.installChip()) return
-        installed?.()
-        planning = true
-        render('inventory', '[data-today]')
-        root.querySelector('.phoneList').scrollTop = root.querySelector('.inventoryBag').scrollTop = 0
-        return
-      }
+      if (b.hasAttribute('data-inspect-token')) return inspect()
       if (b.hasAttribute('data-today')) {
         planning = !planning
         render('inventory', '[data-today]')
@@ -835,11 +870,9 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
         lastPick = event.timeStamp
         chosen = item
         if (twice) return root.querySelector('.take:enabled, .groceries [data-hold]:enabled')?.click()
-        const { scrollTop } = root.querySelector('.phoneList')
-        render('inventory', `[data-item="${item}"]`)
-        // On a low screen what can be done with it is further down.
-        root.querySelector('.phoneList').scrollTop = scrollTop
-        return root.querySelector('.phoneList .slots + .item')?.scrollIntoView({ block: 'nearest' })
+        clothOpen = false
+        root.querySelector('details[open]')?.removeAttribute('open')
+        return render('inventory', `[data-item="${item}"]`)
       }
       if (b.dataset.protect) {
         if (bag.mark(b.dataset.protect, s.overnight?.limit, s.overnight?.gear)) refresh()
@@ -851,48 +884,25 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
       }
       if (b.dataset.inspect) {
         planning = false
+        clothOpen = false
+        root.querySelector('details[open]')?.removeAttribute('open')
         chosen = b.dataset.inspect
         const selector = '.inventoryBag .itemActions [data-hold="' + chosen + '"]'
         render('inventory', selector)
-        root.querySelector(selector)?.closest('.item')?.scrollIntoView({ block: 'nearest' })
         return
       }
-      if (b.hasAttribute('data-clip')) {
-        const row = b.closest('.mirrorWear')
-        const id = b.dataset.clip || null
-        if (!changeClip(s, bag, row.dataset.wear, id)) {
-          const message = row.querySelector('[role=status]')
-          message.textContent = tr('Нет места. Сначала освободите ячейку в сумке.', 'Bag full. Free a space before taking this off.')
-          message.scrollIntoView({ block: 'nearest' })
-          return
-        }
-        planning = false
-        chosen = id ?? b.closest('details').querySelector('summary').dataset.equipped
-        const top = root.querySelector('.phoneList').scrollTop
-        render('inventory', detail(row) + (id ? ' [data-clip="' + id + '"]' : ' summary'))
-        root.querySelector('.phoneList').scrollTop = top
-        return
-      }
+      if (b.hasAttribute('data-clip')) return applyWear(b.dataset.equip || b.closest('.mirrorWear').dataset.wear, b.dataset.clip || null)
       if (b.dataset.draw) {
         if (bag.wornTools()[b.closest('.mirrorWear').dataset.wear] !== b.dataset.draw) return
         modal.close()
         return toggleItem(b.dataset.draw)
       }
-      if (b.dataset.layer) {
-        if (canChangeShoes(s) && bag.toggleLayer(b.dataset.layer)) reflect()
-        return
+      if (b.dataset.layer) return applyWear(b.dataset.layer, bag.layer(b.dataset.layer) ? null : b.dataset.layer)
+      if (b.hasAttribute('data-mirror-cloth')) return readCloth()
+      if (b.hasAttribute('data-kerchief')) {
+        turnCloth(b)
+        return sizeCards(root)
       }
-      if (b.hasAttribute('data-mirror-cloth')) {
-        if (planning) {
-          planning = false
-          render('inventory')
-        }
-        const card = root.querySelector('.kerchief')
-        card?.scrollIntoView({ block: 'nearest' })
-        card?.querySelector('[data-kerchief]')?.focus({ preventScroll: true })
-        return
-      }
-      if (b.hasAttribute('data-kerchief')) return turnCloth(b)
       if (b.dataset.listen) return hearing() && listen?.(b.dataset.listen, b)
       if (b.hasAttribute('data-bandage')) {
         if (aid?.bandage()) reflect()
@@ -902,10 +912,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
         retrofit(b.dataset.retrofit)
         return refresh()
       }
-      if (b.dataset.shoes) {
-        if (!canChangeShoes(s) || !bag.wear(b.dataset.shoes)) return
-        return reflect()
-      }
+      if (b.dataset.shoes) return applyWear('feet', b.dataset.shoes === 'street' ? null : b.dataset.shoes)
       if (b.dataset.put) {
         putDown(b.dataset.put)
         return refresh()
@@ -961,7 +968,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
   }
   // Something has changed hands while the page is open.
   function refresh() {
-    if (!isOpen()) return
+    if (!isOpen() || modal.querySelector('[data-token-scene]')) return
     if (page !== 'inventory') return
     const list = modal.querySelector('.phoneList'), from = list.contains(document.activeElement) && document.activeElement
     const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes', 'protect', 'return', 'saveStack', 'app'].includes(key)) || [], { scrollTop } = list
@@ -976,7 +983,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
     render('inventory', `[data-item="${id}"], [data-equipped="${id}"]`)
   }
   function number(e) {
-    if (page !== 'inventory') return
+    if (page !== 'inventory' || modal.querySelector('[data-token-scene]')) return
     if (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
       if (!e.repeat) {
@@ -987,7 +994,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
         const status = modal.querySelector('.mirrorStatus')
         status.open = !status.open
         status.querySelector('summary').focus({ preventScroll: true })
-        status.scrollIntoView({ block: 'nearest' })
+        sizeCards(modal)
       }
       return
     }
@@ -1008,6 +1015,8 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
     if (!timer || isOpen()) return false
     read()
     clearInterval(timer)
+    cardSize?.disconnect()
+    preview.dispose()
     timer = null
     return resumeLook
   }
@@ -1024,6 +1033,8 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
   }
   return {
     open,
+    inspect,
+    readCloth,
     close,
     back,
     won: id => fresh.add(id),

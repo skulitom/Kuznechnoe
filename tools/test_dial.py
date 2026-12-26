@@ -12,14 +12,14 @@ parts = ['kondensator', 'plata', 'transformator']
 
 def carry(context, stage=None):
     food = {part: 1 for part in parts}
-    saved = {'food': food}
+    saved = {'food': food, 'neural': True}
     if stage is not None:
         saved['dialParts'] = parts[:stage]
         saved['notes'] = {'devices': ['pogoda']}
         food['pogoda'] = 1
         for part in parts[:stage]:
             del food[part]
-    context.add_init_script("localStorage['kuznechnoe.tuesday.pocket.v1'] ??= " + json.dumps(json.dumps(saved)))
+    context.add_init_script("localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= " + json.dumps(json.dumps(saved)))
 
 
 def find(p):
@@ -64,10 +64,16 @@ def alone(pw):
         p.keyboard.press('Escape')
         p.keyboard.press('i')
         p.click('.slot[data-item=pogoda]')
+        p.click('.itemActions [data-clip=pogoda]')
+        p.wait_for_selector('.slot[data-item=watch]')
+        assert not p.locator('.slot[data-item=pogoda]').count()
+        p.click('[data-wear=watch] [data-equipped=pogoda]')
+        p.wait_for_selector('[data-wear=watch] [data-watch] strong')
+        p.click('[data-inspect=pogoda]')
         p.click('dialog [data-socket=""]')
         until(p, 's.dial.mine===2 && s.food.bag.transformator===1')
         p.click('dialog [data-socket=transformator]')
-        p.click('[data-use=dial]')
+        p.click('.itemActions [data-use=dial]')
         p.wait_for_selector('#menu')
         shot(p, 'night')
         p.keyboard.press('Escape')
@@ -120,6 +126,7 @@ def exchange(host, guest):
 
 def friends(pw):
     (b1, c1), (b2, c2) = browser(pw), browser(pw)
+    c2.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"neural":true}'""")
     carry(c1, 1)
     host = visit(c1, '?lang=en&game=tuesday')
     host.click('#together')

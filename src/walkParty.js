@@ -60,7 +60,7 @@ const round = (n) => Math.round(n * 1000) / 1000
 // Continuous motion, fuse timers and spray distance keep to the usual pace of
 // the steps. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
-  let hand, stance, seat, using, pet, hurts
+  let hand, stance, seat, using, pet, hurts, helmet, packedHelmet
   return (s, player, item) => {
     const next = s.onShoulders ? 'shoulders' : s.swimming ? round(s.crouch) >= .55 ? 'dipped' : 'swimming' : player.climbing ? 'climbing' :
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
@@ -68,7 +68,10 @@ export function poseActions() {
       s.cracker ? s.crackerLit > 0 : s.can ? !!s.spraying : s.lens ? !!s.binoculars :
       s.cast ? 'cast' : s.food === rodId ? s.line?.stage + s.line?.out : s.tapes ? 'tapes' : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
-    const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts
+    const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
+      helmet !== s.helmet || packedHelmet !== s.packedHelmet
+    helmet = s.helmet
+    packedHelmet = s.packedHelmet
     hurts = sore
     pet = s.petting
     hand = item
@@ -122,7 +125,7 @@ export function position(s, player) {
     ...((s.offer || s.tied) && { up: s.offer ?? 'tied' }),
     ...(s.hold && { hold: s.hold }),
     ...(s.flashlight && { torch: true }),
-    ...(s.helmet && { helmet: s.helmet }),
+    ...(s.helmet ? { helmet: s.helmet } : s.packedHelmet && { packedHelmet: s.packedHelmet }),
     ...(s.pc && { pc: s.pc }),
     ...(s.hid && { hid: true }),
     ...(soreness(s) && { sore: soreness(s) }),
@@ -259,6 +262,7 @@ export function readPosition(raw, short) {
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.torch === true) pose.torch = true
   if (readHelmet(p.helmet)) pose.helmet = p.helmet
+  else if (readHelmet(p.packedHelmet)) pose.packedHelmet = p.packedHelmet
   if (readScreen(p.pc)) pose.pc = p.pc
   if (p.hid === true) pose.hid = true
   if ([1, 2, 3].includes(p.sore)) pose.sore = p.sore
@@ -295,7 +299,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'dial', 'up', 'hold', 'torch', 'helmet', 'pc', 'hid', 'sore', 'busy']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'dial', 'up', 'hold', 'torch', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if (!!a.cast !== !!b.cast || a.cycle?.id !== b.cycle?.id) return true

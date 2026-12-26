@@ -10,7 +10,7 @@ export function standing(s, player) {
   }
 }
 
-function facing(place, at, portrait) {
+export function facing(place, at, portrait) {
   const heading = portrait ? (place.portraitHeading ?? place.heading) : place.heading
   if (heading != null) return -heading * Math.PI / 180
   if (place.id === 'station') return -14 * Math.PI / 180

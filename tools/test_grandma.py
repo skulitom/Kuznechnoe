@@ -112,8 +112,8 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
-            c.add_init_script("""localStorage['kuznechnoe.tuesday.pocket.v1'] ??= JSON.stringify({
-                food:{'home-tea':4, kryuk:1}})""")
+            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
+                neural:true, food:{'home-tea':4, kryuk:1}})""")
             if '--friends' in sys.argv:
                 invite(pw, c)
             else:

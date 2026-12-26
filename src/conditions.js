@@ -1,4 +1,7 @@
-import { ownName, story } from './gameMode.js'
+import { ownKey, ownName, story } from './gameMode.js'
+import { periods, savedStoryWatch } from './storyClock.js'
+
+export { periods }
 
 export const seasons = ['Spring', 'Summer', 'Autumn', 'Winter']
 export const skies = ['clear', 'overcast', 'rain', 'snow', 'mist', 'thunderstorm']
@@ -20,7 +23,6 @@ export function roofRunoff() {
     return seconds < end ? (end - seconds) / span : 0
   }
 }
-export const periods = ['morning', 'daytime', 'evening', 'night']
 export const events = ['none', 'new-year']
 const seasonIds = seasons.map(name => name.toLowerCase())
 
@@ -65,7 +67,20 @@ export function readPreference(key, browser = window) {
 
 export function loadPreferences(browser = window) {
   const read = key => readPreference(key, browser)
-  const saved = Object.fromEntries(Object.keys(fields).map(key => [key, read(key)]))
+  const watch = story() && savedStoryWatch(browser, ownKey('watch.v1'))
+  const saved = {}
+  if (story() && !watch) {
+    // An old sky alone is not a saved day. Clear both stores before the
+    // first watch save so the old weather cannot return on the next load.
+    for (const store of ['localStorage', 'sessionStorage']) {
+      try {
+        for (const key of Object.keys(fields)) browser[store].removeItem(own(key))
+      } catch { /* The new day still starts clear if storage is blocked. */ }
+    }
+  } else {
+    for (const key of Object.keys(fields)) saved[key] = read(key)
+    if (watch) saved.timeOfDay = watch.period
+  }
   // Invitations get the host's sky over the walk connection.
   const params = new URLSearchParams(story() ? '' : browser.location.search)
   return {

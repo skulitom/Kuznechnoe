@@ -10,6 +10,7 @@ import { strandPlay, strandShots, traceStrand } from '../src/strandPlay.js'
 import { strandSites } from '../src/strandSites.js'
 import { oldNorth, openGround } from '../src/outskirts.js'
 import { passOn, position, readPosition } from '../src/walkParty.js'
+import { tossPlay } from '../src/toss.js'
 import { eyeHeight, walker } from '../src/walk.js'
 import { sampler } from '../src/paving.js'
 import { gradePowerHouse } from '../src/powerHousePlan.js'
@@ -210,10 +211,16 @@ test('old saves load with contacts off and Explore keeps the original row', () =
 test('a device taken from a friend is remembered and takes no grocery space', () => {
   const saved = new Map(), store = { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v) }
   const open = () => pocket(() => {}, () => store)
+  const first = open(), toss = tossPlay({ s: {}, bag: first })
+  for (const id of [wireId, hookId]) assert.equal(toss.refuses({ k: id }), 'unlinked')
+  assert.ok(first.takeToken() && first.installChip())
   for (const id of [wireId, hookId]) {
     const bag = open()
+    const receiving = tossPlay({ s: {}, bag }), gift = { k: id, r: 1, to: 1 }
     assert.ok(single(id))
-    bag.buyFood(id)
+    assert.ok(!receiving.refuses(gift))
+    receiving.collect(gift)
+    assert.equal(receiving.refuses(gift), 'hand')
     bag.buyFood(id)
     assert.equal(bag.portions(id), 1)
     assert.equal(foodCount(bag), 0)

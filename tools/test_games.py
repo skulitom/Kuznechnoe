@@ -1,11 +1,12 @@
 """The two games in a real browser: the switch in the menu, a morning in bed, saves of their own, old links,
 and a friend who comes into the game of whoever invites. Build the game first, or give its address.
---alone and --friends run one half."""
+Choose a single case with --title, --alone or --friends."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
 import sys
 from playwright.sync_api import sync_playwright
+from game_start import loaded
 from pointer import ignore_real_mouse
 
 base = next((arg for arg in sys.argv[1:] if not arg.startswith('--')), 'https://example.test/Kuznechnoe/')
@@ -14,11 +15,7 @@ out.mkdir(exist_ok=True, parents=True)
 errors = []
 
 
-def loaded(p):
-    p.wait_for_selector('#loading', state='detached', timeout=120000)
-
-
-def visit(context, rest='?lang=en'):
+def visit(context, rest='?lang=en', *, menu=False):
     p = context.new_page()
     p.set_default_timeout(60000)
     ignore_real_mouse(p)
@@ -31,7 +28,10 @@ def visit(context, rest='?lang=en'):
             req.fulfill(path=file)
         p.route('https://example.test/Kuznechnoe/**', built)
     p.goto(base + rest, timeout=120000)
-    loaded(p)
+    if menu:
+        p.wait_for_selector('#mainMenu', timeout=120000)
+    else:
+        loaded(p)
     return p
 
 
@@ -68,6 +68,71 @@ def browser(pw):
     return b, c
 
 
+def title(pw):
+    """Start a second save, then load the original walk from the menu."""
+    b, c = browser(pw)
+    try:
+        c.add_init_script("""{
+            const old = 'kuznechnoe.tuesday.'
+            localStorage[old+'watch.v1'] = '9 1100'
+            localStorage[old+'crew.a001b002c003.pocket.v1'] = '{"pack":true}'
+            sessionStorage[old+'place'] = '{}'
+            localStorage[old+'computer.v1'] = 'notes'
+        }""")
+        p = visit(c, menu=True)
+        assert p.is_disabled('#menuLoad') and not p.locator('#menuContinue').count()
+        assert p.evaluate("""() => {
+            const old = 'kuznechnoe.tuesday.'
+            return !localStorage[old+'watch.v1'] && !localStorage[old+'crew.a001b002c003.pocket.v1']
+              && !sessionStorage[old+'place'] && localStorage[old+'computer.v1'] === 'notes'
+              && JSON.parse(localStorage['kuznechnoe.pocket.v1']).food.alenka === 4
+        }""")
+        p.click('#menuLanguage')
+        assert 'Новая игра' in p.inner_text('#menuNewGame')
+        p.click('#menuLanguage')
+        p.click('#menuSettings')
+        p.fill('[data-tune=name]', 'Lida')
+        p.click('#dismiss')
+        # A late winter save must not set the sky or the watch on a new walk.
+        p.evaluate("""() => {
+            const key = 'kuznechnoe.tuesday.v2.'
+            localStorage[key+'watch.v1'] = '4 1800'
+            localStorage[key+'season'] = 'winter'
+            localStorage[key+'weather'] = 'snow'
+            localStorage[key+'pocket.v1'] = '{"food":{"buratino":3}}'
+        }""")
+        p.reload(timeout=120000)
+        assert 'Day 4 · 18:00' in p.inner_text('#menuContinue')
+        with p.expect_navigation(timeout=120000):
+            p.click('#menuNewGame')
+        p.wait_for_selector('#loading', state='detached', timeout=120000)
+        fresh = state(p)
+        assert 'crew=' in p.url and fresh['watch']['day'] == 1 and fresh['watch']['time'].startswith('06:')
+        assert [fresh[k] for k in ('season', 'weather', 'timeOfDay', 'event')] == ['Summer', 'clear', 'morning', 'none']
+        assert not fresh['food']['bag']
+        p.click('#settings')
+        with p.expect_navigation(timeout=120000):
+            p.click('#goMainMenu')
+        p.click('#menuLoad')
+        rows = p.locator('.savedGames [data-slot]').all_inner_texts()
+        assert len(rows) == 2 and 'Day 1 · 06:' in rows[0] and 'Day 4 · 18:00' in rows[1], rows
+        p.keyboard.press('Escape')
+        assert 'Day 1 · 06:' in p.inner_text('#menuContinue')
+        p.click('#menuLoad')
+        p.locator('.savedGames [data-slot]').filter(has_text='Original story').click()
+        p.wait_for_selector('#loading', state='detached', timeout=120000)
+        old = state(p)
+        assert 'crew=' not in p.url and old['watch']['day'] == 4 and old['watch']['time'].startswith('18:')
+        assert [old[k] for k in ('season', 'weather', 'timeOfDay')] == ['Winter', 'snow', 'evening']
+        assert old['food']['bag'] == {'buratino': 3}
+        p.click('#settings')
+        p.click('#tuning')
+        assert p.input_value('[data-tune=name]') == 'Lida'
+        print('Title settings, retired progress and two independent story saves passed.', flush=True)
+    finally:
+        b.close()
+
+
 def alone(pw):
     b, c = browser(pw)
     p = visit(c)
@@ -92,7 +157,7 @@ def alone(pw):
     shot(p, 'beside-the-bed')
     stood = state(p)
     assert p.locator('#season').is_hidden()
-    p.evaluate("localStorage.setItem('kuznechnoe.tuesday.season', 'winter')")
+    p.evaluate("localStorage.setItem('kuznechnoe.tuesday.v2.season', 'winter')")
     p.wait_for_timeout(600)
     p.reload(timeout=120000)
     loaded(p)
@@ -162,9 +227,9 @@ def friends(pw):
 
 
 with sync_playwright() as pw:
-    only = [part for part in ('alone', 'friends') if '--' + part in sys.argv]
-    for part in (alone, friends):
-        if not only or part.__name__ in only:
-            part(pw)
+    cases = (title, alone, friends)
+    only = [part for part in cases if '--' + part.__name__ in sys.argv]
+    for part in only or cases:
+        part(pw)
 assert not errors, errors
 print('Games passed')

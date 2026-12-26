@@ -5,17 +5,31 @@ import { mapperId } from './mapperPlan.js'
 import { places } from './places.js'
 import { heldItem } from './pocket.js'
 import { stairBay, stairEntry, stairPoint } from './stairPlan.js'
+import { facing } from './walkView.js'
 
 // These are outdoor approaches. The map pin itself may be on a building,
 // across a ravine or hundreds of metres from the footpath.
-const stops = places.filter(p => ['power', 'marsh-bridge', 'quarry'].includes(p.id))
-const home = { id: 'home', walk: stairPoint(stairEntry.x, 4.5), heading: stairBay.angle * 180 / Math.PI, tilt: .05 }
+const stops = new Map(places.map(p => [p.id, p]))
+const home = { id: 'home', shortRu: 'Домой', name: 'Home', walk: stairPoint(stairEntry.x, 4.5), heading: stairBay.angle * 180 / Math.PI, tilt: .05 }
+export const mapEquipped = bag => story() && bag.neural && bag.portions(mapperId) > 0 && bag.wornTools().map === mapperId
 
-export function returnStop(id, bag) {
-  if (!story() || !bag.portions(mapperId)) return
+function learned(id, bag) {
   if (id === home.id) return bag.kerchief?.inside ? home : undefined
   // A friend's map can reveal a pin. Only this walker's own visits count.
-  if (bag.visited.has(id)) return stops.find(p => p.id === id)
+  if (bag.visited.has(id)) return stops.get(id)
+}
+
+export function returnStop(id, bag) {
+  if (mapEquipped(bag)) return learned(id, bag)
+}
+
+export function returnStops(bag) {
+  if (!mapEquipped(bag)) return []
+  const list = [...bag.visited].map(id => learned(id, bag)).filter(Boolean)
+  const label = p => tr(p.shortRu, p.name)
+  list.sort((a, b) => label(a).localeCompare(label(b), tr('ru', 'en')))
+  if (learned(home.id, bag)) list.unshift(home)
+  return list
 }
 
 export function returnObstacle(s, player, health, carrying) {
@@ -34,5 +48,5 @@ export function returnLanding(id, bag, player, others) {
   if (!place) return
   const open = (x, z) => !indoors(x, z) && others.every(p => Math.hypot(p.x - x, p.z - z) >= 1)
   const at = player.start(...place.walk, 2, false, false, 0, open)
-  if (!at.error) return { x: at.x, z: at.z, yaw: -place.heading * Math.PI / 180, pitch: place.tilt, stairStep: 0 }
+  if (!at.error) return { x: at.x, z: at.z, yaw: facing(place, at), pitch: place.tilt ?? .018, stairStep: 0 }
 }

@@ -5,7 +5,6 @@ import { crew } from './gameMode.js'
 import { expressAvailable } from './feeder.js'
 import { food } from './foodPlan.js'
 import { tr } from './language.js'
-import { mapperId } from './mapperPlan.js'
 
 // Coordinates survive reordering the list of openings.
 export const binKey = ({ x, z }) => Math.round(x * 100) + ',' + Math.round(z * 100)
@@ -45,22 +44,17 @@ const token = `<svg viewBox="0 0 96 90" aria-hidden="true" class="mineToken">
     <path stroke="#f6d897" stroke-width="1.2" d="m38 35 23 17M54 35l-9 6"/>
     <text font-family="monospace" font-weight="bold" font-size="14" x="46" y="70" text-anchor="middle" fill="#60391a">7–20</text>
   </g>
-  <g transform="rotate(12 71 59)">
-    <rect x="63" y="41" width="26" height="35" rx="6" fill="#397366" stroke="#183e39" stroke-width="2"/>
-    <path stroke="#fbe4a7" stroke-width="3" d="M64 48h7m-7 6h7m-7 6h7m-7 6h7m10-18h7m-7 6h7m-7 6h7m-7 6h7"/>
-    <rect x="70" y="47" width="12" height="23" rx="2" fill="#213936"/><circle cx="76" cy="53" r="2" fill="#97f3cd"/>
-  </g></svg>`
+</svg>`
 
 export function chipCard(s, bag, icon) {
-  if (!s.watch || !bag.noted.devices.has(mapperId)) return ''
+  if (!s.watch || !bag.hasToken) return ''
   if (bag.neural) return `<div class="chipActive">${icon(Compass, 17)}
-    <span>${tr('Нейрочип · Компас и метки включены', 'Neural chip · Compass and pointing online')}</span>${icon(Check, 16)}</div>`
+    <span>${tr('ИИ · Приборы вне цикла. Компас и метки включены', 'Neural AI · Devices exempt from reset. Compass and pointing online.')}</span>${icon(Check, 16)}</div>`
   return `<section class="chipCard">${token}<div>
-    <small>${tr('ТАБЕЛЬНАЯ · 7–20', 'SHIFT OFFICE · 7–20')}</small>
+    <small>${tr('РОВНОЕ · 7–20', 'ROVNOYE · 7–20')}</small>
     <b>${tr('Шахтёрский жетон', 'Miner’s token')}</b>
-    <p>${tr('Нейрочип в жетоне крепится за ухом. Добавляет компас и метки там, куда показывают друзья.',
-      'A neural chip clips behind your ear. It adds a compass and marks the spots your friends point to.')}</p>
-    <button data-install-chip ${s.mode === 'walk' ? '' : 'disabled'}>${tr('Установить чип', 'Install chip')}${icon(ArrowRight, 16)}</button>
+    <p>${tr('Принтер выдал талон на завтра. На нём тот же номер.', 'The printer issued a slip for tomorrow. Same number.')}</p>
+    <button data-inspect-token ${s.mode === 'walk' ? '' : 'disabled'}>${tr('Осмотреть жетон', 'Examine token')}${icon(ArrowRight, 16)}</button>
     </div></section>`
 }
 
@@ -70,8 +64,7 @@ export function gearNote(s) {
     : tr('Снаряжение числится на смене. В полночь его не заберут.', 'Your gear is still on shift. Midnight leaves it alone.')
   return s.neural ? tr('Отметься у старого телевизора напротив дома, чтобы сберечь снаряжение.',
     'Register at the old TV across from home to keep your gear.')
-    : tr('Снаряжение заберут в полночь. Присмотрись к старому телевизору у баков.',
-      'Gear resets at midnight. Take a closer look at the old TV by the bins.')
+    : tr('В полночь снаряжение исчезнет.', 'Gear resets at midnight.')
 }
 
 export function collectionNote(s, bag, icon, bearingTo, bins = []) {

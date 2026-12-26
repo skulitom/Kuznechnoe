@@ -19,6 +19,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [tr('Два пальца', 'Pinch'), tr('приблизить', 'zoom')],
         [tr('Прыжок', 'Jump'), tr('и вперёд, чтобы забраться на уступ, дерево или лестницу', 'and move forward to get up on a ledge, a tree or a ladder')],
         [tr('Присесть', 'Crouch'), tr('держите или коснитесь; в воде нырнуть, с дерева спрыгнуть', 'hold it or tap it; dives in water, lets go of a tree')],
+        [tr('Телефон', 'Phone'), tr('на экране видно время', 'see the current time on the screen')],
         [tr('Облачко', 'Speech bubble'), tr('сказать что-нибудь друзьям', 'say something to friends')],
       ]
     : [
@@ -32,11 +33,12 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('1') + '–' + keys('0'), tr('достать или убрать предмет', 'take out or put away an item')],
         [keys(wheel), tr('следующий предмет, в бинокле — ближе и дальше', 'next item, or zoom through the binoculars')],
         [keys('I'), tr('инвентарь', 'inventory')],
-        [keys('Q'), tr('телефон', 'phone')],
+        [keys('Q'), tr('телефон и текущее время', 'phone and current time')],
         ...(mapped ? [[keys('M'), tr('карта и обратно', 'map and back')]] : []),
         [keys('F'), tr('фонарик', 'flashlight')],
         [keys('V'), tr('помахать, в инвентаре — открыть зеркальце', 'wave, or open the pocket mirror in inventory')],
-        [keys('T'), tr('крикнуть друзьям, потом цифра', 'call out to friends, then a digit')],
+        [keys('T'), tr('взглянуть на наручные часы', 'check your wristwatch')],
+        [keys('U'), tr('крикнуть друзьям, потом цифра', 'call out to friends, then a digit')],
         [keys('Enter'), tr('сказать друзьям своими словами', 'say something in your own words')],
         [keys('N'), tr('звук', 'sound')],
         [keys('G'), tr('полный экран', 'fullscreen')],
@@ -46,7 +48,6 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
   if (tale) {
     walk.push(
       [tr('На сегодня', 'Today'), tr('откройте инвентарь, чтобы выбрать, куда пойти', 'open Inventory to plan your next trip')],
-      [tr('Часы', 'Watch'), tr('в инвентаре показывают день и время', 'check the day and time in Inventory')],
     )
   }
   const view = touch
@@ -63,8 +64,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
       ]
   const chart = [
     ...tale
-      ? [[tr('Вернуться', 'Return'), tr('со своей картой откройте «На сегодня» в инвентаре. Сначала отдохните и встаньте на твёрдую землю на улице.',
-        'With your own map, open Today in Inventory for return trips. Rest first and stand on firm ground outside.')]]
+      ? [[tr('Телепортация', 'Teleport'), tr('со своей картой в снаряжении выберите место, где уже были, на карте или в разделе «На сегодня» в инвентаре.',
+        'Equip your own map. Choose a place you’ve visited on the map or under Today in Inventory.')]]
       : [[touch ? tr('Коснуться', 'Tap') : tr('Щёлкнуть', 'Click'), tr('выбрать точку старта', 'pick a starting point')]],
     ...(touch
       ? [
@@ -88,7 +89,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('R'), tr('поставить и поджечь ракету, толщина краски', 'plant and light a rocket, paint width')],
         [keys('Z'), tr('положить то, что в руке: на землю, на стол или на другую вещь', 'put down what you hold, on the ground, a table or another thing')],
         [keys('P'), tr('включить или остановить магнитофон, даже в рюкзаке', 'play or stop the cassette player, even in the bag')],
-        [keys('T'), tr('своё видео у телевизора', 'your own video at the TV')],
+        [keys('O'), tr('своё видео у телевизора', 'your own video at the TV')],
         [keys('J') + keys('L'), tr('повернуть камеру', 'turn the camera')],
       ]
   // Only for somebody who has one plugged in.
@@ -99,7 +100,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('A'), tr('прыгнуть, забраться на уступ или дерево', 'jump, get up on a ledge or a tree')],
         [keys('B'), tr('присесть, спрыгнуть с дерева, в воде нырнуть', 'crouch, let go of a tree, dive in water')],
         [keys('X'), tr('то, что в подсказке', 'what the prompt says')],
-        [keys('Y'), tr('телефон', 'phone')],
+        [keys('Y'), tr('телефон и текущее время', 'phone and current time')],
         [keys('RT'), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
         [keys('LT'), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],
         [keys('LB RB'), tr('другой предмет или пустая рука', 'another item, or an empty hand')],
@@ -120,8 +121,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         'Each day runs from 06:00 to midnight. Inventory pauses the clock when you’re alone. Friends share one clock.'),
       tr('В полночь вы проснётесь дома. Чтобы начать утро раньше, выберите «Уснуть» в меню. Открытия останутся с вами. Перед сном проверьте в инвентаре, какие припасы сохранятся.',
         'At midnight you wake up at home. Choose Sleep in the menu to start the next morning early. Discoveries stay with you. Check Inventory before bed to see which supplies will last.'),
-      tr('Указывать рукой можно сразу. Компас и метки на предметах появятся у тех, кто установит чип в инвентаре.',
-        'Everyone can point by hand. Installing the chip in Inventory adds a compass and shows where friends point.'),
+      tr('Заметили что-то интересное? Освободите руку и укажите друзьям на находку.',
+        'Spotted something? Free up a hand to point it out to friends.'),
       tr('Надетые вещи освобождают место в рюкзаке. В зеркальце видны травмы и действие снаряжения.',
         'Equipping an item frees up bag space. Check the pocket mirror for injuries and the effects of your gear.'),
       tr('Сначала остановите кровь. Перекус поможет восстановить силы на ходу, а домашний чай или горячее блюдо подействуют дольше.',
@@ -139,7 +140,9 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     tr('Крупу, пельмени, чай и овощи приготовьте на плите в квартире: дом Новостроек, 4. Колбасой и рыбой угостите кошку.', 'Cook grains, pelmeni, tea and vegetables on the stove in the flat at 4 Novostroyek. Share sausage and fish with a cat.'),
     tr('Купите пакет семечек и насыпьте горсть у магазина или во дворе: слетятся голуби. Стойте спокойно, и их станет больше. Семечки можно и погрызть самому.', 'Buy a packet of sunflower seeds and scatter a handful by a shop or in a courtyard, and the pigeons will come. Stand still and more of them join in. You can eat the seeds yourself, too.'),
     tr('В той же квартире работают телевизор и компьютер: порисуйте или сыграйте в «Сапёра».', 'The TV and the computer in the same flat both work: draw a picture or play Minesweeper.'),
-    tr('Радиодетали валяются у мусорных баков. Некоторые подходят к другим вещам, и вместе получается новый инструмент: возьмите деталь в руку и попробуйте вставить.', 'Radio parts lie about by the bins. Some of them fit other things, and the two become a new tool: hold a part and try to put it in.'),
+    tale ? tr('Если у прибора пустое гнездо, возьмите подходящую деталь в руку и попробуйте её вставить.',
+      'If a device has an empty socket, hold a matching part and try fitting it.')
+    : tr('Радиодетали валяются у мусорных баков. Некоторые подходят к другим вещам, и вместе получается новый инструмент: возьмите деталь в руку и попробуйте вставить.', 'Radio parts lie about by the bins. Some of them fit other things, and the two become a new tool: hold a part and try to put it in.'),
     tr('Всё, что в руке, можно бросить другу: он поднимет.', 'Whatever is in your hand can be thrown to a friend, who can pick it up.'),
     tr('На пляже Окунёвки есть турник: повисните и подтягивайтесь. Сделайте шаг, чтобы отпустить.', 'There are pull-up bars on Okunovka beach. Hang on and pull yourself up, then take a step to let go.'),
     tr('Зимой посмотрите на рыхлый снег у ног, чтобы слепить снежок.', 'In winter, look down at loose snow in a drift to make a snowball.'),

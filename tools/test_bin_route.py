@@ -9,19 +9,39 @@ def get_up(p):
     until(p, '!s.seated')
 
 
-def exercise(p):
-    get_up(p)
-    assert state(p)['timeOfDay'] == 'morning'
-    go(p, 1190.3, 113.4, 1189.944, 114.790, 46)
-    take(p, 'device')
-    until(p, 's.mapper.mine')
+def take_token(p):
+    # The desk beside the sofa bed, upstairs in the flat.
+    p.evaluate("location.hash='walk=61.12215401,29.88247935,309.27,30.67,65,25'")
+    take(p, 'take the mine token')
+    p.wait_for_selector('[data-token-scene=front]')
+    assert not p.locator('[data-install-chip]').count()
+    p.click('[data-stow-token]')
+    p.click('#dismiss')
+
+
+def install_chip(p):
     # A free mouse also hides the compass in CSS. Check the device's own switch.
     assert p.locator('#compass[hidden]').count() == 1
     p.keyboard.press('i')
+    p.click('[data-inspect-token]')
+    p.click('[data-turn-token]')
+    assert not p.locator('[data-install-chip]').count()
+    p.click('[data-open-seal]')
     p.click('[data-install-chip]')
+    p.click('[data-token-finish]')
     p.click('#dismiss')
     p.wait_for_selector('#compass:not([hidden])', state='attached')
     until(p, 's.phone.neural')
+
+
+def exercise(p):
+    get_up(p)
+    assert state(p)['timeOfDay'] == 'morning'
+    take_token(p)
+    install_chip(p)
+    go(p, 1190.3, 113.4, 1189.944, 114.790, 46)
+    take(p, 'device')
+    until(p, 's.mapper.mine')
     go(p, 1190.0, 113.816, 1189.498, 114.930, 40)
     take(p, 'register')
     until(p, 's.watch.gear')
@@ -54,7 +74,7 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
-            c.add_init_script("""localStorage['kuznechnoe.tuesday.pocket.v1'] ??= JSON.stringify({
+            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
                 food:{alenka:2, buratino:3}, pack:true})""")
             exercise(visit(c, '?game=tuesday&lang=en'))
         finally:

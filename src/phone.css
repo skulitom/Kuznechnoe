@@ -1523,28 +1523,6 @@ div.slot {
   .mirrorHeading > span {
     margin-left: auto;
   }
-  .mirrorHeading time:not(:empty) {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: #ffdc9e;
-    background: #ffcc7712;
-    padding: 2px 7px;
-    border: 1px solid #ffcc7733;
-    border-radius: 8px;
-    font-weight: 620;
-    font-variant-numeric: tabular-nums;
-  }
-  .mirrorHeading time:not(:empty)::before {
-    content: '';
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    border: 1px solid currentColor;
-    background:
-      linear-gradient(currentColor 0 0) center 2px / 1px 3px no-repeat,
-      linear-gradient(currentColor 0 0) 4px center / 3px 1px no-repeat;
-  }
   .mirrorWardrobe {
     --tile: 20%;
     --high: clamp(44px, 15.6dvh - 54px, 60px);
@@ -1686,6 +1664,13 @@ div.slot {
   margin-left: auto;
   text-align: right;
 }
+.mirrorGear [data-mirror-cloth] {
+  margin-left: auto;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff1;
+  color: var(--highlight);
+}
 .mirrorGear span {
   flex: none;
   font-size: 12px;
@@ -1708,4 +1693,26 @@ div.slot {
 }
 .mirrorNotes.spare {
   --highlight: var(--faint);
+}
+
+.phoneClock {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 7px 0 1px;
+}
+.phoneClock time {
+  font-size: clamp(29px, 6.1dvh, 44px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -1.5px;
+  line-height: 1;
+}
+.phoneClock b {
+  font-size: 12px;
+  max-width: 95px;
+  line-height: 1.35;
+}
+@media (height < 590px) {
+  .phoneIntro .phoneClock { display: none }
 }

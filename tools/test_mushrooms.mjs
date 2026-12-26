@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { dishOf, recipes } from '../src/cookPlan.js'
 import { onStick } from '../src/firePlan.js'
-import { edible, food, isFood, remainder } from '../src/foodPlan.js'
+import { edible, food, foodIds, isFood, remainder } from '../src/foodPlan.js'
 import { foodModel } from '../src/foodModel.js'
 import { treeIndex } from '../src/fallenSticks.js'
 import { foodPlay } from '../src/foodPlay.js'
@@ -139,7 +139,7 @@ test('they wait for their season', () => {
 
 test('all the mushrooms share one place in the pockets', () => {
   const { bag, s, play, look } = forager(mushroomIds.map(id => at(id, 0, -1.2)))
-  const shopping = ['alenka', 'babaev', 'mishka', 'korovka', 'zefir', 'halva', 'potato', 'onion', 'carrot', 'pepsi']
+  const shopping = foodIds.slice(0, space(bag))
   for (const id of shopping) if (kinds(s, bag).length < space(bag) - 1) bag.buyFood(id)
   assert.equal(kinds(s, bag).length, space(bag) - 1)
   look(at('bely', 0, -1.2))

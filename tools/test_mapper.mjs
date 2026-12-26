@@ -9,6 +9,7 @@ const { play } = await import('../src/gameMode.js')
 play('tuesday')
 const { cell, readCells, sight, trodden, writeCells } = await import('../src/trodden.js')
 const { mapperModel, mapperSize, syncMappers } = await import('../src/mapperModel.js')
+const { mapperPlay } = await import('../src/mapperPlay.js')
 const { lampAt, lampPeriod, mapperId, mapperSpot } = await import('../src/mapperPlan.js')
 const { fits, lost, lostPlay } = await import('../src/lostPlan.js')
 const { food, foodIds, single } = await import('../src/foodPlan.js')
@@ -65,9 +66,9 @@ test('each game has a map of its own, and it is still there tomorrow', () => {
   const map = trodden()
   map.mark(1200, 90)
   map.save()
-  assert.deepEqual([...store.keys()], ['kuznechnoe.tuesday.walked.v1'])
+  assert.deepEqual([...store.keys()], ['kuznechnoe.tuesday.v2.walked.v1'])
   assert.equal(trodden().known(1200, 90), true)
-  store.set('kuznechnoe.tuesday.walked.v1', '{"no":1}')
+  store.set('kuznechnoe.tuesday.v2.walked.v1', '{"no":1}')
   assert.equal(trodden().order.length, 0)
   store.clear()
 })
@@ -81,6 +82,10 @@ test('the device lies by the old television, clear of everything else, and only 
   const s = { mode: 'walk', x, z: z - 1.2, yaw: Math.PI, pitch: .8, season: 1, jump: 0 }
   const player = { surface: () => 20, climbing: false }, bag = pocket()
   const find = () => lostPlay({ s, player, bag, ground: () => 20 }).target()?.id
+  assert.equal(find(), undefined)
+  assert.ok(bag.takeToken())
+  assert.equal(find(), undefined, 'the token must be installed')
+  assert.ok(bag.installChip())
   assert.equal(find(), mapperId)
   play('explore')
   assert.equal(find(), undefined)
@@ -110,11 +115,37 @@ test('it always fits in the bag, there is one of it, and friends name it by its 
   assert.equal(read({ mapper: true }).mapper, true)
 })
 
+test('a friend can share the map screen only after this walker links up', t => {
+  installCanvas()
+  t.mock.method(document, 'createElement', () => ({
+    getContext: () => ({ createImageData: () => ({ data: [] }), putImageData() {} }),
+  }))
+  const s = { mapper: false }, data = { areas: [], roads: [], buildings: [], lakes: [], rails: [] }
+  const bag = pocket(), friend = { mapper: true }
+  const map = mapperPlay({ s, data, bag, company: () => [friend] })
+  assert.equal(map.at, false)
+  assert.ok(bag.takeToken())
+  assert.equal(map.at, false)
+  assert.ok(bag.installChip())
+  assert.equal(map.at, true)
+  assert.equal(bag.portions(mapperId), 0)
+  assert.equal(bag.noted.devices.has(mapperId), false)
+  friend.mapper = false
+  assert.equal(map.at, false)
+  store.clear()
+})
+
 test('a map passed by a friend is a personal discovery, even after leaving it on the ground', () => {
   store.clear()
   const bag = pocket()
   const toss = tossPlay({ s: {}, bag })
-  toss.collect({ k: mapperId, r: 1, to: 1 })
+  const gift = { k: mapperId, r: 1, to: 1 }
+  assert.equal(toss.refuses(gift), 'unlinked')
+  assert.ok(bag.takeToken())
+  assert.equal(toss.refuses({ k: mapperId }), 'unlinked')
+  assert.ok(bag.installChip())
+  assert.ok(!toss.refuses(gift))
+  toss.collect(gift)
   assert.ok(bag.noted.devices.has(mapperId))
   assert.equal(toss.refuses({ k: mapperId }), 'hand')
   bag.buyFood(mapperId)
@@ -129,12 +160,19 @@ test('a map passed by a friend is a personal discovery, even after leaving it on
   store.clear()
 })
 
-test('a carried map from an earlier save is remembered on the first drop', () => {
-  store.set('kuznechnoe.tuesday.pocket.v1', JSON.stringify({ food: { [mapperId]: 1 } }))
+test('a stray map cannot grant a token or escape the reset without a link', () => {
+  store.set('kuznechnoe.tuesday.v2.pocket.v1', JSON.stringify({ food: { [mapperId]: 1 } }))
   const bag = pocket()
   assert.ok(bag.noted.devices.has(mapperId))
-  bag.eatFood(mapperId)
-  assert.ok(pocket().noted.devices.has(mapperId))
+  assert.ok(!bag.hasToken && !bag.neural && !bag.installChip())
+  bag.nextDay({ gear: false, limit: 0 })
+  const next = pocket()
+  assert.equal(next.portions(mapperId), 0)
+  assert.ok(!next.hasToken && !next.neural)
+  assert.ok(!pocket().noted.devices.has(mapperId))
+  assert.ok(!pocket().hasToken)
+  store.set('kuznechnoe.tuesday.v2.pocket.v1', JSON.stringify({ neural: true }))
+  assert.ok(pocket().neural && pocket().hasToken)
   store.clear()
 })
 

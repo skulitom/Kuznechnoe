@@ -727,6 +727,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   function refuses({ k, n = 1 }) {
     // One of each on a stick at a time.
     if ((isSkewer(k) || single(k)) && bag.portions(k)) return 'hand'
+    if (story() && isDevice(k) && !bag.neural) return 'unlinked'
     if (!fits(k)) return 'bag'
     if (isFind(k)) return s[k] + n > handful[k] && 'hand'
     if (isFood(k) && !isDevice(k)) return foodCount(bag) >= roomFor && 'bag'

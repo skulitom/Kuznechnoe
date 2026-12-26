@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 from playwright.sync_api import sync_playwright
+from game_start import loaded
 from pointer import ignore_real_mouse
 
 base = "https://example.test/Kuznechnoe/"
@@ -62,7 +63,7 @@ def open_view(mobile=False, fallback=False):
     HTMLCanvasElement.prototype.getContext=function(kind,...rest){return kind==='webgl2'?null:ctx.call(this,kind,...rest)}"""
         )
     page.goto(url)
-    page.wait_for_selector("#loading", state="detached", timeout=load_timeout)
+    loaded(page, timeout=load_timeout)
     if not fallback:
         # The photographs for the shelves of the market come after everything else.
         page.wait_for_function("""() => ['lemonade', 'korochki'].every(name =>
@@ -733,7 +734,8 @@ def inventory(mobile=False):
     use('.slot[data-item=rockets]')
     shot('mobile-inventory' if mobile else 'inventory')
     if mobile:
-        assert p.locator('.slot').count() == 2
+        assert p.locator('.slot').count() == 20
+        assert p.locator('.slot[data-item]').count() == 2
         assert p.locator('[data-wear=neck] [data-equipped=lens]').count() == 1
         use('.take')
     else:

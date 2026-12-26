@@ -140,6 +140,9 @@ test('whoever stands right below is hit, a helmet makes it a click, and nobody i
   safe.run(3)
   assert.ok(safe.sounds.some(([kind]) => kind === 'helm'))
   assert.equal(safe.ouch.length, 0)
+  const packed = drop({ ...under, packedHelmet: 2 })
+  packed.run(3)
+  assert.ok(packed.ouch.length, 'a helmet in the bag gives no protection')
   // It takes the strength of somebody who climbs there.
   const [weak, strong] = [undefined, 1].map(helmet => {
     const p = drop({ ...under, ...climbing, helmet })

@@ -28,10 +28,10 @@ export function feederLabel(act) {
 export function feederReading(s, bag) {
   const { engaged, town, mine } = feederState(s)
   if (!engaged) return mine
-    ? tr('Стрелка ушла за ноль. Для пуска включи обе кнопки во дворе или самописец у карьера.',
-      'The needle dipped below zero. Try both yard switches or the quarry recorder.')
-    : tr('Линия карьера молчит. Проверь обе кнопки во дворе или самописец у карьера.',
-      'Quarry line idle. Check both yard switches or the quarry recorder.')
+    ? tr('Стрелка ушла за ноль. Две кнопки во дворе или самописец у карьера. Провод за гаражами.',
+      'The needle dipped below zero. Try both yard switches or the quarry recorder. Spare wire behind the garages.')
+    : tr('Линия карьера молчит. Две кнопки во дворе или самописец у карьера. Провод за гаражами.',
+      'Quarry line idle. Check both yard switches or the quarry recorder. Spare wire behind the garages.')
   if (town <= .5) return tr('В посёлке темно. Дежурка питается от карьера. Телефон работает.',
     'Town supply offline. The quarry is feeding the duty room. The phone works.')
   if (bag.expressUsed) return tr('Срочная доставка выполнена. Расход электричества отнесён на завтра.',

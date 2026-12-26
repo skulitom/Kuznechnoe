@@ -19,16 +19,16 @@ export const loadingTips = [
 ]
 
 const tuesdayTips = [
-  ['Часы в инвентаре показывают точное время. С днём недели у них сложнее.',
-    'The watch in Inventory keeps excellent time. It struggles with the day of the week.'],
+  ['Телефон показывает точное время. С днём недели у него сложнее.',
+    'Your phone keeps excellent time. It struggles with the day of the week.'],
   ['В инвентаре есть список «На сегодня». Новые находки меняют планы. Вторник остаётся.',
     'New finds update Today in Inventory. Tuesday itself is beyond repair.'],
   ['Порез? В зеркальце в инвентаре можно наложить повязку. Зеркальце хранит врачебную тайну.',
     'Cut yourself? Apply a dressing in the pocket mirror in Inventory. The mirror is sworn to secrecy.'],
   ['От ушибов помогает отдых на скамейке. Для тех, кто спешит, медицина изобрела пирожок.',
     'Rest on a bench to recover from bruises. For treatment on the move, medical science offers the humble pie.'],
-  ['В полночь доставка домой бесплатная. Багаж едет только под замком. Проверьте замки в инвентаре.',
-    'Free transport home at midnight. Loose supplies stay behind. Check the locks in Inventory.'],
+  ['В полночь доставка домой бесплатная. Багаж в стоимость не входит.',
+    'Free transport home at midnight. Loose supplies stay behind.'],
   ['У друзей общие часы и открытия. Пирожки по-прежнему в частной собственности.',
     'Friends share a clock and discoveries. Pies remain private property.'],
   ...loadingTips,

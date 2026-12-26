@@ -25,6 +25,7 @@ import { drawnGround, groundSheets, impactGround, surfaces } from './surfaces.js
 import { partySize } from './partyPlayers.js'
 import { televisions } from './television.js'
 import { monitorGlass } from './computer.js'
+import { heldHelmet } from './powerHousePlan.js'
 import { atmosphere, lightScene, mistOver, outdoorMaterials, skyUpdates } from './atmosphere.js'
 import { compileShadows } from './shadowPrograms.js'
 import { shadowSheet } from './windowShadows.js'
@@ -159,6 +160,7 @@ import { pointView } from './pointView.js'
 import { splashView } from './splashView.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
+import { wristView } from './wristView.js'
 import { climbView } from './climbView.js'
 import { soreView } from './soreView.js'
 import { stripHand } from './stripHand.js'
@@ -732,7 +734,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const lens = worldCamera(camera, { H, floor, eye, treeAt: climbs.treeAt, cats, reduced })
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
   const figure = slot => visitors.find(({ userData }) => userData.slot === slot && userData.fists)
-  let showWave, showSore, showStrip, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, showRopes, showTaut, unrolling, stampWild, burned, drawnAt = 0
+  let showWrist, showWave, showSore, showStrip, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, showRopes, showTaut, unrolling, stampWild, burned, drawnAt = 0
   // Shade that stays while the walker is in one square, and that of berries and mushrooms, which come and go.
   function stampStill(press) {
     stampWild?.(press)
@@ -773,7 +775,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showDrifts(state, camera.position, snow, visitors)
     // On the sled the rope is in both hands, and those belong to the body.
     const wall = mode === 'walk' && !at ? state.climb : null, edge = mode === 'walk' && !at ? state.press : null
-    showSnow(state, snow, !state.seat?.cycle && !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot, showPoints?.sleeve)
+    const wrist = mode === 'walk' && !at ? features.wrist : null
+    if (wrist) showWrist ??= wristView(camera)
+    showWrist?.(wrist, slot, state)
+    showSnow(state, snow, !wrist && !state.seat?.cycle && !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot, showPoints?.sleeve)
     if (sledding?.sleds.length || sledding?.tracks.pieces.length || showSled?.lively || state.ride) showSled ??= sledView(scene, roads, { reduced, ready: addVisitor })
     showSled?.(state, sledding, slot, figure, walkSurface, time)
     if (treads?.prints.length || treads?.paws.prints.length) showTreads ??= sandPrintView(scene, trodden)
@@ -794,7 +799,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showStones(loose?.stones)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
-    const nursed = mode === 'walk' && !at && !cats.petting && !state.binoculars && !state.seat?.cycle && soreness(state) > 1 && state
+    const nursed = mode === 'walk' && !wrist && !at && !cats.petting && !state.binoculars && !state.seat?.cycle && soreness(state) > 1 && state
     if (nursed) showSore ??= soreView(camera)
     showSore?.(nursed || null, slot, reduced)
     const paper = mode === 'walk' && !at && !cats.petting && !state.binoculars && !state.wave ? state.tear : null
@@ -810,7 +815,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       return { x: by.x + to.x, z: by.z + to.z }
     } : null, guard)
     const marks = points?.marks ?? []
-    const pointing = mode === 'walk' && !showSnow.occupied() && !wall && !edge && !hang && !helping && !guard &&
+    const pointing = mode === 'walk' && !wrist && !showSnow.occupied() && !wall && !edge && !hang && !helping && !guard &&
       !cats.petting && !paper && !nursed && !state.seat?.cycle ? points?.hand : null
     if (marks.length || pointing) showPoints ??= pointView(scene, camera, distance, reduced)
     showPoints?.draw(marks, slot, innerHeight, pointing, time)
@@ -835,7 +840,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showSplash?.draw(time, climate.daylight.value, pixels.height * camera.projectionMatrix.elements[5] / 2)
     if (toys?.bubbles.length || toys?.drops.length) showToys ??= toyView(scene)
     if (toys) showToys?.draw(toys, climate.daylight.value, pixels.height * camera.projectionMatrix.elements[5] / 2)
-    const casts = mode === 'walk' && !at && state.food === rodId && !state.wave && !state.binoculars && !cats.petting && !(state.fling < Infinity)
+    const casts = mode === 'walk' && !wrist && !at && state.food === rodId && !state.wave && !state.binoculars && !cats.petting && !(state.fling < Infinity)
     if (casts || others?.some(p => p.line)) showLines ??= fishView(scene, camera, reduced)
     showLines?.draw(casts ? { line: { ...state.line }, ...showSnow.tackle() } : null, visitors.flatMap(({ visible, userData: { slot, tackle } }) => {
       const p = visible && tackle && others?.find(o => o.slot === slot)
@@ -855,7 +860,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     updateGrocer(camera.position, state)
     updateShops(camera.position, state)
     updatePower?.(state)
-    updatePowerHouse?.(camera.position, state, [state.helmet, ...(others ?? []).map(p => p.helmet)].filter(Boolean))
+    updatePowerHouse?.(camera.position, state, [heldHelmet(state), ...(others ?? []).map(heldHelmet)].filter(Boolean))
     updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value,
       software && mode === 'walk' && !at && camera.fov >= 50)
     showCooking(state.pot, others, mode === 'walk' && updateStairs.furnish.at.visible ? camera.position : null, time, state.season)
@@ -1028,7 +1033,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (start.mode === 'walk') await inTurns(arrival.grow(start), rest)
     const details = home && surfacesOf([cats.prepareHome(), nextDoor.prepareWindow()])
     if (home) {
-      details.push(...await inTurns(showActivities.preparePosters(flatStart, s), rest, 8))
+      const posters = showActivities.preparePosters(flatStart, s)
+      if (posters) details.push(...await inTurns(posters, rest, 8))
       details.push(...await inTurns(showActivities.prepareNotes(flatStart), rest, 8))
       for (const mesh of details) queue.add(mesh, () => 0)
     }

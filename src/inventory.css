@@ -238,7 +238,7 @@
 }
 @media (width < 840px), (height < 560px) {
   .inventoryBag .itemActions .protect {
-    flex-basis: 100%;
+    flex-basis: auto;
   }
 }
 .inventoryMirror [data-equipped] kbd {
@@ -264,4 +264,456 @@
 .inventoryBag .item .onWalker {
   color: var(--highlight);
   font-weight: 620;
+}
+
+/* Items stay in place as their actions and the watch change. Only the
+   separate day journal is a reading list. */
+.screen[data-page=inventory] .phoneList:has(.slots) {
+  overflow: clip;
+  min-height: 0;
+}
+.screen[data-page=inventory] .inventoryMirror,
+.inventoryBag:has(.slots) {
+  min-height: 0;
+  overflow: visible;
+}
+.inventoryBag:has(.slots) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  column-gap: 18px;
+  align-content: start;
+}
+.inventoryBag .slots {
+  min-height: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(4px, .8vh, 8px);
+  margin: 0;
+  align-items: stretch;
+}
+.inventoryBag .slot {
+  touch-action: none;
+  aspect-ratio: auto;
+  min-height: 0;
+  min-width: 0;
+  align-self: center;
+  height: 100%;
+  max-height: 90px;
+}
+.inventoryBag .slot[data-item], .mirrorWear summary[data-equipped] {
+  cursor: grab;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.inventoryBag .slot.lifting, .mirrorWear summary.lifting {
+  opacity: .35;
+}
+.movingItem {
+  pointer-events: none;
+  position: absolute;
+  top: -30px;
+  left: -30px;
+  width: 60px;
+  height: 60px;
+  color: white;
+  background: #254e59ee;
+  border: 1px solid var(--highlight);
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: 0 8px 22px #02142399;
+  z-index: 12;
+}
+.movingItem svg {
+  width: 100%;
+  height: 100%;
+}
+.inventoryBag .slotHint {
+  margin: 11px 0 0;
+}
+.itemPane, .statusPane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: 6px;
+}
+.itemPane {
+  grid-row: 1 / -1;
+  grid-column: 2;
+  border-left: 1px solid #bdd9da22;
+  padding-left: 16px;
+}
+.cardWindow {
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+}
+.cardFlow {
+  height: 100%;
+  column-count: 1;
+  column-gap: 16px;
+  column-fill: auto;
+  overflow-wrap: anywhere;
+}
+.cardFlow :is(.entry, .groceries > div, .deckFace, .mirrorNotes > div, .mirrorGear > div, button, .linen) {
+  break-inside: avoid;
+}
+.cardFlow h3 {
+  break-after: avoid;
+}
+.cardNav:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  font-size: 13px;
+  color: var(--faint);
+}
+.phone .cardNav button {
+  font-size: 23px;
+  min-height: 30px;
+  width: 44px;
+  border-radius: 10px;
+  background: #b3d8e11c;
+}
+.emptyBag {
+  display: grid;
+  justify-items: center;
+  gap: 15px;
+  padding: 28px;
+  background: #2f484b55;
+  border-radius: 14px;
+}
+.mirrorStatus[open] {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.mirrorStatus[open]::details-content {
+  display: contents;
+}
+.inventoryMirror:has(.mirrorStatus[open]) .mirrorWardrobe {
+  display: none;
+}
+.inventoryMirror .wearInfo {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  transform: translateY(-50%);
+  inset-inline: 21%;
+  margin: 0;
+  background: #16383ff7;
+  border: 1px solid #639296;
+  box-shadow: 0 8px 24px #02182380;
+  font-size: 14px;
+}
+.inventoryMirror .mirrorPairs {
+  display: flex;
+  flex-wrap: wrap;
+}
+.inventoryMirror .mirrorPairs button {
+  flex: auto;
+  min-height: 34px;
+  line-height: 1.25;
+}
+@media (min-width: 840px) and (min-height: 560px) {
+  dialog.glass.phone:has([data-page=inventory] .slots) {
+    width: min(1160px, 97vw);
+    height: min(702px, 96dvh);
+    max-height: 96dvh;
+  }
+  .screen[data-page=inventory] .phoneList:has(.slots) {
+    grid-template-columns: clamp(255px, 28vw, 335px) minmax(0, 1fr);
+    column-gap: 15px;
+    padding-left: 15px;
+  }
+  .inventoryMirror {
+    padding-block: 12px;
+  }
+  .inventoryMirror .mirrorWardrobe {
+    --high: clamp(40px, 15.4dvh - 54px, 60px);
+  }
+  .inventoryMirror:has(> [data-bandage]) .mirrorWardrobe {
+    --high: clamp(38px, 15.4dvh - 60px, 58px);
+  }
+  .screen[data-page=inventory] .phoneList:has(.slots) .mirrorStatus .mirrorStats {
+    margin-block: 6px 2px;
+  }
+  .inventoryBag:has(.slots) {
+    padding: 12px 16px;
+  }
+  .inventoryBag .slots:not(:has(:nth-child(21))) {
+    max-height: 387px;
+  }
+  .inventoryBag .slotHint {
+    align-self: start;
+    font-size: 12px;
+  }
+}
+@media (840px <= width < 1010px) and (min-height: 560px) {
+  .inventoryBag:has(.slots) {
+    padding-inline: 10px;
+    column-gap: 10px;
+  }
+  .itemPane {
+    padding-left: 10px;
+  }
+  .inventoryBag .slot kbd {
+    top: 3px;
+    left: 4px;
+  }
+  .inventoryBag .slot span {
+    right: 4px;
+    bottom: 4px;
+    font-size: 12px;
+  }
+  .inventoryBag .item {
+    padding: 9px;
+  }
+  .inventoryBag .item .entry {
+    flex-wrap: wrap;
+  }
+}
+@media (width < 840px), (height < 560px) {
+  dialog.glass.phone:has([data-page=inventory]) {
+    width: min(510px, 98vw);
+    height: 97dvh;
+    max-height: 97dvh;
+    padding: 0;
+    border-radius: 19px;
+  }
+  .screen[data-page=inventory] {
+    border-radius: 16px;
+  }
+  .screen[data-page=inventory] :is(.phoneStatus, .gesture, .slotHint) {
+    display: none;
+  }
+  .phone:has([data-page=inventory]) #dismiss {
+    top: 5px;
+    right: 10px;
+  }
+  .screen[data-page=inventory] .phoneTitle {
+    padding: 5px 10px;
+  }
+  .screen[data-page=inventory] .phoneTitle h2 {
+    font-size: 17px;
+  }
+  .screen[data-page=inventory] .phoneList:has(.slots) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 0 9px 8px;
+    gap: 3px;
+  }
+  .inventoryBag:has(.slots) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, .93fr);
+    gap: 6px;
+  }
+  .inventoryBag .packMeter {
+    min-height: 20px;
+    margin: 0;
+    font-size: 14px;
+  }
+  .inventoryBag .slot {
+    border-radius: 8px;
+    max-height: 64px;
+  }
+  .inventoryBag .slot :is(kbd, span) {
+    font-size: 10px;
+  }
+  .inventoryBag .slot kbd {
+    top: 3px;
+    left: 4px;
+  }
+  .inventoryBag .slot span {
+    bottom: 3px;
+    right: 4px;
+  }
+  .inventoryBag .itemPane {
+    grid-row: 3;
+    grid-column: 1;
+    border-left: 0;
+    border-top: 1px solid #bdd9da22;
+    padding: 5px 0 0;
+  }
+  .inventoryBag .entry .bagArt {
+    width: 28px;
+    height: 28px;
+  }
+  .inventoryBag .item .entry, .inventoryBag .item {
+    padding: 2px;
+  }
+  .inventoryBag .itemActions {
+    gap: 4px;
+    margin-top: 5px;
+  }
+  .inventoryBag .itemActions button {
+    font-size: 12px;
+    min-height: 32px;
+    padding: 5px 8px;
+  }
+  .inventoryBag .item small {
+    font-size: 12px;
+    line-height: 1.24;
+  }
+  .inventoryMirror .mirrorWardrobe {
+    --high: clamp(34px, 6.5dvh, 51px);
+    --space: 4px;
+  }
+  .inventoryMirror .wearInfo {
+    inset-inline: 0;
+    top: 100%;
+    transform: none;
+    background: #1a3c46;
+  }
+  .phoneList:has(.slots) .mirrorStatus[open] {
+    height: 45dvh;
+    flex: none;
+  }
+  .inventoryMirror .mirrorStatus summary {
+    grid-template-columns: 42px 1fr;
+    padding-block: 2px;
+  }
+  .inventoryBag .emptyBag {
+    padding: 8px;
+    gap: 7px;
+  }
+}
+@media (height < 560px) and (orientation: landscape) {
+  dialog.glass.phone:has([data-page=inventory]) {
+    width: 98vw;
+  }
+  .screen[data-page=inventory] .phoneList:has(.slots) {
+    grid-template-columns: minmax(0, .72fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .inventoryMirror .mirrorWardrobe {
+    --high: clamp(38px, 13.5dvh, 54px);
+  }
+  .inventoryMirror .wearInfo {
+    top: 0;
+    inset-inline: 100% auto;
+    width: 100%;
+  }
+  .phoneList:has(.slots) .mirrorStatus[open] {
+    height: 100%;
+  }
+}
+
+.inventoryBag .slot u {
+  position: absolute;
+  inset: 12%;
+  place-items: center;
+}
+.inventoryBag .slot u:has(.bagArt) {
+  inset: 15%;
+}
+.inventoryBag .slot u svg {
+  max-height: 100%;
+  max-width: 100%;
+  min-height: 0;
+}
+.inventoryBag .slot[data-wear-only] u > svg {
+  width: 100%;
+  height: 100%;
+}
+@media (min-width: 840px) and (min-height: 560px) {
+  .inventoryMirror .wearInfo .watchFace:not(:empty) {
+    grid-template-columns: minmax(0, 1fr);
+    text-align: center;
+    gap: 2px;
+    padding: 5px;
+  }
+  .inventoryMirror .wearInfo {
+    overflow-wrap: anywhere;
+  }
+}
+@media (840px <= width < 1020px) and (min-height: 560px) {
+  .inventoryMirror .mirrorStats .mirrorStat:not(:only-child) {
+    grid-template-columns: auto 1fr;
+  }
+  .inventoryMirror .mirrorStats .mirrorStat:not(:only-child) b {
+    grid-column: 1/-1;
+    white-space: nowrap;
+  }
+  .inventoryMirror .mirrorStatus summary {
+    padding: 6px 10px;
+  }
+  .inventoryMirror .wearInfo {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .inventoryMirror .wearInfo .mirrorPairs button {
+    font-size: 11px;
+    min-height: 28px;
+  }
+}
+@media (width < 840px), (height < 560px) {
+  .screen[data-page=inventory] {
+    transform: translateZ(0);
+  }
+  .screen[data-page=inventory] .phoneList:has(.slots):has(.mirrorStatus[open]) {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .screen[data-page=inventory] .phoneList:has(.mirrorStatus[open]) .inventoryBag:has(.slots) {
+    display: none;
+  }
+  .phoneList:has(.slots) .mirrorStatus[open] {
+    height: auto;
+    flex: 1;
+  }
+  .inventoryMirror .mirrorWardrobe {
+    display: grid;
+    padding-top: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 2.25fr) repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, var(--high));
+    gap: 4px;
+    --high: clamp(37px, 6.3dvh, 58px);
+  }
+  .inventoryMirror .mirrorWardrobe .equipmentPortrait {
+    display: block;
+    position: static;
+    grid-area: 1 / 3 / 4 / 4;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    background: radial-gradient(ellipse, #90e0b321, transparent 72%);
+  }
+  .inventoryMirror .mirrorWear summary {
+    width: 100%;
+    position: relative;
+    top: auto;
+    left: auto;
+    font-size: clamp(9px, 2.8vw, 11px);
+  }
+  .inventoryMirror .wearInfo {
+    position: fixed;
+    inset: auto 8px 8px;
+    box-shadow: 0 -4px 16px #091d26bd;
+  }
+  .inventoryMirror .mirrorWear .worn > svg:last-of-type {
+    width: 9px;
+    height: 9px;
+  }
+}
+
+.inventoryMirror .mirrorWardrobe canvas.equipmentPortrait {
+  pointer-events: auto;
+  touch-action: none;
+}
+@media (height < 560px) and (orientation: landscape) {
+  .inventoryMirror .wearInfo {
+    inset: 52px 10px auto 44%;
+    width: auto;
+  }
+  .inventoryMirror .mirrorWardrobe {
+    --high: clamp(37px, 13dvh, 50px);
+  }
+  .screen[data-page=inventory] .phoneList:has(.slots):has(.mirrorStatus[open]) {
+    grid-template-columns: 1fr;
+  }
 }

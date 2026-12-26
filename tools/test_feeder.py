@@ -51,7 +51,7 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
-            c.add_init_script("""localStorage['kuznechnoe.tuesday.pocket.v1'] ??= JSON.stringify({
+            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
                 food:{alenka:2,buratino:3},pack:true,neural:true,issued:true})""")
             exercise(visit(c, '?game=tuesday&lang=en'))
         finally:

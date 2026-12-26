@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { apartment } from '../src/apartment.js'
+import { nearComputer } from '../src/computer.js'
+import { beds, flatBlocked, flatDepth, flatStep, monitor } from '../src/flatPlan.js'
+import { play } from '../src/gameMode.js'
+import { mineToken, tokenTarget, tokenView } from '../src/mineToken.js'
+import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
+
+const base = stairBay.sill + flatStep * rise, eye = () => base + 1.62
+function study(u, d, aim = mineToken) {
+  const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)
+  const yaw = Math.atan2(x - aim.x, z - aim.z)
+  const pitch = Math.atan2(eye() - aim.y, Math.hypot(x - aim.x, z - aim.z))
+  return { x, z, mode: 'walk', stairStep: flatStep, yaw, pitch }
+}
+const ray = s => new T.Raycaster(new T.Vector3(s.x, eye(), s.z),
+  new T.Vector3(0, 0, -1).applyEuler(new T.Euler(-s.pitch, s.yaw, 0, 'YXZ')))
+const target = s => tokenTarget(s, eye, p => {
+  const { origin, direction } = ray(s).ray
+  return direction.angleTo(new T.Vector3().copy(p).sub(origin))
+})
+
+test.beforeEach(() => play('tuesday'))
+test.afterEach(() => play('explore'))
+
+test('standing up from bed gives a clear sightline to the token without turning on the computer', () => {
+  const flat = new T.Group(), scene = new T.Scene(), show = tokenView(scene)
+  apartment(flat, () => new T.Texture())
+  const [x, z] = stairPoint(halfWidth, -flatDepth)
+  flat.position.set(x, base, z)
+  flat.rotation.y = -stairBay.angle
+  flat.updateMatrixWorld()
+  for (const [u, d] of [beds[0].exits[0], [4.5, -2.7]]) {
+    assert.equal(flatBlocked(u, d), false)
+    const s = study(u, d)
+    show(s)
+    scene.updateMatrixWorld()
+    const offer = target(s)
+    assert.equal(offer.kind, 'token')
+    assert.equal(offer.what, mineToken)
+    assert.equal(offer.at, mineToken)
+    assert.equal(nearComputer(s), false)
+    const [metal] = ray(s).intersectObject(scene), [desk] = ray(s).intersectObject(flat)
+    assert.ok(metal.distance < desk.distance && desk.distance - metal.distance < .025)
+    const [x, z] = stairPoint(halfWidth + monitor.x, -flatDepth - monitor.d)
+    const pc = study(u, d, { x, y: base + monitor.y, z })
+    assert.ok(nearComputer(pc))
+    assert.equal(target(pc), undefined)
+  }
+  const blocked = study(5.3, -2.5)
+  assert.ok(ray(blocked).intersectObject(flat)[0].distance < ray(blocked).intersectObject(scene)[0].distance)
+  assert.equal(target(blocked), undefined)
+})
+
+test('the token waits on old and fresh Story desks only until collected', () => {
+  const scene = new T.Scene(), show = tokenView(scene), s = study(4.5, -2.7)
+  for (const change of [{ mode: 'map' }, { stairStep: 0 }, { hasToken: true }]) {
+    show({ ...s, ...change })
+    assert.equal(scene.children.length, 0)
+    assert.equal(target({ ...s, ...change }), undefined)
+  }
+  show(s)
+  assert.ok(scene.children[0].visible)
+  show({ ...s, hasToken: true })
+  assert.equal(scene.children[0].visible, false)
+  show({ ...s, hasToken: false })
+  assert.equal(scene.children.length, 1)
+  assert.ok(scene.children[0].visible)
+  play('explore')
+  show(s)
+  assert.equal(scene.children[0].visible, false)
+  assert.equal(target(s), undefined)
+})
+
+test('pickup requires a deliberate look from beside the desk', () => {
+  const s = study(4.5, -2.7)
+  for (const change of [{ yaw: s.yaw + .45 }, { seat: {} }, { target: {} }, { binoculars: true }, { jump: .1 }])
+    assert.equal(target({ ...s, ...change }), undefined)
+  assert.equal(target(study(4.5, -1.5)), undefined)
+  assert.equal(target(study(3.1, -3.3)), undefined)
+})

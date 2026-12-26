@@ -22,7 +22,31 @@ def exercise(p):
     assert before['day'] == 3 and before['gear'] and before['limit'] == 1, before
     assert 'Day 3' in p.inner_text('.watchFace')
     assert 'min' not in p.inner_text('.watchFace')
+    p.click('[data-wear=watch] [data-clip=""]')
+    assert not p.locator('[data-wear=watch] [data-watch]').count()
+    p.click('[data-app=home]')
+    assert p.inner_text('.phoneClock time') == before['time']
+    assert p.inner_text('.phoneStatus time') == before['time']
+    p.click('[data-app=inventory]')
+    p.click('[data-today]')
+    assert p.inner_text('.daySlip strong') == 'Night'
+    p.click('[data-today]')
+    p.click('.slot[data-item=watch]')
+    p.click('.itemActions [data-clip=watch]')
+    assert p.inner_text('.phoneStatus time') == before['time']
+    assert not p.locator('.slot[data-item=watch]').count()
     p.click('[data-wear=light] summary')
+    p.click('[data-light]')
+    until(p, 's.flashlight')
+    p.click('[data-wear=light] [data-clip=""]')
+    until(p, '!s.flashlight')
+    assert p.is_disabled('#flashlight') and p.is_disabled('#menuFlashlight')
+    p.click('.slot[data-item=light]')
+    p.click('.itemActions [data-clip=light]')
+    assert p.is_enabled('#flashlight') and p.is_enabled('#menuFlashlight')
+    assert not p.locator('.slot[data-item=light]').count()
+    if not p.locator('[data-wear=light][open]').count():
+        p.click('[data-wear=light] summary')
     p.click('[data-light]')
     until(p, 's.flashlight')
     p.click('[data-wear=hip] summary')
@@ -43,7 +67,7 @@ def exercise(p):
     assert not p.locator('[data-return=home]').count()
     p.click('[data-today]')
     assert state(p)['watch']['left'] == before['left']
-    p.keyboard.press('Escape')
+    p.click('#dismiss')
     go(p, 435, -108.5, 435.5, -110, 20)
     until(p, 's.watch.day === 4 && s.seated')
     after = state(p)
@@ -102,12 +126,12 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
-            c.add_init_script("""const key = 'kuznechnoe.tuesday.'
+            c.add_init_script("""const key = 'kuznechnoe.tuesday.v2.'
                 localStorage[key+'watch.v1'] ??= '3 2689'
                 localStorage[key+'discoveries.v1'] ??= '16384'
                 localStorage[key+'season'] ??= 'winter'
                 localStorage[key+'pocket.v1'] ??= JSON.stringify({
-                    care:{injury:{health:72,cut:true},dressings:1}, pack:true, kerchief:{met:true,tea:true},
+                    neural:true, issued:true, care:{injury:{health:72,cut:true},dressings:1}, pack:true, kerchief:{met:true,tea:true},
                     food:{alenka:2, buratino:3, karta:1, pogoda:1, kryuk:1, nitka:1}, dialParts:['kondensator'],
                     pairs:['rubber'], shoes:'rubber', rockets:2, sparklers:3})""")
             exercise(visit(c, '?game=tuesday&lang=en'))

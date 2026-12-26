@@ -6,8 +6,9 @@ import { dialId } from './dialPlan.js'
 import { hookId, wireId } from './strandTools.js'
 import { hookSpots, wireSpots } from './strandSites.js'
 import { mapperSpot } from './mapperPlan.js'
-import { angle, desk, inDutyRoom, level, powerHouse } from './powerHousePlan.js'
+import { angle, desk, heldHelmet, inDutyRoom, level, powerHouse, toggleHelmet } from './powerHousePlan.js'
 import { slotOf } from './pocket.js'
+import { canChangeShoes, layerRack, shoeRack } from './shoes.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { deckId, isTape } from './tapeList.js'
 import { field, seats } from './stadiumPlan.js'
@@ -41,14 +42,28 @@ export const lost = [
   ...wireSpots.map(spot => ({ ...spot, id: wireId, story: true })),
 ]
 
-// Pockets hold ten different things, however many there are of each, and the
-// backpack makes that twenty. Everything empty counts as one thing, and so do
+// Pockets hold twenty different things, however many there are of each, and the
+// backpack adds ten more. Everything empty counts as one thing, and so do
 // all the mushrooms, all the fish, all the radio parts and all the rare rockets. The cassette player
 // has a handle, the map a clip, and cassettes hardly take any room, so they always fit. Whoever already carries more keeps it all.
 const light = id => id === 'snowball' || id === deckId || isDevice(id) || isTape(id)
-export const space = bag => bag.pack ? 20 : 10
-// Number keys still reach everything. A clip carries one actual item, so
-// any spare binoculars still share a place in the bag.
+const pockets = 20
+export const space = bag => bag.pack ? pockets + 10 : pockets
+
+// Wearables have no in-hand action or number key. Their original ownership
+// records also represent them in the bag, so stowing never mints a copy.
+export function packedGear(s, bag, worn = bag.wornTools()) {
+  const items = []
+  const add = (id, wear = id) => items.push({ id, slot: id, wear, count: null })
+  if (heldHelmet(s) && !s.helmet) add('helmet', 'head')
+  if (bag.hasPack && !bag.pack) add('backpack', 'back')
+  if (worn.watch !== 'watch') add('watch')
+  if (!worn.light) add('light')
+  for (const { id } of layerRack) if (bag.hasLayer(id) && !bag.layer(id)) add(id)
+  for (const { id } of shoeRack) if (bag.hasPair(id) && bag.shoes !== id) add(id, 'feet')
+  return items
+}
+// A clip carries one actual item. Spare binoculars share a place in the bag.
 function stored(items, gear) {
   const worn = Object.values(gear), seen = new Set()
   return items.filter(({ id, slot, count, held }) => {
@@ -58,12 +73,37 @@ function stored(items, gear) {
     return true
   })
 }
-export const kinds = (s, bag) => stored(carried(s, bag), bag.wornTools())
+export const kinds = (s, bag) => stored(carried(s, bag), bag.wornTools()).concat(packedGear(s, bag))
 
 export function changeClip(s, bag, place, id) {
   const items = carried(s, bag)
-  return bag.clip(place, id, (before, after) =>
-    stored(items, after).length <= Math.max(space(bag), stored(items, before).length))
+  const size = gear => stored(items, gear).length + packedGear(s, bag, gear).length
+  return bag.clip(place, id, (before, after) => size(after) <= Math.max(space(bag), size(before)))
+}
+
+// A matching item can be swapped with a full bag. Removing the backpack
+// must leave room for both its contents and the backpack itself.
+export function changeWear(s, bag, place, id) {
+  const stow = id === null
+  if (place === 'back') {
+    if (stow) return bag.pack && kinds(s, bag).length < pockets && bag.togglePack()
+    return id === 'backpack' && !bag.pack && bag.togglePack()
+  }
+  if (place === 'head') {
+    if (stow) return !!s.helmet && fits(s, bag, 'helmet') && toggleHelmet(s)
+    return id === 'helmet' && !s.helmet && toggleHelmet(s)
+  }
+  if (place === 'feet') {
+    if (!canChangeShoes(s)) return false
+    if (stow) return bag.shoes !== 'street' && fits(s, bag, bag.shoes) && bag.wear('street')
+    return id !== 'street' && id !== bag.shoes && bag.wear(id)
+  }
+  if (layerRack.some(layer => layer.id === place)) {
+    if (!canChangeShoes(s)) return false
+    if (stow) return bag.layer(place) && fits(s, bag, place) && bag.toggleLayer(place)
+    return id === place && !bag.layer(place) && bag.toggleLayer(place)
+  }
+  return changeClip(s, bag, place, id)
 }
 
 export function fits(s, bag, ...ids) {
@@ -92,7 +132,7 @@ export function lostPlay({ s, player, bag, ground, hidden = [] }) {
     return { ...it, y: Math.max(y, (at(.4, 0) + at(-.4, 0)) / 2), tip: Math.atan((at(.4, 0) - at(-.4, 0)) / .8), bank: Math.atan((at(0, .17) - at(0, -.17)) / .34) }
   })
   // A hidden cassette is found once, and then it is gone from there for good. So is the map.
-  const has = (id, { winter, day, story: told } = {}) => winter && s.season !== 3 || told && !story() || (isDevice(id) ? bag.noted.devices.has(id) : isTape(id) ? bag.noted.tapes.has(id) : day !== undefined ? bag.hunted(id) === day : id === 'backpack' ? bag.pack : bag.portions(id) > 0)
+  const has = (id, { winter, day, story: told } = {}) => winter && s.season !== 3 || told && !story() || (isDevice(id) ? !bag.neural || bag.noted.devices.has(id) : isTape(id) ? bag.noted.tapes.has(id) : day !== undefined ? bag.hunted(id) === day : id === 'backpack' ? bag.hasPack : bag.portions(id) > 0)
   s.lost = spots
   function target() {
     if (s.mode !== 'walk' || s.swimming || player.climbing || s.seat || s.onShoulders) return

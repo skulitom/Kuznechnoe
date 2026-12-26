@@ -5,15 +5,15 @@ import { flooring } from '../src/footing.js'
 import { sampler } from '../src/paving.js'
 import { shopAt } from '../src/openShops.js'
 import {
-  advanceHouse, bench, chair, corner, desk, dialling, dialTurn, farPanels, figures, gradePowerHouse, helmets, houseAction, houseSeats, inner, keyDesk, keys, lengthways, level, mainOpening, opening, panels, phoneAt,
-  powerHouse, readHelmet, ringing, room, shell, useHouse, windows, yardLevel, yardWall, zoneOf,
+  advanceHouse, bench, chair, corner, desk, dialling, dialTurn, farPanels, figures, gradePowerHouse, heldHelmet, helmets, houseAction, houseSeats, inner, keyDesk, keys, lengthways, level, mainOpening, opening, panels, phoneAt,
+  powerHouse, readHelmet, ringing, room, shell, toggleHelmet, useHouse, windows, yardLevel, yardWall, zoneOf,
 } from '../src/powerHousePlan.js'
 import { crops, size } from '../src/powerPrint.js'
 import { garageId } from '../src/substationPlan.js'
 import { hums, humMap } from '../src/townHums.js'
 import { doorKinds, leaves } from '../src/doorAudio.js'
 import { walker } from '../src/walk.js'
-import { position, readPosition } from '../src/walkParty.js'
+import { passOn, poseActions, position, readPosition, shorten } from '../src/walkParty.js'
 
 const town = readTown()
 const raw = readHeights(), before = raw.slice()
@@ -166,6 +166,52 @@ test('helmets hang on the right of the main hall, one for each head', () => {
     useHouse(s, houseAction(s, eye)); assert.equal(s.helmet, undefined)
   }
   for (const n of [0, -1, 1.5, '1', null, helmets.length + 1]) assert.equal(readHelmet(n), undefined)
+})
+
+test('a packed helmet leaves its peg empty and can be worn again or hung straight back up', () => {
+  const spot = helmets[1].spot, friend = looking(spot[0], 4.4, spot)
+  const { s, p } = visit(spot[0], 4.4, friend)
+  p.reset()
+  const changed = poseActions(), step = () => position(s, p)
+  assert.equal(toggleHelmet(s), false)
+  changed(s, p)
+  useHouse(s, houseAction(s, eye))
+  assert.ok(changed(s, p))
+  assert.equal(s.helmet, 2)
+  assert.ok(toggleHelmet(s))
+  assert.ok(changed(s, p))
+  assert.equal(changed(s, p), false)
+  assert.equal(s.helmet, undefined)
+  assert.equal(heldHelmet(s), 2)
+  const sent = JSON.stringify(step())
+  for (const other of [readPosition(sent), readPosition(shorten(sent), true), readPosition(passOn(sent))]) {
+    assert.equal(other.helmet, undefined)
+    assert.equal(heldHelmet(other), 2)
+    assert.notEqual(houseAction(friend, eye, [other].map(heldHelmet))?.n, 2)
+  }
+  useHouse(s, { act: 'don', n: 3 })
+  assert.equal(heldHelmet(s), 2, 'a stale pickup cannot make a second helmet')
+  assert.ok(toggleHelmet(s))
+  assert.equal(s.helmet, 2)
+  assert.equal(s.packedHelmet, undefined)
+  assert.ok(toggleHelmet(s))
+  const hang = houseAction(s, eye)
+  assert.equal(hang.act, 'doff')
+  useHouse(s, hang)
+  assert.ok(changed(s, p))
+  assert.equal(heldHelmet(s), undefined)
+  assert.equal(houseAction(friend, eye, [step()].map(heldHelmet)).n, 2)
+  assert.equal(toggleHelmet(s), false)
+})
+
+test('one friend can reserve at most one real helmet', () => {
+  const { s, p } = visit(29.4, 4.4, open)
+  p.reset()
+  const sent = more => readPosition(JSON.stringify({ ...position(s, p), ...more }))
+  const both = sent({ helmet: 2, packedHelmet: 3 })
+  assert.equal(both.helmet, 2)
+  assert.equal(both.packedHelmet, undefined)
+  for (const n of [0, -1, 1.5, '1', null, helmets.length + 1]) assert.equal(heldHelmet(sent({ packedHelmet: n })), undefined)
 })
 
 test('the hum never stops inside, and the receiver has its own tones', () => {

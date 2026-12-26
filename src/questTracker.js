@@ -15,7 +15,9 @@ const dial = 32, hour = 64, weather = 128, season = 256
 const wire = 512, power = 1024, latch = 2048, room = 4096
 const span = 8192, survey = 16384, inside = 32768, fitted = 65536
 const met = 131072, feeder = 262144
-export const questMask = 2 * feeder - 1
+// Reading a paper is a discovery. Walking past its wall is not.
+export const clues = Object.freeze({ air: 1 << 19, call: 1 << 20, shift: 1 << 21, ice: 1 << 22, meter: 1 << 23 })
+export const questMask = 2 * clues.meter - 1
 export const previousDiscoveries = bits => bits & issued ? bits | met : bits
 
 export const morningCups = (bits, walkers) => bits & tea ? Math.min(walkers, 4) + Number(!!(bits & inside)) : 0
@@ -59,10 +61,10 @@ const notes = {
   [issued]: ['Отметиться у телевизора', 'Clock in at the TV'],
   [met]: ['Заглянуть к бабушке', 'Check on Grandma'],
   [tea]: ['Чай на двоих', 'Tea for two'],
-  [map]: ['Осмотреться у баков', 'Look by the bins'],
+  [map]: ['Найти карту', 'Find the map'],
   [hook]: ['Поискать у синего кольца', 'Search by the blue ring'],
   [mark]: ['Показать находку бабушке', 'Show Grandma a find'],
-  [dial]: ['Проверить подстанцию', 'Check the substation'],
+  [dial]: ['Найти прибор', 'Find the device'],
   [hour]: ['Вернуть ход часам', 'Get the clock ticking'],
   [weather]: ['Взяться за погоду', 'Get the weather working'],
   [season]: ['Вернуть времена года', 'Bring back the seasons'],
@@ -75,6 +77,11 @@ const notes = {
   [survey]: ['Найти метку у карьера', 'Follow the quarry mark'],
   [inside]: ['Спросить про изнанку', 'Ask about the other side'],
   [fitted]: ['Улучшить одну вещь', 'Refit an old favourite'],
+  [clues.air]: ['Записка на лестнице', 'Note on the landing'],
+  [clues.call]: ['Записка у почтовых ящиков', 'Note by the mailboxes'],
+  [clues.shift]: ['Рисунок в дежурке', 'Duty room sketch'],
+  [clues.ice]: ['Рисунок у ворот', 'Gate sketch'],
+  [clues.meter]: ['Проверить счётчик', 'Check the meter'],
 }
 
 // A shared discovery survives the night. The physical contacts do not.
@@ -113,62 +120,82 @@ function canStore(s, bag) {
 // The short line is for the walker. The second, in Inventory, can say
 // how today's lead connects to an earlier find.
 export function dayPlan(bits, s, bag) {
+  if (bag && !bag.neural) return bag.hasToken ? [{
+    task: 'token', after: 0,
+    text: ['Перевернуть жетон', 'Turn the token over'],
+    detail: ['На жетоне выбито 7–20. Почему он тёплый только с одной стороны?', 'The token is stamped 7–20. Why is only one side warm?'],
+  }] : []
   const area = neighbourhood(s), dark = s?.timeOfDay === 'night'
   const leads = new Map()
   const order = s ? [...(nearby[area] ?? []), ...roadOrder] : sharedOrder.slice()
   const own = id => !!bag?.portions(id)
-  const first = [hook, map, wire, dial].find(bit => bits & bit)
   const bench = bits & room ? room : bits & survey ? survey : 0
   const knows = knowsWorkshop(bits)
   const home = !dark && !s?.grandma?.basket
   const current = flag => !!(bits & flag)
   const on = s ? s.strandWire || s.strandPower || (s.strandA && s.strandB) : current(power)
   const open = s ? s.strandLatch : current(latch)
-  const done = s && bag ? bag.kerchief?.inside : current(inside)
   const needsShop = !current(fitted) && (bag ? !bag.fitted('lens') && !bag.fitted('felt') : true)
   function add(task, after, detail, text = notes[task]) {
     leads.set(task, { task, after, text, detail })
   }
+  // Place can rank known leads. Only an interaction can supply a new one.
+  // Routes can be shared. A request from Grandma follows the conversation
+  // of the player whose handkerchief is in this inventory.
+  const cloth = bag ? bag.kerchief : { met: current(met), tea: current(tea), mark: current(mark), inside: current(inside) }
+  const ask = knows && cloth?.mark && !cloth.inside
+  const show = cloth?.tea && !cloth.mark && (bag ? own(hookId) : current(hook))
+  const brew = cloth?.met && !cloth.tea
   if (home) {
-    if (knows && !done) add(inside, bench,
-      ['Покажи бабушке изнанку, даже если всё погасло ещё вчера. Она вышьет дорогу домой.',
-        'Tell Grandma what you saw, even if it was yesterday. She can stitch a way home.'])
-    if (!current(met)) add(met, 0,
-      ['Загляни в комнаты. Если бабушка с Нюшей, учти, что у кошки здесь старшинство.',
-        'Look around the flat. If Grandma’s with Nyusha, the cat has seniority.'])
-    if (first && !current(mark) && (!bag || [mapperId, hookId, wireId, dialId].some(own)))
-      add(mark, first, ['Возьми находку в руку. Бабушка узнаёт такие вещи.',
-        'Hold up a device where Grandma can see it. She knows the stitching.'])
-    if (current(met) && !current(tea)) add(tea, met,
-      ['Вскипяти чайник, завари чай и подойди к бабушке со стаканом. Глоток поможет оправиться в пути.',
-        'Boil the kettle, brew a pot and take a glass to Grandma. A sip helps you heal on the move.'])
+    if (ask) add(inside, bench,
+      ['На приборе та же метка 7–20, что на платке. Спроси бабушку про изнанку.',
+        'The machine bears the same 7–20 mark as the handkerchief. Ask Grandma about the other side.'])
+    if (show) add(mark, hook, ['Бабушка узнала свой узелок. Покажи ей крюк.',
+      'Grandma asked to see her knot. Hold up the hook for her.'])
+    if (brew) add(tea, met,
+      ['Бабушка попросила чаю. Вскипяти чайник, завари чай и подойди к ней со стаканом.',
+        'Grandma asked for tea. Boil the kettle, brew a pot and take a glass to her.'])
   }
-  if (!current(map) || (area === 'bins' || area === 'flat' || done) && bag && !bag.noted.devices.has(mapperId)) add(map, 0,
-    ['За площадью остался старый телевизор. Рядом с ним что-то мигает.',
-      'There’s an old TV by the bins across the square. Something beside it still blinks.'])
-  if ((!current(hook) || area === 'bins' && bag && !bag.noted.devices.has(hookId) && !current(room)) && bits & (tea | map | power | wire | mark))
-    add(hook, [map, tea, power, wire, mark].find(current),
-      ['Загляни за последний бак. Синие кольца помогут срезать путь.',
-        'Look past the last bin. The blue rings are a shortcut.'])
+  if (current(clues.air) && !current(map)) add(map, clues.air,
+    ['На лестнице нарисовали приёмник. Под ним написано «Антенна у баков».',
+      'The sketch on the landing shows a radio. Underneath it someone wrote “Aerial by the bins.”'],
+    ['Осмотреться у баков', 'Look by the bins'])
+  else if (current(map) && bag && !bag.noted.devices.has(mapperId))
+    add(map, 0, ['У старого телевизора напротив дома уже нашли карту. Там может оказаться ещё одна.',
+      'Someone in your group found a map by the old TV across from home. Check there for your own.'],
+      ['Найти свою карту', 'Find your own map'])
+  if (cloth?.tea && !cloth.mark && (bag ? !bag.noted.devices.has(hookId) : !current(hook))) add(hook, tea,
+    ['За чаем бабушка рассказала о крюке с её узелком у синего кольца во дворе.',
+      'Over tea, Grandma mentioned a hook with her knot on it, near the blue ring in the yard.'])
   const station = area === 'station' || area === 'yard'
-  const needsDevice = bag && !bag.noted.devices.has(dialId) && (station || !current(season))
-  if ((!current(dial) || needsDevice) && (first || station || area === 'pond')) add(dial, first === dial ? 0 : first,
-    ['Иди на запад от дома. В дежурке ищи телефон. Починишь часы — сбережёшь припасы.',
-      'West of the flat, look for the old duty room telephone. Fixing the clock saves supplies.'],
-    station ? notes[dial] : ['К старой подстанции', 'Find the old substation'])
+  if (current(dial) && bag && !bag.noted.devices.has(dialId) && (station || !current(season))) add(dial, 0,
+    ['Ваша бригада нашла прибор рядом с телефоном в дежурке. Проверь стол.',
+      'Your crew found a device by the duty room telephone. Check the desk for your own.'],
+    ['Найти свой прибор', 'Find your own device'])
+  else if (!current(dial)) {
+    if (current(clues.shift)) add(dial, clues.shift,
+      ['На рисунке в дежурке прибор со стрелкой. Осмотри стол.', 'The sketch shows a device with a dial. Check the duty room desk.'],
+      ['Осмотреть стол дежурного', 'Check the duty desk'])
+    else if (current(clues.call)) add(dial, clues.call,
+      ['«Звонили с подстанции». На записке у почтовых ящиков нарисован телефон. Подстанция к западу от дома.',
+        '“The substation called.” The note by the mailboxes shows a telephone. The station is west of home.'],
+      station ? ['Осмотреться у телефона', 'Look by the telephone'] : ['К старой подстанции', 'Find the old substation'])
+  }
   const n = bag ? bag.dial : [hour, weather, season].findIndex(bit => !current(bit))
   if (current(dial) && validDial(n) && n < sockets.length) {
     const next = [hour, weather, season][n], last = [dial, hour, weather][n]
     const ready = own(sockets[n]) && bag?.dial === n
     if (ready && area !== 'bridge') order.unshift(next)
     const clue = [
-      ['Проверь стол возле телефона. Вставь деталь в прибор в инвентаре.', 'Check the desk by the telephone. Fit the part in Inventory.'],
-      ['Посмотри на землю у ворот или поищи среди радиодеталей у дома.', 'Try the ground by the gate or the radio scraps back near home.'],
-      s?.season === 0 || s?.season === 3
-        ? ['Покажи прибор грибнику у пруда. Проследи за его рукой.', 'Show the device to the mushroom picker by the pond. Watch his hand.']
-        : ['Покажи грибнику у пруда съедобный гриб. Проследи за его рукой.', 'Show the picker by the pond an edible mushroom. Watch his hand.'],
+      ['На первом гнезде значок часов. Нужен конденсатор.', 'The first socket has a clock on it. A capacitor would fit.'],
+      ['На втором гнезде значок погоды. Не хватает платы.', 'The weather control has an empty slot for a circuit board.'],
+      current(clues.ice)
+        ? ['На рисунке у ворот снежинка, как на приборе. Подпись — «Пруд на Зелёной».',
+          'The gate sketch shows a snowflake and an arrow. The caption reads “Zelyonaya pond.”']
+        : ['Последнее гнездо отвечает за времена года. Нужен трансформатор.',
+          'The season control has one socket left. It takes a transformer.'],
     ][n]
-    add(next, last,
+    add(next, !ready && n === 2 && current(clues.ice) ? clues.ice : last,
       ready && current(next) ? ['Деталь в сумке. Установи её в свой прибор. Общий тайник уже открыт.',
         'The part fits your device. Your crew already unlocked this storage slot.']
       : ready ? ['Подходящая деталь уже в сумке. Вставь её в прибор, чтобы сохранить ещё одни припасы.',
@@ -186,13 +213,17 @@ export function dayPlan(bits, s, bag) {
       ['На схеме напротив телефона стрелка ушла за ноль. Попробуй рычаг рядом с ней.',
         'On the diagram opposite the telephone, the needle has gone below zero. Try the lever beside it.'])
   }
-  const needsWire = bag && !bag.noted.devices.has(wireId) && !current(span)
-  if ((!current(wire) || needsWire) && (bits & (hook | mark | dial | wire) || station)) add(wire, [hook, mark, dial].find(current),
-    ['Обойди гаражи у старой подстанции. Ищи пару красных клемм.', 'Circle the garages at the old substation. Look for two red contacts.'],
-    station ? notes[wire] : ['К гаражам подстанции', 'Check the substation garages'])
-  if (![room, power, latch].every(current) && (bits & (power | latch | wire) || area === 'yard')) {
-    if (!on) add(power, bits & wire ? wire : latch,
-      ['Подойдут обе кнопки во дворе или одна красная клемма с проводом.', 'Try both yard switches on foot, or a single red contact with the wire.'],
+  if (current(clues.meter) && !current(wire)) add(wire, clues.meter,
+    ['У счётчика приписка о запасном проводе за гаражами. Ищи красные клеммы.',
+      'The meter tag mentions spare wire behind the garages. Look for red terminals.'])
+  else if (current(wire) && bag && !bag.noted.devices.has(wireId) && !current(span)) add(wire, 0,
+    ['Ваша бригада нашла ракету за гаражами подстанции.', 'Your crew found a wire rocket behind the substation garages.'],
+    ['Найти свою ракету', 'Find your own wire rocket'])
+  const pressed = s?.strandA || s?.strandB
+  if (![room, power, latch].every(current) && (bits & (power | latch | wire | clues.meter) || pressed || on || open)) {
+    if (!on) add(power, [power, wire, latch, clues.meter].find(current),
+      pressed ? ['Горит одна лампа. Найди вторую кнопку во дворе.', 'One light is on. Find the other yard switch.']
+        : ['Во дворе две кнопки. Красные клеммы можно замкнуть проводом.', 'There are two yard switches. Wire can bridge the red terminals.'],
       current(power) ? ['Снова включить двор', 'Restore yard power'] : notes[power])
     else if (!open) add(latch, current(power) ? power : wire,
       ['Дотянись с мостика или зацепись за синее кольцо снизу.', 'Reach from the walkway or catch the blue ring from below.'],
@@ -219,29 +250,27 @@ export function dayPlan(bits, s, bag) {
   }
   if (current(wire) && !current(span) && (!bag || own(wireId))) add(span, wire,
     ['На болотной тропе ищи красные клеммы по обе стороны воды.', 'Look for matching red contacts across the water on the marsh path.'])
-  if ((bits & (wire | mark | room) || area === 'quarry') && !current(survey)) add(survey, [span, mark, room, wire].find(current),
-    ['На краю карьера есть самописец. Его можно включить и рукой.', 'Find the recorder on the quarry rim. You can start it by hand.'])
-  if (!home && (!current(met) || !current(tea) || first && !current(mark) || knows && !done))
-    add(0, 0, dark ? ['Бабушка уже спит. Вернись к ней утром.', 'Grandma is asleep. Check on her in the morning.']
-      : ['Бабушка ушла по грибы. Она вернётся в квартиру.', 'Grandma is out foraging. She’ll come back to the flat.'],
+  if (!current(survey) && (bits & (wire | mark))) add(survey, current(mark) ? mark : wire,
+    current(mark) ? ['Бабушка видела у карьера ящик с такой же меткой, как на платке.',
+      'Grandma remembers a box at the quarry with the same mark as the handkerchief.']
+      : ['На ракете указаны красные клеммы у карьера.', 'The wire rocket lists red terminals at the quarry.'])
+  if (!home && (brew || show || ask))
+    add(0, ask ? bench : show ? hook : met,
+      dark ? ['Бабушка уже спит. Вернись к ней утром.', 'Grandma is asleep. Check on her in the morning.']
+        : ['Бабушка ушла по грибы. Она вернётся в квартиру.', 'Grandma is out foraging. She’ll come back to the flat.'],
       dark ? ['Навестить бабушку утром', 'Visit Grandma in the morning'] : ['Дождаться бабушку', 'Catch Grandma later'])
-  if (!current(issued) && (bag?.neural || !bag && current(map))) {
-    if (area === 'bins' || area === 'flat') order.unshift(issued)
+  if (!current(issued) && bag?.neural) {
+    if (area === 'flat' || area === 'bins') order.unshift(issued)
     else order.push(issued)
-    add(issued, map,
-      ['У баков напротив дома приложи жетон к считывателю на старом телевизоре. Выданное снаряжение ночная смена не забирает.',
-        'Check in at the reader on the old TV across from home. The night shift leaves issued gear alone.'])
+    add(issued, 0,
+      ['Чип нашёл считыватель на старом телевизоре напротив дома. Отметься, чтобы сберечь снаряжение.',
+        'The chip detected a reader on the old TV across from home. Clock in to keep your gear.'])
   }
-  if (bag?.noted.devices.has(mapperId) && !bag.neural) {
-    order.unshift('chip')
-    add('chip', map, ['Под картой оказался шахтёрский жетон. Открой инвентарь. На обороте жетона — контакты.',
-      'There was a miner’s token under the map. Open Inventory. The back of the token has contacts.'],
-      ['Осмотреть жетон', 'Inspect the mine token'])
-  }
-  if (current(issued) && bag?.neural && !bag.delivered && !bag.parcel && area === 'bins') {
-    order.unshift('dispatch')
-    add('dispatch', issued, ['Загляни в бак рядом с телевизором. Оставь что-нибудь съедобное или радиодеталь. Утром проверь другой бак.',
-      'Look into a bin beside the TV. Leave food or a loose radio part. Try a different bin in the morning.'],
+  if (current(issued) && bag?.neural && !bag.delivered && !bag.parcel) {
+    if (area === 'bins') order.unshift('dispatch')
+    else order.push('dispatch')
+    add('dispatch', bag.issued ? issued : 0, ['После отметки бригады доступны баки. Оставь еду или радиодеталь в баке у телевизора. Утром проверь другой бак.',
+      'Clocking in linked the crew to the bins. Leave food or a loose radio part in the bin beside the TV. Try a different bin in the morning.'],
       ['Проверить ночной сбор', 'Try the night collection'])
   }
   if (bag?.parcel?.ready) {
@@ -268,8 +297,8 @@ export function questRows(bits, s, bag) {
 }
 
 export function dayContext(s, bag) {
-  return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, s.strandA && s.strandB, s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
-    bag.neural, bag.delivered, bag.parcel?.ready, bag.kerchief?.inside, bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
+  return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
+    bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcel?.ready, bag.kerchief?.met, bag.kerchief?.tea, bag.kerchief?.mark, bag.kerchief?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
 }

@@ -1,0 +1,132 @@
+#mainMenu {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  background: #122e30;
+  overflow: auto;
+  color: #fff6df;
+  isolation: isolate;
+  --margin: clamp(28px, 9vw, 180px);
+}
+#mainMenu .menuSky, #mainMenu .lakeScene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+#mainMenu .menuSky {
+  background: linear-gradient(90deg, #061e27ef, #102c35ba 27%, #102c3517 60%, transparent 80%);
+}
+#mainMenu .menuBody {
+  padding: max(54px, 8vh) var(--margin);
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+}
+#mainMenu .menuTools {
+  display: flex;
+  gap: 8px;
+  position: absolute;
+  right: max(22px, 4vw);
+  top: max(20px, env(safe-area-inset-top));
+}
+.menuTools button, #menuBack {
+  background: #102c35cc;
+  box-shadow: inset 0 0 0 1px #fff4d43d;
+  height: 40px;
+  border-radius: 22px;
+  padding: 0 15px;
+  font-size: 13px;
+}
+#menuSettings { width: 40px; padding: 0 }
+#mainMenu .frontPage { width: 100%; min-width: 0 }
+#mainMenu .menuRegion {
+  font-size: clamp(11px, 1vw, 15px);
+  font-weight: 675;
+  text-transform: uppercase;
+  line-height: 1.4;
+  letter-spacing: .23em;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: #ffcf84;
+}
+.menuRegion::before {
+  content: "";
+  width: 38px;
+  height: 2px;
+  background: currentColor;
+}
+#frontTitle {
+  font-size: clamp(52px, min(7.6vw, 12vh), 135px);
+  font-weight: 810;
+  line-height: 1.08;
+  letter-spacing: -.065em;
+  margin: 9px 0 clamp(28px, 6vh, 68px) -0.05em;
+  text-shadow: 0 3px 25px #09262e42;
+}
+#mainMenu h2 {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  margin: 0 0 14px;
+}
+#mainMenu .menuActions {
+  display: grid;
+  gap: 5px;
+  width: min(100%, clamp(335px, 29vw, 455px));
+}
+#mainMenu .menuActions button {
+  color: inherit;
+  padding: 10px 17px;
+  border-radius: 12px;
+  gap: 16px;
+  background: #0e2934a6;
+  text-align: left;
+  justify-content: start;
+  font-size: clamp(17px, 1.35vw, 22px);
+  min-height: 49px;
+  font-weight: 550;
+}
+#mainMenu button span { white-space: normal; line-height: 1.22 }
+#mainMenu button small { display: block; margin-top: 4px; font-size: 13px; opacity: .78; font-weight: 470 }
+#mainMenu .menuActions svg:last-child { margin-left: auto; opacity: .65 }
+#mainMenu .menuActions button:disabled { opacity: .5; cursor: default }
+#mainMenu button:not(:disabled):is(:hover,:focus-visible) { background: #37565c }
+#mainMenu .menuActions :is(#menuContinue, #menuNewGame:first-child) {
+  background: #ffcf78;
+  color: #122e34;
+  box-shadow: 0 5px 18px #0b212942;
+  font-weight: 735;
+  min-height: 66px;
+  margin-bottom: 4px;
+}
+#mainMenu .menuActions :is(#menuContinue, #menuNewGame:first-child) svg:first-child { fill: currentColor }
+#mainMenu .menuActions :is(#menuContinue, #menuNewGame:first-child):hover { background: #ffe2a6 }
+#mainMenu button:focus-visible { outline-color: #fff6df; outline-offset: 1px }
+#mainMenu .freeWalk { margin-top: 18px; padding-top: 18px; border-top: 1px solid #fff6df50 }
+#mainMenu .freeWalk button { background: #375a5abc; box-shadow: inset 0 0 0 1px #d7eada44 }
+#menuBack { float: left; margin-right: 16px }
+#menuBack + h2 { line-height: 40px }
+#mainMenu .savedGames { clear: left; gap: 9px; width: min(100%, 460px); max-height: 48vh; overflow: auto; padding: 4px }
+#mainMenu .savedGames button { background: #102c35de; min-height: 70px; font-size: 16px }
+@media (max-width: 680px) {
+  #mainMenu { --margin: 6.5vw }
+  #mainMenu .menuBody { padding-top: max(90px, 15vh); padding-bottom: 38px; align-items: end }
+  #mainMenu .menuSky { background: linear-gradient(0deg, #071f29f5, #0c2833ae 56%, #142e381a 92%) }
+  #frontTitle { font-size: 13.2vw }
+  #mainMenu .menuActions { width: 100% }
+  #mainMenu .menuTools { right: var(--margin) }
+}
+@media (max-height: 585px) and (orientation: landscape) {
+  #mainMenu .menuBody { padding-block: 24px }
+  #frontTitle { font-size: 8vw; margin-bottom: 20px }
+  #mainMenu .menuActions button { min-height: 39px; padding-block: 6px }
+  #mainMenu .freeWalk { margin-top: 10px; padding-top: 10px }
+}
+@media (max-aspect-ratio: 5/3) {
+  #mainMenu .lakeScene { width: 166.667dvh; left: 69%; transform: translateX(-69%) }
+}

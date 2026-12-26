@@ -37,6 +37,8 @@ test('a first hook can be tried on the spot and the pull ends on dry land', () =
     const bag = pocket(), lost = lostPlay({ s, player, bag, ground })
     const { x, z, up, tall } = hookSpots[i]
     aim({ x, y: ground(x, z) + up + tall, z })
+    assert.equal(lost.target(), undefined)
+    assert.ok(bag.takeToken() && bag.installChip())
     const found = lost.target()
     assert.equal(found?.id, hookId)
     bag.buyFood(found.id)

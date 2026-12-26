@@ -2,6 +2,8 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import json, sys
+from game_start import loaded
+from pointer import ignore_real_mouse
 
 root = Path('.cache/route')
 root.mkdir(exist_ok=True,parents=True)
@@ -11,8 +13,9 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={"width": 960,"height": 600},reduced_motion='reduce')
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('console',lambda m:errors.append(m.text[:256]) if m.type=='error' else None)
+    ignore_real_mouse(page)
     page.goto(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:5177/')
-    page.wait_for_selector('#loading',state='detached',timeout=30000)
+    loaded(page, timeout=30000)
     page.locator('#route').click()
     page.locator('#perspective').click()
     slider=page.locator('#profile input')

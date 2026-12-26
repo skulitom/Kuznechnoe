@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { canSet, dialId, readSockets, sharedDial, sockets } from '../src/dialPlan.js'
+import { dialMenu } from '../src/dialMenu.js'
 import { loadPreferences, savePreference } from '../src/conditions.js'
+import { storyClock } from '../src/storyClock.js'
 import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
 import { dialSpot, fits, lostPlay } from '../src/lostPlan.js'
@@ -28,6 +30,7 @@ test('story links cannot turn the controls, including on a returning walk', () =
   const browser = { localStorage: memory(), sessionStorage: memory(), location: new URL('https://example.test/?game=tuesday&time=night&weather=rain&season=winter&event=new-year') }
   const fresh = { season: 1, timeOfDay: 'morning', weather: 'clear', event: 'none', labels: true }
   assert.deepEqual(loadPreferences(browser), fresh)
+  storyClock(browser).set('evening')
   savePreference('season', 2, browser)
   savePreference('timeOfDay', 'evening', browser)
   assert.deepEqual(loadPreferences(browser), { ...fresh, season: 2, timeOfDay: 'evening' })
@@ -40,6 +43,10 @@ test('an instrument is in reach from the room, never through the wall, and a ful
   const [x, z] = powerHouse.point(2.18, 2.3)
   const s = { ...stand, x, z, yaw: 3.103, pitch: .584 }
   const finds = lostPlay({ s, player, bag, ground })
+  assert.equal(finds.target(), undefined)
+  assert.ok(bag.takeToken())
+  assert.equal(finds.target(), undefined)
+  assert.ok(bag.installChip())
   assert.equal(finds.target()?.id, dialId)
   const outside = powerHouse.point(2.18, -.2)
   assert.equal(dialSpot.reachable(...outside), false)
@@ -121,6 +128,26 @@ test('the whole walk can use the best device, only while someone carries it', ()
   for (const dial of [-2, 4, .1, '3', true, null]) assert.equal(readPosition(JSON.stringify({ ...position(stand, player), dial })).dial, undefined)
 })
 
+test('shared forecast controls require the local chip, even with a fully repaired device nearby', () => {
+  installCanvas()
+  const bag = pocket(), friend = { dial: 3 }
+  const menu = { parentElement: {}, hidden: true, prepend() {}, querySelectorAll: () => [] }
+  const dial = dialMenu({ s: stand, bag, menu, company: () => [friend], icon: () => '' })
+  dial.sync()
+  assert.equal(dial.level(), -1)
+  assert.ok(menu.parentElement.hidden && bag.takeToken())
+  assert.equal(dial.level(), -1)
+  assert.ok(bag.installChip())
+  dial.sync()
+  assert.equal(dial.level(), 3)
+  assert.ok(!menu.parentElement.hidden)
+  assert.equal(bag.dial, undefined)
+  friend.dial = undefined
+  dial.sync()
+  assert.equal(dial.level(), -1)
+  assert.ok(menu.parentElement.hidden)
+})
+
 test('a laid-down or handed-on device keeps the parts fitted to it', () => {
   const s = { ...stand }, bag = pocket()
   bag.takeDial(2)
@@ -131,7 +158,11 @@ test('a laid-down or handed-on device keeps the parts fitted to it', () => {
   assert.equal(item.dial, 2)
   const gift = readThing(writeThing(item))
   const other = pocket()
-  tossPlay({ ...options, bag: other }).collect(gift)
+  const receiving = tossPlay({ ...options, bag: other })
+  assert.equal(receiving.refuses(gift), 'unlinked')
+  assert.ok(other.takeToken() && other.installChip())
+  assert.ok(!receiving.refuses(gift))
+  receiving.collect(gift)
   assert.equal(other.dial, 2)
   assert.ok(other.fitDial())
   assert.equal(other.portions(sockets[1]), 1)
@@ -159,6 +190,8 @@ test('a full food bag can recover a device but cannot take a second one', () => 
   const toss = tossPlay({ s, player, bag, drops: () => new Map(), fits: id => fits(s, bag, id) })
   bag.buyFood('plata', roomFor)
   assert.equal(toss.refuses({ k: 'plata' }), 'bag')
+  assert.equal(toss.refuses(item), 'unlinked')
+  assert.ok(bag.takeToken() && bag.installChip())
   assert.ok(!toss.refuses(item))
   toss.collect(item)
   assert.equal(toss.refuses(item), 'hand')

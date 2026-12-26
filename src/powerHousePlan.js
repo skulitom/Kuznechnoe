@@ -133,6 +133,20 @@ export const helmets = [
   { color: 0xb8322b, ru: 'красную', en: 'red' }, { color: 0xd9b13a, ru: 'жёлтую', en: 'yellow' },
 ].map((helmet, i) => ({ ...helmet, spot: [bench.left + 0.26 + 0.47 * i, 1.8, bench.back - 0.17] }))
 export const readHelmet = n => Number.isInteger(n) && n > 0 && n <= helmets.length ? n : undefined
+// Only the one on the head stops a stone. Either way its peg stays empty.
+export const heldHelmet = s => readHelmet(s.helmet) ?? readHelmet(s.packedHelmet)
+export function toggleHelmet(s) {
+  const n = heldHelmet(s)
+  if (!n) return false
+  if (s.helmet) {
+    delete s.helmet
+    s.packedHelmet = n
+  } else {
+    delete s.packedHelmet
+    s.helmet = n
+  }
+  return true
+}
 
 // ----- Light -----
 // The front rooms are always lit: somebody is on duty. The corridors and the rooms along them stay
@@ -178,17 +192,19 @@ export function houseAction(s, eye, taken = []) {
   let best
   const offer = (act, n, o) => { if (!best || o < best.off) best = { act, n, off: o } }
   knobs.forEach(p => { const { away, off: o } = off(s, eye, p); if (away < 1.8 && o < 0.26) offer(s[keys[p.n].open] ? 'dark' : 'light', p.n, o) })
+  const mine = heldHelmet(s)
   pegs.forEach((p, i) => {
     const n = i + 1, { away, off: o } = off(s, eye, p)
-    // Any free peg will do for the one on your head.
-    if (away < 1.9 && o < 0.3 && (s.helmet === n || !taken.includes(n))) offer(s.helmet ? 'doff' : 'don', s.helmet || n, o)
+    if (away < 1.9 && o < 0.3 && (mine === n || !taken.includes(n))) offer(mine ? 'doff' : 'don', mine || n, o)
   })
   return best
 }
 export function useHouse(s, { act, n }) {
-  if (act === 'don') s.helmet = n
-  else if (act === 'doff') delete s.helmet
-  else if (act === 'light' || act === 'dark') s[keys[n].open] = act === 'light'
+  if (act === 'don' && !heldHelmet(s) && readHelmet(n)) s.helmet = n
+  else if (act === 'doff' && heldHelmet(s) === n) {
+    delete s.helmet
+    delete s.packedHelmet
+  } else if (act === 'light' || act === 'dark') s[keys[n].open] = act === 'light'
   else if (act === 'lift') s.dutyPhoneOpen = true
   else if (act === 'dial') s.dutyDialOpen = true
   else if (act === 'hang') s.dutyPhoneOpen = s.dutyDialOpen = s.dutyDialled = false

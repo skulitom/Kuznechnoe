@@ -45,10 +45,11 @@ function walkWithSight(sight, ...friends) {
   }
 }
 
-test('T and a digit call a phrase, and the digits are for things again afterwards', () => {
+test('U and a digit call a phrase, and the digits are for things again afterwards', () => {
   const { key, sent, talk, go, lines } = walk([1])
   assert.equal(key('1', 'Digit1'), 'game')
-  assert.equal(key('t'), 'talk')
+  assert.equal(key('t'), 'game', 'the watch still works with friends')
+  assert.equal(key('u'), 'talk')
   assert.equal(talk.state().open, 'list')
   assert.equal(key('w'), 'game', 'one walks on meanwhile')
   assert.equal(key('3', 'Digit3'), 'talk')
@@ -57,7 +58,7 @@ test('T and a digit call a phrase, and the digits are for things again afterward
   assert.equal(key('3', 'Digit3'), 'game')
   go(.1)
   assert.deepEqual(lines(), ['Смотри!'], 'one sees that it went out')
-  key('t')
+  key('u')
   go(8)
   assert.equal(key('2', 'Digit2', { repeat: true }), 'talk')
   go(2)
@@ -71,7 +72,7 @@ test('no key of the game acts while somebody writes, and Escape gives the mouse 
   assert.equal(key('enter', 'Enter'), 'talk')
   assert.ok(talk.typing && field().tagName === 'INPUT')
   assert.equal(count.let, 1, 'whoever was running stops')
-  for (const [k, code] of [['w'], ['h'], ['1', 'Digit1'], ['t'], [' ', 'Space'], ['e']]) assert.equal(key(k, code), 'field', k)
+  for (const [k, code] of [['w'], ['h'], ['1', 'Digit1'], ['t'], ['u'], [' ', 'Space'], ['e']]) assert.equal(key(k, code), 'field', k)
   field().value = ' /Я на  скале! '
   field().parentNode.fire('submit')
   assert.deepEqual(sent, ['Я на скале!'])
@@ -86,7 +87,7 @@ test('no key of the game acts while somebody writes, and Escape gives the mouse 
 })
 
 test('with the interface hidden, talking brings it back instead of taking keys unseen', () => {
-  for (const [k, code, what] of [['t', 'KeyT', 'list'], ['enter', 'Enter', 'field']]) {
+  for (const [k, code, what] of [['u', 'KeyU', 'list'], ['enter', 'Enter', 'field']]) {
     const { key, talk, count, go } = walk([1])
     page.body.classList.add('clean')
     assert.equal(key(k, code), 'talk')
@@ -240,16 +241,16 @@ test('the lines stay clear of the arrows, of the list and of what the game says'
   status.hidden = false
   status.box = [410, 34, 870, 76]
   hud.querySelector('#talkPanel').box = [33, 67, 420, 385]
-  key('t')
+  key('u')
   assert.equal(under(), 391)
-  key('t')
+  key('u')
   assert.equal(under(), 82)
 })
 
 test('while the connection is gone, words stay in the field, which shakes its head', () => {
   const { s, key, sent, talk, lines } = walk([1]), shaken = () => app.querySelectorAll('.nudged').length
   s.cut = true
-  key('t')
+  key('u')
   key('3', 'Digit3')
   assert.equal(shaken(), 1, 'the list')
   key('enter')
@@ -286,7 +287,7 @@ test('what a friend sends is only ever text, in lines that no flood can fill', (
 test('whoever talks too fast is not heard, and sees the list shake', () => {
   const { key, sent } = walk([1])
   const call = () => {
-    key('t')
+    key('u')
     key('1', 'Digit1')
     key('escape', 'Escape')
   }

@@ -18,7 +18,7 @@ const sound = file => file && Number.isInteger(file.id) && typeof file.name === 
 export const tidyName = name => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim().slice(0, 40)
 
 export function fileStore(storage = () => localStorage) {
-  const key = ownKey('computer.v1')
+  const key = ownKey('computer.v1').replace('tuesday.v2.', 'tuesday.')
   let files, best = {}, background = null
   try {
     const saved = JSON.parse(storage().getItem(key))

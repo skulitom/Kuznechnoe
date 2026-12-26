@@ -1,9 +1,9 @@
-import { crew, crewAt, gameLink, ownKey } from './gameMode.js'
+import { crew, crewAt, gameLink, ownKey, storyKey } from './gameMode.js'
 import { previousDiscoveries, questMask } from './questTracker.js'
 import { invitation } from './walkParty.js'
 
-const index = 'kuznechnoe.tuesday.groups.v1'
-const start = 'kuznechnoe.tuesday.start'
+const index = storyKey + 'groups.v1'
+const start = storyKey + 'start'
 const valid = id => typeof id === 'string' && /^[0-9a-f]{12}$/.test(id)
 
 export function readInvite(text) {
@@ -39,7 +39,7 @@ export function openCrew(id, together = false, browser = window) {
     if (!valid(id)) return
     url.searchParams.set('crew', id)
     try { browser.sessionStorage.setItem(start, (together ? 'host.' : 'solo.') + id) } catch { /* Open Together manually. */ }
-  }
+  } else url.searchParams.set('play', '1')
   browser.location.assign(url.href)
 }
 export function takeStart(browser = window) {

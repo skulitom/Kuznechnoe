@@ -6,6 +6,7 @@ import { installCanvas } from './pageParts.mjs'
 
 installCanvas()
 const { position, readPosition, walkParty } = await import('../src/walkParty.js')
+const { heldHelmet, toggleHelmet, useHouse } = await import('../src/powerHousePlan.js')
 const { readGrip, writeGrip } = await import('../src/gripPlan.js')
 const { cleanName, cleanWords, readName, writeName } = await import('../src/names.js')
 const { rodId } = await import('../src/fishPlan.js')
@@ -113,6 +114,22 @@ test('nearby sounds reach the host and other guests once, never the sender', asy
     }
   } finally {
     for (const p of [three, two, one, host]) p.party.leave()
+  }
+})
+
+test('the host and another guest keep the same peg empty until a packed helmet is returned', async () => {
+  const [host, one, two] = await group(person(), person({ helmet: 3 }), person())
+  const both = check => [host, two].every(p => check(p.seen.get(1)))
+  try {
+    assert.ok(both(p => p.helmet === 3))
+    assert.ok(toggleHelmet(one.s))
+    one.party.moved(true)
+    await until(() => both(p => !p.helmet && heldHelmet(p) === 3))
+    useHouse(one.s, { act: 'doff', n: 3 })
+    one.party.moved(true)
+    await until(() => both(p => !heldHelmet(p)))
+  } finally {
+    for (const p of [two, one, host]) p.party.leave()
   }
 })
 

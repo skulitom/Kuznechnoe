@@ -13,7 +13,7 @@ export function socketRows(bag, icon, disabled) {
   }).join('')
 }
 
-// Only a device in my bag can be opened for repairs. Anybody can use its controls.
+// Only a device in my bag can be opened for repairs. Linked walkers can share the controls.
 export function dialMenu({ s, bag, menu, company, close, icon }) {
   const panel = document.createElement('div')
   panel.className = 'dialPanel'
@@ -22,7 +22,7 @@ export function dialMenu({ s, bag, menu, company, close, icon }) {
     const [key] = Object.keys(group.querySelector('button').dataset)
     return [group, key === 'time' ? 'timeOfDay' : key]
   })
-  const level = () => sharedDial(bag.dial, company())
+  const level = () => bag.neural ? sharedDial(bag.dial, company()) : -1
   let last, mine, available, mode
   function sync() {
     const own = bag.dial, best = level(), next = sockets[own], ready = !!next && !!bag.portions(next)

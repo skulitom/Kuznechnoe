@@ -37,7 +37,7 @@ export const shoeNames = {
   felt: ['Войлочные тапочки', 'Felt slippers'],
 }
 export const shoeNotes = {
-  street: ['За другой парой загляните в дальний зал «Одежды +» на Юбилейной, 3.', 'Try the back room of Odezhda + at 3 Yubileynaya for another pair.'],
+  street: ['Обычная подошва. На льду скользит.', 'Plain soles. Slippery on ice.'],
   studs: ['На льду и мокрых камнях останавливаются сразу. Пассажира просьба держаться.', 'Stop short on ice and wet rock. Passenger, please hold on.'],
   rubber: ['Болота и мелководье приравнены к тротуарам. На глубине придётся плыть.', 'Bogs and shallows now count as pavement. Deep water still requires swimming.'],
   felt: ['Идут поверх снега и песка. Вытирать ноги перед выходом.', 'Stay on top of snow and sand. Please wipe your feet on the way out.'],

@@ -1,25 +1,32 @@
 import { Check, NotebookTabs, Plus, UserRound, UsersRound } from 'lucide'
 import { tr } from './language.js'
 import { crew } from './gameMode.js'
-import { hosted, openCrew } from './crewSave.js'
-import { questRows } from './questTracker.js'
+import { openCrew } from './crewSave.js'
+import { menuSaves } from './menuSaves.js'
 
-const next = bits => questRows(bits).find(row => !row.done)?.text ?? tr('Дела сделаны', 'All caught up')
-export function storySaves({ dialog, modal, icon, journal, save, active, guest, multiplayer }) {
+function details(slot, watch = slot) {
+  const { id, at, together } = slot
+  const name = id ? '№ ' + id.slice(-4).toUpperCase() : tr('Первая история', 'Original story')
+  const mode = together ? tr('Вместе', 'Together') : tr('В одиночку', 'Solo')
+  const stamp = at && new Date(at).toLocaleString(tr('ru', 'en'), { dateStyle: 'medium', timeStyle: 'short' })
+  return `<b>${name}</b>
+    ${watch?.day ? `<strong>${tr('День ', 'Day ')}${watch.day} · ${watch.time}</strong>` : ''}
+    <small>${mode}${stamp ? ' · ' + tr('Сохранено ', 'Saved ') + stamp : ''}</small>`
+}
+
+export function storySaves({ dialog, modal, icon, watch, save, active, guest, multiplayer }) {
   const title = '<h2>' + icon(NotebookTabs, 24) + tr('Сохранения', 'Story saves') + '</h2>'
-  const list = hosted()
-  const current = crew ? '№ ' + crew.slice(-4).toUpperCase() : tr('Основная игра', 'Main story')
-  const row = ({ id, at, bits, together }) =>
-    `<button class="saveRow" data-resume="${id}" data-together="${!!together}">
-      ${icon(together ? UsersRound : UserRound, 19)}
-      <span>${id ? next(bits) : tr('Основная игра', 'Main story')}<small>${
-        id ? '№ ' + id.slice(-4).toUpperCase() + ' · ' + new Date(at).toLocaleString(tr('ru', 'en'), { dateStyle: 'medium', timeStyle: 'short' })
-          : tr('Ваш первый мир', 'Your original save')}</small></span>
+  const list = menuSaves(), current = list.find(row => row.id === crew)
+  const playing = { ...current, id: crew, together: active || current?.together, at: !guest && current?.at }
+  const row = story =>
+    `<button class="saveRow" data-resume="${story.id}" data-together="${story.together}">
+      ${icon(story.together ? UsersRound : UserRound, 19)}
+      <span class="saveInfo">${details(story)}</span>
     </button>`
-  const saved = [...(crew ? [{ id: '' }] : []), ...list.filter(r => r.id !== crew)]
+  const saved = list.filter(row => row.id !== crew)
   dialog(title + `<div class="storyCard">
-    <div>${tr('Сейчас', 'Playing')} · ${current}</div>
-    <b>${next(journal.bits)}</b>
+    <div>${tr('Сейчас', 'Playing')}</div>
+    <span class="saveInfo">${details(playing, watch)}</span>
     <button id="saveStory" class="pill quiet">${icon(Check, 17)}${tr('Сохранить', 'Save now')}</button>
   </div>
   <small>${guest ? tr('Здесь остаются ваши вещи и находки. Мир сохраняется у ведущего. Чтобы продолжить, откройте новое приглашение.',
@@ -34,12 +41,17 @@ export function storySaves({ dialog, modal, icon, journal, save, active, guest, 
     ${saved.length ? '<h3>' + tr('Продолжить', 'Continue') + '</h3><div class="storyList">' + saved.map(row).join('') + '</div>' : ''}`}`, 'together saves')
   const button = modal.querySelector('#saveStory')
   button.onclick = () => {
-    button.textContent = save() ? tr('Сохранено', 'Saved here') : tr('Не удалось сохранить', 'Save unavailable')
+    const ok = save()
+    button.textContent = ok ? tr('Сохранено', 'Saved here') : tr('Не удалось сохранить', 'Save unavailable')
+    if (ok && !guest) {
+      playing.at = Date.now()
+      modal.querySelector('.storyCard').querySelector('.saveInfo').innerHTML = details(playing, watch)
+    }
   }
   if (active) return
   modal.querySelector('#newSolo').onclick = () => openCrew()
   if (multiplayer) modal.querySelector('#newCrew').onclick = () => openCrew(null, true)
-  for (const choice of modal.querySelectorAll('[data-resume]')) {
+  for (const choice of modal.querySelectorAll('.saveRow')) {
     choice.onclick = () => openCrew(choice.dataset.resume, choice.dataset.together === 'true')
   }
 }

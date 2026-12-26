@@ -1,0 +1,219 @@
+dialog[data-token-scene] {
+  --token-ink: #152f32;
+  --token-amber: #efc276;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(864px, 94vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  color: #fff7df;
+  border: 1px solid #dbc28850;
+  border-radius: 20px;
+  background: linear-gradient(140deg, #284848, #11262d);
+  box-shadow: 0 25px 88px #0009;
+}
+dialog[data-token-scene][open] {
+  display: grid;
+  grid-template-columns: 53% minmax(0, 1fr);
+}
+dialog[data-token-scene]::backdrop {
+  background: #071215ce;
+  backdrop-filter: blur(10px);
+}
+.tokenDesk {
+  position: relative;
+  min-height: clamp(308px, 52vw, 450px);
+  overflow: hidden;
+  isolation: isolate;
+  perspective: 900px;
+  background:
+    radial-gradient(ellipse at 36% 22%, #f9c26350, #331e1110 55%, #160e0abc 130%),
+    repeating-linear-gradient(95deg, transparent, #411e1026 1px, #edb16117 4px, transparent 7px 15px),
+    repeating-linear-gradient(96deg, #875837 0%, #754425 6%, #865534 11%, #66391d 20%, #502a1a 20.5%, #c18a50 21%);
+}
+.tokenDesk::before {
+  content: '';
+  position: absolute;
+  width: 44%;
+  aspect-ratio: 1;
+  left: -12%;
+  bottom: -13%;
+  border-radius: 50%;
+  border: 7px double #361e123d;
+  box-shadow: inset 0 0 7px #2e191441, 0 0 3px #c48b563e;
+}
+.tokenSlip {
+  position: absolute;
+  left: 9%;
+  top: 12%;
+  width: 46%;
+  padding: 7% 3% 9%;
+  transform: rotate(-11deg);
+  color: #473627;
+  background: linear-gradient(117deg, #ffeec9, #efe0bc 55%, #d1ba99);
+  box-shadow: 0 6px 9px #2b180e77;
+  text-align: center;
+  font: 650 clamp(10px, 1.6vw, 15px)/1.23 ui-monospace, monospace;
+  transition: transform .55s ease-out;
+}
+.tokenSlip::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -5px;
+  height: 6px;
+  background: linear-gradient(135deg, #e9d3aa 50%, transparent 51%) 0 0 / 10px 100% repeat-x;
+}
+.tokenSlip strong, .tokenSlip small, .tokenSlip span, .tokenSlip b { display: block }
+.tokenSlip strong { font-size: 1.5em; letter-spacing: .06em }
+.tokenSlip small { font-size: .76em; letter-spacing: .035em }
+.tokenSlip b { font-size: 1.8em; margin: 4% 0 11% }
+.tokenSlip hr { margin: 9% 4%; border: 0; border-top: 1px dashed }
+.tokenSlip em {
+  display: inline-block;
+  margin: 5% 0;
+  padding: 2% 5%;
+  border: 2px solid;
+  color: #993d27;
+  font-size: 1.24em;
+  font-style: normal;
+  transform: rotate(-7deg);
+}
+.tokenSlip i {
+  display: block;
+  height: 1.3em;
+  margin: auto 5%;
+  background: repeating-linear-gradient(90deg, #564831 0 2px, transparent 2px 5px, #564831 5px 6px, transparent 6px 9px, #564831 9px 14px, transparent 14px 16px);
+}
+.tokenDisc {
+  position: absolute;
+  top: 50%;
+  left: 51%;
+  width: 43%;
+  aspect-ratio: 222 / 244;
+  transform: translateY(-35%) rotateZ(12deg);
+  transform-style: preserve-3d;
+  transition: transform .65s cubic-bezier(.3, .8, .26, 1);
+}
+.tagSide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  overflow: visible;
+  filter: drop-shadow(3px 10px 6px #180f0bb5);
+}
+.tagSide.inside { transform: rotateY(180deg) }
+:is([data-token-scene=front], [data-token-scene=reverse]) .tokenDisc { cursor: pointer }
+[data-token-scene]:not([data-token-scene=front]) .tokenSlip {
+  transform: translate(-34%, -7%) rotate(-17deg);
+}
+[data-token-scene]:not([data-token-scene=front]) .tokenDisc {
+  transform: translate(-37%, -49%) scale(1.38) rotateY(180deg) rotateZ(5deg);
+}
+.tagLid { transition: transform .42s .12s }
+.tagCatch { transition: transform .15s }
+[data-token-scene]:is([data-token-scene=open], [data-token-scene=fitting], [data-token-scene=linked]) .tagCatch {
+  transform: translateX(32px);
+}
+[data-token-scene]:is([data-token-scene=open], [data-token-scene=fitting], [data-token-scene=linked]) .tagLid {
+  transform: translateY(-83px);
+}
+[data-token-scene=open] .tagIndicator { animation: tagWarm 1.55s ease-in-out alternate infinite }
+@keyframes tagWarm {
+  from { fill: #41695c }
+  to { fill: #edffce; filter: drop-shadow(0 0 6px #c3ffe4) }
+}
+.tagProfile {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  background:
+    linear-gradient(90deg, #80c8af12 1px, transparent 1px) 0 0 / 25px 25px,
+    linear-gradient(#80c8af12 1px, transparent 1px) 0 0 / 25px 25px,
+    radial-gradient(ellipse, #204540, #14282c);
+  transition: opacity .48s;
+}
+[data-token-scene]:is([data-token-scene=fitting], [data-token-scene=linked]) .tagProfile { opacity: 1 }
+[data-token-scene=fitting] .tagGraft { animation: tagAttach 1.25s ease-in-out both }
+@keyframes tagAttach {
+  0%, 24% { transform: translate(-82px, 49px) rotate(-28deg); transform-origin: 152px 165px }
+  87% { transform: translate(-8px, 0) rotate(-6deg); transform-origin: 152px 165px }
+  100% { transform: none; transform-origin: 152px 165px }
+}
+.tagPulse { opacity: 0; transform-origin: 152px 165px }
+[data-token-scene=fitting] .tagPulse { animation: tagScan 1.15s 1.25s ease-out }
+@keyframes tagScan {
+  0% { opacity: .95; transform: scale(.6) }
+  100% { opacity: 0; transform: scale(9) }
+}
+.tagCircuit { stroke-dasharray: 240; filter: drop-shadow(0 0 5px #75f2c2) }
+[data-token-scene=fitting] .tagCircuit { animation: tagBoot 1.07s 1.3s ease-in-out both }
+@keyframes tagBoot {
+  from { stroke-dashoffset: 240 }
+  to { stroke-dashoffset: 0 }
+}
+.tokenReading {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(22px, 4vw, 43px);
+  gap: clamp(18px, 3vw, 28px);
+}
+.tokenReading header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--token-amber);
+  font: 670 13px/1.25 ui-monospace, monospace;
+  letter-spacing: .16em;
+}
+.tokenReading header::after { content: ''; flex: 1; height: 1px; background: #dfc69955 }
+.tokenReading header span { order: 1 }
+dialog[data-token-scene] h2 {
+  font-weight: 640;
+  font-size: clamp(25px, 3.65vw, 34px);
+  letter-spacing: -.03em;
+  line-height: 1.1;
+  color: #fff7df;
+  text-wrap: balance;
+}
+.tokenReading p {
+  margin: 15px 0 0;
+  font-size: clamp(15px, 1.85vw, 17px);
+  line-height: 1.5;
+  color: #d5e5df;
+  white-space: pre-line;
+}
+.tokenActions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px }
+.tokenActions button { min-height: 44px; padding: 9px 14px; border-radius: 10px; white-space: normal }
+.tokenActions .tokenNext { background-color: var(--token-amber); color: var(--token-ink); font-weight: 680 }
+.phone .tokenActions .tokenNext:enabled:hover { background-color: #ffdda1 }
+.tokenActions:has([data-token-finish]) .tokenNext { background: #93e0c7 }
+.phone .tokenActions button:focus-visible { outline-color: #ffeac6; outline-offset: 3px }
+.tokenActions:has(.tokenNext[hidden]) { min-height: 44px }
+@media (max-width: 660px) and (orientation: portrait) {
+  dialog[data-token-scene][open] { grid-template-columns: minmax(0, 1fr); width: min(420px, 93vw) }
+  .tokenDesk { min-height: 0; height: clamp(196px, 39dvh, 336px) }
+  .tokenDisc { width: min(43%, 21dvh) }
+  .tokenSlip { top: 10%; font-size: min(3vw, 1.55dvh); padding-block: 4% }
+  .tokenSlip hr { margin: 5% }
+  .tokenReading { padding: 19px 22px 22px; gap: 13px }
+  .tokenReading p { margin-top: 8px; line-height: 1.36 }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .tokenReading { gap: 12px; padding: 17px }
+  .tokenReading p { margin: 8px auto; font-size: 14px; line-height: 1.3 }
+  .tokenDesk { min-height: 248px }
+  .tokenDisc { width: min(40%, 46dvh) }
+  .tokenSlip { top: 9%; padding-block: 4%; font-size: min(1.7vw, 3dvh) }
+}
+dialog[data-token-scene].still * { animation: none; transition: none }

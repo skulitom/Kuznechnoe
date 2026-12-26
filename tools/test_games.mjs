@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test, { afterEach } from 'node:test'
 import { codeMark, gameAt, gameLink, gameOfCode, games, ownKey, play } from '../src/gameMode.js'
 import { loadPreferences, savePreference } from '../src/conditions.js'
+import { storyClock } from '../src/storyClock.js'
 import { fileStore } from '../src/desktopFiles.js'
 import { fitting, toolOf } from '../src/fitPlan.js'
 import { bedside, restingPlaces } from '../src/flatSeats.js'
@@ -61,7 +62,7 @@ test('what was saved before belongs to the one game, and the other begins with n
   const other = pocket(undefined, () => store)
   assert.ok(!other.portions('alenka') && !other.rockets)
   other.buyFood('buratino')
-  assert.ok(store.kept['kuznechnoe.tuesday.pocket.v1'].includes('buratino') && !store.kept['kuznechnoe.pocket.v1'].includes('buratino'))
+  assert.ok(store.kept['kuznechnoe.tuesday.v2.pocket.v1'].includes('buratino') && !store.kept['kuznechnoe.pocket.v1'].includes('buratino'))
   play('explore')
   assert.ok(!pocket(undefined, () => store).portions('buratino'))
 })
@@ -78,6 +79,7 @@ test('the town, the walk, the season and the computer are kept apart as well', (
   keepPlace(place, browser)
   keepGroup(group, browser)
   assert.equal(loadPreferences(browser).timeOfDay, 'morning')
+  storyClock(browser).save()
   savePreference('season', 3, browser)
   savePreference('labels', false, browser)
   const files = fileStore(() => browser.localStorage)
@@ -92,8 +94,8 @@ test('the town, the walk, the season and the computer are kept apart as well', (
   assert.deepEqual(lastPlace(browser), place)
   assert.equal(lastGroup(browser).code, group.code)
   assert.equal(loadPreferences(browser).season, 3)
-  assert.ok(Object.keys(browser.localStorage.kept).every(key => key.startsWith('kuznechnoe.tuesday.') || key === 'kuznechnoe.labels'))
-  assert.equal(ownKey('town.v1'), 'kuznechnoe.tuesday.town.v1')
+  assert.ok(Object.keys(browser.localStorage.kept).every(key => key.startsWith('kuznechnoe.tuesday.v2.') || key === 'kuznechnoe.tuesday.computer.v1' || key === 'kuznechnoe.labels'))
+  assert.equal(ownKey('town.v1'), 'kuznechnoe.tuesday.v2.town.v1')
 })
 
 test('an aerial goes in only in the story, and stays what it is wherever it is already in', () => {
@@ -115,4 +117,19 @@ test('a visit to the story begins beside the made up sofa bed, close enough to l
   // One gets up on the open side, and nobody else lies down on top of you.
   assert.deepEqual(bed.exit, { x: s.x, z: s.z })
   assert.equal(findBed(beds, s, () => false, [{ mode: 'walk', x: bed.x, z: bed.z, seatYaw: 0 }]), undefined)
+})
+
+test('the new story retires only prior story progress, including other slots and tab resumes', async () => {
+  const { retireStorySaves } = await import('../src/gameMode.js')
+  const old = 'kuznechnoe.tuesday.', slot = old + 'crew.123456abcdef.'
+  const before = [old + 'groups.v1', old + 'watch.v1', old + 'place', old + 'town', old + 'season', slot + 'pocket.v1', slot + 'discoveries.v2']
+  const keep = ['kuznechnoe.pocket.v1', 'kuznechnoe.labels', slot + 'computer.v1', old + 'sketch.v1', old + 'v2.watch.v1', old + 'v2.crew.123456abcdef.pocket.v1']
+  const store = () => {
+    const items = new Set([...keep, ...before])
+    return { items, get length() { return items.size }, key: i => [...items][i], removeItem: key => items.delete(key) }
+  }
+  const browser = { localStorage: store(), sessionStorage: store() }
+  retireStorySaves(browser)
+  retireStorySaves(browser)
+  for (const data of Object.values(browser)) assert.deepEqual([...data.items], keep)
 })

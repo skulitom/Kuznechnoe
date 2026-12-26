@@ -5,8 +5,8 @@ import { trodden } from './trodden.js'
 import { walkedFog } from './walkedFog.js'
 
 // The map of the story. It writes down where its walker and the friends on the walk have been, from
-// the first minute on, whether anybody has found the device yet or not. With one in the bag, or
-// in that of a friend, the map can be opened. Friends who meet put their maps together. `friends` are
+// the first minute on, whether anybody has found the device yet or not. After linking, one map
+// lets the whole crew read it. Friends who meet put their maps together. `friends` are
 // those on the map, without anybody who hides, and `company` is everybody on the walk.
 const { hypot } = Math
 export function mapperPlay({ s, data, bag, friends = () => [], company = friends, things = () => [], model = { sync: syncMappers } }) {
@@ -28,7 +28,7 @@ export function mapperPlay({ s, data, bag, friends = () => [], company = friends
     resting = .1
     near = s.food === mapperId || company().some(p => (p.food === mapperId || p.busy === 'map') && hypot(p.x - s.x, p.z - s.z) < 12) || things().some(i => i.k === mapperId && hypot(i.x - s.x, i.z - s.z) < 12)
     // The one that nobody has picked up yet blinks as well.
-    const waits = !bag.noted.devices.has(mapperId) && hypot(mapperSpot.x - s.x, mapperSpot.z - s.z) < 60
+    const waits = bag.neural && !bag.noted.devices.has(mapperId) && hypot(mapperSpot.x - s.x, mapperSpot.z - s.z) < 60
     return model.sync({ canvas: screen.canvas, fresh: near && screen.draw(s, others, screen.replaying ? dt : gap) }, time) && (near || waits)
   }
   return {
@@ -39,7 +39,7 @@ export function mapperPlay({ s, data, bag, friends = () => [], company = friends
       s.mapper = true
       screen.replay()
     },
-    get at() { return s.mapper || company().some(p => p.mapper) },
+    get at() { return bag.neural && (s.mapper || company().some(p => p.mapper)) },
     known: record.known,
     fog: () => {
       fog.show()

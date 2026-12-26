@@ -16,7 +16,7 @@ test.afterEach(() => play('explore'))
 
 function save(initial) {
   const data = new Map()
-  if (initial) data.set('kuznechnoe.tuesday.pocket.v1', JSON.stringify(initial))
+  if (initial) data.set('kuznechnoe.tuesday.v2.pocket.v1', JSON.stringify(initial))
   const store = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) }
   return () => pocket(() => {}, () => store, null)
 }

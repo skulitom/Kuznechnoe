@@ -47,7 +47,24 @@ export function gameLink(next, hash = '', from = location.href) {
 }
 
 // What belongs to one game is kept under a name of its own. The older names are those of `explore`.
-export const ownName = name => !story() ? name : crew ? 'tuesday.crew.' + crew + '.' + name : 'tuesday.' + name
+export const storyPrefix = 'tuesday.v2.'
+export const storyKey = 'kuznechnoe.' + storyPrefix
+export const ownName = name => !story() ? name : storyPrefix + (crew ? 'crew.' + crew + '.' : '') + name
+
+// Only retire progress from before the new opening. A tab still running
+// the old build cannot reintroduce its town or inventory on a later visit.
+export function retireStorySaves(browser) {
+  const progress = /^kuznechnoe\.tuesday\.(?:crew\.[0-9a-f]{12}\.)?(?:(?:pocket|town|walked|watch|groups|crewDay|played)\.v1|discoveries\.v[12]|place|group|town|start|season|weather|timeOfDay|event)$/
+  for (const store of ['localStorage', 'sessionStorage']) {
+    try {
+      const storage = browser[store]
+      for (let i = storage.length - 1; i >= 0; i--) {
+        const key = storage.key(i)
+        if (progress.test(key)) storage.removeItem(key)
+      }
+    } catch { /* Storage can be unavailable. New saves use a separate prefix. */ }
+  }
+}
 export const ownKey = name => 'kuznechnoe.' + ownName(name)
 
 function lastGame() {
@@ -61,10 +78,16 @@ export function enterGame(next, hash) {
   try {
     if (!hash) localStorage.setItem(chosen, next)
   } catch { /* The address says it as well. */ }
-  location.assign(gameLink(next, hash))
+  const url = new URL(gameLink(next, hash))
+  if (!hash) {
+    url.searchParams.set('game', next)
+    url.searchParams.set('play', '1')
+  }
+  location.assign(url.href)
 }
 // `location` is missing when this runs outside a browser.
 if (globalThis.location?.href) {
+  retireStorySaves(globalThis)
   play(gameAt(location, lastGame()), crewAt(location))
   try {
     const url = new URL(location.href), now = url.searchParams.get('game')

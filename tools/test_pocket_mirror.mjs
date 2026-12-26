@@ -3,9 +3,9 @@ import test from 'node:test'
 import { firstAid } from '../src/firstAid.js'
 import { play, story } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
-import { kinds } from '../src/lostPlan.js'
+import { changeWear, kinds } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
-import { pocketMirror } from '../src/pocketMirror.js'
+import { gearCells, pocketMirror } from '../src/pocketMirror.js'
 
 test.beforeEach(() => {
   play('tuesday')
@@ -18,7 +18,7 @@ test.afterEach(() => {
 
 const icon = () => ''
 function visit(settings = {}) {
-  const data = new Map([['kuznechnoe.tuesday.pocket.v1', JSON.stringify(settings)]])
+  const data = new Map([['kuznechnoe.tuesday.v2.pocket.v1', JSON.stringify(settings)]])
   const bag = pocket(() => {}, () => ({ getItem: k => data.get(k), setItem: (k, v) => data.set(k, v) }), null)
   const s = {
     mode: 'walk', x: 0, z: 0, arms: 1,
@@ -36,7 +36,7 @@ test('checking the mirror leaves the hand, grouped inventory and number assignme
   s.food = 'syroezhka'
   const keys = kinds(s, bag).map(i => i.key)
   assert.match(view(), /In hand.*Russula/)
-  assert.match(view(), /Backpack.*1 \/ 20/, 'both mushrooms share one slot and the worn binoculars use none')
+  assert.match(view(), /Backpack.*1 \/ 30/, 'both mushrooms share one slot and the worn binoculars use none')
   assert.equal(s.food, 'syroezhka')
   assert.deepEqual(kinds(s, bag).map(i => i.key), keys)
   s.food = null
@@ -98,6 +98,8 @@ test('Explore keeps its normal equipment and ailments without story health or up
   s.sore = 'graze'
   s.flashlight = true
   assert.match(view(), /Grazed hand[\s\S]*Flashlight/)
+  assert.match(view(), /data-wear="pocket"/)
+  assert.doesNotMatch(view(), /data-wear="map"/)
   assert.doesNotMatch(view(), /Health|Dressings|Street shoes|Inactive upgrades/)
   toggleLanguage()
   assert.match(view(), /Зеркальце/)
@@ -111,8 +113,9 @@ test('wearable slots leave empty spaces visible and only offer gear the walker o
   assert.match(start, /class="mirrorStatus" name="mirror"/)
   assert.match(start, /aria-keyshortcuts="V"/)
   assert.equal(start.match(/data-wear=/g).length, 12)
-  for (const name of ['Head', 'Back', 'Pocket']) assert.ok(start.includes(name + ' · Empty'))
-  assert.match(start, /Feet · Street shoes/)
+  for (const name of ['Head', 'Back', 'Map', 'Coat', 'Hands', 'Legs', 'Feet']) assert.ok(start.includes(name + ' · Empty'))
+  assert.doesNotMatch(start, /substation|campfire|Odezhda|Yubileynaya|Map of Tomorrow|Forecast/i)
+  assert.doesNotMatch(start, /Windbreaker|Mittens|Trousers|Street shoes/)
   assert.doesNotMatch(start, /data-mirror-cloth|data-shoes=|data-item=/)
   bag.takePack()
   bag.tryPair('rubber')
@@ -128,14 +131,64 @@ test('wearable slots leave empty spaces visible and only offer gear the walker o
   assert.equal(view().match(/data-shoes="\w+" aria-pressed="\w+" disabled/g).length, 2)
 })
 
-test('the kerchief can be unfolded from the pocket and urgent treatment stays outside closed slots', () => {
+test('a clipped map and forecast have their own controls while the watch still shows time', () => {
+  const { s, bag, view } = visit({ food: { karta: 1, pogoda: 1, thermos: 4 } })
+  assert.match(view(), /Watch · Wristwatch/)
+  assert.ok(changeWear(s, bag, 'watch', 'pogoda'))
+  const html = view()
+  assert.match(html, /data-wear="map"[^>]*>\s*<summary[^>]*data-equipped="karta"[^>]*aria-label="Map · Map of Tomorrow"/)
+  assert.match(html, /data-wear="watch"[^>]*>\s*<summary[^>]*data-equipped="pogoda"[^>]*aria-label="Watch · Tomorrow’s Forecast"/)
+  assert.match(html, /data-watch>[\s\S]*data-use="dial"/)
+  assert.match(html, /data-use="map"/)
+  for (const tool of ['karta', 'pogoda', 'thermos']) {
+    assert.equal(html.split(`data-equipped="${tool}"`).length, 2)
+    assert.ok(html.includes(`data-inspect="${tool}"`) && html.includes(`data-draw="${tool}"`))
+  }
+  s.mode = 'map'
+  assert.match(view(), /data-use="map" disabled/)
+  toggleLanguage()
+  assert.match(view(), /Карта · Карта завтрашнего дня/)
+  assert.match(view(), /Часы · Прогноз на завтра/)
+  bag.clip('map', null)
+  bag.clip('watch', null)
+  assert.match(view(), /Карта · Пусто[\s\S]*data-clip="karta"/)
+  assert.match(view(), /Часы · Пусто[\s\S]*data-clip="pogoda"/)
+  assert.doesNotMatch(view(), /data-watch>/)
+  assert.doesNotMatch(view(), /data-equipped="(karta|pogoda)"/)
+})
+
+test('the kerchief can be unfolded from status and urgent treatment stays outside closed slots', () => {
   const { aid, view } = visit({ kerchief: { met: true, tea: true, mark: true } })
   aid.impact(12, 'stone')
   const rendered = view()
-  assert.match(rendered, /data-wear="pocket"[\s\S]*data-mirror-cloth/)
+  assert.match(rendered, /class="mirrorGear"[\s\S]*Grandma’s handkerchief[\s\S]*data-mirror-cloth/)
   assert.equal(rendered.match(/data-bandage/g).length, 1)
   assert.ok(rendered.lastIndexOf('</details>') < rendered.indexOf('data-bandage'))
   toggleLanguage()
-  assert.match(view(), /Карман · Платок/)
+  assert.match(view(), /Бабушкин платок[\s\S]*Развернуть/)
   assert.match(view(), /Перевязать порез/)
+})
+
+test('every stowed wearable has a real inventory tile and loses its benefit until equipped again', () => {
+  const { s, bag, view } = visit({ pack: true, pairs: ['felt'], shoes: 'felt', layers: ['coat'], wearing: ['coat'] })
+  s.helmet = 3
+  const gear = { head: 'helmet', back: 'backpack', feet: 'felt', coat: 'coat', light: 'light', watch: 'watch' }
+  const before = view()
+  assert.match(before, /Head protection[\s\S]*Light step[\s\S]*Canvas jacket/)
+  for (const [place, id] of Object.entries(gear)) {
+    assert.ok(before.includes(`data-equipped="${id}"`))
+    assert.ok(changeWear(s, bag, place, null))
+  }
+  const after = view()
+  assert.doesNotMatch(after, /Head protection|Light step|data-watch>|data-light |data-equipped="(watch|light|helmet|felt|coat|backpack)"/)
+  const packed = gearCells(s, bag, 0)
+  assert.equal(packed.length, Object.keys(gear).length)
+  for (const { id, wear, art, use, name, items } of packed) {
+    assert.equal(gear[wear], id)
+    assert.ok(use && name && art.includes('<svg') && !art.includes('undefined'))
+    assert.equal(items[0].id, id)
+    assert.ok(changeWear(s, bag, wear, id))
+  }
+  assert.deepEqual(gearCells(s, bag, 0), [])
+  assert.equal(view(), before)
 })

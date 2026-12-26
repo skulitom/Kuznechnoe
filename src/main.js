@@ -1,6 +1,9 @@
 import './hypot.js'
 import '@fontsource-variable/onest'
 import './style.css'
+import './mainMenu.css'
+import { mainMenu, returnToMenu, showTitle } from './mainMenu.js'
+import { rememberPlayed } from './menuSaves.js'
 import './quickShapes.js'
 import { badges, sealed } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
@@ -26,7 +29,7 @@ import { strandKind } from './strandTools.js'
 import { strandPlay } from './strandPlay.js'
 import { dialMenu } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
-import { returnLanding, returnObstacle, returnStop } from './returnVisit.js'
+import { mapEquipped, returnLanding, returnObstacle, returnStop } from './returnVisit.js'
 import { notebookPage } from './notebookPage.js'
 import { topOf } from './summitPlan.js'
 import { looseRock } from './looseRock.js'
@@ -41,6 +44,8 @@ import { warePosition } from './wares.js'
 import { gamepad, plugged } from './gamepad.js'
 import { WalkKeys } from './walkKeys.js'
 import { walkKeyboard } from './walkKeyboard.js'
+import { wristGlance } from './wristGlance.js'
+import './wristGlance.css'
 import { shown, tune, tuning, tuningSheet } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { cyclePlay } from './cycling.js'
@@ -188,7 +193,10 @@ import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
 import { discoveryLog } from './crewSave.js'
 import { storyClock } from './storyClock.js'
-import { knowsWorkshop, mountQuest, overnight, questBits, questMask } from './questTracker.js'
+import { tokenTarget } from './mineToken.js'
+import { hasLight } from './wornTools.js'
+import { sketchTarget } from './readSketch.js'
+import { clues, knowsWorkshop, mountQuest, overnight, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
 import { crew, enterGame, game, games, story } from './gameMode.js'
 import { bedside } from './flatSeats.js'
@@ -258,7 +266,7 @@ import { lampInView, toggleLamp } from './flatLamps.js'
 import { flatStep } from './flatPlan.js'
 import { shopAt, shopDoors, standingOpen } from './openShops.js'
 import { expressAvailable, feederLabel, feederReading, feederState, feederSupply } from './feeder.js'
-import { feederAt, feederTarget, helmets, houseAction, phoneAt, powerHouse, useHouse } from './powerHousePlan.js'
+import { feederAt, feederTarget, heldHelmet, helmets, houseAction, phoneAt, powerHouse, useHouse } from './powerHousePlan.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, sunStatus, sunPacks, sunFloor, crackerStand, popperStand, rocketStand } from './sunPlan.js'
@@ -324,7 +332,7 @@ const btn = (id, shape, label, cls = 'round glass') =>
   icon(shape) +
   '</button>'
 const { sin, cos, atan2, hypot, round } = Math
-const reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
+let reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
 const compact = () => innerWidth < 760
 const local = window.localViews || []
 const needle = compass(el('compass'))
@@ -408,6 +416,7 @@ const modesNow = () => modes.filter(([id]) => allowedMode(id) === id)
 const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
+  get hasToken() { return bag.hasToken },
   get neural() { return bag.neural },
   get sighted() { return bag.fitted('lens') },
   get padded() { return bag.fitted('felt') && bag.shoes === 'felt' },
@@ -487,6 +496,7 @@ let route = null,
 const keys = new WalkKeys()
 const keyboard = walkKeyboard({ s, modal, canvas, keys, tuning, hint })
 const { standStill } = keyboard
+const wrist = wristGlance(el('app'), s, bag)
 
 const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: deckUses, openBag: () => phone.open('inventory') })
 // Words are for keys, and for what somebody would be stuck without. The rest is a sign.
@@ -529,7 +539,7 @@ modal.onclick = (e) => {
 }
 // Look speed, field of view and volume change at once, behind the page.
 function settingsPage() {
-  dialog(tuningSheet({ touch: !finePointer(), sound: ambience.supported }), 'controls')
+  dialog(tuningSheet({ touch: !finePointer(), sound: ambience?.supported ?? true }), 'controls')
   for (const n of modal.querySelectorAll('[data-tune]')) {
     const key = n.dataset.tune
     if (n.type === 'range') n.oninput = () => {
@@ -549,7 +559,7 @@ function settingsPage() {
   }
 }
 function retune() {
-  ambience.loudness(tuning.volume, tuning.footsteps)
+  ambience?.loudness(tuning.volume, tuning.footsteps)
   if (s.mode !== 'walk') return
   s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
   if (s.autoLens) s.fov = s.walkLens
@@ -611,7 +621,9 @@ function changeLanguage() {
 }
 
 function flashlightButton() {
-  const button = el('flashlight')
+  const button = el('flashlight'), ready = hasLight(bag)
+  if (!ready) s.flashlight = false
+  button.disabled = el('menuFlashlight').disabled = !ready
   button.title = s.flashlight
     ? tr('Выключить фонарик (F)', 'Turn off flashlight (F)')
     : tr('Включить фонарик (F)', 'Turn on flashlight (F)')
@@ -620,6 +632,7 @@ function flashlightButton() {
 }
 
 function toggleFlashlight() {
+  if (!s.flashlight && !hasLight(bag)) return tell(tr('Фонарь в сумке. Закрепи его в ячейке фонаря.', 'Flashlight stowed. Equip it in the light slot.'))
   s.flashlight = !s.flashlight
   flashlightButton()
   dirty = true
@@ -667,6 +680,7 @@ function openMenu(id) {
   }
   if (id === 'season') world?.prepareSeasons()
   // On a walk with friends it is the game of whoever invited them.
+  el('goMainMenu').disabled = friends.active
   for (const b of el('settingsMenu').querySelectorAll('[data-game]')) b.disabled = friends.active && b.dataset.game !== game
 }
 const menuOpen = () => Object.keys(menus).find((id) => el(menus[id]) && !el(menus[id]).hidden)
@@ -724,6 +738,7 @@ function header(keepSearch = false) {
       <div role="group" aria-labelledby="gameLabel">
         ${choices('game', games, [Trees, AlarmClock], [tr('Просто гулять', 'Explore'), tr('Снова вторник', 'Tuesday Again')])}
       </div>
+      ${row('goMainMenu', House, tr('Главное меню', 'Main menu'), icon(ChevronRight, 17))}
       ${story() ? row('storySaves', NotebookTabs, tr('Сохранения', 'Story saves'), '', 'aria-haspopup="dialog"') : ''}
       ${row('menuPhone', Smartphone, tr('Телефон', 'Phone'), key('Q'), 'class="onWalk" aria-keyshortcuts="Q"')}
       <div class="menuPair">
@@ -763,6 +778,7 @@ function header(keepSearch = false) {
   el('flashlight').setAttribute('aria-keyshortcuts', 'F')
   el('flashlight').onclick = el('menuFlashlight').onclick = toggleFlashlight
   el('menuPhone').onclick = () => phone.open()
+  el('goMainMenu').onclick = () => { if (!friends.active) returnToMenu() }
   if (el('storySaves')) el('storySaves').onclick = () => friends.saves()
   el('sound').setAttribute('aria-keyshortcuts', 'N')
   el('sound').onclick = ambience.toggle
@@ -915,7 +931,11 @@ function pins() {
     if (onMap) {
       // Only the places somebody has come to are on the map of the story.
       const there = p => !onFoot() || bag.visited.has(p.id) || mapper.known(...p.pose)
-      for (const p of all) if (!there(p)) p.node.hidden = true
+      const equipped = mapEquipped(bag)
+      for (const p of all) {
+        if (!there(p)) p.node.hidden = true
+        p.node.toggleAttribute('data-teleport', equipped && bag.visited.has(p.id))
+      }
       return { ...guide.layout(s, all.filter(there), walkSpot(), friends.shown, views.spot, views.selected, views.marked, bag.signed), ...(onFoot() && { fog: mapper.fog() }) }
     }
     if (el('pins').hidden) return
@@ -1457,7 +1477,10 @@ function nightPasses(turn, automatic, resumedDay) {
       putInHand(null)
       bag.nextDay(s.overnight)
       s.pack = bag.pack
-      if (!s.overnight.gear) delete s.helmet
+      if (!s.overnight.gear) {
+        delete s.helmet
+        delete s.packedHelmet
+      }
       s.worn.length = 0
       remedy.clear()
       if (s.flashlight) toggleFlashlight()
@@ -1718,7 +1741,9 @@ function pickedUp(thing, returned = false) {
   if (burning) s.sparkTime = burning
 }
 function pickUp(id) {
-  if (tosses.refuses(friends.drops.get(id))) return refuse()
+  const reason = tosses.refuses(friends.drops.get(id))
+  if (reason === 'unlinked') return tell(tr('Прибор не отвечает. На корпусе — 7–20.', 'The device is silent. Stamped on the case, 7–20.'))
+  if (reason) return refuse()
   friends.pickUp(id)
 }
 const canThrow = () => s.mode === 'walk' && !modal.open && !world.cats.petting
@@ -1911,13 +1936,15 @@ const providers = [
     const what = paperwork?.target()
     return what && { kind: 'strip', what, at: what, off: Math.max(0, Math.min(offBy(what), offBy({ ...what, y: what.y - sheetHalf[1] })) - .12) }
   },
+  () => tokenTarget(s, walkEye, offBy),
+  () => sketchTarget(s, walkEye, offBy),
   () => grandma?.target(),
   () => shoeOffer(s, walkEye, offBy),
   () => !care?.pending && aid?.target(offBy),
   () => feederTarget(s, walkEye()),
   // The telephone and the helmets in the control house of the substation.
   () => {
-    const what = powerHouse.inside(s.x, s.z) && houseAction(s, walkEye(), friends?.others.map(p => p.helmet))
+    const what = powerHouse.inside(s.x, s.z) && houseAction(s, walkEye(), friends?.others.map(heldHelmet))
     return what && { kind: 'duty', what, off: what.off }
   },
   () => {
@@ -2076,7 +2103,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
+const handled = new Set(['token', 'sketch', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -2178,6 +2205,7 @@ function interact(expected) {
   if (kind === 'shoes') {
     if (what.layer) {
       const id = what.id
+      if (bag.layer(id) && !fits(s, bag, id)) return refuse()
       if (bag.hasLayer(id)) bag.toggleLayer(id)
       else bag.tryLayer(id)
       ambience.forage('rip', s, .32)
@@ -2185,6 +2213,7 @@ function interact(expected) {
         : tr('В рюкзаке', 'In your pack') + ' · ' + tr(...layerNames[id])))
       return
     }
+    if (s.shoes !== 'street' && (s.shoes === what.id || !bag.hasPair(what.id)) && !fits(s, bag, s.shoes)) return refuse()
     if (s.shoes === what.id) bag.wear('street')
     else bag.tryPair(what.id)
     ambience.forage('rip', s, .32)
@@ -2264,7 +2293,16 @@ function interact(expected) {
   }
   else if (kind === 'rope') useRope(what)
   else if (kind === 'heavy') heavy.use(what)
-  else if (kind === 'feeder') {
+  else if (kind === 'token') {
+    if (!turningDay && bag.takeToken()) {
+      ambience.forage('clink', at)
+      phone.inspect()
+    }
+  } else if (kind === 'sketch') {
+    if (turningDay) return
+    friends.discover(clues[what.id])
+    tell(sign([NotebookPen], tr(...what.words)), 5400)
+  } else if (kind === 'feeder') {
     if (turningDay || feederTarget(s, walkEye())?.what !== what) return
     if (what === 'connect') {
       s.feederOn = true
@@ -2272,6 +2310,7 @@ function interact(expected) {
       dirty = true
     } else {
       ambience.forage('clunk', at, .4)
+      if (what === 'test') friends.discover(clues.meter)
       tell(feederReading(s, bag), 5400)
     }
   } else if (kind === 'shift') {
@@ -2414,14 +2453,14 @@ function syncDoor() {
   if (key.textContent !== press) key.textContent = press
   button.classList.toggle('pad', press === 'X')
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
-  button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
+  button.classList.toggle('inspect', !!is('sketch') || action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!(strip || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
   // An offer is remembered for a moment, and by now they may have turned away from the screen.
   const tv = action === 'tv' ? world.tv[nearSet()] : null
   button.classList.toggle('watching', !!tv?.on)
-  if (action === 'tv') button.title = tr('T · Выбрать видео на устройстве', 'T · Choose a video on this device')
+  if (action === 'tv') button.title = tr('O · Выбрать видео на устройстве', 'O · Choose a video on this device')
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!beast || !!secret)
   button.classList.toggle('switch', !!secret)
@@ -2502,6 +2541,12 @@ function syncDoor() {
         : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
+  } else if (is('token')) {
+    const name = tr('Взять шахтёрский жетон', 'Take the mine token')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
+  } else if (is('sketch')) {
+    const name = tr('Прочитать записку', 'Read note')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (is('feeder')) {
     const name = feederLabel(is('feeder'))
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Zap, 17) + name
@@ -2811,7 +2856,7 @@ function detail(p) {
     <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}<p>${tr(p.aboutRu, p.about)}</p>
     <div class="actions">
     ${onFoot() ? '' : '<button id="walkHere" class="accent pill">' + icon(Footprints, 16) + t('Walk here') + '</button>'}
-    ${revisit ? '<button id="returnHere" class="accent pill">' + icon(Footprints, 16) + tr('Вернуться', 'Return here') + '</button>' : ''}
+    ${revisit ? '<button id="returnHere" class="accent pill">' + icon(MapPin, 16) + tr('Переместиться сюда', 'Teleport here') + '</button>' : ''}
     ${p.id === 'station' ? `<button class="pill" id="railMapButton">${icon(TrainFront, 16)}${tr('Схема электрички', 'Rail map')}</button>` : ''}
     ${onFoot() ? '' : (p.otherWalk ? '<button id="otherWalk" class="pill">' + icon(Camera, 16) + tr(p.otherWalk.ru, p.otherWalk.en) + '</button>' : '') +
       (p.lookout ? '<button class="pill" id="lookout">' + icon(Camera, 16) + tr('Вид из окна', 'Window view') + '</button>' : '') +
@@ -3108,8 +3153,13 @@ function navigate(groundStep) {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, aid, returnTo, toggleFlashlight, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     listen: ambience.speak, hearing: () => ambience.supported && ambience.enabled && tuning.volume > 0,
+    gearChanged() {
+      s.pack = bag.pack
+      friends.moved(true)
+      dirty = true
+    },
     installed() {
       el('compass').hidden = s.mode !== 'walk'
       needle.turn(s.yaw)
@@ -3497,8 +3547,15 @@ function navigate(groundStep) {
       if (!e.repeat) friends.answer(k === 'y')
       return
     }
-    // In front of a TV set T still chooses the video.
-    if (s.mode === 'walk' && !route && !(k === 't' && nearSet()) && friends.talk.key(e, k)) {
+    if (k === 't' && !e.ctrlKey && s.mode === 'walk' && !route && !menuOpen() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
+      e.preventDefault()
+      if (!e.repeat) {
+        keys.add('t')
+        wrist.toggle()
+      }
+      return
+    }
+    if (s.mode === 'walk' && !route && friends.talk.key(e, k)) {
       e.preventDefault()
       return
     }
@@ -3524,7 +3581,7 @@ function navigate(groundStep) {
       if (!e.repeat) playMusic()
       return
     }
-    if (k === 't' && !e.ctrlKey && nearSet()) {
+    if (k === 'o' && !e.ctrlKey && nearSet() && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
       e.preventDefault()
       if (!e.repeat) chooseTape()
       return
@@ -3873,7 +3930,7 @@ async function start() {
   trip = journey(data.route)
   const underfoot = footing(data, world?.pathSurface)
   if (onFoot()) {
-    s.watch = storyClock(s.timeOfDay)
+    s.watch = storyClock()
     s.timeOfDay = s.watch.period
     bag.bindForage(s)
   }
@@ -4145,10 +4202,7 @@ async function start() {
     guest, slot: mySlot, reduced, ...homeMessages('grandma'),
     terrain: world?.H, feet: () => player.surface(s.x, s.z) + s.jump, gather: wild.gather, leave: () => leaveRussula(friends),
     read() {
-      phone.open('inventory')
-      const turn = modal.querySelector('[data-kerchief]')
-      turn?.focus({ preventScroll: true })
-      turn?.closest('.kerchief').scrollIntoView({ block: 'center' })
+      phone.readCloth()
     },
     changed(act, pocket) {
       dirty = true
@@ -4156,7 +4210,15 @@ async function start() {
       if (act === 'sew') tell(bag.portions(mapperId)
         ? tr('Открыт путь домой. Расстояние подало жалобу.', 'Return home unlocked. Distance has filed a complaint.')
         : tr('Путь домой подшит. Осталось раздобыть свою карту.', 'Route home stitched in. Bring your own map.'))
-      else if (pocket) tell(tr('Карман в кармане. Место для бинта +1.', 'Pocket inside a pocket. Dressing capacity +1.'))
+      else if (act === 'show' || act === 'tea' || act === 'greet') {
+        const line = act === 'show' ? tr('Бабушка · У карьера ящик с такой же меткой. Там я увидела изнанку.',
+          'Grandma · There’s a box with that mark by the quarry. That’s where I saw the other side.')
+          : act === 'tea' ? tr('Бабушка · У синего кольца во дворе крюк с моим узелком. Покажешь?',
+            'Grandma · There’s a hook by the blue ring in the yard. My knot’s on it. Show me?')
+          : tr('Бабушка · Поставь чайник, а? И свой стакан принеси.',
+            'Grandma · Put the kettle on, would you? Bring your glass.')
+        tell(line + (pocket ? tr('  ·  Место для бинта +1', '  ·  Dressing capacity +1') : ''), 6500)
+      }
       else if (act === 'help') tell(tr('Бабушка остановила кровь. Без записи.', 'Grandma stopped the bleeding. No appointment necessary.'))
       else if (act === 'tea') tell(tr('Утренний чай открыт. Кухня берёт на себя медобслуживание.', 'Morning tea unlocked. The kitchen now provides health care.'))
       else tell(sign([Hand, Backpack], tr('Бабушкин платок', 'Grandma’s handkerchief')))
@@ -4213,7 +4275,9 @@ async function start() {
     bagSaved() {
       if (friends.schedulesBlasts && !friends.visiting) s.watch?.save()
       bag.keepForage()
-      return bag.saved && (s.watch?.saved ?? true)
+      const saved = bag.saved && (s.watch?.saved ?? true)
+      if (saved && s.watch && !friends.visiting) rememberPlayed()
+      return saved
     },
     keepSky() {
       if (!friends.visiting) s.watch?.save()
@@ -4392,7 +4456,10 @@ async function start() {
   back ??= pageHistory()
   back.sync()
   const remember = () => {
-    if (friends.schedulesBlasts && !friends.visiting) s.watch?.save()
+    if (s.watch && friends.schedulesBlasts && !friends.visiting) {
+      s.watch.save()
+      if (s.watch.saved) rememberPlayed()
+    }
     bag.keepForage()
     keepPlace(views.checkpoint(player))
     mapper?.save()
@@ -4470,6 +4537,7 @@ async function start() {
   }
   const update = (dt, time, now) => {
     if (friends.waiting) {
+      if (wrist.active) dirty = wrist.clear()
       friends.update(dt, now)
       back.sync()
       track?.(journal.bits, false)
@@ -4501,6 +4569,7 @@ async function start() {
     watchComputer()
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
     if (ambience.stepDialogue?.()) dirty = true
+    if (wrist.active && wrist.step(dt, keys.has('t'), reduced, modal.open || menuOpen() || turningDay || route || world?.cats.petting || document.hidden)) dirty = true
     syncFeeder()
     if (care?.step(dt)) dirty = true
     if (!modal.open && aid?.step(dt)) dirty = true
@@ -4559,7 +4628,7 @@ async function start() {
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
       else world.render(s, time * 0.001, {
-        player, walkSurface: player.surface, slot: friends.slot, others: friends.others, things: friends.drops,
+        player, walkSurface: player.surface, wrist: wrist.pose, slot: friends.slot, others: friends.others, things: friends.drops,
         blast: quarry.event, shells: fireworkShow.shells, crackers: petards, poppers,
         gathered: wild, drifting: fluff.seeds, meals, hearth: campfire, finds,
         snow, snowmen, angels, sledding, cycling, treads, points, heavy, toys, ropes, belaying, loose,
@@ -4739,8 +4808,13 @@ async function start() {
   setTimeout(() => globalThis.downloads?.keep(), 10000)
   setTimeout(holdScripts, 10000)
 }
-const closeTips = tipReader(el('tip'))
-start().catch((e) => {
+let closeTips
+function begin() {
+  reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
+  closeTips = tipReader(el('tip'))
+  start().catch(failed)
+}
+function failed(e) {
   // The separate town download can still be pending. Leave Retry visible.
   startupFailed = true
   opening?.stop()
@@ -4752,4 +4826,7 @@ start().catch((e) => {
     '<b>Couldn’t load the landscape</b><span>Check your connection and try again.</span><button class="accent pill">Retry</button>',
   )
   $('#loading button').onclick = () => location.reload()
-})
+}
+if (showTitle(window, hadGroup() || lastPlace())) {
+  mainMenu({ app: el('app'), icon, language: pageLanguage, settings: settingsPage, multiplayer: !local.length, begin })
+} else begin()

@@ -1,4 +1,4 @@
-"""Use the new tools from a fresh Tuesday save. Optional --friends checks a second player."""
+"""Use the tools with the chip installed. Optional --friends checks a second player."""
 import math
 import sys
 pair = '--friends' in sys.argv
@@ -49,6 +49,7 @@ def tools(p, guest=None):
 
 def test(pw):
     b, c = browser(pw)
+    c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"neural":true}'""")
     p = visit(c, '?game=tuesday&lang=en')
     guest = None
     try:
@@ -57,6 +58,7 @@ def test(pw):
         until(p, '!s.seated')
         if pair:
             b2, c2 = browser(pw)
+            c2.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"neural":true}'""")
             p.click('#together')
             p.click('#hostWalk')
             p.wait_for_selector('#inviteLink')

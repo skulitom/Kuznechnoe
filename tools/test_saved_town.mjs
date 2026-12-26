@@ -342,11 +342,13 @@ test('a shared story waits through a refresh, shares finds both ways and stays w
   const greeting = questBits(host.s, host.bag)
   host.friends.discover(greeting)
   await until(() => guest.friends.state().progress === greeting)
+  assert.ok(guest.bag.takeToken() && guest.bag.installChip())
   guest.bag.takeDial()
   const find = questBits(guest.s, guest.bag), both = greeting | find
   guest.friends.discover(find)
   await until(() => [host, guest].every(p => p.friends.state().progress === both))
   assert.equal(host.bag.dial, undefined)
+  assert.equal(host.bag.hasToken, false, 'the shared lead cannot give the host a token')
   assert.equal(guest.bag.kerchief, null)
 
   host.press('leaveWalk')
@@ -427,8 +429,10 @@ test('a returning walker catches up once without clearing the current shared tow
   host.watch.value = '9 650'
   host.use('baikal', 105)
   host.bag.stitch('greet')
-  host.bag.buyFood('karta')
+  assert.equal(host.bag.installChip(), false)
+  assert.ok(host.bag.takeToken())
   assert.ok(host.bag.installChip())
+  host.bag.buyFood('karta')
   assert.ok(host.bag.registerKit())
   host.bag.takeDial(1)
   host.friends.discover(questBits(host.s, host.bag))

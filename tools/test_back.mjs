@@ -290,7 +290,7 @@ test('the first story visit introduces the clock without losing the next Explore
     tipReader(place, browser)()
     play('tuesday')
     tipReader(place, browser)()
-    assert.match(place.textContent, /Часы|watch/)
+    assert.match(place.textContent, /Телефон.*время|phone.*time/)
     assert.doesNotMatch(place.textContent, /минут игры|minutes of play/)
     const close = tipReader(place, browser)
     assert.match(place.textContent, /На сегодня|Today/)

@@ -1,6 +1,6 @@
 """The map of the story in a real browser: there is none at first, the device by the old television, what it
 shows, putting it down, the next morning, and friends who share one. Build the game first, or give its address.
---alone and --friends run one half."""
+--alone, --friends and --teleport run individual checks."""
 from io import BytesIO
 import math
 import sys
@@ -65,6 +65,7 @@ def ahead(p):
 
 def alone(pw):
     b, c = browser(pw)
+    c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"neural":true}'""")
     p = visit(c, '?lang=en&game=tuesday')
     # In bed there is no other way to look at the town, however one asks for it.
     assert modes(p) == 0
@@ -108,12 +109,17 @@ def alone(pw):
     p.keyboard.press('Escape')
     p.keyboard.press('Escape')
     until(p, "s.mode==='walk'")
-    # The bag has a button for it as well.
+    # Taking it off and clipping it back on keeps a single map.
     p.keyboard.press('i')
-    p.click('.slot[data-item=karta]')
-    p.wait_for_selector('[data-use=map]')
+    assert not p.locator('.slot[data-item=karta]').count()
+    p.click('[data-wear=map] [data-equipped=karta]')
+    p.click('[data-wear=map] [data-clip=""]')
+    p.wait_for_selector('.slot[data-item=karta]')
+    p.click('[data-equip=map]')
+    assert not p.locator('.slot[data-item=karta]').count()
+    p.wait_for_selector('[data-wear=map] [data-use=map]')
     shot(p, 'in-the-bag')
-    p.click('[data-use=map]')
+    p.click('[data-wear=map] [data-use=map]')
     until(p, "s.mode==='map'")
     p.keyboard.press('Escape')
     until(p, "s.mode==='walk'")
@@ -154,8 +160,38 @@ def alone(pw):
     print('Alone passed', flush=True)
 
 
+def teleport(pw):
+    b, c = browser(pw)
+    c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??=
+        '{"neural":true,"food":{"karta":1},"visited":["novostroyek","station"]}'""")
+    p = visit(c, '?lang=en&game=tuesday#' + place(*near, *device, down))
+    until(p, 's.mapper.mine && s.mode === "walk" && !s.seated')
+    p.keyboard.press('m')
+    until(p, 's.mode === "map"')
+    p.click('#pin-novostroyek[data-teleport]')
+    p.click('#returnHere')
+    until(p, 's.mode === "walk" && Math.hypot(s.x - 1221.76, s.z - 6.62) <= 2.1')
+    p.keyboard.press('i')
+    p.click('[data-wear=map] [data-equipped=karta]')
+    p.click('[data-wear=map] [data-clip=""]')
+    p.click('[data-today]')
+    assert not p.locator('[data-return]').count()
+    assert 'Equip the map' in p.inner_text('.dayRides')
+    p.click('[data-today]')
+    p.click('.slot[data-item=karta]')
+    p.click('[data-equip=map]')
+    p.click('[data-today]')
+    assert not p.locator('[data-return=quarry]').count()
+    p.click('[data-return=station]')
+    until(p, 's.mode === "walk" && !s.phone.page && Math.hypot(s.x - 797.46, s.z - 1088.534) <= 2.1')
+    b.close()
+    print('Visited pins and inventory teleport passed', flush=True)
+
+
 def friends(pw):
     (b1, c1), (b2, c2) = browser(pw), browser(pw)
+    for c in (c1, c2):
+        c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"neural":true}'""")
     host = visit(c1, '?lang=en&game=tuesday')
     for x, z in ((1100, 60), (1060, 60), (1203, 88)):
         go(host, x, z, x + 1, z)
@@ -198,8 +234,8 @@ def friends(pw):
 
 
 with sync_playwright() as pw:
-    only = [part for part in ('alone', 'friends') if '--' + part in wanted]
-    for part in (alone, friends):
+    only = [part for part in ('alone', 'friends', 'teleport') if '--' + part in wanted]
+    for part in (alone, friends, teleport):
         if not only or part.__name__ in only:
             part(pw)
 assert not errors, errors

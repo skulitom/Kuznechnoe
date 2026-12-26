@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { app, newPage } from './smallPage.mjs'
+import { chipCard } from '../src/collection.js'
 import { sockets } from '../src/dialPlan.js'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { mapperId } from '../src/mapperPlan.js'
 import { pocket } from '../src/pocket.js'
-import { knowsWorkshop, morningCups, mountQuest, questBits, questMask, questRows } from '../src/questTracker.js'
+import { clues, dayPlan, knowsWorkshop, morningCups, mountQuest, questBits, questMask, questRows } from '../src/questTracker.js'
 import { hookId, wireId } from '../src/strandTools.js'
 
-function walk(t) {
+function walk(t, settings = {}) {
   play('tuesday')
   newPage()
   if (!english) toggleLanguage()
@@ -17,7 +18,7 @@ function walk(t) {
     play('explore')
     if (english) toggleLanguage()
   })
-  const saved = new Map()
+  const saved = new Map([['kuznechnoe.tuesday.v2.pocket.v1', JSON.stringify(settings)]])
   window.location = location
   window.localStorage = {
     getItem: key => saved.get(key) ?? null,
@@ -25,27 +26,93 @@ function walk(t) {
   }
   return pocket(undefined, () => window.localStorage, null)
 }
+const registered = t => walk(t, { neural: true, issued: true, delivered: true })
 const mount = () => mountQuest({ app, icon: () => '' })
 const open = bits => questRows(bits).filter(row => !row.done).map(row => row.text)
 
-test('only the story has a checklist, and it starts close to home', t => {
+test('a new morning and every neighbourhood are quiet before the first discovery', t => {
   const bag = walk(t)
-  assert.deepEqual(questRows(questBits({}, bag)), [
-    { text: 'Check on Grandma', done: false },
-    { text: 'Look by the bins', done: false },
-  ])
-  bag.stitch('greet')
-  const rows = questRows(questBits({}, bag))
-  assert.deepEqual(rows[0], { text: 'Check on Grandma', done: true })
-  assert.match(rows[1].text, /Tea/)
+  assert.deepEqual(questRows(0), [])
+  for (const [x, z] of [[1211, 94], [1188, 114], [427, -97], [464, -110], [579, -113], [265, -126], [947, -1524], [0, 0]]) {
+    for (const timeOfDay of ['morning', 'daytime', 'night']) {
+      const s = { x, z, timeOfDay, grandma: { basket: timeOfDay === 'daytime' } }
+      assert.deepEqual(questRows(questBits(s, bag), s, bag), [])
+    }
+  }
   play('explore')
   assert.equal(questBits({}, bag), 0)
   mount()(0)
   assert.equal(app.querySelector('#questTracker'), null)
 })
 
+test('shared clues do not expose the token, or reveal what is inside before the player investigates', t => {
+  const bag = walk(t), s = { x: 1211, z: 94 }
+  const leads = bits => questRows(bits | questBits(s, bag), s, bag).filter(row => !row.done).map(row => row.text)
+  assert.deepEqual(leads(questMask), [])
+  assert.equal(bag.installChip(), false)
+  assert.ok(bag.takeToken())
+  assert.deepEqual(leads(0), ['Turn the token over'])
+  assert.deepEqual(leads(questMask), leads(0))
+  assert.doesNotMatch(JSON.stringify(dayPlan(questMask, s, bag)), /chip|install|TV|contacts|compass|чип|контакт|телевизор/i)
+  assert.ok(bag.installChip())
+  assert.deepEqual(leads(0), ['Clock in at the TV'])
+  assert.deepEqual(leads(clues.air), ['Clock in at the TV', 'Look by the bins'])
+  bag.buyFood(mapperId)
+  assert.deepEqual(leads(clues.air), leads(0))
+  assert.ok(bag.registerKit())
+  assert.deepEqual(leads(0), ['Try the night collection'])
+  assert.deepEqual(leads(clues.call), ['Find the old substation', 'Try the night collection'])
+  assert.deepEqual(open(questBits(s, bag)), [])
+})
+
+test('a token can be inspected again in either language without installing or identifying the insert', t => {
+  const bag = walk(t), card = () => chipCard({ mode: 'walk', watch: {} }, bag, () => '')
+  assert.equal(card(), '')
+  assert.ok(bag.takeToken())
+  for (let i = 0; i < 2; i++) {
+    assert.match(card(), /data-inspect-token/)
+    assert.doesNotMatch(card(), /data-install-chip|neural|behind your ear|compass|old TV|нейро|за ухом|компас|телевизор/i)
+    toggleLanguage()
+  }
+  assert.ok(bag.installChip())
+  assert.doesNotMatch(card(), /data-inspect-token/)
+  assert.match(card(), /Compass/)
+})
+
+test('each paper gives a lead about its own drawing, and a chance find can skip a paper', t => {
+  const bag = registered(t), s = { x: 1211, z: 94 }
+  const leads = bits => questRows(bits | questBits(s, bag), s, bag).filter(row => !row.done).map(row => row.text)
+  assert.deepEqual(leads(clues.air), ['Look by the bins'])
+  assert.deepEqual(leads(clues.call), ['Find the old substation'])
+  assert.deepEqual(leads(clues.shift), ['Check the duty desk'])
+  assert.deepEqual(leads(clues.ice), [])
+  assert.deepEqual(leads(clues.meter).sort(), ['Look behind the garages', 'Power the yard'])
+  bag.buyFood(mapperId)
+  assert.deepEqual(leads(clues.air), [])
+})
+
+test('tea, the hook and the mark follow the actual conversation', t => {
+  const bag = registered(t), s = { x: 1211, z: 94 }
+  const todo = () => questRows(questBits(s, bag), s, bag).filter(row => !row.done).map(row => row.text)
+  bag.stitch('greet')
+  assert.deepEqual(todo(), ['Tea for two'])
+  bag.stitch('tea')
+  assert.deepEqual(todo(), ['Search by the blue ring'])
+  bag.buyFood(hookId)
+  assert.deepEqual(todo(), ['Show Grandma a find'])
+  bag.stitch('show')
+  assert.deepEqual(todo(), ['Follow the quarry mark'])
+})
+
+test('a single switch is enough to explain the search for the other one', t => {
+  const bag = registered(t)
+  const s = { x: 427, z: -97, strandA: true }
+  assert.deepEqual(dayPlan(questBits(s, bag), s, bag).map(row => row.text[1]), ['Power the yard'])
+  assert.match(dayPlan(questBits(s, bag), s, bag)[0].detail[1], /other yard switch/)
+})
+
 test('an early find opens just the next lead, even before going home', t => {
-  const bag = walk(t)
+  const bag = registered(t)
   bag.takeDial()
   let bits = questBits({}, bag)
   for (const [i, hint] of [/clock/, /weather/, /season/].entries()) {
@@ -60,7 +127,7 @@ test('an early find opens just the next lead, even before going home', t => {
 })
 
 test('the group follows the yard from either side, even if the tools change hands', t => {
-  const one = walk(t), two = walk(t)
+  const one = registered(t), two = registered(t)
   one.buyFood(wireId)
   two.buyFood(hookId)
   two.eatFood(hookId)
@@ -79,12 +146,10 @@ test('the group follows the yard from either side, even if the tools change hand
   assert.doesNotMatch(open(room | questBits({}, one)).join(' '), /Refit|other side/)
 })
 
-test('a complete walk has no more prompts and each find can be the last one', t => {
-  const bag = walk(t)
+test('a complete walk retires every clue, including optional papers', t => {
+  const bag = registered(t)
   for (const act of ['greet', 'tea', 'show', 'sew']) bag.stitch(act)
   bag.note('devices', mapperId)
-  bag.installChip()
-  bag.registerKit()
   bag.buyFood(hookId)
   bag.buyFood(wireId)
   bag.takeDial(3)
@@ -92,9 +157,9 @@ test('a complete walk has no more prompts and each find can be the last one', t 
   bag.retrofit('felt')
   const s = { strandPower: true, strandSpan: true, strandLatch: true, foldOn: true, surveyOn: true, feederOn: true }
   const bits = questBits(s, bag)
-  assert.equal(bits, questMask)
+  assert.equal(Object.values(clues).reduce((seen, bit) => seen | bit, bits), questMask)
   assert.deepEqual(questRows(bits), [])
-  for (let n = 1; n <= bits; n *= 2) assert.equal(open(bits ^ n).length, 1)
+  assert.deepEqual(questRows(questMask), [])
 })
 
 test('the panel folds, responds to the language and rests between discoveries', t => {
@@ -104,13 +169,15 @@ test('the panel folds, responds to the language and rests between discoveries', 
   update(0, false)
   assert.ok(panel.hidden)
   update(0)
+  assert.ok(panel.hidden)
+  update(clues.air)
   assert.ok(!panel.hidden)
   const first = list.firstChild
-  update(0)
+  update(clues.air)
   assert.equal(list.firstChild, first)
   button.fire('click')
   assert.ok(list.hidden)
-  bag.note('devices', mapperId)
+  bag.stitch('greet')
   toggleLanguage()
   update(questBits({}, bag))
   assert.ok(list.hidden)
@@ -127,20 +194,21 @@ test('the panel folds, responds to the language and rests between discoveries', 
 test('home, roadside and yard give local leads from the same discoveries', t => {
   const bag = walk(t)
   bag.stitch('greet')
+  assert.ok(bag.takeToken() && bag.installChip())
   bag.buyFood(mapperId)
-  bag.installChip()
   bag.registerKit()
   const bits = questBits({}, bag)
   const home = { x: 1211, z: 94 }, street = { x: 1190, z: 115 }
   const todo = (bits, at) => questRows(bits, at, bag).filter(r => !r.done).map(r => r.text)
   assert.match(todo(bits, home).join(' '), /Tea/)
   assert.match(todo(bits, street)[0], /night collection/)
-  assert.match(todo(bits, street)[1], /blue ring/)
-  assert.doesNotMatch(todo(bits, street).join(' '), /Tea/)
+  assert.match(todo(bits, street)[1], /Tea/)
+  assert.doesNotMatch(todo(bits, street).join(' '), /blue ring/)
   bag.buyFood(hookId)
   assert.doesNotMatch(todo(questBits({}, bag), street).join(' '), /blue ring/)
   const asleep = todo(bits, { ...home, timeOfDay: 'night' })
   assert.doesNotMatch(asleep.join(' '), /Tea|Show Grandma/)
+  bag.stitch('show')
   bag.buyFood(wireId)
   const yard = { x: 429, z: -99 }
   const previous = questBits({ strandWire: true, strandLatch: true }, bag)
@@ -158,7 +226,7 @@ test('home, roadside and yard give local leads from the same discoveries', t => 
 })
 
 test('a local fitting or a free overnight slot becomes actionable at the right time', t => {
-  const bag = walk(t)
+  const bag = registered(t)
   bag.takeDial(0)
   const bits = questBits({}, bag)
   const s = { x: 462, z: -107, watch: { late: false }, overnight: { limit: 1, gear: false } }
@@ -176,15 +244,24 @@ test('a local fitting or a free overnight slot becomes actionable at the right t
 
 test('a companion’s discovery cannot claim another player’s personal shortcut', t => {
   const bag = walk(t)
-  const missing = questRows(questMask, { x: 1211, z: 94 }, bag)
-  assert.match(missing.find(row => !row.done).text, /other side/)
-  bag.stitch('sew')
-  assert.match(questRows(questMask, { x: 1211, z: 94 }, bag).find(row => !row.done).text, /bins/)
-  assert.match(questRows(questMask, { x: 1190, z: 115 }, bag).find(row => !row.done).text, /bins/)
+  const home = { x: 1211, z: 94 }
+  assert.deepEqual(questRows(questMask, home, bag), [])
+  assert.ok(bag.takeToken() && bag.installChip())
+  const personal = () => questRows(questMask, home, bag).map(row => row.text).join(' ')
+  assert.doesNotMatch(personal(), /other side|Tea for two|Clock in/)
+  assert.match(personal(), /own map/)
   bag.buyFood(mapperId)
-  assert.match(questRows(questMask, { x: 1190, z: 115 }, bag).find(row => !row.done).text, /token/)
-  bag.installChip()
-  assert.match(questRows(questMask, { x: 1190, z: 115 }, bag).find(row => !row.done).text, /night collection/)
+  bag.stitch('greet')
+  assert.match(personal(), /Tea for two/)
+  bag.stitch('tea')
+  assert.match(personal(), /blue ring/)
+  bag.buyFood(hookId)
+  assert.match(personal(), /Show Grandma/)
+  bag.stitch('show')
+  assert.match(personal(), /other side/)
+  bag.stitch('sew')
+  assert.doesNotMatch(personal(), /other side/)
+  assert.match(personal(), /night collection/)
   bag.buyFood('alenka')
   assert.ok(bag.deposit('alenka', 'a'))
   bag.nextDay({ gear: true, limit: 3 })
@@ -206,13 +283,13 @@ test('the morning table follows shared milestones and fits a full group', t => {
 })
 
 test('friends unlock storage together but each fits the parts that match their own sockets', t => {
-  const lead = walk(t), bag = walk(t)
+  const lead = registered(t), bag = registered(t)
   lead.takeDial(2)
   lead.buyFood(wireId)
   const bits = questBits({}, lead)
   const todo = (x, z) => questRows(bits, { x, z }, bag).filter(r => !r.done).map(r => r.text)
   const desk = () => todo(457, -103)
-  assert.match(desk()[0], /substation/)
+  assert.match(desk()[0], /own device/)
   assert.doesNotMatch(desk().join(' '), /weather|season/)
   bag.takeDial()
   bag.buyFood(sockets[0])
@@ -222,23 +299,25 @@ test('friends unlock storage together but each fits the parts that match their o
   bag.fitDial()
   assert.match(desk()[0], /capacitor/)
   const garages = () => todo(435.5, -110)
-  assert.match(garages().join(' '), /garages/)
+  assert.match(garages().join(' '), /own wire rocket/)
   assert.doesNotMatch(todo(265, -126).join(' '), /Link the banks/)
   bag.buyFood(wireId)
   assert.match(todo(265, -126)[0], /Link the banks/)
 })
 
 test('a guest sees one open personal map lead even after the crew has already found it', t => {
-  const bag = walk(t)
+  const bag = registered(t)
   const bits = 131072 | 1 | 2 | 4
   for (const at of [{ x: 1211, z: 94 }, { x: 1190, z: 115 }]) {
     const rows = questRows(bits, at, bag)
-    assert.deepEqual(rows.filter(row => /bins/.test(row.text)), [{ text: 'Look by the bins', done: false }])
+    assert.deepEqual(rows.filter(row => /own map/.test(row.text)), [{ text: 'Find your own map', done: false }])
+    assert.doesNotMatch(rows.map(row => row.text).join(' '), /Clock in|bins/)
+    assert.match(dayPlan(bits, at, bag).find(row => /own map/.test(row.text[1])).detail[1], /group found/)
   }
 })
 
 test('the yard keeps its latch lead, the duty room points back to the live meter and remembers the connection', t => {
-  const bag = walk(t)
+  const bag = registered(t)
   const s = { x: 429, z: -99, strandWire: true }
   let bits = questBits(s, bag)
   const leads = () => questRows(bits, s, bag).filter(r => !r.done).map(r => r.text)

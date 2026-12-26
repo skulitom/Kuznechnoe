@@ -19,7 +19,7 @@ import { places } from './places.js'
 import { toolClips } from './wornTools.js'
 import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
-import { shoeRack } from './shoes.js'
+import { shoeRack, layerRack } from './shoes.js'
 import { story, ownKey } from './gameMode.js'
 import { badges, collected, goals, sealed } from './badges.js'
 import { readEntry, tops } from './summitPlan.js'
@@ -81,13 +81,15 @@ export const themes = {
   signal: ['Сигнал', 'Signal', '#183b68'],
 }
 
-// Everything you carry has a number key of its own. A new thing takes the first free one, so gaps
+// The first ten places have number keys. A new thing takes the first free one, so gaps
 // fill up in order, and keeps it for as long as you have any. Once all ten are taken, the next thing
 // waits in the bag until one is free. What counts as one thing in the bag also shares a number: all
 // the mushrooms, fish, radio parts, rare rockets and cassettes, and everything empty.
 export const slotKeys = '1234567890'
 export const slotOf = id => isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
 const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf)])
+const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
+const validPlace = (id, pos) => (kept.has(id) || gearSlots.has(id)) && Number.isInteger(pos) && pos >= 0 && pos < 100
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
 
@@ -196,15 +198,37 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // The numbers in use, and those the player picked for things by hand. A thing
   // comes back to a picked number if that is still free.
   const slots = numbers(data.slots), chosen = numbers(data.chosen)
+  // Loose stacks can have a deliberate place beyond the number row.
+  // Wearables without an in-hand action can occupy any square.
+  const layout = new Map()
+  for (const [id, pos] of Object.entries(data.layout ?? {})) {
+    if (!validPlace(id, pos) || pos < slotKeys.length && !gearSlots.has(id) ||
+        Object.values(slots).includes(slotKeys[pos]) || [...layout.values()].includes(pos)) continue
+    layout.set(id, pos)
+    delete slots[id]
+  }
   let carrying = []
   const owner = digit => Object.keys(slots).find(id => slots[id] === digit)
   // Called with everything carried now, each time someone looks at the numbers.
-  function settle(here) {
+  function settle(here, state) {
     let moved = false
+    // A returned helmet, a garment worn from a shop shelf, or lost gear
+    // after midnight must not reserve a number in an otherwise empty bag.
+    if (layout.size) {
+      const worn = clips.worn()
+      for (const id of layout.keys()) {
+        if (!gearSlots.has(id)) continue
+        const packed = id === 'helmet' ? state?.packedHelmet : id === 'backpack' ? packedBag :
+          id === 'watch' || id === 'light' ? worn[id] !== id :
+          layers.has(id) && !wearing.has(id) || pairs.has(id) && shoes !== id
+        if (!packed) moved = layout.delete(id)
+      }
+    }
     carrying = here
     for (const id of Object.keys(slots)) if (!here.includes(id)) moved = delete slots[id]
     for (const id of here) {
-      const digit = !slots[id] && [chosen[id], ...slotKeys].find(digit => digit && !owner(digit))
+      if (slots[id] || layout.has(id)) continue
+      const digit = [chosen[id], ...slotKeys].find(digit => digit && !owner(digit) && ![...layout.values()].includes(slotKeys.indexOf(digit)))
       if (digit) moved = !!(slots[id] = digit)
     }
     if (moved) save()
@@ -212,10 +236,31 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function assignSlot(id, digit) {
     if (!carrying.includes(id) || !isDigit(digit) || digit === slots[id]) return
     const other = owner(digit)
+    const old = layout.get(id)
+    layout.delete(id)
+    for (const [item, pos] of layout) if (slotKeys[pos] === digit) layout.delete(item)
+    if (other && old != null) layout.set(other, old)
     if (other) delete slots[other]
     if (other && slots[id]) slots[other] = slots[id]
     for (const each of Object.keys(chosen)) if (chosen[each] === digit) delete chosen[each]
     slots[id] = chosen[id] = digit
+    save()
+  }
+  function moveCells(...moves) {
+    for (const [id, pos] of moves) {
+      if (!validPlace(id, pos)) continue
+      const digit = slotKeys[pos]
+      for (const [item, at] of layout) if (at === pos || item === id) layout.delete(item)
+      delete slots[id]
+      delete chosen[id]
+      if (digit) {
+        const displaced = owner(digit)
+        if (displaced) delete slots[displaced]
+        for (const item of Object.keys(chosen)) if (chosen[item] === digit) delete chosen[item]
+      }
+      if (digit && !gearSlots.has(id)) slots[id] = chosen[id] = digit
+      else layout.set(id, pos)
+    }
     save()
   }
   // Old saves also recorded cats when the prompt appeared. Only hearts count now.
@@ -246,17 +291,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // What is only carried for now, and belongs to the walk. It is never saved.
   const lent = new Set(), keepable = () => Object.fromEntries([...meals].filter(([id]) => !lent.has(id)))
   let pack = data.pack === true
+  let packedBag = pack && data.packedBag === true
   let care = story() && data.care
   let kerchief = story() && readKerchief(data.kerchief)
   let neural = story() && data.neural === true
-  // Older bags predate the reader. Keep an already earned equipment allowance.
-  let issued = story() && (data.issued === true || (data.neural === undefined && !!kerchief))
+  let issued = neural && data.issued === true
   const pairs = known(story() && data.pairs, shoeRack.map(pair => pair.id))
   const fitted = known(story() && data.fitted, ['lens', 'felt'])
   if (!pairs.has('felt')) fitted.delete('felt')
   const layers = known(story() && data.layers, ['coat', 'hands', 'legs'])
   const wearing = known(data.wearing, [...layers])
-  const clips = toolClips(data.clips, id => id === 'lens' ? lenses > 0 : meals.has(id), save)
+  const clips = toolClips(data.clips, id => id === 'lens' ? lenses > 0 : id === 'watch' || id === 'light' || meals.has(id), save)
   let shoes = pairs.has(data.shoes) ? data.shoes : 'street'
   // The day on which each rare rocket was last found, or 0 when it is back in its place.
   const hunted = Object.fromEntries(rareIds.filter(id => Number.isSafeInteger(data.hunted?.[id])).map(id => [id, data.hunted[id]]))
@@ -273,6 +318,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const notes = Object.fromEntries(Object.entries(noted).map(([kind, ids]) => [kind, known(data.notes?.[kind], ids)]))
   // Older saves may hold an item passed by a friend without its discovery.
   if (story()) for (const id of noted.devices) if (meals.has(id)) notes.devices.add(id)
+  let hasToken = neural || story() && data.hasToken === true
   // How many things have gone into bins, up to what the achievement takes.
   let binned = Number.isSafeInteger(data.binned) && data.binned > 0 ? Math.min(goals.tidy, data.binned) : 0
   const berries = () => berryIds.filter(id => tasted.has(id)).length
@@ -391,13 +437,20 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   function nextDay({ gear, limit }) {
     if (!story()) return
+    if (!neural) hasToken = false
+    layout.delete('helmet')
     expressUsed = false
     if (parcel) parcel.ready = true
     received.clear()
     marked = protectedItems(limit, gear)
     morning = { kept: [...marked], lost: atRisk(gear).length - marked.length }
     for (const id of meals.keys()) {
-      if (isDevice(id) || isTape(id) || id === deckId || marked.includes(id)) continue
+      if (isDevice(id)) {
+        if (neural) continue
+        notes.devices.delete(id)
+        if (id === dialId) dialParts = []
+      }
+      if (isTape(id) || id === deckId || marked.includes(id)) continue
       if (gear && equipment.has(id)) continue
       meals.delete(id)
       lent.delete(id)
@@ -408,6 +461,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!marked.includes('sparklers')) sparklers = 0
     if (!gear) {
       pack = false
+      packedBag = false
       layers.clear()
       wearing.clear()
       pairs.clear()
@@ -428,6 +482,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(heard.size && { heard: [...heard] }),
       found: [...found],
       earned: [...earned],
+      ...(layout.size && { layout: Object.fromEntries(layout) }),
       ...(Object.keys(slots).some(id => kept.has(id)) && { slots: numbers(slots) }),
       ...(Object.keys(chosen).some(id => kept.has(id)) && { chosen: numbers(chosen) }),
       ...(lenses !== 1 && { lenses }),
@@ -439,9 +494,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(meals.size > lent.size && { food: keepable() }),
       ...(fireIds.some(id => toasts[id] && meals.has(id)) && { toast: Object.fromEntries(fireIds.filter(id => toasts[id] && meals.has(id)).map(id => [id, toasts[id]])) }),
       ...(pack && { pack }),
+      ...(packedBag && { packedBag }),
       ...(care && { care }),
       ...(kerchief && { kerchief }),
-      ...(story() && { neural, issued }),
+      ...(story() && { neural, issued, hasToken }),
       ...(morning && { morning }),
       ...(fitted.size && { fitted: [...fitted] }),
       ...clips.saved(),
@@ -618,6 +674,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     earned,
     cans,
     slotFor: id => slots[id],
+    position: id => layout.get(id),
+    moveCells,
+    releaseCell(id) {
+      if (layout.delete(id)) save()
+    },
     itemAt: owner,
     settle,
     assignSlot,
@@ -633,10 +694,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
+    get hasToken() { return hasToken },
+    takeToken() {
+      if (!story() || hasToken) return false
+      hasToken = true
+      save()
+      return true
+    },
     get neural() { return neural },
     get issued() { return issued },
     installChip() {
-      if (!story() || neural || !notes.devices.has(mapperId)) return false
+      if (!story() || neural || !hasToken) return false
       neural = true
       save()
       return true
@@ -717,11 +785,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
-    // The pack stays on for the walk.
-    get pack() { return pack },
+    get hasPack() { return pack },
+    get pack() { return pack && !packedBag },
     takePack() {
+      if (pack) return false
       pack = true
       save()
+      return true
+    },
+    togglePack() {
+      if (!pack) return false
+      packedBag = !packedBag
+      save()
+      return true
     },
     hunted: id => hunted[id],
     hunt(id, day) {
@@ -769,6 +845,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get dial() { return meals.has(dialId) ? dialParts.length : undefined },
     takeDial(level = 0) {
       if (meals.has(dialId) || !validDial(level)) return false
+      clips.beforePickup(dialId)
       meals.set(dialId, 1)
       notes.devices.add(dialId)
       dialParts = sockets.slice(0, level)
@@ -793,7 +870,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     buyFood(id, portions = food(id)?.portions) {
       if (!food(id)) return
-      if (strandKind(id) || story() && id === mapperId) {
+      if (strandKind(id) || story() && isDevice(id)) {
         if (meals.has(id)) return
         notes.devices.add(id)
       }

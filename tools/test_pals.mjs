@@ -17,17 +17,17 @@ const walker = (x = 0, z = 0, yaw = 0) => ({ mode: 'walk', x, z, yaw, pitch: .1,
 const player = { surface: () => 5, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), wallAt: () => false, blockedAt: () => false, roofTop: () => -Infinity, waterAt: () => undefined, seatAction: () => undefined }
 const friend = more => ({ slot: 1, x: 0, y: 5, z: -1.4, crouch: 0, burs: 0, ...more })
 
-test('pockets hold ten different things and the backpack twice that, and nobody loses anything', () => {
+test('pockets hold twenty different things and the backpack adds ten, and nobody loses anything', () => {
   const store = shelf(), bag = pocket(() => {}, () => store), s = walker(), goods = foodIds.filter(id => !isRest(id) && !single(id))
-  for (const id of goods.slice(0, 10)) bag.buyFood(id)
-  assert.equal(kinds(s, bag).length, 10)
-  assert.equal(space(bag), 10)
-  assert.ok(!fits(s, bag, goods[20]) && !fits(s, bag, 'rockets', 'sparklers'), 'an eleventh thing does not fit')
+  for (const id of goods.slice(0, 20)) bag.buyFood(id)
+  assert.equal(kinds(s, bag).length, 20)
+  assert.equal(space(bag), 20)
+  assert.ok(!fits(s, bag, goods[20]) && !fits(s, bag, 'rockets', 'sparklers'), 'a twenty-first thing does not fit')
   assert.ok(fits(s, bag, goods[3]) && fits(s, bag, 'snowball'), 'more of the same and snowballs still fit')
   assert.ok(!fits(s, bag, 'lens'), 'the first spare pair needs a pocket')
   assert.ok(fits(s, bag, 'rest-buratino'), 'an empty bottle never gets in the way')
   bag.takePack()
-  assert.equal(space(bag), 20)
+  assert.equal(space(bag), 30)
   assert.ok(fits(s, bag, goods[20], goods[21]))
   // Everybody keeps what an earlier visit left them with.
   for (const id of goods.slice(0, 40)) bag.buyFood(id)

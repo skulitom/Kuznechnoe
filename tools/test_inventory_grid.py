@@ -1,0 +1,88 @@
+"""Move between quick slots, loose pockets and equipment on both input types."""
+from test_strand import browser, errors, sync_playwright, visit
+
+
+def grid(p, touch=False):
+    def slot(n):
+        return f'.slots > .slot:nth-child({n})'
+
+    def item(name):
+        return f'.slot[data-item={name}]'
+
+    def worn(name):
+        return f'[data-wear={name}] summary'
+
+    def move(source, target):
+        start, end = p.locator(source), p.locator(target)
+        if not touch:
+            start.drag_to(end, steps=8)
+            return
+
+        def center(locator):
+            rect = locator.bounding_box()
+            return {key: rect[key] + rect[dim] / 2 for key, dim in [('x', 'width'), ('y', 'height')]}
+        a, b = center(start), center(end)
+        def send(kind, *points):
+            session.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': list(points)})
+        send('touchStart', a)
+        send('touchMove', {key: (a[key] + b[key]) / 2 for key in a})
+        send('touchMove', b)
+        send('touchEnd')
+
+    if touch:
+        session = p.context.new_cdp_session(p)
+        p.set_viewport_size({'width': 390, 'height': 730})
+    p.wait_for_selector('.slots')
+    assert p.locator('.slots > .slot').count() == 20
+    assert p.locator('.slots > .slot[data-key]').count() <= 10
+    for name in ['rockets', 'alenka', 'sparklers']:
+        p.click(item(name))
+        assert p.evaluate("""() => ['.inventoryBag','.inventoryMirror','.phoneList'].every(k => {
+          const e = document.querySelector(k)
+          return e.scrollTop === 0 && e.scrollLeft === 0 && e.scrollHeight <= e.clientHeight + 1
+        })"""), name
+    move(item('alenka'), slot(20))
+    assert p.get_attribute(slot(20), 'data-item') == 'alenka'
+    assert not p.get_attribute(slot(20), 'data-key')
+    move(item('rockets'), slot(20))
+    assert p.get_attribute(slot(20), 'data-item') == 'rockets'
+    move(worn('light'), slot(18))
+    assert p.get_attribute(slot(18), 'data-item') == 'light'
+    assert not p.get_attribute(worn('light'), 'data-equipped')
+    move(slot(18), worn('feet'))
+    assert p.get_attribute(slot(18), 'data-item') == 'light'
+    move(slot(18), worn('light'))
+    assert p.get_attribute(worn('light'), 'data-equipped') == 'light'
+    assert p.locator(item('light')).count() == 0
+    move(item('pogoda'), worn('watch'))
+    assert p.get_attribute(worn('watch'), 'data-equipped') == 'pogoda'
+    assert p.locator(item('watch')).count() == 1
+    move(worn('watch'), item('watch'))
+    assert p.get_attribute(worn('watch'), 'data-equipped') == 'watch'
+    assert p.locator(item('pogoda')).count() == 1
+    move(item('rockets'), slot(7))
+    if not touch:
+        assert p.get_attribute(item('rockets'), 'data-key') == '7'
+    assert not p.locator('.movingItem').count() and not errors, errors
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        b, c = browser(pw)
+        try:
+            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
+              neural: true, food: {alenka: 2, pogoda: 1}, rockets: 2, sparklers: 3})""")
+            p = visit(c, '?game=tuesday&lang=en')
+            p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
+            p.keyboard.press('i')
+            grid(p)
+            p.keyboard.press('Escape')
+            p.reload()
+            p.wait_for_selector('#loading', state='detached', timeout=120000)
+            p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
+            p.keyboard.press('i')
+            assert p.get_attribute('.slot[data-item=rockets]', 'data-key') == '7'
+            grid(p, touch=True)
+            print('Backpack swaps, wearables, touch, reload and fixed inventory passed.')
+        finally:
+            b.close()

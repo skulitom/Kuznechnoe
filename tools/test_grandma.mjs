@@ -16,7 +16,7 @@ test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 
 function visit(data = {}, nyusha) {
-  const records = new Map([['kuznechnoe.tuesday.pocket.v1', JSON.stringify(data)]])
+  const records = new Map([['kuznechnoe.tuesday.v2.pocket.v1', JSON.stringify(data)]])
   const storage = { getItem: k => records.get(k), setItem: (k, v) => records.set(k, v) }
   const load = () => pocket(() => {}, () => storage, null)
   const s = { ...spot([4.5, -2.7]), mode: 'walk', stairStep: flatStep, weather: 'clear', timeOfDay: 'morning',

@@ -46,6 +46,7 @@ test('replay stays in the phone and passes the same button to play and stop, res
   play('tuesday')
   const bag = pocket(() => {}, () => null, null), screen = element(), button = element()
   bag.stitch('greet')
+  screen.querySelectorAll = () => []
   const modal = { querySelector: key => key === '.screen' ? screen : null,
     querySelectorAll: key => key === '[data-listen]' ? [button] : [] }
   const calls = []
@@ -53,14 +54,14 @@ test('replay stays in the phone and passes the same button to play and stop, res
   const phone = makePhone({ modal, bag, s: { mode: 'walk', planted: [] }, icon: () => '', dialog() {},
     hearing: () => !muted, listen: (key, b) => calls.push([key, b]) })
   t.after(() => { phone.close(); play('explore') })
-  phone.open('inventory')
+  phone.readCloth()
   assert.ok(button.disabled)
   button.dataset.listen = screen.innerHTML.match(/data-listen="(\w+)"/)[1]
   button.closest = key => key === 'button' ? button : null
   screen.onclick({ target: button })
   assert.deepEqual(calls, [])
   muted = false
-  phone.open('inventory')
+  phone.readCloth()
   assert.equal(button.disabled, false)
   screen.onclick({ target: button })
   screen.onclick({ target: button })

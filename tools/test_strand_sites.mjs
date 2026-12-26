@@ -35,7 +35,10 @@ function visit() {
 
 test('both sets of bins and the garage have dry approaches within pickup range', () => {
   const { s, player, walk } = visit()
-  const finds = lostPlay({ player, s, ground, bag: pocket() })
+  const bag = pocket(), finds = lostPlay({ player, s, ground, bag })
+  assert.ok(bag.takeToken())
+  for (const id of [hookId, wireId]) assert.ok(finds.gone(id))
+  assert.ok(bag.installChip())
   function aim({ x, z, up, tall }, id) {
     const dx = s.x - x, dz = s.z - z
     assert.ok(!player.start(s.x, s.z, 0).error)

@@ -2,31 +2,34 @@ import { ArrowUpRight, Check, CupSoda, House, LockKeyhole, LockKeyholeOpen, Map 
 import { tr } from './language.js'
 import { dayPlan } from './questTracker.js'
 import { chipCard, collectionNote, gearNote } from './collection.js'
-import { returnStop } from './returnVisit.js'
+import { dialId } from './dialPlan.js'
+import { mapEquipped, returnStops } from './returnVisit.js'
 import { titleOf } from './items.js'
 import { mapperId } from './mapperPlan.js'
 import { periodName } from './storyClock.js'
 
-const stations = [
-  ['home', 'Домой', 'Home'], ['power', 'Подстанция', 'Substation'],
-  ['marsh-bridge', 'Мостки', 'Footbridge'], ['quarry', 'Карьер', 'Quarry'],
-]
-
 export function tickets(s, bag, icon, bearingTo) {
-  if (!s.watch || !bag.portions(mapperId)) return ''
-  const rides = stations.map(([id, ru, en]) => {
-    const stop = returnStop(id, bag)
-    if (!stop) return ''
-    const [x, z] = stop.walk
+  if (!s.watch || !bag.neural || !bag.portions(mapperId)) return ''
+  const rides = returnStops(bag).map(stop => {
+    const { id, walk: [x, z] } = stop
     return `<button data-return="${id}" ${s.mode === 'walk' ? '' : 'disabled'}>
       ${icon(id === 'home' ? House : MapPin, 18)}
-      <span>${tr(ru, en)}<small>${bearingTo({ x, z })}</small></span>${icon(ArrowUpRight, 16)}</button>`
+      <span>${tr(stop.shortRu, stop.name)}<small>${bearingTo({ x, z })}</small></span>${icon(ArrowUpRight, 16)}</button>`
   }).join('')
-  return `<section class="dayRides"><h3>${icon(MapFold, 17)}${tr('Обратный путь', 'Return trips')}</h3>
-    ${rides ? `<div>${rides}</div><small role="status">${tr('Выйди на улицу, отдохни и освободи руки. Карту можно оставить.',
-      'Stand outside, rested and empty-handed. You can hold the map.')}</small>`
-      : `<small>${tr('Посети подстанцию, мостки или карьер пешком. Карта запомнит дорогу.',
-        'Visit the substation, footbridge or quarry on foot. Your map will remember the way.')}</small>`}</section>`
+  const note = !mapEquipped(bag) ? tr('Закрепи карту в снаряжении для телепортации.', 'Equip the map to teleport.')
+    : !rides ? tr('Карта запоминает места, куда ты дошёл пешком.', 'Your map remembers places you reach on foot.')
+    : tr('Выбери место здесь или на карте. Выйди на улицу, отдохни и освободи руки. Карту можно оставить.',
+      'Choose a place here or on the map. Stand outside, rested and empty-handed. You can hold the map.')
+  return `<section class="dayRides"><h3>${icon(MapFold, 17)}${tr('Телепортация', 'Teleport')}</h3>
+    ${rides ? `<div>${rides}</div>` : ''}<small role="status">${note}</small></section>`
+}
+
+export function storageNote(bag) {
+  return bag.noted.devices.has(dialId)
+    ? tr('Почини часы в приборе с подстанции, чтобы сберечь одну стопку припасов до утра.',
+      'Repair the clock in the substation device to keep one stack overnight.')
+    : tr('В полночь спишут припасы. Память списать не удалось.',
+      'Midnight claims loose supplies. Memory proved harder to confiscate.')
 }
 
 function skyline(night) {
@@ -45,7 +48,7 @@ function skyline(night) {
 
 export function daySheet(s, bag, icon, bearingTo, bins) {
   const { gear, limit } = s.overnight
-  const { day, time } = s.watch
+  const { day } = s.watch
   const plan = dayPlan(s.discoveries ?? 0, s, bag)
   const safe = bag.protectedItems(limit, gear)
   const supplies = bag.atRisk(gear)
@@ -62,15 +65,13 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
     return `<button data-save-stack="${id}" aria-pressed="${held}" ${!held && safe.length >= limit ? 'disabled' : ''}>
       ${icon(held ? LockKeyhole : LockKeyholeOpen, 15)}${titleOf(id)}</button>`
   }).join('')
-  const storage = !limit
-    ? tr('В полночь спишут припасы. Память списать не удалось. Починка часов даёт место в тайнике.',
-      'Midnight claims loose supplies. Memory proved harder to confiscate. Repair the clock for storage.')
+  const storage = !limit ? storageNote(bag)
     : !supplies.length ? tr('Под замком припасы доживут до утра.', 'Lock a stack to keep it overnight.')
     : !lost ? tr('Всё под замком. Полночь уйдёт с пустыми руками.', 'All supplies locked. Midnight gets nothing.')
     : tr('Замок сохранит припасы. Без защиты · ', 'Lock a stack to keep it. At risk · ') + lost
   return `<section class="daySlip">
       <div><b>${tr('Вторник', 'Tuesday')} · ${tr('День', 'Day')} ${day}</b>
-        <strong>${time}</strong><span>${periodName(s.timeOfDay)}</span></div>
+        <strong>${periodName(s.timeOfDay)}</strong></div>
       ${skyline(s.timeOfDay === 'night')}
     </section>
     ${chipCard(s, bag, icon)}

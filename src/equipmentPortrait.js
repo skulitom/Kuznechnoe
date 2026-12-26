@@ -1,4 +1,5 @@
 import { lookOf } from './bodyShape.js'
+import { bagArt } from './bagArt.js'
 import { trimColor, woolColor } from './handWool.js'
 import { jacketColor } from './partyPlayers.js'
 
@@ -286,14 +287,18 @@ const tools = {
   </g>`,
 }
 
-function kit({ neck, chest, wrist, belt, hip }, on) {
-  const clip = (item, x, y, scale, angle) => !Object.hasOwn(tools, item) ? '' :
-    `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale}) translate(-20 -20)">${tools[item]}</g>`
+function kit({ neck, light, belt, hip, watch, map }, on) {
+  const clip = (item, x, y, scale, angle) => {
+    if (!item) return ''
+    const art = Object.hasOwn(tools, item) ? tools[item] : `<g transform="translate(-4 -4)">${bagArt({ id: item })}</g>`
+    return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${scale}) translate(-20 -20)">${art}</g>`
+  }
   return `
     ${neck ? '<path fill="none" stroke="#433638" stroke-width="3.5" d="M90 109L106 143H118L131 111"/>' : ''}
     ${clip(neck, 112, 149, .81, -4)}
-    ${!on ? clip(chest, 142, 128, .61, 4) : ''}
-    ${clip(wrist, 62, 158, .69, 38)}
+    ${!on ? clip(light, 142, 128, .61, 4) : ''}
+    ${clip(watch, 62, 158, .69, 38)}
+    ${clip(map, 91, 174, .67, 9)}
     ${belt || hip ? '<path fill="#80533a" d="M66 190Q106 198 151 186L152 193Q112 206 65 197Z"/><path fill="#eeb866" d="M107 192H123V202H107Z"/>' : ''}
     ${clip(belt, 86, 206, .89, 10)}
     ${clip(hip, 142, 206, .94, -11)}`

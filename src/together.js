@@ -774,7 +774,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   let keepsSave = !!owned, sharedSave = !!owned?.together
   function saves() {
     if (!journal) return
-    storySaves({ dialog, modal, icon, journal, active: party.active, multiplayer: !privateCopy,
+    storySaves({ dialog, modal, icon, watch, active: party.active, multiplayer: !privateCopy,
       guest: party.active && !host,
       save() {
         walked()?.save()

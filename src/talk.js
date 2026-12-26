@@ -27,7 +27,7 @@ export function talking({ s, modal, hud, icon, sight, others, nameOf, number, ta
 
   const button = document.createElement('button')
   button.id = 'talk'
-  button.setAttribute('aria-keyshortcuts', 'T')
+  button.setAttribute('aria-keyshortcuts', 'U')
   button.setAttribute('aria-controls', 'talkPanel')
   const panel = document.createElement('div')
   panel.id = 'talkPanel'
@@ -44,7 +44,7 @@ export function talking({ s, modal, hud, icon, sight, others, nameOf, number, ta
 
   // Also when the language changes.
   function mount() {
-    button.innerHTML = icon(MessageCircle, 19) + '<kbd aria-hidden="true">T</kbd>'
+    button.innerHTML = icon(MessageCircle, 19) + '<kbd aria-hidden="true">U</kbd>'
     button.title = button.ariaLabel = tr('Сказать друзьям', 'Say something')
     list.innerHTML = Array.from(phrases, ([key, words], i) => `<button data-say="${key}"><kbd aria-hidden="true">${i + 1}</kbd>${tr(...words)}</button>`).join('') +
       `<button data-say=""><kbd aria-hidden="true">${icon(CornerDownLeft, 12)}</kbd>${tr('Своими словами', 'My own words')}</button>`
@@ -305,7 +305,7 @@ export function talking({ s, modal, hud, icon, sight, others, nameOf, number, ta
     // Returns whether the key was meant for this.
     key(e, k) {
       if (!others.length || e.ctrlKey || writing(e.target)) return false
-      if (k === 't') {
+      if (k === 'u') {
         if (!e.repeat) open ? close() : show('list')
         return true
       }

@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { indoors } from '../src/ambience.js'
+import { tickets } from '../src/daySheet.js'
 import { play } from '../src/gameMode.js'
+import { toggleLanguage } from '../src/language.js'
 import { mapperId } from '../src/mapperPlan.js'
-import { sampler } from '../src/paving.js'
+import { partySize } from '../src/partyPlayers.js'
 import { places } from '../src/places.js'
 import { pocket } from '../src/pocket.js'
-import { returnLanding, returnObstacle, returnStop } from '../src/returnVisit.js'
+import { returnLanding, returnObstacle, returnStop, returnStops } from '../src/returnVisit.js'
 import { stairEntry, stairPoint } from '../src/stairPlan.js'
+import { walkingTerrain } from '../src/terrainPlan.js'
+import { trodden } from '../src/trodden.js'
 import { walker } from '../src/walk.js'
 import { bedside } from '../src/flatSeats.js'
 import { readTown, readHeights } from './townData.mjs'
@@ -14,8 +19,8 @@ import { readTown, readHeights } from './townData.mjs'
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 
-const town = readTown(), ground = sampler(readHeights())
-const stops = ['power', 'marsh-bridge', 'quarry']
+const town = readTown(), { H: ground } = walkingTerrain(readHeights(), town)
+const stops = places.map(p => p.id)
 function visit(saved = {}) {
   const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify(saved), setItem() {} }), null)
   const s = { x: 1203.3, z: 88, yaw: 0, pitch: 0, mode: 'walk', season: 1, weather: 'clear' }
@@ -23,38 +28,109 @@ function visit(saved = {}) {
   return { s, bag, player }
 }
 
-test('only personal visits and a map in this bag enable the three story returns', () => {
+test('each named place unlocks only with a personal visit and an equipped map', () => {
   const { bag } = visit()
   bag.visit('power')
   assert.equal(returnStop('power', bag), undefined)
+  assert.ok(bag.takeToken() && bag.installChip())
   bag.buyFood(mapperId)
   assert.equal(returnStop('power', bag)?.id, 'power')
   assert.equal(returnStop('quarry', bag), undefined)
   for (const p of places) {
+    if (p.id !== 'power') assert.equal(returnStop(p.id, bag), undefined)
     bag.visit(p.id)
-    assert.equal(!!returnStop(p.id, bag), stops.includes(p.id), p.id)
+    assert.equal(returnStop(p.id, bag), p)
   }
+  assert.equal(returnStops(bag).length, places.length)
   assert.equal(returnStop({ id: 'power', walk: [1, 1] }, bag), undefined)
+  assert.equal(returnStop('constructor', bag), undefined)
+  assert.ok(bag.clip('map', null))
+  assert.deepEqual(returnStops(bag), [])
+  assert.equal(returnLanding('power', bag, {}, []), undefined)
+  const restored = visit(bag.state()).bag
+  assert.equal(returnStop('power', restored), undefined)
+  assert.ok(restored.clip('map', mapperId))
+  assert.equal(returnStop('power', restored)?.id, 'power')
   play('explore')
-  assert.equal(returnStop('power', bag), undefined)
+  assert.equal(returnStop('power', restored), undefined)
+  assert.deepEqual(returnStops(restored), [])
 })
 
-test('a fresh visit to the save reuses dry outdoor approaches and avoids occupied positions', () => {
-  const { bag, player } = visit({ food: { [mapperId]: 1 }, visited: stops })
+test('a shared pin and a friend’s device never grant a personal teleport', () => {
+  const { bag } = visit({ neural: true, food: { [mapperId]: 1 } })
+  const map = trodden(), station = places.find(p => p.id === 'station')
+  const [x, z] = station.pose
+  map.mark(x, z, 2)
+  assert.ok(map.known(x, z))
+  assert.equal(returnStop(station.id, bag), undefined)
+  bag.visit(station.id)
+  assert.equal(returnStop(station.id, bag), station)
+  bag.eatFood(mapperId)
+  assert.ok(bag.noted.devices.has(mapperId))
+  assert.equal(returnStop(station.id, bag), undefined)
+})
+
+test('neither a carried map nor a token enables travel before installation', () => {
+  const { bag, s, player } = visit({ food: { [mapperId]: 1 }, visited: ['station'], kerchief: { met: true, inside: true } })
+  s.watch = {}
+  s.food = mapperId
+  assert.equal(bag.wornTools().map, mapperId)
+  assert.equal(returnLanding('station', bag, player, []), undefined)
+  assert.equal(tickets(s, bag), '')
+  assert.ok(bag.takeToken())
+  assert.deepEqual(returnStops(bag), [])
+  assert.equal(returnStop('home', bag), undefined)
+  assert.ok(bag.installChip())
+  assert.deepEqual(returnStops(bag).map(p => p.id), ['home', 'station'])
+  assert.ok(returnLanding('station', bag, player, []))
+  bag.clip('map', null)
+  assert.equal(returnLanding('station', bag, player, []), undefined)
+})
+
+test('every destination leaves the whole party on dry, unoccupied ground in summer and winter', () => {
+  const { bag, player, s } = visit({ neural: true, food: { [mapperId]: 1 }, visited: stops })
   bag.nextDay({ gear: false, limit: 0 })
-  for (const id of stops) {
-    const [x, z] = returnStop(id, bag).walk
-    const at = returnLanding(id, bag, player, [])
-    assert.ok(at && Math.hypot(x - at.x, z - at.z) <= 2, id)
-    assert.ok(!player.waterAt(at.x, at.z) && Number.isFinite(at.yaw) && Number.isFinite(at.pitch))
-    const next = returnLanding(id, bag, player, [at])
-    assert.ok(next && Math.hypot(at.x - next.x, at.z - next.z) >= .99, id)
+  for (const season of [1, 3]) {
+    s.season = season
+    for (const id of stops) {
+      const [x, z] = returnStop(id, bag).walk, others = []
+      for (let i = 0; i < partySize; i++) {
+        const at = returnLanding(id, bag, player, others)
+        assert.ok(at && Math.hypot(x - at.x, z - at.z) <= 2.001, id)
+        assert.ok(!player.waterAt(at.x, at.z) && !indoors(at.x, at.z), id)
+        assert.ok(Number.isFinite(at.yaw) && Number.isFinite(at.pitch), id)
+        assert.ok(others.every(p => Math.hypot(at.x - p.x, at.z - p.z) >= .99), id)
+        others.push(at)
+      }
+    }
   }
   assert.equal(returnLanding('quarry', bag, { start: () => ({ error: 'blocked' }) }, []), undefined)
 })
 
+test('inventory lists only visited destinations, with distinct names for the two footbridges', t => {
+  const { bag, s } = visit({ neural: true, food: { [mapperId]: 1 }, visited: ['station', 'marsh-bridge', 'creek', 'fake'] })
+  s.watch = {}
+  const show = () => tickets(s, bag, () => '', () => '300 m')
+  assert.match(show(), /Станция/)
+  toggleLanguage()
+  t.after(toggleLanguage)
+  const english = show()
+  assert.match(english, /Railway station/)
+  assert.match(english, /Marsh footbridge/)
+  assert.match(english, /Zelyonaya footbridge/)
+  assert.doesNotMatch(english, /fake|Quarry|data-return="home"/)
+  assert.equal(english.match(/data-return=/g).length, 3)
+  s.mode = 'map'
+  assert.match(show(), /data-return="station" disabled/)
+  bag.clip('map', null)
+  assert.doesNotMatch(show(), /data-return=/)
+  assert.match(show(), /Equip the map/)
+  bag.eatFood(mapperId)
+  assert.equal(show(), '')
+})
+
 test('a personal shortcut lasts through morning and requires a map in this bag', () => {
-  const { bag } = visit({ food: { [mapperId]: 1 } })
+  const { bag } = visit({ neural: true, food: { [mapperId]: 1 } })
   bag.stitch('tea')
   bag.stitch('show')
   assert.equal(returnStop('home', bag), undefined)
@@ -71,7 +147,7 @@ test('a personal shortcut lasts through morning and requires a map in this bag',
 })
 
 test('returning home faces the front door and leaves room for four walkers outside', () => {
-  const { bag, player } = visit({ food: { [mapperId]: 1 }, kerchief: { met: true, inside: true } })
+  const { bag, player } = visit({ neural: true, food: { [mapperId]: 1 }, kerchief: { met: true, inside: true } })
   const [x, z] = stairPoint(stairEntry.x, stairEntry.w)
   const others = []
   for (let i = 0; i < 4; i++) {

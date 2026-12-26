@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { afterEach } from 'node:test'
 import { loadPreferences, savePreference } from '../src/conditions.js'
+import { savedStoryWatch, storyClock } from '../src/storyClock.js'
 import { crewCalendar, discoveryLog, hosted, openCrew, readInvite, recordCrew, takeStart } from '../src/crewSave.js'
 import { crewAt, gameAt, gameLink, ownKey, play } from '../src/gameMode.js'
 import { questMask } from '../src/questTracker.js'
@@ -23,10 +24,12 @@ test('a fresh group starts on the same morning for everyone, leaving earlier wal
   const b = visitor(), morning = { season: 1, weather: 'clear', timeOfDay: 'morning', event: 'none', labels: true }
   play('tuesday')
   assert.deepEqual(loadPreferences(b), morning)
+  storyClock(b).set('evening')
   savePreference('timeOfDay', 'evening', b)
   play('tuesday', one)
-  assert.equal(ownKey('pocket.v1'), 'kuznechnoe.tuesday.crew.' + one + '.pocket.v1')
+  assert.equal(ownKey('pocket.v1'), 'kuznechnoe.tuesday.v2.crew.' + one + '.pocket.v1')
   assert.deepEqual(loadPreferences(b), morning)
+  storyClock(b).set('night')
   for (const [k, v] of Object.entries({ season: 3, weather: 'snow', timeOfDay: 'night', event: 'new-year' })) savePreference(k, v, b)
   play('tuesday', two)
   assert.deepEqual(loadPreferences(b), morning)
@@ -37,6 +40,53 @@ test('a fresh group starts on the same morning for everyone, leaving earlier wal
   play('explore', one)
   assert.equal(ownKey('pocket.v1'), 'kuznechnoe.pocket.v1')
   assert.equal(loadPreferences(b).timeOfDay, 'night')
+})
+
+test('sky settings without a valid watch cannot change a fresh morning or the first reload', () => {
+  const fresh = { season: 1, weather: 'clear', timeOfDay: 'morning', event: 'none', labels: false }
+  for (const id of ['', one]) for (const row of [null, '0 5', '1 2700', 'yesterday']) {
+    const b = visitor()
+    play('tuesday', id)
+    if (row) b.localStorage.setItem(ownKey('watch.v1'), row)
+    b.localStorage.setItem('kuznechnoe.labels', 'false')
+    b.localStorage.setItem('kuznechnoe.weather', 'rain')
+    for (const store of [b.localStorage, b.sessionStorage]) {
+      for (const [key, value] of Object.entries({ season: 'winter', weather: 'snow', timeOfDay: 'night', event: 'new-year' }))
+        store.setItem(ownKey(key), value)
+    }
+    assert.deepEqual(loadPreferences(b), fresh)
+    const watch = storyClock(b)
+    assert.equal(watch.row(), '1 0')
+    assert.equal(watch.time, '06:00')
+    watch.step(10)
+    assert.equal(storyClock(b).row(), '1 10')
+    assert.deepEqual(loadPreferences(b), fresh)
+    assert.equal(b.localStorage.getItem('kuznechnoe.weather'), 'rain')
+  }
+})
+
+test('the saved watch controls the hour, and Explore previews only the default story', () => {
+  const b = visitor()
+  play('tuesday', one)
+  storyClock(b).set('night')
+  play('explore')
+  assert.equal(savedStoryWatch(b), undefined)
+  play('tuesday')
+  b.localStorage.setItem(ownKey('watch.v1'), '4 1655')
+  b.sessionStorage.setItem(ownKey('weather'), 'mist')
+  savePreference('season', 2, b)
+  savePreference('timeOfDay', 'night', b)
+  assert.deepEqual(loadPreferences(b), { season: 2, weather: 'mist', timeOfDay: 'evening', event: 'none', labels: true })
+  const guest = storyClock(b)
+  assert.ok(guest.receive('7 450'))
+  guest.step(10, false)
+  guest.restore()
+  assert.equal(guest.row(), '4 1655')
+  play('explore')
+  assert.deepEqual(savedStoryWatch(b), { day: 4, time: '17:02', period: 'evening' })
+  assert.equal(ownKey('weather'), 'kuznechnoe.weather')
+  b.localStorage.setItem('kuznechnoe.tuesday.v2.watch.v1', '4 2700')
+  assert.equal(savedStoryWatch(b), undefined)
 })
 
 test('a fresh invite selects its own save even when the recipient has another one open', () => {
@@ -78,7 +128,7 @@ test('only a local choice can start hosting, once and for the matching save', ()
 })
 
 test('damaged entries are ignored and returning to a save moves it to the front just once', () => {
-  const b = visitor(), key = 'kuznechnoe.tuesday.groups.v1'
+  const b = visitor(), key = 'kuznechnoe.tuesday.v2.groups.v1'
   b.localStorage.setItem(key, '{')
   assert.deepEqual(hosted(b), [])
   b.localStorage.setItem(key, JSON.stringify([null, { id: '../', bits: 1, at: 8 }, { id: one, bits: -1, at: 8 }, { id: one, bits: 2, at: 0 }]))
@@ -144,7 +194,7 @@ test('old journals keep both milestones while a new registration only grants equ
   const b = visitor()
   play('tuesday', one)
   b.localStorage.setItem(ownKey('discoveries.v1'), '1')
-  b.localStorage.setItem('kuznechnoe.tuesday.groups.v1', JSON.stringify([{ id: one, bits: 1, at: 123 }]))
+  b.localStorage.setItem('kuznechnoe.tuesday.v2.groups.v1', JSON.stringify([{ id: one, bits: 1, at: 123 }]))
   const old = discoveryLog(questMask, b)
   assert.equal(old.bits, 1 | 131072)
   assert.equal(hosted(b)[0].bits, old.bits)

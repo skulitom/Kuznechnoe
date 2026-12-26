@@ -431,7 +431,7 @@ dialog.together {
   justify-items: start;
   gap: 10px;
 }
-.storyCard div {
+.storyCard > div {
   font-size: 13px;
   color: var(--sun);
 }
@@ -451,4 +451,22 @@ dialog.together {
 }
 .saveRow svg { color: var(--sun); flex: none; }
 .saveRow:hover, .crewSize button[aria-pressed=false]:hover { background: #ffffff20; }
-.storyList .saveRow small { margin-top: 3px; }
+.saves .saveInfo {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 12px;
+  font-size: 15px;
+}
+.saveInfo strong {
+  color: var(--sun);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.saves .saveInfo small {
+  flex-basis: 100%;
+  margin: 0;
+}

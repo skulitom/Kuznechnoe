@@ -115,7 +115,7 @@ const tastes = {
   [hookId]: ['Цепляйтесь за синие кольца. Друг тоже может стать опорой, если присядет лицом к вам', 'Catch a blue ring to reel yourself in. A friend can give you an anchor by crouching to face you'],
   [wireId]: ['Красные клеммы у гаражей, на болоте и в карьере. Наведите на одну и нажмите. Второй конец провода обучен', 'Fire at red terminals by the garages, marsh or quarry. The other end of the wire is fully trained'],
   [dialId]: ['Прогноз точен до секунды. При условии, что вы сами выберете погоду', 'Accurate to the second. Provided you choose the weather yourself'],
-  [mapperId]: ['На ней только то, что уже было', 'Shows only what has already been'],
+  [mapperId]: ['Закрепи карту и выбери метку, чтобы телепортироваться туда, где уже был.', 'Equip the map and pick a pin to teleport to a place you’ve visited.'],
   [deckId]: ['Нажмите, чтобы включить или остановить. Поставьте его где угодно, хоть на пляже, и музыку услышат все', 'Press to play or stop. Stand it anywhere, the beach included, and everybody hears the music'],
   'tape-guitar': ['Тихо, чтобы не перекричать костёр', 'Quiet enough to hear the fire'],
   'tape-waltz': ['Под неё хорошо смотреть на воду', 'Good for looking out over the water'],
@@ -244,7 +244,7 @@ export function carried(s, bag) {
     all.push({ id, held: inHand, food: true, rest: 1, portions: 1, count: empties > 1 ? empties : null, shape: Trash2, colour: '#b9c2bd',
       name: empties > 1 && !inHand ? tr('Пустые упаковки', 'Empties') : tr(...food(id).name), use: tr('Бросьте в урну или другу.', 'Throw it in a bin, or to a friend.') })
   }
-  bag.settle([...new Set(all.map(i => slotOf(i.id)))])
+  bag.settle([...new Set(all.map(i => slotOf(i.id)))], s)
   const place = i => i.key ? slotKeys.indexOf(i.key) : slotKeys.length
   return all.map(i => ({ ...i, slot: slotOf(i.id), key: bag.slotFor(slotOf(i.id)) })).sort((a, b) => place(a) - place(b))
 }

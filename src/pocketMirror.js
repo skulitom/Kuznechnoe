@@ -1,6 +1,6 @@
 import {
   Armchair, Backpack, Bandage, BicepsFlexed, Binoculars, Check, ChevronDown, CircleCheck, Droplet,
-  Flashlight, Footprints, Hand, HardHat, Heart, Hourglass, Leaf, Link, Wallet, ShieldCheck, Snowflake, Waves,
+  Flashlight, Footprints, Hand, HardHat, Heart, Hourglass, Leaf, Link, MapPinned, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
 } from 'lucide'
 import { lookOf } from './bodyShape.js'
 import { tired } from './climbPlay.js'
@@ -11,9 +11,9 @@ import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
 import { carried, titleOf } from './items.js'
 import { tr } from './language.js'
-import { space } from './lostPlan.js'
+import { packedGear, space } from './lostPlan.js'
 import { jacketColor } from './partyPlayers.js'
-import { helmets } from './powerHousePlan.js'
+import { heldHelmet, helmets } from './powerHousePlan.js'
 import { layTime, smartTime } from './remedy.js'
 import { canChangeShoes, layerNames, layerNotes, shoeNames, shoeNotes, shoeRack } from './shoes.js'
 
@@ -135,8 +135,6 @@ function equipment(s, bag, used, slot) {
   return list
 }
 
-// Everything shown here already belongs to the walker. A helmet stays on
-// until hung back on its peg, and a backpack is worn for the rest of the walk.
 function gearArt(helmet, shoes) {
   const boot = { rubber: '#718762', felt: '#e6c4a0', studs: '#b6734b', street: '#ad704b' }[shoes]
   const art = {
@@ -155,77 +153,98 @@ function gearArt(helmet, shoes) {
       <path d="M4 8h19m-7 9h6m-6 4h6m-4 4h7" stroke="${shoes === 'rubber' ? '#ffca64' : '#fff3d4'}" stroke-width="2.5"/>
       ${shoes === 'studs' ? '<path d="M8 37h4m13 0h4" stroke="#e0dcd7" stroke-width="3"/>' : ''}
     </g>`,
-    pocket: `<path d="M5 8l24-5 5 25-25 6z" fill="#c1a685"/>
-      <path d="M8 8l28 3-3 26-28-3z" fill="#f6e8c8"/>
-      <path d="M8 29l4-3 3 4 4-3 3 4 4-3 3 4 4-3M8 13l27 3" fill="none" stroke="#b23e36" stroke-width="2"/>
-      <path d="M17 21l4-3 3 4-4 3z" fill="#215267"/>`,
   }
   return id => `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">${art[id]}</svg>`
 }
 
-function footwear(s, bag, icon) {
-  const pairs = ['street', ...shoeRack.map(pair => pair.id)].filter(bag.hasPair)
-  if (pairs.length < 2) return `<small>${tr(...shoeNotes.street)}</small>`
-  const free = canChangeShoes(s)
-  const choices = pairs.map(id => {
-    const active = s.shoes === id
-    return `<button data-shoes="${id}" aria-pressed="${active}" ${free ? '' : 'disabled'}>${active ? icon(Check, 15) : ''}${tr(...shoeNames[id])}</button>`
+const basic = {
+  watch: [['Наручные часы', 'Wristwatch'], ['Показывают время.', 'Shows the current time.']],
+  light: [['Фонарик', 'Flashlight'], ['Светит, пока закреплён на куртке. Нажмите F.', 'Clip to your jacket and press F to use.']],
+  helmet: [['Каска', 'Helmet'], ['Смягчает удары камней.', 'Cushions falling rocks.']],
+  backpack: [['Рюкзак', 'Backpack'], ['В рюкзаке ещё десять мест для вещей.', 'Your backpack adds ten spaces for items.']],
+}
+const gearName = id => tr(...(basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id]))
+const gearNote = id => tr(...(basic[id]?.[1] ?? layerNotes[id] ?? shoeNotes[id]))
+
+// Use the same art on either side of the inventory. The helmet keeps the
+// colour of the particular one the player borrowed.
+export function gearCells(s, bag, slot) {
+  return packedGear(s, bag).map(entry => {
+    const { id, wear } = entry
+    const art = garmentArt(id, slot, bag.hasLayer(id)) || gearArt(helmets[s.packedHelmet - 1], id)(wear)
+    const item = { ...entry, name: gearName(id), use: gearNote(id), art }
+    return { ...item, items: [item] }
   })
-  const advice = free ? tr(...shoeNotes[s.shoes]) : tr('Сменить обувь можно, когда стоишь на земле.', 'Stand on solid ground to change shoes.')
-  return `<small>${advice}</small><div class="mirrorPairs">${choices.join('')}</div>`
+}
+
+function footwear(s, bag, icon) {
+  const pairs = shoeRack.map(pair => pair.id).filter(bag.hasPair)
+  if (!pairs.length) return ''
+  const free = canChangeShoes(s)
+  if (bag.shoes !== 'street') pairs.push('street')
+  const choices = pairs.map(id => {
+    const active = bag.shoes === id
+    const label = id === 'street' ? tr('Снять', 'Take off') : gearName(id)
+    return `<button data-shoes="${id}" aria-pressed="${active}" ${free ? '' : 'disabled'}>${active ? icon(Check, 15) : ''}${label}</button>`
+  })
+  const advice = !free ? tr('Сменить обувь можно, когда стоишь на земле.', 'Stand on solid ground to change shoes.') :
+    bag.shoes === 'street' ? '' : gearNote(bag.shoes)
+  return `${advice ? `<small>${advice}</small>` : ''}<div class="mirrorPairs">${choices.join('')}</div>`
 }
 
 function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
-  const empty = tr('Пусто', 'Empty'), draw = gearArt(helmet, s.shoes ?? 'street')
-  const gear = { ...bag.wornTools(), wrist: 'watch', chest: 'light' }
-  const cloth = bag.kerchief
-  const available = clips()
+  const empty = tr('Пусто', 'Empty'), draw = gearArt(helmet, bag.shoes)
+  const gear = bag.wornTools(), available = clips()
   const walking = s.mode === 'walk' ? '' : 'disabled'
-  function accessory(place, label, shape, hint) {
-    const id = gear[place]
-    const choices = available[place].filter(tool => tool === 'lens' ? bag.lenses : bag.amount(tool))
-    const pick = choices.map(tool => `<button data-clip="${tool}" aria-pressed="${tool === id}">${tool === id ? icon(Check, 15) : ''}${titleOf(tool)}</button>`)
+  function accessory(place, label, shape, hint = '') {
+    const id = gear[place], wrist = place === 'watch', torch = place === 'light'
+    const name = tool => basic[tool] ? gearName(tool) : titleOf(tool)
+    const choices = available[place].filter(tool => tool !== id && (tool === 'lens' ? bag.lenses : basic[tool] || bag.amount(tool)))
+    const pick = choices.map(tool => `<button data-clip="${tool}">${tr('Закрепить · ', 'Equip · ')}${name(tool)}</button>`)
     if (id) pick.push(`<button data-clip="">${tr('Снять', 'Unclip')}</button>`)
     let use = ''
-    if (id === 'lens') use = `<button data-use="lens" ${walking}>${s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through')}</button>`
-    else if (id) use = `<button data-draw="${id}" ${walking}>${s.food === id ? tr('Убрать', 'Put away') : tr('Взять в руку', 'Take in hand')}</button>`
-    const inspect = id ? `<button data-inspect="${id}">${tr('Об этом предмете', 'Item actions')}</button>` : ''
-    const controls = pick.length ? `<div class="mirrorPairs">${use}${inspect}${pick.join('')}</div><small role="status"></small>` : ''
-    return [place, shape, label, id && titleOf(id), hint, controls, bagArt({ id }), id]
+    if (id === 'light') {
+      use = `<button data-light aria-pressed="${!!s.flashlight}">${s.flashlight ? tr('Выключить', 'Switch off') : tr('Включить', 'Switch on')}</button>`
+      hint = tr('Карманный фонарь · F', 'Flashlight · F')
+    } else if (id === 'lens') use = `<button data-use="lens" ${walking}>${s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through')}</button>`
+    else if (id && !basic[id]) {
+      if (wrist || place === 'map') use = `<button data-use="${wrist ? 'dial' : 'map'}" ${walking}>${wrist ? tr('Открыть прогноз', 'Open forecast') : tr('Открыть карту', 'Open map')}</button>`
+      use += `<button data-draw="${id}" ${walking}>${s.food === id ? tr('Убрать', 'Put away') : tr('Взять в руку', 'Take in hand')}</button>`
+    }
+    const inspect = id && !basic[id] ? `<button data-inspect="${id}">${wrist ? tr('Детали прибора', 'Device parts') : tr('Об этом предмете', 'Item actions')}</button>` : ''
+    const face = wrist && id ? '<div class="watchFace" data-watch></div>' : ''
+    const controls = pick.length ? `${face}<div class="mirrorPairs">${use}${inspect}${pick.join('')}</div>` : ''
+    const art = id && (garmentArt(id, slot, torch && !!s.flashlight) || bagArt({ id }))
+    return [place, shape, label, id && name(id), hint, controls, art, id]
   }
-  function clothing(id, label, everyday) {
+  function clothing(id, label, shape) {
     const on = bag.layer(id), found = bag.hasLayer(id)
-    const info = !story() ? '' : found ? tr(...layerNotes[id]) :
-      tr('Защитную одежду ищите в дальнем зале «Одежды +».', 'Look for protective clothing in the back room of Odezhda +.')
-    const action = found ? `<button data-layer="${id}" ${canChangeShoes(s) ? '' : 'disabled'}>${on ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + tr(...layerNames[id])}</button>` : ''
-    return [id, null, label, on ? tr(...layerNames[id]) : everyday, info, action, garmentArt(id, slot, on)]
+    const action = found ? `<button data-layer="${id}" ${canChangeShoes(s) ? '' : 'disabled'}>${on ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id)}</button>` : ''
+    return [id, shape, label, on && gearName(id), on && gearNote(id), action, on && garmentArt(id, slot, true), on && id]
   }
-  const loop = story() ? tr('Для крюка, катушки или верёвки.', 'Clip a hook, reel or rope here.') : tr('Место для верёвки.', 'Clip a rope here.')
-  const light = s.flashlight ? tr('Включён', 'On') : tr('Выключен', 'Off')
+  function equipment(place, shape, label, id, owned, worn, tip) {
+    const action = owned ? `<button data-clip="${worn ? '' : id}">${worn ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id)}</button>` : ''
+    return [place, shape, label, worn && gearName(id), owned ? gearNote(id) : story() ? '' : tip, action, null, worn && id]
+  }
+  const loop = story() ? tr('Крепление для инструмента или термоса.', 'Holds a tool or a thermos flask.') : tr('Место для верёвки.', 'Clip a rope here.')
+  const pair = bag.shoes !== 'street' && bag.shoes
   const rows = [
-    ['head', HardHat, tr('Голова', 'Head'), helmet && tr('Каска', 'Helmet'),
-      helmet ? tr('Повесьте каску обратно на крючок на старой подстанции.', `Hang the ${helmet.en} helmet back on a peg at the old substation.`) :
-        tr('На старой подстанции можно взять каску.', 'Look for a helmet at the old substation.')],
+    equipment('head', HardHat, tr('Голова', 'Head'), 'helmet', heldHelmet(s), helmet, tr('На старой подстанции можно взять каску.', 'Look for a helmet at the old substation.')),
     accessory('neck', tr('Шея', 'Neck'), Binoculars, tr('Для бинокля или свистка.', 'Hang binoculars or a whistle here.')),
-    clothing('coat', tr('Куртка', 'Coat'), tr('Ветровка', 'Windbreaker')),
-    clothing('hands', tr('Руки', 'Hands'), tr('Варежки', 'Mittens')),
-    clothing('legs', tr('Ноги', 'Legs'), tr('Брюки', 'Trousers')),
-    ['feet', Footprints, tr('Обувь', 'Feet'), story() ? tr(...shoeNames[s.shoes ?? 'street']) : tr('Ботинки', 'Boots'), '', story() ? footwear(s, bag, icon) : ''],
-    ['back', Backpack, tr('Спина', 'Back'), bag.pack && tr('Рюкзак', 'Backpack'),
-      bag.pack ? tr('В рюкзаке ещё десять мест для вещей.', 'Your backpack adds ten spaces for items.') :
-        tr('Поищите рюкзак у старого костра.', 'Look for a backpack by the old campfire.')],
-    ['light', Flashlight, tr('Фонарь', 'Light'), light, tr('Карманный фонарь · F', 'Flashlight · F'),
-      `<button data-light aria-pressed="${!!s.flashlight}">${s.flashlight ? tr('Выключить', 'Switch off') : tr('Включить', 'Switch on')}</button>`, garmentArt('light', slot, !!s.flashlight)],
-    ['watch', null, tr('Часы', 'Watch'), tr('Наручные часы', 'Wristwatch'), '', '<div class="watchFace" data-watch></div>', garmentArt('watch', slot)],
-    ['pocket', Wallet, tr('Карман', 'Pocket'), cloth && tr('Платок', 'Kerchief'),
-      cloth ? tr('Бабушкин платок', 'Grandma’s handkerchief') + (cloth.pocket ? tr(' · Ещё одно место для бинта', ' · One extra dressing slot') : '') :
-        tr('Сюда поместится сложенный платок.', 'A folded handkerchief would fit here.'),
-      cloth ? `<button data-mirror-cloth>${tr('Развернуть', 'Unfold')}</button>` : ''],
+    clothing('coat', tr('Куртка', 'Coat'), Shirt),
+    clothing('hands', tr('Руки', 'Hands'), Hand),
+    clothing('legs', tr('Ноги', 'Legs'), ShieldCheck),
+    ['feet', Footprints, tr('Обувь', 'Feet'), pair && gearName(pair), '', footwear(s, bag, icon), null, pair],
+    equipment('back', Backpack, tr('Спина', 'Back'), 'backpack', bag.hasPack, bag.pack, tr('Поищите рюкзак у старого костра.', 'Look for a backpack by the old campfire.')),
+    accessory('light', tr('Фонарь', 'Light'), Flashlight),
+    accessory('watch', tr('Часы', 'Watch'), Watch),
+    story() ? accessory('map', tr('Карта', 'Map'), MapPinned) :
+      ['pocket', Wallet, tr('Карман', 'Pocket'), null, tr('Сюда поместится сложенный платок.', 'A folded handkerchief would fit here.')],
     accessory('belt', tr('Пояс', 'Belt'), Link, loop),
     accessory('hip', tr('Бедро', 'Hip'), Link, loop),
   ]
   const label = tr('Экипировка', 'Wearables')
-  return `<div class="mirrorHeading"><b>${label}</b><time data-clock></time><span>${rows.filter(row => row[3]).length} / ${rows.length}</span></div>
+  return `<div class="mirrorHeading"><b>${label}</b><span>${rows.filter(row => row[3]).length} / ${rows.length}</span></div>
     <section class="mirrorWardrobe" aria-label="${label}">
       ${equipmentPortrait({ s, bag, slot, helmet, hurt, resting, gear })}
       ${rows.map(([id, shape, place, item, note, actions = '', picture, tool]) =>
@@ -236,7 +255,7 @@ function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
             <span>${place}</span>${item ? picture || draw(id) : icon(shape, 28)}<b>${item || empty}</b>
             ${item ? icon(Check, 12) : ''}
           </summary>
-          <div class="wearInfo"><b>${place} · ${item || empty}</b>${note ? `<small>${note}</small>` : ''}${actions}</div>
+          <div class="wearInfo"><b>${place} · ${item || empty}</b>${note ? `<small>${note}</small>` : ''}${actions}<small role="status"></small></div>
         </details>`).join('')}
     </section>`
 }
@@ -272,6 +291,7 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
         </span>
         <span class="mirrorHand">${icon(Hand, 16)}${gear[0][1]}<b>${gear[0][2]}</b></span>
       </summary>
+      <div class="statusPane"><div class="cardWindow"><div class="cardFlow">
       <h3>${tr('Самочувствие', 'Condition')}</h3>
       <section class="mirrorNotes ${harm.length ? 'ailments' : ''}">
         ${harm.length ? rows(harm) : rows([[CircleCheck, tr('Всё в порядке', 'No ailments')]])}
@@ -280,10 +300,14 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
       </section>
       <h3>${tr('Снаряжение', 'Equipped')}</h3>
       <section class="mirrorGear">${gear.map(([shape, label, value]) =>
-        `<div>${icon(shape, 17)}<span>${label}</span><b>${value}</b></div>`).join('')}</section>
+        `<div>${icon(shape, 17)}<span>${label}</span><b>${value}</b></div>`).join('')}
+        ${bag.kerchief ? `<div>${icon(Wallet, 17)}${tr('Бабушкин платок', 'Grandma’s handkerchief')}
+          <button data-mirror-cloth>${tr('Развернуть', 'Unfold')}</button></div>` : ''}
+      </section>
       <h3>${tr('Бонусы', 'Active benefits')}</h3>
       <section class="mirrorNotes">${buffs.length ? rows(buffs) : `<small>${tr('Сейчас бонусов нет.', 'No active bonuses.')}</small>`}</section>
       ${spare.length ? `<h3>${tr('Неактивные доработки', 'Inactive upgrades')}</h3><section class="mirrorNotes spare">${rows(spare)}</section>` : ''}
+      </div></div></div>
     </details>
     ${treat ? `<button data-bandage>${icon(Bandage, 16)}${tr('Перевязать порез', 'Bandage cut')}</button>` : ''}`
 }

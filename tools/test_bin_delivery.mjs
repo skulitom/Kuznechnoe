@@ -73,6 +73,8 @@ test('a delivery waits through later mornings and merges once with new supplies'
 test('fitted parts stay in their sockets, loose parts leave individually despite the shared number', () => {
   const { load } = visit()
   const bag = load()
+  assert.equal(bag.installChip(), false)
+  assert.ok(bag.takeToken() && bag.installChip())
   bag.takeDial(1)
   assert.equal(bag.deposit('kondensator', a), false)
   for (const id of partIds) bag.buyFood(id)

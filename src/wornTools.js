@@ -1,4 +1,6 @@
 import { story } from './gameMode.js'
+import { dialId } from './dialPlan.js'
+import { mapperId } from './mapperPlan.js'
 import { ropeId } from './ropePlan.js'
 import { hookId, wireId } from './strandTools.js'
 
@@ -6,9 +8,14 @@ import { hookId, wireId } from './strandTools.js'
 // copy or changes the number key. A missing tool cannot be used from here.
 export const clips = () => ({
   neck: ['lens', 'whistle'],
-  belt: story() ? [hookId, ropeId, wireId] : [ropeId],
-  hip: story() ? [wireId, ropeId, hookId] : [ropeId],
+  belt: story() ? [hookId, ropeId, wireId, 'thermos'] : [ropeId],
+  hip: story() ? [wireId, ropeId, hookId, 'thermos'] : [ropeId],
+  watch: story() ? ['watch', dialId] : ['watch'],
+  light: ['light'],
+  ...(story() && { map: [mapperId] }),
 })
+
+export const hasLight = bag => bag.wornTools().light === 'light'
 
 export function toolClips(saved, owns, save) {
   const options = clips()

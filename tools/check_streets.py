@@ -10,6 +10,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from shapely.geometry import LineString, Point
+from game_start import loaded
+from pointer import ignore_real_mouse
 
 # Public camera positions, bearing clockwise from north, tilt down. The view
 # id describes a subject, not necessarily the nearest road at a junction.
@@ -107,8 +109,9 @@ with sync_playwright() as pw:
     p = browser.new_page(viewport={"width":1120,"height":700}, reduced_motion="reduce")
     p.on("pageerror", lambda e:errors.append(str(e)))
     p.on("console", lambda m:errors.append(m.text[:400]) if m.type=="error" else None)
+    ignore_real_mouse(p)
     p.goto(base)
-    p.wait_for_selector("#loading",state="detached",timeout=30000)
+    loaded(p, timeout=30000)
     for label, lat, lon, heading, tilt in views:
         x, z = (lon - 29.86)*53890, (61.123 - lat)*111430
         dist, width, street = min((line.distance(Point(x,z)), w, name) for line,w,name in (drive if label.startswith("hill-") else fork if label.startswith("gagarina-") else roads))

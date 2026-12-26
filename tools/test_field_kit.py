@@ -12,11 +12,11 @@ def shop(p, x, z, tx, tz, pitch):
 
 def workwear(p):
     layers = [
-        ('hands', 'gloves', 'Work gloves', 'Mittens', (1237.043, -60.117, 1236.446, -60.348, 39.1)),
-        ('legs', 'gaiters', 'Gaiters', 'Trousers', (1237.559, -61.450, 1236.962, -61.681, 51.7)),
-        ('coat', 'canvas', 'Canvas jacket', 'Windbreaker', (1238.567, -63.955, 1238.856, -64.701, 16.7)),
+        ('hands', 'gloves', 'Work gloves', (1237.043, -60.117, 1236.446, -60.348, 39.1)),
+        ('legs', 'gaiters', 'Gaiters', (1237.559, -61.450, 1236.962, -61.681, 51.7)),
+        ('coat', 'canvas', 'Canvas jacket', (1238.567, -63.955, 1238.856, -64.701, 16.7)),
     ]
-    for _, effect, item, _, at in layers:
+    for _, effect, item, at in layers:
         shop(p, *at)
         take(p, item.lower())
         until(p, f's.{effect}')
@@ -24,14 +24,16 @@ def workwear(p):
     p.keyboard.press('i')
     p.wait_for_selector('.mirrorWardrobe')
     assert p.locator('.mirrorWardrobe [data-wear]').count() == 12
-    for slot, effect, item, everyday, _ in layers:
+    for slot, effect, item, _ in layers:
         summary = f'[data-wear={slot}] summary'
         button = f'[data-layer={slot}]'
         p.click(f'{summary}[title="{item}"]')
         p.click(button)
         until(p, f'!s.{effect}')
-        p.wait_for_selector(f'{summary}[title="{everyday}"]')
-        p.click(button)
+        p.wait_for_selector(f'{summary}[title="Empty"]')
+        p.click(f'.slot[data-item={slot}]')
+        p.click(f'.itemActions [data-clip={slot}]')
+        assert not p.locator(f'.slot[data-item={slot}]').count()
         until(p, f's.{effect}')
         p.wait_for_selector(f'{summary}[title="{item}"]')
     p.keyboard.press('Escape')
@@ -124,8 +126,8 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
-            c.add_init_script("""localStorage['kuznechnoe.tuesday.pocket.v1'] ??= JSON.stringify({
-                care:{injury:{health:72,cut:true,bleed:15},dressings:2}})""")
+            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
+                neural:true, care:{injury:{health:72,cut:true,bleed:15},dressings:2}})""")
             exercise(visit(c, '?game=tuesday&lang=en'))
             assert not errors, errors
         finally:

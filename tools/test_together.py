@@ -6,6 +6,7 @@ import math
 import subprocess
 import sys
 from playwright.sync_api import TimeoutError, sync_playwright
+from game_start import loaded
 from pointer import ignore_real_mouse
 
 base = next((arg for arg in sys.argv[1:] if not arg.startswith('--')), "http://127.0.0.1:5177/")
@@ -40,7 +41,7 @@ def open_game(url, mobile=False, motion='reduce', bag='{"food":{"alenka":4,"bura
             req.fulfill(path=file)
         p.route("https://example.test/Kuznechnoe/**",built)
     p.goto(url,timeout=120000)
-    p.wait_for_selector('#loading', state='detached',timeout=120000)
+    loaded(p)
     return p
 
 

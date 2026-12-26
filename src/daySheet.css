@@ -118,6 +118,9 @@
 .inventoryBag .dayRides > div {
   display: grid;
   grid-template-columns: repeat(2, minmax(0,1fr));
+  max-height: min(38dvh, 290px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   gap: 7px;
   margin: 9px 0;
 }
