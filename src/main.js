@@ -356,7 +356,10 @@ const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: f
 const savedStrip = readPreference('folded')
 s.folded = savedStrip == null ? compact() || matchMedia('(pointer: coarse) and (max-height: 600px)').matches : savedStrip === 'true'
 const look = mouseLook(s, tuning)
-const finePointer = () => matchMedia('(pointer:fine)').matches
+// The walk checks this several times per frame. The same query stays live
+// when a different pointing device takes over.
+const pointerQuery = matchMedia('(pointer:fine)')
+const finePointer = () => pointerQuery.matches
 // What they play with: whatever was used last. The first prompt is drawn while the page still loads.
 let padded = false
 const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
