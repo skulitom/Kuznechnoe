@@ -314,12 +314,30 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const calm = [new T.Quaternion(), new T.Quaternion()]
   const target = new T.Vector3(), lips = new T.Vector3(), aside = new T.Vector3(), join = new T.Vector3()
   const want = new T.Quaternion(), level = new T.Quaternion(), across = new T.Vector3(1, 0, 0), euler = new T.Euler()
-  let raise = 0, cheer = 0
-  function bring(limb, hand, { low, high, flat }, drop, lying) {
+  let raise = 0, cheer = 0, extension = 0, lifting = 0, lowering = 0, hadItem = false
+  const pickupWrist = new T.Vector3()
+  const lastGrip = limbs.map(() => ({ arm: new T.Quaternion(), fore: new T.Quaternion() }))
+  function blendGrip(limb, share) {
+    const start = lastGrip[limb.side < 0 ? 0 : 1]
+    limb.arm.quaternion.slerp(start.arm, share)
+    limb.fore.quaternion.slerp(start.fore, share)
+  }
+  function wristAt({ arm, fore }, out) {
+    return out.set(0, -foreArm, 0).applyQuaternion(fore.quaternion).add(fore.position).applyQuaternion(arm.quaternion).add(arm.position)
+  }
+  function bring(limb, hand, { low, high, flat }, drop, lying, stride = 0) {
     const rest = lying ? flat : low
     target.copy(rest.place)
-    target.y -= .2 * drop
-    target.z += .06 * drop
+    if (hand === handset) {
+      target.y -= .2 * drop
+      target.z += .06 * drop
+    }
+    // A load at the side swings with the opposite foot. Keep a plate
+    // or a palmful of berries almost still, and stop at the mouth.
+    const { kind, level: steady } = hand.userData
+    const hangs = kind === 'bar' || kind === 'coil' || kind === 'handle'
+    target.z -= stride * (hangs ? .064 : steady || kind === 'plate' ? .008 : .019)
+    target.y += stride * stride * (hangs ? .011 : .005)
     // Level, whatever the back is doing.
     want.copy(rest.turn)
     if (!lying) want.premultiply(level.setFromAxisAngle(across, -chest.rotation.x))
@@ -331,6 +349,14 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       want.slerp(turn.copy(head.quaternion).multiply(high.turn), raise)
     }
     target.add(tip.copy(join).applyQuaternion(want))
+    if (drop && hand !== handset) {
+      // Start where the wrist actually was, clearing the coat on the
+      // way up. The object stays level throughout the turn of the elbow.
+      const from = drop * (1 - raise), arc = 4 * from * (1 - from)
+      target.lerp(pickupWrist, from)
+      target.x += .032 * arc
+      target.z -= .058 * arc
+    }
     reachFor(limb, target, aside.set(.42 + .3 * raise, -1, .3 - .3 * raise))
     attach(limb, hand, want, join)
   }
@@ -339,17 +365,18 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   function peerThrough(drop) {
     const { position, quaternion, userData } = binoculars
     // Thrown with both hands, from over the head.
-    position.set(0, .345 - .16 * drop + .74 * drawn, -.335 + .22 * drawn)
-    quaternion.setFromEuler(euler.set(-.8, 0, 0))
-    if (peer > .001) {
+    position.set(0, .345 - .295 * drop + .74 * drawn, -.335 + .075 * drop - .038 * Math.sin(Math.PI * drop) + .22 * drawn)
+    quaternion.setFromEuler(euler.set(-.8 - .25 * drop, 0, 0))
+    const sight = peer * (1 - drop)
+    if (sight > .001) {
       way.set(0, .122, -.232).applyQuaternion(head.quaternion).add(head.position)
-      position.lerp(way, peer)
-      position.z -= .05 * Math.sin(Math.PI * peer)
-      quaternion.slerp(head.quaternion, peer)
+      position.lerp(way, sight)
+      position.z -= .05 * Math.sin(Math.PI * sight)
+      quaternion.slerp(head.quaternion, sight)
     }
     for (const limb of limbs) {
       target.copy(userData.wrists[limb.side === 1 ? 0 : 1]).applyQuaternion(quaternion).add(position)
-      reachFor(limb, target, aside.set(limb.side * (.55 - .17 * peer), -1, .35 - .4 * peer))
+      reachFor(limb, target, aside.set(limb.side * (.55 - .17 * sight), -1, .35 - .4 * sight))
     }
   }
   // Food is held by its own shape. The end that is bitten or drunk from meets
@@ -420,7 +447,9 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const atSide = lined([0, 1, 0], [0, 0, -1], [-1, 0, 0]), onKnees = lined([0, 1, 0], [-1, 0, 0], [0, 0, 1])
   function holdFood(hand, { lying, seatYaw }) {
     const { kind, way, lips, level } = hand.userData, side = kind !== 'wrap', plate = kind === 'plate'
-    carried.place.set((side ? .15 : .19) - .1 * cheer, (lying ? .24 : side ? .335 : .31) + .13 * cheer, -.37 - .13 * cheer)
+    const tug = reduced ? 0 : meal.tug, open = reduced || way === 'pop' ? 0 : meal.reach
+    // Meet the left hand to open a packet, without tipping a drink.
+    carried.place.set((side ? .15 : .19) - .1 * cheer - .04 * open, (lying ? .24 : side ? .335 : .31) + .13 * cheer + .025 * open, -.37 - .13 * cheer)
     carried.turn.setFromEuler(euler.set(plate ? level ? .04 : .2 : lying ? -.5 : 0, side ? .12 : .1, 0))
     if (kind === 'skewer') {
       // Carried upright, and held out low over the fire.
@@ -458,14 +487,14 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (kind === 'grip') {
       // Ready at the hip, then held out ahead at the height of the eyes.
       carried.turn.setFromEuler(euler.set(0, .06, 0))
-      lifted.turn.setFromEuler(euler.set(0, .02, 0))
-      lifted.place.set(.13, -.13, -.44)
+      lifted.turn.setFromEuler(euler.set(.07 * tug, .02, 0))
+      lifted.place.set(.13, -.13, -.44 + .024 * tug)
       return
     }
     if (way === 'pop') {
       // Well out ahead, with its mouth up and away.
-      lifted.turn.setFromEuler(euler.set(-.8, .05, .06))
-      lifted.place.set(.1, -.17, -.4)
+      lifted.turn.setFromEuler(euler.set(-.8 - .1 * tug, .05, .06))
+      lifted.place.set(.1, -.17 + .013 * tug, -.4 + .025 * tug)
       return
     }
     if (way === 'soap') {
@@ -473,10 +502,12 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       lifted.place.set(0, .035, -.25).sub(sip.copy(lips).applyQuaternion(lifted.turn))
       return
     }
-    lifted.turn.setFromEuler(euler.set(...(way === 'drink' ? [1.7, .1, .05] : way === 'bag' ? level ? [.06, .1, 0] : [.25, .15, .2] : side ? [0, .72, plate ? -.6 : -.18] : [.8, 0, .1])))
+    // Tip each gulp about the rim so it stays against the lips.
+    lifted.turn.setFromEuler(euler.set(...(way === 'drink' ? [1.7 + .09 * tug, .1, .05] : way === 'bag' ? level ? [.06, .1, 0] : [.25, .15, .2] : side ? [0, .72, plate ? -.6 : -.18] : [.8, 0, .1])))
     // A packet is only brought a little higher and nearer.
     if (way === 'bag') lifted.place.set(.1, -.3, -.34)
     else lifted.place.set(0, .045, -.155).sub(sip.copy(lips).applyQuaternion(lifted.turn))
+    if (way === 'bite') lifted.place.z -= .024 * tug
   }
   // The left hand has a finger and thumb for small things. `busy` goes from 0,
   // where it hangs beside the body, to 1, where they meet at `place`.
@@ -488,7 +519,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (side > 0 && !second) fore.add(second = skinned(leftPinch(1)))
     const holds = side < 0 ? pinch : second
     join.copy(holds.userData.joint)
-    wristNow.set(0, -foreArm, 0).applyQuaternion(fore.quaternion).add(tip.set(0, -upperArm, 0)).applyQuaternion(arm.quaternion).add(arm.position)
+    wristAt(limb, wristNow)
     target.copy(place).add(tip.copy(join).applyQuaternion(turned))
     // Clear the front of the coat on the way.
     wristNow.lerp(target, busy).z -= .1 * Math.sin(Math.PI * busy)
@@ -512,7 +543,11 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       chest.add(morsel)
     }
     const busy = Math.max(dip * (1 - away), reach)
-    if (morsel) morsel.visible = piece
+    const bit = morsel?.userData.from === hand ? morsel : null
+    if (bit) {
+      bit.userData.loaded?.(piece)
+      bit.visible = piece || !!bit.userData.loaded && dip > 0 && busy > 0
+    }
     if (busy <= 0) return
     // The packet's mouth in the frame of the chest.
     freshen(hand)
@@ -523,16 +558,24 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     between.z -= .05 * Math.sin(Math.PI * carry)
     // The string of a party popper is pulled down, a wrapper aside.
     if (hand.userData.way === 'pop') between.y -= .1 * T.MathUtils.smoothstep(clock, swallow.pop, swallow.pop + .14) * reach
-    else if (hand.userData.way !== 'fold') between.x -= .05 * twist * reach
-    if (morsel) {
-      // A fork is level at the mouth, with the food towards it.
-      const { tip: long = 0 } = morsel.userData, dive = long && 1.35 * carry
-      morsel.quaternion.copy(slant).premultiply(turnBack.setFromAxisAngle(across, -dive))
-      between.y += long * Math.cos(dive) * carry
-      between.z -= long * Math.sin(dive) * carry
-      morsel.position.copy(between)
+    else if (hand.userData.way !== 'fold' && hand.userData.way !== 'drink') between.x -= .05 * twist * reach
+    if (bit?.visible) {
+      // Dip the tip into the dish, not the fingers. Straighten the empty
+      // utensil again as the hand leaves the mouth.
+      const { tip: long = 0 } = bit.userData, dive = 1.35 * carry * (1 - away)
+      bit.quaternion.copy(slant).premultiply(turnBack.setFromAxisAngle(across, long ? -dive : 0))
+      if (long) {
+        between.y += long * Math.cos(dive) - .055 * (1 - carry)
+        between.z -= long * Math.sin(dive)
+      }
     }
-    pinchAt(between, want.copy(picking).slerp(feeding, carry), busy)
+    want.copy(picking).slerp(feeding, carry)
+    if (hand.userData.way === 'drink') want.premultiply(turnBack.setFromAxisAngle(upward, -.88 * twist * reach))
+    pinchAt(between, want, busy)
+    if (bit?.visible) {
+      freshen(pinch)
+      chest.worldToLocal(bit.position.setFromMatrixPosition(pinch.matrixWorld))
+    }
     pinch.userData.torn.visible = reach > .3 && open && tears(hand.userData.id)
   }
   // Draw the arm back for a throw, then swing it forward and let go. A gentle
@@ -587,8 +630,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     seat(released, snowball.userData.wrist)
   }
   function throwing(limb) {
-    const { arm, fore } = limb, f = flung / swingTime
-    wristNow.set(0, -foreArm, 0).applyQuaternion(fore.quaternion).add(tip.set(0, -upperArm, 0)).applyQuaternion(arm.quaternion).add(arm.position)
+    const f = flung / swingTime
+    wristAt(limb, wristNow)
     if (f < 1) {
       const early = f < .4
       partWay(early ? back : front, might, target).lerp(partWay(early ? front : done, might, from), early ? T.MathUtils.smoothstep(f, 0, .4) : T.MathUtils.smoothstep(f, .4, .75))
@@ -1212,6 +1255,21 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     lend(p, dt, still, yaw)
     // The sled is not held up in front. Its rope runs back from the fist.
     const leads = rides && sitOnSled(p, dt, still)
+    // A new pickup restarts the countdown, even when changing items
+    // mid-lift. After putting one away let the empty arms swing back down.
+    const free = !still && !carrying && !busy && flung >= swingTime && (onFeet || now === 'seated')
+    if (!still && pickup > lifting || free && hadItem) {
+      wristAt(right, pickupWrist)
+      for (const [i, limb] of limbs.entries()) {
+        lastGrip[i].arm.copy(limb.arm.quaternion)
+        lastGrip[i].fore.copy(limb.fore.quaternion)
+      }
+    }
+    lowering = free ? Math.max(0, (hadItem ? .26 : lowering) - dt) : 0
+    hadItem = carrying
+    lifting = still ? 0 : pickup
+    // Meet in front of the coat before the two-handed grip appears.
+    const closing = p.lens && smooth(lifting, .2, .3)
     flung += dt
     if (flung >= swingTime || wave || p.climbing || p.swimming || p.hang || handsFull(doing)) cast = null
     if (released) released.visible = false
@@ -1316,6 +1374,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     moveOver(dt)
     for (const limb of limbs) {
       const { side, arm, fore, fist, leg, shin, foot } = limb
+      if (lowering) blendGrip(limb, smooth(lowering, 0, .26))
       // Your own right arm is already there when it holds something.
       if (own) arm.visible = side < 0 || !p.handed
       if (rides) holdOn(limb, leads, !!p.disc)
@@ -1368,52 +1427,64 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             snowball = skinned(carryHand('ball', snow))
             fore.add(snowball)
           }
-          const reachDown = p.reaching ? 0 : T.MathUtils.smoothstep(pickup, 0, .3)
-          arm.rotation.x = p.reaching ? 1.18 - .56 * p.pitch : .34 + .15 * reachDown
-          // Reaching brings the burning tip across onto the line of sight.
-          arm.rotation.z = p.reaching ? -.2 : .17
-          fore.rotation.x = (p.reaching ? .35 : p.rocket ? 1.16 : 1.3) - chest.rotation.x - .98 * reachDown
+          // Drawing with a spark or spraying brings the tip across onto the
+          // line of sight. A short stroke can reverse partway through.
+          if (p.can !== previous?.can || p.sparkler !== previous?.sparkler) extension = 0
+          extension = still ? Number(!!p.reaching) : T.MathUtils.clamp(extension + dt * (p.reaching ? 7 : -5), 0, 1)
+          const reach = smooth(extension, 0, 1), reachDown = smooth(lifting, 0, .3) * (1 - reach)
+          const stride = !still && onFeet && !p.eating && !p.roasting ? gait.swing[0] * (1 - drawn) : 0
+          arm.rotation.x = T.MathUtils.lerp(.34 + .07 * stride, 1.18 - .56 * p.pitch, reach)
+          arm.rotation.z = .17 - .37 * reach
+          fore.rotation.x = T.MathUtils.lerp(p.rocket ? 1.16 : 1.3, .35, reach) - chest.rotation.x
+          if (reachDown && (p.can || p.sparkler || p.cracker || p.rocket)) blendGrip(limb, reachDown)
           // Keep the tin upright however the arm is bent.
           if (p.can) {
+            tins.get(p.can).userData.press(p.spray, reach, still)
             tins.get(p.can).rotation.x = -arm.rotation.x - fore.rotation.x - chest.rotation.x
             seat(tins.get(p.can))
           }
           if (p.cracker) {
             // Held up and away from the coat once it is burning.
-            burnt = p.lit ? burnt + dt : 0
-            if (p.lit) arm.rotation.x += .5
+            burnt = p.lit ? (p.cracker === previous?.cracker ? burnt : 0) + dt : 0
+            if (p.lit) arm.rotation.x += .5 * (still ? 1 : smooth(burnt, 0, .16))
             bangers[p.cracker].rotation.x = -1.5
             seat(bangers[p.cracker])
             bangers[p.cracker].userData.show(p.lit ? Math.max(.1, crackerKinds[p.cracker].fuse - burnt) : 0, reduced)
           }
           if (p.sparkler) {
-            wand.rotation.x = p.reaching ? -2.83 - .32 * p.pitch : -1.68
+            wand.rotation.x = T.MathUtils.lerp(-1.68, -2.83 - .32 * p.pitch, reach)
             seat(wand)
             spark.update(p.sparkTime, reduced)
           }
           const cupped = p.snowball ? snowball : p.finds && gathered[p.finds]
-          raise += ((p.food ? meal.raise : p.eating || p.blowing || p.finds === 'leaves' && p.sore === 3 ? 1 : p.finds === 'leaves' ? strike : flicking(p) ? 1 : 0) - raise) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * (p.food ? 30 : 13)))
-          peer += ((p.looking ? 1 : 0) - peer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 10))
-          if (cupped) bring(limbs[1], cupped, p.finds === 'clocks' ? upright : p.finds === 'leaves' ? leafy : p.finds === 'sticks' ? bundled : p.finds === 'burs' ? fisted : palmUp, reachDown, p.lying)
+          if (previous?.food !== p.food || previous?.finds !== p.finds) raise = held = 0
+          // Follow the bite closely, but ease down if a friend stops mid-sip.
+          const up = p.food ? meal.raise : p.eating || p.blowing || p.finds === 'leaves' && p.sore === 3 ? 1 : p.finds === 'leaves' ? strike : flicking(p) ? 1 : 0
+          raise += (up - raise) * ease(!p.food ? 13 : p.eating ? 30 : 9)
+          peer += ((p.looking ? 1 : 0) - peer) * ease(10)
+          if (cupped) bring(limbs[1], cupped, p.finds === 'clocks' ? upright : p.finds === 'leaves' ? leafy : p.finds === 'sticks' ? bundled : p.finds === 'burs' ? fisted : palmUp, reachDown, p.lying, stride * .4)
           else if (p.food) {
             const hand = meals[p.food]
-            held += ((p.roasting ? 1 : 0) - held) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 7))
+            held += ((p.roasting ? 1 : 0) - held) * ease(7)
             if (hand.userData.kind === 'rod') holdRod(hand, p, facing, dt, snap || instant || reduced)
             else holdFood(hand, p)
-            bring(limbs[1], hand, mealPoses, reachDown, p.lying)
+            bring(limbs[1], hand, mealPoses, reachDown, p.lying, hand.userData.kind === 'rod' ? 0 : stride)
             if (p.eating && (way === 'bag' || meal.reach)) nibble(hand, meal)
           }
-          else if (p.lens) peerThrough(reachDown)
-        } else raise = peer = held = 0
+          else if (p.lens) {
+            peerThrough(smooth(lifting, 0, .2))
+            if (closing) for (const arm of limbs) blendGrip(arm, closing)
+          }
+        } else raise = peer = held = extension = burnt = 0
         if (morsel && !(carrying && p.food && p.eating && meals[p.food].userData.way === 'bag')) morsel.visible = false
-        limbs[0].fist.visible = !(carrying && p.lens) && !pinch?.visible
+        limbs[0].fist.visible = !(carrying && p.lens && !closing) && !pinch?.visible
         const angling = carrying && p.food === rodId
         if (angling) leftOnRod(p, reduced)
         else {
           root.userData.tackle = null
           for (const id in palms) palms[id].visible = false
         }
-        if (binoculars) binoculars.visible = carrying && !!p.lens
+        if (binoculars) binoculars.visible = carrying && !!p.lens && !closing
         if (rocket) rocket.visible = carrying && !!p.rocket
         if (wand) wand.visible = carrying && !!p.sparkler
         if (snowball) snowball.visible = carrying && !!p.snowball
@@ -1442,7 +1513,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
           hand.rotation.set(0, 0.43, Math.PI + 0.17 * swing)
         }
         hand.visible = lift > 0.16
-        fist.visible = !hand.visible && !carrying && !cast
+        fist.visible = !hand.visible && !cast && (!carrying || !!closing)
       }
     }
     if (p.hang) {

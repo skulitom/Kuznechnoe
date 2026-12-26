@@ -49,6 +49,45 @@ function bends(fore) {
 
 const poses = { standing: {}, crouching: { crouch: .67 }, sitting: { seatYaw: 0 }, 'looking down': { pitch: -.9 }, 'looking up': { pitch: .8 } }
 
+test('a friend lifts from the previous wrist position and eases the empty hand back down', t => {
+  canvas(t)
+  const figure = trailWalker(), fore = figure.limbs[1].fore
+  const at = (pose, pickup = 0) => {
+    figure.update({ ...still, ...pose }, 1 / 60, 1, null, false, null, pickup)
+    return figure.chest.worldToLocal(hand(fore))
+  }
+  const empty = at({})
+  for (const item of [{ food: 'buratino', left: 3 }, { finds: 'berries' }, { rocket: true }, { lens: true }]) {
+    let wrist = at({})
+    for (let i = 1; i <= 18; i++) {
+      const next = at(item, (18 - i) / 60)
+      assert.ok(next.distanceTo(wrist) < (i === 1 ? .025 : .07), JSON.stringify(item))
+      wrist = next
+    }
+    assert.ok(wrist.y > empty.y + .25)
+    assert.ok(at({}).distanceTo(wrist) < .025)
+    for (let i = 0; i < 16; i++) wrist = at({})
+    assert.ok(wrist.distanceTo(empty) < .006)
+  }
+})
+
+test('a short spray reaches partway and reverses, with no interpolation under reduced motion', t => {
+  canvas(t)
+  const can = { ...still, can: cans[0].id }
+  for (const reduced of [false, true]) {
+    const figure = trailWalker(reduced)
+    function reach(on) {
+      figure.update({ ...can, reaching: on, spray: on ? 2 : undefined }, 1 / 60)
+      return figure.limbs[1].arm.rotation.x
+    }
+    const rest = reach(false), start = reach(true), middle = reach(true), back = reach(false)
+    if (reduced) {
+      assert.equal(start, middle)
+      assert.equal(rest, back)
+    } else assert.ok(rest < start && start < middle && middle > back && back > rest)
+  }
+})
+
 test('berries lie on a level palm whose fingers carry on from the forearm', t => {
   canvas(t)
   const avatar = trailWalker(true)
@@ -329,6 +368,25 @@ test('food on a fork goes to the mouth ahead of the hand', t => {
     const bit = fork.children[0], bite = spot(bit, 0, -fork.userData.tip, 0)
     assert.ok(bite.distanceTo(mouth) < .035, `${id}: ${bite.distanceTo(mouth)}`)
     assert.ok(from.z < bite.z - .03, `${id}: the hand is further from the face`)
+  }
+})
+
+test('a friend keeps the empty spoon between their fingers on the way to and from a bite', t => {
+  canvas(t)
+  const figure = trailWalker(), p = { ...still, food: 'home-borsch', left: 3 }
+  figure.update(p, .1)
+  let spoon, pinch, bare
+  for (let frame = 0; frame <= 60; frame++) {
+    figure.update({ ...p, eating: true }, 1 / 60)
+    if (![9, 31, 60].includes(frame)) continue
+    figure.root.traverseVisible(o => {
+      if (o.userData.loaded) spoon = o
+      if (o.userData.torn) pinch = o
+    })
+    assert.ok(spoon?.visible && pinch?.visible)
+    assert.ok(spot(spoon).distanceTo(spot(pinch)) < 1e-6)
+    if (!bare) bare = spoon.children[0].geometry
+    assert.equal(spoon.children[0].geometry === bare, frame !== 31)
   }
 })
 
