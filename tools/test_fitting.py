@@ -50,8 +50,8 @@ def shot(p, name):
 def stand(p, x, z, to, tilt):
     turn = math.degrees(math.atan2(to[0] - x, z - to[1])) % 360
     p.evaluate("at=>{location.hash='walk='+at}", f'{61.123 - z / 111430:.8f},{29.86 + x / 53890:.8f},{turn:.2f},{tilt},66')
-    # On a busy computer the page takes a while to get there.
-    until(p, f'Math.hypot(s.x-({x}),s.z-({z}))<.3&&Math.cos((s.heading-({turn}))*Math.PI/180)>.999')
+    # On a busy computer the page takes a while to get there. Beside something solid it is a step away.
+    until(p, f'Math.hypot(s.x-({x}),s.z-({z}))<1.5&&Math.cos((s.heading-({turn}))*Math.PI/180)>.999')
     p.wait_for_timeout(300)
 
 
