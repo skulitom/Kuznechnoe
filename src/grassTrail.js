@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { pathGLSL, wornPaths } from './wornPaths.js'
 
 export const mostWalkers = 6
 const steps = 12
@@ -12,7 +13,7 @@ export function grassTrail(scene) {
   if (byScene.has(scene)) return byScene.get(scene)
   const row = count => ({ value: Array.from({ length: count }, () => new Vector3()) })
   const walkers = row(mostWalkers), bends = row(steps)
-  const previous = new WeakMap()
+  const previous = new WeakMap(), paths = wornPaths(scene)
   let count = 0, elapsed = 0
 
   function draw(people) {
@@ -24,14 +25,16 @@ export function grassTrail(scene) {
     if (n < mostWalkers) walkers.value[n].z = 0
   }
 
-  function follow(p, near) {
+  function follow(p, near, reduced) {
     if (!near || !grounded(p)) return previous.delete(p)
     const last = previous.get(p)
     if (!last) return previous.set(p, { x: p.x, z: p.z })
     const gap = Math.hypot(p.x - last.x, p.z - last.z)
     if (gap < .44) return
     // Start fresh after a warp, never trace a line between distant places.
-    if (gap < 1.8) {
+    if (gap < 1.8) paths.pass(last.x, last.z, last)
+    else last.recent = []
+    if (!reduced && gap < 1.8) {
       if (count === steps) bends.value.push(bends.value.shift())
       else count++
       bends.value[count - 1].set(last.x, last.z, 1)
@@ -41,25 +44,26 @@ export function grassTrail(scene) {
   }
 
   function step(dt, s, player, others, reduced) {
-    const active = !reduced && s.mode === 'walk' && s.season !== 3
+    const active = s.mode === 'walk' && s.season !== 3
     const changed = count > 0
     for (let i = 0; i < count; i++) bends.value[i].z -= dt / 1.35
-    while (count && (!active || bends.value[0].z <= 0)) {
+    while (count && (!active || reduced || bends.value[0].z <= 0)) {
       const done = bends.value.shift()
       done.z = 0
       bends.value.push(done)
       count--
     }
-    follow(s, active && !player.onRoof && !player.climbing)
-    for (const p of others) follow(p, active && Math.hypot(p.x - s.x, p.z - s.z) < 16)
+    follow(s, active && !player.onRoof && !player.climbing, reduced)
+    for (const p of others) follow(p, active && Math.hypot(p.x - s.x, p.z - s.z) < 16, reduced)
     // A short repaint after stopping lets the last stems spring back.
+    if (paths.step(s, active)) return true
     elapsed += dt
     if (!changed || count && elapsed < 1 / 24) return false
     elapsed = 0
     return true
   }
 
-  const trail = { step, draw, uniforms: { walkers, bends } }
+  const trail = { step, draw, paths, uniforms: { walkers, bends, ...paths.uniforms } }
   byScene.set(scene, trail)
   return trail
 }
@@ -67,6 +71,7 @@ export function grassTrail(scene) {
 // A clump under two feet still has only one stem length. Average the
 // direction and take the strongest pressure to avoid stretching the tips.
 export const partGLSL = `
+  ${pathGLSL}
   uniform vec3 walkers[${mostWalkers}], bends[${steps}];
   void pressStem(vec2 foot, vec3 at, inout vec2 push, inout float down){
     vec2 d=foot-at.xy;
@@ -87,6 +92,6 @@ export const partGLSL = `
       if(bends[i].z==0.)break;
       pressStem(foot,bends[i],push,down);
     }
-    down*=1.-smoothstep(15.,18.,range);
+    down=max(down,1.47*wornPath(foot))*(1.-smoothstep(15.,18.,range));
     return vec3(push*(.57*high*down/max(.7,length(push))),1.-.62*down);
   }`

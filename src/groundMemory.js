@@ -5,7 +5,7 @@ import { sandLife } from './sandPrints.js'
 
 // Keep tracks in the same town as the dropped things. Dates belong to
 // individual contacts, so saving an unchanged trail does not renew it.
-export function groundMemory(s, snow, sand, now = Date.now) {
+export function groundMemory(s, snow, sand, { paths, now = Date.now } = {}) {
   const stamped = new WeakMap()
   function pack(play) {
     return play.prints.map(p => {
@@ -28,6 +28,7 @@ export function groundMemory(s, snow, sand, now = Date.now) {
     play.replacePrints(prints.sort((a, b) => a.born - b.born))
   }
   function fresh() {
+    paths?.restore()
     for (const play of [snow, sand]) {
       play.replacePrints([])
       play.paws.clear()
@@ -37,10 +38,11 @@ export function groundMemory(s, snow, sand, now = Date.now) {
     fresh,
     keep() {
       const winter = s.season === 3, play = winter ? snow : sand
-      return { winter, boots: pack(play), paws: pack(play.paws) }
+      return { paths: paths?.keep() ?? [], winter, boots: pack(play), paws: pack(play.paws) }
     },
     restore(record) {
       fresh()
+      paths?.restore(record?.paths)
       const winter = s.season === 3
       if (record?.winter !== winter) return
       const play = winter ? snow : sand, life = winter ? printLife : sandLife

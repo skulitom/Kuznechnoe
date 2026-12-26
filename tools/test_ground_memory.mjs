@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import * as T from 'three'
+import { grassTrail } from '../src/grassTrail.js'
 import { groundMemory } from '../src/groundMemory.js'
 import { snowPlay, maxPrints, printLife } from '../src/snowPlay.js'
 import { sandPrints, sandLife } from '../src/sandPrints.js'
@@ -9,7 +11,7 @@ function yard(season) {
   const player = { surface: () => 1, snowGround: () => 1, waterAt: () => false }
   const snow = snowPlay(s, player), sand = sandPrints(s, player, () => 'sand')
   let time = 1000000
-  return { s, play: season === 3 ? snow : sand, memory: groundMemory(s, snow, sand, () => time), wait(t) { time += t * 1000 } }
+  return { s, play: season === 3 ? snow : sand, memory: groundMemory(s, snow, sand, { now: () => time }), wait(t) { time += t * 1000 } }
 }
 
 test('boots and paws outlast a reload in their own season without extending their lifetime', () => {
@@ -45,4 +47,66 @@ test('a town cannot restore unbounded, malformed, future or wrong-season footpri
     paws: [null, [1], [1, 2, 0, 0, 1000000], [1, 2, 0, 1, 1100000], [1e8, 2, 0, 1, 1000000]] })
   assert.equal(play.prints.length, maxPrints)
   assert.equal(play.paws.prints.length, 0)
+})
+
+test('separate crossings wear a grassy path shared with friends, including under reduced motion', () => {
+  const scene = new T.Scene(), { paths, step, uniforms } = grassTrail(scene)
+  const s = { mode: 'walk', season: 1, x: 0, z: 0 }, friend = { x: 0, z: 0 }
+  const H = (x, z) => 10 + .1 * x - .03 * z
+  paths.bind(H, (x, z) => x < 8)
+  const sheet = scene.getObjectByName('worn paths')
+  const draw = others => step(.1, s, {}, others, true)
+  for (let i = 0; i <= 20; i++) {
+    s.x = i * .5
+    draw([])
+  }
+  assert.ok(paths.keep().length > 10)
+  assert.ok(paths.keep().every(([i, j, n]) => i < 16 && j === 0 && n === 1))
+  assert.equal(sheet.visible, false)
+  for (let i = 0; i <= 20; i++) {
+    friend.x = i * .5
+    draw([friend])
+  }
+  assert.ok(sheet.visible)
+  const density = () => Math.max(...uniforms.wearMap.value.image.data)
+  const once = density()
+  assert.ok(once > 0)
+  const pos = sheet.geometry.attributes.position
+  for (let i = 0; i < pos.count; i++)
+    assert.ok(Math.abs(pos.getY(i) - H(pos.getX(i), pos.getZ(i)) - .017) < .001)
+  for (let i = 20; i >= 0; i--) {
+    s.x = i * .5
+    draw([])
+  }
+  assert.ok(density() > once)
+  s.season = 3
+  draw([])
+  assert.ok(!sheet.visible)
+  const rows = paths.keep()
+  paths.restore()
+  s.season = 1
+  draw([])
+  assert.ok(!sheet.visible)
+  paths.restore(rows)
+  draw([])
+  assert.ok(sheet.visible)
+  s.x = 100 // warp
+  draw([])
+  assert.ok(!sheet.visible)
+  assert.deepEqual(paths.keep(), rows)
+})
+
+test('worn path storage is bounded and skips jumps, roads and malformed records', () => {
+  const { paths, step } = grassTrail(new T.Scene())
+  paths.bind(() => 0, () => true)
+  const s = { mode: 'walk', season: 1, x: 0, z: 0, jump: .5 }
+  for (let i = 0; i < 10; i++) {
+    s.z += .5
+    step(.1, s, {}, [], false)
+  }
+  assert.deepEqual(paths.keep(), [])
+  paths.restore([null, [3, 5], [1, 1, -1], [1, 1, 6], [9999, 1, 2]])
+  assert.deepEqual(paths.keep(), [])
+  paths.restore(Array.from({ length: 5000 }, (_, i) => [i, 0, 3]))
+  assert.equal(paths.keep().length, 2048)
 })
