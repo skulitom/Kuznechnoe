@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import * as T from 'three'
+import { discInHand, discModel } from '../src/discModel.js'
 import { sledPlay } from '../src/sledding.js'
 import { rushLevel, sledReach, sledRate, sledSounds, sledTone, sledWave } from '../src/sledSound.js'
 import { position, readPosition } from '../src/walkParty.js'
@@ -221,6 +223,28 @@ test('it leaves two grooves that melt away', () => {
 test('there is room for two', () => assert.ok(behind > .3 && behind < .46))
 
 // ----- The disc -----
+test('both faces of the slider point outwards and the bar passes through the fist', () => {
+  for (const riding of [false, true]) {
+    const disc = discModel(riding)
+    assert.equal(disc.geometry, discModel(riding).geometry)
+    // From the bowl across the old join to the neck, seen from above and below.
+    for (const [x, z] of [[.055, .017], [.03, -.172], [.016, -.195]]) {
+      const surface = side => {
+        const hits = new T.Raycaster(new T.Vector3(x, side, z), new T.Vector3(0, -side, 0)).intersectObject(disc)
+        assert.equal(hits.length, 1)
+        return hits[0].point.y
+      }
+      assert.ok(surface(1) > surface(-1))
+    }
+  }
+  const hand = discInHand()
+  hand.updateMatrixWorld(true)
+  for (const y of [-.04, 0, .04]) {
+    const ray = new T.Raycaster(new T.Vector3(-.02, y, 0), new T.Vector3(1, 0, 0))
+    assert.ok(abs(ray.intersectObject(hand)[0].point.x) < .01)
+  }
+})
+
 test('a disc slides on sideways where runners hold', () => {
   const across = make => {
     const r = sledAt({ x: 0, z: 0, y: 0, yaw: 0 }, { x: 5 }, make)

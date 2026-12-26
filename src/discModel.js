@@ -1,22 +1,87 @@
 import * as T from 'three'
-import { gloss, merge, part } from './foodParts.js'
+import { late } from './liquid.js'
 import { discLong, discWide } from './sledPlan.js'
 
-// A ledyanka: a thin red plastic disc with a ridge down the middle and a handle
-// in front. It lies on the origin with the handle to -Z. For somebody who sits
-// on it the handle is bent up between the knees.
-const { sin, cos, min, max, exp, hypot, PI } = Math
+// A thin moulded ledyanka, with the handle towards -Z. The same moulding
+// lies flat on the snow or curls up between the rider's knees.
+const { sin, cos, min, max, exp, hypot, PI, abs } = Math
 const step = T.MathUtils.smoothstep
-const red = new T.Color(0xd42a3c), pad = new T.Color(0xba1e31), rim = new T.Color(0xf0616b), mix = new T.Color()
 const [w, l] = [discWide / 2, discLong / 2], thick = .0045
 export const handleAt = -.392
 
-const height = (x, z) => .005 + .021 * step(hypot(x / w, z / l), .5, 1.04) + .024 * step(-z, -.13, .08) * exp(-((x / .021) ** 2))
-function shade(x, z) {
-  const r = hypot(x / w, z / l), felt = step(Math.abs(x), .024, .034) * (1 - step(r, .76, .79)) * step(-z, -.17, -.15)
-  mix.copy(red).lerp(pad, felt).lerp(rim, .75 * step(r, .93, 1) * (1 - step(-z, l - .03, l)))
-  return mix.getHex()
+// Both faces are laid out flat on a single sheet, in millimetres. The marks
+// stay in the plastic when the neck bends.
+function finish() {
+  if (typeof document === 'undefined') return null
+  const canvas = document.createElement('canvas'), c = canvas.getContext('2d')
+  canvas.width = 768
+  canvas.height = 640
+  let seed = 137
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const dot = (x, y, r, color) => {
+    c.fillStyle = color
+    c.beginPath()
+    c.arc(x, y, r, 0, 2 * PI)
+    c.fill()
+  }
+  const line = (x, y, u, v, width, color) => {
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.beginPath()
+    c.moveTo(x, y)
+    c.lineTo(u, v)
+    c.stroke()
+  }
+  c.fillStyle = '#eee'
+  c.fillRect(0, 0, 768, 640)
+  c.translate(192, 424)
+  c.lineCap = 'round'
+  // Stippled pads either side of the spine. Each little pip catches the
+  // light along one edge.
+  for (let j = -23; j <= 23; j++) for (let i = -24; i <= 24; i++) {
+    const x = (i + (j % 2) * .5) * 6, z = j * 6
+    if (abs(x) < 34 || hypot(x / 144, z / 157) > 1) continue
+    dot(x, z + .5, 1.75, '#812d337e')
+    dot(x, z - .4, 1.31, '#fffcf6')
+  }
+  // A small snowflake pressed into the back of the seat.
+  for (const [dy, ink] of [[1.2, '#702122a0'], [0, '#fffaf0']]) {
+    c.save()
+    c.translate(0, 161 + dy)
+    c.strokeStyle = ink
+    c.lineWidth = 2
+    c.beginPath()
+    c.arc(0, 0, 20, 0, 2 * PI)
+    c.stroke()
+    for (let i = 0; i < 6; i++) {
+      c.rotate(PI / 3)
+      line(0, 0, 0, 15, 2, ink)
+      for (const side of [-1, 1]) line(0, 9, 4 * side, 12, 2, ink)
+    }
+    c.restore()
+  }
+  // Fine ridges under the fingers on both faces of the bar.
+  for (const offset of [0, 384]) for (let i = -8; i <= 8; i++) {
+    const x = offset + i * 6, z = 1000 * handleAt - .08 * i * i
+    line(x + 1, z - 6, x + 1, z + 6, 2, '#701b207e')
+    line(x, z - 6, x, z + 6, 1.2, '#fff')
+  }
+  for (let i = 0; i < 4400; i++) {
+    c.fillStyle = i % 2 ? '#65192136' : '#ffffffae'
+    c.fillRect(rand() * 768 - 192, rand() * 640 - 424, 1.4, .8)
+  }
+  // More abrasion underneath, mostly along the direction of travel.
+  for (let i = 0; i < 380; i++) {
+    const under = i > 55, x = rand() * 312 - 156 + (under ? 384 : 0), z = rand() * 380 - 215
+    const length = (under ? 126 : 29) * rand() ** 2
+    line(x, z, x + (rand() - .5) * 12, z + length, .4 + rand(), i % 3 ? '#fff8ea94' : '#72444a4a')
+  }
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  return map
 }
+
 // The front bends up on a small round.
 function bent(x, y, z, held) {
   const from = .185, s = -z - from, R = .075, most = held ? 1.28 : 0
@@ -24,46 +89,120 @@ function bent(x, y, z, held) {
   const a = min(most, s / R), rest = max(0, s - most * R)
   return [x, y * cos(a) + R * (1 - cos(a)) + rest * sin(a), -from - R * sin(a) - rest * cos(a) + y * sin(a)]
 }
-// One sheet with an upper and a lower side, from a grid of points on its plan.
-function sheet(rows, columns, at, held) {
-  const list = [], n = (rows + 1) * (columns + 1)
-  for (const up of [1, 0]) {
-    const p = new Float32Array(3 * n), index = []
-    for (let i = 0; i <= rows; i++) for (let j = 0; j <= columns; j++) {
-      const [x, z] = at(i / rows, j / columns), k = i * (columns + 1) + j
-      p.set(bent(x, height(x, z) + (up ? thick : 0), z, held), 3 * k)
-      if (i < rows && j < columns) index.push(...up ? [k, k + 1, k + columns + 1, k + 1, k + columns + 2, k + columns + 1] : [k, k + columns + 1, k + 1, k + 1, k + columns + 1, k + columns + 2])
-    }
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.BufferAttribute(p, 3))
-    g.setIndex(index)
-    g.computeVertexNormals()
-    list.push(part(g, (x, y, z) => shade(x, max(z, -l + .01))))
-  }
-  return list
-}
+
+// The columns follow the outline. The close pairs either side of each
+// crest let the two stiffening ribs fade into the broad rounded seat.
+const across = [0, .05, .11, .18, .25, .31, .34, .37, .53, .56, .59, .73, .8, .92, 1]
+const half = across.length - 1, grip = half - 3
+
+// Cross sections in mm, from the back of the seat to the front of the bar.
+// The handle has an opening between the two arms.
+const sections = [
+  [-205, 14],
+  ...[-202, -195, -184, -171, -156, -138, -118, -97, -74, -50, -25, 0, 25, 50, 74, 97, 118, 138, 156, 171]
+    .map(z => [z, 1000 * w * Math.sqrt(1 - (z / (1000 * l)) ** 2)]),
+  [182, 86], [193, 71], [205, 58], [218, 48], [232, 40], [245, 35], [258, 33], [271, 34], [283, 39],
+]
+const loop = [
+  [295, 46, 16], [299, 49, 21], [307, 54, 29], [322, 62, 38], [339, 70, 47],
+  [356, 79, 55], [368, 85, 60], [375, 88, 60], [380, 89, 55],
+]
+const barRows = [[385, 89], [-1000 * handleAt, 86], [398, 81], [403, 72], [406, 61]]
+
 function build(held) {
-  const list = [
-    ...sheet(11, 44, (i, j) => { const a = 2 * PI * j; return [w * i * sin(a), min(l * i * cos(a), .94 * l + .02 * i)] }, held),
-    // The tongue between the disc and the handle.
-    ...sheet(10, 8, (i, j) => { const z = -.165 - .125 * i; return [-(2 * j - 1) * (.034 + .062 * (1 - i) ** 2.2), z] }, held),
-  ]
-  const band = (points, r, color, closed, flat = .5) => {
-    const curve = new T.CatmullRomCurve3(points.map(([x, z]) => new T.Vector3(x, 0, z)), closed), g = new T.TubeGeometry(curve, closed ? 60 : 72, r, 8, closed), p = g.attributes.position
-    for (let i = 0; i < p.count; i++) p.setXYZ(i, ...bent(p.getX(i), p.getY(i) * flat + height(p.getX(i), p.getZ(i)) + thick / 2, p.getZ(i), held))
-    g.computeVertexNormals()
-    list.push(part(g, color))
+  const pos = [], colors = [], uv = [], triangles = [], seams = []
+  const red = new T.Color(0xd62a3d), pad = new T.Color(0xbb2134), edge = new T.Color(0xf05560), tint = new T.Color()
+  function vertex(x, y, z, upper, ink) {
+    const i = pos.length / 3
+    pos.push(...bent(x, y, z, held))
+    colors.push(ink.r, ink.g, ink.b)
+    uv.push(((upper ? 192 : 576) + 1000 * x) / 768, 1 - (424 + 1000 * z) / 640)
+    return i
   }
-  // A bead round the edge as far as the tongue, and the flat loop for the hand.
-  band(Array.from({ length: 41 }, (_, i) => { const a = PI + .5 + (2 * PI - 1) * i / 40; return [w * sin(a), min(l * cos(a), .94 * l + .02)] }), .0042, 0xf0616b, false)
-  band([[0, -.281], [.034, -.292], [.058, -.335], [.079, -.383], [.066, -.399], [0, handleAt], [-.066, -.399], [-.079, -.383], [-.058, -.335], [-.034, -.292]], .0145, 0xdd3a4a, true, .26)
-  const whole = merge(list)
-  whole.computeBoundingSphere()
-  whole.computeBoundingBox()
-  return whole
+
+  // A section runs right across the plastic, except in the loop. From
+  // each point on the upper surface the next index goes to the underside.
+  function row([depth, width, hole], open = false) {
+    return Array.from({ length: 2 * half + 1 }, (_, i) => {
+      const j = abs(i - half)
+      if (open && j < grip) return
+      let u = width * across[j]
+      if (hole) u = j <= grip ? hole * j / grip : hole + (width - hole) * (j - grip) / (half - grip)
+      const x = (i < half ? -u : u) * .001
+      const throat = depth === loop[0][0] ? 3 * max(0, 1 - (u / hole) ** 2) : 0
+      const z = -.001 * (depth + step(depth, 368, 406) * 4.5 * (u / width) ** 2 - throat)
+      const r = hypot(x / w, z / l), seat = 1 - step(r, .77, .84), bar = step(-z, .25, .294)
+      // The high spine ends at the opening. The bar itself has a slight
+      // crown across the palm, low enough for all four fingers to wrap it.
+      const spine = -z > .35 ? .005 * exp(-((x / .047) ** 2)) : .024 * step(-z, -.13, .08) * exp(-((x / .021) ** 2))
+      const ridge = (j === 6 || j === 9) ? .0024 * seat : 0
+      const y = .005 + .021 * step(r, .5, 1.04) + spine + ridge + thick / 2
+      const t = thick / 2 + .00152 * bar
+      tint.copy(red).lerp(pad, seat * step(abs(x), .024, .034)).lerp(edge, .48 * step(r, .91, 1) * (1 - bar))
+      if (ridge) tint.lerp(edge, .5)
+      const top = vertex(x, y + t, z, true, tint)
+      vertex(x, y - t, z, false, tint.lerp(pad, .37))
+      return { x, y, z, t, top }
+    })
+  }
+  const handle = loop.map((s, i) => row(s, i > 0 && i < loop.length - 1))
+  const rows = [...sections.map(s => row(s)), ...handle, ...barRows.map(s => row(s))]
+  const quad = (a, b, c, d) => triangles.push(a, b, c, c, b, d)
+  for (let i = 1; i < rows.length; i++) for (let j = 1; j <= 2 * half; j++) {
+    const a = rows[i - 1][j - 1], b = rows[i - 1][j], c = rows[i][j - 1], d = rows[i][j]
+    if (!a || !b || !c || !d) continue
+    quad(a.top, b.top, c.top, d.top)
+    quad(a.top + 1, c.top + 1, b.top + 1, d.top + 1)
+  }
+
+  // Roll the top into the underside, all the way round both boundaries.
+  // The two copies of the mould seam share their normals but use different
+  // halves of the texture, so the wear never streaks across the lip.
+  function bead(rows, span, inside) {
+    const first = half - span, last = half + span
+    const sides = rows.slice(1, -1)
+    const outline = [...rows[0].slice(first, last + 1), ...sides.map(r => r[last]),
+      ...rows.at(-1).slice(first, last + 1).reverse(), ...sides.reverse().map(r => r[first])]
+    if (inside) outline.reverse()
+    const n = outline.length
+    const rim = outline.map(({ x, y, z, t, top }, i) => {
+      const a = outline[(i + n - 1) % n], b = outline[(i + 1) % n]
+      const dx = a.z - b.z, dz = b.x - a.x, len = hypot(dx, dz)
+      const at = (r, h, up, color) => vertex(x + r * dx / len, y + h, z + r * dz / len, up, color)
+      const left = at(.0042, 0, true, red), right = at(.0042, 0, false, red)
+      seams.push([left, right])
+      const radius = min(t + .0006, .00377)
+      return [top, at(.0022, radius, true, edge), left, right, at(.0022, -radius, false, pad), top + 1]
+    })
+    rim.forEach((a, i) => {
+      const b = rim[(i + 1) % n]
+      for (const k of [0, 1, 3, 4]) quad(a[k], a[k + 1], b[k], b[k + 1])
+    })
+  }
+  bead(rows, half, false)
+  bead(handle, grip, true)
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setIndex(triangles)
+  g.computeVertexNormals()
+  const normal = g.attributes.normal, v = new T.Vector3(), other = new T.Vector3()
+  for (const [a, b] of seams) {
+    v.fromBufferAttribute(normal, a).add(other.fromBufferAttribute(normal, b)).normalize()
+    normal.setXYZ(a, v.x, v.y, v.z)
+    normal.setXYZ(b, v.x, v.y, v.z)
+  }
+  g.computeBoundingSphere()
+  g.computeBoundingBox()
+  return g
 }
+let plastic
 const made = []
-export const discModel = (held = false) => new T.Mesh(made[+held] ??= build(held), gloss())
+export function discModel(held = false) {
+  plastic ??= new T.MeshPhongMaterial({ userData: late, map: finish(), vertexColors: true, shininess: 43, specular: 0x383437 })
+  return new T.Mesh(made[+held] ??= build(held), plastic)
+}
 
 // Carried by the handle: the bar goes through the fist, and the disc hangs from
 // the fingers, away from the arm.
@@ -71,7 +210,7 @@ const bar = new T.Vector3(0, 1, 0), away = new T.Vector3(-.62, 0, -.785).normali
 const frame = (a, b) => new T.Matrix4().makeBasis(a, new T.Vector3().crossVectors(b, a), b)
 export function discInHand() {
   const group = new T.Group(), hung = new T.Group(), disc = discModel()
-  disc.position.z = -handleAt
+  disc.position.set(0, -.032, -handleAt)
   hung.quaternion.setFromRotationMatrix(frame(bar, away))
   hung.add(disc)
   group.add(hung)
