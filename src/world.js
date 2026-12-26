@@ -33,6 +33,7 @@ import { seatView } from './seating.js'
 import { televisions } from './television.js'
 import { monitorGlass } from './computer.js'
 import { atmosphere, lightScene, mistOver, outdoorMaterials, skyUpdates } from './atmosphere.js'
+import { shadowSheet } from './windowShadows.js'
 import { layMist } from './groundMist.js'
 import { precipitation } from './precipitation.js'
 import { indoors as inRoom } from './ambience.js'
@@ -243,7 +244,7 @@ slimText(T.ShaderChunk)
 
 // `misty` says whether the visit begins with mist on the ground. `places` are where it begins and where
 // it is likely to go on, as far as that is known.
-export async function createWorld(canvas, townData, progress, misty = false, places = []) {
+export async function createWorld(canvas, townData, progress, misty = false, places = [], calm = false) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   // Reading the error logs of two hundred programs back from the graphics card holds up the
   // first frame. The site test asks for them, so a broken shader still fails before release.
@@ -370,7 +371,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   renderer.shadowMap.needsUpdate = true
   scene.add(ambient, sun, sun.target)
   const overcast = { value: 0 }
-  const climate = atmosphere()
+  const climate = atmosphere(shadowSheet, calm)
   const dome = sky(scene, overcast, season, climate)
   const paved = [...data.roads, ...hillPaths, ...yardTracks, ...shopWalks]
   const roads = roadIndex(paved)
@@ -998,7 +999,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     return { from, way, distance: distance(from, way.clone().add(from)) }
   }
   const budget = frameBudget(sharpest())
-  let tick = 0, drawnTick = 0, frameTime
+  let tick = 0, drawnTick = 0, movingWindows = false, frameTime
   if (!software) requestAnimationFrame(function count(time) {
     tick++
     frameTime = time
@@ -1141,6 +1142,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       mode === 'walk' && state.flashlight ? 1 : 0,
     )
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
+    // A software renderer usually rests while the walker stands still.
+    if (software) movingWindows = !indoors && climate.windowTime.value >= 0 && nearHouse(x, z) < 40
     gatherMist(state, camera, indoors, time, reduced)
     if (shopLamps.gather(scene, state)) changePrograms(renderer, scene, camera, shopLamps.wired)
     showHearths(mode === 'walk' || !at ? hearth?.fires : null, camera, time, Math.min(.1, Math.max(0, time - (burned ?? time))), canvas.height, state.weather === 'thunderstorm' ? 1.6 : 1)
@@ -1466,6 +1469,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Drawing without a graphics card finishes each picture before the next anyway.
     shown: () => software ? null : meanwhile(drawn(gl)),
     // Whether something has come that the last picture lacked.
+    get movingWindows() { return movingWindows },
     get news() { return queue.news },
     // From now on no picture lacks anything, even if the page has to wait for it.
     whole() { queue.whole = true },

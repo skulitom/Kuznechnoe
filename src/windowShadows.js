@@ -1,0 +1,122 @@
+import * as T from 'three'
+
+// Profiles in lamplight. Each row has eight positions of the arms in a
+// stride, then eight of a gesture at the window. One sheet for the town.
+export function shadowSheet() {
+  const sheet = document.createElement('canvas')
+  sheet.width = 16 * 80
+  sheet.height = 4 * 112
+  const g = sheet.getContext('2d')
+  const shape = path => g.fill(new Path2D(path))
+  const limb = (x, y, a, b, width) => {
+    g.lineWidth = width
+    g.beginPath()
+    g.moveTo(x, y)
+    g.lineTo(a, b)
+    g.stroke()
+  }
+  g.lineCap = 'round'
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 16; i++) {
+    const tea = row < 2, slim = row % 2, gesture = Math.max(0, (i - 8) / 7)
+    const stride = i < 8 ? i / 3.5 - 1 : 0
+    g.save()
+    g.translate(i * 80 + 40, row * 112 + 73)
+    // Bend from the waist to look down at the sill.
+    g.rotate(gesture * (tea ? .035 : .37))
+    if (slim) shape('M-12 34 Q-17 11 -12 -4 C-9 -17 -18 -35 -6 -40 L3 -40 Q17 -26 11 -16 L15 34 Z')
+    else shape('M-17 34 L-15 -24 Q-16 -40 -6 -41 L5 -41 Q15 -37 14 -18 L18 34 Z')
+    // Collar, neck, nose, lips and chin seen through a net curtain.
+    g.save()
+    g.translate(0, -39)
+    g.rotate((tea ? -.12 : .35) * gesture + .06)
+    shape('M-7 4 L-6 -6 C-16 -18 -6 -29 5 -23 Q11 -21 10 -14 L13 -10 L10 -9 L10 -7 L9 -6 Q10 -2 4 -3 L5 4 Z')
+    if (row === 0) shape('M-7 -4 Q-15 -16 -9 -22 Q-4 -28 6 -25 L12 -23 Q12 -19 7 -19 L1 -19 L-1 -12 Z')
+    if (row === 1) shape('M10 -19 Q8 -27 -4 -25 Q-11 -24 -11 -19 C-21 -21 -21 -8 -12 -10 Q-11 -6 -6 -3 L0 -16 Z')
+    if (row === 2) shape('M-8 -3 Q-14 -9 -11 -17 L-5 -15 L-4 -9 L2 -6 L10 -8 Q10 2 3 1 Z')
+    if (row === 3) shape('M-14 2 C-10 -7 -18 -22 -6 -25 Q9 -30 11 -16 L7 -17 L5 -10 Q6 0 2 2 Z')
+    g.restore()
+    // Far sleeve swings the other way. One hand is carrying a cup.
+    limb(-4, -32, -4 - stride * 10, -8, 10)
+    limb(-4 - stride * 10, -8, 2 - stride * 19, 16, 8)
+    if (tea) {
+      const x = 26 - gesture * 10, y = -18 - gesture * 32
+      const elbow = 4 + 10 * gesture
+      limb(0, -33, elbow, -9 - gesture * 6, 12)
+      limb(elbow, -9 - gesture * 6, x - 3, y + 6, 9)
+      g.translate(x, y)
+      g.rotate(-gesture * .52)
+      shape('M-6 0 L7 0 L5 10 Q1 12 -5 10 Z')
+      g.lineWidth = 2
+      g.beginPath()
+      g.arc(6, 5, 3.5, -1.6, 1.6)
+      g.stroke()
+    } else {
+      const x = stride * 10 + gesture * 6, y = -9 - gesture * 4
+      limb(0, -32, x, y, 12)
+      limb(x, y, 8 + 19 * stride + gesture * 23, 13 - gesture * 19, 9)
+    }
+    g.restore()
+  }
+  const texture = new T.CanvasTexture(sheet)
+  texture.flipY = false
+  return texture
+}
+
+// Measured across the glass. Zero keeps landings, shop fronts and little
+// air vents out of the animation even when they have a lamp of their own.
+export function windowAspect(width, height) {
+  return width >= .85 && width <= 2.7 && height >= 1.05 && height <= 1.95 ? width / height : 0
+}
+
+// Work out the pose only at the corners. Keep a household's profile and
+// pace, but vary the time spent at the sill on successive crossings.
+export const residentVertex = `
+  attribute float roomAspect;
+  uniform float windowTime;
+  flat varying vec4 vResident;
+  vec4 resident(float seed) {
+    if (windowTime < 0. || seed <= .5 || roomAspect == 0. || fract(seed * 71.) > .72) return vec4(0.);
+    float period = 18. + 15. * fract(seed * 127.);
+    float clock = windowTime + period * fract(seed * 391.);
+    float trip = floor(clock / period);
+    float t = mod(clock, period) * (.84 + .34 * fract(seed * 223.));
+    float pause = max(0., 11. * fract(seed * 51. + trip * .618) - 3.);
+    if (t > 5. + pause) return vec4(0.);
+    float side = mod(trip + step(.5, fract(seed * 113.)), 2.) * 2. - 1.;
+    float stop = -.22 + .38 * fract(seed * 97.);
+    // Even the tip of the cup is behind the wall when a trip starts.
+    float edge = .5 + .5 / roomAspect;
+    float x = mix(-edge, stop, smoothstep(0., 2.5, t)) + (edge - stop) * smoothstep(2.5 + pause, 5. + pause, t);
+    float still = smoothstep(1.65, 2.5, t) - smoothstep(2.5 + pause, 3.35 + pause, t);
+    float walk = 5.4 * (t - clamp(t - 2.5, 0., pause));
+    float bob = mix(.013 * cos(2. * walk), .004 * sin(3. * t), still);
+    float pose = 3.5 + 3.5 * sin(walk) * (1. - still);
+    if (pause > 2. && t > 2.5 && t < 2.5 + pause) {
+      float reach = (t - 2.5) / pause;
+      pose = 8. + 7. * (smoothstep(.13, .43, reach) - smoothstep(.61, .91, reach));
+    }
+    float row = floor(fract(seed * 157.) * 4.);
+    return vec4(x * side, bob - .11 - .13 * fract(seed * 73.), row * 16. + pose, side * roomAspect);
+  }
+`
+
+export const residentFragment = `
+  uniform sampler2D profiles;
+  flat varying vec4 vResident;
+  float passingShadow(vec2 paneAt, float depth, float seed) {
+    if (vResident.w == 0. || depth > 95.) return 0.;
+    float scale = 1.09 + .22 * fract(seed * 83.);
+    vec2 uv = (paneAt - vResident.xy) * vec2(vResident.w, 80./112.) * scale + vec2(.5, .08);
+    if (abs(uv.x - .5) > .49 || uv.y <= 0.) return 0.;
+    // Blur the outline as it falls on the curtain. Stay inside one cell
+    // even at a distance, when the whole figure is just a few pixels tall.
+    float fade = 1. - smoothstep(.4, .49, abs(uv.x - .5));
+    uv = clamp(uv, vec2(.05), vec2(.95, .81));
+    float frame = floor(vResident.z);
+    vec2 at = (uv + vec2(mod(frame, 16.), floor(frame / 16.))) / vec2(16., 4.);
+    float blur = 1.25 + 1.25 * smoothstep(7., 62., depth);
+    float a = textureLod(profiles, at, blur).a;
+    float b = textureLod(profiles, at + vec2(1./16., 0.), blur).a;
+    return fade * mix(a, b, fract(vResident.z)) * (1. - smoothstep(55., 95., depth));
+  }
+`
