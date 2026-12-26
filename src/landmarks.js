@@ -73,31 +73,7 @@ export function houseOfCulture(site) {
   panel(0.628, 0.628, 0.717, 1, -0.11, 0.532, 0.618)
   panel(0.717, 0.628, 0.733, 1, -0.11, 0.72, 0.736)
   box(width / 2, -0.82, -0.04, width - 0.03, 1.63, 0.23, base)
-  for (const u of [0.045, 0.737]) box(X(u), 4.49, 0.018, 0.25, 9.02, 0.41, 0xa29180)
-  box(X(0.39), 9.015, 0.08, X(0.7), 0.19, 0.35, 0x968a80)
-  box(X(0.39), 9.15, 0.125, X(0.7), 0.07, 0.43, 0x737b83)
-  for (let k = 0; k <= 9; k++) {
-    const u = X(0.051 + k * 0.0756)
-    box(u, 6.36, -0.041, 0.057, 5.12, 0.145, 0x473e36)
-  }
-  for (const t of [0.335, 0.492, 0.647, 0.818]) box(X(0.39), Y(t), -0.033, X(0.678), 0.044, 0.122, 0x605048)
-  // The festive banner is fixed to the outside of the mullions.
-  wall.add(
-    (u, v) => local(6.92 + 6.16 * u, 7.01 - v * 1.58, 0.067 + 0.036 * Math.sin(Math.PI * u)),
-    (u, v) => [292 + 226 * u, 189 + 58 * v + u],
-    12,
-    2,
-  )
-  // Individual glazing bars and pull handles under a projecting concrete canopy.
-  for (let k = 0; k <= 6; k++) {
-    const u = 6.93 + k * 0.92
-    box(u, 1.31, -0.021, 0.063, 2.65, 0.154, 0x595754)
-    if (k < 6) box(u + 0.72, 1.16, 0.022, 0.024, 0.38, 0.057, 0xb2afa3)
-  }
-  box(9.63, 2.87, 0.92, 6.2, 0.18, 2.22, 0xaaa29b)
-  site.roof.awning(local, 9.63, 2.96, 0.92, 6.2, 2.22)
-  box(9.63, 2.96, 1.98, 6.3, 0.088, 0.16, 0xa3a09c)
-  for (let i = 0; i < 7; i++) box(7.03 + i * 0.868, 2.761, 1.12, 0.087, 0.086, 1.75, 0x635855)
+  clubFront({ box, local, rod, roof: site.roof }, wall)
   // Tile the photographed brickwork over the returns at real brick scale.
   function returnWall(x, depth, length, y) {
     for (let w = 0; w < length; w += 5.5)
@@ -117,6 +93,68 @@ export function houseOfCulture(site) {
   wall.finish()
   hallSquare(site)
   graniteBust(site)
+}
+
+// Follow the nine bays and the three pairs of doors in town.jpg. The
+// joinery is in front of the photograph so the notices stay on the glass.
+export function clubFront({ box, local, rod, roof }, wall) {
+  const timber = 0x473e36, steel = 0x48515b
+  const left = 1.21, bay = 1.82, centre = left + 4.5 * bay
+  box(1.085, 4.46, 0.018, 0.26, 8.92, 0.41, 0xa29180)
+  box(17.8, 4.46, 0.018, 0.44, 8.92, 0.41, 0xa29180)
+  box(centre, 8.77, -0.016, 9 * bay, 0.35, 0.24, 0x897c6e)
+  box(centre, 9.015, 0.08, 17.22, 0.19, 0.35, 0x968a80)
+  box(centre, 9.15, 0.125, 17.22, 0.07, 0.43, 0x737b83)
+  for (let k = 0; k <= 9; k++) {
+    const bottom = k >= 3 && k <= 6 ? 2.78 : 0.31
+    box(left + k * bay, (8.61 + bottom) / 2, -0.041, 0.057, 8.61 - bottom, 0.145, timber)
+  }
+  for (const h of [6.96, 5.28, 3.58]) box(centre, h, -0.045, 9 * bay, 0.059, 0.134, 0x605048)
+  for (const side of [-1, 1]) {
+    const u = centre + side * 3 * bay
+    box(u, 1.91, -0.041, 3 * bay, 0.068, 0.156, timber)
+    box(u, 0.17, -0.021, 3 * bay, 0.32, 0.203, 0x968a80)
+    box(u, 0.338, 0.048, 3 * bay, 0.052, 0.342, 0xb5ac9d)
+  }
+  wall.add(
+    (u, v) => local(6.85 + 6.08 * u, 6.94 - v * 1.59, 0.067 + 0.036 * Math.sin(Math.PI * u)),
+    (u, v) => [292 + 226 * u, 189 + 58 * v + u],
+    12,
+    2,
+  )
+
+  // Narrow steel stiles and inset lower panels. Pair the pulls at the
+  // meeting edges, with both ends returned to the metal beneath the glass.
+  const leaf = bay / 2
+  for (let k = 0; k <= 6; k++) {
+    const u = centre + (k - 3) * leaf
+    box(u, 1.26, -0.024, 0.064, 2.52, 0.176, 0x393f45)
+    if (k === 6) continue
+    const x = u + leaf / 2
+    box(x, 0.561, -0.067, leaf - 0.069, 1.084, 0.098, steel)
+    box(x, 0.573, -0.02, leaf - 0.177, 0.829, 0.031, 0x535b64)
+    box(x, 1.102, -0.034, leaf - 0.066, 0.052, 0.158, 0x5f676f)
+    const pull = u + (k % 2 ? 0.106 : leaf - 0.106)
+    box(pull, 1.08, -0.033, 0.076, 0.456, 0.177, 0x373c41)
+    rod(local(pull, 0.895, 0.104), local(pull, 1.268, 0.104), 0.017, 0xb2afa3)
+    for (const h of [0.913, 1.25])
+      rod(local(pull, h, -0.116), local(pull, h, 0.104), 0.014, 0x86867e)
+  }
+  box(centre, 2.415, -0.036, 3 * bay, 0.107, 0.163, steel)
+  box(centre, 2.624, -0.008, 3 * bay + 0.13, 0.323, 0.228, 0x3a3837)
+  box(centre, 0.021, 0.058, 3 * bay, 0.043, 0.34, 0x837d71)
+
+  // Keep the walkable roof in place. Six dark fittings sit between its ribs.
+  box(9.63, 2.87, 0.92, 6.2, 0.18, 2.22, 0xaaa29b)
+  roof.awning(local, 9.63, 2.96, 0.92, 6.2, 2.22)
+  box(9.63, 2.96, 1.98, 6.3, 0.088, 0.16, 0xa3a09c)
+  for (let i = 0; i < 7; i++) {
+    const u = 6.63 + i
+    box(u, 2.761, 0.938, 0.087, 0.086, 2.079, 0x635855)
+    if (i === 6) continue
+    box(u + 0.5, 2.75, 1.12, 0.234, 0.078, 0.312, 0x363330)
+    box(u + 0.5, 2.71, 1.12, 0.15, 0.017, 0.231, 0x9b9582)
+  }
 }
 
 // The station forecourt is an older continuous surface. Its cracks,
