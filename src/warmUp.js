@@ -244,6 +244,17 @@ export function roomAtStart({ at, reach }, { mode, x, z }) {
   return Math.hypot(spot.x - x, spot.z - z) < reach
 }
 
+// Queuing a shop's programs does not upload its stock. On desktop keep
+// the shelves out of sight until drawLater sends the last strip, unless
+// somebody steps inside. The flat still opens for a walk from home.
+export function queueRoomAtStart(room, queue, { near, mode, small, flat }) {
+  // Collect even the distant rooms before the street list takes their geometry.
+  const { surfaces } = room
+  if (!near) return
+  for (const object of surfaces) queue.add(object, () => 0)
+  if (mode === 'walk' && (small || room.make === flat)) room.sent?.()
+}
+
 // A phone has less memory, so each of its rooms waits until somebody comes near. `prepare` the
 // next one on the way there, before anybody looks inside. Running there from this far takes ten
 // seconds, about as long as a slow phone needs to furnish the largest one in its pauses.

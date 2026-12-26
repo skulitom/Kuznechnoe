@@ -150,7 +150,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawLater, drawn, largeFacades, lightsOf, nearestFirst, prepareFacades, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawLater, drawn, largeFacades, lightsOf, nearestFirst, prepareFacades, queueRoomAtStart, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -1012,11 +1012,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       // Without the workers the page would paint the goods in the middle of the walk.
       if (!near && painting?.open) continue
       await inTurns(room.ahead(), rest, 8)
-      const { surfaces } = room
-      if (near) {
-        for (const object of surfaces) queue.add(object, () => 0)
-        if (s.mode === 'walk') room.sent?.()
-      }
+      queueRoomAtStart(room, queue, { near, mode: s.mode, small, flat: updateStairs.furnish })
     }
     if (start.mode === 'walk') await inTurns(arrival.grow(start), rest)
     // Software never submits the offscreen street or room draws. On a

@@ -20,7 +20,9 @@ import { heath } from '../src/heath.js'
 import { loversSites } from '../src/loversRockPlan.js'
 import { shoreClearing, shoreRock, shoreSites } from '../src/shoreRockPlan.js'
 import * as T from 'three'
-import { drawLater } from '../src/warmUp.js'
+import { drawLater, queueRoomAtStart, roomAtStart, surfacesOf } from '../src/warmUp.js'
+import { classicPrint } from '../src/classicPrint.js'
+import { installSunShop } from '../src/sunInterior.js'
 import { distantDetail } from '../src/cellMeshes.js'
 import { keepOnCard } from '../src/onCard.js'
 import { buffersOf, groundTiles } from '../src/groundTiles.js'
@@ -167,6 +169,49 @@ test('a shop and a street sharing a sheet wait for the last strip before drawing
     assert.deepEqual(strips, Array(8).fill(256))
     assert.deepEqual(draws, [8, 8])
   }
+})
+
+test('a turn from the flat never interrupts the nearby shop’s stock upload', async t => {
+  globalThis.HTMLCanvasElement = Sheet
+  t.after(() => { delete globalThis.HTMLCanvasElement })
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), gl = card()
+  const surface = (w, h) => new T.Texture(new Sheet(true, w, h))
+  const update = installSunShop(scene, surface), make = update.furnish
+  const start = { mode: 'walk', x: 1203.2, z: 88.2, sunSwing: 0, sunLift: 0 }
+  assert.ok(roomAtStart(make, start))
+  const inside = make(), { map, width, height } = classicPrint(surface)
+  // Blank pixels suffice here, only the dimensions of each transfer matter.
+  map.image.getContext = () => ({ getContextAttributes: () => ({ willReadFrequently: true }),
+    getImageData: (_, __, width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }) })
+  map.needsUpdate = true
+  const stock = surfacesOf([inside]).filter(object => object.material.map === map)
+  assert.ok(stock.length)
+  const room = { make, at: make.at, surfaces: stock, sent: make.sent }
+  const queued = new Set(), queue = { there: object => queued.has(object), add: object => queued.add(object) }
+  queueRoomAtStart(room, queue, { near: true, mode: start.mode, small: false })
+  assert.equal(queued.size, stock.length)
+  const strips = []
+  gl.texSubImage2D = (...args) => strips.push(args[5])
+  quickSheets(gl, () => true)
+  const renderer = {
+    getContext: () => gl, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+    initTexture(texture) {
+      gl.bindTexture('2d', texture)
+      send(gl, texture.image)
+      gl.bindTexture('2d', null)
+    },
+    render() { gl.bindTexture('2d', map) },
+  }
+  camera.position.set(1218, 25, 97.175)
+  let clock = 0
+  await drawLater(renderer, scene, camera, queue, () => [], [room], undefined, async () => {
+    update(camera.position, start)
+    assert.equal(inside.visible, false, 'the street view must wait for the last strip')
+  }, () => clock += 5)
+  assert.ok(strips.length > 1 && strips.every(rows => rows * width <= 256 * 1024))
+  assert.equal(strips.reduce((sum, rows) => sum + rows, 0), height)
+  update(camera.position, start)
+  assert.equal(inside.visible, true)
 })
 
 test('a large sheet goes over a few rows at a time, or at once when something draws with it', t => {
