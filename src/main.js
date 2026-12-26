@@ -712,7 +712,10 @@ function header() {
   el('phoneButton').setAttribute('aria-haspopup', 'dialog')
   el('phoneButton').onclick = () => phone.open()
   el('bagButton').setAttribute('aria-controls', 'belt')
-  el('bagButton').onclick = () => belt.toggle()
+  el('bagButton').onclick = () => {
+    if (s.binoculars) useLens(true)
+    belt.toggle()
+  }
   el('flashlight').setAttribute('aria-keyshortcuts', 'F')
   el('flashlight').onclick = el('menuFlashlight').onclick = toggleFlashlight
   el('menuPhone').onclick = () => phone.open()
@@ -1306,6 +1309,7 @@ const stepsIn = () => [
   s.mode === 'map' && selected,
   s.mode === 'map' && guide.searching,
   s.picking || sketch?.tool,
+  belt.opened,
   menuOpen(),
   modal.open,
   phone.deep,
@@ -1315,6 +1319,7 @@ function stepBack() {
   if (s.mode === 'map' && guide.searching) guide.dismiss()
   else if (s.picking) el('cancelPick').click()
   else if (sketch?.tool) sketch.take(null)
+  else if (belt.opened) belt.hide()
   else if (s.mode === 'walk') switchMode('aerial')
   else if (selected) closePlace()
   else if (overWalk) switchMode('walk', false)
@@ -2770,6 +2775,7 @@ function useLens(keepHeld = false) {
     if (!keepHeld) s.lens = false
   } else {
     putInHand('lens')
+    belt.hide()
     s.binoculars = { fov: s.fov, autoLens: s.autoLens }
     s.autoLens = false
     s.fov = Math.max(12, s.fov / 3)
@@ -3417,7 +3423,7 @@ function navigate() {
         el(open).focus({ preventScroll: true })
         return
       }
-      if (s.picking || sketch.tool) {
+      if (s.picking || sketch.tool || belt.opened) {
         stepBack()
         return
       }

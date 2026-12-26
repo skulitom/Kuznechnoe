@@ -1060,6 +1060,12 @@ def back_and_refresh(mobile=False):
     assert state()['mode'] == 'walk'
     finger('#settings', '#season', '#together', '#phoneButton', '#bagButton', '#flashlight', '#jump', '#duck')
     if mobile:
+        # A deliberate tap on the backpack adds one step to Back. A pickup notification does not.
+        press('#bagButton')
+        assert p.locator('#bagButton').get_attribute('aria-expanded') == 'true'
+        back("!document.querySelector('#belt').classList.contains('show')")
+        assert state()['mode'] == 'walk'
+        assert p.locator('#bagButton').get_attribute('aria-expanded') == 'false'
         # Back from a shortcut goes to the walk, unless we went Home and opened the app from there.
         press('#bagButton')
         press('#belt [data-bag]')
