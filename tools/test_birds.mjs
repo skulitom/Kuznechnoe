@@ -172,6 +172,28 @@ test('ducklings only in summer, behind their mother', () => {
   assert.ok(nearest(brood, s) > 5)
 })
 
+test('a duckling slips twice, scrambles up a low bank and slides back when alarmed', () => {
+  for (const fright of [false, true]) {
+    const { life, run, of } = scene({ x: 46, ground: () => -.34, where: () => undefined })
+    const [chick] = of('duckling'), mother = of('duck')[0]
+    let high = false, ashore = false, slips = 0, after = 0
+    run(32, [], () => {
+      if (ashore && chick.mode === 'climb') after += 1 / 30
+      if (chick.mode !== 'climb') return
+      assert.ok(hypot(mother.x - chick.x, mother.z - chick.z) < 2)
+      if (chick.pitch > .45) high = true
+      if (high && chick.climb.up < .05) { slips++; high = false }
+      if (!ashore && chick.climb.up > .99) {
+        ashore = true
+        assert.ok(!pond(chick.x, chick.z) && chick.y > -.34)
+        if (fright) life.disturb({ kind: 'blast', x: chick.x, y: chick.y, z: chick.z, radius: 4 })
+      }
+    })
+    assert.ok(ashore && slips >= 2 && chick.mode === 'swim' && pond(chick.x, chick.z))
+    assert.ok(fright ? after < 1 : after > 1.2)
+  }
+})
+
 test('everybody meets the same flocks on the ground, and not everywhere', () => {
   let met = 0
   for (let i = -20; i < 20; i++) for (let j = -20; j < 20; j++) for (const place of ['square', 'yard', 'meadow', 'shore', 'wood']) {

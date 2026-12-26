@@ -7,6 +7,7 @@ import { trackPace } from './walkerPace.js'
 import { inRange } from './disturbance.js'
 import { raining } from './conditions.js'
 import { building, nestSite } from './birdNests.js'
+import { lowBank, scramble } from './ducklings.js'
 
 const { PI, atan2, cos, exp, floor, hypot, max, min, sin } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -60,6 +61,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
         bird(kind, flock, ...spot, plan.level).order = i
       })
       flock.goal = { x: flock.x, z: flock.z }
+      if (!reduced && flock.members[1]?.kind === 'duckling') flock.bank = lowBank(plan, s, water, stand, clear)
     } else if (plan.air) {
       for (let i = 0; i < plan.count; i++) Object.assign(bird(plan.kind, flock, plan.x, plan.z, 0), { mode: 'circle', open: 1, legs: 0, order: i, phase: 2 * PI * random(), turn: random() < .5 ? -1 : 1 })
     } else for (let i = 0; i < plan.count; i++) for (let go = 0; go < 6; go++) {
@@ -325,6 +327,8 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     let gx, gz, want = 0
     const wary = f.alarm ? b === lead && f.alarm : people.find(p => hypot(p.x - b.x, p.z - b.z) < (p.offer && bold ? 1.3 : p.pace > 5 ? birds[b.kind].shy * 1.5 : birds[b.kind].shy * (p.pace > .35 ? 1 : .55)))
     const host = bold && !wary && people.find(p => p.offer && p.still > 1.2 && hypot(p.x - b.x, p.z - b.z) < 34)
+    if (b.climb) return scramble(b, f, f.alarm || wary || host, dt, time, stand)
+    if (b === lead && f.bank && (wary || food || host || b.age > 52) && !f.members[1].climb) f.bank = null
     if (wary) {
       const a = atan2(b.x - wary.x, b.z - wary.z)
       gx = b.x + 4 * sin(a)
@@ -341,6 +345,16 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
       gx = host.x + r * sin(a)
       gz = host.z + r * cos(a)
       want = hypot(gx - b.x, gz - b.z) > .5 ? .7 : 0
+    } else if (f.bank && (b === lead || b.order === 1 && near(lead, f.bank, 1.7))) {
+      const { x, z, dx, dz } = f.bank, mother = b === lead
+      gx = x - (mother ? dx : 0)
+      gz = z - (mother ? dz : 0)
+      const d = hypot(gx - b.x, gz - b.z)
+      want = d < .09 ? 0 : min(mother ? .59 : .84, d * 1.5)
+      if (!mother && d < .1) {
+        b.mode = 'climb'
+        b.climb = { start: time, up: 0, x: b.x, z: b.z }
+      }
     } else if (b !== lead && f.members.includes(lead)) {
       // The brood follows in a line, the others stay together loosely.
       const line = b.kind === 'duckling', behind = line ? .42 + .26 * b.order : 1.1 + .6 * b.order, off = line ? .1 * sin(1.3 * time + b.seed) : 1.1 * sin(b.seed + .1 * time)
@@ -825,7 +839,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
         if (b.mode === 'fly') flying(b, dt)
         else if (b.mode === 'perch') b.bow = damp(b.bow ?? 0, preen(b, f, people, dt, true), 16, dt)
         else if (b.mode === 'circle') circling(b, f, dt)
-        else if (b.mode === 'swim') swimming(b, f, s, people, dt)
+        else if (b.mode === 'swim' || b.mode === 'climb') swimming(b, f, s, people, dt)
         else if (f.pool) drink(b, f, dt)
         else if (f.nest) building(b, f.nest, dt, depart)
         else standing(b, f, people, dt)
