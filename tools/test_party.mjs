@@ -2,10 +2,9 @@ import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import * as T from 'three'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 const { position, readPosition, walkParty } = await import('../src/walkParty.js')
 const { readGrip, writeGrip } = await import('../src/gripPlan.js')
 const { cleanName, cleanWords, readName, writeName } = await import('../src/names.js')

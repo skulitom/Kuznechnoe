@@ -14,10 +14,9 @@ import { tossPlay } from '../src/toss.js'
 import { along, readThing, writeThing } from '../src/tossPlan.js'
 import { crackerLevel, crackerNoise } from '../src/crackerSound.js'
 import { eyeHeight } from '../src/walk.js'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 const { popperView } = await import('../src/popperView.js')
 const { foodModel } = await import('../src/foodModel.js')
 const { thingModel } = await import('../src/thingView.js')

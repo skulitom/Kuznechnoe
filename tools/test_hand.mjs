@@ -7,10 +7,9 @@ import { clasp } from '../src/gripPlan.js'
 import { deep, handTime, helpUp, inReach, shallow } from '../src/helpUp.js'
 import { palPlay, signs } from '../src/pals.js'
 import { passOn, position, readPosition } from '../src/walkParty.js'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, key) => /Gradient$/.test(key) ? () => ({ addColorStop() {} }) : key === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 const { walker } = await import('../src/walk.js'), { trailWalker } = await import('../src/trailWalker.js'), { climbView } = await import('../src/climbView.js')
 
 const { abs, hypot, max, min, PI } = Math

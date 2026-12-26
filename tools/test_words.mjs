@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import test, { after } from 'node:test'
 import { EventEmitter } from 'node:events'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 const { toggleLanguage } = await import('../src/language.js')
 const { cleanWords, longestWords } = await import('../src/names.js')
 const { allowance, onScreen, ownWords, phrases, readingTime, readWords, wayName, whereabouts, wrapWords, writePhrase } = await import('../src/words.js')

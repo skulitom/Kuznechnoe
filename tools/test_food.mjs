@@ -43,10 +43,9 @@ import { sweetShop } from '../src/sweetShopPlan.js'
 import { position, readPosition } from '../src/walkParty.js'
 import { aimedWare, allStalls, restock, takeWare } from '../src/wares.js'
 import { deckId, tapeIds } from '../src/tapeList.js'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 
 const surface = () => new T.Texture(), all = { mode: 'walk', sunSwing: 0, sunLift: 0, everestSwing: 0, gastronomSwing: 0, volcanoSwing: 0, aptekaSwing: 0, krasnoeSwing: 0, sweetShopSwing: 0, umkaSwing: 0, milkaYardSwing: 0, milkaVerandaSwing: 0, ...openAllDay }
 class Batch {

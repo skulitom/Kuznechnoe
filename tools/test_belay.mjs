@@ -2,10 +2,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, key) => /Gradient$/.test(key) ? () => ({ addColorStop() {} }) : key === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 const { belayPlay, knotOf, knotsOn, room, stance, tight, waist } = await import('../src/belay.js')
 const { climbView } = await import('../src/climbView.js')
 const { signs } = await import('../src/pals.js')

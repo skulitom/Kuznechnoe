@@ -12,6 +12,7 @@ on:
       - 'tools/audioTiming.mjs'
       - 'tools/coopNetwork.mjs'
       - 'tools/ownTime.mjs'
+      - 'tools/pageParts.mjs'
       - 'tools/*.py'
       - 'tools/requirements*.txt'
   workflow_dispatch:

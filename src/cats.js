@@ -263,7 +263,8 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     return c.y = over ? base + over : base
   }
   function footing(dt) {
-    if (!c.away) over = level = 0
+    // Step down from a kerb even if the cat sits as soon as it gets back.
+    if (!c.away) level = 0
     else if (!sampled || Math.hypot(c.x - sampled[0], c.z - sampled[1]) > .16) {
       const base = terrain(c.x, c.z) + c.lift, floor = land.level(c.x, c.z)
       const seen = land.drawn?.(c.x, floor, c.z)
@@ -272,7 +273,10 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       level = clamp((seen ?? Math.max(floor, base)) - base, -.4, .8)
     }
     const sinks = over !== level
-    if (sinks) over = Math.abs(over - level) < .002 ? level : damp(over, level, 13, dt)
+    if (sinks) {
+      const change = Math.abs(over - level) < .002 ? level - over : damp(over, level, 13, dt) - over
+      over += clamp(change, -2.4 * dt, 2.4 * dt)
+    }
     return sinks
   }
 
@@ -946,9 +950,8 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       }
     }
     if (ahead - step < 0.001 && !rest) arrive(lead)
-    footing(dt)
-    const posed = c.pose(dt, { rest, speed, petting })
-    return posed || petting || wasUp || c.rise > 0 || glancing || Math.abs(pivot) > 0.001
+    const sinks = footing(dt), posed = c.pose(dt, { rest, speed, petting })
+    return sinks || posed || petting || wasUp || c.rise > 0 || glancing || Math.abs(pivot) > 0.001
   }
   return c
 }
