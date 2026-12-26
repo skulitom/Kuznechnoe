@@ -7,6 +7,7 @@ import { acts, angling, carry, comfort, companions, dash, doze, fright, give, gr
 import { boxTime } from './catCarton.js'
 import { catCall, cries, cryKinds, mouthAt } from './catVoice.js'
 import { catPaths, distancesFrom, junctions } from './catPaths.js'
+import { driftNear, driftFar } from './snowDrifts.js'
 import { pathLift } from './footpaths.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
@@ -79,6 +80,8 @@ const smooth = (v, a, b) => T.MathUtils.smoothstep(v, a, b)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 const distance = (s, cat) => Math.hypot(s.x - cat.x, s.z - cat.z)
 
+const inCarton = (c, box) => box && Math.abs(c.x - box.x) < .48 && Math.abs(c.z - box.z) < .32
+const pawsAt = c => c.y + (c.snowLift || 0)
 const sight = 42
 const lifts = { sand: 0.092, paving: 0.083, gravel: 0.067, asphalt: 0.082, grass: 0 }
 const indoors = (x, z) => inShop(x, z, true) || inSunShop(x, z) || inTicketOffice(x, z) || inGrocer(x, z) || !!shopAt(x, z) || inStairs(x, z)
@@ -249,6 +252,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     nextWhistle = 0
     lookForRest = 3 + index * .47
     c.low = null
+    c.snowLift = undefined
     c.duck = c.dip = 0
     c.sprig = false
     c.giving = 0
@@ -366,8 +370,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       const base = terrain(c.x, c.z) + c.lift, floor = land.level(c.x, c.z)
       // The walker's support here would be the roof of the car.
       const box = land.places?.carton
-      const inside = box && Math.abs(c.x - box.x) < .48 && Math.abs(c.z - box.z) < .32
-      const seen = inside ? terrain(box.x, box.z) + box.lift : c.low?.floor ?? land.drawn?.(c.x, floor, c.z)
+      const seen = inCarton(c, box) ? terrain(box.x, box.z) + box.lift : c.low?.floor ?? land.drawn?.(c.x, floor, c.z)
       // Ask again as long as the ground there is not known yet.
       sampled = land.drawn && seen === undefined ? null : [c.x, c.z]
       level = clamp((seen ?? Math.max(floor, base)) - base, -.4, .8)
@@ -1586,6 +1589,31 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       if (inRange(c, event) && c.pending?.kind !== 'blast') c.pending = event
     }
   }
+  // The trail checks the original paw height against bare ground. Keep that
+  // and the shared route unchanged, lifting just the cat and the petting view.
+  function snowPaws(c, s, dt) {
+    const { snowDepth } = land, { x, z } = c
+    const far = s.season === 3 && s.mode === 'walk' && !s.target ? distance(c, s) : Infinity
+    if (far >= driftFar) {
+      c.snowLift = undefined
+      return false
+    }
+    let lift = 0
+    if (!c.low && !inCarton(c, land.places?.carton) && !land.iced?.(x, z)) {
+      const depth = snowDepth(x, z)
+      if (depth > .006) {
+        // The paws compress a little powder. Count raised paving or a kerb
+        // only once, and follow the edge of the nearby snow surface.
+        const top = snowDepth.surface?.(x, z) ?? terrain(x, z) + depth
+        const edge = smooth(far, driftNear, driftFar) * (depth + .04)
+        lift = clamp(top - c.y - edge - Math.min(.033, .18 * depth), 0, depth)
+      }
+    }
+    const was = c.snowLift ?? lift
+    const to = Math.abs(was - lift) < .001 ? lift : damp(was, lift, 24, dt)
+    c.snowLift = was + clamp(to - was, -2.4 * dt, 2.4 * dt)
+    return c.snowLift !== was
+  }
   function step(s, dt, friends = [], lead = true) {
     const active = !!stroke
     if (stroke && (lead && stroke.cat.pending || upset(stroke.cat.act))) stroke = null
@@ -1660,7 +1688,8 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       const moving = c.move(people, dt, stroke?.cat === c || !!c.friend, roaming, { lead, now: s, hushed })
       heard(c)
       if (moving) c.standing()
-      if (here && moving) {
+      const settling = land.snowDepth && snowPaws(c, s, dt)
+      if (here && (moving || settling)) {
         const range = distance(s, c)
         if (range <= sight + 1) redraw = true
         if (range < 8 + 8 * c.run && (c.stride > .02 || c.rise % 1 || c.bristle > 0) && (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw) > -0.5)
@@ -1725,7 +1754,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     const target = action(s, floor)
     const c = stroke && outNow(stroke.cat, s) ? stroke.cat : target || nearby(s)
     return c ? { name: c.name, coat: c.coat, x: c.x, z: c.z, heading: c.heading, distance: distance(s, c),
-      y: c.y, walking: c.stride > 0.1 && !stroke, doing: acts[c.act], visiting: !!c.away, canPet: !!target, petting: stroke?.cat === c } : null
+      y: pawsAt(c), walking: c.stride > 0.1 && !stroke, doing: acts[c.act], visiting: !!c.away, canPet: !!target, petting: stroke?.cat === c } : null
   }
   function place(c) {
     c.root = new T.Group()
@@ -1747,9 +1776,9 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     yield
     if (!c.hand) reach(c)
     return c.root
-  }, { getWorldPosition: to => to.set(c.x, c.y, c.z) }))
+  }, { getWorldPosition: to => to.set(c.x, pawsAt(c), c.z) }))
   const furnish = () => models.map(make => make())
-  const vertical = new T.Vector3(0, 1, 0), up = new T.Vector3()
+  const vertical = new T.Vector3(0, 1, 0), up = new T.Vector3(), slope = new T.Vector3()
   function draw(s, time, camera, view, fov, reduced, aspect, slot) {
     // Only build models in sight. Animate neighbours before a close-up
     // changes the camera, keeping the petted cat in focus throughout.
@@ -1775,10 +1804,17 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
   }
   function pose(c, s, time, camera, view, fov, reduced, aspect, slot) {
     if (!c.root) place(c)
-    c.root.position.set(c.x, c.y, c.z)
+    if (c.standing && c.snowLift == null && land.snowDepth && s.season === 3) snowPaws(c, s, 0)
+    const y = pawsAt(c)
+    c.root.position.set(c.x, y, c.z)
     // Sample across the paws so even the church bank changes slope smoothly.
     const { x, z } = c
     up.set(terrain(x - 0.16, z) - terrain(x + 0.16, z), 0.32, terrain(x, z - 0.16) - terrain(x, z + 0.16))
+    if (c.snowLift && land.snowDepth?.surface) {
+      const { surface } = land.snowDepth
+      slope.set(surface(x - .16, z) - surface(x + .16, z), .32, surface(x, z - .16) - surface(x, z + .16))
+      up.lerp(slope, smooth(c.snowLift, 0, .06))
+    }
     // The ice is level, whatever the bottom of the lake does.
     if (c.away && land.iced?.(x, z)) up.lerp(vertical, smooth(c.y - terrain(x, z), .08, .16))
     if (c !== nyusha && !c.hidden) c.root.quaternion.setFromUnitVectors(vertical, up.normalize())
@@ -1808,7 +1844,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     c.body.rotation.y = c.heading + wrap(facing - c.heading) * focus
     // The head goes down to the hand, with small nods as it chews.
     const nod = offer && !reduced ? offer * (0.1 + 0.035 * Math.sin(17 * t)) : 0
-    const tilt = c.low ? 0 : Math.min(0.53, Math.atan2(camera.y - c.y - 0.39, d))
+    const tilt = c.low ? 0 : Math.min(0.53, Math.atan2(camera.y - y - 0.39, d))
     c.animate(time, turn, tilt * attention * (1 - c.crouch) + c.up * (1 - focus) + 0.19 * focus - 0.11 * rise - nod, rub, phase,
       rise, c.stride * rise, c.cycle, c.forward, c.bend, c, reduced)
     if (!t) return fov
@@ -1818,9 +1854,9 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     if (!c.hand) reach(c)
     c.hand.visible = true
     c.hand.animate(rub, phase, late / duration, offer, treat, eaten, slot)
-    point.set(c.x + Math.sin(facing) * 0.8, c.y + (c.lens ?? 0.695), c.z + Math.cos(facing) * 0.8)
+    point.set(c.x + Math.sin(facing) * 0.8, y + (c.lens ?? 0.695), c.z + Math.cos(facing) * 0.8)
     camera.lerp(point, focus)
-    view.lerp(point.set(c.x, c.y + 0.303, c.z), focus)
+    view.lerp(point.set(c.x, y + 0.303, c.z), focus)
     // Keep the ears, whiskers and heart in frame on portrait phones.
     const portrait = 2 * T.MathUtils.radToDeg(Math.atan(0.324 / aspect))
     return T.MathUtils.lerp(fov, Math.max(56, portrait), focus)
@@ -1837,7 +1873,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     get visiting() { return roaming.some(c => c.away) },
     // Which one is being stroked, and where its head is, for friends.
     get stroked() { return stroke ? all.indexOf(stroke.cat) : null },
-    at: i => all[i] && { x: all[i].x, y: all[i].y + .36, z: all[i].z },
+    at: i => all[i] && { x: all[i].x, y: pawsAt(all[i]) + .36, z: all[i].z },
     get petting() { return !!stroke },
     get nyusha() { return nyushaState() },
     // Let the cat finish eating and settle under the hand before purring.

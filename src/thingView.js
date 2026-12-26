@@ -11,6 +11,7 @@ import { rocketModel } from './rocketModel.js'
 import { sparklerModel } from './sparklerView.js'
 import { stickModel } from './stickModel.js'
 import { snowballModel } from './snowView.js'
+import { driftFar, driftNear } from './snowDrifts.js'
 import { isCan } from './sprayPlan.js'
 import { isCracker } from './crackerPlan.js'
 import { rippleTime, thick } from './toss.js'
@@ -99,7 +100,7 @@ export function thingModel(item, cold = false) {
 
 // Everything lying about or in the air. Rockets put down for a friend stand
 // on their sticks, as they always have.
-export function thingView(scene, reduced) {
+export function thingView(scene, reduced, snowDepth) {
   const objects = new Map(), spare = new Map(), at = { x: 0, y: 0, z: 0, rest: 0 }, ahead = {}, nose = new T.Quaternion(), euler = new T.Euler(0, 0, 0, 'YXZ')
   const lie = new T.Quaternion(), tumble = new T.Quaternion(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0), side = new T.Vector3(1, 0, 0), front = new T.Vector3(0, 0, 1)
   // Models are kept for the next one of the same kind.
@@ -123,6 +124,14 @@ export function thingView(scene, reduced) {
     if (item.k && !mesh.userData.sameGrip) return { x, y, z }
     const q = grip.getWorldQuaternion(new T.Quaternion())
     return { x, y, z, rotation: { x: q.x, y: q.y, z: q.z, w: q.w } }
+  }
+  // The local snow sheet sinks back into the ground at its rim. A shelf
+  // or raised paving can already be higher than the drift.
+  function aboveSnow({ x, z }, y, eye) {
+    const d = Math.hypot(x - eye.x, z - eye.z)
+    if (d >= driftFar) return y
+    const edge = T.MathUtils.smoothstep(d, driftNear, driftFar)
+    return Math.max(y, T.MathUtils.lerp(snowDepth.surface(x, z), y - .04, edge))
   }
   function draw(items, eye, time, cold = false) {
     for (const mark of marks) mark.visible = false
@@ -166,8 +175,9 @@ export function thingView(scene, reduced) {
       // Not on its way into this player's hands, nor lying far off. From a high roof it may fly there.
       mesh.visible = !item.held && !(age - item.asked < .7) && !(item.g && age >= item.crash) && (!eye || age < item.touch || Math.hypot(x - eye.x, z - eye.z) < 120)
       if (!mesh.visible) continue
+      const snow = cold && eye && snowDepth && !item.w && item.b === undefined
       if (!item.k) {
-        mesh.position.set(x, y + .185, z)
+        mesh.position.set(x, (snow ? aboveSnow(item, y, eye) : y) + .185, z)
         mesh.rotation.z = .12 * Math.sin(id * 3.7)
         continue
       }
@@ -178,7 +188,8 @@ export function thingView(scene, reduced) {
       // In the air the middle is where the path runs. From the ground up it is half
       // the height of the thing itself.
       const down = T.MathUtils.smoothstep(age, touch - .16, touch), lift = item.w ? 0 : (item.lift ?? 0) * T.MathUtils.smoothstep(age, touch - .12, touch)
-      mesh.position.set(at.x, at.y + thick + lift + (item.w ? .65 * half - thick : half - thick) * down, at.z)
+      const base = snow ? aboveSnow(at, at.y + lift, eye) : at.y + lift
+      mesh.position.set(at.x, base + thick + (item.w ? .65 * half - thick : half - thick) * down, at.z)
       if (inward) {
         mesh.position.x += inward * Math.cos(item.a)
         mesh.position.z -= inward * Math.sin(item.a)
