@@ -26,7 +26,7 @@ import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
 import { foodModel } from './foodModel.js'
 import { food, mealPose, mealTime, openTime, plated, remainder, remains, sealed, swallow } from './foodPlan.js'
-import { lasts, lineOut, rodPose } from './fishPlan.js'
+import { lasts, lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { deckId } from './tapeList.js'
 import { toyRelease } from './toyPlan.js'
@@ -522,9 +522,23 @@ export function carryView(camera, ball) {
   // The rod leans towards the float and stays where it is while the eyes move
   // up and down. The left hand winds the reel and takes the fish. The short
   // winter rod is held out over the hole, and the fish goes on the snow.
-  const pole = { tilt: .42, long: 0, turn: 0, wound: 0, at: 0 }, aim = new T.Euler(0, 0, 0, 'YXZ'), knob = new T.Vector3()
-  function angling(s, hand, h, narrow, size, reduced) {
-    const { rod } = hand.userData, { line } = s, ice = !!line.ice, to = ice ? iceRodPose(line) : rodPose(line), out = lineOut(line.stage), now = performance.now() / 1000, dt = Math.max(0, Math.min(.1, now - pole.at))
+  const pole = { tilt: .42, long: 0, turn: 0, wound: 0, cast: 0, reach: 0 }, aim = new T.Euler(0, 0, 0, 'YXZ'), knob = new T.Vector3()
+  function angling(s, hand, h, narrow, size, reduced, now = performance.now() / 1000) {
+    const { rod } = hand.userData, { line } = s, { stage, age = 0, force = 0 } = line
+    const ice = !!line.ice, to = ice ? iceRodPose(line) : rodPose(line), out = lineOut(stage)
+    const reeling = stage === 'playing' || stage === 'back', fishing = !ice && (stage === 'lifting' || stage === 'caught')
+    const dt = pole.at == null ? .1 : Math.max(0, Math.min(.1, now - pole.at))
+    // Leave a little time to come off the peg before opening up to take the fish.
+    // If a fish gets away the same hand keeps winding straight into the return.
+    if (reduced || stage === 'caught') pole.reach = Number(reeling)
+    else if (reeling) {
+      // The last frame of a quiet wait can be well before the strike.
+      pole.reach = Math.min(1, pole.reach ? pole.reach + dt / .29 : age / .29)
+    } else {
+      const away = pole.reach - dt / .25
+      pole.reach = Math.max(0, stage === 'lifting' ? Math.min(away, 1 - age / .25) : away)
+    }
+    const windingHand = reeling || pole.reach > 0
     const quick = reduced ? 1 : 1 - Math.exp(-to.pace * dt)
     let turn = 0
     rod.winter(ice)
@@ -537,43 +551,64 @@ export function carryView(camera, ball) {
     pole.long += (to.long - pole.long) * (reduced ? 1 : 1 - Math.exp(-6 * dt))
     pole.turn += (turn - pole.turn) * (reduced ? 1 : 1 - Math.exp(-8 * dt))
     const rise = Math.PI / 2 - pole.tilt + .85 * pole.long * (s.pitch || 0)
+    // Draw the butt back as the rod loads, then punch forward and roll
+    // the wrist about the shaft as the line pays out.
+    const thrust = stage === 'swing' ? -force : stage === 'flying' ? (.55 + .45 * force) * (1 - smooth(age, .14, .48)) : 0
+    pole.cast = ice || reduced ? 0 : pole.cast + (thrust - pole.cast) * (1 - Math.exp(-16 * dt))
     // The short one points across, so that its end is over the hole.
-    group.position.set(h * camera.aspect * (.56 - .05 * narrow - (ice ? .1 : 0)), h * (-.62 + .2 * narrow), -.43)
+    group.position.set(h * camera.aspect * (.56 - .05 * narrow - (ice ? .1 : 0) - .05 * pole.cast),
+      h * (-.62 + .2 * narrow - .08 * pole.cast), -.43 - .055 * pole.cast)
     group.quaternion.setFromEuler(aim.set(Math.max(-.15, Math.min(1.5, rise)) - Math.PI / 2, (ice ? .1 + .34 * pole.long : .1) + pole.turn, 0))
+    group.rotateY(.18 * pole.cast)
     // The thin end gives towards the float.
     spot.set(line.x, line.level, line.z).applyMatrix4(camera.matrixWorldInverse).sub(group.position).applyQuaternion(handTurn.copy(group.quaternion).invert())
-    const nod = ice ? nodOf(line.stage, line.age, line.id) : 0
-    rod.pose(pole.long, out ? line.bend + .16 * Math.max(0, nod - .3) : line.stage === 'swing' ? -.12 * line.force : 0, out ? spot.x : 0, out ? spot.z : -1, nod)
-    if (line.stage === 'playing' && !reduced) pole.wound += dt * (line.winding ? 7 : 0)
-    else if (line.stage === 'back' && !reduced) pole.wound += 9 * dt
+    const nod = ice ? nodOf(stage, age, line.id) : 0
+    rod.pose(pole.long, out ? line.bend + .16 * Math.max(0, nod - .3) : stage === 'swing' ? -.12 * force : 0, out ? spot.x : 0, out ? spot.z : -1, nod)
+    const speed = stage === 'back' ? 9 : stage === 'playing' && line.winding ? 7 : 0
+    if (!reduced) pole.wound += dt * speed * smooth(pole.reach, .8, 1)
     rod.wind(pole.wound)
-    // Shaping a fish takes a moment. Nobody notices it while the float lies still.
-    if (!ice && line.stage === 'waiting' && line.next && line.age > 1.2) snacks['fish ' + line.next] ??= fishHand(line.next)
-    const fishing = !ice && (line.stage === 'lifting' || line.stage === 'caught'), reeling = line.stage === 'playing' || line.stage === 'back'
+    // Shape the fish while the float lies still. Keep its landing point
+    // attached to the hand even while the fingers are leaving the reel.
+    if (!ice && stage === 'waiting' && line.next && age > 1.2) snacks['fish ' + line.next] ??= fishHand(line.next)
+    const key = 'fish ' + line.id
     if (fishing) {
-      const key = 'fish ' + line.id, age = line.age
       snacks[key] ??= fishHand(line.id)
-      helper(null)
       if (snacks[key].parent !== other) other.add(snacks[key])
-      snacks[key].visible = true
-      inLeft = snacks[key]
-      const { item } = inLeft.userData, up = reduced || line.stage === 'caught' ? 1 : T.MathUtils.smoothstep(age, .35, lasts.lifting - .1)
-      item.visible = line.stage === 'caught'
-      // It beats its tail now and then, less and less.
-      const lively = reduced || line.stage !== 'caught' ? 0 : Math.exp(-age * .35) * Math.max(0, Math.sin(age * 2.1)) ** 3
-      other.position.set(-h * camera.aspect * (.27 - .06 * narrow), h * (-.34 - 1.1 * (1 - up) + .012 * lively * Math.sin(age * 31)), -.5)
-      other.rotation.set(.16, .3 + .1 * lively * Math.sin(age * 27), .07 + .05 * lively * Math.sin(age * 23))
-    } else if (reeling) {
+      snacks[key].userData.item.visible = stage === 'caught'
+    }
+    other.visible = fishing || windingHand
+    if (!other.visible) return
+    other.scale.setScalar(size)
+    const wide = Math.min(1, camera.aspect)
+    other.position.set(-h * .6 * wide, -h * 1.65, -.39)
+    if (windingHand) {
       snackHand('reel')
       const a = pole.wound, [left, up, front, round] = rod.knob
       knob.set(left, up - round * Math.sin(a), front + round * Math.cos(a)).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
-      other.position.copy(knob)
-      other.rotation.set(-.2, .35, -.95)
+      // Come up on the near side of the reel. At full reach the pinch
+      // follows the peg exactly and the wrist flexes with each turn.
+      const reach = smooth(pole.reach, 0, 1), arc = 4 * reach * (1 - reach), crank = reduced ? 0 : reach * round
+      other.position.lerp(knob, reach)
+      other.position.x -= h * wide * .18 * arc
+      other.position.y += h * .24 * arc
+      other.position.z += .034 * arc
+      other.rotation.set(-.2 * reach + 3 * crank * Math.cos(a), .24 + .11 * reach, -.4 - .55 * reach + 2.6 * crank * Math.sin(a))
+      letOpen(inLeft.children[0], .38 * (1 - smooth(pole.reach, .67, 1)))
+      // From the side, or the sleeve would hide the reel.
+      leftWay = ice ? 'low' : 'reel'
+    } else {
+      helper(null)
+      inLeft = snacks[key]
+      inLeft.visible = true
+      const up = reduced || stage === 'caught' ? 1 : smooth(age, .32, lasts.lifting - .1)
+      // Cup the open glove under the fish and close it as the line goes slack.
+      const close = reduced || stage === 'caught' ? 1 : smooth(age, lasts.lifting - .17, lasts.lifting)
+      letOpen(inLeft.children[0], .64 * (1 - close))
+      // It beats its tail now and then, less and less.
+      const lively = reduced || stage !== 'caught' ? 0 : Math.exp(-age * .35) * Math.max(0, Math.sin(age * 2.1)) ** 3
+      other.position.lerp(spot.set(-h * camera.aspect * (.27 - .06 * narrow), h * (-.34 + .012 * lively * Math.sin(age * 31)), -.5), up)
+      other.rotation.set(.16 * up, .24 + .06 * up + .1 * lively * Math.sin(age * 27), -.4 + .47 * up + .05 * lively * Math.sin(age * 23))
     }
-    other.visible = fishing || reeling
-    other.scale.setScalar(size)
-    // From the side, or the sleeve would hide the reel.
-    leftWay = ice ? 'low' : reeling ? 'reel' : 'left'
   }
   let leftWay = 'left'
   // The rod and the hand under the fish, for the line between them.
@@ -625,6 +660,10 @@ export function carryView(camera, ball) {
     rummage?.hide()
     if (bits) bits.visible = false
     group.visible = visible && (rocket || sparkler || can || !!cracker || !!finds || !!meal || !!s.lens || !!s.snowball || follow)
+    if (pole.at != null && (!group.visible || meal !== rodId)) {
+      pole.at = undefined
+      pole.cast = pole.reach = 0
+    }
     if (!group.visible) {
       sway(s, play, false)
       return
@@ -758,7 +797,7 @@ export function carryView(camera, ball) {
         other.rotation.set(-.2 - .28 * swing - .31 * flick, .25 + .3 * flick, -.95 + .55 * flick)
       } else if (kind === 'rod') {
         pole.fish = s.line.id
-        angling(s, meals[meal], h, narrow, size, reduced)
+        angling(s, meals[meal], h, narrow, size, reduced, play.time)
       } else if (kind === 'handle') {
         // Held out low and flat, like a racket.
         group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * (-.62 + .16 * narrow), -.5)
