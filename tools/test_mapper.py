@@ -90,6 +90,15 @@ def alone(pw):
     p.keyboard.press('Escape')
     p.keyboard.press('Escape')
     until(p, "s.mode==='walk'")
+    # The bag has a button for it as well.
+    p.keyboard.press('i')
+    p.click('.slot[data-item=karta]')
+    p.wait_for_selector('[data-use=map]')
+    shot(p, 'in-the-bag')
+    p.click('[data-use=map]')
+    until(p, "s.mode==='map'")
+    p.keyboard.press('Escape')
+    until(p, "s.mode==='walk'")
     # Put down, it is gone from the menu, and picked up it is back.
     p.keyboard.press('z')
     until(p, '!s.mapper.opens')
