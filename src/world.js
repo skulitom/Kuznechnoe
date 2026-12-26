@@ -85,7 +85,7 @@ import { noRoom, openGround } from './treeRoom.js'
 import { graniteField } from './granite.js'
 import { outcropStones } from './outcropStones.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
-import { ridgeCulling } from './ridgeCulling.js'
+import { exteriorScenery, ridgeCulling } from './ridgeCulling.js'
 import { drawStretches } from './stretches.js'
 import { breathe, inSlices, inTurns, stepwise } from './frameBudget.js'
 import { keepOnCard } from './onCard.js'
@@ -574,6 +574,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const plantRadius = small ? 2 : 3
   const arrival = walkGround(fieldGround, plantRadius, inSlices, plantsAhead)
   const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
+  const exterior = exteriorScenery(scene)
   await rest()
   // Nothing grows up through the cairns.
   for (const { x, z } of tops) {
@@ -714,7 +715,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   orderDrawing(renderer)
   drawAgain(renderer)
   await rest()
-  const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H))
+  const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H), exterior)
   drawNear(renderer, limitRidges.land)
   drawStretches(renderer, scene, limitRidges.land)
   queue?.guard(scene)
@@ -888,7 +889,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
     const flat = updateStairs.furnish.at
-    const inside = !at && flat.visible && flat.wallBoxes && alreadyDrawn(renderer, flat.wallBoxes)
+    const inside = !at && flat.visible && flat.wallBoxes && (software || alreadyDrawn(renderer, flat.wallBoxes))
     limitRidges(mode === 'walk' ? camera.position : null, pixels.height, camera.projectionMatrix.elements[5], inside ? camera : null)
     // The mirror lacked the same.
     if (queue.news) {

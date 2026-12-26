@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { WebGLRenderLists } from 'three/src/renderers/webgl/WebGLRenderLists.js'
+import { cullCells } from '../src/cellMeshes.js'
 import { flatDepth, flatStep, rooms, windowSpans } from '../src/flatPlan.js'
 import { flatSight } from '../src/flatSight.js'
-import { ridgeCulling } from '../src/ridgeCulling.js'
+import { exteriorScenery, ridgeCulling } from '../src/ridgeCulling.js'
 import { cullByBox } from '../src/spatialBatches.js'
 import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
 import { stairwell } from '../src/stairwell.js'
+import { skipStill } from '../src/stillScene.js'
 
 function point(u, d, y = 1.62) {
   const [x, z] = stairPoint(u + halfWidth, -flatDepth - d)
@@ -55,6 +58,10 @@ test('both jambs of every window stay in view, even after moving toward a corner
     for (const side of [-1, 1]) for (const end of [from, to]) {
       const here = point(u + .11 * side, d)
       assert.equal(flat.update(here, lens), false)
+      lens.position.copy(here)
+      lens.lookAt(point(...end))
+      lens.updateMatrixWorld()
+      assert.ok(!flat.closed(lens), name)
       const far = here.clone().lerp(point(...end), 150)
       assert.ok(!flat.hidden(new T.Box3(far, far)), name)
     }
@@ -101,4 +108,61 @@ test('room walls affect only the walking camera and expire on moving or clipping
   assert.ok(!mesh.intersectsFrustum(frustum))
   draw()
   assert.ok(mesh.intersectsFrustum(frustum), 'no furniture yet')
+})
+
+test('a view sealed by walls skips only outdoor draw calls, including nested and split meshes', () => {
+  const scene = new T.Scene(), lens = camera(), sun = new T.DirectionalLight()
+  const terrain = new T.Mesh(), group = new T.Group(), tree = new T.Mesh(), lake = new T.Mesh(), creek = new T.LineSegments()
+  tree.material = new T.MeshPhysicalMaterial({ transmission: 1 })
+  lake.material.transparent = true
+  // One long road, cut into cells after the snapshot.
+  const xyz = new Float32Array(24002 * 9)
+  xyz.fill(500, xyz.length / 2)
+  terrain.geometry.setAttribute('position', new T.BufferAttribute(xyz, 3))
+  terrain.matrixAutoUpdate = false
+  group.add(tree, lake, creek)
+  const attached = new T.Mesh(), wall = new T.Mesh()
+  wall.material.userData.cabin = true
+  lens.add(attached)
+  scene.add(terrain, group, lens, wall)
+  const exterior = exteriorScenery(scene)
+  assert.equal(cullCells(scene), 2)
+  const table = new T.Mesh(), vase = new T.Mesh(), pane = new T.Mesh()
+  pane.material.transparent = true
+  vase.material = tree.material
+  group.add(table, vase, pane)
+  let target = null
+  const renderer = { renderLists: WebGLRenderLists(), shadowMap: { enabled: true, needsUpdate: true }, getRenderTarget: () => target }
+  const update = ridgeCulling(scene, renderer, sun, new Int16Array(201 ** 2), [], exterior)
+  skipStill(scene)(renderer, update.land)
+  const all = [terrain, terrain.children[0], attached, creek, table, wall, tree, vase, lake, pane]
+  const indoors = [attached, table, wall, vase, pane]
+  function draw(camera = lens) {
+    scene.updateMatrixWorld()
+    scene.onBeforeRender(renderer, scene, camera)
+    const list = renderer.renderLists.get(scene, 0)
+    list.init()
+    for (const mesh of all) list.push(mesh, mesh.geometry, mesh.material, 0, 0, null, camera)
+    list.finish()
+    scene.onAfterRender(renderer, scene, camera)
+    assert.ok(all.every(mesh => mesh.visible), 'the shadow pass still sees the whole scene')
+    return [...list.opaque, ...list.transmissive, ...list.transparent].map(item => item.object)
+  }
+  lens.position.copy(point(4.75, 4.9))
+  const wallAhead = point(6.37, 4.65, 1.25)
+  lens.lookAt(wallAhead)
+  update(lens.position, 720, 1, lens)
+  assert.deepEqual(draw(), indoors)
+  target = {}
+  assert.deepEqual(draw(), all, 'offscreen pass')
+  target = null
+  assert.deepEqual(draw(camera()), all, 'another camera')
+  for (const door of [point(3.22, 5.35), point(4.37, 6.8)]) {
+    lens.lookAt(door)
+    assert.deepEqual(draw(), all, 'a turn without changing the eye or the land revision')
+    lens.lookAt(wallAhead)
+    assert.deepEqual(draw(), indoors)
+  }
+  update(lens.position)
+  assert.deepEqual(draw(), all, 'the walls have not been drawn yet')
 })

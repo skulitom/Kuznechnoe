@@ -226,10 +226,23 @@ export function ridgeHorizon(heights, houses = []) {
   return { update, hidden, get x() { return now.x }, get z() { return now.z } }
 }
 
-export function ridgeCulling(scene, renderer, sun, heights, houses) {
+// Snapshot individual outdoor shapes before the flat is furnished or
+// players and their belongings join the scene. Groups can gain children.
+export function exteriorScenery(scene) {
+  const exterior = new WeakSet()
+  function visit(object) {
+    if (object.isCamera || object.userData.alive || object.userData.loose) return
+    if ((object.isMesh || object.isLine || object.isPoints) && !object.material.userData?.cabin) exterior.add(object)
+    for (const child of object.children) visit(child)
+  }
+  visit(scene)
+  return exterior
+}
+
+export function ridgeCulling(scene, renderer, sun, heights, houses, exterior) {
   const horizon = ridgeHorizon(heights, houses), identity = new Matrix4()
   const shadow = sun.shadow.getFrustum(), flat = flatSight()
-  let active = false, revision = 0, x, z, height, zoom
+  let active = false, revision = 0, x, z, height, zoom, camera
   // For each batch: how it is tested against the view, how far it can be seen, and what was
   // found out for the present place of the walker.
   const tests = [], reaches = [], found = []
@@ -249,6 +262,8 @@ export function ridgeCulling(scene, renderer, sun, heights, houses) {
   }
   scene.traverse(mesh => {
     if (!batchBox(mesh) || mesh.matrixAutoUpdate) return
+    // cullCells may have split an outdoor mesh into smaller pieces since.
+    if (exterior?.has(mesh.parent) && mesh.parent.geometry.attributes.position === mesh.geometry.attributes.position) exterior.add(mesh)
     mesh.hillAt = tests.length
     tests.push(mesh.intersectsFrustum)
     reaches.push(batchReach(mesh))
@@ -263,6 +278,9 @@ export function ridgeCulling(scene, renderer, sun, heights, houses) {
   // The renderer asks this for whatever stands still. The answer holds until the revision changes.
   const land = {
     get revision() { return active && !renderer.getRenderTarget() ? revision : 0 },
+    hiddenScenery(eye) {
+      return exterior && active && camera && eye === camera && !renderer.getRenderTarget() && flat.closed(camera) ? exterior : null
+    },
     hidden(box, mesh) {
       const reach = reaches[mesh.hillAt]
       return !!reach && beyond(box, reach(height, zoom)) || flat.hidden(box) || horizon.hidden(box)
@@ -270,6 +288,7 @@ export function ridgeCulling(scene, renderer, sun, heights, houses) {
   }
   return Object.assign((eye, tall = 0, closer = 1, inside = null) => {
     active = !!eye
+    camera = inside
     if (!active) return
     const zoomed = tall !== height || closer !== zoom, changed = flat.update(eye, inside)
     if (!horizon.update(eye) && !zoomed && !changed) return

@@ -314,10 +314,23 @@ export function skipStill(scene) {
       }
       straight.length = 0
     }
+    // The walking view alone can be sealed in by the room. Filter its
+    // finished list, including nested meshes, without hiding shadow casters.
+    function omit(items, scenery) {
+      let n = 0
+      for (const item of items) if (!scenery.has(item.object)) items[n++] = item
+      items.length = n
+    }
     renderLists.get = (...rest) => {
       const list = get(...rest), { finish } = list
       if (!taught.has(list)) list.finish = () => {
         add(list)
+        const scenery = rest[0] === scene && land?.hiddenScenery?.(eye)
+        if (scenery) {
+          omit(list.opaque, scenery)
+          omit(list.transmissive, scenery)
+          omit(list.transparent, scenery)
+        }
         finish()
       }
       taught.add(list)

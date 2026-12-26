@@ -1,5 +1,6 @@
+import { Box3, Frustum, Matrix4, Vector3 } from 'three'
 import { flatDepth, flatHeight, flatStep, openings, roomAt, rooms, windowSpans } from './flatPlan.js'
-import { halfWidth, rise, stairBay, stairLocal } from './stairPlan.js'
+import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 
 const floor = stairBay.sill + flatStep * rise
 const c = Math.cos(stairBay.angle), s = Math.sin(stairBay.angle)
@@ -14,12 +15,22 @@ function exits(name) {
   const [l, a, r, b] = rooms[name]
   const gaps = openings.filter(o => o.vertical
     ? (o.at === l || o.at === r) && o.b > a && o.a < b
-    : (o.at === a || o.at === b) && o.b > l && o.a < r)
+    : (o.at === a || o.at === b) && o.b > l && o.a < r).map(o => ({ ...o }))
   const win = windowSpans[name]
   if (win) {
     const { from, to } = win
     if (from[0] === to[0]) gaps.push({ vertical: true, at: r, a: from[1], b: to[1] })
     else gaps.push({ vertical: false, at: from[1] < 0 ? a : b, a: from[0], b: to[0] })
+  }
+  for (const gap of gaps) {
+    const { vertical, at, a, b } = gap
+    const box = new Box3()
+    for (const edge of [a, b]) {
+      const [x, z] = stairPoint(halfWidth + (vertical ? at : edge), -flatDepth - (vertical ? edge : at))
+      box.expandByPoint(new Vector3(x, floor, z))
+      box.expandByPoint(new Vector3(x, floor + flatHeight, z))
+    }
+    gap.box = box.expandByScalar(.08)
   }
   return gaps
 }
@@ -74,5 +85,15 @@ export function flatSight() {
     for (const [a, b] of ways) if (!outside(a) && !outside(b)) return false
     return true
   }
-  return { update, hidden }
+  // A turn can uncover a window even if the eye stayed in place. Only a
+  // view missing every exit can discard scenery spanning the entire town.
+  const frustum = new Frustum(), view = new Matrix4()
+  function closed(camera) {
+    if (!room) return false
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth)
+    for (const gap of gaps[room]) if (frustum.intersectsBox(gap.box)) return false
+    return true
+  }
+  return { update, hidden, closed }
 }
