@@ -1174,6 +1174,13 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   const findMirror = pondFinder(lakes)
   let walking = false, lastPlane, lastTime = -Infinity, now = 0
   lake.onBeforeRender = function (renderer, scene, camera) {
+    // The lake and stream shaders replace the entire reflection with ice.
+    // Skip the second town render and start with a fresh mirror on thaw.
+    if (season.value.z === 1) {
+      lastFov = 0
+      testStream = false
+      return
+    }
     const gl = renderer.getContext()
     if (relight || !last.equals(camera.matrixWorld) || lastFov !== camera.fov) {
       // Only one reflection pass. Use the plane of the pond that fills most of the view.

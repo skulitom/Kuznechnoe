@@ -32,6 +32,7 @@ import { precipitation } from '../src/precipitation.js'
 import { animalGeometry } from '../src/animalModel.js'
 import { apartment } from '../src/apartment.js'
 import { batch } from '../src/shopBatch.js'
+import { water } from '../src/landscape.js'
 import { waterVisibility, reuseReflection } from '../src/waterVisibility.js'
 import { coarseIndex, cullCells, distantDetail, gridIndex, hazeCells, preparedDetail } from '../src/cellMeshes.js'
 import { carPlan } from '../src/carPlan.js'
@@ -1846,6 +1847,35 @@ test('water reuses short steps and small turns only until the next climb, zoom o
   camera.fov = 15
   camera.updateProjectionMatrix()
   assert.equal(step(0.15), false)
+})
+
+test('frozen lakes skip the reflected scene and the first thawed frame draws it again', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera()
+  camera.position.y = 30
+  camera.updateMatrixWorld()
+  const season = { value: new T.Vector3() }, streams = { lines: [], nearest() {} }
+  const { mirrors: [lake] } = water(scene, [], null, season, false, streams, {}, null,
+    { value: new T.Vector4() }, camera, { value: new T.Matrix4() }, { value: new T.Vector3() })
+  scene.updateMatrixWorld()
+  let draws = 0
+  const gl = { createQuery() {}, getQueryParameter() { return false } }
+  const renderer = {
+    getContext: () => gl, getRenderTarget() {}, setRenderTarget() {},
+    xr: {}, shadowMap: {}, state: { buffers: { depth: { setMask() {} } } },
+    render() { draws++ },
+  }
+  function draw(ice) {
+    season.value.z = ice
+    lake.onBeforeRender(renderer, scene, camera)
+    lake.onAfterRender(renderer)
+    return draws
+  }
+  assert.equal(draw(1), 0)
+  assert.equal(draw(0), 1)
+  camera.position.x += 10
+  camera.updateMatrixWorld()
+  assert.equal(draw(1), 1)
+  assert.equal(draw(0), 2)
 })
 
 test('reflection culling never blocks on the GPU or reuses a hidden view after a large move', () => {
