@@ -72,6 +72,20 @@ test('paper, a bouncing ball and breaking glass each disturb animals once at fir
   }
 })
 
+test('throwing bread or a sausage to the animals lets them come and eat', () => {
+  for (const id of ['borodinsky', 'sosiski']) {
+    const { reactions, check } = listeners()
+    const { toss, drops } = throwing(id, reactions.landing)
+    toss.press()
+    toss.step(1.4)
+    assert.equal(toss.release(), id)
+    const item = drops.get(1)
+    assert.ok(knocks(item)[0].hard > .35)
+    toss.step(item.time + 1)
+    check()
+  }
+})
+
 test('setting paper down quietly leaves the animals alone', () => {
   const { reactions, check } = listeners()
   const { toss } = throwing('tetrad', reactions.landing)

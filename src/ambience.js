@@ -28,7 +28,7 @@ import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
 import { climbLevel, climbSound, climbTakes } from './climbAudio.js'
-import { catTake, cryHeard, crySound, voiceTakes } from './catVoice.js'
+import { catTake, cryHeard, crySound, cryTakes, voiceTakes } from './catVoice.js'
 import { yardHeard, yardSound, yardTakes } from './yardVoice.js'
 import { cricketHeard, cricketSound } from './cricketSound.js'
 import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
@@ -790,8 +790,15 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     }
   }
 
+  const catSound = (kind, take) => ['cat' + kind + take, () => crySound(context, kind, take)]
+  let stockingHisses = false
   function expectCats() {
-    if (active) foley.prepareCats()
+    if (!active) return
+    foley.prepareCats()
+    if (!stockingHisses) {
+      stockingHisses = true
+      stage.stock(Array.from({ length: cryTakes }, (_, i) => catSound('hiss', i)))
+    }
   }
   // Always synthesize hisses. For the other calls use the recording when ready.
   async function meow({ kind, take, pitch, voice, bend, ...cat }) {
@@ -806,8 +813,11 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       stage.play(foley.cats, { ...mix, ...clip })
     } else {
       const now = context.currentTime
-      const buffer = await stage.sound('cat' + kind + take, () => crySound(context, kind, take))
-      if (!active || context.currentTime - now > .3) return
+      let buffer = stage.sound(...catSound(kind, take))
+      if (buffer.then) {
+        buffer = await buffer
+        if (!active || context.currentTime - now > .3) return
+      }
       stage.play(buffer, mix)
     }
     lastCry = kind

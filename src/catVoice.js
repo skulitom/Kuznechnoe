@@ -4,7 +4,7 @@
 // A trill is the rolled greeting that a cat gives with its mouth shut.
 import { bandpass, dice, even, path, puff, swell, tau } from './synth.js'
 import { clamp, fade } from './nearby.js'
-import { inSlices } from './frameBudget.js'
+import { atOnce, inSlices } from './frameBudget.js'
 
 const rate = 24000, count = 18
 // Three recordings per call, each with a full and a softer delivery.
@@ -139,7 +139,10 @@ export function* cryWave(kind, take, wave = new Float32Array(Math.round(1.2 * cr
   return even(wave, rate, .2 * gain, .8)
 }
 export function crySound(context, kind, take) {
-  return inSlices(function* () {
+  // A hiss is three short bursts of noise. If it wasn't prepared on
+  // approach, play it with the impact even on a page with no idle time.
+  const render = kind === 'hiss' ? atOnce : inSlices
+  return render(function* () {
     const wave = yield* cryWave(kind, take), buffer = context.createBuffer(1, wave.length, rate)
     buffer.getChannelData(0).set(wave)
     return buffer

@@ -1,3 +1,5 @@
+import { crumbs } from './birdPlan.js'
+import { treats } from './cookPlan.js'
 import { food } from './foodPlan.js'
 
 // Check height too, so something landing upstairs leaves the street below quiet.
@@ -27,7 +29,8 @@ export function itemReactions(world) {
     landing({ k, g }, at, hard) {
       if (g) alert('blast', at, 9)
       else if (k === 'samolyotik' || k === 'tetrad' || food(k)?.kind === 'wrapper') alert('paper', at, 1.8)
-      else if (hard > .35) alert('impact', at, 1 + 1.5 * hard)
+      // Hens peck at bread thrown into the yard and dogs go after meat.
+      else if (hard > .35 && !crumbs(k) && !treats.has(k)) alert('impact', at, 1 + 1.5 * hard)
     },
   }
 }

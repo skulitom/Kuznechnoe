@@ -304,7 +304,9 @@ test('a cry has the pitch and the mouth of a cat, and starts and ends in silence
   for (const kind of cryKinds) {
     const takes = []
     for (let take = 0; take < cryTakes; take++) {
-      const buffer = await crySound(context, kind, take), wave = buffer.getChannelData(0), rate = 24000
+      const sound = crySound(context, kind, take)
+      if (kind === 'hiss') assert.ok(sound.getChannelData, 'the first hiss can play in the impact frame')
+      const buffer = await sound, wave = buffer.getChannelData(0), rate = 24000
       assert.ok(buffer.duration > .35 && buffer.duration < 1.3)
       const peak = wave.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
       assert.ok(peak > .1 && peak < .81, `${kind} ${peak}`)
