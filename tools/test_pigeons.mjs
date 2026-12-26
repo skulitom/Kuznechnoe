@@ -132,6 +132,16 @@ test('a handful falls the same way for everybody, in front of the feet', () => {
   assert.equal(readFeed('null'), undefined)
 })
 
+test('seeds from a neighbour start at the window and bring pigeons down to the pavement', () => {
+  const { life, run } = scene()
+  life.strew({ ...shot(), hand: 4.25 })
+  assert.ok(life.grain.every(c => c.y === 4.25))
+  run(1.2)
+  assert.ok(life.grain.every(c => Math.abs(c.y - .006) < 1e-6))
+  run(12)
+  assert.ok(life.feeding(0, 0) > 0 && life.grain.length < perHandful)
+})
+
 test('pigeons notice the seeds, come over, peck, and the seeds go one by one', () => {
   const place = scene(), { life, run, s } = place
   assert.equal(place.pigeons.length, 8)

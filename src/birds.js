@@ -517,7 +517,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
   // ----- Sunflower seeds -----
   // `shot` is a handful from feedPlan.js, thrown by the player or by a friend.
   function strew(shot) {
-    const [x, z] = middle(shot), hand = stand(shot.x, shot.z) + 1.05, at = [shot.x - .4 * sin(shot.yaw), hand, shot.z - .4 * cos(shot.yaw)]
+    const [x, z] = middle(shot), hand = shot.hand ?? stand(shot.x, shot.z) + 1.05, at = [shot.x - .4 * sin(shot.yaw), hand, shot.z - .4 * cos(shot.yaw)]
     let meal = meals.find(m => near(m, { x, z }, oneMeal))
     if (!meal) meals.push(meal = { id: `m${served++}`, x, z, handfuls: 0, left: 0 })
     Object.assign(meal, { x, z, last: time, handfuls: meal.handfuls + 1, seed: shot.seed })
