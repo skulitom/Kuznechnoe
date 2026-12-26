@@ -24,7 +24,7 @@ import { earshot } from './nearbySound.js'
 import { footing } from './footing.js'
 import { mouthful } from './foragePlan.js'
 import { rodId } from './fishPlan.js'
-import { kitchenRows, stormRain, walkFoley } from './walkFoley.js'
+import { hearthLoop, kitchenRows, stormRain, walkFoley } from './walkFoley.js'
 import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
@@ -595,28 +595,38 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   }))(state, heard)
   function syncHearth() {
     const level = active && burning && state.mode === 'walk' ? hearthLevel(burning) * (indoors(state.x, state.z) ? .35 : 1) : 0, time = context.currentTime
-    if (level < .0015) {
-      if (!blaze) return
-      blaze.gain.gain.setTargetAtTime(0, time, .2)
-      blaze.src.stop(time + 1.2)
+    const recording = level >= .0015 && foley.hearth()
+    // Keep the fire audible through a slow load. Let the old source fade
+    // as the recording comes in, or as the last coals go out.
+    if (blaze && (level < .0015 || recording && recording !== blaze.src.buffer)) {
+      const { src, gain } = blaze
+      gain.gain.setTargetAtTime(0, time, .2)
+      playing.add(src)
+      src.onended = () => playing.delete(src)
+      src.stop(time + 1.2)
       blaze = null
-      return
     }
+    if (level < .0015) return
     if (!blaze) {
       const src = context.createBufferSource(), tone = context.createBiquadFilter(), gain = context.createGain(), pan = context.createStereoPanner?.()
-      if (!fireBuffers.hearth) {
+      if (!recording && !fireBuffers.hearth) {
         const wave = hearthWave()
         fireBuffers.hearth = context.createBuffer(1, wave.length, hearthRate)
         fireBuffers.hearth.getChannelData(0).set(wave)
       }
-      src.buffer = fireBuffers.hearth
+      src.buffer = recording || fireBuffers.hearth
       src.loop = true
+      if (recording) {
+        fireBuffers.hearth = null
+        src.loopStart = hearthLoop.offset
+        src.loopEnd = hearthLoop.offset + hearthLoop.duration
+      }
       tone.type = 'lowpass'
       gain.gain.value = 0
       const chain = src.connect(tone).connect(gain)
       if (pan) chain.connect(pan).connect(master)
       else chain.connect(master)
-      src.start(0, Math.random() * src.buffer.duration)
+      src.start(time, src.loopStart + Math.random() * (recording ? hearthLoop.duration : src.buffer.duration))
       blaze = { src, tone, gain, pan }
     }
     const { x, z, distance } = burning

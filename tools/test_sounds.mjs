@@ -535,6 +535,24 @@ test('brush and ice contacts load independently and do not repeat with the same 
   assert.deepEqual(requests, ['brush', 'glide'])
 })
 
+test('the campfire waits for a complete recording and retries only on request', async t => {
+  t.mock.method(console, 'warn', () => {})
+  const requests = []
+  const sounds = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: requests.length === 1 ? 14 : 14.16 }
+  })
+  assert.equal(sounds.hearth(), undefined)
+  await Promise.resolve()
+  await Promise.resolve()
+  assert.equal(sounds.hearth(), null)
+  sounds.retryMissing()
+  assert.equal(sounds.hearth(), undefined)
+  await Promise.resolve()
+  assert.equal(sounds.hearth().duration, 14.16)
+  assert.deepEqual(requests, ['hearth', 'hearth'])
+})
+
 test('winter only loads once on snow, varies throws and keeps runner loops away from the bangs', async () => {
   const requests = []
   const sounds = walkFoley(async name => {

@@ -7,6 +7,7 @@ export const contacts = 6, stride = .48, contactLength = .41
 export const brushes = 5, brushStride = .56, brushLength = .49
 // Leave matching audio either side of the loop for resampling.
 export const iceLoop = { offset: .1, duration: 2.4 }
+export const hearthLoop = { offset: .08, duration: 14 }
 export const mealRows = ['crunch', 'fruit', 'munch', 'berries', 'sip']
 export const mouthfuls = 3, mealStride = .80, mealLength = .74
 export const handlingRows = ['drawItem', 'stowItem', 'wrapper', 'uncap', 'fizz', 'coins']
@@ -82,6 +83,7 @@ const slots = {
   brush: [brushes, brushStride, brushLength],
   puddle: [contacts, stride, contactLength],
   glide: [1, 0, iceLoop.offset + iceLoop.duration],
+  hearth: [1, 0, hearthLoop.offset + hearthLoop.duration],
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
   handling: [handlingTakes * handlingRows.length, handlingStride, handlingLength],
   kitchen: [1, 0, 18.9],
@@ -169,6 +171,10 @@ export function walkFoley(read, random = Math.random) {
       const buffer = buffers.get('glide')
       if (buffer === null) return this.winter('sledIce')
       if (buffer) return { buffer, ...iceLoop }
+    },
+    hearth() {
+      ask('hearth')
+      return buffers.get('hearth')
     },
     prepareDeck() { ask('deck') },
     prepareMusic(recording) {

@@ -15,7 +15,7 @@ import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
 import { callKinds, callSound, callWatch } from '../src/farCalls.js'
 import { contacts, contactLength, stepRows, floorRows, trackRows, stride, brushes, brushStride, brushLength, iceLoop, stormRain, mouthfuls, mealLength, mealRows, mealStride,
   handlingRows, handlingTakes, handlingStride, handlingLength,
-  kitchenRows, kitchenTake, actions, actionTake,
+  kitchenRows, kitchenTake, actions, actionTake, hearthLoop,
   doorRows, doorTakes, doorStride, doorLength, deckRows, deckTake, waterRows, waterTake, winterRows, winterTake } from '../src/walkFoley.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
@@ -159,11 +159,13 @@ clips('meal', mealRows, mouthfuls, mealStride, mealLength, .13)
 clips('handling', handlingRows, handlingTakes, handlingStride, handlingLength, .1)
 clips('brush', ['leaves on sleeves'], brushes, brushStride, brushLength, .06)
 clips('puddle', ['shallow splash'], contacts, stride, contactLength, .035)
-const glide = decode('glide', 1)
-const from = Math.round(iceLoop.offset * rate), to = from + Math.round(iceLoop.duration * rate)
-assert.equal(glide.length, from + to)
-assert.ok(glide.every(v => Math.abs(v) < .7) && glide.some(v => Math.abs(v) > .15), 'ice slide level')
-assert.ok(Math.abs(glide[from] - glide[to - 1]) < .08, 'ice slide seam')
+for (const [name, { offset, duration }] of [['glide', iceLoop], ['hearth', hearthLoop]]) {
+  const loop = decode(name, 1)
+  const from = Math.round(offset * rate), to = from + Math.round(duration * rate)
+  assert.equal(loop.length, from + to, name)
+  assert.ok(loop.every(v => Math.abs(v) < .7) && loop.some(v => Math.abs(v) > .15), name + ' level')
+  assert.ok(Math.abs(loop[from] - loop[to - 1]) < .08, name + ' seam')
+}
 console.log(Object.keys(recorded).length * contacts, 'footsteps and splashes,', mealRows.length * mouthfuls, 'bites and sips checked')
 const doors = clips('doors', doorRows, doorTakes, doorStride, doorLength, .095, .95)
 console.log(doorRows.length * doorTakes, 'door and handling clips checked')
