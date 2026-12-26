@@ -40,7 +40,7 @@ const inRain = { grass: 18, earth: 13, leaves: 10, litter: 22, gravel: 20, balla
 
 // `wet` is 1 in rain, `damp` is 1 at the edge of a lake or a brook, and `depth` is the
 // water of a brook above the feet.
-export function tread(kind, { season = 1, wet = 0, damp = 0, depth = 0 } = {}) {
+function bare(kind, { season = 1, wet = 0, damp = 0, depth = 0 }) {
   if (kind === 'brook') {
     // The water pushes against the shins, and the stones of the bed are round and slimy.
     const deep = min(1, depth / .6)
@@ -63,6 +63,22 @@ export function tread(kind, { season = 1, wet = 0, damp = 0, depth = 0 } = {}) {
   return { ...firm, ...soft[kind], ...loose[kind], ...(kind === 'leaves' && { hold: 24, sink: .02 }), ...mud, ...(hold && { hold }) }
 }
 
+// Preserve the material and its natural cushioning for a fall. Only the
+// response of a step depends on the pair being worn.
+export function tread(kind, options = {}, ground) {
+  const natural = bare(kind, options)
+  const { shoes, season, wet } = options
+  const snowy = season === 3 && natural.sink >= snow.wood.sink
+  if (ground) {
+    ground.kind = snowy ? 'snow' : kind
+    ground.sink = natural.sink
+  }
+  if (shoes === 'rubber' && (kind === 'brook' || season !== 3 && (kind === 'bog' || kind === 'earth' && wet))) return firm
+  if (shoes === 'felt' && (snowy || kind === 'sand')) return firm
+  if (shoes === 'studs' && (kind === 'stone' || kind === 'wood')) return natural.sink ? { ...natural, hold: Infinity } : firm
+  return natural
+}
+
 // 1 at the water's edge and within reach of its waves, 0 further off or higher up. `shore`
 // is the nearest lake as { away, level }, `brook` the nearest stream as { dist, width, level }.
 export function dampness(y, shore, brook) {
@@ -75,12 +91,16 @@ export const wetnessOf = ({ s, shore = () => null, brook = () => null }) => (x, 
   max(raining(s.weather) ? 1 : s.weather === 'mist' ? .35 : 0, dampness(y, shore(x, z), brook(x, z)))
 
 // What the walker of `s` stands on right now. `stand` comes from the walker itself.
-export const treadOf = ({ s, underfoot, stand, shore = () => null, brook = () => null }) => () => {
-  if (flooring(s)) return firm
+export const treadOf = ({ s, underfoot, stand, shore = () => null, brook = () => null }) => ground => {
+  const floor = flooring(s)
+  if (floor) {
+    if (ground) { ground.kind = floor; ground.sink = 0 }
+    return firm
+  }
   const here = stand(), kind = underfoot(s, false, here)
   const wet = raining(s.weather) ? 1 : s.weather === 'mist' ? .35 : 0
   const stream = brook(s.x, s.z)
-  if (kind === 'brook') return tread(kind, { depth: stream ? stream.level - here.level : .2 })
+  if (kind === 'brook') return tread(kind, { shoes: s.shoes, depth: stream ? stream.level - here.level : .2 }, ground)
   const damp = kind === 'stone' || kind === 'wood' || kind === 'sand' ? dampness(here.level, shore(s.x, s.z), stream) : 0
-  return tread(kind, { season: s.season, wet, damp })
+  return tread(kind, { season: s.season, shoes: s.shoes, wet, damp }, ground)
 }

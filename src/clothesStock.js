@@ -5,6 +5,9 @@ import {
 } from './clothesPlan.js'
 import { shopkeeper } from './sunStock.js'
 import { bright, cycle, side, spread } from './shopKit.js'
+import { shoeTickets } from './clothesPrint.js'
+import { shoeNames, shoeRack } from './shoes.js'
+import { story } from './gameMode.js'
 
 const chrome = 0xb9bdbf, wire = 0xe9eae8, black = 0x23242a, white = 0xf6f5f0, wood = 0xe0bd88, wine = 0x5e2a25
 const light = bright(1.2), shade = bright(0.5)
@@ -298,7 +301,49 @@ export const pair = (w, t, y, v, color, sole, more = {}) => {
   for (const s of [-1, 1]) shoe(w, t + s * k * (out ? 0.05 : 0.014), y, v + s * k * (out ? 0 : 0.055), color, sole, more)
 }
 
-function* shoeWall(w, long, rack) {
+// Replace the pair directly over the card. Nothing sticks out into the aisle.
+function fittingPair(w, t, y, card) {
+  if (!card || Math.abs(card.y - y) > .04) return false
+  const [x, , d] = w.at(t, y, .4)
+  if (Math.hypot(x - card.x, d - card.d) > .06) return false
+  w.box(t, y - .053, .389, .244, .109, .013, wine)
+  w.art(card, t, y - .053, .398, .24, .105)
+  w.box(t, y - .005, .389, .045, .021, .022, chrome)
+  if (card.id === 'studs') {
+    pair(w, t, y + .011, .2, 0x35536b, 0xf1f1ec)
+    for (const s of [-1, 1]) {
+      const a = t + s * .014, d = .2 + s * .055
+      w.box(a, y + .021, d, .269, .023, .096, wine)
+      for (let i = -2; i <= 2; i++) {
+        w.rod(a + i * .055, y + .006, d, .009, .013, chrome)
+        w.ball(a + i * .055, y + .022, d + .048, .009, .009, .004, chrome)
+      }
+      for (const q of [-1, 1]) {
+        w.box(a + q * .079, y + .042, d, .022, .049, .104, wine)
+        w.box(a + q * .079, y + .064, d, .022, .01, .093, wine)
+      }
+      for (let i = 0; i < 3; i++) w.box(a - .024 * i, y + .096 - i * .009, d, .007, .008, .063, white)
+    }
+  } else if (card.id === 'rubber') {
+    pair(w, t, y, .2, 0xcf8424, 0x3a3025, { boot: .27, out: true })
+    for (const s of [-1, 1]) {
+      w.rod(t + s * .05, y + .285, .135, .048, .022, wine)
+      w.rod(t + s * .05, y + .12, .135, .0475, .012, 0x98501f)
+      w.box(t + s * .05, y + .315, .183, .029, .055, .007, 0xffbc4c)
+    }
+  } else {
+    for (const s of [-1, 1]) {
+      const a = t + s * .051
+      w.box(a, y + .013, .2, .098, .026, .268, 0xb59062)
+      w.ball(a, y + .053, .257, .05, .039, .086, wine)
+      w.ball(a, y + .077, .205, .05, .03, .024, 0xf3dfba)
+      for (let j = 0; j < 4; j++) w.ball(a, y + .068, .33, .003, .018, .005, 0xf3dfba, 0, j * Math.PI / 4)
+    }
+  }
+  return true
+}
+
+function* shoeWall(w, long, rack, card) {
   w.slats(0, long, 0.1, 2.4)
   for (const [j, [y, kind]] of rack.entries()) {
     yield
@@ -306,6 +351,7 @@ function* shoeWall(w, long, rack) {
     w.basket(0, long, y - 0.02, 0.38, 0.05)
     const n = Math.floor(long / (kind === 'boots' ? 0.23 : 0.29))
     spread(0.02, long - 0.02, n, (t, i) => {
+      if (fittingPair(w, t, y, card)) return
       if ((i * 5 + j * 3) % 13 === 7) return
       const k = i * 3 + j
       if (kind === 'boots') pair(w, t, y, 0.2, cycle([0x1b1c20, 0x24262c, 0x25427c, 0x6d1f33, 0x1f2126, 0xc99b3e], k), 0x17181b, { boot: 0.24 })
@@ -318,21 +364,22 @@ function* shoeWall(w, long, rack) {
   }
 }
 
-export function* backRoom(kit) {
+export function* backRoom(kit, surface) {
   const { box, cylinder, produce, print } = kit
   headwear(kit)
   yield
   handbags(kit)
+  const cards = story() ? shoeTickets(surface, shoeRack, shoeNames) : {}
   {
     const w = side(kit, room.left, trainers.front, 1, 0), long = trainers.back - trainers.front
-    yield* shoeWall(w, long, [[0.34, 'garden'], [0.68, 'sport'], [0.98, 'sport'], [1.27, 'office'], [1.55, 'summer'], [1.86, 'boots']])
+    yield* shoeWall(w, long, [[0.34, 'garden'], [0.68, 'sport'], [0.98, 'sport'], [1.27, 'office'], [1.55, 'summer'], [1.86, 'boots']], cards.studs)
     yield
     w.basket(0, long, 0.04, 0.4, 0.2)
     spread(0.05, long - 0.1, 5, (t, i) => pair(w, t, 0.07, 0.22, cycle([0x7a3f9d, 0x2f74b8, 0xd44f93], i), 0xe8e4ee, { open: true }))
   }
   {
     const w = side(kit, boots.left, room.back, 0, -1), long = boots.right - boots.left
-    yield* shoeWall(w, long, [[0.34, 'office'], [0.66, 'sport'], [0.96, 'office'], [1.25, 'sport'], [1.54, 'summer'], [1.84, 'rubber']])
+    yield* shoeWall(w, long, [[0.34, 'office'], [0.66, 'sport'], [0.96, 'office'], [1.25, 'sport'], [1.54, 'summer'], [1.84, 'rubber']], cards.rubber)
     yield
     w.basket(0, long / 2, 0.04, 0.4, 0.2)
     w.basket(long / 2, long, 0.04, 0.4, 0.2)
@@ -351,6 +398,7 @@ export function* backRoom(kit) {
       w.box(long / 2, y - 0.01, 0.19, long, 0.02, 0.38, white)
       const layers = [3, 4, 4, 4, 1][j], plush = j === 4
       spread(0.02, long - 0.02, 8, (t, i) => {
+        if (fittingPair(w, t, y, cards.felt)) return
         for (let k = 0; k < layers - (i * 3 + j) % 2 * (layers > 1 ? 1 : 0); k++) {
           const color = cycle(felt, i * 2 + j * 3 + (k % 2) * 5)
           for (const s of [-1, 1]) {

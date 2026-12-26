@@ -1,0 +1,139 @@
+import { felt } from './falling.js'
+import { story } from './gameMode.js'
+
+const { min, max, hypot, round, ceil } = Math
+const pause = 6, longestBleed = 15
+const valid = (value, limit) => Number.isFinite(value) && value > 0 && value <= limit
+
+// The walker's jump comes back down at 7.4 m/s. Leave room for a step
+// down on the far side. Only a fall on exposed rock can open a cut.
+function landing(speed, kind, sink) {
+  const soft = kind === 'snow' || kind === 'bog' ? .09 : kind === 'sand' ? .04 : 0
+  const hit = felt(speed, max(soft, Number.isFinite(sink) ? sink : 0))
+  const sharp = (kind === 'stone' || kind === 'ballast') && hit >= 9.5
+  const bruise = hit > 11 ? min(100, round(2 + 1.65 * (hit - 11) ** 1.55)) : 0
+  return { bruise, bleed: sharp ? min(longestBleed, 7 + hit - 9.5) : 0 }
+}
+
+export function injuries({ s, sound = () => {}, saved }) {
+  let hp = 100, bleed = 0, wait = 0, cut = false, bruised = false, bandaged = false
+  let x = s.x, z = s.z, changed = false
+  const walking = () => story() && s.mode === 'walk'
+  const seated = () => s.seat && !s.seat.woken && !s.seat.fallen && !s.seat.snow && !s.seatMotion
+  const health = () => hp === 0 || hp === 100 ? hp : max(1, min(99, round(hp)))
+  const seconds = () => wait ? max(1, ceil(wait - 1e-9)) : 0
+  function pace() {
+    s.hurtRest = wait > 0
+    s.hurtPace = max(.45, .45 + .55 * hp / 100 - (bleed ? .08 : 0))
+  }
+
+  if (story() && Number.isFinite(saved?.health) && saved.health >= 0 && saved.health < 100) {
+    hp = saved.health
+    cut = saved.cut === true
+    bruised = !cut || saved.bruised === true
+    bandaged = cut && saved.bandaged === true
+    if (hp === 0) wait = valid(saved.wait, pause) ? saved.wait : pause
+    else if (cut && !bandaged && valid(saved.bleed, longestBleed)) bleed = saved.bleed
+  }
+  pace()
+
+  function reset() {
+    changed ||= hp !== 100
+    hp = 100
+    wait = bleed = 0
+    cut = bruised = bandaged = false
+    x = s.x
+    z = s.z
+    pace()
+  }
+
+  // At zero the walker has to catch their breath, even with no supplies.
+  function exhausted() {
+    hp = bleed = 0
+    wait = pause
+  }
+
+  function impact(speed, kind, sink) {
+    if (!walking() || wait || s.seat || s.swimming || s.wading || s.onShoulders || s.ride) return false
+    if (!Number.isFinite(speed) || speed < 9.5) return false
+    const hit = landing(speed, kind, sink)
+    if (!hit.bleed && !hit.bruise) return false
+    if (hit.bleed) {
+      cut = true
+      bandaged = false
+      bleed = max(bleed, hit.bleed)
+      hp -= 4
+    }
+    if (hit.bruise) {
+      bruised = true
+      hp -= hit.bruise
+    }
+    if (hp <= 0) exhausted()
+    pace()
+    changed = true
+    sound('ouch', s)
+    return true
+  }
+
+  function treat(dressed) {
+    if (!walking() || !bleed) return false
+    bleed = 0
+    bandaged = dressed
+    pace()
+    changed = true
+    sound('soothe', s)
+    return true
+  }
+  const rest = () => !!seated() && treat(false)
+  const bandage = () => treat(true)
+
+  function step(dt) {
+    const distance = hp < 100 ? hypot(s.x - x, s.z - z) : 0
+    x = s.x
+    z = s.z
+    if (!walking() || !Number.isFinite(dt) || dt <= 0) return false
+    if (hp === 100 && !changed) return false
+    // Reopening a saved walk starts in bed. Keep the wound until the
+    // walker can move, but let a forced rest finish even while waking.
+    if (s.seat?.woken) dt = min(dt, wait)
+    const before = health(), left = seconds(), bleeding = !!bleed
+    // A jump to a new place on the map is not a burst of running.
+    const speed = distance < 14 * dt ? distance / dt : 0
+    const moving = !seated() && (s.jump || s.climb || s.swimming || speed > .35)
+    if (bleed && seated()) rest()
+    // Spend only the part of this frame up to the next change, including
+    // when the last point is lost between two frames.
+    if (bleed) {
+      const rate = !moving ? .65 : speed > 4.25 ? 1.8 : 1.2
+      const time = min(dt, bleed, hp / rate)
+      hp -= rate * time
+      bleed -= time
+      dt -= time
+      if (hp < 1e-9) exhausted()
+      if (bleed < 1e-9) bleed = 0
+    }
+    if (wait) {
+      const time = min(dt, wait)
+      wait -= time
+      dt -= time
+      if (wait < 1e-9) {
+        wait = 0
+        hp = 35
+      }
+    }
+    if (dt > 0 && !moving && !wait && !bleed) {
+      hp += dt * (seated() ? 4 : .8)
+      if (hp >= 100 - 1e-9) reset()
+    }
+    pace()
+    const visible = changed || before !== health() || left !== seconds() || bleeding !== !!bleed
+    changed = false
+    return visible
+  }
+
+  return {
+    impact, step, reset, bandage, rest,
+    status: () => ({ health: health(), cut, bruised, bleeding: bleed > 0, bandaged, recovering: wait > 0, restSeconds: seconds() }),
+    record: () => hp === 100 ? null : { health: hp, cut, bruised, bleed, bandaged, wait },
+  }
+}

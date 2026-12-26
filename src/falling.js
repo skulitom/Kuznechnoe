@@ -2,8 +2,7 @@ import { clamp } from './landscape.js'
 
 // How the legs take a landing, by its speed in metres a second. A jump on the spot is nothing. Up to
 // four metres the knees do it. From there on they give way, and after more than seven metres the
-// walker lies on the back for a moment and looks at the sky. Nobody comes to harm in this walk,
-// whatever would happen in real life.
+// walker lies on the back for a moment and looks at the sky. These are the visible reactions to a landing.
 export const bends = 7.6, buckles = 12.2, sprawls = 16.6
 // Snow, moss and sand take a part of it. `sink` is how deep the boots go in.
 export const felt = (speed, sink = 0) => speed / (1 + 4 * sink)

@@ -407,6 +407,46 @@ export function clothesPrint(surface, parts) {
   return print
 }
 
+// Small fitting cards on cream stock. Both lines are printed on the same
+// ticket, so the writing stays in place when the language changes.
+export function shoeTickets(surface, rack, names) {
+  const width = 288, height = 128, ink = '#283740', paper = '#fff2c9', red = '#a33928'
+  const map = surface(width, height * rack.length, g => {
+    const { rect, line, shape, text, disc } = tools(g)
+    for (const { id } of rack) {
+      const [ru, en] = names[id]
+      rect(0, 0, width, height, paper)
+      rect(0, 7, width, 6, red)
+      rect(0, height - 11, width, 3, red)
+      rect(88, 22, 2, 85, red)
+      text(ru, 186, 45, 'bold 25px Georgia', ink, 177)
+      text(en, 186, 84, 'italic bold 22px Georgia', red, 174)
+      if (id === 'studs') {
+        shape(ink, [16, 39], [35, 39], [49, 49], [69, 54], [73, 63], [16, 63])
+        for (const x of [23, 42, 61]) shape(red, [x - 6, 67], [x + 6, 67], [x, 78])
+        line('#416887', 5, [15, 82], [73, 82])
+        for (const x of [25, 40]) line('#416887', 3, [x, 96], [x + 9, 88])
+      } else if (id === 'rubber') {
+        shape(ink, [18, 34], [44, 34], [46, 52], [67, 59], [72, 70], [18, 70])
+        rect(16, 26, 30, 6, red)
+        for (const y of [79, 93]) line('#336f78', 4, [12, y], [28, y + 5], [44, y], [60, y + 5], [76, y])
+      } else {
+        for (let i = 0; i < 3; i++) {
+          const a = i * Math.PI / 3, x = 15 * Math.cos(a), y = 15 * Math.sin(a)
+          line('#416887', 4, [32 + x, 43 + y], [32 - x, 43 - y])
+        }
+        shape(ink, [14, 64], [34, 70], [45, 59], [64, 62], [77, 74], [16, 74])
+        rect(14, 77, 63, 5, red)
+        for (let i = 0; i < 7; i++) disc(15 + i * 10, 92 + i % 2 * 7, 2.8, ink)
+      }
+      g.translate(0, height)
+    }
+  })
+  return Object.fromEntries(rack.map((pair, i) => [pair.id, {
+    ...pair, map, uv: [0, (i + .02) / rack.length, 1, .96 / rack.length],
+  }]))
+}
+
 // Beige tiles a third of a metre across, laid square to the walls.
 export function clothesFloorPrint(surface, room) {
   const scale = 96, wide = room.right - room.left, deep = room.back

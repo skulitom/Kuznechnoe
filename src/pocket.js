@@ -15,7 +15,8 @@ import { hookId, strandKind, wireId } from './strandTools.js'
 import { mapperId } from './mapperPlan.js'
 import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
-import { ownKey } from './gameMode.js'
+import { shoeRack } from './shoes.js'
+import { story, ownKey } from './gameMode.js'
 import { badges, collected, goals, sealed } from './badges.js'
 import { readEntry, tops } from './summitPlan.js'
 
@@ -212,6 +213,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // What is only carried for now, and belongs to the walk. It is never saved.
   const lent = new Set(), keepable = () => Object.fromEntries([...meals].filter(([id]) => !lent.has(id)))
   let pack = data.pack === true
+  let care = story() && data.care
+  const pairs = known(story() && data.pairs, shoeRack.map(pair => pair.id))
+  const fitted = known(story() && data.fitted, ['lens', 'felt'])
+  if (!pairs.has('felt')) fitted.delete('felt')
+  let shoes = pairs.has(data.shoes) ? data.shoes : 'street'
   // The day on which each rare rocket was last found, or 0 when it is back in its place.
   const hunted = Object.fromEntries(rareIds.filter(id => Number.isSafeInteger(data.hunted?.[id])).map(id => [id, data.hunted[id]]))
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
@@ -265,6 +271,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(meals.size > lent.size && { food: keepable() }),
       ...(fireIds.some(id => toasts[id] && meals.has(id)) && { toast: Object.fromEntries(fireIds.filter(id => toasts[id] && meals.has(id)).map(id => [id, toasts[id]])) }),
       ...(pack && { pack }),
+      ...(care && { care }),
+      ...(fitted.size && { fitted: [...fitted] }),
+      ...(pairs.size && { pairs: [...pairs], shoes }),
       ...(Object.keys(hunted).length && { hunted: { ...hunted } }),
       ...(visited.size && { visited: [...visited] }),
       ...(tasted.size && { tasted: [...tasted] }),
@@ -424,6 +433,35 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     useLens() {
       if (!lenses) return false
       lenses--
+      save()
+      return true
+    },
+    get care() { return care },
+    saveCare(record) {
+      if (!story()) return
+      care = record
+      save()
+    },
+    fitted: id => fitted.has(id),
+    retrofit(id) {
+      if (!story() || fitted.has(id)) return false
+      if (id === 'lens' ? !lenses : id !== 'felt' || !pairs.has(id)) return false
+      fitted.add(id)
+      save()
+      return true
+    },
+    get shoes() { return shoes },
+    hasPair: id => id === 'street' || pairs.has(id),
+    tryPair(id) {
+      if (!story() || !shoeRack.some(pair => pair.id === id)) return false
+      pairs.add(id)
+      shoes = id
+      save()
+      return true
+    },
+    wear(id) {
+      if (!story() || id !== 'street' && !pairs.has(id)) return false
+      shoes = id
       save()
       return true
     },
