@@ -2954,6 +2954,44 @@ test('the room nearest to the walker is ready first, and no room waits for the s
   assert.equal(log.at(-1), 'street 2')
 })
 
+test('the nearest street uses the full scale and tilt of the building', () => {
+  const block = new T.Group(), wall = new T.Mesh(), porch = new T.Mesh()
+  block.rotation.z = Math.PI / 2
+  block.scale.setScalar(3)
+  block.position.x = 50
+  block.add(wall)
+  block.updateMatrixWorld()
+  wall.geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 10, 0), 5)
+  porch.geometry.boundingSphere = new T.Sphere(new T.Vector3(10, 0, 0), 1)
+  assert.deepEqual(nearestFirst([porch, wall], { x: 0, z: 0 }), [wall, porch])
+  assert.equal(wall.geometry.boundingSphere.radius, 5)
+})
+
+test('street uploads follow a walker who leaves the starting area before the first pass finishes', async () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), sent = []
+  const street = x => {
+    const shape = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(7000 * 3), 3))
+    shape.computeBoundingSphere()
+    const mesh = new T.Mesh(shape)
+    mesh.position.x = x
+    scene.add(mesh)
+    return mesh
+  }
+  const blocks = [0, 10, 20, 80, 90, 100].map(street)
+  scene.updateMatrixWorld()
+  const renderer = {
+    shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+    render(scene) {
+      sent.push(scene.children[0].position.x)
+      camera.position.x = 100
+    },
+  }
+  // The last street gets its program just as the walker reaches it.
+  const queue = { there: mesh => mesh !== blocks.at(-1) || sent.length > 0 }
+  await drawLater(renderer, scene, camera, queue, () => blocks, [], undefined, async () => {})
+  assert.deepEqual(sent, [0, 100, 90, 80, 20, 10])
+})
+
 test('on a phone each room is prepared on the way to it, one after the other', async () => {
   const street = new T.Group(), asked = []
   street.position.z = 10

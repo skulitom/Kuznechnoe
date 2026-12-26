@@ -108,7 +108,8 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
       began = now()
     }
   }
-  async function send(surfaces, rest) {
+  async function send(surfaces, rest, moved) {
+    let sent = 0
     for (const part of portions(surfaces)) {
       for (const strokes of part.flatMap(strokesOf)) await inSlices(strokes)
       // Drawing one triangle still uploads every pixel of a new map.
@@ -132,6 +133,8 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
       }
       await rest(true)
       drawPart(renderer, scene, camera, part.filter(object => within(scene, object)), dot)
+      sent += part.length
+      if (moved?.()) return surfaces.slice(sent)
     }
   }
   function gap({ at }) {
@@ -147,12 +150,26 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
   // Only things with programs of their own can be drawn. Come back for the others.
   async function outdoors() {
     const rest = pace()
+    // A block away, a different street may be just behind the walker.
+    // Keep the order through turns and small steps, then reconsider only
+    // the unsent part, including anything whose program has arrived since.
+    let { x, z } = eye()
+    function moved() {
+      const here = eye()
+      return (here.x - x) ** 2 + (here.z - z) ** 2 >= 32 ** 2
+    }
     for (let left = streets(); left.length > 0;) {
       const some = [], others = []
       for (const object of left) (queue.there(object) ? some : others).push(object)
-      if (some.length > 0) await send(some, rest)
-      else await rest(true)
-      left = others
+      if (!some.length) {
+        await rest(true)
+        if (!moved()) continue
+      }
+      const remaining = some.length ? await send(some, rest, moved) : []
+      if (remaining) {
+        ;({ x, z } = eye())
+        left = nearestFirst(remaining.concat(others), { x, z })
+      } else left = others
     }
   }
   const built = [], sheets = new Map()
@@ -290,11 +307,12 @@ export function surfacesOf(roots, known = new Set()) {
 
 // The closest first, because the walk may turn around at once.
 export function nearestFirst(surfaces, { x, z }) {
+  const world = new Sphere()
   const gap = object => {
     const sphere = object.boundingSphere ?? object.geometry.boundingSphere
     if (!sphere) return 0
-    const { center, radius } = sphere, m = object.matrixWorld.elements
-    return Math.hypot(m[0] * center.x + m[8] * center.z + m[12] - x, m[2] * center.x + m[10] * center.z + m[14] - z) - radius
+    const { center, radius } = world.copy(sphere).applyMatrix4(object.matrixWorld)
+    return Math.hypot(center.x - x, center.z - z) - radius
   }
   return surfaces.map(object => [gap(object), object]).sort((a, b) => a[0] - b[0]).map(([, object]) => object)
 }
