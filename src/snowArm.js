@@ -14,13 +14,15 @@ export function snowArm(hand, arm, camera, pull, age, at) {
   const extend = smooth(age, 0, 2 * at), drop = smooth(age, .112, swingTime)
   const start = 1 - extend, narrow = 1 - smooth(camera.aspect, .52, .94)
   const h = .43 / camera.projectionMatrix.elements[5]
-  const x = (.55 - .09 * narrow + .055 * back + .09 * high) * start +
+  // Keep the winding hand away from the wide-angle edges where the
+  // ball stretches sideways and the wrist can disappear altogether.
+  const x = (.55 - .09 * narrow + .04 * back + .07 * high) * start +
     (.28 - .46 * high) * extend - .08 * high * drop
   // Let the glove clear the line of flight as the fingers unfold.
   const clear = .16 * smooth(age, at, at + .06)
   const y = (-.5 + .14 * narrow - .085 * back + .88 * high) * start +
     (-.27 - .28 * high) * extend + .12 * sin(extend * PI) - clear - 1.49 * drop
-  hand.position.set(h * x * Math.min(1.65, camera.aspect), h * y, -.43 + .06 * back * start - .19 * extend + .11 * drop)
+  hand.position.set(h * x * Math.min(1.3, camera.aspect), h * y, -.43 + .04 * back * start - .19 * extend + .11 * drop)
   hand.scale.setScalar(h * Math.min(2.45, camera.aspect * 3.1))
 
   // The forearm accelerates first. Keep the wrist cocked until just

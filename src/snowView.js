@@ -198,8 +198,8 @@ export function snowFlight(camera, releasePose) {
   const spin = new T.Quaternion(), axis = new T.Vector3(1, 0, 0)
   return (matrix, b) => {
     const t = b.age - b.held, f = 1 - smooth(t, 0, .1)
-    if (!f) return matrix.makeRotationX(b.age * 8).setPosition(b.x, b.y, b.z)
     let start = starts.get(b)
+    if (!start && !f) return matrix.makeRotationX(b.age * 8).setPosition(b.x, b.y, b.z)
     if (!start) {
       start = new T.Object3D()
       releasePose(start, b.held)
@@ -210,7 +210,8 @@ export function snowFlight(camera, releasePose) {
       starts.set(b, start)
     }
     position.set(b.x, b.y, b.z).addScaledVector(start.position, f)
-    spin.setFromAxisAngle(axis, b.age * 8).slerp(start.quaternion, f)
+    // Spin from the grip orientation so the snow texture never snaps back.
+    spin.setFromAxisAngle(axis, t * 8).multiply(start.quaternion)
     size.setScalar(1 + (start.scale.x - 1) * f)
     return matrix.compose(position, spin, size)
   }

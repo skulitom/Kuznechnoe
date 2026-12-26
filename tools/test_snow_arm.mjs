@@ -48,6 +48,17 @@ test('the glove rolls thumb up and the wrist stays aligned with its own forearm'
   }
 })
 
+test('the full wind-up keeps the glove in view on both wide and tall screens', () => {
+  for (const aspect of [390 / 844, 16 / 9, 844 / 390, 21 / 9]) {
+    const { draw, arm, ball, camera } = rig(aspect)
+    draw(1, 1)
+    const wrist = arm.getWorldPosition(new T.Vector3()).project(camera)
+    assert.ok(wrist.x > 0 && wrist.x < 1 && Math.abs(wrist.y) < 1, wrist.toArray().join(', '))
+    const grip = ball.getWorldPosition(new T.Vector3()).project(camera)
+    assert.ok(grip.x > 0 && grip.x < .7 && grip.y > 0 && grip.y < .5)
+  }
+})
+
 test('release matches the visible ball, even when turning or skipping the release frame', () => {
   for (const aspect of [390 / 844, 16 / 9, 844 / 390]) for (const [force, pull] of [[1, 0], [.04, .37], [.5, .61], [1, 1]]) {
     const { camera, ball, view, draw } = rig(aspect)
@@ -75,7 +86,10 @@ test('release matches the visible ball, even when turning or skipping the releas
     const moved = flight(new T.Matrix4(), b)
     assert.ok(moved.elements.every((v, i) => Math.abs(late.elements[i] - v) < 1e-6))
     advance(.11)
-    assert.deepEqual(flight(new T.Matrix4(), b), new T.Matrix4().makeRotationX(b.age * 8).setPosition(b.x, b.y, b.z))
+    const flying = flight(new T.Matrix4(), b), release = new T.Matrix4().extractRotation(first)
+    assert.deepEqual(new T.Vector3().setFromMatrixPosition(flying).toArray(), [b.x, b.y, b.z])
+    const spun = new T.Matrix4().makeRotationX(.11 * 8).multiply(release)
+    assert.ok(flying.elements.slice(0, 12).every((v, i) => Math.abs(spun.elements[i] - v) < 1e-6))
   }
 })
 
