@@ -1,8 +1,10 @@
 import { camps, logsAt } from './firePlan.js'
-import { isRest } from './foodPlan.js'
+import { isDevice, isRest } from './foodPlan.js'
 import { carried } from './items.js'
 import { story } from './gameMode.js'
-import { mapperId, mapperSpot } from './mapperPlan.js'
+import { dialId } from './dialPlan.js'
+import { mapperSpot } from './mapperPlan.js'
+import { angle, desk, inDutyRoom, level, powerHouse } from './powerHousePlan.js'
 import { slotOf } from './pocket.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { deckId, isTape } from './tapeList.js'
@@ -14,6 +16,11 @@ const { sin, cos, hypot } = Math
 // has none, so friends can all find one. Heights are above the ground.
 const [log] = logsAt(camps[1]), face = camps[1][2] - .95
 const [benchX, benchZ] = field.point(34.5, seats[1] + .8)
+const [x, z] = powerHouse.point(desk.x - .58, desk.d + .15)
+export const dialSpot = {
+  id: dialId, x, z, y: () => level + desk.top + .005, a: Math.PI - angle - .46, tall: .08, story: true,
+  reachable: inDutyRoom,
+}
 export const lost = [
   // Leaning on a log by the old campfire.
   { id: 'backpack', x: log.x + cos(face) * .55 - sin(face) * .33, z: log.z - sin(face) * .55 - cos(face) * .33, a: face + Math.PI, up: 0, tall: .3 },
@@ -27,14 +34,14 @@ export const lost = [
   // In winter there are discs at the top of good hills, pointing the way down.
   ...[[1036, 914, 2.25], [1190, 430, 2], [-463.5, -474, 2.94], [-89, -471.5, 4.98], [236, 936, 4.47]].map(([x, z, a]) => ({ id: discId, x, z, a, up: 0, tall: .05, winter: true })),
   // In the story, a map that somebody has thrown out.
-  mapperSpot,
+  mapperSpot, dialSpot,
 ]
 
 // Pockets hold ten different things, however many there are of each, and the
 // backpack makes that twenty. Everything empty counts as one thing, and so do
 // all the mushrooms, all the fish, all the radio parts and all the rare rockets. The cassette player
 // has a handle, the map a clip, and cassettes hardly take any room, so they always fit. Whoever already carries more keeps it all.
-const light = id => id === 'snowball' || id === deckId || id === mapperId || isTape(id)
+const light = id => id === 'snowball' || id === deckId || isDevice(id) || isTape(id)
 const alike = (a, b) => slotOf(a) === slotOf(b)
 export const space = bag => bag.pack ? 20 : 10
 export const kinds = (s, bag) => carried(s, bag).filter((i, n, all) => !light(i.id) && (i.count !== 0 || i.held) && n === all.findIndex(j => alike(i.id, j.id)))
@@ -57,7 +64,7 @@ export function lostPlay({ s, player, bag, ground, hidden = [] }) {
     return { ...it, y: Math.max(y, (at(.4, 0) + at(-.4, 0)) / 2), tip: Math.atan((at(.4, 0) - at(-.4, 0)) / .8), bank: Math.atan((at(0, .17) - at(0, -.17)) / .34) }
   })
   // A hidden cassette is found once, and then it is gone from there for good. So is the map.
-  const has = (id, { winter, day, story: told } = {}) => winter && s.season !== 3 || told && !story() || (id === mapperId ? bag.noted.devices.has(id) : isTape(id) ? bag.noted.tapes.has(id) : day !== undefined ? bag.hunted(id) === day : id === 'backpack' ? bag.pack : bag.portions(id) > 0)
+  const has = (id, { winter, day, story: told } = {}) => winter && s.season !== 3 || told && !story() || (isDevice(id) ? bag.noted.devices.has(id) : isTape(id) ? bag.noted.tapes.has(id) : day !== undefined ? bag.hunted(id) === day : id === 'backpack' ? bag.pack : bag.portions(id) > 0)
   s.lost = spots
   function target() {
     if (s.mode !== 'walk' || s.swimming || player.climbing || s.seat || s.onShoulders) return
@@ -65,7 +72,7 @@ export function lostPlay({ s, player, bag, ground, hidden = [] }) {
       const { id, x, y, z, tall } = spot
       if (has(id, spot)) return
       const dx = x - s.x, dz = z - s.z, far = hypot(dx, dz)
-      if (far > 2.3 || Math.abs(y - player.surface(s.x, s.z)) > 1.6) return
+      if (far > 2.3 || spot.reachable && !spot.reachable(s.x, s.z) || Math.abs(y - player.surface(s.x, s.z)) > 1.6) return
       const dy = y + tall - player.surface(s.x, s.z) - 1.55, d = hypot(far, dy), c = cos(s.pitch)
       return far < .5 || (-dx * sin(s.yaw) * c - dy * sin(s.pitch) - dz * cos(s.yaw) * c) / d > .93
     })

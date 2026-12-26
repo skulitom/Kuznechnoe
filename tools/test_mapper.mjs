@@ -87,12 +87,12 @@ test('the device lies by the old television, clear of everything else, and only 
   // Whoever has found it does not find another one, not even after giving it away.
   bag.note('devices', mapperId)
   assert.equal(find(), undefined)
-  assert.equal(lost.filter(l => l.story).length, 1)
+  assert.equal(lost.filter(l => l.story && l.id === mapperId).length, 1)
   store.clear()
 })
 
 test('it always fits in the bag, there is one of it, and friends name it by its number', () => {
-  assert.equal(foodIds.at(-1), mapperId)
+  assert.equal(foodIds[493], mapperId)
   assert.equal(food(mapperId).way, 'map')
   assert.ok(single(mapperId))
   const bag = pocket()

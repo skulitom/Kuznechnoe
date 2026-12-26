@@ -20,6 +20,9 @@ import { popperView } from './popperView.js'
 import { looseRockView } from './looseRockView.js'
 import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
+import { story } from './gameMode.js'
+import { pickerGlade, pickerGladeAt, pickerPlay } from './pickerPlan.js'
+import { pickerView } from './pickerView.js'
 import { notesView } from './notes.js'
 import { postersView } from './posterView.js'
 import { lostView } from './lostModel.js'
@@ -739,7 +742,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     return !brush(x, z)
   }
   await rest()
-  const mushrooms = mushroomSpots(everyTree, floor, forestFloor, glades, ({ x, z }) => {
+  const picker = story() ? pickerPlay(floor, reduced) : null
+  if (picker) glades.push(pickerGlade)
+  const mushroomGround = picker ? (x, z) => pickerGladeAt(x, z) || forestFloor(x, z) : forestFloor
+  const mushrooms = mushroomSpots(everyTree, floor, mushroomGround, glades, ({ x, z }) => {
     grassVisibility.part(x, z, .5)
     field.part(x, z, .5)
     partPlants(lowPlants, x, z, .24)
@@ -904,6 +910,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const cats = neighbourhoodCats(scene, H, trodden)
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
+  const showPicker = picker ? pickerView(scene, floor, materials.prepare) : null
   const showNotes = notesView(scene, reduced), showPosters = postersView(scene, reduced), showLost = lostView(scene), showTapes = tapeView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
   const showSnow = snowView(scene, camera, trodden, reduced)
   let showTreads
@@ -939,7 +946,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const gatherMist = mistOver(climate, async () => {
     const land = inSlices(layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) }))
-    if (materials.addMist()) await changePrograms(renderer, scene, camera, material => !!materials.variant(material))
+    const change = materials.mistPrograms()
+    if (change) await changePrograms(renderer, scene, camera, change)
     return land
   })
   const view = new T.Vector3(),
@@ -1181,6 +1189,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value)
     showCooking(state.pot, others, mode === 'walk' && updateStairs.furnish.at.visible ? camera.position : null, time, state.season)
     showNotes(state)
+    showPicker?.(state, picker.pose)
     showPosters(state)
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
     if (state.rub) showWash ??= washView(scene)
@@ -1411,6 +1420,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   rock.tops = drawnTops(seen, H, rock.barred)
   return {
     cats,
+    picker,
     snakes,
     insects,
     dragonflies,

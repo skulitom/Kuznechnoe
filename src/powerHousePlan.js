@@ -1,4 +1,6 @@
 import { periods, skies } from './conditions.js'
+import { sockets } from './dialPlan.js'
+import { story } from './gameMode.js'
 import { powered } from './powerCut.js'
 import { shopFloor } from './shopFloor.js'
 import { garageId } from './substationPlan.js'
@@ -90,6 +92,8 @@ export function zoneOf(x, d) {
 // Floor boards in the front rooms, tiles in the corridors and behind them.
 export const powerHouse = { ...plan, floorAt(x, z) { const p = plan.coords(x, z); return p && zoneOf(...p) !== 'front' ? 'tile' : 'boards' } }
 
+export const inDutyRoom = (x, z) => powerHouse.inside(x, z) && powerHouse.coords(x, z)[1] < 3.4
+
 // The bank behind the building would come up through its floor. The survey's grid is 4 m wide.
 export function gradePowerHouse(raw) {
   const n = sqrt(raw.length), grid = 5600 / (n - 1)
@@ -157,7 +161,10 @@ const pegs = helmets.map(({ spot }) => at(...spot)), knobs = keys.flatMap(({ spo
 export function houseAction(s, eye, taken = []) {
   if (!ready(s) || !powerHouse.inside(s.x, s.z)) return
   const call = off(s, eye, phoneAt)
-  if (call.away < 1.75 && call.off < 0.24) return { act: s.dutyPhoneOpen ? s.dutyDialOpen || s.dutyDialSwing || s.dutyDialled ? 'hang' : 'dial' : 'lift', off: call.off }
+  if (call.away < 1.75 && call.off < 0.24) {
+    const busy = s.dutyDialOpen || s.dutyDialSwing || s.dutyDialled || s.dutyLine?.full
+    return { act: !s.dutyPhoneOpen ? 'lift' : busy ? 'hang' : 'dial', off: call.off }
+  }
   if (s.seat) return
   let best
   const offer = (act, n, o) => { if (!best || o < best.off) best = { act, n, off: o } }
@@ -181,35 +188,48 @@ const moving = ['dutyPhoneSwing', 'dutyDialSwing', 'dutyPhoneOpen', 'dutyDialOpe
 // With an aerial listening beside the telephone the line is not dead, and whoever lifts the receiver
 // is heard. Nobody speaks. There are short tones in three groups, over and over: as many as the
 // number of the season, of the time of day and of the weather that somebody has chosen.
-const beside = 4
+const beside = 4, atPhone = p => hypot(p.x - phoneAt.x, p.z - phoneAt.z) < 3.2
 export const onLine = s => !!s.deck?.air && hypot(s.deck.x - phoneAt.x, s.deck.z - phoneAt.z) < beside && Math.abs(s.deck.y - phoneAt.y) < 2.5
 export const groups = s => [s.season + 1, max(0, periods.indexOf(s.timeOfDay)) + 1, max(0, skies.indexOf(s.weather)) + 1]
-function speak(s, dt, sound) {
-  const there = s.dutyPhoneOpen && s.dutyPhoneSwing === 1 && !s.dutyDialOpen && powered(s) && onLine(s)
-  if (!there) return void delete s.dutyLine
-  if (!s.dutyLine) {
-    s.dutyLine = { wait: 2.2, group: -1, left: 0, lit: 0 }
-    sound('pickup', phoneAt)
-  }
-  s.dutyCall = 0
-  const line = s.dutyLine
+// Return true in the gap after the last group.
+export function stepTones(s, line, dt, sound, at) {
   line.lit = max(0, line.lit - dt)
   if ((line.wait -= dt) > 0) return
   if (line.left > 0) {
-    sound('pip', phoneAt)
+    sound('pip', at)
     line.lit = 0.2
     line.left--
     line.wait += 0.42
   } else {
-    line.group = (line.group + 1) % 3
-    line.left = groups(s)[line.group]
+    if (++line.group === 3) return true
+    line.left = line.hour && line.group === 1 ? periods.indexOf(line.hour) + 1 : (line.tones ?? groups(s))[line.group]
     line.wait += line.group ? 0.9 : 2.4
   }
 }
+function speak(s, dt, sound, dial) {
+  const there = s.dutyPhoneOpen && s.dutyPhoneSwing === 1 && !s.dutyDialOpen && powered(s) && onLine(s)
+  if (!there) return void delete s.dutyLine
+  const full = dial === sockets.length && story()
+  if (s.dutyLine?.full !== full) {
+    if (!s.dutyLine) sound('pickup', phoneAt)
+    s.dutyLine = { wait: 2.2, group: -1, left: 0, lit: 0, full, tones: full ? groups(s) : null }
+  }
+  s.dutyCall = 0
+  const line = s.dutyLine
+  if (!stepTones(s, line, dt, sound, phoneAt)) return
+  line.group = -1
+  if (!line.tones) return
+  if (!line.hour) line.hour = line.tones[1] === 1 ? 'night' : 'morning'
+  else {
+    if (atPhone(s)) s.lastCall = line.tones
+    delete line.hour
+    line.tones = null
+  }
+}
 // The dial runs round by itself and stops. Whoever leaves puts the receiver down.
-export function advanceHouse(s, dt, reduced, friends = [], sound = () => {}) {
-  const before = moving.map(key => s[key]).join()
-  if (s.dutyPhoneOpen && ![s, ...friends].some(p => hypot(p.x - phoneAt.x, p.z - phoneAt.z) < 3.2)) s.dutyPhoneOpen = false
+export function advanceHouse(s, dt, reduced, friends = [], sound = () => {}, dial) {
+  const before = moving.map(key => s[key]).join(), hour = s.dutyLine?.hour, busy = s.dutyLine?.full
+  if (s.dutyPhoneOpen && ![s, ...friends].some(atPhone)) s.dutyPhoneOpen = false
   if (!s.dutyPhoneOpen) s.dutyDialOpen = s.dutyDialled = false
   const go = (key, open, rate) => {
     const old = s[key] || 0, target = open ? 1 : 0
@@ -220,9 +240,9 @@ export function advanceHouse(s, dt, reduced, friends = [], sound = () => {}) {
   for (const { open, at } of keys) go(at, s[open], 12)
   // The number is dialled: it rings for a while, but there is nobody at the other end.
   if (s.dutyDialSwing === 1) { s.dutyDialOpen = false; s.dutyDialled = true; s.dutyCall = ringing }
-  speak(s, dt, sound)
+  speak(s, dt, sound, dial)
   if (s.dutyCall) s.dutyCall = s.dutyPhoneOpen ? max(0, s.dutyCall - dt) : 0
-  return before !== moving.map(key => s[key]).join()
+  return before !== moving.map(key => s[key]).join() || hour !== s.dutyLine?.hour || busy !== s.dutyLine?.full
 }
 // How far round the dial is while three figures are dialled: up to the stop and back, slower.
 export const figures = [7, 3, 9]

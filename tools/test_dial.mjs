@@ -1,0 +1,169 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { canSet, dialId, readSockets, sharedDial, sockets } from '../src/dialPlan.js'
+import { loadPreferences, savePreference } from '../src/conditions.js'
+import { play } from '../src/gameMode.js'
+import { pocket } from '../src/pocket.js'
+import { dialSpot, fits, lostPlay } from '../src/lostPlan.js'
+import { level, powerHouse } from '../src/powerHousePlan.js'
+import { partField, partSpots } from '../src/partField.js'
+import { foragePlay } from '../src/forage.js'
+import { foodCount, foodIds, roomFor, single } from '../src/foodPlan.js'
+import { passOn, position, readPosition, walkParty } from '../src/walkParty.js'
+import { tossPlay } from '../src/toss.js'
+import { readThing, writeThing } from '../src/tossPlan.js'
+import { installCanvas } from './pageParts.mjs'
+
+const memory = () => {
+  const saved = new Map()
+  return { getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) }
+}
+const stand = { mode: 'walk', season: 1, x: 0, z: 0, yaw: 0, pitch: 0, jump: 0, crouch: 0, immersion: 0, bob: 0, fling: Infinity }
+const player = { surface: () => level, climbing: false, onRoof: false }
+test.beforeEach(() => play('tuesday'))
+test.afterEach(() => play('explore'))
+
+test('story links cannot turn the controls, including on a returning walk', () => {
+  const browser = { localStorage: memory(), sessionStorage: memory(), location: new URL('https://example.test/?game=tuesday&time=night&weather=rain&season=winter&event=new-year') }
+  const fresh = { season: 1, timeOfDay: 'morning', weather: 'clear', event: 'none', labels: true }
+  assert.deepEqual(loadPreferences(browser), fresh)
+  savePreference('season', 2, browser)
+  savePreference('timeOfDay', 'evening', browser)
+  assert.deepEqual(loadPreferences(browser), { ...fresh, season: 2, timeOfDay: 'evening' })
+  play('explore')
+  assert.deepEqual(loadPreferences(browser), { season: 3, timeOfDay: 'night', weather: 'rain', event: 'new-year', labels: true })
+})
+
+test('an instrument is in reach from the room, never through the wall, and a full bag can take it', () => {
+  const bag = pocket(), ground = player.surface
+  const [x, z] = powerHouse.point(2.18, 2.3)
+  const s = { ...stand, x, z, yaw: 3.103, pitch: .584 }
+  const finds = lostPlay({ s, player, bag, ground })
+  assert.equal(finds.target()?.id, dialId)
+  const outside = powerHouse.point(2.18, -.2)
+  assert.equal(dialSpot.reachable(...outside), false)
+  play('explore')
+  assert.equal(finds.target(), undefined)
+  play('tuesday')
+  for (const id of foodIds.slice(0, 30)) bag.buyFood(id)
+  assert.ok(single(dialId) && fits(s, bag, dialId))
+  assert.ok(bag.takeDial())
+  assert.equal(finds.target(), undefined)
+  assert.ok(!bag.takeDial())
+  assert.equal(bag.portions(dialId), 1)
+})
+
+test('every socket has alternative sources, with a reachable first part in the room', () => {
+  const all = partSpots()
+  play('explore')
+  const old = partSpots()
+  for (const id of sockets) assert.ok(old.filter(p => p.food === id).length > 1)
+  assert.deepEqual(all.slice(0, old.length), old)
+  play('tuesday')
+  const more = partField(player.surface, undefined, all)
+  const first = all[old.length]
+  const [x, z] = powerHouse.point(2.18, 2.3)
+  const s = { ...stand, x, z, yaw: Math.atan2(x - first.x, z - first.z), pitch: .64 }
+  const playParts = foragePlay({ s, player, plants: [], more, basket: () => true })
+  assert.equal(playParts.target()?.food, sockets[0])
+  assert.equal(playParts.pick(), sockets[0])
+  assert.equal(playParts.target(), undefined)
+})
+
+test('parts click in and come back one at a time, with one save per operation', () => {
+  const save = memory(), load = () => pocket(undefined, () => save)
+  let bag = load()
+  sockets.forEach(id => bag.buyFood(id))
+  assert.equal(bag.fitDial(sockets[0]), false)
+  bag.takeDial()
+  assert.equal(bag.fitDial(sockets[1]), false)
+  assert.equal(bag.fitDial(), false)
+  for (const [i, part] of sockets.entries()) {
+    assert.ok(bag.fitDial(part))
+    assert.equal(bag.fitDial(part), false)
+    bag = load()
+    assert.equal(bag.dial, i + 1)
+    assert.equal(bag.portions(part), 0)
+    assert.equal(bag.portions(dialId), 1)
+    assert.deepEqual(bag.state().dialParts, sockets.slice(0, i + 1))
+  }
+  for (const part of sockets.toReversed()) {
+    assert.ok(bag.fitDial())
+    bag = load()
+    assert.equal(bag.portions(part), 1)
+  }
+  assert.equal(bag.dial, 0)
+  assert.equal(bag.fitDial(), false)
+  assert.deepEqual(readSockets([sockets[0], {}, sockets[2]]), [sockets[0]])
+  for (const value of [null, 2, '0', {}, sockets.toReversed()]) assert.deepEqual(readSockets(value), [])
+})
+
+test('the whole walk can use the best device, only while someone carries it', () => {
+  const keys = ['timeOfDay', 'weather', 'season', 'event']
+  assert.equal(sharedDial(undefined, []), -1)
+  for (let dial = 0; dial <= 3; dial++) {
+    const text = JSON.stringify(position({ ...stand, dial }, player))
+    const friend = readPosition(passOn(text))
+    assert.equal(friend.dial, dial)
+    const level = sharedDial(undefined, [{ dial: -1 }, { dial: 4 }, friend])
+    assert.equal(level, dial)
+    assert.deepEqual(keys.filter(key => canSet(level, key)), keys.slice(0, dial === 3 ? 4 : dial))
+    assert.equal(canSet(level, 'constructor'), false)
+  }
+  for (const dial of [-2, 4, .1, '3', true, null]) assert.equal(readPosition(JSON.stringify({ ...position(stand, player), dial })).dial, undefined)
+})
+
+test('a laid-down or handed-on device keeps the parts fitted to it', () => {
+  const s = { ...stand }, bag = pocket()
+  bag.takeDial(2)
+  const options = { bag, s, player, drops: () => new Map(), hold() {} }
+  const toss = tossPlay(options)
+  Object.assign(s, { food: dialId, foodLeft: 1 })
+  const item = { ...toss.inHand(), x: 10, y: 15, z: -3, s: 1 }
+  assert.equal(item.dial, 2)
+  const gift = readThing(writeThing(item))
+  const other = pocket()
+  tossPlay({ ...options, bag: other }).collect(gift)
+  assert.equal(other.dial, 2)
+  assert.ok(other.fitDial())
+  assert.equal(other.portions(sockets[1]), 1)
+  assert.equal(readThing(writeThing({ ...item, dial: 5 })), undefined)
+  bag.eatFood(dialId)
+  assert.equal(bag.dial, undefined)
+  assert.equal(bag.fitDial(), false)
+  assert.ok(bag.noted.devices.has(dialId))
+  bag.buyFood(dialId)
+  assert.equal(bag.dial, 2)
+})
+
+test('the catches and pointer on two devices move independently', async () => {
+  installCanvas()
+  const { dialModel } = await import('../src/dialModel.js')
+  const first = dialModel(), other = dialModel()
+  const untouched = other.children.at(-1).geometry
+  first.userData.setSlots(3)
+  assert.notEqual(first.children.at(-1).geometry, untouched)
+  assert.equal(other.children.at(-1).geometry, untouched)
+})
+
+test('a full food bag can recover a device but cannot take a second one', () => {
+  const bag = pocket(), s = { ...stand }, item = { k: dialId, r: 1, dial: 3 }
+  const toss = tossPlay({ s, player, bag, drops: () => new Map(), fits: id => fits(s, bag, id) })
+  bag.buyFood('plata', roomFor)
+  assert.equal(toss.refuses({ k: 'plata' }), 'bag')
+  assert.ok(!toss.refuses(item))
+  toss.collect(item)
+  assert.equal(toss.refuses(item), 'hand')
+  assert.equal(foodCount(bag), roomFor)
+  assert.equal(bag.dial, 3)
+})
+
+test('ground limits leave both instruments for their owners', () => {
+  const party = walkParty({}), spot = { x: 10, y: 15, z: -3 }
+  for (const k of [dialId, 'karta', 'plata']) assert.ok(party.toss({ ...spot, k, s: 1, r: 1, ...(k === dialId && { dial: 3 }) }))
+  for (let i = 0; i < 398; i++) assert.ok(party.dropRocket(spot))
+  assert.equal(party.drops.size, 400)
+  assert.deepEqual([...party.drops.values()].filter(i => i.k).map(i => i.k), [dialId, 'karta'])
+  assert.equal(party.drops.get(1).dial, 3)
+  assert.ok(!party.dropRocket(spot))
+})

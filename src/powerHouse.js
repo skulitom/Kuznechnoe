@@ -802,14 +802,14 @@ function telephone(group, map) {
 }
 // The hands of the clock follow the hour of the day.
 const hours = { morning: [7, 20], daytime: [13, 10], evening: [19, 40], night: [1, 25] }
-function clockHands(group) {
+export function clockHands(group) {
   const flat = new T.MeshBasicMaterial({ color: 0x222222 }), hub = new T.Group(); hub.position.set(4.78, 2.4, -(room.front + 0.068)); hub.rotation.y = PI; group.add(hub)
   const hands = [[0.1, 0.012], [0.15, 0.008]].map(([long, w]) => { const hand = new T.Mesh(new T.PlaneGeometry(w, long).translate(0, long / 2 - 0.02, 0), flat); hub.add(hand); return hand })
-  return ({ timeOfDay }) => { const [h, m] = hours[timeOfDay] ?? hours.daytime; hands[0].rotation.z = -(h % 12 + m / 60) * PI / 6; hands[1].rotation.z = -m * PI / 30 }
+  return ({ timeOfDay, dutyLine }) => { const [h, m] = hours[dutyLine?.hour ?? timeOfDay] ?? hours.daytime; hands[0].rotation.z = -(h % 12 + m / 60) * PI / 6; hands[1].rotation.z = -m * PI / 30 }
 }
 
 // The town adds the flashlight and the like to whatever joins it, so the rooms are finished before that.
-function* furnish(site, surface, lights) {
+function* furnish(site, surface, lights, signal) {
   // This house has lamps of its own.
   site.userData.lamplit = false
   const group = new T.Group()
@@ -827,6 +827,13 @@ function* furnish(site, surface, lights) {
   yield* parts.steps()
   const hats = rack(group), call = telephone(group, map), tick = clockHands(group), shine = shades(group)
   group.traverse(({ material }) => { if (material) inHouse(material, lights) })
+  if (signal) {
+    const plates = keys.flatMap(({ spots }, i) => spots.map(([x, y, d, nx, nd]) => {
+      const side = i === 1 && nd ? -.24 : .24
+      return [x - nd * side, y, -d - nx * side, .31, .155, Math.atan2(nx, -nd)]
+    }))
+    group.add(sheets(plates, signal))
+  }
   site.add(group)
   return (state, worn) => {
     hats.forEach((hat, i) => { hat.visible = !worn.includes(i + 1) })
@@ -837,11 +844,11 @@ function* furnish(site, surface, lights) {
 }
 const daylight = { morning: 0.75, daytime: 1, evening: 0.35, night: 0.02 }
 
-export function powerHouseFront({ scene, frame, rod, surface, Batch }) {
+export function powerHouseFront({ scene, frame, rod, surface, Batch }, signal) {
   const { box, local } = frame(corner[0], level - sill, corner[1], angle), lights = { value: new T.Vector4(0, 0, 1, 1) }
   const hole = ({ left, right, low = 0, high = opening.top }) => [(left + right) / 2, (low + high) / 2, -0.38, right - left, high - low, 0], pane = z => ({ left, right, low, high }) => [(left + right) / 2, (low + high) / 2, z, right - left, high - low]
   let show
-  const { root, shade, update, furnish: rest } = shopInside({ scene, local, angle }, powerHouse, dusk, function* (group) { show = yield* furnish(group, surface, lights) },
+  const { root, shade, update, furnish: rest } = shopInside({ scene, local, angle }, powerHouse, dusk, function* (group) { show = yield* furnish(group, surface, lights, signal) },
     [...[opening, windows[0]].map(hole), [room.right + 0.02, mainOpening.pane / 2, -(mainOpening.left + mainOpening.right) / 2, mainOpening.right - mainOpening.left, mainOpening.pane, PI / 2]], shell.right / 2)
   front({ local, box, rod })
   root.add(sheets(windows.filter(w => !w.milky).map(pane(-0.13)), shopGlass()))

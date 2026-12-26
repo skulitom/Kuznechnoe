@@ -1,4 +1,6 @@
-import { bounds } from './walk.js'
+import { dialId, validDial } from './dialPlan.js'
+import { bounds, openGround } from './outskirts.js'
+import { story } from './gameMode.js'
 import { canIds, isCan } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
 import { findIds, isFind } from './foragePlan.js'
@@ -58,10 +60,18 @@ export function writeThing(thing) {
   // Fits in one message however often it bounced.
   return text.length < 410 ? text : write(thing, 10)
 }
-function write({ x, y, z, k, n, r, t, a, s, w, b, g, by, to, legs }, fine) {
+function write({ x, y, z, k, n, r, dial, t, a, s, w, b, g, by, to, legs }, fine) {
+  // Keep the rounded position on the same side of a sloping edge.
+  let X = trim(x), Z = trim(z)
+  if (story() && !openGround(X, Z) && openGround(x, z)) {
+    const nearX = trim(X + Math.sign(x - X) * .01), nearZ = trim(Z + Math.sign(z - Z) * .01)
+    if (openGround(nearX, Z)) X = nearX
+    else if (openGround(X, nearZ)) Z = nearZ
+    else [X, Z] = [nearX, nearZ]
+  }
   return JSON.stringify({
     // Thin things on top of each other need their height to the millimetre.
-    x: trim(x), y: Math.round(y * 1000) / 1000, z: trim(z), k, ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), ...(t > 0 && { t: trim(t) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(g && { g }), ...(by !== undefined && { by }), ...(to !== undefined && { to }),
+    x: X, y: Math.round(y * 1000) / 1000, z: Z, k, ...(k === dialId && { dial }), ...(n > 1 && { n }), ...(r !== undefined && { r: trim(r) }), ...(t > 0 && { t: trim(t) }), a: trim(a ?? 0), s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(g && { g }), ...(by !== undefined && { by }), ...(to !== undefined && { to }),
     ...(legs?.length && { legs: legs.map(leg => leg.map((v, i) => i === (leg.length === 5 ? 3 : 6) ? Math.round(v * 1000) / 1000 : Math.round(v * fine) / fine)) }),
   })
 }
@@ -69,7 +79,8 @@ export function readThing(raw) {
   let p
   try { p = JSON.parse(raw) } catch { return }
   if (!p || typeof p !== 'object') return
-  const { x, y, z, k, n = 1, r, t: toast, a = 0, s, w, b, g, by, to, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
+  const { x, y, z, k, n = 1, r, dial, t: toast, a = 0, s, w, b, g, by, to, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
+  if (dial !== undefined && (k !== dialId || !validDial(dial))) return
   if (!isThing(k) || !inside(x, bounds.west, bounds.east) || !inside(z, bounds.north, bounds.south) || !inside(y, -50, 300) || !inside(a, -7, 7) ||
       !Number.isInteger(n) || !inside(n, 1, 3) || !Number.isSafeInteger(s) || s < 0 || (by !== undefined && !inside(by, 0, 9)) || (to !== undefined && ![0, 1, 2, 3].includes(to)) || (b !== undefined && !(Number.isInteger(b) && inside(b, 0, 400))) || (g !== undefined && !(isGlass(k) && Number.isInteger(g) && inside(g, 1, mostNumbers / 5))) ||
       !Array.isArray(legs) || legs.flat().length > mostNumbers || (toast !== undefined && !(isSkewer(k) && inside(toast, 0, 1)))) return
@@ -83,7 +94,7 @@ export function readThing(raw) {
     time += t
   }
   if (time > 24) return
-  return { x, y, z, k, n, ...(r !== undefined && { r }), ...(toast && { t: toast }), a, s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }), ...(to !== undefined && { to }), ...(legs.length && { legs }), time,
+  return { x, y, z, k, n, ...(dial !== undefined && { dial }), ...(r !== undefined && { r }), ...(toast && { t: toast }), a, s, ...(w && { w: 1 }), ...(b !== undefined && { b }), ...(by !== undefined && { by }), ...(to !== undefined && { to }), ...(legs.length && { legs }), time,
     // Glass breaks at the end of so many legs, and the pieces drop down from there.
     ...(g && { g, crash: legs.slice(0, g).reduce((sum, leg) => sum + spanOf(leg), 0) }),
     // The moment it first touches something.

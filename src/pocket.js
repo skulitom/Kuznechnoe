@@ -10,6 +10,7 @@ import { count, dishIds, fireIds, food, foodIds, isRest, roomFor, single } from 
 import { findOrder, mouthful } from './foragePlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
+import { dialId, readSockets, sockets, validDial } from './dialPlan.js'
 import { mapperId } from './mapperPlan.js'
 import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
@@ -107,7 +108,7 @@ const secretIds = secrets.map((e) => e.id)
 const berryIds = Object.keys(mouthful)
 // What only counts once of each kind: fish caught, mushrooms picked, paint found, old campfires
 // come across, hidden cassettes and strange devices found, and seasons walked in.
-const noted = { tapes: secretTapes, devices: [mapperId], fishes: fishIds, mushrooms: mushroomIds, paint: canIds, rings: camps.map((_, i) => i), seasons: [0, 1, 2, 3], clean: ['flush', 'hands', 'shower'] }
+const noted = { tapes: secretTapes, devices: [mapperId, dialId], fishes: fishIds, mushrooms: mushroomIds, paint: canIds, rings: camps.map((_, i) => i), seasons: [0, 1, 2, 3], clean: ['flush', 'hands', 'shower'] }
 const placeIds = places.map(p => p.id), topIds = tops.map(top => top.id)
 // The numbers of the climbing log in metres, and the most each can sensibly be: the highest wall without
 // touching the ground, all the way up rock put together, the highest point on foot and the longest fall.
@@ -201,6 +202,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const crackers = Object.fromEntries(crackerIds.map(id => [id, Number.isSafeInteger(data[id]) && data[id] > 0 ? data[id] : 0]))
   const meals = new Map(foodIds.filter(id => id !== deckId && Number.isSafeInteger(data.food?.[id]) && data.food[id] > 0)
     .map(id => [id, Math.min(data.food[id], (single(id) ? 1 : roomFor) * food(id).portions)]))
+  let dialParts = readSockets(data.dialParts)
   // What is only carried for now, and belongs to the walk. It is never saved.
   const lent = new Set(), keepable = () => Object.fromEntries([...meals].filter(([id]) => !lent.has(id)))
   let pack = data.pack === true
@@ -252,6 +254,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(rockets && { rockets }),
       ...(sparklers && { sparklers }),
       ...Object.fromEntries(crackerIds.filter(id => crackers[id]).map(id => [id, crackers[id]])),
+      ...(dialParts.length && { dialParts }),
       ...(meals.size > lent.size && { food: keepable() }),
       ...(fireIds.some(id => toasts[id] && meals.has(id)) && { toast: Object.fromEntries(fireIds.filter(id => toasts[id] && meals.has(id)).map(id => [id, toasts[id]])) }),
       ...(pack && { pack }),
@@ -457,6 +460,31 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     rests: () => [...meals.keys()].filter(isRest).reverse(),
     portions: id => meals.get(id) ?? 0,
     amount: id => meals.has(id) ? count(id, meals.get(id)) : 0,
+    get dial() { return meals.has(dialId) ? dialParts.length : undefined },
+    takeDial(level = 0) {
+      if (meals.has(dialId) || !validDial(level)) return false
+      meals.set(dialId, 1)
+      notes.devices.add(dialId)
+      dialParts = sockets.slice(0, level)
+      save()
+      return true
+    },
+    fitDial(part) {
+      if (!meals.has(dialId)) return false
+      if (part === undefined) {
+        const last = dialParts.at(-1)
+        if (!last || (meals.get(last) ?? 0) >= roomFor) return false
+        meals.set(last, (meals.get(last) ?? 0) + 1)
+        dialParts.pop()
+      } else {
+        if (part !== sockets[dialParts.length] || !meals.has(part)) return false
+        if (meals.get(part) === 1) meals.delete(part)
+        else meals.set(part, meals.get(part) - 1)
+        dialParts.push(part)
+      }
+      save()
+      return true
+    },
     buyFood(id, portions = food(id)?.portions) {
       if (!food(id)) return
       meals.set(id, (meals.get(id) ?? 0) + portions)

@@ -4,14 +4,17 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { apart, flight, freshSeed, isRareKind, mostDots, paletteOf, palettes, rareKinds, starsOf, styleOf, turning } from '../src/burstPlan.js'
 import { eastGrade } from '../src/eastRidge.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { surveyWoods } from '../src/mushroomPlan.js'
 import { ascent, fireworks, fuseTime, readPlanted, readRocket, writePlanted } from '../src/fireworks.js'
 import { food, foodIds } from '../src/foodPlan.js'
+import { play } from '../src/gameMode.js'
+import { bareIce } from '../src/icePlan.js'
 import { ruinsFloor } from '../src/forestPlan.js'
 import { sampler } from '../src/landscape.js'
 import { fits, kinds, lostPlay } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
+import { tuesday } from '../src/partField.js'
 import { hides, isRare, rareIds, rareNumber, rareSpots } from '../src/rarePlan.js'
 import { roadIndex } from '../src/roads.js'
 import { channels } from '../src/streams.js'
@@ -135,6 +138,38 @@ test('the places change each day, and one of every kind is there', () => {
   const seen = new Set()
   for (let day = 0; day < 15; day++) for (const { id, x } of rareSpots(day)) seen.add(id + x)
   assert.equal(seen.size, hides.length * rareIds.length)
+})
+
+test('a seasonal alternative shares the same find until morning, independently for each walker', t => {
+  const usual = rareSpots(tuesday)
+  play('tuesday')
+  t.after(() => play('explore'))
+  const hidden = rareSpots(tuesday), seasonal = hidden.find(p => p.winter)
+  assert.ok(seasonal)
+  assert.deepEqual(hidden.filter(p => !p.winter), usual)
+  const { x, z, id, day, tall } = seasonal
+  const s = { mode: 'walk', season: 1, x, z: z + 1.2, yaw: 0, pitch: Math.atan2(1.55 - tall, 1.2) }
+  const H = sampler(readHeights())
+  const player = walker(readTown(), s, true, H)
+  const find = store => lostPlay({ s, player, bag: pocket(undefined, () => store), ground: H, hidden })
+  const store = shelf(), bag = pocket(undefined, () => store), finds = lostPlay({ s, player, bag, ground: H, hidden })
+  const both = finds.spots.filter(p => p.id === id), [land, ice] = both
+  player.reset()
+  player.step(.1, 0, 0, false)
+  assert.ok(s.swimming && finds.gone(id, ice) && !finds.gone(id, land))
+  assert.ok(bareIce(x, z) && ice.y === player.waterAt(x, z).level)
+  s.season = 3
+  player.step(.1, 0, 0, false)
+  assert.ok(s.onIce && !s.swimming)
+  assert.equal(finds.target(), ice)
+  bag.hunt(id, day)
+  assert.ok(both.every(p => finds.gone(id, p)))
+  assert.ok(!find(store).target(), 'still gone after reload')
+  assert.equal(find(shelf()).target()?.id, id, 'a friend has a turn too')
+  bag.forgetHunts()
+  assert.equal(finds.target(), ice)
+  bag.hunt(land.id, land.day)
+  assert.ok(!finds.target())
 })
 
 test('a rare rocket is found once a day, and carried, planted, lit and taken back', () => {

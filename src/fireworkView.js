@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ascent, fuseTime, maxShells, rocketPath } from './fireworks.js'
+import { ascent, fuseTime, grip, liftOf, liftTime, maxShells, mouthOffset, rocketPath } from './fireworks.js'
 import { flight, mostDots, palettes, paletteOf, starsOf, styleOf, turning } from './burstPlan.js'
 import { plantedModel } from './rocketModel.js'
 import { embers } from './sparklerView.js'
@@ -89,15 +89,10 @@ function plantedRocket(scene, rare) {
 
 // Ease the first few metres of the shared path out of the actual mouth
 // of the tube. The case and every spark in its wake follow the same curve.
-const grip = .178, mouth = new T.Vector3(.02, .13, 0), liftTime = .26
+const mouth = new T.Vector3(...mouthOffset)
 function exhaust(shot, age, out) {
   rocketPath(shot, age, out)
-  if (!shot.fuse || age >= liftTime) return 1
-  const lift = T.MathUtils.smoothstep(age, 0, liftTime), f = 1 - lift
-  out.x += (shot.x + mouth.x - out.x) * f
-  out.y += (shot.y + grip + mouth.y - out.y) * f
-  out.z += (shot.z - out.z) * f
-  return lift
+  return liftOf(shot, age)
 }
 
 export function fireworkView(scene, reduced) {
@@ -151,7 +146,7 @@ export function fireworkView(scene, reduced) {
     for (const { planted } of others ?? []) for (const q of planted ?? []) {
       if (!shells?.some(h => h.fuse && Math.hypot(h.x - q.x, h.z - q.z) < .03)) place(q)
     }
-    for (const shot of shells ?? []) if (shot.fuse && shot.age < liftTime) place(shot, shot.age)
+    for (const shot of shells ?? []) if (shot.fuse && shot.age < liftTime && shot.age < (shot.peakAt ?? ascent)) place(shot, shot.age)
     planted.forEach((all, kind) => { for (let i = used[kind] ?? 0; i < all.length; i++) all[i].model.visible = false })
     if (!shells?.length) {
       if (points) points.mesh.visible = false
@@ -173,7 +168,7 @@ export function fireworkView(scene, reduced) {
             shot.z + radius * Math.sin(a), smoke, .16 + .55 * age, .32 * fade)
         }
       }
-      const t = shot.age - ascent
+      const peakAt = shot.peakAt ?? ascent, t = shot.age - peakAt
       if (t < .63) {
         if (t < 0) {
           const size = .14 + .86 * exhaust(shot, shot.age, p)
@@ -182,7 +177,7 @@ export function fireworkView(scene, reduced) {
         }
         for (let i = 1; i <= 114; i++) {
           const u = i * .0055, age = shot.age - u
-          if (age < 0 || age > ascent) continue
+          if (age < 0 || age > peakAt) continue
           const lift = exhaust(shot, age, p), a = age * 241 + shot.seed % 31
           const size = .04 + .96 * lift
           dot(p.x + u * Math.sin(a), p.y - 2 * u * u, p.z + u * Math.cos(a),
@@ -191,6 +186,11 @@ export function fireworkView(scene, reduced) {
       }
       if (t < 0) continue
       const { x, y, z } = shot.peak, style = styleOf(shot), { trail, tail, head, width, flash, glitter, crackle } = style, long = tail(t)
+      // On contact, the outer half of the bloom spreads flat against the surface.
+      const spark = !shot.edge ? dot : (a, b, c, tint, size, opacity) => {
+        const { nx, nz } = shot.edge, past = Math.max(0, (a - x) * nx + (c - z) * nz)
+        dot(a - past * nx, b, c - past * nz, tint, size, opacity)
+      }
       shot.stars ??= starsOf(shot)
       if (!reduced && t < .45) dot(x, y, z, shot.rare ? hot : palettes[paletteOf(shot.seed)].heart, flash, .64 * (1 - t / .45) ** 2)
       for (const star of shot.stars) {
@@ -201,7 +201,7 @@ export function fireworkView(scene, reduced) {
           const gone = since - life - .3 * flicker(phase + i), a = phase + i * 2.39996, b = 1 - 2 * (i + .5) / crackle, r = 2.7 * -Math.expm1(-6 * gone), flat = r * Math.sqrt(1 - b * b)
           if (gone < 0 || gone > .42 || !reduced && flicker(phase + i * 7 + Math.floor(t * 24)) < .42) continue
           flight(style, star, life, p)
-          dot(x + p.x + flat * Math.cos(a), y + p.y + r * b - 2 * gone * gone, z + p.z + flat * Math.sin(a), hot, 1.15, 1.9 * (1 - gone / .42))
+          spark(x + p.x + flat * Math.cos(a), y + p.y + r * b - 2 * gone * gone, z + p.z + flat * Math.sin(a), hot, 1.15, 1.9 * (1 - gone / .42))
         }
         if (since > life + long) continue
         const f = turning(since / life), g = 1 - f, end = star.tail
@@ -215,7 +215,7 @@ export function fireworkView(scene, reduced) {
           let fade = Math.min(1, (life - age) * 1.5) * (1 - u) * shimmer
           // Long tails and flat shapes glitter along their whole length.
           if (glitter && !reduced && since > .8) fade *= 1 - glitter + glitter * Math.cos(phase + i * 2.3 + t * 11)
-          dot(x + p.x, y + p.y - (shot.rare ? 0 : u * u), z + p.z, u < .5 ? now : end, i ? width : head, fade * (i ? .88 : 1.42))
+          spark(x + p.x, y + p.y - (shot.rare ? 0 : u * u), z + p.z, u < .5 ? now : end, i ? width : head, fade * (i ? .88 : 1.42))
         }
       }
     }

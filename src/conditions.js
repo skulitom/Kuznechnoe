@@ -48,9 +48,11 @@ export function loadPreferences(browser = window) {
   const read = key => readPreference(key, browser)
   const saved = Object.fromEntries(Object.keys(fields).map(key => [key, read(key)]))
   // The story begins in the morning.
-  if (story()) saved.timeOfDay ??= 'morning'
+  if (story() && !periods.includes(saved.timeOfDay)) saved.timeOfDay = 'morning'
+  // Invitations get the host's sky over the walk connection.
+  const params = new URLSearchParams(story() ? '' : browser.location.search)
   return {
-    ...readConditions(new URLSearchParams(browser.location.search), saved),
+    ...readConditions(params, saved),
     labels: read('labels') !== 'false',
   }
 }
@@ -73,7 +75,7 @@ export function savePreference(key, value, browser = window) {
   // A stale query parameter would win again on refresh. Keep the walk
   // coordinates and unrelated parameters without adding a history entry.
   const field = fields[key]
-  if (!field) return
+  if (!field || story()) return
   const url = new URL(browser.location.href)
   if (saved && !url.searchParams.has(field) && !(key === 'weather' && url.searchParams.has('weather'))) return
   if (key === 'weather') url.searchParams.delete('weather')

@@ -1,4 +1,5 @@
 import { rareKinds } from './burstPlan.js'
+import { story } from './gameMode.js'
 
 const { floor } = Math
 
@@ -30,7 +31,11 @@ export const hides = [
 
 // Five of the places have a rocket each day, one of every kind. They are other places than
 // the day before, and everybody on the walk has the same ones.
-export const rareSpots = day => rareIds.map((_, k) => {
-  const n = rareIds.length, [x, z, a] = hides[(day * n + k) % hides.length]
-  return { id: rareIds[(k + floor(day * n / hides.length)) % n], x, z, a, tip: .3, up: 0, tall: .4, day }
-})
+export function rareSpots(day) {
+  const spots = rareIds.map((_, k) => {
+    const n = rareIds.length, [x, z, a] = hides[(day * n + k) % hides.length]
+    return { id: rareIds[(k + floor(day * n / hides.length)) % n], x, z, a, tip: .3, up: 0, tall: .4, day }
+  })
+  if (story()) spots.push({ id: 'raketa-snezhinka', x: 560, z: -135, a: 2.9, tip: .12, up: 0, tall: .4, day, winter: true })
+  return spots
+}

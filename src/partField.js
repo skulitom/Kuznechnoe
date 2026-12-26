@@ -2,6 +2,11 @@ import { emptyBottles } from './glassPlan.js'
 import { collection, junkBox, litter, oldSet } from './litterPlan.js'
 import { market, yardBins } from './novostroyekPlan.js'
 import { binSpots, shopPoint } from './shopPlan.js'
+import { story } from './gameMode.js'
+import { desk, inDutyRoom, level, powerHouse } from './powerHousePlan.js'
+import { driveGate } from './substationPlan.js'
+import { sockets } from './dialPlan.js'
+import { stash } from './pickerPlan.js'
 import { partIds } from './partPlan.js'
 
 const { sin, PI } = Math
@@ -32,7 +37,16 @@ export function partSpots(day = tuesday) {
     const turn = 2 * PI * hash(i + step * 31 + day * 7)
     return { kind: 'part', food: partIds[(i * step + day * 2) % n], x, z, foot, up, yaw: turn, seed: hash(i + day), size: 1.25, crop: 1 }
   }
-  return [...home.map(spot(1)), ...away.map(spot(4))]
+  const all = [...home.map(spot(1)), ...away.map(spot(4))]
+  if (story()) {
+    const [x, z] = powerHouse.point(desk.x - .86, desk.d + .19)
+    all.push(
+      { ...spot(1)({ at: [x, z] }, 0), food: sockets[0], y: level + desk.top + .006, settled: true, reachable: inDutyRoom },
+      { ...spot(1)({ at: [driveGate.x + 1.2, driveGate.z - 2.45] }, 1), food: sockets[1] },
+      { ...spot(1)({ at: stash }, 2), food: sockets[2] },
+    )
+  }
+  return all
 }
 
 // Empty glass bottles among the litter, to pick up like the parts.
@@ -42,7 +56,7 @@ export const bottleSpots = data => litter(data).filter(p => p.kind === 'bottle')
 // The parts near a place. `ground` is the height of the land, and `drawn` that of the paving on
 // it, which is only known once the town is there.
 export function partField(ground, drawn = () => undefined, spots = partSpots()) {
-  for (const p of spots) p.y = p.foot ? ground(...p.foot) + p.up : ground(p.x, p.z) + .075
+  for (const p of spots) p.y ??= p.foot ? ground(...p.foot) + p.up : ground(p.x, p.z) + .075
   function settle(p) {
     const y = drawn(p.x, ground(p.x, p.z) + .1, p.z)
     if (!Number.isFinite(y)) return

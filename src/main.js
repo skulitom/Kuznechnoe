@@ -14,6 +14,8 @@ import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
 import { summitPlay } from './summits.js'
 import { mapperPlay } from './mapperPlay.js'
+import { canSet, dialId, sockets } from './dialPlan.js'
+import { dialMenu } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
 import { notebookPage } from './notebookPage.js'
 import { topOf } from './summitPlan.js'
@@ -197,9 +199,10 @@ import { isRare, rareIds, rareSpots } from './rarePlan.js'
 import { cookPlay } from './cooking.js'
 import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
-import { food, fromFire, isFood, isRest, single } from './foodPlan.js'
+import { food, foodCount, fromFire, isFood, isRest, roomFor, single } from './foodPlan.js'
 import { isPart } from './partPlan.js'
 import { dryBurs, handful, isFind, mouthful } from './foragePlan.js'
+import { pickerBlocks } from './pickerPlan.js'
 import { Mushroom } from './mushroomIcon.js'
 import { dandelionPlay } from './dandelion.js'
 import { remedyPlay } from './remedy.js'
@@ -376,7 +379,7 @@ const allowedMode = mode => viewMode(mode, onFoot(), canMap())
 const modesNow = () => modes.filter(([id]) => allowedMode(id) === id)
 const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
-const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: false, petted: bag.petted, ...openAllDay, ...standingOpen }
+const s = { ...pose(home()), ...loadPreferences(), get dial() { return story() ? bag.dial : undefined }, mode: 'aerial', flashlight: false, petted: bag.petted, ...openAllDay, ...standingOpen }
 // Keep a new phone's view clear until Places is opened. Honour either saved choice.
 const savedStrip = readPreference('folded')
 s.folded = savedStrip == null ? compact() || matchMedia('(pointer: coarse) and (max-height: 600px)').matches : savedStrip === 'true'
@@ -594,13 +597,30 @@ function soundButton() {
   button.setAttribute('aria-checked', String(!muted))
 }
 
-let drawPins, guide, showConditions
+let drawPins, guide, showConditions, dial
 const views = viewState(s, () => friends?.saved)
 const { walkSpot } = views
 let mapFolded = true
 // The season menu and the general one. Only one is open at a time.
 const menus = { season: 'menu', settings: 'settingsMenu' }
+function openDial() {
+  if (!dial || s.dial === undefined) return
+  if (document.pointerLockElement === canvas) document.exitPointerLock()
+  dial.sync()
+  openMenu('season')
+}
+function fitDial(part) {
+  if (!dial || s.mode !== 'walk' || s.dial === undefined) return
+  if (!part && (foodCount(bag) >= roomFor || !fits(s, bag, sockets[s.dial - 1]))) return refuse()
+  if (!bag.fitDial(part)) return refuse()
+  if (part && s.food === part) putInHand(dialId)
+  ambience.forage(part ? 'clunk' : 'clink', s, .6)
+  dial.sync()
+  friends.moved(true)
+  dirty = true
+}
 function openMenu(id) {
+  if (id === 'season' && el('weather').hidden) return
   for (const [button, panel] of Object.entries(menus)) {
     el(panel).hidden = button !== id
     el(button).setAttribute('aria-expanded', String(button === id))
@@ -772,16 +792,18 @@ function header(keepSearch = false) {
     if (e.target !== canvas) wantLock = false
     if (!e.target.closest('.dropdown')) closeMenus()
   }
+  if (story()) dial = dialMenu({ s, bag, menu: el('menu'), company: () => friends.others, close: closeMenus, icon })
   showConditions = () => {
+    dial?.sync()
     const txt = seasons[s.season], img = seasonIcons[s.season]
     const w = skies.indexOf(s.weather), p = periods.indexOf(s.timeOfDay)
     s.overcast = s.weather !== 'clear'
     const celebrating = s.event === 'new-year'
     const description = [t(txt), skyNames[w], dayNames[p], celebrating && eventNames[1]].filter(Boolean).join(' · ')
-    el('visitTree').hidden = !celebrating || !world
+    el('visitTree').hidden = story() || !celebrating || !world
     const button = el('season')
     button.title = description
-    button.setAttribute('aria-label', tr('Время года, погода, время суток и события', 'Season, weather, time of day and events') + ' · ' + description)
+    button.setAttribute('aria-label', (dial ? tr(...food(dialId).name) : tr('Время года, погода, время суток и события', 'Season, weather, time of day and events')) + ' · ' + description)
     button.innerHTML = icon(celebrating ? TreePine : w ? skyIcons[w] : p !== 1 ? dayIcons[p] : img) + '<span>' + t(txt) + '</span>' + icon(ChevronDown, 15)
     for (const b of el('menu').querySelectorAll('.choices button')) {
       const { season, weather, time, event } = b.dataset
@@ -794,21 +816,25 @@ function header(keepSearch = false) {
   el('menu').onclick = (e) => {
     const b = e.target.closest('button')
     if (!b) return
+    if (b.dataset.socket) return fitDial(b.dataset.socket)
     if (b.id === 'visitTree') {
+      if (story()) return
       closeMenus()
       travel(treeVisit(friends.slot))
       return
     }
     const { season, weather, time, event } = b.dataset
     const key = event ? 'event' : weather ? 'weather' : time ? 'timeOfDay' : 'season'
+    if (dial && !canSet(dial.level(), key)) return
     const value = weather === 'overcast' && s.weather === weather ? 'clear' : event || weather || time || Number(season)
+    if (dial && !friends.schedulesBlasts) return friends.changeCondition(key, value)
     savePreference(key, value)
     if (value !== s[key]) {
       s[key] = value
       showConditions()
       friends.changeCondition(key, value)
     }
-    if (event === 'new-year' && world) el('visitTree').scrollIntoView({ block: 'nearest' })
+    if (event === 'new-year' && !story() && world) el('visitTree').scrollIntoView({ block: 'nearest' })
   }
   showConditions()
 }
@@ -947,7 +973,8 @@ function sync() {
   // The opaque map covers the walk. Leave its last frame on the page.
   canvas.inert = views.overWalk
   canvas.hidden = !map.hidden && !views.overWalk
-  el('weather').hidden = s.mode === 'photo' || s.mode === 'map' || !world
+  if (dial) dial.sync()
+  else el('weather').hidden = s.mode === 'photo' || s.mode === 'map' || !world
   syncDoor()
   syncJump()
   el('jump').hidden = el('duck').hidden = el('joystick').hidden = s.mode !== 'walk'
@@ -1360,6 +1387,7 @@ const inBed = () => !!s.seat?.lying && !s.seat.woken && !s.seat.fallen && !s.sea
 function nightPasses(turn) {
   lids.night(() => {
     turn()
+    if (story()) music.dawn()
     bag.forgetHunts()
     wild.regrow()
     if (friends.schedulesBlasts) {
@@ -2115,7 +2143,12 @@ function takeFind({ id, day }) {
   if (isRare(id)) bag.hunt(id, day)
   if (isTape(id)) bag.note('tapes', id)
   // One that a friend gave you is the same as this one.
-  if (!isTape(id) && id !== mapperId || !bag.portions(id)) bag.buyFood(id)
+  if (id === dialId) {
+    bag.takeDial()
+    dial.sync()
+    ambience.forage('clunk', s, .5)
+    friends.moved(true)
+  } else if (!isTape(id) && id !== mapperId || !bag.portions(id)) bag.buyFood(id)
   if (id === mapperId) {
     mapper.found()
     ambience.forage('clunk', s, .5)
@@ -2182,11 +2215,11 @@ function syncDoor() {
     const name = help.act === 'give' ? tr('Подать руку · ', 'Give a hand to ') + friends.nameOf(help.friend.slot) : help.act === 'take' ? tr('Взяться за руку', 'Take the hand') : tr('Убрать руку', 'Take your hand back')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pal || find) {
-    const name = find && (isRare(find.id) || isTape(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
+    const name = find && (isRare(find.id) || isTape(find.id) || find.id === dialId) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
       : pal.act === 'found' ? tr('Нашёл!', 'Found you!') : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur') : pal.act === 'leaf' ? tr('Приложить подорожник · ', 'Plantain leaf for ') + friends.nameOf(pal.friend.slot)
         : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
+      button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
@@ -2678,7 +2711,9 @@ function primaryAction(aim) {
       const done = music.press()
       done ? tapes(done) : way === 'tape' && belt.show()
     }
+    else if (way === 'dial') openDial()
     else if (isPart(s.food)) {
+      if (dial && sockets[s.dial] === s.food) return fitDial(s.food)
       const done = music?.press()
       done ? tapes(done) : belt.show()
     }
@@ -2765,7 +2800,7 @@ function navigate() {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, mapped: canMap, openMap: () => switchMode('map', false), dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
+  phone = makePhone({ modal, bag, s, icon, fitDial, openDial, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, mapped: canMap, openMap: () => switchMode('map', false), dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
   let resumeLook = false
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
@@ -2863,7 +2898,7 @@ function navigate() {
     // Focus goes back to the button that opened the panel, where Space would
     // open it again instead of jumping.
     setTimeout(() => modal.open || document.activeElement?.blur())
-    if (resume) lockMouse()
+    if (resume && !menuOpen()) lockMouse()
     // With the cursor still free, the view says how to go on.
     else dirty = true
   })
@@ -3400,7 +3435,7 @@ function navigate() {
   let nudged = 0
   window.addEventListener('pointermove', e => { if (padded && (nudged += Math.abs(e.movementX) + Math.abs(e.movementY)) > 80) playWith(false) }, true)
   const walk = walkFrame({
-    s, reduced, surfaces: world?.surfaces, player, friends, ambience, bag, teacher, outing,
+    s, reduced, surfaces: world?.surfaces, player, friends, ambience, bag, teacher, outing, dialLevel: () => dial?.level(),
     heavy, snowmen, belaying, sledding, helping, climbing,
     stepped() {
       touch.stepped()
@@ -3519,7 +3554,7 @@ async function start() {
       ropes: (...at) => s.tied ? belaying.knots(...at) : ropes?.knots(...at), ropeBy: (...at) => s.tied ? belaying.stop(...at) : ropes?.by(...at),
       belay: { stop: (...at) => belaying.stop(...at), caught: () => belaying.caught(), draws: (...at) => belaying.draws(...at) }, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
     // Small things meet the car and the cushions as they are drawn.
-    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z) || !!snowmen?.blocks(x, z)) || !!world?.animals.blocks(x, z),
+    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z) || !!snowmen?.blocks(x, z)) || !!world?.animals.blocks(x, z) || !!world?.picker && pickerBlocks(s.season, x, z, s),
     movable: movables({ s, lying: () => tosses?.solid, heavy: () => heavy, fort: () => fort, snowmen: () => snowmen }) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
@@ -3936,6 +3971,7 @@ async function start() {
       if (usingComputer() && !pc.on) pc.power()
     },
     syncMap() {
+      dial?.sync()
       if (mapped === canMap()) return
       showModes()
       if (s.mode === 'map' && !mapped) switchMode('walk', false)
@@ -4066,7 +4102,7 @@ async function start() {
         kitchen: kitchen.status(),
         tea: tea.status(),
         music: music.status(),
-        ...(s.dutyLine && { line: { group: s.dutyLine.group, left: s.dutyLine.left } }),
+        ...(s.dutyLine && { line: { group: s.dutyLine.group, left: s.dutyLine.left, hour: s.dutyLine.hour } }),
         fort: fort.status(),
         water: plumbing.status(),
         snowmen: snowmen.status(),
@@ -4083,7 +4119,8 @@ async function start() {
         rockShip: world?.ship.status(),
         season: seasons[s.season],
         labels: s.labels,
-        ...(mapper && { mapper: { mine: !!s.mapper, opens: canMap(), squares: mapper.squares } }),
+        ...(world?.picker?.pose.visible && { picker: { item: world.picker.pose.item, pointing: world.picker.pose.point > .95 } }),
+        ...(mapper && { dial: { mine: s.dial ?? -1, shared: dial.level() }, mapper: { mine: !!s.mapper, opens: canMap(), squares: mapper.squares } }),
         overcast: !!s.overcast,
         weather: s.weather,
         ...(s.weather === 'thunderstorm' && { storm: { lightning: s.lightning ?? null, thunderIn: storm.delay } }),

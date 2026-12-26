@@ -9,7 +9,9 @@ import { discId, isSled, sledId } from './sledPlan.js'
 import { isRare, rareNumber } from './rarePlan.js'
 import { isTape, tapeNumber } from './tapeList.js'
 import { cassetteModel, tapeSize } from './tapeModel.js'
+import { dialId } from './dialPlan.js'
 import { mapperId } from './mapperPlan.js'
+import { dialGlow, dialModel } from './dialModel.js'
 import { lampGlow, mapperModel } from './mapperModel.js'
 import { rocketModel } from './rocketModel.js'
 import { cup, thermos } from './flaskModel.js'
@@ -57,6 +59,8 @@ export function lostView(scene) {
       if (flat) tape.rotation.x = -Math.PI / 2
       tape.position.y = tapeSize[flat ? 2 : 1] / 2
       inner.add(tape)
+    } else if (id === dialId) {
+      inner.add(dialModel(), group.userData.glow = dialGlow())
     } else if (id === mapperId) {
       inner.add(mapperModel({ asleep: true }), group.userData.glow = lampGlow())
     } else {

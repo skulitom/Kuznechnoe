@@ -2,6 +2,7 @@ import { flatStep } from './flatPlan.js'
 import { flatRoom } from './stairPlan.js'
 import { fitIds, fitting, handling, reception, toolOf } from './fitPlan.js'
 import { isPart } from './partPlan.js'
+import { stepTones } from './powerHousePlan.js'
 import { apply, beats, caseSpots, deckId, fresh, home, listening, playing, reach, reaches, readDeck, readDeed, swapping, tapeIds, wind, within, writeDeck, writeDeed } from './tapePlan.js'
 import { isTape, tapeNumber } from './tapeList.js'
 
@@ -18,6 +19,12 @@ const carriedAt = 0.62
 export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops = () => [], hold = () => {}, slot = () => 0, friends = () => [], guest = () => false, send = () => {}, ask = () => false,
   eye = () => 1.6, sound = () => {}, places = () => ({}), changed = () => {}, clock = () => performance.now(), reduced = false }) {
   const deck = s.deck = fresh()
+  let replay
+  function dawn() {
+    const tones = s.lastCall
+    delete s.lastCall
+    replay = tones && { tones, wait: 1.2, group: 0, left: tones[0], lit: 0 }
+  }
   // `next` is what to do as soon as I have it, `back` where to put it again after that, and `asked`
   // what the host has not answered yet.
   // `patience` is how long whoever carries it may take to be back on the walk.
@@ -428,6 +435,13 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     if (deck.air && deck.bagged) for (const kind in deck.air) if (deck.air[kind] < 0.5) deck.air[kind] = 0
     // The eye blinks with whoever is on the line, for those who play without sound.
     if (deck.air) deck.air.line = +(s.dutyLine?.lit > 0)
+    if (replay) {
+      if (deck.air && deck.home && !walled(deck) && far(deck) < reach) {
+        replay.started = true
+        if (stepTones(s, replay, dt, sound, deck)) replay = undefined
+        else if (replay.lit > 0) deck.air.line = 1
+      } else if (replay.started) replay = undefined
+    }
     const eyed = deck.air ? max(...Object.values(deck.air)) : 0, blinks = abs(eyed - shown) > 0.015 && far(deck) < 12
     if (blinks || !eyed) shown = eyed
     if (s.tapes) browse(dt)
@@ -474,7 +488,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     // As solid as anything else that stands about. Nothing stays on its handle.
     box: () => deck.by === null && { x: deck.x, y: deck.y, z: deck.z, a: deck.a + Math.PI / 2, top: deck.y + 0.2, u: 0.155, v: 0.045, round: true, solid: true },
     // A new morning brings it back to its desk. What it has become stays, like all tools.
-    fresh: () => match(writeDeck({ ...fresh(), fit: deck.fit })),
+    fresh: () => match(writeDeck({ ...fresh(), fit: deck.fit })), dawn,
     // The host has left and I lead on. What nobody has answered did not happen.
     adopt(left) {
       waiting = 0

@@ -1,4 +1,6 @@
 import { hutEnd, onHut, trackSide } from './heavyPlan.js'
+import { angle, level, powerHouse, room } from './powerHousePlan.js'
+import { powerEntry, powerPoint } from './substationPlan.js'
 
 // Handwritten notes, small adverts and price cards about the town. Some answer
 // one another from the other end of it, and they name nobody.
@@ -13,10 +15,12 @@ const walls = {
   counter: [1190.734, 58.023, -.3666], boxes: [1212.316, 86.686, -.3805], landing: [1211.061, 89.282, 2.7611],
   tickets: [799.016, 1071.276, 2.1857], hutEnd: [...Object.values(onHut(1.35, -6.25)), hutEnd], vent: [...Object.values(onHut(-.98, 1.9)), trackSide],
   everest: [-60.8286, -263.7483, -.9307],
+  duty: [...powerHouse.point(4.78, room.front), Math.PI - angle],
+  yard: [...powerPoint(-1.65, -.051), Math.PI - powerEntry.angle],
 }
 // Battens stand out from the huts.
 const proud = new Set(['hut', 'shed', 'forest', 'centre'])
-const indoors = new Set(['counter', 'boxes', 'landing', 'tickets', 'everest'])
+const indoors = new Set(['counter', 'boxes', 'landing', 'tickets', 'everest', 'duty'])
 const list = `
 shed-keys | squared | Потерял ключи от сарая. Сарай тоже не могу найти. | Lost: keys to my shed. Can’t find the shed either. | board -.76 30.88
 accordion | lined | Отдам баян в хорошие руки. Соседи доплатят. | Accordion, free to good hands. The neighbours will pay you. | board -.2 30.42
@@ -45,14 +49,21 @@ front-row | card | Первый ряд. Поезда по_расписанию, 
 garage-back | squared | Куплю гараж./С доставкой. | Wanted: garage. Must be delivered. | everest .02 26.62`
 
 // Where a sheet of paper hangs that is so far to the right along a wall.
-export function onWall(wall, along) {
-  const [x, z, face] = walls[wall], out = proud.has(wall) ? .036 : .012
+export function onWall(wall, along, out = proud.has(wall) ? .036 : .012) {
+  const [x, z, face] = walls[wall]
   return { wall, indoors: indoors.has(wall), face, x: x + along * Math.cos(face) + out * Math.sin(face), z: z - along * Math.sin(face) + out * Math.cos(face) }
 }
 export const notes = list.trim().split('\n').map(line => {
   const [id, paper, ru, en, place] = line.split(' | '), [wall, along, y] = place.split(' ')
   return { id, paper, words: [ru, en].map(text => text.replaceAll('_', '\u00a0')), y: Number(y), ...onWall(wall, Number(along)) }
 })
+
+export const sketches = [
+  { id: 'air', words: ['Антенна у баков.', 'Aerial by the bins.'], ...onWall('landing', .1), y: 31.6 },
+  { id: 'call', words: ['Звонили с подстанции.', 'The substation called.'], ...onWall('boxes', -.1, .04), y: 28.5 },
+  { id: 'shift', words: ['Ночью путь короче.', 'Shorter by night.'], ...onWall('duty', 0), y: level + 1.52 },
+  { id: 'ice', words: ['Пруд на Зелёной.', 'Zelyonaya pond.'], ...onWall('yard', 0), y: 19.385 },
+].map(note => ({ ...note, sketch: true, paper: 'squared' }))
 
 // Break the words into lines, as large as they fit on the paper.
 export function layOut(words, width, height, measure) {

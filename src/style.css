@@ -2480,3 +2480,56 @@ dialog.gallery {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+.dialPanel {
+  grid-column: 1 / -1;
+  margin-bottom: 12px;
+}
+.dialPanel > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.dialPanel strong {
+  margin-right: auto;
+  font-size: 15px;
+}
+.dialPanel i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  border-radius: 8px;
+  background: #061b1e;
+  box-shadow: inset 0 1px 3px #0006;
+}
+.dialPanel svg {
+  color: #90a4a2;
+}
+.dialPanel .on svg {
+  color: #9ce7c6;
+  filter: drop-shadow(0 0 4px #61eebc66);
+}
+.dialPanel button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  gap: 9px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: #153c34;
+  background: #a2dec2;
+  border-radius: 12px;
+}
+.dialPanel button svg {
+  color: inherit;
+}
+.dialPanel button svg:last-child {
+  margin-left: auto;
+}
+.dialPanel button:disabled {
+  opacity: 1;
+  background: #081b1f;
+  color: #c2d0cd;
+  border: 1px dashed #91acaa77;
+}

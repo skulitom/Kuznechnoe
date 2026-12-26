@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { layOut, notes } from '../src/notePlan.js'
+import { play } from '../src/gameMode.js'
+import { english, toggleLanguage } from '../src/language.js'
+import { layOut, notes, sketches } from '../src/notePlan.js'
+import { notesView } from '../src/notes.js'
 import { bounds } from '../src/walk.js'
+import { installCanvas, paint } from './pageParts.mjs'
 
 const at = id => notes.find(note => note.id === id)
 
@@ -33,4 +37,43 @@ test('the words fit on their paper and stay readable', () => {
     assert.equal(lines.join(' '), text.replaceAll('/', ' '))
   }
   assert.deepEqual(layOut('one/two', 900, 900, measure).lines, ['one', 'two'])
+})
+
+test('the two games hang different sheets and redraw them in place in either language', t => {
+  const before = globalThis.document, path = globalThis.Path2D
+  t.after(() => {
+    globalThis.document = before
+    globalThis.Path2D = path
+    play('explore')
+    if (english) toggleLanguage()
+  })
+  installCanvas()
+  const captions = [], strokes = []
+  const pen = new Proxy(paint, { get(target, key) {
+    if (key === 'fillText') return text => captions.push(text)
+    if (key === 'stroke') return d => { if (d) strokes.push(d) }
+    return target[key]
+  } })
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) }
+  assert.ok(sketches.length >= 3 && sketches.length < notes.length / 2)
+  for (const [game, pages] of [['tuesday', sketches], ['explore', notes]]) {
+    play(game)
+    const meshes = [], show = notesView({ add: mesh => meshes.push(mesh) }, false)
+    const here = { ...pages[0], mode: 'walk' }
+    show({ ...here, mode: 'map' })
+    assert.equal(meshes.length, 0)
+    for (let i = 0; i < 2; i++) {
+      captions.length = strokes.length = 0
+      for (const note of pages) {
+        show(here)
+        assert.ok(/[а-яё]/i.test(note.words[0]) && /[a-z]/i.test(note.words[1]))
+      }
+      assert.equal(meshes.reduce((n, m) => n + m.geometry.attributes.position.count, 0), pages.length * 6)
+      if (game === 'tuesday') {
+        assert.deepEqual(captions, pages.map(p => p.words[i]))
+        assert.ok(strokes.length > pages.length)
+      } else assert.equal(strokes.length, 0)
+      toggleLanguage()
+    }
+  }
 })

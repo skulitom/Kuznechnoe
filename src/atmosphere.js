@@ -265,12 +265,18 @@ export const beam = (loose, held) => `
 // light summer night. Without `misty` the programs have none, until `addMist` is called.
 export function outdoorMaterials(uniforms, misty = true) {
   const seen = new Set()
+  // Things added after the snapshot have no stand-in. They ask for the final
+  // program on their first turn through the ordinary queue.
+  let arriving
+  const withMist = mat => misty || arriving?.has(mat)
   // The part of a program's key that can change while its material is in use.
-  const variant = mat => misty && seen.has(mat) && !mat.userData.cabin ? '-mist' : ''
+  const outdoors = mat => seen.has(mat) && !mat.userData.cabin
+  const variant = mat => withMist(mat) && outdoors(mat) ? '-mist' : ''
   function prepare(material) {
     for (const mat of [material].flat()) {
       if (seen.has(mat)) continue
       seen.add(mat)
+      arriving?.add(mat)
       const before = mat.onBeforeCompile, key = mat.customProgramCacheKey()
       const windows = mat.userData.homeWindows
       const paving = mat.defines?.CITY_ASPHALT || mat.defines?.YARD
@@ -308,14 +314,15 @@ export function outdoorMaterials(uniforms, misty = true) {
           shader.vertexShader.replace('#include <begin_vertex>',
             `#include <begin_vertex>\nvRoom=${photo ? 'room' : 'vec3(0.,0.,room)'};\n${occupied ? 'vResident = resident(vRoom.z);' : ''}`)
         // The ground has no room for another map in its pixels, so its corners look the mist up.
-        if (terrain && misty) shader.vertexShader = 'uniform sampler2D mistLand; uniform vec4 mist; varying vec4 vMist;\n' +
+        const mist = withMist(mat)
+        if (terrain && mist) shader.vertexShader = 'uniform sampler2D mistLand; uniform vec4 mist; varying vec4 vMist;\n' +
           shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
             vMist=vec4(0.);
             if(mist.x>0.){
               vec2 end=(modelMatrix*vec4(position,1.)).xz;
               vMist=vec4(texture2D(mistLand,(cameraPosition.xz+end)*.5/${2 * mistReach}.+.5).rg,texture2D(mistLand,end/${2 * mistReach}.+.5).rg);
             }`)
-        shader.fragmentShader = (occupied ? residentFragment : '') + (windows ? 'varying vec3 vRoom;\n' : '') + (misty ? mistGLSL + (terrain ? 'varying vec4 vMist;\n' : 'uniform sampler2D mistLand;\n') : '') +
+        shader.fragmentShader = (occupied ? residentFragment : '') + (windows ? 'varying vec3 vRoom;\n' : '') + (mist ? mistGLSL + (terrain ? 'varying vec4 vMist;\n' : 'uniform sampler2D mistLand;\n') : '') +
           (attribute ? 'varying float vLamp;\n' : '') +
           (mapped ? streetFieldGLSL : '') +
           'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' + (held ? 'uniform vec4 roomlight;\n' : '') +
@@ -404,7 +411,7 @@ export function outdoorMaterials(uniforms, misty = true) {
               float depthInAir = air.x / max(gl_FragCoord.w,.00001);
               gl_FragColor.rgb = mix(gl_FragColor.rgb,horizon,1.-exp(-depthInAir*(.35+depthInAir)));
             }
-            ${misty ? `if(mist.x > 0.) {
+            ${mist ? `if(mist.x > 0.) {
               vec3 ray = vec3((gl_FragCoord.xy-flashlight.xy)*flashlight.z,-1.)/gl_FragCoord.w*mat3(viewMatrix);
               ${terrain ? 'vec4 lands = vMist;' : `vec2 middle = (cameraPosition.xz+.5*ray.xz)/${2 * mistReach}.+.5;
               vec4 lands = vec4(texture2D(mistLand,middle).rg, texture2D(mistLand,(cameraPosition.xz+ray.xz)/${2 * mistReach}.+.5).rg);`}
@@ -433,12 +440,27 @@ export function outdoorMaterials(uniforms, misty = true) {
     prepare(extra)
     complete = true
   }
-  // Returns false if it is in there already. The programs in use stay as they are.
+  // Publish the new keys once every stand-in is ready.
   function addMist() {
     const news = !misty
     misty = true
+    arriving = undefined
     return news
   }
-  return { prepare, outside, finish, variant, addMist }
+  function mistPrograms() {
+    if (misty || arriving) return
+    arriving = new Set()
+    return {
+      wanted: outdoors,
+      // Both the shader and its cache key read this flag. Only the stand-in
+      // may see the new value until all its programs can be drawn.
+      submit(compile) {
+        misty = true
+        try { compile() } finally { misty = false }
+      },
+      enable: addMist,
+    }
+  }
+  return { prepare, outside, finish, variant, addMist, mistPrograms }
 }
 

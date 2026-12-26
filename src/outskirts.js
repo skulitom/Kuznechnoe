@@ -68,6 +68,19 @@ export function openGround(x, z) {
   return (x <= oldEast && z >= oldNorth && z <= oldSouth) || inClimbWood(x, z) || outward(x, z)
 }
 
+// The outward direction at a contact, including where two ways meet.
+export function edgeNormal(x, z) {
+  let nx = 0, nz = 0
+  for (let i = 0; i < 32; i++) {
+    const a = i * Math.PI / 16, u = Math.cos(a), v = Math.sin(a)
+    if (openGround(x + .2 * u, z + .2 * v)) continue
+    nx += u
+    nz += v
+  }
+  const length = Math.hypot(nx, nz)
+  if (length > .5) return { nx: nx / length, nz: nz / length }
+}
+
 // Outlines of all of it, for the map. They overlap.
 export function openOutlines() {
   const lanes = reach.map(({ spot, length, half }) => {

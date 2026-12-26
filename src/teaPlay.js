@@ -1,6 +1,6 @@
 import { dishOf, recipes } from './cookPlan.js'
 import { stove } from './cooking.js'
-import { count, food, roomFor } from './foodPlan.js'
+import { food, foodCount, roomFor } from './foodPlan.js'
 import { flatStep } from './flatPlan.js'
 import { flatRoom } from './stairPlan.js'
 import { apply, chairs, fresh, glass, hot, kettleAt, places, readDeed, readTea, spans, spot, steaming, tableTop, teapotAt, worktop, writeDeed, writeTea } from './teaPlan.js'
@@ -97,7 +97,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     const found = target()
     if (!found || found.act === 'wait') return
     const { act, place } = found
-    if (act === 'take' && (bag.foods().reduce((n, id) => n + count(id, bag.portions(id)), 0) >= roomFor || !fits(glass))) return 'full'
+    if (act === 'take' && (foodCount(bag) >= roomFor || !fits(glass))) return 'full'
     if (!guest()) return perform({ act, place }, slot()) && act
     if (!ask(writeDeed({ act, place }))) return
     waiting = 1.5

@@ -1,9 +1,11 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, SRGBColorSpace } from 'three'
 import { english } from './language.js'
-import { layOut, notes } from './notePlan.js'
+import { story } from './gameMode.js'
+import { layOut, notes, sketches } from './notePlan.js'
+import { sketch } from './noteSketch.js'
 
 const { ceil, cos, hypot, sin } = Math
-const wide = 320, high = 240, across = 5, down = ceil(notes.length / across)
+const wide = 320, high = 240, across = 5
 export const hand = size => `${size}px "Segoe Print", "Bad Script", "Comic Sans MS", Georgia, serif`
 // The same scrap of paper every time.
 const chance = n => { const v = sin(n * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v) }
@@ -25,6 +27,20 @@ function paint(g, note, i) {
   g.stroke()
   if (paper === 'lined') { g.fillStyle = '#cf6f6a99'; g.fillRect(26, 0, 1.5, high) }
   if (card) { g.strokeStyle = '#c2352b'; g.lineWidth = 7; g.strokeRect(7, 7, wide - 14, high - 14) }
+  if (note.sketch) {
+    g.font = 'italic ' + hand(30)
+    sketch(g, note.id, words[Number(english)])
+  } else writeWords(g, i, paper, card, words)
+  // A strip of tape, or a pin on the boards.
+  g.fillStyle = note.wall === 'board' ? '#b8342c' : '#d9cf9a9c'
+  g.beginPath()
+  if (note.wall === 'board') g.arc(wide / 2, 13, 7, 0, 7)
+  else g.rect(wide / 2 - 34, 0, 68, 17)
+  g.fill()
+  g.restore()
+}
+
+function writeWords(g, i, paper, card, words) {
   const left = paper === 'lined' ? 36 : 20, room = wide - left - 18
   const measure = (text, size) => { g.font = hand(size); return g.measureText(text).width }
   const { size, lines } = layOut(words[Number(english)], room, high - 52, measure), step = Math.min(size * 1.32, (high - 44) / lines.length)
@@ -38,20 +54,13 @@ function paint(g, note, i) {
     g.fillText(line, 0, 0)
     g.restore()
   })
-  // A strip of tape, or a pin on the boards.
-  g.fillStyle = note.wall === 'board' ? '#b8342c' : '#d9cf9a9c'
-  g.beginPath()
-  if (note.wall === 'board') g.arc(wide / 2, 13, 7, 0, 7)
-  else g.rect(wide / 2 - 34, 0, 68, 17)
-  g.fill()
-  g.restore()
 }
 
 // The lower edge of a sheet lifts a little from the wall.
-function sheet(list) {
+function sheet(list, down) {
   const position = [], normal = [], uv = [], index = []
   for (const { note, i } of list) {
-    const w = note.paper === 'card' ? .16 : .15, h = w * high / wide, tilt = (chance(i + 40) - .5) * .11, [c, s] = [cos(note.face), sin(note.face)]
+    const w = note.sketch ? .19 : note.paper === 'card' ? .16 : .15, h = w * high / wide, tilt = (chance(i + 40) - .5) * .11, [c, s] = [cos(note.face), sin(note.face)]
     for (const [k, v, out] of [[0, 1, 0], [1, -.2, .001], [2, -1, .009]]) for (const u of [-1, 1]) {
       const a = u * w * cos(tilt) - v * h * sin(tilt), b = u * w * sin(tilt) + v * h * cos(tilt)
       position.push(note.x + a * c + out * s, note.y + b, note.z - a * s + out * c)
@@ -67,8 +76,9 @@ function sheet(list) {
 
 // Written the first time somebody comes near one, a sheet at a time.
 export function notesView(scene, still) {
+  const pages = story() ? sketches : notes, down = ceil(pages.length / across)
   const walls = new Map()
-  notes.forEach((note, i) => {
+  pages.forEach((note, i) => {
     const key = note.wall + Math.round(note.y / 2.4)
     walls.set(key, [...walls.get(key) ?? [], { note, i }])
   })
@@ -81,15 +91,15 @@ export function notesView(scene, still) {
       canvas.height = high * down
       g = canvas.getContext('2d')
     }
-    paint(g, notes[written], written)
-    if (++written < notes.length) return
+    paint(g, pages[written], written)
+    if (++written < pages.length) return
     if (map) return void (map.needsUpdate = true)
     map = Object.assign(new CanvasTexture(canvas), { colorSpace: SRGBColorSpace, anisotropy: 8, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter })
     const outside = new MeshLambertMaterial({ map }), inside = new MeshBasicMaterial({ map, color: 0xe8e6e0 })
     // Written after the town is finished, it still needs the light of the hour and the torch.
     outside.userData.streetObjects = outside.userData.late = true
     meshes = groups.map(list => {
-      const mesh = new Mesh(sheet(list), list[0].note.indoors ? inside : outside)
+      const mesh = new Mesh(sheet(list, down), list[0].note.indoors ? inside : outside)
       scene.add(mesh)
       return mesh
     })
@@ -106,7 +116,7 @@ export function notesView(scene, still) {
       language = english
       written = 0
     }
-    do if (written < notes.length) write()
-    while (still && written < notes.length)
+    do if (written < pages.length) write()
+    while (still && written < pages.length)
   }
 }

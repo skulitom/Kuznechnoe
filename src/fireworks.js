@@ -1,4 +1,5 @@
-import { bounds } from './walk.js'
+import { bounds, edgeNormal, openGround } from './outskirts.js'
+import { story } from './gameMode.js'
 import { partySize } from './partyPlayers.js'
 import { club, clubPoint } from './plazas.js'
 import { apart, freshSeed, isRareKind, paletteOf, styleOf } from './burstPlan.js'
@@ -70,11 +71,20 @@ export function readRocket(text) {
       x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south ||
       y < -50 || y > 305 || Math.abs(yaw) > Math.PI || angle < .83 || angle > 1.52 ||
       !Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff ||
-      !Number.isSafeInteger(at) || at < 0) return
+      !Number.isSafeInteger(at) || at < 0 || story() && !openGround(x, z)) return
   return { x, y, z, yaw, angle, seed, at, ...(isRareKind(rare) && { rare }), ...(p.celebration === true ? { celebration: true } : p.fuse === true && { fuse: true }) }
 }
 
+// The mouth of the tube, relative to the stick. The flight, the model and the
+// trail all start here, even when the first contact comes during lift-off.
+export const grip = .178, mouthOffset = [.02, .13, 0], liftTime = .26
+export function liftOf(shot, age) {
+  if (!shot.fuse || age >= liftTime) return 1
+  const t = Math.max(0, age / liftTime)
+  return t * t * (3 - 2 * t)
+}
 export function rocketPath(shot, age, out) {
+  if (age >= shot.peakAt) return Object.assign(out, shot.peak)
   const f = Math.min(1, Math.max(0, age / ascent))
   const distance = .65 + 67 * f * (1.36 - .36 * f)
   const reach = distance * Math.cos(shot.angle)
@@ -82,7 +92,37 @@ export function rocketPath(shot, age, out) {
   out.x = shot.x - Math.sin(shot.yaw) * reach + Math.cos(shot.yaw) * drift
   out.y = shot.y + distance * Math.sin(shot.angle) + 7 * f * (1 - f)
   out.z = shot.z - Math.cos(shot.yaw) * reach - Math.sin(shot.yaw) * drift
+  const ease = 1 - liftOf(shot, age)
+  if (ease) {
+    out.x += (shot.x + mouthOffset[0] - out.x) * ease
+    out.y += (shot.y + grip + mouthOffset[1] - out.y) * ease
+    out.z += (shot.z + mouthOffset[2] - out.z) * ease
+  }
   return out
+}
+
+// The path can bow out across a lane and back in. Trace it once on receipt,
+// independent of frame rate, then narrow the first crossing to a millimetre.
+function burstTime(shot) {
+  if (!story()) return ascent
+  const point = {}, steps = Math.ceil((14 + 94 * Math.cos(shot.angle)) / .12)
+  const inside = age => {
+    rocketPath(shot, age, point)
+    return openGround(point.x, point.z)
+  }
+  if (!inside(0)) return 0
+  for (let i = 1; i <= steps; i++) {
+    let high = ascent * i / steps
+    if (inside(high)) continue
+    let low = ascent * (i - 1) / steps
+    for (let j = 0; j < 9; j++) {
+      const mid = (high + low) / 2
+      if (inside(mid)) low = mid
+      else high = mid
+    }
+    return low
+  }
+  return ascent
 }
 
 export function fireworks({ s, player, bag, inside, sound, send }) {
@@ -96,11 +136,16 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
     const delay = (Date.now() - shot.at) / 1000
     const age = delay > 0 && delay < .45 ? delay : 0
     if (shells.length >= maxShells) shells.shift()
-    const peak = rocketPath(shot, ascent, {})
+    const peakAt = burstTime(shot), peak = rocketPath(shot, peakAt, {})
+    // Even the mouth may overhang the last centimetre.
+    if (!peakAt) Object.assign(peak, { x: shot.x, z: shot.z })
     if (!shot.rare) recent.push(paletteOf(shot.seed))
     if (recent.length >= apart) recent.shift()
-    shells.push({ ...shot, age: age - (shot.fuse ? fuseTime : 0), peak })
+    const shell = { ...shot, age: age - (shot.fuse ? fuseTime : 0), peak, peakAt }
+    if (peakAt < ascent) shell.edge = edgeNormal(peak.x, peak.z)
+    shells.push(shell)
     sound(shot.fuse ? 'fuse' : 'launch', shot)
+    if (shell.age >= peakAt) sound('burst', peak, shot.rare, shot.seed)
   }
   // The rare one in your hand, by its number.
   const special = () => isRare(s.food) && bag.portions(s.food) > 0 ? rareNumber(s.food) : 0
@@ -196,8 +241,8 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
       }
       shell.age += dt
       if (previous < 0 && shell.age >= 0) sound('launch', shell)
-      if (previous < ascent && shell.age >= ascent) sound('burst', shell.peak, shell.rare, shell.seed)
-      if (shell.age >= ascent + styleOf(shell).lasts) shells.splice(i, 1)
+      if (previous < shell.peakAt && shell.age >= shell.peakAt) sound('burst', shell.peak, shell.rare, shell.seed)
+      if (shell.age >= shell.peakAt + styleOf(shell).lasts) shells.splice(i, 1)
     }
     return true
   }

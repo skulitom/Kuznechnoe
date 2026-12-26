@@ -154,4 +154,5 @@ export default `
 81 193 309 magnitofon
 11 64 100 tape-guitar tape-waltz tape-dance tape-kantele tape-train tape-cat tape-moon tape-eight tape-rain
 59 217 203 karta
+60 150 200 pogoda
 `

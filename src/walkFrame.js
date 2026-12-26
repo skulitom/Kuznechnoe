@@ -12,7 +12,7 @@ import { advanceHouse } from './powerHousePlan.js'
 import { aboard } from './stationPlan.js'
 
 export function walkFrame({
-  s, reduced, surfaces, player, friends, ambience, bag, teacher, outing,
+  s, reduced, surfaces, player, friends, ambience, bag, teacher, outing, dialLevel,
   heavy, snowmen, belaying, sledding, helping, climbing, stepped,
 }) {
   // Even while standing still, every door needs its turn before the walker tests the gaps.
@@ -28,7 +28,7 @@ export function walkFrame({
     if (apartmentDoor.advance(s, dt, reduced)) changed = true
     if (advanceWindows(s, dt, reduced)) changed = true
     if (settleLamps(s)) changed = true
-    if (advanceHouse(s, dt, reduced, friends.others, ambience.forage)) changed = true
+    if (advanceHouse(s, dt, reduced, friends.others, ambience.forage, dialLevel?.())) changed = true
     return changed
   }
 

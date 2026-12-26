@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Group } from 'three'
+import { sockets } from '../src/dialPlan.js'
+import { flatStep } from '../src/flatPlan.js'
 import { fitIds, fitting, handling, heard, reception, senders, toolOf, tools } from '../src/fitPlan.js'
 import { parts } from '../src/partPlan.js'
-import { apply, deckId, fresh, listening, playing, readDeck, readDeed, writeDeck, writeDeed } from '../src/tapePlan.js'
+import { apply, deckId, fresh, home, listening, playing, readDeck, readDeed, writeDeck, writeDeed } from '../src/tapePlan.js'
+import { tapePlay } from '../src/tapePlay.js'
 import { play } from '../src/gameMode.js'
-import { advanceHouse, groups, onLine, phoneAt } from '../src/powerHousePlan.js'
+import { clockHands } from '../src/powerHouse.js'
+import { advanceHouse, groups, houseAction, onLine, phoneAt, useHouse } from '../src/powerHousePlan.js'
 import { deckHeard } from '../src/tapeMusic.js'
 import { airRate, airWave } from '../src/airSound.js'
 
@@ -100,28 +105,154 @@ test('the hands take the old part out first', () => {
 })
 
 // ----- The telephone -----
-function call(more = {}, time = 30) {
+function call(more = {}, time = 30, dial, watch = () => {}) {
   const lit = []
   const s = { mode: 'walk', x: phoneAt.x, z: phoneAt.z + 0.8, season: 1, timeOfDay: 'evening', weather: 'rain', dutyPhoneOpen: true, deck: { x: phoneAt.x + 1, y: phoneAt.y, z: phoneAt.z, air: { call: 0 } }, ...more }, heard = []
   for (let t = 0; t < time; t += 0.05) {
-    advanceHouse(s, 0.05, false, [], kind => heard.push([kind, t]))
+    const changed = advanceHouse(s, 0.05, false, [], kind => heard.push([kind, t]), dial)
+    watch(s, changed)
     lit.push(s.dutyLine?.lit > 0)
   }
   return { s, heard, lit }
+}
+// Tones that follow each other closely belong together.
+function counts(heard) {
+  const sets = []
+  let last = -Infinity
+  for (const [kind, t] of heard) if (kind === 'pip') {
+    if (t - last > 0.6) sets.push(0)
+    sets[sets.length - 1]++
+    last = t
+  }
+  return sets
 }
 test('beside a listening aerial the line answers with the season, the hour and the weather', () => {
   const { s, heard, lit } = call()
   assert.equal(heard[0][0], 'pickup')
   assert.equal(lit.filter((on, i) => on && !lit[i - 1]).length, heard.filter(([kind]) => kind === 'pip').length, 'the eye blinks once with every tone')
   assert.deepEqual(groups(s), [2, 3, 3])
-  // Tones that follow each other closely belong together.
-  const pips = heard.filter(([kind]) => kind === 'pip').map(([, t]) => t), sets = [[pips[0]]]
-  for (let i = 1; i < pips.length; i++) pips[i] - pips[i - 1] < 0.6 ? sets.at(-1).push(pips[i]) : sets.push([pips[i]])
-  assert.deepEqual(sets.slice(0, 6).map(set => set.length), [2, 3, 3, 2, 3, 3])
+  assert.deepEqual(counts(heard).slice(0, 6), [2, 3, 3, 2, 3, 3])
   // Somebody changes the weather in the middle of it.
   s.weather = 'clear'
   s.season = 3
   assert.deepEqual(groups(s), [4, 3, 1])
+})
+test('the wall clock follows one change on the line without changing the walk', () => {
+  for (const [timeOfDay, number, other, second, h, m] of [['evening', 3, 'morning', 1, 7, 20], ['morning', 1, 'night', 4, 1, 25]]) {
+    const group = new Group(), tick = clockHands(group), readings = []
+    const { heard } = call({ timeOfDay }, 40, sockets.length, (s, changed) => {
+      const hour = s.dutyLine?.hour
+      if (!s.dutyLine || readings.length && readings.at(-1).hour === hour) return
+      assert.ok(changed)
+      tick(s)
+      readings.push({ hour, hands: group.children[0].children.map(hand => hand.rotation.z) })
+      assert.equal(s.timeOfDay, timeOfDay)
+    })
+    assert.deepEqual(readings.map(r => r.hour), [undefined, other, undefined])
+    assert.deepEqual(readings[1].hands, [-(h + m / 60) * Math.PI / 6, -m * Math.PI / 30])
+    assert.deepEqual(readings[0].hands, readings[2].hands)
+    assert.deepEqual(counts(heard).slice(0, 12), [2, number, 3, 2, second, 3, 2, number, 3, 2, number, 3])
+  }
+})
+test('a short row or an Explore walk leaves the call alone', () => {
+  for (const [mode, dial] of [['tuesday', sockets.length - 1], ['explore', sockets.length]]) {
+    play(mode)
+    const { heard } = call({}, 30, dial, s => assert.equal(s.dutyLine?.hour, undefined))
+    assert.deepEqual(counts(heard).slice(0, 9), [2, 3, 3, 2, 3, 3, 2, 3, 3])
+  }
+  play('tuesday')
+})
+test('hanging up, losing power or losing reception immediately clears the clock', () => {
+  for (const change of ['hang', 'cut', 'away', 'leave', 'remove']) {
+    const { s } = call({ z: phoneAt.z - 0.8, yaw: Math.PI, pitch: 0 }, 13, sockets.length)
+    const target = houseAction(s, phoneAt.y)
+    assert.equal(target.act, 'hang')
+    assert.ok(s.dutyLine.hour && !s.dutyDialled)
+    if (change === 'hang') useHouse(s, target)
+    if (change === 'cut') s.mains = 0
+    if (change === 'away') s.deck.x += 10
+    if (change === 'leave') s.x += 10
+    assert.ok(advanceHouse(s, 0.05, true, [], undefined, sockets.length - (change === 'remove' ? 1 : 0)))
+    assert.equal(s.dutyLine?.hour, undefined)
+    assert.equal(s.lastCall, undefined)
+    assert.equal(s.timeOfDay, 'evening')
+  }
+})
+test('the first two sets share a reading, then return to the live settings', () => {
+  const { s, heard } = call({}, 30, sockets.length, s => {
+    if (s.dutyLine) Object.assign(s, { season: 3, weather: 'clear', timeOfDay: 'night' })
+  })
+  assert.deepEqual(counts(heard).slice(0, 9), [2, 3, 3, 2, 1, 3, 4, 4, 1])
+  assert.deepEqual(s.lastCall, [2, 3, 3])
+})
+test('a friend can keep the line open without bringing the tones home to a distant walker', () => {
+  const { s } = call({ x: phoneAt.x + 30 }, 0)
+  let changed = false
+  for (let n = 0; n < 500; n++) {
+    advanceHouse(s, 0.05, false, [phoneAt], undefined, sockets.length)
+    if (s.dutyLine?.hour) changed = true
+  }
+  assert.ok(changed && s.dutyPhoneOpen && !s.dutyLine.hour)
+  assert.equal(s.lastCall, undefined)
+})
+function listen(seconds = 24) {
+  const { s } = call({}, 0), heard = [], lit = []
+  let now = 0
+  const music = tapePlay({ s, clock: () => now, sound: (kind, at) => {
+    assert.equal(at, s.deck)
+    heard.push([kind, now / 1000])
+  } })
+  Object.assign(s.deck, phoneAt, { fit: 0, home: false })
+  function run(time) {
+    for (let n = 0; n < time * 20; n++) {
+      now += 50
+      music.step(0.05)
+      advanceHouse(s, 0.05, false, [], undefined, sockets.length)
+      lit.push(s.deck.air?.line)
+    }
+  }
+  run(seconds)
+  useHouse(s, { act: 'hang' })
+  music.fresh()
+  run(1)
+  lit.length = 0
+  const visit = () => Object.assign(s, { x: home.x, z: home.z + 0.7, stairStep: flatStep, timeOfDay: 'morning', weather: 'clear' })
+  return { s, music, visit, run, heard, lit }
+}
+test('a nearby listening deck repeats the original tones once, without changing its saved row', () => {
+  const { s, music, visit, run, heard, lit } = listen()
+  const row = music.row()
+  visit()
+  run(10)
+  music.dawn()
+  s.stairStep = null
+  run(10)
+  assert.deepEqual(heard, [])
+  visit()
+  run(20)
+  assert.deepEqual(counts(heard), [2, 3, 3])
+  assert.equal(lit.filter((on, i) => on && !lit[i - 1]).length, 8)
+  assert.equal(music.row(), row)
+  music.fresh()
+  music.dawn()
+  run(10)
+  assert.equal(heard.length, 8)
+})
+test('no replay after an interrupted call, and it stops if the listener leaves or starts a tape', () => {
+  for (const change of ['short', 'leave', 'play', 'move']) {
+    const { s, music, visit, run, heard } = listen(change === 'short' ? 13 : 24)
+    music.dawn()
+    visit()
+    run(1.5)
+    if (change === 'leave') s.x += 10
+    if (change === 'play') apply(s.deck, 'play')
+    if (change === 'move') apply(s.deck, 'take')
+    run(1)
+    music.fresh()
+    visit()
+    run(10)
+    assert.equal(heard.length, change === 'short' ? 0 : 1, change)
+  }
 })
 test('nobody answers without one, far from it, in a power cut, while the dial turns or with the handset down', () => {
   for (const more of [{ deck: { x: phoneAt.x, y: phoneAt.y, z: phoneAt.z, air: null } }, { deck: undefined }, { deck: { x: phoneAt.x + 9, y: phoneAt.y, z: phoneAt.z, air: {} } }, { mains: 0 }, { dutyPhoneOpen: false }])

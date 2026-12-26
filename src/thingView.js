@@ -13,16 +13,17 @@ import { stickModel } from './stickModel.js'
 import { snowballModel } from './snowView.js'
 import { isCan } from './sprayPlan.js'
 import { isCracker } from './crackerPlan.js'
-import { thick } from './toss.js'
+import { rippleTime, thick } from './toss.js'
 import { along, standing } from './tossPlan.js'
 import { dollRound } from './toyModel.js'
 import { dollAt, topAt } from './toyPlan.js'
 
 const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }
-export function model({ k, n, r, t }, cold) {
+export function model({ k, n, r, t, dial }, cold) {
   if (isFood(k)) {
     const { group, show, rod } = foodModel(k)
     rod?.winter(cold)
+    group.userData.setSlots?.(dial)
     // A bottle has its cap put back on before it is thrown.
     show(r, r < food(k).portions && food(k).way !== 'drink', t)
     return group
@@ -97,8 +98,18 @@ export function thingView(scene, reduced) {
   const objects = new Map(), spare = new Map(), at = { x: 0, y: 0, z: 0, rest: 0 }, ahead = {}, nose = new T.Quaternion(), euler = new T.Euler(0, 0, 0, 'YXZ')
   const lie = new T.Quaternion(), tumble = new T.Quaternion(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0), side = new T.Vector3(1, 0, 0), front = new T.Vector3(0, 0, 1)
   // Models are kept for the next one of the same kind.
-  const kind = ({ k, n, r, t }) => k === 'sparklers' ? k : [k, n, r, t].join()
+  const kind = ({ k, n, r, t, dial }) => k === 'sparklers' ? k : [k, n, r, t, dial].join()
+  const marks = []
+  function ripple() {
+    const ring = new T.Mesh(marks[0]?.geometry ?? new T.RingGeometry(.977, 1, 64),
+      new T.MeshBasicMaterial({ color: 0xc1f9ec, transparent: true, side: T.DoubleSide, depthWrite: false, forceSinglePass: true }))
+    ring.userData.loose = true
+    scene.add(ring)
+    return ring
+  }
   return (items, eye, time, cold = false) => {
+    for (const mark of marks) mark.visible = false
+    let used = 0
     const here = new Set(items?.values())
     for (const [item, mesh] of objects) {
       // A rod is a short one in winter, wherever it lies.
@@ -126,6 +137,15 @@ export function thingView(scene, reduced) {
         scene.add(mesh)
       }
       const { x, y, z } = item, age = item.age ?? 0
+      if (item.ripple && age >= item.ripple.at && age < item.ripple.at + rippleTime) {
+        const p = item.ripple, f = (age - p.at) / rippleTime
+        const mark = marks[used++] ??= ripple()
+        mark.visible = true
+        mark.position.set(p.x, p.y, p.z)
+        mark.rotation.y = Math.atan2(p.nx, p.nz)
+        mark.material.opacity = .66 * (1 - f) ** 2
+        mark.scale.setScalar(reduced ? .4 : .12 + .94 * Math.sqrt(f))
+      }
       // Not on its way into this player's hands, nor lying far off. From a high roof it may fly there.
       mesh.visible = !item.held && !(age - item.asked < .7) && !(item.g && age >= item.crash) && (!eye || age < item.touch || Math.hypot(x - eye.x, z - eye.z) < 120)
       if (!mesh.visible) continue

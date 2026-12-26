@@ -1,5 +1,5 @@
 import { cookTime, dishOf, recipes, takes } from './cookPlan.js'
-import { count, food, left, roomFor } from './foodPlan.js'
+import { food, foodCount, left, roomFor } from './foodPlan.js'
 import { flatDepth, flatStep, furniture } from './flatPlan.js'
 import { flatRoom, halfWidth, rise, stairBay, stairPoint } from './stairPlan.js'
 import { tableTop } from './teaPlan.js'
@@ -53,7 +53,7 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
       return { started: dish }
     }
     if (ready) {
-      if (bag.foods().reduce((n, id) => n + count(id, bag.portions(id)), 0) >= roomFor || !fits(dish)) return 'full'
+      if (foodCount(bag) >= roomFor || !fits(dish)) return 'full'
       bag.buyFood(dish)
       if (shared) sound('clink', bowl)
       else s.pot = null

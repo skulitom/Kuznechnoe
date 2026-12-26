@@ -2,6 +2,8 @@ import * as T from 'three'
 import { paving } from './paving.js'
 import { concreteRuns, garageId, garageWest, powerBoundary } from './substationPlan.js'
 import { powerGate } from './powerGate.js'
+import { story } from './gameMode.js'
+import { serviceGate } from './serviceGate.js'
 import { powerHouseFront } from './powerHouse.js'
 import { switchyard } from './substationYard.js'
 import { castPanel, wallPaint, wallWire } from './substationWall.js'
@@ -311,5 +313,7 @@ export function substation(ctx) {
       ctx.plants.shrubs.push(x, H(x, z) - 0.07, z, h, 4 + (i % 4), random(), random(), random())
     }
   }
-  return { pins: switchyard(ctx, boundary), updatePower: powerGate(ctx), updatePowerHouse: garage && powerHouseFront(ctx) }
+  const pins = switchyard(ctx, boundary), gate = powerGate(ctx), drive = story() && serviceGate(ctx)
+  const updatePower = drive ? state => { gate(state); drive.update(state) } : gate
+  return { pins, updatePower, updatePowerHouse: garage && powerHouseFront(ctx, drive?.pilot) }
 }

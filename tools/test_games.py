@@ -91,16 +91,15 @@ def alone(pw):
     p.wait_for_timeout(900)
     shot(p, 'beside-the-bed')
     stood = state(p)
-    p.click('#season')
-    p.click('#menu [data-season="3"]')
+    assert p.locator('#season').is_hidden()
+    p.evaluate("localStorage.setItem('kuznechnoe.tuesday.season', 'winter')")
     p.wait_for_timeout(600)
     p.reload(timeout=120000)
     loaded(p)
     now = state(p)
     assert now['mode'] == 'walk' and not now['seated'] and abs(now['x'] - stood['x']) + abs(now['z'] - stood['z']) < .3, (now['x'], now['z'])
     assert 'game=tuesday' in p.url
-    p.click('#season')
-    assert p.locator('#menu [data-season="3"]').get_attribute('aria-pressed') == 'true'
+    assert p.locator('#season').is_hidden() and now['season'] == 'Winter'
     # The other town has its own season and bag.
     switch(p, 'explore')
     now = state(p)

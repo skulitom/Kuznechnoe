@@ -116,6 +116,8 @@ import { album, rumours, slotKey, slotKeys, themes } from './pocket.js'
 import { kindName, pockets, verbOf } from './items.js'
 import { fitIds } from './fitPlan.js'
 import { food } from './foodPlan.js'
+import { dialId } from './dialPlan.js'
+import { socketRows } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
 import { isPart } from './partPlan.js'
 import { cassettes, deckId, isTape, tapeNumber } from './tapeList.js'
@@ -231,7 +233,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
+export function makePhone({ modal, dialog, icon, fitDial, openDial, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -421,6 +423,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
       `<button ${data} ${off}>${label}${key ? `<span class="hotkey"> · ${key}</span>` : ''}</button>`
     const extras = {
       lens: () => [action('data-use="lens"', s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through'), 'B')],
+      [dialId]: () => [action('data-use="dial"', tr('Открыть', 'Open'))],
       [mapperId]: () => [action('data-use="map"', tr('Открыть', 'Open'), 'M')],
       rockets: () => [
         ...(aimed ? [action('data-rocket="hold"', tr('Забрать эту', 'Take this one back'), 'X')] : []),
@@ -446,7 +449,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
       return `<div class="item">
       <div class="entry" ${paint(item)}>${icon(item.shape, 32)}
         <div><b>${item.name}${item.count === null ? '' : ' × ' + item.count}</b><small>${item.use}</small></div>
-      </div>${deck ? player(disabled) : ''}
+      </div>${deck ? player(disabled) : item.id === dialId ? socketRows(bag, icon, disabled) : ''}
       <div class="itemActions">
         ${none ? '' : `<button class="take" data-hold="${item.id}" ${disabled}>${item.held
           ? s.sparkTime && item.id === 'sparklers' ? tr('Потушить', 'Put out') : tr('Убрать', 'Put away')
@@ -683,6 +686,14 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
       if (b.dataset.tape) {
         changeTape(1, Number(b.dataset.tape))
         return refresh()
+      }
+      if (b.dataset.socket !== undefined) {
+        fitDial(b.dataset.socket || undefined)
+        return refresh()
+      }
+      if (use === 'dial') {
+        modal.close()
+        return openDial()
       }
       if (b.dataset.fit !== undefined) {
         fitPart(b.dataset.fit || undefined)

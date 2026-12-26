@@ -94,7 +94,7 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
       const { low, high, wide } = heart(p), { reach } = crops[p.kind]
       const ax = p.x - e.x, az = p.z - e.z
       if (hypot(ax, az) > reach) continue
-      if (behind(e, p)) continue
+      if (behind(e, p) || p.reachable && !p.reachable(s.x, s.z)) continue
       // Nearest point of the upright plant to the sightline, in a few steps.
       for (let i = 0; i <= 4; i++) {
         const ay = low + (high - low) * i / 4 - e.y, along = ax * dx + ay * dy + az * dz

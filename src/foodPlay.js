@@ -1,5 +1,5 @@
 import { eyeHeight } from './walk.js'
-import { again, count, edible, food, keeps, left, mealPose, mealTime, openTime, plated, remainder, roomFor, sealed, staysInHand, swallow } from './foodPlan.js'
+import { again, edible, food, foodCount, keeps, left, mealPose, mealTime, openTime, plated, remainder, roomFor, sealed, staysInHand, swallow } from './foodPlan.js'
 import { aimedWare, restock, takeWare } from './wares.js'
 import { treats } from './cookPlan.js'
 import { strewTime } from './feedPlan.js'
@@ -27,10 +27,9 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     if (busy() || s.seat || s.onShoulders || player.onRoof || !inside(s.x, s.z)) return
     return aim({ x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch)
   }
-  const carried = () => bag.foods().reduce((n, id) => n + count(id, bag.portions(id)), 0)
 
   function stow(id) {
-    if (carried() >= roomFor || !fits(id)) return false
+    if (foodCount(bag) >= roomFor || !fits(id)) return false
     bag.buyFood(id)
     return true
   }

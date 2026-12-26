@@ -1,5 +1,6 @@
 import { readGrip, writeGrip, writePress } from './gripPlan.js'
-import { codeMark } from './gameMode.js'
+import { canSet, sharedDial, validDial } from './dialPlan.js'
+import { codeMark, story } from './gameMode.js'
 import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
 import { longestCut } from './powerCut.js'
@@ -18,7 +19,7 @@ import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
 import { readCue } from './nearbySound.js'
-import { food, foodIds, isDish, isRest, mealTime } from './foodPlan.js'
+import { food, foodIds, isDevice, isDish, isRest, mealTime } from './foodPlan.js'
 import { isSkewer } from './firePlan.js'
 import { readLine, rodId, writeLine } from './fishPlan.js'
 import { eatTime, readBur, readStick, readWorn, writeStick, writeWorn } from './forage.js'
@@ -111,6 +112,7 @@ export function position(s, player) {
     ...(s.use && { use: writeUse(s.use) }),
     ...(s.pack && { pack: true }),
     ...(s.mapper && { mapper: true }),
+    ...(validDial(s.dial) && { dial: s.dial }),
     ...((s.offer || s.tied) && { up: s.offer ?? 'tied' }),
     ...(s.hold && { hold: s.hold }),
     ...(s.flashlight && { torch: true }),
@@ -237,6 +239,7 @@ export function readPosition(raw, short) {
   if (use) pose.use = use
   if (p.pack === true) pose.pack = true
   if (p.mapper === true) pose.mapper = true
+  if (validDial(p.dial)) pose.dial = p.dial
   if (ups.includes(p.up)) pose.up = p.up
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.torch === true) pose.torch = true
@@ -277,7 +280,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'up', 'hold', 'torch', 'helmet', 'pc', 'hid', 'sore', 'busy']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'dial', 'up', 'hold', 'torch', 'helmet', 'pc', 'hid', 'sore', 'busy']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime || (a.seatYaw == null) !== (b.seatYaw == null)) return true
@@ -351,7 +354,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     if (local.size >= capacity) {
       // Broken glass and what is in the bins make room, then the oldest berries, burs and
       // snowballs, then food. Nothing else is swept away.
-      const old = [...local], [stale] = old.find(([, i]) => i.g) ?? old.find(([, i]) => i.b !== undefined && isRest(i.k)) ?? old.find(([, i]) => findIds.includes(i.k) || i.k === 'snowball') ?? old.find(([, i]) => isRest(i.k)) ?? old.find(([, i]) => foodIds.includes(i.k)) ?? []
+      const old = [...local], [stale] = old.find(([, i]) => i.g) ?? old.find(([, i]) => i.b !== undefined && isRest(i.k)) ?? old.find(([, i]) => findIds.includes(i.k) || i.k === 'snowball') ?? old.find(([, i]) => isRest(i.k)) ?? old.find(([, i]) => !isDevice(i.k) && foodIds.includes(i.k)) ?? []
       if (!stale) return false
       take(stale, nobody)
     }
@@ -398,6 +401,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       link.conn.send('sky ' + JSON.stringify({ season, weather, timeOfDay, event }))
       link.sendConditions = false
     } else if (!r.host && r.edits) {
+      // A newly fitted part can take effect before the next movement tick.
+      if (story()) link.conn.send(stamped(JSON.stringify(sample()), time()))
       link.conn.send('sky ' + JSON.stringify(r.edits))
       r.edits = null
     }
@@ -838,6 +843,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (!onConditions || (host && !link.ready)) return
           const changes = readConditionsMessage(data.slice(4), !host)
           if (!changes) return
+          if (host && story()) {
+            const level = sharedDial(conditions?.().dial, [...r.links.values()].filter(other => other.ready))
+            if (!Object.keys(changes).every(key => canSet(level, key))) {
+              link.sendConditions = true
+              queueSky(r)
+              return
+            }
+          }
           onConditions(changes)
           if (host) {
             for (const recipient of r.links.values()) recipient.sendConditions = true
@@ -1209,7 +1222,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         const first = !link.ready
         link.ready = true
         if (host) {
-          Object.assign(link, { step, t: pose.t, hasty })
+          Object.assign(link, { step, t: pose.t, hasty, dial: pose.dial })
           // A guest has already waited for its own movement tick. Forward
           // the first change in this interval without waiting a second time.
           // If a step was followed by a jump or hand change, relay it too.

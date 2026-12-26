@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { firstView, programQueue, visiblePrograms } from '../src/programQueue.js'
-import { calm, programKind } from '../src/warmUp.js'
+import { calm, changePrograms, programKind } from '../src/warmUp.js'
+import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
+import { sceneOutput } from '../src/sceneOutput.js'
 
 // A graphics card that makes two programs at a time, in the order in which it is asked for them. Each material takes
 // one program for single things and another one for copies.
@@ -329,6 +331,70 @@ test('turning back to an object with a new material waits for the new program', 
   house.material = old
   assert.equal(picture(card, [house]), 'plaster')
   assert.deepEqual(card.asked, ['plaster', 'stone'])
+})
+
+test('a surface drawn for the first time during a change to night still has a ready program', async () => {
+  const card = pretendCard(), camera = new T.PerspectiveCamera(), street = new T.Scene()
+  const wall = thing('wall'), { material } = wall, materials = outdoorMaterials(atmosphere(), false)
+  street.add(wall)
+  materials.prepare(material)
+  sceneOutput(card, materials.prepare, materials.variant).attach(street)
+  const key = m => m.customProgramCacheKey()
+  const shader = m => {
+    const source = { ...T.ShaderLib.basic, uniforms: {} }
+    m.onBeforeCompile(source, card)
+    return source.fragmentShader
+  }
+  const day = key(material), queue = programQueue(card, camera, street, 4)
+  // Compiled and queued for a background upload, but not drawn yet.
+  queue.add(wall, () => 0)
+  queue.ask(Infinity)
+  card.work()
+  queue.ask(Infinity)
+  assert.ok(queue.there(wall))
+  let night, frames = 0, dayDraws = 0
+  card.compile = root => root.traverse(({ material: copy }) => {
+    assert.notEqual(copy, material)
+    assert.match(shader(copy), /groundMist\(/)
+    night = card.make(key(copy), 3)
+    assert.notEqual(night.name, day)
+  })
+  // Three looks up the key again on first use and reads uniforms synchronously.
+  card.renderBufferDirect = (camera, scene, shape, m) => {
+    if (key(m) !== day) night.getUniforms()
+    else {
+      dayDraws++
+      assert.doesNotMatch(shader(m), /groundMist\(/)
+    }
+  }
+  queue.guard(street)
+  const change = materials.mistPrograms()
+  await changePrograms(card, street, camera, change, async () => {
+    frames++
+    picture(card, [wall], street)
+    card.work()
+  }, () => 0, 2)
+  assert.equal(frames, 3)
+  assert.equal(dayDraws, frames, 'the street stays in sight throughout')
+  assert.equal(key(material), night.name)
+  assert.match(shader(material), /groundMist\(/)
+  picture(card, [wall], street)
+  assert.equal(night.looked, 2)
+  assert.equal(materials.mistPrograms(), undefined)
+})
+
+test('a material arriving while the new programs are in flight keeps its first key', () => {
+  const street = new T.Scene(), materials = outdoorMaterials(atmosphere(), false)
+  sceneOutput({}, materials.prepare, materials.variant).attach(street)
+  const change = materials.mistPrograms()
+  const parcel = thing('parcel')
+  parcel.material.userData.late = true
+  street.add(parcel)
+  const key = parcel.material.customProgramCacheKey(), source = { ...T.ShaderLib.basic, uniforms: {} }
+  parcel.material.onBeforeCompile(source, {})
+  change.enable()
+  assert.equal(parcel.material.customProgramCacheKey(), key)
+  assert.match(source.fragmentShader, /groundMist\(/)
 })
 
 test('each combination of shader inputs has its own program kind', () => {

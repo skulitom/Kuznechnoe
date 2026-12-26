@@ -2,7 +2,8 @@ import { eyeHeight, inBody } from './walk.js'
 import { binAhead, holds, restIn, roomy } from './bins.js'
 import { blow, isGlass } from './glassPlan.js'
 import { isPart } from './partPlan.js'
-import { count, food, isFood, isRest, left, roomFor, single } from './foodPlan.js'
+import { food, foodCount, isDevice, isFood, isRest, left, roomFor, single } from './foodPlan.js'
+import { dialId } from './dialPlan.js'
 import { deckId } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
 import { heldItem } from './pocket.js'
@@ -19,9 +20,12 @@ import { hand, meets, rebound } from './rooms.js'
 import { leavesAt, throwWay } from './throwPose.js'
 import { sizeOf, solidThings } from './solid.js'
 import { withinReach } from './fireworks.js'
+import { story } from './gameMode.js'
+import { edgeNormal, openGround } from './outskirts.js'
 
 const gravity = 9.81
 export const thick = .05
+export const rippleTime = .65
 const { hypot, sin, cos, atan2, min, max, sqrt, abs, floor, PI } = Math
 
 // Where to cut the way of something that rolls into straight pieces, so few and so that whoever
@@ -250,6 +254,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
     if (++drops > 3) break
     // Clear of the edge, and of the wall under it.
     for (let i = 0; i < 10; i++) {
+      if (story() && !openGround(x + ux * .1, z + uz * .1)) break
       x += ux * .1
       z += uz * .1
       if (i > 1 && !solid(x, y - .4, z, seen)) break
@@ -314,7 +319,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (isFind(k)) return s[k] ? { k, ...(mouthful[k] > 1 && { n: min(mouthful[k], s[k]) }), ...(k === 'clocks' ? { r: s.fluff } : k === 'burs' && { r: s.burDry ? 1 : 0 }) } : undefined
     if (isFood(k)) {
       const r = k === s.food ? s.foodLeft : left(k, bag.portions(k))
-      return r ? { k, r, ...(isSkewer(k) && { t: s.toasts?.[k] ?? 0 }) } : undefined
+      return r ? { k, r, ...(k === dialId && { dial: bag.dial }), ...(isSkewer(k) && { t: s.toasts?.[k] ?? 0 }) } : undefined
     }
     if (k === 'sparklers') return bag.sparklers ? { k, r: 0 } : undefined
     if (k === 'lens' ? bag.lenses : k === 'rockets' ? bag.rockets : k === 'snowball' ? s.hasSnowball : isCan(k) ? bag.cans.has(k) : bag.crackers(k)) return { k }
@@ -478,7 +483,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (mine && eating()) return stop()
     if (mine && binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch)) return go(0)
     const at = spotAhead(thing.k, anyWay())
-    if (!at || at.y > player.surface(s.x, s.z) + s.jump + 1.9) return 'nowhere'
+    if (!at || at.y > player.surface(s.x, s.z) + s.jump + 1.9 || story() && !openGround(at.x, at.z)) return 'nowhere'
     if (!send({ ...thing, ...at, s: floor(random() * 1e6), legs: null })) return 'full'
     const next = part(thing)
     sound(landing(thing.k), at, .35)
@@ -491,6 +496,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     const thing = given ?? (quiet() && !eating() && inHand())
     if (!thing || thing.lit || thing.k === deckId) return
     const from = launch(0), y = friend.y, x = friend.x + (s.x - friend.x) * .3, z = friend.z + (s.z - friend.z) * .3, chest = 1.12 - .5 * (friend.crouch ?? 0)
+    if (story() && !openGround(x, z)) return
     const t = .34, fall = sqrt(2 * chest / gravity), up = [from.x - x, from.y - y, from.z - z]
     const item = { ...thing, x, y, z, to: friend.slot, a: random() * 6.28 - 3.14, s: floor(random() * 1e6),
       legs: [[...up, -up[0] / t, (chest - up[1]) / t + gravity / 2 * t, -up[2] / t, t], [0, chest, 0, 0, 0, 0, fall]] }
@@ -649,8 +655,20 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       if (standing[item.k] && item.legs && !item.w && before < item.touch && item.age >= item.touch) sound(item.k === 'yula' ? 'hum' : 'tinkle', item)
       if (item.legs && flying) {
         item.knocks ??= knocks(item)
-        for (const { at, hard, last } of item.knocks) if (before < at && item.age >= at && !(at > item.crash - .01)) sound(last && item.w ? 'splash' : last && item.b !== undefined ? landing(item.k) === 'clunk' ? 'bin' : 'rustle' : landing(item.k), along(item, at, spot), hard)
+        for (const { at, hard, last } of item.knocks) if (before < at && item.age >= at) {
+          along(item, at, spot)
+          if (story()) {
+            const { x, y, z } = spot, from = along(item, max(0, at - .03), {})
+            const dx = x - from.x, dz = z - from.z, d = hypot(dx, dz)
+            if (d > .01 && !openGround(x + dx / d * .15, z + dz / d * .15)) {
+              const normal = edgeNormal(x, z)
+              if (normal) item.ripple = { x, y: y + thick, z, at, ...normal }
+            }
+          }
+          if (!(at > item.crash - .01)) sound(last && item.w ? 'splash' : last && item.b !== undefined ? landing(item.k) === 'clunk' ? 'bin' : 'rustle' : landing(item.k), spot, hard)
+        }
       }
+      if (item.ripple && before < item.ripple.at + rippleTime) moving = true
       if (item.g && before < item.crash + 1.6) {
         moving = true
         if (before < item.crash && item.age >= item.crash && item.by === self()) bag.unlock('glass')
@@ -700,12 +718,12 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if ((isSkewer(k) || single(k)) && bag.portions(k)) return 'hand'
     if (!fits(k)) return 'bag'
     if (isFind(k)) return s[k] + n > handful[k] && 'hand'
-    if (isFood(k)) return bag.foods().reduce((sum, id) => sum + count(id, bag.portions(id)), 0) >= roomFor && 'bag'
+    if (isFood(k) && !isDevice(k)) return foodCount(bag) >= roomFor && 'bag'
     if (isCan(k)) return bag.cans.has(k) && 'can'
     if (k === 'snowball') return s.hasSnowball && 'snowball'
   }
   // Into the bag. Says what to hold, and what to show in the bar.
-  function collect({ k = 'rockets', n = 1, r, t = 0, age = 0 }) {
+  function collect({ k = 'rockets', n = 1, r, dial, t = 0, age = 0 }) {
     if (k === 'lens') bag.takeLens()
     else if (k === 'rockets') bag.takeRockets(1)
     else if (k === 'sparklers') {
@@ -719,7 +737,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       if (k === 'clocks') s.fluff = r
       if (k === 'burs') s.burDry = !!r
     } else if (isFood(k)) {
-      bag.buyFood(k, r)
+      if (k === dialId) bag.takeDial(dial)
+      else bag.buyFood(k, r)
       if (isSkewer(k)) {
         if (s.toasts) s.toasts[k] = t
         bag.keepToast(k, t)

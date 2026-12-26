@@ -1907,3 +1907,52 @@ test('a guest exchanges items without overwriting solo drops or duplicating a pi
   const carried = position({ ...pose, rocket: true }, player)
   assert.equal(readPosition(JSON.stringify(carried)).rocket, true)
 })
+
+test('a host checks the sockets available to the party before accepting a sky request', async t => {
+  const { play } = await import('../src/gameMode.js')
+  play('tuesday')
+  t.after(() => play('explore'))
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter()
+  peer.destroy = () => peer.emit('close')
+  const sky = { season: 1, weather: 'clear', timeOfDay: 'morning', event: 'none' }
+  let ticket
+  const party = walkParty({
+    makePeer: () => peer,
+    changed: (_, pass) => { ticket = pass },
+    sample: () => position(pose, player),
+    receive() {},
+    conditions: () => sky, onConditions: edit => Object.assign(sky, edit),
+  })
+  t.after(() => party.leave())
+  party.start()
+  peer.open = true
+  peer.emit('open')
+  const join = dial => {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify(position({ ...pose, dial }, player)))
+    return c
+  }
+  const one = join()
+  one.emit('data', 'sky {"timeOfDay":"night"}')
+  assert.equal(sky.timeOfDay, 'morning')
+  sky.dial = 1
+  one.emit('data', 'sky {"timeOfDay":"evening","weather":"mist"}')
+  assert.equal(sky.timeOfDay, 'morning')
+  one.emit('data', 'sky {"timeOfDay":"evening"}')
+  assert.equal(sky.timeOfDay, 'evening')
+  const two = join(2)
+  one.emit('data', 'sky {"weather":"rain"}')
+  assert.equal(sky.weather, 'rain')
+  one.emit('data', 'sky {"event":"new-year"}')
+  assert.equal(sky.event, 'none')
+  two.emit('data', JSON.stringify(position({ ...pose, dial: 3 }, player)))
+  one.emit('data', 'sky {"event":"new-year","season":3}')
+  assert.equal(sky.event, 'new-year')
+  assert.equal(sky.season, 3)
+  two.emit('data', JSON.stringify(position(pose, player)))
+  one.emit('data', 'sky {"season":0}')
+  assert.equal(sky.season, 3)
+})

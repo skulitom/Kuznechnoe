@@ -1,11 +1,14 @@
 import { swingDoor } from './swingDoor.js'
+import { story } from './gameMode.js'
+import { powered } from './powerCut.js'
 
 // The outline, garage and ends of the long spans are from town.json.
 // The rest is a visual approximation in metres, fitted to the overhead view.
 export const garageId = 2307005
+const post = [374.6, -114.5]
 export function powerBoundary(data) {
   return data.areas?.find(
-    ([k, p]) => k === 12 && p.some(([x, z]) => Math.hypot(x - 374.6, z + 114.5) < 0.5),
+    ([k, p]) => k === 12 && p.some(([x, z]) => Math.hypot(x - post[0], z - post[1]) < 0.5),
   )?.[1]
 }
 
@@ -101,9 +104,14 @@ export function advancePowerDoor(s, dt, reduced, friends = []) {
     }
     if (!near(s) && !friends.some(near)) s.powerOpen = false
   }
-  return gate.advance(s, dt, reduced)
+  const moved = gate.advance(s, dt, reduced)
+  return (story() && advanceDrive(s, dt, reduced, friends)) || moved
 }
 export function powerDoorBlocked(x, z, state) {
+  if (Math.abs(x - driveGate.x) < 3.4 && Math.abs(z - driveGate.z) < .6 && story()) {
+    const [u, w] = atDrive(x, z)
+    return Math.abs(w) < .43 && Math.abs(u) + .3 > driveGap(state)
+  }
   const p = doorCoords(x, z)
   return !!p && gate.blocked(p[0], p[1], state)
 }
@@ -111,11 +119,37 @@ export function powerDoorBlocked(x, z, state) {
 // Trim the two concrete runs at the actual wall ends, not at the nearest
 // whole panel. The garage itself fills the rest of the northern edge.
 export const garageWest = [436.32, -115.82]
+
+// Two whole bays, measured from the end of the concrete run. Leaves slide
+// in pairs into pockets on either side. The gap is measured from the centre.
+const dx = garageWest[0] - post[0], dz = garageWest[1] - post[1]
+const length = Math.hypot(dx, dz), half = length / Math.ceil(length / 3.08), along = dx / length, rise = dz / length
+export const driveGate = { x: post[0] + along * half, z: post[1] + rise * half, half, angle: Math.atan2(dz, dx), travel: 1.9 }
+const endPost = [driveGate.x + along * half, driveGate.z + rise * half]
+const atDrive = (x, z) => {
+  const u = x - driveGate.x, w = z - driveGate.z
+  return [u * along + w * rise, w * along - u * rise]
+}
+export const driveOpen = s => s.timeOfDay === 'night' || !powered(s) || !!(s.dutyCorridorOpen && s.dutyRoomsOpen)
+export function driveGap(s) {
+  const t = s.driveSlide ?? +driveOpen(s)
+  return driveGate.travel * t * t * (3 - 2 * t)
+}
+function inDrive({ x, z }) {
+  const [u, w] = atDrive(x, z)
+  return Math.abs(u) < driveGate.travel && Math.abs(w) < .65
+}
+function advanceDrive(s, dt, reduced, friends) {
+  const target = +driveOpen(s), old = s.driveSlide ?? target
+  if (!target && old && (inDrive(s) || friends.some(inDrive))) return false
+  s.driveSlide = reduced ? target : old + Math.sign(target - old) * Math.min(dt, Math.abs(target - old))
+  return old !== s.driveSlide
+}
 export function concreteRuns(boundary) {
   return boundary.map((a, i) => {
     const b = boundary[(i + 1) % boundary.length]
     if (b[0] === 486.4) return [a, powerPoint(powerEntry.left, 0)]
-    if (a[0] === 486.4) return [garageWest, b]
+    if (a[0] === 486.4) return [garageWest, story() ? endPost : b]
     return [a, b]
   })
 }

@@ -1,0 +1,47 @@
+import { Clock3, Cloud, Leaf, Plug, UsersRound } from 'lucide'
+import { canSet, dialId, sharedDial, sockets } from './dialPlan.js'
+import { food } from './foodPlan.js'
+import { tr } from './language.js'
+
+const symbols = [Clock3, Cloud, Leaf]
+export function socketRows(bag, icon, disabled) {
+  return sockets.slice(0, bag.dial + 1).map((id, i) => {
+    const insert = i === bag.dial
+    const action = insert ? tr('Вставить', 'Put in') : tr('Вынуть', 'Take out')
+    return `<div class="deckFace fitted">${icon(symbols[i], 19)}<span>${tr(...food(id).name)}</span>
+      ${i < bag.dial - 1 ? '' : `<button data-socket="${insert ? id : ''}" ${disabled || (insert && !bag.portions(id) ? 'disabled' : '')}>${action}</button>`}</div>`
+  }).join('')
+}
+
+// Only a device in my bag can be opened for repairs. Anybody can use its controls.
+export function dialMenu({ s, bag, menu, company, close, icon }) {
+  const panel = document.createElement('div')
+  panel.className = 'dialPanel'
+  menu.prepend(panel)
+  const groups = [...menu.querySelectorAll('[role=group]')].map(group => {
+    const [key] = Object.keys(group.querySelector('button').dataset)
+    return [group, key === 'time' ? 'timeOfDay' : key]
+  })
+  const level = () => sharedDial(bag.dial, company())
+  let last, mine, available, mode
+  function sync() {
+    const own = bag.dial, best = level(), next = sockets[own], ready = !!next && !!bag.portions(next)
+    if (last === best && mine === own && available === ready && mode === s.mode) return
+    mode = s.mode
+    last = best
+    mine = own
+    available = ready
+    const hidden = mode !== 'walk' || best < 0 || best === 0 && own === undefined
+    menu.parentElement.hidden = hidden
+    if (hidden && !menu.hidden) close()
+    for (const [group, key] of groups) group.hidden = !canSet(best, key)
+    if (hidden) return
+    const shared = best > (own ?? -1)
+    const strip = symbols.map((symbol, i) => `<i class="${i < best ? 'on' : ''}">${icon(symbol, 17)}</i>`).join('')
+    panel.innerHTML = `<div>${shared ? icon(UsersRound, 17) : ''}<strong>${tr(...food(dialId).name)}</strong>${strip}</div>
+      ${next ? `<button data-socket="${next}" ${ready ? '' : 'disabled'}>${icon(Plug, 18)}
+        ${ready ? tr('Вставить ', 'Put in the ') + tr(...food(next).ask) : tr(...food(next).name)}
+        ${icon(symbols[own], 18)}</button>` : ''}`
+  }
+  return { sync, level }
+}

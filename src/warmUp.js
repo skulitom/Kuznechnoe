@@ -284,7 +284,8 @@ export function programKind(object) {
 // Some materials take other programs from now on. Make those while the walk goes on with the
 // old ones, only a few at a time, so that the browser keeps some room for itself. Once the
 // last one is there, change over, again a little in each frame.
-export async function changePrograms(renderer, scene, camera, wanted, frame = () => new Promise(requestAnimationFrame), now = () => performance.now(), most = Math.max(2, Math.min(8, navigator.hardwareConcurrency / 2))) {
+export async function changePrograms(renderer, scene, camera, change, frame = () => new Promise(requestAnimationFrame), now = () => performance.now(), most = Math.max(2, Math.min(8, navigator.hardwareConcurrency / 2))) {
+  const { wanted, submit, enable } = typeof change === 'function' ? { wanted: change } : change
   const { programs } = renderer.info, known = new Set(programs), kinds = new Map(), models = [], lit = lightsOf(scene)
   scene.traverse(object => {
     if (!object.geometry) return
@@ -317,7 +318,9 @@ export async function changePrograms(renderer, scene, camera, wanted, frame = ()
   }
   for (const model of models) {
     await finish(most - 1)
-    renderer.compile(alone(model), camera, lit)
+    const compile = () => renderer.compile(alone(model), camera, lit)
+    if (submit) submit(compile)
+    else compile()
     for (const program of programs) if (!known.has(program)) {
       known.add(program)
       asked.push(program)
@@ -325,6 +328,9 @@ export async function changePrograms(renderer, scene, camera, wanted, frame = ()
     await rest()
   }
   await finish(0)
+  // A precompiled material can still be drawn for the first time during
+  // warm-up. Three asks for its current cache key on that first draw.
+  enable?.()
   let count = 0
   for (const material of kinds.keys()) {
     material.needsUpdate = true
