@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { paintLater } from '../src/latePaint.js'
-import { largeFacades, portions } from '../src/warmUp.js'
+import { alreadyDrawn, drawAgain } from '../src/sameAgain.js'
+import { drawLater, largeFacades, portions } from '../src/warmUp.js'
 
 test('large painted walls get separate loading pauses within the pixel limit', () => {
   const scene = new T.Scene(), sent = []
@@ -14,14 +15,17 @@ test('large painted walls get separate loading pauses within the pixel limit', (
   }
   const small = wall(1000), end = wall(2000), front = wall(4000), back = wall(3000)
   scene.add(new T.Mesh(undefined, new T.MeshBasicMaterial({ map: front })))
-  paintLater(wall(5000), (function* () { assert.fail('entered a closed room') })())
+  const room = wall(5000)
+  let painted = false
+  paintLater(room, (function* () { painted = true })())
   const steps = largeFacades({ initTexture(map) { sent.push(map) } }, scene, 6500000)
   steps.next()
   assert.deepEqual(sent, [front])
   steps.next()
   assert.deepEqual(sent, [front, end])
   assert.ok(steps.next().done)
-  assert.ok(!sent.includes(small) && !sent.includes(back))
+  assert.ok(!painted && !sent.includes(small) && !sent.includes(back))
+  assert.equal(room.image.width, 5000) // finish this fixture before the next walk
 })
 
 test('small shapes with large instance or index buffers get their own upload budget', () => {
@@ -46,4 +50,46 @@ test('neighbouring cells pay once for shared interleaved data and never read arr
   Object.defineProperty(c.geometry.index, 'array', { get() { assert.fail('read back') } })
   assert.deepEqual(portions([a, b, c], 24, 12000, shared.array.byteLength + 12), [[a, b, c]])
   assert.deepEqual(portions([a, b, c], 24, 12000, shared.array.byteLength + 6), [[a], [b, c]])
+})
+
+test('a first view and a quick turn free their upload slots for the unseen street', async () => {
+  const scene = new T.Scene(), camera = new T.Camera(), visits = []
+  let bound
+  const program = { getUniforms: () => ({ map: {} }) }
+  const renderer = {
+    domElement: new EventTarget(), shadowMap: {}, properties: { get: () => ({ currentProgram: program }) },
+    getContext: () => ({ getParameter: () => bound }), getRenderTarget() {}, setRenderTarget() {},
+    renderBufferDirect() { bound = {} },
+    render(scene) { visits.push(scene.children.map(object => object.name)) },
+  }
+  drawAgain(renderer)
+  const street = ['front', 'left', 'right', 'far'].map(name => {
+    const position = new T.Float32BufferAttribute(7000 * 3, 3)
+    const mesh = new T.Mesh(new T.BufferGeometry().setAttribute('position', position))
+    mesh.name = name
+    scene.add(mesh)
+    return mesh
+  })
+  const see = o => renderer.renderBufferDirect(camera, scene, o.geometry, o.material, o, null)
+  const [front, , right, far] = street
+  see(front)
+  assert.ok(alreadyDrawn(renderer, front))
+  let frames = 0
+  await drawLater(renderer, scene, camera, { there: () => true }, () => street, [], undefined, async () => {
+    if (++frames === 2) see(right)
+  }, () => 0)
+  assert.deepEqual(visits, [['left'], ['far']])
+  assert.equal(frames, 3)
+  assert.ok(!alreadyDrawn(renderer, far))
+  right.material.needsUpdate = true
+  assert.ok(!alreadyDrawn(renderer, right))
+  front.geometry.setIndex([0, 1, 2])
+  assert.ok(!alreadyDrawn(renderer, front))
+  see(front)
+  assert.ok(alreadyDrawn(renderer, front))
+  front.onBeforeShadow = () => {}
+  assert.ok(!alreadyDrawn(renderer, front))
+  renderer.domElement.dispatchEvent(new Event('webglcontextrestored'))
+  delete front.onBeforeShadow
+  assert.ok(!alreadyDrawn(renderer, front))
 })

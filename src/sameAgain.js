@@ -1,4 +1,17 @@
+import { Object3D } from 'three'
 import { layoutOf } from './quietShapes.js'
+
+// A street that was in view has already paid for its first draw. Let the
+// background pass spend those frames on the next street instead. A mesh
+// with a separate shadow index still needs its full list of faces.
+const drawings = new WeakMap()
+export function alreadyDrawn(renderer, object) {
+  const item = drawings.get(renderer)?.get(object)
+  return item !== undefined && item.surface === object.material && item.revision === object.material.version &&
+    object.onBeforeShadow === Object3D.prototype.onBeforeShadow && fitsShape(item, object, object.geometry)
+}
+const fitsShape = (item, object, geometry) => item.layout === layoutOf(geometry) &&
+  item.index === geometry.index && item.version === item.index?.version && item.copies === object.instanceMatrix && item.tints === object.instanceColor
 
 // For each thing it draws, Three goes through some fifty questions about its material, looks up
 // its shape in three tables and compares the lists of numbers in it. The drawing order puts all
@@ -9,6 +22,7 @@ export function drawAgain(renderer) {
   // What Three last set up for each thing, and for each shape on the graphics card. Things with
   // the same shape may take turns in giving it another list of corners.
   let known = new WeakMap()
+  drawings.set(renderer, known)
   const shapes = new WeakMap()
   // The material in use, and what it was set up for.
   let material, version, program, shaded, turned, inView, inWorld, slanted
@@ -17,8 +31,7 @@ export function drawAgain(renderer) {
   const inUse = () => gl.getParameter(gl.VERTEX_ARRAY_BINDING)
   const mirrored = ({ matrixWorld }) => matrixWorld.determinantAffine() < 0
   const forget = ({ target }) => known.delete(target)
-  const fits = (item, object, geometry) => item !== undefined && item.program === program && item.layout === layoutOf(geometry) &&
-    item.index === geometry.index && item.version === item.index?.version && item.copies === object.instanceMatrix && item.tints === object.instanceColor
+  const fits = (item, object, geometry) => item !== undefined && item.program === program && fitsShape(item, object, geometry)
   function remember(object, geometry) {
     const { index, morphAttributes } = geometry
     if (!object.isMesh || object.isSkinnedMesh || object.isBatchedMesh || material.wireframe || morphAttributes.position) return
@@ -28,7 +41,7 @@ export function drawAgain(renderer) {
     if (object.isInstancedMesh) object.addEventListener('dispose', forget)
     if (!shapes.has(shape)) shapes.set(shape, { shape })
     const item = Object.assign(shapes.get(shape), {
-      program, layout: layoutOf(geometry), index, version: index?.version, copies: object.instanceMatrix, tints: object.instanceColor,
+      program, surface: material, revision: version, layout: layoutOf(geometry), index, version: index?.version, copies: object.instanceMatrix, tints: object.instanceColor,
       size, type: size === 4 ? gl.UNSIGNED_INT : size === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_BYTE,
     })
     known.set(object, item)
@@ -83,5 +96,8 @@ export function drawAgain(renderer) {
     material = used = believed = undefined
   }
   // A graphics card that has lost everything gets new shapes.
-  renderer.domElement.addEventListener('webglcontextrestored', () => { known = new WeakMap() })
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    known = new WeakMap()
+    drawings.set(renderer, known)
+  })
 }

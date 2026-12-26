@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Object3D, Sphere, StaticDrawUsage, Vector3, WebGLRenderTarget } from 'three'
 import { inSlices } from './frameBudget.js'
 import { pendingPaint, strokesFor, strokesOf, unpainted } from './latePaint.js'
+import { alreadyDrawn } from './sameAgain.js'
 import { sendSheet } from './sheetUpload.js'
 
 const plain = Object3D.prototype
@@ -130,13 +131,17 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
   }
   async function send(surfaces, moved) {
     let sent = 0
-    for (const part of portions(surfaces)) {
+    for (const batch of portions(surfaces)) {
+      // A turn can reveal a whole block while earlier batches are in flight.
+      // Count it as visited even when the camera got there first.
+      sent += batch.length
+      const part = batch.filter(object => !alreadyDrawn(renderer, object) && within(scene, object))
+      if (!part.length) continue
       for (const strokes of part.flatMap(strokesOf)) await inSlices(strokes)
       // Drawing one triangle still uploads every pixel of a new map.
       // A single group can contain several large shop or woodland sheets.
       // Give input and drawing a turn between expensive transfers.
       for (const object of part) {
-        if (!within(scene, object)) continue
         const materials = Array.isArray(object.material) ? object.material : [object.material]
         for (const material of materials) {
           if (prepared.has(material)) continue
@@ -153,7 +158,6 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
       }
       await rest(true)
       drawPart(renderer, scene, camera, part.filter(object => within(scene, object)), dot)
-      sent += part.length
       if (moved?.()) return surfaces.slice(sent)
     }
   }
@@ -179,7 +183,10 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
     }
     for (let left = streets(); left.length > 0;) {
       const some = [], others = []
-      for (const object of left) (queue.there(object) ? some : others).push(object)
+      for (const object of left) {
+        if (!alreadyDrawn(renderer, object)) (queue.there(object) ? some : others).push(object)
+      }
+      if (!some.length && !others.length) break
       if (!some.length) {
         await frame()
         if (!moved()) continue
