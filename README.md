@@ -145,6 +145,16 @@ Look for [mushrooms beside the woodland trail](https://skulitom.github.io/Kuznec
 
 The travel line is a visual reconstruction. It does not establish public access, current conditions or safe crossings. Individual building details, trees, equipment, trains, road widths and seasons are approximations. Satellite surface measurements include roofs and vegetation. Heights and local slopes remain estimates after filtering.
 
+### Short walks for watching animals
+
+Start [by the dog run at dusk](https://skulitom.github.io/Kuznechnoe/?lang=en&time=evening&season=summer&sky=clear#walk=61.12127336,29.88312822,180,10,26) and stand still for a few seconds. Iskra sometimes washes Luchik’s forehead. The watchdog follows passing cats along the inside of the fence and occasionally chases its own tail. A little farther south, a [hedgehog crosses the garden lane](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=evening&sky=clear#walk=61.12072593,29.88340137,161,18,60) and stops to sniff at the gateposts.
+
+Try [Ladozhskaya in the rain](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=rain#walk=61.12649996,29.88250881,0,12,48). Let it rain for a few seconds, then switch the weather to **Clear** and stand back from the puddles. Watch for sparrows dipping their bills into the water. A footstep or a tossed ball makes bigger rings. Look up for pigeons taking off together from the eaves, or scatter seeds and watch two birds squabble over the same crumb.
+
+On wet days, look under awnings and between the wheels of tall parked cars. In sunshine a cat might nap on the grass and carry a sprig back to its path. Street cats remember who offered a treat and who threw something at them. The walk leader’s history with each cat stays on that device. A guest’s reputation and a watchdog’s memories last for the walk.
+
+Run through autumn leaves and look back as the grass springs up. In winter, a hard landing can shake snow from the branches. At dusk, watch curtains move and lights come on one room at a time. Listen near the flats for voices, a television or a door falling shut. More stoves burn on cold evenings, and the wind bends the smoke over the roofs.
+
 ### Quarry blasts
 
 During morning and daytime walks, Rovnoye quarry blasts every 7–14 minutes of active play. The ground trembles first. The sound follows at its real speed, about six seconds later in the town centre, as a low roll with echoes off the ridges. In town the view only sways. On the rim of the pit it shakes hard, row by row of the shot, and close to the drill holes the pressure wave pushes you back as well. Farther away the blast is duller and quieter. Loose windows knock in their frames, a few times across town and in a clatter nearer the pit, and glasses clink in the cupboards indoors. Try standing [by Solnishko](https://skulitom.github.io/Kuznechnoe/?lang=en#walk=61.12239960,29.88213813,21.0032,6,65) to hear the windows rattle. The host sets the timing for a shared walk. Each player hears the blast from their own position. Press **N** to mute game sounds or use your device’s reduced motion setting to disable the shake.
