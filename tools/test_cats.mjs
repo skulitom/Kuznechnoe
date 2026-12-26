@@ -177,7 +177,12 @@ test('a shy cat stays away until somebody crouches or brings something, and warm
   s.yaw = Math.atan2(s.x - cat().x, s.z - cat().z)
   s.pitch = .4
   assert.ok(pets.pet(s, H, 'sosiski'))
-  run(4.7)
+  run(1.6)
+  assert.equal(pets.purring, null, 'no purring over the bite')
+  run(.5)
+  assert.equal(pets.purring.name, 'Sima')
+  run(2.6)
+  assert.equal(pets.purring, null)
   assert.ok(!pets.petting && cat().visiting && cat().distance < 1.3)
 })
 
@@ -193,6 +198,10 @@ test('petting stops a visiting cat where it is, whatever it was doing', () => {
   run(1)
   assert.deepEqual([cat().x, cat().z], [held.x, held.z])
   assert.ok(cat().petting && !cat().walking)
+  assert.equal(pets.purring.name, 'Ryzhik')
+  s.yaw += .5
+  run(.1)
+  assert.equal(pets.purring, null, 'turning away interrupts the purr')
 })
 
 // The town as somebody at (x, z) finds it, with every cat about its own business.

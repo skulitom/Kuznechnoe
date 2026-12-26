@@ -2022,7 +2022,6 @@ function interact() {
       ambience.forage('munch', what, .3)
     }
     el('status').hidden = true
-    ambience.purr()
     bag.petCat(what.name)
     if (treat) bag.unlock('catTreat')
   } else if (kind === 'animal') {
@@ -4141,7 +4140,7 @@ async function start() {
     if (treads.step(dt, friends.others) && s.mode === 'walk') dirty = true
     if (spray?.step(dt)) dirty = true
     if (world?.ship.step(s, dt)) dirty = true
-    const petting = world?.cats.petting
+    const petting = world?.cats.petting, purring = world?.cats.purring
     const catsMoved = world?.cats.step(s, dt, friends.others, !friends.led)
     if (world?.cats.about) ambience.expectCats()
     for (const word of world?.cats.words ?? []) ambience.meow(word)
@@ -4152,7 +4151,10 @@ async function start() {
       if (petting || (world.cats.closeMotion && !world.software) || time - lastFrame > (world.software ? 85 : 28))
         dirty = true
     }
-    if (petting && !world.cats.petting) ambience.stopPurr()
+    if (world?.cats.purring !== purring) {
+      if (world.cats.purring) ambience.purr(world.cats.purring.nature.pitch)
+      else ambience.stopPurr()
+    }
     if (world?.snakes.step(s, dt, friends.others)) dirty = true
     if (world?.snakes.noticed) bag.unlock('snake')
     if (world?.glowworms.step(s, dt, friends.others) && !world.software && time - lastFrame > 28) dirty = true

@@ -86,10 +86,12 @@ function living(c, roll) {
     c.act = act
     c.news = true
   }
-  // Every friend hears the same take, so the counter picks it.
+  // Start each voice at a different place in the sequence. Use only shared
+  // data so everyone hears the same call, including a friend who just joined.
+  const firstTake = Object.keys(natures).indexOf(c.name)
   c.utter = said => {
     c.said = said
-    c.cry = { kind: cryKinds[said % 10], take: Math.floor(said / 10) % cryTakes, t: 0 }
+    c.cry = { kind: cryKinds[said % 10], take: (firstTake + Math.floor(said / 10)) % cryTakes, t: 0 }
     c.spoke = true
   }
   c.say = (kind, hush = 16) => {
@@ -1266,6 +1268,8 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     get stroked() { return stroke ? all.indexOf(stroke.cat) : null },
     at: i => all[i] && { x: all[i].x, y: all[i].y + .36, z: all[i].z },
     get petting() { return !!stroke },
+    // Let the cat finish eating and settle under the hand before purring.
+    get purring() { return stroke && stroke.t >= stroke.wait + .34 ? stroke.cat : null },
     get closeMotion() { return closeMotion },
     // What the birds make of them.
     get prowling() { return roaming.map(c => ({ x: c.x, z: c.z, pace: c.pace, low: c.act === stalk && c.pace < 1.6 })) },

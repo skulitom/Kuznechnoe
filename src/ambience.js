@@ -28,7 +28,7 @@ import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
 import { climbLevel, climbSound, climbTakes } from './climbAudio.js'
-import { cryHeard, cryKinds, crySound, cryTakes } from './catVoice.js'
+import { catRows, catTake, cryHeard, crySound } from './catVoice.js'
 import { yardHeard, yardSound, yardTakes } from './yardVoice.js'
 import { cricketHeard, cricketSound } from './cricketSound.js'
 import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
@@ -745,40 +745,51 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
     playOnce(panes(event))
   }
 
-  let purrBuffer, voice, cries = 0, chirps = 0, lastCry = null
+  let purrBuffer, voice, lastPurr, cries = 0, chirps = 0, lastCry = null
   function stopPurr() {
     if (!voice) return
-    voice.gain.setTargetAtTime(0, context.currentTime, 0.024)
+    voice.gain.gain.setTargetAtTime(0, context.currentTime, .024)
+    voice.src.stop(context.currentTime + .12)
     voice = null
   }
-  function purr() {
+  function purr(pitch) {
     if (!active) return
     stopPurr()
-    const src = context.createBufferSource()
-    src.buffer = purrBuffer ??= catPurr(context)
-    voice = context.createGain()
-    src.connect(voice).connect(master)
-    src.start(context.currentTime + 0.34)
+    const src = context.createBufferSource(), gain = context.createGain()
+    src.connect(gain).connect(master)
+    voice = { src, gain }
+    // A little of each cat's pitch carries over into its breathing.
+    src.playbackRate.value = 1 + (pitch - 1) * .36
+    if (foley.cats) {
+      const count = catRows.purr[2]
+      lastPurr = lastPurr == null ? Math.floor(Math.random() * count)
+        : (lastPurr + 1 + Math.floor(Math.random() * (count - 1))) % count
+      const { offset, duration } = catTake('purr', lastPurr)
+      src.buffer = foley.cats
+      src.start(0, offset, duration)
+    } else {
+      src.buffer = purrBuffer ??= catPurr(context)
+      src.start()
+    }
   }
 
-  const cry = (kind, take) => stage.sound('cat' + kind + take, () => crySound(context, kind, take))
-  // The voice belongs to the moving mouth, so have every cry ready, one after
-  // the other, as soon as a cat is about.
-  let catsHeard = false
-  async function expectCats() {
-    if (!active || catsHeard) return
-    catsHeard = true
-    for (let take = 0; take < cryTakes; take++) for (const kind of cryKinds) await cry(kind, take)
+  function expectCats() {
+    if (active) foley.prepareCats()
   }
-  // A cat speaks up, from where it is.
+  // Play immediately. If the recording isn't ready, synthesize just this call.
   async function meow({ kind, take, pitch, ...cat }) {
     if (!active || state.mode !== 'walk') return
     const heard = cryHeard(cat, state, !last?.onRoof && indoors(state.x, state.z))
     if (!heard) return
-    const now = context.currentTime, buffer = await cry(kind, take)
-    // By then the mouth has shut again.
-    if (!active || context.currentTime - now > .3) return
-    stage.play(buffer, { ...heard, rate: pitch })
+    expectCats()
+    if (foley.cats) {
+      stage.play(foley.cats, { ...heard, rate: pitch, ...catTake(kind, take) })
+    } else {
+      const now = context.currentTime
+      const buffer = await stage.sound('cat' + kind + take, () => crySound(context, kind, take))
+      if (!active || context.currentTime - now > .3) return
+      stage.play(buffer, { ...heard, rate: pitch })
+    }
     lastCry = kind
     cries++
   }

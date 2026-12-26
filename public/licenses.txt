@@ -322,6 +322,9 @@ ChatGPT Sound also generated the original effects in fireworks.mp3.
 The edited takes combine separate lift, whistle and burst recordings
 with cascading sparks, two sizes of firecracker, party poppers,
 ignition sounds and loops for burning fuses and sparklers.
+ChatGPT Sound generated the cat calls and purrs in cats.mp3.
+These were edited to match the cats' movements and mixed for
+positional playback, with synthesized alternatives if unavailable.
 Autumn mixes the synthesized treetop bed with new leaf rustles.
 Underfoot combines fallen leaves with the weight of a step on soil.
 
