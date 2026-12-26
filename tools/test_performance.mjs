@@ -2638,6 +2638,49 @@ test('resolution falls only for a slow graphics chip and recovers with room to s
   assert.equal(still.fit(2), 2)
 })
 
+test('recurring missed refreshes lower the resolution, isolated stalls do not', () => {
+  for (const every of [1, 4, 12]) {
+    const budget = frameBudget(1.5)
+    let now = 0, changes = 0, misses = 0
+    for (let i = 0; i < 240; i++) {
+      const late = budget.ratio > 1.4 && i % every === 0
+      if (late) misses++
+      now += late ? 33.33 : 16.67
+      if (budget.frame(true, now)) changes++
+    }
+    if (every === 12) assert.equal(changes, 0)
+    else {
+      assert.equal(changes, 1, 'keep the setting that brought smooth motion back')
+      assert.ok(misses <= 32 / every, 'react within the first second')
+    }
+  }
+})
+
+test('failed increases return to the smooth setting and become less frequent', () => {
+  const budget = frameBudget(1.5), changes = []
+  let now = 0
+  for (let i = 0; i < 1500; i++) {
+    now += budget.ratio > 1.4 ? 33.33 : 16.67
+    if (budget.frame(true, now)) changes.push({ i, ratio: budget.ratio })
+  }
+  const [first, up, back, later, again] = changes
+  assert.ok(up.ratio > 1.4 && first.ratio < 1.4)
+  assert.equal(back.ratio, first.ratio)
+  assert.equal(again.ratio, first.ratio)
+  assert.ok(later.i - back.i > up.i - first.i)
+})
+
+test('a fixed refresh rate restores sharpness and a new screen gets a fresh trial', () => {
+  const budget = frameBudget(1.5)
+  let now = 0, changes = 0
+  for (let i = 0; i < 400; i++) if (budget.frame(true, now += 33.33)) changes++
+  assert.equal(changes, 2)
+  assert.equal(budget.ratio, 1.5)
+  budget.fit(1.75)
+  for (let i = 0; i < 100; i++) budget.frame(true, now += 8 + 20 * budget.ratio ** 2)
+  assert.ok(budget.ratio < 1.1)
+})
+
 test('the town behind you and its rooms are sent in small portions after the first view, without showing any of it', async () => {
   const mesh = (name, points = 30, x = 0) => {
     const geometry = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(3 * points), 3))
