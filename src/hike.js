@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { barkFinish, ferns, woodland } from './undergrowth.js'
 import { pathLift } from './footpaths.js'
+import { drape } from './paving.js'
 import {
   deck, deckLevel, fallen, hikeRoots, hikeTrees, hikeUndergrowth, plate, poleRise, poles, post, puddles, trailSpot, warning,
 } from './hikePlan.js'
@@ -161,44 +162,47 @@ function boot({ ring, sew, cap }, place, colour, sole) {
 // the crowns, more so at a low angle, or the whole sky in an open yard. `spot` turns metres along
 // and across one pool into a place on the map.
 export function standingWater(H, { overcast, season }, pools, { lift = .061, open = 0 } = {}) {
-  const positions = [], reach = [], index = [], n = 20, rings = [0, .55, 1, 1.4]
-  for (const { long, wide, spot } of pools) {
-    const start = reach.length
-    for (const r of rings) for (let i = 0; i < n; i++) {
-      const t = i / n * 2 * PI, [x, z] = spot(long * r * cos(t), wide * r * sin(t))
-      positions.push(x, H(x, z) + lift, z)
-      reach.push(r)
-    }
-    for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) {
-      const a = start + j * n + i, b = start + j * n + (i + 1) % n
-      index.push(a, b, a + n, b, b + n, a + n)
+  // Cut each hollow on the same terrain triangles as the road. A fan
+  // joining only the rim to the centre can float across a fold in the bank.
+  // Keep the two axes in the UVs, so the waterline stays round after clipping.
+  const batch = { vertices: [], uv: [], colours: [], index: [] }
+  const white = new T.Color(0xffffff)
+  for (const { long, wide, spot, lift: height = lift } of pools) {
+    const at = (u, v) => [...spot(long * u, wide * v).slice(0, 2), u, v]
+    const n = Math.ceil(1.6 * long)
+    for (let i = -n; i < n; i++) {
+      const a = i * 1.6 / n, b = (i + 1) * 1.6 / n
+      drape(batch, [at(a, -1.6), at(a, 1.6), at(b, 1.6), at(b, -1.6)], height, white, H)
     }
   }
   const shape = new T.BufferGeometry()
-  shape.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  shape.setAttribute('reach', new T.Float32BufferAttribute(reach, 1))
-  shape.setIndex(index)
+  shape.setAttribute('position', new T.Float32BufferAttribute(batch.vertices, 3))
+  shape.setAttribute('uv', new T.Float32BufferAttribute(batch.uv, 2))
+  shape.setIndex(batch.index)
   return new T.Mesh(shape, new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     uniforms: { overcast, season, open: { value: open } },
     vertexShader: `
-      attribute float reach;
-      varying float edge;
+      varying vec2 poolUV;
       varying vec3 p;
       void main() {
-        edge = reach;
+        poolUV = uv;
         p = position;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       }`,
     fragmentShader: `
       uniform float overcast, open;
       uniform vec3 season;
-      varying float edge;
+      varying vec2 poolUV;
       varying vec3 p;
       void main() {
         // Frozen over and covered with snow.
         if (season.z > .5) discard;
-        float r = edge + .1*sin(5.1*p.x + 2.*sin(3.7*p.z)) + .07*sin(9.3*p.z - 6.1*p.x) + .03*sin(31.*p.x + 23.*p.z);
+        // A damp outline remains as the shallow water recedes. The road
+        // and its puddles share the same rain value from outdoorMaterials.
+        float r = length(poolUV) + .1*sin(5.1*p.x + 2.*sin(3.7*p.z)) + .07*sin(9.3*p.z - 6.1*p.x) + .03*sin(31.*p.x + 23.*p.z);
+        r += .08 - .19*air.z;
+        if (r >= 1.27) discard;
         float water = 1. - smoothstep(.79, .89, r), mud = 1. - smoothstep(.86, 1.27, r);
         vec3 away = normalize(p - cameraPosition), up = reflect(away, vec3(0.,1.,0.));
         vec2 sky = up.xz / max(.12, up.y);
