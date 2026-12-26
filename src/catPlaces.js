@@ -1,3 +1,4 @@
+import { carton } from './catCarton.js'
 import { parked } from './eastLayout.js'
 import { carPlan } from './carPlan.js'
 
@@ -49,5 +50,5 @@ export function catPlaces({ roof, ground, sunny, cars = parked }) {
   function low(x, z) {
     return high.find(({ to }) => (x - to[0]) ** 2 + (z - to[1]) ** 2 < .92 ** 2)
   }
-  return { find, low }
+  return { find, low, carton }
 }

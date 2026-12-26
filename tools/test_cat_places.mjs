@@ -100,3 +100,20 @@ test('rain sends a cat between the wheels of the high off-roader, never onto the
   run(pets, state, 18)
   assert.ok(!c.away && !c.low)
 })
+
+test('at dusk Ryzhik curls up facing the torn end of the carton outside Solnishko', () => {
+  const ground = sampler(readHeights()), state = { ...s('clear'), timeOfDay: 'evening', x: 1205, z: 81 }
+  const town = readTown(), player = walker(town, state, false, ground)
+  const places = catPlaces({ ground, roof: roofField(ground), sunny: () => false })
+  const { x, z, lift } = places.carton
+  const open = (u, v) => !player.start(u, v, 0, false, false).error
+  for (const dx of [-.5, 0, .5]) for (const dz of [-.34, .34]) assert.ok(open(x + dx, z + dz))
+  assert.ok(open(state.x, state.z))
+  const pets = neighbourhoodCats(new Scene(), ground, roadIndex(town.roads), () => .5)
+  pets.explore({ places, open, level: player.surface })
+  const c = run(pets, state, 12)
+  assert.ok(c.sleep > .95 && Math.sin(c.heading) < -.95)
+  assert.ok(Math.hypot(c.x - x, c.z - z, c.y - ground(x, z) - lift) < .012)
+  run(pets, state, 52)
+  assert.ok(!c.sleep && Math.hypot(c.x - x, c.z - z) > .9)
+})

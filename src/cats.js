@@ -4,6 +4,7 @@ import { inRange } from './disturbance.js'
 import { stepwise } from './frameBudget.js'
 import { birchSprig, catLighting, catModel, petModel, strideLength, trotLength, turnRadius } from './catModel.js'
 import { acts, angling, carry, comfort, companions, dash, doze, fright, give, groom, interest, irritated, keen, lie, napSites, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
+import { boxTime } from './catCarton.js'
 import { catCall, cries, cryKinds, mouthAt } from './catVoice.js'
 import { catPaths, distancesFrom, junctions } from './catPaths.js'
 import { pathLift } from './footpaths.js'
@@ -212,7 +213,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   // Off the path: a visit to somebody, or the place that the host has told.
   let visit = null, led = null, over = 0, level = 0, sampled = null, spy = roll()
   let shy = 0, scared = 0, met = 0, sated = 0, regard = null, chaser = null, sky = {}
-  let listening, nextWhistle, lookForRest, giftWait = 0, nextMeal = 1
+  let listening, nextWhistle, lookForRest, usedBox = false, giftWait = 0, nextMeal = 1
   reset()
   const walk = dusk[c.name]
   if (walk) {
@@ -363,7 +364,9 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     else if (!sampled || Math.hypot(c.x - sampled[0], c.z - sampled[1]) > .16) {
       const base = terrain(c.x, c.z) + c.lift, floor = land.level(c.x, c.z)
       // The walker's support here would be the roof of the car.
-      const seen = c.low?.floor ?? land.drawn?.(c.x, floor, c.z)
+      const box = land.places?.carton
+      const inside = box && Math.abs(c.x - box.x) < .48 && Math.abs(c.z - box.z) < .32
+      const seen = inside ? terrain(box.x, box.z) + box.lift : c.low?.floor ?? land.drawn?.(c.x, floor, c.z)
       // Ask again as long as the ground there is not known yet.
       sampled = land.drawn && seen === undefined ? null : [c.x, c.z]
       level = clamp((seen ?? Math.max(floor, base)) - base, -.4, .8)
@@ -534,7 +537,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     const back = visit.track.reverse()
     // Occasionally bring a fallen sprig back to the spot where the cat
     // left its route. The sprig is scenery and takes nothing from a bag.
-    if (land.places && !visit.meal && visit.left <= 0 && (visit.phase === 'rest' || visit.phase === 'with') &&
+    if (land.places && !visit.box && !visit.meal && visit.left <= 0 && (visit.phase === 'rest' || visit.phase === 'with') &&
         !hurry && !c.low && sky.weather === 'clear' && sky.season !== 3 && c.surface === 'grass' &&
         Math.hypot(c.x - back.at(-1)[0], c.z - back.at(-1)[1]) > 1 && roll() < .52) {
       visit.pick = true
@@ -750,6 +753,17 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
           say('trill')
         }
       } else if (roll() < .3 + .7 * c.nature.chatty) say(offered(k.p) ? 'plea' : roll() < .55 ? 'trill' : 'mew')
+      return
+    }
+    const box = land.places?.carton
+    if (box && !usedBox && c.name === 'Ryzhik' && boxTime(sky) && d > 2.6 && !rest && !regard &&
+        c.x < box.x - .9 && distance(c, box) < 2 && Math.abs(c.z - box.z) < .3 &&
+        !others.some(o => o !== c && distance(o, box) < 1) && clear([c.x, c.z], [box.x, box.z])) {
+      usedBox = true
+      visit = { phase: 'rest', box, to: [box.x, box.z], peek: { x: c.x, z: c.z }, track: [[c.x, c.z]], left: 48 }
+      c.away = c.news = true
+      sampled = null
+      haste = 0
       return
     }
     // A sparrow on the ground is worth a try. Looking out for one twice a second is enough.
@@ -1000,7 +1014,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     if (visit?.phase === 'rest') {
       const v = visit, target = v.entry ?? v.to
       const left = Math.hypot(target[0] - c.x, target[1] - c.z)
-      const appropriate = v.meal ? v.meal.when === sky.timeOfDay && !raining(sky.weather) : v.wet ? raining(sky.weather) :
+      const appropriate = v.box ? boxTime(sky) : v.meal ? v.meal.when === sky.timeOfDay && !raining(sky.weather) : v.wet ? raining(sky.weather) :
         sky.weather === 'clear' && sky.season !== 3 && (sky.timeOfDay === 'morning' || sky.timeOfDay === 'daytime')
       if (v.meal && appropriate && !petting && reachable(s) && distance(c, s) < 7 &&
           (offered(s.p) || s.mine && s.still > 1.2) && clear([c.x, c.z], within(s))) {
@@ -1021,6 +1035,11 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       } else {
         rest = 1
         v.left -= dt
+        // Turn to face the opening before curling up inside.
+        if (v.box && Math.cos(c.heading + Math.PI / 2) < .87) {
+          rest = 0
+          return tread(v.peek, null, 0, dt, false)
+        }
         if (!listening) c.become(v.meal ? sit : v.wet ? lie : doze)
         return tread(v.meal ? s : v.peek ?? c, null, 0, dt, false)
       }
@@ -1174,7 +1193,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     const d = distance(s, c), facing = d < .33 ? s.yaw ?? c.heading : Math.atan2(s.x - c.x, s.z - c.z), look = wrap(facing - c.heading)
     const dx = to ? to[0] - c.x : 0, dz = to ? to[1] - c.z : 0, far = Math.hypot(dx, dz)
     // Seated, it shuffles round once somebody has gone behind its back.
-    const turn = far > 1e-7 ? wrap(Math.atan2(dx, dz) - c.heading) : petting || c.low && rest || (d < 6 && Math.abs(look) > 1 && c.lie < .1 && !c.wash) ? look : 0
+    const turn = far > 1e-7 ? wrap(Math.atan2(dx, dz) - c.heading) : petting || visit?.box && visit.phase === 'rest' || c.low && rest || (d < 6 && Math.abs(look) > 1 && c.lie < .1 && !c.wash) ? look : 0
     const wasUp = c.rise > 0
     // Flat on the ground, but on its feet.
     const low = (c.act === stalk || c.act === carry || c.act === give || visit?.pickUp > 0 || visit?.pick && visit.pause < 1.65) && !petting
@@ -1223,6 +1242,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     // The nearest of the people about, or whoever is stroking it.
     const s = c.friend ?? people.reduce((a, b) => distance(b, c) < distance(a, c) ? b : a)
     sky = now
+    if (usedBox && !boxTime(sky)) usedBox = false
     c.low = c.away && land.places?.low(c.x, c.z)
     if (!link) {
       const routes = exits.get(start)

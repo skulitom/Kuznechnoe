@@ -158,6 +158,7 @@ import { gripView } from './gripView.js'
 import { gritTexture } from './grit.js'
 import { barkTexture, branchAtlas } from './branchAtlas.js'
 import { neighbourhoodCats } from './cats.js'
+import { leaveCarton } from './catCarton.js'
 import { catPlaces } from './catPlaces.js'
 import { solidHouses } from './solidHouses.js'
 import { skipEmpty } from './stillScene.js'
@@ -652,6 +653,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   })
   let rippled = 0
   const cats = neighbourhoodCats(scene, H, trodden)
+  leaveCarton(scene, H)
   cats.explore({ places: catPlaces({ ground: H, roof, sunny(x, z) {
     const ray = climate.sunRay.value
     return ray.y > 0 && !roofed(x, z) && !trodden.blocked(x, z, null, .4) &&
