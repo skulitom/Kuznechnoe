@@ -45,3 +45,15 @@ test('the skirt of No. 10 turns both recessed corners without gaps and stays bel
       assert.ok(y - h / 2 >= slope[2].y && x > w / 2 && x + w / 2 < wall.length)
   }
 })
+
+test('the four lower windows and cellar hatches on No. 10 leave both staircases clear', () => {
+  const front = house(183583318).find(wall => wall.doors.length)
+  const sills = front.boxes.filter(([, y, , , , d]) => y < 6 && d > .26 && d < .27)
+  const lower = sills.filter(([, y]) => y < 2)
+  assert.equal(lower.length, 4)
+  assert.equal(sills.length, 9)
+  const hatches = front.boxes.filter(([, y, , w, h]) => y < 1 && w > 1.8 && h > 1)
+  assert.equal(hatches.length, 2)
+  for (const {u} of front.doors)
+    for (const [x, , , w] of [...lower, ...hatches]) assert.ok(Math.abs(u - x) > w / 2 + 1.55)
+})
