@@ -70,18 +70,44 @@ export function shkolnayaStreet(kit) {
       const f = frame(x, 0, z, a), high = v => top + shell.fall * (.5 - v / d) - n * .5
       for (const [u, v, turn, long] of [[0, d / 2, 0, w], [0, -d / 2, PI, w], [-w / 2, 0, PI / 2, d], [w / 2, 0, -PI / 2, d]]) {
         const p = f.local(u, 0, v), s = frame(p.x, 0, p.z, a + turn)
-        for (let l = -long / 2; l < long / 2 - .01; l += 2.4) {
-          const r = min(long / 2, l + 2.4), rise = m => high(turn === 0 ? d / 2 : turn === PI ? -d / 2 : turn > 0 ? m : -m)
-          for (let y = base; y < max(rise(l), rise(r)); y += 2.4) {
-            const [t, q] = [rise(l), rise(r)].map(e => min(y + 2.4, max(y, e)))
-            stone.face([s.local(l, y, 0), s.local(r, y, 0), s.local(r, q, 0), s.local(l, t, 0)], 0xffffff, [[0, 0], [(r - l) / 2.4, 0], [(r - l) / 2.4, (q - y) / 2.4], [0, (t - y) / 2.4]].flatMap(([e, m]) => [e / 3 * .99, m]))
+        const rise = m => high(turn === 0 ? d / 2 : turn === PI ? -d / 2 : turn > 0 ? m : -m)
+        // One unglazed opening in the eastern end in May 2025. Keep the block
+        // courses level across it and return their cut ends into the reveal.
+        const open = !n && turn === -PI / 2, left = -2.2, right = -1, sill = top - 1.75, head = top - .65
+        const row = y => (y - sill) / 2.4
+        for (let start = -long / 2; start < long / 2 - .01; start += 2.4) {
+          const stop = min(long / 2, start + 2.4), cuts = [start, ...open ? [left, right].filter(m => m > start && m < stop) : [], stop]
+          const across = m => (.004 + .992 * (m - start) / 2.4) / 3
+          for (let i = 1; i < cuts.length; i++) {
+            const l = cuts[i - 1], r = cuts[i], gap = open && l >= left && r <= right
+            const span = (lo, a, b) => stone.face([s.local(l, lo, 0), s.local(r, lo, 0), s.local(r, b, 0), s.local(l, a, 0)], 0xffffff,
+              [across(l), row(lo), across(r), row(lo), across(r), row(b), across(l), row(a)])
+            if (gap) span(base, sill, sill)
+            span(gap ? head : base, rise(l), rise(r))
           }
         }
-        if (!n && turn === -PI / 2) s.box(-1.6, top - 1.2, .02, 1.2, 1.1, .05, 0x25282a)
+        if (open) {
+          // A block's thickness and the depth of the shadow inside are estimates.
+          const lip = quad(s, left, right, sill, head), inner = quad(s, left, right, sill, head, -.3)
+          const shadow = quad(s, left - .9, right + .9, base, top + .08, -1.6)
+          for (let i = 0; i < 4; i++) {
+            const j = (i + 1) % 4
+            if (i % 2) stone.face([lip[i], inner[i], inner[j], lip[j]], 0xb1aca4, third(0, 0, .125, row(lip[i].y), row(lip[j].y)))
+            else if (!i) solid.face([lip[i], lip[j], inner[j], inner[i]], 0xbeb9ad)
+            solid.face([inner[i], inner[j], shadow[j], shadow[i]], 0x393833)
+          }
+          solid.face(shadow, 0x25282a)
+          s.box((left + right) / 2, head + .1, -.14, right - left + .4, .2, .32, 0xa6a59f)
+        }
       }
       const on = (u, v) => f.local(u * (w / 2 + .35), high(v * (d / 2 + .35)) + .08, v * (d / 2 + .35))
       garageBatches.cover(on(-1, 1), on(1, 1), on(-1, -1), 0x4a4a4c)
-      solid.face([on(-1, 1), on(1, 1), on(1, -1), on(-1, -1)].map(p => p.setY(p.y - .1)), 0x5d5245)
+      const rim = [on(-1, 1), on(1, 1), on(1, -1), on(-1, -1)], below = rim.map(p => p.clone().setY(p.y - .1))
+      solid.face(below, 0x5d5245)
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4
+        solid.face([rim[i], rim[j], below[j], below[i]], 0x756c60)
+      }
     }
     for (let i = 0; i < 26; i++) { const u = 3 * rand(), v = 3 * rand(), p = shell.parts[1].point(-4.6 + u, -3 + v); boulder(p[0], p[1], .3 + .2 * rand(), .2, 6 * rand(), 0xaaa9a2) }
   }
