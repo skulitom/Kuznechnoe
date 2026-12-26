@@ -50,6 +50,7 @@ export function sightReadings(s, camera, others, width, height) {
 // inscription or the scale requires drawing one again.
 function glass(w, h) {
   const canvas = document.createElement('canvas')
+  canvas.className = 'rangeMark'
   canvas.setAttribute('aria-hidden', 'true')
   canvas.width = w * 2
   canvas.height = h * 2

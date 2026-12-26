@@ -1,3 +1,6 @@
+#app:not(.binoculars) #shade .rangeMark {
+  display: none;
+}
 #app.binoculars #shade {
   display: block;
   background: radial-gradient(ellipse closest-side, transparent 76%, #03142252 113%, #030d19df 148%);
