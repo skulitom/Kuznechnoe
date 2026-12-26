@@ -513,6 +513,45 @@ test('the oldest paint gives way when the buffer is full', () => {
   assert.ok(mesh.visible && !mesh.material.depthWrite)
 })
 
+test('the fingertip presses the button without moving the spray origin away from the jet', () => {
+  const camera = new T.PerspectiveCamera(73, 16 / 9, .12, 100)
+  const hold = carryView(camera, new T.Mesh(new T.BufferGeometry()))
+  const can = 'sprayBlue', spare = canModel(can, false, .42)
+  const draw = (spraying, canReach, reduced = false) => hold({ can, spraying, canReach }, { lift: 1, release: 5 }, true, 0, reduced)
+  draw(0, 0)
+  let hand
+  camera.traverseVisible(o => { if (o.userData.item?.geometry === spare.geometry) hand = o })
+  const [glove, tin] = hand.children, [jet, lip] = tin.children
+  const p = tin.geometry.attributes.position
+  let top = 0
+  for (let i = 1; i < p.count; i++) if (p.getY(i) > p.getY(top)) top = i
+  const button = () => tin.getVertexPosition(top, new T.Vector3()).y + tin.position.y
+  // Track the same contact point as the fingertip rolls across the button.
+  const pad = glove.geometry.attributes.position
+  let contact
+  for (let i = 0; i < pad.count; i++) {
+    if (pad.getY(i) <= .09 || Math.hypot(pad.getX(i), pad.getZ(i)) > .008) continue
+    if (contact === undefined || pad.getY(i) < pad.getY(contact)) contact = i
+  }
+  assert.notEqual(contact, undefined)
+  const finger = () => glove.geometry.attributes.position.getY(contact)
+  const start = button(), rest = finger()
+  draw(2, .3)
+  const halfway = button()
+  draw(2, 1)
+  const pressed = button(), travel = start - pressed
+  assert.ok(start > halfway && halfway > pressed && travel > .002 && travel < .004)
+  assert.ok(Math.abs(rest - finger() - travel) < .0005)
+  assert.ok(Math.abs(jet.position.y + travel) < 1e-6 && jet.position.y === lip.position.y)
+  assert.ok(lip.localToWorld(new T.Vector3(...nozzle)).distanceTo(camera.userData.nozzle) < 1e-6)
+  assert.equal(spare.getVertexPosition(top, new T.Vector3()).y, p.getY(top))
+  draw(0, 1, true)
+  assert.equal(button(), start)
+  assert.equal(finger(), rest)
+  draw(2, 0, true)
+  assert.equal(button(), pressed)
+})
+
 test('the nozzle leads the hand on wide and tall screens', () => {
   for (const aspect of [16 / 9, 390 / 844]) {
     const camera = new T.PerspectiveCamera(73, aspect, .12, 100)

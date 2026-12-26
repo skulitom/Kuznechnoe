@@ -6,6 +6,7 @@ import { cans, canTall } from './sprayPlan.js'
 // back is the plain colour of the paintwork it hides beside, and only the
 // front has a label. Origin at the base, nozzle and label ends at -Z and +Z.
 export const nozzle = [0, .1905, -.0098]
+const travel = .00265
 
 const { PI, sin, cos, hypot, exp } = Math
 const sides = 32
@@ -173,6 +174,7 @@ function drawTin(can) {
 // Smooth strips of [height, radius], with a hard edge between them.
 function shape(capped, turn) {
   const positions = [], normals = [], uvs = [], faces = []
+  let button
   // Where it was once dropped: [angle, height, size, depth].
   const dents = [[2.5, .031, .013, .0021], [5.35, .124, .011, .0016]]
   const dent = (a, y) => dents.reduce((sum, [b, h, size, depth]) => {
@@ -218,6 +220,7 @@ function shape(capped, turn) {
   } else {
     strip([[.1712, .0168], [.1745, .0172], [.1762, .016], [.1755, .0142], [.1725, .0128], [.172, .004]], steel)
     strip([[.172, .0042], [.173, .0055], [.1745, .0055], [.175, .0044], [.1768, .0044]], cream)
+    button = positions.length
     strip([[.1768, .0044], [.1768, .0082], [.1785, .0094], [.18, .0094], [.1805, .009], [.181, .0093],
       [.1838, .0093], [.1854, .0093], [.1953, .0091], [.1974, .0084], [.1985, .0077], [.199, .0069]], cream, true)
     // A shallow thumb hollow with raised concentric grip ridges.
@@ -229,6 +232,13 @@ function shape(capped, turn) {
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
   geometry.setIndex(faces)
+  if (!capped) {
+    // The button slides down over the valve stem. Only its vertices move,
+    // with an independent weight on each can sharing this geometry.
+    const down = new Float32Array(positions)
+    for (let i = button + 1; i < down.length; i += 3) down[i] -= travel
+    geometry.morphAttributes.position = [new T.BufferAttribute(down, 3)]
+  }
   return geometry
 }
 
@@ -277,6 +287,14 @@ function opening(id) {
 // Turn the label without moving the nozzle.
 export function canModel(id, capped = false, turn = 0) {
   const tin = new T.Mesh(shapes[capped + ':' + turn] ??= shape(capped, turn / (2 * PI)), skin(id))
-  if (!capped) tin.add(...opening(id))
+  if (!capped) {
+    const [jet, lip] = opening(id)
+    tin.add(jet, lip)
+    tin.userData.press = amount => {
+      tin.morphTargetInfluences[0] = amount
+      jet.position.y = lip.position.y = -travel * amount
+      return lip.position.y
+    }
+  }
   return tin
 }

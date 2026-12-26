@@ -66,12 +66,30 @@ const opened = pose => [between(pose, loose, .5), loose]
 export const letOpen = (hand, f) => flex(hand.children[0], 'open', opened, 2 * f)
 export const rocketHand = () => carryHand('fist', rocketModel(), 'rocket')
 const canGrip = -.098, canRadius = .0325
+// The middle and end joints of the index finger bend together while the
+// thumb and the other fingers keep their grip on the can.
+const pressValve = ({ fingers: [[a, b, c, side], ...rest], thumb }) =>
+  [{ fingers: [[a, b + .06, c + .052, side], ...rest], thumb }]
 export function sprayHand(id) {
   // Turn the label towards the eye. The nozzle still points ahead.
   const can = canModel(id, false, .42)
   can.position.y = canGrip
   const [x, y, z] = nozzle
-  return carryHand(['tin', canRadius, [x, y + canGrip, z]], can)
+  // The pad rests on the thumb hollow, above and behind the spray opening.
+  const hand = carryHand(['tin', canRadius, [x, y + canGrip + .0055, z + .003]], can)
+  const [mitten] = hand.children, rest = mitten.geometry
+  let pressure = 0
+  hand.userData.nozzleY = y + canGrip
+  hand.userData.press = (spraying, reach, reduced) => {
+    // The valve opens early in the reach and springs back as the arm lowers.
+    const held = Number(!!spraying)
+    const next = reduced ? held : smooth(reach + .12 * held, .02, .82)
+    if (next === pressure && (next || mitten.geometry === rest)) return
+    pressure = next
+    flex(mitten, 'valve', pressValve, pressure)
+    hand.userData.nozzleY = y + canGrip + can.userData.press(pressure)
+  }
+  return hand
 }
 
 // The little ones are pinched like a match, the big one fills the fist.
@@ -631,15 +649,20 @@ export function carryView(camera, ball) {
         -.43 - .079 * extend)
     } else if (can) {
       // Raise the tin towards the line of sight while the paint is flowing.
-      const extend = reduced ? Number(!!s.spraying) : s.canReach || 0
+      const extend = reduced ? Number(!!s.spraying) : s.canReach ?? Number(!!s.spraying)
+      tins.get(s.can).userData.press(s.spraying, extend, reduced)
       group.scale.setScalar(h * Math.min(2.45, camera.aspect * 3.1))
       group.position.set(h * camera.aspect * (.6 - .05 * narrow - .17 * extend), h * (-.6 + .17 * narrow + .1 * extend), -.43 - .1 * extend)
       // A few quick shakes to loosen the paint, in time with the rattle.
       const age = reduced ? 1 : s.canAge ?? 1
       const shake = T.MathUtils.smoothstep(age, .06, .16) * (1 - T.MathUtils.smoothstep(age, .72, .92)) * (1 - extend)
-      const beat = Math.cos(Math.PI * (age - .12) / rattleBeat)
+      // The wrist turns just before each reversal of the can.
+      const phase = Math.PI * (age - .12) / rattleBeat, beat = Math.cos(phase), lead = Math.sin(phase)
+      group.position.x += h * shake * (.017 * lead - .01 * beat)
       group.position.y += h * .055 * shake * beat
-      group.rotation.set(.1 - .16 * extend + .12 * shake * beat, .16 + .12 * extend, .13 - .05 * extend + .07 * shake * beat)
+      group.position.z += .01 * shake * lead
+      group.rotation.set(.1 - .16 * extend + shake * (.11 * beat - .04 * lead),
+        .16 + .12 * extend, .13 - .05 * extend + shake * (.06 * beat - .03 * lead))
     } else if (cracker) {
       const ease = T.MathUtils.smoothstep
       const owl = cracker === 'owls', left = s.crackerLit || 0
@@ -879,8 +902,8 @@ export function carryView(camera, ball) {
     // The item leaves the hand as the arm comes forward, and the fingers open.
     const shown = s.lens ? binoculars : rocket ? fist : sparkler ? wand : can ? tins.get(s.can) : cracker ? bangers[cracker] : finds ? gathered[finds] : meal ? meals[meal] : palm
     if (shown?.userData.item) shown.userData.item.visible = way === 'flick' || !gone && (shown !== palm || !!s.snowball || follow) && !(meal && !s.foodLeft && meals[meal].userData.way === 'bite')
-    // While gripping the pump, its own animation already poses the fingers.
-    if (!s.lens && way !== 'flick' && (arms.open || shown.userData.way !== 'squirt')) letOpen(shown, arms.open)
+    // The spray valve and water pump already pose the fingers while held.
+    if (!s.lens && way !== 'flick' && (arms.open || !can && shown.userData.way !== 'squirt')) letOpen(shown, arms.open)
     if (gone && reduced && way !== 'flick') lift = 0
     const shake = pull > .97 ? .004 * Math.sin(47 * performance.now() / 1000) : 0
     group.position.x += h * (arms.x + shake)
@@ -911,8 +934,7 @@ export function carryView(camera, ball) {
     if (meal === deckId && s.tapesUp > 0) choosing(s, h, narrow, h * Math.min(2.45, camera.aspect * 3.1))
     if (can) {
       group.updateMatrix()
-      const [x, y, z] = nozzle
-      camera.userData.nozzle = tip.set(x, y + canGrip, z).applyMatrix4(group.matrix)
+      camera.userData.nozzle = tip.set(nozzle[0], shown.userData.nozzleY, nozzle[2]).applyMatrix4(group.matrix)
     }
   }
   return Object.assign(draw, { furnish, tackle, prepareBall: make.palm })
