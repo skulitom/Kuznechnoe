@@ -1094,6 +1094,40 @@ test('a hidden part of a group in view waits, and is in place as soon as it is s
   assert.equal(ware.matrixWorld.elements[12], 9, 'whoever asks where it is gets an answer that is half a second old at most')
 })
 
+test('houses settling together do not scan the whole town in one frame', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera()
+  const renderer = { shadowMap: { enabled: false }, renderLists: {} }
+  scene.matrixAutoUpdate = false
+  const houses = new T.Group()
+  houses.position.z = -5
+  scene.add(houses)
+  const blocks = Array.from({ length: 48 }, (_, i) => {
+    const geometry = new T.BufferGeometry(), count = i === 3 ? 50000 : 10000
+    geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(3 * count), 3))
+    geometry.boundingSphere = new T.Sphere(new T.Vector3(), 1)
+    const mesh = new T.Mesh(geometry)
+    if (i < 16) houses.add(mesh)
+    else {
+      mesh.position.z = -5
+      scene.add(mesh)
+    }
+    return geometry
+  })
+  skipStill(scene)(renderer)
+  let measured = 0, busiest = 0
+  for (let i = 0; i < 160; i++) {
+    scene.updateMatrixWorld()
+    scene.onBeforeRender(renderer, scene, camera)
+    assert.equal(scene.children.length, 33, 'the larger bounds keep the houses in view while waiting')
+    scene.onAfterRender(renderer)
+    const total = blocks.filter(g => g.boundingBox).length
+    busiest = Math.max(busiest, total - measured)
+    measured = total
+  }
+  assert.equal(measured, blocks.length, 'even a shape larger than the allowance gets a turn')
+  assert.ok(busiest <= 3, String(busiest))
+})
+
 test('a mesh at rest is asked in turns, and in every frame once it has moved', () => {
   const scene = new T.Scene(), gate = new T.Mesh(), lamp = new T.PointLight(), sky = new T.Mesh(), hidden = new T.Mesh()
   scene.matrixAutoUpdate = false
