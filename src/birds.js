@@ -107,7 +107,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     let turn = between(-.16, .16)
     const x = (b.x + to.x) / 2 + (to.z - b.z) * turn, z = (b.z + to.z) / 2 - (to.x - b.x) * turn
     if (!clear(b.x, b.z, x, z) || !clear(x, z, to.x, to.z)) turn = 0
-    Object.assign(b, { mode: 'fly', age: 0, preen: null, lean: 0, bow: 0, stepping: 0, from: [b.x, b.y, b.z], to, rise: to.hide ? rise * .35 : rise, bend: turn * d, time: .55 + d / (pace * hurry), stay: 0 })
+    Object.assign(b, { mode: 'fly', age: 0, preen: null, squabble: null, lean: 0, bow: 0, stepping: 0, from: [b.x, b.y, b.z], to, rise: to.hide ? rise * .35 : rise, bend: turn * d, time: .55 + d / (pace * hurry), stay: 0 })
   }
   // A single bird can raise the alarm. Take off on the next step, when the
   // wing sounds are collected. Swans and mothers with young swim away together.
@@ -145,7 +145,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     if (tree && !f.members.every(b => clear(b.x, b.z, tree.x, tree.z))) tree = null
     f.members.forEach((b, i) => {
       b.alarm = between(0, .14) + .05 * min(i, 8)
-      b.aim = b.bite = null
+      b.aim = b.bite = b.squabble = null
       if (tree) b.escape = { x: tree.x + between(-.6, .6), y: tree.y + between(-1, 1), z: tree.z + between(-.6, .6), hide: true }
       else if (goal) {
         const spread = 1 + .5 * f.members.length
@@ -328,7 +328,40 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
 
   // ----- On the ground -----
   const gait = { pigeon: 'walk', crow: 'walk', crane: 'walk', wagtail: 'walk', magpie: 'hop', sparrow: 'hop', tit: 'hop', bullfinch: 'hop' }
+  // Two pigeons reach the same crumb. One lunges, the other jumps back
+  // with a clap of its wings. The first keeps its claim until the peck.
+  let peace = 0
+  function contest(b, f) {
+    if (reduced || b.kind !== 'pigeon' || time < peace || f.fled) return
+    const other = f.members.find(o => o !== b && o.mode === 'stand' && !o.bite && o.alarm === undefined && near(o, b.bite, .68))
+    if (!other) return
+    peace = time + 7 + b.seed % 5
+    for (const [bird, rival] of [[b, other], [other, b]]) {
+      bird.preen = null
+      bird.squabble = { start: time, yaw: bird.yaw, rival }
+    }
+    calls.push({ kind: 'pigeon', x: b.x, z: b.z, wings: true, count: 2 })
+  }
+  function squabble(b, dt) {
+    const { start, yaw, rival } = b.squabble, t = (time - start) / .84
+    const back = !b.bite, dx = rival.x - b.x, dz = rival.z - b.z, d = hypot(dx, dz) || 1
+    const face = t < .65 ? atan2(dx, dz) : yaw, hop = sin(PI * max(0, min(1, (t - (back ? .36 : .24)) * 3)))
+    b.yaw = wrap(b.yaw + wrap(face - b.yaw) * (1 - exp(-16 * dt)))
+    b.head = back ? -hop : 1.8 * hop
+    b.lean = (back ? .27 : -.44) * hop
+    b.glance = b.bow = b.stepping = b.speed = 0
+    b.open = (back ? 1 : .65) * hop
+    b.flap = .6 + .46 * sin(27 * t)
+    if (back) {
+      const x = b.x - dx / d * hop * dt, z = b.z - dz / d * hop * dt
+      if (place(x, z, b.kind)) { b.x = x; b.z = z }
+      b.floor = stand(b.x, b.z)
+      b.y = b.floor + .085 * hop
+    }
+    if (t >= 1) b.squabble = null
+  }
   function standing(b, f, people, dt) {
+    if (b.squabble) return squabble(b, dt)
     const { length } = birds[b.kind], big = b.kind === 'crane', begs = beggars.has(b.kind), food = !begs || b.bite ? null : b.aim && !b.aim.eaten ? b.aim : scrap(b, f.meal ? 8 : 6, people)
     const host = begs && people.find(p => p.offer && p.still > 1 && hypot(p.x - b.x, p.z - b.z) < 22)
     b.wait -= dt
@@ -382,6 +415,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
         if (aim) {
           b.peck = there ? 0 : -1
           b.bite = there ? aim : null
+          if (b.bite) contest(b, f)
           // A bird turns a seed about in its bill before it goes for the next one.
           b.wait = aim.meal ? between(.6, 1.7) : .55
           b.busy = time + (aim.meal ? b.wait : .4)
@@ -414,7 +448,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     const swims = birds[b.kind].on === 'water'
     let best = null, least = reach
     for (const all of [scraps, grain]) for (const c of all) {
-      if (c.fall > 0 || c.eaten || c.lost || c.wet !== swims || c.by && c.by !== b && c.by.aim === c && !c.by.gone) continue
+      if (c.fall > 0 || c.eaten || c.lost || c.wet !== swims || c.by && c.by !== b && (c.by.aim === c || c.by.bite === c) && !c.by.gone) continue
       const d = hypot(c.x - b.x, c.z - b.z)
       // Not from under somebody's feet.
       if (d > least || c.meal && people.some(p => near(p, c, .7))) continue

@@ -265,6 +265,26 @@ test('standing quietly with bread brings the ducks over, and crumbs feed them', 
   assert.ok(!crumbs('kvas') && !crumbs(undefined))
 })
 
+test('a pair of pigeons tussle over a crumb, one backs off and the winner eats it', () => {
+  const spots = [{ kind: 'pigeon', x: 60, z: -6, seed: .4, count: 8, id: 'bread' }]
+  const { run, s, life, of } = scene({ spots, flock: null })
+  s.food = 'borodinsky'
+  let crumb, jumped = false, lunged = false, heard = 0
+  run(12, [], () => {
+    heard += life.calls.filter(c => c.wings).length
+    const pair = of('pigeon').filter(b => b.squabble)
+    if (!pair.length) return
+    assert.equal(pair.length, 2)
+    const winner = pair.find(b => b.bite), other = winner.squabble.rival
+    crumb ??= winner.bite
+    assert.equal(winner.bite.by, winner)
+    assert.equal(other.squabble.rival, winner)
+    jumped ||= other.open > .8 && other.y > .06
+    lunged ||= winner.lean < -.35
+  })
+  assert.ok(crumb?.eaten && jumped && lunged && heard)
+})
+
 test('friends frighten and feed them too', () => {
   const { life, run, of, s } = scene({ x: 75 })
   run(20, [{ slot: 2, x: 42, z: 0, yaw: Math.PI / 2, food: 'nareznoy' }])
