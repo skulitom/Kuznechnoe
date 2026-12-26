@@ -489,6 +489,23 @@ test('decoded pictures keep to the memory allowance and cannot block each other'
   assert.deepEqual(sent, Object.keys(sizes))
 })
 
+test('an oversized picture can start after two fractional megapixel uploads', async t => {
+  const { decoding, sent, renderer, settle } = browser(t, { a: 1.4, b: 1.3, big: 18 })
+  const images = pictures(17), batch = images.batch()
+  for (const name of ['a', 'b', 'big']) batch.load(name)
+  await batch.ready()
+  await settle()
+  assert.deepEqual(decoding.map(d => d.url), ['a', 'b'])
+  for (const each of decoding.splice(0)) each.finish()
+  await settle()
+  images.uploadSome(renderer)
+  await settle()
+  assert.deepEqual(decoding.map(d => d.url), ['big'])
+  decoding[0].finish()
+  await images.upload(renderer)
+  assert.deepEqual(sent, ['a', 'b', 'big'])
+})
+
 test('early uploads make room, and a texture whose settings change is sent again', async t => {
   const { decoding, bitmaps, sent, renderer, settle } = browser(t, { a: 30, b: 30, later: 5, c: 30 })
   const images = pictures(72), batch = images.batch()

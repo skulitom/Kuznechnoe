@@ -93,6 +93,9 @@ const settings = t => [t.colorSpace, t.wrapS, t.wrapT, t.minFilter, t.magFilter,
 // each file on its way.
 export function pictures(most = 0, watch = file => file) {
   const queue = [], sent = []
+  // Count whole pixels. Rounding errors in megapixels can keep an empty
+  // queue just above zero and block a picture that must go through alone.
+  const limit = most * 1e6
   // Starting a worker needs the page as well, so do that before the page is busy.
   const helper = most ? decoder() : null
   let waiting = 0, supported
@@ -101,7 +104,7 @@ export function pictures(most = 0, watch = file => file) {
   const line = []
   function admit() {
     // Let a picture larger than the whole allowance through on its own.
-    while (line.length && (!waiting || waiting + line[0].size <= most)) {
+    while (line.length && (!waiting || waiting + line[0].size <= limit)) {
       const { size, start } = line.shift()
       waiting += size
       start()
@@ -147,8 +150,8 @@ export function pictures(most = 0, watch = file => file) {
       }).then(blob => {
         texture.image = image
         texture.needsUpdate = true
-        const size = image.naturalWidth * image.naturalHeight / 1e6
         if (!most || !sent) return blob
+        const size = image.naturalWidth * image.naturalHeight
         const picture = { texture, size, bitmap: decode(blob, size) }
         picture.bitmap.then(bitmap => { picture.decoded = bitmap })
         queue.push(picture)
@@ -182,9 +185,15 @@ export function pictures(most = 0, watch = file => file) {
   // Hand over what is decoded so far, and make room for the rest. Leave out
   // the pictures whose materials come later.
   function uploadSome(renderer, later = [], most = Infinity) {
-    for (const picture of queue.filter(p => p.decoded && !later.includes(p.texture)).slice(0, most)) {
-      queue.splice(queue.indexOf(picture), 1)
+    for (let i = 0; i < queue.length && most >= 1;) {
+      const picture = queue[i]
+      if (!picture.decoded || later.includes(picture.texture)) {
+        i++
+        continue
+      }
+      queue.splice(i, 1)
       send(renderer, picture, picture.decoded)
+      most--
     }
   }
 
