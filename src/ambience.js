@@ -20,6 +20,7 @@ import { crackerVoice } from './crackerSound.js'
 import { rareBurst } from './burstSound.js'
 import { fade, nearest, outline } from './nearby.js'
 import { footing } from './footing.js'
+import { stormRain, walkFoley } from './walkFoley.js'
 import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
@@ -205,7 +206,7 @@ export function natureMap(data) {
 
 const preference = 'kuznechnoe.nature'
 export const layers = ['wind', 'birds', 'shore', 'brook', 'reeds', 'rain', 'crickets', 'frogs', 'leaves', 'frost', 'owl']
-const ambient = [...layers, ...hums, 'store']
+const ambient = [...layers, ...hums, 'store', 'downpour']
 const sounds = [...ambient, 'snow']
 // Moved by the same gusts, so the trees and the wind rise together.
 export const windy = new Set(['wind', 'leaves', 'reeds', 'frost'])
@@ -424,12 +425,18 @@ export function walkAmbience(data, state, notify) {
     // Storage can be disabled for a local file.
   }
 
+  async function decode(name) {
+    const response = await fetch(asset('audio/' + name + '.mp3'))
+    if (!response.ok) throw new Error(response.statusText)
+    return context.decodeAudioData(await response.arrayBuffer())
+  }
+  const foley = walkFoley(decode)
   let rumble, shot, report
   // Walls take the top off a far-off sound. Ease through doorways.
-  function muffle({ gain, filter, level }, sheltered, glide = .11) {
+  function muffle({ gain, filter, level, cutoff = 3800 }, sheltered, glide = .11) {
     const t = context.currentTime
     gain.gain.setTargetAtTime(level * (sheltered ? .4 : 1), t, glide)
-    filter.frequency.setTargetAtTime(sheltered ? 290 : 3800, t, glide)
+    filter.frequency.setTargetAtTime(sheltered ? 290 : cutoff, t, glide)
   }
   function stopThunder() {
     if (!rumble) return
@@ -441,7 +448,7 @@ export function walkAmbience(data, state, notify) {
     if (!active || state.mode !== 'walk' || state.weather !== 'thunderstorm') return
     stopThunder()
     const source = context.createBufferSource()
-    source.buffer = thunderSound(context, seed)
+    source.buffer = foley.thunder(distance, seed) ?? thunderSound(context, seed)
     source.playbackRate.value = .9 + (seed % 21) * .01
     const gain = context.createGain(), filter = context.createBiquadFilter()
     filter.type = 'lowpass'
@@ -454,8 +461,8 @@ export function walkAmbience(data, state, notify) {
       pan.pan.value = .58 * Math.max(-1, Math.min(1, lateral / Math.max(1, distance)))
       gain.connect(pan).connect(master)
     } else gain.connect(master)
-    rumble = { source, gain, filter, level: .9 * fade(distance, 3200) }
-    muffle(rumble, !onRoof && indoors(state.x, state.z) && !airing(state))
+    rumble = { source, gain, filter, level: .9 * fade(distance, 3200), cutoff: 6800 / (1 + distance / 650) }
+    muffle(rumble, !onRoof && indoors(state.x, state.z) && !airing(state), 0)
     source.onended = () => { if (rumble?.source === source) rumble = null }
     source.start()
   }
@@ -946,9 +953,9 @@ export function walkAmbience(data, state, notify) {
     // Don't stack footsteps after a long frame or a simulated time jump.
     if (now < nextStep) return
     nextStep = now + .24
-    // The first step on another ground takes the sound that may be there already.
-    stepTake = surface === underfoot ? (stepTake + 1 + Math.floor(Math.random() * (stepTakes - 1))) % stepTakes : 0
-    const buffer = stage.sound(...stepOf(surface, stepTake))
+    const contact = foley.contact(surface)
+    // For synthesized floors, use the prewarmed first take when stepping onto a new surface.
+    if (!contact) stepTake = surface === underfoot ? (stepTake + 1 + Math.floor(Math.random() * (stepTakes - 1))) % stepTakes : 0
     const inside = !last?.onRoof && indoors(state.x, state.z)
     const [room, echo] = inside ? echoes[surface] ?? [] : []
     const level = stepLevel(surface, pace, landing, state.crouch > .3) * (.88 + .2 * Math.random())
@@ -956,12 +963,19 @@ export function walkAmbience(data, state, notify) {
       level, room, echo, rate: (landing ? .87 : .95) + .1 * Math.random(),
       pan: landing ? 0 : footfalls % 2 ? .09 : -.09,
     }
-    stage.play(buffer, step)
+    if (contact) {
+      // Needle litter is softer than a layer of dry autumn leaves.
+      stage.play(contact.buffer, { ...step, offset: contact.offset, duration: contact.duration,
+        dull: surface === 'litter' ? 3600 : 20000 })
+    } else stage.play(stage.sound(...stepOf(surface, stepTake)), step)
     if (!inside && raining(state.weather) && splashes(surface)) {
-      const take = stepTake % 3
-      stage.play(stage.sound('wet' + take, () => wetStep(context, take)), { ...step, level: level * .75 })
+      const wet = foley.contact('wet'), take = stepTake % 3
+      // A run kicks more water sideways than a careful step.
+      const splash = landing ? .75 : Math.min(.75, .28 + .06 * pace)
+      if (wet) stage.play(wet.buffer, { ...step, offset: wet.offset, duration: wet.duration, level: level * splash })
+      else stage.play(stage.sound('wet' + take, () => wetStep(context, take)), { ...step, level: level * splash })
     }
-    if (surface !== underfoot) stage.stock(Array.from({ length: stepTakes }, (_, take) => stepOf(surface, take)))
+    if (!contact && surface !== underfoot) stage.stock(Array.from({ length: stepTakes }, (_, take) => stepOf(surface, take)))
     underfoot = surface
     footfalls++
   }
@@ -1040,8 +1054,8 @@ export function walkAmbience(data, state, notify) {
     const track = { gain, pan }
     tracks.set(name, track)
     try {
-      if (name === 'rain') {
-        track.buffer = await rainLoop(context)
+      if (name === 'rain' || name === 'downpour') {
+        track.buffer = name === 'rain' ? await decode(name).catch(() => rainLoop(context)) : await decode(name)
         track.filter = context.createBiquadFilter()
         track.filter.type = 'lowpass'
         track.filter.Q.value = -3
@@ -1052,9 +1066,7 @@ export function walkAmbience(data, state, notify) {
         track.buffer = coolerLoop(context)
         track.scan = registerSounds(context, gain)
       } else {
-        const response = await fetch(asset('audio/' + name + '.mp3'))
-        if (!response.ok) throw new Error(response.statusText)
-        track.buffer = await context.decodeAudioData(await response.arrayBuffer())
+        track.buffer = await decode(name)
       }
       if (name === 'snow') return
       if (name !== 'birds' && name !== 'owl') {
@@ -1065,6 +1077,8 @@ export function walkAmbience(data, state, notify) {
         source.start(0, Math.random() * source.buffer.duration)
       }
       adjust(name, track)
+      // Keep the lighter patter up until the heavy rain is actually audible.
+      if (name === 'downpour' && tracks.has('rain')) adjust('rain', tracks.get('rain'))
     } catch (error) {
       gain.disconnect()
       pan?.disconnect()
@@ -1075,6 +1089,8 @@ export function walkAmbience(data, state, notify) {
   }
 
   function adjust(name, track) {
+    // Moving during a download must leave the gain at zero until the fade-in.
+    if (!track.buffer) return
     if (name === 'snow') {
       if (!mix.snow) track.gain.gain.setTargetAtTime(0, context.currentTime, 0.012)
       return
@@ -1094,7 +1110,8 @@ export function walkAmbience(data, state, notify) {
     // Keep the same loop playing through doorways, easing the high patter
     // out as the listener moves inside. A roof is still outdoors.
     track.filter?.frequency.setTargetAtTime(mix.sheltered ? 1650 : 18000, context.currentTime, .13)
-    track.gain.gain.setTargetAtTime(mix[name], context.currentTime, name === 'rain' ? .18 : .38)
+    const level = name === 'rain' && mix.downpour && tracks.get('downpour')?.buffer ? mix.rain * stormRain.rain : mix[name]
+    track.gain.gain.setTargetAtTime(level, context.currentTime, track.filter ? .18 : .38)
     track.pan?.pan.setTargetAtTime(mix[name + 'Pan'] || 0, context.currentTime, 0.18)
   }
 
@@ -1186,6 +1203,8 @@ export function walkAmbience(data, state, notify) {
       return
     last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air, power }
     mix = mixAt(last)
+    foley.prepare(last)
+    mix.downpour = weather === 'thunderstorm' ? mix.rain * stormRain.downpour : 0
     Object.assign(mix, humsAt({ ...last, mains: +power, stairStep: state.stairStep, sunUpper: state.sunUpper }, onRoof, mix.outside))
     if (weather !== 'thunderstorm') stopThunder()
     else if (rumble) muffle(rumble, mix.sheltered)
@@ -1249,6 +1268,7 @@ export function walkAmbience(data, state, notify) {
     }
     clearTimeout(pauseTimer)
     context.resume().catch(() => {})
+    if (!active) foley.retryMissing()
     active = true
     last = null
     // Start afresh, so a door used while muted does not slam on return.

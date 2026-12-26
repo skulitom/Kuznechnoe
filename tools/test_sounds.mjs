@@ -1,4 +1,4 @@
-// Checks for the synthesized sounds and the rules that decide when they play.
+// Checks for the game sounds and the rules that decide when they play.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -20,7 +20,8 @@ import { handKinds, handSound, handWatch } from '../src/handAudio.js'
 import { waterKinds, waterSound, waterTakes, waterWatch } from '../src/waterAudio.js'
 import { humLoop, humMap, hums } from '../src/townHums.js'
 import { callKinds, calls, callSites, callSound, callWatch, hearing } from '../src/farCalls.js'
-import { gust } from '../src/soundStage.js'
+import { contacts, contactLength, stepRows, stride, walkFoley } from '../src/walkFoley.js'
+import { gust, soundStage } from '../src/soundStage.js'
 import { bandpass, limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
 
 const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
@@ -417,4 +418,61 @@ test('rooms answer briefly and the open air answers late', () => {
   assert.ok(peak > 0 && Math.abs(wave.at(-1)) < 1e-6)
   const energy = (from, to) => wave.slice(from * 48000, to * 48000).reduce((sum, v) => sum + v * v, 0)
   assert.ok(energy(0, 0.1) > 20 * energy(0.3, 0.4))
+})
+
+test('outdoor steps and thunder load once, on demand, without delaying contacts', async () => {
+  const requests = []
+  const sounds = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: 18 }
+  }, () => 0)
+  sounds.prepare({ season: 3, weather: 'snow' })
+  assert.deepEqual(requests, [])
+  sounds.prepare({ season: 1, weather: 'rain' })
+  assert.deepEqual(requests, ['steps'])
+  assert.ok(!sounds.contact('grass'))
+  sounds.prepare({ season: 1, weather: 'thunderstorm' })
+  sounds.prepare({ season: 1, weather: 'thunderstorm' })
+  assert.ok(!sounds.thunder(200, 1))
+  await Promise.resolve()
+  assert.deepEqual(requests, ['steps', 'thunder', 'hills'])
+  assert.equal(sounds.thunder(200, 1).name, 'thunder')
+  assert.equal(sounds.thunder(1500, 1).name, 'hills')
+  assert.ok(!sounds.contact('boards'))
+  // Returning from a verge or playing a splash doesn't reset the last take.
+  for (let i = 0; i <= contacts; i++) for (const [row, name] of stepRows.entries()) {
+    const step = sounds.contact(name === 'litter' && i % 2 ? 'leaves' : name)
+    assert.equal(step.buffer.name, 'steps')
+    assert.equal(step.offset, (row * contacts + i % contacts) * stride)
+    assert.equal(step.duration, contactLength)
+  }
+})
+
+test('a truncated file leaves synthesis available and retries only on re-entry', async t => {
+  t.mock.method(console, 'warn', () => {})
+  let attempts = 0
+  const sounds = walkFoley(async () => ({ duration: ++attempts === 1 ? 14 : 18 }))
+  const day = { season: 0, weather: 'clear' }
+  sounds.prepare(day)
+  await new Promise(setImmediate)
+  sounds.prepare(day)
+  assert.equal(attempts, 1)
+  assert.ok(!sounds.contact('earth'))
+  sounds.retryMissing()
+  sounds.prepare(day)
+  await Promise.resolve()
+  assert.equal(attempts, 2)
+  assert.ok(sounds.contact('earth'))
+})
+
+test('the stage cuts each shoe contact in buffer time even with a pitch shift', () => {
+  const starts = [], node = { connect: target => target }
+  const stage = soundStage({
+    currentTime: 2,
+    createGain: () => ({ ...node, gain: {} }),
+    createBufferSource: () => ({ ...node, playbackRate: {}, start: (...args) => starts.push(args) }),
+  }, {})
+  stage.play({ duration: 18 }, { level: .1, rate: .88, delay: .5, offset: stride, duration: contactLength })
+  stage.play({ duration: .2 }, { level: .1 })
+  assert.deepEqual(starts, [[2.5, stride, contactLength], [2]])
 })

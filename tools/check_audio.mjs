@@ -13,6 +13,7 @@ import { hums, humLoop, humMap } from '../src/townHums.js'
 import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
 import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
 import { callKinds, callSound, callWatch } from '../src/farCalls.js'
+import { contacts, contactLength, stepRows, stride, stormRain } from '../src/walkFoley.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
 import { bandpass, dice, limited, limitRange } from '../src/synth.js'
@@ -79,7 +80,7 @@ for (let i = 0; i < snowSlots; i++) {
 }
 console.log(snowSlots, 'snow contacts checked, peak', decibels(snowPeak), 'dBFS')
 
-const sounds = layers.filter((name) => name !== 'rain').map((name) => {
+function measureLayer(name) {
   const samples = decode(name, 2)
   let peak = 0,
     energy = 0
@@ -97,7 +98,8 @@ const sounds = layers.filter((name) => name !== 'rain').map((name) => {
   }
   console.log(name, (samples.length / (rate * 2)).toFixed(1), 's, RMS', decibels(rms), 'dBFS')
   return { name, peak }
-})
+}
+const sounds = layers.map(measureLayer)
 
 let allocated = false
 const pendingShower = rainLoop({
@@ -116,7 +118,29 @@ for (let ch = 0; ch < 2; ch++) {
   assert.ok(Math.sqrt(a.reduce((sum, v) => sum + v * v, 0) / a.length) > 0.012)
   assert.ok(a.every((v) => Math.abs(v) <= 0.120001))
 }
-sounds.push({ name: 'rain', peak: 0.120001 })
+// Allow for the synthesized shower if the lighter loop couldn't load.
+// Both rain layers use the same fade, so the louder endpoint bounds the blend.
+const rain = sounds.find(s => s.name === 'rain')
+const heavy = measureLayer('downpour')
+const patter = Math.max(rain.peak, .120001)
+rain.peak = Math.max(patter, patter * stormRain.rain + heavy.peak * stormRain.downpour)
+for (const name of ['thunder', 'hills']) {
+  const wave = decode(name, 1)
+  assert.ok(wave.length >= 6 * rate && wave.some(v => Math.abs(v) > .05), name)
+  assert.ok(wave.every(v => Math.abs(v) <= .16), name + ' exceeds thunder allowance')
+  assert.ok(Math.abs(wave[0]) + Math.abs(wave.at(-1)) < .003, name + ' clicks at ends')
+}
+const shoes = decode('steps', 1), width = Math.round(rate * stride), length = Math.round(rate * contactLength)
+assert.equal(shoes.length, stepRows.length * contacts * width)
+const recorded = Object.fromEntries(stepRows.map((name, row) => [name, Array.from({ length: contacts }, (_, i) => {
+  const at = (row * contacts + i) * width, take = shoes.subarray(at, at + length)
+  assert.ok(take.subarray(0, rate * .035).some(v => Math.abs(v) > .02), name + ' late step ' + i)
+  assert.ok(take.some(v => Math.abs(v) > .2) && take.every(v => Math.abs(v) < .7), name + ' level ' + i)
+  assert.ok(Math.abs(take[0]) < .004 && shoes.subarray(at + length - 1, at + width - 128).every(v => Math.abs(v) < .002),
+    name + ' step boundary ' + i)
+  return take
+})]))
+console.log(stepRows.length * contacts, 'footsteps and splashes checked')
 const loops = { createBuffer(channels, frames) {
   const data = Array.from({ length: channels }, () => new Float32Array(frames))
   return { getChannelData: (ch) => data[ch] }
@@ -128,17 +152,21 @@ for (const name of hums) sounds.push({ name, peak: await peakOf(humLoop(loops, n
 // with it. Contacts are at least 240 ms apart, so only the tail of one can
 // lie under the next. At the slowest playback rate that tail starts 208 ms in.
 const waves = make => Promise.all(Array.from({ length: takes }, async (_, take) => (await make(take)).getChannelData(0)))
-const wetSteps = await waves(take => wetStep(loops, take % 3))
+const wetSteps = [...recorded.wet, ...await waves(take => wetStep(loops, take % 3))]
+// A splash is picked independently of the footstep. Bound every pairing.
+const spray = new Float32Array(Math.max(...wetSteps.map(step => step.length)))
+for (const step of wetSteps) for (let i = 0; i < step.length; i++) spray[i] = Math.max(spray[i], Math.abs(step[i]))
 const landings = {}
 for (const name of surfaces) {
   const level = stepLevel(name, 0, true) * 1.08
   const steps = await waves(take => stepSound(loops, name, take))
+  steps.push(...(recorded[name === 'leaves' ? 'litter' : name] ?? []))
   const contact = splash => {
     let peak = 0, tail = 0
-    for (const [take, step] of steps.entries()) {
-      const over = splash ? wetSteps[take] : [], rate = 32000
+    const over = splash ? spray : []
+    for (const step of steps) {
       for (let i = 0; i < Math.max(step.length, over.length); i++) {
-        const size = Math.abs((step[i] ?? 0) + (over[i] ?? 0) * .75)
+        const size = Math.abs(step[i] ?? 0) + (over[i] ?? 0) * .75
         peak = Math.max(peak, size)
         if (i > .208 * rate) tail = Math.max(tail, size)
       }
