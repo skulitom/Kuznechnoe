@@ -1,4 +1,4 @@
-import { mapperId } from './mapperPlan.js'
+import { mapperId, mapperSpot } from './mapperPlan.js'
 import { syncMappers } from './mapperModel.js'
 import { mapperScreen } from './mapperScreen.js'
 import { trodden } from './trodden.js'
@@ -27,7 +27,9 @@ export function mapperPlay({ s, data, bag, friends = () => [], company = friends
     const gap = .1 - resting
     resting = .1
     near = s.food === mapperId || company().some(p => (p.food === mapperId || p.busy === 'map') && hypot(p.x - s.x, p.z - s.z) < 12) || things().some(i => i.k === mapperId && hypot(i.x - s.x, i.z - s.z) < 12)
-    return model.sync({ canvas: screen.canvas, fresh: near && screen.draw(s, others, screen.replaying ? dt : gap) }, time) && near
+    // The one that nobody has picked up yet blinks as well.
+    const waits = !bag.noted.devices.has(mapperId) && hypot(mapperSpot.x - s.x, mapperSpot.z - s.z) < 60
+    return model.sync({ canvas: screen.canvas, fresh: near && screen.draw(s, others, screen.replaying ? dt : gap) }, time) && (near || waits)
   }
   return {
     step,

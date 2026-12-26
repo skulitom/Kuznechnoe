@@ -1,8 +1,11 @@
 """The map of the story in a real browser: there is none at first, the device by the old television, what it
 shows, putting it down, the next morning, and friends who share one. Build the game first, or give its address.
 --alone and --friends run one half."""
+from io import BytesIO
 import math
 import sys
+
+from PIL import Image
 
 wanted, sys.argv = sys.argv, [sys.argv[0], *[a for a in sys.argv[1:] if not a.startswith('--')]]
 exec(open('tools/test_games.py', encoding='utf8').read().split('with sync_playwright() as pw:')[0])
@@ -10,7 +13,7 @@ exec(open('tools/test_games.py', encoding='utf8').read().split('with sync_playwr
 out = Path('.cache/mapper')
 out.mkdir(exist_ok=True, parents=True)
 # The cat sits right above the device, so look down at the foot of the television.
-device, near, down = (1189.87, 114.91), (1190.3, 113.4), 43
+device, near, down = (1189.94, 114.79), (1190.3, 113.4), 46
 
 
 def place(x, z, tx, tz, pitch=4):
@@ -21,6 +24,17 @@ def place(x, z, tx, tz, pitch=4):
 def go(p, x, z, tx, tz, pitch=4):
     p.evaluate('h=>{location.hash=h}', place(x, z, tx, tz, pitch))
     p.wait_for_function('([x,z])=>{const s=JSON.parse(render_game_to_text());return s.mode==="walk"&&Math.hypot(s.x-x,s.z-z)<2.5}', arg=[x, z])
+
+
+def blinks(p, x, y):
+    """The lamp glows a little all the time and brightly every few seconds. Somewhere round this spot."""
+    reds = []
+    for _ in range(16):
+        spot = Image.open(BytesIO(p.screenshot(clip={'x': x - 5, 'y': y - 5, 'width': 10, 'height': 10}))).convert('RGB').resize((1, 1), Image.BOX)
+        r, g, b = spot.getpixel((0, 0))
+        reds.append(r - (g + b) / 2)
+        p.wait_for_timeout(170)
+    assert min(reds) > 25 and max(reds) - min(reds) > 40, reds
 
 
 def find(p):
@@ -68,6 +82,7 @@ def alone(pw):
     assert modes(p) == 2, modes(p)
     p.wait_for_timeout(3800)
     shot(p, 'in-the-hand')
+    blinks(p, 940, 460)
     # Pressing it opens the map: what has been walked in the middle, and nothing round it.
     p.keyboard.press('m')
     until(p, "s.mode==='map'")

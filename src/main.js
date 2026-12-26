@@ -4153,7 +4153,7 @@ async function start() {
     if (angels.step(dt)) dirty = true
     summits.step(dt)
     if (mapper) {
-      if (mapper.step(dt, now / 1000)) dirty = true
+      if (mapper.step(dt, time / 1000)) dirty = true
       if (mapped !== canMap()) {
         showModes()
         if (s.mode === 'map' && !mapped) switchMode('walk', false)

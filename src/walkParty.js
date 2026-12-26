@@ -909,7 +909,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           link.mapped = now
           if (link.maps < 1) return
           link.maps--
-          if (onWalked?.(text) && host) broadcast(data, source, true)
+          if (onWalked?.(text) && host) broadcast(data, 0, true)
           return
         }
         // A new morning for the whole town, see dawn.js. Friends ask for it, agree or refuse, and

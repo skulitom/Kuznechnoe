@@ -71,10 +71,10 @@ test('each game has a map of its own, and it is still there tomorrow', () => {
 
 test('the device lies by the old television, clear of everything else, and only in the story', () => {
   const { x, z } = mapperSpot, far = p => Math.hypot(p.x - x, p.z - z)
-  assert.ok(far(oldSet) < .4 && far(junkBox) < 2)
+  assert.ok(far(oldSet) < .6 && far(junkBox) < 2)
   assert.ok(far(oldSet) > .2 + mapperSize[2] / 2, far(oldSet).toFixed(2))
   // The circuit board lies on top of the television, well above it.
-  for (const p of partSpots()) assert.ok(Math.hypot(far(p), p.up ?? 0) > .4, p.food + ' ' + far(p).toFixed(2))
+  for (const p of partSpots()) assert.ok(Math.hypot(far(p), p.up ?? 0) > .3, p.food + ' ' + far(p).toFixed(2))
   const s = { mode: 'walk', x, z: z - 1.2, yaw: Math.PI, pitch: .8, season: 1, jump: 0 }
   const player = { surface: () => 20, climbing: false }, bag = pocket()
   const find = () => lostPlay({ s, player, bag, ground: () => 20 }).target()?.id
