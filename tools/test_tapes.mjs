@@ -12,6 +12,7 @@ import { hides } from '../src/rarePlan.js'
 import { coaches, datum, deck, express, railPoint, trainBlocked } from '../src/stationPlan.js'
 import { deckId, isTape, secretTapes, tapeIds, tapeNumber } from '../src/tapeList.js'
 import { deckHeard, musicRate, musicWave, outOfHearing, tunes } from '../src/tapeMusic.js'
+import { play as playGame } from '../src/gameMode.js'
 import { apply, beats, caseSpots, cassettes, fresh, home, playing, readDeck, readDeed, side, swapping, wind, writeDeck, writeDeed } from '../src/tapePlan.js'
 import { tapePlay } from '../src/tapePlay.js'
 import { solidThings } from '../src/solid.js'
@@ -674,7 +675,8 @@ test('the player stands on what lies about, and comes down with it', () => {
   assert.ok(near(s.deck.y, floor, .001) && near(s.deck.x, 40), String(s.deck.y - floor))
 })
 
-// ----- Parts -----
+// ----- Parts, in the story -----
+playGame('tuesday')
 test('a part goes into the player on the desk in both hands, and another one takes its place', () => {
   const me = person({ places: () => ({ call: [{ x: 0, z: 0 }] }) }), { s, bag, play } = me
   for (const id of ['ferrit', 'katushka', 'lampa']) bag.buyFood(id)

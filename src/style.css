@@ -393,6 +393,12 @@ kbd {
   flex-direction: row;
   gap: 8px;
 }
+.choices [data-game]:disabled {
+  opacity: 0.45;
+}
+#settingsMenu [role='group'] {
+  margin-bottom: 9px;
+}
 #visitTree {
   margin-top: 9px;
   border-radius: 12px;

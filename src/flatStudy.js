@@ -61,10 +61,12 @@ function sofaBed(kit) {
     block('sprigs', x, 0.4, z, r - l - 0.02, 0.34, 0.13, { tint: 0xc79d79, shift: 2 + s })
     bolster('sprigs', [l + 0.03, z], [r - 0.01, z], 0.58, 0.074, { tint: 0xd9b18b })
   }
-  // Bedding folded at the far end: a blue quilt, a striped throw, a pillow.
-  pad('swans', x + 0.08, 0.5, a + 0.43, 0.5, 0.5, 0.075, { skirt: 0.05, wrinkle: 0.006, tint: 0xc9d3dc })
-  pad('kilim', x + 0.09, 0.572, a + 0.42, 0.47, 0.46, 0.06, { skirt: 0.05, turn: true, wrinkle: 0.005, tint: 0xe6c98f })
-  pad('crochet', x + 0.08, 0.632, a + 0.41, 0.42, 0.42, 0.075, { skirt: 0.03, wrinkle: 0.005 })
+  // Made up for the night: a sheet, the pillow at the end by the desk, a blue quilt that has been
+  // thrown back a little, and a striped blanket over the feet.
+  pad('crochet', x + 0.09, 0.432, d, r - l - 0.18, long - 0.28, 0.066, { skirt: 0.07, wrinkle: 0.003 })
+  pad('crochet', x + 0.09, 0.482, a + 0.37, 0.44, 0.42, 0.115, { skirt: 0.03, wrinkle: 0.006 })
+  pad('swans', x + 0.1, 0.462, d + 0.26, r - l - 0.14, long - 0.8, 0.085, { skirt: 0.17, wrinkle: 0.009, tint: 0xc9d3dc })
+  pad('kilim', x + 0.1, 0.49, b - 0.42, r - l - 0.12, 0.44, 0.075, { skirt: 0.19, turn: true, wrinkle: 0.006, tint: 0xe6c98f })
 }
 
 // The desk runs under the window. From left to right it carries the printer,

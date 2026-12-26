@@ -180,8 +180,10 @@ export const couches = [
   { room: 'toilet', name: 'wc', x: 0.7, d: -1.105, width: 0.68, faces: 'x', pitch: 0.12 },
 ]
 // Lie with the head on the pillow, looking a little towards the cat or the
-// window. Nyusha keeps the near side of her bed.
+// window. Nyusha keeps the near side of her bed. The first one is one's own: the sofa bed is made up, with
+// the pillow at the end by the desk. It is still a sofa for whoever does not look at the pillow.
 export const beds = [
+  { room: 'computer', name: 'sofaBed', sofa: true, head: [3.8, -2.72], feet: [3.8, -1.32], eye: 0.24, look: 0.5, exits: [[4.5, -2.3], [4.5, -1.8], [4.5, -2.7]] },
   { room: 'nyusha', name: 'catBed', head: [5.85, 6.12], feet: [5.85, 4.43], eye: 0.43, look: 0.32, exits: [[4.83, 5.3], [4.83, 4.7], [4.83, 5.9]] },
   { room: 'cactus', name: 'cactusBed', head: [4.42, 3.29], feet: [6.11, 3.29], eye: 0.26, look: 0.14, exits: [[5.05, 2.7], [4.6, 2.7], [5.5, 2.7]] },
 ]

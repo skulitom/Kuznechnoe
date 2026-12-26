@@ -3,10 +3,12 @@ import test from 'node:test'
 import { fitIds, fitting, handling, heard, reception, senders, toolOf, tools } from '../src/fitPlan.js'
 import { parts } from '../src/partPlan.js'
 import { apply, deckId, fresh, listening, playing, readDeck, readDeed, writeDeck, writeDeed } from '../src/tapePlan.js'
+import { play } from '../src/gameMode.js'
 import { advanceHouse, groups, onLine, phoneAt } from '../src/powerHousePlan.js'
 import { deckHeard } from '../src/tapeMusic.js'
 import { airRate, airWave } from '../src/airSound.js'
 
+play('tuesday')
 const near = (a, b, by = 0.01) => Math.abs(a - b) <= by
 
 test('only parts that suit a thing fit, and every one that does makes a tool with a name of its own', () => {
