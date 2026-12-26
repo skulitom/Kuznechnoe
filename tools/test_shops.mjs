@@ -436,6 +436,22 @@ function drawn({ id }) {
     return { scene, update, plants, rocks }
   }
 }
+
+test('both planks of each café veranda step meet the walk surface along their full run', () => {
+  const { scene } = drawn(milka)
+  const outside = scene.children.filter(object => object.isMesh)
+  for (const mesh of outside) mesh.material.side = THREE.DoubleSide
+  for (const { wall, left, right, near, far, top } of milkaPlan.steps) {
+    if (wall !== 'back') continue
+    for (const f of [0.25, 0.75]) for (const t of [0.02, 0.5, 0.98]) {
+      const [x, z] = milka.point(-(left + (right - left) * f), milkaPlan.long + near + (far - near) * t)
+      const y = milkaPlan.ground + top
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, y + 0.1, z), new THREE.Vector3(0, -1, 0))
+      assert.ok(Math.abs(ray.intersectObjects(outside)[0]?.point.y - y) < 0.001)
+    }
+  }
+})
+
 function measure(shop, scene, update) {
   const root = scene.children.find(o => o.isGroup), state = { mode: 'walk', ...opened() }
   const [x, z] = shop.point(0, 0)

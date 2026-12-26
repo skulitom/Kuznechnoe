@@ -103,12 +103,30 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
       cover(at(x, y, s > 0 ? near : far), at(x, y, s > 0 ? far : near), at(X, Y, s > 0 ? near : far), 0x2f7a64)
       for (const d of [near, far]) beam(at(x, y - 0.09, d), at(X, Y - 0.09, d), 0.05, 0.2, 0xc6cdc4)
     }
+    // Close the exposed underside of the lowest pitch against the side
+    // boards. Leave the ends of the rafters visible from the yard.
+    for (const s of [-1, 1]) {
+      const x = mid + s * eave[0], wall = mid + s * mid
+      beam(at(x, eave[1] - 0.085, near), at(x, eave[1] - 0.085, far), 0.045, 0.16, 0xa8b5ac)
+      beam(at(wall, 3.898, 0), at(wall, 3.898, long), 0.085, 0.16, 0x502d27)
+      for (let j = 0; j <= 10; j++) {
+        const d = long * j / 10
+        beam(at(wall, 3.93, d), at(x, eave[1] - 0.08, d), 0.066, 0.104, 0x885e43)
+      }
+    }
     beam(at(mid, ridge[1] + 0.03, near), at(mid, ridge[1] + 0.03, far), 0.3, 0.05, 0x93a39b)
     // The loft window on the road side, still wrapped in polythene.
     box(2.86, 5.1, 0.02, 1.08, 1.26, 0.06, 0x6c6157)
-    box(2.86, 5.1, 0.04, 0.92, 1.1, 0.02, 0x59656a)
-    for (const [x, y, w, h, c] of [[2.72, 5.22, 0.62, 0.7, 0xb9b5ae], [3.0, 4.86, 0.7, 0.62, 0xa39f99], [2.84, 5.0, 0.5, 0.95, 0xcac6bf]]) solid.face([at(x - w / 2, y - h / 2, -0.075), at(x + w / 2, y - h / 2 + 0.05, -0.07), at(x + w / 2 - 0.06, y + h / 2, -0.066), at(x - w / 2 + 0.05, y + h / 2 - 0.04, -0.08)], c)
-    box(2.86, 5.78, 0.05, 1.3, 0.05, 0.07, 0x8a7a68)
+    box(2.86, 5.1, 0.052, 0.92, 1.1, 0.02, 0x59656a)
+    // Pin the two ends under battens and fold the film across the opening.
+    const pleats = [[2.376, 0.07], [2.59, 0.11], [2.758, 0.074], [2.8, 0.109], [3.094, 0.072], [3.35, 0.07]]
+    for (let i = 1; i < pleats.length; i++) {
+      const [l, z] = pleats[i - 1], [r, Z] = pleats[i]
+      solid.face([at(l, 4.53, -z), at(r, 4.53, -Z), at(r, 5.66, -Z), at(l, 5.66, -z)],
+        [0xb9b5ae, 0xa39f99, 0xd1cfc6, 0xc0bab3, 0xada9a4][i - 1])
+    }
+    for (const y of [4.526, 5.67]) beam(at(2.349, y, -0.087), at(3.372, y, -0.087), 0.084, 0.045, 0xbc9567)
+    box(2.86, 5.757, 0.074, 1.3, 0.058, 0.16, 0x8a7a68)
     box(mid, 5.3, -long - 0.03, 0.9, 1.0, 0.06, white)
     box(mid, 5.3, -long - 0.065, 0.74, 0.84, 0.02, 0x46545a)
     // A little cellar window in the granite, then the blue boards.
@@ -131,6 +149,8 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     for (let i = 0; i < 9; i++) { const x = left - 0.28 + i * (right - left + 0.56) / 8; beam(at(x, high - 0.1, long + 0.02), at(x, low - 0.08, edge - 0.03), 0.06, 0.13, i % 2 ? honey : fresh) }
     for (let i = 0; i < 18; i++) { const d = long + 0.05 + (i + 0.5) * (edge - long - 0.05) / 18; beam(at(left - 0.4, roofAt(d) - 0.02, d), at(right + 0.4, roofAt(d) - 0.02, d), 0.145, 0.02, i % 3 ? 0xc07b3e : 0xb06c33) }
     cover(at(left - 0.42, low + 0.02, edge), at(right + 0.42, low + 0.02, edge), at(left - 0.42, high + 0.02, long), 0x2f7a64)
+    const hooks = w + 0.34
+    beam(at(left - 0.36, roofAt(hooks) - 0.08, hooks), at(right + 0.36, roofAt(hooks) - 0.08, hooks), 0.067, 0.14, honey)
     // The rail: a shelf wide enough for a plate, over crossed braces.
     const shelf = floor + 1.03
     beam(at(left + 0.02, shelf, w + 0.02), at(right - 0.02, shelf, w + 0.02), 0.3, 0.045, fresh)
@@ -142,7 +162,17 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     }
     for (const s of steps) {
       const a = wallPoint(cafe, s.wall, s.left, s.near), b = wallPoint(cafe, s.wall, s.right, s.far), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-      box(mid[0], s.top - 0.2, -mid[1], abs(b[0] - a[0]), 0.4, abs(b[1] - a[1]), s.wall === 'right' ? 0xb0aaa0 : 0x8f7357)
+      const width = abs(b[0] - a[0]), depth = abs(b[1] - a[1])
+      if (s.wall === 'right') {
+        box(mid[0], s.top - 0.23, -mid[1], width, 0.34, depth, 0x87827b)
+        box(mid[0], s.top - 0.03, -mid[1], width + 0.02, 0.06, depth + 0.04, 0xb0aaa0)
+      } else {
+        // Two tread planks across each side entrance, nailed to sleepers.
+        for (const z of [a[1] + 0.09, mid[1], b[1] - 0.09])
+          beam(at(mid[0] - width / 2, s.top - 0.16, z), at(mid[0] + width / 2, s.top - 0.16, z), 0.12, 0.22, 0x795437)
+        for (const x of [mid[0] - width / 4, mid[0] + width / 4])
+          beam(at(x, s.top - 0.025, a[1]), at(x, s.top - 0.025, b[1]), width / 2 - 0.007, 0.05, 0xb2865f)
+      }
     }
     // Pennants between the posts, dark blue and tartan by turns.
     for (let i = 1; i < posts.length; i++) {
@@ -157,7 +187,7 @@ export function milkaFarm({ data, frame, H, scene, rod, cable, solid, tops, plan
     const tuft = (x, y, d, r, id) => { for (let k = 0; k < 3; k++) { const c = cos(k * PI / 3 + x), s = sin(k * PI / 3 + x), p = (i, j) => at(x + i * r * c, y + j * r, d + i * r * s); blooms.face([p(-1, -0.85), p(1, -0.85), p(1, 1.1), p(-1, 1.1)], 0xffffff, crop(id)) } }
     // Hanging pots of petunias, and geraniums on the rail.
     for (const [i, x] of [1.5, 3.55, 5.9].entries()) {
-      const d = w + 0.34, y = 1.98
+      const d = hooks, y = 1.98
       rod(at(x, y - 0.11, d), at(x, y + 0.02, d), 0.11, 0xa8452c)
       rod(at(x, y + 0.02, d), at(x, y + 0.06, d), 0.13, 0xb85234)
       for (let k = 0; k < 3; k++) cable(at(x + 0.12 * cos(k * 2.1), y + 0.05, d + 0.12 * sin(k * 2.1)), at(x, roofAt(d) - 0.1, d), 0x4a4038)
