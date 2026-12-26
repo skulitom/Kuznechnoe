@@ -154,7 +154,7 @@ export function milkCarton([w, h, d], open) {
 export function deliRoll([w, h, d]) {
   const end = [[0, .17], [.013, .14], [.021, .072], [.029, .072], [.036, .31], [.048, .57], [.069, .84], [.09, .935], [.13, 1]]
   const rows = [...end, ...Array.from({ length: 22 }, (_, i) => [.14 + .72 * i / 21, 1]),
-    ...end.toReversed().map(([x, r]) => [1 - x, r])]
+    ...end.map(([x, r]) => [1 - x, r]).reverse()]
   const g = meshGrid(36, rows.length - 1, (u, t, i) => {
     const [x, r] = rows[i], a = (u - .5) * PI * 2
     const pinch = 1 - clamp(min(x, 1 - x) * 9)

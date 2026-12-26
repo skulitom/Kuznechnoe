@@ -15,7 +15,7 @@ import { deckHeard, guitarPair, musicRate, musicWave, outOfHearing, tapePosition
 import { play as playGame } from '../src/gameMode.js'
 import { apply, beats, caseSpots, cassettes, fresh, home, playing, readDeck, readDeed, side, swapping, wind, writeDeck, writeDeed } from '../src/tapePlan.js'
 import { tapePlay } from '../src/tapePlay.js'
-import { solidThings } from '../src/solid.js'
+import { sizeOf, solidThings } from '../src/solid.js'
 import { tapeSpots } from '../src/tapeSpots.js'
 import { hidden } from '../src/tapeTunes.js'
 import { spot } from '../src/teaPlan.js'
@@ -649,24 +649,25 @@ test('those on the ground and in rooms lie in the open, and one can walk up to t
 
 // The climb to the two high cassettes is checked with the whole town in test_ladders.mjs.
 test('the player stands on what lies about, and comes down with it', () => {
+  const thickness = sizeOf('chips-crab').high
   const solid = solidThings(), box = (k, x, y, z) => ({ ...solid.box(k, { x, y, z, a: 0 }), of: { age: 1, time: 0 } })
   const me = person({ pile: () => solid }), { s, play } = me
   me.look(handle(home))
   play.use()
   solid.add(1, box('chips-crab', 40, floor, 59))
-  solid.add(2, box('chips-crab', 40, floor + .105, 59))
-  me.stand(40, 60, { x: 40, y: floor + .2, z: 59 })
+  solid.add(2, box('chips-crab', 40, floor + thickness, 59))
+  me.stand(40, 60, { x: 40, y: floor + 2 * thickness, z: 59 })
   me.run(.2)
   assert.equal(play.put(), 'put')
-  assert.ok(near(s.deck.x, 40) && near(s.deck.z, 59) && near(s.deck.y, floor + .21, .001), 'on top of both')
+  assert.ok(near(s.deck.x, 40) && near(s.deck.z, 59) && near(s.deck.y, floor + 2 * thickness, .001), 'on top of both')
   me.run(1)
-  assert.ok(near(s.deck.y, floor + .21, .001) && s.deck.by === null)
+  assert.ok(near(s.deck.y, floor + 2 * thickness, .001) && s.deck.by === null)
   // The lower one is taken away, and the upper one has come down.
   solid.remove(1)
   solid.remove(2)
   solid.add(3, box('chips-crab', 40, floor, 59))
   me.run(.2)
-  assert.ok(near(s.deck.y, floor + .105, .001) && s.deck.by === null, String(s.deck.y - floor))
+  assert.ok(near(s.deck.y, floor + thickness, .001) && s.deck.by === null, String(s.deck.y - floor))
   solid.remove(3)
   me.run(.2)
   assert.ok(near(s.deck.y, floor, .001) && near(s.deck.x, 40), String(s.deck.y - floor))
