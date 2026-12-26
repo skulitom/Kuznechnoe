@@ -58,6 +58,11 @@ const clamp = (x) => Math.max(0, Math.min(1, x))
 export const roomAround = (x, z) => foldInside(x, z) ? 'fold' : inShop(x, z, true) ? 'market' : inSunShop(x, z) ? 'sun' : inTicketOffice(x, z) ? 'hall' : inGrocer(x, z) ? 'grocer' :
   shopAt(x, z)?.name ?? (inStairs(x, z) ? 'stairs' : aboard(x, z) ? 'train' : null)
 export const indoors = (x, z) => roomAround(x, z) !== null
+const airInside = (x, z, air) => shopAt(x, z)?.airy ? .7 : air
+
+// Sound brightens in octaves as the sash swings open. A window in
+// another room lets in much less of the high patter.
+export const outsideCutoff = (closed, open, outside) => closed * (open / closed) ** outside
 
 // Clock presets change both the balance and the spacing of calls.
 // The missing clock on older walks and route samples means daytime.
@@ -167,8 +172,7 @@ export function natureMap(data) {
     // An open window lets part of the outdoor mix into the flat. The old water tower
     // has neither a door nor glass, so most of it comes in there.
     const inside = !onRoof && indoors(x, z)
-    const draught = shopAt(x, z)?.airy ? 0.7 : air
-    const outside = inside ? draught : 1
+    const outside = inside ? airInside(x, z, air) : 1
     const thaw = season === 3 ? 0 : 1
     const reedsPan =
       (pan(bog) * bog.strength +
@@ -191,7 +195,7 @@ export function natureMap(data) {
       snow: (inside ? 0 : 1) * (1 - thaw) * (winterNight ? 0.45 : storm ? .74 : 1),
       sheltered: !outside,
       outside,
-      rain: (inside ? .43 + .5 * draught : 1) * (storm ? .77 : rain ? .55 : 0),
+      rain: (inside ? .43 + .5 * outside : 1) * (storm ? .77 : rain ? .55 : 0),
       wind: outside * wind * (thaw ? 1 : winterNight ? 0.6 : 0.8) * (storm ? 1.19 : 1),
       birds: outside * [0.39, 0.33, 0.14, 0][season] * canopy * hour.song * wildlife,
       crickets: insects * hour.insects * (0.28 + 0.72 * Math.max(trees, reeds)),
@@ -407,10 +411,10 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   const foley = walkFoley(decode)
   let rumble, shot, report
   // Walls take the top off a far-off sound. Ease through doorways.
-  function muffle({ gain, filter, level, cutoff = 3800 }, sheltered, glide = .11) {
+  function muffle({ gain, filter, level, cutoff = 3800 }, outside, glide = .11) {
     const t = context.currentTime
-    gain.gain.setTargetAtTime(level * (sheltered ? .4 : 1), t, glide)
-    filter.frequency.setTargetAtTime(sheltered ? 290 : cutoff, t, glide)
+    gain.gain.setTargetAtTime(level * (.4 + .6 * outside), t, glide)
+    filter.frequency.setTargetAtTime(outsideCutoff(290, cutoff, outside), t, glide)
   }
   function stopThunder() {
     if (!rumble) return
@@ -436,7 +440,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       gain.connect(pan).connect(master)
     } else gain.connect(master)
     rumble = { source, gain, filter, level: .9 * fade(distance, 3200), cutoff: 6800 / (1 + distance / 650) }
-    muffle(rumble, !onRoof && indoors(state.x, state.z) && !airing(state), 0)
+    muffle(rumble, !onRoof && indoors(state.x, state.z) ? airInside(state.x, state.z, airing(state)) : 1, 0)
     source.onended = () => { if (rumble?.source === source) rumble = null }
     source.start()
   }
@@ -807,7 +811,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     filter.type = 'lowpass'
     filter.Q.value = -3
     const sound = shot = { source, gain, filter, level: 1 }
-    muffle(sound, event.inside, 0)
+    muffle(sound, event.inside ? airInside(state.x, state.z, airing(state)) : 1, 0)
     source.connect(filter).connect(gain)
     if (pan) {
       pan.pan.value = .4 * event.bearing
@@ -1236,7 +1240,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     }
     // Keep the same loop playing through doorways, easing the high patter
     // out as the listener moves inside. A roof is still outdoors.
-    track.filter?.frequency.setTargetAtTime(mix.sheltered ? 1650 : 18000, context.currentTime, .13)
+    track.filter?.frequency.setTargetAtTime(outsideCutoff(1650, 18000, mix.outside), context.currentTime, .13)
     const level = name === 'rain' && mix.downpour && tracks.get('downpour')?.buffer ? mix.rain * stormRain.rain : mix[name]
     // Give close contacts room above continuous wind, water and birds.
     // Keep the weather mix and the quieter leaf detail intact.
@@ -1378,8 +1382,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     mix.downpour = weather === 'thunderstorm' ? mix.rain * stormRain.downpour : 0
     Object.assign(mix, humsAt({ ...last, mains: +power, stairStep: state.stairStep, sunUpper: state.sunUpper }, onRoof, mix.outside))
     if (weather !== 'thunderstorm') stopThunder()
-    else if (rumble) muffle(rumble, mix.sheltered)
-    if (shot) muffle(shot, mix.sheltered)
+    else if (rumble) muffle(rumble, mix.outside)
+    if (shot) muffle(shot, mix.outside)
     mix.store = onRoof || !power ? 0 : storeLevel(last)
     for (const name of sounds) {
       const track = tracks.get(name)

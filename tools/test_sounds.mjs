@@ -11,7 +11,7 @@ import { express, railPoint } from '../src/stationPlan.js'
 import { halfWidth, stairDoor, stairEntry, stairPoint, stairBay } from '../src/stairPlan.js'
 import { flatDepth, flatStep, rooms } from '../src/flatPlan.js'
 import { tanks } from '../src/substationPlan.js'
-import { layers, natureMap, snowSlots, snowStep, windy } from '../src/ambience.js'
+import { layers, natureMap, outsideCutoff, snowSlots, snowStep, windy } from '../src/ambience.js'
 import { footing } from '../src/footing.js'
 import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
 import { doorKinds, doorSound, doorWatch, leaves } from '../src/doorAudio.js'
@@ -454,6 +454,16 @@ test('gusts rise and fall gently, harder in a storm, and move only the wind and 
   assert.equal(mix({ ...s, x: 1094, z: 211 }).outside, 1)
   assert.equal(mix({ ...s, ...inRoom('kitchen') }).outside, 0)
   assert.equal(mix({ ...s, ...inRoom('kitchen'), air: 0.6 }).outside, 0.6)
+})
+
+test('rain and distant reports brighten gradually through a partly open sash', () => {
+  for (const [closed, open] of [[1650, 18000], [290, 6800], [290, 3800]]) {
+    const hear = air => outsideCutoff(closed, open, air)
+    assert.equal(hear(0), closed)
+    assert.ok(hear(.05) > closed && hear(.05) < 1.2 * closed)
+    assert.ok(hear(.05) < hear(.2) && hear(.2) < hear(.6) && hear(.6) < open)
+    assert.ok(Math.abs(hear(1) - open) < .01)
+  }
 })
 
 test('rooms answer briefly and the open air answers late', () => {
