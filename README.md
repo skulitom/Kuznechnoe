@@ -25,6 +25,8 @@ Open [the local preview](http://127.0.0.1:5177/). A browser with hardware accele
 
 Keep Vite running while editing. It serves the original assets and reloads changes without packing the town for publication. Run `npm ci` again when the locked dependencies change.
 
+[Find the code and tests for a feature](docs/development.md) · [Browser test safeguards](AGENTS.md)
+
 ### Choose a check
 
 | When | Command |
