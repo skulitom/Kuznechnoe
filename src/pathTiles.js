@@ -9,8 +9,17 @@ export function pathTiles(wooded, given = []) {
   const drawn = new Map(), bare = new Map(), ways = []
   // Most plants stand in a square without any path. One look at this table settles that.
   const crossed = new Uint8Array(side * side)
-  // The share of a link that lies in a wood, so that the edge of a wood is not a hard line.
-  const woods = (x, z, dx, dz) => [0, .25, .5, .75, 1].filter(t => wooded?.(x + t * dx, z + t * dz)).length / 5
+  // One woodland sample per terrain square, shared by every path
+  // through it. At a vertex average the four adjoining squares. A long
+  // link can cross a clearing without carrying pine litter through it.
+  const trees = new Map()
+  const shade = (x, z) => {
+    const id = key(x, z)
+    if (!trees.has(id)) trees.set(id, wooded((x + .5) * cell, (z + .5) * cell) ? 1 : 0)
+    return trees.get(id)
+  }
+  const canopy = (x, z) => wooded ?
+    (shade(x, z) + shade(x - 1, z) + shade(x, z - 1) + shade(x - 1, z - 1)) / 4 : 0
   function add(points, width, gravel = false, tiles = drawn) {
     ways.push([points.map(({ x, z }) => ({ x, z })), width, tiles === bare])
     const r = width * .5
@@ -21,7 +30,7 @@ export function pathTiles(wooded, given = []) {
       const dx = points[i].x - x, dz = points[i].z - z
       const length2 = dx * dx + dz * dz
       if (length2 < .0001) continue
-      const part = { x, z, dx, dz, inv: 1 / length2, r, gravel, wood: woods(x, z, dx, dz) }
+      const part = { x, z, dx, dz, inv: 1 / length2, r, gravel, invLength: 1 / Math.sqrt(length2) }
       // Clip the centreline to each expanded row before finding its columns.
       // This keeps long diagonal trails linear in length.
       const low = Math.floor((Math.min(z, z + dz) - reach) / cell)
@@ -78,5 +87,5 @@ export function pathTiles(wooded, given = []) {
     rows.length = kept
   }
   for (const [points, width, clear] of given) add(points, width, false, clear ? bare : drawn)
-  return { drawn, ways, add, keepClear, trim }
+  return { drawn, ways, add, keepClear, trim, canopy }
 }

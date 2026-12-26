@@ -11,7 +11,7 @@ export const pathLift = .0325
 
 // `wooded` tells where a path runs under trees.
 export function footpaths(wooded) {
-  const { drawn, ...paths } = pathTiles(wooded)
+  const { drawn, canopy, ...paths } = pathTiles(wooded)
 
   function draw({ scene, H, Batch, assets, season }) {
     const tiles = drawn
@@ -29,11 +29,14 @@ export function footpaths(wooded) {
       for (const [a, b] of [[x,z], [x,z+cell], [x+cell,z], [x+cell,z+cell]]) {
         ground.vertices.push(a, H(a,b) + pathLift, b)
         ground.uv.push(a, b)
-        ground.colours.push(next % columns, Math.floor(next / columns), parts.length)
+        // The integer part indexes the links, with a quarter unit left
+        // for the interpolated shade. No extra vertex stream or sampler.
+        const shade = canopy(a / cell, b / cell)
+        ground.colours.push(next % columns, Math.floor(next / columns), parts.length + .25 * shade)
       }
       ground.index.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
       for (const s of parts)
-        data.set([s.x, s.z, s.dx, s.dz, s.inv, s.r, +s.gravel, s.wood], next++ * 8)
+        data.set([s.x, s.z, s.dx, s.dz, s.inv, s.r, +s.gravel, s.invLength], next++ * 8)
     }
     const field = new T.DataTexture(data, columns * 2, rows, T.RGBAFormat, T.FloatType)
     field.needsUpdate = true
@@ -63,9 +66,10 @@ export function footpaths(wooded) {
 const soil = `
   vec2 p = vMapUv;
   vec2 drift = .047*sin(p.yx*1.13 + .45*p) + .038*sin(p*.63-p.yx*.45);
-  float edge = -10., overlap = -10., wear = 0., wood = 0.;
-  vec2 mineral = vec2(0.);
+  float edge = -10., overlap = -10., wear = 0.;
+  vec2 mineral = vec2(0.), nearestDir = vec2(0.);
   ivec3 tile = ivec3(vColor + .5);
+  float wood = clamp(4. * (vColor.z - float(tile.z)), 0., 1.);
   int cols = textureSize(links, 0).x / 2;
   for (int i=0; i<tile.z; i++) {
     int col = tile.x + i;
@@ -75,19 +79,22 @@ const soil = `
     vec2 v = p + drift - link.xy;
     float d = length(v - link.zw * clamp(dot(v,link.zw) * size.x, 0., 1.));
     float rim = size.y - d;
-    overlap = max(overlap, min(rim, edge));
+    // A second sample on a straight path is not a fork. Widen only
+    // where two different directions actually meet, most at right angles.
+    vec2 dir = link.zw * size.w;
+    float turn = abs(dir.x * nearestDir.y - dir.y * nearestDir.x);
+    overlap = max(overlap, min(rim, edge) + .46 * smoothstep(.15, .85, turn));
+    if (rim > edge) nearestDir = dir;
     edge = max(edge, rim);
     float amount = smoothstep(-.29, .42, rim);
     mineral += vec2(size.z, 1.) * amount;
-    wood += size.w * amount;
     wear = max(wear, 1. - smoothstep(.035, size.y * .89, d));
   }
   // Ease the inside corner of a fork. Limit the fillet to two arms so
   // a finely sampled bend cannot inflate the verge.
-  edge += .115 * smoothstep(-.46, .0, overlap - edge);
+  edge += .115 * smoothstep(0., .46, overlap - edge);
   if (edge < -.42) discard;
   float gravel = mineral.x / max(.001,mineral.y);
-  wood /= max(.001,mineral.y);
   float grit = texture2D(aggregate, p * 1.12, -.72).g - .266;
   float stones = texture2D(aggregate, p.yx * .54, -.46).g - .266;
   float silt = texture2D(map, p.yx * .231).g - .35;
@@ -140,7 +147,13 @@ const soil = `
   soil *= mix(grain,1.,.29*packed) * (.84 + .16*smoothstep(.04,.45,rim));
   soil *= clamp(1. + 1.09*dust + .7*earth,.8,1.21);
   stony = mix(mix(.34,.5,gravel), mix(.1,.18,gravel), packed) * (1.-.75*wood) * smoothstep(.0,.3,cover);
-  sandy = mix(.12, .5, fade) * (1.-.6*wood);
+  // Shoes sweep fines into the hollow and push larger chips to the
+  // margins. Preserve the coarser gravel where a service path comes in.
+  float scoured = centre * (1. - .73 * gravel) * (1. - .64 * wood);
+  sandy = mix(.12 + .21 * scoured, .5, fade) * (1.-.6*wood);
+  stoneSize = 1. + .57 * scoured * (1. - season.z);
+  stony *= 1. - .54 * scoured;
+  soil *= 1. - .21 * scoured * smoothstep(.0, .17, -dust - .53*earth) * air.z;
   float traffic = smoothstep(.04, .89, .87*packed + .38*wear + .53*stones);
   vec3 snow = mix(vec3(.764,.807,.87),vec3(.425,.476,.544),traffic) * (.64+.36*grain);
   diffuseColor.rgb = mix(soil,snow,season.z * clamp(.935 + .78*scatter - .21*traffic,.54,1.));
