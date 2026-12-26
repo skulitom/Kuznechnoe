@@ -36,6 +36,8 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
   function bird(kind, flock, x, z, y) {
     const b = { kind, flock, x, y, z, yaw: 2 * PI * random(), pitch: 0, roll: 0, head: 0, flap: 0, open: 0, legs: birds[kind].on === 'ground' ? 1 : 0, speed: 0,
       size: between(.94, 1.06) * (kind === 'duckling' ? .8 + .3 * flock.seed : 1), tone: between(.9, 1.08), seed: 100 * random(), mode: 'stand', age: 0, wait: between(0, 3) }
+    b.glance = 0
+    b.nextPreen = time + 1 + b.seed % 11
     if (birds[kind].on === 'water') b.mode = 'swim'
     flock.members.push(b)
     return b
@@ -105,7 +107,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     let turn = between(-.16, .16)
     const x = (b.x + to.x) / 2 + (to.z - b.z) * turn, z = (b.z + to.z) / 2 - (to.x - b.x) * turn
     if (!clear(b.x, b.z, x, z) || !clear(x, z, to.x, to.z)) turn = 0
-    Object.assign(b, { mode: 'fly', age: 0, lean: 0, bow: 0, stepping: 0, from: [b.x, b.y, b.z], to, rise: to.hide ? rise * .35 : rise, bend: turn * d, time: .55 + d / (pace * hurry), stay: 0 })
+    Object.assign(b, { mode: 'fly', age: 0, preen: null, lean: 0, bow: 0, stepping: 0, from: [b.x, b.y, b.z], to, rise: to.hide ? rise * .35 : rise, bend: turn * d, time: .55 + d / (pace * hurry), stay: 0 })
   }
   // A single bird can raise the alarm. Take off on the next step, when the
   // wing sounds are collected. Swans and mothers with young swim away together.
@@ -166,6 +168,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     const side = b.bend * sin(PI * e), X = x + dx * e + dz / d * side, Z = z + dz * e - dx / d * side
     const Y = y + (to.y - y) * ease(u) + b.rise * sin(PI * min(1, u ** .8)) ** .8
     move(b, X, Y, Z, dt, 9)
+    if (b.glance) b.glance = damp(b.glance, 0, 20, dt)
     b.open = min(1, b.open + dt * 9)
     b.floor = u < .5 ? b.from[1] : to.y
     b.legs = u < .1 || u > .88 && !to.hide ? birds[b.kind].on === 'ground' ? 1 : 0 : 0
@@ -205,6 +208,39 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     move(b, cx + cos(a) * r + (gull ? 0 : sin(b.seed) * 2), base + lift, cz + sin(a) * r + (gull ? 0 : cos(b.seed) * 2), dt, 8)
     b.open = 1
     beat(b, dt, gull ? .5 : .55, gull ? .62 : .5)
+  }
+
+  // On a quiet pause, turn back over one shoulder and draw the bill through
+  // the feathers two or three times. A bird can look up between strokes.
+  function preen(b, f, people, dt, quiet) {
+    if (reduced) return 0
+    if (b.preen || time >= b.nextPreen) {
+      if (!quiet || f.meal || f.alarm || f.fled || people.some(p => near(p, b, birds[b.kind].shy * (p.pace > .35 ? 2 : 1)))) {
+        b.preen = null
+        b.nextPreen = max(b.nextPreen, time + 1 + b.seed % 3)
+      } else if (!b.preen) {
+        const length = between(1.9, 2.8)
+        b.preen = { start: time, length, side: random() < .5 ? 1 : -1 }
+        b.nextPreen = time + between(16, 34)
+        if (b.mode === 'stand') {
+          b.wait = length + .2
+          b.peck = undefined
+        }
+      }
+    }
+    let glance = quiet && b.peck < 0 ? b.look * (1 + .36 * sin(3.1 * time + b.seed)) : 0, bow = 0
+    if (b.preen) {
+      const { start, length, side } = b.preen, t = (time - start) / length
+      if (t >= 1) b.preen = null
+      else {
+        const turn = ease(min(1, 4 * t, 4 * (1 - t))), stroke = 2 * PI * (time - start) * 1.65
+        glance = side * turn * (2.54 - .15 * cos(stroke))
+        bow = turn * (.28 + .19 * sin(stroke))
+      }
+    }
+    b.glance = damp(b.glance, glance, 16, dt)
+    if (Math.abs(b.glance) < .001) b.glance = 0
+    return bow
   }
 
   // ----- On the water -----
@@ -282,6 +318,10 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     const tips = b.kind !== 'swan' && b.kind !== 'duckling' && b.seed % 1 < .6 && want < .1 && !host
     if (b.dip > (tips || b.kind === 'swan' ? 3.4 : .9)) b.dip = -between(7, 34)
     if (b.kind === 'swan') b.bow = damp(b.bow ?? 0, b.dip > 0 ? 2.1 : .1 * sin(.4 * time + b.seed), 2.2, dt)
+    else if (b.kind !== 'duckling') {
+      const quiet = want < .1 && b.speed < .15 && !host && !wary && b.dip < 0
+      b.bow = damp(b.bow ?? 0, preen(b, f, people, dt, quiet), 16, dt)
+    }
     b.pitch = b.dip > 0 && b.kind !== 'swan' ? tips ? -1.25 * min(1, b.dip * 2.4, (3.4 - b.dip) * 2.4) : -.28 * sin(PI * b.dip / .9) : damp(b.pitch, 0, 6, dt)
     b.head = damp(b.head, b.speed > .2 ? .35 * sin(9 * time + b.seed) : .5 * sin(.7 * time + b.seed) ** 9, 8, dt)
   }
@@ -292,6 +332,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     const { length } = birds[b.kind], big = b.kind === 'crane', begs = beggars.has(b.kind), food = !begs || b.bite ? null : b.aim && !b.aim.eaten ? b.aim : scrap(b, f.meal ? 8 : 6, people)
     const host = begs && people.find(p => p.offer && p.still > 1 && hypot(p.x - b.x, p.z - b.z) < 22)
     b.wait -= dt
+    const grooming = big ? 0 : preen(b, f, people, dt, !b.stride && !food && !host && !b.bite)
     const stop = () => {
       b.stride = null
       b.wait = big ? between(2, 7) : between(.3, 2.2)
@@ -358,9 +399,9 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
       }
       const down = b.peck >= 0 && b.wait > .15 ? max(0, sin(b.peck * (big ? 2.2 : 7.5))) ** 2 : 0
       b.lean = damp(b.lean ?? 0, -(big ? .5 : .72) * down, 16, dt)
-      b.bow = damp(b.bow ?? 0, (big ? 2.3 : .3) * down, 16, dt)
+      b.bow = damp(b.bow ?? 0, grooming + (big ? 2.3 : .3) * down, 16, dt)
       b.head = damp(b.head, 0, 6, dt)
-      if (b.peck < 0) b.yaw = wrap(b.yaw + b.look * dt * (sin(3.1 * time + b.seed) > .55 ? 3 : 0))
+      if (big && b.peck < 0) b.yaw = wrap(b.yaw + b.look * dt * (sin(3.1 * time + b.seed) > .55 ? 3 : 0))
       // A wagtail never keeps its tail still.
       if (b.kind === 'wagtail') b.lean += .12 * max(0, sin(16 * time + b.seed)) * (sin(1.7 * time + b.seed) > -.2)
     }

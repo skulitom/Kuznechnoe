@@ -135,6 +135,47 @@ test('water birds stay on the water, the others on the ground', () => {
   }
 })
 
+const square = { kind: 'pigeon', id: 'square', x: 60, z: -13, count: 8, seed: .31 }
+test('quiet pigeons preen one shoulder at a time with their feet planted, and mallards preen afloat', () => {
+  const { run } = scene({ spots: [square] })
+  const starts = new Map(), sides = new Set()
+  let duck = false, strokes = 0
+  run(60, [], list => {
+    for (const b of list) {
+      if (!b.preen) continue
+      if (b.mode === 'swim') {
+        assert.ok(b.kind !== 'duckling' && b.dip < 0 && b.speed < .15)
+        if (abs(b.glance) > 2) duck = true
+      }
+      if (b.kind !== 'pigeon') continue
+      assert.ok(!b.speed && b.mode === 'stand' && !b.stride)
+      if (!starts.has(b.preen)) starts.set(b.preen, [b.x, b.z, b.yaw])
+      assert.deepEqual([b.x, b.z, b.yaw], starts.get(b.preen))
+      if (abs(b.glance) > 2.2 && b.bow > .35) {
+        sides.add(Math.sign(b.glance))
+        strokes++
+      }
+    }
+  })
+  assert.ok(duck && strokes > 30 && sides.size === 2)
+  const quiet = scene({ reduced: true, spots: [square] })
+  quiet.run(20, [], list => assert.ok(list.every(b => !b.preen)))
+})
+
+test('preening stops for a nearby walker, food or a sudden alarm', () => {
+  for (const cause of ['person', 'food', 'blast']) {
+    const { life, s, run } = scene({ spots: [{ ...square, count: 1 }], flock: null, where: (x, z, kind) => kind === 'pigeon' && 'square' })
+    const [b] = life.list
+    for (let i = 0; i < 1200 && abs(b.glance) < 2.3; i++) life.step(s, 1 / 30)
+    assert.ok(b.preen && abs(b.glance) >= 2.3)
+    if (cause === 'blast') life.disturb({ kind: 'blast', x: b.x, y: b.y, z: b.z, radius: 3 })
+    if (cause === 'food') s.food = 'nareznoy'
+    run(cause === 'food' ? 1.4 : .4, cause === 'person' ? [{ slot: 1, x: b.x + 1.4, z: b.z }] : [])
+    assert.ok(!b.preen && abs(b.glance) < .1, cause)
+    assert.equal(b.mode === 'fly', cause === 'blast')
+  }
+})
+
 test('a flock flies up from somebody running, and settles somewhere else', () => {
   const { s, life, run, of } = scene({ flock: null })
   const [first] = life.list.filter(b => b.mode === 'stand')
@@ -276,7 +317,10 @@ test('drawing passes on every bird in sight and none behind', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.5, .1, 500), draw = birdView(scene)
   camera.updateMatrixWorld()
   const bird = (kind, x, z, more) => ({ kind, x, y: 0, z, yaw: 0, pitch: 0, roll: 0, head: 0, flap: 0, open: 0, legs: 1, size: 1, tone: 1, mode: 'stand', speed: 0, ...more })
-  draw([bird('crow', 0, -8), bird('crow', 0, 30), bird('crane', 0, -9, { open: 1 }), bird('drake', 1, -5, { mode: 'swim', speed: .5 })], [], camera)
+  draw([bird('crow', 0, -8, { glance: -2.5, bow: .25 }), bird('crow', 0, 30), bird('crane', 0, -9, { open: 1 }), bird('drake', 1, -5, { mode: 'swim', speed: .5 })], [], camera)
+  const crow = scene.getObjectByName('birds').children[birdShapes.indexOf('crow')]
+  assert.equal(crow.look.getY(0), -2.5)
+  assert.equal(crow.look.getW(0), .25)
   const shown = scene.getObjectByName('birds').children.filter(m => m.visible).map(m => m.count)
   // One crow with its shadow, a crane on the wing with its own, and a drake with its wake.
   assert.equal(shown.reduce((a, b) => a + b), 6)

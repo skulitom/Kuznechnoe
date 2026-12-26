@@ -315,14 +315,25 @@ function feathers([x, w, y], joints = [0, 0, 0, 0]) {
           float bend=abs(position.x)-hinge.x>hinge.y?outer:up;
           objectNormal=normalize(vec3(-way*sin(bend),cos(bend),0.));
         }
-        float bow=kind<1.?look.w*min(1.,kind/.9):0.;
-        if(kind<4.)objectNormal.yz=nod(objectNormal.yz,bow-look.z);`)
+        float neck=kind<1.?kind/.9:0.;
+        float bow=look.w*neck, glance=look.y*neck;
+        if(glance!=0.){
+          objectNormal.yz=nod(objectNormal.yz,bow);
+          objectNormal.zx=nod(objectNormal.zx,glance);
+          objectNormal.yz=nod(objectNormal.yz,-look.z);
+        }else if(kind<4.)objectNormal.yz=nod(objectNormal.yz,bow-look.z);`)
       .replace('#include <begin_vertex>', `
         #include <begin_vertex>
         vTone=look.x;
         if(kind<1.){
-          transformed.z+=kind*pose.z*look.y;
+          transformed.z+=kind*pose.z;
           transformed.yz=joints.zw+nod(transformed.yz-joints.zw,bow);
+          if(glance!=0.){
+            // Clear the shoulder on the way round to the folded wing.
+            vec2 pivot=vec2(joints.w,0.);
+            transformed.zx=pivot+nod(transformed.zx-pivot,glance);
+            transformed.xy+=hinge.x*vec2(.32*sin(.65*glance),.46*(1.-cos(glance)));
+          }
         }
         else if(kind<2.5)transformed=mix(transformed,vec3(0.,hinge.z,0.),step(.3,pose.y));
         else if(kind<4.){
@@ -446,8 +457,8 @@ export function birdView(scene) {
       const s = b.size * (birds[b.kind].length < .4 ? 1 + min(.45, max(0, d - 12) * .012) : 1)
       matrix.compose(at.set(b.x, b.y, b.z), turn.setFromEuler(tilt.set(-b.pitch, b.yaw, b.roll)), size.setScalar(s))
       if (put(mesh)) {
-        mesh.pose.setXYZW(mesh.count - 1, b.flap, b.open, b.head, b.legs && 1 + .3 * sin(2 * PI * (b.stepping ?? 0)))
-        mesh.look.setXYZW(mesh.count - 1, b.tone, .075 * birds[b.kind].length, b.lean ?? 0, b.bow ?? 0)
+        mesh.pose.setXYZW(mesh.count - 1, b.flap, b.open, b.head * .075 * birds[b.kind].length, b.legs && 1 + .3 * sin(2 * PI * (b.stepping ?? 0)))
+        mesh.look.setXYZW(mesh.count - 1, b.tone, b.glance ?? 0, b.lean ?? 0, b.bow ?? 0)
       }
       const { length } = birds[b.kind]
       if (d < 30 && (b.mode === 'stand' || b.mode === 'fly' && b.legs)) {
