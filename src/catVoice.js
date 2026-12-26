@@ -7,19 +7,25 @@ import { clamp, fade } from './nearby.js'
 import { inSlices } from './frameBudget.js'
 
 const rate = 24000, count = 18
-export const cryTakes = 6
-// Start, spacing and count in cats.mp3. Each call fits the animated mouth
-// below. Leave the silent end of the slot out of the playback window.
-export const catRows = {
-  mew: [0, .52, cryTakes],
-  meow: [3.12, .88, cryTakes],
-  plea: [8.4, 1.12, cryTakes],
-  trill: [15.12, .56, cryTakes],
-  purr: [18.48, 2.5, 3],
+// Three recordings per call, each with a full and a softer delivery.
+export const voiceTakes = 3, cryTakes = voiceTakes * 2
+// Call and purr banks in cats.mp3. The purr banks are gentle, deep and light.
+const banks = {
+  round: [0, 0], raspy: [1, 1], rolled: [2, 1],
+  airy: [3, 0], bright: [4, 2], tiny: [5, 2],
 }
-export function catTake(kind, take) {
+export const catRows = {
+  mew: [0, .52, 18],
+  meow: [9.36, .88, 18],
+  plea: [25.2, 1.12, 18],
+  trill: [45.36, .56, 18],
+  purr: [55.44, 2.5, 9],
+}
+export function catTake(kind, take, voice) {
   const [first, spacing] = catRows[kind]
-  return { offset: first + spacing * take, duration: spacing - .055 }
+  const bank = voice && banks[voice][kind === 'purr' ? 1 : 0]
+  const index = voice ? bank * voiceTakes + take % voiceTakes : take
+  return { offset: first + spacing * index, duration: spacing - .055 }
 }
 
 // Points of [time, value] over the length of the sound. `open` is the mouth,
@@ -52,9 +58,23 @@ export const cries = {
   },
 }
 export const cryKinds = Object.keys(cries)
+// The host already sends the kind and counter. Use only those and the
+// permanent voice so a friend joining halfway through hears the same cat.
+export function catCall({ voice, pitch, bend }, said) {
+  const kind = cryKinds[said % 10]
+  const take = (Math.round(pitch * 100) + Math.floor(said / 10)) % cryTakes
+  const soft = take >= voiceTakes
+  return { kind, take, voice, pitch: pitch * (soft ? .97 : 1.02), bend: bend * (soft ? .62 : 1) }
+}
+
 const openness = Object.fromEntries(cryKinds.map(kind => [kind, path(...cries[kind].open)]))
 // How far the mouth is open, so many seconds into the sound.
-export const mouthAt = (kind, seconds, pitch = 1) => openness[kind](clamp(seconds * pitch / cries[kind].seconds))
+export function mouthAt(kind, seconds, pitch = 1, voice) {
+  const t = clamp(seconds * pitch / cries[kind].seconds)
+  // These two greetings open into a short voiced chirrup.
+  if (kind === 'trill' && (voice === 'rolled' || voice === 'bright')) return .68 * openness.mew(t)
+  return openness[kind](t)
+}
 
 export function* cryWave(kind, take, wave = new Float32Array(Math.round(1.2 * cries[kind].seconds * rate) + 1)) {
   const { seconds, pitch, smile, loud, roll } = cries[kind], random = dice(50021 + 7919 * cryKinds.indexOf(kind) + 104729 * take)

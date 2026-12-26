@@ -1,5 +1,6 @@
 // Wooden village houses with their windows, sheds, fences and garden beds, for the streets beyond the
 // old walking limits. A plan gives each house its walls, roof and openings, see shkolnayaPlan.js.
+import { windowAspect } from './windowShadows.js'
 import * as T from 'three'
 import { away } from './sheet.js'
 import { onTrim } from './spatialBatches.js'
@@ -111,7 +112,7 @@ export function pieces(long, high, holes) {
 }
 
 export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBatches, Batch, surface, scene }, rand) {
-  const stone = new Batch(), panes = new Batch(), rooms = []
+  const stone = new Batch(), panes = new Batch(), rooms = [], aspects = []
   // Only streets with brick or plaster pay for its picture.
   let plaster
   const coat = { face: (...face) => (plaster ??= new Batch()).face(...face) }, { boards, metal } = garageBatches
@@ -132,7 +133,9 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
       f.box(u, y, deep, w + .2, tall + .2, .07, trim)
       panes.face(quad(f, u - w / 2, u + w / 2, sill, head, deep + .04), 0xffffff, third(sashOf[kind]))
       const lit = rand(), glow = lit > .62 ? lit : lit * .5
-      rooms.push(-.5, -.5, glow, .5, -.5, glow, .5, .5, glow, -.5, .5, glow)
+      rooms.push(-.5, .5, glow, .5, .5, glow, .5, -.5, glow, -.5, -.5, glow)
+      const aspect = head > h.eave ? 0 : windowAspect(w, tall)
+      aspects.push(aspect, aspect, aspect, aspect)
       f.box(u, sill - .1, deep + .06, w + .3, .05, .16, trim)
       // Old houses have a carved board over the window.
       if (kind === 'sash') { f.box(u, head + .2, deep + .03, w + .34, .16, .08, trim); f.box(u, head + .31, deep + .05, w * .6, .08, .08, trim) }
@@ -360,7 +363,8 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
     const glazing = panes.finish(scene, frames, onTrim)
     glazing.name = name + ' windows'
     glazing.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))
-    glazing.material.userData.homeWindows = 'photo'
+    glazing.geometry.setAttribute('roomAspect', new T.Float32BufferAttribute(aspects, 1))
+    glazing.material.userData.homeWindows = 'house'
   }
   return { stone, coat, mason, at, tone, quad, wall, house, lean, fence, bed, poles, finish }
 }

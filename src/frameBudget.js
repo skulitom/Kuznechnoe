@@ -1,9 +1,16 @@
-// Wait for time that no frame needs. A few batches in a row would hold the
-// next frame up, so there is one in each pause between two frames. A busy
-// page still gets one every tenth of a second. Safari has no such callback.
+// Rooms, sounds and the map can all be waiting for a pause. Share one
+// callback so their timeouts cannot all claim a slice of the same frame.
+const idle = []
+function askForTime() {
+  if (globalThis.requestIdleCallback) requestIdleCallback(resume, { timeout: 100 })
+  else setTimeout(resume, 0)
+}
+function resume(deadline) {
+  idle.shift()(deadline)
+  if (idle.length) askForTime()
+}
 const spareTime = () => new Promise(resolve => {
-  if (globalThis.requestIdleCallback) requestIdleCallback(resolve, { timeout: 100 })
-  else setTimeout(resolve, 0)
+  if (idle.push(resolve) === 1) askForTime()
 })
 
 // Let everybody else have a turn between two pieces of loading work: finished
@@ -45,8 +52,11 @@ export function atOnce(steps) {
 export async function inSlices(steps, wanted = () => {}) {
   while (true) {
     await wanted()
-    const spare = (await spareTime())?.timeRemaining() ?? 0
-    const end = performance.now() + Math.min(8, Math.max(3, spare / 2))
+    const deadline = await spareTime()
+    // Make a little progress even on a busy page. Without idle callbacks
+    // keep the short timer batches used by Safari.
+    const span = deadline ? Math.min(8, Math.max(1, deadline.timeRemaining() / 2)) : 3
+    const end = performance.now() + span
     do {
       const step = steps.next()
       if (step.done) return step.value
@@ -80,35 +90,49 @@ export function stepwise(make, at, reach = 60) {
 // Lower the drawing resolution on a graphics chip that cannot keep up, and
 // raise it again when there is room. Only an unbroken run of drawn animation
 // frames says anything about speed. A still view is redrawn less often.
-export function frameBudget(top, { slow = 35, quick = 18, sample = 40, rest = 30 } = {}) {
+export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40 } = {}) {
   const least = value => Math.min(value, Math.max(0.7, value / 2))
   let ratio = top, floor = least(top)
-  let last = null, streak = 0, times = [], trial = null, calm = 0, pause = 0
+  const times = []
+  let last = null, streak = 0, trial = null, calm = 0, pause = 0, retry = rest
+  let recovery = 12
   // Returns true when the canvas has to change size.
   function frame(consecutive, now) {
     const gap = last == null ? 0 : now - last
     last = now
     // A long gap is loading, a hidden tab or a menu, not a slow frame.
     if (!consecutive || gap <= 0 || gap > 400) {
-      streak = 0
+      times.length = streak = 0
       return false
     }
     if (++streak < 5) return false
     times.push(gap)
     if (times.length < sample) return false
-    const typical = times.sort((a, b) => a - b)[sample >> 1]
-    times = []
+    // Missing every fourth refresh feels jerky even with a good median. Look
+    // at the 80th percentile so one or two long tasks still don't count.
+    const typical = times.sort((a, b) => a - b)[Math.floor(.8 * sample)]
+    times.length = 0
     if (trial) {
       const { from, cost } = trial
       trial = null
+      // More pixels brought the stutter back. Keep the last smooth setting
+      // and wait for a longer clear run before trying to go up again.
+      if (ratio > from) {
+        if (typical > slow) {
+          ratio = from
+          recovery = Math.min(96, recovery * 2)
+          return true
+        }
+        recovery = 12
+      }
       // Fewer pixels did not help, so the limit is the processor or a 30 Hz
       // screen. Give the sharpness back and wait longer before each retry.
-      if (typical > cost * 0.93) {
+      else if (typical > cost * 0.93) {
         ratio = from
-        pause = rest
-        rest *= 4
+        pause = retry
+        retry = Math.min(rest * 4, retry * 2)
         return true
-      }
+      } else retry = rest
     }
     if (pause) {
       pause--
@@ -122,7 +146,8 @@ export function frameBudget(top, { slow = 35, quick = 18, sample = 40, rest = 30
     }
     // The wide gap between the two limits keeps the size from swinging.
     calm = typical < quick ? calm + 1 : 0
-    if (calm > 6 && ratio < top - 0.01) {
+    if (calm >= recovery && ratio < top - 0.01) {
+      trial = { from: ratio }
       ratio = Math.min(top, ratio * 1.12)
       calm = 0
       return true
@@ -137,8 +162,10 @@ export function frameBudget(top, { slow = 35, quick = 18, sample = 40, rest = 30
       if (value === top) return ratio
       top = ratio = value
       floor = least(value)
-      trial = null
-      times = []
+      last = trial = null
+      times.length = streak = calm = pause = 0
+      retry = rest
+      recovery = 12
       return ratio
     },
   }

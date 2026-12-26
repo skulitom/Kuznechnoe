@@ -144,20 +144,13 @@ export function treeViews({ vertexShader, fragmentShader, uniforms, shapes, smal
     shape.instanceCount = 1
     return shape
   }
-  function shoot(renderer, sheet, isBare) {
-    const before = {
-      target: renderer.getRenderTarget(), clear: renderer.autoClear,
-      colour: renderer.getClearColor(new T.Color()), alpha: renderer.getClearAlpha(),
-    }
+  function* shoot(renderer, sheet, isBare) {
     const scratch = new Map()
     const plate = ([w, d]) => {
       const key = w + 'x' + d
       if (!scratch.has(key)) scratch.set(key, new T.WebGLRenderTarget(w * 2 * scale, d * 2 * scale, { samples: small ? 0 : 4 }))
       return scratch.get(key)
     }
-    season.value.set(0, 0, isBare ? 1 : 0)
-    renderer.setClearColor(0, 0)
-    renderer.autoClear = false
     // The smaller copies are made once, after the last picture.
     sheet.texture.generateMipmaps = false
     sheet.scissorTest = false
@@ -186,11 +179,28 @@ export function treeViews({ vertexShader, fragmentShader, uniforms, shapes, smal
       for (const name of ['position', 'normal', 'surface']) shape.deleteAttribute(name)
       shape.setIndex(null)
       shape.dispose()
+      if (n + 1 < jobs.length) yield
     }
     for (const plate of scratch.values()) plate.dispose()
-    renderer.setRenderTarget(before.target)
-    renderer.setClearColor(before.colour, before.alpha)
-    renderer.autoClear = before.clear
+  }
+  let pending
+  // Between two shapes the renderer belongs to the walk again. If the season
+  // changes early, finish the same sheet before the first view that needs it.
+  function draw(renderer, isBare, shots, all) {
+    const target = renderer.getRenderTarget(), clear = renderer.autoClear
+    const colour = renderer.getClearColor(new T.Color()), alpha = renderer.getClearAlpha()
+    try {
+      season.value.set(0, 0, isBare ? 1 : 0)
+      renderer.setClearColor(0, 0)
+      renderer.autoClear = false
+      while (!shots.next().done) if (!all) return
+      taken.add(isBare)
+      if (isBare) pending = null
+    } finally {
+      renderer.setRenderTarget(target)
+      renderer.setClearColor(colour, alpha)
+      renderer.autoClear = clear
+    }
   }
   return {
     frames, leafy: leafy.texture, bare: bare.texture,
@@ -205,11 +215,20 @@ export function treeViews({ vertexShader, fragmentShader, uniforms, shapes, smal
     },
     take(renderer, isBare = false) {
       if (taken.has(isBare)) return false
-      taken.add(isBare)
-      shoot(renderer, isBare ? bare : leafy, isBare)
+      const shots = isBare ? pending ?? shoot(renderer, bare, true) : shoot(renderer, leafy, false)
+      draw(renderer, isBare, shots, true)
       return true
     },
+    prepare(renderer, frame = requestAnimationFrame) {
+      if (taken.has(true) || pending) return
+      const shots = pending = shoot(renderer, bare, true)
+      frame(function next() {
+        if (pending !== shots) return
+        draw(renderer, true, shots, false)
+        if (pending) frame(next)
+      })
+    },
     // The sheets live on the graphics card alone and go when the browser loses it.
-    forget() { taken.clear() },
+    forget() { pending = null; taken.clear() },
   }
 }

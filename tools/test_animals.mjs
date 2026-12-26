@@ -83,6 +83,30 @@ test('homes stay in their square and are the same for everybody', () => {
     assert.equal(homeIn(kind, 1, 1, s, () => false), undefined)
   }
 })
+test('checking only nearby squares finds the same homes, including one exactly at the limit', () => {
+  const s = { ...fair, mode: 'walk', timeOfDay: 'evening', yaw: 0 }
+  const edge = homeIn('hedgehog', -1, -1, s, () => true)
+  let checked = 0, full = 0
+  const wild = wildlife({ ground: () => 0, where: () => ++checked, trees, random: dice(5) })
+  for (const [x, z] of [[edge.x - animals.hedgehog.sight, edge.z], [40, -96], [-40, 96], [0, 0]]) {
+    Object.assign(s, { x, z })
+    wild.step(s, 1 / 60, [], 1000)
+    const expected = []
+    for (const kind in homes) {
+      const { cell } = homes[kind], { sight, shy } = animals[kind]
+      const a = Math.floor(x / cell), b = Math.floor(z / cell)
+      for (let i = a - 2; i <= a + 2; i++) for (let j = b - 2; j <= b + 2; j++) {
+        const p = homeIn(kind, i, j, s, () => ++full)
+        if (!p) continue
+        const d = hypot(p.x - x, p.z - z)
+        if (d <= sight && d > shy + 3) expected.push(p.id)
+      }
+    }
+    assert.deepEqual(wild.list.map(c => c.id), expected)
+    if (z === edge.z) assert.ok(expected.includes(edge.id))
+  }
+  assert.ok(checked < full * .65, `${checked} ground checks instead of ${full}`)
+})
 test('small feet stand on the paving, and go up and down its edge without a jump', () => {
   const { s, wild, run, beside } = setting('hedgehog', { timeOfDay: 'evening' }), level = (x, z) => .05 * x + .02 * z, seen = new Set()
   let known = false

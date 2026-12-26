@@ -28,7 +28,7 @@ import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
 import { climbLevel, climbSound, climbTakes } from './climbAudio.js'
-import { catRows, catTake, cryHeard, crySound } from './catVoice.js'
+import { catTake, cryHeard, crySound, voiceTakes } from './catVoice.js'
 import { yardHeard, yardSound, yardTakes } from './yardVoice.js'
 import { cricketHeard, cricketSound } from './cricketSound.js'
 import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
@@ -752,7 +752,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
     voice.src.stop(context.currentTime + .12)
     voice = null
   }
-  function purr(pitch) {
+  function purr({ pitch, voice: family }) {
     if (!active) return
     stopPurr()
     const src = context.createBufferSource(), gain = context.createGain()
@@ -761,10 +761,10 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
     // A little of each cat's pitch carries over into its breathing.
     src.playbackRate.value = 1 + (pitch - 1) * .36
     if (foley.cats) {
-      const count = catRows.purr[2]
+      const count = voiceTakes
       lastPurr = lastPurr == null ? Math.floor(Math.random() * count)
         : (lastPurr + 1 + Math.floor(Math.random() * (count - 1))) % count
-      const { offset, duration } = catTake('purr', lastPurr)
+      const { offset, duration } = catTake('purr', lastPurr, family)
       src.buffer = foley.cats
       src.start(0, offset, duration)
     } else {
@@ -777,18 +777,20 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
     if (active) foley.prepareCats()
   }
   // Play immediately. If the recording isn't ready, synthesize just this call.
-  async function meow({ kind, take, pitch, ...cat }) {
+  async function meow({ kind, take, pitch, voice, bend, ...cat }) {
     if (!active || state.mode !== 'walk') return
     const heard = cryHeard(cat, state, !last?.onRoof && indoors(state.x, state.z))
     if (!heard) return
     expectCats()
+    const mix = { ...heard, rate: pitch, bend }
+    if (take >= voiceTakes) mix.level *= .88
     if (foley.cats) {
-      stage.play(foley.cats, { ...heard, rate: pitch, ...catTake(kind, take) })
+      stage.play(foley.cats, { ...mix, ...catTake(kind, take, voice) })
     } else {
       const now = context.currentTime
       const buffer = await stage.sound('cat' + kind + take, () => crySound(context, kind, take))
       if (!active || context.currentTime - now > .3) return
-      stage.play(buffer, { ...heard, rate: pitch })
+      stage.play(buffer, mix)
     }
     lastCry = kind
     cries++

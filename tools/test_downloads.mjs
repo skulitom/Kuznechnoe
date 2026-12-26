@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { downloads } from '../src/downloads.js'
 import { holdScripts } from '../src/pageVersion.js'
-import { firstFiles, markFiles, markOf } from './pagesAssets.mjs'
+import { firstFiles, imageCache, markFiles, markOf } from './pagesAssets.mjs'
 import { parts } from '../vite.config.js'
 
 const soon = () => new Promise(resolve => setTimeout(resolve))
@@ -36,6 +36,39 @@ function browser(files) {
 }
 const marksOf = files => Object.fromEntries(Object.entries(files).map(([path, text]) => [path, markOf(Buffer.from(text))]))
 const text = async file => (await file).text()
+
+test('builds reuse only intact images made from the same input with the same recipe', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'kuznechnoe-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const cache = join(root, 'cache'), source = join(root, 'terraces.jpg')
+  const texture = join(root, 'textures/terraces.webp'), preview = join(root, 'previews/terraces.webp')
+  for (const dir of ['textures', 'previews']) mkdirSync(join(root, dir))
+  let calls = 0
+  async function build(recipe = 'first') {
+    const image = await imageCache(cache, recipe)
+    for (const output of [texture, preview]) {
+      await image(source, output, input => {
+        calls++
+        return Buffer.from([recipe, output, input].join(' '))
+      })
+      assert.equal(readFileSync(output, 'utf8'), [recipe, output, readFileSync(source)].join(' '))
+    }
+  }
+  writeFileSync(source, 'one')
+  await build()
+  rmSync(texture)
+  await build()
+  assert.equal(calls, 2)
+  writeFileSync(join(cache, readdirSync(cache)[0]), 'truncated')
+  await build()
+  assert.equal(calls, 3)
+  writeFileSync(source, 'two')
+  await build()
+  assert.equal(calls, 5)
+  await build('second')
+  assert.equal(calls, 7)
+  assert.equal(readdirSync(cache).length, 2)
+})
 
 test('a later visit fetches only the files that have changed', async () => {
   const web = browser({ 'geo/town.json': 'streets', 'textures/wall.avif': 'bricks', 'textures/spare.webp': 'unused' })

@@ -24,6 +24,7 @@ import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
 import { gamepad, plugged } from './gamepad.js'
+import { WalkKeys } from './walkKeys.js'
 import { shown, tune, tuning, tuningSheet } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { sledPlay } from './sledding.js'
@@ -418,7 +419,7 @@ let route = null,
   lastFrame = 0,
   toastTimer,
   stripScroll = 0
-const keys = new Set()
+const keys = new WalkKeys()
 const ctrlHeld = () => keys.has('ctrlLeft') || keys.has('ctrlRight')
 // Windowed browsers may handle Ctrl+(Shift+)W before the page gets KeyW.
 // Only ask about leaving while the player is holding the crouch modifier.
@@ -3477,7 +3478,8 @@ function navigate() {
     }
     if (movement.includes(k)) {
       e.preventDefault()
-      keys.add(k)
+      if (s.mode === 'walk' && k !== 'shift' && !e.repeat) keys.press(k, e.timeStamp)
+      else keys.add(k)
       if (s.mode === 'walk' && menuOpen()) {
         closeMenus()
         document.activeElement?.blur()
@@ -3488,7 +3490,7 @@ function navigate() {
   // that. A jump has to stop it, because Firefox would press the button as well.
   let taken = false
   addEventListener('keydown', e => { if (e.key === ' ') taken = e.defaultPrevented })
-  window.onkeyup = (e) => keys.delete(keyName(e)) || e.key === ' ' && !taken
+  window.onkeyup = (e) => keys.release(keyName(e), e.timeStamp) || e.key === ' ' && !taken
   const poll = gamepad()
   let pad = poll()
   // In a panel the D-pad goes from button to button by where they are on the screen.
@@ -3618,9 +3620,9 @@ function navigate() {
   return (dt) => {
     readPad(dt)
     if (route || modal.open) return
-    let x = +keys.has('d') - keys.has('a') + keys.has('arrowright') - keys.has('arrowleft') + joy[0] + pad.move[0]
-    let z = +keys.has('s') - keys.has('w') + keys.has('arrowdown') - keys.has('arrowup') + joy[1] + pad.move[1]
-    const turn = Number(keys.has('j')) - Number(keys.has('l'))
+    const { x: across, z: along, turn } = keys.sample(dt)
+    let x = across + joy[0] + pad.move[0]
+    let z = along + joy[1] + pad.move[1]
     const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
     if (turn) {
       s.yaw += turn * dt
@@ -3696,7 +3698,7 @@ async function start() {
   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap)
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
-    world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning())
+    world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning(), reduced)
     // A lost graphics card comes back with an empty picture, even when nobody moves.
     canvas.addEventListener('webglcontextrestored', () => { dirty = true })
     data = world.data
@@ -4194,7 +4196,7 @@ async function start() {
         dirty = true
     }
     if (world?.cats.purring !== purring) {
-      if (world.cats.purring) ambience.purr(world.cats.purring.nature.pitch)
+      if (world.cats.purring) ambience.purr(world.cats.purring.nature)
       else ambience.stopPurr()
     }
     if (world?.snakes.step(s, dt, friends.others)) dirty = true
@@ -4261,7 +4263,7 @@ async function start() {
       (world?.tv.needsFrame && time - lastFrame > (world.software ? 80 : 20)) ||
       (!reduced && (s.mode === 'aerial' || s.mode === 'walk') &&
         (raining(s.weather) || s.weather === 'snow' ? time - lastFrame > (world?.software ? 85 : 28)
-          : world?.software ? s.mode === 'walk' && time - lastFrame > 100 && inShop(s.x, s.z)
+          : world?.software ? s.mode === 'walk' && time - lastFrame > 100 && (inShop(s.x, s.z) || world.movingWindows)
             : time - lastFrame > 65))
     ) {
       if (s.mode === 'map') {
