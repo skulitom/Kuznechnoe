@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene, Vector3 } from 'three'
+import { PerspectiveCamera, Scene, Vector3 } from 'three'
 import { freightTraffic, placeTrain } from '../src/freight.js'
 import { throughTrainModel, freightLength } from '../src/throughTrainModel.js'
 import { terrain as H, town } from './land.mjs'
@@ -36,6 +36,11 @@ test('a missing piece or a disconnected rail cannot carry a service', () => {
 })
 
 const walk = { x: 621.55, z: 806.44, mode: 'walk' }
+function observer(x, z) {
+  const camera = new PerspectiveCamera(50, 1.5, .1, 3000)
+  camera.position.set(x, 12, z)
+  return camera
+}
 function fixture() {
   const scene = new Scene()
   const crossing = { update() {}, blocked() { return false } }
@@ -79,7 +84,7 @@ test('a single freight rolls past, disappears offstage and returns engine first'
   assert.ok(passing.untilFront < 0 && passing.sinceRear < 0)
   assert.ok(train.blocked(587.4, 826.9))
   assert.ok(!train.blocked(walk.x, walk.z))
-  train.draw(new Vector3(walk.x, 12, walk.z))
+  train.draw(observer(walk.x, walk.z))
   const group = scene.children[0]
   assert.ok(group.visible && group.children.length === 7)
   let prev = passing, fastest = 0, away = 0, returning
@@ -87,7 +92,7 @@ test('a single freight rolls past, disappears offstage and returns engine first'
     const p = run(walk, 1)
     if (!p) {
       if (!away) {
-        train.draw(new Vector3(2800, 15, 2698))
+        train.draw(observer(2800, 2698))
         assert.equal(group.visible, false)
         assert.ok(prev.head >= route.length + freightLength - 1.51)
       }
@@ -108,8 +113,20 @@ test('a single freight rolls past, disappears offstage and returns engine first'
   assert.equal(fastest, 15)
   assert.ok(away >= 749 && away <= 751)
   assert.equal(returning.speed, 10)
-  train.draw(new Vector3(walk.x, 12, walk.z))
+  train.draw(observer(walk.x, walk.z))
   assert.ok(group.visible && group.children[0].position.z < group.children[1].position.z)
+})
+
+test('the train keeps running behind the observer without forcing a repaint', () => {
+  const { train, run } = fixture()
+  const p = run(walk, 1), eye = observer(walk.x, walk.z)
+  eye.lookAt(2 * walk.x - p.x, 12, 2 * walk.z - p.z)
+  train.draw(eye)
+  assert.equal(train.step(walk, .05), false)
+  assert.ok(train.status().head > p.head)
+  eye.lookAt(p.x, 12, p.z)
+  train.draw(eye)
+  assert.equal(train.step(walk, .05), true)
 })
 
 test('standing on the track stops the diesel, and stepping clear lets it pull away', () => {

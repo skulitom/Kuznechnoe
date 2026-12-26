@@ -1,4 +1,4 @@
-import { Group, MathUtils, Quaternion, Vector3 } from 'three'
+import { Frustum, Group, MathUtils, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
 import { throughTrainModel, freightLength } from './throughTrainModel.js'
 
 const yardSpeed = 10, lineSpeed = 15, traction = .24, brake = .52
@@ -56,6 +56,9 @@ function limit(head, direction) {
 export function freightTraffic(scene, { route, crossing }, prepare) {
   if (!route) return null
   const nose = new Vector3(), ahead = new Vector3(), group = new Group(), paint = new Set()
+  const clip = new Matrix4(), view = new Frustum(), bounds = new Sphere(new Vector3(), freightLength / 2 + 6)
+  const roadBounds = new Sphere(route.sample(route.crossing, new Vector3()), 33)
+  let camera
   let cars, direction, head, speed, untilFront, sinceRear
   let seconds = 0, layover = 0, audible = false, nextCheck = 0
 
@@ -118,7 +121,12 @@ export function freightTraffic(scene, { route, crossing }, prepare) {
       audible = false
     }
     if (head > route.length + freightLength || head < -freightLength) layover = 75
-    return (changed || speed > 0) && (distance < 750 || s.mode === 'aerial')
+    // Keep the timetable and sound running off camera without asking
+    // for a full repaint of a stationary view for the entire journey.
+    if (!camera || changed && view.intersectsSphere(roadBounds)) return true
+    if (!speed || nose.distanceToSquared(camera.position) > 1460 ** 2) return false
+    route.sample(head - direction * freightLength / 2, bounds.center)
+    return view.intersectsSphere(bounds)
   }
 
   function blocked(x, z) {
@@ -131,13 +139,16 @@ export function freightTraffic(scene, { route, crossing }, prepare) {
     return near.distance < 1.94 && ahead > -freightLength - .35 && ahead < 1 + 1.6 * speed
   }
 
-  function draw(eye) {
+  function draw(lens) {
     if (!direction) return
+    camera = lens
+    camera.updateMatrixWorld()
+    view.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     const tail = head - direction * freightLength
     // The survey extends beyond the walking boundary. Fade the whole
     // consist in the distance before any wheel could leave the rails.
     const edge = Math.min(head, tail, route.length - tail, route.length - head)
-    const opacity = MathUtils.smoothstep(edge, 0, 95) * (1 - MathUtils.smoothstep(nose.distanceTo(eye), 1100, 1450))
+    const opacity = MathUtils.smoothstep(edge, 0, 95) * (1 - MathUtils.smoothstep(nose.distanceTo(camera.position), 1100, 1450))
     group.visible = layover <= 0 && opacity > 0
     if (!group.visible) return
     if (!cars) {

@@ -852,7 +852,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const sunMoved = updateSky(state, climate.lightning.value.w)
     weatherFX(state, time, indoors)
     railway.update(camera.position, camera)
-    freight?.draw(camera.position)
+    freight?.draw(camera)
     rockFloor.showRubble(camera.position)
     cliffs.focus(camera.position)
     showHike.update(camera.position)
