@@ -516,7 +516,7 @@ function settingsPage() {
   }
 }
 function retune() {
-  ambience.loudness(tuning.volume)
+  ambience.loudness(tuning.volume, tuning.footsteps)
   if (s.mode !== 'walk') return
   s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
   if (s.autoLens) s.fov = s.walkLens
@@ -4026,7 +4026,7 @@ async function start() {
     startle: p => friends.startle(p, .5), call: slot => friends.talk.receive(tr('Камень!', 'Rock!'), slot) })
   outing = outings({ s, player, bag, data, friends, snow, quarry,
     also: feats({ s, player, bag, friends, fishing, sledding, campfire, cats: () => world?.cats, animals: () => world?.animals }).step })
-  ambience.loudness(tuning.volume)
+  ambience.loudness(tuning.volume, tuning.footsteps)
   header()
   drawPins = pins()
   const input = navigate()
