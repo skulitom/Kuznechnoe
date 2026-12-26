@@ -80,9 +80,28 @@ export function frameSizing({ renderer, camera, software, sharpest }, lake) {
     requestAnimationFrame(count)
   })
 
-  function beginFrame() {
+  let walking = false, lastX, lastZ, lastYaw, lastPitch, lastTime
+  function beginFrame({ mode, target, x, z, yaw, pitch } = {}) {
     if (tick !== drawnTick) {
-      if (budget.frame(tick === drawnTick + 1, frameTime)) resize()
+      const walk = mode === 'walk' && !target
+      let consecutive = tick === drawnTick + 1 && walk === walking, fast = false
+      if (walk && consecutive) {
+        // Use the walker's own movement, without head bob, recoil or wind.
+        const ms = frameTime - lastTime, distance = Math.hypot(x - lastX, z - lastZ)
+        const turn = Math.abs((yaw - lastYaw) % (2 * Math.PI))
+        const angle = Math.max(Math.min(turn, 2 * Math.PI - turn), Math.abs(pitch - lastPitch))
+        // A jump across the map and a stationary redraw break the sample.
+        consecutive = distance < 2 && (distance > .0001 || angle > .0001)
+        // A run (above the usual 3.8 m/s walk), or about 86 degrees/s.
+        fast = consecutive && (distance > .0045 * ms || angle > .0015 * ms)
+      }
+      walking = walk
+      lastX = x
+      lastZ = z
+      lastYaw = yaw
+      lastPitch = pitch
+      lastTime = frameTime
+      if (budget.frame(consecutive, frameTime, fast)) resize()
       drawnTick = tick
     }
   }

@@ -124,22 +124,38 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
   let ratio = top, floor = least(top)
   const times = []
   let last = null, streak = 0, trial = null, calm = 0, pause = 0, retry = rest
-  let recovery = 12
+  let recovery = 12, moving = 0, lastDraw = 0, early = false
   // Returns true when the canvas has to change size.
-  function frame(consecutive, now) {
+  function frame(consecutive, now, fast = false) {
     const gap = last == null ? 0 : now - last
     last = now
     // A long gap is loading, a hidden tab or a menu, not a slow frame.
     if (!consecutive || gap <= 0 || gap > 400) {
-      times.length = streak = 0
+      times.length = streak = moving = 0
+      // Let brief pauses in a turn pass without resizing the canvas.
+      if ((trial || ratio < top) && now - lastDraw >= 350) {
+        const changed = ratio !== top
+        // A burst too short to judge should not resize twice every time.
+        if (trial?.motion) pause = 1
+        early = false
+        trial = null
+        ratio = top
+        calm = 0
+        return changed
+      }
       return false
     }
+    lastDraw = now
     if (++streak < 5) return false
+    moving = fast && gap <= 100 ? moving + 1 : 0
     times.push(gap)
-    if (times.length < sample) return false
+    // During a sustained run or turn, three missed refreshes in twelve
+    // warrant a small trial. Judge it over the same number of frames.
+    const short = moving >= times.length && !pause && (trial ? trial.motion : ratio === top)
+    if (times.length < (short ? Math.min(12, sample) : sample)) return false
     // Missing every fourth refresh feels jerky even with a good median. Look
     // at the 80th percentile so one or two long tasks still don't count.
-    const typical = times.sort((a, b) => a - b)[Math.floor(.8 * sample)]
+    const typical = times.sort((a, b) => a - b)[Math.floor(.8 * times.length)]
     times.length = 0
     if (trial) {
       const { from, cost } = trial
@@ -153,11 +169,13 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
           return true
         }
         recovery = 12
+        if (ratio === top) early = false
       }
       // Fewer pixels did not help, so the limit is the processor or a 30 Hz
       // screen. Give the sharpness back and wait longer before each retry.
       else if (typical > cost * 0.93) {
         ratio = from
+        if (ratio === top) early = false
         pause = retry
         retry = Math.min(rest * 4, retry * 2)
         return true
@@ -168,14 +186,17 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
       return false
     }
     if (typical > slow && ratio > floor + 0.01) {
-      trial = { from: ratio, cost: typical }
-      ratio = Math.max(floor, ratio * Math.min(0.9, Math.max(0.7, Math.sqrt(slow / typical))))
+      const motion = short && ratio === top
+      trial = { from: ratio, cost: typical, motion }
+      if (motion) early = true
+      const scale = motion ? .9 : Math.min(.9, Math.max(.7, Math.sqrt(slow / typical)))
+      ratio = Math.max(floor, ratio * scale)
       calm = 0
       return true
     }
     // The wide gap between the two limits keeps the size from swinging.
     calm = typical < quick ? calm + 1 : 0
-    if (calm >= recovery && ratio < top - 0.01) {
+    if (calm >= (early && recovery === 12 ? 3 : recovery) && ratio < top - 0.01) {
       trial = { from: ratio }
       ratio = Math.min(top, ratio * 1.12)
       calm = 0
@@ -192,7 +213,8 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
       top = ratio = value
       floor = least(value)
       last = trial = null
-      times.length = streak = calm = pause = 0
+      times.length = streak = moving = calm = pause = 0
+      early = false
       retry = rest
       recovery = 12
       return ratio
