@@ -1,0 +1,60 @@
+import { heldItem } from './pocket.js'
+import { foldRoomView, chairView } from './foldRoom.js'
+import { strandShots } from './strandPlay.js'
+import { strandKind } from './strandTools.js'
+import { strandView, strandMuzzle } from './strandModel.js'
+import { strandMarkers } from './strandMarkers.js'
+import { pickerView } from './pickerView.js'
+import { notesView } from './notes.js'
+import { postersView } from './posterView.js'
+import { lostView } from './lostModel.js'
+import { tapeView } from './tapeView.js'
+import { heavyView } from './heavyView.js'
+import { beaconView } from './beacons.js'
+import { graspView } from './gripView.js'
+import { washView } from './washHands.js'
+
+// Only the story has the mushroom picker and the folding room. Leave their
+// meshes out of other visits.
+function storyViews(scene, camera, reduced, prepare, floor, picker) {
+  const showRoom = foldRoomView(scene, reduced, prepare)
+  const showChairs = chairView(scene, reduced)
+  const showSites = strandMarkers(scene, floor, prepare, reduced)
+  const showCasts = strandView(scene, reduced)
+  const showPicker = pickerView(scene, floor, prepare)
+  return (state, time, others) => {
+    showPicker(state, picker.pose)
+    showRoom(state, time)
+    showSites(state, time, camera.position.y)
+    const muzzle = state.cast && strandMuzzle(camera, strandKind(state.food))
+    const shots = strandShots(state, others, camera.position, muzzle)
+    showCasts(shots, time)
+    showChairs(state.foldOn ? shots : [], time)
+  }
+}
+
+export function activityViews({ scene, camera, reduced, prepare, floor, picker, stuckCar, climate }) {
+  const showStory = picker && storyViews(scene, camera, reduced, prepare, floor, picker)
+  const showNotes = notesView(scene, reduced)
+  const showPosters = postersView(scene, reduced)
+  const showLost = lostView(scene, reduced)
+  const showTapes = tapeView(scene)
+  const showHeavy = heavyView(scene, floor, stuckCar)
+  const showGrasp = graspView(scene)
+  const showBeacons = beaconView(scene, climate)
+  let showWash
+
+  return (state, time, { slot, others = [], heavy, snowmen, sledding, finds, hearth }) => {
+    const walking = state.mode === 'walk', eye = walking ? camera.position : null
+    showNotes(state)
+    showStory?.(state, time, others)
+    showPosters(state)
+    if (state.heavy) showHeavy(state.heavy, time, eye, state.ladder)
+    if (state.rub) showWash ??= washView(scene)
+    showWash?.(walking && !state.target ? state.rub : null, camera, slot)
+    showGrasp(walking && (heavy?.hands(state) || snowmen?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
+    showBeacons(others, hearth?.around(), eye, time, reduced)
+    if (finds) showLost(finds.spots, eye, finds.gone, time)
+    if (state.deck) showTapes(state, eye, time)
+  }
+}

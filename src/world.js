@@ -8,7 +8,6 @@ import { glassView, lyingBottle } from './glassView.js'
 import { toyView } from './toyView.js'
 import { fishView } from './fishView.js'
 import { rodId } from './fishPlan.js'
-import { heldItem } from './pocket.js'
 import { isSled } from './sledPlan.js'
 import { ropeView, tautView } from './ropeView.js'
 import { sledView } from './sledView.js'
@@ -21,18 +20,6 @@ import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
 import { story } from './gameMode.js'
 import { pickerGlade, pickerGladeAt, pickerPlay } from './pickerPlan.js'
-import { foldRoomView, chairView } from './foldRoom.js'
-import { strandShots } from './strandPlay.js'
-import { strandKind } from './strandTools.js'
-import { strandView, strandMuzzle } from './strandModel.js'
-import { strandMarkers } from './strandMarkers.js'
-import { pickerView } from './pickerView.js'
-import { notesView } from './notes.js'
-import { postersView } from './posterView.js'
-import { lostView } from './lostModel.js'
-import { tapeView } from './tapeView.js'
-import { heavyView } from './heavyView.js'
-import { beaconView } from './beacons.js'
 import { drawnGround, groundSheets, surfaces } from './surfaces.js'
 import { partySize } from './partyPlayers.js'
 import { televisions } from './television.js'
@@ -139,6 +126,7 @@ import { cairnRadius, tops } from './summitPlan.js'
 import { thickets } from './thickets.js'
 import { worldRenderer, worldLights, frameSizing } from './worldRenderer.js'
 import { worldCamera, screenQueries } from './worldCamera.js'
+import { activityViews } from './activityViews.js'
 import { wildlifeScene } from './wildlifeScene.js'
 import { betweenHouses } from './flowerHeads.js'
 import { underRoof } from './birdPlan.js'
@@ -173,8 +161,7 @@ import { climbView } from './climbView.js'
 import { soreView } from './soreView.js'
 import { stripHand } from './stripHand.js'
 import { soreness } from './remedy.js'
-import { graspView, gripView } from './gripView.js'
-import { washView } from './washHands.js'
+import { gripView } from './gripView.js'
 import { gritTexture } from './grit.js'
 import { barkTexture, branchAtlas } from './branchAtlas.js'
 import { neighbourhoodCats } from './cats.js'
@@ -695,12 +682,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const cats = neighbourhoodCats(scene, H, trodden)
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
-  const showRoom = picker && foldRoomView(scene, reduced, materials.prepare)
-  const showChairs = picker && chairView(scene, reduced)
-  const showSites = picker && strandMarkers(scene, floor, materials.prepare, reduced)
-  const showCasts = picker && strandView(scene, reduced)
-  const showPicker = picker ? pickerView(scene, floor, materials.prepare) : null
-  const showNotes = notesView(scene, reduced), showPosters = postersView(scene, reduced), showLost = lostView(scene, reduced), showTapes = tapeView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
+  const showActivities = activityViews({ scene, camera, reduced, prepare: materials.prepare, floor, picker, stuckCar, climate })
   const showSnow = snowView(scene, camera, trodden, reduced)
   let showTreads
   const showSnowmen = snowmanView(scene, { reduced })
@@ -744,7 +726,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const lens = worldCamera(camera, { H, floor, eye, treeAt: climbs.treeAt, cats, reduced })
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
   const figure = slot => visitors.find(({ userData }) => userData.slot === slot && userData.fists)
-  let showWave, showSore, showStrip, showPoints, showSplash, showToys, showLines, showSled, showGrip, showWash, showClimb, showRopes, showTaut, unrolling, stampWild, burned, drawnAt = 0
+  let showWave, showSore, showStrip, showPoints, showSplash, showToys, showLines, showSled, showGrip, showClimb, showRopes, showTaut, unrolling, stampWild, burned, drawnAt = 0
   // Shade that stays while the walker is in one square, and that of berries and mushrooms, which come and go.
   function stampStill(press) {
     stampWild?.(press)
@@ -763,8 +745,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   function render(state, time, features = {}) {
     const {
       player, walkSurface = floor, slot, others = [], things, shells, crackers, poppers,
-      gathered, drifting, hearth, finds, snow, snowmen, angels, sledding, treads,
-      points, heavy, toys, ropes, belaying, loose,
+      gathered, drifting, hearth, snow, snowmen, angels, sledding, treads,
+      points, toys, ropes, belaying, loose,
     } = features
     beginFrame()
     const { x, z, mode } = state
@@ -863,24 +845,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     updatePowerHouse?.(camera.position, state, [state.helmet, ...(others ?? []).map(p => p.helmet)].filter(Boolean))
     updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value)
     showCooking(state.pot, others, mode === 'walk' && updateStairs.furnish.at.visible ? camera.position : null, time, state.season)
-    showNotes(state)
-    showPicker?.(state, picker.pose)
-    if (showRoom) {
-      showRoom(state, time)
-      showSites(state, time, camera.position.y)
-      const muzzle = state.cast && strandMuzzle(camera, strandKind(state.food))
-      const shots = strandShots(state, others, camera.position, muzzle)
-      showCasts(shots, time)
-      showChairs(state.foldOn ? shots : [], time)
-    }
-    showPosters(state)
-    if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
-    if (state.rub) showWash ??= washView(scene)
-    showWash?.(mode === 'walk' && !at ? state.rub : null, camera, slot)
-    showGrasp(mode === 'walk' && (heavy?.hands(state) || snowmen?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
-    showBeacons(others, hearth?.around(), mode === 'walk' ? camera.position : null, time, reduced)
-    if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone, time)
-    if (state.deck) showTapes(state, mode === 'walk' ? camera.position : null, time)
+    showActivities(state, time, features)
     roadside(camera)
     if (mode === 'walk') {
       lookAhead(camera.position)
