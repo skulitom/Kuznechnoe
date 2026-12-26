@@ -163,7 +163,7 @@ function boot({ ring, sew, cap }, place, colour, sole) {
 // Brown water in the hollows of the tread, with wet mud round it. It mirrors the light between
 // the crowns, more so at a low angle, or the whole sky in an open yard. `spot` turns metres along
 // and across one pool into a place on the map.
-export function standingWater(H, { overcast, season }, pools, { lift = .061, open = 0 } = {}) {
+export function standingWater(H, { overcast = { value: 0 }, season = { value: new T.Vector3() } }, pools, { lift = .061, open = 0 } = {}) {
   // Cut each hollow on the same terrain triangles as the road. A fan
   // joining only the rim to the centre can float across a fold in the bank.
   // Keep the two axes in the UVs, so the waterline stays round after clipping.
