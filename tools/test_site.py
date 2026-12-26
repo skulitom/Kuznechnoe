@@ -514,7 +514,7 @@ def grocery(mobile=False):
     assert shop() == {'inside': False, 'door': 1, 'action': 'close'}, shop()
     road = state()['elevation']
     walk_key('w', 5.3)
-    assert shop()['inside'] and .15 < state()['elevation'] - road < .35, state()
+    assert shop()['inside'] and .15 < state()['elevation'] - road < .35, (road, state())
     assert p.locator('#address').inner_text() in ('Продукты у станции', 'Station grocery')
     shot(prefix + 'grocery')
     start = state()
