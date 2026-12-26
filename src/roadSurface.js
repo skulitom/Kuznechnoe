@@ -84,6 +84,12 @@ export const asphaltWear = `
     if (border < -.038 && endFade > .58) discard;
     float gutter = (1. - smoothstep(.0, .51, border)) * endFade;
     float dust = (1. - smoothstep(-.02, .21, border + .32 * sand)) * endFade;
+    // Water stays in the wheel runs and just inside the broken edge.
+    // Lose the camber at the ends, where the junction takes over.
+    float channel = smoothstep(.035, .17, border) * gutter;
+    float rut = smoothstep(.25, .84, roadWear) * step(3.4, width);
+    float collect = max(channel, .69 * rut);
+    pools = max(pools * (1. - .36 * endFade), collect * smoothstep(-.03, .067, -bed - .6*dustBase - .16*grain));
     diffuseColor.rgb *= 1. - .23 * gutter - roadWear * (.16 + .27 * grain);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.304,.26,.20) * (.92 + 2.3 * grit + 1.7 * grain), dust * .71);
   }

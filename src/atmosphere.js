@@ -339,8 +339,10 @@ export function outdoorMaterials(uniforms, misty = true) {
               float damp = air.z * (1. - season.z);
               gl_FragColor.rgb = mix(gl_FragColor.rgb,gl_FragColor.rgb*.62+horizon*.37*sheen,damp);
               #if CITY_ASPHALT
-                // Shallow rainwater collects in hollows in the aggregate.
-                gl_FragColor.rgb = mix(gl_FragColor.rgb, horizon * (.11 + .7*sheen), damp * pools * .68);
+                // Rain runs off the hills. Keep the wet sheen, but fade
+                // standing water between grades of about 2 and 8 percent.
+                float levelRoad = smoothstep(.997, .9998, abs(dot(normal, viewMatrix[1].xyz)));
+                gl_FragColor.rgb = mix(gl_FragColor.rgb, horizon * (.11 + .7*sheen), damp * pools * levelRoad * .68);
               #endif
             ` : unpaved ? `
               gl_FragColor.rgb *= mix(vec3(1.), vec3(.64,.606,.562), air.z * (1. - season.z));
