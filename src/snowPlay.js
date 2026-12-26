@@ -14,7 +14,7 @@ export const printLife = 20
 export const maxPrints = 256
 export const sparkLife = 45, markLife = 65, maxMarks = 2048
 export const radius = 0.079
-const gravity = 9.81
+export const gravity = 9.81
 const speed = 17
 const burstLife = 0.43
 const hitRadius = .30 + radius

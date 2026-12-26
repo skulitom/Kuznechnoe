@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { maxPrints, printLife, radius } from './snowPlay.js'
+import { gravity, maxPrints, printLife, radius } from './snowPlay.js'
 import { maxPaws } from './pawPrints.js'
 import { carryView } from './carryHand.js'
 import { snowWriting } from './sparklerView.js'
@@ -190,13 +190,39 @@ function packedSnow() {
   return geometry
 }
 
+// The simulation is already moving while the hand swings. Start the
+// visible ball at the glove and let it catch up in world space, so looking
+// around after release never steers it. No changes to hits or range.
+export function snowFlight(camera, releasePose) {
+  const starts = new WeakMap(), position = new T.Vector3(), size = new T.Vector3()
+  const spin = new T.Quaternion(), axis = new T.Vector3(1, 0, 0)
+  return (matrix, b) => {
+    const t = b.age - b.held, f = 1 - smooth(t, 0, .1)
+    if (!f) return matrix.makeRotationX(b.age * 8).setPosition(b.x, b.y, b.z)
+    let start = starts.get(b)
+    if (!start) {
+      start = new T.Object3D()
+      releasePose(start, b.held)
+      camera.updateWorldMatrix(true, false)
+      start.applyMatrix4(camera.matrixWorld)
+      // Roll back just the fraction of the frame since the ball left.
+      start.position.sub(position.set(b.x - b.vx * t, b.y - b.vy * t - gravity * t * t / 2, b.z - b.vz * t))
+      starts.set(b, start)
+    }
+    position.set(b.x, b.y, b.z).addScaledVector(start.position, f)
+    spin.setFromAxisAngle(axis, b.age * 8).slerp(start.quaternion, f)
+    size.setScalar(1 + (start.scale.x - 1) * f)
+    return matrix.compose(position, spin, size)
+  }
+}
+
 export function snowView(scene, camera, roads, reduced) {
   const group = new T.Group()
   scene.add(group, camera)
   const trail = footsteps(group, roads), pawTrail = pawSteps(group, roads)
   let writing
   const ball = snowballModel(), { geometry, material } = ball
-  const hold = carryView(camera, ball)
+  const hold = carryView(camera, ball), flight = snowFlight(camera, hold.releasePose)
   const balls = new T.InstancedMesh(geometry, material, 10)
   const powder = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial({ color: 0xe3efff }), 240)
   for (const mesh of [balls, powder]) {
@@ -222,8 +248,10 @@ export function snowView(scene, camera, roads, reduced) {
     balls.count = powder.count = 0
     for (const b of play.balls) {
       if (b.age < b.held) continue
-      const [x, y, z] = b.aside, f = 1 - smooth(b.age, b.held, .4)
-      matrix.makeRotationX(b.age * 8).setPosition(b.x + f * x, b.y + f * y, b.z + f * z)
+      if (b.remote || reduced) {
+        const [x, y, z] = b.aside, f = 1 - smooth(b.age, b.held, .4)
+        matrix.makeRotationX(b.age * 8).setPosition(b.x + f * x, b.y + f * y, b.z + f * z)
+      } else flight(matrix, b)
       balls.setMatrixAt(balls.count++, matrix)
     }
     for (const burst of play.bursts) {

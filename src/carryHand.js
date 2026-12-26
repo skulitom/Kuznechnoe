@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { carrySway, pickupPose, pickupTime } from './carryMotion.js'
+import { snowArm } from './snowArm.js'
 import { hanging } from './discModel.js'
 import { barrelRadius, betweenBarrels, binocularModel } from './binocularModel.js'
 import { feel } from './gripFit.js'
@@ -18,7 +19,7 @@ import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockM
 import { layTime, letGo, pressAt } from './remedy.js'
 import { strewAt, strewTime } from './feedPlan.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
-import { burrUp, smooth, swingTime, throwPose, throwWay, thumbOut } from './throwPose.js'
+import { burrUp, leavesAt, smooth, swingTime, throwPose, throwWay, thumbOut } from './throwPose.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
@@ -363,8 +364,9 @@ export function carryView(camera, ball) {
   camera.add(group)
   function forearm(parent) {
     const arm = new T.Group()
+    // Extend the same taper past the edge on wide, cross-body throws.
     for (const [y, length, top, bottom, material] of [
-      [-.18, .27, .057, .084, sleeve], [-.49, .352, .084, .098, sleeve], [-.019, .067, .044, .057, wool],
+      [-.18, .27, .057, .084, sleeve], [-.69, .752, .084, .114, sleeve], [-.019, .067, .044, .057, wool],
       [-.015, .006, .052, .053, trim], [-.028, .004, .054, .055, trim],
     ]) {
       const mesh = new T.Mesh(new T.CylinderGeometry(top, bottom, length, 24), material)
@@ -446,7 +448,6 @@ export function carryView(camera, ball) {
     palm() {
       if (palm) return
       palm = carryHand('ball', ball)
-      palm.rotation.y = .5
       group.add(palm)
     },
   }
@@ -981,6 +982,11 @@ export function carryView(camera, ball) {
     // The item leaves the hand as the arm comes forward, and the fingers open.
     const shown = s.lens ? binoculars : rocket ? fist : sparkler ? wand : can ? tins.get(s.can) : cracker ? bangers[cracker] : finds ? gathered[finds] : meal ? meals[meal] : palm
     if (shown?.userData.item) shown.userData.item.visible = way === 'flick' || !gone && (shown !== palm || !!s.snowball || follow) && !(meal && !s.foodLeft && meals[meal].userData.way === 'bite')
+    // At point-blank range the simulated ball can burst before the
+    // fingers open. Only show the latest throw while it still exists.
+    if (shown === palm && follow && play.balls && !s.snowball) {
+      ball.visible = play.balls.some(b => !b.remote && b.age < b.held && Math.abs(b.age - thrown) < .00001)
+    }
     // A use can start on the same frame as a pickup. Let the action
     // take over by the time the hands meet or the item has to aim.
     const age = play.lift ?? 1, data = shown.userData
@@ -1007,11 +1013,14 @@ export function carryView(camera, ball) {
     if (!s.lens && way !== 'flick' && (arms.open || !can && shown.userData.way !== 'squirt')) letOpen(shown, Math.max(arms.open, opening))
     if (gone && reduced && way !== 'flick') lift = 0
     const shake = pull > .97 ? .004 * Math.sin(47 * performance.now() / 1000) : 0
-    group.position.x += h * (arms.x + shake)
-    group.position.y += h * arms.y
-    group.position.z += arms.z
-    if (arms.over && (shown === palm || shown.userData.kind === 'ball')) group.quaternion.premultiply(handTurn.identity().slerp(ahead, arms.over))
-    group.quaternion.premultiply(handTurn.setFromEuler(euler.set(arms.pitch, arms.yaw, arms.roll)))
+    if (shown === palm) snowArm(group, arm, camera, back, thrown, leavesAt('arm', s.flung))
+    else {
+      group.position.x += h * (arms.x + shake)
+      group.position.y += h * arms.y
+      group.position.z += arms.z
+      if (arms.over && shown.userData.kind === 'ball') group.quaternion.premultiply(handTurn.identity().slerp(ahead, arms.over))
+      group.quaternion.premultiply(handTurn.setFromEuler(euler.set(arms.pitch, arms.yaw, arms.roll)))
+    }
     // Apply the same movement about the grip to both hands. In particular
     // a fast opening must keep the other fingertips on the cap.
     const together = other.visible && (entry || swayWeight || play.refusal < 1)
@@ -1040,7 +1049,7 @@ export function carryView(camera, ball) {
     group.rotation.x -= .36 * (1 - lift)
     arm.position.copy(shown.userData.wrist).applyQuaternion(shown.quaternion)
     // The wrist whips over as the arm swings through.
-    bendArm(arm, shown, meals[meal]?.userData.kind === 'bar' ? 'side' : 'right', wristBend + .55 * smooth(thrown, 0, .08))
+    if (shown !== palm) bendArm(arm, shown, meals[meal]?.userData.kind === 'bar' ? 'side' : 'right', wristBend + .55 * smooth(thrown, 0, .08))
     if (other.visible) {
       leftArm.position.copy(inLeft.userData.wrist)
       bendArm(leftArm, inLeft, leftWay)
@@ -1051,5 +1060,7 @@ export function carryView(camera, ball) {
       camera.userData.nozzle = tip.set(nozzle[0], shown.userData.nozzleY, nozzle[2]).applyMatrix4(group.matrix)
     }
   }
-  return Object.assign(draw, { furnish, tackle, prepareBall: make.palm })
+  // Sample the exact instant of release, even between two rendered frames.
+  const releasePose = (grip, at) => snowArm(grip, null, camera, back, at, at)
+  return Object.assign(draw, { furnish, tackle, prepareBall: make.palm, releasePose })
 }
