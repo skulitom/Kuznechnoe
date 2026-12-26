@@ -17,6 +17,7 @@ looking = ('turn', 'spins', 'weave', 'market')
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
+    'storefront': '61.12280941,29.88457157,311.6177,4,72',
     'flat': '61.12220847,29.88232697,111.8,4,72',
     'spins': views['town'],
     # Start with the ordinary look sensitivity even on a portrait screen.
@@ -195,6 +196,24 @@ def validate(scenario, data):
                 and outside['shop']['door'] == 0, f'Expected closed shop door: {outside}')
         require(inside['shop']['door'] == 1 and inside['shop']['inside'] and distance(outside, inside) > 5,
                 f'Did not walk through the shop door: {inside}')
+    elif scenario == 'storefront':
+        # In town coordinates, clockwise from north. A 100 ms movement
+        # step can carry the walker up to 38 cm past the requested turn.
+        require(set(rows) == {'first', 'repeat'}, 'Expected two storefront passes')
+        angle = math.radians(start['heading'])
+        for name in ('first', 'repeat'):
+            row = rows[name]
+            origin, turn, end = row['start'], row['turnaround'], row['end']
+            require(len(row['gaps']) >= 84, f'Incomplete {name} storefront pass')
+            for point in (origin, turn, end):
+                require(point['mode'] == 'walk' and not point['shop']['inside'] and point['shop']['door'] == 0
+                        and abs(point['heading'] - start['heading']) < 1, f'{name} left the storefront view: {point}')
+            dx, dz = turn['x'] - origin['x'], turn['z'] - origin['z']
+            along = dx * math.cos(angle) + dz * math.sin(angle)
+            depth = dx * math.sin(angle) - dz * math.cos(angle)
+            require(14 < along < 16 and abs(depth) < .5, f'{name} missed the storefront turnaround: {turn}')
+            require(distance(origin, start) < 1 and distance(end, start) < 1,
+                    f'{name} did not return to the entrance: {end}')
     elif scenario == 'flat':
         for visit in ('first', 'repeat'):
             inside, outside = rows[visit], rows[visit + '-return']
@@ -271,7 +290,7 @@ def measure(browser, base, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', nargs='?', default='http://127.0.0.1:5177/', help='Build folder or URL')
-    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Spins, weave, market and flat are opt-in.')
+    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Spins, weave, market, storefront and flat are opt-in.')
     parser.add_argument('--device', choices=screens, action='append', help='By default both')
     launch = parser.add_mutually_exclusive_group()
     launch.add_argument('--channel', help='Use chrome for the installed browser')

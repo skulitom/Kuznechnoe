@@ -135,6 +135,23 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
       await hold(1200)
     })
     await measure('entry', (_, hold) => enterShop(hold))
+  } else if (scenario === 'storefront') {
+    // Face the entrance from the clear lane behind the parked cars. Keep
+    // looking at the shop while crossing its frontage in both directions.
+    for (const pass of ['first', 'repeat']) {
+      let turnaround
+      await measure(pass, async (_, hold) => {
+        key('d', true)
+        await hold(4000)
+        key('d', false)
+        turnaround = state()
+        key('a', true)
+        await hold(4000)
+        key('a', false)
+        await hold(400) // let the walker come to rest before checking the return
+      })
+      results[pass].turnaround = turnaround
+    }
   } else if (scenario === 'flat') {
     // Visit the exact same upstairs view twice. Measure the action and
     // return separately so a slow first visit cannot hide a repeat stall.

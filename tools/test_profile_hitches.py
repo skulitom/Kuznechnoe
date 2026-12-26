@@ -118,6 +118,26 @@ class TestHitches(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'closed door'):
             profile.validate('market', data)
 
+    def test_storefront_requires_both_round_trips_along_the_closed_shop(self):
+        start = dict(walk(profile.starts['storefront']), shop={'inside': False, 'door': 0})
+        turn = dict(start, x=1334.14, z=10.005)
+        rows = {name: dict(sample(start), start=start, gaps=[100] * 84, turnaround=turn)
+                for name in ('first', 'repeat')}
+        data = {'start': start, 'results': rows}
+        profile.validate('storefront', data)
+        for name in rows:
+            for wrong in (start, dict(turn, heading=132), dict(turn, shop={'inside': True, 'door': 1}),
+                          dict(start, x=start['x'] + 15), dict(start, x=start['x'] - 10, z=start['z'] + 11)):
+                with patch.dict(rows[name], turnaround=wrong), self.assertRaises(ValueError):
+                    profile.validate('storefront', data)
+            with patch.dict(rows[name], end=turn), self.assertRaisesRegex(ValueError, 'did not return'):
+                profile.validate('storefront', data)
+            with patch.dict(rows[name], gaps=[100] * 83), self.assertRaisesRegex(ValueError, 'Incomplete'):
+                profile.validate('storefront', data)
+        rows.pop('repeat')
+        with self.assertRaisesRegex(ValueError, 'two storefront passes'):
+            profile.validate('storefront', data)
+
     def test_door_and_entry_are_distinct_requirements(self):
         start = walk(profile.starts['shop'])
         outside = dict(walk(profile.entrance), shop={'action': 'open', 'inside': False, 'door': 0})
