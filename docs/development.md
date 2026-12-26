@@ -14,6 +14,7 @@ Start with the feature module when changing a single rule.
 | --- | --- | --- |
 | Map search and labels | [mapLayout.js](../src/mapLayout.js) indexes streets and places and fits labels around controls. [mapText.js](../src/mapText.js) places house numbers. | `npm test -- map` |
 | Place photos or captions | [places.js](../src/places.js) lists photos in order. [gallery.js](../src/gallery.js) chooses the caption and handles paging. | `npm test -- gallery language` |
+| The beach route | [journey.js](../src/journey.js) finds stops and camera positions. [routePlayer.js](../src/routePlayer.js) handles playback and the elevation profile. | `npm test -- route` |
 | A shared view | [walkLink.js](../src/walkLink.js) reads and writes the view. [conditions.js](../src/conditions.js) handles weather and time. [gameMode.js](../src/gameMode.js) chooses the game and save keys. | `npm test -- walk_link games saved_town` |
 | Mouse capture, swipes or field of view | [mouseLook.js](../src/mouseLook.js) filters movement and sets the walking lens. | `npm test -- mouse_look` |
 | Inventory slots and phone progress | [pocket.js](../src/pocket.js) saves progress and slot assignments. [items.js](../src/items.js) lists what the player carries. | `npm test -- pocket items` |
@@ -23,9 +24,19 @@ Start with the feature module when changing a single rule.
 | Weather, light and ambient sound | [conditions.js](../src/conditions.js) reads preferences, [atmosphere.js](../src/atmosphere.js) sets light and [ambience.js](../src/ambience.js) mixes sound. | `npm test -- conditions` |
 | Which action **E** selects | `offer` in [main.js](../src/main.js) passes candidates to [offers.js](../src/offers.js). Check both the prompt in `syncDoor` and the action in `interact`. | `npm test -- heavy` plus the feature suite |
 | Plot boundaries | [allotmentPlan.js](../src/allotmentPlan.js) turns shared fence shapes into obstacles. Each street plan decides which fences block movement. | `npm test -- almaz garden_streets shkolnaya tsentralnaya_homes` |
-| Wildlife reacting to walkers | [walkerPace.js](../src/walkerPace.js) estimates speed. Each group keeps its own history and decides how to react. | `npm test -- animals birds dragonflies insects snakes` |
+| Wildlife reacting to walkers | [walkerPace.js](../src/walkerPace.js) estimates speed. [wildlife.js](../src/wildlife.js) runs each group and decides whether to redraw. | `npm test -- wildlife` plus the group suite, such as `birds` |
 | Quarry blasts | [quarry.js](../src/quarry.js) schedules the event and calculates the tremor. [quarryAudio.js](../src/quarryAudio.js) generates the sound. | `npm test -- quarry` |
 | A walk with friends | [together.js](../src/together.js) connects the page to [walkParty.js](../src/walkParty.js) for messages and [walkPeer.js](../src/walkPeer.js) for connections. See [Together](together.md). | `npm test -- together rejoin friends_page` |
+
+## Trace the beach route
+
+Try [the route at 995 metres](http://127.0.0.1:5177/#route=995). It opens paused at ground level.
+The player tracks distance and speed. Each update returns a camera position to the page.
+When switching to Walk, the page asks the same `trip.pose` function for the ground view at that distance.
+
+- For a bend or a misplaced stop, check the `route` points in [town.json](../public/geo/town.json) and the distances calculated by [lineGeometry.js](../src/lineGeometry.js). Run `npm test -- walk "--test-name-pattern=route bearings|route stops"` to check the actual town.
+- For playback controls, use `npm test -- route`. Change the language during playback and check that the distance and speed carry over.
+- When changing the view, check both calls to `world.render`. The walking view supplies the camera state, time and named options. Local panorama comparison passes only the first two arguments, so the renderer must also work without the walker or other players.
 
 ## Trace a window from its plan to the screen
 
