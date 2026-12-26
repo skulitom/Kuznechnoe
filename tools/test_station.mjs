@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { bankRise, bed, bowls, door, duty, dutyTrees, flight, flightEnd, flightLine, flightTop, handrail, treads, windows } from '../src/dutyPlan.js'
+import { bankRise, bed, bowls, canopy, door, duty, dutyTrees, flight, flightEnd, flightLine, flightTop, handrail, treads, windows } from '../src/dutyPlan.js'
+import { dutyPost } from '../src/dutyPost.js'
 import { eastGrade, eastMap } from '../src/eastRidge.js'
 import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
@@ -15,6 +16,44 @@ const town = eastMap(JSON.parse(readFileSync(new URL('../public/geo/town.json', 
 eastGrade(heights, town)
 const H = sampler(heights)
 const rise = (u, w) => H(...railPoint(u, w)) - datum
+
+test('duty office nets vary between tall windows, leaving the high lights and signs clear', () => {
+  const noop = () => {}, boxes = [], sheets = []
+  const frame = () => ({
+    local: (x, y, z) => ({ x, y, z }), box: (...b) => boxes.push(b), laid: noop,
+  })
+  class Batch {
+    faces = []
+    face(points, colour, uv) { this.faces.push({ points, uv }) }
+    finish() {
+      sheets.push(this)
+      return { geometry: { setAttribute: (name, attr) => { this[name] = attr } }, material: { userData: {} } }
+    }
+  }
+  dutyPost({ H, frame, rod: noop, solid: { face: noop }, tops: { face: noop }, plants: { meadow: [], trees: [] },
+    petals: { face: noop }, Batch, surface: noop, scene: {}, roadLookup: { blocked: () => true } })
+  const { faces, room } = sheets[1]
+  const tall = new Set(), count = Object.values(windows).flat().length
+  assert.equal(faces.length, count + 3)
+  assert.equal(room.count, 4 * faces.length)
+  faces.forEach(({ points, uv }, i) => {
+    if (i >= count) {
+      assert.ok(uv[5] < .28)
+      assert.equal(room.getZ(i * 4), 0)
+      return
+    }
+    const tile = Math.floor(4 * uv[0])
+    assert.ok(uv[1] > .3 && uv[2] < (tile + 1) / 4)
+    if (points[2].y - points[0].y < 1) assert.equal(tile, 3)
+    else tall.add(tile)
+  })
+  assert.deepEqual([...tall].sort(), [0, 1, 2])
+  const way = door[0] - duty.deep / 2
+  const step = boxes.find(([x, y, , , , d]) => x === way && y < 0 && d > 1)
+  const screen = boxes.find(([x, , , w, h, d]) => x > way && w < .1 && h > 2 && d > 1)
+  assert.ok(screen[0] - screen[3] / 2 > step[0] + step[3] / 2)
+  assert.ok(screen[0] + screen[3] / 2 < canopy.to - duty.deep / 2)
+})
 
 test('the duty office stands where the map has it, on a level place at the top of its bank', () => {
   const ring = town.buildings.find(([id]) => id === railOffice)[1].map(p => railLocal(...p))
