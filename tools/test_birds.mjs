@@ -111,6 +111,12 @@ test('in spring a magpie takes fallen sticks to a fork and leaves a woven nest',
   assert.equal(carried.size, 4)
   assert.ok(nest.built === 4 && mesh.count > start + 30 && !nest.carrier)
   assert.ok(builder.mode === 'weave' && builder.y > 2)
+  let glance = 0
+  run(4, [], () => { glance = Math.max(glance, abs(builder.glance)) })
+  assert.ok(glance > .35)
+  life.disturb({ kind: 'blast', x: builder.x, y: builder.y, z: builder.z, radius: 2 })
+  run(.5)
+  assert.ok(builder.mode === 'fly' && life.nest === nest && mesh.count > start)
   draw(null)
   assert.ok(!mesh.visible)
   for (const more of [{ season: 1 }, { reduced: true }, { clear: () => false }]) assert.ok(!scene({ ...options, ...more }).life.nest)

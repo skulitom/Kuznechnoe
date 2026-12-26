@@ -841,7 +841,14 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
         else if (b.mode === 'circle') circling(b, f, dt)
         else if (b.mode === 'swim' || b.mode === 'climb') swimming(b, f, s, people, dt)
         else if (f.pool) drink(b, f, dt)
-        else if (f.nest) building(b, f.nest, dt, depart)
+        else if (f.nest) {
+          if (f.nest.built === f.nest.sticks.length && b.age > 2) {
+            // Tend the finished nest, glancing about between preens.
+            b.peck = -1
+            b.look = .68 * sin(1.3 * time + b.seed)
+            b.bow = damp(b.bow ?? 0, preen(b, f, people, dt, true), 16, dt)
+          } else building(b, f.nest, dt, depart)
+        }
         else standing(b, f, people, dt)
       }
       f.members = f.members.filter(b => !b.gone)
