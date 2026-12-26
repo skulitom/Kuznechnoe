@@ -47,3 +47,28 @@ export function splashWatch(random = Math.random) {
     return events
   }
 }
+
+// The walk sees everyone in the lake. From above only friends are in the water.
+export function lakeActivity({ s, world, friends, player, ambience, splash }) {
+  const breaks = splashWatch()
+  return (dt, time) => {
+    if (!world || (s.mode !== 'walk' && s.mode !== 'aerial')) return false
+    const people = friends.others.map(p => ({ ...p, who: p.slot }))
+    if (s.mode === 'walk') people.push({
+      who: 'me', x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z, crouch: s.crouch,
+      depth: s.immersion, swimming: s.swimming, onShoulders: s.onShoulders, jumping: !s.onShoulders && s.jump > .03,
+    })
+    let changed = false
+    for (const event of breaks(people, dt)) {
+      // The walker's own sounds are already played by waterWatch.
+      if (event.who !== 'me') ambience.water(event.kind, event, event.kind === 'bubble' ? .1 : event.size)
+      else if (event.kind === 'bubble') continue
+      splash(event)
+      changed = true
+    }
+    const { stirring } = friends
+    if (stirring > 1) world.reflect()
+    else if (stirring) world.ripple(time)
+    return !!world.splashing || changed
+  }
+}

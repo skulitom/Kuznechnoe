@@ -241,7 +241,7 @@ import { clamp, sampler } from './landscape.js'
 import { eyeHeight, walker } from './walk.js'
 import { walkFrame } from './walkFrame.js'
 import { under } from './dive.js'
-import { splashWatch } from './splash.js'
+import { lakeActivity } from './splash.js'
 import { oldWest } from './hikePlan.js'
 import { oldEast, oldNorth, oldSouth } from './outskirts.js'
 import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
@@ -3919,25 +3919,8 @@ async function start() {
     dirty = true
     el('strip')?.onscroll()
   }
-  const breaks = splashWatch()
+  const stirWater = lakeActivity({ s, world, friends, player, ambience, splash })
   const stepWildlife = wildlife({ s, world, friends, ambience, bag, seeds, wild })
-  // What the lake shows of everybody in it.
-  function stirWater(dt, time) {
-    if (!world || (s.mode !== 'walk' && s.mode !== 'aerial')) return
-    const people = friends.others.map(p => ({ ...p, who: p.slot }))
-    if (s.mode === 'walk') people.push({ who: 'me', x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z, crouch: s.crouch,
-      depth: s.immersion, swimming: s.swimming, onShoulders: s.onShoulders, jumping: !s.onShoulders && s.jump > .03 })
-    for (const event of breaks(people, dt)) {
-      if (event.who !== 'me') ambience.water(event.kind, event, event.kind === 'bubble' ? .1 : event.size)
-      else if (event.kind === 'bubble') continue
-      splash(event)
-      dirty = true
-    }
-    const { stirring } = friends
-    if (stirring > 1) world.reflect()
-    else if (stirring) world.ripple(time)
-    if (world.splashing) dirty = true
-  }
   const update = (dt, time, now) => {
     input(dt)
     lines.step(dt)
@@ -3951,7 +3934,7 @@ async function start() {
     if (lids.dozing && abed && !inBed()) lids.wake()
     const { question } = friends
     lids.heavy(question ? question.answered ? .38 : .2 : 0)
-    stirWater(dt, time)
+    if (stirWater(dt, time)) dirty = true
     const schedule = friends.schedulesBlasts
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     const lit = powered(s)

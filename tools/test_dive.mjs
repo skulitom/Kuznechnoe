@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { shoulderHeight, under } from '../src/dive.js'
-import { splashWatch } from '../src/splash.js'
+import { lakeActivity, splashWatch } from '../src/splash.js'
 import { waterWatch } from '../src/waterAudio.js'
 
 test('shoulders are the same on dry land, always lower when crouching, and covered from the waist down', () => {
@@ -74,4 +74,39 @@ test('going under and coming up are heard, and strokes under water are quieter',
   assert.deepEqual([loud[0].kind, soft[0].kind], ['stroke', 'stroke'])
   assert.ok(soft[0].level < loud[0].level)
   assert.deepEqual(watch({ ...s, x: 2.8 }).map(e => e.kind), ['drain'])
+})
+
+test('both dives show on the lake and only friends add bubbles and sounds', () => {
+  const s = { mode: 'walk', x: 1, z: 2, immersion: 1, swimming: true, jump: 0 }
+  const friend = { ...swimmer, slot: 7 }, friends = { others: [friend] }, seen = [], heard = []
+  const stir = lakeActivity({
+    s, world: {}, friends, player: { surface: () => 6 },
+    ambience: { water: (kind, event, size) => heard.push([kind, event.who, size]) },
+    splash: event => seen.push([event.kind, event.who, event.y]),
+  })
+  assert.equal(stir(.04, 40), false)
+  s.crouch = friend.crouch = .67
+  assert.equal(stir(.04, 80), true)
+  assert.equal(stir(.4, 480), true)
+  friends.others = []
+  assert.equal(stir(.5, 980), false)
+  assert.deepEqual(seen, [['dip', 7, 5], ['dip', 'me', 6], ['bubble', 7, 5]])
+  assert.deepEqual(heard, [['dip', 7, .45], ['bubble', 7, .1]])
+})
+
+test('aerial views follow friends and fading waves while map and photo views leave the lake alone', () => {
+  const s = { mode: 'aerial' }, changes = []
+  const world = { ripple: time => changes.push(time), reflect: () => changes.push('reflect') }
+  const friends = { others: [], stirring: 1 }
+  const stir = lakeActivity({ s, world, friends })
+  assert.equal(lakeActivity({ s })(.04, 800), false)
+  assert.equal(stir(.04, 840), false)
+  friends.stirring = 2
+  world.splashing = true
+  assert.equal(stir(.04, 880), true)
+  for (const mode of ['map', 'photo']) {
+    s.mode = mode
+    assert.equal(stir(.04, 920), false)
+  }
+  assert.deepEqual(changes, [840, 'reflect'])
 })
