@@ -27,10 +27,19 @@ function booth(ring, numbered, signs, { garageBatches, H, frame, rod, solid, apr
   const brick = 0xe2dbcf, trim = 0x514a40, steel = 0x586765
   const ends = []
 
-  function vent({ box }, u, y, width, depth) {
-    box(u, y, depth, width, 0.44, 0.046, 0x252828)
-    for (let i = -3; i <= 3; i++)
-      box(u, y + i * 0.058, depth + 0.034, width - 0.048, 0.034, 0.042, steel)
+  // Seven folded blades in a pressed frame. The blade angle and the
+  // downpipe offsets are estimates. Both sizes use the same section.
+  function vent({ local, box }, u, y, width, depth) {
+    const edge = width / 2 - .018
+    box(u, y, depth, width, .44, .06, 0x252828)
+    for (const s of [-1, 1]) box(u + s * edge, y, depth + .048, .036, .452, .084, steel)
+    box(u, y + .215, depth + .05, width + .026, .035, .112, 0x72817b)
+    for (let i = -3; i <= 3; i++) {
+      const at = (s, h, d) => local(u + s * edge, y + i * .058 + h, depth + d)
+      const l = at(-1, -.016, .089), r = at(1, -.016, .089)
+      solid.face([l, r, at(1, .027, .029), at(-1, .027, .029)], 0x788883)
+      solid.face([l, at(-1, -.028, .089), at(1, -.028, .089), r], steel)
+    }
   }
   function plaque({ local }, u, v, z, number) {
     const a = number ? 0.32 : 0.136
@@ -65,9 +74,15 @@ function booth(ring, numbered, signs, { garageBatches, H, frame, rod, solid, apr
       box(0, eave - 0.079, 0.105, w + 0.4, 0.158, 0.21, trim)
       rod(local(a - 0.23, eave - 0.031, 0.25), local(b + 0.23, eave - 0.031, 0.25), 0.064, 0x746f67)
       const u = b - 0.23
-      rod(local(u, 0.07, 0.106), local(u, eave - 0.12, 0.106), 0.053, 0x8f887b)
-      rod(local(u, eave - 0.12, 0.106), local(u, eave, 0.25), 0.054, 0x807c71)
-      for (const h of [0.54, 2.79]) box(u, h, 0.09, 0.135, 0.039, 0.167, trim)
+      const spout = local(u, 0, .317), out = H(spout.x, spout.z) - base + .171
+      const joint = local(u, out + .132, .106)
+      rod(joint, local(u, eave - .19, .106), .053, 0x8f887b)
+      rod(local(u, eave - .19, .106), local(u, eave - .058, .25), .054, 0x807c71)
+      rod(joint, local(u, out, .317), .052, 0x8f887b)
+      for (const h of [.54, 2.79]) {
+        box(u, h, .065, .172, .042, .127, trim)
+        rod(local(u, h - .022, .106), local(u, h + .022, .106), .063, trim)
+      }
       vent(face, -1.45, 2.84, 1.03, 0.031)
       vent(face, 1.45, 2.84, 1.03, 0.031)
     }
@@ -85,7 +100,10 @@ function booth(ring, numbered, signs, { garageBatches, H, frame, rod, solid, apr
       for (const v of pair ? [-0.48, 0.48] : [0]) vent(door, v, 0.45, 0.68, 0.108)
       plaque(door, pair ? 0.41 : 0, 1.47, 0.095, false)
       box(u, 2.524, 0.058, width + 0.49, 0.164, 0.124, 0xbcb7ac)
-      box(u, -0.082, 0.141, width + 0.19, 0.16, 0.31, 0x999184)
+      // On the lowest corner of the yard the old fixed-depth block hung
+      // above its apron. Sink the footing to the same grade as the plinth.
+      box(u, (bottom - .052) / 2, .133, width + .135, -.052 - bottom, .287, 0x84796b)
+      box(u, -.027, .141, width + .19, .054, .31, 0xb0a797)
 
       // Concrete landings follow the southward fall into the gravel bay.
       const slab = (s, t) => {
