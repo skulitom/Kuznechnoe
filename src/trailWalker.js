@@ -1304,6 +1304,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             // A gulp takes a moment, and a new bottle is full at once.
             if (p.food !== previous?.food || p.left > poured || reduced) poured = p.left
             else poured += (p.left - poured) * (1 - Math.exp(-7 * dt))
+            meals[p.food].userData.animate?.(p.eating && !reduced ? clock : Infinity)
             meals[p.food].userData.show(food(p.food).way === 'drink' ? poured : p.left, p.eating && meal.open, (p.toast ?? 0) / 20)
           }
           puffed = p.blowing ? puffed + dt : 0

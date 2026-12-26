@@ -8,7 +8,7 @@ export function printedToy(draw, paper = false) {
   if (!prints.has(draw)) {
     const canvas = document.createElement('canvas')
     canvas.width = 512
-    canvas.height = draw === topPrint ? 128 : paper ? 768 : 512
+    canvas.height = draw === topPrint ? 128 : draw === soapLabel ? 192 : paper ? 768 : 512
     const c = canvas.getContext('2d')
     draw(c)
     const map = new T.CanvasTexture(canvas)
@@ -107,4 +107,75 @@ export function topPrint(c) {
     polygon(c, blue, [x, 92], [x + 16, 78], [x + 32, 92])
     circle(c, x + 16, 89, 2.5, white)
   }
+}
+
+// The face is painted onto a shallow moulding pressed into the red hood.
+export function dollFace(c) {
+  const ink = '#542d24'
+  const wash = c.createRadialGradient(256, 210, 60, 256, 246, 270)
+  wash.addColorStop(0, '#ffe3b9')
+  wash.addColorStop(.78, '#ffd6af')
+  wash.addColorStop(1, '#ce875e')
+  c.fillStyle = wash
+  c.fillRect(0, 0, 512, 512)
+  c.lineCap = 'round'
+  const stroke = (color, width, x, y, u, v, a, b) => {
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.beginPath()
+    c.moveTo(x, y)
+    c.quadraticCurveTo(u, v, a, b)
+    c.stroke()
+  }
+  for (const side of [-1, 1]) {
+    c.save()
+    c.translate(256, 0)
+    c.scale(side, 1)
+    const blush = c.createRadialGradient(147, 324, 4, 147, 324, 67)
+    blush.addColorStop(0, '#ef6b60')
+    blush.addColorStop(1, '#f06b6000')
+    circle(c, 147, 324, 70, blush)
+    stroke(ink, 9, 46, 174, 95, 134, 148, 165)
+    circle(c, 90, 245, 47, '#fff9e9')
+    circle(c, 84, 241, 41, '#29435b')
+    circle(c, 84, 244, 35, '#5087a3')
+    circle(c, 81, 237, 26, '#201f24')
+    circle(c, 72, 226, 10, '#ffffed')
+    circle(c, 91, 250, 4, '#fff6eb')
+    stroke(ink, 10, 43, 231, 99, 160, 153, 219)
+    for (let i = 0; i < 3; i++)
+      stroke(ink, 6, 128 + 11 * i, 205 + i * 5, 139 + 11 * i, 205 + i * 5, 144 + 12 * i, 188 + i * 7)
+    c.restore()
+  }
+  stroke('#d78b68', 6, 235, 297, 251, 313, 274, 298)
+  stroke('#c03737', 13, 205, 357, 254, 399, 305, 353)
+  stroke('#db4b45', 12, 228, 374, 255, 391, 279, 373)
+  // Scalloped, side-parted fringe under the hood.
+  for (let i = 0; i < 5; i++) {
+    const x = 29 + 110 * i, y = 42 + (i - 2) ** 2 * 8
+    circle(c, x, y, 83, '#874825')
+    stroke('#c68439', 12, x - 60, y + 21, x - 21, y + 92, x + 47, y + 30)
+  }
+}
+
+// One wrap of the little blow-moulded bottle. The seam goes at the back.
+export function soapLabel(c) {
+  c.fillStyle = '#097f96'
+  c.fillRect(0, 0, 512, 192)
+  c.fillStyle = '#fff4ca'
+  c.fillRect(0, 9, 512, 174)
+  for (const [x, y, r] of [[20, 74, 17], [55, 136, 33], [117, 53, 26], [150, 131, 15],
+    [360, 61, 16], [413, 130, 34], [465, 58, 19], [490, 150, 12]]) {
+    const pink = y < 80
+    circle(c, x, y, r, pink ? '#d2514a' : '#1982a9')
+    circle(c, x, y, r * .86, pink ? '#fbab84' : '#90d5cf')
+    circle(c, x - .32 * r, y - .34 * r, r * .22, '#fffcee')
+  }
+  c.textAlign = 'center'
+  c.fillStyle = '#20708c'
+  c.font = 'bold 36px Arial'
+  c.fillText('МЫЛЬНЫЕ', 256, 71, 145)
+  c.fillStyle = '#c83b28'
+  c.font = 'bold italic 64px Georgia'
+  c.fillText('Пузыри', 256, 130, 164)
 }

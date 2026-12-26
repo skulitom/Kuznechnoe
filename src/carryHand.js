@@ -34,7 +34,7 @@ const trim = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xffbf
 
 // These are the same however a thing looks. The others close on the thing
 // itself, so each kind of thing has its own glove.
-const shared = new Set(['cup', 'ball', 'barrel', 'box', 'lighter', 'tin', 'bar', 'flick'])
+const shared = new Set(['cup', 'ball', 'barrel', 'box', 'lighter', 'tin', 'bar', 'flick', 'trigger'])
 const gloves = {}
 const gloveFor = (key, way, item, frame, sizes = []) => gloves[key] ??= glove(way, item && feel(item, frame), ...sizes)
 // Where the forearm joins the hand that wears a glove, and the way it goes on.
@@ -221,12 +221,17 @@ export function findsHand(kind) {
   return hand
 }
 
+// Only the index finger curls when the water pistol's pump goes back.
+function squeezed({ fingers: [[a, b, c, side], ...rest], thumb }) {
+  return [{ fingers: [[a + .26, b + .06, c, side], ...rest], thumb }]
+}
+
 // Food in the hand that suits its shape. `userData.lips` is what goes to the
 // mouth, and `userData.show` opens the pack and takes the bites.
 let ready
 export function foodHand(id) {
-  const { group: model, hold: [kind, ...sizes], lips, show, piece, crumb, rod, cord } = foodModel(id), { way, portions } = food(id)
-  const plate = kind === 'plate', about = { id, kind: kind === 'pinch' ? 'grip' : kind, lips, way, piece, crumb, portions, rod, show }
+  const { group: model, hold: [kind, ...sizes], lips, show, piece, crumb, rod, cord, animate } = foodModel(id), { way, portions } = food(id)
+  const plate = kind === 'plate', about = { id, kind: kind === 'pinch' ? 'grip' : kind, lips, way, piece, crumb, portions, rod, show, animate }
   // The fingers close on the full pack.
   show(portions, false)
   let hand
@@ -244,6 +249,10 @@ export function foodHand(id) {
   }
   // A lollipop or a whistle, by its stick or its ring.
   else if (kind === 'stem') hand = carryHand('pinch', model, id)
+  else if (way === 'squirt') {
+    hand = carryHand('trigger', model)
+    about.animate = age => flex(hand.children[0], 'squeeze', squeezed, animate(age))
+  }
   else if (['grip', 'wrap'].includes(kind)) hand = carryHand('wrap', model, id)
   else if (kind === 'fish') {
     // A fish lies across the hand, so the forearm comes straight from behind it.
@@ -659,6 +668,7 @@ export function carryView(camera, ball) {
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
       const long = way === 'rocket', size = h * Math.min(long ? 2.15 : 2.45, camera.aspect * (long ? 2.6 : 3.1)), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
+      meals[meal].userData.animate?.(now)
       show(way === 'drink' ? remains(s.foodLeft, age) : s.foodLeft, eating && open, s.toasts?.[meal])
       if (meal === 'flask-tea' && (!reduced || steam)) {
         // The last wisps fade as the rim comes up to the eye.
@@ -856,7 +866,8 @@ export function carryView(camera, ball) {
     // The item leaves the hand as the arm comes forward, and the fingers open.
     const shown = s.lens ? binoculars : rocket ? fist : sparkler ? wand : can ? tins.get(s.can) : cracker ? bangers[cracker] : finds ? gathered[finds] : meal ? meals[meal] : palm
     if (shown?.userData.item) shown.userData.item.visible = way === 'flick' || !gone && (shown !== palm || !!s.snowball || follow) && !(meal && !s.foodLeft && meals[meal].userData.way === 'bite')
-    if (!s.lens && way !== 'flick') letOpen(shown, arms.open)
+    // While gripping the pump, its own animation already poses the fingers.
+    if (!s.lens && way !== 'flick' && (arms.open || shown.userData.way !== 'squirt')) letOpen(shown, arms.open)
     if (gone && reduced && way !== 'flick') lift = 0
     const shake = pull > .97 ? .004 * Math.sin(47 * performance.now() / 1000) : 0
     group.position.x += h * (arms.x + shake)

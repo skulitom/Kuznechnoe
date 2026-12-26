@@ -198,3 +198,30 @@ test('every toy has a model, a grip and a size that fits the hand', () => {
   c.run(.5)
   assert.ok(c.toys.fresh.bubbles.length > 0)
 })
+
+test('squeezing the trigger and blowing the film only move the active hand', async () => {
+  const { carryView, foodHand } = await import('../src/carryHand.js')
+  const camera = new T.PerspectiveCamera(60, 1.6, .02, 50)
+  const draw = carryView(camera, new T.Mesh(new T.BufferGeometry()))
+  for (const [id, name, at, read] of [
+    ['pistolet', 'trigger', .14, mesh => Math.abs(mesh.rotation.x)],
+    ['puzyri', 'soap film', .38, mesh => mesh.scale.z],
+  ]) {
+    const other = foodHand(id).getObjectByName(name)
+    function hold(mealAge, reduced = false) {
+      draw({ mode: 'walk', food: id, foodLeft: 1, mealAge, fling: Infinity, pitch: 0 },
+        { lift: 1, release: 12 }, true, 1, reduced)
+      return camera.getObjectByName(name)
+    }
+    const ours = hold(Infinity), rest = read(ours)
+    assert.equal(ours.geometry, other.geometry)
+    const glove = ours.parent.parent.children[0], relaxed = glove.geometry
+    assert.ok(read(hold(at)) > rest + .4, id)
+    if (id === 'pistolet') assert.notEqual(glove.geometry, relaxed)
+    assert.equal(read(other), rest)
+    assert.equal(read(hold(at, true)), rest)
+    assert.equal(glove.geometry, relaxed)
+    hold(at)
+    assert.equal(read(hold(Infinity)), rest)
+  }
+})

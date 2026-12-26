@@ -285,6 +285,17 @@ export const grips = {
       closing: down < -4 ? {} : { most: [.95, 1.1, .65] }, thumb: spot,
     })
   },
+  // The water pistol sits upright, with the index finger inside the guard.
+  trigger() {
+    const handle = block(.014, .044, .017, [0, -.008, .008], .006)
+    return grip({
+      solid: (x, y, z) => handle(x, y, z + y * .16),
+      hand: { at: [.014, -.021, .014], faces: [-.98, .02, -.2], fingers: [-.22, .07, -.96] },
+      wrap: [1, 2, 3], sides: [0, -.27, -.08, .04],
+      to: { 0: { at: [0, .018, -.03], faces: [0, 0, 1], rest: [.5, 1, .4, 0] } },
+      thumb: { at: [-.012, .01, .021], faces: [.25, 0, -.97] },
+    })
+  },
   // Three fingers hold the tin and the first rests on the nozzle.
   tin(touch, r, [x, y, z]) {
     const body = rod(r, y - .034), cap = rod(.0085, y)

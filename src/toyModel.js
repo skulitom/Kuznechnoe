@@ -1,10 +1,12 @@
 import * as T from 'three'
-import { printedToy, squaredPaper, discPrint, topPrint } from './toyPrint.js'
+import { printedToy, squaredPaper, discPrint, topPrint, dollFace, soapLabel } from './toyPrint.js'
+import { drinkIn, late } from './liquid.js'
 import { block, gloss, merge, oval, part, plain, round, solid } from './foodParts.js'
 
 // Toys from the children's shop and the beach counter, as they are held. The
 // origin is in the grip, and -Z points away from whoever holds them.
 const { PI, sin, cos } = Math
+const ease = T.MathUtils.smoothstep
 const made = {}
 const once = (name, make) => made[name] ??= make()
 const mesh = (group, name, make, material) => {
@@ -80,24 +82,39 @@ function tarelka() {
   face.position.copy(disc.position)
   return { group, hold: ['plate'], lips: new T.Vector3(.03 - r, .02, 0), show() {} }
 }
-// The red doll that cannot be laid down.
+// The rounded base rolls about the centre used by the landing animation.
 export const dollRound = .055
 function nevalyashka() {
-  const group = new T.Group(), red = 0xd6322c, white = 0xf6f1e2, skin = 0xffd9b8, r = dollRound
-  mesh(group, 'doll', () => merge([
-    oval(0, 0, 0, r, r, r, red), oval(0, r + .029, 0, .037, .037, .037, red),
-    // A face in the opening of the hood, with a fringe, eyes, cheeks and a smile.
-    oval(0, r + .0285, .0125, .0275, .0275, .0268, skin, undefined, .9), oval(0, r + .0475, .0285, .015, .0065, .0085, 0x6b3a1c, [.5, 0, 0], .5),
-    ...[-1, 1].flatMap(s => [
-      oval(s * .0098, r + .032, .0378, .0042, .0052, .0018, 0x1a1512, undefined, .4), oval(s * .0088, r + .034, .0395, .0013, .0015, .0008, 0xffffff, undefined, .3),
-      oval(s * .0165, r + .0225, .0345, .0052, .0036, .0016, 0xf08a80, [0, s * .45, 0], .4),
-      oval(s * (r - .001), .021, .004, .0155, .0155, .0155, red, undefined, .7),
-    ]),
-    tube([[-.0062, r + .0205, .0378], [0, r + .0178, .0388], [.0062, r + .0205, .0378]], .0011, 0xb3261f, 6),
-    // White buttons and a frill between the two balls.
-    ...[.022, -.004].map(y => oval(0, y, Math.sqrt(r * r - y * y) - .001, .0066, .0066, .003, white, [-Math.asin(y / r), 0, 0], .5)),
-    ...round(17, t => oval(.0305 * cos(2 * PI * t), r - .0062, .0305 * sin(2 * PI * t), .0062, .0042, .0062, white, undefined, .3)),
-  ]), gloss())
+  const group = new T.Group(), red = 0xce3026, white = 0xffeed2, r = dollRound
+  const seam = (radius, wire, y, color) =>
+    part(new T.TorusGeometry(radius, wire, 6, 48).rotateX(PI / 2).translate(0, y, 0), color)
+  mesh(group, 'doll', () => {
+    const parts = [
+      oval(0, 0, 0, r, r, r, red), oval(0, r + .029, 0, .037, .037, .037, red),
+      seam(r - .0004, .00072, 0, 0xa22625),
+      seam(.037, .00057, r + .029, 0xb42922),
+      part(new T.TorusGeometry(.027, .0014, 8, 48).translate(0, r + .0285, .0257), 0xed5136),
+      seam(.0305, .0038, r - .006, white),
+      ...round(17, t => oval(.0305 * cos(2 * PI * t), r - .0062, .0305 * sin(2 * PI * t),
+        .006, .0042, .006, white, undefined, .27)).slice(1),
+    ]
+    for (const s of [-1, 1]) {
+      parts.push(oval(s * .054, .021, .004, .0155, .0155, .0155, red, undefined, .6))
+      parts.push(oval(s * .005, .038, .042, .006, .0038, .002, 0xf2ac34, [-.66, 0, s * .3], .34))
+    }
+    for (const y of [.022, -.009]) {
+      const tilt = -Math.asin(y / r), z = Math.sqrt(r * r - y * y)
+      parts.push(oval(0, y, z - .0005, .0066, .0066, .003, white, [tilt, 0, 0], .46))
+      for (const s of [-1, 1]) parts.push(oval(.0017 * s, y, z + .0023, .0007, .0007, .0006, 0x8f4c38, [tilt, 0, 0], .22))
+    }
+    return merge(parts)
+  }, gloss())
+  mesh(group, 'cheeks', () => {
+    const g = oval(0, 0, 0, .0265, .0265, .016, 0xffffff, undefined, .84)
+    const { position: p, uv } = g.attributes
+    for (let i = 0; i < p.count; i++) uv.setXY(i, .5 + p.getX(i) / .053, .5 + p.getY(i) / .053)
+    return g.translate(0, r + .0285, .0256)
+  }, printedToy(dollFace))
   return { group, hold: ['wrap', r + .003], lips: new T.Vector3(0, r, 0), show() {} }
 }
 // A pressed tin humming top with a rolled join, whistling vents and a
@@ -139,35 +156,116 @@ function yula() {
   hardware.position.copy(tin.position.set(-.006, -.026, 0))
   return { group, hold: ['plate'], lips: new T.Vector3(-.006, .1, 0), show() {} }
 }
-// A little bottle of soapy water, and the ring on its stick.
+// The ridges on the inside of the wand catch a little extra soap.
 const ring = .0165, ringUp = .092
 function puzyri() {
-  const group = new T.Group()
-  mesh(group, 'soap', () => merge([
-    solid([[-.052, 0], [-.052, .021], [-.049, .023], [.026, .023], [.034, .0165], [.0345, .015]], 0x4fb3e0), solid([[-.034, .02345], [.012, .02345]], 0xf6f3e6, 36), solid([[.034, .0172], [.034, .0185], [.044, .0185], [.044, .012], [.036, .012]], 0xf0c23a),
-    ...[[-.012, -.004, .0052], [.002, -.014, .0036], [.006, .002, .0028]].map(([x, y, r]) => oval(x, y, .0226, r, r, .0012, 0x4fb3e0, undefined, .4)),
-  ]), plain())
-  mesh(group, 'wand', () => merge([
-    rod(.0022, .042, 0xe8453a, 8).translate(0, .056, 0),
-    part(new T.TorusGeometry(ring, .0025, 8, 30).translate(0, ringUp, 0), 0xe8453a),
-  ]), gloss())
-  // The film of soap across it.
-  const film = new T.Mesh(once('film', () => part(new T.CircleGeometry(ring, 24).translate(0, ringUp, 0), 0xcfeaf8)), once('film paint', () => new T.MeshBasicMaterial({ color: 0xcfeaf8, transparent: true, opacity: .2, side: T.DoubleSide, depthWrite: false })))
-  group.add(film)
-  return { group, hold: ['wrap', .0245], lips: new T.Vector3(0, ringUp, 0), show() {} }
+  const group = new T.Group(), red = 0xe04a32, yellow = 0xf5bd29, blue = 0x208ab1
+  mesh(group, 'soap', () => {
+    const parts = [
+      solid([[-.05, 0], [-.05, .017], [-.052, .02], [-.051, .022], [-.048, .023],
+        [.022, .023], [.026, .022], [.033, .0165], [.037, .0165]], blue),
+      solid([[.032, .016], [.034, .019], [.043, .019], [.045, .018], [.045, .008],
+        [.04, .008]], yellow),
+      rod(.0083, .001, 0x963520).translate(0, .041, 0),
+    ]
+    for (const y of [-.046, -.042, .018, .021])
+      parts.push(part(new T.TorusGeometry(.023, .0006, 5, 32), 0x5abdd2).rotateX(PI / 2).translate(0, y, 0))
+    for (let j = 0; j < 32; j++) parts.push(part(new T.BoxGeometry(.0016, .008, .0014), 0xffdc62)
+      .translate(0, .0387, .019).rotateY(j * PI / 16))
+    return merge(parts)
+  }, gloss())
+  mesh(group, 'soap label', () => solid([[-.038, .02335], [.015, .02335]], 0xffffff, 44).rotateY(PI), printedToy(soapLabel))
+  mesh(group, 'wand', () => {
+    const parts = [rod(.0022, .036, red, 12).translate(0, .059, 0),
+      rod(.0031, .006, red, 16).translate(0, .046, 0),
+      part(new T.TorusGeometry(ring, .00225, 8, 40).translate(0, ringUp, 0), red)]
+    for (let j = 0; j < 24; j++) parts.push(part(new T.BoxGeometry(.0013, .0023, .002), 0xbf3328)
+      .translate(0, ring - .002, 0).rotateZ(j * PI / 12).translate(0, ringUp, 0))
+    return merge(parts)
+  }, gloss())
+  // A thin, iridescent meniscus, pinned to the rim. Only its depth changes
+  // with a breath, so each player can blow through their own wand.
+  const film = mesh(group, 'film', () => {
+    const dome = new T.SphereGeometry(.0149, 32, 10, 0, 2 * PI, 0, PI / 2).rotateX(-PI / 2)
+    return part(dome, (x, y, z) => {
+      const a = 330 * y + 95 * x - 230 * z
+      return new T.Color(.65 + .31 * sin(a), .76 + .23 * sin(a + 2.1), .81 + .18 * sin(a + 4.2))
+    })
+  }, once('film paint', () => new T.MeshPhongMaterial({ userData: late, vertexColors: true,
+    specular: 0xffffff, shininess: 42, transparent: true, opacity: .37, side: T.DoubleSide,
+    forceSinglePass: true, depthWrite: false })))
+  film.name = 'soap film'
+  film.position.y = ringUp
+  function animate(age) {
+    const blowing = ease(age, .17, .28) * (1 - ease(age, .98, 1.08))
+    film.scale.z = .06 + (blowing ? blowing * (.55 - .32 * cos((age - .26) * 8 * PI)) : 0)
+  }
+  animate(Infinity)
+  return { group, hold: ['wrap', .0245], lips: new T.Vector3(0, ringUp, 0), animate, show() {} }
 }
-// Clear green plastic with the water in the back of it.
+// A translucent reservoir clipped between two halves of the green shell.
+// The liquid uses the same free surface as the bottles, with the tank on its side.
 export const muzzle = [0, .062, -.158]
 function pistolet() {
-  const group = new T.Group(), green = 0x3fbf6a, dark = 0x23804a, orange = 0xf07f2c
-  mesh(group, 'pistol', () => merge([
-    block(.026, .088, .034, green, { soft: .006 }).rotateX(-.16).translate(0, -.008, .008), block(.03, .04, .15, green, { soft: .008 }).translate(0, .058, -.03),
-    block(.018, .012, .11, dark, { soft: .004 }).translate(0, .083, -.035), rod(.0085, .04, orange).rotateX(PI / 2).translate(0, .062, -.118), rod(.0045, .022, orange).rotateX(PI / 2).translate(0, .062, -.147),
-    tube([[0, .038, -.022], [0, .012, -.03], [0, .004, -.012]], .0032, dark), block(.006, .024, .008, orange, { soft: .002 }).rotateX(.3).translate(0, .026, -.018),
-    solid([[0, 0], [0, .0135], [.012, .0135], [.013, 0]], orange, 20).translate(0, .078, .022),
-  ]), gloss())
-  const water = new T.Mesh(once('tank', () => part(new T.BoxGeometry(.0312, .024, .07).translate(0, .057, -.004), 0x9fe0f2)), once('tank paint', () => new T.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x88a0a8 })))
-  group.add(water)
-  return { group, hold: ['grip'], lips: new T.Vector3(...muzzle), show() {} }
+  const group = new T.Group(), green = 0x269968, dark = 0x126349, mint = 0x52c58a
+  const orange = 0xed6723, amber = 0xffab3c
+  const axial = (profile, color) => solid(profile, color, 28).rotateX(-PI / 2).translate(0, .062, 0)
+  mesh(group, 'pistol', () => {
+    const parts = [
+      block(.026, .088, .034, green, { soft: .006, fine: .006 }).rotateX(-.16).translate(0, -.008, .008),
+      block(.027, .014, .086, dark, { soft: .006, fine: .006 }).translate(0, .037, -.006),
+      block(.03, .039, .067, green, { soft: .009, fine: .006 }).translate(0, .058, -.073),
+      block(.03, .038, .014, green, { soft: .005 }).translate(0, .058, .038),
+      block(.016, .008, .115, mint, { soft: .003, fine: .008 }).translate(0, .076, -.027),
+      block(.022, .011, .029, green, { soft: .004 }).translate(0, .077, .021),
+      // The ribbed fill plug, shoulder and bright stepped nozzle.
+      solid([[.081, .011], [.083, .0135], [.089, .0135], [.091, .011], [.091, 0]], orange, 24).translate(0, 0, .022),
+      rod(.009, .001, amber, 20).translate(0, .0906, .022),
+      axial([[.099, .0145], [.107, .0145], [.11, .012], [.111, .009]], dark),
+      axial([[.11, .01], [.113, .011], [.123, .011], [.125, .008], [.137, .0065],
+        [.139, .0048], [.155, .0048], [.158, .0038], [.158, .0022], [.152, .0022]], orange),
+      axial([[.152, 0], [.153, .0024]], 0x74321c),
+      tube([[0, .04, -.06], [0, .012, -.064], [0, .002, -.044], [0, .002, -.006]], .003, dark),
+    ]
+    for (let j = 0; j < 16; j++) parts.push(part(new T.BoxGeometry(.002, .005, .002), amber)
+      .translate(0, .086, .013).rotateY(j * PI / 8).translate(0, 0, .022))
+    for (const k of [.114, .118, .122, .148, .152]) {
+      const radius = k < .14 ? .0116 : .0054
+      parts.push(axial([[k - .001, radius - .0008], [k, radius], [k + .001, radius - .0008]], amber))
+    }
+    // Moulded grip pads, retaining screws and three ribs ahead of the tank.
+    for (const s of [-1, 1]) {
+      parts.push(block(.0016, .054, .021, dark, { soft: .001, fine: .006 })
+        .rotateX(-.16).translate(s * .0129, -.013, .009))
+      for (let j = -3; j <= 3; j++) parts.push(part(new T.BoxGeometry(.001, .0022, .017), green)
+        .translate(s * .0137, j * .006, 0).rotateX(-.16).translate(0, -.013, .009))
+      for (let j = 0; j < 3; j++) parts.push(part(new T.BoxGeometry(.001, .017, .003), mint)
+        .rotateX(-.28).translate(s * .015, .058, -.069 - j * .007))
+      for (const [y, z] of [[.057, -.053], [.057, .038]]) {
+        parts.push(rod(.003, .001, 0xd7dec8, 10).rotateZ(PI / 2).translate(s * .015, y, z),
+          part(new T.BoxGeometry(.0004, .00075, .0042), 0x59635b).rotateX(.6).translate(s * .0155, y, z))
+      }
+    }
+    return merge(parts)
+  }, gloss())
+
+  const trigger = mesh(group, 'pump', () => tube([[0, 0, 0], [0, -.012, -.0015], [0, -.021, -.006]], .0037, orange), gloss())
+  trigger.name = 'trigger'
+  trigger.position.set(0, .035, -.024)
+  const tank = drinkIn('water pistol', {
+    outline: [[0, .012], [.003, .0155], [.072, .0155], [.075, .012]],
+    full: .049, wall: .0012, color: 0x159dc0, opacity: .83,
+  })
+  tank.group.add(tank.glass(0xa1e5ce, .28))
+  tank.group.rotation.x = -PI / 2
+  tank.group.position.set(0, .058, .033)
+  group.add(tank.group)
+  function animate(age) {
+    // Pivot the paddle toward the grip during the jet and let it spring back.
+    const pull = ease(age, .03, .13) * (1 - ease(age, .25, .36))
+    trigger.rotation.x = -.57 * pull
+    return pull
+  }
+  return { group, hold: ['grip'], lips: new T.Vector3(...muzzle), animate, show() {} }
 }
 export const toyModels = { samolyotik, tarelka, nevalyashka, yula, puzyri, pistolet }
