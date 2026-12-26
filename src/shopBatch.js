@@ -13,9 +13,14 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
     faces = new Map(),
     meshes = new Map()
   // The pieces laid since a mark belong together, such as one loaf.
+  const lists = [cubes, round, fruit]
   const mark = () => [cubes.length, round.length, fruit.length]
-  const since = from => [cubes, round, fruit].flatMap((list, k) =>
-    Array.from({ length: list.length - from[k] }, (_, i) => [k, from[k] + i]))
+  function since(from) {
+    const pieces = []
+    for (let k = 0; k < lists.length; k++)
+      for (let i = from[k]; i < lists[k].length; i++) pieces.push([k, i])
+    return pieces
+  }
   function box(x, y, d, w, h, l, color, angle = 0, tilt = 0, roll = 0) {
     cubes.push([x, y, -d, w, h, l, color, angle, tilt, roll])
   }
@@ -132,16 +137,18 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
       const inst = new T.InstancedMesh(g, lit, list.length)
       const obj = new T.Object3D(),
         tint = new T.Color()
-      list.forEach(([x, y, z, w, h, l, color, angle, tilt = 0, roll = 0], i) => {
+      for (let i = 0; i < list.length; i++) {
+        if (i && i % 256 === 0) yield
+        const [x, y, z, w, h, l, color, angle, tilt = 0, roll = 0] = list[i]
         obj.position.set(x, y, z)
         obj.scale.set(w, h, l)
         obj.rotation.set(tilt, angle, roll)
         obj.updateMatrix()
         inst.setMatrixAt(i, obj.matrix)
         inst.setColorAt(i, tint.set(color))
-      })
+      }
       group.add(inst)
-      meshes.set([cubes, round, fruit].indexOf(list), inst)
+      meshes.set(lists.indexOf(list), inst)
     }
     for (const [map, f] of faces) {
       yield

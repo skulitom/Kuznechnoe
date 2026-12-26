@@ -342,19 +342,19 @@ function* salesFloor(parent, surface, assets) {
 
   lockers(parts, atlas)
   yield
-  function goods(x, d, nx, nd, length, type, levels, step, bottom, front) {
+  function* goods(x, d, nx, nd, length, type, levels, step, bottom, front) {
     // Only the first aisle has the biscuit range. The other holds sweets.
     if (type === 'sweet' && x !== shelfX(1)) type = 'candy'
     if (type !== 'soda' && type !== 'snack' && !(type === 'water' && x === shelfX(4) && nx === -1))
-      return shelves.fill(type, x, d, nx, nd, length, front)
+      return yield* shelves.fillShelves(type, x, d, nx, nd, length, front)
     if (nx === -1) {
       // Keep the front bays for croutons and water. Juice faces the beer
       // section and the overhead snack hooks at the back of this aisle.
       const [main, next, share] = type === 'water' ? ['beer', 'water', 1 / 3] : ['snack', 'crunch', 1 / 4]
       const split = type === 'water' ? length * 2 / 3 : length / 2
-      shelves.fill(main, x, d + (length - split) / 2, nx, nd, split, front)
+      yield* shelves.fillShelves(main, x, d + (length - split) / 2, nx, nd, split, front)
       const span = length * share
-      shelves.fill(next, x, d + length / 2 - split - span / 2, nx, nd, span, front)
+      yield* shelves.fillShelves(next, x, d + length / 2 - split - span / 2, nx, nd, span, front)
       if (type === 'water') return
       d -= length / 2 - span / 2
       length = span
@@ -399,9 +399,10 @@ function* salesFloor(parent, surface, assets) {
           0.97 * (0.81 + j * 0.048),
         )
       }
+      if (!end) yield
     }
   }
-  function display({ kind, x, d, width: w, depth: l, stock }) {
+  function* display({ kind, x, d, width: w, depth: l, stock }) {
     const cooler = kind === 'cooler',
       long = kind === 'shelf' || kind === 'case'
     const height = cooler ? 2.22 : 1.97
@@ -429,7 +430,7 @@ function* salesFloor(parent, surface, assets) {
       for (const [j, type] of stock.entries()) {
         const dir = kind === 'case' ? (x < 3 ? 1 : -1) : j ? 1 : -1
         const count = ['oil', 'soda', 'water', 'juice', 'paper'].includes(type) ? 4 : 5
-        goods(x, d, dir, 0, l - 0.106, type, count, 1.68 / count, 0.49, w / 2 - 0.03)
+        yield* goods(x, d, dir, 0, l - 0.106, type, count, 1.68 / count, 0.49, w / 2 - 0.03)
       }
       if (kind === 'shelf') {
         // End bays face the cross aisles.
@@ -443,11 +444,11 @@ function* salesFloor(parent, surface, assets) {
           const at = d + dir * (l / 2 + 0.027)
           for (const s of [-1, 1]) box(x + s * 0.485, 1.23, at, 0.038, 1.74, 0.145, 0xeab633)
           const count = type === 'soda' ? 4 : 5
-          goods(x, at, 0, dir, 0.92, type, count, 1.63 / count, 0.471, 0.191)
+          yield* goods(x, at, 0, dir, 0.92, type, count, 1.63 / count, 0.471, 0.191)
         }
       }
     } else {
-      goods(
+      yield* goods(
         x,
         d,
         0,
@@ -598,7 +599,7 @@ function* salesFloor(parent, surface, assets) {
       box(x, 0.486, d, 0.346, 0.68, 0.346, steel)
     } else if (kind === 'freezer') freezer(f)
     else if (kind === 'baskets') baskets(parts, f, floorHeight)
-    else display(f)
+    else yield* display(f)
   }
   yield
   const staff = checkoutStaff(parent, surface, parts)

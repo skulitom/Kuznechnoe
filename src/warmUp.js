@@ -221,15 +221,23 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
   dot.dispose()
 }
 
+// A walk can start at the door, before there has been a frame to look ahead.
+// Use the same horizontal distance for a room above or below street level.
+export function roomAtStart({ at, reach }, { mode, x, z }) {
+  if (mode !== 'walk' || !at) return false
+  const spot = at.getWorldPosition(new Vector3())
+  return Math.hypot(spot.x - x, spot.z - z) < reach
+}
+
 // A phone has less memory, so each of its rooms waits until somebody comes near. `prepare` the
 // next one on the way there, before anybody looks inside. Running there from this far takes ten
 // seconds, about as long as a slow phone needs to furnish the largest one in its pauses.
 export function roomsAhead(rooms, prepare, reach = 120) {
   const left = new Map(rooms.map(room => [room, room.at.getWorldPosition(new Vector3())]))
   let busy = false
-  return ({ x, z }) => {
+  return ({ x, z }, limit = reach) => {
     if (busy) return
-    let room, near = reach
+    let room, near = Math.min(reach, limit)
     for (const [each, at] of left) {
       const gap = Math.hypot(at.x - x, at.z - z)
       if (gap < near) [room, near] = [each, gap]

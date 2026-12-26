@@ -7,6 +7,8 @@ import { classicPrint, prepareClassics } from '../src/classicPrint.js'
 import { groceryShelves } from '../src/marketShelves.js'
 import { installMarket } from '../src/marketInterior.js'
 import { installSunShop } from '../src/sunInterior.js'
+import { roomAtStart, roomsAhead } from '../src/warmUp.js'
+import { allStalls } from '../src/wares.js'
 import * as aptekaStock from '../src/aptekaStock.js'
 import * as krasnoeStock from '../src/krasnoeStock.js'
 import * as sweetShopStock from '../src/sweetShopStock.js'
@@ -39,6 +41,61 @@ const photos = { lemonade: new THREE.Texture(), korochki: new THREE.Texture() }
 const market = openShop(installMarket, surface, new THREE.Texture(), photos)
 const sun = openShop(installSunShop, surface)
 const { slots, width, height } = classicPrint(surface)
+
+test('starting a walk by a shop prepares the nearby room, but browsing the map leaves it alone', () => {
+  const street = new THREE.Group(), at = new THREE.Group()
+  street.position.set(1300, 20, 300)
+  street.rotation.y = Math.PI / 2
+  street.add(at)
+  at.position.set(0, 15, 10)
+  const room = { at, reach: 48 }, start = { mode: 'walk', x: 1357, z: 300 }
+  assert.ok(roomAtStart(room, start), 'use the actual street position, regardless of floor')
+  assert.ok(!roomAtStart(room, { ...start, x: 1359 }))
+  for (const mode of ['map', 'aerial']) assert.ok(!roomAtStart(room, { ...start, mode }))
+  assert.ok(!roomAtStart({}, start))
+})
+
+test('a map pick prepares only the closest doorway and walking takes up the same queue', async () => {
+  const asked = [], rooms = [60, 18, 36].map(x => {
+    const at = new THREE.Group()
+    at.position.x = x
+    return { at }
+  })
+  const ahead = roomsAhead(rooms, async room => { asked.push(room.at.position.x) })
+  ahead({ x: -50, z: 0 }, 48)
+  assert.deepEqual(asked, [])
+  ahead({ x: 16, z: 0 }, 48)
+  await new Promise(setImmediate)
+  assert.deepEqual(asked, [18])
+  ahead({ x: 16, z: 0 })
+  assert.deepEqual(asked, [18, 36])
+})
+
+test('approaching the supermarket fits one shelf at a time and entering finishes the same stock', () => {
+  const scene = new THREE.Scene(), update = installMarket(scene, surface, new THREE.Texture(), photos)
+  const root = scene.children[0], outside = root.children.length
+  const before = allStalls().length, ahead = update.furnish.ahead()
+  let goods = 0, largest = 0
+  while (goods <= 8000 && !ahead.next().done) {
+    const count = allStalls()[before]?.goods.length ?? 0
+    largest = Math.max(largest, count - goods)
+    goods = count
+  }
+  assert.ok(goods > 8000 && largest < 750, `up to ${largest} items at once`)
+  assert.equal(root.children.length, outside, 'no half-filled room in view')
+  update(root.position, { x: 0, z: 0, mode: 'walk' }, 0)
+  assert.ok(ahead.next().done)
+  const meshes = []
+  scene.traverse(mesh => { if (mesh.isMesh) meshes.push(mesh) })
+  assert.equal(meshes.length, market.meshes.length)
+  for (const [i, mesh] of meshes.entries()) {
+    const expected = market.meshes[i]
+    assert.deepEqual(mesh.instanceMatrix?.array, expected.instanceMatrix?.array)
+    assert.deepEqual(mesh.instanceColor?.array, expected.instanceColor?.array)
+    for (const key of ['printRect', 'span', 'gloss'])
+      assert.deepEqual(mesh.geometry.attributes[key]?.array, expected.geometry.attributes[key]?.array)
+  }
+})
 
 test('every classic has its own packet and price card on one sheet', () => {
   assert.equal(new Set(products.map(([key]) => key)).size, products.length)

@@ -172,7 +172,7 @@ import { approaches, routePlants } from './okunovka.js'
 import { asset, binary } from './assets.js'
 import { picturePlan, pictures } from './pictures.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawLater, drawn, largeFacades, lightsOf, nearestFirst, prepareFacades, roomsAhead, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawLater, drawn, largeFacades, lightsOf, nearestFirst, prepareFacades, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -1302,8 +1302,13 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     let surfaces
     return { make, at: make.at, ahead: make.ahead, dry: () => Promise.all([painting?.dry(60000), make === updateMarket.furnish && stocked.catch(() => {})]), get surfaces() { return surfaces ??= surfacesOf([make()].flat(), known) } }
   }
-  const furnishAhead = small && !software ? roomsAhead(rooms, async make => {
-    await drawLater(renderer, scene, camera, queue, () => [], [madeLater(make)])
+  // Keep the same surface list if a room at the start is drawn again on approach.
+  const nearby = small ? rooms.map(madeLater) : []
+  const furnishAhead = small ? roomsAhead(nearby, async room => {
+    // A software renderer can still fit shelves in idle time. Leave the
+    // extra offscreen draws to devices with a graphics card.
+    if (software) await inSlices(room.ahead())
+    else await drawLater(renderer, scene, camera, queue, () => [], [room])
     // Hands and feet find the furniture from now on too.
     seen.refresh()
   }) : null
@@ -1327,16 +1332,15 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // The page has things of its own to do while the last programs compile and the last sheets
   // dry. It waits for them right before the first picture. `s` is where the visit begins.
   async function ready(s) {
-    const indoors = later.map(madeLater), spot = new T.Vector3()
     // What is in sight from the start has to be there now, and so do its programs.
-    const inSight = ({ make, at }) => make === showNewYear.furnish ? s.event === 'new-year' :
-      at && s.mode === 'walk' && at.getWorldPosition(spot).distanceTo({ x: s.x, y: spot.y, z: s.z }) < make.reach
-    if (inSight(madeLater(updateMarket.furnish))) await stocked
+    const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' : roomAtStart(make, s)
+    const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
+    if (roomAtStart(updateMarket.furnish, s)) await stocked
     for (const room of indoors) {
       const near = inSight(room)
       // Without the workers the page would paint the goods in the middle of the walk.
       if (!near && painting?.open) continue
-      for (const _ of room.ahead()) await rest()
+      await inTurns(room.ahead(), rest, 8)
       const { surfaces } = room
       if (near) for (const object of surfaces) queue.add(object, () => 0)
     }
@@ -1452,7 +1456,13 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     get unrolling() { return !!unrolling },
     get sloshing() { return flow.lively },
     resize,
-    expectWalk: arrival.expect,
+    expectWalk(x, z) {
+      const before = arrival.destination
+      arrival.expect(x, z)
+      // A map pick can put the walker straight at a door. Prepare only
+      // the nearest room already within sight, never a whole street.
+      if (arrival.destination && arrival.destination !== before) furnishAhead?.(arrival.destination, 48)
+    },
     ready,
     render,
     // What the first picture had to do without is there now. Returns true if there was anything, so it has to be drawn again.

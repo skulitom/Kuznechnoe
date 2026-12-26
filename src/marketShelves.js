@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { atOnce } from './frameBudget.js'
 import { bottleGlass, packages, packet, turned, wrappedBox } from './packShapes.js'
 import { classicDisplays } from './classicRange.js'
 import { classicStock } from './classicShelves.js'
@@ -42,7 +43,9 @@ export function groceryShelves(parent, surface, parts) {
 
   // Shop coordinates use depth into the shop. u runs along the shelf from
   // left to right for someone facing it, and v points out into the aisle.
-  function fill(type, x, d, nx, nd, length, front) {
+  // A long two-sided aisle has thousands of packs. Let a pause end after
+  // any shelf, keeping the same order and random stream as a direct visit.
+  function* fillShelves(type, x, d, nx, nd, length, front) {
     const short = length < 1
     const put = (u, y, v, w, h, l, color) =>
       box(x - nd * u + nx * v, y, d + nx * u + nd * v, nx ? l : w, h, nx ? w : l, color)
@@ -76,6 +79,7 @@ export function groceryShelves(parent, surface, parts) {
           // Lower shelves are seen from above, as far as the third row.
           deep: base < 1 ? 3 : 2,
         })
+        if (!short) yield
       }
       return
     }
@@ -144,6 +148,7 @@ export function groceryShelves(parent, surface, parts) {
           }
         }
       }
+      if (!short) yield
     }
   }
 
@@ -154,6 +159,6 @@ export function groceryShelves(parent, surface, parts) {
   function finish() {
     for (const _ of steps());
   }
-  return { fill, steps, finish, classics }
+  return { fill: (...args) => atOnce(fillShelves(...args)), fillShelves, steps, finish, classics }
 }
 

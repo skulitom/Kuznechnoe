@@ -111,29 +111,35 @@ export function packages(parent, name, map, side = new T.Vector4()) {
     if (!batches.has(shape)) batches.set(shape, [])
     return [shape, batches.get(shape).push(item) - 1]
   }
-  // One shape after another, for whoever has to pause in between.
+  // Several thousand packs can share a shape. Write the attributes with
+  // the matrices, and only attach the mesh once all its packs are ready.
   function* steps(shapes, bare) {
-    const material = finishMaterial(map, side), unprinted = [0, 0, 0, 0]
+    const material = finishMaterial(map, side), full = [0, 1]
     const obj = new T.Object3D(), tint = new T.Color()
     obj.rotation.order = 'YXZ'
     for (const [shape, list] of batches) {
       const geo = shapes[shape]
       if (!geo.hasAttribute('normal')) geo.computeVertexNormals()
-      const attribute = (key, size, value) => geo.setAttribute(key,
-        new T.InstancedBufferAttribute(new Float32Array(list.flatMap(value)), size))
-      attribute('gloss', 1, item => item.gloss * item.gain)
-      attribute('printRect', 4, item => bare?.has(shape) ? unprinted : item.uv)
-      attribute('span', 2, item => item.span ?? [0, 1])
+      const printed = !bare?.has(shape)
+      const gloss = new Float32Array(list.length), rect = new Float32Array(4 * list.length), span = new Float32Array(2 * list.length)
+      geo.setAttribute('gloss', new T.InstancedBufferAttribute(gloss, 1))
+      geo.setAttribute('printRect', new T.InstancedBufferAttribute(rect, 4))
+      geo.setAttribute('span', new T.InstancedBufferAttribute(span, 2))
       const mesh = new T.InstancedMesh(geo, material, list.length)
       mesh.name = name + ' · ' + shape
-      list.forEach((v, i) => {
+      for (let i = 0; i < list.length; i++) {
+        if (i && i % 256 === 0) yield
+        const v = list[i]
+        gloss[i] = v.gloss * v.gain
+        if (printed) rect.set(v.uv, i * 4)
+        span.set(v.span ?? full, i * 2)
         obj.position.set(v.x, v.y, -v.d)
         obj.rotation.set(v.tilt ?? 0, v.angle, 0)
         obj.scale.set(...v.scale)
         obj.updateMatrix()
         mesh.setMatrixAt(i, obj.matrix)
         mesh.setColorAt(i, tint.set(v.tint ?? 0xffffff).multiplyScalar(v.gain))
-      })
+      }
       parent.add(mesh)
       meshes.set(shape, mesh)
       yield
