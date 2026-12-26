@@ -2,9 +2,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
+import { site, squareRing } from '../src/allotmentPlan.js'
 import { ascentGround } from '../src/ascentGround.js'
+import { carPlan } from '../src/carPlan.js'
 import { roadLampSites } from '../src/lampPosts.js'
-import { bankWalks, utilityPoles } from '../src/novostroyekAscent.js'
+import { mappedRoads } from '../src/mappedRoads.js'
+import { bankWalks, slopeCars, utilityPoles } from '../src/novostroyekAscent.js'
 import { trunkRadius } from '../src/woodFloorPlan.js'
 import { linePaint, novostroyekRoad, novostroyekVerges, shoulderTone } from '../src/novostroyekRoad.js'
 import {
@@ -37,7 +40,7 @@ const lane = (x, z) => Math.min(...others.map(([line, width]) => distance(x, z, 
 const walls = town.buildings.filter(([, ring]) => ring.some(([x, z]) => street(x, z) < 60)).map(([, ring]) => ring)
 const { trees, bushes } = townGrowth(town), blocks = townBlocks(town)
 
-test('a walker on either edge of the Forty Steps shortcuts clears the pines and poles', () => {
+test('a walker on either edge of the Forty Steps shortcuts clears the pines, poles and parked cars', () => {
   const plants = { trees: [], grass: [], shrubs: [] }, skip = () => {}
   ascentGround({
     H, plants, strip: skip, apron: { face: skip }, rod: skip, cable: skip,
@@ -45,12 +48,33 @@ test('a walker on either edge of the Forty Steps shortcuts clears the pines and 
   })
   const pines = plants.trees.filter(([, , , kind]) => kind === -4)
   assert.equal(pines.length, 6)
+  const cars = slopeCars.map(([x, z, a, , kind]) => {
+    const { length, width } = carPlan(x, z, a, kind, H)
+    return site(x, z, length, width, a)
+  })
   for (const [line, width] of bankWalks) {
     for (const [x, z, h] of pines)
       assert.ok(distance(x, z, line) > width / 2 + trunkRadius(h), [x, z, width])
     for (const [x, z] of utilityPoles)
       assert.ok(distance(x, z, line) > width / 2 + .133 + .19, [x, z, width])
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = line[i - 1], [x, z] = line[i]
+      const tread = site((a + x) / 2, (b + z) / 2, Math.hypot(x - a, z - b), width, Math.atan2(z - b, x - a))
+      for (const car of cars) assert.ok(!tread.overlaps(car, .42), [x, z, car.x, car.z])
+    }
   }
+})
+
+test('the worn path behind No. 4 keeps its mapped waypoints and clears the power pole', () => {
+  const road = town.roads.find(([[[x, z]]]) => x === 1195.2 && z === 87.2)
+  const strips = []
+  mappedRoads([road], { strip: (_, line, width) => strips.push([line, width]) }, { data: town, H })
+  assert.equal(strips.length, 1)
+  const [[line, width]] = strips
+  for (const [x, z] of road[0].slice(1)) assert.ok(distance(x, z, line) < .01, [x, z])
+  const pole = town.lines.flatMap(([points, high]) => high ? [] : points).find(([x, z]) => x === 1203 && z === 107.5)
+  for (const [x, z] of squareRing(...pole, .12))
+    assert.ok(distance(x, z, line) > width / 2 + .19, [x, z])
 })
 
 test('the drawn line follows the mapped street', () => {

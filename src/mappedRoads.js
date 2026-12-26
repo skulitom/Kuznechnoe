@@ -179,7 +179,10 @@ export function mappedRoads(roadLines, paving, { data, H, axes, hillside, frame,
     // From the top tread to the junction the walking line is on the
     // raised gravel parking area. Only the continuation needs a path.
     if (w < 2 && line[0][0] === 1195.2 && line[0][1] === 87.2) {
-      strip(footway, line.slice(1), w + 0.53, 0.048, 0xb4a696, 2.9)
+      // Ease the worn edge around the end pole of the power line.
+      const path = line.slice(1)
+      path.splice(2, 0, [1199.96, 106.52], [1202.14, 108.59], [1204.67, 110.23])
+      strip(footway, path, w + 0.53, 0.048, 0xb4a696, 2.9)
       continue
     }
     if (w === 4 && line[0][0] === 933.5 && line[0][1] === -35.6) continue // paved by gagarinaCourt
