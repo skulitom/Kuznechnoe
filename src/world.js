@@ -718,7 +718,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   await rest()
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H), exterior)
   drawNear(renderer, limitRidges.land)
-  drawStretches(renderer, scene, limitRidges.land)
+  drawStretches(renderer, scene, limitRidges.land, software)
   queue?.guard(scene)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const gatherMist = mistOver(climate, async () => {

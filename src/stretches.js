@@ -18,7 +18,6 @@ const coarseStep = 3 * 128
 const stride = 1, turn = 2 * Math.PI / 180, straight = 1 + 2 * Math.cos(turn)
 // Room for raised snow and for what sways in the wind.
 const slack = .5
-const questions = 300, interiorQuestions = 72
 
 // Six numbers for each stretch, and at the end the room of all of them.
 export function roomsAlong(list, { array, itemSize }, step = groundStep) {
@@ -97,7 +96,11 @@ export function gridFaces(n) {
   return faces
 }
 
-export function drawStretches(renderer, scene, land) {
+export function drawStretches(renderer, scene, land, software = false) {
+  // With software rasterization, checking many more strips on the first
+  // frame is cheaper than drawing hidden ones for several frames.
+  const questions = software ? 5000 : 300, interiorQuestions = software ? 3000 : 72
+  const measurements = software ? 24 : 1
   const frustum = new T.Frustum(), view = new T.Matrix4(), hull = new T.Box3(), eye = new T.Vector3()
   // Four numbers for each side of the view, and which of them cut through the shape in question.
   const sides = new Float64Array(24), cutting = new Int32Array(6)
@@ -105,7 +108,7 @@ export function drawStretches(renderer, scene, land) {
   const place = new T.Matrix4(), lens = new T.Matrix4()
   let round = 0, revision = 0, cuts = 0
   // The picture that is being drawn, and what has been done for it.
-  let camera = null, frame = -1, apart = false, asked = 0, interior = 0, measured = false, open = false
+  let camera = null, frame = -1, apart = false, asked = 0, interior = 0, measured = 0, open = false
 
   function holds({ matrixWorld: { elements: a }, projectionMatrix }) {
     const b = place.elements
@@ -120,7 +123,7 @@ export function drawStretches(renderer, scene, land) {
     apart = !!renderer.getRenderTarget()
     if (apart) return
     asked = interior = 0
-    measured = false
+    measured = 0
     if (round && holds(camera)) return
     round++
     revision = land.revision
@@ -172,14 +175,14 @@ export function drawStretches(renderer, scene, land) {
     for (let k = 0; k < cuts; k++) if (inmost(boxes, 6 * i, cutting[k]) + margin < 0) return false
     return !revision || mesh.isLineSegments || !covered(room, i, mesh, inside)
   }
-  // One new shape for each picture, because it takes a while.
+  // Bound the work of measuring newly encountered lists, even on software.
   function roomOf(geometry, ground) {
     const { index, attributes: { position } } = geometry, room = rooms.get(geometry)?.get(index)
     const step = !ground ? ordinary : index.count < least ? coarseStep : groundStep
     if (room || index.count < 2 * step || !atHand(position) || !atHand(index)) return room
-    if (measured) open = true
+    if (measured >= measurements) open = true
     else {
-      measured = true
+      measured++
       measure(geometry, step)
       return rooms.get(geometry).get(index)
     }
@@ -190,7 +193,8 @@ export function drawStretches(renderer, scene, land) {
     const ground = mesh.material.userData.terrain
     // What was chosen, from which list of faces, and in which round.
     let list, room, chosen = 0, start = 0, count = Infinity, original
-    const extra = cables ? new Int32Array(4) : ground ? new Int32Array(2) : null
+    const split = ground || (software && !mesh.material.transparent && !geometry.groups.length)
+    const extra = cables ? new Int32Array(4) : split ? new Int32Array(2) : null
     let used = 0
     function resume(from, to, step) {
       extra[used++] = from * step

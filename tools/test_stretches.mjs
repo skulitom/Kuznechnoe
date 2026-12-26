@@ -318,3 +318,20 @@ test('turns can find hills inside a tile without using up the end checks or hidi
   land.revision++
   assert.deepEqual(draw(.12), [[0, 102]])
 })
+
+test('software can skip a hidden middle stretch of several new streets on the first frame', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 400), step = 3 * 1024
+  const { renderer, draw } = painter(scene), resumes = []
+  for (let i = 0; i < 4; i++) {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute([-1, 0, -40, 1, 0, -40, 1, 1, -40, -1, 0, 40, 1, 0, 40, 1, 1, 40], 3))
+    geo.setIndex(Array.from({ length: 6 * step }, (_, j) => j % 3 + (j >= step && j < 5 * step ? 3 : 0)))
+    scene.add(new T.Mesh(geo, new T.MeshLambertMaterial()))
+  }
+  renderer.renderBufferDirect = (eye, where, g) => resumes.push({ ...g.drawRange })
+  drawStretches(renderer, scene, flat, true)
+  for (const part of draw(camera).values()) assert.deepEqual([part.start, part.end], [0, step])
+  assert.deepEqual(resumes, Array(4).fill({ start: 5 * step, count: step }))
+  for (const part of draw(camera, {}).values()) assert.equal(part.share, 1, 'full mirror')
+  assert.equal(resumes.length, 4)
+})
