@@ -48,6 +48,16 @@ export const acts = ['sit', 'wash', 'lie', 'doze', 'stretch', 'dash', 'stalk', '
 export const [sit, wash, lie, doze, stretch, dash, stalk, irritated, startled, groom, nuzzle, carry, give] = acts.keys()
 export const stretching = 1.9
 
+// A warm, familiar place at the end of a particular street. Visitors
+// who only come out in snow or rain look for shelter instead.
+export const napSites = {
+  Ryzhik: 'forecourt', Busya: 'office', Dymok: 'Dymok', Marusya: 'Marusya',
+  Barsik: 'shopSteps', Persik: 'picnic', Sonya: 'clearing', Sima: 'causeway',
+  Luchik: 'bust', Tuman: 'allotments', Luna: 'birches', Iskra: 'garden', Nochka: 'playground',
+}
+const pairs = [['Iskra', 'Luchik'], ['Dymok', 'Luchik'], ['Ryzhik', 'Iskra'], ['Ryzhik', 'Kaplya']]
+export const companions = (a, b) => a !== b && pairs.some(pair => pair.includes(a) && pair.includes(b))
+
 const between = (random, low, high) => low + (high - low) * random()
 
 // How good the spot is for lying down: warm and dry, best of all in the sun.

@@ -3,9 +3,9 @@ import { raining } from './conditions.js'
 import { inRange } from './disturbance.js'
 import { stepwise } from './frameBudget.js'
 import { birchSprig, catLighting, catModel, petModel, strideLength, trotLength, turnRadius } from './catModel.js'
-import { acts, angling, carry, comfort, dash, doze, fright, give, groom, interest, irritated, keen, lie, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
+import { acts, angling, carry, comfort, companions, dash, doze, fright, give, groom, interest, irritated, keen, lie, napSites, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
 import { catCall, cries, cryKinds, mouthAt } from './catVoice.js'
-import { catPaths, junctions } from './catPaths.js'
+import { catPaths, distancesFrom, junctions } from './catPaths.js'
 import { pathLift } from './footpaths.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
@@ -201,6 +201,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   const pace = 0.76 + (index * 0.07) % 0.18
   const phase = index * 2.4
   let home = original, start = home.site || home.name
+  let territory = distancesFrom(exits, start)
   // What only the host decides needs no dice that everybody shares.
   const roll = given ?? Math.random
   const c = living({ ...home, lighting: catLighting(), move, leave, told, follow: hear, petted, standing }, roll)
@@ -223,6 +224,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       link = null
       home = place
       start = home.site
+      territory = distancesFrom(exits, start)
       reset()
       standing()
       c.news = true
@@ -272,11 +274,15 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   // or a busy junction is a good place to sit and then double back.
   const destination = () => direction > 0 ? link.to : link.from
   const atHome = site => cats.some(cat => cat.name === site)
+  const favourite = site => napSites[c.name] === site && sky.season !== 3 &&
+    sky.weather && !raining(sky.weather) && sky.weather !== 'snow'
+  const outside = site => territory.get(site) > 85 &&
+    territory.get(direction > 0 ? link.from : link.to) < territory.get(site)
   // Carry a stride through a gentle bend. At a fork, a sharp turn or a
   // resting place, slow enough to plant the paws before changing direction.
   function through() {
     const site = destination(), routes = exits.get(site)
-    if (atHome(site) || routes.length !== 2) return false
+    if (atHome(site) || favourite(site) || outside(site) || routes.length !== 2) return false
     const onward = routes[0] === link ? routes[1] : routes[0]
     if (onward.users) return false
     const forward = onward.from === site
@@ -287,15 +293,33 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     const site = destination()
     const open = exits.get(site).filter(edge => !edge.users)
     link.users--
-    const picked = open.length ? open[Math.floor(random() * open.length)] : link
+    // After a long ramble prefer the fork back towards the home patch.
+    // Use the usual shared roll so a guest takes the same turn.
+    const choice = open.length ? random() : 0
+    let picked = open.length ? open[Math.floor(choice * open.length)] : link
+    const homeward = territory.get(site)
+    if (c.act !== dash && homeward > 85 && choice < smooth(homeward, 85, 190)) {
+      const cost = edge => edge.length + territory.get(edge.from === site ? edge.to : edge.from)
+      for (const edge of open) if (cost(edge) < cost(picked)) picked = edge
+      // The way back can also be the one we came by. Only turn back
+      // at a junction where the cat has already slowed down.
+      if ((open.length > 1 || outside(site)) && !link.users && cost(link) < cost(picked)) picked = link
+    }
+    const returning = picked === link
     follow(next && exits.get(site).includes(next) ? next : picked, site)
     next = null
-    if (!open.length || atHome(site)) {
+    if (returning || atHome(site) || favourite(site)) {
       const seconds = 5 + random() * 9, more = 15 + random() * 22
       // Whoever has just been chased goes on around the corner.
       if (c.act !== dash) {
         remaining = more
-        settle(seconds, lead)
+        if (favourite(site) && link.users === 1) {
+          rest = 14 + 26 * c.nature.lazy
+          if (lead) {
+            c.become(doze)
+            c.news = true
+          }
+        } else settle(seconds, lead)
       }
     }
   }
@@ -720,7 +744,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
         // Friends meet on the lane at dusk. Elsewhere an occasional pair
         // gets close enough for one to wash the other's forehead.
         if (gap > .75 && gap < 6.5 && !raining(sky.weather) && !other.stroked &&
-            (dusk[c.name] && dusk[other.name] || roll() < .24)) {
+            (companions(c.name, other.name) || roll() < .24)) {
           met = 80
           other.greet(c, 22)
           visit = { phase: 'groom', other, track: [[c.x, c.z]], left: 16, together: 0 }
@@ -733,7 +757,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
         }
         const seconds = 3.5 + 4 * roll()
         for (const [one, two] of [[c, other], [other, c]]) one.greet(two, seconds + 1.5 * roll())
-        if (roll() < .5) say('trill')
+        if (companions(c.name, other.name) || roll() < .5) say('trill')
         return
       }
     }

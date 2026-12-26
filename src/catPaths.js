@@ -165,6 +165,20 @@ const links = [
   ['shedBend', 'kennelLane', 'gravel', [1247.5, 180.8], [1249.2, 190], [1250.4, 196]],
 ]
 
+// Distance by paths matters on opposite sides of a fence. Make one small
+// table per home, shared by the cats' route choices and their return trips.
+export function distancesFrom(exits, site) {
+  const best = new Map([[site, 0]]), queue = [site]
+  for (const at of queue) for (const street of exits.get(at)) {
+    const end = at === street.from ? street.to : street.from
+    const distance = best.get(at) + street.length
+    if (distance >= (best.get(end) ?? Infinity)) continue
+    best.set(end, distance)
+    queue.push(end)
+  }
+  return best
+}
+
 export function catPaths(homes) {
   const sites = { ...junctions }
   for (const c of homes) sites[c.name] = [c.x, c.z]

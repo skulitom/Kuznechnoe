@@ -63,3 +63,16 @@ test('a fright interrupts a present without leaving it at the player’s feet', 
   run(10)
   assert.ok(!c.sprig && !c.gift)
 })
+
+test('Ryzhik naps at his forecourt in dry weather and keeps walking in rain', () => {
+  for (const weather of ['clear', 'rain']) {
+    const pets = neighbourhoodCats(new Scene(), flat, undefined, () => .5)
+    const s = { mode: 'walk', x: 0, z: 0, yaw: 0, weather, timeOfDay: 'daytime', season: 1 }
+    for (let i = 0; i < 20 * 30; i++) pets.step(s, dt)
+    const c = pets.roaming[0]
+    if (weather === 'clear') {
+      assert.ok(c.sleep > .9)
+      assert.ok(Math.hypot(c.x - 1203.5, c.z - 77) < .01)
+    } else assert.ok(!c.sleep && c.z < 76)
+  }
+})
