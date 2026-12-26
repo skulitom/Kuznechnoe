@@ -192,8 +192,10 @@ const shaped = ({ geometry }) => !!geometry?.attributes.position
 // including the view behind the walker. Leave the answers for queue.begin().
 export function visiblePrograms(renderer, camera, scene, prepare) {
   const known = new WeakMap(), lit = lightsOf(scene)
-  return function* () {
-    const pending = [scene]
+  // Small stand-ins can go first. Their real meshes share the same material
+  // and program kind, so the subsequent scene walks skip those requests.
+  return function* (roots = [scene]) {
+    const pending = roots.slice().reverse()
     let sent = false, visited = 0
     while (pending.length) {
       if (++visited % 128 === 0) yield

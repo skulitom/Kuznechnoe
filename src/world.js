@@ -209,33 +209,57 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const [data, elevation, beyond] = await geography
   await progress.stage('terrain')
   const raw = new Int16Array(elevation)
-  const { H, bog, paved, roads, streams, landKind, nearHouse } = walkingTerrain(raw, data)
-  assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
-  assets.bog.magFilter = T.LinearFilter
-  assets.bog.minFilter = T.LinearMipmapLinearFilter
-  assets.bog.generateMipmaps = true
-  assets.bog.needsUpdate = true
   const season = { value: new T.Vector3() }
   const { sun, ambient, updateShadows } = worldLights(display)
   const overcast = { value: 0 }
   const climate = atmosphere(shadowSheet, calm)
   const dome = sky(scene, overcast, season, climate)
+  const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
+  // A browser that makes programs only one after another gets the mist at once. Later on
+  // the walk would stop for each of them.
+  const materials = outdoorMaterials(climate, misty || !parallel)
+  const output = sceneOutput(renderer, materials.prepare, materials.variant)
+  function dress(object) {
+    if (object !== dome) materials.outside(object.material)
+    for (const material of [object.material].flat()) output.prepare(material)
+  }
+
+  // The programs need the texture handles, but no pixels or vertices yet.
+  // Send them before grading the survey so the driver can work during that pass.
+  assets.bog = new T.DataTexture()
+  const tracks = trackTexture(painting)
+  assets.grits = gritTexture(painting, small || software ? 512 : 1024)
+  const shade = treeShade()
+  const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
+  let queue = parallel ? programQueue(renderer, camera, lightsOf(scene)) : null
+  const link = parallel ? null : visiblePrograms(renderer, camera, scene, dress)
+  if (parallel) {
+    for (const tile of samples) {
+      dress(tile)
+      queue.add(tile, () => 0)
+    }
+    queue.ask(Infinity)
+  } else await inTurns(link(samples))
+  await breathe()
+
+  const { H, bog, paved, roads, streams, landKind, nearHouse } = walkingTerrain(raw, data)
+  assets.bog.image = { data: bog.mask, width: bog.size, height: bog.size }
+  assets.bog.magFilter = T.LinearFilter
+  assets.bog.minFilter = T.LinearMipmapLinearFilter
+  assets.bog.generateMipmaps = true
+  assets.bog.needsUpdate = true
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
   // The paving at the staircases came later. What is sown before it keeps its place and gets trimmed.
   const doorways = [...pavedYards(data), forkMouth], trodden = roadIndex([...paved, ...doorways])
   const ground = groundCrew({ ...data, doorways, trails: streams.trails }, paved, raw, () => streams, digger && (() => digger))
   woodland.then(ground.survey, () => {})
   await breathe()
-  const tracks = trackTexture(painting)
-  assets.grits = gritTexture(painting, small || software ? 512 : 1024)
   barkTexture(painting)
   branchAtlas(painting)
-  const shade = treeShade()
-  const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
   // In each pause from here on, send the graphics card one picture that is ready.
   // Ask for some of the programs too, once they are known. The graphics card takes one
   // thing after another, and the page stands still while too much is waiting there.
-  let queue = null, upTo = 0, walls
+  let upTo = 0, walls
   const inView = firstView(places, innerWidth / innerHeight), shadowed = new Set()
   function rest() {
     // What has been built since the last pause. All of it is looked through again now and then.
@@ -254,29 +278,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   await rest()
   const levels = waterLevels(data.lakes)
   const lake = water(scene, levels, coast, season, small, streams, overcast, tracks, climate.flashlight, camera, climate.fires, climate.mist)
-  const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
-  // A browser that makes programs only one after another gets the mist at once. Later on
-  // the walk would stop for each of them.
-  const materials = outdoorMaterials(climate, misty || !parallel)
-  const output = sceneOutput(renderer, materials.prepare, materials.variant)
-  function dress(object) {
-    if (object !== dome) materials.outside(object.material)
-    for (const material of [object.material].flat()) output.prepare(material)
-  }
   function list(object) {
     if (!object.material) return
     dress(object)
     queue.add(object, inView)
-  }
-  // Start the expensive terrain programs while the CPU builds the town.
-  if (parallel) {
-    for (const tile of samples) {
-      materials.prepare(tile.material)
-      output.prepare(tile.material)
-      renderer.compile(tile, camera, scene)
-    }
-    gl.flush()
-    queue = programQueue(renderer, camera, lightsOf(scene))
   }
   await images.forTown(alone || !painting?.open)
   assets.stonemason = statue
@@ -307,7 +312,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   else if (roomy && !nextSheet) walls = largeFacades(renderer, scene)
   await rest()
   // Most programs are known by now. Let them compile during the planting.
-  const link = parallel ? null : visiblePrograms(renderer, camera, scene, dress)
   async function gather() {
     if (link) await inTurns(link(), rest, 16)
     else {

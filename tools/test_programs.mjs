@@ -90,6 +90,32 @@ function visit() {
   }
 }
 
+test('terrain samples link before the survey without submitting the same program for every tile', () => {
+  const street = new T.Scene(), camera = new T.PerspectiveCamera()
+  const samples = [thing('north'), thing('south')]
+  const tiles = samples.flatMap(sample => [sample.clone(), sample.clone()])
+  for (const parallel of [false, true]) {
+    const card = pretendCard(), submitted = [], { compile } = card
+    card.compile = root => { submitted.push(root); compile.call(card, root) }
+    const queue = programQueue(card, camera, street, 4)
+    const link = visiblePrograms(card, camera, street, () => {})
+    function send(objects) {
+      if (parallel) {
+        for (const object of objects) queue.add(object, () => 0)
+        queue.ask(Infinity)
+      } else Array.from(link(objects))
+    }
+    street.clear()
+    send(samples)
+    assert.deepEqual(card.asked, ['north', 'south'])
+    assert.ok(card.info.programs.every(program => !program.looked))
+    street.add(...tiles)
+    send(parallel ? tiles : undefined)
+    assert.equal(submitted.length, 2)
+    assert.ok(card.info.programs.every(program => !program.looked))
+  }
+})
+
 test('a renderer without parallel compilation starts both directions in steps without asking for results', () => {
   const card = pretendCard(), scene = new T.Scene(), camera = new T.PerspectiveCamera()
   const street = thing('street'), row = new T.InstancedMesh(street.geometry, street.material, 2)
