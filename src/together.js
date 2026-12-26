@@ -143,7 +143,7 @@ export function together({ journal, bagSaved, keepSky, world, s, player, ground,
   // Whether anybody stands on the shoulders of someone at this spot.
   const carries = p => [s, ...others].some(q => q !== p && q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 1)
   function busy() {
-    return s.swimming || player.climbing || world.cats.petting || s.binoculars
+    return s.swimming || player.climbing || world.cats.petting || s.binoculars || !!s.seat?.cycle
   }
   function wave() {
     if (s.mode !== 'walk' || modal.open || waving || busy()) return

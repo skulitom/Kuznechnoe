@@ -692,7 +692,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   cairns(scene, floor, season, assets)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
   const showSmoke = chimneySmoke(scene, flues, reduced || calm, roof.vents)
-  const neighbours = neighbourhood(scene, H, reduced || calm)
+  const neighbours = neighbourhood(scene, H, reduced || calm, addVisitor)
   const nextDoor = yardNeighbours(scene, H, reduced || calm)
   const locals = residents(scene, floor, reduced || calm, root => {
     root.traverse(o => { if (o.material) materials.prepare(o.material) })
@@ -769,7 +769,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showDrifts(state, camera.position, snow, visitors)
     // On the sled the rope is in both hands, and those belong to the body.
     const wall = mode === 'walk' && !at ? state.climb : null, edge = mode === 'walk' && !at ? state.press : null
-    showSnow(state, snow, !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot, showPoints?.sleeve)
+    showSnow(state, snow, !state.seat?.cycle && !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot, showPoints?.sleeve)
     if (sledding?.sleds.length || sledding?.tracks.pieces.length || showSled?.lively || state.ride) showSled ??= sledView(scene, roads, { reduced, ready: addVisitor })
     showSled?.(state, sledding, slot, figure, walkSurface, time)
     if (treads?.prints.length || treads?.paws.prints.length) showTreads ??= sandPrintView(scene, trodden)
@@ -790,7 +790,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showStones(loose?.stones)
     if (state.wave) showWave ??= waveView(camera)
     showWave?.(state.wave)
-    const nursed = mode === 'walk' && !at && !cats.petting && !state.binoculars && soreness(state) > 1 && state
+    const nursed = mode === 'walk' && !at && !cats.petting && !state.binoculars && !state.seat?.cycle && soreness(state) > 1 && state
     if (nursed) showSore ??= soreView(camera)
     showSore?.(nursed || null, slot, reduced)
     const paper = mode === 'walk' && !at && !cats.petting && !state.binoculars && !state.wave ? state.tear : null
@@ -807,7 +807,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     } : null, guard)
     const marks = points?.marks ?? []
     const pointing = mode === 'walk' && !showSnow.occupied() && !wall && !edge && !hang && !helping && !guard &&
-      !cats.petting && !paper && !nursed ? points?.hand : null
+      !cats.petting && !paper && !nursed && !state.seat?.cycle ? points?.hand : null
     if (marks.length || pointing) showPoints ??= pointView(scene, camera, distance, reduced)
     showPoints?.draw(marks, slot, innerHeight, pointing, time)
     // Use physical pixels and the final lens, including binoculars and seated views.
@@ -817,7 +817,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     )
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
     const driftingSmoke = showSmoke(camera, state, time)
-    const movingYards = neighbours(state, time)
+    const movingYards = neighbours(state, time, features.cycling, slot)
     const draining = drips(state, time)
     // A software renderer usually rests while the walker stands still.
     if (software) movingWindows = !indoors && (driftingSmoke || movingYards || draining || climate.windowTime.value >= 0 && nearHouse(x, z) < 40)

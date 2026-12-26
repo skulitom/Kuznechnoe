@@ -42,6 +42,7 @@ import { WalkKeys } from './walkKeys.js'
 import { walkKeyboard } from './walkKeyboard.js'
 import { shown, tune, tuning, tuningSheet } from './tuning.js'
 import { fishPlay } from './fishing.js'
+import { cyclePlay } from './cycling.js'
 import { sledPlay } from './sledding.js'
 import { ropePlay } from './ropes.js'
 import { ropeId } from './ropePlan.js'
@@ -157,6 +158,7 @@ import {
   Rocket,
   Bird,
   Check,
+  Bike,
   Fish,
   LoaderCircle,
   Sparkles,
@@ -446,7 +448,7 @@ let player,
   remedy,
   paperwork,
   seeds,
-  meals, toys, poppers, fishing, sledding, ropes, loose,
+  meals, toys, poppers, fishing, sledding, cycling, ropes, loose,
   kitchen,
   tea,
   music,
@@ -1040,6 +1042,7 @@ function fly(to) {
 // A map can cover the current walk without starting a new one. Keep the
 // walker's own seat, footing and camera while dismissing the old controls.
 function leave({ keepWalk = false } = {}) {
+  if (!keepWalk && s.seat?.cycle) cycling.park()
   views.remember(player)
   if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
@@ -1456,6 +1459,7 @@ function pickupTarget() {
   return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player) ?? tosses?.top())
 }
 function putInHand(item, pickup, origin) {
+  if (item && s.seat?.cycle) cycling.park()
   if (s.binoculars) lowerLens()
   friends.stopWave()
   campfire?.release()
@@ -1817,6 +1821,10 @@ function shelfOffer() {
 }
 const providers = [
   () => {
+    const what = cycling?.target()
+    return what && located('cycle', what, what, .24)
+  },
+  () => {
     const what = sledding?.target()
     return what && { kind: 'sled', what, off: 0 }
   },
@@ -1987,6 +1995,7 @@ const providers = [
 ]
 function offer() {
   if (s.mode !== 'walk' || !player) return
+  if (s.seat?.cycle) return { kind: 'cycle', what: 'park', off: 0 }
   // With a cushion of the sofa in both arms there is only one thing to do.
   if (fort?.carrying()) {
     const what = fort.target()
@@ -2025,6 +2034,23 @@ function interact(expected) {
   dirty = true
   if (!kind) return
   if (what === 'busy') return
+  if (kind === 'cycle') {
+    if (what === 'park') cycling.park()
+    else if (!cycling.mount(what.id)) return refuse()
+    standStill()
+    friends.moved()
+    prompt.clear()
+    syncJump()
+    el('status').hidden = true
+    if (s.seat?.cycle) hint('cycle', lastHand() === 'keys'
+      ? tr('W — ехать · A/D — поворот · S — тормоз · ЛКМ — звонок · E — слезть',
+        'W pedal · A/D steer · S brake · Click to ring · E park')
+      : lastHand() === 'pad' ? tr('Левый стик — ехать и рулить · RT — звонок · X — слезть',
+        'Left stick to pedal and steer · RT to ring · X to park')
+        : tr('Джойстик — ехать и рулить · Назад — тормоз · Коснитесь экрана для звонка',
+          'Stick to pedal and steer · Pull back to brake · Tap to ring'), 5500, 2)
+    return
+  }
   if (kind === 'strand') return strands.fire(what)
   if (kind === 'grandma') {
     if (grandma.use(what) && what !== 'read') reachOut()
@@ -2245,11 +2271,13 @@ function syncDoor() {
   }
   const button = el('shopDoor')
   const here = prompt.update(performance.now()), is = kind => here?.kind === kind && here.what
+  const cycle = is('cycle')
+  if (cycle && cycle !== 'park') ambience.expectCycle()
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
     dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), lump = is('lump'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bed = is('bed'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), strip = is('strip'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
-  const gliding = s.ride?.speed > 1.2 && finePointer()
+  const gliding = (s.ride?.speed > 1.2 || s.seat?.cycle?.speed > 1.2) && finePointer()
   const press = lastHand() === 'pad' ? 'X' : 'E', key = button.querySelector('kbd')
   if (key.textContent !== press) key.textContent = press
   button.classList.toggle('pad', press === 'X')
@@ -2265,11 +2293,14 @@ function syncDoor() {
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!beast || !!secret)
   button.classList.toggle('switch', !!secret)
-  button.classList.toggle('bench', !!seat || !!bed || !!bar || !!edge || !!rope || !!belay || !!snowy || !!lift)
+  button.classList.toggle('bench', !!cycle || !!seat || !!bed || !!bar || !!edge || !!rope || !!belay || !!snowy || !!lift)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   const site = is('strand'), pair = is('shoes')
-  if (is('grandma')) {
+  if (cycle) {
+    const name = cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bike, 17) + name
+  } else if (is('grandma')) {
     const act = is('grandma')
     const name = act === 'tea' ? tr('Чокнуться с бабушкой', 'Toast Grandma')
       : act === 'show' ? tr('Показать бабушке', 'Show Grandma')
@@ -2786,6 +2817,10 @@ function point(aim) {
 // a drag, and nothing at all in the middle of the view.
 function primaryAction(aim) {
   if (!canThrow() || s.fling < Infinity) return
+  if (s.seat?.cycle) {
+    if (cycling.ring()) friends.sound?.('bikeBell')
+    return
+  }
   if (tosses.charging) return tosses.cancel()
   if (s.tapes) return tapes(music.press())
   if (s.lens) return useLens(true)
@@ -3145,7 +3180,7 @@ function navigate(groundStep) {
       if (s.mode === 'walk' && mouse && e.button === 0) {
         const empty = !heldItem(s), locked = document.pointerLockElement === canvas
         if (!spark) primaryAction(locked ? undefined : null)
-        points = empty && !heldItem(s)
+        points = empty && !heldItem(s) && !s.seat?.cycle
         if (document.pointerLockElement === canvas) return
         lockMouse()
       } else layer.setPointerCapture(e.pointerId)
@@ -3563,7 +3598,7 @@ function navigate(groundStep) {
   window.addEventListener('pointermove', e => { if (padded && (nudged += Math.abs(e.movementX) + Math.abs(e.movementY)) > 80) playWith(false) }, true)
   const walk = walkFrame({
     s, reduced, surfaces: world?.surfaces, player, friends, ambience, bag, teacher, outing, dialLevel: () => dial?.level(),
-    heavy, snowmen, belaying, sledding, helping, climbing, groundStep,
+    heavy, snowmen, belaying, sledding, cycling, helping, climbing, groundStep,
     stepped() {
       touch.stepped()
       if (syncJump.shown !== thumbs()) syncJump()
@@ -3874,6 +3909,8 @@ async function start() {
   treads = sandPrints(s, player, groundAt)
   sledding = sledPlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
     drawn: underPaws, sound: ambience.forage, puff: snow.puff, splash })
+  cycling = cyclePlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
+    drawn: underPaws, empty: () => putInHand(null), sound: ambience.cycle, guest, ...homeMessages('bikes') })
   // Untouched snow, on land and on the lakes.
   const deepSnow = (x, z) => !indoors(x, z) && (player.waterAt(x, z) ? bareIce(x, z) : !onRink(x, z) && softGround(groundAt(x, z), s.season))
   angels = angelPlay({ s, player, reduced, friends: company, fires: campfire.around, guest,
@@ -3989,6 +4026,7 @@ async function start() {
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
     onSound(cue, friend) {
+      if (cue.kind === 'bikeBell') return ambience.cycle('ring', friend)
       if (cue.surface && !friend.roof) groundStep(friend, cue.pace, cue.landing, cue.surface)
       ambience.nearby(cue, friend, player.surface(s.x, s.z) + s.jump, player.onRoof)
     },
@@ -4039,7 +4077,7 @@ async function start() {
     summits: () => summits,
     walked: () => mapper,
     tea: () => tea,
-    home: () => ({ tape: music, sofa: fort, water: plumbing, snow: snowmen, ...(grandma && { grandma }) }),
+    home: () => ({ tape: music, sofa: fort, water: plumbing, snow: snowmen, bikes: cycling, ...(grandma && { grandma }) }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -4260,7 +4298,7 @@ async function start() {
         player, walkSurface: player.surface, slot: friends.slot, others: friends.others, things: friends.drops,
         blast: quarry.event, shells: fireworkShow.shells, crackers: petards, poppers,
         gathered: wild, drifting: fluff.seeds, meals, hearth: campfire, finds,
-        snow, snowmen, angels, sledding, treads, points, heavy, toys, ropes, belaying, loose,
+        snow, snowmen, angels, sledding, cycling, treads, points, heavy, toys, ropes, belaying, loose,
       })
       if (dirty) {
         const cat = syncDoor()
@@ -4316,6 +4354,7 @@ async function start() {
         ...(loose.stones.length && { stones: loose.stones.length }),
         fishing: fishing.status(),
         sledding: sledding.status(),
+        cycling: cycling.status(),
         ropes: ropes.status(),
         belay: belaying.status(),
         kitchen: kitchen.status(),

@@ -6,7 +6,7 @@ export const maxEarshot = 24
 const items = new Set(['wrapper', 'uncap', 'fizz', 'clink', 'crunch', 'munch', 'sip', 'tear', 'rustle', 'squirt', 'breath'])
 export const handCue = kind => items.has(kind)
 export function readCue(text) {
-  if (handCue(text)) return { kind: text }
+  if (text === 'bikeBell' || handCue(text)) return { kind: text }
   const match = /^(step|land) ([a-z]+) ([0-8])$/.exec(text)
   if (!match || !(match[2] === 'snow' || match[2] === 'ice' || surfaces.includes(match[2]))) return
   return { surface: match[2], pace: +match[3], landing: match[1] === 'land' }

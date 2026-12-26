@@ -29,6 +29,15 @@ export function worldCamera(camera, { H, floor = H, eye, treeAt, cats, reduced }
         z - Math.cos(yaw) * Math.cos(pitch),
       )
       seatView(state, camera.position, view)
+      // Sit just behind the cranks, with the handlebars in the lower view.
+      const cycle = state.seat?.cycle
+      if (cycle) {
+        const back = .2 * (1 - (state.seatMotion?.remaining ?? 0))
+        for (const point of [camera.position, view]) {
+          point.x += back * Math.sin(cycle.yaw)
+          point.z += back * Math.cos(cycle.yaw)
+        }
+      }
       // Whoever hangs on a tree moves with it in the wind.
       const held = !reduced && state.climb?.limbs.some(l => l.bark) ? state.climb : null
       if (held !== hugged.climb) hugged = { climb: held, tree: held && treeAt(held.x, held.z, 1.3) }
@@ -55,8 +64,8 @@ export function worldCamera(camera, { H, floor = H, eye, treeAt, cats, reduced }
     const { r, mode, target: at } = state
     let fov = aim(state, time, walkSurface, slot)
     // The view opens a little with the speed.
-    const riding = state.ride && mode === 'walk' && !reduced && !state.binoculars
-    const speed = riding ? T.MathUtils.smoothstep(state.ride.speed, 3, 13) : 0
+    const riding = mode === 'walk' && !reduced && !state.binoculars && (state.ride ?? state.seat?.cycle)
+    const speed = riding ? T.MathUtils.smoothstep(riding.speed, 3, 13) : 0
     const dt = Math.max(0, Math.min(.1, time - drawnAt))
     rush += (speed - rush) * (5 * dt)
     drawnAt = time
@@ -74,6 +83,7 @@ export function worldCamera(camera, { H, floor = H, eye, treeAt, cats, reduced }
       camera.updateProjectionMatrix()
     }
     camera.lookAt(view)
+    if (riding && state.seat?.cycle && !at) camera.rotateZ(.28 * riding.lean)
     if (state.ride?.last && mode === 'walk' && !at) {
       // On an upright phone the friend in front would fill the picture.
       const narrow = Math.max(0, Math.min(1, 2 * (1.05 - camera.aspect))), back = away + .1 * narrow, facing = state.seat?.yaw ?? state.yaw

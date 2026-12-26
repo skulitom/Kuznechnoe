@@ -4,7 +4,8 @@ import { gust } from './soundStage.js'
 import { raining } from './conditions.js'
 import { pieces } from './pickerModel.js'
 import { racks } from './cyclePlan.js'
-import { bicycle } from './cycleModel.js'
+import { bicycle, cycleModel } from './cycleModel.js'
+import { trailWalker } from './trailWalker.js'
 
 export { racks, bicycle }
 
@@ -80,22 +81,35 @@ export function parked(scene, H) {
     bike.position.set(x, (l + r) / 2 + .044, z)
     bike.visible = false
     scene.add(bike)
-    let present
-    return (s, time) => {
+    let present, moving
+    return (s, time, play) => {
       const d = hypot(s.x - x, s.z - z)
       if (d > 90) present = undefined
       else if (present == null) present = s.timeOfDay !== 'night' && s.season !== 3 && s.weather !== 'snow' &&
         !raining(s.weather) && (i !== 0 || Math.floor(time / 73) % 3 !== 2)
-      bike.visible = !!present
+      const left = play?.left(i), busy = play?.occupied(i)
+      const mine = s.mode === 'walk' && s.seat?.cycle?.id === i && s.seat.cycle
+      const here = mine || (!busy && left && hypot(s.x - left.x, s.z - left.z) < 90 && left)
+      bike.visible = !!present && !left && !busy
+      if (here) (moving ??= cycleModel(scene, tint)).pose(here)
+      if (moving) moving.visible = !!here
+      if (play) play.visible[i] = bike.visible || !!here && !mine
     }
   })
-  return (s, time) => { for (const visit of bikes) visit(s, time) }
+  return (s, time, play) => { for (const visit of bikes) visit(s, time, play) }
 }
 
-export function neighbourhood(scene, H, still) {
+export function neighbourhood(scene, H, still, ready = root => scene.add(root)) {
   const laundry = washing(scene, H, still), cycles = parked(scene, H)
-  return (s, time) => {
-    cycles(s, time)
+  let rider, last = 0
+  return (s, time, play, slot) => {
+    cycles(s, time, play)
+    const p = s.mode === 'walk' && !s.target && s.seat?.cycle
+    if (p && !rider) ready((rider = trailWalker(still, true)).root)
+    if (p) rider.update({ x: p.x, y: p.y, z: p.z, yaw: s.yaw, pitch: s.pitch, depth: 0,
+      crouch: 0, cycle: p, seatYaw: p.yaw, slot }, Math.min(.1, Math.max(0, time - last)), slot, null, true)
+    else rider?.update(null)
+    last = time
     return laundry(s, time)
   }
 }

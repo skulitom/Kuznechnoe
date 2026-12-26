@@ -107,6 +107,11 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
       ]
     : []
   const ideas = [
+    touch || pad
+      ? tr('Сядьте на велосипед у «Солнышка». Стик вперёд — крутить педали, вбок — рулить, назад — тормозить. Ещё раз назад — откатиться.',
+        'Ride a bicycle outside Solnishko. Push the stick forward to pedal, sideways to steer or back to brake. Pull back again to reverse.')
+      : tr('У «Солнышка» нажмите E у велосипеда, чтобы сесть или слезть. W — крутить педали, Shift — быстрее, A/D — рулить, S — тормозить, ещё раз S — откатиться. ЛКМ — звонок.',
+        'Press E by a bicycle outside Solnishko to ride or park. W pedals, Shift goes faster, A/D steer and S brakes. Press S again to reverse. Click to ring the bell.'),
     tr('Зайдите в озеро, чтобы поплыть. Зимой по льду можно ходить, но он скользкий.', 'Walk into a lake to swim. In winter you can cross the ice, but it is slippery.'),
     tr('Ракеты, огни, петарды и хлопушки бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers, firecrackers and party poppers are free upstairs at Solnishko.'),
     tr('В лесу, у скал и на окраинах спрятаны редкие ракеты: пять видов. Найденная появится снова с новым утром. Нашли — дождитесь темноты и позовите друзей.', 'Rare rockets are hidden in the woods, by the rocks and on the edge of town: five kinds. One you have found is back with a new morning. When you find one, wait for dark and call your friends.'),

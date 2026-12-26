@@ -13,7 +13,7 @@ import { aboard } from './stationPlan.js'
 
 export function walkFrame({
   s, reduced, surfaces, player, friends, ambience, bag, teacher, outing, dialLevel,
-  heavy, snowmen, belaying, sledding, helping, climbing, stepped, groundStep,
+  heavy, snowmen, belaying, sledding, cycling, helping, climbing, stepped, groundStep,
 }) {
   // Even while standing still, every door needs its turn before the walker tests the gaps.
   function surroundings(dt, moving) {
@@ -46,9 +46,9 @@ export function walkFrame({
     if (s.offer === 'belay') [x, z] = belaying.steer(x, z)
     // Hands need the faces of whatever stands close by.
     surfaces.prepareNear(s.x, s.z)
-    // On a sled they steer, push and brake.
-    if (sledding?.active) {
-      if (sledding.drive(dt, x, z)) {
+    const ride = s.seat?.cycle ? cycling : sledding?.active && sledding
+    if (ride) {
+      if (ride.drive(dt, x, z, fast)) {
         changed = true
         friends.moved()
       }

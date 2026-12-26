@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { cyclePlay } from '../src/cycling.js'
+import { parked, racks } from '../src/neighbourhood.js'
+import { shopLocal, curb } from '../src/shopPlan.js'
+import { passOn, position, readPosition } from '../src/walkParty.js'
+import { walkFrame } from '../src/walkFrame.js'
+import { terrain, visitor } from './land.mjs'
+
+const distance = (p, q) => Math.hypot(p.x - q.x, p.z - q.z)
+function rider(slot = 0) {
+  const { s, player } = visitor(...racks[0])
+  const scene = new T.Scene(), show = parked(scene, terrain)
+  const heard = [], others = [], sent = [], asked = []
+  const play = cyclePlay({ s, player, friends: () => others, slot: () => slot,
+    guest: () => slot > 0, send: row => sent.push(row),
+    ask: id => asked.push([id, JSON.parse(passOn(JSON.stringify(position(s, player))))]),
+    sound: (kind, p) => heard.push([kind, p.id]), empty() { s.food = null },
+  })
+  const draw = () => show(s, 0, play)
+  function approach(id, side = -1) {
+    const [x, z, angle] = racks[id]
+    s.x = x - side * 1.3 * Math.sin(angle)
+    s.z = z + side * 1.3 * Math.cos(angle)
+    s.yaw = Math.atan2(s.x - x, s.z - z)
+    s.pitch = .6
+    player.reset()
+    draw()
+  }
+  return { s, player, scene, draw, approach, play, others, heard, asked, sent }
+}
+
+test('the bicycles leave either side of the shop rail or the grocer, park nearby and ride again', () => {
+  const { s, player, play, approach, draw, scene, heard } = rider()
+  for (const id of racks.keys()) for (const side of id === 2 ? [1] : [-1, 1]) {
+    play.fresh()
+    approach(id, side)
+    assert.ok(scene.children[id].visible)
+    s.yaw += Math.PI
+    assert.equal(play.target(), undefined)
+    s.yaw -= Math.PI
+    s.food = 'alenka'
+    assert.equal(play.target()?.id, id)
+    assert.equal(play.mount(id), true)
+    draw()
+    assert.ok(!scene.children[id].visible && !play.visible[id])
+    assert.equal(s.food, null)
+    assert.equal(play.target(), undefined)
+    assert.ok(play.occupied(id))
+    if (id !== 2) assert.equal(Math.sign(shopLocal(s.x, s.z)[1] - curb), side)
+    const [[saved, x, z, yaw]] = JSON.parse(play.row())
+    assert.deepEqual([saved, x, z], [id, s.x, s.z])
+    assert.ok(Math.abs(yaw) <= Math.PI, 'the rider can be saved before the first turn')
+    const start = { x: s.x, z: s.z }
+    for (let i = 0; i < 30; i++) play.drive(.05, 0, -1, false)
+    assert.ok(distance(s, start) > 2)
+    const { cycle } = s.seat
+    assert.ok(cycle.pedalling && cycle.crank > 0 && cycle.wheel > 0)
+    assert.equal(distance(cycle, s), 0)
+    assert.equal(s.seat.y, cycle.y)
+    assert.ok(play.park())
+    draw()
+    assert.ok(!s.seat && !play.occupied(id))
+    assert.ok(!player.start(s.x, s.z, 0).error)
+    if (id !== 2) assert.equal(Math.sign(shopLocal(s.x, s.z)[1] - curb), side)
+    assert.deepEqual(heard.splice(0), [['mount', id], ['park', id]])
+    const at = play.left(id)
+    assert.ok(play.visible[id] && !scene.children[id].visible)
+    assert.equal(scene.children.filter(m => m.visible && distance(m.position, at) < .01).length, 1)
+    assert.ok(at.parked && distance(at, cycle) === 0 && distance(s, cycle) >= .55)
+    assert.equal(play.target()?.id, id)
+    assert.ok(play.mount(id))
+    assert.equal(distance(s, at), 0)
+    assert.deepEqual(play.status().parked, [])
+    assert.ok(play.park())
+    heard.length = 0
+  }
+})
+
+test('movement during a ride turns the bike without walking, and releasing the brake lets it back up', () => {
+  const { s, player, play, approach } = rider(), idle = { step() {} }
+  let moves = 0
+  const frame = walkFrame({
+    s, player, cycling: play, surfaces: { prepareNear() {} },
+    friends: { moved() { moves++ }, others: [] }, bag: { earned: new Set() },
+    ambience: { footfall: () => assert.fail('footstep on the bicycle') },
+    snowmen: {}, helping: idle, teacher: idle, climbing: idle, outing: idle, stepped() {},
+  })
+  approach(1)
+  s.autoLens = true
+  assert.ok(play.mount(1))
+  const { cycle } = s.seat, yaw = cycle.yaw
+  s.yaw += .3
+  for (let i = 0; i < 20; i++) frame(.05, .1, -1, true, false)
+  assert.ok(s.seat?.cycle && moves && cycle.speed > 2 && cycle.yaw < yaw)
+  assert.ok(Math.abs(s.yaw - cycle.yaw - .3) < .001)
+  for (let i = 0; i < 40; i++) frame(.05, 0, 1, false, false)
+  assert.equal(cycle.speed, 0)
+  frame(.05, 0, 0, false, false)
+  frame(.05, 0, 1, false, false)
+  assert.ok(cycle.speed < 0)
+})
+
+test('a bell needs a rider and the spring needs time to reset, even when stopped', () => {
+  const { play, approach, heard } = rider()
+  approach(1)
+  assert.equal(play.ring(), false)
+  assert.ok(play.mount(1))
+  assert.ok(play.ring())
+  assert.equal(play.ring(), false)
+  play.drive(.6, 0, 0, false)
+  assert.ok(play.ring())
+  assert.deepEqual(heard, [['mount', 1], ['ring', 1], ['ring', 1]])
+  assert.ok(play.park())
+  assert.equal(play.ring(), false)
+})
+
+test('friends see one bicycle per rider and the lower slot settles simultaneous pickups', () => {
+  const { play, approach, others, s, draw, scene } = rider(2)
+  approach(0)
+  others.push({ x: s.x, z: s.z, slot: 3, cycle: { id: 0 } })
+  draw()
+  assert.ok(!scene.children[0].visible)
+  assert.equal(play.target(), undefined)
+  assert.equal(play.mount(0), false)
+  others[0].cycle.id = 1
+  draw()
+  assert.ok(play.mount(0))
+  others[0].cycle.id = 0
+  play.drive(.05, 0, 0)
+  assert.ok(s.seat.cycle)
+  others[0].slot = 1
+  play.drive(.05, 0, 0)
+  assert.ok(!s.seat && play.occupied(0))
+  assert.equal(play.left(0), undefined)
+})
+
+test('a guest parks from the last riding pose and only a complete valid row replaces the bikes', () => {
+  const host = rider(), guest = rider(1)
+  guest.approach(1)
+  assert.ok(guest.play.mount(1))
+  guest.play.drive(.8, 0, -1)
+  assert.ok(guest.play.park())
+  assert.equal(guest.sent.length, 0)
+  const [[id, pose]] = guest.asked
+  assert.equal(id, '1')
+  for (const wrong of ['0', '3', '1 100 100', '']) assert.equal(host.play.requested(wrong, pose), false)
+  assert.equal(host.play.requested(id, position(guest.s, guest.player)), false)
+  assert.equal(host.play.requested(id, { ...pose, x: 9000 }), false)
+  assert.equal(host.sent.length, 0)
+  assert.ok(host.play.requested(id, pose))
+  assert.deepEqual(host.sent, [host.play.row()])
+  assert.ok(guest.play.match(host.sent[0]))
+  const at = guest.play.left(1)
+  assert.equal(distance(at, pose), 0)
+  assert.equal(at.yaw, pose.seatYaw)
+  const [row] = JSON.parse(host.sent[0])
+  for (const bad of ['?', '{}', '[[3,1,1,1]]', '[[0,1,1,7]]', '[[0,8000,1,0]]', JSON.stringify([row, row])]) {
+    assert.equal(guest.play.match(bad), false)
+    assert.equal(guest.play.left(1), at)
+  }
+  host.others.push(readPosition(JSON.stringify(pose)))
+  assert.deepEqual(host.play.status().parked, [])
+  host.others.length = 0
+  assert.deepEqual(host.play.status().parked, [host.play.left(1)])
+  guest.draw()
+  assert.equal(guest.play.target()?.id, 1)
+  assert.ok(guest.play.mount(1))
+  assert.equal(distance(guest.s, at), 0)
+})
