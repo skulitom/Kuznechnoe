@@ -236,10 +236,13 @@ export function lightsOf(scene) {
   return Object.assign(Object.create(scene), { traverseVisible: see => lights.forEach(see) })
 }
 
-// A material takes another program for copies, for coloured copies and for some shapes.
+// A turn can bring hundreds of shapes into view at once. Pack the six
+// switches below the colour width so a lookup needs no arrays or strings.
 export function programKind(object) {
   const a = object.geometry?.attributes ?? {}
-  return [object.isInstancedMesh, !!object.instanceColor, object.isSkinnedMesh, a.color?.itemSize, !!a.normal, !!a.tangent, !!a.uv1].join()
+  return (a.color?.itemSize ?? 0) * 64 + (object.isInstancedMesh ? 32 : 0) +
+    (object.instanceColor ? 16 : 0) + (object.isSkinnedMesh ? 8 : 0) +
+    (a.normal ? 4 : 0) + (a.tangent ? 2 : 0) + (a.uv1 ? 1 : 0)
 }
 
 // Some materials take other programs from now on. Make those while the walk goes on with the

@@ -11,7 +11,7 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
   const gl = renderer.getContext()
   // Each material on each kind of thing: how soon it is needed, and its programs once they have been
   // asked for. Zero stands for the first picture, and whatever a picture had to do without comes before that.
-  const known = new Map(), waiting = new Set(), missed = new Set(), met = new WeakSet()
+  const known = new Map(), waiting = new Set(), missed = new Set()
   const seen = new Set(), making = new Set(), lanes = Math.max(4, cores)
   let left = [], asked = [], sorted = true, loading = true, going = false
 
@@ -21,7 +21,7 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
     if (!shaped(object)) return
     const kind = programKind(object)
     let soon
-    for (const material of [object.material].flat()) {
+    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
       if (!known.has(material)) known.set(material, new Map())
       const kinds = known.get(material)
       let entry = kinds.get(kind)
@@ -35,7 +35,7 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
       entry.when = Math.min(entry.when, soon)
       sorted = false
     }
-    if (!loading) finish()
+    if (!loading && !going && left.length) finish()
   }
   // Whether a thing can be drawn without waiting.
   const there = ({ material }) => material.isMaterial ? !waiting.has(material) : !material.some(one => waiting.has(one))
@@ -139,13 +139,14 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
     } finally { going = false }
   }
   function lacks(material, object) {
-    // Nobody has asked for the things in a room whose turn has not come yet when somebody walks in.
-    if (!met.has(object)) {
-      met.add(object)
+    // Many newly visible objects share a program. Ask only for a missing
+    // combination, including when a familiar object changes material.
+    const kind = programKind(object)
+    let entry = known.get(material)?.get(kind)
+    if (!entry) {
       add(object, () => -1)
+      entry = known.get(material)?.get(kind)
     }
-    if (!waiting.has(material)) return false
-    const entry = known.get(material).get(programKind(object))
     if (!entry || entry.ready) return false
     if (!missed.has(entry)) {
       missed.add(entry)
@@ -202,7 +203,7 @@ export function visiblePrograms(renderer, camera, scene, prepare) {
       if (!object.material || !shaped(object)) continue
       const kind = programKind(object)
       let fresh = false
-      for (const material of [object.material].flat()) {
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
         if (!known.has(material)) known.set(material, new Set())
         const kinds = known.get(material)
         if (kinds.has(kind)) continue

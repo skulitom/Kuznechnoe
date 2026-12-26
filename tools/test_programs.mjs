@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { firstView, programQueue, visiblePrograms } from '../src/programQueue.js'
-import { calm } from '../src/warmUp.js'
+import { calm, programKind } from '../src/warmUp.js'
 
 // A graphics card that makes two programs at a time, in the order in which it is asked for them. Each material takes
 // one program for single things and another one for copies.
@@ -309,6 +309,35 @@ test('each material of a thing and each kind of thing waits for its own program'
   card.work()
   queue.ask(Infinity)
   assert.equal(picture(card, [doors]), 'door')
+})
+
+test('turning back to an object with a new material waits for the new program', () => {
+  const card = pretendCard(), queue = programQueue(card, null, null, 4), house = thing('plaster')
+  queue.guard(scene)
+  queue.add(house, () => 0)
+  queue.ask(Infinity)
+  card.work()
+  queue.ask(Infinity)
+  assert.equal(picture(card, [house]), 'plaster')
+  const old = house.material
+  house.material = thing('stone').material
+  assert.equal(picture(card, [house]), '')
+  queue.ask(Infinity)
+  card.work()
+  queue.ask(Infinity)
+  assert.equal(picture(card, [house]), 'stone')
+  house.material = old
+  assert.equal(picture(card, [house]), 'plaster')
+  assert.deepEqual(card.asked, ['plaster', 'stone'])
+})
+
+test('each combination of shader inputs has its own program kind', () => {
+  const kinds = new Set()
+  for (const itemSize of [0, 3, 4]) for (let flags = 0; flags < 64; flags++) {
+    const attributes = { color: itemSize ? { itemSize } : null, normal: flags & 1, tangent: flags & 2, uv1: flags & 4 }
+    kinds.add(programKind({ geometry: { attributes }, isInstancedMesh: !!(flags & 8), instanceColor: flags & 16, isSkinnedMesh: !!(flags & 32) }))
+  }
+  assert.equal(kinds.size, 3 * 64)
 })
 
 test('the ground has no hole while one of its programs is still being made', async () => {
