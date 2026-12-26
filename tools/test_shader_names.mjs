@@ -146,3 +146,26 @@ test('the rock, the ground and the plants use no name twice, with the weather an
     for (const part of ['vertexShader', 'fragmentShader']) assert.deepEqual(namedTwice(shader[part]), [], `${mat.name} ${part} ${shader[part].slice(-200)}`)
   }
 })
+
+test('terrain specializations match fresh assembly and preserve custom Lambert source', () => {
+  const map = new T.Texture(), season = { value: new T.Vector3() }
+  const assets = new Proxy({}, { get: () => map })
+  const { samples } = turf(new T.Scene(), new Int16Array(57 ** 2), map, season, assets, map, map, { map })
+  for (const { material } of samples) {
+    function compile(prefix = '') {
+      const { vertexShader, fragmentShader } = T.ShaderLib.lambert
+      const shader = { vertexShader, fragmentShader: prefix + fragmentShader, uniforms: { base: { value: 2 } } }
+      material.onBeforeCompile(shader)
+      return shader
+    }
+    const original = compile(), comment = '// extra Lambert input\n', changed = compile(comment)
+    assert.ok(changed.fragmentShader.includes(comment))
+    assert.equal(changed.fragmentShader.replace(comment, ''), original.fragmentShader)
+    assert.equal(changed.vertexShader, original.vertexShader)
+    assert.deepEqual(changed.uniforms, original.uniforms)
+    assert.equal(original.uniforms.season, season)
+    assert.equal(original.uniforms.base.value, 2)
+    assert.equal(original.uniforms.grits.value, map)
+    assert.deepEqual(compile(), original)
+  }
+})

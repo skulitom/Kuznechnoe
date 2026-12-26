@@ -44,9 +44,9 @@ export function findPlaces(glsl) {
 }
 
 // Drop the places that `keep` leaves out. Their conditions are never true on these tiles.
-export function withPlaces(glsl, keep) {
+export function withPlaces(glsl, keep, places = findPlaces(glsl)) {
   let text = '', at = 0
-  findPlaces(glsl).forEach(({ from, to }, i) => {
+  places.forEach(({ from, to }, i) => {
     if (keep.has(i)) return
     text += glsl.slice(at, from)
     at = to

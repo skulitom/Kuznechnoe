@@ -81,9 +81,20 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
     // to keep the shadowed terrain within WebGL 2's sixteen texture units.
     mat.defines = { ...mat.defines, TERRAIN_GRIT: 1 }
     mat.customProgramCacheKey = () => 'ground' + i
+    // Reuse the spans in the Lambert draft for each program, including later
+    // mist and context-restoration passes. Weather wraps this source afterwards.
+    let fragment
     mat.onBeforeCompile = (s) => {
-      surface(s)
-      s.fragmentShader = withPlaces(s.fragmentShader, keep)
+      if (s.vertexShader === vertexShader && s.fragmentShader === fragmentShader) {
+        Object.assign(s.uniforms, draft.uniforms)
+        s.vertexShader = draft.vertexShader
+        fragment ??= withPlaces(draft.fragmentShader, keep, everywhere)
+        s.fragmentShader = fragment
+      } else {
+        // A caller supplied a different shader. The draft offsets no longer apply.
+        surface(s)
+        s.fragmentShader = withPlaces(s.fragmentShader, keep)
+      }
     }
     return mat
   })
