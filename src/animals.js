@@ -7,6 +7,7 @@ import { roundLength, stillness, strides } from './animalPose.js'
 import { herdMiddle, herdSize, herdSpot } from './herdPlan.js'
 import { dayOf } from './snakePlan.js'
 import { coatNames } from './animalCoats.js'
+import { trackPace } from './walkerPace.js'
 
 const { PI, abs, atan2, cos, exp, floor, hypot, max, min, sin, sqrt } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -579,13 +580,9 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     }
     const people = [{ id: 'me', x: s.x, z: s.z, y: ground(s.x, s.z), yaw: s.yaw, crouch: s.crouch ?? 0, food: s.food },
       ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, y: p.y ?? 0, yaw: p.yaw ?? 0, crouch: p.crouch ?? 0, food: p.food }))]
-    for (const p of people) {
-      const old = last.get(p.id), moved = old ? hypot(p.x - old.x, p.z - old.z) : 0
-      p.pace = old && dt > 0 && moved < 3 ? damp(old.pace, moved / dt, 6, dt) : 0
+    trackPace(people, last, dt, (p, old) => {
       p.still = p.pace < .3 ? (old?.still ?? 0) + dt : 0
-    }
-    last.clear()
-    for (const p of people) last.set(p.id, p)
+    })
 
     list = [...live.values()]
     for (const c of list) {
