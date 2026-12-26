@@ -4,6 +4,7 @@ import { badges, chapters, goals } from '../src/badges.js'
 import { pocket } from '../src/pocket.js'
 import { outings, hikes, summit, highGround, apart } from '../src/outings.js'
 import { places } from '../src/places.js'
+import { play } from '../src/gameMode.js'
 import { firX, firZ } from '../src/plazas.js'
 import { foodIds } from '../src/foodPlan.js'
 import { readHeights, readTown } from './townData.mjs'
@@ -325,4 +326,17 @@ test('tasting and long walks add up over visits', () => {
   veteran.bag.step()
   assert.deepEqual(veteran.won, ['farSteps'])
   assert.deepEqual(veteran.bag.progress('farSteps'), [10000, 10000])
+})
+
+test('a late journey can still add a return stop after earning the places badge', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const stop = places.find(p => p.id === 'power')
+  const a = trip([stop.walk[0] + 55, stop.walk[1]])
+  for (const p of places.filter(p => p !== stop).slice(0, goals.places)) a.bag.visit(p.id)
+  assert.ok(a.bag.earned.has('places'))
+  assert.ok(!a.bag.visited.has(stop.id))
+  a.go(...stop.walk)
+  assert.ok(a.bag.visited.has(stop.id))
+  assert.equal(a.won.filter(id => id === 'places').length, 1)
 })

@@ -112,6 +112,34 @@ test('both orders of the keepsake, including a second way in, leave exactly one 
   }
 })
 
+test('a discovery from an earlier day can be discussed at home after the switches reset', () => {
+  const { bag, doIt, grandma, load, s } = visit({ kerchief: { met: true, tea: true, days: 1 } })
+  assert.equal(grandma.target().what, 'read')
+  s.workshopKnown = true
+  doIt('sew')
+  assert.ok(load().kerchief.inside)
+  assert.ok(load().kerchief.pocket)
+  assert.equal(grandma.target().what, 'read')
+  assert.match(kerchiefCard(bag.kerchief), /карте/)
+  toggleLanguage()
+  assert.match(kerchiefCard(bag.kerchief), /way home/)
+  assert.match(kerchiefCard(bag.kerchief, true), /one glass each/)
+  assert.doesNotMatch(kerchiefCard(bag.kerchief, false), /one glass each/)
+  toggleLanguage()
+})
+
+test('the host validates a visitor’s request against the shared discovery, with no change to the host’s pocket', () => {
+  const { bag, grandma, s } = visit()
+  const request = 'sew 23450123456789ab'
+  const visitor = { x: s.x, y: s.y, z: s.z, slot: 1 }
+  assert.equal(grandma.requested(request, visitor, 1), false)
+  s.workshopKnown = true
+  assert.equal(grandma.requested(request, { ...visitor, x: s.x + 20 }, 1), false)
+  assert.ok(grandma.requested(request, visitor, 1))
+  assert.equal(grandma.requested(request, visitor, 1), false)
+  assert.ok(!bag.kerchief)
+})
+
 test('ignore malformed or unearned inventory fields, keep Explore separate', () => {
   const { bag, aid, load } = visit({ kerchief: { met: true, mark: 1, tea: 'yes', days: 100, pocket: true }, care: { dressings: 3 } })
   assert.equal(bag.kerchief.days, 0)

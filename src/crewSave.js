@@ -50,6 +50,25 @@ export function takeStart(browser = window) {
   } catch { return false }
 }
 
+// A guest keeps a private watch. Remember separately which morning their
+// own bag has seen in this particular shared save, across fresh invites.
+export function crewCalendar(browser = window) {
+  const key = ownKey('crewDay.v1')
+  let day = 0
+  try {
+    const row = browser.localStorage.getItem(key)
+    if (/^[1-9]\d{0,5}$/.test(row)) day = Number(row)
+  } catch { /* The current walk can still keep count. */ }
+  return {
+    missed: current => day > 0 && current > day,
+    enter(current) {
+      if (!Number.isInteger(current) || current <= day || current > 999999) return
+      day = current
+      try { browser.localStorage.setItem(key, String(day)) } catch { /* Keep it in memory. */ }
+    },
+  }
+}
+
 export function discoveryLog(mask, browser = window) {
   const key = ownKey('discoveries.v1')
   const valid = value => Number.isInteger(value) && value >= 0 && value <= 0xffffffff && ((value & mask) >>> 0) === value

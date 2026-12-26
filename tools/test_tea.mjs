@@ -141,6 +141,30 @@ test('a pour missed in the background stays quiet on return', () => {
   assert.equal(me.tea.target().act, 'take')
 })
 
+test('glasses laid out in advance are ordinary drinks, with a separate place by the door', () => {
+  const me = maker()
+  for (let walkers = 1; walkers <= 4; walkers++) {
+    for (const extra of [0, 1]) {
+      me.tea.fresh(walkers + extra, walkers)
+      assert.deepEqual(me.s.tea.cups, places.map((_, i) => i < walkers || extra && i === 4 ? full : 0))
+    }
+  }
+  me.tea.fresh(2, 1)
+  me.sit(0)
+  assert.equal(me.tea.use(), 'take')
+  assert.equal(me.bag.portions(glass), full)
+  assert.ok(me.meals.press())
+  me.run(3 * full)
+  assert.equal(me.bag.portions(glass), 0)
+  assert.equal(me.s.tea.cups[0], 0)
+  assert.equal(me.s.tea.cups.at(-1), full)
+  brewed(me)
+  assert.equal(me.s.tea.pot, potful)
+  assert.equal(me.s.tea.cups.at(-1), full)
+  me.tea.fresh()
+  assert.equal(me.tea.row(), writeTea(fresh()))
+})
+
 test('one can pour and drink without getting up, and still stand up', () => {
   const me = maker()
   brewed(me)

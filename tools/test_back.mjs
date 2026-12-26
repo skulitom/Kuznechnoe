@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import { backButton } from '../src/backButton.js'
 import { loadingBar } from '../src/loadingBar.js'
 import { loadingTips, tipReader } from '../src/loadingTips.js'
+import { play } from '../src/gameMode.js'
+import { toggleLanguage } from '../src/language.js'
 import { keepPlace, lastPlace } from '../src/resume.js'
 
 // A tab with a history that behaves like the real one: moves arrive later.
@@ -276,4 +278,31 @@ test('each visit reads on where the last one stopped', t => {
   assert.equal(place.textContent, read[0])
   // They have to fit three lines of a small phone.
   for (const [ru, en] of loadingTips) assert.ok(ru.length < 125 && en.length < 125, en)
+})
+
+test('the first story visit introduces the clock without losing the next Explore tip', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  t.after(() => play('explore'))
+  for (const lang of [0, 1]) {
+    const kept = new Map(), store = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }
+    const browser = { localStorage: store, location: { protocol: 'https:' } }, place = {}
+    play('explore')
+    tipReader(place, browser)()
+    play('tuesday')
+    tipReader(place, browser)()
+    assert.match(place.textContent, /Часы|watch/)
+    assert.doesNotMatch(place.textContent, /минут игры|minutes of play/)
+    const close = tipReader(place, browser)
+    assert.match(place.textContent, /На сегодня|Today/)
+    for (let i = 0; i < 5; i++) {
+      assert.ok(place.textContent.length < 125)
+      t.mock.timers.tick(6000)
+    }
+    assert.equal(place.textContent, loadingTips[0][lang])
+    close()
+    play('explore')
+    tipReader(place, browser)()
+    assert.equal(place.textContent, loadingTips[1][lang])
+    toggleLanguage()
+  }
 })

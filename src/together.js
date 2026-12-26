@@ -1,10 +1,10 @@
 import { UsersRound, Check, CircleX, Copy, Crown, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
 import { tr } from './language.js'
 import { crew, enterGame, game, gameOfCode, story } from './gameMode.js'
-import { hosted, openCrew, readInvite, recordCrew, takeStart } from './crewSave.js'
+import { crewCalendar, hosted, openCrew, readInvite, recordCrew, takeStart } from './crewSave.js'
 import { crewStart } from './crewStart.js'
 import { storySaves } from './storySaves.js'
-import { questMask } from './questTracker.js'
+import { morningCups, questMask } from './questTracker.js'
 import { inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
 import { friendsWalk } from './walkLink.js'
@@ -102,24 +102,34 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   el('app').append(hud)
   const note = waitingNote(el('app'), icon)
   const clock = story() && typeof watch?.row === 'function' ? watch : null
+  const calendar = crew && journal && clock && crewCalendar()
   const waiting = () => !!gate?.waiting || !!(gate && guestCode && mode === 'idle' && inParty())
   // Only the night in progress may put this town back. A visitor may have
   // gone home, or someone else taken the lead, while the screen was dark.
-  let turning
-  function beginDay(automatic) {
+  let turning, joinedDay
+  function beginDay(automatic, resumedDay) {
     if (turning) return false
     const led = party.schedulesBlasts
-    if (automatic) {
+    const next = resumedDay ?? (calendar && Math.min(clock.day + 1, 999999))
+    if (automatic && !resumedDay) {
       morning.forget()
       if (led) party.tellDawn('auto')
     }
     function turn() {
       if (turning !== turn) return false
       turning = null
-      return newDay(led)
+      if (resumedDay) {
+        // The host has already put the town back. Keep anything the group
+        // has changed since then and wake only this returning walker.
+        if (!party.active || waiting()) return false
+        s.planted = []
+        onTown(ownTown())
+      } else if (!newDay(led)) return false
+      if (calendar && party.active) calendar.enter(next)
+      return true
     }
     turning = turn
-    onDawn(turn, automatic)
+    onDawn(turn, automatic, resumedDay)
     return true
   }
   const morning = dawnVote({ self: () => party.slot, present: () => away ? [] : others.filter(p => p.busy !== 'away').map(p => p.slot), leads: () => party.schedulesBlasts,
@@ -569,7 +579,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     watchNow: clock && (() => clock.row()),
     onWatch: clock && (row => {
       visiting()
-      clock.receive(row)
+      if (clock.receive(row) && calendar) joinedDay = clock.day
     }),
     onDawn(word, by) {
       if (turning) return
@@ -705,6 +715,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       if (gate?.waiting && next === 'waiting' && host) gate.host(gate.waiting)
       if (!party.active) {
         gate?.reset()
+        joinedDay = undefined
         last = null
         sketch?.alone()
         morning.forget()
@@ -1121,11 +1132,12 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     }
   }
   // Nothing has been touched yet.
-  function freshTown() {
+  function freshTown(walkers = 0) {
     ground?.fresh?.()
     party.sweep()
     doors.match(untouched, true)
-    for (const thing of [fires(), ropes(), angels(), heavy(), tea(), ...Object.values(home())]) thing.fresh()
+    for (const thing of [fires(), ropes(), angels(), heavy(), ...Object.values(home())]) thing.fresh()
+    tea().fresh(walkers && journal ? morningCups(journal.bits, walkers) : 0, walkers)
   }
   // Lays out a whole town, or only what there is one of.
   function putBack({ ground: tracks, items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted }) {
@@ -1163,7 +1175,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   function newDay(led) {
     if (led !== party.schedulesBlasts) return false
     if (led) {
-      freshTown()
+      freshTown(Math.min(partySize, 1 + others.length))
       for (const text of fires().news()) party.tellFire(text)
       for (const text of ropes().news()) party.tellRope(text)
       party.tellTea(tea().row())
@@ -1353,6 +1365,15 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     update(dt, now = performance.now()) {
       if (gate?.waiting && !inParty()) open()
       gate?.flush(dt)
+      // A watch comes before the shared discoveries on a new connection.
+      // Wait for the group and its storage unlocks before checking the bag.
+      if (calendar && !turning && !waiting() && mode === 'connected') {
+        if (joinedDay && calendar.missed(joinedDay)) beginDay(true, joinedDay)
+        else {
+          calendar.enter(joinedDay ?? (party.schedulesBlasts ? clock.day : undefined))
+          joinedDay = undefined
+        }
+      }
       framed = timeline()
       keeping -= dt
       if (keeping < 0) keepWorld()

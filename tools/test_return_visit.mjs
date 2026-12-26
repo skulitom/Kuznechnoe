@@ -6,6 +6,7 @@ import { sampler } from '../src/paving.js'
 import { places } from '../src/places.js'
 import { pocket } from '../src/pocket.js'
 import { returnLanding, returnObstacle, returnStop } from '../src/returnVisit.js'
+import { stairEntry, stairPoint } from '../src/stairPlan.js'
 import { walker } from '../src/walk.js'
 import { bedside } from '../src/flatSeats.js'
 import { readTown, readHeights } from './townData.mjs'
@@ -50,6 +51,38 @@ test('a fresh visit to the save reuses dry outdoor approaches and avoids occupie
     assert.ok(next && Math.hypot(at.x - next.x, at.z - next.z) >= .99, id)
   }
   assert.equal(returnLanding('quarry', bag, { start: () => ({ error: 'blocked' }) }, []), undefined)
+})
+
+test('a personal shortcut lasts through morning and requires a map in this bag', () => {
+  const { bag } = visit({ food: { [mapperId]: 1 } })
+  bag.stitch('tea')
+  bag.stitch('show')
+  assert.equal(returnStop('home', bag), undefined)
+  bag.stitch('sew')
+  bag.nextDay({ gear: true, limit: 0 })
+  assert.equal(returnStop('home', bag)?.id, 'home')
+  const { bag: restored } = visit(bag.state())
+  assert.equal(returnStop('home', restored)?.id, 'home')
+  assert.equal(returnStop('power', restored), undefined)
+  restored.eatFood(mapperId)
+  assert.equal(returnStop('home', restored), undefined)
+  play('explore')
+  assert.equal(returnStop('home', bag), undefined)
+})
+
+test('returning home faces the front door and leaves room for four walkers outside', () => {
+  const { bag, player } = visit({ food: { [mapperId]: 1 }, kerchief: { met: true, inside: true } })
+  const [x, z] = stairPoint(stairEntry.x, stairEntry.w)
+  const others = []
+  for (let i = 0; i < 4; i++) {
+    const at = returnLanding('home', bag, player, others)
+    assert.ok(at && !at.stairStep && !player.waterAt(at.x, at.z))
+    assert.ok(others.every(p => Math.hypot(p.x - at.x, p.z - at.z) >= .99))
+    const dx = at.x - x, dz = at.z - z
+    assert.ok(Math.hypot(dx, dz) < 7)
+    assert.ok((dx * Math.sin(at.yaw) + dz * Math.cos(at.yaw)) / Math.hypot(dx, dz) > .95)
+    others.push(at)
+  }
 })
 
 test('opening the map does not turn indoor, injured, busy or airborne walkers into safe arrivals', () => {

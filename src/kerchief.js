@@ -34,15 +34,17 @@ function embroidery({ tea, mark, inside }, reverse) {
   </svg>`
 }
 
-function words(c, reverse) {
+function words(c, reverse, spare) {
   if (reverse) {
-    if (c.inside) return tr('С той стороны видно нашу кухню. Помаши им. Только не обеими руками, а то чай прольёшь.',
-      'You can see our kitchen from that side. Wave to them. One hand, dear. Mind the tea.')
+    if (c.inside) return tr('Видишь нашу кухню на изнанке? Я тебе и на карте дорожку домой подшила. Прямо к подъезду.',
+      'See our kitchen on the back? I stitched a way home into your map, too. Right to the front steps.')
     if (c.days && !c.mark) return tr('За все эти вторники мне ещё среду должны.', 'They still owe me a Wednesday for all these Tuesdays.')
     if (c.mark) return tr('У карьера есть будка с такой же меткой. Там я первый раз увидела изнанку.',
       'There’s a little box by the quarry with that same mark. That’s where I first saw the other side.')
     return tr('Бабушка завязывает узелок на память. На изнанке уже два.', 'Grandma ties a knot to remember. There are already two on the back.')
   }
+  if (c.inside && c.tea && spare) return tr('Я на каждого по стакану налила. А тот, с краю, уже стоял, когда я встала.',
+    'I poured one glass each. The one at the edge was there when I got up.')
   if (c.pocket) return tr('Второй карман выверни. Я тебе туда третий вшила. Нас так на Ровном учили.',
     'Turn your second pocket inside out. I sewed a third one in there. They taught us that at Rovnoye.')
   if (c.tea) return tr('Во дворе у синего кольца крюк лежит. Принеси, покажи. Там узелок мой.',
@@ -53,9 +55,9 @@ function words(c, reverse) {
     'Put the kettle on in the kitchen, dear. Bring your glass. Mine’s still warm.')
 }
 
-export function kerchiefCard(c) {
+export function kerchiefCard(c, spare = false) {
   if (!c) return ''
-  const side = back => `<div class="linen"${back ? ' hidden' : ''}>${embroidery(c, back)}<p>${words(c, back)}</p></div>`
+  const side = back => `<div class="linen"${back ? ' hidden' : ''}>${embroidery(c, back)}<p>${words(c, back, spare)}</p></div>`
   return `<section class="item kerchief">
     <div class="selvage"><b>${tr('Бабушкин платок', 'Grandma’s handkerchief')}</b><small>${tr('ВТ', 'TUE')} × ${c.days + 1}</small></div>
     ${side(false)}${side(true)}

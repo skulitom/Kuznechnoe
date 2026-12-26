@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { places } from '../src/places.js'
 import { controlSheet } from '../src/controls.js'
 import { plugged } from '../src/gamepad.js'
+import { toggleLanguage } from '../src/language.js'
 
 const store = new Map([['kuznechnoe.hints.v1', '{"walk":1,"fuse":1}']])
 Object.defineProperty(globalThis, 'localStorage', {
@@ -45,6 +46,31 @@ test('Controls opens with just the current view expanded, other topics within re
         assert(sheet.includes(`<summary>${topic}</summary>`))
     }
   }
+})
+
+test('story controls cover the clock and supplies and wait for an actual map before suggesting return trips', t => {
+  const sheet = (tale, mapped, touch = false) => controlSheet({ icon: () => '', touch, mode: 'walk', tale, mapped })
+  for (const touch of [true, false]) {
+    const first = sheet(true, false, touch)
+    assert.match(first, /На сегодня/)
+    assert.match(first, /06:00/)
+    assert.doesNotMatch(first, /минут игры/)
+    assert.doesNotMatch(first, /карт[аеуы]|Вернуть всё на места|Новый год/i)
+    if (touch) assert.doesNotMatch(first, /<kbd>/)
+    assert.match(sheet(true, true, touch), /со своей картой/)
+  }
+  toggleLanguage()
+  t.after(toggleLanguage)
+  const tale = sheet(true, true)
+  assert.match(tale, /Today in Inventory/)
+  assert.match(tale, /06:00 to midnight/)
+  assert.doesNotMatch(tale, /min(utes)? of play/)
+  assert.match(tale, /pocket mirror/)
+  assert.doesNotMatch(tale, /out of the substation|Put everything back|pick a starting point|New Year event/)
+  const explore = sheet(false, true)
+  assert.match(explore, /Put everything back/)
+  assert.match(explore, /New Year event/)
+  assert.doesNotMatch(explore, /midnight|Today in Inventory/)
 })
 
 test('a gamepad is explained to whoever has one plugged in', () => {

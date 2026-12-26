@@ -188,7 +188,7 @@ import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
 import { discoveryLog } from './crewSave.js'
 import { storyClock } from './storyClock.js'
-import { mountQuest, overnight, questBits, questMask } from './questTracker.js'
+import { knowsWorkshop, mountQuest, overnight, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
 import { crew, enterGame, game, games, story } from './gameMode.js'
 import { bedside } from './flatSeats.js'
@@ -1346,7 +1346,16 @@ function switchMode(request, capture = true) {
 // Opening the map stops a slide or a hook pull. Check before it does,
 // then again when the walker asks to return.
 const returnBlocked = () => returnObstacle(s, player, aid?.status().health, fort?.carrying())
-let blockedOnEntry
+let blockedOnEntry, blockedInBag
+function returnTo(id, map = false) {
+  if (friends.waiting || turningDay || (map ? !views.overWalk || s.mode !== 'map' : s.mode !== 'walk')) return
+  const blocked = (map ? blockedOnEntry : blockedInBag) || returnBlocked()
+  if (blocked) return blocked
+  const at = returnLanding(id, bag, player, friends.others)
+  if (!at) return tr('Здесь пока нельзя встать.', 'No safe place to stand here right now.')
+  travel({ ...at, flashlight: s.flashlight }, map)
+}
+
 function enterMap() {
   if (onFoot() && s.mode === 'walk') blockedOnEntry = returnBlocked()
   const frame = mapFrame(s, views.selected, route, onFoot() ? mapper.squares : null)
@@ -1421,13 +1430,14 @@ const inBed = () => !!s.seat?.lying && !s.seat.woken && !s.seat.fallen && !s.sea
 // The town changes hands only behind closed eyelids. An automatic dawn
 // comes from the host. A player choosing to sleep early still asks everyone.
 let turningDay = false
-function nightPasses(turn, automatic) {
+function nightPasses(turn, automatic, resumedDay) {
   turningDay = true
-  const nextDay = s.watch && Math.min(999999, s.watch.day + 1)
+  const nextDay = resumedDay ?? (s.watch && Math.min(999999, s.watch.day + 1))
   lids.night(() => {
     turningDay = false
     if (turn() === false) return
-    if (story()) music.dawn()
+    const lead = !resumedDay && friends.schedulesBlasts
+    if (story() && !resumedDay) music.dawn()
     strands?.clear()
     care?.clear()
     aid?.dawn()
@@ -1445,13 +1455,13 @@ function nightPasses(turn, automatic) {
       s.worn.length = 0
       remedy.clear()
       if (s.flashlight) toggleFlashlight()
-      if (friends.schedulesBlasts) s.watch.dawn(!friends.visiting)
+      if (lead) s.watch.dawn(!friends.visiting)
       // Travel clears a fall, a climb, swimming, a ride and other motion
       // before putting the walker in bed. The eyelids already have a timer.
       wakeAtHome()
       keepPlace(views.checkpoint(player))
     }
-    if (friends.schedulesBlasts) {
+    if (lead) {
       for (const set of ['study', 'lounge']) if (world.tv[set].on) switchTV(false, set)
       const next = s.watch ? { season: 1, weather: 'clear', event: 'none', timeOfDay: 'morning' } : { timeOfDay: 'morning' }
       for (const [key, value] of Object.entries(next)) {
@@ -1463,10 +1473,14 @@ function nightPasses(turn, automatic) {
       showConditions()
     }
     if (s.watch) {
-      tell(sign([Sunrise], automatic ? tr('Снова шесть утра', 'Six in the morning, again') : tr('Уже утро', 'It’s morning'),
-        { count: nextDay }), 5000)
+      const label = resumedDay ? tr('У друзей уже новый день. Вторник тот же.', 'Your friends started a new day. Same Tuesday.')
+        : !automatic ? tr('Сон засчитан. Среда по-прежнему недоступна.', 'Sleep credited. Wednesday still unavailable.')
+        : nextDay % 3 === 0 ? tr('Календарь починили. Теперь на нём семь вторников.', 'Calendar repaired. All seven days now read Tuesday.')
+        : nextDay % 3 === 1 ? tr('Утро восстановлено из резервной копии.', 'Morning restored from backup.')
+        : tr('Среда на смену не вышла. Вторник остался за неё.', 'Wednesday declined. Tuesday will cover the shift.')
+      tell(tr('День ', 'Day ') + nextDay + ' · ' + label, 5500)
     }
-    ambience.yard({ kind: 'cock', x: s.x + 70, z: s.z - 40, take: 0 })
+    if (!resumedDay) ambience.yard({ kind: 'cock', x: s.x + 70, z: s.z - 40, take: 0 })
     dirty = true
   })
 }
@@ -2730,11 +2744,8 @@ function detail(p) {
   if (el('walkHere')) el('walkHere').onclick = () => walkFrom(p)
   if (revisit) el('returnHere').onclick = () => {
     if (s.mode !== 'map' || !views.overWalk || views.selected !== p || friends.waiting || turningDay) return
-    const blocked = blockedOnEntry || returnBlocked()
-    if (blocked) return tell(blocked)
-    const at = returnLanding(p.id, bag, player, friends.others)
-    if (!at) return tell(tr('Здесь пока нельзя встать.', 'No safe place to stand here right now.'))
-    travel({ ...at, flashlight: s.flashlight }, true)
+    const problem = returnTo(p.id, true)
+    if (problem) tell(problem)
   }
   if (p.id === 'station') el('railMapButton').onclick = showRailMap
   if (el('otherWalk')) el('otherWalk').onclick = () => {
@@ -3015,10 +3026,11 @@ function navigate(groundStep) {
     dirty = true
   }
   function showPanel(html, kind) {
+    if (kind === 'phone' && s.watch) blockedInBag = returnBlocked()
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, aid, toggleFlashlight, slot: () => friends?.slot ?? 0,
+  phone = makePhone({ modal, bag, s, icon, aid, returnTo, toggleFlashlight, slot: () => friends?.slot ?? 0,
     bench: () => workbench(s, walkEye),
     retrofit(id) {
       if (fitAt(s, walkEye, bag, id)) {
@@ -4043,9 +4055,13 @@ async function start() {
     changed(act, pocket) {
       dirty = true
       phone?.refresh()
-      if (pocket) tell(sign([Backpack, Bandage], tr('Ещё один карман для бинта', 'Another pocket for a dressing'), { count: '+1' }))
-      else if (act === 'help') tell(sign([HandHelping, Bandage], tr('Бабушка перевязала порез', 'Grandma bandaged your cut')))
-      else tell(sign([act === 'tea' ? CupSoda : Hand, Backpack], tr('Бабушкин платок', 'Grandma’s handkerchief')))
+      if (act === 'sew') tell(bag.portions(mapperId)
+        ? tr('Открыт путь домой. Расстояние подало жалобу.', 'Return home unlocked. Distance has filed a complaint.')
+        : tr('Путь домой подшит. Осталось раздобыть свою карту.', 'Route home stitched in. Bring your own map.'))
+      else if (pocket) tell(tr('Карман в кармане. Место для бинта +1.', 'Pocket inside a pocket. Dressing capacity +1.'))
+      else if (act === 'help') tell(tr('Бабушка остановила кровь. Без записи.', 'Grandma stopped the bleeding. No appointment necessary.'))
+      else if (act === 'tea') tell(tr('Утренний чай открыт. Кухня берёт на себя медобслуживание.', 'Morning tea unlocked. The kitchen now provides health care.'))
+      else tell(sign([Hand, Backpack], tr('Бабушкин платок', 'Grandma’s handkerchief')))
     },
   }) : null
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(tuesday), ...tapeSpots] })
@@ -4083,11 +4099,12 @@ async function start() {
     const bits = journal.bits | found
     if (milestones === bits) return
     const before = s.overnight
-    milestones = bits
+    s.discoveries = milestones = bits
+    s.workshopKnown = knowsWorkshop(bits)
     s.overnight = overnight(bits)
     if (!before) return
-    if (!before.gear && s.overnight.gear) tell(sign([Backpack], tr('Теперь снаряжение останется до утра', 'Your gear will stay with you overnight')), 5200)
-    if (before.limit < s.overnight.limit) tell(sign([AlarmClock], tr('В инвентаре можно сохранить припасы до утра', 'Keep supplies overnight from Inventory'), { count: s.overnight.limit }), 5500)
+    if (!before.gear && s.overnight.gear) tell(tr('Снаряжение останется до утра. Бабушка настояла.', 'Gear now survives midnight. Grandma insisted.'), 5200)
+    if (before.limit < s.overnight.limit) tell(tr('Полночь пошла на уступки. Мест в тайнике · ', 'Midnight made concessions. Overnight slots · ') + s.overnight.limit, 5500)
     if (phone?.page === 'inventory') phone.refresh()
   }
   if (journal) progress(questBits(s, bag))
@@ -4271,7 +4288,7 @@ async function start() {
     if (keepMap && world && guide.selected && !guide.selected.lines) visit(guide.selected)
   }
   friends.resume()
-  const track = journal && mountQuest({ app: el('app'), icon })
+  const track = journal && mountQuest({ app: el('app'), icon, s, bag })
   back ??= pageHistory()
   back.sync()
   const remember = () => {
@@ -4328,7 +4345,7 @@ async function start() {
       if (keys) phone.refresh()
     },
   })
-  let lastMinute = false
+  let warnedTonight = false
   const update = (dt, time, now) => {
     if (friends.waiting) {
       friends.update(dt, now)
@@ -4347,8 +4364,14 @@ async function start() {
       }
     }
     if (s.watch && !turningDay) {
-      if (!lastMinute && s.watch.left <= 60) tell(sign([AlarmClock], tr('До полуночи меньше минуты. Проверьте припасы.', 'Less than a minute to midnight. Check your supplies.')), 8000)
-      lastMinute = s.watch.left <= 60
+      if (!warnedTonight && s.watch.late) {
+        const { limit, gear } = s.overnight
+        const locked = bag.protectedItems(limit, gear).length
+        if (bag.atRisk(gear).length > locked) tell(locked < limit
+          ? tr('Скоро полночь. В инвентаре остался свободный замок.', 'Midnight is due. There’s a spare lock in Inventory.')
+          : tr('Скоро полночь. Припасы без замка отойдут вечности.', 'Midnight is due. Unlocked supplies will be donated to eternity.'), 6000)
+      }
+      warnedTonight = s.watch.late
     }
     input(dt)
     lines.step(dt)

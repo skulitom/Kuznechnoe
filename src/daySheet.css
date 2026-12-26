@@ -1,0 +1,180 @@
+.phoneTitle button[data-today] {
+  margin-left: auto;
+  margin-right: 43px;
+  width: auto;
+  display: flex;
+  gap: 6px;
+  padding-inline: 11px;
+  background-color: #efcb7614;
+  color: #ffdc91;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.phoneTitle button[data-today][aria-pressed=true] {
+  color: var(--highlight);
+  background-color: #66e1ce10;
+}
+.daySlip {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(100deg, #fff2cd, #ecd9aa);
+  border-radius: 14px;
+  color: #25474a;
+  padding: 12px 18px 17px;
+  isolation: isolate;
+  overflow: hidden;
+}
+.daySlip > div {
+  display: grid;
+  font-size: 13px;
+  font-weight: 600;
+}
+.daySlip strong {
+  font-size: 33px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.daySlip b {
+  color: #964b35;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+.daySlip > svg {
+  width: 44%;
+  max-width: 190px;
+  align-self: flex-end;
+}
+.daySheet .lastDawn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 3px;
+  font-size: 13px;
+  color: var(--faint);
+}
+.daySheet .lastDawn b { display: block }
+.daySheet .lastDawn svg, .daySheet .lastDawn b {
+  flex: none;
+  color: #ffda94;
+}
+.dayLeads {
+  display: grid;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  margin: 18px 0;
+  gap: 13px;
+}
+.dayLeads li {
+  position: relative;
+  padding-left: 36px;
+}
+.dayLeads li::before {
+  counter-increment: step;
+  content: counter(step);
+  position: absolute;
+  inset: 2px auto auto 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--highlight);
+  background: #5dccb81a;
+  border: 1px solid #78d8ca59;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 650;
+}
+.dayLeads b { font-size: 16px }
+.inventoryBag :is(.dayLeads, .dayRides, .daySaves) small {
+  display: block;
+  margin-top: 4px;
+  color: var(--faint);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.inventoryBag :is(.dayRides, .daySaves) {
+  border-top: 1px solid #b8d8cf33;
+  padding: 14px 0 0;
+  margin: 15px 0 0;
+}
+.inventoryBag :is(.dayRides, .daySaves) h3 {
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--highlight);
+}
+.inventoryBag .daySaves h3 {
+  color: #ffda94;
+}
+.daySaves h3 span { margin-left: auto }
+.inventoryBag .dayRides > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 7px;
+  margin: 9px 0;
+}
+.inventoryBag .dayRides button, .inventoryBag .daySaves button {
+  background-color: #a6d3d814;
+  border: 1px solid #a5d4da33;
+  border-radius: 11px;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  color: #f6faf9;
+  font-size: 14px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dayRides button svg { flex: none; color: var(--highlight) }
+.dayRides button svg:last-child { margin-left: auto }
+.inventoryBag .dayRides button small { font-size: 12px; margin-top: 1px }
+.daySaves > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-block: 10px;
+}
+.daySaves button svg { flex: none }
+.inventoryBag .daySaves button[aria-pressed=true] {
+  color: #ffe0a1;
+  border-color: #ffda947a;
+  background-color: #edb65c1c;
+}
+.inventoryBag .daySaves .dayGear {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin-top: 10px;
+}
+@media (max-width: 839px), (max-height: 559px) {
+  .screen[data-page=inventory]:has(.daySheet) .inventoryMirror { display: none }
+  .phoneTitle:has([data-today]) { gap: 6px }
+  .phoneTitle:has([data-today]) h2 { font-size: 16px }
+  .phoneTitle button[data-today] {
+    font-size: 12px;
+    gap: 4px;
+    padding-inline: 8px;
+    margin-right: 40px;
+  }
+  .inventoryBag .dayRides button { padding: 8px; gap: 5px; font-size: 13px }
+  .dayRides button svg:last-child { display: none }
+  .daySlip { padding-inline: 12px }
+  .daySlip > svg { width: 38% }
+  .daySlip > div { font-size: 12px }
+  .daySheet { padding-bottom: 16px }
+  .daySaves button { min-height: 42px }
+}
+@media (max-width: 345px), (max-height: 560px) and (max-width: 839px) {
+  .phoneTitle button[data-today] svg { display: none }
+}

@@ -1,5 +1,6 @@
 // Notices where a walk has led and who came along, for the achievements that
 // have no button of their own.
+import { story } from './gameMode.js'
 import { places } from './places.js'
 import { firX, firZ } from './plazas.js'
 import { mast } from './mastPlan.js'
@@ -86,7 +87,7 @@ export function outings({ s, player, bag, data, friends, snow, quarry, also = ()
   function explore(moved) {
     const { x, z } = s, { from, via } = bag.walk
     for (const spot of spots) if (!bag.earned.has(spot.id) && arrived(spot)) bag.unlock(spot.id)
-    if (!bag.earned.has('places')) for (const spot of landmarks) if (!bag.visited.has(spot.id) && arrived(spot)) bag.visit(spot.id)
+    if (story() || !bag.earned.has('places')) for (const spot of landmarks) if (!bag.visited.has(spot.id) && arrived(spot)) bag.visit(spot.id)
     if (!bag.earned.has('rings')) for (const ring of rings) if (!bag.noted.rings.has(ring.id) && arrived(ring)) bag.note('rings', ring.id)
     if (!bag.earned.has('trek')) {
       for (const [name, at] of [['centre', centre], ['shore', shore]])

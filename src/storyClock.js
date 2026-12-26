@@ -50,6 +50,7 @@ export function storyClock(period, browser = window) {
     get saved() { return saved },
     get period() { return phase(elapsed) },
     get left() { return Math.ceil(dayLength - elapsed) },
+    get late() { return elapsed >= dayLength * (span - 30) / span },
     get time() {
       const minutes = start + Math.min(span - 1, Math.floor(elapsed * span / dayLength))
       return pad(Math.floor(minutes / 60)) + ':' + pad(minutes % 60)
@@ -75,6 +76,11 @@ export function storyClock(period, browser = window) {
   }
 }
 
+export function periodName(period) {
+  const names = [tr('Утро', 'Morning'), tr('День', 'Daytime'), tr('Вечер', 'Evening'), tr('Ночь', 'Night')]
+  return names[periods.indexOf(period)] ?? names[0]
+}
+
 export function showWatch(root, s) {
   const watch = s.watch
   const time = watch?.time ?? new Date().toTimeString().slice(0, 5)
@@ -84,12 +90,10 @@ export function showWatch(root, s) {
   }
   const face = root.querySelector('[data-watch]')
   if (!face) return
-  const names = [tr('Утро', 'Morning'), tr('День', 'Daytime'), tr('Вечер', 'Evening'), tr('Ночь', 'Night')]
-  const name = names[periods.indexOf(s.timeOfDay)] ?? names[0]
+  const name = periodName(s.timeOfDay)
   const label = watch ? tr('День ', 'Day ') + watch.day + ' · ' + name : name
-  const left = watch ? Math.ceil(watch.left / 60) : 0
-  const key = label + time + left
+  const key = label + time
   if (face.dataset.watch === key) return
   face.dataset.watch = key
-  face.innerHTML = watch ? `<strong>${time}</strong><span>${label}</span><small>${tr('До полуночи', 'Until midnight')} · ${left} ${tr('мин игры', 'min of play')}</small>` : `<span>${label}</span>`
+  face.innerHTML = watch ? `<strong>${time}</strong><span>${label}</span>` : `<span>${label}</span>`
 }

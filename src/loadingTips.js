@@ -1,4 +1,5 @@
 import { readPreference, savePreference } from './conditions.js'
+import { story } from './gameMode.js'
 import { tr } from './language.js'
 
 // Something to read while the town is being built: what there is to do, and what is real.
@@ -17,14 +18,31 @@ export const loadingTips = [
   ['Кнопка «Вместе» позовёт на прогулку до трёх друзей.', 'The Together button invites up to three friends on your walk.'],
 ]
 
-// The next visit goes on where this one stops.
+const tuesdayTips = [
+  ['Часы в инвентаре показывают точное время. С днём недели у них сложнее.',
+    'The watch in Inventory keeps excellent time. It struggles with the day of the week.'],
+  ['В инвентаре есть список «На сегодня». Новые находки меняют планы. Вторник остаётся.',
+    'New finds update Today in Inventory. Tuesday itself is beyond repair.'],
+  ['Порез? В зеркальце в инвентаре можно наложить повязку. Зеркальце хранит врачебную тайну.',
+    'Cut yourself? Apply a dressing in the pocket mirror in Inventory. The mirror is sworn to secrecy.'],
+  ['От ушибов помогает отдых на скамейке. Для тех, кто спешит, медицина изобрела пирожок.',
+    'Rest on a bench to recover from bruises. For treatment on the move, medical science offers the humble pie.'],
+  ['В полночь доставка домой бесплатная. Багаж едет только под замком. Проверьте замки в инвентаре.',
+    'Free transport home at midnight. Loose supplies stay behind. Check the locks in Inventory.'],
+  ['У друзей общие часы и открытия. Пирожки по-прежнему в частной собственности.',
+    'Friends share a clock and discoveries. Pies remain private property.'],
+  ...loadingTips,
+]
+
+// The next visit to this game goes on where the last one stopped.
 export function tipReader(place, browser = window) {
-  const saved = Number.parseInt(readPreference('tip', browser) ?? '', 10)
-  let i = saved >= 0 ? saved % loadingTips.length : 0
+  const tips = story() ? tuesdayTips : loadingTips, key = story() ? 'tuesday.tip' : 'tip'
+  const saved = Number.parseInt(readPreference(key, browser) ?? '', 10)
+  let i = saved >= 0 ? saved % tips.length : 0
   function show() {
-    place.textContent = tr(...loadingTips[i])
-    i = (i + 1) % loadingTips.length
-    savePreference('tip', i, browser)
+    place.textContent = tr(...tips[i])
+    i = (i + 1) % tips.length
+    savePreference(key, i, browser)
   }
   show()
   const every = setInterval(show, 6000)

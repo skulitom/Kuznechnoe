@@ -253,6 +253,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let signatures = Array.isArray(data.signatures) ? data.signatures.filter(text => readEntry(text)).slice(-mostSignatures) : []
   const climbs = Object.fromEntries(Object.entries(metres).map(([id, most]) => [id, data.climbs?.[id] > 0 && data.climbs[id] <= most ? data.climbs[id] : 0]))
   const notes = Object.fromEntries(Object.entries(noted).map(([kind, ids]) => [kind, known(data.notes?.[kind], ids)]))
+  // Older saves may hold an item passed by a friend without its discovery.
+  if (story()) for (const id of noted.devices) if (meals.has(id)) notes.devices.add(id)
   // How many things have gone into bins, up to what the achievement takes.
   let binned = Number.isSafeInteger(data.binned) && data.binned > 0 ? Math.min(goals.tidy, data.binned) : 0
   const berries = () => berryIds.filter(id => tasted.has(id)).length
@@ -275,6 +277,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
 
   // Tomorrow's Forecast keeps marked stacks in the bag. Counts and partly
   // used items still live in one place. Eating or sharing spends them normally.
+  const supplies = ['rockets', 'sparklers', ...crackerIds, ...findOrder, ...foodIds]
+  let morning
+  if (story() && Number.isSafeInteger(data.morning?.lost) && data.morning.lost >= 0 && data.morning.lost <= supplies.length)
+    morning = { lost: data.morning.lost, kept: [...known(data.morning.kept, supplies)].slice(0, 3) }
   let marked = [...known(story() && data.marked, [...kept, ...foodIds])].slice(0, 3)
   let forage
   function bindForage(s) {
@@ -293,6 +299,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (findOrder.includes(id)) return forage?.[id] > 0
     return meals.has(id) && !isRest(id) && !isTape(id) && !isDevice(id) && id !== deckId
   }
+  function atRisk(gear) {
+    return [...meals.keys(), ...findOrder, ...crackerIds, 'rockets', 'sparklers']
+      .filter(id => canMark(id) && !(gear && equipment.has(id)))
+  }
   const protectedItems = (limit, gear) => marked.filter(id => canMark(id) && !(gear && equipment.has(id))).slice(0, limit)
   function mark(id, limit, gear) {
     if (!canMark(id) || gear && equipment.has(id) || ![1, 2, 3].includes(limit)) return false
@@ -306,6 +316,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function nextDay({ gear, limit }) {
     if (!story()) return
     marked = protectedItems(limit, gear)
+    morning = { kept: [...marked], lost: atRisk(gear).length - marked.length }
     for (const id of meals.keys()) {
       if (isDevice(id) || isTape(id) || id === deckId || marked.includes(id)) continue
       if (gear && equipment.has(id)) continue
@@ -351,6 +362,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(pack && { pack }),
       ...(care && { care }),
       ...(kerchief && { kerchief }),
+      ...(morning && { morning }),
       ...(fitted.size && { fitted: [...fitted] }),
       ...clips.saved(),
       ...(marked.length && { marked, provisions: Object.fromEntries(marked.filter(id => findOrder.includes(id) && forage?.[id]).map(id => [id, forage[id]])) }),
@@ -562,7 +574,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
-    bindForage, canMark, protectedItems, mark, nextDay,
+    get morning() { return morning },
+    bindForage, canMark, protectedItems, atRisk, mark, nextDay,
     equipment: id => equipment.has(id),
     keepForage() {
       if (marked.some(id => findOrder.includes(id))) save()
@@ -675,7 +688,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     buyFood(id, portions = food(id)?.portions) {
       if (!food(id)) return
-      if (strandKind(id)) {
+      if (strandKind(id) || story() && id === mapperId) {
         if (meals.has(id)) return
         notes.devices.add(id)
       }

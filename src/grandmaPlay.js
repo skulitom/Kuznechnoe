@@ -105,6 +105,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
     attention = { act, who, duration, remaining: duration, station, cup }
   }
   const greetingAct = () => hour === 'night' || pose.stop === 'cat' && nyusha() === 'asleep' ? 'shush' : 'wave'
+  const canAsk = () => s.workshopKnown || s.foldOn || s.surveyOn
   function wave(visitor) {
     const p = visitor ?? s
     if (!story() || guest() || pose.act === 'sleep' || outing?.way(pose.stop) || !here(visitor) || distance(pose, p) >= 3.8 || !grandmaSees(pose, p) || attention || listening) return
@@ -114,8 +115,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
   function perform(act, visitor, by) {
     if (!story() || !Object.hasOwn(responses, act) || !near(visitor)) return false
     const p = visitor || s
-    if (act === 'tea' && !tea(p) || act === 'show' && !device(p) ||
-        act === 'sew' && !s.foldOn && !s.surveyOn) return false
+    if (act === 'tea' && !tea(p) || act === 'show' && !device(p) || act === 'sew' && !canAsk()) return false
     if (attention?.who != null && attention.duration - attention.remaining < .65) return false
     respond(act === 'greet' ? greetingAct() : responses[act], by,
       act === 'sew' ? 3.7 : act === 'greet' ? 2 : 2.8, p, act !== 'help')
@@ -144,7 +144,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
     const act = aid.status().bleeding ? 'help'
       : tea(s) && !cloth?.tea ? 'tea'
       : device(s) && !cloth?.mark ? 'show'
-      : (s.foldOn || s.surveyOn) && !cloth?.inside ? 'sew'
+      : canAsk() && !cloth?.inside ? 'sew'
       : tea(s) ? 'tea' : !cloth ? 'greet' : 'read'
     return { kind: 'grandma', what: act, off, at: { x: pose.x, y: level + 1.22, z: pose.z } }
   }

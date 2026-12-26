@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play, ownKey } from '../src/gameMode.js'
-import { storyClock, dayLength } from '../src/storyClock.js'
+import { daySheet } from '../src/daySheet.js'
+import { toggleLanguage } from '../src/language.js'
+import { storyClock, dayLength, showWatch } from '../src/storyClock.js'
 import { questBits, overnight } from '../src/questTracker.js'
 import { pocket } from '../src/pocket.js'
 import { bagArt } from '../src/bagArt.js'
@@ -32,7 +34,12 @@ test('forty-five minutes of play make a day with four sky transitions and no off
   watch.step(600)
   assert.equal(watch.period, 'night')
   assert.equal(watch.time, '21:00')
-  watch.step(449)
+  watch.step(374)
+  assert.equal(watch.late, false)
+  watch.step(1)
+  assert.equal(watch.time, '23:30')
+  assert.equal(watch.late, true)
+  watch.step(74)
   assert.equal(watch.time, '23:59')
   assert.equal(watch.left, 1)
   watch.save()
@@ -40,6 +47,7 @@ test('forty-five minutes of play make a day with four sky transitions and no off
   assert.ok(watch.step(1))
   watch.dawn()
   assert.equal(watch.day, 2)
+  assert.equal(watch.late, false)
   assert.equal(clock('night').time, '06:00')
 })
 
@@ -160,4 +168,39 @@ test('unclipping a single rope leaves both loops free, and a new gear unlock fre
   bag.nextDay({ gear: true, limit: 1 })
   assert.equal(bag.amount('verevka'), 1)
   assert.equal(bag.portions('alenka'), 4)
+})
+
+test('the dawn record counts loose stacks once and survives eating the saved food', t => {
+  const { load } = town(t, { food: { karta: 1, alenka: 2, whistle: 1, buratino: 2, kryuk: 1 }, rockets: 2 })
+  const bag = load()
+  const s = { berries: 4 }
+  bag.bindForage(s)
+  assert.deepEqual(bag.atRisk(true).sort(), ['alenka', 'berries', 'buratino', 'rockets'])
+  bag.mark('alenka', 1, true)
+  bag.nextDay({ gear: true, limit: 1 })
+  bag.eatFood('alenka', 2)
+  const saved = load()
+  assert.deepEqual(saved.morning, { lost: 3, kept: ['alenka'] })
+  assert.ok(saved.noted.devices.has('kryuk'))
+  assert.ok(saved.noted.devices.has('karta'))
+  assert.deepEqual(saved.atRisk(true), [])
+  saved.nextDay({ gear: true, limit: 1 })
+  assert.deepEqual(load().morning, { lost: 0, kept: [] })
+})
+
+test('the two clock faces use town time even on the last tick of the day', t => {
+  const { load, clock } = town(t)
+  const bag = load(), watch = clock('night')
+  watch.step(449)
+  const s = { watch, timeOfDay: 'night', overnight: overnight(0) }
+  const face = { dataset: {} }, root = { querySelector: () => face, querySelectorAll: () => [] }
+  for (const period of ['Ночь', 'Night']) {
+    showWatch(root, s)
+    const slip = daySheet(s, bag, () => '')
+    for (const text of [slip, face.innerHTML]) {
+      assert.ok(text.includes('23:59') && text.includes(period))
+      assert.doesNotMatch(text, /минут|мин игры|minutes?|min of play|data-minutes|<progress/)
+    }
+    toggleLanguage()
+  }
 })

@@ -6,7 +6,7 @@ import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { mapperId } from '../src/mapperPlan.js'
 import { pocket } from '../src/pocket.js'
-import { mountQuest, questBits, questMask, questRows } from '../src/questTracker.js'
+import { knowsWorkshop, morningCups, mountQuest, questBits, questMask, questRows } from '../src/questTracker.js'
 import { hookId, wireId } from '../src/strandTools.js'
 
 function walk(t) {
@@ -120,4 +120,97 @@ test('the panel folds, responds to the language and rests between discoveries', 
   assert.ok(app.querySelector('#questList').hidden)
   next(questMask)
   assert.ok(app.querySelector('#questTracker').hidden)
+})
+
+test('home, roadside and yard give local leads from the same discoveries', t => {
+  const bag = walk(t)
+  bag.stitch('greet')
+  bag.buyFood(mapperId)
+  const bits = questBits({}, bag)
+  const home = { x: 1211, z: 94 }, street = { x: 1190, z: 115 }
+  const todo = (bits, at) => questRows(bits, at, bag).filter(r => !r.done).map(r => r.text)
+  assert.match(todo(bits, home).join(' '), /Tea/)
+  assert.match(todo(bits, street)[0], /blue ring/)
+  assert.doesNotMatch(todo(bits, street).join(' '), /Tea/)
+  bag.buyFood(hookId)
+  assert.doesNotMatch(todo(questBits({}, bag), street).join(' '), /blue ring/)
+  const asleep = todo(bits, { ...home, timeOfDay: 'night' })
+  assert.doesNotMatch(asleep.join(' '), /Tea|Show Grandma/)
+  bag.buyFood(wireId)
+  const yard = { x: 429, z: -99 }
+  const previous = questBits({ strandWire: true, strandLatch: true }, bag)
+  assert.match(todo(previous, yard)[0], /Restore/)
+  yard.strandPower = true
+  assert.match(todo(previous, yard)[0], /latch/)
+  yard.strandLatch = true
+  assert.match(todo(previous, yard)[0], /door/)
+  const memory = previous | questBits({ foldOn: true }, bag)
+  assert.ok(knowsWorkshop(memory))
+  assert.match(todo(memory, home)[0], /other side/)
+  assert.doesNotMatch(todo(memory, home).join(' '), /Refit/)
+  bag.stitch('sew')
+  assert.doesNotMatch(todo(memory, home).join(' '), /other side/)
+})
+
+test('a local fitting or a free overnight slot becomes actionable at the right time', t => {
+  const bag = walk(t)
+  bag.takeDial(0)
+  const bits = questBits({}, bag)
+  const s = { x: 462, z: -107, watch: { late: false }, overnight: { limit: 1, gear: false } }
+  const leads = () => questRows(bits, s, bag).filter(r => !r.done).map(r => r.text)
+  assert.match(leads()[0], /clock/)
+  bag.buyFood(sockets[0])
+  assert.match(leads()[0], /Fit the capacitor/)
+  s.watch.late = true
+  assert.match(leads()[0], /Protect/)
+  bag.mark(sockets[0], 1, false)
+  assert.doesNotMatch(leads().join(' '), /Protect/)
+  bag.fitDial(sockets[0])
+  assert.doesNotMatch(leads().join(' '), /Protect|Fit the capacitor/)
+})
+
+test('a companion’s discovery cannot claim another player’s personal shortcut', t => {
+  const bag = walk(t)
+  const missing = questRows(questMask, { x: 1211, z: 94 }, bag)
+  assert.match(missing.find(row => !row.done).text, /other side/)
+  bag.stitch('sew')
+  assert.match(questRows(questMask, { x: 1211, z: 94 }, bag).find(row => !row.done).text, /bins/)
+  assert.match(questRows(questMask, { x: 1190, z: 115 }, bag).find(row => !row.done).text, /bins/)
+  bag.buyFood(mapperId)
+  assert.deepEqual(questRows(questMask, { x: 1190, z: 115 }, bag), [])
+})
+
+test('the morning table follows shared milestones and fits a full group', t => {
+  const bag = walk(t)
+  const cups = n => morningCups(questBits({}, bag), n)
+  assert.equal(cups(1), 0)
+  bag.stitch('tea')
+  assert.equal(cups(1), 1)
+  assert.equal(cups(4), 4)
+  bag.stitch('sew')
+  assert.equal(cups(1), 2)
+  assert.equal(cups(4), 5)
+})
+
+test('friends unlock storage together but each fits the parts that match their own sockets', t => {
+  const lead = walk(t), bag = walk(t)
+  lead.takeDial(2)
+  lead.buyFood(wireId)
+  const bits = questBits({}, lead)
+  const todo = (x, z) => questRows(bits, { x, z }, bag).filter(r => !r.done).map(r => r.text)
+  const desk = () => todo(457, -103)
+  assert.match(desk()[0], /substation/)
+  assert.doesNotMatch(desk().join(' '), /weather|season/)
+  bag.takeDial()
+  bag.buyFood(sockets[0])
+  assert.match(desk()[0], /capacitor/)
+  bag.fitDial(sockets[0])
+  assert.match(desk()[0], /weather/)
+  bag.fitDial()
+  assert.match(desk()[0], /capacitor/)
+  const garages = () => todo(435.5, -110)
+  assert.match(garages().join(' '), /garages/)
+  assert.doesNotMatch(todo(265, -126).join(' '), /Link the banks/)
+  bag.buyFood(wireId)
+  assert.match(todo(265, -126)[0], /Link the banks/)
 })

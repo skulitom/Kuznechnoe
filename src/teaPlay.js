@@ -3,7 +3,7 @@ import { heatingBeat, stove } from './cooking.js'
 import { food, foodCount, roomFor } from './foodPlan.js'
 import { flatStep } from './flatPlan.js'
 import { flatRoom } from './stairPlan.js'
-import { apply, boilTime, chairs, fresh, glass, hot, kettleAt, places, readDeed, readTea, spans, spot, steaming, tableTop, teapotAt, worktop, writeDeed, writeTea } from './teaPlan.js'
+import { apply, boilTime, chairs, fresh, full, glass, hot, kettleAt, places, readDeed, readTea, spans, spot, steaming, tableTop, teapotAt, worktop, writeDeed, writeTea } from './teaPlan.js'
 
 const { hypot, min, sin, cos } = Math
 const kettle = spot(kettleAt, worktop + .12), teapot = spot(teapotAt, tableTop + .07), hob = spot(stove)
@@ -116,8 +116,19 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     news.tea.cups.forEach((some, i) => { if (some && !tea.cups[i]) tea.since[i] = Infinity })
     Object.assign(tea, news.tea)
     if (news.done) show(news.done)
-    else tea.act = null
+    else {
+      tea.act = null
+      waiting = 0
+    }
     return true
+  }
+  function reset(count = 0, walkers = 0) {
+    const table = fresh()
+    if (count && !guest()) {
+      table.cups.fill(full, 0, min(count, walkers, chairs.length))
+      if (count > walkers) table.cups[places.length - 1] = full
+    }
+    return match(writeTea(table))
   }
   function step(dt) {
     last = clock()
@@ -149,7 +160,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     if (gap > .5) step(gap)
   }
   return {
-    target, use, requested, match, step, row: () => writeTea(tea), fresh: () => match(writeTea(fresh())),
+    target, use, requested, match, step, row: () => writeTea(tea), fresh: reset,
     status: () => {
       const found = target()
       return { boil: tea.boil, hot: hot(tea), pot: tea.pot, cups: [...tea.cups], busy: tea.act?.act ?? null, offer: found ? { act: found.act, ...(found.place !== undefined && { place: found.place }), ...(found.who && { who: found.who.me ? 'me' : found.who.slot }) } : null }

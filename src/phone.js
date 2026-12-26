@@ -1,7 +1,10 @@
 import './phone.css'
 import './inventory.css'
+import './daySheet.css'
+import { daySheet, tickets } from './daySheet.js'
 import { improvements } from './retrofit.js'
 import { kerchiefCard, turnCloth } from './kerchief.js'
+import { dayContext } from './questTracker.js'
 import { showWatch } from './storyClock.js'
 import { pocketMirror } from './pocketMirror.js'
 import { bagArt } from './bagArt.js'
@@ -240,9 +243,9 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
+export function makePhone({ modal, dialog, icon, aid, returnTo, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
-  let unlocked = false
+  let unlocked = false, planning = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
   const amount = n => n.toLocaleString(english ? 'en-US' : 'ru-RU')
@@ -299,9 +302,19 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
     list.scrollTop = top
     if (focus) (panel.querySelector(focus + ':not(:disabled)') ?? panel.querySelector('.mirrorStatus summary'))?.focus({ preventScroll: true })
   }
+  const context = () => [dayContext(s, bag), s.tea?.cups.some(Boolean)].join()
+  let shownContext
   const tick = () => {
     showWatch(modal, s)
-    if (page === 'inventory') return reflect()
+    if (page === 'inventory') {
+      const slip = modal.querySelector('.daySlip')
+      if (slip) {
+        if (shownContext !== context()) return refresh()
+        const face = slip.querySelector('strong')
+        if (face.textContent !== s.watch.time) face.textContent = s.watch.time
+      }
+      return reflect()
+    }
     const fire = modal.querySelector('[data-blast]')
     if (fire) {
       fire.disabled = !!quarry.cooldown || s.mode !== 'walk'
@@ -456,6 +469,13 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
     </section>`
   }
   function inventory(used) {
+    if (planning) {
+      shownContext = context()
+      return `<div class="inventoryMirror"></div>
+        <section class="inventoryBag daySheet" aria-label="${tr('На сегодня', 'Today')}">
+          ${daySheet(s, bag, icon, bearingTo)}
+        </section>`
+    }
     const places = pockets(s, bag), keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
     const disabled = walking ? '' : 'disabled'
     // Number keys follow the tool even while it is clipped to the walker.
@@ -533,6 +553,7 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
         ${(extras[item.id]?.() ?? []).join('')}
         ${keep(item.id)}
       </div>
+      ${item.id === mapperId ? tickets(s, bag, icon, bearingTo) : ''}
     </div>`
     }).join('')
     const loose = keyed ? packed.filter(i => !i.key) : packed
@@ -559,7 +580,7 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
             (safe.length ? ' · ' + safe.map(titleOf).join(', ') : ' · ' + tr('Выберите припасы и нажмите на замок.', 'Select supplies and tap the lock.'))
             : tr('В полночь припасы исчезнут. Почините часы в приборе на подстанции.', 'Loose supplies vanish at midnight. Repair the clock at the substation to keep a stack.')}</small></div></div>` : ''}
         ${note && `<small class="slotHint">${note}</small>`}
-        ${kerchiefCard(bag.kerchief)}
+        ${kerchiefCard(bag.kerchief, !!s.tea?.cups.at(-1))}
       </section>`
   }
   function cheats() {
@@ -592,6 +613,7 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
   const read = () => { if (page === 'achievements') fresh.clear() }
   function render(view, focus) {
     if (view !== page) read()
+    if (view !== 'inventory') planning = false
     const previous = view === 'inventory' && page === view && modal.querySelector('.inventoryMirror')
     const bagTop = previous && modal.querySelector('.inventoryBag').scrollTop
     const panelTop = previous && previous.scrollTop
@@ -637,7 +659,9 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
       </button>`
       : `${view === 'wallpaper' ? lakeWallpaper(bag.wallpaper) : ''}<div class="phoneTitle">
          <button data-app="home" aria-label="${tr('Назад', 'Back')}">${icon(ChevronLeft, 22)}</button>
-         <h2>${title}</h2>
+         <h2>${planning ? tr('На сегодня', 'Today') : title}</h2>
+         ${view === 'inventory' && s.watch && s.overnight ? `<button data-today aria-pressed="${planning}">
+           ${planning ? icon(Backpack, 16) + title : icon(CalendarDays, 16) + tr('На сегодня', 'Today')}</button>` : ''}
        </div>
        <div class="phoneList" tabindex="0" aria-label="${title}">
          ${
@@ -667,6 +691,7 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
     if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
     if (modal.open) return
     basePage = view
+    planning = false
     // Start from what is in your hand.
     chosen = undefined
     chosenAt = 0
@@ -741,6 +766,21 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
       const b = event.target.closest('button')
       if (!b) return
       if (b.type === 'submit' && b.form) return
+      if (b.hasAttribute('data-today')) {
+        planning = !planning
+        render('inventory', '[data-today]')
+        root.querySelector('.phoneList').scrollTop = root.querySelector('.inventoryBag').scrollTop = 0
+        return
+      }
+      if (b.dataset.return) {
+        const problem = returnTo?.(b.dataset.return)
+        if (problem) b.closest('.dayRides').querySelector('[role=status]').textContent = problem
+        return
+      }
+      if (b.dataset.saveStack) {
+        if (bag.mark(b.dataset.saveStack, s.overnight.limit, s.overnight.gear)) refresh()
+        return
+      }
       if (b.hasAttribute('data-reveal')) {
         const input = root.querySelector('input')
         const reveal = input.type === 'password'
@@ -796,6 +836,7 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
         return reflect()
       }
       if (b.dataset.inspect) {
+        planning = false
         chosen = b.dataset.inspect
         const selector = '.inventoryBag .itemActions [data-hold="' + chosen + '"]'
         render('inventory', selector)
@@ -811,6 +852,7 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
           message.scrollIntoView({ block: 'nearest' })
           return
         }
+        planning = false
         chosen = id ?? b.closest('details').querySelector('summary').dataset.equipped
         const top = root.querySelector('.phoneList').scrollTop
         render('inventory', detail(row) + (id ? ' [data-clip="' + id + '"]' : ' summary'))
@@ -827,6 +869,10 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
         return
       }
       if (b.hasAttribute('data-mirror-cloth')) {
+        if (planning) {
+          planning = false
+          render('inventory')
+        }
         const card = root.querySelector('.kerchief')
         card?.scrollIntoView({ block: 'nearest' })
         card?.querySelector('[data-kerchief]')?.focus({ preventScroll: true })
@@ -903,11 +949,11 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
     if (!isOpen()) return
     if (page !== 'inventory') return
     const list = modal.querySelector('.phoneList'), from = list.contains(document.activeElement) && document.activeElement
-    const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes', 'protect', 'app'].includes(key)) || [], { scrollTop } = list
+    const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes', 'protect', 'return', 'saveStack', 'app'].includes(key)) || [], { scrollTop } = list
     render('inventory')
     const now = modal.querySelector('.phoneList')
     now.scrollTop = scrollTop
-    if (from) (key && now.querySelector(`[data-${key}="${value}"]:enabled`) || now.querySelector('.slot[aria-pressed=true]'))?.focus({ preventScroll: true })
+    if (from) (key && now.querySelector(`[data-${key === 'saveStack' ? 'save-stack' : key}="${value}"]:enabled`) || now.querySelector('.slot[aria-pressed=true]'))?.focus({ preventScroll: true })
   }
   function renumber(id, digit) {
     bag.assignSlot(id, digit)
@@ -919,6 +965,10 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
     if (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
       if (!e.repeat) {
+        if (planning) {
+          planning = false
+          render('inventory')
+        }
         const status = modal.querySelector('.mirrorStatus')
         status.open = !status.open
         status.querySelector('summary').focus({ preventScroll: true })
@@ -927,6 +977,7 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
       return
     }
     // What the letters do on a walk they do here, with what is picked out.
+    if (planning) return
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat, digit = slotKey(e)
     if (plain && e.code === 'KeyZ') modal.querySelector('.itemActions [data-put]:enabled')?.click()
     if (plain && e.code === 'KeyP') {
@@ -945,9 +996,14 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
     timer = null
     return resumeLook
   }
-  const deep = () => isOpen() && page !== basePage
+  const deep = () => isOpen() && (planning || page !== basePage)
   function back() {
     if (!deep()) return false
+    if (planning) {
+      planning = false
+      render('inventory', '[data-today]')
+      return true
+    }
     render('home', `[data-app="${page}"]`)
     return true
   }

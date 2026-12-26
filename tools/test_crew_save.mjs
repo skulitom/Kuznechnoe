@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { afterEach } from 'node:test'
 import { loadPreferences, savePreference } from '../src/conditions.js'
-import { discoveryLog, hosted, openCrew, readInvite, recordCrew, takeStart } from '../src/crewSave.js'
+import { crewCalendar, discoveryLog, hosted, openCrew, readInvite, recordCrew, takeStart } from '../src/crewSave.js'
 import { crewAt, gameAt, gameLink, ownKey, play } from '../src/gameMode.js'
 import { inviteText } from '../src/walkParty.js'
 
@@ -104,6 +104,22 @@ test('discoveries merge once per save, ignoring unknown bits and malformed recor
   assert.equal(discoveryLog(mask, b).bits, 0)
 })
 
+test('the last shared morning is scoped to one save and independent of the private watch', () => {
+  const b = visitor()
+  play('tuesday', one)
+  b.localStorage.setItem(ownKey('watch.v1'), '7 100')
+  b.localStorage.setItem(ownKey('crewDay.v1'), '4.2')
+  const first = crewCalendar(b)
+  assert.equal(first.missed(12), false, 'a first visit or an old save')
+  first.enter(12)
+  for (const bad of [2, null, '19', 13.5, 1000000]) first.enter(bad)
+  assert.equal(crewCalendar(b).missed(12), false)
+  assert.equal(crewCalendar(b).missed(13), true)
+  assert.equal(b.localStorage.getItem(ownKey('watch.v1')), '7 100')
+  play('tuesday', two)
+  assert.equal(crewCalendar(b).missed(13), false)
+})
+
 test('blocked storage keeps discoveries in memory and opens the group without auto-hosting', () => {
   const b = visitor(), blocked = () => { throw new Error('blocked') }
   for (const key of ['sessionStorage', 'localStorage']) Object.defineProperty(b, key, { get: blocked })
@@ -114,6 +130,9 @@ test('blocked storage keeps discoveries in memory and opens the group without au
   assert.equal(recordCrew(1, true, b), false)
   assert.deepEqual(hosted(b), [])
   const log = discoveryLog(3, b)
+  const days = crewCalendar(b)
+  days.enter(1)
+  assert.ok(days.missed(2))
   assert.ok(log.add(1))
   assert.equal(log.bits, 1)
   assert.equal(log.saved, false)

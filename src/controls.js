@@ -35,7 +35,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('Q'), tr('телефон', 'phone')],
         ...(mapped ? [[keys('M'), tr('карта и обратно', 'map and back')]] : []),
         [keys('F'), tr('фонарик', 'flashlight')],
-        [keys('V'), tr('помахать', 'wave')],
+        [keys('V'), tr('помахать, в инвентаре — открыть зеркальце', 'wave, or open the pocket mirror in inventory')],
         [keys('T'), tr('крикнуть друзьям, потом цифра', 'call out to friends, then a digit')],
         [keys('Enter'), tr('сказать друзьям своими словами', 'say something in your own words')],
         [keys('N'), tr('звук', 'sound')],
@@ -43,6 +43,12 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('H'), tr('скрыть интерфейс и вернуть его', 'hide the interface and bring it back')],
         [keys('Esc'), tr('курсор', 'free the cursor')],
       ]
+  if (tale) {
+    walk.push(
+      [tr('На сегодня', 'Today'), tr('откройте инвентарь, чтобы выбрать, куда пойти', 'open Inventory to plan your next trip')],
+      [tr('Часы', 'Watch'), tr('в инвентаре показывают день и время', 'check the day and time in Inventory')],
+    )
+  }
   const view = touch
     ? [
         [tr('Один палец', 'One finger'), tr('повернуть', 'turn')],
@@ -55,9 +61,11 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [tr('Двойной щелчок', 'Double-click'), tr('подлететь ближе', 'fly closer')],
         [keys('Home'), tr('общий вид', 'overview')],
       ]
-  // In the story nobody sets out from the map, and it cannot be searched.
   const chart = [
-    ...tale ? [] : [[touch ? tr('Коснуться', 'Tap') : tr('Щёлкнуть', 'Click'), tr('выбрать точку старта', 'pick a starting point')]],
+    ...tale
+      ? [[tr('Вернуться', 'Return'), tr('со своей картой откройте «На сегодня» в инвентаре. Сначала отдохните и встаньте на твёрдую землю на улице.',
+        'With your own map, open Today in Inventory for return trips. Rest first and stand on firm ground outside.')]]
+      : [[touch ? tr('Коснуться', 'Tap') : tr('Щёлкнуть', 'Click'), tr('выбрать точку старта', 'pick a starting point')]],
     ...(touch
       ? [
           [tr('Карандаш', 'Pen'), tr('рисовать пальцем, двумя пальцами двигать карту; все на прогулке видят рисунок', 'draw with a finger, move the map with two; everybody on the walk sees it')],
@@ -107,6 +115,16 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
       ]
     : []
   const ideas = [
+    ...tale ? [
+      tr('День начинается в 06:00 и заканчивается в полночь. В одиночку можно остановить время, открыв инвентарь. В компании часы у всех общие.',
+        'Each day runs from 06:00 to midnight. Inventory pauses the clock when you’re alone. Friends share one clock.'),
+      tr('В полночь вы проснётесь дома. Чтобы начать утро раньше, выберите «Уснуть» в меню. Открытия останутся с вами. Перед сном проверьте в инвентаре, какие припасы сохранятся.',
+        'At midnight you wake up at home. Choose Sleep in the menu to start the next morning early. Discoveries stay with you. Check Inventory before bed to see which supplies will last.'),
+      tr('Надетые вещи освобождают место в рюкзаке. В зеркальце видны травмы и действие снаряжения.',
+        'Equipping an item frees up bag space. Check the pocket mirror for injuries and the effects of your gear.'),
+      tr('Сначала остановите кровь. Перекус поможет восстановить силы на ходу, а домашний чай или горячее блюдо подействуют дольше.',
+        'Stop the bleeding first. A snack helps you recover as you walk. Tea from home or a cooked meal lasts longer.'),
+    ] : [],
     touch || pad
       ? tr('Сядьте на велосипед у «Солнышка». Стик вперёд — крутить педали, вбок — рулить, назад — тормозить. Ещё раз назад — откатиться.',
         'Ride a bicycle outside Solnishko. Push the stick forward to pedal, sideways to steer or back to brake. Pull back again to reverse.')
@@ -133,17 +151,21 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     tr('На скалы забираются по уступам: прыгните к полке, на которой можно встать, и руки подтянут вас. Голую стенку не взять: ищите обход, повесьте верёвку или встаньте другу на плечи.', 'Rocks are climbed by their ledges: jump at one with room to stand and your hands pull you up. Nobody gets up a bare wall, so look for a way round, hang a rope or stand on a friend’s shoulders.'),
     tr('На любое дерево в лесу можно залезть. Начните с ёлки: у неё ветки почти от земли. Кольцо у прицела — сила рук, на удобной ветке она возвращается.', 'Any tree in the forest can be climbed. Begin with a spruce: its branches start almost at the ground. The ring round the crosshair is the strength in your arms, and a good branch gives it back.'),
     tr('По лестнице на вышке связи можно подняться на самый верх, оттуда виден весь посёлок. Ещё одна ведёт вверх внутри старой водонапорной башни за школой.', 'A ladder leads to the top of the radio mast, where you can see the whole town. Another one climbs up inside the old water tower behind the school.'),
-    tr('Стоять можно на всём, у чего плоский верх: на штабеле плит, грузовике, ларьке. Через забор перемахнёте сверху. А под провода железной дороги и на подстанцию не лезьте: ток бьёт и через воздух.', 'Whatever has a level top holds you: a stack of slabs, a lorry, a stall. A fence you go over. But keep off everything under the wires of the railway and out of the substation: the current jumps through the air.'),
+    tr('На штабеле плит, грузовике или ларьке можно стоять. У железной дороги и на подстанции держитесь подальше от проводов. Ток бьёт и через воздух.',
+      'You can stand on a stack of slabs, a lorry or a stall. Keep clear of overhead wires by the railway and at the substation. Electricity can arc through the air.'),
     tr('В «Вулкане» продают верёвку с узлами. Встаньте с ней у края скалы: она привяжется к дереву за спиной, и по ней слезут и залезут все. ' + (touch ? 'Спускаться быстрее — стик до упора.' : 'Спускаться быстрее с Shift.'), 'Vulkan sells a knotted rope. Stand at the edge of a rock with it: it is tied to a tree behind you, and everybody can climb down and up. ' + (touch ? 'Push the stick all the way to go down faster.' : 'Hold Shift to go down faster.')),
     tr('Друг не может залезть на последний уступ? Посмотрите на него сверху и подайте руку.', 'A friend can’t get up the last ledge? Look down at them from the top and give them a hand.'),
     tr('С верхней страховкой не страшно сорваться. Повесьте верёвку, встаньте в шаге от неё и возьмите её в руки, а друг внизу привяжется и полезет по ней.', 'With a rope from above a fall is nothing to fear. Hang one up, stand a pace beside it and take hold of it. Then a friend ties in below and climbs up on it.'),
-    tr('На двенадцати вершинах сложены туры из камней, в каждом коробка с тетрадью. Откройте, прочитайте и распишитесь. На карте они отмечены треугольниками.', 'Twelve tops carry a cairn with a tin and a notebook in it. Open it, read and sign. The map marks them with triangles.'),
+    tr('На двенадцати вершинах сложены туры из камней, в каждом коробка с тетрадью. Откройте, прочитайте и распишитесь.', 'Twelve tops carry a cairn with a tin and a notebook in it. Open it, read and sign.') +
+      (mapped ? tr(' На карте они отмечены треугольниками.', ' The map marks them with triangles.') : ''),
     tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
-    tr('Всё, что вы сдвинули, положили или построили, останется на месте и в следующий раз. Захотите вернуть всё как было — лягте на кровать в квартире и поспите до утра или выберите «Вернуть всё на места» в меню.', 'Whatever you have moved, put down or built is still there the next time you come. To put everything back, lie down on a bed in the flat and sleep until morning, or choose Put everything back in the menu.'),
+    ...tale ? [] : [
+      tr('Всё, что вы сдвинули, положили или построили, останется на месте и в следующий раз. Захотите вернуть всё как было — лягте на кровать в квартире и поспите до утра или выберите «Вернуть всё на места» в меню.', 'Whatever you have moved, put down or built is still there the next time you come. To put everything back, lie down on a bed in the flat and sleep until morning, or choose Put everything back in the menu.'),
+      tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),
+    ],
     tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
-    tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),
     tr('Кнопка «Вместе» приглашает на прогулку до трёх друзей.', 'Together invites up to three friends on your walk.'),
-    tr('Карта общая, и на ней можно рисовать, каждый своим цветом. Отметьте, где встретиться, проведите дорогу, обведите хорошую скалу.', 'The map is shared, and everybody can draw on it in their own colour. Mark where to meet, draw the way there, circle a good rock.'),
+    ...mapped ? [tr('Карта общая, и на ней можно рисовать, каждый своим цветом. Отметьте, где встретиться, проведите дорогу, обведите хорошую скалу.', 'The map is shared, and everybody can draw on it in their own colour. Mark where to meet, draw the way there, circle a good rock.')] : [],
     tr('В настройках можно изменить скорость взгляда, поле зрения, громкость и имя, которое видят друзья. Геймпад тоже работает.', 'Settings change how fast you look around, the field of view, the volume and the name friends see. A gamepad works too.'),
   ]
   // Keep the current view first. Other controls and ideas are there when asked for.

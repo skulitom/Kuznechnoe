@@ -1339,11 +1339,6 @@ div.slot {
   grid-column: 1/-1;
   text-align: center;
 }
-.wearInfo .watchFace small {
-  grid-column: 1/-1;
-  color: inherit;
-  font-weight: 500;
-}
 .mirrorPairs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

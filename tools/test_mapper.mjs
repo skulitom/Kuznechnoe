@@ -17,6 +17,7 @@ const { junkBox, oldSet } = await import('../src/litterPlan.js')
 const { partSpots } = await import('../src/partField.js')
 const { position, readPosition } = await import('../src/walkParty.js')
 const { lessons } = await import('../src/lessons.js')
+const { tossPlay } = await import('../src/toss.js')
 
 test('only what somebody has walked past is on the map', () => {
   const map = trodden({ storage: () => new Map() })
@@ -107,6 +108,34 @@ test('it always fits in the bag, there is one of it, and friends name it by its 
   assert.equal(read().food, mapperId)
   assert.equal(read().mapper, undefined)
   assert.equal(read({ mapper: true }).mapper, true)
+})
+
+test('a map passed by a friend is a personal discovery, even after leaving it on the ground', () => {
+  store.clear()
+  const bag = pocket()
+  const toss = tossPlay({ s: {}, bag })
+  toss.collect({ k: mapperId, r: 1, to: 1 })
+  assert.ok(bag.noted.devices.has(mapperId))
+  assert.equal(toss.refuses({ k: mapperId }), 'hand')
+  bag.buyFood(mapperId)
+  assert.equal(bag.portions(mapperId), 1)
+  bag.eatFood(mapperId)
+  const next = pocket()
+  assert.ok(next.noted.devices.has(mapperId))
+  assert.equal(next.portions(mapperId), 0)
+  next.buyFood(mapperId)
+  next.nextDay({ gear: false, limit: 0 })
+  assert.equal(pocket().portions(mapperId), 1)
+  store.clear()
+})
+
+test('a carried map from an earlier save is remembered on the first drop', () => {
+  store.set('kuznechnoe.tuesday.pocket.v1', JSON.stringify({ food: { [mapperId]: 1 } }))
+  const bag = pocket()
+  assert.ok(bag.noted.devices.has(mapperId))
+  bag.eatFood(mapperId)
+  assert.ok(pocket().noted.devices.has(mapperId))
+  store.clear()
 })
 
 test('the lamp is dark most of the time', () => {

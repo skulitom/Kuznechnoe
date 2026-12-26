@@ -14,7 +14,7 @@ const document = installWalkPage(net.on('here'))
 const { together } = await import('../src/together.js')
 const gameMode = await import('../src/gameMode.js')
 const { discoveryLog, hosted } = await import('../src/crewSave.js')
-const { questBits, questMask } = await import('../src/questTracker.js')
+const { overnight, questBits, questMask } = await import('../src/questTracker.js')
 const { angelPlay } = await import('../src/angels.js')
 const { campfirePlay } = await import('../src/campfire.js')
 const { cyclePlay } = await import('../src/cycling.js')
@@ -24,6 +24,7 @@ const { pocket } = await import('../src/pocket.js')
 const { ropePlay } = await import('../src/ropes.js')
 const { snowmanPlay } = await import('../src/snowmen.js')
 const { tapePlay } = await import('../src/tapePlay.js')
+const { full } = await import('../src/teaPlan.js')
 const { teaPlay } = await import('../src/teaPlay.js')
 const { waterPlay } = await import('../src/waterPlay.js')
 const { addStick, light, makeFire, writeFire } = await import('../src/firePlan.js')
@@ -55,17 +56,19 @@ function browser(x) {
 function page(x, heard, window) {
   const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0, season: 3, weather: 'clear', timeOfDay: 'daytime', event: 'none', planted: [], worn: [], fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
   const modal = element(), said = [], bag = pocket(nothing, null, null), towns = [], mornings = []
-  const automatic = []
+  const automatic = [], resumed = []
   const watch = {
     value: '1 0', home: '1 0', heard: [],
+    get day() { return Number(this.value.split(' ')[0]) },
     row() { return this.value },
     receive(row) {
       this.value = row
       this.heard.push(row)
+      return true
     },
     restore() { this.value = this.home },
   }
-  const journal = gameMode.crew ? discoveryLog(questMask, window) : null
+  const journal = gameMode.story() ? discoveryLog(questMask, window) : null
   modal.querySelectorAll = () => []
   const player = quiet({
     surface: () => 10, snowGround: () => 10, snowTop: () => 10, climbing: false, onRoof: false, reeling: false,
@@ -95,9 +98,14 @@ function page(x, heard, window) {
   friends = together(quiet({ world, s, player, modal, journal, watch, reduced: true, icon: () => '', tell: text => said.push(text), startHost: () => true, travel: at => Object.assign(s, at), sledding: nothing, points: quiet({}), sketch: quiet({}),
     belaying: () => quiet({}), summits: () => quiet({ news: () => [] }), ...Object.fromEntries(Object.entries(plays).map(([k, play]) => [k, () => play])),
     onFire: (text, pose) => pose ? plays.fires.requested(text, pose) : plays.fires.receive(text),
-    onTown: (town, away) => towns.push([town, away]), onDawn(turn, auto) {
+    onTown: (town, away) => towns.push([town, away]), onDawn(turn, auto, resumedDay) {
       automatic.push(!!auto)
-      mornings.push(turn)
+      if (resumedDay) resumed.push(resumedDay)
+      mornings.push(() => {
+        if (turn() === false) return false
+        if (journal) bag.nextDay(overnight(journal.bits))
+        return true
+      })
     },
     dialog(html, kind) {
       modal.classList.add(kind)
@@ -105,7 +113,7 @@ function page(x, heard, window) {
     } }))
   friends.mount()
   const step = here(() => friends.update(.03)), timer = setInterval(step, 30), open = found.get('together').onclick
-  const me = { s, said, friends, plays, towns, mornings, automatic, watch, open, bag, modal, sees: () => friends.others.map(p => p.slot),
+  const me = { s, said, friends, plays, towns, mornings, automatic, resumed, watch, open, bag, modal, sees: () => friends.others.map(p => p.slot),
     press(id) {
       open()
       here(found.get(id).onclick)()
@@ -351,6 +359,88 @@ test('a shared story waits through a refresh, shares finds both ways and stays w
   assert.ok(hosted().some(row => row.id === gameMode.crew && row.bits === both && row.together))
 })
 
+test('a morning drink appears only after sleeping, including on a solo save', async () => {
+  gameMode.play('tuesday')
+  const home = browser(0), first = home.open()
+  first.bag.stitch('tea')
+  first.friends.discover(questBits(first.s, first.bag))
+  const next = home.open()
+  assert.deepEqual(next.s.tea.cups, [0, 0, 0, 0, 0])
+  assert.ok(next.friends.propose())
+  assert.ok(await next.sleep())
+  assert.deepEqual(next.s.tea.cups, [full, 0, 0, 0, 0])
+  assert.deepEqual(home.refresh().s.tea.cups, [full, 0, 0, 0, 0])
+})
+
+test('a returning walker catches up once without clearing the current shared town', async () => {
+  gameMode.play('tuesday', '012345abcdef')
+  const host = browser(0).open(), two = browser(6)
+  let guest = two.open()
+  host.watch.value = '7 104'
+  const link = await invite(host)
+  guest.join(link)
+  await reunited(host, guest)
+  await until(() => guest.friends.state().waiting === 2)
+  host.press('readyWalk')
+  guest.press('readyWalk')
+  await until(() => !guest.friends.waiting)
+  await wait(100)
+  assert.deepEqual(guest.automatic, [], 'a newcomer has no earlier morning here')
+  guest.bag.stitch('tea')
+  guest.friends.discover(questBits(guest.s, guest.bag))
+  await until(() => host.friends.state().progress === questBits(guest.s, guest.bag))
+  guest.press('leaveWalk')
+  await until(() => !host.sees().length)
+
+  host.watch.value = '9 650'
+  host.use('baikal', 105)
+  host.bag.stitch('greet')
+  host.bag.takeDial(1)
+  host.friends.discover(questBits(host.s, host.bag))
+  const town = host.town()
+  guest = two.open()
+  guest.join(link)
+  await reunited(host, guest)
+  await until(() => guest.mornings.length)
+  guest.press('leaveWalk')
+  assert.equal(await guest.sleep(), false, 'an interrupted wake leaves the bag and its date alone')
+  await until(() => !host.sees().length)
+
+  guest = two.open()
+  guest.bag.buyFood('whistle')
+  guest.bag.buyFood('alenka')
+  guest.bag.buyFood('buratino')
+  assert.ok(guest.bag.mark('alenka', 1))
+  guest.join(link)
+  await reunited(host, guest)
+  await same(guest, town)
+  assert.ok(await guest.sleep())
+  assert.deepEqual(guest.resumed, [9])
+  assert.deepEqual(guest.bag.foods().sort(), ['alenka', 'whistle'])
+  assert.equal(guest.watch.value, '9 650')
+  assert.deepEqual(guest.town(), town)
+  assert.deepEqual(host.town(), town)
+  assert.deepEqual(guest.s.tea.cups, [0, 0, 0, 0, 0], 'no extra drinks on catch-up')
+  assert.deepEqual(host.automatic, [])
+  guest = two.refresh()
+  await reunited(host, guest)
+  await until(() => guest.watch.value === host.watch.value && !guest.friends.waiting)
+  await wait(100)
+  assert.deepEqual(guest.automatic, [], 'refreshing on the same day is safe')
+  host.bag.stitch('sew')
+  host.friends.discover(questBits(host.s, host.bag))
+  assert.ok(host.friends.rollover())
+  assert.ok(await host.sleep())
+  host.watch.value = '10 0'
+  await until(() => guest.watch.value === host.watch.value)
+  assert.ok(await guest.sleep())
+  await wait(100)
+  assert.deepEqual(guest.automatic, [true], 'the watch cannot double a live dawn')
+  assert.deepEqual(guest.resumed, [])
+  assert.deepEqual(host.s.tea.cups, [full, full, 0, 0, full])
+  assert.deepEqual(guest.s.tea.cups, host.s.tea.cups)
+})
+
 test('the story watch follows the host and the next host at most once a second', async () => {
   gameMode.play('tuesday')
   const host = browser(0).open(), two = browser(6), other = browser(12).open()
@@ -435,6 +525,7 @@ test('alone, a new morning puts everything back, and it stays that way', async (
   await me.sleep()
   assert.deepEqual(me.automatic, [false])
   assert.deepEqual(me.town(), untouched)
+  assert.deepEqual(me.s.tea.cups, [0, 0, 0, 0, 0])
   assert.deepEqual(me.s.planted, [])
   assert.deepEqual(me.towns.at(-1)[0].items, [])
   assert.deepEqual(home.open().town(), untouched)
