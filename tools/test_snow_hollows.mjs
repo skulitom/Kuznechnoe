@@ -84,9 +84,19 @@ test('boots displace snow before a print exists and release it as they lift', ()
   Object.assign(state, { sink: .28, snowDepth: .6, yaw: Math.PI / 2 })
   show()
   for (const side of [-1, 1]) assert.ok(cut(.003, side * .12) > .2)
+  state.yaw = 0
+  show()
+  for (const side of [-1, 1]) assert.ok(cut(.003, side * .12) > .2)
   state.jump = .25
   show()
   assert.ok(Math.abs(cut(.003, .12)) < 1e-5)
+  state.jump = 0
+  play.speed = 1.3
+  show()
+  assert.ok(Math.abs(cut(.12)) < 1e-5)
+  play.speed = 0
+  show()
+  assert.ok(cut(.12) > .2)
 })
 
 test('the sheet and its pressed patches disappear together out of winter walking mode', () => {

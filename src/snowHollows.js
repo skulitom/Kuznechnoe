@@ -176,7 +176,7 @@ export function snowHollows(scene, sheet, depth, span) {
     for (const attr of attrs) if (attr.updateRanges.length) attr.needsUpdate = true
   }
 
-  let previous = []
+  let previous = [], standing
   function draw(state, eye, play, visitors, west, north, moved) {
     const marks = [], next = new Map()
     function boot(x, y, z, kx, ky, kz, yaw, side) {
@@ -187,12 +187,20 @@ export function snowHollows(scene, sheet, depth, span) {
       marks.push([x + (kx - x) * t, z + (kz - z) * t, yaw, side, min(.33, under * .91), 1, smooth(under, .035, .34)])
     }
     for (const visitor of visitors) if (visitor.visible) visitor.userData.snowBoots?.(boot)
-    if (Math.abs(state.x - eye.x) < 10 && Math.abs(state.z - eye.z) < 10 && state.sink > .035 && state.snowDepth && !state.jump && !state.seat && !state.climb) {
-      for (const side of [-1, 1]) {
-        const { x, z, yaw, sink } = state
-        marks.push([x + side * .12 * cos(yaw), z - side * .12 * sin(yaw), yaw, side, min(.32, sink), 1, smooth(sink, .035, .34)])
+    // In first person, a glance to the side should not turn the marks
+    // underfoot. Hand off to alternating, fixed prints as we start moving.
+    const planted = state.sink > .035 && state.snowDepth && !state.jump && !state.seat && !state.climb &&
+      Math.abs(state.x - eye.x) < 10 && Math.abs(state.z - eye.z) < 10
+    const weight = planted ? 1 - smooth(play?.speed ?? 0, .05, .6) : 0
+    if (weight) {
+      if (!standing || hypot(standing.x - state.x, standing.z - state.z) > .07) {
+        standing = { x: state.x, z: state.z, yaw: state.yaw }
       }
-    }
+      const { x, z, yaw } = standing, sink = state.sink
+      for (const side of [-1, 1]) {
+        marks.push([x + side * .12 * cos(yaw), z - side * .12 * sin(yaw), yaw, side, min(.32, sink), weight, smooth(sink, .035, .34)])
+      }
+    } else standing = null
     for (let i = (play?.prints.length ?? 0) - 1; i >= 0; i--) {
       const print = play.prints[i], { x, z, yaw, side, born } = print
       const distance = hypot(x - eye.x, z - eye.z)

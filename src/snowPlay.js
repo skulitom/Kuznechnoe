@@ -350,12 +350,17 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     const old = revision, oldMarks = markRevision
     const walking = s.mode === 'walk'
     if (!walking || (struck && time - struck.time >= burstLife)) struck = null
-    localTrail(walking ? stance(s, player) : null)
+    // Felt slippers carry their wearer over powder without breaking it.
+    localTrail(walking && s.shoes !== 'felt' ? stance(s, player) : null)
     const friends = walkers(other)
     if (s.reaching || tips.has('local')) draw('local', s)
     trails.forEach((track, slot) => {
       const p = friends.find(p => (p.slot ?? 0) === slot)
-      track(p)
+      // Friends already send the height of their soles. They can be
+      // walking on top of a drift without us knowing their footwear.
+      const top = p && player.snowTop?.(p.x, p.z)
+      const above = p && !p.jumping && p.y >= top - .015 && top - player.snowGround(p.x, p.z) > .08
+      track(above ? null : p)
       if (p?.reaching || tips.has(slot)) draw(slot, p)
     })
     while (marks.length > maxMarks || (marks.length && time - marks[0].born >= markLife)) {
@@ -409,6 +414,10 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     get revision() { return revision },
     get lift() { return time - picked },
     get stride() { return player.stride },
+    get speed() {
+      const v = player.velocity?.()
+      return v ? Math.hypot(v.x, v.z) : 0
+    },
     get pickup() { return pickup },
     get pickupOrigin() { return time - picked < pickupTime ? pickupOrigin : undefined },
     // Picking into an occupied palm leaves its contents and any ongoing action alone.

@@ -95,3 +95,22 @@ test('only steps in deep snow flick up loose powder, with no extra motion in red
     assert.equal(play.bursts.length, 0)
   }
 })
+
+test('walking on top leaves the drift intact for both the wearer and a friend', () => {
+  const { s, player } = drift(), play = snowPlay(s, player)
+  const friend = { x: 2, y: 5.25, z: 0, yaw: 0 }
+  s.shoes = 'felt'
+  for (let i = 0; i < 3; i++) {
+    s.z = friend.z = -i
+    play.step(.1, { ...friend })
+  }
+  assert.equal(play.prints.length, 0)
+  assert.equal(play.bursts.length, 0)
+  s.shoes = 'street'
+  friend.y = 5.1
+  play.step(.1, { ...friend })
+  s.z = friend.z = -3
+  play.step(.1, { ...friend })
+  assert.equal(play.prints.length, 2)
+  assert.equal(play.bursts.length, 2)
+})
