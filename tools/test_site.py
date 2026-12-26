@@ -625,8 +625,10 @@ def sit_down(mobile=False):
     prompt = p.locator('#shopDoor.bench')
     assert ('Сесть' if mobile else 'Sit down') in prompt.inner_text()
     if mobile:
-        p.locator('#focusMark').wait_for(state='visible')
-        prompt.tap()
+        mark = p.locator('#focusMark')
+        mark.wait_for(state='visible')
+        rect = mark.bounding_box()
+        p.touchscreen.tap(rect['x'] + rect['width'] / 2, rect['y'] + rect['height'] / 2)
     else:
         p.keyboard.press('e')
     step(650)

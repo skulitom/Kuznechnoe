@@ -2063,7 +2063,8 @@ dialog.gallery {
     aspect-ratio: 1;
   }
 }
-@media (max-height: 520px) and (pointer: coarse) {
+/* A short upright screen still needs the stacked controls above the address. */
+@media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
   #jump,
   #joystick {
     bottom: 40px;

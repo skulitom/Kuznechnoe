@@ -2,6 +2,15 @@
 #app[data-mode='map'] #shade {
   background: linear-gradient(#112e3587, transparent 110px, transparent calc(100% - 110px), #0d282d9c);
 }
+/* The map is already north-up. Its button fits the whole town in view. */
+#app[data-mode='map'] #north svg:first-child,
+#app:not([data-mode='map']) #north svg:last-child {
+  display: none;
+}
+#app[data-mode='map'] #north svg {
+  width: 26px;
+  height: 26px;
+}
 #app[data-mode='map'] .pin {
   touch-action: none;
   filter: drop-shadow(0 2px 3px #24382d45);
@@ -260,9 +269,17 @@
     margin-right: -12px;
   }
 }
-/* On a phone held sideways the card leaves room for the place itself. */
+/* On a sideways phone the actions take the place of the description.
+   Most cards on the story map have no actions. */
 @media (max-height: 440px) {
   #app[data-mode='map'] .detail p {
+    max-height: 4lh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  #app[data-mode='map'] .detail:has(.actions button) p,
+  #app[data-mode='map'] .detail .actions:not(:has(button)) {
     display: none;
   }
   #app[data-mode='map'] .detail .actions {

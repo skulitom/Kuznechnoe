@@ -88,6 +88,26 @@ test('a touch starts painting after 150 ms, but a swipe can finish on release wi
   assert.deepEqual(calls, [1])
 })
 
+test('only a completed single tap carries the original object through to release', () => {
+  const view = { yaw: 0, pitch: 0, fov: 70, walkLens: 70 }
+  const g = viewGestures((f, e) => touchLook(f, e, view, { look: 1 }, 390, 844))
+  const focus = {}, down = () => g.down(finger(1), { viewTouch: true, focus })
+  down()
+  assert.equal(g.up(finger(1, 3, 4)).focus, focus)
+  down()
+  g.drag(finger(1, 20))
+  assert.equal(g.up(finger(1)), undefined)
+  down()
+  g.down(finger(2, 100), { viewTouch: true })
+  g.up(finger(2, 110))
+  assert.equal(g.up(finger(1)), undefined)
+  down()
+  g.reset()
+  assert.equal(g.up(finger(1)), undefined)
+  g.down(finger(1), { viewTouch: true })
+  assert.equal(g.up(finger(1)).focus, undefined)
+})
+
 test('lifting, cancellation and pointer id reuse cannot fire an old hold on a new tap', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const g = viewGestures(), e = finger(1)

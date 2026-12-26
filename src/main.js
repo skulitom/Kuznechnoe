@@ -24,7 +24,7 @@ import { snowmanPlay } from './snowmen.js'
 import { footing, softGround } from './footing.js'
 import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
-import { choose, focusPosition } from './offers.js'
+import { choose, focusPosition, sameOffer, tappedOffer } from './offers.js'
 import { warePosition } from './wares.js'
 import { gamepad, plugged } from './gamepad.js'
 import { WalkKeys } from './walkKeys.js'
@@ -77,6 +77,7 @@ import {
   Languages,
   Menu as MenuIcon,
   Copyright,
+  Fullscreen,
   Maximize,
   Minimize,
   Sun,
@@ -685,7 +686,8 @@ function header() {
   el('controls').innerHTML = `
     <button class="glass" id="north" aria-label="${t('Face north')}" title="${t('Face north')}">
     <svg width="42" height="42" viewBox="0 0 48 48"><text x="24" y="10" font-weight="700" fill="white" font-size="10" text-anchor="middle">${tr('С', 'N')}</text>
-      <path fill="#ff7861" d="M24 13 30 28 24 26 18 28Z"/><path fill="#fff" d="M24 42 30 28 24 26 18 28Z"/></svg></button>
+      <path fill="#ff7861" d="M24 13 30 28 24 26 18 28Z"/><path fill="#fff" d="M24 42 30 28 24 26 18 28Z"/></svg>
+      ${icon(Fullscreen, 26)}</button>
     <div class="glass zoom">${btn('plus', Plus, 'Zoom in', 'round')}${btn('minus', Minus, 'Zoom out', 'round')}</div>
     ${btn('reset', House, 'Reset view')}
     ${btn('locate', LocateFixed, tr('Моя позиция', 'My position'))}
@@ -1924,10 +1926,17 @@ function reachOut(left = useTime, door) {
   // A door opens by its handle, wherever they look.
   if (door) s.use.y = Math.min(s.use.y, player.surface(s.x, s.z) + 1.1)
 }
-function interact() {
+function interact(expected) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
-  const { kind, what, id } = offer() ?? {}
+  // The label can be up to a tenth of a second old. Never transfer a tap
+  // from the object under the finger to the next one in sight.
+  const current = offer()
   offeredAt = -Infinity
+  if (expected && !sameOffer(expected, current)) {
+    dirty = true
+    return
+  }
+  const { kind, what, id } = current ?? {}
   if (!kind) return
   dirty = true
   if (what === 'busy') return
@@ -2704,6 +2713,13 @@ function primaryAction(aim) {
   dirty = true
 }
 
+let markedOffer
+function touchFocus(e) {
+  if (!markedOffer || !canThrow() || paused() || s.wave || s.binoculars || s.tapes || s.seat?.snow ||
+      heldItem(s) || tosses.charging || s.fling < Infinity) return
+  return tappedOffer(markedOffer, el('focusMark'), e)
+}
+
 // The crosshair shows while there is something to aim, and around a spray can
 // it is as wide as the line would be on that surface.
 function syncAim(cat) {
@@ -2721,6 +2737,7 @@ function syncAim(cat) {
   const mark = el('focusMark')
   const position = looking && arms === null && !ring && !heldItem(s) && !el('shopDoor').hidden &&
     focusPosition(offered, world.project, innerWidth, innerHeight)
+  markedOffer = position && offered
   if (position) mark.style.transform = `translate3d(${position[0]}px, ${position[1]}px, 0)`
   if (mark.hidden === !!position) mark.hidden = !position
   if (arms !== null) {
@@ -2982,6 +2999,7 @@ function navigate() {
       const chews = viewTouch && !spark && (draw || s.food || mouthful[s.finds] || (s.seat?.snow && !heldItem(s)))
       const many = gestures.down(e, {
         viewTouch, spark, points, searching, draw, pin: layer === map && e.target.closest('.pin'),
+        focus: viewTouch && !spark && !gestures.active && touchFocus(e),
         hold: chews && (id => {
           sparkPointer = id
           primaryAction()
@@ -3025,6 +3043,10 @@ function navigate() {
       if (layer === map && sketch.up(e)) return
       if (!f) return
       if (f.viewTouch && !f.spark) {
+        if (f.focus) {
+          if (sameOffer(f.focus, touchFocus(e))) interact(f.focus)
+          return
+        }
         primaryAction({ x: e.clientX, y: e.clientY })
         endPress()
       } else if (layer === canvas && f.points) {
@@ -3066,7 +3088,7 @@ function navigate() {
     else if (!belaying?.clings()) player.jump()
     syncJump()
   }
-  el('shopDoor').onclick = interact
+  el('shopDoor').onclick = () => interact()
   el('shopDoor').oncontextmenu = e => {
     if (!nearSet()) return
     e.preventDefault()

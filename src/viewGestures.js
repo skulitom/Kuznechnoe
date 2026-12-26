@@ -27,11 +27,11 @@ export function viewGestures(look) {
     fingers.clear()
   }
 
-  function down(e, { searching, pin, points, spark, viewTouch, draw, hold } = {}) {
+  function down(e, { searching, pin, focus, points, spark, viewTouch, draw, hold } = {}) {
     cancel(e)
     const { pointerId, clientX: x, clientY: y } = e
     const pan = e.button !== 0 || e.shiftKey
-    const f = { x, y, startX: x, startY: y, pan, tap: !searching && !pan, pin, points, spark, viewTouch }
+    const f = { x, y, startX: x, startY: y, pan, tap: !searching && !pan, pin, focus, points, spark, viewTouch }
     fingers.set(pointerId, f)
     if (fingers.size > 1) {
       for (const [id, finger] of fingers) {
