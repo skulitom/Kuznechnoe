@@ -44,7 +44,8 @@ export const pondPaths = [
   [[2007, 151], [2001, 157], [1991, 161], [1985, 165], [1984, 170]],
   [[2005, 123], [2019, 134], [2032, 136], [2044, 134], [2047.7, 125.2]],
   [[2051.2, 236.3], [2064, 241], [2078, 238], [2090, 228], [2095, 213],
-    [2091, 196], [2082.5, 181.5]],
+    // Swing east of the young tree before joining the north track.
+    [2092.8, 196.4], [2091.1, 192.3], [2082.5, 181.5]],
 ]
 export const pondTrails = roadIndex(pondPaths.map(line => [line, 1.46]))
 export const findPond = lakes => lakes.find(([, ring]) => ring.some(([x, z]) => x === 1955.7 && z === 165.2))

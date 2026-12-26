@@ -169,9 +169,15 @@ export const snag = { x: 215.1, z: 2729.3, high: 7.4 }
 
 // ----- Signs -----
 export const crossings = [{ line: east, s: east.along(187.3, 2720.7)[0], long: 4 }, { line: west, s: west.along(-869.1, 2737.9)[0], long: 4 }]
+const crossingPosts = crossings.flatMap(({ line, s }) => [-1, 1].map(side => ({ line, side, s: s + side * 2.6 })))
+// The grit narrows against the crossing posts and the pair of trees opposite Kooperatsii.
+export const narrowVerge = [
+  ...crossingPosts.map(({ line, side, s }) => ({ line, side, from: s - 1.5, to: s + 1.5 })),
+  { line: east, side: -1, from: 149.5, to: 154.6 },
+]
 // [x, z, the way the plate faces, plates]
 export const signs = [
-  ...crossings.flatMap(({ line, s }) => [-1, 1].map(side => { const [x, z, a] = line.spot(s + side * 2.6, side * 5); return [x, z, a - side * Math.PI / 2, 'crossing'] })),
+  ...crossingPosts.map(({ line, side, s }) => { const [x, z, a] = line.spot(s, side * 5); return [x, z, a - side * Math.PI / 2, 'crossing'] }),
   [-812.9, 2735.4, Math.PI + .33, 'yield'], [-827.2, 2739.4, west.spot(112)[2] - Math.PI / 2, 'pass'],
 ]
 export const markers = [[-806.6, 2740.4], [-799, 2745.6], [-821.4, 2741], [206.4, 2707.6]]

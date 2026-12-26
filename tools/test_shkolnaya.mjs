@@ -4,7 +4,7 @@ import test from 'node:test'
 import * as T from 'three'
 import {
   bays, beltTrees, coop, crossings, east, endTrees, farPlatform, fences, flowers, footing, gateposts, highway, highwayEnd, highwayNorth, highwayWest, houses, isShkolnayaHouse, kooperatsii, lane, lampPoles,
-  maples, markers, mouths, north, notice, onShkolnayaFloor, onShkolnayaPlots, platform, poleRuns, post, roadWidth, schoolHouse, shell, shelter, shkolnaya, shkolnayaObstacles, sideRoad, signs, snag, tracks,
+  maples, markers, mouths, narrowVerge, north, notice, onShkolnayaFloor, onShkolnayaPlots, platform, poleRuns, post, roadWidth, schoolHouse, shell, shelter, shkolnaya, shkolnayaObstacles, sideRoad, signs, snag, tracks,
   villageTrack, west, yards, yardTrees,
 } from '../src/shkolnayaPlan.js'
 import { shkolnayaRoad, shkolnayaStreet } from '../src/shkolnaya.js'
@@ -72,6 +72,21 @@ test('houses, trees, posts and fences leave the roads and each other free', () =
   assert.equal(crossings.length, 2)
   assert.equal(bays.length, 2)
   for (const list of Object.values(mouths)) for (const [from, to, side] of list) assert.ok(to > from && (side === 1 || side === -1 || side === 0))
+})
+
+test('the gravel verge stays continuous past the crossing posts and the two trees opposite Kooperatsii', () => {
+  const strips = [], kit = { gravel: 'gravel', strip: (kind, points, width) => { if (kind === 'gravel') strips.push([points, width]) } }
+  for (const line of [highway, highwayWest]) shkolnayaRoad(line, roadWidth, kit)
+  const verge = roadIndex(strips), player = walker(town, {}, true, H)
+  for (const [x, z] of [...yardTrees, ...maples, ...signs.filter(p => p[3] === 'crossing')]) assert.ok(!verge.blocked(x, z, null, .35), [x, z])
+  // A boot can stay on the gravel, even where the wider tread gives way to a single file.
+  for (const { line, side, from, to } of narrowVerge) for (let s = from - 3; s < to + 3; s += .2) {
+    for (const off of [.1, .5, .9]) {
+      const [x, z] = line.spot(s, side * (roadWidth / 2 + off))
+      assert.ok(verge.underfoot(x, z), [x, z])
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+  }
 })
 
 test('the ground south of the old limit opens along the roads, and nowhere else', () => {
