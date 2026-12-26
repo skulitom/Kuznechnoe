@@ -67,7 +67,7 @@ const soil = `
   vec2 p = vMapUv;
   vec2 drift = .047*sin(p.yx*1.13 + .45*p) + .038*sin(p*.63-p.yx*.45);
   float edge = -10., overlap = -10., wear = 0.;
-  vec2 mineral = vec2(0.), nearestDir = vec2(0.);
+  vec2 mineral = vec2(0.), profile = vec2(0.), nearestDir = vec2(0.);
   ivec3 tile = ivec3(vColor + .5);
   float wood = clamp(4. * (vColor.z - float(tile.z)), 0., 1.);
   int cols = textureSize(links, 0).x / 2;
@@ -90,6 +90,10 @@ const soil = `
     // Count each surface once. Two halves of the same gravel lane must
     // have the same colour at a crossing as one unbroken stretch.
     mineral = max(mineral, vec2(size.z, 1. - size.z) * amount);
+    // Retain both widths where a shortcut meets a wider walk. Let the
+    // wider surface take over gradually, even at a mid-link crossing.
+    float broad = smoothstep(.46, .87, size.y);
+    profile = max(profile, vec2(1. - broad, broad) * smoothstep(-.24, .12, rim));
     wear = max(wear, 1. - smoothstep(.035, size.y * .89, d));
   }
   // Ease the inside corner of a fork. Limit the fillet to two arms so
@@ -105,11 +109,18 @@ const soil = `
   float earth = texture2D(aggregate, p * .212, .31).g - .266;
   float dust = texture2D(map, p * .082, 1.65).g - .35;
   float scatter = clamp(.31*grit + .42*stones + .48*silt + .23*fine + .59*earth, -.205,.205);
-  float rim = edge + scatter + .036*sin(2.9*p.x+1.4*p.y) + .051*sin(.81*p.x-2.16*p.y);
-  float cover = smoothstep(-.115, .249, rim);
+  // A few centimetres of turf can obscure a single-file trail. Keep
+  // its broken outline but leave a continuous tread between the tufts.
+  float singleFile = profile.x * (1. - profile.y);
+  float fray = scatter + .036*sin(2.9*p.x+1.4*p.y) + .051*sin(.81*p.x-2.16*p.y);
+  float rim = edge + fray * (1. - .4 * singleFile);
+  float cover = smoothstep(-.115, .249 - .065 * singleFile, rim);
+  float pressed = singleFile * smoothstep(.21, .76, wear);
+  cover = max(cover, pressed);
   if (cover < .002) discard;
   float centre = smoothstep(.04,.89,wear + .72*silt + .31*stones);
   float packed = centre * clamp(.74 + 1.26*dust + 1.1*earth,.32,1.);
+  packed += .39 * pressed * (1. - packed);
   float speck = texture2D(aggregate, p.yx * 1.97, -.6).g - .266;
   // The stones and grains themselves come from grit.js.
   float grain = clamp(.98 + .2*grit + .3*fine + .5*stones + .6*silt, .6,1.45);
@@ -153,6 +164,12 @@ const soil = `
   // margins. Preserve the coarser gravel where a service path comes in.
   float scoured = centre * (1. - .73 * gravel) * (1. - .64 * wood);
   sandy = mix(.12 + .21 * scoured, .5, fade) * (1.-.6*wood);
+  // The same pairs of feet press a shallow groove. Broken bits of
+  // granite collect in patches on its lips, leaving finer sand inside.
+  float lip = singleFile * (1. - centre) * smoothstep(-.08, .15, silt + stones);
+  stony += .19 * lip * (1. - wood) * cover;
+  sandy += .21 * pressed * (1. - wood) * (1. - gravel);
+  soil *= 1. - .14 * pressed * air.z;
   // Keep stone positions fixed in metres. Varying the scale with wear
   // stretches the whole gravel texture across the edge of a tread.
   stony *= 1. - .54 * scoured;
