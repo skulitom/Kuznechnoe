@@ -5,6 +5,7 @@ import { stairBay, stairPoint, halfWidth } from './stairPlan.js'
 import { yardWindows } from './flatPlan.js'
 import { levels } from './tiledPlan.js'
 import { raining } from './conditions.js'
+import { yard as yardSpot } from './residentDay.js'
 
 const { hypot, PI, sin, cos } = Math
 const ease = T.MathUtils.smoothstep
@@ -14,7 +15,7 @@ const mesh = parts => new T.Mesh(parts.finish(), new T.MeshLambertMaterial({ ver
 // A birch broom on the path between the station plots. Bring it back a
 // little above the ground, then sweep three times before pausing to look up.
 function sweep(scene, H, still) {
-  const x = 981, z = 1093.25, here = { ...standing, x, y: H(x, z), z, yaw: .93 }
+  const { x, z } = yardSpot, here = { ...standing, x, y: H(x, z), z, yaw: .93 }
   const keeper = trailWalker(still, false, 0x4a675e), broom = pieces()
   broom.rod(0xb38551, [0, .38, 0], [0, -.8, 0], .017)
   for (let i = -11; i <= 11; i++) {
@@ -25,21 +26,36 @@ function sweep(scene, H, still) {
   keeper.root.add(brush)
   scene.add(keeper.root)
   const hand = new T.Vector3(), elbow = new T.Vector3()
-  let clock = 0
-  return (s, dt, ambience, outside) => {
+  let clock = 0, pause = 0, look = 0, gesture
+  return (s, dt, ambience, outside, notice) => {
     const d = hypot(s.x - x, s.z - z)
     if (!outside || d > 58) {
+      pause = 0
       const visible = keeper.root.visible
-      keeper.update(null)
+      if (visible) keeper.update(null)
       return visible
     }
+    const was = keeper.root.visible
+    if (still && was) return false
+    const event = !still && notice?.(here)
+    if (event && (!pause || event.kind === 'blast' && gesture !== 'blast')) {
+      gesture = event.kind
+      const turn = Math.atan2(x - event.x, z - event.z) - here.yaw
+      look = T.MathUtils.clamp(Math.atan2(sin(turn), cos(turn)), -.92, .92)
+      pause = 2.5
+    }
+    pause = Math.max(0, pause - dt)
+    const turn = ease(pause, .7, 1.15) - ease(pause, 2.18, 2.5)
+    const nod = gesture === 'wave' ? sin(PI * ease(pause, 1.25, 2.05)) : 0
+    const duck = gesture === 'blast' || gesture === 'impact' ? turn * ease(pause, 1.6, 2.13) : 0
     const before = clock
-    if (!still) clock = (clock + dt) % 10
+    if (!still && pause < .7) clock = (clock + dt) % 10
     const t = Math.min(5.1, clock) / 1.7, stroke = t * 2 * PI
     if (clock < 5.1 && before % 1.7 < .11 && clock % 1.7 >= .11 && d < 14) ambience.forage('sweep', here, .86)
     keeper.update(here, dt, 2)
-    keeper.chest.rotation.x = -.17 - .05 * sin(stroke)
-    keeper.head.rotation.x = -.32 + .31 * sin((clock - t * 1.7) * .64)
+    keeper.chest.rotation.x = -.17 - .05 * sin(stroke) + .14 * turn - .24 * duck
+    keeper.head.rotation.x = (-.32 + .31 * sin((clock - t * 1.7) * .64)) * (1 - turn) - .25 * nod - .31 * duck
+    keeper.head.rotation.y = look * turn
     brush.rotation.set(.19, 0, .19 - .35 * cos(stroke))
     brush.position.set(.01, 1.08 * cos(.19) * cos(brush.rotation.z) + .034 + .105 * Math.max(0, -sin(stroke)), -.415)
     for (const arm of keeper.limbs) {
@@ -47,7 +63,7 @@ function sweep(scene, H, still) {
       keeper.chest.worldToLocal(brush.localToWorld(hand))
       keeper.reachFor(arm, hand, elbow.set(arm.side, -.7, .7))
     }
-    return !still
+    return !still || !was
   }
 }
 
@@ -81,19 +97,33 @@ function window(scene, still) {
   const neighbour = trailWalker(still, false, 0xb36053, { hatless: true })
   wall.add(frame, sash, neighbour.root)
   const person = { ...standing, x: .26, y: 0, z: -.48, yaw: PI }
-  let clock = 0, seed = 428
-  return (s, dt, birds, outside) => {
+  const here = { x, y, z }
+  let clock = 0, seed = 428, closing = 0, start
+  return (s, dt, birds, outside, notice) => {
     const before = clock
-    if (!outside || hypot(s.x - x, s.z - z) > 24) clock = 0
-    else clock = (clock + dt) % 86
-    const open = ease(clock, 1, 2.4) - ease(clock, 9.4, 10.8)
+    if (!outside || hypot(s.x - x, s.z - z) > 24) {
+      if (!clock && !neighbour.root.visible) return false
+      clock = closing = 0
+    } else clock = (clock + dt) % 86
+    let open = ease(clock, 1, 2.4) - ease(clock, 9.4, 10.8)
+    // Draw back before pulling the window shut. Skip the remaining
+    // handfuls of seed, then wait until the next visit to the sill.
+    if (!still && open && !closing && notice?.(here)?.kind === 'blast') {
+      closing = 1.15
+      start = open
+    }
+    if (closing) {
+      closing = Math.max(0, closing - dt)
+      open = Math.min(open, start * ease(closing, 0, .86))
+      if (!closing) clock = 11
+    }
     sash.rotation.y = 1.27 * (still ? +(open > .5) : open)
     if (!open) {
       const visible = neighbour.root.visible
-      neighbour.update(null)
+      if (visible) neighbour.update(null)
       return visible
     }
-    const lean = ease(clock, 2, 3.1) - ease(clock, 8.2, 9.4)
+    const lean = (ease(clock, 2, 3.1) - ease(clock, 8.2, 9.4)) * (closing ? ease(closing, .71, 1.15) : 1)
     person.z = -.69 + .4 * lean
     neighbour.update(person, dt, 1)
     neighbour.chest.rotation.x = -.29 * lean
@@ -102,7 +132,7 @@ function window(scene, still) {
     let reach = 0
     for (const toss of [3.7, 6.9]) {
       reach += ease(clock, toss - .43, toss) - ease(clock, toss + .19, toss + .87)
-      if (before < toss && clock >= toss)
+      if (!closing && before < toss && clock >= toss)
         birds.strew({ x, z, yaw: PI - stairBay.angle, hand: y + 1.46, far: 2.8, seed: seed++ })
     }
     if (still) reach = lean
@@ -114,9 +144,9 @@ function window(scene, still) {
 
 export function yardNeighbours(scene, H, still) {
   const yard = sweep(scene, H, still), feed = window(scene, still)
-  return (s, dt, ambience, birds) => {
+  return (s, dt, ambience, birds, ctx = {}) => {
     const outside = s.mode === 'walk' && !s.target && !raining(s.weather) && s.weather !== 'snow' && s.timeOfDay !== 'night'
-    const sweeping = yard(s, dt, ambience, outside && s.season !== 3)
-    return feed(s, dt, birds, outside) || sweeping
+    const sweeping = yard(s, dt, ambience, outside && s.season !== 3 && ctx.outside !== false, ctx.notice)
+    return feed(s, dt, birds, outside, ctx.notice) || sweeping
   }
 }

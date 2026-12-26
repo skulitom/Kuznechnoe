@@ -57,14 +57,20 @@ import { middle, dice } from '../src/feedPlan.js'
 import { flocks } from '../src/birds.js'
 import { stairLocal } from '../src/stairPlan.js'
 
-test('broom strokes make a swish and two handfuls of seed go through the open kitchen window', t => {
+function yardScene(t, still = false) {
   const paint = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }), before = globalThis.document
   globalThis.document = { createElement: () => ({ getContext: () => paint }) }
   t.after(() => { globalThis.document = before })
-  const scene = new T.Scene(), step = yardNeighbours(scene, H, false)
-  const yard = { ...dry, mode: 'walk', yaw: 0, crouch: 0 }, flat = { ...yard, x: 1204.468, z: 81.539 }
-  const flock = flocks({ ground: H, where: () => 'square', water: () => false, random: dice(4123) })
+  const scene = new T.Scene(), step = yardNeighbours(scene, H, still)
   const [keeper, wall] = scene.children, [, sash, neighbour] = wall.children
+  return { step, keeper, sash, neighbour }
+}
+
+const yard = { ...dry, mode: 'walk', yaw: 0, crouch: 0 }, flat = { ...yard, x: 1204.468, z: 81.539 }
+
+test('broom strokes make a swish and two handfuls of seed go through the open kitchen window', t => {
+  const { step, keeper, sash, neighbour } = yardScene(t)
+  const flock = flocks({ ground: H, where: () => 'square', water: () => false, random: dice(4123) })
   const sounds = [], shots = [], ambience = { forage: name => sounds.push(name) }
   const birds = { strew(shot) {
     assert.ok(neighbour.visible && sash.rotation.y > 1)
@@ -91,4 +97,71 @@ test('broom strokes make a swish and two handfuls of seed go through the open ki
   wait({ ...yard, timeOfDay: 'night' }, 9)
   assert.equal(shots.length, 2)
   assert.equal(sounds.length, 3)
+})
+
+test('the station keeper stops mid-stroke, then carries on without replaying the swish', t => {
+  const { step, keeper } = yardScene(t)
+  const sounds = [], ambience = { forage: name => sounds.push(name) }
+  const brush = keeper.children.at(-1)
+  const wait = seconds => {
+    for (let i = 0; i < seconds * 20; i++) step(yard, .05, ambience)
+  }
+  wait(.5)
+  const stroke = brush.rotation.z
+  assert.deepEqual(sounds, ['sweep'])
+  step(yard, .05, ambience, null, { notice: here => {
+    assert.ok(Math.hypot(here.x - yard.x, here.z - yard.z) < 5)
+    return { ...yard, kind: 'blast', y: H(yard.x, yard.z), radius: 14 }
+  } })
+  wait(1.5)
+  assert.ok(keeper.visible)
+  assert.equal(brush.rotation.z, stroke)
+  assert.deepEqual(sounds, ['sweep'])
+  wait(.6)
+  assert.notEqual(brush.rotation.z, stroke)
+  wait(5)
+  assert.deepEqual(sounds, ['sweep', 'sweep', 'sweep'])
+  assert.ok(step(yard, .05, ambience, null, { outside: false }))
+  assert.ok(!keeper.visible)
+})
+
+test('a blast at the kitchen window cancels only the remaining seed tosses until the next opening', t => {
+  const { step, sash, neighbour } = yardScene(t)
+  const shots = [], birds = { strew: shot => shots.push(shot) }
+  const wait = seconds => {
+    for (let i = 0; i < seconds * 20; i++) step(flat, .05, null, birds)
+  }
+  for (const [when, already] of [[3.55, 0], [6.75, 1]]) {
+    step(yard, .05, { forage() {} }, birds)
+    shots.length = 0
+    wait(when)
+    assert.equal(shots.length, already)
+    const open = sash.rotation.y
+    assert.ok(open > 1 && neighbour.visible)
+    step(flat, .05, null, birds, { notice: here => {
+      assert.deepEqual([here.x, here.z], kitchen)
+      return { ...here, kind: 'blast', radius: 14 }
+    } })
+    wait(.55)
+    assert.ok(sash.rotation.y > 0 && sash.rotation.y < open)
+    wait(.65)
+    assert.ok(!neighbour.visible && !sash.rotation.y)
+    wait(73)
+    assert.equal(shots.length, already)
+    wait(13)
+    assert.equal(shots.length, already + 2)
+  }
+})
+
+test('reduced motion keeps the broom still and skips abrupt reactions at the window', t => {
+  const { step, keeper, sash } = yardScene(t, true)
+  const ctx = { notice: () => assert.fail('quiet figures do not scan for disturbances') }
+  const ambience = { forage: () => assert.fail('a stationary broom is silent') }
+  let tosses = 0
+  const birds = { strew() { tosses++ } }
+  assert.ok(step(yard, .05, ambience, birds, ctx))
+  assert.ok(keeper.visible && !step(yard, .05, ambience, birds, ctx))
+  for (let i = 0; i < 240; i++) step(flat, .05, ambience, birds, ctx)
+  assert.equal(tosses, 2)
+  assert.ok(!sash.rotation.y)
 })

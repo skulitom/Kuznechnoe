@@ -6,7 +6,7 @@ import { residents } from '../src/residents.js'
 import { betweenHouses } from '../src/flowerHeads.js'
 import { neighbourhoodCats } from '../src/cats.js'
 import { shopPoint } from '../src/shopPlan.js'
-import { doorX } from '../src/sunPlan.js'
+import { doorX, swingSunDoors } from '../src/sunPlan.js'
 import { catPlaces } from '../src/catPlaces.js'
 import { roofField } from '../src/roofWalk.js'
 
@@ -18,7 +18,8 @@ function walk(reduced = false) {
     level: player.surface, open: (x, z) => !player.start(x, z, 0).error })
   const bag = { greeted: () => false, greet() {} }, sound = { chat() {}, nearby() {}, forage() {} }
   const update = residents(scene, floor, reduced, root => added.push(root), betweenHouses(town.buildings), () => undefined, cats)
-  return { s, player, scene, added, cats, step() {
+  return { s, player, scene, added, cats, sound, activities: update.activities, step() {
+    swingSunDoors(s, dt, false)
     cats.step(s, dt)
     return update(s, dt, player, { others: [] }, bag, sound)
   } }
@@ -49,20 +50,57 @@ test('a real morning visit takes a bite from Vera’s hand to Ryzhik’s muzzle'
 })
 
 test('residents build only on approach and leave the scene when we go to the map', () => {
-  const { s, added, step } = walk()
-  s.x = -1000
-  step()
-  assert.equal(added.length, 0)
+  const far = walk()
+  far.s.x = -1000
+  far.step()
+  assert.equal(far.added.length, 0)
   const locations = [[1192, 74, 'tamara'], [1027.1, -405.4, 'Schoolyard catch'], [565, -117.4, 'Lake angler']]
   for (const [x, z, name] of locations) {
+    const { s, added, step } = walk()
     Object.assign(s, { x, z, timeOfDay: 'daytime', mode: 'walk' })
     for (let i = 0; i < 5; i++) step()
     assert.ok(added.some(root => root.name === name && root.visible), name)
     s.mode = 'map'
     step()
     assert.ok(added.every(root => !root.visible))
+    assert.equal(step(), false)
+    s.mode = 'walk'
+    step()
+    assert.ok(added.some(root => root.name === name && root.visible), name)
+    assert.equal(added.length, name === 'tamara' ? 2 : 1)
   }
-  assert.equal(added.length, 4)
+})
+
+test('the map pauses breakfast without bringing Vera back to the start of her route', () => {
+  const { s, scene, step } = walk()
+  for (let i = 0; i < 12 / dt; i++) step()
+  const vera = scene.getObjectByName('vera'), bite = scene.getObjectByName('Ryzhik’s breakfast')
+  const start = vera.position.clone()
+  assert.ok(bite.visible)
+  s.mode = 'map'
+  for (let i = 0; i < 10; i++) step()
+  assert.ok(!vera.visible && !bite.visible && !s.sunPassing)
+  s.mode = 'walk'
+  step()
+  assert.ok(vera.visible && bite.visible && vera.position.distanceTo(start) < .05)
+})
+
+test('each shopper goes indoors once and stops drawing or making footsteps', () => {
+  const { s, added, step, sound, activities } = walk()
+  const doors = []
+  sound.household = cue => { if (cue.kind === 'door') doors.push(cue.site) }
+  s.timeOfDay = 'daytime'
+  ;[s.x, s.z] = shopPoint(-3, 16)
+  for (let i = 0; i < 85 / dt; i++) step()
+  assert.deepEqual(doors, [[1171.8, 72.6], [1157.2, 66.9]])
+  assert.equal(activities.tamara, 'washing hands')
+  assert.equal(activities.pavel, 'reading')
+  assert.equal(added.length, 2)
+  assert.ok(added.every(root => !root.visible))
+  sound.nearby = () => assert.fail('footsteps after getting home')
+  for (let i = 0; i < 15 / dt; i++) assert.equal(step(), false)
+  assert.equal(activities.tamara, 'unpacking')
+  assert.equal(added.length, 2)
 })
 
 test('a quiet walk keeps the neighbours at rest without operating doors', () => {

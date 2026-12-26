@@ -1517,6 +1517,9 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     footfall,
     expectCycle() { if (active) foley.cycle() },
     cycle(kind, at) { if (active && state.mode === 'walk') cycle.cue(kind, at) },
+    household(event) {
+      if (active && state.mode === 'walk') household(event)
+    },
     // A conversation outside the shop has the same pair of voices as
     // the neighbours behind a door. Locate it between the two speakers.
     chat({ x, z }, take) {

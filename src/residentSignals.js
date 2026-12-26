@@ -43,7 +43,7 @@ export function residentSignals(clear, floor) {
     wave: p => call('wave', p),
     begin(s, roof) {
       if (s.mode !== 'walk') pending.length = 0
-      else if (s.wave && !waving && !roof && !s.sunUpper && !s.target) call('wave', s)
+      else if (s.wave && !s.wave.five && !waving && !roof && !s.sunUpper && !s.target) call('wave', s)
       waving = !!s.wave
     },
     end() { pending.length = 0 },

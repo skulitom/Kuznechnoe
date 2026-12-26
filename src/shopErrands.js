@@ -169,17 +169,16 @@ function listen(p, ctx, dt) {
 
 export function shopErrands(reduced = false) {
   const people = []
-  let period, waving = false, conversation, dish, gone = 0
+  let period, waving = false, conversation, dish
   function clear(s) {
     people.length = 0
     period = conversation = null
-    gone = 0
     s.sunPassing = false
     if (dish) dish.gone = true
     dish = null
   }
   function step(s, dt, ctx) {
-    const near = s.mode === 'walk' && distance(s, entrance) < 82
+    const near = s.mode === 'walk' && ctx.outside !== false && distance(s, entrance) < 82
     // Moving the clock forward starts a new visit, even if we are still
     // on the same step. A passing shower just shortens the current one.
     if (!near || s.timeOfDay !== period || reduced && s.weather === 'thunderstorm') {
@@ -187,7 +186,7 @@ export function shopErrands(reduced = false) {
       if (!near) return
     }
     if (!period) {
-      if (s.weather === 'thunderstorm' || s.timeOfDay === 'night') return
+      if (s.weather === 'thunderstorm' || s.timeOfDay === 'night' || ctx.elapsed > 19) return
       period = s.timeOfDay
       if (period === 'morning') people.push(shopper('vera'))
       else people.push(shopper('tamara'), shopper('pavel'))
@@ -199,7 +198,7 @@ export function shopErrands(reduced = false) {
       }
     }
     const wet = raining(s.weather)
-    const waved = !!s.wave && !waving
+    const waved = !!s.wave && !s.wave.five && !waving
     waving = !!s.wave
     if (dish) {
       dish.age += dt
@@ -217,6 +216,12 @@ export function shopErrands(reduced = false) {
     }
     s.sunPassing = false
     for (const p of people) {
+      if (p.inside) continue
+      if (p.action === 'home' && p.pause >= 1.4) {
+        p.inside = true
+        ctx.arrive?.(p, s, ctx.ambience)
+        continue
+      }
       p.time += dt
       p.winter = s.season === 3 || s.weather === 'snow'
       const hello = recognise(p, s, dt, ctx, waved)
@@ -291,14 +296,6 @@ export function shopErrands(reduced = false) {
         if (distance(p, s) < 14) {
           const surface = inSunShop(p.x, p.z) ? 'tile' : p.winter ? 'snow' : distance(p, entrance) < 3 ? 'concrete' : 'gravel'
           ctx.ambience.nearby({ surface, pace: p.speed }, p, ctx.surface(s.x, s.z) + (s.jump || 0), ctx.roof)
-        }
-      }
-    }
-    if (people.every(p => p.action === 'home')) {
-      gone += dt
-      if (s.weather === 'thunderstorm' || gone > 95) {
-        if (people.every(p => distance(s, p) > 46 || cos(aim(s, p) - s.yaw) < -.1 || !ctx.clear(s.x, s.z, p.x, p.z))) {
-          clear(s)
         }
       }
     }

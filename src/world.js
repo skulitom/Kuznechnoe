@@ -696,7 +696,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const nextDoor = yardNeighbours(scene, H, reduced || calm)
   const locals = residents(scene, floor, reduced || calm, root => {
     root.traverse(o => { if (o.material) materials.prepare(o.material) })
-  }, houses, (x, y, z) => paving && drawnGround(paving, x, y, z), cats)
+  }, houses, (x, y, z) => paving && drawnGround(paving, x, y, z), cats,
+  (s, dt, ctx) => nextDoor(s, dt, ctx.ambience, wildlife.birds, ctx))
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const drips = eaves(scene, floor, roof, reduced || calm)
@@ -1067,7 +1068,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     grass: grassTrail(scene),
     picker,
     ...wildlife,
-    nextDoor,
     residents: locals,
     tv,
     monitor,

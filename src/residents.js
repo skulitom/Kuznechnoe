@@ -4,6 +4,7 @@ import { shopperView } from './shopperView.js'
 import { courtyardGame } from './courtyardGame.js'
 import { lakeAngler } from './lakeAngler.js'
 import { residentSignals } from './residentSignals.js'
+import { residentDay } from './residentDay.js'
 
 // From the palm to the gravel in a short arc. The cat only gets to
 // investigate once it lands. It never enters anybody's inventory.
@@ -39,16 +40,22 @@ function neighboursByShop(scene, reduced, prepare) {
   let serve
   return (s, dt, ctx) => {
     const previous = rounds.people.length
-    rounds.step(s, dt, ctx)
+    if (ctx.paused) s.sunPassing = false
+    else rounds.step(s, dt, ctx)
     if (!previous && !rounds.people.length) return false
     let changed = false
     for (const view of views.values()) {
-      if (view.root.visible && !rounds.people.includes(view.person)) {
+      if (view.root.visible && (ctx.paused || view.person.inside || !rounds.people.includes(view.person))) {
         view.root.visible = false
         changed = true
       }
     }
+    if (ctx.paused) {
+      serve?.(null)
+      return changed
+    }
     for (const p of rounds.people) {
+      if (p.inside) continue
       const distance = Math.hypot(s.x - p.x, s.z - p.z)
       let view = views.get(p.id)
       if (distance > 68 || distance < .48 && !ctx.roof && !s.sunUpper) {
@@ -85,25 +92,43 @@ function neighboursByShop(scene, reduced, prepare) {
   }
 }
 
-export function residents(scene, floor, reduced, prepare, clear, drawn, cats) {
+export function residents(scene, floor, reduced, prepare, clear, drawn, cats, yard) {
   const shop = neighboursByShop(scene, reduced, prepare)
   const school = courtyardGame(scene, floor, reduced, prepare)
   const ponds = lakeAngler(scene, floor, reduced, prepare)
   const signals = residentSignals(clear, floor)
-  const context = { day: new Date().getDay(), clear, drawn, cats, notice: signals.notice }
+  const day = new Date().getDay(), schedule = residentDay(day)
+  const context = { day, clear, drawn, cats, notice: signals.notice, arrive: schedule.arrive }
+  const outings = { shop, school, fishing: ponds }
+  let previous, paused = false
   function step(s, dt, player, friends, bag, ambience) {
+    // Hide a visit while looking at the map. Keep its progress, including
+    // any meal already offered and the current flight of the ball.
+    signals.begin(s, player.onRoof)
+    if (paused && s.mode !== 'walk') return false
+    context.paused = paused = s.mode !== 'walk'
     context.surface = player.surface
     context.roof = player.onRoof
     context.others = friends.others
     context.led = friends.led
     context.bag = bag
     context.ambience = ambience
-    signals.begin(s, player.onRoof)
-    const atShop = shop(s, dt, context)
-    const atSchool = school(s, dt, context)
-    const fishing = ponds(s, dt, context)
+    const outing = schedule.step(s, dt, ambience)
+    const active = paused ? previous : outings[outing]
+    let changed = false
+    if (previous && previous !== active) {
+      context.outside = false
+      changed = previous(s, dt, context)
+    }
+    previous = active
+    context.elapsed = schedule.elapsed
+    context.remaining = schedule.remaining
+    context.outside = true
+    if (active && active(s, dt, context)) changed = true
+    context.outside = outing === 'yard'
+    if (yard?.(s, dt, context)) changed = true
     signals.end()
-    return atShop || atSchool || fishing
+    return changed
   }
-  return Object.assign(step, { disturb: signals.disturb, wave: signals.wave, whistle: signals.whistle })
+  return Object.assign(step, { disturb: signals.disturb, wave: signals.wave, whistle: signals.whistle, activities: schedule.activities })
 }

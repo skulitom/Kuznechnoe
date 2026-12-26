@@ -98,7 +98,8 @@ export function lakeAngler(scene, floor, reduced, prepare) {
     root.visible = false
     return true
   }
-  return (s, dt, { day, surface = floor, others, outside = true, elapsed = 0, notice } = {}) => {
+  return (s, dt, { day, surface = floor, others, outside = true, elapsed = 0, notice, paused } = {}) => {
+    if (paused) return hide()
     if (!outside || s.mode !== 'walk' || !fishingDay(s, day)) {
       clock = undefined
       last = undefined

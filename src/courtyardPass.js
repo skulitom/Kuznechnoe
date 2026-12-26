@@ -122,7 +122,7 @@ export function courtyardPass(floor, winter) {
       const { kind, x, z, radius = 1 } = event, cue = interruptions[kind]
       if (!cue) continue
       const close = ease(1 - hypot(x - k.x, z - k.z) / radius)
-      const high = (event.y ?? ground(x, z)) + (kind === 'whistle' || kind === 'wave' ? 1.47 : 0)
+      const high = event.y ?? ground(x, z) + (kind === 'whistle' || kind === 'wave' ? 1.47 : 0)
       const delay = cue.dip ? .035 + i * .046 : .12 + i * .21
       const angle = atan2(x - k.x, z - k.z) - (k.yaw - k.twist)
       k.attention = {
