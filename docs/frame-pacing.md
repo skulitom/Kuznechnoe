@@ -20,7 +20,7 @@ Each case starts in a fresh browser context on a clear summer day. Desktop uses 
 | Case | Input and validation |
 | --- | --- |
 | `turn` | From the town walk, turn 180° and then a further 360° in 36 animation frames. Check headings every half turn and watch the next 24 frames. Return to the starting heading, pause briefly and repeat in the same scene. The report separates `first` and `repeat`. |
-| `spins` | Warm up with a complete turn. Measure four consecutive 360° turns, reversing direction at each lap, followed by 24 settling frames. Check the heading at every quarter turn, including warm-up. All 120 measured intervals count toward the reported percentiles. |
+| `spins` | Warm up with a complete turn. Measure four consecutive 360° turns, reversing direction at each lap, followed by 24 settling frames. Check the compass strip at every quarter turn, including warm-up, and confirm the final heading from game state. All 120 measured intervals count toward the reported percentiles. |
 | `sprint` | Hold Shift and W for 4.5 seconds of movement along the pine route. Require over 25 metres of displacement. |
 | `shop` | Jump from town to Pyaterochka via a walk link. Check the door is closed and offers Open. Press E, wait for the sliding doors and hold W to enter. Verify the doors opened, the walker moved over five metres and the shop reports the walker inside. Compare `arrival` and `entry` separately. |
 | `night` | Start at [the courtyard](http://127.0.0.1:5177/#walk=61.12220847,29.88232697,206.7,4,72). After three seconds in the daytime walk, select Night and record the next three seconds. Verify the time changed in place. |

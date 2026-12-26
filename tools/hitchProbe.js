@@ -51,11 +51,15 @@ async ({scenario, entrance, finger}) => {
     if (scenario === 'spins') {
       // See the whole street once, then reverse at each full revolution.
       // After the warm-up, all four measured turns run back to back.
+      // Read the compass strip after the game updates it. Its inline
+      // translation is two pixels per degree (compass.js). Querying the
+      // full walk state would run interaction searches inside 16 samples.
+      const strip = document.querySelector('#compass > div')
       const headings = []
       const lap = async (step, direction) => {
         for (let i = 1; i <= 24; i++) {
           await turn(step, direction)
-          if (i % 6 === 0) headings.push(state().heading)
+          if (i % 6 === 0) headings.push(-new DOMMatrixReadOnly(strip.style.transform).m41 / 2)
         }
       }
       await lap(frame, 1)
