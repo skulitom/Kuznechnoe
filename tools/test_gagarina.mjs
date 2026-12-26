@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
+import { elevations } from '../src/frontage.js'
+import { gagarina as houses } from '../src/gagarina.js'
 import { courtTrail } from '../src/gagarinaCourt.js'
 import { gagarina, half, forkIndex, streetLine, streetPoint, maples, lamps, flowerBed, humpSigns, childrenSign, mownLawn, bracedPole } from '../src/gagarinaPlan.js'
 import { gagarinaRoad, streetKerb, driveKerb, lawnKerb } from '../src/gagarinaStreet.js'
@@ -11,6 +13,81 @@ import { utilityPoles } from '../src/novostroyekAscent.js'
 import { trunkRadius } from '../src/woodFloorPlan.js'
 
 const town = JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url)))
+
+// Work in the local metres of each mapped wall, including the end
+// facing Solnishko and both corners of the long balcony side.
+function gagarinaOne() {
+  const [id, ring] = town.buildings.find(([id]) => id === 166152622)
+  const skip = () => {}
+  return elevations(ring, town.architecture[id].entrances).map(side => {
+    const boxes = [], photos = [], rods = []
+    houses({
+      ...side, id, L: side.length, eaves: 15.96, local: (...p) => p, at: () => 0,
+      box: (x, y, z, w, h, d) => boxes.push({ x, y, z, w, h, d }),
+      wall: (...p) => photos.push(p), tube: (...p) => rods.push(p),
+      rect: skip, surface: skip, tile: skip, image: skip, shadow: skip, entry: skip, solid: { face: skip },
+    })
+    return { boxes, photos, rods }
+  })
+}
+const walls = gagarinaOne()
+const slab = b => b.w > 2 && b.d > 1 && b.h === .169
+const isPeg = b => b.z === .38 && b.h === .094
+
+test('each open balcony of Gagarina 1 has a doorway clear of the sill and a continuous rail', () => {
+  let count = 0
+  for (const { boxes } of walls) {
+    const thresholds = boxes.filter(b => b.h === .052 && b.d === .18)
+    const rails = boxes.filter(b => b.w > 2 && b.h === .05 && b.z > 1)
+    assert.equal(rails.length, thresholds.length)
+    for (const rail of rails) {
+      const floor = boxes.find(b => slab(b) && b.x === rail.x && Math.abs(rail.y - b.y - 1.134) < .001)
+      const step = thresholds.find(b => Math.abs(b.x - rail.x) < 1 && Math.abs(b.y - b.h / 2 - floor.y - floor.h / 2) < .001)
+      assert.ok(step)
+      assert.ok(!boxes.some(b => b.h === .069 && Math.abs(b.y - floor.y - .605) < .001 &&
+        Math.abs(b.x - step.x) < (b.w + step.w) / 2 - .03))
+      const bars = boxes.filter(b => b.w === .021 && Math.abs(b.x - rail.x) < rail.w / 2 && Math.abs(b.y - rail.y) < 1)
+      assert.equal(bars.length, 18)
+      for (const bar of bars) {
+        assert.ok(Math.abs(bar.z - rail.z) <= (bar.d + rail.d) / 2)
+        assert.ok(bar.y + bar.h / 2 >= rail.y - rail.h / 2)
+      }
+      count++
+    }
+  }
+  assert.equal(count, 45)
+})
+
+test('the three white enclosures by the shop keep lamplight above the cladding', () => {
+  let count = 0
+  for (const { boxes, photos } of walls) {
+    for (const [key, , left, width, low, high, depth, , , glass] of photos) {
+      if (key !== 318 || depth < 1) continue
+      const bottom = high - (glass[1] + glass[3] / 2) * (high - low)
+      assert.ok(boxes.some(b => b.w >= width && Math.abs(b.x - left - width / 2) < .001 && Math.abs(b.y - bottom) < .03))
+      count++
+    }
+  }
+  assert.equal(count, 3)
+})
+
+test('the washing at the end of Gagarina 1 hangs from the slab above', () => {
+  const { boxes, rods } = walls.find(({ boxes }) => boxes.some(isPeg))
+  const lines = rods.filter(([a, b]) => a[2] === .38 && b[2] === .38 && a[0] !== b[0])
+  assert.equal(lines.length, 2)
+  for (const [start, mid] of lines) {
+    const [, hook] = rods.find(([a, b]) => a[0] === start[0] && a[1] === start[1] && b[1] > a[1])
+    assert.ok(boxes.some(b => slab(b) && b.y === hook[1] && Math.abs(hook[0] - b.x) <= b.w / 2))
+    assert.ok(mid[1] < start[1])
+    const slope = (start[1] - mid[1]) / (start[0] - mid[0])
+    for (const peg of boxes.filter(isPeg)) {
+      if ((peg.x - mid[0]) * (start[0] - mid[0]) > 0)
+        assert.ok(Math.abs(peg.y - mid[1] - (peg.x - mid[0]) * slope) < .001)
+    }
+  }
+  assert.equal(boxes.filter(isPeg).length, 4)
+})
+
 const line = streetLine(town.roads), width = town.roads.find(([l]) => l === line)[1]
 const fork = line[forkIndex(line)][1]
 const away = (points, x, z) => Math.min(...points.slice(1).map((b, i) => {

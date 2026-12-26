@@ -87,7 +87,7 @@ export function gagarina(
       ],
     ],
   ]
-  function pane(u, n, j, tiny = false) {
+  function pane(u, n, j, tiny = false, door = 0) {
     const low = 1.271 + n * 2.945 + (tiny ? 0.418 : 0),
       w = tiny ? 0.994 : j > 2 ? 1.917 : 1.346,
       h = tiny ? 0.877 : 1.49
@@ -103,18 +103,32 @@ export function gagarina(
         ]
       : windows[j]
     wall(k, sample, u - w / 2, w, low, low + h, 0.044, 4, 3, [0.5, 0.5, 0.99, 0.96])
-    box(u, low - 0.039, 0.093, w + 0.123, 0.069, 0.186, 0xb4b2ab)
+    // On the open balconies of No. 1 the last sash belongs to the
+    // balcony door. Keep the lit photograph above its solid kick panel.
+    const leaf = door ? (end ? .68 : .73) : 0
+    const sill = u - door * (leaf + .08) / 2
+    box(sill, low - 0.039, 0.093, w - leaf + (door ? .043 : .123), 0.069, 0.186, 0xb4b2ab)
     box(u, low + h + 0.057, 0.049, w + 0.362, 0.096, 0.105, 0x969391)
-    shadow(u, low - 0.05, w + 0.34, 0.305)
+    shadow(sill, low - 0.05, w - leaf + 0.34, 0.305)
+    if (door) {
+      const x = u + door * (w - leaf) / 2, floor = balconyLevel(n) + .0845
+      const frame = j === 4 ? 0xb9b3a3 : 0xe4e3d8
+      box(x, (floor + low) / 2, .061, leaf, low - floor, .084, frame)
+      box(x, (floor + low) / 2, .106, leaf - .14, low - floor - .14, .016, 0xc0bdb1)
+      box(x, floor + .026, .09, leaf + .08, .052, .18, 0x90867b)
+      for (const side of [-1, 1])
+        box(x + side * leaf / 2, (floor + low + h) / 2, .063, .053, low + h - floor, .104, frame)
+    }
   }
+  const balconyLevel = n => .627 + n * 2.945
   function balcony(u, n, j, w = 2.87) {
     // On the Solnishko corner, the glazing is a three-pane enclosure
     // with a solid, horizontally clad skirt. The top floor is open.
     const nearest = one && !end && u > L - 7
     const pale = shopEnd && n < 3 ? 0xd4c8a5 : nearest ? 0xa9b5ae : coal
-    const y = 0.627 + n * 2.945,
+    const y = balconyLevel(n),
       d = 1.038,
-      c = paint[j]
+      c = shopEnd && n === 4 ? 0x805a37 : paint[j]
     box(u, y, 0.523, w + 0.084, 0.169, 1.133, 0x827d74)
     box(u, y - 0.084, 1.043, w + 0.04, 0.074, 0.083, 0x51433b)
     shadow(u, y + 0.011, w + 0.526, 1.87)
@@ -123,38 +137,64 @@ export function gagarina(
       const glazing = nearest && n === 1
         ? [[590, 663], [649, 652], [649, 772], [590, 778]]
         : [[1073, 309], [1183, 333], [1183, 479], [1073, 462]]
-      wall(318, glazing, u - w / 2, w, y + 0.08, y + 2.829, d + 0.026)
+      // Only the upper glass takes lamplight, never the white siding.
+      wall(318, glazing, u - w / 2, w, y + 0.08, y + 2.829, d + 0.026, 6, 4, [.5, .303, .946, .548])
+      box(u, y + 2.833, d / 2, w + .09, .067, d + .095, 0x8f8a7d)
       for (const s of [-1, 1]) {
         const a = u + s * (w / 2 - 0.013)
-        box(a, y + 1.46, d / 2, 0.068, 2.76, d, trim)
+        box(a, y + 1.46, d / 2 + .018, 0.068, 2.76, d + .036, trim)
         for (let k = 1; k < 17; k++)
-          box(a + s * 0.034, y + 0.08 + k * 0.159, d / 2, 0.014, 0.016, d, 0x99988c)
+          box(a + s * 0.034, y + 0.08 + k * 0.159, d / 2 + .018, 0.014, 0.016, d + .036, 0x99988c)
       }
       for (let k = 0; k < 4; k++)
         box(u + w * (k / 3 - 0.5), y + 2.014, d + 0.05, 0.05, 1.653, 0.063, trim)
       for (const h of [0.133, 1.221, 2.824]) box(u, y + h, d + 0.043, w + 0.096, 0.071, 0.071, trim)
       return
     }
-    for (const a of [u - w / 2, u + w / 2]) {
-      box(a, y + 1.136, d * 0.5, 0.045, 0.052, d, pale)
-      for (let j = 1; j <= 6; j++) box(a, y + 0.593, (d * j) / 6, 0.023, 1.062, 0.024, pale)
+    const closed = one && j >= 4
+    if (!closed) {
+      for (const a of [u - w / 2, u + w / 2]) {
+        box(a, y + 1.136, d * 0.5, 0.045, 0.052, d, pale)
+        for (let j = 1; j <= 6; j++) box(a, y + 0.593, (d * j) / 6, 0.023, 1.062, 0.024, pale)
+      }
+      box(u, y + 1.134, d, w + 0.052, 0.05, 0.052, pale)
     }
-    box(u, y + 1.134, d, w + 0.052, 0.05, 0.052, pale)
     if (shopEnd && n === 2) {
-      tube([u - 1.51, y + 2.34, 0.38], [u + 1.45, y + 2.34, 0.38], 0.009, coal)
+      // A pair of hangers under the floor above carries the washing.
+      // Pegs and folds follow the same two lengths of cord.
+      const half = w / 2 - .15
+      const height = x => y + 2.276 + .061 * Math.abs(x) / half
+      for (const x of [-half, half]) {
+        tube([u + x, height(x), .38], [u + x, balconyLevel(n + 1), .38], .014, coal)
+        tube([u + x, height(x), .38], [u, height(0), .38], .009, coal)
+      }
       for (const [offset, colour, drop] of [[-0.79, 0x762d23, 0.77], [0.04, 0xdad6e1, 0.66]]) {
         // Slightly uneven folds on the washing line in the 2020 view.
-        const hem = (i, bottom) => local(u + offset - 0.3 + i * 0.1,
-          y + 2.35 - (bottom ? drop + 0.035 * Math.sin(i * 1.6) : 0),
-          0.38 + Math.cos(i * 2.5) * (bottom ? 0.066 : 0.009))
+        const hem = (i, bottom) => {
+          const x = offset - .3 + i * .1
+          return local(u + x, height(x) - (bottom ? drop + .035 * Math.sin(i * 1.6) : 0),
+            .38 + Math.cos(i * 2.5) * (bottom ? .066 : .006))
+        }
         for (let i = 0; i < 6; i++)
           solid.face([hem(i, true), hem(i + 1, true), hem(i + 1, false), hem(i, false)], colour)
+        for (const x of [offset - .24, offset + .24]) box(u + x, height(x), .38, .027, .094, .033, 0xcfa673)
       }
     }
+    if (nearest && n === 2) {
+      // A green screen as in 186318. Its depth and rods are estimates.
+      const corner = u - w / 2 + .04
+      box(corner, y + 1.19, d / 2, .016, 1.984, d - .1, 0x507866)
+      tube([corner, y + 2.19, .02], [corner, y + 2.19, d], .017, pale)
+      tube([corner, y + 1.13, d], [corner, y + 2.19, d], .017, pale)
+    }
     if (j) {
-      box(u, y + 0.537, d, w - 0.045, 0.876, 0.047, c)
-      for (let i = 0; i < 15; i++)
-        box(u - w * 0.47 + i * w * 0.067, y + 0.535, d + 0.026, 0.025, 0.87, 0.022, c)
+      // The steel pickets stand outside the apron. Avoid doubling
+      // them with a second set of ribs on the same plane.
+      if (!one) {
+        box(u, y + 0.537, d, w - 0.045, 0.876, 0.047, c)
+        for (let i = 0; i < 15; i++)
+          box(u - w * 0.47 + i * w * 0.067, y + 0.535, d + 0.026, 0.025, 0.87, 0.022, c)
+      } else if (!closed) box(u, y + .556, d - .026, w - .045, .875, .031, c)
       if (j === 4 || j === 5) {
         box(u, y + 2.851, d / 2, w + 0.07, 0.117, d + 0.13, coal)
         wall(
@@ -188,14 +228,29 @@ export function gagarina(
         }
         for (const sign of [-1, 1])
           box(u + sign * w * 0.173, y + 1.84, d + 0.091, 0.043, 1.62, 0.034, 0xd0d2cb)
+        if (one) {
+          // Fold the front round to meet both sides instead of leaving
+          // a strip of daylight between the glazing and the cladding.
+          for (const x of [u - w / 2, u + w / 2]) box(x, y + 1.44, d + .032, .071, 2.748, .119, c)
+          for (const h of [.109, 2.774]) box(u, y + h, d + .039, w, .094, .087, c)
+        }
       } else if (one) {
         for (const k of [-1, 1]) box(u + (k * w) / 2, y + 0.59, 0.5, 0.012, 0.952, 0.961, c)
-        if (j === 2) box(u - 0.647, y + 1.307, 0.821, 0.564, 0.341, 0.219, 0x78604d)
+        if (j === 2) {
+          box(u - 0.647, y + 1.307, 0.821, 0.564, 0.341, 0.219, 0x78604d)
+          for (const x of [u - .84, u - .45]) box(x, y + 1.121, .9, .032, .044, .316, pale)
+        }
       }
     }
-    if (j < 4)
+    if (j < 4) {
+      const front = d + (one ? 0 : .041)
+      if (one) {
+        box(u, y + .124, front, w + .034, .042, .038, pale)
+        for (const x of [u - w / 2, u + w / 2]) box(x, y + .124, d / 2, .037, .042, d, pale)
+      }
       for (let i = 0; i < 18; i++)
-        box(u - w * 0.465 + w * 0.055 * i, y + 0.61, d + 0.041, 0.021, 1.048, 0.021, pale)
+        box(u - w * 0.465 + w * 0.055 * i, y + 0.61, front, 0.021, 1.048, 0.021, pale)
+    }
   }
   function loggia(u, w, j) {
     for (let n = 0; n < 5; n++) {
@@ -530,6 +585,7 @@ export function gagarina(
       0.443 - x * Math.sin(turn) + z * Math.cos(turn),
     ]
     const disk = (a) => local(...dish(0.332 * Math.cos(a), 0.368 * Math.sin(a), -0.115 * Math.sin(a)))
+    box(u, h - .176, .037, .146, .248, .071, 0x645c52)
     tube([u, h - 0.176, 0.023], [u, h, 0.416], 0.041)
     for (let j = 0; j < 22; j++) {
       const a = (j * Math.PI) / 11
@@ -547,8 +603,10 @@ export function gagarina(
     }
     tube(dish(0, -0.282, 0.089), dish(0, -0.097, 0.397), 0.015)
     tube(dish(0, -0.112, 0.346), dish(0, -0.035, 0.391), 0.045, 0x6e6f69)
-    tube([u, h - 0.164, 0.19], [u - 0.22, h - 0.616, 0.13], 0.009, coal)
-    tube([u - 0.22, h - 0.616, 0.13], [u - 0.4, h - 0.681, 0.074], 0.009, coal)
+    // The coax leaves the arm, drops below its fixing and turns back
+    // to the brick pier, away from the window and the balcony.
+    tube([u, h - .1, .19], [u, h - .52, .13], .009, coal)
+    tube([u, h - .52, .13], [u, h - .61, 0], .009, coal)
   }
   if (shopEnd) {
     aerial(3.52, 9.77, -0.36)
@@ -564,7 +622,7 @@ export function gagarina(
         : [0, 1, 3, 2, 3]
       for (let n = 0; n < 5; n++) {
         for (const a of [u - 3.44, u + 3.37]) pane(a, n, (n + (a > u ? 0 : 2)) % 3)
-        pane(u, n, n % 2)
+        pane(u, n, n % 2, false, one && n && finishes[n] < 4 ? 1 : 0)
         if (n) balcony(u, n, finishes[n], 3.436)
       }
       if (three && !forward) tube([0.03, 2.77, 0.114], [L - 0.02, 2.77, 0.114])
@@ -586,15 +644,12 @@ export function gagarina(
           const stack = k === 1 || k === 3
           for (let n = 0; n < 5; n++) {
             if (!n && doors.some(({ u: a }) => Math.abs(u - a) < 1.36)) continue
-            pane(u, n, k === 2 ? (j + n) % 2 : 3 + ((j + n) % 2), k === 2 && four)
-            if (n && stack)
-              balcony(
-                u,
-                n,
-                one && j === 5
-                  ? (k === 3 ? [0, 4, 0, 4, 0] : [0, 0, 2, 0, 0])[n]
-                  : [0, 1, 2, 0, 4, 3, 0, 5, 1, 2][(n + 4 * k + 3 * j + (one ? 2 : 0)) % 10],
-              )
+            const finish = one && j === 5
+              ? (k === 3 ? [0, 4, 0, 4, 0] : [0, 0, 2, 0, 0])[n]
+              : [0, 1, 2, 0, 4, 3, 0, 5, 1, 2][(n + 4 * k + 3 * j + (one ? 2 : 0)) % 10]
+            const door = one && n && stack && finish < 4 ? k - 2 : 0
+            pane(u, n, k === 2 ? (j + n) % 2 : 3 + ((j + n) % 2), k === 2 && four, door)
+            if (n && stack) balcony(u, n, finish)
           }
         }
         if (doors[j]) entry(doors[j].u, 21 + j)
