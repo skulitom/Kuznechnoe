@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { throughRoute } from './railRoute.js'
+import { throughRoute, easeBends } from './railRoute.js'
 import { cellKey, cullByBox, outsideView, viewSlope } from './spatialBatches.js'
 import { platformWays, railLocal } from './stationPlan.js'
 import { trackPosition, spur } from './levelCrossing.js'
@@ -48,7 +48,7 @@ export function seat(p, H) {
   return y
 }
 
-// Sample a few ties at a time. Keep every mapped bend and share a normal
+// Sample a few ties at a time. Share a normal
 // across way boundaries, including the exact end frames of the bridge beds.
 export function trackRuns(rails, beds, H) {
   const ends = new Map(), runs = []
@@ -72,11 +72,12 @@ export function trackRuns(rails, beds, H) {
   }
   function span(line, ref, concrete, start, end) {
     const points = []
-    let count = 0
+    let count = 0, surveyed = 0
     for (let i = 1; i < line.length; i++) {
       const [x, z] = line[i - 1], [X, Z] = line[i]
       const length = Math.hypot(X - x, Z - z)
       if (!length) continue
+      surveyed += length
       const ties = Math.max(1, Math.round(length / pitch))
       const spans = Math.ceil(ties / 4)
       for (let j = 0; j < spans; j++) {
@@ -87,6 +88,7 @@ export function trackRuns(rails, beds, H) {
     }
     if (!count) return
     points.push({ x: line.at(-1)[0], z: line.at(-1)[1], s: count })
+    easeBends(ref, points)
     for (let i = 0; i < points.length; i++) {
       const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)]
       const length = Math.hypot(b.x - a.x, b.z - a.z)
@@ -103,7 +105,7 @@ export function trackRuns(rails, beds, H) {
         ends.get(key).push(p)
       }
     }
-    runs.push({ points, concrete, ref })
+    runs.push({ points, concrete, ref, surveyed })
   }
   for (const [line, platform, main, ref] of rails) {
     if (platform || platformWays.has(ref)) continue

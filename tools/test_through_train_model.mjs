@@ -98,8 +98,8 @@ test('the train batches all fittings, shares wagon running gear and has bounded 
     assert.equal(color.count, position.count)
     for (const field of [position, normal, color]) assert.ok(field.array.every(Number.isFinite))
   })
-  assert.ok(triangles < 65000 && calls <= 36)
+  assert.ok(triangles < 65000 && calls <= 50) // including 14 swinging drawbars
   assert.equal(materials.size, 2)
-  assert.ok(geometries.size <= 12)
+  assert.ok(geometries.size <= 13)
   assert.equal(wheels(train[1].userData.bogies[0]).geometry, wheels(train[6].userData.bogies[1]).geometry)
 })

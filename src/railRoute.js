@@ -3,6 +3,39 @@
 // Negative IDs run against the order of the mapped nodes.
 const through = [257711253, 883944422, -701315583, -883068617, 701287380]
 
+// Replace angular survey chords with tangent curves over up to 18 m
+// either side of the corner. The same points carry the ballast, steel
+// and wheels. Leave switches, road panels and the creek boards in place.
+export function easeBends(ref, points) {
+  if (!through.includes(ref) && !through.includes(-ref)) return
+  const bends = [], at = [0]
+  let tx, tz, s = 0
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i - 1], q = points[i]
+    const length = Math.hypot(q.x - p.x, q.z - p.z)
+    const x = (q.x - p.x) / length, z = (q.z - p.z) / length
+    if (i > 1 && Math.hypot(x - tx, z - tz) > .001) bends.push({ i: i - 1, s, dx: x - tx, dz: z - tz })
+    tx = x
+    tz = z
+    s += length
+    at.push(s)
+  }
+  for (const { i, s: centre, dx, dz } of bends) {
+    const p = points[i]
+    const reach = Math.min(18, centre, s - centre,
+      Math.hypot(p.x - 587.4, p.z - 826.9) - 6, Math.hypot(p.x - 316, p.z - 31) - 4)
+    if (reach < 4) continue
+    // Integral of a linear change of tangent over the two half curves.
+    for (let j = Math.max(1, i - 10); j <= Math.min(points.length - 2, i + 10); j++) {
+      const q = points[j]
+      const left = Math.max(0, reach - Math.abs(at[j] - centre))
+      const offset = left * left / (4 * reach)
+      q.x += dx * offset
+      q.z += dz * offset
+    }
+  }
+}
+
 export function throughRoute(runs, beds) {
   const points = []
   let length = 0, crossing

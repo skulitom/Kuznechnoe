@@ -1,0 +1,168 @@
+import { Group, MathUtils, Quaternion, Vector3 } from 'three'
+import { throughTrainModel, freightLength } from './throughTrainModel.js'
+
+const yardSpeed = 10, lineSpeed = 15, traction = .24, brake = .52
+
+// Draw a rigid vehicle on the chord between its pivots. Each bogie in
+// turn steers on the chord between its leading and trailing axles.
+const rear = new Vector3(), front = new Vector3(), a = new Vector3(), b = new Vector3()
+function align(object, from, to, yaw = 0, pitch = 0) {
+  const x = to.x - from.x, z = to.z - from.z
+  object.rotation.set(0, Math.atan2(-z, x) - yaw,
+    Math.atan2(to.y - from.y, Math.hypot(x, z)) - pitch, 'YXZ')
+}
+
+// Both drawbars swing from the chassis to the same point in space.
+const forward = new Vector3(1, 0, 0), inverse = new Quaternion()
+function couple(left, right) {
+  a.copy(left.position).applyQuaternion(left.parent.quaternion).add(left.parent.position)
+  b.copy(right.position).applyQuaternion(right.parent.quaternion).add(right.parent.position)
+  b.sub(a)
+  left.scale.x = right.scale.x = b.length() / 1.08
+  left.quaternion.setFromUnitVectors(forward, b.normalize()).premultiply(inverse.copy(left.parent.quaternion).invert())
+  right.quaternion.setFromUnitVectors(forward, b.negate()).premultiply(inverse.copy(right.parent.quaternion).invert())
+}
+
+export function placeTrain(cars, route, head, direction) {
+  let tip = head, previous
+  for (const car of cars) {
+    const { length, bogies, roll } = car.userData
+    const centre = tip - direction * length / 2
+    const pivot = direction * bogies[1].position.x
+    route.sample(centre - pivot, rear)
+    route.sample(centre + pivot, front)
+    car.position.lerpVectors(rear, front, .5)
+    align(car, rear, front)
+    if (previous) couple(previous, car.userData.couplers[1])
+    previous = car.userData.couplers[0]
+    for (const truck of bogies) {
+      const s = centre + direction * truck.position.x
+      const axle = direction * (car === cars[0] ? 2.1 : .925)
+      align(truck, route.sample(s - axle, a), route.sample(s + axle, b), car.rotation.y, car.rotation.z)
+    }
+    roll(direction * head)
+    tip -= direction * length
+  }
+}
+
+// Slow before the points at either end of the station. Keep the whole
+// train at 36 km/h in the yard, then pick up to 54 km/h on the open line.
+function limit(head, direction) {
+  const tail = head - direction * freightLength
+  const outside = Math.max(0, 3750 - Math.max(head, tail), Math.min(head, tail) - 5560)
+  return Math.min(lineSpeed, Math.sqrt(yardSpeed ** 2 + 2 * traction * outside))
+}
+
+export function freightTraffic(scene, { route, crossing }, prepare) {
+  if (!route) return null
+  const nose = new Vector3(), ahead = new Vector3(), group = new Group(), paint = new Set()
+  let cars, direction, head, speed, untilFront, sinceRear
+  let seconds = 0, layover = 0, audible = false, nextCheck = 0
+
+  function dispatch(s) {
+    if (seconds < nextCheck || s.mode !== 'walk' && s.mode !== 'aerial') return false
+    const near = route.nearest(s.x, s.z)
+    if (near.distance > 520 && s.mode !== 'aerial') {
+      nextCheck = seconds + 1
+      return false
+    }
+    // Start the first run about twenty seconds up the line from the
+    // observer. Subsequent runs always enter from outside the town.
+    direction = near.s < 500 ? -1 : 1
+    head = near.s - direction * 20 * limit(near.s, direction)
+    speed = limit(head, direction)
+    return true
+  }
+
+  function step(s, dt, ambience) {
+    seconds += dt
+    if (!direction && !dispatch(s)) return false
+    if (layover > 0) {
+      layover -= dt
+      if (layover > 0) return false
+      direction *= -1
+      head = direction > 0 ? 0 : route.length
+      speed = lineSpeed
+    }
+    route.sample(head, nose)
+    const walking = s.mode === 'walk'
+    const distance = Math.hypot(nose.x - s.x, nose.z - s.z)
+    let target = limit(head, direction), deceleration = brake
+    // Leave room for a person on the track to get clear. Use stopping
+    // distance, so a walker standing still sees the diesel brake to rest.
+    if (walking && distance < 240) {
+      const person = route.nearest(s.x, s.z, head - 245, head + 245)
+      const gap = direction * (person.s - head)
+      if (person.distance < 1.94 && gap >= 0) {
+        const room = Math.max(0, gap - 5)
+        target = Math.min(target, Math.sqrt(2 * brake * room))
+        // Someone may step on after normal braking should have begun.
+        deceleration = Math.max(brake, speed ** 2 / (2 * Math.max(.01, room)))
+      }
+    }
+    const next = MathUtils.clamp(target, speed - deceleration * dt, speed + traction * dt)
+    head += direction * (speed + next) * .5 * dt
+    speed = next
+    route.sample(head, nose)
+    const road = direction * (route.crossing - head)
+    // The warning must stay on if the train slows on the crossing.
+    untilFront = road / yardSpeed
+    sinceRear = (-road - freightLength) / yardSpeed
+    const changed = crossing.update(seconds, untilFront, sinceRear)
+    if (walking && distance < 230) {
+      route.sample(head + direction, ahead).sub(nose)
+      ambience?.train?.({ x: nose.x, z: nose.z, dx: ahead.x, dz: ahead.z, speed })
+      audible = true
+    } else if (audible) {
+      ambience?.train?.(null)
+      audible = false
+    }
+    if (head > route.length + freightLength || head < -freightLength) layover = 75
+    return (changed || speed > 0) && (distance < 750 || s.mode === 'aerial')
+  }
+
+  function blocked(x, z) {
+    if (!direction || layover > 0) return false
+    if (crossing.blocked(x, z, .28)) return true
+    if (Math.abs(x - nose.x) > 106 || Math.abs(z - nose.z) > 106) return false
+    const near = route.nearest(x, z, head - 110, head + 110)
+    const ahead = direction * (near.s - head)
+    // Keep a short safety margin in front as well as beside the wagons.
+    return near.distance < 1.94 && ahead > -freightLength - .35 && ahead < 1 + 1.6 * speed
+  }
+
+  function draw(eye) {
+    if (!direction) return
+    const tail = head - direction * freightLength
+    // The survey extends beyond the walking boundary. Fade the whole
+    // consist in the distance before any wheel could leave the rails.
+    const edge = Math.min(head, tail, route.length - tail, route.length - head)
+    const opacity = MathUtils.smoothstep(edge, 0, 95) * (1 - MathUtils.smoothstep(nose.distanceTo(eye), 1100, 1450))
+    group.visible = layover <= 0 && opacity > 0
+    if (!group.visible) return
+    if (!cars) {
+      cars = throughTrainModel()
+      group.add(...cars)
+      group.traverse(o => { if (o.material) paint.add(o.material) })
+      for (const mat of paint) {
+        mat.forceSinglePass = true
+        prepare(mat)
+      }
+      scene.add(group)
+    }
+    for (const mat of paint) {
+      if (mat.transparent !== (opacity < 1)) {
+        mat.transparent = opacity < 1
+        mat.needsUpdate = true
+      }
+      mat.opacity = opacity
+    }
+    placeTrain(cars, route, head, direction)
+  }
+
+  function status() {
+    if (!direction || layover > 0) return null
+    return { x: nose.x, z: nose.z, head, direction, speed, untilFront, sinceRear }
+  }
+  return { step, draw, blocked, status }
+}

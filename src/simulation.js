@@ -101,6 +101,7 @@ export function simulation(game, page) {
     if (game.treads.step(dt, friends.others, cats) && s.mode === 'walk') dirty = true
     if (game.spray?.step(dt)) dirty = true
     if (world?.ship.step(s, dt)) dirty = true
+    if (world?.freight?.step(s, dt, ambience) && scene() && time - lastFrame >= (world.software ? 80 : 15)) dirty = true
     if (game.grandma?.step(dt)) dirty = true
     if (world?.picker && world.picker.step(s, dt, friends.slot, friends.others, ambience.forage, speak)) dirty = true
     if (game.stepWildlife(dt, time, lastFrame)) dirty = true

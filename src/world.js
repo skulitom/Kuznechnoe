@@ -1,4 +1,5 @@
 import { walkingTerrain } from './terrainPlan.js'
+import { freightTraffic } from './freight.js'
 import { sceneOutput } from './sceneOutput.js'
 import { slimText } from './shaderText.js'
 import { fireworkView } from './fireworkView.js'
@@ -314,6 +315,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     streams.shoreHeight,
     rest,
     () => ground.trees(() => oldGroves(H)),
+    reduced,
   )
   await rest()
   if (!small) prepareFacades(renderer, scene)
@@ -703,6 +705,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   }, houses, (x, y, z) => paving && drawnGround(paving, x, y, z), cats,
   (s, dt, ctx) => nextDoor(s, dt, ctx.ambience, wildlife.birds, ctx))
   materials.finish(scene, dome, lamps, cats.materials)
+  const freight = reduced || calm ? null : freightTraffic(scene, railway, materials.prepare)
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const drips = eaves(scene, floor, roof, reduced || calm)
   const showLightning = lightningView(scene, climate.lightning)
@@ -849,6 +852,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const sunMoved = updateSky(state, climate.lightning.value.w)
     weatherFX(state, time, indoors)
     railway.update(camera.position, camera)
+    freight?.draw(camera.position)
     rockFloor.showRubble(camera.position)
     cliffs.focus(camera.position)
     showHike.update(camera.position)
@@ -1095,6 +1099,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     picker,
     ...wildlife,
     residents: locals,
+    freight,
     tv,
     monitor,
     ship,

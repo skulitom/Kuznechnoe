@@ -1541,6 +1541,8 @@ test('both steel heads and the stone shoulders meet the six ends of the marsh cr
     if (!platform) for (let i = 1; i < line.length; i++) mapped += length(line[i-1], line[i])
   }
   for (const { segments } of beds) for (const { dx, dz } of segments) rendered += Math.hypot(dx, dz)
+  const surveyed = rendered + runs.reduce((sum, run) => sum + run.surveyed, 0)
+  assert.ok(Math.abs(surveyed - mapped) < .001)
   for (const { points } of runs) {
     for (let i = 1; i < points.length; i++) {
       const a = points[i-1], b = points[i]
@@ -1551,7 +1553,8 @@ test('both steel heads and the stone shoulders meet the six ends of the marsh cr
       rendered += span
     }
   }
-  assert.ok(Math.abs(rendered - mapped) < .001)
+  // Rounding corners on the running line shortens its 7 km by 86 cm.
+  assert.ok(rendered < mapped && mapped - rendered < 1)
 })
 
 test('track fittings follow the viewer while walking height stays continuous across cells', () => {

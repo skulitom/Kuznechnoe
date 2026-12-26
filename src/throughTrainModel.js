@@ -122,8 +122,6 @@ function frame({ box, rod }, half) {
   for (const s of sides) {
     const x = s * (half - .54)
     box(x, 1.03, 0, .16, .426, 2.88, iron)
-    box((half - .311) * s, 1.012, 0, .46, .149, .29, black)
-    box((half - .104) * s, 1.014, .047 * s, .208, .268, .402, iron)
     rod([x, .994, .349], [x + .21 * s, .62, .3], .041, black)
     rod([x + .21 * s, .62, .3], [x + .42 * s, .64, .224], .041, rust)
   }
@@ -239,6 +237,8 @@ const loads = [
   [0x6d4033, 0x52332b, 0], [0x315c43, 0x244632, 3.26],
 ]
 
+export const freightLength = 17.4 + loads.length * 13.92
+
 function wagon(body, index) {
   const { box, face, rod } = body, [paint, edge, load] = loads[index]
   let seed = 5189 + index
@@ -337,6 +337,10 @@ export function throughTrainModel() {
     }
   }
   const dieselTruck = gear([-2.1, 0, 2.1], .525), freightTruck = gear([-.925, .925], .475)
+  const joint = metalwork()
+  joint.box(.23, 0, 0, .46, .149, .29, black)
+  joint.box(.436, 0, .047, .208, .268, .402, iron)
+  const coupler = joint.finish()
   return Array.from({ length: loads.length + 1 }, (_, i) => {
     const root = new T.Group(), body = metalwork(), pivot = i ? 4.37 : 4.3
     const truck = i ? freightTruck : dieselTruck
@@ -355,10 +359,17 @@ export function throughTrainModel() {
       hull.scale(1, 1, scale)
       root.children[0].geometry.scale(1, 1, scale)
     }
-    root.add(new T.Mesh(hull, enamel), ...bogies)
+    const length = i ? 13.92 : 17.4
+    const couplers = sides.map(side => {
+      const arm = new T.Mesh(coupler, enamel)
+      arm.position.set(side * (length / 2 - .54), 1.014, 0)
+      if (side < 0) arm.rotation.y = PI
+      return arm
+    })
+    root.add(new T.Mesh(hull, enamel), ...bogies, ...couplers)
     root.traverse(object => { if (object.isMesh) object.receiveShadow = true })
     root.userData = {
-      length: i ? 13.92 : 17.4, bogies,
+      length, bogies, couplers,
       roll(distance) {
         for (const bogie of bogies) bogie.userData.roll(distance)
       },

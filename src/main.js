@@ -4041,7 +4041,7 @@ async function start() {
       ropes: (...at) => s.tied ? belaying.knots(...at) : ropes?.knots(...at), ropeBy: (...at) => s.tied ? belaying.stop(...at) : ropes?.by(...at),
       belay: { stop: (...at) => belaying.stop(...at), caught: () => belaying.caught(), draws: (...at) => belaying.draws(...at) }, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
     // Small things meet the car and the cushions as they are drawn.
-    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z) || !!snowmen?.blocks(x, z)) || !!world?.animals.blocks(x, z) || !!world?.picker && pickerBlocks(s.season, x, z, s),
+    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z) || !!snowmen?.blocks(x, z)) || !!world?.freight?.blocked(x, z) || !!world?.animals.blocks(x, z) || !!world?.picker && pickerBlocks(s.season, x, z, s),
     movable: movables({ s, lying: () => tosses?.solid, heavy: () => heavy, fort: () => fort, snowmen: () => snowmen }) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
@@ -4878,6 +4878,7 @@ async function start() {
               cat: world.cats.status(s, player.surface),
               cats: world.cats.locations(s),
               residents: world.residents.activities,
+              freight: world.freight?.status() ?? null,
               snakes: world.snakes.status(s),
               insects: world.insects.status(s),
               dragonflies: world.dragonflies.status(s),
