@@ -85,61 +85,66 @@ export const townGround = `
         // The lake keeps smoothing the sand that it reaches.
         sandy=mix(sandy,open*(1.-.8*green)*mix(.12,1.,smoothstep(.2,.9,dry)),groundBlend);
       }
-      float lawn=1.-smoothstep(14.,42.,abs(town.y-159.+(town.x-1143.)*.369));
-      lawn*=smoothstep(933.,1020.,town.x)*(1.-smoothstep(1380.,1490.,town.x));
-      // Mown island flanking the bus bay, between the uphill lane and 41К-160.
-      float island=smoothstep(1493.,1508.,town.x)*(1.-smoothstep(1577.,1586.,town.x));
-      island*=smoothstep(60.,66.,town.y)*(1.-smoothstep(72.,80.,town.y+.36*(town.x-1575.)));
-      // The lawns along Pionerskaya, from the school to the bend.
-      vec2 along=mat2(.9371,-.3491,-.3491,-.9371)*(town-vec2(1047.4,395.3));
-      lawn=max(lawn,smoothstep(2.,14.,along.x)*(1.-smoothstep(246.,268.,along.x))*smoothstep(-22.,-13.,along.y)*(1.-smoothstep(17.,31.,along.y)));
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.51,1.08,.87),max(lawn,island));
-      // The school court and east edge of Gagarina include patches of
-      // lawn within the coarse tree-cover raster.
-      vec2 around=abs(town-vec2(1021.,403.))/vec2(48.,45.);
-      float yard=1.-smoothstep(.69,1.15,max(around.x,around.y));
-      float verge=1.-smoothstep(6.,16.,abs(town.x-1052.-(town.y-119.)*.38));
-      yard=max(yard,verge*(1.-smoothstep(19.,49.,abs(town.y-119.))));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.235,.073)*texture2D(grass,m/5.).rgb*2.04,yard*.76);
-      // Recover grass and bare earth below the old roofs. The July
-      // underlay is too coarse to resolve the lawns and unpaved yards.
-      vec2 pStreet = town - vec2(1047.4,395.3);
-      vec2 slope = vec2(dot(pStreet,vec2(.936,-.353)),dot(pStreet,vec2(-.353,-.936)));
-      float bank = (1.-smoothstep(54.,68.,abs(slope.x-60.)))*(1.-smoothstep(29.,39.,abs(slope.y-16.)));
-      vec2 lot = town - vec2(655.3,-827.85);
-      vec2 rail=vec2(dot(lot,vec2(-.484,.875)),dot(lot,vec2(.875,.484)));
-      float garden=(1.-smoothstep(21.,30.,abs(rail.x)))*(1.-smoothstep(19.,31.,abs(rail.y+3.)));
+      // The depot coordinates also place the gravel apron below.
       vec2 depotDelta=town-vec2(777.1,-1066.1);
       vec2 depot=vec2(dot(depotDelta,vec2(.5765,-.8171)),dot(depotDelta,vec2(-.8171,-.5765)));
-      float depotVerge=(1.-smoothstep(85.,100.,abs(depot.x+7.)))*(1.-smoothstep(34.,49.,abs(depot.y+52.)));
-      // Lawns around the silicate-brick courts beside Priozerskoye.
-      float west=(1.-smoothstep(51.,86.,abs(town.x+42.+.52*town.y-47.)))*
-        smoothstep(118.,175.,town.y)*(1.-smoothstep(438.,520.,town.y));
-      west=max(west,1.-smoothstep(.71,1.,length((town-vec2(-132.,372.))/vec2(145.,157.))));
-      west=max(west,1.-smoothstep(.72,1.,length((town-vec2(94.,95.))/vec2(63.,72.))));
-      // Replace the baked-in roof colour beneath the roadside gardens.
-      west=max(west,1.-smoothstep(.73,1.,length((town-vec2(178.,-55.))/vec2(77.,112.))));
-      west=max(west,1.-smoothstep(.73,1.,length((town-vec2(-315.,381.))/vec2(72.,113.))));
-      west=max(west,1.-smoothstep(.69,1.,length((town-vec2(46.,178.))/vec2(66.,50.))));
-      // The verges of the highway from the bus stop to the southern hill.
-      vec2 shosse=vec2(dot(town-vec2(66.,-30.),vec2(.62,-.78)),dot(town-vec2(66.,-30.),vec2(.78,.62))-7.);
-      west=max(west,(1.-smoothstep(24.,40.,abs(shosse.y-5.)))*(1.-smoothstep(215.,245.,abs(shosse.x-10.))));
-      west=max(west,1.-smoothstep(.67,1.,length((town-vec2(1258.,242.))/vec2(47.,48.))));
-      west=max(west,1.-smoothstep(.73,1.,length((town-vec2(950.,73.))/vec2(141.,125.))));
-      west=max(west,1.-smoothstep(.71,1.,length((town-vec2(1135.,6.))/vec2(130.,181.))));
-      west=max(west,1.-smoothstep(.74,1.,length((town-vec2(936.,-1094.))/vec2(86.,108.))));
-      west=max(west,1.-smoothstep(.75,1.,length((town-vec2(1308.,164.))/vec2(116.,82.))));
-      west=max(west,1.-smoothstep(.79,1.,length((town-vec2(1004.,260.))/vec2(93.,142.))));
-      west=max(west,1.-smoothstep(.76,1.,length((town-vec2(1194.,419.))/vec2(62.,75.))));
-      west=max(west,1.-smoothstep(.77,1.,length((town-vec2(1311.,-257.))/vec2(47.,56.))));
-      garden=max(garden,max(depotVerge,west));
-      if(max(garden,bank)>.0){
-        float clump=texture2D(grass,m.yx/3.87).g;
-        float fleck=texture2D(grass,m/1.65).r;
-        vec3 turf=vec3(.146,.224,.062)*pow(max(.24,clump*1.71+fleck*.68),1.65);
-        vec3 dry=vec3(.23,.19,.106)*(.41+fleck*1.28);
-        float edge=smoothstep(.33,.59,fleck+.19*clump);
-        diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf,dry,edge*(.59-.4*max(depotVerge,west))),(.79+.176*west)*max(garden,bank));
+      // All the lawn and garden masks below fade to zero inside this box.
+      // Keep the outer test in town metres so groundPlaces can omit the whole block.
+      if(town.x> -395. && town.x<1598. && town.y> -1300. && town.y<544.){
+        float lawn=1.-smoothstep(14.,42.,abs(town.y-159.+(town.x-1143.)*.369));
+        lawn*=smoothstep(933.,1020.,town.x)*(1.-smoothstep(1380.,1490.,town.x));
+        // Mown island flanking the bus bay, between the uphill lane and 41К-160.
+        float island=smoothstep(1493.,1508.,town.x)*(1.-smoothstep(1577.,1586.,town.x));
+        island*=smoothstep(60.,66.,town.y)*(1.-smoothstep(72.,80.,town.y+.36*(town.x-1575.)));
+        // The lawns along Pionerskaya, from the school to the bend.
+        vec2 along=mat2(.9371,-.3491,-.3491,-.9371)*(town-vec2(1047.4,395.3));
+        lawn=max(lawn,smoothstep(2.,14.,along.x)*(1.-smoothstep(246.,268.,along.x))*smoothstep(-22.,-13.,along.y)*(1.-smoothstep(17.,31.,along.y)));
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.51,1.08,.87),max(lawn,island));
+        // The school court and east edge of Gagarina include patches of
+        // lawn within the coarse tree-cover raster.
+        vec2 around=abs(town-vec2(1021.,403.))/vec2(48.,45.);
+        float yard=1.-smoothstep(.69,1.15,max(around.x,around.y));
+        float verge=1.-smoothstep(6.,16.,abs(town.x-1052.-(town.y-119.)*.38));
+        yard=max(yard,verge*(1.-smoothstep(19.,49.,abs(town.y-119.))));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.235,.073)*texture2D(grass,m/5.).rgb*2.04,yard*.76);
+        // Recover grass and bare earth below the old roofs. The July
+        // underlay is too coarse to resolve the lawns and unpaved yards.
+        vec2 pStreet = town - vec2(1047.4,395.3);
+        vec2 slope = vec2(dot(pStreet,vec2(.936,-.353)),dot(pStreet,vec2(-.353,-.936)));
+        float bank = (1.-smoothstep(54.,68.,abs(slope.x-60.)))*(1.-smoothstep(29.,39.,abs(slope.y-16.)));
+        vec2 lot = town - vec2(655.3,-827.85);
+        vec2 rail=vec2(dot(lot,vec2(-.484,.875)),dot(lot,vec2(.875,.484)));
+        float garden=(1.-smoothstep(21.,30.,abs(rail.x)))*(1.-smoothstep(19.,31.,abs(rail.y+3.)));
+        float depotVerge=(1.-smoothstep(85.,100.,abs(depot.x+7.)))*(1.-smoothstep(34.,49.,abs(depot.y+52.)));
+        // Lawns around the silicate-brick courts beside Priozerskoye.
+        float west=(1.-smoothstep(51.,86.,abs(town.x+42.+.52*town.y-47.)))*
+          smoothstep(118.,175.,town.y)*(1.-smoothstep(438.,520.,town.y));
+        west=max(west,1.-smoothstep(.71,1.,length((town-vec2(-132.,372.))/vec2(145.,157.))));
+        west=max(west,1.-smoothstep(.72,1.,length((town-vec2(94.,95.))/vec2(63.,72.))));
+        // Replace the baked-in roof colour beneath the roadside gardens.
+        west=max(west,1.-smoothstep(.73,1.,length((town-vec2(178.,-55.))/vec2(77.,112.))));
+        west=max(west,1.-smoothstep(.73,1.,length((town-vec2(-315.,381.))/vec2(72.,113.))));
+        west=max(west,1.-smoothstep(.69,1.,length((town-vec2(46.,178.))/vec2(66.,50.))));
+        // The verges of the highway from the bus stop to the southern hill.
+        vec2 shosse=vec2(dot(town-vec2(66.,-30.),vec2(.62,-.78)),dot(town-vec2(66.,-30.),vec2(.78,.62))-7.);
+        west=max(west,(1.-smoothstep(24.,40.,abs(shosse.y-5.)))*(1.-smoothstep(215.,245.,abs(shosse.x-10.))));
+        west=max(west,1.-smoothstep(.67,1.,length((town-vec2(1258.,242.))/vec2(47.,48.))));
+        west=max(west,1.-smoothstep(.73,1.,length((town-vec2(950.,73.))/vec2(141.,125.))));
+        west=max(west,1.-smoothstep(.71,1.,length((town-vec2(1135.,6.))/vec2(130.,181.))));
+        west=max(west,1.-smoothstep(.74,1.,length((town-vec2(936.,-1094.))/vec2(86.,108.))));
+        west=max(west,1.-smoothstep(.75,1.,length((town-vec2(1308.,164.))/vec2(116.,82.))));
+        west=max(west,1.-smoothstep(.79,1.,length((town-vec2(1004.,260.))/vec2(93.,142.))));
+        west=max(west,1.-smoothstep(.76,1.,length((town-vec2(1194.,419.))/vec2(62.,75.))));
+        west=max(west,1.-smoothstep(.77,1.,length((town-vec2(1311.,-257.))/vec2(47.,56.))));
+        garden=max(garden,max(depotVerge,west));
+        if(max(garden,bank)>.0){
+          float clump=texture2D(grass,m.yx/3.87).g;
+          float fleck=texture2D(grass,m/1.65).r;
+          vec3 turf=vec3(.146,.224,.062)*pow(max(.24,clump*1.71+fleck*.68),1.65);
+          vec3 dry=vec3(.23,.19,.106)*(.41+fleck*1.28);
+          float edge=smoothstep(.33,.59,fleck+.19*clump);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(turf,dry,edge*(.59-.4*max(depotVerge,west))),(.79+.176*west)*max(garden,bank));
+        }
       }
       // Grass round the post office and the old shop, worn to soil under the poplars.
       if(rockP.x>1096. && rockP.x<1262. && rockP.z> -262. && rockP.z< -158.){
