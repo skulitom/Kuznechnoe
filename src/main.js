@@ -3851,6 +3851,7 @@ async function start() {
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (worldContext(canvas)) {
     world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning(), reduced)
+    if (world.software) el('app').classList.add('software')
     // A lost graphics card comes back with an empty picture, even when nobody moves.
     canvas.addEventListener('webglcontextlost', picture.clear)
     canvas.addEventListener('webglcontextrestored', () => { picture.clear(); dirty = true })

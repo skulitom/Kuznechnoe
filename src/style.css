@@ -2533,3 +2533,15 @@ dialog.gallery {
   color: #c2d0cd;
   border: 1px dashed #91acaa77;
 }
+
+/* Let the compositor present the first software-rendered view under the
+   loading screen. Avoid recomputing the blur over each animated frame. */
+#app.software #loading:not(.overMap) {
+  background: #173531ed;
+}
+.software .glass,
+.software #status,
+.software .pin span {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

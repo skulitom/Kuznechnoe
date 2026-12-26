@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { drawTiming, softwareFrames } from '../src/drawTiming.js'
+import { drawTiming, openingView, softwareFrames } from '../src/drawTiming.js'
 import { shopPosition } from '../src/marketPlan.js'
 
 test('weather and renderer set the animation interval since the last paint', () => {
@@ -103,4 +103,32 @@ test('software draws coalesce until the latest fence clears, without holding the
   frames.sent(Promise.reject(new Error('context lost')))
   await Promise.resolve()
   assert.equal(frames.busy('walk'), false)
+})
+
+test('software startup follows new uploads only while the camera settles', async () => {
+  const memory = { geometries: 1, textures: 1 }
+  const frames = softwareFrames()
+  let ticks = 0, drawing = true, loading = true
+  const browser = {
+    document: { hidden: false },
+    requestAnimationFrame(callback) {
+      if (drawing) {
+        const upload = Promise.resolve().then(() => { if (loading) memory.textures++ })
+        frames.sent(upload)
+      }
+      callback(++ticks)
+    },
+  }
+  await openingView(frames, memory, browser)
+  assert.equal(ticks, 4, 'bounded even with a fresh texture every frame')
+  assert.equal(memory.textures, 5)
+  loading = false
+  await openingView(frames, memory, browser)
+  assert.equal(ticks, 5, 'one stable picture is enough')
+  drawing = false
+  await openingView(frames, memory, browser)
+  assert.equal(ticks, 6, 'no forced picture while resting')
+  browser.document.hidden = true
+  await openingView(frames, memory, browser)
+  assert.equal(ticks, 6, 'background tab')
 })

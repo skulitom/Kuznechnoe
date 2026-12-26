@@ -56,3 +56,19 @@ export function softwareFrames() {
     shown() { return pending },
   }
 }
+
+// The camera can settle after the initial uploads, bringing more shapes
+// into view. Wait only for pictures the game already requested. A hidden
+// tab may receive no frame callbacks, and an animated view can keep
+// revealing new materials indefinitely.
+export async function openingView(frames, memory, browser = window) {
+  await frames.shown()
+  for (let i = 0; i < 4 && !browser.document.hidden; i++) {
+    const { geometries, textures } = memory
+    await new Promise(resolve => browser.requestAnimationFrame(resolve))
+    const drawing = frames.shown()
+    if (!drawing) return
+    await drawing
+    if (memory.geometries === geometries && memory.textures === textures) return
+  }
+}

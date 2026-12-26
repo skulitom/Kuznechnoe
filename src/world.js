@@ -120,7 +120,7 @@ import { cairns } from './cairns.js'
 import { cairnRadius, tops } from './summitPlan.js'
 import { thickets } from './thickets.js'
 import { worldRenderer, worldLights, frameSizing } from './worldRenderer.js'
-import { softwareFrames } from './drawTiming.js'
+import { openingView, softwareFrames } from './drawTiming.js'
 import { worldCamera, screenQueries } from './worldCamera.js'
 import { activityViews } from './activityViews.js'
 import { groundLife } from './groundLife.js'
@@ -1173,12 +1173,16 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
         distance.prepare(streetView)
         streetView = null
       }
-      if (!await meanwhile(queue.complete())) return false
+      const missed = await meanwhile(queue.complete())
+      // The first software draw uploads the scene. Finish it before
+      // submitting the settled view, with any late textures and poses.
+      if (frames) await frames.shown()
+      if (!missed) return !!frames
       lake.refresh()
       return true
     },
     // Wait for the opening view too. Keep later automatic paints out of its queue.
-    shown: () => frames ? frames.shown() : meanwhile(drawn(gl)),
+    shown: () => frames ? openingView(frames, renderer.info.memory) : meanwhile(drawn(gl)),
     frames,
     // Whether something has come that the last picture lacked.
     get movingWindows() { return movingWindows },
