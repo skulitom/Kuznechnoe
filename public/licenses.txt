@@ -358,6 +358,10 @@ ChatGPT Sound generated the match strikes, flames, sizzling food
 and raking through the ashes mixed for audio/roast.mp3.
 ChatGPT Sound generated the stone, log, grit and mud effects
 layered for the shared lifting and pushing in audio/lifting.mp3.
+ChatGPT Sound generated the original voices of Grandma and Stepan Fomich
+in audio/grandma-ru.mp3, audio/grandma-en.mp3, audio/picker-ru.mp3 and
+audio/picker-en.mp3. The dialogue was trimmed and levelled for playback
+one line at a time.
 ChatGPT Sound generated the source effects for audio/deck.mp3.
 Separate key presses and releases, opening and closing the lid and
 sliding a cassette into place follow the hands on the player.
