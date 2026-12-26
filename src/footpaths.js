@@ -87,14 +87,16 @@ const soil = `
     if (rim > edge) nearestDir = dir;
     edge = max(edge, rim);
     float amount = smoothstep(-.29, .42, rim);
-    mineral += vec2(size.z, 1.) * amount;
+    // Count each surface once. Two halves of the same gravel lane must
+    // have the same colour at a crossing as one unbroken stretch.
+    mineral = max(mineral, vec2(size.z, 1. - size.z) * amount);
     wear = max(wear, 1. - smoothstep(.035, size.y * .89, d));
   }
   // Ease the inside corner of a fork. Limit the fillet to two arms so
   // a finely sampled bend cannot inflate the verge.
   edge += .115 * smoothstep(0., .46, overlap - edge);
   if (edge < -.42) discard;
-  float gravel = mineral.x / max(.001,mineral.y);
+  float gravel = mineral.x / max(.001, mineral.x + mineral.y);
   float grit = texture2D(aggregate, p * 1.12, -.72).g - .266;
   float stones = texture2D(aggregate, p.yx * .54, -.46).g - .266;
   float silt = texture2D(map, p.yx * .231).g - .35;
@@ -151,7 +153,8 @@ const soil = `
   // margins. Preserve the coarser gravel where a service path comes in.
   float scoured = centre * (1. - .73 * gravel) * (1. - .64 * wood);
   sandy = mix(.12 + .21 * scoured, .5, fade) * (1.-.6*wood);
-  stoneSize = 1. + .57 * scoured * (1. - season.z);
+  // Keep stone positions fixed in metres. Varying the scale with wear
+  // stretches the whole gravel texture across the edge of a tread.
   stony *= 1. - .54 * scoured;
   soil *= 1. - .21 * scoured * smoothstep(.0, .17, -dust - .53*earth) * air.z;
   float traffic = smoothstep(.04, .89, .87*packed + .38*wear + .53*stones);
