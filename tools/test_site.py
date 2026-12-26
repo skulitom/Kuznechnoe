@@ -110,27 +110,33 @@ def key(key):
     p.keyboard.press(key)
 
 
+def usual_lens():
+    """A walk always starts with the widest view. Only binoculars bring things closer."""
+    size = p.viewport_size
+    return min(73, max(44, math.degrees(2 * math.atan(math.tan(math.radians(48)) * size['height'] / size['width']))))
+
+
 def eastern_places(mobile=False):
-    for key,ru,en,x,z,heading,lens in [
-        ('stadium','Стадион','School stadium',846.12,-425.32,41,68),
-        ('street-market','Рынок','Yubileynaya market',1291.5,-92.68,150,53),
-        ('forest-pond','Лесной пруд','Forest pond gardens',1939.420265,60.551062,335.97,47),
-        ('radio-mast','Вышка связи','Novostroyek radio tower',1578.58,-58.42,109,44.7),
-        ('pond-fork','Развилка у прудов','Pond junction',582.95,-118.46,277.3,67),
-        ('garden-steps','Спуск к пруду','Garden steps',639.1214,-85.5891,298.5,62),
-        ('okunovka-road','Спуск к Окунёвке','Okunovka descent',-651.97,-1412.18,317.1,56),
-        ('marsh-bridge','Мостик у путей','Marsh footbridge',279.98,-106.93,239.7,63.2),
-        ('pine-junction','У старой сосны','Pine crossroads',-211.12465,-332.6862,328.5,64),
-        ('granite-field','Песчаная поляна','Granite sand clearing',1601,42,99,51),
-        ('church-ridge','Вид на храм','Church overlook',1584,460,272,51),
-        ('nov-yards','Гаражи','Garages off Novostroyek',1374,46.9,68,46),
-        ('nov-sheds','Огороды','Sheds and gardens',1259.7,249,161,55),
-        ('fountain','Фонтан','Granite fountain',1258.391,-162.45,20.53,45),
-        ('sadovaya','Садовая, 3','Sadovaya 3',1231.617,-273.137,131,44),
-        ('pioner10','Пионерская, 10','Pionerskaya 10',1213.263,-275.472,332,45),
-        ('pioner13','Пионерская, 13','Pionerskaya 13',1294.9,-309.75,24.9,40.6),
-        ('church-track','Лесная дорога','Woodland track',1350.4,546.8,139,56),
-        ('church','Храм Георгия','St George’s Church',1202.47,392.68,176.69,32.76)
+    for key,ru,en,x,z,heading in [
+        ('stadium','Стадион','School stadium',846.12,-425.32,41),
+        ('street-market','Рынок','Yubileynaya market',1291.5,-92.68,150),
+        ('forest-pond','Лесной пруд','Forest pond gardens',1939.420265,60.551062,335.97),
+        ('radio-mast','Вышка связи','Novostroyek radio tower',1578.58,-58.42,109),
+        ('pond-fork','Развилка у прудов','Pond junction',582.95,-118.46,277.3),
+        ('garden-steps','Спуск к пруду','Garden steps',639.1214,-85.5891,298.5),
+        ('okunovka-road','Спуск к Окунёвке','Okunovka descent',-651.97,-1412.18,317.1),
+        ('marsh-bridge','Мостик у путей','Marsh footbridge',279.98,-106.93,239.7),
+        ('pine-junction','У старой сосны','Pine crossroads',-211.12465,-332.6862,328.5),
+        ('granite-field','Песчаная поляна','Granite sand clearing',1601,42,99),
+        ('church-ridge','Вид на храм','Church overlook',1584,460,272),
+        ('nov-yards','Гаражи','Garages off Novostroyek',1374,46.9,68),
+        ('nov-sheds','Огороды','Sheds and gardens',1259.7,249,161),
+        ('fountain','Фонтан','Granite fountain',1258.391,-162.45,20.53),
+        ('sadovaya','Садовая, 3','Sadovaya 3',1231.617,-273.137,131),
+        ('pioner10','Пионерская, 10','Pionerskaya 10',1213.263,-275.472,332),
+        ('pioner13','Пионерская, 13','Pionerskaya 13',1294.9,-309.75,24.9),
+        ('church-track','Лесная дорога','Woodland track',1350.4,546.8,139),
+        ('church','Храм Георгия','St George’s Church',1202.47,392.68,176.69)
     ]:
         p.evaluate("id=>location.hash='view='+id",key)
         p.wait_for_function("name=>document.querySelector('.detail h2')?.textContent===name",arg=ru if mobile else en,timeout=5000 * busy)
@@ -184,7 +190,7 @@ def eastern_places(mobile=False):
             assert abs(deck['x'] - 273.6) < .01 and abs(deck['z'] + 104.15) < .01
             assert abs(deck['elevation'] - 13.406) < .01 and abs(deck['pitchDown'] - 6.3) < .01
             if not mobile:
-                assert abs(deck['verticalFov'] - 40) < .01
+                assert abs(deck['verticalFov'] - usual_lens()) < .01
                 shot('lake-from-deck')
                 p.keyboard.press('Escape')
                 expect(False)
@@ -312,7 +318,7 @@ def eastern_places(mobile=False):
             shot(key)
             click('#walkHere')
             expect(True)
-            assert abs(state()['heading']-heading)<.02 and abs(state()['verticalFov']-lens)<.02
+            assert abs(state()['heading']-heading)<.02 and abs(state()['verticalFov']-usual_lens())<.02
         s=state()
         assert s['mode']=='walk' and abs(s['x']-x)<.02 and abs(s['z']-z)<.02
         shot(('mobile-' if mobile else '')+key+'-walk')
@@ -663,6 +669,21 @@ def inventory(mobile=False):
         for k, item in (('1', 'lens'), ('3', 'sparklers'), ('2', 'rockets'), ('2', None)):
             key(k)
             assert held() == item, (k, held())
+        # The wheel goes along the same bar, and the hand is empty between the last thing and the first.
+        size, wide = p.viewport_size, state()['verticalFov']
+        p.mouse.move(size['width'] * .5, size['height'] * .4)
+        for way, item in ((1, 'lens'), (1, 'rockets'), (1, 'sparklers'), (1, None), (1, 'lens'), (-1, None), (-1, 'sparklers'), (1, None)):
+            p.mouse.wheel(0, 120 * way)
+            p.wait_for_function('was => (JSON.parse(render_game_to_text()).phone.held ?? null) === was', arg=item)
+        assert abs(state()['verticalFov'] - wide) < .01
+        # Through the binoculars it brings things closer instead.
+        key('b')
+        near = state()['verticalFov']
+        p.mouse.wheel(0, -120)
+        p.wait_for_function('was => JSON.parse(render_game_to_text()).verticalFov < was - 1', arg=near)
+        assert held() == 'lens' and near < wide / 2
+        key('b')
+        assert abs(state()['verticalFov'] - wide) < .01 and held() is None
         key('i')
     assert state()['phone']['page'] == 'inventory' and not bar()
     use('.slot[data-item=rockets]')
@@ -1504,10 +1525,7 @@ with sync_playwright() as pw:
             assert abs(state()["heading"] - heading) < .2 and not p.locator("#strip").count()
             if id == 'pyaterochka':
                 shopping()
-            lens = {"kni": 45, "vulkan": 40.17, "highway": 42.62, "uppercourt": 42.55,
-                    "molodyozhnaya": 35.94, "terraces": 44.9}.get(id)
-            if lens:
-                assert abs(state()["verticalFov"] - lens) < .01
+            assert abs(state()["verticalFov"] - usual_lens()) < .01
             key("Escape")
             expect(False)
             shot(id+"-walk")
@@ -1527,7 +1545,7 @@ with sync_playwright() as pw:
         lane = state()
         assert abs(lane['x']-1230.46) < .01 and abs(lane['z']+21.027) < .01
         assert abs(lane['heading']-138) < .01 and abs(lane['pitchDown']+10.5) < .01
-        assert lane['verticalFov'] == 44
+        assert abs(lane['verticalFov'] - usual_lens()) < .01
         shot('nadezhda-rear')
         key('Escape')
         expect(False)
@@ -1558,7 +1576,7 @@ with sync_playwright() as pw:
         click('#walkHere')
         expect(True)
         assert state()['mode']=='walk' and abs(state()['x']-1585)<.02 and abs(state()['z']+531)<.02
-        assert abs(state()['heading']-321)<.02 and abs(state()['verticalFov']-49)<.02
+        assert abs(state()['heading']-321)<.02 and abs(state()['verticalFov']-usual_lens())<.02
         shot("volkovskoye-walk")
         key('Escape')
         expect(False)
