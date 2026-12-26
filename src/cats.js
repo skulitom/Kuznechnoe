@@ -12,6 +12,7 @@ import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
 import { inStairs, flatRoom, stairPoint, stairBay, halfWidth, rise } from './stairPlan.js'
 import { flatStep, flatDepth } from './flatPlan.js'
+import { story } from './gameMode.js'
 import { inTicketOffice } from './ticketPlan.js'
 import { shopAt } from './openShops.js'
 import { inGrocer } from './grocerPlan.js'
@@ -1525,8 +1526,22 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
   // What the cats have just said, for whoever is there to hear it.
   const words = [], whistles = new Set()
   let stroke, closeMotion = false, about = false, silence = 0
+  let bedside, bedsidePurr = false
   const hushed = () => silence > 0
   const roaming = spots.slice(0, cats.length)
+  function nyushaState() {
+    if (nyusha.pending || nyusha.alarm || upset(nyusha.act)) return 'upset'
+    if (stroke?.cat === nyusha || nyusha.friend || nyusha.fond) return 'busy'
+    if (nyusha.act === doze || nyusha.sleep > .1) return 'asleep'
+    if (nyusha.act !== sit || nyusha.lie > .05 || nyusha.wash > .05) return 'resting'
+    return 'ready'
+  }
+  function welcomes(g) {
+    if (g?.stop !== 'cat' || !story() || distance(g, nyusha) > .9 || (g.act !== 'watch' && g.act !== 'stroke')) return false
+    const state = nyushaState()
+    // Sit up to meet her, but finish washing and sleep through a quiet visit.
+    return state === 'ready' || g.act === 'watch' && state === 'resting' && (nyusha.act === lie || nyusha.act === sit)
+  }
   function nearby(s, floor) {
     if (s.mode !== 'walk' || s.target) return
     let closest, range = sight
@@ -1624,7 +1639,11 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       whistles.clear()
     }
     // While friends are about, their cats walk on whatever this player does.
-    if (!people.length) return active
+    if (!people.length) {
+      bedside = null
+      bedsidePurr = false
+      return active
+    }
     // What a cat has just said, unless nobody here could hear it.
     const heard = c => {
       if (!c.spoke) return
@@ -1648,11 +1667,19 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
           closeMotion = true
       }
     }
-    const guest = k => flatRoom(k.x, k.z) === 'nyusha' && (k.mine ? s.stairStep === flatStep : Math.abs(k.p.y - nyusha.y) < 1.2)
-    const mine = here && s.stairStep === flatStep && !!flatRoom(s.x, s.z)
-    if (nyusha.move(dt, stroke?.cat === nyusha || !!nyusha.friend, lead, people.some(guest)) && mine) redraw = true
-    about ||= mine
-    if (mine) heard(nyusha)
+    const room = here && s.stairStep === flatStep && flatRoom(s.x, s.z)
+    const guest = k => k.mine ? room === 'nyusha' : flatRoom(k.x, k.z) === 'nyusha' && Math.abs(k.p.y - nyusha.y) < 1.2
+    const g = s.grandma
+    const visit = welcomes(g) && (!!room || friends.some(p =>
+      !p.hid && p.busy !== 'away' && Math.abs(p.y - nyusha.y) < 1.2 && flatRoom(p.x, p.z)))
+    if (lead && visit && !bedside && !hushed()) nyusha.say('trill')
+    bedside = visit ? g : null
+    bedsidePurr = visit && g.act === 'stroke' && g.progress > .18 && g.progress < .82 &&
+      !stroke && room === 'nyusha' && distance(s, nyusha) < 2.5
+    const petting = stroke?.cat === nyusha || !!nyusha.friend || lead && visit
+    if (nyusha.move(dt, petting, lead, people.some(guest)) && room) redraw = true
+    about ||= !!room
+    if (room) heard(nyusha)
     else nyusha.spoke = false
     const feet = here && land.level(s.x, s.z) + (s.jump || 0)
     const inWay = (c, k) => above(c, k.x, k.z, k.mine ? feet : k.p.y) === undefined
@@ -1760,11 +1787,20 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     const d = distance(s, c)
     const mine = stroke?.cat === c, friend = !mine && c.friend, t = mine ? stroke.t : 0, late = mine ? Math.max(0, t - stroke.wait) : 0, treat = mine && stroke.treat
     if (friend) c.toward = Math.atan2(friend.x - c.x, friend.z - c.z)
-    const facing = !mine && c.fond ? c.toward : d < 0.33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z)
-    const focus = t ? (reduced ? 1 : smooth(t, 0, 0.64) * (1 - smooth(late, 2.42, duration))) : mine ? 0 : smooth(c.fond ?? 0, 0, 1)
-    const rub = t ? smooth(late, 0.48, 0.81) * (1 - smooth(late, 2.14, 2.48)) : mine ? 0 : smooth(c.fond ?? 0, .6, 1)
+    let facing = !mine && c.fond ? c.toward : d < 0.33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z)
+    let focus = t ? (reduced ? 1 : smooth(t, 0, 0.64) * (1 - smooth(late, 2.42, duration))) : mine ? 0 : smooth(c.fond ?? 0, 0, 1)
+    let rub = t ? smooth(late, 0.48, 0.81) * (1 - smooth(late, 2.14, 2.48)) : mine ? 0 : smooth(c.fond ?? 0, .6, 1)
+    let phase = (t ? late - 0.78 : time) * 8
+    // The same head lift and closed eyes as a player stroke. Only a
+    // player's own hand moves the camera and brings up the heart.
+    if (c === nyusha && bedside && !mine && !friend) {
+      const progress = bedside.act === 'stroke' ? bedside.progress : 0
+      facing = c.heading
+      focus = 1
+      rub = smooth(progress, .08, .15) * (1 - smooth(progress, .85, .92))
+      phase = reduced ? 0 : progress * 12 * Math.PI
+    }
     const offer = treat ? smooth(t, 0.3, 0.72) * (1 - smooth(t, 1.62, 2)) : 0, eaten = smooth(t, 0.92, 1.56)
-    const phase = (t ? late - 0.78 : time) * 8
     const rise = smooth(c.rise, 0, 1)
     const attention = (1 - smooth(d, 3, 7)) * (1 - focus) * (1 - 0.85 * rise)
     const turn = c === nyusha || c.hidden ? T.MathUtils.clamp(wrap(facing - c.heading), -0.62, 0.62) * attention
@@ -1803,8 +1839,9 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     get stroked() { return stroke ? all.indexOf(stroke.cat) : null },
     at: i => all[i] && { x: all[i].x, y: all[i].y + .36, z: all[i].z },
     get petting() { return !!stroke },
+    get nyusha() { return nyushaState() },
     // Let the cat finish eating and settle under the hand before purring.
-    get purring() { return stroke && stroke.t >= stroke.wait + .34 ? stroke.cat : null },
+    get purring() { return stroke && stroke.t >= stroke.wait + .34 ? stroke.cat : bedsidePurr ? nyusha : null },
     get closeMotion() { return closeMotion },
     // The same paw cycle that plants the feet also leaves a trail.
     get roaming() { return roaming },

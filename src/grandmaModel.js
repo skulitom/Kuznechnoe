@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { digits, makeReady, posedJoints } from './handShape.js'
-import { nextBed } from './grandmaFarm.js'
 
 const { sin, cos, PI, min, max, sqrt } = Math
 const sides = [-1, 1], down = new T.Vector3(0, -1, 0)
@@ -115,18 +114,19 @@ function gaze() {
   return finish()
 }
 
+// The upper body pivots inside the waistband while the skirt stays over her knees.
 function dress() {
-  const { oval, tube, turn, rod, add, finish } = piece()
-  turn(pine, [[.36, 0], [.36, .232], [.42, .236], [.73, .216], [.93, .182], [.96, 0]], .84, PI, 30)
-  turn(leaf, [[.378, .235], [.394, .237]], .84, PI, 30)
-  turn(rose, [[.82, 0], [.82, .21], [.868, .209], [.96, .192], [1.065, .205],
+  const { oval, tube, turn, finish } = piece(), skirt = piece()
+  skirt.turn(pine, [[.36, 0], [.36, .232], [.42, .236], [.73, .216], [.93, .182], [.96, 0]], .84, PI, 30)
+  skirt.turn(leaf, [[.378, .235], [.394, .237]], .84, PI, 30)
+  turn(rose, [[.782, 0], [.79, .18], [.82, .21], [.868, .209], [.96, .192], [1.065, .205],
     [1.15, .196], [1.199, .19], [1.237, .128], [1.243, 0]], .85, PI, 24)
   oval(skin, 0, 1.244, .05, .084, .086, .081)
-  turn(linen, [[.437, .24], [.731, .224], [.822, .219], [.866, .216], [.93, .207]], .87, .89)
-  turn(wine, [[.45, .242], [.457, .242]], .88, .881)
-  turn(berry, [[.52, .239], [.524, .239]], .88, .881)
+  skirt.turn(linen, [[.437, .24], [.731, .224], [.822, .219], [.866, .216], [.93, .207]], .87, .89)
+  skirt.turn(wine, [[.45, .242], [.457, .242]], .88, .881)
+  skirt.turn(berry, [[.52, .239], [.524, .239]], .88, .881)
   turn(linen, [[.89, .217], [.957, .201], [1.062, .214], [1.116, .21]], .87, .56)
-  turn(milk, [[.866, .222], [.91, .221]], .88, PI, 32)
+  skirt.turn(milk, [[.866, .222], [.91, .221]], .88, PI, 32)
   // Cross-stitch sprigs curve with the hem.
   for (let j = -3; j <= 3; j++) {
     const sprig = piece()
@@ -137,27 +137,29 @@ function dress() {
     }
     sprig.oval(rose, 0, .506, 0, .007, .008, .004, 0, 6)
     const a = j * .24
-    add(sprig.finish().rotateY(a).translate(.24 * sin(a), 0, .211 * cos(a)))
+    skirt.add(sprig.finish().rotateY(a).translate(.24 * sin(a), 0, .211 * cos(a)))
   }
   for (const s of sides) {
     tube(linen, .017, [s * .097, 1.097, .16], [s * .123, 1.19, .117], [s * .125, 1.231, 0],
       [s * .11, 1.152, -.148], [s * .009, 1.051, -.178], [-s * .143, .901, -.125])
     oval(milk, s * .063, 1.19, .138, .061, .044, .024, .44 * s, 14)
-    oval(linen, s * .046, .89, -.184, .059, .035, .021, s * .4)
-    tube(linen, .014, [0, .89, -.192], [.064 * s, .778, -.175], [.092 * s, .68, -.165])
+    skirt.oval(linen, s * .046, .89, -.184, .059, .035, .021, s * .4)
+    skirt.tube(linen, .014, [0, .89, -.192], [.064 * s, .778, -.175], [.092 * s, .68, -.165])
     // Each pocket wraps around the skirt.
     const pocket = (tint, profile, half) =>
-      turn(tint, profile, 1, half, 8).rotateY(s * .469).scale(1, 1, .87)
+      skirt.turn(tint, profile, 1, half, 8).rotateY(s * .469).scale(1, 1, .87)
     pocket(0xd3af7e, [[.626, .235], [.754, .228]], .247)
     pocket(milk, [[.633, .237], [.754, .23]], .218)
     pocket(berry, [[.743, .232], [.755, .232]], .25)
-    oval(rose, s * .106, .684, .184, .016, .016, .007)
-    oval(honey, s * .106, .684, .189, .007, .007, .006)
+    skirt.oval(rose, s * .106, .684, .184, .016, .016, .007)
+    skirt.oval(honey, s * .106, .684, .189, .007, .007, .006)
   }
-  oval(milk, 0, .891, -.19, .027)
+  skirt.oval(milk, 0, .891, -.19, .027)
   oval(honey, 0, 1.162, .166, .025, .023, .011)
   oval(pine, 0, 1.162, .174, .018, .016, .009)
-  return finish().translate(0, -.84, 0)
+  const fitted = g => g.translate(0, -.84, 0).scale(.965, 1, .98)
+  const hem = fitted(skirt.finish()), bodice = fitted(finish())
+  return { skirt: hem, bodice, dress: mergeGeometries([hem, bodice]) }
 }
 
 function slipper() {
@@ -178,20 +180,23 @@ function stocking() {
 }
 
 function sleeve(lower) {
-  const { turn, finish } = piece()
+  const { oval, turn, finish } = piece()
   if (lower) {
     turn(rose, [[-.245, .048], [-.139, .063], [-.023, .07], [.018, .065], [.054, .042], [.065, 0]], 1, PI, 12)
     turn(wine, [[-.238, 0], [-.235, .054], [-.175, .061]], 1, PI, 12)
     for (const y of [-.219, -.202]) turn(honey, [[y, .058], [y + .006, .06]], 1, PI, 12)
-  } else turn(rose, [[-.296, 0], [-.27, .062], [-.21, .073], [-.038, .078], [.018, .078], [.056, .056], [.077, 0]], 1, PI, 12)
+  } else {
+    turn(rose, [[-.253, .068], [-.21, .073], [-.038, .078], [.018, .078], [.056, .056], [.077, 0]], 1, PI, 12)
+    oval(rose, 0, -.255, 0, .069, .069, .069, 0, 12)
+  }
   return finish()
 }
 
-function hand(open, pointing = false) {
+function hand(open, pointing = false, stroking = false) {
   const { oval, tube, finish } = piece()
   const ready = makeReady({
-    fingers: digits.slice(0, 4).map((_, i) => open || !i && pointing ? [.07, .1, .1, .12 - .08 * i] : [1.1, 1.36, .88, 0]),
-    thumb: open ? [.2, .39, .42, .17, .28] : [-.28, .78, .72, .42, .66],
+    fingers: digits.slice(0, 4).map((_, i) => open || !i && pointing ? [.07, .1, .1, stroking ? .03 - .02 * i : .12 - .08 * i] : [1.1, 1.36, .88, 0]),
+    thumb: stroking ? [.07, .11, .1, .1, .08] : open ? [.2, .39, .42, .17, .28] : [-.28, .78, .72, .42, .66],
   })
   oval(skin, 0, .048, 0, .053, .066, .028)
   oval(skin, -.026, .041, -.015, .025, .035, .021)
@@ -218,130 +223,6 @@ function glass() {
   return finish()
 }
 
-// The screen looks back towards its owner. The camera and enamel daisy face out.
-function farmPhone() {
-  const { oval, rod, paint, finish } = piece(), greyMetal = 0xb3b5b4
-  const plate = (tint, w, h, z, depth) => {
-    const outline = new T.Shape(), r = .011
-    for (let i = 0; i < 4; i++) outline.absarc((i === 0 || i === 3 ? 1 : -1) * (w / 2 - r),
-      (i < 2 ? 1 : -1) * (h / 2 - r), r, i * PI / 2, (i + 1) * PI / 2)
-    const g = new T.ExtrudeGeometry(outline, { curveSegments: 2, depth, bevelEnabled: false })
-    g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i))
-    paint(g.translate(0, 0, z), tint)
-  }
-  plate(pine, .093, .174, -.009, .019)
-  plate(linen, .091, .172, -.01, .003)
-  plate(0x231e27, .086, .167, -.011, .002)
-  rod(white, [0, -.075, -.011], [0, -.075, -.012], .006)
-  rod(ink, [0, -.075, -.012], [0, -.075, -.013], .004)
-  oval(greyMetal, 0, .075, -.011, .013, .002, .0015)
-  rod(greyMetal, [-.025, .066, .01], [-.025, .066, .014], .011)
-  rod(0x1d2635, [-.025, .066, .014], [-.025, .066, .015], .008)
-  oval(white, -.027, .069, .015, .002)
-  oval(linen, -.005, .066, .01, .005, .005, .002)
-  for (let i = 0; i < 7; i++) {
-    const a = i * 2 * PI / 7
-    oval(milk, .013 * sin(a), .03 + .013 * cos(a), .01, .005, .009, .002, -a, 6)
-  }
-  oval(honey, 0, .03, .012, .007, .007, .002)
-  return finish()
-}
-
-function cradle() {
-  const { oval, tube, finish } = piece()
-  oval(skin, .028, 0, 0, .049, .042, .024)
-  for (let i = 0; i < 4; i++) {
-    const y = .029 - i * .018, reach = .127 - (i === 3 ? .02 : 0)
-    tube(skin, .009, [.052, y, 0], [.087, y, -.006], [reach, y, -.008], [reach + .008, y, -.019])
-    oval(skin, reach + .008, y, -.019, .009, .009, .009, 0, 6)
-  }
-  tube(skin, .012, [.018, .022, 0], [.028, .036, -.03], [.045, .041, -.05])
-  oval(skin, .045, .041, -.05, .012)
-  return finish()
-}
-
-const initialPlots = [1, 2, 3]
-
-// One small texture per phone. The skyline never changes.
-function farmScreen() {
-  const w = 32, h = 56, data = new Uint8Array(w * h * 4)
-  function rect(x, y, width, height, rgb) {
-    for (let row = y; row < y + height; row++) for (let col = x; col < x + width; col++) {
-      const i = ((h - 1 - row) * w + col) * 4
-      data[i] = rgb >> 16
-      data[i + 1] = rgb >> 8
-      data[i + 2] = rgb
-      data[i + 3] = 255
-    }
-  }
-  rect(0, 0, w, 18, 0x70caff)
-  rect(24, 3, 5, 5, 0xffdf55)
-  rect(2, 5, 9, 2, milk)
-  rect(5, 3, 4, 2, milk)
-  rect(0, 18, w, 12, 0x92d34b)
-  rect(0, 15, 9, 4, 0x52a553)
-  rect(26, 13, 6, 6, 0x52a553)
-  rect(0, 21, w, 2, linen)
-  for (let x = 1; x < w; x += 4) rect(x, 19, 2, 6, milk)
-  rect(8, 16, 16, 12, 0xdd402d)
-  for (let i = 0; i < 5; i++) {
-    rect(14 - 2 * i, 8 + 2 * i, 4 + 4 * i, 3, ink)
-    rect(15 - 2 * i, 10 + 2 * i, 2 + 4 * i, 2, 0xdd402d)
-  }
-  rect(14, 13, 4, 3, milk)
-  rect(11, 19, 10, 9, milk)
-  rect(12, 20, 8, 8, wine)
-  for (let i = 0; i < 8; i++) for (const s of sides) rect(s < 0 ? 12 + i : 19 - i, 20 + i, 1, 1, milk)
-  rect(25, 26, 5, 4, milk)
-  rect(25, 24, 2, 2, milk)
-  rect(25, 23, 2, 1, berry)
-  rect(24, 25, 1, 1, honey)
-  const map = new T.DataTexture(data, w, h)
-  map.colorSpace = T.SRGBColorSpace
-  function crop(x, y, kind, stage) {
-    rect(x - 3, y + 4, 7, 2, 0x713c26)
-    if (!stage) return
-    if (stage === 3 && kind === 1) {
-      rect(x - 3, y + 2, 7, 4, 0x50ac3b)
-      rect(x - 2, y + 1, 5, 3, 0xc8eb50)
-      rect(x - 1, y + 3, 2, 3, 0x367a34)
-      return
-    }
-    const top = y + 3 - stage
-    rect(x - 1, top + 1, 3, 3, 0x47aa46)
-    for (const s of sides) rect(x + s * stage - 1, top, 2, 2, 0x8aea3d)
-    if (stage < 3) return
-    if (kind === 0) {
-      rect(x - 2, y + 2, 5, 3, 0xff902d)
-      rect(x - 1, y + 5, 3, 2, 0xff902d)
-    } else for (const s of sides) {
-      rect(x + s * 2 - 1, y + 2, 3, 3, 0xff3439)
-      rect(x + s * 2, y + 5, 1, 1, 0xff3439)
-      rect(x + s * 2, y + 3, 1, 1, linen)
-    }
-  }
-  let previous
-  function update(plots, press, row) {
-    const field = plots[0] + 4 * plots[1] + 16 * plots[2]
-    const frame = field * 2 + Number(press)
-    if (frame === previous) return
-    previous = frame
-    rect(0, 30, w, 26, 0x92d34b)
-    for (let i = 0; i < 3; i++) {
-      const y = 31 + i * 8
-      rect(2, y, 28, 7, plots[i] === 2 ? 0x773b2a : 0xad6034)
-      rect(2, y + 6, 28, 1, 0x713c26)
-      for (const x of [7, 16, 25]) crop(x, y, i, plots[i])
-      if (press && i === row) {
-        rect(10, y + 1, 5, 1, milk)
-        rect(12, y - 1, 1, 5, milk)
-      }
-    }
-    map.needsUpdate = true
-  }
-  return { map, update }
-}
-
 function tools() {
   const spoon = piece(), knitting = piece(), pin = piece(), sock = piece(), roll = piece()
   spoon.rod(0xbe7b44, [0, -.158, .067], [0, .058, -.028], .009)
@@ -361,19 +242,18 @@ function tools() {
   roll.turn(berry, [[-.012, .033], [.012, .033]])
   for (const y of [-.049, .049]) roll.ring(0xb6a486, 0, y, 0, .018, .0025)
   return { glass: glass(), spoon: spoon.finish(), roll: roll.finish().rotateZ(PI / 2), pin: pin.finish(),
-    knitting: knitting.finish(), sock: sock.finish(), phone: farmPhone(), cradle: cradle(),
-    display: new T.PlaneGeometry(.076, .133).rotateY(PI) }
+    knitting: knitting.finish(), sock: sock.finish() }
 }
 
 // Elbows swing away from the body and the hands keep their grip on moving props.
-function arm(s, joint, parts) {
+function arm(s, joint, parts, body) {
   const upper = joint(parts.upper), fore = joint(parts.fore), palm = joint(parts.open)
   palm.scale.x = -s
-  upper.position.set(s * .184, 1.18, .008)
   const axis = new T.Vector3(), bend = new T.Vector3()
   return (x, y, z, pitch, roll, shape = parts.closed, twist = 0, outward = .24) => {
     palm.geometry = shape
-    const start = upper.position, end = palm.position.set(x, y, z)
+    const start = upper.position.set(s * .184, .34, .008).applyQuaternion(body.quaternion).add(body.position)
+    const end = palm.position.set(x, y, z)
     palm.rotation.set(pitch, twist, roll, 'ZXY')
     axis.subVectors(end, start)
     const span = min(.509, axis.length())
@@ -403,8 +283,8 @@ function leg(s, joint, parts) {
 let parts
 export function grandmaModel() {
   parts ??= {
-    dress: dress().scale(.965, 1, .98), face: face(), eyes: gaze(), upper: sleeve(false), fore: sleeve(true),
-    calf: stocking(), foot: slipper(), open: hand(true), closed: hand(false), index: hand(false, true), ...tools(),
+    ...dress(), face: face(), eyes: gaze(), upper: sleeve(false), fore: sleeve(true),
+    calf: stocking(), foot: slipper(), open: hand(true), closed: hand(false), index: hand(false, true), flat: hand(true, false, true), ...tools(),
   }
   const root = new T.Group()
   const paint = new T.MeshLambertMaterial({ vertexColors: true, userData: { late: true } })
@@ -414,31 +294,13 @@ export function grandmaModel() {
     parent.add(mesh)
     return mesh
   }
-  const body = joint(parts.dress), head = joint(parts.face), eyes = joint(parts.eyes, head)
-  const right = arm(-1, joint, parts), left = arm(1, joint, parts)
+  const body = joint(parts.bodice), skirt = joint(parts.skirt), head = joint(parts.face), eyes = joint(parts.eyes, head)
+  const right = arm(-1, joint, parts, body), left = arm(1, joint, parts, body)
   const feet = sides.map(s => leg(s, joint, parts))
   const tea = joint(parts.glass), roll = joint(parts.roll), spoon = joint(parts.spoon), sock = joint(parts.sock)
   const knit = joint(parts.knitting), needle = joint(parts.pin), second = joint(parts.pin)
   second.rotation.y = PI
-  const phone = joint(parts.phone), screen = farmScreen()
-  const display = new T.Mesh(parts.display, new T.MeshBasicMaterial({ map: screen.map, userData: { cabin: true, late: true } }))
-  display.position.z = -.0115
-  phone.add(display)
-  // Work in the phone's frame. Her left hand wraps around it while the pad
-  // of her right index finger meets the next bed that needs tending.
-  const fingertip = new T.Vector3(-.042, .14, -.01).applyEuler(new T.Euler(.72, -.85, -1.7, 'ZXY'))
   const wrist = new T.Vector3()
-  function farm(t, breath, plots = initialPlots) {
-    const press = cos(5.1 * t), row = max(0, nextBed(plots))
-    phone.position.set(.038, 1.081 + breath, .388)
-    phone.rotation.set(.69, .12, -.06, 'YXZ')
-    wrist.set(.083, -.041, .028).applyQuaternion(phone.quaternion).add(phone.position)
-    left(wrist.x, wrist.y, wrist.z, 0, 0, parts.cradle).quaternion.copy(phone.quaternion)
-    wrist.set(.006 * sin(5.1 * t), -.014 - .019 * row, -.022 - .019 * (1 - press))
-      .sub(fingertip).applyQuaternion(phone.quaternion).add(phone.position)
-    right(wrist.x, wrist.y, wrist.z, .72, -1.7, parts.index, -.85).quaternion.premultiply(phone.quaternion)
-    screen.update(plots, press > .83, row)
-  }
   // Keep the hand by her ear or on the rim of her glasses when she looks round.
   function byFace(x, y, z, pitch, roll, shape, twist) {
     wrist.set(x, y, z).applyQuaternion(head.quaternion).add(head.position)
@@ -450,17 +312,23 @@ export function grandmaModel() {
     move(s * (.114 - .044 * walk), .94 + walk * (.211 + s * .012) + breath,
       .213 + .084 * walk + s * sway, .54 + .26 * walk, s * 1.81, parts.closed, 0, .24 + walk * .88)
   }
-  function pose({ time = 0, reduced = false, stride = 0, walk = 0, turn = 0, tilt = 0, act = 'idle', progress = .5, cup = true, plots } = {}) {
+  function pose({ time = 0, reduced = false, stride = 0, walk = 0, turn = 0, tilt = 0, act = 'idle', progress = .5, cup = true } = {}) {
     const t = reduced ? 0 : time, pace = reduced ? 0 : walk, a = reduced ? 1 : sin(PI * progress)
     const sway = .012 * sin(stride) * pace, breath = .004 * sin(2.19 * t), work = sin(6 * t)
     for (const step of feet) step(stride, pace)
     body.position.set(0, .84 + breath + .008 * pace * sin(stride) ** 2, 0)
-    body.rotation.y = -.07 * pace * sin(stride)
+    const reach = act === 'stroke' ? reduced ? 1 : T.MathUtils.smoothstep(min(progress, 1 - progress), 0, .16) : 0
+    // Keep the dress in one draw until she leans forward.
+    skirt.visible = !!reach
+    body.geometry = reach ? parts.bodice : parts.dress
+    body.rotation.set(.61 * reach, -.07 * pace * sin(stride), 0)
+    skirt.position.copy(body.position)
+    body.position.z = .042 * reach
+    skirt.rotation.y = body.rotation.y
     const busy = act === 'knit' || act === 'mend' || act === 'stir'
-    head.position.set(sway, 1.368 + breath, .084)
-    phone.visible = act === 'farm'
-    head.rotation.set(phone.visible ? .57 : tilt + (busy ? .264 : act === 'offer' ? -.07 * a : 0),
-      phone.visible ? .116 : turn, act === 'listen' ? .18 : .021 * sin(t * 1.36), 'YXZ')
+    head.position.set(sway, .528, .084).applyQuaternion(body.quaternion).add(body.position)
+    head.rotation.set(.74 * reach + (1 - reach) * tilt + (busy ? .264 : act === 'offer' ? -.07 * a : 0),
+      turn, act === 'listen' ? .18 : .021 * sin(t * 1.36), 'YXZ')
     eyes.scale.y = sin(t * 1.59 + .34 * sin(t * 2.17)) > .996 ? .1 : 1
     tea.visible = act === 'offer' && cup
     roll.visible = act === 'offer' && !cup
@@ -468,11 +336,19 @@ export function grandmaModel() {
     knit.visible = second.visible = act === 'knit'
     sock.visible = act === 'mend'
     needle.visible = knit.visible || sock.visible
-    if (!needle.visible && !phone.visible) rest(1, left, walk, breath, sway)
+    if (!needle.visible && act !== 'stroke') rest(1, left, walk, breath, sway)
     switch (act) {
-      case 'farm':
-        farm(reduced ? .58 : t, breath, plots)
+      case 'stroke': {
+        // Rest the left hand against her thigh. The right hand follows the
+        // crown of Nyusha's head, about 80 cm forward and 98 cm up.
+        const phase = reduced ? 0 : progress * 12 * PI, lift = .1 * sin(reach * PI)
+        const blend = (start, end) => start + (end - start) * reach
+        left(blend(.114, .222), blend(.94, .78) + breath, blend(.213, .155),
+          blend(.54, PI), blend(1.81, -.22), reach ? parts.open : parts.closed, 2.3 * reach, blend(.24, .48))
+        right(blend(-.114, -.006), blend(.94 + breath, .993 + .001 * cos(phase)) + lift, blend(.213, .676 - .026 * sin(phase)),
+          blend(.54, PI / 2), blend(-1.81, .04 * sin(phase)), reach ? parts.flat : parts.closed, PI * reach)
         break
+      }
       case 'wave': {
         const wave = .4 * sin(t * 7)
         right(-.34, 1.32 + breath, .195, .15, wave, parts.open, PI)

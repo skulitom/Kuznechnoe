@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene, Vector3 } from 'three'
-import { albumCats, cats, neighbourhoodCats } from '../src/cats.js'
+import { albumCats, cats, neighbourhoodCats, visitors } from '../src/cats.js'
+import { doze, lie, sit, wash } from '../src/catNature.js'
+import { play } from '../src/gameMode.js'
+import { grandmaStops } from '../src/grandmaPaths.js'
 import { itemReactions } from '../src/disturbance.js'
 import { readCats } from '../src/sharedCats.js'
 import { dice } from '../src/synth.js'
@@ -129,6 +132,92 @@ test('the cat upstairs wakes and hisses without leaving the bed', () => {
   run(2)
   assert.notEqual(at().doing, 'startled')
   assert.deepEqual([at().x, at().y, at().z], [bed.x, bed.y, bed.z])
+})
+
+function byBed(t) {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const page = street(), { pets, s } = page
+  const bed = albumCats.find(c => c.name === 'Nyusha'), index = cats.length + visitors.length
+  const grandma = { ...grandmaStops.cat, stop: 'cat', act: 'watch', progress: 0 }
+  Object.assign(s, by(bed, .5, .4), { stairStep: flatStep, grandma })
+  const rest = act => pets.hear([[index, 0, 0, 0, 300, 0, 0, act, 0]], s, true)
+  return { ...page, grandma, bed, index, rest }
+}
+
+test('Nyusha sits up, leans into Grandma’s hand and purrs without moving the camera', t => {
+  const { pets, s, scene, grandma, bed, rest, run } = byBed(t)
+  grandma.act = 'knit'
+  rest(lie)
+  run(6)
+  assert.equal(pets.nyusha, 'resting')
+  grandma.act = 'watch'
+  assert.deepEqual(run(1.4), ['trill'])
+  assert.equal(pets.nyusha, 'ready')
+  grandma.act = 'stroke'
+  const camera = new Vector3(s.x, bed.y + 1, s.z), view = new Vector3()
+  const original = camera.clone()
+  for (let i = 0; i <= 60; i++) {
+    grandma.progress = i / 60
+    run(.1)
+    assert.equal(pets.nyusha, 'ready')
+    assert.equal(pets.stroked, null)
+    assert.equal(!!pets.purring, grandma.progress > .18 && grandma.progress < .82)
+    if (i === 30) {
+      assert.equal(pets.purring.name, 'Nyusha')
+      assert.equal(pets.draw(s, 3, camera, view, 65, false, 1), 65)
+      const cat = scene.children.find(c => c.position.x === bed.x && c.position.z === bed.z)
+      assert.ok(cat.getObjectByName('face').parent.position.y > .38)
+      assert.deepEqual(camera, original)
+      assert.equal(view.length(), 0)
+    }
+  }
+  assert.ok(!pets.petting && pets.status(s).canPet)
+})
+
+test('Grandma never wakes Nyusha, interrupts washing or takes a turn from a visitor', t => {
+  const { pets, s, grandma, actions, bed, rest, run, index } = byBed(t)
+  for (const [pose, state] of [[doze, 'asleep'], [wash, 'resting']]) {
+    rest(pose)
+    run(2)
+    assert.equal(pets.nyusha, state)
+  }
+  rest(sit)
+  run(1)
+  Object.assign(grandma, { act: 'stroke', progress: .5 })
+  run(.1)
+  assert.ok(pets.purring)
+  pets.step(s, dt, [{ ...s, slot: 1, pet: index, y: bed.y - .5 }])
+  assert.equal(pets.nyusha, 'busy')
+  assert.ok(!pets.purring)
+  run(.6)
+  assert.ok(pets.pet(s, () => bed.y - .5))
+  run(.5)
+  assert.equal(pets.nyusha, 'busy')
+  assert.equal(pets.stroked, index)
+  actions.popper(bed)
+  run(.1)
+  assert.equal(pets.nyusha, 'upset')
+  assert.ok(!pets.purring && !pets.petting)
+})
+
+test('a guest can hear the purr by the bed while the host is outside, and Explore stays quiet', t => {
+  const { s, pets, run, bed, grandma } = byBed(t)
+  Object.assign(grandma, { act: 'stroke', progress: .5 })
+  play('explore')
+  run(.1)
+  assert.ok(!pets.purring)
+  play('tuesday')
+  run(.1, false)
+  assert.ok(pets.purring)
+  Object.assign(s, { ...grandmaStops.sofa })
+  run(.1, false)
+  assert.ok(!pets.purring)
+  const guest = { ...by(bed, .5, .4), slot: 1, y: bed.y - .5 }
+  Object.assign(s, by(home), { stairStep: 0 })
+  for (let i = 0; i < 400; i++) pets.step(s, dt, [guest])
+  assert.equal(pets.nyusha, 'ready')
+  assert.ok(!pets.purring)
 })
 
 test('a whistle gets a delayed answer and calls a friendly cat across open ground', () => {

@@ -4,7 +4,6 @@ import * as T from 'three'
 import { firstAid } from '../src/firstAid.js'
 import { flatStep } from '../src/flatPlan.js'
 import { play } from '../src/gameMode.js'
-import { grandmaFarm } from '../src/grandmaFarm.js'
 import { grandmaPlay } from '../src/grandmaPlay.js'
 import { grandmaView } from '../src/grandmaView.js'
 import { grandmaStops, isGrandmaPosition } from '../src/grandmaPaths.js'
@@ -16,7 +15,7 @@ import { boilTime, glass, spot } from '../src/teaPlan.js'
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 
-function visit(data = {}, gardening = false) {
+function visit(data = {}, nyusha) {
   const records = new Map([['kuznechnoe.tuesday.pocket.v1', JSON.stringify(data)]])
   const storage = { getItem: k => records.get(k), setItem: (k, v) => records.set(k, v) }
   const load = () => pocket(() => {}, () => storage, null)
@@ -24,10 +23,7 @@ function visit(data = {}, gardening = false) {
     pitch: .28, tea: { boil: null }, jump: 0 }
   const effects = [], sound = id => effects.push(id), bag = load(), aid = firstAid({ s, bag, sound })
   const actions = []
-  let active = false
-  const screen = { open() { active = true }, active: () => active, close() { active = false } }
-  const farm = gardening ? grandmaFarm({ s }) : null
-  const grandma = grandmaPlay({ s, bag, aid, sound, farm, screen, eye: () => s.y + (s.seat ? 1.31 : 1.66), friends: () => [], slot: () => 0,
+  const grandma = grandmaPlay({ s, bag, aid, sound, nyusha, eye: () => s.y + (s.seat ? 1.31 : 1.66), friends: () => [], slot: () => 0,
     changed: (act, pocket) => actions.push([act, !!pocket]), read: () => actions.push(['read']) })
   const g = s.grandma
   s.yaw = Math.atan2(s.x - g.x, s.z - g.z)
@@ -39,7 +35,7 @@ function visit(data = {}, gardening = false) {
     assert.ok(grandma.use(act))
     advance(.8)
   }
-  return { actions, advance, aid, bag, doIt, effects, farm, g, grandma, load, s, screen }
+  return { actions, advance, aid, bag, doIt, effects, g, grandma, load, s }
 }
 
 test('wake, wave, treat a new wound and read, without taking away an exit or using the walker’s dressing', () => {
@@ -203,60 +199,86 @@ test('a walker drinking tea at the bench can invite Grandma, then stand up witho
   assert.ok(!grandma.target())
 })
 
-test('Grandma keeps looking at the beds between chores and puts her phone down to listen or help', () => {
-  const { advance, aid, doIt, effects, farm, g, s } = visit({}, true)
-  doIt('greet')
+test('a visitor in Nyusha’s room draws Grandma to the bedside, then she goes back to her rounds', () => {
+  const { advance, s, g, actions, bag } = visit({}, () => 'ready')
+  Object.assign(s, spot([4.54, 6.54]))
+  let contact = 0, knitting = false, left = false
+  for (let i = 0; i < 55 * 20; i++) {
+    advance(.05)
+    if (g.act === 'stroke') {
+      assert.equal(g.stop, 'cat')
+      assert.deepEqual([g.x, g.z, g.yaw], [grandmaStops.cat.x, grandmaStops.cat.z, grandmaStops.cat.yaw])
+      assert.ok(g.progress >= contact / 6 - .001)
+      contact += .05
+    }
+    if (g.stop === 'cat' && g.act === 'knit' && contact) knitting = true
+    if (knitting && g.stop !== 'cat') left = true
+  }
+  assert.ok(Math.abs(contact - 6) < .1)
+  assert.ok(knitting && left)
+  assert.deepEqual(actions, [])
+  assert.ok(!bag.kerchief)
+})
+
+test('let Nyusha sleep, shush a visitor, wait while she washes and leave room for other hands', () => {
+  let mood = 'asleep'
+  const { advance, s, g, grandma } = visit({}, () => mood)
+  assert.ok(grandma.match('cat'))
+  advance(4)
+  assert.equal(g.act, 'knit')
+  Object.assign(s, spot([4.54, 6.54]))
+  advance(.25)
+  assert.equal(g.act, 'shush')
+  mood = 'resting'
   advance(5)
-  assert.equal(g.act, 'farm')
-  assert.ok(effects.includes('buzz'))
-  advance(6)
-  assert.deepEqual(farm.state(), { day: 1, plots: [2, 2, 0], harvest: 1 })
+  assert.equal(g.act, 'watch')
+  mood = 'ready'
+  advance(.25)
+  assert.equal(g.act, 'stroke')
+  for (const status of ['busy', 'upset']) {
+    mood = status
+    advance(.25)
+    assert.equal(g.act, 'watch')
+  }
+  mood = 'ready'
+  Object.assign(s, spot([4.83, 5.3]))
+  advance(1)
+  assert.equal(g.act, 'watch')
+  Object.assign(s, spot([4.54, 6.54]))
+  advance(.25)
+  assert.equal(g.act, 'stroke')
+  s.tea.boil = boilTime
+  advance(.25)
+  assert.notEqual(g.act, 'stroke')
+  assert.notEqual(g.stop, 'cat')
+})
+
+test('a quick look into the room does not call Grandma away, nor does taking her place by the bed', () => {
+  for (const stay of [false, true]) {
+    const { s, advance, g } = visit({}, () => 'ready')
+    Object.assign(s, spot(stay ? [4.51, 5.39] : [4.54, 6.54]))
+    advance(1)
+    if (!stay) Object.assign(s, spot([5.5, 2.5]))
+    advance(4)
+    assert.equal(g.stop, 'bedroom')
+    for (let i = 0; i < 30 * 20 && g.act !== 'stir'; i++) advance(.05)
+    assert.equal(g.act, 'stir')
+  }
+})
+
+test('a quiet arrival need not break a stroke, but Grandma will stop to help', () => {
+  const { advance, g, s, grandma, aid, doIt } = visit({}, () => 'ready')
+  assert.ok(grandma.match('cat'))
+  advance(3)
+  assert.equal(g.act, 'stroke')
+  const start = g.progress
+  Object.assign(s, spot([4.54, 6.54]))
+  s.yaw = Math.atan2(s.x - g.x, s.z - g.z)
+  advance(.4)
+  assert.equal(g.act, 'stroke')
+  assert.ok(g.progress > start)
   aid.impact(12, 'stone')
   doIt('help')
-  assert.equal(g.act, 'offer')
   assert.ok(aid.status().bandaged)
-  s.quarryPulse = true
-  advance(2.1)
-  assert.equal(g.act, 'listen')
-  s.quarryPulse = false
-  advance(4.5)
-  assert.notEqual(g.act, 'listen')
-  s.stairStep = 0
-  advance(31)
-  assert.deepEqual(farm.state().plots, [2, 2, 1])
-  assert.ok(!g.visible)
-})
-
-test('Grandma peeks even with nothing to do, and still goes to the kettle', () => {
-  const { advance, farm, g, s } = visit({}, true)
-  while (farm.ready()) farm.tend()
-  advance(6)
-  assert.equal(g.act, 'farm')
-  s.tea.boil = boilTime
-  advance(.3)
-  assert.notEqual(g.act, 'farm')
-  for (let i = 0; i < 600 && g.act !== 'listen'; i++) advance(.05)
-  assert.equal(g.stop, 'kettle')
-  assert.equal(g.act, 'listen')
-})
-
-test('aim at the apron to borrow the phone, with no race to pick or change to supplies', () => {
-  const { advance, bag, doIt, farm, g, grandma, s, screen } = visit({}, true)
-  assert.ok(!grandma.use('farm'))
-  doIt('greet')
-  const before = bag.kerchief
-  assert.equal(grandma.target().what, 'read')
-  s.pitch = .57
-  doIt('farm')
-  assert.ok(screen.active())
-  advance(23)
-  assert.equal(g.act, 'farm')
-  assert.equal(farm.state().harvest, 0)
-  assert.ok(farm.use(2))
-  assert.equal(farm.state().harvest, 1)
-  assert.deepEqual(bag.kerchief, before)
-  s.stairStep--
-  advance(.1)
-  assert.ok(!screen.active())
-  assert.ok(!farm.use(2))
+  assert.equal(g.act, 'offer')
 })

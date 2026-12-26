@@ -1009,14 +1009,11 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
     }
   }
   // Nothing has been touched yet.
-  function freshTown(overnight = false) {
+  function freshTown() {
     ground?.fresh?.()
     party.sweep()
     doors.match(untouched, true)
-    for (const thing of [fires(), ropes(), angels(), heavy(), tea(), ...Object.values(home())]) {
-      if (overnight && thing.nextMorning) thing.nextMorning()
-      else thing.fresh()
-    }
+    for (const thing of [fires(), ropes(), angels(), heavy(), tea(), ...Object.values(home())]) thing.fresh()
   }
   // Lays out a whole town, or only what there is one of.
   function putBack({ ground: tracks, items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted }) {
@@ -1053,7 +1050,7 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
   function newDay(led) {
     if (led !== party.schedulesBlasts) return
     if (led) {
-      freshTown(true)
+      freshTown()
       for (const text of fires().news()) party.tellFire(text)
       for (const text of ropes().news()) party.tellRope(text)
       party.tellTea(tea().row())

@@ -14,11 +14,7 @@ const document = installWalkPage(net.on('here'))
 const { together } = await import('../src/together.js')
 const { angelPlay } = await import('../src/angels.js')
 const { campfirePlay } = await import('../src/campfire.js')
-const { flatStep } = await import('../src/flatPlan.js')
 const { fortPlay } = await import('../src/fortPlay.js')
-const { play, story } = await import('../src/gameMode.js')
-const { grandmaFarm } = await import('../src/grandmaFarm.js')
-const { grandmaStops } = await import('../src/grandmaPaths.js')
 const { heavyPlay } = await import('../src/heavy.js')
 const { pocket } = await import('../src/pocket.js')
 const { ropePlay } = await import('../src/ropes.js')
@@ -54,7 +50,7 @@ function browser(x) {
 function page(x, heard, window) {
   const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0, season: 3, weather: 'clear', timeOfDay: 'daytime', event: 'none', planted: [], worn: [], fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
   const modal = element(), said = [], bag = pocket(nothing, null, null), towns = [], mornings = []
-  const player = quiet({ surface: () => s.y ?? 10, snowGround: () => 10, climbing: false, onRoof: false, giveWay: () => false, beside: p => ({ x: p.x + 1, z: 0 }) })
+  const player = quiet({ surface: () => 10, snowGround: () => 10, climbing: false, onRoof: false, giveWay: () => false, beside: p => ({ x: p.x + 1, z: 0 }) })
   const world = quiet({ cats: quiet({ news: () => [], petting: false, stirred: false, visiting: false }), tv: { study: { elapsed: null }, lounge: { elapsed: null } } })
   let friends
   const both = { s, player, bag, offBy: () => 1, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts }
@@ -66,10 +62,6 @@ function page(x, heard, window) {
     tea: teaPlay({ ...both, send: text => friends?.tellTea(text), ask: text => friends.askTea(text) }),
     heavy: heavyPlay(both),
     home: { tape: tapePlay({ ...at('tape'), hold: id => { s.food = id } }), sofa: fortPlay(at('sofa')), water: waterPlay(at('water')), snow: snowmanPlay(at('snow')) },
-  }
-  if (story()) {
-    s.grandma = { ...grandmaStops.bedroom }
-    plays.home.garden = grandmaFarm(at('garden'))
   }
   // Storage belongs to the page, whichever of them runs.
   const here = run => (...args) => {
@@ -292,56 +284,6 @@ test('friends are asked, and then the morning comes for all of them, but not to 
   guest.press('leaveWalk')
   assert.deepEqual(guest.town(), mine)
   assert.deepEqual(two.open().town(), mine)
-})
-
-test('a shared Tuesday ripens the host’s garden once and keeps both harvests separate over a refresh', async t => {
-  play('tuesday')
-  t.after(() => play('explore'))
-  const one = browser(0), two = browser(6), host = one.open()
-  let guest = two.open()
-  const farm = p => p.plays.home.garden
-  const agreed = () => until(() => farm(guest).row() === farm(host).row())
-  assert.ok(farm(host).tend() && farm(host).tend())
-  farm(host).step(37)
-  assert.ok(farm(guest).tend())
-  farm(guest).step(24)
-  const mine = farm(guest).row()
-  guest.join(await invite(host))
-  await reunited(host, guest)
-  await agreed()
-
-  // The guest plants a strawberry, but leaves it dry overnight.
-  const { x, y, z } = grandmaStops.study
-  Object.assign(guest.s, { x, y, z, stairStep: flatStep })
-  await until(() => Math.abs(host.friends.others[0]?.y - y) < .01)
-  assert.ok(farm(guest).use(2))
-  await until(() => farm(host).state().plots[2] === 1)
-  await agreed()
-  assert.deepEqual(farm(host).state(), { day: 1, plots: [2, 2, 1], harvest: 1 })
-  assert.ok(guest.friends.propose())
-  await until(() => host.friends.question)
-  host.friends.answer(true)
-  await Promise.all([host.sleep(), guest.sleep()])
-  await agreed()
-  assert.deepEqual(farm(guest).state(), { day: 2, plots: [3, 3, 1], harvest: 1 })
-  assert.ok(farm(guest).use(0))
-  await until(() => farm(host).state().harvest === 2)
-  await agreed()
-  const shared = { day: 2, plots: [0, 3, 1], harvest: 2 }
-  assert.deepEqual(farm(host).state(), shared)
-
-  guest = two.refresh()
-  await reunited(host, guest)
-  await agreed()
-  assert.deepEqual(farm(guest).state(), shared)
-  guest.press('leaveWalk')
-  assert.deepEqual(farm(guest).state(), { day: 1, plots: [1, 2, 0], harvest: 1 })
-  assert.equal(farm(guest).row(), mine)
-  assert.equal(farm(two.open()).row(), mine)
-  await until(() => !host.sees().length)
-  host.press('leaveWalk')
-  assert.deepEqual(farm(one.refresh()).state(), shared)
-  assert.deepEqual(farm(one.open()).state(), shared)
 })
 
 test('one no is enough, whoever asked can take it back, and nobody is asked who is not looking', async () => {

@@ -3,7 +3,6 @@ import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { flatStep } from '../src/flatPlan.js'
 import { grandmaStops as stops, isGrandmaPosition } from '../src/grandmaPaths.js'
-import { grandmaFarm } from '../src/grandmaFarm.js'
 import { grandmaPlay } from '../src/grandmaPlay.js'
 import { grandmaSync } from '../src/grandmaSync.js'
 import { foodIds } from '../src/foodPlan.js'
@@ -220,32 +219,27 @@ test('a guest can visit while the host is outside and watch the whole round of t
   assert.deepEqual(gained, [[1, 'show']])
 })
 
-test('two visitors can borrow the phone and Grandma waits until the last one is finished', () => {
+test('a guest alone in Nyusha’s room sees the same stroke, and can interrupt by petting her', () => {
+  const visitor = { x: 1219.605, y: stops.cat.y, z: 97.589, slot: 1 }
   const s = { mode: 'walk', x: 5, z: 3, timeOfDay: 'morning' }
-  const visitors = [1, 2].map(slot => ({ ...stops.study, slot }))
-  const friends = () => visitors
-  const farm = grandmaFarm({ s, friends })
-  const messages = []
-  const host = grandmaPlay({ s, friends, farm, sound() {}, send: text => messages.push(text) })
-  const advance = seconds => {
-    for (let i = 0; i < 20 * seconds; i++) host.step(.05)
+  const guest = actor(1), frames = []
+  let mood = 'ready'
+  const host = grandmaPlay({ s, friends: () => [visitor], nyusha: () => mood, send: text => frames.push(text), sound() {} })
+  function run(seconds) {
+    for (let i = 0; i < seconds * 20; i++) {
+      host.step(.05)
+      for (const text of frames.splice(0)) assert.ok(guest.sync.match(text))
+      guest.sync.step(.05)
+    }
   }
-  for (const p of visitors) {
-    const guest = actor(p.slot)
-    assert.ok(guest.sync.use('farm'))
-    assert.ok(host.requested(guest.group.asked.pop(), p, p.slot))
-    assert.ok(guest.sync.match(messages.pop()))
-    assert.deepEqual(guest.group.accepted, ['farm'])
-    p.busy = 'phone'
-  }
-  advance(14)
-  assert.equal(s.grandma.act, 'farm')
-  assert.equal(farm.state().harvest, 0)
-  visitors.shift()
-  advance(18)
-  assert.equal(s.grandma.act, 'farm')
-  assert.equal(farm.state().harvest, 0)
-  visitors[0].busy = null
-  advance(1)
-  assert.notEqual(s.grandma.act, 'farm')
+  run(26)
+  assert.equal(guest.pose.act, 'stroke')
+  assert.equal(s.grandma.act, guest.pose.act)
+  assert.equal(guest.pose.stop, 'cat')
+  assert.ok(Math.abs(guest.pose.progress - s.grandma.progress) < .06)
+  assert.ok(!guest.sync.use('stroke'))
+  mood = 'busy'
+  run(.5)
+  assert.equal(guest.pose.act, 'watch')
+  assert.equal(s.grandma.act, 'watch')
 })

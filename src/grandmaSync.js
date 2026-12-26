@@ -3,8 +3,8 @@ import { story } from './gameMode.js'
 import { grandmaStops, isGrandmaPosition } from './grandmaPaths.js'
 import { partySize } from './partyPlayers.js'
 
-const gestures = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush', 'farm']
-const requests = ['greet', 'show', 'tea', 'help', 'sew', 'farm']
+const gestures = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush', 'stroke']
+const requests = ['greet', 'show', 'tea', 'help', 'sew']
 const beat = .2
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 const round = n => Math.round(n * 1000) / 1000
@@ -26,6 +26,7 @@ function readFrame(text) {
   try { list = JSON.parse(text) } catch { return }
   if (!Array.isArray(list) || list.length !== 12 && list.length !== 15) return
   const [stop, x, z, yaw, turn, tilt, walk, stride, act, progress, cup, time, reply, key, by] = list
+  if (act === 'stroke' && (stop !== 'cat' || distance({ x, z }, grandmaStops.cat) > .005)) return
   if (!isGrandmaPosition({ x, z, stop }) || !gestures.includes(act) || typeof cup !== 'boolean' ||
       ![yaw, turn, tilt, stride].every(n => Number.isFinite(n) && Math.abs(n) <= 3.142) ||
       ![walk, progress].every(n => Number.isFinite(n) && n >= 0 && n <= 1) ||

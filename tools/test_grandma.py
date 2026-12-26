@@ -1,16 +1,16 @@
-"""Visit Grandma, inspect both sides and check personal supplies. Add --friends to visit as a guest."""
+"""Visit Grandma, check personal supplies and spend time with Nyusha. Add --friends to visit as a guest."""
 import math
 import sys
 from playwright.sync_api import sync_playwright
 from test_strand import browser, errors, go, state, until, visit
 
 
-def face(p, pitch=16, action='greet'):
+def face(p):
     x, z = 1211.041, 94.120
     g = state(p)['grandma']
     yaw = math.degrees(math.atan2(g['x'] - x, z - g['z'])) % 360
-    p.evaluate("h => {location.hash=h}", f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.2f},{pitch},65,25')
-    until(p, f"s.grandma.visible && s.grandma.offer==='{action}'")
+    p.evaluate("h => {location.hash=h}", f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.2f},16,65,25')
+    until(p, "s.grandma.visible && s.grandma.offer==='greet'")
 
 
 def carry(p, item):
@@ -45,23 +45,6 @@ def exercise(p, host=None):
     assert card.locator('.linen:visible').text_content() != before
     p.keyboard.press('Escape')
     print('Both sides visible', flush=True)
-    face(p, 32, 'farm')
-    p.keyboard.press('e')
-    until(p, 's.grandma.farm.open')
-    game = p.locator('.farmGame')
-    game.wait_for()
-    farm = state(p)['grandma']['farm']
-    assert farm['day'] == 1
-    stage = farm['plots'][2]
-    for expected in {3: [0, 1, 2], 0: [1, 2], 1: [2]}[stage]:
-        game.locator('[data-plot="2"]').click()
-        for who in [p, host] if host else [p]:
-            until(who, f's.grandma.farm.plots[2]==={expected}')
-    assert game.locator('[data-plot="2"]').is_disabled()
-    assert state(p)['grandma']['farm']['harvest'] == farm['harvest'] + int(stage == 3)
-    game.locator('[data-farm-close]').click()
-    until(p, '!s.grandma.farm.open')
-    print('Farm replanted and watered', flush=True)
     for item, act, flag in [('home-tea', 'tea', 'tea'), ('kryuk', 'show', 'pocket')]:
         carry(p, item)
         until(p, f"s.grandma.offer==='{act}'")
@@ -77,6 +60,27 @@ def exercise(p, host=None):
     card.scroll_into_view_if_needed()
     assert card.locator('.itemActions small').is_visible()
     print('Pocket enlarged', flush=True)
+
+
+def nyusha(p, host=None):
+    p.keyboard.press('Escape')
+    p.wait_for_selector('dialog[open]', state='hidden')
+    # Leave the path from the sofa clear. The room has three separate targets.
+    p.evaluate("location.hash='walk=61.12212421,29.88263138,256.22,33.94,65,25'")
+    until(p, "s.cat?.name==='Nyusha' && s.cat.canPet")
+    p.wait_for_function("""() => {
+        const g = JSON.parse(render_game_to_text()).grandma
+        return g.stop === 'cat' && Math.hypot(g.x-1218.5484, g.z-97.1339) < .01 && g.walk < .1
+    }""", timeout=180000)
+    print('Grandma at the bedside', flush=True)
+    p.locator('#shopDoor.pet').wait_for()
+    p.keyboard.press('e')
+    until(p, 's.cat?.petting')
+    until(p, "!s.cat.petting && s.grandma.act==='stroke'")
+    if host:
+        until(host, "s.grandma.act==='stroke'")
+    until(p, "s.grandma.stop==='cat' && s.grandma.act==='knit'")
+    print('Taking turns with Nyusha', flush=True)
 
 
 def invite(pw, c):
@@ -99,6 +103,7 @@ def invite(pw, c):
         assert not state(host)['grandma']['cloth']
         assert state(host)['condition']['dressings'] == 2
         print('Independent progress', flush=True)
+        nyusha(guest, host)
     finally:
         b.close()
 
@@ -115,6 +120,7 @@ if __name__ == '__main__':
                 p = visit(c, '?game=tuesday&lang=en')
                 assert state(p)['seated']
                 exercise(p)
+                nyusha(p)
             assert not errors, errors
         finally:
             b.close()

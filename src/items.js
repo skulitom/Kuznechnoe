@@ -102,7 +102,7 @@ const tastes = {
   stakan: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
   lasunka: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
   kopeek: ['Пломбир, как в детстве', 'Ice cream just like in childhood'],
-  carrot: ['Хрустит, как с бабушкиной грядки', 'Crunchy, as if from grandma’s garden'],
+  carrot: ['Хрустит, будто только что с грядки', 'Crunchy, as if just pulled from the ground'],
   onion: ['До слёз!', 'It brings tears to the eyes!'],
   turist: ['Самое вкусное — у костра', 'Best eaten by a campfire'],
   kabachok: ['На чёрный хлеб — и готово', 'Spread it on black bread'],

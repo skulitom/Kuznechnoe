@@ -1,9 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Vector3 } from 'three'
+import { Box3, Group, MeshLambertMaterial, Vector3 } from 'three'
+import { catModel } from '../src/catModel.js'
+import { albumCats } from '../src/cats.js'
+import { grandmaStops } from '../src/grandmaPaths.js'
 import { grandmaModel } from '../src/grandmaModel.js'
 
-const acts = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush', 'farm']
+const acts = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush', 'stroke']
 
 // Hidden work and kitchen utensils must not contribute to her reach.
 function meshes(model, pose) {
@@ -21,7 +24,7 @@ function bounds(list) {
 }
 
 function snapshot(list) {
-  return list.map(m => [m.geometry.id, m.material.map?.id, ...m.matrixWorld.elements])
+  return list.map(m => [m.geometry.id, ...m.matrixWorld.elements])
 }
 
 test('Grandma waves to her right, points ahead and puts each prop away', () => {
@@ -31,7 +34,7 @@ test('Grandma waves to her right, points ahead and puts each prop away', () => {
     const list = meshes(model, { act })
     const box = poses[act] = bounds(list)
     assert.ok(Math.abs(box.min.y) < .001)
-    assert.ok(box.max.y > 1.55 && box.max.y < 1.7)
+    assert.ok(box.max.y > (act === 'stroke' ? 1.35 : 1.55) && box.max.y < 1.7)
     assert.ok(list.length <= 16)
     assert.ok(list.reduce((count, m) => count + m.geometry.index.count / 3, 0) < 20000)
     assert.deepEqual(snapshot(meshes(model)), before)
@@ -64,64 +67,37 @@ test('the toast raises a level glass, assistance offers a bandage, and the spoon
   }
 })
 
-test('Grandma cradles the phone, taps a crop and lifts her finger', () => {
-  const model = grandmaModel(), body = meshes(model)
-  const meshesAtRest = new Map(body.map(m => [m, m.geometry]))
-  const hand = meshes(model, { act: 'point' }).find(m => m.geometry !== meshesAtRest.get(m))
-  function tap(time, plots, row) {
-    const visible = meshes(model, { act: 'farm', time, plots })
-    const screen = visible.find(m => m.material.map?.isDataTexture)
-    assert.ok(screen && !body.includes(screen) && !body.includes(screen.parent))
-    assert.ok(screen.getWorldPosition(new Vector3()).z > .35)
-    const crop = screen.localToWorld(new Vector3(0, -.014 - .019 * row, 0)), p = new Vector3()
+test('Grandma bends at the waist to stroke Nyusha on her bed and stands back up', () => {
+  const g = grandmaStops.cat, cat = albumCats.find(c => c.name === 'Nyusha')
+  const model = grandmaModel(), body = new Group(), point = new Vector3()
+  model.root.position.set(g.x, g.y, g.z)
+  model.root.rotation.y = g.yaw
+  body.position.set(cat.x, cat.y, cat.z)
+  body.rotation.y = cat.heading
+  const animate = catModel(body, cat.coat, new MeshLambertMaterial(), cat.name)
+  const rest = new Map(meshes(model).map(m => [m, m.geometry]))
+  const hand = meshes(model, { act: 'point' }).find(m => m.geometry !== rest.get(m))
+  const heights = [], reach = []
+  for (let i = 0; i <= 24; i++) {
+    const progress = i / 24, time = 6 * progress
+    const list = meshes(model, { act: 'stroke', progress, time, tilt: .42 })
+    heights.push(bounds(list).max.y)
+    if (i < 4 || i > 20) continue
+    animate(time, 0, .19, 1, progress * 12 * Math.PI, 0, 0, 0)
+    const head = body.getObjectByName('face').getWorldPosition(new Vector3())
     const { position } = hand.geometry.attributes
     let distance = Infinity
-    for (let i = 0; i < position.count; i++) {
-      p.fromBufferAttribute(position, i).applyMatrix4(hand.matrixWorld)
-      distance = Math.min(distance, p.distanceTo(crop))
+    for (let j = 0; j < position.count; j++) {
+      point.fromBufferAttribute(position, j).applyMatrix4(hand.matrixWorld)
+      distance = Math.min(distance, point.distanceTo(head))
     }
-    return { distance, image: screen.material.map.image.data.slice() }
+    // Her fingers should graze the cat's 88 mm crown, even as the head lifts.
+    assert.ok(Math.abs(distance - .088) < .007)
+    reach.push(hand.position.z)
   }
-  for (const [plots, row] of [[[3, 1, 2], 0], [[0, 1, 2], 1], [[1, 2, 3], 2], [[2, 2, 2], 0]]) {
-    const touching = tap(0, plots, row), raised = tap(.58, plots, row)
-    assert.ok(touching.distance < .005 && raised.distance > .03)
-    assert.notDeepEqual(touching.image, raised.image)
-  }
-  assert.deepEqual(meshes(model), body)
-})
-
-test('live crops share one phone texture and repaint only when a plot or the tap changes', () => {
-  const model = grandmaModel(), plots = [1, 2, 3]
-  function show(rows, time = .58, reduced = false) {
-    const list = meshes(model, { act: 'farm', plots: rows, time, reduced })
-    assert.ok(list.every(m => m.material.userData.late))
-    return list.find(m => m.material.map?.isDataTexture).material.map
-  }
-  const map = show(plots), { data, width, height } = map.image, initial = map.version
-  const pixels = (from, to) => data.slice((height - to) * width * 4, (height - from) * width * 4)
-  const barn = pixels(0, 30), first = pixels(30, 39), last = pixels(47, 56)
-  assert.equal(show([...plots], .62), map)
-  assert.equal(map.version, initial)
-  plots[1] = 3
-  const changed = show(plots)
-  assert.equal(changed, map)
-  assert.equal(changed.image.data, data)
-  assert.equal(map.version, initial + 1)
-  assert.deepEqual(pixels(30, 39), first)
-  assert.deepEqual(pixels(47, 56), last)
-  const middle = pixels(39, 47)
-  show(plots, 0)
-  assert.notDeepEqual(pixels(39, 47), middle)
-  show(plots, .04)
-  assert.equal(map.version, initial + 2)
-  show(plots, .04, true)
-  assert.deepEqual(pixels(39, 47), middle)
-  show(plots, .89, true)
-  assert.equal(map.version, initial + 3)
-  show([0, 0, 0])
-  assert.deepEqual(pixels(0, 30), barn)
-  assert.notDeepEqual(pixels(30, 39), first)
-  assert.notDeepEqual(pixels(47, 56), last)
+  assert.ok(Math.max(...reach) - Math.min(...reach) > .04)
+  assert.ok(heights[0] - heights[12] > .1 && heights[24] - heights[12] > .1)
+  assert.equal(hand.geometry, rest.get(hand))
 })
 
 test('one slipper stays grounded and her waist clears the kitchen between the table and cooker', () => {
