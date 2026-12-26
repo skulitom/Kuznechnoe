@@ -76,19 +76,35 @@ export function pointView(scene, camera, distance, reduced) {
     }
     showHand(mine, jacketColor(slot))
   }
-  // After the picture is drawn, see which spots have something in front.
+  // Each depth check draws the town again. Only check visible circles,
+  // oldest request first, and let the card finish before asking again.
+  let pending = false
   function look(marks) {
+    if (pending) return
+    const lens = camera.projectionMatrix.elements
+    let next, longest = 0
     for (const m of marks) {
-      if (m.age >= pointLife || m.seen && (m.age - m.checked < .4 || camera.position.distanceTo(m.seen) < .25)) continue
-      m.checked = m.age
-      const from = m.seen = camera.position.clone()
-      const metres = at.set(m.x, m.y, m.z).distanceTo(camera.position)
-      if (metres <= .5) m.behind = false
-      else distance(from, at).then(depth => {
-        // A newer check may have finished while this one was waiting.
-        if (m.seen === from && depth != null) m.behind = depth < metres - Math.max(.4, metres * .04)
-      })
+      const wait = m.age - m.checked
+      if (m.age >= pointLife || wait < .4 || wait <= longest || m.seen && camera.position.distanceTo(m.seen) < .25) continue
+      at.set(m.x, m.y, m.z).applyMatrix4(camera.matrixWorldInverse)
+      const edge = circles.get(m.who)?.mesh.scale.x ?? 0
+      if (at.z >= 0 || (Math.abs(at.x) - edge) * lens[0] > -at.z || (Math.abs(at.y) - edge) * lens[5] > -at.z) continue
+      next = m
+      longest = wait
     }
+    if (!next) return
+    next.checked = next.age
+    const from = camera.position.clone()
+    const metres = at.set(next.x, next.y, next.z).distanceTo(from)
+    function finish(depth) {
+      pending = false
+      if (depth == null || next.age >= pointLife || camera.position.distanceTo(from) >= .25) return
+      next.seen = from
+      next.behind = depth < metres - Math.max(.4, metres * .04)
+    }
+    if (metres <= .5) return finish(Infinity)
+    pending = true
+    distance(from, at).then(finish, () => finish(null))
   }
   return { draw, look, group }
 }

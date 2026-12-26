@@ -35,7 +35,7 @@ export function readPoint(text) {
 // Everyone has one circle at a time. Pointing again moves it.
 export function pointPlay({ s, player, sight, busy = () => false, send = () => {}, reduced = false }) {
   const marks = new Map(), me = 'me'
-  const mark = (who, at, seen) => marks.set(who, { ...at, who, age: 0, checked: 0, behind: false, seen })
+  const mark = (who, at, seen) => marks.set(who, { ...at, who, age: 0, checked: seen ? 0 : -Infinity, behind: false, seen })
   // Allow a second click to overtake a slow read without building up a queue.
   let latest, pending = 0, elapsed = ready
   // `aim` is a spot on the screen, or nothing for the middle of the view.
