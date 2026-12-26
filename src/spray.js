@@ -31,7 +31,8 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
   const eye = () => player.surface(s.x, s.z) + eyeHeight(s) + s.jump
   const line = () => ({ x: s.x, y: eye(), z: s.z, yaw: s.yaw, pitch: s.pitch })
   const free = () => s.mode === 'walk' && !s.wave && !s.swimming && !s.seat && !s.binoculars && !player.climbing && !blocked()
-  const ready = () => surfaces.ready
+  // The whole square returned by around() must fit in the measured circle.
+  const ready = () => surfaces.measured(s.x, s.z, room * Math.SQRT2)
 
   // Keep the faces around the walker, and search those for every droplet.
   function around(x, y, z) {
@@ -187,16 +188,18 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
       if (pressed || s.spraying) release()
       return false
     }
-    // A firecracker also has to land on the ground you see.
-    const wanted = s.can || s.cracker || needed() || waiting.some(close) ||
-      cans.some(c => !found.has(c.id) && hypot(c.spot[0] - s.x, c.spot[1] - s.z) < 30)
+    // Throws and friends' paint can land further away. Finding or using
+    // a can only needs the same neighbourhood as the walker's hands.
+    const far = s.cracker || needed() || waiting.some(close)
+    const wanted = far || s.can || cans.some(c => !found.has(c.id) && hypot(c.spot[0] - s.x, c.spot[1] - s.z) < 30)
     let changed = false
     if (wanted) {
       const was = ready()
-      surfaces.prepare()
+      if (far) surfaces.prepare()
+      else if (!was) surfaces.prepareNear(s.x, s.z)
       // Prompts and hints can appear once the search is ready.
       if (ready() !== was) changed = true
-      if ((refreshed += dt) > 2) {
+      if (far && (refreshed += dt) > 2) {
         refreshed = 0
         surfaces.refresh()
       }
@@ -214,7 +217,7 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
       if ((held += dt) > .25) send()
       changed = true
     }
-    return waiting.length && catchUp() || changed
+    return waiting.length && surfaces.ready && catchUp() || changed
   }
   return {
     target, take, bring, step, release, receive,

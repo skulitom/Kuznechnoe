@@ -137,6 +137,33 @@ test('a post stops paint and snowballs from every side, also after it was drawn 
   }
 })
 
+test('big instance rows yield before publishing either their sphere or their collision boxes', () => {
+  const scene = new T.Scene()
+  const row = new T.InstancedMesh(new T.BoxGeometry(), solid(), 4500)
+  const m = new T.Matrix4()
+  for (let i = 0; i < row.count; i++) row.setMatrixAt(i, m.makeTranslation(i - row.count + 1, 1, -2))
+  scene.add(row)
+  const index = surfaces(scene)
+  const step = () => index.prepareNear(0, 0, 32, 0)
+  assert.equal(step(), false) // list
+  assert.equal(step(), false)
+  assert.equal(row.boundingSphere, null, 'no partial sphere for the renderer')
+  for (let i = 0; i < 32 && !row.boundingSphere; i++) assert.equal(step(), false)
+  assert.ok(row.boundingSphere)
+  assert.equal(step(), false)
+  assert.equal(index.size, 0, 'no partial boxes for hands and throws')
+  // Starting a throw in the middle must finish, not discard, this work.
+  for (let i = 0; i < 32 && !index.measured(0, 0); i++) assert.equal(index.prepare(0), false)
+  assert.ok(index.measured(0, 0))
+  assert.ok(!index.ready)
+  assert.ok(cast(everything(index), 0, 1, 0, 0, 0, -1, 3), 'the last copy is included')
+  while (!index.prepare(0));
+  assert.equal(index.size, 1)
+  const sphere = row.boundingSphere.clone()
+  row.computeBoundingSphere()
+  assert.ok(row.boundingSphere.equals(sphere))
+})
+
 test('tiles that share a face list keep their own bounds', () => {
   const near = new T.PlaneGeometry(4, 4).translate(300, 1, -2), far = new T.PlaneGeometry(4, 4).translate(0, 1, -2)
   far.setIndex(near.index)
@@ -428,6 +455,34 @@ test('paint needs a surface in reach, and stops for water, waves, menus and othe
     assert.ok(!spray.press())
     assert.equal(view.paint.dabs, 1)
   }
+})
+
+test('finding and using a can leaves distant geometry on the card until a throw needs it', () => {
+  const [x, z] = cans[1].spot
+  const scene = new T.Scene(), far = wall()
+  far.geometry.translate(x + 250, 0, z)
+  far.geometry.computeBoundingSphere()
+  const position = far.geometry.attributes.position, array = position.array
+  let reads = 0
+  position.arrayType = Float32Array
+  Object.defineProperty(position, 'array', { get() { reads++; return array } })
+  scene.add(far, new T.Mesh(new T.PlaneGeometry(5, 5).translate(x, 1, z - 1), solid()))
+  const surfacesHere = surfaces(scene)
+  const { s, view, player, found } = painter()
+  const spray = sprayPaint({ s, player, view, surfaces: surfacesHere, found })
+  const y = cans[1].y(x, z, () => 0) + canTall / 2
+  Object.assign(s, { x, z: z + 1.4, pitch: Math.atan2(1.77 - y, 1.4) })
+  for (let i = 0; i < 160; i++) spray.step(1 / 60)
+  assert.equal(spray.target(), 'sprayBlue')
+  spray.take('sprayBlue')
+  Object.assign(s, { can: 'sprayBlue', pitch: 0 })
+  for (let i = 0; i < 160; i++) spray.step(1 / 60)
+  assert.ok(spray.aim())
+  assert.equal(reads, 0)
+  assert.ok(!surfacesHere.ready)
+  Object.assign(s, { can: null, cracker: true })
+  for (let i = 0; i < 20 && !surfacesHere.ready; i++) spray.step(1 / 60)
+  assert.ok(surfacesHere.ready && reads > 0)
 })
 
 test('each hidden can is taken once, and not through a wall', () => {

@@ -1,8 +1,11 @@
-import { DoubleSide, Matrix4, Vector3 } from 'three'
+import { DoubleSide, Matrix4, Sphere, Vector3 } from 'three'
 
 // Paint has to land on the wall you see, not on the simplified outline used
 // for walking. Search the triangles of everything that is fixed in place.
 const faces = 64, few = 8
+// Maximum work between time checks. One transformed copy costs roughly
+// six triangles, and its box takes six floats.
+const batch = 6000, copies = batch / 6
 const fields = 22 // corners, their normals, the face normal, kind
 export { fields as faceFields }
 const twoSided = 1, unpainted = 2
@@ -94,12 +97,50 @@ export function surfaces(scene) {
       else if (!o.isInstancedMesh && !held(o)) moving.set(o, alive(o))
     })
   }
+  // Three normally does this union all at once on the first draw. The
+  // walking search also visits hidden rows, sometimes thousands of copies
+  // long. Keep the unfinished sphere private until every copy is included.
+  function* measureRow(mesh) {
+    const shape = mesh.geometry
+    if (!shape.boundingSphere) shape.computeBoundingSphere()
+    const row = new Sphere(), copy = new Sphere(), count = mesh.count
+    for (let i = 0; i < count; i++) {
+      mesh.getMatrixAt(i, m)
+      row.union(copy.copy(shape.boundingSphere).applyMatrix4(m))
+      if ((i + 1) % 512 === 0) {
+        yield
+        if (mesh.boundingSphere) return
+      }
+    }
+    if (mesh.count === count) mesh.boundingSphere = row
+  }
   function extent(mesh) {
     const owner = mesh.isInstancedMesh ? mesh : mesh.geometry
     if (!owner.boundingSphere) owner.computeBoundingSphere()
     const { center, radius } = owner.boundingSphere
     middle.copy(center).applyMatrix4(mesh.matrixWorld)
     return { x: middle.x, z: middle.z, r: radius * mesh.matrixWorld.getMaxScaleOnAxis() }
+  }
+  // Keep the arithmetic inside a batch independent of the generator.
+  function boundCopies(box, mesh, place, i, end) {
+    const { min, max } = mesh.geometry.boundingBox, e = m.elements
+    for (; i < end; i++) {
+      m.fromArray(mesh.instanceMatrix.array, i * 16)
+      if (place) m.premultiply(place)
+      for (let k = 0; k < 3; k++) {
+        const x = e[k], y = e[4 + k], z = e[8 + k], c = e[12 + k]
+        box[i * 6 + k] = c + Math.min(x * min.x, x * max.x) + Math.min(y * min.y, y * max.y) + Math.min(z * min.z, z * max.z)
+        box[i * 6 + 3 + k] = c + Math.max(x * min.x, x * max.x) + Math.max(y * min.y, y * max.y) + Math.max(z * min.z, z * max.z)
+      }
+    }
+  }
+  function include(all, box, b, end) {
+    for (; b < end; b += 6) {
+      for (let k = 0; k < 3; k++) {
+        if (box[b + k] < all[k]) all[k] = box[b + k]
+        if (box[b + 3 + k] > all[3 + k]) all[3 + k] = box[b + 3 + k]
+      }
+    }
   }
   // Everything, or only what reaches into a circle.
   function* measure(circle) {
@@ -111,10 +152,14 @@ export function surfaces(scene) {
     const found = []
     for (const [mesh, known] of later) {
       if (circle) {
+        if (!known && mesh.isInstancedMesh && !mesh.boundingSphere && mesh.count > 512) yield* measureRow(mesh)
         const at = known ?? extent(mesh)
         if (!known) {
           later.set(mesh, at)
-          if (++done % 400 === 0) yield
+          if ((done += mesh.isInstancedMesh ? 1 + Math.min(mesh.count, 512) : 1) >= 512) {
+            done = 0
+            yield
+          }
         }
         if (Math.hypot(at.x - circle.x, at.z - circle.z) > at.r + circle.r) continue
       }
@@ -127,19 +172,17 @@ export function surfaces(scene) {
       let box, shape
       if (mesh.isInstancedMesh) {
         if (!g.boundingBox) g.computeBoundingBox()
-        const { min, max } = g.boundingBox, n = mesh.instanceMatrix.count, e = m.elements
+        const n = mesh.instanceMatrix.count
         if (place && (index ?? g.attributes.position).count > 36) shape = crate(g.boundingBox)
         box = new Float32Array(n * 6)
-        for (let i = 0; i < n; i++) {
-          m.fromArray(mesh.instanceMatrix.array, i * 16)
-          if (place) m.premultiply(place)
-          for (let k = 0; k < 3; k++) {
-            const x = e[k], y = e[4 + k], z = e[8 + k], c = e[12 + k]
-            box[i * 6 + k] = c + Math.min(x * min.x, x * max.x) + Math.min(y * min.y, y * max.y) + Math.min(z * min.z, z * max.z)
-            box[i * 6 + 3 + k] = c + Math.max(x * min.x, x * max.x) + Math.max(y * min.y, y * max.y) + Math.max(z * min.z, z * max.z)
+        for (let i = 0; i < n; i += copies) {
+          const end = Math.min(i + copies, n)
+          boundCopies(box, mesh, place, i, end)
+          if ((done += 6 * (end - i)) >= batch) {
+            done = 0
+            yield
           }
         }
-        done += n
       } else {
         // A road and its snow share a geometry. Ground tiles only share an index.
         box = place ? null : shared.get(g)
@@ -148,7 +191,7 @@ export function surfaces(scene) {
           box = new Float32Array(Math.ceil(count / (3 * faces)) * 6)
           for (let b = 0, i = 0; i < count; b += 6) {
             bound(box, b, g.attributes.position, index, e, i, i = Math.min(count, i + 3 * faces))
-            if ((done += faces) > 6000) {
+            if ((done += faces) >= batch) {
               done = 0
               yield
             }
@@ -157,25 +200,29 @@ export function surfaces(scene) {
         }
       }
       const all = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
-      for (let b = 0; b < box.length; b += 6) for (let k = 0; k < 3; k++) {
-        if (box[b + k] < all[k]) all[k] = box[b + k]
-        if (box[b + 3 + k] > all[3 + k]) all[3 + k] = box[b + 3 + k]
+      for (let b = 0; b < box.length; b += batch * 6) {
+        const end = Math.min(b + batch * 6, box.length)
+        include(all, box, b, end)
+        if ((done += (end - b) / 6) >= batch) {
+          done = 0
+          yield
+        }
       }
       const flipped = place && !mesh.isInstancedMesh && place.determinant() < 0
       known.set(mesh, { mesh, box, all, index, place, shape, flipped })
       later.delete(mesh)
       local = []
-      if ((done += box.length / 60) > 6000) {
-        done = 0
-        yield
-      }
     }
   }
-  // Measure the town a few milliseconds at a time, while a can is near or
-  // in hand. Rooms furnished later join on the next pass.
+  // Measure the town a few milliseconds at a time for throws and shared
+  // paint. Finish any nearby search first so hands can already use it.
   function prepare(ms = 3) {
     if (ready && !work) return true
-    if (work?.circle) work = null
+    if (work?.circle) {
+      const { circle } = work
+      if (forward(ms)) round = circle
+      return false
+    }
     work ??= { steps: measure() }
     return forward(ms) ? ready = true : ready
   }
@@ -191,7 +238,7 @@ export function surfaces(scene) {
   // Hands only need what is close. That takes a moment, and more follows on the way.
   function prepareNear(x, z, r = 32, ms = 2) {
     if (ready || (work && !work.circle)) return prepare(ms)
-    if (!work && round && Math.hypot(x - round.x, z - round.z) < r / 2) return true
+    if (!work && listed && round && Math.hypot(x - round.x, z - round.z) < r / 2) return true
     if (!work) {
       const circle = { x, z, r }
       work = { circle, steps: measure(circle) }
