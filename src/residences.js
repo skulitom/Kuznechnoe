@@ -343,7 +343,7 @@ export function residences({
         continue
       if (court.decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid }))
         continue
-      if (west.decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, gaps })) {
+      if (west.decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid, gaps })) {
         openUp()
         continue
       }

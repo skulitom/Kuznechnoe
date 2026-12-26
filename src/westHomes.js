@@ -1,4 +1,5 @@
 import { panels, photoPlane, photoWall } from './projection.js'
+import { doorParts } from './doorParts.js'
 import { pierced } from './shopKit.js'
 
 // Priozerskoye Shosse, July 2020. The atlas, UV layouts and adaptations of
@@ -142,7 +143,7 @@ const windows = [
 ]
 export function westHomes(scene, assets, rod, steps) {
   const panels3d = panels(scene, assets.brickwork)
-  function decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, gaps = [] }) {
+  function decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid, gaps = [] }) {
     if (!flat.has(id)) return false
     const short = L < 16
     const right = Math.cos(angle) > 0
@@ -163,6 +164,7 @@ export function westHomes(scene, assets, rod, steps) {
       const y = at(u, depth) + height
       box(u, y - 0.22, depth / 2, width, 0.44, depth, 0xb0aba2)
       steps.add(local(u, 0, depth / 2), angle, width, depth, base + y)
+      return y
     }
     // On these buildings the gable wall continues up past the roof, while
     // the long face has a shallow projecting concrete slab.
@@ -219,21 +221,9 @@ export function westHomes(scene, assets, rod, steps) {
           [827, 762],
           [735, 752],
         ],
-        [
-          [837, 701],
-          [944, 687],
-          [944, 732],
-          [837, 750],
-        ],
-        [
-          [1151, 670],
-          [1255, 656],
-          [1255, 681],
-          [1151, 703],
-        ],
       ]
       for (let j = 0; j < courses; j++) {
-        const patch = short ? j % 2 : j % 3 === 1 ? 3 : 2
+        const patch = short ? j % 2 : [0, 1, 1, 0, 0, 1, 0][j % 7]
         wall(2, bases[patch], (L * j) / courses, L / courses, -0.093, 0.57, 0.012)
       }
       box(L / 2, 0.574, 0.019, L, 0.044, 0.067, 0x747069)
@@ -337,52 +327,61 @@ export function westHomes(scene, assets, rod, steps) {
         })
         return true
       }
-      const positions = [1.12, 4.04, 7.81, 11.34, 14.34, 17.25, 20.25, 23.86, 27.54, 30.45]
-      positions.forEach((pos, j) => {
-        const u = (pos * L) / 31.6
-        const stair = doors.find((d) => Math.abs(d.u - u) < 1.38)
-        for (let k = 0; k < 2; k++) {
-          if (!k && stair) continue
-          const y = 1.433 + k * 2.96
-          const width = stair ? 1.25 : 1.84
-          const variant = stair
-            ? 6
-            : id === sixteen && k && j >= 8
-              ? j - 8
-              : id === eighteen && j < 2
-                ? k
-                  ? 2
-                  : 4
-                : (j * 3 + k * 5 + id) % windows.length
+      // Ten bays, including two half-landings on the door side. The same
+      // rhythm starts from opposite ends in 186278 and 186280. Keep each
+      // stair light on the actual door axis even on the longer wall of 18.
+      const bays = [1.12, 4.04, 7.81, 11.34, 14.34, 17.25, 20.25, 23.86, 27.54, 30.45].map(x => x * L / 31.6)
+      if (doors.length === 2) {
+        const [a, b] = doors.map(d => d.u)
+        bays.splice(0, 10, a * .18, a * .56, a,
+          ...[.216, .404, .596, .784].map(t => a + (b - a) * t), b, b + .44 * (L - b), b + .82 * (L - b))
+      }
+      bays.forEach((u, j) => {
+        const stair = doors.some(d => d.u === u)
+        for (let k = stair ? 1 : 0; k < 2; k++) {
+          const y = 1.433 + k * 2.96, width = stair ? 1.25 : 1.84
+          // Replaced triple sashes have white frames. The older airing
+          // lights survive below the ochre projecting sills at the ends.
+          const old = id === eighteen ? j < 2 : j >= 8
+          let variant = (k ? [1, 3, 0, 7, 3, 1] : [4, 1, 5, 7, 0, 3])[(j + id) % 6]
+          if (old) variant = id === eighteen ? (k ? 2 : 4) : (k ? j - 8 : 5)
+          if (stair) variant = 6
           const [tile, uv] = windows[variant]
-          wall(tile, uv, u - width / 2, width, y, y + 1.583, 0.046)
-          box(
-            u,
-            y - 0.04,
-            0.095,
-            width + 0.13,
-            k && !stair ? 0.134 : 0.071,
-            0.253,
-            k && !stair ? 0x897155 : 0xd2cec2,
-          )
-          box(u, y + 1.625, 0.02, width + 0.29, 0.112, 0.068, 0xaca79e)
-          shadow(u, y, width + 0.34, 0.237)
+          const glass = stair ? [.5, .5, .78, .85, 1] : [.5, .5, .82, .85]
+          wall(tile, uv, u - width / 2, width, y, y + 1.583, .046, 3, 2, glass)
+          for (const k of [-1, 1]) box(u + k * (width / 2 + .017), y + .787, .054, .052, 1.581, .104, 0xbcbab2)
+          box(u, y + 1.625, .053, width + .29, .112, .104, 0xaca79e)
+          if (k && !stair && (old || j < 2 || j === 4)) {
+            box(u, y - .103, .129, width + .153, .139, .256, 0x896e52)
+            box(u, y - .184, .141, width + .12, .031, .248, 0x5a5143)
+          }
+          box(u, y - .014, .138, width + .121, .051, .29, 0xd2cec2)
+          shadow(u, y, width + .34, .237)
         }
       })
-      pipe(0.03, 3.772, L - 0.03, 3.772)
-      pipe(0.03, 3.697, L - 0.03, 3.697)
+      pipe(.03, 3.772, L - .03, 3.772)
+      pipe(.03, 3.697, L - .03, 3.697)
       for (const { u } of doors) {
-        landing(u, 2.18, 1.43, 0.136)
+        const y = landing(u, 2.18, 1.43, .136)
         terrace(u, 0, 1.66, 3.19)
-        image(21, u, 0.129, 1.59, 2.37, 0.087, 0xa6aca4)
-        box(u, 2.733, 0.854, 2.67, 0.14, 1.912, 0x6b6b65)
-        box(u, 2.638, 0.793, 2.23, 0.126, 1.7, 0x8b8677)
-        shadow(u, 2.73, 3.17, 1.33)
+        image(21, u, y, 1.59, 2.37, .087, 0xa6aca4)
+        doorParts(box, u, y, .087, 1.59, 2.37, 21)
+        // Dark folded sheet over the lintel, pitched towards the lane.
+        const head = y + 2.99, lip = y + 2.588
+        const cover = (k, d, h) => local(u + k * 1.335, h, d)
+        solid.face([cover(-1, .025, head), cover(-1, 1.84, lip), cover(1, 1.84, lip), cover(1, .025, head)], 0x716960)
+        box(u, lip - .03, 1.826, 2.695, .094, .057, 0x51453c)
+        box(u, head + .027, .046, 2.72, .116, .062, 0x817d78)
+        box(u, y + 2.495, .807, 2.41, .144, 1.642, 0x908d82)
+        shadow(u, head, 3.17, 1.65)
         for (const dir of [-1, 1]) {
-          const foot = Math.min(-0.005, at(u + dir * 1.07, 0.4)) - 0.05
-          box(u + dir * 1.07, (foot + 2.645) / 2, 0.197, 0.28, 2.645 - foot, 0.415, 0xbfb8ac)
-          for (let i = 0; i < 3; i++)
-            pipe(u + dir * (0.967 + i * 0.097), Math.min(-0.35, at(u + dir * 1.07, 1.54) - 0.05), u + dir * (0.967 + i * 0.097), 2.72, 1.54, 0.028, 0x82b9ae)
+          solid.face([cover(dir, .025, head), cover(dir, 1.84, lip), cover(dir, .025, lip)], 0x49382e, null, [0, 1, 2])
+          const x = u + dir * 1.07
+          box(x, y + 1.217, .197, .28, 2.434, .415, 0xbfb8ac)
+          for (let i = -1; i <= 1; i++) {
+            const a = x + i * .097
+            pipe(a, at(a, 1.54) - .056, a, y + 2.541, 1.54, .028, 0x82b9ae)
+          }
         }
       }
       return true
