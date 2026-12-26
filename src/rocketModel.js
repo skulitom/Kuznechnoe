@@ -90,7 +90,8 @@ export function rocketModel(rare = 0) {
 export function plantedModel(rare) {
   const model = rocketModel(rare)
   const geometry = new T.BufferGeometry().setIndex(shared.index)
-  for (const key in shared.attributes) geometry.setAttribute(key, shared.attributes[key])
+  // Once the rocket in the hand has been drawn, its lists can only be asked for by name.
+  for (const key of ['position', 'normal', 'uv']) geometry.setAttribute(key, shared.attributes[key])
   model.geometry = geometry
   function burn(progress, spot) {
     const first = Math.floor(progress * rings) * sides * 6

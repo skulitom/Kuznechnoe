@@ -5,6 +5,15 @@ import { plantedModel, rocketModel } from '../src/rocketModel.js'
 import { rareIds } from '../src/rarePlan.js'
 import { fireworkView } from '../src/fireworkView.js'
 import { rocketPath } from '../src/fireworks.js'
+import { hush } from '../src/quietShapes.js'
+
+// Nothing is painted here.
+function canvas(t) {
+  const paint = new Proxy({}, { get: (_, k) => k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {} })
+  const old = globalThis.document
+  globalThis.document = { createElement: () => ({ getContext: () => paint }) }
+  t.after(() => { globalThis.document = old })
+}
 
 test('all six papers fit the same stick, with a separate burn for each planted rocket', () => {
   const hand = rocketModel(), papers = new Set([hand.material])
@@ -35,11 +44,26 @@ test('all six papers fit the same stick, with a separate burn for each planted r
   assert.deepEqual(geometry.drawRange, b.model.geometry.drawRange)
 })
 
+test('every rocket in a row has its whole shape, also after others have been drawn', t => {
+  canvas(t)
+  const hand = rocketModel(), names = Object.keys(hand.geometry.attributes)
+  assert.deepEqual(names, ['position', 'normal', 'uv'])
+  const scene = new T.Scene(), draw = fireworkView(scene, true), row = []
+  for (const rare of [0, 0, 0, 2, 2]) {
+    row.push({ x: row.length, y: 9, z: 48, ...(rare && { rare }) })
+    draw([], row)
+    const standing = scene.children.filter(o => o.isMesh && o.visible)
+    assert.equal(standing.length, row.length)
+    for (const { geometry } of standing) {
+      for (const name of names) assert.equal(geometry.getAttribute(name), hand.geometry.getAttribute(name))
+      hush(geometry)
+    }
+    hush(hand.geometry)
+  }
+})
+
 test('the rocket lifts from the burning fuse, joins the shared path and can be planted again', t => {
-  const paint = new Proxy({}, { get: (_, k) => k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {} })
-  const old = globalThis.document
-  globalThis.document = { createElement: () => ({ getContext: () => paint }) }
-  t.after(() => { globalThis.document = old })
+  canvas(t)
   for (const reduced of [false, true]) {
     const scene = new T.Scene(), draw = fireworkView(scene, reduced)
     const at = { x: 123, y: 9, z: 48, rare: 2 }
