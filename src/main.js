@@ -801,13 +801,13 @@ function header() {
   el('locate').onclick = () => {
     const p = walkSpot()
     if (!p) return
-    guide.reset()
+    clearMapFocus()
     Object.assign(chart.view, { x: p.x, z: p.z, scale: Math.max(chart.view.scale, .82) })
     dirty = true
   }
   el('north').onclick = () => {
     if (s.mode === 'map') {
-      guide.reset()
+      clearMapFocus()
       chart.home()
     } else {
       s.yaw = 0
@@ -1069,6 +1069,15 @@ function reset() {
   sync()
   dock()
 }
+function closePlace() {
+  selected = null
+  sync()
+  dock()
+}
+function clearMapFocus() {
+  guide.reset()
+  if (selected) closePlace()
+}
 function visit(p, { showCard = false } = {}) {
   if (!world) {
     gallery(p)
@@ -1121,6 +1130,7 @@ function mapAround([left, top, right, bottom]) {
   dirty = true
 }
 function pickStart(point) {
+  selected = null
   sketch?.take(null)
   const where = point ? player.start(...point, 25, false, true) : null
   s.picking = true
@@ -1340,6 +1350,7 @@ const stepsIn = () => [
   s.mode !== 'aerial' || route || selected || s.orbitFov,
   overWalk,
   s.mode === 'map' && selected,
+  s.mode === 'map' && guide.searching,
   s.picking || sketch?.tool,
   menuOpen(),
   modal.open,
@@ -1347,10 +1358,11 @@ const stepsIn = () => [
 ].filter(Boolean).length
 // Step back once: out of a card, back from the map, off the route.
 function stepBack() {
-  if (s.picking) el('cancelPick').click()
+  if (s.mode === 'map' && guide.searching) guide.dismiss()
+  else if (s.picking) el('cancelPick').click()
   else if (sketch?.tool) sketch.take(null)
   else if (s.mode === 'walk') switchMode('aerial')
-  else if (selected) el('close').click()
+  else if (selected) closePlace()
   else if (overWalk) switchMode('walk', false)
   else reset()
 }
@@ -1370,7 +1382,7 @@ function switchMode(mode, capture = true) {
   }
   // The card is all that lies over the map.
   if (mode === 'map' && s.mode === 'map' && selected) {
-    el('close').click()
+    closePlace()
     return
   }
   const prev = s.mode,
@@ -2614,11 +2626,7 @@ function detail(p) {
     leave()
     startWalk({ id: p.id, pose: p.pose, ...p.otherWalk })
   }
-  el('close').onclick = () => {
-    selected = null
-    sync()
-    dock()
-  }
+  el('close').onclick = closePlace
   if (nearby) el('nearby').onclick = () => visit(nearby)
   if (p.lookout) el('lookout').onclick = () => lookout(p.lookout)
   if (el('join'))
@@ -3131,6 +3139,9 @@ function navigate() {
       // The document closes the menu. That tap must not also pick a start,
       // use an item or take the mouse back for the walk.
       if (menuOpen()) return e.preventDefault()
+      // A tap outside the suggestions dismisses them. A drag can still pan the map.
+      const searching = layer === map && guide.searching
+      if (searching) guide.dismiss()
       if (route) return
       flight = null
       const mouse = e.pointerType === 'mouse' && finePointer()
@@ -3167,11 +3178,11 @@ function navigate() {
         startX: e.clientX,
         startY: e.clientY,
         pin: layer === map && e.target.closest('.pin'),
-        tap: e.button === 0 && !e.shiftKey,
+        tap: !searching && e.button === 0 && !e.shiftKey,
       })
       if (fingers.size > 1) for (const f of fingers.values()) f.tap = false
       pan = e.button !== 0 || e.shiftKey
-      if (layer === map) sketch.down(e, fingers.size > 1)
+      if (layer === map && !searching) sketch.down(e, fingers.size > 1)
     }
     layer.onpointermove = (e) => {
       const f = fingers.get(e.pointerId)
@@ -3230,6 +3241,7 @@ function navigate() {
       }
       if (layer === map) {
         if (f.pin) f.pin.click()
+        else if (selected) clearMapFocus()
         else if (world) pickStart(chart.unproject(e.clientX, e.clientY))
       }
     }
@@ -3981,7 +3993,7 @@ async function start() {
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: openBins })
   chart = atlas(map, data, H, () => { dirty = true })
   guide = mapGuide(places, chart, icon, result => {
-    if (result && selected) el('close').click()
+    if (result?.lines && selected) closePlace()
     if (result && !result.lines && world) visit(result)
     dirty = true
   })

@@ -13,28 +13,32 @@ export function mapGuide(places, chart, icon, invalidate) {
   const lookup = searchIndex(sorted, chart.streets)
   let selected, input, list, clear
   const name = p => p.lines ? tr(p.ru, p.name) : nameOf(p)
+  function updateClear() {
+    clear.hidden = !input.value && list.hidden
+    root.querySelector('kbd').hidden = !clear.hidden
+  }
+  function close() {
+    list.hidden = true
+    input.setAttribute('aria-expanded', 'false')
+    input.removeAttribute('aria-activedescendant')
+    updateClear()
+  }
+  function dismiss() {
+    close()
+    if (root.contains(document.activeElement)) document.activeElement.blur()
+  }
   function mount() {
     const hint = tr('Место или улица', 'Place or street')
     root.innerHTML = `<div class="mapField">${icon(Search, 19)}
       <input type="text" id="mapQuery" role="combobox" aria-autocomplete="list"
-        autocomplete="off" spellcheck="false" aria-controls="mapResults" aria-expanded="false"
+        autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-controls="mapResults" aria-expanded="false"
         aria-label="${hint}" placeholder="${hint}" aria-keyshortcuts="/">
       <kbd>/</kbd><button id="mapClear" aria-label="${tr('Очистить поиск', 'Clear search')}">${icon(X, 18)}</button></div>
       <div id="mapResults" role="listbox" aria-label="${tr('Результаты поиска', 'Search results')}" hidden></div>`
     input = root.querySelector('input')
     list = root.querySelector('#mapResults')
     clear = root.querySelector('button')
-    const updateClear = () => {
-      clear.hidden = !input.value && list.hidden
-      root.querySelector('kbd').hidden = !clear.hidden
-    }
     let results, index
-    function close() {
-      list.hidden = true
-      input.setAttribute('aria-expanded', 'false')
-      input.removeAttribute('aria-activedescendant')
-      updateClear()
-    }
     function active(i) {
       if (!results.length) return
       list.children[index]?.setAttribute('aria-selected', 'false')
@@ -72,15 +76,11 @@ export function mapGuide(places, chart, icon, invalidate) {
       const scale = p.lines ? Math.max(.7, Math.min(2.4, innerWidth * .66 / p.length)) : 1.85
       Object.assign(chart.view, { x, z, scale })
       input.value = name(p)
-      close()
-      input.blur()
+      dismiss()
       invalidate(p)
     }
     clear.onclick = () => {
-      selected = null
-      input.value = ''
-      close()
-      input.blur()
+      reset()
       invalidate()
     }
     // Keep input focused until an option's click, including a tap on touchscreens.
@@ -120,9 +120,7 @@ export function mapGuide(places, chart, icon, invalidate) {
   function reset() {
     selected = null
     input.value = ''
-    input.blur()
-    clear.hidden = true
-    root.querySelector('kbd').hidden = false
+    dismiss()
   }
   // `mark` is something that was looked up on the phone, and `signed` the tops where the notebook has been signed.
   function layout(state, pins, origin, friends, spot, open, mark, signed) {
@@ -188,5 +186,5 @@ export function mapGuide(places, chart, icon, invalidate) {
     }
     return { space, focus, streetLabel, mark, signed }
   }
-  return { mount, reset, layout, focus: () => input.focus() }
+  return { mount, reset, layout, focus: () => input.focus(), dismiss, get searching() { return !list.hidden } }
 }

@@ -223,6 +223,11 @@
   .mapField kbd {
     display: none;
   }
+  #mapClear {
+    width: 44px;
+    height: 44px;
+    margin-right: -12px;
+  }
 }
 /* On a phone held sideways the card leaves room for the place itself. */
 @media (max-height: 440px) {
