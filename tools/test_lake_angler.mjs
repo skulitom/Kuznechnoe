@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
 import { lakeAngler } from '../src/lakeAngler.js'
+import { skipStill } from '../src/stillScene.js'
+import { routePlants } from '../src/okunovka.js'
 import { bank, park, fishingDay, ridePath } from '../src/anglerPath.js'
-import { floor, trees, water, visitor } from './land.mjs'
+import { floor, trees, water, visitor, town, terrain, roads } from './land.mjs'
 
 const { sin, cos, abs, hypot } = Math
 const { player } = visitor(575, -117)
@@ -55,19 +57,23 @@ function watch(reduced = false) {
 
 test('Kolya pedals in, parks, casts twice, retrieves the line and rides off', () => {
   const { scene, prepared, tick } = watch()
+  scene.matrixAutoUpdate = false
+  skipStill(scene)
   assert.equal(tick(1, { x: 0 }), false)
   assert.equal(tick(1, { mode: 'map' }), false)
   assert.equal(tick(1, { weather: 'rain' }), false)
   assert.equal(prepared.length, 0)
   assert.ok(tick(0))
   const rider = scene.getObjectByName('Kolya'), bike = scene.getObjectByName('Roadster')
+  const body = rider.getObjectByName('body')
   const float = scene.getObjectByName('Float')
   const start = rider.position.clone()
   assert.ok(start.x > 600)
   let casts = 0, afloat = false
   for (let i = 1; i <= 65 * 30; i++) {
     tick(1 / 30)
-    scene.updateMatrixWorld(true)
+    scene.updateMatrixWorld()
+    assert.ok(body.matrixWorld.equals(rider.matrixWorld), 'the coat follows Kolya down the bank at frame ' + i)
     assert.ok(rider.position.distanceTo(start) < .2)
     start.copy(rider.position)
     const fishing = float.visible && float.position.z > bank.z + 7.49 && abs(float.position.y - bank.level) < .15
@@ -85,6 +91,19 @@ test('Kolya pedals in, parks, casts twice, retrieves the line and rides off', ()
   assert.equal(prepared[0].visible, false)
   tick(0)
   assert.equal(prepared.length, 1)
+})
+
+test('short shoots leave the walk from the gravel to the fishing spot visible', () => {
+  const { shrubs } = routePlants(town, terrain, roads)
+  let shoots = 0
+  for (let i = 0; i < shrubs.length; i += 8) {
+    const x = shrubs[i], z = shrubs[i + 2]
+    if (x > 565 && x < bank.x + .8 && Math.abs(z - bank.z) < .6) {
+      assert.ok(shrubs[i + 3] <= .25)
+      shoots++
+    }
+  }
+  assert.ok(shoots > 0)
 })
 
 test('reduced motion holds a single fishing pose until the weather changes', () => {

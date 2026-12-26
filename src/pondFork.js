@@ -317,9 +317,13 @@ export function trimPondVerge(plants, data, H) {
       const gap = edge(x, z)
       if (gap < 0.47) continue
       const gapInWillows = x > 545 && x < 558 && z < -120
+      // Keep short shoots on the footpath to the fishing spot. The tall
+      // screen of willows on the water's edge stays behind it.
+      const fishingGap = x > 565 && x < 571.1 && z > -118 && z < -115.8
       row[3] = Math.min(
         h,
         gap * 1.12,
+        fishingGap ? .23 : 5,
         gapInWillows ? 0.62 + 0.37 * Math.sin(0.85 * x) + 0.19 * Math.cos(2.24 * x) : 5,
       )
     }

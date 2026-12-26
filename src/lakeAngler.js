@@ -27,7 +27,9 @@ function tackle(root, rod) {
     float.visible = line.visible = u > 3
     ring.visible = false
     if (!line.visible) return
-    rod.group.updateWorldMatrix(true, false)
+    // Reading the rod alone consumes the rider's move before the scene
+    // can pass it on to his skin, hat and reel. Move the whole figure.
+    rod.group.parent.updateWorldMatrix(true, true)
     const guides = rod.guides
     for (let i = 0; i < guides.length; i++) {
       start.copy(guides[i]).applyMatrix4(rod.group.matrixWorld)
