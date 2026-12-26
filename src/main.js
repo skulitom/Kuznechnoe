@@ -247,8 +247,9 @@ import { captureMouse, mouseLook, walkLens, widen } from './mouseLook.js'
 import { touchWalk } from './touchWalk.js'
 import { viewGestures } from './viewGestures.js'
 import { touchLook } from './touch.js'
-import { notches, turnOf } from './wheel.js'
+import { notches } from './wheel.js'
 import { atlas } from './atlas.js'
+import { dragMap, openingMap, openMapFirst, wheelZoom } from './openingMap.js'
 import { mapGuide } from './mapGuide.js'
 import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './language.js'
 import { places } from './places.js'
@@ -625,8 +626,8 @@ function showModes() {
     .map(([id, img, text]) => `<button data-mode="${id}" aria-pressed="${id === s.mode}" title="${t(text)}" aria-label="${t(text)}">${icon(img, 18)}<span>${t(text)}</span></button>`)
     .join('')
 }
-function header() {
-  guide.mount()
+function header(keepSearch = false) {
+  if (!keepSearch) guide.mount()
   needle.print()
   showModes()
   $('nav').onclick = (e) => {
@@ -816,6 +817,18 @@ function setLabels(show) {
   el('labels').querySelector('svg').outerHTML = icon(show ? MapPin : MapPinOff)
   dirty = true
 }
+function pinButtons(all, choose) {
+  el('pins').innerHTML = all
+    .map(
+      (p) =>
+        `<button hidden id="pin-${p.id}" class="pin" aria-label="${labelOf(p)}" title="${labelOf(p)}"><span>${icon(p.icon, 16)}<b>${labelOf(p)}</b></span><i></i></button>`,
+    )
+    .join('')
+  for (const p of all) {
+    p.node = el('pin-' + p.id)
+    p.node.onclick = () => choose(p)
+  }
+}
 function pins() {
   const all = places.concat(
     local.map((p, i) => ({
@@ -827,16 +840,7 @@ function pins() {
       number: i,
     })),
   )
-  el('pins').innerHTML = all
-    .map(
-      (p) =>
-        `<button hidden id="pin-${p.id}" class="pin" aria-label="${labelOf(p)}" title="${labelOf(p)}"><span>${icon(p.icon, 16)}<b>${labelOf(p)}</b></span><i></i></button>`,
-    )
-    .join('')
-  for (const p of all) {
-    p.node = el('pin-' + p.id)
-    p.node.onclick = () => (p.number == null ? visit(p) : openPhoto(p.number))
-  }
+  pinButtons(all, p => p.number == null ? visit(p) : openPhoto(p.number))
   return () => {
     const onMap = s.mode === 'map'
     if (views.spot) {
@@ -3013,14 +3017,13 @@ function navigate() {
       const drag = gestures.drag(e, s.mode === 'map', layer === map && sketch.move)
       if (!drag) return
       const { dx, dy, two, pan, factor } = drag
-      if (factor != null && s.mode === 'map') {
-        zoom(factor, drag.cx, drag.cy)
-        move(-dx / 2, -dy / 2)
+      if (s.mode === 'map') {
+        dragMap(chart, drag)
+        dirty = true
         return
       }
       if (factor != null) zoom(factor)
-      if (s.mode === 'map') move(-dx, -dy)
-      else if (s.mode === 'aerial' && (pan || two)) {
+      if (s.mode === 'aerial' && (pan || two)) {
         const k = (s.r * (two ? 0.45 : 0.91)) / innerHeight
         move(-dx * k, (-dy * k) / Math.max(0.28, sin(s.pitch)))
       } else if (!two) {
@@ -3065,7 +3068,7 @@ function navigate() {
     layer.onwheel = (e) => {
       e.preventDefault()
       if (s.mode === 'walk' && !s.binoculars) return roll(e)
-      zoom(Math.exp(-clamp(turnOf(e), -150, 150) * 0.00195), e.clientX, e.clientY)
+      zoom(wheelZoom(e), e.clientX, e.clientY)
     }
     layer.ondblclick = (e) => {
       if (route || s.mode !== 'aerial') return
@@ -3485,9 +3488,29 @@ function beginning() {
   const view = readWalkLink(location.hash)
   return view ? [{ mode: 'walk', x: view.x, z: view.z, yaw: view.yaw }] : []
 }
+let opening
+function makeMap(town, sample) {
+  chart = atlas(map, town, sample, () => { dirty = true })
+  guide = mapGuide(places, chart, icon, result => {
+    if (opening) return opening.redraw()
+    if (result?.lines && views.selected) closePlace()
+    if (result && !result.lines && world) visit(result)
+    dirty = true
+  })
+}
 async function start() {
   const picture = walkPicture()
-  const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap)
+  const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap).then(town => {
+    if (openMapFirst(location.hash, story(), lastPlace(), hadGroup())) {
+      makeMap(town)
+      pinButtons(places, guide.choose)
+      opening = openingMap({
+        app: el('app'), map, pins: el('pins'), chart, guide,
+        draw: () => chart.draw(s, guide.layout(s, places, null, [], null, guide.selected, null, bag.signed)),
+      })
+    }
+    return town
+  })
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
     world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning(), reduced)
@@ -3739,12 +3762,8 @@ async function start() {
     },
     strength: (x, z, high) => withstands(high ? 'stone' : bareIce(x, z) ? 'ice' : underfoot({ x, z, season: s.season, stairStep: s.stairStep }, false, player.stand(x, z)), s.season === 3 && !indoors(x, z) && !bareIce(x, z)),
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: openBins })
-  chart = atlas(map, data, H, () => { dirty = true })
-  guide = mapGuide(places, chart, icon, result => {
-    if (result?.lines && views.selected) closePlace()
-    if (result && !result.lines && world) visit(result)
-    dirty = true
-  })
+  if (opening) chart.heights(H)
+  else makeMap(data, H)
   points = pointPlay({ s, player, reduced, sight: world?.sight,
     busy: () => player.climbing || !!world.cats.petting, send: at => friends.point(at) })
   sketch = sketchMap({ s, chart, icon, bar, reduced, mouse: finePointer, padded: () => padded, friends: () => friends, walker: walkSpot, drew: () => teacher?.did('draw'),
@@ -3870,7 +3889,18 @@ async function start() {
   outing = outings({ s, player, bag, data, friends, snow, quarry,
     also: feats({ s, player, bag, friends, fishing, sledding, campfire, cats: () => world?.cats, animals: () => world?.animals }).step })
   ambience.loudness(tuning.volume, tuning.footsteps)
-  header()
+  // Keep the map interactive through the last WebGL uploads. Do not
+  // replace its search field or reset the view when the world takes over.
+  const early = opening?.active
+  if (early) {
+    views.enter('map')
+    await world?.ready(s)
+  }
+  const keepMap = opening?.active && location.hash === '#map'
+  opening?.stop()
+  opening = null
+  if (early && !keepMap && world) views.enter('aerial')
+  header(keepMap)
   drawPins = pins()
   const input = navigate()
   dock()
@@ -3884,6 +3914,7 @@ async function start() {
     // An invitation is answered in bed, too.
     if (onFoot() && !location.hash.startsWith('#walk=')) inOwnBed()
     openLocation()
+    if (keepMap && world && guide.selected && !guide.selected.lines) visit(guide.selected)
   }
   friends.resume()
   const back = backButton({
@@ -4247,7 +4278,7 @@ async function start() {
     // Only the obscured scene can wait. Preserve dirty for the next paint.
     if (!restScene(time, s.mode, modal.open && !finePointer()) && !picture.uncover(s)) draw()
   }
-  await world?.ready(s)
+  if (!early) await world?.ready(s)
   elapsed = simTime
   frame(elapsed)
   // A page in the background draws nothing, but the host's friends play on in its world.
@@ -4278,6 +4309,8 @@ async function start() {
 }
 const closeTips = tipReader(el('tip'))
 start().catch((e) => {
+  opening?.stop()
+  el('loading').classList.remove('overMap')
   console.error(e)
   closeTips()
   el('loading').innerHTML = tr(

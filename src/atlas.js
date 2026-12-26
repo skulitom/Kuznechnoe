@@ -77,7 +77,13 @@ export function atlas(canvas, data, H, redraw = () => {}) {
   const numbers = data.buildings.filter(b => b[5] && !later.has(b[0])).map(b => houseNumber(b[1], b[5])).filter(Boolean)
   const lakes = data.lakes.map(joinMarsh)
   const shore = beachPlan(data.beach)
-  const peaks = tops.map(top => ({ ...top, high: Math.round(H(top.x, top.z)) }))
+  // The street map can be used before the hills have been surveyed.
+  let peaks = []
+  function heights(sample) {
+    H = sample
+    peaks = tops.map(top => ({ ...top, high: Math.round(H(top.x, top.z)) }))
+  }
+  if (H) heights(H)
   let relief, shading, goOn, open
   // The map opens at once. A rough relief follows after some frames, and then the fine one.
   // Work on it rests while the map is closed.
@@ -206,7 +212,7 @@ export function atlas(canvas, data, H, redraw = () => {}) {
     fill(sedgeHollow, '#b5c994')
     fill(openSand, '#ddca9e')
     fill(thicket, '#c4d7a9')
-    shading ??= shade()
+    if (H) shading ??= shade()
     goOn?.()
     if (relief) c.drawImage(relief, -2800, -2800, 5600, 5600)
     for (const [, p, holes] of lakes) {
@@ -600,5 +606,5 @@ export function atlas(canvas, data, H, redraw = () => {}) {
       c.restore()
     }
   }
-  return { point, unproject, view, reveal, zoom, home, resize, draw, onto, people, constrain, textWidth, streets }
+  return { point, unproject, view, reveal, zoom, home, resize, draw, onto, people, constrain, textWidth, streets, heights }
 }

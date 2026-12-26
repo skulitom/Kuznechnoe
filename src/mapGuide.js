@@ -30,6 +30,16 @@ export function mapGuide(places, chart, icon, invalidate) {
   root.addEventListener('focusout', e => {
     if (!list.hidden && !root.contains(e.relatedTarget)) close()
   })
+  function choose(p) {
+    if (!p) return
+    selected = p
+    const [x, z] = p.pose
+    const scale = p.lines ? Math.max(.7, Math.min(2.4, innerWidth * .66 / p.length)) : 1.85
+    Object.assign(chart.view, { x, z, scale })
+    input.value = name(p)
+    dismiss()
+    invalidate(p)
+  }
   function mount() {
     const hint = tr('Место или улица', 'Place or street')
     root.innerHTML = `<div class="mapField">${icon(Search, 19)}
@@ -74,16 +84,6 @@ export function mapGuide(places, chart, icon, invalidate) {
       input.removeAttribute('aria-activedescendant')
       if (input.value.trim()) active(0)
       updateClear()
-    }
-    function choose(p) {
-      if (!p) return
-      selected = p
-      const [x, z] = p.pose
-      const scale = p.lines ? Math.max(.7, Math.min(2.4, innerWidth * .66 / p.length)) : 1.85
-      Object.assign(chart.view, { x, z, scale })
-      input.value = name(p)
-      dismiss()
-      invalidate(p)
     }
     clear.onclick = () => {
       reset()
@@ -186,5 +186,5 @@ export function mapGuide(places, chart, icon, invalidate) {
     }
     return { space, focus, streetLabel, mark, signed }
   }
-  return { mount, reset, layout, focus: () => input.focus(), dismiss, get searching() { return !list.hidden } }
+  return { mount, reset, layout, choose, get selected() { return selected }, focus: () => input.focus(), dismiss, get searching() { return !list.hidden } }
 }

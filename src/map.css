@@ -286,3 +286,25 @@
     margin-top: 12px;
   }
 }
+
+/* A direct map link needs only the survey to pan and search. Keep the
+   existing progress bar until the other views are ready. */
+#app.openingMap :is(header, #controls, #bottom, #world) {
+  display: none;
+}
+#app #loading.overMap {
+  height: auto;
+  bottom: auto;
+  top: env(safe-area-inset-top);
+  background: none;
+  pointer-events: none;
+}
+#app #loading.overMap > :not([role='progressbar']) {
+  display: none;
+}
+#app #loading.overMap [role='progressbar'] {
+  width: 100%;
+  margin: 0;
+  height: 4px;
+  background: #11222655;
+}
