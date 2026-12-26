@@ -50,7 +50,7 @@ export default `
 51 66 54 pirozhok
 45 98 44 sloyka
 35 106 54 cheburek
-125 82 82 kruzhka
+124 82 121 kruzhka
 115 68 68 soktomat sokyabloko sokbereza gazirovka home-coffee home-barley home-cocoa home-kisel mors travyanoy
 101 326 101 dushes baikal tarhun chernoburatino
 83 167 174 korochki rest-korochki
@@ -77,7 +77,7 @@ export default `
 42 122 208 russkie
 80 228 165 sibirskie vareniki
 158 159 158 myach
-117 95 79 home-tea
+116 76 105 home-tea
 56 155 155 home-noodles home-pelmeni home-vareniki
 34 199 199 home-oats home-buckwheat home-rice home-semolina home-pancakes home-borsch home-shchi uha home-olivier
 44 199 199 home-pasta

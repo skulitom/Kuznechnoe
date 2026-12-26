@@ -22,11 +22,30 @@ const inside = shader => {
     uniform vec4 level;
     uniform float foam;
     uniform float film;
+    uniform float fizz;
     ` + shader.fragmentShader
 }
 const froth = `
     float speck = fract(sin(dot(floor(vInside * 900.), vec3(12.99, 78.23, 37.72))) * 43758.5);
     vec3 head = vec3(.9, .8, .58) * (.88 + .16 * speck);`
+
+// Columns of gas rise towards the free surface. Work in a plane
+// perpendicular to gravity, so tilting a bottle never tips the bubbles.
+const bubbles = `
+      if (fizz >= 0.) {
+        vec3 up = level.xyz;
+        vec3 across = normalize(cross(up, abs(up.x) > .9 ? vec3(0.,1.,0.) : vec3(1.,0.,0.)));
+        vec2 ring = vec2(dot(vInside, across), dot(vInside, cross(across, up)));
+        float lane = atan(ring.y, ring.x) * 5.093;
+        float pace = fract(sin(floor(lane) * 47.43 + 2.) * 718.5);
+        float tall = depth * 35. + fizz * (1.1 + 1.8 * pace) + 11. * pace;
+        vec2 d = vec2(fract(lane) - .5 + .13 * sin(tall * 4.), (fract(tall) - .5) * 3.);
+        float size = .06 + .073 * pace;
+        float edge = max(.02, fwidth(tall) * 3.);
+        float dotSize = 1. - smoothstep(size - edge, size + edge, length(d));
+        float light = .5 + .5 * clamp((d.y - d.x) / size, -1., 1.);
+        diffuseColor.rgb += dotSize * light * .39 * (1. - smoothstep(.09, .31, edge));
+      }`
 
 function liquidMaterial(color, opacity, uniforms, side) {
   // The flat surface would light up all at once under the sun.
@@ -50,7 +69,8 @@ function liquidMaterial(color, opacity, uniforms, side) {
       diffuseColor.rgb *= mix(1.5, 1.08, facing);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.25 + .1, line);
       diffuseColor.a = clamp(diffuseColor.a * mix(.8, 1., facing) + .2 * line, 0., 1.);
-      if (depth < foam) diffuseColor = vec4(head, 1.);`}`)
+      ${bubbles}
+      if (foam > .0005 && depth < foam + .0014 * (speck - .5)) diffuseColor = vec4(head, 1.);`}`)
   }
   material.customProgramCacheKey = () => top ? 'liquid, top' : 'liquid'
   return material
@@ -112,11 +132,11 @@ const world = new T.Vector3(), rise = new T.Vector3(), turn = new T.Matrix3(), s
 // `outline` is the outside as [height, radius] from the bottom up, in metres,
 // `brim` the height of its mouth and `full` that of an untouched drink. `set`
 // takes the share left.
-export function drinkIn(key, { outline, wall = .0022, brim = outline.at(-1)[0], full, color, opacity = 1, foam = 0, film = 0 }) {
+export function drinkIn(key, { outline, wall = .0022, brim = outline.at(-1)[0], full, color, opacity = 1, foam = 0, film = 0, fizzy = false }) {
   const [low] = outline[0]
   const cavity = outline.filter(([y, r]) => r > .002 && y <= brim).map(([y, r]) => [Math.min(brim - .0005, Math.max(low + wall, y)), r - wall])
   const { surface } = vessel(cavity, full), slosh = sloshing()
-  const uniforms = { level: { value: new T.Vector4(0, 1, 0, full) }, foam: { value: foam }, film: { value: 0 } }
+  const uniforms = { level: { value: new T.Vector4(0, 1, 0, full) }, foam: { value: foam }, film: { value: 0 }, fizz: { value: -1 } }
   const geometry = lathe(key + ' inside', [[cavity[0][0], 0], ...cavity, [cavity.at(-1)[0], 0]])
   const group = new T.Group(), { value: level } = uniforms.level
   const top = new T.Mesh(geometry, liquidMaterial(color, opacity, uniforms, T.BackSide)), body = new T.Mesh(geometry, liquidMaterial(color, opacity, uniforms, T.FrontSide))
@@ -125,6 +145,7 @@ export function drinkIn(key, { outline, wall = .0022, brim = outline.at(-1)[0], 
   group.add(top, body)
   let share = 1, known
   top.onBeforeRender = () => {
+    if (fizzy) uniforms.fizz.value = flow.still ? 0 : flow.time
     world.setFromMatrixPosition(top.matrixWorld)
     if (flow.still) slosh.settle()
     else if (slosh.step(flow.time, world)) flow.lively = true

@@ -11,6 +11,7 @@ import { bakedGood } from './bakeryModel.js'
 import { dishModel, inTins, openTin } from './dishModel.js'
 import { food, glasses, plated } from './foodPlan.js'
 import { block, foil, gloss, merge, milky, oval, paperBack, part, plain, round, smeared, solid, spare, speckle, swatch } from './foodParts.js'
+import { glassware } from './glassware.js'
 import { drinkIn, late } from './liquid.js'
 import { isSkewer } from './firePlan.js'
 import { onSkewer } from './skewerModel.js'
@@ -419,38 +420,13 @@ export const drinks = {
 const fullTo = { glass: .865, pet: .9, milk: .9, soda: .774 }
 function drinkFor(id, shape, [w, h]) {
   const [, color, opacity, film] = drinks[id], outline = shape === 'soda' ? sodaOutline.map(([y, r]) => [y * h, r]) : outlines[shape].map(([y, r]) => [y * h, r * w])
-  return drinkIn(shape, { outline, brim: shape === 'soda' ? h * .95 : h, full: h * fullTo[shape], color, opacity, film })
+  return drinkIn(shape, { outline, brim: shape === 'soda' ? h * .95 : h, full: h * fullTo[shape], color, opacity, film, fizzy: shape !== 'milk' && id !== 'shipovnik' })
 }
 // A paper label is as wide as its print, so it leaves the back of the bottle
 // to be seen through. It is turned a little to show the drink beside it.
 function paperLabel(name) {
   const { shape, size: [w, h], face: [wide, tall] } = packs[name], r = w * .506
   return part(new T.CylinderGeometry(r, r, tall, 20, 1, true, -wide / w, 2 * wide / w).translate(0, labelled[shape] * h + tall / 2, 0).rotateY(.36))
-}
-
-function glassware(id) {
-  const mug = id === 'kruzhka', [tint, color, opacity, film] = drinks[id]
-  const r = mug ? .041 : .034, h = mug ? .125 : .115, group = new T.Group(), top = [[h, r], [h + .001, r - .002], [h, r - .003]]
-  const drink = drinkIn(mug ? 'mug' : 'tumbler', { outline: [[.0098, r * .83], [h, r - .0008]], full: h - (mug ? .006 : .014), color, opacity, film, foam: mug ? .012 : 0 })
-  const wall = new T.LatheGeometry([[.001, r * .8], [.004, r * .92], ...top, [.012, r * .86], [.012, 0]].map(([y, a]) => new T.Vector2(a, y)), 36)
-  group.add(drink.group, drink.glass(tint, .2, wall))
-  // Tea is served in a glass holder, as on the trains.
-  if (id === 'home-tea') group.add(new T.Mesh(crumb.holder ??= holder(r), gloss()))
-  group.position.y = -h * .45
-  const wide = id === 'home-tea' ? 2 * r + .007 : 2 * r
-  return { group, show: drink.set, size: [wide, h, wide], grip: h * .45 }
-}
-
-function holder(r) {
-  const silver = 0xc2c5c8, shade = 0x85898d, band = (low, high, a) => solid([[low, a], [low, a + .0016], [high, a + .0016], [high, a]], silver)
-  const at = (a, y, out) => [out * sin(a), y, out * cos(a)], posts = 18, ear = 3.7
-  const wire = (radius, ...points) => part(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), 18, radius, 7), silver)
-  return merge([
-    solid([[-.0008, 0], [-.0008, r * .98], [.002, r + .003], [.006, r + .002]], silver), band(.005, .013, r - .001), band(.052, .06, r + .0004),
-    ...Array.from({ length: posts }, (_, i) => wire(.0011, at(i * 2 * PI / posts, .012, r + .0012), at((i + .5) * 2 * PI / posts, .032, r + .0026), at((i + 1) * 2 * PI / posts, .053, r + .0016))),
-    ...Array.from({ length: posts }, (_, i) => part(new T.SphereGeometry(.0021, 7, 5).translate(...at((i + .5) * 2 * PI / posts, .032, r + .0034)), shade)),
-    wire(.0026, at(ear, .056, r + .001), at(ear, .063, r + .02), at(ear, .045, r + .03), at(ear, .02, r + .021), at(ear, .011, r + .001)),
-  ])
 }
 
 // `show(left, open)` takes the portions still in this one. `hold` is the way
@@ -475,7 +451,7 @@ export function foodModel(id) {
     return { group: rod.group, rod, hold: ['rod'], lips: rod.tip, show() {} }
   }
   if (glasses.has(id)) {
-    const { group: glass, show, size: [w, h, d], grip } = glassware(id)
+    const { group: glass, show, h, grip } = glassware(id, drinks[id])
     group.add(glass)
     return { group, hold: ['wrap'], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }
   }

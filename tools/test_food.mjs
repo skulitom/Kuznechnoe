@@ -16,6 +16,7 @@ import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
 import { grocer } from '../src/grocer.js'
 import { grocerAngle, grocerBlocked, grocerLevel, grocerPoint, inGrocer, lot, openAllDay, shell } from '../src/grocerPlan.js'
+import { flow } from '../src/liquid.js'
 import { sloshing, vessel } from '../src/liquidPlan.js'
 import { installMarket } from '../src/marketInterior.js'
 import { inShop, shopBlocked } from '../src/marketPlan.js'
@@ -558,6 +559,26 @@ test('steam leaves with the tea cup and respects reduced motion', () => {
   assert.ok(steaming(Infinity))
   assert.ok(!steaming(.25))
   assert.ok(!steaming(Infinity, true))
+})
+
+test('bubbles rise in carbonated drinks and stay still with reduced motion', t => {
+  const saved = { ...flow }
+  t.after(() => Object.assign(flow, saved))
+  for (const id of ['gazirovka', 'kruzhka', 'kremsoda', 'home-tea', 'steklo']) {
+    const m = foodModel(id)
+    m.show(food(id).portions, false)
+    let surface
+    m.group.traverse(o => { if (o.isMesh && o.onBeforeRender !== T.Object3D.prototype.onBeforeRender) surface = o })
+    const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
+    surface.material.onBeforeCompile(shader)
+    const sparkling = ['gazirovka', 'kruzhka', 'kremsoda'].includes(id)
+    for (const still of [false, true]) {
+      flow.time = 21
+      flow.still = still
+      surface.onBeforeRender()
+      assert.equal(shader.uniforms.fizz.value, sparkling ? still ? 0 : 21 : -1, id)
+    }
+  }
 })
 
 test('drinks and the water pistol show the liquid left in the vessel', () => {
