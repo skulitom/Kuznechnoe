@@ -538,7 +538,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   if (hasOutskirts) novostroyekVerges({ data, H, V, frame, rod, cable, solid, plants })
   southRoadside({ data, frame, H, V, scene, rod, cable, solid, tops, plants, petals, surface, season, Batch, garageBatches, strip, gravel, roads, boulder })
   await breathe()
-  stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel })
+  stationPlots({ frame, H, brick: redWalls, rod, cable, solid, tops, plants, garageBatches, roadLookup, strip, gravel, Batch, scene, surface })
   dutyPost({ H, frame, rod, solid, tops, plants, petals, garageBatches, Batch, surface, scene, roadLookup })
   await breathe()
   if (data.buildings.some(([id]) => id === bendHouseId))

@@ -15,7 +15,13 @@ const batch = () => {
   return { faces, face: (points, tint, uv) => faces.push({ points, tint, uv }) }
 }
 const boards = batch(), brick = batch(), solid = batch(), roofs = [], boxes = [], flues = []
+const panes = batch(), attributes = {}, material = { userData: {} }
 railCottages({
+  scene: {}, surface: () => ({}),
+  Batch: class {
+    face(...args) { panes.face(...args) }
+    finish() { return { material, geometry: { setAttribute(key, a) { attributes[key] = a } } } }
+  },
   H, brick, solid, tops: { flues }, frame(...args) {
     const f = frame(...args)
     return { ...f, box: (u, h, v, w, dy, d) => boxes.push({ centre: f.local(u, h, v), w, dy, d }) }
@@ -35,12 +41,28 @@ const near = (x, y) => Math.abs(x - y) < 1e-5
 test('both station house windows are set into openings in the boarding', () => {
   const front = boards.faces.map(({ points }) => points.map(p => local(house, p)))
     .filter(row => row.length === 4 && row.every(([, , z]) => near(z, house.d / 2)))
-  const lights = solid.faces.map(({ points }) => points.map(p => local(house, p)))
+  const lights = panes.faces.map(({ points }) => points.map(p => local(house, p)))
     .filter(row => row.every(([, , z]) => near(z, house.d / 2 - .097)))
-  assert.equal(lights.length, 8)
-  for (const pane of lights) for (const [x, y] of pane) {
-    assert.ok(Math.abs(Math.abs(x) - 1.52) < .88 && y > .97 && y < 2.33)
-    assert.ok(!front.some(([[l, low], , [r, high]]) => l < x && x < r && low < y && y < high))
+  assert.equal(lights.length, 2)
+  for (const [[left, bottom], , [right, top]] of lights) {
+    assert.ok(near(Math.abs((left + right) / 2), 1.52) && near(right - left, 1.76))
+    assert.ok(near(bottom, .97) && near(top, 2.33))
+    assert.ok(!front.some(([[l, low], , [r, high]]) => l < right - .001 && left < r - .001 && low < top - .001 && bottom < high - .001))
+  }
+})
+
+test('station house windows carry a single room across the bars and use all four curtain patterns', () => {
+  assert.equal(panes.faces.length, 4 * cottages.length + 1)
+  assert.equal(material.userData.homeWindows, 'house')
+  assert.equal(attributes.room.count, panes.faces.length * 4)
+  assert.equal(attributes.roomAspect.count, attributes.room.count)
+  assert.equal(new Set(panes.faces.map(f => f.uv[1])).size, 4)
+  for (let i = 0; i < attributes.room.count; i += 4) {
+    // The narrow 84 cm rear sashes can light up but cannot show a full silhouette.
+    const [a, b, , d] = panes.faces[i / 4].points
+    const width = a.distanceTo(b)
+    assert.ok(near(attributes.roomAspect.getX(i), width < .85 ? 0 : width / a.distanceTo(d)))
+    for (let j = 1; j < 4; j++) assert.equal(attributes.room.getZ(i), attributes.room.getZ(i + j))
   }
 })
 

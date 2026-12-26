@@ -3,6 +3,10 @@ import { gardenHouses, workshops, byTracks, greenBox, spurPole, newPlots, former
 import { datum } from './stationPlan.js'
 import { gardenRoofs, officeApron, stationPaths, yardPoles } from './stationGardens.js'
 import { shedDoor } from './yardDoors.js'
+import { cottageWindows } from './villageHouses.js'
+import { dressings } from './cottagePanes.js'
+import { windowAspect } from './windowShadows.js'
+import { hash } from './fallenSticks.js'
 
 // Local +v faces the lane. Reset the footing at each plot so the end of
 // the long railway building and the workshops sit down into the slope.
@@ -15,10 +19,18 @@ function foundation(site, { H, frame }) {
   return f
 }
 
-function windowFrame({ box }, u, v, bottom, width, height, paint) {
+function glass(windows, p, u, v, bottom, w, h, dressing) {
+  const corner = p(u - w / 2, bottom, v), { x, z } = corner
+  const row = dressing ?? Math.floor(hash(x, z, 23) * dressings), lit = hash(x, z, 41)
+  windows.add([corner, p(u + w / 2, bottom, v), p(u + w / 2, bottom + h, v), p(u - w / 2, bottom + h, v)],
+    'plain', row, lit > .62 ? lit : lit * .5, windowAspect(w, h))
+}
+
+function windowFrame({ box, local }, u, v, bottom, width, height, paint, windows) {
   const mid = bottom + height / 2
   box(u, mid, v + 0.025, width + 0.15, height + 0.14, 0.085, paint)
-  box(u, mid, v + 0.072, width, height, 0.026, 0x364049)
+  if (windows) glass(windows, local, u, v + .085, bottom, width, height)
+  else box(u, mid, v + 0.072, width, height, 0.026, 0x364049)
   box(u, mid, v + 0.096, 0.049, height, 0.03, paint)
   box(u, mid + height * 0.23, v + 0.097, width, 0.046, 0.031, paint)
   box(u, bottom - 0.063, v + 0.079, width + 0.24, 0.064, 0.22, paint)
@@ -27,7 +39,7 @@ function windowFrame({ box }, u, v, bottom, width, height, paint) {
 // The two broad windows of the mapped timber house keep their original
 // positions. Carry the board joints across both openings at the same pitch.
 // Rebate depth, the little opening lights and the side door are estimates.
-function timberFront({ solid, garageBatches }, { local: p, box }, { w, d, eave, paint }, trim) {
+function timberFront({ solid, garageBatches }, { local: p, box }, { w, d, eave, paint }, trim, windows) {
   const v = d / 2, low = .97, high = 2.33, half = w / 2
   const panel = (l, r, a, b) => {
     const u = x => (x + half) / 2.64, t = y => (y - .19) / 2.6
@@ -48,15 +60,9 @@ function timberFront({ solid, garageBatches }, { local: p, box }, { w, d, eave, 
     }
     solid.face([at(-.88, high, 0), at(.88, high, 0), at(.88, high, -.12), at(-.88, high, -.12)], 0x827a6b)
     box(u, 1.65, v - .134, 1.77, 1.37, .052, 0xbab19c)
-    // Slightly different reflections under the transom. One narrow
-    // ventilator at the outside corner of each sash.
-    for (const k of [-1, 1]) {
-      const l = k < 0 ? -.82 : .041, r = k < 0 ? -.041 : .82
-      const glass = (a, b, tint) => solid.face([at(l, a, -.097), at(r, a, -.097),
-        at(r, b, -.097), at(l, b, -.097)], tint)
-      glass(1.04, 1.928, k * u > 0 ? 0x3f4948 : 0x374142)
-      glass(1.99, 2.27, k * u > 0 ? 0x536268 : 0x505e60)
-    }
+    // A geranium in one window and books in the other. The projecting
+    // transoms and small ventilators stand in front of the glass.
+    glass(windows, p, u, v - .097, low, 1.76, high - low, u < 0 ? 1 : 3)
     box(u, 1.65, v - .076, .078, 1.34, .079, trim)
     box(u, 1.959, v - .071, 1.75, .059, .086, trim)
     box(u + Math.sign(u) * .493, 2.13, v - .068, .046, .292, .07, trim)
@@ -120,7 +126,7 @@ function chimney({ solid, brick, tops }, p, { w, d, eave, rise }) {
   tops?.flues?.push(p(u, cap + .1, v))
 }
 
-function cottage(context, site, i) {
+function cottage(context, site, i, windows) {
   const { solid, rod, frame, garageBatches: batches } = context
   const { w, d, paint, eave, rise } = site
   const large = site === byTracks[0]
@@ -134,7 +140,7 @@ function cottage(context, site, i) {
     batches.boards.face([a(0.19), b(0.19), b(eave), a(eave)], paint, [0, 0, 0, u, v, u, v, 0])
   }
   for (const k of [-1, 1]) {
-    if (large && k === 1) timberFront(context, f, site, trim)
+    if (large && k === 1) timberFront(context, f, site, trim, windows)
     else wall(h => p(-w / 2, h, k * d / 2), h => p(w / 2, h, k * d / 2), w)
     wall(h => p(k * w / 2, h, -d / 2), h => p(k * w / 2, h, d / 2), d)
     // Continue the siding into the gable, with a cover board at the joint.
@@ -164,10 +170,10 @@ function cottage(context, site, i) {
   else {
     shedDoor(frame(...p(-w * 0.233, 0.21, v), site.a), batches, 0.92, 1.95, paint, i, true)
     box(-w * 0.233, 0.11, v + 0.26, 1.29, 0.21, 0.62, 0x857d6b)
-    windowFrame(f, w * 0.19, v, 0.93, w * 0.25, 1.16, trim)
+    windowFrame(f, w * 0.19, v, 0.93, w * 0.25, 1.16, trim, windows)
   }
-  windowFrame(side, -d * 0.19, 0, 0.94, 1.02, 1.14, trim)
-  for (const k of [-1, 1]) windowFrame(back, k * w / 4, 0, 0.91, 0.84, 1.19, trim)
+  windowFrame(side, -d * 0.19, 0, 0.94, 1.02, 1.14, trim, windows)
+  for (const k of [-1, 1]) windowFrame(back, k * w / 4, 0, 0.91, 0.84, 1.19, trim, windows)
   chimney(context, p, site)
 }
 
@@ -364,7 +370,9 @@ function orchard({ plants, roadLookup, H }) {
 export function railCottages(context) {
   stationOutbuilding(context)
   // The duty office stands on the second plot, see dutyPost.js.
-  for (const [i, site] of [byTracks[0], null, ...gardenHouses].entries()) if (site) cottage(context, site, i)
+  const windows = cottageWindows(context)
+  for (const [i, site] of [byTracks[0], null, ...gardenHouses].entries()) if (site) cottage(context, site, i, windows)
+  windows.finish('station cottages')
   for (const [i, site] of workshops.entries()) workshop(context, site, i)
   feeder(context)
   approaches(context)

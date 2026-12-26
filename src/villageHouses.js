@@ -75,8 +75,8 @@ export const third = (k, l = 0, r = 1, lo = 0, hi = 1) => [[l, lo], [r, lo], [r,
 const sashOf = { sash: 0, plain: 1, cross: 2 }
 const doorOf = { door: 0x6d4a35, dark: 0x2c2925, green: 0x8a9a8e }
 
-// `rand` is the stream of the street that builds, so that its scenery stays the same.
 const drawn = new WeakMap()
+const pictures = (scene, surface) => drawn.get(scene) ?? drawn.set(scene, [surface(768, 256, masonry), surface(768, 256 * dressings, sashes)]).get(scene)
 const coats = new WeakMap()
 // The picture of brick and plaster is painted once for all the walls that use it.
 export const coatPaint = surface => away(surface, 'coatPaint')(1024, 1024, render)
@@ -94,8 +94,29 @@ export function pieces(long, high, holes) {
   return out
 }
 
+// One picture of the dressed sashes shared by the village streets and the station.
+// Keep each room in a single quad so light and movement continue across its bars.
+export function cottageWindows({ Batch, scene, surface }) {
+  const panes = new Batch(), rooms = [], aspects = []
+  function add(points, kind, row, glow, aspect) {
+    const uv = third(sashOf[kind], 0, 1, 1 - (row + .996) / dressings, 1 - (row + .004) / dressings)
+    panes.face(points, 0xffffff, uv)
+    rooms.push(-.5, .5, glow, .5, .5, glow, .5, -.5, glow, -.5, -.5, glow)
+    aspects.push(aspect, aspect, aspect, aspect)
+  }
+  function finish(name) {
+    const glazing = panes.finish(scene, pictures(scene, surface)[1], onTrim)
+    glazing.name = name + ' windows'
+    glazing.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))
+    glazing.geometry.setAttribute('roomAspect', new T.Float32BufferAttribute(aspects, 1))
+    glazing.material.userData.homeWindows = 'house'
+  }
+  return { add, finish }
+}
+
+// `rand` is the stream of the street that builds, so that its scenery stays the same.
 export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBatches, Batch, surface, scene }, rand) {
-  const stone = new Batch(), panes = new Batch(), rooms = [], aspects = []
+  const stone = new Batch(), windows = cottageWindows({ Batch, scene, surface })
   // Only streets with brick or plaster pay for its picture.
   let plaster
   const coat = { face: (...face) => (plaster ??= new Batch()).face(...face) }, { boards, metal } = garageBatches
@@ -120,11 +141,8 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
       f.box(u, y, deep, w + .2, tall + .2, .07, trim)
       const lit = rand(), glow = lit > .62 ? lit : lit * .5
       const row = head > h.eave ? 0 : floor(lit * 53) % dressings
-      const uv = third(sashOf[kind], 0, 1, 1 - (row + .996) / dressings, 1 - (row + .004) / dressings)
-      panes.face(quad(f, u - w / 2, u + w / 2, sill, head, deep + .04), 0xffffff, uv)
-      rooms.push(-.5, .5, glow, .5, .5, glow, .5, -.5, glow, -.5, -.5, glow)
       const aspect = head > h.eave ? 0 : windowAspect(w, tall)
-      aspects.push(aspect, aspect, aspect, aspect)
+      windows.add(quad(f, u - w / 2, u + w / 2, sill, head, deep + .04), kind, row, glow, aspect)
       f.box(u, sill - .1, deep + .06, w + .3, .05, .16, trim)
       // Old houses have a carved board over the window.
       if (kind === 'sash') { f.box(u, head + .2, deep + .03, w + .34, .16, .08, trim); f.box(u, head + .31, deep + .05, w * .6, .08, .08, trim) }
@@ -442,15 +460,11 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
 
   function finish(name) {
     // Both pictures are drawn once for all the streets.
-    const [courses, frames] = drawn.get(scene) ?? drawn.set(scene, [surface(768, 256, masonry), surface(768, 256 * dressings, sashes)]).get(scene)
+    const [courses] = pictures(scene, surface)
     if (plaster) plaster.finish(scene, coatPicture(scene, surface), {}, true).name = name + ' brick and plaster'
     const masonwork = stone.finish(scene, courses, {}, true)
     masonwork.name = name + ' masonry'
-    const glazing = panes.finish(scene, frames, onTrim)
-    glazing.name = name + ' windows'
-    glazing.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))
-    glazing.geometry.setAttribute('roomAspect', new T.Float32BufferAttribute(aspects, 1))
-    glazing.material.userData.homeWindows = 'house'
+    windows.finish(name)
   }
   return { stone, coat, mason, at, tone, quad, wall, house, lean, fence, bed, poles, finish }
 }
