@@ -167,7 +167,7 @@ export function floorGeometry(kind, shape = 0, small = false) {
 }
 
 // One material for all of it. `trait` holds how mossy a thing is, its shade, its
-// wood and a number of its own.
+// wood or mineral and a number of its own.
 export const mossGLSL = `
   // The same feathery moss as on the ground around.
   vec3 mossy(vec2 p,float tuft,float autumn){
@@ -211,8 +211,15 @@ function floorMaterial(season, fade, assets) {
       }else if(vSkin<2.5){
         vec3 grain=texture2D(crust,lieP.yz*.42).rgb*w.x+texture2D(crust,lieP.xz*.42).rgb*w.y+texture2D(crust,lieP.xy*.42).rgb*w.z;
         vec3 pits=texture2D(pitted,lieP.yz*.9).rgb*w.x+texture2D(pitted,lieP.xz*.9).rgb*w.y+texture2D(pitted,lieP.xy*.9).rgb*w.z;
-        c=mix(vec3(.17,.155,.146),vec3(.33,.292,.265),lump)*(.3+1.6*pits.g)*(.5+fine);
-        relief=.03*small+.012*fine+.05*pits.g;
+        // From dark gneiss through grey granite to coarse pink feldspar.
+        // A pale quartz seam follows the stone round its sides. The small
+        // fragments keep the parent colour but break at different angles.
+        vec3 matrix=mix(vec3(.112,.116,.127),vec3(.252,.242,.221),smoothstep(.09,.42,vTrait.z));
+        matrix=mix(matrix,vec3(.337,.209,.166),smoothstep(.58,.91,vTrait.z));
+        float joint=lieUv.x+lieUv.y*(1.4*vTrait.w-.7)+.12*(lump-.5)+.035*(small-.5);
+        float quartz=close*(1.-smoothstep(.012,.048,abs(joint+2.6*(vTrait.w-.5))));
+        c=mix(matrix*(.68+.64*lump),vec3(.51,.49,.45),.72*quartz)*(.3+1.6*pits.g)*(.5+fine);
+        relief=.03*small+.012*fine+.05*pits.g+.004*quartz;
         // Grey-green lichen in round patches.
         c=mix(c,vec3(.33,.36,.3)*(.5+1.1*grain.g),.75*smoothstep(.42,.62,grain.g+.35*(small-.5)));
       }else if(vSkin<3.5){
@@ -304,10 +311,11 @@ export function woodFloorView(scene, camera, things, season, small, assets) {
       const mesh = meshes.get(p.kind + p.shape)
       if (mesh.count === count) continue
       tilt.set(0, p.yaw, p.kind === 'log' ? atan2(p.to - p.from, p.length) : 0)
-      if (p.kind === 'boulder') size.set(p.size, p.height, p.size)
+      if (p.kind === 'boulder') size.set(p.size, p.height, p.depth)
       else size.setScalar(p.size)
       matrix.compose(at.set(p.x, p.y, p.z), turn.setFromEuler(tilt), size)
-      mesh.geometry.attributes.trait.setXYZW(mesh.count, mossiness[p.kind](p), .82 + .36 * dice(p.seed * 90), p.kind === 'log' ? woods.indexOf(logShapes[p.shape].wood) : p.kind === 'stump' ? p.shape : 0, p.seed)
+      const substance = p.kind === 'log' ? woods.indexOf(logShapes[p.shape].wood) : p.kind === 'boulder' ? p.mineral : p.shape
+      mesh.geometry.attributes.trait.setXYZW(mesh.count, mossiness[p.kind](p), .82 + .36 * dice(p.seed * 90), substance, p.seed)
       mesh.setMatrixAt(mesh.count++, matrix)
     }
     for (const mesh of meshes.values()) {

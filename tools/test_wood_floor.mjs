@@ -3,6 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { Raycaster, Scene, Vector3 } from 'three'
 import { eastGrade } from '../src/eastRidge.js'
 import { readTown } from './townData.mjs'
 import { treeIndex } from '../src/fallenSticks.js'
@@ -14,7 +15,7 @@ import { openGround } from '../src/outskirts.js'
 import { roadIndex } from '../src/roads.js'
 import { channels } from '../src/streams.js'
 import { walker } from '../src/walk.js'
-import { floorGeometry } from '../src/woodFloorModel.js'
+import { floorGeometry, woodFloorView } from '../src/woodFloorModel.js'
 import { anthill, anthillTop, boulderShapes, boulderTop, logShapes, stumpShapes, trunkRadius, woodFloor } from '../src/woodFloorPlan.js'
 
 const bytes = path => {
@@ -113,6 +114,29 @@ test('the models are as high as the ground you walk on', () => {
     const g = floorGeometry(kind, 0, small)
     assert.ok(Array.from(g.attributes.position.array).every(Number.isFinite))
     assert.ok(g.index.count / 3 < (small ? 900 : 1500), `${kind} has ${g.index.count / 3} triangles`)
+  }
+})
+
+test('boots meet the rendered sides of narrow and broad boulders, even after turning', () => {
+  const stones = kinds('boulder')
+  const samples = Array.from({ length: boulderShapes }, (_, shape) =>
+    [.7, .98].map(ratio => stones.find(p => p.shape === shape && p.size > 1 && abs(p.depth / p.size - ratio) < .02)))
+  assert.ok(samples.flat().every(Boolean))
+  for (const small of [false, true]) {
+    const scene = new Scene(), ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+    woodFloorView(scene, { position: new Vector3() }, { near: () => samples.flat() }, { value: new Vector3() }, small).draw(0)
+    const batches = scene.children.filter(m => m.name === 'boulder')
+    assert.equal(batches.length, boulderShapes)
+    for (const [shape, pair] of samples.entries()) for (const p of pair) {
+      const c = cos(p.yaw), s = sin(p.yaw)
+      for (const [u, v] of [[0, 0], [-.37, .44], [.63, -.2], [.1, .55]]) {
+        const x = p.x + u * p.size * c + v * p.depth * s, z = p.z - u * p.size * s + v * p.depth * c
+        ray.ray.origin.set(x, p.y + 3, z)
+        const [hit] = ray.intersectObject(batches[shape])
+        assert.ok(hit && abs(hit.point.y - things.level(x, z, -Infinity)) < .07, `shape ${shape} at ${u} ${v}`)
+        assert.ok(abs(batches[shape].geometry.attributes.trait.getZ(hit.instanceId) - p.mineral) < 1e-6)
+      }
+    }
   }
 })
 

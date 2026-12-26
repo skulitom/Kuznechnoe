@@ -18,14 +18,26 @@ export const stumpShapes = [{ radius: .23, height: .34 }, { radius: .2, height: 
 export const boulderShapes = 4
 export const anthill = { radius: 1.1, height: .86 }
 
-// The outline and the top of a boulder of about one metre across each way, as seen
-// from above. The model is made from the same numbers that are walked on.
+// Local radii, before scaling and turning each stone. Leave the buried skirt
+// inside the gap allowed for tree trunks, even on the largest erratics.
 export function boulderRim(shape, turn) {
-  return 1 + .13 * sin(2 * turn + 1.9 * shape) + .08 * sin(3 * turn + 4.1 * shape) + .045 * sin(5 * turn + 2.3 * shape) + .02 * sin(9 * turn + shape)
+  const x = cos(turn), z = sin(turn)
+  if (shape === 0) return .97 + .065 * x + .04 * sin(3 * turn + .7) + .012 * sin(7 * turn)
+  if (shape === 2) return min(.91 / abs(x + .11 * z), .73 / abs(z - .06 * x), 1.35 / (abs(x) + abs(z)), 1.08) + .012 * sin(7 * turn)
+  if (shape === 3) return min(1.08, .97 + .12 * sin(3 * turn + 1) + .05 * sin(5 * turn), .79 / abs(x - .28 * z))
+  return min(1.09, 1 + .13 * sin(2 * turn + 1.9) + .08 * sin(3 * turn + 4.1) + .045 * sin(5 * turn + 2.3) + .02 * sin(9 * turn + 1))
 }
 export function boulderTop(shape, u, v) {
   const out = hypot(u, v) / boulderRim(shape, atan2(v, u))
   if (out >= 1) return -Infinity
+  // An ice-smoothed back, a low slab bevelled round the edges, and a
+  // block with one shoulder broken away along a slanting joint.
+  if (shape === 0) return (1.06 + .13 * u - .08 * v) * sqrt(1 - out ** 2.4)
+  if (shape === 2) return min(.81 + .09 * u - .12 * v, 1.28 * sqrt(1 - out ** 5))
+  if (shape === 3) {
+    const split = min(1, max(0, (u - .28 * v - .12) / .29))
+    return min(1.22 * sqrt(1 - out ** 4), 1.09 + .11 * u + .14 * v - .33 * split, 1.41 + .74 * u)
+  }
   // Ice and frost have split pieces off, so a few flat faces cut the round stone.
   let top = 1.16 * (1 - out ** 5) ** .5 + .05 * sin(5.1 * u + shape) * cos(4.7 * v - shape) * (1 - out)
   for (let k = 0; k < 5; k++) {
@@ -75,6 +87,7 @@ export function woodFloor(woods, soil, clear = () => true, streams = [], grown =
   function boulders(found, x, z, i, j) {
     // A big one, and smaller stones that split from it or gathered round it.
     const count = 1 + floor(3.6 * hash(i, j, 41) ** 1.6), biggest = .5 + 1.15 * hash(x, z, 42) ** 2
+    const mineral = hash(x, z, 59) // Smaller fragments keep the parent stone's colour.
     for (let n = 0; n < count; n++) {
       const size = n ? .24 + .34 * hash(x, z, 43 + n) : biggest, turn = 2 * PI * hash(x, z, 47 + n), away = n ? 1.2 * (biggest + size) + .1 + .7 * hash(x, z, 51 + n) : 0
       const a = x + cos(turn) * away, b = z + sin(turn) * away, around = [0, 1, 2, 3].map(k => soil(a + size * .7 * cos(k * PI / 2), b + size * .7 * sin(k * PI / 2)))
@@ -82,8 +95,9 @@ export function woodFloor(woods, soil, clear = () => true, streams = [], grown =
         if (n) continue
         return
       }
-      const height = size * (.55 + .32 * hash(a, b, 55))
-      found.push({ kind: 'boulder', shape: floor(4 * hash(a, b, 56)), size, height, x: a, z: b, y: min(...around) - .06 * size, yaw: 2 * PI * hash(a, b, 57), seed: hash(a, b, 58), reach: 1.2 * size, solid: [] })
+      const height = size * (.55 + .32 * hash(a, b, 55)), depth = size * (.69 + .31 * hash(a, b, 60))
+      found.push({ kind: 'boulder', shape: floor(boulderShapes * hash(a, b, 56)), size, depth, height, mineral,
+        x: a, z: b, y: min(...around) - .06 * size, yaw: 2 * PI * hash(a, b, 57), seed: hash(a, b, 58), reach: 1.2 * size, solid: [] })
     }
   }
 
@@ -182,7 +196,7 @@ export function woodFloor(woods, soil, clear = () => true, streams = [], grown =
       return abs(a) < wide ? p.from + (p.to - p.from) * t + r * sqrt(1 - (a / wide) ** 2) : -Infinity
     }
     if (p.kind === 'boulder') {
-      const c = cos(p.yaw), s = sin(p.yaw), h = boulderTop(p.shape, (u * c - v * s) / p.size, (u * s + v * c) / p.size)
+      const c = cos(p.yaw), s = sin(p.yaw), h = boulderTop(p.shape, (u * c - v * s) / p.size, (u * s + v * c) / p.depth)
       return p.y + p.height * h
     }
     if (p.kind === 'stump') return hypot(u, v) < p.radius + .06 ? p.y + p.height : -Infinity
@@ -229,7 +243,7 @@ export function woodFloor(woods, soil, clear = () => true, streams = [], grown =
           const t = p.solid.length ? .38 : .28, r = p.foot + (p.tip - p.foot) * t, a = p.x + p.dx * p.length * (t - .5), b = p.z + p.dz * p.length * (t - .5), y = p.from + (p.to - p.from) * t + r
           if (y - soil(a, b) > .22 && y - soil(a, b) < .8) rows.push({ x: a, z: b, y, a: atan2(p.dz, p.dx), width: .36 * p.length, slope: (p.to - p.from) / p.length, edge: .02 })
         } else if (p.kind === 'stump') rows.push({ x: p.x, z: p.z, y: p.y + p.height, a: p.yaw, width: .68, edge: .02 })
-        else if (p.kind === 'boulder' && p.height > .3 && p.height < .72) rows.push({ x: p.x, z: p.z, y: top(p, p.x, p.z), a: p.yaw, width: .7 + .5 * p.size, edge: .5 * p.size })
+        else if (p.kind === 'boulder' && p.height > .3 && p.height < .72) rows.push({ x: p.x, z: p.z, y: top(p, p.x, p.z), a: p.yaw, width: .7 + .5 * p.size, edge: .5 * p.depth })
       })
       // Looking a little down, at the forest floor ahead.
       return rows.map(row => ({ ...row, pitch: -.05 }))
