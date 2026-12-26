@@ -58,6 +58,7 @@ export const junctions = {
   parkNorth: [1475.7, -98.4],
   parkEast: [1500.6, -70.2],
   kennelLane: [1251.4, 201.8],
+  kennelVerge: [1246.3, 202.2],
   shedBend: [1246.4, 178.6],
   lowerGate: [1252, 220.4],
 }
@@ -159,8 +160,8 @@ const links = [
     [1473, -74.5], [1469, -78.7], [1467.5, -83]],
   // Past the wire of the dog run, then back on the other side of the lane.
   ['kennelLane', 'lowerGate', 'gravel', [1252.1, 206], [1253.8, 214.1], [1254, 218.9]],
-  ['lowerGate', 'shedBend', 'grass', [1249.6, 218.4], [1247.1, 210.3],
-    [1244.8, 202.2], [1243.4, 190.5], [1244.4, 181.2]],
+  ['lowerGate', 'kennelVerge', 'grass', [1249.6, 218.4], [1247.1, 210.3]],
+  ['kennelVerge', 'shedBend', 'grass', [1243.4, 190.5], [1244.4, 181.2]],
   ['shedBend', 'kennelLane', 'gravel', [1247.5, 180.8], [1249.2, 190], [1250.4, 196]],
 ]
 
