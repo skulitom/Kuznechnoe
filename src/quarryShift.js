@@ -139,7 +139,7 @@ export function syncSpareJaw(button, bits, others) {
   if (button.disabled === !ready && button.textContent) return
   button.disabled = !ready
   button.textContent = ready ? tr('Вдвоём · Вторая проба', 'Together · Cut the other edge') :
-    tr('Для второго скола встаньте у весов вдвоём', 'For a second cut, stand together at the scales')
+    tr('Второй скол · Встаньте у весов вдвоём', 'Second cut · Stand together at the scales')
 }
 
 function weighing(bits, bag) {
