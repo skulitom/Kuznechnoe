@@ -21,6 +21,7 @@ export function courtWinter(shader, season, assets, before = '#include <alphamap
     )
   shader.fragmentShader =
     common +
+    // The gravel also serves Gagarina when the court itself is absent.
     `
     #ifdef TERRAIN_GRIT
       #define courtGrit fragments
@@ -28,6 +29,19 @@ export function courtWinter(shader, season, assets, before = '#include <alphamap
       uniform sampler2D courtGrit;
     #endif
     uniform vec3 courtWeather;
+` +
+    courtThaw +
+    shader.fragmentShader.replace(
+      before,
+      `
+      if(courtWeather.z>.01 && ${within}abs(courtXY.x-7.)<32. && abs(courtXY.y-21.)<30.){
+        diffuseColor.rgb=mix(diffuseColor.rgb,thaw(courtXY,diffuseColor.rgb),courtWeather.z);
+      }
+      ${before}`,
+    )
+}
+
+export const courtThaw = `
     float band(float a, float b, float s, float x) {
       return smoothstep(a-s,a,x)*(1.-smoothstep(b,b+s,x));
     }
@@ -108,13 +122,4 @@ export function courtWinter(shader, season, assets, before = '#include <alphamap
       float fade=band(-18.,33.,6.,x)*band(-2.,45.,5.,y);
       return mix(original,cover,fade);
     }
-    ` +
-    shader.fragmentShader.replace(
-      before,
-      `
-      if(courtWeather.z>.01 && ${within}abs(courtXY.x-7.)<32. && abs(courtXY.y-21.)<30.){
-        diffuseColor.rgb=mix(diffuseColor.rgb,thaw(courtXY,diffuseColor.rgb),courtWeather.z);
-      }
-      ${before}`,
-    )
-}
+    `

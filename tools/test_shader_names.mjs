@@ -151,6 +151,7 @@ test('terrain specializations match fresh assembly and preserve custom Lambert s
   const map = new T.Texture(), season = { value: new T.Vector3() }
   const assets = new Proxy({}, { get: () => map })
   const { samples } = turf(new T.Scene(), new Int16Array(57 ** 2), map, season, assets, map, map, { map })
+  const helpers = ['thaw', 'creekGrove', 'imprints'], used = new Set()
   for (const { material } of samples) {
     function compile(prefix = '') {
       const { vertexShader, fragmentShader } = T.ShaderLib.lambert
@@ -167,5 +168,13 @@ test('terrain specializations match fresh assembly and preserve custom Lambert s
     assert.equal(original.uniforms.base.value, 2)
     assert.equal(original.uniforms.grits.value, map)
     assert.deepEqual(compile(), original)
+    for (const name of helpers) {
+      const calls = original.fragmentShader.match(new RegExp(`\\b${name}\\s*\\(`, 'g')) ?? []
+      if (calls.length) {
+        assert.ok(calls.length > 1, `${name} needs both a definition and a caller`)
+        used.add(name)
+      }
+    }
   }
+  assert.deepEqual(used, new Set(helpers))
 })

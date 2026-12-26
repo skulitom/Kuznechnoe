@@ -7,7 +7,7 @@ import { knollGround, knollLight } from './knollGround.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves } from './forestFloor.js'
 import { groveGLSL } from './creekWood.js'
-import { courtOnGround } from './courtWinter.js'
+import { courtOnGround, courtThaw } from './courtWinter.js'
 import { terrainSurface } from './terrainSurface.js'
 import * as T from 'three'
 import { tileBounds } from './terrainGrid.js'
@@ -19,6 +19,22 @@ export { sky } from './sky.js'
 export { water } from './lakeSurface.js'
 export { forest, plantForest } from './forestScene.js'
 export { verges } from './verges.js'
+
+// Include the helpers in the draft so placeWork counts their cost. Once the
+// places are known, leave out whole definitions with no remaining callers.
+const localHelpers = [
+  [courtThaw, /\b(?:thaw|band)\s*\(/],
+  [snowPrints, /\b(?:imprints|snowTracks)\b/],
+  [groveGLSL, /\bcreekGrove\b/],
+]
+function localSurface(source, keep, places) {
+  let text = withPlaces(source, keep, places)
+  for (const [helper, used] of localHelpers) {
+    const rest = text.replace(helper, '')
+    if (!used.test(rest)) text = rest
+  }
+  return text
+}
 
 export function turf(scene, heights, ground, season, assets, cover, tracks, shade) {
   cover.minFilter = cover.magFilter = T.NearestFilter
@@ -88,12 +104,12 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
       if (s.vertexShader === vertexShader && s.fragmentShader === fragmentShader) {
         Object.assign(s.uniforms, draft.uniforms)
         s.vertexShader = draft.vertexShader
-        fragment ??= withPlaces(draft.fragmentShader, keep, everywhere)
+        fragment ??= localSurface(draft.fragmentShader, keep, everywhere)
         s.fragmentShader = fragment
       } else {
         // A caller supplied a different shader. The draft offsets no longer apply.
         surface(s)
-        s.fragmentShader = withPlaces(s.fragmentShader, keep)
+        s.fragmentShader = localSurface(s.fragmentShader, keep)
       }
     }
     return mat
