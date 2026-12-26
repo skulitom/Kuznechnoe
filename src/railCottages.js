@@ -116,6 +116,45 @@ function stationOutbuilding({ frame, rod, garageBatches, strip, gravel }) {
   strip(gravel, [formerToilets.point(.5, 5.86), [870.4, 1150.5]], 1.48, .038, 0x998c7b, 2.68)
 }
 
+// Five high industrial lights on each side of the two Zavodskaya halls.
+// Keep the original spans and brick courses. The glazing bars and depth
+// of the reveals are estimates, with a darker row below the transom.
+function highWindows({ frame, solid }, site, side, height, panels, colour, p) {
+  const x = side * site.w / 2, end = site.d / 2, mid = height - 1.53
+  const masonry = (l, r, low, high) => {
+    const a = (l + end) / 4.2, b = (r + end) / 4.2
+    const v = y => (y - .19) * height / ((height - .19) * 3.2)
+    panels.face([p(x, low, l), p(x, low, r), p(x, high, r), p(x, high, l)], colour,
+      [a, v(low), b, v(low), b, v(high), a, v(high)])
+  }
+  masonry(-end, end, .19, mid - .65)
+  masonry(-end, end, mid + .65, height)
+  const paint = [0x455256, 0x515e61, 0x424e50, 0x4c5859]
+  let left = -end
+  for (let j = -2; j <= 2; j++) {
+    const z = site.d * j / 5
+    masonry(left, z - 1.91, mid - .65, mid + .65)
+    left = z + 1.91
+    const { box, local } = frame(...p(x, mid, z), site.a - side * Math.PI / 2)
+    box(0, 0, -.196, 3.83, 1.31, .083, 0x9e9b8c)
+    box(0, -.642, -.015, 4, .103, .421, 0xbeb59f)
+    for (const k of [-1, 1]) {
+      const edge = (y, d) => local(k * 1.91, y, d)
+      solid.face([edge(-.65, 0), edge(-.65, -.18), edge(.65, -.18), edge(.65, 0)], 0x9d9789)
+    }
+    solid.face([local(-1.91, .65, 0), local(1.91, .65, 0), local(1.91, .65, -.18), local(-1.91, .65, -.18)], 0x7d7568)
+    for (let col = 0; col < 4; col++) {
+      const u = (col - 1.5) * .91, tone = paint[(j + 2 + col * 3) % 4]
+      const glass = (a, b, tint) => solid.face([
+        local(u - .429, a, -.14), local(u + .429, a, -.14), local(u + .429, b, -.14), local(u - .429, b, -.14),
+      ], tint)
+      glass(-.545, .126, tone)
+      glass(.184, .545, tone + 0x15191b)
+    }
+  }
+  masonry(left, end, mid - .65, mid + .65)
+}
+
 function workshop(context, site, i) {
   const { brick, garageBatches, frame } = context
   const { box, local: p } = foundation(site, context)
@@ -131,13 +170,9 @@ function workshop(context, site, i) {
   }
   for (const k of [-1, 1]) {
     wall(y => p(-x, y, k * z), y => p(x, y, k * z), w)
-    wall(y => p(k * x, y, -z), y => p(k * x, y, z), d)
-    if (i < 2) {
-      for (let j = -2; j <= 2; j++) {
-        box(k * x, h - 1.53, d * j / 5, 0.11, 1.3, 3.82, 0xbeb59f)
-        box(k * (x + 0.06), h - 1.53, d * j / 5, 0.051, 1.09, 3.64, 0x475357)
-        for (const r of [-1, 0, 1]) box(k * (x + 0.09), h - 1.53, d * j / 5 + r * 0.91, 0.045, 1.13, 0.056, 0x9e9b8c)
-      }
+    if (i >= 2) wall(y => p(k * x, y, -z), y => p(k * x, y, z), d)
+    else {
+      highWindows(context, site, k, h, panels, color, p)
       for (let j = 0; j <= 5; j++)
         box(w * (j / 5 - 0.5), h / 2, k * z, 0.35, h, 0.27, pale ? 0xb5aa96 : 0x905039)
       box(k * x * 0.6, h + 0.56, z * 0.62, 0.98, 1.44, 1.02, 0x655e53)
@@ -149,7 +184,17 @@ function workshop(context, site, i) {
     p(-x - 0.24, h + 0.14, z + 0.24), 0x6e706e)
   for (const u of i < 2 ? [-w / 5, w / 5] : [0]) {
     shedDoor(frame(...p(u, 0.15, z), site.a), garageBatches, i < 2 ? 4.34 : 2.22, h * 0.73, 0x646863, i)
-    box(u, h * 0.73 + 0.43, z + 0.39, i < 2 ? 4.85 : 2.76, 0.15, 1.02, 0x77786b)
+    const hood = h * .73 + .43
+    box(u, hood, z + 0.39, i < 2 ? 4.85 : 2.76, 0.15, 1.02, 0x77786b)
+    if (i < 2) {
+      // Tie the wide loading hoods back to the wall outside both leaves.
+      box(u, hood - .065, z + .906, 4.87, .091, .039, 0x504f48)
+      for (const k of [-1, 1]) {
+        const post = u + k * 2.29
+        box(post, hood - .424, z + .034, .118, .798, .076, 0x565449)
+        context.rod(p(post, hood - .704, z + .043), p(post, hood - .064, z + .807), .041, 0x484b43)
+      }
+    }
   }
 }
 
