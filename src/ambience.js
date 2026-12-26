@@ -1,4 +1,5 @@
 import { asset } from './assets.js'
+import { dialogue } from './dialogue.js'
 import { inSlices, inTurns } from './frameBudget.js'
 import { raining, roofRunoff } from './conditions.js'
 import { groundRoll, quarryReport } from './quarryAudio.js'
@@ -387,7 +388,7 @@ export function capSound(context, valve) {
   return buffer
 }
 
-export function walkAmbience(data, state, notify, earHeight = () => 0, ground = footing(data), pools) {
+export function walkAmbience(data, state, notify, earHeight = () => 0, ground = footing(data), pools, subtitles) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data), humsAt = humMap(data)
   const draining = roofRunoff()
@@ -410,6 +411,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     return context.decodeAudioData(await response.arrayBuffer())
   }
   const foley = walkFoley(decode)
+  const voices = subtitles && dialogue(state, decode, () => active && volume > 0 && { context, master }, subtitles)
   let rumble, shot, report, cycle
   // Walls take the top off a far-off sound. Ease through doorways.
   function muffle({ gain, filter, level, cutoff = 3800 }, outside, glide = .11) {
@@ -549,7 +551,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       }
     }
     const dx = deck.x - state.x, dz = deck.z - state.z
-    tune.gain.gain.setTargetAtTime(level, time, .12)
+    tune.gain.gain.setTargetAtTime(voices?.playing ? level * .48 : level, time, .12)
     tune.filter.frequency.setTargetAtTime(tone, time, .15)
     tune.pan?.pan.setTargetAtTime(deck.mine ? .12 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.4, Math.hypot(dx, dz)), time, .12)
   }
@@ -591,7 +593,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         }).catch(() => {})
       }
       const dx = deck.x - state.x, dz = deck.z - state.z
-      voice.gain.gain.setTargetAtTime(loud, time, .1)
+      voice.gain.gain.setTargetAtTime(voices?.playing ? loud * .48 : loud, time, .1)
       voice.filter.frequency.setTargetAtTime(Math.min(tone, 3400), time, .15)
       voice.pan?.pan.setTargetAtTime(deck.mine ? .12 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.4, Math.hypot(dx, dz)), time, .12)
     }
@@ -1397,6 +1399,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   function sync() {
     const wanted = state.mode === 'walk' && !muted && !away && !document.hidden
     if (!wanted) {
+      if (muted && !away && !document.hidden && state.mode === 'walk') voices?.mute()
+      else voices?.stop()
       if (active) {
         active = false
         syncGlide(0)
@@ -1471,6 +1475,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   let volume = 1, footsteps = .8
   function loudness(value, stepVolume = footsteps) {
     volume = value
+    if (!value) voices?.mute()
     footsteps = stepVolume
     if (active) master.gain.setTargetAtTime(volume, context.currentTime, 0.05)
   }
@@ -1513,6 +1518,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   }
   return {
     update,
+    speak: voices?.speak,
+    stepDialogue: voices?.step,
     loudness,
     footfall,
     expectCycle() { if (active) foley.cycle() },

@@ -47,6 +47,16 @@ test('personal answers take precedence over the gesture and repeated toasts stay
   assert.deepEqual(lines, ['greet', 'tea', 'pocket', 'sew', 'help'])
 })
 
+test('a later glass gets a toast instead of repeating the old hook clue', () => {
+  const { grandma, s, lines, run } = visit()
+  s.food = glass
+  assert.ok(grandma.use('tea'))
+  run(13)
+  s.yaw = Math.atan2(s.x - s.grandma.x, s.z - s.grandma.z)
+  assert.ok(grandma.use('tea'))
+  assert.deepEqual(lines, ['tea', 'toast'])
+})
+
 test('only the guest whose request was confirmed hears the answer, even on a repeated frame', () => {
   let request, frame
   const host = visit({ send: text => { frame = text } })

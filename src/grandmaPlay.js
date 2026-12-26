@@ -142,7 +142,8 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
     const pocket = cloth?.pocket && !before?.pocket
     if (pocket) aid.enlarge()
     changed(act, pocket)
-    say(pocket ? 'pocket' : act, true)
+    if (act === 'tea' && elapsed < repeat.get('tea')) return
+    say(pocket ? 'pocket' : act === 'tea' && before?.tea ? 'toast' : act, true)
   }
   function target() {
     if (!story() || s.binoculars || s.jump || s.wave || !near(null)) return

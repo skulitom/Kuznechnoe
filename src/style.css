@@ -1043,6 +1043,46 @@ dialog.gallery {
 .caption div {
   margin-right: auto;
 }
+#grandmaCaption {
+  position: absolute;
+  bottom: 166px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(580px, 90vw);
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(15px, 1.3vw, 18px);
+  line-height: 1.42;
+  background: #0e2025ec;
+  border-radius: 14px;
+  padding: 9px 17px;
+  box-shadow: 0 3px 16px #03141926;
+}
+#grandmaCaption b {
+  color: var(--sun);
+  font-weight: 650;
+  margin-right: .35em;
+}
+#app.locked #grandmaCaption {
+  bottom: 126px;
+}
+@media (pointer: coarse) and (max-width: 520px) {
+  #grandmaCaption {
+    bottom: 141px;
+    max-width: 84vw;
+    font-size: 14px;
+  }
+}
+@media (max-height: 480px) {
+  #grandmaCaption {
+    max-width: min(70vw, 480px);
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+}
 #status {
   position: absolute;
   left: 50%;

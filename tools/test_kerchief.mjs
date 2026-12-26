@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { grandmaLines } from '../src/grandmaLines.js'
+import { dialogueTakes } from '../src/dialogueTakes.js'
 import { kerchiefCard, kerchiefLine } from '../src/kerchief.js'
 import { toggleLanguage, tr } from '../src/language.js'
 import { pocket } from '../src/pocket.js'
@@ -27,10 +28,11 @@ test('both sides play exactly the words on the cloth, leaving the narrator silen
     for (let i = 0; i < 2; i++) {
       const html = kerchiefCard(cloth, spare, true)
       const keys = [...html.matchAll(/data-listen="(\w+)" aria-pressed="false"/g)].map(m => m[1])
-      assert.deepEqual(keys, back ? [front, back] : [front])
-      for (const key of keys) assert.ok(html.includes('<p>' + tr(...grandmaLines[key]) + '</p>'))
+      const lines = back ? [front, back] : [front]
+      assert.deepEqual(keys, lines.filter(k => dialogueTakes[tr('ru', 'en')][k]))
+      for (const key of lines) assert.ok(html.includes('<p>' + tr(...grandmaLines[key]) + '</p>'))
       if (!back) assert.ok(html.includes(tr('Бабушка завязывает', 'Grandma ties')))
-      for (const label of [tr('Слушать', 'Listen'), tr('Стоп', 'Stop'), tr('Звук выключен', 'Sound off')]) assert.ok(html.includes(label))
+      if (keys.length) for (const label of [tr('Слушать', 'Listen'), tr('Стоп', 'Stop'), tr('Звук выключен', 'Sound off')]) assert.ok(html.includes(label))
       toggleLanguage()
     }
   }

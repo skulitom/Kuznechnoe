@@ -3109,6 +3109,7 @@ function navigate(groundStep) {
     if (kind === 'phone') teacher.did('phone')
   }
   phone = makePhone({ modal, bag, s, icon, aid, returnTo, toggleFlashlight, bins: () => collectionBins,
+    listen: ambience.speak, hearing: () => ambience.supported && ambience.enabled && tuning.volume > 0,
     installed() {
       el('compass').hidden = s.mode !== 'walk'
       needle.turn(s.yaw)
@@ -3893,7 +3894,15 @@ async function start() {
     soundButton()
     if (muted !== undefined && !menuOpen())
       tell(sign([muted ? VolumeX : Volume2], muted ? tr('Звуки игры выключены', 'Game sounds off') : tr('Звуки игры включены', 'Game sounds on')), 1400)
-  }, () => walkEye() + s.jump, underfoot, world?.puddles)
+  }, () => walkEye() + s.jump, underfoot, world?.puddles, onFoot() && {
+    covered: () => document.hidden || modal.open || menuOpen() || !!el('loading'),
+    caption(who, words) {
+      const label = el('grandmaCaption')
+      label.hidden = !words
+      label.firstElementChild.textContent = who || ''
+      label.lastElementChild.textContent = words || ''
+    },
+  })
   climbs = climbLog({ s, player, bag })
   climbing = climbPlay({ s, player, sound: ambience.climb, hint, strain, hand: lastHand,
     live() {
@@ -4132,6 +4141,7 @@ async function start() {
   s.pack = bag.pack
   strands = onFoot() ? strandPlay({ s, player, eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
   grandma = onFoot() ? grandmaPlay({ s, bag, aid, nyusha: () => world.cats.nyusha, eye: walkEye, sound: ambience.forage, friends: company,
+    speak: ambience.speak,
     guest, slot: mySlot, reduced, ...homeMessages('grandma'),
     terrain: world?.H, feet: () => player.surface(s.x, s.z) + s.jump, gather: wild.gather, leave: () => leaveRussula(friends),
     read() {
@@ -4490,6 +4500,7 @@ async function start() {
     back.sync()
     watchComputer()
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
+    if (ambience.stepDialogue?.()) dirty = true
     syncFeeder()
     if (care?.step(dt)) dirty = true
     if (!modal.open && aid?.step(dt)) dirty = true

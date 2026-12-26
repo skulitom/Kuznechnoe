@@ -1,0 +1,129 @@
+import { dialogueTakes } from './dialogueTakes.js'
+import { grandmaLines } from './grandmaLines.js'
+import { english, tr } from './language.js'
+import { pickerLines } from './pickerLines.js'
+import { watchPost } from './pickerPlan.js'
+
+const aside = new Set(['wave', 'shush', 'stroke', 'gather', 'pulse'])
+const greetings = ['wave', 'hello', 'back'], dressings = ['help', 'bandage']
+
+// Sample just the syllable at the current audio playhead. In particular, a
+// quiet breath, a paused tab or a slow frame shouldn't leave her mouth open.
+function speaking(samples, rate, time) {
+  const start = Math.max(0, Math.floor((time - .025) * rate))
+  const end = Math.min(samples.length, start + Math.round(.06 * rate))
+  let sum = 0
+  for (let i = start; i < end; i += 4) sum += samples[i] ** 2
+  const level = Math.sqrt(sum * 4 / Math.max(1, end - start))
+  return Math.min(1, Math.max(0, (level - .008) * 5.6))
+}
+
+// A reply replaces a greeting, never the other way round. The actor, words,
+// take and button all belong to the same turn, even during a slow download.
+export function dialogue(s, decode, output, { covered, caption }) {
+  const cache = new Map()
+  let turn, waves = 0, help = 0
+  function stopAudio() {
+    if (!turn?.audio) return
+    const { source, gain, context } = turn.audio
+    const t = context.currentTime
+    gain.gain.setTargetAtTime(0, t, .007)
+    source.stop(t + .045)
+    turn.audio = null
+    if (turn.at === s.grandma && turn.at) turn.at.speaking = 0
+  }
+  function stop() {
+    if (!turn) return
+    stopAudio()
+    if (turn.button) turn.button.setAttribute('aria-pressed', 'false')
+    else caption()
+    turn = null
+  }
+  function mute() {
+    if (!turn) return
+    if (turn.button) return stop()
+    stopAudio()
+    turn.silent = true
+  }
+  function present(line) {
+    if (s.mode !== 'walk' || line.english !== english) return false
+    if (line.button) return line.button.isConnected && !line.button.closest('[hidden]') && line.button.closest('dialog')?.open
+    if (covered()) return false
+    const { at, picker } = line
+    if (picker ? at !== watchPost(s.season) : !at?.visible || at.act === 'sleep') return false
+    return Math.hypot(at.x - s.x, at.z - s.z) <= (picker ? 11 : 8)
+  }
+  function place({ at, audio }) {
+    const { context, gain, pan } = audio
+    const dx = at ? at.x - s.x : 0, dz = at ? at.z - s.z : 0
+    const distance = Math.hypot(dx, dz)
+    const level = .56 / (1 + .22 * Math.max(0, distance - 2))
+    gain.gain.setTargetAtTime(level, context.currentTime, .04)
+    const side = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw)
+    pan?.pan.setTargetAtTime(.55 * side / Math.max(distance, 1), context.currentTime, .06)
+  }
+  async function play(line, file, [offset, duration]) {
+    if (!cache.has(file)) cache.set(file, decode(file).catch(() => {
+      cache.delete(file)
+      return null
+    }))
+    const buffer = await cache.get(file)
+    if (turn !== line || line.silent) return
+    if (!present(line)) return stop()
+    const out = output()
+    if (!out || !buffer || performance.now() >= line.until) return mute()
+    const { context, master } = out
+    const source = context.createBufferSource(), gain = context.createGain(), pan = context.createStereoPanner?.()
+    source.buffer = buffer
+    gain.gain.value = 0
+    source.connect(gain)
+    if (pan) gain.connect(pan).connect(master)
+    else gain.connect(master)
+    const start = context.currentTime
+    line.audio = { context, source, gain, pan, offset, start, duration }
+    if (line.at && !line.picker) line.audio.samples = buffer.getChannelData(0)
+    place(line)
+    source.start(start, offset, duration)
+    line.until = performance.now() + duration * 1000 + (line.button ? 0 : 450)
+  }
+  function speak(key, button) {
+    if (button && turn?.button === button) return stop()
+    if (!button && turn && (turn.button || aside.has(key))) return
+    const picker = Object.hasOwn(pickerLines, key)
+    const at = button ? null : picker ? watchPost(s.season) : s.grandma
+    const line = { at, picker, button, english }
+    if (!present(line)) return
+    if (key === 'wave') key = greetings[waves++ % greetings.length]
+    if (key === 'help') key = dressings[help++ % dressings.length]
+    const words = tr(...(picker ? pickerLines : grandmaLines)[key])
+    const language = tr('ru', 'en'), take = dialogueTakes[language][key]
+    if (button && (!take || !output())) return
+    stop()
+    turn = line
+    if (button) button.setAttribute('aria-pressed', 'true')
+    else caption(picker ? tr('Степан Фомич', 'Stepan Fomich') : tr('Бабушка', 'Grandma'), words)
+    line.until = performance.now() + Math.max(2300, words.length * 66, (take?.[1] || 0) * 1000 + 450)
+    if (output() && take) play(line, (picker ? 'picker-' : 'grandma-') + language, take).catch(() => {
+      if (turn === line) mute()
+    })
+  }
+  function step() {
+    if (!turn) return false
+    if (!present(turn) || performance.now() >= turn.until) {
+      stop()
+      return true
+    }
+    const { audio, at } = turn
+    if (!audio) return false
+    const elapsed = audio.context.currentTime - audio.start
+    if (elapsed >= audio.duration) {
+      stopAudio()
+      return true
+    }
+    place(turn)
+    if (!audio.samples) return false
+    at.speaking = speaking(audio.samples, audio.source.buffer.sampleRate, audio.offset + elapsed)
+    return true
+  }
+  return { speak, step, mute, stop, get playing() { return !!turn?.audio } }
+}

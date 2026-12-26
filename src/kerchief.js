@@ -1,4 +1,5 @@
 import { grandmaLines } from './grandmaLines.js'
+import { dialogueTakes } from './dialogueTakes.js'
 import { tr } from './language.js'
 
 const wine = '#9e3029', blue = '#294e61', gold = '#b87c28'
@@ -55,7 +56,7 @@ export function kerchiefCard(c, spare = false, listen = false) {
     const key = kerchiefLine(c, back, spare)
     const words = key ? tr(...grandmaLines[key]) : tr('Бабушка завязывает узелок на память. На изнанке уже два.',
       'Grandma ties a knot to remember. There are already two on the back.')
-    const replay = key && listen ? `<button type="button" data-listen="${key}" aria-pressed="false">
+    const replay = listen && dialogueTakes[tr('ru', 'en')][key] ? `<button type="button" data-listen="${key}" aria-pressed="false">
       <span>${tr('Слушать', 'Listen')}</span><span>${tr('Стоп', 'Stop')}</span><span>${tr('Звук выключен', 'Sound off')}</span>
     </button>` : ''
     return `<div class="linen"${back ? ' hidden' : ''}>${embroidery(c, back)}<p>${words}</p>${replay}</div>`
