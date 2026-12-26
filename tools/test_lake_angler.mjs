@@ -49,7 +49,7 @@ function watch(reduced = false) {
     assert.equal(object.parent, null)
     prepared.push(object)
   })
-  const tick = (dt, overrides) => step({ ...fair, ...overrides }, dt, { day: 2, surface: player.surface })
+  const tick = (dt, overrides, others) => step({ ...fair, ...overrides }, dt, { day: 2, surface: player.surface, others })
   return { scene, prepared, tick }
 }
 
@@ -96,4 +96,17 @@ test('reduced motion holds a single fishing pose until the weather changes', () 
   assert.ok(float.position.equals(start))
   assert.ok(tick(1, { weather: 'thunderstorm' }))
   assert.ok(!scene.children[0].visible)
+})
+
+test('Kolya brakes for either walker in his lane and pushes off again when it clears', () => {
+  const { scene, tick } = watch(), path = ridePath()
+  const { x, z } = path.sample(path.duration - 8, floor)
+  for (let i = 0; i < 360; i++) tick(1 / 30, { x, z })
+  const bike = scene.getObjectByName('Roadster'), stopped = bike.position.clone()
+  const gap = hypot(x - stopped.x, z - stopped.z)
+  assert.ok(gap > 1.15 && gap < 2.5, String(gap))
+  for (let i = 0; i < 60; i++) tick(1 / 30, {}, [{ x, z }])
+  assert.ok(stopped.distanceTo(bike.position) < .01)
+  for (let i = 0; i < 60; i++) tick(1 / 30)
+  assert.ok(stopped.distanceTo(bike.position) > 4)
 })

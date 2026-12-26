@@ -62,10 +62,18 @@ function bicycle(root) {
   const pad = pieces()
   pad.slab(rubber, 0, 0, 0, .102, .022, .085)
   const sole = pad.finish(), pedals = sides.map(() => joint(bike, sole))
-  return p => {
+  const prop = pieces()
+  for (const s of sides) {
+    prop.rod(metal, [s * .04, 0, 0], [s * .143, -.337, 0], .011)
+    prop.slab(rubber, s * .143, -.337, 0, .042, .018, .068)
+  }
+  const stand = joint(bike, prop.finish())
+  stand.position.set(0, .32, .223)
+  return (p, off) => {
     bike.position.set(p.x, p.y, p.z)
     bike.rotation.set(p.pitch, p.yaw, p.lean, 'YXZ')
     steering.rotation.y = p.steer
+    stand.rotation.x = -.5 * PI * (1 - ease(off, .14, .7))
     chain.rotation.x = -p.crank
     front.rotation.x = back.rotation.x = -p.wheel
     return pedals.map((pedal, i) => pedal.position.set(sides[i] * .154,
@@ -107,12 +115,13 @@ export function anglerModel(root, rod, floor, bank) {
   joint(head, cap.finish())
   const target = new T.Vector3()
   return (p, u, shore, now, windup, angle, reel) => {
-    const pedals = ride(p), off = ease(u, .2, 1.7), move = ease(u, 2, 2.75), walk = shore * 3 * PI
+    const off = ease(u, .2, 1.7), move = ease(u, 2, 2.75), walk = shore * 3 * PI
+    const pedals = ride(p, off), stopped = 1 - ease(p.pace, .025, .32)
     const shift = .64 * off, take = ease(u, 1.5, 2), breath = .007 * sin(now * 2.4)
     man.position.set(p.x, p.y, lerp(p.z + shift, bank.z, shore))
     if (off) man.position.y = lerp(p.y, floor(p.x, man.position.z) + .017, off)
     man.rotation.set(p.pitch * (1 - off), lerp(p.yaw, PI, move), p.lean, 'YXZ')
-    hips.position.set(0, .935 - .025 * off - .071 * sin(PI * off) + .016 * sin(walk) ** 2, .155 * (1 - off))
+    hips.position.set(-.061 * stopped, .935 - .047 * off - .071 * sin(PI * off) + .016 * sin(walk) ** 2 - .052 * stopped, .155 * (1 - off))
     chest.rotation.x = lerp(-.38, -.087 + breath + .16 * windup, off)
     head.rotation.set(-chest.rotation.x - .15 * off + .28 * windup, -.26 * sin(PI * move) + .05 * sin(now), 0)
     view.face.squint = .22
@@ -129,9 +138,15 @@ export function anglerModel(root, rod, floor, bank) {
       foot.position.y += ankleHeight + .012
       foot.position.z += .054
       foot.position.x += shift
+      if (s < 0 && stopped) foot.position.lerp(target.set(-.26, ankleHeight - .035, .02), stopped)
       foot.position.lerp(target.set(s * .123, ankleHeight + .107 * max(0, stride), .05 * s + .195 * cos(walk) * s * sin(PI * shore)), step)
       foot.position.y += (s > 0 ? .405 : .082) * high
       foot.position.z -= .198 * high
+      // The two soles can be several centimetres apart on the sloping bank.
+      if (off) {
+        target.copy(foot.position).applyQuaternion(man.quaternion).add(man.position)
+        foot.position.y += off * (floor(target.x, target.z) - man.position.y + .005)
+      }
       pole.set(.22 * s, .07, -1)
       reach(leg, shin, foot, thigh, calf)
       arm.position.set(shoulderX * s, shoulderY, 0).applyQuaternion(chest.quaternion).add(hips.position)

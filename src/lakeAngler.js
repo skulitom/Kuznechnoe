@@ -4,7 +4,7 @@ import { bank, fishingDay, park, ridePath, visit } from './anglerPath.js'
 import { rodModel } from './rodModel.js'
 import { pieces } from './pickerModel.js'
 
-const { PI, sin, min, max, hypot } = Math
+const { PI, sin, cos, abs, min, max, hypot } = Math
 const { smoothstep: ease } = T.MathUtils
 
 function tackle(root, rod) {
@@ -76,23 +76,42 @@ function fisherman(root, floor) {
   }
 }
 
+// Brake only for someone in the lane ahead. The whole ride runs on one
+// clock, so the pedals and wheels slow to rest with the rider.
+function passing(p, walker) {
+  const x = walker.x - p.x, z = walker.z - p.z
+  const ahead = -x * sin(p.yaw) - z * cos(p.yaw)
+  if (ahead < 0 || ahead > 4.5 || abs(x * cos(p.yaw) - z * sin(p.yaw)) > .79) return 1
+  return ahead < 1.8 ? 0 : ease(ahead, 1.55, 4.5)
+}
+
 export function lakeAngler(scene, floor, reduced, prepare) {
-  let root, path, setPose, clock
+  let root, path, setPose, clock, last
   function hide() {
     if (!root?.visible) return false
     root.visible = false
     return true
   }
-  return (s, dt, { day, surface = floor } = {}) => {
+  return (s, dt, { day, surface = floor, others } = {}) => {
     if (s.mode !== 'walk' || !fishingDay(s, day) || hypot(s.x - park.x, s.z - park.z) > 154) {
       clock = undefined
+      last = undefined
       return hide()
     }
     if (reduced && root?.visible) return false
     path ??= ridePath()
     const period = visit + path.duration
-    clock = reduced ? 10.4 : ((clock ?? period - 12) + dt) % period
+    let pace = 1
+    if (last && clock > visit) {
+      let limit = passing(last, s)
+      if (others) for (const friend of others) limit = min(limit, passing(last, friend))
+      pace = max(last.pace - 2.2 * dt, min(limit, last.pace + .78 * dt))
+    }
+    clock = reduced ? 10.4 : ((clock ?? period - 12) + dt * pace) % period
     const p = path.sample(max(0, clock - visit), surface)
+    p.pace = pace
+    p.lean *= pace * pace
+    last = p
     if (hypot(s.x - p.x, s.z - p.z) > 88) return hide()
     if (!root) {
       root = new T.Group()
