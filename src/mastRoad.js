@@ -86,8 +86,48 @@ function outbound({ frame, rod, H, tops, asphalt }) {
   }
 }
 
+// The three paired steel gates on the gravel turn. Keep the same spans,
+// but let the blockwork turn back into the opening. The recess and the
+// individual heights of the cast sills are estimates.
+function workshopFront({ b: box, p }, { stone, metal }, H, height, colour) {
+  const front = workshop.d / 2, edge = workshop.w / 2, head = 2.65
+  const wall = (l, r, low, high) => {
+    const a = (l + edge) / 4.16, b = (r + edge) / 4.16, c = (low + 1.47) / 3.08, d = (high + 1.47) / 3.08
+    stone.face([p(l, low, front), p(r, low, front), p(r, high, front), p(l, high, front)], colour,
+      [a, c, b, c, b, d, a, d])
+  }
+  const pier = (l, r) => {
+    wall(l, r, .231, head)
+    box((l + r) / 2, -.633, front - .11, r - l, 1.728, .29, 0x766f62)
+  }
+  wall(-edge, edge, head, height)
+  let left = -edge
+  for (const u of [-3.46, .07, 3.5]) {
+    pier(left, u - 1.52)
+    left = u + 1.52
+    const ground = [-1.52, 0, 1.52].map(k => H(...workshop.point(u + k, front + .11)))
+    const sill = Math.max(...ground) - p(u, 0, front).y + .096
+    box(u, (sill - .55) / 2, front - .062, 3.04, sill + .55, .417, 0x918679)
+    box(u, (sill + head) / 2, front - .213, 3.04, head - sill, .08, 0x372f29)
+    box(u, 2.699, front - .038, 3.22, .116, .37, 0x887e70)
+    for (const k of [-1, 1]) {
+      const jamb = u + k * 1.52
+      stone.face([p(jamb, sill, front), p(jamb, sill, front - .2), p(jamb, head, front - .2), p(jamb, head, front)],
+        0xa29689, [0, 0, .048, 0, .048, (head - sill) / 3.08, 0, (head - sill) / 3.08])
+      const at = (x, y) => p(u + x * k, y, front - .111)
+      const paint = u > 1 ? 0x63605a : 0x735951
+      metal.face([at(.015, sill + .022), at(1.44, sill + .022), at(1.44, 2.57), at(.015, 2.57)],
+        paint, [.01, 0, .99, 0, .99, 1, .01, 1])
+      box(u + k * .726, sill + .063, front - .109, 1.429, .094, .053, 0x50453c)
+      for (const h of [sill + .39, 2.25]) box(u + k * 1.32, h, front - .111, .396, .086, .061, 0x494138)
+      box(u + k * .084, 1.17, front - .091, .081, .17, .059, 0x362d2a)
+    }
+  }
+  pier(left, edge)
+}
+
 function buildings({ H, frame, rod, brick, tops, garageBatches, strip, gravel }) {
-  const masonry = (f, height, batch, color) => {
+  const masonry = (f, height, batch, color, recess = 0) => {
     const { x, z, w, d, a } = f
     const { box, local } = frame(x, H(...f.point(0, d / 2)), z, a)
     const corners = [
@@ -97,6 +137,7 @@ function buildings({ H, frame, rod, brick, tops, garageBatches, strip, gravel })
       [-w / 2, d / 2],
     ]
     for (let i = 0; i < 4; i++) {
+      if (recess && i === 2) continue
       const [u, v] = corners[i],
         [s, t] = corners[(i + 1) % 4]
       const width = (i % 2 ? d : w) / 4.16,
@@ -113,7 +154,7 @@ function buildings({ H, frame, rod, brick, tops, garageBatches, strip, gravel })
       ])
     }
     box(0, height - 0.055, 0, w + 0.16, 0.164, d + 0.16, 0x4d453e)
-    box(0, -0.633, 0, w + 0.07, 1.728, d + 0.07, 0x766f62)
+    box(0, -0.633, -recess / 2, w + 0.07, 1.728, d + 0.07 - recess, 0x766f62)
     tops.face(
       corners.map(([u, v]) => local(u * 1.027, height + 0.045, v * 1.027)),
       0x504b45,
@@ -142,16 +183,10 @@ function buildings({ H, frame, rod, brick, tops, garageBatches, strip, gravel })
     rod(p(u, 4.121 + h, w), p(u, 4.158 + h, w), r + 0.053, 0x585855)
     rod(p(u, 4.166 + h, w), p(u, 4.212 + h, w), r + 0.072, 0x9b9e99)
   }
-  const { b: box } = masonry(workshop, 3.253, garageBatches.stone, 0xc6bcb1)
-  const front = workshop.d / 2
-  for (const u of [-3.46, 0.07, 3.5]) {
-    box(u, 1.292, front + 0.02, 3.04, 2.716, 0.129, 0x4c433d)
-    for (const k of [-1, 1]) {
-      box(u + k * 0.722, 1.264, front + 0.103, 1.413, 2.59, 0.069, u > 1 ? 0x63605a : 0x735951)
-      box(u + k * 0.084, 1.17, front + 0.158, 0.081, 0.17, 0.059, 0x362d2a)
-    }
-    box(u, 2.699, front + 0.09, 3.22, 0.116, 0.234, 0x887e70)
-  }
+  const height = 3.253, colour = 0xc6bcb1
+  const hall = masonry(workshop, height, garageBatches.stone, colour, .29)
+  workshopFront(hall, garageBatches, H, height, colour)
+  const { b: box } = hall
   box(2.42, 3.556, -1.756, 2.657, 1.17, 2.51, 0x857769)
   box(2.42, 4.197, -1.756, 2.91, 0.164, 2.78, 0x51473f)
   strip(gravel, yardEntry, 5.43, 0.044, 0xa99e8a, 5)
