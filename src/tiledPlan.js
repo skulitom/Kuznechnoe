@@ -108,7 +108,8 @@ export function openings(side, base) {
 // the loggias round its right-hand corner. The opposite end is taken to mirror
 // it, and number 8 to repeat it.
 const endHomes = new Map([[175525466, '7'], [69713250, '8']])
-export const tiledEnd = (id, L) => endHomes.has(id) && L > 11.2 && L < 43
+export const gagarinaPanel = id => endHomes.has(id)
+export const tiledEnd = (id, L) => gagarinaPanel(id) && L > 11.2 && L < 43
 export const endFoot = 0.56
 export const endPitch = 2.895
 export function endPlan({ id, length: L, angle }) {

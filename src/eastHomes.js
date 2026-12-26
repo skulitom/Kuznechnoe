@@ -5,7 +5,7 @@ import { panels, photoPlane } from './projection.js'
 import { doorParts } from './doorParts.js'
 import { panelBlocks } from './panelBlocks.js'
 import { tiledBlock } from './tiledBlock.js'
-import { eaves as tiledEaves, tiledEnd } from './tiledPlan.js'
+import { eaves as tiledEaves, gagarinaPanel, tiledEnd } from './tiledPlan.js'
 import { wingId } from './novostroyekPlan.js'
 import { railHomes } from './railHomes.js'
 import { yubileynaya } from './yubileynaya.js'
@@ -146,7 +146,7 @@ export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
     else if (id === 75039773) yubileynaya(data, four, steps)
     else if (id === wingId) tiled.wall(data)
     else if (tiledEnd(id, L)) tiled.end(data)
-    else if (id === 175525466 || id === 69713250) panelBlocks(data)
+    else if (gagarinaPanel(id)) panelBlocks(data, tiled.panels(data))
     else if (id === 138475045 || id === 138475048 || id === 138475042 || id === 138475038 || id === 223392936)
       railHomes(data)
     else gagarina(data, steps)
