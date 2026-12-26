@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Scene, Raycaster, Vector3 } from 'three'
+import { pathLift } from '../src/footpaths.js'
+import { bankWalks } from '../src/novostroyekAscent.js'
+import { pathTiles } from '../src/pathTiles.js'
 import { snowDrifts } from '../src/snowDrifts.js'
 import { roadIndex } from '../src/roads.js'
-import { snowCatch, snowField } from '../src/snowDepth.js'
+import { packedDepth, snowCatch, snowField } from '../src/snowDepth.js'
+import { batchesFor } from '../src/townBatch.js'
+import { townPaving } from '../src/townPaving.js'
 
 test('the same open field has wind-scoured stretches and knee-deep snow, with a loose layer that can melt away', () => {
   const state = { season: 3, freshSnow: 0 }
@@ -26,9 +31,11 @@ test('the same open field has wind-scoured stretches and knee-deep snow, with a 
 })
 
 test('cleared streets, buildings and water stay bare, paths stay easy even in fresh snow', () => {
+  const walks = pathTiles()
+  walks.add([{ x: -30, z: 0 }, { x: 30, z: 0 }], 1.3)
   const cover = snowCatch({
     trodden: roadIndex([[[[-30, 10], [30, 10]], 4]]),
-    walks: { onTread: (x, z, margin) => Math.abs(z) < .65 + margin },
+    walks,
     clear: (x, z) => x > 20 || z < -10,
     landKind: x => x < -15 ? 1 : 8,
   })
@@ -44,6 +51,41 @@ test('cleared streets, buildings and water stay bare, paths stay easy even in fr
   const cliff = snowField(x => x, cover)
   cliff.weather({ season: 3 })
   assert.equal(cliff(18, 5), 0)
+})
+
+test('settled and fresh snow stay below both edges of the shortcuts at the Forty Steps', () => {
+  const H = (x, z) => 21 - .06 * (x - 1220) + .15 * (z - 9)
+  const { walks, strip, footway } = townPaving({ areas: [], buildings: [] }, H, batchesFor(H))
+  for (const [line, width] of bankWalks) strip(footway, line, width, .044, 0xb29983, 3.1)
+  const depth = snowField(H, snowCatch({ walks, trodden: roadIndex([]), clear: () => false, landKind: () => 8 }))
+  assert.ok(packedDepth < pathLift)
+  for (const freshSnow of [0, 1]) {
+    depth.weather({ season: 3, freshSnow })
+    for (const [line, width] of bankWalks) for (let i = 1; i < line.length; i++) {
+      const [x, z] = line[i - 1], dx = line[i][0] - x, dz = line[i][1] - z
+      const len = Math.hypot(dx, dz), n = Math.ceil(len / .1)
+      for (let j = 0; j <= n; j++) for (const side of [-1, 0, 1]) {
+        const off = side * (width / 2 + .1) / len
+        const X = x + dx * j / n - dz * off, Z = z + dz * j / n + dx * off
+        assert.ok(depth(X, Z) <= packedDepth, [X, Z, freshSnow])
+        assert.ok(depth.surface(X, Z) < H(X, Z) + pathLift)
+      }
+    }
+  }
+})
+
+test('the snow grid respects a narrow tread across tile boundaries and follows its half-metre hollow', () => {
+  const walks = pathTiles()
+  walks.add([{ x: -2, z: -.5 }, { x: -2, z: -5 }], .7)
+  walks.keepClear([[1, -2], [3, -2]], 1)
+  assert.equal(walks.pavingDistance(-2, .75, 2), .9)
+  assert.ok(walks.pavingDistance(-.8, -2, 2) < 1)
+  assert.ok(walks.pavingDistance(4, -2, 2) < .5)
+  const H = (x, z) => 10 - .065 * Math.max(0, 1 - 2 * Math.abs(z + .5))
+  const depth = snowField(H, snowCatch({ walks, trodden: roadIndex([]), clear: () => false, landKind: () => 8 }))
+  depth.weather({ season: 3, freshSnow: 1 })
+  assert.equal(depth.surface(-2, -.5), H(-2, -.5) + depth(-2, -.5))
+  assert.ok(depth(-2, 4) > packedDepth)
 })
 
 test('samples follow both triangles on sloping ground across zero and cache wraps', () => {

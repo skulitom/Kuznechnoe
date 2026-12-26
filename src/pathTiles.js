@@ -75,6 +75,29 @@ export function pathTiles(wooded, given = [], margin = verge) {
     return false
   }
 
+  // A snow triangle can reach past the plant verge into the next tile.
+  // Include paving drawn separately, and stop at the edge of the search.
+  const paving = [drawn, bare]
+  function pavingDistance(x, z, reach) {
+    const extra = Math.max(0, reach - margin)
+    let best = reach
+    for (let i = Math.floor((x - extra) / cell); i <= Math.floor((x + extra) / cell); i++) {
+      for (let j = Math.floor((z - extra) / cell); j <= Math.floor((z + extra) / cell); j++) {
+        const id = key(i, j)
+        for (const tiles of paving) {
+          const tile = tiles.get(id)
+          if (!tile) continue
+          for (const s of tile.parts) {
+            const d = distanceSquared(s, x, z)
+            if (d <= s.r * s.r) return 0
+            if (d < (s.r + best) ** 2) best = Math.sqrt(d) - s.r
+          }
+        }
+      }
+    }
+    return best
+  }
+
   // Shortcuts outside the street map. At a fork use the surface reaching
   // furthest past the foot, the same edge distance as the path shader.
   function pathSurface(x, z) {
@@ -133,5 +156,5 @@ export function pathTiles(wooded, given = [], margin = verge) {
     rows.length = kept
   }
   for (const [points, width, clear] of given) add(points, width, false, clear ? bare : drawn)
-  return { drawn, ways, add, keepClear, trim, canopy, onTread, pathSurface }
+  return { drawn, ways, add, keepClear, trim, canopy, onTread, pavingDistance, pathSurface }
 }

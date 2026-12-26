@@ -15,6 +15,7 @@ export function snowDrifts(scene, depth, grits, shade) {
   // The normal pass reads the index each time. Keep its CPU copy on mobile.
   for (const attribute of [position, normal, geometry.index, thickness]) attribute.setUsage(T.DynamicDrawUsage)
   const mesh = new T.Mesh(geometry, powder(grits, shade))
+  mesh.renderOrder = -4 // write the banks before the path edges and prints
   mesh.visible = mesh.frustumCulled = false
   mesh.receiveShadow = true
   scene.add(mesh)

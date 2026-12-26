@@ -142,6 +142,7 @@ export function snowHollows(scene, sheet, depth, span) {
       return
     }
     mesh ??= patches(scene, sheet.material)
+    mesh.renderOrder = sheet.renderOrder
     mesh.visible = true
     mesh.geometry.boundingSphere = sheet.geometry.boundingSphere
     const attrs = Object.values(mesh.geometry.attributes)

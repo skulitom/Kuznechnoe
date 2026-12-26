@@ -1,10 +1,10 @@
 import * as T from 'three'
-import { driftNear, driftFar } from './snowDepth.js'
+import { driftNear, driftFar, packedDepth } from './snowDepth.js'
 
 // Compression is measured downwards from undisturbed snow. Keep the same
 // metre coordinates for the wind furrows and crystals as the mesh moves.
 export function powder(grits, shade) {
-  const material = new T.MeshLambertMaterial()
+  const material = new T.MeshLambertMaterial({ transparent: true })
   material.userData.unpainted = true
   material.customProgramCacheKey = () => 'snowDrifts'
   material.onBeforeCompile = shader => {
@@ -25,9 +25,11 @@ export function powder(grits, shade) {
       uniform sampler2D rootShade;
       uniform vec2 shadeCentre;
     ` + shader.fragmentShader.replace('#include <color_fragment>', `
-        if (drift.z < .006) discard;
+        if (drift.z <= ${packedDepth}) discard;
         vec2 wind = mat2(.8,.6,-.6,.8) * drift.xy;
         vec4 folds = texture(snowGrain, vec3(wind * vec2(.64,.125), 1.));
+        // Let the winter ground show through the thin edge of the bank.
+        diffuseColor.a *= smoothstep(${packedDepth}, .095 + .04*(folds.a-.5), drift.z);
         vec4 ice = texture(snowGrain, vec3(drift.xy * 1.36, 0.));
         float range = length(vViewPosition);
         float nearSnow = 1. - smoothstep(21.,32.,range);

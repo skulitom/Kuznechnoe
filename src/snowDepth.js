@@ -1,8 +1,12 @@
 // The winter bed is anchored to the survey grid, with one metre triangles.
 // The walker, marks left in the snow and the surface drawn round the camera
 // all use these same three heights, even across a tile boundary.
-export const driftNear = 27, driftFar = 42
 const { sin, cos, floor, min, max } = Math
+export const driftNear = 27, driftFar = 42
+// Below this thickness the winter ground and the tread already show
+// pressed snow. A second layer would bridge the finer woodland hollows.
+export const packedDepth = .026
+
 function smooth(t) {
   t = max(0, min(1, t))
   return t * t * (3 - 2 * t)
@@ -23,18 +27,25 @@ function deposit(x, z, y, cover, ground) {
   return { x, z, y, bed, loose: held * (.035 + .1 * ridge) }
 }
 
-// Hard paving is cleared. Leave a few centimetres on footpaths and a
-// little more towards the verge. A canopy catches some of the snowfall.
+// Protect all three corners of any metre triangle touching the tread,
+// allowing for the path's irregular rim. Ease back into loose snow beyond.
+const verge = Math.SQRT2 + .25
+const packedCatch = .007 // under 24 mm even at the crest of a fresh drift
+function landCover(land) {
+  if (land === 4 || land === 5 || land === 12) return .08
+  if (land === 10 || land === 11) return .16
+  if (land === 6 || land === 7) return .55
+  if (land === 1 || land === 2 || land === 9) return .72
+  return 1
+}
+
 export function snowCatch({ trodden, walks, landKind, clear }) {
   return (x, z) => {
-    if (trodden.blocked(x, z, null, .65) || clear(x, z)) return 0
-    if (walks.onTread(x, z, .75)) return .045
-    const land = landKind(x, z)
-    if (land === 4 || land === 5 || land === 12) return .08
-    if (land === 10 || land === 11) return .16
-    if (land === 6 || land === 7) return .55
-    if (land === 1 || land === 2 || land === 9) return .72
-    return 1
+    if (trodden.blocked(x, z, null, verge) || clear(x, z)) return 0
+    const edge = walks.pavingDistance(x, z, verge + 1)
+    if (edge <= verge) return packedCatch
+    const cover = landCover(landKind(x, z))
+    return packedCatch + (cover - packedCatch) * smooth(edge - verge)
   }
 }
 
@@ -59,17 +70,16 @@ export function snowField(ground, cover) {
     }
     return p.point
   }
-  function at(x, z, fresh, surface) {
-    const p = vertex(x, z)
-    return (surface ? p.y : 0) + p.bed + p.loose * fresh
-  }
   function sample(x, z, surface) {
     if (weather?.season !== 3) return surface ? ground(x, z) : 0
     const a = floor(x), b = floor(z), u = x - a, v = z - b, fresh = weather.freshSnow || 0
-    const right = at(a + 1, b, fresh, surface), lower = at(a, b + 1, fresh, surface)
-    return u + v <= 1
-      ? at(a, b, fresh, surface) * (1 - u - v) + right * u + lower * v
-      : at(a + 1, b + 1, fresh, surface) * (u + v - 1) + right * (1 - v) + lower * (1 - u)
+    const first = u + v <= 1
+    const p = first ? vertex(a, b) : vertex(a + 1, b + 1)
+    const q = vertex(a + 1, b), r = vertex(a, b + 1)
+    const i = Math.abs(1 - u - v), j = first ? u : 1 - v, k = first ? v : 1 - u
+    const depth = i * (p.bed + fresh * p.loose) + j * (q.bed + fresh * q.loose) + k * (r.bed + fresh * r.loose)
+    if (!surface) return depth
+    return depth + (depth <= packedDepth ? ground(x, z) : i * p.y + j * q.y + k * r.y)
   }
   return Object.assign((x, z) => sample(x, z, false), {
     weather(state) { weather = state },
