@@ -73,3 +73,29 @@ test('the three end walls have paired sills, with risers starting at all eightee
     }
   }
 })
+
+test('Vulkan keeps the two slopes off the salon and lights only the twenty upstairs rooms', () => {
+  const { faces, geometry, rods, at, landings } = facade(38615526, side => side.length > 16 && Math.cos(side.angle) < 0)
+  const roofs = faces.filter(f => f.length === 4 && f[0].y > 3.8)
+  assert.equal(roofs.length, 2)
+  for (const [a, b, c, d] of roofs) {
+    assert.ok(a.y > b.y && d.y > c.y && c.x < 22.065)
+    assert.ok(landings.some(([p]) => Math.abs(2 * p.x - a.x - c.x) < .001))
+    const uprights = rods.filter(([p, q, r]) => p.x > a.x && p.x < c.x && r === .024 && q.y === c.y)
+    assert.equal(uprights.length, 10)
+    for (const [p] of uprights) assert.ok(p.y < at(p.x, p.z))
+  }
+  const { position, roomAspect, room } = geometry.attributes
+  const rooms = new Map()
+  for (let i = 0; i < position.count; i++) if (roomAspect.getX(i)) {
+    const seed = room.getZ(i)
+    if (!rooms.has(seed)) rooms.set(seed, [])
+    rooms.get(seed).push([room.getY(i), position.getY(i)])
+  }
+  assert.equal(rooms.size, 20)
+  for (const points of rooms.values()) {
+    const [a, b] = points[0], [c, d] = points.at(-1)
+    const centre = b - a * (d - b) / (c - a)
+    assert.ok(Math.abs(centre - 5.61) < .1 || Math.abs(centre - 8.37) < .1)
+  }
+})

@@ -497,39 +497,116 @@ export function westHomes(scene, assets, rod, steps) {
               1.706,
               y,
               y + 1.61,
-              0.05,
+              .05, 3, 2, [.5, .5, .81, .86],
             )
             box(u, y - 0.01, 0.112, 1.832, 0.086, 0.239, 0x6f5d52)
           }
         }
         return true
       }
-      wall(
-        3,
-        [
-          [640, 69],
-          [1413, 502],
-          [1417, 851],
-          [638, 889],
-        ],
-        0,
-        L,
-        0,
-        eaves - 0.157,
-        0.019,
-        40,
-        15,
+      // Keep the continuous upper wall of Vulkan in 186300
+      // but isolate each room so silhouettes stay inside the green frames.
+      const height = eaves - .157
+      const picture = photoPlane([640, 69], [1413, 502], [1417, 851], [638, 889])
+      const part = (a, b, low, high, glass) => panels3d.add(
+        (s, t) => local(a + s * (b - a), height * (high - t * (high - low)), .019),
+        (s, t) => {
+          const [x, y] = picture((a + s * (b - a)) / L, 1 - high + t * (high - low))
+          return [1536 + x, 960 + y]
+        },
+        4, 3, glass,
       )
+      for (let j = 0; j < 10; j++) {
+        const pitch = L / 10, l = pitch * j, r = l + pitch
+        const axis = j < 5 ? .435 : .461, u = l + axis * pitch
+        part(l, r, .408, .701, [axis, .42, .448, .45])
+        part(l, r, .701, 1, [axis, .478, .45, .436])
+        for (const t of [.496, .779]) {
+          const y = height * t
+          box(u, y - .045, .125, 1.933, .102, .243, 0x74594a)
+          box(u, y + .018, .149, 2.008, .044, .308, 0x918a79)
+          shadow(u, y, 2.05, .286)
+        }
+      }
       terrace(L / 2, 0, L, 3.86)
-      box(3.72, 1.865, 0.698, 5.89, 0.076, 1.55, 0x89909a)
-      for (let j = 0; j <= 5; j++)
-        pipe(1.02 + j * 1.074, 0.02, 1.02 + j * 1.074, 1.846, 0.26, 0.023, 0x4e4137)
-      for (let i = 0; i < 4; i++) cabinet(1.62 + i * 1.028, [5, 4, 1, 2][i], 1.05, 0.914, 0.637)
+      // The foreshortened lean-tos, their posts, bushes and even the
+      // cabinets were printed on the ground floor behind their 3D copies.
+      // Repeat unobstructed masonry from under the first glass blocks.
+      const band = [[637, 669], [778, 680], [778, 705], [637, 695]]
+      const rows = 11, course = (.408 * height - .21) / rows
+      for (let i = 0; i < 14; i++) for (let j = 0; j < rows; j++)
+        wall(3, band, L * i / 14, L / 14, .21 + j * course, .21 + (j + 1) * course, .022, 2, 1)
+      box(L / 2, -.029, .027, L, .481, .089, 0x504b4b)
+      for (const u of [1.427, 4.585, 7.624, 14.161]) {
+        wall(3, [[671, 609], [760, 624], [760, 665], [671, 651]], u - .848, 1.696, 2.8, 3.383, .047)
+        box(u, 3.425, .082, 2.082, .126, .158, 0x9f9c96)
+        box(u, 2.785, .071, 1.82, .048, .157, 0xb6b4ae)
+      }
+      // Tall barred light between the red hoods.
+      wall(3, [[1201, 699], [1235, 706], [1235, 825], [1201, 825]], 16.216, 1.9, .598, 3.308, .056)
+      for (const x of [16.192, 18.14]) box(x, 1.939, .085, .062, 2.803, .133, 0x52603e)
+      for (const y of [.555, 3.341]) box(17.166, y, .109, 2.051, .083, .211, 0x4a5136)
+      for (let j = 0; j < 7; j++) pipe(16.206 + j * .32, .586, 16.206 + j * .32, 3.322, .154, .018, 0x464641)
+
+      const rail = (a, b, r, c = steel) => rod(local(...a), local(...b), r, c)
+      // The service pipes turn around the glass blocks above the shelter.
+      const shelter = (x, d) => local(x, 2.126 - .182 * d, d)
+      solid.face([shelter(.764, 0), shelter(.764, 1.492), shelter(6.666, 1.492), shelter(6.666, 0)], 0x89909a)
+      for (let j = 0; j <= 24; j++) {
+        const x = .79 + j * .244
+        rod(shelter(x, 0), shelter(x, 1.492), .014, 0x67727c)
+      }
+      box(3.715, 1.823, 1.461, 5.918, .082, .064, 0x5d5851)
+      for (let j = 0; j <= 5; j++) {
+        const x = 1.02 + j * 1.074
+        pipe(x, at(x, .26) - .06, x, 2.081, .26, .023, 0x4e4137)
+      }
+      for (let i = 0; i < 4; i++) cabinet(1.62 + i * 1.028, [5, 4, 1, 2][i], 1.05, .914, .637)
+      for (const dx of [0, .102]) {
+        const x = 2.736 + dx, high = 3.821 + dx, low = 2.277 - dx
+        pipe(.01, high, x, high)
+        pipe(x, high, x, low)
+        pipe(x, low, x + 2.05, low)
+        pipe(x + 2.05, low, x + 2.05, 2.097)
+      }
+      // Five drops and a taller capped grille on the neighbouring pier.
+      for (let j = 0; j < 5; j++) {
+        const u = 7.074 + j * .284
+        pipe(u, at(u, .11), u, 2.529, .11, .021)
+        rail([u, 2.529, .11], [u, 2.629, .02], .022)
+      }
       for (const u of [11.37, 20.53]) {
-        box(u, 3.22, 1.03, 3.52, 0.161, 2.15, 0x582b36)
-        for (const dx of [-1.55, 1.55])
-          for (let i = 0; i < 5; i++) pipe(u + dx, 0.05, u + dx, 3.21, 0.36 + i * 0.393, 0.024, 0x4b4c41)
-        landing(u, 2.01, 1.43, 0.095)
+        const y = landing(u, 2.01, 1.43, .095)
+        const tint = u < 15 ? 0x733440 : 0x462d38
+        const high = 3.898, lip = 3.242, half = 1.509
+        const hood = (x, d) => local(u + x, high - d * (high - lip) / 2.11, d)
+        solid.face([hood(-half, 0), hood(-half, 2.11), hood(half, 2.11), hood(half, 0)], tint)
+        box(u, lip - .029, 2.085, half * 2 + .046, .094, .059, 0x44282d)
+        for (let i = 0; i <= 8; i++) {
+          const x = (i / 4 - 1) * half
+          rod(hood(x, 0), hood(x, 2.11), .021, tint)
+        }
+        for (const k of [-1, 1]) {
+          const x = u + k * 1.429
+          solid.face([hood(k * half, 0), hood(k * half, 2.11), local(u + k * half, lip, 0)], tint, null, [0, 1, 2])
+          rail([x, lip, .03], [x, lip, 2.084], .046)
+          for (let i = 0; i < 5; i++) {
+            const d = .187 + i * .435
+            pipe(x, at(x, d) - .054, x, lip, d, .024, 0x4b4c41)
+          }
+        }
+        if (u < 15)
+          wall(3, [[1056, 739], [1087, 744], [1089, 868], [1059, 868]], u - .596, 1.192, y, y + 2.31, .087)
+        else image(20, u, y, 1.192, 2.31, .087, 0x728080)
+        for (const k of [-1, 1]) box(u + k * .604, y + 1.14, .076, .05, 2.36, .144, 0x443632)
+        box(u, y + 2.328, .071, 1.264, .076, .142, 0x5a4a47)
+        box(u + .483, y + 1.07, .138, .041, .246, .102, 0x79706a)
+        if (u < 15) {
+          rail([u + 1.486, 3.913, .043], [u + 1.486, 4.127, .597], .029)
+          box(u + 1.486, 4.108, .636, .178, .096, .298, steel)
+          box(u + 1.486, 4.044, .636, .153, .047, .25, 0xc6b99c)
+        }
+        shadow(u, high, 3.468, 3.36)
       }
       // Green salon extension. Its depth is inferred from the visible return.
       const { left, right: far, depth } = salon
@@ -552,6 +629,10 @@ export function westHomes(scene, assets, rod, steps) {
       box(left - 0.035, 2.187, 0.536, 0.113, 0.089, 1.017, 0x54392b)
       for (let j = 0; j < 18; j++) box(left - 0.116, 2.678, 0.1 + 0.263 * j, 0.254, 0.237, 0.037, 0x723c46)
       box(left - 0.189, 2.61, depth / 2, 0.143, 0.09, depth + 0.156, 0x583541)
+      const center = (left + far) / 2
+      for (let i = 1; i < 16; i++) box(center, .141 + i * .156, depth + .012, far - left, .019, .033, 0x405f48)
+      for (const x of [left, far]) box(x, 1.41, depth, .092, 2.644, .112, 0x374f41)
+      box(center, 2.633, depth + .052, far - left + .27, .129, .153, 0x633841)
       box(25.88, 0.056, 4.668, 7.62, 0.207, 0.089, 0x414039)
       return true
     }
