@@ -6,6 +6,7 @@ import { range } from './marketRange.js'
 import { sizes } from './marketShelves.js'
 import { wrapper } from './marketPrint.js'
 import { bottleShape, bottles, snackShape, sodaIds, sodaOutline } from './marketProducts.js'
+import { produce } from './produceModel.js'
 import { bakedGood } from './bakeryModel.js'
 import { dishModel, inTins, openTin } from './dishModel.js'
 import { food, glasses, plated } from './foodPlan.js'
@@ -212,16 +213,7 @@ const bare = {
   leningrad: ([w, h, d]) => ({ skin: block(w * .95, h * .92, d * .86, 0x4a2516), flesh: (y, z) => abs(z) > d * .37 || abs(y) > h * .41 ? 0x4a2516 : 0xfcf8ee }),
   kopeek: s => brick(s, 0xfaf4e4), lakomka: ([, h]) => ({ skin: solid(round(30, t => [h * .94 * (t - .5), .024 * min(1, 5 * min(t + .02, 1.02 - t)) ** .5 + .0011 * sin(t * 120)]), 0x4a2516), flesh: (x, z) => hypot(x, z) > .0205 ? 0x4a2516 : 0xfcf6ea }),
   lasunka: ([, h]) => cone(h * .94, .032, .024), sovcup: ([, h]) => cone(h, .038, .026), stakan: ([, h]) => cone(h, .038, .026),
-  semerenko: () => apple(0x8fb544, 0xb9cf62), aport: () => apple(0xb3271f, 0xd9703a),
-  mandarin: () => fruit(.034, .84, 0xef8519, 0xf9a83c, 0x4d6b2a), tomato: () => fruit(.037, .86, 0xd0301c, 0xf0876a, 0x3f7a2c),
-  lemon: () => ({ skin: solid(round(30, t => [.047 * (2 * t - 1), .0295 * sqrt(max(0, 1 - abs(2 * t - 1) ** 2.4)) + .006 * max(0, 1 - 9 * min(t, 1 - t))]), speckle(0xf0cb2e, 0xf9e06a)), flesh: (x, z) => hypot(x, z) > .024 ? 0xf8efc4 : 0xf6e27a, size: [.06, .094, .06] }),
-  cucumber: () => ({ skin: part(solid(round(34, t => [.08 * (2 * t - 1), .0175 * sqrt(max(0, 1 - abs(2 * t - 1) ** 3.4)) + .0008 * sin(t * 90)]), 0xffffff).rotateZ(PI / 2), speckle(0x4a7d33, 0x9dbd63, .3)), flesh: (y, z) => hypot(y, z) > .0145 ? 0x8fb65c : 0xdbe8b0, size: [.16, .036, .036] }),
-  // Four lobes round a hollow, with a stub of the stalk.
-  pepper: () => ({ skin: merge([...[0, 1, 2, 3].map(k => part(solid(round(26, t => [.096 * t - .052, .0285 * sin(PI * min(1, .1 + t * .93)) ** .5 * (.72 + .3 * t)]), 0xffffff, 26).translate(.0125 * cos(k * PI / 2 + .4), 0, .0125 * sin(k * PI / 2 + .4)), speckle(0xc42a1c, 0xe05a34, .16))),
-    part(new T.CylinderGeometry(.0032, .0046, .021, 9).rotateZ(.16).translate(0, .046, 0), 0x5f8a3a), oval(0, .0385, 0, .0115, .0035, .0115, 0x6f9a42)]), flesh: (x, z) => hypot(x, z) < .024 ? 0xf3ddb8 : 0xd8402a, size: [.08, .102, .08] }),
-  carrot: () => ({ skin: merge([part(solid(round(26, t => [.085 * (2 * t - 1), (.004 + .0135 * t ** .7) * sqrt(max(0, 1 - max(0, t * 1.12 - .12) ** 14)) + .0004 * sin(t * 80)]), 0xffffff, 24).rotateZ(-PI / 2), speckle(0xe5732a, 0xf08c42, .3)),
-    ...[-1, 0, 1].map(k => part(new T.CylinderGeometry(.0012, .0022, .019, 6).rotateZ(-PI / 2 + k * .3).translate(.092, k * .003, 0), 0x6d8f3a))]), flesh: (y, z) => hypot(y, z) < .0062 ? 0xf5a24a : 0xec7f2c, size: [.17, .036, .036] }),
-  onion: () => ({ skin: solid(round(30, t => [.064 * t - .029, t > .88 ? .0042 + .001 * sin(t * 90) : .0355 * sin(PI * min(1, t * 1.06 + .02)) ** .72 + .0035]), (x, y, z) => cos(9 * Math.atan2(x, z)) > .86 ? 0xa8692a : 0xcb8f43), flesh: (x, z) => sin(hypot(x, z) * 1150) > .55 ? 0xd9cdae : 0xf8f4e4, size: [.074, .066, .074] }),
+  ...produce,
   kisel: s => brick(s, speckle(0xc8475a, 0xf0d5d3, .35)),
   potato: () => ({ skin: merge([oval(0, 0, 0, .037, .029, .031, speckle(0xb98f5a, 0x8f6a3e, .22)), ...round(6, t => oval(.029 * cos(t * 17), .021 * sin(t * 23), .0225 * sin(t * 17 + 1), .0028, .0016, .0028, 0x7d5a34, undefined, .2))]), size: [.074, .058, .062] }),
   beet: () => ({ skin: merge([solid(round(28, t => [.074 * t - .042, .0012 + .0365 * sin(PI * max(0, t * 1.16 - .16)) ** .62]), speckle(0x6e1f3a, 0x4d1a2b, .3)), ...[-1, 0, 1].map(k => part(new T.CylinderGeometry(.0024, .003, .024, 7).rotateZ(-k * .34).translate(k * .006, .038, 0), k ? 0x8c2a4a : 0x7a9340))]), size: [.075, .08, .075] }),
@@ -256,17 +248,6 @@ const cone = (h, top, bottom) => ({
   ], (x, y, z) => y > h * .185 ? 0xfdf8ec : (floor((Math.atan2(x, z) + 9) * 7) + floor(y * 130)) % 2 ? 0xd39a50 : 0xc38740),
   flesh: (x, z) => hypot(x, z) > top - .003 ? wafer : 0xfffaf0, size: [2 * top + .006, h, 2 * top + .006],
 })
-const apple = (color, blush) => {
-  const g = solid(round(30, t => {
-    const a = t * PI, r = .0385 * (1 + .07 * cos(a))
-    return [-r * cos(a) * .92 - .009 * max(0, 1 - sin(a) * 2.4) * -sign(cos(a)), r * sin(a) ** .92]
-  }), (x, y, z) => '#' + swatch.set(color).lerp(spare.set(blush), .5 + .5 * sin(3 * Math.atan2(x, z) + y * 40)).getHexString())
-  return { skin: merge([g, part(new T.CylinderGeometry(.0013, .0018, .021, 8).rotateZ(.25).translate(.002, .035, 0), 0x4b3522)]), flesh: 0xfaf3d2, size: [.077, .072, .077] }
-}
-const fruit = (r, squash, color, flesh, leaf) => ({
-  skin: merge([oval(0, 0, 0, r, r * squash, r, speckle(color, 0xffffff, .02)), oval(0, r * squash, 0, r * .2, .0016, r * .2, leaf)]), flesh, size: [2 * r, 2 * r * squash, 2 * r],
-})
-
 // Little things taken out of a packet one by one.
 const wrapped = (color, second = 0xf6f0de) => merge([block(.036, .017, .014, color, { soft: .005, fine: .006 }), ...[-1, 1].map(k => part(new T.ConeGeometry(.011, .017, 7, 1, true).rotateZ(k * PI / 2).translate(k * .024, 0, 0), second))])
 const biscuit = (r, h, color, filling) => merge([-1, 1].map(k => solid([[-.4 * h, 0], [-.4 * h, r], [.4 * h, r], [.4 * h, 0]], color, 22).translate(0, k * h * (filling ? .75 : .2), 0)).concat(filling ? [solid([[-.4 * h, r * .92], [.4 * h, r * .92]], filling, 22)] : []))
@@ -618,10 +599,10 @@ export function foodModel(id) {
   function stage(eaten) {
     if (stages.has(eaten)) return stages.get(eaten)
     const made = new T.Group(), share = eaten / portions * (id === 'fruktovoe' ? .8 : id === 'petushok' || id === 'ledenets' ? .42 : .86) + (eaten ? .06 : 0)
-    const slice = () => cut(core, { axis, way: direction, share, arcs: min(.012, length * .1), phase: eaten * .37, smooth: content?.smooth, flesh })
+    const slice = () => cut(core, { axis, way: direction, share: max(share, content?.firstBite ?? 0), arcs: min(.012, length * .1), phase: eaten * .37, smooth: content?.smooth, flesh })
     const { skin, face } = content?.stage ? content.stage(eaten, share, slice) : eaten ? slice() : { skin: core }
     if (skin) mesh(made, skin, content ? material ?? plain() : pack.skin)
-    if (face) mesh(made, face, material ?? plain())
+    if (face) mesh(made, face, content?.faceMaterial ?? plain())
     if (sleeve) {
       const torn = cut(pack.label, { axis, way: direction, share: min(.8, share + .32), teeth: .005, phase: eaten * .3, open: true }).skin
       for (const material of [pack.skin, foil()]) mesh(made, torn, material).position.y = -h / 2

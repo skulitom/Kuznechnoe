@@ -173,7 +173,7 @@ export function bakedGood(id) {
     const recipe = recipes[id](), stages = new Map()
     if (recipe.skin) dust(recipe.skin)
     goods.set(id, {
-      ...recipe, material: crust(), smooth: .005,
+      ...recipe, material: crust(), faceMaterial: crust(), smooth: .005,
       stage(n, share, slice) {
         if (!stages.has(n)) {
           const parts = recipe.arc ? { skin: dust(recipe.arc(share)) } : n ? slice() : { skin: recipe.skin }
