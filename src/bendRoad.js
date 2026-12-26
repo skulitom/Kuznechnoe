@@ -22,12 +22,21 @@ function noise(x, y) {
   return mix(mix(hash(i, j), hash(i + 1, j), s), mix(hash(i, j + 1), hash(i + 1, j + 1), s), t) - .5
 }
 
-const rows = [-1, 1].map((side) => sidewalks.filter((w) => w.side === side && renewed(w)).flatMap(({ a, b, end }) => end ? [a, b] : [a]).map(([x, z]) => bendPosition(x, z)))
+// Both walks begin before the road sample. Extend the first tangent back so
+// the first two stones don't project to the same station at the crossing.
+function kerbPoint([x, z]) {
+  const a = bendCourse[0], u = x - a.x, v = z - a.z, s = u * a.dx + v * a.dz
+  return s < 0 ? [s, v * a.dx - u * a.dz] : bendPosition(x, z)
+}
+const rows = [-1, 1].map((side) => sidewalks.filter((w) => w.side === side && renewed(w)).flatMap(({ a, b, end }) => end ? [a, b] : [a]).map(kerbPoint))
 // Where the two kerbs stand, in metres from the middle.
 export function kerbs(s) {
   return rows.map((row) => {
-    const i = clamp(row.findIndex(([t]) => t >= s), 1, row.length - 1), [a, p] = row[i - 1], [b, q] = row[i]
-    return p + (q - p) * clamp((s - a) / (b - a))
+    const i = row.findIndex(([t]) => t >= s)
+    if (i < 0) return row.at(-1)[1]
+    if (!i) return row[0][1]
+    const [a, p] = row[i - 1], [b, q] = row[i]
+    return p + (q - p) * (s - a) / (b - a)
   })
 }
 
@@ -116,7 +125,7 @@ const white = new T.Color(1, 1, 1), black = new T.Color(0, 1, 1)
 
 function roadMesh({ scene, H, Batch, assets, season }) {
   const batch = new Batch()
-  const edge = (s) => { const [n, k] = kerbs(s); return [n - .06, s < platformEnd ? k + .06 : shoulderEdge(s) + .5] }
+  const edge = (s, open) => { const [n, k] = kerbs(s); return [n - .06, open ? shoulderEdge(s) + .5 : k + .06] }
   const point = (s, d) => [...bendSpot(s, d), s, d]
   // The loose earth settles onto the grass outside the tyre marks.
   const floorAt = (x, z) => {
@@ -125,11 +134,10 @@ function roadMesh({ scene, H, Batch, assets, season }) {
     const [s, d] = bendPosition(x, z)
     return y - .055 * clamp((d - 4.6) / 1.5) * clamp((s - 45) / 3)
   }
-  const steps = [...bendCourse.map(({ s }) => s).filter((s) => abs(s - platformEnd) > .4), platformEnd, platformEnd + .001].sort((a, b) => a - b)
+  const steps = [...bendCourse.map(({ s }) => s).filter((s) => abs(s - platformEnd) > .4), platformEnd].sort((a, b) => a - b)
   for (let i = 1; i < steps.length; i++) {
     const a = steps[i - 1], b = steps[i]
-    if (b - a < .01) continue
-    const [n, k] = edge(a), [m, l] = edge(b - (b === platformEnd ? .001 : 0))
+    const open = a >= platformEnd, [n, k] = edge(a, open), [m, l] = edge(b, open)
     drape(batch, [point(a, n), point(a, 0), point(b, 0), point(b, m)], lift, white, floorAt)
     drape(batch, [point(a, 0), point(a, k), point(b, l), point(b, 0)], lift, white, floorAt)
   }
@@ -244,22 +252,28 @@ const roadway = `
 
 const soil = `
   vec2 p = courtXY;
-  float kind = vMapUv.y, inner = vMapUv.x;
+  float kind = vColor.r < .5 ? 0. : vMapUv.y, inner = vMapUv.x;
   float a = bit(p * 1.7), b = bit(p * .6), c = bit(p.yx * .16);
-  stony = kind > 1.5 ? 0. : kind > .5 ? .12 : .42;
-  sandy = kind > 1.5 ? 0. : kind > .5 ? 1. : .3;
+  float trodden = kind < .5 ? 1. - smoothstep(.16, .72, abs(vMapUv.y) + .4 * b) : 0.;
+  stony = kind > .5 ? .12 : mix(.42, .15, trodden);
+  sandy = kind > .5 ? 1. : .3 + .32 * trodden;
   vec3 tone = granite(vec3(.19,.143,.121), p);
   // Black soil along the ditch, dug over and wet.
   vec3 peat = mix(vec3(.028,.021,.016), vec3(.092,.068,.05), smoothstep(-.05, .11, b + .5 * c)) * clamp(1. + .9 * a, .4, 1.7);
-  tone = mix(tone, peat, step(.5, kind));
-  diffuseColor.a *= smoothstep(.16, .5, inner + 1.1 * b + .8 * a + .7 * c);
+  tone = mix(tone * (1. + .17 * trodden), peat, step(.5, kind));
+  diffuseColor.a *= smoothstep(.16, .5, inner + 1.1 * b + .8 * a + .7 * c + .42 * trodden);
   if (kind > 1.5) {
     // Standing water. It takes the colour of the sky at a low angle.
     float low = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition)));
-    tone = mix(vec3(.07,.058,.05), vec3(.42,.45,.48), .1 + .62 * low * low);
-    diffuseColor.a = .92 * smoothstep(.26, .4, inner + 1.5 * b + 2.4 * c + .3 * a);
+    // A dark, gritty wet margin outside the reflecting water.
+    float bank = inner + .55 * b + .78 * c + .26 * a;
+    float water = smoothstep(.29, .38, bank);
+    tone = mix(.8 * peat, mix(vec3(.07,.058,.05), vec3(.42,.45,.48), .1 + .62 * low * low), water);
+    diffuseColor.a = (.72 + .21 * water) * smoothstep(.03, .26, bank);
+    stony = .2 * (1. - water);
+    sandy = .66 * (1. - water);
   }
-  diffuseColor.rgb = mix(tone, wintry(tone, p, .25, 1.), season.z);
+  diffuseColor.rgb = mix(tone, wintry(tone, p, .25 + .16 * trodden, 1.), season.z);
   stony *= 1. - .85 * season.z;
   diffuseColor.a *= 1. - .85 * season.z * step(.5, kind);
   if (diffuseColor.a < .004) discard;
@@ -268,8 +282,12 @@ const soil = `
 // The paving is packed red grit. Around it lie the soft patches of earth.
 function gritMeshes({ scene, H, Batch, assets, season }, top, asphalt) {
   const slab = new Batch(), patch = new Batch(), tint = new T.Color(1, 1, 1)
+  // Signed metres across the mapped path from (801.1,764.7) to (800.1,771.5).
+  // Carry the line of wear across the back edging and onto the bus platform.
+  const fromPath = (x, z) => ((x - 801.1) * 6.8 + z - 764.7) / hypot(6.8, 1)
   for (const { a, b, side } of sidewalks.filter(renewed)) {
-    const ring = [a.slice(0, 2), a.slice(2), b.slice(2), b.slice(0, 2)].map(([x, z]) => [x, z, x, z])
+    const ring = [a.slice(0, 2), a.slice(2), b.slice(2), b.slice(0, 2)].map(([x, z], i) =>
+      [x, z, i === 1 || i === 2 ? 1 : 0, side > 0 ? fromPath(x, z) : -20])
     if (side < 0) ring.reverse()
     // The worn edges of the old strips end under it.
     asphalt.outline?.(ring, 0, tint, top)
@@ -285,9 +303,10 @@ function gritMeshes({ scene, H, Batch, assets, season }, top, asphalt) {
     drape(patch, [[...c, 0, y], [...b, 1, y], [...g, 1, y], [...h, 0, y]], .034, tint, H)
     drape(patch, [[...b, 1, y], [...a, 1, y], [...d, 1, y], [...g, 1, y]], .034, tint, H)
   }
+  const soilPoint = ([x, z], inner = 0) => [x, z, inner, fromPath(x, z)]
   pathMouth.forEach((p, i) => {
     const q = pathMouth[(i + 1) % pathMouth.length]
-    drape(patch, [[802.3, 767.9, 1, 0], [...q, 0, 0], [...p, 0, 0]], .066, tint, H)
+    drape(patch, [soilPoint([802.3, 767.9], 1), soilPoint(q), soilPoint(p)], .066, black, H)
   })
   for (const [x, z, l, w, turn] of pathPuddles) for (let i = 0, n = 14; i < n; i++) {
     const at = (k) => { const t = 2 * PI * k / n, u = l * cos(t), v = w * sin(t); return [x + u * cos(turn) - v * sin(turn), z + u * sin(turn) + v * cos(turn), 0, 2] }
@@ -296,10 +315,14 @@ function gritMeshes({ scene, H, Batch, assets, season }, top, asphalt) {
   for (const [batch, code, options] of [
     [slab, `
       vec2 p = courtXY;
-      diffuseColor.rgb = granite(vec3(.205,.152,.133), p);
-      diffuseColor.rgb = mix(diffuseColor.rgb, wintry(diffuseColor.rgb, p, .05, 1.), season.z);
-      stony = .3 * (1. - .85 * season.z);
-      sandy = .3 + .2 * season.z;`, { polygonOffset: true, polygonOffsetUnits: -1 }],
+      float back = vMapUv.x;
+      float turn = length(vec2(vMapUv.y, min(0., back - .54) * 2.2));
+      float tread = 1. - smoothstep(.08, .59, min(abs(back - .54) * 2.2, turn) + .44 * bit(p * .62) + .23 * bit(p * .17));
+      float border = 1. - smoothstep(.01, .14, min(back, 1. - back) + .17 * bit(p * .83));
+      diffuseColor.rgb = granite(vec3(.205,.152,.133), p) * (1. + .17 * tread - .19 * border * (1. - tread));
+      diffuseColor.rgb = mix(diffuseColor.rgb, wintry(diffuseColor.rgb, p, .05 + .29 * tread, 1.), season.z);
+      stony = mix(.43, .15, tread) * (1. - .85 * season.z);
+      sandy = .25 + .28 * tread + .16 * season.z;`, { polygonOffset: true, polygonOffsetUnits: -1 }],
     [patch, soil, { transparent: true, depthWrite: false, side: T.FrontSide }],
   ]) {
     const mesh = batch.finish(scene, assets.asphalt_02, options)
@@ -384,11 +407,13 @@ function kerbMesh({ scene, Batch, surface, season }, top) {
     // A thin white edging holds the grit in at the back, and across the end of the platform.
     const edging = (p, q, from) => {
       const l = hypot(q[0] - p[0], q[1] - p[1]), dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l, m = max(1, round(l))
-      const spot = (t, off, h) => { const x = p[0] + dx * l * t - dz * off, z = p[1] + dz * l * t + dx * off; return [x, top(x - (x - from[0]) * .02, z) + h, z] }
+      // The deep face always looks out onto bare ground, even at the return.
+      const inside = Math.sign(dx * (from[1] - p[1]) - dz * (from[0] - p[0]))
+      const spot = (t, off, h) => { const x = p[0] + dx * l * t - dz * off * inside, z = p[1] + dz * l * t + dx * off * inside; return [x, top(x, z) + h, z] }
       for (let i = 0; i < m; i++) {
         const s = (i + .005) / m, e = (i + .995) / m, kind = hash(i, p[0]) < .24 ? 2 : 0, up = .03 + .012 * hash(i, p[1])
         const faces = [[[-.04, -.26], [-.04, up]], [[-.04, up], [.04, up]], [[.04, up], [.04, -.03]]]
-        for (const [[o, g], [r, h]] of faces) batch.face([spot(s, o, g), spot(e, o, g), spot(e, r, h), spot(s, r, h)], white, [...uv(kind, i % 2, 0, .3), ...uv(kind, i % 2, 1, .3), ...uv(kind, i % 2, 1, .05), ...uv(kind, i % 2, 0, .05)])
+        for (const [[o, g], [r, h]] of faces) batch.face([spot(s, o, g), spot(e, o, g), spot(e, r, h), spot(s, r, h)], white, [...uv(kind, i % 2, 0, .3), ...uv(kind, i % 2, 1, .3), ...uv(kind, i % 2, 1, .05), ...uv(kind, i % 2, 0, .05)], inside > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3])
       }
     }
     const middle = [(a[0] + b[2]) / 2, (a[1] + b[3]) / 2]
