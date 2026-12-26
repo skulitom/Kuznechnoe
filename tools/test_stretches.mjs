@@ -157,6 +157,52 @@ test('mirrors get the whole shape, and a warm-up keeps what it has set', () => {
   assert.equal(mesh.onBeforeShadow, T.Object3D.prototype.onBeforeShadow)
 })
 
+test('terrain skips a hidden strip between visible banks, retaining the whole list for other passes', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 400)
+  const geo = new T.BufferGeometry(), material = new T.MeshLambertMaterial()
+  material.userData.terrain = true
+  const mesh = new T.Mesh(geo, material), step = 3 * 512
+  geo.setAttribute('position', new T.Float32BufferAttribute([-1, 0, -40, 1, 0, -40, 1, 1, -40, -1, 0, 40, 1, 0, 40, 1, 1, 40], 3))
+  geo.setIndex(Array.from({ length: 10 * step }, (_, i) => i % 3 + (i >= 2 * step && i < 8 * step ? 3 : 0)))
+  scene.add(mesh)
+  for (const full of [Infinity, geo.index.count]) {
+    const { renderer } = painter(scene)
+    let distant = false
+    geo.drawRange.count = full
+    mesh.onBeforeRender = () => { if (geo.drawRange.count !== 3) geo.drawRange.count = distant ? 0 : full }
+    mesh.onAfterRender = T.Object3D.prototype.onAfterRender
+    drawStretches(renderer, scene, flat)
+    const ranges = []
+    renderer.renderBufferDirect = (eye, where, g, mat, item) => {
+      assert.ok(eye === camera && where === scene && g === geo && mat === material && item === mesh)
+      ranges.push([g.drawRange.start, Math.min(g.index.count - g.drawRange.start, g.drawRange.count)])
+    }
+    function draw(yaw, target = null) {
+      camera.rotation.y = yaw
+      camera.updateMatrixWorld()
+      renderer.target = target
+      renderer.info.render.frame++
+      mesh.onBeforeRender(renderer, scene, camera, geo, material, null)
+      renderer.renderBufferDirect(camera, scene, geo, material, mesh, null)
+      mesh.onAfterRender(renderer, scene, camera, geo, material, null)
+      assert.deepEqual(geo.drawRange, { start: 0, count: target ? 3 : distant ? 0 : full })
+      return ranges.splice(0)
+    }
+    const both = [[0, 2 * step], [8 * step, 2 * step]]
+    assert.deepEqual(draw(0), both)
+    assert.deepEqual(draw(.01), both)
+    assert.deepEqual(draw(Math.PI), [[2 * step, 6 * step]])
+    assert.deepEqual(draw(0), both)
+    distant = true
+    assert.deepEqual(draw(0), [[0, 0]])
+    distant = false
+    geo.drawRange.count = 3
+    assert.deepEqual(draw(0, {}), [[0, 3]])
+    geo.drawRange.count = full
+    assert.deepEqual(draw(0), both)
+  }
+})
+
 test('the ground lists each of its squares once, and those that follow each other lie together', () => {
   for (const stride of [1, 2, 4]) {
     const squares = inStrips(100, stride)

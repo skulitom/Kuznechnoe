@@ -73,7 +73,7 @@ export function groundTiles(heights, streams, infill, measuring = false) {
         fill,
         index: index && index.array,
         rooms: measuring && roomsAlong(index ? index.array : whole, g.attributes.position),
-        banks: banks.map(({ box, index }) => ({ box: [...box.min, ...box.max], index: index.array })),
+        banks: banks.map(({ box, index }) => ({ box: [...box.min, ...box.max], index: index.array, rooms: measuring && roomsAlong(index.array, g.attributes.position) })),
         box: [...g.boundingBox.min, ...g.boundingBox.max],
         sphere: [...g.boundingSphere.center, g.boundingSphere.radius],
       })
@@ -85,6 +85,6 @@ export function groundTiles(heights, streams, infill, measuring = false) {
 export function buffersOf(tiles) {
   const found = new Set()
   for (const { position, normal, uv, wet, fill, index, rooms, banks } of tiles)
-    for (const array of [position, normal, uv, wet, fill, index, rooms, ...banks.map(bank => bank.index)]) if (array) found.add(array.buffer)
+    for (const array of [position, normal, uv, wet, fill, index, rooms, ...banks.flatMap(bank => [bank.index, bank.rooms])]) if (array) found.add(array.buffer)
   return [...found]
 }

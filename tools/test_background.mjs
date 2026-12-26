@@ -278,8 +278,10 @@ test('the ground is whole: tiles meet at their edges and every list of faces sta
 
 test('the worker also tells how much room each stretch of the ground takes up', () => {
   const plain = new Uint16Array(gridFaces((Math.sqrt(heights.length) - 1) / 14))
-  for (const { position, index, rooms, box } of shaped) {
-    assert.deepEqual(rooms, roomsAlong(index ?? plain, new T.BufferAttribute(position, 3)))
+  for (const { position, index, rooms, box, banks } of shaped) {
+    const points = new T.BufferAttribute(position, 3)
+    assert.deepEqual(rooms, roomsAlong(index ?? plain, points))
+    for (const bank of banks) assert.deepEqual(bank.rooms, roomsAlong(bank.index, points))
     if (!index) assert.deepEqual([...rooms.slice(-6)], box)
   }
   assert.ok(groundTiles(heights.slice(0, 29 * 29), { carve: () => null }, town.infill).every(tile => !tile.rooms), 'the page has no time for it now')

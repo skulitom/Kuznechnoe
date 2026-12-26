@@ -84,7 +84,8 @@ export function terrainMeshes(scene, dim, grounds, uses) {
         for (const [name, attr] of Object.entries(g.attributes)) part.setAttribute(name, attr)
         tile.push(part)
         part.setIndex(index)
-        // How much of it is drawn is decided below, and nowhere else.
+        if (bank.rooms) remember(part, bank.rooms)
+        // The coarse tile takes over at the same distance as above.
         part.drawRange.count = index.count
         part.boundingBox = box
         part.boundingSphere = box.getBoundingSphere(new T.Sphere())

@@ -8,7 +8,9 @@ import * as T from 'three'
 //
 // The choice leaves some room, so it holds until the walker has gone on or turned a little. Most
 // pictures cost next to nothing this way.
-const step = 3 * 1024, least = 2 * step
+// The ground goes back and forth in narrow strips. Half as many triangles
+// in each stretch keep a turn of the strip from covering most of a tile.
+const ordinary = 3 * 1024, groundStep = 3 * 512, least = 2 * ordinary
 // How far the walker may go and the view may turn before the next choice.
 const stride = 1, turn = 2 * Math.PI / 180, straight = 1 + 2 * Math.cos(turn)
 // Room for raised snow and for what sways in the wind.
@@ -16,7 +18,7 @@ const slack = .5
 const questions = 300
 
 // Six numbers for each stretch, and at the end the room of all of them.
-export function roomsAlong(list, { array, itemSize }) {
+export function roomsAlong(list, { array, itemSize }, step = groundStep) {
   const whole = 6 * Math.ceil(list.length / step), boxes = new Float32Array(whole + 6)
   boxes.set([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], whole)
   for (let at = 0, i = 0; at < whole; at += 6) {
@@ -41,21 +43,22 @@ export function roomsAlong(list, { array, itemSize }) {
 }
 // Shapes may share a list of faces, and some take another one from further away.
 const rooms = new WeakMap()
-export function remember(geometry, boxes) {
+export function remember(geometry, boxes, step = groundStep) {
   const { index } = geometry
   if (!rooms.has(geometry)) rooms.set(geometry, new Map())
-  rooms.get(geometry).set(index, { boxes, behind: new Int32Array(boxes.length / 6 - 1) })
+  rooms.get(geometry).set(index, { boxes, step, behind: new Int32Array(boxes.length / 6 - 1) })
 }
-export function measure(geometry) {
-  const boxes = roomsAlong(geometry.index.array, geometry.attributes.position), whole = boxes.length - 6
-  remember(geometry, boxes)
+export function measure(geometry, step = ordinary) {
+  const boxes = roomsAlong(geometry.index.array, geometry.attributes.position, step), whole = boxes.length - 6
+  remember(geometry, boxes, step)
   return new T.Box3(new T.Vector3().fromArray(boxes, whole), new T.Vector3().fromArray(boxes, whole + 3))
 }
 
 function fits({ isMesh, isInstancedMesh, isSkinnedMesh, geometry, material }) {
   if (!isMesh || isInstancedMesh || isSkinnedMesh || geometry.isInstancedBufferGeometry || !(geometry.index?.count >= least)) return false
   const { attributes: { position }, drawRange } = geometry
-  if (drawRange.count !== Infinity || position.isInterleavedBufferAttribute || !(position.array instanceof Float32Array)) return false
+  if ((drawRange.count !== Infinity && !(material.userData?.terrain && drawRange.count === geometry.index.count)) ||
+      position.isInterleavedBufferAttribute || !(position.array instanceof Float32Array)) return false
   // A shader of its own may put the corners elsewhere.
   return !Array.isArray(material) && (!material.isShaderMaterial || material.userData.still)
 }
@@ -148,32 +151,35 @@ export function drawStretches(renderer, scene, land) {
     }
     return behind[i] < 0
   }
-  function seen(room, i, mesh) {
+  function seen(room, i, mesh, inside = false) {
     const { boxes } = room, margin = cuts && moves(boxes, 6 * i)
     for (let k = 0; k < cuts; k++) if (inmost(boxes, 6 * i, cutting[k]) + margin < 0) return false
-    return !revision || !covered(room, i, mesh)
+    // Spend the limited hill tests on the ends. Inside the tile only use
+    // answers already known from an earlier view at this spot.
+    return !revision || (inside ? room.behind[i] !== -revision : !covered(room, i, mesh))
   }
   // One new shape for each picture, because it takes a while.
-  function roomOf(geometry) {
+  function roomOf(geometry, ground) {
     const { index, attributes: { position } } = geometry, room = rooms.get(geometry)?.get(index)
     if (room || index.count < least || !atHand(position) || !atHand(index)) return room
     if (measured) open = true
     else {
       measured = true
-      measure(geometry)
+      measure(geometry, ground ? groundStep : ordinary)
       return rooms.get(geometry).get(index)
     }
   }
 
   function follow(mesh) {
     const { geometry, onBeforeRender: before, onAfterRender: after } = mesh, { drawRange, attributes: { position } } = geometry
+    const ground = mesh.material.userData.terrain
     // What was chosen, from which list of faces, and in which round.
-    let list, room, chosen = 0, start = 0, count = Infinity
+    let list, room, chosen = 0, start = 0, count = Infinity, resume = 0, rest = 0, original
     function choose() {
       open = false
-      if (list !== geometry.index || !room) room = roomOf(geometry)
+      if (list !== geometry.index || !room) room = roomOf(geometry, ground)
       list = geometry.index
-      const all = room ? room.behind.length : 0
+      const all = room ? room.behind.length : 0, step = room?.step ?? ordinary
       let first = 0, last = all
       cuts = 0
       if (room) for (let side = 0; side < 24; side += 4) if (outmost(room.boxes, 6 * all, side) < 0) cutting[cuts++] = side
@@ -184,22 +190,49 @@ export function drawStretches(renderer, scene, land) {
       // Beyond the end there is nothing to draw.
       start = first < last || !room ? first * step : Infinity
       count = last - first < all ? (last - first) * step : Infinity
+      // A tile can cross the view several times, particularly where it also
+      // holds the banks of a stream. Skip the largest hidden stretch inside
+      // the two ends, at the cost of at most one more draw with the same setup.
+      rest = 0
+      if (ground && renderer.renderBufferDirect && (cuts || revision) && last - first >= 6) {
+        let gap = 0, longest = 3
+        for (let i = first + 1; i < last - 1; i++) {
+          if (seen(room, i, mesh, true)) gap = 0
+          else if (++gap > longest) {
+            longest = gap
+            count = (i + 1 - first - gap) * step
+            resume = (i + 1) * step
+            rest = last * step - resume
+          }
+        }
+      }
       // What was not found out is asked about again for the next picture.
       chosen = open ? 0 : round
     }
     mesh.onBeforeRender = function (its, scene, eye, shape, material, group) {
       before.call(this, its, scene, eye, shape, material, group)
       if (camera !== eye || frame !== renderer.info.render.frame) begin(eye)
+      original = null
       if (apart || position.version || geometry.index.version || !unmoved(this)) return
+      if (drawRange.start || (drawRange.count !== Infinity && drawRange.count !== geometry.index.count)) return
       if (chosen !== round || list !== geometry.index) choose()
+      original = drawRange.count
       drawRange.start = start
       drawRange.count = count
     }
     // Between two pictures a snowball or a click has to find every face.
     mesh.onAfterRender = function (its, scene, eye, shape, material, group) {
-      if (!apart) {
-        drawRange.start = 0
-        drawRange.count = Infinity
+      if (original !== null) {
+        try {
+          if (rest) {
+            drawRange.start = resume
+            drawRange.count = rest
+            its.renderBufferDirect(eye, scene, shape, material, this, group)
+          }
+        } finally {
+          drawRange.start = 0
+          drawRange.count = original
+        }
       }
       after.call(this, its, scene, eye, shape, material, group)
     }
