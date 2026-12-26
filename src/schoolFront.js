@@ -15,30 +15,77 @@ const white = 0xffffff, coping = 0x4c423f
 export function schoolWall(side, { bottom, ground, box, rod, local, face, image, bricks, solid, shadow, steps, angle, base, porchLight }) {
   const { x, z, length: L } = side, part = stairs.walls.get(x + ',' + z)
   const top = part ? stairs.top : parapet
-  // Quads of brick with the courses level and to scale on every side of a block.
-  const course = (points, tint, across, lo, hi) => bricks.face(points, tint, [0, lo / 1.19, across / 5, lo / 1.19, across / 5, hi / 1.19, 0, hi / 1.19])
-  const skin = (a, b, lo, hi, tint, w = 0) => course(face(a, b, lo, hi, w), tint, b - a, lo, hi)
-  const pier = (a, b, lo, hi, from, to, tint) => {
+  // Keep the bond continuous across all the pieces around a window.
+  const course = (points, tint, a, b, lo, hi) => bricks.face(points, tint, [a / 5, lo / 1.19, b / 5, lo / 1.19, b / 5, hi / 1.19, a / 5, hi / 1.19])
+  const skin = (a, b, lo, hi, tint, w = 0) => course(face(a, b, lo, hi, w), tint, a, b, lo, hi)
+  const pier = (a, b, lo, hi, from, to, tint, inset = 0) => {
     skin(a, b, lo, hi, tint, to)
+    if (from > 0) skin(a + inset, b - inset, lo, hi, tint, from)
     for (const [u, p, q] of [[b, to, from], [a, from, to]])
-      course([local(u, lo, p), local(u, lo, q), local(u, hi, q), local(u, hi, p)], tint, to - from, lo, hi)
+      course([local(u, lo, p), local(u, lo, q), local(u, hi, q), local(u, hi, p)], tint, 0, to - from, lo, hi)
   }
-  // White casements with a transom light. `rows` splits the tall windows of the stairs.
-  const casement = (u, y, w, h, pane, rows = [.74]) => {
-    image(pane, u, y, w, h, .035)
-    for (const s of [-1, 1]) box(u + s * (w / 2 - .035), y + h / 2, .05, .075, h, .07, white)
-    for (const v of [.035, h - .035]) box(u, y + v, .05, w, .075, .07, white)
-    for (const t of rows) box(u, y + h * t, .05, w, .07, .064, white)
-    box(u, y + h * rows[0] / 2, .05, .085, h * rows[0], .064, white)
-    if (rows.length > 1) box(u, y + h * (1 + rows[0]) / 2, .05, .07, h * (1 - rows[0]), .06, white)
-    box(u, y - .03, .09, w + .1, .045, .2, 0xc9c6bd)
+  const landing = !part && L >= 2.45 && L < 5
+  const stair = !!part || landing
+  const close = stair || Math.cos(angle) > .5 || Math.sin(angle) < -.5
+  function band(a, b, lo, hi) {
+    if (stair) return skin(a, b, lo, hi, brown)
+    if (lo < ledge) skin(a, b, lo, Math.min(ledge, hi), brown)
+    if (hi > ledge) skin(a, b, Math.max(ledge, lo), hi, ochre)
+  }
+  // Each row cuts through the brickwork. The depth of the jambs and the
+  // turn of the sheet metal at the sill are estimates.
+  let level = plinth
+  function casements(centres, y, w, h, bars, floor = 0) {
+    const head = y + h
+    band(0, L, level, y)
+    let from = 0
+    for (const [k, u] of centres.entries()) {
+      const l = u - w / 2, r = u + w / 2
+      band(from, l, y, head)
+      from = r
+      const tint = stair || y < ledge ? brown : ochre
+      // The roof of the lower block meets the tower across its top light.
+      const d = y < parapet && head > parapet ? .015 : -.16
+      for (const [at, start, end] of [[l, 0, d], [r, d, 0]])
+        course([local(at, y, start), local(at, y, end), local(at, head, end), local(at, head, start)], tint, at + start, at - end, y, head)
+      solid.face([local(l, head, d), local(r, head, d), local(r, head, 0), local(l, head, 0)], 0x82796e)
+      solid.face([local(l, y - .022, .105), local(r, y - .022, .105), local(r, y, d), local(l, y, d)], 0xd3d2ca)
+      box(u, y - .042, .1, w + .04, .042, .015, 0xa6a7a2)
+
+      // Plain glass on the stairs. Real frames beside the drive, painted
+      // ones at the back. Short lights have no transom.
+      const pane = stair ? 3 : [0, 1, 3, 4, 0][Math.round(7.3 * k + 3.1 * floor + L) % 5]
+      image(pane, u, y, w, h, d)
+      const frame = d + .018
+      for (const t of bars) box(u, y + h * t, frame, w - .1, .07, .064, white)
+      if (!close) continue
+      for (const a of [l + .035, r - .035]) box(a, y + h / 2, frame, .07, h, .07, white)
+      for (const v of [y + .035, head - .035]) box(u, v, frame, w - .14, .07, .07, white)
+      const post = h * (bars.length === 1 ? bars[0] : 1)
+      box(u, y + post / 2, frame, .085, post, .06, white)
+    }
+    band(from, L, y, head)
+    level = head
   }
 
   skin(0, L, bottom, plinth, red)
-  if (part) skin(0, L, plinth, top, brown)
-  else {
-    skin(0, L, plinth, ledge, brown)
-    skin(0, L, ledge, top, ochre)
+  const [w, h] = windowSize
+  if (part === 'front') {
+    for (const [y, tall] of [[2.9, 1.12], [4.92, .96], [6.5, 2.95], [10.2, 2.95]])
+      casements([doorway], y, 1.16, tall, tall < 2 ? [] : [.36, .68])
+    door({ box, local, image, pier, solid, steps, angle, base, ground, porchLight, shadow })
+  } else if (part === 'recess') {
+    for (const y of sills) casements([3.3], y, 1.24, 2.1, [.74])
+    casements([3.3], 12.9, 1.24, .8, [])
+  } else if (landing) {
+    for (let i = 0; i < 3; i++) casements([L / 2], 2.6 + storey * i, Math.min(1.16, L * .45), i === 2 ? 1.9 : 2.5, [.36, .68])
+  } else if (!part && L >= 5) {
+    const row = windowRow(x, z, L)
+    for (const [i, y] of sills.entries()) casements(row, y, w, h, [.74], i)
+    if (row.length > 3) for (const u of row.slice(1, -1)) skin(u - w / 2, u + w / 2, sills[1] + h + .06, sills[2] - .06, panel, .02)
+  }
+  band(0, L, level, top)
+  if (!stair) {
     box(L / 2, ledge, .05, L + .12, .11, .14, 0x4b3f3a)
     box(L / 2, ledge - .1, .03, L + .06, .09, .09, 0x5d4c44)
   }
@@ -46,41 +93,16 @@ export function schoolWall(side, { bottom, ground, box, rod, local, face, image,
   box(L / 2, top - .06, .05, L + .16, .3, .14, coping)
   shadow(L / 2, top - .2, L, .45)
 
-  if (part === 'front') {
-    for (const [y, h, rows] of [[10.2, 2.95, [.36, .68]], [6.5, 2.95, [.36, .68]], [4.92, .96, [.98]], [2.9, 1.12, [.97]]])
-      casement(doorway, y, 1.16, h, 2, rows)
-    door({ L, box, local, image, pier, solid, steps, angle, base, ground, porchLight, shadow })
-    return
-  }
-  if (part === 'recess') {
-    for (const [y, h] of [...sills.map((y) => [y, 2.1]), [12.9, .8]]) casement(3.3, y, 1.24, h, 5, h < 1 ? [.97] : [.74])
-    return
-  }
-  if (part || L < 2.45) return
-  // Short returns light the stairs from the landings.
-  if (L < 5) {
-    skin(.06, L - .06, ledge + .1, top - .22, brown, .014)
-    for (let i = 0; i < 3; i++) casement(L / 2, 2.6 + storey * i, Math.min(1.16, L * .45), i === 2 ? 1.9 : 2.5, 2, [.36, .68])
-    return
-  }
-  const [w, h] = windowSize, row = windowRow(x, z, L)
-  // Real frames where people walk past, and painted ones towards the back drive.
-  const close = Math.cos(angle) > .5 || Math.sin(angle) < -.5
-  for (const [k, u] of row.entries()) for (const [i, sill] of sills.entries()) {
-    const pane = [0, 1, 5, 2, 4][Math.abs(Math.round(7.3 * k + 3.1 * i + L)) % 5]
-    if (close) casement(u, sill, w, h, pane)
-    else {
-      image(pane, u, sill, w, h, .03)
-      box(u, sill + h * .74, .04, w - .1, .07, .05, white)
-      box(u, sill - .03, .07, w + .1, .05, .16, 0xc9c6bd)
-    }
-  }
-  if (row.length > 3) for (const u of row.slice(1, -1)) skin(u - w / 2, u + w / 2, sills[1] + h + .06, sills[2] - .06, panel, .02)
-
   if (x === 1021.9) {
     // The way down to the cellar, behind a low wall and under a lean-to of grey sheets.
     const end = 5.4, out = 1.35
     solid.face([local(-.3, 1.5, out + .15), local(end + .1, 1.5, out + .15), local(end + .1, 1.86, 0), local(-.3, 1.86, 0)], 0xb7b0a8)
+    // Seams between sheets, and the flashing against the wall.
+    for (let j = 0; j <= 8; j++) {
+      const u = -.3 + j * (end + .4) / 8
+      rod(local(u, 1.507, out + .15), local(u, 1.867, 0), .014, 0x86827c)
+    }
+    box(end / 2 - .1, 1.86, .015, end + .4, .09, .045, 0x88837b)
     box(end / 2 - .1, 1.47, out + .13, end + .4, .07, .05, 0x57524d)
     pier(-.02, end, bottom, .78, out - .16, out, red)
     box(end / 2, .8, out - .08, end + .06, .06, .24, 0x8f897f)
@@ -93,14 +115,14 @@ export function schoolWall(side, { bottom, ground, box, rod, local, face, image,
 }
 
 // An ochre brick portal in front of the dark tower, and a lower slab over the steps.
-function door({ L, box, local, image, pier, solid, steps, angle, base, ground, porchLight, shadow }) {
+function door({ box, local, image, pier, solid, steps, angle, base, ground, porchLight, shadow }) {
   const u = doorway, { half, thick, from, to, beam: [lo, hi] } = portico, landing = .3
   for (const side of [-1, 1]) {
     const mid = u + side * (half - thick / 2)
     pier(mid - thick / 2, mid + thick / 2, ground(mid, to) - .3, lo, from, to, ochre)
     pier(mid + .2 * side - .2, mid + .2 * side + .2, lo, hi, 0, from, ochre)
   }
-  pier(u - half, u + half, lo, hi, from, to, ochre)
+  pier(u - half, u + half, lo, hi, from, to, ochre, .4)
   solid.face([local(u - half, lo, 0), local(u + half, lo, 0), local(u + half, lo, to), local(u - half, lo, to)], 0x9b9289)
   box(u, hi + .05, to / 2 + .05, 2 * half + .24, .12, to + .2, coping)
   box(u, 2.66, 1.32, 2 * (half - thick) + .08, .2, 2.64, 0x5a504a)
@@ -108,18 +130,30 @@ function door({ L, box, local, image, pier, solid, steps, angle, base, ground, p
   shadow(u, 2.56, 2.9, .8)
   porchLight(u, 2.53)
   // White glazed doors with a solid panel at the foot of each leaf.
-  const w = 1.5, h = 2.12
-  image(2, u, landing, w, h, .04)
+  const w = 1.5, h = 2.12, steel = 0x8d9091
+  image(3, u, landing, w, h, .04)
+  box(u, landing + h / 2, .015, w + .08, h + .06, .04, 0x433f3b)
   for (const s of [-1, 0, 1]) box(u + s * (w / 2 - .04), landing + h / 2, .06, s ? .09 : .12, h, .08, white)
-  for (const y of [.04, .78, h - .04]) box(u, landing + y, .06, w, .08, .08, white)
+  for (const y of [.04, .78, h - .04]) box(u, landing + y, .06, w, .08, .075, white)
+  box(u, landing + h / 2, .101, .007, h, .004, 0x676662)
   for (const s of [-1, 1]) {
     box(u + s * w / 4, landing + .41, .055, w / 2 - .1, .68, .05, 0xdadad4)
-    box(u + s * .1, landing + 1.05, .125, .035, .34, .035, 0x8d9091)
+    // Paired pulls turn back onto the central stiles. Small hinge barrels opposite.
+    for (const sign of [-1, 1]) {
+      const y = landing + 1.05 + sign * .15
+      box(u + s * .038, y, .106, .037, .055, .018, 0x585a59)
+      box(u + s * .038, y, .139, .024, .024, .066, steel)
+      box(u + s * .073, y, .167, .086, .024, .026, steel)
+      box(u + s * .733, landing + 1.05 + sign * .78, .11, .032, .125, .043, steel)
+    }
+    box(u + s * .104, landing + 1.05, .167, .029, .324, .028, steel)
   }
+  box(u, landing + .013, .097, w + .04, .024, .15, steel)
   for (const [rise, front, wide] of [[landing, 1.75, 3.4], [landing / 2, 2.1, 3.8]]) {
     const foot = Math.min(ground(u, front), 0) - .4
     box(u, (foot + rise) / 2, front / 2, wide, rise - foot, front, 0x9a958b)
     box(u, rise - .02, front / 2, wide + .03, .045, front + .03, 0xb3ada1)
+    box(u, rise + .004, front - .046, wide - .08, .006, .055, 0x67645e)
     steps.add(local(u, 0, front / 2), angle, wide, front, base + rise)
   }
 }

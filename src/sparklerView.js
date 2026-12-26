@@ -38,7 +38,7 @@ export function embers() {
   }))
   lines.frustumCulled = false
   group.add(glow, lines)
-  function update(time, reduced) {
+  function update(time, reduced, jet = false) {
     glow.scale.setScalar(reduced ? .15 : .17 + .014 * Math.sin(time * 38))
     const n = reduced ? 16 : count
     geometry.setDrawRange(0, n * 2)
@@ -46,7 +46,10 @@ export function embers() {
       const cycle = time * (reduced ? 2 : 5 + i % 4) + i * .618
       const f = cycle % 1, k = i * 2.4 + Math.floor(cycle) * 17.3
       const length = .055 + .083 * (.5 + .5 * Math.sin(k * 5))
-      const x = Math.cos(k) * length, y = Math.sin(k) * length, z = Math.sin(3.2 * k) * length * .58
+      // At liftoff the same streaks stream down in a narrow cone.
+      const spread = jet ? length * .46 : length
+      const x = Math.cos(k) * spread, z = Math.sin(3.2 * k) * spread * .58
+      const y = jet ? -.075 - length * 1.6 : Math.sin(k) * length
       const tail = Math.max(0, f - .08 - (i % 7) * .022)
       positions.setXYZ(i * 2, x * f, y * f - .053 * f * f, z * f)
       positions.setXYZ(i * 2 + 1, x * tail, y * tail - .053 * tail * tail, z * tail)

@@ -47,16 +47,19 @@ export function mouseLook(view, taste = { look: 1 }) {
     view.pitch = Math.max(-1.5, Math.min(1.5, view.pitch + (taste.invert ? -dy : dy) * sensitivity))
   }
 
-  function sample({ movementX: dx, movementY: dy, timeStamp: time }) {
+  function sample({ movementX: dx, movementY: dy, timeStamp: time }, single = false) {
     const size = Math.hypot(dx, dy)
     if (!Number.isFinite(size) || size > 240) {
       reset()
       return false
     }
     if (!size) return false
+    // Some browsers give us one delta per frame. Below 25 fps every sample
+    // of a fast swipe could time out before the next. Allow two large moves
+    // to confirm each other across a slow frame, never a little correction.
+    const gap = time - lastTime
     const continuous =
-      time >= lastTime &&
-      time - lastTime <= 40 &&
+      gap >= 0 && (gap <= 40 || single && gap < 100 && size > 48 && lastSize > 48) &&
       Math.min(size, lastSize) * 2.5 >= Math.max(size, lastSize) &&
       dx * lastX + dy * lastY > 0.8 * size * lastSize
     if (pending && continuous) turn(lastX, lastY)
@@ -75,7 +78,7 @@ export function mouseLook(view, taste = { look: 1 }) {
     // A busy frame can group a whole swipe into one large event. Judge
     // the underlying device samples instead of dropping the entire swipe.
     const samples = event.getCoalescedEvents?.()
-    if (!samples?.length) return sample(event)
+    if (!samples || samples.length <= 1) return sample(samples?.[0] ?? event, true)
     let changed = false
     for (const point of samples) if (sample(point)) changed = true
     return changed

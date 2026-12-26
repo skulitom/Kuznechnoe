@@ -93,11 +93,20 @@ export const softGround = (kind, season) => softly.has(kind) || season === 3 && 
 export function footing(data) {
   const roads = roadIndex([...data.roads, ...hillPaths, ...yardTracks, ...shopWalks, ...pavedYards(data)])
   const rails = roadIndex(data.rails.filter(([, platform]) => !platform).map(([line]) => [line, 2 * ballast, true, '']))
-  // Smaller patches are listed last on the map, on top of larger ones.
+  // Each step only needs polygons crossing its 32 m strip. Keep the exact
+  // polygon test for edges and the order of the layers for overlaps.
   const patches = data.areas.map(patch)
+  const strip = z => Math.floor(z / 32)
   const layer = (...kinds) => {
-    const some = patches.filter(p => kinds.includes(p.kind))
-    return (x, z) => some.some(p => covers(p, x, z))
+    const rows = new Map()
+    for (const p of patches) {
+      if (!kinds.includes(p.kind)) continue
+      for (let row = strip(p.north); row <= strip(p.south); row++) {
+        if (!rows.has(row)) rows.set(row, [])
+        rows.get(row).push(p)
+      }
+    }
+    return (x, z) => rows.get(strip(z))?.some(p => covers(p, x, z))
   }
   const rock = layer(4, 5), beach = layer(11), quarry = layer(5), bare = layer(4), bog = layer(3), wood = layer(1, 9), soil = layer(6, 12)
   return (s, onRoof = false, { raised = 0, block = false, on } = {}) => {

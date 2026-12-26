@@ -76,12 +76,20 @@ export function parish({
     function recess(x, base, head, r, d) {
       sheet(x, base, r, head - base, d, 0xdbdad5)
       arch(x, head, r, 0, d, 0xd6d4ce)
+      // The upper lip of the whitewash shades the inset most at its crown.
+      const rim = (j, inset) => {
+        const a = j * PI / 18, radius = r - inset * (.18 + .82 * sin(a))
+        return P(x + radius * cos(a), head + radius * sin(a), d + .006)
+      }
+      for (let j = 0; j < 18; j++)
+        band(rim(j, .074), rim(j + 1, .074), rim(j + 1, 0), rim(j, 0), 0xafada5)
       arch(x, head, r, 0.08, d + 0.077, edge, 0.075)
       for (const sign of [-1, 1]) trim(x + sign * (r + 0.044), base, 0.044, head - base, d, 0.078, chalk)
     }
-    function opening(x, base, height, width, d = 0.035, door = false) {
+    function opening(x, base, height, width, d = 0.035, kind = 'window') {
       const r = width / 2,
-        head = base + height - r
+        head = base + height - r,
+        door = kind === 'door'
       const fill = (r, off, col) => {
         sheet(x, base, r, head - base, d + off, col)
         arch(x, head, r, 0, d + off, col)
@@ -104,12 +112,23 @@ export function parish({
             sheet(cx, b + 0.044, half - 0.127, t - 0.094, d + 0.053, 0x47241c)
           }
         sheet(x, base, 0.016, head - base, d + 0.063, iron)
-        rod(P(x - 0.092, base + 0.98, d + 0.105), P(x - 0.092, base + 1.25, d + 0.105), 0.027, 0x98754c)
+        const handle = h => P(x - .092, base + h, d + .105)
+        for (const h of [.98, 1.25]) rod(P(x - .092, base + h, d + .021), handle(h), .025, 0x98754c)
+        rod(handle(.98), handle(1.25), .027, 0x98754c)
       }
       arch(x, head, r + 0.023, 0.067, d + 0.118, shade, 0.1)
       arch(x, head, r + 0.086, 0.039, d + 0.157, edge, 0.06)
       for (const sign of [-1, 1]) trim(x + sign * (r + 0.075), head - 0.04, 0.09, 0.064, d, 0.127, shade)
-      trim(x, base - 0.052, r + 0.05, 0.052, d, 0.13, sill)
+      if (kind === 'drum') {
+        // The narrow lights under the gold dome have white splayed sills,
+        // visible from the road as pale wedges below the dark frames.
+        const foot = s => P(x + s * (r + .048), base - .302, d + .124)
+        const top = s => P(x + s * r, base, d + .024)
+        const back = s => P(x + s * (r + .048), base - .302, -.018)
+        band(foot(-1), foot(1), top(1), top(-1), edge)
+        band(back(-1), back(1), foot(1), foot(-1), shade)
+        for (const s of [-1, 1]) band(back(s), P(x + s * r, base, -.018), top(s), foot(s), shade)
+      } else trim(x, base - 0.052, r + 0.05, 0.052, d, 0.13, sill)
     }
     return { P, sheet, trim, arch, recess, opening }
   }
@@ -195,13 +214,15 @@ export function parish({
       recess(x, 1.407, 7.38, 1.016, 0.016)
       opening(x, 7.04, 0.768, 0.265)
     }
-    if (i === 0) opening(4.02, 1.45, 2.88, 1.02, 0.063, true)
+    // Above the apse and west gable only the head of the middle
+    // recess shows. The long walls have the same arch down to the plinth.
+    recess(0, side ? 1.39 : 7.52, 7.87, 2.262, 0.016)
+    if (i === 0) opening(4.02, 1.45, 2.88, 1.02, 0.063, 'door')
+    else opening(0, 8.84, 0.616, 0.228)
     if (side) {
-      recess(0, 1.39, 7.87, 2.262, 0.016)
-      opening(0, 1.16, 3.32, 1.76, 0.052, true)
+      opening(0, 1.16, 3.32, 1.76, 0.064, 'door')
       for (const x of [-0.84, 0, 0.84]) opening(x, 5.16, x === 0 ? 1.16 : 0.98, 0.324)
       for (const x of [-0.59, 0, 0.59]) opening(x, 7.05, x === 0 ? 0.68 : 0.53, 0.204)
-      opening(0, 8.84, 0.616, 0.228)
       for (let k of [-1, 1]) pipe(P, k * (half - 0.119), 8.537)
     }
   }
@@ -232,7 +253,7 @@ export function parish({
     west.recess(3.98 * side, 2.68, 4.96, 0.316, 0.059)
   }
   west.recess(0, 3.52, 6.19, 1.58, 0.023)
-  west.opening(0, porchLevel, 3.65, 1.79, 0.139, true)
+  west.opening(0, porchLevel, 3.65, 1.79, 0.139, 'door')
   for (const x of [-0.682, 0, 0.682]) west.opening(x, 5.67, x === 0 ? 1.34 : 0.8, 0.29, 0.068)
   const porch = panel(-11.538, 0, PI)
   const { box } = frame(1204.8, 26.25, 425.6, churchAxis)
@@ -348,7 +369,7 @@ export function parish({
   cylinder(centre, 2.815, 11.97, 15.187, chalk)
   for (let j = 0; j < 10; j++) {
     const a = (2 * PI * j) / 10
-    panel(centre + 2.815 * cos(a), 2.815 * sin(a), a).opening(0, 12.781, 1.382, 0.376, 0.017)
+    panel(centre + 2.815 * cos(a), 2.815 * sin(a), a).opening(0, 12.91, 1.382, 0.376, 0.017, 'drum')
   }
   rings(centre, 2.815, 14.905, false)
 
@@ -368,23 +389,24 @@ export function parish({
       varying vec3 N,W; varying vec2 panel;uniform vec3 season;
       uniform sampler2D grain; uniform float overcast;
       void main(){
-        vec2 pos=panel*vec2(52.,17.);
-        vec2 diag=vec2(pos.x+pos.y,pos.y-pos.x);
+        // A straight-jointed apron below the diagonal courses.
+        vec2 diag=vec2(panel.x+panel.y,panel.y-panel.x);
         vec2 aa=fwidth(diag);
-        float joint=min(.5-abs(fract(diag.x)-.5),.5-abs(fract(diag.y)-.5));
+        vec2 tile=panel.y < 1. ? panel : diag;
+        vec2 inset=.5-abs(fract(tile)-.5);
+        float joint=min(abs(panel.y-1.),min(inset.x,inset.y));
         float scale=max(aa.x,aa.y);
         float mask=1.-smoothstep(.06,.79,scale);
         float seams=1.-smoothstep(.005,.016+.51*scale,joint);
-        float fleck=fract(sin(dot(floor(diag),vec2(14.672,41.163)))*21378.157);
-        vec3 T=texture2D(grain,panel*vec2(6.,1.86)).rgb;
+        float fleck=fract(sin(dot(floor(tile),vec2(14.672,41.163)))*21378.157);
+        vec3 T=texture2D(grain,panel*.12).rgb;
         vec3 n=normalize(N+vec3(.032,.025,-.018)*mask*(fleck-.5)+.08*(T-.38));
         vec3 ray=reflect(normalize(W-cameraPosition),n);
-        vec3 light=normalize(vec3(-.78,.78,.42));
-        float shine=pow(max(0.,dot(ray,light)),32.);
+        float shine=pow(max(0.,dot(ray,sunRay)),32.)*(1.-.86*overcast);
         float sky=smoothstep(-.21,.32,ray.y+.21*(T.g-.3));
         float edge=pow(1.-max(dot(-normalize(W-cameraPosition),n),0.),4.);
         vec3 colour=mix(vec3(.154,.087,.022),vec3(.914,.536,.157),sky);
-        colour*=.64+.62*max(0.,dot(n,light))+.42*(T.g-.26);
+        colour*=.64+.62*max(0.,dot(n,sunRay))+.42*(T.g-.26);
         colour+=vec3(1.02,.86,.621)*(shine*1.47+edge*.54);
         colour*=(1.+(fleck-.5)*.179*mask)*(1.-.62*mask*seams);
         colour=mix(colour,colour*vec3(.85,.92,1.21)+.058,overcast);
@@ -401,6 +423,16 @@ export function parish({
       0,
       half ? PI : 2 * PI,
     )
+    // Count sheets along the curve, not by the number of points picked
+    // to describe it. The apse spans only a half circle.
+    const courses = [0]
+    for (let j = 1; j < profile.length; j++) {
+      const [r, h] = profile[j], [prev, low] = profile[j - 1]
+      courses.push(courses[j - 1] + Math.hypot(r - prev, h - low) / .36)
+    }
+    const uv = geo.attributes.uv
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, uv.getX(i) * (half ? 31 : 50), courses[i % profile.length])
     const mesh = new T.Mesh(geo, gilding)
     mesh.rotation.y = -churchAxis
     mesh.position.copy(local(u, y, 0))
