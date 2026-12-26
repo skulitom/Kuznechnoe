@@ -5,10 +5,11 @@ import * as T from 'three'
 import {
   zaozyornayaName, lane, northLane, southLane, farDrive, longDrive, lanes, spot, gradeZaozyornaya, corridor, corridorTrees, lakeHouses, lakeUnmapped,
   lakeSheds, glasshouses, beds, meterPole, willow, timberPair, farPole, northPoles, lanePoles, lampPoles, nameBoard, mappedWire, isLaneWire, lakeFences, rubble,
-  plotTrees, mintHouse, isLakeHouse, onLakeFloor, onLakePlots, lakeThings,
+  plotTrees, mintHouse, mintId, isLakeHouse, onLakeFloor, onLakePlots, lakeThings,
 } from '../src/zaozyornayaPlan.js'
 import { zaozyornayaRoad, zaozyornayaStreet } from '../src/zaozyornaya.js'
 import { lakePlan } from '../src/upperPlots.js'
+import { upperHouses } from '../src/upperHouses.js'
 import { roadLampSites } from '../src/lampPosts.js'
 import { places } from '../src/places.js'
 import { sampler } from '../src/paving.js'
@@ -169,4 +170,40 @@ test('the lanes are laid once, and everything that is drawn has finite places', 
   assert.ok(Object.values(plants).flat(4).every(Number.isFinite))
   for (let i = 0; i < plants.meadow.length; i += 4) assert.ok(clear(plants.meadow[i], plants.meadow[i + 2]) > -.2)
   assert.ok(corridorTrees.every(([x, z]) => Math.abs(corridor.along(x, z)[1]) > 6))
+})
+
+test('the mint porch closes against the burgundy roof and its sides interrupt the gutter', () => {
+  const lot = lots.find(({ id }) => id === mintId)
+  const sheets = [], drains = []
+  class Batch {
+    face(points, colour) { if (colour === lot.paint) sheets.push(points) }
+    finish() { return { material: new T.MeshLambertMaterial() } }
+  }
+  const frame = (x, y, z, a) => {
+    const m = new T.Matrix4().makeRotationY(-a).setPosition(x, y, z)
+    return { local: (...p) => V(...p).applyMatrix4(m) }
+  }
+  const face = lot.walls[lot.entry]
+  const over = (p) => {
+    const dx = p.x - face.x, dz = p.z - face.z
+    return [dx * Math.cos(face.angle) + dz * Math.sin(face.angle), dz * Math.cos(face.angle) - dx * Math.sin(face.angle)]
+  }
+  upperHouses({
+    data: { buildings: town.buildings.filter(([id]) => lakeHouses.has(id)) },
+    Batch, H, frame, surface: () => new T.Texture(), assets: {}, tops: {}, contacts: { face() {} },
+    glazing: { face() {} }, parts: { at: () => () => {} }, atlas: { uv() {}, ids: new Set() }, steps: { add() {} },
+    rod(a, b, radius) {
+      if (radius === .074 && Math.abs(over(a)[1] - .485) < .001) drains.push([over(a)[0], over(b)[0]])
+    },
+  })
+  const [porch, lap] = sheets.filter(([p]) => mintHouse.contains(p.x, p.z, 2))
+  assert.deepEqual(lap.slice(0, 2), [porch[3], porch[2]])
+  const y = lot.ring.map(p => H(...p)).sort((a, b) => a - b)
+  const eave = Math.max((y[1] + y[2]) / 2 + .565, y[3] + .16) + lot.eave
+  for (const p of lap.slice(2)) {
+    const d = over(p)[1]
+    assert.ok(d < 0 && Math.abs(p.y - (eave - d * lot.rise * 2 / mintHouse.d)) < .001)
+  }
+  assert.equal(drains.length, 2)
+  assert.ok(drains[0][1] <= lot.l && drains[1][0] >= lot.r)
 })

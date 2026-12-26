@@ -1,4 +1,5 @@
 import { lakePlan, lanePlan, plotPlan, roadPlan } from './upperPlots.js'
+import { mintId } from './zaozyornayaPlan.js'
 import { doorParts } from './doorParts.js'
 
 // The long roofs are grey, with small independent sheets on the returns.
@@ -119,6 +120,7 @@ export function upperHouses({
     // On the slopes of Zelyonaya the plinth rises until the uphill corner is clear.
     const sill = Math.max((y[1] + y[2]) * 0.5 + 0.565, roof ? y[3] + 0.16 : -Infinity)
     const top = sill + eave
+    const mint = id === mintId
     const bottom = y[0] - 1.66
     const white = id % 3 === 1 ? 0xe2e4dc : 0xebe6d6
     const trim = [0x72827d, 0x706355, 0x9b8a6a, 0x526760][id % 4]
@@ -198,8 +200,22 @@ export function upperHouses({
         for (const end of [0, w]) {
           const a = end === 0 ? -0.417 : w + 0.417
           const b = top - (0.417 * rise * 2) / w
-          tube([a, b, 0.43], [w / 2, top + rise, 0.43], 0.093, white)
-          tube([a, b + 0.057, 0.448], [w / 2, top + rise + 0.065, 0.448], 0.043, iron)
+          if (mint) {
+            // The two white verges seen across the meadow. Mitre them at
+            // the ridge and turn the boards back to the mint gable.
+            const verge = (offset, d) => [local(a, b + offset, d), local(w / 2, top + rise + offset, d)]
+            const strip = (bottom, upper, tint, height) => {
+              const length = bottom[0].distanceTo(bottom[1]) / 5
+              lining.face([...bottom, upper[1], upper[0]], tint, [0, 0, length, 0, length, height, 0, height])
+            }
+            strip(verge(-0.18, 0.46), verge(0.018, 0.46), white, 0.065)
+            strip(verge(-0.18, 0), verge(-0.18, 0.46), 0xb5b19b, 0.207)
+            strip(verge(0.018, 0.46), verge(0.018, 0.4), roofing, 0.027)
+            box(a, b - 0.097, 0.224, 0.126, 0.165, 0.45, white)
+          } else {
+            tube([a, b, 0.43], [w / 2, top + rise, 0.43], 0.093, white)
+            tube([a, b + 0.057, 0.448], [w / 2, top + rise + 0.065, 0.448], 0.043, iron)
+          }
         }
       } else {
         // A separate face for each roof slope. Cross the ridge just enough
@@ -215,8 +231,14 @@ export function upperHouses({
           dv = Math.hypot(half + 0.417, rise) / 4.27
         cladding.face([a, b, n, m], roofing, [0, 0, du, 0, du, dv, 0, dv])
         tops.roof?.face([a, b, n, m])
-        box(w / 2, lo - 0.048, 0.397, w + 0.866, 0.144, 0.078, trim)
-        tube([-0.419, lo - 0.022, 0.485], [w + 0.42, lo - 0.022, 0.485], 0.074, 0x878880)
+        // The mint porch rises through this eave. Keep the gutter and
+        // fascia outside its cheeks, with a stop at each cut end.
+        const runs = mint && i === entry ? [[-0.433, l], [r, w + 0.433]] : [[-0.433, w + 0.433]]
+        for (const [a, b] of runs) {
+          box((a + b) / 2, lo - 0.048, 0.397, b - a, 0.144, 0.078, trim)
+          tube([a + 0.014, lo - 0.022, 0.485], [b - 0.013, lo - 0.022, 0.485], 0.074, 0x878880)
+        }
+        if (runs.length > 1) for (const u of [l, r]) box(u, lo - 0.022, 0.485, 0.044, 0.168, 0.173, iron)
         if (i === primary) {
           tube([-0.47, top + rise + 0.022, -half], [w + 0.47, top + rise + 0.022, -half], 0.129, 0xb2afa6)
           for (const at of [w * 0.236, w * 0.728].slice(0, chimneys)) {
@@ -285,6 +307,21 @@ export function upperHouses({
         paint,
         [0, 0, span / 3.16, 0, span / 3.16, depth / 4, 0, depth / 4],
       )
+      if (mint) {
+        // Carry the high end back to the steeper burgundy pitch. The short
+        // return and triangular cheeks close the gap above the side walls.
+        const pitch = rise * 2 / walls[(i + 1) % 4].length
+        const back = -0.056, head = roof + 0.533, joint = (top - head) / pitch
+        const lap = (u) => local(u, head, joint)
+        cladding.face([porch[3], porch[2], lap(r + 0.182), lap(l - 0.182)], paint,
+          [0, 0, span / 3.16, 0, span / 3.16, (back - joint) / 4, 0, (back - joint) / 4])
+        for (const u of [l, r]) {
+          lining.face([local(u, top, 0), local(u, head, 0), lap(u)], tint,
+            [0, 0, 0, (head - top) / 2.21, -joint / 5, (head - top) / 2.21], [0, 1, 2])
+          tube([u, head, joint], [u, head, 0.024], 0.046, iron)
+        }
+        box(door, head + 0.015, joint, span + 0.39, 0.056, 0.134, 0x633235)
+      }
       box(door, roof - 0.035, depth + 0.237, span + 0.382, 0.126, 0.086, trim)
       shade(l, r, roof, 0.676, depth + 0.025)
       box(door, floor + 1.082, depth + 0.062, 1.199, 2.235, 0.118, trim)
