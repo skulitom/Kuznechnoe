@@ -502,29 +502,63 @@ export function schoolHomes(side, skin) {
     // above the two doors. The left door at No. 5 has a barrel canopy.
     const x = no === 8 ? L * 0.36 : 0.11,
       y = no === 6 ? 3.93 : 3.54
-    tube([x, -0.1, 0.117], [x, y, 0.117], 0.043, 0xb19c61)
-    tube([x, y, 0.117], [L - 0.14, y - 0.12, 0.117], 0.044, 0xc0a669)
-    for (let u = x + 0.48; u < L; u += 2.37) box(u, y - (0.12 * u) / L, 0.075, 0.055, 0.164, 0.15, dark)
+    if (no === 5) {
+      // Two stepped runs overlap by the first entrance in 186311. Register
+      // their elbows against the door rather than the edge of the photo.
+      const u = doors[0].u, gas = 0xc0a669
+      const run = (a, b, h) => {
+        tube([a, h, 0.117], [b, h, 0.117], 0.044, gas)
+        for (let i = a + 0.44; i < b; i += 2.37) box(i, h, 0.079, 0.061, 0.162, 0.168, dark)
+      }
+      run(x + 0.13, u + 1.93, 3.794)
+      run(u + 1.13, L - 0.14, 3.534)
+      for (const [a, h, bottom] of [[x, 3.794, -0.1], [u + 1, 3.534, 2.49]]) {
+        tube([a, bottom, 0.117], [a, h - 0.13, 0.117], 0.043, gas)
+        tube([a, h - 0.13, 0.117], [a + 0.13, h, 0.117], 0.044, gas)
+      }
+      tube([u + 1.93, 3.794, 0.117], [u + 2.06, 3.664, 0.117], 0.044, gas)
+      tube([u + 2.06, 3.664, 0.117], [u + 2.06, 3.534, 0.117], 0.044, gas)
+      box(u + 1, 2.503, 0.074, 0.102, 0.081, 0.167, dark)
+    } else {
+      tube([x, -0.1, 0.117], [x, y, 0.117], 0.043, 0xb19c61)
+      tube([x, y, 0.117], [L - 0.14, y - 0.12, 0.117], 0.044, 0xc0a669)
+      for (let u = x + 0.48; u < L; u += 2.37) box(u, y - (0.12 * u) / L, 0.075, 0.055, 0.164, 0.15, dark)
+    }
     for (let i = 0; i < doors.length; i++) {
       const { u } = doors[i]
       entry(u, no === 6 ? 23 : no === 5 ? 21 : 22, { w: 1.18, d: 0.563, roof: false, threshold: 0.064 })
       if ((no === 5 || no === 7) && !i) {
-        const point = (j, w) =>
-          local(u + 0.986 * Math.cos((j * Math.PI) / 12), 2.402 + 0.592 * Math.sin((j * Math.PI) / 12), w)
+        const arc = (j, w, drop = 0) =>
+          [u + 0.986 * Math.cos((j * Math.PI) / 12), 2.402 + 0.592 * Math.sin((j * Math.PI) / 12) - drop, w]
+        const point = (j, w, drop) => local(...arc(j, w, drop))
+        const back = no === 5 ? 0.009 : 0.084
         for (let j = 0; j < 12; j++) {
-          solid.face([point(j, 0.084), point(j + 1, 0.084), point(j + 1, 1.325), point(j, 1.325)], 0x434140)
-          if (j % 3 === 0)
-            tube(
-              [u + 0.986 * Math.cos((j * Math.PI) / 12), 2.402 + 0.592 * Math.sin((j * Math.PI) / 12), 0],
-              [u + 0.986 * Math.cos((j * Math.PI) / 12), 2.402 + 0.592 * Math.sin((j * Math.PI) / 12), 1.33],
-              0.019,
-            )
+          solid.face([point(j, back), point(j + 1, back), point(j + 1, 1.325), point(j, 1.325)], 0x434140)
+          if (j % 3 === 0) tube(arc(j, 0), arc(j, 1.33), 0.019)
+          if (no === 5)
+            solid.face([point(j, 1.325), point(j + 1, 1.325), point(j + 1, 1.325, 0.061), point(j, 1.325, 0.061)], dark)
+        }
+        if (no === 5) {
+          // The arch carries a central iron ring above its straight tie.
+          box(u, 2.386, 1.304, 1.99, 0.052, 0.048, dark)
+          const ring = (a) => [u + 0.26 * Math.cos(a), 2.672 + 0.26 * Math.sin(a), 1.302]
+          for (let j = 0; j < 12; j++) tube(ring(j * Math.PI / 6), ring((j + 1) * Math.PI / 6), 0.016, dark)
+          for (const side of [-1, 1]) {
+            const post = u + side * 0.986
+            box(post, 2.089, 0.067, 0.075, 0.639, 0.128, dark)
+            box(post, 2.382, 0.664, 0.055, 0.06, 1.329, dark)
+            tube([post, 1.817, 0.086], [post, 2.38, 1.18], 0.024, dark)
+          }
         }
         shadow(u, 2.85, 2.36, 1.44)
       }
       box(u, 2.427, 0.186, 0.204, 0.121, 0.243, 0xd1c6ad)
     }
-    const lamp = L * (no === 3 ? 0.324 : no === 5 ? 0.348 : 0.364)
+    const lamp = L * (no === 3 ? 0.324 : no === 5 ? 0.319 : 0.364)
+    if (no === 5) {
+      box(lamp, 3.163, 0.063, 0.216, 0.214, 0.108, dark)
+      box(lamp, 3.763, 0.805, 0.259, 0.048, 0.359, 0xe2dfce)
+    }
     tube([lamp, 3.17, 0.07], [lamp, 3.84, 0.73], 0.038)
     box(lamp, 3.85, 0.788, 0.31, 0.154, 0.45, zinc)
     return

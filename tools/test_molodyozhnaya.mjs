@@ -7,6 +7,8 @@ import {
   playground, meadow, meadowTrees, rocks, gate, wicket, schoolFence, greenhouse, onMeadow, onStreet, trodden, streetObstacles,
 } from '../src/molodyozhnayaPlan.js'
 import { molodyozhnayaFences, molodyozhnayaRoad } from '../src/molodyozhnayaStreet.js'
+import { schoolHomes } from '../src/schoolHomes.js'
+import { elevations } from '../src/frontage.js'
 import { annexeId, schoolAnnexe } from '../src/schoolAnnexe.js'
 import { roadLampSites } from '../src/lampPosts.js'
 import { sampler } from '../src/paving.js'
@@ -143,4 +145,28 @@ test('the street, both pavements, the sports ground, the meadow and the wicket c
   }
   const p = walker(town, {}, true, H)
   for (const [x, z] of [greenhouse, rocks[0]]) assert.ok(p.start(x, z, 0).error, [x, z])
+})
+
+test('the barrel hood and iron ring fit the first entrance of Molodyozhnaya 5', () => {
+  const [id, outline] = town.buildings.find(([n]) => n === 175525469)
+  const { doors, length: L } = elevations(outline, town.architecture[id].entrances).find(side => side.doors.length)
+  const faces = [], tubes = [], entries = []
+  schoolHomes({
+    id, L, doors, local: V, eaves: 7.38, entry: u => entries.push(u), tube: (...args) => tubes.push(args),
+    box() {}, shadow() {}, solid: { face(points) { faces.push(points) } },
+  }, { add() {} })
+  assert.deepEqual(entries, doors.map(d => d.u))
+  const roof = faces.filter(points => points.some(p => p.z < .02))
+  assert.equal(roof.length, 12)
+  const end = Math.max(...roof[0].map(p => p.z))
+  const lip = faces.filter(points => points.every(p => p.z === end))
+  assert.equal(lip.length, roof.length)
+  const ring = tubes.filter(([, , r]) => r === .016)
+  assert.equal(ring.length, 12)
+  const centre = ring.reduce((sum, [[x]]) => sum + x, 0) / ring.length
+  assert.ok(Math.abs(centre - doors[0].u) < .001)
+  for (const [i, [, b]] of ring.entries()) assert.ok(V(...b).distanceTo(V(...ring[(i + 1) % ring.length][0])) < .001)
+  const braces = tubes.filter(([a, b]) => a[2] < .12 && b[2] >= 1 && b[1] - a[1] > .4)
+  assert.equal(braces.length, 2)
+  assert.ok(braces.every(([[x]]) => Math.abs(x - centre) > .9))
 })
