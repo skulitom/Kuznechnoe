@@ -260,6 +260,7 @@ import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
 import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { walkView } from './walkView.js'
+import { aerialFrame, firstStep, mapFrame, photoPosition, startsAtDoor, viewMode, windowView } from './viewModes.js'
 import { viewState } from './viewState.js'
 import { walkPicture } from './frameBudget.js'
 import { backButton } from './backButton.js'
@@ -363,7 +364,8 @@ if (local.length) modes.push(['photo', Camera, '360°'])
 // town from above, or starts a walk wherever they like.
 const onFoot = () => story() && !!world
 const canMap = () => !onFoot() || !!mapper?.at
-const modesNow = () => modes.filter(([id]) => !onFoot() || id === 'walk' || id === 'map' && canMap())
+const allowedMode = mode => viewMode(mode, onFoot(), canMap())
+const modesNow = () => modes.filter(([id]) => allowedMode(id) === id)
 const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const pose = ([x, z, yaw, pitch, r, lift]) => ({ x, z, yaw, pitch, r, lift })
@@ -1056,9 +1058,6 @@ function walkFrom(p) {
   if (p) Object.assign(s, { x: p.pose[0], z: p.pose[1] })
   startWalk({ place: p })
 }
-// Where a newcomer sets out: at the staircase door of 4 Novostroyek, looking out into the yard.
-// Remembered: walks started from the flat.
-const firstStep = { x: 1203.3, z: 86.6, yaw: 1.92 }
 // An explicit destination takes priority. Panning the map never prepares
 // every place that happens to pass through the middle of the screen.
 function expectWalk() {
@@ -1067,7 +1066,7 @@ function expectWalk() {
     const [x, z] = views.selected.walk || views.selected.pose
     return world.expectWalk(x, z)
   }
-  const start = views.spot || (s.mode === 'aerial' && !route && !walkSpot() && s.r > 500 && firstStep)
+  const start = views.spot || (startsAtDoor(s) && !route && !walkSpot() && firstStep)
   world.expectWalk(start?.x, start?.z)
 }
 // Where something is, marked on the map for as long as that stays open. Nothing on a walk points
@@ -1159,26 +1158,10 @@ function lockMouse(tries = 5) {
     }
   })
 }
-// Keep the orbit target in front of the window so zoom and rotate remain available.
-function lookout([x, z, height, heading, down, fov]) {
+function lookout(point) {
   leave()
   views.enter('aerial')
-  // A narrow portrait screen would otherwise crop out the shop on the right.
-  const narrow = clamp((0.74 - innerWidth / innerHeight) / 0.28, 0, 1)
-  const yaw = (-(heading + 14 * narrow) * Math.PI) / 180,
-    pitch = (down * Math.PI) / 180,
-    r = 17
-  const a = x - sin(yaw) * cos(pitch) * r,
-    b = z - cos(yaw) * cos(pitch) * r
-  Object.assign(s, {
-    x: a,
-    z: b,
-    yaw,
-    pitch,
-    r,
-    lift: height - H(a, b) - sin(pitch) * r,
-    orbitFov: fov + 6 * narrow,
-  })
+  Object.assign(s, windowView(point, H, innerWidth / innerHeight))
   folded = true
   sync()
   dock()
@@ -1271,56 +1254,55 @@ function stepBack() {
   else if (views.overWalk) switchMode('walk', false)
   else reset()
 }
-function switchMode(mode, capture = true) {
+function switchMode(request, capture = true) {
   closeMenus()
-  if (onFoot() && mode === 'map' && !canMap()) return
-  if (onFoot() && mode !== 'map') mode = 'walk'
-  if (!world && mode !== 'map') {
-    tell('3D needs WebGL 2. The map and pictures are available.')
-    return
-  }
-  if (mode === 'photo') {
-    openPhoto(photo)
-    return
-  }
+  const mode = allowedMode(request)
+  if (!mode) return
+  if (!world && mode !== 'map') return tell('3D needs WebGL 2. The map and pictures are available.')
+  if (mode === 'photo') return openPhoto(photo)
   if (mode === s.mode && !route && !views.selected) {
     if (mode === 'walk' && capture) lockMouse()
     return
   }
-  // The card is all that lies over the map.
-  if (mode === 'map' && s.mode === 'map' && views.selected) {
-    closePlace()
-    return
-  }
-  const prev = s.mode,
-    p = views.selected,
-    hadRoute = !!route,
-    chosen = views.spot
-  if (mode === 'walk' && route) {
-    const { x, z, yaw, pitch } = trip.pose(route.d, H, true)
+  if (mode === 'walk') return enterWalk(capture)
+  if (mode === 'map') {
+    if (s.mode === 'map' && views.selected) return closePlace()
+    enterMap()
+  } else {
+    if (s.mode === 'map' && views.selected) return visit(views.selected, { showCard: true })
+    const frame = aerialFrame(s, chart.view, route) ?? pose(home())
     leave()
-    Object.assign(s, { x, z, yaw })
-    startWalk({ capture })
-    s.pitch = clamp(pitch, -1.5, 1.5)
-    return
+    Object.assign(s, frame)
+    views.enter('aerial')
   }
-  if (mode === 'walk' && prev === 'photo') {
-    const p = local[photo]
-    if (p.match) {
-      const [x, z, heading] = p.match
-      Object.assign(s, { x, z, yaw: s.yaw - (p.yaw || 0) - (heading * Math.PI) / 180 })
-    }
-    const pitch = s.pitch
-    leave()
-    startWalk({ capture })
-    s.pitch = clamp(pitch, -1.5, 1.5)
-    return
+  sync()
+  dock()
+}
+
+function enterMap() {
+  const frame = mapFrame(s, views.selected, route, onFoot() ? mapper.squares : null)
+  const showNews = !views.selected
+  leave({ keepWalk: s.mode === 'walk' })
+  teacher?.did('map')
+  guide.reset()
+  chart.home()
+  views.enter('map')
+  if (frame) Object.assign(chart.view, frame)
+  // Friends have drawn something, and that is what the map was opened for.
+  if (showNews && sketch?.unseen) mapAround(sketch.unseen)
+}
+
+function enterWalk(capture) {
+  // At a route stop or in a panorama, step into the view being shown.
+  if (route || s.mode === 'photo') {
+    const { x, z, yaw, pitch } = route ? trip.pose(route.d, H, true) : photoPosition(s, local[photo])
+    return travel({ x, z, yaw, pitch: clamp(pitch, -1.5, 1.5), stairStep: 0 }, capture)
   }
-  if (mode === 'walk' && views.canResume(route)) {
+  if (views.canResume(route)) {
     if (!views.overWalk) return travel(walkSpot(), capture)
     leave({ keepWalk: true })
     views.enter('walk')
-      offeredAt = -Infinity
+    offeredAt = -Infinity
     // The phone may have turned or the lens setting changed over the map.
     s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
     if (s.autoLens) s.fov = s.walkLens
@@ -1330,49 +1312,14 @@ function switchMode(mode, capture = true) {
     if (capture) lockMouse()
     return
   }
-  if (mode === 'walk' && prev === 'map' && !chosen && !p) {
-    pickStart([chart.view.x, chart.view.z])
-    return
-  }
-  if (mode === 'aerial' && prev === 'map' && p) {
-    visit(p, { showCard: true })
-    return
-  }
-  leave({ keepWalk: mode === 'map' && prev === 'walk' })
-  if (mode === 'map') {
-    teacher?.did('map')
-    guide.reset()
-    chart.home()
-    views.enter('map')
-    if (p || prev === 'photo' || hadRoute || prev === 'walk' || s.r < 500)
-      Object.assign(chart.view, { x: p ? p.pose[0] : s.x, z: p ? p.pose[1] : s.z, scale: !onFoot() ? 0.62 : mapper.squares < 200 ? 2 : 1.2 })
-    // Friends have drawn something, and that is what the map was opened for.
-    const news = !p && sketch?.unseen
-    if (news) mapAround(news)
-  } else if (mode === 'walk') {
-    const fallback = prev === 'aerial' && s.r > 500 && !hadRoute
-    if (prev === 'map') {
-      [s.x, s.z] = chosen ? [chosen.x, chosen.z] : p.pose
-      s.yaw = world.roads.direction(s.x, s.z, s.yaw)
-    }
-    if (fallback && !p) Object.assign(s, firstStep)
-    startWalk({ place: p, capture })
-    return
-  } else {
-    if (prev === 'map' && chart.view.scale > 0.32)
-      Object.assign(s, {
-        x: chart.view.x,
-        z: chart.view.z,
-        r: clamp(750 / chart.view.scale, 145, 1200),
-        pitch: 0.7,
-        lift: 0,
-      })
-    else if (prev === 'map') Object.assign(s, pose(home()))
-    else if (prev !== 'aerial' || hadRoute) Object.assign(s, { r: 230, pitch: 0.46, lift: 3 })
-    views.enter(mode)
-  }
-  sync()
-  dock()
+  const { selected: place, spot } = views
+  if (s.mode === 'map' && !spot && !place) return pickStart([chart.view.x, chart.view.z])
+  leave()
+  if (s.mode === 'map') {
+    [s.x, s.z] = spot ? [spot.x, spot.z] : place.pose
+    s.yaw = world.roads.direction(s.x, s.z, s.yaw)
+  } else if (!place && startsAtDoor(s)) Object.assign(s, firstStep)
+  startWalk({ place, capture })
 }
 function setTV(elapsed, set) {
   world.tv[set].power(powered(s) ? elapsed : null)
