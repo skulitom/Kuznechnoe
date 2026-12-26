@@ -270,6 +270,37 @@ test('a squirrel flees up the nearest trunk and hides behind it', () => {
   const { tree } = c
   assert.ok(sin(c.a) * (tree.x - s.x) + cos(c.a) * (tree.z - s.z) > 0, 'on the near side')
 })
+
+test('a nearby blast starts a hare and sends a squirrel up its tree while the walker stands still', () => {
+  for (const kind of ['hare', 'squirrel']) {
+    const { near, wild, run } = setting(kind), c = near()
+    const blast = { kind: 'blast', x: c.x + 3, y: 0, z: c.z, radius: 8 }
+    wild.disturb(blast)
+    run(2.5)
+    if (kind === 'hare') {
+      assert.equal(c.mode, 'flee')
+      assert.ok(hypot(c.x - blast.x, c.z - blast.z) > 10)
+    } else {
+      assert.equal(c.mode, 'trunk')
+      assert.ok(c.h > 5)
+    }
+  }
+})
+
+test('a hedgehog curls up for an impact close by, then uncurls on its own', () => {
+  const { near, wild, run } = setting('hedgehog', { timeOfDay: 'evening' }), c = near()
+  const impact = { kind: 'impact', x: c.x, y: c.y, z: c.z, radius: 2 }
+  wild.disturb({ ...impact, y: c.y + 3 })
+  run(.2)
+  assert.notEqual(c.mode, 'ball')
+  wild.disturb(impact)
+  let huffs = 0
+  run(.5, () => { huffs += wild.sounds.filter(s => s.name === 'huff').length })
+  assert.equal(huffs, 1)
+  assert.ok(c.mode === 'ball' && c.pose.ball > .8)
+  run(6)
+  assert.notEqual(c.mode, 'ball')
+})
 test('a hedgehog curls up when somebody walks up, and uncurls when it is quiet', () => {
   const { s, wild, run, beside } = setting('hedgehog', { timeOfDay: 'evening' })
   const c = beside(6)

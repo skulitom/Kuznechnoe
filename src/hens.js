@@ -96,8 +96,10 @@ export function flock({ ground, random = Math.random }) {
       if (d < (p.pace > 3.1 ? 4.2 : p.pace > .5 ? 1 : .42) && d < least) [scare, least] = [p, d]
       if (eats('hen', p.food) && p.still > .6 && d < 9 && !henShelter(s)) host = p
     }
+    if (c.alarm) scare = c.alarm
     if (scare) {
-      const wild = scare.pace > 3.1
+      const wild = !!c.alarm || scare.pace > 3.1
+      c.alarm = null
       if (wild && c.fear < .5) {
         say(random() < .55 ? 'cackle' : 'flutter', c)
         if (c.rooster) say('cackle', c, .7)
@@ -233,7 +235,7 @@ export function flock({ ground, random = Math.random }) {
         if (at === null || into < at || into > at + .6 || crowed.get(y.id) === slot) return
         crowed.set(y.id, slot)
         const cock = [...live.values()].find(c => c.yard === y && c.rooster)
-        if (cock?.fear) return
+        if (cock?.fear || cock?.alarm) return
         if (cock) cock.crow = crowTime
         calls.push({ kind: 'cock', x: cock?.x ?? y.coop.x, z: cock?.z ?? y.coop.z, take: 2 * (k % 2) + floor(2 * hash(k, slot, 613)), shut: !cock })
       })

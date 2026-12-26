@@ -190,6 +190,30 @@ const chained = watchdogs.find(d => d.kind === 'chain'), [rx, rz] = chained.ring
 const off = (dist, turn = PI - chained.a) => ({ x: rx + dist * sin(turn + PI), z: rz + dist * cos(turn + PI) })
 const theDog = (land, p = chained) => land.list.find(c => c.id === 'dog ' + p.id)
 
+test('a blast scatters the hens and wakes a watchdog, then both yards settle', () => {
+  const land = livestock({ ground: flat, trees: { each() {} }, random: dice(9) })
+  const y = henYards[1], s = { ...day, x: y.x - 18, z: y.z }
+  land.step(s, step, [], 5000)
+  const hens = land.list.filter(c => c.yard === y)
+  assert.ok(hens.length)
+  land.disturb({ kind: 'blast', x: y.x, y: 0, z: y.z, radius: 14 })
+  land.step(s, step, [], 5000)
+  assert.ok(hens.every(c => c.mode === 'flee'))
+  assert.ok(land.voices.some(v => v.name === 'cackle' || v.name === 'flutter'))
+  visit(land, s, 3, () => ({}))
+  assert.ok(hens.every(c => c.mode !== 'flee'))
+  Object.assign(s, off(32))
+  land.step(s, step, [], 5000)
+  const dog = theDog(land)
+  assert.equal(dog.mode, 'rest')
+  land.disturb({ kind: 'blast', x: dog.x + 5, y: dog.y, z: dog.z, radius: 9 })
+  let barks = 0
+  visit(land, s, 2, () => ({}), () => { barks += land.voices.filter(v => v.kind === 'dog').length })
+  assert.ok(barks && dog.mode === 'watch')
+  visit(land, s, 2, () => ({}))
+  assert.equal(dog.mode, 'rest')
+})
+
 test('a chained dog growls, rushes out, and never gets past its chain or at anybody', () => {
   const land = livestock({ ground: flat, trees: { each() {} }, random: dice(21) }), s = { ...day, ...off(30) }, modes = [], names = new Set()
   let most = 0, least = Infinity, barks = 0

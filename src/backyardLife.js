@@ -1,6 +1,6 @@
 // The wild animals together with the hens and the dogs of the yards, as one list to draw,
 // to hear and to feed.
-import { wildlife } from './animals.js'
+import { startle, wildlife } from './animals.js'
 import { kennels } from './watchdogs.js'
 import { flock } from './hens.js'
 
@@ -45,6 +45,7 @@ export function livestock(land, { yards = true } = {}) {
       voices = [...hens.sounds, ...dogs.sounds, ...hens.calls, ...dogs.calls]
       return about || a || b
     },
+    disturb: event => startle(list, event),
     action: s => wild.action(s) ?? dogs.action(s) ?? hens.action(s),
     feed: s => wild.feed(s) ?? dogs.feed(s) ?? hens.feed(s),
     pet: c => dogs.pet(c),

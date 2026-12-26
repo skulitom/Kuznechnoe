@@ -231,6 +231,28 @@ test('walking up quietly does not disturb them while they eat', () => {
   assert.ok(life.feeding(s.x, s.z) >= 6)
 })
 
+test('paper landing by one feeding pigeon scatters the diners once, then they return', () => {
+  const place = scene(), { life, run } = place
+  life.strew(shot())
+  run(7)
+  const bird = place.pigeons.find(b => b.mode === 'stand' && b.flock.meal)
+  const paper = { kind: 'paper', x: bird.x, y: bird.y, z: bird.z, radius: 1.5 }
+  life.disturb({ ...paper, y: paper.y + 3 })
+  life.disturb({ ...paper, x: paper.x + 20 })
+  run(.1)
+  assert.ok(life.feeding(0, 0) >= 6)
+  life.strew(shot({ seed: 5 }))
+  life.disturb(paper)
+  life.disturb(paper)
+  run(1)
+  assert.ok(bird.flock.members.every(b => b.mode === 'fly'))
+  assert.equal(bird.flock.scares, 1)
+  assert.equal(life.feeding(0, 0), 0)
+  run(19)
+  assert.ok(life.feeding(0, 0) >= 6)
+  assert.equal(bird.flock.scares, 1)
+})
+
 test('friends see the same seeds, the same guests and the same landing after a fright', () => {
   const views = [scene({ seed: 5 }), scene({ seed: 99 })], ends = []
   for (const { life, run, s } of views) {

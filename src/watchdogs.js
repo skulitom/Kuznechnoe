@@ -102,7 +102,11 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
     else c.bored = 0
     const dull = c.bored > patience
     let mode = 'rest'
-    if (c.full > 0) mode = 'eat'
+    // Face the noise and bark, even at a familiar visitor's feet. Trust stays.
+    if (c.alarm) {
+      who = c.alarm
+      mode = 'watch'
+    } else if (c.full > 0) mode = 'eat'
     else if (meat && !caged) mode = 'fetch'
     else if (friend) mode = who && least < 7 ? 'greet' : 'rest'
     else if (least < (c.mode === 'rush' ? rushes + 1.6 : rushes) && !dull) mode = 'rush'
@@ -172,7 +176,10 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
       }
     }
     // The growl starts low, long before it comes out.
-    if (snarl > .5 && mode === 'watch') {
+    if (c.alarm) {
+      speak(c, dt, 1)
+      if ((c.wary -= dt) <= 0) c.alarm = null
+    } else if (snarl > .5 && mode === 'watch') {
       c.growl = (c.growl ?? 0) - dt
       if (c.growl < 0) { say('growl', c); c.growl = between(1.9, 3.4) }
     } else if (dull) c.growl = 4

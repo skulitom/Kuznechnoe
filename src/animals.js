@@ -8,6 +8,7 @@ import { herdMiddle, herdSize, herdSpot } from './herdPlan.js'
 import { dayOf } from './snakePlan.js'
 import { coatNames } from './animalCoats.js'
 import { trackPace } from './walkerPace.js'
+import { inRange } from './disturbance.js'
 
 const { PI, abs, atan2, cos, exp, floor, hypot, max, min, sin, sqrt } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -16,6 +17,15 @@ const clamp = (v, a, b) => max(a, min(b, v))
 const rest = 80
 // How long the squirrel sits on the hand, and the leaps there and back.
 export const onHand = { up: .42, stay: 6.5, down: .4 }
+
+// Mark only those present at the impact. The next step gives each animal a
+// chance to interrupt its meal, run or call out through its usual behaviour.
+export function startle(list, event) {
+  for (const c of list) if (inRange(c, event)) {
+    c.alarm = event
+    c.wary = event.kind === 'blast' ? 3 : 1.5
+  }
+}
 
 // `where` tells whether a spot suits a kind, `trees` holds every tree, `edges` are the places
 // for an elk and `clear` whether the way is free of houses. `stem` gives the middle and the radius of a
@@ -180,14 +190,15 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     c.ahead = [n[2] * side, c.way, -n[0] * side]
   }
   function squirrel(c, s, people, dt) {
-    const { pose } = c, scare = c.mode !== 'hand' && c.mode !== 'leap' && nearest(c, people, (p, d) => d < shyOf(c, p) && !(c.mode === 'trunk' && c.h > 4.5))
+    if (c.alarm && c === held) drop(c, people.find(p => p.id === c.guest))
+    const { pose } = c, scare = c.alarm || c.mode !== 'hand' && c.mode !== 'leap' && nearest(c, people, (p, d) => d < shyOf(c, p) && !(c.mode === 'trunk' && c.h > 4.5))
     const host = !scare && nearest(c, people, (p, d) => eats('squirrel', p.food) && p.still > 1.1 && d < 38)
     ease(c, 'cling', c.mode === 'trunk' ? 1 : 0, 12, dt)
     ease(c, 'flick', c.mode === 'trunk' && c.wait > 0 && sin(.8 * time + c.seed) > .5 || c.mode === 'flee' ? 1 : 0, 6, dt)
     if (c.mode === 'trunk') {
       ease(c, 'sit', 0, 9, dt)
       ease(c, 'eat', 0, 9, dt)
-      if (scare && (c.goal === null || c.goal < 5)) {
+      if (scare && !c.fled && (c.goal === null || c.goal < 5)) {
         // Up, and round to the far side of the trunk.
         c.goal = between(5.5, 8)
         c.fled = true
@@ -317,6 +328,10 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     c.pose.tip = .1 * sin(1.7 * time)
     c.pose.look = .35 * sin(.8 * time) ** 3
     if (!p) return drop(c)
+    // Keep its hearing with the hand even if the walker has moved.
+    c.x = p.x - sin(p.yaw - .3) * .5
+    c.z = p.z - cos(p.yaw - .3) * .5
+    c.y = p.y + 1.15 - .45 * p.crouch
     if (c.age > .6 && floor(c.age * 1.1) !== floor((c.age - dt) * 1.1)) sounds.push({ name: 'gnaw', x: p.x, y: p.y + 1.2, z: p.z })
     if (c.age > onHand.stay || p.pace > 2.6) drop(c, p)
   }
@@ -338,7 +353,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
 
   // ----- The hedgehog -----
   function hedgehog(c, people, dt) {
-    const scare = nearest(c, people, (p, d) => d < shyOf(c, p)), host = !scare && nearest(c, people, (p, d) => eats('hedgehog', p.food) && p.still > 1.6 && d < 9)
+    const scare = c.alarm || nearest(c, people, (p, d) => d < shyOf(c, p)), host = !scare && nearest(c, people, (p, d) => eats('hedgehog', p.food) && p.still > 1.6 && d < 9)
     if (scare && c.mode !== 'ball') {
       become(c, 'ball', 3.2)
       sounds.push({ name: 'huff', x: c.x, y: c.y, z: c.z })
@@ -393,10 +408,10 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
 
   // ----- The hare -----
   function hare(c, people, dt) {
-    const { pose } = c, lies = c.mode === 'form', scare = nearest(c, people, (p, d) => d < shyOf(c, p) * (lies ? .34 : 1)), wary = !lies && nearest(c, people, (p, d) => d < 2.3 * shyOf(c, p) + 6)
+    const { pose } = c, lies = c.mode === 'form', scare = c.alarm || nearest(c, people, (p, d) => d < shyOf(c, p) * (lies ? .34 : 1)), wary = !lies && nearest(c, people, (p, d) => d < 2.3 * shyOf(c, p) + 6)
     if (c.mode === 'flee') {
       // Away in a zigzag, faster than anybody could follow.
-      const from = nearest(c, people), side = .75 * sin(c.age * 3.1 + c.seed)
+      const from = c.alarm || nearest(c, people), side = .75 * sin(c.age * 3.1 + c.seed)
       let way = from ? atan2(c.x - from.x, c.z - from.z) : c.yaw
       if (c.bend === undefined || (c.look2 = (c.look2 ?? 0) - dt) < 0) {
         c.look2 = .3
@@ -453,9 +468,9 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
   // ----- The elk -----
   function elk(c, people, dt) {
     const near = nearest(c, people), d = near ? hypot(near.x - c.x, near.z - c.z) : Infinity, shy = near ? shyOf(c, near) : 0
-    if (c.mode !== 'leave' && d < shy) {
+    if (c.mode !== 'leave' && (c.alarm || d < shy)) {
       become(c, 'leave')
-      c.hurry = near.pace > 4 || d < 20
+      c.hurry = !!c.alarm || near.pace > 4 || d < 20
       c.from = { x: c.x, z: c.z }
       sounds.push({ name: 'rustle', x: c.x, y: c.y, z: c.z })
     }
@@ -496,7 +511,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
   const trunkOfCow = [-.75, 0, .75]
   function cow(c, people, clock, dt) {
     const spot = herdSpot(c.order, clock), near = nearest(c, people), d = near ? hypot(near.x - c.x, near.z - c.z) : Infinity
-    const host = nearest(c, people, (p, far) => eats('cow', p.food) && p.still > 1 && far < 16)
+    const host = c.alarm ? null : nearest(c, people, (p, far) => eats('cow', p.food) && p.still > 1 && far < 16)
     let goal = spot, room = .7
     c.host = host
     if (host && c.mode !== 'eat') {
@@ -512,7 +527,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
       } else c.host = null
     }
     if (!host) c.seat = undefined
-    if (c.mode === 'eat' && c.age > 5) become(c, 'rest')
+    if (c.mode === 'eat' && (c.alarm || c.age > 5)) become(c, 'rest')
     const far = hypot(goal.x - c.x, goal.z - c.z), at = atan2(goal.x - c.x, goal.z - c.z)
     // Somebody in the way is let past.
     const ahead = near && d < 2.6 && !c.host && abs(wrap(atan2(near.x - c.x, near.z - c.z) - c.yaw)) < .9
@@ -534,10 +549,10 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
       for (const o of list) if (o.kind === 'cow' && o !== c && hypot(c.x - o.x, c.z - o.z) < 3.2) for (const m of trunkOfCow) give(x - o.x - sin(o.yaw) * m, z - o.z - cos(o.yaw) * m, 1.05)
       if (near && d < 3) give(x - near.x, z - near.z, .85)
     }
-    const looks = near && d < 9 && (d < 4 || sin(.3 * time + c.seed) > .2)
+    const looks = c.alarm || (near && d < 9 && (d < 4 || sin(.3 * time + c.seed) > .2) ? near : null)
     ease(c, 'eat', c.mode === 'eat' || !wants && !c.host && !looks && c.speed < .1 && sin(.13 * time + 2.3 * c.seed) > -.75 ? c.mode === 'eat' ? .12 : 1 : 0, 1.6, dt)
     ease(c, 'alert', looks || c.host ? 1 : 0, 2.4, dt)
-    regard(c, c.host ?? (looks ? near : null), .85, dt)
+    regard(c, c.host ?? looks, .85, dt)
     c.pose.tip = c.host && c.mode !== 'eat' ? -.12 : 0
     if (c.order === 0) {
       // The bell rings with every other step, and now and then while grazing.
@@ -591,6 +606,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
       c.variant = coatOf(c.kind, s) && (c.kind !== 'elk' || c.bull)
       if (c.kind === 'cow') cow(c, people, clock, dt)
       else acts[c.kind](c, s, people, dt)
+      if (c.alarm && (c.wary -= dt) <= 0) c.alarm = null
       if (c.fall && (c.fall.left -= dt) <= 0) c.fall = null
       const d = hypot(c.x - s.x, c.z - s.z)
       if (c.lost || c.kind !== 'cow' && d > animals[c.kind].sight + 35) {
@@ -609,6 +625,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     if (s.mode !== 'walk' || !s.food || held) return null
     let best = null, least = Infinity
     for (const c of list) {
+      if (c.alarm) continue
       const d = hypot(c.x - s.x, c.z - s.z), reach = c.kind === 'cow' ? 2.7 : 1.45
       if (!eats(c.kind, s.food) || d > reach || d > least || c.mode === 'ball' || c.mode === 'eat' || c.mode === 'flee' || c.mode === 'trunk' || c.mode === 'carry' || c.pose.go > .5) continue
       if (-sin(s.yaw) * (c.x - s.x) - cos(s.yaw) * (c.z - s.z) < .3 * d) continue
@@ -631,6 +648,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
 
   return {
     step, action, feed,
+    disturb: event => startle(list, event),
     get list() { return list },
     get herder() { return herder },
     get held() { return held },

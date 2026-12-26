@@ -159,6 +159,25 @@ test('a flock flies up from somebody running, and settles somewhere else', () =>
   assert.ok(of(...birdIds).every(b => b.mode !== 'fly'))
 })
 
+test('a blast lifts the adult ducks, but swans and broods paddle away together', () => {
+  for (const flock of [{ ...swimmers, seed: .8 }, { ...swimmers, seed: .2 }, { ...swimmers, seed: .4, swans: true }]) {
+    const { life, run, of } = scene({ flock, where: () => undefined })
+    const [lead] = of('duck', 'drake', 'swan'), group = lead.flock.members
+    const blast = { kind: 'blast', x: lead.x + 4, y: lead.y, z: lead.z, radius: 8 }
+    life.disturb(blast)
+    if (group.every(b => birds[b.kind].pace)) {
+      run(.8)
+      assert.ok(group.every(b => b.mode === 'fly' && b.y > blast.y))
+    } else {
+      run(3.8)
+      assert.ok(group.every(b => b.mode === 'swim' && pond(b.x, b.z) && hypot(b.x - lead.x, b.z - lead.z) < 4))
+      assert.ok(nearest([lead], blast) > 5.4)
+      run(2)
+      assert.ok(lead.speed < .6)
+    }
+  }
+})
+
 test('whoever is startled flies past a house and not through it', () => {
   let through = 0, flights = 0
   for (let seed = 1; seed < 25; seed++) {

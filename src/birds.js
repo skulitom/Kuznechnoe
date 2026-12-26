@@ -4,6 +4,7 @@
 import { beggars, birds, block, catches, crew, crumbs, groundFlock, homeSquares, inWedge, isAbout, pigeonSpots, wedge } from './birdPlan.js'
 import { calmAfter, dice, lieFor, lingers, middle, mostGuests, mostSeeds, near, newcomers, notices, oneMeal, seedId, seedsOf, skyway } from './feedPlan.js'
 import { trackPace } from './walkerPace.js'
+import { inRange } from './disturbance.js'
 
 const { PI, atan2, cos, exp, floor, hypot, max, min, sin } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -106,6 +107,15 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     if (!clear(b.x, b.z, x, z) || !clear(x, z, to.x, to.z)) turn = 0
     Object.assign(b, { mode: 'fly', age: 0, lean: 0, bow: 0, stepping: 0, from: [b.x, b.y, b.z], to, rise: to.hide ? rise * .35 : rise, bend: turn * d, time: .55 + d / (pace * hurry), stay: 0 })
   }
+  // A single bird can raise the alarm. Take off on the next step, when the
+  // wing sounds are collected. Swans and mothers with young swim away together.
+  function disturb(event) {
+    for (const f of live.values()) {
+      if (f.air || f.fled || !f.members.some(b => b.mode !== 'fly' && inRange(b, event))) continue
+      f.alarm = event
+      f.quiet = time + (event.kind === 'blast' ? 4 : 2)
+    }
+  }
   // Another patch of the same ground, away from whoever came. Or into a tree and out of sight.
   function flee(f, p) {
     if (f.fled) return
@@ -148,8 +158,8 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
         b.escape = { x: b.x + sin(a) * 120, y: b.y + 34, z: b.z + cos(a) * 120, hide: true }
       }
     })
-    if (goal && !tree) Object.assign(f, goal, { goal })
     calls.push({ kind: water_ ? 'duck' : f.kind, x: f.x, z: f.z, wings: true, count: f.members.length })
+    if (goal && !tree) Object.assign(f, goal, { goal })
   }
   function flying(b, dt) {
     const u = min(1, b.age / b.time), e = .22 * u + .78 * ease(u), [x, y, z] = b.from, { to } = b, dx = to.x - x, dz = to.z - z, d = hypot(dx, dz) || 1
@@ -200,9 +210,9 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
   // ----- On the water -----
   const afloat = (x, z, level) => water(x, z)?.level === level
   function swimming(b, f, s, people, dt) {
-    const lead = f.members[0], bold = beggars.has(b.kind), food = bold ? scrap(b, 9) : null
+    const lead = f.members[0], bold = !f.alarm && beggars.has(b.kind), food = bold ? scrap(b, 9) : null
     let gx, gz, want = 0
-    const wary = people.find(p => hypot(p.x - b.x, p.z - b.z) < (p.offer && bold ? 1.3 : p.pace > 5 ? birds[b.kind].shy * 1.5 : birds[b.kind].shy * (p.pace > .35 ? 1 : .55)))
+    const wary = f.alarm ? b === lead && f.alarm : people.find(p => hypot(p.x - b.x, p.z - b.z) < (p.offer && bold ? 1.3 : p.pace > 5 ? birds[b.kind].shy * 1.5 : birds[b.kind].shy * (p.pace > .35 ? 1 : .55)))
     const host = bold && !wary && people.find(p => p.offer && p.still > 1.2 && hypot(p.x - b.x, p.z - b.z) < 34)
     if (wary) {
       const a = atan2(b.x - wary.x, b.z - wary.z)
@@ -603,11 +613,14 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
         continue
       }
       arrive(f, people)
+      const flies = !f.air && f.members.every(b => birds[b.kind].pace)
+      if (f.alarm && flies) flee(f, f.alarm)
+      if (f.alarm && (flies || time >= f.quiet)) f.alarm = null
       dine(f, people, dt)
       const prowling = f.air || f.level !== undefined ? [] : cats.filter(c => hypot(c.x - f.x, c.z - f.z) < 20)
-      if (!f.air && !f.fled) for (const b of f.members) {
-        const { shy, pace } = birds[b.kind], flies = pace && !f.members.some(m => m.kind === 'duckling')
-        if (!flies || b.mode === 'fly') continue
+      if (flies && !f.fled) for (const b of f.members) {
+        if (b.mode === 'fly') continue
+        const { shy } = birds[b.kind]
         const scare = people.find(p => {
           const d = hypot(p.x - b.x, p.z - b.z), offer = p.offer && beggars.has(b.kind) && p.pace < 2
           // While there is food they put up with a good deal, but not with being run at.
@@ -666,7 +679,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     return list.length > 0 || grain.some(c => c.fall > 0)
   }
   return {
-    step, strew,
+    step, strew, disturb,
     get grain() { return grain },
     get meals() { return meals },
     // How many have come down at a place where seeds were thrown.
