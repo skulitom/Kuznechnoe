@@ -150,11 +150,12 @@ function clips(file, rows, count, spacing, duration, late, limit = .7) {
     return take
   })]))
 }
-const recorded = clips('steps', stepRows, contacts, stride, contactLength, .035)
-for (const [name, row] of Object.entries(recorded)) {
+function checkBalance(name, row) {
   const energy = row.map(step => step.reduce((sum, v) => sum + v * v, 0))
-  assert.ok(Math.max(...energy) < 2 * Math.min(...energy), name + ' steps differ by over 3 dB')
+  assert.ok(Math.max(...energy) < 2 * Math.min(...energy), name + ' takes differ by over 3 dB')
 }
+const recorded = clips('steps', stepRows, contacts, stride, contactLength, .035)
+for (const [name, row] of Object.entries(recorded)) checkBalance(name, row)
 Object.assign(recorded, clips('floors', floorRows, contacts, stride, contactLength, .035))
 Object.assign(recorded, clips('tracks', trackRows, contacts, stride, contactLength, .035))
 const { leaves: fallen } = clips('underfoot', ['leaves'], contacts, stride, contactLength, .06)
@@ -172,6 +173,11 @@ for (const [name, { offset, duration }] of [['glide', iceLoop], ['hearth', heart
 }
 console.log(Object.keys(recorded).length * contacts, 'footsteps and splashes,', mealRows.length * mouthfuls, 'bites and sips checked')
 const doors = clips('doors', doorRows, doorTakes, doorStride, doorLength, .095, .95)
+for (const [name, row] of Object.entries(doors)) {
+  checkBalance(name, row)
+  if (name.endsWith('shut')) for (const clip of row)
+    assert.ok(clip.subarray(0, rate * .05).some(v => Math.abs(v) > .1), name + ' impact trails the frame')
+}
 console.log(doorRows.length * doorTakes, 'door and handling clips checked')
 for (const { file, seconds } of Object.values(recordings)) {
   const samples = decode(file, 1)

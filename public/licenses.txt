@@ -376,6 +376,9 @@ ChatGPT Sound generated the source effects for doors.mp3 and water.mp3.
 Edited layers of latches, hinges, glass, metal, wood and fabric cover
 door movement, switches and seating. Separate splashes, strokes, drips
 and bubbles follow each walker's movement in the water.
+Additional ChatGPT Sound recordings of timber, apartment and glazed
+doors, a casement, a spring hinge, bench slats and upholstery give
+each frame and seat in audio/doors.mp3 its own sound.
 ChatGPT Sound generated the source effects for winter.mp3. Edited
 snowball scoops, jacket swishes, snow impacts and boots on ice are
 followed by three crossfaded sled loops for snow, ice and bare ground.

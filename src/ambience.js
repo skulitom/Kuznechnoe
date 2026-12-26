@@ -1277,10 +1277,11 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         { level: doorGain(kind) * (from ? near * near : 1), rate: .97 + .06 * Math.random(), room, echo: room ? room === 'stairs' ? stairs ? .4 : .2 : .16 : 0,
           ...(distance > .5 && { pan: .6 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance) }) })
     }
-    for (const { kind, level } of hands(state)) {
+    for (const { kind, level, hollow } of hands(state)) {
       const action = kind === 'switch' ? state.flashlight ? 'lightOn' : 'lightOff' : kind
       playEffect(foley.door(action), kind, () => handSound(context, kind),
-        { level: level * handGain(kind), rate: .96 + .08 * Math.random() })
+        { level: level * handGain(kind), rate: .96 + .08 * Math.random(),
+          ...(hollow && { room: 'hall', echo: .18 }) })
     }
     for (const { kind, level } of waters(state))
       playWater(kind, level, kind === 'splash' ? 0 : .3 * (Math.random() - .5))
