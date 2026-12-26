@@ -248,9 +248,9 @@ function butchery(kit) {
   showcase(kit, w, 0, a, meat[0], how)
   board(kit, w, a, b, { ...how, top: 0xe9e5da })
   showcase(kit, w, b, all, meat[1], how)
-  const [x, d] = sellers.meat, desk = facing(kit, x, d, 1, 0), reach = meatCase.right - x
+  const [x, d] = sellers.meat, desk = facing(kit, x, d, 1, 0), front = x - meatCase.right
   shopkeeper(desk, desk.print, { position: [0, 0], skin: 0xe9b48e, hair: 0x2f2622, apron: 0xf4f1e8, shirt: 0x9a3a34 })
-  scales(desk, 0.1, top, reach - 0.3)
+  scales(desk, meatCase.front + a + 0.29 - d, top, front + 0.3)
   // A plank with a knife and a round of sausage on the counter.
   w.box(a + 0.7, 0.993, 0.32, 0.24, 0.022, 0.36, oak)
   w.rod(a + 0.72, 1.034, 0.3, 0.031, 0.2, 0xb5564a, PI / 2)
@@ -365,11 +365,13 @@ function stoneCounter(kit) {
   for (const t of [0.025, all / 2, all - 0.025]) w.box(t, 0.52, deep - 0.02, 0.05, 0.84, 0.03, mahogany)
   box((stone.left + stone.right) / 2, 0.52, stone.front - 0.006, deep - 0.04, 0.84, 0.02, dark)
   print('stone', (stone.left + stone.right) / 2, 0.52, stone.front - 0.019, deep - 0.1, 0.78, 0, -1, bright(1.05))
+  const surface = 0.965 + 0.035 / 2
   w.box(all / 2, 0.965, deep / 2, all + 0.06, 0.035, deep + 0.07, mahogany)
   // Fruit in plastic baskets, green, yellow, red and white.
   const fruit = [['semerenko', 0x9dbb4a, 0x3f9a4a], ['mandarin', 0xee8a22, 0xf2c21c], ['aport', 0xc23a30, 0xf4f3ec], ['lemon', 0xf2ce39, 0xc8322a]]
+  const basket = i => all - 0.24 - i * 0.37
   fruit.forEach(([kind, color, tub], i) => {
-    const t = all - 0.24 - i * 0.37, v = 0.42, y = top + 0.004
+    const t = basket(i), v = 0.42, y = top + 0.004
     w.box(t, y + 0.01, v, 0.31, 0.02, 0.31, tub)
     for (const s of [-1, 1]) { w.box(t + s * 0.155, y + 0.05, v, 0.012, 0.1, 0.32, tub); w.box(t, y + 0.05, v + s * 0.155, 0.32, 0.1, 0.012, tub) }
     for (let n = 0; n < 13; n++) {
@@ -380,10 +382,12 @@ function stoneCounter(kit) {
     const [x, , d] = w.at(t, 0, v + 0.166)
     classics.ticket(kind, x, y + 0.05, d, 0.2, 0.0676, -1, 0)
   })
-  const [x, d] = sellers.grocer, desk = facing(kit, x, d, -1, 0), reach = x - stone.left
+  const [x, d] = sellers.grocer, desk = facing(kit, x, d, -1, 0), front = stone.left - x
   shopkeeper(desk, desk.print, { position: [0, 0], skin: 0xf0bf98, hair: 0xb9b3a8, apron: 0x3f7a8a, shirt: 0xf6ead0 })
-  register(desk, 0.42, top, reach - 0.3)
-  saucer(desk, 0.02, top, reach - 0.5)
+  // The till stands just past the last fruit basket, facing into the aisle.
+  const clear = stone.back - basket(fruit.length - 1) + 0.16
+  register(desk, d - clear - 0.41, surface, front + 0.32)
+  saucer(desk, d - clear - 0.11, surface, front + 0.12)
 
   // Three bays behind, lit from the top.
   const s = against(kit, room.right, drinkWall.back, -1, 0), long = drinkWall.back - drinkWall.front, far = drinkWall.right - drinkWall.left, levels = [0.9, 1.24, 1.56, 1.88], roof = 2.2

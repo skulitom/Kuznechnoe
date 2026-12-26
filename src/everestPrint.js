@@ -123,6 +123,16 @@ export const draw = {
     t.text('Мороженое', 0, 0, 'italic bold 56px Georgia', '#ffffff', 300)
     t.text('пломбир · эскимо · фруктовое', 4, 44, 'bold 19px Arial', '#ffe9a8', 280)
     t.g.restore()
+    // The compressor grille is let into the lower corner of the printed panel.
+    const x = w - 133, y = h - 58
+    t.rect(x - 1, y - 1, 122, 50, '#133f64')
+    fade(t, x, y, 120, 48, [0, '#93bcd4'], [0.06, '#457ea5'], [1, '#235b84'])
+    for (const a of [x + 9, x + 64]) for (let i = 0; i < 6; i++) {
+      const b = y + 8 + 6 * i
+      t.line('#183c58', 3, [a, b], [a + 47, b])
+      t.line('#7cacc8', 1, [a, b - 2], [a + 47, b - 2])
+    }
+    for (const a of [x + 4, x + 116]) for (const b of [y + 4, y + 44]) t.disc(a, b, 1.5, '#bccad2')
   },
   chestEnd(t, w, h, random) {
     fade(t, 0, 0, w, h, [0, '#2b7fc2'], [1, '#174f8b'])
@@ -220,12 +230,43 @@ export const draw = {
     t.line('#2b2f35', 6, [64, 64], [44, 44]); t.line('#2b2f35', 4, [64, 64], [76, 26]); t.line('#c0392f', 1.6, [64, 74], [64, 22]); t.disc(64, 64, 4, '#2b2f35')
   },
   badge(t, w, h) { frame(t, w, h, '#ffffff', '#2c5a92', 3); t.text('Продавец', w / 2, h / 2 + 1, 'bold 24px Arial', '#2c5a92', w - 16) },
-  till(t, w, h) { t.rect(0, 0, w, h, '#10241c'); t.text('128.00', w - 10, h / 2 + 2, 'bold 34px Courier New', '#72f0a0', w - 20, 'right') },
-  dial(t, w) {
-    const m = w / 2
-    t.shape('#f7f5ea', [4, w - 6], [w - 4, w - 6], [w - 26, 18], [26, 18])
-    for (let k = 0; k <= 20; k++) { const a = -0.85 + k * 0.085, r = k % 5 ? 104 : 94; t.line('#2b2f35', k % 5 ? 1.5 : 3, [m + 114 * sin(a), 150 - 114 * cos(a)], [m + r * sin(a), 150 - r * cos(a)]) }
-    t.line('#c0392f', 4, [m, 148], [m - 40, 54]); t.disc(m, 148, 7, '#2b2f35')
+  till(t, w, h) {
+    fade(t, 0, 0, w, h, [0, '#081316'], [0.7, '#183337'], [1, '#132325'])
+    // Inactive segments show faintly through the smoked acrylic.
+    const bars = [[2, 0, 12, 0], [14, 2, 14, 12], [14, 16, 14, 26], [2, 28, 12, 28], [0, 16, 0, 26], [0, 2, 0, 12], [2, 14, 12, 14]]
+    for (const [i, lit] of ['', '', '12', '01346', '0123456', '012345', '012345'].entries()) {
+      const x = 6 + i * 19 + (i > 4 ? 9 : 0)
+      for (const [j, [a, b, c, d]] of bars.entries()) {
+        t.line(lit.includes(String(j)) ? '#83ffcf' : '#27413e', 3, [x + a, 8 + b], [x + c, 8 + d])
+      }
+      if (i === 4) t.disc(x + 21, 35, 2.8, '#83ffcf')
+    }
+    t.shape('#d9ffff19', [0, 0], [w, 0], [w, 8], [0, 23])
+  },
+  dial(t, w, h) {
+    // The same fan dial has a smaller place on the confectioner's sheet.
+    t.g.save()
+    t.g.scale(w / 160, h / 116)
+    fade(t, 0, 0, 160, 116, [0, '#889993'], [0.1, '#f6f4e9'], [0.85, '#e9e6d8'], [1, '#b3bcb3'])
+    const ink = '#252e2c', red = '#ac372c'
+    const point = (i, r) => [80 + r * sin((i - 50) * 0.016), 100 - r * cos((i - 50) * 0.016)]
+    for (let i = 0; i <= 100; i++) {
+      const major = i % 10 === 0
+      t.line(ink, major ? 1.6 : 0.75, point(i, 91), point(i, major ? 80 : i % 5 ? 87 : 84))
+      if (major) t.text(String(i / 100).replace('.', ','), ...point(i, 72), 'bold 8.7px Arial', ink, 11)
+    }
+    t.text('кг', 80, 45, 'bold 12px Arial', ink, 24)
+    t.text('РН-10Ц13У', 80, 64, 'bold 9px Arial', '#326258', 62)
+    t.text('до 10 кг', 80, 76, '8px Arial', ink, 48)
+    for (const x of [8, 152]) for (const y of [9, 107]) {
+      t.disc(x, y, 2.6, '#78807d')
+      t.line('#404943', 1, [x - 1, y + 1], [x + 1, y - 1])
+    }
+    t.shape(red, [77, 101], point(0, 88), [82, 98])
+    t.disc(80, 100, 6, ink)
+    t.disc(80, 100, 3, '#c3a369')
+    t.shape('#ffffff29', [0, 0], [160, 0], [160, 15], [0, 52])
+    t.g.restore()
   },
   push(t, w, h) { frame(t, w, h, '#f3f1e6', '#5b4634', 3); t.text('Склад', w / 2, h / 2 + 1, 'bold 22px Arial', '#5b4634', w - 14) },
   ball(t, w, h) { ['#df3f38', '#ffffff', '#2f77b8', '#ffffff', '#f2bd33', '#ffffff', '#3d9a5c', '#ffffff'].forEach((c, i) => t.rect(i * w / 8, 0, w / 8 + 1, h, c)); for (const y of [0, h - 9]) t.rect(0, y, w, 9, '#ffffff') },
