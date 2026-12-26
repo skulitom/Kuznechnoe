@@ -1,4 +1,4 @@
-import { formerToilets } from './railPlots.js'
+import { byTracks, formerToilets } from './railPlots.js'
 
 // Looking uphill from Privokzalnaya, u runs right towards the station.
 // Negative w follows the driveway to the fork behind No. 52. The yard
@@ -97,7 +97,7 @@ function plot(u, w, width, depth, turn = 0) {
     [1, 1],
     [-1, 1],
   ].map(([a, b]) => point((a * width) / 2, (b * depth) / 2))
-  return { xz, angle, width, depth, ring }
+  return { xz, angle, width, depth, ring, point }
 }
 // The lanes at the Zavodskaya end turn away from the axis of No. 52.
 // Work in map coordinates here, using the same frames for all the roofs.
@@ -109,6 +109,7 @@ function yard(x, z, width, depth, angle = 0) {
 
 const toolSheds = yard(939.5, 1062.5, 10.8, 5.2, 1.1)
 const woodStores = yard(981.3, 1081.4, 8.34, 4.46, 1.44)
+const washShed = yard(991.47, 1096.7, 4.78, 7.74, 1.23)
 const sheds = [
   [-39, -44, 5.4, 4.6, -0.11],
   [-34, -41, 3.6, 5.6, -0.06],
@@ -142,7 +143,7 @@ const sheds = [
   yard(998.97, 1073.8, 4.58, 6.12, 1.22),
   yard(1009.32, 1082.56, 4.88, 6.36, 1.5),
   yard(998.57, 1087.77, 4.47, 6.52, 1.64),
-  yard(991.47, 1096.7, 4.78, 7.74, 1.23),
+  washShed,
   yard(993, 1105.2, 5.51, 7.1, 1.37),
   yard(999.28, 1114.7, 4.8, 7.4, 0.96),
   yard(1004.48, 1117.76, 4.86, 6.75, 0.96),
@@ -303,4 +304,41 @@ export const playYard = [
   plot(...yard(991.26, 1123.24, 3.75, 0.91, 1.17)),
   plot(...yard(996.62, 1123.38, 2.78, 1.47, -0.45)),
   plot(...yard(992.21, 1129.28, 0.18, 0.18, -0.45)),
+]
+
+// Estimated foot traffic in the station yards. Use the same wall and
+// doorway positions as the buildings, allowing for the round gravel ends.
+const [house, office] = byTracks
+const besideHouse = (out, v) => house.point(-house.w / 2 - out, v)
+const officeYard = (u, out) => office.point(2.78 + u, office.d / 2 + out)
+export const officeApron = [officeYard(-1.27, .19), officeYard(-1.15, 1.24),
+  officeYard(1.24, 1.13), officeYard(1.09, .19)]
+const gatePath = line => [line.map(([u, w]) => gardenPoint(u, w)), 1.22]
+const shed = gardenRoofs[sheds.indexOf(washShed)]
+export const stationPaths = {
+  office: [[officeYard(0, 1.08), [884.36, 1166.8]], 1.47],
+  // Through the narrow gap between the house corner and the small shed.
+  cottage: [[besideHouse(.95, 2.2), besideHouse(.72, 4.16), besideHouse(.55, 4.86),
+    besideHouse(-.53, 5.6), [901.04, 1175], [897.91, 1170.8]], 1.09],
+  // Leave the turning space in front of the cab and reach the shed steps.
+  washing: [[[969.8, 1083.6], [972.6, 1084.87], [973.71, 1085.81], [974.64, 1087.62],
+    [979.16, 1092.25], [984.64, 1095.4], shed.point(0, shed.depth / 2 + .91)], 1.11],
+  // Round the runout at the foot of the slide on the way to the swings.
+  play: [[[981.8, 1112.52], [986.26, 1114.67], [988.2, 1123], [989.55, 1125.36],
+    [991.28, 1126.46], [992.5, 1126.45], [993.6, 1125.47]], 1.02],
+  // Keep the tree outside the west fence and go round the next plot to
+  // its existing gate. The rear fence has no opening.
+  gardens: gatePath([[-59, -69], [-60.65, -73.8], [-61.55, -81], [-63.12, -89.7],
+    [-63.45, -95.5], [-63, -115], [-52, -137], [-33, -139], [-15, -134],
+    [-8, -128], [.35, -126.8], [2.8, -124.6], [3.7, -115], [2.8, -111.3],
+    [.6, -109.2], [-5.9, -109.1], [-7.52, -109.68], [-8, -111]]),
+}
+
+export const gardenTracks = [
+  gatePath([[-51, -74], [-51, -69]]),
+  gatePath([[14, -76], [14, -68]]),
+  gatePath([[-8, -111], [-10, -106], [-24, -105], [-34, -103], [-60, -94], [-69, -79]]),
+  stationPaths.gardens,
+  gatePath([[101, -89], [101, -81]]),
+  gatePath([[120, -89], [120, -81]]),
 ]

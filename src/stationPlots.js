@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, playYard, yardPoles, washingLines } from './stationGardens.js'
+import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, gardenTracks, playYard, stationPaths, yardPoles, washingLines } from './stationGardens.js'
 import { railCottages } from './railCottages.js'
 import { onRestHouse } from './restHousePlan.js'
 import { laneSheds } from './zelyonaya.js'
@@ -419,9 +419,9 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
   // cars and the little play area. Keep the cut-through to the steps.
   for (const [line, width] of [
     [[[962, 1085.1], [969.8, 1083.6], [974.81, 1081.7], [977.26, 1076.22]], 2.68],
-    [[[973.4, 1082.47], [974.64, 1087.62], [979.16, 1092.25], [987.42, 1095.54]], 1.11],
+    stationPaths.washing,
     [[[972.72, 1093.73], [976.91, 1096.57], [980.6, 1098.67], [983.45, 1102.97]], 2.47],
-    [[[981.8, 1112.52], [986.26, 1114.67], [988.2, 1123], [993.6, 1125.47]], 1.02],
+    stationPaths.play,
     [[[987, 1117.82], [990.4, 1115.29], [996.1, 1118.4]], 1.02],
     [[[944, 1094.7], [950.45, 1093.53], [952.16, 1095.39]], 2.73],
     [[[941.8, 1100.47], [937.38, 1098.5], [934.1, 1095.78]], 2.87],
@@ -486,48 +486,7 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
     const [x, z] = gardenPoint(u, w)
     if (!roadLookup.blocked(x, z, null, 0.08)) plants.grass.push(x, H(x, z) - 0.018, z, 0.156 + rand() * 0.26)
   }
-  for (const line of [
-    [
-      [-51, -74],
-      [-51, -69],
-    ],
-    [
-      [14, -76],
-      [14, -68],
-    ],
-    [
-      [-8, -111],
-      [-10, -106],
-      [-24, -105],
-      [-34, -103],
-      [-60, -94],
-      [-69, -79],
-    ],
-    [
-      [-59, -69],
-      [-63, -115],
-      [-52, -137],
-      [-33, -139],
-      [-15, -134],
-      [-8, -125],
-    ],
-    [
-      [101, -89],
-      [101, -81],
-    ],
-    [
-      [120, -89],
-      [120, -81],
-    ],
-  ])
-    strip(
-      gravel,
-      line.map(([u, w]) => gardenPoint(u, w)),
-      1.22,
-      0.044,
-      0xb6a284,
-      2.9,
-    )
+  for (const [line, width] of gardenTracks) strip(gravel, line, width, 0.044, 0xb6a284, 2.9)
 }
 
 function playground({ H, frame, rod, solid, strip, gravel }, slideSite, swingSite, hoopSite) {

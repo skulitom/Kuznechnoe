@@ -1,7 +1,7 @@
 import { doorGravel } from './garages.js'
 import { gardenHouses, workshops, byTracks, greenBox, spurPole, newPlots, formerToilets, stationSteps, stationRails } from './railPlots.js'
 import { datum } from './stationPlan.js'
-import { gardenRoofs, yardPoles } from './stationGardens.js'
+import { gardenRoofs, officeApron, stationPaths, yardPoles } from './stationGardens.js'
 import { shedDoor } from './yardDoors.js'
 
 // Local +v faces the lane. Reset the footing at each plot so the end of
@@ -223,10 +223,13 @@ function approaches({ strip, gravel, H }) {
   const ends = workshops.slice(0, 2).flatMap((site) => [-1, 1].map((k) =>
     [0, 4.95].map((v) => site.point(k * site.w / 2, site.d / 2 + v))))
   for (let i = 1; i < 4; i++) doorGravel(gravel, [...ends[i - 1], ends[i][1], ends[i][0]], H, 0.036)
+  // A short patch of worn gravel under the office windows. The door
+  // itself is around the south end, facing the platform steps.
+  doorGravel(gravel, officeApron, H, .036)
   for (const [line, width] of [
     [[[1076.4, 1124.9], [1082.8, 1126.8]], 4.9],
-    [[[881.03, 1169], [884.36, 1166.8]], 1.47],
-    [[[906.88, 1178.65], [904.87, 1176.5], [901.04, 1175], [897.91, 1170.8]], 1.09],
+    stationPaths.office,
+    stationPaths.cottage,
   ]) strip(gravel, line, width, 0.041, 0x968371, 2.68)
 }
 
