@@ -1155,6 +1155,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r), parts(x, z, r), plantains(x, z, r), nettles(x, z, r), orchard.near(x, z, r)),
     woods,
     hearthSpot,
+    pathSurface: walks.pathSurface,
     surfaces: seen,
     sheets: groundSheets(scene),
     data,

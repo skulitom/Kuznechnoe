@@ -114,7 +114,7 @@ function schoolGround(x, z, road, approach) {
 }
 
 // What the soles meet, from the same plans that draw the ground.
-export function footing(data) {
+export function footing(data, pathSurface) {
   let approach
   for (const [points, width] of data.roads) {
     approach = schoolApproach(points, width)
@@ -168,6 +168,8 @@ export function footing(data) {
     if (road && !road.dirt) return 'asphalt'
     if (road) return road.width < 2 ? 'earth' : 'gravel'
     if (onYardDrive(x, z) || onPowerDrive(x, z)) return 'gravel'
+    const path = pathSurface?.(x, z)
+    if (path) return path
     if (beach(x, z) || sandTrack(x, z) < 1.4) return 'sand'
     const loose = looseGround(x, z)
     if (loose) return loose

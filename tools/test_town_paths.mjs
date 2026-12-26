@@ -1,12 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readHeights, readTown } from './townData.mjs'
+import { footing } from '../src/footing.js'
 import { toLine } from '../src/highway.js'
 import { brickHouse, brickPath } from '../src/mastPlan.js'
 import { monumentLoop, stairAprons, stairways } from '../src/novostroyekPlan.js'
 import { sampler } from '../src/paving.js'
 import { playPath } from '../src/plazas.js'
 import { streetLine } from '../src/streetLine.js'
+import { batchesFor } from '../src/townBatch.js'
+import { townPaving } from '../src/townPaving.js'
 import { walker } from '../src/walk.js'
 import { along, half, hedges } from '../src/yubileynayaPlan.js'
 
@@ -14,6 +17,30 @@ const data = readTown()
 const state = { mode: 'walk', season: 1, yaw: 0, pitch: 0 }
 const player = walker(data, state, true, sampler(readHeights()))
 const [loop] = data.roads.find(([line]) => monumentLoop(line))
+
+test('steps follow the drawn earth and gravel up to the edge of a narrow path', () => {
+  const H = sampler(readHeights())
+  const { strip, footway, gravel, walks } = townPaving(data, H, batchesFor(H))
+  strip(footway, playPath, .94, .056, 0x988371)
+  strip(gravel, brickPath, 1.07, .041, 0x9c8d79)
+  const ground = footing(data, walks.pathSurface)
+  for (const [line, offset, surface] of [[playPath, .47, 'earth'], [brickPath, .535, 'gravel']]) {
+    const { spot } = streetLine(line)
+    for (const side of [-1, 1]) {
+      const [x, z] = spot(8, side * (offset - .08))
+      assert.equal(ground({ x, z, season: 1 }), surface)
+      assert.equal(ground({ x, z }, false, { block: true }), 'concrete')
+      assert.equal(walks.pathSurface(...spot(8, side * (offset + .08))), undefined)
+    }
+  }
+  // A cut in the grass alone is not a walked strip.
+  walks.keepClear([[1, 1], [3, 1]], 1.2)
+  assert.equal(walks.pathSurface(2, 1), undefined)
+  strip(footway, [[1, 1], [3, 1]], 1.6, .04, 0x988371)
+  strip(gravel, [[2, 0], [2, 2]], 1.1, .04, 0x9c8d79)
+  assert.equal(walks.pathSurface(2, 1), 'earth')
+  assert.equal(walks.pathSurface(2, .3), 'gravel')
+})
 
 function checkWalk(line, offset) {
   const { spot, length } = streetLine(line)

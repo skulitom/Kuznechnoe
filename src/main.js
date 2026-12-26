@@ -3569,7 +3569,7 @@ async function start() {
     tell('WebGL 2 is unavailable. Showing the interactive map.', 6000)
   }
   trip = journey(data.route)
-  const underfoot = footing(data)
+  const underfoot = footing(data, world?.pathSurface)
   const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
   player = walker(data, s, reduced, world?.H ?? H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature, sitting,
     tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),

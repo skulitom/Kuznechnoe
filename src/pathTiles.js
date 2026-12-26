@@ -75,6 +75,23 @@ export function pathTiles(wooded, given = []) {
     return false
   }
 
+  // Shortcuts outside the street map. At a fork use the surface reaching
+  // furthest past the foot, the same edge distance as the path shader.
+  function pathSurface(x, z) {
+    const tile = drawn.get(key(Math.floor(x / cell), Math.floor(z / cell)))
+    if (!tile) return
+    let inside = 0, surface
+    for (const part of tile.parts) {
+      if (part.r > 1) continue
+      const rim = part.r - Math.sqrt(distanceSquared(part, x, z))
+      if (rim > inside) {
+        inside = rim
+        surface = part.gravel ? 'gravel' : 'earth'
+      }
+    }
+    return surface
+  }
+
   // Zero removes the plant. On the soft shoulder of a narrow footpath
   // the grass gets shorter under passing feet. Take the lowest limit
   // at a fork, so overlapping links never trim a tuft twice.
@@ -116,5 +133,5 @@ export function pathTiles(wooded, given = []) {
     rows.length = kept
   }
   for (const [points, width, clear] of given) add(points, width, false, clear ? bare : drawn)
-  return { drawn, ways, add, keepClear, trim, canopy, onTread }
+  return { drawn, ways, add, keepClear, trim, canopy, onTread, pathSurface }
 }
