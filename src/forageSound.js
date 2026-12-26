@@ -144,7 +144,7 @@ const recipes = {
     grains(w, rate, r, { at: 0.1, length: 0.7, count: 130, low: 3000, high: 8500, level: 0.16, decay: 1200 })
   } },
   // A pot on a low boil: small round bubbles under the lid of steam.
-  simmer: { level: 0.05, reach: 7, seconds: 2.3, paint(w, r) {
+  simmer: { level: 0.05, reach: 7, seconds: 2.02, paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.35, decay: 1.6, length: 2.25, hertz: 420, q: 0.5, level: 0.4, rough: 0.35 })
     for (let i = 0; i < 26; i++) {
       const pitch = 190 + 260 * r()
@@ -152,12 +152,12 @@ const recipes = {
     }
   } },
   // Butter in a pan.
-  fry: { level: 0.045, reach: 7, seconds: 2.3, paint(w, r) {
+  fry: { level: 0.045, reach: 7, seconds: 2.02, paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.3, decay: 1.5, length: 2.25, hertz: 3300, q: 0.4, level: 0.42, rough: 0.7 })
     grains(w, rate, r, { at: 0.05, length: 2, count: 150, low: 1500, high: 5200, level: 0.2, decay: 700 })
   } },
   // The kettle as it warms.
-  kettle: { level: 0.045, reach: 7, seconds: 2.3, paint(w, r) {
+  kettle: { level: 0.045, reach: 7, seconds: 2.02, paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.6, decay: 1.4, length: 2.25, hertz: 620, q: 0.7, level: 0.7, rough: 0.4 })
     puff(w, rate, r, { at: 0.1, attack: 0.7, decay: 1.7, length: 2.1, hertz: 1900, q: 0.6, level: 0.22, rough: 0.5 })
   } },
@@ -568,6 +568,8 @@ recipes.stowItem = { ...recipes.drawItem, paint(w, r) {
   recipes.drawItem.paint(w, r)
   strike(w, rate, r, { at: .19, level: .5, soft: .007, modes: [[178, 1, 42], [355, .35, 66]] })
 } }
+recipes.dish = { ...recipes.clink, level: .055 }
+recipes.fillCup = { ...recipes.pour, seconds: .86 }
 export const forageSounds = Object.keys(recipes)
 
 export function forageSound(context, kind) {

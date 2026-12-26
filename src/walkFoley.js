@@ -25,6 +25,15 @@ export function deckTake(kind, take) {
   const [first, spacing] = deckRows[kind]
   return { offset: first + take * spacing, duration: .41 }
 }
+// The three stove sounds overlap by .12 s. Each pour follows its own spout.
+export const kitchenRows = {
+  simmer: [0, 2.08, 2], fry: [4.16, 2.08, 2], kettle: [8.32, 2.08, 2],
+  pour: [12.48, 1.36, 2], fillCup: [15.2, .92, 2], dish: [17.04, .64, 3],
+}
+export function kitchenTake(kind, take) {
+  const [first, spacing] = kitchenRows[kind]
+  return { offset: first + take * spacing, duration: spacing - .06 }
+}
 // First offset, slot length and number of variations.
 export const waterRows = {
   wade: [0, .72, 5], stroke: [3.6, 1.32, 5], splash: [10.2, 1.92, 2],
@@ -56,6 +65,7 @@ const slots = {
   glide: [1, 0, iceLoop.offset + iceLoop.duration],
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
   handling: [handlingTakes * handlingRows.length, handlingStride, handlingLength],
+  kitchen: [1, 0, 18.9],
   doors: [doorTakes * doorRows.length, doorStride, doorLength],
   deck: [11, .48, .41],
   water: [1, 0, 21.305],
@@ -173,6 +183,13 @@ export function walkFoley(read, random = Math.random) {
       if (buffer) return { buffer, ...waterTake(kind, next(kind, waterRows[kind][2])) }
     },
     prepareMeal() { ask('meal') },
+    prepareKitchen() { ask('kitchen') },
+    kitchen(kind) {
+      if (!Object.hasOwn(kitchenRows, kind)) return
+      ask('kitchen')
+      const buffer = buffers.get('kitchen')
+      if (buffer) return { buffer, ...kitchenTake(kind, next(kind, kitchenRows[kind][2])) }
+    },
     prepareHandling() { ask('handling') },
     handling(kind) {
       const row = handlingRows.indexOf(kind)

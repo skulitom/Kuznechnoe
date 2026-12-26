@@ -13,7 +13,12 @@ const place = ([x, d]) => { const [a, b] = stairPoint(halfWidth + x, -flatDepth 
 export const feast = { dish: 'home-olivier', season: 3, at: [2.52, -4.262] }
 const bowl = { ...place(feast.at), y: stairBay.sill + flatStep * rise + tableTop + .06 }
 const spots = { pot: place(stove), pan: place(stove), kettle: place(jug) }
-const beat = 1.9
+// The cooker and the shared kettle use overlapping two-second recordings.
+// Don't start a fresh one in the last fraction of a beat, or on catching up.
+export function heatingBeat(before, age, end) {
+  const beat = 1.9
+  return age > before && age <= end - beat && (!before || Math.floor(before / beat) !== Math.floor(age / beat))
+}
 
 // Standing at the cooker, whatever is in the hand goes in the pot, or else the
 // last thing bought that can be cooked. `s.pot` stays where it was left.
@@ -56,7 +61,10 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
       if (foodCount(bag) >= roomFor || !fits(dish)) return 'full'
       bag.buyFood(dish)
       if (shared) sound('clink', bowl)
-      else s.pot = null
+      else {
+        sound('dish', spots[recipes.get(dish).on])
+        s.pot = null
+      }
       hold(dish, 'reach')
       return { taken: dish }
     }
@@ -71,9 +79,9 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
     if (!pot.ready) {
       const { on } = recipes.get(pot.dish), before = pot.age, at = spots[on]
       pot.age += dt
-      const passed = t => before < t && pot.age >= t
-      if (!before || Math.floor(before / beat) !== Math.floor(pot.age / beat)) sound({ pot: 'simmer', pan: 'fry', kettle: 'kettle' }[on], at)
-      if (on === 'kettle' && passed(cookTime.kettle * .7)) sound('pour', at)
+      if (heatingBeat(before, pot.age, cookTime[on])) sound({ pot: 'simmer', pan: 'fry', kettle: 'kettle' }[on], at)
+      const pourAt = cookTime.kettle * .7
+      if (on === 'kettle' && before < pourAt && pot.age >= pourAt && pot.age < cookTime.kettle) sound('pour', at)
       if (pot.age >= cookTime[on]) {
         pot.ready = true
         cooked++

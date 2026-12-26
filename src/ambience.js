@@ -6,7 +6,8 @@ import { aboard } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
 import { coolerLoop, registerSounds, storeLevel } from './marketAudio.js'
 import { inSunShop } from './sunPlan.js'
-import { inStairs } from './stairPlan.js'
+import { flatRoom, inStairs } from './stairPlan.js'
+import { flatStep } from './flatPlan.js'
 import { airing } from './casements.js'
 import { inTicketOffice } from './ticketPlan.js'
 import { shopAt } from './openShops.js'
@@ -22,7 +23,7 @@ import { fade, nearest, outline } from './nearby.js'
 import { earshot } from './nearbySound.js'
 import { footing } from './footing.js'
 import { mouthful } from './foragePlan.js'
-import { stormRain, walkFoley } from './walkFoley.js'
+import { kitchenRows, stormRain, walkFoley } from './walkFoley.js'
 import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
@@ -743,8 +744,11 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         pan: nearby?.pan, dull: nearby?.dull,
       })
     }
-    playEffect(foley.handling(kind) ?? foley.deck(kind), 'forage' + kind, () => forageSound(context, kind), {
-      level, rate: kind === 'pip' ? 1 : .92 + .16 * Math.random(), ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),
+    // Keep the timing of the spout and the stove even during a slow download.
+    const fixed = kind === 'pip' || Object.hasOwn(kitchenRows, kind)
+    playEffect(foley.kitchen(kind) ?? foley.handling(kind) ?? foley.deck(kind), 'forage' + kind, () => forageSound(context, kind), {
+      level, rate: fixed ? 1 : .92 + .16 * Math.random(),
+      ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),
       pan: nearby?.pan ?? (distance < .5 ? 0 : (kind === 'whistle' ? .85 : .6) * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance)),
       ...(nearby && { dull: nearby.dull }),
     })
@@ -1349,6 +1353,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     mix = mixAt(last)
     foley.prepare(last)
     if (!onRoof && indoors(x, z)) foley.prepareFloors()
+    if (!onRoof && state.stairStep === flatStep && flatRoom(x, z) === 'kitchen') foley.prepareKitchen()
     if (!onRoof && (inShop(x, z, true) || inSunShop(x, z) || inGrocer(x, z) || shopAt(x, z))) foley.prepareHandling()
     if (mix.shore > 0 || swimming || wading) foley.prepareWater()
     mix.downpour = weather === 'thunderstorm' ? mix.rain * stormRain.downpour : 0

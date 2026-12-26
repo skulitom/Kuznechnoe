@@ -698,6 +698,29 @@ test('handling cues vary within their own row and never borrow meal or deck soun
   assert.deepEqual(requested, ['handling'])
 })
 
+test('the kitchen loads once and each action varies within its own time window', async () => {
+  const requests = []
+  const foley = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: 18.96 }
+  }, () => 0)
+  assert.ok(!foley.kitchen('coins'))
+  assert.deepEqual(requests, [])
+  assert.ok(!foley.kitchen('simmer'))
+  foley.prepareKitchen()
+  await Promise.resolve()
+  for (const [kind, first, seconds] of [['simmer', 0, 2.02], ['fry', 4.16, 2.02], ['kettle', 8.32, 2.02],
+    ['pour', 12.48, 1.3], ['fillCup', 15.2, .86], ['dish', 17.04, .58]]) {
+    for (let i = 0; i < (kind === 'dish' ? 3 : 2); i++) {
+      const clip = foley.kitchen(kind)
+      assert.ok(Math.abs(clip.offset - first - i * (seconds + .06)) < 1e-6)
+      assert.ok(Math.abs(clip.duration - seconds) < 1e-6)
+      assert.ok(clip.offset + clip.duration < clip.buffer.duration)
+    }
+  }
+  assert.deepEqual(requests, ['kitchen'])
+})
+
 test('the stage cuts each shoe contact in buffer time even with a pitch shift', () => {
   const starts = [], node = { connect: target => target }
   const stage = soundStage({

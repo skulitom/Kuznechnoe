@@ -1,15 +1,14 @@
 import { dishOf, recipes } from './cookPlan.js'
-import { stove } from './cooking.js'
+import { heatingBeat, stove } from './cooking.js'
 import { food, foodCount, roomFor } from './foodPlan.js'
 import { flatStep } from './flatPlan.js'
 import { flatRoom } from './stairPlan.js'
-import { apply, chairs, fresh, glass, hot, kettleAt, places, readDeed, readTea, spans, spot, steaming, tableTop, teapotAt, worktop, writeDeed, writeTea } from './teaPlan.js'
+import { apply, boilTime, chairs, fresh, glass, hot, kettleAt, places, readDeed, readTea, spans, spot, steaming, tableTop, teapotAt, worktop, writeDeed, writeTea } from './teaPlan.js'
 
 const { hypot, min, sin, cos } = Math
 const kettle = spot(kettleAt, worktop + .12), teapot = spot(teapotAt, tableTop + .07), hob = spot(stove)
 const cups = places.map(at => spot(at, tableTop + .06))
 const flat = (a, b) => hypot(a.x - b.x, a.z - b.z)
-const beat = 1.9
 
 // Making tea in the kitchen of the flat, and pouring it for whoever sits at
 // the table. Everybody on a walk shares one kettle, one pot and the glasses.
@@ -78,7 +77,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     if (spans[act]) tea.act = { act, place, age: 0 }
     if (act === 'pour') tea.since[place] = 0
     if (act === 'brew') tea.brewed = 0
-    if (act === 'take') sound('clink', cups[place], .5)
+    if (act === 'take') sound('dish', cups[place], .5)
     if (by === slot()) {
       waiting = 0
       if (act === 'take') {
@@ -126,13 +125,16 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     if (tea.boil !== null) {
       const before = tea.boil
       tea.boil += dt
-      if (!hot(tea) && (!before || Math.floor(before / beat) !== Math.floor(tea.boil / beat))) sound('kettle', kettle)
+      if (heatingBeat(before, tea.boil, boilTime)) sound('kettle', kettle)
       if (hot(tea) && !hot({ boil: before })) sound('clink', kettle, .3)
     }
     if (tea.act) {
       const { act } = tea.act, { time, flow } = spans[act], before = tea.act.age
       tea.act.age += dt
-      if (before < flow[0] && tea.act.age >= flow[0]) sound('pour', act === 'brew' ? teapot : cups[tea.act.place])
+      if (before < flow[0] && tea.act.age >= flow[0] && tea.act.age < flow[1]) {
+        if (act === 'brew') sound('pour', teapot)
+        else sound('fillCup', cups[tea.act.place])
+      }
       if (tea.act.age >= time) tea.act = null
     }
     tea.brewed += dt

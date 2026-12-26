@@ -64,7 +64,10 @@ test('the shopping becomes a hot dinner on the cooker', () => {
     assert.ok(!s.pot.ready)
     run(.4)
     assert.deepEqual(kitchen.target(), { dish, ready: true })
+    const heat = on === 'pot' ? 'simmer' : 'fry'
+    assert.deepEqual(heard, on === 'kettle' ? ['kettle', 'kettle', 'pour'] : [heat, heat, heat, 'clink'], dish)
     assert.deepEqual(kitchen.use(), { taken: dish })
+    assert.equal(heard.at(-1), 'dish')
     assert.equal(s.food, dish)
     assert.equal(s.foodLeft, food(dish).portions)
     assert.equal(s.pot, null)
@@ -100,7 +103,7 @@ test('what is in the hand is cooked first, and a box of tea lasts', () => {
 })
 
 test('the cooker is only offered beside it, facing it, with something to cook', () => {
-  const { s, bag, kitchen, run } = cook('ris'), { yaw, x, z } = s
+  const { s, bag, kitchen, heard, run } = cook('ris'), { yaw, x, z } = s
   assert.ok(kitchen.target())
   s.yaw = yaw + Math.PI
   assert.ok(!kitchen.target(), 'behind your back')
@@ -122,9 +125,18 @@ test('the cooker is only offered beside it, facing it, with something to cook', 
   Object.assign(s, { x, stairStep: flatStep })
   bag.buyFood('alenka', roomFor * food('alenka').portions)
   assert.equal(kitchen.use(), 'full')
+  assert.ok(!heard.includes('dish'))
   assert.ok(s.pot, 'nothing is lost when the bag is full')
   const empty = cook('mishka')
   assert.ok(!empty.kitchen.target() && !empty.kitchen.use())
+})
+
+test('catching up after an absence never starts a finished kettle or pour', () => {
+  const { kitchen, heard } = cook('slon')
+  kitchen.use()
+  kitchen.step(cookTime.kettle + 2)
+  assert.deepEqual(heard, [])
+  assert.equal(kitchen.target().ready, true)
 })
 
 test('in winter a bowl of Olivier salad stands on the kitchen table for everybody', () => {

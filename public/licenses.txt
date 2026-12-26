@@ -335,6 +335,9 @@ ChatGPT Sound generated the canvas bag, wrappers, caps, soda,
 carbonation and coin recordings edited into audio/handling.mp3.
 Each action has three variations. Coins on wood accompany the
 jingle of change, and a cap release leads into the fizz.
+ChatGPT Sound generated the bubbles, steam, frying, running water and
+tableware edited into audio/kitchen.mp3. The small and large pours
+follow the time it takes to fill a glass or brew a pot of tea.
 ChatGPT Sound generated the source effects for audio/deck.mp3.
 Separate key presses and releases, opening and closing the lid and
 sliding a cassette into place follow the hands on the player.
