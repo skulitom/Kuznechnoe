@@ -6,7 +6,7 @@ Run the examples below from the repository root.
 ## Where to start
 
 [main.js](../src/main.js) connects the page, input and game state.
-In [world.js](../src/world.js), `createWorld` sets up the renderer, takes terrain and water from
+In [world.js](../src/world.js), `createWorld` connects the renderer to terrain and water from
 [landscape.js](../src/landscape.js) and calls `town` in [model.js](../src/model.js) to build the settlement.
 Start with the feature module when changing a single rule.
 
@@ -15,6 +15,11 @@ Start with the feature module when changing a single rule.
 | Map search and labels | [mapLayout.js](../src/mapLayout.js) indexes streets and places and fits labels around controls. [mapText.js](../src/mapText.js) places house numbers. | `npm test -- map` |
 | Place photos or captions | [places.js](../src/places.js) lists photos in order. [gallery.js](../src/gallery.js) chooses the caption and handles paging. | `npm test -- gallery language` |
 | World loading | [worldAssets.js](../src/worldAssets.js) groups requests by when the game needs their contents. [pictures.js](../src/pictures.js) budgets decoding and uploads. | `npm test -- world_assets loading` |
+| Building outlines, poles and lamps | [genericBuildings.js](../src/genericBuildings.js) builds houses without a dedicated model. [streetProps.js](../src/streetProps.js) places fittings, lights and collision posts together. | `npm test -- town_batch street_props station_roads` |
+| Road layout and finishes | [mappedRoads.js](../src/mappedRoads.js) routes mapped links to street builders. [townPaving.js](../src/townPaving.js) lays the strips. [pavementMaterials.js](../src/pavementMaterials.js) sets their appearance. | `npm test -- town_paving joins south_road` |
+| Rendering and picking | [worldRenderer.js](../src/worldRenderer.js) sets canvas resolution and updates shadows. [worldCamera.js](../src/worldCamera.js) positions the lens, projects labels and finds the ground under the pointer. | `npm test -- world_camera shadow_programs` |
+| Animals and insects | [habitats.js](../src/habitats.js) checks suitable ground and trees. [wildlifeScene.js](../src/wildlifeScene.js) creates the groups and updates their views. | `npm test -- habitats wildlife` |
+| Story and activity views | [activityViews.js](../src/activityViews.js) draws the picker, folding room, posters and carried objects. | `npm test -- fold_room picker_model posters heavy` |
 | Asset packaging | [sceneAssets.js](../src/sceneAssets.js) lists the textures and their published formats. [pagesAssets.mjs](../tools/pagesAssets.mjs) packs pictures and [packedData.mjs](../tools/packedData.mjs) packs geography. | `npm test -- downloads` and `npm run build` |
 | Frame timing and the background host | [gameLoop.js](../src/gameLoop.js) advances the simulation and requests paints. [frameBudget.js](../src/frameBudget.js) handles covered views. | `npm test -- game_loop dialog_frames friends_page` |
 | Gameplay updates | [simulation.js](../src/simulation.js) runs the systems in order. [splash.js](../src/splash.js) follows swimmers. | `npm test -- simulation dive wildlife` |
@@ -47,6 +52,14 @@ Start at `createWorld` in [world.js](../src/world.js). [worldAssets.js](../src/w
 - **Lighting** finishes required uploads. The two market labels start after the main pictures and stay out of the progress total. Only a visit starting inside the market waits for them before the first view.
 
 Use `npm test -- world_assets` to simulate a delayed or missing file without WebGL. Put changes to request order in the loader. Editing [sceneAssets.js](../src/sceneAssets.js) or the image conversion code invalidates the WebP cache. See [the build cache notes](../README.md#publish-on-github-pages) for what survives between builds.
+
+## Trace a road from the map to the screen
+
+1. Find the link in `data.roads`. In [mappedRoads.js](../src/mappedRoads.js), a street can take over a whole link or pass part of it to the shared rules. Check for a second strip before adding new paving.
+2. Follow `strip` in [townPaving.js](../src/townPaving.js). Narrow paths can go into the shared footpath grid. Larger surfaces go into [townBatch.js](../src/townBatch.js), where each town uses its own terrain to smooth the paving. Junctions wait until the last forecourt has been laid.
+3. Check the table in `drawRoads` for the texture, brightness and shader switches. [townSurface.js](../src/townSurface.js) handles canvas textures painted locally or by a worker.
+
+To check a specific link, pass `mappedRoads` a single road and record calls to `strip`, as in [test_south_road.mjs](../tools/test_south_road.mjs). This avoids building the entire town. When changing construction order in [model.js](../src/model.js), preserve the order of seeded random draws and the pauses that let loading continue.
 
 ## Trace one frame
 
