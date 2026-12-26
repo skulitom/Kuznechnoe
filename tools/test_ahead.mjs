@@ -229,3 +229,35 @@ test('a changed destination stops speculative plants between jobs and prioritize
   assert.equal(new Set(shoots).size, 25)
   assert.ok(!shoots.includes(0))
 })
+
+test('forest turns share the budget and wait for the strip ahead of the walking view', () => {
+  for (const radius of [2, 3]) {
+    let time = 0, spare = 0
+    const ready = new Set()
+    const ahead = stepAhead(() => { time++ }, key => [() => {
+      ready.add(key)
+      time++
+    }], 4, () => time)
+    function frame(x) {
+      const before = time
+      ahead({ x, z: 1 }, radius, (u, v, ring) => {
+        assert.equal(ring, radius + 1)
+        assert.equal(ready.size, 2 * radius + 1)
+        spare++
+        time++
+        return false
+      })
+      assert.ok(time - before <= 4)
+    }
+    frame(1)
+    assert.equal(time, 0)
+    frame(1.1)
+    assert.equal(spare, 0)
+    for (let n = 0; n < 6; n++) frame(1.1)
+    for (let j = -radius; j <= radius; j++) assert.ok(ready.has(plotKey(radius + 1, j)))
+    assert.ok(spare > 0)
+    const before = time
+    frame(301)
+    assert.equal(time, before)
+  }
+})

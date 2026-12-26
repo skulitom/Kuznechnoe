@@ -84,19 +84,30 @@ test('they stay where they are, whichever way one comes, and are worked out only
   assert.ok(around(one, -1100, -500).length > 50)
 })
 
-test('a walker finds the next corners worked out already, one in every frame', () => {
-  let asked = 0
-  const plants = woodPlants(new Map(), woods, () => 0, () => ++asked > 0)
-  around(plants, 1500, 300, 2)
-  for (let i = 0; i < 56; i++) {
-    const before = asked
-    plants.ahead(1500, 300)
-    assert.ok(asked > before && asked < before + 600)
+test('spare steps prepare just the next ring of forest for turns and diagonal crossings', () => {
+  for (const radius of [2, 3]) {
+    let asked = 0, started = 0
+    const patches = new Map(), plants = woodPlants(patches, woods, () => 0, () => ++asked > 0, undefined, undefined, () => {
+      started++
+      return []
+    })
+    const direct = woodPlants(new Map(), woods, () => 0, () => true)
+    around(plants, 1500, 300, radius)
+    const visible = patches.size, before = started
+    const step = () => plants.ahead(1500, 300, radius + 1)
+    assert.equal(step(), false)
+    assert.equal(started, before + 1)
+    let calls = 1
+    while (!step()) assert.ok(++calls < 1000)
+    assert.equal(started - before, 8 * (radius + 1))
+    assert.equal(patches.size, visible)
+    const warmed = asked
+    for (const dx of [-16, 16]) for (const dz of [-16, 16]) {
+      const visit = forest => around(forest, 1500 + dx, 300 + dz, radius)
+      assert.deepEqual(visit(plants), visit(direct))
+    }
+    assert.equal(asked, warmed)
   }
-  const all = asked, next = around(plants, 1516, 300, 3)
-  plants.ahead(1500, 300)
-  assert.equal(asked, all)
-  assert.deepEqual(next, around(woodPlants(new Map(), woods, () => 0, () => true), 1516, 300, 3))
 })
 
 test('they join the plants already there and leave room where they are told to', () => {

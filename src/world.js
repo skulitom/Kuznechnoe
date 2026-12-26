@@ -705,7 +705,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   for (const rows of [plants.trees, plants.shrubs, sown.grass, sown.meadow, sown.flowers]) rows.length = 0
   plants.grass = plants.meadow = []
   const plantsAhead = key => [() => forestPlants.further(key), ...shoots.ahead(key)]
-  const arrival = walkGround(fieldGround, small ? 2 : 3, inSlices, plantsAhead)
+  // The number of 16 m patches on either side of the camera in wildPlants.
+  const plantRadius = small ? 2 : 3
+  const arrival = walkGround(fieldGround, plantRadius, inSlices, plantsAhead)
   const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
   await rest()
   // Nothing grows up through the cairns.
@@ -756,7 +758,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // Found well before they come into view, so that nobody sees the grass sink.
   let looked
   function lookAhead({ x, z }) {
-    forestPlants.ahead(x, z)
     const here = Math.floor(x / 8) + ' ' + Math.floor(z / 8)
     if (here !== looked) {
       mushrooms(x, z, 46)
@@ -1185,7 +1186,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     roadside(camera)
     if (mode === 'walk') {
       lookAhead(camera.position)
-      prepareAhead(camera.position)
+      prepareAhead(camera.position, plantRadius, forestPlants.ahead)
     }
     const changed = wild(camera), stampForage = showForage.draw(gathered, drifting), stampMushrooms = mode === 'walk' && showMushrooms.draw(gathered)
     if (mode === 'walk') showParts.draw(gathered)

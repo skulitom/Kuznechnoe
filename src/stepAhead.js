@@ -17,7 +17,7 @@ function* prepare(square, key) {
 export function stepAhead(find, square, budget = .6, clock = () => performance.now()) {
   const jobs = [], places = []
   let was, bound, step, incoming = new Map()
-  function plan(x, z, dx, dz) {
+  function plan(x, z, dx, dz, radius) {
     const a = floor(x / 16), b = floor(z / 16)
     // How many frames are left until the next line on either axis.
     const wait = (v, d, i) => d ? (d > 0 ? 16 * (i + 1) - v : v - 16 * i) / abs(d) : Infinity
@@ -26,7 +26,7 @@ export function stepAhead(find, square, budget = .6, clock = () => performance.n
     // and their shared corner. A turn can change which line we reach first.
     const corner = abs(tx - tz) * Math.max(abs(dx), abs(dz)) < 4
     const i = tx < tz || corner ? sign(dx) : 0, j = tz < tx || corner ? sign(dz) : 0
-    const next = `${a} ${b} ${i} ${j}`
+    const next = `${a} ${b} ${i} ${j} ${radius}`
     if (next !== bound) {
       bound = next
       // Keep unfinished and finished work only across overlapping strips.
@@ -38,11 +38,15 @@ export function stepAhead(find, square, budget = .6, clock = () => performance.n
         incoming.set(key, steps)
         jobs.push(steps)
       }
-      for (const k of [0, -1, 1, -2, 2, -3, 3]) {
-        if (i) add(a + 4 * i, b + k)
-        if (j) add(a + k, b + 4 * j)
+      // Start in the middle of the strip just beyond the visible patches.
+      const u = a + (radius + 1) * i, v = b + (radius + 1) * j
+      for (let k = 0; k <= radius; k++) {
+        if (i) add(u, b - k)
+        if (j) add(a - k, v)
+        if (k && i) add(u, b + k)
+        if (k && j) add(a + k, v)
       }
-      if (i && j) add(a + 4 * i, b + 4 * j)
+      if (i && j) add(u, v)
     }
     const here = `${floor(x / 8)} ${floor(z / 8)}`
     if (here === step) return
@@ -55,21 +59,29 @@ export function stepAhead(find, square, budget = .6, clock = () => performance.n
       if (v && (!u || k !== 56 * u)) places.push([x + k, z + 56 * v])
     }
   }
-  return ({ x, z }) => {
-    const dx = x - (was?.x ?? x), dz = z - (was?.z ?? z), far = abs(dx) + abs(dz)
+  return ({ x, z }, radius = 3, around) => {
+    // Let the first view use the prepared destination before looking farther out.
+    if (!was) {
+      was = { x, z }
+      return
+    }
+    const dx = x - was.x, dz = z - was.z, far = abs(dx) + abs(dz)
     was = { x, z }
-    // Not while standing, and not after a jump to another place.
     if (far >= 2) {
       jobs.length = places.length = 0
       incoming.clear()
       bound = step = undefined
       return
     }
-    if (far > .004) plan(x, z, dx, dz)
+    if (far > .004) plan(x, z, dx, dz, radius)
     const end = clock() + budget
-    while (places.length || jobs.length) {
+    // The rest of the forest can use what is left of this frame's budget
+    // once everything in the direction of travel has been prepared.
+    while (places.length || jobs.length || around) {
       if (places.length) find(...places.shift())
-      else if (jobs[0].next().done) jobs.shift()
+      else if (jobs.length) {
+        if (jobs[0].next().done) jobs.shift()
+      } else if (around(x, z, radius + 1)) break
       if (clock() >= end) break
     }
   }

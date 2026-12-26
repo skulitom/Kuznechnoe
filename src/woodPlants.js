@@ -152,16 +152,27 @@ export function woodPlants(patches, woods, ground, clear, damp = () => false, kn
     plot.steps = null
     return true
   }
-  return {
-    further,
-    // One more corner in every frame, before the walker comes near enough to see it.
-    ahead(x, z) {
-      const a = Math.floor(x / side), b = Math.floor(z / side)
-      for (const r of [3, 4]) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j += Math.abs(i) === r ? 1 : 2 * r) {
+  // In case of a turn, grow the ring just beyond the current view in
+  // the same small steps. Leave the rows tentative until a patch is used.
+  const ring = []
+  let lastX, lastZ, radius
+  function ahead(x, z, r = 4) {
+    const a = Math.floor(x / side), b = Math.floor(z / side)
+    if (a !== lastX || b !== lastZ || radius !== r) {
+      lastX = a
+      lastZ = b
+      radius = r
+      ring.length = 0
+      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j += Math.abs(i) === r ? 1 : 2 * r) {
         const key = (a + i) * 1000 + b + j
-        if (!done.has(key)) return void this.get(key)
+        if (!done.has(key)) ring.push(key)
       }
-    },
+    }
+    if (ring.length && further(ring.at(-1))) ring.pop()
+    return !ring.length
+  }
+  return {
+    further, ahead,
     get(key) {
       if (!done.has(key)) {
         const plot = waiting.get(key)
