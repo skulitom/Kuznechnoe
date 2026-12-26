@@ -98,6 +98,7 @@ export function soundStage(context, output) {
     }
     if (duration == null) source.start(start)
     else source.start(start, offset, duration)
+    return source
   }
   function stop() {
     for (const source of playing) source.stop(context.currentTime + 0.09)

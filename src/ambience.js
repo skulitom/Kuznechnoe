@@ -45,6 +45,7 @@ import { foldInside } from './foldRoomPlan.js'
 import { spot } from './teaPlan.js'
 import { powered } from './powerCut.js'
 import { callWatch, callSound, hearing } from './farCalls.js'
+import { homeWatch, homeHeard, homeSound } from './homeSounds.js'
 import { birds } from './birdPlan.js'
 import { hourOf } from './summerNight.js'
 import { gust, limiter, soundStage } from './soundStage.js'
@@ -1212,6 +1213,21 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   // Follow what the walker does and what goes on around them. These events
   // come from the state that is drawn, so nothing sounds without a cause.
   let doors, hands, waters, swimmers, farther, flocks, lastCall = null, called = 0, breathing = 0
+  let neighbours, television
+  async function household(event) {
+    if (!mix?.outside) return
+    const { kind, take } = event, now = context.currentTime
+    try {
+      const buffer = await stage.sound('home' + kind + take, () => homeSound(context, kind, take))
+      if (!active || context.currentTime - now > 1) return
+      const heard = homeHeard(event, state, mix.outside)
+      if (!heard) return
+      const source = stage.play(buffer, heard)
+      if (kind === 'tv') television = source
+    } catch (error) {
+      console.warn('Could not play a household sound', kind, error)
+    }
+  }
   function liven(time, onRoof) {
     const stairs = !onRoof && inStairs(state.x, state.z)
     for (const { kind, move, from } of doors(state)) {
@@ -1229,6 +1245,10 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     }
     for (const { kind, level } of waters(state))
       playWater(kind, level, kind === 'splash' ? 0 : .3 * (Math.random() - .5))
+    if (television && !powered(state)) {
+      television.stop()
+      television = null
+    }
     if (time == null) return
     const now = context.currentTime
     if (now > breathing) {
@@ -1236,6 +1256,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       breeze.gain.setTargetAtTime(gust(time, state.weather === 'thunderstorm'), now, .8)
     }
     for (const event of farther(time, state)) call(event)
+    const home = neighbours(time, state)
+    if (home) household(home)
   }
   // Walls keep out the small birds and dull the rest. Shops drown them out.
   const near = new Set(['tit', 'bullfinch', 'swift', 'sparrow', 'pigeon', 'wings'])
@@ -1328,6 +1350,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         syncGlide(0)
         stopThunder()
         stage.stop()
+        television = null
         fireworks.stop()
         hiss?.src.stop(context.currentTime + .09)
         hiss = null
@@ -1382,6 +1405,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     waters = waterWatch()
     swimmers = nearbySwimmers()
     farther ??= callWatch(data, Math.random, kind => flocks?.heard(kind) ?? [])
+    neighbours ??= homeWatch(data)
     update()
     master.gain.setTargetAtTime(volume, context.currentTime, 0.16)
   }
