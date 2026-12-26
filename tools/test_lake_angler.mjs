@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene } from 'three'
+import { Scene, Vector3 } from 'three'
 import { lakeAngler } from '../src/lakeAngler.js'
 import { skipStill } from '../src/stillScene.js'
 import { routePlants } from '../src/okunovka.js'
@@ -108,7 +108,7 @@ test('short shoots leave the walk from the gravel to the fishing spot visible', 
 
 test('reduced motion holds a single fishing pose until the weather changes', () => {
   const { scene, tick } = watch(true)
-  assert.ok(tick(0))
+  assert.ok(tick(0, {}, [], { notice: () => assert.fail('no startle in reduced motion') }))
   const float = scene.getObjectByName('Float'), start = float.position.clone()
   assert.ok(float.visible && abs(start.y - bank.level) < .02)
   assert.equal(tick(40), false)
@@ -152,4 +152,86 @@ test('a single outing ends at the far bend and resumes only with another outdoor
   assert.ok(indoors())
   assert.ok(!prepared[0].visible)
   assert.equal(prepared.length, 1)
+})
+
+function signal(tick, kind, side = 1) {
+  let where
+  tick(0, {}, [], { notice({ x, y, z }) {
+    where = { x, y, z }
+    return { kind, x: x + 2 * side, y, z: z + 1, radius: 6 }
+  } })
+  return where
+}
+
+test('at the bank he nods to a wave, looks up at a whistle and down at paper, with time to settle', () => {
+  const { scene, tick } = watch()
+  tick(22)
+  const rider = scene.getObjectByName('Kolya'), head = rider.getObjectByName('Head')
+  const feet = signal(tick, 'wave')
+  assert.equal(feet.z, bank.z)
+  assert.equal(feet.y, rider.position.y)
+  tick(.38)
+  const raised = head.rotation.x
+  assert.ok(head.rotation.y > .75)
+  tick(.22)
+  assert.ok(head.rotation.x < raised - .25)
+  tick(1.6)
+  signal(tick, 'wave', -1)
+  tick(.6)
+  assert.ok(abs(head.rotation.y) < .06, 'no repeated nod during cooldown')
+  tick(.3)
+  signal(tick, 'whistle', -1)
+  tick(.6)
+  assert.ok(head.rotation.y < -.9 && head.rotation.x > .18)
+  tick(2.5)
+  signal(tick, 'paper')
+  tick(.6)
+  assert.ok(head.rotation.y > .9 && head.rotation.x < -.1)
+  tick(1)
+  assert.ok(abs(head.rotation.y) < .06)
+})
+
+test('a fright interrupts the greeting and cast without releasing either the rod or reel', () => {
+  const { scene, tick } = watch()
+  tick(22)
+  const man = scene.getObjectByName('Kolya'), head = man.getObjectByName('Head'), rod = man.getObjectByName('Rod')
+  const left = man.getObjectByName('Left hand'), right = man.getObjectByName('Right hand')
+  signal(tick, 'wave')
+  tick(.59)
+  const turn = head.rotation.y, angle = rod.rotation.x
+  signal(tick, 'blast', -1)
+  assert.equal(head.rotation.y, turn)
+  tick(.12)
+  assert.ok(rod.rotation.x > angle + .15)
+  for (let i = 0; i < 12 * 30; i++) {
+    tick(1 / 30)
+    assert.ok(rod.position.distanceTo(right.position) < .001)
+    const hub = new Vector3(-.034, .138, -.064).applyQuaternion(rod.quaternion).add(rod.position)
+    assert.ok(abs(hub.distanceTo(left.position) - .031) < .001)
+    if (i === 13) assert.ok(head.rotation.y < -.9)
+    if (i === 80) assert.ok(abs(head.rotation.y) < .06)
+  }
+})
+
+test('an impact checks the pedals, then he regains speed with both hands on the bars', () => {
+  const { scene, tick } = watch()
+  tick(1)
+  const bike = scene.getObjectByName('Roadster'), man = scene.getObjectByName('Kolya')
+  const start = bike.position.clone(), steering = bike.getObjectByName('Fork')
+  const feet = signal(tick, 'impact')
+  assert.equal(feet.x, bike.position.x)
+  assert.equal(feet.z, bike.position.z)
+  for (let i = 0; i < 30; i++) {
+    tick(1 / 60)
+    for (const side of [-1, 1]) {
+      const grip = new Vector3(side * .264, .692, .195).applyQuaternion(steering.quaternion).add(steering.position)
+      const hand = man.getObjectByName(side < 0 ? 'Left hand' : 'Right hand')
+      assert.ok(grip.distanceTo(hand.position) < .001)
+    }
+  }
+  assert.ok(start.distanceTo(bike.position) < 1.8)
+  tick(2)
+  start.copy(bike.position)
+  tick(.5)
+  assert.ok(start.distanceTo(bike.position) > 2.3)
 })

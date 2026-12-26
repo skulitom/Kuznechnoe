@@ -60,7 +60,7 @@ function tackle(root, rod) {
 
 function fisherman(root, floor) {
   const rod = rodModel(), pose = anglerModel(root, rod, floor, bank), line = tackle(root, rod)
-  return (p, now) => {
+  return (p, now, notice) => {
     // Put a boot down, lift the rod from the handlebars and walk to the
     // water. Reverse those steps while packing up after the second cast.
     const u = max(0, min(now, visit - now)), shore = ease(u, 2.64, 4.72)
@@ -72,7 +72,7 @@ function fisherman(root, floor) {
     const bite = max(0, sin((phase - 7) * 6)) * (ease(phase, 7, 7.5) - ease(phase, 8.6, 9.3))
     const angle = -.55 - .52 * extend + 1.47 * windup - .36 * snap + .13 * bite
     const reel = ease(phase, 11.84, 13.98) * 8 * PI
-    pose(p, u, shore, now, windup, angle, reel)
+    pose(p, u, shore, now, windup, angle, reel, notice)
     rod.pose(extend, .055 * extend - .18 * snap + .11 * bite)
     line(u, now, out, bite)
   }
@@ -98,7 +98,7 @@ export function lakeAngler(scene, floor, reduced, prepare) {
     root.visible = false
     return true
   }
-  return (s, dt, { day, surface = floor, others, outside = true } = {}) => {
+  return (s, dt, { day, surface = floor, others, outside = true, notice } = {}) => {
     if (!outside || s.mode !== 'walk' || !fishingDay(s, day)) {
       clock = undefined
       last = undefined
@@ -116,7 +116,12 @@ export function lakeAngler(scene, floor, reduced, prepare) {
       if (others) for (const friend of others) limit = min(limit, passing(last, friend))
       pace = max(last.pace - 2.2 * dt, min(limit, last.pace + .78 * dt))
     }
-    clock = (clock ?? -approach) + dt * pace
+    // Let the surprise pass in real time, even if he has braked to a stop.
+    // A fright checks the pedals or interrupts his cast for a moment.
+    const reply = last?.reply
+    if (reply) reply.age += dt
+    const hesitate = reply?.shock ? reply.shock * (ease(reply.age, 0, .18) - ease(reply.age, .38, 1.08)) : 0
+    clock = (clock ?? -approach) + dt * pace * (1 - .82 * hesitate)
     if (clock >= home) {
       last = undefined
       return hide()
@@ -126,7 +131,7 @@ export function lakeAngler(scene, floor, reduced, prepare) {
     const now = reduced ? 10.4 : clock
     const p = path.sample(now < 0 ? path.duration + now : max(0, now - visit), surface)
     p.pace = pace
-    p.lean *= pace * pace
+    p.lean *= pace * pace * (1 - .78 * hesitate)
     last = p
     if (hypot(s.x - p.x, s.z - p.z) > 88) return hide()
     if (!root) {
@@ -136,8 +141,9 @@ export function lakeAngler(scene, floor, reduced, prepare) {
       prepare(root)
       scene.add(root)
     }
+    if (root.visible && reply?.age < 3) p.reply = reply
     root.visible = true
-    setPose(p, now)
+    setPose(p, now, reduced ? undefined : notice)
     return true
   }
 }

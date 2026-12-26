@@ -55,6 +55,7 @@ function bicycle(root) {
   }
   joint(bike, frame.finish())
   const steering = joint(bike, fork.finish()), chain = joint(bike, crank.finish())
+  steering.name = 'Fork'
   steering.position.set(0, .345, -.52)
   chain.position.set(...axle)
   const rim = wheel.finish(), front = joint(steering, rim), back = joint(bike, rim)
@@ -95,13 +96,31 @@ function reach(start, bend, end, a, b) {
   bend.quaternion.setFromUnitVectors(down, axis.subVectors(end.position, bend.position).normalize())
 }
 
+// Turn towards the source as it was when he noticed it. In particular,
+// don't whip his head around as he rides past someone on the verge.
+function look(p, man, notice) {
+  const event = notice?.(man.position)
+  if (!event) return
+  const { kind, x, z } = event
+  const shock = kind === 'blast' ? 1 : kind === 'impact' ? .59 : 0
+  if (p.reply && shock <= p.reply.shock) return
+  const bearing = Math.atan2(man.position.x - x, man.position.z - z) - man.rotation.y
+  const turn = T.MathUtils.clamp(Math.atan2(sin(bearing), cos(bearing)), -1.13, 1.13)
+  // A blast can cut a nod short. Start the flinch from the current look.
+  p.reply = { kind, turn, shock, age: 0, oldYaw: p.reply?.yaw ?? 0, oldPitch: p.reply?.pitch ?? 0 }
+}
+
 export function anglerModel(root, rod, floor, bank) {
   const ride = bicycle(root), man = joint(root), hips = joint(man), chest = joint(hips), head = joint(chest)
   man.name = 'Kolya'
+  head.name = 'Head'
+  rod.group.name = 'Rod'
   man.add(rod.group)
   head.position.y = neckY
   const limbs = sides.map(side => ({ side, leg: joint(man), shin: joint(man), foot: joint(man),
     arm: joint(man), fore: joint(man), fist: joint(man) }))
+  limbs[0].fist.name = 'Left hand'
+  limbs[1].fist.name = 'Right hand'
   const view = bodyView(man, { hips, chest, head, limbs }, { coat: 0xab622e, hatless: true })
   view.dress(2)
   // A canvas fishing hat, red and yellow flies pinned through its band.
@@ -114,20 +133,37 @@ export function anglerModel(root, rod, floor, bank) {
   }
   joint(head, cap.finish())
   const target = new T.Vector3()
-  return (p, u, shore, now, windup, angle, reel) => {
+  return (p, u, shore, now, windup, angle, reel, notice) => {
     const off = ease(u, .2, 1.7), move = ease(u, 2, 2.75), walk = shore * 3 * PI
     const pedals = ride(p, off), stopped = 1 - ease(p.pace, .025, .32)
     const shift = .64 * off, take = ease(u, 1.5, 2), breath = .007 * sin(now * 2.4)
     man.position.set(p.x, p.y, lerp(p.z + shift, bank.z, shore))
     if (off) man.position.y = lerp(p.y, floor(p.x, man.position.z) + .017, off)
     man.rotation.set(p.pitch * (1 - off), lerp(p.yaw, PI, move), p.lean, 'YXZ')
-    hips.position.set(-.061 * stopped, .935 - .047 * off - .071 * sin(PI * off) + .016 * sin(walk) ** 2 - .052 * stopped, .155 * (1 - off))
-    chest.rotation.x = lerp(-.38, -.087 + breath + .16 * windup, off)
-    head.rotation.set(-chest.rotation.x - .15 * off + .28 * windup, -.26 * sin(PI * move) + .05 * sin(now), 0)
-    view.face.squint = .22
-    view.face.closed = ease(sin(now * 1.62), .991, .999)
-    view.face.smile = .24 + .28 * windup
-    rod.group.position.set(-.264 + shift, 1.041, -.325).lerp(target.set(.157, 1.134 + .254 * windup + breath, -.37 + .17 * windup), take)
+    look(p, man, notice)
+    const { kind, age: t = 4, turn = 0, shock = 0 } = p.reply ?? {}
+    const greet = kind === 'wave', paper = kind === 'paper'
+    const dip = shock * (ease(t, 0, .1) - ease(t, .16, .77))
+    const glance = ease(t, shock ? .17 : 0, .48) - ease(t, paper ? .79 : 1.33, paper ? 1.33 : 2.05)
+    const nod = greet ? ease(t, .38, .6) - ease(t, .6, .93) : 0
+    const recover = 1 - ease(t, 0, .25)
+    const pitch = (paper ? -.19 : kind === 'whistle' ? .23 : .14) * glance - .35 * nod - .32 * dip + (p.reply?.oldPitch ?? 0) * recover
+    const yaw = turn * glance * (.72 + .28 * off) + (p.reply?.oldYaw ?? 0) * recover
+    if (p.reply) {
+      p.reply.yaw = yaw
+      p.reply.pitch = pitch
+    }
+    hips.position.set(-.061 * stopped, .935 - .047 * off - .071 * sin(PI * off) + .016 * sin(walk) ** 2 - .052 * stopped - .083 * dip * shore, .155 * (1 - off))
+    // Lean into the outside grip in a bend, and over the reel at the bank.
+    chest.rotation.x = lerp(-.38 - .13 * Math.abs(p.steer), -.087 + breath + .16 * windup - .1 * take, off) - .145 * dip
+    head.rotation.set(-chest.rotation.x - .15 * off + .28 * windup + pitch,
+      -.26 * sin(PI * move) + .05 * sin(now) + yaw, (paper ? .14 : -.07) * glance)
+    view.face.squint = .22 + (paper ? .64 : shock * .28) * glance
+    view.face.closed = max(ease(sin(now * 1.62), .991, .999), dip)
+    view.face.brow = (paper ? -.38 : .55) * glance
+    view.face.smile = .24 + .28 * windup + (greet ? .65 : paper || shock ? -.58 : 0) * glance
+    angle += .17 * dip
+    rod.group.position.set(-.264 + shift, 1.041, -.325).lerp(target.set(.143, 1.134 + .254 * windup + breath, -.37 + .17 * windup), take)
     rod.group.rotation.x = lerp(-.18, angle, take)
     rod.wind(reel)
     const [kx, ky, kz, r] = rod.knob
