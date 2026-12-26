@@ -19,7 +19,7 @@ bag = {'food': {'ferrit': 1, 'katushka': 1, 'dinamik': 1, 'lampa': 1}}
 
 def visit(context, at=desk, code=None):
     p = context.new_page()
-    p.set_default_timeout(20000)
+    p.set_default_timeout(60000)
     ignore_real_mouse(p)
     p.on('pageerror', lambda exc: errors.append((exc.stack or str(exc))[:500]))
     if base.startswith('https://example.test/'):
@@ -30,8 +30,8 @@ def visit(context, at=desk, code=None):
             req.fulfill(path=file)
         p.route('https://example.test/Kuznechnoe/**', built)
     # An invitation leads to the published page, so only its code is used.
-    p.goto(base + ('?lang=en#' + code if code else '?lang=en&season=summer&time=daytime&sky=clear#walk=' + at), timeout=45000)
-    p.wait_for_selector('#loading', state='detached', timeout=45000)
+    p.goto(base + ('?lang=en#' + code if code else '?lang=en&season=summer&time=daytime&sky=clear#walk=' + at), timeout=120000)
+    p.wait_for_selector('#loading', state='detached', timeout=120000)
     return p
 
 
@@ -50,6 +50,8 @@ def shot(p, name):
 def stand(p, x, z, to, tilt):
     turn = math.degrees(math.atan2(to[0] - x, z - to[1])) % 360
     p.evaluate("at=>{location.hash='walk='+at}", f'{61.123 - z / 111430:.8f},{29.86 + x / 53890:.8f},{turn:.2f},{tilt},66')
+    # On a busy computer the page takes a while to get there.
+    until(p, f'Math.hypot(s.x-({x}),s.z-({z}))<.3&&Math.cos((s.heading-({turn}))*Math.PI/180)>.999')
     p.wait_for_timeout(300)
 
 
