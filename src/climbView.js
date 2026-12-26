@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { wool } from './handWool.js'
 import { jacketColor } from './partyPlayers.js'
 import { openHand, sleeveView } from './wave.js'
 
@@ -8,10 +9,10 @@ import { openHand, sleeveView } from './wave.js'
 const { cos, max, min, sin, sqrt } = Math
 const held = color => new T.MeshLambertMaterial({ userData: { held: true }, color })
 
-function bareHand() {
-  const hand = new T.Group(), skin = held(0xc88a67), nail = held(0xe5ab8b)
-  const add = (geometry, material = skin) => {
-    const mesh = new T.Mesh(geometry, material)
+function climbingGlove() {
+  const hand = new T.Group()
+  const add = geometry => {
+    const mesh = new T.Mesh(geometry, wool)
     hand.add(mesh)
     return mesh
   }
@@ -19,13 +20,13 @@ function bareHand() {
     add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), 16, radius, 10))
     for (const end of [points[0], points.at(-1)]) add(new T.SphereGeometry(radius, 10, 8)).position.set(...end)
   }
-  return { hand, add, bent, nail }
+  return { hand, add, bent }
 }
 
 // A right hand that hooks its fingers over an edge. The edge is the origin: the wall falls away
 // below it, towards -Y, and the ledge goes back towards -Z.
 function hookedHand() {
-  const { hand, add, bent, nail } = bareHand()
+  const { hand, add, bent } = climbingGlove()
   add(new T.CylinderGeometry(.039, .034, .07, 16)).position.set(0, -.112, .036)
   hand.children[0].scale.z = .74
   const palm = add(new RoundedBoxGeometry(.101, .098, .046, 3, .021))
@@ -34,9 +35,6 @@ function hookedHand() {
   // Each finger rests on the ledge with its last joint.
   for (const [x, radius, spread, reach] of [[-.036, .0135, -.006, .05], [-.011, .0135, -.001, .056], [.014, .0127, .003, .052], [.037, .0112, .007, .041]]) {
     bent(radius, [x, -.03, .027], [x + spread * .4, -.004, .024], [x + spread * .8, .5 * radius + .009, .008], [x + spread, radius + .002, -.016], [x + spread, radius - .001, -reach])
-    const tip = add(new T.SphereGeometry(1, 12, 8), nail)
-    tip.scale.set(radius * .68, .0026, radius * .82)
-    tip.position.set(x + spread, 2 * radius - .003, -reach + .002)
   }
   bent(.0165, [-.04, -.082, .024], [-.062, -.056, .018], [-.066, -.03, .016], [-.058, -.008, .017])
   hand.userData.wrist = new T.Vector3(0, -.14, .038)
@@ -45,7 +43,7 @@ function hookedHand() {
 
 // A right fist round a rope that hangs along Y. The palm is on its right, the fingers go round behind it.
 function ropeHand() {
-  const { hand, add, bent, nail } = bareHand()
+  const { hand, add, bent } = climbingGlove()
   const palm = add(new RoundedBoxGeometry(.036, .092, .08, 3, .017))
   palm.position.set(.037, -.003, .012)
   palm.rotation.y = .16
@@ -55,22 +53,16 @@ function ropeHand() {
   wrist.scale.x = .76
   for (const [y, radius, reach] of [[.036, .0127, .012], [.0125, .0135, .017], [-.0115, .0132, .015], [-.0345, .0114, .008]]) {
     bent(radius, [.038, y, -.022], [.018, y + .001, -.034], [-.008, y, -.032], [-.025, y - .002, -.014], [-.022, y - .003, .006], [-.006, y - .003, reach])
-    const tip = add(new T.SphereGeometry(1, 12, 8), nail)
-    tip.scale.set(radius * .8, radius * .66, .003)
-    tip.position.set(-.008, y - .003, reach + radius - .002)
   }
   // The thumb closes over them.
   bent(.0155, [.044, -.018, .04], [.034, .012, .047], [.014, .034, .044], [-.008, .04, .036])
-  const tip = add(new T.SphereGeometry(1, 12, 8), nail)
-  tip.scale.set(.012, .0105, .003)
-  tip.position.set(-.006, .042, .0505)
   hand.userData.wrist = new T.Vector3(.05, -.066, .068)
   return hand
 }
 
 // The palm flat against bare rock, bark or the top of an edge. The origin is under the palm.
 function flatHand() {
-  const hand = new T.Group(), open = openHand(true)
+  const hand = new T.Group(), open = openHand()
   open.position.set(0, -.065, .026)
   open.rotation.x = -.1
   hand.add(open)

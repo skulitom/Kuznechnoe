@@ -4,6 +4,7 @@ import { snowArm } from './snowArm.js'
 import { hanging } from './discModel.js'
 import { barrelRadius, betweenBarrels, binocularModel } from './binocularModel.js'
 import { feel } from './gripFit.js'
+import { addCuff, wool } from './handWool.js'
 import { between, flex, glove } from './handModel.js'
 import { rocketModel } from './rocketModel.js'
 import { bundleModel } from './stickModel.js'
@@ -33,8 +34,7 @@ import { toyRelease } from './toyPlan.js'
 import { tapeHands } from './tapeHands.js'
 import { barAt } from './tapeModel.js'
 
-export const wool = new T.MeshLambertMaterial({ userData: { held: true }, color: 0x334b64 })
-const trim = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xffbf54 })
+export { wool }
 
 // These are the same however a thing looks. The others close on the thing
 // itself, so each kind of thing has its own glove.
@@ -387,14 +387,14 @@ export function carryView(camera, ball) {
   function forearm(parent) {
     const arm = new T.Group()
     // Extend the same taper past the edge on wide, cross-body throws.
-    for (const [y, length, top, bottom, material] of [
-      [-.18, .27, .057, .084, sleeve], [-.69, .752, .084, .114, sleeve], [-.019, .067, .044, .057, wool],
-      [-.015, .006, .052, .053, trim], [-.028, .004, .054, .055, trim],
+    for (const [y, length, top, bottom] of [
+      [-.18, .27, .057, .084], [-.69, .752, .084, .114],
     ]) {
-      const mesh = new T.Mesh(new T.CylinderGeometry(top, bottom, length, 24), material)
+      const mesh = new T.Mesh(new T.CylinderGeometry(top, bottom, length, 24), sleeve)
       mesh.position.y = y
       arm.add(mesh)
     }
+    addCuff(arm)
     parent.add(arm)
     return arm
   }

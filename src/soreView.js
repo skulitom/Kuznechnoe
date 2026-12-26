@@ -2,7 +2,7 @@ import * as T from 'three'
 import { looseMaterial, plantainLeaf } from './forageModel.js'
 import { jacketColor } from './partyPlayers.js'
 import { layTime, letGo, lookTime, pressAt } from './remedy.js'
-import { openHand, sleeveView } from './wave.js'
+import { bareHand, sleeveView } from './wave.js'
 
 const ease = T.MathUtils.smoothstep
 
@@ -33,7 +33,7 @@ export function leafContact(camera, age, pos, turn) {
 // Your own left hand comes up, bare: pink from the nettles or scuffed from a
 // stumble, and then with a plantain leaf across it.
 export function soreView(camera) {
-  const hand = openHand(true), { sleeve, jacket } = sleeveView(camera, hand)
+  const hand = bareHand(), { sleeve, jacket } = sleeveView(camera, hand)
   hand.scale.x = -1
   const pink = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xdd7461, transparent: true, depthWrite: false })
   const pale = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xe3a58c, transparent: true, depthWrite: false })

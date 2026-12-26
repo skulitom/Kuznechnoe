@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { jacketColor } from './partyPlayers.js'
-import { openHand, sleeveView } from './wave.js'
+import { bareHand, sleeveView } from './wave.js'
 
 const { sin } = Math
 // How far up the sleeves are pushed, and how far it is from the wrist to the middle of the palm.
@@ -11,7 +11,7 @@ export function washView(scene) {
   const group = new T.Group()
   scene.add(group)
   const arms = [-1, 1].map(side => {
-    const hand = openHand(true), arm = new T.Group(), { sleeve, jacket } = sleeveView(arm, hand)
+    const hand = bareHand(), arm = new T.Group(), { sleeve, jacket } = sleeveView(arm, hand)
     hand.scale.x = side
     for (const part of sleeve.children) if (part !== hand) {
       part.position.y -= bare

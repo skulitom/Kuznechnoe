@@ -9,6 +9,10 @@ import { grips } from './handGrip.js'
 // way the forearm goes from there.
 const up = new T.Vector3(0, 1, 0)
 export const glove = (way, touch, ...sizes) => shape(grips[way](touch, ...sizes))
+// Empty hands use the very same glove, posed in the wrist's own frame.
+const flat = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1], move: [0, 0, 0] }
+export const gestureGlove = pose => shape({ pose, place: flat, arm: [0, -1, 0] })
+
 function shape({ pose, place, arm }) {
   const { x, y, z, move } = place, ready = makeReady(pose), parts = [], fingers = []
   const wrist = new T.Vector3(...move), hand = new T.Matrix4().makeBasis(...[x, y, z].map(v => new T.Vector3(...v))).setPosition(wrist)

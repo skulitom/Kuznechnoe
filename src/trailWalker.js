@@ -2,7 +2,8 @@ import * as T from 'three'
 import { helmetGeometry } from './helmet.js'
 import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
-import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, letOpen, rocketHand, sprayHand, tears, wool as knitted } from './carryHand.js'
+import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, letOpen, rocketHand, sprayHand, tears } from './carryHand.js'
+import { wool } from './handWool.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { hanging } from './discModel.js'
@@ -22,7 +23,7 @@ import { sparklerModel } from './sparklerView.js'
 import { shoulderHeight, under } from './dive.js'
 import { barAhead, hangDrop, pullHeight } from './pullUpBar.js'
 import { armAngle, legAngle, soles } from './angelPlan.js'
-import { bodyView, fused } from './bodyView.js'
+import { bodyView } from './bodyView.js'
 import { handsFull } from './busyPlan.js'
 import { openBag, paperMap, phoneHand, torchHand } from './busyModel.js'
 import { feelings, toward } from './faceMood.js'
@@ -107,19 +108,16 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (helmet) helmet.visible = !!n
   }
   const limbs = []
-  const palm = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xc88a67 })
-  // The same hand holds things and hangs empty, whatever its shape at the moment.
-  function skinned(part) {
+  // Keep the same fitted glove as in the close-up, shaded like the coat.
+  function shadowed(part) {
     part.traverse(o => {
       if (!o.isMesh) return
-      if (o.material === knitted) o.material = palm
-      // In the shade of a roof the hand is as dark as the sleeve.
+      if (o.material === wool) o.castShadow = true
       o.receiveShadow = true
     })
     return part
   }
-  const hand = fused(openHand(), palm)
-  hand.position.y = -0.273
+  const hand = shadowed(openHand())
   hand.visible = false
   // Made when somebody first points.
   let finger
@@ -428,7 +426,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     // In winter the fish is on the snow.
     if (stage !== 'lifting' && stage !== 'caught' || !p.fish || p.ice) return
-    const whole = palms[p.fish] ??= limb.fore.add(skinned(fishHand(p.fish))).children.at(-1), { item, wrist } = whole.userData
+    const whole = palms[p.fish] ??= limb.fore.add(shadowed(fishHand(p.fish))).children.at(-1), { item, wrist } = whole.userData
     const lively = still || stage === 'lifting' ? 0 : Math.exp(-pole.age * .35) * Math.max(0, Math.sin(pole.age * 2.1)) ** 3
     whole.visible = true
     item.visible = stage === 'caught'
@@ -515,8 +513,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const grown = new T.Quaternion(), straight = new T.Vector3(0, 1, 0)
   function pinchAt(place, turned, busy, limb = limbs[0]) {
     const { side, arm, fore } = limb
-    if (side < 0 && !pinch) fore.add(pinch = skinned(leftPinch()))
-    if (side > 0 && !second) fore.add(second = skinned(leftPinch(1)))
+    if (side < 0 && !pinch) fore.add(pinch = shadowed(leftPinch()))
+    if (side > 0 && !second) fore.add(second = shadowed(leftPinch(1)))
     const holds = side < 0 ? pinch : second
     join.copy(holds.userData.joint)
     wristAt(limb, wristNow)
@@ -744,7 +742,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (lift < .01) return false
     chest.worldToLocal(spot.set(x, y, z)).sub(arm.position).normalize()
     if (!finger) {
-      fore.add(finger = fused(openHand(false, true), palm))
+      fore.add(finger = shadowed(openHand(true)))
       finger.name = 'pointing hand'
     }
     atRest[0].copy(arm.quaternion)
@@ -855,7 +853,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
         pinchAt(doubled, holdsPaper[limb.side < 0 ? 0 : 1], share, limb)
       }
     } else if (using('phone')) {
-      if (!handset) right.fore.add(handset = skinned(phoneHand()))
+      if (!handset) right.fore.add(handset = shadowed(phoneHand()))
       handset.visible = engaged > .2
       right.fist.visible = !handset.visible
       byArm(right, share, () => bring(right, handset, phoneAt, 1 - share, p.lying))
@@ -900,7 +898,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   function holdTorch(limb, p, share) {
     const { side } = limb, whole = lights[side] ??= limb.fore.add(new T.Group()).children.at(-1)
     if (!whole.children.length) {
-      const held = skinned(torchHand())
+      const held = shadowed(torchHand())
       held.scale.x = side
       whole.add(held)
       whole.userData.wrist = held.userData.wrist.clone().multiply(tip.set(side, 1, 1))
@@ -1087,7 +1085,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     // One place that is no number would stay in every joint that moves smoothly.
     if (!Number.isFinite(p.x + p.y + p.z)) return
-    palm.color.setHex(view.dress(slot, p.helmet))
+    view.dress(slot, p.helmet)
     for (let i = downy.length - 1; i >= 0; i--) {
       if ((downy[i].left -= dt) > 0) continue
       downy[i].model.removeFromParent()
@@ -1381,34 +1379,34 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       if (side === 1) {
         if (carrying) {
           if (p.lens && !binoculars) {
-            binoculars = skinned(binocularHands())
+            binoculars = shadowed(binocularHands())
             chest.add(binoculars)
           }
           if (p.rocket && !rocket) {
-            rocket = skinned(rocketHand())
+            rocket = shadowed(rocketHand())
             rocket.rotation.x = -1.5
             seat(rocket)
             fore.add(rocket)
           }
           if (p.sparkler && !wand) {
             spark = sparklerModel()
-            wand = skinned(carryHand('fist', spark.stick, 'sparkler'))
+            wand = shadowed(carryHand('fist', spark.stick, 'sparkler'))
             fore.add(wand)
           }
           if (p.can && !tins.has(p.can)) {
-            const tin = skinned(sprayHand(p.can))
+            const tin = shadowed(sprayHand(p.can))
             tins.set(p.can, tin)
             fore.add(tin)
           }
           if (p.cracker && !bangers[p.cracker]) {
-            const hand = bangers[p.cracker] = skinned(crackerHand(p.cracker))
+            const hand = bangers[p.cracker] = shadowed(crackerHand(p.cracker))
             fore.add(hand)
           }
           if (p.finds && !gathered[p.finds]) {
-            const palm = gathered[p.finds] = skinned(findsHand(p.finds))
+            const palm = gathered[p.finds] = shadowed(findsHand(p.finds))
             fore.add(palm)
           }
-          if (p.food && !meals[p.food]) fore.add(meals[p.food] = skinned(foodHand(p.food)))
+          if (p.food && !meals[p.food]) fore.add(meals[p.food] = shadowed(foodHand(p.food)))
           if (p.food) {
             // A gulp takes a moment, and a new bottle is full at once.
             if (p.food !== previous?.food || p.left > poured || reduced) poured = p.left
@@ -1424,7 +1422,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
           else if (p.finds) gathered[p.finds].userData.show(mouthful[p.finds] > 1 ? 11 : p.finds === 'sticks' ? 5 : 2)
           if (p.snowball && !snowball) {
             const snow = part(fore, new T.SphereGeometry(.079, 16, 12), 0xeef6ff, 0, 0, 0)
-            snowball = skinned(carryHand('ball', snow))
+            snowball = shadowed(carryHand('ball', snow))
             fore.add(snowball)
           }
           // Drawing with a spark or spraying brings the tip across onto the
@@ -1509,7 +1507,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
           reachFor(limbs[1], target.set(.2 - .08 * lift, .08 + .56 * lift, -.16 - .17 * lift - .2 * strike), aside.set(.55, -1, .35))
           attach(limbs[1], hand, want.identity(), join.set(0, 0, 0))
         } else {
-          hand.position.set(0, -.273, 0)
+          hand.position.set(0, -foreArm, 0)
           hand.rotation.set(0, 0.43, Math.PI + 0.17 * swing)
         }
         hand.visible = lift > 0.16

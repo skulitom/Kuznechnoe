@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { jacketColor } from './partyPlayers.js'
+import { trimColor, woolColor } from './handWool.js'
 
 const { abs, cos, max, min, PI, sin } = Math
 const ramp = (v, a, b) => {
@@ -172,11 +173,14 @@ export function bodyShape(slot = 0, { own = false, hatless = false, coat } = {})
     }
     add(from('arm', tube(.079, .069, upperArm)), jacket, 'arm' + s)
     add(from('fore', tube(.069, .058, .225)), jacket, 'fore' + s)
-    add(from('fore', loft([[-.292, .04, .04], [-.286, .055, .055], [-.243, .061, .061], [-.236, .052, .052]], 10, 2)), shade, 'fore' + s)
-    add(from('fore', lump(.031, .045, .034, 2, 8, 6).translate(0, -.297, 0)), skin, 'fore' + s)
+    // The cuff and wrist stay on the forearm when a gesture replaces the hand.
+    add(from('fore', loft([[-.292, .04, .04], [-.286, .055, .055], [-.243, .061, .061], [-.236, .052, .052]], 10, 2)), woolColor, 'fore' + s)
+    add(from('fore', new T.CylinderGeometry(.0574, .0565, .006, 10, 1, true).translate(0, -.28, 0)), trimColor, 'fore' + s)
+    add(from('fore', new T.CylinderGeometry(.059, .0584, .004, 10, 1, true).translate(0, -.266, 0)), trimColor, 'fore' + s)
+    add(from('fore', lump(.031, .045, .034, 2, 8, 6).translate(0, -.297, 0)), woolColor, 'fore' + s)
     // A mitten of a hand: the palm with its fingers together, and a thumb.
-    add(from('hand', lump(.034, .063, .047, 2.3, 10, 8).translate(0, -.029, -.003)), skin, 'hand' + s)
-    add(from('hand', lump(.0165, .036, .0175, 2, 8, 6).rotateX(-.55).translate(-side * .012, -.013, -.047)), skin, 'hand' + s)
+    add(from('hand', lump(.034, .063, .047, 2.3, 10, 8).translate(0, -.029, -.003)), woolColor, 'hand' + s)
+    add(from('hand', lump(.0165, .036, .0175, 2, 8, 6).rotateX(-.55).translate(-side * .012, -.013, -.047)), woolColor, 'hand' + s)
     // Slimmer where the coat covers them.
     add(from('leg', loft([[-thigh - .05, .045, .045], [-thigh - .035, .068, .068], [-thigh, .084, .084], [-.17, .091, .092], [-.1, .083, .078], [-.03, .068, .06], [.04, .05, .045]], 14)), navy, 'leg' + s)
     add(from('shin', tube(.084, .073, .3)), navy, 'shin' + s)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fingers } from './handShape.js'
 import { openHand, sleeveView } from './wave.js'
 import { jacketColor, markerColor } from './partyPlayers.js'
 import { circlePose, pointLife } from './pointing.js'
@@ -115,7 +116,7 @@ export function pointView(scene, camera, distance, reduced) {
 // Pose the wrist in the view, then aim along the index finger rather than
 // through the centre of the palm. The elbow stays low on the right.
 function handView(camera) {
-  const hand = openHand(true, true), { sleeve, jacket } = sleeveView(camera, hand, 1.1)
+  const hand = openHand(true), { sleeve, jacket } = sleeveView(camera, hand, 1.1)
   const to = new T.Vector3(), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3()
   const up = new T.Vector3(0, 1, 0), fore = new T.Vector3(), turn = new T.Matrix4()
   const roll = new T.Quaternion(), pose = new T.Quaternion()
@@ -145,7 +146,7 @@ function handView(camera) {
     z.copy(up).addScaledVector(y, -y.y).normalize()
     roll.setFromAxisAngle(up, .48 + .24 * low)
     pose.setFromRotationMatrix(turn.makeBasis(x.crossVectors(y, z), y, z)).multiply(roll)
-    sleeve.position.addScaledVector(x.set(1, 0, 0).applyQuaternion(pose), .035 * scale)
+    sleeve.position.addScaledVector(x.set(1, 0, 0).applyQuaternion(pose), -fingers[0].at[0] * scale)
     // The cuff follows the forearm. A small bend at the wrist lets the
     // fingers line up with the spot without pivoting the whole sleeve.
     fore.set(-.55, .83, -.47).normalize().multiplyScalar(.47).add(y).normalize()

@@ -4,6 +4,8 @@ import * as T from 'three'
 import { armTime, circlePose, pointLife, pointPlay, pointPose, readPoint, writePoint } from '../src/pointing.js'
 import { sightline } from '../src/sightline.js'
 import { pointView } from '../src/pointView.js'
+import { carryHand } from '../src/carryHand.js'
+import { openHand } from '../src/wave.js'
 import { trailWalker } from '../src/trailWalker.js'
 
 const close = (a, b, by = .011) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`)
@@ -259,6 +261,22 @@ test('redirecting the arm keeps its lift through a delayed hit and a second clic
   close(play.hand.lift, before)
 })
 
+test('pointing and waving use the carrying glove, with one straight finger for pointing', () => {
+  const [held] = carryHand('ball').children, point = openHand(true), wave = openHand()
+  for (const gesture of [point, wave]) {
+    assert.equal(gesture.material, held.material)
+    assert.deepEqual(gesture.geometry.userData.fingers.map(f => f.radius), held.geometry.userData.fingers.map(f => f.radius))
+  }
+  assert.equal(openHand(true).geometry, point.geometry, 'reuse the glove between players')
+  const [index, ...curled] = point.geometry.userData.fingers
+  const tip = index.curve.getPoint(1)
+  for (const finger of curled) assert.ok(finger.curve.getPoint(1).y < tip.y - .07)
+  const thumb = curled.at(-1), middle = curled[0]
+  const contact = Math.min(...middle.curve.getPoints(40).map(p => p.distanceTo(thumb.curve.getPoint(1))))
+  close(contact, thumb.radius + middle.radius, .003)
+  for (const finger of wave.geometry.userData.fingers.slice(0, 4)) assert.ok(finger.curve.getPoint(1).y > .14)
+})
+
 test('the index lines up with the ring even on a wide tap or a zoomed phone', () => {
   for (const [width, height, fov] of [[1280, 720, 74], [844, 390, 90], [390, 844, 70], [390, 844, 12]]) {
     const camera = new T.PerspectiveCamera(fov, width / height, .12, 500)
@@ -266,14 +284,15 @@ test('the index lines up with the ring even on a wide tap or a zoomed phone', ()
     camera.rotation.set(.2, -.8, .04)
     const view = pointView(new T.Scene(), camera)
     const [sleeve] = camera.children, [hand] = sleeve.children
-    const index = hand.children.find(o => o.geometry.type === 'LatheGeometry')
+    const [index] = hand.geometry.userData.fingers
     const screen = p => p.project(camera).multiply(new T.Vector3(width / 2, height / 2, 0))
     for (const [u, v] of [[0, 0], [-.85, .7], [.7, -.2], [.3, .8]]) {
       const point = camera.localToWorld(new T.Vector3(35 * u / camera.projectionMatrix.elements[0], 35 * v / camera.projectionMatrix.elements[5], -35))
       const aim = { ...point, who: 'me', age: .65, lift: 1 }
       view.draw([aim], 0, height, aim, 2)
       assert.ok(sleeve.visible)
-      const base = screen(index.localToWorld(new T.Vector3())), tip = screen(index.localToWorld(new T.Vector3(0, .088, 0)))
+      const base = screen(hand.localToWorld(index.curve.points[1].clone()))
+      const tip = screen(hand.localToWorld(index.curve.getPoint(1).addScaledVector(index.curve.getTangent(1), index.radius)))
       const target = screen(point)
       assert.ok(tip.distanceTo(base) > 7, 'visible index')
       assert.ok(tip.distanceTo(target) > 13, 'tip stays clear of the ring')
