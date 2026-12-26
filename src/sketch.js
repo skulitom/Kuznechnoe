@@ -1,6 +1,6 @@
 import { Check, Eraser, PencilLine, Undo2 } from 'lucide'
 import { tr, english } from './language.js'
-import { ownKey } from './gameMode.js'
+import { ownKey, story } from './gameMode.js'
 import { markerColor } from './partyPlayers.js'
 import { bends, grain, long, sketchBook, tracer } from './sketchPlan.js'
 import { nudge } from './nudge.js'
@@ -225,7 +225,7 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
       }
     }
     const others = friends()?.shown ?? []
-    chart.people(c, d, walker(), others, others.length ? markerColor(book.number()) : undefined)
+    chart.people(c, d, walker(), others, others.length ? markerColor(book.number()) : undefined, story())
     // Whose pen it is, for as long as it moves. Out of sight it waits at the edge on that side.
     c.setTransform(d, 0, 0, d, 0, 0)
     c.textAlign = 'center'

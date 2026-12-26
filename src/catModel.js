@@ -323,8 +323,8 @@ function ringedTail(root, material, fur, dark, tipColor) {
   }
 }
 
-export function catModel(root, coat, material) {
-  const { fur, dark, iris, paws, muzzle, shade, bib, face } = pelt(coat)
+export function catModel(root, coat, material, name) {
+  const { fur, dark, iris, paws, muzzle, shade, bib, face } = pelt(coat, name)
   const shadow = contact(root)
   const belly = group(root)
   const body = sculpt(belly, material, 'belly')
@@ -403,7 +403,7 @@ export function catModel(root, coat, material) {
     (x, y, z) => [x * (1 + .58 * y), y, z])
   for (const s of [-1, 1]) head.oval(0x562f30, s * .007, -.0183, .1176, .0024, .0011, .001, s * .42, 10)
   head.line(0x543637, .0009, [0, -.025, .115], [0, -.027, .114], [0, -.03, .112])
-  head.finish()
+  head.finish().name = 'face'
   gaze.finish()
   const closed = lids.finish()
   // Only drawn while it speaks: the dark of the mouth, a tongue and the chin.

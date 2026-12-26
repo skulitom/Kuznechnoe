@@ -655,25 +655,29 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
     mesh.frustumCulled = false
     mesh.visible = false
     scene.add(mesh)
-    return { mesh, data: [], ids: [], count: 0, changed: false }
+    return { mesh, ids: [], count: 0, changed: false }
   })
   const { base, species, treeLimit } = geometry.attributes
-  function upload({ mesh, data }) {
+  // A turn can change every batch at once. Fill the interleaved buffer
+  // directly instead of building and copying another array of instances.
+  function instances({ mesh }, count) {
     const shape = mesh.geometry
-    mesh.visible = data.length > 0
+    mesh.visible = count > 0
     if (!mesh.visible) return
     let buffer = shape.getAttribute('base')?.data
-    if (!buffer || buffer.array.length < data.length) {
+    if (!buffer || buffer.count < count) {
       if (buffer) shape.dispose()
-      buffer = new T.InstancedInterleavedBuffer(new Float32Array(Math.max(1152, data.length * 2)), 9)
+      buffer = new T.InstancedInterleavedBuffer(new Float32Array(9 * Math.max(128, count * 2)), 9)
       buffer.setUsage(T.DynamicDrawUsage)
       shape.setAttribute('base', new T.InterleavedBufferAttribute(buffer, 4, 0))
       shape.setAttribute('species', new T.InterleavedBufferAttribute(buffer, 4, 4))
       shape.setAttribute('treeLimit', new T.InterleavedBufferAttribute(buffer, 1, 8))
     }
-    buffer.array.set(data)
+    buffer.clearUpdateRanges()
+    buffer.addUpdateRange(0, count * buffer.stride)
     buffer.needsUpdate = true
-    shape.instanceCount = data.length / buffer.stride
+    shape.instanceCount = count
+    return buffer.array
   }
 
   // What comes up round one tree, in rows of eight: kind, place, size and three numbers for the colour.
@@ -763,7 +767,7 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
   // and the shared view wedge of the camera and lake reflection. A moving
   // frond can extend up to twice the stem height beyond its root.
   function visiblePlants(patch, slope, padding) {
-    const { roots, ids, data } = patch
+    const { roots, ids } = patch
     const radius = uniforms.detailRadius.value + .01
     let count = 0
     for (let i = 0; i < roots.length; i += 9) {
@@ -780,17 +784,30 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
     if (!patch.changed && count === ids.length) return
     patch.changed = false
     ids.length = count
-    data.length = count * 9
+    const data = instances(patch, count)
     for (let i = 0; i < count; i++) {
       const src = ids[i]
       for (let j = 0; j < 9; j++) data[i * 9 + j] = roots[src + j]
     }
-    upload(patch)
   }
 
   const candidates = [], loose = []
+  // Sort positions in each list, leaving the ids in survey order for
+  // comparison on the next turn. Reuse the same scratch space for all kinds.
+  const order = [], distance = []
+  const nearer = (a, b) => distance[a] - distance[b]
   // What is asked about each of them in every frame, side by side: x, y, z, height, limit squared, kind and number.
   let stand = new Float64Array(0), standing = 0
+  function record(i, height, limit, kind) {
+    const o = 7 * standing++
+    stand[o] = base.getX(i)
+    stand[o + 1] = base.getY(i)
+    stand[o + 2] = base.getZ(i)
+    stand[o + 3] = height
+    stand[o + 4] = limit * limit
+    stand[o + 5] = kind
+    stand[o + 6] = i
+  }
   const forward = new T.Vector3()
   let version = -1, band = -Infinity, frozen
   // Where the eye was and which way it looked, the last time the trees around it were picked out.
@@ -827,13 +844,13 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
       for (const i of loose) {
         // Leaves of the old trees, with nothing left of them in winter.
         if (winter && leavesOnly(species.getW(i))) continue
-        const limit = treeLimit.getX(i), h = base.getW(i), y = base.getY(i)
+        const limit = treeLimit.getX(i), h = base.getW(i)
         // They spread wider than a tree of the same height.
-        if (limit) stand.set([base.getX(i), y, base.getZ(i), 1.4 * h, limit * limit, species.getX(i) > 11.5 ? 10 : species.getW(i) >= 0 ? 9 : h < 3 ? 8 : 7, i], 7 * standing++)
+        if (limit) record(i, 1.4 * h, limit, species.getX(i) > 11.5 ? 10 : species.getW(i) >= 0 ? 9 : h < 3 ? 8 : 7)
       }
       for (const i of candidates) {
         const limit = treeLimit.getX(i)
-        if (limit) stand.set([base.getX(i), base.getY(i), base.getZ(i), base.getW(i), limit * limit, shapeOf(species.getX(i)), i], 7 * standing++)
+        if (limit) record(i, base.getW(i), limit, shapeOf(species.getX(i)))
       }
       if (winter) group[4].mesh.visible = group[5].mesh.visible = group[6].mesh.visible = false
       else undergrowth(band)
@@ -868,16 +885,22 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
       if (!tree.changed && tree.count === tree.ids.length) continue
       tree.changed = false
       tree.ids.length = tree.count
-      tree.data.length = 0
+      const data = instances(tree, tree.count)
+      if (!data) continue
       // The nearest first. It hides much of what stands behind it, and the card skips what is hidden.
-      const away = i => (base.getX(i) - eyeX) ** 2 + (base.getZ(i) - eyeZ) ** 2
-      for (const i of tree.ids.map(i => [away(i), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i)) {
-        tree.data.push(
-          base.getX(i), base.getY(i), base.getZ(i), base.getW(i),
-          species.getX(i), species.getY(i), species.getZ(i), species.getW(i), treeLimit.getX(i),
-        )
+      for (let j = 0; j < tree.count; j++) {
+        const i = tree.ids[j]
+        distance[j] = (base.getX(i) - eyeX) ** 2 + (base.getZ(i) - eyeZ) ** 2
+        order[j] = j
       }
-      upload(tree)
+      order.length = tree.count
+      order.sort(nearer)
+      for (let j = 0; j < tree.count; j++) {
+        const i = tree.ids[order[j]], o = 9 * j
+        data[o] = base.getX(i); data[o + 1] = base.getY(i); data[o + 2] = base.getZ(i); data[o + 3] = base.getW(i)
+        data[o + 4] = species.getX(i); data[o + 5] = species.getY(i); data[o + 6] = species.getZ(i); data[o + 7] = species.getW(i)
+        data[o + 8] = treeLimit.getX(i)
+      }
     }
   }
   // One job for each tree of a square whose shoots nobody has asked for yet.

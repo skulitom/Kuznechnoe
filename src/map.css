@@ -55,6 +55,31 @@
   background: var(--sun);
   border-color: #68470d38;
 }
+/* The map of the story is the screen of a device. */
+#bezel,
+#bezel i {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#bezel i {
+  inset: 8px;
+  border-radius: 24px;
+  box-shadow: 0 0 0 2px #dfe3e2, 0 0 0 4px #6f9c8d, 0 0 0 60px #8fc3b1, inset 0 0 0 3px #0e2529, inset 0 0 70px #07191dc4;
+}
+#bezel b {
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  transform: translateX(-50%);
+  padding: 0 21px 2px;
+  border-radius: 5px;
+  background: #f1e8d2;
+  color: #c2452d;
+  font: italic 750 15px 'Onest Variable', sans-serif;
+  box-shadow: 0 1px 3px #0b1e22aa;
+}
 #mapGuide {
   position: absolute;
   top: max(99px, calc(env(safe-area-inset-top) + 76px));
@@ -198,6 +223,12 @@
   }
 }
 @media (max-width: 420px) {
+  /* Clear of the scale on its left and the line about the map's makers on its right. */
+  #bezel b {
+    left: 37%;
+    padding: 0 12px 2px;
+    font-size: 14px;
+  }
   #app[data-mode='map'] #elevation {
     display: none;
   }

@@ -9,6 +9,8 @@ import { hanging } from './discModel.js'
 import { discHigh, isSled, sledHigh, sledId } from './sledPlan.js'
 import { wearPack } from './lostModel.js'
 import { again, food, mealPose, openTime, sealed, swallow } from './foodPlan.js'
+import { story } from './gameMode.js'
+import { mapperInBoth } from './mapperModel.js'
 import { deckId } from './tapeList.js'
 import { burModel, seedModel } from './forageModel.js'
 import { fluffLeft } from './dandelion.js'
@@ -764,7 +766,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (handset) handset.visible = false
     if (satchel) satchel.visible = false
     if (using('map')) {
-      if (!paper) chest.add(paper = paperMap())
+      if (!paper) chest.add(paper = story() ? mapperInBoth() : paperMap())
       const open = smooth(engaged, .35, 1)
       paper.visible = engaged > .25
       paper.userData.open(open, .006 * Math.sin(1.1 * t))

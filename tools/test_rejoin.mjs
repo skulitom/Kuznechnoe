@@ -1,3 +1,4 @@
+import { trodden } from '../src/trodden.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { EventEmitter } from 'node:events'
@@ -626,4 +627,17 @@ test('a refresh remembers the group once, and anything damaged is ignored', () =
   save({ ...group, at: null, sky: { season: 9 } })
   assert.deepEqual([lastGroup(visit('reload', stored))].map(g => [g.at, g.sky]), [[undefined, undefined]])
   assert.equal(lastGroup({ ...visit('reload', stored), get sessionStorage() { throw new Error('blocked') } }), null)
+})
+
+test('friends who meet put their maps together, also with whoever came before them', async t => {
+  const spots = [[1200, 90], [400, -300], [-800, 500], [100, 1200]]
+  const maps = spots.map(([x, z]) => {
+    const shelf = new Map(), map = trodden({ storage: () => ({ getItem: k => shelf.get(k) ?? null, setItem: (k, v) => shelf.set(k, v) }) })
+    map.mark(x, z)
+    return map
+  })
+  const { wait, all } = await group(t, 3, i => ({ ...today(), onWalked: text => maps[i].merge(text), walkedNews: () => maps[i].news() }))
+  await wait(1)
+  assert.deepEqual(all.map(w => w.states.at(-1)), Array(4).fill('connected'))
+  for (const [i, map] of maps.entries()) assert.deepEqual(spots.map(([x, z]) => map.known(x, z)), [true, true, true, true], 'map ' + i)
 })

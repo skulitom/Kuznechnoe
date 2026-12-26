@@ -1,6 +1,8 @@
 import { camps, logsAt } from './firePlan.js'
 import { isRest } from './foodPlan.js'
 import { carried } from './items.js'
+import { story } from './gameMode.js'
+import { mapperId, mapperSpot } from './mapperPlan.js'
 import { slotOf } from './pocket.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { deckId, isTape } from './tapeList.js'
@@ -24,13 +26,15 @@ export const lost = [
   { id: sledId, x: 1380.58, z: 61.96, a: -.467, up: .44, tall: .1, lean: 1.32 },
   // In winter there are discs at the top of good hills, pointing the way down.
   ...[[1036, 914, 2.25], [1190, 430, 2], [-463.5, -474, 2.94], [-89, -471.5, 4.98], [236, 936, 4.47]].map(([x, z, a]) => ({ id: discId, x, z, a, up: 0, tall: .05, winter: true })),
+  // In the story, a map that somebody has thrown out.
+  mapperSpot,
 ]
 
 // Pockets hold ten different things, however many there are of each, and the
 // backpack makes that twenty. Everything empty counts as one thing, and so do
 // all the mushrooms, all the fish, all the radio parts and all the rare rockets. The cassette player
-// has a handle and cassettes hardly take any room, so they always fit. Whoever already carries more keeps it all.
-const light = id => id === 'snowball' || id === deckId || isTape(id)
+// has a handle, the map a clip, and cassettes hardly take any room, so they always fit. Whoever already carries more keeps it all.
+const light = id => id === 'snowball' || id === deckId || id === mapperId || isTape(id)
 const alike = (a, b) => slotOf(a) === slotOf(b)
 export const space = bag => bag.pack ? 20 : 10
 export const kinds = (s, bag) => carried(s, bag).filter((i, n, all) => !light(i.id) && (i.count !== 0 || i.held) && n === all.findIndex(j => alike(i.id, j.id)))
@@ -52,8 +56,8 @@ export function lostPlay({ s, player, bag, ground, hidden = [] }) {
     if (loose) return { ...it, y: (at(.05, 0) + at(-.05, 0)) / 2 + .002, tip: Math.atan((at(.05, 0) - at(-.05, 0)) / .1), bank: Math.atan((at(0, .05) - at(0, -.05)) / .1) }
     return { ...it, y: Math.max(y, (at(.4, 0) + at(-.4, 0)) / 2), tip: Math.atan((at(.4, 0) - at(-.4, 0)) / .8), bank: Math.atan((at(0, .17) - at(0, -.17)) / .34) }
   })
-  // A hidden cassette is found once, and then it is gone from there for good.
-  const has = (id, { winter, day } = {}) => winter && s.season !== 3 || (isTape(id) ? bag.noted.tapes.has(id) : day !== undefined ? bag.hunted(id) === day : id === 'backpack' ? bag.pack : bag.portions(id) > 0)
+  // A hidden cassette is found once, and then it is gone from there for good. So is the map.
+  const has = (id, { winter, day, story: told } = {}) => winter && s.season !== 3 || told && !story() || (id === mapperId ? bag.noted.devices.has(id) : isTape(id) ? bag.noted.tapes.has(id) : day !== undefined ? bag.hunted(id) === day : id === 'backpack' ? bag.pack : bag.portions(id) > 0)
   s.lost = spots
   function target() {
     if (s.mode !== 'walk' || s.swimming || player.climbing || s.seat || s.onShoulders) return

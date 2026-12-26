@@ -1,0 +1,135 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+
+const store = new Map()
+globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => void store.set(k, String(v)), removeItem: k => void store.delete(k) }
+const { play } = await import('../src/gameMode.js')
+play('tuesday')
+const { cell, readCells, sight, trodden, writeCells } = await import('../src/trodden.js')
+const mapperSize = [.2, .148, .046]
+const { lampAt, lampPeriod, mapperId, mapperSpot } = await import('../src/mapperPlan.js')
+const { fits, lost, lostPlay } = await import('../src/lostPlan.js')
+const { food, foodIds, single } = await import('../src/foodPlan.js')
+const { pocket } = await import('../src/pocket.js')
+const { junkBox, oldSet } = await import('../src/litterPlan.js')
+const { partSpots } = await import('../src/partField.js')
+const { position, readPosition } = await import('../src/walkParty.js')
+const { lessons } = await import('../src/lessons.js')
+
+test('only what somebody has walked past is on the map', () => {
+  const map = trodden({ storage: () => new Map() })
+  assert.equal(map.known(1200, 90), false)
+  assert.equal(map.mark(1200, 90), true)
+  assert.ok(map.known(1200, 90) && map.known(1200 + sight - cell, 90))
+  assert.equal(map.known(1200 + sight + cell, 90), false)
+  // Standing still, looking round and walking back add nothing.
+  const { length } = map.order
+  assert.equal(map.mark(1200, 90), false)
+  map.mark(1210, 90)
+  map.mark(1200, 90)
+  assert.ok(map.order.length >= length)
+  const now = map.order.length
+  map.mark(1210, 90)
+  assert.equal(map.order.length, now)
+  // The nearest square comes first, so that the picture grows from the walker outwards.
+  assert.ok(map.has(map.order[0]))
+  // Nobody can walk off the paper.
+  assert.equal(map.mark(9000, 0), false)
+  assert.equal(map.known(9000, 0), false)
+})
+
+test('the walked squares survive being written down, in parts that stand alone', () => {
+  const map = trodden({ storage: () => new Map() })
+  for (let i = 0; i < 9000; i++) map.mark(-2000 + (i * 1.7) % 4000, 2200 * Math.sin(i / 90))
+  const parts = map.news()
+  assert.ok(parts.length > 1)
+  assert.ok(parts.every(part => part.length < 1500), Math.max(...parts.map(p => p.length)))
+  const other = trodden({ storage: () => new Map() })
+  for (const part of [...parts].reverse()) assert.equal(other.merge(part), true)
+  assert.deepEqual([...other.order].sort((a, b) => a - b), [...map.order].sort((a, b) => a - b))
+  // Hearing it twice is nothing new.
+  assert.equal(other.merge(parts[0]), false)
+})
+
+test('nonsense from another page is not put on the map', () => {
+  for (const text of ['', 'x', '1:', '1:0-0', 'zz:0-1', '1:9p-2', '1:9p-1-1', '1:0-1:', '1:0-1  2:0-1', 5, null, undefined, '1:0-1 '.repeat(900)]) assert.equal(readCells(text), undefined, String(text).slice(0, 20))
+  assert.deepEqual(readCells('1:0-2'), [350, 351])
+  assert.deepEqual(writeCells([351, 350]), ['1:0-2'])
+})
+
+test('each game has a map of its own, and it is still there tomorrow', () => {
+  store.clear()
+  const map = trodden()
+  map.mark(1200, 90)
+  map.save()
+  assert.deepEqual([...store.keys()], ['kuznechnoe.tuesday.walked.v1'])
+  assert.equal(trodden().known(1200, 90), true)
+  store.set('kuznechnoe.tuesday.walked.v1', '{"no":1}')
+  assert.equal(trodden().order.length, 0)
+  store.clear()
+})
+
+test('the device lies by the old television, clear of everything else, and only in the story', () => {
+  const { x, z } = mapperSpot, far = p => Math.hypot(p.x - x, p.z - z)
+  assert.ok(far(oldSet) < .6 && far(junkBox) < 2)
+  assert.ok(far(oldSet) > .2 + mapperSize[2] / 2, far(oldSet).toFixed(2))
+  // The circuit board lies on top of the television, well above it.
+  for (const p of partSpots()) assert.ok(Math.hypot(far(p), p.up ?? 0) > .3, p.food + ' ' + far(p).toFixed(2))
+  const s = { mode: 'walk', x, z: z - 1.2, yaw: Math.PI, pitch: .8, season: 1, jump: 0 }
+  const player = { surface: () => 20, climbing: false }, bag = pocket()
+  const find = () => lostPlay({ s, player, bag, ground: () => 20 }).target()?.id
+  assert.equal(find(), mapperId)
+  play('explore')
+  assert.equal(find(), undefined)
+  play('tuesday')
+  // Whoever has found it does not find another one, not even after giving it away.
+  bag.note('devices', mapperId)
+  assert.equal(find(), undefined)
+  assert.equal(lost.filter(l => l.story).length, 1)
+  store.clear()
+})
+
+test('it always fits in the bag, there is one of it, and friends name it by its number', () => {
+  assert.equal(foodIds.at(-1), mapperId)
+  assert.equal(food(mapperId).way, 'map')
+  assert.ok(single(mapperId))
+  const bag = pocket()
+  for (const id of foodIds.slice(0, 40)) bag.buyFood(id)
+  assert.ok(fits({ ...bag }, bag, mapperId))
+  bag.buyFood(mapperId)
+  assert.equal(bag.portions(mapperId), 1)
+  store.clear()
+  const s = { x: 1, z: 2, yaw: 0, pitch: 0, jump: 0, crouch: 0, immersion: 0, food: mapperId, foodLeft: 1, fling: Infinity, eating: 9, blowing: 9, mealAge: 9 }
+  const player = { surface: () => 0, onRoof: false, climbing: false }
+  const read = extra => readPosition(JSON.stringify(position({ ...s, ...extra }, player)))
+  assert.equal(read().food, mapperId)
+  assert.equal(read().mapper, undefined)
+  assert.equal(read({ mapper: true }).mapper, true)
+})
+
+test('the lamp is dark most of the time', () => {
+  let lit = 0
+  for (let t = 0; t < 10 * lampPeriod; t += .01) {
+    assert.ok(lampAt(t) >= 0 && lampAt(t) <= 1)
+    if (lampAt(t) > .05) lit += .01
+  }
+  assert.ok(lit / (10 * lampPeriod) < .25)
+})
+
+test('nobody is told about a map before there is one', () => {
+  let mapped = false
+  const told = [], learnt = new Set(['walk', 'look', 'run', 'phone', 'dive', 'pull', 'draw'])
+  const s = { x: 0, z: 0, yaw: 0, pitch: 0, mode: 'walk' }
+  const lines = { free: true, lesson: null, teach: id => told.push(id), drop() {}, news() {}, step() {} }
+  const teacher = lessons({ s, player: {}, lines, mapped: () => mapped, memory: { learn: id => learnt.add(id), learned: id => learnt.has(id) } })
+  teacher.begin?.()
+  const stroll = () => { for (let i = 0; i < 1500; i++) {
+    s.x += .1
+    teacher.step(.1, 0, -1)
+  } }
+  stroll()
+  assert.deepEqual(told, [])
+  mapped = true
+  stroll()
+  assert.equal(told[0], 'map')
+})

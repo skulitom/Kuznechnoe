@@ -92,8 +92,8 @@ export function prepareFacades(renderer, scene) {
 // frame: draw them into a picture of one pixel, with the rooms and seasonal
 // things that are still hidden.
 // The rooms do not wait for the streets, because the walk may lead into a shop
-// at once. The `queue` makes the programs of all of them, the nearest first. Then
-// prepare whichever is the nearest to the `eye` at the time. Each has its surfaces and the
+// at once. Start sending a nearby room while the others are still being furnished.
+// Each time, pick the closest of those built so far. Each has its surfaces and the
 // object it stands `at`. What has no place, like the things in a pocket, comes last. A room
 // that nobody has come near to yet is empty. Then `ahead` holds the steps that are left to
 // furnish it, and `dry` tells when the workers have painted what it ordered.
@@ -155,22 +155,31 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
       left = others
     }
   }
-  async function indoors() {
-    const rest = pace(), sheets = new Map()
+  const built = [], sheets = new Map()
+  let wake
+  async function furnish() {
     for (const room of nearest()) {
       if (room.ahead) await inSlices(room.ahead())
       // From the middle of a room to its walls it is some five metres.
       for (const object of room.surfaces) queue.add(object, () => gap(room) / 5)
       sheets.set(room, room.dry?.())
+      built.push(room)
+      wake?.()
+      wake = null
     }
-    for (const room of nearest()) {
+  }
+  async function indoors() {
+    const rest = pace()
+    for (let i = 0; i < rooms.length; i++) {
+      if (!built.length) await new Promise(resolve => { wake = resolve })
+      const room = nearest(built).next().value
       while (!room.surfaces.every(queue.there)) await rest(true)
       await sheets.get(room)
       await send(room.surfaces, rest)
     }
   }
   await frame()
-  await Promise.all([outdoors(), indoors()])
+  await Promise.all([outdoors(), furnish(), indoors()])
   // Goods that are not on any shelf yet.
   for (const strokes of unpainted()) await inSlices(strokes)
   dot.dispose()

@@ -76,18 +76,27 @@ export function mix(a, b, t) {
   return [lerp(u[0], v[0], t), lerp(u[1], v[1], t), lerp(u[2], v[2], t)]
 }
 
-export function pelt(coat) {
-  const [fur, dark, iris] = coats[coat]
+// Three pairs share a coat in the album. The pale ginger, the blue grey
+// and the calico with a white blaze are recognisable from across the yard.
+const variants = {
+  Persik: [0xf7b671, 0xc25e2a, 0xd0a645],
+  Sima: [0x78889c, 0x354158, 0x93cdb8],
+  Sonya: [0xfff6e7, 0x372e33, 0xe2b54e],
+}
+
+export function pelt(coat, name) {
+  const [fur, dark, iris] = variants[name] ?? coats[coat]
+  const blazeWidth = name === 'Sonya' ? .027 : name === 'Sima' ? .019 : name === 'Persik' ? .014 : .008
   const tabby = !['black', 'tuxedo', 'calico', 'magpie', 'seal', 'snow', 'patches', 'lynx', 'tortie'].includes(coat)
   const point = coat === 'seal', black = coat === 'black'
   const muzzle = black ? 0x413f49 : point ? 0x806357 : cream
   const paws = black ? fur : point ? dark : cream
-  const patch = (x, y, z) => Math.sin(43 * x + 26 * z) + Math.cos(58 * y - 31 * x) + .19 * Math.sin(115 * y + 78 * x)
+  const mottling = (x, y, z) => Math.sin(43 * x + 26 * z) + Math.cos(58 * y - 31 * x) + .19 * Math.sin(115 * y + 78 * x)
   const shade = (x, y, z) => {
-    if (coat === 'tortie') return mix(fur, dark, smoothstep(patch(x, y, z), .36, .89))
+    if (coat === 'tortie') return mix(fur, dark, smoothstep(mottling(x, y, z), .36, .89))
     if (coat === 'magpie') return mix(fur, dark, smoothstep(y - .055 * Math.cos(z * 31 + x * 17), -.026, -.004))
     if (coat === 'calico' || coat === 'patches') {
-      const red = coat === 'calico', angle = .052 * Math.sin(y * 36 + z * 15) + .01 * Math.cos(z * 81)
+      const red = coat === 'calico', angle = .052 * Math.sin(y * 36 + z * 15 + (name === 'Sonya' ? 2 : 0)) + .01 * Math.cos(z * 81)
       const orange = smoothstep(x + angle, .025, .054)
       const patch = smoothstep(.06 * Math.cos(z * 27 + y * 17) - x, .027, .052)
       return mix(mix(fur, red ? 0xdf8538 : dark, orange), red ? dark : 0xe8aa7a, patch)
@@ -106,9 +115,15 @@ export function pelt(coat) {
     if (black) return mix(fur, dark, smoothstep(y, .02, .09))
     if (point) return mix(fur, dark, 1 - smoothstep(a * a + (y + .018) ** 2, .003, .009))
     let tint = fur
-    if (coat === 'magpie') tint = mix(fur, dark, smoothstep(Math.max(y - .045, Math.min(-x - .012, y + .034)), -.01, .01))
-    if (coat === 'tortie') tint = mix(fur, dark, smoothstep(patch(x, y, z), .2, .9) * smoothstep(x, -.02, .025))
-    if (coat === 'calico') tint = x > 0 ? dark : 0xe48334
+    if (coat === 'magpie') {
+      const mask = Math.hypot(x + .057, y - .037) - .069 + .009 * Math.sin(71 * x - 39 * y)
+      tint = mix(dark, fur, smoothstep(mask, -.01, .008))
+    }
+    if (coat === 'tortie') tint = mix(fur, dark, smoothstep(mottling(x, y, z), .2, .9) * smoothstep(x, -.02, .025))
+    if (coat === 'calico') {
+      const boundary = .008 * Math.sin(63 * y + 14 * z) + (name === 'Sonya' ? .022 : -.007)
+      tint = mix(0xe48334, dark, smoothstep(x - boundary, -.005, .005))
+    }
     if (coat === 'patches') tint = mix(fur, dark, smoothstep(y - x * .38, .01, .042))
     if (tabby) {
       // The forked M over the eyes, and a pair of sweeping cheek stripes.
@@ -123,7 +138,7 @@ export function pelt(coat) {
     // Lighter fur below the eyes merges into the whisker pads and throat.
     const under = 1 - smoothstep(Math.hypot(a - .041, (y + .004) * 1.6), .017, .034)
     if (tabby && z > .032) tint = mix(tint, cream, .47 * under)
-    const blaze = Math.max(-y - .039, .008 - .51 * y - a)
+    const blaze = Math.max(-y - .039, blazeWidth - .51 * y - a)
     return mix(tint, muzzle, smoothstep(blaze, -.013, .015) * smoothstep(z, .005, .067))
   }
   return { fur, dark, iris, paws, muzzle, shade, bib, face }

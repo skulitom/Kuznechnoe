@@ -116,6 +116,7 @@ import { album, rumours, slotKey, slotKeys, themes } from './pocket.js'
 import { kindName, pockets, verbOf } from './items.js'
 import { fitIds } from './fitPlan.js'
 import { food } from './foodPlan.js'
+import { mapperId } from './mapperPlan.js'
 import { isPart } from './partPlan.js'
 import { cassettes, deckId, isTape, tapeNumber } from './tapeList.js'
 import { kinds as inPockets, space } from './lostPlan.js'
@@ -230,7 +231,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap }) {
+export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -288,6 +289,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
       }
       const spot = walking && spotOf(cat.name, positions), way = hint.nextElementSibling
       way.hidden = !spot
+      way.disabled = !mapped()
       hint.hidden = !!spot && !cat.hidden
       let label = haunt(cat.name, positions)
       if (spot) label = bearingTo(spot)
@@ -374,7 +376,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
       const done = bag.signed.has(top.id)
       return `<div class="entry top ${done ? 'earned' : ''}"><i>${icon(done ? NotebookPen : FlagTriangleRight, 20)}</i>
         <div><b>${text(top.name)}</b><small>${tr('высота ', 'height ')}${metres(level(top.x, top.z))}${done ? tr(' · подпись\u00a0есть', ' · signed') : ''}${walking ? `<br><span data-top="${top.id}"></span>` : ''}</small></div>
-        <button data-peak="${top.id}">${icon(MapPinned, 15)}${tr('На карте', 'On the map')}</button></div>`
+        ${mapped() ? `<button data-peak="${top.id}">${icon(MapPinned, 15)}${tr('На карте', 'On the map')}</button>` : ''}</div>`
     }).join('')}
     <div class="tip">${icon(NotebookPen, 17)}${tr('На каждой вершине стоит тур, в нём коробка с тетрадью. Распишитесь и положите на место.', 'Every top has a cairn with a tin in it, and a notebook in the tin. Sign it and put it back.')}</div>`
   }
@@ -419,6 +421,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
       `<button ${data} ${off}>${label}${key ? `<span class="hotkey"> · ${key}</span>` : ''}</button>`
     const extras = {
       lens: () => [action('data-use="lens"', s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through'), 'B')],
+      [mapperId]: () => [action('data-use="map"', tr('Открыть', 'Open'), 'M')],
       rockets: () => [
         ...(aimed ? [action('data-rocket="hold"', tr('Забрать эту', 'Take this one back'), 'X')] : []),
         ...(planted ? [action('data-rocket="collect"', tr('Собрать стоящие · ', 'Collect standing · ') + planted)] : []),
@@ -692,6 +695,10 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
       if (b.dataset.hold) {
         modal.close()
         return toggleItem(b.dataset.hold)
+      }
+      if (use === 'map') {
+        modal.close()
+        return openMap()
       }
       if (use === 'lens') {
         useLens()

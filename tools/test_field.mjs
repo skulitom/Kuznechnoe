@@ -224,6 +224,29 @@ test('flowers behind the walker stay off the card until a turn brings them into 
   look(1.6)
 })
 
+test('a flower fades at its exact distance and the next takes its place in the batch', () => {
+  const x = .5, next = .625, rank = turnOf(x, 0)
+  const blooms = [x, next].flatMap(at => [at, 0, 0, .45, flowers.indexOf('daisy')])
+  const plan = { further: () => true, plot: (i, j) => ({ tufts: [], blooms: i === 0 && j === 0 ? blooms : [] }) }
+  for (const small of [false, true]) {
+    const scene = new T.Scene(), camera = new T.PerspectiveCamera(64, 1.6, .1, 100)
+    const field = fieldView(scene, plan, { value: new T.Vector3() }, { value: 0 }, { value: 0 }, small)
+    const reach = small ? 34 : 62, cutoff = 3 + reach * (1 / rank - 1) ** (1 / 1.7) / 4.5
+    // Cross to the other side so the second view repacks the same plot.
+    function shown(distance) {
+      camera.position.set(x, 1.7, distance)
+      camera.rotation.y = distance < 0 ? Math.PI : 0
+      field.draw(camera)
+      const mesh = scene.children.find(m => m.name === 'daisy' && m.visible)
+      const { attributes, instanceCount } = mesh.geometry
+      return Array.from({ length: instanceCount }, (_, i) => attributes.root.getX(i))
+    }
+    assert.deepEqual(shown(cutoff - .0001), [x, next])
+    assert.deepEqual(shown(-cutoff - .0001), [next])
+    assert.deepEqual(shown(3), [x, next])
+  }
+})
+
 test('the grass near the walker is drawn, and gives way round a mushroom', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.5, .1, 300), plan = fieldPlan({ ...bare, soil: () => 0 })
   camera.position.set(40, 1.7, 40)

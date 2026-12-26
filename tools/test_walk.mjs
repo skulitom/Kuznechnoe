@@ -5285,6 +5285,42 @@ test('trees stay in view through tile crossings, turns and changes of lens', () 
   }
 })
 
+test('rapid turns keep full tree records nearest first and upload only the visible rows', () => {
+  const geometry = new THREE.InstancedBufferGeometry()
+  // Start facing one pine, then turn to enough trees to outgrow the initial buffer.
+  // Pairs stand equally far away, with distinct heights, colours and fade distances.
+  const rows = [[0, 0, 24, 9, 0, .5, .25, .75, 93]]
+  for (let i = 0; i < 144; i++) rows.push([1, i / 64, -90 + (i >> 1), 8 + i / 32, 0, i / 256, .5, 1 - i / 256, 100 + i % 12])
+  const attribute = (start, size) => new THREE.InstancedBufferAttribute(
+    Float32Array.from(rows.flatMap(row => row.slice(start, start + size))), size)
+  geometry.setAttribute('base', attribute(0, 4))
+  geometry.setAttribute('species', attribute(4, 4))
+  geometry.setAttribute('treeLimit', attribute(8, 1))
+  const camera = new THREE.PerspectiveCamera(60), shade = treeShade(), scene = new THREE.Scene()
+  shade.index(geometry.attributes.base, geometry.attributes.species)
+  const uniforms = { treeEye: { value: new THREE.Vector3() }, detailRadius: { value: 19 } }
+  const refresh = nearbyTrees(scene, geometry, shade, uniforms, null, '', () => 0, () => false, { forestCount: 0, range: 112 })
+  const pine = scene.children[0]
+  function view(yaw, expected) {
+    camera.rotation.y = yaw
+    shade.update(camera.position)
+    refresh(camera)
+    assert.equal(pine.visible, expected.length > 0)
+    if (!pine.visible) return
+    const buffer = pine.geometry.attributes.base.data
+    assert.equal(pine.geometry.instanceCount, expected.length)
+    assert.deepEqual(buffer.updateRanges, [{ start: 0, count: 9 * expected.length }])
+    assert.deepEqual(Array.from(buffer.array.subarray(0, 9 * expected.length)), expected.flat())
+    return buffer
+  }
+  const south = [rows[0]], north = rows.slice(1).sort((a, b) => b[2] - a[2])
+  view(Math.PI, south)
+  const buffer = view(0, north)
+  view(Math.PI / 2, [])
+  assert.equal(view(Math.PI, south), buffer)
+  assert.equal(view(0, north), buffer)
+})
+
 test('shoots grow from the very end of a branch, and no bush or crown turns with the viewer', () => {
   // The shape of a crown starts at its origin, which the shader puts at the end of the branch.
   for (const type of [7, 8, 10]) {

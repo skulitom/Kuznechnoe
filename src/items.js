@@ -1,4 +1,4 @@
-import { BoomBox, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { BoomBox, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
@@ -7,6 +7,7 @@ import { Mushroom } from './mushroomIcon.js'
 import { goodMushrooms, isMushroom } from './mushroomPlan.js'
 import { fishIds, isFish, rodId } from './fishPlan.js'
 import { toolOf } from './fitPlan.js'
+import { mapperId } from './mapperPlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { Disc } from './discIcon.js'
 import { Sled } from './sledIcon.js'
@@ -66,6 +67,7 @@ const shelves = [
 ].flatMap(([shape, colour, ids]) => ids.split(' ').map(id => [id, [shape, colour]]))
 const pictures = new Map(shelves)
 pictures.set(deckId, [BoomBox, '#e9b36a'])
+pictures.set(mapperId, [MapPinned, '#8fc3b1'])
 for (const { id, color } of cassettes) pictures.set(id, [CassetteTape, '#' + color.toString(16).padStart(6, '0')])
 // What the old favourites remind people of.
 const tastes = {
@@ -102,6 +104,7 @@ const tastes = {
   kisel: ['Грызть сухим вкуснее всего. Можно и сварить дома', 'Best of all chewed dry. You can cook it at home, too'],
   doshirak: ['Можно грызть сухим, а дома залить кипятком', 'Crunch it dry, or pour boiling water on it at home'],
   [popperId]: ['Направьте вверх и дёрните за верёвочку. Раздайте друзьям и хлопните вместе', 'Point it up and pull the string. Hand them round and pop them together'],
+  [mapperId]: ['На ней только то, что уже было', 'Shows only what has already been'],
   [deckId]: ['Нажмите, чтобы включить или остановить. Поставьте его где угодно, хоть на пляже, и музыку услышат все', 'Press to play or stop. Stand it anywhere, the beach included, and everybody hears the music'],
   'tape-guitar': ['Тихо, чтобы не перекричать костёр', 'Quiet enough to hear the fire'],
   'tape-waltz': ['Под неё хорошо смотреть на воду', 'Good for looking out over the water'],
