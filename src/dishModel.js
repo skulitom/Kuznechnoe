@@ -26,8 +26,10 @@ const smooth = (y, r, color, rise = .0012) => solid([[y, r], [y + rise * .6, r *
 
 // A fork or a spoon, held like a pencil. The end with the food is below.
 const steel = 0xc3c8cc
-const onFork = make => () => fork([make(0, -.078, .002)])
-const onSpoon = (color, more = []) => () => spoon([oval(0, -.071, .003, .0128, .0052, .019, color, [1.15, 0, 0], .5), ...more])
+const onFork = make => ({ utensil: fork, bite: () => [make(0, -.078, .002)] })
+const onSpoon = (color, more = []) => ({ utensil: spoon, bite: () => [
+  oval(0, -.071, .003, .0128, .0052, .019, color, [1.15, 0, 0], .5), ...(typeof more === 'function' ? more() : more),
+] })
 
 const sprig = (n, R, y) => strewn(n, R, (x, z, i) => stick(x + .004 * sin(i * 5), y, z, .0045, .0008, .0013, dill, i * 1.9))
 // The spoon trails off to one side, leaving a soft fold of sour cream.
@@ -433,9 +435,12 @@ const kept = new Map()
 const once = (key, make) => { if (!kept.has(key)) kept.set(key, make()); return kept.get(key) }
 // The fork turns against the slant in which a sweet would be held.
 const upright = new T.Quaternion().setFromEuler(new T.Euler(.4, .5, .3)).invert()
-function cutlery(key, make) {
-  const mesh = new T.Mesh(once(key, make), plain()), whole = new T.Group()
+function cutlery(key, { utensil, bite }) {
+  const full = once(key, () => utensil(bite())), mesh = new T.Mesh(full, plain()), whole = new T.Group()
   mesh.quaternion.copy(upright)
+  // The handle stays between the fingers on the way in and out. All dishes
+  // share the same bare spoon or fork, even when two people eat together.
+  whole.userData.loaded = held => { mesh.geometry = held ? full : once(utensil, () => utensil([])) }
   // How far below the fingers the food on it is.
   mesh.geometry.computeBoundingBox()
   whole.userData.tip = -mesh.geometry.boundingBox.min.y - .008
@@ -471,7 +476,7 @@ export function dishModel(id, portions) {
 // in the container and disappears after the last spoonful.
 export function openTin(id, { r, h, jar, metal = 0xc4c7c6 }, portions) {
   const group = new T.Group(), filling = preserve(id, r - (jar ? .00165 : .00065))
-  const sample = filling.fork ? onFork(filling.fork) : () => onSpoon(filling.spoon, filling.bite?.())()
+  const sample = filling.fork ? onFork(filling.fork) : onSpoon(filling.spoon, filling.bite)
   let body, top
   return { group, piece: () => cutlery(id + ' fork', sample), show(left) {
     const y = left ? h * (jar ? .12 + .7 * left / portions : .24 + .6 * left / portions) : 0

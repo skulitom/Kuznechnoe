@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { carryView } from '../src/carryHand.js'
+import { again, food, mealTime, swallow } from '../src/foodPlan.js'
+import { installCanvas } from './pageParts.mjs'
+
+installCanvas()
+
+// As foodPlay advances, one serving disappears at swallow time, then the
+// clock winds back if the button is still down.
+function eating(aspect = 16 / 9) {
+  const camera = new T.PerspectiveCamera(60, aspect, .02, 50)
+  const draw = carryView(camera, new T.Mesh(new T.BufferGeometry()))
+  return (id, age, round = 0, reduced = false, alreadyEaten = round) => {
+    const { portions, way } = food(id)
+    const left = portions - alreadyEaten - Number(age >= swallow[way] && age < mealTime[way])
+    draw({ mode: 'walk', food: id, foodLeft: left, mealAge: age, mealRound: round, fling: Infinity, pitch: 0 },
+      { lift: 1, release: 9 }, true, 1, reduced)
+    camera.updateMatrixWorld(true)
+    const [right, other] = camera.children
+    const hand = right.children.find(o => o.visible && o.userData.lips)
+    const bit = other.visible && other.children.find(o => o.visible && o.userData.bit).userData.bit
+    const pose = node => ({ at: node.position.clone(), turn: node.quaternion.clone() })
+    return { right: pose(right), other: other.visible && pose(other), bit,
+      lips: hand.userData.lips.clone().applyMatrix4(hand.matrixWorld), height: .43 / camera.projectionMatrix.elements[5] }
+  }
+}
+
+function same(a, b, id) {
+  assert.ok(a.at.distanceTo(b.at) < .0003, id + ' position')
+  assert.ok(a.turn.angleTo(b.turn) < .001, id + ' wrist')
+}
+
+test('opening, swallowing and winding back for another bite keep the hands in place', () => {
+  for (const aspect of [16 / 9, .54]) {
+    const frame = eating(aspect)
+    for (const id of ['mishka', 'home-borsch', 'shproty', 'fire-sausage', 'nareznoy', 'alenka', 'buratino']) {
+      const { way } = food(id), { at, to } = again[way]
+      if (['mishka', 'shproty', 'alenka', 'buratino'].includes(id)) {
+        const open = frame(id, -.000001), ready = frame(id, 0)
+        same(open.right, ready.right, id)
+        if (way === 'bag') same(open.other, ready.other, id)
+      }
+      const before = frame(id, swallow[way] - .000001), after = frame(id, swallow[way])
+      same(before.right, after.right, id)
+      const from = frame(id, at), repeat = frame(id, to, 1)
+      same(from.right, repeat.right, id)
+      if (way === 'bite') same(from.right, frame(id, to + .002, 1).right, id)
+      if (way === 'bag') {
+        same(before.other, after.other, id)
+        same(from.other, repeat.other, id)
+      }
+      const down = frame(id, mealTime[way] - .000001)
+      same(down.right, frame(id, Infinity).right, id)
+    }
+  }
+})
+
+test('the cap turns under the fingers and both gulps pivot at the lips', () => {
+  const frame = eating(), id = 'buratino'
+  const closed = frame(id, -.44), turning = frame(id, -.34)
+  for (const { other, lips } of [closed, turning]) assert.ok(other.at.distanceTo(lips) < .001)
+  assert.ok(closed.other.turn.angleTo(turning.other.turn) > .3)
+  const first = frame(id, .72), second = frame(id, 1.08)
+  assert.ok(first.lips.distanceTo(second.lips) < .001)
+  assert.ok(first.right.turn.angleTo(second.right.turn) > .01)
+  // An interrupted or already-open drink starts from the carrying pose.
+  for (const drink of [id, 'home-tea']) {
+    const idle = frame(drink, Infinity)
+    const next = frame(drink, 0, 0, false, drink === id ? 1 : 0)
+    same(idle.right, next.right, drink)
+    assert.equal(next.other, false)
+  }
+})
+
+test('the bare spoon or fork reaches into the food and brings the loaded tip to the mouth', () => {
+  const frame = eating()
+  for (const id of ['home-borsch', 'home-pelmeni', 'shproty', 'honey']) {
+    const { bit } = frame(id, .25), mesh = bit.children[0], empty = mesh.geometry
+    const end = () => new T.Vector3(0, -bit.userData.tip, 0).applyMatrix4(mesh.matrixWorld)
+    const pick = frame(id, .27)
+    assert.notEqual(mesh.geometry, empty)
+    assert.ok(end().y < pick.lips.y - .025, id)
+    const { height } = frame(id, .72)
+    assert.ok(Math.abs(end().x) < .02 && end().z > -.23 && end().y < -.45 * height, id)
+    frame(id, .78)
+    assert.ok(bit.visible)
+    assert.equal(mesh.geometry, empty)
+  }
+})
+
+test('reduced motion keeps the carrying pose and hides the helping hand throughout a meal', () => {
+  const frame = eating()
+  for (const id of ['alenka', 'mishka', 'buratino', 'home-noodles', 'fire-sausage']) {
+    const idle = frame(id, Infinity, 0, true)
+    for (const age of [-.34, .26, .55, .9]) {
+      const pose = frame(id, age, 0, true)
+      same(idle.right, pose.right, id)
+      assert.equal(pose.other, false, id)
+    }
+  }
+})

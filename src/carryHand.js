@@ -23,7 +23,7 @@ import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
 import { foodModel } from './foodModel.js'
-import { food, mealPose, mealTime, plated, remainder, remains, swallow } from './foodPlan.js'
+import { food, mealPose, mealTime, plated, remainder, remains, sealed, swallow } from './foodPlan.js'
 import { lasts, lineOut, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { deckId } from './tapeList.js'
@@ -714,35 +714,21 @@ export function carryView(camera, ball) {
       group.quaternion.setFromEuler(euler.set(level ? even : flat ? .62 : .1, side ? -.12 : -.3, level ? .2 : side ? .05 : .1))
       if (s.strewing < strewTime && !reduced) {
         // A handful out of the packet, and away in a low swing.
-        const ease = T.MathUtils.smoothstep, age = s.strewing, tip = ease(age, 0, .13) * (1 - ease(age, .3, .62)), swing = ease(age, .17, strewAt + .06), back = ease(age, .52, strewTime)
-        group.position.x -= h * .14 * tip
-        group.position.y += h * .05 * tip
-        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.3, .1, .24)), tip)
-        snackHand(meal, piece).visible = age < strewAt
+        const age = s.strewing, scoop = smooth(age, 0, .17), tilt = scoop * (1 - smooth(age, .3, .62))
+        const swing = smooth(age, .19, strewAt + .07), back = smooth(age, .52, strewTime)
+        const flick = smooth(age, .31, strewAt + .04) * (1 - back)
+        group.position.x -= h * .14 * tilt
+        group.position.y += h * .05 * tilt
+        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.3, .1, .24)), tilt)
+        snackHand(meal, piece).visible = age >= .16 && age < strewAt
         other.visible = true
         other.scale.setScalar(size)
         spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
-        other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, ease(age, 0, .14))
+        other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, scoop)
+        other.position.y += h * .22 * Math.sin(Math.PI * scoop)
         other.position.lerp(mouth.set(-h * .22 * wide, -h * .5, -.62), swing).lerp(mouth.set(-h * .8 * wide, -h * 1.7, -.42), back)
         other.position.y += h * .1 * Math.sin(Math.PI * swing)
-        other.rotation.set(-.2 - .55 * swing, .25 + .3 * swing, -.95 + .55 * swing)
-      } else if (kind === 'skewer') {
-        // Carried upright, and held out over the fire.
-        const out = reduced ? Number(!!s.roasting) : s.roastReach || 0
-        group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * ((long ? -.82 : -.72) + .18 * narrow), -.43)
-        group.quaternion.setFromEuler(euler.set(-.3 - .62 * out, 0, .3 + .16 * out))
-        // The food ends up in the middle of the view, where the flames are.
-        if (out) group.position.lerp(mouth.set(h * .02, -h * .1, -.72).sub(spot.set(0, .34 * size, 0).applyQuaternion(group.quaternion)), out)
-        if (raise > 0) {
-          // The end of it comes to the mouth, across the view.
-          group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.62, 0, .82)), raise)
-          mouth.set(0, -h * .3, -.21)
-          spot.copy(lips).multiplyScalar(-size).applyQuaternion(group.quaternion).add(mouth)
-          group.position.lerp(spot, raise)
-          group.position.x += h * .06 * tug
-          group.position.y -= h * (.08 * tug - 1.5 * chew * jaw)
-          if (crumb && !reduced) crumbs(age, h, mouth, crumb)
-        }
+        other.rotation.set(-.2 - .28 * swing - .31 * flick, .25 + .3 * flick, -.95 + .55 * flick)
       } else if (kind === 'rod') {
         pole.fish = s.line.id
         angling(s, meals[meal], h, narrow, size, reduced)
@@ -794,49 +780,134 @@ export function carryView(camera, ball) {
           other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, reach)
           other.rotation.set(-.3, .25, -.85 + .25 * twist)
         }
-      } else if (reach > 0) {
-        // Bring the pack over to the other hand, which turns the cap or tears
-        // the paper.
-        group.position.x -= h * wide * (.3 * reach - .035 * twist * reach)
-        group.position.y += h * (.13 * reach - .02 * Math.sin(Math.PI * twist))
+      } else if (way === 'fold' && reach > 0) {
         // Put the notebook below the frame before the plane rises in its place.
-        if (way === 'fold') group.position.y -= h * smooth(age, .84, mealTime.fold)
+        group.position.x -= h * wide * (.3 * reach - .035 * twist * reach)
+        group.position.y += h * (.13 * reach - .02 * Math.sin(Math.PI * twist) - smooth(age, .84, mealTime.fold))
         group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.3, side ? .1 : -.1, side ? .12 : .2 + .1 * twist)), reach)
         snackHand('', tornStrip).visible = open && tears(meal)
         other.visible = true
         other.scale.setScalar(size)
         spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
-        if (way !== 'drink' && way !== 'fold') spot.add(mouth.set(-h * .16 * twist, h * .05 * twist, 0))
-        other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, way === 'fold' && twist > 0 ? 1 : reach)
-        other.rotation.set(-.25 + (way === 'drink' ? 0 : .3 * twist), .25 - (way === 'drink' ? 1.25 * twist : 0), -.95 + .35 * twist)
-      } else if (way === 'bag') {
-        // Tip the packet towards the other hand.
-        group.position.x -= h * .16 * raise
-        group.position.y += h * (.05 * raise + chew * jaw)
-        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(level ? even + .05 : .34, .1, level ? .2 : .26 + .1 * dip * (1 - carry))), raise)
-        const bit = snackHand(meal, piece)
-        bit.visible = held
-        other.visible = eating && !reduced
+        other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, twist > 0 ? 1 : reach)
+        other.rotation.set(-.25 + .3 * twist, .25, -.95 + .35 * twist)
+      } else if (reach > 0 || way === 'bag' && eating && !reduced) {
+        // Brace a new pack in front. For a handful or spoonful, keep it
+        // there through the handoff and between repeated dips.
+        const bag = way === 'bag', opening = age < 0, bit = bag && snackHand(meal, piece)
+        const tool = bit && bit.userData.tip, first = bag && !s.mealRound && sealed(meal, s.foodLeft)
+        const ready = opening ? twist === 1 : first
+        const up = ready ? 1 : opening ? reach : raise
+        const brace = opening ? twist * reach : 0, arch = 4 * up * (1 - up)
+        group.position.lerp(spot.set(h * wide * (level ? .46 : .36), h * (level ? -.45 : -.39), -.455), up)
+        group.position.x += h * wide * .052 * brace
+        group.position.y += h * (.075 * arch - .033 * brace + chew * jaw * smooth(age, .82, .99))
+        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(level ? even : tool ? .21 : .27, .06 - .16 * brace,
+          level ? .16 : .16 + .11 * brace)), up)
+        other.visible = true
         other.scale.setScalar(size)
-        spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
-        other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, dip)
-        other.position.lerp(mouth.set(-h * .05, -h * .7, -.27), carry).lerp(mouth.set(-h * .7, -h * 1.7, -.36), away)
-        other.position.y += h * .12 * Math.sin(Math.PI * carry)
-        other.rotation.set(-.2 + .75 * carry, .25, -.95 + .3 * carry)
-      } else if (raise > 0) {
-        // Turn what is left towards the face and bring its end to the lips. A
-        // bottle goes up further as it empties.
-        euler.set(...(way === 'drink' ? [1.5 + .42 * (1 - s.foodLeft / portions) + .07 * tug, 0, .06] : side ? [flat ? .5 : .12, 1.02, -.12] : [1.32, 0, .1]))
-        group.quaternion.slerp(mealTurn.setFromEuler(euler), raise)
-        mouth.set(0, h * (way === 'drink' ? -.42 : -.33), way === 'drink' ? -.17 : -.2)
-        spot.copy(lips).multiplyScalar(-size).applyQuaternion(group.quaternion).add(mouth)
-        group.position.lerp(spot, raise)
-        if (way === 'bite') {
-          // Pull it off sideways and down, look at what is left, and chew.
-          group.position.x += h * .07 * tug
-          group.position.y -= h * (.1 * tug - 1.5 * chew * jaw)
-          group.quaternion.multiply(mealTurn.setFromEuler(euler.set(.2 * tug, .3 * tug, -.1 * tug)))
-          if (crumb && !reduced) crumbs(age, h, mouth, crumb)
+        if (opening) {
+          // The fingers turn about the cap, or pull the seam to the left
+          // only once the paper comes free. A tin's target includes the handle.
+          const paper = tears(meal), peel = smooth(twist, .54, 1), turn = paper ? 0 : brace
+          snackHand('', tornStrip).visible = open && paper
+          spot.copy(lips)
+          if (tool) spot.add(tip.set(.008, -.052, 0))
+          spot.multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
+          other.position.set(-h * .75 * wide, -h * 1.7, -.4)
+          if (bag && !tool) other.position.lerp(mouth.copy(spot).add(tip.set(-h * wide * .29, h * .15, .02)), twist)
+          spot.x -= h * wide * (paper ? .24 : .035) * peel
+          spot.y += h * (paper ? .085 : .15) * peel
+          other.position.lerp(spot, reach)
+          const arc = 4 * reach * (1 - reach)
+          other.position.y += h * .25 * arc
+          other.position.z -= .06 * arc
+          other.rotation.set(-.22 + .25 * peel * reach, .25 - turn * 1.19, -.82 + .28 * brace)
+        } else {
+          // Scoop with the end of the utensil, then lift it clear of the near
+          // rim and level it out at the mouth. Keep the empty handle in hand.
+          const scoop = smooth(age, .13, .31) * (1 - smooth(age, .31, .56))
+          const arc = 4 * carry * (1 - carry), returning = s.mealRound && age < .3
+          const inwards = 4 * dip * (1 - dip), down = 4 * away * (1 - away)
+          bit.visible = held || !!tool
+          bit.userData.loaded?.(held)
+          spot.copy(lips)
+          if (tool) {
+            spot.x += .017 * scoop
+            spot.y -= level ? .064 : .069
+          } else spot.y -= .014 * scoop
+          spot.multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
+          other.position.set(-h * .75 * wide, -h * 1.7, -.4)
+          if (first && !tool) other.position.copy(spot).add(tip.set(-h * wide * .29, h * .15, .02))
+          other.position.lerp(spot, dip).lerp(mouth.set(-h * .04, -h * .55, -.207), carry)
+          other.position.x -= h * wide * ((returning ? .22 : .14) * arc + .08 * inwards)
+          other.position.y += h * ((returning ? .18 : .28) * arc + .26 * inwards)
+          other.position.z -= .047 * inwards
+          other.position.lerp(mouth.set(-h * .78 * wide, -h * 1.7, -.4), away)
+          other.position.x -= h * wide * .12 * down
+          other.position.z -= .055 * down
+          other.rotation.set(-.22 - .13 * scoop + .48 * carry - .4 * away, .25 - .38 * carry + .15 * arc,
+            -.82 + .27 * scoop + .32 * carry - .28 * away)
+          if (tool) {
+            // The cutlery mesh cancels the usual slant of a sweet. Work
+            // backwards from its tip to place the pinching fingers.
+            mealTurn.setFromEuler(euler.set(-.27 - 1.08 * carry + .16 * scoop, .06, .48 + .24 * carry))
+            bit.quaternion.copy(other.quaternion).invert().multiply(mealTurn)
+              .multiply(handTurn.setFromEuler(euler.set(.4, .5, .3)))
+            tip.set(0, -tool, 0).applyQuaternion(mealTurn).add(mouth.copy(bit.position).applyQuaternion(other.quaternion))
+            other.position.addScaledVector(tip, -size * dip * (1 - away))
+          }
+        }
+      } else if (kind === 'skewer' || raise > 0 || now === 0) {
+        const stick = kind === 'skewer', drink = way === 'drink', bite = way === 'bite'
+        // Start the first lift where the cap came off, without taking the
+        // bottle all the way down to the pocket between opening and drinking.
+        if ((drink || bite) && !s.mealRound && age < swallow[way] && sealed(meal, s.foodLeft)) {
+          group.position.set(h * wide * .36, -h * .39, -.455)
+          group.quaternion.setFromEuler(euler.set(.27, .06, .16))
+        }
+        if (stick) {
+          // Carried upright, and held out over the fire.
+          const out = reduced ? Number(!!s.roasting) : s.roastReach || 0
+          group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * ((long ? -.82 : -.72) + .18 * narrow), -.43)
+          group.quaternion.setFromEuler(euler.set(-.3 - .62 * out, 0, .3 + .16 * out))
+          if (out) group.position.lerp(mouth.set(h * .02, -h * .1, -.72).sub(spot.set(0, .34 * size, 0).applyQuaternion(group.quaternion)), out)
+        }
+        if (raise > 0) {
+          // The elbow starts the lift, then the wrist turns. Follow both
+          // gulps continuously, pivoting the bottle around the same point.
+          const arch = 4 * raise * (1 - raise)
+          if (drink) euler.set(1.5 + .42 * (1 - remains(s.foodLeft, age) / portions) + .07 * tug, 0, .06)
+          else if (stick) euler.set(.62, 0, .82)
+          else if (side) euler.set(flat ? .5 : .12, 1.02, -.12)
+          else euler.set(1.32, 0, .1)
+          group.quaternion.slerp(mealTurn.setFromEuler(euler), raise - (drink ? .14 : .08) * arch)
+          mouth.set(0, h * (drink ? -.42 : stick ? -.3 : -.33), drink ? -.17 : stick ? -.21 : -.2)
+          spot.copy(lips)
+          if (bite) {
+            // The food gets shorter instantly. Let the hand follow the old
+            // end until the bite breaks off, then ease to the next one.
+            const ends = meals[meal].userData.ends ??= []
+            const before = Math.min(portions, s.foodLeft + Number(age >= swallow.bite))
+            if (!ends[before]) {
+              if (before !== s.foodLeft) show(before, true, s.toasts?.[meal])
+              ends[before] = lips.clone()
+              if (before !== s.foodLeft) show(s.foodLeft, true, s.toasts?.[meal])
+            }
+            spot.copy(ends[before]).lerp(lips, smooth(age, .51, .98))
+          }
+          group.position.lerp(spot.multiplyScalar(-size).applyQuaternion(group.quaternion).add(mouth), raise)
+          group.position.x += h * wide * .065 * arch
+          group.position.y += h * (drink ? .16 : .12) * arch
+          group.position.z -= .035 * arch
+          if (bite) {
+            // Pull away sideways and down before looking at what is left.
+            const pull = tug * smooth(age, swallow.bite, .5)
+            group.position.x += h * wide * .085 * pull
+            group.position.y += h * (-.11 * pull + 1.5 * chew * jaw * (1 - smooth(age, .9, 1.12)))
+            group.quaternion.multiply(mealTurn.setFromEuler(euler.set(.13 * pull, .19 * pull, -.11 * pull)))
+            if (crumb) crumbs(age, h, mouth, crumb)
+          }
         }
       }
     } else if (finds === 'clocks') {

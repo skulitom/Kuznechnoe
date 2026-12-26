@@ -439,8 +439,12 @@ export function mealPose(way, age, round = 0) {
     return { ...still, reach: ease(p, 0, .26) * (1 - ease(p, .5, openTime)), twist: ease(p, .27, .48), open: p > .42 }
   }
   if (way === 'drink') return { ...still, raise: ease(age, 0, .45) * (1 - ease(age, 1.36, mealTime.drink)), tug: pulse(age, .62, .72, .86) + pulse(age, .98, 1.08, 1.22) }
-  if (way === 'bite') return { ...still, tug: pulse(age, .4, .47, .7), chew: pulse(age, .5, .62, 1.4),
-    raise: age < .42 ? ease(age, 0, .36) : 1 - .65 * ease(age, .47, .86) - .35 * ease(age, 1.12, mealTime.bite) }
+  if (way === 'bite') {
+    // Restart from the pause between bites with the wrist still at rest.
+    const lift = round ? .35 + .65 * ease(age, again.bite.to, .36) : ease(age, 0, .36)
+    return { ...still, tug: pulse(age, .4, .47, .7), chew: pulse(age, .5, .62, 1.4),
+      raise: age < swallow.bite ? lift : 1 - .65 * ease(age, .47, .86) - .35 * ease(age, again.bite.at, mealTime.bite) }
+  }
   if (way === 'blow' || way === 'soap') return { ...still, raise: ease(age, 0, .24) * (1 - ease(age, 1, mealTime.blow)) }
   // The trigger gives a small kick each time.
   if (way === 'squirt') return { ...still, raise: ease(age, 0, .08) * (1 - ease(age, .36, mealTime.squirt)), tug: pulse(age, .09, .13, .3) }
