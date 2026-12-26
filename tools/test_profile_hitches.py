@@ -70,6 +70,36 @@ class TestHitches(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Spins missed'):
             profile.validate('spins', data)
 
+    def test_weave_requires_reversals_and_movement(self):
+        start = walk(profile.starts['weave'])
+        row = dict(sample(dict(start, x=start['x'] - 30)), headings=[347, 317, 287, 317] * 4)
+        data = {'start': start, 'results': {'weave': row}}
+        profile.validate('weave', data)
+        row['headings'][10] = 347
+        with self.assertRaisesRegex(ValueError, 'weave missed'):
+            profile.validate('weave', data)
+        row['headings'][10] = 287
+        row['end'] = start
+        with self.assertRaisesRegex(ValueError, 'too little ground'):
+            profile.validate('weave', data)
+
+    def test_market_requires_entry_and_both_turns(self):
+        start = dict(walk(profile.starts['market']), shop={'action': 'open', 'inside': False, 'door': 0})
+        end = dict(start, z=start['z'] - 6, shop={'inside': True, 'door': 1})
+        row = dict(sample(end), headings=[42, 312, 222, 312], gaps=[16] * 68)
+        data = {'start': start, 'results': {'market': row}}
+        profile.validate('market', data)
+        row['headings'][0] = 312
+        with self.assertRaisesRegex(ValueError, 'market missed'):
+            profile.validate('market', data)
+        row['headings'][0] = 42
+        end['shop']['inside'] = False
+        with self.assertRaisesRegex(ValueError, 'finish inside'):
+            profile.validate('market', data)
+        start['shop']['door'] = 1
+        with self.assertRaisesRegex(ValueError, 'closed door'):
+            profile.validate('market', data)
+
     def test_door_and_entry_are_distinct_requirements(self):
         start = walk(profile.starts['shop'])
         outside = dict(walk(profile.entrance), shop={'action': 'open', 'inside': False, 'door': 0})

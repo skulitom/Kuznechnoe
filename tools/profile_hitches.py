@@ -13,14 +13,18 @@ from profile_walk import serve, views
 
 
 default_cases = ('turn', 'sprint', 'shop', 'night')
+looking = ('turn', 'spins', 'weave', 'market')
+entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 starts = {
     'spins': views['town'],
+    # Start with the ordinary look sensitivity even on a portrait screen.
+    'weave': views['pine'].rsplit(',', 1)[0] + ',74',
+    'market': entrance.rsplit(',', 1)[0] + ',74',
     'turn': views['town'],
     'sprint': views['pine'],
     'shop': views['town'],
     'night': '61.12220847,29.88232697,206.7,4,72',
 }
-entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 screens = {'desktop': (1280, 720), 'mobile': (390, 844)}
 frame_probe = Path(__file__).with_name('frameProbe.js').read_text(encoding='utf-8')
 probe = Path(__file__).with_name('hitchProbe.js').read_text(encoding='utf-8')
@@ -59,7 +63,7 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
             }''')
             check_gpu(renderer)
         finger = None
-        if scenario in ('turn', 'spins'):
+        if scenario in looking:
             if mobile:
                 page.evaluate("""() => document.querySelector('#world').addEventListener('pointerdown',
                   e => window.finger = {id:e.pointerId, x:e.clientX, y:e.clientY}, {once:true})""")
@@ -161,6 +165,23 @@ def validate(scenario, data):
         for angle, heading in zip(angles, headings):
             error = (heading - start['heading'] - angle + 180) % 360 - 180
             require(abs(error) < 3, f'Spins missed {angle} degrees: {heading}')
+    elif scenario in ('weave', 'market'):
+        row = rows[scenario]
+        weave = scenario == 'weave'
+        if weave:
+            require(distance(start, row['end']) > 18, 'Weave covered too little ground')
+        else:
+            require(start['shop']['action'] == 'open' and start['shop']['door'] == 0
+                    and not start['shop']['inside'], 'Market did not start at the closed door')
+            require(row['end']['shop']['inside'] and distance(start, row['end']) > 5,
+                    'Market turns did not finish inside')
+        angle, repeats = (30, 4) if weave else (90, 1)
+        targets = [angle, 0, -angle, 0] * repeats
+        require(len(row['headings']) == len(targets) and len(row['gaps']) >= (60 if weave else 68),
+                f'Incomplete {scenario} turns')
+        for expected, actual in zip([*targets, 0], [*row['headings'], row['end']['heading']]):
+            error = (actual - start['heading'] - expected + 180) % 360 - 180
+            require(abs(error) < 3, f'{scenario} missed {expected} degrees: {actual}')
     elif scenario == 'sprint':
         metres = distance(start, rows['sprint']['end'])
         require(metres > 25, f'Sprint advanced only {metres:.1f} m')
@@ -230,7 +251,7 @@ def measure(browser, base, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', nargs='?', default='http://127.0.0.1:5177/', help='Build folder or URL')
-    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Spins is opt-in.')
+    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Spins, weave and market are opt-in.')
     parser.add_argument('--device', choices=screens, action='append', help='By default both')
     launch = parser.add_mutually_exclusive_group()
     launch.add_argument('--channel', help='Use chrome for the installed browser')

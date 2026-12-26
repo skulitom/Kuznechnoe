@@ -36,7 +36,16 @@ async ({scenario, entrance, finger}) => {
     if (profile) results[name].frames = frames
   }
 
-  if (scenario === 'turn' || scenario === 'spins') {
+  async function enterShop(hold) {
+    key('e', true)
+    key('e', false)
+    await hold(850)
+    key('w', true)
+    await hold(2250)
+    key('w', false)
+  }
+
+  if (['turn', 'spins', 'weave', 'market'].includes(scenario)) {
     const canvas = document.querySelector('#world')
     // Same town lens on every visit. One continuous horizontal swipe, or
     // short relative mouse samples below the stray-delta filter threshold.
@@ -48,20 +57,44 @@ async ({scenario, entrance, finger}) => {
     const turn = async (step, direction = 1) => {
       if (finger) move(direction * Math.PI / 12 * innerWidth / 1.7)
       else for (const dx of [38, 38, 38]) move(direction * dx)
-      await step()
+      return step()
     }
-    if (scenario === 'spins') {
+    // Read the inline compass translation (two pixels per degree).
+    // Full game-state reads run interaction searches inside the sample.
+    const strip = document.querySelector('#compass > div')
+    const heading = () => -new DOMMatrixReadOnly(strip.style.transform).m41 / 2
+    if (scenario === 'weave' || scenario === 'market') {
+      const headings = [], sprint = scenario === 'weave'
+      await measure(scenario, async (step, hold) => {
+        if (sprint) {
+          key('Shift', true)
+          key('w', true)
+        } else await enterShop(hold)
+        // Look right, left and back to the path. Space out the four
+        // swings by simulation time, even on a slow device.
+        for (let pass = 0; pass < (sprint ? 4 : 1); pass++) {
+          let remaining = 1125
+          for (const direction of [1, -1, -1, 1]) {
+            for (let n = 0; n < (sprint ? 2 : 6); n++) remaining -= await turn(step, direction)
+            headings.push(heading())
+          }
+          if (sprint) await hold(remaining)
+        }
+        if (sprint) {
+          key('w', false)
+          key('Shift', false)
+        }
+        for (let i = 0; i < 12; i++) await step()
+      })
+      results[scenario].headings = headings
+    } else if (scenario === 'spins') {
       // See the whole street once, then reverse at each full revolution.
       // After the warm-up, all four measured turns run back to back.
-      // Read the compass strip after the game updates it. Its inline
-      // translation is two pixels per degree (compass.js). Querying the
-      // full walk state would run interaction searches inside 16 samples.
-      const strip = document.querySelector('#compass > div')
       const headings = []
       const lap = async (step, direction) => {
         for (let i = 1; i <= 24; i++) {
           await turn(step, direction)
-          if (i % 6 === 0) headings.push(-new DOMMatrixReadOnly(strip.style.transform).m41 / 2)
+          if (i % 6 === 0) headings.push(heading())
         }
       }
       await lap(frame, 1)
@@ -99,14 +132,7 @@ async ({scenario, entrance, finger}) => {
       location.hash = 'walk=' + entrance
       await hold(1200)
     })
-    await measure('entry', async (_, hold) => {
-      key('e', true)
-      key('e', false)
-      await hold(850)
-      key('w', true)
-      await hold(2250)
-      key('w', false)
-    })
+    await measure('entry', (_, hold) => enterShop(hold))
   } else if (scenario === 'night') {
     await measure('night', async (_, hold) => {
       document.querySelector('#menu [data-time=night]').click()
