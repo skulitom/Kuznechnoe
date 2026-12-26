@@ -59,7 +59,7 @@ export function zaozyornayaStreet({ H, V, frame, rod, cable, solid, tops, strip,
   board({ at, rod })
   for (const { points, width } of pads) strip(gravel, points, width, .066, 0xb9a193)
   strip(gravel, track, 2.3, .05, 0xa99680)
-  for (const side of shoulders) strip(gravel, side, 1.9, .05, 0xb18f80)
+  for (const { points, width } of shoulders) strip(gravel, points, width, .05, 0xb18f80)
 
   // Old window frames on a low timber wall, and frames that have lost their glass.
   for (const { x, z, w, d, a, eave, rise, panes } of glasshouses) {

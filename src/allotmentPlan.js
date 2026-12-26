@@ -59,7 +59,14 @@ export const plotPaths = [
   ],
   [
     [786.21, 16.19],
-    [792.4, 23.2],
+    // Keep the line through the wicket, then pass west of the two
+    // surveyed trunks before turning back towards the polytunnel.
+    [787.52, 17.67],
+    [788.43, 19.85],
+    [789.02, 22.05],
+    [789.96, 23.96],
+    [791.64, 25.54],
+    [796.1, 28.64],
     [801.6, 34.81],
   ],
 ]

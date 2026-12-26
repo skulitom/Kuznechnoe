@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
+import { courtTrail } from '../src/gagarinaCourt.js'
 import { gagarina, half, forkIndex, streetLine, streetPoint, maples, lamps, flowerBed, humpSigns, childrenSign, mownLawn, bracedPole } from '../src/gagarinaPlan.js'
 import { gagarinaRoad, streetKerb, driveKerb, lawnKerb } from '../src/gagarinaStreet.js'
 import { roadLampSites } from '../src/lampPosts.js'
+import { trunkRadius } from '../src/woodFloorPlan.js'
 
 const town = JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url)))
 const line = streetLine(town.roads), width = town.roads.find(([l]) => l === line)[1]
@@ -14,6 +16,13 @@ const away = (points, x, z) => Math.min(...points.slice(1).map((b, i) => {
   const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)))
   return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)
 }))
+
+test('the trail to No. 4 clears the surveyed trunk between the driveways', () => {
+  const [trail, width] = courtTrail
+  assert.deepEqual(trail[0], [933.62, -35.7])
+  assert.deepEqual(trail.at(-1), [918.62, -44.16])
+  assert.ok(away(trail, 924.5, -40.1) > width / 2 + trunkRadius(12) + .2)
+})
 
 test('trees, lamps, signs and the flower bed stand beside Gagarina, never on the asphalt', () => {
   const edge = (z) => z < fork ? half : width / 2

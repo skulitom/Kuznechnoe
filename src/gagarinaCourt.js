@@ -20,6 +20,13 @@ export const courtParked = [
   [942.4, -35.85, 0.355, 0xbdb8b2, 'hatch'],
   [936.88, -37.91, 3.497, 0x363c3f, 'van'],
 ]
+// The trail from the turnout to No. 4. Ease the middle of the walk
+// north of the surveyed trunk, keeping the two driveway joins.
+export const courtTrail = [
+  [[933.62, -35.7], [928.32, -38.7], [926.11, -40.78],
+    [924.48, -41.93], [921.92, -43.03], [918.62, -44.16]],
+  1.63,
+]
 export const officeTrees = [
   [1004.24, -65.59, 7.35, 1, 1.03],
   [996.34, -68.36, 10.62, 0, 1.44],
@@ -298,18 +305,7 @@ export function gagarinaCourt({
     0.081,
     0x8a8884,
   )
-  strip(
-    footway,
-    [
-      [933.62, -35.7],
-      [928.32, -38.7],
-      [918.62, -44.16],
-    ],
-    1.63,
-    0.046,
-    0xafa087,
-    2.16,
-  )
+  strip(footway, ...courtTrail, 0.046, 0xafa087, 2.16)
   const curb = (a, b) => {
     const [x, z] = a,
       dx = b[0] - x,

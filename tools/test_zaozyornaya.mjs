@@ -13,6 +13,7 @@ import { upperHouses } from '../src/upperHouses.js'
 import { roadLampSites } from '../src/lampPosts.js'
 import { places } from '../src/places.js'
 import { sampler } from '../src/paving.js'
+import { roadIndex } from '../src/roads.js'
 import { streetLine } from '../src/streetLine.js'
 import { walker } from '../src/walk.js'
 
@@ -50,17 +51,24 @@ test('the plan follows the lanes, the drives and the power line of the map', () 
 
 test('both gravel shoulders stay beside the highway all the way round the bends', () => {
   const player = walker(town, {}, true, H)
-  assert.equal(shoulders.length, 2)
-  for (const [i, points] of shoulders.entries()) {
-    const line = streetLine(points), offset = i ? 4.5 : -4.5
-    assert.ok(Math.abs(corridor.along(...points[0])[0] - 46) < .01)
-    assert.ok(Math.abs(corridor.along(...points.at(-1))[0] - (corridor.length - 60)) < .01)
-    for (let s = 0; s < line.length; s += .4) for (const edge of [-.95, 0, .95]) {
-      const [x, z] = line.spot(s, edge)
-      assert.ok(Math.abs(corridor.along(x, z)[1] - offset - edge) < .15, [x, z])
-      assert.deepEqual(player.start(x, z, 0), { x, z })
+  for (const side of [-1, 1]) {
+    let end = 46
+    for (const { width, points } of shoulders.filter(p => p.side === side)) {
+      const line = streetLine(points), offset = side * (3.55 + width / 2)
+      assert.ok(Math.abs(corridor.along(...points[0])[0] - end) < .01)
+      end = corridor.along(...points.at(-1))[0]
+      for (let s = 0; s < line.length; s += .4) for (const edge of [-width / 2, 0, width / 2]) {
+        const [x, z] = line.spot(s, edge)
+        assert.ok(Math.abs(corridor.along(x, z)[1] - offset - edge) < .15, [x, z])
+        assert.deepEqual(player.start(x, z, 0), { x, z })
+      }
     }
+    assert.ok(Math.abs(end - (corridor.length - 60)) < .01)
   }
+  const gravel = roadIndex(shoulders.map(p => [p.points, p.width]))
+  assert.ok(!gravel.blocked(348.7, 981.7, null, .5))
+  const [tree] = corridor.along(348.7, 981.7)
+  for (let s = tree - 4; s < tree + 4; s += .1) for (const off of [-3.8, -4.1, -4.5]) assert.ok(gravel.underfoot(...corridor.spot(s, off)))
 })
 
 test('both southern mouths are level with the highway, and nothing changes on it', () => {

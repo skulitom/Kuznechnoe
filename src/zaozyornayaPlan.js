@@ -103,10 +103,18 @@ export const corridor = streetLine(centre)
 // The forest track by the railway has none either.
 export const unlit = (x, z) => (z > 868 && x < 512) || z > 1000 || (x > 190 && x < 240 && z > 745)
 // Carry both worn strips round every surveyed bend, including the short one between the two mouths.
-const from = 46, to = corridor.length - 60
-const bends = centre.filter(p => { const [s] = corridor.along(...p); return s > from && s < to })
-const sections = roadSections([corridor.spot(from), ...bends, corridor.spot(to)], 4.5)
-export const shoulders = [-4.5, 4.5].map(off => sections.map(p => crossSection(p, off)))
+function shoulder(side, from, to, width = 1.9) {
+  const bends = centre.filter(p => { const [s] = corridor.along(...p); return s > from && s < to })
+  const offset = 3.55 + width / 2
+  const sections = roadSections([corridor.spot(from), ...bends, corridor.spot(to)], offset)
+  return { side, width, points: sections.map(p => crossSection(p, side * offset)) }
+}
+// A tall tree in the survey leaves only a single tread between its roots and the asphalt.
+const [trunk] = corridor.along(348.7, 981.7)
+export const shoulders = [
+  shoulder(-1, 46, trunk - 1.6), shoulder(-1, trunk - 1.6, trunk + 1.6, 1.05), shoulder(-1, trunk + 1.6, corridor.length - 60),
+  shoulder(1, 46, corridor.length - 60),
+]
 // [x, z, height, kind]
 export const corridorTrees = []
 {
