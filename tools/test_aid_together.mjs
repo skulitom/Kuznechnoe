@@ -76,6 +76,52 @@ test('a lost receipt can be repeated without treating a second wound or spending
   assert.equal(helper.aid.status().dressings, 1)
 })
 
+test('a dressing arriving just before the request expires stays reserved for the reply', () => {
+  const { patient, helper, queue, deliver } = pair(1)
+  const advance = dt => {
+    for (const p of [patient, helper]) {
+      p.aid.step(dt)
+      p.care.step(dt)
+    }
+  }
+  assert.ok(patient.act() && deliver() && helper.act())
+  helper.aid.impact(10, 'stone')
+  advance(1.1)
+  assert.deepEqual(queue.map(q => q.what), ['dress', 'dress'])
+  advance(4.8)
+  assert.equal(helper.aid.bandage(), false)
+  assert.ok(deliver() && deliver())
+  assert.equal(patient.aid.status().bandaged, true)
+  advance(1.8)
+  assert.ok(deliver())
+  assert.equal(deliver(), false)
+  assert.equal(helper.aid.status().dressings, 0)
+})
+
+test('a delayed retry can still collect a receipt after the request window', () => {
+  const { patient, helper, queue, deliver } = pair(1)
+  assert.ok(patient.act() && deliver() && helper.act() && deliver())
+  queue.shift()
+  helper.care.step(1.1)
+  helper.care.step(5.5)
+  patient.care.step(6.6)
+  assert.ok(deliver() && deliver())
+  assert.equal(helper.aid.status().dressings, 0)
+})
+
+test('an unanswered request expires before the helper can reuse a dressing', () => {
+  const { patient, helper, deliver } = pair(1)
+  patient.aid.impact(14, 'stone')
+  assert.ok(patient.act() && deliver() && helper.act())
+  helper.care.step(8.1)
+  patient.aid.step(8.1)
+  patient.care.step(8.1)
+  assert.equal(helper.care.pending, false)
+  assert.equal(deliver(), false)
+  assert.equal(patient.aid.status().bleeding, true)
+  assert.equal(helper.aid.status().dressings, 1)
+})
+
 test('the walker who healed, moved or lost sight of the helper spends nothing', () => {
   for (const change of [p => p.aid.step(10), p => { p.s.x += 5 }, p => { p.s.mode = 'map' },
     p => { p.player.snowBlocked = () => true }, p => { p.s.seat = {} }]) {

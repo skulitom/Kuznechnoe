@@ -9,6 +9,9 @@ export function readAid(text) {
 
 const ticket = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n.toString(16).padStart(2, '0')).join('')
 const { abs, atan2, cos, hypot, max, sin } = Math
+// The patient can accept a late dressing until the request expires.
+// Hold it through that whole window and allow two seconds for the reply.
+const requestTime = 6, reserveTime = requestTime + 2
 
 export function aidTogether({ s, player, aid, friends, send }) {
   const requests = new Map(), receipts = new Map()
@@ -54,7 +57,7 @@ export function aidTogether({ s, player, aid, friends, send }) {
     if (!current || current.act !== what?.act || current.friend.slot !== what.friend?.slot) return false
     const slot = current.friend.slot
     if (current.act === 'ask') {
-      asked = note(slot, ticket(), 8)
+      asked = note(slot, ticket(), requestTime)
       if (send('ask', slot, asked.token)) return true
       asked = null
     } else {
@@ -62,7 +65,7 @@ export function aidTogether({ s, player, aid, friends, send }) {
       if (!commit) return false
       const { token } = requests.get(slot)
       requests.delete(slot)
-      pending = { ...note(slot, token, 4), settle: commit }
+      pending = { ...note(slot, token, reserveTime), settle: commit }
       if (send('dress', slot, token)) return true
       settle(false)
     }
@@ -74,7 +77,7 @@ export function aidTogether({ s, player, aid, friends, send }) {
     if (what === 'ask') {
       if (same(pending, slot, token) || same(receipts.get(slot), slot, token) || !close(near(slot))) return false
       if (!aid.status().dressings || pending) return send('miss', slot, token)
-      requests.set(slot, note(slot, token, 8))
+      requests.set(slot, note(slot, token, requestTime))
       return true
     }
     if (what === 'dress') {
@@ -84,13 +87,13 @@ export function aidTogether({ s, player, aid, friends, send }) {
       if (!same(asked, slot, token)) return false
       asked = null
       const applied = close(near(slot)) && aid.receive()
-      if (applied) receipts.set(slot, { ...note(slot, token, 5), applied })
+      if (applied) receipts.set(slot, { ...note(slot, token, reserveTime), applied })
       send(applied ? 'done' : 'miss', slot, token)
       return true
     }
     if (same(pending, slot, token)) {
       const spent = what === 'done'
-      if (spent) receipts.set(slot, note(slot, token, 6))
+      if (spent) receipts.set(slot, note(slot, token, reserveTime))
       settle(spent)
       return true
     }
@@ -120,7 +123,7 @@ export function aidTogether({ s, player, aid, friends, send }) {
       if (expired(pending)) {
         settle(false)
         changed = true
-      } else if (pending.left <= 3 && !pending.retried) {
+      } else if (pending.left <= reserveTime - 1 && !pending.retried) {
         pending.retried = true
         send('dress', pending.slot, pending.token)
       }

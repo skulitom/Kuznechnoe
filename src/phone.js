@@ -709,7 +709,7 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
         render('inventory', `[data-item="${item}"]`)
         // On a low screen what can be done with it is further down.
         root.querySelector('.phoneList').scrollTop = scrollTop
-        return root.querySelector('.phoneList .item')?.scrollIntoView({ block: 'nearest' })
+        return root.querySelector('.phoneList .slots + .item')?.scrollIntoView({ block: 'nearest' })
       }
       if (b.hasAttribute('data-bandage')) {
         if (aid?.bandage()) refresh()

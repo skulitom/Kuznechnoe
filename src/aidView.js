@@ -21,7 +21,7 @@ export function careCard(s, aid, icon) {
   const advice = h.recovering ? tr('Передохните.', 'Take a breather.') :
     h.bleeding ? tr('Перевяжите порез или присядьте отдохнуть. Можно попросить друга о перевязке. На бегу кровь идёт сильнее.', 'Bandage the cut or sit down to rest. You can also face a friend to ask for help. Running makes it bleed faster.') :
     h.health < 100 ? tr('Сидя вы быстрее придёте в себя.', 'Sit down to recover faster.') : ''
-  const action = h.bleeding && h.dressings && !s.swimming && !s.climb
+  const action = s.mode === 'walk' && h.bleeding && h.dressings && !s.swimming && !s.climb
   return `<section class="item care">
     ${s.stuck ? `<div class="entry">${icon(surface, 24)}<div><b>${ground}</b>
       <small>${tr('Идите медленно или присядьте, чтобы выбраться.', 'Walk slowly or crouch to work free.')} ${tr('Помогут', 'Try')} · ${tr(...shoeNames[pair])}</small></div></div>` : ''}
