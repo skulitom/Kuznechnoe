@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { courtyard, courtyardPass, playtime } from '../src/courtyardPass.js'
+import { floor, visitor } from './land.mjs'
+
+const observer = { mode: 'walk', x: 1026.8, z: -406.5, season: 1, timeOfDay: 'daytime', weather: 'clear' }
+
+test('the school yard is busy after classes, on weekends and in summer holidays', () => {
+  for (const season of [0, 1, 2, 3]) {
+    const state = { ...observer, season }
+    for (let day = 0; day < 7; day++) {
+      assert.equal(playtime(state, day), season === 1 || day === 0 || day === 6)
+      assert.ok(playtime({ ...state, timeOfDay: 'evening' }, day))
+      for (const timeOfDay of ['morning', 'night']) assert.ok(!playtime({ ...state, timeOfDay }, day))
+    }
+    for (const weather of ['rain', 'thunderstorm']) assert.ok(!playtime({ ...state, weather }, 6))
+    assert.ok(!playtime({ ...state, mode: 'map' }, 6))
+  }
+})
+
+test('passes and sidesteps clear the school walls and follow the sloping asphalt', () => {
+  const { player } = visitor(observer.x, observer.z)
+  for (const winter of [false, true]) {
+    const game = courtyardPass(floor, winter)
+    let bounces = 0, snow = 0
+    const context = { ambience: {
+      forage(what, { x, y, z }) {
+        assert.equal(what, 'bounce')
+        assert.equal(y, game.ground(x, z) + game.radius)
+        bounces++
+      },
+      snowEffect(what) { assert.equal(what, 'throw'); snow++ },
+    } }
+    const previous = game.ball.clone()
+    for (let frame = 0; frame < 990; frame++) {
+      game.step(1 / 60, observer, context)
+      const { x, y, z } = game.ball
+      assert.ok(y >= game.ground(x, z) + game.radius - .001)
+      assert.ok(previous.distanceTo(game.ball) < .18)
+      previous.copy(game.ball)
+      assert.ok(!player.wallAt(x, y, z))
+      for (const k of game.kids) {
+        assert.ok(!player.wallAt(k.x, k.y + .6, k.z))
+        assert.ok(!player.waterAt(k.x, k.z))
+      }
+    }
+    assert.ok(game.passes >= 6)
+    assert.equal(snow > 0, winter)
+    assert.equal(bounces > 0, !winter)
+  }
+})
+
+test('a walker or friend blocking a pass gets a wave and a chance to move aside', () => {
+  for (const friend of [true, false]) {
+    const game = courtyardPass(floor, false)
+    for (let i = 0; i < 16; i++) game.step(.2, friend ? observer : courtyard, { others: friend ? [courtyard] : [] })
+    assert.equal(game.passes, 0)
+    assert.ok(!game.flight && game.kids[1].wave > .9)
+    for (const k of game.kids) assert.equal(k.look, courtyard)
+    for (let i = 0; i < 12; i++) game.step(.2, observer, {})
+    assert.equal(game.passes, 1)
+    assert.ok(game.kids.every(k => k.wave < .01))
+  }
+})
+
+test('entering mid-throw deflects the ball back to the sender', () => {
+  const game = courtyardPass(floor, false)
+  for (let i = 0; i < 5; i++) game.step(.2, observer, {})
+  assert.ok(game.flight)
+  const blocker = { x: game.ball.x, z: game.ball.z }
+  game.step(.03, blocker, {})
+  assert.ok(game.flight.returning)
+  for (let i = 0; i < 20; i++) game.step(.2, blocker, {})
+  assert.ok(!game.flight)
+  assert.equal(game.passes, 0)
+  assert.equal(game.owner, 0)
+  for (let i = 0; i < 12; i++) game.step(.2, observer, {})
+  assert.equal(game.owner, 1)
+})
