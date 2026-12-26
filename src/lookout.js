@@ -265,7 +265,9 @@ export const hillPaths = [
       [1121.2, -28.9],
       [1146.2, -19.21],
       [1186.6, -3.72],
-      [1217.3, 8.53],
+      // Ease towards the gable before the utility pole at the steps.
+      [1211.25, 6.12],
+      [1217.3, 7.93],
       [1220.9, 8.35],
     ],
     0.83,

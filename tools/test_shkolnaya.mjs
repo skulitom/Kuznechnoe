@@ -5,7 +5,7 @@ import * as T from 'three'
 import {
   bays, beltTrees, coop, crossings, east, endTrees, farPlatform, fences, flowers, footing, gateposts, highway, highwayEnd, highwayNorth, highwayWest, houses, isShkolnayaHouse, kooperatsii, lane, lampPoles,
   maples, markers, mouths, narrowVerge, north, notice, onShkolnayaFloor, onShkolnayaPlots, platform, poleRuns, post, roadWidth, schoolHouse, shell, shelter, shkolnaya, shkolnayaObstacles, sideRoad, signs, snag, tracks,
-  villageTrack, west, yards, yardTrees,
+  villageTrack, villageVerge, west, yards, yardTrees,
 } from '../src/shkolnayaPlan.js'
 import { shkolnayaRoad, shkolnayaStreet } from '../src/shkolnaya.js'
 import { outskirtWoods, standAt } from '../src/outskirtWoods.js'
@@ -74,10 +74,14 @@ test('houses, trees, posts and fences leave the roads and each other free', () =
   for (const list of Object.values(mouths)) for (const [from, to, side] of list) assert.ok(to > from && (side === 1 || side === -1 || side === 0))
 })
 
-test('the gravel verge stays continuous past the crossing posts and the two trees opposite Kooperatsii', () => {
+function gravelVerges() {
   const strips = [], kit = { gravel: 'gravel', strip: (kind, points, width) => { if (kind === 'gravel') strips.push([points, width]) } }
   for (const line of [highway, highwayWest]) shkolnayaRoad(line, roadWidth, kit)
-  const verge = roadIndex(strips), player = walker(town, {}, true, H)
+  return roadIndex(strips)
+}
+
+test('the gravel verge stays continuous past the crossing posts and the two trees opposite Kooperatsii', () => {
+  const verge = gravelVerges(), player = walker(town, {}, true, H)
   for (const [x, z] of [...yardTrees, ...maples, ...signs.filter(p => p[3] === 'crossing')]) assert.ok(!verge.blocked(x, z, null, .35), [x, z])
   // A boot can stay on the gravel, even where the wider tread gives way to a single file.
   for (const { line, side, from, to } of narrowVerge) for (let s = from - 3; s < to + 3; s += .2) {
@@ -86,6 +90,20 @@ test('the gravel verge stays continuous past the crossing posts and the two tree
       assert.ok(verge.underfoot(x, z), [x, z])
       assert.deepEqual(player.start(x, z, 0), { x, z })
     }
+  }
+})
+
+test('the west verge passes behind the sign and marker before the village track', () => {
+  const verge = gravelVerges(), player = walker(town, {}, true, H)
+  const sign = signs.find(p => p[3] === 'pass'), marker = markers.find(([x]) => x === -821.4), pine = [-825.51, 2738.01]
+  for (const [x, z] of [sign, marker, pine]) assert.ok(!verge.blocked(x, z, null, .35), [x, z])
+  const [bend, exit] = villageVerge
+  assert.deepEqual(bend.points.at(-1), exit.points[0])
+  assert.equal(exit.to, mouths.west[0][0])
+  for (const { points, width } of villageVerge) for (const [x, z] of spread(points, .1)) {
+    assert.ok(-west.along(x, z)[1] >= roadWidth / 2 + width / 2 - .081)
+    assert.ok(verge.underfoot(x, z)?.width >= width)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
   }
 })
 

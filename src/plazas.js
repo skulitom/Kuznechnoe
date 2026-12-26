@@ -159,11 +159,11 @@ export const yardFence = [
   [15.4, 57.33, 34.68, 57.33],
   [15.4, 57.33, 15.4, 75.52],
 ]
-// The kindergarten fence continues from the last playground post. Stay
-// on the street side of the limewashed trunks, returning to the verge
+// The kindergarten fence continues from the last playground post. Pass
+// between the lamp and the limewashed trunks, returning to the verge
 // before the hedge starts.
 export const playPath = [
-  [15.38, 52.6], [16.74, 53.62], [18.32, 54.12], [19.91, 54.22],
+  [15.38, 52.6], [16.36, 53.87], [17.23, 54.64], [18.14, 54.9], [19.02, 54.79], [20.73, 54.18],
   [23.16, 53.93], [25.36, 54.13], [28.44, 54.61], [31.6, 54.56],
   [34.18, 54.19], [35.82, 53.55], [37.05, 52.58],
 ].map(([u, w]) => clubPoint(u, w))

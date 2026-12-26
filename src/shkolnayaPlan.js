@@ -175,6 +175,16 @@ export const narrowVerge = [
   ...crossingPosts.map(({ line, side, s }) => ({ line, side, from: s - 1.5, to: s + 1.5 })),
   { line: east, side: -1, from: 149.5, to: 154.6 },
 ]
+// In the west the tread goes behind the no-overtaking sign, between its post and a young pine.
+// It widens again behind the marker at the mouth of the village track. Metres along and out.
+function westVerge(width, run) {
+  const points = run.map(([s, off]) => west.spot(s, -off).slice(0, 2))
+  return { line: west, side: -1, from: run[0][0], to: run.at(-1)[0], width, points }
+}
+export const villageVerge = [
+  westVerge(1.15, [[110, 4.22], [111.5, 4.53], [113.6, 5.35], [114.3, 5.36], [116.1, 4.75], [117.4, 4.6]]),
+  westVerge(1.6, [[117.4, 4.6], [119.8, 5.02], [120.8, 5.02], [mouths.west[0][0], 4.22]]),
+]
 // [x, z, the way the plate faces, plates]
 export const signs = [
   ...crossingPosts.map(({ line, side, s }) => { const [x, z, a] = line.spot(s, side * 5); return [x, z, a - side * Math.PI / 2, 'crossing'] }),

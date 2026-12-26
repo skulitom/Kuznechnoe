@@ -5,7 +5,7 @@ import { dandelion } from './treePlacement.js'
 import { third, village } from './villageHouses.js'
 import {
   bays, beds, beltTrees, coop, crossings, east, endTrees, farPlatform, fences, flowers, footing, gateposts, highway, highwayEnd, highwayNorth, highwayWest, houses, lampPoles, lane,
-  maples, markers, mouths, narrowVerge, north, notice, onShkolnayaFloor, onShkolnayaPlots, platform, poleRuns, post, roadWidth, shell, shelter, sideRoad, signs, snag, tracks, villageTrack,
+  maples, markers, mouths, narrowVerge, north, notice, onShkolnayaFloor, onShkolnayaPlots, platform, poleRuns, post, roadWidth, shell, shelter, sideRoad, signs, snag, tracks, villageTrack, villageVerge,
   west, yards, yardTrees,
 } from './shkolnayaPlan.js'
 import { joined, streetLine } from './streetLine.js'
@@ -27,15 +27,15 @@ export function shkolnayaRoad(line, w, { strip, asphalt, gravel, roads }) {
     }
     for (const side of [-1, 1]) {
       // Keep the inside edge tucked eight centimetres under the asphalt even at the narrow spots.
-      const verge = (start, end, width) => strip(gravel, street.beside(start, end, side * (roadWidth / 2 + width / 2 - .08)), width, .05, 0xb08d7e)
-      const narrow = narrowVerge.filter(p => p.line === street && p.side === side).sort((p, q) => p.from - q.from)
+      const verge = (start, end, width, points) => strip(gravel, points ?? street.beside(start, end, side * (roadWidth / 2 + width / 2 - .08)), width, .05, 0xb08d7e)
+      const sections = [...narrowVerge, ...villageVerge].filter(p => p.line === street && p.side === side).sort((p, q) => p.from - q.from)
       let from = 0
       for (const [a, b] of [...gaps.filter(g => g[2] === side).sort((p, q) => p[0] - q[0]), [street.length, 0]]) {
         if (a - from > 4) {
           let start = from
-          for (const p of narrow) if (p.from >= start && p.to <= a) {
+          for (const p of sections) if (p.from >= start && p.to <= a) {
             if (start < p.from) verge(start, p.from, 1.6)
-            verge(p.from, p.to, 1.15)
+            verge(p.from, p.to, p.width ?? 1.15, p.points)
             start = p.to
           }
           if (start < a) verge(start, a, 1.6)

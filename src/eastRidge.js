@@ -19,6 +19,14 @@ import { churchOpening, churchGrade } from './churchPlan.js'
 import { atGardenTurn, centreGrade, centreMeadow } from './centrePlan.js'
 export { pineTrail, trailX } from './ridgeClearings.js'
 
+// North of Tsentralnaya a footpath and the low-voltage line share a
+// node in the middle of a 4 m lane. Start the gravel at the east edge.
+function pastPole(road) {
+  const [line, width, ...attrs] = road
+  if (width !== 1.35 || line[0][0] !== -21.3 || line[0][1] !== -446.9) return road
+  return [[[-19.4, -447.03], ...line.slice(1)], width, ...attrs]
+}
+
 // The dated extract still calls the elongated clearing south of Novostroyek
 // water (way 675332246). Retain its footprint for the dry fill.
 // Two small neighbouring water polygons are independent of the old basin.
@@ -35,7 +43,7 @@ export function eastMap(data) {
   }
   corrected.lakes = pondBanks(corrected.lakes)
   corrected.roads = corrected.roads.map(pastFoothill).map(pastFountain).map(pastPond).map(pastStationGardens).map(pastShops)
-    .map(pastFireStation).map(pastYard).map(pastCrossingYard).map(pastMonument)
+    .map(pastFireStation).map(pastYard).map(pastCrossingYard).map(pastMonument).map(pastPole)
   return corrected
 }
 

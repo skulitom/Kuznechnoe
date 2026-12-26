@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readHeights, readTown } from './townData.mjs'
 import { footing } from '../src/footing.js'
 import { toLine } from '../src/highway.js'
+import { roadLampSites } from '../src/lampPosts.js'
 import { brickHouse, brickPath } from '../src/mastPlan.js'
 import { monumentLoop, stairAprons, stairways } from '../src/novostroyekPlan.js'
 import { sampler } from '../src/paving.js'
@@ -86,6 +87,7 @@ test('the playground shortcut returns to the verge before the kindergarten hedge
   checkWalk(playPath, .25)
   // The low flares of the hand-built trunks are wider than their collision posts.
   for (const [u, w] of squareTrees) assert.ok(toLine(playPath, ...clubPoint(u, w)) > 1.1, [u, w])
+  for (const [x, z] of roadLampSites(data.roads)) assert.ok(toLine(playPath, x, z) > 1.1, [x, z])
   for (const end of [playPath[0], playPath.at(-1)]) {
     const [, off] = along(...end)
     assert.ok(Math.abs(off + half) < .2)
@@ -104,4 +106,15 @@ test('the brick house path finishes at the outer lip of the step clear of the wa
   assert.ok(toLine(brickPath, ...lip) < .03)
   for (let u = -brickHouse.w / 2; u <= brickHouse.w / 2; u += .1)
     assert.ok(toLine(brickPath, ...brickHouse.point(u, brickHouse.d / 2)) > 1.07 / 2)
+})
+
+test('the path north of Tsentralnaya meets the lane clear of its utility poles', () => {
+  const shared = ([x, z]) => x === -21.3 && z === -446.9
+  const [poles] = data.lines.find(([line]) => line.some(shared))
+  const [lane, width] = data.roads.find(([line, w]) => w === 4 && line.some(shared))
+  const [path, tread] = data.roads.find(([line]) => line[1]?.[0] === -3.6 && line[1][1] === -448.1)
+  const overlap = width / 2 - toLine(lane, ...path[0])
+  assert.ok(overlap > 0 && overlap < .2)
+  for (const pole of poles) assert.ok(toLine(path, ...pole) > tread / 2 + .12 + .42)
+  checkWalk(path, .3)
 })
