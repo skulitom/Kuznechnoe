@@ -136,6 +136,7 @@ def alone(pw):
     p.keyboard.press('e')
     until(p, 's.line?.group>=0')
     assert state(p)['music']['air']['call'] == 0
+    until(p, 'm.air.line===1')
     shot(p, 'on-the-line')
     # It is still in there on the next visit.
     p.wait_for_timeout(2500)

@@ -763,7 +763,7 @@ export function walkAmbience(data, state, notify) {
     const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), level = (.4 + .6 * loud) * forageLevel(kind, distance)
     if (level < .002) return
     stage.play(stage.sound('forage' + kind, () => forageSound(context, kind)), {
-      level, rate: .92 + .16 * Math.random(), ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),
+      level, rate: kind === 'pip' ? 1 : .92 + .16 * Math.random(), ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),
       pan: distance < .5 ? 0 : (kind === 'whistle' ? .85 : .6) * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance),
     })
   }

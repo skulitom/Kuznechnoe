@@ -99,13 +99,18 @@ test('the hands take the old part out first', () => {
 
 // ----- The telephone -----
 function call(more = {}, time = 30) {
+  const lit = []
   const s = { mode: 'walk', x: phoneAt.x, z: phoneAt.z + 0.8, season: 1, timeOfDay: 'evening', weather: 'rain', dutyPhoneOpen: true, deck: { x: phoneAt.x + 1, y: phoneAt.y, z: phoneAt.z, air: { call: 0 } }, ...more }, heard = []
-  for (let t = 0; t < time; t += 0.05) advanceHouse(s, 0.05, false, [], kind => heard.push([kind, t]))
-  return { s, heard }
+  for (let t = 0; t < time; t += 0.05) {
+    advanceHouse(s, 0.05, false, [], kind => heard.push([kind, t]))
+    lit.push(s.dutyLine?.lit > 0)
+  }
+  return { s, heard, lit }
 }
 test('beside a listening aerial the line answers with the season, the hour and the weather', () => {
-  const { s, heard } = call()
+  const { s, heard, lit } = call()
   assert.equal(heard[0][0], 'pickup')
+  assert.equal(lit.filter((on, i) => on && !lit[i - 1]).length, heard.filter(([kind]) => kind === 'pip').length, 'the eye blinks once with every tone')
   assert.deepEqual(groups(s), [2, 3, 3])
   // Tones that follow each other closely belong together.
   const pips = heard.filter(([kind]) => kind === 'pip').map(([, t]) => t), sets = [[pips[0]]]

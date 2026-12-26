@@ -726,6 +726,12 @@ test('a click puts a part into the player in the bag, the inventory does it with
   s.yaw += Math.PI
   me.run(.1)
   assert.ok(s.deck.air.call < ahead / 4)
+  for (const lit of [.2, 0]) {
+    s.dutyLine = { lit }
+    me.run(.05)
+    assert.equal(s.deck.air.line, +(lit > 0))
+  }
+  delete s.dutyLine
   // A tape is louder than whatever is in the air.
   play.press()
   me.run(.1)

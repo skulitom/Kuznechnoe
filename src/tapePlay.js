@@ -426,6 +426,8 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     const tool = listening(deck) && s.mode === 'walk' ? toolOf(deckId, deck.fit) : undefined
     deck.air = tool ? reception(deck, deck.by === null ? deck.a : deck.mine ? s.yaw : holder?.yaw ?? 0, tool, places()) : null
     if (deck.air && deck.bagged) for (const kind in deck.air) if (deck.air[kind] < 0.5) deck.air[kind] = 0
+    // The eye blinks with whoever is on the line, for those who play without sound.
+    if (deck.air) deck.air.line = +(s.dutyLine?.lit > 0)
     const eyed = deck.air ? max(...Object.values(deck.air)) : 0, blinks = abs(eyed - shown) > 0.015 && far(deck) < 12
     if (blinks || !eyed) shown = eyed
     if (s.tapes) browse(dt)

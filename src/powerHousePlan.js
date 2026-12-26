@@ -188,14 +188,16 @@ function speak(s, dt, sound) {
   const there = s.dutyPhoneOpen && s.dutyPhoneSwing === 1 && !s.dutyDialOpen && powered(s) && onLine(s)
   if (!there) return void delete s.dutyLine
   if (!s.dutyLine) {
-    s.dutyLine = { wait: 2.2, group: -1, left: 0 }
+    s.dutyLine = { wait: 2.2, group: -1, left: 0, lit: 0 }
     sound('pickup', phoneAt)
   }
   s.dutyCall = 0
   const line = s.dutyLine
+  line.lit = max(0, line.lit - dt)
   if ((line.wait -= dt) > 0) return
   if (line.left > 0) {
     sound('pip', phoneAt)
+    line.lit = 0.2
     line.left--
     line.wait += 0.42
   } else {
