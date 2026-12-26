@@ -2,14 +2,15 @@ import * as T from 'three'
 import { indoors } from './ambience.js'
 import { walkers, partySize } from './partyPlayers.js'
 import { maxPrints, stance, trail } from './snowPlay.js'
-import { footsteps } from './snowView.js'
+import { footsteps, pawSteps } from './snowView.js'
+import { pawPrints } from './pawPrints.js'
 
 // Dry sand slowly runs back into the hollow that a shoe leaves.
 export const sandLife = 120
 
 // `ground` tells what the soles meet at a place, see footing.js.
 export function sandPrints(s, player, ground) {
-  const prints = []
+  const prints = [], paws = pawPrints(s, player, sandLife, ground)
   let time = 0, revision = 0
   function press(x, z, yaw, side) {
     x += Math.cos(yaw) * side * .105
@@ -20,8 +21,9 @@ export function sandPrints(s, player, ground) {
     revision++
   }
   const own = trail(press), theirs = Array.from({ length: partySize }, () => trail(press))
-  function step(dt, others) {
+  function step(dt, others, cats) {
     time += dt
+    const pawed = paws.step(dt, cats)
     const before = revision, summer = s.season !== 3, friends = walkers(others)
     if (!summer && prints.length) {
       prints.length = 0
@@ -34,10 +36,10 @@ export function sandPrints(s, player, ground) {
       revision++
     }
     const fading = prints.length && time - prints[0].born > sandLife - 7
-    return before !== revision || !!fading && Math.floor(time * 6) !== Math.floor((time - dt) * 6)
+    return pawed || before !== revision || !!fading && Math.floor(time * 6) !== Math.floor((time - dt) * 6)
   }
   return {
-    prints, step, ground: player.snowGround,
+    prints, paws, step, ground: player.snowGround,
     get time() { return time },
     get revision() { return revision },
   }
@@ -85,10 +87,12 @@ export function sandPrintView(scene, roads) {
       }`,
   })
   const draw = footsteps(group, roads, { material, life: sandLife, turned: true })
+  const drawPaws = pawSteps(group, roads, sandLife)
   scene.add(group)
   // The sun, and how strongly it shines compared with a clear day.
   return Object.assign((play, sun, power) => {
     light.value.copy(sun).multiplyScalar(power / Math.max(.35, sun.y))
     draw(play)
+    drawPaws(play.paws)
   }, { group })
 }

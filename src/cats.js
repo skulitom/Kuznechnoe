@@ -1402,6 +1402,8 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     // Let the cat finish eating and settle under the hand before purring.
     get purring() { return stroke && stroke.t >= stroke.wait + .34 ? stroke.cat : null },
     get closeMotion() { return closeMotion },
+    // The same paw cycle that plants the feet also leaves a trail.
+    get roaming() { return roaming },
     // What the birds make of them.
     get prowling() { return roaming.map(c => ({ x: c.x, z: c.z, pace: c.pace, low: c.act === stalk && c.pace < 1.6 })) },
     // Whether one is near enough to be heard.

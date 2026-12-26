@@ -1067,7 +1067,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showSnow(state, snow, !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot)
     if (sledding?.sleds.length || sledding?.tracks.pieces.length || showSled?.lively || state.ride) showSled ??= sledView(scene, roads, { reduced, ready: addVisitor })
     showSled?.(state, sledding, slot, figure, walkSurface, time)
-    if (treads?.prints.length) showTreads ??= sandPrintView(scene, trodden)
+    if (treads?.prints.length || treads?.paws.prints.length) showTreads ??= sandPrintView(scene, trodden)
     if (treads) showTreads?.(treads, climate.sunRay.value, Math.min(1, sun.intensity / 2.7))
     showAngels(state, angels, player, slot, time)
     if (ropes?.hung.length) showRopes ??= ropeView(scene)

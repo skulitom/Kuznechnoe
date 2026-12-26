@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { maxPrints, printLife, radius } from './snowPlay.js'
+import { maxPaws } from './pawPrints.js'
 import { carryView } from './carryHand.js'
 import { snowWriting } from './sparklerView.js'
 import { smooth } from './throwPose.js'
@@ -54,12 +55,13 @@ function bootTexture() {
 
 // Batch the whole trail. Only resample slopes when prints are added or retired.
 // `turned` hands the direction of each print to the shader in place of its colour.
-export function footsteps(scene, roads, { material, life = printLife, turned = false } = {}) {
+export function footsteps(scene, roads, { material, life = printLife, turned = false, paws = false } = {}) {
+  const capacity = paws ? maxPaws : maxPrints, width = paws ? .052 : .119, length = paws ? .056 : .2
   const geometry = new T.BufferGeometry()
-  const positions = new T.BufferAttribute(new Float32Array(maxPrints * 12), 3)
-  const colors = new T.BufferAttribute(new Float32Array(maxPrints * 16).fill(1), 4)
+  const positions = new T.BufferAttribute(new Float32Array(capacity * 12), 3)
+  const colors = new T.BufferAttribute(new Float32Array(capacity * 16).fill(1), 4)
   const uv = [], indices = []
-  for (let i = 0; i < maxPrints; i++) {
+  for (let i = 0; i < capacity; i++) {
     const j = 4 * i
     uv.push(0, 1, 1, 1, 0, 0, 1, 0)
     indices.push(j, j + 2, j + 1, j + 2, j + 3, j + 1)
@@ -90,7 +92,7 @@ export function footsteps(scene, roads, { material, life = printLife, turned = f
       const c = Math.cos(yaw), s = Math.sin(yaw)
       const lift = roads.blocked(x, z, null, 0) ? 0.104 : 0.014
       for (let j = 0; j < 4; j++) {
-        const u = (j % 2 ? 0.119 : -0.119) * side, v = j < 2 ? -0.2 : 0.2
+        const u = (j % 2 ? width : -width) * side, v = j < 2 ? -length : length
         const a = x + c * u + s * v, b = z - s * u + c * v
         positions.setXYZ(i * 4 + j, a, play.ground(a, b) + lift, b)
         if (turned) colors.setXYZ(i * 4 + j, c, s, side)
@@ -101,6 +103,43 @@ export function footsteps(scene, roads, { material, life = printLife, turned = f
     geometry.setDrawRange(0, prints.length * 6)
     revision = play.revision
   }
+}
+
+// Four toe pads around a soft, lobed heel. Multiply the compressed patch
+// and its raised edge into the colour of the ground, including at night.
+export function pawSteps(scene, roads, life = printLife) {
+  const material = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true,
+    polygonOffset: true, polygonOffsetFactor: -1,
+    blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.SrcColorFactor,
+    vertexShader: `
+      attribute vec4 color;
+      varying vec2 paw;
+      varying float shown;
+      void main() {
+        paw = (uv - .5) * 10.;
+        vec4 seen = modelViewMatrix * vec4(position, 1.);
+        shown = color.w * (1. - smoothstep(8., 21., length(seen.xyz)));
+        gl_Position = projectionMatrix * seen;
+      }`,
+    fragmentShader: `
+      varying vec2 paw;
+      varying float shown;
+      void main() {
+        vec2 p = vec2(abs(paw.x), paw.y + .06 * paw.x);
+        vec2 toe = p - vec2(2.58, 1.03);
+        toe.x += .32 * toe.y;
+        float outer = length(toe * vec2(1.4, 1.03));
+        float inner = length((p - vec2(.92, 2.47)) * vec2(1.36, .96));
+        float heel = length((p - vec2(0., -1.4)) * vec2(.53, .61));
+        float lobe = length((p - vec2(1.22, -2.25)) * vec2(.91, 1.02));
+        float d = min(min(outer, inner), min(heel, lobe));
+        float hollow = 1. - smoothstep(.58, 1.08, d);
+        float rim = smoothstep(.9, 1.12, d) * (1. - smoothstep(1.12, 1.46, d));
+        gl_FragColor = vec4(vec3(.5 + shown * (.075 * rim - .185 * hollow)), .5);
+      }`,
+  })
+  return footsteps(scene, roads, { material, life, paws: true })
 }
 
 let packed
@@ -154,7 +193,7 @@ function packedSnow() {
 export function snowView(scene, camera, roads, reduced) {
   const group = new T.Group()
   scene.add(group, camera)
-  const trail = footsteps(group, roads)
+  const trail = footsteps(group, roads), pawTrail = pawSteps(group, roads)
   let writing
   const ball = snowballModel(), { geometry, material } = ball
   const hold = carryView(camera, ball)
@@ -177,6 +216,7 @@ export function snowView(scene, camera, roads, reduced) {
       (s.season === 3 || !!s.rocket || !!s.sparkler || !!s.lens || !!s.can || !!s.cracker || !!s.finds || !!s.food), slot, reduced)
     if (!group.visible) return
     trail(play)
+    pawTrail(play.paws)
     if (play.marks.length) writing ??= snowWriting(group, roads)
     writing?.(play)
     balls.count = powder.count = 0

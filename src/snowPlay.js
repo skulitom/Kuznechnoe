@@ -7,6 +7,7 @@ import { food, isFood, isRest, staysInHand } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
 import { fall } from './rooms.js'
 import { leavesAt, swingTime } from './throwPose.js'
+import { pawPrints } from './pawPrints.js'
 
 export const printLife = 20
 export const maxPrints = 256
@@ -68,6 +69,7 @@ const refusal = .42
 
 export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, impact = () => {}) {
   const prints = [], balls = [], bursts = [], marks = []
+  const paws = pawPrints(s, player, printLife)
   const tips = new Map()
   const previous = new Map()
   let struck, aimed
@@ -125,6 +127,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
   function clear() {
     if (prints.length) revision++
     prints.length = balls.length = bursts.length = marks.length = 0
+    paws.clear()
     tips.clear()
     previous.clear()
     struck = null
@@ -278,7 +281,8 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     }
     return ball.age > 5
   }
-  function step(dt, other) {
+  function step(dt, other, cats) {
+    const pawed = paws.step(dt, cats)
     const burning = !!s.sparkTime
     if (s.reaching && (s.mode !== 'walk' || s.swimming || player.climbing || s.wave)) releaseSparkler()
     if (burning) {
@@ -290,7 +294,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     time += dt
     if (s.season !== 3) {
       if (s.hasSnowball || s.snowball || balls.length || prints.length || bursts.length || marks.length) clear()
-      return burning || lifting
+      return burning || lifting || pawed
     }
     const old = revision, oldMarks = markRevision
     const walking = s.mode === 'walk'
@@ -326,7 +330,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     }
     const fading = (prints.length && time - prints[0].born > printLife - 7) ||
       (marks.length && (time - marks[0].born > markLife - 10 || time - marks.at(-1).born < 1.5))
-    return burning || !!moving || old !== revision || oldMarks !== markRevision ||
+    return burning || !!moving || pawed || old !== revision || oldMarks !== markRevision ||
       !!(fading && Math.floor(time * 12) !== Math.floor((time - dt) * 12))
   }
   // Powder thrown up where somebody lands.
@@ -338,7 +342,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
   const play = {
     // Snowmen, which get in the way of a snowball.
     men: null,
-    prints, balls, bursts, puff, step, action, use, clear, ground: player.snowGround, kick,
+    prints, paws, balls, bursts, puff, step, action, use, clear, ground: player.snowGround, kick,
     marks, lightSparkler, igniteSparkler, releaseSparkler, stowSparkler, takeInHand,
     get markRevision() { return markRevision },
     // Which way and how fast the last snowball left the hand, for friends.
@@ -353,7 +357,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     get refusal() { return refused < 0 ? 1 : Math.min(1, (time - refused) / refusal) },
     get climbing() { return player.climbing },
     status: () => ({
-      footprints: prints.length, held: !!s.snowball, available: !!s.hasSnowball, action: action() ?? null,
+      footprints: prints.length, pawprints: paws.prints.length, held: !!s.snowball, available: !!s.hasSnowball, action: action() ?? null,
       marks: marks.length, drawing: tips.has('local'), lastMark: marks.at(-1),
       flying: balls.map(({ x, y, z, remote }) => ({ x, y, z, remote })),
       bursts: bursts.length, hit: bursts.some(b => b.hit), hitYou: !!struck, kick: kick(),
