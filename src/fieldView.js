@@ -19,14 +19,18 @@ const leftGLSL = `
     float keep=left(range/limit);
     return clamp((keep-rank)/(.2*keep),0.,1.)*(1.-smoothstep(.72*limit,limit,range));
   }`
-// Stems give way to whoever walks through them.
+// Stems give way to whoever walks through them. Most are out of reach
+// of every walker, and a solo walk only needs one distance check.
 const partGLSL = `
   uniform vec3 walkers[${mostWalkers}];
   vec3 parted(vec2 foot,float high){
     vec2 push=vec2(0.); float down=0.;
     for(int i=0;i<${mostWalkers};i++){
+      if(walkers[i].z==0.)break;
       vec2 d=foot-walkers[i].xy;
-      float near=walkers[i].z*(1.-smoothstep(.1,.78,length(d)));
+      float r2=dot(d,d);
+      if(r2>=.78*.78)continue;
+      float near=1.-smoothstep(.1,.78,sqrt(r2));
       push+=normalize(d+vec2(.001,.0007))*near;
       down=max(down,near);
     }
@@ -559,7 +563,12 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
 
   function draw(camera, people = []) {
     const { x, y, z } = camera.position
-    for (let i = 0; i < mostWalkers; i++) people[i] ? walkers.value[i].set(people[i].x, people[i].z, 1) : walkers.value[i].set(0, 0, 0)
+    let count = 0
+    for (const p of people) {
+      if (p) walkers.value[count++].set(p.x, p.z, 1)
+      if (count === mostWalkers) break
+    }
+    if (count < mostWalkers) walkers.value[count].z = 0
     tend(x, z)
     const slope = viewSlope(camera, forward), winter = season.value.z > .5
     for (const plot of plots.values()) {

@@ -151,6 +151,17 @@ test('the grass near the walker is drawn, and gives way round a mushroom', () =>
   for (let i = 0; i < 80; i++) field.draw(camera, [])
   const [i, j] = plotOf(40, 40), plot = field.plots.get(plotKey(i, j))
   assert.ok(plot && plotGap(i, j, 40, 40) === 0)
+  // Grass and flowers stop looking for walkers at the first empty place.
+  const { walkers } = plot.near.material.uniforms
+  assert.equal(scene.children.find(o => o.name === 'dandelion').material.uniforms.walkers, walkers)
+  const people = walkers.value.map((_, i) => ({ x: 40 + i, z: 42 - i }))
+  field.draw(camera, people)
+  assert.deepEqual(walkers.value.map(v => v.toArray()), people.map(p => [p.x, p.z, 1]))
+  field.draw(camera, [people[0], null, people[2]])
+  assert.deepEqual(walkers.value[1].toArray(), [42, 40, 1])
+  assert.equal(walkers.value[2].z, 0)
+  field.draw(camera, [])
+  assert.equal(walkers.value[0].z, 0)
   const near = () => rows(plan.plot(i, j).tufts).filter(([x, , z]) => hypot(x - 40, z - 40) < .5).map(r => r[3])
   const before = Math.max(...near())
   field.part(40, 40, .5)
