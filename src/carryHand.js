@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { carrySway, pickupPose, pickupTime } from './carryMotion.js'
+import { contactTime, pickupView } from './pickupView.js'
 import { snowArm } from './snowArm.js'
 import { hanging } from './discModel.js'
 import { barrelRadius, betweenBarrels, binocularModel } from './binocularModel.js'
@@ -381,7 +382,7 @@ class HandGroup extends T.Group {
 }
 
 export function carryView(camera, ball) {
-  const tip = new T.Vector3(), sway = carrySway()
+  const tip = new T.Vector3(), sway = carrySway(), pickup = pickupView(camera)
   const sleeve = new T.MeshLambertMaterial({ userData: { held: true } })
   const group = new HandGroup()
   camera.add(group)
@@ -740,6 +741,7 @@ export function carryView(camera, ball) {
   }
   function draw(s, play, visible, slot, reduced) {
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food
+    pickup.reset()
     camera.userData.nozzle = null
     leftWay = 'left'
     const follow = !reduced && !cracker && !finds && !meal && play?.release < swingTime
@@ -1228,7 +1230,8 @@ export function carryView(camera, ball) {
     if (thrown >= 0 || reduced) free = 0
     free *= (1 - smooth(pull, 0, .27)) * (1 - Math.max(s.canReach || 0, s.sparkReach || 0, s.roastReach || 0))
     const entry = free && age < pickupTime && pickupPose(age, play.pickup, steady)
-    const opening = entry ? free * entry.open : 0
+    const origin = entry && play.pickupOrigin
+    const opening = origin && play.pickup !== 'more' ? free * .72 * (1 - smooth(age, .072, contactTime + .025)) : entry ? free * entry.open : 0
     const swayWeight = drift && free * (play.pickup === 'more' ? 1 : smooth(age, .12, pickupTime))
     // The spray valve and water pump already pose the fingers while held.
     if (!s.lens && way !== 'flick' && (arms.open || !can && shown.userData.way !== 'squirt')) letOpen(shown, Math.max(arms.open, opening, loosen))
@@ -1258,7 +1261,10 @@ export function carryView(camera, ball) {
         group.rotation.z += .1 * Math.sin(no * Math.PI * 5) * (1 - no)
       }
     }
-    if (entry) offset(entry, free, h, camera.aspect)
+    if (entry) {
+      offset(entry, free, h, camera.aspect)
+      if (origin) pickup.reach(group, shown, origin, age, play.pickup, free)
+    }
     if (swayWeight) offset(drift, swayWeight, h, Math.min(1, camera.aspect))
     if (together) {
       mealTurn.premultiply(group.quaternion)
