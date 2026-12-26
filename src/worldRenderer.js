@@ -71,8 +71,10 @@ export function worldLights({ scene, renderer, small, software }) {
 
 // Start measuring only once the world is built. A gap between frames may
 // just mean that the camera stopped moving, so count browser frames too.
-export function frameSizing({ renderer, camera, software, sharpest }, lake) {
-  const budget = frameBudget(sharpest())
+export function frameSizing({ renderer, camera, software, small, sharpest }, lake) {
+  let full = sharpest()
+  const budget = frameBudget(full)
+  const pixels = { width: 0, height: 0 }
   let tick = 0, drawnTick = 0, frameTime
   if (!software) requestAnimationFrame(function count(time) {
     tick++
@@ -101,18 +103,42 @@ export function frameSizing({ renderer, camera, software, sharpest }, lake) {
       lastYaw = yaw
       lastPitch = pitch
       lastTime = frameTime
-      if (budget.frame(consecutive, frameTime, fast)) resize()
+      if (budget.frame(consecutive, frameTime, fast)) {
+        if (small) resize()
+        else fitView()
+      }
       drawnTick = tick
     }
   }
 
+  // Reallocating an antialiased canvas can wait for every outstanding draw.
+  // On desktop keep the backing store through turns and stops. Draw into
+  // its lower left corner and scale just that rectangle to fill the app.
+  function fitView() {
+    const { width, height, style } = renderer.domElement
+    pixels.width = Math.min(width, Math.max(1, Math.floor(innerWidth * budget.ratio)))
+    pixels.height = Math.min(height, Math.max(1, Math.floor(innerHeight * budget.ratio)))
+    // Three rounds the viewport here but floors it after an offscreen pass.
+    // Keep both conversions on the same physical pixel at fractional DPI.
+    renderer.setViewport(0, 0, (pixels.width + .01) / full, (pixels.height + .01) / full)
+    style.transformOrigin = 'bottom left'
+    style.transform = pixels.width === width && pixels.height === height ? '' :
+      `scale(${width / pixels.width}, ${height / pixels.height})`
+  }
+
   function resize() {
     // setPixelRatio resizes the canvas too. Change both at once.
-    renderer.setDrawingBufferSize(innerWidth, innerHeight, software ? 0.55 : budget.fit(sharpest()))
+    full = sharpest()
+    const ratio = software ? 0.55 : budget.fit(full)
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, small || software ? ratio : full)
+    if (small || software) {
+      pixels.width = renderer.domElement.width
+      pixels.height = renderer.domElement.height
+    } else fitView()
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
     lake.refresh()
   }
 
-  return { beginFrame, resize }
+  return { beginFrame, resize, pixels }
 }

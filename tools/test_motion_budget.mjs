@@ -73,9 +73,9 @@ test('a stationary view restores even an ordinary slow-walk adjustment only once
   assert.equal(budget.frame(false, now += 400), false)
 })
 
-function display(t, software = false) {
+function display(t, { software = false, small = false, ratio = 1.5 } = {}) {
   let callback, now = 0
-  const sizes = []
+  const sizes = [], buffers = []
   const globals = { innerWidth: 800, innerHeight: 600, requestAnimationFrame: fn => { callback = fn } }
   for (const [key, value] of Object.entries(globals)) {
     const before = Object.getOwnPropertyDescriptor(globalThis, key)
@@ -85,11 +85,26 @@ function display(t, software = false) {
       else delete globalThis[key]
     })
   }
-  const renderer = { setDrawingBufferSize(width, height, ratio) { sizes.push(ratio) } }
+  const canvas = { width: Math.floor(innerWidth * ratio), height: Math.floor(innerHeight * ratio), style: {} }
+  const renderer = {
+    domElement: canvas,
+    setDrawingBufferSize(width, height, scale) {
+      buffers.push(scale)
+      canvas.width = Math.floor(width * scale)
+      canvas.height = Math.floor(height * scale)
+      if (small || software) sizes.push(scale)
+    },
+    setViewport(x, y, w, h) {
+      assert.deepEqual([x, y], [0, 0])
+      assert.equal(Math.round(w * ratio), Math.floor(w * ratio))
+      assert.equal(Math.round(h * ratio), Math.floor(h * ratio))
+      sizes.push(Math.floor(w * ratio) / innerWidth)
+    },
+  }
   const camera = { updateProjectionMatrix() {} }
-  const sizing = frameSizing({ renderer, camera, software, sharpest: () => 1.5 }, { refresh() {} })
+  const sizing = frameSizing({ renderer, camera, software, small, sharpest: () => ratio }, { refresh() {} })
   return {
-    sizes,
+    sizes, buffers, canvas, pixels: sizing.pixels,
     draw(state, ms = 33.34) {
       callback?.(now += ms)
       sizing.beginFrame(state)
@@ -128,9 +143,48 @@ for (const [motion, move] of [
 })
 
 test('software rendering keeps its fixed pixel ratio without a frame counter', t => {
-  const view = display(t, true)
+  const view = display(t, { software: true })
   view.resize()
   for (let i = 0; i < 120; i++) view.draw({ mode: 'walk', x: i / 4, z: 0, yaw: i, pitch: 0 })
   assert.equal(view.counting, false)
   assert.deepEqual(view.sizes, [.55])
+})
+
+test('repeated turns change the desktop viewport without reallocating the canvas', t => {
+  const view = display(t, { ratio: 1.25 })
+  globalThis.innerWidth = 853
+  globalThis.innerHeight = 479
+  view.resize()
+  const state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+  view.draw(state)
+  const { width, height, style } = view.canvas
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 16; j++) {
+      state.yaw += .1
+      view.draw(state)
+    }
+    assert.deepEqual(view.pixels, { width: 959, height: 538 })
+    assert.equal(style.transformOrigin, 'bottom left')
+    assert.equal(style.transform, `scale(${width / 959}, ${height / 538})`)
+    // A successful trial allows another one on the very next turn.
+    for (let j = 0; j < 19; j++) {
+      state.yaw += .1
+      view.draw(state, 24)
+    }
+    view.draw(state, 500)
+    assert.deepEqual(view.pixels, { width, height })
+    assert.equal(style.transform, '')
+  }
+  assert.deepEqual(view.buffers, [1.25])
+  globalThis.innerWidth = 1024
+  view.resize()
+  assert.equal(view.canvas.width, 1280)
+  assert.equal(view.pixels.width, 1280)
+})
+
+test('small touch screens continue to save memory by shrinking the drawing buffer', t => {
+  const view = display(t, { small: true })
+  for (let i = 0; i <= 16; i++) view.draw({ mode: 'walk', x: i / 4, z: 0, yaw: 0, pitch: 0 })
+  assert.deepEqual(view.buffers, [1.35])
+  assert.deepEqual(view.pixels, { width: 1080, height: 810 })
 })

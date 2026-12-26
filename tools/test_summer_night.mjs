@@ -126,7 +126,7 @@ test('fireflies drift in real woodland clearings on summer nights without flying
     tick(again, 0)
     assert.deepEqual(swarm.flying, again.flying)
     assert.ok(swarm.flying.length > 8 && !swarm.list.length)
-    render(swarm.list, {}, { getDrawingBufferSize: () => ({ y: 720 }) }, swarm.flying)
+    render(swarm.list, {}, { getCurrentViewport: () => ({ w: 720 }) }, swarm.flying)
     assert.ok(scene.children.filter(o => o.visible).every(o => o.isPoints))
     const first = swarm.flying[0].at.slice()
     tick(swarm, 2)

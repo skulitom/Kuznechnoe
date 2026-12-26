@@ -151,9 +151,9 @@ export function streetLighting(scene, lights, climate) {
     `,
   })
   const glows = new T.Points(geometry, material)
-  const viewport = new T.Vector2()
+  const viewport = new T.Vector4()
   glows.onBeforeRender = (renderer) => {
-    material.uniforms.screenHeight.value = renderer.getDrawingBufferSize(viewport).y
+    material.uniforms.screenHeight.value = renderer.getCurrentViewport(viewport).w
   }
   scene.add(glows)
   return { glows, field }

@@ -49,7 +49,7 @@ export function wormGeometry() {
 
 export function glowwormView(scene, prepare) {
   let bodies, halos, pools
-  const uniforms = { tall: { value: 720 } }, matrix = new T.Matrix4(), turn = new T.Quaternion(), Y = new T.Vector3(0, 1, 0), size = new T.Vector3(), at = new T.Vector3(), buffer = new T.Vector2()
+  const uniforms = { tall: { value: 720 } }, matrix = new T.Matrix4(), turn = new T.Quaternion(), Y = new T.Vector3(0, 1, 0), size = new T.Vector3(), at = new T.Vector3(), buffer = new T.Vector4()
   function make() {
     const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
     prepare(material)
@@ -100,7 +100,7 @@ export function glowwormView(scene, prepare) {
       return
     }
     if (!bodies) make()
-    uniforms.tall.value = renderer.getDrawingBufferSize(buffer).y
+    uniforms.tall.value = renderer.getCurrentViewport(buffer).w
     const spots = halos.geometry.attributes.position, lit = halos.geometry.attributes.lit
     let n = 0, m = 0
     for (const f of flying) {

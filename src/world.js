@@ -743,7 +743,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   let streetView
   const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
-  const { beginFrame, resize } = frameSizing(display, lake)
+  const { beginFrame, resize, pixels } = frameSizing(display, lake)
   let movingWindows = false
   // The panorama comparison supplies only the camera state and time.
   function render(state, time, features = {}) {
@@ -813,7 +813,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showPoints?.draw(marks, slot, innerHeight, pointing, time)
     // Use physical pixels and the final lens, including binoculars and seated views.
     climate.flashlight.value.set(
-      canvas.width / 2, canvas.height / 2, 2 / (canvas.height * camera.projectionMatrix.elements[5]),
+      pixels.width / 2, pixels.height / 2, 2 / (pixels.height * camera.projectionMatrix.elements[5]),
       mode === 'walk' && state.flashlight ? 1 : 0,
     )
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
@@ -824,14 +824,14 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (software) movingWindows = !indoors && (driftingSmoke || movingYards || draining || climate.windowTime.value >= 0 && nearHouse(x, z) < 40)
     gatherMist(state, camera, indoors, time, reduced)
     if (shopLamps.gather(scene, state)) changePrograms(renderer, scene, camera, shopLamps.wired)
-    showHearths(mode === 'walk' || !at ? hearth?.fires : null, camera, time, Math.min(.1, Math.max(0, time - (burned ?? time))), canvas.height, state.weather === 'thunderstorm' ? 1.6 : 1)
+    showHearths(mode === 'walk' || !at ? hearth?.fires : null, camera, time, Math.min(.1, Math.max(0, time - (burned ?? time))), pixels.height, state.weather === 'thunderstorm' ? 1.6 : 1)
     burned = time
     showLightning(state.weather === 'thunderstorm' ? state.lightning : null)
     showNewYear(state, time)
     drawnAt = time
-    showSplash?.draw(time, climate.daylight.value, canvas.height * camera.projectionMatrix.elements[5] / 2)
+    showSplash?.draw(time, climate.daylight.value, pixels.height * camera.projectionMatrix.elements[5] / 2)
     if (toys?.bubbles.length || toys?.drops.length) showToys ??= toyView(scene)
-    if (toys) showToys?.draw(toys, climate.daylight.value, canvas.height * camera.projectionMatrix.elements[5] / 2)
+    if (toys) showToys?.draw(toys, climate.daylight.value, pixels.height * camera.projectionMatrix.elements[5] / 2)
     const casts = mode === 'walk' && !at && state.food === rodId && !state.wave && !state.binoculars && !cats.petting && !(state.fling < Infinity)
     if (casts || others?.some(p => p.line)) showLines ??= fishView(scene, camera, reduced)
     showLines?.draw(casts ? { line: { ...state.line }, ...showSnow.tackle() } : null, visitors.flatMap(({ visible, userData: { slot, tackle } }) => {
@@ -845,7 +845,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     cliffs.focus(camera.position)
     showHike.update(camera.position)
     lovers.update(camera.position)
-    updateTrain(camera.position, state, camera.projectionMatrix.elements[5] * Math.max(1, canvas.height / 1080))
+    updateTrain(camera.position, state, camera.projectionMatrix.elements[5] * Math.max(1, pixels.height / 1080))
     updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)
     updateOffice(camera.position, state)
@@ -887,7 +887,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     lake.tick(time, state)
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
-    limitRidges(mode === 'walk' ? camera.position : null, canvas.height, camera.projectionMatrix.elements[5])
+    limitRidges(mode === 'walk' ? camera.position : null, pixels.height, camera.projectionMatrix.elements[5])
     // The mirror lacked the same.
     if (queue.news) {
       queue.news = false
@@ -896,7 +896,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const profile = window.walkProfiler
     profile?.submit()
     renderer.render(scene, camera)
-    profile?.submitted(renderer.info.render, canvas)
+    profile?.submitted(renderer.info.render, pixels)
     if (mode === 'walk') furnishAhead?.(camera.position)
     showPoints?.look(marks)
     tv.project(state, visitors)
