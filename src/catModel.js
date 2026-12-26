@@ -69,6 +69,19 @@ function sculpt(parent, material, name) {
   return { add, oval, line, finish }
 }
 
+export function birchSprig(parent, material) {
+  const twig = sculpt(parent, material, 'sprig')
+  twig.line(0x744022, .006, [-.155, .004, -.012], [-.07, -.006, 0], [0, 0, 0], [.09, -.007, .008], [.166, .019, .013])
+  twig.line(0x834c24, .004, [.1, -.005, .009], [.136, -.029, .013], [.158, -.032, .016])
+  twig.oval(0xb76219, .164, -.032, .016, .036, .016, .005, -.21)
+  twig.oval(0xf1af36, .164, .023, .012, .04, .018, .005, .52)
+  twig.oval(0xda8023, -.15, -.005, -.01, .028, .013, .005, .57)
+  const mesh = twig.finish()
+  mesh.name = 'birch sprig'
+  mesh.position.set(0, -.039, .111)
+  return mesh
+}
+
 function contact(root) {
   const geo = new T.RingGeometry(0, 1, 32, 9)
   const p = geo.attributes.position, rgba = []
@@ -419,19 +432,6 @@ export function catModel(root, coat, material, name) {
   lick.oval(0xe58d8b, 0, -0.05, 0.116, 0.009, 0.013, 0.005)
   const tongue = lick.finish()
   let sprig
-  function makeSprig() {
-    const twig = sculpt(neck, material, 'sprig')
-    twig.line(0x744022, .006, [-.155, .004, -.012], [-.07, -.006, 0], [0, 0, 0], [.09, -.007, .008], [.166, .019, .013])
-    twig.line(0x834c24, .004, [.1, -.005, .009], [.136, -.029, .013], [.158, -.032, .016])
-    twig.oval(0xb76219, .164, -.032, .016, .036, .016, .005, -.21)
-    twig.oval(0xf1af36, .164, .023, .012, .04, .018, .005, .52)
-    twig.oval(0xda8023, -.15, -.005, -.01, .028, .013, .005, .57)
-    const mesh = twig.finish()
-    mesh.name = 'birch sprig'
-    mesh.position.set(0, -.039, .111)
-    return mesh
-  }
-
   const inverse = new T.Matrix4()
   const delay = (iris % 71) * .092
   return (time, look, tilt, rub, phase, rise, stride, cycle, forward = 1, bend = 0, mood = calm, reduced = false) => {
@@ -474,7 +474,7 @@ export function catModel(root, coat, material, name) {
     }
     const wink = (time + delay) % 4.7
     const blink = smoothstep(wink, 2.3, 2.39) * (1 - smoothstep(wink, 2.42, 2.58))
-    if (mood.sprig && !sprig) sprig = makeSprig()
+    if (mood.sprig && !sprig) sprig = birchSprig(neck, material)
     if (sprig) {
       sprig.visible = !!mood.sprig
       sprig.rotation.z = .08 * walk * Math.sin(beat + .4)

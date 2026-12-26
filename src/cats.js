@@ -2,8 +2,8 @@ import * as T from 'three'
 import { raining } from './conditions.js'
 import { inRange } from './disturbance.js'
 import { stepwise } from './frameBudget.js'
-import { catLighting, catModel, petModel, strideLength, trotLength, turnRadius } from './catModel.js'
-import { acts, angling, carry, comfort, dash, doze, fright, groom, interest, irritated, keen, lie, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
+import { birchSprig, catLighting, catModel, petModel, strideLength, trotLength, turnRadius } from './catModel.js'
+import { acts, angling, carry, comfort, dash, doze, fright, give, groom, interest, irritated, keen, lie, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
 import { catCall, cries, cryKinds, mouthAt } from './catVoice.js'
 import { catPaths, junctions } from './catPaths.js'
 import { pathLift } from './footpaths.js'
@@ -120,7 +120,7 @@ function living(c, roll) {
   }
   c.say = (kind, hush = 16) => {
     // Not in its sleep, nor with a paw in its mouth, nor with a bird in view.
-    if (c.act === carry || c.act === groom || c.act === nuzzle || c.hush > 0 || c.cry || c.sleep > .3 || c.wash > .1 || c.act === wash || c.act === stalk) return
+    if (c.act === carry || c.act === give || c.act === groom || c.act === nuzzle || c.hush > 0 || c.cry || c.sleep > .3 || c.wash > .1 || c.act === wash || c.act === stalk) return
     c.utter(10 * ((Math.floor(c.said / 10) + 1) % 100) + cryKinds.indexOf(kind))
     c.hush = hush * (.8 + .5 * roll())
     c.news = true
@@ -134,7 +134,7 @@ function living(c, roll) {
   c.pose = (dt, { rest = 0, speed = 0, petting, wiggle = 0, up = 0, dip = 0 }) => {
     c.hush = Math.max(0, c.hush - dt)
     c.pace = speed
-    c.sprig = c.act === carry && !petting
+    c.sprig = (c.act === carry || c.act === give && c.giving < .48) && !petting
     if (c.cry) {
       c.cry.t += dt
       if (c.cry.t > 1.2 * cries[c.cry.kind].seconds / c.cry.pitch) c.cry = null
@@ -211,7 +211,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   // Off the path: a visit to somebody, or the place that the host has told.
   let visit = null, led = null, over = 0, level = 0, sampled = null, spy = roll()
   let shy = 0, scared = 0, met = 0, sated = 0, regard = null, chaser = null, sky = {}
-  let listening, nextWhistle, lookForRest
+  let listening, nextWhistle, lookForRest, giftWait = 0
   reset()
   const walk = dusk[c.name]
   if (walk) {
@@ -247,6 +247,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     c.low = null
     c.duck = c.dip = 0
     c.sprig = false
+    c.giving = 0
     sated = 12 + 40 * roll()
   }
 
@@ -636,6 +637,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     met = Math.max(0, met - dt)
     sated = Math.max(0, sated - dt)
     nextWhistle = Math.max(0, nextWhistle - dt)
+    giftWait = Math.max(0, giftWait - dt)
     const say = (kind, hush) => { if (!hushed()) c.say(kind, hush) }
     if (petting || scared || upset(c.act)) listening = null
     if (petting) return
@@ -679,13 +681,28 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
 
     for (const k of people) {
       const food = !!offered(k.p) || angling(k.p), far = distance(k, c)
-      if (far > 17 || (shy && !(food && shy < 40))) continue
-      const w = welcome(towards(k), { still: k.still, crouch: k.p.crouch > .5, food })
+      if (far > 20 || (shy && !(food && shy < 40))) continue
+      const known = towards(k)
+      // Familiar footsteps carry across a yard. Wait for the walker to
+      // slow down, and check the whole approach before calling out.
+      const greeted = known.trust >= 21 && far > 5 && k.speed < 2 && c.act === sit &&
+        !raining(sky.weather) && !regard && far <= 14 + known.trust * .075
+      const w = greeted ? { reach: 20, rate: 1.6 } : welcome(known, { still: k.still, crouch: k.p.crouch > .5, food })
       if (!w || far > w.reach || roll() > w.rate * dt || !reachable(k)) continue
       const company = others.filter(o => o !== c && o.visits(k)).length
       if (company > (food ? 2 : 1) || !clear([c.x, c.z], within(k))) continue
-      call(k, interest(towards(k), roll))
-      if (roll() < .3 + .7 * c.nature.chatty) say(offered(k.p) ? 'plea' : roll() < .55 ? 'trill' : 'mew')
+      call(k, interest(known, roll))
+      if (greeted) {
+        visit.recognised = true
+        if (known.trust >= 42 && !giftWait && !food && sky.season !== 3 && sky.weather === 'clear' &&
+            (c.surface === 'grass' || c.surface === 'gravel') && roll() < .34) {
+          visit.pickUp = 1.3
+          giftWait = 180
+        } else {
+          c.hush = 0
+          say('trill')
+        }
+      } else if (roll() < .3 + .7 * c.nature.chatty) say(offered(k.p) ? 'plea' : roll() < .55 ? 'trill' : 'mew')
       return
     }
     // A sparrow on the ground is worth a try. Looking out for one twice a second is enough.
@@ -758,7 +775,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     const v = visit, { k } = v, d = distance(k, c), say = (kind, hush) => { if (!hushed()) c.say(kind, hush) }
     // Nobody walks away from a piece of sausage in a hurry.
     v.left -= petting ? 0 : offered(k.p) || angling(k.p) ? .4 * dt : dt
-    if (!petting && (v.left <= 0 || d > 14 || v.track.length > 170 || !reachable(k))) {
+    if (!petting && (v.left <= 0 || d > (v.recognised ? 22 : 14) || v.track.length > 170 || !reachable(k))) {
       const lost = v.left > 0 || d > behind
       part()
       if (lost && roll() < .5 * c.nature.chatty) say('meow')
@@ -783,7 +800,19 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       }
       c.news = true
     }
+    if (petting || offered(k.p)) {
+      v.pickUp = 0
+      if (c.act === carry || c.act === give) c.become(sit)
+    }
     if (!v.near) return
+    v.recognised = false
+    if (c.act === carry) c.become(give)
+    if (c.act === give) {
+      if (c.giving < .9) return
+      c.become(sit)
+      c.hush = 0
+      say('trill')
+    }
     v.beside += dt
     if (petting) v.beside = v.asked = 0
     // Where somebody fishes through the ice, it sits down by the hole with them.
@@ -1052,6 +1081,12 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       }
     } else {
       const { k, way } = visit, d = distance(k, c)
+      if (visit.pickUp > 0) {
+        rest = 1
+        visit.pickUp -= dt
+        if (visit.pickUp < .45) c.become(carry)
+        return tread(s, null, 0, dt, petting, { dip: visit.pickUp < .93 && visit.pickUp > .4 ? 1 : 0 })
+      }
       while (way.length > 1 && Math.hypot(way[0][0] - c.x, way[0][1] - c.z) < .22) visit.track.push(way.shift())
       if (visit.aside) {
         to = visit.aside
@@ -1089,7 +1124,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     const turn = far > 1e-7 ? wrap(Math.atan2(dx, dz) - c.heading) : petting || c.low && rest || (d < 6 && Math.abs(look) > 1 && c.lie < .1 && !c.wash) ? look : 0
     const wasUp = c.rise > 0
     // Flat on the ground, but on its feet.
-    const low = (c.act === stalk || c.act === carry || visit?.pick && visit.pause < 1.65) && !petting
+    const low = (c.act === stalk || c.act === carry || c.act === give || visit?.pickUp > 0 || visit?.pick && visit.pause < 1.65) && !petting
     c.rise = clamp(c.rise + dt * (rest && !low && (speed < .08 || petting) ? -2.3 : c.lie < .25 ? 1.95 : 0), 0, 1)
     const rate = petting ? 8 : rest ? 2.4 : 5.5 * smooth(c.rise, .05, .61)
     yawRate = damp(yawRate, clamp(turn * 7, -rate, rate), 14, dt)
@@ -1108,6 +1143,15 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       ground(step)
     }
     steps(step, rest && !turn ? 0 : pivot * turnRadius, dt)
+    // The shared give pose also tells friends when the sprig leaves the mouth.
+    if (c.act === give && !petting) {
+      c.giving += dt
+      more = { dip: c.giving < .57 ? 1 : 0 }
+      if (c.giving >= .48 && c.giving - dt < .48) {
+        const x = c.x + .34 * Math.sin(c.heading), z = c.z + .34 * Math.cos(c.heading)
+        c.gift = { x, z, y: Math.max(land.level(x, z), c.y) + .022, yaw: c.heading, left: 60 }
+      }
+    } else c.giving = 0
     const sinks = footing(dt), posed = c.pose(dt, { rest, speed, petting, ...more })
     return posed || sinks || petting || wasUp || c.rise > 0 || glancing || Math.abs(pivot) > .001
   }
@@ -1467,6 +1511,10 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     }
     for (const c of roaming) {
       if (here && distance(s, c) < sight) about = true
+      if (c.gift && (c.gift.left -= dt) <= 0) {
+        c.gift = null
+        redraw = true
+      }
       const moving = c.move(people, dt, stroke?.cat === c || !!c.friend, roaming, { lead, now: s, hushed })
       heard(c)
       if (moving) c.standing()
@@ -1556,6 +1604,15 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     // Only build models in sight. Animate neighbours before a close-up
     // changes the camera, keeping the petted cat in focus throughout.
     for (const c of all) {
+      if (c.gift && s.mode === 'walk' && !s.target && distance(c.gift, s) < 24) {
+        const g = c.gift
+        const twig = c.dropped ??= birchSprig(scene, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
+        twig.name = 'gift from ' + c.name
+        twig.visible = true
+        twig.position.set(g.x, g.y, g.z)
+        twig.rotation.set(-Math.PI / 2, g.yaw, 0, 'YXZ')
+        twig.scale.setScalar(Math.min(1, g.left))
+      } else if (c.dropped) c.dropped.visible = false
       const visible = s.mode === 'walk' && !s.target && outNow(c, s) && distance(s, c) < sight &&
         (c !== nyusha || (s.stairStep === flatStep && !!flatRoom(s.x, s.z))) &&
         (!c.hidden || inView(c, s, land.level(s.x, s.z)))

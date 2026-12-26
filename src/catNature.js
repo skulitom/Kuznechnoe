@@ -44,8 +44,8 @@ export const natures = Object.fromEntries([
 ].map(([name, bold, chatty, lazy, pitch, voice, bend]) => [name, { bold, chatty, lazy, pitch, voice, bend }]))
 
 // The numbers go to friends. Append new actions so older walks keep their meaning.
-export const acts = ['sit', 'wash', 'lie', 'doze', 'stretch', 'dash', 'stalk', 'irritated', 'startled', 'groom', 'nuzzle', 'carry']
-export const [sit, wash, lie, doze, stretch, dash, stalk, irritated, startled, groom, nuzzle, carry] = acts.keys()
+export const acts = ['sit', 'wash', 'lie', 'doze', 'stretch', 'dash', 'stalk', 'irritated', 'startled', 'groom', 'nuzzle', 'carry', 'give']
+export const [sit, wash, lie, doze, stretch, dash, stalk, irritated, startled, groom, nuzzle, carry, give] = acts.keys()
 export const stretching = 1.9
 
 const between = (random, low, high) => low + (high - low) * random()

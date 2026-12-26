@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Scene, Vector3 } from 'three'
+import { cats, neighbourhoodCats } from '../src/cats.js'
+import { readCats } from '../src/sharedCats.js'
+
+const home = cats[0], flat = () => 0, dt = 1 / 30
+function street(trust, open = () => true) {
+  const scene = new Scene(), pets = neighbourhoodCats(scene, flat, null, () => .01)
+  const s = { mode: 'walk', x: home.x, z: home.z + 15, season: 1, timeOfDay: 'daytime', weather: 'clear', yaw: 0, pitch: .2 }
+  pets.explore({ open, trust: { get: name => name === home.name ? trust : 0 } })
+  const run = (seconds, each) => {
+    let before = pets.at(0)
+    for (let i = 0; i < seconds / dt; i++) {
+      pets.step(s, dt)
+      const c = pets.roaming[0]
+      assert.ok(Math.hypot(c.x - before.x, c.z - before.z) < .103)
+      before = pets.at(0)
+      each?.(c, i)
+    }
+    return pets.roaming[0]
+  }
+  return { s, run, pets, scene }
+}
+
+test('Ryzhik recognises a familiar walker across the yard and checks for obstacles before trotting over', () => {
+  assert.ok(!street(0).run(4).away)
+  assert.ok(!street(75, (x, z) => z < home.z + 7).run(4).away)
+  const t = street(22), calls = []
+  const c = t.run(4, () => calls.push(...t.pets.words.map(w => w.kind)))
+  assert.ok(c.away && c.pace > 2 && c.tail > .95)
+  assert.deepEqual(calls, ['trill'])
+  t.s.swimming = true
+  t.run(12)
+  assert.ok(!c.away && !c.gift)
+})
+
+test('a trusted visitor gets a leafy sprig at their feet and a friend sees it too', () => {
+  const { pets, s, run, scene } = street(48), guest = neighbourhoodCats(new Scene(), flat)
+  let pickedUp = false, carried = false
+  const c = run(13, (cat, i) => {
+    if (!cat.sprig && cat.dip > .8) pickedUp = true
+    if (cat.sprig && cat.pace > 2) carried = true
+    if (i % 3 === 0) for (const packet of pets.news()) guest.hear(readCats(packet), s, i === 0)
+    guest.step(s, dt, [], false)
+  })
+  assert.ok(pickedUp && carried && !c.sprig && guest.roaming[0].gift)
+  assert.ok(Math.hypot(s.x - c.gift.x, s.z - c.gift.z) < 1)
+  const draw = () => pets.draw(s, 13, new Vector3(s.x, 1.7, s.z), new Vector3(), 60, false, 1.6)
+  draw()
+  const gift = scene.getObjectByName('gift from Ryzhik')
+  assert.ok(gift?.visible)
+  run(62)
+  draw()
+  assert.ok(!c.gift && !gift.visible)
+})
+
+test('a fright interrupts a present without leaving it at the player’s feet', () => {
+  const { pets, run } = street(60)
+  const c = run(4)
+  assert.ok(c.sprig)
+  pets.disturb({ kind: 'blast', x: c.x, y: c.y, z: c.z + 1, radius: 8 })
+  run(10)
+  assert.ok(!c.sprig && !c.gift)
+})

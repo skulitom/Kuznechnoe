@@ -622,7 +622,8 @@ test('friends see a cat creep, and a pose that their page does not know is a cat
   send(stalk)
   pets.step(s, tick, [], false)
   assert.equal(cat().doing, 'stalk')
-  send(acts.length + 3)
+  assert.ok(acts.length < 16)
+  send(15) // Highest pose allowed on the wire.
   pets.step(s, tick, [], false)
   assert.equal(cat().doing, 'sit')
   assert.ok(springs > 1)
