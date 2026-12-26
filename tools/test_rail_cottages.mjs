@@ -14,9 +14,9 @@ const batch = () => {
   const faces = []
   return { faces, face: (points, tint, uv) => faces.push({ points, tint, uv }) }
 }
-const boards = batch(), brick = batch(), solid = batch(), roofs = [], boxes = []
+const boards = batch(), brick = batch(), solid = batch(), roofs = [], boxes = [], flues = []
 railCottages({
-  H, brick, solid, frame(...args) {
+  H, brick, solid, tops: { flues }, frame(...args) {
     const f = frame(...args)
     return { ...f, box: (u, h, v, w, dy, d) => boxes.push({ centre: f.local(u, h, v), w, dy, d }) }
   },
@@ -65,6 +65,17 @@ test('boarded gables reach both roof peaks and each vent has four sloping louvre
   }
   const blades = solid.faces.filter(({ points: [a, b, c] }) => near(a.distanceTo(b), .42) && c.y < b.y)
   assert.equal(blades.length, 4 * cottages.length)
+})
+
+test('the smoke starts inside the mouth of every fitted chimney', () => {
+  assert.equal(flues.length, cottages.length)
+  const openings = solid.faces.filter(f => f.tint === 0x211e1c)
+  assert.equal(openings.length, flues.length)
+  for (const [i, { points }] of openings.entries()) {
+    const centre = points[0].clone().lerp(points[2], .5)
+    assert.ok(near(centre.x, flues[i].x) && near(centre.z, flues[i].z))
+    assert.ok(near(flues[i].y, centre.y + .172))
+  }
 })
 
 test('each chimney has four flashed sides meeting the pitch and level brick courses', () => {

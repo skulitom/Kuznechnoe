@@ -94,7 +94,7 @@ function timberDoor({ frame, rod, garageBatches }, site, p, trim) {
   }
 }
 
-function chimney({ solid, brick }, p, { w, d, eave, rise }) {
+function chimney({ solid, brick, tops }, p, { w, d, eave, rise }) {
   const u = w * .14, v = d * .22, peak = eave + rise
   const roof = x => peak - 2 * rise * (u + x) / w
   const cap = peak + .77, collar = roof(-.17) + .14
@@ -117,6 +117,7 @@ function chimney({ solid, brick }, p, { w, d, eave, rise }) {
     band(.108, .1, .108, -.072, 0x342e29)
   }
   solid.face(corners.map(([a, b]) => edge(a, b, cap - .072, .108)), 0x211e1c)
+  tops?.flues?.push(p(u, cap + .1, v))
 }
 
 function cottage(context, site, i) {
