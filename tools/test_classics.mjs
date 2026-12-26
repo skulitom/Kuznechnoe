@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { cards, classicDisplays, classics, packs } from '../src/classicRange.js'
 import { paintLater } from '../src/latePaint.js'
 import { classicPrint, prepareClassics } from '../src/classicPrint.js'
+import { classicStock } from '../src/classicShelves.js'
 import { groceryShelves } from '../src/marketShelves.js'
 import { installMarket } from '../src/marketInterior.js'
 import { installSunShop } from '../src/sunInterior.js'
@@ -115,6 +116,33 @@ test('approaching the supermarket fits one shelf at a time and entering finishes
     for (const key of ['printRect', 'span', 'gloss'])
       assert.deepEqual(mesh.geometry.attributes[key]?.array, expected.geometry.attributes[key]?.array)
   }
+})
+
+test('copies of a tin keep their own lighting, pose and removable parts in each layer', () => {
+  const parent = new THREE.Group()
+  const stock = classicStock(parent, surface, {}, 'Tins')
+  stock.place('sgush', 1, 1, 2, 0, { gain: 1 })
+  stock.place('sgush', 2, 1, 2, Math.PI / 2, { gain: 0.5, flat: true })
+  stock.place('sgush', 3, 1, 2, 0, { under: true })
+  stock.place('sgush', 4, 1, 2, 0, { back: true })
+  stock.place('sgush', 5, 1, 2, 0, { back: true, under: true })
+  stock.finish()
+  const mesh = shape => parent.getObjectByName('Tins · ' + shape)
+  const front = [mesh('sleeve'), mesh('rim'), mesh('top')]
+  const positions = part => Array.from({ length: part.count }, (_, i) => part.instanceMatrix.getComponent(i, 12))
+  const flat = Math.fround(2 + packs.tin.size[1] / 2)
+  assert.deepEqual(front.map(positions), [[1, flat, 3], [1, flat, 3], [1, flat, 4]])
+  assert.deepEqual(positions(mesh('sleeve, back')), [4, 5])
+  const { instanceColor } = front[0]
+  assert.deepEqual([instanceColor.getX(0), instanceColor.getX(1)], [1, 0.5])
+  const { goods } = allStalls().find(shop => shop.parent === parent)
+  assert.equal(goods[1].open, true)
+  assert.equal(goods[1].h, packs.tin.size[2] / 2)
+  const original = parent.children.map(part => part.instanceMatrix.array.slice())
+  goods[1].take(true)
+  assert.deepEqual(front.map(positions), [[1, 0, 3], [1, 0, 3], [1, 0, 4]])
+  goods[1].take(false)
+  assert.deepEqual(parent.children.map(part => part.instanceMatrix.array), original)
 })
 
 test('every classic has its own packet and price card on one sheet', () => {

@@ -107,9 +107,13 @@ function finishMaterial(map, side) {
 export function packages(parent, name, map, side = new T.Vector4()) {
   const batches = new Map(), meshes = new Map()
   // Each part answers with its place in the batch, to be found again later.
-  function add(shape, item) {
-    if (!batches.has(shape)) batches.set(shape, [])
-    return [shape, batches.get(shape).push(item) - 1]
+  // A multi-part package shares one position between its parts, and the
+  // parts themselves between copies. Simple packages supply both at once.
+  function add(shape, item, part = item) {
+    if (!batches.has(shape)) batches.set(shape, { items: [], parts: [] })
+    const { items, parts } = batches.get(shape)
+    parts.push(part)
+    return [shape, items.push(item) - 1]
   }
   // Several thousand packs can share a shape. Write the attributes with
   // the matrices, and only attach the mesh once all its packs are ready.
@@ -117,7 +121,7 @@ export function packages(parent, name, map, side = new T.Vector4()) {
     const material = finishMaterial(map, side), full = [0, 1]
     const obj = new T.Object3D(), tint = new T.Color()
     obj.rotation.order = 'YXZ'
-    for (const [shape, list] of batches) {
+    for (const [shape, { items: list, parts }] of batches) {
       const geo = shapes[shape]
       if (!geo.hasAttribute('normal')) geo.computeVertexNormals()
       const printed = !bare?.has(shape)
@@ -129,16 +133,16 @@ export function packages(parent, name, map, side = new T.Vector4()) {
       mesh.name = name + ' · ' + shape
       for (let i = 0; i < list.length; i++) {
         if (i && i % 256 === 0) yield
-        const v = list[i]
-        gloss[i] = v.gloss * v.gain
-        if (printed) rect.set(v.uv, i * 4)
-        span.set(v.span ?? full, i * 2)
-        obj.position.set(v.x, v.y, -v.d)
+        const v = list[i], part = parts[i]
+        gloss[i] = part.gloss * v.gain
+        if (printed) rect.set(part.uv, i * 4)
+        span.set(part.span ?? full, i * 2)
+        obj.position.set(v.x, v.y + (part.bottom ?? 0), -v.d)
         obj.rotation.set(v.tilt ?? 0, v.angle, 0)
-        obj.scale.set(...v.scale)
+        obj.scale.set(...part.scale)
         obj.updateMatrix()
         mesh.setMatrixAt(i, obj.matrix)
-        mesh.setColorAt(i, tint.set(v.tint ?? 0xffffff).multiplyScalar(v.gain))
+        mesh.setColorAt(i, tint.set(part.tint ?? 0xffffff).multiplyScalar(v.gain))
       }
       parent.add(mesh)
       meshes.set(shape, mesh)

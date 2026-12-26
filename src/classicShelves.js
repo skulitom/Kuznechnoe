@@ -133,28 +133,25 @@ export const labelled = { tin: 0.05, jar: 0.17, glass: 0.153, pet: 0.385, milk: 
 export const body = { tin: 'rim', jar: 'jar', glass: 'bottle', pet: 'pet', milk: 'milk', drum: 'rim' }
 const distant = new Set(['pillow', 'sleeve', 'jar', 'pet', 'milk', 'bottle'])
 
+// Keep only the parts that belong to this copy when the shelves are finished.
+const takePack = (hide, parts) => gone => hide(parts, gone)
+
 export function classicStock(parent, surface, { label }, name) {
   const { map, slots } = classicPrint(surface)
   const packs = packages(parent, name, map), shop = stall(parent)
   let seed = 1954
   const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647
 
-  // One package, by the middle of its base. `flat` lays it face up with its
-  // foot towards the shopper. Packages at the back or under others leave out
-  // what is hidden.
-  function place(key, x, y, d, angle, { gain = 0.95, flat = false, back = false, under = false } = {}) {
+  // All copies of a product share their parts. The back rows and the lower
+  // layers in a stack each leave out different details that nobody can see.
+  const patterns = Array.from({ length: 4 }, () => new Map())
+  function pattern(key, back, under) {
     const { wrap: uv, pack: { shape, size, face }, tint = 0xb9bcba, lid = 0xb9bcba } = slots.get(key)
-    const [w, h, depth] = size, parts = []
-    shop.offer(key, x, y, d, flat ? [w, depth, h] : size, { angle, open: flat, behind: back || under, take: gone => packs.hide(parts, gone) })
-    if (flat) {
-      x += Math.sin(angle) * h / 2
-      d -= Math.cos(angle) * h / 2
-      y += depth / 2
-    }
-    const tilt = flat ? -Math.PI / 2 : 0
-    const add = (part, scale, bottom = 0, more) => parts.push(packs.add(back && distant.has(part) ? part + ', back' : part, {
-      x, y: y + bottom, d, angle, tilt, scale, gain, gloss: gloss[part], uv, ...more,
-    }))
+    const [w, h, depth] = size, pieces = []
+    const add = (part, scale, bottom = 0, { span, tint = 0xffffff } = {}) => pieces.push({
+      shape: back && distant.has(part) ? part + ', back' : part,
+      scale, bottom, gloss: gloss[part], uv, span, tint: new T.Color(tint),
+    })
     // Lids and stoppers, by the height of the top, the width and the depth.
     const top = (height, wide, tint) => under || add('top', [wide, 0.001, wide], height, { tint })
     const cap = (height, wide, tall, tint) => add('cap', [wide, tall, wide], height - tall, { tint })
@@ -181,6 +178,25 @@ export function classicStock(parent, surface, { label }, name) {
       top(h, w * 1.01, 0xf3efe4)
       top(h + 0.0015, w * 0.35, 0x6e5a44)
     }
+    return { size, pieces }
+  }
+
+  // One package, by the middle of its base. `flat` lays it face up with its
+  // foot towards the shopper.
+  function place(key, x, y, d, angle, { gain = 0.95, flat = false, back = false, under = false } = {}) {
+    const variants = patterns[(back ? 1 : 0) + (under ? 2 : 0)]
+    let style = variants.get(key)
+    if (!style) variants.set(key, style = pattern(key, back, under))
+    const { size, pieces } = style
+    const [w, h, depth] = size, parts = new Array(pieces.length)
+    shop.offer(key, x, y, d, flat ? [w, depth, h] : size, { angle, open: flat, behind: back || under, take: takePack(packs.hide, parts) })
+    if (flat) {
+      x += Math.sin(angle) * h / 2
+      d -= Math.cos(angle) * h / 2
+      y += depth / 2
+    }
+    const at = { x, y, d, angle, tilt: flat ? -Math.PI / 2 : 0, gain }
+    for (let i = 0; i < pieces.length; i++) parts[i] = packs.add(pieces[i].shape, at, pieces[i])
   }
 
   function ticket(key, x, y, d, w, h, nx, nd) {
