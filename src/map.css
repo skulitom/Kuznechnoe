@@ -223,6 +223,12 @@
   }
 }
 @media (max-width: 420px) {
+  /* Clear of the scale on its left and the line about the map's makers on its right. */
+  #bezel b {
+    left: 37%;
+    padding: 0 12px 2px;
+    font-size: 14px;
+  }
   #app[data-mode='map'] #elevation {
     display: none;
   }
