@@ -31,9 +31,10 @@ export default `
 39 115 166 kosichka krab rollton bigbon sosiski salo seld skumbria kalmar arahis rest-kosichka rest-krab rest-rollton rest-bigbon rest-sosiski rest-kalmar rest-arahis
 73 73 67 doktor lyubit molochnaya servelat
 82 75 75 sgush varenka kakao indian pele rest-sgush rest-varenka rest-kakao
-59 55 83 lasunka
-43 63 65 sovcup stakan
-50 64 83 lakomka
+59 55 56 lasunka
+43 63 65 sovcup
+44 64 65 stakan
+50 59 50 lakomka
 93 96 96 fruktovoe
 83 191 134 kirieshki semechki fistashki rest-kirieshki rest-semechki rest-fistashki
 125 133 65 borodinsky
@@ -91,7 +92,7 @@ export default `
 65 155 122 sever lastochka burevestnik shkolnye trufel grilyazh gusi rakovye kiskis kurabye ovsyanoe rest-sever rest-lastochka rest-burevestnik rest-shkolnye rest-trufel rest-grilyazh rest-gusi rest-rakovye rest-kiskis rest-kurabye rest-ovsyanoe
 56 139 92 solomka rest-solomka
 42 122 59 tort
-9 80 41 petushok
+9 80 48 petushok
 38 530 42 fire-mushroom
 12 206 165 tetrad
 46 230 148 samolyotik

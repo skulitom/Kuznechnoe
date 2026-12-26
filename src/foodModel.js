@@ -6,11 +6,13 @@ import { range } from './marketRange.js'
 import { sizes } from './marketShelves.js'
 import { wrapper } from './marketPrint.js'
 import { bottleShape, bottles, snackShape, sodaIds, sodaOutline } from './marketProducts.js'
+import { piece } from './snackPieces.js'
+import { sweets } from './sweetModel.js'
 import { produce } from './produceModel.js'
 import { bakedGood } from './bakeryModel.js'
 import { dishModel, inTins, openTin } from './dishModel.js'
 import { food, glasses, plated } from './foodPlan.js'
-import { block, foil, gloss, merge, milky, oval, paperBack, part, plain, round, smeared, solid, spare, speckle, swatch } from './foodParts.js'
+import { foil, gloss, merge, milky, oval, paperBack, part, plain, round, smeared, solid, spare, speckle, swatch } from './foodParts.js'
 import { glassware } from './glassware.js'
 import { drinkIn, late } from './liquid.js'
 import { isSkewer } from './firePlan.js'
@@ -175,117 +177,16 @@ function cut(geo, { axis, way, share, arcs = 0, smooth = .0008, flesh = 0xffffff
   return { skin: build(skin), face: build(face) }
 }
 
-const chocolate = 0x6b3a20, dark = 0x3a1d12, cream = 0xf6ecd2, curd = 0xf5efdf, wafer = 0xd59b52
-const grooves = (w, h, across, down, deep = .0022) => (x, y) => {
-  const u = abs(((x / w + .5) * across) % 1 - .5), v = abs(((y / h + .5) * down) % 1 - .5)
-  return max(u, v) > .44 ? deep : 0
-}
-
 // The food itself, by id. `size` is taken from the pack when there is one.
 const bare = {
-  alenka: s => slab(s, 0x7d4627), babaev: s => slab(s, dark), vdohnov: s => slab(s, 0x5a2f1b),
-  pryanik: ([w, h, d]) => ({
-    skin: block(w * .92, h * .86, d * .72, (x, y, z) => z > d * .33 && abs(sin(x * 95) * cos(y * 95)) > .62 && hypot(x, y) < h * .62 || abs(abs(y) - h * .36) < .0025 && z > 0 ? 0xf3e4cc : 0x9a5a2c, { soft: .009 }),
-    flesh: (y, z) => abs(z) < .0035 ? 0x6d2417 : 0xb87a45,
-  }),
-  halva: ([w, h, d]) => ({ skin: block(w * .94, h * .9, d * .86, speckle(0xc7ad7c, 0xe8d8ae), { soft: .004 }), flesh: 0xd2bb8c }),
-  gematogen: ([w, h, d]) => ({ skin: block(w * .95, h * .82, d * .5, 0x4b2115, { relief: grooves(w, h, 6, 1) }), flesh: 0x5c2b1b }),
-  kozinaki: ([w, h, d]) => ({ skin: block(w * .95, h * .84, d * .62, speckle(0xd9a350, 0xf3e4bd, .42), { soft: .003 }), flesh: (y, z) => sin(y * 900) * cos(z * 800) > .1 ? 0xf0dfb4 : 0xc98a3c }),
-  shcherbet: s => ({ ...brick(s, speckle(0xe3c08a, 0xb5713a, .12)), flesh: (y, z) => sin(y * 330) * cos(z * 410) > .66 ? 0xc0854a : 0xe6c592 }),
-  tort: ([w, h, d]) => ({ skin: block(w * .95, h * .93, d * .84, (x, y, z) => abs(z) > d * .36 ? 0x5a2f1b : floor((z / d + .5) * 9) % 2 ? 0x6b3a20 : 0xe2b673, { relief: grooves(w, h, 10, 6, .0014) }), flesh: (y, z) => floor((z / d + .5) * 9) % 2 ? 0x6b3a20 : 0xe2b673 }),
-  petushok: () => rooster(),
-  ledenets: () => ({ skin: merge([oval(0, .03, 0, .0165, .0165, .0165, (x, y, z) => sin(5 * Math.atan2(x, z) + y * 260) > .2 ? 0xf7f1ea : 0xe0457f), part(new T.CylinderGeometry(.0021, .0021, .074, 9).translate(0, -.022, 0), 0xf6f2e6)]), flesh: 0xf28ab0, size: [.018, .108, .018] }),
-  tvorog: s => brick(s, curd), massa: s => ({ ...brick(s, speckle(0xf3e6c2, 0x7a4a2a, .06)), flesh: (y, z) => sin(y * 480) * cos(z * 610) > .82 ? 0x5e3520 : 0xf6ebcd }),
-  syrok: s => glazed(s, dark), aleksandrov: s => glazed(s, 0x2b130c), druzhba: s => brick(s, 0xf3d57c), volna: s => brick(s, 0xf4dc92),
-  rossiysky: s => cheese(s, 0xf0c552), gollandsky: s => cheese(s, 0xf3cd62),
-  vafli: ([w, h, d]) => ({ skin: block(w * .95, h * .92, d * .86, (x, y, z) => abs(z) > d * .3 ? 0xd9a562 : 0xfaf5e8, { relief: grooves(w, h, 9, 6, .0016) }), flesh: (y, z) => abs(z) > d * .32 ? 0xd9a562 : 0xfcf8ee }),
-  leningrad: ([w, h, d]) => ({ skin: block(w * .95, h * .92, d * .86, 0x4a2516), flesh: (y, z) => abs(z) > d * .37 || abs(y) > h * .41 ? 0x4a2516 : 0xfcf8ee }),
-  kopeek: s => brick(s, 0xfaf4e4), lakomka: ([, h]) => ({ skin: solid(round(30, t => [h * .94 * (t - .5), .024 * min(1, 5 * min(t + .02, 1.02 - t)) ** .5 + .0011 * sin(t * 120)]), 0x4a2516), flesh: (x, z) => hypot(x, z) > .0205 ? 0x4a2516 : 0xfcf6ea }),
-  lasunka: ([, h]) => cone(h * .94, .032, .024), sovcup: ([, h]) => cone(h, .038, .026), stakan: ([, h]) => cone(h, .038, .026),
-  ...produce,
-  kisel: s => brick(s, speckle(0xc8475a, 0xf0d5d3, .35)),
+  ...sweets, ...produce,
   potato: () => ({ skin: merge([oval(0, 0, 0, .037, .029, .031, speckle(0xb98f5a, 0x8f6a3e, .22)), ...round(6, t => oval(.029 * cos(t * 17), .021 * sin(t * 23), .0225 * sin(t * 17 + 1), .0028, .0016, .0028, 0x7d5a34, undefined, .2))]), size: [.074, .058, .062] }),
   beet: () => ({ skin: merge([solid(round(28, t => [.074 * t - .042, .0012 + .0365 * sin(PI * max(0, t * 1.16 - .16)) ** .62]), speckle(0x6e1f3a, 0x4d1a2b, .3)), ...[-1, 0, 1].map(k => part(new T.CylinderGeometry(.0024, .003, .024, 7).rotateZ(-k * .34).translate(k * .006, .038, 0), k ? 0x8c2a4a : 0x7a9340))]), size: [.075, .08, .075] }),
   cabbage: () => ({ skin: merge([oval(0, 0, 0, .077, .072, .077, (x, y, z) => abs(sin(5 * Math.atan2(x, z) + 9 * y)) < .07 ? 0xe9efcf : 0xb4cb84),
     ...[0, 1, 2].map(i => part(new T.SphereGeometry(.0805, 64, 40, 0, 2.1, .35, 1.75).scale(1, .94, 1).rotateX(.16 * (i - 1)).rotateY(i * 2.1), (x, y, z) => leaf(((Math.atan2(x, z) - 1.05 - i * 2.1 + 15.7) % (2 * PI)) - PI, y, i ? 0x9fbd6a : 0x8fb05c)))]), size: [.158, .148, .158] }),
   myach: () => ({ skin: merge([oval(0, 0, 0, .079, .079, .079, 0xc8403a, undefined, 1.2), part(new T.CylinderGeometry(.0797, .0797, .02, 48, 1, true).rotateZ(.35), 0xf4e3a2)]), size: [.158, .158, .158] }),
-  fruktovoe: ([w, h]) => ({ skin: solid([[h * .42, w * .4], [h * .86, w * .445], [h * .95, w * .4], [h * 1.03, w * .3], [h * 1.07, w * .14], [h * 1.08, 0]].flatMap(([y, r], i, all) => i ? round(4, t => [all[i - 1][0] + (y - all[i - 1][0]) * t, all[i - 1][1] + (r - all[i - 1][1]) * t]).slice(1) : [[y, r]]), speckle(0xe4637a, 0xf08c9a)), flesh: 0xee8092 }),
 }
-// Burnt sugar poured into a flat mould, on a stick.
-const rooster = () => {
-  const red = (x, y, z) => abs(z) > .0034 ? 0xe0461f : 0xb8240f, thin = (x, y, a, b, turn = 0) => part(oval(0, 0, 0, a, b, .0046, 0xffffff).rotateZ(turn).translate(x, y, 0), red)
-  return {
-    skin: merge([thin(0, .02, .019, .0145), thin(-.009, .034, .009, .013, .5), thin(-.0125, .0445, .0078, .0074), thin(-.021, .044, .0042, .0022, .2), thin(-.0125, .0525, .0062, .0036), thin(-.0165, .037, .0026, .0042),
-      thin(.0175, .031, .0062, .016, -.7), thin(.0225, .024, .0056, .0145, -1.05), thin(.013, .0355, .0056, .0135, -.3), thin(0, .007, .009, .0055),
-      part(new T.CylinderGeometry(.0021, .0021, .072, 9).translate(0, -.026, 0), 0xe9d3a4)]),
-    flesh: 0xf0653a, size: [.018, .118, .018],
-  }
-}
-const slab = ([w, h, d], color) => ({ skin: block(w * .96, h * .93, d * .78, color, { soft: .0025, relief: grooves(w * .96, h * .93, 5, 3) }), flesh: color })
-const brick = ([w, h, d], color) => ({ skin: block(w * .95, h * .92, d * .88, color), flesh: typeof color === 'function' ? cream : color })
-const glazed = ([w, h, d], color) => ({ skin: block(w * .95, h * .84, d * .84, color, { soft: .006 }), flesh: (y, z) => abs(z) > d * .36 || abs(y) > h * .36 ? color : 0xfbf6e8 })
-const cheese = ([w, h, d], color) => ({ skin: block(w * .84, h * .8, d * .84, color, { soft: .003 }), flesh: (y, z) => sin(y * 190 + 1) * sin(z * 260 + y * 70) > .9 ? 0xcf9f35 : color })
-const cone = (h, top, bottom) => ({
-  skin: solid([
-    ...round(18, t => [h * .62 * t - h / 2, bottom + (top - bottom) * t]), [h * .63 - h / 2, top + .003], [h * .68 - h / 2, top + .003], [h * .69 - h / 2, top - .001],
-    ...round(12, t => [h * (.69 + .31 * sin(t * PI / 2)) - h / 2, (top - .001) * cos(t * PI / 2) ** .7]),
-  ], (x, y, z) => y > h * .185 ? 0xfdf8ec : (floor((Math.atan2(x, z) + 9) * 7) + floor(y * 130)) % 2 ? 0xd39a50 : 0xc38740),
-  flesh: (x, z) => hypot(x, z) > top - .003 ? wafer : 0xfffaf0, size: [2 * top + .006, h, 2 * top + .006],
-})
-// Little things taken out of a packet one by one.
-const wrapped = (color, second = 0xf6f0de) => merge([block(.036, .017, .014, color, { soft: .005, fine: .006 }), ...[-1, 1].map(k => part(new T.ConeGeometry(.011, .017, 7, 1, true).rotateZ(k * PI / 2).translate(k * .024, 0, 0), second))])
-const biscuit = (r, h, color, filling) => merge([-1, 1].map(k => solid([[-.4 * h, 0], [-.4 * h, r], [.4 * h, r], [.4 * h, 0]], color, 22).translate(0, k * h * (filling ? .75 : .2), 0)).concat(filling ? [solid([[-.4 * h, r * .92], [.4 * h, r * .92]], filling, 22)] : []))
-const chip = color => {
-  const g = new T.SphereGeometry(1, 14, 10).scale(.024, .0018, .017), p = g.attributes.position
-  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 9 * p.getX(i) ** 2 - 12 * p.getZ(i) ** 2)
-  g.computeVertexNormals()
-  return part(g, speckle(color, 0xb8741c, .25))
-}
-const crouton = color => block(.026, .012, .012, speckle(color, 0x5d3414, .3), { soft: .002, fine: .005 })
-const crumbs = {
-  mishka: () => wrapped(0x3f78a8), shapochka: () => wrapped(0xb8322c), belochka: () => wrapped(0x3f7d4a), karakum: () => wrapped(0xd8a03a, 0x7a3a22), korovka: () => wrapped(0xf0cf5a),
-  klyuchik: () => wrapped(0xe0ad38, 0xa8382c), barbaris: () => wrapped(0xc22f3c, 0xf3c9c4),
-  sever: () => wrapped(0x1f4f9a, 0xeaf4fb), lastochka: () => wrapped(0x17315f, 0xf7d24a), burevestnik: () => wrapped(0x1b6a8c, 0xf3ead0), shkolnye: () => wrapped(0x8a2a1c, 0xf0c95a),
-  trufel: () => wrapped(0x5a2f78, 0xe9c65c), grilyazh: () => wrapped(0x9a3a1c, 0xe9c65c), gusi: () => wrapped(0xfaf1da, 0xef8a1f), rakovye: () => wrapped(0xe8503a, 0xfdf4ee), kiskis: () => wrapped(0xf2c62c, 0xc8281f),
-  kurabye: () => merge([...round(6, t => oval(.0125 * cos(t * 2 * PI), .0125 * sin(t * 2 * PI), 0, .0085, .0085, .0052, t * 6 % 2 < 1 ? 0xe2ab58 : 0xecbd70)), oval(0, 0, .0035, .0058, .0058, .004, 0xb8241c)]),
-  ovsyanoe: () => solid([[-.0036, 0], [-.0036, .022], [.0014, .024], [.0046, .017], [.0054, 0]], speckle(0xc28846, 0xe9c68c, .3), 22).rotateX(PI / 2),
-  monpanse: () => merge([[0xd8332c, -.009, 0], [0xf2a51e, .008, .004], [0x5fae3c, 0, -.008]].map(([color, x, y]) => oval(x, y, 0, .0082, .0066, .0056, color, undefined, .5))),
-  pastila: () => merge([[-.0052, 0xfdf6f0], [.0052, 0xf6b8c8]].map(([z, color]) => block(.017, .044, .0104, color, { soft: .002, fine: .005 }).translate(0, 0, z))),
-  artek: () => block(.06, .026, .013, (x, y, z) => abs(z) < .002 || abs(abs(z) - .0052) < .0012 ? 0xc98a4a : 0xe9c07a, { soft: .0012, fine: .004 }),
-  solomka: () => merge([-1, 0, 1].map(i => part(new T.CapsuleGeometry(.0021, .086, 4, 8).rotateZ(i * .1).translate(i * .005, 0, i * .002), speckle(0xc98a3c, 0xf3d7a0, .12)))),
-  sushki: () => part(new T.TorusGeometry(.0145, .0058, 9, 18), 0xd49c4c), ptichka: () => block(.034, .017, .017, 0x40200f, { soft: .003, fine: .006 }),
-  zefir: () => merge([oval(0, 0, .006, .021, .018, .013, 0xfdf6f0), oval(0, 0, -.006, .021, .018, .013, 0xf3b6c2)]),
-  limon: () => part(new T.CylinderGeometry(.021, .021, .009, 20, 1, false, 0, PI).rotateX(PI / 2), (x, y) => hypot(x, y) > .018 ? 0xe8ba22 : 0xf7dd58),
-  kosichka: () => part(new T.CylinderGeometry(.0042, .0036, .062, 9), speckle(0xe8c07a, 0xc78a3c, .3)),
-  krab: () => part(new T.CylinderGeometry(.0085, .0085, .066, 14), (x, y, z) => x > .002 ? 0xe2614a : 0xfaf0ea),
-  palochki: () => part(new T.CapsuleGeometry(.0078, .034, 5, 12), speckle(0xf3cf5a, 0xfdf0c0, .3)),
-  kartofel: () => merge([-1, 0, 1].map(i => part(new T.BoxGeometry(.0026, .046, .0026).rotateZ(i * .22).translate(i * .004, 0, i * .003), 0xe9bf55))),
-  semechki: () => merge([-1, 0, 1].map(i => oval(i * .008, .002 * i, .003 * i, .0036, .0068, .0022, 0x2a2523, [0, 0, i * .6], .4))),
-  pie: () => biscuit(.032, .013, 0x452015, 0xfaf0e0), banana: () => biscuit(.032, .013, 0xe0b548, 0xfaf0e0), cocoa: () => biscuit(.032, .013, 0x2c130c, 0xfaf0e0),
-  oreo: () => biscuit(.022, .0055, 0x1d1416, 0xfaf6ee), oreoMilk: () => biscuit(.022, .0075, 0x1d1416, 0xfaf6ee),
-  jubilee: () => block(.05, .034, .007, speckle(0xe0aa55, 0xbd8130), { soft: .002, fine: .006 }), vanilla: () => block(.05, .036, .007, speckle(0xe8bd72, 0xc99243), { soft: .002, fine: .006 }), tea: () => biscuit(.026, .007, speckle(0xe6b565, 0xc2863a)),
-  wafers: () => block(.062, .026, .013, (x, y, z) => abs(z) < .002 || abs(abs(z) - .0052) < .0012 ? 0x6b3a20 : 0xe2b673, { soft: .0012, fine: .004 }), chocolate: () => biscuit(.027, .009, speckle(0x5a2f1b, 0x3a1b0f)),
-  askorbinka: () => part(new T.CylinderGeometry(.0095, .0095, .0042, 20).rotateX(PI / 2), 0xfdf6e8),
-  polosatik: () => block(.052, .0028, .013, (x, y, z) => abs(sin(z * 620 + x * 24)) > .86 ? 0xa86a1c : 0xe3a53a, { soft: .001, fine: .003 }),
-  kalmar: () => merge([-1, 0, 1].map(i => part(new T.CapsuleGeometry(.0021, .042, 4, 7).rotateZ(PI / 2 + i * .2).translate(0, i * .0045, i * .002), speckle(0xf3e3bd, 0xcf9d56, .25)))),
-  fistashki: () => merge([oval(0, 0, -.0022, .0068, .0098, .0052, 0xe9d6ab, undefined, .5), oval(0, 0, .0022, .0052, .0086, .0046, 0x93b84c, undefined, .5)]),
-  peanuts: () => merge([oval(0, .005, 0, .0062, .0075, .0062, 0xd9ab66, undefined, .5), oval(0, -.006, 0, .0066, .0078, .0066, 0xcf9d56, undefined, .5)]), cheesePuff: () => oval(0, 0, 0, .0115, .0112, .0115, speckle(0xf09a24, 0xffc45c, .4), undefined, .6),
-}
-// Broken off dry, the way schoolchildren eat them.
-const noodles = () => merge([0, 1, 2].flatMap(i => [0, 1, 2, 3].map(k => part(new T.TorusGeometry(.0058, .0013, 5, 12, PI).rotateZ(k % 2 ? PI : 0).translate(.0116 * (k - 1.5), .0046 * (i - 1), .0022 * (i % 2)), 0xecc56a))))
-Object.assign(crumbs, {
-  rafinad: () => block(.021, .012, .012, 0xfdfdfb, { soft: .0012, fine: .004 }), doshirak: noodles, kurochka: noodles, rollton: noodles, bigbon: noodles,
-  sosiski: () => part(new T.CapsuleGeometry(.0095, .062, 6, 14).rotateZ(PI / 2), 0xdc8a78),
-  salo: () => block(.052, .0045, .024, (x, y, z) => z < -.0095 ? 0xb98a5a : abs(sin(z * 330 + x * 26)) > .965 ? 0xe39a90 : 0xfbf3ea, { soft: .0012, fine: .004 }),
-  seld: () => block(.03, .0125, .024, (x, y, z) => y < -.0035 ? 0x7f8f99 : 0xb57a68, { soft: .004, fine: .004 }),
-  skumbria: () => block(.03, .015, .026, (x, y, z) => y < -.0045 ? sin(x * 420) > .2 ? 0x54493a : 0xb58a3e : 0xe0b48a, { soft: .005, fine: .004 }),
-})
-crumbs.arahis = crumbs.peanuts
 const crumb = {}
-function piece(id) {
-  const key = id.split('-').at(-1)
-  return (crumb[key] ??= (crumbs[key] ?? (id.startsWith('chips') || id === 'snack-0' ? () => chip(id === 'chips-bbq' ? 0xd98a35 : 0xf2c14e) : () => crouton(0xa9713a)))())
-}
 
 // The jars from the woods and gardens have a paper label from somebody's home.
 const homely = { honey: ['МЁД', 0xe39a26, 0xf4efe2, '#8a5312'], jam: ['ВАРЕНЬЕ', 0x8e1f2b, 0xc8a24a, '#8d2036'] }
@@ -550,7 +451,7 @@ export function foodModel(id) {
   }
 
   // Something to bite: a printed pack first, then the food coming out of it.
-  const sleeve = pack && !['sovcup', 'stakan', 'pryanik', 'rossiysky', 'gollandsky'].includes(id) && id !== 'fruktovoe' && !familyMeat.has(id)
+  const sleeve = pack && !['lakomka', 'lasunka', 'sovcup', 'stakan', 'pryanik', 'rossiysky', 'gollandsky'].includes(id) && id !== 'fruktovoe' && !familyMeat.has(id)
   const { skin: core, flesh, material } = content ?? { skin: part(pack.label.clone().translate(0, -h / 2, 0)), flesh: speckle2(id) }
   const axis = across ? 'x' : 'y', direction = across ? -1 : 1, stages = new Map(), length = across ? w : h
   const whole = pack && mesh(packed, pack.label, pack.skin), lid = pack?.lid && mesh(packed, pack.lid, plain()), bites = new T.Group()
