@@ -74,7 +74,7 @@ export function placeWork(glsl, places) {
 // Share the tiles out among at most `most` programs, keeping the largest one small. A
 // place that crosses tiles may be in several. Returns each program's places and each
 // tile's program. The driver's time grows faster than the length, so the largest one counts
-// most, and the sum of all only decides between equals.
+// most, and the sum of them all a little.
 export function sharePlaces(places, tiles, most = 4, work = places.map(({ from, to }) => to - from)) {
   // Rounding in the shader can put the rim of a tile just across its edge.
   const rim = .5
