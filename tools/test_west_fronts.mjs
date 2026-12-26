@@ -19,18 +19,18 @@ function facade(id, choose = side => side.doors.length) {
   const base = levels[Math.floor(levels.length / 2)]
   const at = (u, d) => H(x + Math.cos(angle) * u - Math.sin(angle) * d,
     z + Math.sin(angle) * u + Math.cos(angle) * d) - base
-  const boxes = [], rods = [], landings = [], faces = [], prints = []
+  const boxes = [], rods = [], landings = [], faces = [], prints = [], rooms = []
   const home = westHomes(new Scene(), { brickwork: new Texture({ width: 3072, height: 2880 }) },
     (...args) => rods.push(args), { add: (...args) => landings.push(args) })
   assert.ok(home.decorate({
     ...side, id, L, at, base, eaves: 1.04 + floors * 2.96,
     local: (...p) => new Vector3(...p), solid: { face: p => faces.push(p) },
-    box: (...args) => boxes.push(args), image: (...args) => prints.push(args), shadow() {}, terrace() {},
+    box: (...args) => boxes.push(args), roomImage: (...args) => rooms.push(args), image: (...args) => prints.push(args), shadow() {}, terrace() {},
   }))
   const { geometry } = home.finish()
   for (const attr of Object.values(geometry.attributes)) assert.ok(attr.array.every(Number.isFinite))
   for (const [, , , w, h, d] of boxes) assert.ok(w > 0 && h > 0 && d > 0)
-  return { boxes, rods, landings, faces, prints, geometry, side, base, at }
+  return { boxes, rods, landings, faces, prints, rooms, geometry, side, base, at }
 }
 
 test('all six porches on Priozerskoye 14–18 clear the room windows and meet their mapped steps', () => {
@@ -98,4 +98,24 @@ test('Vulkan keeps the two slopes off the salon and lights only the twenty upsta
     const centre = b - a * (d - b) / (c - a)
     assert.ok(Math.abs(centre - 5.61) < .1 || Math.abs(centre - 8.37) < .1)
   }
+})
+
+test('No. 11 has doors to the twelve balconies and a folded throw on just one upper rail', () => {
+  const { boxes, rooms, geometry, rods, at } = facade(24877938, side => !side.doors.length && side.length > 16)
+  assert.equal(rooms.length, 39)
+  assert.ok(rooms.every(([i]) => i < 16))
+  const doors = boxes.filter(([, , , , h]) => h === .763)
+  assert.equal(doors.length, 12)
+  for (const [x, y, , w, h] of doors) {
+    const slab = boxes.find(([u, v, , width, thick]) =>
+      thick === .139 && Math.abs(x - u) + w / 2 < width / 2 && Math.abs(y - h / 2 - v - thick / 2) < .01)
+    assert.ok(slab)
+  }
+  const { position } = geometry.attributes
+  const throwDepths = Array.from({ length: position.count }, (_, i) => i)
+    .filter(i => position.getY(i) > 6.5).map(i => position.getZ(i))
+  assert.ok(Math.min(...throwDepths) < 1 && Math.max(...throwDepths) > 1.23)
+  const outlets = rods.filter(([, , r]) => r === .081)
+  assert.equal(outlets.length, 2)
+  for (const [, p] of outlets) assert.ok(Math.abs(p.y - at(p.x, p.z) - .21) < .001)
 })

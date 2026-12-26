@@ -143,7 +143,7 @@ const windows = [
 ]
 export function westHomes(scene, assets, rod, steps) {
   const panels3d = panels(scene, assets.brickwork)
-  function decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid, gaps = [] }) {
+  function decorate({ id, L, angle, doors, box, local, at, terrace, image, roomImage, shadow, base, eaves, solid, gaps = [] }) {
     if (!flat.has(id)) return false
     const short = L < 16
     const right = Math.cos(angle) > 0
@@ -177,6 +177,18 @@ export function westHomes(scene, assets, rod, steps) {
       box(u, y - 0.22, depth / 2, width, 0.44, depth, 0xb0aba2)
       steps.add(local(u, 0, depth / 2), angle, width, depth, base + y)
       return y
+    }
+    // The left sash is the door. Keep the sill below the other two
+    // lights and extend the leaf down to the finished balcony surface.
+    function balconyDoor(u, slab, width, style, timber = false) {
+      const sill = slab + .818, edge = u - width / 2
+      const door = width * .355, x = edge + door / 2
+      const colour = timber ? 0x865b42 : 0xd8d5cb
+      roomImage(style, u, sill, width, 1.51, .069, timber ? 0xc9ae94 : 0xffffff)
+      box(x, slab + .448, .075, door, .763, .138, colour)
+      box(x, slab + .456, .153, door - .121, .509, .025, timber ? 0x6e4832 : 0xaeb1aa)
+      box(u + door / 2, sill - .028, .119, width - door, .067, .233, 0xc3c2bb)
+      box(edge + door - .033, slab + 1.114, .108, .029, .183, .082, steel)
     }
     // On these buildings the gable wall continues up past the roof, while
     // the long face has a shallow projecting concrete slab.
@@ -650,9 +662,12 @@ export function westHomes(scene, assets, rod, steps) {
       for (const [i, u] of stacks.entries()) {
         for (let j = 0; j < 3; j++) {
           const y = 0.57 + j * 2.96
-          image(8 + ((i + j) % 8), u, y + 0.84, 1.963, 1.515)
-          box(u, y + 0.814, 0.084, 2.14, 0.067, 0.2, 0xd4d1ca)
-          if (!j) continue
+          if (!j) {
+            roomImage(8 + i, u, y + .84, 1.963, 1.515)
+            box(u, y + .814, .084, 2.14, .067, .2, 0xd4d1ca)
+            continue
+          }
+          balconyDoor(u, y, 1.963, 8 + (i + j) % 8, i === 1)
           const type = glass[i][j - 1]
           const tint = tones[type]
           const width = 3.052
@@ -665,7 +680,9 @@ export function westHomes(scene, assets, rod, steps) {
           }
           if (type) {
             box(u, y + 0.556, 1.122, width, 0.92, 0.097, tint)
-            if (type === 2)
+            if (type === 2) {
+              // The old timber enclosure in 186277 has a high transom,
+              // four sashes and a shallow basket below the green boards.
               wall(
                 4,
                 [
@@ -680,8 +697,36 @@ export function westHomes(scene, assets, rod, steps) {
                 y + 2.753,
                 1.182,
               )
-            else {
-              image(16 + ((i + j) % 4), u, y + 0.976, width, 1.828, 1.127, type === 3 ? 0x789779 : 0xe0eee8)
+              for (const dx of [-1.492, -.773, -.064, .682, 1.492])
+                box(u + dx, y + 1.887, 1.203, .057, 1.768, .06, 0x695141)
+              for (const h of [1.029, 2.254, 2.747])
+                box(u, y + h, 1.203, width, .057, .061, 0x705644)
+              for (const k of [-1, 1]) {
+                const x = u + k * 1.53
+                for (const d of [.053, 1.145]) box(x, y + 1.9, d, .063, 1.819, .066, 0x695141)
+                box(x, y + 2.254, .596, .053, .057, 1.14, 0x705644)
+              }
+              box(u, y + .298, 1.291, width, .035, .036, steel)
+              for (let j = -6; j <= 6; j++)
+                rod(local(u + j * .243, y + .113, 1.139), local(u + j * .243, y + .298, 1.291), .013, steel)
+            } else if (type === 3) {
+              // Green side screens, with a dark open centre and washing
+              // on the line inside, visible through the trees to the right.
+              for (const k of [-1, 1]) {
+                box(u + k * 1.19, y + 1.893, 1.133, .632, 1.762, .044, 0x39735b)
+                box(u + k * .866, y + 1.893, 1.162, .045, 1.767, .047, 0x314839)
+                box(u + k * 1.522, y + 1.877, .548, .024, 1.781, 1.113, 0x477d5e)
+              }
+              for (let m = 0; m < 6; m++)
+                box(u, y + .164 + m * .151, 1.181, width, .022, .026, 0x5e7861)
+              box(u, y + 2.706, 1.148, width, .099, .123, 0x464d41)
+              pipe(u - 1.493, y + 2.19, u + 1.493, y + 2.19, .794, .012)
+              for (const [dx, w, h, colour] of [[-.576, .428, .709, 0x3d4560], [-.094, .354, .655, 0xcdc9c0], [.365, .404, .809, 0x393d47]]) {
+                box(u + dx, y + 2.19 - h / 2, .794, w, h, .034, colour)
+                for (const k of [-1, 1]) box(u + dx + k * w * .37, y + 2.183, .794, .021, .073, .049, 0xad916b)
+              }
+            } else {
+              image(16 + ((i + j) % 4), u, y + 0.976, width, 1.828, 1.127, 0xe0eee8)
               for (let k = 0; k < 7; k++) box(u, y + 0.164 + k * 0.117, 1.171, width, 0.023, 0.035, 0xc9cbc4)
             }
             box(u, y + 2.83, 0.582, width + 0.096, 0.104, 1.24, 0x92908a)
@@ -689,21 +734,23 @@ export function westHomes(scene, assets, rod, steps) {
             for (let k = 0; k <= 16; k++)
               box(u + (k - 8) * 0.18, y + 0.571, 1.116, 0.025, 0.869, 0.037, steel)
             box(u, y + 0.133, 1.131, width, 0.038, 0.036, steel)
-            if (i === 1)
-              wall(
-                4,
-                [
-                  [719, 294],
-                  [842, 313],
-                  [844, 355],
-                  [716, 336],
-                ],
-                u - 1.51,
-                3.02,
-                y + 0.191,
-                y + 1.19,
-                1.187,
-              )
+            if (i === 1) {
+              // The patterned throw falls in shallow folds over the
+              // blue siding. The first two rows wrap over the rail.
+              box(u, y + .553, 1.141, 3.016, .906, .077, 0x778897)
+              for (let k = 1; k < 7; k++)
+                box(u, y + .104 + k * .122, 1.183, 3.029, .018, .027, 0xb2c0c5)
+              const crop = photoPlane([735, 296], [842, 311], [841, 351], [735, 335])
+              panels3d.add((s, t) => {
+                const fold = Math.sin(s * 10 * Math.PI)
+                const h = t < .2 ? .952 + t * .65 : 1.082 - (t - .2) * (1.094 - .043 * fold)
+                const d = t < .2 ? .978 + 1.276 * t : 1.233 + .023 * fold + .027 * t
+                return local(u - 1.281 + s * 2.753, y + h, d)
+              }, (s, t) => {
+                const [x, v] = crop(s, Math.max(0, (t - .2) / .8))
+                return [x, v + 1920]
+              }, 24, 10)
+            }
           }
         }
       }
@@ -711,13 +758,16 @@ export function westHomes(scene, assets, rod, steps) {
         for (let j = 0; j < 3; j++) {
           const y = 1.44 + j * 2.96,
             width = i === 1 || i === 6 ? 0.905 : 1.316
-          image((i + j) % 8, u, y, width, 1.51)
+          roomImage((i + j) % 8, u, y, width, 1.51)
           box(u, y - 0.026, 0.084, width + 0.118, 0.068, 0.214, 0xddd7cd)
         }
       }
       for (const u of [13.961, 28.62]) {
-        pipe(u, 0.273, u, 9.692, 0.158, 0.074, 0x737677)
-        rod(local(u, 0.271, 0.14), local(u, 0.122, 0.472), 0.081, steel)
+        const foot = at(u, .472) + .21
+        pipe(u, foot + .179, u, eaves - .211, .158, .074, 0x737677)
+        rod(local(u, foot + .179, .158), local(u, foot, .472), .081, steel)
+        for (let h = foot + .398; h < eaves - .281; h += 1.477)
+          box(u, h, .146, .193, .057, .233, 0x514943)
       }
       return true
     }

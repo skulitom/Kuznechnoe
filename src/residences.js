@@ -216,6 +216,10 @@ export function residences({
       const image = (i, u, y, width, h, w = 0.048, color = white) => {
         glazing.face(face(u - width * 0.5, u + width * 0.5, y, y + h, w), color, atlas.uv(i))
       }
+      const roomImage = (i, u, y, width, h, w, color) => {
+        apartments.push([glazing.vertices.length / 3, windowAspect(width, h)])
+        image(i, u, y, width, h, w, color)
+      }
       function windowFrame(u, y, w, h, paint) {
         for (const sign of [-1, 1])
           box(u + sign * w * .5, y + h / 2, .05, .059, h, .128, paint)
@@ -343,7 +347,7 @@ export function residences({
         continue
       if (court.decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid }))
         continue
-      if (west.decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid, gaps })) {
+      if (west.decorate({ id, L, angle, doors, box, local, at, terrace, image, roomImage, shadow, base, eaves, solid, gaps })) {
         openUp()
         continue
       }
@@ -472,9 +476,8 @@ export function residences({
           const pane = stair ? 3 : (wide || onBalcony ? 8 : 0) + variant
           const trim =
             historical && pane % 3 === 0 ? 0x779d97 : historical && pane % 3 === 1 ? 0x957d69 : 0xfffdf5
-          if (!stair && !vent && !shopWindow)
-            apartments.push([glazing.vertices.length / 3, windowAspect(width, height)])
-          image(pane, u, sill, width, height, 0.065, stair ? 0xbdb6ac : trim)
+          const paint = stair || vent || shopWindow ? image : roomImage
+          paint(pane, u, sill, width, height, 0.065, stair ? 0xbdb6ac : trim)
           if (!vent) windowFrame(u, sill, width, height, historical ? oldFinish.get(id)?.frames ?? 0xc0af99 : 0xaaa89e)
           if (onBalcony) {
             // Extend the left sash down to the balcony threshold as a door.
