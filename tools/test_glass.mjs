@@ -16,7 +16,7 @@ import { deckId } from '../src/tapeList.js'
 import { installCanvas } from './pageParts.mjs'
 
 installCanvas()
-const { glassView, lyingBottle } = await import('../src/glassView.js')
+const { glassSamples, glassView, lyingBottle } = await import('../src/glassView.js')
 const { thingView } = await import('../src/thingView.js')
 
 const open = { surface: () => 0, wallAt: () => false, roofTop: () => -Infinity }
@@ -208,6 +208,22 @@ test('broken glass is drawn once for everybody, lies on the ground you see, and 
     g.computeBoundingBox()
     assert.ok(g.boundingBox.min.y > -.003 && g.boundingBox.max.y < .12 && g.boundingBox.max.z - g.boundingBox.min.z > .15, id)
   }
+})
+
+test('the hidden warm-up covers the three shader variants used by a full bottle', async () => {
+  const { programKind } = await import('../src/warmUp.js')
+  const sample = glassSamples(), scene = new T.Scene()
+  assert.equal(sample.visible, false)
+  assert.equal(sample.children.length, 3)
+  const key = mesh => {
+    const m = mesh.material
+    return [programKind(mesh), mesh.receiveShadow, m.type, m.side, m.forceSinglePass, m.vertexColors, m.transparent, m.flatShading, m.userData.late].join()
+  }
+  const expected = new Set(sample.children.map(key)), drawn = new Set()
+  glassView(scene, false)(new Map([[1, { x: 0, y: 0, z: 0, s: 1, k: 'pepsi', g: 1, r: 1, age: 1, crash: 0 }]]))
+  scene.traverseVisible(o => { if (o.isMesh) drawn.add(key(o)) })
+  assert.equal(drawn.size, 3)
+  assert.deepEqual(expected, drawn)
 })
 
 test('one ground search serves a full bottle, with a fresh height after settling', () => {

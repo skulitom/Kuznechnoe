@@ -51,11 +51,26 @@ export function lyingBottle(id) {
 }
 
 const paint = more => new T.MeshPhongMaterial({ userData: late, transparent: true, opacity: .8, side: T.DoubleSide, forceSinglePass: true, flatShading: true, shininess: 95, specular: 0xe6f0ee, ...more })
+const endPaint = color => paint({ color, opacity: .66, flatShading: false })
+const spillPaint = color => new T.MeshPhongMaterial({ userData: late, vertexColors: true, color, transparent: true, opacity: 0, depthWrite: false, shininess: 60, specular: 0x54585a, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
 function splinter() {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, -.36, .1, .09, -.05, .52, 0, -.22, .52, 0, -.22, .1, .09, -.05, -.08, 0, .56, -.08, 0, .56, .1, .09, -.05, -.5, 0, -.36], 3))
   g.computeVertexNormals()
   return g
+}
+
+// These three shader variants first appear together on impact. Tiny
+// samples let the program queue compile them without staging a throw.
+export function glassSamples() {
+  const group = new T.Group(), chip = splinter(), drop = splinter()
+  const shards = new T.InstancedMesh(chip, paint(), 1)
+  shards.setColorAt(0, new T.Color())
+  drop.setAttribute('color', new T.BufferAttribute(new Float32Array(drop.attributes.position.count * 4), 4))
+  group.add(shards, new T.Mesh(chip, endPaint(0xffffff)), new T.Mesh(drop, spillPaint(0xffffff)))
+  for (const mesh of group.children) mesh.receiveShadow = mesh !== shards
+  group.visible = false
+  return group
 }
 
 // A puddle with a soft edge, longer the way the bottle flew, and the drops around it.
@@ -136,7 +151,7 @@ export function glassView(scene, reduced, groundAt = () => undefined) {
       return { ...p, index, t, X, Z, Y: (inBin ? low + .02 * p.lean : level(X, Z)) + .004, wide: .036 * p.size, spin: (i % 2 ? 1 : -1) * (9 + 14 * p.lean) }
     }).filter(Boolean)
     shards.instanceColor.needsUpdate = true
-    const group = new T.Group(), { base, neck, wide } = pair(kind, id), material = paint({ color: glass, opacity: .66, flatShading: false }), ends = []
+    const group = new T.Group(), { base, neck, wide } = pair(kind, id), material = endPaint(glass), ends = []
     for (const [i, form] of [base, neck].entries()) {
       if (!form || inBin && i) continue
       const { vx, vz, turn, lean } = pieces({ s: item.s + 77 * (i + 1) }, 1, .35, way)[0], mesh = new T.Mesh(form, material), X = x + .45 * vx, Z = z + .45 * vz
@@ -150,7 +165,7 @@ export function glassView(scene, reduced, groundAt = () => undefined) {
       form.setAttribute('position', new T.Float32BufferAttribute(spots.flatMap(([a, b]) => [a, 0, b]), 3))
       form.setAttribute('normal', new T.Float32BufferAttribute(spots.flatMap(() => [0, 1, 0]), 3))
       form.setAttribute('color', new T.Float32BufferAttribute(spots.flatMap(([, , edge]) => [1, 1, 1, edge ? 0 : 1]), 4))
-      puddle = new T.Mesh(form, new T.MeshPhongMaterial({ userData: late, vertexColors: true, color: tint.setHex(wet).multiplyScalar(thick ? .9 : .32), transparent: true, opacity: 0, depthWrite: false, shininess: 60, specular: 0x54585a, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }))
+      puddle = new T.Mesh(form, spillPaint(tint.setHex(wet).multiplyScalar(thick ? .9 : .32)))
       puddle.position.set(x, low, z)
       puddle.userData.index = index
       wetten(puddle, level)

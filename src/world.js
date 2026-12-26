@@ -5,7 +5,7 @@ import { fireworkView } from './fireworkView.js'
 import { newYear } from './newYear.js'
 import { lightningView } from './lightning.js'
 import { thingView } from './thingView.js'
-import { glassView, lyingBottle } from './glassView.js'
+import { glassSamples, glassView, lyingBottle } from './glassView.js'
 import { toyView } from './toyView.js'
 import { fishView } from './fishView.js'
 import { rodId } from './fishPlan.js'
@@ -995,6 +995,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Software never submits the offscreen street or room draws. On a
     // phone the shared set still keeps street geometry out of later rooms.
     const streets = software ? null : surfacesOf([scene], known)
+    // Keep these hidden for weather changes, outside the street uploads.
+    // Without parallel compilation, do the work before the walk opens.
+    const glass = glassSamples()
+    scene.add(glass)
+    for (const mesh of glass.children) queue.add(mesh, () => parallel ? 1 : 0)
     await meanwhile(Promise.all([queue.begin(), painting?.dry()]))
     await inTurns(sized(scene))
     queue.finish()
