@@ -47,13 +47,13 @@ function rig(id, { geometry, names, size }) {
   // The pieces have already been modelled in joint coordinates. No rest
   // offsets to undo, even for the features in the frame of the head.
   const body = new T.SkinnedMesh(geometry, new T.MeshLambertMaterial({
-    vertexColors: true, side: T.DoubleSide, userData: { late: true },
+    vertexColors: true, side: T.DoubleSide, transparent: true, forceSinglePass: true, userData: { late: true },
   }))
   body.bind(new T.Skeleton(bones, bones.map(() => new T.Matrix4())), new T.Matrix4())
   body.boundingSphere = new T.Sphere(new T.Vector3(0, .96, 0), 1.28)
   body.castShadow = body.receiveShadow = true
   root.add(body)
-  return { root, joints }
+  return { root, joints, body }
 }
 
 // Make each joint in a separate pause. Reserve the prepared skeleton for
@@ -80,7 +80,7 @@ export function shopperView(id, reduced = false) {
   const brace = guard[id]
   builders[id]()
   const entry = models.get(id), { size, width } = entry.model
-  const { root, joints } = entry.first ?? rig(id, entry.model)
+  const { root, joints, body } = entry.first ?? rig(id, entry.model)
   entry.first = null
   const { hips, coat, head, eyes, mouth, scarf, hat, handL, handR, parcel, goods } = joints
   const vera = id === 'vera', pavel = id === 'pavel', phase = vera ? .71 : pavel ? 2.97 : 1.58
@@ -92,6 +92,8 @@ export function shopperView(id, reduced = false) {
   let placed = false, swing = 0, weight = 0
   function update(p, dt) {
     const { x, y, z, yaw, loaded, winter, pitch = 0, look = 0, feed = 0, wave = 0, talk = 0, speed = 0 } = p
+    // The stair door is static. Ease out at the sill, bag and all.
+    body.material.opacity = p.action === 'home' ? 1 - smoothstep(p.pause, .68, 1.4) : 1
     // Drive the stride with displacement, including turns and the last step
     // at a stop. A neighbour reappearing out of the shop starts on both feet.
     const dx = (x - root.position.x) / size, dz = (z - root.position.z) / size

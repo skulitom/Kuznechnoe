@@ -56,6 +56,41 @@ test('the whole round, including both sides of the swinging doors, is walkable',
   }
 })
 
+test('late arrivals can join a conversation or catch the walk home without replaying the errand', () => {
+  const during = outside()
+  during.ctx.elapsed = 26
+  during.run(1)
+  assert.ok(during.scene.people.every(p => p.action === 'chat'))
+  assert.equal(during.scene.people[0].loaded, true)
+  assert.deepEqual(during.chat, [])
+  during.run(8)
+  assert.ok(during.scene.people.every(p => p.route[p.path].stop === 'home'))
+  assert.deepEqual(during.chat, [2])
+  const late = outside()
+  late.ctx.elapsed = 53
+  const home = []
+  late.ctx.arrive = (p, s, heard) => home.push([p.id, !!heard])
+  late.run(23)
+  assert.deepEqual(home, [['tamara', false], ['pavel', true]])
+  assert.ok(late.scene.people.every(p => p.inside))
+  assert.deepEqual(late.chat, [])
+  assert.equal(late.opening.length, 0)
+})
+
+test('joining at each stage of Vera’s outing never puts her in a closed door or repeats breakfast', () => {
+  for (const elapsed of [14, 25, 48, 53, 60, 71, 76, 92, 122]) {
+    const { scene, ctx, run, s, player } = outside('morning')
+    ctx.elapsed = elapsed
+    run(130 - elapsed, ([p]) => {
+      assert.ok(!scene.dish)
+      const [u, w] = shopLocal(p.x, p.z)
+      if (Math.abs(w) < .94 && Math.abs(u - doorX) < .5) assert.ok(s.sunSwing > .95)
+      assert.ok(!player.start(p.x, p.z, 0).error)
+    })
+    assert.ok(scene.people[0].inside, elapsed)
+  }
+})
+
 test('the walker has priority on the step and can leave the shop open', () => {
   const { s, run, scene } = outside('evening')
   ;[s.x, s.z] = shopPoint(doorX, 1.5)

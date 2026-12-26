@@ -40,17 +40,17 @@ const plans = {
     leg('buy', ...aisle),
     leg('door', ...aisle.slice().reverse()),
     leg('cross', ...through.slice().reverse()),
-    leg('home', ...walk.slice().reverse(), [9.74, 5.35], [14.85, 6.62], [21.85, 7.34], [27.7, 7.52], [31.15, 9.18], vera),
+    leg('home', ...walk.slice().reverse(), [9.74, 5.35], [14.85, 6.62], [21.85, 7.34], [27.7, 7.52], [31.15, 9.18], vera, [33.2, 15.56]),
   ],
   tamara: () => [
     leg('door', ...aisle.slice().reverse()),
     leg('cross', ...through.slice().reverse()),
     leg('chat', ...walk.slice().reverse(), [8.89, 5.47], talk),
-    leg('home', talk, [4.82, 7.72], [.5, 8.67], [-4.73, 9.51], [-7.41, 11.7], [-7.48, 14.47]),
+    leg('home', talk, [4.82, 7.72], [.5, 8.67], [-4.73, 9.51], [-7.41, 11.7], [-7.48, 14.47], [-7.67, 15.04]),
   ],
   pavel: () => [
     leg('chat', [-7.48, 14.47], [-7.43, 11], [-6.9, 7.52], [-2.07, 6.87], wait),
-    leg('home', wait, [2.49, 6.28], [-4.45, 6.53], [-11.96, 7.31], [-17.52, 8.35], [-20, 13.5], [-23.4, 14.15]),
+    leg('home', wait, [2.49, 6.28], [-4.45, 6.53], [-11.96, 7.31], [-17.52, 8.35], [-20, 13.5], [-23.4, 14.15], [-23.46, 14.9]),
   ],
 }
 
@@ -68,6 +68,42 @@ function shopper(id) {
 }
 
 const pathPoint = new Vector3(), ahead = new Vector3()
+
+// A first glimpse partway through a visit. Sample one leg directly,
+// without simulating earlier footsteps, conversations or opening doors.
+// If someone would be crossing a closed door, wait on the safe side.
+function join(p, t, chat, feed) {
+  function legAt(index, since, duration) {
+    const { path, long, stop } = p.route[index]
+    const amount = min(1, since / duration)
+    p.path = index
+    p.distance = amount * long
+    p.action = amount === 1 ? stop : null
+    p.pause = max(0, since - duration)
+    const { x, z } = path.getPointAt(amount, pathPoint)
+    p.x = x
+    p.z = z
+    p.yaw = aim(path.getPointAt(max(0, amount - .02), ahead), path.getPointAt(min(1, amount + .02), pathPoint))
+  }
+  if (p.id === 'vera') {
+    p.loaded = t >= 52 + feed
+    if (t < 10 + feed) legAt(0, t, 10)
+    else if (t < 39 + feed) legAt(1, t - 10 - feed, 25)
+    else if (t < 55 + feed) legAt(3, t - 39 - feed, 7)
+    else if (t < 67 + feed) legAt(4, t - 55 - feed, 8)
+    else legAt(6, t - 67 - feed, 37)
+  } else if (t >= 18 + chat) {
+    p.loaded = p.id === 'tamara'
+    legAt(p.route.length - 1, t - 18 - chat, p.loaded ? 15 : 32)
+  } else if (p.id === 'pavel') legAt(0, t, 18)
+  else if (t < 4) p.pause = t
+  else {
+    p.loaded = true
+    if (t < 13) legAt(0, t - 4, 5.5)
+    else legAt(2, t - 13, 5)
+  }
+}
+
 function walking(p, s, dt, ctx, startled) {
   const { path, stop, long } = p.route[p.path]
   const far = long - p.distance
@@ -185,19 +221,33 @@ export function shopErrands(reduced = false) {
       if (period) clear(s)
       if (!near) return
     }
+    const wet = raining(s.weather)
+    const duration = wet ? 2.8 : ctx.day === 0 || ctx.day === 6 ? 23 : 15
     if (!period) {
-      if (s.weather === 'thunderstorm' || s.timeOfDay === 'night' || ctx.elapsed > 19) return
+      if (s.weather === 'thunderstorm' || s.timeOfDay === 'night') return
       period = s.timeOfDay
       if (period === 'morning') people.push(shopper('vera'))
       else people.push(shopper('tamara'), shopper('pavel'))
-      if (reduced) for (const p of people) {
-        Object.assign(p, point(...(p.id === 'vera' ? birch : p.id === 'tamara' ? talk : wait)))
-        p.yaw = aim(p, p.id === 'vera' ? food : point(...(p.id === 'tamara' ? wait : talk)))
-        p.action = 'stand'
-        p.loaded = p.id === 'tamara'
+      if (reduced) {
+        for (const p of people) {
+          Object.assign(p, point(...(p.id === 'vera' ? birch : p.id === 'tamara' ? talk : wait)))
+          p.yaw = aim(p, p.id === 'vera' ? food : point(...(p.id === 'tamara' ? wait : talk)))
+          p.action = 'stand'
+          p.loaded = p.id === 'tamara'
+        }
+      } else if (ctx.elapsed > .5) {
+        const t = ctx.elapsed
+        for (const p of people) {
+          join(p, t, duration, wet ? 0 : ctx.led ? 4 : 12)
+          if (p.action === 'home' && p.pause >= 1.4) {
+            p.inside = true
+            ctx.arrive?.(p, s)
+          }
+        }
+        if (people.length === 2 && t >= 18 && t < 18 + duration) conversation = { age: t - 18, duration }
       }
     }
-    const wet = raining(s.weather)
+    if (people.every(p => p.inside)) return
     const waved = !!s.wave && !s.wave.five && !waving
     waving = !!s.wave
     if (dish) {
@@ -205,9 +255,7 @@ export function shopErrands(reduced = false) {
       if (dish.age > 35 || wet || ctx.led) dish.gone = true
     }
     if (people.length === 2 && people.every(p => p.action === 'chat')) {
-      if (!conversation) {
-        conversation = { age: 0, duration: wet ? 2.8 : ctx.day === 0 || ctx.day === 6 ? 23 : 15 }
-      }
+      conversation ??= { age: 0, duration }
       const before = conversation.age
       const t = conversation.age += dt
       if (!wet && t < 17 && (!before || Math.floor(t / 6) !== Math.floor(before / 6)))

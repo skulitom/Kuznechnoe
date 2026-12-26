@@ -49,6 +49,17 @@ const pose = (view, state, frames = 1) => {
   view.root.updateMatrixWorld(true)
 }
 
+test('the last step into the stairwell fades and the next outing starts fully visible', () => {
+  const view = shopperView('tamara')
+  const { material } = view.root.getObjectByProperty('isSkinnedMesh', true)
+  pose(view, { action: 'home', pause: 1 })
+  assert.ok(material.transparent && material.opacity > 0 && material.opacity < 1)
+  pose(view, { action: 'home', pause: 1.4 })
+  assert.equal(material.opacity, 0)
+  pose(view, dry)
+  assert.equal(material.opacity, 1)
+})
+
 test('the feet stand on the pavement, wave and feeding reach track the right hand, bags stay on the left', () => {
   for (const id of shoppers) {
     const view = shopperView(id), { root, hand } = view
