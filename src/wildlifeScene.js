@@ -31,7 +31,7 @@ export async function wildlifeScene({
   data: { buildings, lakes }, houses, roof, puddles, land, rafts, brush,
   lowPlants, patches, atlas, plants, forage,
 }) {
-  const { floor, lakeAt, streams, roofed, exposed, trodden, fieldGround, everyTree } = land
+  const { floor, snowDepth, lakeAt, streams, roofed, exposed, trodden, fieldGround, everyTree } = land
   const open = (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1)
   const snakes = grassSnakes({
     ground: floor, open,
@@ -81,16 +81,16 @@ export async function wildlifeScene({
     trees: { woods: land.woods, stems: land.stems },
     beside: besideWays(new Set([...catPaths(catHomes).values()].flat())),
     cranes: cranePair(sites.craneGrass), crown: sites.crown,
-    where: sites.birdGround, water: lakeAt, ground: floor, clear: houses, reduced,
+    where: sites.birdGround, snowDepth, water: lakeAt, ground: floor, clear: houses, reduced,
   })
   const showBirds = birdView(scene)
   let showNest
   const animals = livestock({
-    ground: floor, where: sites.animalGround, trees: everyTree, reduced,
+    ground: floor, snowDepth, where: sites.animalGround, trees: everyTree, reduced,
     stem: sites.stemAt, edges: () => elkPlaces(sites.elkEdge), clear: houses,
   })
   const showAnimals = animalView(scene, prepare, reduced)
-  const fox = morningFox(floor, reduced), showFox = foxView(scene, prepare)
+  const fox = morningFox(floor, reduced, snowDepth), showFox = foxView(scene, prepare)
   const glowworms = shiningWorms({ ground: floor, place: sites.glowwormGround, reduced })
   const showGlowworms = glowwormView(scene, prepare)
   const crickets = chirpers({ ground: floor, place: sites.cricketGround })

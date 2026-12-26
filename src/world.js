@@ -649,11 +649,20 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const orchard = appleView(scene, camera, apples, season, small)
   const groundEffects = groundLife(scene, { season, floor, climbs, roofed, reduced, camera, breeze, roads, terrain: H })
   const puddles = standingPools(season)
+  // Survey the ground below trunks and loose things. Water, decking and
+  // cleared approaches keep their own surfaces, including the lake ice.
+  const snowDepth = snowField(streams.treeGround, snowCatch({
+    trodden, walks, landKind,
+    clear: (x, z) => roofed(x, z) || onPad(x, z) || onShkolnayaFloor(x, z, .5) || onBendPaving(x, z, .5) ||
+      onRink(x, z) || onExercisePad(x, z) || onStadium(x, z, .4) || onBackyard(x, z, .4) || atShop(x, z) ||
+      hikeBoards(x, z) || trackMargin(x, z) < .5 || railLines.blocked(x, z, null, 1.1) ||
+      streams.inside(x, z, .8) || streams.inPond(x, z) || lakeAt(x, z) || lakeAt.shore(x, z)?.away < 1,
+  }))
   const { wildlife, showWildlife } = await wildlifeScene({
     scene, camera, renderer, prepare: materials.prepare, reduced, rest, breeze,
     data, houses, roof, puddles, rafts, brush, lowPlants, patches, atlas, plants, forage,
     land: {
-      floor, lakeAt, streams, roofed, exposed, trodden, railLines,
+      floor, snowDepth, lakeAt, streams, roofed, exposed, trodden, railLines,
       landKind, nearHouse, fieldGround, everyTree, woods, stems,
     },
   })
@@ -668,15 +677,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
   const showActivities = activityViews({ scene, camera, reduced, prepare: materials.prepare, floor, picker, stuckCar, climate })
-  // Survey the ground below trunks and loose things. Water, decking and
-  // cleared approaches keep their own surfaces, including the lake ice.
-  const snowDepth = snowField(streams.treeGround, snowCatch({
-    trodden, walks, landKind,
-    clear: (x, z) => roofed(x, z) || onPad(x, z) || onShkolnayaFloor(x, z, .5) || onBendPaving(x, z, .5) ||
-      onRink(x, z) || onExercisePad(x, z) || onStadium(x, z, .4) || onBackyard(x, z, .4) || atShop(x, z) ||
-      hikeBoards(x, z) || trackMargin(x, z) < .5 || railLines.blocked(x, z, null, 1.1) ||
-      streams.inside(x, z, .8) || streams.inPond(x, z) || lakeAt(x, z) || lakeAt.shore(x, z)?.away < 1,
-  }))
   cats.explore({ snowDepth })
   const showDrifts = snowDrifts(scene, snowDepth, assets.grits, shade)
   const showSnow = snowView(scene, camera, trodden, reduced, snowDepth)

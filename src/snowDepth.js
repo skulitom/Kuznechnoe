@@ -12,6 +12,23 @@ function smooth(t) {
   return t * t * (3 - 2 * t)
 }
 
+// Maximum paw or hoof depth in loose powder, in metres. Small birds and
+// scattered food stay on the crust. The ground may already be raised.
+const sink = { squirrel: .012, hare: .029, cat: .033, fox: .055, dog: .085, elk: .24 }
+export function animalFloor(snowDepth, eye, x, z, groundY, kind) {
+  if (!snowDepth || eye?.season !== 3) return groundY
+  const range = Math.hypot(x - eye.x, z - eye.z)
+  if (range >= driftFar) return groundY
+  const depth = snowDepth(x, z)
+  // Follow the skirt of the local mesh, including its cut-off at paving.
+  const edge = smooth((range - driftNear) / (driftFar - driftNear)) * (depth + .04)
+  const visible = depth - edge
+  if (visible <= packedDepth) return groundY
+  const top = snowDepth.surface?.(x, z) ?? groundY + depth
+  const press = sink[kind] ?? 0
+  return max(groundY, top - edge - min(press, visible * (kind === 'elk' ? .46 : .18)))
+}
+
 // Long folds across the prevailing wind. The windward side is scoured
 // almost bare, with shorter ripples on the sheltered side of each crest.
 function deposit(x, z, y, cover, ground) {

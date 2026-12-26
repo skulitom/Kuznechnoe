@@ -3,6 +3,7 @@ import { creature } from './animalView.js'
 import { roundLength } from './animalPose.js'
 import { inRange } from './disturbance.js'
 import { raining } from './conditions.js'
+import { animalFloor } from './snowDepth.js'
 
 // Woodland on both sides of the road, with a clear line between trunks.
 // Each row is the centre of the road, travel direction, and paved width.
@@ -15,7 +16,7 @@ const { abs, atan2, hypot, min, sin } = Math
 const { damp, smoothstep } = T.MathUtils
 const size = new T.Vector3(.58, .655, .69)
 
-export function morningFox(ground, reduced) {
+export function morningFox(ground, reduced, snowDepth) {
   let active, time = 0, again = 0
   function step(s, dt, others = []) {
     const last = active
@@ -49,8 +50,13 @@ export function morningFox(ground, reduced) {
     }
     c.x = x + dx * c.along
     c.z = z + dz * c.along
-    const height = d => ground(x + dx * d, z + dz * d) + .081 * (1 - smoothstep(abs(d), width / 2 - .18, width / 2 + .22))
+    const height = d => {
+      const a = x + dx * d, b = z + dz * d
+      const y = ground(a, b) + .081 * (1 - smoothstep(abs(d), width / 2 - .18, width / 2 + .22))
+      return animalFloor(snowDepth, s, a, b, y, 'fox')
+    }
     c.y = height(c.along)
+    c.floor = animalFloor(snowDepth, s, c.x, c.z, c.y)
     c.pitch = atan2(height(c.along + .23) - height(c.along - .23), .46)
     c.look = damp(c.look, checking ? (c.pause < 1.05 ? .86 : -.79) : 0, 6, dt)
     const gait = c.alarm ? 'bound' : 'trot'
@@ -92,7 +98,7 @@ export function foxView(scene, prepare) {
     q.setFromEuler(e.set(-c.pitch, c.yaw, 0, 'YXZ'))
     mesh.matrix.compose(c, q, size)
     mesh.matrixWorldNeedsUpdate = true
-    shadow.position.set(c.x, c.y + .015, c.z)
+    shadow.position.set(c.x, c.floor + .015, c.z)
     shadow.quaternion.copy(q)
     shadow.material.opacity = .24 * c.seen
   }

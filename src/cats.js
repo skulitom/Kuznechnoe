@@ -7,7 +7,7 @@ import { acts, angling, carry, comfort, companions, dash, doze, fright, give, gr
 import { boxTime } from './catCarton.js'
 import { catCall, cries, cryKinds, mouthAt } from './catVoice.js'
 import { catPaths, distancesFrom, junctions } from './catPaths.js'
-import { driftNear, driftFar } from './snowDrifts.js'
+import { animalFloor, driftFar } from './snowDepth.js'
 import { pathLift } from './footpaths.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
@@ -1600,14 +1600,8 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     }
     let lift = 0
     if (!c.low && !inCarton(c, land.places?.carton) && !land.iced?.(x, z)) {
-      const depth = snowDepth(x, z)
-      if (depth > .006) {
-        // The paws compress a little powder. Count raised paving or a kerb
-        // only once, and follow the edge of the nearby snow surface.
-        const top = snowDepth.surface?.(x, z) ?? terrain(x, z) + depth
-        const edge = smooth(far, driftNear, driftFar) * (depth + .04)
-        lift = clamp(top - c.y - edge - Math.min(.033, .18 * depth), 0, depth)
-      }
+      const y = animalFloor(snowDepth, s, x, z, terrain(x, z), 'cat')
+      if (y > c.y) lift = Math.min(y - c.y, snowDepth(x, z))
     }
     const was = c.snowLift ?? lift
     const to = Math.abs(was - lift) < .001 ? lift : damp(was, lift, 24, dt)
