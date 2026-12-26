@@ -62,6 +62,57 @@ function plantLawns(plants, H) {
   }
 }
 
+// Four grey doors and two landings on the 2019 street elevation. The
+// threshold details and hinges are estimates. The apron falls along the row.
+export function serviceEntrances(p, box, rod, H) {
+  const steel = 0x717773
+  for (const [u, width, y, doors] of [
+    [20.86, 1.835, -.187, [20.87]],
+    [26.63, 6.384, -.423, [24.57, 26.313, 28.441]],
+  ]) {
+    for (const x of doors) {
+      box(x, y + 1.082, .094, 1.081, 2.152, .148, 0x888887)
+      box(x, y + 1.076, .166, .978, 2.087, .087, 0xcdceca)
+      box(x, y + .021, .175, 1.09, .042, .257, steel)
+      box(x, y + .129, .209, .954, .17, .018, 0xb2b6b4)
+      for (const h of [.299, 1.847]) {
+        box(x - .463, y + h, .211, .124, .091, .018, 0x989b97)
+        rod(p(x - .49, y + h - .077, .219), p(x - .49, y + h + .077, .219), .021, steel)
+      }
+      box(x, y + 2.167, .21, 1.16, .061, .32, 0xf1eeea)
+      box(x, y + 2.125, .358, 1.16, .036, .024, steel)
+      box(x + .371, y + .973, .216, .063, .252, .019, 0x4a4a47)
+      const point = (h, z) => p(x + .371, y + h, z)
+      for (const h of [.914, 1.06]) rod(point(h, .222), point(h, .293), .015, steel)
+      rod(point(.914, .293), point(1.06, .293), .017, 0x424643)
+      box(x, y + 2.544, .157, .164, .098, .223, 0x8d8f89)
+      box(x, y + 2.522, .263, .137, .071, .039, 0xd8ddda)
+    }
+    // Two equal runs between the landing and the forecourt. The old
+    // first tread was only 5 mm below the slab, leaving one huge last drop.
+    const end = 1.548, run = .299, front = end + 2 * run
+    const ground = H(...market.point(u, front)) + marketLift - shopFloor
+    const rise = (y - ground) / 3
+    box(u, y - .233, .785, width, .466, 1.526, 0x877f76)
+    for (let j = 1; j <= 2; j++) {
+      const h = y - j * rise, w = end + j * run
+      box(u, h - .32, w - run / 2, width, .60, run, 0x87827f)
+      box(u, h - .024, w - run / 2 + .012, width + .022, .048, run + .016, 0xa69e95)
+    }
+    for (const x of [u - width / 2 + .037, u + width / 2 - .037]) {
+      const at = (w, h) => p(x, y + h, w)
+      for (const [w, drop] of [[.23, 0], [1.46, 0], [front - .088, 2 * rise]]) {
+        rod(at(w, -drop), at(w, .906 - drop), .024, steel)
+        rod(at(w, -drop), at(w, .048 - drop), .043, 0x575c5b)
+      }
+      for (const h of [.448, .906]) {
+        rod(at(.23, h), at(1.46, h), .024, steel)
+        rod(at(1.46, h), at(front - .088, h - 2 * rise), .024, steel)
+      }
+    }
+  }
+}
+
 export function pyaterochka({
   scene,
   assets,
@@ -272,6 +323,8 @@ export function pyaterochka({
         )
         b(u, start + 0.589, 0.148, 0.041, 1.131, 0.105, 0xbcbebd)
       }
+      // Close the last glazed light at the free end of each ribbon.
+      b(a + n * w, start + .589, .148, .041, 1.131, .105, 0xbcbebd)
       b(a + (n * w) / 2, start + 1.23, 0.153, n * w + 0.265, 0.049, 0.279, trim)
       b(a + (n * w) / 2, start - 0.043, 0.137, n * w + 0.093, 0.049, 0.229, 0xb6bab8)
     }
@@ -283,41 +336,23 @@ export function pyaterochka({
       for (let j = 0; j < 4; j++) b(u, 4.006 + j * 0.041, 0.127, 0.181, 0.022, 0.019, steel)
     }
   }
-  for (let j = 0; j < 4; j++) {
-    const u = [20.87, 24.57, 26.313, 28.441][j],
-      start = j === 0 ? -0.159 : -0.394
-    box(u, start + 1.053, 0.094, 1.081, 2.152, 0.148, 0x888887)
-    box(u, start + 1.047, 0.166, 0.978, 2.087, 0.087, 0xcdceca)
-    box(u, start + 2.138, 0.21, 1.16, 0.061, 0.32, 0xf1eeea)
-    box(u + 0.371, start + 0.944, 0.245, 0.063, 0.252, 0.085, 0x4a4a47)
-    box(u, start + 2.515, 0.157, 0.164, 0.098, 0.223, 0x8d8f89)
-    box(u, start + 2.493, 0.263, 0.137, 0.071, 0.039, trim)
-  }
-  for (const [u, width, y] of [
-    [20.86, 1.835, -0.187],
-    [26.63, 6.384, -0.423],
-  ]) {
-    box(u, y - 0.233, 0.785, width, 0.458, 1.526, 0x877f76)
-    for (let j = 0; j < 2; j++)
-      box(u, y - 0.187 * j - 0.311, 1.719 + j * 0.299, width, 0.604, 0.316, 0x87827f)
-    for (const x of [u - width / 2, u + width / 2]) {
-      for (let k = 0; k < 2; k++)
-        rod(p(x, y, 0.23 + k * 1.23), p(x, y + 0.906, 0.23 + k * 1.23), 0.024, steel)
-      rod(p(x, y + 0.906, 0.23), p(x, y + 0.906, 1.46), 0.024, steel)
-      rod(p(x, y + 0.906, 1.46), p(x, y + 0.586, 2.19), 0.024, steel)
-    }
-  }
+  serviceEntrances(p, box, rod, H)
   // Fan coils and top lights visible above the parapet.
   for (const u of [18.47, 23.37]) {
     box(u, 5.922, -9.051, 2.574, 0.462, 1.391, 0xc8c5ba)
     for (let i = 0; i < 12; i++) box(u - 0.946 + i * 0.171, 6.172, -9.05, 0.098, 0.044, 0.946, 0x777974)
   }
   const badge = (u, y, v, r) => {
+    // Support the projecting roundels on the fascia and canopy.
+    const wall = v > 4 ? 4.11 : .044
+    for (const dy of [-.21, .21]) rod(p(u, y + dy, wall), p(u, y + dy, v - .124), .067, steel)
     rod(p(u, y, v - 0.129), p(u, y, v), r * 0.96, 0xcfcdc6)
     face(front(v + 0.013), u - r, y - r, r * 2, r * 2, 0, 1, 502, 503)
   }
   badge(8.865, 5.292, 0.299, 0.722)
   badge(29.544, 5.317, 0.309, 0.644)
+  for (const x of [10.04, 11.435, 12.83, 14.225])
+    box(x, 5.347, .111, .042, .86, .139, 0x85222c)
   face(front(0.186), 9.669, 4.778, 4.888, 1.202, 517, 38, 2038, 459)
   const mid = (lobby[0] + lobby[1]) / 2
   // Green glazed wind lobby. The two sliding leaves, mullions, rubber
