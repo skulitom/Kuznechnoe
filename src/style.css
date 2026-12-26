@@ -2412,6 +2412,17 @@ dialog.gallery {
   /* Smaller letters make iPhones zoom in. */
   font-size: 16px;
 }
+@media (pointer: coarse) {
+  /* Use the height of the existing row for touch, including above and below the track. */
+  .tuning input[type='range'] {
+    height: 44px;
+    margin-block: -6px;
+  }
+  .tuning input[type='text'] {
+    height: 44px;
+    margin-block: -4px;
+  }
+}
 .tuning output {
   min-width: 44px;
   text-align: right;

@@ -1,5 +1,5 @@
 import './belt.css'
-import { Backpack, Ellipsis } from 'lucide'
+import { Backpack, X } from 'lucide'
 import { pockets } from './items.js'
 import { heldItem } from './pocket.js'
 import { tr } from './language.js'
@@ -9,11 +9,12 @@ import { tr } from './language.js'
 // all that has a number. What has none only counts, unless it is in the hand or
 // has just been picked up. `uses` is what can be done without looking for a key.
 export function makeBelt({ root, s, bag, icon, touch, pick, uses = () => [], openBag }) {
-  let timer, drawn, opened = false, gains = {}
+  let timer, drawn, trigger, opened = false, gains = {}
   const visible = () => root.classList.contains('show')
   function hide() {
     clearTimeout(timer)
     root.classList.remove('show')
+    trigger?.setAttribute('aria-expanded', false)
     opened = false
     gains = {}
     drawn = ''
@@ -35,13 +36,14 @@ export function makeBelt({ root, s, bag, icon, touch, pick, uses = () => [], ope
         ${key ? `<kbd>${key}</kbd>` : ''}${icon(shape, 22)}${held ? `<b>${name}</b>` : ''}
         ${count === null ? '' : `<span>${count}</span>`}${more ? `<em>+${more}</em>` : ''}</button>`
       }).join('') +
-      (touch() || more ? `<button data-bag aria-label="${tr('Открыть инвентарь', 'Open inventory')}">${more ? '+' + more : icon(Ellipsis, 20)}</button>` : '') + '</div>'
+      (touch() || more ? `<button data-bag aria-haspopup="dialog" aria-label="${tr('Открыть инвентарь', 'Open inventory')}">${icon(Backpack, 20)}${more ? '+' + more : ''}</button>` : '') + '</div>'
   }
   function show(ms = 2400, gained = {}) {
     if (s.mode !== 'walk') return
     gains = visible() ? { ...gains, ...gained } : gained
     draw()
     root.classList.add('show')
+    trigger?.setAttribute('aria-expanded', true)
     opened = false
     clearTimeout(timer)
     timer = setTimeout(hide, ms)
@@ -78,11 +80,15 @@ export function makeBelt({ root, s, bag, icon, touch, pick, uses = () => [], ope
     button(b) {
       // This runs on every step. Only assemble the inventory when the
       // picture changes. Some kinds share a number key.
-      const look = s.food || heldItem(s) || 'bag'
+      if (trigger !== b) {
+        trigger = b
+        b.setAttribute('aria-expanded', visible())
+      }
+      const look = opened ? 'close' : s.food || heldItem(s) || 'bag'
       if (b.dataset.look === look) return
-      const held = look !== 'bag' && pockets(s, bag).find(i => i.held)
+      const held = !opened && look !== 'bag' && pockets(s, bag).find(i => i.held)
       b.dataset.look = look
-      b.innerHTML = icon(held?.shape ?? Backpack)
+      b.innerHTML = icon(opened ? X : held?.shape ?? Backpack)
       b.style.setProperty('--paint', held?.colour ?? '')
     },
   }

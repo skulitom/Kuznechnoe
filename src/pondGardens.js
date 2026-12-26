@@ -163,46 +163,51 @@ export function hut([p, eaves, rise, paint, kind], { H, frame, rod, wood, solid,
   }
   const trim = kind === 'green' ? 0x183b57 : kind === 'hill' ? 0x784731 : 0x564734
   const roof = kind === 'veranda' ? 0x3f4038 : plain ? 0x8f9592 : 0x797e79
+  // Keep the two roof sheets at the heights seen from the garden steps. Carry
+  // the boards all the way to the lining, especially under the steep green gable.
+  const ridge = eaves + rise + .097, pitch = (rise + .152) / (l + .17)
+  const peak = ridge - .035, shoulder = peak - pitch * l
   box(0, base / 2, 0, w - 0.039, -base, d - 0.039, 0x423b33)
   for (const sign of [-1, 1]) {
     const end = sign * r,
       edge = sign * l,
       verge = sign * (l + 0.17)
-    wood.face([local(-l, 0, end), local(l, 0, end), local(l, eaves, end), local(-l, eaves, end)], paint, [
+    wood.face([local(-l, 0, end), local(l, 0, end), local(l, shoulder, end), local(-l, shoulder, end)], paint, [
       0,
       0,
       w / 2.14,
       0,
       w / 2.14,
-      1,
+      .98,
       0,
-      1,
+      .98,
     ])
-    wood.face([local(edge, 0, -r), local(edge, 0, r), local(edge, eaves, r), local(edge, eaves, -r)], paint, [
+    wood.face([local(edge, 0, -r), local(edge, 0, r), local(edge, shoulder, r), local(edge, shoulder, -r)], paint, [
       0,
       0,
       d / 2.14,
       0,
       d / 2.14,
-      1,
+      .98,
       0,
-      1,
+      .98,
     ])
     wood.face(
-      [local(-l, eaves, end), local(l, eaves, end), local(0, eaves + rise, end)],
+      [local(-l, shoulder, end), local(l, shoulder, end), local(0, peak, end)],
       paint,
-      [0, 1, w / 2.14, 1, l / 2.14, 1 + rise / 2.14],
+      [0, .18, w / 2.14, .18, l / 2.14, .18 + Math.min(.8, (peak - shoulder) / 2.14)],
       [0, 1, 2],
     )
     for (const k of [-1, 1]) {
-      box(k * l, eaves / 2, end, 0.08, eaves, 0.071, trim)
+      box(k * l, shoulder / 2, end, 0.08, shoulder, 0.071, trim)
       if (kind !== 'booth') {
-        box(k * l, eaves + 0.022, end + sign * 0.14, 0.112, 0.119, 0.38, trim)
+        box(k * l, shoulder - .085, end + sign * .14, .112, .119, .38, trim)
       }
     }
-    const sheet = (t, v) => local(verge * t, eaves + rise + 0.097 - t * (rise + 0.152), v)
+    const sheet = (t, v, drop = 0) => local(verge * t, ridge - t * (rise + .152) - drop, v)
     const span = r + 0.24
     cover(sheet(0, -span), sheet(0, span), sheet(1, -span), roof)
+    solid.face([sheet(0, -span, .035), sheet(0, span, .035), sheet(1, span, .035), sheet(1, -span, .035)], 0x4a4036)
     for (const t of [-span, span]) rod(sheet(0, t), sheet(1, t), 0.049, trim)
     box(verge, eaves - 0.064, 0, 0.058, 0.12, 2 * span, trim)
   }
@@ -210,21 +215,35 @@ export function hut([p, eaves, rise, paint, kind], { H, frame, rod, wood, solid,
   const door = green ? 0.24 : kind === 'booth' ? 0 : -l * 0.52
   if (kind === 'booth') box(0, 0.39, front, w, 1.13, 0.05, 0x542d23)
   else if (kind !== 'hill') {
-    box(door, 0.95, front, 0.892, 1.9, 0.082, trim)
-    box(door, 0.94, front - 0.05, 0.743, 1.74, 0.04, green ? 0x8b9089 : 0x4b3930)
-    box(door - 0.274, 0.87, front - 0.089, 0.088, 0.035, 0.061, 0x302924)
+    // On the low sheds the old full-height door used to come through the roof.
+    // The planks, hinge straps and the latch are estimates.
+    const head = Math.min(1.9, peak - pitch * (Math.abs(door) + .446) - .04)
+    box(door, head / 2, front, .892, head, .082, trim)
+    box(door, head / 2 - .01, front - .05, .74, head - .16, .023, green ? 0x777c73 : 0x42352b)
+    const board = (x, y) => local(door + x, y, front - .067)
+    wood.face([board(-.37, .07), board(.37, .07), board(.37, head - .09), board(-.37, head - .09)],
+      green ? 0xb8bfb5 : 0x655140, [0, 0, .3125, 0, .3125, .92, 0, .92])
+    box(door, .055, front - .06, .78, .045, .085, trim)
+    for (const y of [.29, head - .32]) {
+      box(door + .255, y, front - .077, .279, .045, .024, 0x443d36)
+      box(door + .384, y, front - .063, .04, .129, .065, 0x524d46)
+    }
+    box(door - .274, head * .46, front - .089, .088, .035, .061, 0x302924)
   }
   if (kind === 'booth') return
   if (green) {
     box(0, 2.54, front, 0.35, 0.529, 0.09, trim)
     box(0, 2.54, front - 0.05, 0.237, 0.41, 0.025, 0x366963)
+    box(0, 2.278, front - .049, .391, .038, .12, trim)
     box(-0.754, 1.16, front, 0.96, 0.64, 0.081, trim)
     for (const k of [-1, 1]) box(-0.752 + 0.21 * k, 1.16, front - 0.056, 0.394, 0.52, 0.038, 0x294567)
+    box(-.754, .855, front - .051, 1.014, .044, .156, trim)
   } else if (kind !== 'hill' && !plain) {
     const u = 0.47 * l
     box(u, 1.42, front, l * 0.94, 0.903, 0.07, 0xb2aa92)
     for (let j = -1; j <= 1; j++)
       box(u + j * l * 0.303, 1.42, front - 0.041, l * 0.274, 0.804, 0.035, 0x344241)
+    box(u, .984, front - .051, l * .97, .044, .15, 0xb2aa92)
     if (kind === 'veranda') {
       box(u, 0.73, front, l, 0.55, 0.069, 0x625f57)
       for (const dir of [-1, 1])
