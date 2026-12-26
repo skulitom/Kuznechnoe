@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { residentVertex, residentFragment } from './windowShadows.js'
 import { raining } from './conditions.js'
 import { aboard, datum } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
@@ -29,7 +30,7 @@ const hours = {
 }
 const density = { clear: 0, overcast: 0, rain: 0.0046, thunderstorm: 0.0064, snow: 0.006, mist: 0.017 }
 
-export function atmosphere() {
+export function atmosphere(profiles, still = false) {
   return {
     sunRay: { value: new T.Vector3() },
     zenith: { value: new T.Color() },
@@ -37,6 +38,9 @@ export function atmosphere() {
     daylight: { value: new T.Color() },
     // The same for people and for what they carry, who may stand in a lit room. The last number is 1 there.
     roomlight: { value: new T.Vector4() },
+    // The shadow sheet is painted only on the first evening.
+    profiles: { value: null, paint: profiles },
+    windowTime: { value: -1, still },
     stormTime: { value: -1 },
     lightning: { value: new T.Vector4(0, 0, 0, 0) },
     // Drawing buffer centre (pixels), inverse focal length (1/pixel), enabled.
@@ -134,7 +138,12 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   // Below nought, the second number tells the windows of the town how many candles burn.
   uniforms.air.value.set(indoors ? 0 : haze, hour.lamps * (mains(state) - candlesLit(state)), rain ? 1 : 0, white ? 2 : night ? 1 : 0)
   // The same limit as in the shader of the surfaces.
-  if (uniforms.air.value.y > .1) uniforms.streetMap.value = uniforms.streetMap.sheet
+  const lampsOn = uniforms.air.value.y > .1
+  uniforms.windowTime.value = lampsOn ? (uniforms.windowTime.still ? 0 : time) : -1
+  if (lampsOn) {
+    uniforms.streetMap.value = uniforms.streetMap.sheet
+    uniforms.profiles.value ??= uniforms.profiles.paint?.()
+  }
   uniforms.silver.value = white ? silverClouds(nightOf(Date.now() / 1000)) : 0
   scene.fog.color.copy(horizon)
   // Haze already takes the distance to the colour of the horizon on foot. Fog on top of
@@ -267,7 +276,8 @@ export function outdoorMaterials(uniforms, misty = true) {
       const paving = mat.defines?.CITY_ASPHALT || mat.defines?.YARD
       const { terrain, pavement, unpaved, streetObjects, streetLens } = mat.userData
       const mapped = pavement || streetObjects
-      const photo = windows === 'photo'
+      const photo = windows !== 'atlas'
+      const occupied = windows === 'house' || windows === 'atlas'
       const surface = mat.userData.cabin ? 'cabin' : windows ||
         (terrain ? 'terrain' : streetObjects ? 'props' : streetLens ? 'lens' : paving ? 'asphalt' : unpaved ? 'gravel' : pavement ? 'paths' : 'outdoor')
       // People and what they carry share the lamp of the room the walker is in. Somebody far off stands outside it.
@@ -293,9 +303,10 @@ export function outdoorMaterials(uniforms, misty = true) {
           'attribute float ' + attribute + '; varying float vLamp;\n' +
           shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp=' + attribute + ';')
         if (windows) shader.vertexShader =
+          (occupied ? residentVertex : '') +
           `attribute ${photo ? 'vec3' : 'float'} room; varying vec3 vRoom;\n` +
           shader.vertexShader.replace('#include <begin_vertex>',
-            `#include <begin_vertex>\nvRoom=${photo ? 'room' : 'vec3(0.,0.,room)'};`)
+            `#include <begin_vertex>\nvRoom=${photo ? 'room' : 'vec3(0.,0.,room)'};\n${occupied ? 'vResident = resident(vRoom.z);' : ''}`)
         // The ground has no room for another map in its pixels, so its corners look the mist up.
         if (terrain && misty) shader.vertexShader = 'uniform sampler2D mistLand; uniform vec4 mist; varying vec4 vMist;\n' +
           shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -304,7 +315,7 @@ export function outdoorMaterials(uniforms, misty = true) {
               vec2 end=(modelMatrix*vec4(position,1.)).xz;
               vMist=vec4(texture2D(mistLand,(cameraPosition.xz+end)*.5/${2 * mistReach}.+.5).rg,texture2D(mistLand,end/${2 * mistReach}.+.5).rg);
             }`)
-        shader.fragmentShader = (windows ? 'varying vec3 vRoom;\n' : '') + (misty ? mistGLSL + (terrain ? 'varying vec4 vMist;\n' : 'uniform sampler2D mistLand;\n') : '') +
+        shader.fragmentShader = (occupied ? residentFragment : '') + (windows ? 'varying vec3 vRoom;\n' : '') + (misty ? mistGLSL + (terrain ? 'varying vec4 vMist;\n' : 'uniform sampler2D mistLand;\n') : '') +
           (attribute ? 'varying float vLamp;\n' : '') +
           (mapped ? 'uniform sampler2D streetMap; uniform vec4 streetBox;\n' : '') +
           'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' + (held ? 'uniform vec4 roomlight;\n' : '') +
@@ -377,6 +388,12 @@ export function outdoorMaterials(uniforms, misty = true) {
               vec3 warmth = mix(vec3(1.,.44,.13),vec3(1.,.85,.64),fract(vRoom.z*27.));
               float pane=1.-smoothstep(.21,.54,diffuseColor.g);
               lit += .2 * step(1. + .11 * air.y, fract(vRoom.z * 53.));
+              ${occupied ? `
+                if (lit > 0. && glass > 0. && air.y > .1) {
+                  vec2 paneAt = ${photo ? 'vRoom.xy' : '(px - vec2(128., 96.)) / vec2(204., 138.)'};
+                  lit *= 1. - .88 * passingShadow(paneAt, vViewPosition.z, vRoom.z);
+                }
+              ` : ''}
               gl_FragColor.rgb += (air.y < 0. ? vec3(1.,.5,.16) : warmth) * lit * glass * pane * (.23 + diffuseColor.g * 1.69);
             ` : ''}
             if(air.x > 0.) {

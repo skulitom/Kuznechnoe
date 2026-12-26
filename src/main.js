@@ -3670,7 +3670,7 @@ async function start() {
   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap)
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
-    world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning())
+    world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning(), reduced)
     // A lost graphics card comes back with an empty picture, even when nobody moves.
     canvas.addEventListener('webglcontextrestored', () => { dirty = true })
     data = world.data
@@ -4221,7 +4221,7 @@ async function start() {
       (world?.tv.needsFrame && time - lastFrame > (world.software ? 80 : 20)) ||
       (!reduced && (s.mode === 'aerial' || s.mode === 'walk') &&
         (raining(s.weather) || s.weather === 'snow' ? time - lastFrame > (world?.software ? 85 : 28)
-          : world?.software ? s.mode === 'walk' && time - lastFrame > 100 && inShop(s.x, s.z)
+          : world?.software ? s.mode === 'walk' && time - lastFrame > 100 && (inShop(s.x, s.z) || world.movingWindows)
             : time - lastFrame > 65))
     ) {
       if (s.mode === 'map') {

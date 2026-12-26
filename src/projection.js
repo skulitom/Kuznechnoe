@@ -1,3 +1,4 @@
+import { windowAspect } from './windowShadows.js'
 import * as T from 'three'
 import { indexedNormals } from './meshNormals.js'
 
@@ -53,11 +54,17 @@ export function panels(scene, texture) {
     geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     if (litPanels.length) {
-      const room = new Float32Array(positions.length)
+      const room = new Float32Array(positions.length), aspects = new Float32Array(positions.length / 3)
       for (const { base, columns, rows, glass } of litPanels) {
         // A staircase is always lit. Rooms go by where they are.
         const [cx, cy, w, h, always] = glass
         let k = base * 3
+        if (always == null) {
+          const right = k + columns * 3, bottom = k + (columns + 1) * rows * 3
+          const width = Math.hypot(positions[right] - positions[k], positions[right + 2] - positions[k + 2]) * w
+          const aspect = windowAspect(width, (positions[k + 1] - positions[bottom + 1]) * h)
+          aspects.fill(aspect, base, base + (columns + 1) * (rows + 1))
+        }
         const n = Math.sin(positions[k] * 12.89 + positions[k+1] * 3.3 + positions[k+2] * 7.41) * 44752
         for (let j = 0; j <= rows; j++)
           for (let i = 0; i <= columns; i++) {
@@ -66,6 +73,7 @@ export function panels(scene, texture) {
             room[k++] = always ?? n - Math.floor(n)
           }
       }
+      geo.setAttribute('roomAspect', new T.BufferAttribute(aspects, 1))
       geo.setAttribute('room', new T.BufferAttribute(room, 3))
     }
     geo.setIndex(index)
@@ -87,7 +95,7 @@ export function panels(scene, texture) {
         polygonOffsetUnits: -3,
       }),
     )
-    if (litPanels.length) mesh.material.userData.homeWindows = 'photo'
+    if (litPanels.length) mesh.material.userData.homeWindows = 'house'
     mesh.receiveShadow = true
     scene.add(mesh)
     return mesh

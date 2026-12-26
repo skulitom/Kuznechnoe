@@ -3042,6 +3042,38 @@ test('long work rests while nobody has a use for it', async () => {
   assert.equal(steps, 3)
 })
 
+test('background jobs take turns even when the browser has no spare time', async t => {
+  const turns = [], log = []
+  const original = globalThis.requestIdleCallback
+  t.after(() => {
+    if (original) globalThis.requestIdleCallback = original
+    else delete globalThis.requestIdleCallback
+  })
+  globalThis.requestIdleCallback = callback => turns.push(callback)
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  function* work(name) {
+    for (let i = 0; i < 2; i++) {
+      log.push(name)
+      now++
+      yield
+    }
+    return name
+  }
+  const names = ['room', 'rain', 'map']
+  const results = Promise.all(names.map(name => inSlices(work(name))))
+  const settle = () => new Promise(setImmediate)
+  await settle()
+  for (let i = 0; i < 9; i++) {
+    assert.equal(turns.length, 1)
+    turns.shift()({ didTimeout: true, timeRemaining: () => 0 })
+    await settle()
+  }
+  assert.deepEqual(log, [...names, ...names])
+  assert.deepEqual(await results, names)
+  assert.equal(turns.length, 0)
+})
+
 test('a room is furnished in the pauses of the walk before its turn, or at once for whoever comes earlier', async () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(), log = []
   const room = (name, x) => {

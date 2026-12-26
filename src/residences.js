@@ -22,6 +22,7 @@ import { shopFronts } from './shopFronts.js'
 import { pierced } from './shopKit.js'
 import { localFrontages } from './shops.js'
 import { doorParts } from './doorParts.js'
+import { windowAspect } from './windowShadows.js'
 import { balconyDetails } from './balconyDetails.js'
 import { railHip as stationHips } from './eastLayout.js'
 import { eastHomes, easternHeights } from './eastHomes.js'
@@ -82,7 +83,7 @@ export function residences({
   const materials = masonry(surface, assets)
   const atlas = fittings(surface, assets, data.buildings, data.architecture)
   const steps = landings()
-  const enclosedBalconies = []
+  const enclosedBalconies = [], apartments = []
   const pioneer = pioneerHomes({ scene, assets, rod, solid, steps, Batch })
   const east = eastHomes(scene, assets, rod, steps, surface, Batch)
   const court = courts(scene, assets, rod, steps)
@@ -447,7 +448,8 @@ export function residences({
           let sill = y + (stair ? -0.28 : 0.84)
           let width = stair ? 1.19 : wide ? 2.13 : 1.58
           let height = stair ? 1.25 : 1.59
-          if (!i && shops.some(([l, r]) => u >= l - 0.4 && u <= r + 0.4)) {
+          const shopWindow = !i && shops.some(([l, r]) => u >= l - 0.4 && u <= r + 0.4)
+          if (shopWindow) {
             width = 2.18
             sill = 0.88
             height = 1.93
@@ -471,6 +473,8 @@ export function residences({
           const pane = stair ? 3 : (wide || onBalcony ? 8 : 0) + variant
           const trim =
             historical && pane % 3 === 0 ? 0x779d97 : historical && pane % 3 === 1 ? 0x957d69 : 0xfffdf5
+          if (!stair && !vent && !shopWindow)
+            apartments.push([glazing.vertices.length / 3, windowAspect(width, height)])
           image(pane, u, sill, width, height, 0.065, stair ? 0xbdb6ac : trim)
           if (!vent) windowFrame(u, sill, width, height, historical ? oldFinish.get(id)?.frames ?? 0xc0af99 : 0xaaa89e)
           if (onBalcony) {
@@ -777,6 +781,11 @@ export function residences({
   // Front and side panes of an enclosure belong to the same room.
   for (const [first, end] of enclosedBalconies) room.fill(room[first], first, end)
   windows.geometry.setAttribute('room', new T.BufferAttribute(room, 1))
+  // Ordinary windows only. The outer glass of an enclosed balcony
+  // borrows the window light, but never a second copy of its occupant.
+  const aspects = new Float32Array(panes.count)
+  for (const [first, aspect] of apartments) aspects.fill(aspect, first, first + 4)
+  windows.geometry.setAttribute('roomAspect', new T.BufferAttribute(aspects, 1))
   windows.material.userData.homeWindows = 'atlas'
   // Only the upper atlas cells are glazing. A grazing view catches more
   // skylight, fading towards the ground and leaving opaque signs unchanged.
