@@ -390,6 +390,29 @@ test('two people on a short bench see each other eat', () => {
   assert.ok(!avatar.root.visible)
 })
 
+test('copies of a baked item share each cut but take bites independently', () => {
+  function visible(model) {
+    const shapes = []
+    model.group.traverseVisible(o => { if (o.isMesh) shapes.push(o.geometry) })
+    return shapes
+  }
+  for (const id of ['borodinsky', 'nareznoy', 'bublik']) {
+    const a = foodModel(id), b = foodModel(id), { portions } = food(id)
+    a.show(portions, false)
+    b.show(portions, false)
+    const whole = visible(a)[0]
+    assert.equal(visible(b)[0], whole)
+    a.show(portions - 1, true)
+    assert.equal(visible(b)[0], whole)
+    const bitten = visible(a)
+    assert.notEqual(bitten[0], whole)
+    b.show(portions - 1, true)
+    const second = visible(b)
+    assert.equal(second.length, bitten.length)
+    bitten.forEach((g, i) => assert.equal(second[i], g))
+  }
+})
+
 test('every food opens, shrinks and reaches the lips', () => {
   const avatar = trailWalker(true)
   for (const id of foodIds) {

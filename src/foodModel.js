@@ -6,6 +6,7 @@ import { range } from './marketRange.js'
 import { sizes } from './marketShelves.js'
 import { wrapper } from './marketPrint.js'
 import { bottleShape, bottles, snackShape, sodaIds, sodaOutline } from './marketProducts.js'
+import { bakedGood } from './bakeryModel.js'
 import { dishModel, inTins, openTin } from './dishModel.js'
 import { food, glasses, plated } from './foodPlan.js'
 import { block, foil, gloss, merge, milky, oval, paperBack, part, plain, round, smeared, solid, spare, speckle, swatch } from './foodParts.js'
@@ -89,7 +90,7 @@ const fit = (geo, [w, h, d], y = 0) => geo.clone().scale(w, h, d).translate(0, y
 
 // Bite or tear away everything beyond an edge, measured along one axis. What
 // is left keeps its skin, and the rest is pressed onto the face of the bite.
-function cut(geo, { axis, way, share, arcs = 0, flesh = 0xffffff, open = false, teeth = 0, phase = 0 }) {
+function cut(geo, { axis, way, share, arcs = 0, smooth = .0008, flesh = 0xffffff, open = false, teeth = 0, phase = 0 }) {
   const { position: p, normal: n, uv, color } = geo.attributes, count = p.count
   const other = axis === 'x' ? ['y', 'z'] : ['x', 'z'], get = { x: i => p.getX(i), y: i => p.getY(i), z: i => p.getZ(i) }
   const q = i => way * get[axis](i), a = get[other[0]], b = get[other[1]]
@@ -150,7 +151,8 @@ function cut(geo, { axis, way, share, arcs = 0, flesh = 0xffffff, open = false, 
         continue
       }
       const at = { x: place[3 * k], y: place[3 * k + 1], z: place[3 * k + 2] }, u = at[other[0]], v = at[other[1]]
-      const du = (edge(u + .0008, v) - edge(u - .0008, v)) / .0016, dv = (edge(u, v + .0008) - edge(u, v - .0008)) / .0016
+      const du = (edge(u + smooth, v) - edge(u - smooth, v)) / (2 * smooth)
+      const dv = (edge(u, v + smooth) - edge(u, v - smooth)) / (2 * smooth)
       const l = hypot(1, du, dv), way3 = { [axis]: way / l, [other[0]]: -du / l, [other[1]]: -dv / l }
       into.n.push(way3.x, way3.y, way3.z)
       swatch.set(typeof flesh === 'function' ? flesh(u, v) : flesh).multiplyScalar(.93 + .07 * sin(u * 2100 + v * 900) * cos(v * 1700 - u * 600))
@@ -210,11 +212,6 @@ const bare = {
   leningrad: ([w, h, d]) => ({ skin: block(w * .95, h * .92, d * .86, 0x4a2516), flesh: (y, z) => abs(z) > d * .37 || abs(y) > h * .41 ? 0x4a2516 : 0xfcf8ee }),
   kopeek: s => brick(s, 0xfaf4e4), lakomka: ([, h]) => ({ skin: solid(round(30, t => [h * .94 * (t - .5), .024 * min(1, 5 * min(t + .02, 1.02 - t)) ** .5 + .0011 * sin(t * 120)]), 0x4a2516), flesh: (x, z) => hypot(x, z) > .0205 ? 0x4a2516 : 0xfcf6ea }),
   lasunka: ([, h]) => cone(h * .94, .032, .024), sovcup: ([, h]) => cone(h, .038, .026), stakan: ([, h]) => cone(h, .038, .026),
-  borodinsky: () => tinLoaf(0x4a2a17, 0x33190c, 0x6a4a30, 0xc9a56b), darnitsky: () => tinLoaf(0x96602f, 0x7b461c, 0xb08e63), kirpich: () => tinLoaf(0xe0a350, 0xbd6f25, 0xf6ead0),
-  nareznoy: () => ({
-    skin: merge([oval(0, 0, 0, .165, .052, .056, 0xd18a3a, undefined, 1.5), ...[-2, -1, 0, 1, 2].map(i => oval(i * .055, .0455 - .0035 * i * i, 0, .011, .008, .036, 0xf3cf8f, [0, .55, 0]))]),
-    flesh: 0xfaf1da, size: [.33, .11, .115],
-  }),
   semerenko: () => apple(0x8fb544, 0xb9cf62), aport: () => apple(0xb3271f, 0xd9703a),
   mandarin: () => fruit(.034, .84, 0xef8519, 0xf9a83c, 0x4d6b2a), tomato: () => fruit(.037, .86, 0xd0301c, 0xf0876a, 0x3f7a2c),
   lemon: () => ({ skin: solid(round(30, t => [.047 * (2 * t - 1), .0295 * sqrt(max(0, 1 - abs(2 * t - 1) ** 2.4)) + .006 * max(0, 1 - 9 * min(t, 1 - t))]), speckle(0xf0cb2e, 0xf9e06a)), flesh: (x, z) => hypot(x, z) > .024 ? 0xf8efc4 : 0xf6e27a, size: [.06, .094, .06] }),
@@ -258,11 +255,6 @@ const cone = (h, top, bottom) => ({
     ...round(12, t => [h * (.69 + .31 * sin(t * PI / 2)) - h / 2, (top - .001) * cos(t * PI / 2) ** .7]),
   ], (x, y, z) => y > h * .185 ? 0xfdf8ec : (floor((Math.atan2(x, z) + 9) * 7) + floor(y * 130)) % 2 ? 0xd39a50 : 0xc38740),
   flesh: (x, z) => hypot(x, z) > top - .003 ? wafer : 0xfffaf0, size: [2 * top + .006, h, 2 * top + .006],
-})
-const tinLoaf = (side, top, flesh, seeds) => ({
-  skin: merge([block(.235, .1, .125, side, { soft: .012, fine: .007 }).translate(0, -.012, 0), oval(0, .034, 0, .121, .036, .066, top, undefined, 1.4),
-    ...(seeds ? round(9, t => oval(.17 * (t - .5), .0655 - .06 * (t - .5) ** 2, .022 * sin(t * 40), .004, .0025, .003, seeds, undefined, .3)) : [])]),
-  flesh, size: [.24, .13, .13],
 })
 const apple = (color, blush) => {
   const g = solid(round(30, t => {
@@ -525,7 +517,7 @@ export function foodModel(id) {
   if (way === 'fold') return exerciseBook()
   if (plated(id)) return dishModel(id, portions)
   if (isSkewer(id)) return { ...onSkewer(id, portions, cut), hold: ['skewer'] }
-  const pack = packFor(id), size = pack?.size, content = (way === 'bite' || !pack) && bare[id]?.(size)
+  const pack = packFor(id), size = pack?.size, content = (way === 'bite' || !pack) && (bakedGood(id) ?? bare[id]?.(size))
   if (way === 'cook' || way === 'play') return takenHome(id, pack, content)
   if (way === 'bag' && inTins(id)) return tinned(id, pack, portions)
   const [w, h, d] = content?.size ?? size, across = way !== 'drink' && !upright.has(id), plate = flat.has(id), loaf = across && way !== 'bag' && d > .09
@@ -618,7 +610,7 @@ export function foodModel(id) {
 
   // Something to bite: a printed pack first, then the food coming out of it.
   const sleeve = pack && !['sovcup', 'stakan', 'pryanik', 'rossiysky', 'gollandsky'].includes(id) && id !== 'fruktovoe' && !familyMeat.has(id)
-  const { skin: core, flesh } = content ?? { skin: part(pack.label.clone().translate(0, -h / 2, 0)), flesh: speckle2(id) }
+  const { skin: core, flesh, material } = content ?? { skin: part(pack.label.clone().translate(0, -h / 2, 0)), flesh: speckle2(id) }
   const axis = across ? 'x' : 'y', direction = across ? -1 : 1, stages = new Map(), length = across ? w : h
   const whole = pack && mesh(packed, pack.label, pack.skin), lid = pack?.lid && mesh(packed, pack.lid, plain()), bites = new T.Group()
   if (id === 'fruktovoe') whole.visible = true
@@ -626,12 +618,10 @@ export function foodModel(id) {
   function stage(eaten) {
     if (stages.has(eaten)) return stages.get(eaten)
     const made = new T.Group(), share = eaten / portions * (id === 'fruktovoe' ? .8 : id === 'petushok' || id === 'ledenets' ? .42 : .86) + (eaten ? .06 : 0)
-    if (id === 'bublik') ringPart(made, share)
-    else {
-      const { skin, face } = eaten ? cut(core, { axis, way: direction, share, arcs: min(.012, length * .1), phase: eaten * .37, flesh }) : { skin: core }
-      if (skin) mesh(made, skin, content ? plain() : pack.skin)
-      if (face) mesh(made, face, plain())
-    }
+    const slice = () => cut(core, { axis, way: direction, share, arcs: min(.012, length * .1), phase: eaten * .37, smooth: content?.smooth, flesh })
+    const { skin, face } = content?.stage ? content.stage(eaten, share, slice) : eaten ? slice() : { skin: core }
+    if (skin) mesh(made, skin, content ? material ?? plain() : pack.skin)
+    if (face) mesh(made, face, material ?? plain())
     if (sleeve) {
       const torn = cut(pack.label, { axis, way: direction, share: min(.8, share + .32), teeth: .005, phase: eaten * .3, open: true }).skin
       for (const material of [pack.skin, foil()]) mesh(made, torn, material).position.y = -h / 2
@@ -757,15 +747,4 @@ const speckle2 = id => (y, z) => {
   const fat = sin(y * 620 + z * 180) * cos(z * 710 - y * 240)
   return hypot(y, z) > .0345 ? 0xe9b9a2 : id === 'servelat' ? fat > .35 ? 0xe8c4b2 : 0x8e3a30 : id === 'lyubit' && fat > .62 ? 0xf8e9dc : 0xe79c8d
 }
-// A bublik is a ring, so it is eaten round from the left.
-function ringPart(into, share) {
-  const start = PI * share * 1.05, arc = 2 * (PI - start), R = .05, r = .0195
-  into.add(new T.Mesh(part(new T.TorusGeometry(R, r, 14, 60, arc).rotateZ(-arc / 2), speckle(0xc87c30, 0x8d4c18, .3)), plain()))
-  into.add(new T.Mesh(merge(round(26, t => {
-    const a = arc * (t - .5), b = .5 + .8 * sin(t * 70)
-    return oval((R + r * cos(b)) * cos(a), (R + r * cos(b)) * sin(a), r * sin(b), .0022, .0022, .0014, 0x26221f, undefined, .2)
-  })), plain()))
-  if (share) for (const k of [-1, 1]) into.add(new T.Mesh(oval(R * cos(k * arc / 2), R * sin(k * arc / 2), 0, r * .97, r * .97, r * .97, 0xf8ecd0, undefined, .6), plain()))
-}
 bare['fire-potato'] = () => ({ skin: oval(0, 0, 0, .037, .029, .031, (x, y, z) => '#' + swatch.set(0x46311f).lerp(spare.set(0x96897b), max(0, sin(x * 118 + 2 * sin(z * 95)) * sin(y * 105 + x * 60 + 1))).multiplyScalar(.72 + .28 * sin(z * 70 + y * 50)).getHexString()), flesh: 0xf2d98a, size: [.074, .058, .062] })
-bare.bublik = () => ({ skin: part(new T.TorusGeometry(.05, .0195, 8, 12)), flesh: 0xf8ecd0, size: [.139, .139, .039] })

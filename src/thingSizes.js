@@ -38,7 +38,7 @@ export default `
 83 191 134 kirieshki semechki fistashki rest-kirieshki rest-semechki rest-fistashki
 125 132 66 borodinsky darnitsky kirpich
 90 94 89 nareznoy
-39 111 56 bublik
+39 111 51 bublik
 27 74 75 semerenko aport
 24 65 66 mandarin
 39 57 57 lemon
