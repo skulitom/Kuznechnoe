@@ -4,7 +4,12 @@ import { barred } from '../src/barred.js'
 import { climbable } from '../src/climbable.js'
 import { drawnTops } from '../src/drawnTops.js'
 import { treeIndex } from '../src/fallenSticks.js'
+import { grocerId } from '../src/grocerPlan.js'
 import { ladders, rungs } from '../src/ladders.js'
+import { lid as marketLid, shopCoords, shopId as marketId, shopPosition } from '../src/marketPlan.js'
+import { openShops } from '../src/openShops.js'
+import { shopId as sunId, shopLocal, shopPoint } from '../src/shopPlan.js'
+import { doorX, inSunShop, lid as sunLid, sill as sunSill } from '../src/sunPlan.js'
 import { galleries, mast } from '../src/mastPlan.js'
 import { surfaces } from '../src/surfaces.js'
 import { round, tank, tower } from '../src/waterTowerPlan.js'
@@ -15,6 +20,7 @@ import { usedParts } from './usedPhotos.mjs'
 
 const { atan2, abs, floor, hypot, max, min, PI, sin, cos } = Math
 const middle = ring => [0, 1].map(i => ring.reduce((sum, p) => sum + p[i], 0) / ring.length)
+const inRing = (p, x, z) => p.reduce((c, [a, b], i) => { const [q, r] = p[(i + 1) % p.length]; return b > z !== r > z && x < (q - a) * (z - b) / (r - b) + a ? !c : c }, false)
 const simple = { x: 0, z: 0, nx: 0, nz: 1, low: 1.2, high: 9, rise: .3, width: .5, exits: [{ x: 0, z: -1, y: 5 }, { x: 0, z: -1, y: 8 }] }
 const run = (hands, c, seconds, side, lift, floor = 0) => {
   for (let t = 0; t < seconds; t += 1 / 60) {
@@ -230,6 +236,90 @@ test('hands leave high voltage and the church alone', async () => {
   for (const [line, high] of data.lines) if (high) for (const [x, z] of line) for (let a = 0; a < 6; a++, pylons++) assert.ok(no(x + 3 * cos(a), z + 3 * sin(a)))
   assert.ok(pylons > 30)
   assert.ok(!no(mast.x, mast.z) && !no(tower.x, tower.z) && !no(1200, 0))
+})
+
+test('nobody comes down from a roof into the room under it', async () => {
+  await built
+  const { s, p, data, roof, feet, put, go } = play
+  const ids = [sunId, marketId, grocerId, ...openShops.filter(shop => ['gastronom', 'powerHouse'].includes(shop.name)).map(shop => shop.id)]
+  assert.equal(ids.length, 5)
+  for (const id of ids) {
+    const ring = data.buildings.find(([i]) => i === id)[1], [mx, mz] = middle(ring)
+    let stops = 0
+    for (const [i, [ax, az]] of ring.entries()) {
+      const [bx, bz] = ring[(i + 1) % ring.length], l = hypot(bx - ax, bz - az)
+      let nx = (bz - az) / l, nz = (ax - bx) / l
+      if (nx * ((ax + bx) / 2 - mx) + nz * ((az + bz) / 2 - mz) < 0) [nx, nz] = [-nx, -nz]
+      for (let d = 1; d < l - .9; d += 1.6) {
+        const x = ax + (bx - ax) * d / l, z = az + (bz - az) * d / l, out = () => (s.x - x) * nx + (s.z - z) * nz
+        // To the edge, a little further each time, and there one stops or goes on along it.
+        for (const [far, along] of [[-.7, 0], [-.45, 0], [-.2, 0], [.05, 0], [-.45, PI / 2], [-.2, -PI / 2]]) {
+          put(x - nx * 1.7, z - nz * 1.7, 90, atan2(-nx, -nz))
+          if (!p.onRoof) continue
+          const top = feet()
+          go(1.5, 0, -1, false, () => out() > far)
+          go(.3, 0, 0)
+          if (along) {
+            s.yaw += along
+            go(1.2, 0, -1)
+          }
+          go(3, 0, 0, false, () => !s.jump)
+          stops++
+          const under = roof.height(s.x, s.z, true)
+          assert.ok(p.onRoof || feet() > under - .1 || !inRing(ring, s.x, s.z) || out() > -.05, `${id}: from ${x.toFixed(1)}, ${z.toFixed(1)} at ${top.toFixed(1)} m into the room at ${feet().toFixed(1)} m, stopped ${far} m from the wall${along ? ' and went along it' : ''}`)
+        }
+      }
+    }
+    assert.ok(stops > 40, `${id}: ${stops}`)
+  }
+})
+
+test('the walls of Solnyshko go on above its open door, and its eaves carry feet but no hands', async () => {
+  await built
+  const { s, p, roof, feet, put, go } = play, at = (u, w) => shopPoint(doorX + u, w)
+  for (const out of [true, false]) for (const u of [-1.4, -.6, 0, .6, 1.4]) for (const leap of [false, true]) {
+    const [x, z] = at(u, 1.3), [tx, tz] = at(u, 0)
+    put(x, z, sunSill + 3, atan2(x - tx, z - tz))
+    Object.assign(s, { sunOpen: true, sunSwing: 1, sunOut: out, sunUpper: false })
+    assert.ok(p.onRoof, 'on the canopy')
+    if (leap) p.jump()
+    go(1, 0, -1)
+    assert.ok(!inSunShop(s.x, s.z) && feet() > sunSill + 2, `${u}: ${feet() - sunSill} m over the doorstep, ${shopLocal(s.x, s.z)}`)
+    assert.ok(shopLocal(s.x, s.z)[1] < .7, 'the open door below is not in the way')
+  }
+  Object.assign(s, { sunOpen: false, sunSwing: 0 })
+  // Down the steep sheet, with the boots on it all the way.
+  const [x, z] = shopPoint(4, -2), [tx, tz] = shopPoint(4, 0), over = [shopPoint(8.6, -4.5), shopPoint(8.2, -4.5)]
+  put(...over[0], 90, atan2(over[0][0] - over[1][0], over[0][1] - over[1][1]))
+  go(.5, 0, -1)
+  assert.ok(p.onRoof && !s.sunUpper, 'the roof is no upper floor')
+  put(x, z, 90, atan2(x - tx, z - tz))
+  let steps = 0
+  go(3, 0, -1, false, () => {
+    const w = shopLocal(s.x, s.z)[1]
+    if (w > -.7 && w < .4 && !s.jump) {
+      steps++
+      assert.ok(abs(feet() - roof.height(s.x, s.z, true)) < .05)
+    }
+    return w > .46
+  })
+  assert.ok(steps > 5 && !s.sunUpper, `${steps} steps on the sheet`)
+  go(2, 0, 0)
+  assert.ok(!inSunShop(s.x, s.z) && feet() < sunSill + 1)
+  assert.ok(sunLid < 5.6 && marketLid > 20)
+})
+
+test('the canopy over the doors of the market carries whoever comes down on it from the roof', async () => {
+  await built
+  const { s, p, feet, put, go } = play
+  for (const u of [.3, 1.2, 1.705, 2.6, 4.2]) for (const run of [false, true]) {
+    const [x, z] = shopPosition(u, 1.5), [tx, tz] = shopPosition(u, 0)
+    put(x, z, 90, atan2(x - tx, z - tz))
+    const top = feet()
+    go(1.5, 0, -1, run, () => shopCoords(s.x, s.z)[1] < -1)
+    go(2, 0, 0, false, () => !s.jump)
+    assert.ok(p.onRoof && abs(top - feet() - 1.6) < .1, `${u}: from ${top} m to ${feet()} m`)
+  }
 })
 
 test('a lorry, a stall and the lights of the yard hold whoever gets up there, and the sides of a wagon are too high', async () => {

@@ -2370,11 +2370,11 @@ function updateWalkInfo() {
   } else if (inTicketOffice(s.x, s.z)) name = tr('Билетная касса', 'Ticket office')
   else if (inGrocer(s.x, s.z) && !player.onRoof) name = tr('Продукты у станции', 'Station grocery')
   else if (shopAt(s.x, s.z) && !player.onRoof) name = tr(...shopAt(s.x, s.z).title)
-  else if (inSunShop(s.x, s.z)) {
+  else if (inSunShop(s.x, s.z) && !player.onRoof) {
     name = s.sunUpper
       ? tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')
       : tr('Солнышко · 1 этаж', 'Solnishko · Ground floor')
-  } else if (inShop(s.x, s.z)) name = tr('Пятёрочка', 'Pyaterochka')
+  } else if (inShop(s.x, s.z) && !player.onRoof) name = tr('Пятёрочка', 'Pyaterochka')
   else if (car) name = tr('Электричка · Вагон ', 'Train · Car ') + car.number
   else if (atPond) name = tr('Лесной пруд', 'Forest pond')
   else if (atStadium) name = tr('Школьный стадион', 'School stadium')

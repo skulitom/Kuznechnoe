@@ -2,7 +2,7 @@ import { schoolId, stadiumObstacles } from './stadiumPlan.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { seatTaken, walkers } from './partyPlayers.js'
-import { shopId as marketId, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
+import { shopId as marketId, lid as marketLid, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch } from './pioneerGreen.js'
 import { pionerskaya, streetObstacles } from './pionerskayaPlan.js'
 import { molodyozhnaya, streetObstacles as youthObstacles } from './molodyozhnayaPlan.js'
@@ -60,7 +60,7 @@ import { cornerId, yardObstacles } from './stationYard.js'
 import { newPlots, formerToiletsId, stationRails } from './railPlots.js'
 import { gardenRoofs, gardenFences as stationFences, playYard, poleBases, tipper } from './stationGardens.js'
 import { shopObstacles, shopId } from './shopPlan.js'
-import { sunBlocked, sunFloor, sunCeiling, sunUpper, inSunShop, sill as sunSill, rise as sunRise } from './sunPlan.js'
+import { sunBlocked, sunFloor, sunCeiling, sunUpper, inSunShop, sill as sunSill, rise as sunRise, lid as sunLid } from './sunPlan.js'
 import { eastObstacles } from './eastLayout.js'
 import { westObstacles } from './westLayout.js'
 import { beachPlan } from './beach.js'
@@ -75,7 +75,7 @@ import { openShops, shopAt } from './openShops.js'
 import { houseSeats, powerHouse } from './powerHousePlan.js'
 import { towerId, towerObstacles } from './waterTowerPlan.js'
 import { milkaId, milkaObstacles } from './milkaPlan.js'
-import { grocerId, grocerBlocked, grocerCeiling, grocerFloor, inGrocer, onGrocerRoof } from './grocerPlan.js'
+import { grocerId, grocerLid, grocerBlocked, grocerCeiling, grocerFloor, inGrocer, onGrocerRoof } from './grocerPlan.js'
 import { inTicketOffice, ticketBlocked, ticketCeiling, hallLevel, chairs } from './ticketPlan.js'
 import { wingId } from './novostroyekPlan.js'
 import { stairBay, inStairs, flatInterior, flatRoom, stairLocal, stairStep, stairBlocked, stairFloor, stairCeiling, stairFromHeight, rise as stairRise } from './stairPlan.js'
@@ -183,7 +183,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Plans can supply a bare wall footprint, a height above the local
   // terrain (e.g. a fence on a hill), or an absolute top on a raised deck.
   function index(entry) {
-    const { ring: p = entry, winter, stairWall, shopWall, house = stairWall || shopWall, height, from, to } = entry
+    const { ring: p = entry, winter, stairWall, shopWall, above, house = stairWall || shopWall || above != null, height, from, to } = entry
     const top = height == null ? entry.top : (x, z) => (terrain?.(x, z) ?? 0) + height
     const xs = p.map((v) => v[0]),
       zs = p.map((v) => v[1])
@@ -191,7 +191,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       east = Math.max(...xs) + 0.5
     const north = Math.min(...zs) - 0.5,
       south = Math.max(...zs) + 0.5
-    const shape = { west, east, north, south, p, winter, top, stairWall, shopWall, house, from, to }
+    const shape = { west, east, north, south, p, winter, top, stairWall, shopWall, above, house, from, to }
     for (let x = cell(west); x <= cell(east); x++)
       for (let z = cell(north); z <= cell(south); z++) {
         const key = x * 256 + z
@@ -205,7 +205,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const hasStation = data.buildings.some(([id]) => id === 138473108)
   const hasGrocer = data.buildings.some(([id]) => id === grocerId)
   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
-  const underRoof = (x, z) => shops.some(shop => shop.inside(x, z))
+  const underRoof = (x, z, feet) => shops.some(shop => !shop.over(feet) && shop.inside(x, z))
   const shopCeiling = (x, z, feet) => shops.reduce((low, shop) => Math.min(low, shop.ceiling(x, z, feet)), Infinity)
   for (const [id, p] of data.buildings) {
     if (id === 883918073) {
@@ -218,8 +218,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     if (id === parishId) for (const polygon of churchBarriers()) index(polygon)
     else if (id === wingId) index({ ring: p, stairWall: true })
+    // The rooms of these answer for the walls up to their ceiling. Above it they are houses like any other.
+    else if (id === shopId) index({ ring: p, above: sunSill + sunLid })
+    else if (id === marketId) index({ ring: p, above: marketLid })
+    else if (id === grocerId) index({ ring: p, above: grocerLid })
     else if (shops.some(shop => shop.id === id)) index({ ring: shops.find(shop => shop.id === id).outline ?? p, shopWall: true })
-    else if (id !== 138473108 && id !== 721857925 && !isShkolnayaHouse(id) && !isAlmazHouse(id) && !isGardenStreetHouse(id) && !isMiddleHome(id) && !isLadozhskayaHouse(id) && !isRedrawn(id) && id !== marketId && id !== shopId && id !== grocerId && id !== kioskId && id !== restHouseId && !cornerShops.has(id)) index({ ring: p, house: true })
+    else if (id !== 138473108 && id !== 721857925 && !isShkolnayaHouse(id) && !isAlmazHouse(id) && !isGardenStreetHouse(id) && !isMiddleHome(id) && !isLadozhskayaHouse(id) && !isRedrawn(id) && id !== kioskId && id !== restHouseId && !cornerShops.has(id)) index({ ring: p, house: true })
   }
   if (hasStation) {
     for (const ring of shelterObstacles(railStop, stopSign)) index(ring)
@@ -490,11 +494,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // small things fly over a train and a shop.
     const under = (ceiling, low) => !(moving && (size === body ? roof && clearance > ceiling : clearance >= low))
     if (hasStation && (under(datum + 4.7, datum + deck + 2.65) && trainBlocked(x, z) || under(datum + 4.7, hallLevel + 4.8) && ticketBlocked(x, z, s))) return 'wall'
-    if (hasSun && under(sunSill + 5.2, sunSill + 7.2) && sunBlocked(x, z, s, upper)) return 'wall'
+    if (hasSun && under(sunSill + sunLid, sunSill + 7.2) && sunBlocked(x, z, s, upper, moving ? clearance : undefined)) return 'wall'
     if (hasGrocer && !(moving && roof && onGrocerRoof(clearance)) && grocerBlocked(x, z, s, size === body ? -Infinity : clearance)) return 'wall'
     const below = shop => !(moving && roof && shop.over(clearance))
     if (shops.some(shop => below(shop) && shop.blocked(x, z, s, clearance))) return 'wall'
-    if (hasMarket && shopBlocked(x, z, s) && under(25, baseSurface(x, z) + 5.5)) return 'wall'
+    if (hasMarket && shopBlocked(x, z, s) && under(marketLid, baseSurface(x, z) + 5.5)) return 'wall'
     if (powerFence && powerDoorBlocked(x, z, s) && under(baseSurface(x, z) + 3, baseSurface(x, z) + 3)) return 'wall'
     if (!size.faces && marshCrossing(x, z) === 'rail') return 'wall'
     if (!openGround(x, z)) return 'edge'
@@ -513,6 +517,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         const p = stairLocal(x, z)
         if (inStairs(x, z) || (p && p[1] >= 0 && Math.abs(p[0]) < 1.5)) continue
       }
+      if (b.above != null && !(moving && size === body && clearance > b.above)) continue
       if (b.shopWall && shops.some(shop => below(shop) && shop.beside(x, z))) continue
       // If a hut or the net appears around us, allow an exit. Resume
       // normal blocking as soon as we leave its collision margin.
@@ -544,9 +549,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
   }
   // Place a marker at the nearest usable point when a click lands on a roof.
-  function start(x, z, max = 25, upper = false, allowWater = false, step = 0) {
+  function start(x, z, max = 25, upper = false, allowWater = false, step = 0, open = () => true) {
     const blocked = (a, b) => obstacle(a, b, false, -Infinity, upper, step) ||
-      (!allowWater && waterAt(a, b) ? 'water' : undefined)
+      (!allowWater && waterAt(a, b) ? 'water' : open(a, b) ? undefined : 'wall')
     const hit = blocked(x, z)
     if (!hit) return { x, z }
     if (hit === 'edge') return { error: 'Choose a spot inside the outlined area' }
@@ -1027,8 +1032,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     tell('over', over)
     return true
   }
-  // Rooms with a ceiling and walls of their own. In there hands take hold of nothing.
-  const inRoom = (x, z, feet) => hasSun && inSunShop(x, z) || hasGrocer && inGrocer(x, z) || underRoof(x, z) || hasStation && feet < hallLevel + 3.4 && inTicketOffice(x, z)
+  // Rooms with a ceiling and walls of their own. In there hands take hold of nothing. On the roof
+  // over them it is like anywhere outside.
+  const inRoom = (x, z, feet) => hasSun && feet < sunSill + sunLid && inSunShop(x, z) || hasGrocer && !onGrocerRoof(feet) && inGrocer(x, z) || underRoof(x, z, feet) || hasStation && feet < hallLevel + 3.4 && inTicketOffice(x, z)
   // In a crack that is narrower than the shoulders no step leads anywhere: up, to the nearest place
   // where a body fits.
   const boxed = (x, z, y) => [[girth, 2], [.4, 1]].some(([r, turn]) => [0, 1, 2, 3, 4, 5, 6, 7].every(k => k % turn || supportSurface(x + r * Math.cos(k * Math.PI / 4), z + r * Math.sin(k * Math.PI / 4)) > y + wallRise))
@@ -1484,8 +1490,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (powerFence && s.jump > 0.32 && underPowerLintel(s.x, s.z)) return false
     return true
   }
+  // Only from below. Somebody may also be on the canopy over the doors, or on the way down to it.
   function underLintel() {
-    const p = shopCoords(s.x, s.z)
+    const p = s.jump < 2 && shopCoords(s.x, s.z)
     return p && p[0] > 0 && p[0] < 3.25 && doorPlanes.some((d) => Math.abs(p[1] - d) < 0.36)
   }
   function step(dt, right, back, run, onFootfall, crouch = false, others) {
@@ -1806,7 +1813,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.x = x
         s.z = z
         if (hasStairs && !Number.isFinite(support)) s.stairStep = stairStep(x, z, s.stairStep)
-        if (hasSun && (s.sunUpper || inSunShop(x, z))) s.sunUpper = sunUpper(x, z, s.sunUpper)
+        if (hasSun && (s.sunUpper || inSunShop(x, z))) s.sunUpper = !Number.isFinite(support) && sunUpper(x, z, s.sunUpper)
         next = top
         nextRoof = support
         if (paved !== undefined) Object.assign(laid, { x, z, y: paved })
@@ -1993,7 +2000,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         leapt = null
         // After a fall between two walls: out to the nearest open place.
         if (vy < -6 && !Number.isFinite(roofY) && [0, 1, 2, 3, 4, 5, 6, 7].every(k => obstacle(s.x + .1 * Math.cos(k * Math.PI / 4), s.z + .1 * Math.sin(k * Math.PI / 4), true, ground + stepHeight))) {
-          const p = start(s.x, s.z, 2, false, true)
+          const p = start(s.x, s.z, 2, false, true, 0, sameRoom)
           if (!p.error) {
             s.x = p.x
             s.z = p.z
@@ -2110,13 +2117,15 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     return u < 0 || u >= 1 ? 0 : u < 0.18 ? Math.sin(Math.PI / 2 * u / 0.18) : 0.5 + 0.5 * Math.cos(Math.PI * (u - 0.18) / 0.82)
   }
   // Step out of the way of a door that a friend swings into you, or of a wall you fell against.
+  // Whether the way to a free place nearby leads through no wall of a room.
+  const roomAt = (x, z) => room(x, surface(x, z) + .1, z)?.name, sameRoom = (x, z) => roomAt(x, z) === roomAt(s.x, s.z)
   function giveWay(clearance) {
     if (s.seat || s.hang || !obstacle(s.x, s.z, true, clearance)) return false
     const base = surface(s.x, s.z)
     for (let r = .04; r < 1.4; r += .05) {
       for (let i = 0; i < 20; i++) {
         const x = s.x + r * Math.sin(i * Math.PI / 10), z = s.z - r * Math.cos(i * Math.PI / 10)
-        if (obstacle(x, z, true, clearance) || waterAt(x, z) || Math.abs(surface(x, z) - base) > .4) continue
+        if (obstacle(x, z, true, clearance) || waterAt(x, z) || Math.abs(surface(x, z) - base) > .4 || !sameRoom(x, z)) continue
         s.x = x
         s.z = z
         return true

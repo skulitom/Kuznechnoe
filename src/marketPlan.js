@@ -8,6 +8,8 @@ export const axis = (lobby[0] + lobby[1]) / 2
 export const doorPlanes = [-lobby[3] - 0.08, 0]
 export const halfDoor = (lobby[1] - lobby[0]) / 4
 export const salesEnd = 24.54
+// Above this height one is on the roof.
+export const lid = 25
 export const rear = 17.61
 export const shelfStart = 6.88,
   shelfPitch = 2.43
