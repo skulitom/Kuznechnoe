@@ -513,22 +513,54 @@ test('short door and water files fall back until the next sound activation', asy
   assert.ok(sounds.door('lightOn') && sounds.water('bubble'))
 })
 
+test('winter only loads once on snow, varies throws and keeps runner loops away from the bangs', async () => {
+  const requests = []
+  const sounds = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: 29.04 }
+  }, () => 0)
+  sounds.prepare({ season: 1 })
+  assert.ok(!sounds.winter('boot'))
+  sounds.prepare({ season: 3 })
+  sounds.prepare({ season: 3 })
+  await Promise.resolve()
+  assert.deepEqual(requests, ['steps', 'winter'])
+  const actions = ['scoop', 'throw', 'powder', 'coat', 'wall', 'boot']
+  const last = new Map()
+  for (let i = 0; i < 10; i++) for (const kind of actions) {
+    const clip = sounds.winter(kind)
+    assert.equal(clip.buffer.name, 'winter')
+    assert.notEqual(clip.offset, last.get(kind))
+    assert.ok(clip.offset + clip.duration < 14.64)
+    last.set(kind, clip.offset)
+  }
+  let end = 14.64
+  for (const kind of ['sledSnow', 'sledIce', 'sledHard']) {
+    const clip = sounds.winter(kind)
+    assert.ok(clip.loop && clip.offset > end && clip.duration > 4)
+    end = clip.offset + clip.duration
+    assert.ok(end < clip.buffer.duration)
+  }
+  assert.ok(!sounds.winter('rush'))
+})
+
 test('outdoor steps and thunder load once, on demand, without delaying contacts', async () => {
   const requests = []
   const sounds = walkFoley(async name => {
     requests.push(name)
-    return { name, duration: 18 }
+    return { name, duration: name === 'winter' ? 29.04 : 18 }
   }, () => 0)
   sounds.prepare({ season: 3, weather: 'snow' })
-  assert.deepEqual(requests, [])
+  assert.deepEqual(requests, ['winter'])
+  assert.ok(!sounds.winter('scoop'))
   sounds.prepare({ season: 1, weather: 'rain' })
-  assert.deepEqual(requests, ['steps'])
+  assert.deepEqual(requests, ['winter', 'steps'])
   assert.ok(!sounds.contact('grass'))
   sounds.prepare({ season: 1, weather: 'thunderstorm' })
   sounds.prepare({ season: 1, weather: 'thunderstorm' })
   assert.ok(!sounds.thunder(200, 1))
   await Promise.resolve()
-  assert.deepEqual(requests, ['steps', 'thunder', 'hills'])
+  assert.deepEqual(requests, ['winter', 'steps', 'thunder', 'hills'])
   assert.equal(sounds.thunder(200, 1).name, 'thunder')
   assert.equal(sounds.thunder(1500, 1).name, 'hills')
   assert.ok(!sounds.contact('boards'))

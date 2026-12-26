@@ -35,19 +35,22 @@ for (let i = 0; i <= sectors; i++) {
 // The lowest corner of each square of the grid, and of 2 by 2 and 4 by 4 of them.
 function lowest(heights) {
   const dim = Math.sqrt(heights.length), grids = [{ low: heights, n: dim, size: 4 }]
+  let peak = -32768
   for (let level = 0; level < 3; level++) {
     const { low: from, n: wide, size } = grids.at(-1), step = level ? 2 : 1, n = level ? wide >> 1 : wide - 1
     const low = new Int16Array(n * n)
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0, q = j * step * wide; i < n; i++, k++, q += step)
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0, q = j * step * wide; i < n; i++, k++, q += step) {
       low[k] = Math.min(from[q], from[q + 1], from[q + wide], from[q + wide + 1])
+      if (low[k] > peak) peak = low[k]
+    }
     grids.push({ low, n, size: level ? 2 * size : size })
   }
   grids.shift()
-  return { grids, edge: 2 * (dim - 1) }
+  return { grids, edge: 2 * (dim - 1), peak: peak * .01 }
 }
 
 export function ridgeHorizon(heights, houses = []) {
-  const { grids, edge } = lowest(heights)
+  const { grids, edge, peak } = lowest(heights)
   const around = houses.map(({ ring, top }) => {
     const x = ring.reduce((sum, p) => sum + p[0], 0) / ring.length, z = ring.reduce((sum, p) => sum + p[1], 0) / ring.length
     return { ring, top, x, z, radius: Math.max(...ring.map(p => Math.hypot(p[0] - x, p[1] - z))) }
@@ -91,14 +94,24 @@ export function ridgeHorizon(heights, houses = []) {
   function work({ x, y, z, steep, state, standing }, sector) {
     const west = x + edge, north = z + edge, wide = slack + .1
     const c0 = cos[sector], s0 = sin[sector], c1 = cos[sector + 1], s1 = sin[sector + 1]
-    let best = -Infinity
+    let best = -Infinity, steepestWall = -Infinity
     walls.length = 0
     for (const { ring, top } of standing[sector]) {
       const wall = wallAcross(ring, x, z, c0, s0, c1, s1, wide), rise = top - y
-      if (wall?.near > clear) walls.push(wall.end, rise / (rise > 0 ? wall.far + slack : wall.near - slack))
+      if (wall?.near > clear) {
+        const slope = rise / (rise > 0 ? wall.far + slack : wall.near - slack)
+        walls.push(wall.end, slope)
+        if (slope > steepestWall) steepestWall = slope
+      }
     }
     for (let k = 0, at = sector * rings.length; k < rings.length; k++, at++) {
       const d = rings[k], { low, n, size } = grids[d < 150 ? 0 : d < 400 ? 1 : 2]
+      // Once this rising line clears the highest ground, no later ring can
+      // raise it. A taller wall further along must still get its turn.
+      if (best >= 0 && best >= steepestWall && best * (d + slack) > peak - y) {
+        steep.fill(best, at, (sector + 1) * rings.length)
+        break
+      }
       const xa = west + d * c0, xb = west + d * c1, za = north + d * s0, zb = north + d * s1
       const i0 = Math.floor((Math.min(xa, xb) - wide) / size), i1 = Math.floor((Math.max(xa, xb) + wide) / size)
       const j0 = Math.floor((Math.min(za, zb) - wide) / size), j1 = Math.floor((Math.max(za, zb) + wide) / size)

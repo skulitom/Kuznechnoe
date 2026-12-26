@@ -5,7 +5,7 @@ import { forageLevel } from '../src/forageSound.js'
 import { surfaces } from '../src/stepAudio.js'
 
 test('only footsteps on known ground and small hand sounds can be sent as cues', () => {
-  for (const surface of [...surfaces, 'snow']) {
+  for (const surface of [...surfaces, 'snow', 'ice']) {
     assert.deepEqual(readCue('land ' + surface + ' 8'), { surface, pace: 8, landing: true })
   }
   for (const kind of ['wrapper', 'uncap', 'fizz', 'clink', 'crunch', 'munch', 'sip', 'tear', 'rustle', 'breath', 'squirt']) {

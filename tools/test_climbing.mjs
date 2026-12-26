@@ -284,11 +284,11 @@ test('the sounds of a climb are clean, short and quieter from afar', () => {
   assert.ok(climbLevel('thud', 15) > climbLevel('toe', 15))
 })
 
-test('a climber hears hands, boots and breath, and gets a few words at the right moments', () => {
-  const s = { x: 0, z: 0, jump: 0, arms: 1, climb: null }, heard = [], hints = [], said = []
+test('a climber hears hands, boots and breath, and is only told the keys', () => {
+  const s = { x: 0, z: 0, jump: 0, arms: 1, climb: null }, heard = [], hints = [], strained = []
   let edge
   const player = { climbing: false, surface: () => 0, velocity: () => ({ x: 0, z: 0 }), edgeBelow: () => edge, climbDown: () => !!edge }
-  const play = climbPlay({ s, player, sound: kind => heard.push(kind), hint: id => hints.push(id), say: text => said.push(text) })
+  const play = climbPlay({ s, player, sound: kind => heard.push(kind), hint: id => hints.push(id), strain: () => strained.push(1), live: () => heard.push('live') })
   assert.equal(play.arms, null)
   s.climb = { lift: 1, side: 0 }
   play.tell('grab')
@@ -306,9 +306,14 @@ test('a climber hears hands, boots and breath, and gets a few words at the right
   for (let t = 0; t < 10; t += .1) play.step(.1)
   breaths = heard.filter(kind => kind === 'pant').length
   assert.ok(breaths > 3 && breaths < 12, breaths)
-  assert.ok(hints.includes('tired') && Math.abs(play.arms - (tired - .1)) < .01)
-  play.tell('fall')
-  assert.equal(said.length, 1)
+  assert.ok(Math.abs(play.arms - (tired - .1)) < .01)
+  // Arms that will not do it: breath, and a ring that shakes.
+  for (const [kind, sound] of [['weak', 'pant'], ['spent', 'pant'], ['fall', 'slip'], ['hang', 'cord'], ['live', 'live']]) {
+    heard.length = 0
+    play.tell(kind)
+    assert.deepEqual(heard, [sound], kind)
+  }
+  assert.equal(strained.length, 3)
   // On the ground the mark stays until the arms have rested.
   Object.assign(s, { climb: null, jump: 0, arms: .5 })
   play.step(.1)
@@ -318,13 +323,15 @@ test('a climber hears hands, boots and breath, and gets a few words at the right
   play.step(.1)
   assert.equal(play.arms, null)
   // Whoever only walks against a wall does not ask for a way up.
+  heard.length = 0
   s.smooth = 1
   play.step(.1)
-  assert.ok(!hints.includes('smooth'))
+  assert.ok(!heard.includes('slip'))
   s.jump = .5
   play.step(.1)
   play.step(.1)
-  assert.equal(hints.filter(id => id === 'smooth').length, 1)
+  assert.equal(heard.filter(kind => kind === 'slip').length, 1, 'the hands slide off')
+  assert.deepEqual(hints, [])
   assert.ok(!play.edge() && !play.down())
   edge = {}
   assert.ok(play.edge() && play.down())

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
 import { eastMap } from '../src/eastRidge.js'
+import { eastObstacles } from '../src/eastLayout.js'
 import { elevations } from '../src/frontage.js'
 import { wingId, upperOutline } from '../src/novostroyekPlan.js'
 import { pitch, stairBay, stairLights, ceiling, yardOpening, gableOpening } from '../src/stairPlan.js'
@@ -44,7 +45,7 @@ function draw(sides, kind = 'wall') {
       local: (u, y, w) => Object.assign([u, y, w], { x: u, y, z: w }),
       box: (...b) => boxes.push(b), tube: skip, shadow: skip, terrace: skip, at: () => 0, entry: () => 2.62,
       forward: Math.cos(side.angle) > 0, surface: skip,
-      wall: (k, corners, u, w, lo, hi, off, n, m, glass) => photos.push({ k, corners, u, w, lo, hi, glass }),
+      wall: (k, corners, u, w, lo, hi, off, n, m, glass) => photos.push({ k, corners, u, w, lo, hi, off, glass }),
     }
     if (kind === 'panels') panelBlocks(data, block.panels(data))
     else block[kind](data)
@@ -299,6 +300,36 @@ test('Gagarina 7 and 8 have continuous tiles up to the reveals and sills directl
         near(Math.abs(room[j + 1]), .42)
         near(room[j + 2], room[i * 12 + 2])
       }
+    }
+  }
+})
+
+test('the fifteen attic vents, loggias and walking boundaries agree with the two garden fronts', () => {
+  for (const side of longWalls.filter(s => s.length > 43)) {
+    const { id, x, z, angle, length } = side, w = length / 15
+    const { boxes, photos } = draw([side], 'panels')
+    const projections = [0, 1, 4, 5, 6, 9, 10, 13, 14]
+    const vents = boxes.filter(([, , , width]) => width === .222)
+    assert.equal(vents.length, 15)
+    vents.forEach(([u, , d], j) => {
+      near(u, (j + .5) * w)
+      assert.equal(d > 1.28, projections.includes(j))
+    })
+    const building = town.buildings.find(b => b[0] === id)
+    const along = ([a, b]) => (a - x) * Math.cos(angle) + (b - z) * Math.sin(angle)
+    const obstacles = eastObstacles({ buildings: [building], architecture: town.architecture })
+      .filter(({ ring }) => ring && Math.abs(Math.hypot(ring[1][0] - ring[2][0], ring[1][1] - ring[2][1]) - w) < .001)
+    assert.equal(obstacles.length, projections.length)
+    for (const [i, j] of projections.entries()) {
+      near(along(obstacles[i].ring[0]), w * j)
+      near(along(obstacles[i].ring[2]), w * (j + 1))
+      const stack = photos.filter(p => Math.floor((p.u + p.w / 2) / w) === j && p.w > 1)
+      assert.equal(stack.length, 5)
+      // The doors behind open balconies appear a metre behind the outer frames.
+      // The top storey is clear of the trees in both July 2020 pictures.
+      const open = id === 175525466 ? [5, 13, 14] : [1, 6, 9, 10]
+      assert.equal(stack[4].off < .2, open.includes(j))
+      if (j === 0) assert.equal(stack[3].off < .2, id === 69713250)
     }
   }
 })

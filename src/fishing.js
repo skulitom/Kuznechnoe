@@ -2,14 +2,14 @@ import { raining } from './conditions.js'
 import {
   bendOf, castAt, fish, floatPose, haul, hooked, isFish, lasts, lineOut, longest, nextBite, openWater, rodId, snaps, swing,
 } from './fishPlan.js'
-import { deepest, flaps, iceLasts, iceLeash, jigging, lineDown, nearHole, quiet, taken } from './icePlan.js'
+import { deepest, flaps, iceHoles, iceLasts, iceLeash, jigging, lineDown, nearHole, quiet, taken } from './icePlan.js'
 
 // Fishing from the bank with the rod in hand. One button does it all: hold and
 // let go to cast, press when the float goes under, then hold to wind in.
 // In winter the line goes down through a hole in the ice at the first press,
 // and the end of the rod nods instead of a float.
 // `s.line` is what the rod is doing, and friends are sent the same.
-const { hypot, min, max, sin, cos } = Math
+const { hypot, min, max, sin, cos, PI } = Math
 const patience = 45
 
 export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, stow = () => false, sound = () => {}, splash = () => {}, turned = () => {}, random = Math.random }) {
@@ -65,10 +65,26 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
     sound('reel', s, line.ice ? .3 : .5)
     turn('back', { id: null, bend: .12 })
   }
+  // Nothing bites here. Somewhere else in reach one shows itself, or stirs under another hole.
+  function elsewhere() {
+    if (line.ice) {
+      const other = iceHoles.filter(h => hypot(h.x - line.x, h.z - line.z) > .5 && hypot(h.x - s.x, h.z - s.z) < 14 && free(h)).sort((a, b) => hypot(a.x - s.x, a.z - s.z) - hypot(b.x - s.x, b.z - s.z))[0]
+      if (other) sound('slip', other, .5)
+      return
+    }
+    const begin = random() * 2 * PI
+    for (let i = 0; i < 24; i++) {
+      const way = begin + i * 2.4, far = longest * (.45 + .4 * (i % 3) / 2), x = s.x + far * sin(way), z = s.z + far * cos(way), water = world.waterAt(x, z)
+      if (!(water?.depth > .5) || hypot(x - line.x, z - line.z) < 7) continue
+      splash({ kind: 'rise', size: .9, x, y: water.level, z })
+      sound('slip', { x, z })
+      return
+    }
+  }
   // A swimmer close by keeps the fish away.
   const disturbed = () => friends().some(p => p.swimming && hypot(p.x - line.x, p.z - line.z) < 12)
 
-  // Says what stopped it, so that the player can be told.
+  // Says what stopped it, so that the hand can show it.
   function press() {
     if (s.food !== rodId || s.fling < Infinity) return
     if (line.stage === 'caught') return keep()
@@ -301,7 +317,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
     } else if (stage === 'waiting') {
       if (!disturbed()) clock += dt
       // Nobody should wait all day for a cast that brings nothing.
-      if (plan.wait === Infinity && clock >= patience && clock - dt < patience) turned('quiet')
+      if (plan.wait === Infinity && clock >= patience && clock - dt < patience) elsewhere()
       if (clock >= plan.wait) {
         // It swims off to one side, away from the bank.
         const dx = line.x - s.x, dz = line.z - s.z, far = hypot(dx, dz) || 1, side = random() < .5 ? -1 : 1

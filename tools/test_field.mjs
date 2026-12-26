@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { blooming, fieldPlan, flowers, houseDistance, landCover, openFlowers, planted, plotGap, plotKey, plotOf, side, tuftsPerPlot, turnOf } from '../src/fieldPlan.js'
-import { fieldView, flowerShape } from '../src/fieldView.js'
+import { fieldView, flowerShape, mostWalkers } from '../src/fieldView.js'
+import { spareView } from '../src/waterVisibility.js'
 import { flowerHeads } from '../src/flowerHeads.js'
 import { insects } from '../src/insects.js'
 import { kinds } from '../src/wildPlants.js'
@@ -151,7 +152,76 @@ test('every flower has a sound shape, near and far', () => {
     for (const a of Object.values(attributes)) assert.ok(a.array.every(Number.isFinite), name)
     assert.ok(index.count > 0 && Math.max(...index.array) < attributes.position.count, name)
     assert.ok(attributes.position.array.filter((_, i) => i % 3 === 1).every(y => y > -.1 && y < 1.3), name)
+    // Check the four heights of clearance at both ends of the shader's
+    // enlargement, with the wind and every walker pushing the same way.
+    const { position, hub } = attributes
+    for (let i = 0; i < position.count; i++) for (const scale of [1, 1 + .05 * (62 - 6)]) {
+      const x = hub.getX(i) + (position.getX(i) - hub.getX(i)) * scale
+      const z = hub.getZ(i) + (position.getZ(i) - hub.getZ(i)) * scale
+      const bend = (hypot(.3, .13) * 1.35 + mostWalkers * .42) * T.MathUtils.clamp(hub.getY(i), 0, 1) ** 2
+      assert.ok(hypot(x, z) + bend < 4, name)
+    }
   }
+})
+
+test('flowers behind the walker stay off the card until a turn brings them into view or into the lake', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(64, 1.6, .1, 100)
+  const season = { value: new T.Vector3() }, plots = new Map(), circle = []
+  // Two rings of daisies with a low enough rank to stay in bloom throughout the test.
+  for (const radius of [5, 21]) for (let i = 0; i < 96; i++) {
+    const angle = i * Math.PI / 48, z = Math.fround(1.5 + radius * Math.cos(angle))
+    let x = 1.5 + radius * Math.sin(angle)
+    x = Math.fround(x + (.01 - turnOf(x, z)) / 7.13)
+    const key = plotKey(...plotOf(x, z))
+    if (!plots.has(key)) plots.set(key, [])
+    plots.get(key).push(x, 0, z, .45, flowers.indexOf('daisy'))
+    circle.push(new T.Vector3(x, .3, z))
+  }
+  const plan = { further: () => true, plot: (i, j) => ({ tufts: [], blooms: plots.get(plotKey(i, j)) ?? [] }) }
+  const field = fieldView(scene, plan, season, { value: 0 }, { value: 0 }, false)
+  const beds = scene.children.filter(m => m.name === 'daisy')
+  assert.ok(beds.every(m => !m.castShadow))
+  const versions = () => beds.map(m => m.geometry.attributes.root.version)
+  const frustum = eye => new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse))
+  function look(yaw, pitch = 0, zoom = 1, roll = 0) {
+    camera.rotation.set(pitch, yaw, roll, 'YXZ')
+    camera.zoom = zoom
+    camera.updateProjectionMatrix()
+    field.draw(camera)
+    const lake = camera.clone()
+    lake.position.y *= -1
+    lake.rotation.set(-pitch, yaw, -roll, 'YXZ')
+    lake.projectionMatrix.elements[0] /= spareView
+    lake.projectionMatrix.elements[5] /= spareView
+    lake.updateMatrixWorld()
+    const direct = frustum(camera), reflected = frustum(lake), shown = new Set()
+    for (const { geometry, visible } of beds) if (visible) {
+      const { root } = geometry.attributes
+      for (let i = 0; i < geometry.instanceCount; i++) shown.add(root.getX(i) + ',' + root.getZ(i))
+    }
+    for (const at of circle) {
+      const plant = new T.Sphere(at, .7)
+      if (direct.intersectsSphere(plant) || reflected.intersectsSphere(plant)) assert.ok(shown.has(at.x + ',' + at.z), 'a visible flower is missing')
+    }
+    return shown.size
+  }
+  camera.position.set(.01, 1.7, .01)
+  const front = look(0), sent = versions()
+  assert.ok(front < circle.length * .75)
+  camera.position.set(2.99, 1.7, 2.99)
+  look(.13)
+  assert.deepEqual(versions(), sent, 'a small turn and a step inside the square need no upload')
+  look(Math.PI)
+  assert.ok(look(Math.PI, 0, 5) < front)
+  for (let i = 0; i < 30; i++) look(.12 * i, Math.sin(.2 * i), 2 - Math.cos(.3 * i), .3)
+  assert.equal(look(0, -Math.PI / 2), circle.length)
+  camera.position.x += 2
+  look(1.6)
+  season.value.z = 1
+  field.draw(camera)
+  assert.ok(beds.every(m => !m.visible))
+  season.value.z = 0
+  look(1.6)
 })
 
 test('the grass near the walker is drawn, and gives way round a mushroom', () => {

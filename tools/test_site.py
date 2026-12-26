@@ -82,16 +82,27 @@ def state():
     return json.loads(p.evaluate("render_game_to_text()"))
 
 
+# The game without the line over the view. A language switch clears that line, and what was found on
+# the way may still have been on it.
+def game():
+    return {**state(), 'line': None, 'sign': None}
+
+
+def differ(before, after):
+    return {k: (before.get(k), after.get(k)) for k in {*before, *after} if before.get(k) != after.get(k)}
+
+
 # What is drawn under the boots is measured in the first moments at a new place, and the eyes follow
 # smoothly. Without a graphics card that begins up to one and a half seconds late, so wait until they
 # have been still for longer than that.
 def stand():
     p.evaluate("delete window.stood")
-    p.wait_for_function("""() => {
+    # Before the paving is there the walker stands just as still, on the ground below it.
+    p.wait_for_function("""ms => {
         const { elevation, eyeHeight } = JSON.parse(render_game_to_text()), at = elevation + ' ' + eyeHeight, now = performance.now()
         if (window.stood?.at !== at) window.stood = { at, now }
-        return eyeHeight === 1.77 && now - window.stood.now > 2500
-    }""")
+        return eyeHeight === 1.77 && now - window.stood.now > ms
+    }""", arg=2500 * busy)
 
 
 def click(selector):
@@ -521,7 +532,7 @@ def grocery(mobile=False):
     assert shop() == {'inside': False, 'door': 1, 'action': 'close'}, shop()
     road = state()['elevation']
     walk_key('w', 5.3)
-    assert shop()['inside'] and .15 < state()['elevation'] - road < .35, state()
+    assert shop()['inside'] and .15 < state()['elevation'] - road < .35, (road, state())
     assert p.locator('#address').inner_text() in ('Продукты у станции', 'Station grocery')
     shot(prefix + 'grocery')
     start = state()
@@ -671,6 +682,8 @@ def inventory(mobile=False):
         assert held() == 'lens'
         use('#belt [data-item=lens]')
         assert held() is None
+        # The bar is about to go away by itself. Called up by hand it stays longer.
+        use('#bagButton')
         use('#belt [data-bag]')
     else:
         for k, item in (('1', 'lens'), ('3', 'sparklers'), ('2', 'rockets'), ('2', None)):
@@ -873,6 +886,8 @@ def map_places(mobile=False):
         key('KeyM')
         expect(False)
         assert state()['mode'] == 'map'
+        assert p.locator('nav [data-mode=walk]').inner_text() == ('Продолжить' if p.locator('html').get_attribute('lang') == 'ru' else 'Resume')
+        assert 'accent' not in p.locator('#pick').get_attribute('class')
     def open_pin():
         # The labels settle on the frame after something opens or closes.
         spot = p.evaluate("""async()=>{for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
@@ -1018,6 +1033,12 @@ def back_and_refresh(mobile=False):
         key('KeyQ')
     finger('#dismiss')
     if mobile:
+        # The last two apps should fit even on a phone held sideways.
+        portrait = p.viewport_size
+        p.set_viewport_size({'width': 568, 'height': 320})
+        finger('[data-app=summits]', '[data-app=cheats]')
+        assert p.locator('.screen[data-page=home]').evaluate('s => s.scrollHeight <= s.clientHeight + 1')
+        p.set_viewport_size(portrait)
         press('[data-app=cats]')
     else:
         # On the walk the space bar jumps, but in a panel it presses what has the focus.
@@ -1162,7 +1183,13 @@ def crouch_while_running():
     p.keyboard.down('w')
     p.keyboard.down('c')
     step(350)
-    assert state()['crouching'] and state()['eyeHeight'] == 1.10
+    assert state()['crouching']
+    # On a step up the eyes follow the boots a moment later, and there are two of them on the way.
+    eyes = [state()['eyeHeight']]
+    while eyes[-1] != 1.10 and len(eyes) < 8:
+        step(100)
+        eyes.append(state()['eyeHeight'])
+    assert eyes[-1] == 1.10, eyes
     assert not guarded()
     p.keyboard.up('c')
     step(350)
@@ -1317,9 +1344,10 @@ with sync_playwright() as pw:
         assert state()["start"] is None
         p.mouse.click(619, 400)
         assert state()["start"]
-        before = state()
+        before = game()
         setting('language')
-        assert state() == before and p.locator('#confirmWalk').inner_text() == 'Идти отсюда'
+        assert not (changed := differ(before, game())), changed
+        assert p.locator('#confirmWalk').inner_text() == 'Идти отсюда'
         setting('language')
         shot("picked")
         p.mouse.click(542, 352)
@@ -1363,9 +1391,10 @@ with sync_playwright() as pw:
         shot("power")
         click('[data-stop="2"]')
         shot("rail")
-        before = state()
+        before = game()
         setting('language')
-        assert state() == before and 'Лесная дорога' in p.locator('.stops').inner_text()
+        assert not (changed := differ(before, game())), changed
+        assert 'Лесная дорога' in p.locator('.stops').inner_text()
         setting('language')
         click('[data-stop="3"]')
         p.wait_for_function("Math.abs(JSON.parse(render_game_to_text()).x+375.9)<.1")
@@ -1487,12 +1516,12 @@ with sync_playwright() as pw:
         # After a jump the insects come with the first frame that is drawn there.
         p.wait_for_function("Object.keys(JSON.parse(render_game_to_text()).insects.kinds).length")
         stand()
-        before = state()
+        before = game()
         setting('language')
         p.wait_for_function("document.querySelector('#address').textContent.includes('Гагарина')")
         # Sound buffers can finish decoding between these two frames.
         # Check the saved mute preference along with the full Walk pose.
-        after = state()
+        after = game()
         assert after.pop("nature")["muted"] == before.pop("nature")["muted"]
         # The cats keep strolling between the frames, but none may jump back home.
         # "cat" only repeats whichever of them is within sight.
@@ -1506,7 +1535,7 @@ with sync_playwright() as pw:
         assert before.pop("animals")["kinds"].keys() == after.pop("animals")["kinds"].keys(), "the switch drove the animals away"
         # Crickets start and stop by the clock.
         assert before.pop("crickets")["count"] == after.pop("crickets")["count"], "the switch drove the crickets away"
-        assert after == before, {k: (before.get(k), v) for k, v in after.items() if v != before.get(k)}
+        assert after == before, differ(before, after)
         setting('language')
         p.wait_for_function("document.querySelector('#address').textContent.includes('Gagarina')")
         shot("gagarin")
@@ -1627,8 +1656,13 @@ with sync_playwright() as pw:
         p.close()
         p = open_view(mobile=True)
         shot("mobile")
+        assert p.locator('#collapse').get_attribute('aria-expanded') == 'false'
+        assert not p.locator('#strip').count()
+        assert p.locator('#startWalk').is_visible() and p.locator('#route').inner_text() == 'Маршрут'
         setting('language', True)
         assert p.locator('[data-mode=walk]').inner_text()=='Walk'
+        p.locator('#collapse').tap()
+        assert p.locator('#collapse').get_attribute('aria-expanded') == 'true'
         setting('language', True)
         assert p.locator('[data-mode=walk]').inner_text()=='Прогулка'
         p.locator(place('sunshop')).tap()

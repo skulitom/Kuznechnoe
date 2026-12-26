@@ -601,21 +601,29 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
   // The nearest three sleds that move. Each keeps its own runners sounding.
   let sleds = []
   const runners = new Map(), sledBuffers = {}
+  const runnerClips = { snow: 'sledSnow', ice: 'sledIce', hard: 'sledHard' }
   function runner(key, kind) {
     const src = context.createBufferSource(), tone = context.createBiquadFilter(), gain = context.createGain(), pan = context.createStereoPanner?.()
-    if (!sledBuffers[kind]) {
-      const wave = sledWave(kind)
-      sledBuffers[kind] = context.createBuffer(1, wave.length, sledRate)
-      sledBuffers[kind].getChannelData(0).set(wave)
+    const clip = kind !== 'rush' && foley.winter(runnerClips[kind])
+    if (clip) {
+      src.buffer = clip.buffer
+      src.loopStart = clip.offset
+      src.loopEnd = clip.offset + clip.duration
+    } else {
+      if (!sledBuffers[kind]) {
+        const wave = sledWave(kind)
+        sledBuffers[kind] = context.createBuffer(1, wave.length, sledRate)
+        sledBuffers[kind].getChannelData(0).set(wave)
+      }
+      src.buffer = sledBuffers[kind]
     }
-    src.buffer = sledBuffers[kind]
     src.loop = true
     tone.type = 'lowpass'
     gain.gain.value = 0
     const chain = src.connect(tone).connect(gain)
     if (pan) chain.connect(pan).connect(master)
     else chain.connect(master)
-    src.start(0, Math.random() * src.buffer.duration)
+    src.start(0, clip ? clip.offset + Math.random() * clip.duration : Math.random() * src.buffer.duration)
     runners.set(key, { src, tone, gain, pan })
     return runners.get(key)
   }
@@ -872,23 +880,26 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
   }
 
   // A short, softened scrape for packing, a swish on release and a distant thump.
-  // Use a separate gain so playing with snow never interrupts a walking contact.
-  function snowEffect(kind, distance = 0) {
-    const buffer = tracks.get('snow')?.buffer
-    if (!active || !buffer || !mix.snow || distance > 25) return
-    const src = context.createBufferSource(), volume = context.createGain()
-    const filter = context.createBiquadFilter()
-    const hit = kind === 'hit', toss = kind === 'throw'
-    filter.frequency.value = hit ? 1100 : toss ? 3500 : 2100
-    src.buffer = buffer
-    src.playbackRate.value = hit ? 0.83 : toss ? 1.45 : 0.94
-    const t = context.currentTime
-    const level = (hit ? 0.27 : toss ? 0.086 : 0.18) * mix.snow / (1 + distance * 0.14)
-    volume.gain.setValueAtTime(0, t)
-    volume.gain.linearRampToValueAtTime(level, t + (hit ? 0.008 : 0.046))
-    volume.gain.linearRampToValueAtTime(0, t + (toss ? 0.16 : 0.31))
-    src.connect(filter).connect(volume).connect(master)
-    src.start(t, (hit ? 4 : toss ? 8 : 1) * snowSeconds, snowSeconds)
+  // The throw comes from the hand, the impact from wherever the ball burst.
+  // A direct hit on the listener stays centred.
+  const snowLevels = { scoop: .18, throw: .102, powder: .23, wall: .25, coat: .29 }
+  function snowEffect(kind, at) {
+    if (!active || state.mode !== 'walk' || !mix?.snow) return
+    const dx = at ? at.x - state.x : 0, dz = at ? at.z - state.z : 0
+    const distance = Math.hypot(dx, dz), reach = kind === 'throw' ? 10 : 25
+    if (distance >= reach) return
+    const pan = .78 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1, distance)
+    const level = snowLevels[kind] * mix.snow * (1 - (distance / reach) ** 2) / (1 + distance * .14)
+    const clip = foley.winter(kind)
+    if (clip) {
+      stage.play(clip.buffer, { offset: clip.offset, duration: clip.duration,
+        level, pan, rate: .954 + .092 * Math.random(), dull: 16000 / (1 + .13 * distance) })
+    } else {
+      // The boot recording still works while the winter file is unavailable.
+      const buffer = tracks.get('snow')?.buffer, toss = kind === 'throw', hit = !toss && kind !== 'scoop'
+      if (buffer) stage.play(buffer, { level, pan, dull: hit ? 1100 : toss ? 3500 : 2100,
+        rate: hit ? .83 : toss ? 1.45 : .94, offset: (hit ? 4 : toss ? 8 : 1) * snowSeconds, duration: snowSeconds })
+    }
   }
 
   let footfalls = 0, underfoot = null, nextStep = 0, stepTake = 0
@@ -938,6 +949,23 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
     const gain = landing ? snowMaxGain : footVolume * (.31 + .16 * speed) * (.92 + Math.random() * .08)
     return { rate, gain }
   }
+  function iceStep(pace, landing, crouched, at) {
+    const now = context.currentTime
+    if (!at && now < nextStep) return true
+    const clip = foley.winter('boot')
+    if (!clip) return false
+    const { rate, gain } = snowStep(pace, landing)
+    const level = footsteps * gain * (crouched && !landing ? .45 : 1)
+    stage.play(clip.buffer, { offset: clip.offset, duration: clip.duration, rate,
+      level: level * (at ? at.gain * (mix.snow || 1) : mix.snow),
+      pan: at ? at.pan : landing ? 0 : footfalls % 2 ? .1 : -.1, dull: at?.dull })
+    if (!at) {
+      nextStep = now + .24
+      underfoot = 'ice'
+      footfalls++
+    }
+    return true
+  }
   function nearby(cue, friend, y, roof) {
     if (!active || context.state !== 'running' || state.mode !== 'walk') return
     const here = roof ? null : roomAround(state.x, state.z)
@@ -947,7 +975,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
     if (kind) return forage(kind, friend, kind === 'clink' ? .4 : kind === 'breath' ? .3 : 1, at)
     if (!footsteps || at.gain < .01) return
     const crouched = friend.crouch > .3
-    if (surface !== 'snow') return dryStep(surface, pace, landing, !!there, crouched, at)
+    if (surface === 'ice' && iceStep(pace, landing, crouched, at)) return
+    if (surface !== 'snow' && surface !== 'ice') return dryStep(surface, pace, landing, !!there, crouched, at)
     // The local snow track has a moving pan and gain. Share only its recording.
     const track = tracks.get('snow')
     if (!track) return void load('snow')
@@ -967,9 +996,11 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
     // the edge of a road or when standing on a raised object.
     let surface = state.season === 3 && !inside ? 'snow' : (ground ??= footing(data))(state, roof, stand)
     if (surface === 'brook') surface = 'bog'
+    if (surface === 'snow' && state.onIce) surface = 'ice'
     share?.((landing ? 'land ' : 'step ') + surface + ' ' + Math.min(8, Math.round(pace)))
     if (!audible) return
-    if (surface !== 'snow') return dryStep(surface, pace, landing, inside, state.crouch > .3)
+    if (surface === 'ice' && iceStep(pace, landing, state.crouch > .3)) return
+    if (surface !== 'snow' && surface !== 'ice') return dryStep(surface, pace, landing, inside, state.crouch > .3)
     const track = tracks.get('snow')
     if (!track?.buffer) return
     underfoot = 'snow'

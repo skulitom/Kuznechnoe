@@ -130,7 +130,10 @@ export const playPosts = [
   [2.08, 0.693, 1.46, 0x345591],
 ]
 export const pole = [959.8, -18.2]
-export const balconyBays = [0, 1, 4, 5, 6, 9, 10, 13, 14, 15]
+// Count the attic vents in photos 186306 and 186308. Three sections
+// five panels across, each with one pair of ordinary windows.
+export const gardenBays = 15
+export const balconyBays = [0, 1, 4, 5, 6, 9, 10, 13, 14]
 export const railHip = new Set([138475045, 138475048, 138475042])
 export const lockerEnd = (id, forward) => railHip.has(id) && forward === (id === 138475042)
 
@@ -182,7 +185,7 @@ export function eastObstacles(data) {
       }
       if (id === 40810480 && L < 14 && L > 11 && forward) box(L * 0.814, 0.646, 2.04, 1.292)
       if ((id === 175525466 || id === 69713250) && forward && L > 43)
-        for (const j of balconyBays) box(((j + 0.5) * L) / 16, 0.65, L / 16, 1.3)
+        for (const j of balconyBays) box(((j + 0.5) * L) / gardenBays, 0.65, L / gardenBays, 1.3)
       if ((id === 40810480 || id === 77045657) && L > 1.1 && !doors.length) {
         const stacks = forkBalconies(id, x, z)
         if (stacks) {

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { breezeGLSL } from './treeDetail.js'
 import { outsideView, viewSlope } from './spatialBatches.js'
+import { spareView } from './waterVisibility.js'
 import { blooming, flowers, plotGap, plotKey, plotOf, side, tuftsPerPlot, turnOf } from './fieldPlan.js'
 
 const { PI, ceil, cos, floor, hypot, max, min, sin, sqrt } = Math
@@ -528,10 +529,10 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     mesh.name = name
     mesh.matrixAutoUpdate = mesh.frustumCulled = mesh.visible = false
     scene.add(mesh)
-    return { mesh, rows: [] }
+    return { mesh, rows: [], shown: [] }
   }))
   function pack(x, z, time) {
-    for (const pair of beds) for (const bed of pair) bed.rows.length = 0
+    for (const pair of beds) for (const bed of pair) bed.rows.length = bed.shown.length = 0
     for (const plot of plots.values()) {
       if (!plot.blooms.length || plotGap(plot.i, plot.j, x, z) > bloomReach + 3) continue
       const rows = opened(plot, time)
@@ -541,10 +542,42 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
         beds[rows[k + 4]][d < rich && !plain.includes(flowers[rows[k + 4]]) ? 0 : 1].rows.push(rows[k], rows[k + 1], rows[k + 2], rows[k + 3], rows[k + 5])
       }
     }
-    for (const pair of beds) for (const { mesh, rows } of pair) {
-      const { geometry } = mesh, count = rows.length / 5
+  }
+  // The corner of the wider lake picture bounds a cone round the line of sight,
+  // even when the camera rolls. Its projection on the ground widens as we look
+  // up or down, and includes every direction once the cone reaches the vertical.
+  const facing = new T.Vector3(), turn = .16
+  let spread = 0
+  function showFlowers(camera, changed) {
+    const lens = camera.projectionMatrix.elements, view = camera.matrixWorld.elements
+    const corner = spareView * hypot(1 / lens[0], 1 / lens[5])
+    const flat = hypot(view[8], view[10]), sine = corner / hypot(1, corner)
+    const half = camera.isPerspectiveCamera && flat > sine ? Math.asin(sine / flat) : PI / 2
+    // Leave room for small turns and changes of the lens. A larger turn only
+    // revisits the packed flowers, without looking through all the plots.
+    const around = half + turn >= PI / 2
+    if (!changed && (around && spread + turn >= PI / 2 ||
+        Math.abs(half - spread) + facing.angleTo(forward) <= turn)) return
+    facing.copy(forward)
+    spread = half
+    const slope = around ? 0 : 1 / Math.tan(half + turn), padding = hypot(1, slope)
+    // From the middle of the same three-metre square to any corner, plus
+    // the spread of a flower in the wind with all six walkers bending it.
+    const x = floor(camera.position.x / 3) * 3 + 1.5, z = floor(camera.position.z / 3) * 3 + 1.5
+    for (const pair of beds) for (const { mesh, rows, shown } of pair) {
+      const { geometry } = mesh
+      let count = 0, upload = false
+      for (let k = 0; k < rows.length; k += 5) {
+        if (outsideView(rows[k] - x, rows[k + 2] - z, forward, slope, (2.2 + 4 * rows[k + 3]) * padding)) continue
+        if (shown[count] !== k) {
+          shown[count] = k
+          upload = true
+        }
+        count++
+      }
+      shown.length = geometry.instanceCount = count
       mesh.visible = count > 0
-      if (!count) continue
+      if (!upload) continue
       if (!geometry.attributes.root || geometry.attributes.root.count < count) {
         if (geometry.attributes.root) geometry.dispose()
         const room = max(64, floor(count * 1.6))
@@ -553,11 +586,10 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
       }
       const { root, rank } = geometry.attributes
       for (let n = 0; n < count; n++) {
-        for (let c = 0; c < 4; c++) root.array[4 * n + c] = rows[5 * n + c]
-        rank.array[n] = rows[5 * n + 4]
+        for (let c = 0; c < 4; c++) root.array[4 * n + c] = rows[shown[n] + c]
+        rank.array[n] = rows[shown[n] + 4]
       }
       root.needsUpdate = rank.needsUpdate = true
-      geometry.instanceCount = count
     }
   }
 
@@ -595,11 +627,13 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
       }
     }
     const time = winter ? 3 : season.value.y > .5 ? 2 : season.value.x > .5 ? 0 : 1, now = `${floor(x / 3)} ${floor(z / 3)} ${time}`
-    if (fresh && !waiting.length || now !== packed) {
+    const changed = fresh && !waiting.length || now !== packed
+    if (changed) {
       pack(x, z, time)
       packed = now
       fresh = false
     }
+    showFlowers(camera, changed)
   }
   return { draw, part, plots, most: tuftsPerPlot }
 }

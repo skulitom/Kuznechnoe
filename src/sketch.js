@@ -3,6 +3,7 @@ import { tr, english } from './language.js'
 import { ownKey } from './gameMode.js'
 import { markerColor } from './partyPlayers.js'
 import { bends, grain, long, sketchBook, tracer } from './sketchPlan.js'
+import { nudge } from './nudge.js'
 import './sketch.css'
 
 // Drawing on the map. Whoever is on the walk sees it at once, each line in the colour of the one who
@@ -10,7 +11,7 @@ import './sketch.css'
 const { exp, floor, hypot, max, min, round } = Math
 const dark = '#152d30'
 
-export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends, walker, tell, hint, drew, refresh, browser = window }) {
+export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends, walker, drew, refresh, browser = window }) {
   const file = ownKey('sketch.v1')
   const el = id => document.getElementById(id), app = el('app'), root = el('sketch'), c = root.getContext('2d')
   const book = sketchBook(stored()), paths = new WeakMap(), history = []
@@ -18,7 +19,6 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
   // The finger, mouse or stick that draws or rubs just now.
   let hand = null
   let painted = 0, lively = false, seen = Date.now(), dyed
-  const told = new Map()
   // On a walk my colour goes with my number.
   function dye() {
     const n = book.number()
@@ -40,7 +40,12 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
   }
   browser.addEventListener('pagehide', save)
   document.addEventListener('visibilitychange', () => document.hidden && save())
-  const full = () => tell(tr('На карте больше нет места. Сотрите что-нибудь.', 'The map is full. Rub something out.'), 3200)
+  // The map has no room for another line: the pen refuses, and the rubber lights up.
+  function full() {
+    nudge(el('pen'))
+    app.classList.add('sketchFull')
+    setTimeout(() => app.classList.remove('sketchFull'), 3200)
+  }
 
   // `quick` is a stroke without a pen in hand. Then a mere tap is still a tap on the map.
   function start(kind, x, y, quick = false) {
@@ -67,7 +72,11 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
       for (const id of book.near(ax, az, (mouse() ? 9 : 14) / chart.view.scale, mx, mz)) {
         const line = book.rub(id)
         if (line) hand.rubbed.push(line)
-        else if (hand.refused !== (hand.refused = true)) hint('notMine', tr('Чужую линию сотрёт только тот, кто её провёл', 'Only whoever drew that line can rub it out'), 2800, 2)
+        else {
+          // Only whoever drew it can rub it out. Their number comes up beside it.
+          book.lines.get(id).kept = Date.now()
+          if (hand.refused !== (hand.refused = true)) nudge(el('rubber'))
+        }
       }
       hand.tip = [mx, mz]
       return
@@ -175,6 +184,8 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     const [left, top] = chart.unproject(-edge, -edge), [right, bottom] = chart.unproject(innerWidth + edge, innerHeight + edge)
     return points.length && box[0] < right * grain && box[2] > left * grain && box[1] < bottom * grain && box[3] > top * grain
   }
+  // When it grew, or when somebody else tried to rub it out.
+  const fresh = line => max(line.grown, line.kept ?? 0)
   function paint(now) {
     const d = min(devicePixelRatio, 2), { scale } = chart.view, px = grain / scale, tips = []
     if (root.width !== floor(innerWidth * d) || root.height !== floor(innerHeight * d)) {
@@ -187,7 +198,10 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     c.scale(1 / grain, 1 / grain)
     for (const line of book.lines.values()) {
       const { id, points } = line
-      if (!inView(line, 12)) continue
+      if (!inView(line, 12)) {
+        if (points.length && now - line.grown < 1300 && !book.mine(id)) tips.push([points.slice(-2), line])
+        continue
+      }
       const path = pathOf(line), wide = points.length < 4 ? 9 : 4.5
       c.lineWidth = (wide + 2.4) * px
       c.strokeStyle = dark
@@ -195,7 +209,7 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
       c.lineWidth = wide * px
       c.strokeStyle = markerColor(book.number(id))
       c.stroke(path)
-      if (now - line.grown < 1300 && !book.mine(id)) tips.push([path.tip, line])
+      if (now - fresh(line) < 1300 && !book.mine(id)) tips.push([path.tip, line])
     }
     // From the last bend to where the pen is.
     const mine = hand?.id && book.lines.get(hand.id)
@@ -212,12 +226,22 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     }
     const others = friends()?.shown ?? []
     chart.people(c, d, walker(), others, others.length ? markerColor(book.number()) : undefined)
-    // Whose pen it is, for as long as it moves.
+    // Whose pen it is, for as long as it moves. Out of sight it waits at the edge on that side.
     c.setTransform(d, 0, 0, d, 0, 0)
     c.textAlign = 'center'
     c.font = '750 13px "Onest Variable", sans-serif'
     for (const [[x, z], line] of tips) {
-      const [u, v] = chart.point(x / grain, z / grain), n = book.number(line.id), age = now - line.grown
+      const [U, V] = chart.point(x / grain, z / grain), n = book.number(line.id), age = now - fresh(line)
+      const u = max(24, min(innerWidth - 24, U)), v = max(min(150, innerHeight * .3), min(innerHeight - min(130, innerHeight * .3), V)), way = Math.atan2(V - v, U - u)
+      if (u !== U || v !== V) {
+        c.globalAlpha = min(1, (1300 - age) / 300)
+        c.beginPath()
+        c.moveTo(u + 19 * Math.cos(way), v + 19 * Math.sin(way))
+        c.lineTo(u + 10 * Math.cos(way + 1), v + 10 * Math.sin(way + 1))
+        c.lineTo(u + 10 * Math.cos(way - 1), v + 10 * Math.sin(way - 1))
+        c.fillStyle = markerColor(n)
+        c.fill()
+      }
       c.globalAlpha = min(1, (1300 - age) / 300)
       c.beginPath()
       c.arc(u, v, 10, 0, 7)
@@ -268,23 +292,20 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
       if (line.shown < all) {
         line.shown = reduced ? all : min(all, line.shown + max((all - line.shown) * (1 - exp(-dt / .12)), 8 * dt))
         lively = true
-      } else if (now - line.grown < 1300 && !book.mine(line.id)) lively = true
+      } else if (now - fresh(line) < 1300 && !book.mine(line.id)) lively = true
     }
     if (redrawn || lively || before || painted !== book.version) paint(now)
   }
 
   // Somebody else has drawn while I was looking at the town. Their number's colour is on the Map button
-  // until I have seen it.
+  // until I have seen it, and there is a pencil at their number while they draw.
   function news(who, live) {
     const now = Date.now(), map = s.mode === 'map'
     if (!map) {
       app.style.setProperty('--sketcher', markerColor(who))
       app.classList.add('sketched')
     }
-    if (!live || now - (told.get(who) ?? -Infinity) < 150000 || !map && s.mode !== 'walk') return
-    if (map && [...book.lines.values()].some(line => now - line.grown < 1000 && book.number(line.id) === who && inView(line, 0))) return
-    told.set(who, now)
-    tell(friends().nameOf(who) + (map ? tr(' рисует в другом месте карты', ' is drawing on another part of the map') : tr(' рисует на карте', ' is drawing on the map') + (mouse() && !padded() ? ' · M' : '')), 2800)
+    if (live && s.mode === 'walk') friends().mark?.(who, 'pen', 2.4)
   }
 
   return {
@@ -354,7 +375,6 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     begin(host) {
       book.renew()
       if (host) book.own = 0
-      told.clear()
     },
     left: who => book.left(who),
     // Nobody else is here any more, or they all say anew who they are.
