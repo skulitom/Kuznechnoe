@@ -2,6 +2,7 @@ import * as T from 'three'
 import { barkFinish, ferns, woodland } from './undergrowth.js'
 import { pathLift } from './footpaths.js'
 import { drape } from './paving.js'
+import { Numbers } from './numbers.js'
 import {
   deck, deckLevel, fallen, hikeRoots, hikeTrees, hikeUndergrowth, plate, poleRise, poles, post, puddles, trailSpot, warning,
 } from './hikePlan.js'
@@ -165,7 +166,7 @@ export function standingWater(H, { overcast, season }, pools, { lift = .061, ope
   // Cut each hollow on the same terrain triangles as the road. A fan
   // joining only the rim to the centre can float across a fold in the bank.
   // Keep the two axes in the UVs, so the waterline stays round after clipping.
-  const batch = { vertices: [], uv: [], colours: [], index: [] }
+  const batch = { vertices: new Numbers(), uv: new Numbers(), colours: [], index: [] }
   const white = new T.Color(0xffffff)
   for (const { long, wide, spot, lift: height = lift } of pools) {
     const at = (u, v) => [...spot(long * u, wide * v).slice(0, 2), u, v]
@@ -176,8 +177,8 @@ export function standingWater(H, { overcast, season }, pools, { lift = .061, ope
     }
   }
   const shape = new T.BufferGeometry()
-  shape.setAttribute('position', new T.Float32BufferAttribute(batch.vertices, 3))
-  shape.setAttribute('uv', new T.Float32BufferAttribute(batch.uv, 2))
+  shape.setAttribute('position', new T.BufferAttribute(batch.vertices.used, 3))
+  shape.setAttribute('uv', new T.BufferAttribute(batch.uv.used, 2))
   shape.setIndex(batch.index)
   return new T.Mesh(shape, new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
