@@ -119,7 +119,7 @@ export function courtyardChild(index, winter) {
   mesh.receiveShadow = true
   const gaze = new T.Euler(0, 0, 0, 'YXZ')
 
-  function pose(k, { clock, radius, ground }) {
+  function pose(k, { clock, radius, ground }, dt) {
     mesh.position.set(k.x, k.y, k.z)
     mesh.rotation.y = k.yaw
     mesh.scale.setScalar(k.scale)
@@ -127,8 +127,9 @@ export function courtyardChild(index, winter) {
     torso.makeRotationX(.058 + .091 * k.reach).setPosition(.016 * breath, hips, 0)
     const target = k.look, x = target.x - k.x, z = target.z - k.z
     const yaw = atan2(x, z) - k.yaw, high = (target.y ?? ground(target.x, target.z)) + (target.isVector3 ? 0 : 1.47)
-    gaze.y = clamp(atan2(sin(yaw), cos(yaw)), -.97, .97)
-    gaze.x = clamp(atan2(k.y + k.scale * (hips + .562) - high, hypot(x, z)), -.54, .47)
+    const track = dt ? 1 - Math.exp(-12 * dt) : 1
+    gaze.y = lerp(gaze.y, clamp(atan2(sin(yaw), cos(yaw)), -.97, .97), track)
+    gaze.x = lerp(gaze.x, clamp(atan2(k.y + k.scale * (hips + .562) - high, hypot(x, z)), -.54, .47), track)
     head.makeRotationFromEuler(gaze).setPosition(start.set(0, .562, .02).applyMatrix4(torso))
 
     for (const { s, arm, forearm, hand, thigh, shin, shoe } of limbs) {

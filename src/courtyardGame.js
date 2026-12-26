@@ -26,8 +26,8 @@ function players(floor, winter) {
     const child = courtyardChild(i, winter)
     group.add(child.mesh)
     const shadow = shade(group, game.ground)
-    return () => {
-      child.pose(kid, game)
+    return dt => {
+      child.pose(kid, game, dt)
       shadow(kid, .266 * kid.scale)
     }
   })
@@ -37,8 +37,8 @@ function players(floor, winter) {
   ball.name = winter ? 'Snowball' : 'Rubber ball'
   group.add(ball)
   const shadow = shade(group, game.ground)
-  function pose() {
-    for (const draw of kids) draw()
+  function pose(dt) {
+    for (const draw of kids) draw(dt)
     ball.position.copy(game.ball)
     shadow(game.ball, game.radius)
   }
@@ -46,7 +46,7 @@ function players(floor, winter) {
   return { group, step(dt, s, context) {
     game.step(dt, s, context)
     if (game.flight) ball.rotation.x += (game.owner ? 6 : -6) * dt
-    pose()
+    pose(dt)
   } }
 }
 

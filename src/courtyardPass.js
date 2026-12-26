@@ -41,7 +41,7 @@ function palms(at, kid, reach) {
 const g = 9.81
 // Use two parabolas with the same horizontal velocity for a bounce pass.
 // Uphill they loft the ball directly, as they do with a snowball in winter.
-function pass(a, b, seconds, bounce, ground, radius, returning = false) {
+function pass(a, b, seconds, bounce, ground, radius, returning) {
   const hit = bounce ? seconds * .55 : 0
   const point = bounce && a.clone().lerp(b, hit / seconds)
   if (point) point.y = ground(point.x, point.z) + radius
@@ -73,10 +73,20 @@ export function courtyardPass(floor, winter) {
     const holder = kids[owner], other = kids[1 - owner]
     if (flight) {
       const t = flight.age / flight.seconds
-      holder.reach = flight.returning ? ease(t * 2) : 1 - ease(t * 2.4)
-      holder.ready = flight.returning ? ease(t * 3) : 1 - ease(t * 4)
-      other.reach = flight.returning ? 0 : ease((t - .48) / .52)
-      other.ready = flight.returning ? 0 : ease((t - .28) / .6)
+      if (flight.returning) {
+        // They could be anywhere in a follow-through or a catch when a
+        // pass is interrupted. Ease out of those exact positions.
+        const { sender, receiver } = flight.returning
+        holder.reach = sender.reach + (1 - sender.reach) * ease(t)
+        holder.ready = sender.ready + (1 - sender.ready) * ease(t * 1.4)
+        other.reach = receiver.reach * (1 - ease(t * 1.7))
+        other.ready = receiver.ready * (1 - ease(t * 1.4))
+      } else {
+        holder.reach = 1 - ease(t * 2.4)
+        holder.ready = 1 - ease(t * 4)
+        other.reach = ease((t - .48) / .52)
+        other.ready = ease((t - .28) / .6)
+      }
     } else {
       holder.reach = 1 - ease(age / .26) + ease(1 - (hold() - age) / .24)
       holder.ready = 1
@@ -85,7 +95,7 @@ export function courtyardPass(floor, winter) {
     }
     for (const k of kids) {
       k.look = blocker && !flight ? blocker : ball
-      k.wave = other === k ? turn : 0
+      k.wave = other === k ? ease(turn) : 0
     }
   }
 
@@ -117,7 +127,7 @@ export function courtyardPass(floor, winter) {
   function tick(dt, s, others, ambience) {
     clock += dt
     blocker = nearby(s) ? s : others?.find(nearby)
-    turn += ((blocker && !flight ? 1 : 0) - turn) * (1 - Math.exp(-9 * dt))
+    turn = blocker && !flight ? min(1, turn + dt * 2.5) : max(0, turn - dt * 2.5)
     if (!flight) {
       const other = kids[1 - owner]
       other.shuffle = min(1, other.shuffle + dt / .72)
@@ -144,7 +154,10 @@ export function courtyardPass(floor, winter) {
       // the thrower's hands. They wait for the lane to clear afterwards.
       if (!f.returning && (contact(s) || others?.some(contact))) {
         const seconds = .31 + .085 * f.a.distanceTo(ball)
-        flight = pass(ball.clone(), f.a, seconds, false, ground, radius, true)
+        const arms = ({ reach, ready }) => ({ reach, ready })
+        flight = pass(ball.clone(), f.a, seconds, false, ground, radius, {
+          sender: arms(kids[owner]), receiver: arms(kids[1 - owner]),
+        })
         if (winter) ambience?.snowEffect?.('coat', ball)
         else ambience?.forage?.('bounce', ball, .36)
       } else if (f.age >= f.seconds) catchBall()

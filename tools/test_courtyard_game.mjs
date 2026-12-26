@@ -128,3 +128,18 @@ test('reduced motion keeps the pair in a quiet holding pose without redrawing', 
   for (let i = 0; i < 30; i++) assert.ok(!step(observer, .1, { day: 1 }))
   assert.ok(ball.position.equals(held))
 })
+
+test('an early or late deflection never snaps the hands out of a throw or catch', () => {
+  for (const frames of [46, 95]) {
+    const game = courtyardPass(floor, false)
+    for (let i = 0; i < frames; i++) game.step(1 / 60, observer, {})
+    const blocker = { x: game.ball.x, z: game.ball.z }
+    const arms = () => game.kids.flatMap(({ ready, reach, wave }) => [ready, reach, wave])
+    for (let i = 0; i < 80; i++) {
+      const was = arms()
+      game.step(1 / 60, blocker, {})
+      if (!i) assert.ok(game.flight.returning)
+      assert.ok(arms().every((v, j) => Math.abs(v - was[j]) < .115))
+    }
+  }
+})
