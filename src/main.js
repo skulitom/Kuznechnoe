@@ -995,6 +995,7 @@ function leave({ keepWalk = false } = {}) {
   views.remember(player)
   if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
+  points?.cancel()
   views.clear(keepWalk)
   el('app').classList.remove('binoculars')
   releaseControls(keepWalk)
@@ -1925,10 +1926,19 @@ function offer() {
 const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
-  const { from, way, distance } = world.sight(), far = Math.min(distance, 1.4)
-  s.use = { x: from.x + far * way.x, y: from.y + far * way.y, z: from.z + far * way.z, left }
-  // A door opens by its handle, wherever they look.
-  if (door) s.use.y = Math.min(s.use.y, player.surface(s.x, s.z) + 1.1)
+  const { from, way, distance } = world.sight()
+  // Begin the gesture now. Shorten it to the surface once its depth
+  // arrives, unless the hand has already moved on to something else.
+  const hand = s.use = { left }, handle = door ? player.surface(s.x, s.z) + 1.1 : Infinity
+  function reach(far) {
+    hand.x = from.x + far * way.x
+    hand.y = Math.min(from.y + far * way.y, handle)
+    hand.z = from.z + far * way.z
+  }
+  reach(1.4)
+  distance.then(far => {
+    if (s.use === hand && far != null && far < 1.4) reach(far)
+  })
 }
 function interact(expected) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return

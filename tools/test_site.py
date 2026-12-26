@@ -877,6 +877,7 @@ def point_at(mobile=False):
         p.wait_for_timeout(300)
         assert not marks()
     press(.5, .5)
+    p.wait_for_function("JSON.parse(render_game_to_text()).pointing.marks.length > 0")
     at, here = marks()[0], state()
     # The bench is within reach, in front of the ground behind it.
     assert .5 < math.hypot(at['x'] - here['x'], at['z'] - here['z']) < 3, (at, here)
@@ -884,6 +885,7 @@ def point_at(mobile=False):
     shot('pointing-mobile' if mobile else 'pointing')
     if mobile:
         press(.2, .3)
+        p.wait_for_function("old => JSON.parse(render_game_to_text()).pointing.marks.some(m => m.x !== old.x || m.z !== old.z)", arg=at)
         other = marks()[0]
         assert math.hypot(at['x'] - other['x'], at['z'] - other['z']) > .3, (at, other)
     step(3100)
@@ -895,6 +897,7 @@ def point_at(mobile=False):
         p.evaluate("location.hash='walk=61.12383367,29.88747387,31.513,-60,62'")
         p.wait_for_timeout(200)
         press(.5, .5)
+        p.wait_for_function("JSON.parse(render_game_to_text()).pointing.marks.length > 0")
         assert marks()[0]['y'] > 40, marks()
         step(3100)
         key('Escape')

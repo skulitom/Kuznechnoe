@@ -81,9 +81,13 @@ export function pointView(scene, camera, distance, reduced) {
     for (const m of marks) {
       if (m.age >= pointLife || m.seen && (m.age - m.checked < .4 || camera.position.distanceTo(m.seen) < .25)) continue
       m.checked = m.age
-      m.seen = camera.position.clone()
+      const from = m.seen = camera.position.clone()
       const metres = at.set(m.x, m.y, m.z).distanceTo(camera.position)
-      m.behind = metres > .5 && distance(camera.position, at) < metres - Math.max(.4, metres * .04)
+      if (metres <= .5) m.behind = false
+      else distance(from, at).then(depth => {
+        // A newer check may have finished while this one was waiting.
+        if (m.seen === from && depth != null) m.behind = depth < metres - Math.max(.4, metres * .04)
+      })
     }
   }
   return { draw, look, group }

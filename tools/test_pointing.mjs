@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { armTime, circlePose, pointLife, pointPlay, pointPose, readPoint, writePoint } from '../src/pointing.js'
+import { sightline } from '../src/sightline.js'
 import { pointView } from '../src/pointView.js'
 import { trailWalker } from '../src/trailWalker.js'
 
@@ -57,25 +58,123 @@ test('pointing marks what is seen, the sky and the top of the water', () => {
   assert.deepEqual(lake.sent, [{ x: 5, y: 17, z: 3 }])
 })
 
-test('the click already checked visibility, friends and a new viewpoint need their own check', () => {
+test('depth reads return the renderer to the walk immediately and keep independent pixels', async () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), mirror = new T.Mesh()
+  const pending = [], original = {}
+  let target = original
+  const renderer = {
+    shadowMap: { needsUpdate: true },
+    getRenderTarget: () => target,
+    setRenderTarget: next => { target = next },
+    initRenderTarget() {}, compile() {},
+    render() {
+      assert.ok(!camera.visible && !mirror.visible)
+      assert.equal(renderer.shadowMap.needsUpdate, false)
+    },
+    readRenderTargetPixelsAsync(what, x, y, width, height, bytes) {
+      assert.equal(what, target)
+      return new Promise(resolve => pending.push(pixel => {
+        bytes.set(pixel)
+        resolve(bytes)
+      }))
+    },
+  }
+  const read = sightline(renderer, scene, camera, { hidden: [mirror] })
+  const first = read(camera.position, new T.Vector3(0, 1, 0))
+  assert.equal(target, original)
+  assert.ok(camera.visible && mirror.visible && renderer.shadowMap.needsUpdate)
+  const second = read(camera.position, new T.Vector3(0, 0, -1))
+  pending[1]([128, 0, 0])
+  pending[0]([0, 0, 0])
+  close(await first, .12)
+  close(await second, .24)
+})
+
+test('a click is accepted while depth is pending and shared once the spot is known', async () => {
+  const depth = Promise.withResolvers()
+  const { play, sent } = world({ distance: depth.promise, way: { x: 0, y: -.6, z: -.8 }, water: 17 })
+  assert.equal(play.point(), true)
+  play.step(.1)
+  assert.equal(play.point(), false)
+  assert.deepEqual(play.marks, [])
+  assert.deepEqual(sent, [])
+  depth.resolve(10)
+  await depth.promise
+  assert.deepEqual(sent, [{ x: 5, y: 17, z: 3 }])
+  assert.equal(play.marks.length, 1)
+  assert.deepEqual(play.marks[0].seen, { x: 5, y: 20, z: 7 })
+})
+
+test('a newer click wins even if its depth arrives first and outstanding reads stay bounded', async () => {
+  const slow = Promise.withResolvers(), fast = Promise.withResolvers()
+  const { play, sent, seen } = world({ distance: slow.promise })
+  assert.ok(play.point())
+  play.step(.12)
+  seen.distance = fast.promise
+  assert.ok(play.point())
+  play.step(.12)
+  assert.equal(play.point(), false)
+  fast.resolve(4)
+  await fast.promise
+  slow.resolve(10)
+  await slow.promise
+  assert.deepEqual(sent, [{ x: 5, y: 20, z: 3 }])
+  assert.equal(play.marks[0].z, 3)
+  seen.distance = 5
+  assert.ok(play.point(), 'cooldown starts at the click')
+})
+
+test('a cleared or abandoned click and a failed depth read never leave a circle', async () => {
+  for (const how of ['clear', 'leave', 'return', 'cancel', 'expired', 'missing', 'reject']) {
+    const depth = Promise.withResolvers()
+    const { play, sent, s } = world({ distance: depth.promise })
+    assert.ok(play.point())
+    if (how === 'clear') play.clear()
+    if (how === 'cancel') play.cancel()
+    if (how === 'expired') play.step(pointLife)
+    if (how === 'leave' || how === 'return') s.mode = 'map'
+    if (how === 'return') {
+      play.step(.1)
+      s.mode = 'walk'
+    }
+    if (how === 'reject') depth.reject(new Error('read failed'))
+    else depth.resolve(how === 'missing' ? null : 10)
+    await depth.promise.catch(() => {})
+    assert.deepEqual(sent, [], how)
+    assert.deepEqual(play.marks, [], how)
+  }
+})
+
+test('the click already checked visibility, friends and a new viewpoint need their own check', async () => {
   const { play } = world()
   const camera = new T.PerspectiveCamera()
   camera.position.set(5, 20, 7)
-  let checks = 0
-  const view = pointView(new T.Scene(), camera, () => { checks++; return 1 })
+  const checks = []
+  const view = pointView(new T.Scene(), camera, () => new Promise(resolve => checks.push(resolve)))
   assert.ok(play.point())
   view.look(play.marks)
   play.step(.5)
   view.look(play.marks)
-  assert.equal(checks, 0)
+  assert.equal(checks.length, 0)
   camera.position.x += .3
   view.look(play.marks)
-  assert.equal(checks, 1)
+  assert.equal(checks.length, 1)
+  checks[0](1)
+  await Promise.resolve()
   assert.ok(play.marks[0].behind)
   play.receive({ x: 0, y: 20, z: -5 }, 1)
   view.look(play.marks)
-  assert.equal(checks, 2)
-  assert.ok(play.marks[1].behind)
+  assert.equal(checks.length, 2)
+  play.step(.5)
+  camera.position.x += .3
+  view.look(play.marks)
+  assert.equal(checks.length, 4)
+  checks[2](Infinity)
+  checks[3](1)
+  checks[1](Infinity)
+  await Promise.resolve()
+  assert.ok(!play.marks[0].behind)
+  assert.ok(play.marks[1].behind, 'ignore a late result for a previous viewpoint')
 })
 
 test('each click moves the one circle, which goes by itself', () => {

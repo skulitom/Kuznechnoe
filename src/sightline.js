@@ -8,7 +8,7 @@ export function sightline(renderer, scene, camera, { hidden = [] } = {}) {
   const seen = new T.WebGLRenderTarget(1, 1, { minFilter: T.NearestFilter, magFilter: T.NearestFilter })
   seen.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType)
   const packed = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
-  const page = new T.Scene(), flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), bytes = new Uint8Array(4)
+  const page = new T.Scene(), flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   page.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
     uniforms: { depth: { value: seen.depthTexture } },
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
@@ -48,12 +48,17 @@ export function sightline(renderer, scene, camera, { hidden = [] } = {}) {
       renderer.render(scene, eye)
       renderer.setRenderTarget(packed)
       renderer.render(page, flat)
-      renderer.readRenderTargetPixels(packed, 0, 0, 1, 1, bytes)
+      // Each request owns its four bytes. Let the GPU finish the queued
+      // scene in the background, restoring the walk before the next frame.
+      return renderer.readRenderTargetPixelsAsync(packed, 0, 0, 1, 1, new Uint8Array(4)).then(unpack, () => null)
     } finally {
       renderer.setRenderTarget(target)
       shadowMap.needsUpdate = stale
       for (const object of away) object.visible = true
     }
+  }
+  function unpack(bytes) {
+    if (!bytes) return null
     const depth = ((bytes[0] * 256 + bytes[1]) * 256 + bytes[2]) / 2 ** 24
     const { near, far } = eye, metres = near * far / (far - depth * (far - near))
     return metres < horizon ? metres : Infinity

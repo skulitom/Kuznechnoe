@@ -35,10 +35,25 @@ export function readPoint(text) {
 export function pointPlay({ s, player, sight, busy = () => false, send = () => {}, reduced = false }) {
   const marks = new Map(), me = 'me'
   const mark = (who, at, seen) => marks.set(who, { ...at, who, age: 0, checked: 0, behind: false, seen })
+  // Allow a second click to overtake a slow read without building up a queue.
+  let latest, pending = 0, elapsed = ready
   // `aim` is a spot on the screen, or nothing for the middle of the view.
   function point(aim) {
-    if (s.mode !== 'walk' || !sight || marks.get(me)?.age < ready) return false
-    const { from, way, distance } = sight(aim)
+    if (s.mode !== 'walk' || !sight || elapsed < ready || pending >= 2) return false
+    const ray = sight(aim)
+    latest = ray
+    elapsed = 0
+    if (!ray.distance?.then) return place(ray, ray.distance)
+    pending++
+    function finish(distance) {
+      pending--
+      if (latest === ray && s.mode === 'walk' && elapsed < pointLife) place(ray, distance)
+    }
+    ray.distance.then(finish, () => finish(null))
+    return true
+  }
+  function place({ from, way }, distance) {
+    if (distance == null) return false
     let far = Number.isFinite(distance) ? distance : skyward
     const at = () => ({ x: from.x + way.x * far, y: from.y + way.y * far, z: from.z + way.z * far })
     // The bed shows through the water, but it is the lake you point at.
@@ -52,15 +67,22 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
     return true
   }
   function step(dt) {
+    elapsed += dt
+    if (s.mode !== 'walk') latest = null
     if (!marks.size) return false
     for (const [who, m] of marks) if ((m.age += dt) >= pointLife) marks.delete(who)
     return true
   }
   return {
     point, step,
+    cancel() { latest = null },
     receive: (at, slot) => { mark(slot, at) },
     forget: slot => { marks.delete(slot) },
-    clear: () => marks.clear(),
+    clear() {
+      latest = null
+      elapsed = ready
+      marks.clear()
+    },
     get marks() { return [...marks.values()] },
     // Where an arm points and how far it is raised.
     arm(who = me) {
