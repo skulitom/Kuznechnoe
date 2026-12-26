@@ -80,8 +80,8 @@ export function tread(kind, options = {}, ground) {
 }
 
 // Depth above the soil, in metres. Very little resistance until the snow
-// comes over the foot. Felt soles spread the load, but shins still plough
-// through a drift. A fall compresses the same snow under either pair.
+// comes over the foot. The felt slippers can walk on top, but the
+// underlying snow still cushions a fall in any shoes.
 export function snowTread(depth, shoes, ground) {
   if (!(depth > 0)) return firm
   const loose = depth * depth / (.09 + depth * depth)
@@ -90,11 +90,11 @@ export function snowTread(depth, shoes, ground) {
     if (sink >= snow.wood.sink) ground.kind = 'snow'
     ground.sink = sink
   }
-  const felt = shoes === 'felt', drag = felt ? .58 * loose : loose
+  if (shoes === 'felt') return { ...firm, snowDepth: depth }
   return {
-    snowDepth: depth, sink: felt ? .8 * sink : sink,
-    walk: 1 - .8 * drag, run: 1 - .96 * drag, push: 20 - 15 * drag,
-    spring: 1 - .48 * drag, hold: 13 / drag, mire: 0, rough: 0,
+    snowDepth: depth, sink,
+    walk: 1 - .8 * loose, run: 1 - .96 * loose, push: 20 - 15 * loose,
+    spring: 1 - .48 * loose, hold: 13 / loose, mire: 0, rough: 0,
   }
 }
 

@@ -695,7 +695,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // Metres and seconds. The free jump peaks at 1.48 m after 0.4 s.
   // Low props use a short assisted hop. Roof edges use the hands at the apex.
   const gravity = 18.5, impulse = 7.4, maxReach = 2.05, stepHeight = 0.37
-  let vx = 0, vz = 0, vy = 0, stride = 0, stepOffset = 0
+  let vx = 0, vz = 0, vy = 0, stride = 0, stepOffset = 0, snowOffset = 0
   let grace = 0, queued = 0, reach = -Infinity
   let shortHop = false, pulling = false
   // Keep the rider's height in s.jump so headroom, roof edges, camera and
@@ -779,7 +779,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   function stop() {
     reel = null
     pulling = sliding = false
-    vx = vz = stepOffset = s.swimPace = s.bob = 0
+    vx = vz = stepOffset = snowOffset = s.swimPace = s.bob = 0
     slipAge = -1
     footPhase = startPhase
     queued = grace = 0
@@ -1679,7 +1679,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // Whoever has just been put down here has yet to stand on what is drawn here.
     const changes = movable?.changes, put = (tops || movable) && (laid.x !== s.x || laid.z !== s.z) || shifted !== changes
     shifted = changes
-    if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && !put && settled() && !soft?.working(crouch) &&
+    if (!grip && !right && !back && !vx && !vz && !vy && !s.jump && !s.bob && !stepOffset && !snowOffset && !put && settled() && !soft?.working(crouch) &&
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
         (s.crouch === (duck ? crouchDrop : 0) || (!duck && !canStand(surface(s.x, s.z))))) return changed
     let ground = surface(s.x, s.z)
@@ -2093,6 +2093,20 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.onShoulders = false
         s.flip = earlyJump = 0
       }
+      // Catch a descending foot where the snow can support it. Waiting
+      // for the soil would drop a walker in felt slippers through a drift
+      // before lifting them up to its surface again.
+      if (airborne && vy < 0 && s.jump > 0 && !s.onShoulders && !Number.isFinite(roofY) &&
+          s.season === 3 && snowDepth?.(s.x, s.z) >= s.jump) {
+        icy = onIce(ground)
+        feel(ground)
+        if (give.snowDepth && s.jump <= give.snowDepth - give.sink) {
+          s.jump = 0
+          s.snowDepth = give.snowDepth
+          s.sink = give.sink
+          s.snowLift = s.snowDepth - s.sink
+        }
+      }
       // Nobody stands on rock as steep as this. The body slides on, and every knock takes some speed.
       if (hands && !s.jump && !s.onShoulders && !Number.isFinite(roofY)) {
         const down = fallLine(s.x, s.z)
@@ -2195,7 +2209,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       stepOffset *= Math.exp(-t * 17)
       if (Math.abs(stepOffset) < 0.001) stepOffset = 0
-      s.bob = stepOffset
+      snowOffset = Math.max(snowOffset - 3 * t, snowOffset * Math.exp(-12 * t))
+      if (snowOffset < .001) snowOffset = 0
+      s.bob = stepOffset + snowOffset
       if (!reduced && !s.jump) {
         const pace = Math.hypot(vx, vz)
         stride += t * (s.swimming ? 2.1 + pace * 0.9 : sliding ? 0 : pace * 3.4)
@@ -2260,11 +2276,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const target = Math.max(0, snow - depth - landed)
       let lift = target + (s.snowLift - target) * Math.exp(-12 * t)
       if (!moving && Math.abs(lift - target) < .001) lift = target
-      // At a cut edge the soles meet the path at once. The view follows
-      // with the same easing as a step down off a kerb.
+      // At a cut edge the soles meet the path at once. Ease the view
+      // down separately so that even a whole drift can thaw away.
       if (lift > snow) {
-        stepOffset += lift - snow
-        s.bob += lift - snow
+        const above = Math.max(lift, s.snowLift - 3 * t) - snow
+        snowOffset += above
+        s.bob += above
         lift = snow
       }
       s.snowDepth = snow

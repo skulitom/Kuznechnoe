@@ -29,7 +29,7 @@ test('ankle to knee deep snow slows sustained walking and running progressively'
     assert.ok(speed(.02) > speed(.06) && speed(.06) > .95 * normal)
     assert.ok(soft < .85 * normal && soft > .6 * normal && deep < .75 * soft)
     assert.ok(deepest < deep && deepest > .15 * normal)
-    assert.ok(speed(.65, 'felt') > deep && speed(.65, 'felt') < .8 * normal)
+    near(speed(.65, 'felt'), normal)
   }
 })
 
@@ -50,8 +50,10 @@ test('resting boots settle on new snow above solid ground, reset after thaw and 
   near(eyeHeight(s), 1.77 + s.snowLift)
   s.shoes = 'felt'
   step(1)
-  assert.ok(s.sink < ordinary && s.sink > .2)
-  near(s.sink, snowTread(.61, 'felt').sink)
+  near(s.sink, 0)
+  near(s.snowLift, .61)
+  near(p.tread.spring, 1)
+  near(eyeHeight(s), 1.77 + .61)
   s.freshSnow = 0
   const before = eyeHeight(s)
   step(1 / 60)
@@ -168,4 +170,17 @@ test('deep snow lifts the swinging boot without shifting its planted partner', a
     }
   }
   assert.ok(extra > .2 && extra < .24)
+})
+
+test('a normal jump in felt slippers comes back down onto the drift without a dip to the soil', () => {
+  const { s, p, step } = drift(.62, { shoes: 'felt', reduced: true })
+  step(1)
+  p.jump()
+  for (let i = 0; i < 100; i++) {
+    step(1 / 60)
+    assert.ok(s.jump + eyeHeight(s) >= 1.77 + .62 - .001)
+  }
+  assert.equal(s.jump, 0)
+  near(s.snowLift, .62)
+  near(s.sink, 0)
 })
