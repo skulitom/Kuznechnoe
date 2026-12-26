@@ -69,12 +69,10 @@ import { treeIndex } from './fallenSticks.js'
 import { drawnKind, grownAmongOthers, treeKind } from './treeKinds.js'
 import { besideGrid, groves } from './groveGround.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
+import { sceneryRandom } from './scenery.js'
 
-export const rand = (() => {
-  let s = 34287
-  return () => ((s = (Math.imul(s, 1664525) + 1013904223) | 0) >>> 0) / 4294967296
-})()
-export const clamp = T.MathUtils.clamp
+export const rand = sceneryRandom()
+export { clamp } from './scenery.js'
 export { sampler } from './paving.js'
 // Reuse the same index buffers across the survey. Distant cells have a full set of boundary
 // vertices so they meet high resolution tiles without cracks.

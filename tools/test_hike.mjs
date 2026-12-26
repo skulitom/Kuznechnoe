@@ -7,7 +7,7 @@ import {
   oldWest, plate, poleRise, poles, quarryTrack, trailDistance, trailEnd, trailLength, trailLine, trailName, trailSpot, westward,
 } from '../src/hikePlan.js'
 import { footing } from '../src/footing.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { roadIndex as mapRoads, searchIndex } from '../src/mapLayout.js'
 import { outlineDistance } from '../src/outline.js'
 import { covers, patch, woodland } from '../src/patches.js'

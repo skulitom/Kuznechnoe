@@ -11,7 +11,7 @@ import { album, pocket } from '../src/pocket.js'
 import { roadIndex } from '../src/roads.js'
 import { periods, skies } from '../src/conditions.js'
 import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { readTown, readHeights } from './townData.mjs'
 
 const town = readTown()

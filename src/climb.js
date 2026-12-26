@@ -1,4 +1,4 @@
-import { clamp } from './landscape.js'
+import { clamp } from './scenery.js'
 import { bark, cord, iron, natural, quarried, turf } from './cragField.js'
 import { rungs } from './ladders.js'
 

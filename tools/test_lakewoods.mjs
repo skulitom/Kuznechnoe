@@ -7,7 +7,7 @@ import {
   alongWood, birchLog, lakeHeath, lakeRoad, lakeView, lakeWood, lakeWoods, laneHalf, surfaceAt, woodBox, woodClearing,
   woodLength, woodSpot, woodSurface,
 } from '../src/lakeWoods.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { onNorthRoad } from '../src/northRoad.js'
 import { vergePoint } from '../src/okunovkaVerge.js'
 import { roadIndex } from '../src/roads.js'

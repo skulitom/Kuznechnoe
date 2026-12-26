@@ -2,7 +2,7 @@
 // flag abrupt geometry and cross-slopes, not absolute elevation error.
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { journey } from '../src/journey.js'
 
 export function audit(town, H) {

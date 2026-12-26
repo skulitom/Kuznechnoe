@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { cragPlan } from '../src/cragPlan.js'
 import { eastMap } from '../src/eastRidge.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { outcropSurface } from '../src/outcrop.js'
 import { outlineDistance } from '../src/outline.js'
 import {

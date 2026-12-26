@@ -5,7 +5,7 @@ import { browRise, browSite, scarpFaces } from '../src/churchScarp.js'
 import { cragPlan } from '../src/cragPlan.js'
 import { eastGrade, eastPines, ledge } from '../src/eastRidge.js'
 import { heath } from '../src/heath.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { outcropSurface } from '../src/outcrop.js'
 import { places } from '../src/places.js'
 

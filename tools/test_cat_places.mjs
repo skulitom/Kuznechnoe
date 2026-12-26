@@ -8,7 +8,7 @@ import { readCats } from '../src/sharedCats.js'
 import { roofField } from '../src/roofWalk.js'
 import { roadIndex } from '../src/roads.js'
 import { walker } from '../src/walk.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { dice } from '../src/synth.js'
 import { readTown, readHeights } from './townData.mjs'
 

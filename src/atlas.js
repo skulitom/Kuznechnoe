@@ -31,7 +31,7 @@ import { beachPlan, benchAngle, hutAngle, netAngle, winterBeach } from './beach.
 import { slabs } from './beachStone.js'
 import { openOutlines } from './outskirts.js'
 import { later } from './almazPlan.js'
-import { clamp } from './landscape.js'
+import { clamp } from './scenery.js'
 import { tr } from './language.js'
 import { inSlices } from './frameBudget.js'
 import { roadIndex, visibleLines } from './mapLayout.js'

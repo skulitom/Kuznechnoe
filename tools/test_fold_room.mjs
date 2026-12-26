@@ -7,7 +7,7 @@ import { foldRoomView, chairView } from '../src/foldRoom.js'
 import { walker } from '../src/walk.js'
 import { strandPlay } from '../src/strandPlay.js'
 import { eastGrade } from '../src/eastRidge.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { gradePowerHouse } from '../src/powerHousePlan.js'
 import { readHeights, readTown } from './townData.mjs'
 

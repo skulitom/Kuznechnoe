@@ -1,4 +1,4 @@
-import { clamp } from './landscape.js'
+import { clamp } from './scenery.js'
 
 // How the legs take a landing, by its speed in metres a second. A jump on the spot is nothing. Up to
 // four metres the knees do it. From there on they give way, and after more than seven metres the

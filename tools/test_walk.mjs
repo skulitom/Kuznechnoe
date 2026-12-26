@@ -136,7 +136,6 @@ import { roofField } from '../src/roofWalk.js'
 import { places } from '../src/places.js'
 import { waterField } from '../src/swimming.js'
 import { journey } from '../src/journey.js'
-import { sampler } from '../src/landscape.js'
 import { addCrown, heldAt, plantShrub, plantTree } from '../src/treePlacement.js'
 import { treeShade } from '../src/treeShade.js'
 import { driftingLeaves } from '../src/forestFloor.js'
@@ -148,7 +147,7 @@ import { footpaths, pathLift } from '../src/footpaths.js'
 import { roadProfiles, gravelWidth } from '../src/roadSurface.js'
 import { streetCovers } from '../src/streets.js'
 import { pathNetwork, trimJunctions, junctionSurface } from '../src/pathJunctions.js'
-import { paving, roadSections, crossSection, pavementLevels } from '../src/paving.js'
+import { sampler, paving, roadSections, crossSection, pavementLevels } from '../src/paving.js'
 
 import {
   eastMap,

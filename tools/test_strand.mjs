@@ -11,7 +11,7 @@ import { strandSites } from '../src/strandSites.js'
 import { oldNorth, openGround } from '../src/outskirts.js'
 import { passOn, position, readPosition } from '../src/walkParty.js'
 import { eyeHeight, walker } from '../src/walk.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { gradePowerHouse } from '../src/powerHousePlan.js'
 import { readHeights, readTown } from './townData.mjs'
 

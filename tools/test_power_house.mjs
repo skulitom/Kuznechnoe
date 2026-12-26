@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readHeights, readTown } from './townData.mjs'
 import { flooring } from '../src/footing.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { shopAt } from '../src/openShops.js'
 import {
   advanceHouse, bench, chair, corner, desk, dialling, dialTurn, farPanels, figures, gradePowerHouse, helmets, houseAction, houseSeats, inner, keyDesk, keys, lengthways, level, mainOpening, opening, panels, phoneAt,

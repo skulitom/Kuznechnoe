@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readHeights, readTown } from './townData.mjs'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { places } from '../src/places.js'
 import { walker } from '../src/walk.js'
 import {

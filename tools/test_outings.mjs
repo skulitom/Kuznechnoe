@@ -8,7 +8,7 @@ import { firX, firZ } from '../src/plazas.js'
 import { foodIds } from '../src/foodPlan.js'
 import { readHeights, readTown } from './townData.mjs'
 import { cutExcavation, ruinsFloor } from '../src/forestPlan.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { bounds, walker } from '../src/walk.js'
 import { openGround } from '../src/outskirts.js'
 

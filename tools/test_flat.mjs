@@ -23,7 +23,7 @@ import { stairwell } from '../src/stairwell.js'
 import {
   advanceWindows, airing, sashAngle, sashBlocked, windowAction,
 } from '../src/casements.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { readTown, readHeights } from './townData.mjs'
 
 const town = readTown()

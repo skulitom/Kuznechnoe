@@ -9,7 +9,7 @@ import { readHeights, readTown } from './townData.mjs'
 import { outcropFaces, outcropLevel, outcropShape } from '../src/outcropShape.js'
 import { cragFaces } from '../src/rockWork.js'
 import { hillRock } from '../src/lookout.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { walker } from '../src/walk.js'
 
 const town = readTown()
