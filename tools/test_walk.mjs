@@ -3455,27 +3455,61 @@ test('opening windows clear the frames, curtains, plants and furniture around th
       update(s)
       group.updateMatrixWorld()
     }
+    pose(0) // The first update also furnishes the corner for this season.
     // Whatever a window moves, apart from the net curtains, belongs to a sash.
     const meshes = []
     group.traverse(o => { if (o.isMesh) meshes.push(o) })
-    pose(0)
     const before = new Map(meshes.map(o => [o, o.matrixWorld.clone()]))
     pose(1)
     const cloth = o => o.matrixWorld.determinant() < 0.9
     const others = meshes.filter(o => before.get(o).equals(o.matrixWorld) || cloth(o))
     assert.equal(others.filter(cloth).length, 2)
     assert.ok(meshes.length - others.length >= 5 * 3)
-    for (const { material } of others) material.side = THREE.DoubleSide
+    // The flat batches faces from many rooms in one mesh. Split the batches
+    // so a short segment at one window can skip distant furniture.
+    const alignInstances = []
+    const batchSize = 64 * 3 // vertices in 64 triangles
+    const obstacles = others.flatMap(mesh => {
+      const { geometry, material } = mesh
+      material.side = THREE.DoubleSide
+      if (mesh.isInstancedMesh) {
+        const pieces = Array.from({ length: mesh.count }, () => new THREE.Mesh(geometry, material))
+        alignInstances.push(() => pieces.forEach((piece, i) => {
+          mesh.getMatrixAt(i, piece.matrixWorld)
+          piece.matrixWorld.premultiply(mesh.matrixWorld)
+        }))
+        return pieces
+      }
+      if (!geometry.index || geometry.index.count <= batchSize) return mesh
+      const { position } = geometry.toNonIndexed().attributes
+      const pieces = []
+      for (let i = 0; i < position.count; i += batchSize) {
+        const part = new THREE.BufferGeometry()
+        part.setAttribute('position', new THREE.BufferAttribute(position.array.subarray(i * 3, (i + batchSize) * 3), 3))
+        const piece = new THREE.Mesh(part, material)
+        piece.matrixWorld = mesh.matrixWorld
+        pieces.push(piece)
+      }
+      return pieces
+    })
+    const boxes = obstacles.map(({ geometry }) => {
+      if (!geometry.boundingBox) geometry.computeBoundingBox()
+      return new THREE.Box3()
+    })
     const ray = new THREE.Raycaster()
     const from = new THREE.Vector3(), to = new THREE.Vector3()
     const clear = (a, b, label) => {
       ray.set(a, to.copy(b).sub(a).normalize())
       ray.far = a.distanceTo(b)
-      assert.deepEqual(ray.intersectObjects(others, false).map(h => h.point.toArray().map(v => +v.toFixed(3))), [], label)
+      const path = new THREE.Box3().setFromPoints([a, b]).expandByScalar(1e-6)
+      const near = obstacles.filter((_, i) => boxes[i].intersectsBox(path))
+      assert.deepEqual(ray.intersectObjects(near, false).map(h => h.point.toArray().map(v => +v.toFixed(3))), [], label)
     }
     for (let i = 1; i <= 14; i++) {
       const swing = 0.3 + i / 20
       pose(swing)
+      for (const align of alignInstances) align()
+      obstacles.forEach((mesh, j) => boxes[j].copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld))
       for (const name in casements) {
         const { hinge, along, into, width, low, high } = casements[name]
         const angle = sashAngle(s, name), c = Math.cos(angle), n = Math.sin(angle)

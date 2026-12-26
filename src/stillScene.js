@@ -73,12 +73,18 @@ const unmoved = e => e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e
 // The corners of a plain shape, if they are at hand and the ball around it was made from them.
 // Others are moved about by their shader or come in many copies. A phone keeps its shapes on
 // the graphics card, and it would take far too long to fetch one from there.
-const loosely = .01
+// Many houses come to rest together. Until their turn to get a tighter
+// box, the sphere already used by Three safely encloses them. Always let
+// one large shape through, even if it takes the whole frame's allowance.
+const loosely = .01, cornersPerFrame = 32000
+let scanned = 0
 function cornersOf(mesh) {
   const { geometry } = mesh, { position } = geometry.attributes, { boundingSphere: ball } = geometry
   if (mesh.isInstancedMesh || mesh.isSkinnedMesh || mesh.boundingSphere !== undefined || geometry.isInstancedBufferGeometry || !ball || !position) return null
   if (!geometry.boundingBox) {
     if (position.isInterleavedBufferAttribute || !Object.getOwnPropertyDescriptor(position, 'array')?.value) return null
+    if (scanned && scanned + position.count > cornersPerFrame) return null
+    scanned += position.count
     geometry.computeBoundingBox()
   }
   const { min, max } = geometry.boundingBox, { center: c } = ball
@@ -219,6 +225,7 @@ export function skipStill(scene) {
     const { children } = this
     let hidden = 0
     amount = 0
+    scanned = 0
     turnNow++
     for (let i = 0; i < children.length; i++) {
       const child = children[i], due = i + turnNow
@@ -268,7 +275,10 @@ export function skipStill(scene) {
         lap = resting ? Math.floor(turnNow / turns) : turnNow
         laps = resting ? 32 / turns : 32
         const moved = refresh(child, woken)
-        rest[i] = moved && rest[i] > 0 ? -Infinity : visible ? rest[i] + 1 : Math.min(rest[i], 1)
+        // Start measuring resting groups on the same staggered turns as later checks.
+        if (moved && rest[i] > 0) rest[i] = -Infinity
+        else if (!visible) rest[i] = Math.min(rest[i], 1)
+        else if (rest[i] !== patience || !(due % turns)) rest[i]++
         if (!group) veiled[i] = null
         place[i] = rest[i] <= patience ? 0 : group ? findGroup(child, i) : find(child, i)
       } else {

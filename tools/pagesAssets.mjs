@@ -2,7 +2,7 @@ import { copyFile, readFile, readdir, writeFile, unlink, mkdir } from 'node:fs/p
 import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { places } from '../src/places.js'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { layouts, pack, unpack } from '../src/dataPack.js'
@@ -93,7 +93,31 @@ export async function leaves(source) {
   return sharp(data, { raw: info }).webp({ quality: 76, alphaQuality: 100 })
 }
 
+// One entry per output, even after many edits. The first 32 bytes check the
+// recipe, input and encoded bytes together, so a partial write is a miss too.
+export async function imageCache(directory, recipe) {
+  await mkdir(directory, { recursive: true })
+  return async (source, output, encode) => {
+    // A gallery preview and a full texture can both be called terraces.webp.
+    const name = basename(dirname(output)) + '-' + basename(output)
+    const file = join(directory, name + '.bin')
+    const input = await readFile(source)
+    const key = createHash('sha256').update(JSON.stringify([recipe, name, input.length])).update(input)
+    const digest = bytes => key.copy().update(bytes).digest()
+    const saved = await readFile(file).catch(error => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    let bytes = saved?.subarray(32)
+    if (!saved || !saved.subarray(0, 32).equals(digest(bytes))) {
+      bytes = await encode(input)
+      await writeFile(file, Buffer.concat([digest(bytes), bytes]))
+    }
+    await writeFile(output, bytes)
+  }
+}
+
 export async function pagesAssets(dir, packed) {
+  const image = await imageCache('.cache/webp', [sharp.versions, print('tools/pagesAssets.mjs'), print('src/sceneAssets.js')])
   for (const name in layouts) {
     const stem = join(dir, 'geo', name)
     await writeFile(stem + '.packed.bin', packData(name, await readFile(stem + '.bin')))
@@ -101,16 +125,18 @@ export async function pagesAssets(dir, packed) {
   // The maps of the land keep every pixel.
   for (const name of masks) {
     const source = join(dir, maskPath(name, false)), output = join(dir, maskPath(name, true))
-    await sharp(source).webp({ lossless: true, exact: true, quality: 100, effort: 6 }).toFile(output)
+    await image(source, output, input => sharp(input).webp({ lossless: true, exact: true, quality: 100, effort: 6 }).toBuffer())
     const [before, after] = await Promise.all([source, output].map(file => sharp(file).removeAlpha().toColourspace('srgb').raw().toBuffer()))
     if (!before.equals(after)) throw new Error('Round trip failed: ' + name)
     await unlink(source)
   }
   for (const name in pieces) {
-    const source = await strip(name, join(dir, texturePath(name, false)))
-    // The small windows are cheap to keep exactly as they are in the photograph.
-    await sharp(source).webp(name === 'school' ? { lossless: true, quality: 100, effort: 6 } : { quality: 85, alphaQuality: 100 }).toFile(join(dir, texturePath(name, true)))
-    await unlink(join(dir, texturePath(name, false)))
+    const source = join(dir, texturePath(name, false))
+    await image(source, join(dir, texturePath(name, true)), async input => {
+      // The small windows are cheap to keep exactly as they are in the photograph.
+      return sharp(await strip(name, input)).webp(name === 'school' ? { lossless: true, quality: 100, effort: 6 } : { quality: 85, alphaQuality: 100 }).toBuffer()
+    })
+    await unlink(source)
   }
   // Older browsers still get the WebP of these.
   for (const name of packed) await copyFile(packedPath(name), join(dir, texturePath(name, true, [name])))
@@ -122,7 +148,7 @@ export async function pagesAssets(dir, packed) {
       const source = join(dir, texturePath(name, false))
       const output = join(dir, texturePath(name, true, []))
       if (output === source) continue
-      await (name === 'foliage' ? await leaves(source) : webp(name, source)).toFile(output)
+      await image(source, output, async input => (name === 'foliage' ? await leaves(input) : webp(name, input)).toBuffer())
       await unlink(source)
     }
   }
@@ -133,9 +159,7 @@ export async function pagesAssets(dir, packed) {
   const previews = join(dir, 'previews')
   await mkdir(previews, { recursive: true })
   for (const id of new Set(places.map(place => place.photos[0]))) {
-    await sharp(join(dir, 'photos', id + '.jpg'))
-      .resize(320, 208, { fit: 'cover' })
-      .webp({ quality: 78 })
-      .toFile(join(previews, id + '.webp'))
+    await image(join(dir, 'photos', id + '.jpg'), join(previews, id + '.webp'),
+      input => sharp(input).resize(320, 208, { fit: 'cover' }).webp({ quality: 78 }).toBuffer())
   }
 }
