@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pieces } from './pickerModel.js'
+import { footAt } from './gait.js'
 import { courtPoint, handAhead, handHeight } from './courtyardPass.js'
 
 const { sin, cos, atan2, hypot, PI, sqrt, max } = Math
@@ -9,6 +10,8 @@ const sides = [-1, 1], cream = 0xffefd1, ink = 0x352529, stripe = 0xffc65e
 const down = new T.Vector3(0, -1, 0), q = new T.Quaternion(), scale = new T.Vector3()
 const start = new T.Vector3(), end = new T.Vector3(), mid = new T.Vector3()
 const dir = new T.Vector3(), pole = new T.Vector3()
+const roll = new T.Matrix4()
+const pace = { long: 1.14 / .67, ground: .48, lift: .17, push: .62, land: -.18 }
 
 function segment(m, a, b, length) {
   dir.subVectors(b, a)
@@ -123,8 +126,8 @@ export function courtyardChild(index, winter) {
     mesh.position.set(k.x, k.y, k.z)
     mesh.rotation.y = k.yaw
     mesh.scale.setScalar(k.scale)
-    const breath = sin(3.3 * clock + index * 2.8), hips = .663 + .027 * k.reach + .006 * breath
-    torso.makeRotationX(.058 + .091 * k.reach).setPosition(.016 * breath, hips, 0)
+    const breath = sin(3.3 * clock + index * 2.8), hips = .663 + .027 * k.reach + .006 * breath + k.bob
+    torso.makeRotationX(.058 + .091 * k.reach + .104 * k.run).setPosition(.016 * breath, hips, 0)
     const target = k.look, x = target.x - k.x, z = target.z - k.z
     const yaw = atan2(x, z) - k.yaw, high = (target.y ?? ground(target.x, target.z)) + (target.isVector3 ? 0 : 1.47)
     const track = dt ? 1 - Math.exp(-12 * dt) : 1
@@ -135,9 +138,10 @@ export function courtyardChild(index, winter) {
     for (const { s, arm, forearm, hand, thigh, shin, shoe } of limbs) {
       const wave = s === 1 ? k.wave : 0
       start.set(s * .149, .348, 0).applyMatrix4(torso)
+      const swing = s * k.run * cos(2 * PI * k.stride)
       end.set(s * lerp(.214, radius / k.scale + .019, k.ready) + wave * (.079 + .068 * sin(11 * clock)),
-        lerp(.733 + .009 * breath, handHeight(k.reach), k.ready) + .56 * wave,
-        lerp(.18, handAhead(k.reach), k.ready))
+        lerp(.733 + .009 * breath + .148 * k.run, handHeight(k.reach), k.ready) + .56 * wave + k.bob,
+        lerp(.18 + .213 * swing, handAhead(k.reach), k.ready))
       pole.set(s * .85, -.82, -.64)
       bend(arm, forearm, .226, .22)
       hand.makeRotationX(-wave * 1.55).setPosition(end)
@@ -151,9 +155,21 @@ export function courtyardChild(index, winter) {
       end.set((across * cos(k.yaw) - forward * sin(k.yaw)) / k.scale,
         .074 + .055 * sin(PI * t) + (ground(at.x, at.z) - k.y) / k.scale,
         (across * sin(k.yaw) + forward * cos(k.yaw)) / k.scale)
+      let tilt = 0
+      if (k.turn) {
+        const foot = footAt((k.stride + (s > 0 ? .5 : 0)) % 1, pace)
+        const lateral = s * .092, along = .67 * (foot.along + foot.shift) * k.run
+        const floor = ground(k.x + k.scale * (lateral * cos(k.yaw) + along * sin(k.yaw)),
+          k.z + k.scale * (along * cos(k.yaw) - lateral * sin(k.yaw)))
+        end.set(lerp(end.x, lateral, k.turn), lerp(end.y, .074 + (floor - k.y) / k.scale + .67 * foot.up * k.run, k.turn),
+          lerp(end.z, along, k.turn))
+        tilt = foot.tip * k.run
+      }
       pole.set(.08 * s, 0, 1)
       bend(thigh, shin, .335, .325)
-      shoe.makeRotationY(.14 * s).setPosition(end)
+      shoe.makeRotationY(.14 * s)
+      if (tilt) shoe.multiply(roll.makeRotationX(tilt))
+      shoe.setPosition(end)
     }
   }
   return { mesh, pose }

@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { courtyardGame } from '../src/courtyardGame.js'
 import { ballRadius, courtyard, courtyardPass, playtime } from '../src/courtyardPass.js'
+import { doorway, lamps, outside } from '../src/schoolFrontPlan.js'
 import { floor, visitor } from './land.mjs'
 
 const observer = { mode: 'walk', x: 1026.8, z: -406.5, season: 1, timeOfDay: 'daytime', weather: 'clear' }
@@ -179,4 +180,61 @@ test('the walker can enter through the gap beside the wicket and interrupt play'
     game.step(1 / 60, s, {})
   }
   assert.ok(!game.flight && game.kids.some(k => k.wave > .9))
+})
+
+test('the last throw, a run past the lamp and the two steps under the portico', () => {
+  const { player } = visitor(observer.x, observer.z)
+  for (const winter of [false, true]) {
+    const game = courtyardPass(floor, winter), active = winter ? 56 : 64
+    const previous = game.ball.clone(), last = game.kids.map(k => ({ ...k }))
+    let final, sawFade = false
+    for (let frame = 0; frame <= active * 60; frame++) {
+      const remaining = active - frame / 60
+      game.step(1 / 60, observer, { remaining })
+      assert.ok(previous.distanceTo(game.ball) < .18)
+      previous.copy(game.ball)
+      if (remaining > 8.25) continue
+      final ??= game.passes
+      assert.equal(game.passes, final)
+      assert.ok(!game.flight)
+      for (const [i, k] of game.kids.entries()) {
+        if (remaining < 8.25) {
+          const old = last[i]
+          assert.ok(Math.hypot(k.x - old.x, k.y - old.y, k.z - old.z) < .05)
+          assert.ok(Math.cos(k.yaw - old.yaw) > .98)
+        }
+        Object.assign(last[i], k)
+        for (const [x, z] of lamps) assert.ok(Math.hypot(x - k.x, z - k.z) > .85)
+        assert.ok(!player.wallAt(k.x, k.y + .63, k.z))
+        if (k.present < 1) {
+          const [x, z] = outside(doorway, 0)
+          assert.ok(Math.hypot(k.x - x, k.z - z) < 1.36)
+          if (k.present > 0) sawFade = true
+        }
+      }
+    }
+    assert.ok(sawFade && game.kids.every(k => !k.present))
+  }
+})
+
+test('indoors skips construction and releases any pass before the next visit', () => {
+  for (const reduced of [true, false]) {
+    const scene = new T.Scene(), step = courtyardGame(scene, floor, reduced, () => {})
+    const indoor = { day: 6, outside: false }, outside = { day: 6, outside: true, remaining: 64 }
+    assert.equal(step(observer, .1, indoor), false)
+    assert.equal(scene.children.length, 0)
+    step(observer, .1, outside)
+    const [group] = scene.children, ball = scene.getObjectByName('Rubber ball')
+    const first = ball.position.clone()
+    for (let n = 0; n < 10; n++) step(observer, .1, outside)
+    if (!reduced) assert.ok(ball.position.distanceTo(first) > .7)
+    assert.equal(step(observer, .1, indoor), true)
+    assert.equal(group.visible, false)
+    assert.equal(step(observer, .1, indoor), false)
+    assert.equal(step(observer, .1, outside), true)
+    assert.ok(group.visible && ball.position.equals(first))
+    assert.equal(scene.children.length, 1)
+    step(observer, .1, { ...outside, remaining: 0 })
+    assert.equal(group.visible, false)
+  }
 })

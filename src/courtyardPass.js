@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { paved } from './schoolFrontPlan.js'
+import { doorway, outside, paved } from './schoolFrontPlan.js'
 
 // Metres along and across the broad strip of asphalt inside the school
 // fence. Leave the route from the wicket to the doors and both lamps clear.
@@ -14,6 +14,42 @@ export const courtyard = courtPoint(12.8)
 export const ballRadius = winter => winter ? .072 : .1
 const ease = t => (t = min(1, max(0, t))) * t * (3 - 2 * t)
 
+const [doorX, doorZ] = outside(doorway, 0), [east, south] = outside(doorway, 1)
+const outX = east - doorX, outZ = south - doorZ
+const forecourt = (x, z) => (x - doorX) * outX + (z - doorZ) * outZ
+const across = (x, z) => (x - doorX) * outZ - (z - doorZ) * outX
+// Leave time for the longest throw, including a late deflection back.
+const lastPass = 10.5
+
+// The longer run starts a little earlier. Swing round the lamp on the
+// asphalt before lining up with the two leaves between the portico posts.
+function home(k, index, remaining, ground) {
+  const time = (index ? 8.25 : 7.5) - remaining
+  if (time <= 0) return
+  const lane = index ? .36 : -.36
+  k.start ??= { from: forecourt(k.x, k.z), side: across(k.x, k.z), yaw: k.yaw }
+  const { from, side, yaw } = k.start
+  const t = min(1, time / (index ? 8.12 : 6.16))
+  // Integrate a short acceleration, a steady jog and an easier approach
+  // to the doorstep. Tie the stride to metres covered, not the frame rate.
+  const progress = (t < .12 ? t * t / .24 : t < .82 ? t - .06 : .85 - (1 - t) ** 2 / .36) / .85
+  const travel = (from - .57) * progress, ahead = from - travel
+  const u = min(1, progress / .75), sweep = side + (lane - side) * ease(u)
+  const slope = (lane - side) * 6 * u * (1 - u) / (.75 * (from - .57))
+  const vx = -outX + slope * outZ, vz = -outZ - slope * outX
+  const angle = atan2(-outX, -outZ) - yaw
+  k.turn = ease(time / .61)
+  k.yaw = yaw + (atan2(sin(angle), cos(angle)) - atan2(slope, 1)) * k.turn
+  k.x = doorX + outX * ahead + outZ * sweep
+  k.z = doorZ + outZ * ahead - outX * sweep
+  k.y = ground(k.x, k.z)
+  k.run = ease(t / .12) * ease((1 - t) / .18)
+  k.stride = travel / (k.scale * 1.14)
+  k.bob = -.024 * cos(4 * Math.PI * k.stride) * k.run
+  k.present = t === 1 ? 0 : ease((ahead - .57) / .69)
+  k.ahead.set(k.x + 3 * vx, k.y + .85, k.z + 3 * vz)
+}
+
 export function playtime(s, day) {
   if (s.mode !== 'walk' || s.weather === 'rain' || s.weather === 'thunderstorm') return false
   return s.timeOfDay === 'evening' || s.timeOfDay === 'daytime' && (s.season === 1 || day === 0 || day === 6)
@@ -25,6 +61,7 @@ function child(i) {
     ...courtPoint(along), along, scale: i ? 1.035 : .94,
     side: 0, from: 0, to: 0, shuffle: 1,
     reach: 0, ready: 0, wave: 0, look: null,
+    turn: 0, run: 0, stride: 0, bob: 0, present: 1, ahead: new Vector3(),
   }
 }
 
@@ -34,7 +71,7 @@ export const handHeight = reach => .91 + .072 * reach
 export const handAhead = reach => .254 + .15 * reach
 function palms(at, kid, reach) {
   const ahead = handAhead(reach) * kid.scale
-  return at.set(kid.x + sin(kid.yaw) * ahead, kid.y + handHeight(reach) * kid.scale,
+  return at.set(kid.x + sin(kid.yaw) * ahead, kid.y + (handHeight(reach) + kid.bob) * kid.scale,
     kid.z + cos(kid.yaw) * ahead)
 }
 
@@ -53,7 +90,14 @@ function arc(at, a, b, dt, span) {
 }
 
 export function courtyardPass(floor, winter) {
-  const ground = (x, z) => floor(x, z) + lift
+  // The two shallow steps of schoolFront.js. Ease the rise at the nosing
+  // so a carried ball does not jump by the full height of a step.
+  const base = floor(doorX, doorZ)
+  const ground = (x, z) => {
+    const yard = floor(x, z) + lift, w = forecourt(x, z)
+    if (w > 2.25 || w < 0 || Math.abs(across(x, z)) > 1.5) return yard
+    return yard + (base + .15 - yard) * ease((2.25 - w) / .3) + .15 * ease((1.9 - w) / .3)
+  }
   const kids = [child(0), child(1)], ball = new Vector3(), radius = ballRadius(winter)
   let owner = 0, flight, age = .36, count = 0, clock = 0, turn = 0, blocker
   const hold = () => 1.06 + .17 * sin(count * 2.1) + (winter ? .18 : 0)
@@ -94,7 +138,7 @@ export function courtyardPass(floor, winter) {
       palms(ball, holder, holder.reach)
     }
     for (const k of kids) {
-      k.look = blocker && !flight ? blocker : ball
+      k.look = k.turn ? k.ahead : blocker && !flight ? blocker : ball
       k.wave = other === k ? ease(turn) : 0
     }
   }
@@ -124,16 +168,18 @@ export function courtyardPass(floor, winter) {
     other.shuffle = 0
   }
 
-  function tick(dt, s, others, ambience) {
+  function tick(dt, s, others, ambience, remaining) {
     clock += dt
-    blocker = nearby(s) ? s : others?.find(nearby)
+    const leaving = remaining <= lastPass
+    blocker = leaving ? null : nearby(s) ? s : others?.find(nearby)
     turn = blocker && !flight ? min(1, turn + dt * 2.5) : max(0, turn - dt * 2.5)
     if (!flight) {
       const other = kids[1 - owner]
       other.shuffle = min(1, other.shuffle + dt / .72)
       other.side = other.from + (other.to - other.from) * ease(other.shuffle)
       place()
-      if (blocker) age += max(-dt, min(dt, .36 - age))
+      if (leaving) for (let i = 0; i < 2; i++) home(kids[i], i, remaining, ground)
+      if (blocker || leaving) age += max(-dt, min(dt, .36 - age))
       else age += dt
       if (age >= hold()) {
         const a = palms(new Vector3(), kids[owner], 1), b = palms(new Vector3(), other, 1)
@@ -171,10 +217,11 @@ export function courtyardPass(floor, winter) {
     get flight() { return flight },
     get passes() { return count },
     get owner() { return owner },
-    step(dt, s, { others, ambience }) {
+    step(dt, s, { others, ambience, remaining = Infinity }) {
       // Resolve short contacts on a slow device too. A suspended tab
       // does not replay several minutes of throws on its first frame.
-      for (let left = min(dt, .25); left > 0; left -= 1 / 90) tick(min(left, 1 / 90), s, others, ambience)
+      for (let left = min(dt, .25); left > 0; left -= 1 / 90)
+        tick(min(left, 1 / 90), s, others, ambience, remaining + max(0, left - 1 / 90))
       pose()
     },
   }
