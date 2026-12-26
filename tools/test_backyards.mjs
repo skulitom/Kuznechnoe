@@ -9,6 +9,9 @@ import { toLine } from '../src/highway.js'
 import { crowIn, crowSlot, flock } from '../src/hens.js'
 import { kennels, patience } from '../src/watchdogs.js'
 import { livestock } from '../src/backyardLife.js'
+import { catPaths } from '../src/catPaths.js'
+import { cats } from '../src/cats.js'
+import { betweenHouses } from '../src/flowerHeads.js'
 import { dogCoats, dogGeometry, dogPose, dogRest } from '../src/dogModel.js'
 import { henCoats, henGeometry, henPose, henRest } from '../src/henModel.js'
 import { animalRig, stillness } from '../src/animalPose.js'
@@ -193,6 +196,23 @@ test('the rooster crows by the clock, most of all in the morning', () => {
 const chained = watchdogs.find(d => d.kind === 'chain'), [rx, rz] = chained.ring
 const off = (dist, turn = PI - chained.a) => ({ x: rx + dist * sin(turn + PI), z: rz + dist * cos(turn + PI) })
 const theDog = (land, p = chained) => land.list.find(c => c.id === 'dog ' + p.id)
+
+test('a dog follows a passing cat on its own side of the wire, barks once and goes home', () => {
+  const pen = watchdogs.find(d => d.kind === 'run'), route = catPaths(cats).get('kennelLane').find(l => l.to === 'lowerGate')
+  const s = { ...day, x: pen.run.x - 18, z: pen.run.z, timeOfDay: 'evening' }
+  const land = livestock({ ground: H, where: () => false, clear: betweenHouses(town.buildings), random: dice(9) })
+  let barks = 0, followed = 0
+  for (let t = 0; t < route.length + 10; t += step) {
+    const { x, z } = route.path.getPointAt(Math.min(1, t / route.length))
+    land.step(s, step, [], 1000 + t, undefined, [{ x, z, pace: t < route.length ? 1 : 0 }])
+    const c = theDog(land, pen)
+    assert.ok(pen.run.contains(c.x, c.z, 0) && !pen.run.contains(x, z, 0))
+    if (c.mode === 'trail' && hypot(c.x - x, c.z - z) < 3.5) followed += step
+    barks += land.voices.filter(v => v.kind === 'dog' && !v.shut).length
+  }
+  assert.equal(barks, 1)
+  assert.ok(followed > 4 && theDog(land, pen).mode === 'rest')
+})
 
 test('a watchdog listens to a whistle, then a neighbour may answer it once', () => {
   const s = { ...day, ...off(48) }, caller = { x: rx + 24, z: rz }

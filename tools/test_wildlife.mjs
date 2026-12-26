@@ -53,6 +53,14 @@ test('without a 3D world, a step clears petting and leaves the map alone', () =>
   assert.equal(s.petting, undefined)
 })
 
+test('birds and watchdogs see the same passing cats in a frame', () => {
+  const { world, step } = walk()
+  const cats = [{ x: 3, z: 5, pace: 1 }]
+  world.cats.prowling = cats
+  world.birds.step = (s, dt, others, clock, seen) => assert.equal(seen, cats)
+  world.animals.step = (s, dt, others, clock, drops, seen) => assert.equal(seen, cats)
+  step(.1, 105, 0)
+})
 test('only barks disturb the birds and crickets, and less so through a garage door', () => {
   const { world, step } = walk()
   const events = []

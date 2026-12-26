@@ -18,7 +18,7 @@ export const hears = 9.5, rushes = 4.2
 export const patience = 13
 
 // `ground` is the soil that the kennels and doors stand on, and `stand` what lies on top of it.
-export function kennels({ ground, stand = ground, random = Math.random }) {
+export function kennels({ ground, stand = ground, clear = () => true, random = Math.random }) {
   const live = new Map(), trust = new Set(), eaten = new Set()
   let open = () => true, list = [], sounds = [], calls = [], cleared = [], close = false, time = 0
   let nextAnswer = 0
@@ -110,7 +110,7 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
     c.next = pause ? between(.75, 1.7) / eager : between(.26, .42)
   }
 
-  function dog(c, s, people, drops, dt) {
+  function dog(c, s, people, drops, cats, dt) {
     const { pose, place: p } = c, caged = p.kind === 'hole', [mx, mz] = caged ? p.hole : p.ring ?? [c.x, c.z], reach = caged ? 0 : p.kind === 'chain' ? p.chain : 0, friend = trust.has(c.id)
     const ease = (key, aim, rate) => { pose[key] = damp(pose[key] ?? 0, aim, rate, dt) }
     c.age += dt
@@ -151,6 +151,16 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
         mode = friend && who.whistle ? 'greet' : 'watch'
       }
     }
+    // Follow along the inside of the wire. A cat that sits down eventually
+    // stops being interesting, and one bark is enough for the whole pass.
+    if (!caged && !c.listen && !c.alarm && !c.petted && (mode === 'rest' || mode === 'watch')) {
+      const cat = cats.find(q => (q.pace > .08 || c.mode === 'trail' && c.age < 4) &&
+        hypot(q.x - c.x, q.z - c.z) < (c.mode === 'trail' ? 12 : 9) && clear(c.x, c.z, q.x, q.z))
+      if (cat) {
+        who = cat
+        mode = 'trail'
+      }
+    }
     if (mode !== c.mode) {
       if (mode === 'watch' && c.mode === 'rest') { c.growl = .1; c.next = .6 }
       if (mode === 'rush') { c.next = c.mode === 'rest' ? .15 : 0; c.row = 0; c.thump = .35 }
@@ -189,6 +199,16 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
         haste = 2.6
         face = [who.x, who.z]
         sit = c.petted > 0 || who.still > 2.5 && d < 2.2 ? 1 : 0
+      } else if (mode === 'trail') {
+        const d = hypot(who.x - c.x, who.z - c.z) || 1
+        to = within(c, who.x + (c.x - who.x) / d * 1.25, who.z + (c.z - who.z) / d * 1.25)
+        face = [who.x, who.z]
+        haste = 3.6
+        alert = 1
+        if (c.age > .55 && c.age - dt <= .55 && !(c.catQuiet > time)) {
+          bark(c)
+          c.catQuiet = time + 22
+        }
       } else if (mode === 'rush') {
         // Straight at them, though never nearer than its own length.
         const d = hypot(who.x - c.x, who.z - c.z), ahead = d < 1.35 ? c : who
@@ -310,7 +330,7 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
 
   return {
     whistle,
-    step(s, dt, people, drops = []) {
+    step(s, dt, people, drops = [], cats = []) {
       sounds = []
       calls = []
       cleared = []
@@ -329,7 +349,7 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
       }
       for (const c of list) {
         c.pose.time = time
-        dog(c, s, people, drops, dt)
+        dog(c, s, people, drops, cats, dt)
         close ||= c.mode !== 'rest' && hypot(c.x - s.x, c.z - s.z) < 60
       }
       return list.length > 0

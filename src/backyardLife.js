@@ -34,13 +34,13 @@ export function livestock(land, { yards = true } = {}) {
   }
   let level = land.ground
   return {
-    step(s, dt, others = [], clock = Date.now() / 1000, drops) {
+    step(s, dt, others = [], clock = Date.now() / 1000, drops, cats) {
       const about = wild.step(s, dt, others, clock)
       voices = none
       list = wild.list
       if (s.mode !== 'walk' || s.target) return about
       const people = company(s, others, dt), lying = drops?.size ? [...drops].map(([id, q]) => ({ ...q, id })).filter(q => q.k && q.b === undefined && !q.g) : none
-      const a = hens.step(s, dt, people, clock, lying), b = dogs.step(s, dt, people, lying)
+      const a = hens.step(s, dt, people, clock, lying), b = dogs.step(s, dt, people, lying, cats)
       if (a || b) list = [...wild.list, ...hens.list, ...dogs.list]
       voices = [...hens.sounds, ...dogs.sounds, ...hens.calls, ...dogs.calls]
       return about || a || b

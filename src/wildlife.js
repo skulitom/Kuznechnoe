@@ -31,10 +31,11 @@ export function wildlife({ s, world, friends, ambience, bag, seeds, wild }) {
     for (const voice of crickets.sounds ?? none) ambience.chirp(voice)
     if (insects.step(s, dt, others, wild) && !software && (insects.close || elapsed > 28)) dirty = true
     if (dragonflies.step(s, dt, others) && !software && (dragonflies.close || elapsed > 28)) dirty = true
-    if (birds.step(s, dt, others, Date.now() / 1000, cats.prowling) && !software && (birds.close || elapsed > 28)) dirty = true
+    const prowling = cats.prowling
+    if (birds.step(s, dt, others, Date.now() / 1000, prowling) && !software && (birds.close || elapsed > 28)) dirty = true
     ambience.birds(birds)
     if (seeds.handfuls && birds.feeding(s.x, s.z) >= flockful) bag.unlock('pigeons')
-    if (animals.step(s, dt, others, Date.now() / 1000, friends.drops) && !software && (animals.close || elapsed > 28)) dirty = true
+    if (animals.step(s, dt, others, Date.now() / 1000, friends.drops, prowling) && !software && (animals.close || elapsed > 28)) dirty = true
     for (const sound of animals.sounds ?? none) ambience.forage(sound.name, sound, .5 + .5 * Math.random())
     for (const voice of animals.voices ?? none) {
       ambience.yard(voice)
