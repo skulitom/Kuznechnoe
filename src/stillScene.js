@@ -173,7 +173,6 @@ export function skipStill(scene) {
   }
   // Behind a hill or a house, as far as the land knows. Each thing is asked once for each place of the walker.
   function covered(land, revision, child, i) {
-    if (behind[i] === revision || behind[i] === -revision) return behind[i] < 0
     if (place[i] > 0) hull.copy(boxOf(place[i]))
     else hull.min.fromArray(spans, 6 * i), hull.max.fromArray(spans, 6 * i + 3)
     const hidden = land.hidden(hull, child)
@@ -337,10 +336,13 @@ export function skipStill(scene) {
       const revision = land?.revision ?? 0, known = renderer.renderLists === renderLists
       let count = 0
       for (let n = 0; n < amount; n++) {
-        const i = shown[n], at = place[i]
+        const i = shown[n], at = place[i], checkLand = revision && at !== 0
+        // Turning cannot uncover a resting shape behind a hill. Skip even
+        // its frustum test until the eye or the shape changes places.
+        if (checkLand && behind[i] === -revision) continue
         if (!(at > 0 ? boxInSight(at) : at === 0 || ballInView(balls, 4 * i)) || !children[i].visible) continue
         const child = children[i]
-        if (at !== 0 && revision && covered(land, revision, child, i)) continue
+        if (checkLand && behind[i] !== revision && covered(land, revision, child, i)) continue
         if (at === 0 || !known || !ready(child)) near[count++] = child
         else if (child.layers.test(camera.layers)) straight.push(i)
       }
