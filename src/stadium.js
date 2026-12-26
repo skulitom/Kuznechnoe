@@ -203,29 +203,54 @@ export function schoolVents(frame, y) {
 // towers rise above the roofline either side of the peach classroom bays.
 export function schoolWing({ L, box, face, bricks, image, eaves, floor, pitch }) {
   const tower = 4.82, brick = 0x755043
-  const skin = (a, b, tint) =>
-    bricks.face(face(a, b, floor, eaves), tint, [0, 0, (b - a) / 5, 0, (b - a) / 5, 10, 0, 10])
-  const window = (u, y, w, h, pane) => {
-    image(pane % 8, u, y, w, h, .1)
-    box(u, y - .025, .093, w + .14, .079, .24, 0xcfc8bb)
+  // Continue the school's brick bond through the reveals. Each stair
+  // light has its own sill height, unlike the seven classroom stacks.
+  const depth = -.16, white = 0xe9e6d9
+  const course = (points, tint, l, r, lo, hi) => {
+    const a = (lo - floor) * 10 / (eaves - floor), b = (hi - floor) * 10 / (eaves - floor)
+    bricks.face(points, tint, [l / 5, a, r / 5, a, r / 5, b, l / 5, b])
   }
-  skin(0, tower, brick)
-  skin(tower, L - tower, 0xffba85)
-  skin(L - tower, L, brick)
+  function stack(l, r, tint, u, y, w, h, pane, step) {
+    const a = u - w / 2, b = u + w / 2
+    const skin = (x, end, low, top) => course(face(x, end, low, top), tint, x, end, low, top)
+    skin(l, a, floor, eaves)
+    skin(b, r, floor, eaves)
+    let low = floor
+    for (let j = 0; j < 3; j++) {
+      const sill = y + pitch * j, head = sill + h
+      skin(a, b, low, sill)
+      low = head
+      const front = face(a, b, sill, head), back = face(a, b, sill, head, depth)
+      course([front[0], back[0], back[3], front[3]], tint, a, a - depth, sill, head)
+      course([back[1], front[1], front[2], back[2]], tint, b + depth, b, sill, head)
+      image((pane + j * step) % 8, u, sill, w, h, depth)
+      box(u, head - .028, -.074, w, .056, .183, 0xbfb8aa)
+      box(u, sill - .022, .019, w + .12, .069, .382, 0xcfc8bb)
+      box(u, sill - .065, .202, w + .13, .045, .024, 0x978d80)
+      if (h < 1) continue
+      // Follow the front wing's paired casements and divided stair lights.
+      if (w < 1) {
+        for (const t of [.36, .68]) box(u, sill + h * t, depth + .024, w, .065, .063, white)
+      } else {
+        box(u, sill + h * .74, depth + .024, w, .067, .066, white)
+        box(u, sill + h * .37, depth + .019, .072, .74 * h, .061, white)
+      }
+    }
+    skin(a, b, low, eaves)
+  }
   box(L / 2, eaves + .21, -.08, L - 2 * tower, .51, .22, 0x825249)
   box(L / 2, eaves + .49, -.08, L - 2 * tower, .066, .34, 0x4d4340)
   for (const mid of [tower / 2, L - tower / 2]) {
     box(mid, eaves + .8, -2.46, tower, 1.66, 4.92, brick)
     box(mid, eaves + 1.65, -2.46, tower + .23, .17, 5.15, 0x524848)
     box(mid, eaves + 1.75, -2.46, tower + .24, .05, 5.16, 0xabaeb0)
-    for (let j = 0; j < 3; j++) {
-      window(mid - .84, 2.27 + pitch * j, .88, .96, 3 + j)
-      window(mid + .8, 1.7 + pitch * j, .86, 2.13, 5 - j)
-    }
+    stack(mid - tower / 2, mid, brick, mid - .84, 2.27, .88, .96, 3, 1)
+    stack(mid, mid + tower / 2, brick, mid + .8, 1.7, .86, 2.13, 5, -1)
   }
-  for (let j = 0; j < 3; j++) {
-    for (let i = 0; i < 7; i++)
-      window(tower + (L - 2 * tower) * (i + .5) / 7, floor + pitch * j + .89, 1.74, 1.85, 2 * i + j)
+  const bay = (L - 2 * tower) / 7
+  for (let i = 0; i < 7; i++) {
+    const l = tower + i * bay
+    stack(l, l + bay, 0xffba85, l + bay / 2, floor + .89, 1.74, 1.85, 2 * i, 1)
   }
   for (const u of [tower, L - tower]) box(u, 6, .124, .136, 11.94, .15, 0x635850)
   box(L / 2, floor + 2 * pitch, .43, L - 2 * tower, .25, 1.04, 0x483f3b)
