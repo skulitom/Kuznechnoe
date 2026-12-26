@@ -57,12 +57,12 @@ Use `npm test -- world_assets` to simulate a delayed or missing file without Web
 
 ## Trace a terrain tile
 
-1. [terrainPlan.js](../src/terrainPlan.js) grades a fresh height grid in place. The game and [land.mjs](../tools/land.mjs) call the same function. Add new grading passes here. For a test that only reads heights from a grid, import `sampler` directly from [paving.js](../src/paving.js) to avoid loading the renderer.
+1. The game and [land.mjs](../tools/land.mjs) call `walkingTerrain` in [terrainPlan.js](../src/terrainPlan.js). Add grading passes to `gradeTerrain`, which changes the height grid in place. Once waterways have claimed their cells, [trailGround.js](../src/trailGround.js) adds finer woodland treads to the walking surface.
 2. [terrainGrid.js](../src/terrainGrid.js) sets the tile order and dimensions. [groundTiles.js](../src/groundTiles.js) builds each mesh, lets [streams.js](../src/streams.js) cut its banks, then measures the finished geometry. [groundCrew.js](../src/groundCrew.js) uses this builder on the page if the worker fails.
 3. [landscape.js](../src/landscape.js) prepares materials while the worker runs. [terrainSurface.js](../src/terrainSurface.js) applies [town patches](../src/townGround.js) before seasonal changes and [rock and shore colours](../src/rockAndShore.js) before grass and leaf litter. Keep local bounds visible to [groundPlaces.js](../src/groundPlaces.js) so unrelated tiles can skip those shader instructions.
 4. In [terrainMeshes.js](../src/terrainMeshes.js), `lay` attaches the geometry and `shelter` adds [grove coverage](../src/groveGround.js) after planting. Banks share their tile’s vertices and disappear when its coarse faces cover the stream cuts.
 
-Run `npm test -- terrain` for seams, zoom, banks and grove coverage on small grids. Use `npm test -- background` for the full survey, worker transfers and fallback paths.
+Run `npm test -- terrain` for seams, zoom, banks and grove coverage on small grids. Use `npm test -- trail_ground` for woodland paths and `npm test -- background` for the full survey, worker transfers and fallback paths.
 
 ## Trace a road from the map to the screen
 
@@ -130,7 +130,7 @@ to check that the view and floor survive. [test_walk_link.mjs](../tools/test_wal
 
 ## Reuse the test helpers
 
-- [townData.mjs](../tools/townData.mjs) provides a fresh corrected map with `readTown()` and an independent height grid with `readHeights()`. Use [land.mjs](../tools/land.mjs) for graded terrain and climbing surfaces.
+- [townData.mjs](../tools/townData.mjs) provides a fresh corrected map with `readTown()` and an independent height grid with `readHeights()`. Use [land.mjs](../tools/land.mjs) for graded terrain and climbing surfaces. For a test that only reads heights from a grid, import `sampler` directly from [paving.js](../src/paving.js) to avoid loading the renderer.
 - For page imports in Node, use `installPageImports()` from [pageParts.mjs](../tools/pageParts.mjs) before importing a module that loads CSS. [test_group_page.mjs](../tools/test_group_page.mjs) shows how to use `installWalkPage()` for a shared walk with a simulated network.
 - For canvas drawing in Node, call `installCanvas()` from [pageParts.mjs](../tools/pageParts.mjs). Importing the helper alone leaves browser globals untouched.
 - For timer-driven cases, use `const { test } = ownTime()` from [ownTime.mjs](../tools/ownTime.mjs). See [test_saved_town.mjs](../tools/test_saved_town.mjs) for an example.
