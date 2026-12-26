@@ -9,6 +9,7 @@ import {
   sticksIn, stickTime, toasted, toastTime, wetness, writeDeed, writeFire,
 } from '../src/firePlan.js'
 import { fromFire, isFood } from '../src/foodPlan.js'
+import { foodModel } from '../src/foodModel.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { handful } from '../src/foragePlan.js'
 import { campLogs } from '../src/hearthView.js'
@@ -553,6 +554,29 @@ test('friends see what is on the stick and how brown it is', () => {
   assert.ok(text.length < 400)
   assert.deepEqual([pose.food, pose.roasting, pose.toast], ['fire-bread', true, Math.round(20 * c.s.toasts['fire-bread'])])
   assert.equal(readPosition(text.replace(/"toast":\d+/, '"toast":77')).toast, undefined)
+})
+
+test('one whole mushroom or fish steak comes off per bite and the others stay on the stick', () => {
+  for (const id of ['fire-mushroom', 'fire-chunks']) {
+    const own = foodModel(id), other = foodModel(id)
+    const visible = model => model.group.children[1].children.find(stage => stage.visible)
+    own.show(3, false, .55)
+    other.show(3, false, 0)
+    const whole = visible(own).children[0], neighbour = visible(other).children[0]
+    assert.equal(whole.geometry, neighbour.geometry)
+    assert.notEqual(whole.material, neighbour.material)
+    const all = whole.geometry.attributes.position.array
+    for (const count of [2, 1]) {
+      own.show(count, true, .55)
+      const stage = visible(own)
+      assert.equal(stage.children.length, 1)
+      const rest = stage.children[0].geometry.attributes.position.array
+      assert.deepEqual(rest, all.subarray(0, count * all.length / 3))
+    }
+    own.show(0, true, .55)
+    assert.equal(visible(own), undefined)
+    assert.equal(visible(other).children[0], neighbour)
+  }
 })
 
 test('a toasted slice stays as brown when it is thrown to a friend', () => {
