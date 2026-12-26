@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { climbBlocks, climbDistance, climbFaces, climbLines, climbWood } from '../src/climbPlan.js'
 import { cragField } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
 import { eastGrade } from '../src/eastRidge.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { openGround } from '../src/outskirts.js'
 import { outskirtWoods } from '../src/outskirtWoods.js'
@@ -15,8 +14,7 @@ import { roadIndex } from '../src/roads.js'
 import { walker } from '../src/walk.js'
 
 const town = readTown()
-const file = readFileSync('public/geo/height.bin')
-const raw = new Int16Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.length))
+const raw = readHeights()
 eastGrade(raw, town)
 const H = sampler(raw), crags = cragPlan(climbFaces(H), H), field = cragField(crags)
 const floor = (x, z) => field.level(x, z, H(x, z)), rock = { faces: field.faces, near: field.near, wet: () => 0 }

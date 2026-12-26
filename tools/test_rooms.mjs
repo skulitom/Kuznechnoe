@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 import { roofField } from '../src/roofWalk.js'
@@ -28,8 +27,7 @@ import { pocket } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
 
 const town = readTown()
-const raw = readFileSync('public/geo/height.bin')
-const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const H = sampler(readHeights())
 const roof = roofField(H)
 function visit([x, z], more) {
   const s = { mode: 'walk', season: 1, x, z, yaw: 0, pitch: 0, crouch: 0, jump: 0, stairStep: 0, ...openAllDay, ...more }

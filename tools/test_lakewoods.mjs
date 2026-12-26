@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { footing } from '../src/footing.js'
 import {
   alongWood, birchLog, lakeHeath, lakeRoad, lakeView, lakeWood, lakeWoods, laneHalf, surfaceAt, woodBox, woodClearing,
@@ -16,8 +15,7 @@ import { beachClearing } from '../src/shoreAccess.js'
 import { walker } from '../src/walk.js'
 
 const town = readTown()
-const file = readFileSync('public/geo/height.bin')
-const H = sampler(new Int16Array(file.buffer, file.byteOffset, file.length / 2))
+const H = sampler(readHeights())
 const lanes = roadIndex(town.roads)
 const wood = lakeWood(town)
 const all = [...wood.stems, ...wood.trees]

@@ -6,7 +6,7 @@ import { cragBlocks } from '../src/cragBlocks.js'
 import { cragField } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
 import { eastGrade } from '../src/eastRidge.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { houseDistance, landCover } from '../src/fieldPlan.js'
 import { gradeFireStation } from '../src/fireStationPlan.js'
 import { cutExcavation } from '../src/forestPlan.js'
@@ -45,7 +45,7 @@ const bytes = name => {
   return file.buffer.slice(file.byteOffset, file.byteOffset + file.length)
 }
 export const town = readTown()
-const raw = new Int16Array(bytes('height.bin'))
+const raw = readHeights()
 cutExcavation(raw)
 fitRailLake(raw, town.lakes)
 bogPlan(town).fit(raw)

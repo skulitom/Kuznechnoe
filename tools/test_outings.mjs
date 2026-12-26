@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { badges, chapters, goals } from '../src/badges.js'
 import { pocket } from '../src/pocket.js'
@@ -7,15 +6,15 @@ import { outings, hikes, summit, highGround, apart } from '../src/outings.js'
 import { places } from '../src/places.js'
 import { firX, firZ } from '../src/plazas.js'
 import { foodIds } from '../src/foodPlan.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { cutExcavation, ruinsFloor } from '../src/forestPlan.js'
 import { sampler } from '../src/landscape.js'
 import { bounds, walker } from '../src/walk.js'
 import { openGround } from '../src/outskirts.js'
 
 const town = readTown()
-const raw = readFileSync('public/geo/height.bin')
-const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const raw = readHeights()
+const H = sampler(raw)
 const spot = id => hikes(town).find(h => h.id === id)
 
 // A walker who goes wherever the test says, a couple of metres at a time.
@@ -88,7 +87,7 @@ test('each hike can be finished on foot from the nearest road or track', () => {
 })
 
 test('the forest pit counts from whichever side you come down into it', () => {
-  const heights = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
+  const heights = raw.slice()
   cutExcavation(heights)
   const base = sampler(heights), floor = (x, z) => ruinsFloor(x, z, base(x, z)), { gap } = spot('ruins')
   for (let side = 0; side < 24; side++) {

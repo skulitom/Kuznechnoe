@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { flooring } from '../src/footing.js'
 import { sampler } from '../src/landscape.js'
 import { shopAt } from '../src/openShops.js'
@@ -17,8 +16,7 @@ import { walker } from '../src/walk.js'
 import { position, readPosition } from '../src/walkParty.js'
 
 const town = readTown()
-const file = readFileSync('public/geo/height.bin')
-const raw = new Int16Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)), before = raw.slice()
+const raw = readHeights(), before = raw.slice()
 gradePowerHouse(raw)
 const H = sampler(raw)
 const at = (x, d, more) => { const [X, Z] = powerHouse.point(x, d); return { mode: 'walk', season: 1, timeOfDay: 'daytime', weather: 'clear', x: X, z: Z, yaw: 0, pitch: 0, crouch: 0, jump: 0, stairStep: 0, ...more } }

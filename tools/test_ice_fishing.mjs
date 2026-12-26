@@ -1,11 +1,10 @@
 // Fishing through the holes in the winter ice.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
 import { iceHole } from '../src/beachDetails.js'
 import { neighbourhoodCats } from '../src/cats.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { carryView } from '../src/carryHand.js'
 import { fishPlay } from '../src/fishing.js'
 import { fish, fishIds, lasts, lineOut, openWater, readLine, rodId, stages, writeLine } from '../src/fishPlan.js'
@@ -22,8 +21,7 @@ import { waterField, waterLevels } from '../src/swimming.js'
 import { walker } from '../src/walk.js'
 
 const town = readTown()
-const raw = readFileSync('public/geo/height.bin')
-const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const H = sampler(readHeights())
 const water = waterField(town.lakes), { hypot, sin, cos, abs, PI } = Math
 const first = iceHoles[0], away = (a, b) => hypot(a.x - b.x, a.z - b.z)
 // Somebody `far` steps south of a hole, looking at it.

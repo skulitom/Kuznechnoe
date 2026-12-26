@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 import { indoors } from '../src/ambience.js'
@@ -18,8 +17,7 @@ import {
 } from '../src/clothesPlan.js'
 
 const town = readTown()
-const raw = readFileSync('public/geo/height.bin')
-const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const H = sampler(readHeights())
 const ground = clothesLevel - sill
 // Steps outside are the walker's own business, as in the game.
 const steps = (x, z) => Math.max(H(x, z), clothesFloor(x, z) ?? -Infinity)

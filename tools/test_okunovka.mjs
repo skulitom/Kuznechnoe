@@ -1,9 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { PlaneGeometry, Vector3 } from 'three'
 import { eastGrade } from '../src/eastRidge.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { northStand } from '../src/northRoad.js'
 import { vergeCoord, vergePoint } from '../src/okunovkaVerge.js'
@@ -12,8 +11,7 @@ import { channels } from '../src/streams.js'
 
 test('the Okunovka road overlooks the ice through high pines above the drainage hollow', () => {
   const town = readTown()
-  const data = readFileSync('public/geo/height.bin')
-  const grid = new Int16Array(data.buffer, data.byteOffset, data.length / 2)
+  const grid = readHeights()
   eastGrade(grid, town)
   const H = sampler(grid)
   const roads = roadIndex(town.roads)
@@ -57,8 +55,7 @@ test('the Okunovka road overlooks the ice through high pines above the drainage 
 
 test('the separately culled Okunovka banks keep every triangle and fit their bounds', () => {
   const town = readTown()
-  const data = readFileSync('public/geo/height.bin')
-  const grid = new Int16Array(data.buffer, data.byteOffset, data.length / 2)
+  const grid = readHeights()
   eastGrade(grid, town)
   const H = sampler(grid)
   const ground = channels(town, H, roadIndex(town.roads))

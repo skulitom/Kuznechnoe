@@ -1,9 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { heavyPlay } from '../src/heavy.js'
 import { carAt, carBlocks, hutTop, ladder, lid, logHome, logLength, onHut, places, plank, readHeavy, writeHeavy } from '../src/heavyPlan.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { leaves } from '../src/doorAudio.js'
 import { choose } from '../src/offers.js'
@@ -197,8 +196,7 @@ test('what the host says about heavy things is checked, and a hold is part of th
 })
 
 const town = readTown()
-const raw = readFileSync('public/geo/height.bin')
-const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const H = sampler(readHeights())
 const corners = [[-4.24, -6.26], [4.24, -6.26], [4.24, 6.26], [-4.24, 6.26]].map(([u, w]) => { const { x, z } = onHut(u, w); return [x, hutTop, z] })
 function climber(x, z) {
   const roof = roofField(H), s = { mode: 'walk', x, z, yaw: 0, pitch: 0, season: 1 }

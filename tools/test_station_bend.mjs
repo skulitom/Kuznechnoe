@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
 import { sampler } from '../src/paving.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { roadIndex } from '../src/roads.js'
 import { roadLampSites } from '../src/lampPosts.js'
 import { localFloor } from '../src/novostroyekPlan.js'
@@ -12,7 +11,7 @@ import { bendWear, crackRuns, kerbs, stoneFinish } from '../src/bendRoad.js'
 import { bendCourse, bendLength, bendPosition, bendSpot, cracks, crazed, edgeLine, holes, inDitch, inPathMouth, onShoulder, platformEnd, shoulderEdge } from '../src/bendRoadPlan.js'
 import { bendClearing, bendLamp, bendLift, bendPriority, bendTrees, onBendPaving, platformHeight, railStop, returnSign, sidewalks, stopSign } from '../src/railBendPlan.js'
 
-const raw = readFileSync('public/geo/height.bin'), H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const H = sampler(readHeights())
 const town = readTown()
 const near = (a, b, by, note) => assert.ok(Math.abs(a - b) < by, `${note}: ${a} instead of ${b}`)
 

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { places } from '../src/places.js'
 import { walker } from '../src/walk.js'
@@ -12,8 +11,7 @@ import {
 } from '../src/hospitalPlan.js'
 
 const town = readTown()
-const file = readFileSync('public/geo/height.bin')
-const source = new Int16Array(file.buffer, file.byteOffset, file.length / 2)
+const source = readHeights()
 const raw = source.slice()
 gradeHospital(raw)
 const H = sampler(raw), before = sampler(source)

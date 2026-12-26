@@ -1,11 +1,10 @@
 // A walk with a friend on the shoulders, on land and in shallow water. Everybody has a page of
 // their own here, and what they tell each other takes its time.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { carrying } from '../src/carrying.js'
 import { shoulderHeight } from '../src/dive.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { evenPace, stay } from '../src/evenPace.js'
 import { hutTop, onHut } from '../src/heavyPlan.js'
 import { sampler } from '../src/landscape.js'
@@ -153,7 +152,7 @@ test('they are carried from the bank into shallow water and out again', () => {
 })
 
 const town = readTown()
-const raw = readFileSync(new URL('../public/geo/height.bin', import.meta.url)), height = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const height = sampler(readHeights())
 test('two of them reach a ledge that nobody reaches alone, after a walk to it', () => {
   const roof = roofField(height), mid = onHut(1.2, 0), wall = onHut(1.2, -6.75), start = onHut(1.2, -12), yaw = atan2(wall.x - mid.x, wall.z - mid.z)
   const walk = company(s => walker(town, s, false, height, height, [], roof), [[start.x, start.z, yaw], [start.x + .1, start.z, yaw]]), { pages: [a, b], run } = walk

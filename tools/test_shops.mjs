@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 import { indoors } from '../src/ambience.js'
@@ -40,8 +39,7 @@ import { places } from '../src/places.js'
 
 const { pharmacy } = pharmacyPlan, { umka } = umkaPlan, { milka, gradeMilka, milkaObstacles, onMilka } = milkaPlan, { everestShop: everest } = everestPlan, { gastronom } = gastronomPlan, { volcano, gradeVolcano } = volcanoPlan, { apteka } = aptekaPlan, { krasnoe } = krasnoePlan, { sweetShop } = sweetPlan
 const town = readTown()
-const file = readFileSync('public/geo/height.bin')
-const raw = new Int16Array(file.buffer, file.byteOffset, file.length / 2).slice()
+const raw = readHeights()
 gradeTsentralnaya(raw)
 const natural = sampler(raw.slice())
 gradeVolcano(raw)

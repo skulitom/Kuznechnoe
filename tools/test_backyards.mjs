@@ -1,7 +1,6 @@
 // The hens and the watchdogs: where they are kept, what they do, and what friends see of it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { backyardObstacles, crowing, gateOf, henYards, onBackyard, troddenEarth, watchdogs } from '../src/backyardPlan.js'
 import { crowIn, crowSlot, flock } from '../src/hens.js'
@@ -14,14 +13,14 @@ import { chainLine } from '../src/chains.js'
 import { likesOf } from '../src/animalPlan.js'
 import { yardHeard, yardTakes, yardVoices, yardWave } from '../src/yardVoice.js'
 import { dice } from '../src/synth.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { roadIndex } from '../src/roads.js'
 import { yardTracks } from '../src/novYards.js'
 import { walker } from '../src/walk.js'
 
 const { PI, cos, hypot, sin } = Math
-const raw = readFileSync(new URL('../public/geo/height.bin', import.meta.url)), H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const H = sampler(readHeights())
 const town = readTown()
 const day = { mode: 'walk', season: 1, weather: 'clear', timeOfDay: 'daytime', yaw: 0 }
 const flat = () => 0, step = 1 / 30

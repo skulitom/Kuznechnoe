@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 import { roofField } from '../src/roofWalk.js'
@@ -20,8 +19,7 @@ import {
 } from '../src/grocerPlan.js'
 
 const town = readTown()
-const raw = readFileSync('public/geo/height.bin')
-const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const H = sampler(readHeights())
 const place = (x, d) => {
   const [a, b] = grocerPoint(x, d)
   return { x: a, z: b }

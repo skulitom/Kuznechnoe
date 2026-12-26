@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { roadIndex } from '../src/roads.js'
 import { walker } from '../src/walk.js'
@@ -20,8 +20,7 @@ import { yardStraw } from '../src/oldTrees.js'
 import { heldAt, leavesAt, leavesOnly, variationGLSL } from '../src/treePlacement.js'
 
 const town = readTown()
-const raw = readFileSync('public/geo/height.bin')
-const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const H = sampler(readHeights())
 const roads = roadIndex(town.roads)
 
 test('the new trees, poles and scrub leave every road clear', () => {

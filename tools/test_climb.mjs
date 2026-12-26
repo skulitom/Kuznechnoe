@@ -1,12 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { climber } from '../src/climb.js'
 import { blockCorners, cragBlocks, frontLines, lipDrop } from '../src/cragBlocks.js'
 import { bark, cragField, iron, natural, quarried } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { outcropFaces, outcropLevel, outcropShape } from '../src/outcropShape.js'
 import { cragFaces } from '../src/rockWork.js'
 import { hillRock } from '../src/lookout.js'
@@ -14,8 +13,7 @@ import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 
 const town = readTown()
-const raw = readFileSync(new URL('../public/geo/height.bin', import.meta.url))
-const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const H = sampler(readHeights())
 const plan = cragPlan(cragFaces(town.crags, H), H), field = cragField(plan)
 const tall = (cut, rise, count) => {
   const all = plan.columns.filter(c => c.cut === cut && c.rise > rise && Math.abs(c.x) < 1900 && Math.abs(c.z) < 2050)

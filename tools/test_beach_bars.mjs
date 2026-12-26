@@ -1,9 +1,8 @@
 // Granite seats and pull-up bars on Okunevka beach.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { dice } from '../src/synth.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { handWatch } from '../src/handAudio.js'
 import { nearSlab, slabs, slabSeats } from '../src/beachStone.js'
 import { sampler } from '../src/landscape.js'
@@ -18,8 +17,7 @@ import { position, readPosition } from '../src/walkParty.js'
 import { advancePull, barPoint, barPost, barRows, beachBar, hangDrop, handsOnBar, pullHeight, pullTime, startPull } from '../src/pullUpBar.js'
 
 const town = readTown()
-const raw = readFileSync('public/geo/height.bin')
-const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+const H = sampler(readHeights())
 const wet = waterField(town.lakes)
 const [low, high] = beachBar.rails
 const middle = ({ from, to }) => (from + to) / 2

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { parked } from '../src/eastLayout.js'
 import { outside } from '../src/hospitalPlan.js'
 import { sampler } from '../src/landscape.js'
@@ -15,8 +14,7 @@ import {
 } from '../src/restHousePlan.js'
 
 const town = readTown()
-const file = readFileSync('public/geo/height.bin')
-const H = sampler(new Int16Array(file.buffer, file.byteOffset, file.length / 2))
+const H = sampler(readHeights())
 const floor = (x, z) => restHouseFloor(x, z, H(x, z))
 const ring = town.buildings.find(([id]) => id === restHouseId)[1]
 const facing = (u, w) => {

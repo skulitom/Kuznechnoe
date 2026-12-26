@@ -1,9 +1,8 @@
 // Slippery ice on the lakes, the streams and the hockey rink.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { centralFloor, iceLevel, onRink, rinkPoint } from '../src/centralPlan.js'
-import { readTown } from './townData.mjs'
+import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { roadIndex } from '../src/roads.js'
 import { snowPlay } from '../src/snowPlay.js'
@@ -133,8 +132,7 @@ test('feet rest while sliding: no steps, no footprints, no walking friend', t =>
 
 test('the hockey rink and the streams of the town freeze over', () => {
   const town = readTown()
-  const bytes = readFileSync('public/geo/height.bin')
-  const H = sampler(new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)))
+  const H = sampler(readHeights())
   const roads = roadIndex(town.roads), streams = channels(town, H, roads)
   const floor = (x, z) => streams.floor(x, z, centralFloor(x, z, H(x, z)))
   const s = { mode: 'walk', yaw: 0, pitch: 0, season: 3 }
