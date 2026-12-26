@@ -133,13 +133,16 @@ export function walkFoley(read, random = Math.random) {
       console.warn('Using fallback sound for', name, error)
     })
   }
-  // Keep a separate history per surface and per kind of food. Crossing a
-  // verge or adding a splash must not reset the last step.
+  // Keep a short history per sound. Avoid the same crunch on alternate
+  // footsteps while still leaving at least half the row to choose from.
   function next(kind, count) {
-    const old = previous.get(kind)
-    const take = old == null ? Math.floor(random() * count)
-      : (old + 1 + Math.floor(random() * (count - 1))) % count
-    previous.set(kind, take)
+    const recent = previous.get(kind) ?? []
+    let skip = Math.floor(random() * (count - recent.length))
+    let take = ((recent.at(-1) ?? -1) + 1) % count
+    while (recent.includes(take) || skip-- > 0) take = (take + 1) % count
+    recent.push(take)
+    if (recent.length > Math.min(3, Math.floor(count / 2))) recent.shift()
+    previous.set(kind, recent)
     return take
   }
   function pick(name, kind, row, count) {
@@ -160,6 +163,7 @@ export function walkFoley(read, random = Math.random) {
       }
     },
     prepareFloors() { ask('floors') },
+    snow(count) { return next('snow', count) },
     brush() {
       ask('brush')
       return pick('brush', 'brush', 0, brushes)

@@ -151,6 +151,10 @@ function clips(file, rows, count, spacing, duration, late, limit = .7) {
   })]))
 }
 const recorded = clips('steps', stepRows, contacts, stride, contactLength, .035)
+for (const [name, row] of Object.entries(recorded)) {
+  const energy = row.map(step => step.reduce((sum, v) => sum + v * v, 0))
+  assert.ok(Math.max(...energy) < 2 * Math.min(...energy), name + ' steps differ by over 3 dB')
+}
 Object.assign(recorded, clips('floors', floorRows, contacts, stride, contactLength, .035))
 Object.assign(recorded, clips('tracks', trackRows, contacts, stride, contactLength, .035))
 const { leaves: fallen } = clips('underfoot', ['leaves'], contacts, stride, contactLength, .06)

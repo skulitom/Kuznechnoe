@@ -11,7 +11,7 @@ import { express, railPoint } from '../src/stationPlan.js'
 import { halfWidth, stairDoor, stairEntry, stairPoint, stairBay } from '../src/stairPlan.js'
 import { flatDepth, flatStep, rooms } from '../src/flatPlan.js'
 import { tanks } from '../src/substationPlan.js'
-import { layers, natureMap, windy } from '../src/ambience.js'
+import { layers, natureMap, snowSlots, snowStep, windy } from '../src/ambience.js'
 import { footing } from '../src/footing.js'
 import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
 import { doorKinds, doorSound, doorWatch, leaves } from '../src/doorAudio.js'
@@ -21,7 +21,7 @@ import { humLoop, humMap, hums } from '../src/townHums.js'
 import { callKinds, calls, callSites, callSound, callWatch, hearing } from '../src/farCalls.js'
 import { contacts, contactLength, stepRows, floorRows, trackRows, stride, walkFoley, doorRows, doorStride, waterRows } from '../src/walkFoley.js'
 import { gust, soundStage } from '../src/soundStage.js'
-import { bandpass, limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
+import { bandpass, dice, limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
 
 const town = readTown()
 const context = {
@@ -551,6 +551,29 @@ test('the campfire waits for a complete recording and retries only on request', 
   await Promise.resolve()
   assert.equal(sounds.hearth().duration, 14.16)
   assert.deepEqual(requests, ['hearth', 'hearth'])
+})
+
+test('snow and ice soften a crouched step but keep the full landing', () => {
+  const step = (landing, low) => snowStep(2, landing, low, () => .5)
+  assert.equal(step(false, true).gain, .45 * step(false, false).gain)
+  assert.deepEqual(step(true, true), step(true, false))
+})
+
+test('long walks avoid the last three takes even with splashes and reel turns between steps', async () => {
+  const sounds = walkFoley(async () => ({ duration: 18 }), dice(837))
+  sounds.prepare({ season: 1 })
+  sounds.prepareAngling()
+  await Promise.resolve()
+  const rows = [[], [], []]
+  for (let i = 0; i < 120; i++) {
+    const offsets = [sounds.contact('grass').offset, sounds.contact('wet').offset, sounds.snow(snowSlots)]
+    sounds.action('reel')
+    for (const [j, take] of offsets.entries()) {
+      assert.ok(!rows[j].slice(-3).includes(take))
+      rows[j].push(take)
+    }
+  }
+  assert.deepEqual(rows.map(row => new Set(row).size), [contacts, contacts, snowSlots])
 })
 
 test('winter only loads once on snow, varies throws and keeps runner loops away from the bangs', async () => {

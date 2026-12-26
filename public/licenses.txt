@@ -318,6 +318,8 @@ meal.mp3 and autumn.mp3. The footsteps
 and splashes were cut into individual contacts and the two rain
 beds crossfaded for looping. The game can synthesize footsteps,
 rain, thunder and eating sounds if these files are unavailable.
+Additional ChatGPT Sound recordings of rubber soles, packed earth,
+grass and pine needles soften the footfalls in audio/steps.mp3.
 ChatGPT Sound generated the footsteps in audio/floors.mp3. Six contacts
 per surface cover socks on parquet, shoes on tile and concrete, and
 boots on wooden walkways. Tile taps are layered with softer footfalls.

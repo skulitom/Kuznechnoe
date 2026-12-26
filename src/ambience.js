@@ -219,6 +219,14 @@ export const windy = new Set(['wind', 'leaves', 'reeds', 'frost'])
 // tools/snow.py packs twelve isolated boot contacts into a single file.
 export const snowSlots = 12, snowSeconds = 0.4, snowMaxGain = 0.55 * footVolume
 
+// Local and nearby walkers put the same weight on snow and ice.
+export function snowStep(pace, landing, crouched, random = Math.random) {
+  const speed = clamp(pace / 8)
+  const rate = (landing ? .9 : .94 + .14 * speed) + random() * .065
+  const gain = landing ? snowMaxGain : footVolume * (.31 + .16 * speed) * (.92 + random() * .08) * (crouched ? .45 : 1)
+  return { rate, gain }
+}
+
 // Low, diffuse patter with scattered close drops in each channel. Generate
 // once on the first rainy walk so this also works in the offline edition.
 export function rainLoop(context) {
@@ -1014,19 +1022,13 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     }
     if (!nearby) footfalls++
   }
-  function snowStep(pace, landing) {
-    const speed = clamp(pace / 8)
-    const rate = (landing ? .9 : .94 + .14 * speed) + Math.random() * .065
-    const gain = landing ? snowMaxGain : footVolume * (.31 + .16 * speed) * (.92 + Math.random() * .08)
-    return { rate, gain }
-  }
   function iceStep(pace, landing, crouched, at) {
     const now = context.currentTime
     if (!at && now < nextStep) return true
     const clip = foley.winter('boot')
     if (!clip) return false
-    const { rate, gain } = snowStep(pace, landing)
-    const level = footsteps * gain * (crouched && !landing ? .45 : 1)
+    const { rate, gain } = snowStep(pace, landing, crouched)
+    const level = footsteps * gain
     stage.play(clip.buffer, { offset: clip.offset, duration: clip.duration, rate,
       level: level * (at ? at.gain * (mix.snow || 1) : mix.snow),
       pan: at ? at.pan : landing ? 0 : footfalls % 2 ? .1 : -.1, dull: at?.dull })
@@ -1052,11 +1054,11 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     const track = tracks.get('snow')
     if (!track) return void load('snow')
     if (!track.buffer) return
-    const { gain, rate } = snowStep(pace, landing)
+    const { gain, rate } = snowStep(pace, landing, crouched)
     stage.play(track.buffer, {
-      level: footsteps * gain * at.gain * (mix.snow || 1) * (crouched && !landing ? .45 : 1),
+      level: footsteps * gain * at.gain * (mix.snow || 1),
       rate, pan: at.pan, dull: at.dull,
-      offset: Math.floor(Math.random() * snowSlots) * snowSeconds, duration: snowSeconds,
+      offset: foley.snow(snowSlots) * snowSeconds, duration: snowSeconds,
     })
   }
   // Keep one sliding sound under both boots. No extra impacts or footprints.
@@ -1121,18 +1123,13 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     if (now < track.nextContact) return
     const source = context.createBufferSource()
     source.buffer = track.buffer
-    const { rate, gain } = snowStep(pace, landing)
+    const { rate, gain } = snowStep(pace, landing, state.crouch > .3)
     source.playbackRate.value = rate
     track.gain.gain.setTargetAtTime(footsteps * gain * mix.snow, now, 0.005)
     track.pan?.pan.setTargetAtTime(landing ? 0 : footfalls % 2 ? 0.1 : -0.1, now, 0.012)
-    // Pick uniformly from every recording except the one that just played.
-    const previous = track.slot ?? snowSlots
-    const sample = Math.floor(Math.random() * (previous === snowSlots ? snowSlots : snowSlots - 1))
-    track.slot = sample >= previous ? sample + 1 : sample
     track.nextContact = now + 0.24
     source.connect(track.gain)
-    source.start(now, track.slot * snowSeconds)
-    source.stop(now + snowSeconds / rate)
+    source.start(now, foley.snow(snowSlots) * snowSeconds, snowSeconds)
     source.onended = () => source.disconnect()
     footfalls++
   }
