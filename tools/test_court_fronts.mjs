@@ -104,3 +104,20 @@ test('the trays at No. 9 rest on the projecting racks and the lean-to stands on 
   for (const [, b] of posts) assert.ok(rods.some(([p, q, r]) => r === .019 &&
     p.clone().lerp(q, b.z / q.z).distanceTo(b) < .001))
 })
+
+test('No. 5 keeps nine lit landings separate from the flats and lamps clear of the canopies', () => {
+  const { boxes, wall, geometry } = facade(58881419)
+  const { room, position, roomAspect } = geometry.attributes
+  checkBalconyDoors(boxes, 9)
+  for (const { u } of wall.doors) {
+    let lit = 0
+    for (let i = 0; i < room.count; i++) if (Math.abs(position.getX(i) - u) < .4 && room.getZ(i) === 1) {
+      lit++
+      assert.equal(roomAspect.getX(i), 0)
+    }
+    assert.equal(lit, 3 * 9)
+    const [, canopy] = boxes.find(([x, , , , , d]) => x === u && d === 1.69)
+    const [, lamp] = boxes.find(([x, , , , , d]) => Math.abs(x - u) < 1 && d === .352)
+    assert.ok(lamp > canopy + .6)
+  }
+})

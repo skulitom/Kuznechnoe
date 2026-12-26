@@ -143,7 +143,8 @@ export function courts(scene, assets, rod, steps) {
     function windowAt(u, n, i, width = 1.37, h = 1.55, y = 1.29 + 2.97 * n) {
       const [tile, sample] = frames[i]
       const landing = stair && doors.some(door => door.u === u)
-      const lit = (id === rail ? i !== 5 : (id === seven || id === nine) && !landing) ? [.5, .49, .85, .86] : null
+      const room = id === rail ? i !== 5 : !landing && (id === five || id === seven || id === nine)
+      const lit = room ? [.5, .49, .85, .86] : null
       wall(tile, sample, u - width / 2, width, y, y + h, .046, 3, 2, lit)
       if (id === rail) {
         // Deep red courses laid on edge beneath the white projecting sills.
@@ -185,6 +186,7 @@ export function courts(scene, assets, rod, steps) {
       }
       const top = y + 2.64
       shadow(u, top, w + 0.52, 2.4)
+      if (id === five) stairAtFive(u, top)
       if (lattice) {
         // Three red trellises in 186317. The outside member leans out,
         // so each successive rung is longer. All four feet sit on the slab.
@@ -220,6 +222,56 @@ export function courts(scene, assets, rod, steps) {
           tube([u + side, top - 0.79, 0.09], [u + side, top - 0.06, 1.45], 0.045, metal)
       }
     }
+    function stairAtFive(u, top) {
+      // 186272. Three tall red brick recesses between pale returns.
+      // The opaque sections alternate with narrow half-landing windows.
+      const start = top + .117, head = eaves - .83
+      box(u, (start + head) / 2, .033, 1.48, head - start, .026, 0x623c34)
+      box(u, head, .112, 1.671, .163, .214, 0x959490)
+      for (const k of [-1, 1]) {
+        const x = u + k * .717
+        box(x, (start + head) / 2, .114, .104, head - start, .224, 0x8b8581)
+        for (let i = 0; i < 3; i++) {
+          const a = start + (head - start) * i / 3, b = start + (head - start) * (i + 1) / 3
+          wall(1, [[274, 264], [289, 262], [289, 373], [274, 375]], x - .052, .104, a, b, .229, 1, 2)
+        }
+      }
+      function infill(low, high) {
+        if (high <= low) return
+        const rows = ceil((high - low) / .104), pitch = (high - low) / rows
+        for (let i = 0; i < rows; i++) {
+          const v = low + pitch * i, t = v + pitch - .009
+          // Stagger the joints, clipping the two half bricks at the jambs.
+          for (let j = 0; j < 5 + i % 2; j++) {
+            const x = u - .67 + (j - .5 * (i % 2)) * .268
+            const a = max(u - .67, x + .005), b = min(u + .67, x + .263)
+            solid.face([local(a, v, .052), local(b, v, .052), local(b, t, .052), local(a, t, .052)],
+              [0x945445, 0x8b4e3e, 0x995448, 0x8a493b, 0x945043][(i * 3 + j * j + i * j) % 5])
+          }
+        }
+      }
+      let low = start
+      for (let n = 1; n <= 3; n++) {
+        const y = .43 + n * 2.97
+        infill(low, y)
+        box(u, y + .841, .065, 1.338, 1.69, .033, 0x754336)
+        box(u, y + .84, .105, .889, 1.684, .062, 0x51453d)
+        const [tile, crop] = frames[n === 2 ? 10 : 9]
+        wall(tile, crop, u - .387, .774, y + .059, y + 1.618, .141, 2, 2, [.5, .49, .89, .9, 1])
+        box(u, y - .018, .15, 1.336, .079, .276, 0xb1aba1)
+        box(u, y + 1.711, .097, 1.34, .103, .14, 0xa6a098)
+        low = y + 1.766
+      }
+      infill(low, head)
+      // Curved lamp arm fixed to the left reveal just above the porch.
+      const x = u - .781
+      box(x, top + .719, .115, .153, .35, .221, 0x494746)
+      tube([x, top + .719, .199], [x, top + .894, .72], .031)
+      tube([x, top + .894, .72], [x, top + .939, 1.121], .03)
+      box(x, top + .935, 1.201, .241, .084, .424, 0x575551)
+      box(x, top + .875, 1.201, .2, .047, .352, 0xd4c59a)
+    }
+
     // One side of the opening continues down to the balcony threshold.
     // Keep the sill only under the fixed light, clear of the door swing.
     function balconyDoor(u, n, hand, i) {
@@ -349,8 +401,13 @@ export function courts(scene, assets, rod, steps) {
       }
       box(u, y + 1.04, d, w + 0.076, 0.057, 0.068, metal)
       if (id === nine && bay != null) return ironworkAtNine(u, y, w, d, bay, n)
-      if (style === 'green') {
-        box(u, y + 0.49, d, w, 0.78, 0.06, n === 2 ? 0x486448 : 0x557459)
+      if (style === 'green' || style === 'brown') {
+        const panel = style === 'green' ? (n === 2 ? 0x486448 : 0x557459) : n === 3 ? 0x685347 : 0x664942
+        box(u, y + .49, d, w, .78, .06, panel)
+        if (style === 'brown') {
+          for (let i = 1; i < 5; i++) box(u - w / 2 + w * i / 5, y + .49, d + .032, .032, .78, .008, 0x453c39)
+          box(u, y + .101, d, w + .048, .035, .116, metal)
+        }
         for (let j = 1; j < 14; j++)
           box(u - w / 2 + w * j / 14, y + 0.55, d + 0.036, 0.023, 0.96, 0.024, metal)
         return
@@ -814,8 +871,8 @@ export function courts(scene, assets, rod, steps) {
     }
     for (const [j, { u }] of doors.entries()) {
       entry(u, 0x99877a)
-      if (id === five) box(u, eaves / 2, 0.023, 1.49, eaves - 0.55, 0.022, 0x954a38)
-      for (let n = 1; n < levels; n++) windowAt(u, n, (j + n) % 4, 1.15, 1.68, 0.43 + n * 2.97)
+      if (id !== five)
+        for (let n = 1; n < levels; n++) windowAt(u, n, (j + n) % 4, 1.15, 1.68, 0.43 + n * 2.97)
       const left = j ? (doors[j - 1].u + u) / 2 : 0,
         right = j === doors.length - 1 ? L : (u + doors[j + 1].u) / 2
       for (const [start, finish] of [
@@ -841,17 +898,16 @@ export function courts(scene, assets, rod, steps) {
           for (let i = 0; i < count; i++) {
             const a = start + ((i + 0.5) * width) / count
             const bal = stack && i === (first ? 0 : id === five && j === 2 ? count - 1 : Math.floor(count / 2))
-            windowAt(a, n, bal ? 8 : (j + i + n) % 8, bal ? 1.91 : 1.33)
+            if (id === five && bal && n) balconyDoor(a, n, j === 2 ? -1 : 1, n === 2 ? 9 : 10)
+            else windowAt(a, n, bal ? 8 : (j + i + n) % 8, bal ? 1.91 : 1.33)
             if (bal && n)
               balcony(
                 a,
                 n,
                 2.873,
-                first ? 'green' : id === five && j === 2
-                  ? ['', 'iron', 'glass', 'mint'][n]
-                  : (j * 3 + n) % 4 === 0
-                    ? 'cream'
-                    : 'iron',
+                id === five
+                  ? (first ? 'green' : j === 2 ? ['', 'brown', 'glass', 'mint'][n] : 'brown')
+                  : (j * 3 + n) % 4 === 0 ? 'cream' : 'iron',
               )
           }
         }
