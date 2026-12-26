@@ -330,7 +330,8 @@ test('a hare lies low by day until it is almost trodden on, and is off for good'
     })
     assert.equal(c.mode, 'flee')
     assert.ok(form ? least < 6 && least > 3 : least > 12 && least < 17, `${timeOfDay} ${least}`)
-    run(3)
+    assert.ok(wild.sounds.some(p => p.name === 'bound' && p.x === c.x && p.z === c.z))
+    run(3, () => { assert.ok(!wild.sounds.some(p => p.name === 'bound' && p.x === c.x && p.z === c.z)) })
     assert.ok(gap(c) > 18, `${gap(c)}`)
     run(8)
     assert.ok(!wild.list.includes(c))
@@ -358,8 +359,19 @@ test('an elk lifts its head, then goes off between the trees and is gone for the
   assert.ok(c.pose.alert > .7 && c.mode !== 'leave', 'it did not look up')
   run(20, () => { s.z += .12; return c.mode === 'leave' })
   assert.ok(gap(c) > 30 && gap(c) < 40)
-  let z = c.z
-  run(6)
+  const z = c.z
+  let phase = c.pose.phase, steps = 0
+  run(6, () => {
+    const landed = Math.floor(c.pose.phase * 2) !== Math.floor(phase * 2)
+    const hooves = wild.sounds.filter(p => p.name === 'hoof')
+    assert.equal(hooves.length, Number(landed && c.speed > .5))
+    if (hooves.length) {
+      assert.equal(hooves[0].z, c.z)
+      steps++
+    }
+    phase = c.pose.phase
+  })
+  assert.ok(steps >= 13 && steps <= 17)
   assert.ok(c.z > z + 5)
   run(40)
   assert.equal(wild.list.length, 0)

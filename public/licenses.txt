@@ -346,6 +346,8 @@ plastic knocks, rubber ball and breaking bottle in audio/objects.mp3.
 The impact sounds layer a soft thud with the ring of the material.
 ChatGPT Sound generated the pops, small water drops, squirting
 trigger and water impacts in audio/toys.mp3.
+ChatGPT Sound generated the hoofbeats, paws in undergrowth, tearing
+grass, picking and dry twigs edited into audio/woodland.mp3.
 ChatGPT Sound generated the source effects for audio/deck.mp3.
 Separate key presses and releases, opening and closing the lid and
 sliding a cassette into place follow the hands on the player.

@@ -46,6 +46,7 @@ export const actions = {
     bounce: [360, 5], shatter: [1040, 3],
   },
   toys: { soapPop: [200, 4], squirt: [300, 3], spatter: [180, 5] },
+  woodland: { hoof: [280, 7], bound: [720, 3], grazing: [620, 3], pluck: [420, 4], stick: [400, 5] },
 }
 const byAction = new Map()
 export function actionTake(kind, take) {
@@ -212,6 +213,7 @@ export function walkFoley(read, random = Math.random) {
     prepareAngling() { ask('angling') },
     prepareObjects() { ask('objects') },
     prepareToys() { ask('toys') },
+    prepareWoodland() { ask('woodland') },
     action(kind) {
       const row = byAction.get(kind)
       if (!row) return

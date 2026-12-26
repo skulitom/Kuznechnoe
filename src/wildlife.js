@@ -37,6 +37,7 @@ export function wildlife({ s, world, friends, ambience, bag, seeds, wild }) {
     ambience.birds(birds)
     if (seeds.handfuls && birds.feeding(s.x, s.z) >= flockful) bag.unlock('pigeons')
     if (animals.step(s, dt, others, Date.now() / 1000, friends.drops, prowling) && !software && (animals.close || elapsed > 28)) dirty = true
+    if (animals.close) ambience.expectWoodland?.()
     for (const sound of animals.sounds ?? none) ambience.forage(sound.name, sound, .5 + .5 * Math.random())
     for (const voice of animals.voices ?? none) {
       ambience.yard(voice)

@@ -753,6 +753,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     const clip = foley.action(kind) ?? foley.kitchen(kind) ?? foley.handling(kind) ?? foley.deck(kind)
     playEffect(clip, 'forage' + kind, glass[kind] ?? (() => forageSound(context, kind)), {
       level, rate: fixed ? 1 : .92 + .16 * Math.random(),
+      ...(kind === 'hoof' && { dull: 1200 + 8700 * Math.exp(-distance / 26) }),
       ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),
       pan: nearby?.pan ?? (distance < .5 ? 0 : (kind === 'whistle' ? .85 : .6) * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance)),
       ...(nearby && { dull: nearby.dull }),
@@ -1533,6 +1534,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     yard,
     chirp,
     expectCats,
+    expectWoodland() { if (active) foley.prepareWoodland() },
     rockSignal,
     groundShake,
     blast,

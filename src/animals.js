@@ -147,7 +147,12 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     stand(c, dt)
     const { pose } = c, full = strides[c.kind][gait] ? gait : Object.keys(strides[c.kind])[0]
     pose.gait = full
-    pose.phase = (pose.phase + c.speed * dt / roundLength(c.kind, full)) % 1
+    const phase = pose.phase + c.speed * dt / roundLength(c.kind, full)
+    // The two hind feet land half a stride apart in both the walk and trot.
+    if (c.kind === 'elk' && c.mode === 'leave' && c.speed > .5 && c.seen > .4 && floor(phase * 2) !== floor(pose.phase * 2)) {
+      sounds.push({ name: 'hoof', x: c.x, y: c.y, z: c.z })
+    }
+    pose.phase = phase % 1
     pose.go = damp(pose.go, min(1, c.speed / ({ squirrel: .5, hedgehog: .08, hare: full === 'bound' ? 2 : .3, elk: .5, cow: .35 })[c.kind]), 9, dt)
     slope(c, dt)
   }
@@ -445,7 +450,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     if (scare) {
       become(c, 'flee')
       c.goal = null
-      sounds.push({ name: 'rustle', x: c.x, y: c.y, z: c.z })
+      sounds.push({ name: 'bound', x: c.x, y: c.y, z: c.z })
       return
     }
     if (lies) {
@@ -486,7 +491,6 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
       become(c, 'leave')
       c.hurry = !!c.alarm || near.pace > 4 || d < 20
       c.from = { x: c.x, z: c.z }
-      sounds.push({ name: 'rustle', x: c.x, y: c.y, z: c.z })
     }
     if (c.mode === 'leave') {
       const way = c.to + .35 * sin(.4 * c.age + c.seed), far = hypot(c.x - c.from.x, c.z - c.from.z)

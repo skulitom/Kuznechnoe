@@ -657,12 +657,16 @@ test('the small sounds are clean and stay close to where they happen', () => {
     const peak = wave.reduce((a, v) => Math.max(a, Math.abs(v)), 0)
     assert.ok(peak > .5 && peak <= .81, `${kind} ${peak}`)
     assert.ok(Math.abs(wave[0]) < .02 && Math.abs(wave.at(-1)) < .02, kind)
-    assert.ok(forageLevel(kind, 0) > forageLevel(kind, 3) && (kind === 'whistle' ? forageLevel(kind, 300) > .01 : forageLevel(kind, kind === 'bell' ? 200 : 40) === 0))
+    assert.ok(forageLevel(kind, 0) > forageLevel(kind, 3))
+    if (kind === 'whistle') assert.ok(forageLevel(kind, 300) > .01)
+    else assert.equal(forageLevel(kind, ({ bell: 200, hoof: 92 })[kind] ?? 40), 0, kind)
   }
   assert.ok(throwTime < 1)
   // A scraped palm is local to the walker. A cow tearing grass carries farther.
   assert.equal(forageLevel('graze', 9), 0)
   assert.ok(forageLevel('grazing', 9) > 0)
+  assert.ok(forageLevel('bound', 15) > .025)
+  assert.ok(forageLevel('hoof', 36) > .025)
 })
 
 test('glass sounds are prepared in slices and an early impact finishes its own buffer just once', () => {
