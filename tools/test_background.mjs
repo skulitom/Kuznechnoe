@@ -20,6 +20,7 @@ import { heath } from '../src/heath.js'
 import { loversSites } from '../src/loversRockPlan.js'
 import { shoreClearing, shoreRock, shoreSites } from '../src/shoreRockPlan.js'
 import * as T from 'three'
+import { drawLater } from '../src/warmUp.js'
 import { distantDetail } from '../src/cellMeshes.js'
 import { keepOnCard } from '../src/onCard.js'
 import { buffersOf, groundTiles } from '../src/groundTiles.js'
@@ -133,6 +134,39 @@ test('only a painted sheet in memory is read, and only where the browser reads t
   quickSheets(noisy, () => false)
   send(noisy, kept)
   assert.equal(noisy.whole[0], kept)
+})
+
+test('a shop and a street sharing a sheet wait for the last strip before drawing', async t => {
+  globalThis.ImageBitmap = class extends Sheet {}
+  t.after(() => { delete globalThis.ImageBitmap })
+  for (const sharedMaterial of [true, false]) {
+    const scene = new T.Scene(), camera = new T.PerspectiveCamera(), gl = card()
+    const picture = new ImageBitmap(true, 1024, 2048), map = new T.Texture(picture)
+    map.needsUpdate = true
+    const street = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial({ map }))
+    const shop = new T.Mesh(street.geometry, sharedMaterial ? street.material : street.material.clone())
+    scene.add(street, shop)
+    const strips = [], draws = []
+    gl.texSubImage2D = (...args) => strips.push(args[5])
+    quickSheets(gl, () => true)
+    const renderer = {
+      getContext: () => gl, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+      initTexture() {
+        gl.bindTexture('2d', map)
+        send(gl, picture)
+        gl.bindTexture('2d', null)
+      },
+      render() {
+        draws.push(strips.length)
+        gl.bindTexture('2d', map)
+      },
+    }
+    const queue = { there: () => true, add() {} }
+    let clock = 0
+    await drawLater(renderer, scene, camera, queue, () => [street], [{ surfaces: [shop] }], undefined, () => new Promise(setImmediate), () => clock += 5)
+    assert.deepEqual(strips, Array(8).fill(256))
+    assert.deepEqual(draws, [8, 8])
+  }
 })
 
 test('a large sheet goes over a few rows at a time, or at once when something draws with it', t => {

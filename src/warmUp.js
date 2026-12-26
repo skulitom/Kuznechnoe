@@ -129,6 +129,16 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
     await turn
     began = now()
   }
+  // The street and room queues can reach the same material during an
+  // upload. Binding a half-sent sheet would force every remaining row
+  // through at once, so both queues wait for the same last strip.
+  const uploads = new Map()
+  async function upload(map) {
+    const strokes = strokesFor(map)
+    if (strokes) await inSlices(strokes)
+    await rest()
+    for (const _ of sendSheet(renderer, map)) await rest()
+  }
   async function send(surfaces, moved) {
     let sent = 0
     for (const batch of portions(surfaces)) {
@@ -145,15 +155,12 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
         const materials = Array.isArray(object.material) ? object.material : [object.material]
         for (const material of materials) {
           if (prepared.has(material)) continue
-          prepared.add(material)
           for (const map of sheetsOf(renderer, material)) {
-            if (!map?.version || map.isVideoTexture || map.isRenderTargetTexture || prepared.has(map)) continue
-            prepared.add(map)
-            const strokes = strokesFor(map)
-            if (strokes) await inSlices(strokes)
-            await rest()
-            for (const _ of sendSheet(renderer, map)) await rest()
+            if (!map?.version || map.isVideoTexture || map.isRenderTargetTexture) continue
+            if (!uploads.has(map)) uploads.set(map, upload(map))
+            await uploads.get(map)
           }
+          prepared.add(material)
         }
       }
       await rest(true)
