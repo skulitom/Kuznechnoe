@@ -314,6 +314,7 @@ const officeYard = (u, out) => office.point(2.78 + u, office.d / 2 + out)
 export const officeApron = [officeYard(-1.27, .19), officeYard(-1.15, 1.24),
   officeYard(1.24, 1.13), officeYard(1.09, .19)]
 const gatePath = line => [line.map(([u, w]) => gardenPoint(u, w)), 1.22]
+const rearFork = [-63.45, -95.5]
 const shed = gardenRoofs[sheds.indexOf(washShed)]
 export const stationPaths = {
   office: [[officeYard(0, 1.08), [884.36, 1166.8]], 1.47],
@@ -326,10 +327,17 @@ export const stationPaths = {
   // Round the runout at the foot of the slide on the way to the swings.
   play: [[[981.8, 1112.52], [986.26, 1114.67], [988.2, 1123], [989.55, 1125.36],
     [991.28, 1126.46], [992.5, 1126.45], [993.6, 1125.47]], 1.02],
+  // From the steps on Zavodskaya, pass east of the trunks and ease
+  // back through the centre of the break in the wire.
+  shortcut: [[[955.5, 1045.2], [956.84, 1051.38], [957.3, 1057.46], [960.45, 1065.16],
+    [962.92, 1068.68], [963.68, 1070.7], [963.29, 1073.69], [964.35, 1077.53], [965, 1085.41]], 1.02],
+  // Join the back track on the open side of the tree and fence corner.
+  wicket: gatePath([[-8, -111], [-10, -106], [-24, -105], [-34, -103], [-56.8, -95.82],
+    [-60.22, -95.17], rearFork, [-65.6, -91.87], [-69, -79]]),
   // Keep the tree outside the west fence and go round the next plot to
   // its existing gate. The rear fence has no opening.
   gardens: gatePath([[-59, -69], [-60.65, -73.8], [-61.55, -81], [-63.12, -89.7],
-    [-63.45, -95.5], [-63, -115], [-52, -137], [-33, -139], [-15, -134],
+    rearFork, [-64.55, -101.57], [-63, -115], [-52, -137], [-33, -139], [-15, -134],
     [-8, -128], [.35, -126.8], [2.8, -124.6], [3.7, -115], [2.8, -111.3],
     [.6, -109.2], [-5.9, -109.1], [-7.52, -109.68], [-8, -111]]),
 }
@@ -337,7 +345,7 @@ export const stationPaths = {
 export const gardenTracks = [
   gatePath([[-51, -74], [-51, -69]]),
   gatePath([[14, -76], [14, -68]]),
-  gatePath([[-8, -111], [-10, -106], [-24, -105], [-34, -103], [-60, -94], [-69, -79]]),
+  stationPaths.wicket,
   stationPaths.gardens,
   gatePath([[101, -89], [101, -81]]),
   gatePath([[120, -89], [120, -81]]),

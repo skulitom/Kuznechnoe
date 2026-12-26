@@ -243,7 +243,7 @@ function wires({ frame, H, rod, cable }) {
 
 // The west side is open to the house. The opposite side has a dense,
 // irregular hedge from the first bend to the foot of the fork.
-function grow({ H, plants, roadLookup, strip, gravel }) {
+export function growStationGardens({ H, plants, roadLookup, strip, gravel }) {
   let seed = 5219
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   function shrub(u, w, h) {
@@ -425,7 +425,7 @@ function grow({ H, plants, roadLookup, strip, gravel }) {
     [[[987, 1117.82], [990.4, 1115.29], [996.1, 1118.4]], 1.02],
     [[[944, 1094.7], [950.45, 1093.53], [952.16, 1095.39]], 2.73],
     [[[941.8, 1100.47], [937.38, 1098.5], [934.1, 1095.78]], 2.87],
-    [[[954.54, 1045.13], [957.3, 1057.46], [961.56, 1069.05], [964.35, 1077.53], [965, 1085.41]], 1.02],
+    stationPaths.shortcut,
   ]) strip(gravel, line, width, 0.039, 0x9e8e76, 2.73)
   // Brambles follow the wire on the uphill side. Leave the gate and
   // the open ground in front of the tipper clear.
@@ -552,5 +552,5 @@ export function stationPlots(context) {
   gardenBuildings(context, lakeSheds)
   railCottages(context)
   wires(context)
-  grow(context)
+  growStationGardens(context)
 }
