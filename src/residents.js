@@ -5,6 +5,7 @@ import { courtyardGame } from './courtyardGame.js'
 import { lakeAngler } from './lakeAngler.js'
 import { residentSignals } from './residentSignals.js'
 import { residentDay } from './residentDay.js'
+import { animalFloor } from './snowDepth.js'
 
 // From the palm to the gravel in a short arc. The cat only gets to
 // investigate once it lands. It never enters anybody's inventory.
@@ -15,16 +16,17 @@ function helping(scene, prepare) {
   prepare(morsel)
   scene.add(morsel)
   const palm = new T.Vector3(), ground = new T.Vector3()
-  let last
-  return (dish, vera, ctx) => {
+  let last, base
+  return (dish, vera, ctx, s) => {
     morsel.visible = !!dish && !dish.gone && !dish.eaten
     if (!morsel.visible) return
     if (last !== dish) {
       last = dish
       vera.hand.getWorldPosition(palm)
       const y = ctx.surface(dish.x, dish.z)
-      ground.set(dish.x, (ctx.drawn(dish.x, y, dish.z) ?? y + .06) + .034, dish.z)
+      base = ctx.drawn(dish.x, y, dish.z) ?? y + .06
     }
+    ground.set(dish.x, animalFloor(ctx.snowDepth, s, dish.x, dish.z, base, 'food') + .034, dish.z)
     const t = Math.min(1, dish.age / .4)
     morsel.position.lerpVectors(palm, ground, t)
     morsel.position.y += .785 * t * (1 - t)
@@ -87,7 +89,7 @@ function neighboursByShop(scene, reduced, prepare) {
       changed = true
     }
     if (rounds.dish && views.has('vera')) serve ??= helping(scene, prepare)
-    serve?.(rounds.dish, views.get('vera'), ctx)
+    serve?.(rounds.dish, views.get('vera'), ctx, s)
     return changed
   }
 }
@@ -108,6 +110,7 @@ export function residents(scene, floor, reduced, prepare, clear, drawn, cats, ya
     if (paused && s.mode !== 'walk') return false
     context.paused = paused = s.mode !== 'walk'
     context.surface = player.surface
+    context.snowDepth = player.snowDepth
     context.roof = player.onRoof
     context.others = friends.others
     context.led = friends.led

@@ -1707,6 +1707,8 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     const feet = here && land.level(s.x, s.z) + (s.jump || 0)
     const inWay = (c, k) => above(c, k.x, k.z, k.mine ? feet : k.p.y) === undefined
     for (const c of hidden) {
+      // A drift can cover a low perch outside, such as the fireside log.
+      if (c.room === undefined && land.snowDepth && snowPaws(c, s, dt)) redraw = true
       const near = people.filter(k => Math.hypot(k.x - c.x, k.z - c.z) < sight && !inWay(c, k))
       if (!near.length && !c.alarm && !upset(c.act)) continue
       const close = near.some(k => Math.hypot(k.x - c.x, k.z - c.z) < earshot), mine = near.some(k => k.mine)
@@ -1782,7 +1784,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
         const twig = c.dropped ??= birchSprig(scene, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
         twig.name = 'gift from ' + c.name
         twig.visible = true
-        twig.position.set(g.x, g.y, g.z)
+        twig.position.set(g.x, animalFloor(land.snowDepth, s, g.x, g.z, g.y - .022, 'twig') + .022, g.z)
         twig.rotation.set(-Math.PI / 2, g.yaw, 0, 'YXZ')
         twig.scale.setScalar(Math.min(1, g.left))
       } else if (c.dropped) c.dropped.visible = false
@@ -1798,7 +1800,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
   }
   function pose(c, s, time, camera, view, fov, reduced, aspect, slot) {
     if (!c.root) place(c)
-    if (c.standing && c.snowLift == null && land.snowDepth && s.season === 3) snowPaws(c, s, 0)
+    if ((c.standing || c.hidden && c.room === undefined) && c.snowLift == null && land.snowDepth && s.season === 3) snowPaws(c, s, 0)
     const y = pawsAt(c)
     c.root.position.set(c.x, y, c.z)
     // Sample across the paws so even the church bank changes slope smoothly.

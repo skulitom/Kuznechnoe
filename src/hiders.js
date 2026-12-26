@@ -49,7 +49,7 @@ export const sitting = hiders.map(({ x, z }) => ({ x, z, seatYaw: 0 }))
 
 // How high above somebody's feet it sits, or nothing where a wall or a floor is in between.
 export function above(c, x, z, feet) {
-  const up = c.y - feet
+  const up = c.y + (c.snowLift || 0) - feet
   if (abs(up) < 4 && (c.room === null || roomOf(x, z) === c.room)) return up
 }
 // Whether there is anything of it to see.
@@ -57,7 +57,8 @@ export const inView = (c, s, feet) => above(c, s.x, s.z, feet) !== undefined || 
 // Near enough for a hand, and looked at. The button would give it away to anybody else.
 export function noticed(s, c, feet) {
   const dx = c.x - s.x, dz = c.z - s.z, up = hypot(dx, dz) < 2 ? above(c, s.x, s.z, feet) : undefined
-  if (!(up < c.reach && up > -.6)) return false
+  const reach = up - (s.snowLift || 0)
+  if (!(reach < c.reach && reach > -.6)) return false
   const dy = up + .22 - eyeHeight(s), level = -dx * sin(s.yaw) - dz * cos(s.yaw)
   return level * cos(s.pitch) - dy * sin(s.pitch) > .92 * hypot(dx, dy, dz)
 }

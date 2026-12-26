@@ -49,6 +49,28 @@ test('a real morning visit takes a bite from Vera’s hand to Ryzhik’s muzzle'
   assert.deepEqual([!!first, !!landed, !!dip, !!fed], [true, true, true, true])
 })
 
+test('the bite for Ryzhik rests on fresh snow and follows it down to the gravel', () => {
+  const { scene, step, s, player, cats } = walk()
+  s.season = 3
+  let cover = .39
+  player.snowDepth = () => cover
+  player.snowDepth.surface = (x, z) => player.surface(x, z) + cover
+  cats.explore({ snowDepth: player.snowDepth })
+  for (let i = 0; i < 25 / dt; i++) {
+    step()
+    const bite = scene.getObjectByName('Ryzhik’s breakfast')
+    if (!bite?.visible) continue
+    const { x, y, z } = bite.position
+    const base = player.surface(x, z)
+    if (Math.abs(y - base - cover - .034) > .0001) continue
+    cover = 0
+    step()
+    assert.ok(Math.abs(bite.position.y - base - .06 - .034) < .0001)
+    return
+  }
+  assert.fail('No food reached the snow')
+})
+
 test('residents build only on approach and leave the scene when we go to the map', () => {
   const far = walk()
   far.s.x = -1000

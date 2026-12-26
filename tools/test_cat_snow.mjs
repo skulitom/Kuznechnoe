@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { cats, neighbourhoodCats, visitors } from '../src/cats.js'
 import { pawPrints } from '../src/pawPrints.js'
+import { hiders } from '../src/hiders.js'
 import { offPath } from '../src/sharedCats.js'
 import { dice } from '../src/synth.js'
 
@@ -34,6 +35,23 @@ test('the cat, petting view and a friend’s hand all meet above the same drift'
   assert.equal(camera.y, y + .695)
   assert.deepEqual(life.at(bed), room)
   assert.deepEqual(life.at(bed + 1), perch)
+})
+
+test('the fireside cat sits above a buried log and returns to it at the thaw', () => {
+  const depth = () => .58
+  depth.surface = () => 10.58
+  const { life, s } = street(depth)
+  const i = hiders.findIndex(c => c.name === 'Ugolyok')
+  const slot = cats.length + visitors.length + 1 + i
+  const perch = life.at(slot)
+  Object.assign(s, { x: perch.x, z: perch.z + .8, bob: 0, snowDepth: .58, snowLift: .23 })
+  s.pitch = Math.atan2(1.77 + s.snowLift - .547 - .22, .8)
+  life.step(s, dt)
+  assert.ok(Math.abs(life.at(slot).y - (10.58 - .033 + .36)) < .001)
+  assert.equal(life.action(s, ground)?.name, 'Ugolyok')
+  Object.assign(s, { season: 0, snowDepth: 0, snowLift: 0 })
+  life.step(s, dt)
+  assert.deepEqual(life.at(slot), perch)
 })
 
 test('the guest’s cat crosses the snow edge without snapping and still leaves a paw trail', () => {

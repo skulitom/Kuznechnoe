@@ -1870,7 +1870,7 @@ const providers = [
   },
   () => {
     const what = world?.cats.action(s, player.surface)
-    return what && located('cat', what, ground(what, .2))
+    return what && located('cat', what, ground(what, .2 + (what.snowLift || 0)))
   },
   () => {
     const beast = world?.animals.action(s), what = beast && (world.animals.friendly(beast) || meals?.treat(likesOf(beast.kind))) && beast
