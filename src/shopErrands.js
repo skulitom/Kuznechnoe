@@ -58,7 +58,7 @@ function shopper(id) {
   const route = plans[id](), first = route[0].path
   const { x, z } = first.getPoint(0)
   const p = { id, x, z, speed: 0, time: 0, wave: 0, talk: 0, feed: 0, look: 0, pitch: 0,
-    distance: 0, path: 0, foot: .29, loaded: false, route, pause: 0, reply: 0, familiar: false }
+    flinch: 0, attention: 0, distance: 0, path: 0, foot: .29, loaded: false, route, pause: 0, reply: 0, familiar: false }
   p.yaw = aim(p, first.getPoint(.05))
   if (id === 'tamara') {
     p.action = 'buy'
@@ -68,7 +68,7 @@ function shopper(id) {
 }
 
 const pathPoint = new Vector3(), ahead = new Vector3()
-function walking(p, s, dt, ctx) {
+function walking(p, s, dt, ctx, startled) {
   const { path, stop, long } = p.route[p.path]
   const far = long - p.distance
   path.getPointAt(min(1, (p.distance + .41) / long), ahead)
@@ -81,7 +81,7 @@ function walking(p, s, dt, ctx) {
       abs(dx * cos(p.yaw) - dz * sin(p.yaw)) < .5
   }
   const pass = stop !== 'cross' || s.sunSwing >= .96
-  const wait = !pass || (!s.sunUpper && !ctx.roof && blocked(s)) || ctx.others.some(blocked)
+  const wait = startled || !pass || (!s.sunUpper && !ctx.roof && blocked(s)) || ctx.others.some(blocked)
   const pace = speed[p.id] * (raining(s.weather) ? 1.17 : 1) * (p.winter ? .89 : 1)
   const target = wait ? 0 : min(Math.sqrt(3.6 * far), pace) * (1 - smoothstep(abs(angle), .46, 1.7))
   p.speed = damp(p.speed, target, wait ? 11 : 6, dt)
@@ -135,6 +135,36 @@ function recognise(p, s, dt, ctx, waved) {
     p.familiar = true
   }
   return p.reply > 0
+}
+
+// A sharper sound can interrupt a glance, but a string of firecrackers
+// gets one flinch. Keep the source fixed even after the object moves on.
+const priority = { wave: 1, paper: 2, whistle: 2, impact: 3, blast: 4 }
+function listen(p, ctx, dt) {
+  let r = p.reaction
+  const event = ctx.notice?.(p)
+  if (event && p.action !== 'door' && p.action !== 'home' && p.route[p.path].stop !== 'cross' && !inSunShop(p.x, p.z) &&
+      (!r || priority[event.kind] > priority[r.kind])) {
+    const { kind, x, y, z, radius } = event
+    // Local waves use recognise(), including its persistent introductions.
+    if (kind !== 'wave' || typeof event.by === 'number' && !p.reply && abs(turn(aim(p, event) - p.yaw)) < 1.55) {
+      const close = 1 - smoothstep(hypot(x - p.x, (p.y ?? y) - y, z - p.z), 0, radius)
+      const force = kind === 'blast' ? .28 + .72 * close : kind === 'impact' ? .12 + .4 * close : 0
+      const span = kind === 'wave' ? 2.2 : kind === 'blast' ? 1.8 : kind === 'paper' ? .87 : 1.25
+      r = p.reaction = { kind, x, y, z, age: 0, force, span }
+    }
+  }
+  if (!r) return
+  r.age += dt
+  const active = r.age < r.span
+  const brace = r.force * smoothstep(r.age, 0, .16) * (1 - smoothstep(r.age, .18 + .24 * r.force, .56 + .41 * r.force))
+  p.flinch = max(brace, damp(p.flinch, 0, 7, dt))
+  p.attention = damp(p.attention, active ? 1 : 0, 9, dt)
+  if (r.age > r.span + 1) {
+    p.reaction = null
+    p.flinch = p.attention = 0
+  }
+  if (active) return r
 }
 
 export function shopErrands(reduced = false) {
@@ -191,8 +221,12 @@ export function shopErrands(reduced = false) {
       p.winter = s.season === 3 || s.weather === 'snow'
       const hello = recognise(p, s, dt, ctx, waved)
       const action = p.action
+      const reaction = !reduced && listen(p, ctx, dt)
+      const startled = reaction && reaction.force > .23 && reaction.age < .14 + reaction.force * .95
       let face, glance
-      if (action) p.pause += dt
+      // A fright can delay the offer. Once Vera has reached down, let
+      // the motion finish so the morsel always leaves her open palm.
+      if (action && !(action === 'feed' && p.pause < .6 && startled)) p.pause += dt
       if (action === 'door') {
         const outside = !inSunShop(p.x, p.z)
         // Don't override a walker's door choice or start swinging it into
@@ -226,18 +260,30 @@ export function shopErrands(reduced = false) {
         }
       } else if (!action) {
         if (p.route[p.path].stop === 'cross') s.sunPassing = true
-        walking(p, s, dt, ctx)
+        walking(p, s, dt, ctx, startled && p.route[p.path].stop !== 'cross')
       }
       if (hello) {
         glance = s
         if (action) face = s
       }
-      p.wave = envelope(p.reply - .25, 2, .38)
+      let wave = envelope(p.reply - .25, 2, .38)
+      let pitch = face === food ? .57 : 0
+      if (reaction && (reaction.force || !hello)) {
+        glance = reaction
+        if (action === 'chat' || action === 'feed' && p.pause > 3.2) face = reaction
+        if (reaction.kind === 'wave' && !(action === 'feed' && p.pause < 3.2)) {
+          wave = envelope(reaction.age, reaction.span, .42)
+        }
+        pitch = reaction.kind === 'wave' || reaction.kind === 'whistle' ? 0 :
+          clamp(atan2((p.y ?? reaction.y) + 1.52 - reaction.y, distance(p, reaction)), -.51, .68)
+      }
+      p.wave = max(wave, damp(p.wave, 0, 14, dt))
       if (action !== 'chat' || hello) p.talk = damp(p.talk, 0, 10, dt)
+      else p.talk *= 1 - p.attention
       if (face) p.yaw += clamp(turn(aim(p, face) - p.yaw), -2.9 * dt, 2.9 * dt)
       const look = glance ?? face
       p.look = damp(p.look, look ? clamp(turn(aim(p, look) - p.yaw), -.77, .77) : 0, 7, dt)
-      p.pitch = damp(p.pitch, face === food ? .57 : 0, 5, dt)
+      p.pitch = damp(p.pitch, pitch, reaction ? 8 : 5, dt)
       const floor = soles(p, ctx)
       p.y = p.y == null ? floor : damp(p.y, floor, 12, dt)
       if (p.foot <= 0) {

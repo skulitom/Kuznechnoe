@@ -149,3 +149,100 @@ test('boots rest on the drawn gravel and ignore obstacles well above the ground'
     assert.ok(casts < 24 * 12)
   }
 })
+
+// The street has already selected a nearby source that the shopper can
+// notice. Deliver it for just one tick, as with a real bounce or whistle.
+function signal({ ctx, run }, person, kind, overrides = {}) {
+  const { x, y, z, yaw } = person
+  const event = { x: x - Math.sin(yaw + .75), y, z: z - Math.cos(yaw + .75), kind, radius: 5, ...overrides }
+  ctx.notice = p => p === person ? event : undefined
+  run(.01)
+  ctx.notice = undefined
+  return event
+}
+
+test('Pavel glances at paper, brakes for a burst, then resumes along the same pavement', () => {
+  const t = outside('daytime', 60)
+  t.run(2)
+  const [, p] = t.scene.people
+  assert.ok(p.speed > .95)
+  const event = signal(t, p, 'paper')
+  event.x += 20
+  t.run(.28)
+  assert.ok(p.look > .24 && p.pitch > .36 && p.speed > .8 && !p.flinch)
+  const x = p.x, z = p.z
+  const blast = signal(t, p, 'blast', { radius: 15 })
+  assert.ok(p.flinch > 0 && p.flinch < .12)
+  t.ctx.notice = who => who === p ? blast : undefined
+  t.run(.3)
+  assert.ok(p.flinch > .9 && p.speed < .08)
+  assert.ok(Math.hypot(p.x - x, p.z - z) < .12)
+  t.run(1.35)
+  assert.ok(p.flinch < .01 && p.speed > .8, 'a chain of bangs did not restart the recoil')
+  t.ctx.notice = undefined
+  t.run(2)
+  assert.ok(!p.reaction && !p.attention && Math.abs(p.pitch) < .001)
+  t.run(21)
+  assert.equal(p.action, 'chat')
+})
+
+test('a visitor gets a friendly wave without introducing the local player', () => {
+  const t = outside()
+  t.run(20)
+  const [tamara, pavel] = t.scene.people
+  signal(t, tamara, 'wave', { by: 3 })
+  t.run(.63)
+  assert.ok(tamara.wave > .96 && tamara.talk < .02 && tamara.attention > .9)
+  assert.ok(!pavel.wave && !tamara.reply && !tamara.familiar)
+  assert.equal(t.met.size, 0)
+  t.run(3)
+  assert.ok(tamara.wave < .01 && !tamara.reaction)
+  signal(t, tamara, 'wave', { by: 'me' })
+  t.run(.5)
+  assert.ok(tamara.wave < .01, 'the local wave still needs a facing introduction')
+  signal(t, pavel, 'whistle')
+  t.run(.35)
+  assert.ok(pavel.attention > .9 && !pavel.flinch && !pavel.wave)
+  t.run(17)
+  assert.ok(t.scene.people.every(p => p.action !== 'chat'))
+})
+
+test('a thrown object cannot strand Tamara on the threshold', () => {
+  const t = outside()
+  let crossing = false
+  t.ctx.notice = p => {
+    if (p.id !== 'tamara') return
+    if (!inSunShop(p.x, p.z) && p.route[p.path].stop !== 'cross') return
+    if (p.route[p.path].stop === 'cross') crossing = true
+    return { kind: 'blast', x: p.x, y: p.y ?? 0, z: p.z, radius: 12 }
+  }
+  t.run(21, ([tamara]) => assert.ok(!tamara.flinch))
+  assert.ok(crossing && !t.s.sunPassing && !t.s.sunSwing)
+  assert.equal(t.scene.people[0].action, 'chat')
+})
+
+test('a hard impact delays Vera’s crouch and she still leaves exactly one helping', () => {
+  const t = outside('morning')
+  let servings = 0, vera
+  t.ctx.ambience.forage = () => servings++
+  for (let i = 0; i < 300 && vera?.action !== 'feed'; i++) {
+    t.run(.05)
+    vera = t.scene.people[0]
+  }
+  assert.equal(vera.action, 'feed')
+  signal(t, vera, 'impact', { x: vera.x + .2, z: vera.z, radius: 2 })
+  t.run(.2)
+  assert.ok(vera.flinch > .35 && vera.flinch < .6 && !vera.feed && !vera.pause)
+  t.run(1.5)
+  signal(t, vera, 'blast')
+  t.run(14)
+  assert.equal(servings, 1)
+  assert.ok(!vera.feed && !vera.reaction && vera.path > 0)
+})
+
+test('reduced motion leaves the neighbours still during loud noises', () => {
+  const t = outside(), scene = shopErrands(true)
+  t.ctx.notice = () => assert.fail('reduced motion needs no event scan')
+  for (let i = 0; i < 40; i++) scene.step(t.s, .05, t.ctx)
+  assert.ok(scene.people.every(p => !p.flinch && !p.attention && p.action === 'stand'))
+})
