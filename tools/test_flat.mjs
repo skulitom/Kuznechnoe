@@ -221,6 +221,26 @@ test('the cactus bedroom looks through all three panes and the end wall above th
   }
 })
 
+test('a walk past the flat never forces the remaining furniture or reveals it before upload', () => {
+  const update = stairwell(new THREE.Group(), () => new THREE.Texture())
+  const eye = new THREE.Vector3(stairBay.x - 7, stairBay.sill + 1.6, stairBay.z)
+  const state = { season: 3, timeOfDay: 'daytime' }
+  const steps = update.furnish.ahead(), flat = update.furnish.at
+  steps.next()
+  update(eye, state)
+  assert.equal(flat.visible, false)
+  assert.equal(steps.next().done, false)
+  update.furnish()
+  update(eye, state)
+  assert.equal(flat.visible, false)
+  update.furnish.sent()
+  update(eye, state)
+  assert.equal(flat.visible, true)
+  eye.x -= 50
+  update(eye, state)
+  assert.equal(flat.visible, false)
+})
+
 test('the stairwell plaster hides the edges of the flat floor, ceiling and partitions', () => {
   const root = new THREE.Group()
   const update = stairwell(root, () => new THREE.Texture())

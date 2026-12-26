@@ -8,6 +8,7 @@ import { flatPatterns, furnishFlat } from './apartment.js'
 import { flatStep, flatDepth, flatEntry, yardWindows, cactusWindow } from './flatPlan.js'
 import {
   stairBay,
+  inStairs,
   stairDoor,
   apartmentDoor,
   stairEntry,
@@ -700,6 +701,7 @@ export function stairwell(scene, surface, preparePatterns = false) {
   inside.finish()
   const leaf = movingDoor(hall, map)
   const flat = group(hall, halfWidth, flatLevel, flatDepth)
+  flat.visible = false
   // Back the openings when the furniture and internal walls are culled.
   // This keeps the opposite windows from showing through the entire building.
   const distant = group(root, halfWidth, flatLevel, flatDepth)
@@ -740,7 +742,7 @@ export function stairwell(scene, surface, preparePatterns = false) {
     })
     panes.instanceColor.needsUpdate = true
   }
-  let updateFlat
+  let updateFlat, ready = false
   const furnish = stepwise(function* () {
     const update = yield* furnishFlat(flat, surface, patterns)
     // The corner has a fir in winter and a ficus for the rest of the year.
@@ -751,6 +753,7 @@ export function stairwell(scene, surface, preparePatterns = false) {
     updateFlat = update
     return flat
   }, flat)
+  furnish.sent = () => { ready = true }
   function update(eye, state, time, ray) {
     lamp.value = (state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? 0.27 : 0) * mains(state)
     stairPower.value.set(roomLevel(state), mains(state))
@@ -761,11 +764,15 @@ export function stairwell(scene, surface, preparePatterns = false) {
     const lit = powered(state)
     if (far.visible) dusk.color.setHex(state.timeOfDay === 'night' ? lit ? 0xe8c795 : 0x222b3a : state.timeOfDay === 'evening' ? lit ? 0xc9b48f : 0x5d6570 : 0x5f6f68)
     leaf.rotation.y = apartmentDoor.rotation(state)
-    flat.visible = dist < 48 ** 2
+    // From the street keep the lit window panes until the furniture and
+    // its textures have arrived. A jump straight to the landing or inside
+    // must always show the full room, even if it overtook the background job.
+    const upstairs = eye.y >= root.position.y + flatLevel && inStairs(eye.x, eye.z)
+    flat.visible = dist < 48 ** 2 && (ready || upstairs)
     distant.visible = !flat.visible
     if (distant.visible) lightPanes(state)
     if (flat.visible) {
-      furnish()
+      if (!updateFlat) furnish()
       updateFlat(state, time, ray)
     }
   }

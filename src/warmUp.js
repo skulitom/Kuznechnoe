@@ -211,6 +211,7 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
       while (!room.surfaces.every(queue.there)) await frame()
       await sheets.get(room)
       await send(room.surfaces)
+      room.sent?.()
     }
   }
   await frame()

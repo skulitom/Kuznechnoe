@@ -3210,8 +3210,11 @@ test('a room is furnished in the pauses of the walk before its turn, or at once 
     render(scene) { log.push(scene.children.find(o => o.isMesh).name) },
   }
   const queue = { add: ({ name }) => log.push('ask ' + name), there: () => true }
+  const sent = []
+  for (const room of [market, kiosk, library]) room.sent = () => sent.push(log.at(-1))
   await drawLater(renderer, scene, camera, queue, () => [], [market, kiosk, library], undefined, () => new Promise(resolve => setImmediate(resolve)))
   clearInterval(count)
+  assert.deepEqual(sent, ['kiosk', 'market', 'library'], 'a room can replace its window panes only after its last draw')
   const work = log.filter(entry => !entry.startsWith('turn')), parts = name => ['walls', 'shelves', 'goods'].map(part => part + ' of the ' + name)
   assert.deepEqual(work.filter(entry => entry.includes(' ')), [...parts('kiosk'), 'ask kiosk', ...parts('market'), 'ask market', 'ask library'])
   assert.deepEqual(work.filter(entry => !entry.includes(' ')), ['kiosk', 'market', 'library'])

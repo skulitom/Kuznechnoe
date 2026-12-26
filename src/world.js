@@ -1298,15 +1298,17 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const known = new Set(lake.mirrors)
   function madeLater(make) {
     let surfaces
-    return { make, at: make.at, ahead: make.ahead, dry: () => Promise.all([painting?.dry(60000), make === updateMarket.furnish && stocked.catch(() => {})]), get surfaces() { return surfaces ??= surfacesOf([make()].flat(), known) } }
+    return { make, at: make.at, ahead: make.ahead, sent: make.sent, dry: () => Promise.all([painting?.dry(60000), make === updateMarket.furnish && stocked.catch(() => {})]), get surfaces() { return surfaces ??= surfacesOf([make()].flat(), known) } }
   }
   // Keep the same surface list if a room at the start is drawn again on approach.
   const nearby = small ? rooms.map(madeLater) : []
   const furnishAhead = small ? roomsAhead(nearby, async room => {
     // A software renderer can still fit shelves in idle time. Leave the
     // extra offscreen draws to devices with a graphics card.
-    if (software) await inSlices(room.ahead())
-    else await drawLater(renderer, scene, camera, queue, () => [], [room])
+    if (software) {
+      await inSlices(room.ahead())
+      room.sent?.()
+    } else await drawLater(renderer, scene, camera, queue, () => [], [room])
     // Hands and feet find the furniture from now on too.
     seen.refresh()
   }) : null
@@ -1338,8 +1340,12 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       for (const object of surfacesOf([camera, showPoints.group])) queue.add(object, () => 0)
       await rest()
     }
-    // What is in sight from the start has to be there now, and so do its programs.
-    const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' : roomAtStart(make, s)
+    // The normal aerial opening already has a first step at the foot of
+    // the stairs. Prepare that ground and flat before the player presses
+    // Walk, without guessing a destination for somebody browsing the map.
+    const start = !small && s.mode === 'aerial' && places.at(-1)?.mode === 'walk' ? places.at(-1) : s
+    const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' :
+      roomAtStart(make, make === updateStairs.furnish ? start : s)
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
     if (roomAtStart(updateMarket.furnish, s)) await stocked
     for (const room of indoors) {
@@ -1348,9 +1354,12 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       if (!near && painting?.open) continue
       await inTurns(room.ahead(), rest, 8)
       const { surfaces } = room
-      if (near) for (const object of surfaces) queue.add(object, () => 0)
+      if (near) {
+        for (const object of surfaces) queue.add(object, () => 0)
+        if (s.mode === 'walk') room.sent?.()
+      }
     }
-    if (s.mode === 'walk') await inTurns(arrival.grow(s), rest)
+    if (start.mode === 'walk') await inTurns(arrival.grow(start), rest)
     const streets = surfacesOf([scene], known)
     await meanwhile(Promise.all([queue.begin(), painting?.dry()]))
     await inTurns(sized(scene))
