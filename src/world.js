@@ -120,6 +120,7 @@ import { cairns } from './cairns.js'
 import { cairnRadius, tops } from './summitPlan.js'
 import { thickets } from './thickets.js'
 import { worldRenderer, worldLights, frameSizing } from './worldRenderer.js'
+import { softwareFrames } from './drawTiming.js'
 import { worldCamera, screenQueries } from './worldCamera.js'
 import { activityViews } from './activityViews.js'
 import { groundLife } from './groundLife.js'
@@ -745,6 +746,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   let streetView
   const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
   const { beginFrame, resize, pixels } = frameSizing(display, lake)
+  const frames = software ? softwareFrames() : null
   let movingWindows = false
   // The panorama comparison supplies only the camera state and time.
   function render(state, time, features = {}) {
@@ -900,6 +902,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     profile?.submit()
     renderer.render(scene, camera)
     profile?.submitted(renderer.info.render, pixels)
+    if (frames) frames.sent(drawn(gl, 60000))
     if (mode === 'walk') furnishAhead?.(camera.position)
     showPoints?.look(marks)
     tv.project(state, visitors)
@@ -1170,8 +1173,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       lake.refresh()
       return true
     },
-    // Drawing without a graphics card finishes each picture before the next anyway.
-    shown: () => software ? null : meanwhile(drawn(gl)),
+    // Wait for the opening view too. Keep later automatic paints out of its queue.
+    shown: () => frames ? frames.shown() : meanwhile(drawn(gl)),
+    frames,
     // Whether something has come that the last picture lacked.
     get movingWindows() { return movingWindows },
     get news() { return queue.news },

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { drawTiming } from '../src/drawTiming.js'
+import { drawTiming, softwareFrames } from '../src/drawTiming.js'
 import { shopPosition } from '../src/marketPlan.js'
 
 test('weather and renderer set the animation interval since the last paint', () => {
@@ -79,4 +79,28 @@ test('sketch ticks leave the label and wildlife clocks on the last scene paint',
   assert.equal(timing.lastFrame, 200)
   assert.equal(timing.labelsDue(600), false)
   assert.equal(timing.labelsDue(601), true)
+})
+
+test('software draws coalesce until the latest fence clears, without holding the map or photos', async () => {
+  const frames = softwareFrames()
+  assert.equal(frames.busy('walk'), false)
+  let signal, finish
+  const first = new Promise(resolve => { signal = resolve })
+  const last = new Promise(resolve => { finish = resolve })
+  frames.sent(first)
+  assert.equal(frames.busy('walk'), true)
+  assert.equal(frames.busy('aerial'), true)
+  assert.equal(frames.busy('map'), false)
+  assert.equal(frames.busy('photo'), false)
+  frames.sent(last)
+  signal()
+  await first
+  assert.equal(frames.busy('walk'), true)
+  assert.equal(frames.shown(), last)
+  finish()
+  await last
+  assert.equal(frames.busy('walk'), false)
+  frames.sent(Promise.reject(new Error('context lost')))
+  await Promise.resolve()
+  assert.equal(frames.busy('walk'), false)
 })

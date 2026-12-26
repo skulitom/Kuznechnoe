@@ -4463,7 +4463,7 @@ async function start() {
   const restScene = behindDialog()
   const loop = gameLoop({
     s, friends, update, draw,
-    skipDraw: stamp => restScene(stamp, s.mode, modal.open && !finePointer()) || picture.uncover(s),
+    skipDraw: stamp => restScene(stamp, s.mode, modal.open && !finePointer()) || world?.frames?.busy(s.mode) || picture.uncover(s),
   })
   window.advanceTime = ms => {
     world?.whole()

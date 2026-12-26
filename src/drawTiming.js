@@ -39,3 +39,20 @@ export function drawTiming(s, world, reduced) {
     },
   }
 }
+
+// Software WebGL can accept several frames before it blocks the page to
+// catch up. Leave input and simulation running and submit the latest view
+// as soon as the last one is done. Explicit draws (e.g. a manual time step)
+// can overtake it, so only the newest completion can open the gate.
+export function softwareFrames() {
+  let pending
+  return {
+    sent(done) {
+      pending = done
+      const clear = () => { if (pending === done) pending = undefined }
+      done.then(clear, clear)
+    },
+    busy(mode) { return !!pending && (mode === 'walk' || mode === 'aerial') },
+    shown() { return pending },
+  }
+}
