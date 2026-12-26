@@ -13,10 +13,12 @@ const downstairs = [[-9.69, 1.96, 0.84], [-7.11, 1.96, 1], [-4.03, 1.12, 1],
 const width = 1536, height = 768
 // The front print starts two pixels in, at the surveyed left corner.
 // Use the same conversion for the drawn shutters and their metalwork.
-const pixels = (width - 4) / Math.hypot(21.3, 8.3)
-const across = u => 2 + (u + 11.588) * pixels
+const left = -11.588, length = Math.hypot(21.3, 8.3)
+const pixels = (width - 4) / length
+const across = u => 2 + (u - left) * pixels
 const above = row => 7.3 - (row - 2) * (7.3 - .58) / 508
 const bayHeight = 156
+const divisions = span => span > 1.5 ? 3 : 2
 const fascia = [4, 517, 878, 645], lettering = [4, 655, 878, 764]
 const plaque = [896, 518, 1196, 730], hours = [1210, 518, 1374, 735], number = [1390, 518, 1530, 613]
 
@@ -50,7 +52,7 @@ export function postFront(surface) {
       const frame = u === -4.03 || y > 245 ? '#eeeae0' : '#b4afa2'
       rect(x - 4, y - 5, w + 8, h + 9, '#615c55')
       rect(x, y, w, h, frame)
-      const n = span > 1.5 ? 3 : 2
+      const n = divisions(span)
       for (let i = 0; i < n; i++) {
         const a = x + 4 + (w - 4) * i / n, b = (w - 4) / n - 4
         const g = c.createLinearGradient(a, y, a + b, y + h)
@@ -99,44 +101,43 @@ export function postFront(surface) {
   })
 }
 
-export function postOffice({ data, frame, H, scene, rod, solid, tops, walls, plants, asphalt, surface, Batch }) {
-  const entry = data.buildings.find(([id]) => id === mail.id)
-  if (!entry) return
-  const ring = entry[1]
-  const [x, z, a] = mail.front, y = H(x, z)
-  const { local, box } = frame(x, y, z, a)
-  const art = new Batch()
-  const steel = 0x565956, stone = 0xb1aa98
-  const uv = ([l, t, r, b]) => [l, b, r, b, r, t, l, t].map((p, i) => i % 2 ? 1 - p / height : p / width)
-  const sign = (u, h, d, w, size, tile) => {
-    const p = (i, j) => local(u + i * w / 2, h + j * size / 2, d)
-    art.face([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], 0xffffff, uv(tile))
+const uv = ([l, t, r, b]) => [l, b, r, b, r, t, l, t].map((p, i) => i % 2 ? 1 - p / height : p / width)
+
+// Keep the original brick and glazing print continuous across cuts. The
+// mapped frontage is 8 mm out from the entrance frame. Roller shutters
+// run on the outside of the reveals, independently of the recessed glass.
+export function postBays({ local, box }, art, solid) {
+  const wall = .008, glass = -.139
+  const part = (a, b, top, bottom, d = wall) => {
+    const at = (u, y) => local(u, above(y), d)
+    art.face([at(a, bottom), at(b, bottom), at(b, top), at(a, top)], 0xffffff, uv([across(a), top, across(b), bottom]))
   }
-  // The first survey vertex splits the front wall slightly right of the door.
-  // Span both edges with one continuous print and keep the original rear wings.
-  const outline = ring.slice(1)
-  for (let i = 0; i < outline.length; i++) {
-    const p = outline[i], q = outline[(i + 1) % outline.length]
-    const pt = ([x, z], h) => [x, y + h, z]
-    const side = (lo, hi) => [pt(p, lo), pt(q, lo), pt(q, hi), pt(p, hi)]
-    solid.face(side(-1.83, 0.58), 0x968e7e)
-    const len = Math.hypot(q[0] - p[0], q[1] - p[1])
-    const face = side(0.58, 7.3)
-    if (i === outline.length - 1) art.face(face, 0xffffff, uv([2, 2, 1534, 510]))
-    else if (len > 3.1) {
-      const u = Math.round(len / 3.3) / 6
-      walls.face(face, 0xedece4, [0, 0, u, 0, u, 1 / 3, 0, 1 / 3])
-    } else solid.face(face, 0xc9c4b4)
-    solid.face(side(7.3, 7.54), steel)
-  }
-  tops.face(outline.map(([x, z]) => [x, y + 7.54, z]), 0x706d65, null,
-    T.ShapeUtils.triangulateShape(outline.map(p => new T.Vector2(...p)), []).flat())
-  box(-0.13, 7.43, 0.09, 23.07, 0.19, 0.33, 0x777770)
-  box(-0.13, 4.11, 0.027, 22.87, 0.07, 0.093, stone)
+  let start = 2
   for (const [bays, row] of [[upstairs, 35], [downstairs, 295]]) {
-    const low = above(row + bayHeight), high = above(row)
-    for (const [u, span, shutter] of bays) {
-      box(u, low - .034, .073, span + .21, .077, .197, 0xbcb9ac)
+    let from = left
+    part(left, left + length, start, row)
+    start = row + bayHeight
+    const low = above(start), high = above(row)
+    for (const [u, span, shutter = 0] of bays) {
+      const l = u - span / 2, r = u + span / 2, edge = row + shutter * bayHeight
+      part(from, l, row, start)
+      from = r
+      if (shutter) part(l, r, row, edge, .019)
+      if (shutter < 1) {
+        part(l, r, edge, start, glass)
+        const head = above(edge), out = shutter ? .019 : wall
+        for (const x of [l, r]) solid.face([
+          local(x, low, wall), local(x, low, glass), local(x, head, glass), local(x, head, wall),
+        ], 0xa09a8d)
+        solid.face([local(l, head, glass), local(r, head, glass), local(r, head, out), local(l, head, out)], 0x807970)
+        // The four-pixel stiles and the fanlight follow the painted panes.
+        const frame = bays === downstairs || u === -4.03 ? 0xeeeae0 : 0xb4afa2
+        const n = divisions(span), step = (span - 4 / pixels) / n
+        for (let i = 1; i < n; i++)
+          box(l + 2 / pixels + i * step, (low + head) / 2, glass + .019, 4 / pixels, head - low, .053, frame)
+        if (edge < row + 40) box(u, above(row + 42.5), glass + .023, span, .066, .055, frame)
+      }
+      box(u, low - .034, .012, span + .21, .077, .319, 0xbcb9ac)
       box(u, low - .075, .154, span + .21, .027, .032, 0x878578)
       if (bays !== downstairs) continue
       box(u, high + .072, .072, span + .13, .15, .18, 0xd1cfc8)
@@ -151,7 +152,49 @@ export function postOffice({ data, frame, H, scene, rod, solid, tops, walls, pla
         box(u, bar + .014, .077, span - .076, .014, .012, 0xcacac2)
       }
     }
+    part(from, left + length, row, start)
   }
+  part(left, left + length, start, 510)
+}
+
+export function postOffice({ data, frame, H, scene, rod, solid, tops, walls, plants, asphalt, surface, Batch }) {
+  const entry = data.buildings.find(([id]) => id === mail.id)
+  if (!entry) return
+  const ring = entry[1]
+  const [x, z, a] = mail.front, y = H(x, z)
+  const { local, box } = frame(x, y, z, a)
+  const art = new Batch()
+  const steel = 0x565956, stone = 0xb1aa98
+  const sign = (u, h, d, w, size, tile) => {
+    const p = (i, j) => local(u + i * w / 2, h + j * size / 2, d)
+    art.face([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], 0xffffff, uv(tile))
+  }
+  // The first survey vertex splits the front wall slightly right of the door.
+  // Span both edges and carry the coping around the original rear wings.
+  const outline = ring.slice(1)
+  for (let i = 0; i < outline.length; i++) {
+    const p = outline[i], q = outline[(i + 1) % outline.length]
+    const pt = ([x, z], h) => [x, y + h, z]
+    const side = (lo, hi) => [pt(p, lo), pt(q, lo), pt(q, hi), pt(p, hi)]
+    solid.face(side(-1.83, 0.58), 0x968e7e)
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1])
+    const face = side(0.58, 7.3)
+    if (i === outline.length - 1) postBays({ local, box }, art, solid)
+    else {
+      const wing = frame(p[0], y, p[1], Math.atan2(q[1] - p[1], q[0] - p[0]))
+      wing.box(len / 2, 7.43, .061, len + .15, .19, .264, 0x777770)
+      wing.box(len / 2, 4.11, .027, len + .05, .07, .093, stone)
+      if (len > 3.1) {
+        const u = Math.round(len / 3.3) / 6
+        walls.face(face, 0xedece4, [0, 0, u, 0, u, 1 / 3, 0, 1 / 3])
+      } else solid.face(face, 0xc9c4b4)
+    }
+    solid.face(side(7.3, 7.54), steel)
+  }
+  tops.face(outline.map(([x, z]) => [x, y + 7.54, z]), 0x706d65, null,
+    T.ShapeUtils.triangulateShape(outline.map(p => new T.Vector2(...p)), []).flat())
+  box(-0.13, 7.43, 0.09, 23.07, 0.19, 0.33, 0x777770)
+  box(-0.13, 4.11, 0.027, 22.87, 0.07, 0.093, stone)
   // Recessed entrance, canopy, mail box and shopfront.
   box(0, 0.12, 0.77, 3.54, 0.28, 1.56, 0xaaa598)
   box(0, 1.41, 0.07, 1.68, 2.38, 0.17, 0x332921)
