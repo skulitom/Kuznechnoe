@@ -586,7 +586,7 @@ recipes.grazing = { level: 0.06, reach: 15, seconds: 0.55, paint(w, r) {
   puff(w, rate, r, { at: 0.31, attack: 0.02, decay: 24, length: 0.18, hertz: 520, q: 0.7, level: 0.4, rough: 0.5 })
 } }
 // A decisive tug pulls the float under, louder and deeper than a nibble.
-recipes.bite = { ...recipes.plip, level: .105, seconds: .46, paint(w, r) {
+recipes.bite = { level: .13, reach: 40, seconds: .46, paint(w, r) {
   recipes.plip.paint(w, r)
   strike(w, rate, r, { at: .07, level: .68, soft: .009, modes: [[285, 1, 23], [590, .4, 37]] })
   puff(w, rate, r, { at: .07, attack: .018, decay: 15, length: .35, hertz: 980, level: .45, rough: .5 })

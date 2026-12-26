@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { carryView, foodHand } from '../src/carryHand.js'
 import { fishPlay } from '../src/fishing.js'
+import { forageLevel } from '../src/forageSound.js'
 import {
   bendOf, castAt, fish, fishIds, floatPose, furthest, haul, hooked, inPieces, isFish, lasts, lineOut, longest, nearest, nextBite, nothing, openWater, pickFish, readLine, rodId, stages, wholeFish, writeLine,
 } from '../src/fishPlan.js'
@@ -20,8 +21,13 @@ function angler({ state = {}, waterAt = lake, surface = (x, z) => waterAt(x, z)?
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', food: rodId, foodLeft: 1, fling: Infinity, ...state }
   const bag = new Map(), heard = [], splashes = [], player = { surface, climbing: false, waterAt, wallAt }, random = dice(seed)
   for (let i = 0; i < 8; i++) random()
+  const origins = {}
   const play = fishPlay({
-    s, player, random, turned, friends: () => friends, sound: kind => heard.push(kind), splash: e => splashes.push(e),
+    s, player, random, turned, friends: () => friends, splash: e => splashes.push(e),
+    sound(kind, { x, z }) {
+      heard.push(kind)
+      origins[kind] = { x, z }
+    },
     bag: { eatFood: id => bag.set(id, (bag.get(id) ?? 0) - 1), portions: id => bag.get(id) ?? 0 },
     hold: id => { s.food = id; s.foodLeft = id ? 1 : 0 },
     stow: id => room && (bag.set(id, (bag.get(id) ?? 0) + 1), true),
@@ -48,8 +54,20 @@ function angler({ state = {}, waterAt = lake, surface = (x, z) => waterAt(x, z)?
     if (play.status().running) play.release()
     else play.press()
   })
-  return { s, bag, heard, splashes, play, run, until, cast, bring }
+  return { s, bag, heard, origins, splashes, play, run, until, cast, bring }
 }
+
+test('even at full cast the bite carries from the float and the strike sounds in hand', () => {
+  const t = angler({ seed: 3 })
+  t.cast(1.3)
+  t.until('bite', 60)
+  const { x, z } = t.origins.bite, distance = Math.hypot(x - t.s.x, z - t.s.z)
+  assert.ok(Math.abs(distance - furthest) < .1)
+  assert.ok(forageLevel('bite', distance) > .05)
+  assert.ok(forageLevel('bite', longest) > forageLevel('plip', furthest))
+  assert.equal(t.play.press(), 'hooked')
+  assert.deepEqual(t.origins.strike, { x: t.s.x, z: t.s.z })
+})
 
 test('pike are the usual catch, and some casts bring nothing', () => {
   const random = dice(5), seen = {}, casts = 6000
@@ -318,6 +336,8 @@ test('a friend sees the whole of it in the pose, and hears it', () => {
   assert.ok(early >= 7, 'each step is told at once')
   for (const kind of ['cast', 'plip', 'reel', 'slip']) assert.ok(friend.heard.includes(kind), kind)
   assert.deepEqual(friend.heard.filter(k => k === 'bite' || k === 'strike'), ['bite', 'strike'])
+  assert.deepEqual(friend.origins.strike, { x: others[0].x, z: others[0].z })
+  assert.ok(friend.origins.bite.z < -nearest)
   assert.ok(friend.splashes.some(e => e.kind === 'rise' && Math.abs(e.y + .3) < 1e-9))
   // Nobody can say it about something else in the hand.
   const other = JSON.parse(JSON.stringify(position(s, body)))

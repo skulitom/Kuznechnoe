@@ -114,7 +114,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       wound = swim = 0
       deep = lineDown(random)
       ring('dip')
-      sound('strike', line, line.ice ? .5 : 1)
+      sound('strike', s, line.ice ? .5 : 1)
       turn('playing', { id, bend: bendOf(fight, true) })
       return 'hooked'
     }
@@ -248,9 +248,9 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       heard.set(p.slot, now)
       any = true
       const at = { x: p.floatX, z: p.floatZ }, ice = s.season === 3, y = !ice && lineOut(now) && player.waterAt(at.x, at.z)?.level
-      // The pull comes from the float or ice hole, the reel from the angler.
+      // The bite comes from the float or ice hole, the strike and reel from the rod.
       if (now === 'bite') sound('bite', at, ice ? .3 : .8)
-      if (now === 'playing') sound('strike', at, ice ? .5 : 1)
+      if (now === 'playing') sound('strike', p, ice ? .5 : 1)
       if (ice) {
         if (now === 'flying' || now === 'lifting' || now === 'back') sound('slush', at, now === 'back' ? .5 : 1)
         if (now === 'playing') sound('reel', p, .3)
