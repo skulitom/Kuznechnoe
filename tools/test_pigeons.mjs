@@ -142,6 +142,28 @@ test('seeds from a neighbour start at the window and bring pigeons down to the p
   assert.ok(life.feeding(0, 0) > 0 && life.grain.length < perHandful)
 })
 
+test('pigeons revisit a regular feeding spot after the walker returns, without creating more seeds', () => {
+  for (const handfuls of [1, 2]) {
+    const { s, life, run } = scene({ flock: false })
+    for (let i = 0; i < handfuls; i++) {
+      life.strew(shot({ seed: i + 14 }))
+      run(24)
+    }
+    s.x = 180
+    run(96)
+    s.x = 0
+    s.food = null
+    run(12)
+    const returned = life.list.filter(b => b.kind === 'pigeon' && b.mode === 'stand')
+    assert.equal(returned.length, handfuls === 2 ? 3 : 0)
+    assert.ok(returned.every(b => away(b, s) < 8))
+    assert.equal(life.grain.length, 0)
+    assert.equal(life.feeding(s.x, s.z), 0)
+    run(28)
+    assert.equal(life.list.length, 0)
+  }
+})
+
 test('pigeons notice the seeds, come over, peck, and the seeds go one by one', () => {
   const place = scene(), { life, run, s } = place
   assert.equal(place.pigeons.length, 8)

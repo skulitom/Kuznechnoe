@@ -104,6 +104,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
       if (d < far && (fresh ? plan.ledge || d > (plan.air || plan.kind === 'pigeon' ? 0 : birds[plan.kind ?? 'duck'].shy + 3) : hidden(plan, s, least))) settle(plan, s)
     }
     if (puddles && !reduced && time < wetUntil && isAbout('sparrow', s)) visitPools(s)
+    revisit(s)
     if (nest && !near(s, nest, 65)) {
       live.delete('nest')
       nest = null
@@ -502,6 +503,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
       // Peck a few times, then look round.
       if (b.peck >= 0) b.peck += dt
       if (b.bite && b.peck > .19) {
+        if (b.kind === 'pigeon') remember(b.bite)
         b.bite.eaten = true
         b.bite = null
       }
@@ -532,6 +534,31 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     return best
   }
 
+  // A single handful counts once, however many seeds the flock finds.
+  // Remember a few successful feeding places for the rest of this walk.
+  const favourites = []
+  function remember({ x, z, offer }) {
+    if (!offer || offer.tasted) return
+    offer.tasted = true
+    const i = favourites.findIndex(p => near(p, { x, z }, oneMeal))
+    const visits = i < 0 ? 0 : favourites.splice(i, 1)[0].visits
+    favourites.unshift({ x, z, visits: visits + 1 })
+    if (favourites.length > 6) favourites.pop()
+  }
+  function revisit(s) {
+    for (const p of favourites) {
+      if (!near(p, s, 60)) p.away = true
+      if (!p.away || p.visits < 2 || !near(p, s, 17) || !isAbout('pigeon', s)) continue
+      // Fresh food already has its own invitation.
+      p.away = false
+      if (live.has('regulars') || meals.some(m => m.left && near(m, p, oneMeal)) || !place(p.x, p.z, 'pigeon')) continue
+      const { x, z } = p, way = skyway([x, z], clear, random)
+      if (!way) continue
+      live.set('regulars', { id: 'regulars', kind: 'pigeon', x, z, seed: random(), members: [], way,
+        due: [time + .8, time + 1.3, time + 1.8], expect: time + 25 })
+    }
+  }
+
   // ----- Sunflower seeds -----
   // `shot` is a handful from feedPlan.js, thrown by the player or by a friend.
   function strew(shot) {
@@ -539,10 +566,10 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     let meal = meals.find(m => near(m, { x, z }, oneMeal))
     if (!meal) meals.push(meal = { id: `m${served++}`, x, z, handfuls: 0, left: 0 })
     Object.assign(meal, { x, z, last: time, handfuls: meal.handfuls + 1, seed: shot.seed })
-    const onLand = place(x, z, 'pigeon')
+    const onLand = place(x, z, 'pigeon'), offer = shot.hand == null ? {} : null
     for (const { x, z, wait, time: t, arc, turn } of seedsOf(shot)) {
       const lake = water(x, z), y = lake ? lake.level + .006 : stand(x, z) + .006
-      grain.push({ from: at, to: [x, y, z], x: at[0], y: at[1], z: at[2], wait, fall: t, time: t, arc, turn, age: 0, wet: !!lake, lost: !lake && !place(x, z, 'pigeon'), meal })
+      grain.push({ from: at, to: [x, y, z], x: at[0], y: at[1], z: at[2], wait, fall: t, time: t, arc, turn, age: 0, wet: !!lake, lost: !lake && !place(x, z, 'pigeon'), meal, offer })
     }
     if (grain.length > mostSeeds) grain.splice(0, grain.length - mostSeeds)
     if (onLand) meal.call = true
@@ -710,14 +737,14 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     if (!company || shed > 0 || scraps.length > 14 || host.food === seedId) return
     shed = between(1.8, 3.4)
     // Towards one of them, a little short of it.
-    const guest = guests[floor(random() * guests.length)], swims = birds[guest.kind].on === 'water'
+    const guest = guests[floor(random() * guests.length)], swims = birds[guest.kind].on === 'water', offer = {}
     for (let i = 0; i < 3; i++) {
       for (let go = 0; go < 5; go++) {
         const a = atan2(guest.x - host.x, guest.z - host.z) + between(-.4, .4), r = min(4.6, hypot(guest.x - host.x, guest.z - host.z)) * between(.75, 1.05), x = host.x + sin(a) * r, z = host.z + cos(a) * r
         const lake = water(x, z), swim = !!lake
         if (swim !== swims || !swim && !place(x, z)) continue
         const y = swim ? lake.level + .008 : stand(x, z) + .012, t = between(.4, .6)
-        scraps.push({ from: [host.x + sin(a) * .35, host.y + 1.05, host.z + cos(a) * .35], to: [x, y, z], x: host.x, y: host.y + 1, z: host.z, fall: t, time: t, age: 0, wet: swim, seed: random() })
+        scraps.push({ from: [host.x + sin(a) * .35, host.y + 1.05, host.z + cos(a) * .35], to: [x, y, z], x: host.x, y: host.y + 1, z: host.z, fall: t, time: t, age: 0, wet: swim, seed: random(), offer })
         break
       }
     }
@@ -770,6 +797,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
       if (f.alarm && flies) flee(f, f.alarm)
       if (f.alarm && (flies || time >= f.quiet)) f.alarm = null
       dine(f, people, dt)
+      if (f.expect && !f.fled && !f.meal && time >= f.expect) leave(f)
       const prowling = f.air || f.ledge || f.level !== undefined ? [] : cats.filter(c => hypot(c.x - f.x, c.z - f.z) < 20)
       if (f.ledge && !f.fled) {
         if (!reduced && far < 50) f.launch ??= time + 4 + 12 * f.seed
