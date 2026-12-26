@@ -106,10 +106,19 @@ export function boundInstances(mesh) {
 export function viewSlope(camera, forward) {
   camera.getWorldDirection(forward)
   const lens = camera.projectionMatrix.elements
-  const front = Math.hypot(forward.x, forward.z) - Math.abs(forward.y) / lens[5]
+  const level = Math.hypot(forward.x, forward.z), tilt = Math.abs(forward.y)
   forward.y = 0
   forward.normalize()
-  return camera.isPerspectiveCamera ? Math.max(0, front * lens[0]) : 0
+  if (!camera.isPerspectiveCamera || !level) return 0
+  // When the sled banks, a corner can reach beyond the upright picture.
+  // Project its half-width and half-height onto the level camera axes.
+  const axes = camera.matrixWorld.elements
+  if (Math.abs(axes[1]) > 1e-9) {
+    const sin = Math.abs(axes[1]) / level, cos = Math.abs(axes[5]) / level
+    const width = cos / lens[0] + sin / lens[5], height = sin / lens[0] + cos / lens[5]
+    return Math.max(0, (level - tilt * height) / width)
+  }
+  return Math.max(0, (level - tilt / lens[5]) * lens[0])
 }
 
 // Test both side planes with clearance for the full width of an object.

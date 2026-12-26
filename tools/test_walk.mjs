@@ -3516,6 +3516,59 @@ test('trees stay in view through tile crossings, turns and changes of lens', () 
   }
 })
 
+test('rapid turns keep the swaying edge of each solid crown and skip trees beyond it', () => {
+  const geometry = new THREE.InstancedBufferGeometry(), bases = [], tags = []
+  const forms = [[0, 0], [13, .25], [1, 1], [11, 2.5], [2, 4], [14, 4.5], [3, 6], [12, 7.25]]
+  const edge = 40 * Math.tan(Math.PI / 6), height = 18
+  for (const [type, kind] of forms) {
+    // Check every vertex at the widest setting, allowing lean and both wind
+    // offsets to point directly towards the picture at the same time.
+    const { position, surface } = treeShape(type).attributes
+    const h = (height - .08) / (kind < 3.5 ? 1.032 : 1.041)
+    let reach = 0
+    for (let i = 0; i < position.count; i++) {
+      const r = Math.hypot(position.getX(i), position.getZ(i)), level = Math.abs(position.getY(i))
+      const lean = level * .071 * Math.hypot(.5, .5)
+      const gust = level ** 2 * .011 * Math.hypot(1, .42)
+      const twig = surface.getZ(i) < 0 ? 0 : surface.getY(i) * .018 * Math.hypot(1, .45)
+      reach = Math.max(reach, (r * 1.18 + lean + gust) * h + twig)
+    }
+    // In either direction one crown just reaches the edge. A second stem
+    // lies within the old allowance of .57 tree heights, but well outside.
+    for (const sign of [1, -1]) for (const offset of [reach, height * .56]) {
+      bases.push(sign * (edge + offset), 0, -40 * sign, height)
+      tags.push(kind, 1, 1, .8)
+    }
+  }
+  geometry.setAttribute('base', new THREE.InstancedBufferAttribute(Float32Array.from(bases), 4))
+  geometry.setAttribute('species', new THREE.InstancedBufferAttribute(Float32Array.from(tags), 4))
+  geometry.setAttribute('treeLimit', new THREE.InstancedBufferAttribute(new Float32Array(bases.length / 4).fill(112), 1))
+  const scene = new THREE.Scene(), shade = treeShade(), camera = new THREE.PerspectiveCamera(60, 1)
+  shade.index(geometry.attributes.base, geometry.attributes.species)
+  const uniforms = { treeEye: { value: new THREE.Vector3() }, detailRadius: { value: 19 } }
+  const refresh = nearbyTrees(scene, geometry, shade, uniforms, null, '', () => 0, () => false, { forestCount: 0, range: 112 })
+  for (const zoom of [1, 4, 1]) for (const sign of [1, -1]) {
+    camera.zoom = zoom
+    camera.updateProjectionMatrix()
+    camera.position.set(sign * edge * (1 - 1 / zoom), 1.7, 0)
+    camera.rotation.set(0, sign > 0 ? 0 : Math.PI, 0, 'YXZ')
+    shade.update(camera.position)
+    refresh(camera)
+    for (const [type] of forms) {
+      const mesh = scene.children[type]
+      assert.equal(mesh.visible && mesh.geometry.instanceCount, 1, 'tree form ' + type)
+      assert.equal(mesh.geometry.attributes.base.getZ(0), -40 * sign)
+      assert.ok(Math.abs(mesh.geometry.attributes.base.getX(0)) < edge + .55 * height)
+    }
+    // Banking opens the corner of the same picture onto the second crown.
+    if (zoom === 1) {
+      camera.rotateZ(Math.PI / 4)
+      refresh(camera)
+      for (const [type] of forms) assert.equal(scene.children[type].geometry.instanceCount, 2)
+    }
+  }
+})
+
 test('rapid turns keep full tree records nearest first and upload only the visible rows', () => {
   const geometry = new THREE.InstancedBufferGeometry()
   // Start facing one pine, then turn to enough trees to outgrow the initial buffer.

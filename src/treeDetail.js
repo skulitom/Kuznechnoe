@@ -639,6 +639,27 @@ const solidTrees = foliageGLSL => ({
 // like the damp ground of alders.
 const company = kind => kind < .5 ? [.85, .02, .4, .55] : kind < 3.6 ? [.5, .06, .12, .34] : kind > 6 && kind < 6.5 ? [.9, .5, .38, .34] : [.8, .06, .7, .34]
 
+// The widest branch and the highest point of a solid tree, in tree heights.
+// Its horizontal radius holds for every rotation, including in the lake.
+function crownSize({ attributes: { position } }) {
+  let radius = 0, rise = 0
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), z = position.getZ(i)
+    radius = Math.max(radius, x * x + z * z)
+    rise = Math.max(rise, Math.abs(position.getY(i)))
+  }
+  return { radius: Math.sqrt(radius), rise }
+}
+
+// Follow treePose and solidTrees. Burial and close neighbours only make the
+// tree smaller. A gust adds at most .011 * length(vec2(1., .42)) times the
+// squared level and another .018 * length(vec2(1., .45)) metres at a twig.
+function crownReach({ radius, rise }, height, hue, tone) {
+  const width = Math.abs(.82 + .36 * hue)
+  const lean = .071 * Math.hypot(hue - .5, tone - .5)
+  return height * (radius * width + rise * lean + .012 * rise * rise) + .03
+}
+
 // Reuse the terrain's spatial index. Only rebuild the list of potential
 // trees and generate undergrowth when crossing a cell boundary.
 export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL, ground, clear, { forestCount, range }) {
@@ -655,7 +676,7 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
     mesh.frustumCulled = false
     mesh.visible = false
     scene.add(mesh)
-    return { mesh, ids: [], count: 0, changed: false }
+    return { mesh, crown: type < 4 || type > 10 ? crownSize(shape) : null, ids: [], count: 0, changed: false }
   })
   const { base, species, treeLimit } = geometry.attributes
   // A turn can change every batch at once. Fill the interleaved buffer
@@ -796,14 +817,14 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
   // comparison on the next turn. Reuse the same scratch space for all kinds.
   const order = [], distance = []
   const nearer = (a, b) => distance[a] - distance[b]
-  // What is asked about each of them in every frame, side by side: x, y, z, height, limit squared, kind and number.
+  // What is asked about each of them in every frame, side by side: x, y, z, radius, limit squared, kind and number.
   let stand = new Float64Array(0), standing = 0
-  function record(i, height, limit, kind) {
+  function record(i, radius, limit, kind) {
     const o = 7 * standing++
     stand[o] = base.getX(i)
     stand[o + 1] = base.getY(i)
     stand[o + 2] = base.getZ(i)
-    stand[o + 3] = height
+    stand[o + 3] = radius
     stand[o + 4] = limit * limit
     stand[o + 5] = kind
     stand[o + 6] = i
@@ -846,11 +867,14 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
         if (winter && leavesOnly(species.getW(i))) continue
         const limit = treeLimit.getX(i), h = base.getW(i)
         // They spread wider than a tree of the same height.
-        if (limit) record(i, 1.4 * h, limit, species.getX(i) > 11.5 ? 10 : species.getW(i) >= 0 ? 9 : h < 3 ? 8 : 7)
+        if (limit) record(i, .57 * 1.4 * h, limit, species.getX(i) > 11.5 ? 10 : species.getW(i) >= 0 ? 9 : h < 3 ? 8 : 7)
       }
       for (const i of candidates) {
         const limit = treeLimit.getX(i)
-        if (limit) record(i, base.getW(i), limit, shapeOf(species.getX(i)))
+        if (!limit) continue
+        const kind = shapeOf(species.getX(i))
+        const radius = crownReach(group[kind].crown, base.getW(i), species.getY(i), species.getZ(i))
+        record(i, radius, limit, kind)
       }
       if (winter) group[4].mesh.visible = group[5].mesh.visible = group[6].mesh.visible = false
       else undergrowth(band)
@@ -865,11 +889,7 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
     for (let o = 0; o < 7 * standing; o += 7) {
       const dx = stand[o] - eyeX, dy = stand[o + 1] - eyeY, dz = stand[o + 2] - eyeZ
       if (dx * dx + dz * dz + dy * dy > stand[o + 4]) continue
-      if (slope > 0) {
-        // Widest crown radius .37h, expanded up to 1.18x, plus
-        // lean (.053h), gusts (.02h) and clearance at screen edges.
-        if (outsideView(dx, dz, forward, slope, stand[o + 3] * .57 * padding)) continue
-      }
+      if (slope > 0 && outsideView(dx, dz, forward, slope, stand[o + 3] * padding)) continue
       const i = stand[o + 6], tree = group[stand[o + 5]]
       if (tree.ids[tree.count] !== i) {
         tree.ids[tree.count] = i
