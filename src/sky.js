@@ -2,6 +2,22 @@ import * as T from 'three'
 import { mistGLSL } from './groundMist.js'
 import { noise } from './stoneSurface.js'
 
+// Droplets linger for a little while, including a last shower before
+// the clouds open. Clear weather alone never starts a rainbow.
+export function afterStorm(s, dt) {
+  const was = s.rainbow || 0
+  if (s.season !== 1 || s.timeOfDay === 'night' || s.weather === 'snow') {
+    s.afterStorm = s.rainbow = 0
+  } else if (s.weather === 'thunderstorm') {
+    s.afterStorm = 120
+    s.rainbow = 0
+  } else if (s.afterStorm > 0) {
+    s.afterStorm = Math.max(0, s.afterStorm - dt)
+    s.rainbow = s.weather === 'clear' ? Math.min(1, was + dt / 3, s.afterStorm / 36) : 0
+  }
+  return Math.round(was * 90) !== Math.round((s.rainbow || 0) * 90)
+}
+
 // Fractal cirrus, haze at the horizon and a warm directional glow.
 export function sky(scene, overcast, season, climate) {
   const dome = new T.Mesh(
@@ -15,7 +31,7 @@ export function sky(scene, overcast, season, climate) {
       fragmentShader: `varying vec3 v; uniform float overcast; uniform vec3 season;
       uniform vec3 sunRay, zenith, horizon;
       uniform vec4 air, lightning;
-      uniform float stormTime,silver;
+      uniform float stormTime,silver,rainbow;
       ${mistGLSL}
       ${noise}
       void main(){
@@ -79,6 +95,18 @@ export function sky(scene, overcast, season, climate) {
           c+=sunColor*(.36*pow(glow,6.)+(.7*pow(glow,110.)+2.*smoothstep(.9998,.99992,glow))*(1.-cover*.86));
         }
         c=mix(rim,c,smoothstep(0.,air.w>1.5&&overcast<.5?.05:.14,h));
+        // Measure the arc about the point opposite the sun. Red is
+        // outside the primary bow, inside the fainter secondary bow.
+        if(rainbow>0. && d.y>0.){
+          float angle=degrees(acos(clamp(dot(d,-sunRay),-1.,1.)));
+          vec3 a=(angle-vec3(42.4,41.4,40.4))/vec3(.91,.88,.94);
+          vec3 b=(angle-vec3(50.6,52.1,53.6))/1.33;
+          vec3 band=exp(-a*a)+.36*exp(-b*b);
+          float veil=rainbow*smoothstep(0.,.06,h)*(.97-.38*cover);
+          float dark=smoothstep(42.,44.,angle)*(1.-smoothstep(49.,51.,angle));
+          c*=1.-.12*dark*veil;
+          c+=veil*(vec3(.49,.35,.37)*band+.035*(1.-smoothstep(40.,42.,angle)));
+        }
         // Mist around the eye also dims the foot of the sky.
         if(mist.x>0.){
           vec4 veil=groundMist(vec3(d.x,0.,d.z),vec2(0.),vec2(0.));

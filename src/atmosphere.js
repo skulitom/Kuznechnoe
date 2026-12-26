@@ -33,6 +33,7 @@ const density = { clear: 0, overcast: 0, rain: 0.0046, thunderstorm: 0.0064, sno
 
 export function atmosphere(profiles, still = false) {
   return {
+    rainbow: { value: 0 },
     freshSnow: { value: 0 },
     sunRay: { value: new T.Vector3() },
     zenith: { value: new T.Color() },
@@ -70,14 +71,15 @@ export function atmosphere(profiles, still = false) {
 // Clouds and rain affect light intensity but leave the shadow depths
 // unchanged. A new tree canopy or new decorations can also reveal water.
 export function skyUpdates(lake, shadowMap) {
-  let hour, sky, season, event, flash, power
+  let hour, sky, season, event, flash, power, bow
   return (state, brightness) => {
     const sunMoved = hour !== hourOf(state)
-    const decorations = event !== state.event
+    const decorations = event !== state.event, arc = Math.round((state.rainbow || 0) * 5)
     const level = Math.round(brightness * 3), lamps = Math.round(mains(state) * 3)
     if (decorations) shadowMap.needsUpdate = true
     if (decorations || season !== state.season) lake.refresh()
-    else if (sunMoved || sky !== state.weather || flash !== level || power !== lamps) lake.relight()
+    else if (sunMoved || sky !== state.weather || flash !== level || power !== lamps || bow !== arc) lake.relight()
+    bow = arc
     hour = hourOf(state)
     sky = state.weather
     season = state.season
@@ -95,6 +97,7 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   const cloudy = weather !== 'clear', mist = weather === 'mist'
   const rain = raining(weather), snow = weather === 'snow', storm = weather === 'thunderstorm'
   overcast.value = Number(cloudy)
+  uniforms.rainbow.value = state.rainbow || 0
   uniforms.freshSnow.value = state.freshSnow || 0
   uniforms.sunRay.value.set(...hour.sun).normalize()
   uniforms.zenith.value.setRGB(...hour.sky)

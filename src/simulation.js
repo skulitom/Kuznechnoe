@@ -1,3 +1,4 @@
+import { afterStorm } from './sky.js'
 import { settleSnow } from './snowCover.js'
 import { powered } from './powerCut.js'
 import { mouthful } from './foragePlan.js'
@@ -29,6 +30,7 @@ export function simulation(game, page) {
     page.syncSleep(friends.question)
     if (game.stirWater(dt, time)) dirty = true
     if (settleSnow(s, dt) && scene()) dirty = true
+    if (afterStorm(s, dt) && scene()) dirty = true
     const schedule = friends.schedulesBlasts
     if (game.storm.step(dt, schedule) && scene()) dirty = true
     const lit = powered(s)
