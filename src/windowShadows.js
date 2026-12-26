@@ -146,10 +146,11 @@ export const residentFragment = `
   // In a few rooms the lower half catches the changing light of a TV.
   vec3 lamplight(vec2 paneAt, vec3 bulb, float seed) {
     float side = fract(seed * 47.) - .5;
-    // Reserve the next 2.4% of rooms after the TVs, equally split
-    // between the three colours. Keep the same desk on every visit.
     float room = fract(seed * 43.);
-    bool desk = room >= .13 && room < .154;
+    // Keep the first tenth of each colour's band so the remaining
+    // desks keep their original hue. Each colour gets 0.08% of rooms.
+    float band = (room - .13) / .008;
+    bool desk = band >= 0. && band < 3. && fract(band) < .1;
     bool reading = desk || fract(seed * 89.) < .38;
     vec2 centre = reading ? vec2(sign(side) * .32, .23) : vec2(side * .6, -.36);
     vec2 d = (paneAt - centre) * vec2(abs(vResident.w), 1.);
@@ -158,8 +159,8 @@ export const residentFragment = `
     if (desk) {
       // A monitor low to one side. The colour belongs to the room.
       // Only the light it throws on the curtain changes with the game.
-      vec3 rgb = room < .138 ? vec3(.51, .105, 1.05) :
-                 room < .146 ? vec3(.045, .93, .31) : vec3(1., .054, .037);
+      vec3 rgb = band < 1. ? vec3(.51, .105, 1.05) :
+                 band < 2. ? vec3(.045, .93, .31) : vec3(1., .054, .037);
       float t = windowTime + 115. * seed;
       float screen = .8 + .08 * sin(.83 * t) + .04 * sin(2.13 * t);
       return .075 * glow + rgb * (.36 + screen * pool);
