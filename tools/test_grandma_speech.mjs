@@ -57,6 +57,54 @@ test('a later glass gets a toast instead of repeating the old hook clue', () => 
   assert.deepEqual(lines, ['askHook', 'toast'])
 })
 
+test('showing a device before tea leaves room for the invitation and skips the redundant request', () => {
+  for (const food of ['karta', 'kryuk']) {
+    const { grandma, s, lines, run } = visit()
+    s.food = food
+    assert.ok(grandma.use('show'))
+    run(5)
+    assert.deepEqual(lines, ['askQuarry'])
+    run(1)
+    assert.deepEqual(lines, ['askQuarry', 'askKettle'])
+    s.food = glass
+    assert.ok(grandma.use('tea'))
+    run(2)
+    assert.deepEqual(lines, ['askQuarry', 'askKettle', 'toast'])
+  }
+})
+
+test('an early glass, leaving, or a new morning cancels the follow-up', () => {
+  for (const next of ['tea', 'leave', 'reset']) {
+    const { grandma, s, lines, run } = visit()
+    s.food = 'kryuk'
+    assert.ok(grandma.use('show'))
+    run(1)
+    if (next === 'tea') {
+      s.food = glass
+      assert.ok(grandma.use('tea'))
+    } else if (next === 'leave') s.stairStep--
+    else grandma.fresh()
+    run(8)
+    assert.equal(lines[0], 'askQuarry')
+    assert.ok(!lines.includes('askKettle') && !lines.includes('askHook') && !lines.includes('toast'))
+  }
+})
+
+test('the workshop and a wound both allow a first visit without a greeting', () => {
+  for (const act of ['sew', 'help']) {
+    const { grandma, s, lines, run } = visit()
+    s.bleeding = act === 'help'
+    s.workshopKnown = act === 'sew'
+    assert.ok(grandma.use(act))
+    run(8.5)
+    assert.deepEqual(lines, [act, 'askKettle'])
+    s.bleeding = false
+    s.food = glass
+    assert.ok(grandma.use('tea'))
+    assert.equal(lines.at(-1), 'askHook')
+  }
+})
+
 test('only the guest whose request was confirmed hears the answer, even on a repeated frame', () => {
   let request, frame
   const host = visit({ send: text => { frame = text } })
@@ -72,6 +120,8 @@ test('only the guest whose request was confirmed hears the answer, even on a rep
   }
   host.run(.25)
   assert.deepEqual(guest.lines, ['askQuarry'])
+  for (const visitor of [guest, other, host]) visitor.run(6)
+  assert.deepEqual(guest.lines, ['askQuarry', 'askKettle'])
   assert.deepEqual(other.lines, [])
   assert.deepEqual(host.lines, [])
 })

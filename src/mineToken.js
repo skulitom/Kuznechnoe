@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { flatDepth, flatStep, furniture } from './flatPlan.js'
-import { gloss, merge, part } from './foodParts.js'
+import { studyPrinter } from './flatStudy.js'
+import { gloss, merge, part, plain } from './foodParts.js'
 import { story } from './gameMode.js'
 import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 import { inStudy } from './television.js'
@@ -10,6 +11,8 @@ const across = 4.08, depth = -3.635
 const [x, z] = stairPoint(halfWidth + across, -flatDepth - depth)
 const floor = stairBay.sill + flatStep * rise
 export const mineToken = { x, y: floor + .79, z }
+const [trayX, trayZ] = stairPoint(halfWidth + studyPrinter.x, -flatDepth - studyPrinter.d - .14)
+export const printerTray = { x: trayX, y: floor + .82, z: trayZ }
 const waiting = s => story() && !s.hasToken && inStudy(s)
 
 export function tokenTarget(s, eye, offBy) {
@@ -69,11 +72,51 @@ function tokenModel() {
   return model
 }
 
-export function tokenView(scene) {
-  let model
-  return s => {
+// The leading edge is at the origin. The rest stays inside the printer
+// until it passes through the slot, a few lines at a time.
+function paperModel() {
+  const sheet = [part(new T.BoxGeometry(.168, .001, .188), 0xf3dda9).translate(0, 0, .094)]
+  function ink(x, z, w, h, color = 0x53423b) {
+    sheet.push(part(new T.BoxGeometry(w, .0006, h), color).translate(x, .001, z))
+  }
+  ink(0, .165, .14, .012, 0x9f3925)
+  for (let i = 0; i < 7; i++) {
+    const w = .13 - .014 * (i % 3)
+    ink(.069 - w / 2, .143 - i * .013, w, .003)
+  }
+  for (let i = 0; i < 18; i++) ink(.002 - .004 * i, .026, .001 + i % 3 * .0008, .022)
+  const paper = new T.Mesh(merge(sheet), plain())
+  paper.rotation.set(-.035, -stairBay.angle, 0, 'YXZ')
+  return paper
+}
+
+export function tokenView(scene, reduced = false) {
+  let model, waking, paper, start
+  return (s, time = 0) => {
     const visible = waiting(s)
     if (visible && !model) scene.add(model = tokenModel())
     if (model) model.visible = visible
+    // The bed faces away from the desk. Wait for the first glance back.
+    const opening = visible && s.watch?.day === 1 && !s.neural
+    if (paper) paper.visible = opening
+    if (!opening) {
+      waking = false
+      return
+    }
+    if (s.seat?.woken) waking = true
+    if (!paper && waking && !s.seat && !s.seatMotion && s.pitch > -.14) {
+      const heading = Math.atan2(s.x - trayX, s.z - trayZ)
+      if (Math.cos(s.yaw - heading) > .76) {
+        scene.add(paper = paperModel())
+        start = time
+      }
+    }
+    if (!paper || start === undefined) return
+    const t = reduced ? 3 : Math.min(3, Math.max(0, (time - start) * 2.2))
+    const step = Math.floor(t)
+    const feed = .06 * (step + T.MathUtils.smoothstep(t - step, 0, .78))
+    paper.position.copy(printerTray)
+    paper.translateZ(-feed)
+    if (t === 3) start = undefined
   }
 }

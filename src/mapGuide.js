@@ -144,7 +144,7 @@ export function mapGuide(places, chart, icon, invalidate) {
       const [x, y] = chart.point(mark.x, mark.z), half = chart.textWidth(tr(...mark.name), 14) / 2 + 6
       blocked.push({ left: x - half, top: y - 40, right: x + half, bottom: y + 18 })
     }
-    const space = labelSpace(w, h, blocked)
+    const space = labelSpace(w, h, blocked), labelledPeaks = new Set()
     const focus = open || selected
     let streetLabel
     if (focus?.lines) {
@@ -179,12 +179,13 @@ export function mapGuide(places, chart, icon, invalidate) {
         n.classList.toggle('dot', !label)
         n.classList.toggle('below', !!label?.below)
         n.classList.toggle('focus', p === focus)
+        if (label && p.summit) labelledPeaks.add(p.summit)
         if (label) n.style.setProperty('--shift', label.shift + 'px')
         n.style.left = x + 'px'
         n.style.top = y + 'px'
       }
     }
-    return { space, focus, streetLabel, mark, signed }
+    return { space, focus, streetLabel, mark, signed, labelledPeaks }
   }
   return { mount, reset, layout, choose, get selected() { return selected }, focus: () => input.focus(), dismiss, get searching() { return !list.hidden } }
 }

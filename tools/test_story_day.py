@@ -112,6 +112,8 @@ def exercise(p):
     until(p, 's.mode==="walk" && !s.phone.page && Math.hypot(s.x-1206.25,s.z-86.5)<2.1')
     print('Grandma recognised an earlier discovery. Returned to the front steps with the map.')
     collect_stack(p)
+    p.click('[data-file-slip]')
+    p.wait_for_selector('dialog[open]', state='hidden')
     go(p, 437, -99, 437, -100.6, 6)
     p.keyboard.press('i')
     p.click('[data-equipped=lens]')

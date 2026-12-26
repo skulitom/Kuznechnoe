@@ -1,5 +1,5 @@
 import { heldItem } from './pocket.js'
-import { foldRoomView, chairView } from './foldRoom.js'
+import { foldRoomView, chairView, arrivalView } from './foldRoom.js'
 import { strandShots } from './strandPlay.js'
 import { strandKind } from './strandTools.js'
 import { strandView, strandMuzzle } from './strandModel.js'
@@ -22,12 +22,13 @@ import { washView } from './washHands.js'
 // Only the story has the mushroom picker and the folding room. Leave their
 // meshes out of other visits.
 function storyViews(scene, camera, reduced, prepare, floor, picker) {
-  const showSight = sightMarks()
+  const showSight = sightMarks(floor)
   const showSurvey = surveyBoxView(scene, floor, prepare, reduced)
   const showShift = shiftReaderView(scene, floor, prepare, reduced)
-  const showToken = tokenView(scene)
+  const showToken = tokenView(scene, reduced)
   const showRoom = foldRoomView(scene, reduced, prepare)
   const showChairs = chairView(scene, reduced)
+  const showArrival = arrivalView(scene, floor, reduced, prepare)
   const showSites = strandMarkers(scene, floor, prepare, reduced)
   const showCasts = strandView(scene, reduced)
   const showGrandma = grandmaView(scene, reduced, prepare)
@@ -38,7 +39,8 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
     showRoom(state, time)
     showSurvey(state, time)
     showShift(state, time)
-    showToken(state)
+    showToken(state, time)
+    showArrival(state, time)
     showSight(state, camera, others)
     showSites(state, time, camera.position.y)
     const muzzle = state.cast && strandMuzzle(camera, strandKind(state.food))

@@ -49,7 +49,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
   // Each walker hears nearby gestures. Personal replies wait for the
   // confirmation that changes this walker's bag, even on a guest's page.
   const repeat = new Map()
-  let elapsed = 0, quietUntil = 0
+  let elapsed = 0, quietUntil = 0, invitation
   function say(key, reply = false) {
     if (!speak || !story() || !reply && elapsed < quietUntil || elapsed < repeat.get(key)) return
     if (distance(s, pose) >= 3.8) return
@@ -80,6 +80,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
   function reset() {
     outing?.reset()
     repeat.clear()
+    invitation = undefined
     quietUntil = 0
     const { x, y, z, yaw } = stops.bedroom
     Object.assign(pose, { x, y, z, yaw, stop: 'bedroom', turn: 0, tilt: 0, walk: 0,
@@ -142,12 +143,18 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
     const pocket = cloth?.pocket && !before?.pocket
     if (pocket) aid.enlarge()
     changed(act, pocket)
-    // The quest clue belongs to this action even if it also unlocked the
-    // extra pocket. The handkerchief keeps her longer explanation of the gift.
-    if (act === 'tea' && elapsed < repeat.get('askHook')) return
-    const cue = act === 'tea' ? before?.tea ? 'toast' : 'askHook'
-      : act === 'show' ? 'askQuarry' : act === 'greet' ? 'askKettle' : act
+    // A visitor can skip the greeting by arriving with something in hand.
+    // Let the reply finish before offering tea to anyone still here.
+    if (act === 'tea') {
+      const speaking = elapsed < invitation || elapsed < repeat.get('askHook')
+      invitation = undefined
+      const toast = before?.tea || before?.mark
+      if (!toast || !speaking) say(toast ? 'toast' : 'askHook', true)
+      return
+    }
+    const cue = act === 'show' ? 'askQuarry' : act === 'greet' ? 'askKettle' : act
     say(cue, true)
+    if (speak && !cloth?.tea && !repeat.has('askKettle')) invitation = elapsed + (act === 'sew' ? 8 : 5.5)
   }
   function target() {
     if (!story() || s.binoculars || s.jump || s.wave || !near(null)) return
@@ -394,6 +401,13 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
       }
       const update = visible !== pose.visible
       pose.visible = visible
+      if (invitation !== undefined) {
+        if (!near(null)) invitation = undefined
+        else if (elapsed >= invitation) {
+          invitation = undefined
+          if (!tea(s)) say('askKettle', true)
+        }
+      }
       if (visible && s.quarryPulse && pose.act === 'listen' && !repeat.has('pulse')) say('pulse')
       if (visible && pose.act !== lastAct) {
         if (pose.act === 'wave' || pose.act === 'shush' || pose.act === 'stroke') say(pose.act)

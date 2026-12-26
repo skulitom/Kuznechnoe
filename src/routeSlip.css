@@ -1,0 +1,195 @@
+.routeSlip {
+  --type: #284446;
+  --dye: #943f2d;
+  --rule: #66441f61;
+  color: var(--type);
+  padding: 12px 16px 10px;
+  margin: 13px 0;
+  background: linear-gradient(116deg, #f7edcd, #f3e1b6 67%, #edd6a2);
+  border-radius: 4px;
+  text-align: left;
+  mask: radial-gradient(circle at 0 36px, transparent 6px, black 6.6px) left/51% 100% no-repeat,
+    radial-gradient(circle at 100% 36px, transparent 6px, black 6.6px) right/51% 100% no-repeat;
+}
+.routeSlip.carbon {
+  --type: #27386b;
+  --dye: #394d89;
+  --rule: #394d8966;
+  background: linear-gradient(114deg, #dee9ea, #c4d5e3);
+}
+.routeSlip .slipHead,
+.routeSlip .slipFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  color: var(--dye);
+  letter-spacing: .05em;
+  font: bold 12px/1.35 ui-monospace, monospace;
+}
+.routeSlip .slipHead {
+  border-bottom: 1px dashed var(--rule);
+  padding-bottom: 7px;
+  text-transform: uppercase;
+}
+.routeSlip .slipHead b { white-space: nowrap }
+.routeSlip .slipFoot {
+  padding-top: 7px;
+  border-top: 1px dashed var(--rule);
+  letter-spacing: 0;
+}
+.routeSlip .slipInk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px auto;
+  font-family: 'Onest Variable', sans-serif;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.routeSlip .slipInk p,
+.stampDesk p { font-size: 13px; line-height: 1.4; margin: 5px 0 0; color: inherit }
+.routeSlip .seatSeal {
+  flex: none;
+  color: var(--dye);
+  border: 3px double;
+  border-radius: 50%;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  rotate: -12deg;
+  opacity: .88;
+}
+.routeSlip .slipFoot > span:last-child { text-align: right }
+.routeSlip .slipFoot svg { max-width: 56% }
+.punchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 2px;
+}
+.punchRow i {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--rule, #a5d4da66);
+  font: 600 11px/1 monospace;
+  height: 22px;
+  position: relative;
+}
+.punchRow i.punched::before {
+  content: '';
+  box-shadow: inset 2px 2px 2px #0004;
+  background: var(--hole, #183338);
+  position: absolute;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+}
+.stampDesk {
+  --hole: #85e6ce;
+  border-top: 1px dashed #f5d59b45;
+  margin-top: 15px;
+  padding-top: 15px;
+}
+.stampDesk h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: #ffda94;
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.stampDesk h3 span { font-variant-numeric: tabular-nums; white-space: nowrap }
+.stampDesk p { color: var(--faint); margin: 10px 0 }
+.stampDesk button, .stampDesk .routePaid {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  padding: 11px;
+  margin-top: 7px;
+  border: 1px solid #a5d4da50;
+  background: #a5d4da13;
+  border-radius: 10px;
+  font-size: 14px;
+  white-space: normal;
+}
+.stampDesk button:enabled:hover { background: #a5d4da29 }
+.stampDesk :is(button, .routePaid) strong { color: var(--highlight); margin-left: auto; font-size: 13px; white-space: nowrap }
+.stampDesk .routePaid strong {
+  rotate: -6deg;
+  border: 2px solid;
+  text-transform: uppercase;
+  padding: 3px 5px;
+}
+.slipPrinter button { width: 100% }
+.notebook .paperFold {
+  flex: 0 1 auto;
+  min-height: 41px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 17px 0 54px;
+  padding: 2px 0;
+}
+.notebook [data-carbon] {
+  border-radius: 3px;
+  background: #d0ddea;
+  color: #213767;
+  font-family: 'Onest Variable', sans-serif;
+  font-weight: 650;
+  font-size: 14px;
+  gap: 10px;
+  padding: 8px 13px;
+  width: 100%;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+}
+.notebook [data-carbon] span {
+  font-family: monospace;
+  border-right: 1px dashed #394d8999;
+  padding-right: 10px;
+  white-space: nowrap;
+}
+.notebook [data-carbon]:hover { background: #b5cee3 }
+.notebook .routeSlip { margin: 2px 0 4px }
+@media (prefers-reduced-motion: no-preference) {
+  .slipPrinter .routeSlip, .notebook .routeSlip { animation: slipOut .42s ease-out }
+  .stampDesk .routePaid strong { animation: punchIn .26s ease-out }
+}
+@keyframes slipOut {
+  from { clip-path: inset(0 0 100%); transform: translateY(-10px) }
+  to { clip-path: inset(0); transform: none }
+}
+@keyframes punchIn {
+  from { transform: scale(1.65); opacity: .05 }
+  70% { transform: scale(.94) }
+}
+@media (max-width: 410px) {
+  .routeSlip { padding-inline: 12px }
+  .routeSlip .slipHead { letter-spacing: 0; font-size: 11px }
+  .routeSlip .seatSeal { width: 40px; height: 40px }
+  .routeSlip .seatSeal svg { width: 34px; height: 34px }
+  .notebook .paperFold { margin-left: 24px }
+  .notebook .pen { padding-left: 24px }
+}
+.detail .summitStamp {
+  grid-row: 1 / 3;
+  border: 3px double;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  rotate: -9deg;
+  align-self: center;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  color: #ffdc91;
+  margin-inline: 8px;
+  font: bold 13px monospace;
+}

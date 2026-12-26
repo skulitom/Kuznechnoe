@@ -1,7 +1,9 @@
 import { Vector3 } from 'three'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
+import { knowsRecorder, knowsRoute } from './questTracker.js'
 import { practiceRings, rescueRings, strandSites } from './strandSites.js'
+import { tops } from './summitPlan.js'
 import { surveyPoint } from './surveyPlan.js'
 import { bridgeEnds, bridgeFloor, crossing } from './wireCrossing.js'
 
@@ -13,7 +15,7 @@ const raised = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.target 
 
 // Use the final lens, including zoom and roll. The fog can bring even the
 // camera's far plane in close. Only the bearing and the range matter here.
-export function sightReadings(s, camera, others, width, height) {
+export function sightReadings(s, camera, others, width, height, floor) {
   if (!raised(s)) return []
   const candidates = [], readings = [], at = new Vector3()
   camera.updateWorldMatrix(true, false)
@@ -34,6 +36,14 @@ export function sightReadings(s, camera, others, width, height) {
   if (s.strandSpan) mark(bridge, 'bridge')
   else for (const post of bridgeEnds) mark(post, 'post')
   mark(surveyPoint, 'dial')
+  if (s.neural && floor) {
+    const route = knowsRoute(s.discoveries)
+    for (const { id, x, z } of tops) {
+      if (!route && !(id === 'cliff' && knowsRecorder(s.discoveries))) continue
+      if ((x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 <= 320 ** 2)
+        mark({ x, y: floor(x, z), z }, 'cairn', .65)
+    }
+  }
   if (!s.hid) for (const p of others ?? []) {
     if (!p.hid) mark(p, p.weak || p.sore > 1 ? 'help' : 'friend', 1)
   }
@@ -86,6 +96,7 @@ const symbols = {
   post: 'M0 -8V7M-5 -4H5M-5 0H5M-5 4H5',
   bridge: 'M-7 0H7M-5 -5V6M5 -5V6M-5 -5Q0 -2 5 -5',
   dial: 'M0 -6A6 6 0 1 0 .1 -6M0 -3V0L3 2',
+  cairn: 'M-7 6L-6 2H5L7 5L5 6ZM-5 2L-4 -2L3 -3L5 2M-2 -2L-2 -6L1 -7L3 -3M-1 2L0 6',
   friend: 'M0 -7A2.7 2.7 0 1 0 .1 -7M-5 6Q-5 1 0 1T5 6',
   help: 'M-2 -6H2V-2H6V2H2V6H-2V2H-6V-2H-2Z',
 }
@@ -119,7 +130,7 @@ function ruler(c, text, focal) {
   c.stroke()
 }
 
-export function sightMarks() {
+export function sightMarks(floor) {
   const plates = []
   let scale
   return (s, camera, others) => {
@@ -131,7 +142,7 @@ export function sightMarks() {
       return
     }
     const w = innerWidth, h = innerHeight, cx = Math.round(w / 2), cy = Math.round(h * .73)
-    const readings = sightReadings(s, camera, others, w, h)
+    const readings = sightReadings(s, camera, others, w, h, floor)
     for (const [i, { x, y, metres, kind }] of readings.entries()) {
       const distance = metres + tr(' м', ' m')
       const place = plates[i] ??= glass(86, 56)

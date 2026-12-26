@@ -26,7 +26,7 @@ const waterNames = [
   [1404, 946, 'Кузнечное', 'Kuznechnoe'],
 ]
 
-export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, streetLabel, mark, signed, fog }) {
+export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, streetLabel, mark, signed, labelledPeaks, fog }) {
   // What nobody has seen yet has no name either.
   const known = fog?.known ?? (() => true)
   c.lineJoin = 'round'
@@ -74,7 +74,7 @@ export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, s
     c.font = '680 12px "Onest Variable", sans-serif'
     const width = c.measureText(high).width
     if (space.reserve(u + 11 + width / 2, v, width, 14, 2)) print(high, u + 11 + width / 2, v, 0, '#5d3819', '#fffef4', 3.5)
-    if (scale < .5 || mark?.x === x && mark.z === z) continue
+    if (scale < .5 || labelledPeaks?.has(id) || mark?.x === x && mark.z === z) continue
     const text = tr(...name)
     c.font = 'italic 560 12px "Onest Variable", sans-serif'
     if (space.reserve(u, v + 17, c.measureText(text).width, 15, 2)) print(text, u, v + 17, 0, '#5d3819', '#fffef4', 3.5)

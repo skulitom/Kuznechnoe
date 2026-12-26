@@ -104,7 +104,7 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
 }
 .collectionPanel .bagArt { position: static; width: 37px; height: 37px; flex: none }
 .collectionPanel svg { flex: none }
-.collectionPanel [role=status]:not(:empty) { display: block; margin-top: 15px; color: #ffda94 }
+.collectionPanel [data-failure]:not(:empty) { display: block; margin-top: 15px; color: #ffda94 }
 @media (max-width: 520px) {
   .inventoryBag .chipCard { gap: 7px; padding: 11px }
   .inventoryBag .chipCard b { font-size: 15px }

@@ -4,6 +4,7 @@ import { titleOf } from './items.js'
 import { recyclingRate } from './pocket.js'
 import { expressAvailable } from './feeder.js'
 import { food } from './foodPlan.js'
+import { stampDesk } from './routeSlip.js'
 import { tr } from './language.js'
 
 // Coordinates survive reordering the list of openings.
@@ -86,7 +87,7 @@ export function collectionNote(s, bag, icon, bearingTo, bins = []) {
   return sent.join('')
 }
 
-export function collectionPanel(b, bag, icon, empties, s, together = false) {
+export function collectionPanel(b, bag, icon, empties, s, together = false, paid) {
   const { gear, limit } = s.overnight
   const capacity = bag.binCapacity(limit, gear)
   if (!capacity) return ''
@@ -115,5 +116,6 @@ export function collectionPanel(b, bag, icon, empties, s, together = false) {
     ${supplies.length ? `<div class="sendStacks">${supplies.map(id => `<button data-send-stack="${id}">${item(id, bag.stackSize(id))}
       <span>${fast ? tr('Срочно', 'Send now') : tr('Сдать', 'Send')}${icon(ArrowRight, 16)}</span></button>`).join('')}</div>`
       : parcels.length < capacity ? `<p>${tr('Принеси еду, находки или радиодетали.', 'Bring food, foraged supplies or loose radio parts.')}</p>` : ''}
-    <small role="status"></small></section>`
+    ${stampDesk(s, bag, paid)}
+    <small role="status" data-failure></small></section>`
 }

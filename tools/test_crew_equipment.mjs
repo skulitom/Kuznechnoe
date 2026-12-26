@@ -12,12 +12,15 @@ import { lostView } from '../src/lostModel.js'
 import { lostPlay } from '../src/lostPlan.js'
 import { mapperId } from '../src/mapperPlan.js'
 import { mineToken, tokenTarget } from '../src/mineToken.js'
-import { pocket, recyclingRate } from '../src/pocket.js'
+import { pocket, recyclingRate, stampPrice } from '../src/pocket.js'
 import { level, powerHouse } from '../src/powerHousePlan.js'
-import { dayPlan, overnight, personalFinds, questBits, questMask } from '../src/questTracker.js'
+import { clues, dayPlan, knowsRoute, overnight, personalFinds, questBits, questMask } from '../src/questTracker.js'
+import { returnStop } from '../src/returnVisit.js'
 import { shiftAt, shiftTarget } from '../src/shiftReader.js'
 import { halfWidth, stairPoint } from '../src/stairPlan.js'
 import { hookId, wireId } from '../src/strandTools.js'
+import { topOf } from '../src/summitPlan.js'
+import { summitPlay } from '../src/summits.js'
 import { installCanvas } from './pageParts.mjs'
 
 installCanvas()
@@ -96,7 +99,7 @@ function crew() {
       assert.equal(shiftTarget(s, ground, () => 0), undefined)
     }
     const capacity = () => bag.binCapacity(s.overnight.limit, s.overnight.gear)
-    return { s, bag, log, install, take, check, repair, clockIn, capacity }
+    return { s, bag, log, gate, discover, install, take, check, repair, clockIn, capacity }
   }
 }
 
@@ -174,4 +177,50 @@ test('two clients using the same collection points keep their parcels and balanc
   assert.equal(host.bag.portions('alenka'), 2)
   assert.deepEqual(open(0).bag.parcels, [])
   assert.deepEqual(open(1).bag.parcels, [])
+})
+
+test('a receipt and a notebook copy from different walkers unlock a shared route with personal fares', () => {
+  const open = crew(), host = open(0), guest = open(1), [source, destination] = bins.map(binKey)
+  const stamp = ({ bag, log, s }) => bag.stampTop('cliff', knowsRoute(log.bits), s.overnight.gear)
+  host.install()
+  host.clockIn()
+  host.take(mapperId)
+  host.bag.buyFood('alenka')
+  assert.ok(host.bag.deposit('alenka', source))
+  assert.equal(host.bag.recycle(3), 3 * recyclingRate)
+  for (const { bag } of [host, guest]) bag.nextDay()
+  host.discover()
+  assert.equal(host.log.bits & clues.receipt, 0)
+  assert.ok(host.bag.collect(destination))
+  host.discover()
+  assert.ok(guest.log.bits & clues.receipt)
+  assert.equal(guest.bag.receipt, false)
+  assert.equal(guest.bag.roubles, 0)
+  assert.deepEqual(dayPlan(guest.log.bits, guest.s, guest.bag), [])
+
+  guest.install()
+  guest.take(mapperId)
+  assert.equal(guest.bag.recycle(2, guest.s.overnight.gear), stampPrice)
+  const { x, z } = topOf('cliff')
+  Object.assign(guest.s, { x, z: z + 1, yaw: 0 })
+  const notebook = summitPlay({ s: guest.s, bag: guest.bag, player: { surface: () => 0 } })
+  assert.ok(notebook.sign(notebook.target().id))
+  assert.equal(stamp(guest), false)
+  guest.gate.discover(clues.copy)
+  assert.ok(knowsRoute(host.log.bits))
+  assert.equal(host.log.bits, guest.log.bits)
+
+  const lead = open(0), back = open(1)
+  assert.ok(knowsRoute(lead.log.bits) && knowsRoute(back.log.bits))
+  assert.deepEqual(lead.bag.signedTops, [])
+  assert.equal(stamp(lead), false)
+  assert.deepEqual(back.bag.signedTops, ['cliff'])
+  assert.ok(stamp(back))
+  for (const { bag } of [lead, back]) bag.nextDay()
+  const a = open(0).bag, b = open(1).bag
+  assert.deepEqual([a.receipt, b.receipt], [true, false])
+  assert.deepEqual([a.roubles, b.roubles], [3 * recyclingRate, 0])
+  assert.deepEqual([a.stamped, b.stamped], [[], ['cliff']])
+  assert.equal(returnStop('top-cliff', a), undefined)
+  assert.equal(returnStop('top-cliff', b)?.summit, 'cliff')
 })

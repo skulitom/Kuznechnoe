@@ -266,13 +266,17 @@ test('a companion’s discovery cannot claim another player’s personal shortcu
   assert.match(personal(), /other side/)
   bag.stitch('sew')
   assert.doesNotMatch(personal(), /other side/)
-  assert.match(personal(), /night collection/)
+  assert.doesNotMatch(personal(), /night collection/)
+  assert.match(personal(), /Restart the recorder/)
   bag.buyFood('alenka')
   assert.ok(bag.deposit('alenka', 'a', 3, true))
   bag.nextDay({ gear: true, limit: 3 })
   assert.match(questRows(questMask, { x: 1190, z: 115 }, bag).find(row => !row.done).text, /parcel/)
   assert.ok(bag.collect('b', 'alenka', true))
-  assert.deepEqual(questRows(questMask, { x: 1190, z: 115 }, bag), [])
+  const nearby = () => questRows(questMask, { x: 1190, z: 115 }, bag)
+  assert.match(nearby().find(row => !row.done).text, /recorder/)
+  assert.ok(bag.retrofit('lens'))
+  assert.deepEqual(nearby(), [])
 })
 
 test('the morning table follows shared milestones and fits a full group', t => {
@@ -340,4 +344,53 @@ test('the yard keeps its latch lead, the duty room points back to the live meter
   assert.match(leads()[0], /return line/)
   s.surveyOn = false
   assert.doesNotMatch(leads().join(' '), /return line/)
+})
+
+test('receipt first, copy first and express post give different leads with the same eventual route', t => {
+  const bag = walk(t, { neural: true, issued: true, food: { alenka: 2 } })
+  const street = { x: 1188, z: 115 }
+  const leads = (bits, place = street) => dayPlan(bits | questBits(place, bag), place, bag).map(row => row.text[1])
+  const both = clues.receipt | clues.copy
+  assert.ok(bag.deposit('alenka', 'a'))
+  assert.ok(bag.expedite() && bag.collect('b'))
+  assert.deepEqual(leads(0), ['Compare the postmarks'])
+  assert.deepEqual(leads(clues.copy), ['Try the overnight post'])
+  assert.ok(bag.deposit('alenka', 'a'))
+  bag.nextDay()
+  assert.deepEqual(leads(clues.copy)[0], 'Collect your parcel')
+  assert.ok(bag.collect('b'))
+  assert.deepEqual(leads(0), ['Check the departure point'])
+  const recorder = { x: 947, z: -1524, surveyOn: true }
+  assert.deepEqual(leads(0, recorder), ['Check the tin', 'Refit the binoculars'])
+  const hill = { x: 1193, z: -1498 }
+  assert.deepEqual(leads(0, hill), ['Check the tin'])
+  assert.deepEqual(leads(both, hill), ['Sign the notebook'])
+  assert.doesNotMatch(leads(both).join(' '), /dispatch|night collection|receipt/)
+})
+
+test('the cost and first ticket are grounded in this walker’s own signatures and wallet', t => {
+  const bag = walk(t, { neural: true, signed: ['school'] })
+  const s = { x: 1188, z: 115, discoveries: 1 | clues.copy | clues.receipt }
+  const leads = () => dayPlan(s.discoveries, s, bag).map(row => row.text[1])
+  assert.deepEqual(leads(), ['Recycle some empties'])
+  assert.ok(bag.recycle(2, true))
+  assert.deepEqual(leads(), ['Punch a ticket at a bin'])
+  assert.ok(bag.stampTop('school', true, true))
+  assert.deepEqual(leads(), [])
+})
+
+test('an earlier group fitting neither spends someone else’s refit nor hides their other bench', t => {
+  const bag = registered(t), other = registered(t)
+  const box = { x: 947, z: -1524, surveyOn: true, foldOn: true }
+  const workshop = { ...box, x: 423, z: -89 }
+  other.retrofit('lens')
+  bag.tryPair('felt')
+  const group = questBits(box, other)
+  const leads = place => dayPlan(group, place, bag).map(row => row.text[1])
+  assert.ok(leads(box).includes('Refit the binoculars'))
+  assert.ok(leads(workshop).includes('Refit the slippers'))
+  bag.retrofit('felt')
+  assert.ok(leads(box).includes('Refit the binoculars'))
+  bag.retrofit('lens')
+  assert.doesNotMatch(leads(box).join(' '), /Refit/)
 })

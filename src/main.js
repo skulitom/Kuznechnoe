@@ -29,7 +29,7 @@ import { strandKind } from './strandTools.js'
 import { strandPlay } from './strandPlay.js'
 import { dialMenu } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
-import { mapEquipped, returnLanding, returnObstacle, returnStop } from './returnVisit.js'
+import { mapEquipped, returnLanding, returnObstacle, returnStop, summitStops } from './returnVisit.js'
 import { notebookPage } from './notebookPage.js'
 import { topOf } from './summitPlan.js'
 import { looseRock } from './looseRock.js'
@@ -195,10 +195,10 @@ import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
 import { discoveryLog } from './crewSave.js'
 import { storyClock } from './storyClock.js'
-import { tokenTarget } from './mineToken.js'
+import { printerTray, tokenTarget } from './mineToken.js'
 import { hasLight } from './wornTools.js'
 import { sketchTarget } from './readSketch.js'
-import { clues, knowsWorkshop, mountQuest, overnight, questBits, questMask } from './questTracker.js'
+import { clues, knowsRoute, knowsWorkshop, mountQuest, overnight, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
 import { crew, enterGame, game, games, story } from './gameMode.js'
 import { bedside } from './flatSeats.js'
@@ -212,6 +212,8 @@ import { fireworks, grip as rocketGrip, nearbyThing } from './fireworks.js'
 import { thick, tossPlay } from './toss.js'
 import { openings } from './bins.js'
 import { binKey, collectionPanel } from './collection.js'
+import { notebookInsert, receiptPanel } from './routeSlip.js'
+import './routeSlip.css'
 import './collection.css'
 import { shiftTarget } from './shiftReader.js'
 import { withstands } from './glassPlan.js'
@@ -914,6 +916,7 @@ function pinButtons(all, choose) {
 }
 function pins() {
   const all = places.concat(
+    onFoot() ? summitStops(bag) : [],
     local.map((p, i) => ({
       ...p,
       id: 'local' + i,
@@ -932,11 +935,11 @@ function pins() {
     }
     if (onMap) {
       // Only the places somebody has come to are on the map of the story.
-      const there = p => !onFoot() || bag.visited.has(p.id) || mapper.known(...p.pose)
+      const there = p => !onFoot() || !!p.summit || bag.visited.has(p.id) || mapper.known(...p.pose)
       const equipped = mapEquipped(bag)
       for (const p of all) {
         if (!there(p)) p.node.hidden = true
-        p.node.toggleAttribute('data-teleport', equipped && bag.visited.has(p.id))
+        p.node.toggleAttribute('data-teleport', equipped && (!!p.summit || bag.visited.has(p.id)))
       }
       return { ...guide.layout(s, all.filter(there), walkSpot(), friends.shown, views.spot, views.selected, views.marked, bag.signed), ...(onFoot() && { fog: mapper.fog() }) }
     }
@@ -1283,6 +1286,7 @@ function openLocation() {
   travel({ ...view, x: position.x, z: position.z })
 }
 function travel(position, capture = false) {
+  s.passenger = null
   leave()
   startWalk({ position, capture })
 }
@@ -1383,6 +1387,11 @@ function returnTo(id, map = false) {
   const at = returnLanding(id, bag, player, friends.others)
   if (!at) return tr('Здесь пока нельзя встать.', 'No safe place to stand here right now.')
   travel({ ...at, flashlight: s.flashlight }, map)
+  const summit = returnStop(id, bag)?.summit
+  if (summit && s.mode === 'walk') {
+    s.passenger = { id: summit, yaw: at.yaw, left: 4 }
+    ambience.forage('clink', s, .65)
+  }
 }
 
 function enterMap() {
@@ -2138,11 +2147,12 @@ function collectionAvailable() {
   return s.neural && s.overnight?.gear && !s.ride && !s.jump && !s.hold && !s.onShoulders && !s.cast && s.fling === Infinity
 }
 
-function openCollection(bin) {
+function openCollection(bin, paid) {
   const source = binKey(bin)
-  dialog(collectionPanel(bin, bag, icon, tosses.empties(), s, !!crew || !!friends.others.length), 'collection')
+  dialog(collectionPanel(bin, bag, icon, tosses.empties(), s, !!crew || !!friends.others.length, paid), 'collection')
   const panel = modal.querySelector('.collectionPanel')
   modal.setAttribute('aria-label', tr('Пункт сбора', 'Collection point'))
+  if (paid) panel.querySelector('.routePaid').scrollIntoView({ block: 'nearest' })
   panel.onclick = e => {
     const button = e.target.closest('button')
     if (!button || !modal.open || turningDay) return
@@ -2155,7 +2165,18 @@ function openCollection(bin) {
     const { limit, gear } = s.overnight
     const id = button.dataset.sendStack
     const parcel = bag.parcels.find(p => p.id === button.dataset.reclaim)
-    const fail = words => { panel.querySelector('[role=status]').textContent = words }
+    const fail = words => { panel.querySelector('[data-failure]').textContent = words }
+    if (button.dataset.stamp) {
+      if (e.detail > 1) return
+      if (!bag.stampTop(button.dataset.stamp, knowsRoute(s.discoveries), gear))
+        return fail(tr('Штамп не поставлен. Деньги остались у тебя.', 'Stamp declined. Your money is still yours.'))
+      ambience.forage('clunk', bin)
+      drawPins = pins()
+      dirty = true
+      openCollection(bin, button.dataset.stamp)
+      return
+    }
+    const hadSlip = bag.receipt
     if (id) {
       if (!bag.deposit(id, source, limit, gear)) return fail(tr('Отправление не принято. Припасы остались в сумке.',
         'Dispatch failed. The supplies are still in your bag.'))
@@ -2165,6 +2186,18 @@ function openCollection(bin) {
         return fail(tr('Проверь место в сумке. Отправление осталось в баке.', 'Check your bag space. The bin still has your parcel.'))
     } else return
     const early = id && expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
+    if (!hadSlip && bag.receipt) {
+      friends.discover(clues.receipt)
+      friends.moved(true)
+      dirty = true
+      ambience.forage('rustle', bin)
+      dialog(receiptPanel(s.discoveries | clues.receipt), 'collection')
+      modal.setAttribute('aria-label', tr('Квитанция', 'Receipt'))
+      const file = modal.querySelector('[data-file-slip]')
+      file.onclick = () => modal.close()
+      file.focus({ preventScroll: true })
+      return
+    }
     modal.close()
     ambience.forage('clunk', bin)
     friends.moved(true)
@@ -2320,13 +2353,13 @@ function interact(expected) {
     tell(sign([NotebookPen], tr(...what.words)), 5400)
   } else if (kind === 'feeder') {
     if (turningDay || feederTarget(s, walkEye())?.what !== what) return
+    friends.discover(clues.meter)
     if (what === 'connect') {
       s.feederOn = true
       friends.moved(true)
       dirty = true
     } else {
       ambience.forage('clunk', at, .4)
-      if (what === 'test') friends.discover(clues.meter)
       tell(feederReading(s, bag), 5400)
     }
   } else if (kind === 'shift') {
@@ -2369,7 +2402,10 @@ function interact(expected) {
   else if (kind === 'bed') fallAsleep()
   else if (kind === 'seat') {
     const rising = !!s.seat
-    if (!player.toggleSeat(friends.others) || rising) return
+    const firstRise = s.seat?.woken && s.watch?.day === 1 && !s.hasToken && inStudy(s)
+    if (!player.toggleSeat(friends.others)) return
+    if (firstRise) ambience.forage('rustle', printerTray, .8)
+    if (rising) return
     el('status').hidden = true
     if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inStairs(s.x, s.z)) bag.unlock('bench')
     standStill()
@@ -2410,6 +2446,20 @@ function writeNotebook(by) {
   // Whoever is reading further up stays there while a friend writes.
   const place = by === 'friend' && page.scrollTop + page.clientHeight < page.scrollHeight - 8 ? page.scrollTop : null, reading = !!page && document.activeElement === page
   held.innerHTML = notebookPage({ top, level: player.surface(top.x, top.z), entries: summits.entries(id), mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
+  if (onFoot() && id === 'cliff' && bag.neural) {
+    const expanded = held.dataset.carbonOpen === 'yes'
+    held.querySelector('h2').insertAdjacentHTML('afterend', '<div class="paperFold">' + notebookInsert(expanded) + '</div>')
+    const fold = held.querySelector('.paperFold')
+    fold.onclick = e => {
+      if (turningDay || !readingNotebook() || !e.target.closest('[data-carbon]')) return
+      const show = held.dataset.carbonOpen !== 'yes'
+      if (show) friends.discover(clues.copy)
+      ambience.forage('rustle', s)
+      held.dataset.carbonOpen = show ? 'yes' : 'no'
+      fold.innerHTML = notebookInsert(show)
+      fold.querySelector('[data-carbon]').focus({ preventScroll: true })
+    }
+  }
   const lines = held.querySelector('ol')
   if (summits.entries(id).length) lines.scrollTop = place ?? lines.scrollHeight
   if (by) lines.lastElementChild.classList.add('fresh')
@@ -2870,9 +2920,14 @@ function detail(p) {
   const revisit = views.overWalk && returnStop(p.id, bag)
   const nearby = p.nearby && places.find((place) => place.id === p.nearby)
   bar.className = 'detail glass'
-  bar.innerHTML = `<button id="photo" aria-label="${tr('Увеличить картинку', 'Enlarge picture')} · ${nameOf(p)}">
-    <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${icon(Scan, 17)}</button>
-    <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}<p>${tr(p.aboutRu, p.about)}</p>
+  const picture = p.summit ? `<div class="summitStamp">${icon(Mountain, 33)}7–20</div>`
+    : `<button id="photo" aria-label="${tr('Увеличить картинку', 'Enlarge picture')} · ${nameOf(p)}">
+    <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${icon(Scan, 17)}</button>`
+  const description = !p.summit ? tr(p.aboutRu, p.about) : revisit
+    ? tr('Проезд оплачен. Действителен каждый вторник.', 'Fare paid. Valid every Tuesday.')
+    : tr('Проезд оплачен. Надень карту для поездки.', 'Fare paid. Equip your map to travel.')
+  bar.innerHTML = `${picture}
+    <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}<p>${description}</p>
     <div class="actions">
     ${onFoot() ? '' : '<button id="walkHere" class="accent pill">' + icon(Footprints, 16) + t('Walk here') + '</button>'}
     ${revisit ? '<button id="returnHere" class="accent pill">' + icon(MapPin, 16) + tr('Переместиться сюда', 'Teleport here') + '</button>' : ''}
@@ -2882,7 +2937,7 @@ function detail(p) {
       (p.stop ? '<button class="pill" id="join">' + icon(Route, 15) + tr('Маршрут', 'Route') + '</button>' : '') +
       (nearby ? '<button id="nearby" class="pill">' + icon(nearby.icon, 16) + labelOf(nearby) + '</button>' : '')}
     </div></section>${btn('close', X, 'Close place', 'round')}`
-  el('photo').onclick = () => gallery(p)
+  if (!p.summit) el('photo').onclick = () => gallery(p)
   if (el('walkHere')) el('walkHere').onclick = () => walkFrom(p)
   if (revisit) el('returnHere').onclick = () => {
     if (s.mode !== 'map' || !views.overWalk || views.selected !== p || friends.waiting || turningDay) return
@@ -4298,11 +4353,15 @@ async function start() {
     if (!journal) return
     const bits = journal.bits | found
     if (milestones === bits) return
-    const before = s.overnight
+    const before = s.overnight, routeKnown = knowsRoute(s.discoveries)
     s.discoveries = milestones = bits
     s.workshopKnown = knowsWorkshop(bits)
     s.overnight = overnight(bits)
     if (!before) return
+    if (!routeKnown && knowsRoute(bits) && modal.open && modal.querySelector('.collectionPanel [data-failure]')) {
+      const bin = tosses.opening()
+      if (bin && collectionAvailable()) openCollection(bin)
+    }
     if (!before.gear && s.overnight.gear && s.neural) tell(tr('Смена началась. Баки принимают посылки на завтра. За пустую тару платят.',
       'Clocked in. Bins now accept parcels for tomorrow. Empties earn roubles.'), 6000)
     else if (before.limit < s.overnight.limit && s.neural && s.overnight.gear)
@@ -4563,7 +4622,7 @@ async function start() {
     linked = registered
     if (!on) return
     const early = expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
-    if (modal.open && modal.classList.contains('collection')) {
+    if (modal.open && modal.classList.contains('collection') && !modal.querySelector('[data-file-slip]')) {
       const bin = tosses.opening()
       if (bin && collectionAvailable()) openCollection(bin)
       else modal.close()
@@ -4576,6 +4635,10 @@ async function start() {
       tell(feederReading(s, bag), 5200)
   }
   const update = (dt, time, now) => {
+    if (s.passenger) {
+      if (s.mode !== 'walk' || (s.passenger.left -= dt) <= 0) s.passenger = null
+      dirty = true
+    }
     if (inspector?.active) inspector.sync()
     if (friends.waiting) {
       if (wrist.active) dirty = wrist.clear()

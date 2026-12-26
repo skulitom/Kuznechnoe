@@ -5,7 +5,7 @@ import { apartment } from '../src/apartment.js'
 import { nearComputer } from '../src/computer.js'
 import { beds, flatBlocked, flatDepth, flatStep, monitor } from '../src/flatPlan.js'
 import { play } from '../src/gameMode.js'
-import { mineToken, tokenTarget, tokenView } from '../src/mineToken.js'
+import { mineToken, printerTray, tokenTarget, tokenView } from '../src/mineToken.js'
 import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
 
 const base = stairBay.sill + flatStep * rise, eye = () => base + 1.62
@@ -80,4 +80,57 @@ test('pickup requires a deliberate look from beside the desk', () => {
     assert.equal(target({ ...s, ...change }), undefined)
   assert.equal(target(study(4.5, -1.5)), undefined)
   assert.equal(target(study(3.1, -3.3)), undefined)
+})
+
+test('the printer feeds a single slip when the player turns from bed to desk', () => {
+  const scene = new T.Scene(), show = tokenView(scene)
+  const s = { ...study(...beds[0].exits[0], printerTray), watch: { day: 1 } }
+  show({ ...s, seat: { woken: true, lying: true } }, 1)
+  show({ ...s, seatMotion: {} }, 2)
+  show({ ...s, yaw: s.yaw + Math.PI }, 10)
+  assert.equal(scene.children.length, 1)
+  show(s, 11)
+  const paper = scene.children[1]
+  assert.ok(paper.visible)
+  const distance = () => paper.position.distanceTo(printerTray)
+  assert.equal(distance(), 0)
+  show(s, 11.45)
+  assert.ok(Math.abs(distance() - .06) < .001)
+  show(s, 12.5)
+  assert.ok(Math.abs(distance() - .18) < .001)
+  assert.ok(paper.position.y < printerTray.y)
+  const flat = new T.Group()
+  apartment(flat, () => new T.Texture())
+  const [x, z] = stairPoint(halfWidth, -flatDepth)
+  flat.position.set(x, base, z)
+  flat.rotation.y = -stairBay.angle
+  flat.updateMatrixWorld()
+  scene.updateMatrixWorld()
+  const aim = ray(study(...beds[0].exits[0], paper.localToWorld(new T.Vector3(0, 0, .07))))
+  assert.ok(aim.intersectObject(paper)[0].distance < aim.intersectObject(flat)[0].distance)
+  show({ ...s, stairStep: 0 }, 13)
+  assert.ok(!paper.visible)
+  show(s, 15)
+  assert.ok(paper.visible)
+  assert.ok(Math.abs(distance() - .18) < .001)
+  show({ ...s, hasToken: true }, 16)
+  assert.ok(!paper.visible)
+})
+
+test('the cue respects reduced motion and skips resumed walks, later days and Explore', () => {
+  const s = { ...study(...beds[0].exits[0], printerTray), watch: { day: 1 } }
+  for (const change of [{ watch: { day: 2 } }, { neural: true }, { hasToken: true }, null]) {
+    const scene = new T.Scene(), show = tokenView(scene)
+    if (change) show({ ...s, ...change, seat: { woken: true } }, 1)
+    show({ ...s, ...change }, 2)
+    assert.equal(scene.children.length, change?.hasToken ? 0 : 1)
+  }
+  const scene = new T.Scene(), show = tokenView(scene, true)
+  show({ ...s, seat: { woken: true } }, 1)
+  show(s, 2)
+  const paper = scene.children[1]
+  assert.ok(Math.abs(paper.position.distanceTo(printerTray) - .18) < .001)
+  play('explore')
+  show(s, 3)
+  assert.ok(!paper.visible)
 })

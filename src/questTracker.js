@@ -4,6 +4,7 @@ import { dialId, sockets, validDial } from './dialPlan.js'
 import { story } from './gameMode.js'
 import { english, tr } from './language.js'
 import { mapperId } from './mapperPlan.js'
+import { stampPrice } from './pocket.js'
 import { hookId, wireId } from './strandTools.js'
 
 // The bit numbers travel with the walk. Append new finds at the end.
@@ -16,8 +17,11 @@ const wire = 512, power = 1024, latch = 2048, room = 4096
 const span = 8192, survey = 16384, inside = 32768, fitted = 65536
 const met = 131072, feeder = 262144
 // Reading a paper is a discovery. Walking past its wall is not.
-export const clues = Object.freeze({ air: 1 << 19, call: 1 << 20, shift: 1 << 21, ice: 1 << 22, meter: 1 << 23 })
-export const questMask = 2 * clues.meter - 1
+export const clues = Object.freeze({ air: 1 << 19, call: 1 << 20, shift: 1 << 21, ice: 1 << 22, meter: 1 << 23,
+  receipt: 1 << 24, copy: 1 << 25 })
+export const knowsRecorder = bits => !!(bits & survey)
+export const knowsRoute = bits => !!(bits & clues.receipt) && !!(bits & clues.copy)
+export const questMask = 2 * clues.copy - 1
 export const previousDiscoveries = bits => bits & issued ? bits | met : bits
 
 export const morningCups = (bits, walkers) => bits & tea ? Math.min(walkers, 4) + Number(!!(bits & inside)) : 0
@@ -33,6 +37,7 @@ export function questBits(s, bag) {
   const cloth = bag.kerchief, devices = bag.noted.devices, level = bag.dial
   let bits = 0
   if (bag.issued) bits |= issued
+  if (bag.receipt) bits |= clues.receipt
   if (cloth?.met) bits |= met
   if (cloth?.tea) bits |= tea
   if (cloth?.mark) bits |= mark
@@ -81,6 +86,8 @@ const notes = {
   [clues.call]: ['Записка у почтовых ящиков', 'Note by the mailboxes'],
   [clues.shift]: ['Рисунок в дежурке', 'Duty room sketch'],
   [clues.ice]: ['Рисунок у ворот', 'Gate sketch'],
+  [clues.receipt]: ['Получить ночную квитанцию', 'Collect the night receipt'],
+  [clues.copy]: ['Прочитать второй экземпляр', 'Read the carbon copy'],
   [clues.meter]: ['Проверить счётчик', 'Check the meter'],
 }
 
@@ -96,6 +103,7 @@ function neighbourhood(s) {
   if (near(464, -110, 73)) return 'station'
   if (near(579, -113, 42)) return 'pond'
   if (near(265, -126, 59)) return 'bridge'
+  if (near(1193, -1498, 50)) return 'cliff'
   if (near(947, -1524, 86)) return 'quarry'
   return ''
 }
@@ -147,7 +155,8 @@ export function dayPlan(bits, s, bag) {
   const current = flag => !!(bits & flag)
   const on = s ? s.strandWire || s.strandPower || (s.strandA && s.strandB) : current(power)
   const open = s ? s.strandLatch : current(latch)
-  const needsShop = !current(fitted) && (bag ? !bag.fitted('lens') && !bag.fitted('felt') : true)
+  const needLens = bag ? current(survey) && bag.lenses && !bag.fitted('lens') : false
+  const needFelt = bag ? current(room) && !bag.fitted('felt') : false
   function add(task, after, detail, text = notes[task]) {
     leads.set(task, { task, after, text, detail })
   }
@@ -244,23 +253,26 @@ export function dayPlan(bits, s, bag) {
       current(latch) ? ['Снова открыть защёлку', 'Release the latch again'] : notes[latch])
     else add(room, latch, ['Вернись вниз. Теперь можно пройти под ставней.', 'Head back down. You can walk through the shutter now.'])
   }
-  if (needsShop && knows) {
-    const slippers = s?.foldOn && bag?.hasPair('felt')
-    const lens = s?.surveyOn && bag?.lenses && !(station && slippers)
-    if (area === 'quarry' && current(survey) || station && current(room) && bag?.hasPair('felt')) order.unshift(fitted)
-    if (lens || slippers || !s) add(fitted, !s ? bench : lens ? survey : room,
-      lens ? ['Открой инвентарь у включённого самописца с биноклем в сумке или на шее.',
-        'Open Inventory at the running recorder with binoculars packed or worn.']
-        : ['Открой инвентарь у включённого станка. Пригодятся войлочные тапочки.', 'Open Inventory at the running machine. Bring felt slippers.'])
-    else if (s.foldOn && !s.surveyOn) add(fitted, room,
+  if (!bag && knows && !current(fitted)) add(fitted, bench,
+    ['Осмотри вещи у работающего станка.', 'Check your equipment at the running machine.'])
+  const focusFelt = needFelt && (station || !needLens)
+  if (s && focusFelt && bag.hasPair('felt')) {
+    if (station) order.unshift(fitted)
+    add(fitted, room, s.foldOn
+      ? ['Открой инвентарь у включённого станка. Пригодятся войлочные тапочки.', 'Open Inventory at the running machine. Bring felt slippers.']
+      : ['Снова открой мастерскую и включи станок. В инвентаре появится новый шов.', 'Reopen the workshop and switch it on. Look for a new stitch in Inventory.'],
+      s.foldOn ? ['Подшить тапочки', 'Refit the slippers'] : ['Вернуть станок в строй', 'Reopen the workshop'])
+  } else if (focusFelt && s?.foldOn) {
+    add(fitted, room,
       ['В магазине одежды есть войлочные тапочки. Принеси их к работающему станку.', 'Look for felt slippers at the clothes shop. Take them to the running machine.'],
       ['Примерить войлочные тапочки', 'Try on felt slippers'])
-    else if (current(survey) && bag?.lenses) add(fitted, survey,
-      ['У работающего самописца загляни в инвентарь. Пригодится бинокль.', 'Check Inventory by the running recorder. Bring binoculars.'],
-      ['Запустить самописец', 'Restart the recorder'])
-    else if (current(room) && bag?.hasPair('felt')) add(fitted, room,
-      ['Снова открой мастерскую и включи станок. В инвентаре появится новый шов.', 'Reopen the workshop and switch it on. Look for a new stitch in Inventory.'],
-      ['Вернуть станок в строй', 'Reopen the workshop'])
+  } else if (s && needLens) {
+    if (area === 'quarry') order.unshift(fitted)
+    add(fitted, survey, s.surveyOn
+      ? ['Открой инвентарь у включённого самописца с биноклем в сумке или на шее.',
+        'Open Inventory at the running recorder with binoculars packed or worn.']
+      : ['У работающего самописца загляни в инвентарь. Пригодится бинокль.', 'Check Inventory by the running recorder. Bring binoculars.'],
+      s.surveyOn ? ['Настроить бинокль', 'Refit the binoculars'] : ['Запустить самописец', 'Restart the recorder'])
   }
   if (current(wire) && !current(span) && (!bag || own(wireId))) add(span, wire,
     ['На болотной тропе ищи красные клеммы по обе стороны воды.', 'Look for matching red contacts across the water on the marsh path.'])
@@ -268,6 +280,37 @@ export function dayPlan(bits, s, bag) {
     current(mark) ? ['Бабушка видела у карьера ящик с такой же меткой, как на платке.',
       'Grandma remembers a box at the quarry with the same mark as the handkerchief.']
       : ['На ракете указаны красные клеммы у карьера.', 'The wire rocket lists red terminals at the quarry.'])
+  if (s && bag && current(clues.receipt) && !current(clues.copy)) {
+    const close = area === 'cliff' || current(survey)
+    const task = close ? clues.copy : survey
+    if (area === 'bins' || area === 'cliff' || area === 'quarry') order.unshift(task)
+    else if (area === 'station' || area === 'yard' || area === 'flat') order.push(task)
+    else order.unshift(task)
+    if (!close) add(survey, clues.receipt,
+      ['В квитанции указан пассажир. Отправление от самописца у карьера «Ровное». На билете есть азимут.',
+        'The receipt lists a passenger. Departure from the recorder at Rovnoye quarry. The ticket gives a bearing.'],
+      ['Сверить место отправления', 'Check the departure point'])
+    else add(clues.copy, current(survey) ? survey : clues.receipt,
+      ['На билете нарисована жестянка. От самописца пройди 247 м на восток к каменной пирамидке на обрыве.',
+        'A tin is sketched on the ticket. From the recorder, head 247 m east to the cairn on the cliff.'],
+      ['Проверить жестянку', 'Check the tin'])
+  }
+  if (bag && knowsRoute(bits) && !bag.stampCount && current(issued)) {
+    if (area === 'bins' || area === 'cliff') order.unshift('stamp')
+    else order.push('stamp')
+    if (bag.signed.size) {
+      const enough = bag.roubles >= stampPrice
+      add('stamp', clues.copy, enough
+        ? ['В баке можно оплатить постоянную остановку в месте, где ты расписался. Понадобится карта.',
+          'At a bin, pay for a permanent stop where you signed. Travel with your map.']
+        : ['В баке платят за пустую упаковку. На штамп для первой остановки нужно ' + stampPrice + ' ₽.',
+          'Bins pay for empties. A stamp for your first stop costs ₽' + stampPrice + '.'],
+        enough ? ['Пробить билет в баке', 'Punch a ticket at a bin'] : ['Сдать пустую упаковку', 'Recycle some empties'])
+    } else if (area === 'cliff') add('stamp', clues.copy,
+      ['Второй экземпляр требует подпись пассажира в тетради. Подойдёт любая вершина.',
+        'The carbon copy calls for the passenger’s signature in a summit notebook. Any summit will do.'],
+      ['Расписаться в тетради', 'Sign the notebook'])
+  }
   if (!home && (brew || show || ask))
     add(0, ask ? bench : show ? hook : met,
       dark ? ['Бабушка уже спит. Вернись к ней утром.', 'Grandma is asleep. Check on her in the morning.']
@@ -281,10 +324,18 @@ export function dayPlan(bits, s, bag) {
         'The chip detected a reader on the old TV across from home. Clock in to see what it switches on.'])
   }
   const store = canStore(s, bag)
-  if (current(issued) && bag?.neural && !bag.delivered && !bag.parcel && !store) {
+  if (current(issued) && bag?.neural && !current(clues.receipt) && (!bag.delivered || current(clues.copy) || bag.expressUsed) && !bag.parcel && !store) {
     if (area === 'bins') order.unshift('dispatch')
     else order.push('dispatch')
-    add('dispatch', bag.issued ? issued : 0, ['После отметки бригады доступны баки. Оставь еду или радиодеталь в баке у телевизора. Утром проверь другой бак.',
+    if (current(clues.copy)) add('dispatch', clues.copy,
+      ['Для билета нужна квитанция. Оставь посылку в баке на ночь и утром забери из другого. Срочные не считаются.',
+        'The copy calls for a receipt. Send a parcel overnight and collect it at another bin. Express skips the night shift.'],
+      ['Дождаться ночной почты', 'Try the overnight post'])
+    else if (bag.expressUsed) add('dispatch', 0,
+      ['На срочной посылке нет ночного штампа. Оставь другую до утра и сравни.',
+        'No night stamp on the express parcel. Leave another until morning and compare.'],
+      ['Сравнить почтовые штампы', 'Compare the postmarks'])
+    else add('dispatch', bag.issued ? issued : 0, ['После отметки бригады доступны баки. Оставь еду или радиодеталь в баке у телевизора. Утром проверь другой бак.',
       'Clocking in linked the crew to the bins. Leave food or a loose radio part in the bin beside the TV. Try a different bin in the morning.'],
       ['Проверить ночной сбор', 'Try the night collection'])
   }
@@ -313,6 +364,7 @@ export function questRows(bits, s, bag) {
 
 export function dayContext(s, bag) {
   return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
+    bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.roubles >= stampPrice,
     bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.kerchief?.met, bag.kerchief?.tea, bag.kerchief?.mark, bag.kerchief?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()

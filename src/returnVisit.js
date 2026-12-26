@@ -1,3 +1,4 @@
+import { Mountain } from 'lucide'
 import { indoors } from './ambience.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
@@ -5,16 +6,23 @@ import { mapperId } from './mapperPlan.js'
 import { places } from './places.js'
 import { heldItem } from './pocket.js'
 import { stairBay, stairEntry, stairPoint } from './stairPlan.js'
+import { cairnRadius, tops } from './summitPlan.js'
 import { facing } from './walkView.js'
 
 // These are outdoor approaches. The map pin itself may be on a building,
 // across a ravine or hundreds of metres from the footpath.
 const stops = new Map(places.map(p => [p.id, p]))
+const summits = new Map(tops.map(({ id: summit, x, z, name: [shortRu, name] }) => {
+  const id = 'top-' + summit
+  return [id, { id, summit, shortRu, ru: shortRu, name, label: name, icon: Mountain, walk: [x, z], pose: [x, z], tilt: .72 }]
+}))
 const home = { id: 'home', shortRu: 'Домой', name: 'Home', walk: stairPoint(stairEntry.x, 4.5), heading: stairBay.angle * 180 / Math.PI, tilt: .05 }
 export const mapEquipped = bag => story() && bag.neural && bag.portions(mapperId) > 0 && bag.wornTools().map === mapperId
 
 function learned(id, bag) {
   if (id === home.id) return bag.kerchief?.inside ? home : undefined
+  const top = summits.get(id)
+  if (top) return bag.stamped?.includes(top.summit) ? top : undefined
   // A friend's map can reveal a pin. Only this walker's own visits count.
   if (bag.visited.has(id)) return stops.get(id)
 }
@@ -23,9 +31,14 @@ export function returnStop(id, bag) {
   if (mapEquipped(bag)) return learned(id, bag)
 }
 
+export function summitStops(bag) {
+  return story() && bag.neural ? (bag.stamped ?? []).map(id => summits.get('top-' + id)).filter(Boolean) : []
+}
+
 export function returnStops(bag) {
   if (!mapEquipped(bag)) return []
-  const list = [...bag.visited].map(id => learned(id, bag)).filter(Boolean)
+  const list = [...bag.visited].map(id => stops.get(id)).filter(Boolean)
+  list.push(...summitStops(bag))
   const label = p => tr(p.shortRu, p.name)
   list.sort((a, b) => label(a).localeCompare(label(b), tr('ru', 'en')))
   if (learned(home.id, bag)) list.unshift(home)
@@ -46,7 +59,12 @@ export function returnObstacle(s, player, health, carrying) {
 export function returnLanding(id, bag, player, others) {
   const place = returnStop(id, bag)
   if (!place) return
-  const open = (x, z) => !indoors(x, z) && others.every(p => Math.hypot(p.x - x, p.z - z) >= 1)
-  const at = player.start(...place.walk, 2, false, false, 0, open)
+  // Use the first ring around the stones so everyone faces the notebook
+  // within arm's reach, even on a summit with a steep drop on one side.
+  const [cx, cz] = place.walk
+  const open = (x, z) => (!place.summit || Math.hypot(x - cx, z - cz) > cairnRadius &&
+    Math.abs(player.surface(x, z) - player.surface(cx, cz)) < .4) &&
+    !indoors(x, z) && others.every(p => Math.hypot(p.x - x, p.z - z) >= 1)
+  const at = player.start(cx, cz, place.summit ? 1 : 2, false, false, 0, open)
   if (!at.error) return { x: at.x, z: at.z, yaw: facing(place, at), pitch: place.tilt ?? .018, stairStep: 0 }
 }

@@ -2,6 +2,7 @@ import { furniture, monitor } from './flatPlan.js'
 
 const cherry = 0x583728, dark = 0x3b2119, black = 0x1f1d20, iron = 0x2c2a2c, white = 0xf6f3ea, printer = 0xe5ddca, steel = 0xa9afaf
 const half = Math.PI / 2
+export const studyPrinter = { x: 5.23, d: -3.88 }
 
 // One wide bay of books behind sliding glass, on a deeper two-door base.
 function bookcase(kit, books) {
@@ -100,7 +101,7 @@ function desk({ box, block, cylinder, rod, oval, lathe, sheet, glaze, cushion })
       for (const [k, c] of [[1, 0x4b4747], [0.8, 0x1b191a], [0.34, 0x5d5856]]) cylinder(u, top + y, md + 0.096 + (1 - k) * 0.004, q * k, 0.005, c, half)
   }
   // Cream printer with a sheet waiting in its raised tray.
-  const px = 5.23, pd = -3.88
+  const { x: px, d: pd } = studyPrinter
   box(px, top + 0.085, pd, 0.42, 0.15, 0.27, printer)
   box(px, top + 0.15, pd - 0.02, 0.39, 0.06, 0.2, 0xefe8d8)
   box(px, top + 0.055, pd + 0.137, 0.3, 0.05, 0.012, 0x38342f)

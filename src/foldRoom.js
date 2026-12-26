@@ -4,6 +4,7 @@ import { blue, red, yellow, steel, iron, enamel, brass } from './strandFinish.js
 import { foldRoom, foldInside } from './foldRoomPlan.js'
 import { surveyPlate } from './surveyBox.js'
 import { story } from './gameMode.js'
+import { stonesOf, tops } from './summitPlan.js'
 
 const { PI, sin, cos } = Math, tau = PI * 2, sides = [-1, 1]
 const ink = 0x242625, concrete = 0xb2aa94, rust = 0x7f5033, green = 0x749184, edge = 0x3e6059
@@ -243,6 +244,75 @@ function chair() {
     )
   }
   return merge(parts)
+}
+
+function ticket() {
+  const card = new T.Shape()
+  card.moveTo(-.115, -.064).lineTo(.037, -.064).lineTo(.046, -.054).lineTo(.055, -.064)
+    .lineTo(.115, -.064).lineTo(.115, .064).lineTo(.055, .064).lineTo(.046, .054)
+    .lineTo(.037, .064).lineTo(-.115, .064).closePath()
+  const punch = new T.Path()
+  punch.absarc(.08, 0, .016, 0, tau, true)
+  card.holes.push(punch)
+  const slip = [
+    part(new T.ExtrudeGeometry(card, { depth: .003, bevelEnabled: false, curveSegments: 6 }), ivory),
+    box(-.039, .039, .004, .123, .018, .001, red),
+    box(-.056, .009, .004, .087, .008, .001, ink),
+    box(-.068, -.008, .004, .063, .005, .001, ink),
+  ]
+  for (let i = 0; i < 12; i++) slip.push(box(-.095 + .01 * i, -.038, .004, .006, .01, .001, blue))
+  return merge(slip).rotateX(-PI / 2).rotateY(.18).translate(0, .023, -.01)
+}
+
+// A short free fall and one rebound, in metres above the resting height.
+function drop(t) {
+  const g = 9.81, fall = .18, rebound = fall * .36
+  if (t < fall) return g * (fall * fall - t * t) / 2
+  const up = t - fall
+  return Math.max(0, g * up * (rebound - up / 2))
+}
+
+export function arrivalView(scene, floor, reduced, prepare) {
+  let last, item, top, start, rest, end, facing
+  return (s, time) => {
+    const next = s.passenger, fresh = next !== last
+    if (fresh) {
+      last = next
+      top = next && tops.find(t => t.id === next.id)
+    }
+    if (!top && !fresh) return
+    if (!top || !story() || s.mode !== 'walk' || !Number.isFinite(next.yaw) ||
+      (s.x - top.x) ** 2 + (s.z - top.z) ** 2 > 8 ** 2 || !fresh && time - start >= 3) {
+      item?.removeFromParent()
+      top = null
+      return
+    }
+    if (fresh) {
+      const { height, tin } = stonesOf(tops.indexOf(top)), base = floor(top.x, top.z)
+      rest = base + height + .045
+      end = base + tin.y
+      start = time
+      facing = next.yaw + PI + .28
+      if (!item) {
+        const paint = new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x170c04 })
+        prepare(paint)
+        item = new T.Mesh(merge([chair(), ticket()]).translate(0, .261, 0), paint)
+        item.raycast = () => {}
+      }
+      if (!item.parent) scene.add(item)
+      item.position.set(top.x + tin.x, rest, top.z + tin.z)
+      item.rotation.set(0, facing, 0, 'YXZ')
+      item.scale.setScalar(.59)
+    }
+    if (reduced) return
+    const age = Math.max(0, time - start), fall = Math.max(0, age - .18)
+    const shrink = T.MathUtils.smoothstep(age, 1.95, 3)
+    const sink = Math.max(0, (age - 2.66) / .34)
+    item.position.y = rest + drop(fall) + (end - rest) * sink * sink
+    item.rotation.y = facing - .28 * shrink
+    item.rotation.z = .085 * cos(fall * 12) * Math.exp(-fall * 4.5)
+    item.scale.setScalar(.59 * (1 - shrink))
+  }
 }
 
 function figure() {

@@ -94,6 +94,7 @@ const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
 
 export const recyclingRate = 5
+export const stampPrice = 10
 
 // Only stacks completely described by their id and quantity can travel.
 // Skewers have a cooking state, and burs can be fresh or dry.
@@ -105,12 +106,15 @@ function validStack(id, n) {
   return Number.isSafeInteger(n) && n > 0 &&
     (fireworks.has(id) || (looseFinds.includes(id) ? n <= handful[id] : packable.has(id) && n <= roomFor * food(id).portions))
 }
+const parcelCopy = ({ id, count, source, ready }) => ({ id, count, source, ready })
 function readParcels(data) {
   if (!story()) return []
   const parcels = []
   for (const p of Array.isArray(data.parcels) ? data.parcels : [data.parcel]) {
     if (!p || !validSource(p.source) || typeof p.ready !== 'boolean' || !validStack(p.id, p.count) || parcels.some(row => row.id === p.id)) continue
-    parcels.push({ id: p.id, count: p.count, source: p.source, ready: p.ready })
+    const parcel = parcelCopy(p)
+    if (p.ready && p.overnight === true) parcel.overnight = true
+    parcels.push(parcel)
     if (parcels.length === 4) break
   }
   return parcels
@@ -321,6 +325,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     ? { from: data.walk.from, at: data.walk.at, via: ['centre', 'shore'].filter(id => Array.isArray(data.walk.via) && data.walk.via.includes(id)) } : null
   // Your own lines in the notebooks on the tops, and which tops have one.
   const signed = known(data.signed, topIds)
+  const stamped = known(neural && data.stamped, [...signed])
   let signatures = Array.isArray(data.signatures) ? data.signatures.filter(text => readEntry(text)).slice(-mostSignatures) : []
   const climbs = Object.fromEntries(Object.entries(metres).map(([id, most]) => [id, data.climbs?.[id] > 0 && data.climbs[id] <= most ? data.climbs[id] : 0]))
   const notes = Object.fromEntries(Object.entries(noted).map(([kind, ids]) => [kind, known(data.notes?.[kind], ids)]))
@@ -356,6 +361,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   if (story() && Number.isSafeInteger(data.morning?.lost) && data.morning.lost >= 0 && data.morning.lost <= supplies.length)
     morning = { lost: data.morning.lost, kept: [...known(data.morning.kept, supplies)].slice(0, 4) }
   let parcels = readParcels(data), delivered = story() && data.delivered === true
+  let receipt = neural && data.receipt === true
   let expressUsed = story() && data.expressUsed === true
   let roubles = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
   const active = gear => story() && neural && (issued || gear === true)
@@ -415,12 +421,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // the original order, quantity and collection point available for retry.
   function transfer(parcel, amount) {
     const { id } = parcel, previous = parcels, past = delivered, before = stackSize(id), tracked = received.has(id)
+    const hadReceipt = receipt
     carry(id, amount, !!amount)
     if (amount && parcel.ready) delivered = true
+    if (amount && parcel.overnight) receipt = true
     parcels = amount ? parcels.filter(p => p !== parcel) : [...parcels, parcel]
     if (save(true)) return true
     parcels = previous
     delivered = past
+    receipt = hadReceipt
     carry(id, before, tracked)
     return false
   }
@@ -456,6 +465,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     roubles -= earned
     return 0
   }
+  function stampTop(id, unlocked, gear) {
+    if (!active(gear) || unlocked !== true || !signed.has(id) || stamped.has(id) || roubles < stampPrice) return false
+    roubles -= stampPrice
+    stamped.add(id)
+    if (save(true)) return true
+    stamped.delete(id)
+    roubles += stampPrice
+    return false
+  }
   function recycleEmpties(gear) {
     if (!active(gear)) return 0
     const before = [...meals]
@@ -479,7 +497,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!neural) hasToken = false
     layout.delete('helmet')
     expressUsed = false
-    for (const parcel of parcels) parcel.ready = true
+    // A parcel that arrived early stays an express delivery even if left until morning.
+    for (const parcel of parcels) if (!parcel.ready) {
+      parcel.ready = true
+      parcel.overnight = true
+    }
     morning = { kept: parcels.map(p => p.id), lost: atRisk().length }
     received.clear()
 
@@ -550,6 +572,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(roubles && { roubles }),
       ...(expressUsed && { expressUsed }),
       ...(delivered && { delivered }),
+      ...(receipt && { receipt }),
+      ...(stamped.size && { stamped: [...stamped] }),
       ...(received.size && { received: [...received] }),
       ...(received.size && { provisions: Object.fromEntries(findOrder.filter(savedFind).map(id => [id, savedFind(id)])) }),
       ...(layers.size && { layers: [...layers], wearing: [...wearing] }),
@@ -643,7 +667,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     reach('hills')
   }
   function sign(id, text) {
-    if (!topIds.includes(id) || !readEntry(text)) return
+    const entry = readEntry(text)
+    if (!entry || entry.old || entry.top !== id) return
     signed.add(id)
     signatures = [...signatures, text].slice(-mostSignatures)
     reach('threeTops', 'allTops')
@@ -790,10 +815,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get morning() { return morning },
     get delivered() { return delivered },
-    get parcel() { return parcels.length ? { ...parcels[0] } : null },
-    get parcels() { return parcels.map(p => ({ ...p })) },
+    get receipt() { return receipt },
+    get parcel() { return parcels.length ? parcelCopy(parcels[0]) : null },
+    get parcels() { return parcels.map(parcelCopy) },
     get roubles() { return roubles },
     get expressUsed() { return expressUsed },
+    get signedTops() { return [...signed] },
+    get stamped() { return [...stamped] },
+    get stampCount() { return stamped.size },
+    stampTop,
     stackSize, binCapacity, canDeposit, deposit, expedite, collect, recycle, recycleEmpties,
     bindForage, atRisk, nextDay,
     equipment: id => equipment.has(id),

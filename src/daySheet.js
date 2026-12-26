@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, CupSoda, House, UsersRound, Map as MapFold, MapPin, MoonStar, Sunrise } from 'lucide'
+import { ArrowUpRight, Check, CupSoda, House, UsersRound, Map as MapFold, MapPin, Mountain, MoonStar, Sunrise } from 'lucide'
 import { tr } from './language.js'
 import { crew } from './gameMode.js'
 import { dayPlan, personalFinds } from './questTracker.js'
@@ -7,6 +7,7 @@ import { dialId } from './dialPlan.js'
 import { mapEquipped, returnStops } from './returnVisit.js'
 import { titleOf } from './items.js'
 import { mapperId } from './mapperPlan.js'
+import { routeRecord } from './routeSlip.js'
 import { periodName } from './storyClock.js'
 
 export function tickets(s, bag, icon, bearingTo) {
@@ -14,7 +15,7 @@ export function tickets(s, bag, icon, bearingTo) {
   const rides = returnStops(bag).map(stop => {
     const { id, walk: [x, z] } = stop
     return `<button data-return="${id}" ${s.mode === 'walk' ? '' : 'disabled'}>
-      ${icon(id === 'home' ? House : MapPin, 18)}
+      ${icon(id === 'home' ? House : stop.summit ? Mountain : MapPin, 18)}
       <span>${tr(stop.shortRu, stop.name)}<small>${bearingTo({ x, z })}</small></span>${icon(ArrowUpRight, 16)}</button>`
   }).join('')
   const note = !mapEquipped(bag) ? tr('Закрепи карту в снаряжении для телепортации.', 'Equip the map to teleport.')
@@ -76,6 +77,7 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
       <small>${tr('Каждому по экземпляру. Твои ещё на месте.', 'One each. Yours are still there.')}</small>
       ${unclaimed.map(({ id, at }) => `<small><b>${titleOf(id)}</b> · ${at}</small>`).join('')}
     </section>` : ''}
+    ${routeRecord(s, bag, bearingTo)}
     ${collectionNote(s, bag, icon, bearingTo, bins)}
     ${tickets(s, bag, icon, bearingTo)}
     <section class="daySaves">
