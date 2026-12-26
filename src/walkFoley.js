@@ -9,6 +9,8 @@ const slots = {
   steps: [contacts * stepRows.length, stride, contactLength],
   underfoot: [contacts, stride, contactLength],
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
+  fireworks: [1, 0, 34.36],
+  cats: [1, 0, 77.885],
 }
 
 // Replace part of the patter with a heavier bed when a storm arrives.
@@ -54,6 +56,10 @@ export function walkFoley(read, random = Math.random) {
       }
     },
     prepareMeal() { ask('meal') },
+    prepareCats() { ask('cats') },
+    get cats() { return buffers.get('cats') },
+    prepareFireworks() { ask('fireworks') },
+    get fireworks() { return buffers.get('fireworks') },
     retryMissing() {
       for (const [name, buffer] of buffers) if (buffer === null) buffers.delete(name)
     },

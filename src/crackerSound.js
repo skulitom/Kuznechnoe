@@ -3,7 +3,7 @@ import { crackerKinds } from './crackerPlan.js'
 // Short synthesised sounds for the firecrackers. Everything is built from
 // the same few ingredients: a crack, a thump, and echoes off the houses.
 const rate = 32000
-const { sin, exp, min, max, PI, hypot } = Math
+const { sin, exp, min, max, PI } = Math
 
 const recipes = {
   // Head dragged along the strip, then the flare.
@@ -81,33 +81,13 @@ export function crackerLevel(kind, distance) {
   return level * f * f / (1 + distance / (reach * .11))
 }
 
-export function crackerVoice(context, master) {
-  const buffers = {}
-  // `here` names the room you are in. A wall in between muffles the bang.
-  return (kind, point, s, here) => {
-    const dx = point.x - s.x, dz = point.z - s.z, distance = hypot(dx, dz, point.up ?? 0)
-    const muffled = (here ?? null) !== (point.room ?? null), echo = point.room && recipes[kind + 'Inside'] ? kind + 'Inside' : kind
-    const level = crackerLevel(kind, distance) * (muffled ? .42 : 1)
-    if (level < .004) return
-    if (!buffers[echo]) {
-      const wave = crackerNoise(echo)
-      buffers[echo] = context.createBuffer(1, wave.length, rate)
-      buffers[echo].getChannelData(0).set(wave)
-    }
-    const source = context.createBufferSource(), volume = context.createGain(), tone = context.createBiquadFilter()
-    source.buffer = buffers[echo]
-    source.playbackRate.value = .94 + .12 * Math.random()
-    volume.gain.value = level
-    // Air and walls take the edge off a distant bang.
-    tone.type = 'lowpass'
-    tone.frequency.value = (muffled ? 900 : 15000) / (1 + distance / 70)
-    const pan = context.createStereoPanner?.()
-    if (pan) {
-      pan.pan.value = .8 * (dx * Math.cos(s.yaw) - dz * sin(s.yaw)) / max(2, distance)
-      source.connect(tone).connect(pan).connect(volume)
-    } else source.connect(tone).connect(volume)
-    volume.connect(master)
-    source.start(context.currentTime + distance / 343)
-    return source
-  }
+// Fallback for missing recordings, and for throws and underwater sounds.
+export function crackerBuffer(context, stage, kind, room) {
+  const echo = room && recipes[kind + 'Inside'] ? kind + 'Inside' : kind
+  return stage.sound('cracker' + echo, () => {
+    const wave = crackerNoise(echo)
+    const buffer = context.createBuffer(1, wave.length, rate)
+    buffer.getChannelData(0).set(wave)
+    return buffer
+  })
 }

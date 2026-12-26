@@ -3,7 +3,7 @@ import { raining } from './conditions.js'
 import { stepwise } from './frameBudget.js'
 import { catLighting, catModel, petModel, strideLength, trotLength, turnRadius } from './catModel.js'
 import { acts, angling, comfort, dash, doze, fright, interest, keen, lie, natures, offered, pastime, sees, sit, solitude, springs, stalk, stretch, stretching, wash, welcome } from './catNature.js'
-import { cries, cryKinds, cryTakes, mouthAt } from './catVoice.js'
+import { catCall, cries, cryKinds, mouthAt } from './catVoice.js'
 import { catPaths, junctions } from './catPaths.js'
 import { pathLift } from './footpaths.js'
 import { inShop } from './marketPlan.js'
@@ -86,10 +86,9 @@ function living(c, roll) {
     c.act = act
     c.news = true
   }
-  // Every friend hears the same take, so the counter picks it.
   c.utter = said => {
     c.said = said
-    c.cry = { kind: cryKinds[said % 10], take: Math.floor(said / 10) % cryTakes, t: 0 }
+    c.cry = { ...catCall(c.nature, said), t: 0 }
     c.spoke = true
   }
   c.say = (kind, hush = 16) => {
@@ -110,7 +109,7 @@ function living(c, roll) {
     c.pace = speed
     if (c.cry) {
       c.cry.t += dt
-      if (c.cry.t > 1.2 * cries[c.cry.kind].seconds / c.nature.pitch) c.cry = null
+      if (c.cry.t > 1.2 * cries[c.cry.kind].seconds / c.cry.pitch) c.cry = null
     }
     const calm = rest && !petting && speed < .05, down = calm && c.rise < .2 && (c.act === lie || c.act === doze)
     if (!c.wash) c.beat = 0
@@ -121,7 +120,7 @@ function living(c, roll) {
       ease('wash', calm && c.act === wash && c.rise < .1 ? 1 : 0, 5, dt),
       ease('stretch', calm && c.act === stretch && c.rise > .9 && rest > .6 ? 1 : 0, 4.2, dt),
       ease('tail', petting ? 0 : c.mood, 4, dt),
-      ease('mouth', c.cry ? mouthAt(c.cry.kind, c.cry.t, c.nature.pitch) : 0, 40, dt),
+      ease('mouth', c.cry ? mouthAt(c.cry.kind, c.cry.t, c.cry.pitch, c.cry.voice) : 0, 40, dt),
       ease('run', smooth(speed, 1.05, 2.3), 7, dt),
       ease('crouch', c.act === stalk && !petting ? 1 - .6 * smooth(speed, .5, 1.6) : 0, 5, dt),
       ease('wiggle', wiggle, 9, dt),
@@ -1114,7 +1113,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       if (!c.spoke) return
       c.spoke = false
       silence = 3.2
-      if (here && distance(s, c) < sight) words.push({ ...c.cry, pitch: c.nature.pitch, x: c.x, z: c.z, inside: c === nyusha || c.room !== undefined })
+      if (here && distance(s, c) < sight) words.push({ ...c.cry, x: c.x, z: c.z, inside: c === nyusha || c.room !== undefined })
     }
     for (const c of roaming) {
       if (here && distance(s, c) < sight) about = true
@@ -1266,6 +1265,8 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     get stroked() { return stroke ? all.indexOf(stroke.cat) : null },
     at: i => all[i] && { x: all[i].x, y: all[i].y + .36, z: all[i].z },
     get petting() { return !!stroke },
+    // Let the cat finish eating and settle under the hand before purring.
+    get purring() { return stroke && stroke.t >= stroke.wait + .34 ? stroke.cat : null },
     get closeMotion() { return closeMotion },
     // What the birds make of them.
     get prowling() { return roaming.map(c => ({ x: c.x, z: c.z, pace: c.pace, low: c.act === stalk && c.pace < 1.6 })) },
