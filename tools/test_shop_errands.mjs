@@ -124,3 +124,28 @@ test('weather, hour and weekday change who is out and how long people talk', () 
   assert.ok(a.level > 0 && a.pan > 0)
   assert.equal(homeHeard(event, { x: 22, z: 0, yaw: 0 }), undefined)
 })
+
+test('a guest sees Vera stop at the birch without offering a second meal to the host’s cat', () => {
+  const { ctx, run, scene } = outside('morning')
+  ctx.led = true
+  let stopped = false
+  run(20, ([vera]) => {
+    if (vera.action === 'feed') stopped = true
+    assert.equal(vera.feed, 0)
+    assert.ok(!scene.dish)
+  })
+  assert.ok(stopped && scene.people[0].path > 0)
+})
+
+test('boots rest on the drawn gravel and ignore obstacles well above the ground', () => {
+  for (const lift of [.083, .38]) {
+    const { ctx, run, scene } = outside('daytime')
+    let casts = 0
+    ctx.drawn = (x, y) => { casts++; return y + lift }
+    run(24)
+    for (const p of scene.people) {
+      assert.ok(Math.abs(p.y - ctx.surface(p.x, p.z) - (lift < .16 ? lift : 0)) < .001)
+    }
+    assert.ok(casts < 24 * 12)
+  }
+})

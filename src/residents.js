@@ -35,31 +35,52 @@ function helping(scene, prepare) {
 
 function neighboursByShop(scene, reduced, prepare) {
   const rounds = shopErrands(reduced), views = new Map()
-  let serve, elapsed = 0
+  let serve
   return (s, dt, ctx) => {
     const previous = rounds.people.length
     rounds.step(s, dt, ctx)
     if (!previous && !rounds.people.length) return false
-    elapsed += dt
-    const close = rounds.people.some(p => Math.hypot(s.x - p.x, s.z - p.z) < 25)
-    for (const { root } of views.values()) root.visible = false
+    let changed = false
+    for (const view of views.values()) {
+      if (view.root.visible && !rounds.people.includes(view.person)) {
+        view.root.visible = false
+        changed = true
+      }
+    }
     for (const p of rounds.people) {
       const distance = Math.hypot(s.x - p.x, s.z - p.z)
-      if (distance > 68 || distance < .48 && !ctx.roof && !s.sunUpper) continue
       let view = views.get(p.id)
+      if (distance > 68 || distance < .48 && !ctx.roof && !s.sunUpper) {
+        if (view?.root.visible) {
+          view.root.visible = false
+          changed = true
+        }
+        continue
+      }
       if (!view) {
         view = shopperView(p.id, reduced)
+        view.elapsed = 0
         prepare(view.root)
         scene.add(view.root)
         views.set(p.id, view)
       }
+      // A returning neighbour must be placed on this frame, even at
+      // the edge of the view where we sample the stride less often.
+      const entering = !view.root.visible || view.person !== p
+      view.elapsed += dt
+      if (!entering && distance >= 25 && view.elapsed < .065) continue
+      if (reduced && !entering && !p.reply && !view.reply && view.winter === p.winter) continue
+      view.person = p
       view.root.visible = true
-      if (close || elapsed >= .065 || !previous) view.update(p, elapsed)
+      view.update(p, view.elapsed)
+      view.elapsed = 0
+      view.reply = p.reply
+      view.winter = p.winter
+      changed = true
     }
     if (rounds.dish && views.has('vera')) serve ??= helping(scene, prepare)
     serve?.(rounds.dish, views.get('vera'), ctx)
-    if (close || elapsed >= .065 || !previous) elapsed = 0
-    return previous !== rounds.people.length || !elapsed && (!reduced || rounds.people.some(p => p.reply > 0))
+    return changed
   }
 }
 
@@ -72,6 +93,7 @@ export function residents(scene, floor, reduced, prepare, clear, drawn, cats) {
     context.surface = player.surface
     context.roof = player.onRoof
     context.others = friends.others
+    context.led = friends.led
     context.bag = bag
     context.ambience = ambience
     const atShop = shop(s, dt, context)

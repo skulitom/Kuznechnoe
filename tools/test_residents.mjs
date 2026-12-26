@@ -6,6 +6,7 @@ import { residents } from '../src/residents.js'
 import { betweenHouses } from '../src/flowerHeads.js'
 import { neighbourhoodCats } from '../src/cats.js'
 import { shopPoint } from '../src/shopPlan.js'
+import { doorX } from '../src/sunPlan.js'
 import { catPlaces } from '../src/catPlaces.js'
 import { roofField } from '../src/roofWalk.js'
 
@@ -74,4 +75,34 @@ test('a quiet walk keeps the neighbours at rest without operating doors', () => 
   s.timeOfDay = 'night'
   step()
   assert.ok(!root.visible)
+})
+
+test('a distant round redraws only when somebody comes into view, already in place', () => {
+  const { s, added, step } = walk()
+  s.timeOfDay = 'daytime'
+  ;[s.x, s.z] = shopPoint(doorX, 82)
+  for (let i = 0; i < 6; i++) assert.ok(!step())
+  assert.equal(added.length, 0)
+  ;[s.x, s.z] = shopPoint(doorX, 55)
+  assert.ok(step())
+  assert.equal(added.length, 2)
+  for (const root of added) assert.ok(root.visible && Math.hypot(root.position.x - s.x, root.position.z - s.z) < 68)
+  ;[s.x, s.z] = shopPoint(doorX, 82)
+  assert.ok(step())
+  assert.ok(!step())
+  assert.ok(added.every(root => !root.visible))
+})
+
+test('changing the clock on the spot retires the old shoppers and their props', () => {
+  const { s, scene, step } = walk()
+  for (let i = 0; i < 12 / dt; i++) step()
+  const vera = scene.getObjectByName('vera'), bite = scene.getObjectByName('Ryzhik’s breakfast')
+  assert.ok(vera.visible && bite.visible)
+  s.timeOfDay = 'daytime'
+  assert.ok(step())
+  assert.ok(!vera.visible && !bite.visible)
+  assert.ok(scene.getObjectByName('tamara').visible && scene.getObjectByName('pavel').visible)
+  s.timeOfDay = 'night'
+  assert.ok(step())
+  assert.ok(!scene.getObjectByName('tamara').visible && !scene.getObjectByName('pavel').visible)
 })

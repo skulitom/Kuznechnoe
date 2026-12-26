@@ -105,6 +105,20 @@ function next(p) {
   p.action = null
 }
 
+// The gravel sits a little above the walker's terrain. Sample it by
+// distance, and keep the fitted steps and interior on their own levels.
+function soles(p, ctx) {
+  const inside = sunFloor(p.x, p.z, false)
+  if (inside != null) return inside
+  const base = ctx.surface(p.x, p.z), level = courtFloor(p.x, p.z, base)
+  if (!ctx.drawn || level !== base || distance(p, entrance) < 2) return level
+  if (!p.ground || distance(p, p.ground) > .22 || p.time - p.ground.time > 1) {
+    const y = ctx.drawn(p.x, level, p.z)
+    p.ground = { x: p.x, z: p.z, time: p.time, lift: y > level && y < level + .16 ? y - level : 0 }
+  }
+  return level + p.ground.lift
+}
+
 // Wave back only to somebody looking this way on the same side of the
 // wall. On later walks a familiar face can prompt the first hello.
 function recognise(p, s, dt, ctx, waved) {
@@ -136,7 +150,9 @@ export function shopErrands(reduced = false) {
   }
   function step(s, dt, ctx) {
     const near = s.mode === 'walk' && distance(s, entrance) < 82
-    if (!near || reduced && (s.timeOfDay !== period || s.weather === 'thunderstorm')) {
+    // Moving the clock forward starts a new visit, even if we are still
+    // on the same step. A passing shower just shortens the current one.
+    if (!near || s.timeOfDay !== period || reduced && s.weather === 'thunderstorm') {
       if (period) clear(s)
       if (!near) return
     }
@@ -152,22 +168,22 @@ export function shopErrands(reduced = false) {
         p.loaded = p.id === 'tamara'
       }
     }
-    const wet = raining(s.weather), late = period !== s.timeOfDay || s.weather === 'thunderstorm'
+    const wet = raining(s.weather)
     const waved = !!s.wave && !waving
     waving = !!s.wave
     if (dish) {
       dish.age += dt
-      if (dish.age > 35 || wet) dish.gone = true
+      if (dish.age > 35 || wet || ctx.led) dish.gone = true
     }
     if (people.length === 2 && people.every(p => p.action === 'chat')) {
       if (!conversation) {
-        conversation = { age: 0, duration: wet || late ? 2.8 : ctx.day === 0 || ctx.day === 6 ? 23 : 15 }
+        conversation = { age: 0, duration: wet ? 2.8 : ctx.day === 0 || ctx.day === 6 ? 23 : 15 }
       }
       const before = conversation.age
       const t = conversation.age += dt
-      if (!wet && !late && t < 17 && (!before || Math.floor(t / 6) !== Math.floor(before / 6)))
+      if (!wet && t < 17 && (!before || Math.floor(t / 6) !== Math.floor(before / 6)))
         ctx.ambience.chat({ x: (people[0].x + people[1].x) / 2, z: (people[0].z + people[1].z) / 2 }, Math.floor(t / 6))
-      if (t > conversation.duration || late || wet && t > 3) for (const p of people) next(p)
+      if (t > conversation.duration || wet && t > 3) for (const p of people) next(p)
     }
     s.sunPassing = false
     for (const p of people) {
@@ -193,12 +209,14 @@ export function shopErrands(reduced = false) {
         if (p.pause > (p.id === 'tamara' ? 4 : 9)) next(p)
       } else if (action === 'feed') {
         face = food
-        p.feed = wet || late ? 0 : envelope(p.pause - .6, 2.4, .87)
+        // Only the walk leader directs Ryzhik. On a guest's own rounds
+        // Vera looks for him by the birch without dropping a second meal.
+        p.feed = wet || ctx.led ? 0 : envelope(p.pause - .6, 2.4, .87)
         if (!dish && p.feed > .97) {
           dish = { ...food, for: 'Ryzhik', age: 0 }
           ctx.ambience.forage('rustle', p, .48)
         }
-        if (p.pause > 12 || wet || late) next(p)
+        if (p.pause > (ctx.led ? 4 : 12) || wet) next(p)
       } else if (action === 'chat') {
         const other = people.find(q => q !== p)
         face = other
@@ -220,7 +238,7 @@ export function shopErrands(reduced = false) {
       const look = glance ?? face
       p.look = damp(p.look, look ? clamp(turn(aim(p, look) - p.yaw), -.77, .77) : 0, 7, dt)
       p.pitch = damp(p.pitch, face === food ? .57 : 0, 5, dt)
-      const floor = sunFloor(p.x, p.z, false) ?? courtFloor(p.x, p.z, ctx.surface(p.x, p.z))
+      const floor = soles(p, ctx)
       p.y = p.y == null ? floor : damp(p.y, floor, 12, dt)
       if (p.foot <= 0) {
         p.foot += (.75 + .47 * p.speed) / 2
@@ -232,7 +250,7 @@ export function shopErrands(reduced = false) {
     }
     if (people.every(p => p.action === 'home')) {
       gone += dt
-      if (late || gone > 95) {
+      if (s.weather === 'thunderstorm' || gone > 95) {
         if (people.every(p => distance(s, p) > 46 || cos(aim(s, p) - s.yaw) < -.1 || !ctx.clear(s.x, s.z, p.x, p.z))) {
           clear(s)
         }
