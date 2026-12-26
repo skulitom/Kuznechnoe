@@ -2,6 +2,7 @@ import { eastGrade } from './eastRidge.js'
 import { gradeFireStation } from './fireStationPlan.js'
 import { houseDistance, landCover } from './fieldPlan.js'
 import { cutExcavation } from './forestPlan.js'
+import { forestRelief } from './forestRelief.js'
 import { gradeGardens } from './gardenStreetsPlan.js'
 import { gradeHospital } from './hospitalPlan.js'
 import { sampler } from './paving.js'
@@ -62,6 +63,7 @@ export function gradeTerrain(raw, data) {
 export function walkingTerrain(raw, data) {
   const { H, bog, paved, roads } = gradeTerrain(raw, data)
   const landKind = landCover(data.areas), nearHouse = houseDistance(data.buildings)
+  forestRelief(raw, data, paved, landKind, nearHouse)
   const streams = channels(data, H, roads, cut => trailGround(data, paved, landKind, nearHouse, cut))
   return { H: streams.terrain, bog, paved, roads, streams, landKind, nearHouse }
 }
