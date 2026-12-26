@@ -101,3 +101,19 @@ export function paintShop(hire = newWorker, hands = 2) {
     close,
   }
 }
+
+// While software WebGL builds the town, a single worker can paint the
+// sheets in upload order. Take one finished bitmap per loading pause.
+// Uploading releases the bitmap. Anything beyond the budget is still
+// available to its material on first sight.
+export function stagePaint(renderer, shop, pixels = 64e6) {
+  return () => {
+    if (!pixels) return
+    const [sheet] = shop.collect(1)
+    if (!sheet) return
+    const { width, height } = sheet.image
+    if (width * height > pixels) return
+    renderer.initTexture(sheet)
+    pixels -= width * height
+  }
+}

@@ -213,7 +213,7 @@ import { outcrop } from './outcrop.js'
 import { sampler, sky, turf, plantForest, water, clamp, verges } from './landscape.js'
 import { closer, swayed } from './climbTrees.js'
 import { town, paintWith } from './model.js'
-import { paintShop } from './paintShop.js'
+import { paintShop, stagePaint } from './paintShop.js'
 
 slimText(T.ShaderChunk)
 
@@ -253,9 +253,13 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const images = pictures(limit, progress.fetching)
   const sources = images.batch(), townImages = images.batch(), landscape = images.batch()
   // The offline editions are a single file, without a second one for the workers.
-  // Drawing without a graphics card keeps every core busy as it is.
+  // On a desktop drawing in software, keep one painter alongside the
+  // terrain work. It finishes before the walk needs those cores.
   const alone = software || !!window.bundledAssets
-  const painting = alone ? null : paintShop()
+  const roomy = software && !coarse && navigator.deviceMemory >= 8
+  const paintAhead = roomy && navigator.hardwareConcurrency >= 4 && !window.bundledAssets
+  const painting = paintAhead ? paintShop(undefined, 1) : alone ? null : paintShop()
+  const nextSheet = paintAhead && painting.open ? stagePaint(renderer, painting) : null
   const digger = alone ? null : groundWorker()
   paintWith(painting)
   const assets = {}
@@ -378,6 +382,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       queue.ask()
     }
     if (!small) for (const sheet of painting?.collect() ?? []) renderer.initTexture(sheet)
+    nextSheet?.()
     if (walls?.next().done) walls = null
     images.uploadSome(renderer, [], 1)
     return breathe()
@@ -439,7 +444,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   )
   await rest()
   if (!small) prepareFacades(renderer, scene)
-  else if (software && !coarse && navigator.deviceMemory >= 8) walls = largeFacades(renderer, scene)
+  else if (roomy && !nextSheet) walls = largeFacades(renderer, scene)
   await rest()
   // Most programs are known by now. Let them compile during the planting.
   const link = parallel ? null : visiblePrograms(renderer, camera, scene, dress)

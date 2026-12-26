@@ -5,7 +5,7 @@ import { inspect } from 'node:util'
 import * as T from 'three'
 import sharp from 'sharp'
 import { barkTexture, branchAtlas } from '../src/branchAtlas.js'
-import { paintShop } from '../src/paintShop.js'
+import { paintShop, stagePaint } from '../src/paintShop.js'
 import { painters, picture } from '../src/paintWorker.js'
 import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js'
 import { pendingPaint } from '../src/latePaint.js'
@@ -219,6 +219,28 @@ test('finished sheets are handed on once, a few at a time, and never painted aga
   assert.deepEqual(work.collect(2e6), [maps[3]])
   assert.deepEqual(work.collect(2e6), [])
   assert.deepEqual(painted, [])
+})
+
+test('a software desktop stages one completed sheet per pause within its total allowance', () => {
+  const { work, workers: [worker] } = shop({ hands: 1 }), sent = [], closed = []
+  const maps = [new T.Texture(), new T.Texture(), new T.Texture(), new T.Texture()]
+  const next = stagePaint({ initTexture(map) { sent.push(map); map.onUpdate() } }, work, 3e6)
+  for (const map of maps) work.order(map, ['sheet'], () => assert.fail('painted twice'))
+  next()
+  assert.deepEqual(sent, [])
+  worker.sent.forEach(([id], i) => worker.onmessage({ data: [id, {
+    width: [2000, 3000, 1000, 500][i], height: 1000, close() { closed.push(i) },
+  }] }))
+  next()
+  assert.deepEqual(sent, [maps[0]])
+  next()
+  assert.equal(maps[1].image.width, 3000, 'an oversize sheet remains usable on demand')
+  next()
+  next()
+  assert.deepEqual(sent, [maps[0], maps[2]])
+  assert.deepEqual(closed, [0, 2])
+  assert.equal(maps[3].image.width, 500)
+  work.close()
 })
 
 test('a painter waits for its photographs, in a worker and on the page', async () => {
