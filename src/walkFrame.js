@@ -1,0 +1,69 @@
+import { widen } from './mouseLook.js'
+import { slideDoor } from './marketPlan.js'
+import { swingSunDoors } from './sunPlan.js'
+import { swingTicketDoor } from './ticketPlan.js'
+import { grocerDoor } from './grocerPlan.js'
+import { shopDoors } from './openShops.js'
+import { advancePowerDoor } from './substationPlan.js'
+import { stairDoor, apartmentDoor } from './stairPlan.js'
+import { advanceWindows } from './casements.js'
+import { settleLamps } from './flatLamps.js'
+import { advanceHouse } from './powerHousePlan.js'
+import { aboard } from './stationPlan.js'
+
+export function walkFrame({
+  s, reduced, surfaces, player, friends, ambience, bag, teacher, outing,
+  heavy, snowmen, belaying, sledding, helping, climbing, stepped,
+}) {
+  // Even while standing still, every door needs its turn before the walker tests the gaps.
+  function surroundings(dt, moving) {
+    let changed = widen(s, dt, moving, reduced)
+    if (slideDoor(s, dt, reduced)) changed = true
+    if (swingSunDoors(s, dt, reduced)) changed = true
+    if (swingTicketDoor(s, dt, reduced)) changed = true
+    if (grocerDoor.advance(s, dt, reduced)) changed = true
+    if (shopDoors.advance(s, dt, reduced)) changed = true
+    if (advancePowerDoor(s, dt, reduced, friends.others)) changed = true
+    if (stairDoor.advance(s, dt, reduced)) changed = true
+    if (apartmentDoor.advance(s, dt, reduced)) changed = true
+    if (advanceWindows(s, dt, reduced)) changed = true
+    if (settleLamps(s)) changed = true
+    if (advanceHouse(s, dt, reduced, friends.others, ambience.forage)) changed = true
+    return changed
+  }
+
+  function footfall(pace, landing) {
+    if (!landing) bag.step()
+    ambience.footfall(pace, landing, player.stand(), friends.sound, player.onRoof)
+  }
+
+  return (dt, x, z, fast, duck) => {
+    let changed = surroundings(dt, x || z)
+    if (s.hold) [x, z] = heavy.steer(x, z)
+    else if (snowmen.rolling) [x, z] = snowmen.steer(x, z)
+    if (s.offer === 'belay') [x, z] = belaying.steer(x, z)
+    // Hands need the faces of whatever stands close by.
+    surfaces.prepareNear(s.x, s.z)
+    // On a sled they steer, push and brake.
+    if (sledding?.active) {
+      if (sledding.drive(dt, x, z)) {
+        changed = true
+        friends.moved()
+      }
+      x = z = 0
+    }
+    // Whoever holds a hand down kneels, and gets up to walk.
+    if (helping.step(dt, -z, !!(x || z))) changed = true
+    if (player.step(dt, x, z, fast && !s.hold && !snowmen.rolling, footfall, duck || s.offer === 'hand', friends.others)) {
+      changed = true
+      friends.moved()
+    }
+    teacher.step(dt, x, z, fast, duck)
+    if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
+    if (climbing.step(dt)) changed = true
+    stepped()
+    if (s.swimming) bag.unlock('swim')
+    outing.step(dt)
+    return changed
+  }
+}

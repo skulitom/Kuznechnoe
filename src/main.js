@@ -223,27 +223,28 @@ import { nearComputer } from './computer.js'
 import { desktop } from './desktop.js'
 import { friendScreen } from './friendScreen.js'
 import { atComputer } from './screenPlan.js'
-import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js'
-import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
+import { powerAction, usePowerDoor } from './substationPlan.js'
+import { inShop, doorAction, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom } from './stairPlan.js'
-import { advanceWindows, windowAction } from './casements.js'
-import { lampInView, settleLamps, toggleLamp } from './flatLamps.js'
+import { windowAction } from './casements.js'
+import { lampInView, toggleLamp } from './flatLamps.js'
 import { flatStep } from './flatPlan.js'
 import { shopAt, shopDoors, standingOpen } from './openShops.js'
-import { advanceHouse, helmets, houseAction, phoneAt, powerHouse, useHouse } from './powerHousePlan.js'
+import { helmets, houseAction, phoneAt, powerHouse, useHouse } from './powerHousePlan.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
-import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
-import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunStatus, sunPacks, rocketStand } from './sunPlan.js'
+import { inTicketOffice, ticketAction, useTicketDoor } from './ticketPlan.js'
+import { inSunShop, sunAction, useSunDoor, sunStatus, sunPacks, rocketStand } from './sunPlan.js'
 import { createWorld } from './world.js'
 import { journey } from './journey.js'
 import { routePlayer } from './routePlayer.js'
 import { clamp, sampler } from './landscape.js'
 import { eyeHeight, walker } from './walk.js'
+import { walkFrame } from './walkFrame.js'
 import { under } from './dive.js'
 import { splashWatch } from './splash.js'
 import { oldWest } from './hikePlan.js'
 import { oldEast, oldNorth, oldSouth } from './outskirts.js'
-import { captureMouse, mouseLook, walkLens, widen } from './mouseLook.js'
+import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
 import { touchWalk } from './touchWalk.js'
 import { viewGestures } from './viewGestures.js'
 import { touchLook } from './touch.js'
@@ -3403,16 +3404,20 @@ function navigate() {
   // A knock at the table moves the mouse as well. Whoever really takes it finds the buttons again.
   let nudged = 0
   window.addEventListener('pointermove', e => { if (padded && (nudged += Math.abs(e.movementX) + Math.abs(e.movementY)) > 80) playWith(false) }, true)
-  function footfall(pace, landing) {
-    if (!landing) bag.step()
-    ambience.footfall(pace, landing, player.stand(), friends?.sound, player.onRoof)
-  }
+  const walk = walkFrame({
+    s, reduced, surfaces: world?.surfaces, player, friends, ambience, bag, teacher, outing,
+    heavy, snowmen, belaying, sledding, helping, climbing,
+    stepped() {
+      touch.stepped()
+      if (syncJump.shown !== thumbs()) syncJump()
+    },
+  })
   return (dt) => {
     readPad(dt)
     if (route || modal.open) return
     const { x: across, z: along, turn } = keys.sample(dt)
-    let x = across + touch.move[0] + pad.move[0]
-    let z = along + touch.move[1] + pad.move[1]
+    const x = across + touch.move[0] + pad.move[0]
+    const z = along + touch.move[1] + pad.move[1]
     const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
     if (turn && s.mode !== 'map') {
       s.yaw += turn * dt
@@ -3420,46 +3425,9 @@ function navigate() {
     }
     if (s.mode === 'walk') {
       if ((x || z) && paused()) strolled += dt
-      if (widen(s, dt, x || z, reduced)) dirty = true
-      if (slideDoor(s, dt, reduced)) dirty = true
-      if (swingSunDoors(s, dt, reduced)) dirty = true
-      if (swingTicketDoor(s, dt, reduced)) dirty = true
-      if (grocerDoor.advance(s, dt, reduced)) dirty = true
-      if (shopDoors.advance(s, dt, reduced)) dirty = true
-      if (advancePowerDoor(s, dt, reduced, friends.others)) dirty = true
-      if (stairDoor.advance(s, dt, reduced)) dirty = true
-      if (apartmentDoor.advance(s, dt, reduced)) dirty = true
-      if (advanceWindows(s, dt, reduced)) dirty = true
-      if (settleLamps(s)) dirty = true
-      if (advanceHouse(s, dt, reduced, friends.others, ambience.forage)) dirty = true
       const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun') || keys.has('padRun') || keys.has('stride')
       const duck = keyboard.ctrlHeld() || keys.has('c') || keys.has('padDuck') || keys.has('touchCrouch')
-      if (s.hold) [x, z] = heavy.steer(x, z)
-      else if (snowmen.rolling) [x, z] = snowmen.steer(x, z)
-      if (s.offer === 'belay') [x, z] = belaying.steer(x, z)
-      // Hands need the faces of whatever stands close by.
-      world.surfaces.prepareNear(s.x, s.z)
-      // On a sled they steer, push and brake.
-      if (sledding?.active) {
-        if (sledding.drive(dt, x, z)) {
-          dirty = true
-          friends.moved()
-        }
-        x = z = 0
-      }
-      // Whoever holds a hand down kneels, and gets up to walk.
-      if (helping.step(dt, -z, !!(x || z))) dirty = true
-      if (player.step(dt, x, z, fast && !s.hold && !snowmen.rolling, footfall, duck || s.offer === 'hand', friends.others)) {
-        dirty = true
-        friends.moved()
-      }
-      teacher.step(dt, x, z, fast, duck)
-      if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
-      if (climbing.step(dt)) dirty = true
-      touch.stepped()
-      if (syncJump.shown !== thumbs()) syncJump()
-      if (s.swimming) bag.unlock('swim')
-      outing.step(dt)
+      if (walk(dt, x, z, fast, duck)) dirty = true
       return
     }
     if (s.offer === 'hand') helping.cancel()
