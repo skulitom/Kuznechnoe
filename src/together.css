@@ -47,6 +47,24 @@
 @keyframes calling {
   to { box-shadow: 0 0 0 3px #ffd37a; }
 }
+/* The disc turns over and shows what they have just done. */
+.playerNumber svg {
+  stroke-width: 2.4;
+}
+.marked .playerNumber {
+  animation: marked .3s ease-out;
+}
+@keyframes marked {
+  from { transform: rotateY(90deg); }
+}
+/* What goes on for longer stands beside the number. */
+#company .mark {
+  display: grid;
+  color: var(--sun);
+}
+#company .mark:empty {
+  display: none;
+}
 /* Their connection is being mended. */
 #company > .away {
   opacity: .45;
@@ -132,6 +150,10 @@
     display: grid;
     justify-items: center;
     gap: 1px;
+  }
+  #company .mark {
+    grid-row: 1;
+    grid-column: 2;
   }
   #company b {
     font-size: 11px;

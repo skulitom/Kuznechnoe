@@ -1,20 +1,21 @@
 import { tr } from './language.js'
 
-// What a climber notices: the sounds of hands and boots, tired arms, and a few words the first
-// times. The climbing itself is in climb.js and walk.js.
+// What a climber notices: the sounds of hands and boots, and tired arms. Only the keys are put into
+// words, the first times. The climbing itself is in climb.js and walk.js.
 const { max, min, random, round } = Math
 // Weaker than this the arms shake and the breath gets loud.
 export const tired = .32
 
-export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = () => {}, unlock = () => {}, log = () => {}, hand = () => 'keys', moved = () => {} }) {
+export function climbPlay({ s, player, sound = () => {}, hint = () => {}, strain = () => {}, live = () => {}, unlock = () => {}, log = () => {}, hand = () => 'keys', moved = () => {} }) {
   let breath = 0, silent = 0, shown = 1, from = null, asked = 0, below
   // `limb` is the hand or boot that has just arrived somewhere.
   function tell(kind, limb) {
     if (kind === 'tight') {
-      if (!silent) hint('tight', tr('Верёвка не пускает дальше: держитесь ближе к ней', 'The rope lets you go no further that way. Stay closer to its line'), 3000, 3)
-      return void (silent = 6)
+      // The braid creaks as it draws the climber back.
+      if (!silent) sound('cord', s)
+      return void (silent = 1.6)
     }
-    if (kind === 'live') return hint('live', tr('Здесь высокое напряжение. Сюда не лезут', 'High voltage. Nobody climbs here'), 3000, 3)
+    if (kind === 'live') return live()
     log(kind, limb)
     if (kind === 'hold' || kind === 'foot') return sound(limb.pole ? 'rung' : limb.cord ? 'cord' : limb.bark ? 'bark' : kind === 'hold' ? 'hold' : 'toe', s, .55 + .45 * random())
     moved()
@@ -22,16 +23,19 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
       sound('hold', s)
       from ??= player.surface(s.x, s.z) + s.jump
       hint('climb', {
-        touch: tr('Ведите стик вверх, чтобы лезть. «Рывок» — прыгнуть, куда он показывает, «Слезть» — отпустить', 'Push the stick up to climb. Leap goes where it points, Let go drops'),
-        pad: tr('Стик вверх — лезть, A с направлением — рывок, B — отпустить', 'Push the stick up to climb. A with a direction leaps, B lets go'),
-        keys: tr('W — лезть, пробел с направлением — рывок, C — отпустить', 'W climbs, Space with a direction leaps, C lets go'),
-      }[hand()], 6500, 2)
+        touch: tr('Стик вверх — лезть', 'Stick up to climb'),
+        pad: tr('Стик вверх — лезть · A — рывок · B — отпустить', 'Stick up to climb · A to leap · B to let go'),
+        keys: tr('W — лезть · Пробел — рывок · C — отпустить', 'W climb · Space leap · C let go'),
+      }[hand()], 5000, 2)
     } else if (kind === 'over') sound('heave', s)
     else if (kind === 'leap') sound('heave', s, .7)
     else if (kind === 'kick') sound('kick', s, .7 + .3 * random())
-    else if (kind === 'hang') hint('hang', tr('Повисите в петле, пока руки не отдохнут', 'Hang in a loop of the rope until your arms have rested'), 3600, 2)
-    else if (kind === 'weak') say(tr('На рывок сил уже нет', 'Your arms are too tired to leap'), 1800)
-    else if (kind === 'spent') hint('spent', tr('Дайте рукам отдохнуть пару секунд', 'Give your arms a moment to rest'), 2400, 3)
+    else if (kind === 'hang') sound('cord', s, .8)
+    else if (kind === 'weak' || kind === 'spent') {
+      // The arms want to and cannot. The ring that shows their strength says the same.
+      sound('pant', s)
+      strain()
+    }
     else if (kind === 'slip') sound('slip', s)
     else if (kind === 'scrape') sound('slip', s, .8)
     else if (kind === 'rush') sound('rush', s)
@@ -39,7 +43,7 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
     else if (kind === 'flat') sound('thud', s)
     else if (kind === 'fall') {
       sound('slip', s)
-      say(tr('Руки не выдержали', 'Your arms gave out'), 2200)
+      strain()
     }
   }
   // Somewhere to climb down right ahead. Looking for it takes a moment, so a walker who is on the
@@ -57,19 +61,23 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, say = 
     silent = max(0, silent - dt)
     // Only somebody who jumps at a wall wants to get up there.
     if (s.smooth && s.jump && !silent) {
-      silent = 6
-      hint('smooth', tr('Стенку не взять. Поищите уступ пониже или обходной путь', 'This wall is too much. Look for a lower ledge or a way round'), 3200, 3)
+      silent = 1.6
+      // The hands find nothing there and slide off.
+      sound('slip', s, .45)
     }
     let changed = false
     if (s.climb) {
-      if (s.climb.rope && s.climb.stuck > .6 && s.climb.lift < 0) hint('ropeEnd', tr('Верёвка кончилась. Спрыгните или лезьте обратно', 'This is the end of the rope. Let go, or climb back up'), 3600, 3)
+      // The boots feel for another knot below the last one.
+      if (s.climb.rope && s.climb.stuck > .6 && s.climb.lift < 0 && !silent) {
+        silent = 2.4
+        sound('kick', s, .5)
+      }
       if (s.arms < tired) {
         breath -= dt
         if (breath <= 0) {
           breath = 1.1 + 1.3 * s.arms / tired
           sound('pant', s, .6 + .6 * (1 - s.arms / tired))
         }
-        hint('tired', tr('Руки устали. Встаньте поудобнее и передохните', 'Your arms are tired. Find a good foothold and rest'), 4200, 2)
       }
     } else if (!player.climbing && !s.jump) from = null
     // The mark by the crosshair follows the arms in small steps.

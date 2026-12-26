@@ -60,6 +60,11 @@
   padding: 0 13px;
   font-size: 13px;
 }
+/* No room for another line. */
+#app.sketchFull #rubber {
+  color: #152d30;
+  background: var(--sun);
+}
 #draw svg {
   color: var(--crayon);
 }

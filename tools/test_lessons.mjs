@@ -130,7 +130,7 @@ test('a newcomer meets one lesson at a time, and none that they have done alread
   p.act(130, { push: 1 })
   const [walk, look, run, phone, ...more] = p.page.seen
   assert.match(walk, /WASD/)
-  assert.match(look, /мыш/)
+  assert.match(look, /^Мышь/)
   assert.match(run, /Shift/)
   assert.match(phone, /^Q /)
   assert.ok(more.some(line => /^M /.test(line)), more.join(' | '))
@@ -156,7 +156,7 @@ test('friends hear once that they can draw on the map, and nobody who walks alon
   assert.deepEqual(p.page.seen, [], 'first there is a friend to look at')
   p.act(30, { push: 1 })
   assert.equal(p.page.seen.length, 1)
-  assert.match(p.page.seen[0], /^M .*рисовать/)
+  assert.match(p.page.seen[0], /^M — рисовать/)
   // On the map they see the pen.
   p.teacher.did('map')
   p.act(900, { push: 1 })
@@ -189,7 +189,7 @@ test('pushing against something in reach of the hands teaches the jump, once', (
   p.act(.4, { push: 1, pace: 0 })
   assert.equal(p.page.text, '')
   p.act(.4, { push: 1, pace: 0 })
-  assert.match(p.page.text, /залезть.*пробел/)
+  assert.match(p.page.text, /^Пробел — залезть$/)
   p.player.climbing = true
   p.act(.1, { push: 1, pace: 0 })
   assert.equal(p.page.text, '')
@@ -208,7 +208,7 @@ test('the first swim teaches the dive, and nobody is told to run in the water', 
   const p = pupil({ known: ['walk', 'look', 'run', 'phone', 'map', 'draw', 'pull'] })
   p.s.swimming = true
   p.act(1.4, { push: 1 })
-  assert.match(p.page.text, /C, чтобы нырнуть/)
+  assert.match(p.page.text, /C — нырнуть/)
   p.act(.6, { push: 1, duck: true })
   assert.equal(p.page.text, '')
   assert.deepEqual(p.teacher.left, [])

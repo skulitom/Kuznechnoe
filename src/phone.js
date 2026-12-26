@@ -124,7 +124,7 @@ import { tops } from './summitPlan.js'
 
 // Lucide has no snake.
 const Snake = [['path', { d: 'M3 20h10.5a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7H15' }], ['path', { d: 'M15 4h2.2a2 2 0 0 1 0 4H15z' }], ['path', { d: 'M19.2 6H21' }]]
-const badgeIcons = {
+export const badgeIcons = {
   steps: Footprints,
   pet: Heart,
   cats: PawPrint,
@@ -295,7 +295,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
   function achievements() {
     const entry = id => {
       const words = badges[id], done = bag.earned.has(id), count = !done && bag.progress(id), riddle = !done && riddles[id]
-      return `<div class="entry ${done ? 'earned' : ''}" data-badge="${id}">
+      return `<div class="entry ${done ? 'earned' : ''}${fresh.has(id) ? ' fresh' : ''}" data-badge="${id}">
         <i>${icon(badgeIcons[id], 22)}</i>
         <div><b>${text(words)}${sealed.has(id) ? `<u title="${tr('Было тайным', 'Was a secret')}">${icon(Sparkles, 13)}</u>` : ''}</b><small>${riddle ? text(riddle) : tr(words[2], words[3])}</small>
         ${count?.[0] ? `<progress value="${count[0]}" max="${count[1]}" aria-label="${count[0]} / ${count[1]}"></progress>` : ''}</div>
@@ -478,7 +478,11 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
     </div>`
   }
 
+  // Achievements that nobody has read about yet. The walk only shows a picture of them.
+  const fresh = new Set()
+  const read = () => { if (page === 'achievements') fresh.clear() }
   function render(view, focus) {
+    if (view !== page) read()
     page = view
 
     const kinds = inPockets(s, bag).length
@@ -505,7 +509,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
       <div class="apps">${Object.entries(apps).filter(([id]) => id !== 'summits')
         .map(
           ([id, [name, shape, count, total]]) =>
-            `<button data-app="${id}"><i>${icon(shape, 26)}</i>
+            `<button data-app="${id}"${id === 'achievements' && fresh.size ? ' class="fresh"' : ''}><i>${icon(shape, 26)}</i>
           <span>${count}${total ? `<small> / ${total}</small>` : ''}</span><b>${name}</b></button>`,
         )
         .join('')}
@@ -537,6 +541,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
         aria-label="${home ? tr('Закрыть', 'Close') : tr('Домой', 'Home')}"></button>`
     tick()
     if (focus) root.querySelector(focus)?.focus({ preventScroll: true })
+    if (view === 'achievements') root.querySelector('.entry.fresh')?.scrollIntoView({ block: 'center' })
   }
   function open(view = 'home') {
     if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
@@ -721,6 +726,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
   }
   function close() {
     if (!timer || isOpen()) return false
+    read()
     clearInterval(timer)
     timer = null
     return resumeLook
@@ -736,6 +742,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
     open,
     close,
     back,
+    won: id => fresh.add(id),
     get deep() {
       return deep()
     },

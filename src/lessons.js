@@ -4,7 +4,7 @@ import { tr } from './language.js'
 const { abs, atan2, cos, hypot, sin } = Math
 
 // There is one line for words over the view. A warning takes it at once, through `tell` in main.js.
-// Good news waits here for its turn, and the lessons further down wait for everybody else. All of it
+// Good news, which is a sign with a picture and a number, waits here for its turn, and the lessons further down wait for everybody else. All of it
 // counts in game time, so nothing goes by unread behind the phone. `say` gives the words in the
 // language of the moment.
 const pause = .3, least = 1.2, enough = 3
@@ -76,40 +76,39 @@ const words = {
     pad: ['Левый стик — идти, нажать на него — бежать · A — прыжок', 'Left stick to walk, press it to run · A to jump'],
   },
   pull: {
-    keys: ['Сюда можно залезть. Нажмите пробел, руки сделают остальное', 'You can get up there. Press Space and your hands do the rest'],
-    touch: ['Сюда можно залезть. Нажмите «Прыжок», руки сделают остальное', 'You can get up there. Tap Jump and your hands do the rest'],
-    pad: ['Сюда можно залезть. Нажмите A, руки сделают остальное', 'You can get up there. Press A and your hands do the rest'],
+    keys: ['Пробел — залезть', 'Space to climb up'],
+    touch: ['«Прыжок» — залезть', 'Tap Jump to climb up'],
+    pad: ['A — залезть', 'A to climb up'],
   },
   dive: {
-    keys: ['Удерживайте C, чтобы нырнуть', 'Hold C to dive'],
-    touch: ['Удерживайте «Нырнуть», чтобы уйти под воду', 'Hold Dive to go under'],
-    pad: ['Удерживайте B, чтобы нырнуть', 'Hold B to dive'],
+    keys: ['Держите C — нырнуть', 'Hold C to dive'],
+    touch: ['Держите «Нырнуть»', 'Hold Dive'],
+    pad: ['Держите B — нырнуть', 'Hold B to dive'],
   },
   look: {
-    keys: ['Поводите мышью, чтобы осмотреться', 'Move the mouse to look around'],
-    touch: ['Проведите пальцем по экрану, чтобы осмотреться', 'Swipe the view to look around'],
-    pad: ['Правый стик — смотреть по сторонам', 'Right stick to look around'],
+    keys: ['Мышь — осмотреться', 'Mouse to look around'],
+    touch: ['Проведите пальцем — осмотреться', 'Swipe to look around'],
+    pad: ['Правый стик — осмотреться', 'Right stick to look around'],
   },
   run: {
-    keys: ['Удерживайте Shift, чтобы бежать', 'Hold Shift to run'],
-    touch: ['Джойстик до упора — и вы побежите', 'Push the stick all the way to run'],
-    pad: ['Нажмите на левый стик, чтобы бежать', 'Press the left stick to run'],
+    keys: ['Shift — бежать', 'Shift to run'],
+    touch: ['Джойстик до упора — бежать', 'Stick all the way to run'],
+    pad: ['Нажать левый стик — бежать', 'Press the left stick to run'],
   },
   phone: {
-    keys: ['Q — телефон: в нём кошки, достижения и секреты', 'Q opens your phone, with cats, achievements and secrets'],
-    touch: ['Справа — телефон: в нём кошки, достижения и секреты', 'The phone on the right has cats, achievements and secrets'],
-    pad: ['Y — телефон: в нём кошки, достижения и секреты', 'Y opens your phone, with cats, achievements and secrets'],
+    keys: ['Q — телефон', 'Q for your phone'],
+    touch: ['Телефон — справа', 'Your phone is on the right'],
+    pad: ['Y — телефон', 'Y for your phone'],
   },
   map: {
-    keys: ['M — карта: на ней видно, где вы и куда смотрите', 'M opens the map. It shows where you stand and which way you face'],
-    touch: ['Карта вверху: на ней видно, где вы и куда смотрите', 'The map is at the top. It shows where you stand and which way you face'],
-    // There is nothing to pick a place with.
-    pad: ['View — карта. Нажмите ещё раз, чтобы вернуться', 'View opens the map. Press it again to come back'],
+    keys: ['M — карта', 'M for the map'],
+    touch: ['Карта — вверху', 'The map is at the top'],
+    pad: ['View — карта и обратно', 'View for the map and back'],
   },
   draw: {
-    keys: ['M — карта. Она у вас с друзьями общая, и на ней можно рисовать', 'M opens the map. You share it with your friends and can draw on it'],
-    touch: ['Карта вверху у вас с друзьями общая, и на ней можно рисовать', 'You share the map at the top with your friends and can draw on it'],
-    pad: ['View — карта. Она у вас с друзьями общая, и на ней можно рисовать', 'View opens the map. You share it with your friends and can draw on it'],
+    keys: ['M — рисовать на общей карте', 'M to draw on the shared map'],
+    touch: ['Карта вверху — рисовать вместе', 'Draw together on the map at the top'],
+    pad: ['View — рисовать на общей карте', 'View to draw on the shared map'],
   },
 }
 
