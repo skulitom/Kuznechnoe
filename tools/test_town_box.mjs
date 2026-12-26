@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { inTown } from '../src/treeRoom.js'
-import { eastMap, woodlandRoad } from '../src/eastRidge.js'
+import { woodlandRoad } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { hillPaths } from '../src/lookout.js'
 import { pavedYards } from '../src/litterPlan.js'
 import { yardTracks } from '../src/novYards.js'
@@ -13,7 +14,7 @@ import { roadIndex } from '../src/roads.js'
 import { shopWalks } from '../src/shopApproaches.js'
 
 const words = (name, Kind) => { const b = readFileSync(new URL('../public/geo/' + name, import.meta.url)); return new Kind(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }
-const data = eastMap(JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url))))
+const data = readTown()
 const H = sampler(words('height.bin', Int16Array)), trees = words('trees.bin', Uint16Array)
 const known = {
   data, H, tracks: roadIndex(data.roads.filter(([line]) => woodlandRoad(line))),

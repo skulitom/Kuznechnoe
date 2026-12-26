@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { iceHole } from '../src/beachDetails.js'
-import { eastGrade, eastMap } from '../src/eastRidge.js'
+import { eastGrade } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { bankDistance, bedGrid, bedTexture, farthest, growOnBed, lakeLilies, lilyRafts } from '../src/lakeBed.js'
 import { sampler } from '../src/landscape.js'
 import { outlineDistance } from '../src/outline.js'
@@ -17,7 +18,7 @@ import { kinds, plantShape } from '../src/wildPlants.js'
 
 const { abs, floor, hypot, max, min } = Math
 const file = readFileSync('public/geo/height.bin'), grid = new Int16Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.length))
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
+const town = readTown()
 eastGrade(grid, town)
 const H = sampler(grid), roads = roadIndex(town.roads)
 fitPonds(grid, town.lakes, roads)

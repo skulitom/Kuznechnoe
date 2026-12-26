@@ -2,8 +2,7 @@
 // feet hear on them and the prints that shoes leave.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { bendSpot } from '../src/bendRoadPlan.js'
 import { railPoint } from '../src/stationPlan.js'
 import { footing } from '../src/footing.js'
@@ -109,7 +108,7 @@ test('the ground gets one more picture, one place and one tilt, in the order tha
   assert.ok(lit.indexOf('vec3 lean=') < lit.indexOf('beam()'))
 })
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8'))), under = footing(town)
+const town = readTown(), under = footing(town)
 const heard = (x, z, more) => under({ x, z, season: 1, ...more })
 test('feet hear the loose ground that is drawn', () => {
   for (const [x, z] of [[-845, -1517], [-812, -1527], [-274, -400], [-268, -388], [1800, 322]]) assert.equal(heard(x, z), 'sand', `${x} ${z}`)

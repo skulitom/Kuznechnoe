@@ -1,8 +1,7 @@
 // Checks for the game sounds and the rules that decide when they play.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { places } from '../src/places.js'
 import { walker } from '../src/walk.js'
 import { market } from '../src/novostroyekPlan.js'
@@ -24,7 +23,7 @@ import { contacts, contactLength, stepRows, stride, walkFoley, doorRows, doorStr
 import { gust, soundStage } from '../src/soundStage.js'
 import { bandpass, limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
+const town = readTown()
 const context = {
   sampleRate: 48000,
   createBuffer(channels, length, rate) {

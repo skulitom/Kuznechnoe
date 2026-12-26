@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { apart, flight, freshSeed, isRareKind, mostDots, paletteOf, palettes, rareKinds, starsOf, styleOf, turning } from '../src/burstPlan.js'
-import { eastGrade, eastMap } from '../src/eastRidge.js'
+import { eastGrade } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { surveyWoods } from '../src/mushroomPlan.js'
 import { ascent, fireworks, fuseTime, readPlanted, readRocket, writePlanted } from '../src/fireworks.js'
 import { food, foodIds } from '../src/foodPlan.js'
@@ -193,7 +194,7 @@ test('friends know what a rare rocket is, and can be handed one', () => {
 
 test('every hidden rocket stands in the open and can be walked up to', () => {
   const bytes = path => { const raw = readFileSync(path); return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) }
-  const town = eastMap(JSON.parse(readFileSync('public/geo/town.json'))), grid = new Int16Array(bytes('public/geo/height.bin'))
+  const town = readTown(), grid = new Int16Array(bytes('public/geo/height.bin'))
   eastGrade(grid, town)
   const H = sampler(grid), roads = roadIndex(town.roads), streams = channels(town, H, roads), soil = (x, z) => streams.floor(x, z, H(x, z))
   const things = woodFloor(surveyWoods(new Uint16Array(bytes('public/geo/trees.bin'))), soil, (x, z, r) => !roads.blocked(x, z, null, r + .35) && !streams.inside(x, z, r + .1), streams.lines)

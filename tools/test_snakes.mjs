@@ -7,7 +7,7 @@ import { dayOf, haunts, outOn, perDay, snakeLength, snakesOut } from '../src/sna
 import { away, grassSnakes, sight } from '../src/snakes.js'
 import { girth, rings, snakeBody, snakeView } from '../src/snakeView.js'
 import { blueberryPatches, burdockStands, clearPatches, dandelionPatches, raspberryPatches, strawberryPatches } from '../src/foragePlan.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { footing } from '../src/footing.js'
 import { sampler } from '../src/landscape.js'
 import { pocket } from '../src/pocket.js'
@@ -47,7 +47,7 @@ const lengthOf = (snakes, c) => {
 }
 
 test('they live on open natural ground near water, away from houses, roads and rails', () => {
-  const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
+  const town = readTown()
   const raw = readFileSync('public/geo/height.bin'), H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
   const under = footing(town), lakeAt = waterField(town.lakes)
   const near = (line, x, z) => line.slice(1).reduce((best, [c, d], i) => {

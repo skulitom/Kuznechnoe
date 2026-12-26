@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { captureMouse, mouseLook, walkLens } from '../src/mouseLook.js'
+
+test('mouse capture retries without raw movement only if unsupported', async () => {
+  const calls = []
+  await captureMouse({
+    requestPointerLock: async (option) => {
+      calls.push(option)
+      if (option) throw new DOMException('unsupported', 'NotSupportedError')
+    },
+  })
+  assert.deepEqual(calls, [{ unadjustedMovement: true }, undefined])
+  let count = 0
+  await assert.rejects(
+    captureMouse({
+      requestPointerLock() {
+        count++
+        throw new DOMException('cancelled', 'NotAllowedError')
+      },
+    }),
+  )
+  assert.equal(count, 1)
+})
+
+test('walk look rejects isolated warps in both axes and cancels stale input on relock', () => {
+  const view = { yaw: 0, pitch: 0 }
+  const look = mouseLook(view)
+  const move = (movementX, movementY, timeStamp) => look.move({ movementX, movementY, timeStamp })
+  assert.equal(move(-447, 301, 0), false)
+  assert.equal(move(4, 2, 5), true)
+  for (const [dx, dy] of [
+    [-694, 361],
+    [1, -802],
+    [-773, 1],
+    [0, 97],
+    [108, 0],
+    [NaN, 0],
+  ])
+    assert.equal(move(dx, dy, 7), false)
+  assert.equal(move(91, 7, 13), false)
+  look.reset()
+  assert.equal(move(94, 7, 14), false)
+  assert.equal(move(101, 7, 123), false)
+  assert.equal(move(-2, -4, 126), true)
+  assert.ok(Math.abs(view.yaw + 0.0046) < 1e-9 && Math.abs(view.pitch + 0.0046) < 1e-9)
+})
+
+test('fast swipes preserve distance including coalesced samples and zoom sensitivity', () => {
+  const view = { yaw: 0, pitch: 0, fov: 36.5 }
+  const look = mouseLook(view)
+  const samples = Array.from({ length: 16 }, (_, i) => ({ movementX: 85, movementY: -1, timeStamp: i * 6 }))
+  samples.splice(5, 0, { movementX: -600, movementY: 378, timeStamp: 29 })
+  look.move({ movementX: 760, movementY: 362, getCoalescedEvents: () => samples })
+  assert.ok(Math.abs(view.yaw + (1360 * 0.0023) / 2) < 1e-9)
+  assert.ok(Math.abs(view.pitch + (16 * 0.0023) / 2) < 1e-9)
+  assert.equal(look.move({ pointerType: 'touch', movementX: 3, movementY: 2 }), false)
+})
+
+test('wide desktop walks keep a natural horizontal view and portrait stays usable', () => {
+  for (const [w, h] of [
+    [1680, 855],
+    [1920, 1080],
+    [2560, 1080],
+    [1280, 800],
+  ]) {
+    const lens = (walkLens(w, h) * Math.PI) / 180
+    const across = (2 * Math.atan((Math.tan(lens / 2) * w) / h) * 180) / Math.PI
+    assert.ok(Math.abs(across - 96) < 0.01)
+  }
+  assert.equal(walkLens(390, 844), 73)
+  assert.equal(walkLens(3840, 900), 44)
+})

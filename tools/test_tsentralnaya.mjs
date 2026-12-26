@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { audit } from './check_grades.mjs'
 import { parked as cars } from '../src/eastLayout.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { roadIndex } from '../src/roads.js'
 import { channels } from '../src/streams.js'
@@ -17,7 +17,7 @@ import {
   pavingLift, poles, porches, porchTrack, veranda, workshop, workshopDoor, workshopWindows, yard, yardLevel,
 } from '../src/tsentralnayaPlan.js'
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const town = readTown()
 const file = readFileSync('public/geo/height.bin')
 const source = new Int16Array(file.buffer, file.byteOffset, file.length / 2)
 const raw = source.slice()

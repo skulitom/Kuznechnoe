@@ -1,6 +1,6 @@
 import { Box3, Matrix4, Sphere, Vector3 } from 'three'
 import { breathe } from './frameBudget.js'
-import { alone, calm, look, pause, programKind } from './warmUp.js'
+import { alone, calm, lightsOf, look, pause, programKind } from './warmUp.js'
 
 // The town takes some two hundred and fifty programs on the graphics card, and its rooms another
 // seventy. Making them keeps a computer with four cores busy for longer than the page needs to
@@ -185,6 +185,39 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
 }
 
 const shaped = ({ geometry }) => !!geometry?.attributes.position
+
+// Without KHR_parallel_shader_compile asking for a program's uniforms can
+// stop the page. Submit the outdoor programs in small batches during loading,
+// including the view behind the walker. Leave the answers for queue.begin().
+export function visiblePrograms(renderer, camera, scene, prepare) {
+  const known = new WeakMap(), lit = lightsOf(scene)
+  return function* () {
+    const pending = [scene]
+    let sent = false, visited = 0
+    while (pending.length) {
+      if (++visited % 128 === 0) yield
+      const object = pending.pop()
+      if (!object.visible) continue
+      for (let i = object.children.length - 1; i >= 0; i--) pending.push(object.children[i])
+      if (!object.material || !shaped(object)) continue
+      const kind = programKind(object)
+      let fresh = false
+      for (const material of [object.material].flat()) {
+        if (!known.has(material)) known.set(material, new Set())
+        const kinds = known.get(material)
+        if (kinds.has(kind)) continue
+        kinds.add(kind)
+        fresh = true
+      }
+      if (!fresh) continue
+      prepare(object)
+      renderer.compile(alone(object), camera, lit)
+      sent = true
+      yield
+    }
+    if (sent) renderer.getContext().flush()
+  }
+}
 
 // Tells how soon a thing is needed. `places` are where the visit begins and where it is likely to go on.
 // What stands ahead there is needed at once, and so is what looks large from there, whichever way the

@@ -1,7 +1,6 @@
 // In a thunderstorm the power fails across the whole town, and comes back.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFileSync } from 'node:fs'
 import { DataUtils, MeshBasicMaterial, Group, Mesh, Scene } from 'three'
 import { roomLight } from '../src/atmosphere.js'
 import { lampNames, lampOn, switchedOn, toggleLamp } from '../src/flatLamps.js'
@@ -15,7 +14,7 @@ import { lamplight } from '../src/shopKit.js'
 import { shopPosition } from '../src/marketPlan.js'
 import { humMap } from '../src/townHums.js'
 import { aboard, datum } from '../src/stationPlan.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 
 const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647
 // Somewhere inside the train at the station.
@@ -196,7 +195,7 @@ test('the shops only get other programs when the first storm gathers, also those
 })
 
 test('whatever hums falls silent, and the clocks tick on', () => {
-  const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8'))), at = humMap(town)
+  const town = readTown(), at = humMap(town)
   const [x, z] = powerHouse.point(5, 2), here = storm({ x, z, yaw: 0 })
   assert.ok(at(here).transformer > 0.1)
   const quiet = at({ ...here, mains: 0 })

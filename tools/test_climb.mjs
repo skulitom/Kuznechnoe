@@ -6,14 +6,14 @@ import { climber } from '../src/climb.js'
 import { blockCorners, cragBlocks, frontLines, lipDrop } from '../src/cragBlocks.js'
 import { bark, cragField, iron, natural, quarried } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { outcropFaces, outcropLevel, outcropShape } from '../src/outcropShape.js'
 import { cragFaces } from '../src/rockWork.js'
 import { hillRock } from '../src/lookout.js'
 import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 
-const town = eastMap(JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url))))
+const town = readTown()
 const raw = readFileSync(new URL('../public/geo/height.bin', import.meta.url))
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 const plan = cragPlan(cragFaces(town.crags, H), H), field = cragField(plan)

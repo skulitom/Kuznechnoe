@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 import { roofField } from '../src/roofWalk.js'
@@ -19,7 +19,7 @@ import {
   grocerFloor, grocerId, grocerLevel, grocerPoint, inGrocer, lot, openAllDay, rack, radiators, sacks, shell, sill, store,
 } from '../src/grocerPlan.js'
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const town = readTown()
 const raw = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 const place = (x, d) => {

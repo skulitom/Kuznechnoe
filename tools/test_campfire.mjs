@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EventEmitter } from 'node:events'
-import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { campfirePlay, stokeTime } from '../src/campfire.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import {
   addStick, aimsAt, bakeTime, burn, camps, campFires, canAdd, coalTime, done, glow, hot, light, log, logsAt, makeFire, most, need, onStick, readDeed, readFire,
   sticksIn, stickTime, toasted, toastTime, wetness, writeDeed, writeFire,
@@ -122,7 +121,7 @@ test('messages about fires are checked', () => {
   for (const bad of ['', '{"o":"burn","i":1}', '{"o":"add"}', '{"o":"add","i":-1}', '{"o":"lay","x":1}', '{"o":"lay","x":99999,"z":1}']) assert.equal(readDeed(bad), undefined, bad)
 })
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
+const town = readTown()
 test('the old fire rings are in the forest, away from roads and houses, with logs to sit on', () => {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, bob: 0, season: 1 }, place = walker(town, s, true, () => 0), roads = roadIndex(town.roads)
   assert.equal(new Set(camps.map(String)).size, camps.length)
