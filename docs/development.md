@@ -15,6 +15,9 @@ Start with the feature module when changing a single rule.
 | Map search and labels | [mapLayout.js](../src/mapLayout.js) indexes streets and places and fits labels around controls. [mapText.js](../src/mapText.js) places house numbers. | `npm test -- map` |
 | Place photos or captions | [places.js](../src/places.js) lists photos in order. [gallery.js](../src/gallery.js) chooses the caption and handles paging. | `npm test -- gallery language` |
 | When to load wall photos | [pictures.js](../src/pictures.js) chooses which images to decode early. Keep loading decisions here because changes to the asset definitions in [sceneAssets.js](../src/sceneAssets.js) invalidate the WebP cache. | `npm test -- loading downloads` |
+| Frame timing and the background host | [gameLoop.js](../src/gameLoop.js) advances the simulation and requests paints. [frameBudget.js](../src/frameBudget.js) handles covered views. | `npm test -- game_loop dialog_frames friends_page` |
+| Gameplay updates | [simulation.js](../src/simulation.js) runs the systems in order. [splash.js](../src/splash.js) follows swimmers. | `npm test -- simulation dive wildlife` |
+| Camera motion and redraws | [cameraMotion.js](../src/cameraMotion.js) moves the aerial camera and follows the route. [drawTiming.js](../src/drawTiming.js) decides when animation and labels are due. | `npm test -- camera_motion draw_timing` |
 | The beach route | [journey.js](../src/journey.js) finds stops and camera positions. [routePlayer.js](../src/routePlayer.js) handles playback and the elevation profile. | `npm test -- route` |
 | A shared view | [walkLink.js](../src/walkLink.js) reads and writes the view. [conditions.js](../src/conditions.js) handles weather and time. [gameMode.js](../src/gameMode.js) chooses the game and save keys. | `npm test -- walk_link games saved_town` |
 | Changing views | [viewModes.js](../src/viewModes.js) decides which views are available and where to put the camera. [viewState.js](../src/viewState.js) tracks map selection and the return to Walk. | `npm test -- view_modes view_state map back` |
@@ -23,7 +26,7 @@ Start with the feature module when changing a single rule.
 | Taps, drags and pinches | [viewGestures.js](../src/viewGestures.js) tracks each pointer. [touch.js](../src/touch.js) converts movement into turns and steps. [touchWalk.js](../src/touchWalk.js) handles the stick and action buttons. | `npm test -- view_gestures touch touch_walk` |
 | Mouse capture and field of view | [mouseLook.js](../src/mouseLook.js) filters movement and sets the walking lens. | `npm test -- mouse_look` |
 | Inventory slots and phone progress | [pocket.js](../src/pocket.js) saves progress and slot assignments. [items.js](../src/items.js) lists what the player carries. | `npm test -- pocket items` |
-| Movement and collisions | Start at `walker` in [walk.js](../src/walk.js), then follow the relevant building plan. | `npm test -- flat stairs rooms` for the flat |
+| Movement and collisions | [walkFrame.js](../src/walkFrame.js) advances doors and resolves steering before `walker` in [walk.js](../src/walk.js) checks collisions. | `npm test -- walk_frame steps` plus the building suite |
 | Cats on a walk | [cats.js](../src/cats.js) handles encounters and [catPaths.js](../src/catPaths.js) defines routes. | `npm test -- cat_walk` |
 | Snowballs and tracks | [snowPlay.js](../src/snowPlay.js) handles picking up, throwing and leaving marks in the snow. | `npm test -- snow` |
 | Weather, light and ambient sound | [conditions.js](../src/conditions.js) reads preferences, [atmosphere.js](../src/atmosphere.js) sets light and [ambience.js](../src/ambience.js) mixes sound. | `npm test -- conditions` |
@@ -32,6 +35,15 @@ Start with the feature module when changing a single rule.
 | Wildlife reacting to walkers | [walkerPace.js](../src/walkerPace.js) estimates speed. [wildlife.js](../src/wildlife.js) runs each group and decides whether to redraw. | `npm test -- wildlife` plus the group suite, such as `birds` |
 | Quarry blasts | [quarry.js](../src/quarry.js) schedules the event and calculates the tremor. [quarryAudio.js](../src/quarryAudio.js) generates the sound. | `npm test -- quarry` |
 | A walk with friends | [together.js](../src/together.js) connects the page to [walkParty.js](../src/walkParty.js) for messages and [walkPeer.js](../src/walkPeer.js) for connections. See [Together](together.md). | `npm test -- together rejoin friends_page` |
+
+## Trace one frame
+
+1. The loop passes `update(dt, time, now)` a step in **seconds** and simulation time in **milliseconds**. A live frame advances at most 100 ms. A hidden host with guests catches up in steps of at most 100 ms, passing each step’s wall-clock timestamp as `now` to friends and music.
+2. The page samples input first. In Walk, the walking step moves the player before the simulation places sleds, updates friends and checks the lake. The camera follows the updated state.
+3. Every system takes its turn even if an earlier one requested a paint. To add a system, wire it into `simulation` in [main.js](../src/main.js) and call its step in [simulation.js](../src/simulation.js). Check the current view **after** stepping when deciding whether to redraw. A mapper update can close the map in the middle of a tick.
+4. The page can defer a paint while a dialog covers the scene. Pending changes survive until the next paint. In browser tests, `window.advanceTime(ms)` runs equal steps and forces one draw, including with reduced motion.
+
+For changes to this sequence, run `npm test -- game_loop walk_frame simulation camera_motion draw_timing`. These checks run without a browser or a 3D scene.
 
 ## Trace a trip to the map and back
 
