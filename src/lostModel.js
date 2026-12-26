@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { packModel } from './packModel.js'
 import { block, gloss, merge, part } from './foodParts.js'
 import { cordModel, sledModel } from './sledModel.js'
 import { discInHand, discModel } from './discModel.js'
@@ -56,34 +56,16 @@ function rope() {
 }
 export const lostModels = { thermos, whistle, 'flask-tea': cup, [sledId]: sled, [discId]: disc, [ropeId]: rope }
 
-// The canvas day pack, on somebody's back.
-export function wearPack(back, box) {
-  const wool = 0x344a50, navy = 0x233442, cream = 0xfce3b5
-  box(back, 0x425e5f, 0, .35, .199, .361, .485, .205, .069)
-  box(back, wool, 0, .488, .254, .354, .161, .136, .047)
-  box(back, navy, 0, .202, .29, .274, .138, .088, .036)
-  box(back, cream, 0, .49, .327, .075, .065, .012).rotation.z = Math.PI / 4
-  box(back, 0xc87642, 0, .49, .336, .04, .04, .009).rotation.z = Math.PI / 4
-  for (const side of [-1, 1]) box(back, 0x18242e, side * .098, .155, .311, .022, .059, .035)
-}
-
 // All of them where they were left, for as long as this player has none.
 export function lostView(scene) {
-  const shown = new Map(), colors = new Map()
-  const paint = c => colors.get(c) ?? colors.set(c, new T.MeshLambertMaterial({ color: c })).get(c)
+  const shown = new Map()
   function model({ id, flat }) {
     const group = new T.Group(), inner = new T.Group()
     group.add(inner)
     if (id === 'backpack') {
-      const box = (parent, c, x, y, z, w, h, d, r = .018) => {
-        const m = new T.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), paint(c))
-        m.position.set(x, y - .1, z - .2)
-        m.castShadow = m.receiveShadow = true
-        parent.add(m)
-        return m
-      }
-      wearPack(inner, box)
-      for (const side of [-1, 1]) box(inner, 0x344a50, side * .1, .37, .088, .05, .37, .03, .012)
+      const pack = packModel(false)
+      pack.position.set(0, -.1, -.2)
+      inner.add(pack)
       inner.rotation.set(-.2, 0, 0)
     } else if (isRare(id)) {
       const rocket = rocketModel(rareNumber(id))

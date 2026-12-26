@@ -7,7 +7,7 @@ import { lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { hanging } from './discModel.js'
 import { discHigh, isSled, sledHigh, sledId } from './sledPlan.js'
-import { wearPack } from './lostModel.js'
+import { packModel } from './packModel.js'
 import { again, food, mealPose, openTime, sealed, swallow } from './foodPlan.js'
 import { story } from './gameMode.js'
 import { mapperInBoth } from './mapperModel.js'
@@ -22,7 +22,6 @@ import { sparklerModel } from './sparklerView.js'
 import { shoulderHeight, under } from './dive.js'
 import { barAhead, hangDrop, pullHeight } from './pullUpBar.js'
 import { armAngle, legAngle, soles } from './angelPlan.js'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { bodyView, fused } from './bodyView.js'
 import { handsFull } from './busyPlan.js'
 import { openBag, paperMap, phoneHand, torchHand } from './busyModel.js'
@@ -83,12 +82,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     parent.add(mesh)
     return mesh
   }
-  const box = (parent, c, x, y, z, w, h, d, r = 0.018) =>
-    part(parent, new RoundedBoxGeometry(w, h, d, 2, r), c, x, y, z)
-  const wool = 0x344a50, cream = 0xfce3b5
-  // The day pack that some have found, with its canvas straps.
-  const daypack = group(chest)
-  wearPack(daypack, box)
+  let daypack
   head.position.y = neckY
   // A hard hat from the substation takes the place of their own.
   let helmet, helmetOn = 0
@@ -127,10 +121,6 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const bangers = {}, gathered = {}, meals = {}
   const tins = new Map()
   for (const side of [-1, 1]) {
-    // Over the shoulder, down the front of the coat and back under the arm.
-    const strap = new T.CatmullRomCurve3([[.1, .53, .12], [.108, .572, .02], [.118, .515, -.094], [.125, .43, -.118], [.132, .33, -.124], [.15, .235, -.114], [.193, .16, -.066], [.213, .145, .03], [.17, .16, .13]].map(([x, y, z]) => new T.Vector3(side * x, y, z)))
-    part(daypack, new T.TubeGeometry(strap, 22, .0165, 6), wool, 0, 0, 0)
-    box(daypack, cream, side * .13, .36, -.139, .04, .022, .01)
     const arm = group(chest),
       fore = group(arm),
       leg = group(hips),
@@ -148,7 +138,6 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     foot.position.y = -calf
     limbs.push({ side, arm, fore, fist, leg, shin, foot })
   }
-  fused(daypack)
   const view = bodyView(root, { hips, chest, head, limbs }, { own, hatless, coat })
   // Clothes that burs cling to, in the order they are named to friends. Each
   // is an upright rounded post in the frame of the joint that moves it.
@@ -1045,7 +1034,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     const dx = pos.x - x, dz = pos.z - z
     const blend = snap || instant ? 1 : 1 - Math.exp(-dt * 22)
-    daypack.visible = !!p.pack
+    if (p.pack && !daypack) chest.add(daypack = packModel(true))
+    if (daypack) daypack.visible = !!p.pack
     putOn(p.helmet)
     cheer += ((p.up === 'clink' ? 1 : 0) + .7 * (p.food ? strike : 0) - cheer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 11))
     cloth[0].box[4] = p.pack ? .3 : .155
