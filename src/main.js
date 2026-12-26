@@ -105,15 +105,12 @@ import {
   LocateFixed,
   Route,
   Play,
-  Pause,
   ArrowDownToLine,
   X,
   Mountain,
   NotebookPen,
-  Move3d,
   Images,
   Link,
-  RotateCcw,
   Orbit,
   Scan,
   Cherry,
@@ -236,6 +233,7 @@ import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './
 import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus, sunPacks, rocketStand } from './sunPlan.js'
 import { createWorld } from './world.js'
 import { journey } from './journey.js'
+import { routePlayer } from './routePlayer.js'
 import { clamp, sampler } from './landscape.js'
 import { eyeHeight, walker } from './walk.js'
 import { under } from './dive.js'
@@ -593,7 +591,7 @@ function changeLanguage() {
   header()
   drawPins = pins()
   if (s.picking) startBar()
-  else if (route) routeBar()
+  else if (route) route.show()
   else if (s.mode === 'photo') photoBar()
   else if (selected) detail(selected)
   else dock()
@@ -1218,11 +1216,8 @@ function openLocation() {
   const metre = /^#route=(\d+(?:\.\d+)?)$/.exec(location.hash)
   if (onFoot() && !location.hash.startsWith('#walk=')) return
   if (world && metre) {
-    beginRoute(0, false)
-    route.d = Math.min(Number(metre[1]), trip.length)
-    route.foot = true
-    routeState()
-    routeUpdate(0)
+    beginRoute({ d: Number(metre[1]), playing: false, foot: true })
+    Object.assign(s, route.update(0))
     return
   }
   if (world && location.hash.startsWith('#view=')) {
@@ -2605,7 +2600,7 @@ function detail(p) {
   if (el('nearby')) el('nearby').onclick = () => visit(nearby)
   if (el('lookout')) el('lookout').onclick = () => lookout(p.lookout)
   if (el('join'))
-    el('join').onclick = () => beginRoute(trip.stops.find(({ label }) => label === p.stop).d, false)
+    el('join').onclick = () => beginRoute({ d: trip.stops.find(({ label }) => label === p.stop).d, playing: false })
 }
 async function openPhoto(i) {
   leave()
@@ -2666,85 +2661,12 @@ function photoBar() {
   el('exit360').onclick = () => switchMode('aerial')
 }
 
-function beginRoute(d = 0, play = !reduced) {
+function beginRoute({ d = 0, playing = !reduced, foot = false } = {}) {
   leave()
-  route = { d, playing: play, foot: false, speed: 1 }
+  route = routePlayer({ trip, H, bar, icon, btn, exit: reset, redraw: () => { dirty = true } }, { d, playing, foot })
   s.mode = 'aerial'
   sync()
-  routeBar()
-}
-function routeBar() {
-  const profile = Array.from({ length: 241 }, (_, i) => H(...trip.at((trip.length * i) / 240)))
-  let low = Math.floor(Math.min(...profile)),
-    hi = Math.ceil(Math.max(...profile))
-  let points = profile.map((v, i) => i * 2 + ',' + round(38 - ((v - low) / (hi - low)) * 34)).join(' ')
-  bar.className = 'journey glass'
-  bar.innerHTML = `<div class="routeTop"><h2>${icon(Route)} ${t('Okunovka route')}</h2><span id="distance"></span>
-      <button class="pill" id="perspective"></button>
-      ${btn('end', X, 'Exit route', 'round')}</div>
-    <div class="stops">${trip.stops.map(({ label }, i) => '<button data-stop="' + i + '">' + t(label) + '</button>').join('')}</div>
-    <div class="player">
-      <button class="round accent" id="play"></button><button id="speed">${route.speed}×</button>
-      <div id="profile">
-        <svg preserveAspectRatio="none" viewBox="0 0 480 41"><polygon points="0,41 ${points} 480,41" fill="#a0c8b9" opacity=".46"/><polyline points="${points}" fill="none" stroke="#e0eee6" stroke-width="1.3"/></svg>
-        <div id="position"></div>
-        <input type="range" title="${tr('Профиль высот', 'Elevation profile')}, ${low}–${hi} ${tr('м', 'metres')}" aria-label="${tr('Расстояние от начала маршрута', 'Distance along the beach route')}" min="0" step="1" max="${round(trip.length)}"></div>
-      <div id="altitude"></div></div>`
-  el('end').onclick = reset
-  el('play').onclick = () => {
-    if (route.d >= trip.length - 1) route.d = 0
-    route.playing = !route.playing
-    routeState()
-  }
-  el('speed').onclick = () => {
-    route.speed = route.speed === 4 ? 0.5 : route.speed * 2
-    el('speed').textContent = route.speed + '×'
-  }
-  el('perspective').onclick = () => {
-    route.foot = !route.foot
-    routeState()
-  }
-  $('#profile input').oninput = (e) => {
-    route.playing = false
-    route.d = Math.min(+e.target.value, trip.length)
-    routeState()
-  }
-  $('.stops').onclick = (e) => {
-    const b = e.target.closest('button')
-    if (!b) return
-    route.playing = false
-    route.d = trip.stops[b.dataset.stop].d
-    routeState()
-  }
-  routeState()
-}
-function routeState() {
-  el('play').innerHTML = icon(route.playing ? Pause : route.d >= trip.length - 1 ? RotateCcw : Play)
-  el('play').setAttribute('aria-label', t(route.playing ? 'Pause route' : 'Play route'))
-  el('perspective').innerHTML = route.foot
-    ? icon(Move3d, 16) + tr('С высоты', 'Aerial view')
-    : icon(Footprints, 16) + tr('Пешком', 'Ground view')
-  dirty = true
-}
-function routeUpdate(dt) {
-  const r = route
-  if (r.playing) {
-    r.d = Math.min(trip.length, r.d + dt * r.speed * (r.foot ? 5 : 23))
-    if (r.d >= trip.length) {
-      r.playing = false
-      routeState()
-    }
-  }
-  Object.assign(s, trip.pose(r.d, H, r.foot))
-  el('distance').textContent =
-    (r.d / 1000).toFixed(2) + ' / ' + (trip.length / 1000).toFixed(2) + tr(' км', ' km')
-  $('#profile input').value = r.d
-  el('position').style.left = (r.d / trip.length) * 100 + '%'
-  el('altitude').innerHTML = icon(Mountain, 16) + round(H(s.x, s.z)) + tr(' м', ' m')
-  const stop = trip.stops.findLastIndex(({ d }) => d <= r.d + 0.5)
-  $('.stops')
-    .querySelectorAll('button')
-    .forEach((b, i) => b.setAttribute('aria-pressed', i === stop))
+  route.show()
 }
 function zoom(factor, x, y) {
   if (route) return
@@ -4299,7 +4221,7 @@ async function start() {
       dirty = true
     }
     if (route && !document.hidden && !phone.isOpen() && (dirty || route.playing)) {
-      routeUpdate(dt)
+      Object.assign(s, route.update(dt))
       dirty = true
     }
   }
