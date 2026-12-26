@@ -86,3 +86,27 @@ test('reduced motion holds both red lenses steady and headless contact still fol
     assert.equal(headless.blocked(...point, .25), contact)
   }
 })
+
+test('a freight stopping on approach cannot leave the booms half down or open them over the deck', () => {
+  const scene = new Scene(), signals = fixture(scene)
+  const boom = scene.children[0].children[0], raised = boom.rotation.x
+  signals.update(0, 15, -25)
+  signals.update(6, 10, -20)
+  assert.ok(raised < boom.rotation.x && boom.rotation.x < Math.PI / 2)
+  signals.update(10, 10, -20)
+  assert.equal(boom.rotation.x, Math.PI / 2)
+  signals.update(120, -10, .4)
+  assert.equal(boom.rotation.x, Math.PI / 2)
+  signals.update(130, -10.5, .5)
+  signals.update(135, -11, .8)
+  assert.ok(raised < boom.rotation.x && boom.rotation.x < Math.PI / 2)
+  assert.equal(signals.warning, true)
+  signals.update(139, -11, .8)
+  assert.equal(boom.rotation.x, raised)
+  assert.equal(signals.warning, false)
+  signals.update(150, -11, .8)
+  assert.equal(signals.warning, false)
+  signals.update(270, 38, -48)
+  signals.update(293, 15, -25)
+  assert.equal(signals.warning, true)
+})

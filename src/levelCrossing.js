@@ -73,7 +73,7 @@ export function onRailApproach(x, z) {
 // South end of the four crossing wires, in platform coordinates.
 export const firstPortal = { u: -252.22, tracks: [3.66, 9.55, 14.57, 21.26] }
 
-const gate = { u: 19.5, verge: 4.53, spindle: .287, height: 1.48 }
+export const gate = { u: 19.5, verge: 4.53, spindle: .287, height: 1.48 }
 const raised = Math.atan2(.054, .465), stripe = Math.hypot(.054, .465), length = stripe * 11
 
 // The short, heavy end swings away from the road as the striped arm
@@ -121,12 +121,22 @@ function movingGates(scene, posts) {
 
 function crossingSignals(draw, reduced) {
   let closed = 0, lit = -1, reach = 0
-  // Signed times at the road centre. Deriving the pose directly also
-  // handles joining a walk while the train is already on the crossing.
+  let approach, cleared
+  // The approach and release detectors are fixed to the track. The
+  // motors run on their own clock, even if the diesel brakes to a stop.
+  // Signed distances are expressed in seconds at normal yard speed.
   function update(seconds, untilFront, sinceRear) {
-    const warning = untilFront <= 15 && sinceRear < 9
+    if (untilFront > 15) approach = cleared = undefined
+    else {
+      approach ??= seconds + untilFront - 15
+      // Wait for the tail to clear the far side of the 8.5 m deck.
+      if (sinceRear >= .5) cleared ??= seconds - (sinceRear - .5)
+    }
+    const down = approach == null ? 0 : (seconds - approach - 4) / 6
+    const up = cleared == null ? 0 : (seconds - cleared - 2.5) / 6
+    const warning = approach != null && up < 1
     const phase = !warning ? -1 : reduced ? 2 : Math.floor(seconds * 2) % 2
-    const t = warning ? Math.max(0, Math.min(1, (11 - untilFront) / 6, (9 - sinceRear) / 6)) : 0
+    const t = Math.max(0, Math.min(1, down, 1 - up))
     if (closed === t && lit === phase) return false
     closed = t
     lit = phase
@@ -141,7 +151,7 @@ function crossingSignals(draw, reduced) {
     const [u, w] = trackPosition(x, z), d = Math.sign(u) * w + gate.verge
     return Math.hypot(Math.abs(u) - gate.u - gate.spindle, Math.max(0, -d, d - reach)) < clearance + .071
   }
-  return { update, blocked }
+  return { update, blocked, get warning() { return lit >= 0 } }
 }
 
 export function levelCrossing({
