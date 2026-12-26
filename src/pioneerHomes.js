@@ -9,10 +9,11 @@ export const pionerEaves = new Map([
 ])
 const iron = 0x403933,
   limestone = 0xd4cec2
-export function pioneerHomes({ scene, assets, rod, solid, steps, Batch }) {
+export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface }) {
   const art = new Map(),
-    lime = new Batch()
-  function project(number, local, pts, x, w, low, high, z = 0.024) {
+    lime = new Batch(),
+    bricks = new Batch()
+  function project(number, local, pts, x, w, low, high, z = 0.024, glass = null) {
     if (!art.has(number)) art.set(number, panels(scene, assets['pioner' + number]))
     const sample = photoPlane(...pts)
     art.get(number).add(
@@ -20,9 +21,11 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch }) {
       (s, t) => sample(s, t).map((a) => a * 2.5),
       Math.max(4, Math.ceil(w * 1.6)),
       12,
+      glass,
     )
   }
-  function draw({ id, L, angle, box, local, doors, image, base, at, terrace, shadow, eaves, numberTile }) {
+  function draw({ id, sides, side, box, local, image, base, at, terrace, shadow, eaves, numberTile }) {
+    const {length: L, angle, doors} = side
     const end = angle > 1.9 && angle < 1.99
     if (id === 170846912 && end && L > 10) {
       project(
@@ -73,17 +76,33 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch }) {
     ])
       box(L / 2, upper - h, d / 2, L + 0.11, 0.12, d, plaster)
     if (ten) {
-      // The apparent third storey is set into the roof above the wide eaves.
-      box(L / 2, upper, 0.36, L + 0.99, 0.13, 1.08, 0x61594d)
-      box(L / 2, upper + 0.695, 0.031, L, 1.36, 0.09, 0x9a6f5b)
-      for (let j = 1; j <= 5; j++) box(L / 2, upper + j * 0.195, 0.085, L, 0.078, 0.026, 0xd8c9b1)
-      if (L > 3)
-        for (let j = 0; j < Math.round(L / 5); j++) {
-          const u = (L * (0.5 + j)) / Math.round(L / 5)
-          box(u, upper + 0.74, 0.103, 2.08, 1.01, 0.064, limestone)
-          box(u, upper + 0.75, 0.141, 1.91, 0.861, 0.027, 0x414651)
-          box(u, upper + 0.75, 0.169, 0.066, 0.903, 0.048, 0x998e7d)
-        }
+      // No. 10 has a band of silicate brick above the original cornice.
+      // Mitre the skirt into both returns of the recessed middle section.
+      const i = sides.indexOf(side)
+      const turn = (k) => Math.tan((angle - sides[(i + k + sides.length) % sides.length].angle) / 2)
+      const left = turn(-1), right = turn(1)
+      const edge = (t, d, h) => local(left * d * (1 - t) + (L + right * d) * t, upper + h, d)
+      const strip = (d, h, z, y, colour) =>
+        solid.face([edge(0, d, h), edge(1, d, h), edge(1, z, y), edge(0, z, y)], colour)
+      strip(0, -.03, .91, -.03, 0x5c5146)
+      strip(.91, -.03, .91, .046, 0x746f65)
+      strip(.91, .046, .036, .37, 0xa9a69b)
+      rod(edge(0, .93, .052), edge(0, .034, .38), .047, 0x955e46)
+      const repeat = L / 2.08
+      bricks.face([edge(0, .036, .32), edge(1, .036, .32), edge(1, .036, 1.4), edge(0, .036, 1.4)],
+        0xffffff, [0, 0, repeat, 0, repeat, 1, 0, 1])
+      // Two groups on each projecting wing, set towards the corners on the ends.
+      const count = L < 3 ? 0 : short ? 2 : Math.round(L / 5)
+      for (let j = 0; j < count; j++) {
+        const u = short && L > 10 ? (j ? L - 2.42 : 2.42) : L * (j + .5) / count
+        const trim = j % 3 === 2 ? 0x77523c : 0xb5ae98
+        box(u, upper + .838, .063, 2.22, 1.004, .08, 0x51493d)
+        box(u, upper + .84, .108, 2.108, .94, .04, trim)
+        for (let pane = -1; pane <= 1; pane++)
+          box(u + .682 * pane, upper + .838, .132, .621, .814, .02,
+            [0x33383f, 0x43526a, 0x555963, 0x353c4d][(pane + 1 + j) % 4])
+        box(u, upper + .382, .148, 2.21, .058, .264, 0x878578)
+      }
     }
     if (L < 3) return true
     if (twelve && front)
@@ -140,37 +159,41 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch }) {
       )
     else {
       const wing = ten && short && Math.cos(angle) > 0.9
-      const n = front ? 4 : wing ? 2 : short ? 1 : Math.round(L / 3.48)
-      for (let j = 0; j < n; j++) {
-        const u = (L * (0.5 + j)) / n
-        for (let level = 0; level < 2; level++) {
+      for (let level = 0; level < 2; level++) {
+        // Four lower bays between the two staircases and five above.
+        // Out on the wings the upper pair opens onto one shared balcony.
+        const n = front ? 4 + level : wing ? 2 : short ? 1 : Math.round(L / 3.48)
+        const gap = front && !level ? 2.72 : 0
+        for (let j = 0; j < n; j++) {
+          const u = wing ? L / 2 + (j ? 1.48 : -1.48) : gap + (L - gap * 2) * (.5 + j) / n
+          const door = wing && level && j === 0
           const sill = (ten ? 1.87 : 1.1) + level * 3.15
           if (ten) {
             const pts = level
-              ? [
-                  [389, 170],
-                  [403, 174],
-                  [403, 204],
-                  [389, 199],
-                ]
-              : [
-                  [389, 226],
-                  [403, 227],
-                  [403, 262],
-                  [389, 261],
-                ]
-            skin(pts, u - 0.653, 1.306, sill, sill + 1.74, 0.069)
+              ? [[389, 162], [403, 164], [403, 197], [389, 195]]
+              : [[389, 226], [403, 227], [403, 258], [389, 257]]
+            project(10, local, pts, u - .653, 1.306, sill, sill + 1.74, .069, [.49, .5, .88, .88])
           } else image(3 + (j % 3), u, sill, 1.32, 1.74, 0.07)
-          box(u, sill - 0.035, 0.142, 1.51, 0.108, 0.264, limestone)
+          if (door) {
+            box(u, 4.825, .057, 1.42, .397, .114, limestone)
+            box(u - .29, 4.84, .116, .61, .29, .034, 0xbab8ad)
+            box(u + .34, 4.84, .116, .48, .29, .034, 0xbab8ad)
+          } else {
+            box(u, sill - 0.035, 0.142, 1.51, 0.108, 0.264, limestone)
+            shadow(u, sill, 1.61, 0.38)
+          }
           for (const s of [-1, 1]) box(u + 0.686 * s, sill + 0.86, 0.062, 0.071, 1.849, 0.088, limestone)
-          shadow(u, sill, 1.61, 0.38)
+          if (ten) {
+            box(u, sill + 1.734, .07, 1.44, .072, .108, limestone)
+            box(u - .232, sill + .87, .08, .047, 1.74, .043, 0xccc9bf)
+            if (wing && !level) railing(u, 1.819, 1.5, .214, 4)
+          }
         }
       }
       if (wing) {
         const u = L / 2
         box(u, 4.534, 0.693, 4.53, 0.19, 1.489, 0x6b4a3a)
         railing(u, 4.63, 4.48, 1.369)
-        for (const x of [L * 0.25, L * 0.75]) railing(x, 1.819, 1.5, 0.214, 4)
         const x = L * 0.112
         bar([x, 4.23, 0.057], [x, 4.46, 0.57], 0.031)
         bar([x, 4.51, 0.55], [x + 0.039, 4.58, 0.643], 0.399, 0xb8b5aa)
@@ -202,13 +225,23 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch }) {
     if (!front) return true
     if (ten) {
       for (let i = 0; i < 14; i++) {
-        const wire = (j) => [(L * j) / 14, 3.879 - 0.41 * Math.sin((Math.PI * j) / 14), 0.247]
+        const wire = (j) => [(L * j) / 14, 3.879 - 0.191 * Math.sin((Math.PI * j) / 14), 0.247]
         bar(wire(i), wire(i + 1), 0.019)
       }
       for (let j = 0; j < 12; j++) box(4.48 + 0.898 * j, 4.19, 1.16, 0.118, 0.142, 2.39, iron)
-      for (const u of [2.39, L - 2.63]) {
-        box(u, 1.009, 0.067, 2.6, 1.57, 0.17, 0x65352d)
-        box(u, 1, 0.165, 0.05, 1.55, 0.041, iron)
+      // Faded red cellar shutters, clear of the sloping cheeks of the stairs.
+      for (const u of [4.5, L - 4.5]) {
+        box(u, .713, .069, 1.94, 1.1, .159, 0x59423b)
+        for (const k of [-1, 1]) {
+          box(u + k * .466, .71, .154, .91, 1.02, .048, k < 0 ? 0x92554d : 0x995d51)
+          box(u + k * .066, .73, .192, .038, .126, .053, iron)
+          for (const y of [.38, 1.028]) box(u + k * .82, y, .183, .17, .058, .02, 0x613e36)
+        }
+      }
+      for (const u of [6.45, L - 6.45]) {
+        box(u, .73, .059, .42, .33, .07, limestone)
+        box(u, .73, .098, .314, .246, .028, 0x342f2b)
+        for (const k of [-1, 0, 1]) box(u + k * .08, .73, .124, .018, .26, .018, iron)
       }
     } else if (!twelve) {
       box(L / 2, 4.267, 0.873, L - 0.92, 0.227, 1.81, 0x905747)
@@ -266,7 +299,7 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch }) {
       }
       box(u, landing + 1.18, 0.082, 1.52, 2.463, 0.124, 0x463631)
       image(22, u, landing + 0.009, 1.27, 2.26, 0.162)
-      if (numberTile != null) image(numberTile, u + 1.22, landing + 1.61, 0.58, 0.412, 0.119)
+      if (numberTile != null) image(numberTile, u + (ten && u > L / 2 ? -1.22 : 1.22), landing + 1.61, 0.58, 0.412, 0.119)
       for (const s of [-1, 1]) {
         const x = u + s * 0.98
         if (ten) {
@@ -313,6 +346,26 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch }) {
     draw,
     finish() {
       for (const a of art.values()) a.finish()
+      // The two red courses enclose a row of alternating headers in pioner10.jpg.
+      const bond = surface(256, 168, (g) => {
+        g.fillStyle = '#848076'
+        g.fillRect(0, 0, 256, 168)
+        for (let row = 0; row < 14; row++) {
+          const step = row === 7 ? 16 : 32
+          for (let x = row % 2 ? 0 : -16; x < 256; x += step) {
+            const red = row === 5 || row === 9 || (row === 7 && x % 32 === 0)
+            const pale = ['#dad7cc', '#c6c4bd', '#d2cec5', '#e1ded5', '#c8cbc7']
+            g.fillStyle = red ? '#a45940' : pale[(row * 3 + (x + 16) / 16) % pale.length]
+            g.fillRect(x, row * 12, step - 1, 10.8)
+          }
+        }
+        const shadow = g.createLinearGradient(0, 0, 0, 63)
+        shadow.addColorStop(0, '#1b140dbb')
+        shadow.addColorStop(1, '#1b140d00')
+        g.fillStyle = shadow
+        g.fillRect(0, 0, 256, 63)
+      })
+      bricks.finish(scene, bond)
       // Damp bands at ground level, broken patches of older limewash and roughcast.
       const walls = lime.finish(scene, assets.concrete_wall_004)
       walls.material.onBeforeCompile = (shader) => {

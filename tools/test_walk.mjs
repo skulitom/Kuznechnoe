@@ -222,6 +222,25 @@ test('map search finds the same destination in either language and excludes remo
   assert.ok(Math.abs(roads.streets[0].pose[0] - (oldWest + climbWood.east) / 2) < 15)
 })
 
+test('a newcomer can look up activities and supplies without knowing the place names', () => {
+  const find = searchIndex(places, [])
+  for (const [id, ...queries] of [
+    ['church', 'church', 'церковь'],
+    ['church-ridge', 'church overlook'],
+    ['milka', 'cafe', 'кафе Милка', 'museum', 'музей'],
+    ['pyaterochka', 'супермаркет', 'grocery'],
+    ['sunshop', 'toys', 'fireworks', 'бенгальские огни', 'ice cream'],
+    ['vulkan', 'веревка', 'rope', 'snow slider'],
+    ['tsentralnaya', 'Эверест', 'Everest'],
+    ['rink', 'ice rink', 'каток'],
+    ['hike', 'hiking', 'поход'],
+  ]) {
+    for (const query of queries) assert.equal(find(query)[0]?.id, id, query)
+  }
+  for (const query of ['fishing rod', 'удочка'])
+    assert.deepEqual(find(query).map(p => p.id).sort(), ['tsentralnaya', 'vulkan'])
+})
+
 test('number labels fall on the footprint even when a courtyard occupies its centre', () => {
   const l = [[0, 0], [60, 0], [60, 9], [10, 9], [10, 37], [0, 37]]
   const label = houseNumber(l, '3Б')

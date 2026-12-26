@@ -60,10 +60,18 @@ const normalize = text => text.toLowerCase().replaceAll('ё', 'е').replace(/[^\
 const aliases = {
   station: 'вокзал электричка поезд train railway station tickets',
   beach: 'окунёвка ратное okunovka okunevka ratnoye',
-  church: 'церковь храм',
+  church: 'церковь храм church',
   ruins: 'недострой foundations',
   power: 'power station',
   town: 'центр кузнечное center',
+  // Players may know what they want to do or buy before they know the shop's name.
+  milka: 'милка кафе музей еда cafe museum food',
+  pyaterochka: 'магазин продукты супермаркет еда store supermarket grocery groceries food',
+  sunshop: 'магазин игрушки мороженое фейерверки ракеты бенгальские огни shop toys ice cream fireworks rockets sparklers',
+  vulkan: 'верёвка удочка ледянка мяч rope fishing rod snow slider ball',
+  tsentralnaya: 'эверест продукты удочка everest groceries fishing rod',
+  rink: 'каток коньки skating ice',
+  hike: 'поход hiking',
 }
 
 export function searchIndex(places, streets) {

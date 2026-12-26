@@ -1,5 +1,5 @@
 import { Search, X, Signpost, CornerDownLeft } from 'lucide'
-import { tr, english, nameOf } from './language.js'
+import { tr, english } from './language.js'
 import { searchIndex, mapScale, labelSpace } from './mapLayout.js'
 import './map.css'
 
@@ -12,7 +12,7 @@ export function mapGuide(places, chart, icon, invalidate) {
   const sorted = [...places].sort((a, b) => order(a) - order(b))
   const lookup = searchIndex(sorted, chart.streets)
   let selected, input, list, clear
-  const name = p => p.lines ? tr(p.ru, p.name) : nameOf(p)
+  const name = p => tr(p.shortRu || p.ru, p.name)
   function updateClear() {
     clear.hidden = !input.value && list.hidden
     root.querySelector('kbd').hidden = !clear.hidden
@@ -27,6 +27,9 @@ export function mapGuide(places, chart, icon, invalidate) {
     close()
     if (root.contains(document.activeElement)) document.activeElement.blur()
   }
+  root.addEventListener('focusout', e => {
+    if (!list.hidden && !root.contains(e.relatedTarget)) close()
+  })
   function mount() {
     const hint = tr('Место или улица', 'Place or street')
     root.innerHTML = `<div class="mapField">${icon(Search, 19)}
@@ -52,13 +55,16 @@ export function mapGuide(places, chart, icon, invalidate) {
       results = lookup(input.value)
       index = -1
       list.replaceChildren()
+      // Keep the address under a Russian place name, or show the other language for a bilingual search.
+      const latin = /[a-z]/i.test(input.value)
       for (const [i, p] of results.entries()) {
         const row = document.createElement('div')
         row.id = 'result-' + i
         row.setAttribute('role', 'option')
         row.innerHTML = icon(p.icon || Signpost, 18) + '<div><b></b><small></small></div>' + icon(CornerDownLeft, 14)
         row.querySelector('b').textContent = name(p)
-        row.querySelector('small').textContent = english ? p.ru : p.name
+        const address = p.shortRu && p.shortRu !== p.ru && !latin
+        row.querySelector('small').textContent = english || address ? p.ru : p.name
         list.append(row)
       }
       if (!results.length) list.textContent = tr('Ничего не найдено', 'No matches')
@@ -89,9 +95,6 @@ export function mapGuide(places, chart, icon, invalidate) {
       const row = e.target.closest('[role=option]')
       if (row) choose(results[Number(row.id.slice(7))])
     }
-    root.onfocusout = e => {
-      if (!root.contains(e.relatedTarget)) close()
-    }
     input.onfocus = () => {
       input.select()
       resultsForQuery()
@@ -107,7 +110,7 @@ export function mapGuide(places, chart, icon, invalidate) {
       if (e.key === 'Escape') {
         e.preventDefault()
         input.value = selected ? name(selected) : ''
-        input.blur()
+        dismiss()
       } else if (e.key === 'Enter') choose(results[index < 0 ? 0 : index])
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()

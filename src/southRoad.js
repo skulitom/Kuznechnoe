@@ -126,28 +126,51 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
   }
   // Dark planks, a sheet door and a little gabled hood.
   function porch(h, f, { l, r, deep, high, rise, door }) {
-    const p = f.local, m = (l + r) / 2, wood = tone(0xa89a86, 1.9), low = -.9, open = l + 1.2
-    // Both sides of a plank wall, so that the open part can be looked into.
+    const p = f.local, m = (l + r) / 2, wood = tone(0xa89a86, 1.9), low = -1.08, open = l + 1.2
+    // The boards already show on both sides. A second copy in the same
+    // plane used to make the grain flicker when looking into the porch.
     const side = (a, b, w, up = high) => {
-      const uv = [0, 0, w / 2.35, 0, w / 2.35, up / high, 0, up / high]
+      const uv = [0, 0, w / 2.35, 0, w / 2.35, .98, 0, .98]
       boards.face([a(low), b(low), b(up), a(up)], wood, uv)
-      boards.face([b(low), a(low), a(up), b(up)], wood, uv)
     }
     side(v => p(open, v, deep), v => p(r, v, deep), r - open)
     side(v => p(l, v, 0), v => p(l, v, deep), deep, .92)
     side(v => p(r, v, deep), v => p(r, v, 0), deep)
     side(v => p(open, v, 0), v => p(open, v, deep), deep)
-    f.box((l + open) / 2, -.42, deep / 2, open - l, .84, deep, 0x8d8475)
-    for (const [u, v] of [[l, deep], [open, deep], [l, .05]]) f.box(u, (high + low) / 2, v, .1, high - low, .1, 0x8f8372)
+    const entry = (l + open) / 2
+    f.box(entry, -.42, deep / 2, open - l - .04, .84, deep, 0x8d8475)
+    boards.face([p(l, .008, deep), p(open, .008, deep), p(open, .008, 0), p(l, .008, 0)], wood, [0, .2, .5, .2, .5, .98, 0, .98])
+    for (const [u, v] of [[l, deep], [open, deep], [r, deep], [l, .05]]) f.box(u, (high + low) / 2, v, .1, high - low, .1, 0x8f8372)
+    f.box(l, .93, deep / 2, .14, .06, deep + .13, 0x857a69)
     for (const u of [l, r]) f.box(u, high - .05, deep / 2, .1, .12, deep, 0x857a69)
     f.box(m, high - .05, deep, r - l + .1, .12, .1, 0x857a69)
-    boards.face([p(l, high, deep), p(r, high, deep), p(m, high + rise, deep)], wood, [0, 0, (r - l) / 2.35, 0, (r - l) / 4.7, .3], [0, 1, 2])
-    art.face(quad(f, l + .16, l + 1.06, .02, 2.04, .03), 0xffffff, part(tiles[door]))
+    // Set the steel door ahead of the projecting cement foot. Its latch
+    // follows the light plate on the old sheet. Sections are estimates.
+    art.face(quad(f, l + .16, l + 1.06, .02, 2.04, .055), 0xffffff, part(tiles[door]))
+    for (const u of [l + .125, l + 1.095]) f.box(u, 1.03, .04, .074, 2.04, .1, 0x57463d)
+    f.box(l + .61, 2.072, .04, 1.04, .07, .1, 0x59483b)
+    f.box(l + .61, .025, .083, .93, .044, .13, 0x62544a)
+    for (const y of [.89, 1.01]) f.box(l + .895, y, .082, .028, .025, .06, 0x847d72)
+    f.box(l + .895, .95, .114, .03, .15, .03, 0xb1aa9e)
+    const run = (r - l) / 2 + .22, peak = high + rise + .06, fall = rise + .12
+    const shoulder = peak - fall * (r - l) / 2 / run - .04
+    boards.face([p(l, high, deep), p(r, high, deep), p(r, shoulder, deep), p(m, peak - .04, deep), p(l, shoulder, deep)], wood,
+      [0, .2, (r - l) / 2.35, .2, (r - l) / 2.35, .22, (r - l) / 4.7, .6, 0, .22], [0, 1, 2, 0, 2, 3, 0, 3, 4])
     for (const k of [-1, 1]) {
-      const edge = w => p(m + k * ((r - l) / 2 + .22), high - .06, w)
-      garageBatches.cover(edge(-.1), edge(deep + .3), p(m, high + rise + .06, -.1), 0x9b9a92)
+      const edge = (w, drop = 0) => p(m + k * run, peak - fall - drop, w), ridge = (w, drop = 0) => p(m, peak - drop, w)
+      const lip = deep + .3
+      garageBatches.cover(edge(-.1), edge(lip), ridge(-.1), 0x9b9a92)
+      solid.face([edge(0, .045), edge(lip, .045), ridge(lip, .045), ridge(0, .045)], 0x62574b)
+      solid.face([edge(lip, .12), edge(lip), ridge(lip), ridge(lip, .12)], 0x8f8372)
+      solid.face([edge(0, .12), edge(lip, .12), edge(lip), edge(0)], 0x776b59)
     }
-    f.box((l + open) / 2, -.5, deep + .34, 1.3, .7, .66, 0x8f897c)
+    rod(p(m, peak + .018, 0), p(m, peak + .018, deep + .32), .056, 0x87857b)
+    // The ground drops about 46 cm from the threshold in the survey.
+    for (let i = 0; i < 2; i++) {
+      const tread = -.15 * (1 + i), mid = deep + .17 + .33 * i
+      f.box(entry, (tread + low) / 2, mid, 1.3, tread - low, .33, 0x8f897c)
+      f.box(entry, tread, mid + .02, 1.34, .035, .35, 0xaaa193)
+    }
     // Washing on a line from the porch to a stake beyond the corner, and an old tyre.
     const from = p(r, 1.86, deep - .1), to = p(r + 5.4, 1.8, 1.5)
     rod(to.clone().setY(H(to.x, to.z) - .3), to.clone().setY(to.y + .1), .035, 0x8b8070)

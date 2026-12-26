@@ -11,17 +11,25 @@ import { onTrim } from './spatialBatches.js'
 const { PI, cos, sin } = Math
 const plaster = 0xd9d3c4, brown = 0x3a2a20, pale = 0xe4e0d4, pipe = 0x9aa09c
 
-// Dark glass with net curtains, and below it the board with the name.
+// Three pairs of nets, clear glass for the high lights, and below them
+// the board with the name. The curtain positions and weave are estimates.
 function picture(c, w, h) {
-  const g = c.createLinearGradient(0, 0, w * .4, h * .7)
-  for (const [k, tone] of [[0, '#52626a'], [.42, '#222d33'], [1, '#33424a']]) g.addColorStop(k, tone)
-  c.fillStyle = g
-  c.fillRect(0, 0, w, h * .7)
-  for (const [l, r, tone] of [[0, .3, 'rgba(222,216,200,.62)'], [.74, 1, 'rgba(214,206,188,.55)']]) {
-    c.fillStyle = tone
-    c.fillRect(l * w, 0, (r - l) * w, h * .7)
-    c.fillStyle = 'rgba(70,66,58,.20)'
-    for (let x = l * w; x < r * w; x += 11) c.fillRect(x, 0, 4, h * .7)
+  const span = w / 4, height = h * .7
+  for (let i = 0; i < 4; i++) {
+    const x = span * i, g = c.createLinearGradient(x, 0, x + span * .4, height)
+    for (const [k, tone] of [[0, '#52626a'], [.42, '#222d33'], [1, '#33424a']]) g.addColorStop(k, tone)
+    c.fillStyle = g
+    c.fillRect(x, 0, span, height)
+    if (i === 3) continue
+    const left = [.3, .16, .48][i], right = [.74, .62, .59][i]
+    for (let j = 0; j < span; j++) {
+      if (j > left * span && j < right * span) continue
+      const fold = cos(j * (.87 + i * .08)), hem = height - 12 + 2 * fold
+      c.fillStyle = 'rgba(222,216,200,' + (.55 + .16 * fold) + ')'
+      c.fillRect(x + j, 0, 1, hem)
+      c.fillStyle = '#efe8ce88'
+      c.fillRect(x + j, hem - 3, 1, 3)
+    }
   }
   c.fillStyle = '#2b2b2a'
   c.fillRect(0, h * .72, w, h * .28)
@@ -45,6 +53,7 @@ export function dutyPost({ H, frame, rod, solid, tops, plants, petals, garageBat
   const quad = (f, l, r, lo, hi, w = 0) => [f.local(l, lo, w), f.local(r, lo, w), f.local(r, hi, w), f.local(l, hi, w)]
   const corners = (l, r, lo, hi) => [[l, lo], [r, lo], [r, hi], [l, hi]]
   const inset = .15, coping = 0x8b867c
+  let curtain = 0
 
   const track = side(0, deep / 2, 0), yard = side(0, -deep / 2, PI), north = side(-long / 2, 0, PI / 2), south = side(long / 2, 0, -PI / 2)
   for (const [f, span, holes] of [
@@ -62,13 +71,26 @@ export function dutyPost({ H, frame, rod, solid, tops, plants, petals, garageBat
       for (const [p, q] of [[[l, lo], [l, hi]], [[l, hi], [r, hi]], [[r, hi], [r, lo]], [[r, lo], [l, lo]]])
         solid.face([f.local(...p, 0), f.local(...q, 0), f.local(...q, -inset), f.local(...p, -inset)], pale)
       if (!lo) {
+        // Timber door in the deep south reveal. The joinery and fittings
+        // are inferred, keeping the width and height in the old views.
         f.box(u, hi / 2, -inset + .03, w, hi, .07, 0x4b3a2e)
-        for (const k of [-1, 1]) f.box(u + k * w * .24, hi * .5, -inset + .08, w * .4, hi * .86, .03, 0x5a4636)
-        f.box(u + w * .34, 1.05, -inset + .12, .04, .17, .05, 0xb9b3a4)
+        for (const x of [l + .045, r - .045]) f.box(x, hi / 2, -.055, .09, hi, .115, brown)
+        f.box(u, hi - .045, -.055, w - .18, .09, .115, brown)
+        f.box(u, .046, -.013, w - .18, .07, .22, 0x746e60)
+        for (const k of [-1, 1]) for (const [y, h] of [[.56, .68], [1.53, 1.01]]) {
+          const x = u + k * w * .185
+          f.box(x, y, -.08, w * .31, h, .025, brown)
+          f.box(x, y, -.063, w * .31 - .043, h - .043, .023, 0x604d3c)
+        }
+        const pull = r - .147
+        f.box(pull, 1.04, -.072, .07, .32, .036, 0x867a66)
+        for (const y of [.97, 1.15]) rod(f.local(pull, y, -.057), f.local(pull, y, .025), .012, 0x9f9985)
+        rod(f.local(pull, .97, .025), f.local(pull, 1.15, .025), .015, 0xc1b89d)
         continue
       }
       const tall = hi - lo > 1, lit = tall && f !== yard && rand() > .4 ? .94 + .05 * rand() : .4 * rand()
-      panes.face(quad(f, l, r, lo, hi, -inset), 0xffffff, [0, .31, 1, .31, 1, .99, 0, .99])
+      const tile = tall ? curtain++ % 3 : 3, a = tile / 4 + .008, b = (tile + 1) / 4 - .008
+      panes.face(quad(f, l, r, lo, hi, -inset), 0xffffff, [a, .31, b, .31, b, .99, a, .99])
       rooms.push(-.4, -.4, lit, .4, -.4, lit, .4, .4, lit, -.4, .4, lit)
       const bar = (u, y, w, h) => f.box(u, y, -inset + .03, w, h, .07, brown)
       for (const k of [l + .04, r - .04]) bar(k, (lo + hi) / 2, .08, hi - lo)
@@ -101,12 +123,19 @@ export function dutyPost({ H, frame, rod, solid, tops, plants, petals, garageBat
   const mid = (canopy.from + canopy.to) / 2 - deep / 2, wide = canopy.to - canopy.from
   south.box(mid, 3.18, canopy.out / 2, wide, .17, canopy.out, 0xb5b0a4)
   tops.face([[-1, 0], [-1, 1], [1, 1], [1, 0]].map(([u, w]) => south.local(mid + u * wide / 2, 3.275, w * canopy.out)), 0x8d897f)
+  // A folded edge covers the joint between the roofing and the slab.
+  south.box(mid, 3.24, canopy.out, wide + .06, .078, .046, 0x716e65)
+  for (const sign of [-1, 1]) south.box(mid + sign * wide / 2, 3.24, canopy.out / 2, .046, .078, canopy.out, 0x807e76)
   const way = door[0] - deep / 2
   south.box(way, -.3, .72, 2.3, .62, 1.44, 0xa39e93)
-  south.box(way + 1.42, 1.05, .8, .05, 2.3, 1.55, 0x3d4442)
-  for (const w of [.06, 1.55]) rod(south.local(way + 1.42, -.6, w), south.local(way + 1.42, 2.3, w), .035, 0x4d5451)
+  const shield = way + 1.42
+  south.box(shield, 1.05, .8, .038, 2.3, 1.55, 0x3d4442)
+  for (const w of [.06, 1.55]) rod(south.local(shield, -.6, w), south.local(shield, 2.3, w), .035, 0x4d5451)
+  for (const y of [.08, 2.19]) south.box(shield, y, .8, .064, .062, 1.55, 0x626a65)
+  for (const w of [.55, 1.05]) south.box(shield, 1.13, w, .052, 2.1, .026, 0x525b56)
   const seat = side(long / 2 + bench.out, deep / 2 - bench.at, -PI / 2)
   for (const u of [-.8, .8]) {
+    seat.box(u, .272, -.027, .052, .05, .49, 0x3a3936)
     rod(seat.local(u, -.3, .2), seat.local(u, .3, .2), .025, 0x3a3936)
     rod(seat.local(u, -.3, -.2), seat.local(u, .74, -.3), .025, 0x3a3936)
   }
