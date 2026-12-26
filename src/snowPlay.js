@@ -10,7 +10,7 @@ import { leavesAt, swingTime } from './throwPose.js'
 import { pickupTime } from './carryMotion.js'
 import { pawPrints } from './pawPrints.js'
 
-export const printLife = 20
+export const printLife = 180
 export const maxPrints = 256
 export const sparkLife = 45, markLife = 65, maxMarks = 2048
 export const radius = 0.079
@@ -349,6 +349,12 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     // Snowmen, which get in the way of a snowball.
     men: null,
     prints, paws, balls, bursts, puff, step, action, use, clear, ground: player.snowGround, kick,
+    replacePrints(rows) {
+      prints.splice(0, prints.length, ...rows)
+      localTrail(null)
+      for (const track of trails) track(null)
+      revision++
+    },
     marks, lightSparkler, igniteSparkler, releaseSparkler, stowSparkler, takeInHand,
     get markRevision() { return markRevision },
     // Which way and how fast the last snowball left the hand, for friends.

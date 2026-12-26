@@ -38,7 +38,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
+export function together({ world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -996,22 +996,27 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
   }
   // The town as it is in front of me, and my own, wherever I am.
   const played = () => Object.fromEntries(Object.entries(home()).map(([name, thing]) => [name, thing.row()]))
-  const single = () => ({ doors: doors.row(), heavy: heavy().row(), tea: tea().row(), home: played() })
+  const single = () => ({ ground: ground?.keep?.(), doors: doors.row(), heavy: heavy().row(), tea: tea().row(), home: played() })
   const town = () => ({ items: party.lying(), fires: fires().keep(), angels: angels().news(), ropes: ropes().keep(), summits: summits().news(), planted: writePlanted(s.planted ?? []), ...single() })
   const ownTown = () => ({ ...town(), ...mine })
   // The first word of a friend's town is about to take the place of something in mine.
   function visiting() {
-    if (!party.schedulesBlasts) mine ??= single()
+    if (!party.schedulesBlasts && !mine) {
+      mine = single()
+      ground?.fresh?.()
+    }
   }
   // Nothing has been touched yet.
   function freshTown() {
+    ground?.fresh?.()
     party.sweep()
     doors.match(untouched, true)
     for (const thing of [fires(), ropes(), angels(), heavy(), tea(), ...Object.values(home())]) thing.fresh()
   }
   // Lays out a whole town, or only what there is one of.
-  function putBack({ items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted }) {
+  function putBack({ ground: tracks, items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted }) {
     if (items) freshTown()
+    if (tracks) ground?.restore?.(tracks)
     party.layOut(items)
     const saved = readDoors(row)
     if (saved) doors.match(saved, true)
@@ -1051,6 +1056,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       party.tellDoors()
     } else {
       visiting()
+      ground?.fresh?.()
       for (const thing of [angels(), heavy()]) thing.fresh()
     }
     s.planted = []

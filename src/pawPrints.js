@@ -63,6 +63,11 @@ export function pawPrints(s, player, life, sand) {
   }
   return {
     prints, step, clear, ground: player.snowGround,
+    replacePrints(rows) {
+      clear()
+      prints.push(...rows)
+      revision++
+    },
     get time() { return time },
     get revision() { return revision },
   }

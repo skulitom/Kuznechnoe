@@ -6,7 +6,7 @@ import { footsteps, pawSteps } from './snowView.js'
 import { pawPrints } from './pawPrints.js'
 
 // Dry sand slowly runs back into the hollow that a shoe leaves.
-export const sandLife = 120
+export const sandLife = 240
 
 // `ground` tells what the soles meet at a place, see footing.js.
 export function sandPrints(s, player, ground) {
@@ -40,6 +40,12 @@ export function sandPrints(s, player, ground) {
   }
   return {
     prints, paws, step, ground: player.snowGround,
+    replacePrints(rows) {
+      prints.splice(0, prints.length, ...rows)
+      own(null)
+      for (const track of theirs) track(null)
+      revision++
+    },
     get time() { return time },
     get revision() { return revision },
   }

@@ -171,6 +171,7 @@ import { quarryEvents } from './quarry.js'
 import { thunderstorm } from './thunderstorm.js'
 import { powerCut, powered } from './powerCut.js'
 import { snowPlay } from './snowPlay.js'
+import { groundMemory } from './groundMemory.js'
 import { sandPrints } from './sandPrints.js'
 import { tapePlay } from './tapePlay.js'
 import { waterPlay } from './waterPlay.js'
@@ -3905,6 +3906,7 @@ async function start() {
     world.groundLife.footfall(at, pace, landing, surface)
   }
   friends = together({
+    ground: groundMemory(s, snow, treads),
     sketch,
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
       page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),
