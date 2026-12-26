@@ -70,6 +70,9 @@ export function stationYard({ garageBatches, frame, H, rod, cable, solid, tops, 
     box(0, 0.98, 0, a, 2.64, b, 0x403932)
     for (const d of [-1, 1]) {
       const edge = a * 0.5 * d
+      // A continuous head plate closes the gap above the uneven boards.
+      const soffit = 2.57 + 0.19 * edge / (a * 0.5 + 0.24)
+      box(edge, soffit - 0.082, 0, 0.19, 0.17, b + 0.24, 0x55473b)
       for (let t = -b / 2 + 0.09; t < b / 2; t += 0.19) {
         const top = 2.53 + 0.18 * d - rand() * 0.08
         box(
@@ -125,19 +128,7 @@ export function stationYard({ garageBatches, frame, H, rod, cable, solid, tops, 
   }
   // Low glasshouse in the garden facing the train tracks.
   const [u, w, a, b] = sheds[2]
-  const glass = base(u, w)
-  glass.box(0, 0.54, 0, a, 2.07, b, 0x637071)
-  for (const sign of [-1, 1]) {
-    const e = (x, y, z) => glass.local((x * a) / 2, y, (z * sign * b) / 2)
-    tops.face([e(-1, 1.58, 1), e(1, 1.58, 1), e(1, 2.29, 0), e(-1, 2.29, 0)], 0x97a4a7)
-    solid.face([e(sign, 1.58, 1), e(sign, 1.58, -1), e(sign, 2.29, 0)], 0x889296, null, [0, 1, 2])
-    for (let j = 0; j <= 8; j++) {
-      const t = j * 0.25 - 1
-      rod(e(t, -0.48, 1), e(t, 1.59, 1), 0.04, 0xddd7c7)
-      rod(e(t, 1.59, 1), e(t, 2.33, 0), 0.042, 0xc4c8c4)
-    }
-    for (const h of [0.17, 1.57]) glass.box(0, h, sign * b * 0.5, a + 0.12, 0.126, 0.087, 0xb1aba2)
-  }
+  glasshouse(base(u, w), a, b, rod, solid, tops)
   // Concrete lamp footing at the corner.
   const pole = base(24.7, 9.2)
   pole.box(0, 0.18, 0, 1.28, 0.49, 1.28, 0xb9b4a9)
@@ -219,3 +210,46 @@ export function stationYard({ garageBatches, frame, H, rod, cable, solid, tops, 
   }
 }
 
+
+// Keep the eight existing bays, with old sash frames like those in the
+// garden streets. The pane tints and position of the door are estimates.
+function glasshouse({ local, box }, length, depth, rod, solid, tops) {
+  const end = length / 2, side = depth / 2, eave = 1.58, ridge = 2.29
+  const wood = 0xb1aba2, bars = 0xc4c8c4
+  const panes = [0x78908d, 0x869a97, 0x7d9392, 0x798987, 0x889c96, 0x7b9291, 0x748784, 0x809392]
+  box(0, -0.14, 0, length, 0.68, depth, 0x574e42)
+  box(0, ridge + 0.026, 0, length + 0.13, 0.078, 0.104, wood)
+  for (const sign of [-1, 1]) {
+    const z = sign * side, x = sign * end
+    const at = (i, h, w = z) => local(sign * (length * i / 8 - end), h, w)
+    for (let i = 0; i <= 8; i++) {
+      rod(at(i, -0.48), at(i, eave), 0.04, 0xddd7c7)
+      rod(at(i, eave), at(i, ridge + 0.028, 0), 0.042, bars)
+      if (i === 8) continue
+      const pane = (low, high, colour) =>
+        solid.face([at(i, low), at(i + 1, low), at(i + 1, high), at(i, high)], colour)
+      pane(0.2, 0.91, panes[i] - 0x192013)
+      pane(0.91, eave, panes[i])
+      tops.face([at(i, eave), at(i + 1, eave), at(i + 1, ridge, 0), at(i, ridge, 0)], panes[i] + 0x192124)
+    }
+    for (const h of [0.19, eave]) box(0, h, z, length + 0.12, 0.126, 0.087, wood)
+    box(0, 0.91, z, length, 0.047, 0.058, bars)
+
+    // The door head runs up into the pitched end. Stop the horizontal
+    // rails at the jambs on that side so they do not run across the leaf.
+    const gable = (w, h) => local(x, h, sign * w)
+    solid.face([gable(side, 0.2), gable(-side, 0.2), gable(-side, eave), gable(0, ridge), gable(side, eave)],
+      0x788b88, null, [0, 1, 2, 0, 2, 4, 2, 3, 4])
+    box(x, 0.19, 0, 0.085, 0.126, depth, wood)
+    const jamb = 0.43
+    for (const s of [-1, 1]) {
+      box(x, 1.15, s * jamb, 0.064, 1.94, 0.061, wood)
+      for (const h of [0.91, eave]) box(x, h, s * (side + jamb) / 2, 0.067, 0.059, side - jamb, bars)
+    }
+    box(x, sign > 0 ? 2 : eave, 0, 0.078, 0.067, jamb * 2, wood)
+    box(x, 0.91, 0, 0.077, 0.061, jamb * 2, wood)
+  }
+  box(end + 0.013, 1.1, 0, 0.017, 1.77, 0.802, 0x68807b)
+  for (const h of [0.43, 1.74]) box(end + 0.04, h, -0.36, 0.027, 0.038, 0.14, 0x575545)
+  box(end + 0.049, 0.91, 0.36, 0.04, 0.055, 0.189, 0x494739)
+}
