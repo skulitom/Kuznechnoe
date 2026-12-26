@@ -15,7 +15,7 @@ function landing(speed, kind, sink) {
   return { bruise, bleed: sharp ? min(longestBleed, 7 + hit - 9.5) : 0 }
 }
 
-export function injuries({ s, sound = () => {}, saved }) {
+export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   let hp = 100, bleed = 0, wait = 0, cut = false, bruised = false, bandaged = false
   let x = s.x, z = s.z, changed = false
   const walking = () => story() && s.mode === 'walk'
@@ -121,8 +121,10 @@ export function injuries({ s, sound = () => {}, saved }) {
         hp = 35
       }
     }
-    if (dt > 0 && !moving && !wait && !bleed) {
-      hp += dt * (seated() ? 4 : .8)
+    if (dt > 0 && !wait && !bleed) {
+      if (!moving) hp += dt * (seated() ? 4 : .8)
+      else if (hp < 100 && !s.jump && !s.climb && !s.swimming && !s.seat && !s.seatMotion && !s.onShoulders && !s.ride)
+        hp += useFood(min(dt, 100 - hp))
       if (hp >= 100 - 1e-9) reset()
     }
     pace()

@@ -1,5 +1,7 @@
 import { injuries } from './injury.js'
 import { pharmacy, counter } from './pharmacyPlan.js'
+import { story } from './gameMode.js'
+import { foodRecovery, mealRecovery } from './provisions.js'
 
 const [x, z] = pharmacy.point(counter.left + .86, counter.front + .06)
 const windowAt = { x, z, y: pharmacy.level + 1.1 }
@@ -8,14 +10,22 @@ const windowAt = { x, z, y: pharmacy.level + 1.1 }
 // has the same dressings and the same sore knee.
 export function firstAid({ s, bag, sound }) {
   let supply = bag.kerchief?.pocket ? 3 : 2
-  const patient = injuries({ s, sound, saved: bag.care?.injury })
+  const stored = bag.care?.foodRecovery
+  let energy = story() && Number.isFinite(stored) && stored > 0 && stored <= mealRecovery ? stored : 0
+  function useFood(points) {
+    const used = Math.min(energy, points)
+    energy -= used
+    if (energy < 1e-9) energy = 0
+    return used
+  }
+  const patient = injuries({ s, sound, saved: bag.care?.injury, useFood })
   const n = bag.care?.dressings
   let dressings = Number.isInteger(n) && n >= 0 && n <= supply ? n : supply
   let reserved
-  const status = () => ({ ...patient.status(), dressings })
+  const status = () => ({ ...patient.status(), dressings, ...(energy && { foodRecovery: Math.ceil(energy) }) })
   const save = () => {
     const injury = patient.record()
-    bag.saveCare(injury || dressings < supply ? { injury, dressings } : null)
+    bag.saveCare(injury || dressings < supply || energy ? { injury, dressings, ...(energy && { foodRecovery: energy }) } : null)
   }
   function target(offBy) {
     if (reserved || dressings === supply || s.mode !== 'walk' || s.jump || s.seat || !pharmacy.inside(s.x, s.z)) return
@@ -36,8 +46,18 @@ export function firstAid({ s, bag, sound }) {
     impact(speed, kind, sink) {
       if (patient.impact(speed, kind, sink)) save()
     },
+    taste(id) {
+      if (!story() || s.mode !== 'walk') return
+      const points = foodRecovery(id)
+      if (points <= energy) return
+      energy = points
+      save()
+    },
     step(dt) {
-      if (!patient.step(dt)) return false
+      const before = energy
+      // Save along with the health bar and once more if the very last
+      // fraction ran out between two whole points of health.
+      if (!patient.step(dt) && !(before && !energy)) return false
       save()
       return true
     },
@@ -76,6 +96,7 @@ export function firstAid({ s, bag, sound }) {
     },
     dawn() {
       reserved = null
+      energy = 0
       patient.reset()
       dressings = supply
       save()

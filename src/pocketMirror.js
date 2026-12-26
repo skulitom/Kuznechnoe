@@ -80,10 +80,15 @@ const percent = n => Math.round(n * 100)
 const remaining = seconds => ' · ' + Math.ceil(seconds) + tr(' с', 's')
 function ailments(s, h) {
   const list = []
-  if (h?.recovering) list.push([Hourglass, tr('Перевести дух', 'Catching your breath') + remaining(h.restSeconds)])
+  if (h?.recovering) list.push([Hourglass, tr('Перевести дух', 'Catching your breath') + remaining(h.restSeconds),
+    tr('Перерыв оформлен. По окончании — 35% здоровья.', 'Emergency break approved. Return at 35% health.')])
   if (h?.bleeding) list.push([Droplet, tr('Порез с кровотечением', 'Bleeding cut'), tr('Присядьте или попросите друга перевязать порез. На бегу кровь идёт сильнее.', 'Sit down or ask a friend to bandage the cut. Running makes it bleed faster.')])
-  else if (h?.cut) list.push([Bandage, h.bandaged ? tr('Порез перевязан', 'Bandaged cut') : tr('Порез', 'Cut')])
-  if (h?.bruised) list.push([Armchair, tr('Ушиб', 'Bruised'), tr('Сидя вы быстрее восстановите силы.', 'Sit down to recover faster.')])
+  else if (h?.bandaged) list.push([Bandage, tr('Порез перевязан', 'Bandaged cut'),
+    tr('Кровотечение остановлено. Бинт выполнил план.', 'Bleeding stopped. The dressing met its quota.')])
+  else if (h?.cut) list.push([Bandage, tr('Порез', 'Cut')])
+  if (h?.bruised) list.push([Armchair, tr('Ушиб', 'Bruised'), h.recovering || h.cut
+    ? tr('Сидя силы вернутся быстрее.', 'Sit down to recover faster.')
+    : tr('Сидя силы вернутся быстрее. Скамейки числятся медоборудованием.', 'Sit down to recover faster. Benches qualify as medical equipment.')])
   if (s.stuck) {
     const snow = s.stuck === 'snow'
     list.push([snow ? Snowflake : Waves, snow ? tr('В сугробе', 'Stuck in snow') : tr('В трясине', 'Stuck in mud'),
@@ -239,6 +244,9 @@ function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
 export function pocketMirror({ s, bag, aid, icon, slot, used }) {
   const h = aid?.status(), helmet = helmets[s.helmet - 1]
   const harm = ailments(s, h), buffs = effects(s, bag, helmet)
+  if (h?.foodRecovery) buffs.unshift([Heart, tr('Восстановление на ходу', 'Walking recovery') + ' · ' + h.foodRecovery + '%',
+    tr('Еда пополняет запас. При кровотечении расход приостановлен. Остаток списывается утром.',
+      'Food tops up the reserve. Bleeding pauses recovery. Unused credit expires at dawn.')])
   const hurt = h?.health < 100 || s.smart, resting = h?.recovering
   const spare = []
   if (s.sighted && !rangefinder(s)) spare.push([Binoculars, tr('Дальномер', 'Rangefinder'), tr('Поднимите бинокль на прогулке.', 'Raise the binoculars on a walk.')])
@@ -267,6 +275,7 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
       <h3>${tr('Самочувствие', 'Condition')}</h3>
       <section class="mirrorNotes ${harm.length ? 'ailments' : ''}">
         ${harm.length ? rows(harm) : rows([[CircleCheck, tr('Всё в порядке', 'No ailments')]])}
+        ${h?.health < 100 && !h.foodRecovery ? `<small>${tr('Чтобы восстановить силы на ходу, перекусите или выпейте чаю.', 'A snack or a cup of tea helps you recover as you walk.')}</small>` : ''}
         ${h && h.dressings < aid.capacity ? `<small>${tr('Пополнить бинты можно у кассы в аптеке на Юбилейной, 3.', 'Refill at the pharmacy counter, 3 Yubileynaya.')}</small>` : ''}
       </section>
       <h3>${tr('Снаряжение', 'Equipped')}</h3>

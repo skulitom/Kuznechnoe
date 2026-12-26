@@ -24,9 +24,9 @@ export const layerNames = {
   legs: ['Гетры', 'Gaiters'],
 }
 export const layerNotes = {
-  coat: ['При падении ушибы на четверть слабее. От порезов не спасёт.', 'Hard landings cause 25% less bruising. Sharp rocks can still cut.'],
+  coat: ['При падении ушибы на 25% слабее. Порезы в страховку не входят.', 'Falls cause 25% less bruising. Coverage excludes cuts.'],
   hands: ['При падении на скользкой тропе ладони останутся целы.', 'Keep your palms from getting scraped when you slip.'],
-  legs: ['В них можно пройти через крапиву и не обжечься.', 'Walk through nettles without getting stung.'],
+  legs: ['Крапива больше не жалит. От крапивы поступила жалоба.', 'Nettle stings blocked. The nettles have appealed.'],
 }
 export const fittingRack = [...shoeRack, ...layerRack]
 
@@ -39,7 +39,7 @@ export const shoeNames = {
 export const shoeNotes = {
   street: ['За другой парой загляните в дальний зал «Одежды +» на Юбилейной, 3.', 'Try the back room of Odezhda + at 3 Yubileynaya for another pair.'],
   studs: ['На льду и мокрых камнях останавливаются сразу. Пассажира просьба держаться.', 'Stop short on ice and wet rock. Passenger, please hold on.'],
-  rubber: ['По болоту и мелководью как по тротуару. Вплавь придётся самим.', 'Make a pavement of bogs and shallows. Swimming is still up to you.'],
+  rubber: ['Болота и мелководье приравнены к тротуарам. На глубине придётся плыть.', 'Bogs and shallows now count as pavement. Deep water still requires swimming.'],
   felt: ['Идут поверх снега и песка. Вытирать ноги перед выходом.', 'Stay on top of snow and sand. Please wipe your feet on the way out.'],
 }
 

@@ -2097,14 +2097,14 @@ function interact(expected) {
   if (kind === 'aidFriend') {
     if (care.use(what)) {
       reachOut()
-      if (what.act === 'ask') tell(sign([Bandage], tr('Попросили о помощи', 'Asked for a dressing')))
+      if (what.act === 'ask') tell(tr('Заявка на перевязку принята.', 'Dressing request filed.'))
     }
     return
   }
   if (kind === 'dressings') {
     if (care?.pending) return
     aid.refill()
-    tell(sign([Bandage], tr('Запас бинтов пополнен', 'Dressings replenished'), { count: aid.status().dressings }))
+    tell(tr('Бинты выданы по норме · ', 'Dressing quota replenished · ') + aid.status().dressings)
     return
   }
   if (kind === 'shoes') {
@@ -3876,10 +3876,15 @@ async function start() {
     ambience.forage(kind, at, loud)
     if (at === s && handCue(kind)) friends?.sound?.(kind)
   }
+  function tasted(id) {
+    bag.taste(id)
+    aid?.taste(id)
+    if (fromFire(id)) bag.unlock('campfire')
+  }
   wild = foragePlay({ s, player, rooms, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), behind: world?.woods.between, clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: handSound, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
-    leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,
+    leave: thing => friends.toss({ ...thing, legs: null }), tasted,
     drawn: groundSeen })
   // These features start before Together connects. Read the current group
   // on each use, including after a visitor becomes the host.
@@ -3916,10 +3921,7 @@ async function start() {
     },
     pop: () => poppers.pop(),
     inside: indoors, hold: putInHand, sound: handSound,
-    tasted(id) {
-      bag.taste(id)
-      if (fromFire(id)) bag.unlock('campfire')
-    },
+    tasted,
     after: id => campfire.after(id) })
   seeds = seedPlay({ s, player, meals, inside: indoors, carried: (x, z) => !!aboard(x, z), sound: (name, at) => ambience.forage(name, at, s.season === 3 ? .5 : 1),
     strew: shot => world?.birds.strew(shot, s.snowDepth ? player.surface(s.x, s.z) + s.snowLift + 1.05 : undefined),

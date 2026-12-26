@@ -19,6 +19,6 @@ export function fitAt(s, eye, bag, id) {
 }
 
 export const improvements = {
-  lens: ['Сквозь туман и гранит видны расстояния до колец, опор и друзей.', 'Read the distance to rings, posts and friends through fog and granite.'],
-  felt: ['Под каждой пяткой по сугробу. Смягчают падение даже на камни.', 'A snowdrift under each heel. Softens a fall even on rock.'],
+  lens: ['Замер расстояния до колец, опор и друзей. Туман и гранит признаны прозрачными.', 'Measures range to rings, posts and friends. Fog and granite are now officially transparent.'],
+  felt: ['Норма выдачи — один сугроб на пятку. Смягчают падение даже на камни.', 'Snow allowance · one drift per heel. Softer landings even on rock.'],
 }
