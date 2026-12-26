@@ -172,6 +172,34 @@ test('faces that are neighbours only in the list are all found again, wherever t
   }
 })
 
+test('a mirrored wall keeps its front across blocks and a moving one checks its orientation once per search', () => {
+  for (const moving of [false, true]) {
+    const mesh = new T.Mesh(new T.PlaneGeometry(4, 3, 25, 17), solid())
+    mesh.position.set(1, 1.5, -2)
+    mesh.scale.x = -1
+    mesh.updateMatrix()
+    mesh.matrixAutoUpdate = moving
+    const { scene, index } = townOf(mesh)
+    const original = mesh.matrixWorld.determinant
+    let checks = 0
+    mesh.matrixWorld.determinant = function () { checks++; return original.call(this) }
+    function front(x, y) {
+      const faces = index.collect(x - .02, y - .02, -2.1, x + .02, y + .02, -1.9)
+      const hit = cast(faces, x, y, 0, 0, 0, -1, 3)
+      assert.ok(hit && hit.distance === 2 && hit.nz > .99)
+    }
+    front(-.96, .04)
+    front(2.96, 2.96)
+    if (moving) {
+      assert.equal(checks, 2)
+      mesh.scale.x = 1
+      scene.updateMatrixWorld()
+      front(1, 1.5)
+      assert.equal(checks, 3)
+    }
+  }
+})
+
 test('doors and people stop the spray without taking paint, foliage, glass and wire let it through', () => {
   const door = new T.Mesh(new T.PlaneGeometry(2, 4), solid())
   door.position.z = -1

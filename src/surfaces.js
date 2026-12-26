@@ -42,18 +42,25 @@ const sides = [0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2,
 const crate = ({ min, max }) => ({ attributes: { position: { count: 36, array: new Float32Array(sides.flatMap(c =>
   [c & 1 ? max.x : min.x, c & 2 ? max.y : min.y, c & 4 ? max.z : min.z])) } } })
 
-// The box around some corners, from `i` up to `end`.
+// The box around some corners, from `i` up to `end`. Keep the six limits
+// local until the whole block is measured, then write them just once.
 function bound(box, b, { array: p }, index, e, i, end) {
-  box.fill(Infinity, b, b + 3)
-  box.fill(-Infinity, b + 3, b + 6)
+  const list = index?.array
+  let west = Infinity, low = Infinity, north = Infinity, east = -Infinity, high = -Infinity, south = -Infinity
   for (; i < end; i++) {
-    const v = 3 * (index ? index.array[i] : i)
-    for (let k = 0; k < 3; k++) {
-      const c = e ? e[k] * p[v] + e[4 + k] * p[v + 1] + e[8 + k] * p[v + 2] + e[12 + k] : p[v + k]
-      if (c < box[b + k]) box[b + k] = c
-      if (c > box[b + 3 + k]) box[b + 3 + k] = c
-    }
+    const v = 3 * (list ? list[i] : i), a = p[v], h = p[v + 1], c = p[v + 2]
+    const x = e ? e[0] * a + e[4] * h + e[8] * c + e[12] : a
+    const y = e ? e[1] * a + e[5] * h + e[9] * c + e[13] : h
+    const z = e ? e[2] * a + e[6] * h + e[10] * c + e[14] : c
+    if (x < west) west = x
+    if (x > east) east = x
+    if (y < low) low = y
+    if (y > high) high = y
+    if (z < north) north = z
+    if (z > south) south = z
   }
+  box[b] = west; box[b + 1] = low; box[b + 2] = north
+  box[b + 3] = east; box[b + 4] = high; box[b + 5] = south
 }
 
 export function surfaces(scene) {
@@ -148,7 +155,8 @@ export function surfaces(scene) {
         if (box[b + k] < all[k]) all[k] = box[b + k]
         if (box[b + 3 + k] > all[3 + k]) all[3 + k] = box[b + 3 + k]
       }
-      known.set(mesh, { mesh, box, all, index, place, shape })
+      const flipped = place && !mesh.isInstancedMesh && place.determinant() < 0
+      known.set(mesh, { mesh, box, all, index, place, shape, flipped })
       later.delete(mesh)
       local = []
       if ((done += box.length / 60) > 6000) {
@@ -266,7 +274,7 @@ export function surfaces(scene) {
       out[o + 20] = nz
       out[o + 21] = kind
     }
-    for (const { mesh, box, index, blocks, place, shape, fine } of neighbourhood(x0, z0, x1, z1)) {
+    for (const { mesh, box, index, blocks, place, shape, fine, flipped } of neighbourhood(x0, z0, x1, z1)) {
       if (mesh.material.userData.net && !nets) continue
       const g = shape ?? mesh.geometry, kind = (mesh.material.side === DoubleSide ? twoSided : 0) + (place ? unpainted : 0)
       let visible
@@ -297,7 +305,7 @@ export function surfaces(scene) {
             for (; i < end; p += 6) bound(parts, p, g.attributes.position, index, place?.elements, i, i = Math.min(end, i + few * 3))
           }
           for (i = first, p = 0; i < end; i += few * 3, p += 6) {
-            if (!apart(parts, p)) for (let k = i; k < i + few * 3 && k < end; k += 3) face(g, k, index, place?.elements, place && place.determinant() < 0, kind)
+            if (!apart(parts, p)) for (let k = i; k < i + few * 3 && k < end; k += 3) face(g, k, index, place?.elements, flipped, kind)
           }
         }
       }
@@ -320,7 +328,8 @@ export function surfaces(scene) {
       if (!shown(mesh)) continue
       const index = faceList(g), count = (index ?? g.attributes.position).count
       const kind = unpainted + (mesh.material.side === DoubleSide ? twoSided : 0)
-      for (let i = 0; i < count; i += 3) face(g, i, index, e, mesh.matrixWorld.determinant() < 0, kind)
+      const flip = mesh.matrixWorld.determinant() < 0
+      for (let i = 0; i < count; i += 3) face(g, i, index, e, flip, kind)
     }
     return { data: out.slice(0, n * fields), count: n }
   }
