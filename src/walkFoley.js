@@ -26,6 +26,15 @@ export function deckTake(kind, take) {
   const [first, spacing] = deckRows[kind]
   return { offset: first + take * spacing, duration: .41 }
 }
+// The chain and freewheel have 60 ms of matching audio either side.
+export const cycleRows = {
+  mount: [0, .52, 1], park: [.52, .44, 1], ring: [.96, 2.52, 1],
+  chain: [3.48, 1.74, 1], coast: [5.22, 1.05, 1],
+}
+export function cycleTake(kind) {
+  const [first, length] = cycleRows[kind], loop = kind === 'chain' || kind === 'coast'
+  return { offset: first + (loop ? .06 : 0), duration: length - (loop ? .12 : .06), loop }
+}
 // The three stove sounds overlap by .12 s. Each pour follows its own spout.
 export const kitchenRows = {
   simmer: [0, 2.08, 2], fry: [4.16, 2.08, 2], kettle: [8.32, 2.08, 2],
@@ -91,6 +100,7 @@ const slots = {
   kitchen: [1, 0, 18.9],
   doors: [doorTakes * doorRows.length, doorStride, doorLength],
   deck: [11, .48, .41],
+  cycle: [1, 0, 6.21],
   water: [1, 0, 21.305],
   winter: [1, 0, 28.98],
   fireworks: [1, 0, 34.36],
@@ -181,6 +191,10 @@ export function walkFoley(read, random = Math.random) {
     hearth() {
       ask('hearth')
       return buffers.get('hearth')
+    },
+    cycle() {
+      ask('cycle')
+      return buffers.get('cycle')
     },
     prepareDeck() { ask('deck') },
     prepareMusic(recording) {

@@ -9,7 +9,7 @@ const rate = 32000
 export function handWatch() {
   let last
   return s => {
-    const now = { light: !!s.flashlight, seat: s.seat && !s.seat.snow ? s.seat.lying ? 'bed' : inStairs(s.x, s.z) ? 'couch' : 'bench' : null,
+    const now = { light: !!s.flashlight, seat: s.seat && !s.seat.snow && !s.seat.cycle ? s.seat.lying ? 'bed' : inStairs(s.x, s.z) ? 'couch' : 'bench' : null,
       hang: !!s.hang, pulling: !!s.hang?.time }
     const before = last
     last = now

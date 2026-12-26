@@ -28,6 +28,7 @@ import { hearthLoop, kitchenRows, stormRain, walkFoley } from './walkFoley.js'
 import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
+import { cycleAudio } from './cycleAudio.js'
 import { forageSound, forageLevel, glassSounds } from './forageSound.js'
 import { climbLevel, climbSound, climbTakes } from './climbAudio.js'
 import { catTake, cryHeard, crySound, cryTakes, voiceTakes } from './catVoice.js'
@@ -409,7 +410,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     return context.decodeAudioData(await response.arrayBuffer())
   }
   const foley = walkFoley(decode)
-  let rumble, shot, report
+  let rumble, shot, report, cycle
   // Walls take the top off a far-off sound. Ease through doorways.
   function muffle({ gain, filter, level, cutoff = 3800 }, outside, glide = .11) {
     const t = context.currentTime
@@ -1327,6 +1328,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
 
   function update(time, onRoof = false, friends = [], crackers = [], shells = [], iceSpeed = 0) {
     if (!active) return
+    cycle.update(state.mode === 'walk' && state.seat?.cycle)
     if (iceSpeed || glide) syncGlide(iceSpeed)
     if (state.food === rodId) foley.prepareAngling()
     if (state.food === 'puzyri' || state.food === 'pistolet') foley.prepareToys()
@@ -1398,6 +1400,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       if (active) {
         active = false
         syncGlide(0)
+        cycle.update()
         stopThunder()
         stage.stop()
         television = null
@@ -1436,6 +1439,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         breeze = context.createGain()
         breeze.connect(master)
         stage = soundStage(context, master)
+        cycle = cycleAudio(context, master, stage, foley, state)
         fireworks = fireworkAudio(context, master, stage, foley, state, earHeight,
           p => (p === state ? last?.onRoof : p.roof) ? null : roomAround(p.x, p.z))
         firstSteps()
@@ -1511,6 +1515,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     update,
     loudness,
     footfall,
+    expectCycle() { if (active) foley.cycle() },
+    cycle(kind, at) { if (active && state.mode === 'walk') cycle.cue(kind, at) },
     // A conversation outside the shop has the same pair of voices as
     // the neighbours behind a door. Locate it between the two speakers.
     chat({ x, z }, take) {

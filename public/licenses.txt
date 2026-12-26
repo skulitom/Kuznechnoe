@@ -343,6 +343,8 @@ follow the time it takes to fill a glass or brew a pot of tea.
 ChatGPT Sound generated the reel, drag, rod swishes, cork float,
 fish splashes and water droplets layered in audio/angling.mp3.
 Five short turns of the reel fit between pulls on the handle.
+ChatGPT Sound generated the bell, spring clicks, chain and freewheel
+in audio/cycle.mp3. The stand combines metal clicks and chain knocks.
 ChatGPT Sound generated the hand grips, glass taps, tin clatter,
 plastic knocks, rubber ball and breaking bottle in audio/objects.mp3.
 The impact sounds layer a soft thud with the ring of the material.
