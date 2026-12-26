@@ -86,6 +86,9 @@ import { dipAt, landing, sore } from './falling.js'
 import { holeAt } from './icePlan.js'
 import { clamp } from './landscape.js'
 import { hikeBlocked } from './hikePlan.js'
+import { story } from './gameMode.js'
+import { strandFloor } from './strandSites.js'
+import { foldBlocked, foldCeiling, foldInside, foldRoof, foldRoom } from './foldRoomPlan.js'
 import { openGround } from './outskirts.js'
 import { loversBlocked } from './loversRockPlan.js'
 
@@ -178,6 +181,16 @@ const wide = 0.2
 // for what happens to the hands and boots on them. Hands only pull up on their edges, and climb
 // trees, ropes and ladders, see climb.js.
 export function walker(data, s, reduced, floor, terrain = floor, handrails = [], roof, { frozen = () => -Infinity, brush = () => 0, blocked: heavy = () => false, round, rests, beneath, soil = floor, tread, rock, sitting = [], movable, chance = Math.random } = {}) {
+  if (story()) {
+    const town = roof
+    roof = {
+      height(x, z, solid, below = Infinity) {
+        const plate = strandFloor(x, z, s)
+        return Math.max(town?.height(x, z, solid, below) ?? -Infinity, foldRoof(x, z, below), plate <= below ? plate : -Infinity)
+      },
+      lid: (x, z, above) => town?.lid(x, z, above) ?? Infinity,
+    }
+  }
   const cell = (v) => Math.floor(v / 64)
   const grid = new Map()
   // Plans can supply a bare wall footprint, a height above the local
@@ -206,7 +219,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const hasGrocer = data.buildings.some(([id]) => id === grocerId)
   const shops = openShops.filter(shop => data.buildings.some(([id]) => id === shop.id))
   const underRoof = (x, z, feet) => shops.some(shop => !shop.over(feet) && shop.inside(x, z))
-  const shopCeiling = (x, z, feet) => shops.reduce((low, shop) => Math.min(low, shop.ceiling(x, z, feet)), Infinity)
+  const shopCeiling = (x, z, feet) => shops.reduce((low, shop) => Math.min(low, shop.ceiling(x, z, feet)), foldCeiling(x, z, feet))
   for (const [id, p] of data.buildings) {
     if (id === 883918073) {
       for (const post of spanFeet) index(post.ring)
@@ -391,6 +404,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // friends on different floors agree on where it lands.
   function room(x, y, z) {
     const at = (name, floor, ceiling, more) => y > floor - 0.3 && y < ceiling + 0.4 ? { name, floor, ceiling, ...more } : undefined
+    if (y < foldRoom.roof && foldInside(x, z)) return at('fold', foldRoom.y, foldCeiling(x, z, foldRoom.y))
     if (hasStairs && inStairs(x, z)) {
       const step = stairStep(x, z, (y - stairBay.sill) / stairRise - 7.5)
       return at('stairs', stairFloor(x, z, step), stairCeiling(x, z, step), { step })
@@ -499,6 +513,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const below = shop => !(moving && roof && shop.over(clearance))
     if (shops.some(shop => below(shop) && shop.blocked(x, z, s, clearance))) return 'wall'
     if (hasMarket && shopBlocked(x, z, s) && under(marketLid, baseSurface(x, z) + 5.5)) return 'wall'
+    if (foldBlocked(x, z, s, clearance, size.wall)) return 'wall'
     if (powerFence && powerDoorBlocked(x, z, s) && under(baseSurface(x, z) + 3, baseSurface(x, z) + 3)) return 'wall'
     if (!size.faces && marshCrossing(x, z) === 'rail') return 'wall'
     if (!openGround(x, z)) return 'edge'
@@ -728,7 +743,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const depthOf = () => s.jump ? 0 : give.sink * Math.max(0, 1 - 2 * s.immersion)
   const settled = () => !tread || (felt() && slipAge < 0 && !landed && mire === give.mire && Math.abs(s.sink - depthOf() - mire) < 0.001)
 
+  let reel, supported = false
   function stop() {
+    reel = null
     pulling = sliding = false
     vx = vz = stepOffset = s.swimPace = s.bob = 0
     slipAge = -1
@@ -736,6 +753,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     queued = grace = 0
   }
   function reset() {
+    supported = !!s.strandPower
     stop()
     s.seat = s.seatMotion = s.hang = s.climb = s.press = leapt = null
     s.arms = 1
@@ -1034,7 +1052,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   // Rooms with a ceiling and walls of their own. In there hands take hold of nothing. On the roof
   // over them it is like anywhere outside.
-  const inRoom = (x, z, feet) => hasSun && feet < sunSill + sunLid && inSunShop(x, z) || hasGrocer && !onGrocerRoof(feet) && inGrocer(x, z) || underRoof(x, z, feet) || hasStation && feet < hallLevel + 3.4 && inTicketOffice(x, z)
+  const inRoom = (x, z, feet) => feet < foldRoom.roof && foldInside(x, z) || hasSun && feet < sunSill + sunLid && inSunShop(x, z) || hasGrocer && !onGrocerRoof(feet) && inGrocer(x, z) || underRoof(x, z, feet) || hasStation && feet < hallLevel + 3.4 && inTicketOffice(x, z)
   // In a crack that is narrower than the shoulders no step leads anywhere: up, to the nearest place
   // where a body fits.
   const boxed = (x, z, y) => [[girth, 2], [.4, 1]].some(([r, turn]) => [0, 1, 2, 3, 4, 5, 6, 7].every(k => k % turn || supportSurface(x + r * Math.cos(k * Math.PI / 4), z + r * Math.sin(k * Math.PI / 4)) > y + wallRise))
@@ -1495,16 +1513,65 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const p = s.jump < 2 && shopCoords(s.x, s.z)
     return p && p[0] > 0 && p[0] < 3.25 && doorPlanes.some((d) => Math.abs(p[1] - d) < 0.36)
   }
+  // The hook follows a short arc to a fixed landing. Test every ten centimetres,
+  // including when the frame rate falls or a friend moves something into the way.
+  function reelTo({ x, z }, level) {
+    if (grip || s.climb || s.seat || s.hang || s.flip || s.onShoulders || s.swimming || s.hold || s.offer) return false
+    const y = standAt(x, z, level + .25), length = Math.hypot(x - s.x, z - s.z)
+    if (!Number.isFinite(y) || Math.abs(y - level) > .26 || length > 29 || obstacle(x, z, true, y + .05)) return false
+    const feet = surface(s.x, s.z) + s.jump
+    stop()
+    vy = 0
+    reach = -Infinity
+    reel = { x: s.x, z: s.z, feet, dx: x - s.x, dz: z - s.z, dy: y - feet, length, age: 0, duration: .4 + length / 17 }
+    return true
+  }
+  function wind(dt, onFootfall) {
+    const r = reel, end = Math.min(1, r.age + dt / r.duration)
+    const ticks = Math.ceil((end - r.age) * (2 * r.length + 2 * Math.abs(r.dy) + 6) / .1)
+    for (let i = 1; i <= ticks; i++) {
+      const t = r.age + (end - r.age) * i / ticks, u = t * t * (3 - 2 * t)
+      const x = r.x + u * r.dx, z = r.z + u * r.dz
+      const y = r.feet + u * r.dy + 4 * t * (1 - t) * (1 + Math.abs(r.dy) * .45)
+      const base = supportSurface(x, z), top = roofs(x, z, y + .12, base)
+      const feet = Math.max(base, y, top), head = feet + standingHeight
+      if (feet > y + .2 || obstacle(x, z, true, feet + .05) || head > shopCeiling(x, z, feet) ||
+          head > roof.lid(x, z, feet + .13) || tops?.stop(x, z, s.x, s.z, feet + .25, head - .1)) {
+        reel = null
+        return
+      }
+      s.x = x
+      s.z = z
+      roofY = top > base ? top : -Infinity
+      laid.y = -Infinity
+      s.jump = Math.max(0, y - Math.max(base, top))
+    }
+    r.age = end
+    if (end === 1) {
+      reel = null
+      if (!s.jump) onFootfall?.(0, true)
+    }
+  }
   function step(dt, right, back, run, onFootfall, crouch = false, others) {
     const seasonChanged = sampledSeason !== s.season
     let changed = refreshWater()
-    if (seasonChanged) {
+    const lostSupport = supported && !s.strandPower
+    supported = !!s.strandPower
+    if (lostSupport && reel) reel = null
+    if (seasonChanged || lostSupport) {
       if (s.seat?.winter != null && s.seat.winter !== (s.season === 3)) toggleSeat()
       tops?.turn(s.season)
       if (grip && !grip.rock && !Number.isFinite(covers.height(grip.x + grip.dx, grip.z + grip.dz))) grip = s.press = null
       if (Number.isFinite(roofY) && !Number.isFinite(covers.height(s.x, s.z))) {
         s.jump += Math.max(0, roofY - baseSurface(s.x, s.z))
         roofY = -Infinity
+      }
+    }
+    if (reel) {
+      if (crouch || Math.hypot(right, back) > .2 || s.seat || s.hang || s.climb) reel = null
+      else {
+        wind(dt, onFootfall)
+        return true
       }
     }
     if (s.seatMotion) {
@@ -2145,6 +2212,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   reset()
   return {
+    reelTo, get reeling() { return !!reel },
     start, beside, standOnRoof, reset, jump, lift, step, stop, surface, refreshWater, seatAction, toggleSeat, barAction, useBar, openWindow, stepTo, scale,
     edgeBelow, climbDown, canPull, takeRope, roomBeside, takeHand,
     // The highest place to stand over a point that is not above y.

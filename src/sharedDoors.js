@@ -1,3 +1,4 @@
+import { story } from './gameMode.js'
 import { leaves } from './doorAudio.js'
 import { casements } from './flatPlan.js'
 import { lampNames } from './flatLamps.js'
@@ -9,27 +10,38 @@ import { lampNames } from './flatLamps.js'
 const sashes = Object.keys(casements)
 const doors = leaves.map(({ open, at }) => ({ open, at, out: /Open$/.test(open) && open.replace(/Open$/, 'Out') }))
 const row = new RegExp(`^[0-2]{${doors.length}}[01]{${sashes.length + lampNames.length}}$`)
-export const readDoors = text => typeof text === 'string' && row.test(text) ? text : undefined
+const regular = doors.length + sashes.length + lampNames.length
+const contacts = ['strandA', 'strandB', 'strandWire', 'strandLatch', 'foldOn']
+const contact = i => story() && contacts[i - regular]
+const count = () => regular + (story() ? contacts.length : 0)
+export function readDoors(text) {
+  if (typeof text !== 'string' || !row.test(text.slice(0, regular))) return
+  if (text.length === regular) return text.padEnd(count(), '0')
+  if (text.length === count() && /^[01]+$/.test(text.slice(regular))) return text
+}
 export function readDoor(text) {
   const parts = /^(\d{1,2}) ([0-2])$/.exec(text), i = Number(parts?.[1]), way = Number(parts?.[2])
-  if (parts && i < doors.length + sashes.length + lampNames.length && (way < 2 || i < doors.length)) return [i, way]
+  if (parts && i < count() && (way < 2 || i < doors.length)) return [i, way]
 }
 const lampOf = i => lampNames[i - doors.length - sashes.length]
-const keyOf = i => doors[i]?.at ?? (lampOf(i) ? 'lamp ' + lampOf(i) : 'window ' + sashes[i - doors.length])
+const keyOf = i => contact(i) || doors[i]?.at || (lampOf(i) ? 'lamp ' + lampOf(i) : 'window ' + sashes[i - doors.length])
 
 export function sharedDoors(s, now = () => performance.now()) {
   const wayOf = i => {
+    if (contact(i)) return +!!s[contact(i)]
     const door = doors[i]
     if (door) return !s[door.open] ? 0 : door.out && s[door.out] ? 2 : 1
     return +!!(lampOf(i) ? s.lamps?.[lampOf(i)] : s.windows?.[sashes[i - doors.length]]?.open)
   }
-  const row = () => Array.from({ length: doors.length + sashes.length + lampNames.length }, (_, i) => wayOf(i))
+  const row = () => Array.from({ length: count() }, (_, i) => wayOf(i))
   let last = row()
   const mine = new Map()
   // `settle` puts it where it is going at once, without a sound.
   function set(i, way, by, settle) {
     const door = doors[i]
-    if (door) {
+    if (contact(i)) {
+      s[contact(i)] = way > 0
+    } else if (door) {
       s[door.open] = way > 0
       // A leaf that is already on its way keeps to its side.
       if (door.out && way && (settle || !s[door.at])) s[door.out] = way === 2

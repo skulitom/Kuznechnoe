@@ -676,6 +676,7 @@ export function carryView(camera, ball) {
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
       const long = way === 'rocket', size = h * Math.min(long ? 2.15 : 2.45, camera.aspect * (long ? 2.6 : 3.1)), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
       meals[meal].userData.animate?.(now)
+      if (way === 'strand') meals[meal].userData.item.userData.setActive(!!s.cast)
       if (way === 'dial') meals[meal].userData.item.userData.setSlots(s.dial)
       show(way === 'drink' ? remains(s.foodLeft, age) : s.foodLeft, eating && open, s.toasts?.[meal])
       if (meal === 'flask-tea' && (!reduced || steam)) {

@@ -1,0 +1,91 @@
+"""Use the new tools from a fresh Tuesday save. Optional --friends checks a second player."""
+import math
+import sys
+pair = '--friends' in sys.argv
+exec(open('tools/test_games.py', encoding='utf8').read().split('with sync_playwright() as pw:')[0])
+
+
+def go(p, x, z, tx, tz, pitch):
+    yaw = math.degrees(math.atan2(tx-x, z-tz)) % 360
+    p.evaluate("h=>{location.hash=h}", f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.2f},{pitch:.2f},65')
+    until(p, f'Math.hypot(s.x-{x},s.z-({z}))<.6 && !s.seated')
+
+
+def take(p, item):
+    p.wait_for_function("n=>{let b=document.querySelector('#shopDoor');return !b.hidden && b.textContent.toLowerCase().includes(n)}", arg=item)
+    p.keyboard.press('e')
+
+
+def tools(p, guest=None):
+    other = guest or p
+    go(p, 435, -108.5, 435.5, -110, 20)
+    take(p, 'rocket')
+    until(p, "s.phone.held==='nitka'")
+    go(p, 438, -99, 437, -100.6, 6)
+    until(p, "s.strand.target==='wire'")
+    p.keyboard.press('e')
+    until(other, 's.strand.power')
+    print('Power on', flush=True)
+    go(other, 937.7, -159.9, 937.7, -161.4, 24)
+    take(other, 'hook')
+    until(other, "s.phone.held==='kryuk'")
+    go(other, 418, -97, 421.15, -92.54, -13)
+    until(other, "s.strand.target==='latch'")
+    other.keyboard.press('e')
+    until(p, 's.strand.opened')
+    print('Latch open', flush=True)
+    go(other, 438, -99, 423, -97.4, -13)
+    until(other, "s.strand.target==='anchor'")
+    other.keyboard.press('e')
+    until(other, "Math.hypot(s.x-423,s.z+98.6)<.2 && !s.strand.reeling")
+    print('Reeled up', flush=True)
+    go(p, 423, -90.4, 423, -88.6, 18)
+    until(p, "s.strand.target==='fold'")
+    p.keyboard.press('e')
+    until(other, 's.strand.on')
+    assert not errors, errors
+    print('Chamber on', flush=True)
+
+
+def test(pw):
+    b, c = browser(pw)
+    p = visit(c, '?game=tuesday&lang=en')
+    guest = None
+    try:
+        p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
+        p.keyboard.press('e')
+        until(p, '!s.seated')
+        if pair:
+            b2, c2 = browser(pw)
+            p.click('#together')
+            p.click('#hostWalk')
+            p.wait_for_selector('#inviteLink')
+            code = p.input_value('#inviteLink').split('#')[1]
+            p.click('#dismiss')
+            guest = visit(c2, '?lang=en&game=tuesday#' + code)
+            guest.click('#joinWalk')
+            guest.wait_for_selector('dialog[open]', state='hidden')
+        tools(p, guest)
+        if not pair:
+            p.reload(timeout=120000)
+            loaded(p)
+            until(p, "s.strand.on && s.strand.opened && s.food.bag.kryuk && s.food.bag.nitka")
+            p.click('#settings')
+            p.click('#putBack')
+            until(p, "!s.strand.on && !s.strand.power && !s.strand.opened && s.food.bag.kryuk && s.food.bag.nitka")
+            print('Reload and morning passed', flush=True)
+    except Exception:
+        for w in (p, guest):
+            if w:
+                s = state(w)
+                print(errors, s['x'], s['z'], s.get('strand'), s['phone']['held'], w.locator('#shopDoor').text_content())
+        raise
+    finally:
+        if guest:
+            b2.close()
+        b.close()
+
+
+with sync_playwright() as pw:
+    test(pw)
+assert not errors, errors

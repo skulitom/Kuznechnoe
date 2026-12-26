@@ -15,6 +15,8 @@ import { angelPlay } from './angels.js'
 import { summitPlay } from './summits.js'
 import { mapperPlay } from './mapperPlay.js'
 import { canSet, dialId, sockets } from './dialPlan.js'
+import { strandKind } from './strandTools.js'
+import { strandPlay } from './strandPlay.js'
 import { dialMenu } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
 import { notebookPage } from './notebookPage.js'
@@ -414,7 +416,7 @@ let player,
   heavy,
   angels,
   summits,
-  mapper,
+  mapper, strands,
   climbs,
   climbing,
   teacher,
@@ -1390,6 +1392,7 @@ function nightPasses(turn) {
   lids.night(() => {
     turn()
     if (story()) music.dawn()
+    strands?.clear()
     bag.forgetHunts()
     wild.regrow()
     if (friends.schedulesBlasts) {
@@ -1822,6 +1825,10 @@ const providers = [
   },
   () => world?.ship.action(s, walkEye) && { kind: 'secret', what: true, off: 0 },
   () => {
+    const what = strands?.target()
+    return what && located('strand', what, what, .1)
+  },
+  () => {
     const what = finds?.target()
     return what && located('find', what, ground(what, what.tall))
   },
@@ -1972,6 +1979,7 @@ function interact(expected) {
   dirty = true
   if (!kind) return
   if (what === 'busy') return
+  if (kind === 'strand') return strands.fire(what)
   if (handled.has(kind) || kind === 'action' && what !== 'computer' && what !== 'diagram') reachOut(kind === 'animal' ? 1.6 : useTime, kind === 'action')
   if (kind === 'action') {
     if (what === 'pickup') return pickUp(id)
@@ -2188,7 +2196,18 @@ function syncDoor() {
   button.classList.toggle('bench', !!seat || !!bed || !!bar || !!edge || !!rope || !!belay || !!snowy || !!lift)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
-  if (lift) {
+  const site = is('strand')
+  if (site) {
+    const name = {
+      wire: tr('Соединить глаза', 'Thread the eyes'),
+      anchor: tr('Подтянуться', 'Reel yourself in'),
+      a: tr('Нажать · I', 'Press · I'), b: tr('Нажать · II', 'Press · II'),
+      latch: tr('Отодвинуть засов', 'Pull the bolt'),
+      fold: s.foldOn ? tr('Снять стул', 'Take the chair off') : tr('Посадить стул', 'Seat the chair'),
+    }[site.act]
+    if (button.querySelector('span').textContent !== name)
+      button.querySelector('span').innerHTML = icon(site.act === 'wire' ? Rocket : Hand, 17) + name
+  } else if (lift) {
     const name = lift.act === 'train' ? tr('Прицепиться сзади', 'Hold on behind') : lift.act === 'behind' ? tr('Сесть сзади', 'Sit behind') : tr('Сесть на санки', 'Sit on the sled')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(lift.act === 'train' ? Disc : Sled, 17) + name
   } else if (soothing) {
@@ -2217,11 +2236,11 @@ function syncDoor() {
     const name = help.act === 'give' ? tr('Подать руку · ', 'Give a hand to ') + friends.nameOf(help.friend.slot) : help.act === 'take' ? tr('Взяться за руку', 'Take the hand') : tr('Убрать руку', 'Take your hand back')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pal || find) {
-    const name = find && (isRare(find.id) || isTape(find.id) || find.id === dialId) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
+    const name = find && (isRare(find.id) || isTape(find.id) || find.id === dialId || strandKind(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
       : pal.act === 'found' ? tr('Нашёл!', 'Found you!') : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur') : pal.act === 'leaf' ? tr('Приложить подорожник · ', 'Plantain leaf for ') + friends.nameOf(pal.friend.slot)
         : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
+      button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
@@ -2713,6 +2732,9 @@ function primaryAction(aim) {
       const done = music.press()
       done ? tapes(done) : way === 'tape' && belt.show()
     }
+    else if (way === 'strand') {
+      if (strands?.fire()) dirty = true
+    }
     else if (way === 'dial') openDial()
     else if (isPart(s.food)) {
       if (dial && sockets[s.dial] === s.food) return fitDial(s.food)
@@ -2746,7 +2768,7 @@ function primaryAction(aim) {
 let markedOffer
 function touchFocus(e) {
   if (!markedOffer || !canThrow() || paused() || s.wave || s.binoculars || s.tapes || s.seat?.snow ||
-      heldItem(s) || tosses.charging || s.fling < Infinity) return
+      heldItem(s) && markedOffer.kind !== 'strand' || tosses.charging || s.fling < Infinity) return
   return tappedOffer(markedOffer, el('focusMark'), e)
 }
 
@@ -2765,7 +2787,7 @@ function syncAim(cat) {
   const arms = s.mode === 'walk' && !modal.open ? climbing?.arms ?? null : null
   aim.classList.toggle('arms', arms !== null)
   const mark = el('focusMark')
-  const position = looking && arms === null && !ring && !heldItem(s) && !el('shopDoor').hidden &&
+  const position = looking && arms === null && !ring && (!heldItem(s) || prompt.shown?.kind === 'strand') && !el('shopDoor').hidden &&
     focusPosition(prompt.shown, world.project, innerWidth, innerHeight)
   markedOffer = position && prompt.shown
   if (position) mark.style.transform = `translate3d(${position[0]}px, ${position[1]}px, 0)`
@@ -3776,6 +3798,7 @@ async function start() {
     done: () => bag.unlock('snowman') })
   snow.men = snowmen
   s.pack = bag.pack
+  strands = onFoot() ? strandPlay({ s, player, eye: walkEye, friends: () => friends, sound: ambience.forage, reduced }) : null
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(tuesday), ...tapeSpots] })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
@@ -3967,7 +3990,7 @@ async function start() {
   const simulate = simulation({
     s, world, friends, player, ambience, reduced, stirWater, stepWildlife,
     sledding, storm, outage, fireworkShow, petards, points, tosses, pals, heavy, angels,
-    summits, mapper, climbs, snowmen, kitchen, tea, music, fort, plumbing, meals, seeds,
+    summits, mapper, strands, climbs, snowmen, kitchen, tea, music, fort, plumbing, meals, seeds,
     toys, poppers, fishing, ropes, belaying, loose, remedy, paperwork, wild, campfire,
     fluff, quarry, snow, treads, spray,
   }, {
@@ -4132,6 +4155,7 @@ async function start() {
         season: seasons[s.season],
         labels: s.labels,
         ...(world?.picker?.pose.visible && { picker: { item: world.picker.pose.item, pointing: world.picker.pose.point > .95 } }),
+        ...(strands && { strand: { power: !!s.strandPower, latch: !!s.strandLatch, opened: !!s.foldOpen, on: !!s.foldOn, reeling: player.reeling, target: prompt.shown?.kind === 'strand' ? prompt.shown.what.act : null } }),
         ...(mapper && { dial: { mine: s.dial ?? -1, shared: dial.level() }, mapper: { mine: !!s.mapper, opens: canMap(), squares: mapper.squares } }),
         overcast: !!s.overcast,
         weather: s.weather,

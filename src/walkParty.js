@@ -1,5 +1,6 @@
 import { readGrip, writeGrip, writePress } from './gripPlan.js'
 import { canSet, sharedDial, validDial } from './dialPlan.js'
+import { reach, strandKind } from './strandTools.js'
 import { codeMark, story } from './gameMode.js'
 import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
@@ -63,7 +64,7 @@ export function poseActions() {
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
     const use = s.sparkler ? (s.reaching ? 'drawing' : s.sparkTime > 0 ? 'lit' : '') :
       s.cracker ? s.crackerLit > 0 : s.can ? !!s.spraying : s.lens ? !!s.binoculars :
-      s.food === rodId ? s.line?.stage + s.line?.out : s.tapes ? 'tapes' : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
+      s.cast ? 'cast' : s.food === rodId ? s.line?.stage + s.line?.out : s.tapes ? 'tapes' : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
     const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts
     hurts = sore
@@ -110,6 +111,7 @@ export function position(s, player) {
     ...(s.fling < Infinity && s.finds !== 'burs' || s.climb ? {} : held(s)),
     ...(s.busy && { busy: s.busy }),
     ...(s.use && { use: writeUse(s.use) }),
+    ...(s.cast && { cast: s.cast.map(round) }),
     ...(s.pack && { pack: true }),
     ...(s.mapper && { mapper: true }),
     ...(validDial(s.dial) && { dial: s.dial }),
@@ -237,6 +239,12 @@ export function readPosition(raw, short) {
   if (doings.includes(p.busy)) pose.busy = p.busy
   const use = readUse(p.use, pose)
   if (use) pose.use = use
+  const kind = strandKind(pose.food)
+  if (story() && kind && Array.isArray(p.cast) && p.cast.length === 5 && p.cast.every(Number.isFinite)) {
+    const [x, y, z, progress, effect] = p.cast
+    if (inside(progress, 0, 1) && (effect === -1 || kind === 'wire' && effect === -2 || inside(effect, 0, 1)) &&
+        Math.hypot(x - p.x, y - p.y, z - p.z) <= reach[kind] + 6) pose.cast = p.cast
+  }
   if (p.pack === true) pose.pack = true
   if (p.mapper === true) pose.mapper = true
   if (validDial(p.dial)) pose.dial = p.dial
@@ -283,6 +291,7 @@ const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', '
   'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'dial', 'up', 'hold', 'torch', 'helmet', 'pc', 'hid', 'sore', 'busy']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
+  if (!!a.cast !== !!b.cast) return true
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime || (a.seatYaw == null) !== (b.seatYaw == null)) return true
   for (const key of actionKeys) if (a[key] !== b[key]) return true
   return false

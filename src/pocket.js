@@ -11,6 +11,7 @@ import { findOrder, mouthful } from './foragePlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
 import { dialId, readSockets, sockets, validDial } from './dialPlan.js'
+import { hookId, strandKind, wireId } from './strandTools.js'
 import { mapperId } from './mapperPlan.js'
 import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
@@ -108,7 +109,7 @@ const secretIds = secrets.map((e) => e.id)
 const berryIds = Object.keys(mouthful)
 // What only counts once of each kind: fish caught, mushrooms picked, paint found, old campfires
 // come across, hidden cassettes and strange devices found, and seasons walked in.
-const noted = { tapes: secretTapes, devices: [mapperId, dialId], fishes: fishIds, mushrooms: mushroomIds, paint: canIds, rings: camps.map((_, i) => i), seasons: [0, 1, 2, 3], clean: ['flush', 'hands', 'shower'] }
+const noted = { tapes: secretTapes, devices: [mapperId, dialId, hookId, wireId], fishes: fishIds, mushrooms: mushroomIds, paint: canIds, rings: camps.map((_, i) => i), seasons: [0, 1, 2, 3], clean: ['flush', 'hands', 'shower'] }
 const placeIds = places.map(p => p.id), topIds = tops.map(top => top.id)
 // The numbers of the climbing log in metres, and the most each can sensibly be: the highest wall without
 // touching the ground, all the way up rock put together, the highest point on foot and the longest fall.
@@ -487,6 +488,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     buyFood(id, portions = food(id)?.portions) {
       if (!food(id)) return
+      if (strandKind(id)) {
+        if (meals.has(id)) return
+        notes.devices.add(id)
+      }
       meals.set(id, (meals.get(id) ?? 0) + portions)
       save()
     },

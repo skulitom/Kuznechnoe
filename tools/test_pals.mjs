@@ -38,7 +38,7 @@ test('pockets hold ten different things and the backpack twice that, and nobody 
 
 test('there is one backpack, one whistle and one thermos for each player', () => {
   const store = shelf(), bag = pocket(() => {}, () => store), s = walker(), finds = lostPlay({ s, player, bag, ground: () => 5 })
-  assert.deepEqual(lost.map(it => it.id), ['backpack', 'whistle', 'thermos', 'sanki', ...Array(5).fill('ledyanka'), 'karta', 'pogoda'])
+  assert.deepEqual(lost.map(it => it.id), ['backpack', 'whistle', 'thermos', 'sanki', ...Array(5).fill('ledyanka'), 'karta', 'pogoda', 'kryuk', 'kryuk', 'nitka'])
   // The discs on the hills are only there in winter, and one is enough as well.
   const [disc, second] = finds.spots.filter(it => it.id === 'ledyanka')
   Object.assign(s, { season: 1, x: disc.x, z: disc.z + 1.2, yaw: 0, pitch: Math.atan2(1.5, 1.2) })

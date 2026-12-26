@@ -3,6 +3,8 @@ import { isDevice, isRest } from './foodPlan.js'
 import { carried } from './items.js'
 import { story } from './gameMode.js'
 import { dialId } from './dialPlan.js'
+import { hookId, wireId } from './strandTools.js'
+import { hookSpots, wireSpots } from './strandSites.js'
 import { mapperSpot } from './mapperPlan.js'
 import { angle, desk, inDutyRoom, level, powerHouse } from './powerHousePlan.js'
 import { slotOf } from './pocket.js'
@@ -35,6 +37,8 @@ export const lost = [
   ...[[1036, 914, 2.25], [1190, 430, 2], [-463.5, -474, 2.94], [-89, -471.5, 4.98], [236, 936, 4.47]].map(([x, z, a]) => ({ id: discId, x, z, a, up: 0, tall: .05, winter: true })),
   // In the story, a map that somebody has thrown out.
   mapperSpot, dialSpot,
+  ...hookSpots.map(spot => ({ ...spot, id: hookId, story: true })),
+  ...wireSpots.map(spot => ({ ...spot, id: wireId, story: true })),
 ]
 
 // Pockets hold ten different things, however many there are of each, and the

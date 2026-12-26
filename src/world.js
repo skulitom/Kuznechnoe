@@ -22,6 +22,11 @@ import { sprayView } from './sprayView.js'
 import { drawUrns } from './binModel.js'
 import { story } from './gameMode.js'
 import { pickerGlade, pickerGladeAt, pickerPlay } from './pickerPlan.js'
+import { foldRoomView, chairView } from './foldRoom.js'
+import { strandShots } from './strandPlay.js'
+import { strandKind } from './strandTools.js'
+import { strandView, strandMuzzle } from './strandModel.js'
+import { strandMarkers } from './strandMarkers.js'
 import { pickerView } from './pickerView.js'
 import { notesView } from './notes.js'
 import { postersView } from './posterView.js'
@@ -909,8 +914,12 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const cats = neighbourhoodCats(scene, H, trodden)
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
+  const showRoom = picker && foldRoomView(scene, reduced, materials.prepare)
+  const showChairs = picker && chairView(scene, reduced)
+  const showSites = picker && strandMarkers(scene, floor, materials.prepare, reduced)
+  const showCasts = picker && strandView(scene, reduced)
   const showPicker = picker ? pickerView(scene, floor, materials.prepare) : null
-  const showNotes = notesView(scene, reduced), showPosters = postersView(scene, reduced), showLost = lostView(scene), showTapes = tapeView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
+  const showNotes = notesView(scene, reduced), showPosters = postersView(scene, reduced), showLost = lostView(scene, reduced), showTapes = tapeView(scene), showHeavy = heavyView(scene, floor, stuckCar), showGrasp = graspView(scene), showBeacons = beaconView(scene, climate)
   const showSnow = snowView(scene, camera, trodden, reduced)
   let showTreads
   const showSnowmen = snowmanView(scene, { reduced })
@@ -1189,6 +1198,14 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showCooking(state.pot, others, mode === 'walk' && updateStairs.furnish.at.visible ? camera.position : null, time, state.season)
     showNotes(state)
     showPicker?.(state, picker.pose)
+    if (showRoom) {
+      showRoom(state, time)
+      showSites(state, time, camera.position.y)
+      const muzzle = state.cast && strandMuzzle(camera, strandKind(state.food))
+      const shots = strandShots(state, others, camera.position, muzzle)
+      showCasts(shots, time)
+      showChairs(state.foldOn ? shots : [], time)
+    }
     showPosters(state)
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
     if (state.rub) showWash ??= washView(scene)

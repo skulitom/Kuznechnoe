@@ -43,6 +43,7 @@ import { sweetShopFront } from '../src/sweetShop.js'
 import { sweetShop } from '../src/sweetShopPlan.js'
 import { position, readPosition } from '../src/walkParty.js'
 import { aimedWare, allStalls, restock, takeWare } from '../src/wares.js'
+import { hookId, wireId } from '../src/strandTools.js'
 import { dialId } from '../src/dialPlan.js'
 import { mapperId } from '../src/mapperPlan.js'
 import { deckId, tapeIds } from '../src/tapeList.js'
@@ -113,14 +114,14 @@ test('a soda machine pours another glass after a short wait', t => {
 })
 
 // A paper plane is folded from a page, and party poppers are free at the till with the fireworks.
-const found = ['thermos', 'flask-tea', 'whistle', 'sanki', 'samolyotik', popperId, ...mushroomIds, ...fishIds, ...partIds, ...rareIds, deckId, mapperId, dialId, ...tapeIds]
+const found = ['thermos', 'flask-tea', 'whistle', 'sanki', 'samolyotik', popperId, ...mushroomIds, ...fishIds, ...partIds, ...rareIds, deckId, mapperId, dialId, hookId, wireId, ...tapeIds]
 const toys = ['blow', 'soap', 'squirt', 'pop']
 test('the menu holds what can be eaten, cooked or played with', () => {
   assert.equal(new Set(foodIds).size, foodIds.length)
   for (const id of foodIds) {
     const { name, ask, way, portions, price } = food(id)
     assert.ok(name.every(Boolean) && ask.every(Boolean), id)
-    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest', 'look', 'fish', 'sled', 'tie', 'rocket', 'deck', 'tape', 'map', 'dial'].includes(way), id)
+    assert.ok(edible(id) ? mealTime[way] > swallow[way] : ['cook', 'play', 'rest', 'look', 'fish', 'sled', 'tie', 'rocket', 'deck', 'tape', 'map', 'dial', 'strand'].includes(way), id)
     // The thermos holds six cups, and the last portion is the thermos itself.
     assert.ok(toys.includes(way) ? portions === 1 : way === 'fold' ? portions === 12 : portions >= (edible(id) ? 3 : 1) && portions - keeps(id) <= 6, `${id}: ${portions}`)
     // What is made at home has no price, nor has an empty bottle, and everything in a shop has one.

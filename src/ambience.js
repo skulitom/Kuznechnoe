@@ -41,6 +41,7 @@ import { airRate, airWave } from './airSound.js'
 import { senders } from './fitPlan.js'
 import { deckHeard, musicRate, musicWave } from './tapeMusic.js'
 import { runRate, waterVoices } from './tapSound.js'
+import { foldInside } from './foldRoomPlan.js'
 import { spot } from './teaPlan.js'
 import { powered } from './powerCut.js'
 import { callWatch, callSound, hearing } from './farCalls.js'
@@ -51,7 +52,7 @@ import { gust, limiter, soundStage } from './soundStage.js'
 const clamp = (x) => Math.max(0, Math.min(1, x))
 // The floor is dry from the outer sliding doors, including the vestibule.
 // The names are those the walker gives to the room around something thrown.
-export const roomAround = (x, z) => inShop(x, z, true) ? 'market' : inSunShop(x, z) ? 'sun' : inTicketOffice(x, z) ? 'hall' : inGrocer(x, z) ? 'grocer' :
+export const roomAround = (x, z) => foldInside(x, z) ? 'fold' : inShop(x, z, true) ? 'market' : inSunShop(x, z) ? 'sun' : inTicketOffice(x, z) ? 'hall' : inGrocer(x, z) ? 'grocer' :
   shopAt(x, z)?.name ?? (inStairs(x, z) ? 'stairs' : aboard(x, z) ? 'train' : null)
 export const indoors = (x, z) => roomAround(x, z) !== null
 

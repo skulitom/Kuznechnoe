@@ -10,6 +10,8 @@ import { isRare, rareNumber } from './rarePlan.js'
 import { isTape, tapeNumber } from './tapeList.js'
 import { cassetteModel, tapeSize } from './tapeModel.js'
 import { dialId } from './dialPlan.js'
+import { strandKind } from './strandTools.js'
+import { strandModel } from './strandModel.js'
 import { mapperId } from './mapperPlan.js'
 import { dialGlow, dialModel } from './dialModel.js'
 import { lampGlow, mapperModel } from './mapperModel.js'
@@ -38,7 +40,7 @@ function rope() {
 export const lostModels = { thermos, whistle, 'flask-tea': cup, [sledId]: sled, [discId]: disc, [ropeId]: rope }
 
 // All of them where they were left, for as long as this player has none.
-export function lostView(scene) {
+export function lostView(scene, reduced = false) {
   const shown = new Map()
   function model({ id, flat }) {
     const group = new T.Group(), inner = new T.Group()
@@ -59,6 +61,10 @@ export function lostView(scene) {
       if (flat) tape.rotation.x = -Math.PI / 2
       tape.position.y = tapeSize[flat ? 2 : 1] / 2
       inner.add(tape)
+    } else if (strandKind(id)) {
+      const tool = strandModel(strandKind(id))
+      group.userData.tick = tool.userData.tick
+      inner.add(tool)
     } else if (id === dialId) {
       inner.add(dialModel(), group.userData.glow = dialGlow())
     } else if (id === mapperId) {
@@ -84,6 +90,7 @@ export function lostView(scene) {
         scene.add(it)
       }
       if (it) it.visible = near
+      if (near) it.userData.tick?.(time, reduced)
       if (near) it.userData.glow?.userData.shine(time, Math.hypot(x - eye.x, z - eye.z))
     }
   }

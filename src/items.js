@@ -1,4 +1,4 @@
-import { BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { Magnet, BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
@@ -8,6 +8,7 @@ import { goodMushrooms, isMushroom } from './mushroomPlan.js'
 import { fishIds, isFish, rodId } from './fishPlan.js'
 import { toolOf } from './fitPlan.js'
 import { dialId } from './dialPlan.js'
+import { hookId, wireId } from './strandTools.js'
 import { mapperId } from './mapperPlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { Disc } from './discIcon.js'
@@ -68,6 +69,8 @@ const shelves = [
 ].flatMap(([shape, colour, ids]) => ids.split(' ').map(id => [id, [shape, colour]]))
 const pictures = new Map(shelves)
 pictures.set(deckId, [BoomBox, '#e9b36a'])
+pictures.set(hookId, [Magnet, '#35fff2'])
+pictures.set(wireId, [Rocket, '#ff669f'])
 pictures.set(dialId, [CloudSun, '#8fc3b1'])
 pictures.set(mapperId, [MapPinned, '#8fc3b1'])
 for (const { id, color } of cassettes) pictures.set(id, [CassetteTape, '#' + color.toString(16).padStart(6, '0')])
@@ -106,6 +109,8 @@ const tastes = {
   kisel: ['Грызть сухим вкуснее всего. Можно и сварить дома', 'Best of all chewed dry. You can cook it at home, too'],
   doshirak: ['Можно грызть сухим, а дома залить кипятком', 'Crunch it dry, or pour boiling water on it at home'],
   [popperId]: ['Направьте вверх и дёрните за верёвочку. Раздайте друзьям и хлопните вместе', 'Point it up and pull the string. Hand them round and pop them together'],
+  [hookId]: ['Наведите на бирюзовое кольцо и нажмите. Крюк притянет вас. А засов он тянет к себе', 'Aim at a turquoise ring and fire. It reels you in. A bolt, it pulls the other way'],
+  [wireId]: ['Цельтесь в розовый глаз за гаражами. Нитка сама найдёт второй', 'Fire at either pink eye behind the garages. The thread finds its twin'],
   [dialId]: ['Прогноз точен до секунды. При условии, что вы сами выберете погоду', 'Accurate to the second. Provided you choose the weather yourself'],
   [mapperId]: ['На ней только то, что уже было', 'Shows only what has already been'],
   [deckId]: ['Нажмите, чтобы включить или остановить. Поставьте его где угодно, хоть на пляже, и музыку услышат все', 'Press to play or stop. Stand it anywhere, the beach included, and everybody hears the music'],

@@ -49,6 +49,7 @@ export function simulation(game, page) {
       if (game.mapper.step(dt, time / 1000)) dirty = true
       page.syncMap()
     }
+    if (game.strands?.step(dt)) dirty = true
     game.climbs.step(dt)
     if (game.snowmen.step(dt)) dirty = true
 

@@ -5,6 +5,7 @@ import { parts } from './partPlan.js'
 import { fish, rodId, rodPrice } from './fishPlan.js'
 import { ropeId, ropePrice } from './ropePlan.js'
 import { dialId } from './dialPlan.js'
+import { hookId, strandKind, wireId } from './strandTools.js'
 import { mapperId } from './mapperPlan.js'
 import { deckId, isTape, tapeFoods, tapeIds } from './tapeList.js'
 import { discId, discPrice, sledId } from './sledPlan.js'
@@ -369,8 +370,10 @@ for (const [id, name, ask] of tapeFoods) foods.set(id, { id, name, ask, way: 'ta
 // A map that draws itself.
 foods.set(mapperId, { id: mapperId, name: ['Карта завтрашнего дня', 'Map of Tomorrow'], ask: ['карту завтрашнего дня', 'Map of Tomorrow'], way: 'map', portions: 1, price: 0 })
 foods.set(dialId, { id: dialId, name: ['Прогноз на завтра', 'Tomorrow’s Forecast'], ask: ['прибор', 'device'], way: 'dial', portions: 1, price: 0 })
+foods.set(hookId, { id: hookId, name: ['Крюк наоборот', 'Backwards Hook'], ask: ['крюк', 'hook'], way: 'strand', portions: 1, price: 0 })
+foods.set(wireId, { id: wireId, name: ['Ракета с ниткой', 'Wire Rocket'], ask: ['ракету с ниткой', 'wire rocket'], way: 'strand', portions: 1, price: 0 })
 export const keeps = id => id === 'thermos' ? 1 : 0
-export const isDevice = id => id === mapperId || id === dialId
+export const isDevice = id => id === mapperId || id === dialId || !!strandKind(id)
 export const single = id => id === 'thermos' || id === 'whistle' || id === rodId || id === sledId || id === discId || id === ropeId || id === deckId || isDevice(id) || isTape(id)
 export const isRest = id => !!id && id.startsWith('rest-')
 export const remainder = id => foods.has('rest-' + id) ? 'rest-' + id : null
@@ -401,7 +404,7 @@ export const openTime = .72
 export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 }, blow: { at: 9, to: 0 }, fold: { at: 9, to: 0 }, soap: { at: 1, to: .25 }, squirt: { at: .36, to: .08 }, pop: { at: 9, to: 0 } }
 // What is served in a glass or a mug.
 export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', 'flask-tea', 'mors', 'travyanoy', ...dishIds.filter(id => foods.get(id).way === 'drink')])
-const unwrapped = new Set([...glasses, popperId, ...rareIds, deckId, mapperId, dialId, ...tapeIds, 'tetrad', 'puzyri', 'pistolet', 'ledenets', 'kalitka', 'uha', 'chernichnik', 'slivochnaya', 'petushok', 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
+const unwrapped = new Set([...glasses, popperId, ...rareIds, deckId, mapperId, dialId, hookId, wireId, ...tapeIds, 'tetrad', 'puzyri', 'pistolet', 'ledenets', 'kalitka', 'uha', 'chernichnik', 'slivochnaya', 'petushok', 'thermos', 'whistle', ...dishIds, ...fireIds, 'carrot', 'onion', 'borodinsky', 'darnitsky', 'kirpich', 'nareznoy', 'bublik', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek',
   'semerenko', 'aport', 'mandarin', 'lemon', 'tomato', 'cucumber', 'pepper'])
 export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.

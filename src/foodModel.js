@@ -33,6 +33,8 @@ import { deckInHand, tapeInHand } from './tapeModel.js'
 import { dialInHand } from './dialModel.js'
 import { mapperInHand } from './mapperModel.js'
 import { dialId } from './dialPlan.js'
+import { strandKind } from './strandTools.js'
+import { strandInHand } from './strandModel.js'
 import { mapperId } from './mapperPlan.js'
 import { fishModel } from './fishModel.js'
 import { isFish, rodId } from './fishPlan.js'
@@ -345,6 +347,7 @@ export function foodModel(id) {
   if (id === deckId) return deckInHand()
   if (id === mapperId) return mapperInHand()
   if (id === dialId) return dialInHand()
+  if (strandKind(id)) return strandInHand(strandKind(id))
   if (isTape(id)) return tapeInHand(tapeNumber(id))
   if (isFish(id)) return fishModel(id)
   if (id === rodId) {

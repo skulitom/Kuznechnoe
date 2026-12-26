@@ -1009,7 +1009,8 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
   function putBack({ items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted }) {
     if (items) freshTown()
     party.layOut(items)
-    if (readDoors(row)) doors.match(row, true)
+    const saved = readDoors(row)
+    if (saved) doors.match(saved, true)
     fires().rekindle(lit)
     if (typeof moved === 'string') heavy().match(moved)
     angels().restore(made)
