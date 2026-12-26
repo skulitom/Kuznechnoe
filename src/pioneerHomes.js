@@ -7,6 +7,26 @@ export const pionerEaves = new Map([
   [183583315, 7.35],
   [183583321, 8.29],
 ])
+// The dark boards and paired loft opening behind the pale eaves of No. 12.
+// Use the roof's own span and ridge so the last boards meet the verge.
+export function pioneerGable({ local, box, solid, eaves, width, rise, x, out }) {
+  const half = width / 2 + .49
+  const point = (u, h) => local(x, eaves + h, u - width / 2)
+  const n = Math.round(half / .175)
+  for (const k of [-1, 1]) {
+    for (let i = 0; i < n; i++) {
+      const a = k * half * i / n, b = k * half * (i + 1) / n
+      const pts = [point(a, 0), point(a, rise * (1 - i / n)), point(b, 0)]
+      if (i + 1 < n) pts.push(point(b, rise * (1 - (i + 1) / n)))
+      solid.face(pts, [0x443c36, 0x393533, 0x423f3c, 0x353432][i % 4], null,
+        pts.length === 3 ? [0, 1, 2] : [0, 1, 2, 2, 1, 3])
+    }
+  }
+  box(x + out * .034, eaves + .753, -width / 2, .095, 1.06, 1.14, 0x514b44)
+  for (const k of [-1, 1])
+    box(x + out * .087, eaves + .748, -width / 2 + k * .25, .028, .92, .445, 0x171c23)
+}
+
 const iron = 0x403933,
   limestone = 0xd4cec2
 export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface }) {
@@ -20,12 +40,12 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
       (u, v) => local(x + w * u, high - (high - low) * v, z),
       (s, t) => sample(s, t).map((a) => a * 2.5),
       Math.max(4, Math.ceil(w * 1.6)),
-      12,
+      glass ? 4 : 12,
       glass,
     )
   }
   function draw({ id, sides, side, box, local, image, base, at, terrace, shadow, eaves, numberTile }) {
-    const {length: L, angle, doors} = side
+    const { length: L, angle, doors } = side
     const end = angle > 1.9 && angle < 1.99
     if (id === 170846912 && end && L > 10) {
       project(
@@ -54,6 +74,18 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
     const bar = (a, b, r = 0.019, tint = iron) => rod(local(...a), local(...b), r, tint)
     const skin = (points, u, w, h0 = 0.67, h1 = upper - 0.12, z = 0.022) =>
       project(ten ? 10 : twelve ? 12 : 14, local, points, u, w, h0, h1, z)
+    // Lift just the sash off the old photograph. A separate panel per opening
+    // keeps the evening light and passing shadows inside the frame.
+    function sash(u, sill, w, h, [l, t, r, b, fall = 0], trim = limestone) {
+      const pts = [[l, t], [r, t + fall], [r, b], [l, b - fall * .5]]
+      project(twelve ? 12 : 14, local, pts, u - w / 2, w, sill, sill + h, .073, [.5, .49, .88, .89])
+      for (const k of [-1, 1]) box(u + k * w / 2, sill + h / 2, .072, .065, h, .102, trim)
+      box(u, sill + h, .058, w + .092, .063, .104, trim)
+      box(u, sill - .047, .13, w + .32, .085, .26, trim)
+      box(u, sill - .141, .079, w + .18, .11, .16, 0xa29889)
+      if (twelve) box(u, sill - .159, .111, w + .24, .046, .186, 0xc2bdaf)
+      shadow(u, sill - .18, w + .27, .21)
+    }
     const plaster = ten ? 0xddd9cd : twelve ? 0xe2dcd0 : 0xd7c5ad
     function render(l, h, d, tint) {
       lime.face([local(0, l, d), local(L, l, d), local(L, h, d), local(0, h, d)], tint, [
@@ -67,7 +99,7 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
         h / 5,
       ])
     }
-    render(-1.19, 0.889, 0.042, ten ? 0x817264 : 0x746b5e)
+    render(-1.19, 0.889, 0.042, ten ? 0x817264 : twelve ? 0xb8b4aa : 0x746b5e)
     render(0.865, upper - 0.26, 0.019, plaster)
     for (const [h, d] of [
       [0.045, 0.381],
@@ -105,33 +137,29 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
       }
     }
     if (L < 3) return true
-    if (twelve && front)
-      skin(
-        [
-          [341, 82],
-          [558, 171],
-          [559, 311],
-          [341, 321],
-        ],
-        0,
-        L,
-        0.83,
-        upper - 0.34,
-      )
-    else if (twelve && end)
-      skin(
-        [
-          [44, 150],
-          [337, 82],
-          [337, 320],
-          [47, 317],
-        ],
-        0,
-        L,
-        0.83,
-        upper - 0.34,
-      )
-    else if (!ten && !twelve && front)
+    if (twelve && front) {
+      skin([[341, 82], [558, 171], [559, 311], [341, 321]], 0, L, .83, upper - .34)
+      // The narrow middle opening has no transom. Below it the angled
+      // view of the hood must give way to the actual projecting canopy.
+      const above = [
+        [2.35, 1.26, [373, 121, 389, 181, 5]],
+        [6.12, 1.2, [430, 141, 443, 193, 4]],
+        [9.32, 1.23, [470, 156, 480, 201, 3]],
+        [12.76, 1.24, [504, 168, 513, 210, 3]],
+        [16.15, 1.16, [534, 178, 541, 217, 2]],
+      ]
+      for (const [u, w, pane] of above) sash(u, 4.73, w, 1.67, pane)
+      skin([[349, 226], [365, 228], [365, 312], [349, 313]], 8.25, 4.84, .9, 3.54, .047)
+      const left = [374, 232, 391, 287, 1]
+      sash(2.41, 1.65, 1.29, 1.63, left)
+      sash(6.16, 1.65, 1.2, 1.63, [432, 240, 444, 289, 1])
+      sash(12.86, 1.65, 1.34, 1.63, left)
+      sash(16.25, 1.65, 1.2, 1.63, [535, 254, 542, 291, 1])
+    } else if (twelve && end) {
+      skin([[44, 150], [337, 82], [337, 320], [47, 317]], 0, L, .83, upper - .34)
+      sash(5.22, 4.65, 1.23, 1.7, [121, 154, 142, 201, -4], 0xb7b6a9)
+      sash(5.27, 1.63, 1.24, 1.61, [124, 247, 144, 292, -1], 0xc8c6b8)
+    } else if (!ten && !twelve && front)
       skin(
         [
           [316, 106],
@@ -252,40 +280,16 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
       for (const a of [0.025, 0.976]) box(a * L, 4.88, 0.84, 0.107, 1.11, 1.748, 0x92887d)
       for (let i = 0; i < L; i += 0.75) box(i, upper - 0.228, 0.49, 0.19, 0.256, 1.09, 0x584233)
     }
-    const line = ten ? 3.79 : 3.61
-    bar([0, line, 0.169], [L, line, 0.169], 0.044, ten ? iron : 0x764934)
-    for (let i = 0; i < L; i += 2.86) box(i, line, 0.107, 0.074, 0.192, 0.231, iron)
-    for (const { u } of doors) {
-      if (twelve) {
-        skin(
-          [
-            [371, 228],
-            [395, 229],
-            [397, 297],
-            [371, 297],
-          ],
-          u + 2.536,
-          1.39,
-          1.471,
-          3.143,
-          0.052,
-        )
-        box(u + 3.24, 1.438, 0.118, 1.46, 0.113, 0.21, limestone)
-        // Cover the recess photographed obliquely before projecting the canopy outward.
-        skin(
-          [
-            [349, 226],
-            [365, 228],
-            [365, 312],
-            [349, 313],
-          ],
-          u - 0.976,
-          4.79,
-          0.82,
-          3.516,
-          0.047,
-        )
+    const line = ten ? 3.79 : twelve ? 3.84 : 3.61
+    bar([0, line, .169], [L, line, .169], .044, ten ? iron : 0x764934)
+    for (let i = 0; i < L; i += 2.86) box(i, line, .107, .074, .192, .231, iron)
+    if (twelve) {
+      for (const x of [.04, L - .04]) {
+        bar([x, .04, .169], [x, line, .169], .046, 0x805337)
+        for (const y of [.63, 2.45]) box(x, y, .12, .103, .051, .245, iron)
       }
+    }
+    for (const { u } of doors) {
       const landing = ten ? 1.04 : 0.22
       const d = ten ? 2.97 : 1.45
       const low = at(u, d) + 0.045,
@@ -298,8 +302,26 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
         steps.add(local(u, 0, depth / 2), angle, 2.095, depth, base + top)
       }
       box(u, landing + 1.18, 0.082, 1.52, 2.463, 0.124, 0x463631)
-      image(22, u, landing + 0.009, 1.27, 2.26, 0.162)
-      if (numberTile != null) image(numberTile, u + (ten && u > L / 2 ? -1.22 : 1.22), landing + 1.61, 0.58, 0.412, 0.119)
+      if (twelve) {
+        // The russet door sits within a stepped stone surround. The little
+        // arch of plaster above the hood is separate from its iron hoop.
+        box(u, 1.365, .16, 1.27, 2.253, .081, 0x864837)
+        box(u, 1.02, .218, 1.235, .032, .038, 0x623e31)
+        box(u + .493, 1.32, .211, .088, .274, .027, iron)
+        bar([u + .493, 1.25, .242], [u + .493, 1.42, .242], .024)
+        for (const k of [-1, 1]) {
+          box(u + k * .776, 1.59, .118, .179, 2.78, .244, limestone)
+          box(u + k * .776, .537, .152, .235, .697, .27, 0xa6a195)
+        }
+        for (const [y, w, d] of [[2.951, 1.93, .27], [3.036, 2.18, .352], [3.132, 1.79, .204]])
+          box(u, y, d / 2, w, .094, d, limestone)
+        const crest = i => [u - .52 * Math.cos(i * Math.PI / 12), 3.18 + .53 * Math.sin(i * Math.PI / 12), .117]
+        for (let i = 0; i < 12; i++) bar(crest(i), crest(i + 1), .074, limestone)
+      } else image(22, u, landing + .009, 1.27, 2.26, .162)
+      if (numberTile != null) {
+        const x = twelve ? L - .55 : u + (ten && u > L / 2 ? -1.22 : 1.22)
+        image(numberTile, x, twelve ? 2.22 : landing + 1.61, .58, .412, .119)
+      }
       for (const s of [-1, 1]) {
         const x = u + s * 0.98
         if (ten) {
@@ -325,14 +347,17 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
             bar([x, y, z], [x, y + 0.944, z], 0.024)
           }
         } else if (twelve) {
-          bar([x, 2.03, 0.095], [x, 2.72, 1.079], 0.03)
-          bar([x, 1.717, 0.113], [x, 2.921, 0.113], 0.032)
+          const brace = i => [x, 2.06 + .65 * Math.sin(i * Math.PI / 14), 1.08 - .96 * Math.cos(i * Math.PI / 14)]
+          for (let i = 0; i < 7; i++) bar(brace(i), brace(i + 1), .019)
+          bar([x, 2.028, .113], [x, 2.721, .113], .028)
+          bar([x, 2.722, .113], [x, 2.722, 1.19], .028)
         }
       }
       if (twelve) {
+        bar([u - .99, 2.722, 1.19], [u + .99, 2.722, 1.19], .022)
         for (let i = 0; i < 8; i++) {
           const p = (k, z) => local(u - 0.99 + 0.2475 * k, 2.722 + 0.333 * Math.sin((k * Math.PI) / 8), z)
-          solid.face([p(i, 0), p(i, 1.19), p(i + 1, 1.19), p(i + 1, 0)], 0x65676a)
+          solid.face([p(i, 0), p(i, 1.19), p(i + 1, 1.19), p(i + 1, 0)], 0x858787)
           bar(
             [u - 0.99 + 0.2475 * i, 2.722 + 0.333 * Math.sin((i * Math.PI) / 8), 1.19],
             [u - 0.99 + 0.2475 * (i + 1), 2.722 + 0.333 * Math.sin(((i + 1) * Math.PI) / 8), 1.19],
