@@ -25,6 +25,7 @@ const interruptions = {
   blast: { span: 2.44, dip: 1 },
   impact: { span: 1.48, dip: .61 },
   paper: { span: 1.22, dip: .31 },
+  bell: { span: 1.3, dip: 0 },
   whistle: { span: 1.69, dip: 0 },
   wave: { span: 1.94, dip: 0 },
 }

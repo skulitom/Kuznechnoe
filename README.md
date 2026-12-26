@@ -170,7 +170,11 @@ Run through autumn leaves and look back as the grass springs up. In winter, a ha
 
 Face Vera, Tamara or Pavel and press **V** or tap the hand when they can see you. Once you’ve exchanged waves, they may greet you first on another walk. Introductions stay with your game on this device.
 
-The clock and weather follow the walk. Weekends follow your device’s calendar. With reduced motion the residents stay in place. In **Together**, encounters start as each player approaches. Only the walk leader’s Vera puts out food for the shared cat.
+Wave from the sidelines and the children finish their throw before waving back. A whistle or bicycle bell can make a neighbour look up. A paper plane landing at their feet draws a glance. At a nearby bang Pavel ducks behind his newspaper, Tamara shields her face and the woman feeding the pigeons pulls her window shut.
+
+Most neighbours spend most of their time inside. Listen near the stair doors for footsteps, a conversation or a television. The walks above start in time for the local outing. After that the neighbours follow a six-minute round of walking time. Looking at the map pauses the round. Changing the time of day starts a fresh one.
+
+The weather follows the walk. Weekends follow your device’s calendar. With reduced motion the residents stay in place. In **Together**, each player has a local timetable. Only the walk leader’s Vera puts out food for the shared cat.
 
 ### A few places worth revisiting
 

@@ -130,5 +130,8 @@ export function residents(scene, floor, reduced, prepare, clear, drawn, cats, ya
     signals.end()
     return changed
   }
-  return Object.assign(step, { disturb: signals.disturb, wave: signals.wave, whistle: signals.whistle, activities: schedule.activities })
+  return Object.assign(step, {
+    disturb: signals.disturb, wave: signals.wave, whistle: signals.whistle, bell: signals.bell,
+    activities: schedule.activities,
+  })
 }

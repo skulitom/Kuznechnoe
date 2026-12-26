@@ -2818,7 +2818,10 @@ function point(aim) {
 function primaryAction(aim) {
   if (!canThrow() || s.fling < Infinity) return
   if (s.seat?.cycle) {
-    if (cycling.ring()) friends.sound?.('bikeBell')
+    if (cycling.ring()) {
+      world.residents.bell(s)
+      friends.sound?.('bikeBell')
+    }
     return
   }
   if (tosses.charging) return tosses.cancel()
@@ -4026,7 +4029,10 @@ async function start() {
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
     onSound(cue, friend) {
-      if (cue.kind === 'bikeBell') return ambience.cycle('ring', friend)
+      if (cue.kind === 'bikeBell') {
+        world?.residents.bell(friend)
+        return ambience.cycle('ring', friend)
+      }
       if (cue.surface && !friend.roof) groundStep(friend, cue.pace, cue.landing, cue.surface)
       ambience.nearby(cue, friend, player.surface(s.x, s.z) + s.jump, player.onRoof)
     },

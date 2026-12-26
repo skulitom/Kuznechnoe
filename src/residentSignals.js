@@ -1,7 +1,7 @@
 // Impacts come from the same contact points as the animals hear. Collect
 // them until the next simulation step so two people can notice the same
 // throw, even when the view did not need another frame.
-const priority = { wave: 1, whistle: 2, paper: 3, impact: 4, blast: 5 }
+const priority = { wave: 1, bell: 2, whistle: 2, paper: 3, impact: 4, blast: 5 }
 
 export function residentSignals(clear, floor) {
   const pending = []
@@ -13,8 +13,8 @@ export function residentSignals(clear, floor) {
   function call(kind, p) {
     if (p.roof || p.upper || p.busy === 'away') return
     const { x, z, yaw } = p
-    const y = (p.y ?? floor(x, z) + (p.jump || 0)) + 1.25
-    disturb({ kind, x, y, z, yaw, by: p.slot ?? 'me', radius: kind === 'wave' ? 12 : 19 })
+    const y = (p.y ?? floor(x, z) + (p.jump || 0)) + (kind === 'bell' ? .96 : 1.25)
+    disturb({ kind, x, y, z, yaw, by: p.slot ?? 'me', radius: kind === 'whistle' ? 19 : 12 })
   }
   function notice(p) {
     let best, score = 0
@@ -39,6 +39,7 @@ export function residentSignals(clear, floor) {
   }
   return {
     disturb, notice,
+    bell: p => call('bell', p),
     whistle: p => call('whistle', p),
     wave: p => call('wave', p),
     begin(s, roof) {

@@ -103,6 +103,21 @@ test('each shopper goes indoors once and stops drawing or making footsteps', () 
   assert.equal(added.length, 2)
 })
 
+test('an entire storm and night require no residents, poses, paths or terrain samples', () => {
+  const scene = new Scene()
+  const unused = () => assert.fail('work for an indoor resident')
+  const step = residents(scene, unused, false, unused, unused, unused)
+  const s = { mode: 'walk', timeOfDay: 'daytime', x: 1192, z: 74, season: 1, weather: 'thunderstorm' }
+  const player = { surface: unused }, friends = { others: [] }
+  for (const time of ['daytime', 'night']) {
+    s.timeOfDay = time
+    if (time === 'night') s.weather = 'clear'
+    for (let i = 0; i < 360 / dt; i++) assert.equal(step(s, dt, player, friends, {}, {}), false)
+    assert.equal(scene.children.length, 0)
+  }
+  assert.ok(Object.values(step.activities).every(task => task === 'asleep'))
+})
+
 test('a quiet walk keeps the neighbours at rest without operating doors', () => {
   const { s, step, scene } = walk(true)
   step()

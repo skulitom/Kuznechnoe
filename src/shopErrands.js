@@ -175,7 +175,7 @@ function recognise(p, s, dt, ctx, waved) {
 
 // A sharper sound can interrupt a glance, but a string of firecrackers
 // gets one flinch. Keep the source fixed even after the object moves on.
-const priority = { wave: 1, paper: 2, whistle: 2, impact: 3, blast: 4 }
+const priority = { wave: 1, paper: 2, bell: 2, whistle: 2, impact: 3, blast: 4 }
 function listen(p, ctx, dt) {
   let r = p.reaction
   const event = ctx.notice?.(p)

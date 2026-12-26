@@ -28,6 +28,22 @@ test('a high five between friends is private', () => {
   assert.equal(signals.notice(listener), undefined)
 })
 
+test('a passing bicycle bell reaches either side of a rider and stays where it rang', () => {
+  const signals = outdoors()
+  for (const slot of [undefined, 2]) {
+    const rider = { ...player, slot }
+    signals.bell(rider)
+    rider.x += 3
+    const event = signals.notice(listener)
+    assert.equal(event.kind, 'bell')
+    assert.equal(event.by, slot ?? 'me')
+    assert.equal(event.x, player.x)
+    assert.equal(signals.notice({ ...listener, z: 17 }), event)
+    assert.equal(signals.notice({ ...listener, z: 22 }), undefined)
+    signals.end()
+  }
+})
+
 test('a hit beside a shoulder beats the whistle, but not a blast, and only in range', () => {
   const signals = outdoors()
   signals.whistle(player)
