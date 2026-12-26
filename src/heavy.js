@@ -45,8 +45,10 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
   }
   function release() {
     if (!s.hold) return
+    // Let the shared drop below speak for a log carried by two.
+    if (s.hold === 'log' && !carried) sound('logDrop', s, .35)
+    else if (s.hold === 'car' || s.hold === 'stone' && was < 2) sound('grasp', s, .35)
     s.hold = null
-    sound('stick', s)
   }
   function use(job = target()) {
     if (!job) return
@@ -60,7 +62,7 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
       empty()
       player.stepTo(spot)
       s.hold = act
-      sound('ash', s)
+      sound('grasp', s)
     }
     return act
   }
@@ -100,8 +102,8 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
     s.ladder = reduced ? down : l + max(-dt / 1.1, min(dt / .8, down - l))
     // One pair of hands only makes the stone rock.
     const stone = crew('stone').length, open = stone > 1 ? 1 : stone ? .06 + .03 * sin(beat * 7) : 0
-    if (stone > 1 && was < 2) sound('ash', lid)
-    if (stone < 2 && was > 1) sound('clunk', lid)
+    if (stone > 1 && was < 2) sound('stoneSlide', lid)
+    if (stone < 2 && was > 1) sound('stoneDrop', lid)
     was = stone
     state.stone += (open - state.stone) * ease(stone > 1 ? 2.6 : 7)
     if (abs(open - state.stone) < .001) state.stone = open
@@ -118,7 +120,7 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
     } else state.car = abs(told - state.car) < .003 ? told : state.car + (told - state.car) * ease(12)
     if (pushing && heave > .97 && beat - (state.squelch ?? -9) > 1) {
       state.squelch = beat
-      sound('plop', carAt(state.car))
+      sound('squelch', carAt(state.car))
     }
     if (from < 1 && state.car >= 1) sound('splash', carAt(1))
     if (s.hold === 'car' && state.car >= 1) s.hold = null
@@ -137,7 +139,7 @@ export function heavyPlay({ s, player, friends = () => [], guest = () => false, 
       carried = true
     } else if (carried) {
       carried = false
-      sound('clunk', log)
+      sound('logDrop', log)
       const fire = fireBy()
       if (fire && !guest()) {
         Object.assign(log, { x: fire.x, z: fire.z, fire: fire.id })

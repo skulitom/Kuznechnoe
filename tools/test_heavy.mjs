@@ -85,6 +85,8 @@ test('a guest rolls the car on smoothly, though word of it comes ten times a sec
   assert.ok(a.s.heavy.car === 2 && b.s.heavy.car === 2)
   assert.ok(most > 0 && most < .03, `${most} m in one frame`)
   assert.equal(heard.filter(name => name === 'splash').length, 2)
+  assert.equal(heard.filter(name => name === 'grasp').length, 2)
+  assert.ok(heard.includes('squelch'))
 })
 
 test('a running jump ends in front of the car and not inside it', () => {
@@ -100,7 +102,7 @@ test('a running jump ends in front of the car and not inside it', () => {
 })
 
 test('two carry the log to a fire, one alone lifts an end and walks off without it', () => {
-  const { people: [a, b, late], wait, goTo, fires } = party(3)
+  const heard = [], { people: [a, b, late], wait, goTo, fires } = party(3, { sound: name => heard.push(name) })
   goTo(a, 'log', 0)
   a.play.use()
   wait(1)
@@ -108,6 +110,8 @@ test('two carry the log to a fire, one alone lifts an end and walks off without 
   assert.deepEqual(a.play.steer(0, -1), [0, -1])
   assert.equal(a.s.hold, null)
   assert.equal(a.s.heavy.log.x, logHome.x)
+  assert.deepEqual(heard, ['grasp', 'logDrop'])
+  heard.length = 0
   goTo(a, 'log', 0)
   a.play.use()
   goTo(b, 'log', 1)
@@ -133,6 +137,7 @@ test('two carry the log to a fire, one alone lifts an end and walks off without 
   wait(.3)
   assert.equal(fires[0].wood, 16)
   assert.equal(late.s.heavy.log.fire, 7)
+  assert.equal(heard.filter(name => name === 'logDrop').length, 3, 'one landing per listener')
   assert.ok(!a.s.hold && !b.s.hold)
   goTo(b, 'log', 1)
   assert.equal(b.play.target(), undefined, 'nobody takes it out of the fire')
@@ -167,11 +172,12 @@ test('a log carried head first goes on the fire as soon as its end is there', ()
 })
 
 test('the stone opens for two and closes again, and a friend who leaves lets go', () => {
-  const { people: [a, b, late], wait, goTo } = party(3)
+  const heard = [], { people: [a, b, late], wait, goTo } = party(3, { sound: name => heard.push(name) })
   goTo(a, 'stone', 0)
   a.play.use()
   wait(1)
   assert.ok(late.s.heavy.stone < .12, 'it only rocks')
+  assert.deepEqual(heard, ['grasp'])
   goTo(b, 'stone', 1)
   b.play.use()
   wait(1)
@@ -180,6 +186,8 @@ test('the stone opens for two and closes again, and a friend who leaves lets go'
   b.gone = true
   wait(1)
   assert.ok(late.s.heavy.stone < .12)
+  assert.equal(heard.filter(name => name === 'stoneSlide').length, 3)
+  assert.equal(heard.filter(name => name === 'stoneDrop').length, 2, 'both remaining listeners hear the drop')
   // Jumping or sitting down lets go as well.
   a.s.jump = .4
   wait(.1)

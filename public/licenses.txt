@@ -352,6 +352,8 @@ ChatGPT Sound generated the low flame, kindling and coals blended
 into the continuous campfire loop in audio/hearth.mp3.
 ChatGPT Sound generated the match strikes, flames, sizzling food
 and raking through the ashes mixed for audio/roast.mp3.
+ChatGPT Sound generated the stone, log, grit and mud effects
+layered for the shared lifting and pushing in audio/lifting.mp3.
 ChatGPT Sound generated the source effects for audio/deck.mp3.
 Separate key presses and releases, opening and closing the lid and
 sliding a cassette into place follow the hands on the player.

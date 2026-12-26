@@ -349,7 +349,7 @@ test('potatoes bake in the coals', () => {
   c.act()
   c.act()
   assert.equal(f.potatoes.length, 0)
-  assert.equal(c.heard.filter(name => name === 'rake').length, 4)
+  assert.equal(c.heard.filter(name => name === 'ash').length, 4)
   assert.equal(c.bag.portions('fire-potato'), 6)
   assert.equal(c.s.food, 'fire-potato')
 })
@@ -391,6 +391,13 @@ function pair() {
   }
   return { host, guest, post, link, deliver }
 }
+
+test('adding a whole log does not double the landing with a stick sound', () => {
+  const { host, guest, deliver } = pair()
+  host.fire.feed(host.fire.fires.get(1))
+  deliver()
+  for (const { heard } of [host, guest]) assert.ok(!heard.includes('stick'))
+})
 
 test('a stick on glowing coals catches without striking a match on either side', () => {
   const { host, guest, deliver } = pair()

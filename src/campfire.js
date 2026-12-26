@@ -135,8 +135,9 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   function noise(fire, before, act) {
     const added = fire.wood > before.wood + .5
     if (fire.lit && !before.lit) sound(added ? 'catch' : 'light', fire)
-    if (added) sound('stick', fire)
-    if (act === 'bury' || act === 'dig') sound('rake', fire)
+    // A whole log has already landed with its own thud.
+    if (added && fire.wood < before.wood + logWood / 2) sound('stick', fire)
+    if (act === 'bury' || act === 'dig') sound('ash', fire)
   }
   function remove(fire) {
     own.delete(fire.id)

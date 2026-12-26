@@ -1330,6 +1330,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     if (state.food === rodId) foley.prepareAngling()
     if (state.food === 'puzyri' || state.food === 'pistolet') foley.prepareToys()
     if (state.stoking < Infinity || burning?.distance < 6) foley.prepareRoast()
+    if (state.hold || friends?.some(p => p.hold && Math.hypot(p.x - state.x, p.z - state.z) < 22)) foley.prepareLifting()
     // There may only be a fraction of a second between seeing a friend
     // pick up an apple and hearing the first bite. Warm it on approach.
     if (state.food || mouthful[state.finds] || friends?.some(p =>
