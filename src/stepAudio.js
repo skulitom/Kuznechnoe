@@ -201,13 +201,14 @@ export function wetStep(context, take) {
   })
 }
 
-// All footsteps, snow included. Chosen by ear: steps are felt more than heard,
-// and a breeze covers the softest ones.
-export const footVolume = 0.2
+// Maximum footstep mix, snow included. Keep the soft surfaces audible
+// under wind while leaving headroom for a landing on metal or ballast.
+export const footVolume = .58
 
 // The shape of a step at a given pace. Landings carry the whole body.
 export function stepLevel(name, pace, landing, crouched = false) {
-  const gain = footVolume * grounds[name].gain
+  const base = grounds[name].gain
+  const gain = footVolume * Math.min(1.5 * base, .09 + .5 * base, .2)
   if (landing) return gain * 2.1
   return gain * (0.62 + 0.13 * Math.min(8, pace)) * (crouched ? 0.45 : 1)
 }

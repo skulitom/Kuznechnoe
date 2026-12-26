@@ -110,14 +110,21 @@ test('settings are kept, and a name is cleaned before it is shown', async () => 
   const store = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: k => kept.delete(k) }
   globalThis.window ??= {}
   Object.assign(window, { localStorage: store, sessionStorage: store, location: { protocol: 'https:', search: '' } })
-  const { tune, tuning, tuningSheet } = await import('../src/tuning.js')
+  const { tune, tuning, tuningSheet, shown } = await import('../src/tuning.js')
   assert.deepEqual([tuning.look, tuning.lens, tuning.invert, tuning.stride, tuning.name], [1.7, 96, true, false, 'Аня x'])
+  assert.equal(tuning.footsteps, .8)
+  tune('footsteps', .55)
+  assert.equal(kept.get('kuznechnoe.footsteps'), '0.55')
+  assert.equal(shown('footsteps'), '55%')
+  assert.equal(shown('volume'), '100%')
+  assert.doesNotMatch(tuningSheet({ sound: false }), /data-tune="footsteps"/)
   tune('name', '  Bob &amp; Co  ')
   assert.equal(tuning.name, 'Bob amp Co')
   assert.equal(kept.get('kuznechnoe.name'), 'Bob amp Co')
   for (const touch of [false, true]) {
     const html = tuningSheet({ touch, sound: true })
     assert.match(html, /value="Bob amp Co"/)
+    assert.match(html, /data-tune="footsteps"/)
     assert.equal(html.includes('data-tune="swipe"'), touch)
     assert.equal(html.includes('data-tune="stride"'), !touch)
   }

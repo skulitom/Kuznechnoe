@@ -1,4 +1,4 @@
-// Checks for the synthesized sounds and the rules that decide when they play.
+// Checks for the game sounds and the rules that decide when they play.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -20,7 +20,8 @@ import { handKinds, handSound, handWatch } from '../src/handAudio.js'
 import { waterKinds, waterSound, waterTakes, waterWatch } from '../src/waterAudio.js'
 import { humLoop, humMap, hums } from '../src/townHums.js'
 import { callKinds, calls, callSites, callSound, callWatch, hearing } from '../src/farCalls.js'
-import { gust } from '../src/soundStage.js'
+import { contacts, contactLength, stepRows, stride, walkFoley } from '../src/walkFoley.js'
+import { gust, soundStage } from '../src/soundStage.js'
 import { bandpass, limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
 
 const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
@@ -165,7 +166,9 @@ test('soft ground gives way gently, and hard floors knock once without ringing',
     for (let take = 0; take < takes; take++) assert.ok(shape(name, take).second < -8, name + ' taps twice')
   for (const name of ['asphalt', 'concrete', 'tile', 'boards', 'wood']) assert.ok(mean(name, 'ringing') < 0.4, name + ' rings like a drum')
   for (const name of ['asphalt', 'concrete', 'grass', 'sand', 'boards']) assert.ok(stepLevel(name, 3.8) < 0.7 * stepLevel('gravel', 3.8), name + ' is too loud')
-  for (const name of surfaces) assert.ok(stepLevel(name, 3.8) < 0.07, name + ' is too loud')
+  // Pavement and grass need to carry over the wind even below full volume.
+  for (const name of ['asphalt', 'grass']) assert.ok(stepLevel(name, 3.8) * .8 > .04, name + ' is lost in wind')
+  for (const name of surfaces) assert.ok(stepLevel(name, 3.8) < .13, name + ' is too loud')
 })
 
 test('doors, windows, water and small handling sounds are clean and distinct', () => {
@@ -417,4 +420,90 @@ test('rooms answer briefly and the open air answers late', () => {
   assert.ok(peak > 0 && Math.abs(wave.at(-1)) < 1e-6)
   const energy = (from, to) => wave.slice(from * 48000, to * 48000).reduce((sum, v) => sum + v * v, 0)
   assert.ok(energy(0, 0.1) > 20 * energy(0.3, 0.4))
+})
+
+test('outdoor steps and thunder load once, on demand, without delaying contacts', async () => {
+  const requests = []
+  const sounds = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: 18 }
+  }, () => 0)
+  sounds.prepare({ season: 3, weather: 'snow' })
+  assert.deepEqual(requests, [])
+  sounds.prepare({ season: 1, weather: 'rain' })
+  assert.deepEqual(requests, ['steps'])
+  assert.ok(!sounds.contact('grass'))
+  sounds.prepare({ season: 1, weather: 'thunderstorm' })
+  sounds.prepare({ season: 1, weather: 'thunderstorm' })
+  assert.ok(!sounds.thunder(200, 1))
+  await Promise.resolve()
+  assert.deepEqual(requests, ['steps', 'thunder', 'hills'])
+  assert.equal(sounds.thunder(200, 1).name, 'thunder')
+  assert.equal(sounds.thunder(1500, 1).name, 'hills')
+  assert.ok(!sounds.contact('boards'))
+  // Returning from a verge or playing a splash doesn't reset the last take.
+  for (let i = 0; i <= contacts; i++) for (const [row, name] of stepRows.entries()) {
+    const step = sounds.contact(name === 'litter' && i % 2 ? 'leaves' : name)
+    assert.equal(step.buffer.name, 'steps')
+    assert.equal(step.offset, (row * contacts + i % contacts) * stride)
+    assert.equal(step.duration, contactLength)
+  }
+})
+
+test('a truncated file leaves synthesis available and retries only on re-entry', async t => {
+  t.mock.method(console, 'warn', () => {})
+  let attempts = 0
+  const sounds = walkFoley(async () => ({ duration: ++attempts === 1 ? 14 : 18 }))
+  const day = { season: 0, weather: 'clear' }
+  sounds.prepare(day)
+  await new Promise(setImmediate)
+  sounds.prepare(day)
+  assert.equal(attempts, 1)
+  assert.ok(!sounds.contact('earth'))
+  sounds.retryMissing()
+  sounds.prepare(day)
+  await Promise.resolve()
+  assert.equal(attempts, 2)
+  assert.ok(sounds.contact('earth'))
+})
+
+test('the stage cuts each shoe contact in buffer time even with a pitch shift', () => {
+  const starts = [], node = { connect: target => target }
+  const stage = soundStage({
+    currentTime: 2,
+    createGain: () => ({ ...node, gain: {} }),
+    createBufferSource: () => ({ ...node, playbackRate: {}, start: (...args) => starts.push(args) }),
+  }, {})
+  stage.play({ duration: 18 }, { level: .1, rate: .88, delay: .5, offset: stride, duration: contactLength })
+  stage.play({ duration: .2 }, { level: .1 })
+  assert.deepEqual(starts, [[2.5, stride, contactLength], [2]])
+})
+
+test('autumn and food clips are independent and loaded only on demand', async () => {
+  const requests = []
+  const sounds = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: 18 }
+  }, () => 0)
+  sounds.prepare({ season: 1 })
+  await Promise.resolve()
+  assert.deepEqual(requests, ['steps'])
+  sounds.prepare({ season: 2 })
+  assert.equal(sounds.contact('leaves').buffer.name, 'steps')
+  await Promise.resolve()
+  assert.equal(sounds.contact('leaves').buffer.name, 'underfoot')
+  assert.equal(sounds.contact('litter').buffer.name, 'steps')
+  sounds.prepareMeal()
+  sounds.prepareMeal()
+  assert.ok(!sounds.meal('crunch', 'aport'))
+  await Promise.resolve()
+  assert.deepEqual(requests, ['steps', 'underfoot', 'meal'])
+  const choices = [['crunch', 'kartofel'], ['crunch', 'aport'], ['munch', 'alenka'], ['munch', null], ['sip', 'buratino']]
+  for (let take = 0; take < 4; take++) for (const [row, [kind, food]] of choices.entries()) {
+    const bite = sounds.meal(kind, food)
+    assert.equal(bite.offset, (row * 3 + take % 3) * .8)
+    assert.equal(bite.buffer.name, 'meal')
+    assert.equal(bite.duration, .74)
+  }
+  assert.ok(!sounds.meal('wrapper', 'alenka'))
 })
