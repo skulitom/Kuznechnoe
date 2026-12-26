@@ -520,7 +520,7 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
     },
     onItems(item) {
       keeping = Math.min(keeping, 2)
-      if (item?.legs && item.by !== party.slot) {
+      if (item?.legs && item.by != null && item.by !== party.slot) {
         const [, , , a, b, c] = item.legs[0]
         throws(item.by, item.k, (Math.hypot(a, b, c) - 3) / 11)
       }
@@ -1156,6 +1156,7 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
     },
     touch: (slot, point) => visitors.get(slot)?.avatar.touch(point),
     dropRocket: party.dropRocket,
+    windfall: party.windfall,
     toss: party.toss,
     clear: party.clear,
     tellFire: party.tellFire,

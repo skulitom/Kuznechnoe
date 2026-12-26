@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { walkParty } from '../src/walkParty.js'
+import { along } from '../src/tossPlan.js'
 import { climbTrees } from '../src/climbTrees.js'
 import { groundLife } from '../src/groundLife.js'
 
@@ -126,4 +128,41 @@ test('low blasts shake several boughs, soft hits, distant noise and shells overh
     quiet.disturb(blast)
     assert.ok(!quiet.step(.1, true))
   }
+})
+
+test('one twig breaks away from the actual branch, lands, saves as a shared stick and can be picked up', () => {
+  const { branches, disturb, climbs } = grove()
+  let held
+  const party = walkParty({ onPickup: item => { held = item } })
+  branches.bind(party.windfall)
+  const blast = { ...foot, kind: 'blast', radius: 14 }
+  disturb({ ...blast, kind: 'impact' })
+  disturb({ ...blast, y: 60 })
+  assert.equal(party.drops.size, 0)
+  disturb(blast)
+  disturb(blast)
+  assert.equal(party.drops.size, 1)
+  const [item] = party.drops.values()
+  assert.equal(item.k, 'sticks')
+  assert.equal(item.by, undefined)
+  const start = along(item, 0, {})
+  assert.ok(climbs.treeAt(0, 0).limbs.some(({ tip }) =>
+    Math.hypot(tip.x - start.x, tip.y - start.y, tip.z - start.z) < .02))
+  assert.equal(along(item, item.time, {}).y, 5)
+  const restored = walkParty({ onPickup: item => { held = item } })
+  restored.layOut(party.lying())
+  assert.equal(restored.drops.size, 1)
+  const [[id, stick]] = restored.drops
+  assert.equal(stick.time, 0)
+  restored.pickUp(id)
+  assert.equal(held.k, 'sticks')
+  assert.equal(restored.drops.size, 0)
+  const next = grove()
+  next.branches.restore(branches.keep())
+  next.branches.bind(restored.windfall)
+  next.disturb(blast)
+  assert.equal(restored.drops.size, 0)
+  next.branches.restore()
+  next.disturb(blast)
+  assert.equal(restored.drops.size, 1)
 })

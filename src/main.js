@@ -3827,7 +3827,8 @@ async function start() {
   heavy = heavyPlay({ s, player, reduced, friends: company, guest,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
   const groundAt = (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z))
-  const paths = world?.grass.paths
+  const paths = world?.grass.paths, branches = world?.groundLife.branches
+  branches?.bind(stick => !player.waterAt(stick.x, stick.z) && friends?.windfall(stick))
   paths?.bind(H, (x, z) => groundAt(x, z) === 'grass' && !player.waterAt(x, z))
   treads = sandPrints(s, player, groundAt)
   sledding = sledPlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
@@ -3908,7 +3909,7 @@ async function start() {
     world.groundLife.footfall(at, pace, landing, surface)
   }
   friends = together({
-    ground: groundMemory(s, snow, treads, { paths }),
+    ground: groundMemory(s, snow, treads, { paths, branches }),
     sketch,
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
       page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),

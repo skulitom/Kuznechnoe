@@ -1655,6 +1655,13 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       room.placing = request('drop ' + JSON.stringify(point))
       return room.placing
     },
+    // Only the owner of the town adds windfalls. Never sweep another
+    // item away to make room, or attribute the falling stick to a player.
+    windfall(thing) {
+      if (room && !room.host || local.size >= capacity || thing.k !== 'sticks') return false
+      const item = readThing(writeThing(thing))
+      return !!item && put(item)
+    },
     // Throw something for anybody to pick up.
     toss(thing) {
       const item = readThing(writeThing(thing))

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { windfall } from './windfall.js'
 import { swayed } from './climbTrees.js'
 import { leafShape } from './forestFloor.js'
 
@@ -19,6 +20,7 @@ function batch(scene, name, geometry, paint, capacity) {
 // Kicked leaves and shaken-off snow only live for the flight and a
 // moment on the ground. Nothing is written to the stored forest plots.
 export function groundLife(scene, { season, floor, climbs, roofed, reduced, camera, breeze, terrain = floor }) {
+  const branches = windfall({ climbs, floor, roofed })
   const shape = leafShape()
   shape.computeVertexNormals()
   const litter = batch(scene, 'scattered leaves', shape, { side: T.DoubleSide }, 54)
@@ -123,11 +125,12 @@ export function groundLife(scene, { season, floor, climbs, roofed, reduced, came
   }
 
   function disturb(p) {
-    if (reduced || !season.value.z || p.kind === 'paper' || p.radius < 1.5) return
-    if (camera && hypot(camera.position.x - p.x, camera.position.z - p.z) > 36) return
+    if (p.kind === 'paper' || p.radius < 1.5) return
     // A shell overhead makes a noise but only the launch shakes a tree.
     const height = p.y - terrain(p.x, p.z)
     if (height < -.7 || height > 30 || roofed(p.x, p.z)) return
+    branches.disturb(p)
+    if (reduced || !season.value.z || camera && hypot(camera.position.x - p.x, camera.position.z - p.z) > 36) return
     const blast = p.kind === 'blast'
     shake(p, min(blast ? 10 : 2.4, .83 * p.radius), blast)
   }
@@ -167,5 +170,5 @@ export function groundLife(scene, { season, floor, climbs, roofed, reduced, came
     return fall(dt, enabled) || stirred
   }
 
-  return { footfall, disturb, step }
+  return { footfall, disturb, step, branches }
 }
