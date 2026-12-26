@@ -1914,6 +1914,46 @@ test('frozen lakes skip the reflected scene and the first thawed frame draws it 
   assert.equal(draw(0), 2)
 })
 
+test('short trips upstairs and repeated turns inland wait for visible water', () => {
+  const camera = new T.PerspectiveCamera(73, 16 / 9)
+  const visibility = waterVisibility()
+  let ready = false, water = false
+  const gl = {
+    QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2,
+    createQuery: () => ({}), beginQuery() {}, endQuery() {},
+    getQueryParameter(query, kind) {
+      if (kind === 1) return ready
+      assert.ok(ready)
+      return water
+    },
+  }
+  function draw(inland = true) {
+    camera.updateMatrixWorld()
+    const reflect = visibility.needsMirror(gl, camera, false, inland)
+    visibility.begin(gl)
+    visibility.end(gl)
+    return reflect
+  }
+  camera.position.set(1203.2, 20, 88.2)
+  assert.ok(draw(), 'first view')
+  camera.position.set(1218, 24, 97.175)
+  assert.equal(draw(), false, 'the flat is under 32 metres from the courtyard')
+  for (let i = 0; i < 5; i++) {
+    camera.rotation.y += .5
+    assert.equal(draw(), false, 'no reply yet')
+  }
+  ready = true
+  for (const seen of [false, false, true, false]) {
+    water = seen
+    camera.rotation.y += .5
+    assert.equal(draw(), seen, 'a new direction must not discard each reply')
+  }
+  camera.position.set(1203.2, 20, 88.2)
+  assert.equal(draw(), false)
+  camera.rotation.y += .5
+  assert.ok(draw(false), 'a turn by the shore still draws immediately')
+})
+
 test('reflection culling never blocks on the GPU or reuses a hidden view after a large move', () => {
   let visibility = waterVisibility()
   const camera = new T.PerspectiveCamera(70)

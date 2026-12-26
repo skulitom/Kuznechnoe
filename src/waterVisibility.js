@@ -46,26 +46,30 @@ export function waterVisibility() {
       }
       const m = camera.matrixWorld.elements
       const across = (m[12] - x) ** 2 + (m[14] - z) ** 2
-      const still = across + (m[13] - y) ** 2 <= 9 &&
+      const distance2 = across + (m[13] - y) ** 2
+      const still = distance2 <= 9 &&
         m[8] * yawX + m[9] * yawY + m[10] * yawZ >= 0.95 &&
         Math.abs(camera.fov - fov) < 5 && camera.aspect === aspect
       x = m[12]; y = m[13]; z = m[14]
       yawX = m[8]; yawY = m[9]; yawZ = m[10]
       fov = camera.fov
       aspect = camera.aspect
-      if (!still) {
-        // Keep the first reflection, turns, and close water immediate. A
-        // distant inland jump can otherwise upload the town behind us too.
-        visible = !(inland && across >= 32 ** 2)
-        // These answers are about the view before the jump.
+      // Indoors even a short jump can expose the entire town to the
+      // reflection camera. Wait for water pixels from the new position.
+      // A turn in place keeps polling, even if every turn is large enough
+      // to invalidate the previous view. Near a shore respond immediately.
+      if (!still && (!inland || distance2 > 9)) {
+        visible = !inland || made === 0
         ignore = asked.length
       }
       return visible || nearWater
     },
     begin(gl) {
       if (!free.length && made < 4) {
+        const query = gl.createQuery()
+        if (!query) return
         made++
-        free.push(gl.createQuery())
+        free.push(query)
       }
       active = free.pop()
       if (active) gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, active)
