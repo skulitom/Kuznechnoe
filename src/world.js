@@ -642,7 +642,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const parts = partField(H, (x, y, z) => paving && drawnGround(paving, x, y, z), [...partSpots(), ...bottleSpots(data)])
   const showParts = mushroomView(scene, camera, shade.centre, parts, season, small, { geometry: id => isPart(id) ? partGeometry(id) : lyingBottle(id), first: partIds[0], name: 'parts ', most: 12, lean: .05 })
   const orchard = appleView(scene, camera, apples, season, small)
-  const groundEffects = groundLife(scene, { season, floor, climbs, roofed, reduced, camera, breeze, terrain: H })
+  const groundEffects = groundLife(scene, { season, floor, climbs, roofed, reduced, camera, breeze, roads, terrain: H })
   const puddles = standingPools(season)
   const { wildlife, showWildlife } = await wildlifeScene({
     scene, camera, renderer, prepare: materials.prepare, reduced, rest, breeze,

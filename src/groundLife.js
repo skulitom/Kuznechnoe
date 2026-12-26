@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { streetPaper } from './streetPaper.js'
 import { windfall } from './windfall.js'
 import { swayed } from './climbTrees.js'
 import { leafShape } from './forestFloor.js'
@@ -19,7 +20,8 @@ function batch(scene, name, geometry, paint, capacity) {
 
 // Kicked leaves and shaken-off snow only live for the flight and a
 // moment on the ground. Nothing is written to the stored forest plots.
-export function groundLife(scene, { season, floor, climbs, roofed, reduced, camera, breeze, terrain = floor }) {
+export function groundLife(scene, { season, floor, climbs, roofed, reduced, camera, breeze, roads, terrain = floor }) {
+  const paper = roads && !reduced && streetPaper(scene, { roads, terrain, floor, roofed })
   const branches = windfall({ climbs, floor, roofed })
   const shape = leafShape()
   shape.computeVertexNormals()
@@ -165,9 +167,10 @@ export function groundLife(scene, { season, floor, climbs, roofed, reduced, came
     return true
   }
 
-  function step(dt, enabled) {
+  function step(dt, enabled, s) {
+    const drifting = paper && paper(dt, s)
     const stirred = scatter(dt, enabled)
-    return fall(dt, enabled) || stirred
+    return fall(dt, enabled) || stirred || !!drifting
   }
 
   return { footfall, disturb, step, branches }
