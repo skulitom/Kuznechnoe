@@ -61,7 +61,9 @@ class Batch {
 }
 // Build a shop and find its register among the ones that were there before.
 function open(build, [x, z] = []) {
-  const known = allStalls(), scene = new T.Scene(), update = build(scene), at = x === undefined ? scene.children[0].position.clone() : new T.Vector3(x, 0, z)
+  const known = allStalls(), scene = new T.Scene(), update = build(scene)
+  // Stand at eye height on this shop's floor, including the hillside shops.
+  const at = x === undefined ? scene.children[0].position.clone() : new T.Vector3(x, update.furnish.at.position.y + 1.77, z)
   update(at, { x: at.x, z: at.z, ...all }, 0)
   scene.updateMatrixWorld(true)
   return { scene, stalls: allStalls().filter(shop => !known.includes(shop)) }

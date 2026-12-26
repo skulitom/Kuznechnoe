@@ -459,6 +459,9 @@ function measure(shop, scene, update) {
   const far = root.position.clone().add(new THREE.Vector3(80, 0, 0))
   update(far, state)
   const before = root.children.length
+  const street = root.position.clone().add(new THREE.Vector3(32, 0, 0))
+  update(street, state)
+  assert.equal(root.children.length, before, 'a passing walker does not build the shop in one frame')
   update(root.position, state)
   assert.equal(root.children.length, before + 1, 'fitted on the approach')
   const interior = root.children.at(-1)

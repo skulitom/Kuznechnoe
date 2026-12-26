@@ -119,8 +119,8 @@ function* furnish(group, surface, glass) {
   yield
   walls(kit, clothesFloorPrint(surface, room), height)
   yield
-  frontRoom(kit)
+  yield* frontRoom(kit)
   yield
-  backRoom(kit)
+  yield* backRoom(kit)
   yield* parts.steps()
 }

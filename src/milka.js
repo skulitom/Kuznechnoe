@@ -582,8 +582,8 @@ function hang(hinge, Batch, { width, height }, color, glass) {
   pane.position.set(w / 2, 1.58, 0)
   hinge.add(pane)
 }
-export function furnish(group, surface, glass) {
+export function* furnish(group, surface, glass) {
   const parts = batch(group, { sides: 14, ball: [12, 8] })
-  fitOut({ ...parts, print: milkaPrint(surface, parts), shop: stall(group, 2.3) }, milkaFloor(surface), glass)
-  parts.finish()
+  yield* fitOut({ ...parts, print: milkaPrint(surface, parts), shop: stall(group, 2.3) }, milkaFloor(surface), glass)
+  yield* parts.steps()
 }

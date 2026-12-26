@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { stepwise } from './frameBudget.js'
+import { inSlices, stepwise } from './frameBudget.js'
 import { mains } from './powerCut.js'
 import { lamplit } from './roomLamps.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -182,6 +182,37 @@ export function sheets(list, material) {
   return new T.Mesh(mergeGeometries(list.map(([x, y, z, w, h, turn = 0]) => new T.PlaneGeometry(w, h).rotateY(turn).translate(x, y, z))), material)
 }
 
+// The warm-up queue prepares geometry, then sends its textures and programs
+// to the card. Showing a finished batch before that second step would make
+// the walk pay for all the uploads at once.
+export function shopRoom(root, fill, range, reach) {
+  let inside, started = false, ready = false
+  const furnish = stepwise(function* () {
+    started = true
+    const group = lamplit(new T.Group())
+    yield* fill(group) ?? []
+    group.visible = false
+    root.add(inside = group)
+    return inside
+  }, root, reach)
+  furnish.sent = () => { ready = true }
+  function show(distance, close) {
+    if (!ready && close) {
+      // A jump straight inside can overtake even the nearest room.
+      furnish()
+      ready = true
+    } else if (!started && distance < range ** 2) {
+      // The queue can still be busy with another building after a map
+      // jump. Give these shelves a turn in the same idle budget meanwhile.
+      started = true
+      inSlices(furnish.ahead())
+    }
+    if (inside) inside.visible = ready && distance < range ** 2
+    return inside?.visible
+  }
+  return { furnish, show }
+}
+
 // The room behind a street door. It is fitted out as someone comes near, or in
 // advance, and put away when they leave. From far off only a dim doorway shows, or a dim
 // pane in each of the openings listed as [x, y, z, width, height, turn]. How near counts from
@@ -194,22 +225,15 @@ export function shopInside({ scene, local, angle }, { along, sill, room, doors: 
   scene.add(root)
   const shade = new T.MeshBasicMaterial({ color: dusk }), dim = sheets(dark, shade)
   root.add(dim)
-  let interior
-  // A walk may go on in between, so nobody sees the room before everything is in it.
-  const fitOut = stepwise(function* () {
-    const inside = lamplit(new T.Group())
-    yield* furnish(inside) ?? []
-    root.add(interior = inside)
-    return interior
-  }, root, 60 + Math.abs(middle))
+  const shop = shopRoom(root, furnish, 54, 60 + Math.abs(middle))
+  // Include both ends of a long building and a few steps outside its doors.
+  const close = Math.hypot(Math.max(middle - room.left, room.right - middle), room.back) + 3
   return {
     root, shade,
-    furnish: fitOut,
+    furnish: shop.furnish,
     update(eye) {
       const distance = eye.distanceToSquared(centre)
-      if (distance < 42 ** 2) fitOut()
-      if (interior) interior.visible = distance < 54 ** 2
-      dim.visible = !interior?.visible
+      dim.visible = !shop.show(distance, distance < close ** 2)
     },
   }
 }

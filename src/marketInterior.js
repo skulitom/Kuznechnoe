@@ -1,6 +1,5 @@
 import * as T from 'three'
-import { stepwise } from './frameBudget.js'
-import { lamplit } from './roomLamps.js'
+import { shopRoom } from './shopKit.js'
 import { batch } from './shopBatch.js'
 import { market, lobby, shopFloor } from './novostroyekPlan.js'
 import {
@@ -9,6 +8,7 @@ import {
   doorGap,
   doorPlanes,
   fixtures,
+  inShop,
   rear,
   salesEnd,
   shelfPitch,
@@ -96,17 +96,12 @@ export function installMarket(scene, surface, signs, assets) {
   root.rotation.y = -market.a
   scene.add(root)
   const slide = vestibule(root, signs)
-  let fitted, gate, staff, expected
-  // Fit out the building in the first moments of the walk, or else on approach. No
-  // network calls or scene transitions are needed at the door, including in
-  // the offline edition.
-  const furnish = stepwise(function* () {
-    const inside = lamplit(new T.Group())
+  let gate, staff, expected
+  const { furnish, show } = shopRoom(root, function* (inside) {
     gate = entranceGate(inside, batch, surface)
+    yield
     staff = yield* salesFloor(inside, surface, assets)
-    root.add(fitted = inside)
-    return fitted
-  }, root)
+  }, 55)
   function update(eye, state, time) {
     const distance = eye.distanceToSquared(root.position)
     root.visible = distance < 650 * 650
@@ -116,13 +111,11 @@ export function installMarket(scene, surface, signs, assets) {
       expected = true
       prepareClassics(surface)
     }
-    if (distance < 48 * 48) furnish()
-    if (fitted) {
-      fitted.visible = distance < 55 * 55
-      if (fitted.visible) {
-        gate(eye)
-        staff(eye, time)
-      }
+    // The root stands beside the lobby. A map pick can also land directly
+    // in a far aisle, thirty metres from that corner.
+    if (show(distance, distance < 10 ** 2 || Math.abs(eye.y - root.position.y) < 5 && inShop(eye.x, eye.z, true))) {
+      gate(eye)
+      staff(eye, time)
     }
   }
   return Object.assign(update, { furnish })

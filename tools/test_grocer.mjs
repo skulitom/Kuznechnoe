@@ -222,6 +222,8 @@ test('the room is fitted on the approach, hidden from afar, and light enough for
   assert.ok(Math.hypot(root.position.x - x, root.position.z - z) < 1e-6 && Math.abs(root.position.y - lot.level - sill) < 1e-9)
   update(far, state)
   const before = root.children.length
+  update(root.position.clone().add(new THREE.Vector3(32, 0, 0)), state)
+  assert.equal(root.children.length, before, 'passing on the street leaves the shelves to idle time')
   update(root.position, state)
   assert.equal(root.children.length, before + 1)
   const interior = root.children.at(-1)

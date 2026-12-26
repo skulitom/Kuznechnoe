@@ -71,9 +71,12 @@ function cabinet(kit, w, sick, l, r, id) {
 
 // What stands behind the pharmacist: the cabinets, a lit cross, a small cold
 // cupboard and the way out to the back.
-function backWall(kit, ill) {
+function* backWall(kit, ill) {
   const w = against(kit, room.left, room.back, 0, -1), sick = against(ill, room.left, room.back, 0, -1), pitch = 0.94
-  for (const [i, id] of ['cold', 'heart', 'belly', 'vitamins', 'aid'].entries()) cabinet(kit, w, sick, 0.02 + i * pitch, 0.02 + (i + 1) * pitch, id)
+  for (const [i, id] of ['cold', 'heart', 'belly', 'vitamins', 'aid'].entries()) {
+    yield
+    cabinet(kit, w, sick, 0.02 + i * pitch, 0.02 + (i + 1) * pitch, id)
+  }
   // The cross stands on top, in the middle.
   const c = 0.02 + 2.5 * pitch
   w.box(c, 2.4, 0.12, 0.3, 0.3, 0.06, ink)
@@ -231,9 +234,10 @@ function odds(kit) {
 
 export function* fitOut(kit, ground, ill) {
   shell(kit, ground)
-  backWall(kit, ill)
+  yield* backWall(kit, ill)
   yield
   serving(kit, ill)
+  yield
   selfService(kit, ill)
   yield
   windowTable(kit)

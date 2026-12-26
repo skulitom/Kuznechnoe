@@ -182,6 +182,5 @@ function* furnish(group, surface, glass) {
   const parts = batch(group, { sides: 12, ball: [10, 7] }), print = umkaPrint(surface, parts)
   yield
   yield* fitOut({ ...parts, glass, print, shop: stall(group, 2.3) }, umkaFloor(surface))
-  yield
-  parts.finish()
+  yield* parts.steps()
 }

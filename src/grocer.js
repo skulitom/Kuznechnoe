@@ -1,6 +1,5 @@
 import * as T from 'three'
-import { stepwise } from './frameBudget.js'
-import { lamplit } from './roomLamps.js'
+import { shopRoom } from './shopKit.js'
 import { chest, counter, doorstep, entry, grocerAngle, grocerDoor, shell, sill } from './grocerPlan.js'
 import { batch } from './shopBatch.js'
 import { prepareClassics } from './classicPrint.js'
@@ -94,13 +93,8 @@ export function grocer({ shop, scene, surface, Batch }) {
   const dusk = new T.Mesh(new T.PlaneGeometry(entry.width, entry.height), new T.MeshBasicMaterial({ color: 0x3a2b20 }))
   dusk.position.set(entry.x, entry.height / 2, -shell.wall)
   root.add(dusk)
-  let interior, expected
-  const fitOut = stepwise(function* () {
-    const inside = lamplit(new T.Group())
-    yield* furnish(inside, surface)
-    root.add(interior = inside)
-    return interior
-  }, root)
+  let expected
+  const room = shopRoom(root, inside => furnish(inside, surface), 56)
   function update(eye, state) {
     const distance = eye.distanceToSquared(root.position)
     door.rotation.y = grocerDoor.rotation(state)
@@ -108,11 +102,9 @@ export function grocer({ shop, scene, surface, Batch }) {
       expected = true
       prepareClassics(surface)
     }
-    if (distance < 44 ** 2) fitOut()
-    if (interior) interior.visible = distance < 56 ** 2
-    dusk.visible = !interior?.visible
+    dusk.visible = !room.show(distance, distance < 16 ** 2)
   }
-  return Object.assign(update, { furnish: fitOut })
+  return Object.assign(update, { furnish: room.furnish })
 }
 
 function* furnish(group, surface) {

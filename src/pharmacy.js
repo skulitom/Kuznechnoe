@@ -137,7 +137,6 @@ function* furnish(group, surface, glass) {
   yield
   const parts = batch(group, { sides: 12, ball: [10, 7] }), kit = { ...parts, glass, print: pharmacyPrint(surface, parts) }, floor = pharmacyFloor(surface, room)
   yield
-  fitOut(kit, floor, tiles)
-  yield
-  parts.finish()
+  yield* fitOut(kit, floor, tiles)
+  yield* parts.steps()
 }

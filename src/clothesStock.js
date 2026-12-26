@@ -67,7 +67,7 @@ function packets(w, l, r, y, v, colors) {
   })
 }
 
-export function frontRoom(kit) {
+export function* frontRoom(kit) {
   const { box, produce, cylinder, print } = kit
   // Sweaters and jackets in two tiers across the partition.
   {
@@ -86,6 +86,7 @@ export function frontRoom(kit) {
     for (let k = 0; k < 7; k++) w.art('tights' + k % 6, 0.11, 2.05 - k * 0.27, 0.3 + 0.012 * (k % 2), 0.17, 0.25)
     w.box(0.11, 1.2, 0.27, 0.19, 2, 0.02, chrome)
   }
+  yield
   // Jeans and trousers folded on white shelves by the back corner.
   {
     const w = side(kit, room.right, jeans.back, -1, 0), long = jeans.back - jeans.front
@@ -101,6 +102,7 @@ export function frontRoom(kit) {
     packets(w, 0.06, long - 0.06, 0.07, 0.2, [0x3b4047, 0x2a4f9b, 0x6d5a49])
   }
   leatherwork(kit)
+  yield
   {
     const w = side(kit, room.right, gowns.back, -1, 0), long = gowns.back - gowns.front
     w.slats(0, long, 0.1, 2.4)
@@ -126,6 +128,7 @@ export function frontRoom(kit) {
     w.basket(0.01, long - 0.01, 0.05, 0.36, 0.17)
     packets(w, 0.05, long - 0.05, 0.07, 0.18, [0xd8dde2, 0x91a0ad, 0xc9b7a2])
   }
+  yield
   {
     const w = side(kit, socks.right, room.front, 0, 1), long = socks.right - socks.left
     w.slats(0, long, 0.1, 2.4)
@@ -164,6 +167,7 @@ export function frontRoom(kit) {
     w.art(print.plain, mid, 1.15, 0.036, 0.48, 1.64, bright(0.72, 0.8, 0.82))
     w.cloth(print.plain, [[[mid - 0.2, 1.9, 0.038], [mid - 0.02, 1.9, 0.038]], [[mid - 0.23, 0.5, 0.038], [mid - 0.17, 0.5, 0.038]]], bright(0.93, 0.97, 0.98))
   }
+  yield
   trouserRail(kit)
   woodwork(kit)
   shopkeeper(kit, print, { position: seller, hair: 0x8a5a37, apron: 0x3f6f86, shirt: 0xf1e7d8, skin: 0xf7c5a2 })
@@ -294,9 +298,10 @@ export const pair = (w, t, y, v, color, sole, more = {}) => {
   for (const s of [-1, 1]) shoe(w, t + s * k * (out ? 0.05 : 0.014), y, v + s * k * (out ? 0 : 0.055), color, sole, more)
 }
 
-function shoeWall(w, long, rack) {
+function* shoeWall(w, long, rack) {
   w.slats(0, long, 0.1, 2.4)
   for (const [j, [y, kind]] of rack.entries()) {
+    yield
     w.box(long / 2, y - 0.008, 0.19, long, 0.012, 0.36, wire)
     w.basket(0, long, y - 0.02, 0.38, 0.05)
     const n = Math.floor(long / (kind === 'boots' ? 0.23 : 0.29))
@@ -313,23 +318,27 @@ function shoeWall(w, long, rack) {
   }
 }
 
-export function backRoom(kit) {
+export function* backRoom(kit) {
   const { box, cylinder, produce, print } = kit
   headwear(kit)
+  yield
   handbags(kit)
   {
     const w = side(kit, room.left, trainers.front, 1, 0), long = trainers.back - trainers.front
-    shoeWall(w, long, [[0.34, 'garden'], [0.68, 'sport'], [0.98, 'sport'], [1.27, 'office'], [1.55, 'summer'], [1.86, 'boots']])
+    yield* shoeWall(w, long, [[0.34, 'garden'], [0.68, 'sport'], [0.98, 'sport'], [1.27, 'office'], [1.55, 'summer'], [1.86, 'boots']])
+    yield
     w.basket(0, long, 0.04, 0.4, 0.2)
     spread(0.05, long - 0.1, 5, (t, i) => pair(w, t, 0.07, 0.22, cycle([0x7a3f9d, 0x2f74b8, 0xd44f93], i), 0xe8e4ee, { open: true }))
   }
   {
     const w = side(kit, boots.left, room.back, 0, -1), long = boots.right - boots.left
-    shoeWall(w, long, [[0.34, 'office'], [0.66, 'sport'], [0.96, 'office'], [1.25, 'sport'], [1.54, 'summer'], [1.84, 'rubber']])
+    yield* shoeWall(w, long, [[0.34, 'office'], [0.66, 'sport'], [0.96, 'office'], [1.25, 'sport'], [1.54, 'summer'], [1.84, 'rubber']])
+    yield
     w.basket(0, long / 2, 0.04, 0.4, 0.2)
     w.basket(long / 2, long, 0.04, 0.4, 0.2)
     spread(0.05, long - 0.05, 8, (t, i) => pair(w, t, 0.07, 0.22, cycle(leatherTones, i), 0x3a3b40, { open: true }))
   }
+  yield
   {
     // House slippers stacked toe out, under the shop's own ginger cat.
     const w = side(kit, slippers.left, room.back, 0, -1), long = slippers.right - slippers.left

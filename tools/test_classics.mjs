@@ -7,6 +7,7 @@ import { classicPrint, prepareClassics } from '../src/classicPrint.js'
 import { classicStock } from '../src/classicShelves.js'
 import { groceryShelves } from '../src/marketShelves.js'
 import { installMarket } from '../src/marketInterior.js'
+import { shopPosition } from '../src/marketPlan.js'
 import { installSunShop } from '../src/sunInterior.js'
 import { roomAtStart, roomsAhead } from '../src/warmUp.js'
 import { allStalls } from '../src/wares.js'
@@ -56,8 +57,8 @@ test('starting a walk by a shop prepares the nearby room, but browsing the map l
   assert.ok(!roomAtStart({}, start))
 })
 
-test('the starting street can wait for the Sun shop shelves, the entrance cannot', () => {
-  const update = installSunShop(new THREE.Scene(), surface)
+for (const build of [installSunShop, installMarket]) test(`${build.name} waits for uploads from the street and opens immediately inside`, () => {
+  const update = build(new THREE.Scene(), surface, new THREE.Texture(), photos)
   const state = { mode: 'walk', sunSwing: 0, sunLift: 0 }
   const outside = update.furnish.at.position.clone()
   outside.x += 32
@@ -70,8 +71,13 @@ test('the starting street can wait for the Sun shop shelves, the entrance cannot
   update.furnish.sent()
   update(outside, state)
   assert.equal(inside.visible, true)
-  const early = installSunShop(new THREE.Scene(), surface)
-  early(early.furnish.at.position, state)
+  const early = build(new THREE.Scene(), surface, new THREE.Texture(), photos)
+  const eye = early.furnish.at.position.clone()
+  if (build === installMarket) {
+    const [x, z] = shopPosition(21.5, 13)
+    eye.set(x, eye.y + 1.77, z)
+  }
+  early(eye, state, 0)
   assert.equal(early.furnish.ahead().next().done, true)
   assert.equal(early.furnish().visible, true)
 })

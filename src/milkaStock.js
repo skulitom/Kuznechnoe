@@ -528,15 +528,21 @@ function laid(kit) {
   }
 }
 
-export function fitOut(kit, floor, glass) {
+export function* fitOut(kit, floor, glass) {
   const faces = Object.fromEntries(Object.entries(spans).map(([name, { make }]) => [name, make(kit)]))
   shellInside(kit, faces, floor)
+  yield
   museum(kit, faces.front, glass)
+  yield
   northWall(kit, faces.right, glass)
+  yield
   southWall(kit, faces.left)
   westWall(kit, faces.back)
+  yield
   dining(kit)
+  yield
   laid(kit)
+  yield
   for (const [x, d] of [[4.55, 1.55], [1.1, 1.5], [4.55, 4.4], [1.25, 4.1], [4.55, 7.3], [1.35, 6.6]]) lamp(kit, x, d)
   bunting(kit, [2.4, 2.42, room.front + 0.03], [6.3, 2.4, room.back - 0.03], 0.2)
   bunting(kit, [room.right - 0.03, 2.42, 0.9], [2.9, 2.42, room.back - 0.03], 0.24)

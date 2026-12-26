@@ -208,7 +208,7 @@ function waiting(kit) {
   for (let i = 0; i < 10; i++) box(entry.x - 0.1, 0.024, room.front + 0.2 + i * 0.066, 1.1, 0.005, 0.022, 0x33383a)
 }
 
-export function fitOut(kit, floor, ceiling) {
+export function* fitOut(kit, floor, ceiling) {
   const { box, print, glass } = kit
   plainWalls(kit, { room, doors: pharmacy.doors, partitions: [partition] }, height, { floor, ceiling: { map: ceiling, size: 1.2, color: bright(0.86) }, wall: bright(1.06, 1.05, 1), shade: bright(1.6), trim: bright(0.98), skirt: 0xb9b4a8 })
   for (const [x, d] of [[3.6, 1.5], [5.4, 2.7], [0.9, 2.1], [3.6, 4.8]]) {
@@ -216,17 +216,24 @@ export function fitOut(kit, floor, ceiling) {
     print.glow([[x - 0.27, height - 0.02, d - 0.27], [x + 0.27, height - 0.02, d - 0.27], [x + 0.27, height - 0.02, d + 0.27], [x - 0.27, height - 0.02, d + 0.27]], new T.Color(1.2, 1.2, 1.18))
   }
   windowInside(kit)
+  yield
   const left = side(kit, wing.right - 0.42, 0, 1, 0), mid = 1.95
   left.box(0.14 + room.front, 1.05, 0.2, 0.28, 2.2, 0.4, lilac)
   cabinet(left, room.front + 0.28, mid, shelves.care, glass)
+  yield
   cabinet(left, mid, row.front, shelves.heart, glass)
+  yield
   const back = side(kit, row.left, row.back, 0, -1), half = (row.right - row.left) / 2
   cabinet(back, 0, half, shelves.herbs, glass)
+  yield
   cabinet(back, half, 2 * half, shelves.creams, glass)
+  yield
   // The corner post where the two runs meet.
   box((wing.left + wing.right) / 2, 1.09, (row.front + row.back) / 2, wing.right - wing.left, 2.18, row.back - row.front, lilac)
   plants(kit)
+  yield
   serving(kit, glass)
+  yield
   staffRoom(kit)
   waiting(kit)
 }

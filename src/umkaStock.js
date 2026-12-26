@@ -196,7 +196,7 @@ function clothing(kit) {
 }
 
 // A stepped stand with small shoes, rubber boots and felt valenki.
-function footwear(kit) {
+function* footwear(kit) {
   const { left, right, front, back } = shoes, long = right - left, mid = (front + back) / 2
   for (const [x, d, nd] of [[left, mid, -1], [right, mid, 1]]) {
     const w = against(kit, x, d, 0, nd)
@@ -211,6 +211,7 @@ function footwear(kit) {
       else pair(w, t, 0.6, 0.1, [0xf0c23a, 0xd8443c, 0x4f9a63, 0x2f75b8, 0xe07fae][i % 5], 0xf6f2e6, { out: true, k: 0.62, boot: 0.13 })
     })
     for (let i = 0; i < 4; i++) w.art('price', 0.25 + i * 0.46, 0.262, 0.375, 0.05, 0.026)
+    yield
   }
   // Booties for the very smallest, in a glass dish of their own.
   const w = against(kit, left, mid, 0, -1)
@@ -429,6 +430,6 @@ export function* fitOut(kit, floor) {
   }
   for (const part of [toyWall, clothing, footwear, rockingHorse, needlework, counterTop, corner]) {
     yield
-    part(kit)
+    yield* part(kit) ?? []
   }
 }
