@@ -63,6 +63,7 @@ export function storeRow(id, ring, { H, frame, garageBatches, rod, gravel }) {
     const corners = [[0.02, 0], [0.02, reach * 2], [f.width - 0.02, reach * 2], [f.width - 0.02, 0]]
     doorGravel(gravel, corners.map(([u, v]) => { const p = local(u, 0, v); return [p.x, p.z] }), H)
   }
+  const sections = []
   for (let first = 0; first < front.count; ) {
     const start = first * bay
     let end = first + 1
@@ -70,46 +71,59 @@ export function storeRow(id, ring, { H, frame, garageBatches, rod, gravel }) {
     while (end < front.count && (!stepped || Math.abs(H(...point((end + 1) * bay, 0)) - ground) < 0.65)) end++
     const [x, z] = point(start, 0)
     const run = { ...front, x, z, width: bay * (end - first), count: end - first }
-    const corners = [start, end * bay].flatMap((u) => [point(u, 0), point(u, -front.depth)])
-    storeSection(id, first, [run, ...fronts.slice(1)], corners, { H, frame, garageBatches, rod })
+    const corners = [start, end * bay].flatMap((u) => [H(...point(u, 0)), H(...point(u, -front.depth))])
+    sections.push({ first, fronts: [run, ...fronts.slice(1)], base: Math.min(...corners), eave: Math.max(...corners) + 2.68 })
     first = end
+  }
+  for (let i = 0; i < sections.length; i++) {
+    storeSection(id, sections[i], sections[i - 1], sections[i + 1], { H, frame, garageBatches, rod })
   }
 }
 
-function storeSection(id, first, fronts, ring, { H, frame, garageBatches, rod }) {
+function storeSection(id, { first, fronts, base, eave }, left, right, { H, frame, garageBatches, rod }) {
   const { x, z, angle, width: w, depth: d } = fronts[0]
   const { local, box } = frame(x, 0, z, angle)
-  const base = Math.min(...ring.map((q) => H(...q)))
-  const eave = Math.max(...ring.map((q) => H(...q))) + 2.68
   const roof = (u, v) => local(u, eave + v * 0.018, v)
-  const { stone, cover } = garageBatches
+  const { stone, metal, cover } = garageBatches
   const tint = id === 621990901 ? 0xcec1aa : 0xb6aea2
-  for (const [u, v, U, V] of [
+  // Only the exposed part of the higher end wall shows at a step. Carry
+  // the courses down to the lower roof and fold a zinc apron over the joint.
+  for (const [u, v, U, V, neighbour] of [
     [0, 0, w, 0],
-    [w, 0, w, -d],
+    [w, 0, w, -d, right],
     [w, -d, 0, -d],
-    [0, -d, 0, 0],
+    [0, -d, 0, 0, left],
   ]) {
     const len = Math.hypot(U - u, V - v) / 4.68
-    const a = roof(u, v),
-      b = roof(U, V)
-    const low = base - 0.72
-    stone.face([local(u, low, v), local(U, low, V), b, a], tint, [
-      0,
-      0,
-      len,
-      0,
-      len,
-      (b.y - low) / 3.6,
-      0,
-      (a.y - low) / 3.6,
+    const a = roof(u, v), b = roof(U, V)
+    const low = base - .72
+    let start = low, end = low
+    if (neighbour) {
+      const rise = eave - neighbour.eave
+      if (rise < 0 || (rise === 0 && u === 0)) continue
+      const out = u === 0 ? -1 : 1
+      const edge = (offset, h, t) => local(u + out * offset, neighbour.eave + h + .018 * t, t)
+      const fold = (l, y, r, Y) => metal.face([
+        edge(l, y, .32), edge(r, Y, .32), edge(r, Y, -d - .21), edge(l, y, -d - .21),
+      ], 0x8a8b81, [0, 0, .11, 0, .11, len, 0, len])
+      if (rise === 0) {
+        fold(-.27, 0, -.255, .053)
+        fold(-.255, .053, .255, .053)
+        fold(.255, .053, .27, 0)
+        continue
+      }
+      fold(0, Math.min(.2, rise), .17, .046)
+      fold(.17, .046, .18, 0)
+      start = a.y - rise
+      end = b.y - rise
+    } else if (u === U) rod(a, b, .05, 0x575049)
+    stone.face([local(u, start, v), local(U, end, V), b, a], tint, [
+      0, (start - low) / 3.6, len, (end - low) / 3.6, len, (b.y - low) / 3.6, 0, (a.y - low) / 3.6,
     ])
   }
   cover(roof(-0.21, 0.32), roof(w + 0.21, 0.32), roof(-0.21, -d - 0.21), 0x716c67)
-  for (const v of [0.12, -d - 0.09]) box(w / 2, eave + v * 0.018 - 0.074, v, w + 0.35, 0.128, 0.26, 0x534f48)
-  for (const t of [0, w]) {
-    rod(roof(t, 0), roof(t, -d), 0.05, 0x575049)
-  }
+  const a = left ? 0 : -.175, b = right ? w : w + .175
+  for (const v of [0.12, -d - 0.09]) box((a + b) / 2, eave + v * 0.018 - 0.074, v, b - a, 0.128, 0.26, 0x534f48)
   for (const [side, f] of fronts.entries()) {
     const { local: p, box: trim } = frame(f.x, 0, f.z, f.angle)
     const span = f.width / f.count
@@ -118,6 +132,14 @@ function storeSection(id, first, fronts, ring, { H, frame, garageBatches, rod })
     const point = (u, v) => {
       const q = p(u, 0, v)
       return [q.x, q.z]
+    }
+    // The existing meter drops meet a conduit beneath the eaves. On the
+    // return with four doors the line follows the roof pitch downhill.
+    const conduit = (u, d = .021) => p(u, eave - .177 - (side ? .018 * u : 0), d)
+    if (f.count >= 2) {
+      const last = (f.count - f.count % 2) * span - .108
+      rod(conduit(.11, -.02), conduit(.11), .033, 0x494740)
+      rod(conduit(.11), conduit(last), .021, 0x564e43)
     }
     const seed = Math.abs(id) + first
     for (let i = 0; i < f.count; i++) {
@@ -133,7 +155,7 @@ function storeSection(id, first, fronts, ring, { H, frame, garageBatches, rod })
         const at = u + span * 0.5 - 0.108
         trim(at, y + 1.584, 0.084, 0.191, 0.282, 0.171, 0x716d61)
         trim(at, y + 1.62, 0.174, 0.116, 0.066, 0.031, 0x252925)
-        rod(p(at, y + 1.71, 0.06), p(at, eave - 0.33, 0.06), 0.012, 0x3f372f)
+        rod(p(at, y + 1.71, .021), conduit(at), .017, 0x3f372f)
       }
       if (!side && i % 4 === 1) {
         const top = roof(u, -d * 0.49)
