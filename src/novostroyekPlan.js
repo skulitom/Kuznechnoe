@@ -132,6 +132,36 @@ export const stairways = [
   { a: PI, width: 2.37, top: 5.16, treads: [5.61, 6.06, 6.51, 8.85, 9.3, 9.75], rise: 0.172, length: 12.2 },
   { a: -0.428, width: 2.59, top: 5.19, treads: [5.59, 5.99, 6.39], rise: 0.153, length: 11.33 },
 ].map((f) => ({ ...f, point: site(...centre, 1, 1, f.a).point }))
+
+// Keep the mapped loop except where it runs over the two pairs of low
+// stair walls. Round the ends of the caps, leaving a full tread outside.
+const [west, east] = stairways
+export const monumentLoop = line => line[0][0] === 1500.6 && line[0][1] === -70.2
+export function pastMonument(road) {
+  const [line, ...attrs] = road
+  if (!monumentLoop(line)) return road
+  const at = (x, z) => line.findIndex(([a, b]) => a === x && b === z)
+  const a = at(1467.1, -85.6), b = at(1468.9, -96), c = at(1475.7, -98.4), d = at(1492.4, -91.4)
+  if (a < 0 || b <= a || c <= b || d <= c) return road
+  const round = (flight, offsets) => offsets.map(([out, side]) => flight.point(flight.length + out, side))
+  return [[
+    ...line.slice(0, a + 1),
+    ...round(west, [[.26, -4.1], [.65, -3.1], [.94, -2.15], [1, 0], [.95, 1.96],
+      [.7, 2.95], [.24, 3.8], [-.52, 4.52]]),
+    ...line.slice(b, c + 1),
+    [1477.04, -98.44], [1478.39, -98.46], [1479.71, -98.52],
+    [1481.07, -98.65], [1482.4, -98.8], [1484.42, -99.03], [1486.3, -99.1],
+    ...round(east, [[-.31, -3.99], [.56, -3.03], [.98, -2.04], [1.09, -.95],
+      [1.05, 0], [.95, 2.1], [.91, 3.4], [1.07, 4.69]]),
+    ...line.slice(d + 1),
+  ], ...attrs]
+}
+
+// Meet the last slab squarely before turning out to the road.
+export const stairAprons = [
+  [west.point(west.length - .06, 0), west.point(west.length + 1, 0), [1463.04, -90.45], [1461.65, -90.22], [1460.21, -90.45]],
+  [east.point(east.length - .06, 0), east.point(east.length + 1.05, 0), [1491.66, -96.95], [1494.94, -103.15]],
+]
 export const whiteBlueWhite = [0xffffff, 0x0083d6, 0xffffff]
 
 export function onEastSite(x, z) {

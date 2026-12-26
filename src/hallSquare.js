@@ -23,6 +23,7 @@ import {
   shelter,
   shelterFloor,
   yardFence,
+  playPath,
   playHouse,
   climbingFrame,
   planCoordinates,
@@ -306,9 +307,7 @@ function playYard({ H, rod, solid, roof, gravel, strip, footway, plants, roadLoo
       }
     }
   }
-  const path = [[15.38, 52.6], [16.62, 54.24], [18.67, 55.84], [25.28, 55.85],
-    [29.31, 55.38], [35.79, 56.28], [36.28, 59.1]].map(p => clubPoint(...p))
-  strip(footway, path, 0.94, 0.056, 0x988371, 3.9)
+  strip(footway, playPath, 0.94, 0.056, 0x988371, 3.9)
   // The verge kerb is low at the turn. Stop it before the service drive.
   for (let i = 0; i < 16; i++) {
     const w = 54.62 + i * 1.36, u = 13.09 - (w - 49.5) * 0.018

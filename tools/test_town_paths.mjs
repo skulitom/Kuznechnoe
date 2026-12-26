@@ -1,0 +1,78 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readHeights, readTown } from './townData.mjs'
+import { toLine } from '../src/highway.js'
+import { brickHouse, brickPath } from '../src/mastPlan.js'
+import { monumentLoop, stairAprons, stairways } from '../src/novostroyekPlan.js'
+import { sampler } from '../src/paving.js'
+import { playPath } from '../src/plazas.js'
+import { streetLine } from '../src/streetLine.js'
+import { walker } from '../src/walk.js'
+import { along, half, hedges } from '../src/yubileynayaPlan.js'
+
+const data = readTown()
+const state = { mode: 'walk', season: 1, yaw: 0, pitch: 0 }
+const player = walker(data, state, true, sampler(readHeights()))
+const [loop] = data.roads.find(([line]) => monumentLoop(line))
+
+function checkWalk(line, offset) {
+  const { spot, length } = streetLine(line)
+  const steps = Math.ceil(length / .12)
+  for (let i = 0; i <= steps; i++) for (const side of [-offset, 0, offset]) {
+    const [x, z] = spot(i * length / steps, side)
+    assert.deepEqual(player.start(x, z), { x, z })
+  }
+  for (const way of [line, line.toReversed()]) {
+    [state.x, state.z] = way[0]
+    player.reset()
+    for (const [x, z] of way.slice(1)) {
+      const left = () => Math.hypot(x - state.x, z - state.z)
+      for (let n = 0; n < 200 && left() > .2; n++) {
+        state.yaw = Math.atan2(state.x - x, state.z - z)
+        player.step(.05, 0, -1, true)
+      }
+      assert.ok(left() <= .2, 'blocked on the way to ' + [x, z])
+    }
+  }
+}
+
+test('the Stonemason loop goes outside both stair walls and meets both landings', () => {
+  assert.deepEqual(loop[0], loop.at(-1))
+  checkWalk(loop, .34)
+  for (const [i, flight] of stairways.entries()) {
+    const apron = stairAprons[i]
+    assert.ok(toLine(loop, ...apron[1]) < .01)
+    const { spot, length } = streetLine(apron)
+    for (const side of [-1, 1]) {
+      const [x, z] = spot(length, side * flight.width / 2)
+      assert.ok(data.roads.some(([line, width]) => width > 4 && toLine(line, x, z) < width / 2))
+      for (let u = flight.length; u > 4.02; u -= .1) {
+        const cap = flight.point(u, side * (flight.width / 2 + .41))
+        assert.ok(toLine(loop, ...cap) > .73, cap)
+      }
+    }
+    checkWalk([flight.point(flight.top, 0), ...apron], .55)
+  }
+})
+
+test('the playground shortcut returns to the verge before the kindergarten hedge', () => {
+  checkWalk(playPath, .25)
+  for (const end of [playPath[0], playPath.at(-1)]) {
+    const [, off] = along(...end)
+    assert.ok(Math.abs(off + half) < .2)
+  }
+  const { spot, length } = streetLine(playPath)
+  for (let i = 0; i < length; i += .1) {
+    const [s, off] = along(...spot(i))
+    for (const [a, b, side, depth] of hedges)
+      assert.ok(s < a - .47 || s > b + .47 || Math.abs(off - side) > depth / 2 + .47)
+  }
+})
+
+test('the brick house path finishes at the outer lip of the step clear of the wall', () => {
+  checkWalk(brickPath, .23)
+  const lip = brickHouse.point(0, brickHouse.d / 2 + .37 + .691 / 2)
+  assert.ok(toLine(brickPath, ...lip) < .03)
+  for (let u = -brickHouse.w / 2; u <= brickHouse.w / 2; u += .1)
+    assert.ok(toLine(brickPath, ...brickHouse.point(u, brickHouse.d / 2)) > 1.07 / 2)
+})

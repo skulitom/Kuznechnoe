@@ -88,8 +88,9 @@ test('a walker can follow the worn centre past the concrete stacks and up to the
   const player = walker(readTown(), {}, true, H)
   for (const line of [brickPath, workshopDrive, yardEntry]) {
     const { spot, length } = streetLine(line)
-    const end = line === brickPath ? length - .9 : length
-    for (let s = 0; s < end; s += .15) for (const off of [-.25, 0, .25]) {
+    const steps = Math.ceil(length / .15)
+    for (let i = 0; i <= steps; i++) for (const off of [-.25, 0, .25]) {
+      const s = length * i / steps
       const [x, z] = spot(s, off)
       assert.deepEqual(player.start(x, z), { x, z })
     }

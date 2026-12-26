@@ -10,6 +10,7 @@ import { gradeBank } from './gagarinaFork.js'
 import { pastStationGardens } from './stationGardens.js'
 import { pastPond, pondBanks } from './forestPondPlan.js'
 import { pastFountain } from './fountainPlan.js'
+import { pastMonument } from './novostroyekPlan.js'
 import { pastShops } from './shopApproaches.js'
 import { pastFireStation } from './fireStationPlan.js'
 import { pastYard } from './tsentralnayaPlan.js'
@@ -34,7 +35,7 @@ export function eastMap(data) {
   }
   corrected.lakes = pondBanks(corrected.lakes)
   corrected.roads = corrected.roads.map(pastFoothill).map(pastFountain).map(pastPond).map(pastStationGardens).map(pastShops)
-    .map(pastFireStation).map(pastYard).map(pastCrossingYard)
+    .map(pastFireStation).map(pastYard).map(pastCrossingYard).map(pastMonument)
   return corrected
 }
 

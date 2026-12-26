@@ -39,7 +39,11 @@ export const brickPath = [
   [1606.6, -51.28],
   [1607.07, -48.04],
   [1608.84, -44.31],
-  brickHouse.point(0, 2.88),
+  // Straighten up at the door. Let the rounded end meet the concrete step.
+  brickHouse.point(-1.06, 5.02),
+  brickHouse.point(-.28, 4.66),
+  brickHouse.point(0, 4.16),
+  brickHouse.point(0, brickHouse.d / 2 + .7),
 ]
 export const lights = [
   [1596.8, -48.55],

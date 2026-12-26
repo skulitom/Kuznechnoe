@@ -10,7 +10,7 @@ import { pondRoad, pondPaths, northTrack, southTrack } from './forestPondPlan.js
 import { mastRoad } from './mastRoad.js'
 import { stonemason } from './stonemason.js'
 import { kniLoop } from './kniPlan.js'
-import { localFloor, outsideMarket } from './novostroyekPlan.js'
+import { localFloor, monumentLoop, outsideMarket, stairAprons, stairways } from './novostroyekPlan.js'
 import { churchApproach } from './churchApproach.js'
 import { wingGround } from './novostroyekWing.js'
 import { ascentGround } from './ascentGround.js'
@@ -329,32 +329,10 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       strip(northRoad, [[1468.7, -61.26], [1469.1, -55.63], [1469.3, -53.5]], 7.66, 0.079, freshTar, 5.62)
     }
     if (inTown) continue
-    if (line[0][0] === 1500.6 && line[0][1] === -70.2) {
+    if (monumentLoop(line)) {
       strip(footway, line, 1.46, 0.044, 0xb29984, 2.34)
-      strip(
-        apron,
-        [
-          [1460.61, -89.53],
-          [1463.04, -90.45],
-          [1467.21, -90.79],
-        ],
-        2.43,
-        0.058,
-        0xa9a095,
-        2.4,
-      )
-      strip(
-        apron,
-        [
-          [1488, -94.7],
-          [1490.46, -95.93],
-          [1494.63, -102.4],
-        ],
-        3.46,
-        0.065,
-        0xb2a9a4,
-        3.48,
-      )
+      strip(apron, stairAprons[0], stairways[0].width, .058, 0xa9a095, 2.4)
+      strip(apron, stairAprons[1], stairways[1].width, .065, 0xb2a9a4, 3.48)
       continue
     }
     if (flareDrive(line, w)) {

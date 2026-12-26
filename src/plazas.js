@@ -159,6 +159,12 @@ export const yardFence = [
   [15.4, 57.33, 34.68, 57.33],
   [15.4, 57.33, 15.4, 75.52],
 ]
+// The kindergarten fence continues from the last playground post. The worn
+// line bends back to the verge of Yubileynaya before the hedge starts.
+export const playPath = [
+  [15.38, 52.6], [16.62, 54.24], [18.67, 55.84], [25.28, 55.85],
+  [29.31, 55.38], [32.1, 55.2], [34.45, 54.45], [36.18, 53.39], [37.05, 52.58],
+].map(([u, w]) => clubPoint(u, w))
 // Estimated from the glimpses either side of the blue and green shelter.
 // The little gabled house has two open ends. Leave both routes through it clear.
 export const playHouse = { u: 30.3, w: 61.25, halfWidth: 1.17, halfDepth: 1.06 }
