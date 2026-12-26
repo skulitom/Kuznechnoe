@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { album, pocket, slotKey, slotKeys } from '../src/pocket.js'
+import { cats } from '../src/cats.js'
+import { carried } from '../src/items.js'
+import { secrets } from '../src/secrets.js'
+
+test('number keys cover all ten slots while leaving browser shortcuts and form input alone', () => {
+  for (const key of slotKeys) {
+    assert.equal(slotKey({ code: 'Digit' + key, key: '!', shiftKey: true }), key)
+    assert.equal(slotKey({ code: 'Numpad' + key, key }), key)
+  }
+  for (const extra of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { isComposing: true },
+    { target: { tagName: 'INPUT' } }, { target: { tagName: 'SELECT' } }, { target: { isContentEditable: true } }])
+    assert.equal(slotKey({ code: 'Digit2', key: '2', ...extra }), undefined)
+  assert.equal(slotKey({ code: 'Numpad1', key: 'End' }), undefined)
+})
+
+test('inventory slots are stable across stock changes, exchange numbers and survive a reload', () => {
+  let data = JSON.stringify({ rockets: 4 })
+  const storage = () => ({ getItem: () => data, setItem: (_, value) => { data = value } })
+  const bag = pocket(undefined, storage)
+  const s = { planted: [] }
+  carried(s, bag)
+  assert.deepEqual(Array.from('123', bag.itemAt), ['lens', 'rockets', undefined])
+  bag.assignSlot('rockets', '0')
+  bag.assignSlot('lens', '3')
+  bag.takeSparklers(1)
+  carried(s, bag)
+  assert.equal(bag.slotFor('sparklers'), '1')
+  bag.assignSlot('sparklers', '3')
+  for (const bad of [['nothing', '9'], ['lens', '10'], ['lens', 1], ['__proto__', '3']]) bag.assignSlot(...bad)
+  const after = pocket(undefined, storage)
+  carried(s, after)
+  assert.deepEqual(Array.from('0123', after.itemAt), ['rockets', 'lens', undefined, 'sparklers'])
+  assert.equal(after.rockets, 4)
+  // Two things on one number in a damaged save. A save from before the numbers filled up in
+  // order names things that are not carried.
+  data = JSON.stringify({ rockets: 4, slots: { lens: '1', rockets: '1', sparklers: '2', snowball: '4', petards: 8 } })
+  const mended = pocket(undefined, storage)
+  carried(s, mended)
+  assert.deepEqual(Array.from('1234', mended.itemAt), ['lens', 'rockets', undefined, undefined])
+})
+
+test('phone logs each petted cat once, independent of steps and discoveries', () => {
+  let data
+  const awards = []
+  const store = () => ({ getItem: () => data, setItem: (_, text) => { data = text } })
+  const bag = pocket(id => awards.push(id), store)
+  bag.petCat('unknown')
+  assert.equal(bag.seen.size, 0)
+  for (const cat of cats) {
+    assert.ok(album[cat.name])
+    assert.ok(!bag.earned.has('cats'))
+    bag.petCat(cat.name)
+    bag.petCat(cat.name)
+  }
+  for (let i = 0; i < 103; i++) bag.step()
+  bag.theme('signal')
+  assert.equal(bag.wallpaper, null)
+  for (const secret of secrets) {
+    bag.discover(secret.id)
+    bag.discover(secret.id)
+  }
+  assert.deepEqual(awards, ['pet', 'cats', 'steps', 'secret'])
+  bag.theme('signal')
+  bag.step()
+  const saved = pocket(id => awards.push(id), store)
+  assert.equal(saved.steps, 104)
+  assert.equal(saved.seen.size, cats.length)
+  assert.deepEqual([...saved.petted], cats.map(c => c.name))
+  assert.deepEqual(saved.state().seen, saved.state().petted)
+  assert.equal(saved.wallpaper, 'signal')
+  assert.equal(saved.found.size, secrets.length)
+  saved.theme('default')
+  assert.equal(saved.wallpaper, null)
+  saved.discover('granite')
+  saved.unlock('pet')
+  assert.equal(awards.length, 4)
+})
+
+test('old collectibles leave the phone without resetting other progress or claiming the new secret', () => {
+  const data = JSON.stringify({ found: ['lagoon', 'ember', 'lilac'], stored: ['lilac', 'lens'],
+    wallpaper: 'ember', steps: 512, earned: ['find', 'eggs', 'steps'], petted: ['Ryzhik'] })
+  const bag = pocket(undefined, () => ({ getItem: () => data, setItem() {} }))
+  assert.deepEqual(bag.state(), { found: [], wallpaper: 'ember', steps: 512,
+    earned: ['steps'], petted: ['Ryzhik'], seen: ['Ryzhik'] })
+  assert.ok(!bag.availableThemes().includes('signal'))
+  bag.discover('lilac')
+  assert.equal(bag.found.size, 0)
+})
+
+test('missing or corrupted browser storage leaves phone progress usable in memory', () => {
+  const denied = pocket(undefined, () => { throw new Error('blocked') })
+  denied.petCat('Ryzhik')
+  assert.equal(denied.saved, false)
+  assert.ok(denied.earned.has('pet') && denied.seen.has('Ryzhik'))
+  for (const raw of ['{', 'null', '{"seen":[123],"stored":["none"],"steps":-7,"wallpaper":"unknown"}']) {
+    const bag = pocket(undefined, () => ({ getItem: () => raw }))
+    assert.equal(bag.steps, 0)
+    assert.equal(bag.seen.size, 0)
+    assert.equal(bag.wallpaper, null)
+  }
+})
+
+test('standalone phone can recover a tab save if local storage disappears on reload', () => {
+  let copy
+  const tab = { getItem: () => copy, setItem: (_, text) => { copy = text } }
+  const empty = () => ({ getItem: () => null, setItem() {} })
+  const before = pocket(undefined, empty, tab)
+  before.petCat('Busya')
+  before.discover('granite')
+  before.step()
+  const after = pocket(undefined, empty, tab)
+  assert.deepEqual(after.state(), before.state())
+  assert.equal(after.saved, false)
+})

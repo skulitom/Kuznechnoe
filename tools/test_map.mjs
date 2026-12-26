@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale } from '../src/mapLayout.js'
+import { houseNumber } from '../src/mapText.js'
+import { places } from '../src/places.js'
+import { oldWest } from '../src/hikePlan.js'
+import { openGround } from '../src/outskirts.js'
+import { climbWood } from '../src/climbPlan.js'
+import { readTown } from './townData.mjs'
+
+const town = readTown()
+
+test('map search finds the same destination in either language and excludes remote road fragments', () => {
+  const { streets } = mapRoads(town.roads)
+  const find = searchIndex(places, streets)
+  assert.equal(find('вокзал')[0].id, 'station')
+  assert.equal(find('station')[0].id, 'station')
+  assert.equal(find('ОКУНЕВКА')[0].id, 'beach')
+  assert.equal(find('Okunevka')[0].id, 'beach')
+  assert.equal(find('Yubile')[0], find('Юбилейная')[0])
+  assert.ok(find('Юбилейная')[0].lines.length)
+  assert.equal(find('Пятерочка')[0].id, 'pyaterochka')
+  assert.deepEqual(find('xyzwoooo'), [])
+  for (const { pose: [x, z], angle } of streets) {
+    assert.ok(openGround(x, z), `${x} ${z}`)
+    assert.ok(Math.abs(angle) <= Math.PI / 2)
+  }
+  const cross = [[[-3000, 0], [-3000, 0], [3000, 0]], 6, false, 'Cross']
+  const outside = [[[3000, 0], [4000, 0]], 6, false, 'Outside']
+  const roads = mapRoads([cross, outside])
+  assert.equal(roads.streets.length, 1)
+  assert.ok(Math.abs(roads.streets[0].pose[0] - (oldWest + climbWood.east) / 2) < 15)
+})
+
+test('a newcomer can look up activities and supplies without knowing the place names', () => {
+  const find = searchIndex(places, [])
+  for (const [id, ...queries] of [
+    ['church', 'church', 'церковь'],
+    ['church-ridge', 'church overlook'],
+    ['milka', 'cafe', 'кафе Милка', 'museum', 'музей'],
+    ['pyaterochka', 'супермаркет', 'grocery'],
+    ['sunshop', 'toys', 'fireworks', 'бенгальские огни', 'ice cream'],
+    ['vulkan', 'веревка', 'rope', 'snow slider'],
+    ['tsentralnaya', 'Эверест', 'Everest'],
+    ['rink', 'ice rink', 'каток'],
+    ['hike', 'hiking', 'поход'],
+  ]) {
+    for (const query of queries) assert.equal(find(query)[0]?.id, id, query)
+  }
+  for (const query of ['fishing rod', 'удочка'])
+    assert.deepEqual(find(query).map(p => p.id).sort(), ['tsentralnaya', 'vulkan'])
+})
+
+test('number labels fall on the footprint even when a courtyard occupies its centre', () => {
+  const l = [[0, 0], [60, 0], [60, 9], [10, 9], [10, 37], [0, 37]]
+  const label = houseNumber(l, '3Б')
+  assert.equal(label.number, '3Б')
+  assert.ok(label.x < 10 || label.z < 9)
+  for (const [, ring, , , , number] of town.buildings) {
+    if (!number) continue
+    const { x, z } = houseNumber(ring, number)
+    assert.ok(Number.isFinite(x) && Number.isFinite(z))
+  }
+})
+
+test('map scale fits the available pixels at every zoom and labels avoid controls and each other', () => {
+  for (const s of [.09, .18, .62, 1.85, 3.2, 6]) {
+    for (const w of [69, 122]) {
+      const { metres, pixels } = mapScale(s, w)
+      assert.equal(metres * s, pixels)
+      assert.ok(pixels <= w && pixels >= w * .39)
+    }
+  }
+  const layout = labelSpace(420, 780, [{ left: 0, top: 0, right: 420, bottom: 100 }])
+  assert.equal(layout.pin(205, 60, 114, 34), undefined)
+  assert.equal(layout.pin(170, 140, 144, 34).below, true)
+  assert.equal(layout.reserve(170, 150, 38, 38), false)
+  assert.ok(layout.pin(25, 227, 138, 34).shift > 0)
+  assert.equal(layout.pin(24, 225, 145, 34), undefined)
+})
