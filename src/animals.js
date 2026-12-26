@@ -9,6 +9,7 @@ import { dayOf } from './snakePlan.js'
 import { coatNames } from './animalCoats.js'
 import { trackPace } from './walkerPace.js'
 import { inRange } from './disturbance.js'
+import { animalFloor } from './snowDepth.js'
 
 const { PI, abs, atan2, cos, exp, floor, hypot, max, min, sin, sqrt } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -30,7 +31,7 @@ export function startle(list, event) {
 // `where` tells whether a spot suits a kind, `trees` holds every tree, `edges` are the places
 // for an elk and `clear` whether the way is free of houses. `stem` gives the middle and the radius of a
 // trunk at any height.
-export function wildlife({ ground, where = () => true, trees, edges = () => [], clear = () => true, trunk = tall => .012 * tall + .19, stem = (x, z) => () => ({ x, z, r: .17 }), random = Math.random, now = Date.now }) {
+export function wildlife({ ground, snowDepth, where = () => true, trees, edges = () => [], clear = () => true, trunk = tall => .012 * tall + .19, stem = (x, z) => () => ({ x, z, r: .17 }), random = Math.random, now = Date.now }) {
   const live = new Map(), gone = new Map(), last = new Map()
   let open = () => true, drawn, list = [], time = 0, setting, asked, sounds = [], close = false, herder = null, elks, held = null
   const between = (a, b) => a + (b - a) * random()
@@ -133,11 +134,15 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     })
     return turn
   }
-  // Paving lies a little above the soil, and small feet would vanish in it.
+  // The ground under the feet follows the snow, but tree trunks still
+  // start on the soil. The animal's stride supplies the lift on each leap.
+  let eye
+  const snowFloor = (x, z, kind, y = ground(x, z)) => animalFloor(snowDepth, eye, x, z, y, kind)
   function stand(c, dt = Infinity) {
     const y = ground(c.x, c.z)
     c.lift = damp(c.lift, (drawn?.(c.x, y, c.z) ?? y) - y, 13, dt)
     c.y = y + c.lift
+    if (eye) c.y = max(c.y, snowFloor(c.x, c.z, c.kind, y))
   }
   function walk(c, dt, want, quick, gait) {
     c.speed = damp(c.speed, want, quick, dt)
@@ -157,7 +162,10 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     slope(c, dt)
   }
   function slope(c, dt) {
-    const l = { squirrel: .06, hedgehog: .07, hare: .2, elk: .75, cow: .75 }[c.kind], a = ground(c.x + sin(c.yaw) * l, c.z + cos(c.yaw) * l), b = ground(c.x - sin(c.yaw) * l, c.z - cos(c.yaw) * l)
+    const l = { squirrel: .06, hedgehog: .07, hare: .2, elk: .75, cow: .75 }[c.kind]
+    const dx = sin(c.yaw) * l, dz = cos(c.yaw) * l
+    const a = eye ? snowFloor(c.x + dx, c.z + dz, c.kind) : ground(c.x + dx, c.z + dz)
+    const b = eye ? snowFloor(c.x - dx, c.z - dz, c.kind) : ground(c.x - dx, c.z - dz)
     c.pitch = damp(c.pitch, clamp(atan2(a - b, 2 * l), -.7, .7), 8, dt)
   }
   const ease = (c, key, to, rate, dt) => { c.pose[key] = damp(c.pose[key], to, rate, dt) }
@@ -219,6 +227,9 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
       if (c.goal !== null) {
         const way = Math.sign(c.goal - c.h) || 1, quick = c.fled ? 2.6 : 1.1, jerk = c.fled || sin(9 * time + c.seed) > -.35 ? 1 : 0
         c.h += way * min(abs(c.goal - c.h), quick * jerk * dt)
+        // Step off a trunk when the paws reach the snow, even if the
+        // usual last quarter metre of bark is buried.
+        if (eye && c.goal < .3 && c.tree.y + c.h <= snowFloor(c.x, c.z, c.kind)) return down(c)
         pose.phase = (pose.phase + quick * jerk * dt / .42) % 1
         pose.go = damp(pose.go, jerk, 12, dt)
         c.way = clamp(c.way + 7 * dt * way, -1, 1)
@@ -286,7 +297,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
       ease(c, 'sit', c.speed < .15 && !away && c.burst < 0 ? .75 : 0, 12, dt)
       ease(c, 'eat', 0, 9, dt)
       if (tree && d < tree + .14) {
-        climbOn(c, goal, .22, atan2(c.x - goal.x, c.z - goal.z))
+        climbOn(c, goal, eye ? max(.22, c.y - goal.y) : .22, atan2(c.x - goal.x, c.z - goal.z))
         c.goal = away ? between(5.5, 8) : between(1.4, 4)
         c.fled = !!away
         c.wait = 0
@@ -612,6 +623,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     sounds = []
     close = false
     if (s.mode !== 'walk' || s.target) return false
+    eye = snowDepth && s.season === 3 ? s : null
     time += dt
     const jumped = !asked || hypot(asked.x - s.x, asked.z - s.z) > 45
     const fresh = jumped || setting !== `${s.season} ${s.weather} ${s.timeOfDay}`
@@ -639,7 +651,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
       gather(s, fresh)
       herd(s, clock)
     }
-    const people = [{ id: 'me', x: s.x, z: s.z, y: ground(s.x, s.z), yaw: s.yaw, crouch: s.crouch ?? 0, food: s.food },
+    const people = [{ id: 'me', x: s.x, z: s.z, y: ground(s.x, s.z) + (s.snowLift || 0), yaw: s.yaw, crouch: s.crouch ?? 0, food: s.food },
       ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, y: p.y ?? 0, yaw: p.yaw ?? 0, crouch: p.crouch ?? 0, food: p.food }))]
     trackPace(people, last, dt, (p, old) => {
       p.still = p.pace < .3 ? (old?.still ?? 0) + dt : 0
@@ -703,6 +715,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     get list() { return list },
     get herder() { return herder },
     get held() { return held },
+    get snowFloor() { return eye && snowFloor },
     get sounds() { return sounds },
     get close() { return close },
     // Nobody walks through a cow or an elk.

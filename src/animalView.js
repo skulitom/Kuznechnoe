@@ -211,7 +211,10 @@ export function animalView(scene, prepare, reduced) {
       if (c.chain && d < 60) tied.push({ ...c, hook: b.point(3, collar, hook).applyMatrix4(matrix).toArray() })
       if (held || c.fall || c.up || d > 70 || c.seen < .5 || shadows.count === shadows.instanceMatrix.count) continue
       const [wide, long] = { squirrel: [.075, .13], hedgehog: [.1, .14], hare: [.15, .3], elk: [.62, 1.25], cow: [.62, 1.25], dog: [.24, .5], hen: [.13, .18] }[c.kind]
-      matrix.compose(at.set(c.x, c.y + .014, c.z), turn.setFromEuler(tilt.set(-c.pitch, c.yaw, 0)), size.set(wide * c.size, 1, long * c.size))
+      // The paws can be buried while their shadow stays on the crust.
+      const powder = wild.snowFloor && c.kind !== 'hen' && c.place?.kind !== 'hole' && !c.place?.kennel?.contains(c.x, c.z, .02)
+      const y = powder ? max(c.y, wild.snowFloor(c.x, c.z, 'shadow')) : c.y
+      matrix.compose(at.set(c.x, y + .014, c.z), turn.setFromEuler(tilt.set(-c.pitch, c.yaw, 0)), size.set(wide * c.size, 1, long * c.size))
       shadows.setMatrixAt(shadows.count++, matrix)
     }
     jumped &&= waiting

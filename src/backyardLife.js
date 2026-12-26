@@ -3,26 +3,30 @@
 import { startle, wildlife } from './animals.js'
 import { kennels } from './watchdogs.js'
 import { flock } from './hens.js'
+import { henYards } from './backyardPlan.js'
 
 const { exp, hypot } = Math
 
 export function livestock(land, { yards = true } = {}) {
   let drawn
-  // The trodden earth of the yards is drawn a little above the soil, and small feet would vanish in it.
-  const stand = (x, z) => {
-    const y = land.ground(x, z)
-    return drawn?.(x, y, z) ?? y
-  }
-  const wild = wildlife(land), hens = yards && flock({ ...land, ground: stand }), dogs = yards && kennels({ ...land, stand }), last = new Map(), none = []
+  const wild = wildlife(land), none = []
   if (!yards) return Object.assign(wild, { friendly: () => false, pet: () => false, whistle() {}, scraps: none, voices: none, cleared: none })
+  // The trodden earth of the yards is drawn a little above the soil, and small feet would vanish in it.
+  const stand = (x, z, kind = 'chain') => {
+    const y = land.ground(x, z), base = drawn?.(x, y, z) ?? y
+    if (!wild.snowFloor || (kind === 'hen' || kind === 'scrap') && henYards.some(yard => yard.coop.contains(x, z))) return base
+    return Math.max(base, wild.snowFloor(x, z, kind, y))
+  }
+  const hens = flock({ ...land, ground: (x, z) => stand(x, z, 'hen') })
+  const dogs = kennels({ ...land, stand: (x, z) => stand(x, z, 'dog') }), last = new Map()
   let list = none, voices = none
   // Who is about, how fast they go, how long they have stood still, and what they have just given away.
   function company(s, others, dt) {
     const people = [{ id: 'me', x: s.x, z: s.z, yaw: s.yaw, crouch: s.crouch ?? 0, food: s.food },
-      ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, yaw: p.yaw ?? 0, crouch: p.crouch ?? 0, food: p.food, left: p.left, eating: p.eating }))]
+      ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, y: p.y, yaw: p.yaw ?? 0, crouch: p.crouch ?? 0, food: p.food, left: p.left, eating: p.eating }))]
     for (const p of people) {
       const old = last.get(p.id), moved = old ? hypot(p.x - old.x, p.z - old.z) : 0
-      p.y = p.id === 'me' ? 0 : level(p.x, p.z)
+      p.y = p.id === 'me' ? 0 : wild.snowFloor && Number.isFinite(p.y) ? p.y : level(p.x, p.z)
       p.pace = old && dt > 0 && moved < 3 ? moved / dt + (old.pace - moved / dt) * exp(-6 * dt) : 0
       p.still = p.pace < .3 ? (old?.still ?? 0) + dt : 0
       // A portion that is gone and was not eaten went to somebody.
@@ -35,12 +39,19 @@ export function livestock(land, { yards = true } = {}) {
   let level = land.ground
   return {
     step(s, dt, others = [], clock = Date.now() / 1000, drops, cats) {
+      const winter = !!wild.snowFloor
       const about = wild.step(s, dt, others, clock)
       voices = none
       list = wild.list
       if (s.mode !== 'walk' || s.target) return about
       const people = company(s, others, dt), lying = drops?.size ? [...drops].map(([id, q]) => ({ ...q, id })).filter(q => q.k && q.b === undefined && !q.g) : none
       const a = hens.step(s, dt, people, clock, lying), b = dogs.step(s, dt, people, lying, cats)
+      // Keep the arc of a thrown crumb. Once down it stays on the crust
+      // through fresh snowfall, and returns to the yard at the thaw.
+      if (winter || wild.snowFloor) for (const c of hens.scraps) {
+        c.to[1] = stand(c.to[0], c.to[2], 'scrap') + .012
+        if (c.fall <= 0) c.y = c.to[1]
+      }
       if (a || b) list = [...wild.list, ...hens.list, ...dogs.list]
       voices = [...hens.sounds, ...dogs.sounds, ...hens.calls, ...dogs.calls]
       return about || a || b
@@ -48,7 +59,15 @@ export function livestock(land, { yards = true } = {}) {
     disturb: event => startle(list, event),
     whistle: dogs.whistle,
     action: s => wild.action(s) ?? dogs.action(s) ?? hens.action(s),
-    feed: s => wild.feed(s) ?? dogs.feed(s) ?? hens.feed(s),
+    feed(s) {
+      const before = hens.scraps.length, fed = wild.feed(s) ?? dogs.feed(s) ?? hens.feed(s)
+      // The hand follows the walker's boots, the crumbs land on top.
+      if (wild.snowFloor && hens.scraps.length > before) {
+        const hand = level(s.x, s.z) + (s.snowLift || 0) + 1.1
+        for (let i = before; i < hens.scraps.length; i++) hens.scraps[i].from[1] = hens.scraps[i].y = hand
+      }
+      return fed
+    },
     pet: c => dogs.pet(c),
     friendly: c => c.kind === 'dog' && dogs.friendly(c),
     get list() { return list },
@@ -57,6 +76,7 @@ export function livestock(land, { yards = true } = {}) {
     // Food on the ground that a dog has just eaten.
     get cleared() { return dogs.cleared },
     ground: land.ground, stand,
+    get snowFloor() { return wild.snowFloor },
     get herder() { return wild.herder },
     get held() { return wild.held },
     get sounds() { return wild.sounds },

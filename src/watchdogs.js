@@ -18,7 +18,7 @@ export const hears = 9.5, rushes = 4.2
 export const patience = 13
 
 // `ground` is the soil that the kennels and doors stand on, and `stand` what lies on top of it.
-export function kennels({ ground, stand = ground, clear = () => true, random = Math.random, reduced = false }) {
+export function kennels({ ground, stand = ground, snowDepth, clear = () => true, random = Math.random, reduced = false }) {
   const live = new Map(), trust = new Map(), eaten = new Set()
   let open = () => true, list = [], sounds = [], calls = [], cleared = [], close = false, time = 0
   let nextAnswer = 0
@@ -39,7 +39,8 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
   }
   function wake(p, s) {
     const inside = p.kind !== 'hole' && (indoors(s) || s.timeOfDay === 'night'), [x, z] = p.kind === 'hole' ? behind(p, .75) : inside ? p.inside : p.home
-    const c = { kind: 'dog', id: 'dog ' + p.id, place: p, variant: p.coat, coat: '', size: p.size, x, y: stand(x, z), z, yaw: -p.a, pitch: 0, speed: 0, seed: 40 * hash(p.ring?.[0] ?? p.hole?.[0] ?? p.run.x, 1, 651), seen: 1, up: null, ahead: null, mode: 'rest', age: 0, bark: 0, next: 0, anger: 0, bored: 0, tug: 0, full: 0, petted: 0, pose: stillness(), chain: p.kind === 'chain' ? p.chain : 0, ring: p.ring }
+    const y = inside && snowDepth && s.season === 3 ? ground(x, z) + .06 : stand(x, z)
+    const c = { kind: 'dog', id: 'dog ' + p.id, place: p, variant: p.coat, coat: '', size: p.size, x, y, z, yaw: -p.a, pitch: 0, speed: 0, seed: 40 * hash(p.ring?.[0] ?? p.hole?.[0] ?? p.run.x, 1, 651), seen: 1, up: null, ahead: null, mode: 'rest', age: 0, bark: 0, next: 0, anger: 0, bored: 0, tug: 0, full: 0, petted: 0, pose: stillness(), chain: p.kind === 'chain' ? p.chain : 0, ring: p.ring }
     Object.assign(c.pose, { seed: c.seed, lie: p.kind === 'hole' ? 0 : 1 })
     if (p.ring) c.room = room(p)
     if (p.kind === 'hole') c.sill = max(...[-.5, 0, .5].map(t => ground(p.door[0] + cos(p.a) * t * p.wide - sin(p.a) * .1, p.door[1] + sin(p.a) * t * p.wide + cos(p.a) * .1))) + .06
@@ -322,8 +323,10 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
       }
       c.x = a
       c.z = b
-      c.y = damp(c.y, p.kennel.contains(a, b, .02) ? ground(a, b) + .06 : stand(a, b), 18, dt)
-      const l = .3, slope = atan2(stand(a + l * sin(c.yaw), b + l * cos(c.yaw)) - stand(a - l * sin(c.yaw), b - l * cos(c.yaw)), 2 * l)
+      const inside = p.kennel.contains(a, b, .02)
+      c.y = damp(c.y, inside ? ground(a, b) + .06 : stand(a, b), 18, dt)
+      const level = inside && snowDepth && s.season === 3 ? ground : stand
+      const l = .3, slope = atan2(level(a + l * sin(c.yaw), b + l * cos(c.yaw)) - level(a - l * sin(c.yaw), b - l * cos(c.yaw)), 2 * l)
       c.pitch = damp(c.pitch, clamp(slope, -.5, .5), 8, dt)
       const settled = !moving && c.speed < .1
       if (p.kind === 'chain' && c.speed > .6 && random() < dt * 1.4) say('chain', c, .45)
