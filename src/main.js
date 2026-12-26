@@ -15,6 +15,11 @@ import { angelPlay } from './angels.js'
 import { summitPlay } from './summits.js'
 import { mapperPlay } from './mapperPlay.js'
 import { canSet, dialId, sockets } from './dialPlan.js'
+import { aidTogether } from './aidTogether.js'
+import { fitAt, workbench } from './retrofit.js'
+import { firstAid } from './firstAid.js'
+import { aidSign } from './aidView.js'
+import { shoeOffer, shoeNames, shoeNotes, shoeRack } from './shoes.js'
 import { strandKind } from './strandTools.js'
 import { strandPlay } from './strandPlay.js'
 import { dialMenu } from './dialMenu.js'
@@ -58,6 +63,7 @@ import {
   Box,
   Map as MapIcon,
   Footprints,
+  Bandage,
   Fish as FishIcon,
   Flashlight,
   PawPrint,
@@ -383,7 +389,10 @@ const allowedMode = mode => viewMode(mode, onFoot(), canMap())
 const modesNow = () => modes.filter(([id]) => allowedMode(id) === id)
 const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
-const s = { ...pose(home()), ...loadPreferences(), get dial() { return story() ? bag.dial : undefined }, mode: 'aerial', flashlight: false, petted: bag.petted, ...openAllDay, ...standingOpen }
+const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
+  get sighted() { return bag.fitted('lens') },
+  get padded() { return bag.fitted('felt') && bag.shoes === 'felt' },
+  get dial() { return story() ? bag.dial : undefined }, mode: 'aerial', flashlight: false, petted: bag.petted, ...openAllDay, ...standingOpen }
 // Keep a new phone's view clear until Places is opened. Honour either saved choice.
 const savedStrip = readPreference('folded')
 s.folded = savedStrip == null ? compact() || matchMedia('(pointer: coarse) and (max-height: 600px)').matches : savedStrip === 'true'
@@ -416,7 +425,7 @@ let player,
   heavy,
   angels,
   summits,
-  mapper, strands,
+  mapper, strands, aid, care,
   climbs,
   climbing,
   teacher,
@@ -1393,6 +1402,8 @@ function nightPasses(turn) {
     turn()
     if (story()) music.dawn()
     strands?.clear()
+    care?.clear()
+    aid?.dawn()
     bag.forgetHunts()
     wild.regrow()
     if (friends.schedulesBlasts) {
@@ -1805,6 +1816,8 @@ const providers = [
     const what = paperwork?.target()
     return what && { kind: 'strip', what, at: what, off: Math.max(0, Math.min(offBy(what), offBy({ ...what, y: what.y - sheetHalf[1] })) - .12) }
   },
+  () => shoeOffer(s, walkEye, offBy),
+  () => !care?.pending && aid?.target(offBy),
   // The telephone and the helmets in the control house of the substation.
   () => {
     const what = powerHouse.inside(s.x, s.z) && houseAction(s, walkEye(), friends?.others.map(p => p.helmet))
@@ -1859,6 +1872,7 @@ const providers = [
     const what = snowmen?.target()
     return what?.act === 'roll' && !pals?.target()?.back && { kind: 'lump', what, off: what.off }
   },
+  () => care?.target(),
   () => {
     const what = !s.ride && pals?.target()
     return what && { kind: 'pal', what, off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
@@ -1982,6 +1996,27 @@ function interact(expected) {
   if (!kind) return
   if (what === 'busy') return
   if (kind === 'strand') return strands.fire(what)
+  if (kind === 'aidFriend') {
+    if (care.use(what)) {
+      reachOut()
+      if (what.act === 'ask') tell(sign([Bandage], tr('Попросили о помощи', 'Asked for a dressing')))
+    }
+    return
+  }
+  if (kind === 'dressings') {
+    if (care?.pending) return
+    aid.refill()
+    tell(sign([Bandage], tr('Запас бинтов пополнен', 'Dressings replenished'), { count: aid.status().dressings }))
+    return
+  }
+  if (kind === 'shoes') {
+    if (s.shoes === what.id) bag.wear('street')
+    else bag.tryPair(what.id)
+    ambience.forage('rip', s, .32)
+    const surface = { studs: Snowflake, rubber: Waves, felt: CloudSnow }[s.shoes]
+    tell(sign(surface ? [Footprints, surface] : [Footprints], tr(...shoeNotes[s.shoes])))
+    return
+  }
   if (handled.has(kind) || kind === 'action' && what !== 'computer' && what !== 'diagram') reachOut(kind === 'animal' ? 1.6 : useTime, kind === 'action')
   if (kind === 'action') {
     if (what === 'pickup') return pickUp(id)
@@ -2198,17 +2233,31 @@ function syncDoor() {
   button.classList.toggle('bench', !!seat || !!bed || !!bar || !!edge || !!rope || !!belay || !!snowy || !!lift)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
-  const site = is('strand')
-  if (site) {
+  const site = is('strand'), pair = is('shoes')
+  if (is('aidFriend')) {
+    const name = is('aidFriend').act === 'ask' ? tr('Попросить о перевязке', 'Ask for a dressing') : tr('Перевязать друга', 'Bandage friend')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bandage, 17) + name
+  } else if (is('dressings')) {
+    const name = tr('Взять бинты', 'Refill dressings')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bandage, 17) + name
+  } else if (pair) {
+    const name = (s.shoes === pair.id ? tr('Снять', 'Take off') : tr('Примерить', 'Try on')) + ' · ' + tr(...shoeNames[pair.id])
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Footprints, 17) + name
+  } else if (site) {
+    const bench = (site.act === 'survey' || site.act === 'fold') && workbench(s, walkEye)
+    const fit = bench && !bag.fitted(bench) ? tr(' · I — доработка', ' · I to upgrade') : ''
     const name = {
-      wire: tr('Соединить глаза', 'Thread the eyes'),
+      wire: tr('Протянуть провод', 'Run the wire'),
+      span: tr('Проложить мостки', 'Lay the footbridge'),
+      survey: s.surveyOn ? tr('Остановить самописец', 'Stop the recorder') + fit : tr('Включить самописец', 'Start the recorder'),
+      rescue: tr('Подтянуться к другу', 'Reel in beside friend'),
       anchor: tr('Подтянуться', 'Reel yourself in'),
       a: tr('Нажать · I', 'Press · I'), b: tr('Нажать · II', 'Press · II'),
       latch: tr('Отодвинуть засов', 'Pull the bolt'),
-      fold: s.foldOn ? tr('Снять стул', 'Take the chair off') : tr('Посадить стул', 'Seat the chair'),
+      fold: s.foldOn ? tr('Вернуть стул', 'Put the chair back') + fit : tr('Повернуть ручку', 'Turn the dial'),
     }[site.act]
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(site.act === 'wire' ? Rocket : Hand, 17) + name
+      button.querySelector('span').innerHTML = icon(Hand, 17) + name
   } else if (lift) {
     const name = lift.act === 'train' ? tr('Прицепиться сзади', 'Hold on behind') : lift.act === 'behind' ? tr('Сесть сзади', 'Sit behind') : tr('Сесть на санки', 'Sit on the sled')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(lift.act === 'train' ? Disc : Sled, 17) + name
@@ -2826,7 +2875,15 @@ function navigate(groundStep) {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, fitDial, openDial, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, mapped: canMap, openMap: () => switchMode('map', false), dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
+  phone = makePhone({ modal, bag, s, icon, aid,
+    bench: () => workbench(s, walkEye),
+    retrofit(id) {
+      if (fitAt(s, walkEye, bag, id)) {
+        ambience.forage('upend', s)
+        dirty = true
+      }
+    },
+    fitDial, openDial, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, mapped: canMap, openMap: () => switchMode('map', false), dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
   let resumeLook = false
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
@@ -3572,8 +3629,11 @@ async function start() {
   }
   trip = journey(data.route)
   const underfoot = footing(data, world?.pathSurface)
+  aid = onFoot() ? firstAid({ s, bag, sound: (...args) => ambience.forage(...args) }) : null
+  const showAid = aid && aidSign(el('app'), s, aid, icon, () => phone.open('inventory'))
   const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
   player = walker(data, s, reduced, world?.H ?? H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature, sitting,
+    impact: aid?.impact,
     tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),
     rock: world && { ...world.nature.rock,
       // Whoever is tied in has the rope at the waist, and it hangs nowhere else.
@@ -3838,6 +3898,7 @@ async function start() {
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
       page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),
     world, s, player, sledding: () => sledding, ropes: () => ropes, belaying: () => belaying, dialog, modal, icon, tell, startHost, travel, reduced, points,
+    onAid: (what, friend, token) => care?.receive(what, friend, token),
     onThrow: snow.receive,
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
@@ -3923,6 +3984,7 @@ async function start() {
       else dirty = true
     },
   })
+  care = aid && aidTogether({ s, player, aid, friends: () => friends.awake, send: friends.aid })
   pals = palPlay({ s, player, bag, friends: () => friends.awake, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
     spend() {
       remedy.spend()
@@ -4041,6 +4103,9 @@ async function start() {
     back.sync()
     watchComputer()
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
+    if (care?.step(dt)) dirty = true
+    if (!modal.open && aid?.step(dt)) dirty = true
+    showAid?.()
     if (flight) {
       if (flight.step(time)) flight = null
       dirty = true
@@ -4171,7 +4236,7 @@ async function start() {
         season: seasons[s.season],
         labels: s.labels,
         ...(world?.picker?.pose.visible && { picker: { item: world.picker.pose.item, pointing: world.picker.pose.point > .95 } }),
-        ...(strands && { strand: { power: !!s.strandPower, latch: !!s.strandLatch, opened: !!s.foldOpen, on: !!s.foldOn, reeling: player.reeling, target: prompt.shown?.kind === 'strand' ? prompt.shown.what.act : null } }),
+        ...(strands && { strand: { power: !!s.strandPower, bridge: !!s.strandSpan, survey: !!s.surveyOn, pulse: !!s.quarryPulse, latch: !!s.strandLatch, opened: !!s.foldOpen, on: !!s.foldOn, reeling: player.reeling, target: prompt.shown?.kind === 'strand' ? prompt.shown.what.act : null } }),
         ...(mapper && { dial: { mine: s.dial ?? -1, shared: dial.level() }, mapper: { mine: !!s.mapper, opens: canMap(), squares: mapper.squares } }),
         overcast: !!s.overcast,
         weather: s.weather,
@@ -4210,6 +4275,7 @@ async function start() {
               swimming: s.swimming,
               wading: s.wading,
               onIce: s.onIce,
+              ...(aid && { condition: aid.status(), sighted: s.sighted, padded: s.padded, stuck: s.stuck, struggle: s.struggle, shoes: s.shoes, pairs: shoeRack.filter(pair => bag.hasPair(pair.id)).map(pair => pair.id) }),
               waterLevel: s.waterLevel,
               eyeHeight: eyeHeight(s),
               // How the ground gives way: the share of the usual pace, the depth of the boots and the hold.

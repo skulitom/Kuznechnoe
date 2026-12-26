@@ -1,3 +1,4 @@
+import { bridgeFloor } from './wireCrossing.js'
 import { yardLevel } from './powerHousePlan.js'
 import { foldRoom } from './foldRoomPlan.js'
 
@@ -11,6 +12,11 @@ export const practiceRings = [
   { x: 1164.8, y: 29.524, z: 111.45 },
   { x: 919.7, y: 25.27675, z: -153.9 },
 ].map(land => ({ act: 'anchor', ...land, y: land.y + 3.6, land }))
+
+export const rescueRings = [
+  { from: { x: 278, z: -120 }, land: { x: 255, y: 12.0125, z: -120 } },
+  { from: { x: 1522, z: -609 }, land: { x: 1497, y: 32.175, z: -609 } },
+].map(({ from, land }) => ({ act: 'anchor', ...land, y: land.y + 3.6, land, from }))
 
 export const wireEnds = [
   { x: 437, y: 20.36, z: -100.6 },
@@ -41,6 +47,7 @@ export const plates = [
   })),
 ]
 export function strandFloor(x, z, s) {
+  if (s.strandSpan && x < 300) return bridgeFloor(x, z)
   if (!s.strandPower || x < turn - half || x > start || z < lane - half || z > end) return -Infinity
   if (x <= turn + half) return top
   if (z > lane + half) return -Infinity

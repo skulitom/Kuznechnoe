@@ -101,7 +101,7 @@ test('each grapple has a clear approach, a continuous arc and a firm landing', (
   }
 })
 
-test('the eyes stay local, deploy with the deck and rest in reduced motion', () => {
+test('the pins deploy with the deck and stay centred in reduced motion', () => {
   const scene = new Scene(), show = strandMarkers(scene, ground, () => {}, true)
   const s = { mode: 'walk', x: 438, z: -99 }
   play('explore')
@@ -110,26 +110,50 @@ test('the eyes stay local, deploy with the deck and rest in reduced motion', () 
   show({ ...s, x: 900 }, 0)
   assert.equal(scene.children.length, 0)
   show(s, .5)
-  let eyes
+  let pins
   scene.traverse(o => {
-    if (o.isInstancedMesh) eyes = o
+    if (o.isMesh) assert.ok(o.material.isMeshLambertMaterial)
+    if (o.isInstancedMesh) pins = o
     if (o.isMesh) for (const key of ['position', 'normal', 'color'])
       assert.ok(o.geometry.attributes[key].array.every(Number.isFinite))
   })
   function visible() {
     let shown = false
-    scene.traverseVisible(o => { if (o === eyes) shown = true })
+    scene.traverseVisible(o => { if (o === pins) shown = true })
     return shown
   }
-  assert.equal(eyes.count, plates.length)
+  assert.equal(pins.count, plates.length)
   assert.ok(!visible())
   s.strandPower = true
   show(s, 1)
   assert.ok(visible())
-  const frames = eyes.instanceMatrix.array.slice()
+  const frames = pins.instanceMatrix.array.slice()
   assert.ok(frames.every(Number.isFinite))
-  show(s, 2)
-  assert.deepEqual(eyes.instanceMatrix.array, frames)
+  show({ ...s, x: 423, z: -98 }, 2)
+  assert.deepEqual(pins.instanceMatrix.array, frames)
   show({ ...s, mode: 'map' }, 2)
   assert.ok(!visible())
+})
+
+test('the locking pins follow a walker within each slot without moving the treads', () => {
+  play('tuesday')
+  const scene = new Scene(), show = strandMarkers(scene, ground, () => {}, false)
+  const s = { mode: 'walk', x: 440, z: -97, strandPower: true }
+  show(s, 0)
+  let pins
+  scene.traverseVisible(o => { if (o.isInstancedMesh) pins = o })
+  const first = pins.instanceMatrix.array.slice()
+  show({ ...s, x: 410, z: -103 }, 1)
+  const last = pins.instanceMatrix.array
+  for (const [i, { x, y, z, w, d }] of plates.entries()) {
+    const k = 16 * i + 12, wide = w >= d
+    for (const frame of [first, last]) {
+      assert.ok(Math.abs(frame[k] - x) <= (wide ? .236 : .001))
+      assert.ok(Math.abs(frame[k + 1] - y) < .001)
+      assert.ok(Math.abs(frame[k + 2] - z) <= (wide ? .001 : .236))
+    }
+    const along = wide ? k : k + 2
+    assert.ok(first[along] > last[along])
+    assert.equal(strandFloor(x, z, s), y)
+  }
 })

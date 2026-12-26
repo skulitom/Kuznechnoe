@@ -876,6 +876,13 @@ div.slot {
 .slot.over {
   outline: 2px solid var(--highlight);
 }
+.footwear .entry:last-child {
+  padding-bottom: 1px;
+}
+.footwear [aria-pressed=true] {
+  box-shadow: inset 0 0 0 1px var(--highlight);
+  color: var(--highlight);
+}
 .item .take {
   background: var(--highlight);
   color: #102125;
@@ -1139,3 +1146,43 @@ div.slot {
     background: #051625a6;
   }
 }
+.care .entry:last-child {
+  padding-bottom: 1px;
+}
+.phone .care [data-bandage] {
+  background: var(--highlight);
+  color: #102125;
+}
+#firstAid:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  position: absolute;
+  top: calc(var(--gutter) + 68px);
+  left: var(--gutter);
+  border-radius: 15px;
+  padding: 10px 12px;
+  color: #ffe4ae;
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+#firstAid > span {
+  display: flex;
+  position: relative;
+  align-items: center;
+  padding-bottom: 6px;
+  gap: 5px;
+}
+#firstAid .bleed { color: #ffad95 }
+#firstAid i {
+  position: absolute;
+  inset: auto 0 0;
+  border-radius: 3px;
+  height: 3px;
+  background: linear-gradient(90deg, currentColor var(--level), #ffffff38 var(--level));
+}
+@media (pointer: coarse) {
+  #firstAid kbd { display: none }
+}
+.locked #firstAid { top: var(--gutter) }

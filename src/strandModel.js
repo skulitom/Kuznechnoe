@@ -1,176 +1,154 @@
 import * as T from 'three'
 import { gloss, merge, part, solid } from './foodParts.js'
 import { flow } from './liquid.js'
+import { blue, red, steel, iron, enamel, brass, copper } from './strandFinish.js'
 
 const { PI, sin, cos } = Math
-const tau = 2 * PI, ink = 0x161630, gold = 0xffb756, ice = 0xfff8dc
-const palette = {
-  hook: { flash: 0x35fff2, deep: 0x015565, tint: 0x54d3cf },
-  wire: { flash: 0xff4384, deep: 0x551b79, tint: 0xab95ff },
-}
-let light
-const luminous = () => (light ??= new T.MeshBasicMaterial({ vertexColors: true }))
-const ball = (x, y, z, r, color, n = 10) => part(new T.SphereGeometry(r, n, Math.ceil(n * .65)), color).translate(x, y, z)
-const ring = (r, wire, color, n = 32) => part(new T.TorusGeometry(r, wire, 5, n), color)
-const band = (y, r, wire, color) => ring(r, wire, color, 24).rotateX(PI / 2).translate(0, y, 0)
+const tau = 2 * PI, tin = 0xb5b7ac, porcelain = 0xf5edda, rubber = 0x292f2e
+const ring = (r, wire, color, n = 24) => part(new T.TorusGeometry(r, wire, 5, n), color)
+const band = (y, r, wire, color) => ring(r, wire, color).rotateX(PI / 2).translate(0, y, 0)
+const bar = (w, h, d, color) => part(new T.BoxGeometry(w, h, d), color)
 const metres = parts => merge(parts).scale(.001, .001, .001)
 
-// A ceramic tooth. The spine and maximum width are in mm. Flatten
-// the section into a blade after twisting the streaks of colour around it.
-function tooth(path, width, { deep, tint, flash }, tilt = 0, marks) {
-  const curve = new T.CatmullRomCurve3(path.map(p => new T.Vector3(...p)))
-  const radius = t => .12 + width * Math.pow(sin(PI * t), .66) * (1.3 - t)
-  const tube = new T.TubeGeometry(curve, path.length * 5, 1, 14)
-  const { position, normal, uv } = tube.attributes, at = new T.Vector3(), n = new T.Vector3()
-  const pearl = new T.Color(ice), edge = new T.Color(tint), shade = new T.Color(deep)
-  const color = new T.Color(), colors = new T.BufferAttribute(new Float32Array(position.count * 3), 3)
-  for (let i = 0; i < position.count; i++) {
-    const t = uv.getX(i), r = radius(t)
-    at.fromBufferAttribute(position, i).addScaledVector(n.fromBufferAttribute(normal, i), r - 1)
-    position.setXYZ(i, at.x, at.y, at.z * .7)
-    const sheen = .5 + .5 * cos(tau * uv.getY(i) + 4 * t + tilt)
-    color.copy(pearl).lerp(edge, .42 + .42 * sin(14 * t + tilt)).lerp(shade, sheen ** 3)
-    colors.setXYZ(i, color.r, color.g, color.b)
-  }
-  tube.setAttribute('color', colors)
-  tube.computeVertexNormals()
-  if (marks) {
-    const points = []
-    for (const side of [-1, 1]) {
-      const track = []
-      for (let i = 0; i <= 16; i++) {
-        const t = .24 + .032 * i
-        const p = curve.getPointAt(t)
-        p.z = side * .7 * radius(t)
-        track.push(p)
-        if (i % 4 !== 0)
-          marks.push(ball(p.x, p.y, p.z + 2.6 * side, i % 4 === 2 ? 2 : 1.4, i % 4 === 2 ? gold : flash, 6).rotateY(tilt))
-      }
-      points.push(part(new T.TubeGeometry(new T.CatmullRomCurve3(track), 24, 3.2, 6), ink))
+// Turned profiles are in millimetres. The grip sits 71 mm into the glove.
+function handle(paint, neck) {
+  const parts = [
+    solid([[0, 0], [0, 16], [3, 20], [9, 21], [14, 18], [104, 18], [114, 22], [122, 22], [124, 0]], rubber, 20),
+    solid([[115, 0], [115, 22], [117, 24], [123, 24], [134, 18], [141, 18], [141, 0]], paint, 20),
+    band(7, 20, 1.5, brass), band(121, 24, 1.2, enamel),
+    solid([[136, 16], [138, 19], [neck, 19], [neck, 0]], enamel, 20),
+    band(145, 19, 1.5, steel),
+    bar(10, 9, 12, steel).translate(-18, 129, 0),
+  ]
+  for (let i = 0; i < 8; i++)
+    parts.push(solid([[0, 18], [1, 19], [10, 19], [11, 18]], i === 1 ? paint : iron, 16).translate(0, 16 + 11 * i, 0))
+  return parts
+}
+
+// A stamped cheek, three spokes and a crank on the near side.
+function winch() {
+  const parts = [
+    solid([[-21, 0], [-21, 37], [21, 37], [21, 0]], 0x93734f, 24).rotateX(PI / 2),
+    solid([[-29, 0], [-29, 12], [29, 12], [29, 0]], brass, 12).rotateX(PI / 2),
+    bar(11, 2, 59, iron).rotateZ(.5),
+    bar(11, 31, 6, steel).translate(0, -14, 30),
+    solid([[30, 0], [30, 4], [35, 7], [48, 7], [50, 5], [50, 0]], enamel, 12).rotateX(PI / 2).translate(0, -28, 0),
+  ]
+  for (let i = -4; i <= 4; i++) parts.push(ring(37, 2.4, i === 3 ? brass : 0xc0a678).translate(0, 0, 4.7 * i))
+  for (const side of [-1, 1]) {
+    const cheek = solid([[19, 32], [19, 44], [21, 46], [25, 46], [27, 44], [27, 33], [23, 31], [19, 32]], blue, 24)
+    parts.push(cheek.rotateX(side * PI / 2), ring(42, 1.3, tin).translate(0, 0, side * 27),
+      ring(14, 3, enamel, 16).translate(0, 0, side * 24))
+    for (let i = 0; i < 3; i++) {
+      const a = i * tau / 3
+      parts.push(bar(11, 25, 5, blue).translate(0, 23, side * 23).rotateZ(a),
+        bar(3, 6, 1, enamel).translate(0, 37, side * 27.2).rotateZ(a))
     }
-    return merge([tube.toNonIndexed(), ...points])
   }
-  return tube.toNonIndexed()
+  return metres(parts)
 }
 
-function grip({ flash, tint, deep }) {
-  const body = [
-    solid([[0, 0], [0, 16], [3, 20], [18, 22], [50, 17], [97, 19], [122, 24], [138, 17], [154, 0]], ink, 24),
-    solid([[6, 19], [10, 23], [16, 24], [22, 21], [23, 19]], tint, 24),
-    solid([[114, 19], [118, 24], [133, 35], [147, 37], [151, 36], [143, 28], [139, 0]], (x, y) => y > 135 ? tint : deep, 24),
+function hook() {
+  const shape = new T.Shape()
+  shape.moveTo(-12, 9).lineTo(-12, 19)
+    .bezierCurveTo(-12, 30, -51, 39, -49, 70)
+    .bezierCurveTo(-47, 119, 23, 124, 36, 83)
+    .quadraticCurveTo(42, 63, 35, 52).lineTo(29, 61)
+    .bezierCurveTo(26, 91, -24, 94, -25, 66)
+    .bezierCurveTo(-26, 48, 12, 44, 12, 20).lineTo(12, 9).closePath()
+  const casting = new T.ExtrudeGeometry(shape, {
+    depth: 14, bevelSize: 2, bevelThickness: 3, bevelSegments: 2, curveSegments: 7,
+  }).translate(0, 0, -7)
+  return metres([
+    part(casting, (x, y, z) => Math.abs(z) > 9 ? steel : x > 30 || y > 100 ? tin : iron),
+    solid([[-4, 0], [-4, 12], [3, 19], [16, 19], [19, 16], [19, 0]], blue, 20),
+    band(15, 19, 1.6, enamel),
+    solid([[-21, 0], [-21, 4], [21, 4], [21, 0]], brass, 8).rotateX(PI / 2).translate(0, 8, 0),
+  ])
+}
+
+function bobbin() {
+  const windings = [[-34, 0], [-34, 38]]
+  for (let i = -30; i <= 30; i += 5) windings.push([i - 2, 40], [i, 42], [i + 2, 39])
+  windings.push([34, 38], [34, 0])
+  const parts = [
+    solid(windings, (x, y) => y % 5 === 0 ? 0xd48a54 : 0x803d27, 24),
+    band(4, 42, 1.7, copper).rotateZ(.26),
   ]
-  const lights = [band(26, 21, 1.8, flash), band(111, 22, 2, flash), band(153, 36, 1.4, gold), band(147, 21, 2.5, flash)]
-  for (let i = 0; i < 7; i++) {
-    const y = 36 + i * 10
-    body.push(band(y, 18.4 + 1.2 * cos(i), 1.75, i === 5 ? gold : deep))
-    lights.push(ball(0, y, 20, i === 5 ? 2.5 : 1.25, flash, 6))
+  for (const side of [-1, 1]) {
+    const cheek = solid([[32, 0], [32, 50], [34, 52], [40, 52], [43, 49], [43, 0]], red, 24)
+    parts.push(cheek.rotateX(side === 1 ? 0 : PI), band(side * 38, 52, 1.5, enamel))
   }
-  return [metres(body), metres(lights)]
+  return metres(parts)
 }
 
-function hook(colors) {
-  const { flash, deep } = colors
-  const glints = [ring(44, 1.45, flash).translate(0, 0, 3), ring(44, 1.45, flash).translate(0, 0, -3)]
-  const claw = [
-    tooth([[0, -86, 0], [-51, -58, 0], [-76, 3, 0], [-56, 62, 0], [-2, 86, 0], [60, 62, 0], [72, 3, 0]], 25, colors, 0, glints),
-    tooth([[68, 49, 0], [58, 32, 0], [72, 3, 0]], 12, colors, 1),
-    tooth([[-55, -45, 0], [-10, -73, 0], [34, -65, 0], [62, -37, 0]], 16, colors, 3),
-    tooth([[12, -65, 0], [43, -46, 0], [43, -23, 0]], 9, colors),
-    ring(44, 3.4, deep),
-  ]
-  for (let i = 0; i < 16; i++) {
-    const a = -.18 + i * .235, r = 50 + 2 * sin(i * 2)
-    glints.push(ball(r * cos(a), r * sin(a), 0, i % 4 ? 1.45 : 3, i % 4 ? flash : ice, 6))
-  }
-  return [metres(claw), metres(glints)]
-}
-
-function rocket(colors) {
-  const { flash, deep, tint } = colors
-  const fins = [
-    solid([[37, 0], [62, 20], [70, 21], [115, 12], [162, 0]], (x, y, z) => z > 0 && x > 0 ? 0xfffae2 : tint, 7),
-    solid([[35, 0], [45, 24], [62, 22], [59, 0]], deep, 7),
-  ]
-  const glints = [band(66, 26, 1.7, gold), band(77, 22, 1, flash), ball(0, 169, 0, 4, ice)]
-  for (const side of [0, PI]) {
-    fins.push(
-      tooth([[76, -67, 0], [68, -4, 0], [45, 48, 0], [15, 99, 0]], 16, colors, side, glints).rotateY(side),
-      tooth([[25, -58, 0], [44, -22, 0], [39, 17, 0]], 10, colors, 1).rotateY(side),
-    )
-    for (let i = 0; i < 4; i++) glints.push(ball(0, 85 + i * 9, 18 - i * 1.5, 2.7 - i * .4, flash).rotateY(side))
-  }
-  return [metres(fins), metres(glints)]
-}
-
-// One continuous edge makes two laps of the spool before coming back to
-// itself. The two moons meet on opposite faces of the same ribbon.
-function orbit({ flash }, wire) {
-  const path = [], orbit = []
-  const point = t => {
-    const r = wire ? 98 + 7 * cos(t / 2) : 108
-    return new T.Vector3(r * cos(t), (wire ? 14 * sin(t / 2) : 0), r * sin(t))
-  }
-  for (let i = 0; i < (wire ? 80 : 40); i++) path.push(point(tau * i / 40))
-  orbit.push(part(new T.TubeGeometry(new T.CatmullRomCurve3(path, true), path.length, 1.3, 5, true), flash))
-  for (const [t, r, color] of [[.8, 6, gold], [4, 4, ice], [6.8, 3, ice]]) {
-    const p = point(t)
-    orbit.push(ball(p.x, p.y, p.z, r, color))
-  }
-  return metres(orbit)
-}
-
-function pupil({ flash }) {
-  const bits = [ball(0, 0, 0, 30, ink, 20)]
-  for (const s of [-1, 1]) bits.push(
-    ring(22, 3, flash).translate(0, 0, s * 20.5),
-    ring(15, 2, gold).translate(0, 0, s * 26),
-    ball(-2, 0, s * 30, 5, ice).scale(.65, 1.85, 1),
-    ball(6, 3, s * 30, 2, flash),
-  )
-  return metres(bits)
+function probe() {
+  const ribs = [[4, 0], [4, 20], [14, 20], [20, 15]]
+  for (let y = 22; y < 78; y += 14) ribs.push([y, 26], [y + 4, 28], [y + 9, 16], [y + 13, 15])
+  ribs.push([83, 12], [94, 12], [94, 0])
+  return metres([
+    solid(ribs, (x, y) => y < 78 && y % 14 === 8 ? enamel : porcelain, 24),
+    solid([[-4, 0], [-4, 17], [2, 24], [10, 24], [13, 22], [13, 0]], red, 18),
+    band(10, 24, 1.6, brass),
+    solid([[90, 0], [90, 14], [101, 14], [102, 7], [113, 7], [116, 5], [116, 0]], brass, 8),
+    band(110, 7, 1.7, copper),
+  ])
 }
 
 const cache = {}
 function shapes(kind) {
   if (cache[kind]) return cache[kind]
-  const colors = palette[kind], wire = kind === 'wire'
+  const wire = kind === 'wire', paint = wire ? red : blue
+  const body = handle(paint, wire ? 158 : 148), socket = wire ? .256 : .237
+  if (wire) {
+    body.push(
+      solid([[235, 0], [235, 20], [243, 28], [249, 28], [254, 23], [254, 0]], enamel, 20),
+      bar(10, 86, 4, brass).translate(-18, 199, 48),
+    )
+    for (let i = -3; i <= 3; i++)
+      body.push(bar(i % 2 ? 4 : 8, 1.8, 1, iron).translate(-17, 199 + i * 9, 50))
+  } else {
+    body.push(
+      solid([[222, 0], [222, 18], [229, 23], [235, 23], [235, 0]], enamel, 20),
+      bar(20, 90, 5, steel).translate(0, 187, -30),
+      bar(20, 6, 16, steel).translate(0, 145, -23),
+      bar(20, 6, 16, steel).translate(0, 229, -23),
+    )
+  }
+  const head = wire ? probe() : hook()
+  head.computeBoundingBox()
   return cache[kind] = {
-    handle: grip(colors), crown: wire ? rocket(colors) : hook(colors),
-    eye: pupil(colors), path: orbit(colors, wire),
+    socket, head, handle: metres(body), reel: wire ? bobbin() : winch(),
+    guide: metres([band(-.5, 23, 2.3, steel), band(-3, 23, 1.5, brass)]),
+    pin: metres([bar(28, 5, 7, brass), bar(6, 11, 11, red).translate(-13, 0, 0)]),
   }
 }
 
-function shell([body, lights]) {
-  const skin = new T.Mesh(body, gloss())
+function shell(geometry) {
+  const skin = new T.Mesh(geometry, gloss())
   skin.castShadow = true
-  skin.add(new T.Mesh(lights, luminous()))
   return skin
 }
 
 export function strandModel(kind) {
-  const { handle, crown, eye, path } = shapes(kind), wire = kind === 'wire'
-  const group = new T.Group(), head = shell(crown)
-  const core = new T.Mesh(eye, luminous()), moons = new T.Mesh(path, luminous())
-  core.userData.strandEye = kind
-  group.add(shell(handle), head, core, moons)
+  const model = shapes(kind), wire = kind === 'wire'
+  const group = new T.Group(), head = shell(model.head), reel = shell(model.reel)
+  const guide = shell(model.guide), pin = shell(model.pin)
+  guide.userData.strandEye = kind
+  head.position.y = guide.position.y = model.socket
+  reel.position.y = wire ? .199 : .189
+  pin.position.set(-.014, .129, 0)
+  group.add(shell(model.handle), reel, guide, pin, head)
   let active = false
   group.userData.tick = (seconds, reduced = false) => {
-    const t = reduced ? 0 : seconds
-    head.position.y = (wire ? .227 : .235) + .004 * sin(t * 2)
-    head.rotation.y = .12 * sin(t)
-    core.position.y = moons.position.y = head.position.y
-    core.rotation.set(.16 * sin(.84 * t), -.24 + .32 * sin(t * .83), .18 * sin(t * 1.6))
-    moons.rotation.set(.27 + .15 * sin(t), t * (active ? 2.2 : .65), wire ? .27 : -.49, 'ZXY')
+    if (active && !reduced) reel.rotation[wire ? 'y' : 'z'] = seconds * 10
   }
-  group.userData.setActive = (away, contact, reduced) => {
-    // Close to the surface the ripple itself can fall behind the eye.
-    const swell = contact >= 0 ? reduced ? .45 : Math.sin(PI * contact) : 0
-    moons.scale.setScalar(1 + .56 * swell)
+  group.userData.setActive = (away, contact, reduced, pulse) => {
     active = away
     head.visible = !away
-    core.scale.setScalar(away ? .6 : 1)
+    // A little telltale pops out even when the far end is out of sight.
+    pin.position.x = -.014 - (pulse ? .018 : contact >= 0 ? .018 * (reduced ? 1 : sin(PI * contact)) : 0)
   }
-  group.userData.tick(0)
   return group
 }
 
@@ -184,7 +162,7 @@ export function strandInHand(kind) {
 }
 
 // The hand has already moved but the renderer has not yet propagated its
-// matrices. Read the visible eye in the current pose, including the wrist.
+// matrices. Read the line guide in the current pose, including the wrist.
 export function strandMuzzle(camera, kind) {
   if (!kind) return
   let eye
@@ -198,35 +176,33 @@ export function strandMuzzle(camera, kind) {
 
 // The thread is built one metre long. Stretch it between the two ends,
 // leaving the traveller, clasps and the rings at contact at their own size.
-function thread({ flash }) {
+function thread(wire) {
   const cord = r => new T.CylinderGeometry(r, r, 1000, 6, 72, true).translate(0, 500, 0)
-  const spiral = cord(5), { position } = spiral.attributes
+  const spiral = cord(2.5), { position } = spiral.attributes
   for (let i = 0; i < position.count; i++) {
-    const t = position.getY(i) / 1000, a = tau * 6 * t, r = 32 * sin(PI * t)
+    const t = position.getY(i) / 1000, a = tau * 6 * t, r = 8 * sin(PI * t)
     position.setX(i, position.getX(i) + r * cos(a))
     position.setZ(i, position.getZ(i) + r * sin(a))
   }
-  const line = metres([part(cord(11), flash), part(spiral, ice)])
-  const clasp = metres([ball(0, 0, 0, 42, ice), band(0, 72, 9, flash), band(0, 101, 4, gold)])
-  const pulse = metres([ball(0, 0, 0, 30, ice).scale(1, 3, 1), band(-58, 41, 4, gold), band(-90, 58, 3, flash)])
-  // An iris dilates in the plane of impact, with seven detached eyelashes.
-  const lashes = [band(0, 240, 6, flash), band(0, 160, 4, ice)]
-  for (let i = 0; i < 7; i++) {
-    const turn = i * tau / 7
-    lashes.push(
-      part(new T.ConeGeometry(24, 94, 3), gold).rotateX(PI / 2).translate(0, 0, 308).rotateY(turn),
-      ball(0, 0, 199, 11, flash, 6).rotateY(turn - .15),
-    )
-  }
-  return { line, clasp, pulse, stop: metres(lashes) }
+  const line = metres([part(cord(8), wire ? copper : 0xb09d79), part(spiral, wire ? iron : enamel)])
+  const clasp = metres([
+    solid([[-27, 0], [-27, 15], [-21, 29], [21, 29], [27, 15], [27, 0]], steel, 10),
+    band(13, 29, 4, brass), band(-13, 29, 4, brass),
+  ])
+  const pulse = metres([solid([[-45, 0], [-17, 15], [17, 15], [45, 0]], porcelain, 8), band(0, 16, 3, brass)])
+  const ripple = [band(0, 240, 4, enamel), band(0, 160, 3, brass)]
+  for (let i = 0; i < 7; i++)
+    ripple.push(bar(9, 4, 52, enamel).translate(0, 0, 291).rotateY(i * tau / 7))
+  return { line, clasp, pulse, stop: metres(ripple) }
 }
 
+let glint
 function cast(kind, scene) {
-  const model = shapes(kind), parts = model.thread ??= thread(palette[kind])
-  const group = new T.Group(), head = shell(model.crown)
-  const lit = geometry => new T.Mesh(geometry, luminous())
-  const line = lit(parts.line), start = lit(parts.clasp), end = lit(parts.clasp)
-  const pulse = lit(parts.pulse), stop = lit(parts.stop)
+  const model = shapes(kind), parts = model.thread ??= thread(kind === 'wire')
+  const group = new T.Group(), head = shell(model.head)
+  const line = new T.Mesh(parts.line, gloss()), start = shell(parts.clasp), end = shell(parts.clasp)
+  glint ??= new T.MeshBasicMaterial({ vertexColors: true })
+  const pulse = new T.Mesh(parts.pulse, glint), stop = new T.Mesh(parts.stop, glint)
   group.add(line, start, end, pulse, head, stop)
   scene.add(group)
   return { group, line, start, end, pulse, head, stop, straight: parts.line, lift: new T.Vector3() }
@@ -255,8 +231,8 @@ function arch(shot, up, length, progress) {
   line.geometry.computeBoundingSphere()
 }
 
-// World-space endpoints. A fired tool carries its own crown out along the
-// growing line. A settled wire keeps the two clasps after the crown returns.
+// World-space endpoints. A fired tool carries its own head out along the
+// growing line. A settled wire keeps the two clasps after the head returns.
 export function strandView(scene, reduced = false) {
   const pool = { hook: [], wire: [] }, used = { hook: 0, wire: 0 }
   const up = new T.Vector3(0, 1, 0), direction = new T.Vector3()
@@ -280,18 +256,19 @@ export function strandView(scene, reduced = false) {
         localUp.copy(up).applyQuaternion(inverse.copy(group.quaternion).invert())
         arch(shot, localUp, length, u)
       } else line.geometry = shot.straight
-      line.scale.y = curved ? 1 : length
       line.rotation.y = curved ? 0 : -t * 1.8
-      const at = u * (reduced ? .5 : (t * .6) % 1)
-      pulse.position.set(0, distance * at, 0).addScaledVector(localUp, rise(at))
-      pulse.visible = length > .3
       head.visible = !wire
       head.scale.setScalar(Math.min(1.5, length * 3))
       direction.set(0, distance, 0).addScaledVector(localUp, 8 - 16 * u).normalize()
       head.quaternion.setFromUnitVectors(up, direction)
       if (!reduced) head.rotateY(u * tau)
       end.position.set(0, length, 0).addScaledVector(localUp, rise(u))
-      head.position.copy(end.position).addScaledVector(direction, -head.scale.y * (kind === 'wire' ? .173 : .101))
+      head.position.copy(end.position).addScaledVector(direction, -head.scale.y * head.geometry.boundingBox.max.y)
+      // Stop the rope at its swivel so the throat of the hook stays open.
+      line.scale.y = curved ? 1 : head.position.y
+      const at = reduced ? .5 : (t * .6) % 1
+      pulse.position.set(0, (curved ? length : line.scale.y) * at, 0).addScaledVector(localUp, rise(u * at))
+      pulse.visible = length > .3
       start.visible = !!wire
       end.visible = progress >= 1
       stop.position.copy(end.position)

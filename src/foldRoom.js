@@ -1,11 +1,13 @@
 import * as T from 'three'
-import { part, merge, solid } from './foodParts.js'
+import { part, merge } from './foodParts.js'
+import { blue, red, yellow, steel, iron, enamel, brass } from './strandFinish.js'
 import { foldRoom, foldInside } from './foldRoomPlan.js'
+import { surveyPlate } from './surveyBox.js'
 import { story } from './gameMode.js'
 
 const { PI, sin, cos } = Math, tau = PI * 2, sides = [-1, 1]
-const ink = 0x0b1125, steel = 0x404c54, concrete = 0xb2aa94, rust = 0x7f5033
-const cream = 0xfff5de, lilac = 0xc4a6ff, ice = 0x38ffef, rose = 0xff458a, gold = 0xffb735
+const ink = 0x242625, concrete = 0xb2aa94, rust = 0x7f5033, green = 0x749184, edge = 0x3e6059
+const ivory = 0xf6eed8, nickel = 0xbfc5ba, oak = 0xb67440
 const box = (x, y, z, w, h, d, tint, roll = 0) =>
   part(new T.BoxGeometry(w, h, d).rotateZ(roll).translate(x, y, z), tint)
 const bead = (x, y, z, r, tint, d = r) =>
@@ -54,7 +56,6 @@ function cabinet(group, prepare) {
     panels.push(box(side * 1.85, 1.49, -3.07, .135, 1.78, .03, ink))
   }
   mesh(group, panels, outside)
-  const lamps = new T.MeshBasicMaterial({ vertexColors: true })
   const leaves = sides.map(side => {
     const parts = [
       box(side * .6, 1.24, -2.898, 1.196, 2.48, .095, 0x466263),
@@ -66,21 +67,20 @@ function cabinet(group, prepare) {
     const leaf = mesh(group, parts, outside)
     if (side === 1) {
       const sign = [
-        box(.63, 1.77, -2.98, .51, .53, .02, 0xe9c071),
-        hoop(.071, .021, ink, 20).scale(1.4, .71, 1).translate(.63, 1.801, -2.996),
-        bead(.63, 1.801, -2.999, .031, ink, .011),
-        box(.63, 1.694, -2.999, .256, .025, .01, ink),
+        box(.63, 1.77, -2.98, .42, .46, .02, yellow),
+        box(.656, 1.83, -2.996, .044, .181, .009, ink, .45),
+        box(.63, 1.775, -2.996, .119, .035, .009, ink, .09),
+        box(.602, 1.709, -2.996, .036, .18, .009, ink, .41),
       ]
-      for (const side of sides) sign.push(box(.63 + .105 * side, 1.799, -3, .02, .235, .013, ink, -.16 * side))
-      sign.push(box(.731, 1.642, -3, .02, .128, .014, ink), box(.629, 1.592, -3, .223, .041, .015, ink))
       mesh(leaf, sign, outside)
     }
     return leaf
   })
   const tumblers = sides.map((side, i) => mesh(group, [
-    box(0, 0, 0, .12, .24, .04, i ? rose : ice),
-    hoop(.085, .026, cream, 16).translate(0, 0, -.033),
-  ], lamps, side * 1.85, .84, -3.11))
+    box(0, 0, 0, .18, .24, .04, i ? red : blue),
+    box(0, .05, -.022, .14, .035, .008, enamel),
+    bead(0, -.04, -.019, .025, steel),
+  ], outside, side * 1.85, .84, -3.11))
   return (slide, s) => {
     for (let i = 0; i < 2; i++) {
       leaves[i].position.x = sides[i] * 1.2 * slide
@@ -89,226 +89,218 @@ function cabinet(group, prepare) {
   }
 }
 
-// The sealed side has its own light. View rays cross the faces continuously,
-// so backing into a corner doesn't put a crease in the sky.
-function lining(group, bloom) {
-  const walls = new T.ShaderMaterial({
-    uniforms: { bloom },
-    vertexShader: `
-      varying vec3 at, ray;
-      void main() {
-        at = position;
-        ray = (modelMatrix * vec4(position, 1.)).xyz - cameraPosition;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-      }`,
-    fragmentShader: `
-      varying vec3 at, ray;
-      uniform float bloom;
-      void main() {
-        vec3 n = normalize(ray);
-        vec3 axis = normalize(vec3(.55, .38, .81));
-        float f = distance(axis, n);
-        float arc = 1. - smoothstep(.31, .314, f);
-        float ring = abs(f - .312);
-        float ribbon = n.y - .36*n.x - .11*n.z + .16;
-        vec3 dusk = mix(vec3(.003,.004,.021), vec3(.051,.022,.19), .5+.5*n.y);
-        dusk += vec3(.076,.135,.15) * exp(-abs(ribbon)*4.);
-        dusk += vec3(.96,.33,.15) * exp(-ring*13.);
-        dusk = mix(dusk, vec3(.035,.009,.07), arc);
-        dusk += vec3(.98,.74,.39)*exp(-ring*155.);
-        float band = abs(ribbon - .16);
-        dusk += vec3(.44,.93,1.)*(.11*exp(-band*24.) + .54*exp(-band*320.));
-        vec3 grid = 94.*n;
-        float star = fract(sin(dot(floor(grid), vec3(25.61,12.11,5.22)))*815.46);
-        dusk += (1.-smoothstep(.025,.136,length(fract(grid)-.5))) * step(.55,star);
-        vec3 enamel = vec3(.005,.008,.025);
-        enamel += mix(vec3(.08,.015,.06), vec3(0.,.091,.12), smoothstep(-2., 2., at.x))
-          * pow(.5+.5*cos(at.y*2.6 + 1.42*at.z), 2.);
-        vec2 uv = at.xy - vec2(0.,1.66);
-        float halo = length(uv);
-        enamel += vec3(.14,.045,.19) * exp(-abs(halo-1.2)*2.7) * smoothstep(2.1,2.7,at.z);
-        gl_FragColor = vec4(mix(enamel, dusk, bloom), 1.);
-        #include <colorspace_fragment>
-      }`,
-  })
-  mesh(group, [
-    box(0, 1.52, 2.799, 6.61, 3.03, .02, ink),
-    box(0, 3.016, 0, 6.62, .02, 5.62, ink),
-    ...sides.flatMap(s => [
-      box(3.298*s, 1.52, 0, .02, 3.03, 5.6, ink),
-      box(2.25*s, 1.52, -2.795, 2.1, 3.03, .02, ink),
-    ]),
-    box(0, 2.75, -2.795, 2.4, .54, .02, ink),
-  ], walls)
+// The tubes under the ceiling are always on when the doors are open.
+// Bake this small room's light into the paint so the yard needs no new light.
+function lit(group, pieces, paint, x = 0, y = 0, z = 0) {
+  const item = mesh(group, pieces, paint, x, y, z)
+  const { color, normal, position } = item.geometry.attributes
+  for (let i = 0; i < color.count; i++) {
+    const up = normal.getY(i), front = -normal.getZ(i), left = normal.getX(i)
+    const light = .61 + .32 * up + .31 * front + .14 * left
+    const shade = light * (.57 + .43 * Math.min(1, (position.getY(i) + y) / 1.5))
+    color.setXYZ(i, shade * color.getX(i), shade * color.getY(i), shade * color.getZ(i) * .95)
+  }
+  return item
 }
 
-// A second highlight runs under the glaze, brightest near the silhouette.
-function glaze(bloom) {
-  return new T.ShaderMaterial({
-    vertexColors: true, uniforms: { bloom }, side: T.DoubleSide,
-    vertexShader: `
-      varying vec3 tint, slope, eye;
-      void main(){
-        tint = color;
-        eye = -(modelViewMatrix * vec4(position,1.)).xyz;
-        slope = normalMatrix * normal;
-        gl_Position = projectionMatrix * vec4(-eye,1.);
-      }`,
-    fragmentShader: `
-      varying vec3 tint, slope, eye;
-      uniform float bloom;
-      void main(){
-        vec3 n = normalize(slope), e = normalize(eye);
-        vec3 ray = reflect(-e,n);
-        float shell = pow(1.-min(1.,abs(dot(e,n))), 2.);
-        float band = .5+.5*cos(11.*ray.y - 3.*ray.x + 3.*bloom);
-        vec3 film = mix(vec3(.02,.88,1.),vec3(1.,.17,.52),.5+.5*sin(ray.x*5.3-ray.y*3.1));
-        vec3 light = tint * (.54 + .24*n.y + .27*ray.y + .45*band);
-        light += film * (.47*shell + .2*pow(band,6.));
-        light += .55*pow(abs(dot(ray,normalize(vec3(.5,.64,.55)))),26.);
-        gl_FragColor = vec4(light, 1.);
-        #include <colorspace_fragment>
-      }`,
-  })
-}
-
-function pedestal(group, glaze, lights) {
-  const plinth = [
-    box(0, .04, -.02, 6.6, .042, 5.62, ink),
-    solid([[0, 1.13], [.08, 1.22], [.17, 1.15], [.21, .93], [.27, .82], [.35, .47], [.57, .26], [.65, .33], [.67, 0]], lilac, 52).translate(0, 0, 1.6),
-    solid([[.18, .24], [.23, .28], [.36, .13], [.95, .059], [1.12, .18], [1.17, .07]], cream, 18).translate(0, 0, .65),
-    hoop(.229, .052, cream).translate(0, 1.18, .61),
-    bead(0, 1.18, .58, .224, ink, .14),
-  ]
-  const markings = [
-    hoop(.19, .012, cream).translate(0, 1.18, .48),
-    hoop(.156, .018, gold).translate(0, 1.18, .45),
-    hoop(.098, .02, gold).translate(0, 1.18, .442),
-    bead(0, 1.18, .432, .07, gold, .039),
-  ]
+function walls(parts) {
+  parts.push(
+    box(0, .028, 0, 6.6, .042, 5.62, 0x858176),
+    box(0, 1.52, 2.799, 6.61, 3.03, .02, enamel),
+    box(0, 3.016, 0, 6.62, .02, 5.62, concrete),
+    box(0, 2.75, -2.795, 2.4, .54, .02, enamel),
+    box(0, .052, -.4, 2.56, .013, 1.7, iron),
+    box(0, 2.964, -.68, 1.62, .09, .35, nickel),
+  )
+  for (let i = -15; i <= 15; i++) parts.push(box(.079 * i, .061, -.4, .021, .006, 1.57, steel))
   for (const side of sides) {
-    const hue = side > 0 ? rose : ice
-    for (let i = 0; i < 4; i++) {
-      const y = .068, x = side * (.66 + i * .075)
-      markings.push(
-        wire(.011, i % 2 ? cream : hue, [x, y, -2.81], [x, y, -1.85], [x + side * .64, y, -.79], [x + side * 1.18, y, 1.62]),
-        box(0, 0, 0, .272, .013, .03, hue).rotateY(side * .44).translate(side * .13, y, -.8 - i * .57),
+    parts.push(
+      box(3.298 * side, 1.52, 0, .02, 3.03, 5.6, enamel),
+      box(2.25 * side, 1.52, -2.795, 2.1, 3.03, .02, enamel),
+      box(3.27 * side, .704, 0, .04, 1.36, 5.6, green),
+      box(2.25 * side, .704, -2.77, 2.1, 1.36, .04, green),
+      box(1.65 * side, .704, 2.77, 3.3, 1.36, .04, green),
+      box(3.24 * side, 1.37, 0, .03, .044, 5.6, edge),
+      box(1.65 * side, 1.37, 2.74, 3.3, .044, .04, edge),
+      box(3.236 * side, .115, 0, .03, .16, 5.6, steel),
+      box(3.207 * side, 2.25, .5, .108, .31, .28, steel),
+      box(3.147 * side, 2.25, .5, .024, .24, .21, green),
+    )
+    for (const r of [0, .081]) {
+      parts.push(wire(.022, steel, [side * 3.21, .11, .45 + r], [side * 3.21, 2.24, .45 + r],
+        [side * 3.21, 2.72, .45 + r], [side * 2.99, 2.94, .45 + r], [side * 1.42, 2.94, .45 + r],
+        [side * .91, 2.85, .56 + r], [side * .91, 2.59, .74 + r]))
+    }
+    for (let i = -2; i <= 2; i++) {
+      parts.push(box(side * 3.216, 1.34 + .51 * i, .486, .076, .038, .18, nickel))
+    }
+  }
+}
+
+// The dial and the two small fan scales share the same enamel face.
+function gauge(x) {
+  const pieces = [
+    box(0, .057, 0, .412, .31, .052, ink),
+    box(0, .057, -.028, .374, .265, .014, ivory),
+    part(new T.TorusGeometry(.205, .003, 4, 20, 1.86), ink).rotateZ(PI / 2 - .93).translate(0, -.058, -.037),
+    bead(0, -.058, -.045, .026, ink, .009),
+  ]
+  for (let j = -8; j <= 8; j++) {
+    const a = j * .116
+    pieces.push(box(0, .186, -.037, .006, j % 4 ? .016 : .032, .004, j > 5 ? red : ink)
+      .rotateZ(a).translate(0, -.058, 0))
+  }
+  return merge(pieces).translate(x, 2.071, .598)
+}
+
+function housing(parts) {
+  parts.push(
+    box(0, .147, 1.58, 2.44, .19, 2.32, iron),
+    box(0, 1.44, 1.87, 2.42, 2.44, 1.74, green),
+    box(0, .812, .739, 2.42, 1.19, .602, green),
+    surveyPlate().scale(1.57, 1.57, 1).rotateY(PI).translate(-.71, 1.174, .387),
+    box(0, 1.174, .431, 2.43, .408, .062, edge),
+    box(0, 2.638, 1.587, 2.44, .11, 2.256, edge),
+    box(0, 1.98, .956, 1.2, 1.18, .11, iron),
+    hoop(.549, .022, brass).translate(0, 1.98, .89),
+    hoop(.338, .009, brass).translate(0, 1.98, .89),
+    part(new T.CircleGeometry(.338, 42), green).rotateX(PI).translate(0, 1.98, .894),
+    box(0, 1.18, .397, .416, .34, .024, enamel),
+    hoop(.128, .023, brass).translate(0, 1.18, .38),
+    bead(0, 1.18, .372, .118, ink, .044),
+  )
+  for (const y of [.951, 1.385, 2.59]) {
+    parts.push(box(0, y, .408, 2.44, .046, .051, nickel), box(0, y - .029, .419, 2.43, .012, .04, iron))
+  }
+  for (const side of sides) {
+    const x = side * .891
+    parts.push(
+      box(.9 * side, 1.978, .831, .61, 1.18, .388, enamel),
+      gauge(x),
+      box(x, 2.39, .624, .264, .086, .038, steel),
+      box(x, 2.39, .599, .218, .059, .018, ivory),
+      box(x, 2.39, .588, .121, .012, .009, iron),
+      box(.6 * side, .58, .427, 1.16, .648, .035, edge),
+      box(.6 * side, .58, .404, 1.114, .601, .03, green),
+      box(.117 * side, .625, .377, .034, .183, .058, nickel),
+      box(1.207 * side, 1.972, .83, .02, 1.24, .46, steel),
+    )
+    for (let i = 0; i < 5; i++) {
+      parts.push(box(side * .643, .418 + i * .057, .384, .65, .023, .019, edge))
+    }
+    for (let j = 0; j < 3; j++) {
+      const at = x + .122 * (j - 1)
+      parts.push(
+        bead(at, 1.699, .624, .041, iron, .033),
+        box(at, 1.7, .58, .022, .066, .049, nickel, j === 1 ? -.32 : .1),
+        bead(at, 1.833, .62, .022, j ? brass : red),
       )
     }
-    for (let i = 0; i < 6; i++) {
-      const z = 2.27 - i * .91, k = side * (i + 1)
-      plinth.push(wire(.043, i % 2 ? 0x725eae : 0x4c749a, [side * 2.21, .064, z],
-        [side * 3.03, .18, z + .19], [side * 3.17, 1.79, z + .31],
-        [side * 2.96, 2.76, z + .11], [side * 1.4, 2.97, z + .57]))
-      markings.push(bead(side * 3.1, 1.6 + .51 * sin(k), z + .3, .049, hue))
+    if (side > 0) for (let j = 0; j < 3; j++) {
+      const length = .48 - .081 * j
+      parts.push(box(side * (.271 + length / 2), 1.23 - j * .058, .388, length, .024, .025, nickel))
     }
-    markings.push(box(1.182 * side, 1.265, -2.842, .025, 2.42, .06, hue))
   }
-  for (const r of [.54, .91, 1.11]) markings.push(hoop(r, .025, r === .91 ? ice : gold).rotateX(PI / 2).translate(0, r === .54 ? .34 : .224, 1.6))
-  mesh(group, plinth, glaze)
-  mesh(group, markings, lights)
+}
+
+function clockLeaf(side) {
+  const start = -side * PI / 2
+  const plate = [
+    box(.292 * side, 0, 0, .582, 1.146, .055, enamel),
+    part(new T.CircleGeometry(.509, 32, start, PI), ivory).rotateX(PI).translate(0, 0, -.032),
+    part(new T.TorusGeometry(.52, .035, 8, 32, PI), edge).rotateZ(start).translate(0, 0, -.033),
+    part(new T.TorusGeometry(.495, .009, 6, 32, PI), brass).rotateZ(start).translate(0, 0, -.059),
+  ]
+  for (let i = 0; i <= 30; i++) {
+    const major = i % 5 === 0
+    const split = i === 0 || i === 30
+    const a = -side * i * tau / 60
+    plate.push(box(split ? .007 * side * cos(a) : 0, major ? .406 : .438, -.038,
+      major && !split ? .029 : .011, major ? .089 : .025, .009, i === 0 ? red : ink).rotateZ(a))
+  }
+  const long = side < 0
+  plate.push(
+    box(0, long ? .198 : .138, -.05, long ? .017 : .032, long ? .407 : .277, .015, long ? red : ink)
+      .rotateZ(long ? tau / 3 : -tau * 7 / 18),
+    part(new T.CircleGeometry(.035, 12, start, PI), brass).rotateX(PI).translate(0, 0, -.061),
+  )
+  for (const y of [-.494, .494]) plate.push(bead(.516 * side, y, -.025, .018, steel, .012))
+  return plate
 }
 
 function chair() {
   const parts = [
-    box(0, 0, 0, .30, .048, .29, 0xff9850),
-    box(0, .26, .14, .311, .115, .041, gold),
-    box(0, .263, .117, .18, .029, .01, 0xa44f19),
+    box(0, 0, 0, .305, .044, .298, oak),
+    box(0, -.032, 0, .286, .033, .276, rust),
+    box(0, .247, .14, .314, .142, .04, oak),
   ]
   for (const side of sides) {
-    parts.push(box(.118 * side, .02, .123, .033, .541, .03, cream),
-      box(.126 * side, -.127, -.12, .03, .254, .03, cream, side * .095),
-      box(.121 * side, -.11, 0, .022, .023, .235, cream))
+    parts.push(
+      box(.118 * side, .02, .123, .033, .541, .03, rust),
+      box(.126 * side, -.135, -.12, .03, .249, .03, rust, side * .081),
+      box(.121 * side, -.11, 0, .022, .023, .235, rust),
+      bead(.118 * side, .243, .117, .011, brass),
+    )
   }
   return merge(parts)
 }
 
-function clockwork(group, glaze, lights) {
-  const x = 0, y = 1.66, z = 1.57
-  const seat = chair()
-  const crown = [], scale = [], hairs = []
-  for (let i = 0; i < 10; i++) {
-    const a = i * tau / 10
-    crown.push(seat.clone().rotateY(.6).rotateX(.17).translate(0, 1.03, 0).rotateZ(a))
-    scale.push(hoop(.061, .022, i % 2 ? gold : cream, 12).translate(0, .745, 0).rotateZ(a))
-  }
-  for (let i = 0; i < 74; i++) {
-    const a = i * tau / 74
-    scale.push(box(0, .688, -.145, .009, i % 3 ? .026 : .068, .009, i < 37 ? ice : rose).rotateZ(a))
-  }
-  for (let i = 0; i < 4; i++) {
-    const petal = new T.CatmullRomCurve3([
-      new T.Vector3(.21, .14, 0), new T.Vector3(.54, 1.14, -.24),
-      new T.Vector3(1.29, 1.19, .18), new T.Vector3(1.97, .64, .21),
-      new T.Vector3(2.72, 1.15, 0),
-    ])
-    const g = new T.TubeGeometry(petal, 36, .092, 10)
-    const { position, uv } = g.attributes, spot = new T.Vector3()
-    for (let j = 0; j < position.count; j++) {
-      const t = uv.getX(j)
-      spot.fromBufferAttribute(position, j).lerp(petal.getPointAt(t), 1 - sin(PI * t) ** .66)
-      position.setXYZ(j, spot.x, spot.y, spot.z)
-    }
-    g.computeVertexNormals()
-    hairs.push(part(g.scale(i % 2 ? -1 : 1, i < 2 ? 1 : -1, 1), i % 2 ? cream : lilac))
-  }
-  mesh(group, hairs, glaze, x, y, z + .48)
-  const orbit = mesh(group, crown, glaze, x, y, z)
-  const ticks = mesh(group, scale, lights, x, y, z)
-  const hoops = sides.map(side => mesh(group, [
-    hoop(.84, .015, side === 1 ? ice : rose, 70),
-    bead(.84, 0, 0, .052, gold), bead(.79, .28, 0, .028, cream),
-  ], lights, x, y, z))
-  const shell = sides.map(() => mesh(group, [
-    part(new T.SphereGeometry(.573, 42, 18, 0, tau, 0, PI * .463), cream),
-    hoop(.575, .041, lilac).rotateX(PI / 2).translate(0, .067, 0),
-    hoop(.54, .042, ink).rotateX(PI / 2).translate(0, .097, 0),
-  ], glaze, x, y, z))
-  const person = [
-    bead(0, .158, 0, .094, 0xf8be8c),
-    bead(0, .204, .017, .096, ink),
-    box(0, -.038, 0, .227, .241, .138, 0x27b3ca),
-    box(0, -.031, -.071, .018, .203, .015, gold),
+function figure() {
+  const parts = [
+    bead(0, .158, 0, .094, 0xe7b589),
+    bead(0, .215, .016, .103, edge),
+    box(0, .204, -.059, .18, .026, .137, iron),
+    box(0, -.038, 0, .227, .241, .138, blue),
+    box(0, -.031, -.071, .018, .203, .015, brass),
   ]
   for (const side of sides) {
-    person.push(
-      box(side * .064, -.265, 0, .077, .242, .083, 0x594ab5, .067 * side),
-      box(side * .074, -.396, -.02, .097, .067, .149, cream),
-      box(side * .15, .109, 0, .062, .266, .078, 0x27b3ca, -.31 * side),
-      bead(side * .192, .238, 0, .04, 0xffbc7c), bead(side * .04, .154, -.088, .014, ink),
+    parts.push(
+      box(side * .064, -.265, 0, .077, .242, .083, iron, .067 * side),
+      box(side * .074, -.396, -.02, .097, .067, .149, ink),
+      box(side * .15, .121, 0, .062, .295, .078, blue, -.31 * side),
+      bead(side * .193, .279, 0, .042, 0xe7b589), bead(side * .04, .154, -.088, .014, ink),
     )
   }
-  const man = mesh(group, person, lights, x, y, z)
-  const hat = mesh(group, [seat.clone().scale(1.31, 1.31, 1.31).rotateZ(PI)], glaze, x, y, z)
-  return (t, b) => {
-    orbit.rotation.set(.16 * sin(t * .34), .32 * cos(t * .41), t * .18)
-    ticks.rotation.z = -t * .3
-    man.visible = hat.visible = b > .001
-    man.rotation.y = .28 + .51 * sin(t * .64)
-    hat.rotation.y = man.rotation.y + .32
-    hat.position.y = y + .81 - .5 * b + .012 * (1 + sin(t * 2.3))
-    for (let i = 0; i < 2; i++) {
-      const side = sides[i]
-      shell[i].position.y = y + side * (b * .72 + .008)
-      shell[i].position.z = z + .51 * b
-      shell[i].rotation.set(i ? 0 : PI, .23 * t, .139 * sin(t * .75) + side * .83 * b)
-      hoops[i].rotation.set(.59 + .42 * sin(t * .29), side * .47, side * (.83 + t * .58))
-    }
-  }
+  return parts
 }
 
 function chamber(root) {
-  const group = new T.Group(), bloom = { value: 0 }
-  const enamel = glaze(bloom), lights = new T.MeshBasicMaterial({ vertexColors: true })
-  lining(group, bloom)
-  pedestal(group, enamel, lights)
-  const clock = clockwork(group, enamel, lights)
+  const group = new T.Group(), paint = new T.MeshBasicMaterial({ vertexColors: true })
+  const parts = []
+  walls(parts)
+  housing(parts)
+  lit(group, parts, paint)
+  mesh(group, sides.map(side => box(0, 2.885, -.68 + side * .087, 1.49, .083, .065, ivory)), paint)
+  const handle = lit(group, [
+    box(0, 0, 0, .189, .072, .052, red),
+    box(.065, 0, -.028, .038, .014, .005, ivory),
+  ], paint, 0, 1.18, .351)
+  const hands = sides.map(side => lit(group, [box(0, .085, 0, .009, .18, .005, red)], paint, side * .891, 2.013, .555))
+  const leaves = sides.map(side => lit(group, clockLeaf(side), paint, 0, 1.98, .48))
+  const seat = chair(), arc = []
+  for (let i = 0; i < 12; i++) {
+    arc.push(seat.clone().scale(.307, .307, .307).rotateY(.68).rotateX(.22)
+      .translate(0, .442, 0).rotateZ(i * tau / 12))
+  }
+  const hours = lit(group, arc, paint, 0, 1.98, .751)
+  const man = lit(group, figure(), paint, 0, 1.936, .671)
+  man.scale.setScalar(.563)
+  const hat = lit(group, [seat.scale(.79, .79, .79).rotateZ(PI)], paint, 0, 0, .671)
   root.add(group)
-  return (visible, t, b) => {
+  return (visible, t, b, recording, pulse) => {
     group.visible = visible
     if (!visible) return
-    bloom.value = b
-    clock(t, b)
+    hands[0].rotation.z = pulse ? .85 : recording ? -.22 : .29
+    hands[1].rotation.z = pulse ? .85 : recording ? -.22 : -.63
+    handle.rotation.z = .25 * PI * (2 * b - 1)
+    for (let i = 0; i < 2; i++) leaves[i].position.x = sides[i] * .594 * b
+    hours.visible = man.visible = hat.visible = b > 0
+    // A tooth on the escapement advances in the last tenth of a second.
+    const tick = Math.max(0, (t % 1 - .9) * 10)
+    hours.rotation.z = (recording ? tau : -tau) / 24 * (Math.floor(t) + tick * tick * (3 - 2 * tick))
+    man.rotation.y = .22 * sin(t * .79)
+    hat.rotation.y = man.rotation.y + .32
+    hat.position.y = 2.133 + .124 * (1 - b)
   }
 }
 
@@ -329,7 +321,7 @@ export function foldRoomView(scene, reduced, prepare) {
     draw(slide, s)
     const visible = d < 52 ** 2 && (slide > 0 || foldInside(s.x, s.z))
     if (visible && !inside) inside = chamber(root)
-    inside?.(visible, reduced ? 0 : time, s.foldBloom ?? Number(!!s.foldOn))
+    inside?.(visible, reduced ? 0 : time, s.foldBloom ?? Number(!!s.foldOn), s.surveyOn, s.quarryPulse)
   }
 }
 
@@ -344,19 +336,19 @@ export function chairView(scene, reduced) {
       if (!edge || progress < 1 || !story()) continue
       if (!shape) {
         shape = chair()
-        paint = new T.MeshBasicMaterial({ vertexColors: true })
+        paint = new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x271909 })
       }
       const item = pool[used++] ??= mesh(scene, [shape], paint)
       const side = kind === 'hook' ? -1 : 1
       const a = Math.atan2(from.x - to.x, from.z - to.z)
       const t = reduced ? 1 : Math.min(1, edgeProgress * 3.5)
-      const swing = reduced ? 0 : .42 * sin(seconds * 6) * (1 - edgeProgress)
+      const swing = reduced ? 0 : .13 * sin(seconds * 6) * (1 - edgeProgress)
       const offset = side * (.28 + .22 * t)
       item.visible = true
-      item.position.set(to.x + offset * cos(a) + .44 * sin(a), to.y + .1 + .24 * sin(t * PI),
+      item.position.set(to.x + offset * cos(a) + .44 * sin(a), to.y + .1 + .06 * sin(t * PI),
         to.z - offset * sin(a) + .44 * cos(a))
       item.rotation.set(.24, a + PI + .61 * side, side * (PI * (.5 + .5 * t) + swing), 'YXZ')
-      item.scale.setScalar(1.36 * (.4 + .6 * t))
+      item.scale.setScalar(.95 * (.4 + .6 * t))
     }
     for (let i = used; i < count; i++) pool[i].visible = false
     count = used

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Scene, Vector3 } from 'three'
+import { Raycaster, Scene, Vector3 } from 'three'
 import { readHeights, readTown } from './townData.mjs'
 import { eastGrade } from '../src/eastRidge.js'
 import { play } from '../src/gameMode.js'
@@ -64,7 +64,7 @@ test('a first hook can be tried on the spot and the pull ends on dry land', () =
   }
 })
 
-test('the nearest practice ring faces the walker and disappears in Explore or on the map', () => {
+test('each fixed practice ring faces its pickup with an open centre and disappears outside a Tuesday walk', () => {
   const scene = new Scene(), draw = strandMarkers(scene, ground, () => {}, true)
   const visible = () => {
     const items = []
@@ -79,13 +79,26 @@ test('the nearest practice ring faces the walker and disappears in Explore or on
     const s = approach(i), eye = new Vector3(s.x, ground(s.x, s.z) + 1.77, s.z)
     draw(s, 1, eye.y)
     const shown = visible()
-    assert.equal(shown.length, 4)
-    const face = shown.find(o => o.parent.position.x === site.x).parent
-    const gaze = face.getWorldDirection(new Vector3())
-    assert.ok(gaze.dot(eye.sub(face.position).normalize()) > .999)
-    const scales = shown.map(o => o.scale.toArray())
-    draw(s, 4)
-    assert.deepEqual(visible().map(o => o.scale.toArray()), scales)
+    assert.equal(shown.length, 1)
+    assert.ok(shown[0].material.isMeshLambertMaterial)
+    const centre = new Vector3().copy(site)
+    function hits(offset) {
+      const v = centre.clone().add(offset).sub(eye)
+      return new Raycaster(eye, v.clone().normalize(), 0, v.length() + .15).intersectObject(shown[0]).length
+    }
+    assert.equal(hits(new Vector3()), 0)
+    assert.ok(hits(new Vector3(0, .31, 0)) && hits(new Vector3(0, -.31, 0)))
+    const { position } = shown[0].geometry.attributes, v = new Vector3()
+    const start = hookSpots[i], at = new Vector3(start.x, ground(start.x, start.z), start.z)
+    let cable = false
+    for (let j = 0; j < position.count; j++) {
+      v.fromBufferAttribute(position, j)
+      if (v.distanceTo(at) < .08) cable = true
+    }
+    assert.ok(cable)
+    draw({ ...s, x: site.x - 4 }, 4)
+    assert.deepEqual(visible(), shown)
+    assert.equal(hits(new Vector3()), 0)
     draw({ ...s, mode: 'map' }, 5)
     assert.equal(visible().length, 0)
     play('explore')

@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { firstAid } from '../src/firstAid.js'
+import { foldButton } from '../src/foldRoomPlan.js'
+import { play } from '../src/gameMode.js'
+import { pharmacy } from '../src/pharmacyPlan.js'
+import { pocket } from '../src/pocket.js'
+import { fitAt, workbench } from '../src/retrofit.js'
+import { sharedDoors, readDoors } from '../src/sharedDoors.js'
+import { surveyPoint } from '../src/surveyPlan.js'
+import { treadOf } from '../src/tread.js'
+import { walker } from '../src/walk.js'
+
+test.beforeEach(() => play('tuesday'))
+test.afterEach(() => play('explore'))
+
+function save(initial) {
+  const data = new Map()
+  if (initial) data.set('kuznechnoe.tuesday.pocket.v1', JSON.stringify(initial))
+  const store = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) }
+  return () => pocket(() => {}, () => store, null)
+}
+
+test('treatment, refills and walking shoes survive reloading without affecting another game', () => {
+  const load = save(), bag = load(), s = { mode: 'walk', x: 10, z: 10 }
+  assert.ok(!bag.wear('felt'))
+  assert.ok(!bag.tryPair('missing'))
+  assert.ok(bag.tryPair('felt'))
+  assert.ok(bag.tryPair('rubber'))
+  const patient = bag => firstAid({ s, bag, sound() {} })
+  patient(bag).impact(12, 'stone', 0)
+  const back = load(), aid = patient(back)
+  assert.equal(back.shoes, 'rubber')
+  assert.ok(back.wear('felt'))
+  assert.ok(aid.status().bleeding)
+  assert.ok(aid.bandage())
+  assert.ok(!aid.bandage())
+  assert.equal(patient(load()).status().dressings, 1)
+  assert.ok(patient(load()).status().bandaged)
+  const stand = (u, v) => { [s.x, s.z] = pharmacy.point(u, v) }
+  stand(5.31, 4.2)
+  assert.ok(!aid.target(() => 0))
+  stand(5.31, 2.68)
+  assert.ok(!aid.target(() => .7))
+  assert.equal(aid.target(() => .1).kind, 'dressings')
+  aid.refill()
+  assert.equal(patient(load()).status().dressings, 2)
+  assert.ok(!aid.target(() => 0))
+  aid.dawn()
+  assert.equal(patient(load()).status().health, 100)
+  assert.equal(load().shoes, 'felt')
+  play('explore')
+  assert.equal(load().shoes, 'street')
+  assert.ok(!load().tryPair('felt'))
+  assert.ok(!load().care)
+})
+
+test('a live bench fits the item in this bag only, even if a friend threw the switch', () => {
+  const load = save(), bag = load(), other = save()()
+  const s = { mode: 'walk', x: surveyPoint.x + 1, z: surveyPoint.z + .5 }
+  const eye = () => surveyPoint.y + .3
+  assert.ok(!fitAt(s, eye, bag, 'lens'))
+  s.surveyOn = true
+  assert.equal(workbench(s, eye), 'lens')
+  assert.ok(!fitAt(s, eye, bag, 'felt'))
+  assert.ok(bag.useLens())
+  assert.ok(!fitAt(s, eye, bag, 'lens'))
+  bag.takeLens()
+  assert.ok(fitAt(s, eye, bag, 'lens'))
+  assert.equal(load().lenses, 1)
+  assert.ok(!fitAt(s, eye, bag, 'lens'))
+  assert.ok(!other.fitted('lens'))
+  s.x -= 2
+  s.z -= 1
+  assert.ok(!workbench(s, eye))
+  const here = () => foldButton.y + .4
+  Object.assign(s, { x: foldButton.x, z: foldButton.z - 1.3, foldOpen: true, foldOn: true })
+  assert.ok(!fitAt(s, here, bag, 'felt'))
+  bag.tryPair('felt')
+  assert.ok(!fitAt(s, () => here() + 3, bag, 'felt'))
+  s.foldOn = false
+  assert.ok(!fitAt(s, here, bag, 'felt'))
+  s.foldOn = true
+  assert.ok(fitAt(s, here, bag, 'felt'))
+  assert.ok(load().fitted('lens') && load().fitted('felt'))
+  assert.ok(!load().retrofit('rubber'))
+  play('explore')
+  assert.ok(!workbench(s, here))
+  assert.ok(!load().retrofit('lens'))
+})
+
+test('a corrupted load cannot give an unowned pair, a bogus upgrade or extra dressings', () => {
+  const bag = save({ pairs: ['missing'], shoes: 'felt', fitted: ['felt', 'jet'], care: { dressings: 12 } })()
+  assert.equal(bag.shoes, 'street')
+  assert.ok(!bag.hasPair('missing') && !bag.fitted('jet') && !bag.fitted('felt'))
+  assert.equal(firstAid({ s: {}, bag }).status().dressings, 2)
+})
+
+test('the felt lining cushions an actual drop, leaving very high falls dangerous', () => {
+  function fall(padded, height) {
+    const s = { x: 0, z: 0, mode: 'walk', season: 1, yaw: 0, pitch: 0, shoes: 'felt', padded }
+    const aid = firstAid({ s, bag: save()(), sound() {} })
+    const flat = () => 5, tread = treadOf({ s, stand: () => p.stand(), underfoot: () => 'stone' })
+    const p = walker({ buildings: [], lakes: [] }, s, true, flat, flat, [], undefined, { tread, impact: aid.impact })
+    s.jump = height
+    p.step(2, 0, 0, false)
+    return aid.status()
+  }
+  assert.ok(fall(false, 5).bleeding)
+  assert.equal(fall(true, 5).health, 100)
+  assert.ok(fall(true, 15).bruised)
+})
+
+test('friends share the marsh and quarry switches, and old rows stay in order', () => {
+  const a = { strandLatch: true, strandSpan: true, surveyOn: true }, b = {}
+  const row = sharedDoors(a).row(), peer = sharedDoors(b)
+  assert.equal(readDoors(row.slice(0, -2)), row.slice(0, -2) + '00')
+  assert.ok(!readDoors(row.slice(0, -1)))
+  assert.ok(!readDoors(row.slice(0, -1) + '2'))
+  peer.match(readDoors(row), true)
+  assert.ok(b.strandSpan && b.surveyOn && b.strandLatch)
+  peer.match(readDoors(row.slice(0, -2)), true)
+  assert.ok(b.strandLatch && !b.strandSpan && !b.surveyOn)
+})

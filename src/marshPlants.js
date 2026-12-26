@@ -1,7 +1,9 @@
 import * as T from 'three'
+import { story } from './gameMode.js'
 import { bankClumps } from './marshAlders.js'
 import { landingAlders } from './landingAlders.js'
 import { marshBed, marshDeck, marshDepth, marshLevel, meadowMargin, winterReedHeight } from './railMarsh.js'
+import { crossing } from './wireCrossing.js'
 
 // The pool has a fringe of sedges, stands of upright stems in shallow
 // water, and a few taller reeds with russet heads. Leave irregular
@@ -324,7 +326,23 @@ export function marshGrowth(H, roads, streams, gardenPond) {
   return { stand, fringe, pond, shrubs: new Float64Array(shrubs), grass: new Float64Array(grass), stones: new Float64Array(stones) }
 }
 
-export function marshPlants(scene, season, H, { stand, fringe: sparse, pond: far }) {
+// The worker grows the same bank for both games. Cut back only the tall
+// willow on the two winch approaches before these stems are planted.
+function clearBanks(shrubs) {
+  const { west, east, z, half } = crossing
+  let n = 0
+  for (let i = 0; i < shrubs.length; i += 8) {
+    const x = shrubs[i]
+    if (x > west - 2 && x < east + 2 && Math.abs(shrubs[i + 2] - z) < half + 1.2) continue
+    if (n < i) shrubs.copyWithin(n, i, i + 8)
+    n += 8
+  }
+  return shrubs.subarray(0, n)
+}
+
+export function marshPlants(scene, season, H, growth) {
+  const { stand, fringe: sparse, pond: far } = growth
+  if (story()) growth.shrubs = clearBanks(growth.shrubs)
   function shape({ position, colour, bend, index }) {
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.BufferAttribute(position, 3))

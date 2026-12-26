@@ -29,25 +29,42 @@ for (const kind of ['hook', 'wire']) {
       for (const name of ['position', 'normal', 'color'])
         assert.ok(g.attributes[name].array.every(Number.isFinite))
     }
+    // The two loose finds stay put. Only the hand reel turns while casting.
+    const body = group.children[0]
+    const pose = () => body.children.map(o => o.quaternion.toArray())
+    const seated = pose()
+    body.traverseVisible(o => { if (o.isMesh) assert.ok(!o.material.isMeshBasicMaterial) })
     const old = { ...flow }
     try {
       flow.time = 2
       show(1)
       assert.deepEqual(bounds(group), grip)
       animate()
-      assert.notDeepEqual(bounds(group), grip)
-      assert.deepEqual(bounds(tool), rest)
-      flow.still = true
-      animate()
       assert.deepEqual(bounds(group), grip)
+      assert.deepEqual(pose(), seated)
+      group.userData.setActive(true)
+      assert.ok(shapes(group).length < shape.length)
+      assert.equal(shapes(tool).length, shape.length)
+      flow.still = false
+      animate()
+      const turned = pose()
+      assert.notDeepEqual(turned, seated)
+      assert.deepEqual(bounds(tool), rest)
+      const guide = strandMuzzle(group, kind)
+      const home = body.children.map(o => o.position.toArray())
+      group.userData.setActive(true, .5)
+      assert.notDeepEqual(body.children.map(o => o.position.toArray()), home)
+      close(guide, strandMuzzle(group, kind))
+      flow.still = true
+      flow.time = 3
+      animate()
+      assert.deepEqual(pose(), turned)
+      group.userData.setActive(false)
+      assert.deepEqual(body.children.map(o => o.position.toArray()), home)
+      assert.equal(shapes(group).length, shape.length)
     } finally {
       Object.assign(flow, old)
     }
-    group.userData.setActive(true)
-    assert.ok(shapes(group).length < shape.length)
-    assert.equal(shapes(tool).length, shape.length)
-    group.userData.setActive(false)
-    assert.equal(shapes(group).length, shape.length)
   })
 }
 
@@ -58,11 +75,14 @@ test('a shot pays out to its tip, including vertically down, and makes contact o
   assert.equal(scene.children.length, 0)
   update([{ ...shot, progress: .5 }], .3)
   const [cast] = scene.children
-  assert.ok(Math.abs(bounds(cast.children[0]).min.y - 4) < .001)
+  const [rope, , , , head] = cast.children
+  assert.ok(Math.abs(bounds(head).min.y - 4) < .001)
+  assert.ok(Math.abs(bounds(rope).min.y - head.getWorldPosition(new Vector3()).y) < .001)
   const count = shapes(scene).length
   update([shot], 1)
   assert.ok(shapes(scene).length > count)
-  assert.ok(Math.abs(bounds(cast.children[0]).min.y - 2) < .001)
+  assert.ok(Math.abs(bounds(head).min.y - 2) < .001)
+  assert.ok(Math.abs(bounds(rope).min.y - head.getWorldPosition(new Vector3()).y) < .001)
   update([], 2)
   assert.equal(shapes(scene).length, 0)
   update([shot, shot], 3)
@@ -96,7 +116,7 @@ test('wire rises two metres over the chord, with matching flight and stationary 
   assert.ok(bounds(line).max.y < 3.1)
 })
 
-test('the launch point follows the visible eye on desktop and portrait before the camera is drawn', async () => {
+test('the launch point follows the line guide on desktop and portrait before the camera is drawn', async () => {
   const { installCanvas } = await import('./pageParts.mjs')
   installCanvas()
   const { carryView } = await import('../src/carryHand.js')

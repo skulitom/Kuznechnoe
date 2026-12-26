@@ -131,6 +131,40 @@ test('the exterior is local, the mechanism is built once and Explore has no extr
   assert.equal(root.visible, false)
 })
 
+test('the selector meets the marked spot and the clock only moves when switched on', () => {
+  play('tuesday')
+  const scene = new T.Scene(), draw = foldRoomView(scene, false, () => {})
+  const s = { x, z: z - 1, mode: 'walk', foldOpen: true }
+  const visible = time => {
+    draw(s, time)
+    scene.updateMatrixWorld(true)
+    const parts = []
+    scene.traverseVisible(item => {
+      if (item.isMesh) parts.push(item)
+    })
+    return parts
+  }
+  const before = visible(0)
+  const ray = new T.Raycaster(new T.Vector3(x, foldButton.y, s.z), new T.Vector3(0, 0, 1))
+  const hit = ray.intersectObjects(before, false)[0]
+  assert.ok(Math.abs(hit.point.z - foldButton.z) < .006)
+  const pose = () => before.map(m => m.matrixWorld.toArray())
+  const atRest = pose()
+  visible(4)
+  assert.deepEqual(pose(), atRest)
+  s.foldOn = true
+  const moving = visible(5).filter(item => !before.includes(item))
+  assert.ok(moving.length)
+  const rotation = hit.object.rotation.z
+  const a = moving.map(m => m.rotation.z)
+  visible(6)
+  assert.ok(moving.some((m, i) => m.rotation.z < a[i]))
+  s.foldOn = false
+  assert.deepEqual(visible(7).length, before.length)
+  assert.notEqual(hit.object.rotation.z, rotation)
+  assert.deepEqual(pose(), atRest)
+})
+
 test('only a finished boundary impact brings a chair, and a later shot reuses it', () => {
   play('tuesday')
   const scene = new T.Scene(), draw = chairView(scene, true)
@@ -168,4 +202,25 @@ test('the control is visible to the action ray from a standing walker on either 
     assert.ok(play.fire())
     assert.ok(!s.foldOn)
   }
+})
+
+test('the dials anticipate a report and the far switch reverses the escapement', () => {
+  play('tuesday')
+  const scene = new T.Scene(), show = foldRoomView(scene, false, () => {})
+  const s = { x, z: z - 1.4, mode: 'walk', foldOpen: true }
+  const pose = t => {
+    show(s, t)
+    const angles = []
+    scene.traverseVisible(m => { if (m.isMesh) angles.push(m.rotation.z) })
+    return angles
+  }
+  const rest = pose(1)
+  s.quarryPulse = true
+  assert.equal(pose(1).filter((a, i) => a !== rest[i]).length, 2)
+  s.quarryPulse = false
+  assert.deepEqual(pose(1), rest)
+  s.foldOn = true
+  s.surveyOn = true
+  const before = pose(1)
+  assert.ok(pose(2).some((a, i) => a > before[i]))
 })

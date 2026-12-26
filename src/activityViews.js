@@ -3,6 +3,8 @@ import { foldRoomView, chairView } from './foldRoom.js'
 import { strandShots } from './strandPlay.js'
 import { strandKind } from './strandTools.js'
 import { strandView, strandMuzzle } from './strandModel.js'
+import { sightMarks } from './sightMarks.js'
+import { surveyBoxView } from './surveyBox.js'
 import { strandMarkers } from './strandMarkers.js'
 import { pickerView } from './pickerView.js'
 import { notesView } from './notes.js'
@@ -17,6 +19,8 @@ import { washView } from './washHands.js'
 // Only the story has the mushroom picker and the folding room. Leave their
 // meshes out of other visits.
 function storyViews(scene, camera, reduced, prepare, floor, picker) {
+  const showSight = sightMarks()
+  const showSurvey = surveyBoxView(scene, floor, prepare, reduced)
   const showRoom = foldRoomView(scene, reduced, prepare)
   const showChairs = chairView(scene, reduced)
   const showSites = strandMarkers(scene, floor, prepare, reduced)
@@ -25,6 +29,8 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
   return (state, time, others) => {
     showPicker(state, picker.pose)
     showRoom(state, time)
+    showSurvey(state, time)
+    showSight(state, camera, others)
     showSites(state, time, camera.position.y)
     const muzzle = state.cast && strandMuzzle(camera, strandKind(state.food))
     const shots = strandShots(state, others, camera.position, muzzle)

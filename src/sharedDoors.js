@@ -11,13 +11,15 @@ const sashes = Object.keys(casements)
 const doors = leaves.map(({ open, at }) => ({ open, at, out: /Open$/.test(open) && open.replace(/Open$/, 'Out') }))
 const row = new RegExp(`^[0-2]{${doors.length}}[01]{${sashes.length + lampNames.length}}$`)
 const regular = doors.length + sashes.length + lampNames.length
-const contacts = ['strandA', 'strandB', 'strandWire', 'strandLatch', 'foldOn']
+const contacts = ['strandA', 'strandB', 'strandWire', 'strandLatch', 'foldOn', 'strandSpan', 'surveyOn']
 const contact = i => story() && contacts[i - regular]
 const count = () => regular + (story() ? contacts.length : 0)
 export function readDoors(text) {
   if (typeof text !== 'string' || !row.test(text.slice(0, regular))) return
   if (text.length === regular) return text.padEnd(count(), '0')
-  if (text.length === count() && /^[01]+$/.test(text.slice(regular))) return text
+  // Earlier walks stored just the five contacts in the yard.
+  if ((text.length === count() || story() && text.length === regular + 5) && /^[01]+$/.test(text.slice(regular)))
+    return text.padEnd(count(), '0')
 }
 export function readDoor(text) {
   const parts = /^(\d{1,2}) ([0-2])$/.exec(text), i = Number(parts?.[1]), way = Number(parts?.[2])

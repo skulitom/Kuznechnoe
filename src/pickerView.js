@@ -52,7 +52,7 @@ export function exchangeFace(g, season, item, counts, seated = false) {
   disc(184, 268, 32, '#d9ad65')
   const kind = strandKind(item)
   if (kind) {
-    disc(184, 268, 29, kind === 'hook' ? '#35fff2' : '#ff619c')
+    disc(184, 268, 29, kind === 'hook' ? '#7096a1' : '#b05b42')
     disc(184, 268, 20, ink)
     g.fillStyle = paper
     if (seated) g.fillRect(172, 265, 24, 6)
@@ -66,7 +66,7 @@ export function exchangeFace(g, season, item, counts, seated = false) {
     ? [tr('Гриб сидячий', 'Sitting bolete'), tr('Не шевелитесь.', 'Hold still.'), tr('У вас ножка растёт.', 'You’re growing a stem.')]
     : kind === 'hook'
       ? [tr('Сморчок обратный', 'Backwards morel'), tr('Видите синее кольцо?', 'See the blue ring?'), tr('Это он вас соберёт.', 'It picks you.')]
-      : [tr('Дождевик парный', 'Paired puffball'), tr('Два розовых глаза.', 'Two pink eyes.'), tr('Вденьте нитку в один.', 'Thread either one.')])
+      : [tr('Дождевик парный', 'Paired puffball'), tr('Две красные шляпки.', 'Two red caps.'), tr('Дёрнете одну — встанут обе.', 'Pull one. Both stand up.')])
   const words = reply ? reply.slice(1) : !item
     ? crop ? [tr('Покажите гриб.', 'Show me a mushroom.'), tr('Шляпкой к уху.', 'Cap to your ear.')]
       : [tr('Грибы не отвечают.', 'No answer from the ceps.'), tr('Покажите прибор.', 'Show me your device.')]
@@ -97,7 +97,7 @@ const fieldNotes = [
   [['Опенку не звонить.', 'Трубку берёт вся родня.', 'До ужина не отделаться.'], ['Never ring a honey fungus.', 'The whole family picks up.', 'You’ll be there till supper.']],
   [['Просверлил две лунки.', 'В одну кашлянул.', 'Из другой пожелали здоровья.'], ['Drilled two holes in the ice.', 'Coughed into one.', 'The other said bless you.']],
 ]
-export function fieldSlip(g, season, seated = false) {
+export function fieldSlip(g, season, seated = false, recording = false) {
   g.fillStyle = paper
   g.fillRect(0, 0, 900, 600)
   g.fillStyle = '#476e8038'
@@ -109,10 +109,14 @@ export function fieldSlip(g, season, seated = false) {
   g.fillText(tr('ВТ   /   ЖУРНАЛ ВЫЗОВОВ', 'TUE   /   CALL LOG'), 101, 105)
   g.fillStyle = ink
   g.font = 'italic 52px Georgia, serif'
-  const note = seated ? [
+  const note = recording ? [
+    tr('Карьер «Ровное». Смена № 7.', 'Rovnoye quarry. Shift seven.'),
+    tr('Из гранита вынули образец.', 'They took a sample of granite.'),
+    tr('Мой почерк. Изнутри.', 'My handwriting. On the inside.'),
+  ] : seated ? [
     tr('В 7:20 звонил стул.', 'A chair rang at 7:20.'),
     tr('Спрашивал вас по росту.', 'Asked for you by height.'),
-    tr('Сказал, что вас нет дома.', 'I said you were out.'),
+    tr('Перезвонить на карьер «Ровное».', 'Call back at Rovnoye quarry.'),
   ] : fieldNotes[season][Number(english)]
   for (let i = 0; i < 3; i++) g.fillText(note[i], 96, 223 + 116 * i, 755)
   g.font = 'italic bold 52px Georgia, serif'
@@ -136,7 +140,7 @@ export function pickerView(scene, ground, prepare) {
     back.colorSpace = T.SRGBColorSpace
     back.anisotropy = 4
     paint = (...args) => {
-      fieldSlip(slip.getContext('2d'), args[0], args[3])
+      fieldSlip(slip.getContext('2d'), args[0], args[3], args[4])
       back.needsUpdate = true
       exchangeFace(canvas.getContext('2d'), ...args)
       map.needsUpdate = true
@@ -178,10 +182,10 @@ export function pickerView(scene, ground, prepare) {
     man.userData.pose(pose.time, pose.interest, pose.point, !!item)
     post.position.set(at.board.x, ground(at.board.x, at.board.z), at.board.z)
     post.rotation.y = at.yaw
-    const key = [s.season, s.timeOfDay, s.weather, item, s.foldOn, english].join()
+    const key = [s.season, s.timeOfDay, s.weather, item, s.foldOn, s.surveyOn, english].join()
     if (stamp !== key) {
       stamp = key
-      paint(s.season, item, groups(s), s.foldOn)
+      paint(s.season, item, groups(s), s.foldOn, s.surveyOn)
     }
   }
 }

@@ -12,17 +12,16 @@ function chime(wave, at, hertz, level, decay) {
   }
 }
 
-// A flexible filament unwinding. The two pitches cross, with a click at
-// the narrowest part. Reversing the movement winds it back up.
+// Spring latch, geared drum and a short scrape through a porcelain guide.
 function filament(w, r, reverse) {
-  let a = 0, b = 0
-  for (let i = 0; i < w.length; i++) {
-    const t = i / w.length, u = reverse ? 1 - t : t
-    a += tau * (174 + 1500 * u ** 3) / rate
-    b += tau * (246 + 640 * (1 - u) ** 2) / rate
-    w[i] = Math.sin(Math.PI * t) ** 1.6 * (.23 * Math.sin(a + .7 * Math.sin(2.7 * b)) + .18 * Math.sin(b))
+  const duration = w.length / rate
+  strike(w, rate, r, { at: .002, level: .48, modes: [[560, 1, 76], [1870, .55, 132]] })
+  puff(w, rate, r, { at: .011, attack: .03, length: duration * .83, decay: 7, hertz: reverse ? 920 : 1620, rough: .41, level: .32 })
+  for (let i = 0; i < 10; i++) {
+    const t = i / 9, progress = reverse ? 1 - (1 - t) ** 1.6 : t ** 1.6
+    strike(w, rate, r, { at: .021 + duration * .7 * progress, level: i % 3 ? .14 : .23, modes: [[1320, 1, 219], [3150, .5, 310]] })
   }
-  strike(w, rate, r, { at: w.length / rate * (reverse ? .48 : .52), level: .4, modes: [[2100, 1, 135], [740, .45, 52]] })
+  strike(w, rate, r, { at: duration * .8, level: reverse ? .33 : .17, modes: [[490, 1, 80], [2640, .4, 117]] })
 }
 
 // Small sounds of picking, eating and throwing. Level close by, and how far

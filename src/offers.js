@@ -75,7 +75,7 @@ export function focusPosition(offer, project, width, height) {
 
 // These providers return the actual object in the world. Buying, throwing
 // things away and spending supplies still require the action button.
-const objects = new Set(['cat', 'animal', 'strand', 'find', 'plant', 'strip', 'tin'])
+const objects = new Set(['cat', 'animal', 'strand', 'shoes', 'dressings', 'find', 'plant', 'strip', 'tin'])
 function tappable(offer) {
   if (!offer?.at || !offer.what) return false
   const { kind, what, id } = offer
@@ -94,6 +94,7 @@ export function tappedOffer(offer, mark, { clientX, clientY }) {
 export function sameOffer(first, next) {
   if (!tappable(first) || !tappable(next) || first.kind !== next.kind) return false
   if (first.kind === 'action') return first.id === next.id
+  if (first.kind === 'strand' && first.what.act === 'rescue') return next.what.act === 'rescue' && first.what.slot === next.what.slot
   if (objects.has(first.kind)) return first.what === next.what
   // Seats and switches are calculated anew each time. A neighbour may have
   // taken this exact place on a bench, or already turned the light on.

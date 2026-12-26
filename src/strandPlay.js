@@ -1,15 +1,21 @@
 import { story } from './gameMode.js'
 import { foldButton, foldInside, foldRoom, foldStep } from './foldRoomPlan.js'
+import { rescueSites, reelBeside } from './strandRescue.js'
+import { surveyPoint } from './surveyPlan.js'
+import { bridgeEnds } from './wireCrossing.js'
 import { openGround } from './outskirts.js'
 import { reach, strandKind } from './strandTools.js'
-import { practiceRings, strandSites, wireEnds } from './strandSites.js'
+import { practiceRings, rescueRings, strandSites, wireEnds } from './strandSites.js'
 
 const { cos, sin, hypot, min, max } = Math
 const button = { ...foldButton, act: 'fold' }
+const outdoor = [...practiceRings, ...rescueRings, ...bridgeEnds, surveyPoint]
 const targets = [...strandSites, button]
-const operatedBy = { latch: 'hook', anchor: 'hook', wire: 'wire' }
+const operatedBy = { rescue: 'hook', latch: 'hook', anchor: 'hook', wire: 'wire', span: 'wire', survey: 'wire' }
 const landing = site => site.land.y ?? (site.powered ? foldRoom.balcony : foldRoom.y)
 const wire = { kind: 'wire', from: wireEnds[0], to: wireEnds[1], wire: true }
+const span = { kind: 'wire', from: bridgeEnds[0], to: bridgeEnds[1], wire: true }
+const arched = site => site?.act === 'wire' || site?.act === 'span' || site === surveyPoint
 const between = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 const clamp = u => max(0, min(1, u))
 
@@ -42,12 +48,16 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
   }
   function hand(site, d) {
     if (d > 2.5) return false
+    if (site === surveyPoint) return d <= 2
     if (site === button) return s.foldOpen && foldInside(s.x, s.z) && feet() < foldRoom.balcony
     if (site.act === 'latch') return feet() >= foldRoom.balcony - .12 && d <= 2.4
     return site.act === 'a' || site.act === 'b'
   }
   function available(site) {
     switch (site.act) {
+      case 'span': return !s.strandSpan
+      case 'rescue':
+      case 'survey': return true
       case 'a': return !s.strandA && !s.strandPower
       case 'b': return !s.strandB && !s.strandPower
       case 'wire': return !s.strandPower
@@ -60,41 +70,45 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
   }
   function target() {
     if (!free()) return
-    const yard = close()
-    if (!yard && !practiceRings.some(byRing)) return
-    const kind = strandKind(s.food), from = start(), c = cos(s.pitch)
+    const yard = close(), kind = strandKind(s.food)
+    const friendsInReach = kind === 'hook' && friends().awake?.length && rescueSites(s, player, friends().awake)
+    if (!yard && !friendsInReach?.length && !outdoor.some(byRing)) return
+    const fixed = yard ? targets : outdoor, from = start(), c = cos(s.pitch)
     let best, score = -1
-    for (const site of yard ? targets : practiceRings) {
+    for (const site of friendsInReach?.length ? fixed.concat(friendsInReach) : fixed) {
       const { act, x, y, z } = site, d = between(from, site)
       if (!d || !available(site)) continue
       const touch = hand(site, d)
       if (!touch && (!kind || kind !== operatedBy[act] || d > reach[kind])) continue
       const dot = (-(x - s.x) * sin(s.yaw) * c - (y - from.y) * sin(s.pitch) - (z - s.z) * cos(s.yaw) * c) / d
       if (dot < (touch ? .76 : cos(.067 + min(.26, .42 / d))) || dot <= score) continue
-      if (traceStrand(from, site, player.snowBlocked, act === 'wire').to !== site) continue
+      if (traceStrand(from, site, player.snowBlocked, !touch && arched(site)).to !== site) continue
       score = dot
       best = site
     }
     return best
   }
   function hit(site) {
+    if (site.act === 'rescue') reelBeside(site, s, player, friends().awake ?? [])
     if (site.act === 'a') s.strandA = true
     if (site.act === 'b') s.strandB = true
+    if (site === surveyPoint) s.surveyOn = !s.surveyOn
+    if (site.act === 'span') s.strandSpan = true
     if (site.act === 'wire') s.strandWire = true
     if (site.act === 'latch') s.strandLatch = true
     if (site === button && s.foldOpen) s.foldOn = !s.foldOn
     if (site.act === 'anchor' && (!site.powered || s.strandPower))
       player.reelTo(site.land, landing(site))
     sync()
-    if (site === button) sound('upend', site)
-    else if (site.act === 'wire' || site.act === 'anchor') sound('membrane', site, .65)
+    if (site === button || site === surveyPoint) sound('upend', site)
+    else if (arched(site) || site.act === 'anchor') sound('membrane', site, .65)
     else sound('clunk', site, .7)
     friends().moved(true)
   }
   function fire(expected) {
     if (!free()) return false
     const from = start(), kind = strandKind(s.food), site = target()
-    if (expected && expected !== site) return false
+    if (expected && expected !== site && !(site?.act === 'rescue' && expected.act === 'rescue' && site.slot === expected.slot)) return false
     if (site && hand(site, between(from, site))) {
       hit(site)
       return true
@@ -105,7 +119,7 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
     const { to, edge } = site ? { to: site } : traceStrand(from, miss, player.snowBlocked)
     const duration = .16 + between(from, to) / 54
     shot = { kind, site, edge, to, age: 0, duration }
-    s.cast = [to.x, to.y, to.z, 0, site?.act === 'wire' ? -2 : -1]
+    s.cast = [to.x, to.y, to.z, 0, arched(site) ? -2 : -1]
     sound(kind === 'wire' ? 'unspool' : 'windIn', s)
     friends().moved(true)
     return true
@@ -121,7 +135,7 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
     const near = s.mode === 'walk' && close()
     if (near || slide || bloom) foldStep(s, dt, reduced, friends().others, feet())
     if (!shot) return power !== s.strandPower || open !== s.foldOpen || slide !== s.foldSlide || bloom !== s.foldBloom ||
-      !reduced && s.mode === 'walk' && (near || !!strandKind(s.food) || practiceRings.some(byRing))
+      !reduced && s.mode === 'walk' && (near || !!strandKind(s.food) || outdoor.some(byRing))
     const { duration, site, edge, kind } = shot
     if (kind !== strandKind(s.food) || s.mode !== 'walk' || s.seat || player.climbing || between(start(), shot.to) > reach[kind] + 4) {
       clear()
@@ -152,6 +166,7 @@ export function strandShots(s, others, camera, muzzle) {
   const shots = []
   if (s.mode !== 'walk') return shots
   if (s.strandPower && hypot(s.x - foldRoom.x, s.z - foldRoom.z) < 96) shots.push(wire)
+  if (s.strandSpan && hypot(s.x - bridgeEnds[0].x, s.z - bridgeEnds[0].z) < 96) shots.push(span)
   function add(p, y) {
     const kind = strandKind(p.food)
     if (!kind || !p.cast) return

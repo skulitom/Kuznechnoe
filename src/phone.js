@@ -1,4 +1,8 @@
 import './phone.css'
+import { improvements } from './retrofit.js'
+import { careCard } from './aidView.js'
+import { story } from './gameMode.js'
+import { shoeRack, shoeNames, shoeNotes, canChangeShoes } from './shoes.js'
 import { winds } from './compass.js'
 import {
   Signal,
@@ -233,7 +237,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, fitDial, openDial, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
+export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, openDial, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -404,6 +408,36 @@ export function makePhone({ modal, dialog, icon, fitDial, openDial, bag, s, useL
   }
   // Ten numbered pockets, like the number row, and after them whatever has no number. A touchscreen
   // has no number row, so there it only shows what you carry.
+  function workshop() {
+    const id = bench?.()
+    if (!id) return ''
+    const glass = id === 'lens', fitted = bag.fitted(id)
+    const canFit = glass ? bag.lenses > 0 : bag.hasPair('felt')
+    const title = glass ? tr('Бинокль', 'Binoculars') : tr(...shoeNames.felt)
+    const missing = glass ? tr('Принесите бинокль.', 'Bring binoculars.') :
+      tr('Принесите тапочки из «Одежды +» на Юбилейной, 3.', 'Bring slippers from Odezhda + at 3 Yubileynaya.')
+    const label = glass ? tr('Нанести шкалу', 'Etch the lenses') : tr('Подшить сугробы', 'Sew in the snowdrifts')
+    return `<section class="item">
+      <div class="entry">${icon(fitted ? Check : Plug, 24)}<div><b>${title} · 7–20</b>
+      <small>${tr(...improvements[id])}</small>${canFit || fitted ? '' : `<small>${missing}</small>`}</div></div>
+      ${canFit && !fitted ? `<div class="itemActions"><button data-retrofit="${id}">${label}</button></div>` : ''}
+    </section>`
+  }
+  function footwear() {
+    if (!story()) return ''
+    const pairs = ['street', ...shoeRack.map(pair => pair.id)].filter(bag.hasPair)
+    const change = canChangeShoes(s)
+    const choices = pairs.map(id => {
+      const active = bag.shoes === id
+      return `<button data-shoes="${id}" aria-pressed="${active}" ${change ? '' : 'disabled'}>${active ? icon(Check, 15) : ''}${tr(...shoeNames[id])}</button>`
+    })
+    return `<section class="item footwear" aria-label="${tr('Обувь', 'Footwear')}">
+      <div class="entry">${icon(Footprints, 24)}<div><b>${tr(...shoeNames[bag.shoes])}</b>
+        <small>${tr(...shoeNotes[bag.shoes])}</small>
+        ${s.padded ? `<small>7–20 · ${tr(...improvements.felt)}</small>` : ''}</div></div>
+      ${pairs.length > 1 ? `<div class="itemActions">${choices.join('')}</div>` : ''}
+    </section>`
+  }
   function inventory() {
     const places = pockets(s, bag), keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
     const disabled = walking ? '' : 'disabled'
@@ -448,7 +482,8 @@ export function makePhone({ modal, dialog, icon, fitDial, openDial, bag, s, useL
       const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
       return `<div class="item">
       <div class="entry" ${paint(item)}>${icon(item.shape, 32)}
-        <div><b>${item.name}${item.count === null ? '' : ' × ' + item.count}</b><small>${item.use}</small></div>
+        <div><b>${item.name}${item.count === null ? '' : ' × ' + item.count}</b><small>${item.use}</small>
+        ${item.id === 'lens' && s.sighted ? `<small>7–20 · ${tr(...improvements.lens)}</small>` : ''}</div>
       </div>${deck ? player(disabled) : item.id === dialId ? socketRows(bag, icon, disabled) : ''}
       <div class="itemActions">
         ${none ? '' : `<button class="take" data-hold="${item.id}" ${disabled}>${item.held
@@ -464,8 +499,9 @@ export function makePhone({ modal, dialog, icon, fitDial, openDial, bag, s, useL
     const loose = keyed ? places.filter(i => !i.key) : places
     const note = !walking ? tr('Предметы можно взять в руки на прогулке.', 'You can take items in hand on a walk.')
       : keyed ? tr('Чтобы сменить цифру, перетащите предмет в другую ячейку или нажмите новую.', 'To change an item’s number, drag it to another slot or press the new number.') : ''
-    return `<div class="slots ${keyed ? '' : 'loose'}">${(keyed ? Array.from(slotKeys, key => tile(key, places.find(i => i.key === key))) : []).join('')}${loose.map(i => tile('', i)).join('')}</div>
-      ${card}${kinds}${note && `<small class="slotHint">${note}</small>`}`
+    const care = careCard(s, aid, icon), urgent = s.stuck || aid && aid.status().health < 100
+    return `${urgent ? care : ''}${workshop()}<div class="slots ${keyed ? '' : 'loose'}">${(keyed ? Array.from(slotKeys, key => tile(key, places.find(i => i.key === key))) : []).join('')}${loose.map(i => tile('', i)).join('')}</div>
+      ${card}${kinds}${footwear()}${urgent ? '' : care}${note && `<small class="slotHint">${note}</small>`}`
   }
   function cheats() {
     const km = (quarryDistance(s.x, s.z) / 1000).toLocaleString(english ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 })
@@ -675,6 +711,21 @@ export function makePhone({ modal, dialog, icon, fitDial, openDial, bag, s, useL
         root.querySelector('.phoneList').scrollTop = scrollTop
         return root.querySelector('.phoneList .item')?.scrollIntoView({ block: 'nearest' })
       }
+      if (b.hasAttribute('data-bandage')) {
+        if (aid?.bandage()) refresh()
+        return
+      }
+      if (b.dataset.retrofit) {
+        retrofit(b.dataset.retrofit)
+        return refresh()
+      }
+      if (b.dataset.shoes) {
+        if (!canChangeShoes(s) || !bag.wear(b.dataset.shoes)) return
+        const { scrollTop } = root.querySelector('.phoneList')
+        render('inventory', '[data-shoes][aria-pressed=true]')
+        root.querySelector('.phoneList').scrollTop = scrollTop
+        return
+      }
       if (b.dataset.put) {
         putDown(b.dataset.put)
         return refresh()
@@ -732,7 +783,7 @@ export function makePhone({ modal, dialog, icon, fitDial, openDial, bag, s, useL
   function refresh() {
     if (!isOpen() || page !== 'inventory') return
     const list = modal.querySelector('.phoneList'), from = list.contains(document.activeElement) && document.activeElement
-    const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold'].includes(key)) || [], { scrollTop } = list
+    const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes'].includes(key)) || [], { scrollTop } = list
     render('inventory')
     const now = modal.querySelector('.phoneList')
     now.scrollTop = scrollTop

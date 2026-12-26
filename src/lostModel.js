@@ -11,6 +11,8 @@ import { isTape, tapeNumber } from './tapeList.js'
 import { cassetteModel, tapeSize } from './tapeModel.js'
 import { dialId } from './dialPlan.js'
 import { strandKind } from './strandTools.js'
+import { story } from './gameMode.js'
+import { strandRest } from './strandRest.js'
 import { strandModel } from './strandModel.js'
 import { mapperId } from './mapperPlan.js'
 import { dialGlow, dialModel } from './dialModel.js'
@@ -42,7 +44,7 @@ export const lostModels = { thermos, whistle, 'flask-tea': cup, [sledId]: sled, 
 // All of them where they were left, for as long as this player has none.
 export function lostView(scene, reduced = false) {
   const shown = new Map()
-  function model({ id, flat }) {
+  function model({ id, flat, up }) {
     const group = new T.Group(), inner = new T.Group()
     group.add(inner)
     if (id === 'backpack') {
@@ -64,7 +66,8 @@ export function lostView(scene, reduced = false) {
     } else if (strandKind(id)) {
       const tool = strandModel(strandKind(id))
       group.userData.tick = tool.userData.tick
-      inner.add(tool)
+      group.userData.tool = tool
+      inner.add(strandRest(strandKind(id), up), tool)
     } else if (id === dialId) {
       inner.add(dialModel(), group.userData.glow = dialGlow())
     } else if (id === mapperId) {
@@ -81,7 +84,10 @@ export function lostView(scene, reduced = false) {
   }
   return (spots, eye, gone, time) => {
     for (const spot of spots) {
-      const { id, x, y, z, a, tip = 0, bank = 0 } = spot, near = !gone(id, spot) && !!eye && Math.hypot(x - eye.x, z - eye.z) < 60
+      const { id, x, y, z, a, tip = 0, bank = 0 } = spot
+      const nearby = !!eye && Math.hypot(x - eye.x, z - eye.z) < 60
+      const available = nearby && !gone(id, spot)
+      const near = available || (nearby && story() && !!strandKind(id))
       let it = shown.get(spot)
       if (near && !it) {
         shown.set(spot, it = model(spot))
@@ -90,7 +96,10 @@ export function lostView(scene, reduced = false) {
         scene.add(it)
       }
       if (it) it.visible = near
-      if (near) it.userData.tick?.(time, reduced)
+      if (near && it.userData.tool) {
+        it.userData.tool.visible = available
+        if (available) it.userData.tick(time, reduced)
+      }
       if (near) it.userData.glow?.userData.shine(time, Math.hypot(x - eye.x, z - eye.z))
     }
   }

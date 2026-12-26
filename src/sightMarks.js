@@ -1,0 +1,145 @@
+import { Vector3 } from 'three'
+import { story } from './gameMode.js'
+import { tr } from './language.js'
+import { practiceRings, rescueRings, strandSites } from './strandSites.js'
+import { surveyPoint } from './surveyPlan.js'
+import { bridgeEnds, bridgeFloor, crossing } from './wireCrossing.js'
+
+const centre = (crossing.west + crossing.east) / 2
+const bridge = { x: centre, y: bridgeFloor(centre, crossing.z), z: crossing.z }
+const rings = [...practiceRings, ...rescueRings, ...strandSites.filter(p => p.act === 'anchor')]
+const posts = strandSites.filter(p => p.act === 'wire')
+const raised = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.target && story()
+
+// Use the final lens, including zoom and roll. The fog can bring even the
+// camera's far plane in close. Only the bearing and the range matter here.
+export function sightReadings(s, camera, others, width, height) {
+  if (!raised(s)) return []
+  const candidates = [], readings = [], at = new Vector3()
+  camera.updateWorldMatrix(true, false)
+  function mark(point, kind, lift = 0) {
+    at.set(point.x, point.y + lift, point.z).applyMatrix4(camera.matrixWorldInverse)
+    const distance = at.length()
+    if (!(at.z < 0 && distance >= 5 && distance <= 320)) return
+    if (kind === 'friend' && distance < 60) return
+    at.applyMatrix4(camera.projectionMatrix)
+    const radius = at.x ** 2 + at.y ** 2
+    if (radius > .91 ** 2) return
+    const x = Math.round((1 + at.x) * width / 2), y = Math.round((1 - at.y) * height / 2)
+    if (x < 44 || x > width - 44 || y < 16 || y > height - 44) return
+    candidates.push({ kind, metres: Math.round(distance), x, y, radius })
+  }
+  for (const ring of rings) if (!ring.powered || s.strandPower) mark(ring, 'ring')
+  if (!s.strandPower) for (const post of posts) mark(post, 'post')
+  if (s.strandSpan) mark(bridge, 'bridge')
+  else for (const post of bridgeEnds) mark(post, 'post')
+  mark(surveyPoint, 'dial')
+  if (!s.hid) for (const p of others ?? []) {
+    if (!p.hid) mark(p, p.weak || p.sore > 1 ? 'help' : 'friend', 1)
+  }
+  candidates.sort((a, b) => (b.kind === 'help') - (a.kind === 'help') || a.radius - b.radius || a.metres - b.metres)
+  for (const reading of candidates) {
+    if (readings.some(m => Math.abs(m.x - reading.x) < 94 && Math.abs(m.y - reading.y) < 64)) continue
+    readings.push(reading)
+    if (readings.length === 3) break
+  }
+  return readings
+}
+
+// Small pieces of etched glass slide over the view. Only changing the
+// inscription or the scale requires drawing one again.
+function glass(w, h) {
+  const canvas = document.createElement('canvas')
+  canvas.setAttribute('aria-hidden', 'true')
+  canvas.width = w * 2
+  canvas.height = h * 2
+  canvas.style.cssText = 'width:' + w + 'px;height:' + h + 'px;pointer-events:none;opacity:.88'
+  const c = canvas.getContext('2d')
+  c.scale(2, 2)
+  c.translate(w / 2, 14)
+  c.lineCap = c.lineJoin = 'round'
+  c.textAlign = 'center'
+  document.getElementById('shade').append(canvas)
+  let previous, lastX, lastY
+  return (x, y, key, paint) => {
+    if (canvas.hidden !== !key) canvas.hidden = !key
+    if (!key) return
+    if (lastX !== x || lastY !== y) {
+      canvas.style.transform = 'translate(' + (x - w / 2) + 'px,' + (y - 14) + 'px)'
+      lastX = x
+      lastY = y
+    }
+    if (key === previous) return
+    previous = key
+    c.clearRect(-w / 2, -14, w, h)
+    for (const edge of [true, false]) {
+      c.strokeStyle = c.fillStyle = edge ? '#fff9e9c4' : '#1a211f'
+      c.lineWidth = edge ? 3.6 : 1.6
+      paint(c, (str, x, y) => edge ? c.strokeText(str, x, y) : c.fillText(str, x, y))
+    }
+  }
+}
+
+const symbols = {
+  ring: 'M0 -8V-5M0 -5A5 5 0 1 0 .1 -5M0 5V8',
+  post: 'M0 -8V7M-5 -4H5M-5 0H5M-5 4H5',
+  bridge: 'M-7 0H7M-5 -5V6M5 -5V6M-5 -5Q0 -2 5 -5',
+  dial: 'M0 -6A6 6 0 1 0 .1 -6M0 -3V0L3 2',
+  friend: 'M0 -7A2.7 2.7 0 1 0 .1 -7M-5 6Q-5 1 0 1T5 6',
+  help: 'M-2 -6H2V-2H6V2H2V6H-2V2H-6V-2H-2Z',
+}
+function engrave(c, text, kind, distance) {
+  c.stroke(new Path2D('M-23 0H-8M8 0H23M-8 -3V3M8 -3V3'))
+  c.save()
+  c.translate(-24, 23)
+  c.stroke(new Path2D(symbols[kind]))
+  c.restore()
+  c.font = 'bold 14px monospace'
+  text(distance, 9, 28)
+}
+
+// Keep the minor divisions apart as the lens changes. Focal length here
+// is measured along the ray to the middle of the scale, below the centre.
+function ruler(c, text, focal) {
+  const step = [1, 2, 5, 10, 20, 50, 100].find(gap => gap * focal >= 8000) ?? 100
+  c.font = 'bold 12px monospace'
+  c.beginPath()
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i <= 10; i++) {
+      const x = sign * focal * Math.tan(step * i / 1000)
+      if (Math.abs(x) > 130) break
+      c.moveTo(0, 0)
+      c.lineTo(x, 0)
+      c.lineTo(x, i % 5 ? 4 : 9)
+      if (i && i % 5 === 0) text(String(i * step), x, 23)
+    }
+  }
+  text(tr('мрад', 'mrad'), 0, 23)
+  c.stroke()
+}
+
+export function sightMarks() {
+  const plates = []
+  let scale
+  return (s, camera, others) => {
+    if (!raised(s)) {
+      if (scale) {
+        scale()
+        for (const plate of plates) plate()
+      }
+      return
+    }
+    const w = innerWidth, h = innerHeight, cx = Math.round(w / 2), cy = Math.round(h * .73)
+    const readings = sightReadings(s, camera, others, w, h)
+    for (const [i, { x, y, metres, kind }] of readings.entries()) {
+      const distance = metres + tr(' м', ' m')
+      const place = plates[i] ??= glass(86, 56)
+      place(x, y, kind + distance, (c, text) => engrave(c, text, kind, distance))
+    }
+    for (let i = readings.length; i < plates.length; i++) plates[i]()
+    scale ??= glass(296, 44)
+    if (readings.some(m => Math.abs(m.x - cx) < 190 && Math.abs(m.y - cy) < 58)) return scale()
+    const focal = Math.round(Math.hypot(h * camera.projectionMatrix.elements[5] / 2, cy - h / 2))
+    scale(cx, cy, focal + tr('мрад', 'mrad'), (c, text) => ruler(c, text, focal))
+  }
+}
