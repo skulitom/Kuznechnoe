@@ -275,15 +275,18 @@ test('turns in the supermarket skip only stock outside the view or behind solid 
   scene.updateMatrixWorld()
   const stock = meshes.filter(m => m.isInstancedMesh && Object.hasOwn(m, 'onBeforeRender'))
   const frame = stock.find(m => !m.name && m.geometry.type === 'BoxGeometry')
-  const matrix = new THREE.Matrix4(), box = new THREE.Box3(), walls = []
+  const matrix = new THREE.Matrix4(), box = new THREE.Box3(), walls = [], lining = []
   // Find the opaque boards in the actual rendered fixtures, independently
   // of the shelf visibility calculation.
   for (let i = 0; i < frame.count; i++) {
     frame.getMatrixAt(i, matrix)
     if (Math.abs(matrix.elements[0] - .073) < 1e-5 && matrix.elements[10] > 6)
       walls.push(frame.geometry.boundingBox.clone().applyMatrix4(matrix))
+    if (matrix.elements[5] > 4.8 && Math.max(matrix.elements[0], matrix.elements[10]) > 15)
+      lining.push(frame.geometry.boundingBox.clone().applyMatrix4(matrix))
   }
   assert.ok(walls.length >= 7)
+  assert.equal(lining.length, 4)
   const camera = new THREE.PerspectiveCamera(74, 16 / 9, .12, 1200)
   const eye = new THREE.Vector3(), ray = new THREE.Ray(eye), hit = new THREE.Vector3()
   function covers(wall) {
@@ -320,7 +323,7 @@ test('turns in the supermarket skip only stock outside the view or behind solid 
         mesh.getMatrixAt(i, matrix)
         box.copy(geometry.boundingBox).applyMatrix4(matrix)
         if (!frustum.intersectsBox(box)) continue
-        assert.ok(occlusion && walls.some(covers), 'visible ' + mesh.name + ' ' + i)
+        assert.ok(occlusion && (walls.some(covers) || lining.some(covers)), 'visible ' + mesh.name + ' ' + i)
       }
       mesh.onAfterRender()
       assert.equal(mesh.count, count)
@@ -329,12 +332,30 @@ test('turns in the supermarket skip only stock outside the view or behind solid 
     return skipped
   }
   const cold = check(1.7, 1.77, .3, 0, 0, 1, false)
+  const rear = [10, 1.77, 22, Math.PI]
+  const coldStreet = check(...rear, 0, 1, false)
+  renderer.software = true
+  const firstStreet = check(...rear)
+  assert.ok(firstStreet - coldStreet > 1.4e6)
+  renderer.software = false
   renderer.renderBufferDirect(camera, scene, frame.geometry, frame.material, frame, null)
   const ready = check(1.7, 1.77, .3, 0)
   assert.ok(ready > cold && ready > 900000)
   assert.ok(check(12.9, 1.77, 10, -Math.PI / 2) > 900000)
   check(12.9, 1.12, 10, Math.PI / 2, -.32, 3)
   check(8, 2.55, 10, -.7, -.22, 1, false)
+  assert.equal(check(...rear), firstStreet)
+  assert.ok(check(-6, 1.77, 8, -Math.PI / 2) > 1.4e6)
+  assert.ok(check(33, 1.77, 8, Math.PI / 2) > 1.4e6)
+  assert.ok(check(19, 1.77, -5, 0) > 1.4e6)
+  // Look through the actual doorway, then move so close that the near
+  // plane can cut the wall. No corner of a visible pack may disappear.
+  check(1.7, 1.77, -5, 0)
+  check(1.7, 1.12, -3.2, -.36, .13, 2)
+  check(1.7, 1.77, -.16, -.45)
+  scene.matrixWorldAutoUpdate = false
+  assert.equal(check(...rear), 0, 'one-pixel canvas preparation')
+  scene.matrixWorldAutoUpdate = true
   target = {}
   assert.equal(check(1.7, 1.77, .3, 0), 0, 'warm-up and reflected views keep every instance')
 })

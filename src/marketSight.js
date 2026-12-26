@@ -1,4 +1,5 @@
 import { Box3, Frustum, Matrix4, Sphere, Vector3 } from 'three'
+import { rear, salesEnd } from './marketPlan.js'
 import { alreadyDrawn } from './sameAgain.js'
 
 // The shelves are filled in order, so neighbours in each instance buffer
@@ -48,6 +49,25 @@ function behind({ min, max }, { x, y, z }, clearance, backs) {
   return false
 }
 
+// The four solid linings in salesFloor enclose the stock. Keep a margin
+// inside them and treat the glazed entrance as open from floor to ceiling.
+// Local Z points out of the shop. Only use the walls when the whole near
+// plane is outside and neither end of the sight line can pass over or under.
+const room = new Box3(new Vector3(.25, 0, -rear + .05), new Vector3(salesEnd - .05, 4.8, -.2))
+const entrance = new Box3(new Vector3(0, 0, -.2), new Vector3(3.3, 4.8, 0))
+function outside({ x, y, z }, clearance) {
+  return y > room.min.y && y < room.max.y &&
+    (x < -clearance || x > salesEnd + .2 + clearance || z < -rear - .2 - clearance || z > clearance)
+}
+
+// Project the ends of a run onto the front wall. Even with the entrance
+// in view, a ray to a shelf around the corner has to hit the cladding.
+function missesEntrance({ min, max }, { x, z }) {
+  const near = (z + .126) / (z - max.z), far = (z + .126) / (z - min.z)
+  return x + Math.min(near * (min.x - x), far * (min.x - x)) > entrance.max.x ||
+    x + Math.max(near * (max.x - x), far * (max.x - x)) < entrance.min.x
+}
+
 export function* marketSight(stock, fixtures, backs) {
   const view = new Matrix4(), inverse = new Matrix4(), frustum = new Frustum(), eye = new Vector3()
   for (const mesh of stock) {
@@ -58,23 +78,31 @@ export function* marketSight(stock, fixtures, backs) {
       runs(mesh, sections, whole, i, Math.min(i + 512, mesh.count))
     }
     mesh.boundingSphere = whole.getBoundingSphere(new Sphere())
+    const enclosed = room.containsBox(whole)
     let full
     // Only trim the tail. No new draws, reordering or uploads, and each
     // item still has its original place for the hand and the price tag.
     mesh.onBeforeRender = (renderer, scene, camera) => {
       full = mesh.count
-      if (!camera.isPerspectiveCamera || renderer.getRenderTarget() || scene.overrideMaterial) return
+      if (!camera.isPerspectiveCamera || renderer.getRenderTarget() || scene.overrideMaterial || !scene.matrixWorldAutoUpdate) return
       view.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld)
       eye.setFromMatrixPosition(inverse.copy(view).invert())
       const lens = camera.projectionMatrix.elements
       frustum.setFromProjectionMatrix(view.premultiply(camera.projectionMatrix), camera.coordinateSystem, camera.reversedDepth)
       const clearance = .05 + camera.near * Math.hypot(1, (1 + Math.abs(lens[8])) / lens[0], (1 + Math.abs(lens[9])) / lens[5])
+      // On software all programs are required from the first picture.
+      // Elsewhere a wall may still be waiting for its shader.
       const solid = mesh !== fixtures && fixtures.visible && fixtures.material.visible &&
-        fixtures.layers.test(camera.layers) && alreadyDrawn(renderer, fixtures)
+        fixtures.layers.test(camera.layers) && (renderer.software || alreadyDrawn(renderer, fixtures))
+      const street = solid && enclosed && outside(eye, clearance)
+      if (street && (eye.z <= -.126 || !frustum.intersectsBox(entrance) || missesEntrance(whole, eye))) {
+        mesh.count = 0
+        return
+      }
       for (let i = sections.length - 1; i >= 0; i--) {
         const box = sections[i]
         if (box.start >= full) continue
-        if (frustum.intersectsBox(box) && !(solid && behind(box, eye, clearance, backs))) break
+        if (frustum.intersectsBox(box) && !(street && missesEntrance(box, eye)) && !(solid && behind(box, eye, clearance, backs))) break
         mesh.count = box.start
       }
     }
