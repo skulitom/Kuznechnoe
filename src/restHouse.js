@@ -144,8 +144,13 @@ export function restHouseArt(surface) {
       for (let i = 0; i < 26; i++) blot(x + 20 + random() * (w - 40), y + 20 + random() * (h - 40), 10 + random() * 36, 6 + random() * 40, '#8b939720')
       rect(x + 151, y + 7, 4, h - 7, '#5f6567')
       rect(x + 155, y + 7, 2, h - 7, '#e5e8e8')
-      rect(x + 134, y + 176, 9, 34, '#4d5254')
-      rect(x + 128, y + 188, 20, 6, '#33383a')
+      // The lock and lever stand proud of the leaf. Rub through the paint
+      // around them and where boots scuff the lower edge.
+      for (let i = 0; i < 46; i++) {
+        const u = x + 14 + random() * 210
+        rect(u, y + h - 6 - 28 * random() ** 3, 2 + 9 * random(), 1, '#78787770')
+      }
+      blot(x + 138, y + 190, 13, 20, '#767c7d45')
       rect(x + 62, y + 116, 42, 56, '#eceee9')
       for (let i = 0; i < 6; i++) rect(x + 68, y + 124 + i * 7, 29, 2, '#6b6f70')
     }
@@ -158,6 +163,59 @@ export function restHouseArt(surface) {
       rect(x + w - 30, y + 176, 10, 30, '#363b3d')
     }
   })
+}
+
+const canopy = [tower.right, 16.75], shelter = 3.16, landing = porch.top - groundLevel
+
+// Sheet-metal canopy and double steel door beside the stair tower. The slope
+// and the split of the door follow the drive view. Fold spacing, hinges and
+// the wear on the leading edges of the concrete are estimated.
+export function restPorch({ local, box }, solid, tops, rod) {
+  const reach = 1.62, [near, far] = canopy, peak = 4.06, foot = 3.27
+  const slope = u => peak - (peak - foot) * (u - near) / (far + .06 - near)
+  tops.face([local(near, peak, reach), local(far + .06, foot, reach), local(far + .06, foot, 0), local(near, peak, 0)], 0x9aa0a1)
+  solid.face([local(near, shelter, reach), local(far, shelter, reach), local(far, shelter, 0), local(near, shelter, 0)], 0xaeb2b0)
+  solid.face([local(far, shelter, reach), local(far, shelter, 0), local(far, slope(far), 0), local(far, slope(far), reach)], 0xb4b9b9)
+  // The sheet returns over its neighbour at each joint.
+  const sheets = 11, run = (far - near) / sheets
+  for (let i = 0; i < sheets; i++) {
+    const l = near + run * i, r = l + run
+    const face = (x, d) => [local(x, shelter, d), local(x, slope(x), d)]
+    const [a, b] = face(l, reach), [c, d] = face(r - .018, reach), [e, f] = face(r, reach + .018)
+    solid.face([a, c, d, b], i % 3 ? 0xc3c8c8 : 0xbec4c5)
+    solid.face([c, e, f, d], 0xd2d7d8)
+    const [g, h] = face(r, reach)
+    solid.face([e, g, h, f], 0x777d7d)
+  }
+  box((near + far) / 2, shelter, reach, far - near, .05, .063, 0x92999a)
+  rod(local(near, peak, reach), local(far + .06, foot, reach), .028, 0x6a6f70)
+  for (const w of [.4, .8, 1.2]) rod(local(near, peak, w), local(far + .06, foot, w), .014, 0x7e8383)
+
+  const centre = (door[0] + door[1]) / 2, width = door[1] - door[0]
+  // Use the seam and latch positions on tiles.door.
+  const fromSheet = x => door[0] + width * (x - 1) / (tiles.door[2] - 2)
+  for (const k of [-1, 1]) {
+    const edge = centre + k * (width / 2 - .021)
+    box(edge, landing + 1.05, -.065, .042, 2.1, .1, 0x8f9496)
+    for (const y of [.34, 1.78]) rod(local(edge - k * .024, landing + y - .06, -.063), local(edge - k * .024, landing + y + .06, -.063), .016, 0x6f7778)
+  }
+  box(centre, landing + 2.08, -.065, width - .084, .04, .1, 0x8f9496)
+  box(centre, landing + .015, -.047, width - .084, .03, .156, 0x797973)
+  box(fromSheet(153), landing + 1.045, -.101, .024, 2.03, .03, 0x959c9c)
+  const x = fromSheet(138), y = landing + 1
+  box(x, y - .018, -.1, .055, .2, .027, 0x4d5254)
+  rod(local(x, y, -.1), local(x, y, -.022), .018, 0x33383a)
+  rod(local(x + .01, y, -.022), local(x - .128, y, -.022), .014, 0x44494a)
+
+  // Keep the walking surface at porchLevel, including the landing.
+  const stairs = porch.right - porch.left, midway = (porch.left + porch.right) / 2
+  for (let k = 0; k <= porch.treads; k++) {
+    const depth = k ? porch.run : porch.landing
+    const w = k ? porch.landing + (k - .5) * depth : depth / 2
+    const top = porchLevel(w) - groundLevel
+    box(midway, top - .545, w, stairs, 1, depth, 0x928f84)
+    box(midway, top - .024, w + .007, stairs + .016, .048, depth + .014, k % 2 ? 0xaaa798 : 0xb0ada0)
+  }
 }
 
 export function restHouse({
@@ -231,14 +289,11 @@ export function restHouse({
   const { left, right, out, brick: brickTop } = tower
   const [low, high] = frontWindows.map((centres, floor) => windows(main, centres, floor))
   const beside = (holes, l, r) => holes.filter(([a, b]) => a > l && b < r)
-  const canopy = [right, 16.75]
-  const shelter = 3.16
   wall(main, 0, left, plinth, storey, beside(low, 0, left))
   wall(main, 0, left, storey, eaves, beside(high, 0, left))
   wall(main, right, L, storey, eaves, beside(high, right, L))
   wall(main, canopy[1], L, plinth, storey, beside(low, canopy[1], L))
   wall(main, ...canopy, shelter, storey)
-  const landing = porch.top - groundLevel
   const doorway = [...door, landing, landing + 2.1]
   wall(main, ...canopy, plinth, shelter, [doorway], paint)
   art.face(quad(main, ...doorway, -recess), 0xffffff, part(tiles.door))
@@ -346,20 +401,7 @@ export function restHouse({
   tops.face(skirt, red)
   nose.box(middle, brickTop - 0.06, 0.18, width + 0.24, 0.09, 0.36, 0x6b2329)
 
-  // Sheet-metal canopy leaning against the tower above a concrete landing.
-  const reach = 1.62, [near, far] = canopy, peak = 4.06, foot = 3.27
-  tops.face([local(near, peak, reach), local(far + 0.06, foot, reach), local(far + 0.06, foot, 0), local(near, peak, 0)], 0x9aa0a1)
-  solid.face([local(near, shelter, reach), local(far, shelter, reach), local(far, foot, reach), local(near, peak, reach)], 0xc3c8c8)
-  solid.face([local(near, shelter, reach), local(far, shelter, reach), local(far, shelter, 0), local(near, shelter, 0)], 0xaeb2b0)
-  solid.face([local(far, shelter, reach), local(far, shelter, 0), local(far, foot, 0), local(far, foot, reach)], 0xb4b9b9)
-  rod(local(near, peak, reach), local(far + 0.06, foot, reach), 0.022, 0x6a6f70)
-  const stairs = porch.right - porch.left, midway = (porch.left + porch.right) / 2
-  box(midway, landing - 0.6, porch.landing / 2, stairs, 1.2, porch.landing, 0x9c988b)
-  for (let k = 1; k <= porch.treads; k++) {
-    const y = porchLevel(porch.landing + (k - 0.5) * porch.run) - groundLevel
-    box(midway, y - 0.5, porch.landing + (k - 0.5) * porch.run, stairs, 1, porch.run - 0.004, k % 2 ? 0x8f8b7e : 0xa29e92)
-  }
-  rod(local(door[1] - 0.52, landing + 1.02, -recess), local(door[1] - 0.52, landing + 1.02, -recess + 0.07), 0.016, 0x53585a)
+  restPorch(main, solid, tops, rod)
 
   // Small gabled canopy at the grey side door on the back wall.
   {
@@ -396,7 +438,14 @@ export function restHouse({
       const t = min((r - 0.02 - origin[0]) / max(1e-6, cos(a)), (hi - 0.02 - origin[1]) / max(1e-6, sin(a)))
       return [origin[0] + t * cos(a), origin[1] + t * sin(a)]
     }
-    for (let k = 0; k <= 9; k++) {
+    // Weld the fan to its perimeter, with the ends of each rail in the brick.
+    for (const y of [origin[1], hi - .02]) {
+      rod(local(l - .024, y, w), local(r + .024, y, w), .014, white)
+      for (const x of [l - .024, r + .024]) box(x, y, .017, .046, .066, .046, white)
+    }
+    for (const x of [origin[0], r - .02])
+      rod(local(x, origin[1], w), local(x, hi - .02, w), .014, white)
+    for (let k = 1; k < 9; k++) {
       const [u, y] = tip(k * PI / 18)
       rod(local(...origin, w), local(u, y, w), 0.009, 0xe4e6e0)
     }
