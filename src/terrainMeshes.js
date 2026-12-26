@@ -33,7 +33,7 @@ function terrainIndex(n, stride) {
 }
 
 // Geometry arrives once the ground has been cut. Shade arrives later, after planting.
-export function terrainMeshes(scene, dim, grounds, uses) {
+export function terrainMeshes(scene, dim, grounds, uses, software = false) {
   const { n, points: corners } = tileGrid(dim)
   const fine = new T.Uint16BufferAttribute(gridFaces(n), 1),
     middle = terrainIndex(n, 2),
@@ -68,9 +68,12 @@ export function terrainMeshes(scene, dim, grounds, uses) {
       // The costliest surface to shade goes after everything that stands on it.
       m.renderOrder = 50
       m.receiveShadow = true
-      const reach = row <= 4 && col >= 6 && col <= 10 ? 1800 : 1150
+      const far = row <= 4 && col >= 6 && col <= 10 ? 1800 : 1150
+      // A software walk draws fewer pixels. Use the existing stitched
+      // hillside grid sooner, keeping zoomed and aerial views unchanged.
+      const reachOf = camera => software && camera.near < .2 && camera.fov >= 50 ? 550 : far
       m.onBeforeRender = (_, scene, camera) => {
-        const dist = camera.position.distanceTo(g.boundingSphere.center)
+        const reach = reachOf(camera), dist = camera.position.distanceTo(g.boundingSphere.center)
         // Leave stream cuts and their banks intact. Plain hillside tiles
         // can drop interior vertices sooner without changing their seams.
         const mid = near === fine && dist > reach * 0.7 && camera.fov >= 50
@@ -96,7 +99,7 @@ export function terrainMeshes(scene, dim, grounds, uses) {
         cullByBox(mesh, box)
         mesh.onBeforeRender = (_, scene, camera) => {
           if (part.drawRange.count > 0 && part.drawRange.count < index.count) return // one-triangle warm-up
-          part.drawRange.count = camera.position.distanceTo(g.boundingSphere.center) >= reach ? 0 : index.count
+          part.drawRange.count = camera.position.distanceTo(g.boundingSphere.center) >= reachOf(camera) ? 0 : index.count
         }
         // The next pass may warm the entire bank with just one triangle.
         // Leave its full range available between pictures, even after a distant view.

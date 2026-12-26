@@ -36,7 +36,7 @@ function localSurface(source, keep, places) {
   return text
 }
 
-export function turf(scene, heights, ground, season, assets, cover, tracks, shade) {
+export function turf(scene, heights, ground, season, assets, cover, tracks, shade, software = false) {
   cover.minFilter = cover.magFilter = T.NearestFilter
   cover.generateMipmaps = false
   ground.colorSpace = T.SRGBColorSpace
@@ -123,5 +123,5 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
     m.receiveShadow = true
     return m
   })
-  return { samples, ...terrainMeshes(scene, Math.sqrt(heights.length), grounds, uses) }
+  return { samples, ...terrainMeshes(scene, Math.sqrt(heights.length), grounds, uses, software) }
 }

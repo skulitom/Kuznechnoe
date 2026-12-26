@@ -235,7 +235,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const tracks = trackTexture(painting)
   assets.grits = gritTexture(painting, small || software ? 512 : 1024)
   const shade = treeShade()
-  const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade)
+  const { samples, lay, shelter } = turf(scene, raw, grass, season, assets, cover, tracks, shade, software)
   let queue = parallel ? programQueue(renderer, camera, lightsOf(scene)) : null
   const link = parallel ? null : visiblePrograms(renderer, camera, scene, dress)
   if (parallel) {

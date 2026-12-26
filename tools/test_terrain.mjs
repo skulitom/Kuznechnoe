@@ -109,3 +109,24 @@ test('a bank and its tile share their corners and the same grove bytes, with or 
   for (const key of ['position', 'uv', 'normal', 'wet', 'fillDepth', 'grove'])
     assert.equal(bank.geometry.attributes[key], main.geometry.attributes[key], key)
 })
+
+test('wide software walks simplify distant ground and banks together while preserving near views', () => {
+  const scene = new T.Scene(), cut = tile(true)
+  terrainMeshes(scene, dim, [new T.MeshLambertMaterial()], [0, 0], true).lay([cut, tile()])
+  const [main, bank, plain] = scene.children, full = main.geometry.index
+  const camera = new T.PerspectiveCamera(72, 16 / 9, .12, 6300)
+  function draw(distance, fov = 72, near = .12) {
+    camera.position.x = distance
+    Object.assign(camera, { fov, near })
+    for (const m of scene.children) m.onBeforeRender(null, scene, camera)
+    assert.equal(bank.geometry.drawRange.count, main.geometry.index === full ? cut.banks[0].index.length : 0)
+    bank.onAfterRender()
+    return main.geometry.index
+  }
+  assert.equal(draw(549), full)
+  assert.equal(draw(550), plain.geometry.index)
+  assert.notEqual(main.geometry.index, full)
+  assert.equal(draw(650, 30), full, 'binoculars')
+  assert.equal(draw(650, 72, .5), full, 'aerial view')
+  assert.equal(draw(20), full)
+})
