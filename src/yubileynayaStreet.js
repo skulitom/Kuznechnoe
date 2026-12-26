@@ -1,10 +1,10 @@
 import { addCrown } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
 import { blot, roadFurniture, rutPool, spread } from './roadFurniture.js'
-import { rowan } from './rowan.js'
+import { appleTree } from './appleTree.js'
 import {
   yubileynaya, half, spot, beside, dashes, bumps, kerbs, crossing, islandDeep, gutter, puddles, apron, fence, gate, fenceHigh, hatch,
-  larches, limes, rowans, trees, triple, roses, rounds, fir, hedges, trodden,
+  larches, limes, appleTrees, trees, triple, roses, rounds, fir, hedges, trodden,
 } from './yubileynayaPlan.js'
 
 // Paint, the yard drive of No. 9, bare ground by No. 7 and the gutter by the market. The road
@@ -89,7 +89,7 @@ export function yubileynayaRoad(name, { strip, asphalt, roads, H, pools }) {
   for (const [s, off, , kind, white] of trees) if (white && kind === 3 && s > 200) blot(roads, [s, off, 2.6, 1.5], .03, 0x71654f, { spot, H })
 }
 
-export function yubileynayaStreet({ H, V, frame, rod, cable, solid, apron: slab, plants, petals, berries, needles, roadLookup }) {
+export function yubileynayaStreet({ H, V, frame, rod, cable, solid, apron: slab, plants, petals, orchard, needles, roadLookup }) {
   let seed = 29081967
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const { ground, speedBump, limeWash } = roadFurniture({ H, V, frame, rod, cable, solid, plants }, spot)
@@ -103,7 +103,9 @@ export function yubileynayaStreet({ H, V, frame, rod, cable, solid, apron: slab,
     plants.trees.push([x, z, h, kind, 0, undefined, undefined, hue])
     if (white) limeWash(s, off, h, rand, hue)
   }
-  for (const [s, off, h] of rowans) rowan(frame(...ground(s, off)), h, rand, { V, rod, plants, berries })
+  for (const [s, off, h] of appleTrees) appleTree(frame(...ground(s, off)), h, Math.min(.55 * h, -off - 3.8), { plants, ...orchard })
+  // The street used to draw 224 numbers for each of these. What is planted after them stays where it was.
+  for (let i = 224 * appleTrees.length; i--;) rand()
 
   // Larches: a straight stem with whorls of thin boughs that hang, turn up at the tip and
   // carry soft tufts of needles. The needles turn gold in autumn and are gone in winter.

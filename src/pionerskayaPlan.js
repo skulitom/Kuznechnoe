@@ -129,7 +129,7 @@ export const trees = [
   [262, 9.6, 13.1, 3], [257.6, 12.8, 12.2, 2], [268, 10.4, 11.4, 3],
 ]
 export const maple = [233.8, -8.5]
-export const rowans = [[59.4, -6.4, 5.3], [57.1, -8.5, 3.6]]
+export const appleTrees = [[59.4, -6.4, 5.3], [57.1, -8.5, 3.6]]
 export const boulders = [
   [81.4, 9.1, 2.15, 1.22, 0.5, 0x9d9a94], [82.9, 9.9, 0.8, 0.5, 1.9, 0x8f8b85], [235.6, -7, 0.72, 0.52, 0.8, 0xb48476],
 ]
@@ -160,7 +160,7 @@ export const thicket = []
 export const trunks = [
   ...poplars.map(([s, off, h]) => [s, off, 0.0185 * h]),
   ...[...trees, ...thicket].filter(([, , h]) => h > 5).map(([s, off, h]) => [s, off, Math.max(0.1, 0.017 * h)]),
-  [...maple, 0.2], ...rowans.map(([s, off]) => [s, off, 0.12]),
+  [...maple, 0.2], ...appleTrees.map(([s, off]) => [s, off, 0.12]),
 ]
 
 // Everything that stands beside the street is placed here, so the surveyed crowns are left out.
@@ -178,7 +178,7 @@ export const streetLawn = (x, z) => {
 
 export function streetObstacles() {
   const list = []
-  for (const [s, off] of rowans) list.push({ ring: street.box(s, off, .2, .2) })
+  for (const [s, off] of appleTrees) list.push({ ring: street.box(s, off, .2, .2) })
   for (const [s, off, w, h, turn] of boulders) list.push({ ring: street.box(s, off, w * 0.82, w * 0.6, turn), height: h * 0.8 })
   for (const [s, off, l, d, t, turn, , lift] of [...waste, ...slabs]) list.push({ ring: street.box(s, off, l, d, turn), height: t + lift })
   list.push(...street.wall(fence.from, fence.to, fence.off, fence.high, 6))

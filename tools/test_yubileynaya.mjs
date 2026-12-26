@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
 import {
-  yubileynaya, roadWidth, half, route, spot, along, crossing, bumps, dashes, kerbs, opening, hasKerb, gate, fence, hatch, signs, trees, larches, limes, rowans,
+  yubileynaya, roadWidth, half, route, spot, along, crossing, bumps, dashes, kerbs, opening, hasKerb, gate, fence, hatch, signs, trees, larches, limes, appleTrees,
   rounds, roses, trunks, planted, trodden, yubileynayaObstacles,
 } from '../src/yubileynayaPlan.js'
 import { yubileynayaFence, yubileynayaRoad } from '../src/yubileynayaStreet.js'
@@ -46,7 +46,7 @@ test('trees, signs and the hatch stand clear of roads, drives and houses', () =>
     }
     return odd
   }
-  const [s, off, r] = hatch, spots = [...trees, ...larches, ...limes, ...rowans].map(([a, b]) => spot(a, b))
+  const [s, off, r] = hatch, spots = [...trees, ...larches, ...limes, ...appleTrees].map(([a, b]) => spot(a, b))
   for (let k = 0; k < 12; k++) spots.push(spot(s + r * Math.cos(k * Math.PI / 6), off + r * Math.sin(k * Math.PI / 6)))
   for (const [x, z] of spots) for (const [id, ring] of town.buildings) assert.ok(!inside(ring, x, z), [id, x, z])
   for (const [s, off, radius] of [roses, ...rounds]) assert.ok(off - radius > half + .4)

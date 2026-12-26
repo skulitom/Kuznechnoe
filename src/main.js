@@ -118,6 +118,7 @@ import {
   Link,
   Orbit,
   Scan,
+  Apple,
   Cherry,
   CookingPot,
   Lightbulb,
@@ -1860,7 +1861,7 @@ const providers = [
   },
   () => {
     const what = !s.seat && wild?.target()
-    return what && located('plant', what, ground(what, what.kind === 'part' ? .04 : .2))
+    return what && located('plant', what, ground(what, what.kind === 'apple' ? 0 : what.kind === 'part' ? .04 : .2))
   },
   () => {
     const what = campfire?.target()
@@ -2230,7 +2231,7 @@ function syncDoor() {
       burdock: tr('Оторвать репьи', 'Pull off burs'), branch: tr('Поднять палку', 'Pick up a stick'),
     }[plant.kind]
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, plantain: Plantain, branch: FlameKindling, mushroom: Mushroom, part: isPart(plant?.food) ? CircuitBoard : BottleWine }[plant?.kind] ?? Leaf, 17) + name
+      button.querySelector('span').innerHTML = icon({ strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, plantain: Plantain, branch: FlameKindling, mushroom: Mushroom, apple: Apple, part: isPart(plant?.food) ? CircuitBoard : BottleWine }[plant?.kind] ?? Leaf, 17) + name
   } else if (hearth) {
     const { act, count, need, id } = hearth
     const name = act === 'lay' ? tr('Сложить костёр', 'Build a campfire')

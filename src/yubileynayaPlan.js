@@ -65,10 +65,10 @@ export const signs = [
   { s: 292.8, off: -4.8, faces: 'east', top: 3.05, plates: [['forty', 2.7, .66], ['near150', 2.14, .64]] },
 ]
 
-// Trees: [s, off, height, kind, whitewashed]. Maples and rowans have closed the north side of
-// the west end. Two larches lead the row by No. 9, limes follow.
+// Trees: [s, off, height, kind, whitewashed]. Maples and apple trees have closed the north
+// side of the west end. Two larches lead the row by No. 9, limes follow.
 export const larches = [[96.4, 5.1, 13.4], [102.6, 5, 12.2]]
-export const rowans = [[87.6, -6.2, 4.6], [90.8, -5.6, 3.9], [98.2, -6.1, 4.8], [113.6, -6, 4.2], [129.6, -6.3, 4.4]]
+export const appleTrees = [[87.6, -6.2, 4.6], [90.8, -5.6, 3.9], [98.2, -6.1, 4.8], [113.6, -6, 4.2], [129.6, -6.3, 4.4]]
 export const trees = [
   [88.6, -10.6, 12.2, 2], [93.4, -9.8, 13.4, 3], [95.6, -6.9, 11.4, 2], [101.4, -10.4, 13.8, 2], [104.6, -6.8, 12.4, 3], [109.8, -9.9, 12.9, 2],
   [115, -10.6, 11.8, 3], [124.6, -10.4, 11.2, 2], [127.2, -9.9, 13.2, 3], [133.4, -10.6, 14.2, 2], [134.8, -6.4, 11.6, 2], [140.6, -10.2, 14.8, 3], [145.4, -6.3, 12.6, 2],
@@ -112,11 +112,11 @@ export function trodden(x, z) {
 
 export const trunks = [
   ...trees.map(([s, off, h]) => [s, off, Math.max(.1, .017 * h)]),
-  ...larches.map(([s, off]) => [s, off, .16]), ...limes.map(([s, off]) => [s, off, .22]), ...rowans.map(([s, off]) => [s, off, .09]), [triple[0], triple[1], .24],
+  ...larches.map(([s, off]) => [s, off, .16]), ...limes.map(([s, off]) => [s, off, .22]), ...appleTrees.map(([s, off]) => [s, off, .11]), [triple[0], triple[1], .24],
 ]
 export function yubileynayaObstacles() {
   const list = []
-  for (const [s, off] of rowans) list.push({ ring: street.box(s, off, .15, .15) })
+  for (const [s, off] of appleTrees) list.push({ ring: street.box(s, off, .2, .2) })
   const [s, off, r, height] = hatch
   list.push({ ring: Array.from({ length: 10 }, (_, i) => spot(s + r * Math.cos(i * Math.PI / 5), off + r * Math.sin(i * Math.PI / 5)).slice(0, 2)), height })
   for (const path of fence) for (let i = 1; i < path.length; i++) {

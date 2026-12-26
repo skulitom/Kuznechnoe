@@ -120,6 +120,7 @@ import { stickView } from './stickModel.js'
 import { mushroomSpots, surveyWoods } from './mushroomPlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { mushroomView } from './mushroomModel.js'
+import { appleView } from './appleTree.js'
 import { partGeometry } from './partModel.js'
 import { bottleSpots, partField, partSpots } from './partField.js'
 import { woodPlants } from './woodPlants.js'
@@ -431,7 +432,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   await rest()
   const banked = await ground.banks()
   const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, footing, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad, yards } = await town(
+  const { railway, walks, footing, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, apples, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad, yards } = await town(
     scene,
     data,
     H,
@@ -789,6 +790,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   let paving
   const parts = partField(H, (x, y, z) => paving && drawnGround(paving, x, y, z), [...partSpots(), ...bottleSpots(data)])
   const showParts = mushroomView(scene, camera, shade.centre, parts, season, small, { geometry: id => isPart(id) ? partGeometry(id) : lyingBottle(id), first: partIds[0], name: 'parts ', most: 12, lean: .05 })
+  const orchard = appleView(scene, camera, apples, season, small)
   const snakes = grassSnakes({
     ground: floor,
     open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1),
@@ -1205,6 +1207,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     }
     const changed = wild(camera), stampForage = showForage.draw(gathered, drifting), stampMushrooms = mode === 'walk' && showMushrooms.draw(gathered)
     if (mode === 'walk') showParts.draw(gathered)
+    orchard.draw(gathered)
     stampWild = changed ?? stampWild
     const found = stampForage || stampMushrooms, anew = changed || shade.moved(camera.position) || found && shade.stale
     shade.update(camera.position, anew && stampStill, (anew || found) && stampFinds)
@@ -1434,7 +1437,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     spray,
     forage,
     // What lies or grows about in the forest, near a place.
-    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r), parts(x, z, r), plantains(x, z, r), nettles(x, z, r)),
+    litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r), parts(x, z, r), plantains(x, z, r), nettles(x, z, r), orchard.near(x, z, r)),
     woods,
     hearthSpot,
     surfaces: seen,

@@ -139,6 +139,9 @@ export const crops = {
   plantain: { most: 3, bunch: 1, reach: 2.5, regrow: 120 },
   // Nobody picks these.
   nettle: { most: 0, bunch: 1, reach: 0, regrow: 0 },
+  // On the bough, each on its own. A hand gets this far above the soles, and higher with a jump or
+  // from a friend’s shoulders.
+  apple: { most: 1, bunch: 1, reach: 1.9, high: 2.55, regrow: 300 },
   // Parts of old radios among the rubbish.
   part: { most: 1, bunch: 1, reach: 2.6, regrow: 900 },
 }
@@ -160,9 +163,9 @@ export const mouthful = { berries: 1, blueberries: 3, raspberries: 1, lingonberr
 // the stalk and hang there until the new leaves come. Dandelions are mostly
 // yellow in spring, with a few white clocks, and all white in summer. Mushrooms
 // come up in summer, and the late ones join them in autumn. Plantain has leaves
-// from spring until the snow.
-export const cropAt = (kind, season) => kind === 'branch' || kind === 'part' || (kind === 'plantain' ? season < 3 : kind === 'nettle' ? false : kind === 'mushroom' || kind === 'blueberry' ? season === 1 || season === 2 : kind === 'lingonberry' ? season === 2 : kind === 'dandelion' ? season < 2 : kind === 'burdock' ? season > 0 : season === 1)
-export const ripe = (p, season) => !cropAt(p.kind, season) || p.late && season < 2 ? 0 : p.kind === 'dandelion' && season === 0 ? p.crop & 1 : p.kind === 'blueberry' && season === 2 ? p.seed < .34 ? p.crop & 7 : 0 : p.crop
+// from spring until the snow. Apples hang from summer on, and one in five is still there in the snow.
+export const cropAt = (kind, season) => kind === 'branch' || kind === 'part' || (kind === 'plantain' ? season < 3 : kind === 'nettle' ? false : kind === 'mushroom' || kind === 'blueberry' ? season === 1 || season === 2 : kind === 'lingonberry' ? season === 2 : kind === 'dandelion' ? season < 2 : kind === 'burdock' || kind === 'apple' ? season > 0 : season === 1)
+export const ripe = (p, season) => !cropAt(p.kind, season) || p.late && season < 2 || p.kind === 'apple' && season === 3 && p.seed > .2 ? 0 : p.kind === 'dandelion' && season === 0 ? p.crop & 1 : p.kind === 'blueberry' && season === 2 ? p.seed < .34 ? p.crop & 7 : 0 : p.crop
 export const dryBurs = season => season !== 1
 
 const hash = (x, z, k) => {

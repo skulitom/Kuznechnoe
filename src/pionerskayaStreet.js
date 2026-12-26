@@ -2,10 +2,10 @@ import { avenueTree } from './avenue.js'
 import { addCrown, dandelion } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
 import { roadFurniture, spread } from './roadFurniture.js'
-import { rowan } from './rowan.js'
+import { appleTree } from './appleTree.js'
 import {
   pionerskaya, roadWidth, half, streetLength, spot, beside, kerbs, mouthSides, corners, fence, footpath, schoolApproach, wornPath, lawnPath, onShortcut,
-  bump, lamps, lotLamp, trodden, poplars, trees, thicket, maple, rowans, boulders, sheets, waste, slabs,
+  bump, lamps, lotLamp, trodden, poplars, trees, thicket, maple, appleTrees, boulders, sheets, waste, slabs,
 } from './pionerskayaPlan.js'
 
 const line = (points) => points.map(([s, off]) => spot(s, off).slice(0, 2))
@@ -78,7 +78,7 @@ export function pionerskayaRoad(points, name, w, { strip, asphalt, roads, footwa
   return true
 }
 
-export function pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, berries, roadLookup }) {
+export function pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, orchard, roadLookup }) {
   let seed = 183583308
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const { ground, railing, speedBump, timberLamps, roundWillow, limeWash } = roadFurniture({ H, V, frame, rod, cable, solid, plants }, spot)
@@ -111,8 +111,10 @@ export function pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, bould
   for (const [s, off, h, kind] of thicket) plant(s, off, h, kind)
   avenueTree(frame(...ground(...maple)).local, rand, rod, plants)
 
-  // Two rowans in front of No. 1, bent over the bank and heavy with fruit.
-  for (const [s, off, h] of rowans) rowan(frame(...ground(s, off)), h, rand, { V, rod, plants, berries })
+  // Two apple trees in front of No. 1, bent over the bank and heavy with fruit.
+  for (const [s, off, h] of appleTrees) appleTree(frame(...ground(s, off)), h, Math.min(.55 * h, -off - 3.8), { plants, ...orchard })
+  // The street used to draw 224 numbers for each of these. What is planted after them stays where it was.
+  for (let i = 224 * appleTrees.length; i--;) rand()
 
   for (const [s, off, w, h, turn, tint] of boulders) boulder(...spot(s, off).slice(0, 2), w, h, turn, tint)
 

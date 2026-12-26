@@ -79,6 +79,7 @@ import { levelCrossing } from './levelCrossing.js'
 import { avenue } from './avenue.js'
 import { oldGroves, oldTrees } from './oldTrees.js'
 import { packedStreet, plainShoulder, snowNoise, troddenLane } from './junctionSnow.js'
+import { timber, timberMesh } from './undergrowth.js'
 import { knollRocks } from './pondGardens.js'
 import { fairDrive, magnitId, kioskId } from './fairPlan.js'
 import { hospital } from './hospital.js'
@@ -1227,10 +1228,11 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   forkGarden({ plants, petals, H, roadLookup })
   turnLawn({ plants, petals, H, roadLookup })
   await breathe()
-  const berries = new Batch(), needles = new Batch()
-  pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, berries, roadLookup })
+  const berries = new Batch(), needles = new Batch(), orchard = { ...timber(), apples: [] }
+  pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, orchard, roadLookup })
   molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, boulder, plants, petals, berries, roadLookup })
-  yubileynayaStreet({ H, V, frame, rod, cable, solid, apron, plants, petals, berries, needles, roadLookup })
+  yubileynayaStreet({ H, V, frame, rod, cable, solid, apron, plants, petals, orchard, needles, roadLookup })
+  scene.add(timberMesh(orchard.buffers(), assets))
   await breathe()
   houseOfCulture({
     frame, scene, H, roof, assets, season, rod, apron, solid, plants, asphalt, surface, Batch,
@@ -2161,6 +2163,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     dandelions: petals.finish(scene),
     berries: berries.finish(scene),
     needles: needles.finish(scene),
+    apples: orchard.apples,
     updateTrain,
     updateMarket,
     updateSunShop,

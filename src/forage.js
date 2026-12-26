@@ -56,7 +56,7 @@ export function readStick(text) {
 }
 
 // Where the drawn plant offers its fruit: the middle and the size of the aim.
-const heart = p => p.kind === 'branch' ? { low: p.y + .03, high: p.y + .1, wide: .46 } : p.kind === 'part' ? { low: p.y + .01, high: p.y + .06, wide: .2 } : p.kind === 'mushroom' ? { low: p.y + .02, high: p.y + .13 * p.size, wide: .2 } : p.kind === 'burdock'
+const heart = p => p.kind === 'apple' ? { low: p.y, high: p.y, wide: .1 } : p.kind === 'branch' ? { low: p.y + .03, high: p.y + .1, wide: .46 } : p.kind === 'part' ? { low: p.y + .01, high: p.y + .06, wide: .2 } : p.kind === 'mushroom' ? { low: p.y + .02, high: p.y + .13 * p.size, wide: .2 } : p.kind === 'burdock'
   ? { low: p.y + .34 * p.size, high: p.y + 1.4 * p.size, wide: .46 * p.size }
   : p.kind === 'raspberry' ? { low: p.y + .5 * p.size, high: p.y + 1.32 * p.size, wide: .44 }
     : p.kind === 'plantain' ? { low: p.y + .03, high: p.y + .1 * p.size, wide: .26 } : p.kind === 'dandelion' ? { low: p.y + .16 * p.size, high: p.y + .3 * p.size, wide: .24 }
@@ -86,12 +86,15 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
 
   // The plant closest to the line of sight that still has something on it.
   function target() {
-    if (busy() || s.seat || s.jump || s.onShoulders) return
+    if (busy() || s.seat) return
+    const aloft = s.jump || s.onShoulders, soles = player.surface(s.x, s.z) + s.jump
     const e = eye(), c = cos(e.pitch), dx = -sin(e.yaw) * c, dy = -sin(e.pitch), dz = -cos(e.yaw) * c
     let best, least = 1
     for (const p of around()) {
       if (!left(p)) continue
-      const { low, high, wide } = heart(p), { reach } = crops[p.kind]
+      const { low, high, wide } = heart(p), { reach, high: top } = crops[p.kind]
+      // Only what hangs above is picked in the air.
+      if (top ? low - soles > top : aloft) continue
       const ax = p.x - e.x, az = p.z - e.z
       if (hypot(ax, az) > reach) continue
       if (behind(e, p) || p.reachable && !p.reachable(s.x, s.z)) continue
