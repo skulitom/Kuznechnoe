@@ -886,6 +886,8 @@ def map_places(mobile=False):
         key('KeyM')
         expect(False)
         assert state()['mode'] == 'map'
+        assert p.locator('nav [data-mode=walk]').inner_text() == ('Продолжить' if p.locator('html').get_attribute('lang') == 'ru' else 'Resume')
+        assert 'accent' not in p.locator('#pick').get_attribute('class')
     def open_pin():
         # The labels settle on the frame after something opens or closes.
         spot = p.evaluate("""async()=>{for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
@@ -1648,8 +1650,13 @@ with sync_playwright() as pw:
         p.close()
         p = open_view(mobile=True)
         shot("mobile")
+        assert p.locator('#collapse').get_attribute('aria-expanded') == 'false'
+        assert not p.locator('#strip').count()
+        assert p.locator('#startWalk').is_visible() and p.locator('#route').inner_text() == 'Маршрут'
         setting('language', True)
         assert p.locator('[data-mode=walk]').inner_text()=='Walk'
+        p.locator('#collapse').tap()
+        assert p.locator('#collapse').get_attribute('aria-expanded') == 'true'
         setting('language', True)
         assert p.locator('[data-mode=walk]').inner_text()=='Прогулка'
         p.locator(place('sunshop')).tap()

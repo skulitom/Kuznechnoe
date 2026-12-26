@@ -471,6 +471,37 @@ kbd {
     padding: 0;
   }
 }
+/* A phone on its side can show time and events without a second screen of scrolling. */
+@media (min-width: 560px) and (max-height: 500px) {
+  #menu {
+    position: fixed;
+    top: calc(max(9px, var(--safe)) + 49px);
+    right: 12px;
+    width: min(672px, 100vw - 24px);
+    max-height: calc(100dvh - max(9px, var(--safe)) - 60px);
+    display: grid;
+    grid-template-columns: 45fr 55fr;
+    gap: 10px 12px;
+    padding: 10px 12px;
+  }
+  #menu > * {
+    margin: 0;
+  }
+  #menu b {
+    margin-bottom: 5px;
+  }
+  #sharedConditions,
+  #visitTree {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 560px) and (max-width: 675px) and (max-height: 500px) {
+  .choices [data-weather] {
+    flex-direction: column;
+    padding-block: 3px;
+    gap: 2px;
+  }
+}
 #visitTree {
   margin-top: 9px;
   border-radius: 12px;
@@ -597,6 +628,9 @@ header:has(.dropdown > [aria-expanded='true']) {
 .dockHead .pill {
   height: 39px;
   font-size: 13px;
+}
+.shortRoute {
+  display: none;
 }
 .instruction {
   margin-left: auto;
@@ -1338,12 +1372,6 @@ dialog.gallery {
     left: 0;
     transform: none;
   }
-  #app:is([data-mode='walk'], [data-mode='map']) nav button {
-    padding: 0 13px;
-  }
-  #app:is([data-mode='walk'], [data-mode='map']) nav button:not([aria-pressed='true']) span {
-    display: none;
-  }
   .round,
   #season,
   .zoom .round {
@@ -1556,13 +1584,34 @@ dialog.gallery {
 .locked #shade {
   display: none;
 }
+/* Keep the actions named even when there isn't room for the route's full title. */
 @media (max-width: 500px) {
-  #startWalk ~ #route {
-    width: 44px;
-    padding: 0;
-    justify-content: center;
+  .dockHead {
+    gap: 6px;
   }
-  #startWalk ~ #route span {
+  .dockHead .pill {
+    gap: 5px;
+    padding-inline: 10px;
+  }
+  #startWalk ~ #route span:first-of-type,
+  #collapse svg:first-child {
+    display: none;
+  }
+  #startWalk ~ #route .shortRoute {
+    display: inline;
+  }
+}
+@media (max-width: 374px) {
+  #startWalk ~ #route svg {
+    display: none;
+  }
+  .dockHead .pill {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 340px) {
+  #startWalk svg {
     display: none;
   }
 }
@@ -2076,9 +2125,30 @@ dialog.gallery {
     gap: 5px;
   }
 }
+/* In Walk, name the map first. On the map, keep the way back to the walk legible. */
+@media (max-width: 460px) {
+  #app:is([data-mode='walk'], [data-mode='map']) nav button {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  #app:is([data-mode='walk'], [data-mode='map']) nav :is([data-mode='aerial'], [data-mode='photo']) span {
+    display: none;
+  }
+}
+@media (max-width: 419px) {
+  #app[data-mode='walk'] nav [data-mode='walk'] span {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  #app:is([data-mode='walk'], [data-mode='map']) header {
+    left: 8px;
+    right: 8px;
+  }
+}
 @media (max-width: 364px) {
   #brand img,
-  #app:is([data-mode='walk'], [data-mode='map']) nav span {
+  #app[data-mode='map'] nav [data-mode='map'] span {
     display: none;
   }
   nav button {
@@ -2086,6 +2156,16 @@ dialog.gallery {
   }
   nav button svg {
     width: 15px;
+  }
+}
+@media (max-height: 600px) and (max-width: 380px) {
+  #app[data-mode='aerial'] #controls {
+    top: calc(max(9px, var(--safe)) + 102px);
+  }
+}
+@media (max-width: 349px) {
+  #app[data-mode='walk'] nav [data-mode='map'] span {
+    display: none;
   }
 }
 @media (max-height: 600px) and (max-width: 710px) {

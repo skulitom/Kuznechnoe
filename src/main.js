@@ -352,7 +352,9 @@ const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const pose = ([x, z, yaw, pitch, r, lift]) => ({ x, z, yaw, pitch, r, lift })
 const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: false, petted: bag.petted, ...openAllDay, ...standingOpen }
-s.folded = readPreference('folded') === 'true'
+// Keep a new phone's view clear until Places is opened. Honour either saved choice.
+const savedStrip = readPreference('folded')
+s.folded = savedStrip == null ? compact() || matchMedia('(pointer: coarse) and (max-height: 600px)').matches : savedStrip === 'true'
 const look = mouseLook(s, tuning)
 const finePointer = () => matchMedia('(pointer:fine)').matches
 // What they play with: whatever was used last. The first prompt is drawn while the page still loads.
@@ -968,9 +970,14 @@ function sync() {
   el('app').dataset.mode = s.mode
   el('app').classList.toggle('picking', !!s.picking)
   el('spawn').hidden = !spot
-  document
-    .querySelectorAll('[data-mode]')
-    .forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === s.mode))
+  for (const b of document.querySelectorAll('nav [data-mode]')) {
+    b.setAttribute('aria-pressed', b.dataset.mode === s.mode)
+    if (b.dataset.mode === 'walk') {
+      const resume = walkSpot() && !s.picking && !route && s.mode !== 'photo' && s.mode !== 'walk'
+      b.querySelector('span').textContent = resume ? tr('Продолжить', 'Resume') : t('Walk')
+      b.title = b.ariaLabel = resume ? tr('Продолжить прогулку', 'Resume walk') : t('Walk')
+    }
+  }
   map.hidden = el('sketch').hidden = s.mode !== 'map'
   el('mapGuide').hidden = map.hidden || s.picking
   el('mapScale').hidden = map.hidden
@@ -2498,13 +2505,32 @@ function dock() {
   const onMap = s.mode === 'map'
   const collapsed = onMap ? mapFolded : folded
   bar.className = 'places' + (collapsed ? ' folded' : '')
-  // Somebody who has not walked yet sees first where the walk begins.
   const fresh = !onMap && world && !walkSpot()
-  bar.innerHTML = `<div class="dockHead">${fresh ? '<button id="startWalk" class="pill accent">' + icon(Footprints, 17) + tr('Начать прогулку', 'Start walking') + '</button>' : ''}<button class="pill glass" id="collapse">${icon(Images, 17)} ${t('Places')} ${icon(collapsed ? ChevronUp : ChevronDown, 14)}</button>
-    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : ''}${onMap && sketch ? `<button id="draw" class="pill glass" aria-keyshortcuts="P" title="${tr('Рисовать на карте', 'Draw on the map')} · P">${icon(PencilLine, 17)}<span>${tr('Рисовать', 'Draw')}</span></button>` : !onMap && world ? '<button id="route" class="pill ' + (fresh ? 'glass' : 'accent') + '" aria-label="' + t('Okunovka route') + '">' + icon(Route, 18) + '<span>' + t('Okunovka route') + '</span></button><button hidden id="walkView" class="pill glass">' + icon(Footprints, 17) + t('Walk here') + '</button>' : ''}
-    ${onMap ? (world ? '<button id="mapRoute" class="pill glass">' + t('Okunovka route') + ' · ' +
-      (trip.length / 1000).toLocaleString(english ? 'en' : 'ru', { maximumFractionDigits: 1 }) + tr(' км', ' km') + '</button>' : '') :
-      learned('orbit') ? '' : '<span class="instruction">' + icon(Orbit, 15) + tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom') + '</span>'}</div>
+  const buttons = []
+  if (fresh) buttons.push(`<button id="startWalk" class="pill accent">${icon(Footprints, 17)}${tr('Начать прогулку', 'Start walking')}</button>`)
+  buttons.push(`<button class="pill glass" id="collapse" aria-expanded="${!collapsed}">${icon(Images, 17)} ${t('Places')} ${icon(collapsed ? ChevronUp : ChevronDown, 14)}</button>`)
+  if (onMap) {
+    if (world) {
+      const resume = !!walkSpot()
+      const pick = resume ? tr('Новый старт', 'New start') : tr('Выбрать старт', 'Pick walk start')
+      buttons.push(`<button id="pick" class="pill ${resume ? 'glass' : 'accent'}">${icon(Footprints, 17)}${pick}</button>`)
+    }
+    if (sketch) {
+      const draw = tr('Рисовать на карте', 'Draw on the map')
+      buttons.push(`<button id="draw" class="pill glass" aria-keyshortcuts="P" aria-label="${draw}" title="${draw} · P">${icon(PencilLine, 17)}<span>${tr('Рисовать', 'Draw')}</span></button>`)
+    }
+    if (world) {
+      const length = (trip.length / 1000).toLocaleString(english ? 'en' : 'ru', { maximumFractionDigits: 1 })
+      buttons.push(`<button id="mapRoute" class="pill glass">${t('Okunovka route')} · ${length}${tr(' км', ' km')}</button>`)
+    }
+  } else {
+    if (world) {
+      buttons.push(`<button id="route" class="pill ${fresh ? 'glass' : 'accent'}" aria-label="${tr('Маршрут к Окунёвке', 'Okunovka route')}">${icon(Route, 18)}<span>${t('Okunovka route')}</span><span class="shortRoute">${tr('Маршрут', 'Route')}</span></button>`)
+      buttons.push(`<button hidden id="walkView" class="pill glass">${icon(Footprints, 17)}${t('Walk here')}</button>`)
+    }
+    if (!learned('orbit')) buttons.push(`<span class="instruction">${icon(Orbit, 15)}${tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom')}</span>`)
+  }
+  bar.innerHTML = `<div class="dockHead">${buttons.join('')}</div>
     ${
       collapsed
         ? ''
@@ -2519,7 +2545,7 @@ function dock() {
           btn('more', ChevronRight, 'More places') +
           '</div>'
     }`
-  el('collapse').onclick = () => {
+  el('collapse').onclick = (e) => {
     if (el('strip')) stripScroll = el('strip').scrollLeft
     if (onMap) mapFolded = !mapFolded
     else {
@@ -2527,6 +2553,7 @@ function dock() {
       savePreference('folded', s.folded = folded)
     }
     dock()
+    if (!e.detail) el('collapse').focus({ preventScroll: true })
     dirty = true
   }
   if (el('pick')) el('pick').onclick = () => pickStart()

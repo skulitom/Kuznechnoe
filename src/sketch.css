@@ -82,12 +82,17 @@
   border-radius: 50%;
   background: var(--sketcher);
 }
-@media (max-width: 420px) {
+@media (max-width: 349px) {
   #draw {
-    width: 39px;
+    width: 44px;
     padding: 0;
   }
-  #draw span, .sketchBar div:has(+ #rubMine:not([hidden])) :is(b, small) {
+  #draw span {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  .sketchBar div:has(+ #rubMine:not([hidden])) :is(b, small) {
     display: none;
   }
   .sketchBar {
