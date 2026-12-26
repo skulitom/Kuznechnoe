@@ -6,6 +6,7 @@ import * as T from 'three'
 import { carryView } from '../src/carryHand.js'
 import { readTown } from './townData.mjs'
 import { footing } from '../src/footing.js'
+import { plantainLeaf } from '../src/forageModel.js'
 import { foragePlay } from '../src/forage.js'
 import { crops, cropAt, findIds, finds, handful, ripe } from '../src/foragePlan.js'
 import { ruinsLocal, ruinsZone, wallDistance } from '../src/forestPlan.js'
@@ -338,9 +339,9 @@ test('both hands meet over the leaf, on a friend and in your own view', () => {
     carry(s, { release: 9, lift: 9 }, true, 0, false)
     sore(s, 0, false)
     camera.updateMatrixWorld(true)
-    const leaves = []
+    const leaves = [], blade = plantainLeaf()
     camera.traverseVisible(o => {
-      if (o.isMesh && o.geometry.attributes.position.count === 37 * 19) {
+      if (o.isMesh && o.geometry === blade) {
         const middle = o.localToWorld(new T.Vector3(0, .09, 0)).project(camera)
         leaves.push(middle)
       }
