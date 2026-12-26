@@ -146,10 +146,8 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   // The same limit as in the shader of the surfaces.
   const lampsOn = uniforms.air.value.y > .1
   uniforms.windowTime.value = lampsOn ? (uniforms.windowTime.still ? 0 : time) : -1
-  if (lampsOn) {
-    uniforms.streetMap.value = uniforms.streetMap.sheet
-    uniforms.profiles.value ??= uniforms.profiles.paint?.()
-  }
+  if (lampsOn) uniforms.streetMap.value = uniforms.streetMap.sheet
+  if (uniforms.windowTime.value > 0) uniforms.profiles.value ??= uniforms.profiles.paint?.()
   uniforms.silver.value = white ? silverClouds(nightOf(Date.now() / 1000)) : 0
   scene.fog.color.copy(horizon)
   // Haze already takes the distance to the colour of the horizon on foot. Fog on top of

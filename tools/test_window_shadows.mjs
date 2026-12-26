@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { atmosphere, lightScene, outdoorMaterials } from '../src/atmosphere.js'
+import { residentVertex } from '../src/windowShadows.js'
 
 test('one sheet of shadows after dusk, none in a power cut, no movement with motion reduced', () => {
   const scene = new T.Scene(), sun = new T.DirectionalLight(), sky = new T.HemisphereLight()
@@ -22,8 +23,16 @@ test('one sheet of shadows after dusk, none in a power cut, no movement with mot
     assert.equal(visit('night', 4), still ? 0 : 4)
     assert.equal(visit('night', 5, 0), -1)
     assert.equal(visit('night', 6), still ? 0 : 6)
-    assert.equal(paintings, 1)
+    assert.equal(paintings, still ? 0 : 1)
   }
+})
+
+test('crossings are minutes apart in a minority of rooms and a stopped clock leaves the glass empty', () => {
+  const [, share] = residentVertex.match(/windowTime == 0\. \|\| fract\(seed \* 71\.\) >= ([\d.]+)\) return emptyRoom/)
+  const [, minimum, spread] = residentVertex.match(/float period = ([\d.]+) \+ ([\d.]+) \* fract/)
+  assert.ok(+share > 0 && +share <= .33)
+  assert.ok(+minimum >= 300 && +spread > 0)
+  assert.match(residentVertex, /windowTime \+ period \* fract\(seed/)
 })
 
 test('the two types of residential glass share the clock, other lit buildings keep their own lighting', () => {

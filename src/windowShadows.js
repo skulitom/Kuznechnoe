@@ -100,8 +100,11 @@ export const residentVertex = `
     }
     // Keep the shape of the window for the lamplight even in an empty room.
     vec4 emptyRoom = vec4(0., 0., -1., roomAspect);
-    if (fract(seed * 71.) > .72) return emptyRoom;
-    float period = 18. + 15. * fract(seed * 127.);
+    // Only three in ten homes have a path past the glass. Space their
+    // crossings six to twelve minutes apart, each on its own clock.
+    // A frozen clock would leave a person standing here indefinitely.
+    if (windowTime == 0. || fract(seed * 71.) >= .3) return emptyRoom;
+    float period = 360. + 360. * fract(seed * 127.);
     float clock = windowTime + period * fract(seed * 391.);
     float trip = floor(clock / period);
     float t = mod(clock, period) * (.84 + .34 * fract(seed * 223.));
