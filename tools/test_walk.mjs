@@ -6668,7 +6668,7 @@ test('the eastern garage lanes join the existing streets and stay walkable', () 
 test('Novostroyek fork has open approaches to each storage bay and solid poles', () => {
   const player = walker(town, {}, true, H)
   const rows = town.buildings.filter(([id]) => eastStore(id))
-  assert.equal(rows.length, 21)
+  assert.equal(rows.length, 28)
   for (const [id, ring] of rows) {
     for (const { x, z, angle, width, count } of storeFronts(id, ring)) {
       const c = Math.cos(angle)

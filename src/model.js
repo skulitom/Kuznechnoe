@@ -327,7 +327,11 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   shopYard({ frame, rod, H, scene, surface, assets, Batch, season, plants, cable })
   // The central and northern courts share the same two material batches.
   const sheets = yardRoofs()
+  // A separate field keeps the short inclined sills at ground level.
+  // The ordinary roof index ignores faces this close to the terrain.
+  const garageSills = roofField()
   const garageBatches = {
+    sills: garageSills,
     stone: new Batch(),
     metal: new Batch(),
     numbers: new Batch(),
@@ -771,11 +775,11 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
         garageFloor(
           x,
           z,
-          courtFloor(
+          Math.max(garageSills.height(x, z), courtFloor(
             x,
             z,
             hillside.height(x, z, residentialHeight(x, z, shore ? shore.height(x, z, ground) : ground)),
-          ),
+          )),
         ),
       ),
     )

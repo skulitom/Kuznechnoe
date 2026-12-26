@@ -30,16 +30,33 @@ const groups = new Map([
   [621990904, [0, 4, 0]],
   [621990905, [0, 5, 0]],
   [621990906, [0, 4, 0]],
+  // Beyond the cross lane, still inside the mapped garage grounds.
+  // The counts follow the pitch of the existing rows. Doors face the
+  // open yards, never the narrow spaces between backs. Last number
+  // gives the apron depth, shorter on the four bays right by the road.
+  [621990887, [3, 3, 0, 3.6]],
+  [621990907, [0, 14, 0, 4.4]],
+  [621990908, [3, 10, 0, 4.2]],
+  [621990909, [0, 4, 0, 2.5]],
+  [621990910, [1, 9, 0, 4.2]],
+  [621990911, [3, 8, 0, 4.2]],
+  [621990912, [1, 7, 0, 4.2]],
 ])
 export const eastStore = (id) => groups.has(id)
 
+const doorWidth = span => Math.min(3.21, span - .52)
+function groundAtDoor(point, H, u, span) {
+  const half = doorWidth(span) / 2
+  return [-half, 0, half].map(t => H(...point(u + t, .11)))
+}
+
 export function storeFronts(id, ring) {
-  const [first, count, ends] = groups.get(id)
+  const [first, count, ends, apron] = groups.get(id)
   const [[x, z], [X, Z], [U, V]] = ring.map((_, j) => ring[(first + j) % 4])
   const width = Math.hypot(X - x, Z - z),
     depth = Math.hypot(U - X, V - Z)
   const angle = Math.atan2(Z - z, X - x)
-  const fronts = [{ x, z, angle, width, depth, count }]
+  const fronts = [{ x, z, angle, width, depth, count, apron }]
   if (ends) fronts.push({ x: X, z: Z, angle: angle - Math.PI / 2, width: depth, depth: width, count: ends })
   return fronts
 }
@@ -57,10 +74,10 @@ export function storeRow(id, ring, { H, frame, garageBatches, rod, gravel }) {
     const q = row.local(u, 0, v)
     return [q.x, q.z]
   }
-  const reach = stepped ? 2.08 : 2.49
+  const reach = front.apron ?? (stepped ? 4.16 : 4.98)
   for (const f of fronts) {
     const { local } = frame(f.x, 0, f.z, f.angle)
-    const corners = [[0.02, 0], [0.02, reach * 2], [f.width - 0.02, reach * 2], [f.width - 0.02, 0]]
+    const corners = [[0.02, 0], [0.02, reach], [f.width - 0.02, reach], [f.width - 0.02, 0]]
     doorGravel(gravel, corners.map(([u, v]) => { const p = local(u, 0, v); return [p.x, p.z] }), H)
   }
   const sections = []
@@ -72,12 +89,45 @@ export function storeRow(id, ring, { H, frame, garageBatches, rod, gravel }) {
     const [x, z] = point(start, 0)
     const run = { ...front, x, z, width: bay * (end - first), count: end - first }
     const corners = [start, end * bay].flatMap((u) => [H(...point(u, 0)), H(...point(u, -front.depth))])
-    sections.push({ first, fronts: [run, ...fronts.slice(1)], base: Math.min(...corners), eave: Math.max(...corners) + 2.68 })
+    // The bank can crest between the corners (especially on 621990908).
+    // The lintel and the conduit under the fascia must clear every sill.
+    const levels = [...corners]
+    for (let i = first; i < end; i++) levels.push(...groundAtDoor(point, H, (i + .5) * bay, bay))
+    sections.push({ first, fronts: [run, ...fronts.slice(1)], base: Math.min(...levels), eave: Math.max(...levels) + 2.68 })
     first = end
   }
   for (let i = 0; i < sections.length; i++) {
     storeSection(id, sections[i], sections[i - 1], sections[i + 1], { H, frame, garageBatches, rod })
   }
+}
+
+// The inner rows sit on rough ground. Return a short bevel from the
+// level concrete sill down to the gravel, closing both sides against the bank.
+function sill({ local, on }, { stone, sills }, width) {
+  const half = width / 2 + .09, corners = []
+  for (const sign of [-1, 1]) {
+    const x = sign * half, top = local(x, -.004, .276)
+    const end = on(x, .053, .76)
+    corners.push([top, end])
+    stone.face([top, end, on(x, -.04, .76), on(x, -.04, .276)], 0x807769,
+      [0, .1, .12, .08, .12, 0, 0, 0])
+  }
+  const [[a, b], [c, d]] = corners
+  const slope = [a, b, d, c]
+  stone.face(slope, 0x978e82, [0, 0, 0, .13, .68, .13, .68, 0])
+  sills.face(slope)
+}
+
+// Some owners cut a smaller wicket in the right leaf. The hinges clear
+// the main lock and the small door has its own raised steel threshold.
+function wicket({ box }, width, paint) {
+  const u = width * .25
+  box(u, 1.04, .091, .94, 1.92, .045, 0x383530)
+  box(u, 1.04, .115, .876, 1.85, .026, paint)
+  for (const y of [.39, 1.69]) box(u + .44, y, .14, .054, .17, .046, 0x51473d)
+  box(u - .344, .99, .136, .066, .186, .026, 0x473e38)
+  box(u - .285, 1.04, .163, .16, .035, .044, 0xada693)
+  box(u, .094, .145, .937, .05, .102, 0x595650)
 }
 
 function storeSection(id, { first, fronts, base, eave }, left, right, { H, frame, garageBatches, rod }) {
@@ -127,7 +177,7 @@ function storeSection(id, { first, fronts, base, eave }, left, right, { H, frame
   for (const [side, f] of fronts.entries()) {
     const { local: p, box: trim } = frame(f.x, 0, f.z, f.angle)
     const span = f.width / f.count
-    const width = Math.min(3.21, span - 0.52)
+    const width = doorWidth(span)
     const paint = [0x765d4e, 0x686965, 0x535950, 0x2e4a4e, 0x685b54, 0x586365, 0x605347]
     const point = (u, v) => {
       const q = p(u, 0, v)
@@ -144,24 +194,49 @@ function storeSection(id, { first, fronts, base, eave }, left, right, { H, frame
     const seed = Math.abs(id) + first
     for (let i = 0; i < f.count; i++) {
       const u = span * (i + 0.5)
-      const ground = [-width / 2, 0, width / 2].map((t) => H(...point(u + t, 0.11)))
+      const ground = groundAtDoor(point, H, u, span)
       const y = Math.max(...ground) + 0.094, low = Math.min(...ground) - 0.15
       const colour = id === 621990901 && !side && i === 10 ? 0xa3382d : paint[(seed + i * 3) % paint.length]
       const pos = p(u, y, 0)
-      shedDoor(frame(pos.x, pos.y, pos.z, f.angle), garageBatches, width, 2.18, colour, seed + i)
+      const door = frame(pos.x, pos.y, pos.z, f.angle)
+      shedDoor(door, garageBatches, width, 2.18, colour, seed + i)
       trim(u, (y + low) / 2, 0.131, width + 0.25, y - low, 0.29, 0x827668)
       trim(u, y + 2.316, 0.058, width + 0.36, 0.099, 0.126, 0x958d80)
+      if (f.apron) {
+        sill(door, garageBatches, width)
+        if ((seed + i) % 3 === 0) wicket(door, width, new Color(colour).multiplyScalar(1.15))
+        // Slats over a dark vent in the fixed leaf, below the top hinge.
+        const l = u - width * .24
+        trim(l, y + 1.73, .096, .49, .209, .052, 0x343432)
+        for (let k = -1; k <= 1; k++) trim(l, y + 1.75 + k * .058, .132, .454, .032, .071, colour)
+      }
       if (i % 2) {
         const at = u + span * 0.5 - 0.108
         trim(at, y + 1.584, 0.084, 0.191, 0.282, 0.171, 0x716d61)
         trim(at, y + 1.62, 0.174, 0.116, 0.066, 0.031, 0x252925)
         rod(p(at, y + 1.71, .021), conduit(at), .017, 0x3f372f)
       }
-      if (!side && i % 4 === 1) {
+      if (!side && (f.apron ? first + i : i) % 4 === 1) {
         const top = roof(u, -d * 0.49)
         const q = top.clone().setY(top.y + 0.72)
         rod(top, q, 0.086, 0x413835)
         rod(q, q.clone().setY(q.y + 0.054), 0.137, 0x534b46)
+        if (f.apron) {
+          // Run the flashing along the roof pitch, then carry the rain
+          // hat on two small cleats above the open flue.
+          const skirt = (a, b) => local(u + a, top.y + .018 * b + .045, -.49 * d + b)
+          const rim = [skirt(-.23, -.26), skirt(-.23, .26), skirt(.23, .26), skirt(.23, -.26)]
+          metal.face(rim,
+            0x797572, [0, 0, .32, 0, .32, .25, 0, .25])
+          for (const [j, a] of rim.entries()) {
+            const b = rim[(j + 1) % 4]
+            metal.face([a, b, b.clone().setY(b.y - .05), a.clone().setY(a.y - .05)],
+              0x5c5954, [0, 0, .3, 0, .3, .04, 0, .04])
+          }
+          box(u, top.y + .041, -d * .49, .247, .102, .247, 0x564e46)
+          for (const dx of [-.097, .097]) box(u + dx, q.y + .111, -d * .49, .021, .122, .035, 0x423c38)
+          rod(q.clone().setY(q.y + .168), q.clone().setY(q.y + .204), .188, 0x79746d)
+        }
       }
     }
   }
