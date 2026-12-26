@@ -12,7 +12,9 @@ from pointer import ignore_real_mouse
 from profile_walk import serve, views
 
 
+default_cases = ('turn', 'sprint', 'shop', 'night')
 starts = {
+    'spins': views['town'],
     'turn': views['town'],
     'sprint': views['pine'],
     'shop': views['town'],
@@ -49,7 +51,7 @@ def visit(browser, base, scenario, device, cpu, timeout):
         page.goto(base + '?season=summer&sky=clear&time=daytime&lang=en#walk=' + starts[scenario], wait_until='commit')
         page.wait_for_function('window.walkReady !== undefined')
         finger = None
-        if scenario == 'turn':
+        if scenario in ('turn', 'spins'):
             if mobile:
                 page.evaluate("""() => document.querySelector('#world').addEventListener('pointerdown',
                   e => window.finger = {id:e.pointerId, x:e.clientX, y:e.clientY}, {once:true})""")
@@ -121,6 +123,16 @@ def validate(scenario, data):
             for angle, heading in zip((180, 360, 540, 540), [*row['headings'], row['end']['heading']]):
                 error = (heading - start['heading'] - angle + 180) % 360 - 180
                 require(abs(error) < 3, f'{name} turn missed {angle} degrees: {heading}')
+    elif scenario == 'spins':
+        row = rows['spins']
+        require(len(row['gaps']) == 120 and len(row['headings']) == 20, 'Incomplete spins')
+        # Check every quarter so that a stationary view or a turn in the
+        # wrong direction cannot pass by ending on the original heading.
+        headings = [*row['headings'], row['end']['heading']]
+        angles = [90, 180, 270, 360] + [-90, -180, -270, -360, 90, 180, 270, 360] * 2 + [0]
+        for angle, heading in zip(angles, headings):
+            error = (heading - start['heading'] - angle + 180) % 360 - 180
+            require(abs(error) < 3, f'Spins missed {angle} degrees: {heading}')
     elif scenario == 'sprint':
         metres = distance(start, rows['sprint']['end'])
         require(metres > 25, f'Sprint advanced only {metres:.1f} m')
@@ -158,7 +170,7 @@ def measure(browser, base, args):
     for run in range(args.runs):
         for device in dict.fromkeys(args.device or screens):
             settings = {'viewport': list(screens[device]), 'cpu': args.mobile_cpu if device == 'mobile' else 1}
-            for scenario in dict.fromkeys(args.case or starts):
+            for scenario in dict.fromkeys(args.case or default_cases):
                 label = f'{device}/{scenario}'
                 print(f'Run {run + 1}/{args.runs} {label}', file=sys.stderr, flush=True)
                 data = visit(browser, base, scenario, device, settings['cpu'], args.timeout)
@@ -182,7 +194,7 @@ def measure(browser, base, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', nargs='?', default='http://127.0.0.1:5177/', help='Build folder or URL')
-    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select a subset')
+    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Spins is opt-in.')
     parser.add_argument('--device', choices=screens, action='append', help='By default both')
     launch = parser.add_mutually_exclusive_group()
     launch.add_argument('--channel', help='Use chrome for the installed browser')

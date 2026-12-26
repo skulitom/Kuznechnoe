@@ -34,7 +34,7 @@ async ({scenario, entrance, finger}) => {
     results[name] = {start: origin, inputAfterReadyMs, gaps, end: state()}
   }
 
-  if (scenario === 'turn') {
+  if (scenario === 'turn' || scenario === 'spins') {
     const canvas = document.querySelector('#world')
     // Same town lens on every visit. One continuous horizontal swipe, or
     // short relative mouse samples below the stray-delta filter threshold.
@@ -43,12 +43,28 @@ async ({scenario, entrance, finger}) => {
       bubbles: true, pointerId: finger?.id ?? 1, pointerType: finger ? 'touch' : 'mouse',
       clientX: finger ? x -= dx : 0, clientY: finger?.y ?? 0, movementX: dx
     }))
-    const turn = async step => {
-      if (finger) move(Math.PI / 12 * innerWidth / 1.7)
-      else for (const dx of [38, 38, 38]) move(dx)
+    const turn = async (step, direction = 1) => {
+      if (finger) move(direction * Math.PI / 12 * innerWidth / 1.7)
+      else for (const dx of [38, 38, 38]) move(direction * dx)
       await step()
     }
-    for (const pass of ['first', 'repeat']) {
+    if (scenario === 'spins') {
+      // See the whole street once, then reverse at each full revolution.
+      // After the warm-up, all four measured turns run back to back.
+      const headings = []
+      const lap = async (step, direction) => {
+        for (let i = 1; i <= 24; i++) {
+          await turn(step, direction)
+          if (i % 6 === 0) headings.push(state().heading)
+        }
+      }
+      await lap(frame, 1)
+      await measure('spins', async step => {
+        for (const direction of [-1, 1, -1, 1]) await lap(step, direction)
+        for (let i = 0; i < 24; i++) await step()
+      })
+      results.spins.headings = headings
+    } else for (const pass of ['first', 'repeat']) {
       const headings = []
       await measure(pass, async step => {
         for (let i = 1; i <= 36; i++) {

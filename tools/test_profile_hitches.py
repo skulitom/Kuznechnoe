@@ -40,6 +40,21 @@ class TestHitches(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'repeat turn'):
             profile.validate('turn', data)
 
+    def test_spins_reversals_and_settling_frames(self):
+        start = walk(profile.starts['spins'])
+        headings = [67, 157, 247, 337] + [247, 157, 67, 337, 67, 157, 247, 337] * 2
+        row = dict(sample(start), headings=headings, gaps=[16] * 120)
+        data = {'start': start, 'results': {'spins': row}}
+        profile.validate('spins', data)
+        row['gaps'].pop()
+        with self.assertRaisesRegex(ValueError, 'Incomplete'):
+            profile.validate('spins', data)
+        row['gaps'].append(16)
+        # The same final heading without reversing is a different test.
+        row['headings'][4:8] = headings[:4]
+        with self.assertRaisesRegex(ValueError, 'Spins missed'):
+            profile.validate('spins', data)
+
     def test_door_and_entry_are_distinct_requirements(self):
         start = walk(profile.starts['shop'])
         outside = dict(walk(profile.entrance), shop={'action': 'open', 'inside': False, 'door': 0})
