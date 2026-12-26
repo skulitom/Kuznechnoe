@@ -115,6 +115,7 @@ export function partGeometry(id) {
   }
   return made.get(id + ' lying')
 }
+export const partShape = shape
 export function partModel(id) {
   const group = new T.Group(), mesh = new T.Mesh(shape(id), plain()), [kind, at] = hold[id]
   mesh.position[kind === 'edge' ? 'x' : 'y'] = at

@@ -1,4 +1,4 @@
-import { BoomBox, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { BoomBox, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
@@ -6,6 +6,7 @@ import { findOrder, isFind, mouthful } from './foragePlan.js'
 import { Mushroom } from './mushroomIcon.js'
 import { goodMushrooms, isMushroom } from './mushroomPlan.js'
 import { fishIds, isFish, rodId } from './fishPlan.js'
+import { toolOf } from './fitPlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { Disc } from './discIcon.js'
 import { Sled } from './sledIcon.js'
@@ -163,7 +164,7 @@ export function foodItem(id, bag) {
   const plain = id === 'thermos' ? tr('Пустой. Чай можно заварить на кухне в доме Новостроек, 4.', 'Empty. Brew more tea in the kitchen at 4 Novostroyek.')
     : isMushroom(id) ? tr('Пожарьте на кухне в доме Новостроек, 4, или на палке у костра.', 'Fry it in the kitchen at 4 Novostroyek, or on a stick over a campfire.')
     : isRare(id) ? tr('Редкая! Поставьте её на улице, когда стемнеет, и подожгите фитиль. Лучше позовите друзей.', 'A rare one! When it is dark, stand it outside and light the fuse. Better with friends.')
-    : isPart(id) ? tr('Из старого радио или телевизора. Можно рассмотреть и поменяться с другом.', 'From an old radio or television. Have a good look, or swap it with a friend.')
+    : isPart(id) ? tr('Из старого радио или телевизора. Может, ещё куда-нибудь подойдёт.', 'From an old radio or television. It may still fit something.')
     : isFish(id) ? tr('Зажарьте на палке у костра или отпустите в озеро.', 'Roast it on a stick over a campfire, or let it go in a lake.') + (treats.has(id) ? tr(' Кошки тоже любят.', ' Cats like it too.') : '')
     : way === 'cook' ? tr('Готовьте на кухне в доме Новостроек, 4.', 'Cook it in the kitchen at 4 Novostroyek.')
     : isDish(id) && way === 'bag' ? tr('Сами приготовили!', 'You made it yourself!')
@@ -212,7 +213,12 @@ export function carried(s, bag) {
     const [shape, name, use, colour] = kinds[id]
     return { id, shape, name: tr(...name), use: tr(...use), colour, count: stacks(id) ? count[id] : null, held: held === id }
   })
-  for (const id of bag.foods()) all.push({ ...foodItem(id, bag), held: s.food === id })
+  for (const id of bag.foods()) {
+    // With a part in it, it is something else.
+    const tool = id === deckId && toolOf(id, s.deck?.fit)
+    all.push({ ...foodItem(id, bag), held: s.food === id, ...tool && { name: tr(...tool.name) },
+      ...tool?.far && { shape: Radio, use: tr('Остановите кассету и слушайте.', 'Stop the tape and listen.') } })
+  }
   // Everything empty shares one place, after the rest.
   const rests = bag.rests()
   if (rests.length) {

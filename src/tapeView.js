@@ -12,7 +12,7 @@ export function tapeView(scene) {
     const { deck } = state
     const at = deck.raised ?? (deck.by === null ? deck : null), seen = !!at && near(at, eye, deck.home ? across : far)
     if (seen && !player) {
-      player = deckModel().group
+      player = deckModel(true).group
       player.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = o.receiveShadow = true })
       scene.add(player)
     }
