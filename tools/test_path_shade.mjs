@@ -56,3 +56,28 @@ test('resampling straight sections leaves unit directions and the same verge cle
   assert.deepEqual(a, [5, 0, 4, .22])
   assert.deepEqual(a, b)
 })
+
+test('grass grades up from narrow treads across tile boundaries, leaving broad and paved walks alone', () => {
+  const paths = pathTiles()
+  paths.add([{ x: -5, z: 3.9 }, { x: 0, z: 3.9 }, { x: 5, z: 3.9 }], .7)
+  paths.add([{ x: 0, z: 3.9 }, { x: 0, z: 10 }], .7)
+  paths.add([{ x: -5, z: 15 }, { x: 5, z: 15 }], 2)
+  paths.keepClear([[-5, 20], [5, 20]], .7)
+  const tufts = [
+    [1, 0, 3.9, .6], [1, 0, 4.45, .6], [1, 0, 4.55, .6], [1, 0, 4.85, .6],
+    [.55, 0, 4.55, .6], [1, 0, 3.35, .6], [1, 0, 4.45, .17],
+    [1, 0, 16.1, .6], [1, 0, 20.6, .6], [1, 0, 20, .6],
+  ]
+  const rows = tufts.flat(), worker = rows.slice()
+  paths.trim(rows)
+  pathTiles(undefined, paths.ways).trim(worker)
+  assert.deepEqual(worker, rows)
+  assert.equal(rows.length, 8 * 4)
+  const heights = rows.filter((_, i) => i % 4 === 3)
+  assert.ok(heights[0] > .2 && heights[0] < heights[1] && heights[1] < heights[2])
+  assert.ok(Math.abs(heights[3] - heights[0]) < 1e-6 && Math.abs(heights[4] - heights[0]) < 1e-6)
+  assert.deepEqual(heights.slice(5), [.17, .6, .6])
+  const shrubs = [.55, 0, 4.55, .35, 6, .1, .5, .8], original = shrubs.slice()
+  paths.trim(shrubs, 8)
+  assert.deepEqual(shrubs, original)
+})

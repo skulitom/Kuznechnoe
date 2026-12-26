@@ -57,14 +57,23 @@ export function pathTiles(wooded, given = []) {
   // Paving that is drawn elsewhere, and only has to stay free of plants.
   const keepClear = (points, width) => add(points.map(([x, z]) => ({ x, z })), width / .82, false, bare)
 
-  function under(tile, x, z, margin) {
-    if (!tile) return false
+  // Zero removes the plant. On the soft shoulder of a narrow footpath
+  // the grass gets shorter under passing feet. Take the lowest limit
+  // at a fork, so overlapping links never trim a tuft twice.
+  function heightLimit(tile, x, z, margin, tuft = false) {
+    if (!tile) return Infinity
+    let high = Infinity
     for (const s of tile.parts) {
       const u = x - s.x, v = z - s.z
       const t = clamp((u * s.dx + v * s.dz) * s.inv)
-      if ((u - t * s.dx) ** 2 + (v - t * s.dz) ** 2 < (s.r * .82 + margin) ** 2) return true
+      const d2 = (u - t * s.dx) ** 2 + (v - t * s.dz) ** 2
+      if (d2 < (s.r * .82 + margin) ** 2) return 0
+      if (tuft && s.r <= .7 && d2 < (s.r + .6) ** 2) {
+        const edge = Math.max(0, Math.sqrt(d2) - s.r)
+        high = Math.min(high, .13 + 1.45 * edge)
+      }
     }
-    return false
+    return high
   }
 
   // The verge generator runs after the model is built. Filter at the end
@@ -81,8 +90,12 @@ export function pathTiles(wooded, given = []) {
       if (known && !crossed[(k + half) * side + j + half]) { keep(i); continue }
       const id = key(k, j)
       const crown = stride === 8 && (rows[i + 4] >= 8 || rows[i + 7] < 0)
+      if (crown) { keep(i); continue }
       const margin = Math.min(.57, rows[i + 3] * (stride === 8 ? .7 : .36))
-      if (crown || !under(drawn.get(id), x, z, margin) && !under(bare.get(id), x, z, margin)) keep(i)
+      const high = heightLimit(drawn.get(id), x, z, margin, stride === 4)
+      if (!high || !heightLimit(bare.get(id), x, z, margin)) continue
+      if (high < rows[i + 3]) rows[i + 3] = high
+      keep(i)
     }
     rows.length = kept
   }
