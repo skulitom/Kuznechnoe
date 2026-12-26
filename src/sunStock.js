@@ -180,6 +180,33 @@ function partyPoppers({ box, cylinder }, sign) {
   }
 }
 
+// A paper sleeve and a folded cone. The back row and the spare packs on
+// the shelf use the same sheet as the price cards, all in one batch.
+function rocket({ cylinder }, sign, x, y, d, turn, scale = 1) {
+  const ring = (radius, height) => Array.from({ length: 17 }, (_, i) => {
+    const a = (i - 8) * Math.PI / 8 + turn
+    return [x + scale * radius * Math.sin(a), y + scale * height, d - scale * radius * Math.cos(a)]
+  })
+  sign.wrap('cap', [ring(.0003, .284), ring(.037, .218)])
+  sign.wrap('sleeve', [ring(.032, .218), ring(.032, 0)])
+  cylinder(x, y + .218 * scale, d, .037 * scale, .002, 0xd3b38c)
+  cylinder(x, y, d, .032 * scale, .003, 0xb28c63)
+}
+
+// Slender wires fan out from the holes in the cardboard stand.
+function sparkler({ cylinder }, x, d, rise, lean) {
+  const band = (low, high, radius, colour) => {
+    const mid = (low + high) / 2
+    cylinder(x - mid * Math.sin(lean), 1.184 + mid * Math.cos(lean), d, radius, high - low, colour, 0, lean)
+  }
+  cylinder(x, 1.184, d, .011, .002, 0x362b22)
+  band(-.004, rise - .004, .008, 0x963529)
+  band(rise - .016, rise - .014, .0083, 0xe7d1a1)
+  band(rise - .005, rise, .009, 0xe1cc9f)
+  band(rise - .001, rise + .041, .0016, 0xb4b3ab)
+  band(rise + .04, rise + .26, .0048, 0x80776b)
+}
+
 const pastries = ['vatrushka', 'bulochka', 'pirozhok', 'sloyka']
 export function fitCounter(parts, sign, glass, upper, shop) {
   const { box, label, cylinder, panel } = parts
@@ -256,22 +283,23 @@ export function fitCounter(parts, sign, glass, upper, shop) {
     for (const side of [-1, 1]) {
       const u = x + side * .224
       box(u, 1.096, d, .428, .16, .30, side < 0 ? 0x271d45 : 0x10464e)
-      box(u, 1.176, d, .434, .014, .31, gold)
+      box(u, 1.176, d, .434, .014, .31, 0xab8050)
+      box(u, 1.182, d, .421, .004, .295, 0xccac7e)
       sign(side < 0 ? 'rockets' : 'sparklers', u, 1.095, d - .152, .422, .14)
     }
     for (let i = 0; i < pack; i++) {
-      const u = x - .224 + (i % 3 - 1) * .132, h = i < 3 ? 1.25 : 1.33
-      const row = d + (i < 3 ? -.07 : .07)
-      cylinder(u, 1.254, row, .009, .19, cream)
-      cylinder(u, h + .09, row, .039, .18, toyColors[(i * 2) % 5])
-      for (const y of [.012, .137]) cylinder(u, h + y, row, .04, .017, gold)
-      for (let j = 0; j < 6; j++) cylinder(u, h + .188 + j * .016, row, .052 - j * .009, .017, red)
-      const v = x + .224 + (i - 2.5) * .062
-      const tip = 1.34 + .032 * (i % 3)
-      cylinder(v, 1.234, row, .014, .102, red)
-      cylinder(v, 1.288, row, .015, .012, gold)
-      cylinder(v, 1.348, row, .005, .116, steel)
-      cylinder(v, tip + .095, row, .011, .19, 0x857a6d)
+      const back = i >= 3, row = d + (back ? .066 : -.066)
+      const u = x - .224 + (i % 3 - 1) * .133 + (back ? .024 : -.024), h = back ? 1.392 : 1.34
+      rocket(parts, sign, u, h, row, .36 * Math.sin(i * 2))
+      cylinder(u - .02, 1.184, row, .011, .002, 0x362b22)
+      box(u - .02, (h + 1.18) / 2, row, .012, h - 1.18, .012, 0xcfa572)
+      cylinder(u, h - .052, row, .014, .104, 0xad794d)
+      for (const y of [h - .028, h - .085]) {
+        cylinder(u, y, row, .015, .013, 0x413630)
+        box(u - .014, y, row, .026, .012, .018, 0x413630)
+      }
+      cylinder(u + .014, h - .124, row - .006, .0021, .054, 0x286148, -.25, .55)
+      sparkler(parts, x + .224 + (i - 2.5) * .055, d + (i % 2 ? .044 : -.044), .09 + .016 * (i % 3), (2.5 - i) * .034)
     }
     firecrackers(parts, sign)
     partyPoppers(parts, sign)
@@ -427,11 +455,7 @@ export function stockRoom(parts, sign, glass, upper, classics, shop) {
           if (j === 2) {
             // Packaged rockets in upright tubes.
             cylinder(a, y + 0.144, 8.08, 0.118, 0.225, ink)
-            for (let n = -1; n <= 1; n++) {
-              cylinder(a + n * 0.069, y + 0.313, 8.08, 0.029, 0.149, toyColors[type])
-              for (let k = 0; k < 4; k++)
-                cylinder(a + n * 0.069, y + 0.397 + 0.016 * k, 8.08, 0.037 - 0.009 * k, 0.017, red)
-            }
+            for (let n = -1; n <= 1; n++) rocket(parts, sign, a + n * .069, y + .197, 8.08, n * .37 + i * .12, .89)
             sign('sky' + type, a, y + 0.15, 7.96, 0.162, 0.183)
           } else {
             box(a, y + 0.217, 8.061, 0.323, 0.371, 0.329, ink)
