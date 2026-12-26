@@ -1,8 +1,11 @@
 import { cast } from './surfaces.js'
 
-const around = .75 // metres searched on each side of something in flight
 const stale = 400 // milliseconds before a door may have moved
 const wide = .6 // metres across a column of `columns`
+
+function contains(box, x, y, z) {
+  return x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1 && z >= box.z0 && z <= box.z1
+}
 
 // People walk around a shelf, but something thrown should land on it. Look
 // for the drawn walls, counters and steps around each thing in the air.
@@ -15,10 +18,15 @@ export function drawnRooms(surfaces) {
     touch(item, x, y, z, dx, dy, dz, far) {
       if (!surfaces.ready) return
       let at = sets.get(item)
-      const now = performance.now()
-      if (!at || now - at.time > stale || Math.max(Math.abs(x - at.x), Math.abs(y - at.y), Math.abs(z - at.z)) + far > at.r) {
-        const r = Math.max(around, far)
-        at = { x, y, z, r, time: now, faces: surfaces.collect(x - r, y - r, z - r, x + r, y + r, z + r, true) }
+      const now = performance.now(), u = x + dx * far, v = y + dy * far, w = z + dz * far
+      if (!at || now - at.time > stale || !contains(at, x, y, z) || !contains(at, u, v, w)) {
+        // A long probe, like the six metres below broken glass, needs only
+        // the faces along that line. For short hops keep room for the next
+        // few rays, less among furniture where each extra face costs a test.
+        const pad = far > .75 ? .02 : at?.faces.count > 128 ? .25 : .55
+        const x0 = Math.min(x, u) - pad, y0 = Math.min(y, v) - pad, z0 = Math.min(z, w) - pad
+        const x1 = Math.max(x, u) + pad, y1 = Math.max(y, v) + pad, z1 = Math.max(z, w) + pad
+        at = { x0, y0, z0, x1, y1, z1, time: now, faces: surfaces.collect(x0, y0, z0, x1, y1, z1, true) }
         sets.set(item, at)
       }
       return cast(at.faces, x, y, z, dx, dy, dz, far) ?? null

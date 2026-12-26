@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { flatDepth, flatStep } from '../src/flatPlan.js'
+import { drawnRooms } from '../src/rooms.js'
+import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
+import { stairwell } from '../src/stairwell.js'
+import { surfaces } from '../src/surfaces.js'
+import { flight } from '../src/toss.js'
+
+test('throwing glass and placing an item in the lounge leave the rest of the flat alone', () => {
+  const scene = new T.Scene(), update = stairwell(scene, () => new T.Texture())
+  const floor = stairBay.sill + flatStep * rise, y = floor + 1.5
+  const [x, z] = stairPoint(halfWidth + 1.5, -flatDepth - 4.5)
+  const dx = Math.cos(stairBay.angle), dz = Math.sin(stairBay.angle)
+  update(new T.Vector3(x, y, z), { season: 3, timeOfDay: 'night' }, 0)
+  const index = surfaces(scene)
+  index.prepare(Infinity)
+  let faces = 0
+  const { touch } = drawnRooms({ ready: index.ready, collect(...args) {
+    const nearby = index.collect(...args)
+    faces += nearby.count
+    return nearby
+  } })
+  const result = flight({ x, y, z, vx: dx * 13.9, vy: 1.3, vz: dz * 13.9 }, {
+    surface: () => floor, wallAt: () => false, roofTop: () => -Infinity,
+    room: () => ({ floor, ceiling: floor + 2.68 }), touch, brittle: { wall: 7.3, floor: () => 10 },
+  })
+  assert.equal(result.broken, 1)
+  assert.ok(result.y > floor + .4 && result.y < floor + .6, 'the pieces land on the chair')
+  assert.ok(faces < 5000, `the flight and fall gathered ${faces} faces`)
+  faces = 0
+  const hit = touch({}, x, y, z, dx, 0, dz, 2.1)
+  assert.ok(Math.abs(hit.distance - 1.67) < .01, 'the same partition')
+  assert.ok(faces < 1000, `placing an item gathered ${faces} faces`)
+})
+
+test('reuse covers both ends of a probe and expires as doors move', t => {
+  const scene = new T.Scene(), shape = new T.BoxGeometry(.2, 1, 1)
+  const door = new T.Mesh(shape, new T.MeshLambertMaterial())
+  door.position.x = -1
+  scene.add(door)
+  const index = surfaces(scene)
+  const item = {}, { touch } = drawnRooms(index)
+  const ray = (x, dx, far) => touch(item, x, 0, 0, dx, 0, 0, far)
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  t.mock.method(index, 'collect')
+  assert.equal(ray(0, 1, 2), undefined)
+  index.prepare(Infinity)
+  assert.equal(ray(0, 1, 2), null)
+  assert.equal(ray(1.9, -1, 1.6), null)
+  assert.equal(index.collect.mock.callCount(), 1, 'a shorter reverse probe stays inside')
+  assert.ok(Math.abs(ray(0, -1, 2).distance - .9) < 1e-5, 'the end went outside')
+  assert.ok(Math.abs(ray(-3, 1, 3).distance - 1.9) < 1e-5, 'the start went outside')
+  assert.equal(index.collect.mock.callCount(), 3)
+  door.position.z = 2
+  scene.updateMatrixWorld()
+  now += 401
+  assert.equal(ray(-3, 1, 3), null)
+})
