@@ -6,7 +6,7 @@
 // 2026: places, sizes and roof colours, good to two or three metres. Walls, windows, porches,
 // heights and the kinds of trees on the plots are estimates, because trees hide them from the road.
 import { site } from './allotmentPlan.js'
-import { sampler } from './paving.js'
+import { crossSection, roadSections, sampler } from './paving.js'
 import { streetLine } from './streetLine.js'
 import { bySquares, covers, patch, strips } from './patches.js'
 
@@ -98,10 +98,15 @@ export function gradeZaozyornaya(raw) {
 // ----- The highway -----
 // In the views of 2025 no lamp stands between the level crossing and the lake. The road runs in a
 // corridor of young birch, alder and flowering bird cherry, with shoulders of red gravel.
-export const corridor = streetLine([[555.7, 843.8], [533, 855.2], [518.7, 862.5], [462.1, 891.8], [429.9, 908.4], [400.1, 926.9], ...highway[0].slice(0, 12)])
+const centre = [[555.7, 843.8], [533, 855.2], [518.7, 862.5], [462.1, 891.8], [429.9, 908.4], [400.1, 926.9], ...highway[0].slice(0, 12)]
+export const corridor = streetLine(centre)
 // The forest track by the railway has none either.
 export const unlit = (x, z) => (z > 868 && x < 512) || z > 1000 || (x > 190 && x < 240 && z > 745)
-export const shoulders = [-1, 1].map(side => corridor.beside(46, corridor.length - 60, side * 4.5, side * 4.5))
+// Carry both worn strips round every surveyed bend, including the short one between the two mouths.
+const from = 46, to = corridor.length - 60
+const bends = centre.filter(p => { const [s] = corridor.along(...p); return s > from && s < to })
+const sections = roadSections([corridor.spot(from), ...bends, corridor.spot(to)], 4.5)
+export const shoulders = [-4.5, 4.5].map(off => sections.map(p => crossSection(p, off)))
 // [x, z, height, kind]
 export const corridorTrees = []
 {

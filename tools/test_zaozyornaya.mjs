@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
 import {
-  zaozyornayaName, lane, northLane, southLane, farDrive, longDrive, lanes, spot, gradeZaozyornaya, corridor, corridorTrees, lakeHouses, lakeUnmapped,
+  zaozyornayaName, lane, northLane, southLane, farDrive, longDrive, lanes, spot, gradeZaozyornaya, corridor, shoulders, corridorTrees, lakeHouses, lakeUnmapped,
   lakeSheds, glasshouses, beds, meterPole, willow, timberPair, farPole, northPoles, lanePoles, lampPoles, nameBoard, mappedWire, isLaneWire, lakeFences, rubble,
   plotTrees, mintHouse, mintId, isLakeHouse, onLakeFloor, onLakePlots, lakeThings,
 } from '../src/zaozyornayaPlan.js'
@@ -13,6 +13,7 @@ import { upperHouses } from '../src/upperHouses.js'
 import { roadLampSites } from '../src/lampPosts.js'
 import { places } from '../src/places.js'
 import { sampler } from '../src/paving.js'
+import { streetLine } from '../src/streetLine.js'
 import { walker } from '../src/walk.js'
 
 const read = (name) => readFileSync(new URL(`../public/geo/${name}`, import.meta.url))
@@ -45,6 +46,21 @@ test('the plan follows the lanes, the drives and the power line of the map', () 
   assert.equal(town.roads.filter(([, w, , name]) => name === zaozyornayaName && w === 5.8).length, 3)
   assert.ok(mapped(farDrive) && mapped(longDrive))
   assert.deepEqual(town.lines.filter(([line]) => isLaneWire(line)).map(([line, high]) => [line, high]), [[mappedWire, false]])
+})
+
+test('both gravel shoulders stay beside the highway all the way round the bends', () => {
+  const player = walker(town, {}, true, H)
+  assert.equal(shoulders.length, 2)
+  for (const [i, points] of shoulders.entries()) {
+    const line = streetLine(points), offset = i ? 4.5 : -4.5
+    assert.ok(Math.abs(corridor.along(...points[0])[0] - 46) < .01)
+    assert.ok(Math.abs(corridor.along(...points.at(-1))[0] - (corridor.length - 60)) < .01)
+    for (let s = 0; s < line.length; s += .4) for (const edge of [-.95, 0, .95]) {
+      const [x, z] = line.spot(s, edge)
+      assert.ok(Math.abs(corridor.along(x, z)[1] - offset - edge) < .15, [x, z])
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+    }
+  }
 })
 
 test('both southern mouths are level with the highway, and nothing changes on it', () => {

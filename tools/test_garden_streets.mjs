@@ -11,10 +11,12 @@ import { outskirtWoods } from '../src/outskirtWoods.js'
 import { bounds, oldEast, oldSouth, openGround, openOutlines, ways as openWays } from '../src/outskirts.js'
 import { parked } from '../src/eastLayout.js'
 import { covers, patch } from '../src/patches.js'
+import { dist } from '../src/lineGeometry.js'
 import { sampler } from '../src/paving.js'
 import { places } from '../src/places.js'
 import { fitPonds, pondGreens } from '../src/pondPlan.js'
 import { roadIndex } from '../src/roads.js'
+import { streetLine } from '../src/streetLine.js'
 import { walker } from '../src/walk.js'
 
 const { abs, atan2, ceil, cos, hypot, max, min, sin } = Math
@@ -109,6 +111,49 @@ test('a walker comes along the lake, follows every street and reaches the doors'
   for (const [x, z] of [place.walk, place.otherWalk.walk]) free(x, z, 'place')
   for (const h of all) if (h.z < bounds.south && openGround(h.x, h.z)) assert.notDeepEqual(player.start(h.x, h.z, 0), { x: h.x, z: h.z }, `${h.x}, ${h.z}`)
   for (const o of gardenStreetObstacles()) { const ring = o.ring ?? o; assert.ok(ring.length >= 4 && ring.flat().every(Number.isFinite)) }
+})
+
+const pathEndingAt = point => footpaths.find(p => dist(p.points.at(-1), point) < .01).points
+const pierApron = pathEndingAt(piers[1].from), bank = pathEndingAt(pierApron[0])
+const approach = footpaths.find(p => dist(p.points[0], streets.klenovaya.at(-1)) < .01).points
+
+test('the narrow garden paths leave room at the shed doors, cottage corner and forest edge', () => {
+  const player = walker(town, {}, true, H)
+  const shed = houses.find(h => h.x === 2223 && h.z === 2633.5)
+  const sill = max(...shed.ring.map(p => H(...p))) + shed.foot + .05
+  for (const [u] of shed.front) {
+    const [x, z] = shed.point(u, shed.d / 2 + 1.05)
+    assert.ok(approach.some(([a, b]) => hypot(x - a, z - b) < .05))
+    assert.ok(abs(H(x, z) - sill) < .24)
+  }
+  for (const { points, width } of footpaths) {
+    const path = streetLine(points)
+    for (let s = 0; s < path.length + .2; s += .2) for (const side of [-1, 0, 1]) {
+      const [x, z] = path.spot(min(s, path.length), side * width / 2)
+      if (z > bounds.south && (points === bank || points === pierApron)) continue // The second pier itself is beyond the map.
+      assert.deepEqual(player.start(x, z, 0), { x, z })
+      if (points === approach && side === 0) assert.ok(abs(H(x, z) - H(...path.spot(min(s + .5, path.length)))) < .12)
+    }
+  }
+})
+
+test('walk up to the shed, through the woods both ways and down towards the far pier', () => {
+  const link = pathEndingAt(woodPath[0]), crossing = [...link, ...woodPath.slice(1)]
+  assert.ok(abs(lines.lesnaya.along(...link[0])[1]) < .1)
+  assert.ok(abs(lines.central.along(...bank[0])[1]) < .1)
+  assert.deepEqual(crossing.at(-1), streets.centralEast[1])
+  for (const [x, z] of spread(bank, .25)) assert.ok(trees.every(([a, b]) => hypot(x - a, z - b) > 1), [x, z])
+  for (const way of [approach, crossing, crossing.toReversed(), bank.filter(([, z]) => z <= bounds.south)]) {
+    const [x, z] = way[0], state = { mode: 'walk', season: 0, x, z, yaw: 0, pitch: 0 }, player = walker(town, state, true, H)
+    player.reset()
+    for (const [a, b] of way.slice(1)) {
+      for (let i = 0; i < 400 && hypot(state.x - a, state.z - b) > .35; i++) {
+        state.yaw = atan2(state.x - a, state.z - b)
+        player.step(.05, 0, -1, true)
+      }
+      assert.ok(hypot(state.x - a, state.z - b) <= .35, [state.x, state.z, a, b])
+    }
+  }
 })
 
 // The lake shore as the game shapes it.

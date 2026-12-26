@@ -30,7 +30,8 @@ export const shorePath = [
   [1886, 1930], [1872, 1962], [1866, 1990], [1842, 2024], [1820, 2052], [1806, 2094], [1796, 2150], [1790, 2222], [1784, 2262], [1785, 2304], [1791, 2334], [1804, 2366],
   [1834, 2430], [1841, 2460], [1852, 2490], [1873, 2524], [1899, 2560], [1920, 2588], [1936.9, 2609.1],
 ]
-export const woodPath = [[2304, 2747], [2322, 2756], [2346, 2759], [2378, 2768], [2412, 2776], [2446, 2774], [2482, 2779], [2516, 2787], [2545.9, 2784.9]]
+// Keep the last hollow just inside the southern boundary, all the way to the turn in Tsentralnaya.
+export const woodPath = [[2304, 2747], [2322, 2756], [2346, 2759], [2378, 2768], [2412, 2776], [2446, 2774], [2482, 2779], [2505, 2783], [2523, 2783.6], centralEast[1]]
 // Footpaths between the plots. Widen the last few steps on the wet
 // bank and centre the worn tread on the first plank of each pier.
 export const piers = [{ from: [2048, 2753.6], to: [2040.4, 2768.6], wide: 1.15 }, { from: [2076.4, 2796], to: [2073.4, 2801.5], wide: 3 }]
@@ -39,12 +40,16 @@ function pierPath(points, width, { from, wide }) {
   const t = 1.7 / hypot(a - x, b - z), bank = [a + t * (x - a), b + t * (z - b)]
   return [{ points: [...points, bank], width }, { points: [bank, from], width: min(1.65, wide + .14) }]
 }
+// At the head of Klenovaya the last steps run along the two shed doors.
+const shedPath = [klenovaya.at(-1), [2217.5, 2639], [2219.7, 2633.56], [2220.61, 2631.23]]
 export const footpaths = [
   { points: shorePath, width: 1.15 }, { points: woodPath, width: 1.05 },
   ...pierPath([[2071.6, 2714.4], [2064, 2734], [2058, 2745]], 1.1, piers[0]),
-  ...pierPath([[2107, 2762], [2094, 2774], [2084, 2786]], 1, piers[1]),
-  { points: [[2211.5, 2647.8], [2217.5, 2639], [2222, 2630]], width: 1.1 },
-  { points: [[2289, 2719], [2297, 2734], [2304, 2747]], width: 1.1 },
+  // Come down from Tsentralnaya through the gap east of the tall trees.
+  ...pierPath([[2118, 2743.8], [2113.4, 2750.6], [2110.8, 2756.9], [2107, 2762], [2094, 2774], [2084, 2786]], 1, piers[1]),
+  { points: shedPath, width: 1.1 },
+  // Round the corner of the blue cottage on Lesnaya before turning into the wood.
+  { points: [[2289, 2719], [2294.8, 2731.6], [2297, 2735], [2300.5, 2739.5], woodPath[0]], width: 1.1 },
 ]
 
 // ----- Houses: [x, z, length along the ridge, depth, angle of the ridge, roof, kind, more] -----
@@ -384,6 +389,18 @@ export function gradeGardens(raw, lakes) {
   }
   // Where two streets meet, each has its share.
   for (const [at, [sum, total, share]] of bed) if (total) raw[at] = round(raw[at] + share * (100 * sum / total - raw[at]))
+
+  // The street bed used to end in a steep bank. Spread the climb to the first shed door over
+  // the whole approach, then leave a level few steps across both thresholds.
+  const foot = shedPath[0], door = shedPath.at(-2), rise = streetLine([foot, door])
+  const graded = sampler(raw), low = graded(...foot), high = graded(...door)
+  for (let z = ceil((door[1] - 13) / grid) * grid; z <= foot[1] + 13; z += grid) for (let x = ceil((foot[0] - 13) / grid) * grid; x <= door[0] + 13; x += grid) {
+    const [s, off] = rise.along(x, z), d = hypot(off, max(0, s - rise.length))
+    if (s <= 0 || d >= 13) continue
+    const target = low + (high - low) * min(1, s / (rise.length - 2.4)), k = min(1, (13 - d) / 8, s / 5)
+    const at = round(((z + 2800) * n + x + 2800) / grid)
+    raw[at] = round(raw[at] + k * k * (3 - 2 * k) * (100 * target - raw[at]))
+  }
 }
 
 // ----- What a visitor cannot walk through -----
