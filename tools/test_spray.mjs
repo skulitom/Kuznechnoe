@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events'
 import * as T from 'three'
 import { aimedAt, canIds, cans, canTall, dabRadius, isCan, nozzles, packetDabs, paintLog, pickReach, rattleBeat, readPaint, sprayReach, writePaint } from '../src/sprayPlan.js'
 import { canModel, nozzle } from '../src/sprayTin.js'
+import { unused } from '../src/shaderText.js'
 import { capSound, canRattle, sprayHiss } from '../src/ambience.js'
 import { workshops, workshopSlab } from '../src/garages.js'
 import { cast, stamp, surfaces, within } from '../src/surfaces.js'
@@ -400,6 +401,15 @@ test('the tins face outwards, with the label away from view while hidden', () =>
     const mesh = view.can(id), label = new T.Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
     assert.ok(label.x * (open[0] - x) + label.z * (open[1] - z) < 0)
   }
+})
+
+// A shape that needs a branch gone from the shader text stops the program, and the can is not drawn.
+test('the button moves only by what the shader text still holds', () => {
+  const needs = { position: 'USE_MORPHTARGETS', normal: 'USE_MORPHNORMALS', color: 'USE_MORPHCOLORS' }
+  const removed = new Set([...Object.keys(unused), ...Object.values(unused).flat()])
+  const moved = Object.keys(canModel('sprayRed').geometry.morphAttributes)
+  assert.ok(moved.length)
+  for (const name of moved) assert.ok(!removed.has(needs[name]), name)
 })
 
 test('the red can stands on the garage concrete whatever the slope', () => {

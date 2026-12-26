@@ -14,7 +14,7 @@ export const unused = {
   USE_IRIDESCENCE: ['USE_IRIDESCENCEMAP', 'USE_IRIDESCENCE_THICKNESSMAP'],
   USE_ANISOTROPY: ['USE_ANISOTROPYMAP'],
   USE_BATCHING: ['USE_BATCHING_COLOR'],
-  USE_MORPHTARGETS: ['USE_MORPHNORMALS', 'USE_MORPHCOLORS'],
+  USE_MORPHNORMALS: [], USE_MORPHCOLORS: [],
   USE_DIFFUSE_ROUGHNESS: ['USE_DIFFUSE_ROUGHNESSMAP'],
   USE_INSTANCING_MORPH: [], USE_DISPERSION: [], USE_TANGENT: [], USE_DISPLACEMENTMAP: [], USE_RETROREFLECTION: [], USE_LIGHT_PROBES: [],
   USE_LIGHTMAP: [], USE_GRADIENTMAP: [], USE_MATCAP: [], USE_ALPHAHASH: [], ALPHA_TO_COVERAGE: [],
@@ -32,7 +32,7 @@ export const unlit = {
 const all = list => new Set([...Object.keys(list), ...Object.values(list).flat()])
 
 // Three.js tells only the vertex program about these.
-const shape = ['USE_MORPHTARGETS', 'USE_INSTANCING_MORPH', 'USE_BATCHING', 'USE_DISPLACEMENTMAP']
+const shape = ['USE_MORPHNORMALS', 'USE_MORPHCOLORS', 'USE_INSTANCING_MORPH', 'USE_BATCHING', 'USE_DISPLACEMENTMAP']
 const guard = (names, more = '') => `#if ${names.map(name => `defined(${name})`).join('||')}${more}
 #error src/shaderText.js has removed this feature from the shader text
 #endif

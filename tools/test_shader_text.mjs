@@ -61,6 +61,7 @@ test('shorter shader text compiles to the same programs', () => {
   const kinds = [
     {}, lights, plain, { ...plain, USE_MAP: '', USE_COLOR: '' }, { ...plain, USE_MAP: '', USE_ALPHATEST: '', DOUBLE_SIDED: '' },
     { ...plain, USE_BUMPMAP: '', USE_MAP: '', USE_UV: '' }, { ...plain, USE_EMISSIVEMAP: '', FLIP_SIDED: '' }, { ...plain, USE_MAP: '', USE_COLOR: '', USE_ALPHATEST: '', USE_AOMAP: '' },
+    { ...plain, USE_MAP: '', USE_MORPHTARGETS: '', MORPHTARGETS_COUNT: 1, MORPHTARGETS_TEXTURE_STRIDE: 1 },
     { ...plain, USE_INSTANCING: '', USE_INSTANCING_COLOR: '' }, { ...plain, FLAT_SHADED: '', USE_COLOR_ALPHA: '' },
     { ...plain, USE_ALPHAMAP: '', PREMULTIPLIED_ALPHA: '', DITHERING: '', TONE_MAPPING: '' }, { ...plain, STANDARD: '', IOR: '', USE_SPECULAR: '' },
     { DEPTH_PACKING: 3201 }, { USE_POINTS_UV: '', USE_SIZEATTENUATION: '', USE_MAP: '' }, { ...lights, USE_SHADOWMAP: '', SHADOWMAP_TYPE_BASIC: '' },
