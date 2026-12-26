@@ -384,7 +384,9 @@ for (const seed of [1, 2, 3, 4]) test('friends see the same visit and hear the s
       g.z -= .116
     }
     host.step(h, tick, [as(g, 1)], true)
+    const before = guest.at(0)
     guest.step(g, tick, [as(h, 0)], false)
+    assert.ok(far(before, guest.at(0)) < 3.6 * tick, 'a guest walks every step back to the street')
     next -= tick
     soon -= tick
     if (next < 0 || host.stirred || (soon < 0 && host.visiting)) {
