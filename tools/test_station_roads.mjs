@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
+import { genericBuildings } from '../src/genericBuildings.js'
 import { roadLampSites } from '../src/lampPosts.js'
 import { containers } from '../src/litterPlan.js'
 import { sampler } from '../src/paving.js'
@@ -89,7 +90,19 @@ test('the garage stands on its mapped outline and leaves the generic list', () =
   const [, ring] = town.buildings.find(([id]) => id === garageId)
   for (const [x, z] of ring.slice(0, 4)) assert.ok(Math.min(...garage.ring.map(([a, b]) => Math.hypot(a - x, b - z))) < .8, [x, z])
   assert.ok(garage.north > garage.south && garage.south > 3.6)
-  assert.match(readFileSync(new URL('../src/model.js', import.meta.url), 'utf8'), /id === garageId/)
+  // A second, generic roof would overlap the one drawn by the station.
+  // A matching outline elsewhere still gets a roof and uses the same seed.
+  function build(id) {
+    let roofs = 0, draws = 0
+    const face = () => {}
+    genericBuildings({ buildings: [[id, ring, 'yes', 0]], architecture: {} }, {
+      H, solid: { face }, walls: { face }, tops: { face() { roofs++ } },
+      rand() { draws++; return .4 },
+    })
+    return { roofs, draws }
+  }
+  assert.deepEqual(build(garageId), { roofs: 0, draws: 2 })
+  assert.deepEqual(build(-9999), { roofs: 3, draws: 2 })
 })
 
 test('the poles of 2019 stand off the road, and no striped lamp posts stand between them', () => {
