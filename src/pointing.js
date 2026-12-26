@@ -20,7 +20,7 @@ export function pointPose(age, reduced) {
 export function circlePose(age, reduced) {
   if (!(age >= 0 && age < pointLife)) return null
   const left = reduced ? 0 : 1 - Math.min(1, age / closing)
-  return { radius: 1 + 3.2 * left ** 3, opacity: (reduced ? 1 : smoothstep(age, 0, .1)) * (1 - smoothstep(age, pointLife - .6, pointLife)) }
+  return { radius: 1 + 3.2 * left ** 3, opacity: (reduced ? 1 : .6 + .4 * smoothstep(age, 0, .08)) * (1 - smoothstep(age, pointLife - .6, pointLife)) }
 }
 
 const round = n => Math.round(n * 100) / 100
@@ -37,11 +37,17 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
   const marks = new Map(), me = 'me'
   const mark = (who, at, seen) => marks.set(who, { ...at, who, age: 0, checked: seen ? 0 : -Infinity, behind: false, seen })
   // Allow a second click to overtake a slow read without building up a queue.
-  let latest, pending = 0, elapsed = ready
+  let latest, pending = 0, elapsed = ready, raised = 0
   // `aim` is a spot on the screen, or nothing for the middle of the view.
   function point(aim) {
     if (s.mode !== 'walk' || !sight || elapsed < ready || pending >= 2) return false
     const ray = sight(aim)
+    // Redirect a raised arm without dropping it for a frame. The lowering
+    // motion is twice as long as the lift, with the same easing in reverse.
+    const old = marks.get(me)
+    const age = old ? old.age + old.raised : 0
+    raised = latest ? Math.min(raiseTime, raised + elapsed) :
+      Math.max(0, Math.min(raiseTime, age, (armTime - age) / 2))
     latest = null
     elapsed = 0
     if (!ray.distance?.then) return place(ray, ray.distance)
@@ -67,7 +73,7 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
     if (!spot) return false
     // The sightline already established visibility from this position.
     mark(me, spot, from)
-    marks.get(me).raised = Math.min(elapsed, raiseTime)
+    marks.get(me).raised = Math.min(raised + elapsed, raiseTime)
     send(spot)
     return true
   }
@@ -96,7 +102,7 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
       if (who === me && latest) {
         const { from, way } = latest
         return { x: from.x + way.x * skyward, y: from.y + way.y * skyward, z: from.z + way.z * skyward,
-          lift: pointPose(Math.min(elapsed, raiseTime), reduced) }
+          lift: pointPose(Math.min(raised + elapsed, raiseTime), reduced) }
       }
       const m = marks.get(who), lift = m ? pointPose(m.age + (m.raised ?? 0), reduced) : 0
       return lift ? { x: m.x, y: m.y, z: m.z, lift } : null

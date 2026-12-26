@@ -240,6 +240,53 @@ test('each click moves the one circle, which goes by itself', () => {
   assert.equal(play.point(), false)
 })
 
+test('redirecting the arm keeps its lift through a delayed hit and a second click', async () => {
+  const { play, seen } = world()
+  play.point()
+  play.step(.4)
+  const read = Promise.withResolvers()
+  seen.distance = read.promise
+  assert.ok(play.point())
+  assert.equal(play.hand.lift, 1)
+  read.resolve(2)
+  await read.promise
+  assert.equal(play.hand.lift, 1)
+  play.step(armTime - .4)
+  const before = play.hand.lift
+  assert.ok(before > 0 && before < 1)
+  seen.distance = 3
+  play.point()
+  close(play.hand.lift, before)
+})
+
+test('the index lines up with the ring even on a wide tap or a zoomed phone', () => {
+  for (const [width, height, fov] of [[1280, 720, 74], [844, 390, 90], [390, 844, 70], [390, 844, 12]]) {
+    const camera = new T.PerspectiveCamera(fov, width / height, .12, 500)
+    camera.position.set(2, 1, 0)
+    camera.rotation.set(.2, -.8, .04)
+    const view = pointView(new T.Scene(), camera)
+    const [sleeve] = camera.children, [hand] = sleeve.children
+    const index = hand.children.find(o => o.geometry.type === 'LatheGeometry')
+    const screen = p => p.project(camera).multiply(new T.Vector3(width / 2, height / 2, 0))
+    for (const [u, v] of [[0, 0], [-.85, .7], [.7, -.2], [.3, .8]]) {
+      const point = camera.localToWorld(new T.Vector3(35 * u / camera.projectionMatrix.elements[0], 35 * v / camera.projectionMatrix.elements[5], -35))
+      const aim = { ...point, who: 'me', age: .65, lift: 1 }
+      view.draw([aim], 0, height, aim, 2)
+      assert.ok(sleeve.visible)
+      const base = screen(index.localToWorld(new T.Vector3())), tip = screen(index.localToWorld(new T.Vector3(0, .088, 0)))
+      const target = screen(point)
+      assert.ok(tip.distanceTo(base) > 7, 'visible index')
+      assert.ok(tip.distanceTo(target) > 13, 'tip stays clear of the ring')
+      assert.ok(tip.clone().sub(base).normalize().dot(target.sub(tip).normalize()) > .999)
+      const ring = view.group.children[0]
+      close(ring.scale.x / 4.6 * camera.projectionMatrix.elements[5] * height / (2 * 35), 13)
+      assert.ok(hand.quaternion.angleTo(new T.Quaternion()) > .05)
+    }
+    view.draw([], 0, height, { ...camera.localToWorld(new T.Vector3(0, 0, 1)), lift: 1 }, 3)
+    assert.ok(!sleeve.visible)
+  }
+})
+
 test('friends keep a circle each, and it leaves with them', () => {
   const { play } = world()
   play.receive({ x: 1, y: 2, z: 3 }, 1)

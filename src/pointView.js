@@ -48,21 +48,24 @@ export function pointView(scene, camera, distance, reduced) {
     return circles.get(who)
   }
   make('me')
-  const showHand = handView(camera)
+  const showHand = handView(camera), spot = new T.Vector3()
   let last = 0
   function draw(marks, slot, height, mine, time) {
     const dt = Math.max(0, Math.min(.1, time - last))
     last = time
+    if (marks.length || mine) camera.updateWorldMatrix(true, false)
     for (const { mesh } of circles.values()) mesh.visible = false
     for (const m of marks) {
       const pose = circlePose(m.age, reduced)
       if (!pose) continue
       const view = circles.get(m.who) ?? make(m.who), { mesh } = view, { uniforms } = mesh.material
-      const metres = at.set(m.x, m.y, m.z).distanceTo(camera.position)
+      at.set(m.x, m.y, m.z)
+      const depth = -spot.copy(at).applyMatrix4(camera.matrixWorldInverse).z
+      if (depth <= 0) continue
       // The same size on the screen from anywhere. Up close it lies on the
       // thing itself, but it never fills the view of somebody pointed at.
-      const even = metres * pixels * 2 / height / camera.projectionMatrix.elements[5]
-      const size = Math.min(Math.max(.045, even), 2 * even)
+      const even = depth * pixels * 2 / height / camera.projectionMatrix.elements[5]
+      const size = Math.min(Math.max(.045, even), 1.45 * even)
       mesh.position.copy(at)
       mesh.quaternion.copy(camera.quaternion)
       mesh.scale.setScalar(size * reach)
@@ -109,28 +112,44 @@ export function pointView(scene, camera, distance, reduced) {
   return { draw, look, group }
 }
 
-// Your own arm. The finger runs towards the spot, wherever you look next.
+// Pose the wrist in the view, then aim along the index finger rather than
+// through the centre of the palm. The elbow stays low on the right.
 function handView(camera) {
-  const { sleeve, jacket } = sleeveView(camera, openHand(true, true))
-  const to = new T.Vector3(), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3(), turn = new T.Matrix4(), roll = new T.Quaternion()
-  roll.setFromAxisAngle(y.set(0, 1, 0), .62)
+  const hand = openHand(true, true), { sleeve, jacket } = sleeveView(camera, hand, 1.1)
+  const to = new T.Vector3(), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3()
+  const up = new T.Vector3(0, 1, 0), fore = new T.Vector3(), turn = new T.Matrix4()
+  const roll = new T.Quaternion(), pose = new T.Quaternion()
   sleeve.visible = false
   return (aim, colour) => {
     sleeve.visible = false
     if (!aim) return
-    camera.worldToLocal(to.set(aim.x, aim.y, aim.z)).normalize()
-    // Looking away lets the arm drop.
-    const lift = aim.lift * (1 - T.MathUtils.smoothstep(Math.acos(T.MathUtils.clamp(-to.z, -1, 1)), .5, 1))
+    to.set(aim.x, aim.y, aim.z).applyMatrix4(camera.matrixWorldInverse)
+    if (to.z >= 0) return
+    const lens = camera.projectionMatrix.elements
+    const u = -to.x * lens[0] / to.z, v = -to.y * lens[5] / to.z
+    // A tap near the edge of a wide view still raises the whole arm.
+    const lift = aim.lift * (1 - T.MathUtils.smoothstep(Math.max(Math.abs(u), Math.abs(v)), 1, 1.36))
     if (lift <= 0) return
     sleeve.visible = true
     jacket.color.setHex(colour)
-    const height = .25 / camera.projectionMatrix.elements[5]
-    const scale = height * Math.min(1.7, camera.aspect * 2.3)
+    const depth = .36, height = depth / lens[5], width = depth / lens[0]
+    const scale = Math.min(2.24 * height, 3.65 * width)
     sleeve.scale.setScalar(scale)
-    sleeve.position.set(height * camera.aspect * .34, height * (-.42 - 1.1 * (1 - lift)), -.25)
-    // Turned in a little, so that the finger can be seen from the side.
-    y.copy(to).multiplyScalar(.32).sub(sleeve.position).normalize()
-    z.set(0, 1, 0).addScaledVector(y, -y.y).normalize()
-    sleeve.quaternion.setFromRotationMatrix(turn.makeBasis(x.crossVectors(y, z), y, z)).multiply(roll)
+    const low = 1 - lift
+    sleeve.position.set(width * (.31 + .52 * u + .12 * low),
+      height * (Math.min(-.44 + .54 * v, v - .44) - 1.55 * low), -depth)
+    // Aim through a point on the sightline a little past the fingertip.
+    // A plane parallel to the screen keeps the reach stable even at zoom.
+    const plane = depth + .68 * height
+    y.copy(to).multiplyScalar(-plane / to.z).sub(sleeve.position).normalize()
+    z.copy(up).addScaledVector(y, -y.y).normalize()
+    roll.setFromAxisAngle(up, .48 + .24 * low)
+    pose.setFromRotationMatrix(turn.makeBasis(x.crossVectors(y, z), y, z)).multiply(roll)
+    sleeve.position.addScaledVector(x.set(1, 0, 0).applyQuaternion(pose), .035 * scale)
+    // The cuff follows the forearm. A small bend at the wrist lets the
+    // fingers line up with the spot without pivoting the whole sleeve.
+    fore.set(-.55, .83, -.47).normalize().multiplyScalar(.47).add(y).normalize()
+    sleeve.quaternion.setFromUnitVectors(up, fore)
+    hand.quaternion.copy(sleeve.quaternion).invert().multiply(pose)
   }
 }

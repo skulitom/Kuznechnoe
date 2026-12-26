@@ -48,12 +48,22 @@ export function openHand(closeUp = false, pointing = false) {
     [0.014, 0.076, 0.0126, -0.12],
     [0.036, 0.055, 0.011, -0.34],
   ].slice(0, pointing ? 1 : 4)) {
-    const finger = part(new T.CapsuleGeometry(radius, length, 5, 12), x, 0.09, 0, pointing ? 0.03 : spread)
-    finger.geometry.translate(0, length / 2, 0)
+    // A longer, gently tapered index with a rounded tip and two knuckles.
+    const extended = pointing && closeUp
+    const shape = extended ? new T.LatheGeometry([
+      [.013, -.012], [.014, 0], [.012, .024], [.0125, .037], [.011, .05],
+      [.0108, .064], [.0097, .079], [.008, .084], [.005, .087], [0, .088],
+    ].map(([r, y]) => new T.Vector2(r, y)), 14) :
+      new T.CapsuleGeometry(radius, length, 5, 12).translate(0, length / 2, 0)
+    const finger = part(shape, x, 0.09, 0, extended ? 0 : pointing ? 0.03 : spread)
     if (closeUp) {
       const tip = new T.Mesh(new T.SphereGeometry(1, 12, 8), nail)
       tip.scale.set(radius * 0.64, radius * 0.79, 0.0025)
       tip.position.set(0, length - 0.002, radius - 0.002)
+      if (extended) {
+        tip.scale.set(.0068, .0085, .0018)
+        tip.position.set(0, .074, .0094)
+      }
       finger.add(tip)
     }
   }
