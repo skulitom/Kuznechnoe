@@ -253,7 +253,9 @@ export function* plantForest(
     updateDetail(camera)
     const next = season.value.z > 0.5 ? 2 : season.value.y > 0.5 ? 1 : 0
     const fresh = views.take(renderer)
-    const bared = next > 0 && views.take(renderer, true)
+    // Software has no spare graphics queue for painting leafless trees
+    // during a walk. Make both sheets with the first picture instead.
+    const bared = (software || next > 0) && views.take(renderer, true)
     if (next === previous) return fresh || bared
     previous = next
     return true

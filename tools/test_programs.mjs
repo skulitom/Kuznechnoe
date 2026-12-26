@@ -555,3 +555,24 @@ test('what stands ahead or looks large from where the visit begins is needed fir
   // Without a place anything may be in the picture.
   assert.equal(firstView([], 1.6)(Object.assign(at(0, 0), { visible: false })), 0)
 })
+
+test('software finishes even offscreen program checks before the opening walk', async () => {
+  const card = pretendCard(), ground = card.make('ground', 3)
+  let pauses = 0
+  const queue = programQueue(card, null, null, 4, async () => {
+    assert.ok(++pauses < 30, 'loading should finish')
+    card.work()
+  })
+  queue.whole = true
+  const street = Array.from({ length: 12 }, (_, i) => thing('street ' + i))
+  street.forEach((mesh, i) => queue.add(mesh, () => i ? 1e6 : 0))
+  await queue.begin(true)
+  assert.equal(ground.looked, 1)
+  assert.equal(card.asked.length, 13)
+  assert.ok(street.every(queue.there))
+  assert.ok(card.info.programs.every(p => p.looked === 1))
+  const before = pauses
+  await queue.finish()
+  assert.equal(await queue.complete(), false)
+  assert.equal(pauses, before, 'no leftover polling alongside the first frame')
+})

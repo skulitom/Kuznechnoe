@@ -911,7 +911,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // Painting that can wait for the pauses in a walk. Anything that is needed
   // sooner gets finished on the spot.
   async function prepare() {
-    if (small) for (const strokes of unpainted()) await inSlices(strokes)
+    if (small && !software) for (const strokes of unpainted()) await inSlices(strokes)
     prepareSeasons(renderer)
   }
   function addVisitor(model) {
@@ -1038,8 +1038,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const glass = glassSamples()
     scene.add(glass)
     for (const mesh of glass.children) queue.add(mesh, () => parallel ? 1 : 0)
-    await meanwhile(Promise.all([queue.begin(), painting?.dry()]))
+    await meanwhile(Promise.all([queue.begin(software), painting?.dry()]))
     await inTurns(sized(scene))
+    // Canvas paint runs on the same device as software WebGL. Finish
+    // queued sheets while loading instead of competing with a walk.
+    if (software) for (const strokes of unpainted()) await inTurns(strokes, rest, 8)
     if (home) {
       await inTurns(drawFirstRoom(renderer, scene, camera, home.surfaces.concat(details)), rest, 8)
       await drawn(gl, 20000)

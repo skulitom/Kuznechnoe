@@ -99,7 +99,18 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
   }
   // Everything for the first picture has been asked for, and it can be drawn as far as it goes. What
   // others have asked for has to be there.
-  async function begin() {
+  async function begin(all = false) {
+    // On a software driver even reading a finished program can block on
+    // the entire preceding frame. Drain outstanding work before the walk,
+    // while there is no street draw competing with these requests.
+    if (all) {
+      ask()
+      while (left.length || making.size || asked.length) {
+        await rest()
+        ask()
+      }
+      return
+    }
     do {
       ask()
       await breathe()
