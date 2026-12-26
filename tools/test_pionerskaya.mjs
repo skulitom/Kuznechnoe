@@ -8,7 +8,7 @@ import {
 } from '../src/pionerskayaPlan.js'
 import { pionerskayaRoad } from '../src/pionerskayaStreet.js'
 import { roadLampSites } from '../src/lampPosts.js'
-import { birch, byTower, gradeTower, huts, inTower, knollOpen, knollTrees, lotMeadow, lotTrees, oldTower, oldTrees, onHut, pines, shed, shedPath, tower, towerFloor, towerId, towerObstacles, wallGap, wallPoint, walls } from '../src/waterTowerPlan.js'
+import { birch, byTower, gradeTower, huts, inTower, iron, knollOpen, knollTrees, lotMeadow, lotTrees, oldTower, oldTrees, onHut, pines, round, shed, shedPath, tower, towerFloor, towerId, towerObstacles, wallGap, wallPoint, walls } from '../src/waterTowerPlan.js'
 import { innerWall, marks, reach, tall } from '../src/towerGraffiti.js'
 import { shopAt } from '../src/openShops.js'
 import { indoors, natureMap } from '../src/ambience.js'
@@ -171,6 +171,16 @@ test('the brick shell is closed, and its doorway and windows go right through', 
   const small = Array.from({ length: 8 }, (_, k) => front + (k + .5) * Math.PI / 4).filter((a) =>
     !new T.Raycaster(new T.Vector3(tower.x + 5 * Math.cos(a), tower.tank - 1, tower.z + 5 * Math.sin(a)), new T.Vector3(-Math.cos(a), 0, -Math.sin(a)), 0, 4.5).intersectObject(shell).length)
   assert.equal(small.length, 8)
+  // The visible bottom of the open pail sits just above the ash. The foot sinks into it.
+  const fittings = mesh(solid.list), [px, pz] = iron(.4, 1.46)
+  const down = ([x, z], y) => new T.Raycaster(V(x, y + .5, z), V(0, -1, 0), 0, 1)
+  const intoPail = down([px, pz], towerFloor(px, pz)), ash = intoPail.intersectObject(mesh(made.ash))[0].point.y
+  const bottom = intoPail.intersectObject(fittings)
+  assert.ok(bottom[0].point.y > ash && bottom[0].point.y < ash + .025 && bottom.at(-1).point.y <= ash)
+  // A board with a rafter underneath, and a section where the roof has fallen away.
+  const eaves = (deg) => down(round(3.4, deg), tower.tank).intersectObject(fittings)
+  assert.ok(eaves(138.75).some(({ point }) => point.y < tower.tank - .15))
+  assert.equal(eaves(-28).length, 0)
   // The picture is spread over the wall without a jump, and covers it from jamb to jamb.
   for (const { points, uv } of made.innerWall) for (let i = 0; i < 4; i++) {
     const p = points[i], q = points[(i + 1) % 4], along = Math.hypot(p.x - q.x, p.z - q.z) * 100 / (2 * reach), across = Math.abs(uv[2 * i] - uv[2 * ((i + 1) % 4)])

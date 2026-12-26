@@ -107,14 +107,22 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
     const m = (a + b) / 2
     if (Math.abs(m + 28) < 22 || Math.abs(m - 112) < 7) return
     const r = eaves - (Math.abs(m) < 90 ? .28 * (1 + sin(m * .7)) : .05 * (1 + sin(m * .9))), y = tank + .03, sag = .04 * sin(m * .21)
-    const ring = (h) => [at(tankRadius - .1, a, y + h), at(tankRadius - .1, b, y + h), at(r, b, y + h - .14 + sag), at(r, a, y + h - .14 + sag)]
-    solid.face(ring(0), tar)
-    solid.face(ring(.1), old)
-    tops?.roof?.face(ring(.1))
-    solid.face([at(r, a, y - .14 + sag), at(r, b, y - .14 + sag), at(r, b, y - .02 + sag), at(r, a, y - .02 + sag)], tar)
+    // The tapers leave a joint below each board. The upper edges still meet underfoot.
+    const ring = (h, inset) => [at(tankRadius - .1, a + inset, y + h), at(tankRadius - .1, b - inset, y + h), at(r, b - inset, y + h - .14 + sag), at(r, a + inset, y + h - .14 + sag)]
+    const bottom = ring(0, .12), top = ring(.1, 0)
+    solid.face(bottom, tar)
+    solid.face(top, old)
+    tops?.roof?.face(top)
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4
+      solid.face([bottom[i], bottom[j], top[j], top[i]], i === 2 ? (r < eaves - .14 ? 0x685142 : 0x483a30) : 0x2f261f)
+    }
+    if (r > 3.36 && a % 15 === 0 && b - a > 5) {
+      beam(at(tankRadius - .06, m, tank - .04), at(r - .035, m, tank - .17 + sag), .105, .14, old)
+    }
   })
   // A beam between two points, `w` across and `h` deep.
-  const beam = (a, b, w, h, colour, roll = V(0, 1, 0)) => {
+  function beam(a, b, w, h, colour, roll = V(0, 1, 0)) {
     const along = b.clone().sub(a).normalize(), side = along.clone().cross(Math.abs(along.dot(roll)) > .98 ? V(cos(1), 0, sin(1)) : roll).normalize(), up = side.clone().cross(along)
     const p = [a, b].map((end) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => end.clone().addScaledVector(side, i * w / 2).addScaledVector(up, j * h / 2)))
     const k = new T.Color(colour)
@@ -309,10 +317,47 @@ export function waterTower({ V, solid, late, plants, petals, roadLookup, H, scen
     const { box } = frame(x, y, z, turn)
     box(0, s * .3, 0, half ? .12 + .1 * rand() : 2 * s, s, half ? .11 : 1.5 * s, tint)
   }
-  for (const [a, b] of [[inIron(-1.5, .86, .05), inIron(-.1, 1.42, .16)], [inIron(-.9, 1.2, .1), inIron(.6, 1.72, .28)], [inIron(.5, -.9, .12), inIron(1.3, -.2, .34)]]) beam(a, b, .13, .028, 0x7f6d55)
-  const pail = inIron(.4, 1.55, .16)
-  for (let k = 0; k < 8; k++) { const p = (j, r, h) => V(pail.x + r * cos(j * PI / 4), pail.y + h, pail.z + r * sin(j * PI / 4)); solid.face([p(k, .1, 0), p(k + 1, .1, 0), p(k + 1, .14, .26), p(k, .14, .26)], k % 2 ? 0x7c7f7e : 0x8d908e) }
-  for (const [f, r, c] of [[1.1, .5, 0x33513c], [.9, -1.1, 0x59472a], [-.5, 1.1, 0x6f7d79]]) { const a = inIron(f, r, .16); rod(a, a.clone().add(V(.17, .03, .1)), .034, c); rod(a.clone().add(V(.17, .03, .1)), a.clone().add(V(.25, .045, .147)), .013, c) }
+  // Rest both ends on the heap. The second plank lies across the first.
+  const onAsh = (f, r, lift = .01) => { const [x, z] = iron(f, r); return V(x, towerFloor(x, z) + lift, z) }
+  beam(onAsh(-1.5, .86), onAsh(-.1, 1.42), .13, .028, 0x7f6d55)
+  beam(onAsh(-.9, 1.16, .038), onAsh(.6, 1.72), .13, .028, 0x70604c)
+  beam(onAsh(.5, -.9), onAsh(1.3, -.2), .13, .028, 0x7f6d55)
+
+  // Turn a profile of [height, radius, finish] around the axis of the pail or bottle.
+  function vessel(base, axis, n, profile) {
+    const side = V(0, 0, 1).cross(axis).normalize(), up = axis.clone().cross(side)
+    const rings = profile.map(([h, r]) => Array.from({ length: n }, (_, i) => {
+      const a = 2 * PI * i / n
+      return base.clone().addScaledVector(axis, h).addScaledVector(side, r * cos(a)).addScaledVector(up, r * sin(a))
+    }))
+    for (let k = 1; k < rings.length; k++) {
+      const a = rings[k - 1], b = rings[k]
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n
+        solid.face([a[i], a[j], b[j], b[i]], profile[k][2])
+      }
+    }
+    const cap = Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2]).flat()
+    solid.face(rings[0].reverse(), profile[0][2], null, cap)
+    solid.face(rings.at(-1), profile[0][2], null, cap)
+  }
+  // A rolled rim, the dark inside of the pail and its wire handle folded down.
+  const pail = onAsh(.4, 1.46, -.01)
+  vessel(pail, V(0, 1, 0), 12, [
+    [0, .104, 0x34302c], [.019, .104, 0x635349], [.249, .138, 0x848786],
+    [.249, .144, 0x535454], [.26, .144, 0x929492], [.26, .134, 0xb2b1a9], [.022, .096, 0x535451],
+  ])
+  const handle = (a) => pail.clone().add(V(.15 * cos(a), .226 - .064 * sin(a), -.136 * sin(a)))
+  for (const s of [-1, 1]) rod(pail.clone().add(V(s * .13, .226, 0)), pail.clone().add(V(s * .154, .226, 0)), .013, rust)
+  for (let k = 0; k < 8; k++) rod(handle(k * PI / 8), handle((k + 1) * PI / 8), .004, steel)
+  for (const [f, r, c] of [[1.1, .5, 0x33513c], [.9, -1.1, 0x59472a], [-.5, 1.1, 0x6f7d79]]) {
+    const base = onAsh(f, r, .032), axis = onAsh(f + .19, r + .056, .032).sub(base).normalize()
+    const lip = new T.Color(c).multiplyScalar(1.4)
+    vessel(base, axis, 8, [
+      [0, .029, 0x24221e], [.008, .034, c], [.17, .034, c], [.209, .013, lip],
+      [.274, .013, c], [.275, .017, c], [.286, .017, lip],
+    ])
+  }
 
   // ---- The double wall round the brow, with soil between its two sides.
   const mossy = (k) => new T.Color(k * .8, k * .72, k * .56)
