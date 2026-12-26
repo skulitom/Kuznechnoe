@@ -155,6 +155,19 @@ On wet days, look under awnings and between the wheels of tall parked cars. In s
 
 Run through autumn leaves and look back as the grass springs up. In winter, a hard landing can shake snow from the branches. At dusk, watch curtains move and lights come on one room at a time. Listen near the flats for voices, a television or a door falling shut. More stoves burn on cold evenings, and the wind bends the smoke over the roofs.
 
+### Meeting the neighbours
+
+| Where to start | What to watch for |
+| --- | --- |
+| [Breakfast by the birch](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=morning&sky=clear#walk=61.12226962,29.88241415,274,12,61) | Give Vera about twelve seconds to reach the tree. She bends down and tosses a morsel to Ryzhik on her way to Solnishko. Give him room to come and eat. |
+| [Outside Solnishko](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=clear#walk=61.12234017,29.88201399,22,8,62) | Tamara comes through the door with her groceries. After about eighteen seconds she meets Pavel with his newspaper. They talk for longer on weekends and hurry home in the rain. |
+| [The schoolyard](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=clear#walk=61.12663816,29.87905919,19,8,69) | Walk between the children and they pause their game of catch. Step aside to let them play on. Come back on a dry winter evening to see them throw a snowball. |
+| [The ponds above Zelyonaya](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=clear#walk=61.12405358,29.87048432,103,4,69) | Kolya pedals up in about twelve seconds. He parks his bike, walks down to the water and casts twice. Watch the float dip before he reels in. |
+
+Face Vera, Tamara or Pavel and press **V** or tap the hand when they can see you. Once you’ve exchanged waves, they may greet you first on another walk. Introductions stay with your game on this device.
+
+The clock and weather follow the walk. Weekends follow your device’s calendar. With reduced motion the residents stay in place. In **Together**, encounters start as each player approaches. Only the walk leader’s Vera puts out food for the shared cat.
+
 ### A few places worth revisiting
 
 Feed a street cat twice near the same spot at the same time of day. On another walk it may wait there again when its route takes it close by. A familiar cat can recognise you from across a yard, trill and trot over, or leave a little birch sprig at your feet. The sprig stays on the ground for about a minute. Pigeons remember a good feeding spot during a walk too. Let them eat two handfuls, walk a street away and come back.
