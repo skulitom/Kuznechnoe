@@ -213,7 +213,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   // Off the path: a visit to somebody, or the place that the host has told.
   let visit = null, led = null, over = 0, level = 0, sampled = null, spy = roll()
   let shy = 0, scared = 0, met = 0, sated = 0, regard = null, chaser = null, sky = {}
-  let listening, nextWhistle, lookForRest, storm = false, usedBox = false, giftWait = 0, nextMeal = 1
+  let listening, nextWhistle, lookForRest, storm = false, usedBox = false, giftWait = 0, nextMeal = 1, lastDish
   reset()
   const walk = dusk[c.name]
   if (walk) {
@@ -728,6 +728,24 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     if (visit) return
     if (scared || !land.open || c.act === dash) return
 
+    // The shopping neighbour leaves a bite for her own street cat. Check
+    // the route only once per helping and keep it out of the walker's trust.
+    const dish = land.dish
+    if (dish && dish !== lastDish && dish.for === c.name && !dish.gone && !upset(c.act)) {
+      lastDish = dish
+      if (!raining(sky.weather) && distance(c, dish) < 12 && !land.thawed?.(dish.x, dish.z) &&
+          clear([c.x, c.z], [dish.x, dish.z])) {
+        visit = { phase: 'supper', dish, to: within(dish, .34), track: [[c.x, c.z]], left: 2.7 }
+        c.away = c.news = true
+        c.mood = 1
+        regard = sampled = null
+        rest = haste = 0
+        c.become(sit)
+        say('trill', 9)
+        return
+      }
+    }
+
     // Two meals at the same bench are a habit. Leave the path only
     // when the spot is within reach and the whole route is still open.
     if (!nextMeal && !regard && c.act === sit && !raining(sky.weather)) {
@@ -1031,6 +1049,17 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     let to = null, want = 0, stop = Infinity
     if (visit?.phase === 'with' && lead) keepCompany(others, dt, petting, hushed)
     let pose
+    if (visit?.phase === 'supper') {
+      const v = visit, food = v.dish, far = Math.hypot(v.to[0] - c.x, v.to[1] - c.z)
+      if (food.gone || petting || raining(sky.weather) || distance(s, c) < .8) part(.4)
+      else if (far > 1e-6) return tread(food, v.to, 1.46, dt, false, null, far)
+      else {
+        v.left -= dt
+        if (v.left < 1.5) food.eaten = true
+        if (v.left <= 0) part(.8)
+        else return tread(food, null, 0, dt, false, { dip: .84 + .16 * Math.cos(v.left * 11) })
+      }
+    }
     if (visit?.phase === 'rest') {
       const v = visit, target = v.entry ?? v.to
       const left = Math.hypot(target[0] - c.x, target[1] - c.z)
@@ -1214,7 +1243,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     const d = distance(s, c), facing = d < .33 ? s.yaw ?? c.heading : Math.atan2(s.x - c.x, s.z - c.z), look = wrap(facing - c.heading)
     const dx = to ? to[0] - c.x : 0, dz = to ? to[1] - c.z : 0, far = Math.hypot(dx, dz)
     // Seated, it shuffles round once somebody has gone behind its back.
-    const turn = far > 1e-7 ? wrap(Math.atan2(dx, dz) - c.heading) : petting || visit?.box && visit.phase === 'rest' || c.low && rest || (d < 6 && Math.abs(look) > 1 && c.lie < .1 && !c.wash) ? look : 0
+    const turn = far > 1e-7 ? wrap(Math.atan2(dx, dz) - c.heading) : petting || visit?.phase === 'supper' || visit?.box && visit.phase === 'rest' || c.low && rest || (d < 6 && Math.abs(look) > 1 && c.lie < .1 && !c.wash) ? look : 0
     const wasUp = c.rise > 0
     // Flat on the ground, but on its feet.
     const low = (c.act === stalk || c.act === carry || c.act === give || visit?.pickUp > 0 || visit?.pick && visit.pause < 1.65) && !petting

@@ -110,3 +110,37 @@ test('after two hand feedings a cat waits at that spot at the same hour on futur
     } else assert.ok(!c.away)
   }
 })
+
+test('a neighbour can feed Ryzhik without giving a passing walker credit for the meal', () => {
+  const { run, pets } = street(0)
+  const dish = { for: 'Ryzhik', x: home.x + 3, z: home.z - 2 }
+  const trust = { get: () => 0, set: assert.fail, feed: assert.fail }
+  pets.explore({ dish, trust })
+  let ate = false, finished = false
+  run(12, c => {
+    if (c.dip > .55) {
+      assert.ok(Math.abs(Math.hypot(c.x - dish.x, c.z - dish.z) - .34) < .01)
+      ate = true
+    }
+    if (ate && !c.away) finished = true
+  })
+  assert.ok(ate && dish.eaten && finished)
+})
+
+test('a wall, a scare, or a withdrawn helping stops the neighbour’s feeding visit', () => {
+  for (const why of ['wall', 'scare', 'gone', 'guest']) {
+    const { s, run, pets } = street(0, x => why !== 'wall' || x < home.x + 1)
+    const dish = { for: 'Ryzhik', x: home.x + 3, z: home.z - 2 }
+    pets.explore({ dish })
+    if (why === 'guest') {
+      for (let i = 0; i < 180; i++) pets.step(s, dt, [], false)
+    } else {
+      const c = run(.7)
+      assert.equal(c.away, why !== 'wall')
+      if (why === 'scare') pets.disturb({ kind: 'blast', x: c.x, y: c.y, z: c.z + 1, radius: 6 })
+      if (why === 'gone') dish.gone = true
+      run(8)
+    }
+    assert.ok(!dish.eaten)
+  }
+})
