@@ -4152,7 +4152,7 @@ async function start() {
         dirty = true
     }
     if (world?.cats.purring !== purring) {
-      if (world.cats.purring) ambience.purr(world.cats.purring.nature.pitch)
+      if (world.cats.purring) ambience.purr(world.cats.purring.nature)
       else ambience.stopPurr()
     }
     if (world?.snakes.step(s, dt, friends.others)) dirty = true

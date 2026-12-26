@@ -10,7 +10,7 @@ const slots = {
   underfoot: [contacts, stride, contactLength],
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
   fireworks: [1, 0, 34.36],
-  cats: [1, 0, 25.925],
+  cats: [1, 0, 77.885],
 }
 
 // Replace part of the patter with a heavier bed when a storm arrives.

@@ -1,46 +1,47 @@
 // What each cat is like, and how that shows. `bold` is how readily it comes to
 // people, `chatty` how often it speaks, `lazy` how long it lies about, and
-// `pitch` its voice, where a small cat is high and a big tom low.
+// the last three fields set pitch, recording family and the rise or fall
+// in cents at the end of a call.
 import { raining } from './conditions.js'
 import { treats } from './cookPlan.js'
 import { rodId } from './fishPlan.js'
 
 export const natures = Object.fromEntries([
   // Ryzhik meets everybody at the shop door and walks along for a while.
-  ['Ryzhik', .95, .9, .35, 1],
+  ['Ryzhik', .95, .9, .35, 1, 'rolled', 135],
   // Busya has seen many trains, and sleeps through most of them.
-  ['Busya', .55, .45, .85, 1.1],
+  ['Busya', .55, .45, .85, 1.1, 'round', -95],
   // Dymok would rather be asked twice.
-  ['Dymok', .25, .3, .4, .96],
-  ['Marusya', .8, .6, .15, 1.19],
+  ['Dymok', .25, .3, .4, .96, 'raspy', -170],
+  ['Marusya', .8, .6, .15, 1.19, 'bright', 120],
   // Barsik is the big tom from Vulkan. He gets up for sausage.
-  ['Barsik', .5, .5, .9, .8],
-  ['Persik', .85, .8, .5, 1.04],
-  ['Sonya', .45, .25, 1, 1.13],
+  ['Barsik', .5, .5, .9, .8, 'raspy', -130],
+  ['Persik', .85, .8, .5, 1.04, 'round', 160],
+  ['Sonya', .45, .25, 1, 1.13, 'airy', -160],
   // Sima lives by the pond and trusts nobody who runs.
-  ['Sima', .12, .2, .3, .92],
-  ['Luna', .5, .4, .5, 1.08],
-  ['Iskra', .75, .65, .15, 1.22],
-  ['Nochka', .2, .25, .35, 1.02],
-  ['Snezhok', .8, .5, .3, .97],
-  ['Plyushka', .6, .7, .95, .9],
-  ['Kaplya', .7, .9, .2, 1.15],
-  ['Tuman', .3, .15, .5, .87],
-  ['Luchik', .85, .7, .3, 1.06],
-  ['Metel', .4, .4, .1, 1.1],
-  ['Nyusha', .7, .5, .9, 1.05],
+  ['Sima', .12, .2, .3, .92, 'airy', 55],
+  ['Luna', .5, .4, .5, 1.08, 'bright', -105],
+  ['Iskra', .75, .65, .15, 1.22, 'tiny', 165],
+  ['Nochka', .2, .25, .35, 1.02, 'rolled', -140],
+  ['Snezhok', .8, .5, .3, .97, 'bright', 85],
+  ['Plyushka', .6, .7, .95, .9, 'round', -155],
+  ['Kaplya', .7, .9, .2, 1.15, 'tiny', 60],
+  ['Tuman', .3, .15, .5, .87, 'raspy', -35],
+  ['Luchik', .85, .7, .3, 1.06, 'rolled', 40],
+  ['Metel', .4, .4, .1, 1.1, 'tiny', -105],
+  ['Nyusha', .7, .5, .9, 1.05, 'airy', -45],
   // The hidden ones. Zaychik rides for free and keeps his voice down.
-  ['Zaychik', .6, .55, .4, 1.18],
-  ['Pugovka', .65, .75, .35, 1.25],
-  ['Tishka', .3, .2, .8, 1.01],
-  ['Volt', .4, .35, .65, .89],
-  ['Vintik', .75, .85, .2, 1.12],
-  ['Kirpich', .35, .6, .7, .82],
+  ['Zaychik', .6, .55, .4, 1.18, 'tiny', -145],
+  ['Pugovka', .65, .75, .35, 1.25, 'bright', -25],
+  ['Tishka', .3, .2, .8, 1.01, 'airy', -115],
+  ['Volt', .4, .35, .65, .89, 'rolled', -55],
+  ['Vintik', .75, .85, .2, 1.12, 'round', 45],
+  ['Kirpich', .35, .6, .7, .82, 'raspy', 115],
   // Ozornik knows exactly how long the chain is.
-  ['Ozornik', .9, .95, .45, .94],
-  ['Ryska', .15, .3, .6, .98],
-  ['Ugolyok', .55, .65, .5, 1.03],
-].map(([name, bold, chatty, lazy, pitch]) => [name, { bold, chatty, lazy, pitch }]))
+  ['Ozornik', .9, .95, .45, .94, 'rolled', 170],
+  ['Ryska', .15, .3, .6, .98, 'round', -35],
+  ['Ugolyok', .55, .65, .5, 1.03, 'raspy', 65],
+].map(([name, bold, chatty, lazy, pitch, voice, bend]) => [name, { bold, chatty, lazy, pitch, voice, bend }]))
 
 // What a cat does while it stays in one place. The numbers go to friends.
 export const acts = ['sit', 'wash', 'lie', 'doze', 'stretch', 'dash', 'stalk']
