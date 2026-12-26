@@ -1,4 +1,4 @@
-import { UsersRound, Check, CircleX, Copy, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
+import { UsersRound, Check, CircleX, Copy, Crown, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
 import { tr } from './language.js'
 import { enterGame, game, gameOfCode } from './gameMode.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
@@ -22,6 +22,8 @@ import { carrying } from './carrying.js'
 import { tune, tuning } from './tuning.js'
 import { longest } from './names.js'
 import { friendTag } from './tags.js'
+import { friendMark, markWords } from './marks.js'
+import { sign as pictures } from './lineSign.js'
 import './together.css'
 // Its rules refine those of the friends' numbers, so they come after them.
 import { talking } from './talk.js'
@@ -35,13 +37,13 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, letGo, lockMouse }) {
+export function together({ world, s, player, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
   let away = false, reunion = 0
   // Why everybody waits, who leads after a host who left, and whether a host never came back.
-  let gone, successor = '', expired = false, farewell = false
+  let gone, successor = null, expired = false, farewell = false
   const others = []
   let yaw, pitch, back = false
   const actionChanged = poseActions()
@@ -82,10 +84,13 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
   hud.id = 'walkFriend'
   hud.className = 'glass'
   hud.hidden = true
-  hud.innerHTML = `<div id="company"></div><div class="jumpCue" hidden></div>
+  hud.innerHTML = `<div id="company"></div><div class="jumpCue" hidden></div><span class="spoken" id="friendNews" role="status"></span>
     <button id="wave" aria-keyshortcuts="V">${icon(Hand, 19)}<span></span><kbd aria-hidden="true">V</kbd></button>`
   const company = hud.querySelector('#company')
   const jumpCue = hud.querySelector('.jumpCue')
+  const news = hud.querySelector('.spoken')
+  // Whoever has just left stays in the row for a moment, on the way out.
+  const leaving = new Map(), farewells = 2600
   const button = hud.querySelector('#wave')
   const caption = button.querySelector('span')
   button.onclick = wave
@@ -124,7 +129,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     entry.moving = 0.64
     invalidate()
   }
-  const talk = talking({ s, modal, hud, icon, tell, sight: world?.sight, others, nameOf: playerName, number, tagOf: slot => visitors.get(slot).tag,
+  const talk = talking({ s, modal, hud, icon, sight: world?.sight, others, nameOf: playerName, number, tagOf: slot => visitors.get(slot).tag,
     me: () => party.slot, send: text => party.say(text), sound: onWords, letGo, lockMouse, invalidate, connected: () => mode === 'connected' })
 
   const carry = carrying()
@@ -143,10 +148,47 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     invalidate()
   }
   function refreshGroup() {
-    company.replaceChildren(...others.map(p => visitors.get(p.slot).badge))
-    hud.hidden = !others.length
+    const row = [...others.map(p => p.slot), ...leaving.keys()].sort((a, b) => a - b)
+    company.replaceChildren(...row.map(slot => visitors.get(slot).badge))
+    hud.hidden = !row.length
+    // Nobody is left to wave or speak to.
+    hud.classList.toggle('deserted', !others.length)
     if (mode === 'connected') redraw()
     invalidate()
+  }
+  // What the pictures say, for those who have the page read out. Several at once are one sentence.
+  let announced = -Infinity
+  function announce(text) {
+    const now = performance.now(), before = now - announced < 600 ? news.textContent : ''
+    if (!before.includes(text)) news.textContent = before ? before + '. ' + text : text
+    announced = now
+  }
+  // A picture at a friend's number, for so many seconds or until it is taken away with null.
+  function mark(slot, kind, seconds = 2.6) {
+    const entry = visitors.get(slot)
+    if (!entry) return
+    entry.mark.put(kind, seconds)
+    if (kind) announce(playerName(slot) + ' ' + markWords(kind))
+    if (kind && seconds < Infinity) setTimeout(invalidate, 1000 * seconds + 50)
+    invalidate()
+  }
+  // They have gone already, but their number still shows them on the way out.
+  function seeOff(slot) {
+    clearTimeout(leaving.get(slot))
+    mark(slot, null)
+    mark(slot, 'left', farewells / 1000)
+    visitors.get(slot).mark.show()
+    visitors.get(slot).badge.classList.remove('waving', 'calling', 'away')
+    leaving.set(slot, setTimeout(() => {
+      welcome(slot)
+      refreshGroup()
+    }, farewells))
+  }
+  function welcome(slot) {
+    if (!leaving.has(slot)) return
+    clearTimeout(leaving.get(slot))
+    leaving.delete(slot)
+    visitors.get(slot).mark.clear()
   }
   function rename(slot, name) {
     if (name) names.set(slot, name)
@@ -168,8 +210,8 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       const badge = document.createElement('div')
       badge.title = playerName(slot)
       badge.style.setProperty('--jacket', markerColor(slot))
-      badge.innerHTML = number(slot) + '<b></b>'
-      visitors.set(slot, { avatar, tag, badge, note: badge.querySelector('b'), incoming: 0, every: 40, pace: evenPace() })
+      badge.innerHTML = number(slot) + '<b></b><em class="mark"></em>'
+      visitors.set(slot, { avatar, tag, badge, note: badge.querySelector('b'), mark: friendMark(badge, icon, String(slot + 1)), incoming: 0, every: 40, pace: evenPace() })
     }
     return visitors.get(slot)
   }
@@ -186,8 +228,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
   }
   function showFriends(y) {
     const wet = s.immersion > .03, below = s.onShoulders && others.find(p => !p.onShoulders && Math.hypot(p.x - s.x, p.z - s.z) < 1)
-    let cue = s.flip ? tr('Сальто назад!', 'Backflip!')
-      : !s.onShoulders ? '' : s.waterLevel != null ? tr('Прыгай, когда друг выныривает', 'Jump as they come up')
+    let cue = !s.onShoulders ? '' : s.waterLevel != null ? tr('Прыгай, когда друг выныривает', 'Jump as they come up')
         : below?.crouch < .1 ? '' : tr('Прыгай, когда друг встаёт', 'Jump as they stand')
     for (const p of others) {
       const entry = visitors.get(p.slot), { badge, note, incoming } = entry
@@ -195,11 +236,11 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       // Who is there, and nothing that moves while one walks. Where they are, the land and the map tell.
       const label = p.hid ? tr('прячется', 'hiding') : ''
       if (note.textContent !== label) note.textContent = label
-      const spoken = [playerName(p.slot), label].filter(Boolean).join(' · ')
+      entry.mark.show(ways.get(p.slot)?.old ? 'old' : null)
+      const spoken = [playerName(p.slot), label, entry.mark.words].filter(Boolean).join(' · ')
       if (entry.spoken !== spoken) badge.setAttribute('aria-label', entry.spoken = spoken)
       badge.classList.toggle('calling', visitors.get(p.slot).calling > 0)
       badge.classList.toggle('waving', incoming > 0 || !!points.arm(p.slot))
-      if (!cue && p.onMe && laden && laden < 5) cue = tr('Можно идти, друг держится', 'You can walk, they hold on')
       if (!cue && p.onShoulders && s.crouch >= 0.55 && distance < 2)
         cue = wet ? tr('Вынырни для толчка', 'Come up to boost') : tr('Встань для толчка', 'Stand to boost')
       if (!cue && p.crouch >= 0.55 && s.crouch < 0.55 && !p.onShoulders && !p.jumping && !p.climbing && !s.jump && distance < 3.5 && !carries(p))
@@ -245,7 +286,6 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     lost: tr('Связь потеряна. Попробуйте подключиться снова.', 'Connection lost. Try joining again.'),
     ended: expired ? tr('Ведущий не вернулся. Прогулка закончилась.', 'The host didn’t come back. The walk is over.') : tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
   })
-  const leftAlone = () => tr('Друг вышел. Приглашение ещё действует.', 'Your friend left. The invite is still active.')
   // A guest starts out beside the friend who invited them. After that, finding
   // each other again is part of the walk.
   function meet(p) {
@@ -285,11 +325,9 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       return (id, pass, lead) => walkPeer(Peer, id, pass, { page, ...lead })
     },
     onWays(now) {
-      const before = ways
       ways = now
       for (const [slot, { way, old, page: theirs }] of now) {
         visitors.get(slot)?.badge.classList.toggle('away', way === 'searching')
-        if (old && !before.get(slot)?.old && (host || slot === party.lead)) tell(playerName(slot) + tr(': старая версия игры. Попросите обновить страницу.', ' has an older version open. Ask them to reload the page.'), 7000)
         // Different pages: see which of the two is the one now published.
         if (theirs && page && theirs !== page && newest === undefined) {
           newest = ''
@@ -319,8 +357,8 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
         for (const kept of [fires(), angels(), ropes(), summits(), ...Object.values(home())]) kept?.adopt?.(left)
         sketch?.alone()
       }
-      successor = (left === party.slot ? '' : playerName(left) + tr(' уходит. ', ' left. ')) + (lead ? tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite') : tr('Теперь ведёт ', '') + playerName(next) + tr('', ' leads now'))
-      if (late) tell(successor, 6000)
+      successor = { left, next, lead }
+      if (late) crown()
     },
     // Frames are what friends walk in. A pose is as old as the last one.
     clock: () => framed,
@@ -329,7 +367,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       if (name === (names.get(slot) ?? '')) return
       rename(slot, name)
       // The greeting came a moment before the name.
-      if (name && performance.now() - visitors.get(slot)?.metAt < 2500) tell(name + (others.length > 1 ? tr(' на связи', ' joined') : tr(' рядом', ' is with you')), 2300)
+      if (name && performance.now() - visitors.get(slot)?.metAt < 2500) announce(name + tr(' на связи', ' joined'))
       if (mode === 'connected') redraw()
     },
     onSay(text, slot) {
@@ -382,7 +420,8 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       if (what === 'found') {
         if (to === party.slot && s.hid) {
           s.hid = false
-          tell(tr('Попались! ' + playerName(slot) + ' вас видит.', playerName(slot) + ' found you'), 2300)
+          mark(slot, 'found', 3)
+          onNear()
           refreshGroup()
         }
         return invalidate()
@@ -524,13 +563,19 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
         }
         if (old) others[index] = current
         else {
+          welcome(slot)
           others.push(current)
           others.sort((a, b) => a.slot - b.slot)
           // Whoever had this number before took their name along.
           rename(slot, '')
           refreshGroup()
           entry.metAt = !away && now > reunion ? now : -Infinity
-          if (others.length > 1 && !first && performance.now() > reunion) tell(playerName(slot) + tr(' на связи', ' joined'), 2300)
+          // Their number comes up, and the phone in the pocket says so.
+          if (!away && now > reunion) {
+            entry.mark.clear()
+            announce(playerName(slot) + tr(' на связи', ' joined'))
+            onNear()
+          }
         }
         if (plain(p)) invalidate()
       }
@@ -549,13 +594,10 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       entry.avatar.update(null)
       entry.incoming = 0
       entry.pace.clear()
+      seeOff(slot)
       refreshGroup()
-      if (others.length) tell(playerName(slot) + tr(' уходит', ' left'), 2300)
       // The last one who was expected back.
-      else if (mode === 'waiting') {
-        away = s.hid = false
-        tell(leftAlone())
-      }
+      if (!others.length && mode === 'waiting') away = s.hid = false
       rename(slot, '')
     },
     onPoint(at, slot) {
@@ -571,7 +613,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       if (entry.incoming) return
       entry.incoming = waveDuration
       if (!waving) reply = 5
-      tell(playerName(slot) + tr(' машет рукой!', ' waved!'), 2300)
+      mark(slot, 'wave', 2.3)
       invalidate()
     },
     changed(next, code, why) {
@@ -587,8 +629,11 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       else if (mode !== 'connected') {
         waving = reply = 0
         s.wave = null
-        hud.hidden = true
+        // Friends who left one by one are seen off. When the whole walk is over, so is this.
+        if (was === 'connected' && next === 'waiting') for (const { slot } of others) seeOff(slot)
         others.length = 0
+        if (!party.active) for (const slot of [...leaving.keys()]) welcome(slot)
+        refreshGroup()
         // Nobody is found just because a connection was replaced.
         if (!party.active) s.hid = false
         standing.clear()
@@ -629,18 +674,16 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
             dress(slot)
           }
           reunion = performance.now() + 3000
-          if (gone !== 'heir') tell(tr('Снова вместе', 'Together again'), 2300)
-        } else tell(tr('Друг рядом', 'Walking together'), 2300)
+        }
         away = false
       } else if (next === 'returning') {
         away = true
-        if (gone === 'heir') tell(successor, 6000)
+        if (gone === 'heir') crown()
         // Whoever takes over from a host who fell silent has been looking for them already.
         farewell = gone === 'heir' && was === 'connected'
         if (showing()) open()
       } else if (next !== 'idle') {
         if (next !== 'waiting' || farewell && was === 'returning' && !others.length) away = s.hid = false
-        if (was === 'connected' && next === 'waiting') tell(leftAlone())
         if (showing()) open()
         else if (message) tell(message, 5000)
       }
@@ -648,6 +691,13 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       if (document.hidden && party.active) keepSession()
     },
   })
+  // Who leaves and who leads from now on. If that is me, no number of mine could show it.
+  function crown() {
+    const { left, next, lead } = successor
+    if (left !== party.slot) mark(left, 'left', 4)
+    if (lead) tell(pictures([Crown], tr('Теперь ведёте вы, приглашение то же', 'You lead the walk now, with the same invite')), 4000)
+    else mark(next, 'lead', 5)
+  }
   function updateButton() {
     const b = el('together')
     if (!b) return
@@ -911,13 +961,11 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
         if (next) party.handOver()
         else party.leave()
         modal.close()
-        tell(next ? tr('Вы гуляете самостоятельно. Друзей ведёт ', 'Walking solo. Your friends follow ') + next : tr('Вы гуляете самостоятельно', 'Walking solo'))
       }
     if (el('endWalk')) el('endWalk').onclick = () => {
       guestCode = ''
       party.leave()
       modal.close()
-      tell(tr('Вы гуляете самостоятельно', 'Walking solo'))
     }
   }
   function acceptLink() {
@@ -1086,6 +1134,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     // Confetti on their hat and shoulders.
     dust: (slot, color, from) => visitors.get(slot)?.avatar.dust(color, from),
     nameOf: playerName,
+    mark,
     talk,
     // Show a bur on the friend at once. Their own list settles it.
     stickBur(slot, bur, seed) {
@@ -1258,11 +1307,13 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     },
     state: () => ({
       status: mode,
+      ...(news.textContent ? { news: news.textContent } : {}),
       ...(party.active ? { ways: Object.fromEntries(Array.from(ways, ([slot, { way }]) => [slot, way])), servers: party.servers } : {}),
       ...(party.active ? { host, slot: party.slot, players: others } : {}),
       ...(others.length ? { friend: others[0], names: others.map(p => playerName(p.slot)), talk: talk.state() } : {}),
       ...(waving ? { waving: true } : {}),
       ...(others.some(p => visitors.get(p.slot).incoming) ? { friendWaving: true } : {}),
+      ...(others.some(p => visitors.get(p.slot).mark.kind) ? { marks: Object.fromEntries(others.map(p => [p.slot, visitors.get(p.slot).mark.kind])) } : {}),
     }),
   }
 }

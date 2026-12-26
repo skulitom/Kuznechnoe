@@ -5,7 +5,7 @@ const likes = new Set([seedId])
 
 // `inside` tells a room, `carried` a train or a sled. `strew` lets the seeds fall here and
 // `send` tells friends about them.
-export function seedPlay({ s, player, meals, inside = () => false, carried = () => false, strew = () => {}, send = () => {}, sound = () => {}, thrown = () => {}, open, random = Math.random }) {
+export function seedPlay({ s, player, meals, inside = () => false, carried = () => false, strew = () => {}, send = () => {}, sound = () => {}, open, random = Math.random }) {
   let pending = false, next, handfuls = 0
   s.strewing = strewTime
   const throwing = () => s.strewing < strewTime
@@ -30,7 +30,6 @@ export function seedPlay({ s, player, meals, inside = () => false, carried = () 
     strew(shot)
     send(shot)
     sound('strew', s)
-    thrown(shot)
   }
   function step(dt) {
     if (!throwing()) return false

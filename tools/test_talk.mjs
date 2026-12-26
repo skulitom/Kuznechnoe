@@ -10,7 +10,7 @@ const field = () => page.activeElement
 // A walk along z with friends in front, `up` metres higher than this player.
 function walk(...friends) {
   const others = friends.map(([slot, z = -9, up = 0]) => ({ slot, x: 0, y: up, z })), all = [...others]
-  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, fov: 73, bob: 0, crouch: 0, weather: 'clear' }, tags = new Map(), sent = [], told = [], count = { let: 0, lock: 0, drawn: 0 }
+  const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, fov: 73, bob: 0, crouch: 0, weather: 'clear' }, tags = new Map(), sent = [], count = { let: 0, lock: 0, drawn: 0 }
   newPage()
   const hud = new Tag('div')
   Object.assign(hud, { id: 'walkFriend', box: [32, 16, 300, 62] })
@@ -23,7 +23,7 @@ function walk(...friends) {
     }, raise(pixels) { this.raised = pixels } })
     return Object.assign(tags.get(slot), { at: { x: p.x, y: p.y + 2.2, z: p.z }, face: { x: p.x, y: p.y + 1.7, z: p.z } })
   }
-  const talk = talking({ s, modal: { open: false }, hud, icon: () => '', tell: text => told.push(text), sight: () => ({ distance: Infinity }), others, nameOf: slot => 'Friend' + slot, number: slot => `<i>${slot + 1}</i>`, tagOf,
+  const talk = talking({ s, modal: { open: false }, hud, icon: () => '', sight: () => ({ distance: Infinity }), others, nameOf: slot => 'Friend' + slot, number: slot => `<i>${slot + 1}</i>`, tagOf,
     me: () => 0, send: text => sent.push(text), sound() {}, letGo: () => count.let++, lockMouse: () => count.lock++, invalidate: () => count.drawn++, connected: () => !s.cut })
   talk.mount()
   const heard = app.querySelector('#heard')
@@ -34,7 +34,7 @@ function walk(...friends) {
   }
   const go = (seconds, eye = { x: 0, y: 0, z: 0 }) => { for (let t = 0; t < seconds - .01; t += .05) talk.step(.05, eye) }
   return {
-    s, talk, others, tagOf, sent, told, count, hud, heard, key, go,
+    s, talk, others, tagOf, sent, count, hud, heard, key, go,
     say: (slot, text) => talk.receive(text, slot),
     // What can be read at the top of the screen.
     lines: () => heard.children.filter(line => !line.classList.contains('over')).map(line => line.children.at(-1).textContent),
@@ -180,15 +180,16 @@ test('the lines stay clear of the arrows, of the list and of what the game says'
   assert.equal(under(), 82)
 })
 
-test('while the connection is gone, words stay in the field and whoever writes is told', () => {
-  const { s, key, sent, told, talk, lines } = walk([1])
+test('while the connection is gone, words stay in the field, which shakes its head', () => {
+  const { s, key, sent, talk, lines } = walk([1]), shaken = () => app.querySelectorAll('.nudged').length
   s.cut = true
   key('t')
   key('3', 'Digit3')
+  assert.equal(shaken(), 1, 'the list')
   key('enter')
   field().value = 'где вы?'
   field().parentNode.onsubmit({ preventDefault() {} })
-  assert.deepEqual([sent, lines(), told.length, talk.state().open, field().value], [[], [], 2, 'field', 'где вы?'])
+  assert.deepEqual([sent, lines(), shaken(), talk.state().open, field().value], [[], [], 2, 'field', 'где вы?'])
   s.cut = false
   field().parentNode.onsubmit({ preventDefault() {} })
   assert.deepEqual([sent.length, talk.state().open], [1, ''])
@@ -216,20 +217,18 @@ test('what a friend sends is only ever text, in lines that no flood can fill', (
   assert.equal(heard.children.length, 0)
 })
 
-test('whoever talks too fast is asked to slow down, in both languages', () => {
-  const { key, sent, told } = walk([1])
+test('whoever talks too fast is not heard, and sees the list shake', () => {
+  const { key, sent } = walk([1])
   const call = () => {
     key('t')
     key('1', 'Digit1')
     key('escape', 'Escape')
   }
-  for (let i = 0; i < 4; i++) call()
-  assert.equal(sent.length, 3)
-  assert.equal(told.length, 1)
-  toggleLanguage()
+  for (let i = 0; i < 3; i++) call()
+  assert.equal(app.querySelectorAll('.nudged').length, 0)
   call()
-  toggleLanguage()
-  assert.ok(/[а-я]/i.test(told[0]) && !/[а-я]/i.test(told[1]))
+  assert.equal(sent.length, 3)
+  assert.equal(app.querySelectorAll('.nudged').length, 1)
 })
 
 // The page's own keeping of friends, with somebody else's voice in place of the network.
@@ -262,11 +261,11 @@ function group() {
       hooks.receive(position(person(z), { ...stands, surface: () => y }), false, slot)
       go()
     },
-    badge: slot => app.querySelector('#company').children.find(b => b.textContent.startsWith(slot + 1)),
+    badge: who => app.querySelector('#company').children.find(b => typeof who === 'string' ? b.title === who : b.textContent.startsWith(who + 1)),
   }
 }
 
-test('a name stays with its owner, at the number, over the head and in what the game says', () => {
+test('a name stays with its owner, at the number, over the head and in what is read out', () => {
   const { friends, hooks, told, come, go, badge } = group()
   hooks.changed('connected')
   come(1)
@@ -278,9 +277,14 @@ test('a name stays with its owner, at the number, over the head and in what the 
   assert.deepEqual(friends.state().names, ['Маша', 'Олег'])
   assert.equal(badge(1)['aria-label'], 'Маша')
   hooks.onWave(1)
-  assert.equal(told.at(-1), 'Маша машет рукой!')
+  go()
+  const disc = badge('Маша').querySelector('.playerNumber')
+  assert.match(friends.state().news, /Маша машет рукой$/)
+  assert.ok(disc.querySelector('svg') && !disc.textContent, 'a hand in place of the number')
   hooks.removed(1)
-  assert.equal(told.at(-1), 'Маша уходит')
+  assert.match(friends.state().news, /Маша уходит$/)
+  assert.ok(app.querySelector('#company').children.length === 2 && disc.querySelector('svg'), 'seen off for a moment')
+  assert.deepEqual(told, [])
   // Somebody else gets the number, and has said no name.
   come(1, -20, 4)
   assert.deepEqual(friends.state().names, ['Игрок 2', 'Олег'])
@@ -302,16 +306,21 @@ test('nothing in the corner turns or counts while a friend walks about', () => {
 })
 
 test('a new walk knows no names of the last one', () => {
-  const { hooks, told, come, open } = group()
+  const { friends, hooks, told, come, open, badge, go } = group()
   hooks.changed('connected')
   come(1)
   hooks.onNamed('Маша', 1)
   hooks.changed('ended')
   open()
   page.getElementById('hostWalk').onclick()
-  // This comes before the first sight of whoever it is about.
+  // This comes before the first sight of whoever it is about, and then stands at their number.
   hooks.onWays(new Map([[1, { way: 'direct', old: true }]]))
-  assert.ok(told.at(-1).startsWith('Игрок 2: '), told.at(-1))
+  assert.deepEqual(told, ['Ведущий завершил прогулку.'], 'nothing about them on the line')
+  hooks.changed('connected')
+  come(1)
+  go()
+  assert.match(badge(1)['aria-label'], /^Игрок 2 · старая версия/)
+  assert.ok(badge(1).querySelector('.mark svg') ?? badge(1).querySelector('.mark').querySelector('svg'))
 })
 
 test('friends come and go while somebody types their own name into the list', () => {

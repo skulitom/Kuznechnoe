@@ -144,16 +144,18 @@ test('from the cast to the fish in the hand, kept or let go', () => {
   assert.ok(Object.keys(kept).length >= 3, JSON.stringify(kept))
 })
 
-test('a cast that brings nothing says so once, after a good while', () => {
+test('where nothing bites, a fish shows itself somewhere else in reach, once and after a good while', () => {
   let quiet = 0
   for (let seed = 1; seed < 40; seed++) {
-    const said = [], t = angler({ seed, turned: stage => said.push(stage) })
+    const t = angler({ seed })
     t.cast()
     if (t.run(44, () => t.play.line.stage !== 'bite') !== undefined) continue
     quiet++
-    assert.ok(!said.includes('quiet'))
+    const rises = () => t.splashes.filter(e => e.kind === 'rise'), before = rises().length, { x, z } = t.play.line
     t.run(60)
-    assert.equal(said.filter(stage => stage === 'quiet').length, 1)
+    assert.equal(rises().length, before + 1)
+    const at = rises().at(-1)
+    assert.ok(Math.hypot(at.x - x, at.z - z) >= 7 && Math.hypot(at.x - t.s.x, at.z - t.s.z) < 25 && lake(at.x, at.z).depth > .5, JSON.stringify(at))
   }
   assert.ok(quiet > 2 && quiet < 14, String(quiet))
 })

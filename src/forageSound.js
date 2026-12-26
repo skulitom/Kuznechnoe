@@ -505,6 +505,28 @@ const recipes = {
   pip: { level: 0.032, reach: 4, seconds: 0.24, paint(w) {
     for (let i = 0; i < w.length; i++) { const t = i / rate, edge = Math.min(1, t * 90, (0.19 - t) * 90); if (edge > 0) w[i] += 0.7 * edge * Math.sin(tau * 850 * t) }
   } },
+  // New ones go to the end, or every sound after them would come out a little different.
+  // The phone buzzes in the pocket, twice and briefly. Cloth keeps most of it in.
+  buzz: { level: 0.028, reach: 3, seconds: 0.62, paint(w, r) {
+    for (const at of [0.01, 0.32]) {
+      const first = Math.round(at * rate), long = Math.round(0.19 * rate)
+      for (let j = 0; j < long && first + j < w.length; j++) {
+        const t = j / rate, hertz = 152 + 9 * Math.min(1, t / 0.05), swell = Math.min(1, t / 0.035, (long - j) / rate / 0.05)
+        w[first + j] += swell * (0.62 * Math.sin(tau * hertz * t) + 0.24 * Math.sin(2 * tau * hertz * t + 0.6) + 0.07 * Math.sin(3 * tau * hertz * t))
+      }
+      puff(w, rate, r, { at, attack: 0.03, decay: 9, length: 0.2, hertz: 460, q: 0.6, level: 0.14, rough: 0.7 })
+    }
+  } },
+  // A quick breath in through the teeth.
+  ouch: { level: 0.07, reach: 9, seconds: 0.5, paint(w, r) {
+    puff(w, rate, r, { at: 0.01, attack: 0.2, decay: 22, length: 0.4, hertz: 4200, q: 0.6, level: 0.62, rough: 0.12 })
+    puff(w, rate, r, { at: 0.01, attack: 0.18, decay: 20, length: 0.38, hertz: 1900, q: 0.7, level: 0.24, rough: 0.1 })
+  } },
+  // A television without a picture.
+  fuzz: { level: 0.03, reach: 7, seconds: 1.7, paint(w, r) {
+    puff(w, rate, r, { at: 0, attack: 0.02, decay: 0.9, length: 1.66, hertz: 3600, q: 0.3, level: 0.6, rough: 0.35 })
+    puff(w, rate, r, { at: 0, attack: 0.02, decay: 0.9, length: 1.66, hertz: 1100, q: 0.4, level: 0.35, rough: 0.35 })
+  } },
 }
 export const forageSounds = Object.keys(recipes)
 

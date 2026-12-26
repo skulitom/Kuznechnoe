@@ -1,4 +1,3 @@
-import { tr } from './language.js'
 import { heldItem } from './pocket.js'
 import { bark } from './cragField.js'
 import { apart } from './ropePath.js'
@@ -8,7 +7,8 @@ import { apart } from './ropePath.js'
 // with the boots on the rock. Every fall ends on the rope, and there the arms can rest.
 //
 // Only the jerk at the end of a fall is a message of its own. Everybody sees who holds a rope and
-// who is tied in, and finds out alone which rope that is: the nearest one.
+// who is tied in, and finds out alone which rope that is: the nearest one. How the friend at the other
+// end is doing shows as a small picture at their number, see marks.js.
 const { abs, atan2, cos, hypot, max, min, round, sin, PI } = Math
 // Whoever stands right at a rope uses it alone. A step or two to the side is the place to hold it from.
 const above = [.9, 3.2], below = [1.5, 4.8]
@@ -95,9 +95,9 @@ export function knotsOn(line, more = 0) {
   return knots
 }
 
-export function belayPlay({ s, player, ropes = () => null, faces, friends = () => [], slot = () => 0, nameOf = () => '', sign = () => {}, sound = () => {}, say = () => {}, hint = () => {}, moved = () => {}, held = () => {} }) {
+export function belayPlay({ s, player, ropes = () => null, faces, friends = () => [], slot = () => 0, mark = () => {}, sign = () => {}, sound = () => {}, moved = () => {}, held = () => {} }) {
   const teams = new Map()
-  let line = null, partner = null, last = 0, taken = 0, waited = 0, warned = 0, known = null, jerk = 0, told = null, faint = 0, breath = 0
+  let line = null, partner = null, last = 0, taken = 0, waited = 0, warned = 0, known = null, jerk = 0, told = null, breath = 0, holder = null, linked = null
   s.tied = null
   const here = () => ({ x: s.x, y: s.climb ? s.climb.y : player.surface(s.x, s.z) + s.jump, z: s.z, slot: slot(), me: true, climbing: !!s.climb || !!s.press, jumping: !!s.jump })
   const hung = () => ropes()?.hung ?? []
@@ -177,11 +177,11 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
       s.offer = 'belay'
       waited = last = taken = 0
       sound('cord', s)
-      say(tr('Верёвка у вас в руках. Внизу может привязаться ', 'You have the rope. It is ready at the foot for ') + nameOf(to.friend.slot), 4200)
+      mark(to.friend.slot, 'rope', 4)
     } else if (to.act === 'tie') {
       s.tied = { alone: 0 }
       sound('cord', s)
-      say(tr('Вы привязаны, лезьте по верёвке. Её держит ', 'You are tied in, so climb the rope. It is held by ') + nameOf(to.friend.slot), 4600)
+      holder = to.friend.slot
     } else s.tied = line = null
     known = null
     moved()
@@ -204,14 +204,14 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
     sign('held', h.p.slot)
     sound('cord', s)
     sound('kick', s, .7)
-    hint('held', nameOf(h.p.slot) + tr(' держит. Отдохните на верёвке и лезьте дальше', ' has you. Rest on the rope, then climb on'), 4200, 3)
+    mark(h.p.slot, 'held', 1.6)
   }
   function met(friend) {
     const h = mine()
     if (!h) return
     jerk = 1
     sound('cord', s)
-    say(tr('Срыв! Верёвка держит. На ней ', 'A fall! The rope holds ') + nameOf(friend.slot), 2600)
+    mark(friend.slot, 'held', 1.6)
     held(friend, !h.top)
   }
 
@@ -233,9 +233,14 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
     moved()
     return [right, back]
   }
+  // It pulls at both hands.
   function warn() {
-    if (!warned) hint('belaying', tr('Друг на скале, держите верёвку', 'Your friend is up on the rock, so hold the rope'), 3200, 3)
-    warned = 4
+    if (!warned) {
+      jerk = max(jerk, .45)
+      sound('cord', s)
+      if (partner !== null) mark(partner, 'held', 1.6)
+    }
+    warned = 1.4
   }
   // Before a jump. Says whether both hands have something better to do.
   function clings() {
@@ -267,7 +272,10 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
   function guard(dt) {
     const h = mine()
     if (!h || !idle(.6) || heldItem(s) || h.far > (h.top ? above : below)[1] + .7) {
-      if (partner !== null) say(tr('Верёвка выскользнула из рук! Без страховки: ', 'The rope slipped out of your hands! Nobody holds ') + nameOf(partner), 3600)
+      if (partner !== null) {
+        sound('slip', s, .6)
+        mark(partner, 'slack', 3.6)
+      }
       letGo()
       moved()
       return true
@@ -277,16 +285,14 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
       if (partner !== climber.slot) {
         partner = climber.slot
         last = 0
-        say(nameOf(partner) + tr(' на верёвке. Держите!', ' is on the rope. Hold it!'), 3200)
         sound('cord', climber)
       }
       waited = 0
       // A shaking leg and loud breath: a fall may come at any moment.
       if (climber.weak && climber.climbing) {
-        if (!faint) say(nameOf(partner) + tr(' еле держится. Сейчас может быть срыв!', ' is barely holding on. A fall may come!'), 2600)
-        faint = 8
         if ((breath -= dt) <= 0) {
           breath = 1.5
+          mark(partner, 'weak', 1.6)
           sound('pant', climber)
         }
       }
@@ -294,7 +300,7 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
       // They untie at once. Their body is seen a moment later, still on its way over the edge.
       const p = friends().find(p => p.slot === partner)
       if (!onWall(p)) {
-        if (p?.y > path.lip.y - 1) say(nameOf(partner) + tr(' наверху!', ' is up!'), 2600)
+        if (p?.y > path.lip.y - 1) mark(partner, 'top', 3)
         partner = null
       }
     }
@@ -315,14 +321,16 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
     const h = over(), y = here().y
     if (h) {
       s.tied.alone = 0
+      holder = h.p.slot
       // Up over the edge, on firm ground.
       if (idle() && y > h.way.path.lip.y - .7) {
         s.tied = null
-        say(tr('Вы наверху! Верёвка отвязана', 'You are up! The rope is untied'), 2600)
+        sound('cord', s, .7)
       } else if (s.swimming || s.ride || s.seat && !s.seat.fallen) s.tied = null
     } else if ((s.tied.alone += dt) > 1.2) {
       s.tied = null
-      say(pairs().some(h => !h.climber) ? tr('Верёвка отвязана', 'The rope is untied') : tr('Верёвку больше никто не держит', 'Nobody holds the rope any more'), 2600)
+      sound('slip', s, .5)
+      if (holder !== null) mark(holder, 'slack', 3.6)
     }
     if (s.tied) return false
     known = null
@@ -334,12 +342,19 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
     const h = s.tied || s.offer === 'belay' ? undefined : pairs().find(({ p, climber, way: { path } }) => !climber && !p.me && path.end.landed && abs(path.end.y - here().y) < 2 && flat(path.end, s) < team)
     if ((h?.p.slot ?? null) === told) return
     told = h?.p.slot ?? null
-    if (h) say(nameOf(told) + tr(' держит верёвку. Привяжитесь у её нижнего конца', ' holds the rope. Tie in at its lower end'), 4600)
+    if (h) sound('cord', h.way.path.end)
+  }
+  // Whoever is at the other end has a rope at their number for as long as that lasts.
+  function link() {
+    const other = s.offer === 'belay' ? partner : s.tied ? holder : told
+    if (other === linked) return
+    if (linked !== null) mark(linked, null)
+    if (other !== null) mark(other, 'rope', Infinity)
+    linked = other
   }
   function step(dt) {
     known = null
     warned = max(0, warned - dt)
-    faint = max(0, faint - dt)
     let lively = jerk > 0
     jerk = max(0, jerk - dt / .5)
     if (s.offer === 'belay') lively = guard(dt) || lively
@@ -351,6 +366,7 @@ export function belayPlay({ s, player, ropes = () => null, faces, friends = () =
     }
     if (s.tied) lively = climb(dt) || lively
     if (s.mode === 'walk') invite()
+    link()
     // Back on the rock, or down on the ground.
     if (line && (s.climb ? !s.climb.rope && s.climb.age > .3 : !s.jump)) line = null
     return lively
