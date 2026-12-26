@@ -138,6 +138,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     tops = new Batch()
   const roof = roofField(H)
   tops.roof = roof
+  tops.flues = []
   const rotation = new T.Quaternion(),
     up = V(0, 1, 0)
 
@@ -810,6 +811,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     pondRocks,
     stuckCar,
     roof,
+    flues: tops.flues,
     onPad: edges.paved,
     yards: edges.laid,
     stairHeight: (x, z, h) =>

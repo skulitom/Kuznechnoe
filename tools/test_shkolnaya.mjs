@@ -252,13 +252,20 @@ test('the streets are laid once and draw only finite points', () => {
   const run = () => {
     plants = { trees: [], shrubs: [], meadow: [], grass: [], flowers: [] }
     const pools = []
+    const tops = batch()
+    tops.flues = []
     shkolnayaStreet({
-      pools, H, V, frame, rod: (a, b, r) => { rods.push([a, b, r]); put(a, b) }, cable: put, solid, tops: batch(), strip: (...a) => strips.push(a), gravel, asphalt, roads, plants, scene: new T.Scene(), Batch, boulder: () => {},
+      pools, H, V, frame, rod: (a, b, r) => { rods.push([a, b, r]); put(a, b) }, cable: put, solid, tops, strip: (...a) => strips.push(a), gravel, asphalt, roads, plants, scene: new T.Scene(), Batch, boulder: () => {},
       petals: { face: (points) => put(points.map((p) => V(...(p.isVector3 ? [p.x, p.y, p.z] : p)))) }, surface: () => null,
       garageBatches: { boards: record(boards), metal: record(metal), stone: batch(), cover: (...points) => put(points.slice(0, 3)) }, roadLookup: { blocked: () => false },
     })
     assert.equal(pools.length, 4)
     assert.ok(pools.every(p => p.lift > .096 && p.lift < .102))
+    assert.equal(tops.flues.length, houses.flatMap(h => h.chimneys ?? []).length)
+    for (const mouth of tops.flues) {
+      const lip = seen.filter(p => Math.abs(p.y - mouth.y) < .001 && Math.abs(p.distanceTo(mouth) - Math.SQRT2 * .115) < .001)
+      assert.ok(lip.length >= 4, 'the smoke starts inside the brick flue')
+    }
   }
   run()
   checkOutbuildings({ rods, boxes, boards, metal })

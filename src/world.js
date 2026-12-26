@@ -27,6 +27,7 @@ import { monitorGlass } from './computer.js'
 import { atmosphere, lightScene, mistOver, outdoorMaterials, skyUpdates } from './atmosphere.js'
 import { compileShadows } from './shadowPrograms.js'
 import { shadowSheet } from './windowShadows.js'
+import { chimneySmoke } from './chimneySmoke.js'
 import { layMist } from './groundMist.js'
 import { precipitation } from './precipitation.js'
 import { indoors as inRoom } from './ambience.js'
@@ -316,7 +317,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   await rest()
   const banked = await ground.banks()
   const { level: ridges, faces: bankFaces, ship } = ridgeDetails(scene, H, season, assets, plants, roads, reduced, overcast, banked)
-  const { railway, walks, footing, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, apples, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, onPad, yards } = await town(
+  const { railway, walks, footing, lamps, trail, thread, wind, updateBeach, dandelions, berries, needles, apples, updateTrain, updateMarket, updateSunShop, updateOffice, updateGrocer, updateShops, updatePower, updatePowerHouse, updateStairs, rooms, stairHeight, rocks, pondRocks, stuckCar, roof, flues, onPad, yards } = await town(
     scene,
     data,
     H,
@@ -695,6 +696,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   campLogs(scene, floor, season)
   cairns(scene, floor, season, assets)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
+  const showSmoke = chimneySmoke(scene, flues, reduced || calm)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const showLightning = lightningView(scene, climate.lightning)
@@ -810,8 +812,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       mode === 'walk' && state.flashlight ? 1 : 0,
     )
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
+    const driftingSmoke = showSmoke(camera, state, time)
     // A software renderer usually rests while the walker stands still.
-    if (software) movingWindows = !indoors && climate.windowTime.value >= 0 && nearHouse(x, z) < 40
+    if (software) movingWindows = !indoors && (driftingSmoke || climate.windowTime.value >= 0 && nearHouse(x, z) < 40)
     gatherMist(state, camera, indoors, time, reduced)
     if (shopLamps.gather(scene, state)) changePrograms(renderer, scene, camera, shopLamps.wired)
     showHearths(mode === 'walk' || !at ? hearth?.fires : null, camera, time, Math.min(.1, Math.max(0, time - (burned ?? time))), canvas.height, state.weather === 'thunderstorm' ? 1.6 : 1)

@@ -248,6 +248,7 @@ export function upperHouses({
             box(at, high, -half + 0.744, 0.621, 0.051, 0.756, iron)
             box(at, high + 0.093, -half + 0.744, 0.39, 0.214, 0.429, 0x3b3935)
             box(at, high + 0.205, -half + 0.744, 0.532, 0.046, 0.532, iron)
+            tops.flues?.push(local(at, high + .228, -half + .744))
           }
         }
         const out = H(...point(0.35, 0.367)) + 0.29

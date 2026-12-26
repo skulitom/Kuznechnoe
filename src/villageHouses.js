@@ -201,6 +201,7 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
   // the sooty neck of the plan. The thickness of the lining is estimated.
   function chimney(f, u, v, ridge, slope, soot) {
     const top = ridge + .75, bottom = ridge - slope * (abs(v) + .28) - .08
+    tops.flues?.push(f.local(u, top + .17, v))
     const ring = (r, y) => [f.local(u - r, y, v + r), f.local(u + r, y, v + r), f.local(u + r, y, v - r), f.local(u - r, y, v - r)]
     const foot = ring(.28, bottom), shoulder = ring(.28, top - .02), edge = ring(.34, top + .015), cap = ring(.34, top + .08)
     const neck = ring(.17, top + .08), lip = ring(.17, top + .17), mouth = ring(.115, top + .17), inside = ring(.115, top - .12)

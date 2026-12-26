@@ -238,11 +238,13 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
       const [u, tall] = h.pipe
       rod(f.local(u, h.ridge - .4, -h.depth / 2 + .3), f.local(u, h.ridge + tall, -h.depth / 2 + .3), .09, 0x6b5a4e)
       rod(f.local(u, h.ridge + tall + .06, -h.depth / 2 + .3), f.local(u, h.ridge + tall + .1, -h.depth / 2 + .3), .17, 0x5d544c)
+      tops.flues?.push(f.local(u, h.ridge + tall + .1, -h.depth / 2 + .3))
     }
     for (const [u, tall, thick] of h.chimneys) {
       const up = h.ridge + tall
       f.box(u, up - 1, -h.depth / 2 + .7, thick + .12, 2, thick + .12, 0x8d5f4b)
       f.box(u, up, -h.depth / 2 + .7, thick + .24, .1, thick + .24, 0x75503f)
+      tops.flues?.push(f.local(u, up + .05, -h.depth / 2 + .7))
     }
     // Rain runs off the eaves at both ends of the front.
     for (const u of [.2, h.length - .2]) rod(f.on(u, .2, .1), f.local(u, h.eaves - .3, .1), .045, 0x8b918f)
