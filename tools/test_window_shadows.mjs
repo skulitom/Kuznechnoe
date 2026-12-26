@@ -48,6 +48,7 @@ test('the two types of residential glass share the clock, other lit buildings ke
     assert.equal(shader.fragmentShader.includes('mix(lit, other, vHousehold.x)'), kind !== 'photo')
     assert.equal(shader.fragmentShader.includes('curtain(paneAt)'), kind !== 'photo')
     assert.equal(shader.fragmentShader.includes('passingShadow(paneAt'), kind !== 'photo')
+    assert.equal(shader.fragmentShader.includes('if (desk)'), kind !== 'photo')
     assert.doesNotMatch(shader.vertexShader + shader.fragmentShader, /windowFrost|vIce|\brime\(/)
     assert.equal(shader.uniforms.windowTime, climate.windowTime)
   }
