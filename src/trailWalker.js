@@ -2,7 +2,7 @@ import * as T from 'three'
 import { helmetGeometry } from './helmet.js'
 import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
-import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, rocketHand, sprayHand, tears, wool as knitted } from './carryHand.js'
+import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, letOpen, rocketHand, sprayHand, tears, wool as knitted } from './carryHand.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { hanging } from './discModel.js'
@@ -33,6 +33,12 @@ import { ankleHeight, calf, foreArm, handDown, hipHeight, hipX, neckY, shoulderX
 // mattress below the eyes when lying down.
 // Local -Z is forward, as it is for the first-person camera.
 const shoulders = 0.571 // above the hips
+// Right upper arm in the frame of the chest. Turn the elbow out to the
+// side before it rises, then lead the throw with it.
+const shoulder = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y, z))
+const byHip = shoulder(-.59, .25, .4), cocked = shoulder(2.14, .16, 1.54)
+const underhand = shoulder(.88, .33, .16), overhand = shoulder(.65, 1.21, 1.2)
+const acrossChest = shoulder(.8, .69, -.09)
 // `own` is your own body, seen from inside its head. `coat` is for somebody who is no friend,
 // and `hatless` for a head that something else is put on.
 export function trailWalker(reduced = false, own = false, coat, { hatless = false } = {}) {
@@ -261,8 +267,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     hand.position.set(0, -foreArm, 0).sub(tip.copy(wrist).applyQuaternion(hand.quaternion))
   }
   // The same for a hand that turns with the forearm.
-  function seat(hand) {
-    hand.position.set(0, -foreArm, 0).sub(tip.copy(hand.userData.wrist).applyQuaternion(hand.quaternion))
+  function seat(hand, wrist = hand.userData.wrist) {
+    hand.position.set(0, -foreArm, 0).sub(tip.copy(wrist).applyQuaternion(hand.quaternion))
   }
   // How a hand is carried in front of the body, and where it goes at the lips:
   // the place and turn of what it holds.
@@ -536,9 +542,49 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const swingTime = .42, flicking = p => p.finds === 'burs' && (drawn > .1 || flicked < .4)
   const [back, front, done] = [[[.36, -.02, .2], [.43, .72, .17]], [[.17, .4, -.52], [.1, .56, -.52]], [[.16, .52, -.44], [.02, .22, -.42]]].map(ends => ends.map(p => new T.Vector3(...p)))
   const partWay = (ends, f, to) => to.lerpVectors(...ends, f), from = new T.Vector3()
+  let cast, released
   function wring() {
-    const f = flung / swingTime, wound = f < 1 ? might * (1 - T.MathUtils.smoothstep(f, 0, .4)) : T.MathUtils.smoothstep(drawn, .4, 1), past = f < 1 ? might * T.MathUtils.smoothstep(f, .1, .45) * (1 - T.MathUtils.smoothstep(f, .6, 1)) : 0
+    const f = flung / swingTime
+    const wound = f < 1 ? (cast?.wound ?? might) * (1 - smooth(f, 0, .4)) : smooth(drawn, .4, 1)
+    const past = f < 1 ? might * smooth(f, .1, .45) * (1 - smooth(f, .6, 1)) : 0
     return .38 * past - .42 * wound
+  }
+  // Interpolating the wrist straight from hip to shoulder crosses the line
+  // the elbow bends around. Rotate the upper arm and hinge instead.
+  function drawSnow() {
+    const { arm, fore } = right, lift = smooth(drawn, 0, .35), over = smooth(drawn, .4, 1)
+    arm.quaternion.slerp(turn.slerpQuaternions(byHip, cocked, over), lift)
+    fore.rotation.x = T.MathUtils.lerp(fore.rotation.x, .61 + 1.17 * over, lift)
+    // Turn the palm forwards around the forearm, keeping the wrist seated.
+    want.setFromAxisAngle(across, -1.42).premultiply(turn.setFromAxisAngle(upward, 1.25 * over))
+    const angle = snowball.quaternion.angleTo(want)
+    snowball.quaternion.rotateTowards(want, Math.max(angle * lift, angle - .55))
+    seat(snowball)
+  }
+  function castSnow(p) {
+    const { arm, fore } = right, f = flung / swingTime
+    // Start where the last packet left the arm, even for a quick click.
+    // The elbow straightens after the shoulder comes forward.
+    byArm(right, 1 - smooth(f, .63, 1), () => {
+      want.slerpQuaternions(underhand, overhand, might)
+      const pitch = T.MathUtils.clamp(p.pitch + chest.rotation.x, -.6, .6)
+      want.premultiply(turn.setFromAxisAngle(across, -pitch))
+      arm.quaternion.slerpQuaternions(cast.arm, want, smooth(f, 0, .38))
+      arm.quaternion.slerp(acrossChest, smooth(f, .28, .71))
+      fore.rotation.x = T.MathUtils.lerp(cast.bend, .58 - .24 * might, smooth(f, .07, .42)) + .5 * smooth(f, .42, .71)
+    })
+    // The flying ball is already visible to friends. Only the fingers
+    // follow it, unfolding from the same grip as the hand turns over.
+    if (!released) {
+      released = group(fore)
+      released.add(snowball.children[0].clone())
+    }
+    released.visible = true
+    const open = smooth(f, 0, .26) * (1 - smooth(f, .64, 1))
+    letOpen(released, open)
+    want.setFromAxisAngle(across, -1.42 + .24 * open).premultiply(turn.setFromAxisAngle(upward, .24 + 1.18 * might))
+    released.quaternion.slerpQuaternions(cast.hand, want, smooth(f, 0, .48))
+    seat(released, snowball.userData.wrist)
   }
   function throwing(limb) {
     const { arm, fore } = limb, f = flung / swingTime
@@ -1115,8 +1161,13 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const onFeet = now === 'standing', knees = landed < .36 && !still ? .24 * Math.sin(Math.PI * landed / .36) : 0
     const floor = around.ground && p.depth < .03 ? (x, z) => around.ground(x, z, p.y) - p.y : undefined
     const gait = steps.walk({ x: pos.x, z: pos.z, dx, dz, dt, facing: yaw, ground: onFeet ? floor : undefined, snap: snap || instant || turned || !onFeet, glide: !!p.sliding, duck: Math.min(1, duck + knees), kneel: duck * (1 - heave) })
+    // Turn the back and the arm on the same frame. Nothing stays in a hand
+    // that has just thrown it, even if word of that comes later.
+    const cord = p.food === sledId
+    const carrying = !handsFull(doing) && !(flung < swingTime) && !(grasp && p.food === deckId) && !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food && !cord && !(rides && isSled(p.food))) && !wave && !p.climbing && !p.swimming
+    drawn += ((carrying && p.pull || 0) - drawn) * ease(12)
     // The hands need the chest to face ahead. Else the turn goes through the whole back.
-    const busy = !!(grasp || aim || wave || stoop || p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food || engaged || stretch)
+    const busy = !!(grasp || aim || wave || stoop || cast || p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food || engaged || stretch)
     squared += ((busy ? 1 : .55) - squared) * ease(9)
     const { turn: aside_, twist, roll } = onFeet ? gait.hips : { turn: 0, twist: 0, roll: 0 }
     const calmly = onFeet && !gait.going ? 1 : 0
@@ -1160,12 +1211,11 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (sunk > 0.001) hips.position.y += (shoulderHeight(p) - shoulders - 0.05 - hips.position.y) * sunk
     lend(p, dt, still, yaw)
     // The sled is not held up in front. Its rope runs back from the fist.
-    const cord = p.food === sledId, leads = rides && sitOnSled(p, dt, still)
-    // Nothing stays in a hand that has just thrown it, even if word of that comes later.
-    const carrying = !handsFull(doing) && !(flung < swingTime) && !(grasp && p.food === deckId) && !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food && !cord && !(rides && isSled(p.food))) && !wave && !p.climbing && !p.swimming
+    const leads = rides && sitOnSled(p, dt, still)
     flung += dt
+    if (flung >= swingTime || wave || p.climbing || p.swimming || p.hang || handsFull(doing)) cast = null
+    if (released) released.visible = false
     flicked += dt
-    drawn += ((carrying && p.pull || 0) - drawn) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 12))
     if (pinch) pinch.visible = false
     if (second) second.visible = false
     // The floor below a seat. From a high edge the legs dangle.
@@ -1371,7 +1421,9 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
         for (const id in bangers) bangers[id].visible = carrying && p.cracker === id
         for (const id in gathered) gathered[id].visible = carrying && p.finds === id
         for (const id in meals) meals[id].visible = carrying && p.food === id
-        if ((flung < swingTime || (drawn > .01 && !p.lens)) && !flicking(p) && !wave && !p.climbing && !p.swimming) throwing(limbs[1])
+        if (cast) castSnow(p)
+        else if (snowball?.visible) drawSnow()
+        else if ((flung < swingTime || (drawn > .01 && !p.lens)) && !flicking(p) && !wave && !p.climbing && !p.swimming) throwing(limbs[1])
         const lift = wave?.lift ?? 0
         const swing = wave?.swing ?? 0
         if (lift) {
@@ -1390,7 +1442,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
           hand.rotation.set(0, 0.43, Math.PI + 0.17 * swing)
         }
         hand.visible = lift > 0.16
-        fist.visible = !hand.visible && !carrying
+        fist.visible = !hand.visible && !carrying && !cast
       }
     }
     if (p.hang) {
@@ -1404,25 +1456,26 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     if (p.grip) onHolds(p, dt, snap || instant || reduced)
     else loose = 0
-    const pointing = !!aim && !wave && !carrying && !p.climbing && pointAt(limbs[1], aim)
+    const occupied = carrying || !!cast
+    const pointing = !!aim && !wave && !occupied && !p.climbing && pointAt(limbs[1], aim)
     if (p.swimming || p.climbing || rides || p.lying || p.food === rodId || p.lens || heave || stoop || handsFull(doing)) sorely = 0
     else if (p.sore > 1 || sorely) nurse(limbs[0], p, dt, snap || instant || reduced)
     limbs[0].fist.rotation.y = -1.5 * sorely
     if (poultice && !sorely) poultice.visible = false
-    if (stoop) strokeCat(limbs[carrying ? 0 : 1])
+    if (stoop) strokeCat(limbs[occupied ? 0 : 1])
     if (heave) hold()
     if (finger) finger.visible = pointing
     if (pointing) limbs[1].fist.visible = false
     for (const side in lights) lights[side].visible = false
     shining = null
-    const torchArm = !p.torch || grasp || kneels || p.climbing || p.swimming || p.lying || handsFull(doing) || carrying && (p.lens || pinch?.visible) || sorely && (carrying || wave || pointing) ? null : limbs[carrying || wave || pointing ? 0 : 1]
+    const torchArm = !p.torch || grasp || kneels || p.climbing || p.swimming || p.lying || handsFull(doing) || occupied && (p.lens || pinch?.visible) || sorely && (occupied || wave || pointing) ? null : limbs[occupied || wave || pointing ? 0 : 1]
     if (torchArm) holdTorch(torchArm, p, 1)
     if (stretch && !pointing) {
-      const limb = limbs[carrying || torchArm?.side === 1 ? 0 : 1]
+      const limb = limbs[occupied || torchArm?.side === 1 ? 0 : 1]
       useHand(limb, T.MathUtils.smoothstep(stretch, 0, 1))
-      if (lending && !carrying && !torchArm) prop(limbs[0])
+      if (lending && !occupied && !torchArm) prop(limbs[0])
     }
-    occupy(p, carrying, reduced)
+    occupy(p, occupied, reduced)
     previous = p
     head.rotation.y = looked + headTurn
     if (!own) feel(p, dt, { slot, wave, aim: pointing && aim, carrying, now, grasp, strike, still, eye: around.eye })
@@ -1440,6 +1493,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     // `force` is 0 for a gentle toss and 1 for all their strength.
     fling(force = 1) {
       if (reduced) return
+      cast = snowball?.visible ? { arm: right.arm.quaternion.clone(), bend: right.fore.rotation.x,
+        hand: snowball.quaternion.clone(), wound: smooth(drawn, .4, 1) } : null
       flung = 0
       might = T.MathUtils.smoothstep(force, .08, .5)
     },
