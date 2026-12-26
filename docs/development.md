@@ -57,12 +57,19 @@ Use `npm test -- world_assets` to simulate a delayed or missing file without Web
 
 ## Trace a terrain tile
 
-1. The game and [land.mjs](../tools/land.mjs) call `walkingTerrain` in [terrainPlan.js](../src/terrainPlan.js). Add grading passes to `gradeTerrain`, which changes the height grid in place. Once waterways have claimed their cells, [trailGround.js](../src/trailGround.js) adds finer woodland treads to the walking surface.
-2. [terrainGrid.js](../src/terrainGrid.js) sets the tile order and dimensions. [groundTiles.js](../src/groundTiles.js) builds each mesh, lets [streams.js](../src/streams.js) cut its banks, then measures the finished geometry. [groundCrew.js](../src/groundCrew.js) uses this builder on the page if the worker fails.
-3. [landscape.js](../src/landscape.js) prepares materials while the worker runs. [terrainSurface.js](../src/terrainSurface.js) applies [town patches](../src/townGround.js) before seasonal changes and [rock and shore colours](../src/rockAndShore.js) before grass and leaf litter. Keep local bounds visible to [groundPlaces.js](../src/groundPlaces.js) so unrelated tiles can skip those shader instructions.
-4. In [terrainMeshes.js](../src/terrainMeshes.js), `lay` attaches the geometry and `shelter` adds [grove coverage](../src/groveGround.js) after planting. Banks share their tile’s vertices and disappear when its coarse faces cover the stream cuts.
+1. [world.js](../src/world.js) asks for the terrain programs before grading. [landscape.js](../src/landscape.js) builds a Lambert draft and a sample mesh per program. Keep each sample’s material and [program kind](../src/warmUp.js) the same as the finished tiles so [both loading paths](../src/programQueue.js) can reuse the request. The bog texture gets its pixels after grading, so keep its handle stable.
+2. The game and [land.mjs](../tools/land.mjs) call `walkingTerrain` in [terrainPlan.js](../src/terrainPlan.js). Add grading passes to `gradeTerrain`, which changes the height grid in place. Once waterways have claimed their cells, [trailGround.js](../src/trailGround.js) adds finer woodland treads to the walking surface.
+3. [terrainGrid.js](../src/terrainGrid.js) sets the tile order and dimensions. [groundTiles.js](../src/groundTiles.js) builds each mesh, lets [streams.js](../src/streams.js) cut its banks, then measures the finished geometry. [groundCrew.js](../src/groundCrew.js) uses this builder on the page if the worker fails.
+4. In [terrainMeshes.js](../src/terrainMeshes.js), `lay` attaches the geometry and `shelter` adds [grove coverage](../src/groveGround.js) after planting. Distant tiles cover their banks with coarse faces. [stretches.js](../src/stretches.js) can shorten or skip a coarse draw. [sameAgain.js](../src/sameAgain.js) skips empty bank draws. Restore the ranges after each pass so picking and reflections see the whole mesh.
 
-Run `npm test -- terrain` for seams, zoom, banks and grove coverage on small grids. Use `npm test -- trail_ground` for woodland paths and `npm test -- background` for the full survey, worker transfers and fallback paths.
+[terrainSurface.js](../src/terrainSurface.js) applies [town patches](../src/townGround.js) before seasonal changes and [rock and shore colours](../src/rockAndShore.js) before grass and leaf litter. For a local patch, put literal bounds on `rockP.x` and `rockP.z` in an outer `if` joined with `&&`. Include the full fade. [groundPlaces.js](../src/groundPlaces.js) also accepts `town.x` and `town.y`, where `town.y` is negative world z. This lets unrelated tiles omit the patch.
+
+| Change | Focused check |
+| --- | --- |
+| Shader assembly, weather and early compilation | `npm test -- shader_names programs` |
+| Seams, zoom, banks, grove coverage and hidden strips | `npm test -- terrain stretches` |
+| Woodland paths | `npm test -- trail_ground` |
+| Full survey, worker transfers and fallback paths | `npm test -- background` |
 
 ## Trace a road from the map to the screen
 
