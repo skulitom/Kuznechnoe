@@ -13,7 +13,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     ? [
         [tr('Джойстик', 'Stick'), tr('идти, до упора — бежать', 'walk, all the way to run')],
         [tr('Провести пальцем', 'Swipe'), tr('осмотреться', 'look around')],
-        [tr('Рюкзак', 'Backpack'), tr('достать предмет', 'take out an item')],
+        [tr('Рюкзак', 'Backpack'), tr('коснитесь или ведите палец к предмету', 'tap or slide to an item')],
         [tr('Коснуться', 'Tap'), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
         [tr('Бросить', 'Throw'), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],
         [tr('Два пальца', 'Pinch'), tr('приблизить', 'zoom')],

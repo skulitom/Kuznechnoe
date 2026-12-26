@@ -731,10 +731,9 @@ function header() {
   el('phoneButton').setAttribute('aria-haspopup', 'dialog')
   el('phoneButton').onclick = () => phone.open()
   el('bagButton').setAttribute('aria-controls', 'belt')
-  el('bagButton').onclick = () => {
+  belt.bind(el('bagButton'), () => {
     if (s.binoculars) useLens(true)
-    belt.toggle()
-  }
+  })
   el('flashlight').setAttribute('aria-keyshortcuts', 'F')
   el('flashlight').onclick = el('menuFlashlight').onclick = toggleFlashlight
   el('menuPhone').onclick = () => phone.open()

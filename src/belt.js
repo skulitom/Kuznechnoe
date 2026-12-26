@@ -6,23 +6,35 @@ import { tr } from './language.js'
 
 // The things you carry, along the bottom of a walk. It comes up when something
 // changes and goes away by itself, so nothing covers the view for long. It has
-// all that has a number. What has none only counts, unless it is in the hand or
-// has just been picked up. `uses` is what can be done without looking for a key.
+// all that has a number, plus anything in hand or just picked up. On touch,
+// keep the last unnumbered item within reach even after putting it away.
 export function makeBelt({ root, s, bag, icon, touch, pick, uses = () => [], openBag }) {
-  let timer, drawn, trigger, opened = false, gains = {}
+  let timer, drawn, trigger, recent, finger, over, opened = false, gains = {}
   const visible = () => root.classList.contains('show')
+  function release() {
+    over?.classList.remove('over')
+    over = finger = undefined
+  }
+  function expanded(manual) {
+    opened = manual
+    if (!trigger) return
+    trigger.setAttribute('aria-expanded', visible())
+    button(trigger)
+  }
   function hide() {
+    release()
     clearTimeout(timer)
     root.classList.remove('show')
-    trigger?.setAttribute('aria-expanded', false)
-    opened = false
+    expanded(false)
     gains = {}
     drawn = ''
   }
   function draw() {
     const all = pockets(s, bag).filter(i => i.count !== 0 || i.held)
     const gained = item => item.items.reduce((n, i) => n + (gains[i.id] ?? 0), 0)
-    const items = all.filter(i => i.key || i.held || gained(i)), more = all.length - items.length, ways = uses()
+    const loose = all.filter(i => !i.key)
+    recent = touch() ? (loose.find(i => i.held) ?? loose.find(i => i.slot === recent))?.slot : undefined
+    const items = all.filter(i => i.key || i.held || gained(i) || i.slot === recent), more = all.length - items.length, ways = uses()
     const look = JSON.stringify([items.map(i => [i.id, i.key, i.count, i.held, i.name, gained(i)]), more, ways.map(u => [u.key, u.name])])
     if (look === drawn) return
     drawn = look
@@ -38,18 +50,16 @@ export function makeBelt({ root, s, bag, icon, touch, pick, uses = () => [], ope
       }).join('') +
       (touch() || more ? `<button data-bag aria-haspopup="dialog" aria-label="${tr('Открыть инвентарь', 'Open inventory')}">${icon(Backpack, 20)}${more ? '+' + more : ''}</button>` : '') + '</div>'
   }
-  function show(ms = 2400, gained = {}) {
+  function show(ms = 2400, gained = {}, manual = false) {
     if (s.mode !== 'walk') return
     gains = visible() ? { ...gains, ...gained } : gained
     draw()
     root.classList.add('show')
-    trigger?.setAttribute('aria-expanded', true)
-    opened = false
+    expanded(manual)
     clearTimeout(timer)
-    timer = setTimeout(hide, ms)
+    if (finger == null) timer = setTimeout(hide, ms)
   }
-  root.onclick = (e) => {
-    const b = e.target.closest('button')
+  function choose(b) {
     if (!b) return
     // Space should jump again, not press this button.
     b.blur()
@@ -60,36 +70,76 @@ export function makeBelt({ root, s, bag, icon, touch, pick, uses = () => [], ope
       openBag()
     }
   }
+  root.onclick = e => choose(e.target.closest('button'))
+  // A tap keeps the bar open. Or slide straight from the backpack to an item
+  // and let go there. Keep that finger out of the walk and off the use buttons.
+  function bind(b, beforeOpen) {
+    if (finger != null) hide()
+    trigger = b
+    expanded(opened)
+    const under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('button')
+    const item = target => root.contains(target) && target.closest('.things')
+    b.onpointerdown = e => {
+      if (e.button || finger != null) return
+      e.preventDefault()
+      b.setPointerCapture(e.pointerId)
+      finger = e.pointerId
+      if (!opened) {
+        beforeOpen()
+        show()
+      }
+      clearTimeout(timer)
+    }
+    b.onpointermove = e => {
+      if (finger !== e.pointerId) return
+      const target = under(e)
+      if (over === target) return
+      over?.classList.remove('over')
+      over = item(target) ? target : null
+      over?.classList.add('over')
+    }
+    b.onpointerup = e => {
+      if (finger !== e.pointerId) return
+      const target = under(e)
+      release()
+      if (target === b && !opened) show(6000, {}, true)
+      else if (item(target)) {
+        hide()
+        choose(target)
+      } else hide()
+    }
+    b.onpointercancel = b.onlostpointercapture = e => {
+      if (finger === e.pointerId) hide()
+    }
+    b.oncontextmenu = e => e.preventDefault()
+    b.onclick = e => {
+      if (e.detail) return
+      if (opened) return hide()
+      beforeOpen()
+      show(6000, {}, true)
+    }
+  }
+  // The button on a touchscreen shows what is in your hand. This runs on
+  // every step. Only assemble the inventory when the picture changes.
+  function button(b) {
+    const look = opened ? 'close' : s.food || heldItem(s) || 'bag'
+    if (b.dataset.look === look) return
+    const held = !opened && look !== 'bag' && pockets(s, bag).find(i => i.held)
+    b.dataset.look = look
+    b.innerHTML = icon(opened ? X : held?.shape ?? Backpack)
+    b.style.setProperty('--paint', held?.colour ?? '')
+  }
   return {
     show,
     hide,
+    bind,
+    button,
     // Called up by hand, not by itself.
     get opened() { return opened },
-    // It may already be up because something changed. The first tap keeps it there.
-    toggle() {
-      if (opened) return hide()
-      show(6000)
-      opened = visible()
-    },
     sync() {
       if (!visible()) return
       if (s.mode === 'walk') draw()
       else hide()
-    },
-    // The button on a touchscreen shows what is in your hand.
-    button(b) {
-      // This runs on every step. Only assemble the inventory when the
-      // picture changes. Some kinds share a number key.
-      if (trigger !== b) {
-        trigger = b
-        b.setAttribute('aria-expanded', visible())
-      }
-      const look = opened ? 'close' : s.food || heldItem(s) || 'bag'
-      if (b.dataset.look === look) return
-      const held = !opened && look !== 'bag' && pockets(s, bag).find(i => i.held)
-      b.dataset.look = look
-      b.innerHTML = icon(opened ? X : held?.shape ?? Backpack)
-      b.style.setProperty('--paint', held?.colour ?? '')
     },
   }
 }

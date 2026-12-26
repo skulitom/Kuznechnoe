@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { app, newPage, page, Tag } from './smallPage.mjs'
+import { pocket } from '../src/pocket.js'
+
+const { makeBelt } = await import('../src/belt.js')
+
+function walk(t, touch = true) {
+  newPage()
+  const bag = pocket(undefined, () => ({ getItem: () => null, setItem() {} }))
+  const s = { mode: 'walk', planted: [] }, picked = []
+  const root = new Tag('div'), button = new Tag('button')
+  app.append(button, root)
+  const belt = makeBelt({ root, s, bag, icon: () => '', touch: () => touch,
+    pick: slot => picked.push(slot), openBag: () => picked.push('inventory') })
+  t.after(belt.hide)
+  belt.bind(button, () => { s.binoculars = false })
+  button.setPointerCapture = id => assert.equal(id, 1)
+  const pointer = (type, target = button, pointerId = 1) => {
+    page.elementFromPoint = () => target
+    button.fire('pointer' + type, { button: 0, pointerId })
+  }
+  const items = () => root.querySelectorAll('button').map(b => b.dataset.item).filter(Boolean)
+  return { belt, s, bag, button, root, picked, pointer, items }
+}
+
+test('a tap keeps the bar open, including after a pickup, and another closes it', t => {
+  const { button, belt, pointer, picked } = walk(t)
+  belt.show()
+  for (const open of [true, false]) {
+    pointer('down')
+    pointer('up')
+    button.fire('click', { detail: 1 })
+    assert.equal(belt.opened, open)
+    assert.equal(button['aria-expanded'], open)
+    assert.equal(button.dataset.look, open ? 'close' : 'bag')
+  }
+  button.fire('click', { detail: 0 })
+  assert.ok(belt.opened, 'keyboard activation')
+  assert.deepEqual(picked, [])
+})
+
+test('slide from the backpack and release to choose, even while another finger is moving', t => {
+  const { button, root, s, belt, pointer, picked } = walk(t)
+  s.binoculars = true
+  pointer('down')
+  assert.ok(!s.binoculars && !belt.opened && root.classList.contains('show'))
+  const [lens, bag] = root.querySelectorAll('button')
+  pointer('move', lens)
+  assert.ok(lens.classList.contains('over'))
+  pointer('up', bag, 2)
+  assert.deepEqual(picked, [])
+  pointer('up', lens)
+  button.fire('click', { detail: 1 })
+  assert.ok(!lens.classList.contains('over') && !belt.opened)
+  assert.deepEqual(picked, ['lens'])
+  for (const cancel of ['up', 'cancel']) {
+    pointer('down')
+    pointer(cancel, app)
+    assert.ok(!root.classList.contains('show'))
+  }
+  pointer('down')
+  pointer('up', root.querySelectorAll('button').at(-1))
+  assert.deepEqual(picked, ['lens', 'inventory'])
+})
+
+test('only touch keeps the last unnumbered item handy, without moving any number key', t => {
+  for (const touch of [true, false]) {
+    const { bag, s, belt, items } = walk(t, touch)
+    for (const id of ['alenka', 'buratino', 'steklo', 'chips-crab', 'udochka', 'verevka', 'ledyanka', 'magnitofon', 'tetrad']) bag.buyFood(id)
+    belt.show()
+    const ten = items()
+    assert.equal(ten.length, 10)
+    for (const id of ['myach', 'whistle']) {
+      bag.buyFood(id)
+      s.food = id
+      belt.show()
+      assert.deepEqual(items(), [...ten, id])
+      s.food = null
+      belt.hide()
+      belt.show()
+      assert.deepEqual(items(), touch ? [...ten, id] : ten)
+      assert.equal(bag.slotFor(id), undefined)
+    }
+    bag.eatFood('whistle')
+    belt.sync()
+    assert.deepEqual(items(), ten)
+  }
+})

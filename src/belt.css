@@ -80,6 +80,14 @@
   background: var(--sun);
   color: var(--ink);
 }
+#bagButton {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#belt button.over {
+  outline: 3px solid white;
+  outline-offset: -3px;
+}
 #belt button > svg {
   margin-top: 3px;
 }

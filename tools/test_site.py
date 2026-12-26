@@ -685,6 +685,15 @@ def inventory(mobile=False):
         assert held() == 'lens'
         use('#belt [data-item=lens]')
         assert held() is None
+        # Or choose in one gesture from the backpack, even as the belt is fading.
+        p.locator('#bagButton').hover()
+        p.mouse.down()
+        lens = p.locator('#belt.show [data-item=lens]').bounding_box()
+        p.mouse.move(lens['x'] + lens['width'] / 2, lens['y'] + lens['height'] / 2)
+        p.mouse.up()
+        assert held() == 'lens'
+        use('#belt [data-item=lens]')
+        assert held() is None
         # The bar is about to go away by itself. Called up by hand it stays longer.
         use('#bagButton')
         use('#belt [data-bag]')
