@@ -9,6 +9,7 @@
     "test": "node tools/tests.mjs",
     "test:watch": "node tools/tests.mjs --watch",
     "test:all": "node tools/tests.mjs --all",
+    "test:timing": "node --test tools/audioTiming.mjs",
     "build": "vite build --base=./",
     "preview": "vite preview --configLoader native",
     "friends": "npm run build -- --mode friends && node tools/friends.mjs"

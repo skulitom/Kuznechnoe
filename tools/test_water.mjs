@@ -203,14 +203,10 @@ test('every sound of the water exists, is soft on top and goes round without a c
   assert.ok(['valve', 'shut', 'lid', 'flush'].every(kind => forageSounds.includes(kind)))
   for (const kind of runs) {
     const run = runningWave(kind)
-    let next, slowest = 0
-    do {
-      // Charge only this synchronous slice, not time waiting for other test processes.
-      const start = process.threadCpuUsage()
-      next = run.next()
-      const { user, system } = process.threadCpuUsage(start)
-      slowest = Math.max(slowest, (user + system) / 1000)
-    } while (!next.done)
+    // The generator must give the page a turn. Measure slice times in test:timing.
+    let next = run.next()
+    assert.equal(next.done, false, kind)
+    while (!next.done) next = run.next()
     const wave = next.value
     let sum = 0, peak = 0, top = 0, step = 0
     for (let i = 0; i < wave.length; i++) {
@@ -225,7 +221,6 @@ test('every sound of the water exists, is soft on top and goes round without a c
     // White noise would give 2 here. This is water, not static.
     assert.ok(top / sum < 0.35, kind + top / sum)
     assert.ok(Math.abs(wave[0] - wave.at(-1)) <= step, kind)
-    assert.ok(slowest < 80, `${kind} holds up a frame for ${slowest} ms`)
   }
 })
 

@@ -35,10 +35,13 @@ Keep Vite running while editing. It serves the original assets and reloads chang
 | Looking for a suite | `npm test -- --list` |
 | One case in a large file | `npm test -- performance "--test-name-pattern=editing paths"` |
 | Broad changes or a release | `npm run test:all` |
+| Audio performance on an idle machine | `npm run test:timing` |
 
 Suite names match `tools/test_<name>.mjs`. Giving names runs only those files. The full command discovers every Node suite, including new ones. All of these work without a build, browser or Python. Use focused checks while editing, then run the quick checks and the suites your change affects before pushing. For changes to shared systems such as the walker, terrain or renderer, run the full suite. The [browser and data checks](#verification-and-optional-data-preparation) are separate.
 
 Node reuses compiled modules in `.cache/test-compile/`. Tests still run each time in separate processes. Set `NODE_DISABLE_COMPILE_CACHE=1` to check a cold start.
+
+The tape and water tests check the generated sound and that the page can resume work before generation finishes. After changing audio generation or before a release, run `npm run test:timing` separately with other CPU-heavy work paused. It checks every processing step against the 60 ms cassette and 80 ms water limits. These measurements vary with machine load.
 
 When working directly on `main`, start with `git pull --ff-only origin main`. Push small, tested commits with `git push origin main`. If someone else pushes first, fetch their changes, rebase your unpublished commits onto `origin/main`, and recheck the affected areas before pushing again. Never force-push the shared branch.
 
