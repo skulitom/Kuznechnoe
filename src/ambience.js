@@ -28,7 +28,7 @@ import { kitchenRows, stormRain, walkFoley } from './walkFoley.js'
 import { footVolume, stepSound, stepLevel, splashes, wetStep, takes as stepTakes } from './stepAudio.js'
 import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
-import { forageSound, forageLevel } from './forageSound.js'
+import { forageSound, forageLevel, glassSounds } from './forageSound.js'
 import { climbLevel, climbSound, climbTakes } from './climbAudio.js'
 import { catTake, cryHeard, crySound, cryTakes, voiceTakes } from './catVoice.js'
 import { yardHeard, yardSound, yardTakes } from './yardVoice.js'
@@ -724,7 +724,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       pan: distance < .2 ? 0 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1, distance),
     })
   }
-  let nextPocket = 0
+  let nextPocket = 0, glass
   function forage(kind, at, loud = 1, nearby) {
     const { x, z } = at
     if (!active || state.mode !== 'walk') return
@@ -750,7 +750,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     // Keep the timing of the spout and the stove even during a slow download.
     const fixed = kind === 'pip' || Object.hasOwn(kitchenRows, kind)
     const clip = foley.action(kind) ?? foley.kitchen(kind) ?? foley.handling(kind) ?? foley.deck(kind)
-    playEffect(clip, 'forage' + kind, () => forageSound(context, kind), {
+    playEffect(clip, 'forage' + kind, glass[kind] ?? (() => forageSound(context, kind)), {
       level, rate: fixed ? 1 : .92 + .16 * Math.random(),
       ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),
       pan: nearby?.pan ?? (distance < .5 ? 0 : (kind === 'whistle' ? .85 : .6) * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance)),
@@ -1422,6 +1422,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         fireworks = fireworkAudio(context, master, stage, foley, state, earHeight,
           p => (p === state ? last?.onRoof : p.roof) ? null : roomAround(p.x, p.z))
         firstSteps()
+        glass = glassSounds(context)
+        inSlices(glass.ahead())
       } catch {
         return
       }

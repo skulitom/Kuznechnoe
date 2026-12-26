@@ -1,5 +1,6 @@
 import { bubbles } from './stepAudio.js'
-import { creak, dice, draw, finish, grains, puff, strike, tau } from './synth.js'
+import { atOnce, stepwise } from './frameBudget.js'
+import { creak, dice, finish, grains, puff, strike, tau } from './synth.js'
 
 const rate = 32000
 
@@ -59,21 +60,35 @@ const recipes = {
     strike(w, rate, r, { at: 0.21, level: 0.17, modes: [[1840, 1, 70], [260, 0.6, 26]] })
   } },
   // A bottle bursts: a dry crack, the walls falling apart, and splinters that skip away.
-  shatter: { level: 0.2, reach: 39, seconds: 1.25, paint(w, r) {
+  shatter: { level: 0.2, reach: 39, seconds: 1.25, *paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.0012, decay: 85, length: 0.09, hertz: 3300, q: 0.4, level: 0.8, rough: 0.8 })
+    yield
     strike(w, rate, r, { at: 0.001, level: 0.5, modes: [[760, 0.7, 90], [1890, 1, 75], [3270, 0.8, 85], [5120, 0.5, 110]] })
-    grains(w, rate, r, { at: 0.004, length: 0.2, count: 150, low: 2600, high: 11000, level: 0.6, decay: 420, bias: 1.8 })
+    yield
+    for (let i = 0; i < 15; i++) {
+      grains(w, rate, r, { at: 0.004, length: 0.2, count: 10, low: 2600, high: 11000, level: 0.6, decay: 420, bias: 1.8 })
+      yield
+    }
     for (let i = 0; i < 26; i++) {
       const hertz = 2300 + 4300 * r()
       strike(w, rate, r, { at: 0.02 + 0.85 * r() ** 1.9, level: 0.05 + 0.17 * r() ** 2 * (1 - i / 34), modes: [[hertz, 1, 34 + 40 * r()], [hertz * 1.57, 0.5, 70], [hertz * 2.21, 0.25, 95]] })
+      yield
     }
   } },
   // The same at the bottom of a bin.
-  crash: { level: 0.17, reach: 30, seconds: 0.9, paint(w, r) {
+  crash: { level: 0.17, reach: 30, seconds: 0.9, *paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.002, decay: 60, length: 0.1, hertz: 1700, q: 0.5, level: 0.7, rough: 0.7 })
+    yield
     strike(w, rate, r, { at: 0.002, level: 0.5, soft: 0.002, modes: [[212, 1, 17], [347, 0.7, 21], [1690, 0.6, 80], [2950, 0.4, 95]] })
-    grains(w, rate, r, { at: 0.004, length: 0.18, count: 90, low: 1700, high: 6200, level: 0.45, decay: 480, bias: 1.6 })
-    for (let i = 0; i < 9; i++) strike(w, rate, r, { at: 0.03 + 0.4 * r() ** 1.6, level: 0.12 * r(), modes: [[1900 + 2600 * r(), 1, 60], [4300, 0.3, 110]] })
+    yield
+    for (let i = 0; i < 9; i++) {
+      grains(w, rate, r, { at: 0.004, length: 0.18, count: 10, low: 1700, high: 6200, level: 0.45, decay: 480, bias: 1.6 })
+      yield
+    }
+    for (let i = 0; i < 9; i++) {
+      strike(w, rate, r, { at: 0.03 + 0.4 * r() ** 1.6, level: 0.12 * r(), modes: [[1900 + 2600 * r(), 1, 60], [4300, 0.3, 110]] })
+      yield
+    }
   } },
   // A sole on splinters.
   shards: { level: 0.05, reach: 8, seconds: 0.34, paint(w, r) {
@@ -586,14 +601,33 @@ recipes.soapPop = { level: .035, reach: 5, seconds: .14, paint(w, r) {
 } }
 export const forageSounds = Object.keys(recipes)
 
-export function forageSound(context, kind) {
+function* forageSamples(context, kind) {
   const random = dice(24001 + forageSounds.indexOf(kind) * 6151)
   for (let i = 0; i < 8; i++) random()
-  return draw(context, recipes[kind].seconds, rate, wave => {
-    recipes[kind].paint(wave, random)
-    finish(wave, rate, 0.8, 0.001, 0.02)
-  })
+  const { seconds, paint } = recipes[kind]
+  const buffer = context.createBuffer(1, Math.ceil(seconds * rate), rate)
+  const wave = buffer.getChannelData(0), steps = paint(wave, random)
+  if (steps) yield* steps
+  finish(wave, rate, 0.8, 0.001, 0.02)
+  return buffer
 }
+
+export function forageSound(context, kind) {
+  return atOnce(forageSamples(context, kind))
+}
+
+// Drawing all the splinters on the first impact can take several frames.
+// If a bottle breaks early, finish just the remaining samples immediately.
+export function glassSounds(context) {
+  const shatter = stepwise(() => forageSamples(context, 'shatter'))
+  const crash = stepwise(() => forageSamples(context, 'crash'))
+  function* ahead() {
+    yield* shatter.ahead()
+    yield* crash.ahead()
+  }
+  return { shatter, crash, ahead }
+}
+
 export function forageLevel(kind, distance) {
   const { level, reach } = recipes[kind], f = Math.max(0, 1 - distance / reach)
   return level * f * f

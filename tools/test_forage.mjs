@@ -9,7 +9,7 @@ import { clockModel, forageShapes, part } from '../src/forageModel.js'
 import { findsHand } from '../src/carryHand.js'
 import { bodyParts, eatTime, foragePlay, looseLife, maxWorn, readBur, readStick, readWorn, throwTime, wornLife, writeStick, writeWorn } from '../src/forage.js'
 import { forageView } from '../src/forageView.js'
-import { forageLevel, forageSound, forageSounds } from '../src/forageSound.js'
+import { forageLevel, forageSound, forageSounds, glassSounds } from '../src/forageSound.js'
 import { readTown } from './townData.mjs'
 import { footing } from '../src/footing.js'
 import { heldItem, pocket } from '../src/pocket.js'
@@ -663,6 +663,27 @@ test('the small sounds are clean and stay close to where they happen', () => {
   // A scraped palm is local to the walker. A cow tearing grass carries farther.
   assert.equal(forageLevel('graze', 9), 0)
   assert.ok(forageLevel('grazing', 9) > 0)
+})
+
+test('glass sounds are prepared in slices and an early impact finishes its own buffer just once', () => {
+  const buffers = [], context = { createBuffer(_, length) {
+    const data = new Float32Array(length), buffer = { getChannelData: () => data }
+    buffers.push(buffer)
+    return buffer
+  } }
+  const glass = glassSounds(context), steps = glass.ahead()
+  assert.equal(buffers.length, 0)
+  assert.ok(!steps.next().done)
+  assert.equal(buffers.length, 1)
+  const first = buffers[0].getChannelData(0).slice()
+  assert.equal(glass.shatter(), buffers[0])
+  assert.notDeepEqual(buffers[0].getChannelData(0), first)
+  assert.ok([...steps].length > 10)
+  assert.equal(buffers.length, 2)
+  const ready = buffers[1].getChannelData(0).slice()
+  assert.equal(glass.crash(), buffers[1])
+  assert.deepEqual(ready, forageSound(context, 'crash').getChannelData(0))
+  assert.deepEqual(glass.shatter().getChannelData(0), forageSound(context, 'shatter').getChannelData(0))
 })
 
 test('a bur that missed can be picked up, and the ones around it stay', () => {
