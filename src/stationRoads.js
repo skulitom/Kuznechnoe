@@ -15,12 +15,32 @@ const { abs, atan2, ceil, floor, hypot, max, min, PI } = Math
 const grit = 0xe2e3ee, lanes = [[905.1, 1078.3], [790.1, 1040.4], [766.1, 1004.8]]
 const isPiece = (line, [x, z]) => line[0][0] === x && line[0][1] === z
 
+// The generic tapers join successive widths. At the last shoulder the sand
+// carries on briefly below the grit past No. 7 and the coat beyond the yards.
+function shoulderEnds(route, shoulders, half) {
+  const last = max(...shoulders.map(([, end]) => end))
+  return shoulders.filter(([, end]) => end === last).map(([, , , edge]) => {
+    const side = Math.sign(edge), wide = abs(edge)
+    const to = last + 4.5 * (wide - half)
+    return { side, last, to, wide, half, spot: route.spot }
+  })
+}
+const dirtHalf = 3.1
+const stationEnds = shoulderEnds(station, stationShoulders, dirtHalf)
+const worksEnds = shoulderEnds(works, worksShoulders, (worksWidth + 1.1) / 2)
+
 // Both streets and the road past the yards. True if `line` was one of their pieces.
 export function stationRoads(line, name, { strip, northRoad, roads, gravel, H }) {
   const lay = (route, wide, shoulders, all) => {
     strip(roads, all, wide + 1.1, .052, shoulderTone)
     for (const [from, to, near, far] of shoulders) strip(roads, stretch(route, from, to), abs(far - near), .05, shoulderTone, 5, (near + far) / 2)
     tapers(roads, shoulders, (wide + 1.1) / 2, shoulderTone, { spot: route.spot, H })
+    for (const { side, last, to, wide: outer, half, spot } of route === station ? stationEnds : worksEnds) {
+      const corner = (s, reach, u) => [...spot(s, side * reach).slice(0, 2), u, s / 5]
+      const pad = [corner(last - .5, half - .5, .5), corner(last - .5, outer, 1),
+        corner(to, half, 1), corner(to, half - .5, .5)]
+      paving(roads, side > 0 ? pad : pad.reverse(), .046, new Color(shoulderTone), H)
+    }
     strip(northRoad, all, wide, .088, smoothTar, 7.2)
   }
   if (name === stationStreet && line.some(([x, z]) => x === stationRoute[0][0] && z === stationRoute[0][1])) {
@@ -29,8 +49,11 @@ export function stationRoads(line, name, { strip, northRoad, roads, gravel, H })
   }
   // Past the turning at No. 7 the street and its side lanes are pale trodden grit.
   if (name === stationStreet) {
-    strip(roads, stretch(station, pavedTo - 3, 512), 6.2, .05, shoulderTone)
-    strip(gravel, stretch(station, pavedTo - 3, 512), 4.8, .074, grit, 5.2)
+    // The path network keys junctions by their exact coordinates. The drive
+    // behind No. 9 meets a through lane at the final mapped vertex.
+    const unpaved = stretch(station, pavedTo - 3, station.length)
+    strip(roads, unpaved, dirtHalf * 2, .05, shoulderTone)
+    strip(gravel, unpaved, 4.8, .074, grit, 5.2)
     return true
   }
   if (lanes.some(end => isPiece(line, end))) {
@@ -43,7 +66,9 @@ export function stationRoads(line, name, { strip, northRoad, roads, gravel, H })
   lay(works, worksWidth, worksShoulders, [...worksRoute, ...haulRoute.slice(6)])
   const sand = new Color(shoulderTone)
   for (const [i, ring] of sandLots.entries()) {
-    const lift = i === 0 || i === 2 || i === 4 ? .098 : .066
+    // The round building and platform drives must show their wheel paths
+    // through the bare yard. Their sand used to bury both gravel approaches.
+    const lift = i === 0 ? .098 : i === 2 || i === 4 ? .064 : .066
     sandLot(roads, ring, lift, sand, H)
   }
   return true
@@ -214,6 +239,16 @@ export function stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, p
     if (!within(x, z, laneMeadow) || !open(x, z) || abs(station.along(x, z)[1]) < 4.6) continue
     ;(i % 3 ? plants.grass : plants.meadow).push(x, H(x, z) - .03, z, .3 + .42 * random())
   }
+  // Keep the long straw off the changing width of the sand, including
+  // where the verge runs out at the last turn. Test its actual position
+  // after projection as a point near a bend can fall on the next link.
+  const onSand = (line, s, off) => {
+    const side = Math.sign(off), d = abs(off) - .19
+    const shoulders = line === station ? stationShoulders : worksShoulders
+    if (shoulders.some(([from, to, , edge]) => s >= from && s <= to && side * edge > d)) return true
+    const ends = line === station ? stationEnds : worksEnds
+    return ends.some(end => end.side === side && s >= end.last && s < end.to && d < end.wide - (s - end.last) / 4.5)
+  }
   // Long straw at the foot of the bushes and on the banks.
   for (const [line, side, from, to, near, far, every] of [
     [station, -1, 16, 66, 3.5, 6.4, .3], [station, -1, 70, 215, 3.5, 6.2, .26], [station, -1, 228, 262, 3.6, 9, .16],
@@ -224,8 +259,12 @@ export function stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, p
   ])
     for (let i = 0; i < ceil((to - from) / every); i++) {
       const [x, z] = line.spot(from + (i + random()) * every, side * (near + (far - near) * random() ** 1.4))
-      if (!open(x, z) || abs(line.along(x, z)[1]) < near - .3) continue
-      ;(i % 5 > 1 ? plants.meadow : plants.grass).push(x, H(x, z) - .03, z, (i % 5 > 1 ? .22 : .28) + .4 * random())
+      if (!open(x, z)) continue
+      const [s, off] = line.along(x, z)
+      if (abs(off) < near - .3) continue
+      const height = (i % 5 > 1 ? .22 : .28) + .4 * random()
+      if (onSand(line, s, off)) continue
+      ;(i % 5 > 1 ? plants.meadow : plants.grass).push(x, H(x, z) - .03, z, height)
     }
 }
 
