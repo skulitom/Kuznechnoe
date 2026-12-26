@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { footpaths } from '../src/footpaths.js'
 import { pathTiles } from '../src/pathTiles.js'
+import { trails, trailWidths } from '../src/molodyozhnayaPlan.js'
 
 class Ground {
   vertices = []
@@ -80,4 +81,17 @@ test('grass grades up from narrow treads across tile boundaries, leaving broad a
   const shrubs = [.55, 0, 4.55, .35, 6, .1, .5, .8], original = shrubs.slice()
   paths.trim(shrubs, 8)
   assert.deepEqual(shrubs, original)
+})
+
+test('late woodland growth respects the meadow fork, end caps and the far side of a tile seam', () => {
+  const walks = footpaths()
+  for (const [i, line] of trails.entries()) walks.add(line.map(([x, z]) => ({ x, z })), trailWidths[i])
+  for (const line of trails) for (let i = 1; i < line.length; i++) {
+    const [x, z] = line[i - 1], [u, v] = line[i]
+    assert.ok(walks.onTread(x, z) && walks.onTread((x + u) / 2, (z + v) / 2))
+  }
+  walks.add([{ x: 3.5, z: -5 }, { x: 3.5, z: -1 }], .7)
+  assert.ok(!walks.onTread(4.1, -4) && walks.onTread(4.1, -4, .3))
+  assert.ok(walks.onTread(3.5, -.7) && !walks.onTread(3.5, -.6))
+  assert.ok(!walks.onTread(5, -4, .6))
 })

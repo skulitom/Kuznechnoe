@@ -3,6 +3,13 @@ export const cell = 4
 const key = (x, z) => x * 65536 + z
 const side = 1404, half = side / 2
 const clamp = t => Math.min(1, Math.max(0, t))
+const verge = .65
+
+function distanceSquared(s, x, z) {
+  const u = x - s.x, v = z - s.z
+  const t = clamp((u * s.dx + v * s.dz) * s.inv)
+  return (u - t * s.dx) ** 2 + (v - t * s.dz) ** 2
+}
 
 // `wooded` tells where a path runs under trees. The worker for the ground starts from the `ways` of the page.
 export function pathTiles(wooded, given = []) {
@@ -24,7 +31,7 @@ export function pathTiles(wooded, given = []) {
     ways.push([points.map(({ x, z }) => ({ x, z })), width, tiles === bare])
     const r = width * .5
     // Allow for scattered grit and tufts leaning in from the verge.
-    const reach = r + .65
+    const reach = r + verge
     for (let i = 1; i < points.length; i++) {
       const { x, z } = points[i - 1]
       const dx = points[i].x - x, dz = points[i].z - z
@@ -57,6 +64,17 @@ export function pathTiles(wooded, given = []) {
   // Paving that is drawn elsewhere, and only has to stay free of plants.
   const keepClear = (points, width) => add(points.map(([x, z]) => ({ x, z })), width / .82, false, bare)
 
+  // Plants that arrive during the walk miss the first cut of the
+  // grass. Check their spread against the same links, up to the outer
+  // limit of the verge included in every tile.
+  function onTread(x, z, spread = 0) {
+    const tile = drawn.get(key(Math.floor(x / cell), Math.floor(z / cell)))
+    if (!tile) return false
+    const margin = Math.min(verge, spread)
+    for (const s of tile.parts) if (distanceSquared(s, x, z) < (s.r + margin) ** 2) return true
+    return false
+  }
+
   // Zero removes the plant. On the soft shoulder of a narrow footpath
   // the grass gets shorter under passing feet. Take the lowest limit
   // at a fork, so overlapping links never trim a tuft twice.
@@ -64,9 +82,7 @@ export function pathTiles(wooded, given = []) {
     if (!tile) return Infinity
     let high = Infinity
     for (const s of tile.parts) {
-      const u = x - s.x, v = z - s.z
-      const t = clamp((u * s.dx + v * s.dz) * s.inv)
-      const d2 = (u - t * s.dx) ** 2 + (v - t * s.dz) ** 2
+      const d2 = distanceSquared(s, x, z)
       if (d2 < (s.r * .82 + margin) ** 2) return 0
       if (tuft && s.r <= .7 && d2 < (s.r + .6) ** 2) {
         const edge = Math.max(0, Math.sqrt(d2) - s.r)
@@ -100,5 +116,5 @@ export function pathTiles(wooded, given = []) {
     rows.length = kept
   }
   for (const [points, width, clear] of given) add(points, width, false, clear ? bare : drawn)
-  return { drawn, ways, add, keepClear, trim, canopy }
+  return { drawn, ways, add, keepClear, trim, canopy, onTread }
 }

@@ -274,6 +274,20 @@ export function molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, bou
     plants.grass.push(x, H(x, z) + .012, z, .1 + .09 * rand())
     if (i % 41 === 0) dandelion(petals, x, H(x, z), z, i, .8)
   }
+  // Beyond the mown meadow a few pockets of grass shelter at the foot
+  // of the granite and against the boards on either side of the gap.
+  for (const [a, b, span] of [
+    [952, -302.1, .68], [949.5, -299, .94], [947.4, -301.2, .84], [946.1, -298.7, .72],
+    [944.3, -300.5, .86], [943.7, -298.1, .57], [942, -297.3, .76], [941.3, -299.6, .48],
+  ]) for (let k = 0; k < 36; k++) {
+    const t = rand() * 2 * Math.PI, r = span * Math.sqrt(rand())
+    const x = a + Math.cos(t) * r, z = b + Math.sin(t) * r
+    if (trailEdge(x, z) < .17 || rocks.some(([u, v, w]) => Math.hypot(x - u, z - v) < .5 * w)) continue
+    const h = .12 + (.14 + .12 * rand()) * (1 - r / span)
+    tuft(x, z, h)
+    if (k % 4 === 0) plants.grass.push(x, H(x, z), z, h)
+    if (k === 1 && trailEdge(x, z) > .38) dandelion(petals, x, H(x, z), z, a, .8)
+  }
 }
 
 // Mesh fences and gates, drawn with the nets of the school stadium.

@@ -671,7 +671,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const brush = thickets(bushes), everyTree = surveyWoods(new Uint16Array(trees))
   // Nothing wild comes up through the paving of a yard or a bus stop. A wide spot is tried all round.
   const offPads = (x, z, r) => !onPad(x, z) && (r < 1 || [.5, 1].every(t => [0, 1, 2, 3, 4, 5, 6, 7].every(k => !onPad(x + t * r * Math.cos(k * Math.PI / 4), z + t * r * Math.sin(k * Math.PI / 4)))))
-  const openWood = (x, z, r, rock) => !trodden.blocked(x, z, null, r + .35) && !onBackyard(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
+  // The road index doesn't include shortcuts laid by the neighbourhoods.
+  // Keep later drifts of woodland plants off those treads as well.
+  const openWood = (x, z, r, rock) => !trodden.blocked(x, z, null, r + .35) && !walks.onTread(x, z, r + .12) &&
+    !onBackyard(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
     !lakeAt(x, z) && !exposed(x, z, rock) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) && offPads(x, z, r) &&
     houses(x - 12, z, x + 12, z) && houses(x, z - 12, x, z + 12)
   const onStones = boulderPlants(strewn, H, (x, z) => rockFloor(x, z, H(x, z)), 16, (x, z, r) => openWood(x, z, r, false)), shoreGreen = shoreGrowth(growth.shore, rockFloor)
@@ -690,7 +693,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   })
   const roofed = underRoof(data.buildings)
   // Nettles, plantain and the plants of the road edges leave the pavements, the rails and the bare rock alone.
-  const weedy = (x, z, gap) => !trodden.blocked(x, z, null, gap) && !roofed(x, z) && floor(x, z) - H(x, z) < .03 && !railLines.blocked(x, z, null, .4) &&
+  const weedy = (x, z, gap) => !trodden.blocked(x, z, null, gap) && !walks.onTread(x, z, gap) &&
+    !roofed(x, z) && floor(x, z) - H(x, z) < .03 && !railLines.blocked(x, z, null, .4) &&
     !streams.inside(x, z, .1) && !streams.inPond(x, z) && !lakeAt(x, z) && !exposed(x, z) && !onBendPaving(x, z, .2) && ![4, 5, 11].includes(landKind(x, z))
   // Wild grass and flowers on open ground, away from all that is planted by hand, and the belts along roads and rails.
   await rest()
