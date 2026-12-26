@@ -6,9 +6,9 @@ import { campfirePlay, stokeTime } from '../src/campfire.js'
 import { readTown } from './townData.mjs'
 import {
   addStick, aimsAt, bakeTime, burn, camps, campFires, canAdd, coalTime, done, glow, hot, light, log, logsAt, makeFire, most, need, onStick, readDeed, readFire,
-  sticksIn, stickTime, toasted, toastTime, wetness, writeDeed, writeFire,
+  skewers, sticksIn, stickTime, toasted, toastTime, wetness, writeDeed, writeFire,
 } from '../src/firePlan.js'
-import { fromFire, isFood } from '../src/foodPlan.js'
+import { food, fromFire, isFood } from '../src/foodPlan.js'
 import { foodModel } from '../src/foodModel.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { handful } from '../src/foragePlan.js'
@@ -17,6 +17,7 @@ import { hearthLevel, hearthReach, hearthWave } from '../src/hearthSound.js'
 import { pocket } from '../src/pocket.js'
 import { roadIndex } from '../src/roads.js'
 import { snowPlay } from '../src/snowPlay.js'
+import { thingModel } from '../src/thingView.js'
 import { tossPlay } from '../src/toss.js'
 import { flingTime, readThing, writeThing } from '../src/tossPlan.js'
 import { eyeHeight, walker } from '../src/walk.js'
@@ -576,6 +577,15 @@ test('one whole mushroom or fish steak comes off per bite and the others stay on
     own.show(0, true, .55)
     assert.equal(visible(own), undefined)
     assert.equal(visible(other).children[0], neighbour)
+  }
+})
+
+test('a dropped skewer rests on the ground at every stage of a meal', () => {
+  for (const k of skewers) for (let r = 1; r <= food(k).portions; r++) {
+    const skewer = thingModel({ k, r, t: .57 })
+    skewer.position.y = skewer.userData.half
+    const box = new T.Box3().setFromObject(skewer, true)
+    assert.ok(Math.abs(box.min.y) < .0001, `${k} with ${r} left is ${box.min.y} m off the ground`)
   }
 })
 

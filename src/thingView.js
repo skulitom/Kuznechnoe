@@ -25,7 +25,8 @@ export function model({ k, n, r, t, dial }, cold) {
     rod?.winter(cold)
     group.userData.setSlots?.(dial)
     // A bottle has its cap put back on before it is thrown.
-    show(r, r < food(k).portions && food(k).way !== 'drink', t)
+    // Skewers keep their colour but lie flat instead of turning over the fire.
+    show(r, r < food(k).portions && food(k).way !== 'drink', t, false)
     return group
   }
   if (isCan(k)) return canModel(k)
