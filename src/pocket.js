@@ -107,6 +107,7 @@ export function slotKey(e) {
 }
 
 const catIds = albumCats.map((c) => c.name), hidingIds = hiders.map(c => c.name), openIds = catIds.filter(id => !hidingIds.includes(id))
+const neighbours = ['vera', 'tamara', 'pavel']
 const secretIds = secrets.map((e) => e.id)
 const berryIds = Object.keys(mouthful)
 // What only counts once of each kind: fish caught, mushrooms picked, paint found, old campfires
@@ -200,6 +201,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // Old saves also recorded cats when the prompt appeared. Only hearts count now.
   const petted = known(data.petted, catIds)
+  const introductions = known(data.greeted, neighbours)
   const trust = new Map(), catMeals = new Map()
   const validMeal = m => periods.includes(m?.when) && [m.x, m.z].every(v => Number.isFinite(v) && Math.abs(v) < 5000) &&
     Number.isInteger(m.count) && m.count > 0 && m.count <= 5
@@ -269,6 +271,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       steps,
       seen: [...petted],
       petted: [...petted],
+      ...(introductions.size && { greeted: [...introductions] }),
       ...(trust.size && { catTrust: Object.fromEntries(trust) }),
       ...(catMeals.size && { catMeals: Object.fromEntries(catMeals) }),
       ...(heard.size && { heard: [...heard] }),
@@ -424,6 +427,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   return {
     seen: petted,
     petted,
+    greeted: id => introductions.has(id),
+    greet(id) {
+      if (!neighbours.includes(id) || introductions.has(id)) return
+      introductions.add(id)
+      save()
+    },
     catTrust: {
       get: name => trust.get(name) ?? 0,
       meal: name => catMeals.get(name),

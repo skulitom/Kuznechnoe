@@ -115,3 +115,18 @@ test('standalone phone can recover a tab save if local storage disappears on rel
   assert.deepEqual(after.state(), before.state())
   assert.equal(after.saved, false)
 })
+
+test('an introduction is saved once for each neighbour, including on a second walk', () => {
+  let value = JSON.stringify({ greeted: ['Not a neighbour', 'pavel', null] }), writes = 0
+  const open = () => pocket(undefined, () => ({ getItem: () => value, setItem: (_, v) => { value = v; writes++ } }))
+  const first = open()
+  assert.ok(first.greeted('pavel'))
+  assert.ok(!first.greeted('Not a neighbour'))
+  first.greet('pavel')
+  first.greet('vera')
+  first.greet('vera')
+  first.greet('toString')
+  assert.equal(writes, 1)
+  assert.deepEqual(JSON.parse(value).greeted, ['pavel', 'vera'])
+  assert.ok(open().greeted('vera') && !open().greeted('tamara'))
+})
