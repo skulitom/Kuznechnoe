@@ -138,6 +138,7 @@ import {
   Rocket,
   Bird,
 } from 'lucide'
+import { handCue } from './nearbySound.js'
 import { walkAmbience, indoors } from './ambience.js'
 import { quarryEvents } from './quarry.js'
 import { thunderstorm } from './thunderstorm.js'
@@ -483,7 +484,7 @@ function settingsPage() {
   }
 }
 function retune() {
-  ambience.loudness(tuning.volume)
+  ambience.loudness(tuning.volume, tuning.footsteps)
   if (s.mode !== 'walk') return
   s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
   if (s.autoLens) s.fov = s.walkLens
@@ -2390,11 +2391,11 @@ function updateWalkInfo() {
   } else if (inTicketOffice(s.x, s.z)) name = tr('Билетная касса', 'Ticket office')
   else if (inGrocer(s.x, s.z) && !player.onRoof) name = tr('Продукты у станции', 'Station grocery')
   else if (shopAt(s.x, s.z) && !player.onRoof) name = tr(...shopAt(s.x, s.z).title)
-  else if (inSunShop(s.x, s.z)) {
+  else if (inSunShop(s.x, s.z) && !player.onRoof) {
     name = s.sunUpper
       ? tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')
       : tr('Солнышко · 1 этаж', 'Solnishko · Ground floor')
-  } else if (inShop(s.x, s.z)) name = tr('Пятёрочка', 'Pyaterochka')
+  } else if (inShop(s.x, s.z) && !player.onRoof) name = tr('Пятёрочка', 'Pyaterochka')
   else if (car) name = tr('Электричка · Вагон ', 'Train · Car ') + car.number
   else if (atPond) name = tr('Лесной пруд', 'Forest pond')
   else if (atStadium) name = tr('Школьный стадион', 'School stadium')
@@ -3575,7 +3576,7 @@ function navigate() {
   window.addEventListener('pointermove', e => { if (padded && (nudged += Math.abs(e.movementX) + Math.abs(e.movementY)) > 80) playWith(false) }, true)
   function footfall(pace, landing) {
     if (!landing) bag.step()
-    ambience.footfall(pace, landing, player.stand())
+    ambience.footfall(pace, landing, player.stand(), friends?.sound, player.onRoof)
   }
   return (dt) => {
     readPad(dt)
@@ -3752,9 +3753,15 @@ async function start() {
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
     sound: ambience.forage, send: shot => friends.blowSeeds(shot) })
   const room = id => fits(s, bag, id)
+  // Use the instant of the action, even if this walker has sound muted.
+  // Throws, whistles and gestures already have their own shared events.
+  function handSound(kind, at, loud) {
+    ambience.forage(kind, at, loud)
+    if (at === s && handCue(kind)) friends?.sound?.(kind)
+  }
   wild = foragePlay({ s, player, rooms, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), behind: world?.woods.between, clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
-    sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
+    sound: handSound, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,
     drawn: groundSeen })
   remedy = remedyPlay({ s, player, near: wild.around, friends: () => friends?.others ?? [], sound: ambience.forage,
@@ -3777,7 +3784,7 @@ async function start() {
       friends.sign('whistle')
     },
     pop: () => poppers.pop(),
-    inside: indoors, hold: putInHand, sound: ambience.forage,
+    inside: indoors, hold: putInHand, sound: handSound,
     tasted(id) {
       bag.taste(id)
       if (fromFire(id)) bag.unlock('campfire')
@@ -3904,6 +3911,7 @@ async function start() {
     onThrow: snow.receive,
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
+    onSound: (cue, friend) => ambience.nearby(cue, friend, player.surface(s.x, s.z) + s.jump, player.onRoof),
     onSign(what, friend, mine) {
       if (what === 'whistle') return ambience.forage('whistle', friend)
       if (what === 'tear') {
@@ -4002,7 +4010,7 @@ async function start() {
     startle: p => friends.startle(p, .5), call: slot => friends.talk.receive(tr('Камень!', 'Rock!'), slot) })
   outing = outings({ s, player, bag, data, friends, snow, quarry,
     also: feats({ s, player, bag, friends, fishing, sledding, campfire, cats: () => world?.cats, animals: () => world?.animals }).step })
-  ambience.loudness(tuning.volume)
+  ambience.loudness(tuning.volume, tuning.footsteps)
   header()
   drawPins = pins()
   const input = navigate()
@@ -4156,7 +4164,7 @@ async function start() {
     for (const voice of world?.animals.voices ?? []) ambience.yard(voice)
     for (const id of world?.animals.cleared ?? []) friends.clear(id)
     if (world?.birds.mirrored) world.ripple(time)
-    if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof)
+    if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof, friends.others)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
     if (flight) {
       flight.start ??= time

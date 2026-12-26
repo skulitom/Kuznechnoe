@@ -1,5 +1,4 @@
 import { stationFlight } from './stationGardens.js'
-import { addCrown } from './treePlacement.js'
 import { kniStreet } from './kniStreet.js'
 import { brickLaneTrees, kniStop, shelterPad } from './kniPlan.js'
 import { terraceCourt } from './terraceCourt.js'
@@ -176,10 +175,9 @@ export function westRoad({
     }
   }
   const start = plants.trees.length
-  // Wrap the exposed trunks using bark from the very same views. The
-  // needle crown sits high above head height on the older pines.
+  // Wrap the stump using bark from the very same views.
   const skin = panels(scene, assets.brickwork)
-  function bark(local, radius, h, cut = false) {
+  function bark(local, radius, h) {
     for (let i = 0; i < 4; i++) {
       skin.add(
         (s, t) => {
@@ -191,8 +189,7 @@ export function westRoad({
             r * Math.sin(a) - 0.036 * (1 - t),
           )
         },
-        (s, t) =>
-          cut ? [1204 + 39 * s, 960 + 712 + 94 * t] : [1536 + 1059 - 34 * t + 33 * s, 171 + 551 * t],
+        (s, t) => [1204 + 39 * s, 960 + 712 + 94 * t],
         6,
         8,
       )
@@ -211,27 +208,14 @@ export function westRoad({
       shrub(x + d * Math.cos(a), z + d * Math.sin(a), h * (0.54 + random() * 0.52))
     }
   }
-  function painted(x, z, h, k = 1) {
-    if (k < 0) {
-      const { local } = frame(x, H(x, z), z, 0)
-      bark(local, 0.239, 9.06)
-      plants.trees.push([x, z, h, k, 5.64])
-    } else {
-      for (let i = 0; i < 3; i++) {
-        const side = i === 1 ? 0 : i === 2 ? -1 : 1
-        const tip = [x + side * 1.66, H(x, z) + 3.96 + i * 0.68, z + side * 0.71]
-        addCrown(plants, ...tip, h * 0.535, 5 + i, 0.47, random(), random())
-        // Its shoots start where this branch ends.
-        const base = [x - 0.028 * (2.6 + i), H(x, z) + 2.6 + i, z + 0.023 * (2.6 + i)]
-        rod(new T.Vector3(...base), new T.Vector3(tip[0], tip[1] + 0.3 * h * 0.535, tip[2]), h * 0.0041, 0x4d443d)
-      }
-      plants.trees.push([x, z, h * 0.69, k, 4.18])
-    }
-    const ground = H(x, z),
-      r = h * 0.0091
-    const p = (t) => new T.Vector3(x - 0.028 * t, ground + t, z + 0.023 * t)
-    rod(p(-0.12), p(1.376), r * 1.08, 0xc9c7b8)
-    rod(p(1.37), p(h * 0.53), r, k < 0 ? 0x564538 : 0x514c42)
+  function painted(x, z, h, k) {
+    // Lime wash lies over the bark, whose thickness follows from the hue of the tree.
+    const hue = Math.abs(x * 0.37) % 1, ground = H(x, z)
+    // The numbers that its branches once took keep everything sown later in place.
+    for (let i = 0; i < 6; i++) random()
+    plants.trees.push([x, z, h, k, 0, undefined, undefined, hue])
+    // A birch, 0 or 1, is white without paint.
+    if (k > 1) rod(new T.Vector3(x, ground - 0.12, z), new T.Vector3(x, ground + 1.376, z), h * 0.0187 * (0.82 + 0.36 * hue) + 0.006, 0xc9c7b8)
   }
   function grass(x, z, dx, dz, n) {
     for (let i = 0; i < n; i++) {
@@ -310,12 +294,7 @@ export function westRoad({
   clump(-81.28, -209.35, 1.34, 1.41)
   clump(-93.15, -250.74, 1.51, 2.77)
   for (const [x, z, h, k] of brickLaneTrees) plants.trees.push([x, z, h, k])
-  const pine = frame(pinePosition[0], H(...pinePosition), pinePosition[1], 0)
-  bark(pine.local, 0.32, 9.43)
-  rod(pine.local(0, -0.17, 0), pine.local(0.11, 10, -0.05), 0.143, 0x534236)
-  plants.trees.push([...pinePosition, 13.8, -2, 3.59])
-  for (let i = 0; i < 5; i++)
-    rod(pine.local(0.1, 5 + i, 0), pine.local(0.56, 5.61 + i, i % 2 ? 2.12 : -1.91), 0.066, 0x574637)
+  plants.trees.push([...pinePosition, 17.4, -4])
   pad(
     gravel,
     [
@@ -338,7 +317,7 @@ export function westRoad({
   }
   for (const rail of greenRails) guard(...rail)
   const stump = frame(stumpPosition[0], H(...stumpPosition), stumpPosition[1], 0)
-  bark(stump.local, 0.315, 1.04, true)
+  bark(stump.local, 0.315, 1.04)
   rod(stump.local(0, -0.15, 0), stump.local(0.085, 1.036, -0.036), 0.224, 0x726250)
   skin.finish()
   shade(...stumpPosition, 1.172, 0.59)

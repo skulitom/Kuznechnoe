@@ -152,23 +152,7 @@ export function laneWorks({ strip, line, frame, H, rod, cable, stationRoad, grav
   box(0, 0.408, 0, 1.91, 0.146, 1.583, 0x908576)
   box(0, 0.493, 0, 0.871, 0.039, 0.786, 0x4f4641)
   for (let j = -3; j <= 3; j++) box(0.103 * j, 0.526, 0, 0.078, 0.04, 0.77, 0x73695f)
-  plants.trees.push(...laneTrees)
-  for (const [x, z, h, k] of [...vergeTrees, ...laneTrees]) {
-    const { local } = at([x, z, 0])
-    const r = h * 0.0109
-    const bark = k === 0 ? 0xb2ac99 : 0x5d5346
-    rod(local(0, -0.22, 0), local(0.053, h * 0.382, 0.021), r, bark)
-    for (let j = 0; j < 6; j++) {
-      const a = j * 2.4 + x
-      const y = h * (0.247 + j * 0.025)
-      rod(
-        local(0.044, y, 0.015),
-        local(0.92 * Math.cos(a), y + h * 0.087, 0.87 * Math.sin(a)),
-        r * 0.31,
-        bark,
-      )
-    }
-  }
+  plants.trees.push(...vergeTrees, ...laneTrees)
   for (let i = 0; i < 350; i++) {
     const a = -4 + ((i * 13.461) % 99),
       b = i % 2 === 1 ? 4.75 + Math.sin(i * 1.722) : 16.31 + Math.sin(i * 0.73)
