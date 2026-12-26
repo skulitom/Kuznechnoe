@@ -286,6 +286,7 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
   ]
   plane(canopy, 0x66665d)
   tops.roof.face(canopy.map(p => local(...p)), undefined, false, 0.016)
+  tops.roof.ledges?.push([local(8.025, cy(1.85), 1.85), local(11.815, cy(1.85), 1.85)])
   for (let j = 0; j < 43; j++) {
     const a = 8.043 + j * 0.089
     tube([a, cy(0), 0], [a, cy(1.85), 1.85], 0.016, 0x92928c)

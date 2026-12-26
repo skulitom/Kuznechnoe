@@ -31,6 +31,7 @@ import { shadowSheet } from './windowShadows.js'
 import { chimneySmoke } from './chimneySmoke.js'
 import { neighbourhood } from './neighbourhood.js'
 import { yardNeighbours } from './yardNeighbours.js'
+import { eaves } from './eaves.js'
 import { layMist } from './groundMist.js'
 import { precipitation } from './precipitation.js'
 import { indoors as inRoom } from './ambience.js'
@@ -679,6 +680,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const nextDoor = yardNeighbours(scene, H, reduced || calm)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
+  const drips = eaves(scene, floor, roof, reduced || calm)
   const showLightning = lightningView(scene, climate.lightning)
   await gather()
   await rest()
@@ -794,8 +796,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
     const driftingSmoke = showSmoke(camera, state, time)
     const movingYards = neighbours(state, time)
+    const draining = drips(state, time)
     // A software renderer usually rests while the walker stands still.
-    if (software) movingWindows = !indoors && (driftingSmoke || movingYards || climate.windowTime.value >= 0 && nearHouse(x, z) < 40)
+    if (software) movingWindows = !indoors && (driftingSmoke || movingYards || draining || climate.windowTime.value >= 0 && nearHouse(x, z) < 40)
     gatherMist(state, camera, indoors, time, reduced)
     if (shopLamps.gather(scene, state)) changePrograms(renderer, scene, camera, shopLamps.wired)
     showHearths(mode === 'walk' || !at ? hearth?.fires : null, camera, time, Math.min(.1, Math.max(0, time - (burned ?? time))), canvas.height, state.weather === 'thunderstorm' ? 1.6 : 1)

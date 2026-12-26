@@ -3,6 +3,23 @@ import { ownName, story } from './gameMode.js'
 export const seasons = ['Spring', 'Summer', 'Autumn', 'Winter']
 export const skies = ['clear', 'overcast', 'rain', 'snow', 'mist', 'thunderstorm']
 export const raining = weather => weather === 'rain' || weather === 'thunderstorm'
+
+// The same draining curve for droplets and their sound. Start each walk
+// dry unless this particular roof has had rain during the session.
+export function roofRunoff() {
+  let wet = false, end = -Infinity, span = 0
+  return (weather, seconds) => {
+    if (raining(weather)) {
+      wet = true
+      span = weather === 'thunderstorm' ? 75 : 45
+      return 0
+    }
+    if (wet) end = seconds + span
+    wet = false
+    if (weather === 'snow') end = -Infinity
+    return seconds < end ? (end - seconds) / span : 0
+  }
+}
 export const periods = ['morning', 'daytime', 'evening', 'night']
 export const events = ['none', 'new-year']
 const seasonIds = seasons.map(name => name.toLowerCase())

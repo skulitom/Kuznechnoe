@@ -299,6 +299,7 @@ export function residences({
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)
       box(L / 2, eaves - 0.17, over * 0.31, L + 0.03, 0.092, over * 0.9, 0x444342)
+      if (pitched && L > 8) tops.roof?.ledges?.push([local(0, eaves - .12, .51), local(L, eaves - .12, .51)])
       if (
         pioneer.draw({
           id,

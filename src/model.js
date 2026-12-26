@@ -139,6 +139,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const roof = roofField(H)
   tops.roof = roof
   roof.vents = []
+  roof.ledges = []
   tops.flues = []
   const rotation = new T.Quaternion(),
     up = V(0, 1, 0)

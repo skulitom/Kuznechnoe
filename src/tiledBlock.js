@@ -298,8 +298,12 @@ export function tiledBlock({ scene, surface, Batch }) {
       box(stair, start, 0.756, 2.83, 0.18, 1.69, 0x868886)
       box(stair, start + 0.115, 0.753, 2.98, 0.06, 1.77, 0x59554a)
       box(stair, start + 0.004, 1.599, 2.82, 0.044, 0.095, 0x403e3a)
+      data.tops?.roof?.ledges?.push([-1, 1].map(sign => local(stair + 1.41 * sign, start, 1.65)))
       for (const s of [-1, 1]) box(stair + 1.47 * s, 1.3, 0.03, 0.2, 2.7, 0.07, 0x9a958a)
-    } else if (stair !== undefined) terrace(stair, 0, 3.47, 4.16)
+    } else if (stair !== undefined) {
+      terrace(stair, 0, 3.47, 4.16)
+      data.tops?.roof?.ledges?.push([-1, 1].map(sign => local(stair + 1.9 * sign, step + 2.46, 1.67)))
+    }
 
     for (const strip of paintStrips) {
       if (strip.wall !== role || (role === 'gable' && angle < -1.5) || (role === 'corner' && L < 3.2) || (role === 'entrance' && doors[0].node !== 28)) continue

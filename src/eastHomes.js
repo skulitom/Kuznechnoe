@@ -129,6 +129,7 @@ export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
       } else {
         box(u, top, d * 0.51, 2 * r, 0.152, d + 0.106, canopy)
         box(u, top + 0.103, d * 0.51, 2 * r + 0.109, 0.054, d + 0.173, metal)
+        side.tops?.roof?.ledges?.push([local(u - r, top + .08, d + .1), local(u + r, top + .08, d + .1)])
         for (const sign of [-1, 1])
           tube(
             [u + sign * (r - 0.17), top - 0.59, 0.08],

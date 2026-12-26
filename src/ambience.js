@@ -1,6 +1,6 @@
 import { asset } from './assets.js'
 import { inSlices } from './frameBudget.js'
-import { raining } from './conditions.js'
+import { raining, roofRunoff } from './conditions.js'
 import { groundRoll, quarryReport } from './quarryAudio.js'
 import { aboard } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
@@ -377,6 +377,7 @@ export function capSound(context, valve) {
 export function walkAmbience(data, state, notify, earHeight = () => 0, ground = footing(data), pools) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data), humsAt = humMap(data)
+  const draining = roofRunoff()
   const tracks = new Map()
   const clearEars = 20000
   let context, master, depths, submerged = false, breeze, stage, mix, pauseTimer, last
@@ -1342,6 +1343,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
     const air = onRoof ? 0 : airing(state), power = powered(state)
+    const runoff = Math.ceil(24 * draining(weather, time)) / 24
     if (
       last &&
       Math.abs(x - last.x) + Math.abs(z - last.z) < 0.65 &&
@@ -1350,12 +1352,13 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       season === last.season &&
       overcast === last.overcast &&
       weather === last.weather &&
+      runoff === last.runoff &&
       power === last.power &&
       timeOfDay === last.timeOfDay &&
       onRoof === last.onRoof && air === last.air && indoors(x, z) === indoors(last.x, last.z)
     )
       return
-    last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air, power }
+    last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air, power, runoff }
     mix = mixAt(last)
     foley.prepare(last)
     if (!onRoof && indoors(x, z)) foley.prepareFloors()

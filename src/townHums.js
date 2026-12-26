@@ -102,9 +102,10 @@ export function humMap(data) {
     }
     // Eaves run in the rain. On a mild spring day the last of the snow drips.
     const thaw = season === 0 && !damp && (timeOfDay == null || timeOfDay === 'daytime' || timeOfDay === 'morning')
-    if ((wet || thaw) && outside === 1 && !onRoof) {
+    const runoff = s.runoff ?? 0
+    if ((wet || thaw || runoff) && outside === 1 && !onRoof) {
       const wall = nearest(walls, x, z, 9)
-      mix.eaves = wall.strength * (wet ? 0.25 : 0.17)
+      mix.eaves = wall.strength * (wet ? 0.25 : Math.max(thaw ? .17 : 0, .22 * runoff))
       mix.eavesPan = wall.dx == null ? 0 : 0.6 * lateral(wall.dx, wall.dz, 1.5)
     }
     return mix
