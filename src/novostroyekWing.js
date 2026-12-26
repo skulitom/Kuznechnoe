@@ -27,6 +27,7 @@ export function brickWing({
   concrete,
   redWalls,
   tops,
+  solid,
   glazing,
   atlas,
   apron,
@@ -98,17 +99,22 @@ export function brickWing({
   tile(p, 0, span, 3.43, height, 0.025, true)
   box(span / 2, height, 0, span + 0.33, 0.12, 0.39, 0x534945)
   box(span / 2, 3.44, 0.064, span, 0.108, 0.195, 0x968777)
-  const bay = span / 14
+  const bay = span / 14, sideDoor = 28.84
   for (let i = 0; i <= 14; i++) {
     const u = bay * i
-    box(u, 2.277, 0.031, 0.678, 5.37, 0.343, 0xb3a38e)
-    facing(p, u - 0.339, u + 0.339, -0.86, height, 0.212)
+    // The terrace doors fall on the axes of two piers. The upper brick
+    // strips finish at the lintel, clear of the doorways and hood.
+    const door = i === 9 || i === 10, foot = door ? 3.44 : -.408
+    box(u, (foot + height) / 2, .031, .678, height - foot, .343, 0xb3a38e)
+    facing(p, u - .339, u + .339, door ? foot : -.86, height, .212)
     box(u, height + 0.061, 0.062, 0.844, 0.158, 0.482, 0x7e776e)
     if (i === 14 || i === 4 || i === 10 || i === 9) continue
-    const mid = u + bay / 2
     const shutter = i === 8
-    box(mid, 1.957, 0.059, bay - 0.695, 2.594, 0.109, 0x544d46)
-    box(mid, 1.922, 0.133, bay - 0.765, 2.451, 0.051, shutter ? 0xc1bfb4 : 0x687779)
+    // The roller, guides and projecting sill all stop before the jamb.
+    const panelWidth = shutter ? sideDoor - .7 - u : bay
+    const mid = u + panelWidth / 2
+    box(mid, 1.957, 0.059, panelWidth - .695, 2.594, .109, 0x544d46)
+    box(mid, 1.922, 0.133, panelWidth - .765, 2.451, .051, shutter ? 0xc1bfb4 : 0x687779)
     if (!shutter) {
       for (let j = 0; j < 3; j++) {
         const x = mid + (j - 1) * 0.778
@@ -118,9 +124,13 @@ export function brickWing({
       for (const y of [0.731, 2.55, 3.149]) box(mid, y, 0.209, 2.414, 0.073, 0.088, chalk)
       for (const x of [-1.167, -0.39, 0.39, 1.167]) box(mid + x, 1.93, 0.189, 0.074, 2.447, 0.09, chalk)
     } else {
-      for (let j = 0; j < 23; j++) box(mid, 0.782 + j * 0.102, 0.172, 2.409, 0.016, 0.038, 0x989794)
+      const width = panelWidth - .765
+      for (let j = 0; j < 23; j++) box(mid, .782 + j * .102, .172, width, .016, .038, 0x989794)
+      for (const s of [-1, 1]) box(mid + s * width / 2, 1.922, .192, .074, 2.46, .103, 0x938d80)
+      box(mid, 3.19, .181, width + .143, .215, .227, 0xc7beb1)
+      box(mid, .75, .201, width - .06, .093, .061, 0x77746c)
     }
-    box(mid, 0.661, 0.134, bay - 0.55, 0.086, 0.457, 0xe6e1dc)
+    box(mid, .661, .134, panelWidth - .55, .086, .457, 0xe6e1dc)
   }
   for (let i = 0; i < 7; i++) {
     const mid = bay * (i + 1.5),
@@ -137,38 +147,41 @@ export function brickWing({
       0.595,
     ])
   }
-  for (const u of [4.5 * bay, 31.79, 28.84]) {
-    const y = 0
-    box(u, y + 1.262, 0.134, 1.79, 2.534, 0.22, 0x855c48)
-    box(u, y + 1.221, 0.26, 1.446, 2.365, 0.099, 0x3c3026)
+  for (const u of [4.5 * bay, wingStairs.u, sideDoor]) {
+    box(u, 1.262, .117, 1.79, 2.534, .25, 0x855c48)
+    box(u, 1.221, .26, 1.446, 2.365, .099, 0x3c3026)
+    box(u, .02, .242, 1.529, .05, .48, 0x6d6559)
     for (const s of [-1, 1]) {
-      box(u + 0.341 * s, y + 1.177, 0.32, 0.627, 2.264, 0.077, 0x704837)
-      for (const level of [0.43, 1.51])
-        box(
-          u + s * 0.341,
-          y + level,
-          0.37,
-          0.492,
-          level < 1 ? 0.504 : 1.31,
-          0.044,
-          level < 1 ? 0x594639 : 0x373e3d,
-        )
-      box(u + 0.115 * s, y + 1.047, 0.423, 0.05, 0.257, 0.089, 0xc1a47e)
+      const x = u + .341 * s, pull = u + .081 * s
+      box(x, 1.177, .32, .627, 2.264, .077, 0x704837)
+      box(x, .43, .37, .492, .504, .044, 0x594639)
+      box(x, 1.51, .37, .492, 1.31, .044, 0x495655)
+      for (const h of [.845, 2.175]) box(x, h, .394, .534, .035, .04, 0x98755c)
+      for (const h of [.28, 1.99]) box(u + s * .664, h, .354, .048, .16, .052, metal)
+      for (const h of [.932, 1.162]) box(pull, h, .409, .041, .034, .108, 0x8c7458)
+      box(pull, 1.047, .461, .042, .265, .035, 0xc1a47e)
     }
-    if (u < 30 && u > 25) continue
-    // Curved steel hoods over the two entrances.
-    const arch = (i, z) => [u + 1.254 * cos((i * PI) / 18), 2.485 + 0.732 * sin((i * PI) / 18), z]
+    if (u === sideDoor) continue
+    // Follow the two existing hoops all the way back to the brickwork.
+    // Like the canopy at Solnishko this is an overhang, not a solid room.
+    const arch = (i, z, skin = 0) => [u + (1.254 + skin) * cos(i * PI / 18), 2.485 + (.732 + skin) * sin(i * PI / 18), z]
     for (let i = 0; i < 18; i++) {
+      const strip = [arch(i, 0, .03), arch(i + 1, 0, .03), arch(i + 1, 1.2, .03), arch(i, 1.2, .03)]
+        .map(pt => p(...pt))
+      solid.face(strip, 0x626462)
+      tops.roof?.face(strip, undefined, false)
       for (const z of [0.23, 1.18]) tube(arch(i, z), arch(i + 1, z), 0.039)
-      if (i % 3 === 0) tube(arch(i, 0.23), arch(i, 1.18), 0.023)
+      if (i && i % 3 === 0) tube(arch(i, 0), arch(i, 1.18), 0.023)
     }
     for (const s of [-1, 1]) {
+      box(u + s * 1.254, 2.105, .107, .105, .875, .224, metal)
       tube([u + s * 1.254, 1.739, 0.21], [u + s * 1.254, 2.485, 1.18])
       tube([u + s * 1.254, 2.485, 0.21], [u + s * 1.254, 2.485, 1.18])
     }
-    box(u, 2.775, 0.247, 0.259, 0.114, 0.144, 0xeeddb4)
+    box(u, 2.775, .102, .333, .17, .218, metal)
+    box(u, 2.775, .247, .259, .114, .144, 0xeeddb4)
   }
-  box(31.81, 4.024, 0.116, 2.215, 1.667, 0.122, 0xd4c6b1)
+  box(31.81, 4.09, .234, 2.215, 1.54, .122, 0xd4c6b1)
   badge(p, 38.635)
   for (const u of [37.55, 39.69]) tube([u, 5, -0.21], [u, 5.73, 0.08], 0.031)
   letters.finish(scene, barSigns(surface), { transparent: true, depthWrite: false, alphaTest: 0.04 })

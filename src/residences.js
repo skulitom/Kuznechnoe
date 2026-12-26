@@ -704,7 +704,7 @@ export function residences({
     }
   }
   data.buildings.forEach(building)
-  brickWing({ frame, rod, scene, Batch, surface, bricks, facings, concrete, redWalls, tops, glazing, atlas, apron })
+  brickWing({ frame, rod, scene, Batch, surface, bricks, facings, concrete, redWalls, tops, solid, glazing, atlas, apron })
   bathhouse({ data, frame, rod, solid, tops, apron, redWalls, glazing, atlas, steps, scene, Batch, surface })
   localFrontages({ data, H, frame, rod, tops, solid, apron, glazing, atlas, steps })
   cornerHouse({
