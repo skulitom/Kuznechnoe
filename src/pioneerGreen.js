@@ -111,24 +111,7 @@ const cornerLawn = (x, z) =>
 export const hallMeadow = (x, z) =>
   cornerLawn(x, z) || (x > 1286 && x < 1338 && z < -302 && z > -361 && x < 1319 - (z + 320) * 0.43)
 
-export function pioneerGreen({
-  data,
-  scene,
-  assets,
-  H,
-  frame,
-  solid,
-  tops,
-  rod,
-  cable,
-  plants,
-  strip,
-  footway,
-  asphalt,
-  roadLookup,
-  petals,
-  gravel,
-}) {
+export function pioneerHall({ data, scene, assets, H, frame, solid, tops, rod }) {
   const [, ring] = data.buildings.find(([id]) => id === hallId)
   const art = panels(scene, assets.pioner13)
   const floor = H(1319.5, -357.8)
@@ -143,14 +126,45 @@ export function pioneerGreen({
     side.box(w / 2, 4.617, -0.03, w, 5.586, 0.098, 0xcac7b9)
     side.box(w / 2, 7.799, -0.02, w, 1.261, 0.107, 0x47494a)
     side.box(w / 2, 8.491, 0, w + 0.09, 0.19, 0.201, steel)
+    const front = w > 10 && Math.cos(angle) > .9
     for (let j = 0; j < w; j += 1.862) {
-      side.box(j, 4.44, 0.034, 0.044, 8.076, 0.081, 0x7a7974)
-      side.box(j, 4.355, 0.077, 0.16, 0.12, 0.034, steel)
+      if (front) side.box(j, 4.519, .034, .044, 5.36, .081, 0xb3b2a8)
+      else side.box(j, 4.44, .034, .044, 8.076, .081, 0x7a7974)
+      side.box(j, 4.355, .077, .16, .12, .034, steel)
     }
-    if (w > 10 && Math.cos(angle) > 0.9) {
-      side.box(w / 2, 2.59, 0.063, w, 1.12, 0.084, 0x72797a)
-      for (let k = 0; k < w; k += 3.6) side.box(k, 2.563, 0.153, 0.19, 1.21, 0.228, 0xa29681)
+    if (!front) continue
+    // The high strip in pioner13.jpg is a run of separate, unevenly
+    // clouded lights. Its divisions are closer than the seams below it.
+    const count = Math.round(w / 1.03), pitch = w / count
+    for (let j = 0; j < count; j++) {
+      const a = pitch * j, b = pitch * (j + 1), point = (u, y) => side.local(u, y, .064)
+      solid.face([point(a, 7.2), point(b, 7.2), point(b, 8.38), point(a, 8.38)],
+        [0x515252, 0x585852, 0x494b49, 0x626461, 0x4c4a46][j % 5])
+      side.box(pitch * j, 7.788, .076, .038, 1.24, .072, 0x8f8b7a)
     }
+    side.box(w / 2, 7.167, .089, w, .092, .19, 0xbebeb6)
+    side.box(w / 2, 8.39, .14, w, .076, .294, 0x383937)
+    if (x < 1312.7) continue
+    // The right-hand low screen stops at the sloping end. Turn the
+    // horizontal folds up on the narrow blue leaf in its middle.
+    const l = .92, r = w - 3, leaf = (l + r) / 2, sill = 1.874
+    for (const [a, b] of [[l, leaf - .51], [leaf + .51, r]]) {
+      const u = (a + b) / 2
+      side.box(u, .907, .094, b - a, 1.96, .198, 0xb9b6a8)
+      side.box(u, 2.478, .093, b - a, 1.215, .191, 0x626d72)
+      for (let k = 0; k < 8; k++) {
+        const y = sill + .148 * k, p = (x, h, d) => side.local(x, y + h, d)
+        solid.face([p(a, 0, .257), p(b, 0, .257), p(b, .122, .187), p(a, .122, .187)], 0x98a2a2)
+      }
+      for (const y of [.893, sill]) side.box(u, y, .19, b - a, .033, .055, 0x878780)
+      side.box(u, .9, .194, .035, 1.82, .038, 0x989588)
+    }
+    side.box(leaf, 1.595, .118, 1, 2.96, .13, 0x9caaaf)
+    for (let i = 0; i < 7; i++) side.box(leaf + (i - 3) * .132, 2.478, .201, .027, 1.14, .065, 0x81898b)
+    side.box(leaf, .088, .297, 1.153, .155, .58, 0x815547)
+    side.box(leaf, sill, .211, 1.04, .067, .107, 0x788087)
+    side.box(leaf, 1.184, .223, .39, .032, .087, steel)
+    side.box(leaf, 3.121, .134, r - l + .18, .091, .363, 0x484d50)
   }
   const a = local(-12.99, 8.51, -3.69),
     b = local(28.28, 8.51, -3.69),
@@ -186,7 +200,24 @@ export function pioneerGreen({
   box(7.34, 1.31, -0.14, 14.69, 4.72, 0.29, 0x565751)
   box(7.34, 3.653, 0.917, 15.67, 0.44, 2.43, 0x8d8b85)
   box(7.34, 3.423, 1.048, 15.6, 0.086, 2.03, 0x403e39)
-  box(7.34, 3.88, 2.087, 15.77, 0.14, 0.124, 0xc3bfb2)
+  // The ribbed canopy fascia has a repeating shallow V brace. Keep
+  // the same projection and tuck both ends of each brace under the cap.
+  box(7.34, 3.94, 2.087, 15.77, .102, .194, 0xc3bfb2)
+  for (let k = 0; k < 5; k++) {
+    const y = 3.455 + k * .097
+    box(7.34, y, 2.135, 15.66, .042, .076, 0xb2aca3)
+    for (const x of [-.493, 15.173]) box(x, y, 1.077, .074, .042, 2.131, 0xa39d95)
+  }
+  box(7.34, 3.398, 2.109, 15.74, .058, .159, 0x675e58)
+  const span = 15.62 / 13
+  for (let k = 0; k < 13; k++) {
+    const x = 7.34 + (k - 6) * span
+    for (const s of [-1, 1]) rod(local(x, 3.41, 2.178), local(x + s * span / 2, 3.932, 2.178), .018, 0x655a51)
+  }
+  for (const x of [3.52, 11.16]) {
+    box(x, 3.364, 1.879, .48, .083, .251, 0x52514b)
+    box(x, 3.301, 1.879, .356, .061, .196, 0xc6bfac)
+  }
   for (let i = 0; i < 13; i++) box(0.31 + 1.17 * i, 3.397, 0.939, 0.068, 0.106, 2.11, steel)
   for (let n = 0; n < 10; n++) {
     const u = 1.168 + 1.371 * n
@@ -195,8 +226,34 @@ export function pioneerGreen({
     box(u, 2.76, 0.089, 1.326, 0.368, 0.153, 0x282f37)
   }
   box(7.34, -0.29, 0.395, 14.97, 1.022, 1.29, 0x8c8980)
-  box(7.34, 2.23, 0.258, 0.981, 0.36, 0.082, 0xae9066)
+  // Two paper notices against the blue gates. Their contents are illegible.
+  box(7.34, 2.064, .229, .981, .667, .082, 0x684b37)
+  box(7.34, 2.064, .276, .894, .582, .029, 0xb49b6e)
+  box(7.133, 1.944, .301, .369, .234, .023, 0xe1dfd1)
+  box(7.562, 2.029, .302, .339, .436, .025, 0xd0ab71)
+  for (let j = 0; j < 3; j++) box(7.12, 1.959 - j * .036, .316, j === 2 ? .181 : .289, .013, .011, 0x817770)
   art.finish()
+}
+
+export function pioneerGreen({
+  data,
+  scene,
+  assets,
+  H,
+  frame,
+  solid,
+  tops,
+  rod,
+  cable,
+  plants,
+  strip,
+  footway,
+  asphalt,
+  roadLookup,
+  petals,
+  gravel,
+}) {
+  pioneerHall({ data, scene, assets, H, frame, solid, tops, rod })
   for (const [i, path] of cutThroughs.entries()) strip(footway, path, i ? 0.75 : 1.19, 0.056, 0x92775b, 2.97)
   for (const [line, w, h, c] of bays) strip(asphalt, line, w, h, c, 4.2)
   for (const [line, w] of parking) strip(gravel, line, w, 0.063, 0xa99580, 4.2)
