@@ -13,6 +13,8 @@ import { movables } from './solid.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
 import { summitPlay } from './summits.js'
+import { mapperPlay } from './mapperPlay.js'
+import { mapperId } from './mapperPlan.js'
 import { notebookPage } from './notebookPage.js'
 import { topOf } from './summitPlan.js'
 import { looseRock } from './looseRock.js'
@@ -312,6 +314,11 @@ const modes = [
   ['walk', Footprints, 'Walk'],
 ]
 if (local.length) modes.push(['photo', Camera, '360°'])
+// In the story there is only the walk, and the map once somebody has found one. Nobody looks at the
+// town from above, or starts a walk wherever they like.
+const onFoot = () => story() && !!world
+const canMap = () => !onFoot() || !!mapper?.at
+const modesNow = () => modes.filter(([id]) => !onFoot() || id === 'walk' || id === 'map' && canMap())
 const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const pose = ([x, z, yaw, pitch, r, lift]) => ({ x, z, yaw, pitch, r, lift })
@@ -343,6 +350,7 @@ let player,
   heavy,
   angels,
   summits,
+  mapper,
   climbs,
   climbing,
   teacher,
@@ -494,7 +502,7 @@ function retune() {
 }
 function help() {
   closeMenus()
-  dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged() }), 'controls')
+  dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged(), tale: onFoot(), mapped: canMap() }), 'controls')
 }
 function gallery(p, i = 0) {
   const id = p.photos[i],
@@ -639,12 +647,19 @@ const menuOpen = () => Object.keys(menus).find((id) => el(menus[id]) && !el(menu
 const closeMenus = () => {
   if (menuOpen()) openMenu()
 }
+let mapped
+function showModes() {
+  const list = modesNow()
+  mapped = canMap()
+  $('nav').hidden = list.length < 2
+  $('nav').innerHTML = list
+    .map(([id, img, text]) => `<button data-mode="${id}" aria-pressed="${id === s.mode}" title="${t(text)}" aria-label="${t(text)}">${icon(img, 18)}<span>${t(text)}</span></button>`)
+    .join('')
+}
 function header() {
   guide.mount()
   needle.print()
-  $('nav').innerHTML = modes
-    .map(([id, img, text]) => `<button data-mode="${id}" title="${t(text)}" aria-label="${t(text)}">${icon(img, 18)}<span>${t(text)}</span></button>`)
-    .join('')
+  showModes()
   $('nav').onclick = (e) => {
     const m = e.target.closest('button')?.dataset.mode
     if (m) switchMode(m)
@@ -847,7 +862,12 @@ function pins() {
       const [x, y] = chart.point(spot.x, spot.z)
       Object.assign(el('spawn').style, { left: x + 'px', top: y + 'px' })
     }
-    if (onMap) return guide.layout(s, all, walkSpot(), friends.shown, spot, selected, marked, bag.signed)
+    if (onMap) {
+      // Only the places somebody has come to are on the map of the story.
+      const there = p => !onFoot() || bag.visited.has(p.id) || mapper.known(...p.pose)
+      for (const p of all) if (!there(p)) p.node.hidden = true
+      return { ...guide.layout(s, all.filter(there), walkSpot(), friends.shown, spot, selected, marked, bag.signed), ...(onFoot() && { fog: mapper.fog() }) }
+    }
     if (el('pins').hidden) return
     const used = []
     const W = innerWidth,
@@ -924,7 +944,8 @@ function sync() {
     .querySelectorAll('[data-mode]')
     .forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === s.mode))
   map.hidden = el('sketch').hidden = s.mode !== 'map'
-  el('mapGuide').hidden = map.hidden || s.picking
+  el('mapGuide').hidden = map.hidden || s.picking || onFoot()
+  el('bezel').hidden = map.hidden || !onFoot()
   el('mapScale').hidden = map.hidden
   if (map.hidden) overWalk = false
   el('locate').hidden = map.hidden || !walkSpot()
@@ -994,6 +1015,7 @@ function leave() {
   el('status').hidden = true
 }
 function reset() {
+  if (onFoot()) return walkSpot() || s.mode === 'walk' ? switchMode('walk', false) : inOwnBed()
   leave()
   if (!world) {
     chart.home()
@@ -1166,6 +1188,7 @@ function openLocation() {
   if (friends.acceptLink()) return
   if (location.hash === '#map') return switchMode('map')
   const metre = /^#route=(\d+(?:\.\d+)?)$/.exec(location.hash)
+  if (onFoot() && !location.hash.startsWith('#walk=')) return
   if (world && metre) {
     beginRoute(0, false)
     route.d = Math.min(Number(metre[1]), trip.length)
@@ -1280,8 +1303,8 @@ const standing = () => ({
 })
 // What Back would step out of, from the view up to the window on top of it.
 const stepsIn = () => [
-  s.mode !== 'aerial' || route || selected || s.orbitFov,
-  overWalk,
+  s.mode !== (onFoot() ? 'walk' : 'aerial') || route || selected || s.orbitFov,
+  overWalk && !onFoot(),
   s.mode === 'map' && selected,
   s.picking || sketch?.tool,
   menuOpen(),
@@ -1298,6 +1321,8 @@ function stepBack() {
   else reset()
 }
 function switchMode(mode, capture = true) {
+  if (onFoot() && mode === 'map' && !canMap()) return
+  if (onFoot() && mode !== 'map') mode = 'walk'
   if (!world && mode !== 'map') {
     tell('3D needs WebGL 2. The map and pictures are available.')
     return
@@ -1359,7 +1384,7 @@ function switchMode(mode, capture = true) {
     chart.home()
     s.mode = 'map'
     if (p || prev === 'photo' || hadRoute || prev === 'walk' || s.r < 500)
-      Object.assign(chart.view, { x: p ? p.pose[0] : s.x, z: p ? p.pose[1] : s.z, scale: 0.62 })
+      Object.assign(chart.view, { x: p ? p.pose[0] : s.x, z: p ? p.pose[1] : s.z, scale: !onFoot() ? 0.62 : mapper.squares < 200 ? 2 : 1.2 })
     // Friends have drawn something, and that is what the map was opened for.
     const news = !p && sketch?.unseen
     if (news) mapAround(news)
@@ -1411,6 +1436,7 @@ function keepsakes({ items, home }, away) {
   if (away) return
   if (!bag.lenses && !things.some(i => i.k === 'lens' && !i.by)) bag.takeLens()
   for (const id of bag.noted.tapes) if (!bag.portions(id) && !lies.has(id) && tapeNumber(id) !== inside) bag.buyFood(id)
+  for (const id of bag.noted.devices) if (!bag.portions(id) && !lies.has(id)) bag.buyFood(id)
 }
 // Whoever lies in one of the beds of the flat can sleep until the next morning.
 let lids, abed = false
@@ -2175,7 +2201,11 @@ function takeFind({ id, day }) {
     if (!learned('tapes', 1)) hint('tapes', tr('Спрятанная кассета! Послушайте её на магнитофоне, он в квартире на Новостроек, 4', 'A hidden cassette! Play it on the cassette player in the flat at 4 Novostroyek'), 5600)
   }
   // One that a friend gave you is the same as this one.
-  if (!isTape(id) || !bag.portions(id)) bag.buyFood(id)
+  if (!isTape(id) && id !== mapperId || !bag.portions(id)) bag.buyFood(id)
+  if (id === mapperId) {
+    mapper.found()
+    ambience.forage('clunk', s, .5)
+  }
   take(id, { [id]: 1 })
 }
 function recentOffer() {
@@ -2244,11 +2274,11 @@ function syncDoor() {
     const name = help.act === 'give' ? tr('Подать руку · ', 'Give a hand to ') + friends.nameOf(help.friend.slot) : help.act === 'take' ? tr('Взяться за руку', 'Take the hand') : tr('Убрать руку', 'Take your hand back')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pal || find) {
-    const name = find && (isRare(find.id) || isTape(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider') }[find.id]
+    const name = find && (isRare(find.id) || isTape(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
       : pal.act === 'found' ? tr('Нашёл!', 'Found you!') : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur') : pal.act === 'leaf' ? tr('Приложить подорожник · ', 'Plantain leaf for ') + friends.nameOf(pal.friend.slot)
         : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
     if (button.querySelector('span').textContent !== name)
-      button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
+      button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
@@ -2455,12 +2485,19 @@ function dock() {
     return
   }
   const onMap = s.mode === 'map'
+  const drawing = `<button id="draw" class="pill glass" aria-keyshortcuts="P" title="${tr('Рисовать на карте', 'Draw on the map')} · P">${icon(PencilLine, 17)}<span>${tr('Рисовать', 'Draw')}</span></button>`
+  if (onFoot()) {
+    bar.className = 'places folded'
+    bar.innerHTML = `<div class="dockHead">${onMap && sketch ? drawing : ''}</div>`
+    if (el('draw')) el('draw').onclick = () => sketch.take('pen')
+    return
+  }
   const collapsed = onMap ? mapFolded : folded
   bar.className = 'places' + (collapsed ? ' folded' : '')
   // Somebody who has not walked yet sees first where the walk begins.
   const fresh = !onMap && world && !walkSpot()
   bar.innerHTML = `<div class="dockHead">${fresh ? '<button id="startWalk" class="pill accent">' + icon(Footprints, 17) + tr('Начать прогулку', 'Start walking') + '</button>' : ''}<button class="pill glass" id="collapse">${icon(Images, 17)} ${t('Places')} ${icon(collapsed ? ChevronUp : ChevronDown, 14)}</button>
-    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : ''}${onMap && sketch ? `<button id="draw" class="pill glass" aria-keyshortcuts="P" title="${tr('Рисовать на карте', 'Draw on the map')} · P">${icon(PencilLine, 17)}<span>${tr('Рисовать', 'Draw')}</span></button>` : !onMap && world ? '<button id="route" class="pill ' + (fresh ? 'glass' : 'accent') + '" aria-label="' + t('Okunovka route') + '">' + icon(Route, 18) + '<span>' + t('Okunovka route') + '</span></button><button hidden id="walkView" class="pill glass">' + icon(Footprints, 17) + t('Walk here') + '</button>' : ''}
+    ${onMap && world ? '<button id="pick" class="pill accent">' + icon(Footprints, 17) + tr('Выбрать старт', 'Pick walk start') + '</button>' : ''}${onMap && sketch ? drawing : !onMap && world ? '<button id="route" class="pill ' + (fresh ? 'glass' : 'accent') + '" aria-label="' + t('Okunovka route') + '">' + icon(Route, 18) + '<span>' + t('Okunovka route') + '</span></button><button hidden id="walkView" class="pill glass">' + icon(Footprints, 17) + t('Walk here') + '</button>' : ''}
     ${onMap ? (world ? '<button id="mapRoute" class="pill glass">' + t('Okunovka route') + ' · ' +
       (trip.length / 1000).toLocaleString(english ? 'en' : 'ru', { maximumFractionDigits: 1 }) + tr(' км', ' km') + '</button>' : '') :
       learned('orbit') ? '' : '<span class="instruction">' + icon(Orbit, 15) + tr(' Тяните для поворота <em></em> Колесо для масштаба', ' Drag to rotate <em></em> Scroll to zoom') + '</span>'}</div>
@@ -2529,17 +2566,17 @@ function detail(p) {
     <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${icon(Scan, 17)}</button>
     <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}<p>${tr(p.aboutRu, p.about)}</p>
     <div class="actions">
-    <button id="walkHere" class="accent pill">${icon(Footprints, 16)}${t('Walk here')}</button>
+    ${onFoot() ? '' : '<button id="walkHere" class="accent pill">' + icon(Footprints, 16) + t('Walk here') + '</button>'}
     ${p.id === 'station' ? `<button class="pill" id="railMapButton">${icon(TrainFront, 16)}${tr('Схема электрички', 'Rail map')}</button>` : ''}
-    ${p.otherWalk ? '<button id="otherWalk" class="pill">' + icon(Camera, 16) + tr(p.otherWalk.ru, p.otherWalk.en) + '</button>' : ''}
-    ${p.lookout ? '<button class="pill" id="lookout">' + icon(Camera, 16) + tr('Вид из окна', 'Window view') + '</button>' : ''}
-    ${p.stop ? '<button class="pill" id="join">' + icon(Route, 15) + tr('Маршрут', 'Route') + '</button>' : ''}
-    ${nearby ? '<button id="nearby" class="pill">' + icon(nearby.icon, 16) + labelOf(nearby) + '</button>' : ''}
+    ${onFoot() ? '' : (p.otherWalk ? '<button id="otherWalk" class="pill">' + icon(Camera, 16) + tr(p.otherWalk.ru, p.otherWalk.en) + '</button>' : '') +
+      (p.lookout ? '<button class="pill" id="lookout">' + icon(Camera, 16) + tr('Вид из окна', 'Window view') + '</button>' : '') +
+      (p.stop ? '<button class="pill" id="join">' + icon(Route, 15) + tr('Маршрут', 'Route') + '</button>' : '') +
+      (nearby ? '<button id="nearby" class="pill">' + icon(nearby.icon, 16) + labelOf(nearby) + '</button>' : '')}
     </div></section>${btn('close', X, 'Close place', 'round')}`
   el('photo').onclick = () => gallery(p)
-  el('walkHere').onclick = () => walkFrom(p)
+  if (el('walkHere')) el('walkHere').onclick = () => walkFrom(p)
   if (p.id === 'station') el('railMapButton').onclick = showRailMap
-  if (p.otherWalk) el('otherWalk').onclick = () => {
+  if (el('otherWalk')) el('otherWalk').onclick = () => {
     leave()
     startWalk({ id: p.id, pose: p.pose, ...p.otherWalk })
   }
@@ -2548,8 +2585,8 @@ function detail(p) {
     sync()
     dock()
   }
-  if (nearby) el('nearby').onclick = () => visit(nearby)
-  if (p.lookout) el('lookout').onclick = () => lookout(p.lookout)
+  if (el('nearby')) el('nearby').onclick = () => visit(nearby)
+  if (el('lookout')) el('lookout').onclick = () => lookout(p.lookout)
   if (el('join'))
     el('join').onclick = () => beginRoute(trip.stops.find(({ label }) => label === p.stop).d, false)
 }
@@ -2801,6 +2838,7 @@ function primaryAction(aim) {
       const done = music?.press()
       done ? tapes(done) : belt.show()
     }
+    else if (way === 'map') switchMode('map')
     else if (['cook', 'rest', 'look'].includes(way)) belt.show()
     else if (campfire.press() || meals.press()) dirty = true
     return
@@ -2867,7 +2905,7 @@ function navigate() {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
+  phone = makePhone({ modal, bag, s, icon, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, mapped: canMap, openMap: () => switchMode('map', false), dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
   let resumeLook = false
   function freeCursor() {
     resumeLook = document.pointerLockElement === canvas
@@ -3157,7 +3195,7 @@ function navigate() {
       }
       if (layer === map) {
         if (f.pin) f.pin.click()
-        else if (world) pickStart(chart.unproject(e.clientX, e.clientY))
+        else if (world && !onFoot()) pickStart(chart.unproject(e.clientX, e.clientY))
       }
     }
     layer.onwheel = (e) => {
@@ -3399,7 +3437,7 @@ function navigate() {
     }
     if (k === '/' && s.mode === 'map') {
       e.preventDefault()
-      if (!s.picking) guide.focus()
+      if (!s.picking && !onFoot()) guide.focus()
       return
     }
     if (k === 'm' && !e.repeat) {
@@ -3715,7 +3753,7 @@ async function start() {
       dirty = true
       friends?.moved()
     } })
-  teacher = lessons({ s, player, lines, hand: lastHand, looking: () => lastHand() !== 'keys' || document.pointerLockElement === canvas, company: () => !!friends?.others.length })
+  teacher = lessons({ s, player, lines, hand: lastHand, looking: () => lastHand() !== 'keys' || document.pointerLockElement === canvas, company: () => !!friends?.others.length, mapped: canMap })
   lids = eyelids(el('app'))
   // Anything that is pressed wakes whoever is falling asleep.
   window.addEventListener('keydown', e => !e.repeat && lids.wake(), true)
@@ -3854,6 +3892,7 @@ async function start() {
       bag.eatFood(ropeId)
       putInHand(null)
     }, lose: () => bag.eatFood(ropeId) })
+  mapper = onFoot() ? mapperPlay({ s, data, bag, friends: () => friends?.shown ?? [], company: () => friends?.others ?? [], things: () => friends ? [...friends.drops.values()] : [] }) : null
   summits = summitPlay({ s, player, bag, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts, name: () => tuning.name, hint,
     send: text => friends.tellSummit(text), ask: text => friends.askSummit(text),
     signed({ top, name }) {
@@ -3963,6 +4002,7 @@ async function start() {
     heavy: () => heavy,
     angels: () => angels,
     summits: () => summits,
+    walked: () => mapper,
     tea: () => tea,
     home: () => ({ tape: music, sofa: fort, water: plumbing, snow: snowmen }),
     onThing(thing) {
@@ -4027,8 +4067,11 @@ async function start() {
   if (place) {
     travel(place)
     resumed = finePointer()
-  } else if (story() && world && !location.hash) inOwnBed()
-  else openLocation()
+  } else {
+    // An invitation is answered in bed, too.
+    if (onFoot() && !location.hash.startsWith('#walk=')) inOwnBed()
+    openLocation()
+  }
   friends.resume()
   const back = backButton({
     open: stepsIn,
@@ -4041,7 +4084,10 @@ async function start() {
   // Right after the tap or key that opened something. On a slow phone, Back
   // can come before the next frame.
   for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
-  const remember = () => keepPlace(s.mode === 'walk' ? standing() : overWalk && stood)
+  const remember = () => {
+    keepPlace(s.mode === 'walk' ? standing() : overWalk && stood)
+    mapper?.save()
+  }
   window.addEventListener('pagehide', remember)
   document.addEventListener('visibilitychange', () => document.hidden && remember())
   window.onresize = () => {
@@ -4105,6 +4151,13 @@ async function start() {
     if (heavy.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (angels.step(dt)) dirty = true
     summits.step(dt)
+    if (mapper) {
+      if (mapper.step(dt, now / 1000)) dirty = true
+      if (mapped !== canMap()) {
+        showModes()
+        if (s.mode === 'map' && !mapped) switchMode('walk', false)
+      }
+    }
     climbs.step(dt)
     if (snowmen.step(dt)) dirty = true
     if (kitchen.step(dt) && s.mode === 'walk') dirty = true
@@ -4313,6 +4366,7 @@ async function start() {
         rockShip: world?.ship.status(),
         season: seasons[s.season],
         labels: s.labels,
+        ...(mapper && { mapper: { mine: !!s.mapper, opens: canMap(), squares: mapper.squares } }),
         overcast: !!s.overcast,
         weather: s.weather,
         ...(s.weather === 'thunderstorm' && { storm: { lightning: s.lightning ?? null, thunderIn: storm.delay } }),

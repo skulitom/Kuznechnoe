@@ -10,6 +10,7 @@ import { count, dishIds, fireIds, food, foodIds, isRest, roomFor, single } from 
 import { findOrder, mouthful } from './foragePlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
+import { mapperId } from './mapperPlan.js'
 import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
 import { ownKey } from './gameMode.js'
@@ -105,8 +106,8 @@ const catIds = albumCats.map((c) => c.name), hidingIds = hiders.map(c => c.name)
 const secretIds = secrets.map((e) => e.id)
 const berryIds = Object.keys(mouthful)
 // What only counts once of each kind: fish caught, mushrooms picked, paint found, old campfires
-// come across, hidden cassettes found and seasons walked in.
-const noted = { tapes: secretTapes, fishes: fishIds, mushrooms: mushroomIds, paint: canIds, rings: camps.map((_, i) => i), seasons: [0, 1, 2, 3], clean: ['flush', 'hands', 'shower'] }
+// come across, hidden cassettes and strange devices found, and seasons walked in.
+const noted = { tapes: secretTapes, devices: [mapperId], fishes: fishIds, mushrooms: mushroomIds, paint: canIds, rings: camps.map((_, i) => i), seasons: [0, 1, 2, 3], clean: ['flush', 'hands', 'shower'] }
 const placeIds = places.map(p => p.id), topIds = tops.map(top => top.id)
 // The numbers of the climbing log in metres, and the most each can sensibly be: the highest wall without
 // touching the ground, all the way up rock put together, the highest point on foot and the longest fall.

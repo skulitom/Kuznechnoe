@@ -632,6 +632,13 @@ dialog.phone::backdrop {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.catWay:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.catWay:disabled svg {
+  display: none;
+}
 .catWay em {
   font-style: normal;
 }

@@ -26,7 +26,9 @@ const waterNames = [
   [1404, 946, 'Кузнечное', 'Kuznechnoe'],
 ]
 
-export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, streetLabel, mark, signed }) {
+export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, streetLabel, mark, signed, fog }) {
+  // What nobody has seen yet has no name either.
+  const known = fog?.known ?? (() => true)
   c.lineJoin = 'round'
   c.textAlign = 'center'
   c.textBaseline = 'middle'
@@ -44,6 +46,7 @@ export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, s
   if (scale >= .48) {
     c.font = 'italic 520 14px "Onest Variable", sans-serif'
     for (const [x, z, ru, en] of waterNames) {
+      if (!known(x, z)) continue
       const name = tr(ru, en), [u, v] = point(x, z)
       const width = c.measureText(name).width
       if (width < 182 * scale && space.reserve(u, v, width + 5, 20))
@@ -54,7 +57,7 @@ export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, s
   // signed is filled in.
   for (const { id, x, z, high, name } of peaks) {
     const [u, v] = point(x, z)
-    if (u < -20 || v < -20 || u > innerWidth + 20 || v > innerHeight + 20) continue
+    if (!known(x, z) || u < -20 || v < -20 || u > innerWidth + 20 || v > innerHeight + 20) continue
     c.beginPath()
     c.moveTo(u, v - 7)
     c.lineTo(u + 6.5, v + 4.5)
@@ -97,7 +100,7 @@ export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, s
     for (let i = 0; i < count; i++) {
       const d = length * (i + .5) / count
       const [u, v] = point(...sample(d))
-      if (u < 0 || v < 0 || u > innerWidth || v > innerHeight) continue
+      if (u < 0 || v < 0 || u > innerWidth || v > innerHeight || !known(...sample(d))) continue
       if (used.get(name)?.some(([x, y]) => Math.hypot(u - x, v - y) < 330)) continue
       const [x1, y1] = sample(d - r), [x2, y2] = sample(d + r)
       if (Math.hypot(x2 - x1, y2 - y1) < r * 1.87) continue
@@ -113,7 +116,7 @@ export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, s
   c.font = '650 11px "Onest Variable", sans-serif'
   if (scale >= 1.22) for (const { number, clearance, x, z } of numbers) {
     const [u, v] = point(x, z)
-    if (clearance * scale < 12 || !space.reserve(u, v, c.measureText(number).width + 5, 15, 2)) continue
+    if (clearance * scale < 12 || !known(x, z) || !space.reserve(u, v, c.measureText(number).width + 5, 15, 2)) continue
     print(number, u, v, 0, '#493d37', '#f1e6da', 2.6)
   }
   if (!mark) return

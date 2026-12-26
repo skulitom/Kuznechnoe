@@ -7,7 +7,7 @@ const keys = (list) => list.split(' ').map((k) => `<kbd>${k}</kbd>`).join('')
 const rows = (list) =>
   `<dl>${list.map(([how, what]) => `<div><dt>${how}</dt><dd>${what}</dd></div>`).join('')}</dl>`
 
-export function controlSheet({ icon, touch, mode, pad = false }) {
+export function controlSheet({ icon, touch, mode, pad = false, tale = false, mapped = true }) {
   const click = tr('ЛКМ', 'Click'), wheel = tr('Колесо', 'Wheel'), space = tr('Пробел', 'Space')
   const walk = touch
     ? [
@@ -33,7 +33,7 @@ export function controlSheet({ icon, touch, mode, pad = false }) {
         [keys(wheel), tr('следующий предмет, в бинокле — ближе и дальше', 'next item, or zoom through the binoculars')],
         [keys('I'), tr('инвентарь', 'inventory')],
         [keys('Q'), tr('телефон', 'phone')],
-        [keys('M'), tr('карта и обратно', 'map and back')],
+        ...(mapped ? [[keys('M'), tr('карта и обратно', 'map and back')]] : []),
         [keys('F'), tr('фонарик', 'flashlight')],
         [keys('V'), tr('помахать', 'wave')],
         [keys('T'), tr('крикнуть друзьям, потом цифра', 'call out to friends, then a digit')],
@@ -55,15 +55,16 @@ export function controlSheet({ icon, touch, mode, pad = false }) {
         [tr('Двойной щелчок', 'Double-click'), tr('подлететь ближе', 'fly closer')],
         [keys('Home'), tr('общий вид', 'overview')],
       ]
+  // In the story nobody sets out from the map, and it cannot be searched.
   const chart = [
-    [touch ? tr('Коснуться', 'Tap') : tr('Щёлкнуть', 'Click'), tr('начать прогулку оттуда', 'start a walk there')],
+    ...tale ? [] : [[touch ? tr('Коснуться', 'Tap') : tr('Щёлкнуть', 'Click'), tr('начать прогулку оттуда', 'start a walk there')]],
     ...(touch
       ? [
           [tr('Карандаш', 'Pen'), tr('рисовать пальцем, двумя пальцами двигать карту; все на прогулке видят рисунок', 'draw with a finger, move the map with two; everybody on the walk sees it')],
           [tr('Ластик', 'Rubber'), tr('провести по своей линии', 'wipe over a line of your own')],
         ]
       : [
-          [keys('/'), tr('найти место или улицу', 'find a place or street')],
+          ...tale ? [] : [[keys('/'), tr('найти место или улицу', 'find a place or street')]],
           [keys(tr('ПКМ', 'Right-drag')), tr('рисовать; все на прогулке видят рисунок', 'draw; everybody on the walk sees it')],
           [keys('P'), tr('карандаш в руку: рисует левая кнопка, правая двигает карту', 'take the pen: the left button draws, the right one moves the map')],
           [keys('X'), tr('ластик', 'rubber')],
@@ -98,8 +99,10 @@ export function controlSheet({ icon, touch, mode, pad = false }) {
         [keys('↓'), tr('помахать', 'wave')],
         [keys('←'), tr('положить то, что в руке', 'put down what you hold')],
         [keys('→'), tr('включить или остановить магнитофон', 'play or stop the cassette player')],
-        [keys('View'), tr('карта и обратно', 'map and back')],
-        [keys('RT') + keys('LT'), tr('на карте рисовать и стирать', 'draw and rub out on the map')],
+        ...(mapped ? [
+          [keys('View'), tr('карта и обратно', 'map and back')],
+          [keys('RT') + keys('LT'), tr('на карте рисовать и стирать', 'draw and rub out on the map')],
+        ] : []),
         [keys('Menu'), tr('меню', 'menu')],
       ]
     : []
@@ -139,7 +142,7 @@ export function controlSheet({ icon, touch, mode, pad = false }) {
     tr('В настройках можно изменить скорость взгляда, поле зрения, громкость и имя, которое видят друзья. Геймпад тоже работает.', 'Settings change how fast you look around, the field of view, the volume and the name friends see. A gamepad works too.'),
   ]
   const part = (shape, title, body) => `<section><h3>${icon(shape, 18)}${title}</h3>${body}</section>`
-  const overview = part(Box, tr('Вид сверху', '3D view'), rows(view)) + part(MapIcon, tr('Карта', 'Map'), rows(chart)) +
+  const overview = (tale ? '' : part(Box, tr('Вид сверху', '3D view'), rows(view))) + (mapped ? part(MapIcon, tr('Карта', 'Map'), rows(chart)) : '') +
     (items.length ? part(Hand, tr('Предметы', 'Items'), rows(items)) : '')
   const walking = part(Footprints, tr('Прогулка', 'Walk'), rows(walk)) + (pad ? part(Gamepad2, tr('Геймпад', 'Gamepad'), rows(padded)) : '')
   return `<h2>${tr('Управление', 'Controls')}</h2>

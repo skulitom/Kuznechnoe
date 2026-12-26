@@ -116,7 +116,7 @@ const words = {
 // Things to learn, the most useful first. One at a time, only while the line is free, and never
 // again once somebody has done it, with a tip or without. Whoever does not care for one is left
 // alone for longer and longer.
-export function lessons({ s, player, lines, hand = () => 'keys', looking = () => true, company = () => false, memory = { learn, learned } }) {
+export function lessons({ s, player, lines, hand = () => 'keys', looking = () => true, company = () => false, mapped = () => true, memory = { learn, learned } }) {
   const left = new Set(Object.keys(words).filter(id => !memory.learned(id))), shown = {}, away = {}
   let walked = 0, together = 0, ran = 0, turned = 0, stuck = 0, afloat = 0, dived = 0, calm = 0, edge = false, was = null
   const due = {
@@ -127,8 +127,8 @@ export function lessons({ s, player, lines, hand = () => 'keys', looking = () =>
     run: () => walked > 9 && !s.swimming,
     // By now the first places have been found, and those lines need room too.
     phone: () => walked > 50,
-    map: () => walked > 100,
-    draw: () => together > 45 && company(),
+    map: () => walked > 100 && mapped(),
+    draw: () => together > 45 && company() && mapped(),
   }
   function did(id) {
     // Whoever has followed that line to the map sees the pen there.

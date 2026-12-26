@@ -1180,7 +1180,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showWash?.(mode === 'walk' && !at ? state.rub : null, camera, slot)
     showGrasp(mode === 'walk' && (heavy?.hands(state) || snowmen?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot)
     showBeacons(others, hearth?.around(), mode === 'walk' ? camera.position : null, time, reduced)
-    if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone)
+    if (finds) showLost(finds.spots, mode === 'walk' ? camera.position : null, finds.gone, time)
     if (state.deck) showTapes(state, mode === 'walk' ? camera.position : null, time)
     roadside(camera)
     if (mode === 'walk') {

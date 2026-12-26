@@ -24,6 +24,8 @@ import { partModel } from './partModel.js'
 import { isPart } from './partPlan.js'
 import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { deckInHand, tapeInHand } from './tapeModel.js'
+import { mapperInHand } from './mapperModel.js'
+import { mapperId } from './mapperPlan.js'
 import { fishModel } from './fishModel.js'
 import { isFish, rodId } from './fishPlan.js'
 import { rodModel } from './rodModel.js'
@@ -507,6 +509,7 @@ export function foodModel(id) {
   if (isMushroom(id)) return mushroomModel(id)
   if (isPart(id)) return partModel(id)
   if (id === deckId) return deckInHand()
+  if (id === mapperId) return mapperInHand()
   if (isTape(id)) return tapeInHand(tapeNumber(id))
   if (isFish(id)) return fishModel(id)
   if (id === rodId) {

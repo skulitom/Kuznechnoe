@@ -459,11 +459,13 @@ export function atlas(canvas, data, H, redraw = () => {}) {
         stroke(p, '#8f887a', 0.95 / s)
         c.setLineDash([])
       }
-    stroke(data.route, '#fffef0', 6 / s)
-    stroke(data.route, '#d97831', 3.2 / s)
-    c.setLineDash([1 / s, 13 / s])
-    stroke(data.route, '#fff4ca', 1.7 / s)
-    c.setLineDash([])
+    if (!layout.fog) {
+      stroke(data.route, '#fffef0', 6 / s)
+      stroke(data.route, '#d97831', 3.2 / s)
+      c.setLineDash([1 / s, 13 / s])
+      stroke(data.route, '#fff4ca', 1.7 / s)
+      c.setLineDash([])
+    }
     if (focus?.lines) {
       for (const line of focus.lines) stroke(line, '#168cbe99', 7 / s)
     }
@@ -481,15 +483,18 @@ export function atlas(canvas, data, H, redraw = () => {}) {
         c.fillRect(left, top, right - left, bottom - top)
       }
     }
-    if (s < .36) {
-      c.lineWidth = .7 / s
-      c.strokeStyle = '#224c551c'
+    // The device of the story leaves out what nobody has walked through.
+    layout.fog?.paint(c)
+    if (s < .36 || layout.fog) {
+      const grid = !layout.fog || s < .2 ? 500 : s < 1 ? 100 : 50
+      c.lineWidth = (layout.fog ? 1 : .7) / s
+      c.strokeStyle = layout.fog ? '#8fe0d01f' : '#224c551c'
       c.beginPath()
-      for (let x = Math.ceil(left / 500) * 500; x < right; x += 500) {
+      for (let x = Math.ceil(left / grid) * grid; x < right; x += grid) {
         c.moveTo(x, top)
         c.lineTo(x, bottom)
       }
-      for (let z = Math.ceil(top / 500) * 500; z < bottom; z += 500) {
+      for (let z = Math.ceil(top / grid) * grid; z < bottom; z += grid) {
         c.moveTo(left, z)
         c.lineTo(right, z)
       }
@@ -522,7 +527,8 @@ export function atlas(canvas, data, H, redraw = () => {}) {
   }
   // Where I am, and where friends are, over whatever has been drawn on the map.
   // `mine` is the colour of my number on a walk together. Then my arrow wears it like my lines do.
-  function people(c, d, origin, friends, mine) {
+  // On the dark screen of the story it is red, like on the small one.
+  function people(c, d, origin, friends, mine, dark) {
     const s = view.scale
     onto(c, d)
     if (origin) {
@@ -531,8 +537,8 @@ export function atlas(canvas, data, H, redraw = () => {}) {
       c.scale(1 / s, 1 / s)
       c.rotate(-origin.yaw)
       const beam = c.createRadialGradient(0, 0, 5, 0, 0, 46)
-      beam.addColorStop(0, '#006699bf')
-      beam.addColorStop(1, '#00669900')
+      beam.addColorStop(0, dark ? '#ffc98a9c' : '#006699bf')
+      beam.addColorStop(1, dark ? '#ffc98a00' : '#00669900')
       c.beginPath()
       c.moveTo(0, 0)
       c.arc(0, 0, 46, -2.2, -.94)
@@ -544,7 +550,7 @@ export function atlas(canvas, data, H, redraw = () => {}) {
       c.lineTo(0, 6)
       c.lineTo(-10, 10)
       c.closePath()
-      c.fillStyle = mine ?? '#056aa0'
+      c.fillStyle = mine ?? (dark ? '#e2502f' : '#056aa0')
       c.fill()
       c.lineWidth = 2.5
       c.strokeStyle = mine ? '#152d30' : 'white'

@@ -9,6 +9,8 @@ import { discId, isSled, sledId } from './sledPlan.js'
 import { isRare, rareNumber } from './rarePlan.js'
 import { isTape, tapeNumber } from './tapeList.js'
 import { cassetteModel, tapeSize } from './tapeModel.js'
+import { mapperId } from './mapperPlan.js'
+import { lampGlow, mapperModel } from './mapperModel.js'
 import { rocketModel } from './rocketModel.js'
 
 const steel = 0xb4babd, shade = 0x7f868a
@@ -122,6 +124,8 @@ export function lostView(scene) {
       if (flat) tape.rotation.x = -Math.PI / 2
       tape.position.y = tapeSize[flat ? 2 : 1] / 2
       inner.add(tape)
+    } else if (id === mapperId) {
+      inner.add(mapperModel({ asleep: true }), group.userData.glow = lampGlow())
     } else {
       const { group: thing, show } = lostModels[id]()
       show(1)
@@ -132,7 +136,7 @@ export function lostView(scene) {
     }
     return group
   }
-  return (spots, eye, gone) => {
+  return (spots, eye, gone, time) => {
     for (const spot of spots) {
       const { id, x, y, z, a, tip = 0, bank = 0 } = spot, near = !gone(id, spot) && !!eye && Math.hypot(x - eye.x, z - eye.z) < 60
       let it = shown.get(spot)
@@ -143,6 +147,7 @@ export function lostView(scene) {
         scene.add(it)
       }
       if (it) it.visible = near
+      if (near) it.userData.glow?.userData.shine(time, Math.hypot(x - eye.x, z - eye.z))
     }
   }
 }
