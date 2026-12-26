@@ -97,8 +97,8 @@ export function position(s, player) {
   return {
     x: round(s.x),
     z: round(s.z),
-    // A sled can be in the air.
-    y: round(s.climb ? s.climb.y : s.ride && s.seat ? s.seat.y : player.surface(s.x, s.z) + s.jump),
+    // Off a seat, share the actual height of the soles in the snow.
+    y: round(s.climb ? s.climb.y : s.seat && (s.ride || s.seat.snow) ? s.seat.y : player.surface(s.x, s.z) + s.jump + (s.snowLift || 0)),
     yaw: round(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))),
     pitch: round(s.pitch),
     crouch: round(s.crouch),

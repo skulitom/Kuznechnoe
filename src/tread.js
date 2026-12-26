@@ -8,7 +8,7 @@
 //   spring     the share of a jump that is left
 //   rough      how much more the view moves with each step
 import { raining } from './conditions.js'
-import { flooring } from './footing.js'
+import { flooring, softGround } from './footing.js'
 
 const { max, min } = Math
 const mix = (a, b, t) => a + (b - a) * t
@@ -79,6 +79,25 @@ export function tread(kind, options = {}, ground) {
   return natural
 }
 
+// Depth above the soil, in metres. Very little resistance until the snow
+// comes over the foot. Felt soles spread the load, but shins still plough
+// through a drift. A fall compresses the same snow under either pair.
+export function snowTread(depth, shoes, ground) {
+  if (!(depth > 0)) return firm
+  const loose = depth * depth / (.09 + depth * depth)
+  const sink = depth * (.47 + .25 * loose)
+  if (ground) {
+    if (sink >= snow.wood.sink) ground.kind = 'snow'
+    ground.sink = sink
+  }
+  const felt = shoes === 'felt', drag = felt ? .58 * loose : loose
+  return {
+    snowDepth: depth, sink: felt ? .8 * sink : sink,
+    walk: 1 - .8 * drag, run: 1 - .96 * drag, push: 20 - 15 * drag,
+    spring: 1 - .48 * drag, hold: 13 / drag, mire: 0, rough: 0,
+  }
+}
+
 // 1 at the water's edge and within reach of its waves, 0 further off or higher up. `shore`
 // is the nearest lake as { away, level }, `brook` the nearest stream as { dist, width, level }.
 export function dampness(y, shore, brook) {
@@ -91,7 +110,7 @@ export const wetnessOf = ({ s, shore = () => null, brook = () => null }) => (x, 
   max(raining(s.weather) ? 1 : s.weather === 'mist' ? .35 : 0, dampness(y, shore(x, z), brook(x, z)))
 
 // What the walker of `s` stands on right now. `stand` comes from the walker itself.
-export const treadOf = ({ s, underfoot, stand, shore = () => null, brook = () => null }) => ground => {
+export const treadOf = ({ s, underfoot, stand, shore = () => null, brook = () => null, snowDepth }) => (ground, support) => {
   const floor = flooring(s)
   if (floor) {
     if (ground) { ground.kind = floor; ground.sink = 0 }
@@ -102,5 +121,19 @@ export const treadOf = ({ s, underfoot, stand, shore = () => null, brook = () =>
   const stream = brook(s.x, s.z)
   if (kind === 'brook') return tread(kind, { shoes: s.shoes, depth: stream ? stream.level - here.level : .2 }, ground)
   const damp = kind === 'stone' || kind === 'wood' || kind === 'sand' ? dampness(here.level, shore(s.x, s.z), stream) : 0
+  if (snowDepth && s.season === 3 && (softGround(kind, 3) || kind === 'gravel')) {
+    if (ground) { ground.kind = kind; ground.sink = 0 }
+    // Logs, bridges, slabs and movable things can all cover snowy land.
+    const above = here.on || here.ice || here.block || support > here.level + .01
+    const depth = above ? 0 : snowDepth(s.x, s.z)
+    const boot = snowTread(depth, s.shoes, ground)
+    if (kind !== 'stone' && kind !== 'earth' && kind !== 'gravel') return boot
+    // A dusting still lets the soles reach the slippery surface beneath.
+    const packed = tread(kind, { season: 3, shoes: s.shoes, damp })
+    if (!depth) return { ...firm, hold: packed.hold }
+    const loose = min(1, max(0, (depth - .05) / .15))
+    boot.hold = 1 / mix(1 / packed.hold, 1 / boot.hold, loose)
+    return boot
+  }
   return tread(kind, { season: s.season, shoes: s.shoes, wet, damp }, ground)
 }
