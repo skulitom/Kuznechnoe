@@ -3651,6 +3651,7 @@ async function start() {
     // A lost graphics card comes back with an empty picture, even when nobody moves.
     canvas.addEventListener('webglcontextlost', picture.clear)
     canvas.addEventListener('webglcontextrestored', () => { picture.clear(); dirty = true })
+    world.nature.snowDepth.weather(s)
     data = world.data
     H = world.H
   } else {
@@ -3671,7 +3672,7 @@ async function start() {
   const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
   player = walker(data, s, reduced, world?.H ?? H, world?.terrain, world?.handrails, world?.roof, { ...world?.nature, sitting,
     impact: aid?.impact,
-    tread: treadOf({ ...water, underfoot, stand: () => player.stand() }),
+    tread: treadOf({ ...water, underfoot, snowDepth: world?.nature.snowDepth, stand: () => player.stand() }),
     rock: world && { ...world.nature.rock,
       // Whoever is tied in has the rope at the waist, and it hangs nowhere else.
       ropes: (...at) => s.tied ? belaying.knots(...at) : ropes?.knots(...at), ropeBy: (...at) => s.tied ? belaying.stop(...at) : ropes?.by(...at),
@@ -4354,7 +4355,7 @@ async function start() {
               waterLevel: s.waterLevel,
               eyeHeight: eyeHeight(s),
               // How the ground gives way: the share of the usual pace, the depth of the boots and the hold.
-              tread: { ...player.tread, depth: s.sink, sliding: player.sliding },
+              tread: { ...player.tread, depth: s.sink, snowDepth: s.snowDepth, snowLift: s.snowLift, sliding: player.sliding },
               climbing: player.climbing,
               rock: s.climb ? { height: s.jump, hold: s.climb.hold, foot: s.climb.foot, lean: s.climb.lean, stuck: s.climb.stuck } : null,
               arms: s.arms,

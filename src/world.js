@@ -38,6 +38,8 @@ import { layMist } from './groundMist.js'
 import { precipitation } from './precipitation.js'
 import { indoors as inRoom } from './ambience.js'
 import { trackTexture } from './lakeWinter.js'
+import { snowCatch, snowField } from './snowDepth.js'
+import { snowDrifts } from './snowDrifts.js'
 import { snowView } from './snowView.js'
 import { sandPrintView } from './sandPrints.js'
 import { angelView } from './angelView.js'
@@ -54,7 +56,7 @@ import { fillBlocks, woodlandRoad } from './eastRidge.js'
 import { pathDistance, sandDistance, trailX } from './ridgeClearings.js'
 import { hollowBlocks } from './hollowPlan.js'
 import { lakeWood } from './lakeWoods.js'
-import { hikeBlocks, hikeFloor } from './hikePlan.js'
+import { hikeBlocks, hikeBoards, hikeFloor } from './hikePlan.js'
 import { hike } from './hike.js'
 import { covers, patch } from './patches.js'
 import { plantQuarryWood } from './quarryWood.js'
@@ -126,6 +128,9 @@ import { wildlifeScene } from './wildlifeScene.js'
 import { betweenHouses } from './flowerHeads.js'
 import { underRoof } from './birdPlan.js'
 import { onBackyard } from './backyardPlan.js'
+import { onExercisePad, onRink } from './centralPlan.js'
+import { onStadium } from './stadiumPlan.js'
+import { atShop } from './shopPlan.js'
 import { onShkolnayaFloor } from './shkolnayaPlan.js'
 import { plantAtlas } from './plantAtlas.js'
 import { stationFloor } from './stationPlan.js'
@@ -663,10 +668,20 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
   const showActivities = activityViews({ scene, camera, reduced, prepare: materials.prepare, floor, picker, stuckCar, climate })
-  const showSnow = snowView(scene, camera, trodden, reduced)
+  // Survey the ground below trunks and loose things. Water, decking and
+  // cleared approaches keep their own surfaces, including the lake ice.
+  const snowDepth = snowField(streams.treeGround, snowCatch({
+    trodden, walks, landKind,
+    clear: (x, z) => roofed(x, z) || onPad(x, z) || onShkolnayaFloor(x, z, .5) || onBendPaving(x, z, .5) ||
+      onRink(x, z) || onExercisePad(x, z) || onStadium(x, z, .4) || onBackyard(x, z, .4) || atShop(x, z) ||
+      hikeBoards(x, z) || trackMargin(x, z) < .5 || railLines.blocked(x, z, null, 1.1) ||
+      streams.inside(x, z, .8) || streams.inPond(x, z) || lakeAt(x, z) || lakeAt.shore(x, z)?.away < 1,
+  }))
+  const showDrifts = snowDrifts(scene, snowDepth, assets.grits, shade)
+  const showSnow = snowView(scene, camera, trodden, reduced, snowDepth)
   let showTreads
   const showSnowmen = snowmanView(scene, { reduced })
-  const showAngels = angelView(scene, { reduced, ready: model => addVisitor(model) })
+  const showAngels = angelView(scene, { reduced, snowDepth, ready: model => addVisitor(model) })
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
   const showGlass = glassView(scene, reduced, (x, y, z) => impactGround(paving, x, y, z))
@@ -750,6 +765,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     needles.material.color.setRGB(1 + 2.2 * season.value.y, 1 + .35 * season.value.y, 1 - .55 * season.value.y)
     const at = state.target
     lens.place(state, time, features)
+    showDrifts(state, camera.position)
     // On the sled the rope is in both hands, and those belong to the body.
     const wall = mode === 'walk' && !at ? state.climb : null, edge = mode === 'walk' && !at ? state.press : null
     showSnow(state, snow, !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot, showPoints?.sleeve)
@@ -763,7 +779,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     unrolling = showRopes?.(ropes.hung, camera.position, time, strung.filter(rope => rope.climber).map(rope => rope.id))
     if (strung.length) showTaut ??= tautView(scene, rock.faces)
     showTaut?.(strung, p => p.me ? p : figure(p.slot)?.position ?? p, belaying.hands)
-    if (snowmen) showSnowmen(state, snowmen, player.snowGround, mode === 'walk' ? camera.position : null, time, climate.sunRay.value, Math.min(1, sun.intensity / 2.7))
+    if (snowmen) showSnowmen(state, snowmen, mode === 'walk' ? player.snowTop : player.snowGround, mode === 'walk' ? camera.position : null, time, climate.sunRay.value, Math.min(1, sun.intensity / 2.7))
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
     showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
@@ -1076,7 +1092,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     H: floor,
     terrain: H,
     nature: {
-      brush, soil, frozen: streams.frozen,
+      brush, soil, snowDepth, frozen: streams.frozen,
       round(x, z, visit) {
         woods.each(x, z, .9, (a, b, tall, y) => visit(a, b, trunkRadius(tall), y + tall))
         posts.each(x, z, .9, (a, b, r, top) => visit(a, b, r + .19, top))
