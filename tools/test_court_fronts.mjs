@@ -70,8 +70,8 @@ function checkBalconyDoors(boxes, count) {
     const slab = boxes.find(([x, v, , width, depth, d]) =>
       d > 1 && depth === .149 && Math.abs(u - x) + w / 2 < width / 2 && Math.abs(y - h / 2 - v - depth / 2) < .01)
     assert.ok(slab, 'door meets the slab')
-    assert.ok(!boxes.some(([x, v, , width, height, d]) =>
-      height < .1 && d > .17 && d < .24 && v > y - h / 2 + .1 && v < y && Math.abs(x - u) < (w + width) / 2 - .05),
+    assert.ok(!boxes.some(([x, v, z, width, height, d]) =>
+      z < .2 && height < .1 && d > .17 && d < .24 && v > y - h / 2 + .1 && v < y && Math.abs(x - u) < (w + width) / 2 - .05),
       'no window sill across the doorway')
   }
 }
@@ -87,4 +87,20 @@ test('No. 7 has open cream frames over the brown balcony boards and an open base
   const [sheet] = end.faces
   assert.ok(sheet[0].y > sheet[1].y)
   assert.ok(end.boxes.every(([, y, , w, h]) => w < 3 || y + h / 2 < .6 || y - h / 2 > 1.2))
+})
+
+test('the trays at No. 9 rest on the projecting racks and the lean-to stands on two posts', () => {
+  const { boxes, rods } = facade(58901616, garden)
+  checkBalconyDoors(boxes, 8)
+  const trays = boxes.filter(([, , , w, h]) => w === .71 && h === .202)
+  assert.equal(trays.length, 6)
+  for (const [x, y, z, w, h, d] of trays) {
+    const supports = rods.filter(([a, b, r]) => r === .014 && Math.abs(x - a.x) < w / 2 &&
+      Math.abs(y - h / 2 - a.y - r) < .01 && a.z < z - d / 2 && b.z > z + d / 2)
+    assert.ok(supports.length >= 2)
+  }
+  const posts = rods.filter(([a, b, r]) => r === .023 && b.y - a.y > 1.5)
+  assert.equal(posts.length, 2)
+  for (const [, b] of posts) assert.ok(rods.some(([p, q, r]) => r === .019 &&
+    p.clone().lerp(q, b.z / q.z).distanceTo(b) < .001))
 })

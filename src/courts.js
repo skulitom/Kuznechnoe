@@ -143,7 +143,7 @@ export function courts(scene, assets, rod, steps) {
     function windowAt(u, n, i, width = 1.37, h = 1.55, y = 1.29 + 2.97 * n) {
       const [tile, sample] = frames[i]
       const landing = stair && doors.some(door => door.u === u)
-      const lit = (id === rail ? i !== 5 : id === seven && !landing) ? [.5, .49, .85, .86] : null
+      const lit = (id === rail ? i !== 5 : (id === seven || id === nine) && !landing) ? [.5, .49, .85, .86] : null
       wall(tile, sample, u - width / 2, width, y, y + h, .046, 3, 2, lit)
       if (id === rail) {
         // Deep red courses laid on edge beneath the white projecting sills.
@@ -230,7 +230,8 @@ export function courts(scene, assets, rod, steps) {
       box(u, y + 2.299, .057, 2.156, .096, .107, concrete)
       box(x, y + 1.163, .073, .827, 2.192, .095, 0xcfcdc1)
       box(x, y + .415, .123, .688, .499, .023, 0xadafa7)
-      box(x, y + 1.451, .123, .688, 1.432, .023, 0x48575b)
+      const pane = i === 9 ? [[330, 271], [349, 265], [349, 360], [330, 364]] : rect(331, 466, 347, 557)
+      wall(4, pane, x - .344, .688, y + .735, y + 2.167, .124, 1, 2)
       box(x - hand * .364, y + 1.032, .151, .033, .162, .068, metal)
     }
     function cornerAtSeven(u, n, w) {
@@ -240,7 +241,7 @@ export function courts(scene, assets, rod, steps) {
       const tint = top ? 0xdcd5bc : 0x9c835e
       box(u, y + .551, d, w, .945, .066, tint)
       const crop = top
-        ? [[572, 317], [742, 350], [742, 418], [572, 392]]
+        ? [[572, 331], [742, 362], [742, 418], [572, 392]]
         : [[572, 546], [742, 554], [742, 618], [572, 614]]
       wall(4, crop, u - w / 2, w, y + .09, y + 1.018, d + .036)
       for (const k of [-1, 1]) {
@@ -269,7 +270,72 @@ export function courts(scene, assets, rod, steps) {
         }
       }
     }
-    function balcony(u, n, w, style) {
+    function ironworkAtNine(u, y, w, d, bay, n) {
+      // The racks on 186276 project beyond the upright bars, low on the
+      // slab. The last one wraps the corner, even where it stands empty.
+      const paint = bay === 7 ? 0x51847b : bay === 4 ? 0x618298 : n === 1 ? 0x586f47 : 0x575852
+      const left = u - w / 2, right = u + w / 2
+      for (let i = 1; i < 18; i++)
+        box(left + i * w / 18, y + .545, d, .022, .964, .022, paint)
+      box(u, y + .119, d, w, .041, .04, paint)
+      box(u, y - .018, d + .054, w + .14, .094, .026, 0x484140)
+      if (bay === 11 || bay === 7 && n === 2) {
+        const z = d + .33
+        for (let j = 0; j <= 9; j++) {
+          const a = left + w * j / 9
+          tube([a, y + .112, d], [a, y + .112, z - .048], .014)
+          tube([a, y + .112, z - .048], [a, y + .338, z], .012)
+        }
+        for (const [v, b] of [[.12, z - .091], [.338, z]])
+          box(u, y + v, b, w + .032, .026, .026, metal)
+        if (bay === 11) {
+          for (let j = 0; j <= 5; j++) {
+            const b = d * j / 5
+            tube([right, y + .117, b], [right + .289, y + .338, b], .013)
+          }
+          box(right + .289, y + .338, d / 2, .026, .025, d + .017, metal)
+        }
+        if (n === 2) {
+          for (let i = 0; i < 3; i++) {
+            const a = u + (i - 1) * .764
+            box(a, y + .234, d + .15, .71, .202, .21, i === 1 ? 0x584436 : 0x82684c)
+            box(a, y + .326, d + .15, .738, .034, .236, 0x988066)
+            if (bay === 7 || i === 0) for (let j = 0; j < 5; j++) {
+              const h = y + .387 + .061 * Math.sin(7 * j + i)
+              box(a + .123 * (j - 2), h, d + .16, .139, .181, .153, j % 2 ? 0x718549 : 0x465c39)
+            }
+          }
+        }
+      }
+      if (bay === 4 && n === 2) {
+        // Shallow corrugated lean-to on the blue upper balcony.
+        const roof = (x, z) => local(x, y + 2.81 - .239 * z, z)
+        solid.face([roof(left - .1, 0), roof(left - .1, 1.19), roof(right + .1, 1.19), roof(right + .1, 0)], 0x695243)
+        for (const x of [left, right]) rod(local(x, y + 1.025, d), roof(x, d), .023, paint)
+        for (let i = 0; i <= 10; i++) {
+          const x = left + i * w / 10
+          rod(roof(x, 0), roof(x, 1.19), .019, 0x897464)
+        }
+        box(u, y + 2.492, 1.177, w + .205, .073, .042, 0x493a34)
+      }
+      if (bay === 7 && n === 2) {
+        // Laundry folded over the turquoise rail, clear of the planters.
+        for (const [offset, width, drop, colour] of [[-.802, .54, .52, 0xc9c8ce], [-.194, .34, .29, 0xcfa55c], [.395, .64, .465, 0xe4e0d8]]) {
+          const a = u + offset
+          box(a, y + 1.075, d, width, .036, .112, colour)
+          for (const k of [-1, 1]) {
+            const bottom = 1.06 - drop * (k === 1 ? 1 : .82)
+            const point = (x, h, dz) => local(a + x * width, y + h, d + k * dz)
+            for (let j = 0; j < 4; j++) {
+              const t = j / 4 - .5
+              const hem = i => point(t + i / 4, bottom + .018 * ((i + j) % 2), .068 + .033 * ((i + j) % 2))
+              solid.face([hem(0), hem(1), point(t + .25, 1.06, .051), point(t, 1.06, .051)], colour)
+            }
+          }
+        }
+      }
+    }
+    function balcony(u, n, w, style, bay) {
       const y = 0.56 + 2.97 * n,
         iron = style === 'iron',
         d = iron ? 0.95 : 1.15
@@ -282,6 +348,7 @@ export function courts(scene, assets, rod, steps) {
         for (let j = 1; j <= 5; j++) box(a, y + 0.55, (d * j) / 5, 0.029, 0.98, 0.029, metal)
       }
       box(u, y + 1.04, d, w + 0.076, 0.057, 0.068, metal)
+      if (id === nine && bay != null) return ironworkAtNine(u, y, w, d, bay, n)
       if (style === 'green') {
         box(u, y + 0.49, d, w, 0.78, 0.06, n === 2 ? 0x486448 : 0x557459)
         for (let j = 1; j < 14; j++)
@@ -717,14 +784,13 @@ export function courts(scene, assets, rod, steps) {
           const u = ((j + 0.727) * L) / (count + 0.45)
           const stack = levels === 3 ? [0, 4, 7, 11].includes(j) : j % 5 === 2
           for (let n = 0; n < levels; n++) {
-            if (id === seven && stack && n) balconyDoor(u, n, j % 2 ? -1 : 1, 9 + (n + j) % 2)
+            if (levels === 3 && stack && n) balconyDoor(u, n, j % 2 ? -1 : 1, 9 + (n + j) % 2)
             else {
-              const frame = id === seven
-                ? (!n && j < 2 ? 12 : [0, 9, 3, 10, 2, 1, 8][(j * 3 + n * 4) % 7])
-                : 8 + ((j + n) % 4)
-              windowAt(u, n, frame, stack ? 1.73 : 1.31)
+              const sequence = id === seven ? [0, 9, 3, 10, 2, 1, 8] : [1, 8, 10, 3, 0, 9, 2]
+              const frame = id === seven && !n && j < 2 ? 12 : sequence[(j * 3 + n * 4) % sequence.length]
+              windowAt(u, n, id === five ? 8 + (j + n) % 4 : frame, stack ? 1.73 : 1.31)
             }
-            if (stack && n) balcony(u, n, id === seven ? 3.06 : 2.57, id === seven ? 'boarded' : 'iron')
+            if (stack && n) balcony(u, n, id === seven ? 3.06 : 2.57, id === seven ? 'boarded' : 'iron', j)
           }
         }
         pipe(0.29)
@@ -732,33 +798,16 @@ export function courts(scene, assets, rod, steps) {
         pipe(L - 0.28)
         if (id === nine) {
           // Satellite dish visible between the south balcony stacks in 186276.
-          const u = L - 8.37
-          tube([u, 3.96, 0.03], [u, 4.13, 0.63], 0.027)
-          const point = (t) =>
-            local(u + 0.337 * Math.cos(t), 4.277 + 0.34 * Math.sin(t), 0.636 - 0.111 * Math.sin(t))
+          const u = L * 8.36 / (count + .45), y = 3.191
+          box(u, y - .186, .074, .141, .336, .115, metal)
+          tube([u, y - .272, .108], [u, y - .037, .599], .031)
+          const point = t =>
+            local(u + .337 * cos(t), y + .34 * Math.sin(t), .636 - .111 * Math.sin(t))
           for (let j = 0; j < 22; j++)
-            solid.face(
-              [point((j * Math.PI) / 11), point(((j + 1) * Math.PI) / 11), local(u, 4.277, 0.57)],
-              0xd9d7d2,
-              null,
-              [0, 1, 2],
-            )
-          tube([u, 4.03, 0.65], [u, 4.17, 1.02], 0.018)
-          tube([u, 4.17, 1.02], [u, 4.2, 0.947], 0.045, 0x969591)
-          for (let i = 0; i < 3; i++) {
-            const x = L - 0.98 - i * 1.04
-            box(x, 4.37, 0.865, 0.66, 0.165, 0.21, 0x77624a)
-            for (let j = 0; j < 6; j++)
-              box(
-                x - 0.24 + j * 0.094,
-                4.53 + 0.077 * Math.sin(j * 7 + i),
-                0.859,
-                0.114,
-                0.209,
-                0.159,
-                j % 2 ? 0x718549 : 0x465c39,
-              )
-          }
+            solid.face([point(j * Math.PI / 11), point((j + 1) * Math.PI / 11), local(u, y, .57)],
+              0xd9d7d2, null, [0, 1, 2])
+          rod(point(-Math.PI / 2), local(u, y - .107, 1.02), .018, metal)
+          tube([u, y - .107, 1.02], [u, y - .077, .947], .045, 0x969591)
         }
       }
       return true
