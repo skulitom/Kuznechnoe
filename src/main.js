@@ -3952,6 +3952,7 @@ async function start() {
     if (muted !== undefined && !menuOpen())
       tell(sign([muted ? VolumeX : Volume2], muted ? tr('Звуки игры выключены', 'Game sounds off') : tr('Звуки игры включены', 'Game sounds on')), 1400)
   }, () => walkEye() + s.jump, underfoot, world?.puddles, onFoot() && {
+    pickerPose: world.picker?.pose, reduced,
     covered: () => document.hidden || modal.open || menuOpen() || !!el('loading'),
     caption(who, words) {
       const label = el('grandmaCaption')
@@ -4711,7 +4712,7 @@ async function start() {
         season: seasons[s.season],
         labels: s.labels,
         ...(grandma && { grandma: { ...s.grandma, offer: prompt.shown?.kind === 'grandma' ? prompt.shown.what : null, cloth: bag.kerchief || null } }),
-        ...(world?.picker?.pose.visible && { picker: { item: world.picker.pose.item, pointing: world.picker.pose.point > .95 } }),
+        ...(world?.picker?.pose.visible && { picker: { item: world.picker.pose.item, pointing: world.picker.pose.point > .95, speaking: world.picker.pose.speaking } }),
         ...(strands && { strand: { power: !!s.strandPower, bridge: !!s.strandSpan, survey: !!s.surveyOn, pulse: !!s.quarryPulse, latch: !!s.strandLatch, opened: !!s.foldOpen, on: !!s.foldOn, reeling: player.reeling, target: prompt.shown?.kind === 'strand' ? prompt.shown.what.act : null } }),
         ...(mapper && { dial: { mine: s.dial ?? -1, shared: dial.level() }, mapper: { mine: !!s.mapper, opens: canMap(), squares: mapper.squares } }),
         overcast: !!s.overcast,

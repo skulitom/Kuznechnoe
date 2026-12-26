@@ -176,7 +176,7 @@ export function pickerView(scene, ground, prepare) {
     const { at, item } = pose
     man.position.set(at.x, pose.y, at.z)
     man.rotation.y = pose.yaw
-    man.userData.pose(pose.time, pose.interest, pose.point, !!item)
+    man.userData.pose(pose.time, pose.interest, pose.point, !!item, pose.speaking)
     post.position.set(at.board.x, ground(at.board.x, at.board.z), at.board.z)
     post.rotation.y = at.yaw
     const key = [s.season, s.timeOfDay, s.weather, item, s.foldOn, s.surveyOn, english].join()

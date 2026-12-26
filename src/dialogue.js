@@ -20,7 +20,7 @@ function speaking(samples, rate, time) {
 
 // A reply replaces a greeting, never the other way round. The actor, words,
 // take and button all belong to the same turn, even during a slow download.
-export function dialogue(s, decode, output, { covered, caption }) {
+export function dialogue(s, decode, output, { covered, caption, pickerPose, reduced }) {
   const cache = new Map()
   let turn, waves = 0, help = 0
   function stopAudio() {
@@ -30,7 +30,7 @@ export function dialogue(s, decode, output, { covered, caption }) {
     gain.gain.setTargetAtTime(0, t, .007)
     source.stop(t + .045)
     turn.audio = null
-    if (turn.at === s.grandma && turn.at) turn.at.speaking = 0
+    if (turn.face) turn.face.speaking = 0
   }
   function stop() {
     if (!turn) return
@@ -81,7 +81,7 @@ export function dialogue(s, decode, output, { covered, caption }) {
     else gain.connect(master)
     const start = context.currentTime
     line.audio = { context, source, gain, pan, offset, start, duration }
-    if (line.at && !line.picker) line.audio.samples = buffer.getChannelData(0)
+    if (line.face) line.audio.samples = buffer.getChannelData(0)
     place(line)
     source.start(start, offset, duration)
     line.until = performance.now() + duration * 1000 + (line.button ? 0 : 450)
@@ -91,7 +91,8 @@ export function dialogue(s, decode, output, { covered, caption }) {
     if (!button && turn && (turn.button || aside.has(key))) return
     const picker = Object.hasOwn(pickerLines, key)
     const at = button ? null : picker ? watchPost(s.season) : s.grandma
-    const line = { at, picker, button, english }
+    const face = reduced || button ? null : picker ? pickerPose : s.grandma
+    const line = { at, face, picker, button, english }
     if (!present(line)) return
     if (key === 'wave') key = greetings[waves++ % greetings.length]
     if (key === 'help') key = dressings[help++ % dressings.length]
@@ -113,7 +114,7 @@ export function dialogue(s, decode, output, { covered, caption }) {
       stop()
       return true
     }
-    const { audio, at } = turn
+    const { audio, face } = turn
     if (!audio) return false
     const elapsed = audio.context.currentTime - audio.start
     if (elapsed >= audio.duration) {
@@ -122,7 +123,7 @@ export function dialogue(s, decode, output, { covered, caption }) {
     }
     place(turn)
     if (!audio.samples) return false
-    at.speaking = speaking(audio.samples, audio.source.buffer.sampleRate, audio.offset + elapsed)
+    face.speaking = speaking(audio.samples, audio.source.buffer.sampleRate, audio.offset + elapsed)
     return true
   }
   return { speak, step, mute, stop, get playing() { return !!turn?.audio } }

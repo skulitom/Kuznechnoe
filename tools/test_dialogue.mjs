@@ -11,10 +11,10 @@ import { watchPost } from '../src/pickerPlan.js'
 test.afterEach(() => { if (english) toggleLanguage() })
 const ready = () => new Promise(resolve => setImmediate(resolve))
 
-function visit(load) {
+function visit(load, reduced = false) {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, season: 1, grandma: { visible: true, x: 1, z: 0 } }
   const files = [], starts = [], stops = []
-  const room = { open: false, muted: false }
+  const room = { open: false, muted: false, picker: {} }
   const context = {
     currentTime: 10,
     createGain: () => ({ gain: { setTargetAtTime() {} }, connect() {} }),
@@ -32,10 +32,11 @@ function visit(load) {
     return decoded
   }
   const player = dialogue(s, decode, () => !room.muted && { context }, {
+    pickerPose: room.picker, reduced,
     covered: () => room.open,
     caption(who, text) { room.who = who; room.text = text },
   })
-  return { ...player, player, s, files, room, starts, stops, context, samples }
+  return { ...player, s, files, room, starts, stops, context, samples }
 }
 
 test('each recording contains ordered, separate, named takes with text in both languages', () => {
@@ -107,6 +108,25 @@ test('the chosen language and character determine both the audio and subtitles',
   assert.equal(room.text, tr(...pickerLines.pickerPair))
   assert.deepEqual(files, ['grandma-en', 'picker-en', 'picker-ru'])
   assert.deepEqual(starts.at(-1), [10, ...dialogueTakes.ru.pickerPair])
+})
+
+test('only the visible speaker moves, and reduced motion keeps both still', async () => {
+  for (const reduced of [true, false]) {
+    const { s, room, speak, step, samples, stop } = visit(undefined, reduced)
+    samples.fill(.18)
+    speak('wave')
+    await ready()
+    step()
+    assert.equal(!!s.grandma.speaking, !reduced)
+    Object.assign(s, watchPost(s.season))
+    speak('pickerDevice')
+    await ready()
+    step()
+    assert.equal(!!s.grandma.speaking, false)
+    assert.equal(!!room.picker.speaking, !reduced)
+    stop()
+    assert.equal(!!room.picker.speaking, false)
+  }
 })
 
 test('muting keeps captions, and a delayed download never starts in another room or on a map', async () => {

@@ -411,7 +411,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     return context.decodeAudioData(await response.arrayBuffer())
   }
   const foley = walkFoley(decode)
-  const voices = subtitles && dialogue(state, decode, () => active && volume > 0 && { context, master }, subtitles)
+  const voices = subtitles ? dialogue(state, decode, () => active && volume > 0 && { context, master }, subtitles) : null
   let rumble, shot, report, cycle
   // Walls take the top off a far-off sound. Ease through doorways.
   function muffle({ gain, filter, level, cutoff = 3800 }, outside, glide = .11) {

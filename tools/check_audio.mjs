@@ -23,6 +23,8 @@ import { catRows, catTake } from '../src/catVoice.js'
 import { fireworkRows, fireworkTake } from '../src/fireworkAudio.js'
 import { bandpass, dice, limited, limitRange } from '../src/synth.js'
 import { recordings } from '../src/tapeMusic.js'
+import { dialogueTakes } from '../src/dialogueTakes.js'
+import { pickerLines } from '../src/pickerLines.js'
 
 const town = eastMap(JSON.parse(readFileSync('dist/geo/town.json')))
 const mix = natureMap(town), humsAt = humMap(town), underfoot = footing(town)
@@ -85,6 +87,25 @@ for (let i = 0; i < snowSlots; i++) {
   for (const s of step) snowPeak = Math.max(snowPeak, Math.abs(s))
 }
 console.log(snowSlots, 'snow contacts checked, peak', decibels(snowPeak), 'dBFS')
+
+// Every line is started and stopped independently, including when replayed
+// in the phone. Check the actual boundaries after decoding the Pages files.
+for (const [language, lines] of Object.entries(dialogueTakes)) {
+  for (const actor of ['grandma', 'picker']) {
+    const samples = decode(actor + '-' + language, 1)
+    for (const [key, [offset, seconds]] of Object.entries(lines)) {
+      if (Object.hasOwn(pickerLines, key) !== (actor === 'picker')) continue
+      const start = Math.round(rate * offset), length = Math.round(rate * seconds)
+      const line = samples.subarray(start, start + length)
+      const name = language + ' ' + key
+      assert.equal(line.length, length, name)
+      const rms = Math.sqrt(line.reduce((sum, v) => sum + v * v, 0) / length)
+      assert.ok(rms > .05 && rms < .14 && line.every(v => Math.abs(v) < .95), name + ' voice level')
+      assert.ok(Math.abs(line[0]) + Math.abs(line.at(-1)) < .002, name + ' voice boundary')
+    }
+  }
+  console.log(language, Object.keys(lines).length, 'spoken lines checked')
+}
 
 function measureLayer(name) {
   const samples = decode(name, 2)

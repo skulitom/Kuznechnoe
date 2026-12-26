@@ -108,6 +108,26 @@ function fieldCoat() {
   return finish()
 }
 
+// The lower lip carries the beard down. Lift the roots of the moustache
+// slightly while its curled tips stay in place.
+function whiskers(open) {
+  const { oval, finish } = pieces()
+  for (const s of sides) {
+    for (let i = 0; i < 3; i++)
+      oval(i === 1 ? silver : hair, s * (.065 + i * .019), .045 + i * .005 + .002 * open, .166 - i * .014,
+        .078, .033, .036, s * (i * .32 - .43 - .03 * open), 14)
+  }
+  const lip = oval(0x834331, 0, .022 - .005 * open, .143, .04 - .006 * open, .006 + .01 * open, .023, 0, 16)
+  const { position, color } = lip.attributes
+  const inside = new T.Color(0x44232a)
+  for (let i = 0; i < position.count; i++) {
+    position.setY(i, position.getY(i) + 2 * position.getX(i) ** 2)
+    if (position.getZ(i) > .161) inside.toArray(color.array, 3 * i)
+  }
+  oval(silver, 0, -.008 - .011 * open, .123 - .003 * open, .054, .038, .034)
+  return finish()
+}
+
 function face() {
   const { oval, rod, wire, ring, turn, finish } = pieces()
   oval(hair, 0, .132, -.025, .167, .165, .156, 0, 18)
@@ -121,14 +141,9 @@ function face() {
     ring(dark, s * .064, .142, .172, .052, .0065)
     oval(silver, s * .066, .201, .139, .055, .017, .025, s * .24)
     oval(hair, s * .075, .206, .124, .063, .015, .022, s * .33)
-    // Two swept fans with tips kicked up at the ends.
-    for (let i = 0; i < 3; i++)
-      oval(i === 1 ? silver : hair, s * (.065 + i * .019), .045 + i * .005, .166 - i * .014, .078, .033, .036, s * (i * .32 - .43), 14)
     rod(silver, [s * .11, .051, .145], [s * .206, .115, .121], .032, .002)
   }
   wire(dark, .006, [-.016, .155, .175], [0, .162, .18], [.016, .155, .175])
-  oval(0x834331, 0, .022, .143, .042, .016, .023)
-  oval(silver, 0, -.008, .123, .054, .038, .034)
   oval(0xe99775, 0, .098, .183, .05, .043, .053, 0, 16)
   // A sloping woollen cap, turned up round the ears.
   turn(0xa94424, 0, .21, -.013, [[.132, 0], [.188, .014], [.202, .055], [.18, .097], [.109, .126], [0, .137]], .97, 22)
@@ -143,7 +158,11 @@ function face() {
     const x = .071 + i * .011
     rod(yellow, stitch(x, .251, .196), stitch(x + .006, .268, .2), .0027, .0027, 5)
   }
-  return finish()
+  const still = finish(), head = mergeGeometries([still, whiskers(0)])
+  const open = head.attributes.position.clone()
+  open.array.set(whiskers(1).attributes.position.array, still.attributes.position.array.length)
+  head.morphAttributes.position = [open]
+  return head
 }
 
 function eyes() {
@@ -218,11 +237,12 @@ export function pickerModel() {
     }
   }
   const listen = arm(1), indicate = arm(-1)
-  function pose(seconds, interest = 0, point = 0, receiving = false) {
+  function pose(seconds, interest = 0, point = 0, receiving = false, speaking = 0) {
     const idle = 1 - max(interest, point), breath = sin(seconds * 2.1)
     const lift = idle * (receiving ? 1 : T.MathUtils.smoothstep(sin(seconds * 1.13), -.58, .4))
     body.rotation.x = .21 + .09 * interest + .013 * breath
     head.rotation.set(-body.rotation.x + idle * (.39 - .32 * lift) - .072 * interest, .31 * (idle - lift), -.19 * lift + .04 * interest)
+    head.morphTargetInfluences[0] = T.MathUtils.clamp(speaking, 0, 1)
     gaze.scale.y = (1 + .2 * interest) * (sin(seconds * 1.57 + .23 * sin(seconds * 2.8)) > .998 ? .1 : 1)
     listen(.207 + .096 * lift, .415 + .191 * lift + .007 * breath, .407 - .282 * lift, -.17, .06 * lift)
     indicate(-.286 + .066 * point, .031 + .557 * point, .22 + .373 * point, 1.06 * (1 - point) - body.rotation.x, .14 * (1 - point))
