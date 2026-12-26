@@ -17,7 +17,10 @@ Start with the feature module when changing a single rule.
 | A shared view | [walkLink.js](../src/walkLink.js) reads and writes the view. [conditions.js](../src/conditions.js) handles weather and time. [gameMode.js](../src/gameMode.js) chooses the game and save keys. | `npm test -- walk_link games saved_town` |
 | Mouse capture, swipes or field of view | [mouseLook.js](../src/mouseLook.js) filters movement and sets the walking lens. | `npm test -- mouse_look` |
 | Inventory slots and phone progress | [pocket.js](../src/pocket.js) saves progress and slot assignments. [items.js](../src/items.js) lists what the player carries. | `npm test -- pocket items` |
-| Movement and collisions | Start at `walker` in [walk.js](../src/walk.js), then follow the relevant building plan. | `npm test -- stairs rooms` for the flat |
+| Movement and collisions | Start at `walker` in [walk.js](../src/walk.js), then follow the relevant building plan. | `npm test -- flat stairs rooms` for the flat |
+| Cats on a walk | [cats.js](../src/cats.js) handles encounters and [catPaths.js](../src/catPaths.js) defines routes. | `npm test -- cat_walk` |
+| Snowballs and tracks | [snowPlay.js](../src/snowPlay.js) handles picking up, throwing and leaving marks in the snow. | `npm test -- snow` |
+| Weather, light and ambient sound | [conditions.js](../src/conditions.js) reads preferences, [atmosphere.js](../src/atmosphere.js) sets light and [ambience.js](../src/ambience.js) mixes sound. | `npm test -- conditions` |
 | Which action **E** selects | `offer` in [main.js](../src/main.js) passes candidates to [offers.js](../src/offers.js). Check both the prompt in `syncDoor` and the action in `interact`. | `npm test -- heavy` plus the feature suite |
 | Plot boundaries | [allotmentPlan.js](../src/allotmentPlan.js) turns shared fence shapes into obstacles. Each street plan decides which fences block movement. | `npm test -- almaz garden_streets shkolnaya tsentralnaya_homes` |
 | Wildlife reacting to walkers | [walkerPace.js](../src/walkerPace.js) estimates speed. Each group keeps its own history and decides how to react. | `npm test -- animals birds dragonflies insects snakes` |
@@ -30,11 +33,11 @@ Start with the feature module when changing a single rule.
 2. [stairPlan.js](../src/stairPlan.js) uses the clearance to check movement. [casements.js](../src/casements.js) handles looking at a window and opening it.
 3. [flatWindows.js](../src/flatWindows.js) draws the moving parts. If a sash changes shape, check both the visible window and the space a walker can cross.
 
-Find the callers, then run just the window cases in the larger movement suite.
+Find the callers, then run just the window cases in the flat suite.
 
 ```sh
 rg -l 'windowSash\.js|casements\.js' src tools
-npm test -- walk "--test-name-pattern=window|sash"
+npm test -- flat "--test-name-pattern=window|sash"
 ```
 
 After moving modules, run `npm test -- start`. It checks static relative JavaScript imports and re-exports,
@@ -51,7 +54,8 @@ to check that the view and floor survive. [test_walk_link.mjs](../tools/test_wal
 
 ## Reuse the test helpers
 
-- For roads and buildings, `readTown()` in [townData.mjs](../tools/townData.mjs) loads a fresh map with the same corrections the page applies. Use [land.mjs](../tools/land.mjs) when you also need the graded terrain and climbing surfaces.
+- [townData.mjs](../tools/townData.mjs) provides a fresh corrected map with `readTown()` and an independent height grid with `readHeights()`. Use [land.mjs](../tools/land.mjs) for graded terrain and climbing surfaces.
+- For page imports in Node, use `installPageImports()` from [pageParts.mjs](../tools/pageParts.mjs) before importing a module that loads CSS. [test_group_page.mjs](../tools/test_group_page.mjs) shows how to use `installWalkPage()` for a shared walk with a simulated network.
 - For canvas drawing in Node, call `installCanvas()` from [pageParts.mjs](../tools/pageParts.mjs). Importing the helper alone leaves browser globals untouched.
 - For timer-driven cases, use `const { test } = ownTime()` from [ownTime.mjs](../tools/ownTime.mjs). See [test_saved_town.mjs](../tools/test_saved_town.mjs) for an example.
 - For browser tests follow [the pointer safeguards](../AGENTS.md#browser-tests-must-leave-the-users-mouse-and-keyboard-alone), including `ignore_real_mouse(page)` before navigation.
