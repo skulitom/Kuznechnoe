@@ -512,9 +512,12 @@ def grocery(mobile=False):
     p.evaluate("location.hash='walk=61.11395299,29.87504886,233,0,66'")
     p.wait_for_function("(s=>s.mode==='walk'&&Math.abs(s.heading-233)<.01)(JSON.parse(render_game_to_text()))")
     assert shop() == {'inside': False, 'door': 1, 'action': 'close'}, shop()
+    # The paving is drawn ten centimetres below the floor of the shop. Until it has been measured the
+    # walker stands lower, so how high the step is depended on how fast the computer was.
+    stand()
     road = state()['elevation']
     walk_key('w', 5.3)
-    assert shop()['inside'] and .15 < state()['elevation'] - road < .35, state()
+    assert shop()['inside'] and .05 < state()['elevation'] - road < .2, (road, state())
     assert p.locator('#address').inner_text() in ('Продукты у станции', 'Station grocery')
     shot(prefix + 'grocery')
     start = state()
