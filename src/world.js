@@ -106,9 +106,8 @@ import { outcropStones } from './outcropStones.js'
 import { cullCells, hazeCells } from './cellMeshes.js'
 import { ridgeCulling } from './ridgeCulling.js'
 import { drawStretches } from './stretches.js'
-import { breathe, frameBudget, inSlices, inTurns, stepwise } from './frameBudget.js'
+import { breathe, inSlices, inTurns, stepwise } from './frameBudget.js'
 import { keepOnCard } from './onCard.js'
-import { quickSheets } from './sheetUpload.js'
 import { cutExcavation, ruinsLocal, ruinsZone, trackMargin, trail as ruinsTrail, wallDistance } from './forestPlan.js'
 import { camps } from './firePlan.js'
 import { meadow } from './meadow.js'
@@ -138,6 +137,7 @@ import { campLogs, hearthView } from './hearthView.js'
 import { cairns } from './cairns.js'
 import { cairnRadius, tops } from './summitPlan.js'
 import { thickets } from './thickets.js'
+import { worldRenderer, worldLights, frameSizing } from './worldRenderer.js'
 import { worldCamera, screenQueries } from './worldCamera.js'
 import { wildlifeScene } from './wildlifeScene.js'
 import { betweenHouses } from './flowerHeads.js'
@@ -179,7 +179,7 @@ import { gritTexture } from './grit.js'
 import { barkTexture, branchAtlas } from './branchAtlas.js'
 import { neighbourhoodCats } from './cats.js'
 import { solidHouses } from './solidHouses.js'
-import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
+import { skipEmpty } from './stillScene.js'
 import { orderDrawing } from './drawOrder.js'
 import { drawAgain } from './sameAgain.js'
 import { foodPhotos } from './foodModel.js'
@@ -207,26 +207,8 @@ slimText(T.ShaderChunk)
 // `misty` says whether the visit begins with mist on the ground. `places` are where it begins and where
 // it is likely to go on, as far as that is known.
 export async function createWorld(canvas, townData, progress, misty = false, places = [], calm = false) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-  // Reading the error logs of two hundred programs back from the graphics card holds up the
-  // first frame. The site test asks for them, so a broken shader still fails before release.
-  renderer.debug.checkShaderErrors = !import.meta.env?.PROD || !!window.checkShaders
-  const gl = renderer.getContext(),
-    debug = gl.getExtension('WEBGL_debug_renderer_info')
-  quickSheets(gl)
-  const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
-  const coarse = matchMedia('(pointer:coarse)').matches, small = software || coarse
-  const sharpest = () => Math.min(devicePixelRatio, small ? 1.6 : 1.75)
-  // Give the canvas its size while the graphics card has nothing else to do. Later on
-  // the page would have to wait for everything that has been sent there by then.
-  renderer.setDrawingBufferSize(innerWidth, innerHeight, software ? 0.55 : sharpest())
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(48, 1, 0.5, 6300)
-  // The world frame never moves. Let each animated child update its own
-  // transform without forcing every fixed mesh to multiply by identity.
-  scene.matrixAutoUpdate = false
-  const drawNear = skipStill(scene)
-  skipHidden(camera)
+  const display = worldRenderer(canvas)
+  const { renderer, gl, scene, camera, drawNear, small, software, coarse } = display
   const { geography, statue, woodland, july } = landFiles(townData, progress.fetching)
   const images = worldPictures({ software, coarse, memory: navigator.deviceMemory, fetching: progress.fetching })
   const { assets, grass, coast, cover } = images
@@ -269,27 +251,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   assets.bog.needsUpdate = true
   const H = sampler(raw)
   const season = { value: new T.Vector3() }
-  scene.fog = new T.FogExp2(new T.Color(0.69, 0.81, 0.87), 0.00041)
-  const ambient = new T.HemisphereLight(0xe4efff, 0xbebdb7, 1.38)
-  const sun = new T.DirectionalLight(0xffeac9, 2.72)
-  sun.position.set(-580, 530, 300)
-  sun.castShadow = true
-  sun.shadow.mapSize.setScalar(small ? 1024 : 4096)
-  Object.assign(sun.shadow.camera, { left: -900, right: 900, top: 900, bottom: -900, near: 10, far: 2250 })
-  sun.shadow.normalBias = 0.28
-  sun.shadow.bias = -0.00014
-  // Three draws the shadows as distances and as colours, and only ever looks at the distances.
-  // Let the colours take as little room on the graphics card as they can.
-  const { updateMatrices } = sun.shadow
-  sun.shadow.updateMatrices = function (light, camera) {
-    this.map.texture.format = T.RedFormat
-    updateMatrices.call(this, light, camera)
-  }
-  renderer.shadowMap.enabled = !software
-  renderer.shadowMap.type = T.PCFShadowMap
-  renderer.shadowMap.autoUpdate = false
-  renderer.shadowMap.needsUpdate = true
-  scene.add(ambient, sun, sun.target)
+  const { sun, ambient, updateShadows } = worldLights(display)
   const overcast = { value: 0 }
   const climate = atmosphere(shadowSheet, calm)
   const dome = sky(scene, overcast, season, climate)
@@ -795,13 +757,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   let streetView
   const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
-  const budget = frameBudget(sharpest())
-  let tick = 0, drawnTick = 0, movingWindows = false, frameTime
-  if (!software) requestAnimationFrame(function count(time) {
-    tick++
-    frameTime = time
-    requestAnimationFrame(count)
-  })
+  const { beginFrame, resize } = frameSizing(display, lake)
+  let movingWindows = false
   // The panorama comparison supplies only the camera state and time.
   function render(state, time, features = {}) {
     const {
@@ -809,11 +766,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       gathered, drifting, hearth, finds, snow, snowmen, angels, sledding, treads,
       points, heavy, toys, ropes, belaying, loose,
     } = features
-    if (tick !== drawnTick) {
-      if (budget.frame(tick === drawnTick + 1, frameTime)) resize()
-      drawnTick = tick
-    }
-    const { x, z, r, mode } = state
+    beginFrame()
+    const { x, z, mode } = state
     wind(time)
     breeze.value = reduced ? 0 : time
     flow.time = time
@@ -950,18 +904,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     youngGrass(camera)
     knollGrass?.(camera)
     if (refreshTrees(camera, renderer)) renderer.shadowMap.needsUpdate = true
-    const span = r > 520 ? 1040 : r > 175 ? 480 : 205
-    if (
-      sunMoved ||
-      Math.hypot(sun.target.position.x - x, sun.target.position.z - z) > span * 0.36 ||
-      span !== sun.shadow.camera.right
-    ) {
-      sun.position.copy(climate.sunRay.value).multiplyScalar(1179).add(new T.Vector3(x, 0, z))
-      sun.target.position.set(x, 0, z)
-      Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span })
-      sun.shadow.camera.updateProjectionMatrix()
-      renderer.shadowMap.needsUpdate = true
-    }
+    updateShadows(state, sunMoved, climate.sunRay.value)
     trail.visible = !!at && !at.foot
     thread.visible = !!at && at.foot
     reeds(breeze.value, camera.position.x, camera.position.z)
@@ -1013,13 +956,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     yield
     return [snow, showAngels.furnish(), snowmen, camera, showPoints.group, showSplash.group, showToys.group, showLines.group, showTreads.group]
   })
-  function resize() {
-    // setPixelRatio resizes the canvas too. Change both at once.
-    renderer.setDrawingBufferSize(innerWidth, innerHeight, software ? 0.55 : budget.fit(sharpest()))
-    camera.aspect = innerWidth / innerHeight
-    camera.updateProjectionMatrix()
-    lake.refresh()
-  }
   resize()
   await gather()
   // The rooms and the visitors join it later and ask for their programs themselves.

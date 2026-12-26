@@ -13,6 +13,7 @@ import { cell, usedParts } from './usedPhotos.mjs'
 import { gaps } from './solidWalls.mjs'
 import { layouts, unpack } from '../src/dataPack.js'
 import { maskPath, masks, piece, pieceAt, pieces, texturePath } from '../src/sceneAssets.js'
+import { worldLights } from '../src/worldRenderer.js'
 import { grassTiles } from '../src/cutGrass.js'
 import { batchBox, billboards, billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
 import { ridgeCulling, ridgeHorizon } from '../src/ridgeCulling.js'
@@ -125,15 +126,38 @@ test('the grey maps of the land go to the graphics card with one number for each
 })
 
 test('three looks at the distances of the shadows and never at their colours, which take one byte', () => {
-  assert.match(readFileSync('src/world.js', 'utf8'), /this\.map\.texture\.format = T\.RedFormat/)
-  const sun = new T.DirectionalLight(), map = sun.shadow.map = new T.WebGLRenderTarget(4, 4)
-  sun.castShadow = true
-  map.texture.format = T.RedFormat
+  const { sun } = worldLights({ scene: new T.Scene(), renderer: { shadowMap: {} } })
+  const map = sun.shadow.map = new T.WebGLRenderTarget(4, 4)
   map.depthTexture = new T.DepthTexture(4, 4)
+  sun.shadow.updateMatrices(sun)
+  assert.equal(map.texture.format, T.RedFormat)
   const lights = new WebGLLights({ has: () => true })
   lights.setup([sun])
   assert.equal(lights.state.directionalShadowMap[0], map.depthTexture)
   assert.match(T.ShaderChunk.shadowmap_pars_fragment, /SHADOWMAP_TYPE_PCF \)\s+uniform sampler2DShadow directionalShadowMap/)
+})
+
+test('the sun reuses nearby shadows until a change in light, distance or zoom', () => {
+  const shadowMap = {}
+  const { sun, updateShadows } = worldLights({ scene: new T.Scene(), renderer: { shadowMap }, small: true })
+  assert.equal(sun.shadow.mapSize.x, 1024)
+  assert.equal(shadowMap.autoUpdate, false)
+  const update = (x, r, moved = false) => {
+    shadowMap.needsUpdate = false
+    updateShadows({ x, z: 30, r }, moved, new T.Vector3(0, 1, 0))
+    return shadowMap.needsUpdate
+  }
+  assert.ok(update(0, 100))
+  assert.equal(sun.shadow.camera.right, 205)
+  assert.ok(!update(70, 100))
+  assert.ok(update(75, 100))
+  assert.deepEqual(sun.position.toArray(), [75, 1179, 30])
+  assert.ok(update(75, 100, true))
+  assert.ok(update(75, 200))
+  assert.equal(sun.shadow.camera.right, 480)
+  assert.ok(update(75, 600))
+  assert.equal(sun.shadow.camera.right, 1040)
+  assert.ok(!update(75, 600))
 })
 
 test('the leaves keep their shapes, and nothing uses the colours that the build leaves out', async () => {
