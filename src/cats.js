@@ -172,7 +172,7 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
   const c = living({ ...home, lighting: catLighting(), move, leave, told, follow: hear, petted, standing }, roll)
   let link, direction, along, remaining, rest, close, speed, yawRate
   // Friends on one walk count along, so their cats choose the same way.
-  let choices = Math.floor(1e6 * Math.random()), haste = 0, next, astray = 0
+  let choices = Math.floor(1e6 * Math.random()), haste = 0, next
   const random = given ?? (() => chance(index * 7919 + choices++))
   // Off the path: a visit to somebody, or the place that the host has told.
   let visit = null, led = null, over = 0, level = 0, sampled = null, spy = roll()
@@ -292,7 +292,7 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
   function hear([, at, way, a, wait, left, count, act = c.act, said = c.said, px, pz], jump, first) {
     const edge = links[at]
     if (!edge) return
-    const there = a / 10, still = wait / 10, far = left / 10
+    const there = Math.min(a / 10, edge.length), still = wait / 10, far = left / 10
     visit = null
     c.act = act < acts.length ? act : sit
     if (said !== c.said) {
@@ -302,7 +302,8 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     }
     choices = count
     haste = 0
-    if (px != null || led) {
+    next = null
+    if (px != null || c.away) {
       // The host's cat has left its path, or is on its way back to it.
       if (edge !== link) {
         if (link) link.users--
@@ -310,7 +311,7 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
         link.users++
       }
       direction = way ? 1 : -1
-      along = Math.min(there, link.length)
+      along = there
       remaining = Math.max(.01, far)
       if (px != null) led = { x: (px - offPath) / 10, z: (pz - offPath) / 10, still }
       else {
@@ -320,17 +321,16 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       c.away = true
       rest = still
       const lag = Math.hypot(led.x - c.x, led.z - c.z)
-      if (lag < (jump ? .3 : 9)) {
-        if (led.home && lag < .3) rejoin()
-        return
-      }
-      if (!jump && ++astray < 14) return
-      astray = 0
+      // A stream of late packets is never permission to teleport in view.
+      if (!jump || lag < .3) return
       const home = led.home
       Object.assign(c, { x: led.x, z: led.z })
       speed = 0
       sampled = null
-      if (home) rejoin()
+      if (home) {
+        rejoin()
+        over = level = 0
+      }
       ground(10)
       if (c.away) {
         footing(10)
@@ -338,47 +338,48 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       }
       return true
     }
+    if (!link && !jump) follow(exits.get(start)[0], start)
     const same = edge === link && Math.abs(there - along) < .5
     if (jump && !same) {
       // Nobody is looking.
     } else if (edge === link) {
       direction = way ? 1 : -1
       const behind = (there - along) * direction
-      if (Math.abs(behind) < 4) {
-        astray = 0
-        if (still && behind > .3) {
-          rest = 0
-          remaining = behind
-        } else {
-          rest = still
-          remaining = Math.max(.01, far + behind)
-          haste = T.MathUtils.clamp(.3 * behind, -.35, .35)
-        }
-        return
+      // If it has stopped, cover the whole gap along the curve, including
+      // retracing our steps when we overshot. Otherwise adjust the pace.
+      if ((still && Math.abs(behind) > .3) || behind < -4) {
+        if (behind < 0) direction *= -1
+        rest = 0
+        remaining = Math.abs(behind)
+        haste = .35
+      } else {
+        rest = still
+        remaining = Math.max(.01, far + behind)
+        haste = clamp(.3 * behind, -.35, .35)
       }
+      return
     } else if (link) {
       // One of the two has just turned the corner.
-      const ends = way ? edge.from : edge.to, left = direction > 0 ? link.length - along : along
-      if ((direction > 0 ? link.to : link.from) === ends && left + (way ? there : edge.length - there) < 4) {
+      const ends = way ? edge.from : edge.to
+      if (link.to === ends || link.from === ends) {
+        direction = link.to === ends ? 1 : -1
         next = edge
         rest = 0
-        remaining = left + 1
+        remaining = (direction > 0 ? link.length - along : along) + 1
         haste = .35
-        return
       }
-      const start = direction > 0 ? link.from : link.to, gone = direction > 0 ? along : link.length - along
-      if ((way ? edge.to : edge.from) === start && gone + (way ? edge.length - there : there) < 4) return
+      // If the report is from the previous street or an unrelated route,
+      // keep walking until they agree or we are out of sight.
+      return
     }
-    if (!jump && link && ++astray < 14) return
-    astray = 0
     if (link) link.users--
     link = edge
     link.users++
     direction = way ? 1 : -1
-    along = Math.min(there, link.length)
+    along = there
     rest = still
     remaining = Math.max(.01, far)
-    speed = 0
+    over = level = speed = 0
     link.path.getPointAt(along / link.length, offset)
     c.x = offset.x
     c.z = offset.z
@@ -716,14 +717,16 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     }
     if (led) {
       const lag = Math.hypot(led.x - c.x, led.z - c.z)
-      if (led.home && lag < .06) {
+      if (led.home && lag < .001) {
+        rest = led.still
+        if (rest) speed = 0
         rejoin()
         return true
       }
       // Walk a little faster than the host's cat, never at the last moment.
-      if (lag > (led.still ? .12 : .05)) {
+      if (led.home || lag > (led.still ? .12 : .05)) {
         to = [led.x, led.z]
-        want = clamp(2.1 * lag, .25, trot + .2)
+        want = clamp(2.1 * lag, led.home ? 1.1 : .25, trot + .2)
       }
       rest = to ? 0 : Math.max(rest, .3)
       c.mood = c.act === dash ? -1 : led.home || c.act === stalk ? 0 : 1
@@ -1157,10 +1160,16 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     for (const c of list) Object.assign(c, { news: false, toldX: c.x, toldZ: c.z })
     return writeCats(list.map(c => c.told()).filter(Boolean))
   }
-  function hear(list, s, first) {
+  // The initial snapshot can span several messages. Give each cat one
+  // starting place, even if more updates arrive while friends are joining.
+  const introduced = new Set()
+  function hear(list, s, joining) {
+    if (!joining) introduced.clear()
     for (const cat of list) {
       const c = all[cat[0]]
       if (!c) continue
+      const first = joining && !introduced.has(c)
+      if (first) introduced.add(c)
       if (c === nyusha || c.hidden) {
         c.follow(cat, first)
         continue
