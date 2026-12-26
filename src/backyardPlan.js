@@ -87,19 +87,42 @@ const distance = ([x, z], [a, b], X, Z) => {
   const dx = a - x, dz = b - z, t = max(0, min(1, ((X - x) * dx + (Z - z) * dz) / (dx * dx + dz * dz || 1)))
   return hypot(X - x - t * dx, Z - z - t * dz)
 }
+// Estimated single-file tracks from the open gates. End just inside the
+// mapped lane so the road's shoulder covers the tip of each worn strip.
+const approaches = {
+  novostroyek: [.96, [1247.3, 161.5], [1245.9, 161.5], [1244.4, 162.1], [1242.9, 162.2]],
+  // Cut across the inside of the bend below the plank sheds.
+  south: [.84, [12.6, 56.9], [11, 56.2], [9.4, 54.9], [8.3, 53.1], [7.9, 51.8]],
+  // Down the bank to Beryozovaya.
+  gardens: [.79, [2055, 2668.9], [2055.6, 2670.5], [2056.9, 2673], [2058.6, 2674.8], [2060.3, 2677.3]],
+  // Between the two spruces on Second Line.
+  almaz: [.88, [-899.5, -2612.8], [-899.1, -2611.1], [-897.7, -2608.8], [-896.6, -2607.5], [-895.5, -2605.6]],
+}
+export const gatePaths = henYards.filter(y => y.w).map(y => {
+  const [width, ...way] = approaches[y.id]
+  const inside = y.run.point(-.12 * y.w, y.d / 2 - 1.2)
+  return [[inside, gateOf(y).at, ...way], width, true]
+})
 // Trodden earth as strips [points, width]: the run, the way to its gate, and the round a dog treads.
 export const troddenEarth = [
   ...henYards.flatMap(({ run, w, d }) => {
-    const l = (w ?? 7) / 2 - 1.25, r = (d ?? 5) / 2 - 1.2, rows = []
+    if (!w) return []
+    const l = w / 2 - 1.25, r = d / 2 - 1.2, rows = []
     for (let v = -r; v <= r + .01; v += r) rows.push([[run.point(-l, v), run.point(l, v)], 2.6])
-    return w ? [...rows, [[run.point(-.12 * w, r), run.point(-.12 * w, d / 2 + 2.6)], 1.7]] : []
+    return rows
   }),
+  ...gatePaths,
   ...watchdogs.flatMap(({ kind, ring, chain, run, w, d }) => kind === 'chain'
     ? [[Array.from({ length: 13 }, (_, i) => [ring[0] + (chain - 1) * sin(i * PI / 6), ring[1] + (chain - 1) * cos(i * PI / 6)]), 2.2], [[[ring[0] - 1.6, ring[1]], [ring[0] + 1.6, ring[1]]], 2.8]]
     : kind === 'run' ? [[[run.point(-w / 2 + .7, d / 2 - .8), run.point(w / 2 - .7, d / 2 - .8)], 1.5], [[run.point(w / 2 - 1.1, d / 2 - .8), run.point(w / 2 - 1.1, -.4)], 1.5]] : []),
 ]
 // No bush or tree grows on a yard.
 const spots = [
+  ...gatePaths.map(([path, width]) => {
+    const [x, z] = path[1]
+    const r = max(...path.map(([a, b]) => hypot(a - x, b - z))) + width / 2
+    return { x, z, r, on: (a, b, pad) => path.some((p, i) => i && distance(path[i - 1], p, a, b) < width / 2 + pad) }
+  }),
   ...henYards.map(({ run, w }) => ({ x: run.x, z: run.z, r: 8, on: (x, z, pad) => run.contains(x, z, w ? .5 + pad : -1.4 + pad) })),
   ...henYards.map(({ coop }) => ({ x: coop.x, z: coop.z, r: 3, on: (x, z, pad) => coop.contains(x, z, .5 + pad) })),
   ...watchdogs.filter(d => d.kind === 'chain').map(({ ring: [a, b], chain }) => ({ x: a, z: b, r: chain, on: (x, z, pad) => hypot(x - a, z - b) < chain + .2 + pad })),

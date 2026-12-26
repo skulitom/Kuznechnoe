@@ -2,7 +2,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { backyardObstacles, crowing, gateOf, henYards, onBackyard, troddenEarth, watchdogs } from '../src/backyardPlan.js'
+import { backyardObstacles, crowing, gateOf, gatePaths, gateWide, henYards, onBackyard, troddenEarth, watchdogs } from '../src/backyardPlan.js'
+import { footing } from '../src/footing.js'
 import { crowIn, crowSlot, flock } from '../src/hens.js'
 import { kennels, patience } from '../src/watchdogs.js'
 import { livestock } from '../src/backyardLife.js'
@@ -75,6 +76,34 @@ test('every yard and kennel stands on free ground, off the roads', () => {
   }
   assert.ok(backyardObstacles().length > 25)
   for (const [points, width] of troddenEarth) assert.ok(width <= 3.25 && points.flat().every(Number.isFinite))
+})
+
+test('each narrow yard track fits the open gate and reaches a lane on foot', () => {
+  const walk = walker(town, {}, true, H), roads = roadIndex(town.roads), under = footing(town)
+  const runs = henYards.filter(y => y.w)
+  assert.equal(gatePaths.length, runs.length)
+  for (const [i, strip] of gatePaths.entries()) {
+    const [path, width] = strip, y = runs[i]
+    assert.ok(troddenEarth.includes(strip) && width < gateWide)
+    assert.deepEqual(path[1], gateOf(y).at)
+    assert.ok(roads.blocked(...path.at(-1), null, -.5), y.id)
+    for (let k = 1; k < path.length; k++) {
+      const [a, b] = path[k - 1], dx = path[k][0] - a, dz = path[k][1] - b
+      const length = hypot(dx, dz), n = Math.ceil(length / .25)
+      for (let j = 1; j <= n; j++) {
+        const x = a + j * dx / n, z = b + j * dz / n
+        const lane = roads.underfoot(x, z)
+        assert.equal(under({ x, z, season: 1 }), lane ? lane.dirt ? 'gravel' : 'asphalt' : 'earth', y.id)
+        for (const side of [-.3, 0, .3]) {
+          const u = x + side * dz / length, v = z - side * dx / length
+          assert.ok(onBackyard(u, v) && !walk.start(u, v, 0).error, y.id)
+        }
+      }
+    }
+    // Leave room for tufts beside the tread.
+    const [x, z] = path[3], dx = path[4][0] - x, dz = path[4][1] - z, len = hypot(dx, dz)
+    for (const side of [-1, 1]) assert.ok(!onBackyard(x + side * dz / len, z - side * dx / len), y.id)
+  }
 })
 
 test('no bush grows in a yard, and the woods beside it are left alone', () => {

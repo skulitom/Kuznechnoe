@@ -4,6 +4,7 @@ import { molodyozhnaya, asphaltFrom, along, gapPath, wicketPath, trails, pavemen
 import { along as pioneerAlong, footpath, onShortcut, schoolApproach } from './pionerskayaPlan.js'
 import { hillPaths } from './lookout.js'
 import { yardTracks } from './novYards.js'
+import { gatePaths } from './backyardPlan.js'
 import { shopWalks } from './shopApproaches.js'
 import { pavedYards } from './litterPlan.js'
 import { sandTrack, onCarPark } from './shoreAccess.js'
@@ -120,7 +121,7 @@ export function footing(data) {
     approach = schoolApproach(points, width)
     if (approach) break
   }
-  const roads = roadIndex([...data.roads, ...hillPaths, ...yardTracks, ...shopWalks, ...pavedYards(data)])
+  const roads = roadIndex([...data.roads, ...hillPaths, ...yardTracks, ...gatePaths, ...shopWalks, ...pavedYards(data)])
   const rails = roadIndex(data.rails.filter(([, platform]) => !platform).map(([line]) => [line, 2 * ballast, true, '']))
   // Each step only needs polygons crossing its 32 m strip. Keep the exact
   // polygon test for edges and the order of the layers for overlaps.
