@@ -133,15 +133,15 @@ export function dogPose(b, rest) {
     // Braced for the next bark.
     put(feet[n], x * .125, .02, .24, 0, still * (1 - l) * (1 - s) * (1 - r) * max(low, .7 * snarl))
   }
-  const thrust = bark, neck = mix(.1 * alert - .62 * low - 1.18 * eat - .1 * trot, -.12 - .5 * doze, l) - .2 * r
+  const curl = b.curl ?? 0, thrust = bark, neck = mix(.1 * alert - .62 * low - 1.18 * eat - .1 * trot, -.12 - .5 * doze, l) - .2 * r
   return {
     lift: -.375 * l - .15 * s + .03 * r - .05 * low * still * (1 - l) + fast * (.09 * max(0, sin(wave - .7)) - .05) + (.012 * go + .018 * trot) * sin(2 * wave) + .012 * thrust * still, shift: -.03 * s + .035 * thrust - .05 * r,
     bend: [mix(mix(-.02, .62, s), .02, l) - .42 * flex + .92 * r - .07 * low - .16 * eat, mix(0, .1, s) + .7 * flex + .06 * r, -.1 * flex - .12 * eat + .04 * breath * pant, neck + .3 * thrust - .28 * s - .2 * fast, mix(-.06, -.12 + .1 * doze, l) + .5 * low + .16 * thrust + .5 * eat - .32 * s - .5 * r + .26 * fast + .2 * eat * sin(8 * time) + tip],
-    yaw: [.03 * go * sin(wave) + .05 * wags * sin(11 * time), 0, -.03 * go * sin(wave), .5 * look, .5 * look], roll: .1 * b.cock || 0,
+    yaw: [.03 * go * sin(wave) + .05 * wags * sin(11 * time) - .27 * curl, .3 * curl, .35 * curl - .03 * go * sin(wave), .5 * look, .5 * look], roll: .1 * b.cock || 0,
     // Forward when it listens, flat in anger or when it is pleased.
     ears: [-.75 * max(snarl, .6 * wags, fast) + .05 * sin(2.3 * time + seed) ** 7, -.75 * max(snarl, .6 * wags, fast) + .05 * sin(1.9 * time + seed + 1) ** 7], fan: [.15 + .35 * max(snarl, .7 * wags) + .2 * doze, .15 + .35 * max(snarl, .7 * wags) + .2 * doze],
     // Hanging, stiff and high, or streaming behind.
-    tail: [0, .1, .2, .25, .3].map((v, i) => -mix(mix(v * .2, .95 + .28 * i, clamp01(max(.8 * snarl, .75 * wags, .5 * alert, .45 * trot))), .55 + .12 * i, max(l * .9, fast))), wag: wags * .55 * sin(11 * time) + .12 * snarl * sin(5 * time) + .06 * alert * sin(2 * time),
+    tail: [0, .1, .2, .25, .3].map((v, i) => -mix(mix(v * .2, .95 + .28 * i, clamp01(max(.8 * snarl, .75 * wags, .5 * alert, .45 * trot))), .55 + .12 * i, max(l * .9, fast))), wag: wags * .55 * sin(11 * time) + .12 * snarl * sin(5 * time) + .06 * alert * sin(2 * time) - .64 * curl,
     jaw: .62 * thrust + .17 * max(snarl, pant * (.8 + .4 * breath)) + eat * .16 * (1 + sin(8 * time)) - .11, feet,
   }
 }

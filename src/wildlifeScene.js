@@ -81,7 +81,7 @@ export async function wildlifeScene({
   })
   const showBirds = birdView(scene)
   const animals = livestock({
-    ground: floor, where: sites.animalGround, trees: everyTree,
+    ground: floor, where: sites.animalGround, trees: everyTree, reduced,
     stem: sites.stemAt, edges: () => elkPlaces(sites.elkEdge), clear: houses,
   })
   const showAnimals = animalView(scene, prepare, reduced)

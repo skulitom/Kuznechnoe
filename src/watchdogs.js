@@ -18,8 +18,8 @@ export const hears = 9.5, rushes = 4.2
 export const patience = 13
 
 // `ground` is the soil that the kennels and doors stand on, and `stand` what lies on top of it.
-export function kennels({ ground, stand = ground, clear = () => true, random = Math.random }) {
-  const live = new Map(), trust = new Set(), eaten = new Set()
+export function kennels({ ground, stand = ground, clear = () => true, random = Math.random, reduced = false }) {
+  const live = new Map(), trust = new Map(), eaten = new Set()
   let open = () => true, list = [], sounds = [], calls = [], cleared = [], close = false, time = 0
   let nextAnswer = 0
   const between = (a, b) => a + (b - a) * random()
@@ -131,14 +131,16 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
     if (who && least < hears && !friend) c.bored = who.still > 1 ? min(patience + 2, c.bored + dt) : who.pace > .3 ? max(0, c.bored - 5 * dt) : c.bored
     else c.bored = 0
     const dull = c.bored > patience
-    let mode = 'rest'
+    let mode = 'rest', spin = 0
     // Face the noise and bark, even at a familiar visitor's feet. Trust stays.
     if (c.alarm) {
       who = c.alarm
+      if (who.by != null) c.offender = { id: who.by, until: time + 16 }
       mode = 'watch'
     } else if (c.full > 0) mode = 'eat'
     else if (meat && !caged) mode = 'fetch'
-    else if (friend) mode = who && least < 7 ? 'greet' : 'rest'
+    else if (who && c.offender?.until > time && c.offender.id === who.id && least < hears) mode = 'watch'
+    else if (friend) mode = who && least < (trust.get(c.id).has(who.id) ? hears : 7) ? 'greet' : 'rest'
     else if (least < (c.mode === 'rush' ? rushes + 1.6 : rushes) && !dull) mode = 'rush'
     else if (least < hears) mode = 'watch'
     if (c.listen) {
@@ -160,6 +162,15 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
         who = cat
         mode = 'trail'
       }
+    }
+    // Only play after a good long quiet spell. Find room in front of the
+    // kennel first, so even the outside of the turn stays clear of the walls.
+    if (mode === 'rest' && !caged && !reduced && !indoors(s) && s.timeOfDay !== 'night') {
+      if (c.mode === 'rest' && c.age > 18 + c.seed % 20 && !(c.playAfter > time)) {
+        mode = 'chase'
+        c.playAfter = time + between(50, 90)
+        c.spinning = 0
+      } else if (c.mode === 'chase' && c.age < 7 && (!c.spinning || c.spinning > time)) mode = 'chase'
     }
     if (mode !== c.mode) {
       if (mode === 'watch' && c.mode === 'rest') { c.growl = .1; c.next = .6 }
@@ -199,6 +210,13 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
         haste = 2.6
         face = [who.x, who.z]
         sit = c.petted > 0 || who.still > 2.5 && d < 2.2 ? 1 : 0
+      } else if (mode === 'chase') {
+        to = p.run ? p.run.point(0, 0) : p.kennel.point(0, 2.2)
+        if (!c.spinning && hypot(c.x - to[0], c.z - to[1]) < .26) c.spinning = time + between(2, 3.2)
+        if (c.spinning) {
+          spin = floor(c.seed) % 2 ? 1 : -1
+          haste = 4
+        }
       } else if (mode === 'trail') {
         const d = hypot(who.x - c.x, who.z - c.z) || 1
         to = within(c, who.x + (c.x - who.x) / d * 1.25, who.z + (c.z - who.z) / d * 1.25)
@@ -256,7 +274,10 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
       let turn = 0, want = 0
       // It gets up before it goes.
       const up = 1 - (pose.lie ?? 0), about = 1 - (pose.sit ?? 0)
-      if (moving) {
+      if (spin) {
+        turn = spin * 5 * dt
+        want = 1.8
+      } else if (moving) {
         // Straight in, once it is in front of the opening.
         const dx = c.x - p.kennel.x, dz = c.z - p.kennel.z, before = abs(dx * cos(p.a) + dz * sin(p.a)) < .34 && -dx * sin(p.a) + dz * cos(p.a) > 0
         const [x, z] = home && !before && !p.kennel.contains(c.x, c.z, -.05) ? round(c, ...p.home) : p.kennel.contains(c.x, c.z, -.05) && !home ? p.home : home ? to : round(c, ...to)
@@ -292,11 +313,12 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
       ease('low', mode === 'watch' && !dull && !c.listen ? .55 : mode === 'rush' && settled ? .3 : 0, 5)
       // Hauled up on its hind legs.
       ease('rear', p.kind === 'chain' || p.kind === 'run' ? clamp(1.3 * c.tug - .15, 0, .8) : 0, 13)
-      ease('wags', mode === 'greet' || mode === 'eat' ? 1 : 0, 4)
+      ease('curl', spin, 8)
+      ease('wags', mode === 'greet' || mode === 'eat' || mode === 'chase' ? 1 : 0, 4)
       if (mode !== 'eat') ease('eat', 0, 7)
-      ease('pant', mode === 'greet' || friend && mode === 'rest' && s.season === 1 ? 1 : 0, 3)
+      ease('pant', mode === 'greet' || mode === 'chase' || friend && mode === 'rest' && s.season === 1 ? 1 : 0, 3)
     }
-    pose.look = damp(pose.look, face || caged && who && mode !== 'rest' ? clamp(wrap(atan2((face?.[0] ?? who.x) - c.x, (face?.[1] ?? who.z) - c.z) - c.yaw), -1.1, 1.1) : 0, 6, dt)
+    pose.look = damp(pose.look, face || caged && who && mode !== 'rest' ? clamp(wrap(atan2((face?.[0] ?? who.x) - c.x, (face?.[1] ?? who.z) - c.z) - c.yaw), -1.1, 1.1) : 1.35 * spin, 6, dt)
     ease('snarl', snarl, 6)
     ease('alert', alert, 5)
     ease('doze', mode === 'rest' && c.age > 6 ? 1 : 0, .8)
@@ -309,8 +331,14 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
     cleared.push(meat.id)
     please(c, [meat.x, meat.z])
   }
-  function please(c, at) {
-    trust.add(c.id)
+  function please(c, at, by) {
+    // Meat on the ground makes it friendly to all. A hand it remembers
+    // gets a greeting even from further away, and a treat makes amends.
+    if (!trust.has(c.id)) trust.set(c.id, new Set())
+    if (by != null) {
+      trust.get(c.id).add(by)
+      if (c.offender?.id === by) c.offender = null
+    }
     c.full = 3.4
     c.dish = at ?? [c.x + sin(c.yaw), c.z + cos(c.yaw)]
     c.bark = 0
@@ -345,7 +373,7 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
       // What a friend holds out counts as well.
       for (const q of people) if (q.gave && eats('dog', q.gave)) {
         const c = reachable(q)
-        if (c) please(c, [q.x, q.z])
+        if (c) please(c, [q.x, q.z], q.id)
       }
       for (const c of list) {
         c.pose.time = time
@@ -362,7 +390,7 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
     feed(s) {
       const c = reachable(s)
       if (!c || !eats('dog', s.food)) return null
-      please(c, c.place.kind === 'hole' ? null : [s.x, s.z])
+      please(c, c.place.kind === 'hole' ? null : [s.x, s.z], 'me')
       return c
     },
     pet(c) {

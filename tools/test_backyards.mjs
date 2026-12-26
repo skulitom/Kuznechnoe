@@ -214,6 +214,33 @@ test('a dog follows a passing cat on its own side of the wire, barks once and go
   assert.ok(followed > 4 && theDog(land, pen).mode === 'rest')
 })
 
+test('a quiet watchdog chases its tail in the open, then settles or breaks off to listen', () => {
+  for (const p of [chained, watchdogs.find(d => d.kind === 'run')]) {
+    const s = { ...day, x: p.home[0] + 25, z: p.home[1] }
+    const pack = kennels({ ground: flat, random: dice(4) })
+    let turning = 0, called = false
+    run(pack, s, 50, undefined, { dogs: true, each() {
+      const c = theDog(pack, p)
+      if (called) {
+        assert.equal(c.mode, 'watch')
+        called = false
+      }
+      if (c.mode !== 'chase') return
+      assert.ok(!p.kennel.contains(c.x, c.z, .15))
+      assert.ok(p.run ? p.run.contains(c.x, c.z, -.4) : hypot(c.x - rx, c.z - rz) <= p.chain)
+      if (Math.abs(c.pose.curl) > .9) {
+        assert.ok(c.speed > 1 && c.pose.look * c.pose.curl > .7)
+        turning += step
+        if (p.run) { pack.whistle(c); called = true }
+      }
+    } })
+    assert.ok(p.run ? turning === step : turning > 1.5)
+    assert.equal(theDog(pack, p).mode, 'rest')
+    const still = kennels({ ground: flat, reduced: true })
+    run(still, s, 60, undefined, { dogs: true, each() { assert.equal(theDog(still, p).mode, 'rest') } })
+  }
+})
+
 test('a watchdog listens to a whistle, then a neighbour may answer it once', () => {
   const s = { ...day, ...off(48) }, caller = { x: rx + 24, z: rz }
   for (const chance of [.25, .75]) {
@@ -342,6 +369,27 @@ test('something with meat in it makes a friend of the dog, whoever gives it', ()
   visit(third, { ...day, ...off(chained.chain + 3) }, 8, () => ({}), () => { for (const id of third.cleared) { gone.push(id); drops.delete(id) } }, undefined, undefined, drops)
   assert.deepEqual(gone, [7])
   assert.ok(third.friendly(theDog(third)))
+})
+
+test('a dog recognises a feeder at a distance and briefly distrusts the one who threw paper', () => {
+  const land = livestock({ ground: flat, where: () => false, random: dice(1) })
+  const s = { ...day, ...off(chained.chain + .8) }, far = off(chained.chain + 8)
+  visit(land, s, 5, () => ({}))
+  const c = theDog(land)
+  s.yaw = Math.atan2(s.x - c.x, s.z - c.z)
+  assert.equal(land.feed({ ...s, food: [...likesOf('dog')][0] }), c)
+  visit(land, s, 6, () => far)
+  assert.equal(c.mode, 'greet')
+  visit(land, s, 2, () => off(20), null, () => [{ slot: 0, ...far }])
+  assert.equal(c.mode, 'rest')
+  const passer = () => [{ slot: 0, ...off(chained.chain + 2) }]
+  land.disturb({ kind: 'paper', x: c.x, y: c.y, z: c.z, radius: 2, by: 0 })
+  visit(land, s, 3, () => ({}), null, passer)
+  assert.equal(c.mode, 'watch')
+  visit(land, s, 1, () => far)
+  assert.equal(c.mode, 'greet')
+  visit(land, s, 16, () => off(20), null, passer)
+  assert.equal(c.mode, 'greet')
 })
 
 test('a dog behind wire stays there, and one in a garage keeps to its door', () => {
