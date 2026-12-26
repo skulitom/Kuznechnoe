@@ -48,20 +48,33 @@ export function drawRoads(scene, paving, assets, season) {
       CITY_ASPHALT: 0, STATION_ROAD: 0, GARDEN_LANE: 0, WOODROAD: 0,
       RED_GRAVEL: 0, GRAVEL: 0, YARD: 0, TRAIL: 0, ...flags,
     }
-    const coverage = batch === yard ? driveMask(surface) : null
-    mesh.material.onBeforeCompile = (s) => {
-      courtWinter(s, season, assets)
-      if (profile) roadVarying(s)
-      if (coverage) s.uniforms.drive = { value: coverage }
-      s.uniforms.season = season
-      s.uniforms.factor = { value: brightness }
-      s.uniforms.aggregate = { value: assets.rocky_gravel }
-      s.fragmentShader =
-        (batch === forestLane ? forestNoise + '\n' : '') +
-        'uniform vec3 season; uniform float factor; uniform sampler2D aggregate; uniform sampler2D drive;\n' + snowNoise +
-        s.fragmentShader.replace('#include <map_fragment>', '').replace(
-          '#include <color_fragment>',
-          `
+    mesh.material.onBeforeCompile = roadShader(assets, season, {
+      brightness,
+      profiled: !!profile,
+      coverage: flags.YARD ? driveMask(surface) : null,
+      forest: batch === forestLane,
+      pond: batch === downhill ? 'through' : batch === turnoff ? 'branch' : null,
+      loose: batch !== asphalt,
+    })
+  }
+}
+
+// A material keeps this callback for the entire walk. Take just the shader
+// inputs so the road batches and their construction data can be collected.
+function roadShader(assets, season, { brightness, profiled, coverage, forest, pond, loose }) {
+  return s => {
+    courtWinter(s, season, assets)
+    if (profiled) roadVarying(s)
+    if (coverage) s.uniforms.drive = { value: coverage }
+    s.uniforms.season = season
+    s.uniforms.factor = { value: brightness }
+    s.uniforms.aggregate = { value: assets.rocky_gravel }
+    s.fragmentShader =
+      (forest ? forestNoise + '\n' : '') +
+      'uniform vec3 season; uniform float factor; uniform sampler2D aggregate; uniform sampler2D drive;\n' + snowNoise +
+      s.fragmentShader.replace('#include <map_fragment>', '').replace(
+        '#include <color_fragment>',
+      `
         #include <color_fragment>
         #if CITY_ASPHALT
           ${townAsphalt}
@@ -344,11 +357,9 @@ export function drawRoads(scene, paving, assets, season) {
           #endif
         }
       `,
-        )
-      if (batch === downhill || batch === turnoff)
-        pondGravel(s, assets, batch === downhill ? 'through' : 'branch')
-      if (batch !== asphalt) looseGround(s, assets)
-    }
+      )
+    if (pond) pondGravel(s, assets, pond)
+    if (loose) looseGround(s, assets)
   }
 }
 
