@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { block, gloss, merge, part, plain, solid } from './foodParts.js'
+import { block, gloss, merge, part } from './foodParts.js'
 import { cordModel, sledModel } from './sledModel.js'
 import { discInHand, discModel } from './discModel.js'
 import { ropeCoil, ropeInHand } from './ropeModel.js'
@@ -12,6 +12,7 @@ import { cassetteModel, tapeSize } from './tapeModel.js'
 import { mapperId } from './mapperPlan.js'
 import { lampGlow, mapperModel } from './mapperModel.js'
 import { rocketModel } from './rocketModel.js'
+import { cup, thermos } from './flaskModel.js'
 
 const steel = 0xb4babd, shade = 0x7f868a
 const made = {}
@@ -22,35 +23,6 @@ const mesh = (group, name, make, material) => {
 }
 const tube = (points, radius, color) => part(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), 6 * points.length, radius, 6), color)
 
-// A steel thermos in worn green enamel, with its cup screwed on for a lid.
-function thermos() {
-  const group = new T.Group(), body = new T.Group(), grip = .11
-  body.position.y = -grip
-  group.add(body)
-  mesh(body, 'flask', () => merge([
-    solid([[0, 0], [0, .037], [.003, .04], [.017, .0405], [.018, .039]], steel), solid([[.017, .0395], [.172, .0395]], 0x466a58),
-    solid([[.139, .0398], [.147, .0398]], 0xd9d2ba), solid([[.171, .039], [.172, .0405], [.183, .0405], [.203, .029], [.207, .026], [.215, .026], [.215, 0]], steel),
-    solid([[.215, 0], [.215, .0145], [.229, .0165], [.231, 0]], 0xb98a5c),
-  ]), gloss())
-  const cap = mesh(body, 'cap', () => solid([[.206, .0275], [.206, .0312], [.21, .0318], [.247, .0338], [.251, .031], [.252, 0]], steel), gloss())
-  return { group, hold: ['wrap'], lips: new T.Vector3(0, .231 - grip, 0), show: (left, open) => { cap.visible = !open } }
-}
-// That lid with tea in it.
-function cup() {
-  const group = new T.Group(), body = new T.Group(), grip = .012
-  body.position.y = -grip
-  group.add(body)
-  mesh(body, 'cup', () => solid([[0, 0], [0, .0275], [.004, .029], [.046, .0338], [.048, .0332], [.046, .0326], [.005, .0278], [.004, 0]], steel), gloss())
-  const tea = mesh(body, 'tea', () => part(new T.CircleGeometry(1, 28).rotateX(-Math.PI / 2), 0x8a4415), plain())
-  return {
-    group, hold: ['wrap'], lips: new T.Vector3(0, .046 - grip, 0),
-    show(left) {
-      tea.visible = left > 0
-      tea.position.y = .008 + .032 * left / 3
-      tea.scale.setScalar(.0276 + .0046 * left / 3)
-    },
-  }
-}
 // A referee's whistle with a pea in it, on a red cord.
 function whistle() {
   const group = new T.Group()

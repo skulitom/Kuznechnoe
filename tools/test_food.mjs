@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { cards, classics } from '../src/classicRange.js'
-import { carryView } from '../src/carryHand.js'
+import { carryView, foodHand } from '../src/carryHand.js'
 import { everestRoom } from '../src/everest.js'
 import { everestShop } from '../src/everestPlan.js'
 import { gastronomRoom } from '../src/gastronom.js'
@@ -504,7 +504,37 @@ test('a drink sloshes when its bottle is jerked, then comes to rest', () => {
   assert.equal(run(.1, 0).peak, 0)
 })
 
-test('bottles and glasses that can be seen through show what is left', () => {
+test('the cup goes back on the thermos after each drink, even the last one', () => {
+  const { item, show } = foodHand('thermos').userData
+  const cup = foodModel('flask-tea').group.children[0].geometry
+  const covered = () => {
+    let found = false
+    item.traverseVisible(o => { found ||= o.geometry === cup })
+    return found
+  }
+  assert.ok(covered())
+  for (const left of [6, 1]) {
+    show(left, true)
+    assert.ok(!covered())
+    show(left, false)
+    assert.ok(covered())
+  }
+})
+
+test('steam leaves with the tea cup and respects reduced motion', () => {
+  const camera = new T.PerspectiveCamera(60, 16 / 9, .02, 50), view = carryView(camera, new T.Mesh())
+  const steaming = (fling, reduced = false) => {
+    view({ mode: 'walk', food: 'flask-tea', foodLeft: 3, mealAge: Infinity, fling, flung: .6 }, { lift: 1, release: 9 }, true, 1, reduced)
+    let visible = false
+    camera.traverseVisible(o => { if (o.isSprite && o.material.opacity > 0) visible = true })
+    return visible
+  }
+  assert.ok(steaming(Infinity))
+  assert.ok(!steaming(.25))
+  assert.ok(!steaming(Infinity, true))
+})
+
+test('drinks with a visible surface show what is left', () => {
   const planes = model => {
     model.group.updateMatrixWorld(true)
     const wet = []
@@ -515,13 +545,13 @@ test('bottles and glasses that can be seen through show what is left', () => {
     wet[0].onBeforeRender()
     return { wet: wet[0], level: shader.uniforms.level.value }
   }
-  let clear = 0
+  const clear = new Set()
   for (const id of foodIds.filter(id => !isRest(id))) {
     const { portions } = food(id), model = foodModel(id)
     let found
     model.group.traverse(o => { found ||= o.isMesh && o.onBeforeRender !== T.Object3D.prototype.onBeforeRender })
     if (!found) continue
-    clear++
+    clear.add(id)
     let before = Infinity
     for (let left = portions; left > 0; left--) {
       model.show(left, left < portions)
@@ -537,5 +567,6 @@ test('bottles and glasses that can be seen through show what is left', () => {
     const { level } = planes(model)
     assert.ok(Math.abs(level.x - 1) < 1e-6 && Math.abs(level.y) < 1e-6, `${id}: ${level.toArray()}`)
   }
-  assert.equal(clear, 26 + dishIds.filter(id => food(id).way === 'drink').length)
+  assert.ok(clear.has('flask-tea'))
+  assert.equal(clear.size, 27 + dishIds.filter(id => food(id).way === 'drink').length)
 })

@@ -19,6 +19,8 @@ import { strewAt, strewTime } from './feedPlan.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
 import { burrUp, smooth, swingTime, throwPose, throwWay, thumbOut } from './throwPose.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
+import { steamer } from './kitchenSpace.js'
+import { flow } from './liquid.js'
 import { foodModel } from './foodModel.js'
 import { food, mealPose, mealTime, plated, remainder, remains } from './foodPlan.js'
 import { lasts, lineOut, rodPose } from './fishPlan.js'
@@ -254,7 +256,8 @@ export function foodHand(id) {
     about.level = plate && plated(id)
   }
   if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle', 'coil', 'bar'].includes(kind)) about.show = (left = portions, eating = false) => {
-    show(left, eating || left < portions)
+    // The cup goes back on the flask between drinks.
+    show(left, eating || (id !== 'thermos' && left < portions))
     model.visible = left > 0 || way !== 'bite'
   }
   // Food on a stick stands in the hand like a bottle, a whistle lies across it.
@@ -382,7 +385,7 @@ export function carryView(camera, ball) {
     for (const id in snacks) snacks[id].visible = false
     return inLeft = helpers[kind]
   }
-  let fist, palm, wand, spark, binoculars
+  let fist, palm, wand, spark, binoculars, steam
   const tins = new Map(), gathered = {}, meals = {}, snacks = {}
   const make = {
     rocket() { if (!fist) group.add(fist = rocketHand()) },
@@ -657,6 +660,12 @@ export function carryView(camera, ball) {
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
       const long = way === 'rocket', size = h * Math.min(long ? 2.15 : 2.45, camera.aspect * (long ? 2.6 : 3.1)), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
       show(way === 'drink' ? remains(s.foodLeft, age) : s.foodLeft, eating && open, s.toasts?.[meal])
+      if (meal === 'flask-tea' && (!reduced || steam)) {
+        // The last wisps fade as the rim comes up to the eye.
+        steam ??= steamer(meals[meal].userData.item, false, 1)
+        const strong = reduced ? 0 : .53 * Math.min(1, s.foodLeft) * (1 - raise)
+        steam(strong > 0 ? [{ from: [0, .04, 0], strong, wide: .34 }] : [], flow.time)
+      }
       // The empty bottle or packet goes down before the next one comes up.
       if (!s.foodLeft && !s.foodStays && eating && !reduced) lift *= 1 - T.MathUtils.smoothstep(age, mealTime[way] - .34, mealTime[way])
       group.scale.setScalar(size)
