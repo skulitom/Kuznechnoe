@@ -86,9 +86,19 @@ export function hallWing({ frame, scene, rod, H, assets, surface, Batch, plants 
     for (const r of [-0.294, 0.294]) box(u + r, y, 0.193, 0.052, 1.84, 0.053, white)
     box(u, y + 0.429, 0.198, 1.742, 0.061, 0.054, white)
     box(u, y - 1.018, 0.197, 2.016, 0.075, 0.33, 0xc5bfb2)
+    box(u, y - 1.063, 0.355, 2.024, 0.048, 0.028, 0x948d82)
     box(u, y - 1.09, 0.095, 2.04, 0.056, 0.14, 0x735e52)
     if (bars) {
-      for (const sign of [-1, 1])
+      // Weld the diamonds to a frame that stands clear of the transoms.
+      // The straps return to the white jambs behind the grille.
+      for (const sign of [-1, 1]) {
+        const edge = u + sign * 0.844
+        box(edge, y, 0.268, 0.044, 1.878, 0.052, iron)
+        box(u, y + sign * 0.917, 0.268, 1.648, 0.044, 0.052, iron)
+        for (const dy of [-0.68, 0.68]) {
+          box(edge, y + dy, 0.23, 0.072, 0.087, 0.139, 0x665d52)
+          box(edge, y + dy, 0.304, 0.025, 0.025, 0.018, 0xa7a293)
+        }
         for (let j = -5; j <= 5; j++) {
           const start = Math.max(-0.83, -0.905 - j * 0.311),
             end = Math.min(0.83, 0.905 - j * 0.311)
@@ -99,6 +109,7 @@ export function hallWing({ frame, scene, rod, H, assets, surface, Batch, plants 
             0x595553,
           )
         }
+      }
     }
   }
   const bays = [11.42, 14.53, 17.43, 20.32, 23.23, 28.84, 31.7, 34.48]
@@ -135,11 +146,21 @@ export function hallWing({ frame, scene, rod, H, assets, surface, Batch, plants 
     post([u, 2.076, 0.058], [u, 2.54, 1.096], 0.032)
   }
   box(door, -0.101, 0.702, 2.44, 0.258, 1.422, 0xa9a196)
-  for (const u of [12.49, 24.31, 36.29]) {
-    post([u, 0.28, 0.193], [u, 6.57, 0.193], 0.076, 0x857e76)
-    post([u, 0.28, 0.193], [u, 0.159, 0.432], 0.076, 0x786e66)
+  // Run the pipes on the piers beside the sills. The paving falls away
+  // towards the ladder, so each shoe ends just above its own apron.
+  const y = (d, w) => H(...clubPoint(width + w, -d)) - floor
+  for (const u of [12.65, 24.46, 36.29]) {
+    const foot = y(u, 0.432) + 0.064 + 0.29
+    post([u, foot, 0.193], [u, 6.57, 0.193], 0.076, 0x857e76)
+    post([u, foot, 0.193], [u, foot - 0.121, 0.432], 0.076, 0x786e66)
+    post([u, foot - 0.119, 0.428], [u, foot - 0.125, 0.44], 0.061, 0x393633)
     post([u, 6.53, 0.193], [u, 6.89, 0.266], 0.099, iron)
-    for (let k = 0; k < 4; k++) box(u, 0.624 + k * 1.887, 0.143, 0.176, 0.044, 0.25, iron)
+    box(u, 6.758, 0.213, 0.286, 0.163, 0.288, 0x655f54)
+    box(u, 6.821, 0.213, 0.332, 0.052, 0.333, 0x9c9384)
+    for (const h of [foot + 0.102, 2.38, 4.35, 6.285]) {
+      box(u, h, 0.087, 0.115, 0.098, 0.157, iron)
+      post([u, h - 0.025, 0.193], [u, h + 0.025, 0.193], 0.091, 0x524e49)
+    }
   }
   box(24.56, 6.907, 0.156, 29.55, 0.145, 0.19, iron)
   for (const u of [37.27, 38.04]) {
@@ -157,7 +178,6 @@ export function hallWing({ frame, scene, rod, H, assets, surface, Batch, plants 
   }
   pave(width - 0.14, -38.94, 29.55, -10.84, 0x8a8682, 0.064)
   pave(width - 0.14, -10.84, 25.73, -0.1, 0x888479, 0.064)
-  const y = (d, w) => H(...clubPoint(width + w, -d)) - floor
   for (let i = 0; i < 10; i++) box(0.592 + i, y(0.592 + i, 1.18) + 0.108, 1.18, 0.985, 0.192, 0.138, 0xb5ad9d)
   for (let i = 0; i < 14; i++) box(door - 0.935 + 0.143 * i, 0.032, 0.978, 0.025, 0.012, 0.57, iron)
   growBirches({ scene, assets, plants, surface, Batch, frame, rod, H })
