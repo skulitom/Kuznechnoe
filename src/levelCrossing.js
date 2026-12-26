@@ -12,43 +12,55 @@ export function trackPosition(x, z) {
     dz = z - crossing.z
   return [c * dx + s * dz, c * dz - s * dx]
 }
-export function crossingTracks(data) {
-  const keys = new Set(data.rails.filter((r) => !r[1]).flatMap(([line]) => line.map((p) => p.join(','))))
+// The four tracks fan out at different angles on the station side. Carry
+// each pair of rail heads through the road on its own two surveyed tangents.
+function mainAxes(data) {
+  const street = new Set()
+  for (const [line, , , name] of data.roads) if (name === 'улица Новостроек')
+    for (const p of line) street.add(p.join(','))
   const nodes = new Map()
-  for (const [line, , , street] of data.roads) {
-    if (street !== 'улица Новостроек') continue
-    for (const p of line) {
+  for (const [line, platform] of data.rails) {
+    if (platform) continue
+    for (const [i, p] of line.entries()) {
+      if (Math.abs(p[0] - crossing.x) > 10 || Math.abs(p[1] - crossing.z) > 6) continue
       const key = p.join(',')
-      if (!keys.has(key)) continue
+      if (!street.has(key)) continue
       const [u, w] = trackPosition(...p)
-      if (Math.abs(u) < 10 && Math.abs(w) < 0.25) nodes.set(key, [u, w])
+      if (Math.abs(u) >= 10 || Math.abs(w) >= .25) continue
+      if (!nodes.has(key)) nodes.set(key, { point: [u, w], slopes: [0, 0] })
+      for (const next of [line[i - 1], line[i + 1]]) {
+        if (!next) continue
+        const [x, z] = trackPosition(...next)
+        if (Math.abs(z - w) > .01) nodes.get(key).slopes[z > w ? 1 : 0] = (x - u) / (z - w)
+      }
     }
   }
-  return [...nodes.values()].sort((a, b) => a[0] - b[0])
+  return [...nodes.values()].sort((a, b) => a.point[0] - b.point[0])
+}
+export function crossingTracks(data) {
+  return mainAxes(data).map(axis => axis.point)
 }
 // The western spur is askew to the road. Interpolate separately on the
 // two mapped rail segments so the deck retains the change of tangent.
 export const spur = trackPosition(555.7, 843.8)
-const slopes = [
+const spurSlopes = [
   [539.6, 836.4],
   [594.6, 867.6],
 ].map((p) => {
   const [u, w] = trackPosition(...p)
   return (u - spur[0]) / (w - spur[1])
 })
-function skew(w) {
-  return spur[0] + (w - spur[1]) * slopes[w > spur[1] ? 1 : 0]
-}
+const mainDeck = { centre: 0, edge: 4.25, end: 15, flat: 11 }
+const spurDeck = { centre: spur[0], edge: 4.22, end: 9, flat: 6 }
+const rise = (d, deck) => Math.min(1, (deck.end - d) / (deck.end - deck.flat))
+
 export function crossingFloor(x, z, h) {
-  if (Math.abs(x - 556) < 14 && Math.abs(z - 844) < 12) {
-    const [u, w] = trackPosition(x, z)
-    if (Math.abs(u - spur[0]) < 9 && Math.abs(w) < 4.24)
-      return h + 0.091 + 0.192 * Math.min(1, (9 - Math.abs(u - spur[0])) / 3)
-  }
-  if (Math.abs(x - 594) > 21 || Math.abs(z - 823) > 17) return h
+  if (Math.abs(x - 578) > 38 || Math.abs(z - 833) > 29) return h
   const [u, w] = trackPosition(x, z)
-  if (Math.abs(w) > 4.25 || Math.abs(u) > 15) return h
-  return h + 0.091 + 0.192 * Math.min(1, (15 - Math.abs(u)) / 4)
+  const deck = u < -25 ? spurDeck : mainDeck
+  const d = Math.abs(u - deck.centre)
+  if (Math.abs(w) > deck.edge || d > deck.end) return h
+  return h + .091 + .192 * rise(d, deck)
 }
 export function onRailApproach(x, z) {
   if (Math.abs(x - 594) > 100 || Math.abs(z - 823) > 120) return false
@@ -89,54 +101,51 @@ export function levelCrossing({
     })
     paving(batch, coords, y, new T.Color(tint), fn)
   }
-  for (const edge of [-1, 1]) {
-    for (let i = 0; i < 8; i++) {
-      const a = edge * (11 + i * 0.5),
-        b = a + edge * 0.5
-      const ramp = (x, z) => {
-        const [u] = trackPosition(x, z)
-        return H(x, z) + 0.092 + (0.192 * (15 - Math.abs(u))) / 4
+  // The draper cuts at every terrain triangle. The only additional cuts
+  // the ramps need are where the asphalt meets the level panel bedding.
+  for (const deck of [mainDeck, spurDeck]) {
+    const { centre, edge, end, flat } = deck
+    const tone = deck === mainDeck ? 0x78736e : 0x76736e
+    const ramp = (x, z) => H(x, z) + .091 + .18 * rise(Math.abs(trackPosition(x, z)[0] - centre), deck)
+    patch(asphalt, centre - end, centre - flat, -edge, edge, 0, tone, ramp)
+    patch(asphalt, centre - flat, centre + flat, -edge, edge, .271, tone)
+    patch(asphalt, centre + flat, centre + end, -edge, edge, 0, tone, ramp)
+  }
+
+  // Each outer strip and the centre panel stop short of the flangeway.
+  // Measure the gauge perpendicular to the rail even on the skew crossing.
+  function panels([u, w], slopes, edge, outer) {
+    const scales = slopes.map(k => Math.hypot(1, k))
+    const middle = (scales[0] + scales[1]) / 2
+    const centre = v => u + (v - w) * slopes[v > w ? 1 : 0]
+    const point = (off, v) => {
+      // Share one section at the kink, easing into the perpendicular offset.
+      const scale = scales[v > w ? 1 : 0]
+      const fraction = (v - w) / ((v > w ? edge : -edge) - w)
+      const x = centre(v) + off * (middle + (scale - middle) * fraction)
+      const p = local(x, 0, v)
+      return [p.x, p.z, x / 3, v / 3]
+    }
+    const band = (batch, l, r, a, b, lift, tint) =>
+      paving(batch, [point(l, a), point(l, b), point(r, b), point(r, a)], lift, new T.Color(tint), H)
+    for (const [a, b] of [[-edge, w], [w, edge]]) {
+      const half = (a + b) / 2
+      for (const [l, r] of [[-outer, -.872], [-.642, .642], [.872, outer]]) {
+        for (const [from, to] of [[a, half], [half, b]]) {
+          const tint = from === -edge || to === edge ? 0xb9b4a7 : 0x8a8984
+          band(apron, l, r, from + .018, to - .018, .282, tint)
+        }
       }
-      patch(asphalt, Math.min(a, b), Math.max(a, b), -4.25, 4.25, 0, 0x78736e, ramp)
+      for (const v of [-.76, .76]) {
+        band(roads, v - .118, v + .118, a, b, .29, 0x373634)
+        band(roads, v - .038, v + .038, a, b, .306, 0xbdb8aa)
+      }
     }
+    return centre
   }
-  patch(asphalt, -11, 11, -4.25, 4.25, 0.271, 0x7d7976)
-  // Independent, oblique single-track crossing beyond the fork.
-  const center = spur[0]
-  for (const [l, r] of [
-    [-9, -6],
-    [-6, 6],
-    [6, 9],
-  ]) {
-    patch(asphalt, center + l, center + r, -4.22, 4.22, 0, 0x76736e, (x, z) => {
-      const [u] = trackPosition(x, z)
-      return H(x, z) + 0.092 + 0.18 * Math.min(1, (9 - Math.abs(u - center)) / 3)
-    })
-  }
-  function skewPanel(batch, left, right, a, b, dy, tint) {
-    const xy = [
-      [left, a],
-      [left, b],
-      [right, b],
-      [right, a],
-    ].map(([off, w]) => {
-      const u = skew(w) + off * Math.hypot(1, slopes[w > spur[1] ? 1 : 0])
-      const p = local(u, 0, w)
-      return [p.x, p.z, u / 3, w / 3]
-    })
-    paving(batch, xy, dy, new T.Color(tint), H)
-  }
-  for (const [a, b] of [
-    [-4.22, spur[1]],
-    [spur[1], 4.22],
-  ]) {
-    skewPanel(apron, -1.34, 1.34, a, b, 0.282, 0xa29e91)
-    for (const side of [-0.76, 0.76]) {
-      skewPanel(roads, side - 0.124, side + 0.124, a, b, 0.29, 0x373634)
-      skewPanel(roads, side - 0.038, side + 0.038, a, b, 0.308, 0xbcb8aa)
-    }
-  }
-  const nodes = crossingTracks(data)
+  panels(spur, spurSlopes, spurDeck.edge, 1.34)
+  const axes = mainAxes(data)
+  const nodes = axes.map(axis => axis.point)
   // Dirt and ballast continue across the narrow gaps in the four-track bed.
   for (const side of [-1, 1]) {
     for (let j = 0; j < 9; j++) {
@@ -153,34 +162,13 @@ export function levelCrossing({
       )
     }
   }
-  for (const [u] of nodes) {
-    for (const [left, right] of [
-      [-1.51, -0.82],
-      [-0.641, 0.641],
-      [0.82, 1.51],
-    ]) {
-      for (let j = 0; j < 4; j++) {
-        const w = -4.25 + j * 2.125
-        patch(
-          apron,
-          u + left,
-          u + right,
-          w + 0.018,
-          w + 2.107,
-          0.282,
-          j === 0 || j === 3 ? 0xb9b4a7 : 0x8a8984,
-        )
-      }
-    }
-    for (const dir of [-1, 1]) {
-      const v = u + 0.76 * dir
-      patch(roads, v - 0.118, v + 0.118, -4.27, 4.27, 0.29, 0x373634)
-      patch(roads, v - 0.04, v + 0.04, -4.27, 4.27, 0.306, 0xbdb8aa)
-    }
+  for (const { point, slopes } of axes) {
+    const centre = panels(point, slopes, mainDeck.edge, 1.51)
     for (const side of [-1, 1]) {
       const w = side * 4.82
       for (let j = 0; j < 8; j++) {
-        const p = local(u - 0.633 + j * 0.181, ground(u, w) + 0.238, w)
+        const u = centre(w) + (j - 3.5) * .181
+        const p = local(u, ground(u, w) + 0.238, w)
         frame(p.x, p.y, p.z, crossing.angle).box(0, 0, 0, 0.181, 0.157, 0.13, j % 2 ? 0x403b38 : 0xe1ded4)
       }
     }
@@ -197,6 +185,13 @@ export function levelCrossing({
     box(0, 0.61, 0, 0.46, 1.46, 0.53, 0x7d8586)
     stand(origin, 1.62, 0.3)
     box(0, 1.44, 0, 0.34, 0.35, 0.39, 0x525456)
+    // Raised boom. The spindle passes through the drive housing and the
+    // short counterbalance sits on its outside face, clear of the roadway.
+    const arm = side * .287
+    box(0, .126, 0, .587, .214, .598, 0x8d887f)
+    rod(at(-.339, 1.48, 0), at(.339, 1.48, 0), .104, dark)
+    rod(at(arm, 1.48, 0), at(arm, .798, -side * .08), .058, 0x555659)
+    box(arm, .851, -side * .08, .107, .31, .331, 0x464747)
     for (let i = 0; i < 11; i++) {
       rod(
         at(0, 1.48 + 0.465 * i, side * i * 0.054),
@@ -206,6 +201,7 @@ export function levelCrossing({
       )
     }
     rod(at(side * 0.95, -0.2, 0), at(side * 0.95, 2.86, 0), 0.072, 0x727473)
+    rod(at(.95 * side, 2.46, -.34), at(.95 * side, 2.46, .34), .063, 0x545150)
     for (const d of [-0.34, 0.34]) {
       rod(at(0.89 * side, 2.46, d), at(side * 1.06, 2.46, d), 0.307, dark)
       rod(at(1.06 * side, 2.46, d), at(side * 1.1, 2.46, d), 0.209, 0x512122)
@@ -326,11 +322,12 @@ export function levelCrossing({
       rod(pt(side * 0.105, 2.95, 0.55 * dir), pt(side * 0.105, 3.55, -0.55 * dir), 0.038, 0xb34133)
       rod(pt(-0.14, 2.43, dir * 0.28), pt(0.14, 2.43, dir * 0.28), 0.24, 0x37332f)
     }
+    // The first black band is on the crossbuck mast itself.
     for (let j = 0; j < 6; j++) {
       const p = local(u + side * (j * 2), ground(u + side * (j * 2), w), w)
       const post = frame(...p, crossing.angle)
       stand(p, 0.84, 0.06)
-      post.box(0, 0.36, 0, 0.125, 0.96, 0.125, white)
+      if (j) post.box(0, 0.36, 0, 0.125, 0.96, 0.125, white)
       post.box(0, 0.62, 0, 0.133, 0.15, 0.133, dark)
     }
   }
