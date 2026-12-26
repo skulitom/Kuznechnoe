@@ -33,10 +33,24 @@ export function pionerskayaRoad(points, name, w, { strip, asphalt, roads, footwa
   // underneath it where a shortcut crosses a shoulder or runs along it.
   const bare = 0xb3a48a
   strip(roads, beside(0, streetLength, 0), roadWidth + .5, .023, 0xaaa08c)
+  // Follow the grass edge past the lamp and tuck it behind the returning
+  // kerb. Keep the other edge under the asphalt, even at the widest point.
+  const shoulder = (width, edge) => strip(roads, line(edge.map(([s, far]) => [s, far - width / 2])), width, .027, bare)
+  shoulder(2.6, [
+    [110, 5.6], [114, 5.73], [119, 5.38], [122, 5.52], [125, 5.26], [127.4, 5.57],
+    [129.1, 5.39], [130.2, 5.45], [131.7, 5.08], [133, 5.17], [134.6, 4.68], [135.5, 4.35], [137, 4.4],
+  ])
+  // Across the drive the shortcut leaves the sand, touches it at each
+  // light post, then joins it again at the bend. One run avoids the two
+  // overlapping seams where the old rectangles changed width.
+  shoulder(1.9, [
+    [139, 4.85], [142, 4.59], [146, 4.73], [152, 4.54], [157, 4.66], [162, 4.35],
+    [166, 4.2], [170, 4.45], [175, 4.18], [181, 4.32], [189, 4.11], [194, 4.31], [199, 4.24],
+    [205, 4.55], [209, 4.41], [214, 4.66], [222, 4.36], [229, 4.57], [236, 4.49], [242, 4.7], [250, 4.31],
+  ])
   for (const [from, to, off, wide, tone] of [
-    [110, 137, 4.1, 2.6, bare], [139, 162, 3.7, 1.9, bare], [160, 206, 3.5, 1.4, 0xada084], [204, 250, 3.7, 1.9, bare],
     [1, 14, -4.9, 4.2, bare], [108.4, 116.4, -3.6, 1.6, bare], [236, 250, -4, 2.4, bare], [248, 262, -3.7, 1.8, 0xada084],
-  ]) strip(roads, beside(from, to, off), wide, off > 0 || from >= 236 ? .027 : .054, tone)
+  ]) strip(roads, beside(from, to, off), wide, from >= 236 ? .027 : .054, tone)
   // Cars turn on the bare lot in front of the poplars.
   strip(roads, beside(-4, 13, -7.2), 7.6, .05, 0x9c9182)
   strip(roads, beside(-3, 9.6, -10.4), 2.6, .048, 0xa2977f)

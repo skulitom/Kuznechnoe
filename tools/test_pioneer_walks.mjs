@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { sampler } from '../src/paving.js'
+import { crossSection, roadSections, sampler } from '../src/paving.js'
 import { pathLift } from '../src/footpaths.js'
 import { toLine } from '../src/highway.js'
 import { dist, mix } from '../src/lineGeometry.js'
 import { pionerskayaRoad } from '../src/pionerskayaStreet.js'
-import { pionerskaya, route, roadWidth, kerbs, wornPath, gravelPath, lawnPath, trodden, spot } from '../src/pionerskayaPlan.js'
+import { pionerskaya, route, roadWidth, kerbs, lamps, wornPath, gravelPath, lawnPath, trodden, spot, along } from '../src/pionerskayaPlan.js'
 
 const read = file => readFileSync(new URL('../public/geo/' + file, import.meta.url))
 const { roads } = JSON.parse(read('town.json'))
@@ -36,6 +36,21 @@ test('the footworn lines show through the sand with grass still beside them', ()
     }
   }
   for (const [s, off] of [[245, -7.7], [170, 5.8], [205, 5.7]]) assert.ok(!trodden(...spot(s, off)))
+})
+
+test('the verge narrows around the school kerb and stays on the road side of the lamps', () => {
+  const shoulders = strips.filter(([batch, [p], , h]) => batch === 'sand' && h === .027 && along(...p)[1] > 0)
+  assert.equal(shoulders.length, 2, 'one continuous shoulder on each side of the drive')
+  const edges = shoulders.map(([, points, width]) => {
+    const joins = roadSections(points, width / 2)
+    const edge = joins.map(join => crossSection(join, width / 2))
+    for (const join of joins) assert.ok(along(...crossSection(join, -width / 2))[1] < roadWidth / 2)
+    for (let i = 1; i < edge.length; i++) assert.ok(along(...edge[i])[0] > along(...edge[i - 1])[0])
+    for (const [s, off] of lamps) assert.ok(toLine(edge, ...spot(s, off)) > .2)
+    return edge
+  })
+  assert.ok(toLine(edges[0], ...spot(...kerbs[5][0])) < .08)
+  assert.ok(toLine(edges[1], ...spot(189, 5.1)) > .7, 'the shortcut leaves the verge here')
 })
 
 test('the east return of the drive beside No. 1 has asphalt against each kerbstone at the local grade', () => {
