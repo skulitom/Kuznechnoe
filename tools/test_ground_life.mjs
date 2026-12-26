@@ -9,7 +9,7 @@ function grove(options) {
   const scene = new T.Scene(), season = { value: new T.Vector3(0, 1, 0) }
   const climbs = climbTrees(new Float32Array([0, 5, 0, 10, 5, 5, 0, 12]), new Float32Array([4, .5, .5, .3, 1, .5, .5, .2]))
   const play = groundLife(scene, { season, floor: () => 5, climbs, roofed: () => false, ...options })
-  return { ...play, season: season.value, climbs, leaves: scene.getObjectByName('scattered leaves') }
+  return { ...play, season: season.value, climbs, snow: scene.getObjectByName('branch snow'), leaves: scene.getObjectByName('scattered leaves') }
 }
 
 function particles(mesh) {
@@ -64,6 +64,66 @@ test('season, view, shelter and reduced motion gate leaf scatter and bursts stay
   for (const options of [{ roofed: () => true }, { reduced: true }]) {
     const quiet = grove(options)
     quiet.footfall(foot, 8, false, 'leaves')
+    assert.ok(!quiet.step(.1, true))
+  }
+})
+
+test('a hard step in winter dislodges snow from an actual live branch, then that tree rests', () => {
+  const { footfall, step, snow, season, climbs, leaves } = grove()
+  season.set(0, 0, 1)
+  footfall(foot, 3.8, false, 'snow')
+  footfall({ ...foot, x: -2 }, 7, false, 'snow')
+  assert.ok(!step(.1, true))
+  footfall(foot, 7, false, 'snow')
+  assert.ok(step(.2, true))
+  assert.ok(snow.visible && !leaves.visible)
+  const origins = climbs.treeAt(foot.x, foot.z, 1.2).limbs.filter(b => !b.dead).map(b => {
+    const at = k => .4 * b.knee[k] + .6 * b.tip[k]
+    return new T.Vector3(at('x'), at('y'), at('z'))
+  })
+  const high = particles(snow)
+  assert.equal(high.length, 24)
+  assert.ok(origins.some(origin => high.every(p => p.distanceTo(origin) < .6)))
+  step(.25, true)
+  particles(snow).forEach((p, i) => assert.ok(p.y < high[i].y))
+  assert.ok(step(4, true))
+  assert.ok(!snow.visible)
+  footfall(foot, 0, true, 'snow')
+  assert.ok(!step(9, true))
+  footfall(foot, 0, true, 'snow')
+  assert.ok(step(.3, true))
+  assert.ok(snow.visible)
+  season.set(0, 0, 0)
+  assert.ok(step(.1, true))
+  assert.ok(!snow.visible)
+})
+
+test('low blasts shake several boughs, soft hits, distant noise and shells overhead do not', () => {
+  const { disturb, step, season, snow } = grove()
+  const blast = { ...foot, kind: 'blast', radius: 14 }
+  disturb(blast)
+  assert.ok(!step(.2, true))
+  season.set(0, 0, 1)
+  disturb({ ...blast, y: 72, radius: 80 })
+  disturb({ ...blast, kind: 'paper', radius: 1.8 })
+  disturb({ ...blast, kind: 'impact', radius: 1.2 })
+  disturb({ ...blast, x: 19 })
+  assert.ok(!step(.2, true))
+  disturb(blast)
+  assert.ok(step(.2, true))
+  assert.equal(snow.count, 96)
+  assert.ok(particles(snow).some(p => p.x < 2))
+  assert.ok(particles(snow).some(p => p.x > 3))
+  step(.1, false)
+  assert.ok(!snow.visible)
+  step(13, true)
+  disturb({ ...blast, kind: 'impact', radius: 2 })
+  step(.2, true)
+  assert.equal(snow.count, 24)
+  for (const options of [{ camera: { position: { x: 100, z: 0 } } }, { roofed: () => true }, { reduced: true }]) {
+    const quiet = grove(options)
+    quiet.season.set(0, 0, 1)
+    quiet.disturb(blast)
     assert.ok(!quiet.step(.1, true))
   }
 })

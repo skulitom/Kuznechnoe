@@ -117,6 +117,12 @@ export function climbTrees(base, species, first = 0, common) {
     return list
   }
   return {
+    // The same branches that bear the climber also hold winter snow.
+    eachTree(x, z, reach, visit) {
+      each(x - reach, z - reach, x + reach, z + reach, (n, a, b) => {
+        if (hypot(a - x, b - z) <= reach) visit(tree(n))
+      })
+    },
     // The tree whose bark is nearest to a place, if it is within reach.
     treeAt(x, z, reach = 1) {
       let best = -1, least = reach

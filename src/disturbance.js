@@ -29,6 +29,7 @@ export function itemReactions(world, self = () => 0, splashInPool) {
     world.snakes.disturb(event)
     world.insects.disturb(event)
     world.dragonflies.disturb(event)
+    world.groundLife?.disturb(event)
   }
   return {
     cracker: at => alert('blast', at, (at.kind === 'owls' ? 32 : 14) * (at.wet ? .45 : 1)),
