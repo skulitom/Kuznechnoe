@@ -110,7 +110,7 @@ function makeBed(path, ref, H) {
       : ref === highSiding
         ? [
             -4.62, -4.1, -3.5, -3.04, -2.35, -1.65, -1.42, -1.16, -0.88, 0.88, 1.42, 2.25, 3.2, 4.45, 6.4,
-            8.65,
+            8.1, 8.65,
           ]
         : [-4.62, -4.1, -3.5, -3.04, -2.35, -1.42, -0.88, 0.88, 1.42, 2.35, 3.5]
   function at(p, w) {
@@ -141,6 +141,12 @@ function makeBed(path, ref, H) {
       } else if (w > 1.42) {
         const shelf = p.y - 0.095 * (w - 1.42) + 0.032 * Math.sin(1.68 * z + w)
         y = lerp(y, Math.max(y, shelf), weight * clamp((8.65 - w) / 4.2))
+        // The path from the sheds ends at w=7.98. Bring the last half
+        // metre down through its 34 mm gravel coat, into the turf.
+        if (w > 6.4) {
+          const toe = ground + .041 - .061 * clamp((w - 8.1) / .55)
+          y = lerp(y, toe, weight * clamp((w - 6.4) / 1.7))
+        }
       }
     }
     if (ref === 129707329) {
@@ -166,7 +172,17 @@ function makeBed(path, ref, H) {
     p.section = widths.map(w => at(p, w))
     p.offsets = p.section.map(([x, , z]) => (x - p.x) * p.nx + (z - p.z) * p.nz)
   }
-  return { ref, segments, widths, at, outer: [before, after] }
+  // A loose chip sits on the straight chord between adjacent mesh
+  // vertices. The graded profile beneath a sleeper can differ by several
+  // centimetres, particularly where the shoulder breaks away.
+  function stoneSeat(p, w) {
+    let i = 1
+    while (i < widths.length - 1 && widths[i] < w) i++
+    const a = p.section[i - 1], b = p.section[i]
+    const t = (w - widths[i - 1]) / (widths[i] - widths[i - 1])
+    return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]
+  }
+  return { ref, segments, widths, at, stoneSeat, outer: [before, after] }
 }
 
 export function footRails(data, H) {
@@ -258,7 +274,7 @@ export function sidingDetails({
     const m = new T.Matrix4().compose(new T.Vector3(x, y, z), rot, new T.Vector3(r, r * 0.52, r * 0.78))
     rocks.push([m, colours[Math.floor(random() * colours.length)]])
   }
-  for (const { segments, ref, widths, at } of beds) {
+  for (const { segments, ref, widths, stoneSeat } of beds) {
     const west = ref === 129707329,
       main = ref === mainLine
     const side = (p, w, dy = 0) => [p.x + w * p.nx, p.y + dy, p.z + w * p.nz]
@@ -330,7 +346,7 @@ export function sidingDetails({
         for (let i = 0; i < 17; i++) {
           const w = (random() - 0.5) * 4.5
           if (Math.abs(Math.abs(w) - 0.76) < 0.145) continue
-          const [X, Y, Z] = at(a, w)
+          const [X, Y, Z] = stoneSeat(a, w)
           chip(X, Y + 0.003, Z, 0.022 + random() * 0.048)
         }
     }
@@ -431,6 +447,10 @@ export function sidingDetails({
         float past = side + .39 * (grit-.29) + .8 * (patchTone-.32) - 1.86;
       #else
         float past = .55 * (outside + 1.1 * (patchTone-.32) + .5 * (grit-.29) - .42);
+        // The worn path continues over the thinning stones at the two
+        // landings. Leave gaps in the gravel only outside the tread.
+        float tread=1.-smoothstep(.23,.83,min(dist,trackside*1.39)+.41*(grit-.29)+.36*(patchTone-.32));
+        past-=.49*tread;
       #endif
       if (past > 0. && !${strewn('1.1*past')}) discard;
       vec2 coarseUV=vec2(.87*town.x-.49*town.y,.49*town.x+.87*town.y);
@@ -490,6 +510,14 @@ export function sidingDetails({
       diffuseColor.rgb*=mix(rock,vec3(.72,.76,.8)*(.48+.59*shade),season.z);
       stony=(1.-.72*max(path,max(rampDust,gritEdge)))*(1.-terrace*(1.-path))*(1.-.7*season.z);
       sandy=.3*season.z;
+      #ifndef OUTER_TRACK
+        // Fine, pressed gravel carries the same diagonal over both
+        // sidings. Keep the rusty seats visible right under each rail.
+        float pressed=tread*(1.-edge)*(1.-season.z);
+        diffuseColor.rgb=mix(diffuseColor.rgb,fines*(.91+.38*patchTone),.38*pressed);
+        stony*=1.-.6*pressed;
+        sandy+=.62*pressed;
+      #endif
       #ifdef OUTER_TRACK
         // The distant representation follows the same gauge and tie spacing.
         float farTrack=smoothstep(62.,99.,length(vViewPosition));

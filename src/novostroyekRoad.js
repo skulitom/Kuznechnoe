@@ -2,11 +2,14 @@
 import { Color } from 'three'
 import { boxed, toLine } from './highway.js'
 import {
-  brokenLines, coatWidth, crossingAt, freshTar, mouths, poles, road, roadsideShop, sandLots, shoreStart, shoulders, solidLines, stopSign, streetName, stretch, townGrowth,
+  brokenLines, coatWidth, crossingAt, freshTar, mouths, poles, road, roadsideShop, route, sandLots, shoreStart, shoulders, solidLines, stopSign, streetName, stretch, townGrowth,
 } from './novostroyekRoadPlan.js'
 import { onCentreBay } from './centrePlan.js'
 import { onEastSite } from './novostroyekPlan.js'
-import { paving } from './paving.js'
+import { crossSection, paving, roadSections } from './paving.js'
+import { lineDistances, mix } from './lineGeometry.js'
+import { inside } from './pavedGround.js'
+import { pathLift } from './footpaths.js'
 import { roadFurniture, sandLot, tapers, zebraBars } from './roadFurniture.js'
 
 const { abs, ceil, floor } = Math
@@ -50,16 +53,24 @@ export function novostroyekRoad(line, name, w, { strip, northRoad, roads, H }) {
   strip(northRoad, all, coatWidth, .088, freshTar, 7.2)
   for (const [from, to, off, wide] of solidLines) strip(roads, stretch(from, to), wide, .12, linePaint, 6, off)
   const white = new Color(linePaint), sand = new Color(shoulderTone), tar = new Color(freshTar)
-  // Above the older yards and below the drives that cross them.
-  for (const ring of sandLots) sandLot(roads, ring, .066, sand, H)
+  // The garage lots sit below the drives. By the shops the shortcuts to
+  // No. 4 cross the same sand, much lower than the gravel drives.
+  for (const ring of sandLots) sandLot(roads, ring, ring[0][0] < 1400 ? pathLift - .005 : .066, sand, H)
   for (const [near, far] of mouths)
     for (let i = 1; i < near.length; i++) {
       const at = ([x, z], u) => [x, z, u, (x + z) / 7.2]
       paving(northRoad, [at(near[i - 1], .5), at(near[i], .5), at(far[i], .7), at(far[i - 1], .7)], .096, tar, H)
     }
+  // Follow the coat's mitres. Jumping from one leg's normal to the next
+  // used to stretch a metre of edge paint by up to 24 cm on the bend.
+  const sections = roadSections(route, coatWidth / 2), marks = lineDistances(route)
+  const stripe = (s, off) => {
+    const i = marks.findIndex(d => d >= s && d > 0)
+    return mix(crossSection(sections[i - 1], off), crossSection(sections[i], off), (s - marks[i - 1]) / (marks[i] - marks[i - 1]))
+  }
   for (const [from, to, off, wide, long, gap] of brokenLines)
     for (let s = from; s + long <= to; s += long + gap) {
-      const corner = (d, side) => [...road.spot(d, off + side * wide / 2).slice(0, 2), .5 + side * .3, d / 6]
+      const corner = (d, side) => [...stripe(d, off + side * wide / 2), .5 + side * .3, d / 6]
       paving(roads, [corner(s, -1), corner(s, 1), corner(s + long, 1), corner(s + long, -1)], .121, white, H)
     }
   zebraBars({ s: crossingAt, long: 3.6 }, 3.9, { spot: road.spot, solid: roads, H })
@@ -114,6 +125,7 @@ export function novostroyekVerges({ data, H, V, frame, rod, cable, solid, plants
   const lanes = data.roads.filter(([line, , , name]) => name !== streetName && line.some(([x, z]) => x > 850 && x < 1940 && z > -150 && z < 740))
   const beside = boxed(lanes.map(([line]) => line), i => lanes[i][1] / 2)
   const open = (x, z) => beside(x, z, (line, i) => toLine(line, x, z) > lanes[i][1] / 2 + .1)
+  const lots = boxed(sandLots, () => 0)
   // Long autumn grass between the gravel and the bushes.
   for (const [side, from, to, near, far, every] of [
     [1, 2, 138, 5.6, 10, .34], [-1, 2, 128, 5.7, 10, .34], [1, 206, 262, 5.8, 10, .36], [-1, 210, 306, 5.7, 10, .36], [-1, 338, 648, 5.4, 9.6, .28], [1, 478, 604, 5.8, 9.6, .28],
@@ -121,8 +133,14 @@ export function novostroyekVerges({ data, H, V, frame, rod, cable, solid, plants
   ])
     for (let i = 0; i < ceil((to - from) / every); i++) {
       const [x, z] = road.spot(from + (i + random()) * every, side * (near + (far - near) * random() ** 1.5))
-      if (!open(x, z) || onEastSite(x, z) || onCentreBay(x, z, .3) || abs(road.along(x, z)[1]) < near - .3) continue
-      const tuft = i % 5 > 1
-      ;(tuft ? plants.meadow : plants.grass).push(x, H(x, z) - .03, z, (tuft ? .2 : .24) + .36 * random())
+      const [s, off] = road.along(x, z)
+      if (!open(x, z) || onEastSite(x, z) || onCentreBay(x, z, .3) || abs(off) < near - .3) continue
+      const tuft = i % 5 > 1, h = (tuft ? .2 : .24) + .36 * random()
+      // Keep the same seed beyond each lot. Follow the sandy tapers
+      // (4.5 metres per metre of spread) as well as the straight edges.
+      if (!lots(x, z, ring => !inside(ring, x, z))) continue
+      if (shoulders.some(([start, end, , edge]) =>
+        Math.sign(off) * edge - Math.max(0, start - s, s - end) / 4.5 > abs(off) - .17)) continue
+      ;(tuft ? plants.meadow : plants.grass).push(x, H(x, z) - .03, z, h)
     }
 }
