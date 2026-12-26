@@ -361,6 +361,20 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
   }
 
   // ----- The hedgehog -----
+  // Scurry back under the garden wire or into cover by the nearest trunk.
+  // When the way is blocked, curl up where it is.
+  function shelter(c, dt) {
+    const p = c.cover, d = p && hypot(p.x - c.x, p.z - c.z)
+    if (!p || d < (p.r ?? 0) + .18 || !open(c.x + .2 * (p.x - c.x) / d, c.z + .2 * (p.z - c.z) / d)) {
+      c.cover = null
+      return hedgehog(c, [], dt)
+    }
+    if (c.mode !== 'shelter') become(c, 'shelter')
+    const turn = face(c, p.x, p.z, 3, dt)
+    walk(c, dt, turn < .7 ? .52 : 0, 8, 'walk')
+    ease(c, 'ball', 0, 6, dt)
+    ease(c, 'tip', -.15, 6, dt)
+  }
   function hedgehog(c, people, dt) {
     const scare = c.alarm || nearest(c, people, (p, d) => d < shyOf(c, p)), host = !scare && nearest(c, people, (p, d) => eats('hedgehog', p.food) && p.still > 1.6 && d < 9)
     if (scare && c.mode !== 'ball') {
@@ -599,11 +613,25 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     close = false
     if (s.mode !== 'walk' || s.target) return false
     time += dt
-    const fresh = !asked || hypot(asked.x - s.x, asked.z - s.z) > 45 || setting !== `${s.season} ${s.weather} ${s.timeOfDay}`
+    const jumped = !asked || hypot(asked.x - s.x, asked.z - s.z) > 45
+    const fresh = jumped || setting !== `${s.season} ${s.weather} ${s.timeOfDay}`
     if (fresh) {
       if (setting !== `${s.season} ${s.weather} ${s.timeOfDay}`) gone.clear()
-      live.clear()
-      herder = held = null
+      if (!jumped && s.weather === 'thunderstorm') {
+        for (const c of live.values()) {
+          if (c.kind === 'cow' || c.storm) continue
+          c.storm = time
+          c.alarm = { x: s.x, z: s.z }
+          c.wary = 18
+          if (c.kind === 'hedgehog') {
+            const cover = c.gardenStop != null ? gardenRound[0] : trees && nearestTree(c.x, c.z, 6)
+            if (cover && clear(c.x, c.z, cover.x, cover.z)) c.cover = cover
+          }
+        }
+      } else {
+        live.clear()
+        herder = held = null
+      }
       setting = `${s.season} ${s.weather} ${s.timeOfDay}`
     }
     if (fresh || hypot(asked.x - s.x, asked.z - s.z) > 5 || time > asked.time + 4) {
@@ -622,8 +650,13 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
       c.age += dt
       c.pose.time = time
       c.variant = coatOf(c.kind, s) && (c.kind !== 'elk' || c.bull)
-      if (c.kind === 'cow') cow(c, people, clock, dt)
+      if (c.storm && c.kind === 'hedgehog') shelter(c, dt)
+      else if (c.kind === 'cow') cow(c, people, clock, dt)
       else acts[c.kind](c, s, people, dt)
+      if (c.storm && (time > c.storm + 15 || c.mode === 'ball' && c.age > 2 || c.mode === 'trunk' && c.h > 5)) {
+        c.seen = max(0, c.seen - .65 * dt)
+        if (!c.seen) c.lost = true
+      }
       if (c.alarm && (c.wary -= dt) <= 0) c.alarm = null
       if (c.fall && (c.fall.left -= dt) <= 0) c.fall = null
       const d = hypot(c.x - s.x, c.z - s.z)

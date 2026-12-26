@@ -330,6 +330,21 @@ test('a flock flies up from somebody running, and settles somewhere else', () =>
   assert.ok(of(...birdIds).every(b => b.mode !== 'fly'))
 })
 
+test('thunder sends a flock already in view into the tree canopy', () => {
+  const tree = { x: 51, y: 9, z: -12 }
+  const { life, s, run } = scene({ spots: [square], where: (_, z, k) => k === 'pigeon' && 'square', crown: () => tree, flock: null })
+  const flock = life.list.slice()
+  assert.ok(flock.length)
+  s.weather = 'thunderstorm'
+  run(.9)
+  assert.ok(flock.every(b => b.mode === 'fly' && b.y > 0 && hypot(b.to.x - tree.x, b.to.z - tree.z) < 1 && b.to.hide))
+  run(4)
+  assert.equal(life.list.length, 0)
+  s.weather = 'clear'
+  run(1)
+  assert.equal(life.list.length, flock.length)
+})
+
 test('a blast lifts the adult ducks, but swans and broods paddle away together', () => {
   for (const flock of [{ ...swimmers, seed: .8 }, { ...swimmers, seed: .2 }, { ...swimmers, seed: .4, swans: true }]) {
     const { life, run, of } = scene({ flock, where: () => undefined })

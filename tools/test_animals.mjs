@@ -287,6 +287,24 @@ test('a nearby blast starts a hare and sends a squirrel up its tree while the wa
   }
 })
 
+test('at the onset of thunder the hedgehog runs for cover and the squirrel climbs to safety', () => {
+  for (const kind of ['hedgehog', 'squirrel', 'hare']) {
+    const { s, run, wild, near } = setting(kind, { timeOfDay: 'evening' }), c = near()
+    const home = { x: c.x, y: c.y, z: c.z }
+    s.weather = 'thunderstorm'
+    run(.1)
+    assert.ok(wild.list.includes(c) && c.alarm)
+    run(1.6)
+    if (kind === 'squirrel') assert.ok(c.y > home.y + 2)
+    else assert.ok(hypot(c.x - home.x, c.z - home.z) > .25)
+    run(17)
+    assert.equal(wild.list.length, 0)
+    s.weather = 'clear'
+    run(.1)
+    assert.ok(near())
+  }
+})
+
 test('a hedgehog curls up for an impact close by, then uncurls on its own', () => {
   const { near, wild, run } = setting('hedgehog', { timeOfDay: 'evening' }), c = near()
   const impact = { kind: 'impact', x: c.x, y: c.y, z: c.z, radius: 2 }

@@ -185,6 +185,11 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
         c.spinning = 0
       } else if (c.mode === 'chase' && c.age < 7 && (!c.spinning || c.spinning > time)) mode = 'chase'
     }
+    // A rumble sends it back under cover even with a passer-by at the gate.
+    if (s.weather === 'thunderstorm' && !c.alarm) {
+      mode = 'rest'
+      c.listen = null
+    }
     if (mode !== c.mode) {
       if (mode === 'watch' && c.mode === 'rest') { c.growl = .1; c.next = .6 }
       if (mode === 'rush') { c.next = c.mode === 'rest' ? .15 : 0; c.row = 0; c.thump = .35 }
@@ -396,7 +401,7 @@ export function kennels({ ground, stand = ground, clear = () => true, random = M
       for (const c of list) {
         c.pose.time = time
         dog(c, s, people, drops, cats, dt)
-        close ||= c.mode !== 'rest' && hypot(c.x - s.x, c.z - s.z) < 60
+        close ||= (c.mode !== 'rest' || c.speed > .1) && hypot(c.x - s.x, c.z - s.z) < 60
       }
       return list.length > 0
     },

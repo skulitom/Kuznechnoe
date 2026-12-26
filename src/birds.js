@@ -213,11 +213,11 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     }
     const water_ = birds[f.members[0].kind].on === 'water', far = f.kind === 'crane' ? 150 : water_ ? 45 : f.kind === 'pigeon' || f.kind === 'sparrow' ? 14 : 28
     let goal = null
-    for (let i = 0; i < 18 && !goal; i++) {
+    for (let i = 0; i < 18 && !goal && !f.storm; i++) {
       const wide = i < 12 ? 1.1 : 2.2, a = atan2(f.x - p.x, f.z - p.z) + chance(-wide, wide), d = far * chance(.8, 1.5), x = f.x + sin(a) * d, z = f.z + cos(a) * d
       if (water_ ? water(x, z)?.level === f.level && water(x + 3, z) && water(x - 3, z) && water(x, z + 3) && water(x, z - 3) : place(x, z, f.kind) && clear(f.x, f.z, x, z)) goal = { x, z }
     }
-    let tree = !water_ && f.kind !== 'pigeon' && f.kind !== 'crane' && (!goal || random() < .45) ? crown(f.x, f.z, 45) : null
+    let tree = !water_ && !f.air && (f.storm || f.kind !== 'pigeon') && f.kind !== 'crane' && (!goal || random() < .45) ? crown(f.x, f.z, 45) : null
     // Nobody flies through a house on the way.
     if (tree && !f.members.every(b => clear(b.x, b.z, tree.x, tree.z))) tree = null
     f.members.forEach((b, i) => {
@@ -775,8 +775,24 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     const now = `${s.season} ${s.weather} ${s.timeOfDay}`, jumped = !asked || hypot(asked.x - s.x, asked.z - s.z) > 45, fresh = jumped || now !== setting
     if (fresh) {
       nest = null
-      for (const f of live.values()) forget(f)
-      live.clear()
+      for (const [id, f] of live) {
+        if (!jumped && !reduced && s.weather === 'thunderstorm' && f.members.length) {
+          // A flock already in view bolts for the nearest canopy instead
+          // of vanishing with the weather. Broods stay together on the lake.
+          f.meal = f.called = f.due = null
+          f.storm = true
+          if (f.members.every(b => birds[b.kind].pace)) {
+            f.fled = false
+            flee(f, s)
+          } else {
+            f.alarm = { x: s.x, z: s.z }
+            f.quiet = time + 4
+          }
+        } else {
+          forget(f)
+          live.delete(id)
+        }
+      }
       if (now !== setting) gone.clear()
       scraps = []
       // Whoever comes back finds the seeds still there, but not those from another day.

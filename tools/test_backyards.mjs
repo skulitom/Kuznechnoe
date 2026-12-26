@@ -428,6 +428,20 @@ test('a dog behind wire stays there, and one in a garage keeps to its door', () 
   for (const name of ['growl', 'thump', 'dog']) assert.ok(names.has(name), name)
 })
 
+test('a thunderstorm sends a barking dog indoors even if the visitor stays', () => {
+  const s = { ...day, ...off(chained.chain + 1) }, pack = kennels({ ground: flat, random: dice(4) })
+  const stand = () => [person('me', s.x, s.z)]
+  run(pack, s, 4, stand, { dogs: true })
+  const c = theDog(pack)
+  assert.equal(c.mode, 'rush')
+  s.weather = 'thunderstorm'
+  run(pack, s, 12, stand, { dogs: true })
+  assert.ok(chained.kennel.contains(c.x, c.z, 0) && c.pose.lie > .9)
+  s.weather = 'clear'
+  run(pack, s, 3, stand, { dogs: true })
+  assert.equal(c.mode, 'rush')
+})
+
 test('in the wet and in winter the dogs lie in their kennels', () => {
   for (const more of [{ weather: 'rain' }, { season: 3 }, { timeOfDay: 'night' }]) {
     const pack = kennels({ ground: flat, random: dice(4) }), s = { ...day, ...more, ...off(40) }
