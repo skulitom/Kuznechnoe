@@ -68,7 +68,7 @@ function missesEntrance({ min, max }, { x, z }) {
     x + Math.max(near * (max.x - x), far * (max.x - x)) < entrance.min.x
 }
 
-export function* marketSight(stock, fixtures, backs) {
+export function* marketSight(stock, fixtures, backs, cashiers) {
   const view = new Matrix4(), inverse = new Matrix4(), frustum = new Frustum(), eye = new Vector3()
   for (const mesh of stock) {
     if (!mesh.isInstancedMesh || mesh.count < 16) continue
@@ -78,6 +78,15 @@ export function* marketSight(stock, fixtures, backs) {
       runs(mesh, sections, whole, i, Math.min(i + 512, mesh.count))
     }
     mesh.boundingSphere = whole.getBoundingSphere(new Sphere())
+    trim(mesh, whole, sections)
+  }
+  for (const body of cashiers) {
+    // Keep the seated body, turning head, eyes and scanning arm together.
+    // Their full reach fits within a metre of the seat in either direction.
+    const bounds = new Box3(new Vector3(-1, 0, -1), new Vector3(1, 2.1, 1)).translate(body.position)
+    body.traverse(mesh => trim(mesh, bounds, []))
+  }
+  function trim(mesh, whole, sections) {
     const enclosed = room.containsBox(whole)
     let full
     // Only trim the tail. No new draws, reordering or uploads, and each
@@ -85,7 +94,8 @@ export function* marketSight(stock, fixtures, backs) {
     mesh.onBeforeRender = (renderer, scene, camera) => {
       full = mesh.count
       if (!camera.isPerspectiveCamera || renderer.getRenderTarget() || scene.overrideMaterial || !scene.matrixWorldAutoUpdate) return
-      view.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld)
+      // Stock runs and cashier bounds are both in the room's coordinates.
+      view.multiplyMatrices(camera.matrixWorldInverse, fixtures.matrixWorld)
       eye.setFromMatrixPosition(inverse.copy(view).invert())
       const lens = camera.projectionMatrix.elements
       frustum.setFromProjectionMatrix(view.premultiply(camera.projectionMatrix), camera.coordinateSystem, camera.reversedDepth)

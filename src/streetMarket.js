@@ -15,7 +15,7 @@ import {
   entranceSteps,
   shopFloor,
 } from './fairPlan.js'
-import { onTrim } from './spatialBatches.js'
+import { boundInstances, edgeDetail, onTrim } from './spatialBatches.js'
 
 // Share one sheet of lettering between the permanent shops, the tent
 // valances and the small handwritten price tickets on the boxes.
@@ -690,15 +690,6 @@ export function streetMarket(ctx) {
   }
   cloth.finish(scene, null, {}, true)
   finish()
-  // Darken the undersides where fruit touch and light cannot reach.
-  const sphere = new T.SphereGeometry(1, 10, 7)
-  const colours = []
-  for (let i = 0; i < sphere.attributes.position.count; i++) {
-    const y = sphere.attributes.position.getY(i)
-    const shade = 0.32 + 0.74 * (y * 0.5 + 0.5)
-    colours.push(shade, shade, shade)
-  }
-  sphere.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
   const bread = new T.InstancedMesh(
     new T.TorusGeometry(1, 0.49, 8, 20),
     new T.MeshLambertMaterial(),
@@ -710,6 +701,19 @@ export function streetMarket(ctx) {
   }
   bread.castShadow = bread.receiveShadow = true
   scene.add(bread)
+  scene.add(marketFruit(stock))
+}
+
+export function marketFruit(stock) {
+  // Darken the undersides where fruit touch and light cannot reach.
+  const sphere = new T.SphereGeometry(1, 10, 7)
+  const colours = []
+  for (let i = 0; i < sphere.attributes.position.count; i++) {
+    const y = sphere.attributes.position.getY(i)
+    const shade = 0.32 + 0.74 * (y * 0.5 + 0.5)
+    colours.push(shade, shade, shade)
+  }
+  sphere.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
   const fruit = new T.InstancedMesh(
     sphere,
     new T.MeshPhongMaterial({ vertexColors: true, shininess: 24, specular: 0x373633 }),
@@ -720,5 +724,17 @@ export function streetMarket(ctx) {
     fruit.setColorAt(i, c)
   })
   fruit.castShadow = fruit.receiveShadow = true
-  scene.add(fruit)
+  // From across town each piece spans only a couple of pixels. Join
+  // two staggered pentagons to the original poles, keeping the shading
+  // at each vertex and the full shape for paint and thrown objects.
+  const outline = [], row = sphere.parameters.widthSegments + 1
+  for (let i = 0; i < 10; i += 2) {
+    const a = 2 * row + i, b = 2 * row + (i + 2) % 10
+    const c = 5 * row + i + 1, d = 5 * row + (i + 3) % 10
+    outline.push(0, a, b, b, a, c, b, c, d, c, 7 * row, d)
+  }
+  sphere.userData.full = sphere.index
+  boundInstances(fruit)
+  edgeDetail(fruit, new T.Uint16BufferAttribute(outline, 1), 65)
+  return fruit
 }

@@ -608,12 +608,14 @@ function* salesFloor(parent, surface, assets) {
     else yield* display(f)
   }
   yield
+  const beforeStaff = parent.children.length
   const staff = checkoutStaff(parent, surface, parts)
+  const cashiers = parent.children.slice(beforeStaff)
   const first = parent.children.length
   yield* products.steps()
   yield* shelves.steps()
   yield* parts.steps()
-  yield* marketSight(parent.children.slice(first), parts.boxMesh, backs)
+  yield* marketSight(parent.children.slice(first), parts.boxMesh, backs, cashiers)
   return Object.assign((eye, time) => {
     staff(eye, time)
     scan(time)

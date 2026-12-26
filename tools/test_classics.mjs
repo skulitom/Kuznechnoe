@@ -291,7 +291,7 @@ test('turns in the supermarket skip only stock outside the view or behind solid 
   const scene = new THREE.Scene()
   const inside = installMarket(scene, surface, surface(), photos).furnish()
   scene.updateMatrixWorld()
-  const stock = inside.children.filter(m => m.isInstancedMesh && Object.hasOwn(m, 'onBeforeRender'))
+  const stock = inside.children.filter(m => m.isInstancedMesh && !m.children.length && Object.hasOwn(m, 'onBeforeRender'))
   const frame = stock.find(m => !m.name && m.geometry.type === 'BoxGeometry')
   const matrix = new THREE.Matrix4(), box = new THREE.Box3(), walls = [], lining = []
   // Find the opaque boards in the actual rendered fixtures, independently
@@ -376,4 +376,43 @@ test('turns in the supermarket skip only stock outside the view or behind solid 
   scene.matrixWorldAutoUpdate = true
   target = {}
   assert.equal(check(1.7, 1.77, .3, 0), 0, 'warm-up and reflected views keep every instance')
+})
+
+test('cashiers, including moving arms and eyes, disappear only behind the market walls', () => {
+  const { scene } = market
+  scene.updateMatrixWorld()
+  const bodies = market.meshes.filter(mesh => mesh.isInstancedMesh && !mesh.parent.isInstancedMesh &&
+    mesh.geometry.type === 'SphereGeometry' && mesh.children.length)
+  assert.equal(bodies.length, 3)
+  const camera = new THREE.PerspectiveCamera(74, 16 / 9, .12, 1200)
+  const renderer = { software: true, getRenderTarget: () => null }
+  const room = bodies[0].parent
+  function triangles(x, d, yaw) {
+    camera.position.set(x, 1.77, -d)
+    camera.rotation.y = yaw
+    camera.updateMatrix()
+    camera.matrixWorld.multiplyMatrices(room.matrixWorld, camera.matrix)
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+    let total = 0
+    for (const body of bodies) body.traverse(mesh => {
+      const full = mesh.count
+      mesh.onBeforeRender(renderer, scene, camera)
+      total += mesh.geometry.index.count / 3 * mesh.count
+      mesh.onAfterRender()
+      assert.equal(mesh.count, full)
+    })
+    return total
+  }
+  const full = triangles(1.7, 1, 0)
+  assert.ok(full > 80000)
+  assert.equal(triangles(-6, 8, -Math.PI / 2), 0)
+  assert.equal(triangles(10, 22, Math.PI), 0)
+  assert.equal(triangles(15, -8.6, .6), 0)
+  assert.equal(triangles(1.7, -8.6, 0), full, 'the whole checkout is visible through the glazed entrance')
+  assert.equal(triangles(1.7, -.05, -.5), full)
+  renderer.software = false
+  assert.equal(triangles(-6, 8, -Math.PI / 2), full, 'wait for the wall shader')
+  renderer.software = true
+  renderer.getRenderTarget = () => ({})
+  assert.equal(triangles(-6, 8, -Math.PI / 2), full, 'keep reflections')
 })
