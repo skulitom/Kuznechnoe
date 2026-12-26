@@ -1,4 +1,5 @@
 import { owlFront, petardFront } from './crackerArt.js'
+import { rocketPrint } from './rocketPrint.js'
 import { cards } from './classicRange.js'
 import { away } from './sheet.js'
 
@@ -47,9 +48,12 @@ const labels = [
   ].map(([bg, title], i) => ['sky' + i, bg, '#fff4a0', title, '', 'spark', true]),
 ]
 const boxes = [['petardBox', petardFront, 8, 338, 496], ['owlBox', owlFront, 360, 661, 496]]
+const rocketX = 1040, rocketY = 1536
 const places = Object.fromEntries([
   ...labels.map(([id, , , , , , narrow], i) => [id, [(i % 4) * 512 + 2, Math.floor(i / 4) * 128 + 2, (narrow ? 112 : 512) - 4, 124]]),
   ...boxes.map(([id, , x, w, h]) => [id, [x + 1, 1545, w - 2, h - 2]]),
+  ['sleeve', [rocketX + 2, rocketY + 2, 380, 412]],
+  ['cap', [rocketX + 2, rocketY + 426, 380, 76]],
 ].map(([id, box]) => [id, box.map(v => v / 2048)]))
 
 // Artwork shared by the fascia boards, price cards and product wrappers.
@@ -138,11 +142,18 @@ export function shopPrint(surface) {
       g.restore()
     }
     for (const each of labels) print(...each)
-    // The bottom of the sheet has room for two box fronts.
     for (const [, draw, x, w, h] of boxes) draw(g, x, 1544, w, h)
+    // The rockets share their print with the ones in the player's hands.
+    g.save()
+    g.translate(rocketX, rocketY)
+    rocketPrint(g)
+    g.restore()
   })
-  return (parts) => (id, x, y, d, w, h, nx = 0, nd = -1) =>
-    parts.label(map, x, y, d, w, h, nx, nd, places[id])
+  return parts => {
+    const sign = (id, x, y, d, w, h, nx = 0, nd = -1) => parts.label(map, x, y, d, w, h, nx, nd, places[id])
+    sign.wrap = (id, rows) => parts.sheet(map, rows, { uv: places[id], closed: true })
+    return sign
+  }
 }
 
 export function tiledFloor(surface) {

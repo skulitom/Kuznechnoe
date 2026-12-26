@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { ascent, fuseTime, maxShells, rocketPath } from './fireworks.js'
 import { flight, mostDots, palettes, paletteOf, starsOf, styleOf, turning } from './burstPlan.js'
-import { rocketModel } from './rocketModel.js'
+import { plantedModel } from './rocketModel.js'
 import { embers } from './sparklerView.js'
 import { stepwise } from './frameBudget.js'
 
@@ -79,16 +79,12 @@ function cloud(scene) {
 // Planted rockets stand upright with a visible fuse. A lit fuse is timed
 // by the same shared shot as the flight, independent of its owner's pose.
 function plantedRocket(scene, rare) {
-  const model = rocketModel(rare)
-  const curve = new T.QuadraticBezierCurve3(
-    new T.Vector3(.13, .045, .04), new T.Vector3(.126, .15, .04), new T.Vector3(.02, .12, .02))
-  const fuse = new T.Mesh(new T.TubeGeometry(curve, 20, .005, 6),
-    new T.MeshLambertMaterial({ color: 0x544437 }))
+  const { model, burn } = plantedModel(rare)
   const sparks = embers()
   sparks.group.scale.setScalar(.72)
-  model.add(fuse, sparks.group)
+  model.add(sparks.group)
   scene.add(model)
-  return { model, fuse, sparks, curve }
+  return { model, burn, sparks }
 }
 
 export function fireworkView(scene, reduced) {
@@ -96,18 +92,14 @@ export function fireworkView(scene, reduced) {
   const planted = [], used = []
   function place(point, age) {
     const kind = point.rare ?? 0, nth = used[kind] ?? 0
-    const { model, fuse, sparks, curve } = (planted[kind] ??= [])[nth] ??= plantedRocket(scene, kind)
+    const { model, burn, sparks } = (planted[kind] ??= [])[nth] ??= plantedRocket(scene, kind)
     used[kind] = nth + 1
     model.visible = true
     model.position.set(point.x, point.y + .178, point.z)
     sparks.group.visible = age < 0
     const progress = age < 0 ? 1 + age / fuseTime : 0
-    const start = Math.floor(progress * 20) * 36
-    fuse.geometry.setDrawRange(start, 720 - start)
-    if (age < 0) {
-      curve.getPoint(progress, sparks.group.position)
-      sparks.update(progress * fuseTime, reduced)
-    }
+    burn(progress, age < 0 ? sparks.group.position : null)
+    if (age < 0) sparks.update(progress * fuseTime, reduced)
   }
   let points
   const p = new T.Vector3(), now = [0, 0, 0]

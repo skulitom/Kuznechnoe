@@ -54,7 +54,8 @@ def open_view(mobile=False, fallback=False):
     if url == base:
         page.route("**/*", static)
     ignore_real_mouse(page)
-    page.add_init_script("window.checkShaders = true")
+    # The dev server delivers hundreds of modules before the two textures checked below.
+    page.add_init_script("window.checkShaders = true; performance.setResourceTimingBufferSize(4096)")
     if fallback:
         page.add_init_script(
             """const ctx=HTMLCanvasElement.prototype.getContext
@@ -1208,14 +1209,16 @@ with sync_playwright() as pw:
         click('#settings')
         assert p.locator('#language').inner_text() == 'English'
         shot('menu')
+        setting('help')
+        assert p.locator('#dialog h2').inner_text() == 'Управление'
+        assert p.locator('#dialog details[open] summary').inner_text() == 'Вид сверху'
+        assert not p.locator('#settingsMenu').is_visible()
+        shot('controls')
+        click('#dismiss')
         if not args.smoke:
+            click('#settings')
             key('Escape')
             assert not p.locator('#settingsMenu').is_visible() and state()['mode'] == 'aerial'
-            setting('help')
-            assert p.locator('#dialog h2').inner_text() == 'Управление'
-            assert not p.locator('#settingsMenu').is_visible()
-            shot('controls')
-            click('#dismiss')
             key('F1')
             assert p.locator('#dialog h2').inner_text() == 'Управление'
             key('Escape')
@@ -1456,7 +1459,13 @@ with sync_playwright() as pw:
         p.wait_for_function("!!document.fullscreenElement")
         key("g")
         p.wait_for_function("!document.fullscreenElement")
-        click("[data-mode=map]")
+        click('#season')
+        key('m')
+        assert p.locator('#season').get_attribute('aria-expanded') == 'false'
+        click('#settings')
+        p.mouse.click(20, 220)
+        assert not p.locator('#settingsMenu').is_visible() and p.locator('#pick').is_visible()
+        assert not p.locator('#cancelPick').count()
         click("#pick")
         p.mouse.click(20, 220)
         assert state()["start"] is None

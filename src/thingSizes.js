@@ -1,6 +1,6 @@
 // Written by tools/measure_things.mjs: height, length and width in millimetres, and what is that big.
 export default `
-132 727 132 rockets raketa-iva raketa-sverchok raketa-hrizantema raketa-buket raketa-snezhinka
+74 727 74 rockets raketa-iva raketa-sverchok raketa-hrizantema raketa-buket raketa-snezhinka
 18 445 17 sparklers
 95 150 195 lens
 155 162 161 snowball

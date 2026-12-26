@@ -451,6 +451,7 @@ function hint(id, text, ms, times = 1) {
   tell(text, ms)
 }
 function dialog(html, kind = '') {
+  closeMenus()
   belt.hide()
   modal.className = 'glass ' + kind
   if (kind === 'phone') modal.setAttribute('aria-label', tr('Телефон', 'Phone'))
@@ -474,7 +475,6 @@ modal.onclick = (e) => {
 }
 // Look speed, field of view and volume change at once, behind the page.
 function settingsPage() {
-  closeMenus()
   dialog(tuningSheet({ touch: !finePointer(), sound: ambience.supported }), 'controls')
   for (const n of modal.querySelectorAll('[data-tune]')) {
     const key = n.dataset.tune
@@ -502,7 +502,6 @@ function retune() {
   dirty = true
 }
 function help() {
-  closeMenus()
   dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged(), tale: onFoot(), mapped: canMap() }), 'controls')
 }
 function gallery(p, i = 0) {
@@ -640,6 +639,10 @@ function openMenu(id) {
     el(panel).hidden = button !== id
     el(button).setAttribute('aria-expanded', String(button === id))
   }
+  if (id) {
+    belt.hide()
+    el(menus[id]).scrollTop = 0
+  }
   if (id === 'season') world?.prepareSeasons()
   // On a walk with friends it is the game of whoever invited them.
   for (const b of el('settingsMenu').querySelectorAll('[data-game]')) b.disabled = friends.active && b.dataset.game !== game
@@ -671,10 +674,12 @@ function header() {
   const skyIcons = [Sun, Cloud, CloudRain, CloudSnow, CloudFog, CloudLightning]
   const dayIcons = [Sunrise, Sun, Sunset, MoonStar]
   const eventNames = [tr('Нет', 'None'), tr('Новый год', 'New Year')]
-  const group = (heading, attr, values, icons, labels) =>
-    `<div role="group" aria-label="${heading}"><b>${heading}</b><div class="choices">${values.map((v, i) =>
+  const choices = (attr, values, icons, labels) =>
+    `<div class="choices">${values.map((v, i) =>
       `<button ${v === 'overcast' ? 'id="overcast"' : ''} data-${attr}="${v}">${icon(icons[i], 21)}${labels[i]}</button>`
-    ).join('')}</div></div>`
+    ).join('')}</div>`
+  const group = (heading, ...options) =>
+    `<div role="group" aria-label="${heading}"><b>${heading}</b>${choices(...options)}</div>`
   const key = (k) => (finePointer() ? `<kbd aria-hidden="true">${k}</kbd>` : '')
   const row = (id, shape, label, end = '', attrs = '') =>
     `<button id="${id}" ${attrs}>${icon(shape)}<span>${label}</span>${end}</button>`
@@ -689,19 +694,29 @@ function header() {
       <button id="visitTree" hidden>${icon(MapPin, 19)}<span>${tr('К ёлке у Дома культуры', 'Visit the town Christmas tree')}
         <small>${tr('Салюты вечером и ночью', 'Fireworks in the evening and at night')}</small></span>${icon(ChevronRight, 17)}</button>
     </div></div>
-    <div class="dropdown"><button class="round glass" id="settings" aria-controls="settingsMenu" aria-expanded="false" title="${t('Menu')}" aria-label="${t('Menu')}">${icon(MenuIcon)}</button>
+    <div class="dropdown"><button class="round glass" id="settings" aria-controls="settingsMenu" aria-expanded="false" title="${t('Menu')}" aria-label="${t('Menu')}">${icon(MenuIcon)}${icon(X)}</button>
     <div hidden class="glass menu" id="settingsMenu">
-      ${group(tr('Игра', 'Game'), 'game', games, [Trees, AlarmClock], [tr('Просто гулять', 'Explore'), tr('Снова вторник', 'Tuesday Again')])}
+      <div class="menuHeading"><b id="gameLabel">${tr('Игра', 'Game')}</b>
+        ${row('language', Languages, tr('English', 'Русский'), '', `lang="${tr('en', 'ru')}"`)}
+      </div>
+      <div role="group" aria-labelledby="gameLabel">
+        ${choices('game', games, [Trees, AlarmClock], [tr('Просто гулять', 'Explore'), tr('Снова вторник', 'Tuesday Again')])}
+      </div>
       ${row('menuPhone', Smartphone, tr('Телефон', 'Phone'), key('Q'), 'class="onWalk" aria-keyshortcuts="Q"')}
-      ${toggle('menuFlashlight', Flashlight, tr('Фонарик', 'Flashlight'), key('F'), 'class="onWalk" aria-keyshortcuts="F"')}
-      ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1"')}
-      ${row('tuning', SlidersHorizontal, tr('Настройки', 'Settings'))}
+      <div class="menuPair">
+        ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1" aria-haspopup="dialog"')}
+        ${row('tuning', SlidersHorizontal, tr('Настройки', 'Settings'), '', 'aria-haspopup="dialog"')}
+      </div>
+      <div class="menuSwitches">
+        ${toggle('menuFlashlight', Flashlight, tr('Фонарик', 'Flashlight'), key('F'), 'class="onWalk" aria-keyshortcuts="F"')}
+        ${toggle('sound', Volume2, tr('Звуки', 'Sounds'), key('N'))}
+        ${toggle('labels', MapPin, tr('Названия мест', 'Place names'))}
+      </div>
+      <div class="menuPair">
+        ${row('fullscreen', document.fullscreenElement ? Minimize : Maximize, t('Fullscreen'), key('G'), 'aria-keyshortcuts="G"')}
+        ${row('credits', Copyright, tr('Источники', 'Credits'), '', 'aria-haspopup="dialog"')}
+      </div>
       ${row('putBack', Sunrise, tr('Вернуть всё на места', 'Put everything back'))}
-      ${toggle('sound', Volume2, tr('Звуки', 'Sounds'), key('N'))}
-      ${toggle('labels', MapPin, tr('Названия мест', 'Place names'))}
-      ${row('fullscreen', document.fullscreenElement ? Minimize : Maximize, t('Fullscreen'), key('G'), 'aria-keyshortcuts="G"')}
-      ${row('language', Languages, tr('English', 'Русский'), '', `lang="${tr('en', 'ru')}"`)}
-      ${row('credits', Copyright, tr('Источники', 'Credits'))}
     </div></div>`
   el('controls').innerHTML = `
     <button class="glass" id="north" aria-label="${t('Face north')}" title="${t('Face north')}">
@@ -756,10 +771,7 @@ function header() {
   }
   el('putBack').hidden = !world
   el('putBack').onclick = fallAsleep
-  el('credits').onclick = () => {
-    closeMenus()
-    dialog(sources())
-  }
+  el('credits').onclick = () => dialog(sources())
   el('reset').onclick = reset
   el('locate').onclick = () => {
     const p = walkSpot()
@@ -1322,6 +1334,7 @@ function stepBack() {
   else reset()
 }
 function switchMode(mode, capture = true) {
+  closeMenus()
   if (onFoot() && mode === 'map' && !canMap()) return
   if (onFoot() && mode !== 'map') mode = 'walk'
   if (!world && mode !== 'map') {
@@ -2901,7 +2914,6 @@ function navigate() {
   }
   function showPanel(html, kind) {
     release()
-    closeMenus()
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
@@ -3096,6 +3108,9 @@ function navigate() {
   for (const layer of [canvas, map]) {
     layer.oncontextmenu = (e) => e.preventDefault()
     layer.onpointerdown = (e) => {
+      // The document closes the menu. That tap must not also pick a start,
+      // use an item or take the mouse back for the walk.
+      if (menuOpen()) return e.preventDefault()
       if (route) return
       flight = null
       const mouse = e.pointerType === 'mouse' && finePointer()
