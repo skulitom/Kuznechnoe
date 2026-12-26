@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { windowAspect } from './windowShadows.js'
 import { away } from './sheet.js'
 import { painter } from './hospital.js'
 import { paving } from './paving.js'
@@ -198,7 +199,7 @@ export function dormitory({ data, H, frame, rod, solid, tops, apron, plants, sur
   function at(u, w) { const [x, z] = byFront(u, w); return [x, base, z] }
   const west = frame(...at(L, -D), turnOfFront + PI)
   const gable = frame(...at(0, -D), turnOfFront + PI / 2), north = frame(...at(L, 0), turnOfFront - PI / 2)
-  const brick = new Batch(), art = new Batch(), panes = new Batch(), rooms = []
+  const brick = new Batch(), art = new Batch(), panes = new Batch(), rooms = [], aspects = []
   let seed = 5 * 39472086
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const quad = ({ local }, l, r, lo, hi, w = 0) => [local(l, lo, w), local(r, lo, w), local(r, hi, w), local(l, hi, w)]
@@ -224,13 +225,22 @@ export function dormitory({ data, H, frame, rod, solid, tops, apron, plants, sur
     }
     face(from, r, lo, hi)
   }
+  // Only the regular rooms and those behind the open balconies are
+  // inhabited. The landings, shop and narrow end windows share the sheet.
+  const windows = Array.from({ length: 15 }, (_, i) => glazing(i))
+  const pick = () => windows[random() * windows.length | 0]
+  function light(tile, width, height) {
+    const lit = random(), glow = tile === tiles.boarded ? 0 : lit > .56 ? lit : lit * .6
+    rooms.push(-.5, .5, glow, .5, .5, glow, .5, -.5, glow, -.5, -.5, glow)
+    const aspect = windows.includes(tile) ? windowAspect(width, height) : 0
+    aspects.push(aspect, aspect, aspect, aspect)
+  }
   function glass(side, [l, r, lo, hi], tile, ledge = true) {
     const { local } = side
     for (const [[u, v, U, V], tint] of [[[l, lo, l, hi], 0xaaa28e], [[r, lo, r, hi], 0xaaa28e], [[l, hi, r, hi], 0x77715f]])
       solid.face([local(u, v, 0), local(U, V, 0), local(U, V, -recess), local(u, v, -recess)], tint)
     panes.face(quad(side, l, r, lo, hi, -recess), 0xffffff, part(tile))
-    const lit = random(), glow = lit > .56 ? lit : lit * .6
-    rooms.push(-.5, -.5, glow, .5, -.5, glow, .5, .5, glow, -.5, .5, glow)
+    light(tile, r - l, hi - lo)
     if (!ledge) return
     // Bricks on edge under the window, or a strip of tin.
     const tin = random() < .4, out = tin ? .1 : .07, thick = tin ? .025 : .1, tint = tin ? [0x8e9292, 0xb9bbb6][random() * 2 | 0] : 0xb5a98f
@@ -240,7 +250,6 @@ export function dormitory({ data, H, frame, rod, solid, tops, apron, plants, sur
     solid.face([local(a, lo - thick, 0), local(b, lo - thick, 0), local(b, lo - thick, out), local(a, lo - thick, out)], 0x5e584c)
     solid.face(quad(side, l, r, lo - thick - .16, lo - thick, .003), 0xb9ae97)
   }
-  const pick = () => glazing(random() * 15 | 0)
   const room = (u, k) => [u - wide / 2, u + wide / 2, sill + storey * k, sill + storey * k + tall]
   const bandTop = k => k < 4 ? 3.5 + storey * k : eaves
   // Whole storeys between two edges, with the usual window in every column.
@@ -285,8 +294,7 @@ export function dormitory({ data, H, frame, rod, solid, tops, apron, plants, sur
       // A window on the left and a door on the right.
       const pane = (a, b, lo, hi, tile) => {
         panes.face(quad(main, a, b, lo, hi, -deep + .02), 0xffffff, part(tile))
-        const lit = random(), glow = lit > .56 ? lit : lit * .6
-        rooms.push(-.5, -.5, glow, .5, -.5, glow, .5, .5, glow, -.5, .5, glow)
+        light(tile, b - a, hi - lo)
       }
       pane(l + .75, l + 2.35, y + .9, y + 2.35, pick())
       pane(r - 1.75, r - .95, y + .04, y + 2.2, tiles.balcony)
@@ -468,5 +476,6 @@ export function dormitory({ data, H, frame, rod, solid, tops, apron, plants, sur
   const glassware = panes.finish(scene, sheet)
   glassware.name = 'dormitory windows'
   glassware.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))
-  glassware.material.userData.homeWindows = 'photo'
+  glassware.geometry.setAttribute('roomAspect', new T.Float32BufferAttribute(aspects, 1))
+  glassware.material.userData.homeWindows = 'house'
 }

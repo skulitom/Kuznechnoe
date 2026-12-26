@@ -128,7 +128,7 @@ test('the street is laid once, keeps its size and draws only finite points', () 
     count = 0
     face(points) { put(points); this.count++ }
     finish() {
-      const mesh = { material: { userData: {} }, geometry: { setAttribute: (_, a) => { mesh.rooms = a.count } } }
+      const mesh = { material: { userData: {} }, geometry: { setAttribute: (name, a) => { mesh[name] = a } } }
       Object.defineProperty(mesh, 'name', { set: (name) => { quads.set(name, this.count); names.push(mesh) } })
       return mesh
     }
@@ -151,7 +151,21 @@ test('the street is laid once, keeps its size and draws only finite points', () 
   assert.ok(Object.values(plants).flat(4).every(Number.isFinite))
   assert.ok(ground.every(({ vertices, uv }) => vertices.length > 30 && [...vertices, ...uv].every(Number.isFinite)))
   // Every window has its own room behind it, so that it can be lit at night.
-  assert.equal(names.find((m) => m.rooms).rooms, quads.get('dormitory windows') * 4)
+  const { room, roomAspect } = names.find(m => m.room)
+  assert.equal(room.count, quads.get('dormitory windows') * 4)
+  assert.equal(roomAspect.count, room.count)
+  let homes = 0, boarded = 0
+  for (let i = 0; i < room.count; i += 4) {
+    const aspect = roomAspect.getX(i)
+    for (let j = 1; j < 4; j++) assert.equal(roomAspect.getX(i + j), aspect)
+    if (aspect) {
+      assert.ok(Math.abs(aspect - 1.6 / 1.5) < 1e-6 || Math.abs(aspect - 1.6 / 1.45) < 1e-6)
+      homes++
+    }
+    if (room.getZ(i) === 0) { assert.equal(aspect, 0); boarded++ }
+  }
+  assert.ok(homes > 120 && homes < room.count / 4 - 10)
+  assert.ok(boarded > 0)
   assert.ok(quads.get('dormitory windows') > 190 && quads.get('dormitory windows') < 260, quads.get('dormitory windows'))
   assert.ok(quads.get('dormitory brick') < 2600, quads.get('dormitory brick'))
   assert.equal(lamps.length, 4)
