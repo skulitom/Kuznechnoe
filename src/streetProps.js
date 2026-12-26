@@ -7,19 +7,19 @@ import { measureCables } from './stretches.js'
 const { sin, cos } = Math
 const V = (x, y, z) => new T.Vector3(x, y, z)
 
-function instances(parent, geometry, collection) {
-  const material = new T.MeshLambertMaterial()
-  material.userData.streetObjects = true
-  for (const list of propCells(collection)) {
-    const mesh = propMesh(geometry, material, list)
-    mesh.castShadow = mesh.receiveShadow = true
-    parent.add(mesh)
-  }
-}
-
 // Buildings and roads share these fittings. Keep the collision posts and light
 // positions in the same coordinate system as their visible parts.
-export function streetProps(scene, H, posts) {
+export function streetProps(scene, H, posts, software = false) {
+  function instances(parent, geometry, collection) {
+    const material = new T.MeshLambertMaterial()
+    material.userData.streetObjects = true
+    for (const list of propCells(collection, 320, software)) {
+      const mesh = propMesh(geometry, material, list)
+      mesh.castShadow = mesh.receiveShadow = true
+      parent.add(mesh)
+    }
+  }
+
   const boxes = [], rods = [], lamps = []
   const cables = new Numbers(), cableColors = new Numbers()
   const rotation = new T.Quaternion(), up = V(0, 1, 0)

@@ -130,9 +130,9 @@ export { dist, mix }
 export { paintWith, surface } from './townSurface.js'
 
 // `breathe` gives the page a turn between two parts of the town.
-export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}, groves = () => oldGroves(H), reduced = false) {
+export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}, groves = () => oldGroves(H), reduced = false, software = false) {
   const Batch = batchesFor(H)
-  const props = streetProps(scene, H, plants.posts)
+  const props = streetProps(scene, H, plants.posts, software)
   const { block, rod, cable, frame, lamps, fixtureGroup } = props
   const rocks = []
   const solid = new Batch(),
@@ -690,6 +690,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   crossingDetails({ solid, plants, paths: works.paths, handrails: works.handrails, frame, rod, cable, H, tops, season, assets, scene, Batch })
   await breathe()
   const { height: residentialHeight, updateShops: updateFronts, rooms: fronts } = residences({
+    software,
     redWalls,
     season,
     data,

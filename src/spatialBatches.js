@@ -137,7 +137,7 @@ export function cellKey(x, z, span) {
 // Keep sparse areas in large batches. Divide the busiest blocks so a street
 // behind the viewer can be culled independently of the nearest railing. Every
 // batch costs a draw call, and that is dearer than the boxes in it.
-export function* propCells(parts, span = 320) {
+export function* propCells(parts, span = 320, software = false) {
   const cells = new Map()
   for (const part of parts) {
     const e = part[0].elements
@@ -146,7 +146,10 @@ export function* propCells(parts, span = 320) {
     cells.get(key).push(part)
   }
   for (const cell of cells.values()) {
-    if (cell.length > 5000 && span > 160) yield* propCells(cell, span / 2)
+    // On the CPU, one railing can otherwise pull an entire block of
+    // fittings into a picture. Keep sparse stretches in the larger cells.
+    const dense = software ? cell.length > 600 && span > 40 : cell.length > 5000 && span > 160
+    if (dense) yield* propCells(cell, span / 2, software)
     else yield cell
   }
 }

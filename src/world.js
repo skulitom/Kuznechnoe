@@ -316,6 +316,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     rest,
     () => ground.trees(() => oldGroves(H)),
     reduced,
+    software,
   )
   await rest()
   if (!small) prepareFacades(renderer, scene)

@@ -99,3 +99,18 @@ for (const n of [5, 6]) test(`turns keep cable pairs in order across gaps of 4, 
   position.needsUpdate = true
   assert.deepEqual(draw(0), all)
 })
+
+test('a dense street on software separates fittings without losing or doubling a post', () => {
+  function blocks(software, count) {
+    const scene = new T.Scene()
+    const props = streetProps(scene, () => 0, [], software)
+    for (let i = 0; i < count; i++) props.block(i % 160, 4, 2, .1, 1, .2, 0)
+    props.finish()
+    const batches = scene.children.filter(mesh => mesh.isInstancedMesh)
+    assert.equal(batches.reduce((total, mesh) => total + mesh.count, 0), count)
+    return batches.length
+  }
+  assert.equal(blocks(true, 120), 1)
+  assert.equal(blocks(false, 3200), 1)
+  assert.equal(blocks(true, 3200), 4)
+})

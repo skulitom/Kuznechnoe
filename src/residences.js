@@ -37,7 +37,7 @@ const white = 0xffffff
 
 // Keep the window glass on distant blocks and cull small projecting details
 // together by district. Hardware uses a shared box geometry and material.
-function hardware(scene) {
+function hardware(scene, span) {
   const cells = new Map()
   const m = new T.Matrix4()
   const unit = new T.BoxGeometry()
@@ -46,7 +46,7 @@ function hardware(scene) {
   function at(local, angle) {
     return (u, v, w, width, height, depth, color) => {
       const p = local(u, v, w)
-      const key = cellKey(p.x, p.z, 208)
+      const key = cellKey(p.x, p.z, span)
       if (!cells.has(key)) cells.set(key, [])
       const a = cos(angle),
         b = sin(angle)
@@ -66,6 +66,7 @@ function hardware(scene) {
 }
 
 export function residences({
+  software = false,
   redWalls,
   season,
   data,
@@ -116,7 +117,7 @@ export function residences({
     g.fillRect(0, 0, w, h)
   })
   shade.wrapS = shade.wrapT = T.ClampToEdgeWrapping
-  const parts = hardware(scene)
+  const parts = hardware(scene, software ? 52 : 208)
   const updateShops = []
   const pavingColor = new T.Color(0xcac4b9)
 
