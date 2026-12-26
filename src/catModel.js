@@ -418,6 +418,19 @@ export function catModel(root, coat, material, name) {
   const lick = sculpt(neck, material, 'tongue')
   lick.oval(0xe58d8b, 0, -0.05, 0.116, 0.009, 0.013, 0.005)
   const tongue = lick.finish()
+  let sprig
+  function makeSprig() {
+    const twig = sculpt(neck, material, 'sprig')
+    twig.line(0x744022, .006, [-.155, .004, -.012], [-.07, -.006, 0], [0, 0, 0], [.09, -.007, .008], [.166, .019, .013])
+    twig.line(0x834c24, .004, [.1, -.005, .009], [.136, -.029, .013], [.158, -.032, .016])
+    twig.oval(0xb76219, .164, -.032, .016, .036, .016, .005, -.21)
+    twig.oval(0xf1af36, .164, .023, .012, .04, .018, .005, .52)
+    twig.oval(0xda8023, -.15, -.005, -.01, .028, .013, .005, .57)
+    const mesh = twig.finish()
+    mesh.name = 'birch sprig'
+    mesh.position.set(0, -.039, .111)
+    return mesh
+  }
 
   const inverse = new T.Matrix4()
   const delay = (iris % 71) * .092
@@ -461,6 +474,12 @@ export function catModel(root, coat, material, name) {
     }
     const wink = (time + delay) % 4.7
     const blink = smoothstep(wink, 2.3, 2.39) * (1 - smoothstep(wink, 2.42, 2.58))
+    if (mood.sprig && !sprig) sprig = makeSprig()
+    if (sprig) {
+      sprig.visible = !!mood.sprig
+      sprig.rotation.z = .08 * walk * Math.sin(beat + .4)
+    }
+    const dip = mood.dip || 0
     // One cat tucks its chin under the other's nose. Three short licks,
     // then a pause, with both sets of feet still planted.
     const groom = mood.groom || 0, nuzzle = mood.nuzzle || 0, together = Math.max(groom, nuzzle)
@@ -482,8 +501,9 @@ export function catModel(root, coat, material, name) {
       0.064 + rise * 0.141 + stride * 0.008 + (0.096 + 0.02 * sleep) * lie + 0.045 * stretch + 0.012 * wash + 0.036 * crouch)
     neck.position.z += .044 * groom + .014 * nuzzle
     neck.position.y += .031 * groom - .078 * nuzzle - .012 * lap - .055 * (mood.duck || 0)
-    look *= 1 - together
-    tilt *= 1 - together
+    neck.position.y -= .075 * dip
+    look *= (1 - together) * (1 - dip)
+    tilt = tilt * (1 - together) * (1 - dip) - .86 * dip
     // Washing, the head bends to the paw, and leans into it past the ear.
     const nod = 0.52 * busy + 0.05 * busy * (wipe?.lap ?? 0) + 0.3 * over + 0.22 * sleep * lie - 0.13 * mouth + 0.16 * stretch
     neck.rotation.set((-tilt - rub * 0.16) * (1 - 0.8 * Math.max(wash, sleep)) + nod + .42 * nuzzle + .18 * lap, look * (1 - Math.max(wash, sleep)) + 0.24 * over - 0.06 * busy,

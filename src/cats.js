@@ -3,7 +3,7 @@ import { raining } from './conditions.js'
 import { inRange } from './disturbance.js'
 import { stepwise } from './frameBudget.js'
 import { catLighting, catModel, petModel, strideLength, trotLength, turnRadius } from './catModel.js'
-import { acts, angling, comfort, dash, doze, fright, groom, interest, irritated, keen, lie, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
+import { acts, angling, carry, comfort, dash, doze, fright, groom, interest, irritated, keen, lie, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
 import { catCall, cries, cryKinds, mouthAt } from './catVoice.js'
 import { catPaths, junctions } from './catPaths.js'
 import { pathLift } from './footpaths.js'
@@ -95,7 +95,7 @@ const bristling = 2.4
 
 // What every cat has in common: its poses, its character and its voice.
 function living(c, roll) {
-  Object.assign(c, { nature: { ...natures[c.name] }, act: sit, said: 0, cry: null, hush: 1 + 4 * roll(), news: false, groom: 0, nuzzle: 0, duck: 0,
+  Object.assign(c, { nature: { ...natures[c.name] }, act: sit, said: 0, cry: null, hush: 1 + 4 * roll(), news: false, groom: 0, nuzzle: 0, duck: 0, dip: 0,
     lie: 0, sleep: 0, wash: 0, beat: 0, stretch: 0, tail: 0, bristle: 0, mouth: 0, run: 0, crouch: 0, wiggle: 0, up: 0, mood: 0, pace: 0 })
   c.become = act => {
     if (act === c.act) return
@@ -120,7 +120,7 @@ function living(c, roll) {
   }
   c.say = (kind, hush = 16) => {
     // Not in its sleep, nor with a paw in its mouth, nor with a bird in view.
-    if (c.act === groom || c.act === nuzzle || c.hush > 0 || c.cry || c.sleep > .3 || c.wash > .1 || c.act === wash || c.act === stalk) return
+    if (c.act === carry || c.act === groom || c.act === nuzzle || c.hush > 0 || c.cry || c.sleep > .3 || c.wash > .1 || c.act === wash || c.act === stalk) return
     c.utter(10 * ((Math.floor(c.said / 10) + 1) % 100) + cryKinds.indexOf(kind))
     c.hush = hush * (.8 + .5 * roll())
     c.news = true
@@ -131,9 +131,10 @@ function living(c, roll) {
     c[part] = Math.abs(next - goal) < .004 ? goal : next
     return Math.abs(c[part] - from) > .0004
   }
-  c.pose = (dt, { rest = 0, speed = 0, petting, wiggle = 0, up = 0 }) => {
+  c.pose = (dt, { rest = 0, speed = 0, petting, wiggle = 0, up = 0, dip = 0 }) => {
     c.hush = Math.max(0, c.hush - dt)
     c.pace = speed
+    c.sprig = c.act === carry && !petting
     if (c.cry) {
       c.cry.t += dt
       if (c.cry.t > 1.2 * cries[c.cry.kind].seconds / c.cry.pitch) c.cry = null
@@ -153,8 +154,9 @@ function living(c, roll) {
       ease('tail', petting ? 0 : tense ? -1 : c.mood, 4, dt),
       ease('mouth', c.cry ? mouthAt(c.cry.kind, c.cry.t, c.cry.pitch, c.cry.voice) : 0, 40, dt),
       ease('run', smooth(speed, 1.05, 2.3), 7, dt),
+      ease('dip', dip, 9, dt),
       ease('duck', c.low ? 1 : 0, 10, dt),
-      ease('crouch', c.low ? 1 - c.lie : c.act === stalk && !petting ? 1 - .6 * smooth(speed, .5, 1.6) : 0, 5, dt),
+      ease('crouch', dip || (c.low ? 1 - c.lie : c.act === stalk && !petting ? 1 - .6 * smooth(speed, .5, 1.6) : 0), 5, dt),
       ease('wiggle', wiggle, 9, dt),
       ease('up', petting ? 0 : up, 6, dt),
     ]
@@ -243,7 +245,8 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     nextWhistle = 0
     lookForRest = 3 + index * .47
     c.low = null
-    c.duck = 0
+    c.duck = c.dip = 0
+    c.sprig = false
     sated = 12 + 40 * roll()
   }
 
@@ -459,6 +462,8 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   function rejoin() {
     visit = led = sampled = null
     c.away = false
+    if (c.act === carry) c.become(sit)
+    c.sprig = false
     c.mood = 0
     c.news = true
   }
@@ -502,6 +507,14 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   // Had enough. It sits and looks after them for a moment before it goes home.
   function part(pause = 2.4 + 3.4 * roll(), hurry = false) {
     const back = visit.track.reverse()
+    // Occasionally bring a fallen sprig back to the spot where the cat
+    // left its route. The sprig is scenery and takes nothing from a bag.
+    if (land.places && visit.left <= 0 && (visit.phase === 'rest' || visit.phase === 'with') &&
+        !hurry && !c.low && sky.weather === 'clear' && sky.season !== 3 && c.surface === 'grass' &&
+        Math.hypot(c.x - back.at(-1)[0], c.z - back.at(-1)[1]) > 1 && roll() < .52) {
+      visit.pick = true
+      pause = Math.max(2.5, pause)
+    }
     Object.assign(visit, { phase: 'home', way: back, pause, hurry, look: 1 })
     if (visit.k) shy = solitude(towards(visit.k), roll)
     c.mood = hurry ? -1 : 0
@@ -991,6 +1004,14 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       if (c.act === stalk) s = { x: c.x + 3 * Math.sin(c.heading), z: c.z + 3 * Math.cos(c.heading) }
     } else if (visit.phase === 'home') {
       visit.pause = petting ? visit.pause : Math.max(0, visit.pause - dt)
+      if (petting || scared || visit.hurry) {
+        visit.pick = false
+        if (c.act === carry) c.become(sit)
+      }
+      if (visit.pick && visit.pause > 0 && visit.pause < 1.65) {
+        if (visit.pause < .58) c.become(carry)
+        pose = { dip: visit.pause < 1.06 && visit.pause > .52 ? 1 : 0 }
+      }
       if (!visit.pause && !petting) {
         if (c.act === irritated) c.become(sit)
         // Cut the corners that the walk with somebody has taken.
@@ -1009,6 +1030,11 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
         if (Math.hypot(to[0] - c.x, to[1] - c.z) < 1e-7) {
           c.x = to[0]
           c.z = to[1]
+          if (c.act === carry) {
+            rest = 1
+            visit.setDown = (visit.setDown ?? 0) + dt
+            if (visit.setDown < .7) return tread(c, null, 0, dt, false, { dip: 1 })
+          }
           rest = .6
           if (c.act === dash) c.become(sit)
           rejoin()
@@ -1063,7 +1089,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     const turn = far > 1e-7 ? wrap(Math.atan2(dx, dz) - c.heading) : petting || c.low && rest || (d < 6 && Math.abs(look) > 1 && c.lie < .1 && !c.wash) ? look : 0
     const wasUp = c.rise > 0
     // Flat on the ground, but on its feet.
-    const low = c.act === stalk && !petting
+    const low = (c.act === stalk || c.act === carry || visit?.pick && visit.pause < 1.65) && !petting
     c.rise = clamp(c.rise + dt * (rest && !low && (speed < .08 || petting) ? -2.3 : c.lie < .25 ? 1.95 : 0), 0, 1)
     const rate = petting ? 8 : rest ? 2.4 : 5.5 * smooth(c.rise, .05, .61)
     yawRate = damp(yawRate, clamp(turn * 7, -rate, rate), 14, dt)

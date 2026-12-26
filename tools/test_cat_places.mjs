@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Scene } from 'three'
+import { Scene, Vector3 } from 'three'
 import { cats, neighbourhoodCats } from '../src/cats.js'
 import { catPaths } from '../src/catPaths.js'
 import { catPlaces } from '../src/catPlaces.js'
+import { readCats } from '../src/sharedCats.js'
 import { roofField } from '../src/roofWalk.js'
 import { roadIndex } from '../src/roads.js'
 import { walker } from '../src/walk.js'
@@ -48,6 +49,40 @@ test('a cat naps in an open patch of sun and wakes for bad weather', () => {
   state.weather = 'overcast'
   run(pets, state, 8)
   assert.ok(!c.away && c.sleep < .01)
+})
+
+test('a cat picks up a sprig after a sunny nap, carries it home and drops it early if startled', () => {
+  for (const fright of [false, true]) {
+    const scene = new Scene(), pets = neighbourhoodCats(scene, flat, undefined, () => .1)
+    const places = catPlaces({ ground: flat, roof: roofField(flat), sunny: x => x < cats[0].x - 1, cars: [] })
+    pets.explore({ places, open: () => true })
+    const state = { ...s('clear'), x: 1204, z: 66 }
+    const c = run(pets, state, 12)
+    assert.ok(c.sleep > .9 && !c.sprig)
+    let bent = false
+    for (let i = 0; i < 25 * 30 && !(c.sprig && c.stride > .6); i++) {
+      pets.step(state, 1 / 30)
+      if (!c.sprig && c.dip > .75) bent = true
+    }
+    const draw = () => pets.draw(state, 30, new Vector3(state.x, 1.7, state.z), new Vector3(), 60, false, 1.6)
+    draw()
+    const sprig = scene.getObjectByName('birch sprig')
+    assert.ok(bent && sprig?.visible && c.stride > .6)
+    const guest = neighbourhoodCats(new Scene(), flat)
+    for (const packet of pets.news()) guest.hear(readCats(packet), state, true)
+    guest.step(state, 1 / 30, [], false)
+    assert.ok(guest.roaming[0].sprig)
+    if (fright) {
+      pets.disturb({ kind: 'blast', x: c.x - 1, y: c.y, z: c.z, radius: 6 })
+      run(pets, state, .25)
+      assert.equal(pets.status(state, flat).doing, 'dash')
+    } else {
+      run(pets, state, 5)
+      assert.ok(!c.away && c.dip < .01)
+    }
+    draw()
+    assert.ok(!c.sprig && !sprig.visible)
+  }
 })
 
 test('rain sends a cat between the wheels of the high off-roader, never onto the roof', () => {
