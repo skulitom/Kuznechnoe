@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
+import { standingPools } from '../src/standingPools.js'
 import { genericBuildings } from '../src/genericBuildings.js'
 import { roadLampSites } from '../src/lampPosts.js'
 import { containers } from '../src/litterPlan.js'
@@ -157,8 +158,13 @@ test('the verges draw finite shapes and clear old plants from the open places on
   const [yardX, yardZ] = [671, 822], far = [900, 900]
   const plants = { trees: [[yardX, yardZ, 3, -4], [...far, 6, 0]], shrubs: [yardX, 0, yardZ, 2, 5, 0, 0, 0, far[0], 0, far[1], 2, 5, 0, 0, 0], grass: [yardX, 0, yardZ, .4], meadow: [far[0], 0, far[1], .4], flowers: [yardX, 0, yardZ, .4] }
   const { trees: list } = plants
-  const roads = batch()
-  stationRoadsides({ data: town, H, V, frame, rod: (...r) => bars.push(r), cable: (...r) => bars.push(r), solid: batch(), tops: batch(), plants, garageBatches: { stone: batch() }, scene: new T.Group() })
+  const season = { value: V(0, 0, 0) }
+  stationRoadsides({
+    data: town, H, V, frame, rod: (...r) => bars.push(r), cable: (...r) => bars.push(r),
+    solid: batch(), tops: batch(), plants, garageBatches: { stone: batch() },
+    scene: new T.Group(), season, overcast: { value: 0 },
+  })
+  assert.equal(standingPools(season).sites.length, puddles.length)
   assert.equal(plants.trees, list)
   assert.deepEqual(plants.trees[0].slice(0, 2), far)
   assert.deepEqual(plants.shrubs.slice(0, 3), [far[0], 0, far[1]])
