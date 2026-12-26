@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { crossSection, roadSections } from './paving.js'
 import { painter } from './hospital.js'
 import { away } from './sheet.js'
 import { silicate, silicateTile } from './restHouse.js'
@@ -104,6 +105,60 @@ export function pineRoadPaint(surface) {
       for (const v of [0, h - 3]) rect(x, y + v, w, 3, '#a5aaa9b0')
     }
   })
+}
+
+// The granite baskets step with the grade of the lay-by. Share the
+// mitres at the two returns and close only the exposed part of each step.
+export function highwayMetalwork(road, { H, rod, solid, art }, random) {
+  const depth = .48, corners = roadSections(gabions, depth)
+  let last
+  for (let i = 1; i < corners.length; i++) {
+    const a = corners[i - 1], b = corners[i], count = round(hypot(b.x - a.x, b.z - a.z) / 1.5)
+    const rim = (k, side, y) => {
+      const [x, z] = crossSection(a, side * depth), [u, v] = crossSection(b, side * depth)
+      return new T.Vector3(x + (u - x) * k / count, y, z + (v - z) * k / count)
+    }
+    for (let k = 0; k < count; k++) {
+      const t = i === 2 ? (k + .5) / count : i > 2 ? 1 : 0
+      const y = H(...beside(5 + 41 * t, -6)) + .02 * random(), low = y - .7, top = y + 1.3
+      const shade = .86 + .2 * random(), tint = new T.Color(shade, shade, shade), from = k % 2 / 2
+      const grain = part(tiles.rocks, from, from + .5, 0, 1)
+      for (const side of [-1, 1]) {
+        const l = side > 0 ? k : k + 1, r = side > 0 ? k + 1 : k
+        art.face([rim(l, side, low), rim(r, side, low), rim(r, side, top), rim(l, side, top)], tint, grain)
+      }
+      art.face([rim(k, 1, top), rim(k + 1, 1, top), rim(k + 1, -1, top), rim(k, -1, top)], tint,
+        part(tiles.rocks, from, from + .5, 0, .6))
+      const close = (end, floor, cap) => {
+        if (cap - floor > .0001) art.face([rim(end, 1, floor), rim(end, -1, floor), rim(end, -1, cap), rim(end, 1, cap)],
+          tint, part(tiles.rocks, 0, .34, 0, (cap - floor) / 2))
+        rod(rim(end, 1, cap), rim(end, -1, cap), .013, 0x858581)
+      }
+      close(k, last === undefined ? low : min(last, top), last === undefined ? top : max(last, top))
+      if (i === corners.length - 1 && k === count - 1) close(k + 1, low, top)
+      last = top
+    }
+  }
+
+  // Fold the zinc strip over the posts above the dip. The projecting
+  // ribs face traffic and the central valley is bolted to every post.
+  const fold = [[.42, .039], [.435, .074], [.48, .095], [.515, .095],
+    [.56, .044], [.58, .044], [.625, .095], [.66, .095], [.705, .074], [.72, .039]]
+  const steel = [0x858a8b, 0x989f9f, 0xb4b9b8, 0xc1c6c6, 0x878d8c, 0x909896, 0xb4b9b8, 0xc2c9c9, 0x969d9d]
+  let previous
+  for (const post of roadSections(railPosts(road), .1)) {
+    const y = H(post.x, post.z)
+    const point = (h, offset) => {
+      const [x, z] = crossSection(post, -offset)
+      return new T.Vector3(x, y + h, z)
+    }
+    rod(point(-.4, 0), point(.74, 0), .05, 0x8f9594)
+    rod(point(.57, .037), point(.57, .065), .019, 0x636a68)
+    const edge = fold.map(([h, offset]) => point(h, offset))
+    if (previous) for (let j = 1; j < edge.length; j++)
+      solid.face([previous[j - 1], edge[j - 1], edge[j], previous[j]], steel[j - 1])
+    previous = edge
+  }
 }
 
 export function pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, petals, surface, season, Batch }) {
@@ -232,32 +287,7 @@ export function pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, 
     solid.face(quad(post, -0.32, 0.32, 2.1, 2.74, 0.04), 0x9aa09f)
   }
 
-  // ----- Crates of granite hold the bank behind the lay-by -----
-  for (let i = 1; i < gabions.length; i++) {
-    const [x, z] = gabions[i - 1], [X, Z] = gabions[i], run = hypot(X - x, Z - z), n = max(1, round(run / 1.5)), a = Math.atan2(Z - z, X - x)
-    for (let k = 0; k < n; k++) {
-      const t = (k + 0.5) / n, px = x + (X - x) * t, pz = z + (Z - z) * t, y = H(...beside(5 + 41 * (i === 2 ? t : i > 2 ? 1 : 0), -6)) + 0.02 * random()
-      const f = frame(px, y, pz, a), w = run / n / 2 + (i === 2 ? 0 : 0.02), d = 0.48, tall = 1.3, low = -0.7, shade = 0.86 + 0.2 * random()
-      const tint = new T.Color(shade, shade, shade), from = k % 2 / 2, grain = part(tiles.rocks, from, from + 0.5, 0, 1)
-      art.face([f.local(-w, low, d), f.local(w, low, d), f.local(w, tall, d), f.local(-w, tall, d)], tint, grain)
-      art.face([f.local(w, low, -d), f.local(-w, low, -d), f.local(-w, tall, -d), f.local(w, tall, -d)], tint, grain)
-      art.face([f.local(-w, tall, d), f.local(w, tall, d), f.local(w, tall, -d), f.local(-w, tall, -d)], tint, part(tiles.rocks, from, from + 0.5, 0, 0.6))
-      for (const [u, end] of [[-w, 0], [w, n - 1]])
-        if (k === end) art.face([f.local(u, low, d), f.local(u, low, -d), f.local(u, tall, -d), f.local(u, tall, d)], tint, part(tiles.rocks, 0, 0.34, 0, 1))
-    }
-  }
-
-  // ----- Steel rail above the hollow -----
-  {
-    const zinc = 0xb4b9b8, posts = railPosts(road).map(([x, z]) => new T.Vector3(x, H(x, z), z))
-    for (const [i, p] of posts.entries()) {
-      rod(p.clone().setY(p.y - 0.4), p.clone().setY(p.y + 0.74), 0.05, 0x8f9594)
-      if (!i) continue
-      const q = posts[i - 1]
-      for (const [y, Y, tint] of [[0.42, 0.52, 0x949a99], [0.52, 0.62, zinc], [0.62, 0.72, 0xa3a9a8]])
-        solid.face([[q, y], [p, y], [p, Y], [q, Y]].map(([v, up]) => new T.Vector3(v.x - 0.06, v.y + up, v.z + 0.05)), tint)
-    }
-  }
+  highwayMetalwork(road, { H, rod, solid, art }, random)
 
   // ----- Woods, thickets and grass on the verges -----
   const { trees, bushes } = growth(data)

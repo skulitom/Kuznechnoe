@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { slate, slateRun, slateWidth } from './fireStation.js'
 import { boxed, toLine } from './highway.js'
-import { paving } from './paving.js'
+import { crossSection, paving, roadSections } from './paving.js'
+import { lineDistances, mix } from './lineGeometry.js'
 import { roadFurniture } from './roadFurniture.js'
 import { limeHigh, limeLow, limeWide, part, southRoadPaint, tiles } from './southRoadPaint.js'
 import {
@@ -10,6 +11,36 @@ import {
 
 const { PI, ceil, cos, floor, hypot, max, min, sin, sqrt } = Math
 const recess = .1
+
+// The shoulder widens into the dusty pull-off below the town stone.
+// Follow the mitres of the highway and tuck each end under the ordinary
+// shoulder. The first few metres skirt the birch and bushes above the cut.
+export function stoneLayby(road) {
+  const stations = lineDistances(road.line)
+  const bends = roadSections(road.line, layby.off)
+  const edge = (s, off) => {
+    const i = stations.findIndex(d => d >= s), t = (s - stations[i - 1]) / (stations[i] - stations[i - 1])
+    return mix(crossSection(bends[i - 1], off), crossSection(bends[i], off), t)
+  }
+  const strip = [edge(layby.from, 1.25), edge(layby.from + 5, 2.8), edge(layby.from + 10, 5)]
+  for (let i = 0; i < bends.length; i++)
+    if (stations[i] > layby.from + 10 && stations[i] < layby.to - 10) strip.push(crossSection(bends[i], layby.off))
+  return [...strip, edge(layby.to - 10, layby.off), edge(layby.to - 6, 4.61), edge(layby.to, 1.25)]
+}
+
+// The field stones sit in a bed of fines. Lay them across the two legs
+// of the path in staggered rows, retaining the variation of the old stones.
+export function stoneTread({ boulder, gravel, strip }, random) {
+  strip(gravel, cobbles, 1.34, .05, 0xa08f86)
+  const courses = roadSections(cobbles, .65)
+  for (let i = 0; i < 150; i++) {
+    const row = i % 6, t = (floor(i / 6) + .26 + .43 * (row % 2) + .23 * random()) * 2 / 25
+    const offset = (row - 2.5) * .215 + .044 * (random() - .5)
+    const a = crossSection(courses[floor(t)], offset), b = crossSection(courses[floor(t) + 1], offset)
+    const [x, z] = mix(a, b, t % 1)
+    boulder(x, z, .123 + .036 * random(), .061 + .024 * random(), 6.28 * random(), [0xb7ada1, 0xa08f86, 0xc4b6a8, 0x9b978f][i % 4])
+  }
+}
 
 export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, tops, plants, petals, surface, season, Batch, garageBatches, strip, gravel, roads, boulder }) {
   const road = southRoad(data)
@@ -273,12 +304,9 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
       petals.face([0, 1, 2, 3, 4].map(k => V(u + r * cos(turn + k * 1.2566), y + .012 * (k % 2), w + r * sin(turn + k * 1.2566))), [0xc93a2c, 0xd9622a, 0xe08a2c, 0xb92f3a][i % 4], null, [0, 1, 2, 0, 2, 3, 0, 3, 4])
     }
   }
-  // Field stones set in the ground, and the wide dusty shoulder where cars pull over.
-  for (let i = 0; i < 150; i++) {
-    const t = 1.999 * (i + random()) / 150, [a, b] = [cobbles[floor(t)], cobbles[floor(t) + 1]], k = t % 1
-    boulder(a[0] + (b[0] - a[0]) * k + .1 * (random() - .5), a[1] + (b[1] - a[1]) * k + 1.3 * (random() - .5), .12 + .08 * random(), .06 + .03 * random(), 6.28 * random(), [0xb7ada1, 0xa08f86, 0xc4b6a8, 0x9b978f][i % 4])
-  }
-  strip(roads, [layby.from, 713, 726, 739, layby.to].map(s => road.spot(s, layby.off).slice(0, 2)), layby.width, .05, 0xc3ad9c)
+  const pullOff = stoneLayby(road)
+  stoneTread({ boulder, gravel, strip }, random)
+  strip(roads, pullOff, layby.width, .05, 0xc3ad9c)
 
   // ----- Poles and wires -----
   const furniture = roadFurniture({ H, V, frame, rod, cable, solid, plants }, road.spot)
@@ -314,7 +342,10 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
     // The hilltop is not mown. Long grass bends over the edge of the lay-by.
     for (let i = 0; i < 420; i++) {
       const x = 238 + 26 * random(), z = 187 + 43 * random()
-      if (Math.abs(road.along(x, z)[1]) > 4.7) blade(x, z, i % 3, .24 + .42 * random())
+      if (Math.abs(road.along(x, z)[1]) > 4.7) {
+        const h = .24 + .42 * random()
+        if (toLine(pullOff, x, z) > layby.width / 2 - .1 && toLine(cobbles, x, z) > .7) blade(x, z, i % 3, h)
+      }
     }
     for (const [from, to, n] of [[340, 700, 860], [772, 806, 80], [872, 985, 220]])
       for (let i = 0; i < n; i++) {
