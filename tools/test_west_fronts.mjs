@@ -54,3 +54,22 @@ test('all six porches on Priozerskoye 14–18 clear the room windows and meet th
     assert.equal(roomAspect.array.filter(v => v > 0).length, 16 * 12)
   }
 })
+
+test('the three end walls have paired sills, with risers starting at all eighteen cabinet lids', () => {
+  for (const id of twins) {
+    const { boxes, rods, geometry } = facade(id, side => side.length < 16 && Math.cos(side.angle) > 0)
+    const lids = boxes.filter(([, , , , h, d]) => h === .043 && d === .59)
+    assert.equal(lids.length, 6)
+    for (const [x, y] of lids) assert.ok(rods.some(([a, b]) => a.x === x && a.y === y && b.y > y))
+    const sills = boxes.filter(([, , , , , d]) => d === .261)
+    assert.equal(sills.length, 4)
+    if (id === 34071611) {
+      const { position: p } = geometry.attributes
+      const patch = Array.from({ length: p.count }, (_, i) => i).filter(i => Math.abs(p.getZ(i) - .035) < .001)
+      for (const [x, y, , width] of sills) if (y < 3) {
+        const xs = patch.map(i => p.getX(i)).filter(a => Math.abs(a - x) < width / 2)
+        assert.ok(Math.min(...xs) < x - .3 && Math.max(...xs) > x + .3)
+      }
+    }
+  }
+})

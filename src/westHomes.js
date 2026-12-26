@@ -157,8 +157,20 @@ export function westHomes(scene, assets, rod, steps) {
       box(u, y + height / 2, w, width, height, 0.52, tint)
       box(u, y + height, w, width + 0.044, 0.043, 0.59, 0x827f77)
       wall(tile, uv, u - width * 0.5, width, y, y + height, w + 0.269)
-      box(u + 0.038, y + height * 0.47, w + 0.286, 0.04, 0.105, 0.05, 0x342c25)
+      const face = w + .279, lock = y + height * .47
+      box(u, y + height / 2, face, .015, height, .018, 0x3a3934)
+      box(u, lock + .049, face, .149, .036, .056, steel)
+      box(u + .015, lock, face + .027, .062, .081, .041, 0x443831)
+      if (style === 0 || style === 2 || style === 3) {
+        // Fold the two rows of vents out of the rusted double doors.
+        for (const s of [-1, 1]) for (let j = 0; j < 3; j++) {
+          const x = u + s * width * .22, h = y + height * .72 + j * .042
+          solid.face([local(x - .124, h, face + .024), local(x + .124, h, face + .024),
+            local(x + .124, h + .027, face - .01), local(x - .124, h + .027, face - .01)], tint)
+        }
+      }
       shadow(u, y + height, width + 0.3, height)
+      return y + height
     }
     const landing = (u, width, depth, height) => {
       const y = at(u, depth) + height
@@ -235,9 +247,15 @@ export function westHomes(scene, assets, rod, steps) {
       if (short && id === eighteen && right) {
         // Two sloped vent hoods just behind the parapet.
         for (const u of [L * 0.334, L * 0.671]) {
-          box(u, eaves + 0.36, -1.21, 0.58, 0.64, 1.23, 0x7f8183)
-          box(u, eaves + 0.75, -1.21, 0.64, 0.179, 1.37, 0x51595f)
-          box(u, eaves + 0.542, -0.585, 0.522, 0.409, 0.039, 0x323538)
+          box(u, eaves + .322, -1.215, .58, .661, 1.23, 0x7f8183)
+          box(u, eaves + .509, -.593, .518, .285, .03, 0x323538)
+          const peak = (x, z) => local(u + x, eaves + .874 - Math.abs(x) * .77, z)
+          for (const s of [-1, 1]) {
+            const x = s * .35
+            solid.face([peak(0, -.51), peak(x, -.51), peak(x, -1.91), peak(0, -1.91)], 0x50575c)
+          }
+          for (const z of [-.6, -1.83])
+            solid.face([peak(-.29, z), peak(.29, z), peak(0, z)], steel, null, [0, 1, 2])
         }
       }
       if (short) {
@@ -311,19 +329,40 @@ export function westHomes(scene, assets, rod, steps) {
             2.925,
             0.043,
           )
-          wall(1, rect(1188, 457, 1280, 555), L * 0.474, L * 0.252, 2.023, 3.39, 0.035)
-          wall(1, rect(1341, 460, 1400, 566), L * 0.923, L * 0.075, 2.11, 3.46, 0.036)
+          // The pine masks much of 186279. Register the visible pair
+          // over BOTH windows of the borrowed wall and omit the branches.
+          for (const [x, first, last] of [[.459, 1207, 1229], [.588, 1245, 1266]]) {
+            wall(0, strip, x * L - .471, .942, 2.405, 3.336, .029)
+            wall(1, rect(first, 477, last, 524), x * L - .329, .658, 2.51, 3.211, .035)
+          }
+          // Cover the donor's second painted number at the opposite edge.
+          wall(0, strip, L - 1.54, 1.54, 1.982, 3.118, .035)
         }
+        // Project the narrow sills and lintels at the photographed
+        // apertures. No. 18 has its pair just left of the centre line.
+        const axes = reverse ? [.396, .521] : [.459, .588]
+        for (const t of axes) for (const h of [2.51, 5.45]) {
+          box(t * L, h, .131, .729, .046, .261, 0xb8b8b2)
+          box(t * L, h + .724, .069, .837, .085, .126, 0xaaa89e)
+        }
+        const styles = reverse ? [3, 4, 4, 2, 0, 2] : id === sixteen ? [1, 2, 1, 3, 0, 1] : [0, 1, 0, 1, 0, 3]
+        // Follow the existing traces across the brick. Two short runs
+        // turn straight into the wall, clear of the street number plates.
+        const runs = reverse
+          ? [[.875, 2.21], [.791, 3.66], [.705, 3.91], [.618, 5.23], [.18, 5.04], [.134, 2.18]]
+          : [[.137, 2.32], [.217, 3.77], [.283, 3.91], [.376, 5.34], [.745, 2.27], [.825, 5.39]]
         cabinetRow(id, L).forEach((u, k) => {
-          cabinet(
-            u,
-            (reverse ? [3, 4, 4, 2, 0, 2] : id === sixteen ? [1, 2, 1, 3, 0, 1] : [0, 1, 0, 1, 0, 3])[k],
-            k % 2 ? 1.13 : 1.258,
-            0.95,
-          )
-          const y = [2.32, 3.77, 3.91, 5.14, 2.27, 4.84][k]
-          pipe(u, 1.08, u, y)
-          pipe(u, y, k < 4 !== reverse ? 0.02 : L - 0.02, y)
+          const lid = cabinet(u, styles[k], k % 2 ? 1.13 : 1.258, .95)
+          const [t, y] = runs[k], x = L * t
+          const shortRun = k === 0 || (reverse ? k === 5 : k === 4)
+          const end = shortRun ? x + (x < L / 2 ? .23 : -.23) : x < L / 2 ? .02 : L - .02
+          const bend = (a, h, d = .092) => local(a, h, d)
+          rod(bend(u, lid, .215), bend(x, lid + .177), .022, steel)
+          rod(bend(x, lid + .177), bend(x, y), .022, steel)
+          rod(bend(x, y), bend(end, y), .022, steel)
+          rod(bend(end, y), bend(end, y, .006), .024, steel)
+          for (let v = y - .133; v > lid + .198; v -= 1.39)
+            box(x, v, .073, .083, .039, .114, 0x716a61)
         })
         return true
       }
