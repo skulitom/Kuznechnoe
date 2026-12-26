@@ -12,9 +12,19 @@ export function platformWall(photo, front, local, box) {
     const from = Math.max(l, -5.47), to = Math.min(r, 5.47)
     box((from + to) / 2, (low + high) / 2, 3.93, to - from, h, 0.125, 0x895126)
     if (r <= -0.74 && high <= 3.88) {
-      for (let y = low; y < high; y += 0.146) {
-        const step = Math.min(high - y, 0.146)
-        box((l + r) / 2, y + step / 2, 4.028, w, step - 0.005, 0.031, 0x96612f)
+      // Continue the vertical skirt and the thin red rail in station.jpg
+      // through the part of the photograph replaced by the open doorway.
+      const line = 1.7
+      if (low < line) {
+        const boards = Math.round(w / .15), tall = Math.min(high, line) - low
+        for (let i = 0; i < boards; i++)
+          box(l + w * (i + .5) / boards, low + tall / 2, 4.011, w / boards - .006, tall, .056, [0x895125, 0x905426, 0x925b2d][i % 3])
+        if (high > line) box((l + r) / 2, line, 4.046, w, .056, .081, 0x642e1f)
+      }
+      // Each course starts at the same height either side of the door.
+      for (let y = line; y < high; y += .146) {
+        const a = Math.max(y, low), b = Math.min(y + .146, high)
+        if (b > a + .005) box((l + r) / 2, (a + b) / 2, 4.013, w, b - a - .005, .059, 0x96612f)
       }
     } else {
       photo.add(
@@ -40,6 +50,36 @@ export function platformWall(photo, front, local, box) {
     start = x + 0.59
   }
   section(start, 5.5, 0.3, 4.64)
+}
+
+// Beside the ticket office, one dark plank door with the remains of paper
+// notices and one red panelled door. The ironwork is estimated.
+export function serviceDoors(box, rod, p, prints) {
+  const oak = 0x613427, iron = 0x392923
+  box(-1.995, 1.806, 4.088, 2.51, 2.419, .092, oak)
+  box(-1.995, 2.986, 4.157, 2.51, .08, .09, oak)
+  for (const x of [-2.58, -1.394]) {
+    const dark = x < -2
+    box(x, 1.824, 4.155, 1.121, 2.239, .061, dark ? 0x582924 : 0x894129)
+    if (dark) {
+      for (let i = -4; i <= 4; i++) box(x + i * .117, 1.25, 4.187, .009, 1.08, .011, iron)
+      prints.add((u, v) => p(x + (u - .5) * 1.117, 2.94 - v * 1.15, 4.19), (u, v) => [563 + 455 * u, 620 + 399 * v])
+    } else {
+      for (const [y, h] of [[1.16, .64], [2.23, 1.12]]) {
+        box(x, y, 4.189, .88, h, .019, oak)
+        box(x, y, 4.201, .826, h - .052, .017, 0x9c5434)
+      }
+    }
+    for (const y of [1.02, 2.61]) {
+      box(x - .521, y, 4.2, .096, .089, .026, iron)
+      rod(p(x - .56, y - .072, 4.21), p(x - .56, y + .072, 4.21), .019, 0x786557)
+    }
+    const pull = x + .477
+    box(pull, 1.735, 4.2, .065, .29, .031, iron)
+    for (const y of [1.66, 1.86]) rod(p(pull, y, 4.21), p(pull, y, 4.28), .014, 0x91867b)
+    rod(p(pull, 1.66, 4.28), p(pull, 1.86, 4.28), .017, 0xb0a18d)
+    box(x, .692, 4.166, 1.17, .04, .175, 0x67402d)
+  }
 }
 
 // The long track-facing wall, seen from the platform in the summer view.
@@ -72,8 +112,20 @@ export function ticketOffice({ scene, surface, local: p, box, rod, plants, petal
         rect(20 + j * 86, y + 11, 31 + 26 * Math.sin(i + j) ** 2, 8, i % 6 === 2 ? '#a33d35' : '#444b54')
     }
     rect(558, 268, 466, 756, '#f4eede')
-    word('ОБЪЯВЛЕНИЕ', 792, 361, 52, 406, '#323332')
-    for (let j = 0; j < 18; j++) rect(581, 405 + 30 * j, 340 + 66 * Math.cos(j * 0.8) ** 2, 9, '#434447')
+    word('ОБЪЯВЛЕНИЕ', 792, 332, 39, 406, '#323332')
+    for (let j = 0; j < 14; j++) rect(581, 357 + 16 * j, 340 + 66 * Math.cos(j * .8) ** 2, 4, '#434447')
+    // Torn paper on the middle leaf. Keep the grain and missing corners
+    // on this sheet, so the scraps need no geometry of their own.
+    rect(558, 614, 466, 410, '#582924')
+    for (let i = -4; i <= 4; i++) rect(789 + i * 47.66, 614, 4, 410, '#392923')
+    for (const [x, y, w, h] of [[623, 719, 76, 52], [747, 673, 94, 85], [893, 704, 68, 125], [696, 798, 106, 95], [852, 884, 83, 45]]) {
+      for (let j = 0; j < w; j += 3) {
+        const edge = Math.min(w - j, j), tear = Math.sin(3.7 * j + x)
+        const left = Math.max(0, 17 - edge * .6 + 9 * tear)
+        rect(x + j, y + tear * 4, 3, left, '#d8c7ac')
+        rect(x + j, y + h - left * .65, 3, left * .7, '#bda78a')
+      }
+    }
   })
   const prints = panels(scene, sheet)
   function notice(x, y, w, h, ox, oy, dx, dy) {
@@ -85,7 +137,8 @@ export function ticketOffice({ scene, surface, local: p, box, rod, plants, petal
   }
   notice(entry.x, 3.161, 0.924, 0.242, 1, 1, 1021, 249)
   notice(-4.864, 2.212, 0.502, 0.646, 2, 268, 531, 749)
-  for (const x of [-4.998, -4.733]) notice(x, 1.655, 0.222, 0.319, 560, 270, 460, 751)
+  for (const x of [-4.998, -4.733]) notice(x, 1.655, 0.222, 0.319, 560, 270, 460, 336)
+  serviceDoors(box, rod, p, prints)
   prints.finish()
   const white = 0xe4dfcd,
     trim = 0x7d462f,
@@ -107,14 +160,6 @@ export function ticketOffice({ scene, surface, local: p, box, rod, plants, petal
         for (let j = 0; j < 3; j++) bar(s * 0.037, 2.17 + j * 0.515, s * 0.582, 2.466 + j * 0.402)
       }
     }
-  }
-  // Two closed service leaves next to the ticket door, under a standing-seam canopy.
-  box(-1.995, 1.806, 4.088, 2.51, 2.419, 0.092, wood)
-  for (let i of [-1, 1]) {
-    const x = i === 1 ? -1.394 : -2.58
-    box(x, 1.824, 4.155, 1.121, 2.239, 0.061, i === 1 ? 0x9c5434 : 0x582924)
-    if (i < 0) for (let j = -4; j <= 4; j++) box(x + j * 0.117, 1.818, 4.194, 0.012, 2.14, 0.016, 0x3b231e)
-    rod(p(x + 0.417, 1.761, 4.173), p(x + 0.417, 1.761, 4.264), 0.032, 0x91867b)
   }
   for (const side of [-1, 1])
     box(
