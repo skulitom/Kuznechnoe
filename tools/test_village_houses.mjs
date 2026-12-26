@@ -8,21 +8,45 @@ import { homes, wings } from '../src/tsentralnayaHomesPlan.js'
 import { village } from '../src/villageHouses.js'
 
 function build(h, porches = []) {
-  const boards = [], solid = [], sheets = []
+  const boards = [], solid = [], sheets = [], masonry = []
   const frame = (x, y, z, a) => {
     const c = Math.cos(a), s = Math.sin(a)
     return { local: (u, v, w) => new Vector3(x + c * u - s * w, y + v, z + s * u + c * w), box() {} }
   }
   class Batch { face() {} }
-  const { house, lean } = village({
+  const { house, lean, stone } = village({
     H: () => 0, frame, Batch, rod() {},
     solid: { face: (points, colour) => solid.push({ points, colour }) }, tops: new Batch(),
     garageBatches: { boards: { face: (points, colour, uv) => boards.push({ points, uv }) }, cover: (a, b, c) => sheets.push([a, b, c]) },
   }, () => .5)
+  stone.face = (points, colour, uv) => masonry.push({ points, uv })
   const built = house(h)
   for (const porch of porches) lean(built, porch)
-  return { boards, solid, sheets }
+  return { boards, solid, sheets, masonry }
 }
+
+test('each planned stove stack enters its roof and has a recessed flue within its cap', () => {
+  for (const h of [...shkolnaya, ...almaz, ...gardens, ...Object.values(homes)]) {
+    const { masonry, solid } = build(h)
+    const ridge = h.foot + h.eave + h.rise
+    const brick = masonry.filter(({ points }) => points.some(p => p.y > ridge))
+    assert.equal(brick.length, (h.chimneys?.length ?? 0) * 4)
+    for (const [u, v] of h.chimneys ?? []) {
+      const [x, z] = h.point(u, v)
+      const radius = p => Math.hypot(p.x - x, p.z - z)
+      const sides = brick.filter(({ points }) => points.every(p => radius(p) < .4))
+      assert.equal(sides.length, 4)
+      const slope = h.knee ? (h.rise - h.knee[1]) / (h.d / 2 - h.knee[0]) : h.rise * 2 / h.d
+      for (const { points, uv } of sides) {
+        assert.ok(points[0].y < ridge - slope * (Math.abs(v) + .28))
+        assert.ok(uv.filter((_, i) => i % 2 === 0).every(x => x > 1 / 3 && x < 2 / 3))
+      }
+      const flue = solid.filter(({ points }) => points.every(p => radius(p) < .17) && points.some(p => p.y > ridge + .9))
+      assert.equal(flue.length, 4)
+      for (const { points } of flue) assert.ok(points.some(p => p.y < ridge + .7))
+    }
+  }
+})
 
 test('damp stays at the foot of each wall, below the gables and the roofs of porches', () => {
   const streets = [...shkolnaya, ...almaz, ...gardens, ...Object.values(homes)]
