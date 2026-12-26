@@ -12,8 +12,9 @@ import { produce } from './produceModel.js'
 import { bakedGood } from './bakeryModel.js'
 import { dishModel, inTins, openTin } from './dishModel.js'
 import { food, glasses, plated } from './foodPlan.js'
-import { foil, gloss, merge, milky, oval, paperBack, part, plain, round, smeared, solid, spare, speckle, swatch } from './foodParts.js'
+import { foil, gloss, merge, milky, oval, paperBack, part, plain, smeared, solid, swatch } from './foodParts.js'
 import { cap, seal, spout, spread, tinLining, tinTop, tubPrint } from './packageDetails.js'
+import { arrange, deliRoll, foldedPack, milkCarton, outside, sweetTin } from './packetModel.js'
 import { glassware } from './glassware.js'
 import { drinkIn, late } from './liquid.js'
 import { isSkewer } from './firePlan.js'
@@ -72,7 +73,7 @@ function printed(id, tall, draw) {
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
-  return (paper[id] = new T.MeshLambertMaterial({ userData: late, map, side: T.DoubleSide }))
+  return (paper[id] = new T.MeshPhongMaterial({ userData: late, map, side: T.DoubleSide, specular: 0x222323, shininess: 37 }))
 }
 
 // On the shelves nobody sees the back of a pack, where the print is reversed.
@@ -183,10 +184,6 @@ function cut(geo, { axis, way, share, arcs = 0, smooth = .0008, flesh = 0xffffff
 // The food itself, by id. `size` is taken from the pack when there is one.
 const bare = {
   ...sweets, ...produce,
-  potato: () => ({ skin: merge([oval(0, 0, 0, .037, .029, .031, speckle(0xb98f5a, 0x8f6a3e, .22)), ...round(6, t => oval(.029 * cos(t * 17), .021 * sin(t * 23), .0225 * sin(t * 17 + 1), .0028, .0016, .0028, 0x7d5a34, undefined, .2))]), size: [.074, .058, .062] }),
-  beet: () => ({ skin: merge([solid(round(28, t => [.074 * t - .042, .0012 + .0365 * sin(PI * max(0, t * 1.16 - .16)) ** .62]), speckle(0x6e1f3a, 0x4d1a2b, .3)), ...[-1, 0, 1].map(k => part(new T.CylinderGeometry(.0024, .003, .024, 7).rotateZ(-k * .34).translate(k * .006, .038, 0), k ? 0x8c2a4a : 0x7a9340))]), size: [.075, .08, .075] }),
-  cabbage: () => ({ skin: merge([oval(0, 0, 0, .077, .072, .077, (x, y, z) => abs(sin(5 * Math.atan2(x, z) + 9 * y)) < .07 ? 0xe9efcf : 0xb4cb84),
-    ...[0, 1, 2].map(i => part(new T.SphereGeometry(.0805, 64, 40, 0, 2.1, .35, 1.75).scale(1, .94, 1).rotateX(.16 * (i - 1)).rotateY(i * 2.1), (x, y, z) => leaf(((Math.atan2(x, z) - 1.05 - i * 2.1 + 15.7) % (2 * PI)) - PI, y, i ? 0x9fbd6a : 0x8fb05c)))]), size: [.158, .148, .158] }),
   myach: () => ({ skin: merge([oval(0, 0, 0, .079, .079, .079, 0xc8403a, undefined, 1.2), part(new T.CylinderGeometry(.0797, .0797, .02, 48, 1, true).rotateZ(.35), 0xf4e3a2)]), size: [.158, .158, .158] }),
 }
 const crumb = {}
@@ -214,7 +211,10 @@ function classicPack(id) {
   const [, , , name, tint = 0xb9bcba, cover = 0xb9bcba] = classics[familyOf(id)][id], { shape, size: [w, h, d], face: art } = packs[name], form = shapes()
   const skin = printed(id, art[1] / art[0], (c, wide, tall) => face(c, id, familyOf(id), wide, tall))
   const label = [], solidParts = [], lid = [], foot = labelled[shape], add = (list, key, scale, y = 0, color) => list.push(part(fit(form[key], scale, y), color))
-  if (foot === undefined) add(label, shape, [w, h, d])
+  if (shape === 'pillow' || shape === 'block') label.push(foldedPack(shape, [w, h, d]))
+  else if (shape === 'gable') label.push(milkCarton([w, h, d], false))
+  else if (shape === 'chub') label.push(deliRoll([w, h, d]))
+  else if (foot === undefined) add(label, shape, [w, h, d])
   else {
     const wide = shape === 'tin' ? .985 : 1.012, tall = art[1]
     add(label, 'sleeve', [w * wide, tall, d * wide], foot * h)
@@ -258,7 +258,7 @@ function marketPack(id) {
   })
   const boxed = shape === 'carton' || shape === 'box'
   return {
-    size, skin, shape: boxed ? 'block' : 'pillow', label: readable(part(fit(shapes()[boxed ? 'block' : 'pillow'], [w, h, d]))),
+    size, skin, shape: boxed ? 'block' : 'pillow', label: readable(foldedPack(boxed ? 'block' : 'pillow', size)),
     solid: shape === 'carton' && spout(h),
     lid: shape === 'carton' && cap('juice', .0288, .014, h + .0035, ['pear', 'village'].includes(key) ? 0x136f34 : 0xf4f0e6).clone().translate(0, 0, .008),
   }
@@ -271,7 +271,7 @@ function photoPack(id) {
   const [base, band] = [['#b82a34', '#218ab2'], , ['#326954', '#b52530'], ['#e99718', '#164479'], ['#337c99', '#fbc43e']][id.at(-1)]
   const title = ['ЧИПСЫ', '', 'ЧЕСНОК', 'СЫР', 'СМЕТАНА И ЛУК'][id.at(-1)]
   return {
-    size: [.17, .18, .075], shape: 'pillow', label: readable(part(snackShape([0, 0, 1, 1]))),
+    size: [.17, .18, .075], shape: 'pillow', label: readable(foldedPack('pillow', [.17, .18, .075])),
     skin: printed(id, 1.5, (c, w, h) => {
       c.scale(w / 128, w / 128)
       h *= 128 / w
@@ -409,12 +409,13 @@ export function foodModel(id) {
       else mesh(inside, part(pack.label.clone(), cream), smeared()).scale.set(.985, 1, .985)
       packed.add(inside)
     }
-    if (shape === 'soda' || shape === 'pillow') {
+    if (shape === 'gable') opened = mesh(packed, readable(milkCarton(size, true)), skin)
+    if (shape === 'soda' || shape === 'pillow' || shape === 'pyramid') {
       // The red cap is part of the photograph, and a soft pack has a corner to tear.
       opened = mesh(packed, cut(pack.label, { axis: 'y', way: 1, share: shape === 'soda' ? .045 : .05, teeth: shape === 'soda' ? 0 : .003, open: true }).skin, skin)
     }
     if (shape === 'soda') whole.renderOrder = opened.renderOrder = 3
-    lips.set(0, h - h / 2 + offset[1], shape === 'gable' ? .02 : 0)
+    lips.set(shape === 'gable' ? -.41 * w : 0, h / 2 + offset[1], shape === 'block' ? .008 : 0)
     return {
       group, hold, lips, show(left, open) {
         seen?.set(left / portions)
@@ -435,24 +436,24 @@ export function foodModel(id) {
   }
   if (way === 'bag') {
     const whole = mesh(packed, pack.label, pack.skin), torn = new T.Group(), boxed = pack.shape === 'block' || pack.shape === 'disc'
-    if (pack.shape !== 'disc') {
+    if (pack.shape === 'disc') mesh(torn, sweetTin(), gloss())
+    else {
       const { skin } = cut(pack.label, { axis: 'y', way: 1, share: boxed ? .02 : .1, teeth: boxed ? 0 : .004, open: true })
-      mesh(torn, skin, pack.skin)
+      mesh(torn, skin, outside(pack.skin))
       mesh(torn, skin, foil())
     }
     packed.add(torn)
     const bits = Array.from({ length: portions }, (_, i) => {
       const m = mesh(torn, piece(id), plain())
-      m.position.set(w * .3 * (((i * 2) % portions) / (portions - 1) * 2 - 1) * .8, h * (boxed ? .95 : .87) + .008 * (i % 3), boxed ? d * .12 * (i % 2 ? 1 : -1) : -d * (.12 + .05 * (i % 2 ? 1 : -1)))
-      m.rotation.set(1.3 * i, .8 * i, 2.1 * i)
+      arrange(m, i, portions, size, pack.shape, id)
       return m
     })
     lips.set(offset[0], offset[1] + h * .45, 0)
     return {
       group, hold, lips, piece: () => new T.Mesh(piece(id), plain()), show(left, open) {
-        whole.visible = !open || pack.shape === 'disc'
-        torn.visible = open && pack.shape !== 'disc'
-        bits.forEach((bit, i) => { bit.visible = i < left - 1 })
+        whole.visible = !open
+        torn.visible = open
+        bits.forEach((bit, i) => { bit.visible = i < left })
       },
     }
   }
@@ -467,13 +468,13 @@ export function foodModel(id) {
   function stage(eaten) {
     if (stages.has(eaten)) return stages.get(eaten)
     const made = new T.Group(), share = eaten / portions * (id === 'fruktovoe' ? .8 : id === 'petushok' || id === 'ledenets' ? .42 : .86) + (eaten ? .06 : 0)
-    const slice = () => cut(core, { axis, way: direction, share: max(share, content?.firstBite ?? 0), arcs: min(.012, length * .1), phase: eaten * .37, smooth: content?.smooth, flesh })
+    const slice = () => cut(core, { axis, way: direction, share: max(share, content?.firstBite ?? 0), arcs: min(.012, length * .1), phase: eaten * .37, smooth: familyMeat.has(id) ? .004 : content?.smooth, flesh })
     const { skin, face } = content?.stage ? content.stage(eaten, share, slice) : eaten ? slice() : { skin: core }
     if (skin) mesh(made, skin, content ? material ?? plain() : pack.skin)
     if (face) mesh(made, face, content?.faceMaterial ?? plain())
     if (sleeve) {
       const torn = cut(pack.label, { axis, way: direction, share: min(.8, share + .32), teeth: .005, phase: eaten * .3, open: true }).skin
-      for (const material of [pack.skin, foil()]) mesh(made, torn, material).position.y = -h / 2
+      for (const material of [outside(pack.skin), foil()]) mesh(made, torn, material).position.y = -h / 2
     }
     bites.add(made)
     stages.set(eaten, made)
@@ -530,19 +531,12 @@ function emptied(id, kind) {
   model.show(0, true)
   return { ...model, piece: null, show }
 }
-// A cabbage leaf: a pale rib up the middle, thinner ribs leaving it, and a
-// lighter rim.
-const tint = new T.Color(), pale = new T.Color(0xe3ebc4)
-function leaf(a, y, color) {
-  const wide = abs(a), rib = max(0, 1 - wide / (.1 - .5 * y)), side = max(0, 1 - abs(((wide * 1.7 - y * 26 + 20) % 1.15) - .575) / .13) * max(0, 1 - wide * .75)
-  return tint.set(color).lerp(pale, min(1, .85 * rib + .5 * side + .3 * max(0, wide - .8))).getHex()
-}
 // Something to cook, or a ball. It stays as it was bought.
 function takenHome(id, pack, content) {
   const group = new T.Group(), [w, h, d] = content?.size ?? pack.size, whole = new T.Group()
   group.add(whole)
   if (content) {
-    whole.add(new T.Mesh(content.skin, id === 'myach' ? gloss() : plain()))
+    whole.add(new T.Mesh(content.skin, content.material ?? (id === 'myach' ? gloss() : plain())))
     if (w > .12) return { group, hold: ['ball', min(w, h, d) / 2], lips: new T.Vector3(0, h / 2, 0), show() {} }
     return { group, hold: ['wrap'], lips: new T.Vector3(0, h / 2, 0), show() {} }
   }
@@ -596,4 +590,3 @@ const speckle2 = id => (y, z) => {
   const fat = sin(y * 620 + z * 180) * cos(z * 710 - y * 240)
   return hypot(y, z) > .0345 ? 0xe9b9a2 : id === 'servelat' ? fat > .35 ? 0xe8c4b2 : 0x8e3a30 : id === 'lyubit' && fat > .62 ? 0xf8e9dc : 0xe79c8d
 }
-bare['fire-potato'] = () => ({ skin: oval(0, 0, 0, .037, .029, .031, (x, y, z) => '#' + swatch.set(0x46311f).lerp(spare.set(0x96897b), max(0, sin(x * 118 + 2 * sin(z * 95)) * sin(y * 105 + x * 60 + 1))).multiplyScalar(.72 + .28 * sin(z * 70 + y * 50)).getHexString()), flesh: 0xf2d98a, size: [.074, .058, .062] })

@@ -562,6 +562,21 @@ test('steam leaves with the tea cup and respects reduced motion', () => {
   assert.ok(!steaming(Infinity, true))
 })
 
+test('open tins and packets show the remaining sweets down to the last one', () => {
+  for (const id of ['limon', 'monpanse', 'chips-crab', 'sweets-oreo', 'sosiski']) {
+    const { group, show, piece } = foodModel(id), morsel = piece().geometry
+    const contents = (left, open) => {
+      show(left, open)
+      let visible = 0
+      group.traverseVisible(o => { if (o.geometry === morsel) visible++ })
+      return visible
+    }
+    const { portions } = food(id)
+    assert.equal(contents(portions, false), 0, id)
+    for (let left = portions; left >= 0; left--) assert.equal(contents(left, true), left, id)
+  }
+})
+
 test('the juice spout stays on the carton and the condensed milk tin empties', () => {
   const carton = foodModel('juice-apple'), tin = foodModel('sgush')
   function contents(model, left, open) {

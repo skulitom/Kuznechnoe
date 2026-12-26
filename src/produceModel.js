@@ -65,9 +65,27 @@ function pores(rind) {
   map.needsUpdate = true
   return map
 }
+// Fine root markings and leaf veins stay attached to the surface.
+function vegetablePaint(kind) {
+  if (typeof document === 'undefined') return null
+  const canvas = document.createElement('canvas'), cabbage = kind === 'leaf'
+  canvas.width = cabbage ? 256 : 384
+  canvas.height = cabbage ? 256 : 192
+  const c = canvas.getContext('2d')
+  if (cabbage) leafPaint(c)
+  else rootPaint(c, kind === 'coal', kind === 'beet')
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  if (!cabbage) map.wrapS = map.wrapT = T.RepeatWrapping
+  map.anisotropy = 4
+  return map
+}
 let rindMap, skinMap
 const finishes = {}
 function finish(kind) {
+  if (['leaf', 'earth', 'beet', 'coal'].includes(kind)) return finishes[kind] ??= new T.MeshLambertMaterial({
+    userData: late, side: T.DoubleSide, vertexColors: true, map: vegetablePaint(kind),
+  })
   const wax = kind === 'wax'
   return finishes[kind] ??= new T.MeshPhongMaterial({
     userData: late, side: T.DoubleSide, vertexColors: true,
@@ -254,7 +272,189 @@ function pepper() {
   return [body, stalk]
 }
 
+
+// Roots are trimmed in the shop. Their eyes, scars and flakes are too
+// small to model individually, so bake these into the shared skin.
+const fleck = i => {
+  const n = sin(318.51 * i + .78) * 48317
+  return n - Math.floor(n)
+}
+function spot(c, x, y, w, h, a, tone) {
+  c.fillStyle = tone
+  c.beginPath()
+  c.ellipse(x, y, w, h, a, 0, PI * 2)
+  c.fill()
+}
+function rootPaint(c, roast, beet) {
+  c.fillStyle = roast ? '#593922' : '#fff'
+  c.fillRect(0, 0, 384, 192)
+  if (roast) {
+    // Coal, russet peel and powdery grey ash have different grain sizes.
+    // Fade the marks before the UVs converge at the two poles.
+    const image = c.createImageData(384, 192)
+    if (image) {
+      for (let y = 0; y < 192; y++) for (let x = 0; x < 384; x++) {
+        const a = x * 2 * PI / 384, i = y * 384 + x, grain = fleck(i) - .5
+        const f = sin(14 * a + .43 * y - 3 * cos(6 * a - y * .16)) * sin(.6 * y + 37 * a)
+        const fold = sin(a * 5 + y * .11 + 1.2 * sin(a * 8) + f * .32)
+        const ash = max(0, .61 * sin(.12 * y - 2 * fold - sin(7 * a)) + .36 * f + .5 * grain)
+        const fade = min(1, max(0, (y - 28) / 25), (192 - y) / 24)
+        const peel = (30 * fold + 14 * f) * fade
+        const soot = 96 * ash * fade + 36 * grain
+        image.data.set([60 + peel + soot, 39 + .52 * peel + soot, 25 + .23 * peel + soot, 255], 4 * i)
+      }
+      c.putImageData(image, 0, 0)
+    }
+  }
+  for (let i = 0; i < 1550; i++) {
+    const x = fleck(i) * 384, y = 38 + fleck(i + 38) * 134, r = .25 + fleck(i + 102) ** 4 * 3
+    spot(c, x, y, r, r * .66, i, roast ? '#1c14124d' : '#5d3b242e')
+  }
+  if (beet) {
+    for (let i = 0; i < 92; i++) {
+      const x = fleck(i + 51) * 384, y = 18 + fleck(i + 101) * 151, len = 2 + fleck(i) * 17
+      spot(c, x, y, len, 1, sin(i) * .13, '#31171a5a')
+      spot(c, x, y + 1.5, len * .75, 1.1, sin(i) * .13, '#dcb99785')
+    }
+  } else if (roast) {
+    // Split blisters with a narrow burnt edge around the exposed flesh.
+    for (let i = 0; i < 24; i++) {
+      const x = i ? 8 + 286 * fleck(i + 2) : 3, y = i ? 51 + 109 * fleck(i + 78) : 81
+      const scale = i ? .31 + fleck(i + 1) ** 3 : 1.25
+      for (const [w, tone] of [[5, '#211711'], [3, '#ae682d'], [1.4, '#fcd782']]) {
+        c.beginPath()
+        c.moveTo(x, y)
+        for (const side of [-1, 1]) for (let j = 0; j <= 16; j++) {
+          const k = side < 0 ? j : 16 - j, t = k / 16, span = side * w * sin(PI * t) * (.4 + fleck(i * 30 + k))
+          c.lineTo(x + 63 * t * scale, y + (span + sin(k * .57 + i) * 2.3 + t * 18 * sin(i)) * scale)
+        }
+        c.fillStyle = tone
+        c.fill()
+      }
+    }
+  } else for (let i = 0; i < 23; i++) {
+    const x = 12 + 360 * fleck(i + 48), y = 45 + 109 * fleck(i), r = 1.3 + fleck(i + 3) * 3.5
+    spot(c, x, y - 1, r * 1.35, r * .95, i, '#a8794385')
+    spot(c, x, y, r, r * .61, i, '#643a1caa')
+    spot(c, x + 1, y + 1, r * .81, r * .43, i, '#cfaa7c')
+  }
+}
+
+function tuber(roast = false) {
+  const body = grow([
+    [-29, 0], [-28.3, 6], [-27, 11], [-25, 15], [-22, 19], [-18, 23], [-14, 26], [-10, 28.6],
+    [-6, 30], [-3, 30.5], [0, 30.7], [4, 30.6], [8, 29.8], [12, 28.3], [16, 26.3], [20, 23],
+    [23, 19], [25.5, 15], [27.7, 10], [28.5, 6], [29, 0],
+  ], 40, (y, r, a) => {
+    const x = r * sin(a), z = r * cos(a)
+    const patch = sin(.14 * x + 1.1 * sin(.14 * z + .03 * y)) * sin(.18 * y + .14 * x + .91 * cos(.15 * z))
+    const pit = sin(11 * a + y * .39) * sin(3 * a - y * .79)
+    const bend = .019 * cos(3 * a + .059 * y) + .014 * sin(5 * a - y * .03)
+    const skin = roast ? mix(0x8d775e, 0xfff7e6, .58 + .41 * patch + .23 * pit)
+      : mix(0x9d6936, 0xe7be81, .6 + .17 * patch + .13 * sin(2 * a + .3) + .13 * pit)
+    if (roast) skin.lerp(next.set(0xb9ae9f), max(0, patch + .23 * sin(11 * a) - .45))
+    return [y, r * (1 + bend - .043 * max(0, pit - .35)), skin, y * .08, .8 * sin(y * .12)]
+  })
+  return [body.scale(1.194, 1, 1)]
+}
+const roastFlesh = (y, z) => {
+  const r = hypot(y * 1.07, z)
+  return r > .028 ? 0xba7b36 : mix(0xf6d777, 0xffedb2, .55 + .27 * sin(y * 509) * cos(z * 728))
+}
+
+function beetroot() {
+  const bulb = grow([
+    [-42, 0], [-41, 1.4], [-36, 2], [-30, 3.4], [-27, 5.5], [-24, 10], [-21, 15], [-17, 21],
+    [-13, 26], [-8, 31], [-3, 34.5], [2, 36.5], [6, 37.4], [10, 37.2], [14, 36.1], [18, 34],
+    [22, 30.7], [25, 27], [27, 23], [28.5, 18], [29, 15], [28, 11], [27.7, 8], [27, 0],
+  ], 36, (y, r, a) => {
+    const grain = sin(8 * a - y * .032), ring = sin(y * .92 + 1.6 * sin(4 * a))
+    const hull = mix(0x431427, 0x9a3147, .4 + .11 * grain + .19 * sin(3 * a + y * .105))
+    hull.lerp(next.set(0x8c6546), max(0, .06 - .007 * y + .16 * ring + .14 * grain))
+    return [y, r * (1 + .017 * grain + .009 * ring), hull, y < -20 ? -.019 * (y + 20) ** 2 : 0]
+  })
+  const crown = [-1, 0, 1].map(i => grow([[25, 0], [26, 5], [30, 4.2], [34, 3.4], [49 - 4 * abs(i), 2.7], [50 - 4 * abs(i), 2.3], [50 - 4 * abs(i), 0]], 10,
+    (y, r, a) => {
+      const stem = mix(i ? 0x741e38 : 0x657122, i ? 0xcf4860 : 0x9b913d, .46 + .39 * sin(4 * a))
+      return [y + (y > 42 && i ? i * (.9 + .28 * r * cos(a)) : 0), r, y > 45 - abs(i) * 3 && r <= 2.3 ? 0xf0c58b : stem, i * (.28 * (y - 27) + 5) + .015 * (y - 38) ** 2, i ? 2 : -4]
+    }))
+  for (const stem of crown) stem.attributes.uv.array.fill(.98)
+  return [bulb, ...crown]
+}
+
+function leafPaint(c) {
+  c.fillStyle = '#a1c77c'
+  c.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 340; i++) {
+    spot(c, fleck(i) * 256, fleck(i + 577) * 256, 4 + 14 * fleck(i + 13), 8, i, i % 2 ? '#b6e07729' : '#2e601015')
+  }
+  // The veins taper and branch towards the leaf edge.
+  function vein(x, y, u, v, width, bend) {
+    for (const [dy, tone] of [[1.7, '#42743445'], [0, '#f0f2cae6']]) {
+      c.beginPath()
+      c.moveTo(x, y + dy - width)
+      c.quadraticCurveTo(.58 * x + .42 * u, (y + v) * .5 - width * .62 + bend + dy, u, v + dy)
+      c.quadraticCurveTo(.58 * x + .42 * u, (y + v) * .5 + width * .62 + bend + dy, x, y + dy + width)
+      c.fillStyle = tone
+      c.fill()
+    }
+  }
+  for (const k of [-1, 1]) for (let i = 0; i < 7; i++) {
+    const x = 128, y = 234 - i * 29 + 8 * k, u = x + k * (123 - i * 4), v = y - 59 - 12 * sin(i * 1.7 + k)
+    vein(x, y, u, v, 3.8 - .35 * i, 12)
+    for (let j = 1; j <= 3; j++) {
+      const t = j / 5 + .051 * sin(i + 7 * j), a = x + (u - x) * t * (.84 + .16 * t), b = y + (v - y) * t + 24 * t * (1 - t)
+      vein(a, b, a + k * (20 + 15 * sin(i + j)), b - 22 - 7 * cos(j - i), .98, -5)
+      vein(a, b, a + k * (31 - 7 * cos(i + j)), b + 7 * sin(i * 3), .72, 4)
+    }
+  }
+  c.fillStyle = '#f6f5cd'
+  c.beginPath()
+  c.moveTo(110, 256)
+  c.quadraticCurveTo(125, 150, 128, 8)
+  c.quadraticCurveTo(132, 171, 147, 256)
+  c.fill()
+}
+
+function cabbage() {
+  const heart = grow([[-72, 0], [-71, 17], [-67, 29], [-57, 44], [-32, 63], [0, 70], [33, 63], [53, 46], [69, 27], [73, 13], [74.6, 0]], 28,
+    (y, r, a) => [y, r, mix(0xb2c872, 0xf8f7c3, .51 + .28 * sin(3 * a + y * .18))])
+  const { uv: heartUV, position } = heart.attributes
+  for (let i = 0; i < heartUV.count; i++) {
+    if (position.getY(i) > 32) heartUV.setXY(i, .43 + position.getX(i) / 104, .54 + position.getZ(i) / 99)
+    else heartUV.setXY(i, .5, .15)
+  }
+  // Three outer leaves wrap over four tighter leaves. Their margins curl
+  // away from the head, with each petiole tucked into the cut stem.
+  const leaves = Array.from({ length: 7 }, (_, i) => {
+    const outer = i >= 4, offset = outer ? (i - 4) * 2 * PI / 3 + .19 : i * PI / 2 + .75
+    const g = new T.PlaneGeometry(2, 2, 22, 21), { position: p, uv } = g.attributes
+    for (let j = 0; j < p.count; j++) {
+      const t = uv.getY(j), s = 2 * uv.getX(j) - 1, edge = abs(s) ** 5 + t ** 9
+      const fold = .45 * sin(13 * s + 11 * t + i) + .55 * cos(8 * s - t * 21 + 3 * i)
+      const tip = (outer ? 1.03 : 1.32) + .14 * sin(i * 1.84) - .43 * s ** 4 + edge * .041 * fold
+      const latitude = -1.39 + t * (1.39 + tip)
+      const a = offset + s * (.44 + .67 * sin(t * 2.35)) + .32 * t + .11 * sin(6 * t + i) + .06 * fold * edge
+      const rib = max(0, 1 - 8 * abs(s)) * (1 - t)
+      const curl = 2.1 * edge * (1 + fold) + 1.8 * rib + .58 * sin(8 * s + t * 14) + .7 * s
+      const r = (outer ? 79 : 74) + curl - 7 * (1 - t) ** 7
+      p.setXYZ(j, r * cos(latitude) * sin(a), .934 * r * sin(latitude), 1.021 * r * cos(latitude) * cos(a))
+    }
+    g.computeVertexNormals()
+    const leaf = part(g, (x, y, z) => {
+      const light = .39 + .15 * sin(.09 * x + .1 * z) + .18 * cos(.07 * y + .14 * z) + .2 * fleck(i)
+      return mix(outer ? 0x77a982 : 0xcada91, 0xfff7d0, light + .25 * max(0, -y / 72))
+    })
+    return leaf
+  })
+  return [heart, ...leaves]
+}
+
 export const produce = {
+  potato: crop([.074, .058, .062], tuber, null, 'earth'),
+  beet: crop([.075, .08, .075], beetroot, null, 'beet'),
+  cabbage: crop([.158, .148, .158], cabbage, null, 'leaf'),
+  'fire-potato': crop([.074, .058, .062], () => tuber(true), roastFlesh, 'coal'),
   // The first bite reaches below the recessed stem, including its full length.
   semerenko: crop([.077, .072, .077], () => apple(true), appleFlesh, 'fruit', .37),
   aport: crop([.077, .072, .077], () => apple(false), appleFlesh, 'fruit', .37),
