@@ -10,7 +10,7 @@ import {
   outside, doorway, portico, schoolFrontObstacles, high,
 } from '../src/schoolFrontPlan.js'
 import { schoolId } from '../src/stadiumPlan.js'
-import { schoolStairs } from '../src/schoolFront.js'
+import { schoolStairs, schoolWall } from '../src/schoolFront.js'
 
 const read = name => readFileSync(new URL('../public/geo/' + name, import.meta.url))
 const data = JSON.parse(read('town.json')), grid = read('height.bin')
@@ -45,6 +45,46 @@ test('three rows of windows sit between the plinth, the ledge and the parapet of
   }
   const row = (x, z) => windowRow(x, z, sides.find(s => s.x === x && s.z === z).length).length
   assert.deepEqual([row(1021.9, -394.6), row(1015.9, -419.3)], [5, 4])
+})
+
+test('school brick courses meet at every opening and each recessed sash has four closed reveals', () => {
+  const local = (u, y, d) => [u, y, d]
+  const face = (l, r, a, b, d) => [[l, a, d], [r, a, d], [r, b, d], [l, b, d]]
+  const noop = () => {}, bottom = -1
+  for (const side of sides) {
+    const { x, z, angle, length } = side, part = stairs.walls.get(x + ',' + z)
+    if (x === 951 && z === -478.1) continue // the separate wing facing the stadium
+    const panels = [], masonry = [], glass = []
+    schoolWall(side, {
+      angle, face, local, bottom, ground: () => 0, base: 0,
+      box: noop, rod: noop, steps: { add: noop }, shadow: noop, porchLight: noop,
+      image(pane, u, sill, w, h, d) {
+        if (part) assert.equal(pane, 3, 'plain glass in the tower, including the double doors')
+        if (part === 'front' && sill < 1) return
+        if (sill >= parapet || sill + h <= parapet) assert.ok(d < -.1)
+        glass.push({ l: u - w / 2, r: u + w / 2, sill, head: sill + h, d })
+      },
+      solid: { face: points => panels.push(points) },
+      bricks: { face(points, tint, uv) {
+        panels.push(points)
+        if (!points.every(p => p[2] === 0)) return
+        const [[l, a], , [r, b]] = points
+        assert.ok(l < r && a < b)
+        assert.deepEqual(uv, points.flatMap(([u, y]) => [u / 5, y / 1.19]))
+        masonry.push({ l, r, a, b })
+      } },
+    })
+    if (!part && length >= 5) assert.equal(glass.length, windowRow(x, z, length).length * sills.length)
+    let area = masonry.reduce((sum, { l, r, a, b }) => sum + (r - l) * (b - a), 0)
+    for (const { l, r, sill, head, d } of glass) {
+      area += (r - l) * (head - sill)
+      assert.ok(masonry.every(p => p.r <= l || p.l >= r || p.b <= sill || p.a >= head))
+      // Two edges at every corner of the glass continue back to the wall.
+      for (const u of [l, r]) for (const y of [sill, head])
+        assert.equal(panels.filter(points => points.some(([a, b, c]) => a === u && b === y && c === d)).length, 2)
+    }
+    assert.ok(Math.abs(area - length * ((part ? stairs.top : parapet) - bottom)) < 1e-6)
+  }
 })
 
 test('the stair tower rises from the four mapped walls between the blocks', () => {
