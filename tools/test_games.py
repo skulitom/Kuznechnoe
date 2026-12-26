@@ -111,8 +111,8 @@ def title(pw):
         assert [fresh[k] for k in ('season', 'weather', 'timeOfDay', 'event')] == ['Summer', 'clear', 'morning', 'none']
         assert not fresh['food']['bag']
         p.click('#settings')
-        with p.expect_navigation(timeout=120000):
-            p.click('#goMainMenu')
+        p.click('#goMainMenu')
+        p.wait_for_selector('#mainMenu')
         p.click('#menuLoad')
         rows = p.locator('.savedGames [data-slot]').all_inner_texts()
         assert len(rows) == 2 and 'Day 1 · 06:' in rows[0] and 'Day 4 · 18:00' in rows[1], rows
@@ -160,6 +160,7 @@ def alone(pw):
     p.evaluate("localStorage.setItem('kuznechnoe.tuesday.v2.season', 'winter')")
     p.wait_for_timeout(600)
     p.reload(timeout=120000)
+    p.wait_for_selector('#mainMenu', timeout=120000)
     loaded(p)
     now = state(p)
     assert now['mode'] == 'walk' and not now['seated'] and abs(now['x'] - stood['x']) + abs(now['z'] - stood['z']) < .3, (now['x'], now['z'])
@@ -173,8 +174,10 @@ def alone(pw):
     assert p.locator('#menu [data-season="1"]').get_attribute('aria-pressed') == 'true'
     switch(p, 'tuesday')
     p.close()
-    # The bare address goes on with the last game. A link to a place is still what it always was.
-    p = visit(c)
+    # The bare address offers Continue. Place links still open Explore directly.
+    p = visit(c, menu=True)
+    p.click('#menuContinue')
+    p.wait_for_selector('#loading', state='detached', timeout=120000)
     assert game(p) == 'tuesday' and state(p)['seated']
     p.close()
     p = visit(c, '?lang=en#walk=61.12213793,29.88254999,259.1,40,66,25')

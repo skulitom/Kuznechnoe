@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { afterEach } from 'node:test'
 import { codeMark, gameAt, gameLink, gameOfCode, games, ownKey, play } from '../src/gameMode.js'
+import { showTitle } from '../src/mainMenu.js'
 import { loadPreferences, savePreference } from '../src/conditions.js'
 import { storyClock } from '../src/storyClock.js'
 import { fileStore } from '../src/desktopFiles.js'
@@ -18,7 +19,7 @@ const shelf = (kept = {}) => ({ kept, getItem: key => kept[key] ?? null, setItem
 const secret = 'a'.repeat(32) + '-' + 'b'.repeat(32), site = 'https://example.test/Kuznechnoe/'
 const at = address => { const { search, hash } = new URL(address, site); return { search, hash } }
 
-test('the bare address opens the last game, and every link that says nothing of the story stays out of it', () => {
+test('the bare address remembers the last game behind the menu, and place links use Explore', () => {
   assert.equal(gameAt(at('')), 'explore')
   for (const last of ['tuesday', 'explore', null, 'constructor']) {
     assert.equal(gameAt(at(''), last), last === 'tuesday' ? last : 'explore')
@@ -71,6 +72,42 @@ function visitor(type = 'navigate', address = site) {
   const tab = shelf(), home = shelf()
   return { sessionStorage: tab, localStorage: home, document: {}, location: new URL(address), history: { state: null, replaceState() {} }, performance: { getEntriesByType: () => [{ type }] } }
 }
+test('an ordinary visit opens the menu even with a saved walk in this tab', () => {
+  const place = { x: 1, z: 2, yaw: 0, pitch: 0, fov: 60 }
+  for (const mode of games) {
+    play(mode)
+    for (const type of ['navigate', 'reload', 'back_forward']) {
+      const browser = visitor(type, site + (mode === 'tuesday' ? '?game=tuesday&lang=en' : '?lang=en'))
+      keepPlace(place, browser)
+      assert.ok(showTitle(browser))
+      if (type !== 'navigate') assert.deepEqual(lastPlace(browser), place)
+    }
+  }
+})
+
+test('invites, saved slots, place links, sky links and reconnects go directly to play', () => {
+  for (const link of ['#walk=61.12,29.88,90', '#view=power', '#map', '#route=42', '?season=winter', '?sky=rain', '#together=K1-' + secret])
+    assert.equal(showTitle(visitor('navigate', site + link)), false, link)
+  const browser = visitor('reload'), group = { code: 'K1-' + secret, host: true, slot: 0, me: 'c'.repeat(32) }
+  keepGroup(group, browser)
+  assert.equal(showTitle(browser), false)
+  assert.equal(lastGroup(browser).code, group.code)
+  play('tuesday', '123456abcdef')
+  assert.equal(showTitle(visitor('navigate', site + '?game=tuesday&crew=123456abcdef')), false)
+})
+
+test('explicit play and menu commands last for a single navigation', () => {
+  const browser = visitor('navigate', site + '?lang=en&play=1')
+  browser.history.replaceState = (_, __, url) => { browser.location.href = url.href }
+  assert.equal(showTitle(browser), false)
+  assert.equal(browser.location.href, site + '?lang=en')
+  assert.ok(showTitle(browser))
+  browser.location.href = site + '?lang=en&menu=1#map'
+  assert.ok(showTitle(browser))
+  assert.equal(browser.location.href, site + '?lang=en#map')
+  assert.equal(showTitle(browser), false)
+})
+
 test('the town, the walk, the season and the computer are kept apart as well', () => {
   const browser = visitor('reload'), place = { x: 1, z: 2, yaw: 0, pitch: 0, fov: 60 }
   const group = { code: 'K2-' + secret, host: true, slot: 0, me: 'c'.repeat(32) }

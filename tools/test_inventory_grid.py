@@ -1,4 +1,5 @@
 """Move between quick slots, loose pockets and equipment on both input types."""
+from game_start import loaded
 from test_strand import browser, errors, sync_playwright, visit
 
 
@@ -96,7 +97,7 @@ if __name__ == '__main__':
             grid(p)
             p.keyboard.press('Escape')
             p.reload()
-            p.wait_for_selector('#loading', state='detached', timeout=120000)
+            loaded(p)
             p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
             p.keyboard.press('i')
             assert p.get_attribute('.slot[data-item=rockets]', 'data-key') == '7'

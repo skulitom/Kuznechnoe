@@ -4932,6 +4932,6 @@ function failed(e) {
   )
   $('#loading button').onclick = () => location.reload()
 }
-if (showTitle(window, hadGroup() || lastPlace())) {
+if (showTitle(window)) {
   mainMenu({ app: el('app'), icon, language: pageLanguage, settings: settingsPage, multiplayer: !local.length, begin })
 } else begin()
