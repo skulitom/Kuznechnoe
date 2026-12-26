@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { cassetteModel, deckModel, hinge, tapeSize, wide } from './tapeModel.js'
+import { fitIds, handling } from './fitPlan.js'
+import { cassetteModel, deckModel, hinge, partOn, places, tapeSize, wide } from './tapeModel.js'
 import { cassettes, swapping } from './tapePlan.js'
 
 // The cassettes in the hands, and how one of them gets into the player. Everything is measured
@@ -23,6 +24,11 @@ export function tapeHands(camera, root, { forearm, pinch, edge }) {
   const models = cassettes.map(() => null), model = i => {
     if (!models[i]) root.add(models[i] = cassetteModel(i))
     return models[i]
+  }
+  const loose = {}, piece = n => {
+    const id = fitIds[n]
+    if (!loose[id]) root.add(loose[id] = partOn(id))
+    return loose[id]
   }
   function arm(side) {
     const whole = new T.Group(), sleeve = forearm(whole), small = pinch(side)
@@ -70,6 +76,16 @@ export function tapeHands(camera, root, { forearm, pinch, edge }) {
   const finger = new T.Vector3(), hold = new T.Vector3()
   const corner = [-w / 2 + 0.012, -h / 2 + 0.016, d / 2 - 0.002]
 
+  // A part on its way to its place, or away from it: `f` is 1 where it belongs. The hand has it from above.
+  function bring(n, f, facing, low) {
+    const one = piece(n), [to, turned] = places[fitIds[n]], drop = ease(f, 0.62, 1), side = 1 - ease(f, 0, 0.7)
+    one.position.set(to[0] - 0.13 * side, to[1] + 0.05 * (1 - drop) - 0.3 * side * side + low, to[2] + 0.07 * side + 0.02 * (1 - drop))
+    one.rotation.set(turned[0] - 0.5 * side, turned[1] + 0.4 * side, turned[2] + 0.35 * side)
+    one.visible = true
+    finger.copy(one.position).add(hold.set(-0.028, 0.012, 0.012))
+    reachTo(left, finger, [-0.35, 0.3, -0.85], facing)
+  }
+
   // `up` goes from 0, where the player still hangs from the fist, to 1. `from` is where it hangs.
   // `drop` is how far down they are out of sight.
   function draw(s, up, { size, x: u, y: v, drop }, from) {
@@ -83,11 +99,12 @@ export function tapeHands(camera, root, { forearm, pinch, edge }) {
     root.position.lerpVectors(from.at, root.position, f)
     root.quaternion.slerpQuaternions(from.turn, turn.copy(root.quaternion), f)
     for (const one of models) if (one) one.visible = false
+    for (const id in loose) loose[id].visible = false
     const facing = root.quaternion, open = ease(t, 0.38, 0.62) * (1 - ease(t, 1.9, 2.1))
     const low = -0.32 * (1 - f)
     // What was chosen, and what waits behind it. The one in front goes round to the back.
     let held = null
-    if (tapes) {
+    if (tapes && tapes.stage !== 'fit') {
       const { list, slide, stage } = tapes, n = list.length, sunk = low - (stage === 'insert' ? drop * ease(t, 0.02, 0.5) : 0)
       if (stage === 'look' || t < 0.5) list.forEach((i, k) => {
         const place = ((k - slide) % n + n) % n, last = place > n - 1 ? n - place : 0
@@ -141,6 +158,20 @@ export function tapeHands(camera, root, { forearm, pinch, edge }) {
       // In the door only the upper edge can be held.
       finger.lerp(hold.set(-0.028, h / 2 - 0.006, 0).applyQuaternion(held.turn).add(held.at), top)
       reachTo(left, finger, [-0.25, 0.3, mix(-1.15, -0.75, top)], facing)
+    }
+    // The old part comes out, and the new one goes in with a push.
+    body.waits = false
+    if (tapes?.stage === 'fit') {
+      const { age, old, part } = tapes, { out, into } = handling(old, part), at = max(0, age - 0.12)
+      body.waits = part === null || age < into
+      left.whole.visible = age < into + 0.3
+      if (old !== null && age < out) bring(old, 1 - ease(at, 0, out - 0.12), facing, low)
+      else if (part !== null && age < into) bring(part, ease(age, out, into), facing, low)
+      else if (left.whole.visible) {
+        const [to] = places[fitIds[part ?? old]], leaves = ease(age, into, into + 0.3)
+        finger.set(to[0] - 0.028 - 0.2 * leaves, to[1] + 0.012 - 0.25 * leaves, to[2] + 0.012 + 0.08 * leaves)
+        reachTo(left, finger, [-0.35, 0.3, -0.85], facing)
+      }
     }
     // The right hand.
     const busy = t > 0.12 && t < 1.62

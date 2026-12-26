@@ -105,6 +105,8 @@ import {
   Ham,
   HandMetal,
   Moon,
+  CircuitBoard,
+  Plug,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
 import { badges, chapters, riddles, sealed } from './badges.js'
@@ -112,6 +114,9 @@ import { posterOf } from './posterPlan.js'
 import { places } from './places.js'
 import { album, rumours, slotKey, slotKeys, themes } from './pocket.js'
 import { kindName, pockets, verbOf } from './items.js'
+import { fitIds } from './fitPlan.js'
+import { food } from './foodPlan.js'
+import { isPart } from './partPlan.js'
 import { cassettes, deckId, isTape, tapeNumber } from './tapeList.js'
 import { kinds as inPockets, space } from './lostPlan.js'
 import { secrets } from './secrets.js'
@@ -225,7 +230,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap }) {
+export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap }) {
   let page, first, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -390,7 +395,8 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
       ${key('0', deck.on ? Square : Play, deck.on ? tr('Остановить', 'Stop') : tr('Включить', 'Play'), still)}
       ${key('1', SkipForward, tr('Следующая кассета', 'Next cassette'), list.length ? still : 'disabled')}
       <span><b>${text(cassettes[deck.tape].title)}</b><small>${deck.on ? tr('играет', 'playing') : tr('остановлен', 'stopped')}<span class="hotkey"> · P</span></small></span>
-    </div>`
+    </div>${deck.fit === null ? '' : `<div class="deckFace fitted">${icon(CircuitBoard, 19)}<span>${text(food(fitIds[deck.fit]).name)}</span>
+      <button data-fit="" ${still}>${tr('Вынуть', 'Take out')}</button></div>`}`
   }
   // Ten numbered pockets, like the number row, and after them whatever has no number. A touchscreen
   // has no number row, so there it only shows what you carry.
@@ -429,6 +435,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
         <span>${i.name}${i.count === null ? '' : ' × ' + i.count}${i.taste ? `<small>${i.taste}</small>` : ''}</span>
         ${isTape(i.id) && s.deck?.mine ? `<button data-tape="${tapeNumber(i.id)}" ${disabled || (music()?.handy() ? '' : 'disabled')}>${tr('Вставить', 'Put in')}</button>`
           : `<button data-hold="${i.id}" aria-pressed="${i.held}" ${disabled}>${i.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button>`}
+        ${isPart(i.id) && s.deck?.mine ? `<button class="lay" data-fit="${i.id}" aria-label="${tr('Вставить', 'Put in')}" title="${tr('Вставить', 'Put in')}" ${disabled || (music()?.handy() ? '' : 'disabled')}>${icon(Plug, 17)}</button>` : ''}
         <button class="lay" data-put="${i.id}" aria-label="${tr('Положить', 'Put down')}" title="${tr('Положить', 'Put down')}" ${disabled}>${icon(ArrowDownToLine, 17)}</button></div>`).join('')}</div>
     </div>` : ''
     const card = group.length > 1 ? '' : group.map(item => {
@@ -442,6 +449,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
           ? s.sparkTime && item.id === 'sparklers' ? tr('Потушить', 'Put out') : tr('Убрать', 'Put away')
           : tr('Взять в руку', 'Take in hand')}${item.key ? `<span class="hotkey"> · ${item.key}</span>` : ''}</button>`}
         ${verb ? action(`data-eat="${item.id}"`, verb) : ''}
+        ${isPart(item.id) && s.deck?.mine ? action(`data-fit="${item.id}"`, tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled')) : ''}
         ${none ? '' : action(`data-put="${item.id}"`, deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down'), item.held ? 'Z' : '')}
         ${(extras[item.id]?.() ?? []).join('')}
       </div>
@@ -669,6 +677,10 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
       }
       if (b.dataset.tape) {
         changeTape(1, Number(b.dataset.tape))
+        return refresh()
+      }
+      if (b.dataset.fit !== undefined) {
+        fitPart(b.dataset.fit || undefined)
         return refresh()
       }
       if (b.dataset.eat) {

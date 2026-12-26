@@ -957,6 +957,12 @@ div.slot {
 .phone .deckFace button svg {
   color: inherit;
 }
+.phone .deckFace.fitted button {
+  width: auto;
+  height: 36px;
+  padding: 0 13px;
+  font-size: 12px;
+}
 .deckFace > span {
   flex: 1;
   min-width: 0;

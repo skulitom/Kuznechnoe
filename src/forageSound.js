@@ -454,12 +454,6 @@ const recipes = {
     for (const [at, level, hertz] of [[0.42, 0.42, 860], [0.95, 0.3, 980], [1.86, 0.2, 910]])
       strike(w, rate, r, { at, level, soft: 0.004, modes: [[hertz, 1, 42], [hertz * 1.63, 0.3, 66]] })
   } },
-  // The lid of the toilet leans back against the cistern.
-  lid: { level: 0.055, reach: 7, seconds: 0.5, paint(w, r) {
-    strike(w, rate, r, { at: 0.3, level: 0.8, soft: 0.002, modes: [[290, 1, 46], [640, 0.55, 74], [1350, 0.2, 130]] })
-    strike(w, rate, r, { at: 0.385, level: 0.2, soft: 0.002, modes: [[310, 1, 60], [690, 0.5, 90]] })
-    puff(w, rate, r, { at: 0.02, attack: 0.14, decay: 14, length: 0.3, hertz: 420, q: 0.6, level: 0.18, rough: 0.6 })
-  } },
   // The cistern empties: a push of the button, a rush round the bowl and a gurgle at the end.
   flush: { level: 0.12, reach: 11, seconds: 4.6, paint(w, r) {
     strike(w, rate, r, { at: 0.01, level: 0.3, soft: 0.002, modes: [[420, 1, 70], [930, 0.5, 110]] })
@@ -489,6 +483,27 @@ const recipes = {
     puff(w, rate, r, { at: 0.004, attack: 0.014, decay: 18, length: 0.4, hertz: 140, q: 0.6, level: 1, rough: 0.25 })
     puff(w, rate, r, { at: 0.012, attack: 0.03, decay: 13, length: 0.5, hertz: 720, q: 0.5, level: 0.36, rough: 0.65 })
     creak(w, rate, r, { at: 0.07, length: 0.2, from: 70, to: 46, hertz: [520, 980], level: 0.12, q: 3 })
+  } },
+  // The lid of the toilet leans back against the cistern.
+  seatLid: { level: 0.055, reach: 7, seconds: 0.5, paint(w, r) {
+    strike(w, rate, r, { at: 0.3, level: 0.8, soft: 0.002, modes: [[290, 1, 46], [640, 0.55, 74], [1350, 0.2, 130]] })
+    strike(w, rate, r, { at: 0.385, level: 0.2, soft: 0.002, modes: [[310, 1, 60], [690, 0.5, 90]] })
+    puff(w, rate, r, { at: 0.02, attack: 0.14, decay: 14, length: 0.3, hertz: 420, q: 0.6, level: 0.18, rough: 0.6 })
+  } },
+  // A part goes between two spring clips, which give and close.
+  clip: { level: 0.055, reach: 7, seconds: 0.3, paint(w, r) {
+    puff(w, rate, r, { at: 0.004, attack: 0.02, decay: 34, length: 0.1, hertz: 1300, q: 0.6, level: 0.25, rough: 0.6 })
+    for (const [at, level, k] of [[0.05, 0.75, 1], [0.082, 0.5, 1.18]]) strike(w, rate, r, { at, level, soft: 0.0015, modes: [[480 * k, 1, 62], [1130 * k, 0.55, 95], [2350 * k, 0.18, 190]] })
+  } },
+  // In the receiver of a telephone: far away somebody else picks up.
+  pickup: { level: 0.05, reach: 4, seconds: 0.7, paint(w, r) {
+    strike(w, rate, r, { at: 0.02, level: 0.7, soft: 0.002, modes: [[620, 1, 70], [1380, 0.5, 110]] })
+    strike(w, rate, r, { at: 0.13, level: 0.4, soft: 0.002, modes: [[540, 1, 80], [1210, 0.4, 120]] })
+    puff(w, rate, r, { at: 0.2, attack: 0.12, decay: 9, length: 0.45, hertz: 620, q: 0.6, level: 0.16, rough: 0.5 })
+  } },
+  // One short tone on the line.
+  pip: { level: 0.032, reach: 4, seconds: 0.24, paint(w) {
+    for (let i = 0; i < w.length; i++) { const t = i / rate, edge = Math.min(1, t * 90, (0.19 - t) * 90); if (edge > 0) w[i] += 0.7 * edge * Math.sin(tau * 850 * t) }
   } },
   // New ones go to the end, or every sound after them would come out a little different.
   // The phone buzzes in the pocket, twice and briefly. Cloth keeps most of it in.
