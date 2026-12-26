@@ -27,6 +27,7 @@ import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
 import { gamepad, plugged } from './gamepad.js'
 import { WalkKeys } from './walkKeys.js'
+import { walkKeyboard } from './walkKeyboard.js'
 import { shown, tune, tuning, tuningSheet } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { sledPlay } from './sledding.js'
@@ -440,47 +441,8 @@ let route = null,
   toastTimer,
   stripScroll = 0
 const keys = new WalkKeys()
-const ctrlHeld = () => keys.has('ctrlLeft') || keys.has('ctrlRight')
-// Windowed browsers may handle Ctrl+(Shift+)W before the page gets KeyW.
-// Only ask about leaving while the player is holding the crouch modifier.
-function confirmWalkExit(event) {
-  if (!ctrlHeld() || modal.open || s.mode !== 'walk') return
-  event.preventDefault()
-  event.returnValue = true
-  keys.clear()
-}
-
-// Keyboard Lock handles reserved shortcuts only in page-initiated fullscreen.
-// Leave Esc and the rest of the keyboard with the browser.
-let wasdRequest = null
-let wasdLocked = false
-function syncWalkKeyboard() {
-  // Register on entry. A close shortcut may reach Chrome before it learns
-  // about a listener added by the Control keydown handler.
-  const walking = s.mode === 'walk' && !modal.open
-  if (walking) window.addEventListener('beforeunload', confirmWalkExit)
-  else window.removeEventListener('beforeunload', confirmWalkExit)
-  if (!navigator.keyboard?.lock) return
-  const active = walking && document.fullscreenElement && document.pointerLockElement === canvas
-  if (!active) {
-    if (wasdRequest) navigator.keyboard.unlock()
-    wasdRequest = null
-    wasdLocked = false
-    return
-  }
-  if (wasdRequest) return
-  const request = navigator.keyboard.lock(['KeyW', 'KeyA', 'KeyS', 'KeyD'])
-  wasdRequest = request
-  request.then(
-    () => {
-      if (wasdRequest !== request) return
-      wasdLocked = true
-    },
-    () => {
-      // Without it Ctrl+W closes the tab. Whoever crouches with Ctrl is told then.
-    },
-  )
-}
+const keyboard = walkKeyboard({ s, modal, canvas, keys, tuning, hint })
+const { standStill } = keyboard
 
 const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: deckUses, openBag: () => phone.open('inventory') })
 // Words are for keys, and for what somebody would be stuck without. The rest is a sign.
@@ -512,7 +474,7 @@ function dialog(html, kind = '') {
   // Help and settings can also open during a drag or a held touch.
   releaseControls?.()
   if (!modal.open) modal.showModal()
-  syncWalkKeyboard()
+  keyboard.sync()
   modal.scrollTop = 0
 }
 modal.onclick = (e) => {
@@ -764,7 +726,7 @@ function header() {
   if (!document.fullscreenEnabled) el('fullscreen').hidden = true
   document.onfullscreenchange = () => {
     el('fullscreen').querySelector('svg').outerHTML = icon(document.fullscreenElement ? Minimize : Maximize)
-    syncWalkKeyboard()
+    keyboard.sync()
   }
   el('help').onclick = help
   el('tuning').onclick = settingsPage
@@ -951,7 +913,7 @@ function syncJump() {
   if (!s.swimming) keys.delete('swimFast')
 }
 function sync() {
-  syncWalkKeyboard()
+  keyboard.sync()
   if (s.mode !== 'walk' && document.pointerLockElement === canvas) document.exitPointerLock()
   // Pointer lock can outlast the switch by a frame. Show the map controls now.
   syncBare()
@@ -1809,10 +1771,6 @@ function strain() {
 function refuse() {
   snow.refuse()
   dirty = true
-}
-// Keys still held down would get the walker up again.
-function standStill() {
-  for (const key of ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']) keys.delete(key)
 }
 // Everything E could do here. The key and its label both take the answer, so
 // they always agree. The first of these goes first, unless it is off to the
@@ -2928,7 +2886,7 @@ function navigate() {
       world.monitor.show(pc.on && pc.sketch)
       dirty = true
     }
-    syncWalkKeyboard()
+    keyboard.sync()
     const resume = phone.close() || resumeLook
     resumeLook = false
     if (s.mode !== 'walk' || modal.open) return
@@ -2940,7 +2898,7 @@ function navigate() {
     else dirty = true
   })
   document.addEventListener('pointerlockchange', () => {
-    syncWalkKeyboard()
+    keyboard.sync()
     const locked = document.pointerLockElement === canvas
     strolled = 0
     syncBare()
@@ -3169,19 +3127,12 @@ function navigate() {
     e.preventDefault()
     chooseTape()
   }
-  // Preserve the physical controls when the keyboard is set to Cyrillic.
-  const movement = ['arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'w', 's', 'a', 'd', 'shift', 'j', 'l']
   document.addEventListener('focusin', e => {
     const open = menuOpen()
     if (open && !el(open).closest('.dropdown').contains(e.target)) closeMenus()
   })
   const directions = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
-  const keyName = (e) => {
-    if (e.key === 'Control') return e.code === 'ControlRight' ? 'ctrlRight' : 'ctrlLeft'
-    return /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
-  }
-  window.onkeydown = (e) => {
-    const k = keyName(e)
+  keyboard.listen((e, k) => {
     if (s.mode === 'map' && !e.altKey && !modal.open && !s.picking && !selected && e.target.tagName !== 'INPUT' && sketch.key(e, k)) {
       e.preventDefault()
       return
@@ -3269,15 +3220,7 @@ function navigate() {
       if (!e.repeat) useLens()
       return
     }
-    if (s.mode === 'walk' && (k === 'ctrlLeft' || k === 'ctrlRight' || (k === 'c' && !e.ctrlKey))) {
-      if (e.target.tagName === 'INPUT' || e.repeat) return
-      if (k !== 'c' && !ctrlHeld() && !wasdLocked)
-        hint('ctrl', 'Hold C to crouch with WASD. Ctrl+W can close this tab.')
-      keys.add(k)
-      return
-    }
-    // Only claim walking controls while crouching. Leave other browser shortcuts alone.
-    if (e.ctrlKey && !(s.mode === 'walk' && ctrlHeld() && (movement.includes(k) || k === ' ' || k === 'e'))) return
+    if (keyboard.crouch(e, k) || keyboard.browserShortcut(e, k)) return
     if (k === ' ' && e.target.closest?.('.menu')) return
     if (k === 'escape') {
       wantLock = false
@@ -3368,25 +3311,11 @@ function navigate() {
     }
     if (e.target.tagName === 'INPUT' || route) return
     if (['+', '=', '-'].includes(k) && (s.mode !== 'walk' || s.binoculars)) zoom(k === '-' ? 0.81 : 1.25)
-    if (k === 'shift' && s.mode === 'walk' && tuning.stride) {
-      if (!e.repeat) keys.has('stride') ? keys.delete('stride') : keys.add('stride')
-      return
+    if (keyboard.move(e, k) && s.mode === 'walk' && menuOpen()) {
+      closeMenus()
+      document.activeElement?.blur()
     }
-    if (movement.includes(k)) {
-      e.preventDefault()
-      if (s.mode === 'walk' && k !== 'shift' && !e.repeat) keys.press(k, e.timeStamp)
-      else keys.add(k)
-      if (s.mode === 'walk' && menuOpen()) {
-        closeMenus()
-        document.activeElement?.blur()
-      }
-    }
-  }
-  // The space bar presses the button that has the focus when it comes up, unless `false` here stops
-  // that. A jump has to stop it, because Firefox would press the button as well.
-  let taken = false
-  addEventListener('keydown', e => { if (e.key === ' ') taken = e.defaultPrevented })
-  window.onkeyup = (e) => keys.release(keyName(e), e.timeStamp) || e.key === ' ' && !taken
+  })
   const poll = gamepad()
   let pad = poll()
   // In a panel the D-pad goes from button to button by where they are on the screen.
@@ -3539,7 +3468,7 @@ function navigate() {
       if (settleLamps(s)) dirty = true
       if (advanceHouse(s, dt, reduced, friends.others, ambience.forage)) dirty = true
       const fast = keys.has('shift') || keys.has('swimFast') || keys.has('stickRun') || keys.has('padRun') || keys.has('stride')
-      const duck = ctrlHeld() || keys.has('c') || keys.has('padDuck') || keys.has('touchCrouch')
+      const duck = keyboard.ctrlHeld() || keys.has('c') || keys.has('padDuck') || keys.has('touchCrouch')
       if (s.hold) [x, z] = heavy.steer(x, z)
       else if (snowmen.rolling) [x, z] = snowmen.steer(x, z)
       if (s.offer === 'belay') [x, z] = belaying.steer(x, z)
@@ -4329,7 +4258,7 @@ async function start() {
               shop: sunStatus(s) ?? { inside: inShop(x, z), door: s.doorSlide || 0, action: doorAction(s) || null },
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,
-              wasdLocked,
+              wasdLocked: keyboard.wasdLocked,
               controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, jump and keep moving toward a fence or ledge to climb, E sit down, lie on a bed in the flat or get up, hang from the pull-up bars at the lake beach and press again for each pull-up, any step lets go, use a door or window or pet a nearby cat, in winter left-click or tap nearby snow to scoop and again to throw, F flashlight, G fullscreen, N game sounds, Esc release, M map',
             }
           : {}),
