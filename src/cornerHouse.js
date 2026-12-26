@@ -120,6 +120,16 @@ export function cornerHouse({
         const count = wide > 1.8 ? 3 : 2
         for (let k = 1; k < count; k++)
           box(a + wide * (k / count - 0.5), bottom + h * 0.5, 0.07, 0.06, h, 0.085, trim)
+        // In 186282 one small vent sash is swung out over the yard.
+        if (u === -half && j === 3 && k === 1) {
+          const y = bottom + h * .674 - .224, hinge = a - .03
+          const leaf = frame(...at(hinge, y, .119), angle + turn - 1.05)
+          box(hinge - .248, y, .071, .489, .36, .03, 0x332a27)
+          box(hinge - .248, y - .202, .078, .516, .045, .068, trim)
+          leaf.box(-.248, 0, 0, .46, .33, .018, 0x566068)
+          for (const y of [-.165, .165]) leaf.box(-.248, y, 0, .502, .035, .045, trim)
+          for (const x of [-.479, -.017]) leaf.box(x, 0, 0, .035, .308, .045, trim)
+        }
         if (front && j === 0 && !k) {
           for (let k = 0; k <= 12; k++)
             rod(
@@ -213,10 +223,29 @@ export function cornerHouse({
   }
   for (const u of [-4.85, 4.85]) {
     patch(contacts, u, depth + 0.02, 0.61, 3.21, 2.32, uv)
-    patch(glazing, u, depth + 0.04, 0, 1.32, 2.32, atlas.uv(20))
+    // Brown boarded doors under the red hoods in the same July photo.
+    // At the south entrance the outer leaf is cracked open, with a dark
+    // inner door behind it. Keep the swing inside the wall's walking margin.
+    const south = u < 0, width = south ? 1.045 : 1.21
+    box(u, 1.15, depth + .041, 1.32, 2.3, .036, 0x302824)
+    box(u, 2.286, depth + .098, 1.25, .102, .125, 0x735342)
+    box(u, .032, depth + .097, 1.25, .052, .198, 0x847668)
+    const door = frame(...local(u + .608, 0, depth + .097), angle - (south ? .1 : 0))
+    door.box(-width / 2, 1.144, 0, width, 2.154, .058, 0x563221)
+    for (let j = 0; j < 7; j++)
+      door.box(-width * (j + .5) / 7, 1.144, .032, width / 7 - .006, 2.14, .025,
+        [0x70412a, 0x78472c, 0x74442a, 0x804b2e][(j + (south ? 1 : 0)) % 4])
+    for (const y of [.123, .849, 2.157]) door.box(-width / 2, y, .055, width, .095, .034, 0x623921)
+    for (const y of [.39, 1.92]) door.box(-.07, y, .05, .164, .048, .024, iron)
+    const pull = -width + .096
+    for (const y of [.986, 1.151]) rod(door.local(pull, y, .041), door.local(pull, y, .108), .014, iron)
+    rod(door.local(pull, .986, .108), door.local(pull, 1.151, .108), .016, iron)
     for (const side of [-1, 1]) {
       box(u + side * 0.689, 1.18, depth + 0.062, 0.14, 2.36, 0.182, 0x85664d)
-      rod(local(u + side * 0.91, 2.56, depth + 1.19), local(u + side * 0.91, 1.67, depth), 0.041, iron)
+      const x = u + side * .91
+      box(x, 2.25, depth + .039, .067, 1.28, .08, iron)
+      rod(local(x, 2.56, depth + 1.19), local(x, 1.67, depth), .041, iron)
+      rod(local(x, 2.56, depth + 1.19), local(x, 2.915, depth), .036, iron)
     }
     const awning = (i, j) => local(u + i * 1.16, 2.96 - 0.42 * j, depth + j * 1.29)
     tops.face([awning(-1, 0), awning(-1, 1), awning(1, 1), awning(1, 0)], 0x96312e)
@@ -248,6 +277,12 @@ export function cornerHouse({
   rod(local(-half, 3.27, depth + 0.095), local(6.13, 3.27, depth + 0.095), 0.03, iron)
   rod(local(6.13, 3.27, depth + 0.095), local(6.13, 2.18, depth + 0.095), 0.027, iron)
   rod(local(6.13, 2.18, depth + 0.095), local(12.51, 2.18, depth + 0.095), 0.027, iron)
+  // The black service cable comes down at the south corner and hangs
+  // above the metal pipe, just clear of both hoods.
+  const line = [[-half + .12, eave - .12], [-half + .13, 4.61], [-half + .4, 3.73],
+    [-9.1, 3.55], [-5.83, 3.6], [-.2, 3.49], [3.41, 3.58], [4, 3.32], [4, 2.97]]
+  for (let i = 1; i < line.length; i++)
+    rod(local(...line[i - 1], depth + .049), local(...line[i], depth + .049), .014, 0x34302c)
   // Bench beneath the broad south window.
   const seat = local(-8.14, 0, depth + 0.93)
   const y = H(seat.x, seat.z) - floor
