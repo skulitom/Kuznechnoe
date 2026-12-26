@@ -277,11 +277,11 @@ export function schoolHomes(side, skin) {
       ],
     ],
   ]
-  const pane = (u, k, j, w = 1.39) => {
+  const pane = (u, k, j, w = 1.39, balconyDoor = false) => {
     const y = 1.19 + 3.32 * k
     const [tile, sample] = win[j]
     photo(tile, sample, u - w / 2, w, y, y + 1.64, 0.043, 2, 2, glass)
-    sill(u, y, w)
+    if (!balconyDoor) sill(u, y, w)
   }
   // The same picture again over a window inside a whole-wall picture, so that it can light up.
   const relight = (tile, project, u, low, bottom, w = 1.24) => {
@@ -590,27 +590,90 @@ export function schoolHomes(side, skin) {
     }
     return
   }
+  // The pale downpipe in 186312 falls between the central pair of bays.
+  if (no === 7) side.pipe(L / 2)
   for (let j = 0; j < 10; j++) {
     const u = (L * (j + 0.58)) / 10.16
     const open = plaster && [0, 2, 7, 9].includes(j)
     const width = [3, 4, 6, 8].includes(j) ? 1.79 : 1.21
     pane(u, 0, plaster ? j % 2 : 2 + (j % 2), width)
-    pane(u, 1, plaster ? 6 : 2 + ((j + 1) % 2), width)
+    pane(u, 1, plaster ? 6 : 2 + ((j + 1) % 2), width, open && no === 7)
     if (!open) continue
     const y = 3.76
     box(u, y, 0.443, 1.97, 0.144, 0.934, 0x80786d)
-    box(u, 4.32, 0.104, 0.93, 1.13, 0.078, 0x545353)
-    box(u, 4.31, 0.147, 0.822, 0.937, 0.026, 0xbcb5a1)
+    if (no === 7) {
+      // Keep the lit photograph above the kick panels. The leaves meet
+      // the slab without an ordinary window sill running through them.
+      const paint = j === 7 ? 0xbeb6a4 : 0xe2ded0
+      box(u, 4.17, .059, width, .68, .083, paint)
+      box(u, 3.858, .097, width + .14, .05, .196, 0x827971)
+      for (const sign of [-1, 1]) {
+        box(u + sign * .303, 4.18, .105, .451, .446, .023, 0xb7b3a8)
+        box(u + sign * .628, 4.998, .053, .068, 2.35, .087, paint)
+      }
+      box(u, 5, .061, .051, 2.31, .073, paint)
+      box(u, 6.177, .053, 1.33, .073, .087, paint)
+    } else {
+      box(u, 4.32, 0.104, 0.93, 1.13, 0.078, 0x545353)
+      box(u, 4.31, 0.147, 0.822, 0.937, 0.026, 0xbcb5a1)
+    }
     for (let j = 0; j < 13; j++) box(u - 0.925 + j * 0.154, y + 0.574, 0.882, 0.025, 1.054, 0.024, dark)
     for (const v of [0.13, 0.62, 1.08]) box(u, y + v, 0.882, 1.898, 0.035, 0.043, dark)
     for (const a of [-0.927, 0.927]) {
       for (let j = 1; j < 6; j++) box(u + a, y + 0.574, 0.14 * j, 0.022, 1.06, 0.022, dark)
       box(u + a, y + 1.073, 0.45, 0.035, 0.04, 0.903, dark)
+      if (no === 7) {
+        // The first two railings are open all the way up to the cornice.
+        // Tie the returns to the plaster, including the two covered bays.
+        for (const h of [.13, 1.073]) box(u + a, y + h, .047, .11, .11, .084, dark)
+        box(u + a, y + .13, .45, .035, .035, .896, dark)
+        continue
+      }
       tube([u + a, y + 1.06, 0.871], [u + a, y + 2.78, 0.884], 0.023, j === 9 ? 0x456385 : dark)
       tube([u + a, y + 2.78, 0.884], [u + a, y + 2.89, 0.061], 0.027)
     }
-    if (j >= 7) box(u, y + 2.855, 0.588, 2.22, 0.068, 1.18, 0x5c5851)
+    if (j >= 7) {
+      if (no === 7) balconyHood(side, u, y, j === 9)
+      else box(u, y + 2.855, 0.588, 2.22, 0.068, 1.18, 0x5c5851)
+    }
     shadow(u, y - 0.022, 2.41, 1.416)
+  }
+}
+
+// The two hoods at the south end of Molodyozhnaya 7. The sheet falls
+// towards the street. Only the last balcony has blue posts, a woven
+// screen round the bottom of the rail and a cloth over its left end.
+function balconyHood({ local, solid, box, tube }, u, y, last) {
+  const out = last ? 1.18 : 1.06, half = last ? 1.11 : 1.04
+  const h = d => y + 2.93 - d * .17
+  const p = (x, d, dy = 0) => local(u + x, h(d) + dy, d)
+  const sheet = dy => [p(-half, 0, dy), p(half, 0, dy), p(half, out, dy), p(-half, out, dy)]
+  solid.face(sheet(.025).reverse(), 0x6a655b)
+  solid.face(sheet(-.018), 0x50483f)
+  box(u, h(out) - .015, out, 2 * half, .083, .051, 0x554b41)
+  box(u, h(0), .04, 2 * half, .15, .078, 0x6c6459)
+  for (const sign of [-1, 1]) {
+    const x = u + sign * .927
+    tube([x, y + 1.06, .882], [x, h(.882) - .04, .882], .029, last ? 0x446a80 : dark)
+    tube([x, h(0) - .043, 0], [x, h(out) - .043, out], .035, 0x564739)
+    const edge = sign * half
+    solid.face([p(edge, 0, -.056), p(edge, out, -.056), p(edge, out, .025), p(edge, 0, .025)], 0x65594a)
+  }
+  if (!last) return
+  // The cane crosses alternately in front of and behind the pickets.
+  for (let i = 0; i < 8; i++) {
+    const v = y + .188 + i * .069
+    const at = (k, dy) => local(u - .925 + .154 * k, v + dy, .882 + ((i + k) % 2 ? .021 : -.021))
+    for (let k = 0; k < 12; k++)
+      solid.face([at(k, 0), at(k + 1, 0), at(k + 1, .044), at(k, .044)], [0x977c52, 0xb69b6c, 0x89714f][i % 3])
+  }
+  // Two unequal ends of the same piece of cloth, folded over the handrail.
+  const fold = (i, dy, d) => local(u - .866 + i * .044 + dy * .07, y + dy, d + .016 * Math.cos(i * 2.4))
+  const edge = j => [fold(j, .81, .819), fold(j, 1.098, .84), fold(j, 1.098, .932), fold(j, .55 + .029 * Math.sin(j), .961)]
+  for (let i = 0; i < 7; i++) {
+    const a = edge(i), b = edge(i + 1)
+    for (let k = 0; k < 3; k++)
+      solid.face([a[k], b[k], b[k + 1], a[k + 1]], i % 2 ? 0x88405e : 0xa75076)
   }
 }
 
