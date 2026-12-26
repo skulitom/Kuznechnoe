@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { courtyardGame } from '../src/courtyardGame.js'
-import { courtyard, courtyardPass, playtime } from '../src/courtyardPass.js'
+import { ballRadius, courtyard, courtyardPass, playtime } from '../src/courtyardPass.js'
 import { floor, visitor } from './land.mjs'
 
 const observer = { mode: 'walk', x: 1026.8, z: -406.5, season: 1, timeOfDay: 'daytime', weather: 'clear' }
@@ -80,6 +80,19 @@ test('entering mid-throw deflects the ball back to the sender', () => {
   assert.equal(game.owner, 1)
 })
 
+// Check the actual skinned vertices at both sides of the ball. A glove
+// should touch the surface, without disappearing too far inside the prop.
+function checkGrip(child, ball, winter) {
+  const at = child.worldToLocal(ball.position.clone()), vertex = new T.Vector3()
+  const nearest = [Infinity, Infinity]
+  for (let i = 0; i < child.geometry.attributes.position.count; i++) {
+    child.getVertexPosition(i, vertex)
+    const side = vertex.x > at.x ? 1 : 0
+    nearest[side] = Math.min(nearest[side], vertex.distanceTo(at) * child.scale.x)
+  }
+  for (const d of nearest) assert.ok(Math.abs(d - ballRadius(winter)) < .022)
+}
+
 test('the seasonal figures are prepared once, only on approach and in sight', () => {
   const scene = new T.Scene(), ready = []
   const step = courtyardGame(scene, floor, false, group => {
@@ -96,6 +109,7 @@ test('the seasonal figures are prepared once, only on approach and in sight', ()
   assert.equal(children.length, 2)
   assert.notEqual(children[0].scale.x, children[1].scale.x)
   const ball = ready[0].getObjectByName('Rubber ball')
+  checkGrip(children[0], ball, false)
   const original = ball.position.clone()
   let farthest = 0
   for (let frame = 0; frame < 80; frame++) {
@@ -111,7 +125,7 @@ test('the seasonal figures are prepared once, only on approach and in sight', ()
   assert.ok(farthest > 5)
   assert.ok(step({ ...observer, season: 3, weather: 'snow' }, .01, context))
   assert.ok(!ready[0].visible && ready[1].visible)
-  assert.ok(ready[1].getObjectByName('Snowball'))
+  checkGrip(ready[1].children.find(o => o.isSkinnedMesh), ready[1].getObjectByName('Snowball'), true)
   assert.ok(step({ ...observer, mode: 'map' }, .01, context))
   assert.ok(ready.every(o => !o.visible))
   assert.ok(step(observer, .04, context))
@@ -142,4 +156,27 @@ test('an early or late deflection never snaps the hands out of a throw or catch'
       assert.ok(arms().every((v, j) => Math.abs(v - was[j]) < .115))
     }
   }
+})
+
+test('the walker can enter through the gap beside the wicket and interrupt play', () => {
+  const { s, player } = visitor(1041, -399.6)
+  const game = courtyardPass(floor, false)
+  function walkTo({ x, z }) {
+    const distance = () => Math.hypot(x - s.x, z - s.z)
+    for (let i = 0; i < 360 && distance() > .13; i++) {
+      s.yaw = Math.atan2(s.x - x, s.z - z)
+      player.step(1 / 60, 0, -1, false)
+      game.step(1 / 60, s, {})
+    }
+    assert.ok(distance() <= .13)
+  }
+  walkTo({ x: 1034, z: -401.9 })
+  walkTo(observer)
+  assert.ok(game.passes > 0)
+  walkTo(courtyard)
+  for (let i = 0; i < 150; i++) {
+    player.step(1 / 60, 0, 0, false)
+    game.step(1 / 60, s, {})
+  }
+  assert.ok(!game.flight && game.kids.some(k => k.wave > .9))
 })
