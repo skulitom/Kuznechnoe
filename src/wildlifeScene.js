@@ -26,7 +26,7 @@ import { cricketView } from './cricketView.js'
 // All four groups that avoid walls share the village's house index.
 export async function wildlifeScene({
   scene, camera, renderer, prepare, reduced, rest, breeze,
-  data: { buildings, lakes }, houses, roof, land, rafts, brush,
+  data: { buildings, lakes }, houses, roof, puddles, land, rafts, brush,
   lowPlants, patches, atlas, plants, forage,
 }) {
   const { floor, lakeAt, streams, roofed, exposed, trodden, fieldGround, everyTree } = land
@@ -73,7 +73,7 @@ export async function wildlifeScene({
   const sites = habitats(land, buildings)
   const middle = ring => [0, 1].map(k => ring.reduce((sum, p) => sum + p[k], 0) / ring.length)
   const birds = flocks({
-    ponds: waterFlocks(lakes, lakeAt), soaring: gulls(lakes),
+    ponds: waterFlocks(lakes, lakeAt), puddles, soaring: gulls(lakes),
     roofs: swifts(buildings.filter(b => b[2] === 'apartments').map(b => middle(b[1]))),
     ledges: roof && roofPigeons(buildings, roof),
     beside: besideWays(new Set([...catPaths(catHomes).values()].flat())),

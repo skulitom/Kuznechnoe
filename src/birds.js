@@ -5,6 +5,7 @@ import { beggars, birds, block, catches, crew, crumbs, groundFlock, homeSquares,
 import { calmAfter, dice, lieFor, lingers, middle, mostGuests, mostSeeds, near, newcomers, notices, oneMeal, seedId, seedsOf, skyway } from './feedPlan.js'
 import { trackPace } from './walkerPace.js'
 import { inRange } from './disturbance.js'
+import { raining } from './conditions.js'
 
 const { PI, atan2, cos, exp, floor, hypot, max, min, sin } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -16,10 +17,10 @@ const rest = 75
 
 // `where` names the ground, `water` the level of open water, `crown` finds a tree to
 // hide in and `clear` whether the way there is free of houses.
-export function flocks({ ponds = [], soaring = [], roofs = [], ledges = [], beside = [], spots = pigeonSpots, cranes, where, water, ground, crown = () => null, clear = () => true, reduced = false, random = Math.random }) {
+export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges = [], beside = [], spots = pigeonSpots, cranes, where, water, ground, crown = () => null, clear = () => true, reduced = false, random = Math.random }) {
   const live = new Map(), gone = new Map(), last = new Map(), place = (x, z, kind) => open(x, z) && where(x, z, kind)
   // Seeds on the ground, and the meals they belong to.
-  let grain = [], meals = [], served = 0
+  let grain = [], meals = [], served = 0, wetUntil = 0
   let list = [], time = 0, close = false, setting, asked, scraps = [], shed = 0, calls = [], company = 0, mirrored = false, over, open = () => true, drawn = () => undefined
   const between = (a, b) => a + (b - a) * random()
 
@@ -101,6 +102,44 @@ export function flocks({ ponds = [], soaring = [], roofs = [], ledges = [], besi
       const d = hypot(plan.x - s.x, plan.z - s.z)
       if (d < far && (fresh ? plan.ledge || d > (plan.air || plan.kind === 'pigeon' ? 0 : birds[plan.kind ?? 'duck'].shy + 3) : hidden(plan, s, least))) settle(plan, s)
     }
+    if (puddles && !reduced && time < wetUntil && isAbout('sparrow', s)) visitPools(s)
+  }
+
+  // After a shower a few sparrows come down to drink. Sit on alternating
+  // sides of the hollow, close enough for the bill to reach the water.
+  function visitPools(s) {
+    const id = 'puddle'
+    if (live.has(id) || gone.get(id) > time) return
+    const distance = p => hypot(p.x - s.x, p.z - s.z)
+    const nearby = puddles.sites.filter(p => distance(p) > 4 && distance(p) < 50).sort((a, b) => distance(a) - distance(b))
+    for (const p of nearby) {
+      const { x, z, long, wide, dx, dz } = p, way = skyway([x, z], clear, random)
+      if (!way) continue
+      const spots = []
+      for (const [u, v] of [[-.42, .4], [0, -.5], [.42, .4]]) {
+        const a = x + dx * u * long - dz * v * wide, b = z + dz * u * long + dx * v * wide, y = p.level(a, b)
+        if (open(a, b) && Math.abs(y - stand(a, b)) < .28 && spots.every(o => hypot(o.x - a, o.z - b) > .2)) spots.push({ x: a, z: b, y })
+      }
+      if (spots.length < 2) continue
+      const f = { id, kind: 'sparrow', x, z, pool: p, way, members: [], seed: random(), until: time + between(20, 29) }
+      for (const spot of spots) {
+        const b = bird(f.kind, f, way.x + between(-2, 2), way.z + between(-2, 2), p.y + way.up + between(-1, 1))
+        depart(b, spot, between(.92, 1.15), 2.5)
+        b.yaw = atan2(spot.x - b.x, spot.z - b.z)
+        b.open = 1
+      }
+      live.set(id, f)
+      return
+    }
+  }
+  function drink(b, f, dt) {
+    b.yaw = wrap(b.yaw + wrap(atan2(f.x - b.x, f.z - b.z) - b.yaw) * (1 - exp(-8 * dt)))
+    const t = (b.age - .55 - b.seed % 1.1) % (2.1 + b.seed % 2)
+    const down = ease(max(0, min(1, t * 4, (.64 - t) * 4))), swallow = max(0, 1 - Math.abs(t - .9) * 4)
+    b.lean = -.73 * down
+    b.bow = .32 * down - .44 * swallow
+    b.glance = (1 - down) * .48 * sin(3.2 * b.age + b.seed)
+    if (t >= .25 && t - dt < .25) puddles.ripple({ x: b.x + .07 * sin(b.yaw), y: b.y, z: b.z + .07 * cos(b.yaw) }, .32)
   }
 
   // ----- On the wing -----
@@ -127,6 +166,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], ledges = [], besi
   function flee(f, p) {
     if (f.fled) return
     f.fled = true
+    if (f.pool) f.pool = f.way = null
     // One launches from the eaves and the others peel off after it, taking
     // the same heading out over the street with a little room between wings.
     if (f.ledge) {
@@ -558,7 +598,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], ledges = [], besi
   }
   function dine(f, people, dt) {
     const reach = notices[f.kind], done = m => !m.left && time > m.last + lingers
-    if (!reach || f.air || f.ledge || f.level !== undefined || f.fled) return
+    if (!reach || f.air || f.ledge || f.pool || f.level !== undefined || f.fled) return
     if (f.called && done(f.called) || f.meal && done(f.meal)) return leave(f)
     if (f.meal) {
       f.x = f.meal.x
@@ -646,7 +686,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], ledges = [], besi
     const host = people.find(p => p.offer && p.still > 1.5)
     company = 0
     if (!host) return
-    const guests = list.filter(b => beggars.has(b.kind) && b.mode !== 'fly' && b.mode !== 'perch' && hypot(b.x - host.x, b.z - host.z) < 6.5)
+    const guests = list.filter(b => beggars.has(b.kind) && b.mode !== 'fly' && b.mode !== 'perch' && !b.flock.pool && hypot(b.x - host.x, b.z - host.z) < 6.5)
     company = guests.length
     // Seeds are thrown on purpose.
     if (!company || shed > 0 || scraps.length > 14 || host.food === seedId) return
@@ -671,6 +711,8 @@ export function flocks({ ponds = [], soaring = [], roofs = [], ledges = [], besi
     close = mirrored = false
     if (s.mode !== 'walk' || s.target) return false
     time += dt
+    if (s.season === 3 || s.weather === 'snow') wetUntil = 0
+    else if (raining(s.weather)) wetUntil = time + 90
     const now = `${s.season} ${s.weather} ${s.timeOfDay}`, jumped = !asked || hypot(asked.x - s.x, asked.z - s.z) > 45, fresh = jumped || now !== setting
     if (fresh) {
       for (const f of live.values()) forget(f)
@@ -704,6 +746,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], ledges = [], besi
         continue
       }
       arrive(f, people)
+      if (f.pool && !f.fled && time >= f.until) leave(f)
       const flies = !f.air && f.members.every(b => birds[b.kind].pace)
       if (f.alarm && flies) flee(f, f.alarm)
       if (f.alarm && (flies || time >= f.quiet)) f.alarm = null
@@ -736,6 +779,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], ledges = [], besi
         else if (b.mode === 'perch') b.bow = damp(b.bow ?? 0, preen(b, f, people, dt, true), 16, dt)
         else if (b.mode === 'circle') circling(b, f, dt)
         else if (b.mode === 'swim') swimming(b, f, s, people, dt)
+        else if (f.pool) drink(b, f, dt)
         else standing(b, f, people, dt)
       }
       f.members = f.members.filter(b => !b.gone)

@@ -89,6 +89,47 @@ test('pigeons rise in a staggered group from a real roof, out of reach of cats a
   assert.ok(quiet.life.list.every(b => b.mode === 'fly'))
 })
 
+test('a shower draws sparrows down to a puddle, their bills ripple the water and a cat scatters them', () => {
+  const drops = [], pool = { x: 60, y: .08, z: -7, dx: .6, dz: .8, long: 1.4, wide: .34, level: () => .08 }
+  const puddles = { sites: [pool], ripple(at, power) { drops.push({ ...at, power }) } }
+  const options = { puddles, spots: [], where: () => undefined, flock: null }
+  const { s, life, run } = scene(options)
+  run(3)
+  assert.equal(life.list.length, 0)
+  s.weather = 'rain'
+  run(3)
+  assert.equal(life.list.length, 0)
+  s.weather = 'clear'
+  run(1)
+  assert.equal(life.list.length, 3)
+  assert.ok(life.list.every(b => b.kind === 'sparrow' && b.mode === 'fly' && b.y > 5))
+  let low = false, swallow = false
+  run(14, [], list => {
+    low ||= list.some(b => b.lean < -.65)
+    swallow ||= list.some(b => b.bow < -.3)
+  })
+  assert.ok(low && swallow && drops.length >= 3 && drops.length < 13)
+  for (const d of drops) {
+    const a = d.x - pool.x, b = d.z - pool.z
+    assert.ok(hypot((a * pool.dx + b * pool.dz) / pool.long, (a * pool.dz - b * pool.dx) / pool.wide) < .65)
+    assert.ok(d.power > 0 && d.power < 1 && d.y === pool.y)
+  }
+  const prey = life.prey(pool.x, pool.z, 1), count = drops.length
+  assert.ok(prey && prey.y === pool.y)
+  life.step(s, .04, [], 0, [{ x: prey.x, z: prey.z, pace: 1 }])
+  run(1)
+  assert.ok(life.list.every(b => b.mode === 'fly' && !b.flock.pool))
+  assert.equal(drops.length, count)
+  for (const more of [{ season: 3 }, { reduced: true }, { clear: () => false }]) {
+    const other = scene({ ...options, ...more })
+    other.s.weather = 'thunderstorm'
+    other.run(1)
+    other.s.weather = 'overcast'
+    other.run(12)
+    assert.equal(other.life.list.length, 0)
+  }
+})
+
 test('ducklings only in summer, behind their mother', () => {
   for (let n = 0; n < 20; n++) {
     const flock = { seed: n / 20 }
