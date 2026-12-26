@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { ascent, fuseTime, maxShells, rocketPath } from './fireworks.js'
 import { flight, mostDots, palettes, paletteOf, starsOf, styleOf, turning } from './burstPlan.js'
-import { rocketModel } from './rocketModel.js'
+import { plantedModel } from './rocketModel.js'
 import { embers } from './sparklerView.js'
 import { stepwise } from './frameBudget.js'
 
 const gold = [1, .64, .19], hot = [1, .94, .72]
+const smoke = [.16, .15, .14]
 // A quick, steady answer between 0 and 1 for each spark at each moment.
 const flicker = n => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v) }
 
@@ -79,38 +80,63 @@ function cloud(scene) {
 // Planted rockets stand upright with a visible fuse. A lit fuse is timed
 // by the same shared shot as the flight, independent of its owner's pose.
 function plantedRocket(scene, rare) {
-  const model = rocketModel(rare)
-  const curve = new T.QuadraticBezierCurve3(
-    new T.Vector3(.13, .045, .04), new T.Vector3(.126, .15, .04), new T.Vector3(.02, .12, .02))
-  const fuse = new T.Mesh(new T.TubeGeometry(curve, 20, .005, 6),
-    new T.MeshLambertMaterial({ color: 0x544437 }))
+  const { model, burn } = plantedModel(rare)
   const sparks = embers()
-  sparks.group.scale.setScalar(.72)
-  model.add(fuse, sparks.group)
+  model.add(sparks.group)
   scene.add(model)
-  return { model, fuse, sparks, curve }
+  return { model, burn, sparks }
+}
+
+// Ease the first few metres of the shared path out of the actual mouth
+// of the tube. The case and every spark in its wake follow the same curve.
+const grip = .178, mouth = new T.Vector3(.02, .13, 0), liftTime = .26
+function exhaust(shot, age, out) {
+  rocketPath(shot, age, out)
+  if (!shot.fuse || age >= liftTime) return 1
+  const lift = T.MathUtils.smoothstep(age, 0, liftTime), f = 1 - lift
+  out.x += (shot.x + mouth.x - out.x) * f
+  out.y += (shot.y + grip + mouth.y - out.y) * f
+  out.z += (shot.z - out.z) * f
+  return lift
 }
 
 export function fireworkView(scene, reduced) {
   // The ordinary ones, then those of each rare kind.
   const planted = [], used = []
+  const up = new T.Vector3(0, 1, 0), direction = new T.Vector3(), offset = new T.Vector3()
   function place(point, age) {
     const kind = point.rare ?? 0, nth = used[kind] ?? 0
-    const { model, fuse, sparks, curve } = (planted[kind] ??= [])[nth] ??= plantedRocket(scene, kind)
+    const { model, burn, sparks } = (planted[kind] ??= [])[nth] ??= plantedRocket(scene, kind)
     used[kind] = nth + 1
     model.visible = true
-    model.position.set(point.x, point.y + .178, point.z)
+    model.quaternion.identity()
+    if (age >= 0) {
+      burn(1)
+      sparks.group.visible = !reduced
+      if (!reduced) {
+        sparks.group.position.copy(mouth)
+        sparks.group.scale.setScalar(1)
+        sparks.update(age, false, true)
+      }
+      exhaust(point, age, model.position)
+      exhaust(point, age + .005, direction)
+      direction.sub(model.position).normalize()
+      // As the stick clears the ground, the nose turns into the flight.
+      model.quaternion.setFromUnitVectors(up, direction).slerp(identity, 1 - T.MathUtils.smoothstep(age, 0, .09))
+      model.position.sub(offset.copy(mouth).applyQuaternion(model.quaternion))
+      return
+    }
+    model.position.set(point.x, point.y + grip, point.z)
     sparks.group.visible = age < 0
     const progress = age < 0 ? 1 + age / fuseTime : 0
-    const start = Math.floor(progress * 20) * 36
-    fuse.geometry.setDrawRange(start, 720 - start)
+    burn(progress, age < 0 ? sparks.group.position : null)
     if (age < 0) {
-      curve.getPoint(progress, sparks.group.position)
+      sparks.group.scale.setScalar(reduced ? .6 : .54 + .38 * T.MathUtils.smoothstep(progress, .9, 1))
       sparks.update(progress * fuseTime, reduced)
     }
   }
   let points
-  const p = new T.Vector3(), now = [0, 0, 0]
+  const p = new T.Vector3(), identity = new T.Quaternion(), now = [0, 0, 0]
   const furnish = stepwise(function* () {
     points ??= cloud(scene)
     points.mesh.visible = false
@@ -125,7 +151,7 @@ export function fireworkView(scene, reduced) {
     for (const { planted } of others ?? []) for (const q of planted ?? []) {
       if (!shells?.some(h => h.fuse && Math.hypot(h.x - q.x, h.z - q.z) < .03)) place(q)
     }
-    for (const shot of shells ?? []) if (shot.age < 0) place(shot, shot.age)
+    for (const shot of shells ?? []) if (shot.fuse && shot.age < liftTime) place(shot, shot.age)
     planted.forEach((all, kind) => { for (let i = used[kind] ?? 0; i < all.length; i++) all[i].model.visible = false })
     if (!shells?.length) {
       if (points) points.mesh.visible = false
@@ -136,20 +162,31 @@ export function fireworkView(scene, reduced) {
     const { dot } = points
     for (const shot of shells) {
       if (shot.age < 0) continue
+      if (shot.fuse && !reduced && shot.age < .9) {
+        // A little smoke billows out below the stick and lingers in the air.
+        for (let i = 0; i < 8; i++) {
+          const age = shot.age - i * .009
+          if (age <= 0) break
+          const a = shot.seed % 31 + i * 2.4, radius = (1 - Math.exp(-5 * age)) * (.09 + i * .022)
+          const fade = T.MathUtils.smoothstep(age, 0, .06) * (1 - shot.age / .9) ** 2
+          dot(shot.x + mouth.x + radius * Math.cos(a) + age * .19, shot.y + .16 + age * (.23 + i * .054),
+            shot.z + radius * Math.sin(a), smoke, .16 + .55 * age, .32 * fade)
+        }
+      }
       const t = shot.age - ascent
       if (t < .63) {
         if (t < 0) {
-          rocketPath(shot, shot.age, p)
-          dot(p.x, p.y, p.z, hot, .64, 1.4)
-          dot(p.x, p.y, p.z, gold, 2.1, .52)
+          const size = .14 + .86 * exhaust(shot, shot.age, p)
+          dot(p.x, p.y, p.z, hot, .64 * size, 1.4)
+          dot(p.x, p.y, p.z, gold, 2.1 * size, .52)
         }
         for (let i = 1; i <= 114; i++) {
           const u = i * .0055, age = shot.age - u
           if (age < 0 || age > ascent) continue
-          rocketPath(shot, age, p)
-          const a = age * 241 + shot.seed % 31
+          const lift = exhaust(shot, age, p), a = age * 241 + shot.seed % 31
+          const size = .04 + .96 * lift
           dot(p.x + u * Math.sin(a), p.y - 2 * u * u, p.z + u * Math.cos(a),
-            i < 15 ? hot : gold, .24 + u * .34, (1 - u / .63) * .95)
+            i < 15 ? hot : gold, (.24 + u * .34) * size, (1 - u / .63) * .95)
         }
       }
       if (t < 0) continue

@@ -16,7 +16,8 @@ import { round, tank, tower } from '../src/waterTowerPlan.js'
 import { walker } from '../src/walk.js'
 import { roadLampSites } from '../src/lampPosts.js'
 import { tipper } from '../src/stationGardens.js'
-import { usedParts } from './usedPhotos.mjs'
+import { tapeSpots } from '../src/tapeSpots.js'
+import { buildTown } from './usedPhotos.mjs'
 
 const { atan2, abs, floor, hypot, max, min, PI, sin, cos } = Math
 const middle = ring => [0, 1].map(i => ring.reduce((sum, p) => sum + p[i], 0) / ring.length)
@@ -86,9 +87,11 @@ test('the step over an edge on to a ladder is drawn from start to end, and whoev
   assert.ok(s.climb && drawn < 3, `${drawn} pictures`)
 })
 
-// The whole town, built once.
-let play
-const built = usedParts(16, t => {
+// Build the town once, and only for tests that visit it.
+let built
+const visit = () => built ??= build()
+async function build() {
+  const t = await buildTown()
   const s = { x: 1200, z: 0, yaw: 0, pitch: 0, season: 0, mode: 'walk' }, list = ladders(t.H)
   const rock = { near: () => false, wet: () => 0, ladders: list, faces() {}, barred: barred(t.data), tell: () => {} }
   const p = walker(t.data, s, true, (x, z) => t.stairHeight(x, z, t.works.level(x, z)), t.H, t.works.handrails, t.roof, { rock, chance: () => 1 })
@@ -104,14 +107,13 @@ const built = usedParts(16, t => {
     for (; t < seconds && !until(); t += 1 / 60) p.step(1 / 60, right, back, fast)
     return t
   }
-  play = { ...t, s, p, list, feet, put, go }
-})
+  return { ...t, s, p, list, feet, put, go }
+}
 const names = ['mast', 'tower, to the landing', 'tower, in the cage', 'tower, in the tank', 'Pyaterochka', 'Gagarina 5A', 'House of Culture']
 const floors = [, 35.8, 39.56, 44.93, , 28.61]
 
 test('every fixed ladder leads up to its floor and down again', async () => {
-  await built
-  const { s, p, list, feet, put, go } = play
+  const { s, p, list, feet, put, go } = await visit()
   assert.equal(list.length, names.length)
   for (const [i, l] of list.slice(0, 6).entries()) {
     const far = i === 2 ? .33 : .75, top = max(...l.exits.map(e => e.y))
@@ -136,9 +138,20 @@ test('every fixed ladder leads up to its floor and down again', async () => {
   }
 })
 
+test('hidden cassettes up high lie on the floors that ladders lead to', async () => {
+  const { list, H, roof } = await visit()
+  for (const [it, way] of [[tapeSpots[3], list[0].exits.at(-1)], [tapeSpots[5], list[6].exits.at(-1)]]) {
+    const y = it.y(H)
+    assert.ok(abs(way.y - y) < .1, `${it.id} is at ${y} and the ladder ends at ${way.y}`)
+    // Nothing is above it, and the floor goes on all the way from the ladder.
+    const long = hypot(it.x - way.x, it.z - way.z)
+    assert.ok(long < 18, it.id)
+    if (it === tapeSpots[5]) for (let d = 0; d <= long; d += .5) assert.ok(abs(roof.height(way.x + (it.x - way.x) * d / long, way.z + (it.z - way.z) * d / long) - y) < .1, `${it.id}: ${d} m`)
+  }
+})
+
 test('the gallery of the mast has rails that hold, and a hatch that does not', async () => {
-  await built
-  const { s, p, H, list, feet, put, go } = play, foot = H(mast.x, mast.z), e = list[0].exits
+  const { s, p, H, list, feet, put, go } = await visit(), foot = H(mast.x, mast.z), e = list[0].exits
   assert.equal(e.length, 2)
   for (const [i, { x, z, y }] of e.entries()) {
     assert.ok(abs(y - foot - galleries[i].top) < 1e-9)
@@ -155,8 +168,7 @@ test('the gallery of the mast has rails that hold, and a hatch that does not', a
 })
 
 test('the way down from a gallery begins at its height every time', async () => {
-  await built
-  const { s, p, list, feet, put, go } = play, l = list[0], e = l.exits[0]
+  const { s, p, list, feet, put, go } = await visit(), l = list[0], e = l.exits[0]
   const down = () => {
     put(e.x, e.z, e.y, atan2(e.x - l.x, e.z - l.z))
     go(.5, 0, 0)
@@ -177,8 +189,7 @@ test('the way down from a gallery begins at its height every time', async () => 
 })
 
 test('whoever falls past the rungs catches them, and lets go again on purpose', async () => {
-  await built
-  const { s, p, list: [l], feet, put, go } = play
+  const { s, p, list: [l], feet, put, go } = await visit()
   put(l.x + l.nx * .4, l.z + l.nz * .4, null, atan2(l.nx, l.nz))
   p.jump()
   go(20, 0, -1, true, () => s.climb && feet() > 40)
@@ -192,8 +203,7 @@ test('whoever falls past the rungs catches them, and lets go again on purpose', 
 })
 
 test('the ladder of the House of Culture takes the shoulders of a friend', async () => {
-  await built
-  const { s, p, list, feet, put, go } = play, l = list[6], at = w => [l.x + l.nx * w, l.z + l.nz * w]
+  const { s, p, list, feet, put, go } = await visit(), l = list[6], at = w => [l.x + l.nx * w, l.z + l.nz * w]
   put(...at(.8), null, atan2(l.nx, l.nz))
   p.jump()
   go(3, 0, -1)
@@ -213,8 +223,7 @@ test('the ladder of the House of Culture takes the shoulders of a friend', async
 })
 
 test('up on the rim of the water tower one can walk, and down in the empty tank too', async () => {
-  await built
-  const { s, p, feet, put, go } = play
+  const { s, p, feet, put, go } = await visit()
   const [a, b] = round(tank.lining - .6, 40)
   put(a, b, tank.floor, atan2(tower.x - a, tower.z - b))
   go(2, 0, -1)
@@ -226,8 +235,7 @@ test('up on the rim of the water tower one can walk, and down in the empty tank 
 })
 
 test('hands leave high voltage and the church alone', async () => {
-  await built
-  const { data } = play, no = barred(data), mid = id => {
+  const { data } = await visit(), no = barred(data), mid = id => {
     const ring = data.buildings.find(([i]) => i === id)[1], xs = ring.map(p => p[0]), zs = ring.map(p => p[1])
     return [(min(...xs) + max(...xs)) / 2, (min(...zs) + max(...zs)) / 2]
   }
@@ -239,8 +247,7 @@ test('hands leave high voltage and the church alone', async () => {
 })
 
 test('nobody comes down from a roof into the room under it', async () => {
-  await built
-  const { s, p, data, roof, feet, put, go } = play
+  const { s, p, data, roof, feet, put, go } = await visit()
   const ids = [sunId, marketId, grocerId, ...openShops.filter(shop => ['gastronom', 'powerHouse'].includes(shop.name)).map(shop => shop.id)]
   assert.equal(ids.length, 5)
   for (const id of ids) {
@@ -275,8 +282,7 @@ test('nobody comes down from a roof into the room under it', async () => {
 })
 
 test('the walls of Solnyshko go on above its open door, and its eaves carry feet but no hands', async () => {
-  await built
-  const { s, p, roof, feet, put, go } = play, at = (u, w) => shopPoint(doorX + u, w)
+  const { s, p, roof, feet, put, go } = await visit(), at = (u, w) => shopPoint(doorX + u, w)
   for (const out of [true, false]) for (const u of [-1.4, -.6, 0, .6, 1.4]) for (const leap of [false, true]) {
     const [x, z] = at(u, 1.3), [tx, tz] = at(u, 0)
     put(x, z, sunSill + 3, atan2(x - tx, z - tz))
@@ -317,8 +323,7 @@ test('the walls of Solnyshko go on above its open door, and its eaves carry feet
 })
 
 test('the canopy over the doors of the market carries whoever comes down on it from the roof', async () => {
-  await built
-  const { s, p, feet, put, go } = play
+  const { s, p, feet, put, go } = await visit()
   for (const u of [.3, 1.2, 1.705, 2.6, 4.2]) for (const run of [false, true]) {
     const [x, z] = shopPosition(u, 1.5), [tx, tz] = shopPosition(u, 0)
     put(x, z, 90, atan2(x - tx, z - tz))
@@ -330,8 +335,7 @@ test('the canopy over the doors of the market carries whoever comes down on it f
 })
 
 test('a lorry, a stall and the lights of the yard hold whoever gets up there, and the sides of a wagon are too high', async () => {
-  await built
-  const { scene, data, H, works, roof, stairHeight, plants } = play, seen = surfaces(scene), no = barred(data), told = new Set()
+  const { scene, data, H, works, roof, stairHeight, plants } = await visit(), seen = surfaces(scene), no = barred(data), told = new Set()
   while (!seen.prepare(100));
   // Lamps, poles and legs of towers, as world.js gives them to whoever walks.
   const posts = treeIndex(new Float32Array(plants.posts), plants.posts.length / 4), stand = (x, z, visit) => posts.each(x, z, .9, (a, b, r, top) => visit(a, b, r + .19, top))

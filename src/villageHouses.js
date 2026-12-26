@@ -103,11 +103,15 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
   const tone = (hex, k) => new T.Color(hex).multiplyScalar(k)
   const quad = ({ local }, l, r, lo, hi, w = 0) => [local(l, lo, w), local(r, lo, w), local(r, hi, w), local(l, hi, w)]
 
-  // Planks stand upright. Planed timber lies flat, so its picture is turned. One length of it spans the
-  // whole wall, because the picture darkens at one end.
-  const turned = u => .565 + u / 9.5
-  const skin = (f, l, r, lo, hi, colour, w = 0, flat = false) => boards.face(quad(f, l, r, lo, hi, w), colour,
-    flat ? [lo / 2.4, turned(l), lo / 2.4, turned(r), hi / 2.4, turned(r), hi / 2.4, turned(l)] : [l / 2.35, lo / 3, r / 2.35, lo / 3, r / 2.35, hi / 3, l / 2.35, hi / 3])
+  // The lowest 100 of the 640 pixels of the board picture are damp. Keep them at ground
+  // level even on two-storey houses. Gables and horizontal timber use only the dry wood.
+  const upright = (y, high) => y / max(3, high + .06)
+  const turned = (u, long) => .57 + u / max(9.5, long / .8)
+  const skin = (f, l, r, lo, hi, colour, w = 0, high = 3, timber = 0) => {
+    const x = timber ? lo / 2.4 : l / 2.35, X = timber ? hi / 2.4 : r / 2.35
+    const a = timber ? turned(l, timber) : upright(lo, high), b = timber ? turned(r, timber) : upright(hi, high)
+    boards.face(quad(f, l, r, lo, hi, w), colour, timber ? [x, a, x, b, X, b, X, a] : [x, a, X, a, X, b, x, b])
+  }
   // Brick or plaster.
   const coated = kind => kind === 'brick' || kind === 'plaster'
   function opening(h, f, [u, w, sill, head, kind], deep) {
@@ -138,7 +142,7 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
     const { walls, eave, tint } = h, logs = walls === 'logs', high = holes.filter(([, , , head]) => head <= eave)
     for (const [l, r, lo, hi] of pieces(long, eave, high)) {
       if (coated(walls)) { coat.face(quad(f, l, r, lo, hi), tint, mason(walls, [[l, lo], [r, lo], [r, hi], [l, hi]])); continue }
-      skin(f, l, r, lo, hi, tone(tint, logs ? .75 : 1.75), 0, walls === 'timber')
+      skin(f, l, r, lo, hi, tone(tint, logs ? .75 : 1.75), 0, eave, walls === 'timber' ? long : 0)
       if (!logs) continue
       // Round logs. They cross at the corners, so those of the end walls lie half a log higher.
       for (let y = end ? .2 : .1, k = 0; y < eave - .06; y += .205, k++) {
@@ -149,6 +153,48 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
     }
     const deep = logs ? .12 : .02
     for (const hole of holes) opening(h, f, hole, deep)
+  }
+
+  // Painted boards close the gap between the roof sheets and their underside. Mitre
+  // the boards at a broken pitch so they keep the same width even on the steep part.
+  function verge(f, slope, over, trim, hip) {
+    const normals = slope.slice(1).map(([u, y], i) => {
+      const [p, h] = slope[i], run = p - u, rise = y - h, length = hypot(run, rise)
+      return [rise / length, run / length]
+    })
+    const foot = slope.map(([u, y], i) => {
+      const [x, v] = normals[max(0, i - 1)], [X, V] = normals[i] ?? (hip ? [x, v] : [-x, v])
+      const width = .14 / (1 + x * X + v * V)
+      return [u - width * (x + X), y - width * (v + V)]
+    })
+    for (const k of [-1, 1]) {
+      const edge = (line, i, out) => f.local(k * line[i][0], line[i][1] + .015, over + out)
+      for (let i = 1; i < slope.length; i++) {
+        const a = edge(slope, i - 1, .025), b = edge(slope, i, .025), c = edge(foot, i, .025), d = edge(foot, i - 1, .025)
+        solid.face([a, b, c, d], trim)
+        solid.face([a, b, edge(slope, i, -.025), edge(slope, i - 1, -.025)], trim)
+        solid.face([d, c, edge(foot, i, -.025), edge(foot, i - 1, -.025)], tone(trim, .72))
+      }
+    }
+  }
+
+  // The two skylights behind No. 1 on Shkolnaya. Stand the frame clear of the
+  // corrugations, measured at right angles to the roof. The section is estimated.
+  function skylight(f, u, [p, y], [q, Y], trim) {
+    const length = hypot(Y - y, p - q)
+    const corner = (x, t, lift) => f.local(u + x, y + (Y - y) * t + lift * (p - q) / length, p + (q - p) * t + lift * (Y - y) / length)
+    const rim = (inset, lift) => {
+      const w = .4 - inset, lo = .36 + inset / length, hi = .7 - inset / length
+      return [corner(-w, lo, lift), corner(w, lo, lift), corner(w, hi, lift), corner(-w, hi, lift)]
+    }
+    const base = rim(0, 0), top = rim(0, .105), lip = rim(.055, .105), glass = rim(.065, .077)
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4
+      solid.face([base[i], base[j], top[j], top[i]], 0x66686a)
+      solid.face([top[i], top[j], lip[j], lip[i]], trim)
+      solid.face([lip[i], lip[j], glass[j], glass[i]], 0x636566)
+    }
+    solid.face(glass, 0x39454c)
   }
 
   // A house with its foundation, walls, gables, roof and chimneys.
@@ -179,14 +225,11 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
       for (let i = 2; i < rim.length; i++) {
         const tri = [rim[0], rim[i - 1], rim[i]]
         if (coated(kind)) { coat.face(tri.map(([u, y]) => f.local(u, y, .03)), h.tint, mason(kind, tri, eave), [0, 1, 2]); continue }
-        boards.face(tri.map(([u, y]) => f.local(u, y, .03)), tone(h.gable, 1.75), tri.flatMap(([u, y]) => h.walls === 'timber' ? [y / 2.4, turned(u)] : [u / 2.35, y / 3]), [0, 1, 2])
+        const grain = tri.flatMap(([u, y]) => h.walls === 'timber' ? [y / 2.4, turned(u, long)] : [u / 2.35, .18 + .8 * (y - eave) / max(2.4, rise)])
+        boards.face(tri.map(([u, y]) => f.local(u, y, .03)), tone(h.gable, 1.75), grain, [0, 1, 2])
       }
       f.box(0, eave, .06, d + .1, .14, .08, trim)
-      const out = over - .02
-      for (const k of [-1, 1]) for (let i = 1; i < slopes.length; i++) {
-        const [p, q] = [slopes[i - 1], slopes[i]], stop = hip && i === slopes.length - 1 ? [half * hip / rise, eave + rise - hip] : q
-        rod(f.local(k * p[0], p[1] - .06, out), f.local(k * stop[0], stop[1] - .06, out), .06, trim)
-      }
+      verge(f, hip ? [...slopes.slice(0, -1), [half * hip / rise, eave + rise - hip]] : slopes, over, trim, hip)
       for (const [u, , sill, head, kind] of holes) if (head > eave && kind in sashOf && !knee) f.box(u, head, .1, .2, .1, .1, trim)
       if (!holes.length && rise > 1.5 && !hip) { f.box(0, eave + rise * .38, .05, .72, .72, .05, trim); f.box(0, eave + rise * .38, .075, .54, .54, .05, 0x2f3a3f) }
     }
@@ -207,7 +250,7 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
           }
         } else garageBatches.cover(on(l, 0), on(r, 0), on(l, 1), h.paint ? tone(h.roof, h.paint) : h.roof)
         solid.face([on(l, 0, .07), on(r, 0, .07), on(r, 1, .07), on(l + (h.hip ? over + .9 : 0), 1, .07)], 0x4e443a)
-        if (h.lights && k > 0 && i === 1) for (const u of h.lights) solid.face([[-.4, .36], [.4, .36], [.4, .7], [-.4, .7]].map(([a, t]) => on(u + a, t, -.05)), 0x39454c)
+        if (h.lights && k > 0 && i === 1) for (const u of h.lights) skylight(f, u, slopes[0], slopes[1], trim)
       }
       f.box(0, slopes[0][1] - .05, k * (slopes[0][0] + .01), r - l, .14, .05, trim)
     }
@@ -239,7 +282,7 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
       wall(h, outer, long, front, false)
       for (const [g, holes, k] of ends) {
         const [l, r] = k > 0 ? [high, low] : [low, high], half = out / 2
-        boards.face([g.local(-half, 0, 0), g.local(half, 0, 0), g.local(half, r, 0), g.local(-half, l, 0)], tone(tint, 1.75), [-half / 2.35, 0, half / 2.35, 0, half / 2.35, r / 3, -half / 2.35, l / 3])
+        boards.face([g.local(-half, 0, 0), g.local(half, 0, 0), g.local(half, r, 0), g.local(-half, l, 0)], tone(tint, 1.75), [-half / 2.35, 0, half / 2.35, 0, half / 2.35, upright(r, high), -half / 2.35, upright(l, high)])
         for (const hole of holes) opening(h, g, hole, .02)
         g.box(k * (half - .06), low / 2, .03, .13, low, .06, trim)
       }

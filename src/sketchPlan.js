@@ -65,7 +65,7 @@ export function tracer(add, fine) {
   return {
     move(x, z) {
       if (!last) return void add(...(last = [x, z]))
-      if (since.some(([a, b]) => apart(a, b, ...last, x, z) > fine)) {
+      if (since.some(p => apart(p[0], p[1], last[0], last[1], x, z) > fine)) {
         add(...(last = since.at(-1)))
         since = []
       }

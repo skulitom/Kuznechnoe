@@ -638,21 +638,7 @@ test('those on the ground and in rooms lie in the open, and one can walk up to t
   assert.ok(reached(house.player, house.s, shelf, heightOf(shelf), inside, { step: .3 }), 'the substation')
 })
 
-test('those up high lie on the floors that ladders lead to', async () => {
-  const { usedParts } = await import('./usedPhotos.mjs'), { ladders } = await import('../src/ladders.js')
-  await usedParts(16, t => {
-    const list = ladders(t.H)
-    for (const [it, way] of [[tapeSpots[3], list[0].exits.at(-1)], [tapeSpots[5], list[6].exits.at(-1)]]) {
-      const y = it.y(t.H)
-      assert.ok(near(way.y, y, .1), `${it.id} is at ${y} and the ladder ends at ${way.y}`)
-      // Nothing is above it, and the floor goes on all the way from the ladder.
-      const long = hypot(it.x - way.x, it.z - way.z)
-      assert.ok(long < 18, it.id)
-      if (it === tapeSpots[5]) for (let d = 0; d <= long; d += .5) assert.ok(near(t.roof.height(way.x + (it.x - way.x) * d / long, way.z + (it.z - way.z) * d / long), y, .1), `${it.id}: ${d} m`)
-    }
-  })
-})
-
+// The climb to the two high cassettes is checked with the whole town in test_ladders.mjs.
 test('the player stands on what lies about, and comes down with it', () => {
   const solid = solidThings(), box = (k, x, y, z) => ({ ...solid.box(k, { x, y, z, a: 0 }), of: { age: 1, time: 0 } })
   const me = person({ pile: () => solid }), { s, play } = me

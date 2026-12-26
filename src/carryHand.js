@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { hanging } from './discModel.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { barrelRadius, betweenBarrels, binocularModel } from './binocularModel.js'
 import { feel } from './gripFit.js'
 import { between, flex, glove } from './handModel.js'
 import { rocketModel } from './rocketModel.js'
@@ -113,60 +113,7 @@ function flame() {
   return sprite
 }
 
-// Bake both barrels, the hinge and the ribbed focusing wheel into a single
-// mesh shared by all walkers. The origin is on the hinge, between the eyes.
-let optics
-const lensSize = .64, betweenBarrels = .157 * lensSize, barrelRadius = .0445
-export function binocularModel() {
-  if (!optics) {
-    const parts = []
-    const rubber = 0x202835, body = 0x455d59, steel = 0x93a9a7, brass = 0xd4a250
-    function part(geo, color, x, y, z) {
-      geo.translate(x, y, z)
-      const colors = new T.BufferAttribute(new Float32Array(geo.attributes.position.count * 3), 3)
-      const c = new T.Color(color)
-      for (let i = 0; i < colors.count; i++) colors.setXYZ(i, c.r, c.g, c.b)
-      parts.push(geo.setAttribute('color', colors))
-    }
-    function barrel(x, z, length, r, color, end = r) {
-      part(new T.CylinderGeometry(end, r, length, 32).rotateX(Math.PI / 2), color, x, 0, z)
-    }
-    for (const x of [0, -.157]) {
-      const eye = x === 0 ? -.025 : x + .025
-      barrel(x, -.083, .074, .071, body, .058)
-      barrel(x, -.114, .022, .074, rubber)
-      barrel(x, -.126, .003, .06, 0x226077)
-      barrel(x, -.095, .004, .068, brass)
-      barrel(x, -.035, .027, .058, rubber, .064)
-      barrel(x, .01, .068, .067, body, .062)
-      barrel(x, .042, .016, .065, rubber)
-      barrel(x, .052, .01, .061, body, .055)
-      barrel(eye, .069, .03, .036, rubber)
-      barrel(eye, .075, .005, .037, brass)
-      barrel(eye, .088, .017, .04, rubber)
-      barrel(eye, .097, .003, .032, steel)
-      barrel(eye, .099, .003, .029, 0x101a27)
-      barrel(eye, .101, .002, .024, 0x27678b)
-      barrel(eye, .103, .003, .020, 0x123256)
-      part(new T.SphereGeometry(1, 12, 6).scale(.009, .004, .002).rotateZ(.55),
-        0x9de0ee, eye - .009, .012, .105)
-    }
-    part(new T.BoxGeometry(.14, .027, .096), body, -.0785, 0, -.021)
-    barrel(-.0785, -.008, .135, .019, rubber)
-    barrel(-.0785, .032, .046, .031, 0x131e28)
-    barrel(-.0785, .061, .006, .015, steel)
-    for (let i = 0; i < 24; i++) {
-      const angle = i * Math.PI / 12
-      part(new T.BoxGeometry(.004, .004, .04).rotateZ(angle), 0x44515a,
-        -.0785 + .031 * Math.cos(angle), .031 * Math.sin(angle), .032)
-    }
-    optics = new T.Mesh(mergeGeometries(parts), new T.MeshLambertMaterial({ userData: { held: true }, vertexColors: true }))
-  }
-  const glass = optics.clone()
-  glass.scale.setScalar(lensSize)
-  glass.position.x = betweenBarrels / 2
-  return glass
-}
+export { binocularModel }
 export function binocularHands(both = true) {
   const rig = new T.Group(), glass = binocularModel()
   rig.add(glass)

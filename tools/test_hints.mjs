@@ -35,6 +35,18 @@ test('phones never hear about keys', () => {
       assert(!/(press|\u043d\u0430\u0436\u043c\u0438\u0442\u0435) [A-Z\u0415]\b|left.click|\u041b\u041a\u041c/i.test(note || ''), place.id)
 })
 
+test('Controls opens with just the current view expanded, other topics within reach', () => {
+  for (const touch of [true, false]) {
+    for (const [mode, name] of [['aerial', 'Вид сверху'], ['walk', 'Прогулка'], ['map', 'Карта']]) {
+      const sheet = controlSheet({ icon: () => '', touch, mode })
+      assert.equal(sheet.match(/<details open>/g)?.length, 1)
+      assert.equal(sheet.match(/<summary>(.*?)<\/summary>/)?.[1], name)
+      for (const topic of ['Вид сверху', 'Карта', 'Прогулка', 'Чем заняться'])
+        assert(sheet.includes(`<summary>${topic}</summary>`))
+    }
+  }
+})
+
 test('a gamepad is explained to whoever has one plugged in', () => {
   const icon = () => '', sheet = pad => controlSheet({ icon, touch: false, mode: 'walk', pad })
   assert(sheet(true).includes('<kbd>LB</kbd>') && sheet(true).includes('<kbd>X</kbd>') && !sheet(false).includes('<kbd>LB</kbd>'))

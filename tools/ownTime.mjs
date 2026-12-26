@@ -1,18 +1,18 @@
 // A clock of their own for the tests of one file. It moves on only when
 // everything under way is done, straight to the next moment something is due.
 // So nothing depends on how busy the computer is, and nobody waits for real.
-// Give each test a `timeout` as well. Node measures that by the real clock, and
-// without it one that never ends would keep the whole run waiting.
-import { afterEach, beforeEach } from 'node:test'
+// Use the returned test function so Node sets a real timeout on each case.
+import { afterEach, beforeEach, test as nodeTest } from 'node:test'
 
 export function ownTime() {
-  const { setImmediate } = globalThis, timers = new Set()
-  let now = Date.now(), number = 0, sealing = 0, running = null, wake = null
+  const { setImmediate } = globalThis, timers = new Set(), origin = Date.now()
+  let now = origin, number = 0, sealing = 0, running = null, wake = null
   Date.now = () => now
+  performance.now = () => now - origin
   // As in Node, a wait is at least one whole millisecond.
   const start = (then, ms, words, every) => {
     const wait = Math.max(1, Math.trunc(ms) || 0)
-    const timer = { at: now + wait, wait, every, n: number++, then: () => then(...words), ref: () => timer, unref: () => timer }
+    const timer = { at: now + wait, wait, every, n: number++, fire: () => then(...words), ref: () => timer, unref: () => timer }
     timers.add(timer)
     wake?.()
     return timer
@@ -46,7 +46,7 @@ export function ownTime() {
       if (next.every) Object.assign(next, { at: now + next.wait, n: number++ })
       else timers.delete(next)
       try {
-        next.then()
+        next.fire()
       } catch (error) {
         // Reported like any other error in a timer, and the clock goes on.
         setImmediate(() => { throw error })
@@ -63,6 +63,7 @@ export function ownTime() {
     wake?.()
   })
   return {
+    test: (name, run) => nodeTest(name, { timeout: 15000 }, run),
     // The page does nothing for so long, and everything due meanwhile comes late.
     stand(ms) { now += Math.round(ms) },
   }

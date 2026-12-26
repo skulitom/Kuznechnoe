@@ -1,15 +1,11 @@
 // The page's own side of a shared walk: src/together.js with just enough of a browser around it.
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
-import nodeTest, { beforeEach } from 'node:test'
+import { beforeEach } from 'node:test'
 import { internet, until, wait } from './coopNetwork.mjs'
 import { ownTime } from './ownTime.mjs'
 
-// Advance the page's animation clock together with the network and its timers.
-ownTime()
-const origin = Date.now()
-performance.now = () => Date.now() - origin
-const test = (name, run) => nodeTest(name, { timeout: 15000 }, run)
+const { test } = ownTime()
 
 registerHooks({ resolve: (name, context, next) =>
   name.endsWith('.css') ? { url: 'data:text/javascript,', shortCircuit: true } :
