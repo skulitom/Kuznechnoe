@@ -529,17 +529,29 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     mesh.name = name
     mesh.matrixAutoUpdate = mesh.frustumCulled = mesh.visible = false
     scene.add(mesh)
-    return { mesh, rows: [], shown: [] }
+    return { mesh, rows: [], shown: [], used: 0 }
   }))
+  // The rank limit falls with distance. Only flowers between the limits at
+  // either end of their metre need the exact power again as the walker moves.
+  const limitAt = d => left(max(0, d - 3) / bloomReach)
+  const limits = Array.from({ length: bloomReach + 3 + 2 * side }, (_, d) => limitAt(d))
+  function kept(rank, d) {
+    const metre = floor(d)
+    if (rank > limits[metre]) return false
+    return rank <= limits[metre + 1] || rank <= limitAt(d)
+  }
   function pack(x, z, time) {
-    for (const pair of beds) for (const bed of pair) bed.rows.length = bed.shown.length = 0
+    // Reuse the large arrays through successive squares of a dense meadow.
+    for (const pair of beds) for (const bed of pair) bed.used = 0
     for (const plot of plots.values()) {
       if (!plot.blooms.length || plotGap(plot.i, plot.j, x, z) > bloomReach + 3) continue
       const rows = opened(plot, time)
       for (let k = 0; k < rows.length; k += 6) {
         const d = hypot(rows[k] - x, rows[k + 2] - z)
-        if (rows[k + 5] > left(max(0, d - 3) / bloomReach)) continue
-        beds[rows[k + 4]][d < rich && !plain.includes(flowers[rows[k + 4]]) ? 0 : 1].rows.push(rows[k], rows[k + 1], rows[k + 2], rows[k + 3], rows[k + 5])
+        if (!kept(rows[k + 5], d)) continue
+        const bed = beds[rows[k + 4]][d < rich && !plain.includes(flowers[rows[k + 4]]) ? 0 : 1]
+        for (let c = 0; c < 4; c++) bed.rows[bed.used++] = rows[k + c]
+        bed.rows[bed.used++] = rows[k + 5]
       }
     }
   }
@@ -564,12 +576,12 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     // From the middle of the same three-metre square to any corner, plus
     // the spread of a flower in the wind with all six walkers bending it.
     const x = floor(camera.position.x / 3) * 3 + 1.5, z = floor(camera.position.z / 3) * 3 + 1.5
-    for (const pair of beds) for (const { mesh, rows, shown } of pair) {
+    for (const pair of beds) for (const { mesh, rows, shown, used } of pair) {
       const { geometry } = mesh
       let count = 0, upload = false
-      for (let k = 0; k < rows.length; k += 5) {
+      for (let k = 0; k < used; k += 5) {
         if (outsideView(rows[k] - x, rows[k + 2] - z, forward, slope, (2.2 + 4 * rows[k + 3]) * padding)) continue
-        if (shown[count] !== k) {
+        if (changed || shown[count] !== k) {
           shown[count] = k
           upload = true
         }
