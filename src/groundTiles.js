@@ -5,7 +5,67 @@ import { thicketDistance } from './churchThicket.js'
 import { basinDistance, pineDistance } from './eastRidge.js'
 import { gridFaces, roomsAlong } from './stretches.js'
 
-const clamp = (x, low, high) => Math.max(low, Math.min(high, x))
+// Adjacent tiles calculate normals from the same neighbours on the original
+// height grid, including the samples across the tile boundary.
+function surveyTile(heights, dim, { n, cell, points: count }, row, col) {
+  const g = new T.BufferGeometry()
+  const positions = new Float32Array(count * 3),
+    uv = new Float32Array(count * 2),
+    normals = new Float32Array(count * 3)
+  for (let j = 0, k = 0; j <= n; j++)
+    for (let i = 0; i <= n; i++, k++) {
+      const x = col * n + i,
+        z = row * n + j,
+        q = z * dim + x
+      positions[k * 3] = x * cell - terrainHalf
+      positions[k * 3 + 1] = heights[q] * 0.01
+      positions[k * 3 + 2] = z * cell - terrainHalf
+      uv[k * 2] = x / (dim - 1)
+      uv[k * 2 + 1] = 1 - z / (dim - 1)
+      const a = (heights[q - 1] ?? 0) - (heights[q + 1] ?? 0),
+        b = cell * 200,
+        c = (heights[q - dim] ?? 0) - (heights[q + dim] ?? 0),
+        f = 1 / Math.sqrt(a * a + b * b + c * c)
+      normals[k * 3] = a * f
+      normals[k * 3 + 1] = b * f
+      normals[k * 3 + 2] = c * f
+    }
+  g.setAttribute('position', new T.BufferAttribute(positions, 3))
+  g.setAttribute('normal', new T.BufferAttribute(normals, 3))
+  g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+  return g
+}
+
+// Four local masks in the same four bytes as a single float. Interpolate
+// on the ground mesh so the trails follow the slope without decals.
+const pack = t => Math.round(255 * Math.max(0, Math.min(1, t)))
+function groundMasks(row, col, array, infill) {
+  if ((col !== 10 && col !== 11) || row < 6 || row > 8) return null
+  const points = array.length / 3, fill = new Uint8Array(points * 4)
+  for (let k = 0; k < points; k++) {
+    const x = array[3 * k],
+      z = array[3 * k + 2]
+    fill[4 * k] = pack((Math.max(basinDistance(infill, x, z), pineDistance(x, z)) + 4) / 9)
+    fill[4 * k + 1] = pack((Math.max(stripDistance(x, z), sedgeDistance(x, z)) + 5) / 10)
+    fill[4 * k + 2] = pack((thicketDistance(x, z) + 5) / 10)
+    // Feet and tyres wear the ground a little beyond the drawn tracks.
+    fill[4 * k + 3] = pack(1 - Math.min(sandDistance(x, z), pathDistance(x, z) + 2.1) / 6)
+  }
+  return fill
+}
+
+// Use the same box for culling and the sphere centre. Computing the two
+// independently makes Three scan all the positions for this box twice.
+function bounds(array) {
+  const box = new T.Box3().setFromArray(array)
+  const { x, y, z } = box.getCenter(new T.Vector3())
+  let radiusSq = 0
+  for (let i = 0; i < array.length; i += 3) {
+    const dx = array[i] - x, dy = array[i + 1] - y, dz = array[i + 2] - z
+    radiusSq = Math.max(radiusSq, dx * dx + dy * dy + dz * dz)
+  }
+  return { box: [...box.min, ...box.max], sphere: [x, y, z, Math.sqrt(radiusSq)] }
+}
 
 // The shape of the ground, in 14 by 14 tiles. This is plain arithmetic on two
 // million points, so a worker does it while the page builds the town. What a
@@ -13,69 +73,32 @@ const clamp = (x, low, high) => Math.max(low, Math.min(high, x))
 // dryness and its lack of infill. A worker has the time to measure the stretches
 // of the lists as well (see stretches.js). The page does that later, bit by bit.
 export function groundTiles(heights, streams, infill, measuring = false) {
-  const dim = Math.sqrt(heights.length),
-    { cell, n, points: count } = tileGrid(dim),
-    whole = measuring && gridFaces(n)
+  const dim = Math.sqrt(heights.length), grid = tileGrid(dim)
+  const whole = measuring && gridFaces(grid.n)
   const tiles = []
   for (let row = 0; row < tilesAcross; row++)
     for (let col = 0; col < tilesAcross; col++) {
-      const g = new T.BufferGeometry()
-      const positions = new Float32Array(count * 3),
-        uv = new Float32Array(count * 2),
-        normals = new Float32Array(count * 3)
-      for (let j = 0, k = 0; j <= n; j++)
-        for (let i = 0; i <= n; i++, k++) {
-          const x = col * n + i,
-            z = row * n + j,
-            q = z * dim + x
-          positions[k * 3] = x * cell - terrainHalf
-          positions[k * 3 + 1] = heights[q] * 0.01
-          positions[k * 3 + 2] = z * cell - terrainHalf
-          uv[k * 2] = x / (dim - 1)
-          uv[k * 2 + 1] = 1 - z / (dim - 1)
-          const a = (heights[q - 1] ?? 0) - (heights[q + 1] ?? 0),
-            b = cell * 200,
-            c = (heights[q - dim] ?? 0) - (heights[q + dim] ?? 0),
-            f = 1 / Math.sqrt(a * a + b * b + c * c)
-          normals[k * 3] = a * f
-          normals[k * 3 + 1] = b * f
-          normals[k * 3 + 2] = c * f
-        }
-      g.setAttribute('position', new T.BufferAttribute(positions, 3))
-      g.setAttribute('normal', new T.BufferAttribute(normals, 3))
-      g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+      const g = surveyTile(heights, dim, grid, row, col)
       const banks = []
       const index = streams.carve(row, col, g, null, banks)
-      const { array } = g.attributes.position, points = array.length / 3
-      // Four local masks in the same four bytes as a single float. Interpolate
-      // on the ground mesh so the trails follow the slope without decals.
-      let fill = null
-      if ((col === 10 || col === 11) && row >= 6 && row <= 8) {
-        fill = new Uint8Array(points * 4)
-        const pack = (t) => Math.round(255 * clamp(t, 0, 1))
-        for (let k = 0; k < points; k++) {
-          const x = array[3 * k],
-            z = array[3 * k + 2]
-          fill[4 * k] = pack((Math.max(basinDistance(infill, x, z), pineDistance(x, z)) + 4) / 9)
-          fill[4 * k + 1] = pack((Math.max(stripDistance(x, z), sedgeDistance(x, z)) + 5) / 10)
-          fill[4 * k + 2] = pack((thicketDistance(x, z) + 5) / 10)
-          // Feet and tyres wear the ground a little beyond the drawn tracks.
-          fill[4 * k + 3] = pack(1 - Math.min(sandDistance(x, z), pathDistance(x, z) + 2.1) / 6)
-        }
-      }
-      g.computeBoundingSphere()
-      g.computeBoundingBox()
+      // Carving can replace the arrays and append vertices. Measure the final shape.
+      const { position, normal, uv, wet } = g.attributes
+      const { box, sphere } = bounds(position.array)
       tiles.push({
-        position: array,
-        normal: g.attributes.normal.array,
-        uv: g.attributes.uv.array,
-        wet: index && g.attributes.wet.array,
-        fill,
+        position: position.array,
+        normal: normal.array,
+        uv: uv.array,
+        wet: index && wet.array,
+        fill: groundMasks(row, col, position.array, infill),
         index: index && index.array,
-        rooms: measuring && roomsAlong(index ? index.array : whole, g.attributes.position),
-        banks: banks.map(({ box, index }) => ({ box: [...box.min, ...box.max], index: index.array, rooms: measuring && roomsAlong(index.array, g.attributes.position) })),
-        box: [...g.boundingBox.min, ...g.boundingBox.max],
-        sphere: [...g.boundingSphere.center, g.boundingSphere.radius],
+        rooms: measuring && roomsAlong(index ? index.array : whole, position),
+        banks: banks.map(({ box, index }) => ({
+          box: [...box.min, ...box.max],
+          index: index.array,
+          rooms: measuring && roomsAlong(index.array, position),
+        })),
+        box,
+        sphere,
       })
     }
   return tiles

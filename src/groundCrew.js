@@ -24,6 +24,7 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops,
   // What has not come by then never will, so let nobody wait for it.
   const stop = () => {
     worker?.terminate()
+    worker = null
     for (const name in arrived) arrived[name](null)
   }
   if (!hire || typeof Worker === 'undefined') stop()
@@ -61,8 +62,9 @@ export function groundCrew({ lakes, streams, waterways, infill, crags, outcrops,
     stands: limit => get('stands', () => null, limit),
     // Tell the worker what grass there is and on which paths and yards none may grow, so that it cuts it back.
     mow(lists, ways, yards) {
+      if (!worker) return
       const [grass, flowers, meadow] = [lists.grass, lists.flowers, lists.meadow].map(list => Float64Array.from(list))
-      worker?.postMessage([{ grass, flowers, meadow }, ways, yards], [grass.buffer, flowers.buffer, meadow.buffer])
+      worker.postMessage([{ grass, flowers, meadow }, ways, yards], [grass.buffer, flowers.buffer, meadow.buffer])
     },
     grass: (here, limit) => get('grass', here, limit),
     // Whatever is missing here is worked out where it is needed.

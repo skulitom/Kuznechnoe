@@ -276,6 +276,17 @@ test('the ground is whole: tiles meet at their edges and every list of faces sta
   assert.equal(shaped.filter(tile => tile.fill).length, 6)
 })
 
+test('tile bounds match Three after stream banks add their vertices', () => {
+  for (const { position, box, sphere } of [shaped.find(t => !t.index), shaped.find(t => t.banks.length)]) {
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.BufferAttribute(position, 3))
+    g.computeBoundingBox()
+    g.computeBoundingSphere()
+    assert.deepEqual(box, [...g.boundingBox.min, ...g.boundingBox.max])
+    assert.deepEqual(sphere, [...g.boundingSphere.center, g.boundingSphere.radius])
+  }
+})
+
 test('the worker also tells how much room each stretch of the ground takes up', () => {
   const plain = new Uint16Array(gridFaces((Math.sqrt(heights.length) - 1) / 14))
   for (const { position, index, rooms, box, banks } of shaped) {
@@ -321,6 +332,13 @@ test('the page shapes the ground itself when no worker answers', async t => {
   const silent = crew()
   assert.deepEqual(await silent.work.now(5), own)
   assert.ok(broken.worker.gone && silent.worker.gone)
+  for (const { worker, work } of [broken, silent, good]) {
+    const last = worker.sent
+    work.mow({ get grass() { assert.fail('no copying grass for a stopped worker') } }, [], [])
+    work.survey([])
+    work.planted([])
+    assert.equal(worker.sent, last)
+  }
   assert.deepEqual(await groundCrew(data, [], small, () => plain, () => { throw new Error('not allowed') }).now(), own)
   assert.deepEqual(await groundCrew(data, [], small, () => plain, null).now(), own)
 })
