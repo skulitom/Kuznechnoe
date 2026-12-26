@@ -1861,6 +1861,14 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     materials: all.flatMap(({ lighting }) => [lighting.material, lighting.heart]),
     locations: s => (s ? spots.filter(c => outNow(c, s)) : roaming).map(({ name, x, z }) => ({ name, x, z })),
     action, step, pet, disturb, status, draw, models, furnish, news, hear, words,
+    // Only the cat who lives in the flat, without the hand or its treats.
+    prepareHome() {
+      if (!nyusha.root) {
+        place(nyusha)
+        nyusha.root.visible = false
+      }
+      return nyusha.root
+    },
     whistle(slot = 'me') { whistles.add(slot) },
     // Where the ground is open and how high it is, once the walker knows, and where the birds are.
     explore: more => Object.assign(land, more),

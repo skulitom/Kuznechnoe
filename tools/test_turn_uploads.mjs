@@ -3,7 +3,10 @@ import test from 'node:test'
 import * as T from 'three'
 import { paintLater } from '../src/latePaint.js'
 import { alreadyDrawn, drawAgain } from '../src/sameAgain.js'
-import { drawLater, largeFacades, portions } from '../src/warmUp.js'
+import { neighbourhoodCats } from '../src/cats.js'
+import { stairwell } from '../src/stairwell.js'
+import { firstStep } from '../src/viewModes.js'
+import { drawFirstRoom, drawLater, largeFacades, portions, roomAtStart, surfacesOf } from '../src/warmUp.js'
 
 test('large painted walls get separate loading pauses within the pixel limit', () => {
   const scene = new T.Scene(), sent = []
@@ -26,6 +29,60 @@ test('large painted walls get separate loading pauses within the pixel limit', (
   assert.ok(steps.next().done)
   assert.ok(!painted && !sent.includes(small) && !sent.includes(back))
   assert.equal(room.image.width, 5000) // finish this fixture before the next walk
+})
+
+test('the software first draw warms only the hidden flat and restores the canvas between batches', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), light = new T.DirectionalLight()
+  scene.add(light)
+  const { furnish } = stairwell(scene, () => new T.Texture())
+  for (const step of [firstStep, { x: 1203.2, z: 88.2 }, { x: 1218, z: 97.175 }]) {
+    assert.ok(roomAtStart(furnish, { ...step, mode: 'walk' }))
+  }
+  assert.ok(!roomAtStart(furnish, { ...firstStep, mode: 'map' }))
+  assert.ok(!roomAtStart(furnish, { mode: 'walk', x: 0, z: 0 }))
+  const home = furnish(), cats = neighbourhoodCats(scene, () => 26.8, { blocked: () => false })
+  const pet = cats.prepareHome(), surfaces = surfacesOf([home, pet]), seen = new Set(), children = scene.children
+  assert.equal(cats.prepareHome(), pet)
+  assert.equal(scene.children.filter(child => child.userData.alive).length, 1)
+  assert.equal(new Set(surfacesOf([pet]).map(o => o.material)).size, 2, 'fur and contact shadow')
+  const canvas = new T.Vector4(0, 0, 1280, 720), clip = new T.Vector4(1, 2, 350, 120)
+  const viewport = canvas.clone(), scissor = clip.clone(), previous = {}
+  let clipped = false, target = previous, ratio = .55
+  const renderer = {
+    shadowMap: { needsUpdate: true },
+    getPixelRatio: () => ratio, getRenderTarget: () => target, setRenderTarget(value) { target = value },
+    getViewport: value => value.copy(viewport), getScissor: value => value.copy(scissor),
+    setViewport: (x, ...rest) => x.isVector4 ? viewport.copy(x) : viewport.set(x, ...rest),
+    setScissor: (x, ...rest) => x.isVector4 ? scissor.copy(x) : scissor.set(x, ...rest),
+    getScissorTest: () => clipped, setScissorTest(value) { clipped = value },
+    render(view, lens) {
+      assert.equal(target, null)
+      assert.equal(lens, camera)
+      assert.ok(clipped && !this.shadowMap.needsUpdate)
+      assert.ok(viewport.equals(scissor))
+      assert.deepEqual(scissor.clone().multiplyScalar(ratio).floor().toArray(), [0, 0, 1, 1])
+      assert.ok(view.children.includes(light))
+      for (const object of view.children) if (!object.isLight) seen.add(object)
+    },
+  }
+  function restored() {
+    assert.equal(scene.children, children)
+    assert.equal(target, previous)
+    assert.ok(!home.visible && !pet.visible && renderer.shadowMap.needsUpdate && !clipped)
+    assert.ok(viewport.equals(canvas) && scissor.equals(clip))
+  }
+  let batches = 0
+  for (const _ of drawFirstRoom(renderer, scene, camera, surfaces)) {
+    restored()
+    batches++
+    ratio = 1.75
+    viewport.copy(canvas.set(0, 0, 960, 540))
+  }
+  assert.ok(batches > 1)
+  assert.deepEqual(seen, new Set(surfaces))
+  renderer.render = () => { throw Error('interrupted') }
+  assert.throws(() => drawFirstRoom(renderer, scene, camera, surfaces).next(), /interrupted/)
+  restored()
 })
 
 test('small shapes with large instance or index buffers get their own upload budget', () => {

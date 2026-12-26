@@ -150,7 +150,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawLater, drawn, largeFacades, lightsOf, nearestFirst, prepareFacades, queueRoomAtStart, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawFirstRoom, drawLater, drawn, largeFacades, lightsOf, nearestFirst, prepareFacades, queueRoomAtStart, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -1006,8 +1006,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       streetView.position.set(start.x, floor(start.x, start.z) + 1.77, start.z)
       streetView.rotation.y = start.yaw
     }
+    // A software desktop can prepare the flat at the first step too,
+    // without drawing the whole street behind the aerial picture.
+    const warmFlat = software && !coarse, flatStart = warmFlat ? first : start
     const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' :
-      roomAtStart(make, make === updateStairs.furnish ? start : s)
+      roomAtStart(make, make === updateStairs.furnish ? flatStart : s)
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
     if (roomAtStart(updateMarket.furnish, s)) await stocked
     for (const room of indoors) {
@@ -1018,8 +1021,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       queueRoomAtStart(room, queue, { near, mode: s.mode, small, flat: updateStairs.furnish })
     }
     if (start.mode === 'walk') await inTurns(arrival.grow(start), rest)
-    // Software never submits the offscreen street or room draws. On a
-    // phone the shared set still keeps street geometry out of later rooms.
+    const home = warmFlat && indoors.find(room => room.make === updateStairs.furnish)
+    const pet = home && surfacesOf([cats.prepareHome()])
+    if (pet) for (const mesh of pet) queue.add(mesh, () => 0)
+    // Software skips the offscreen street draws. On a phone the shared
+    // set still keeps street geometry out of later rooms.
     const streets = software ? null : surfacesOf([scene], known)
     // Keep these hidden for weather changes, outside the street uploads.
     // Without parallel compilation, do the work before the walk opens.
@@ -1028,6 +1034,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     for (const mesh of glass.children) queue.add(mesh, () => parallel ? 1 : 0)
     await meanwhile(Promise.all([queue.begin(), painting?.dry()]))
     await inTurns(sized(scene))
+    if (home) {
+      await inTurns(drawFirstRoom(renderer, scene, camera, home.surfaces.concat(pet)), rest, 8)
+      await drawn(gl, 20000)
+    }
     queue.finish()
     // Somebody above the town is going to set out from the last of these places.
     const eye = () => s.mode === 'walk' ? camera.position : arrival.destination ?? places.at(-1) ?? camera.position

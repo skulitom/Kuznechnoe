@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Object3D, Sphere, StaticDrawUsage, Vector3, WebGLRenderTarget } from 'three'
+import { BufferAttribute, BufferGeometry, Object3D, Sphere, StaticDrawUsage, Vector3, Vector4, WebGLRenderTarget } from 'three'
 import { inSlices } from './frameBudget.js'
 import { pendingPaint, strokesFor, strokesOf, unpainted } from './latePaint.js'
 import { alreadyDrawn } from './sameAgain.js'
@@ -410,6 +410,35 @@ export function portions(surfaces, most = 24, points = 12000, bytes = 512 * 1024
 function within(scene, object) {
   while (object && object !== scene) object = object.parent
   return !!object
+}
+
+// A software driver can defer most of its work until the first real
+// draw. Use one pixel of the canvas behind the loading screen so even
+// the colour format and multisampling match the walk. Restore the view
+// between batches in case the window changes size while loading.
+export function* drawFirstRoom(renderer, scene, camera, surfaces) {
+  const viewport = new Vector4(), scissor = new Vector4()
+  for (const part of portions(surfaces)) {
+    for (const strokes of part.flatMap(strokesOf)) yield* strokes
+    const target = renderer.getRenderTarget(), clipped = renderer.getScissorTest()
+    renderer.getViewport(viewport)
+    renderer.getScissor(scissor)
+    // Three rounds for setViewport but floors on a change of target.
+    const pixel = 1.01 / renderer.getPixelRatio()
+    try {
+      renderer.setRenderTarget(null)
+      renderer.setViewport(0, 0, pixel, pixel)
+      renderer.setScissor(0, 0, pixel, pixel)
+      renderer.setScissorTest(true)
+      drawPart(renderer, scene, camera, part, null)
+    } finally {
+      renderer.setViewport(viewport)
+      renderer.setScissor(scissor)
+      renderer.setScissorTest(clipped)
+      renderer.setRenderTarget(target)
+    }
+    yield
+  }
 }
 
 // Show the renderer nothing but these objects for one drawing, then put
