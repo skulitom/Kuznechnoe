@@ -9,8 +9,9 @@ export function groundMemory(s, snow, sand, { paths, branches, now = Date.now } 
   const stamped = new WeakMap()
   function pack(play) {
     return play.prints.map(p => {
-      if (!stamped.has(p)) stamped.set(p, Math.round(now() - 1000 * (play.time - p.born)))
-      return [Math.round(p.x * 1000), Math.round(p.z * 1000), Math.round(p.yaw * 1000), p.side, stamped.get(p)]
+      if (!stamped.has(p) || stamped.get(p).born !== p.born)
+        stamped.set(p, { born: p.born, at: Math.round(now() - 1000 * (play.time - p.born)) })
+      return [Math.round(p.x * 1000), Math.round(p.z * 1000), Math.round(p.yaw * 1000), p.side, stamped.get(p).at]
     })
   }
   function read(play, rows, limit, life) {
@@ -22,12 +23,13 @@ export function groundMemory(s, snow, sand, { paths, branches, now = Date.now } 
       if (age < 0 || age >= life || Math.abs(side) !== 1 ||
           x < bounds.west || x > bounds.east || z < bounds.north || z > bounds.south) continue
       const print = { x, z, yaw: turn / 1000, side, born: play.time - age }
-      stamped.set(print, at)
+      stamped.set(print, { born: print.born, at })
       prints.push(print)
     }
     play.replacePrints(prints.sort((a, b) => a.born - b.born))
   }
   function fresh() {
+    s.freshSnow = 0
     paths?.restore()
     branches?.restore()
     for (const play of [snow, sand]) {
@@ -39,10 +41,12 @@ export function groundMemory(s, snow, sand, { paths, branches, now = Date.now } 
     fresh,
     keep() {
       const winter = s.season === 3, play = winter ? snow : sand
-      return { broken: branches?.keep() ?? [], paths: paths?.keep() ?? [], winter, boots: pack(play), paws: pack(play.paws) }
+      return { powder: Math.round((s.freshSnow || 0) * 1000), broken: branches?.keep() ?? [], paths: paths?.keep() ?? [], winter, boots: pack(play), paws: pack(play.paws) }
     },
     restore(record) {
       fresh()
+      if (Number.isInteger(record?.powder) && record.powder >= 0 && record.powder <= 1000)
+        s.freshSnow = record.powder / 1000
       paths?.restore(record?.paths)
       branches?.restore(record?.broken)
       const winter = s.season === 3

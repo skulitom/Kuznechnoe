@@ -56,7 +56,7 @@ export function grassTrail(scene) {
     follow(s, active && !player.onRoof && !player.climbing, reduced)
     for (const p of others) follow(p, active && Math.hypot(p.x - s.x, p.z - s.z) < 16, reduced)
     // A short repaint after stopping lets the last stems spring back.
-    if (paths.step(s, active)) return true
+    if (paths.step(s, active && !(s.freshSnow > .55))) return true
     elapsed += dt
     if (!changed || count && elapsed < 1 / 24) return false
     elapsed = 0

@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { settleSnow, snowCoverGLSL } from '../src/snowCover.js'
+import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
 import * as T from 'three'
 import { grassTrail } from '../src/grassTrail.js'
 import { groundMemory } from '../src/groundMemory.js'
@@ -109,4 +111,47 @@ test('worn path storage is bounded and skips jumps, roads and malformed records'
   assert.deepEqual(paths.keep(), [])
   paths.restore(Array.from({ length: 5000 }, (_, i) => [i, 0, 3]))
   assert.equal(paths.keep().length, 2048)
+})
+
+test('snow settles, fills footprints, survives a reload and melts slowly without changing season', () => {
+  const { s, play, memory } = yard(3)
+  s.weather = 'snow'
+  play.step(.05)
+  s.x++
+  play.step(.1)
+  assert.ok(play.prints.length)
+  assert.ok(settleSnow(s, 24))
+  assert.equal(s.freshSnow, .5)
+  const kept = memory.keep()
+  memory.fresh()
+  assert.equal(s.freshSnow, 0)
+  memory.restore(kept)
+  assert.equal(s.freshSnow, .5)
+  settleSnow(s, 99)
+  assert.equal(s.freshSnow, 1)
+  play.step(40)
+  assert.equal(play.prints.length, 0)
+  s.weather = 'clear'
+  settleSnow(s, 40)
+  assert.ok(s.freshSnow > .7 && s.freshSnow < 1)
+  s.weather = 'rain'
+  settleSnow(s, 60)
+  assert.equal(s.freshSnow, 0)
+  assert.equal(s.season, 3)
+  memory.restore({ powder: 1001 })
+  assert.equal(s.freshSnow, 0)
+})
+
+test('the weather adds powder before lighting on ground and roads, leaving indoor surfaces alone', () => {
+  const climate = atmosphere(), outside = outdoorMaterials(climate)
+  for (const [key, expected] of [['terrain', true], ['unpaved', true], ['cabin', false], ['CITY_ASPHALT', true]]) {
+    const mat = new T.MeshLambertMaterial()
+    if (key === 'CITY_ASPHALT') mat.defines = { CITY_ASPHALT: 1 }
+    else mat.userData[key] = true
+    outside.prepare(mat)
+    const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+    mat.onBeforeCompile(shader)
+    assert.equal(shader.fragmentShader.includes(snowCoverGLSL), expected)
+    if (expected) assert.equal(shader.uniforms.freshSnow, climate.freshSnow)
+  }
 })

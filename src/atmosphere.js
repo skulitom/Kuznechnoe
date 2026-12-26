@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { snowCoverGLSL } from './snowCover.js'
 import { residentVertex, residentFragment } from './windowShadows.js'
 import { raining } from './conditions.js'
 import { aboard, datum } from './stationPlan.js'
@@ -32,6 +33,7 @@ const density = { clear: 0, overcast: 0, rain: 0.0046, thunderstorm: 0.0064, sno
 
 export function atmosphere(profiles, still = false) {
   return {
+    freshSnow: { value: 0 },
     sunRay: { value: new T.Vector3() },
     zenith: { value: new T.Color() },
     horizon: { value: new T.Color() },
@@ -93,6 +95,7 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   const cloudy = weather !== 'clear', mist = weather === 'mist'
   const rain = raining(weather), snow = weather === 'snow', storm = weather === 'thunderstorm'
   overcast.value = Number(cloudy)
+  uniforms.freshSnow.value = state.freshSnow || 0
   uniforms.sunRay.value.set(...hour.sun).normalize()
   uniforms.zenith.value.setRGB(...hour.sky)
   uniforms.daylight.value.setRGB(...hour.tint)
@@ -304,6 +307,8 @@ export function outdoorMaterials(uniforms, misty = true) {
           return
         }
         Object.assign(shader.uniforms, uniforms)
+        if (terrain || paving || unpaved) shader.fragmentShader = 'uniform float freshSnow;\n' +
+          shader.fragmentShader.replace('#include <lights_fragment_begin>', snowCoverGLSL + '\n#include <lights_fragment_begin>')
         const attribute = terrain ? 'streetLight' : streetLens ? 'lens' : null
         if (attribute) shader.vertexShader =
           'attribute float ' + attribute + '; varying float vLamp;\n' +

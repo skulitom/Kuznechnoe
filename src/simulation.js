@@ -1,3 +1,4 @@
+import { settleSnow } from './snowCover.js'
 import { powered } from './powerCut.js'
 import { mouthful } from './foragePlan.js'
 import { eatTime, throwTime } from './forage.js'
@@ -27,6 +28,7 @@ export function simulation(game, page) {
     friends.update(dt, now)
     page.syncSleep(friends.question)
     if (game.stirWater(dt, time)) dirty = true
+    if (settleSnow(s, dt) && scene()) dirty = true
     const schedule = friends.schedulesBlasts
     if (game.storm.step(dt, schedule) && scene()) dirty = true
     const lit = powered(s)

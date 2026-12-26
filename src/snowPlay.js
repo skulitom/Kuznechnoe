@@ -288,6 +288,10 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     return ball.age > 5
   }
   function step(dt, other, cats) {
+    // Fresh flakes fill old impressions faster, independently of
+    // snowball flight, sparkler timing and the walker's stride.
+    if (s.weather === 'snow' && s.season === 3)
+      for (const track of [prints, paws.prints]) for (const p of track) p.born -= 4 * dt
     const pawed = paws.step(dt, cats)
     const burning = !!s.sparkTime
     if (s.reaching && (s.mode !== 'walk' || s.swimming || player.climbing || s.wave)) releaseSparkler()
