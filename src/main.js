@@ -241,6 +241,7 @@ import { splashWatch } from './splash.js'
 import { oldWest } from './hikePlan.js'
 import { oldEast, oldNorth, oldSouth } from './outskirts.js'
 import { captureMouse, mouseLook, walkLens, widen } from './mouseLook.js'
+import { touchWalk } from './touchWalk.js'
 import { notches, turnOf } from './wheel.js'
 import { atlas } from './atlas.js'
 import { mapGuide } from './mapGuide.js'
@@ -508,7 +509,8 @@ function dialog(html, kind = '') {
     a.rel = 'noopener noreferrer'
   }
   el('dismiss').onclick = () => modal.close()
-  keys.clear()
+  // Help and settings can also open during a drag or a held touch.
+  releaseControls?.()
   if (!modal.open) modal.showModal()
   syncWalkKeyboard()
   modal.scrollTop = 0
@@ -2814,10 +2816,9 @@ function syncAim(cat) {
 }
 
 function navigate() {
-  const fingers = new Map(), stick = el('joystick')
-  let pan = false,
-    joy = [0, 0]
-  let sparkPointer, stickPointer
+  const fingers = new Map()
+  const touch = touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand })
+  let pan = false, sparkPointer
   // A held thumb or drag belongs to the view where it started.
   releaseControls = () => {
     sparkPointer = undefined
@@ -2826,14 +2827,13 @@ function navigate() {
     tosses?.cancel()
     look.reset()
     keys.clear()
-    letStickGo()
+    touch.release()
     player.stop()
     for (const f of fingers.values()) clearTimeout(f.chews)
     fingers.clear()
     dirty = true
   }
   function showPanel(html, kind) {
-    releaseControls()
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
@@ -3157,87 +3157,12 @@ function navigate() {
     if (s.mode === 'map') map.onwheel(e)
   }
   el('belt').onwheel = canvas.onwheel
-  function joystick(e) {
-    const b = stick.getBoundingClientRect()
-    let x = e.clientX - b.x - b.width / 2,
-      y = e.clientY - b.y - b.height / 2,
-      k = Math.max(31, hypot(x, y))
-    joy = [x / k, y / k]
-    // Past the rim of the stick the walk turns into a run. Coming back needs a
-    // little more, so a thumb resting on the rim does not flicker.
-    const rim = b.width / 2, runs = hypot(x, y) > rim * (keys.has('stickRun') ? .95 : 1.15)
-    keys[runs ? 'add' : 'delete']('stickRun')
-    stick.classList.toggle('run', runs)
-    const out = runs ? rim * .86 : 31
-    stick.firstChild.style.transform = 'translate(' + joy[0] * out + 'px,' + joy[1] * out + 'px)'
-  }
-  function letStickGo() {
-    if (stickPointer == null) return
-    if (stick.hasPointerCapture(stickPointer)) stick.releasePointerCapture(stickPointer)
-    stickPointer = null
-    joy = [0, 0]
-    keys.delete('stickRun')
-    stick.classList.remove('run')
-    stick.firstChild.style.transform = ''
-  }
-  stick.onpointerdown = (e) => {
-    if (stickPointer != null) return
-    stickPointer = e.pointerId
-    stick.setPointerCapture(e.pointerId)
-    joystick(e)
-  }
-  stick.onpointermove = (e) => {
-    if (!modal.open && e.pointerId === stickPointer) joystick(e)
-  }
-  stick.onlostpointercapture = (e) => {
-    if (e.pointerId === stickPointer) letStickGo()
-  }
-  // Low for as long as the thumb stays, or after a tap until the next one, so that both thumbs are
-  // free to creep about.
-  let thumb = false, stay = false, tapped = 0, swam = false
-  el('duck').onpointerdown = (e) => {
-    e.preventDefault()
-    e.currentTarget.setPointerCapture(e.pointerId)
-    thumb = true
-    tapped = keys.has('touchCrouch') || s.climb || s.hang ? -Infinity : e.timeStamp
-    keys.add('touchCrouch')
-  }
-  el('duck').onlostpointercapture = (e) => {
-    thumb = false
-    stay = e.timeStamp - tapped < 250
-  }
-  el('duck').onclick = (e) => {
-    if (e.detail) return
-    stay = !keys.has('touchCrouch') && !s.climb && !s.hang
-    keys.add('touchCrouch')
-  }
   function jumpOrStand() {
     if (s.seat?.tub || inBed()) player.toggleSeat(friends.others)
     else if (s.seat) interact()
     else if (!belaying?.clings()) player.jump()
     syncJump()
   }
-  // What the button says. Only the one beside it lets go.
-  function pressJump() {
-    if (s.hang) interact()
-    else if (grasp() !== 'still') {
-      stay = false
-      jumpOrStand()
-    }
-  }
-  el('jump').onpointerdown = (e) => {
-    e.preventDefault()
-    if (paddling()) {
-      e.currentTarget.setPointerCapture(e.pointerId)
-      keys.add('swimFast')
-    } else pressJump()
-  }
-  el('jump').onlostpointercapture = () => keys.delete('swimFast')
-  el('jump').onclick = (e) => {
-    if (!e.detail) pressJump()
-  }
-  // Both are held down for a while, which is not a call for the browser's own menu.
-  el('duck').oncontextmenu = el('jump').oncontextmenu = (e) => e.preventDefault()
   el('shopDoor').onclick = interact
   el('shopDoor').oncontextmenu = e => {
     if (!nearSet()) return
@@ -3592,8 +3517,8 @@ function navigate() {
     readPad(dt)
     if (route || modal.open) return
     const { x: across, z: along, turn } = keys.sample(dt)
-    let x = across + joy[0] + pad.move[0]
-    let z = along + joy[1] + pad.move[1]
+    let x = across + touch.move[0] + pad.move[0]
+    let z = along + touch.move[1] + pad.move[1]
     const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
     if (turn) {
       s.yaw += turn * dt
@@ -3637,10 +3562,7 @@ function navigate() {
       teacher.step(dt, x, z, fast, duck)
       if (!bag.earned.has('train') && aboard(s.x, s.z) && !player.onRoof) bag.unlock('train')
       if (climbing.step(dt)) dirty = true
-      // The walker has felt even the shortest tap by now. Whoever creeps into deep water does not want
-      // to go straight to the bottom.
-      if (!thumb && (!stay || s.climb || s.hang || s.seat || s.swimming && !swam)) keys.delete('touchCrouch')
-      swam = !!s.swimming
+      touch.stepped()
       if (syncJump.shown !== thumbs()) syncJump()
       if (s.swimming) bag.unlock('swim')
       outing.step(dt)

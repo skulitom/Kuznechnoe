@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { touchWalk } from '../src/touchWalk.js'
+import { WalkKeys } from '../src/walkKeys.js'
+import { element } from './pageParts.mjs'
+
+function button() {
+  const node = element()
+  node.setPointerCapture = id => { node.held = id }
+  node.hasPointerCapture = id => node.held === id
+  node.releasePointerCapture = id => {
+    assert.equal(node.held, id)
+    node.held = null
+  }
+  node.down = (pointerId, timeStamp = 0) => node.onpointerdown({ pointerId, timeStamp, preventDefault() {}, clientX: 80, clientY: 90 })
+  node.up = (pointerId, timeStamp = 0) => {
+    node.releasePointerCapture(pointerId)
+    node.onlostpointercapture({ pointerId, timeStamp })
+  }
+  return node
+}
+
+function controls() {
+  const joystick = button(), duck = button(), jump = button()
+  joystick.firstChild = element()
+  joystick.getBoundingClientRect = () => ({ x: 30, y: 40, width: 100, height: 100 })
+  joystick.drag = (pointerId, x, y) => joystick.onpointermove({ pointerId, clientX: 80 + x, clientY: 90 + y })
+  const keys = new WalkKeys(), modal = { open: false }, s = {}, actions = []
+  const touch = touchWalk({
+    el: id => ({ joystick, duck, jump })[id], modal, keys, s,
+    paddling: () => s.swimming, grasp: () => s.grasp,
+    interact: () => actions.push('interact'), jumpOrStand: () => actions.push('jump'),
+  })
+  return { stick: joystick, duck, jump, touch, keys, modal, s, actions }
+}
+
+test('only the steering thumb moves the stick, and the rim holds a run until it comes back inside', () => {
+  const { stick, touch, keys, modal } = controls()
+  stick.down(0)
+  stick.drag(0, 15.5, 0)
+  assert.deepEqual(touch.move, [.5, 0])
+  stick.down(1)
+  stick.drag(1, 0, -80)
+  assert.deepEqual(touch.move, [.5, 0])
+  for (const [distance, running] of [[54, false], [60, true], [50, true], [47, false]]) {
+    stick.drag(0, 0, -distance)
+    assert.deepEqual(touch.move, [0, -1])
+    assert.equal(keys.has('stickRun'), running)
+    assert.equal(stick.classList.contains('run'), running)
+  }
+  modal.open = true
+  stick.drag(0, -60, 0)
+  assert.deepEqual(touch.move, [0, -1])
+  stick.up(0)
+  assert.deepEqual(touch.move, [0, 0])
+  assert.equal(stick.firstChild.style.transform, '')
+})
+
+test('a tap locks crouch, a second tap stands, and a hold lasts only through the last step', () => {
+  const { duck, touch, keys } = controls()
+  const low = () => keys.has('touchCrouch')
+  duck.down(1)
+  duck.up(1, 249)
+  touch.stepped()
+  assert.ok(low())
+  duck.down(2)
+  duck.up(2, 20)
+  assert.ok(low())
+  touch.stepped()
+  assert.ok(!low())
+  duck.down(3)
+  touch.stepped()
+  assert.ok(low())
+  duck.up(3, 250)
+  touch.stepped()
+  assert.ok(!low())
+  duck.down(4)
+  duck.onpointercancel({ pointerId: 4 })
+  duck.up(4, 30)
+  touch.stepped()
+  assert.ok(!low())
+})
+
+test('entering water clears a crouch, then a tap dives and holding jump swims faster', () => {
+  const { duck, jump, keys, s, touch } = controls()
+  duck.onclick({ detail: 0 })
+  touch.stepped()
+  assert.ok(keys.has('touchCrouch'))
+  s.swimming = true
+  touch.stepped()
+  assert.ok(!keys.has('touchCrouch'))
+  duck.down(1)
+  duck.up(1, 80)
+  touch.stepped()
+  assert.ok(keys.has('touchCrouch'))
+  jump.down(2)
+  assert.ok(keys.has('swimFast'))
+  jump.up(2)
+  assert.ok(!keys.has('swimFast'))
+})
+
+test('jump stands the walker, waits on a wall, and pulls up while hanging', () => {
+  const { duck, jump, keys, s, touch, actions } = controls()
+  duck.onclick({ detail: 0 })
+  jump.down(1)
+  jump.onclick({ detail: 1 })
+  touch.stepped()
+  assert.ok(!keys.has('touchCrouch'))
+  s.grasp = 'still'
+  jump.down(2)
+  s.hang = true
+  jump.onclick({ detail: 0 })
+  assert.deepEqual(actions, ['jump', 'interact'])
+})
+
+test('leaving releases every captured thumb and delayed releases cannot cancel new presses', () => {
+  const { stick, duck, jump, keys, touch, s } = controls()
+  s.swimming = true
+  stick.down(1)
+  stick.drag(1, 0, 60)
+  duck.down(2)
+  jump.down(3)
+  touch.release()
+  assert.deepEqual([stick.held, duck.held, jump.held], [null, null, null])
+  assert.equal(keys.size, 0)
+  assert.ok(!stick.classList.contains('run'))
+  stick.drag(1, 80, 0)
+  assert.deepEqual(touch.move, [0, 0])
+  stick.down(4)
+  stick.drag(4, -80, 0)
+  duck.down(5)
+  jump.down(6)
+  stick.onlostpointercapture({ pointerId: 1 })
+  duck.onlostpointercapture({ pointerId: 2, timeStamp: 300 })
+  jump.onlostpointercapture({ pointerId: 3 })
+  touch.stepped()
+  assert.deepEqual(touch.move, [-1, 0])
+  assert.ok(keys.has('stickRun') && keys.has('touchCrouch') && keys.has('swimFast'))
+})
