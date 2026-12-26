@@ -2,25 +2,17 @@ import { copyFile, readFile, readdir, writeFile, unlink, mkdir } from 'node:fs/p
 import { existsSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { places } from '../src/places.js'
-import { basename, dirname, join } from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { basename, join } from 'node:path'
+import { assetCache, print } from './assetCache.mjs'
 import sharp from 'sharp'
-import { layouts, pack, unpack } from '../src/dataPack.js'
+import { packGeo } from './packedData.mjs'
 import { downloads } from '../src/downloads.js'
 import { landscapeTextures, paints, maskPath, masks, pieceAt, pieces, townTextures, texturePath } from '../src/sceneAssets.js'
-
-// Check the actual round trip on each build.
-export function packData(name, input) {
-  const packed = pack(name, input)
-  if (!input.equals(Buffer.from(unpack(name, packed)))) throw new Error('Round trip failed: ' + name)
-  return gzipSync(packed, { level: 9 })
-}
 
 // Pictures packed by tools/pack_pictures.mjs, as long as nobody has changed the
 // originals since, or put a part on a wall that is not kept in the packed one.
 // Any other is served whole, as WebP, until it is packed again. `used` tells
 // which parts the walls need now.
-const print = file => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16)
 export const original = (name, root = 'public') => join(root, texturePath(name, false))
 export const packedPath = (name, root = '.') => join(root, 'packed', basename(texturePath(name, true, [name])))
 export const bits = cells => Buffer.from(Array.from({ length: Math.ceil(cells.length / 8) }, (_, i) => cells.slice(8 * i, 8 * i + 8).reduce((byte, one, j) => byte | one << j, 0)))
@@ -93,41 +85,17 @@ export async function leaves(source) {
   return sharp(data, { raw: info }).webp({ quality: 76, alphaQuality: 100 })
 }
 
-// One entry per output, even after many edits. The first 32 bytes check the
-// recipe, input and encoded bytes together, so a partial write is a miss too.
-export async function imageCache(directory, recipe) {
-  await mkdir(directory, { recursive: true })
-  return async (source, output, encode) => {
-    // A gallery preview and a full texture can both be called terraces.webp.
-    const name = basename(dirname(output)) + '-' + basename(output)
-    const file = join(directory, name + '.bin')
-    const input = await readFile(source)
-    const key = createHash('sha256').update(JSON.stringify([recipe, name, input.length])).update(input)
-    const digest = bytes => key.copy().update(bytes).digest()
-    const saved = await readFile(file).catch(error => {
-      if (error.code !== 'ENOENT') throw error
-    })
-    let bytes = saved?.subarray(32)
-    if (!saved || !saved.subarray(0, 32).equals(digest(bytes))) {
-      bytes = await encode(input)
-      await writeFile(file, Buffer.concat([digest(bytes), bytes]))
-    }
-    await writeFile(output, bytes)
-  }
-}
-
 export async function pagesAssets(dir, packed) {
-  const image = await imageCache('.cache/webp', [sharp.versions, print('tools/pagesAssets.mjs'), print('src/sceneAssets.js')])
-  for (const name in layouts) {
-    const stem = join(dir, 'geo', name)
-    await writeFile(stem + '.packed.bin', packData(name, await readFile(stem + '.bin')))
-  }
+  await packGeo(dir)
+  const image = await assetCache('.cache/webp', [sharp.versions, print('tools/pagesAssets.mjs'), print('src/sceneAssets.js')])
   // The maps of the land keep every pixel.
   for (const name of masks) {
     const source = join(dir, maskPath(name, false)), output = join(dir, maskPath(name, true))
-    await image(source, output, input => sharp(input).webp({ lossless: true, exact: true, quality: 100, effort: 6 }).toBuffer())
-    const [before, after] = await Promise.all([source, output].map(file => sharp(file).removeAlpha().toColourspace('srgb').raw().toBuffer()))
-    if (!before.equals(after)) throw new Error('Round trip failed: ' + name)
+    const pixels = bytes => sharp(bytes).removeAlpha().toColourspace('srgb').raw().toBuffer()
+    await image(source, output, input => sharp(input).webp({ lossless: true, exact: true, quality: 100, effort: 6 }).toBuffer(), async (input, bytes) => {
+      const [before, after] = await Promise.all([pixels(input), pixels(bytes)])
+      if (!before.equals(after)) throw new Error('Round trip failed: ' + name)
+    })
     await unlink(source)
   }
   for (const name in pieces) {

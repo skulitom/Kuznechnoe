@@ -5,9 +5,13 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
+import { unpack } from '../src/dataPack.js'
 import { downloads } from '../src/downloads.js'
 import { holdScripts } from '../src/pageVersion.js'
-import { firstFiles, imageCache, markFiles, markOf } from './pagesAssets.mjs'
+import { firstFiles, markFiles, markOf } from './pagesAssets.mjs'
+import { assetCache } from './assetCache.mjs'
+import { packGeo } from './packedData.mjs'
 import { cachedWalls } from './wallCache.mjs'
 import { parts } from '../vite.config.js'
 
@@ -44,13 +48,16 @@ test('builds reuse only intact images made from the same input with the same rec
   const cache = join(root, 'cache'), source = join(root, 'terraces.jpg')
   const texture = join(root, 'textures/terraces.webp'), preview = join(root, 'previews/terraces.webp')
   for (const dir of ['textures', 'previews']) mkdirSync(join(root, dir))
-  let calls = 0
+  let calls = 0, checks = 0
   async function build(recipe = 'first') {
-    const image = await imageCache(cache, recipe)
+    const image = await assetCache(cache, recipe)
     for (const output of [texture, preview]) {
       await image(source, output, input => {
         calls++
         return Buffer.from([recipe, output, input].join(' '))
+      }, (input, bytes) => {
+        checks++
+        assert.equal(bytes.toString(), [recipe, output, input].join(' '))
       })
       assert.equal(readFileSync(output, 'utf8'), [recipe, output, readFileSync(source)].join(' '))
     }
@@ -60,6 +67,7 @@ test('builds reuse only intact images made from the same input with the same rec
   rmSync(texture)
   await build()
   assert.equal(calls, 2)
+  assert.equal(checks, 4, 'cache hits run the same checks as new encodings')
   writeFileSync(join(cache, readdirSync(cache)[0]), 'truncated')
   await build()
   assert.equal(calls, 3)
@@ -69,6 +77,23 @@ test('builds reuse only intact images made from the same input with the same rec
   await build('second')
   assert.equal(calls, 7)
   assert.equal(readdirSync(cache).length, 2)
+})
+
+test('a fresh build directory restores packed geography and picks up edited heights', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'geography-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const inputs = { height: Buffer.alloc(8), trees: Buffer.alloc(6), greens: Buffer.alloc(5), stonemason: Buffer.alloc(4) }
+  for (const build of ['first', 'second', 'edited']) {
+    const dir = join(root, build), geo = join(dir, 'geo')
+    mkdirSync(geo, { recursive: true })
+    if (build === 'edited') inputs.height[2] = 23
+    for (const name in inputs) writeFileSync(join(geo, name + '.bin'), inputs[name])
+    await packGeo(dir, join(root, 'cache'))
+    for (const name in inputs) {
+      const packed = readFileSync(join(geo, name + '.packed.bin'))
+      assert.deepEqual(Buffer.from(unpack(name, gunzipSync(packed))), inputs[name], name)
+    }
+  }
 })
 
 test('the wall scan survives only while the town, terrain and scanner stay the same', async t => {
