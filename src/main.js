@@ -24,6 +24,7 @@ import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
 import { gamepad, plugged } from './gamepad.js'
+import { WalkKeys } from './walkKeys.js'
 import { shown, tune, tuning, tuningSheet } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { sledPlay } from './sledding.js'
@@ -383,7 +384,7 @@ let route = null,
   lastFrame = 0,
   toastTimer,
   stripScroll = 0
-const keys = new Set()
+const keys = new WalkKeys()
 const ctrlHeld = () => keys.has('ctrlLeft') || keys.has('ctrlRight')
 // Windowed browsers may handle Ctrl+(Shift+)W before the page gets KeyW.
 // Only ask about leaving while the player is holding the crouch modifier.
@@ -3449,7 +3450,8 @@ function navigate() {
     }
     if (movement.includes(k)) {
       e.preventDefault()
-      keys.add(k)
+      if (s.mode === 'walk' && k !== 'shift' && !e.repeat) keys.press(k, e.timeStamp)
+      else keys.add(k)
       if (s.mode === 'walk' && menuOpen()) {
         closeMenus()
         document.activeElement?.blur()
@@ -3460,7 +3462,7 @@ function navigate() {
   // that. A jump has to stop it, because Firefox would press the button as well.
   let taken = false
   addEventListener('keydown', e => { if (e.key === ' ') taken = e.defaultPrevented })
-  window.onkeyup = (e) => keys.delete(keyName(e)) || e.key === ' ' && !taken
+  window.onkeyup = (e) => keys.release(keyName(e), e.timeStamp) || e.key === ' ' && !taken
   const poll = gamepad()
   let pad = poll()
   // In a panel the D-pad goes from button to button by where they are on the screen.
@@ -3590,9 +3592,9 @@ function navigate() {
   return (dt) => {
     readPad(dt)
     if (route || modal.open) return
-    let x = +keys.has('d') - keys.has('a') + keys.has('arrowright') - keys.has('arrowleft') + joy[0] + pad.move[0]
-    let z = +keys.has('s') - keys.has('w') + keys.has('arrowdown') - keys.has('arrowup') + joy[1] + pad.move[1]
-    const turn = Number(keys.has('j')) - Number(keys.has('l'))
+    const { x: across, z: along, turn } = keys.sample(dt)
+    let x = across + joy[0] + pad.move[0]
+    let z = along + joy[1] + pad.move[1]
     const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
     if (turn) {
       s.yaw += turn * dt
