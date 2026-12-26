@@ -30,6 +30,10 @@ export const variationGLSL = `float variationOf(float w){return w<1.5?max(0.,w):
   float slimSpray(float w){return w<-4.5?.52:1.;}
 `
 
+// Plans of streets and yards give a tree by the height of its crown and by how far that is above the ground.
+// It comes whole from the forest, trunk, roots and branches in one. Needles that begin high up are those of a pine.
+export const wholeTree = (x, z, h, k, lift) => [x, z, h + lift, k < 0 && lift > .5 ? -4 : k]
+
 // Leaf clusters shed their leaves in winter and keep their twigs, without growing
 // a second bare trunk. `hold` is the height of the branch end above y, in cluster heights.
 // Callers still draw a variation, so that everything planted after them stays where it was.

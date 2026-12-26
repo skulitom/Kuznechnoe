@@ -1,4 +1,5 @@
 import { readGrip, writeGrip, writePress } from './gripPlan.js'
+import { codeMark } from './gameMode.js'
 import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
 import { longestCut } from './powerCut.js'
@@ -16,6 +17,7 @@ import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './
 import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
+import { readCue } from './nearbySound.js'
 import { food, foodIds, isDish, isRest, mealTime } from './foodPlan.js'
 import { isSkewer } from './firePlan.js'
 import { readLine, rodId, writeLine } from './fishPlan.js'
@@ -32,7 +34,7 @@ import { tired } from './climbPlay.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
-const ticket = /^K1-([a-f0-9]{32})-([a-f0-9]{32})$/
+const ticket = /^K[12]-([a-f0-9]{32})-([a-f0-9]{32})$/
 const nonce = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
 export function invitation(text) {
@@ -328,7 +330,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSign, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, clock,
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, clock,
   // Most people just close the tab. After so long without the host, the friend with the lowest
   // number leads on, and after a quarter as long again the next one.
   calm = 25000 }) {
@@ -499,7 +501,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // Somebody who takes over the walk, or gives it up to a friend, has not left it.
     if (!before?.along) end()
     const host = before ? before.host : !code
-    const pass = invitation(code || 'K1-' + nonce() + '-' + nonce())
+    const pass = invitation(code || codeMark() + nonce() + '-' + nonce())
     if (!pass) return end('invalid')
     const r = (room = { host, code: pass.code, slot: before?.slot ?? 0, me: before?.me ?? nonce(), links: new Map(), tvRequests: new Map(), lastTry: 0, tries: 0,
       faces: readFaces(before?.faces) ?? readFaces(plain), term: readTerm(before?.term), seen: new Set(), missing: new Set(), due: 0, ticked: Date.now(), waited: 0, asked: 0,
@@ -967,6 +969,20 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           r.nextBlast = Date.now() + blastCooldown * 1000
           if (host) broadcast('blast', source)
           onBlast?.()
+          return
+        }
+        // A step can coincide with a bite. Limit bursts independently for
+        // each walker, including guests arriving through the same host.
+        if (data.startsWith('cue ')) {
+          if (!link.ready) return
+          const cue = readCue(data.slice(4))
+          if (!cue) return
+          const key = source + (cue.surface ? 'feet' : 'hands'), now = Date.now()
+          link.cues ??= new Map()
+          if (now < (link.cues.get(key) ?? 0)) return
+          link.cues.set(key, now + (cue.surface ? 140 : 80))
+          if (host) broadcast(data, source)
+          onSound?.(cue, number(source))
           return
         }
         // Only the host sees to it that nobody does these too often. What it let
@@ -1608,6 +1624,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       broadcast('blast')
     },
     wave: () => broadcast('wave'),
+    sound: cue => broadcast('cue ' + cue),
     say: text => broadcast('say ' + cleanWords(text), 0, true),
     sign: (what, to) => broadcast('sign ' + what + (to === undefined ? '' : ' ' + to), 0, true),
     get slot() { return number(room?.slot ?? 0) },

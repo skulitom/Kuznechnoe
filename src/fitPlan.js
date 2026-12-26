@@ -1,3 +1,4 @@
+import { story } from './gameMode.js'
 import { deckId } from './tapeList.js'
 
 // A part goes into a thing, and the two are one tool from then on: one thing in the hand, with a
@@ -9,8 +10,8 @@ const { cos, hypot, max, min, atan2 } = Math
 export const fitIds = ['ferrit', 'katushka', 'dinamik']
 // What a part makes of the thing it goes into. `far` is how many metres away the aerial still hears
 // each kind of sender, and `beam` that it hears best straight ahead. `loud` is how much louder a
-// tape plays, and `wide` how much farther away.
-const receiver = { name: ['Приёмник', 'Receiver'], ask: ['приёмник', 'receiver'] }
+// tape plays, and `wide` how much farther away. What belongs to the `plot` fits only in the story.
+const receiver = { plot: true, name: ['Приёмник', 'Receiver'], ask: ['приёмник', 'receiver'] }
 export const tools = {
   [deckId]: {
     ferrit: { ...receiver, far: { call: 1400, stone: 140, bin: 9 }, beam: true },
@@ -20,7 +21,7 @@ export const tools = {
 }
 // The number of a part that goes into a thing, or nothing if it does not fit.
 export function fitting(host, part) {
-  return Object.hasOwn(tools[host] ?? {}, part ?? '') ? fitIds.indexOf(part) : undefined
+  return Object.hasOwn(tools[host] ?? {}, part ?? '') && (story() || !tools[host][part].plot) ? fitIds.indexOf(part) : undefined
 }
 // What a thing has become with the part number `fit` in it.
 export const toolOf = (host, fit) => tools[host]?.[fitIds[fit]]

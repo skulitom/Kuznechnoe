@@ -245,6 +245,18 @@ test('lamps, poles and the legs of pylons stop a person like trunks', async () =
   assert.deepEqual(wood.posts, [10, 12, 20, .15])
 })
 
+// A trunk that is modelled by itself would stick out of the one that comes with the tree. `rootedApart` leaves
+// out a tree that chance puts there, but a plan that gives both would lose its tree.
+test('no whole tree is planted on a trunk that the town models itself', async () => {
+  await photographed
+  const cells = new Map(), key = (x, z) => Math.floor(x) * 8192 + Math.floor(z)
+  for (let i = 0; i < posts.length; i += 4) cells.set(key(posts[i], posts[i + 2]), [...cells.get(key(posts[i], posts[i + 2])) ?? [], [posts[i], posts[i + 2]]])
+  const whole = planted.filter(([, , h, k, lift, crowns]) => h > 3 && k < 4 && !crowns)
+  const twice = whole.filter(([x, z]) => [-1, 0, 1].some(i => [-1, 0, 1].some(j => cells.get(key(x + i, z + j))?.some(([a, b]) => Math.hypot(a - x, b - z) < .02))))
+  assert.ok(whole.length > 2000, `${whole.length}`)
+  assert.ok(twice.length < 3, JSON.stringify(twice))
+})
+
 test('nothing can be seen through a house that hides what is behind it', async () => {
   await photographed
   const listed = JSON.parse(readFileSync('src/solidHouses.json', 'utf8')), known = new Set(JSON.parse(readFileSync('public/geo/town.json', 'utf8')).buildings.map(([id]) => String(id)))

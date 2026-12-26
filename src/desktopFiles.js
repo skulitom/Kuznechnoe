@@ -1,7 +1,7 @@
+import { ownKey } from './gameMode.js'
 import { tr } from './language.js'
 
 // Notes and drawings from the study computer stay in this browser.
-const key = 'kuznechnoe.computer.v1'
 const longest = 60000, most = 60
 
 const starters = () => [
@@ -18,6 +18,7 @@ const sound = file => file && Number.isInteger(file.id) && typeof file.name === 
 export const tidyName = name => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim().slice(0, 40)
 
 export function fileStore(storage = () => localStorage) {
+  const key = ownKey('computer.v1')
   let files, best = {}, background = null
   try {
     const saved = JSON.parse(storage().getItem(key))

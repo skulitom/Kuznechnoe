@@ -211,7 +211,7 @@ function roadside({ H, frame, rod, cable, plants }) {
     previous = (u, y, v) => p(i ? u : u - 1.04, y, v)
   }
   plants.trees.push(...vergeTrees)
-  for (const [x, z, h] of vergePines) roadsidePine({ H, frame, rod, plants }, x, z, h, x)
+  for (const [x, z, h] of vergePines) roadsidePine(plants, x, z, h)
   // Interrupted belts of low scrub leave the door and the north drive open.
   for (const [cx, cz, w, d, h] of [
     [1591, -45.33, 8.5, 1.41, 1.62],

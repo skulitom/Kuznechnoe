@@ -30,7 +30,7 @@ def visit(context, at=desk, code=None):
             req.fulfill(path=file)
         p.route('https://example.test/Kuznechnoe/**', built)
     # An invitation leads to the published page, so only its code is used.
-    p.goto(base + ('?lang=en#' + code if code else '?lang=en&season=summer&time=daytime&sky=clear#walk=' + at), timeout=120000)
+    p.goto(base + ('?lang=en#' + code if code else '?lang=en&game=tuesday&season=summer&time=daytime&sky=clear#walk=' + at), timeout=120000)
     p.wait_for_selector('#loading', state='detached', timeout=120000)
     return p
 
@@ -66,7 +66,7 @@ def in_hand(p, item):
 def browser(pw):
     b = pw.chromium.launch(channel='chrome', headless=True, args=['--mute-audio', '--disable-background-timer-throttling'])
     c = b.new_context(viewport={'width': 1120, 'height': 695})
-    c.add_init_script(f"localStorage['kuznechnoe.pocket.v1'] ??= JSON.stringify({json.dumps(bag)})")
+    c.add_init_script(f"localStorage['kuznechnoe.tuesday.pocket.v1'] ??= JSON.stringify({json.dumps(bag)})")
     return b, c
 
 
@@ -93,7 +93,7 @@ def alone(pw):
     until(p, "m.fit==='ferrit'&&!m.stage&&m.by===null")
     p.wait_for_timeout(500)
     shot(p, 'on-the-desk')
-    assert 'ferrit' not in p.evaluate("Object.keys(JSON.parse(localStorage['kuznechnoe.pocket.v1']).food)")
+    assert 'ferrit' not in p.evaluate("Object.keys(JSON.parse(localStorage['kuznechnoe.tuesday.pocket.v1']).food)")
     # It is one thing to carry, with its own name.
     in_reach = state(p)['music']['offer']
     p.keyboard.press('e') if in_reach == 'take' else p.evaluate("location.hash='walk=" + desk.replace(',40,', ',30,') + "'")
@@ -188,7 +188,7 @@ def friends(pw):
     host.keyboard.press('e')
     for p in (host, guest):
         until(p, "m.fit==='katushka'&&m.by===null&&!m.stage")
-    parts = lambda p: p.evaluate("JSON.parse(localStorage['kuznechnoe.pocket.v1']).food.ferrit??0")
+    parts = lambda p: p.evaluate("JSON.parse(localStorage['kuznechnoe.tuesday.pocket.v1']).food.ferrit??0")
     assert (parts(host), parts(guest)) == (2, 0), (parts(host), parts(guest))
     b1.close()
     b2.close()

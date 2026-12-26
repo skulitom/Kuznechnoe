@@ -83,6 +83,8 @@ import {
   Sunset,
   MoonStar,
   TreePine,
+  Trees,
+  AlarmClock,
   CircleOff,
   Leaf,
   Sprout,
@@ -137,6 +139,7 @@ import {
   Rocket,
   Bird,
 } from 'lucide'
+import { handCue } from './nearbySound.js'
 import { walkAmbience, indoors } from './ambience.js'
 import { quarryEvents } from './quarry.js'
 import { thunderstorm } from './thunderstorm.js'
@@ -150,6 +153,8 @@ import { eyelids } from './eyelids.js'
 import { cassettes, readDeck } from './tapePlan.js'
 import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
+import { enterGame, game, games, story } from './gameMode.js'
+import { bedside } from './flatSeats.js'
 import { markAt } from './rockShip.js'
 import { tapeSpots } from './tapeSpots.js'
 import { sprayPaint } from './spray.js'
@@ -541,7 +546,7 @@ function gallery(p, i = 0) {
 }
 function pageLanguage() {
   document.documentElement.lang = english ? 'en' : 'ru'
-  document.title = tr('Кузнечное · Прогулка в 3D', 'Kuznechnoe · 3D explorer')
+  document.title = story() ? tr('Снова вторник · Кузнечное', 'Tuesday Again · Kuznechnoe') : tr('Кузнечное · Прогулка в 3D', 'Kuznechnoe · 3D explorer')
   // Search engines list one page per language, not one per walk or season.
   let main = $('link[rel=canonical]')
   if (!main) {
@@ -567,7 +572,7 @@ function pageLanguage() {
   syncJump()
   $('footer a').textContent = tr('© Участники OpenStreetMap', '© OpenStreetMap contributors')
   if (el('loading')) {
-    $('#loading b').textContent = t('Kuznechnoe')
+    $('#loading b').textContent = story() ? tr('Снова вторник', 'Tuesday Again') : t('Kuznechnoe')
     $('#loading span').textContent = tr('Загружаем посёлок…', 'Loading the landscape…')
     $('#loading [role=progressbar]').setAttribute('aria-label', tr('Загрузка', 'Loading'))
   }
@@ -627,6 +632,8 @@ function openMenu(id) {
     el(button).setAttribute('aria-expanded', String(button === id))
   }
   if (id === 'season') world?.prepareSeasons()
+  // On a walk with friends it is the game of whoever invited them.
+  for (const b of el('settingsMenu').querySelectorAll('[data-game]')) b.disabled = friends.active && b.dataset.game !== game
 }
 const menuOpen = () => Object.keys(menus).find((id) => el(menus[id]) && !el(menus[id]).hidden)
 const closeMenus = () => {
@@ -668,6 +675,7 @@ function header() {
     </div></div>
     <div class="dropdown"><button class="round glass" id="settings" aria-controls="settingsMenu" aria-expanded="false" title="${t('Menu')}" aria-label="${t('Menu')}">${icon(MenuIcon)}</button>
     <div hidden class="glass menu" id="settingsMenu">
+      ${group(tr('Игра', 'Game'), 'game', games, [Trees, AlarmClock], [tr('Просто гулять', 'Explore'), tr('Снова вторник', 'Tuesday Again')])}
       ${row('menuPhone', Smartphone, tr('Телефон', 'Phone'), key('Q'), 'class="onWalk" aria-keyshortcuts="Q"')}
       ${toggle('menuFlashlight', Flashlight, tr('Фонарик', 'Flashlight'), key('F'), 'class="onWalk" aria-keyshortcuts="F"')}
       ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1"')}
@@ -726,6 +734,10 @@ function header() {
   }
   el('help').onclick = help
   el('tuning').onclick = settingsPage
+  for (const b of el('settingsMenu').querySelectorAll('[data-game]')) {
+    b.setAttribute('aria-pressed', b.dataset.game === game)
+    b.onclick = () => b.dataset.game === game ? closeMenus() : enterGame(b.dataset.game)
+  }
   el('putBack').hidden = !world
   el('putBack').onclick = fallAsleep
   el('credits').onclick = () => {
@@ -1232,6 +1244,7 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
   s.z = at.z
   s.sunUpper = sunUpper(s.x, s.z, upper)
   s.stairStep = roof ? 0 : stairStep(s.x, s.z, step)
+  offeredAt = -Infinity
   if (p) {
     s.yaw = atan2(s.x - p.pose[0], s.z - p.pose[1])
     if (p.id === 'station') s.yaw = (-14 * Math.PI) / 180
@@ -1401,7 +1414,7 @@ function keepsakes({ items, home }, away) {
 }
 // Whoever lies in one of the beds of the flat can sleep until the next morning.
 let lids, abed = false
-const inBed = () => !!s.seat?.lying && !s.seat.fallen && !s.seat.snow && s.stairStep === flatStep
+const inBed = () => !!s.seat?.lying && !s.seat.woken && !s.seat.fallen && !s.seat.snow && s.stairStep === flatStep
 // The night goes by, and with the eyes shut everything goes back to its place. `turn` does that for
 // the town, see together.js. What stays with the walker is decided here: the bag and all that they
 // know. Only the rare rockets they have found can be found again. Nobody says that it is morning:
@@ -1422,6 +1435,14 @@ function nightPasses(turn) {
     ambience.yard({ kind: 'cock', x: s.x + 70, z: s.z - 40, take: 0 })
     dirty = true
   })
+}
+// A visit to the story begins in bed, and the eyes open. Whoever has just woken wants to get up, and not
+// to sleep the town back to how it was.
+function inOwnBed() {
+  travel(bedside)
+  const bed = player.seatAction([])
+  if (bed?.lying) player.toggleSeat(undefined, { ...bed, woken: true })
+  lids.open()
 }
 // From the bed or the menu. With a friend's question open it is a yes.
 function fallAsleep() {
@@ -2187,8 +2208,9 @@ function syncDoor() {
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
-  const tv = action === 'tv' && world.tv[nearSet()]
-  button.classList.toggle('watching', !!tv.on)
+  // An offer is remembered for a moment, and by now they may have turned away from the screen.
+  const tv = action === 'tv' ? world.tv[nearSet()] : null
+  button.classList.toggle('watching', !!tv?.on)
   if (action === 'tv') button.title = tr('T · Выбрать видео на устройстве', 'T · Choose a video on this device')
   else button.removeAttribute('title')
   button.classList.toggle('pet', !!cat || !!beast || !!secret)
@@ -2377,11 +2399,11 @@ function updateWalkInfo() {
   } else if (inTicketOffice(s.x, s.z)) name = tr('Билетная касса', 'Ticket office')
   else if (inGrocer(s.x, s.z) && !player.onRoof) name = tr('Продукты у станции', 'Station grocery')
   else if (shopAt(s.x, s.z) && !player.onRoof) name = tr(...shopAt(s.x, s.z).title)
-  else if (inSunShop(s.x, s.z)) {
+  else if (inSunShop(s.x, s.z) && !player.onRoof) {
     name = s.sunUpper
       ? tr('Солнышко · 2 этаж', 'Solnishko · Upstairs')
       : tr('Солнышко · 1 этаж', 'Solnishko · Ground floor')
-  } else if (inShop(s.x, s.z)) name = tr('Пятёрочка', 'Pyaterochka')
+  } else if (inShop(s.x, s.z) && !player.onRoof) name = tr('Пятёрочка', 'Pyaterochka')
   else if (car) name = tr('Электричка · Вагон ', 'Train · Car ') + car.number
   else if (atPond) name = tr('Лесной пруд', 'Forest pond')
   else if (atStadium) name = tr('Школьный стадион', 'School stadium')
@@ -2414,6 +2436,8 @@ function dock() {
       const offline = location.protocol === 'file:'
       const here = new URL(location.href)
       shareConditions(here.searchParams, s)
+      // A place is there to be looked at, also for whoever does not play the story.
+      here.searchParams.delete('game')
       const link = offline
         ? values.slice(0, 2).join(', ')
         : here.href.split('#')[0] +
@@ -3562,7 +3586,7 @@ function navigate() {
   window.addEventListener('pointermove', e => { if (padded && (nudged += Math.abs(e.movementX) + Math.abs(e.movementY)) > 80) playWith(false) }, true)
   function footfall(pace, landing) {
     if (!landing) bag.step()
-    ambience.footfall(pace, landing, player.stand())
+    ambience.footfall(pace, landing, player.stand(), friends?.sound, player.onRoof)
   }
   return (dt) => {
     readPad(dt)
@@ -3636,6 +3660,7 @@ function navigate() {
 function beginning() {
   const place = lastPlace()
   if (place) return [{ ...place, mode: 'walk' }]
+  if (story() && !location.hash) return [{ ...bedside, mode: 'walk' }]
   if (!location.hash || location.hash.startsWith('#together=')) return [s, { ...firstStep, mode: 'walk' }]
   const [lat, lon, bearing] = /^#walk=(.+)$/.exec(location.hash)?.[1].split(',').map(Number) ?? []
   return Number.isFinite(bearing) ? [{ mode: 'walk', x: (lon - 29.86) * 53890, z: (61.123 - lat) * 111430, yaw: -bearing * Math.PI / 180 }] : []
@@ -3739,9 +3764,15 @@ async function start() {
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
     sound: ambience.forage, send: shot => friends.blowSeeds(shot) })
   const room = id => fits(s, bag, id)
+  // Use the instant of the action, even if this walker has sound muted.
+  // Throws, whistles and gestures already have their own shared events.
+  function handSound(kind, at, loud) {
+    ambience.forage(kind, at, loud)
+    if (at === s && handCue(kind)) friends?.sound?.(kind)
+  }
   wild = foragePlay({ s, player, rooms, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), behind: world?.woods.between, clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
-    sound: ambience.forage, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
+    sound: handSound, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,
     drawn: groundSeen })
   remedy = remedyPlay({ s, player, near: wild.around, friends: () => friends?.others ?? [], sound: ambience.forage,
@@ -3763,7 +3794,7 @@ async function start() {
       friends.sign('whistle')
     },
     pop: () => poppers.pop(),
-    inside: indoors, hold: putInHand, sound: ambience.forage,
+    inside: indoors, hold: putInHand, sound: handSound,
     tasted(id) {
       bag.taste(id)
       if (fromFire(id)) bag.unlock('campfire')
@@ -3890,6 +3921,7 @@ async function start() {
     onThrow: snow.receive,
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
+    onSound: (cue, friend) => ambience.nearby(cue, friend, player.surface(s.x, s.z) + s.jump, player.onRoof),
     onSign(what, friend, mine) {
       if (what === 'whistle') return ambience.forage('whistle', friend)
       if (what === 'leaf') {
@@ -3995,7 +4027,8 @@ async function start() {
   if (place) {
     travel(place)
     resumed = finePointer()
-  } else openLocation()
+  } else if (story() && world && !location.hash) inOwnBed()
+  else openLocation()
   friends.resume()
   const back = backButton({
     open: stepsIn,
@@ -4137,7 +4170,7 @@ async function start() {
     for (const voice of world?.animals.voices ?? []) ambience.yard(voice)
     for (const id of world?.animals.cleared ?? []) friends.clear(id)
     if (world?.birds.mirrored) world.ripple(time)
-    if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof)
+    if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof, friends.others)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
     if (flight) {
       flight.start ??= time

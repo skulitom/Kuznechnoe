@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import test, { afterEach } from 'node:test'
+import { codeMark, gameAt, gameLink, gameOfCode, games, ownKey, play } from '../src/gameMode.js'
+import { loadPreferences, savePreference } from '../src/conditions.js'
+import { fileStore } from '../src/desktopFiles.js'
+import { fitting, toolOf } from '../src/fitPlan.js'
+import { bedside, restingPlaces } from '../src/flatSeats.js'
+import { findBed } from '../src/seating.js'
+import { flatRoom } from '../src/stairPlan.js'
+import { pocket } from '../src/pocket.js'
+import { keepGroup, keepPlace, lastGroup, lastPlace, townBook } from '../src/resume.js'
+import { deckId, fresh, readDeck, writeDeck } from '../src/tapePlan.js'
+import { invitation, inviteText } from '../src/walkParty.js'
+
+afterEach(() => play('explore'))
+const shelf = (kept = {}) => ({ kept, getItem: key => kept[key] ?? null, setItem(key, text) { kept[key] = String(text) }, removeItem(key) { delete kept[key] } })
+const secret = 'a'.repeat(32) + '-' + 'b'.repeat(32), site = 'https://example.test/Kuznechnoe/'
+const at = address => { const { search, hash } = new URL(address, site); return { search, hash } }
+
+test('the bare address opens the last game, and every link that says nothing of the story stays out of it', () => {
+  assert.equal(gameAt(at('')), 'explore')
+  for (const last of ['tuesday', 'explore', null, 'constructor']) {
+    assert.equal(gameAt(at(''), last), last === 'tuesday' ? last : 'explore')
+    assert.equal(gameAt(at('?lang=en'), last), last === 'tuesday' ? last : 'explore')
+    for (const link of ['#walk=61.12,29.88,90', '?lang=en#view=power', '#map', '?season=winter', '?lang=en&sky=rain', '?game=explore', '#together=nonsense', '#together=K1-' + secret, '?game=tuesday#together=K1-' + secret])
+      assert.equal(gameAt(at(link), last), 'explore', link)
+    for (const link of ['?game=tuesday', '?lang=en&game=tuesday#walk=61.12,29.88,90', '#together=K2-' + secret, '?game=explore#together=K2-' + secret])
+      assert.equal(gameAt(at(link), last), 'tuesday', link)
+  }
+  assert.equal(gameAt(at('?game=toString'), null), 'explore')
+})
+
+test('the way to the other game keeps the language and nothing else', () => {
+  const here = site + '?lang=en&season=winter&game=tuesday#walk=1,2,3'
+  assert.equal(gameLink('explore', '', here), site + '?lang=en')
+  assert.equal(gameLink('tuesday', '', here), site + '?lang=en&game=tuesday')
+  assert.equal(gameLink('tuesday', '', site), site + '?game=tuesday')
+  assert.equal(gameLink('tuesday', 'together=K2-' + secret, site + '#x'), site + '?game=tuesday#together=K2-' + secret)
+  // There and back is always another address, or the browser would stay where it is.
+  for (const from of [site, site + '?lang=en', site + '?game=tuesday']) assert.notEqual(gameLink('explore', '', from), gameLink('tuesday', '', from))
+})
+
+test('an invitation leads to the game of whoever invites', () => {
+  for (const [i, game] of games.entries()) {
+    play(game)
+    const code = codeMark() + secret, link = inviteText(site + '?lang=en&game=tuesday', code)
+    assert.equal(code[1], String(i + 1))
+    assert.ok(invitation(link)?.code === code && invitation(' ' + code + '\n')?.code === code)
+    assert.ok(gameOfCode(code) === game && gameOfCode(link) === game && gameOfCode(' ' + code) === game)
+    assert.equal(gameAt(at(link)), game)
+  }
+  for (const bad of ['', 'K3-' + secret, 'x K1', '#together=', 'K12-']) assert.equal(gameOfCode(bad), undefined, bad)
+  assert.equal(invitation('K3-' + secret), null)
+})
+
+test('what was saved before belongs to the one game, and the other begins with nothing', () => {
+  const store = shelf({ 'kuznechnoe.pocket.v1': '{"food":{"alenka":4},"rockets":3}' })
+  const own = pocket(undefined, () => store)
+  assert.ok(own.portions('alenka') === 4 && own.rockets === 3)
+  play('tuesday')
+  const other = pocket(undefined, () => store)
+  assert.ok(!other.portions('alenka') && !other.rockets)
+  other.buyFood('buratino')
+  assert.ok(store.kept['kuznechnoe.tuesday.pocket.v1'].includes('buratino') && !store.kept['kuznechnoe.pocket.v1'].includes('buratino'))
+  play('explore')
+  assert.ok(!pocket(undefined, () => store).portions('buratino'))
+})
+
+function visitor(type = 'navigate', address = site) {
+  const tab = shelf(), home = shelf()
+  return { sessionStorage: tab, localStorage: home, document: {}, location: new URL(address), history: { state: null, replaceState() {} }, performance: { getEntriesByType: () => [{ type }] } }
+}
+test('the town, the walk, the season and the computer are kept apart as well', () => {
+  const browser = visitor('reload'), place = { x: 1, z: 2, yaw: 0, pitch: 0, fov: 60 }
+  const group = { code: 'K2-' + secret, host: true, slot: 0, me: 'c'.repeat(32) }
+  play('tuesday')
+  townBook(browser).keep({ doors: 'story' })
+  keepPlace(place, browser)
+  keepGroup(group, browser)
+  assert.equal(loadPreferences(browser).timeOfDay, 'morning')
+  savePreference('season', 3, browser)
+  savePreference('labels', false, browser)
+  const files = fileStore(() => browser.localStorage)
+  play('explore')
+  assert.deepEqual(townBook(browser).last(), {})
+  assert.ok(!lastPlace(browser) && !lastGroup(browser))
+  const { season, timeOfDay, labels } = loadPreferences(browser)
+  assert.deepEqual([season, timeOfDay, labels], [1, 'daytime', false], 'the names on the map are a setting, and the same in both')
+  assert.ok(files && !Object.keys(browser.localStorage.kept).some(key => key === 'kuznechnoe.computer.v1'))
+  play('tuesday')
+  assert.deepEqual(townBook(browser).last(), { doors: 'story' })
+  assert.deepEqual(lastPlace(browser), place)
+  assert.equal(lastGroup(browser).code, group.code)
+  assert.equal(loadPreferences(browser).season, 3)
+  assert.ok(Object.keys(browser.localStorage.kept).every(key => key.startsWith('kuznechnoe.tuesday.') || key === 'kuznechnoe.labels'))
+  assert.equal(ownKey('town.v1'), 'kuznechnoe.tuesday.town.v1')
+})
+
+test('an aerial goes in only in the story, and stays what it is wherever it is already in', () => {
+  assert.equal(fitting(deckId, 'ferrit'), undefined)
+  assert.equal(fitting(deckId, 'katushka'), undefined)
+  assert.equal(fitting(deckId, 'dinamik'), 2)
+  assert.equal(readDeck(writeDeck({ ...fresh(), fit: 0 })).deck.fit, 0)
+  assert.ok(toolOf(deckId, 0).far)
+  play('tuesday')
+  for (const [i, id] of ['ferrit', 'katushka', 'dinamik'].entries()) assert.equal(fitting(deckId, id), i)
+})
+
+test('a visit to the story begins beside the made up sofa bed, close enough to lie down in it', () => {
+  const s = { ...bedside, mode: 'walk', pitch: 0 }, { beds, couches } = restingPlaces(s)
+  assert.equal(flatRoom(s.x, s.z), 'computer')
+  const bed = findBed(beds, s, () => false)
+  assert.ok(bed?.lying && couches.some(c => c.name === 'sofaBed'))
+  assert.equal(findBed(beds, { ...s, yaw: s.yaw + Math.PI }, () => false), undefined)
+  // One gets up on the open side, and nobody else lies down on top of you.
+  assert.deepEqual(bed.exit, { x: s.x, z: s.z })
+  assert.equal(findBed(beds, s, () => false, [{ mode: 'walk', x: bed.x, z: bed.z, seatYaw: 0 }]), undefined)
+})

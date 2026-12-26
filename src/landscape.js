@@ -28,6 +28,7 @@ import { branchAtlas } from './branchAtlas.js'
 import { fireweed } from './plantAtlas.js'
 import { nearbyTrees, treeLimits, detailGLSL, breezeGLSL, woodGLSL, standingStem } from './treeDetail.js'
 import { climbTrees } from './climbTrees.js'
+import { rootedApart, isRooted, trunkOf } from './elbowRoom.js'
 import { plantTree, plantShrub, treePose, heldAt, raised, variationGLSL } from './treePlacement.js'
 import { brightest, formLimits, treeViews, viewGLSL } from './treeViews.js'
 import { clearing } from './centralPlan.js'
@@ -1293,11 +1294,29 @@ export function* plantForest(
     clear: (u, v, r) => !roads.blocked(u, v, null, r) && !exposed(u, v) && !inChannel(u, v, 0.1),
   }))
   const full = surveyed ? crowded : () => false, lost = n => full(trees[3 * n] / 10 - 2800, trees[3 * n + 1] / 10 - 2800)
+  // The trees that the town plants itself come first and take the room of those of the survey.
+  const { posts } = plants, { spots, room } = yield* rootedApart(plants.trees, posts, {
+    foothold,
+    refused: (x, z, h, rooted, lift, crowns) =>
+      onCentreBay(x, z, 2) || onBendPaving(x, z, 1) ||
+      (rooted && pathDistance(x, z) < 1.85 + Math.min(1.7, h * 0.24)) ||
+      (rooted && (roads.blocked(x, z, null, 0.14) || inChannel(x, z, 0.05) || drowned(x, z))) ||
+      // Low firs and foliage on existing branches fit beneath the lake view.
+      (!lift && shoreOpening(x, z, !!crowns || h < 2.6)) ||
+      (rooted && onSandHeaps(x, z, H)) ||
+      powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
+      onStadium(x, z, 1.7) ||
+      hallMeadow(x, z) ||
+      onPioneerPaving(x, z, 1.2) ||
+      inCourt(x, z, 1.39) ||
+      byYard(x, z, 1.39),
+  })
   for (let n = 0; n < kinds.length; n++) {
     if (n % 1024 === 0) yield
     // Whatever becomes of a tree, it uses up its numbers, so that no other plant moves.
     const dice = Math.floor(rand() * 4), hue = rand(), shade = rand(), turn = rand(), kind = kinds[n]
-    if (!kind || lost(n)) continue
+    // Phones leave some of them out, but everybody has to find the same ones to climb.
+    if (!kind || lost(n) || !room.take(rows[4 * n], rows[4 * n + 2], trunkOf(rows[4 * n + 3]))) continue
     if (software ? !(kind & chosen) : small && kind & rare) {
       // Its neighbours still grew up beside it.
       spared.push(rows[4 * n], rows[4 * n + 1], rows[4 * n + 2], rows[4 * n + 3])
@@ -1317,26 +1336,11 @@ export function* plantForest(
   // The remaining entries include loose sprays on independently modelled
   // town trees. Never give those a second stem or a root-level fern.
   const forestCount = pos.length / 4
-  const planted = [], near = [], { posts } = plants
+  const planted = [], near = []
   // A tree that brings all three of its numbers draws none, so nothing planted later moves.
-  let turns = 0
-  for (const [x, z, h, k, lift = 0, crowns, share, own, light, turn] of plants.trees) {
-    if (++turns % 256 === 0) yield
-    const rooted = !crowns && k < 4 && lift <= 0.5
-    if (
-      onCentreBay(x, z, 2) || onBendPaving(x, z, 1) ||
-      (rooted && pathDistance(x, z) < 1.85 + Math.min(1.7, h * 0.24)) ||
-      (rooted && (roads.blocked(x, z, null, 0.14) || inChannel(x, z, 0.05) || drowned(x, z))) ||
-      // Low firs and foliage on existing branches fit beneath the lake view.
-      (!lift && shoreOpening(x, z, !!crowns || h < 2.6)) ||
-      (rooted && onSandHeaps(x, z, H)) ||
-      powerClearing(x, z, Math.min(3.7, h * 0.31)) ||
-      onStadium(x, z, 1.7) ||
-      hallMeadow(x, z) ||
-      onPioneerPaving(x, z, 1.2) ||
-      inCourt(x, z, 1.39) ||
-      byYard(x, z, 1.39)
-    ) {
+  for (const [n, [x, z, h, k, lift = 0, crowns, share, own, light, turn]] of plants.trees.entries()) {
+    if (n % 256 === 0) yield
+    if (!spots[n]) {
       if (turn === undefined) for (let i = 0; i < (crowns ? 2 : 3); i++) rand()
       continue
     }
@@ -1356,11 +1360,10 @@ export function* plantForest(
         pos.push(x, H(x, z) + lift, z, h)
         colour.push(4 + k, hue, shade, k < 8 ? heldAt(share ?? 0.35) : variation)
       } else {
-        // A tall lift is the upper part of a tree with a separate 3D trunk.
         near[planted.push(pos.length / 4) - 1] = share
-        const [u, v] = rooted ? foothold(x, z) : [x, z]
+        const [u, v] = spots[n], rooted = isRooted(k, lift)
         const foot = rooted ? treeGround(u, v) + Math.min(0, lift) : H(x, z) + lift
-        if (h > 2) posts.push(u, foot + h, v, .012 * h)
+        if (h > 2) posts.push(u, foot + h, v, trunkOf(h))
         plantTree(pos, u, foot, v, rooted ? marshTreeHeight(x, z, h, H) : h, k >= 0)
         colour.push(4 + k, hue, shade, rooted ? variation : raised(variation))
       }

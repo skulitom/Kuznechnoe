@@ -3279,14 +3279,17 @@ function flatVisit() {
   return { s, p, stand, at, floor }
 }
 
-test('the couches seat a walker and both beds let one lie down, within the room only', () => {
+test('the couches seat a walker and all three beds let one lie down, within the room only', () => {
   const { s, p, stand, at, floor } = flatVisit()
   for (const [name, u, d, heading, lying] of [
     ['armchair', 0.7, 2.8, -Math.PI / 2],
     ['sofa', 1.4, 6.1, -Math.PI / 2],
     ['sofa', 0.8, 5.3, -Math.PI / 2],
     ['returnSeat', 1.4, 6.9, -1.3],
+    // Made up for the night, it is a bed for whoever looks at the pillow, and a sofa otherwise.
     ['sofaBed', 4.6, -1.8, -Math.PI / 2],
+    ['sofaBed', 4.6, -2.7, -Math.PI / 2, true],
+    ['sofaBed', 4.6, -1.9, -2.37, true],
     ['studyChair', 5.1, -1.9, Math.PI / 2],
     ['wc', 1.42, -1.1, -Math.PI / 2],
     // Four places around one table, picked by looking at them.

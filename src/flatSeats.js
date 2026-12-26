@@ -14,11 +14,15 @@ const turn = { x: -Math.PI / 2, '-x': Math.PI / 2, d: Math.PI, '-d': 0 }
 const couches = couchPlan.map(({ room, name, x, d, width, faces, pitch = 0.04, aim }) => ({
   ...place(x, d), a: stairBay.angle + turn[faces], width, y, back: -1, pitch, room, aim, name, at: [x, d],
 }))
-const beds = bedPlan.map(({ room, head, feet, eye, look, exits }) => {
+const beds = bedPlan.map(({ room, sofa, head, feet, eye, look, exits }) => {
   const from = place(...head), to = place(...feet)
   const yaw = Math.atan2(from.x - to.x, from.z - to.z)
-  return { room, y, eye, head: from, feet: to, yaw, lookYaw: yaw - look, exits: exits.map(p => place(...p)) }
+  return { room, sofa, y, eye, head: from, feet: to, yaw, lookYaw: yaw - look, exits: exits.map(p => place(...p)) }
 })
+
+// Beside one's own bed, looking at the pillow. The days of the story begin here.
+const [{ head, exits: [beside] }] = beds
+export const bedside = { ...beside, stairStep: flatStep, yaw: Math.atan2(beside.x - head.x, beside.z - head.z) }
 
 // There is no sitting where the cushion of the big sofa has been taken away.
 function left(couch, list) {

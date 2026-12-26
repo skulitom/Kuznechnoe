@@ -76,6 +76,28 @@ after(() => {
   for (const party of walks) party.leave()
 })
 
+test('nearby sounds reach the host and other guests once, never the sender', async () => {
+  const heard = [[], [], [], []]
+  const [host, one, two, three] = await group(...heard.map((list, i) =>
+    person({ x: base.x + i }, { onSound: (cue, slot) => list.push([slot, cue]) })))
+  try {
+    one.party.sound('step leaves 4')
+    one.party.sound('step leaves 4')
+    one.party.sound('crunch')
+    two.party.sound('land snow 0')
+    three.party.sound('step no-such-surface 2')
+    host.party.sound('sip')
+    await until(() => heard[3].length >= 4)
+    const all = [[0, { kind: 'sip' }], [1, { surface: 'leaves', pace: 4, landing: false }],
+      [1, { kind: 'crunch' }], [2, { surface: 'snow', pace: 0, landing: true }]]
+    for (const [me, list] of heard.entries()) {
+      assert.deepEqual(list.sort(([a], [b]) => a - b), all.filter(([slot]) => slot !== me))
+    }
+  } finally {
+    for (const p of [three, two, one, host]) p.party.leave()
+  }
+})
+
 test('guests see what the other guests hold, and not only the host does', async () => {
   const [host, one, two] = await group(person({ food: 'alenka', foodLeft: 3 }), person({ x: 1192, food: 'buratino', foodLeft: 3, offer: 'clink' }), person({ x: 1194, can: 'sprayRed', spraying: 1.2 }))
   const hand = p => p && Object.fromEntries(['food', 'left', 'can', 'spray', 'up'].filter(k => p[k] != null).map(k => [k, p[k]]))

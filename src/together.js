@@ -1,7 +1,9 @@
 import { UsersRound, Check, CircleX, Copy, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
 import { tr } from './language.js'
+import { enterGame, game, gameOfCode } from './gameMode.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
+import { maxEarshot } from './nearbySound.js'
 import { trailWalker } from './trailWalker.js'
 import { heldItem } from './pocket.js'
 import { markerColor, partySize } from './partyPlayers.js'
@@ -33,7 +35,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSign, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, tea, home = () => ({}), doing = () => null, onWords, letGo, lockMouse }) {
+export function together({ world, s, player, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, tea, home = () => ({}), doing = () => null, onWords, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -368,6 +370,11 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       dress(slot)
     },
     // Somebody whistled, or two friends met hands. `to` is one of them.
+    onSound(cue, slot) {
+      if (s.mode !== 'walk' || document.hidden) return
+      const p = others.find(o => o.slot === slot)
+      if (p && p.busy !== 'away' && Math.hypot(p.x - s.x, p.z - s.z) < maxEarshot) onSound?.(cue, p)
+    },
     onSign(what, to, slot) {
       const p = others.find(o => o.slot === slot)
       if (!p) return
@@ -867,6 +874,8 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
           field.reportValidity()
           return
         }
+        // Friends play the game of whoever invites them. The invitation is there again after that.
+        if (gameOfCode(token.code) !== game) return enterGame(gameOfCode(token.code), 'together=' + token.code)
         begin(token.code)
       }
     }
@@ -908,6 +917,10 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
   function acceptLink() {
     if (!world || !location.hash.startsWith('#together=')) return false
     const code = invitation(location.hash)?.code
+    if (code && gameOfCode(code) !== game && !party.active) {
+      enterGame(gameOfCode(code), 'together=' + code)
+      return true
+    }
     try {
       history.replaceState(history.state, '', location.href.split('#')[0])
     } catch {}
@@ -1047,6 +1060,11 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       s.wave = null
     },
     point: party.point,
+    // Don't occupy the link when everybody is across town. Allow a
+    // little travel since the last pose, even for a running friend.
+    get sound() {
+      return others.some(p => Math.hypot(p.x - s.x, p.z - s.z) < maxEarshot + 6) ? party.sound : null
+    },
     sign(what, to) {
       const entry = visitors.get(to)
       if (entry && what !== 'bur' && what !== 'found') entry.strike = strikeTime
@@ -1099,6 +1117,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     switchTV: party.switchTV,
     get schedulesBlasts() { return party.schedulesBlasts },
     get slot() { return party.slot },
+    get active() { return party.active },
     changeCondition: party.changeCondition,
     remember,
     acceptLink,

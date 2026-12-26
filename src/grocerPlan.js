@@ -59,7 +59,8 @@ export function grocerFloor(x, z) {
   if (u > doorstep.left && u < doorstep.right && d <= 0 && d > -doorstep.out) return lot.level + doorstep.top
 }
 // The roof can be climbed, so the ceiling only counts from below.
-export const onGrocerRoof = height => height > grocerLevel + 2.7
+export const grocerLid = grocerLevel + 2.7
+export const onGrocerRoof = height => height > grocerLid
 export function grocerCeiling(x, z, feet = grocerLevel) {
   const p = grocerCoords(x, z)
   if (!p || onGrocerRoof(feet)) return Infinity
