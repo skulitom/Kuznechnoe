@@ -4,6 +4,7 @@ import { heldItem } from './pocket.js'
 import { cordColor, knots, sledModel } from './sledModel.js'
 import { ahead, discId, discWide, isSled, maxTrack, sledId, sledWide, trackLife } from './sledPlan.js'
 import { trailWalker } from './trailWalker.js'
+import { printFade } from './snowImprint.js'
 
 // Every sled and disc in sight, the ropes, the tracks they leave, the snow that
 // they throw up, and your own legs when you sit on one.
@@ -40,6 +41,8 @@ function grooves(group, roads) {
     uv.set([0, v, 1, v, 0, v + .714, 1, v + .714], 2 * j)
     index.push(j, j + 1, j + 2, j + 1, j + 3, j + 2)
   }
+  position.setUsage(T.DynamicDrawUsage)
+  color.setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('position', position)
   geometry.setAttribute('color', color)
   geometry.setAttribute('uv', new T.BufferAttribute(uv, 2))
@@ -47,28 +50,33 @@ function grooves(group, roads) {
   geometry.setDrawRange(0, 0)
   const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({ map: grooveTexture(), vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -1 }))
   mesh.frustumCulled = mesh.visible = false
+  mesh.material.customProgramCacheKey = () => 'snowGrooves'
+  mesh.material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `
+      #include <color_vertex>
+      vColor.a *= 1. - ${printFade};`)
+  }
   group.add(mesh)
-  let last = 0, faded = 0
+  let last = 0, faded = 0, cover, refresh = 0
   // A disc leaves one wide, shallow track instead of two narrow ones.
-  function lay(k, { from, to, make }, level) {
+  function lay(k, { from, to, make }, height) {
     const disc = make === discId, ends = [from, to]
     ends.forEach((at, end) => {
-      const f = ahead(at.yaw), up = roads.blocked(at.x, at.z, null, 0) ? .106 : .016
+      const f = ahead(at.yaw), paved = roads.blocked(at.x, at.z, null, 0)
       for (const side of [0, 1]) for (const edge of [0, 1]) {
         const off = disc ? side ? 0 : (edge ? 1 : -1) * discWide * .52 : (side ? 1 : -1) * runner + (edge ? 1 : -1) * width, x = at.x - f.z * off, z = at.z + f.x * off
-        position.setXYZ(k * 8 + side * 4 + end * 2 + edge, x, level(x, z) + up, z)
+        position.setXYZ(k * 8 + side * 4 + end * 2 + edge, x, height(x, z, paved), z)
       }
     })
     position.addUpdateRange(k * 24, 24)
     position.needsUpdate = true
-    shade(k, disc ? .5 : 1)
   }
   function shade(k, a) {
     for (let i = 0; i < 8; i++) color.setW(k * 8 + i, a)
     color.addUpdateRange(k * 32, 32)
     color.needsUpdate = true
   }
-  return function draw({ pieces }, level, time) {
+  return function draw({ pieces }, height, time, fresh) {
     mesh.visible = pieces.length > 0
     if (!mesh.visible) {
       if (!last) return
@@ -76,10 +84,23 @@ function grooves(group, roads) {
       for (let i = 0; i < count; i++) color.setW(i, 0)
       color.clearUpdateRanges()
       color.needsUpdate = true
-      last = 0
+      last = refresh = 0
       return
     }
-    for (let i = pieces.length - 1; i >= 0 && pieces[i].n > last; i--) lay(pieces[i].n % maxTrack, pieces[i], level)
+    for (let i = pieces.length - 1; i >= 0 && pieces[i].n > last; i--) {
+      const piece = pieces[i], k = piece.n % maxTrack
+      lay(k, piece, height)
+      shade(k, piece.make === discId ? .5 : 1)
+    }
+    // The deepest loose layer changes by at most 7 mm per interval. Spread
+    // the old grooves over several frames, without resetting their fade.
+    const next = Math.round((fresh || 0) * 20)
+    if (next !== cover) {
+      cover = next
+      refresh = last
+    }
+    const first = pieces[0].n
+    for (let i = 0; i < 32 && refresh >= first; i++, refresh--) lay(refresh % maxTrack, pieces[refresh - first], height)
     last = pieces.at(-1).n
     geometry.setDrawRange(0, 12 * (last < maxTrack ? last + 1 : maxTrack))
     // Snow settles in the old ones.
@@ -237,7 +258,7 @@ export function sledView(scene, roads, { reduced = false, ready = () => {} } = {
         if (own) {
           // Your right hand, just below what you see.
           const c = cos(s.yaw), n = sin(s.yaw)
-          b.set(s.x + .27 * c + .06 * n, level(s.x, s.z) + s.jump + .82 - .5 * (s.crouch ?? 0), s.z - .27 * n + .06 * c)
+          b.set(s.x + .27 * c + .06 * n, level(s.x, s.z) + s.jump + (s.snowLift || 0) + .82 - .5 * (s.crouch ?? 0), s.z - .27 * n + .06 * c)
         } else if (fists) find(fists[1], b)
         else continue
         a.set(0, .2, -.462).applyMatrix4(model.matrixWorld)
@@ -248,7 +269,7 @@ export function sledView(scene, roads, { reduced = false, ready = () => {} } = {
     ropes.visible = strung > 0
     strand.needsUpdate = lit.needsUpdate = strung > 0
     if (play.tracks.pieces.length && !tracks) tracks = grooves(group, roads)
-    tracks?.(play.tracks, level, play.time)
+    tracks?.(play.tracks, play.trackHeight ?? ((x, z, paved) => level(x, z) + (paved ? .106 : .016)), play.time, s.freshSnow)
     fly(dt)
     return bits.length > 0
   }

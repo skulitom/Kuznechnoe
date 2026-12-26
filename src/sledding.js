@@ -31,16 +31,25 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   // Roads are drawn a few centimetres above the simplified ground. The runners are long enough to
   // make a ramp of an edge.
   const shown = (x, z, y) => player.onRoof || indoors(x, z) ? y : drawn(x, y, z) ?? y
+  // The runners bear on the higher of the road and the snow. Ice already
+  // has its own level, as do bridges, floors and roofs.
+  const snowAt = (x, z) => winter() && player.snowTop && !player.sled.ice(x, z) ? player.snowTop(x, z) : -Infinity
+  const supported = (x, z, y) => !winter() || !player.snowTop || player.onRoof || indoors(x, z) ? y : max(y, snowAt(x, z))
+  function trackHeight(x, z, paved) {
+    const top = snowAt(x, z)
+    if (!paved && Number.isFinite(top)) return top + .016
+    return max(player.snowGround(x, z) + (paved ? .106 : .016), top + .016)
+  }
   function rise(x, z) {
     const f = ahead(r.yaw)
     return [-.4, .4].reduce((sum, a) => { const at = [x + a * f.x, z + a * f.z], y = player.sled.level(...at); return sum + (shown(...at, y) - y) / 2 }, 0)
   }
   const land = {
     ...player.sled, on: groundAt,
-    level: (x, z) => player.sled.level(x, z) + rise(x, z),
+    level: (x, z) => supported(x, z, player.sled.level(x, z) + rise(x, z)),
     carry(x, z, y) {
       const level = player.sled.carry(x, z, y)
-      return level === undefined ? level : level + rise(x, z)
+      return level === undefined ? level : supported(x, z, level + rise(x, z))
     },
     deep: (x, z) => !winter() && player.waterAt(x, z)?.depth > .35 && player.sled.level(x, z) <= player.waterAt(x, z).level + .05,
   }
@@ -67,7 +76,8 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   function mount() {
     if (!free()) return
     const disc = s.food === discId
-    const { x: vx, z: vz } = player.velocity(), f = ahead(s.yaw), pace = max(0, vx * f.x + vz * f.z), y = player.surface(s.x, s.z) + s.jump
+    const { x: vx, z: vz } = player.velocity(), f = ahead(s.yaw), pace = max(0, vx * f.x + vz * f.z)
+    const y = supported(s.x, s.z, player.surface(s.x, s.z) + s.jump)
     from = towed.get('me')
     joined = time
     r = sledAt({ x: s.x, z: s.z, y, yaw: wrap(s.yaw) }, pace > 1 ? { x: f.x * pace, z: f.z * pace } : {}, disc ? discId : sledId)
@@ -167,10 +177,11 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
   // Head over heels into the snow. Elsewhere there is only a stumble.
   function tumble(force, yaw) {
-    const { x, z } = s, y = player.surface(x, z), ground = player.snowGround(x, z)
-    const snow = winter() && !player.onRoof && !indoors(x, z) && abs(ground - player.sled.level(x, z)) < .25
+    const { x, z } = s, y = player.surface(x, z), base = player.snowGround(x, z)
+    const snow = winter() && !player.onRoof && !indoors(x, z) && abs(base - player.sled.level(x, z)) < .25
     sound('flop', s)
     if (snow) {
+      const ground = supported(x, z, base)
       // On your back with the feet towards where you came from: that way is free.
       player.rest({ x, z, y: ground, yaw: wrap(yaw + Math.PI), pitch: -.42, eye: .36, lying: true, snow: true, winter: true, exit: { x, z, yaw: wrap(yaw), pitch: .1 } })
       const f = ahead(yaw)
@@ -346,7 +357,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   // How a sled lies on the ground at some place.
   function lies(at, level) {
     const f = ahead(at.yaw), h = (a, b) => {
-      const x = at.x + f.x * a - f.z * b, z = at.z + f.z * a + f.x * b, y = shown(x, z, player.surface(x, z))
+      const x = at.x + f.x * a - f.z * b, z = at.z + f.z * a + f.x * b, y = supported(x, z, shown(x, z, player.surface(x, z)))
       return level != null && abs(y - level) > 1.3 ? level : y
     }
     const front = h(.4, 0), back = h(-.4, 0)
@@ -354,8 +365,9 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
   function pulled(key, p, dt, level) {
     const at = tow(towed.get(key), p, dt), old = towed.get(key)
-    if (!old || at.moved > .0005 || abs(old.level - level) > .4 || old.season !== s.season) Object.assign(at, lies(at, level), { level, season: s.season })
-    else Object.assign(at, { y: old.y, tip: old.tip, bank: old.bank, level: old.level, season: old.season })
+    const fresh = winter() ? Math.round((s.freshSnow || 0) * 100) : 0
+    if (!old || at.moved > .0005 || abs(old.level - level) > .4 || old.season !== s.season || old.fresh !== fresh) Object.assign(at, lies(at, level), { level, season: s.season, fresh })
+    else Object.assign(at, { y: old.y, tip: old.tip, bank: old.bank, level: old.level, season: old.season, fresh })
     at.pace = dt > 0 ? min(8, at.moved / dt) : 0
     // Friends arrive in steps, so their pace is evened out.
     at.pace = old ? old.pace + (at.pace - old.pace) * min(1, 9 * dt) : 0
@@ -363,7 +375,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     return at
   }
   function show(key, at, more) {
-    const open = winter() && !indoors(at.x, at.z), ground = open ? player.snowGround(at.x, at.z) : 0
+    const open = winter() && !indoors(at.x, at.z), ground = open ? max(player.snowGround(at.x, at.z), snowAt(at.x, at.z)) : 0
     sleds.push({ key, x: at.x, y: at.y, z: at.z, yaw: at.yaw, tip: at.tip ?? 0, bank: at.bank ?? 0, speed: 0, skid: 0, ...more })
     log.mark(key, at, open && abs(at.y - ground) < .14, time, more.make)
   }
@@ -381,6 +393,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
       const k = from ? min(1, (time - joined) / .28) : 1
       if (k === 1) from = null
       const at = from && !reduced ? { ...r, x: from.x + (r.x - from.x) * k, z: from.z + (r.z - from.z) * k, yaw: from.yaw + wrap(r.yaw - from.yaw) * k } : r
+      if (at !== r && winter() && player.snowTop) at.y = supported(at.x, at.z, from.y + (r.y - from.y) * k)
       show('me', at, { make: r.make, ridden: true, on: r.on, speed: speedOf(r), skid: r.skid, heels: s.ride?.heels, air: r.air, vx: r.vx, vz: r.vz })
       here.add('me')
     } else if (tail && s.ride) {
@@ -433,7 +446,7 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
 
   return {
-    press, target, join, drive, step, sleds, tracks: log,
+    press, target, join, drive, step, sleds, tracks: log, trackHeight,
     get time() { return time },
     // Put a friend on the sled where it is drawn, rather than where the last
     // message had them.
