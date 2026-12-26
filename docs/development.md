@@ -17,7 +17,11 @@ Start with the feature module when changing a single rule.
 | When to load wall photos | [pictures.js](../src/pictures.js) chooses which images to decode early. Keep loading decisions here because changes to the asset definitions in [sceneAssets.js](../src/sceneAssets.js) invalidate the WebP cache. | `npm test -- loading downloads` |
 | The beach route | [journey.js](../src/journey.js) finds stops and camera positions. [routePlayer.js](../src/routePlayer.js) handles playback and the elevation profile. | `npm test -- route` |
 | A shared view | [walkLink.js](../src/walkLink.js) reads and writes the view. [conditions.js](../src/conditions.js) handles weather and time. [gameMode.js](../src/gameMode.js) chooses the game and save keys. | `npm test -- walk_link games saved_town` |
-| Mouse capture, swipes or field of view | [mouseLook.js](../src/mouseLook.js) filters movement and sets the walking lens. | `npm test -- mouse_look` |
+| Changing views | [viewModes.js](../src/viewModes.js) decides which views are available and where to put the camera. [viewState.js](../src/viewState.js) tracks map selection and the return to Walk. | `npm test -- view_modes view_state map back` |
+| Starting or restoring a walk | [walkView.js](../src/walkView.js) resolves the floor, heading and lens. [resume.js](../src/resume.js) saves the position for reload. | `npm test -- walk_view walk_link saved_town` |
+| Keyboard and controller | [walkKeyboard.js](../src/walkKeyboard.js) handles physical keys and keyboard capture. [walkKeys.js](../src/walkKeys.js) keeps short taps until the next frame. [gamepad.js](../src/gamepad.js) reads the active controller. | `npm test -- walk_keyboard feel` |
+| Taps, drags and pinches | [viewGestures.js](../src/viewGestures.js) tracks each pointer. [touch.js](../src/touch.js) converts movement into turns and steps. [touchWalk.js](../src/touchWalk.js) handles the stick and action buttons. | `npm test -- view_gestures touch touch_walk` |
+| Mouse capture and field of view | [mouseLook.js](../src/mouseLook.js) filters movement and sets the walking lens. | `npm test -- mouse_look` |
 | Inventory slots and phone progress | [pocket.js](../src/pocket.js) saves progress and slot assignments. [items.js](../src/items.js) lists what the player carries. | `npm test -- pocket items` |
 | Movement and collisions | Start at `walker` in [walk.js](../src/walk.js), then follow the relevant building plan. | `npm test -- flat stairs rooms` for the flat |
 | Cats on a walk | [cats.js](../src/cats.js) handles encounters and [catPaths.js](../src/catPaths.js) defines routes. | `npm test -- cat_walk` |
@@ -28,6 +32,18 @@ Start with the feature module when changing a single rule.
 | Wildlife reacting to walkers | [walkerPace.js](../src/walkerPace.js) estimates speed. [wildlife.js](../src/wildlife.js) runs each group and decides whether to redraw. | `npm test -- wildlife` plus the group suite, such as `birds` |
 | Quarry blasts | [quarry.js](../src/quarry.js) schedules the event and calculates the tremor. [quarryAudio.js](../src/quarryAudio.js) generates the sound. | `npm test -- quarry` |
 | A walk with friends | [together.js](../src/together.js) connects the page to [walkParty.js](../src/walkParty.js) for messages and [walkPeer.js](../src/walkPeer.js) for connections. See [Together](together.md). | `npm test -- together rejoin friends_page` |
+
+## Trace a trip to the map and back
+
+Start in Walk and press **M** or the controller's **View** button. Both call `views.mapButton()` and then
+`switchMode` in [main.js](../src/main.js). In Tuesday, try this before and after getting access to a map.
+
+- Opening the map over a walk keeps the player in place. `leave({ keepWalk: true })` stops movement and cancels gestures while preserving the seat, crouch and lens. Returning to Walk uncovers that player.
+- In Explore, choose **New start** and place a pin. The map shortcut leaves the pin pending. **Walk here** confirms it. Back cancels the selection first and a second Back returns to the walk.
+- Switching to the aerial view leaves a position for Resume. Reload restores a walk only if it was active or covered by the map. `views.checkpoint(player)` makes that distinction.
+
+When adding an input, handle its release on a view change as well as on the matching key or pointer event.
+Try holding the control while opening the map, then releasing it on the map and returning.
 
 ## Trace the beach route
 
