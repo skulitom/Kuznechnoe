@@ -1,4 +1,5 @@
 import { cats, albumCats, visitors } from './cats.js'
+import { periods } from './conditions.js'
 import { hiders } from './hiders.js'
 import { camps } from './firePlan.js'
 import { fishIds, isFish } from './fishPlan.js'
@@ -192,10 +193,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // Old saves also recorded cats when the prompt appeared. Only hearts count now.
   const petted = known(data.petted, catIds)
-  const trust = new Map()
+  const trust = new Map(), catMeals = new Map()
+  const validMeal = m => periods.includes(m?.when) && [m.x, m.z].every(v => Number.isFinite(v) && Math.abs(v) < 5000) &&
+    Number.isInteger(m.count) && m.count > 0 && m.count <= 5
   for (const name of catIds) {
     const value = data.catTrust?.[name]
     if (Number.isInteger(value) && value && Math.abs(value) <= 80) trust.set(name, value)
+    const meal = data.catMeals?.[name]
+    if (validMeal(meal)) catMeals.set(name, { x: meal.x, z: meal.z, when: meal.when, count: meal.count })
   }
   // The missing cats from whose posters a strip has been torn off.
   const heard = known(data.heard, hidingIds)
@@ -257,6 +262,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       seen: [...petted],
       petted: [...petted],
       ...(trust.size && { catTrust: Object.fromEntries(trust) }),
+      ...(catMeals.size && { catMeals: Object.fromEntries(catMeals) }),
       ...(heard.size && { heard: [...heard] }),
       found: [...found],
       earned: [...earned],
@@ -411,6 +417,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     petted,
     catTrust: {
       get: name => trust.get(name) ?? 0,
+      meal: name => catMeals.get(name),
+      feed(name, x, z, when) {
+        if (!catIds.includes(name) || !validMeal({ x, z, when, count: 1 })) return
+        const old = catMeals.get(name)
+        if (old && old.when === when && Math.hypot(x - old.x, z - old.z) < 4) old.count = Math.min(5, old.count + 1)
+        else if (old && old.count > 2) old.count--
+        else catMeals.set(name, { x, z, when, count: 1 })
+        save()
+      },
       set(name, value) {
         if (!catIds.includes(name) || !Number.isInteger(value) || Math.abs(value) > 80 || value === (trust.get(name) ?? 0)) return
         if (value) trust.set(name, value)

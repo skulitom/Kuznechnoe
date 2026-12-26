@@ -3,6 +3,7 @@ import test from 'node:test'
 import { Scene, Vector3 } from 'three'
 import { cats, neighbourhoodCats } from '../src/cats.js'
 import { readCats } from '../src/sharedCats.js'
+import { pocket } from '../src/pocket.js'
 
 const home = cats[0], flat = () => 0, dt = 1 / 30
 function street(trust, open = () => true) {
@@ -74,5 +75,38 @@ test('Ryzhik naps at his forecourt in dry weather and keeps walking in rain', ()
       assert.ok(c.sleep > .9)
       assert.ok(Math.hypot(c.x - 1203.5, c.z - 77) < .01)
     } else assert.ok(!c.sleep && c.z < 76)
+  }
+})
+
+test('after two hand feedings a cat waits at that spot at the same hour on future walks', () => {
+  let saved = JSON.stringify({ catMeals: { Busya: { x: null, z: 1, count: 2, when: 'daytime' } } })
+  const book = () => pocket(undefined, () => ({ getItem: () => saved, setItem: (_, v) => { saved = v } })).catTrust
+  const cat = home.name, trust = book()
+  assert.equal(trust.meal('Busya'), undefined)
+  const { pets, s, run } = street(0)
+  pets.explore({ trust })
+  s.z = home.z + 1.3
+  s.pitch = .6
+  for (let i = 1; i <= 2; i++) {
+    assert.ok(pets.pet(s, flat, 'sosiski'))
+    run(4.6)
+    assert.equal(book().meal(cat).count, i)
+  }
+  const again = book()
+  // Repeated visits to a new place shift the regular stop there.
+  for (let i = 0; i < 2; i++) again.feed(cat, home.x, home.z + 6, 'evening')
+  for (const when of ['daytime', 'evening', 'blocked']) {
+    const t = street(0, () => when !== 'blocked')
+    t.s.timeOfDay = when === 'blocked' ? 'evening' : when
+    t.s.z = home.z + 28
+    t.pets.explore({ trust: book() })
+    const c = t.run(18)
+    if (when === 'evening') {
+      assert.ok(c.away && !c.sleep && c.pace === 0)
+      assert.ok(Math.hypot(c.x - home.x, c.z - home.z - 6) < .03)
+      t.s.z = c.z + 4
+      t.run(6)
+      assert.ok(c.away && Math.abs(t.s.z - c.z) < 1.7)
+    } else assert.ok(!c.away)
   }
 })
