@@ -154,8 +154,9 @@ export function binocularHands(both = true) {
     hand.position.x = side * betweenBarrels / 2
     hand.scale.x = side
     rig.add(hand)
-    const { wrist, elbow } = hand.userData
+    const { wrist, elbow, frame } = hand.userData
     hand.userData = {}
+    rig.userData.frame ??= frame
     rig.userData.elbow ??= elbow
     return wrist.multiply(hand.scale).add(hand.position)
   })
@@ -1267,11 +1268,13 @@ export function carryView(camera, ball) {
     const opening = (pointing || origin) && play.pickup !== 'more' ?
       free * (pointing ? 1 : .72) * (1 - smooth(age, .068, contactTime + .025)) : entry ? free * entry.open : 0
     const swayWeight = drift && free * (play.pickup === 'more' ? 1 : smooth(age, .12, pickupTime))
-    // The spray valve and water pump already pose the fingers while held.
-    if (!s.lens && way !== 'flick' && (arms.open || !can && shown.userData.way !== 'squirt')) {
+    // A valve, trigger or flick owns the fingers as soon as it is used.
+    const controlled = can || data.way === 'squirt' || way === 'flick'
+    if (!controlled || (opening && free === 1) || (arms.open && way !== 'flick')) {
+      const right = s.lens ? shown.children[1] : shown
       // Uncurl the pointing hand into the same open pose used by a normal reach.
-      if (pointing && age < .068) flex(shown.children[0], 'unpoint', () => [loose, pointing.children[0].geometry.userData.pose], 2 - smooth(age, 0, .068))
-      else letOpen(shown, Math.max(arms.open, opening, loosen))
+      if (pointing && age < .068) flex(right.children[0], 'unpoint', () => [loose, pointing.children[0].geometry.userData.pose], 2 - smooth(age, 0, .068))
+      else letOpen(right, Math.max(arms.open, opening, loosen))
     }
     if (gone && reduced && way !== 'flick') lift = 0
     const shake = pull > .97 ? .004 * Math.sin(47 * performance.now() / 1000) : 0

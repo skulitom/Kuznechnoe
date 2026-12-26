@@ -66,7 +66,7 @@ export function pickupView(camera) {
     saved.copy(loose.matrix)
     if (!weight) {
       // Empty fingers until the hand reaches the pocket.
-      loose.scale.multiplyScalar(Math.max(.001, smooth(age, .07, contactTime)))
+      loose.scale.multiplyScalar(1 - .999 * free * (1 - smooth(age, .07, contactTime)))
       return
     }
     group.updateMatrix()
@@ -86,8 +86,9 @@ export function pickupView(camera) {
     loose.position.lerp(target, grasp)
     loose.quaternion.slerp(q, grasp)
     loose.scale.lerp(scale, grasp)
-    // Loose snow only forms a ball as the fingers cup it.
-    if (source === 'scoop') loose.scale.multiplyScalar(Math.max(.001, smooth(age, .04, contactTime)))
+    // Form the ball as the glove cups it. A throw can finish the scoop
+    // early, so let the ball reach its full size by release in that case too.
+    if (source === 'scoop') loose.scale.multiplyScalar(1 - .999 * weight * (1 - smooth(age, .04, contactTime)))
   }
   function sleeve(group, arm, pointing, age, free) {
     q.copy(group.quaternion).invert().multiply(pointing.quaternion)

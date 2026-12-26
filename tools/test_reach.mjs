@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { cans } from '../src/sprayPlan.js'
 import { pointView } from '../src/pointView.js'
 import { leavesAt, swingTime } from '../src/throwPose.js'
 import { pickupTime } from '../src/carryMotion.js'
@@ -92,35 +93,47 @@ test('origins are a snapshot of one successful pickup, including the surface und
   assert.equal(play.pickupOrigin, undefined)
 })
 
-test('the whole pointing glove and cuff meet the first reach frame, with the bottle still at the mark', () => {
-  for (const aspect of [16 / 9, 390 / 844]) {
+test('pointing matches the first frame of ordinary grips, binoculars, valves, triggers and flicks', () => {
+  for (const aspect of [16 / 9, 390 / 844]) for (const item of [
+    { food: 'dushes', foodLeft: 4 }, { snowball: true }, { lens: true }, { can: cans[0].id },
+    { finds: 'burs', burs: 2, burThrow: Infinity }, { food: 'pistolet', foodLeft: 1 },
+  ]) {
     const { camera, view, arm, draw, group } = rig(aspect)
     const points = pointView(new T.Scene(), camera), at = camera.localToWorld(new T.Vector3(-.33 * aspect, .15, -1.5))
     const mark = { ...at, who: 'me', age: .4 }
     points.draw([mark], 0, 844, { ...at, lift: 1 }, .4)
     const { sleeve } = points
     const wrist = sleeve.getWorldPosition(new T.Vector3()), turn = sleeve.getWorldQuaternion(new T.Quaternion())
-    const start = draw(0, at, undefined, false, 'reach', sleeve)
+    const start = draw(0, at, item, false, 'reach', sleeve)
     close(start.wrist.distanceTo(wrist), 0)
-    close(start.item.distanceTo(at), 0)
+    if (item.food === 'dushes') close(start.item.distanceTo(at), 0)
     close(arm.getWorldQuaternion(new T.Quaternion()).angleTo(turn), 0)
     const hand = group.children.find(child => child.visible && child.userData.item)
     const vertex = (mesh, i) => mesh.localToWorld(new T.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i))
-    for (let i = 0; i < start.glove.attributes.position.count; i += 43) {
-      close(vertex(sleeve.children[0], i).distanceTo(vertex(hand.children[0], i)), 0)
+    const glove = item.lens ? hand.children[1].children[0] : hand.children[0]
+    for (let i = 0; i < glove.geometry.attributes.position.count; i += 43) {
+      close(vertex(sleeve.children[0], i).distanceTo(vertex(glove, i)), 0)
     }
     assert.equal(view.occupied(), true)
     points.draw([mark], 0, 844, null, .42)
     assert.equal(sleeve.visible, false)
     assert.equal(points.group.children[0].visible, true)
-    const next = draw(.01, at)
+    const next = draw(.01, at, item)
     assert.ok(next.wrist.distanceTo(wrist) < .02)
-    close(next.item.distanceTo(at), 0)
+    if (item.food === 'dushes') close(next.item.distanceTo(at), 0)
+    if (item.can) {
+      draw(.035, at, { ...item, spraying: true, canReach: 1 })
+      const pressed = camera.userData.nozzle.clone()
+      draw(1, null, { ...item, spraying: true, canReach: 1 })
+      close(camera.userData.nozzle.distanceTo(pressed), 0)
+    }
+    draw(1, null, item)
+    assert.equal(glove.geometry, glove.userData.base)
   }
 })
 
 test('throwing during a scoop starts at the current wrist and meets the actual flight at release', () => {
-  for (const age of [.05, .14, .22]) {
+  for (const age of [.01, .05, .14, .22]) {
     const { camera, group, arm, view } = rig(.46)
     const at = camera.localToWorld(new T.Vector3(-.23, -.25, -1.7))
     const sample = release => {
@@ -132,6 +145,9 @@ test('throwing during a scoop starts at the current wrist and meets the actual f
     close(sample(-1).distanceTo(sample(0)), 0)
     const t = leavesAt('arm', 1), exact = new T.Group()
     view.releasePose(exact, t)
+    sample(t - .0001)
+    const snow = group.children.find(child => child.visible && child.userData.item)
+    close(snow.userData.item.scale.x, 1, .001)
     sample(t)
     close(group.position.distanceTo(exact.position), 0)
     close(group.quaternion.angleTo(exact.quaternion), 0)
