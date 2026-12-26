@@ -20,28 +20,33 @@ function frame(p, receipt = []) {
     round(p.walk), round(angle(p.stride)), p.act, round(p.progress), p.cup, round(p.time), ...receipt])
 }
 
-function readFrame(text) {
+function level(p, outing) {
+  return isGrandmaPosition(p) ? grandmaStops[p.stop].y : outing?.height(p)
+}
+function readFrame(text, outing) {
   if (typeof text !== 'string' || text.length > 256) return
   let list
   try { list = JSON.parse(text) } catch { return }
   if (!Array.isArray(list) || list.length !== 12 && list.length !== 15) return
   const [stop, x, z, yaw, turn, tilt, walk, stride, act, progress, cup, time, reply, key, by] = list
   if (act === 'stroke' && (stop !== 'cat' || distance({ x, z }, grandmaStops.cat) > .005)) return
-  if (!isGrandmaPosition({ x, z, stop }) || !gestures.includes(act) || typeof cup !== 'boolean' ||
+  const leg = outing?.way(stop), y = level({ x, z, stop }, outing)
+  const validAct = leg ? act === (leg.gathering ? 'gather' : 'idle') : gestures.includes(act)
+  if (!Number.isFinite(y) || !validAct || typeof cup !== 'boolean' ||
       ![yaw, turn, tilt, stride].every(n => Number.isFinite(n) && Math.abs(n) <= 3.142) ||
       ![walk, progress].every(n => Number.isFinite(n) && n >= 0 && n <= 1) ||
       !Number.isFinite(time) || time < 0 || time > 1e9 || list.length === 15 && !valid(reply, key, by)) return
-  return { pose: { stop, x, z, y: grandmaStops[stop].y, yaw, turn, tilt, walk, stride, act, progress, cup, time }, reply, key, by }
+  return { pose: { stop, x, z, y, yaw, turn, tilt, walk, stride, act, progress, cup, time }, reply, key, by }
 }
 
 // When a frame spans a bend, finish the old aisle before following the next.
 // In particular, a guest promoted to host always starts on a legal segment.
-function glide(pose, next) {
-  const from = { ...pose }, via = grandmaStops[from.stop]
-  const bend = from.stop !== next.stop && !isGrandmaPosition({ ...from, stop: next.stop })
+function glide(pose, next, outing) {
+  const from = { ...pose }, via = grandmaStops[from.stop] ?? outing?.way(from.stop)
+  const bend = from.stop !== next.stop && !Number.isFinite(level({ ...from, stop: next.stop }, outing))
   const first = bend ? distance(from, via) : 0
   const length = first + distance(bend ? via : from, next)
-  if (length > .7 || bend && !isGrandmaPosition({ ...via, stop: next.stop })) {
+  if (length > .7 || bend && !Number.isFinite(level({ ...via, stop: next.stop }, outing))) {
     Object.assign(pose, next)
     return
   }
@@ -59,6 +64,7 @@ function glide(pose, next) {
     pose.stop = d < first ? from.stop : next.stop
     pose.x = a.x + (b.x - a.x) * u
     pose.z = a.z + (b.z - a.z) * u
+    pose.y = level(pose, outing)
     pose.yaw = from.yaw + angle(next.yaw - from.yaw) * t
     pose.stride = from.stride + angle(next.stride - from.stride) * t
     for (const k of ['turn', 'tilt', 'walk', 'time']) pose[k] = from[k] + (next[k] - from[k]) * t
@@ -70,7 +76,7 @@ function glide(pose, next) {
 // new morning and returning from a friend's town. Only a destination belongs
 // in that row. Saving every change of expression would dirty an idle town.
 export function grandmaSync({ guest = () => false, friends = () => [], send = () => {}, ask = () => false,
-  slot = () => 0, pose, simulate, perform, acknowledge, reset, resume = () => {} }) {
+  slot = () => 0, pose, outing, simulate, perform, acknowledge, reset, resume = () => {} }) {
   let interpolation, pending, listeners = 0, wait = 0
   const heard = new Map()
   function clear() {
@@ -88,23 +94,26 @@ export function grandmaSync({ guest = () => false, friends = () => [], send = ()
   }
   function match(text) {
     if (!story() || typeof text !== 'string') return false
-    if (Object.hasOwn(grandmaStops, text)) {
+    const leg = outing?.way(text)
+    if (leg || Object.hasOwn(grandmaStops, text)) {
       // Rejoining the same walk can repeat the destination half way down
       // an aisle. Wait for the next live frame before taking a step.
-      if (guest() && pose.stop === text && isGrandmaPosition(pose)) {
+      if (guest() && pose.stop === text && Number.isFinite(level(pose, outing))) {
         clear()
         return true
       }
       fresh()
-      const { x, y, z, yaw } = grandmaStops[text]
-      Object.assign(pose, { x, y, z, yaw, stop: text })
+      const { x, z, yaw } = leg ?? grandmaStops[text]
+      Object.assign(pose, { x, z, yaw, stop: text })
+      pose.y = level(pose, outing)
+      if (leg) Object.assign(pose, { cup: false, act: leg.gathering ? 'gather' : 'idle', progress: text === 'lift' ? .5 : 0 })
       resume()
       return true
     }
     if (!guest()) return false
-    const next = readFrame(text)
+    const next = readFrame(text, outing)
     if (!next) return false
-    interpolation = glide(pose, next.pose)
+    interpolation = glide(pose, next.pose, outing)
     pose.act = next.pose.act
     pose.cup = next.pose.cup
     if (pending && pending.key === next.key && pending.act === next.reply && next.by === slot() && performance.now() < pending.until) {
@@ -150,13 +159,19 @@ export function grandmaSync({ guest = () => false, friends = () => [], send = ()
       if (interpolation(dt)) interpolation = null
       return true
     }
+    const was = pose.stop
     const active = simulate(dt)
     let near = 0
     if (active) for (const p of friends()) {
       if (p.busy !== 'away' && distance(p, pose) < 30) near |= 1 << p.slot
     }
     wait -= dt
-    if (near && (near !== listeners || wait <= 0)) {
+    // A walker who stayed home still needs the result of an outing, and
+    // can become host while Grandma is on the other side of the yard.
+    const leg = outing?.way(pose.stop)
+    const changed = was !== pose.stop && (leg || outing?.way(was))
+    const landmark = changed && (!near || !leg || leg.gathering)
+    if (near && (near !== listeners || wait <= 0) || landmark && friends().length) {
       send(frame(pose))
       wait = beat
     }

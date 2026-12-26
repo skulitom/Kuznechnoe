@@ -1,6 +1,8 @@
 import { isDevice } from './foodPlan.js'
 import { flatStep } from './flatPlan.js'
 import { story } from './gameMode.js'
+import { grandmaForage } from './grandmaForage.js'
+import { grandmaPick } from './grandmaOutdoors.js'
 import { grandmaBlocked, grandmaPath, grandmaPrevious, grandmaSees, grandmaStops as stops } from './grandmaPaths.js'
 import { grandmaSync } from './grandmaSync.js'
 import { powered } from './powerCut.js'
@@ -32,8 +34,10 @@ const strokeSeconds = 6, catVisit = 24
 const responses = { greet: 'wave', show: 'point', tea: 'offer', help: 'offer', sew: 'mend' }
 
 // The walker in the bed still has to be able to get up with a single press.
-export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = () => 'resting', friends = () => [], guest = () => false, slot = () => 0, reduced, send, ask }) {
+export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = () => 'resting', friends = () => [], guest = () => false, slot = () => 0, reduced, send, ask,
+  terrain, feet = () => s.y, gather, leave }) {
   const pose = s.grandma = {}
+  const outing = terrain && grandmaForage({ s, pose, terrain, feet, friends, gather, leave, reduced })
   let route, previous, dwell, next, interruption, attention, greeting, nearby, resting, listening
   let hour, rain, power, boiling, cooking, pulse, waiting, watched, clock, lastAct
   let visiting, bedside, stroking
@@ -57,15 +61,16 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
     boiling = cooking = pulse = waiting = false
   }
   function reset() {
+    outing?.reset()
     const { x, y, z, yaw } = stops.bedroom
     Object.assign(pose, { x, y, z, yaw, stop: 'bedroom', turn: 0, tilt: 0, walk: 0,
-      stride: 0, time: 0, act: 'watch', progress: 0, cup: true })
+      stride: 0, time: 0, act: 'watch', progress: 0, cup: true, basket: false, picked: false })
     resume()
   }
   reset()
 
   function near(p) {
-    return here(p) && distance(pose, p || s) < 2.4 && grandmaSees(pose, p || s)
+    return !outing?.way(pose.stop) && here(p) && distance(pose, p || s) < 2.4 && grandmaSees(pose, p || s)
   }
   function respond(act, who, duration, station, cup = true) {
     Object.assign(pose, { act, cup, progress: 0 })
@@ -74,7 +79,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
   const greetingAct = () => hour === 'night' || pose.stop === 'cat' && nyusha() === 'asleep' ? 'shush' : 'wave'
   function wave(visitor) {
     const p = visitor ?? s
-    if (!story() || guest() || !here(visitor) || distance(pose, p) >= 3.8 || !grandmaSees(pose, p) || attention || listening) return
+    if (!story() || guest() || outing?.way(pose.stop) || !here(visitor) || distance(pose, p) >= 3.8 || !grandmaSees(pose, p) || attention || listening) return
     respond(greetingAct(), null, 1.9, p)
     greeting = 22
   }
@@ -214,13 +219,29 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
   }
 
   function simulate(dt) {
-    if (!story() || !atHome()) {
+    if (outing?.way(pose.stop)) {
+      if (outing.step(dt)) resume()
+      return true
+    }
+    const home = atHome(), leaving = outing?.due(dt, home, bag?.kerchief)
+    if (!home && !leaving) {
       visiting = 0
       return false
     }
     const visitors = friends().filter(here)
     if (here(null)) visitors.unshift(s)
     observe(dt, visitors)
+    if (leaving) {
+      if (pose.stop === 'hall' && distance(pose, stops.hall) < .001) {
+        outing.start()
+        return true
+      }
+      if (route.at(-1)?.name !== 'hall' && pose.stop !== 'hall') {
+        route = []
+        interruption = 'hall'
+        dwell = 0
+      }
+    }
     clock += dt
     greeting -= dt
     if (attention && (attention.remaining -= dt) <= 0) attention = undefined
@@ -284,7 +305,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
     return true
   }
 
-  const shared = grandmaSync({ pose, guest, slot, simulate, perform, acknowledge, resume, reset, send, ask, friends, reduced })
+  const shared = grandmaSync({ pose, outing, guest, slot, simulate, perform, acknowledge, resume, reset, send, ask, friends, reduced })
   return {
     ...shared, target, wave,
     use(act) {
@@ -293,8 +314,16 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
       return shared.use(act)
     },
     step(dt) {
+      const hadCap = pose.picked
       const active = shared.step(dt)
-      const visible = !!inFlat()
+      const leg = outing?.way(pose.stop)
+      pose.basket = !!leg
+      pose.picked = !!leg?.picked
+      const visible = leg ? s.mode === 'walk' && distance(s, pose) < 28 : !!inFlat()
+      if (pose.picked && !hadCap) {
+        if (guest()) gather(grandmaPick)
+        if (visible && leg.gathering) sound('pluck', pose, .4)
+      }
       const update = visible !== pose.visible
       pose.visible = visible
       if (visible && pose.act !== lastAct) {

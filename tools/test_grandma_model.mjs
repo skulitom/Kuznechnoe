@@ -100,6 +100,33 @@ test('Grandma bends at the waist to stroke Nyusha on her bed and stands back up'
   assert.equal(hand.geometry, rest.get(hand))
 })
 
+test('the russula leaves the ground in her hand and rides home in the swinging basket', () => {
+  const model = grandmaModel(), rest = meshes(model), before = snapshot(rest)
+  const palm = rest.find(m => Math.abs(m.position.x - .114) < .001)
+  const basket = meshes(model, { basket: true }).find(m => !rest.includes(m))
+  const cap = meshes(model, { basket: true, picked: true }).find(m => !rest.includes(m) && m !== basket)
+  const gather = progress => meshes(model, { act: 'gather', basket: true, progress })
+  assert.ok(!gather(.49).includes(cap))
+  const low = gather(.5)
+  assert.ok(low.includes(cap))
+  assert.ok(cap.position.distanceTo(new Vector3(0, .01356, .46908)) < .002)
+  assert.ok(bounds(low).max.y < .9)
+  assert.ok(low.length <= 16)
+  assert.ok(low.reduce((count, m) => count + m.geometry.index.count / 3, 0) < 20000)
+  gather(.78)
+  assert.ok(cap.position.y > basket.position.y)
+  gather(.91)
+  const inside = basket.worldToLocal(cap.position.clone())
+  assert.ok(inside.y < -.15 && inside.y > -.25 && Math.hypot(inside.x, inside.z) < .08)
+  for (let i = 0; i < 8; i++) {
+    const list = meshes(model, { basket: true, picked: true, walk: 1, stride: i * Math.PI / 4 })
+    assert.ok(list.includes(basket) && list.includes(cap))
+    assert.ok(basket.position.distanceTo(new Vector3(0, .058, -.031).applyMatrix4(palm.matrixWorld)) < .001)
+    assert.ok(basket.worldToLocal(cap.position.clone()).distanceTo(inside) < .001)
+  }
+  assert.deepEqual(snapshot(meshes(model)), before)
+})
+
 test('one slipper stays grounded and her waist clears the kitchen between the table and cooker', () => {
   const model = grandmaModel(), p = new Vector3()
   let reach = 0, waist = 0, hem = 0
@@ -132,11 +159,11 @@ test('the joint meshes share shapes but keep independent poses and room light', 
 
 test('reduced motion keeps the gestures readable without idle or repetitive movement', () => {
   const model = grandmaModel(), gestures = new Set()
-  for (const act of acts) {
+  for (const act of [...acts, 'gather']) {
     const pose = { act, reduced: true, walk: act === 'idle' ? 1 : 0 }
     const still = snapshot(meshes(model, pose))
     assert.deepEqual(snapshot(meshes(model, { ...pose, stride: 1.2, time: 3.84, progress: .04 })), still)
     gestures.add(JSON.stringify(still))
   }
-  assert.equal(gestures.size, acts.length)
+  assert.equal(gestures.size, acts.length + 1)
 })

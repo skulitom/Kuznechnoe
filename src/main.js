@@ -12,6 +12,7 @@ import { belayPlay } from './belay.js'
 import { movables, sizeOf } from './solid.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
+import { leaveRussula } from './grandmaBasket.js'
 import { grandmaPlay } from './grandmaPlay.js'
 import { summitPlay } from './summits.js'
 import { mapperPlay } from './mapperPlay.js'
@@ -3915,6 +3916,7 @@ async function start() {
   strands = onFoot() ? strandPlay({ s, player, eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
   grandma = onFoot() ? grandmaPlay({ s, bag, aid, nyusha: () => world.cats.nyusha, eye: walkEye, sound: ambience.forage, friends: company,
     guest, slot: mySlot, reduced, ...homeMessages('grandma'),
+    terrain: world?.H, feet: () => player.surface(s.x, s.z) + s.jump, gather: wild.gather, leave: () => leaveRussula(friends),
     read() {
       phone.open('inventory')
       const turn = modal.querySelector('[data-kerchief]')

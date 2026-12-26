@@ -2,11 +2,16 @@ import { creak, dice, draw, finish, impact, puff, tau } from './synth.js'
 import { dialling, figures, keys } from './powerHousePlan.js'
 import { doorSounds } from './openShops.js'
 import { lamps } from './flatLamps.js'
+import { flatDepth } from './flatPlan.js'
+import { halfWidth, stairEntry, stairPoint } from './stairPlan.js'
 import { shopPoint } from './shopPlan.js'
 import { doorX } from './sunPlan.js'
 
 const [x, z] = shopPoint(doorX, 0)
 const shopDoor = { x, z }
+const entrance = ([x, z]) => ({ x, z })
+const frontDoor = entrance(stairPoint(stairEntry.x, stairEntry.w))
+const flatDoor = entrance(stairPoint(halfWidth, -flatDepth))
 
 const rate = 32000
 
@@ -35,6 +40,11 @@ export function doorWatch() {
   return state => {
     const now = new Map()
     for (const { kind, open, at } of leaves) now.set(at, { kind, open: !!state[open], at: state[at] || 0 })
+    // Grandma can move both doors while the listener is across town.
+    if (state.grandma?.basket) {
+      now.get('stairSwing').from = frontDoor
+      now.get('apartmentSwing').from = flatDoor
+    }
     const shop = now.get('sunSwing')
     if (state.sunPassing) shop.open = true
     if (state.sunPassing || !shop.open && shop.at && last?.get('sunSwing').from) shop.from = shopDoor

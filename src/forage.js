@@ -375,6 +375,15 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
   }
   return {
     target, pick, use, toss, step, around, receive, wear, pullOff, taken, loose,
+    // A forager has a separate basket. The same cap still has to disappear
+    // under their hand, and grow back on the usual schedule.
+    gather({ x, z, food }) {
+      const cap = more(x, z, .01).find(p => p.kind === 'mushroom' && p.food === food && hypot(p.x - x, p.z - z) < .01)
+      if (!cap || !left(cap)) return false
+      picked.set(cap, { mask: 1, time })
+      revision++
+      return true
+    },
     // A bur has become something on the ground. This can come from inside a
     // step, so the list keeps its order until the next one.
     settled(seed) {

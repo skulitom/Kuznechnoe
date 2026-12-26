@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { digits, makeReady, posedJoints } from './handShape.js'
+import { mushroomGeometry } from './mushroomModel.js'
 
 const { sin, cos, PI, min, max, sqrt } = Math
 const sides = [-1, 1], down = new T.Vector3(0, -1, 0)
@@ -126,7 +127,7 @@ function dress() {
   skirt.turn(wine, [[.45, .242], [.457, .242]], .88, .881)
   skirt.turn(berry, [[.52, .239], [.524, .239]], .88, .881)
   turn(linen, [[.89, .217], [.957, .201], [1.062, .214], [1.116, .21]], .87, .56)
-  skirt.turn(milk, [[.866, .222], [.91, .221]], .88, PI, 32)
+  skirt.turn(milk, [[.866, .222], [.91, .221], [.91, .18]], .88, PI, 30)
   // Cross-stitch sprigs curve with the hem.
   for (let j = -3; j <= 3; j++) {
     const sprig = piece()
@@ -223,6 +224,29 @@ function glass() {
   return finish()
 }
 
+// Each willow strip passes over the stakes where its neighbour passes under.
+// The origin is the centre of the handle, so the basket swings from her grip.
+function basket() {
+  const { turn, tube, ring, oval, finish } = piece()
+  const edge = 0x985323, wick = 0xe6ad57
+  turn(0x7e431c, [[-.3, 0], [-.3, .108], [-.153, .15], [-.153, .137], [-.267, .1], [-.267, 0]], .83, PI, 16)
+  for (let i = 0; i < 6; i++) {
+    const y = -.3 + .024 * i, r = .109 + .007 * i
+    const band = turn(i % 2 ? wick : 0xd18c3e, [[y, r], [y + .011, r + .008], [y + .024, r + .007]], .83, PI, 24)
+    const p = band.attributes.position
+    for (let k = 0; k < p.count; k++) {
+      const scale = (k + i) % 2 ? .98 : 1.025
+      p.setXYZ(k, p.getX(k) * scale, p.getY(k), p.getZ(k) * scale)
+    }
+    band.computeVertexNormals()
+  }
+  ring(edge, 0, -.296, 0, .108, .008).scale(1, 1, .83)
+  ring(edge, 0, -.153, 0, .15, .009).scale(1, 1, .83)
+  tube(edge, .011, [0, -.157, -.126], [0, -.042, -.097], [0, 0, 0], [0, -.042, .097], [0, -.157, .126])
+  for (const side of sides) oval(leaf, .046 * side, -.223, .013, .08, .04, .091, .28 * side, 6)
+  return finish()
+}
+
 function tools() {
   const spoon = piece(), knitting = piece(), pin = piece(), sock = piece(), roll = piece()
   spoon.rod(0xbe7b44, [0, -.158, .067], [0, .058, -.028], .009)
@@ -241,8 +265,8 @@ function tools() {
   roll.turn(milk, [[-.049, 0], [-.049, .032], [.049, .032], [.049, 0]])
   roll.turn(berry, [[-.012, .033], [.012, .033]])
   for (const y of [-.049, .049]) roll.ring(0xb6a486, 0, y, 0, .018, .0025)
-  return { glass: glass(), spoon: spoon.finish(), roll: roll.finish().rotateZ(PI / 2), pin: pin.finish(),
-    knitting: knitting.finish(), sock: sock.finish() }
+  return { basket: basket(), cap: mushroomGeometry('syroezhka', true), glass: glass(), spoon: spoon.finish(),
+    roll: roll.finish().rotateZ(PI / 2), pin: pin.finish(), knitting: knitting.finish(), sock: sock.finish() }
 }
 
 // Elbows swing away from the body and the hands keep their grip on moving props.
@@ -299,6 +323,8 @@ export function grandmaModel() {
   const feet = sides.map(s => leg(s, joint, parts))
   const tea = joint(parts.glass), roll = joint(parts.roll), spoon = joint(parts.spoon), sock = joint(parts.sock)
   const knit = joint(parts.knitting), needle = joint(parts.pin), second = joint(parts.pin)
+  const willow = joint(parts.basket), cap = joint(parts.cap)
+  cap.scale.setScalar(1.285)
   second.rotation.y = PI
   const wrist = new T.Vector3()
   // Keep the hand by her ear or on the rim of her glasses when she looks round.
@@ -312,22 +338,54 @@ export function grandmaModel() {
     move(s * (.114 - .044 * walk), .94 + walk * (.211 + s * .012) + breath,
       .213 + .084 * walk + s * sway, .54 + .26 * walk, s * 1.81, parts.closed, 0, .24 + walk * .88)
   }
-  function pose({ time = 0, reduced = false, stride = 0, walk = 0, turn = 0, tilt = 0, act = 'idle', progress = .5, cup = true } = {}) {
+  // Hold the stem in the crook of her fingers, then let it settle on
+  // the leaves. The cap is the same one that grows amongst the trees.
+  function forage(bend, pass, progress, pace, stride, breath, picked) {
+    const swing = pace * sin(stride)
+    const palm = left(.444 - .266 * pass, .86 - .474 * bend + .082 * pass + breath,
+      .124 + .141 * bend + .234 * pass - .068 * swing, PI, 0, parts.closed, PI / 2, .49)
+    willow.position.set(0, .058, -.031).applyQuaternion(palm.quaternion).add(palm.position)
+    willow.rotation.x = .19 * swing
+    cap.visible = progress >= .5 || picked
+    if (progress > 0 && progress < 1) {
+      const hand = right(-.114 + .084 * bend + .151 * pass, .94 - .882 * bend + .039 * pass + breath,
+        .213 + .198 * bend + .089 * pass, .54 + (PI / 2 - .54) * (bend + pass), -1.81 + .24 * (bend + pass))
+      if (progress >= .5 && progress < .8) {
+        cap.position.set(0, .058, -.03).applyQuaternion(hand.quaternion).add(hand.position)
+        cap.position.y -= .0445
+      }
+    }
+    if (progress >= .8 || picked) {
+      const drop = picked ? 1 : T.MathUtils.smoothstep(progress, .8, .86)
+      cap.position.set(-.08 + .024 * drop, .0505 - .2545 * drop, .002 + .003 * drop)
+        .applyQuaternion(willow.quaternion).add(willow.position)
+    }
+    cap.rotation.set(willow.rotation.x, 0, -.17)
+  }
+  function pose({ time = 0, reduced = false, stride = 0, walk = 0, turn = 0, tilt = 0, act = 'idle', progress = .5, cup = true, basket = false, picked = false } = {}) {
     const t = reduced ? 0 : time, pace = reduced ? 0 : walk, a = reduced ? 1 : sin(PI * progress)
     const sway = .012 * sin(stride) * pace, breath = .004 * sin(2.19 * t), work = sin(6 * t)
     for (const step of feet) step(stride, pace)
     body.position.set(0, .84 + breath + .008 * pace * sin(stride) ** 2, 0)
     const reach = act === 'stroke' ? reduced ? 1 : T.MathUtils.smoothstep(min(progress, 1 - progress), 0, .16) : 0
+    const picking = act === 'gather'
+    const pick = picking ? reduced ? .5 : progress : 0
+    const smooth = T.MathUtils.smoothstep
+    const bend = smooth(pick, 0, .44) * (1 - smooth(pick, .5, .76))
+    const pass = smooth(pick, .5, .76) * (1 - smooth(pick, .84, 1))
     // Keep the dress in one draw until she leans forward.
-    skirt.visible = !!reach
-    body.geometry = reach ? parts.bodice : parts.dress
-    body.rotation.set(.61 * reach, -.07 * pace * sin(stride), 0)
+    skirt.visible = !!(reach || bend)
+    body.geometry = skirt.visible ? parts.bodice : parts.dress
+    body.position.y -= .423 * bend
+    body.rotation.set(.61 * reach + 1.284 * bend, -.07 * pace * sin(stride), 0)
     skirt.position.copy(body.position)
-    body.position.z = .042 * reach
+    body.position.z = .042 * reach + .058 * bend
+    skirt.scale.y = 1 - .395 * bend
+    skirt.rotation.x = -.198 * bend
     skirt.rotation.y = body.rotation.y
     const busy = act === 'knit' || act === 'mend' || act === 'stir'
     head.position.set(sway, .528, .084).applyQuaternion(body.quaternion).add(body.position)
-    head.rotation.set(.74 * reach + (1 - reach) * tilt + (busy ? .264 : act === 'offer' ? -.07 * a : 0),
+    head.rotation.set(.74 * reach + 1.36 * bend + .49 * pass + (1 - reach - bend - pass) * tilt + (busy ? .264 : act === 'offer' ? -.07 * a : 0),
       turn, act === 'listen' ? .18 : .021 * sin(t * 1.36), 'YXZ')
     eyes.scale.y = sin(t * 1.59 + .34 * sin(t * 2.17)) > .996 ? .1 : 1
     tea.visible = act === 'offer' && cup
@@ -336,8 +394,14 @@ export function grandmaModel() {
     knit.visible = second.visible = act === 'knit'
     sock.visible = act === 'mend'
     needle.visible = knit.visible || sock.visible
-    if (!needle.visible && act !== 'stroke') rest(1, left, walk, breath, sway)
+    willow.visible = (basket || picking) && !needle.visible && act !== 'stroke'
+    cap.visible = false
+    if (willow.visible) forage(bend, pass, pick, pace, stride, breath, !picking && picked)
+    else if (!needle.visible && act !== 'stroke') rest(1, left, walk, breath, sway)
     switch (act) {
+      case 'gather':
+        if (pick === 0 || pick === 1) rest(-1, right, walk, breath, sway)
+        break
       case 'stroke': {
         // Rest the left hand against her thigh. The right hand follows the
         // crown of Nyusha's head, about 80 cm forward and 98 cm up.
