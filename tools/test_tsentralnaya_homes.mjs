@@ -86,10 +86,16 @@ test('the street is smooth and narrow, and the lane to the gardens is dusty', ()
 test('the drawing uses its own numbers and stays within a small budget', () => {
   const draw = () => {
     const count = {}, batch = (name) => ({ vertices: [], face(points, colour, uv, index) { count[name] = (count[name] ?? 0) + (index?.length ?? 6) / 3; for (const p of points) { const q = p.isVector3 ? [p.x, p.y, p.z] : p; assert.ok(q.every(Number.isFinite), name) } this.vertices.push(...points) }, finish() { return { geometry: { setAttribute() {} }, material: { userData: {} } } } })
+    const gates = blocks.flatMap(b => b.doors.map(([u, width, height]) => ({ at: b.point(u, b.d / 2 + .03), width, height, boxes: [] })))
     const frame = (x, y, z, a) => {
       const local = (u, h, w) => V(x + u * cos(a) - w * sin(a), y + h, z + u * sin(a) + w * cos(a))
       const on = (u, h, w) => { const p = local(u, 0, w); return p.setY(H(p.x, p.z) + h) }
-      const box = (...n) => { assert.ok(n.slice(0, 6).every(Number.isFinite)); count.box = (count.box ?? 0) + 1 }
+      const gate = gates.find(({ at }) => hypot(at[0] - x, at[1] - z) < .001)
+      const box = (...n) => {
+        assert.ok(n.slice(0, 6).every(Number.isFinite))
+        count.box = (count.box ?? 0) + 1
+        if (gate) gate.boxes.push({ centre: local(...n), size: n.slice(3, 6) })
+      }
       return { local, on, box, laid: box, lamp() {}, flood() {} }
     }
     const line = (name) => (a, b) => { assert.ok([a.x, a.y, a.z, b.x, b.y, b.z].every(Number.isFinite), name); count[name] = (count[name] ?? 0) + 1 }
@@ -99,6 +105,13 @@ test('the drawing uses its own numbers and stays within a small budget', () => {
     const garageBatches = { boards, stone, metal, cover(...p) { assert.ok(p.slice(0, 3).every((q) => Number.isFinite(q.x + q.y + q.z))); count.cover = (count.cover ?? 0) + 1 } }
     const surface = () => ({ clone() { return this }, repeat: { set() {} }, offset: { set() {} } })
     tsentralnayaHomes({ H, V, frame, rod: line('rod'), cable: line('cable'), solid: batch('solid'), tops: batch('tops'), gravel: batch('gravel'), strip() {}, plants, petals, garageBatches, roadLookup: roads, Batch, surface, scene: { add() {} } })
+    for (const { boxes, width, height } of gates) {
+      const sill = boxes.find(({ size }) => abs(size[0] - width - .21) < .001)
+      const { centre, size } = boxes.find(({ size }) => size[1] > height)
+      assert.ok(abs(sill.centre.y + sill.size[1] / 2 - (centre.y - height / 2)) < .001)
+      assert.ok(centre.y - size[1] / 2 - H(centre.x, centre.z) < .5, 'doorway floats above its lane')
+      assert.equal(boxes.filter(({ size }) => size[0] > width / 3 && size[0] < width / 2).length, 4, 'two battens per leaf')
+    }
     return { count, plants }
   }
   const one = draw(), two = draw()

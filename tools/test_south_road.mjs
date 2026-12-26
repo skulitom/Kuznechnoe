@@ -123,21 +123,35 @@ test('a walker can follow the road and reach the stone, but not walk through it'
 test('everything that is drawn has a finite place', () => {
   const seen = [], put = (...points) => { for (const p of points.flat()) if (p?.isVector3) seen.push(p) }
   const finite = (list) => list.every(Number.isFinite), strips = [], stones = []
+  const house = longHouses.find(h => h.porch), { l, deep } = house.porch, panels = [], steps = []
   class Batch {
     constructor() { Object.assign(this, { count: 0, vertices: [], uv: [], colours: [], index: [] }) }
-    face(points, tint, uv) { this.count++; put(points); assert.ok(!uv || finite(uv)) }
+    face(points, tint, uv) {
+      this.count++; put(points); assert.ok(!uv || finite(uv))
+      if (uv && points.every(p => p.isVector3 && house.from(p.x, p.z)[0] >= l - .01 && house.from(p.x, p.z)[0] < l + 1.21)) panels.push(points)
+    }
     finish() { return { material: { userData: {} }, geometry: { setAttribute(name, a) { assert.ok(finite([...a.array])) } } } }
   }
   const batch = new Batch(), plants = { trees: [], shrubs: [], meadow: [], grass: [] }
   const frame = (x, y, z, a) => {
     const m = new T.Matrix4().makeRotationY(-a).setPosition(x, y, z), at = (...p) => V(...p).applyMatrix4(m)
-    return { local: at, on: (u, h, v) => { const p = at(u, 0, v); return p.setY(H(p.x, p.z) + h) }, box: (u, h, v, w, t, d) => { assert.ok([w, t, d].every((n) => n > 0), [w, t, d]); put(at(u, h, v)) }, lamp: (p, q) => put(at(...p), at(...q)) }
+    const box = (u, h, v, w, t, d) => {
+      assert.ok([w, t, d].every((n) => n > 0), [w, t, d]); put(at(u, h, v))
+      if (x === house.x && Math.abs(u - l - .6) < .001 && v > deep && t < .05) steps.push(h + t / 2)
+    }
+    return { local: at, on: (u, h, v) => { const p = at(u, 0, v); return p.setY(H(p.x, p.z) + h) }, box, lamp: (p, q) => put(at(...p), at(...q)) }
   }
   southRoadside({
     data: town, H, V, frame, rod: put, cable: put, solid: batch, petals: batch, plants, Batch, season: {}, scene: {}, strip: (...a) => strips.push(a), gravel: 'gravel', roads: 'roads',
     tops: Object.assign(new Batch(), { roof: { sheet: put } }), garageBatches: { boards: batch, cover: put }, boulder: (...a) => stones.push(a), surface: () => ({}),
   })
   assert.ok(seen.length > 6000 && seen.every((p) => finite([p.x, p.y, p.z])), seen.length)
+  // At No. 6A the steel door must clear the projecting plinth and the two
+  // treads must bridge the drop to the lane without a high last step.
+  assert.ok(panels.some(points => points.every(p => house.from(p.x, p.z)[1] > .035 && house.from(p.x, p.z)[1] < .09)))
+  assert.equal(steps.length, 2)
+  const heights = [0, ...steps, H(...house.at(l + .6, deep + .67)) - house.base]
+  for (let i = 1; i < heights.length; i++) assert.ok(heights[i - 1] > heights[i] && heights[i - 1] - heights[i] <= .2)
   assert.ok(strips.length && strips.every(([, points]) => finite(points.flat())))
   assert.ok(stones.length > 200 && stones.every((s) => finite(s)))
   assert.ok(Object.values(plants).flat(2).every((v) => v == null || Number.isFinite(v)))

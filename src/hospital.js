@@ -22,6 +22,8 @@ const notches = [[12.9, 18.4], [66.4, 71.6]]
 // full pane, B has two fanlights and a wide central post.
 const lower = '-AAABBAAABB-AAAAAAAAAAA-'
 const upper = 'ABBAABAAABBAAAAAAAAAAAAA'
+const postAt = type => type === 'B' ? .5 : .47
+const postWidth = type => type === 'B' ? 62 : 25
 
 const size = 2048
 const tiles = {
@@ -156,7 +158,7 @@ export function hospitalArt(surface) {
           rect(x - 4, y - 4, w + 8, h + 8, white)
           const cloth = [['blind', 'net'], ['net', 'sill']][high][k]
           pane(x + 18, y + 18, w - 36, h - 36, high, type === 'B' && k ? 'sill' : cloth)
-          const post = type === 'B' ? 62 : 25, middle = x + w * (type === 'B' ? 0.5 : 0.47)
+          const post = postWidth(type), middle = x + w * postAt(type)
           bar(middle - post / 2, y, post, h)
           bar(x, y + h * 0.28, middle - x, 23)
           if (type === 'B') bar(middle, y + h * 0.28, x + w - middle, 23)
@@ -212,6 +214,8 @@ export function hospitalArt(surface) {
       rect(x + 88, y + 140, 42, 57, '#e4e2d8')
       rect(x + 105, y + 210, 48, 34, '#e9e7dd')
       for (let i = 0; i < 6; i++) rect(x + 94, y + 148 + i * 7, 29, 2, '#5c5c5c')
+      for (let i = 0; i < 4; i++) rect(x + 110, y + 216 + 6 * i, i === 3 ? 21 : 36, 2, '#7e7470')
+      for (const u of [91, 119]) rect(x + u, y + 138, 8, 6, '#d9c494a0')
       rect(x + w - 27, y + 233, 13, 41, '#b9b4a8')
     }
     {
@@ -309,6 +313,19 @@ export function hospital({
     side.box((l + r) / 2, lo - 0.022, 0.045, r - l + 0.13, 0.046, 0.21, 0xdcdfda)
   }
   const wide = (centre, y, width = 2) => [centre - width / 2, centre + width / 2, y + 0.82, y + 2.72]
+  // The raised parts of the white frames follow the same two patterns as
+  // the glass print. A single fanlight stops at the left of the post.
+  function ward(hole, type, high, variant) {
+    const tile = glazing(type, high, variant)
+    pane(north, hole, tile)
+    trim(north, hole)
+    const [l, r, lo, hi] = hole, [, , width, height] = tile
+    const dx = (r - l) / (width - 3), dy = (hi - lo) / (height - 3)
+    const mid = l + dx * (width * postAt(type) - 1.5)
+    const end = type === 'B' ? r : mid
+    box(mid, (lo + hi) / 2, .012 - recess, dx * (postWidth(type) - 5), hi - lo - .05, .038, 0xe6e7df)
+    box((l + end) / 2, hi - dy * (height * .28 + 10), .017 - recess, end - l - .025, 18 * dy, .041, 0xe9eae3)
+  }
 
   // Street front.
   for (let i = 0; i < bays; i++) {
@@ -330,18 +347,19 @@ export function hospital({
           rod(local(hole[1] - 0.13, 0.92, -recess), local(hole[1] - 0.13, 0.92, -recess + 0.07), 0.017, 0xb5b1a5)
           rod(local(hole[1] - 0.13, 0.92, -recess + 0.07), local(hole[1] - 0.24, 0.92, -recess + 0.07), 0.014, 0xb5b1a5)
           // Bulkhead lamp beside the fanlight.
-          rod(local(hole[1] + 0.21, 2.38, 0), local(hole[1] + 0.21, 2.38, 0.1), 0.085, 0xd6c99f)
+          const lamp = west ? hole[0] - .21 : hole[1] + .21
+          rod(local(lamp, 2.38, 0), local(lamp, 2.38, .052), .112, 0x585955)
+          rod(local(lamp, 2.38, .052), local(lamp, 2.38, .113), .085, 0xd6c99f)
+          for (const h of [2.35, 2.41]) rod(local(lamp - .092, h, .113), local(lamp + .092, h, .113), .006, 0x666760)
         }
       }
     } else {
       low.push(wide(centre, 0))
-      pane(north, low[0], glazing(lower[i], false, i))
-      trim(north, low[0])
+      ward(low[0], lower[i], false, i)
     }
     wall(north, l, r, plinth, storey, low, brick, bond)
     const high = wide(i ? centre : 1.75, storey, i && i < bays - 1 ? 2 : 1.45)
-    pane(north, high, glazing(upper[i], true, i * 3 + 1))
-    trim(north, high)
+    ward(high, upper[i], true, i * 3 + 1)
     wall(north, l, r, storey, eaves, [high], brick, bond)
 
     // The rubble plinth ends at the retaining wall. A lower storey opens
@@ -458,10 +476,24 @@ export function hospital({
     box(u, 2.915, 1.55, width - 0.08, 0.05, 0.06, 0x6e6f68)
     box(u, 3.17, 0.03, width - 0.3, 0.25, 0.09, 0x77786c)
     tops.roof.awning(local, u, 3.06, 0.78, width, 1.62)
+    art.face(quad(north, l, r, 2.925, 3.055, 1.593), 0xd4d3c5, corners(part(tiles.concrete, 0, .32, 0, .065)))
+    // Low hummocks taper into the slab. At the wet lip some of the
+    // growth spills down its vertical face in uneven tongues.
     for (let k = 0; k < 46; k++) {
-      const s = 0.22 + random() * 0.36, front = k % 2
-      box(l + s / 2 + (k + random()) / 47 * (width - s), 3.058 + random() * 0.026, front ? 1.47 : 0.2 + random() * 1.1,
-        s, 0.05 + 0.03 * front, front ? 0.27 + 0.01 * (k % 8) : 0.2 + random() * 0.3, [0x667034, 0x7b7a3c, 0x525e31, 0x6d6540][k % 4], front ? 0 : random() - 0.5)
+      const s = .22 + random() * .36, lip = k % 2
+      const x = l + s / 2 + (k + random()) / 47 * (width - s)
+      const peak = 3.078 + random() * .026, w = lip ? 1.47 : .2 + random() * 1.1
+      const reach = lip ? .27 + .01 * (k % 8) : .2 + random() * .3, turn = lip ? 0 : random() - .5
+      const tint = [0x667034, 0x7b7a3c, 0x525e31, 0x6d6540][k % 4]
+      const patch = [local(x, peak, w)], frontEdge = 1.602 + .005 * sin(x * 28)
+      for (let j = 0; j < 8; j++) {
+        const a = PI * j / 4 + turn, scale = .45 + .05 * sin(7 * x + j * 2)
+        const spill = lip && j >= 1 && j <= 3
+        patch.push(local(x + s * scale * cos(a), spill ? 3.064 : 3.052, spill ? frontEdge : w + reach * scale * sin(a)))
+      }
+      solid.face(patch, tint, null, [0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4, 0, 6, 5, 0, 7, 6, 0, 8, 7, 0, 1, 8])
+      if (lip) solid.face([local(x - s * .22, 3.035, frontEdge), local(x + s * .15, 3.036 - .045 * cos(x * 28) ** 2, frontEdge),
+        patch[2], patch[4]], tint)
     }
     for (let k = 0; k < 14; k++) {
       const q = local(l + 0.2 + random() * (width - 0.4), 3.05, 0.2 + random() * 1.2)
@@ -473,9 +505,12 @@ export function hospital({
     for (let k = 1; k <= p.treads; k++)
       box(centre, y - k * p.rise - 0.4, p.landing + (k - 0.5) * p.run, across, 0.8, p.run - 0.004, k % 2 ? 0x9a988e : 0x8c8b82)
   })
-  box(39.05, -0.03, 0.75, 0.72, 0.018, 0.46, 0x4a3430)
-  const sign = (tile, u, y, width, height, side = north) =>
-    art.face(quad(side, u - width / 2, u + width / 2, y - height / 2, y + height / 2, 0.035), 0xffffff, corners(part(tile)))
+  box(39.05, -.03, .75, .72, .018, .46, 0x392c29)
+  for (let k = 0; k < 12; k++) box(39.05, -.02, .562 + k * .034, .664, .009, .023, k % 3 ? 0x59423a : 0x513d34)
+  const sign = (tile, u, y, width, height) => {
+    box(u, y, .023, width + .012, height + .012, .049, 0x555654)
+    art.face(quad(north, u - width / 2, u + width / 2, y - height / 2, y + height / 2, .052), 0xffffff, corners(part(tile)))
+  }
   sign(tiles.plaque, 40.15, 2.05, 0.62, 0.44)
   sign(tiles.number, 5.02, 2.95, 0.3, 0.3)
   sign(tiles.maroon, 43.05 + 0.24, -0.72, 0.46, 0.23)
@@ -525,6 +560,11 @@ export function hospital({
   posts.forEach((p, i) => {
     const raise = h => new T.Vector3(p.x, p.y + h, p.z)
     rod(raise(-0.1), raise(0.98), 0.026, teal)
+    if (i < 6) {
+      rod(raise(.029), raise(.076), .065, 0x575b52)
+      rod(raise(.076), raise(.134), .041, 0x367176)
+    }
+    rod(raise(.942), raise(.992), .032, 0x38787b)
     if (!i) return
     const q = posts[i - 1]
     for (const h of [0.52, 0.97]) rod(new T.Vector3(q.x, q.y + h, q.z), raise(h), 0.021, teal)

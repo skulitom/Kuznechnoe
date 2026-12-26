@@ -999,6 +999,38 @@ def run_and_search():
         p.locator('#mapQuery').tap()
         p.fill('#mapQuery', text)
         p.locator('#mapResults [role=option]').first.tap()
+    def tap_ground():
+        xy = p.evaluate('''() => {
+          for (let y = 460; y > 180; y -= 10)
+            for (let x = 180; x > 10; x -= 10)
+              if (document.elementFromPoint(x, y)?.id === 'map') return [x, y]
+        }''')
+        assert xy
+        p.touchscreen.tap(*xy)
+    # Escape or switching to another control must put away the results.
+    p.locator('#mapQuery').fill('cafe')
+    assert 'Milka' in p.locator('#mapResults [role=option]').first.inner_text()
+    key('Escape')
+    assert not p.locator('#mapResults').is_visible()
+    p.locator('#mapQuery').fill('кафе')
+    p.locator('#settings').focus()
+    assert not p.locator('#mapResults').is_visible()
+    # Dismissing suggestions or a place must not also start a new walk.
+    p.locator('#mapQuery').tap()
+    p.fill('#mapQuery', 'церк')
+    tap_ground()
+    assert not p.locator('#mapResults').is_visible() and not state()['picking']
+    find('церк')
+    tap_ground()
+    assert not state().get('place') and not state()['picking']
+    tap_ground()
+    assert state()['picking'] and not state().get('place')
+    p.locator('#cancelPick').tap()
+    for reset in ('#north', '#locate'):
+        find('церк')
+        p.locator(reset).tap()
+        assert not p.locator('#mapQuery').input_value()
+        assert not state().get('place') and p.locator('#pick').is_visible()
     find('церк')
     p.wait_for_selector('.detail')
     p.wait_for_selector('.pin.focus')

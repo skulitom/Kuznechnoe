@@ -6,7 +6,7 @@
 // from above of 6 September 2016 gives the roofs and yards that the street does not show, and the survey
 // gives the heights of the trees. Walls that no picture shows are estimates: the south-west sides of No. 5
 // and No. 9, the north-east sides of No. 10 and No. 14, and all windows there.
-import { site } from './allotmentPlan.js'
+import { fenceSegment, site, solidFences, squareRing } from './allotmentPlan.js'
 import { bySquares } from './patches.js'
 import { streetLine } from './streetLine.js'
 
@@ -239,17 +239,12 @@ export function onMiddlePlots(x, z) {
 }
 
 // What a visitor cannot walk through.
-const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
-const strip = ([a, b], [c, d], r = .07) => {
-  const l = hypot(c - a, d - b), u = -(d - b) / l * r, v = (c - a) / l * r
-  return [[a + u, b + v], [c + u, d + v], [c - u, d - v], [a - u, b - v]]
-}
 export function middleObstacles() {
   return [
     ...solids.filter(s => s !== canopy && !frames.includes(s)).map(s => s.ring), ...frames.map(({ ring, high }) => ({ ring, height: high })),
-    ...pillars.map(([x, z]) => square(x, z, .3)),
-    ...heaps.map(([x, z, r, w, h]) => ({ ring: site(x, z, r * 1.2, w * 1.2, up).ring, height: h * .8 })), ...tyres.map(([x, z]) => ({ ring: square(x, z, .3), height: .46 })),
-    ...fences.flatMap(({ points, high, worn }) => worn ? [] : points.slice(1).map((p, i) => ({ ring: strip(points[i], p), height: high }))),
-    ...wickets.map(({ p: [x, z], a, wide, high }) => ({ ring: strip([x - wide / 2 * cos(a), z - wide / 2 * sin(a)], [x + wide / 2 * cos(a), z + wide / 2 * sin(a)]), height: high })),
+    ...pillars.map(([x, z]) => squareRing(x, z, .3)),
+    ...heaps.map(([x, z, r, w, h]) => ({ ring: site(x, z, r * 1.2, w * 1.2, up).ring, height: h * .8 })), ...tyres.map(([x, z]) => ({ ring: squareRing(x, z, .3), height: .46 })),
+    ...solidFences(fences),
+    ...wickets.map(({ p: [x, z], a, wide, high }) => fenceSegment([x - wide / 2 * cos(a), z - wide / 2 * sin(a)], [x + wide / 2 * cos(a), z + wide / 2 * sin(a)], high)),
   ]
 }

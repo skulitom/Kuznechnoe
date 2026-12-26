@@ -8,7 +8,7 @@ import { treeShape } from './treeDetail.js'
 // square roots, so that far twigs blend the way the screen blends near ones.
 const width = 2048, tall = { leafy: 4096, bare: 2304 }
 const standing = { views: 5, cell: [292, 512], row: 7 }, sprays = { views: 4, cell: [256, 256] }
-export const brightest = 4.5
+export { brightest } from './treeDetail.js'
 
 // The solid shapes in the order of their rows, with a kind that has them.
 export const forms = [

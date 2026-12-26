@@ -6,7 +6,7 @@
 // stands here, where, and the colour of each roof. It was moved 2 m west and 5 m north to lie on the map.
 // Nobody has photographed these streets from the ground, so walls, windows, heights, fences, poles and
 // the kinds of trees are estimates. So are the two footpaths through the wood: the crowns hide the ground.
-import { site } from './allotmentPlan.js'
+import { fenceSegments, site, squareRing } from './allotmentPlan.js'
 import { covers, patch, strips } from './patches.js'
 import { sampler } from './paving.js'
 import { streetLine } from './streetLine.js'
@@ -381,15 +381,10 @@ export function gradeGardens(raw, lakes) {
 }
 
 // ----- What a visitor cannot walk through -----
-const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
-const strip = ([a, b], [c, d], r = .07) => {
-  const l = hypot(c - a, d - b), u = -(d - b) / l * r, v = (c - a) / l * r
-  return [[a + u, b + v], [c + u, d + v], [c - u, d - v], [a - u, b - v]]
-}
 export function gardenStreetObstacles() {
   return [
     ...houses.map(h => h.ring), ...greenhouses.map(h => h.ring),
-    ...woodpiles.map(([x, z, a, l]) => ({ ring: site(x, z, l, .9, a).ring, height: 1.1 })), ...tanks.map(([x, z, r, h]) => ({ ring: square(x, z, r * .85), height: h })),
-    ...fences.flatMap(({ points, high }) => points.slice(1).map((p, i) => ({ ring: strip(points[i], p), height: high }))),
+    ...woodpiles.map(([x, z, a, l]) => ({ ring: site(x, z, l, .9, a).ring, height: 1.1 })), ...tanks.map(([x, z, r, h]) => ({ ring: squareRing(x, z, r * .85), height: h })),
+    ...fences.flatMap(fenceSegments),
   ]
 }

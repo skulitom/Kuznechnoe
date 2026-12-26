@@ -1,0 +1,59 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Vector3 } from 'three'
+import { elevations } from '../src/frontage.js'
+import { pioneerHomes, pionerEaves } from '../src/pioneerHomes.js'
+
+const town = JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url)))
+
+function house(id) {
+  const [, ring] = town.buildings.find(([number]) => number === id)
+  const sides = elevations(ring, town.architecture[id].entrances)
+  const assets = Object.fromEntries([3, 10, 12, 14].map(n => ['pioner' + n, { userData: { size: [1500, 1000] } }]))
+  class Batch { face() {} }
+  return sides.map(side => {
+    const { angle, x, z } = side, c = Math.cos(angle), s = Math.sin(angle)
+    const world = ({ x: u, y, z: d }) => new Vector3(x + c*u - s*d, y, z + s*u + c*d)
+    const boxes = [], faces = [], rods = []
+    const home = pioneerHomes({
+      assets, Batch, solid: { face: ps => faces.push(ps) }, steps: { add() {} },
+      rod: (a, b) => rods.push([a, b]),
+    })
+    const handled = home.draw({
+      id, sides, side, base: 0, eaves: pionerEaves.get(id) ?? 16,
+      box: (...b) => boxes.push(b), local: (...p) => new Vector3(...p),
+      image() {}, at: () => 0, terrace() {}, shadow() {},
+    })
+    for (const [, , , w, h, d] of boxes) assert.ok(w > 0 && h > 0 && d > 0)
+    return { ...side, boxes, faces, rods, world, handled }
+  })
+}
+
+test('the skirt of No. 10 turns both recessed corners without gaps and stays below the triple lights', () => {
+  const walls = house(183583318)
+  for (const [i, wall] of walls.entries()) {
+    const next = walls[(i + 1) % walls.length]
+    const slope = wall.faces[2], adjacent = next.faces[2]
+    for (const [r, l] of [[1, 0], [2, 3]])
+      assert.ok(wall.world(slope[r]).distanceTo(next.world(adjacent[l])) < .001)
+    assert.ok(slope[1].x > slope[0].x && slope[2].y > slope[1].y)
+    const panes = wall.boxes.filter(([, y, , , h]) => y > 8 && h > .8 && h < .85)
+    if (wall.length < 15) assert.equal(panes.length, wall.length < 3 ? 0 : 6)
+    if (wall.doors.length) assert.equal(panes.length, 12)
+    for (const [x, y, , w, h] of panes)
+      assert.ok(y - h / 2 >= slope[2].y && x > w / 2 && x + w / 2 < wall.length)
+  }
+})
+
+test('the four lower windows and cellar hatches on No. 10 leave both staircases clear', () => {
+  const front = house(183583318).find(wall => wall.doors.length)
+  const sills = front.boxes.filter(([, y, , , , d]) => y < 6 && d > .26 && d < .27)
+  const lower = sills.filter(([, y]) => y < 2)
+  assert.equal(lower.length, 4)
+  assert.equal(sills.length, 9)
+  const hatches = front.boxes.filter(([, y, , w, h]) => y < 1 && w > 1.8 && h > 1)
+  assert.equal(hatches.length, 2)
+  for (const {u} of front.doors)
+    for (const [x, , , w] of [...lower, ...hatches]) assert.ok(Math.abs(u - x) > w / 2 + 1.55)
+})

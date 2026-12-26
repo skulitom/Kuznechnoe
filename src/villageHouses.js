@@ -197,6 +197,30 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
     solid.face(glass, 0x39454c)
   }
 
+  // A square brick stove flue. Keep the footprint, the projecting cap and
+  // the sooty neck of the plan. The thickness of the lining is estimated.
+  function chimney(f, u, v, ridge, slope, soot) {
+    const top = ridge + .75, bottom = ridge - slope * (abs(v) + .28) - .08
+    const ring = (r, y) => [f.local(u - r, y, v + r), f.local(u + r, y, v + r), f.local(u + r, y, v - r), f.local(u - r, y, v - r)]
+    const foot = ring(.28, bottom), shoulder = ring(.28, top - .02), edge = ring(.34, top + .015), cap = ring(.34, top + .08)
+    const neck = ring(.17, top + .08), lip = ring(.17, top + .17), mouth = ring(.115, top + .17), inside = ring(.115, top - .12)
+    // The brick picture holds five bricks by eighteen courses. Offset each
+    // return by half a brick and compensate for the colour of the pale clay.
+    const brick = new T.Color(soot ? 0x5a5653 : 0x8f5f49).multiply(new T.Color(1.75, 2.22, 3.2))
+    const coping = soot ? 0x474341 : 0x7a4d3a, underside = tone(coping, .7)
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4, start = i % 2 * .1, join = (a, b) => [a[i], a[j], b[j], b[i]]
+      stone.face(join(foot, shoulder), brick, third(1, start, start + .4, 1 - (top - .02 - bottom) / (18 * .08), 1))
+      solid.face(join(shoulder, edge), underside)
+      solid.face(join(edge, cap), coping)
+      solid.face(join(cap, neck), coping)
+      solid.face(join(neck, lip), 0x39322e)
+      solid.face(join(lip, mouth), 0x49423d)
+      solid.face(join(mouth, inside), 0x2c2927)
+    }
+    solid.face(inside, 0x151413)
+  }
+
   // A house with its foundation, walls, gables, roof and chimneys.
   function house(h) {
     const { x, z, w, d, a, eave, rise, over, knee, trim } = h, ground = h.ring.map(p => H(...p)), low = min(...ground), high = max(...ground)
@@ -255,12 +279,8 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
       f.box(0, slopes[0][1] - .05, k * (slopes[0][0] + .01), r - l, .14, .05, trim)
     }
     rod(f.local(l + (h.hip ? over + .9 : 0), eave + rise + .03, 0), f.local(r, eave + rise + .03, 0), .08, tone(h.roof, .8))
-    for (const [u, v] of h.chimneys ?? []) {
-      const y = eave + rise * (1 - abs(v) / half), top = eave + rise + .75
-      f.box(u, (y + top) / 2 - .2, v, .56, top - y + .4, .56, h.soot ? 0x5a5653 : 0x8f5f49)
-      f.box(u, top + .03, v, .68, .1, .68, h.soot ? 0x474341 : 0x7a4d3a)
-      f.box(u, top + .12, v, .34, .1, .34, 0x2c2927)
-    }
+    const upperPitch = knee ? (rise - knee[1]) / (half - knee[0]) : pitch
+    for (const [u, v] of h.chimneys ?? []) chimney(f, u, v, eave + rise, upperPitch, h.soot)
     return { base, low, sides: { front: [sides[0][0], a], back: [sides[1][0], a + PI], left: [sides[2][0], a + PI / 2], right: [sides[3][0], a - PI / 2] } }
   }
 

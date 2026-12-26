@@ -47,19 +47,46 @@ export function tsentralnayaHomes(kit) {
   // ----- Block garages with flat felt roofs -----
   for (const { ring, x, z, w, d, a, high, tint, roof, doors } of blocks) {
     const ground = ring.map(p => H(...p)), base = max(...ground) + .02, low = Math.min(...ground), f = frame(x, base, z, a)
-    const face = (u, v, turn) => { const p = f.local(u, 0, v); return frame(p.x, base, p.z, a + turn) }
+    const face = (u, v, turn, level = base) => { const p = f.local(u, 0, v); return frame(p.x, level, p.z, a + turn) }
     for (const [g, long] of [[face(0, d / 2, 0), w], [face(0, -d / 2, PI), w], [face(-w / 2, 0, PI / 2), d], [face(w / 2, 0, -PI / 2), d]]) {
       const from = low - base - .3
       coat.face([g.local(-long / 2, from, 0), g.local(long / 2, from, 0), g.local(long / 2, high, 0), g.local(-long / 2, high, 0)], tint, mason('brick', [[-long / 2, from], [long / 2, from], [long / 2, high], [-long / 2, high]], from))
     }
     tops.face([[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([u, v]) => f.local(u * (w / 2 + .3), high + .19, v * (d / 2 + .3))), roof)
     f.box(0, high + .09, 0, w + .6, .18, d + .6, 0x4b4641)
+    // Felt laps run front to back. The narrow folded lip lies over the slab edge.
+    const rolls = Math.round((w + .6) / .94)
+    for (let i = 1; i < rolls; i++) {
+      const u = (w + .6) * (i / rolls - .5)
+      solid.face([[-.015, 1], [.015, 1], [.015, -1], [-.015, -1]].map(([du, k]) => f.local(u + du, high + .203, k * (d / 2 + .3))), tone(roof, .65))
+    }
+    for (const k of [-1, 1]) f.box(0, high + .155, k * (d / 2 + .30), w + .62, .08, .025, 0x645e55)
     for (const [u, wide, tall, colour] of doors) {
-      const g = face(u, d / 2 + .03, 0)
+      // The uphill corner can be a metre above the gates. Set each pair on
+      // its own sill at the high jamb and carry the concrete down to the lane.
+      const half = wide / 2, foot = i => {
+        const p = f.local(u + i * half, 0, d / 2 + .1)
+        return H(p.x, p.z)
+      }
+      const heights = [-1, -.5, 0, .5, 1].map(foot), level = max(...heights) + .04
+      const g = face(u, d / 2 + .03, 0, level), drop = level - Math.min(...heights) + .16
+      g.box(0, -drop / 2, .035, wide + .21, drop, .18, 0x918a7f)
+      g.box(0, tall + .12, -.035, wide + .42, .16, .16, 0xaaa699)
       g.box(0, tall / 2, 0, wide + .16, tall + .1, .07, 0x4c453c)
-      boards.face(quad(g, -wide / 2, wide / 2, .02, tall, .05), tone(colour, 1.6), [0, 0, wide / 2.35, 0, wide / 2.35, tall / 3, 0, tall / 3])
-      for (const y of [.35, tall - .35]) g.box(0, y, .07, wide - .1, .09, .03, 0x5b5148)
-      g.box(0, tall / 2, .065, .025, tall - .06, .02, 0x2f2b27)
+      // Two plank leaves with separate battens and ironwork. Fittings are estimates.
+      for (const k of [-1, 1]) {
+        const [l, r] = k < 0 ? [-half, -.014] : [.014, half], span = Math.round((r - l) / .145) / 16, start = k < 0 ? 0 : .5
+        boards.face(quad(g, l, r, .02, tall, .05), tone(colour, 1.6), [start, 0, start + span, 0, start + span, .84, start, .84])
+        for (const y of [.35, tall - .35]) {
+          g.box((l + r) / 2, y, .064, r - l - .04, .09, .04, 0x5b5148)
+          g.box(k * (half - .14), y, .09, .32, .055, .018, 0x3f3a36)
+          const pin = dy => g.local(k * (half + .02), y + dy, .09)
+          rod(pin(-.082), pin(.082), .026, 0x55473e)
+        }
+        g.box(k * .085, .94, .065, .13, .13, .03, 0x493e36)
+        g.box(k * .052, .94, .103, .024, .056, .06, 0x322f2b)
+      }
+      g.box(0, .9, .137, .115, .113, .048, 0x564d43)
     }
   }
 

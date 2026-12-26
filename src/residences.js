@@ -84,7 +84,7 @@ export function residences({
   const atlas = fittings(surface, assets, data.buildings, data.architecture)
   const steps = landings()
   const enclosedBalconies = [], apartments = []
-  const pioneer = pioneerHomes({ scene, assets, rod, solid, steps, Batch })
+  const pioneer = pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface })
   const east = eastHomes(scene, assets, rod, steps, surface, Batch)
   const court = courts(scene, assets, rod, steps)
   const west = westHomes(scene, assets, rod, steps)
@@ -298,11 +298,10 @@ export function residences({
       if (
         pioneer.draw({
           id,
-          L,
-          angle,
+          sides,
+          side,
           box,
           local,
-          doors,
           image,
           base,
           at,

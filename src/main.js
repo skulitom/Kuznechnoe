@@ -246,6 +246,7 @@ import { mapGuide } from './mapGuide.js'
 import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './language.js'
 import { places } from './places.js'
 import { sources, sphereViewer } from './photos.js'
+import { makeGallery } from './gallery.js'
 import { controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
 import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
@@ -544,54 +545,7 @@ function retune() {
 function help() {
   dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged(), tale: onFoot(), mapped: canMap() }), 'controls')
 }
-function gallery(p, i = 0) {
-  const id = p.photos[i],
-    many = p.photos.length > 1,
-    caption = {
-      'church-porch': tr('Вход в храм', 'Church porch'),
-      train: tr('Электропоезд ЭТ2МЛ-078', 'Electric train ET2ML-078'),
-      'granite-strip': tr('Поляна у двух прудов', 'Clearing by the two ponds'),
-      'pine-rows': tr('Сосны и тропы сверху', 'Pine rows and paths from above'),
-      'pine-fork': tr('Песчаная развилка', 'Sandy fork'),
-      'church-thicket': tr('Заросли у скалы', 'Thicket by the rock'),
-      'church-track-shade': tr('Дорога в тени', 'The road in the shade'),
-      'power-overhead': tr('Подстанция сверху', 'Substation from above'),
-      'power-fence': tr('Ворота подстанции', 'Substation gate'),
-      'power-garage': tr('Гараж у пруда', 'Garage by the pond'),
-      'power-wall': tr('Надпись на ограде', 'Graffiti on the concrete wall'),
-      'pond-bend': tr('Гранит у поворота', 'Granite at the bend'),
-      'pond-ascent': tr('Южный подъём', 'South climb'),
-      'pond-plots': tr('Теплицы у пруда', 'Greenhouses by the pond'),
-      'stadium-goal': tr('Южные ворота', 'South goal'),
-      'stadium-court': tr('Баскетбольная площадка', 'Basketball court'),
-      'stadium-track': tr('Беговая дорожка', 'Running track'),
-      'school-ledges': tr('Гранитные уступы', 'Granite ledges'),
-      'school-clearing': tr('Молодые сосны на поляне', 'Young pines in the clearing'),
-      'school-pines': tr('Стадион со скалы летом', 'Summer view of the pitch'),
-      'market-yard': tr('За «Пятёрочкой»', 'Behind Pyaterochka'),
-      'market-loading': tr('Разгрузка у «Пятёрочки»', 'Pyaterochka loading bays'),
-      nadezhda: tr('Бар «Надежда»', 'Nadezhda bar'),
-      'station-0384': tr('Электричка на Санкт-Петербург', 'St Petersburg commuter train'),
-      'station-saloon': tr('В вагоне электрички', 'Inside the commuter train'),
-      'station-cash': tr('Билетная касса', 'Ticket office'),
-      'station-island': tr('Переход к островной платформе', 'Crossing to the island platform'),
-      'station-winter': tr('Зимний вечер на станции', 'Winter evening at the station'),
-      'church-thaw': tr('Весенняя дорога к храму', 'Church road in spring'),
-      'nadezhda-rear': tr('Бар «Надежда» со двора', 'Nadezhda from the courtyard'),
-      'novostroyek-climb': tr('Тропинки у лестницы', 'Footpaths beside the steps'),
-      'novostroyek-descent': tr('Спуск к стоянке', 'Steps down to the car park'),
-    }[id] ?? nameOf(p)
-  dialog(
-    `<img class="hero" src="${photoURL(id)}" alt="${caption}">
-    <div class="caption"><div><b>${caption}</b><small>${tr('Трёхмерная реконструкция', '3D reconstruction')}</small></div>
-    ${many ? btn('previous', ChevronLeft, 'Previous picture') + btn('next', ChevronRight, 'Next picture') : ''}</div>`,
-    'gallery',
-  )
-  if (many) {
-    el('next').onclick = () => gallery(p, (i + 1) % p.photos.length)
-    el('previous').onclick = () => gallery(p, (i + p.photos.length - 1) % p.photos.length)
-  }
-}
+const gallery = makeGallery({ dialog, btn, el })
 function pageLanguage() {
   document.documentElement.lang = english ? 'en' : 'ru'
   document.title = story() ? tr('Снова вторник · Кузнечное', 'Tuesday Again · Kuznechnoe') : tr('Кузнечное · Прогулка в 3D', 'Kuznechnoe · 3D explorer')
@@ -816,13 +770,13 @@ function header() {
   el('locate').onclick = () => {
     const p = walkSpot()
     if (!p) return
-    guide.reset()
+    clearMapFocus()
     Object.assign(chart.view, { x: p.x, z: p.z, scale: Math.max(chart.view.scale, .82) })
     dirty = true
   }
   el('north').onclick = () => {
     if (s.mode === 'map') {
-      guide.reset()
+      clearMapFocus()
       chart.home()
     } else {
       s.yaw = 0
@@ -1091,6 +1045,15 @@ function reset() {
   sync()
   dock()
 }
+function closePlace() {
+  selected = null
+  sync()
+  dock()
+}
+function clearMapFocus() {
+  guide.reset()
+  if (selected) closePlace()
+}
 function visit(p, { showCard = false } = {}) {
   if (!world) {
     gallery(p)
@@ -1143,6 +1106,7 @@ function mapAround([left, top, right, bottom]) {
   dirty = true
 }
 function pickStart(point) {
+  selected = null
   sketch?.take(null)
   const where = point ? player.start(...point, 25, false, true) : null
   s.picking = true
@@ -1363,6 +1327,7 @@ const stepsIn = () => [
   s.mode !== (onFoot() ? 'walk' : 'aerial') || route || selected || s.orbitFov,
   overWalk && !onFoot(),
   s.mode === 'map' && selected,
+  s.mode === 'map' && guide.searching,
   s.picking || sketch?.tool,
   menuOpen(),
   modal.open,
@@ -1370,10 +1335,11 @@ const stepsIn = () => [
 ].filter(Boolean).length
 // Step back once: out of a card, back from the map, off the route.
 function stepBack() {
-  if (s.picking) el('cancelPick').click()
+  if (s.mode === 'map' && guide.searching) guide.dismiss()
+  else if (s.picking) el('cancelPick').click()
   else if (sketch?.tool) sketch.take(null)
   else if (s.mode === 'walk') switchMode('aerial')
-  else if (selected) el('close').click()
+  else if (selected) closePlace()
   else if (overWalk) switchMode('walk', false)
   else reset()
 }
@@ -1395,7 +1361,7 @@ function switchMode(mode, capture = true) {
   }
   // The card is all that lies over the map.
   if (mode === 'map' && s.mode === 'map' && selected) {
-    el('close').click()
+    closePlace()
     return
   }
   const prev = s.mode,
@@ -2649,11 +2615,7 @@ function detail(p) {
     leave()
     startWalk({ id: p.id, pose: p.pose, ...p.otherWalk })
   }
-  el('close').onclick = () => {
-    selected = null
-    sync()
-    dock()
-  }
+  el('close').onclick = closePlace
   if (el('nearby')) el('nearby').onclick = () => visit(nearby)
   if (el('lookout')) el('lookout').onclick = () => lookout(p.lookout)
   if (el('join'))
@@ -3167,6 +3129,9 @@ function navigate() {
       // The document closes the menu. That tap must not also pick a start,
       // use an item or take the mouse back for the walk.
       if (menuOpen()) return e.preventDefault()
+      // A tap outside the suggestions dismisses them. A drag can still pan the map.
+      const searching = layer === map && guide.searching
+      if (searching) guide.dismiss()
       if (route) return
       flight = null
       const mouse = e.pointerType === 'mouse' && finePointer()
@@ -3203,11 +3168,11 @@ function navigate() {
         startX: e.clientX,
         startY: e.clientY,
         pin: layer === map && e.target.closest('.pin'),
-        tap: e.button === 0 && !e.shiftKey,
+        tap: !searching && e.button === 0 && !e.shiftKey,
       })
       if (fingers.size > 1) for (const f of fingers.values()) f.tap = false
       pan = e.button !== 0 || e.shiftKey
-      if (layer === map) sketch.down(e, fingers.size > 1)
+      if (layer === map && !searching) sketch.down(e, fingers.size > 1)
     }
     layer.onpointermove = (e) => {
       const f = fingers.get(e.pointerId)
@@ -3266,6 +3231,7 @@ function navigate() {
       }
       if (layer === map) {
         if (f.pin) f.pin.click()
+        else if (selected) clearMapFocus()
         else if (world && !onFoot()) pickStart(chart.unproject(e.clientX, e.clientY))
       }
     }
@@ -4018,7 +3984,7 @@ async function start() {
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: openBins })
   chart = atlas(map, data, H, () => { dirty = true })
   guide = mapGuide(places, chart, icon, result => {
-    if (result && selected) el('close').click()
+    if (result?.lines && selected) closePlace()
     if (result && !result.lines && world) visit(result)
     dirty = true
   })

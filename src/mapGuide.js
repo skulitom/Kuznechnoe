@@ -1,5 +1,5 @@
 import { Search, X, Signpost, CornerDownLeft } from 'lucide'
-import { tr, english, nameOf } from './language.js'
+import { tr, english } from './language.js'
 import { searchIndex, mapScale, labelSpace } from './mapLayout.js'
 import './map.css'
 
@@ -12,29 +12,36 @@ export function mapGuide(places, chart, icon, invalidate) {
   const sorted = [...places].sort((a, b) => order(a) - order(b))
   const lookup = searchIndex(sorted, chart.streets)
   let selected, input, list, clear
-  const name = p => p.lines ? tr(p.ru, p.name) : nameOf(p)
+  const name = p => tr(p.shortRu || p.ru, p.name)
+  function updateClear() {
+    clear.hidden = !input.value && list.hidden
+    root.querySelector('kbd').hidden = !clear.hidden
+  }
+  function close() {
+    list.hidden = true
+    input.setAttribute('aria-expanded', 'false')
+    input.removeAttribute('aria-activedescendant')
+    updateClear()
+  }
+  function dismiss() {
+    close()
+    if (root.contains(document.activeElement)) document.activeElement.blur()
+  }
+  root.addEventListener('focusout', e => {
+    if (!list.hidden && !root.contains(e.relatedTarget)) close()
+  })
   function mount() {
     const hint = tr('Место или улица', 'Place or street')
     root.innerHTML = `<div class="mapField">${icon(Search, 19)}
       <input type="text" id="mapQuery" role="combobox" aria-autocomplete="list"
-        autocomplete="off" spellcheck="false" aria-controls="mapResults" aria-expanded="false"
+        autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-controls="mapResults" aria-expanded="false"
         aria-label="${hint}" placeholder="${hint}" aria-keyshortcuts="/">
       <kbd>/</kbd><button id="mapClear" aria-label="${tr('Очистить поиск', 'Clear search')}">${icon(X, 18)}</button></div>
       <div id="mapResults" role="listbox" aria-label="${tr('Результаты поиска', 'Search results')}" hidden></div>`
     input = root.querySelector('input')
     list = root.querySelector('#mapResults')
     clear = root.querySelector('button')
-    const updateClear = () => {
-      clear.hidden = !input.value && list.hidden
-      root.querySelector('kbd').hidden = !clear.hidden
-    }
     let results, index
-    function close() {
-      list.hidden = true
-      input.setAttribute('aria-expanded', 'false')
-      input.removeAttribute('aria-activedescendant')
-      updateClear()
-    }
     function active(i) {
       if (!results.length) return
       list.children[index]?.setAttribute('aria-selected', 'false')
@@ -48,13 +55,16 @@ export function mapGuide(places, chart, icon, invalidate) {
       results = lookup(input.value)
       index = -1
       list.replaceChildren()
+      // Keep the address under a Russian place name, or show the other language for a bilingual search.
+      const latin = /[a-z]/i.test(input.value)
       for (const [i, p] of results.entries()) {
         const row = document.createElement('div')
         row.id = 'result-' + i
         row.setAttribute('role', 'option')
         row.innerHTML = icon(p.icon || Signpost, 18) + '<div><b></b><small></small></div>' + icon(CornerDownLeft, 14)
         row.querySelector('b').textContent = name(p)
-        row.querySelector('small').textContent = english ? p.ru : p.name
+        const address = p.shortRu && p.shortRu !== p.ru && !latin
+        row.querySelector('small').textContent = english || address ? p.ru : p.name
         list.append(row)
       }
       if (!results.length) list.textContent = tr('Ничего не найдено', 'No matches')
@@ -72,15 +82,11 @@ export function mapGuide(places, chart, icon, invalidate) {
       const scale = p.lines ? Math.max(.7, Math.min(2.4, innerWidth * .66 / p.length)) : 1.85
       Object.assign(chart.view, { x, z, scale })
       input.value = name(p)
-      close()
-      input.blur()
+      dismiss()
       invalidate(p)
     }
     clear.onclick = () => {
-      selected = null
-      input.value = ''
-      close()
-      input.blur()
+      reset()
       invalidate()
     }
     // Keep input focused until an option's click, including a tap on touchscreens.
@@ -88,9 +94,6 @@ export function mapGuide(places, chart, icon, invalidate) {
     list.onclick = e => {
       const row = e.target.closest('[role=option]')
       if (row) choose(results[Number(row.id.slice(7))])
-    }
-    root.onfocusout = e => {
-      if (!root.contains(e.relatedTarget)) close()
     }
     input.onfocus = () => {
       input.select()
@@ -107,7 +110,7 @@ export function mapGuide(places, chart, icon, invalidate) {
       if (e.key === 'Escape') {
         e.preventDefault()
         input.value = selected ? name(selected) : ''
-        input.blur()
+        dismiss()
       } else if (e.key === 'Enter') choose(results[index < 0 ? 0 : index])
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
@@ -120,9 +123,7 @@ export function mapGuide(places, chart, icon, invalidate) {
   function reset() {
     selected = null
     input.value = ''
-    input.blur()
-    clear.hidden = true
-    root.querySelector('kbd').hidden = false
+    dismiss()
   }
   // `mark` is something that was looked up on the phone, and `signed` the tops where the notebook has been signed.
   function layout(state, pins, origin, friends, spot, open, mark, signed) {
@@ -188,5 +189,5 @@ export function mapGuide(places, chart, icon, invalidate) {
     }
     return { space, focus, streetLabel, mark, signed }
   }
-  return { mount, reset, layout, focus: () => input.focus() }
+  return { mount, reset, layout, focus: () => input.focus(), dismiss, get searching() { return !list.hidden } }
 }

@@ -3,6 +3,7 @@
 // to the next, low over the water.
 import { abroad, pick, seatOf } from './dragonflyPlan.js'
 import { eyeHeight } from './walk.js'
+import { trackPace } from './walkerPace.js'
 
 const { PI, abs, atan2, cos, exp, floor, hypot, max, min, sign, sin } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -238,12 +239,7 @@ export function dragonflyLife({ places, water, ground, clear = () => true, reduc
     }
     const people = [{ id: 'me', x: s.x, z: s.z, y: ground(s.x, s.z), crouch: s.crouch ?? 0 },
       ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, y: p.y ?? 0, crouch: p.crouch ?? 0 }))]
-    for (const p of people) {
-      const old = last.get(p.id), moved = old ? hypot(p.x - old.x, p.z - old.z) : 0
-      p.pace = old && dt > 0 && moved < 3 ? damp(old.pace, moved / dt, 6, dt) : 0
-    }
-    last.clear()
-    for (const p of people) last.set(p.id, p)
+    trackPace(people, last, dt)
     let moving = fresh
     for (const b of list) {
       if (!live(b, s, people, dt)) continue
