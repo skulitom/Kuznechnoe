@@ -378,3 +378,29 @@ test('a single leaf crosses from the fingers onto the palm without doubling or m
     at(2.7)
   }
 })
+
+test('work gloves protect palms on slips, gaiters protect against nettles and neither heals a previous hurt', () => {
+  const a = walkerIn({ gloves: true, gaiters: true })
+  a.s.slips = 1
+  a.go(0, -2)
+  assert.deepEqual(a.said, [])
+  a.s.gaiters = false
+  a.go(0, -2.1)
+  assert.deepEqual(a.said, ['sting'])
+  a.s.gaiters = true
+  a.run(1)
+  assert.equal(a.s.sore, 'sting')
+
+  const b = walkerIn({ gloves: true, gaiters: true })
+  b.s.slips = 1
+  b.run(.1)
+  b.s.gloves = false
+  b.run(.1)
+  assert.deepEqual(b.said, [])
+  b.s.slips++
+  b.run(.1)
+  assert.deepEqual(b.said, ['graze'])
+  b.s.gloves = true
+  b.run(1)
+  assert.equal(b.s.sore, 'graze')
+})

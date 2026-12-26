@@ -421,7 +421,22 @@ export function shoeTickets(surface, rack, names) {
       rect(88, 22, 2, 85, red)
       text(ru, 186, 45, 'bold 25px Georgia', ink, 177)
       text(en, 186, 84, 'italic bold 22px Georgia', red, 174)
-      if (id === 'studs') {
+      if (id === 'coat') {
+        shape(ink, [12, 74], [18, 37], [36, 28], [44, 35], [52, 28], [70, 37], [76, 74], [65, 78],
+          [60, 56], [62, 93], [26, 93], [28, 56], [23, 78])
+        line(paper, 3, [44, 38], [44, 93])
+        for (const x of [30, 48]) rect(x, 59, 10, 12, red)
+      } else if (id === 'hands') {
+        rect(28, 54, 37, 33, ink)
+        for (let i = 0; i < 4; i++) line(ink, 7, [32 + i * 10, 56], [32 + i * 10, 28 + (i - 1) ** 2 * 3])
+        line(ink, 10, [33, 79], [17, 56])
+        rect(28, 88, 37, 8, red)
+      } else if (id === 'legs') {
+        for (const x of [16, 47]) {
+          rect(x, 29, 25, 66, ink)
+          for (const y of [34, 82]) rect(x - 2, y, 29, 8, red)
+        }
+      } else if (id === 'studs') {
         shape(ink, [16, 39], [35, 39], [49, 49], [69, 54], [73, 63], [16, 63])
         for (const x of [23, 42, 61]) shape(red, [x - 6, 67], [x + 6, 67], [x, 78])
         line('#416887', 5, [15, 82], [73, 82])

@@ -14,6 +14,12 @@ const wire = 512, power = 1024, latch = 2048, room = 4096
 const span = 8192, survey = 16384, inside = 32768, fitted = 65536
 export const questMask = 2 * fitted - 1
 
+// The journal remembers a repair even when a friend takes the device home.
+export const overnight = bits => ({
+  gear: !!(bits & met),
+  limit: bits & season ? 3 : bits & weather ? 2 : bits & hour ? 1 : 0,
+})
+
 export function questBits(s, bag) {
   if (!story()) return 0
   const cloth = bag.kerchief, devices = bag.noted.devices, level = bag.dial

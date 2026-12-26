@@ -1,6 +1,5 @@
 import { Armchair, Bandage, Droplet, Footprints, Heart, Hourglass, Snowflake, Waves } from 'lucide'
 import { english, tr } from './language.js'
-import { shoeNames } from './shoes.js'
 
 function condition(h) {
   if (h.recovering) return [Hourglass, tr('Перевести дух', 'Catching your breath')]
@@ -11,25 +10,7 @@ function condition(h) {
 }
 
 function footing(s) {
-  return s.stuck === 'snow' ? [Snowflake, tr('Сугроб', 'Deep snow'), 'felt'] : [Waves, tr('Трясина', 'Deep mud'), 'rubber']
-}
-
-export function careCard(s, aid, icon) {
-  if (!aid) return ''
-  const h = aid.status(), [symbol, label] = condition(h)
-  const [surface, ground, pair] = footing(s)
-  const advice = h.recovering ? tr('Передохните.', 'Take a breather.') :
-    h.bleeding ? tr('Перевяжите порез или присядьте отдохнуть. Можно попросить друга о перевязке. На бегу кровь идёт сильнее.', 'Bandage the cut or sit down to rest. You can also face a friend to ask for help. Running makes it bleed faster.') :
-    h.health < 100 ? tr('Сидя вы быстрее придёте в себя.', 'Sit down to recover faster.') : ''
-  const action = s.mode === 'walk' && h.bleeding && h.dressings && !s.swimming && !s.climb
-  return `<section class="item care">
-    ${s.stuck ? `<div class="entry">${icon(surface, 24)}<div><b>${ground}</b>
-      <small>${tr('Идите медленно или присядьте, чтобы выбраться.', 'Walk slowly or crouch to work free.')} ${tr('Помогут', 'Try')} · ${tr(...shoeNames[pair])}</small></div></div>` : ''}
-    <div class="entry">${icon(symbol, 24)}<div><b>${label} · ${h.health}/100</b>
-    ${advice ? `<small>${advice}</small>` : ''}
-    <small>${tr('Бинты', 'Dressings')} × ${h.dressings}${h.dressings < (aid.capacity ?? 2) ? tr(' · Пополнить у кассы в аптеке на Юбилейной, 3', ' · Refill at the pharmacy counter, 3 Yubileynaya') : ''}</small></div></div>
-    ${action ? `<div class="itemActions"><button data-bandage>${icon(Bandage, 16)}${tr('Перевязать', 'Bandage cut')}</button></div>` : ''}
-  </section>`
+  return s.stuck === 'snow' ? [Snowflake, tr('Сугроб', 'Deep snow')] : [Waves, tr('Трясина', 'Deep mud')]
 }
 
 // One quiet sign, only while there's something to tend to. The whole

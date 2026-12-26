@@ -1,14 +1,34 @@
 import { clothesCoords, clothesLevel, clothesPoint, inClothes } from './clothesPlan.js'
 import { story } from './gameMode.js'
 
+function place(item) {
+  const [x, z] = clothesPoint(item.x, item.d)
+  return { ...item, at: { x, y: clothesLevel + item.y, z } }
+}
+
 export const shoeRack = [
   { id: 'studs', x: .4, d: 7.45, y: .98 },
   { id: 'rubber', x: 1.46, d: 7.8, y: 1.83 },
   { id: 'felt', x: 3.55, d: 7.8, y: 1.4 },
-].map(pair => {
-  const [x, z] = clothesPoint(pair.x, pair.d)
-  return { ...pair, at: { x, y: clothesLevel + pair.y, z } }
-})
+].map(place)
+
+export const layerRack = [
+  { id: 'coat', x: 5.8, d: 7.125, y: 1.53 },
+  { id: 'hands', x: .87, d: 7.8, y: 1.25 },
+  { id: 'legs', x: 2.3, d: 7.8, y: .96 },
+].map(item => place({ ...item, layer: true }))
+
+export const layerNames = {
+  coat: ['Брезентовая куртка', 'Canvas jacket'],
+  hands: ['Рабочие перчатки', 'Work gloves'],
+  legs: ['Гетры', 'Gaiters'],
+}
+export const layerNotes = {
+  coat: ['При падении ушибы на четверть слабее. От порезов не спасёт.', 'Hard landings cause 25% less bruising. Sharp rocks can still cut.'],
+  hands: ['При падении на скользкой тропе ладони останутся целы.', 'Keep your palms from getting scraped when you slip.'],
+  legs: ['В них можно пройти через крапиву и не обжечься.', 'Walk through nettles without getting stung.'],
+}
+export const fittingRack = [...shoeRack, ...layerRack]
 
 export const shoeNames = {
   street: ['Своя обувь', 'Street shoes'],
@@ -27,18 +47,18 @@ export function canChangeShoes(s) {
   return s.mode === 'walk' && !s.swimming && !s.jump && !s.hang && !s.climb && !s.onShoulders && !s.ride
 }
 
-// Only the three labelled pairs on the aisle side of the racks can be tried on.
+// Only labelled goods facing the aisle can be tried on.
 export function shoeOffer(s, eye, offBy) {
   if (!story() || !canChangeShoes(s) || !inClothes(s.x, s.z)) return
   const [x, d] = clothesCoords(s.x, s.z)
   if (d < 5.9 || x < .4 || d > 7.8) return
   let best
-  for (const pair of shoeRack) {
-    const at = pair.at, distance = Math.hypot(x - pair.x, d - pair.d, eye() - at.y)
+  for (const item of fittingRack) {
+    const at = item.at, distance = Math.hypot(x - item.x, d - item.d, eye() - at.y)
     if (distance > 1.95) continue
     const off = offBy(at)
     if (off > .1 + Math.atan2(.18, distance) || best && best.off <= off) continue
-    best = { kind: 'shoes', what: pair, at, off }
+    best = { kind: 'shoes', what: item, at, off }
   }
   return best
 }

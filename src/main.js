@@ -21,11 +21,12 @@ import { aidTogether } from './aidTogether.js'
 import { fitAt, workbench } from './retrofit.js'
 import { firstAid } from './firstAid.js'
 import { aidSign } from './aidView.js'
-import { shoeOffer, shoeNames, shoeNotes, shoeRack } from './shoes.js'
+import { layerNames, layerNotes, shoeOffer, shoeNames, shoeNotes, shoeRack } from './shoes.js'
 import { strandKind } from './strandTools.js'
 import { strandPlay } from './strandPlay.js'
 import { dialMenu } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
+import { returnLanding, returnObstacle, returnStop } from './returnVisit.js'
 import { notebookPage } from './notebookPage.js'
 import { topOf } from './summitPlan.js'
 import { looseRock } from './looseRock.js'
@@ -186,7 +187,8 @@ import { cassettes, readDeck } from './tapePlan.js'
 import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
 import { discoveryLog } from './crewSave.js'
-import { mountQuest, questBits, questMask } from './questTracker.js'
+import { storyClock } from './storyClock.js'
+import { mountQuest, overnight, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
 import { crew, enterGame, game, games, story } from './gameMode.js'
 import { bedside } from './flatSeats.js'
@@ -403,6 +405,9 @@ const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -
 const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
   get sighted() { return bag.fitted('lens') },
   get padded() { return bag.fitted('felt') && bag.shoes === 'felt' },
+  get canvas() { return story() && bag.layer('coat') },
+  get gloves() { return story() && bag.layer('hands') },
+  get gaiters() { return story() && bag.layer('legs') },
   get dial() { return story() ? bag.dial : undefined }, mode: 'aerial', flashlight: false, petted: bag.petted, ...openAllDay, ...standingOpen }
 // Keep a new phone's view clear until Places is opened. Honour either saved choice.
 const savedStrip = readPreference('folded')
@@ -728,7 +733,7 @@ function header(keepSearch = false) {
         ${row('fullscreen', document.fullscreenElement ? Minimize : Maximize, t('Fullscreen'), key('G'), 'aria-keyshortcuts="G"')}
         ${row('credits', Copyright, tr('Источники', 'Credits'), '', 'aria-haspopup="dialog"')}
       </div>
-      ${row('putBack', Sunrise, tr('Вернуть всё на места', 'Put everything back'))}
+      ${row('putBack', Sunrise, story() ? tr('Уснуть · Припасы исчезнут', 'Sleep · Lose loose supplies') : tr('Вернуть всё на места', 'Put everything back'))}
     </div></div>`
   el('controls').innerHTML = `
     <button class="glass" id="north" aria-label="${t('Face north')}" title="${t('Face north')}">
@@ -854,6 +859,7 @@ function header(keepSearch = false) {
     if (dial && !canSet(dial.level(), key)) return
     const value = weather === 'overcast' && s.weather === weather ? 'clear' : event || weather || time || Number(season)
     if (dial && !friends.schedulesBlasts) return friends.changeCondition(key, value)
+    if (key === 'timeOfDay') s.watch?.set(value)
     savePreference(key, value)
     if (value !== s[key]) {
       s[key] = value
@@ -1337,7 +1343,12 @@ function switchMode(request, capture = true) {
   dock()
 }
 
+// Opening the map stops a slide or a hook pull. Check before it does,
+// then again when the walker asks to return.
+const returnBlocked = () => returnObstacle(s, player, aid?.status().health, fort?.carrying())
+let blockedOnEntry
 function enterMap() {
+  if (onFoot() && s.mode === 'walk') blockedOnEntry = returnBlocked()
   const frame = mapFrame(s, views.selected, route, onFoot() ? mapper.squares : null)
   const showNews = !views.selected
   leave({ keepWalk: s.mode === 'walk' })
@@ -1407,13 +1418,15 @@ function keepsakes({ items, home }, away) {
 // Whoever lies in one of the beds of the flat can sleep until the next morning.
 let lids, abed = false
 const inBed = () => !!s.seat?.lying && !s.seat.woken && !s.seat.fallen && !s.seat.snow && s.stairStep === flatStep
-// The night goes by, and with the eyes shut everything goes back to its place. `turn` does that for
-// the town, see together.js. What stays with the walker is decided here: the bag and all that they
-// know. Only the rare rockets they have found can be found again. Nobody says that it is morning:
-// a rooster crows somewhere, and the light has changed.
-function nightPasses(turn) {
+// The town changes hands only behind closed eyelids. An automatic dawn
+// comes from the host. A player choosing to sleep early still asks everyone.
+let turningDay = false
+function nightPasses(turn, automatic) {
+  turningDay = true
+  const nextDay = s.watch && Math.min(999999, s.watch.day + 1)
   lids.night(() => {
-    turn()
+    turningDay = false
+    if (turn() === false) return
     if (story()) music.dawn()
     strands?.clear()
     care?.clear()
@@ -1421,24 +1434,49 @@ function nightPasses(turn) {
     if (story()) bag.stitch('dawn')
     bag.forgetHunts()
     wild.regrow()
+    if (s.watch) {
+      closeMenus()
+      if (modal.open) modal.close()
+      letGo()
+      putInHand(null)
+      bag.nextDay(s.overnight)
+      s.pack = bag.pack
+      if (!s.overnight.gear) delete s.helmet
+      s.worn.length = 0
+      remedy.clear()
+      if (s.flashlight) toggleFlashlight()
+      if (friends.schedulesBlasts) s.watch.dawn(!friends.visiting)
+      // Travel clears a fall, a climb, swimming, a ride and other motion
+      // before putting the walker in bed. The eyelids already have a timer.
+      wakeAtHome()
+      keepPlace(views.checkpoint(player))
+    }
     if (friends.schedulesBlasts) {
       for (const set of ['study', 'lounge']) if (world.tv[set].on) switchTV(false, set)
-      if (s.timeOfDay !== 'morning') {
-        savePreference('timeOfDay', s.timeOfDay = 'morning')
-        friends.changeCondition('timeOfDay', 'morning')
+      const next = s.watch ? { season: 1, weather: 'clear', event: 'none', timeOfDay: 'morning' } : { timeOfDay: 'morning' }
+      for (const [key, value] of Object.entries(next)) {
+        if (s[key] === value) continue
+        s[key] = value
+        if (!friends.visiting) savePreference(key, value)
+        friends.changeCondition(key, value)
       }
       showConditions()
+    }
+    if (s.watch) {
+      tell(sign([Sunrise], automatic ? tr('Снова шесть утра', 'Six in the morning, again') : tr('Уже утро', 'It’s morning'),
+        { count: nextDay }), 5000)
     }
     ambience.yard({ kind: 'cock', x: s.x + 70, z: s.z - 40, take: 0 })
     dirty = true
   })
 }
-// A visit to the story begins in bed, and the eyes open. Whoever has just woken wants to get up, and not
-// to sleep the town back to how it was.
-function inOwnBed() {
+function wakeAtHome() {
   travel(bedside)
   const bed = player.seatAction([])
   if (bed?.lying) player.toggleSeat(undefined, { ...bed, woken: true })
+}
+function inOwnBed() {
+  wakeAtHome()
   lids.open()
 }
 // From the bed or the menu. With a friend's question open it is a yes.
@@ -2070,6 +2108,15 @@ function interact(expected) {
     return
   }
   if (kind === 'shoes') {
+    if (what.layer) {
+      const id = what.id
+      if (bag.hasLayer(id)) bag.toggleLayer(id)
+      else bag.tryLayer(id)
+      ambience.forage('rip', s, .32)
+      tell(sign([id === 'hands' ? Hand : PersonStanding], bag.layer(id) ? tr(...layerNotes[id])
+        : tr('В рюкзаке', 'In your pack') + ' · ' + tr(...layerNames[id])))
+      return
+    }
     if (s.shoes === what.id) bag.wear('street')
     else bag.tryPair(what.id)
     ambience.forage('rip', s, .32)
@@ -2316,8 +2363,11 @@ function syncDoor() {
     const name = tr('Взять бинты', 'Refill dressings')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bandage, 17) + name
   } else if (pair) {
-    const name = (s.shoes === pair.id ? tr('Снять', 'Take off') : tr('Примерить', 'Try on')) + ' · ' + tr(...shoeNames[pair.id])
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Footprints, 17) + name
+    const wearing = pair.layer ? bag.layer(pair.id) : s.shoes === pair.id
+    const item = pair.layer ? layerNames[pair.id] : shoeNames[pair.id]
+    const name = (wearing ? tr('Снять', 'Take off') : tr('Примерить', 'Try on')) + ' · ' + tr(...item)
+    const symbol = !pair.layer ? Footprints : pair.id === 'hands' ? Hand : PersonStanding
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(symbol, 17) + name
   } else if (site) {
     const bench = (site.act === 'survey' || site.act === 'fold') && workbench(s, walkEye)
     const fit = bench && !bag.fitted(bench) ? tr(' · I — доработка', ' · I to upgrade') : ''
@@ -2465,7 +2515,7 @@ function syncDoor() {
     const name = tr('Упасть в снег', 'Fall back in the snow')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
   } else if (bed) {
-    const name = tr('Спать до утра', 'Sleep until morning')
+    const name = story() ? tr('Спать до утра · Припасы исчезнут', 'Sleep until morning · Lose loose supplies') : tr('Спать до утра', 'Sleep until morning')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(MoonStar, 17) + name
   } else if (cat || beast || seat || secret) {
     const name = secret ? tr('Нажать на знак', 'Press the mark') : beast ? world.animals.friendly(beast) && !meals?.treat(likesOf(beast.kind)) ? tr('Погладить ' + creatures[beast.kind].ru, 'Pet ' + creatures[beast.kind].en) : tr('Угостить ' + creatures[beast.kind].ru, 'Feed ' + creatures[beast.kind].en) : cat ? meals?.treat() ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
@@ -2660,6 +2710,7 @@ function dock() {
   }
 }
 function detail(p) {
+  const revisit = views.overWalk && returnStop(p.id, bag)
   const nearby = p.nearby && places.find((place) => place.id === p.nearby)
   bar.className = 'detail glass'
   bar.innerHTML = `<button id="photo" aria-label="${tr('Увеличить картинку', 'Enlarge picture')} · ${nameOf(p)}">
@@ -2667,6 +2718,7 @@ function detail(p) {
     <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}<p>${tr(p.aboutRu, p.about)}</p>
     <div class="actions">
     ${onFoot() ? '' : '<button id="walkHere" class="accent pill">' + icon(Footprints, 16) + t('Walk here') + '</button>'}
+    ${revisit ? '<button id="returnHere" class="accent pill">' + icon(Footprints, 16) + tr('Вернуться', 'Return here') + '</button>' : ''}
     ${p.id === 'station' ? `<button class="pill" id="railMapButton">${icon(TrainFront, 16)}${tr('Схема электрички', 'Rail map')}</button>` : ''}
     ${onFoot() ? '' : (p.otherWalk ? '<button id="otherWalk" class="pill">' + icon(Camera, 16) + tr(p.otherWalk.ru, p.otherWalk.en) + '</button>' : '') +
       (p.lookout ? '<button class="pill" id="lookout">' + icon(Camera, 16) + tr('Вид из окна', 'Window view') + '</button>' : '') +
@@ -2675,6 +2727,14 @@ function detail(p) {
     </div></section>${btn('close', X, 'Close place', 'round')}`
   el('photo').onclick = () => gallery(p)
   if (el('walkHere')) el('walkHere').onclick = () => walkFrom(p)
+  if (revisit) el('returnHere').onclick = () => {
+    if (s.mode !== 'map' || !views.overWalk || views.selected !== p || friends.waiting || turningDay) return
+    const blocked = blockedOnEntry || returnBlocked()
+    if (blocked) return tell(blocked)
+    const at = returnLanding(p.id, bag, player, friends.others)
+    if (!at) return tell(tr('Здесь пока нельзя встать.', 'No safe place to stand here right now.'))
+    travel({ ...at, flashlight: s.flashlight }, true)
+  }
   if (p.id === 'station') el('railMapButton').onclick = showRailMap
   if (el('otherWalk')) el('otherWalk').onclick = () => {
     leave()
@@ -2957,7 +3017,7 @@ function navigate(groundStep) {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, aid, slot: () => friends?.slot ?? 0,
+  phone = makePhone({ modal, bag, s, icon, aid, toggleFlashlight, slot: () => friends?.slot ?? 0,
     bench: () => workbench(s, walkEye),
     retrofit(id) {
       if (fitAt(s, walkEye, bag, id)) {
@@ -3712,6 +3772,11 @@ async function start() {
   }
   trip = journey(data.route)
   const underfoot = footing(data, world?.pathSurface)
+  if (onFoot()) {
+    s.watch = storyClock(s.timeOfDay)
+    s.timeOfDay = s.watch.period
+    bag.bindForage(s)
+  }
   aid = onFoot() ? firstAid({ s, bag, sound: (...args) => ambience.forage(...args) }) : null
   const showAid = aid && aidSign(el('app'), s, aid, icon, () => phone.open('inventory'))
   const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
@@ -4009,9 +4074,30 @@ async function start() {
     world.groundLife.footfall(at, pace, landing, surface)
   }
   const journal = onFoot() ? discoveryLog(questMask) : null
+  let milestones
+  function progress(found) {
+    if (!journal) return
+    const bits = journal.bits | found
+    if (milestones === bits) return
+    const before = s.overnight
+    milestones = bits
+    s.overnight = overnight(bits)
+    if (!before) return
+    if (!before.gear && s.overnight.gear) tell(sign([Backpack], tr('Теперь снаряжение останется до утра', 'Your gear will stay with you overnight')), 5200)
+    if (before.limit < s.overnight.limit) tell(sign([AlarmClock], tr('В инвентаре можно сохранить припасы до утра', 'Keep supplies overnight from Inventory'), { count: s.overnight.limit }), 5500)
+    if (phone?.page === 'inventory') phone.refresh()
+  }
+  if (journal) progress(questBits(s, bag))
   friends = together({
-    journal, bagSaved: () => bag.saved,
+    journal, watch: s.watch,
+    bagSaved() {
+      if (friends.schedulesBlasts && !friends.visiting) s.watch?.save()
+      bag.keepForage()
+      return bag.saved && (s.watch?.saved ?? true)
+    },
     keepSky() {
+      if (!friends.visiting) s.watch?.save()
+      bag.keepForage()
       for (const key of ['season', 'weather', 'timeOfDay', 'event']) savePreference(key, s[key])
     },
     ground: groundMemory(s, snow, treads, { paths, branches }),
@@ -4107,6 +4193,7 @@ async function start() {
     darkness: () => outage.now,
     onDark: (left, age) => outage.receive(left, age),
     onConditions(changes) {
+      if (changes.timeOfDay && friends?.schedulesBlasts) s.watch?.set(changes.timeOfDay)
       if (crew && friends.schedulesBlasts) {
         for (const [key, value] of Object.entries(changes)) if (s[key] !== value) savePreference(key, value)
       }
@@ -4185,6 +4272,8 @@ async function start() {
   back ??= pageHistory()
   back.sync()
   const remember = () => {
+    if (friends.schedulesBlasts && !friends.visiting) s.watch?.save()
+    bag.keepForage()
     keepPlace(views.checkpoint(player))
     mapper?.save()
   }
@@ -4236,12 +4325,27 @@ async function start() {
       if (keys) phone.refresh()
     },
   })
+  let lastMinute = false
   const update = (dt, time, now) => {
     if (friends.waiting) {
       friends.update(dt, now)
       back.sync()
       track?.(journal.bits, false)
       return
+    }
+    if (s.watch && friends.schedulesBlasts && !turningDay &&
+      (friends.others.length || !document.hidden && !modal.open && !menuOpen())) {
+      if (s.watch.step(dt, !friends.visiting)) friends.rollover()
+      else if (s.timeOfDay !== s.watch.period) {
+        s.timeOfDay = s.watch.period
+        if (!friends.visiting) savePreference('timeOfDay', s.timeOfDay)
+        showConditions()
+        friends.changeCondition('timeOfDay', s.timeOfDay)
+      }
+    }
+    if (s.watch && !turningDay) {
+      if (!lastMinute && s.watch.left <= 60) tell(sign([AlarmClock], tr('До полуночи меньше минуты. Проверьте припасы.', 'Less than a minute to midnight. Check your supplies.')), 8000)
+      lastMinute = s.watch.left <= 60
     }
     input(dt)
     lines.step(dt)
@@ -4252,7 +4356,9 @@ async function start() {
     if (!modal.open && aid?.step(dt)) dirty = true
     showAid?.()
     if (track) {
-      friends.discover(questBits(s, bag))
+      const found = questBits(s, bag)
+      friends.discover(found)
+      progress(found)
       track(journal.bits, s.mode === 'walk' && !modal.open && !s.binoculars && !s.picking && !phone.isOpen())
     }
     if (flight) {
@@ -4394,6 +4500,7 @@ async function start() {
         ...(s.weather === 'thunderstorm' && { storm: { lightning: s.lightning ?? null, thunderIn: storm.delay } }),
         ...(!powered(s) && { power: 'out' }),
         timeOfDay: s.timeOfDay,
+        ...(s.watch && { watch: { day: s.watch.day, time: s.watch.time, left: s.watch.left, ...s.overnight, kept: bag.protectedItems(s.overnight.limit, s.overnight.gear) } }),
         event: s.event,
         place: views.selected?.name,
         axes: 'Metres from 61.123 N, 29.86 E. +x east, +z south. Heading clockwise from north.',
@@ -4426,7 +4533,8 @@ async function start() {
               swimming: s.swimming,
               wading: s.wading,
               onIce: s.onIce,
-              ...(aid && { condition: aid.status(), sighted: s.sighted, padded: s.padded, stuck: s.stuck, struggle: s.struggle, shoes: s.shoes, pairs: shoeRack.filter(pair => bag.hasPair(pair.id)).map(pair => pair.id) }),
+              ...(aid && { condition: aid.status(), sighted: s.sighted, padded: s.padded,
+                canvas: s.canvas, gloves: s.gloves, gaiters: s.gaiters, stuck: s.stuck, struggle: s.struggle, shoes: s.shoes, pairs: shoeRack.filter(pair => bag.hasPair(pair.id)).map(pair => pair.id) }),
               waterLevel: s.waterLevel,
               eyeHeight: eyeHeight(s),
               // How the ground gives way: the share of the usual pace, the depth of the boots and the hold.

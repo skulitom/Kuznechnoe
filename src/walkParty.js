@@ -351,7 +351,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onAid, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onWalked, walkedNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, clock,
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onAid, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onWalked, walkedNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, watchNow, onWatch, clock,
   // Most people just close the tab. After so long without the host, the friend with the lowest
   // number leads on, and after a quarter as long again the next one.
   calm = 25000 }) {
@@ -836,6 +836,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           if (data.startsWith('fire ')) return void onFire?.(data.slice(5))
           if (data.startsWith('rope ')) return void onRope?.(data.slice(5))
           if (data.startsWith('tea ')) return void onTea?.(data.slice(4))
+          if (data.startsWith('watch ')) return void onWatch?.(data.slice(6))
           if (data.startsWith('home ')) return void onHome?.(data.slice(5))
           if (data === 'back') {
             const lost = r.flying.shift()
@@ -954,6 +955,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         // the host says who asks, who would rather not, and when it comes.
         if (data.startsWith('dawn ')) {
           const [, word, who] = link.ready && /^dawn ([a-z]{2,4})(?: ([0-3]))?$/.exec(data) || []
+          if (word === 'auto') {
+            if (!host && onWatch && who === undefined) onDawn?.(word)
+            return
+          }
           if (!word || !(host ? ['ask', 'yes', 'no'] : ['ask', 'no', 'late', 'off', 'now']).includes(word)) return
           if (host) {
             const now = Date.now()
@@ -1286,6 +1291,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           for (const text of walkedNews?.() ?? []) conn.send('walked ' + text)
           if (doorsNow) conn.send('doors ' + doorsNow())
           if (teaNow) conn.send('tea ' + teaNow())
+          sendWatch(link, Date.now())
           for (const text of homeNow?.() ?? []) conn.send('home ' + text)
           tellWays()
         }
@@ -1304,6 +1310,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       conn.on('iceStateChanged', () => { found = true })
       conn.on('error', closed)
       conn.on('close', closed)
+    }
+
+    // A new arrival hears the time before the ready check. Slow links skip
+    // straight to the current second, including after a change of host.
+    function sendWatch(link, now) {
+      if (!watchNow || now < link.nextWatch) return
+      const row = watchNow()
+      if (row === link.watch) return
+      link.conn.send('watch ' + row)
+      link.watch = row
+      link.nextWatch = now + 1000
     }
 
     // Each connection retains its own last snapshot. A slow receiver catches
@@ -1407,8 +1424,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           stand(link, r.slot, own, 'planted')
           stand(link, r.slot, clothes, 'worn')
           stand(link, r.slot, called, 'name')
-          if (host) stand(link, r.slot, heavyNow?.(), 'heavy')
-          else if (!link.toldWalked && link.lastPose) {
+          if (host) {
+            sendWatch(link, now)
+            stand(link, r.slot, heavyNow?.(), 'heavy')
+          } else if (!link.toldWalked && link.lastPose) {
             link.toldWalked = true
             for (const text of walkedNews?.() ?? []) conn.send('walked ' + text)
           }

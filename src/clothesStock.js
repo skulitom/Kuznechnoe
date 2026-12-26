@@ -6,7 +6,7 @@ import {
 import { shopkeeper } from './sunStock.js'
 import { bright, cycle, side, spread } from './shopKit.js'
 import { shoeTickets } from './clothesPrint.js'
-import { shoeNames, shoeRack } from './shoes.js'
+import { fittingRack, layerNames, shoeNames } from './shoes.js'
 import { story } from './gameMode.js'
 
 const chrome = 0xb9bdbf, wire = 0xe9eae8, black = 0x23242a, white = 0xf6f5f0, wood = 0xe0bd88, wine = 0x5e2a25
@@ -301,14 +301,65 @@ export const pair = (w, t, y, v, color, sole, more = {}) => {
   for (const s of [-1, 1]) shoe(w, t + s * k * (out ? 0.05 : 0.014), y, v + s * k * (out ? 0 : 0.055), color, sole, more)
 }
 
+function ticket(w, t, card, edge = .389) {
+  w.box(t, card.y - .053, edge, .244, .109, .013, wine)
+  w.art(card, t, card.y - .053, edge + .009, .24, .105)
+  w.box(t, card.y - .005, edge, .045, .021, .022, chrome)
+}
+
+// Finger stands and rolled cuffs on the boot shelves.
+function workwear(w, t, y, gloves) {
+  for (const s of [-1, 1]) {
+    const a = t + s * .063
+    if (gloves) {
+      const leather = 0xdb8840, trim = 0x85482f
+      w.rod(a, y + .035, .26, .046, .07, leather)
+      w.rod(a, y + .025, .26, .047, .018, trim)
+      w.ball(a, y + .107, .26, .048, .062, .029, leather)
+      w.ball(a + s * .043, y + .123, .27, .014, .042, .016, leather, 0, s * .49)
+      for (const [i, length] of [.067, .082, .09, .08].entries())
+        w.ball(a + s * (i - 1.5) * .021, y + .138 + length / 2, .26, .011, length / 2 + .01, .012, leather)
+      w.box(a, y + .081, .285, .069, .015, .01, 0xe6bc72)
+      w.ball(a + s * .022, y + .081, .291, .005, .005, .003, trim)
+    } else {
+      w.rod(a, y + .125, .25, .054, .247, 0x738665)
+      w.rod(a, y + .249, .25, .048, .002, 0x283830)
+      w.box(a - .009, y + .125, .304, .018, .206, .006, 0x3b5147)
+      for (const h of [.029, .223]) {
+        w.rod(a, y + h, .25, .056, .026, 0xd1b071)
+        w.box(a + .016, y + h, .306, .027, .024, .008, chrome)
+        w.box(a + .016, y + h, .311, .016, .014, .004, 0x685631)
+      }
+    }
+  }
+}
+
+// Reinforced elbows and a pair of buttoned pockets on the aisle side.
+function canvasJacket(w, t, y, card) {
+  w.hang('whiteKnit', t, y, .43, .58, .84, { color: 0xb5975a, behind: 4 })
+  const brown = 0x924e30
+  for (const s of [-1, 1]) {
+    w.box(t + s * .205, y - .445, .465, .063, .106, .016, brown, 0, s * .12)
+    w.box(t + s * .076, y - .394, .479, .103, .134, .016, 0xa6864a)
+    w.box(t + s * .076, y - .347, .49, .11, .044, .01, 0xc7a568)
+    w.ball(t + s * .076, y - .352, .497, .008, .008, .003, brown)
+    w.box(t + s * .043, y - .119, .467, .048, .104, .01, 0x87603a, 0, s * .65)
+  }
+  w.box(t, y - .44, .479, .022, .619, .009, 0x836640)
+  for (let i = 0; i < 6; i++) w.ball(t, y - .178 - .073 * i, .486, .007, .007, .004, 0xdcc286)
+  ticket(w, t, card, .492)
+}
+
 // Replace the pair directly over the card. Nothing sticks out into the aisle.
 function fittingPair(w, t, y, card) {
   if (!card || Math.abs(card.y - y) > .04) return false
   const [x, , d] = w.at(t, y, .4)
   if (Math.hypot(x - card.x, d - card.d) > .06) return false
-  w.box(t, y - .053, .389, .244, .109, .013, wine)
-  w.art(card, t, y - .053, .398, .24, .105)
-  w.box(t, y - .005, .389, .045, .021, .022, chrome)
+  ticket(w, t, card)
+  if (card.layer) {
+    workwear(w, t, y, card.id === 'hands')
+    return true
+  }
   if (card.id === 'studs') {
     pair(w, t, y + .011, .2, 0x35536b, 0xf1f1ec)
     for (const s of [-1, 1]) {
@@ -343,7 +394,7 @@ function fittingPair(w, t, y, card) {
   return true
 }
 
-function* shoeWall(w, long, rack, card) {
+function* shoeWall(w, long, rack, ...cards) {
   w.slats(0, long, 0.1, 2.4)
   for (const [j, [y, kind]] of rack.entries()) {
     yield
@@ -351,7 +402,7 @@ function* shoeWall(w, long, rack, card) {
     w.basket(0, long, y - 0.02, 0.38, 0.05)
     const n = Math.floor(long / (kind === 'boots' ? 0.23 : 0.29))
     spread(0.02, long - 0.02, n, (t, i) => {
-      if (fittingPair(w, t, y, card)) return
+      if (cards.some(card => fittingPair(w, t, y, card))) return
       if ((i * 5 + j * 3) % 13 === 7) return
       const k = i * 3 + j
       if (kind === 'boots') pair(w, t, y, 0.2, cycle([0x1b1c20, 0x24262c, 0x25427c, 0x6d1f33, 0x1f2126, 0xc99b3e], k), 0x17181b, { boot: 0.24 })
@@ -369,7 +420,7 @@ export function* backRoom(kit, surface) {
   headwear(kit)
   yield
   handbags(kit)
-  const cards = story() ? shoeTickets(surface, shoeRack, shoeNames) : {}
+  const cards = story() ? shoeTickets(surface, fittingRack, { ...shoeNames, ...layerNames }) : {}
   {
     const w = side(kit, room.left, trainers.front, 1, 0), long = trainers.back - trainers.front
     yield* shoeWall(w, long, [[0.34, 'garden'], [0.68, 'sport'], [0.98, 'sport'], [1.27, 'office'], [1.55, 'summer'], [1.86, 'boots']], cards.studs)
@@ -379,7 +430,7 @@ export function* backRoom(kit, surface) {
   }
   {
     const w = side(kit, boots.left, room.back, 0, -1), long = boots.right - boots.left
-    yield* shoeWall(w, long, [[0.34, 'office'], [0.66, 'sport'], [0.96, 'office'], [1.25, 'sport'], [1.54, 'summer'], [1.84, 'rubber']], cards.rubber)
+    yield* shoeWall(w, long, [[0.34, 'office'], [0.66, 'sport'], [0.96, 'office'], [1.25, 'sport'], [1.54, 'summer'], [1.84, 'rubber']], cards.rubber, cards.hands, cards.legs)
     yield
     w.basket(0, long / 2, 0.04, 0.4, 0.2)
     w.basket(long / 2, long, 0.04, 0.4, 0.2)
@@ -419,7 +470,10 @@ export function* backRoom(kit, surface) {
     w.slats(0, long, 0.1, 2.4)
     for (const [y, tall, shift] of [[2.18, 0.84, 0], [1.24, 0.84, 3]]) {
       w.rail(0, long, y + 0.03, 0.34)
-      spread(0, long, 6, (t, i) => w.hang(cycle(range.jackets, i + shift), t, y, 0.43 - (i % 2) * 0.05, 0.58, tall, { behind: 5 }))
+      spread(0, long, 6, (t, i) => {
+        if (cards.coat && !shift && Math.abs(jackets.back - t - cards.coat.d) < .06) canvasJacket(w, t, y, cards.coat)
+        else w.hang(cycle(range.jackets, i + shift), t, y, 0.43 - (i % 2) * 0.05, 0.58, tall, { behind: 5 })
+      })
     }
     for (let i = 0; i < 3; i++) {
       const l = i * long / 3 + 0.01

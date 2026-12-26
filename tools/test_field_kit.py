@@ -10,9 +10,41 @@ def shop(p, x, z, tx, tz, pitch):
     p.evaluate("h=>{location.hash=h}", f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.2f},{pitch:.2f},65')
 
 
+def workwear(p):
+    layers = [
+        ('hands', 'gloves', 'Work gloves', 'Mittens', (1237.043, -60.117, 1236.446, -60.348, 39.1)),
+        ('legs', 'gaiters', 'Gaiters', 'Trousers', (1237.559, -61.450, 1236.962, -61.681, 51.7)),
+        ('coat', 'canvas', 'Canvas jacket', 'Windbreaker', (1238.567, -63.955, 1238.856, -64.701, 16.7)),
+    ]
+    for _, effect, item, _, at in layers:
+        shop(p, *at)
+        take(p, item.lower())
+        until(p, f's.{effect}')
+
+    p.keyboard.press('i')
+    p.wait_for_selector('.mirrorWardrobe')
+    assert p.locator('.mirrorWardrobe [data-wear]').count() == 12
+    for slot, effect, item, everyday, _ in layers:
+        summary = f'[data-wear={slot}] summary'
+        button = f'[data-layer={slot}]'
+        p.click(f'{summary}[title="{item}"]')
+        p.click(button)
+        until(p, f'!s.{effect}')
+        p.wait_for_selector(f'{summary}[title="{everyday}"]')
+        p.click(button)
+        until(p, f's.{effect}')
+        p.wait_for_selector(f'{summary}[title="{item}"]')
+    p.keyboard.press('Escape')
+    until(p, "s.canvas && s.gloves && s.gaiters && s.shoes==='felt'")
+    print('Workwear and twelve equipment slots passed')
+
+
 def exercise(p):
     p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
     p.keyboard.press('i')
+    p.wait_for_selector('.inventoryMirror .mirrorStatus')
+    p.wait_for_selector('.inventoryBag .slots', state='attached')
+    assert p.locator('[data-layer]').count() == 0
     p.click('[data-bandage]')
     until(p, 's.condition.bandaged && s.condition.dressings === 1')
     p.keyboard.press('Escape')
@@ -29,10 +61,13 @@ def exercise(p):
         shop(p, *at)
         take(p, name)
         until(p, f"s.shoes==='{pair}'")
+    workwear(p)
     go(p, 1522, -609, 1497, -609, -22)
     until(p, "s.stuck==='bog'")
     p.keyboard.press('i')
+    p.click('[data-wear=feet] summary')
     p.click('[data-shoes=rubber]')
+    p.wait_for_selector('[data-shoes=rubber][aria-pressed=true]')
     p.keyboard.press('Escape')
     until(p, "!s.stuck && s.shoes==='rubber'")
     print('Dressings and footwear passed')
@@ -72,7 +107,9 @@ def exercise(p):
     until(p, 's.strand.on')
     p.keyboard.press('i')
     p.click('[data-retrofit=felt]')
+    p.click('[data-wear=feet] summary')
     p.click('[data-shoes=felt]')
+    p.wait_for_selector('[data-shoes=felt][aria-pressed=true]')
     until(p, 's.padded')
     p.keyboard.press('Escape')
     p.keyboard.press('b')

@@ -1,37 +1,23 @@
 import {
-  Armchair, Backpack, Bandage, BicepsFlexed, Binoculars, ChevronRight, CircleCheck, Droplet,
-  Flashlight, Footprints, Hand, HardHat, Heart, Hourglass, Leaf, ShieldCheck, Snowflake, Waves,
+  Armchair, Backpack, Bandage, BicepsFlexed, Binoculars, Check, ChevronDown, CircleCheck, Droplet,
+  Flashlight, Footprints, Hand, HardHat, Heart, Hourglass, Leaf, Link, Wallet, ShieldCheck, Snowflake, Waves,
 } from 'lucide'
 import { lookOf } from './bodyShape.js'
 import { tired } from './climbPlay.js'
+import { bagArt } from './bagArt.js'
+import { clips } from './wornTools.js'
+import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
-import { carried } from './items.js'
+import { carried, titleOf } from './items.js'
 import { tr } from './language.js'
 import { space } from './lostPlan.js'
 import { jacketColor } from './partyPlayers.js'
 import { helmets } from './powerHousePlan.js'
 import { layTime, smartTime } from './remedy.js'
-import { shoeNames } from './shoes.js'
+import { canChangeShoes, layerNames, layerNotes, shoeNames, shoeNotes, shoeRack } from './shoes.js'
 
 export const mirrorTitle = () => tr('Зеркальце', 'Pocket mirror')
-
-export function mirrorButton(icon) {
-  return `<button class="mirrorButton" data-app="mirror" aria-keyshortcuts="V">
-    <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">
-      <g transform="rotate(32 24 21)" stroke="#ffc978" stroke-width="1.7">
-        <path fill="#20615c" d="M21 30q2 5 0 11a3 3 0 0 0 6 0q-2-6 0-11"/>
-        <ellipse cx="24" cy="18" rx="13" ry="15" fill="#20615c"/>
-        <ellipse cx="24" cy="18" rx="10" ry="12" fill="#a6d8d5" stroke="#ffe2a6"/>
-        <path d="M16 25l10-18m-7 21 10-18" stroke="#fff" stroke-opacity=".68"/>
-        <path d="M20 34h8"/>
-      </g>
-      <path fill="#fff7cb" d="M12 3l1.5 6 5 1-5 1.5-1.5 6-1.5-6L5 10l5.5-1zM39 23l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
-    </svg>
-    <span><b>${mirrorTitle()}</b><small>${tr('Самочувствие и снаряжение', 'Status and equipment')}</small></span>
-    <kbd class="hotkey">V</kbd>${icon(ChevronRight, 16)}
-  </button>`
-}
 
 const paint = hex => '#' + hex.toString(16).padStart(6, '0')
 const hats = {
@@ -95,7 +81,7 @@ const remaining = seconds => ' · ' + Math.ceil(seconds) + tr(' с', 's')
 function ailments(s, h) {
   const list = []
   if (h?.recovering) list.push([Hourglass, tr('Перевести дух', 'Catching your breath') + remaining(h.restSeconds)])
-  if (h?.bleeding) list.push([Droplet, tr('Порез с кровотечением', 'Bleeding cut'), tr('Присядьте или попросите друга перевязать порез.', 'Sit down or ask a friend to bandage the cut.')])
+  if (h?.bleeding) list.push([Droplet, tr('Порез с кровотечением', 'Bleeding cut'), tr('Присядьте или попросите друга перевязать порез. На бегу кровь идёт сильнее.', 'Sit down or ask a friend to bandage the cut. Running makes it bleed faster.')])
   else if (h?.cut) list.push([Bandage, h.bandaged ? tr('Порез перевязан', 'Bandaged cut') : tr('Порез', 'Cut')])
   if (h?.bruised) list.push([Armchair, tr('Ушиб', 'Bruised'), tr('Сидя вы быстрее восстановите силы.', 'Sit down to recover faster.')])
   if (s.stuck) {
@@ -124,6 +110,7 @@ function effects(s, bag, helmet) {
   if (s.shoes === 'felt') list.push([Snowflake, tr('Лёгкий шаг', 'Light step'), tr('Легче идти по снегу и песку.', 'Less drag in snow and sand.')])
   if (s.shoes === 'studs') list.push([Footprints, tr('Сцепление', 'Extra grip'), tr('Подошвы держат на льду и мокром камне.', 'Grip on ice and wet rock.')])
   if (s.padded) list.push([ShieldCheck, tr('Мягкая посадка', 'Soft landing'), tr('Подошвы смягчают падение.', 'Padded soles soften falls.')])
+  for (const id of Object.keys(layerNames)) if (bag.layer(id)) list.push([ShieldCheck, tr(...layerNames[id]), tr(...layerNotes[id])])
   if (rangefinder(s)) list.push([Binoculars, tr('Дальномер', 'Rangefinder'), tr('Видны расстояния до опор, колец и друзей.', 'See distances to anchors, rings and friends.')])
   if (bag.kerchief?.pocket) list.push([Bandage, tr('Бабушкин платок', 'Grandma’s handkerchief'), tr('Место для бинта', 'Dressing capacity') + ' +1'])
   if (s.tied) list.push([ShieldCheck, tr('На страховке', 'On belay'), tr('Друг держит верёвку.', 'A friend holds your rope.')])
@@ -131,49 +118,160 @@ function effects(s, bag, helmet) {
   return list
 }
 
-function equipment(s, bag, helmet, used, slot) {
+function equipment(s, bag, used, slot) {
   const hand = carried(s, bag).find(item => item.held)
   const carrying = { log: tr('Бревно', 'Log'), stone: tr('Камень', 'Boulder'), car: tr('Машина', 'Car') }[s.hold]
   const cushion = s.fort?.list && heldBy(s.fort.list, slot) >= 0 && tr('Подушка', 'Cushion')
   const item = carrying || cushion || (s.offer === 'belay' && tr('Страховочная верёвка', 'Belay rope')) || hand?.name || tr('Ничего', 'Empty')
   const list = [[Hand, tr('В руках', 'In hand'), item]]
-  if (helmet) list.push([HardHat, tr('На голове', 'Head'), tr('Каска', 'Helmet')])
-  if (s.shoes) list.push([Footprints, tr('На ногах', 'Feet'), tr(...shoeNames[s.shoes])])
   list.push([Backpack, bag.pack ? tr('Рюкзак', 'Backpack') : tr('Карманы', 'Pockets'), used + ' / ' + space(bag)])
   if (s.flashlight) list.push([Flashlight, tr('Фонарик', 'Flashlight'), tr('Включён', 'On')])
   if (s.ride) list.push([Snowflake, tr('Еду', 'Riding'), s.ride.disc ? tr('Ледянка', 'Snow disc') : tr('Санки', 'Sled')])
   return list
 }
 
+// Everything shown here already belongs to the walker. A helmet stays on
+// until hung back on its peg, and a backpack is worn for the rest of the walk.
+function gearArt(helmet, shoes) {
+  const boot = { rubber: '#718762', felt: '#e6c4a0', studs: '#b6734b', street: '#ad704b' }[shoes]
+  const art = {
+    head: `<path fill="${helmet && paint(helmet.color)}" d="M5 24a15 15 0 0 1 30 0l3 1v3Q20 31 2 28v-3z"/>
+      <path d="M16 21l1-14h6l1 14M6 24h28" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+      <path d="M6 29q11 10 29 0" fill="#3c342b"/>`,
+    back: `<rect x="15" y="2" width="10" height="7" rx="3" fill="none" stroke="#e3ba7e" stroke-width="3"/>
+      <rect x="3" y="20" width="34" height="15" rx="4" fill="#b18a54"/>
+      <rect x="7" y="6" width="26" height="32" rx="7" fill="#548880"/>
+      <rect x="8" y="6" width="24" height="12" rx="5" fill="#89b4a0"/>
+      <rect x="11" y="23" width="18" height="12" rx="3" fill="#326261"/>
+      <path d="M12 15v6m16-6v6m-8 4v4" stroke="#ffce81" stroke-width="3"/>`,
+    feet: `<g transform="rotate(-11 20 21)">
+      <path d="M5 8h17v12q2 4 9 5 6 1 6 7H4Z" fill="${boot}"/>
+      <path d="M4 32h33v4H4z" fill="#54392f"/>
+      <path d="M4 8h19m-7 9h6m-6 4h6m-4 4h7" stroke="${shoes === 'rubber' ? '#ffca64' : '#fff3d4'}" stroke-width="2.5"/>
+      ${shoes === 'studs' ? '<path d="M8 37h4m13 0h4" stroke="#e0dcd7" stroke-width="3"/>' : ''}
+    </g>`,
+    pocket: `<path d="M5 8l24-5 5 25-25 6z" fill="#c1a685"/>
+      <path d="M8 8l28 3-3 26-28-3z" fill="#f6e8c8"/>
+      <path d="M8 29l4-3 3 4 4-3 3 4 4-3 3 4 4-3M8 13l27 3" fill="none" stroke="#b23e36" stroke-width="2"/>
+      <path d="M17 21l4-3 3 4-4 3z" fill="#215267"/>`,
+  }
+  return id => `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">${art[id]}</svg>`
+}
+
+function footwear(s, bag, icon) {
+  const pairs = ['street', ...shoeRack.map(pair => pair.id)].filter(bag.hasPair)
+  if (pairs.length < 2) return `<small>${tr(...shoeNotes.street)}</small>`
+  const free = canChangeShoes(s)
+  const choices = pairs.map(id => {
+    const active = s.shoes === id
+    return `<button data-shoes="${id}" aria-pressed="${active}" ${free ? '' : 'disabled'}>${active ? icon(Check, 15) : ''}${tr(...shoeNames[id])}</button>`
+  })
+  const advice = free ? tr(...shoeNotes[s.shoes]) : tr('Сменить обувь можно, когда стоишь на земле.', 'Stand on solid ground to change shoes.')
+  return `<small>${advice}</small><div class="mirrorPairs">${choices.join('')}</div>`
+}
+
+function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
+  const empty = tr('Пусто', 'Empty'), draw = gearArt(helmet, s.shoes ?? 'street')
+  const gear = { ...bag.wornTools(), wrist: 'watch', chest: 'light' }
+  const cloth = bag.kerchief
+  const available = clips()
+  const walking = s.mode === 'walk' ? '' : 'disabled'
+  function accessory(place, label, shape, hint) {
+    const id = gear[place]
+    const choices = available[place].filter(tool => tool === 'lens' ? bag.lenses : bag.amount(tool))
+    const pick = choices.map(tool => `<button data-clip="${tool}" aria-pressed="${tool === id}">${tool === id ? icon(Check, 15) : ''}${titleOf(tool)}</button>`)
+    if (id) pick.push(`<button data-clip="">${tr('Снять', 'Unclip')}</button>`)
+    let use = ''
+    if (id === 'lens') use = `<button data-use="lens" ${walking}>${s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through')}</button>`
+    else if (id) use = `<button data-draw="${id}" ${walking}>${s.food === id ? tr('Убрать', 'Put away') : tr('Взять в руку', 'Take in hand')}</button>`
+    return [place, shape, label, id && titleOf(id), hint,
+      use + (pick.length ? `<div class="mirrorPairs">${pick.join('')}</div>` : ''), bagArt({ id })]
+  }
+  function clothing(id, label, everyday) {
+    const on = bag.layer(id), found = bag.hasLayer(id)
+    const info = !story() ? '' : found ? tr(...layerNotes[id]) :
+      tr('Защитную одежду ищите в дальнем зале «Одежды +».', 'Look for protective clothing in the back room of Odezhda +.')
+    const action = found ? `<button data-layer="${id}" ${canChangeShoes(s) ? '' : 'disabled'}>${on ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + tr(...layerNames[id])}</button>` : ''
+    return [id, null, label, on ? tr(...layerNames[id]) : everyday, info, action, garmentArt(id, slot, on)]
+  }
+  const loop = story() ? tr('Для крюка, катушки или верёвки.', 'Clip a hook, reel or rope here.') : tr('Место для верёвки.', 'Clip a rope here.')
+  const light = s.flashlight ? tr('Включён', 'On') : tr('Выключен', 'Off')
+  const rows = [
+    ['head', HardHat, tr('Голова', 'Head'), helmet && tr('Каска', 'Helmet'),
+      helmet ? tr('Повесьте каску обратно на крючок на старой подстанции.', `Hang the ${helmet.en} helmet back on a peg at the old substation.`) :
+        tr('На старой подстанции можно взять каску.', 'Look for a helmet at the old substation.')],
+    accessory('neck', tr('Шея', 'Neck'), Binoculars, tr('Для бинокля или свистка.', 'Hang binoculars or a whistle here.')),
+    clothing('coat', tr('Куртка', 'Coat'), tr('Ветровка', 'Windbreaker')),
+    clothing('hands', tr('Руки', 'Hands'), tr('Варежки', 'Mittens')),
+    clothing('legs', tr('Ноги', 'Legs'), tr('Брюки', 'Trousers')),
+    ['feet', Footprints, tr('Обувь', 'Feet'), story() ? tr(...shoeNames[s.shoes ?? 'street']) : tr('Ботинки', 'Boots'), '', story() ? footwear(s, bag, icon) : ''],
+    ['back', Backpack, tr('Спина', 'Back'), bag.pack && tr('Рюкзак', 'Backpack'),
+      bag.pack ? tr('В рюкзаке ещё десять мест для вещей.', 'Your backpack adds ten spaces for items.') :
+        tr('Поищите рюкзак у старого костра.', 'Look for a backpack by the old campfire.')],
+    ['light', Flashlight, tr('Фонарь', 'Light'), light, tr('Карманный фонарь · F', 'Flashlight · F'),
+      `<button data-light aria-pressed="${!!s.flashlight}">${s.flashlight ? tr('Выключить', 'Switch off') : tr('Включить', 'Switch on')}</button>`, garmentArt('light', slot, !!s.flashlight)],
+    ['watch', null, tr('Часы', 'Watch'), tr('Наручные часы', 'Wristwatch'), '', '<div class="watchFace" data-watch></div>', garmentArt('watch', slot)],
+    ['pocket', Wallet, tr('Карман', 'Pocket'), cloth && tr('Платок', 'Kerchief'),
+      cloth ? tr('Бабушкин платок', 'Grandma’s handkerchief') + (cloth.pocket ? tr(' · Ещё одно место для бинта', ' · One extra dressing slot') : '') :
+        tr('Сюда поместится сложенный платок.', 'A folded handkerchief would fit here.'),
+      cloth ? `<button data-mirror-cloth>${tr('Развернуть', 'Unfold')}</button>` : ''],
+    accessory('belt', tr('Пояс', 'Belt'), Link, loop),
+    accessory('hip', tr('Бедро', 'Hip'), Link, loop),
+  ]
+  const label = tr('Экипировка', 'Wearables')
+  return `<div class="mirrorHeading"><b>${label}</b><time data-clock></time><span>${rows.filter(row => row[3]).length} / ${rows.length}</span></div>
+    <section class="mirrorWardrobe" aria-label="${label}">
+      ${equipmentPortrait({ s, bag, slot, helmet, hurt, resting, gear })}
+      ${rows.map(([id, shape, place, item, note, actions = '', picture]) =>
+        `<details class="mirrorWear" name="mirror" data-wear="${id}">
+          <summary class="${item ? 'worn' : 'vacant'}" aria-label="${place} · ${item || empty}" title="${item || empty}">
+            <span>${place}</span>${item ? picture || draw(id) : icon(shape, 28)}<b>${item || empty}</b>
+            ${item ? icon(Check, 12) : ''}
+          </summary>
+          <div class="wearInfo"><b>${place} · ${item || empty}</b>${note ? `<small>${note}</small>` : ''}${actions}</div>
+        </details>`).join('')}
+    </section>`
+}
+
 export function pocketMirror({ s, bag, aid, icon, slot, used }) {
   const h = aid?.status(), helmet = helmets[s.helmet - 1]
   const harm = ailments(s, h), buffs = effects(s, bag, helmet)
+  const hurt = h?.health < 100 || s.smart, resting = h?.recovering
   const spare = []
   if (s.sighted && !rangefinder(s)) spare.push([Binoculars, tr('Дальномер', 'Rangefinder'), tr('Поднимите бинокль на прогулке.', 'Raise the binoculars on a walk.')])
   if (bag.fitted('felt') && !s.padded) spare.push([ShieldCheck, tr('Мягкая посадка', 'Soft landing'), tr('Наденьте войлочные тапочки.', 'Put on your felt slippers.')])
-  const meter = (shape, label, n) => `<div class="mirrorStat">${icon(shape, 15)}${label}<b>${n}%</b></div>
-    <progress max="100" value="${n}" aria-label="${label}"></progress>`
+  const stat = (shape, label, value, percent) => `<span class="mirrorStat" title="${label}">${icon(shape, 15)}<span>${label}</span><b>${value}</b>
+    ${percent == null ? '' : `<progress max="100" value="${percent}" aria-label="${label}"></progress>`}</span>`
   const rows = list => list.map(([shape, label, note]) =>
     `<div>${icon(shape, 17)}<div><b>${label}</b>${note ? `<small>${note}</small>` : ''}</div></div>`).join('')
+  const arms = percent(s.arms ?? 1), gear = equipment(s, bag, used, slot)
   const treat = h?.bleeding && h.dressings && s.mode === 'walk' && !s.swimming && !s.climb
-  return `<div class="mirrorReadout">
-    ${reflection(slot, helmet, h?.health < 100 || s.smart, h?.recovering)}
-    <div>
-      ${h ? meter(Heart, tr('Здоровье', 'Health'), h.health) : ''}
-      ${meter(BicepsFlexed, tr('Сила рук', 'Arm strength'), percent(s.arms ?? 1))}
-      ${h ? `<div class="mirrorStat">${icon(Bandage, 15)}${tr('Бинты', 'Dressings')}<b>${h.dressings} / ${aid.capacity}</b></div>` : ''}
-    </div>
-  </div>
-  <h3>${tr('Самочувствие', 'Condition')}</h3>
-  <section class="mirrorNotes ${harm.length ? 'ailments' : ''}">
-    ${harm.length ? rows(harm) : rows([[CircleCheck, tr('Всё в порядке', 'No ailments')]])}
-    ${treat ? `<button data-bandage>${icon(Bandage, 16)}${tr('Перевязать', 'Bandage cut')}</button>` : ''}
-    ${h && !h.dressings ? `<small>${tr('Бинты есть в аптеке на Юбилейной, 3.', 'Refill at the pharmacy at 3 Yubileynaya.')}</small>` : ''}
-  </section>
-  <h3>${tr('Снаряжение', 'Equipped')}</h3>
-  <section class="mirrorGear">${equipment(s, bag, helmet, used, slot).map(([shape, label, value]) =>
-    `<div>${icon(shape, 17)}<span>${label}</span><b>${value}</b></div>`).join('')}</section>
-  <h3>${tr('Бонусы', 'Active benefits')}</h3>
-  <section class="mirrorNotes">${buffs.length ? rows(buffs) : `<small>${tr('Сейчас бонусов нет.', 'No active bonuses.')}</small>`}</section>
-  ${spare.length ? `<h3>${tr('Неактивные доработки', 'Inactive upgrades')}</h3><section class="mirrorNotes spare">${rows(spare)}</section>` : ''}`
+  return `${wardrobe({ s, bag, slot, icon, helmet, hurt, resting })}
+    <details class="mirrorStatus" name="mirror">
+      <summary aria-keyshortcuts="V">
+        ${reflection(slot, helmet, hurt, resting)}
+        <span class="mirrorHeadline"><b>${mirrorTitle()}</b>
+          ${harm.length ? `<span>${icon(harm[0][0], 14)} ${harm.length}</span>` : ''}
+          <kbd class="hotkey">V</kbd>${icon(ChevronDown, 16)}
+        </span>
+        <span class="mirrorStats">
+          ${h ? stat(Heart, tr('Здоровье', 'Health'), h.health + '%', h.health) : ''}
+          ${stat(BicepsFlexed, tr('Сила рук', 'Arm strength'), arms + '%', arms)}
+          ${h ? stat(Bandage, tr('Бинты', 'Dressings'), h.dressings + ' / ' + aid.capacity) : ''}
+        </span>
+        <span class="mirrorHand">${icon(Hand, 16)}${gear[0][1]}<b>${gear[0][2]}</b></span>
+      </summary>
+      <h3>${tr('Самочувствие', 'Condition')}</h3>
+      <section class="mirrorNotes ${harm.length ? 'ailments' : ''}">
+        ${harm.length ? rows(harm) : rows([[CircleCheck, tr('Всё в порядке', 'No ailments')]])}
+        ${h && h.dressings < aid.capacity ? `<small>${tr('Пополнить бинты можно у кассы в аптеке на Юбилейной, 3.', 'Refill at the pharmacy counter, 3 Yubileynaya.')}</small>` : ''}
+      </section>
+      <h3>${tr('Снаряжение', 'Equipped')}</h3>
+      <section class="mirrorGear">${gear.map(([shape, label, value]) =>
+        `<div>${icon(shape, 17)}<span>${label}</span><b>${value}</b></div>`).join('')}</section>
+      <h3>${tr('Бонусы', 'Active benefits')}</h3>
+      <section class="mirrorNotes">${buffs.length ? rows(buffs) : `<small>${tr('Сейчас бонусов нет.', 'No active bonuses.')}</small>`}</section>
+      ${spare.length ? `<h3>${tr('Неактивные доработки', 'Inactive upgrades')}</h3><section class="mirrorNotes spare">${rows(spare)}</section>` : ''}
+    </details>
+    ${treat ? `<button data-bandage>${icon(Bandage, 16)}${tr('Перевязать порез', 'Bandage cut')}</button>` : ''}`
 }

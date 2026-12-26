@@ -2,13 +2,13 @@ import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
 import { hiders } from './hiders.js'
 import { camps } from './firePlan.js'
-import { fishIds, isFish } from './fishPlan.js'
+import { fishIds, isFish, rodId } from './fishPlan.js'
 import { isMushroom, mushroomIds } from './mushroomPlan.js'
 import { secrets } from './secrets.js'
 import { canIds } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
-import { count, dishIds, fireIds, food, foodIds, isRest, roomFor, single } from './foodPlan.js'
-import { findOrder, mouthful } from './foragePlan.js'
+import { count, dishIds, fireIds, food, foodIds, isDevice, isRest, roomFor, single } from './foodPlan.js'
+import { findOrder, handful, mouthful } from './foragePlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
 import { dialId, readSockets, sockets, validDial } from './dialPlan.js'
@@ -16,6 +16,9 @@ import { hookId, strandKind, wireId } from './strandTools.js'
 import { mapperId } from './mapperPlan.js'
 import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
+import { toolClips } from './wornTools.js'
+import { ropeId } from './ropePlan.js'
+import { discId, sledId } from './sledPlan.js'
 import { shoeRack } from './shoes.js'
 import { story, ownKey } from './gameMode.js'
 import { badges, collected, goals, sealed } from './badges.js'
@@ -85,6 +88,7 @@ export const themes = {
 export const slotKeys = '1234567890'
 export const slotOf = id => isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
 const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf)])
+const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
 
 export function heldItem(s) {
@@ -232,6 +236,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const pairs = known(story() && data.pairs, shoeRack.map(pair => pair.id))
   const fitted = known(story() && data.fitted, ['lens', 'felt'])
   if (!pairs.has('felt')) fitted.delete('felt')
+  const layers = known(story() && data.layers, ['coat', 'hands', 'legs'])
+  const wearing = known(data.wearing, [...layers])
+  const clips = toolClips(data.clips, id => id === 'lens' ? lenses > 0 : meals.has(id), save)
   let shoes = pairs.has(data.shoes) ? data.shoes : 'street'
   // The day on which each rare rocket was last found, or 0 when it is back in its place.
   const hunted = Object.fromEntries(rareIds.filter(id => Number.isSafeInteger(data.hunted?.[id])).map(id => [id, data.hunted[id]]))
@@ -266,6 +273,60 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
   let wallpaper = availableThemes().includes(data.wallpaper) ? data.wallpaper : null
 
+  // Tomorrow's Forecast keeps marked stacks in the bag. Counts and partly
+  // used items still live in one place. Eating or sharing spends them normally.
+  let marked = [...known(story() && data.marked, [...kept, ...foodIds])].slice(0, 3)
+  let forage
+  function bindForage(s) {
+    if (!story() || forage) return
+    forage = s
+    for (const id of findOrder) {
+      const n = data.provisions?.[id]
+      if (marked.includes(id) && Number.isInteger(n) && n > 0 && n <= handful[id]) s[id] = n
+    }
+  }
+  function canMark(id) {
+    if (!story() || !id || lent.has(id)) return false
+    if (id === 'rockets') return !!rockets
+    if (id === 'sparklers') return !!sparklers
+    if (crackerIds.includes(id)) return !!crackers[id]
+    if (findOrder.includes(id)) return forage?.[id] > 0
+    return meals.has(id) && !isRest(id) && !isTape(id) && !isDevice(id) && id !== deckId
+  }
+  const protectedItems = (limit, gear) => marked.filter(id => canMark(id) && !(gear && equipment.has(id))).slice(0, limit)
+  function mark(id, limit, gear) {
+    if (!canMark(id) || gear && equipment.has(id) || ![1, 2, 3].includes(limit)) return false
+    const present = protectedItems(limit, gear)
+    if (present.includes(id)) marked = present.filter(item => item !== id)
+    else if (present.length < limit) marked = [...present, id]
+    else return false
+    save()
+    return true
+  }
+  function nextDay({ gear, limit }) {
+    if (!story()) return
+    marked = protectedItems(limit, gear)
+    for (const id of meals.keys()) {
+      if (isDevice(id) || isTape(id) || id === deckId || marked.includes(id)) continue
+      if (gear && equipment.has(id)) continue
+      meals.delete(id)
+      lent.delete(id)
+    }
+    for (const id of findOrder) if (forage && !marked.includes(id)) forage[id] = 0
+    for (const id of crackerIds) if (!marked.includes(id)) crackers[id] = 0
+    if (!marked.includes('rockets')) rockets = 0
+    if (!marked.includes('sparklers')) sparklers = 0
+    if (!gear) {
+      pack = false
+      layers.clear()
+      wearing.clear()
+      pairs.clear()
+      // A fitted pair is itself a story tool.
+      if (fitted.has('felt')) pairs.add('felt')
+      if (!pairs.has(shoes)) shoes = 'street'
+    }
+    save()
+  }
   function state() {
     return {
       steps,
@@ -291,6 +352,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(care && { care }),
       ...(kerchief && { kerchief }),
       ...(fitted.size && { fitted: [...fitted] }),
+      ...clips.saved(),
+      ...(marked.length && { marked, provisions: Object.fromEntries(marked.filter(id => findOrder.includes(id) && forage?.[id]).map(id => [id, forage[id]])) }),
+      ...(layers.size && { layers: [...layers], wearing: [...wearing] }),
       ...(pairs.size && { pairs: [...pairs], shoes }),
       ...(Object.keys(hunted).length && { hunted: { ...hunted } }),
       ...(visited.size && { visited: [...visited] }),
@@ -497,6 +561,28 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
+    bindForage, canMark, protectedItems, mark, nextDay,
+    equipment: id => equipment.has(id),
+    keepForage() {
+      if (marked.some(id => findOrder.includes(id))) save()
+    },
+    wornTools: clips.worn,
+    clip: clips.clip,
+    hasLayer: id => layers.has(id),
+    layer: id => wearing.has(id),
+    tryLayer(id) {
+      if (!story() || !['coat', 'hands', 'legs'].includes(id)) return false
+      layers.add(id)
+      wearing.add(id)
+      save()
+      return true
+    },
+    toggleLayer(id) {
+      if (!story() || !layers.has(id)) return false
+      if (!wearing.delete(id)) wearing.add(id)
+      save()
+      return true
+    },
     get shoes() { return shoes },
     hasPair: id => id === 'street' || pairs.has(id),
     tryPair(id) {
@@ -512,7 +598,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
-    // The backpack is never taken off again.
+    // The pack stays on for the walk.
     get pack() { return pack },
     takePack() {
       pack = true

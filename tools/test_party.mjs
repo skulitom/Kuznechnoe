@@ -75,6 +75,25 @@ after(() => {
   for (const party of walks) party.leave()
 })
 
+test('only the host can announce the time or start an automatic morning', async () => {
+  const news = [[], [], []]
+  const groupPages = await group(...news.map((list, i) => person({ x: base.x + i }, {
+    watchNow: () => i + 1 + ' 25', onWatch: row => list.push(row), onDawn: word => list.push(word),
+  })))
+  const [host, guest] = groupPages
+  try {
+    assert.deepEqual(news, [[], ['1 25'], ['1 25']])
+    assert.ok(guest.party.askDawn('auto'))
+    host.party.tellDawn('auto 1')
+    host.party.tellDawn('auto')
+    assert.ok(guest.party.askDawn('ask'))
+    await until(() => news[0].includes('ask') && news[2].includes('auto'))
+    assert.deepEqual(news, [['ask'], ['1 25', 'auto'], ['1 25', 'auto']])
+  } finally {
+    for (const p of groupPages.reverse()) p.party.leave()
+  }
+})
+
 test('nearby sounds reach the host and other guests once, never the sender', async () => {
   const heard = [[], [], [], []]
   const [host, one, two, three] = await group(...heard.map((list, i) =>

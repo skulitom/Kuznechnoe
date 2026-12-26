@@ -11,7 +11,7 @@ function landing(speed, kind, sink) {
   const soft = kind === 'snow' || kind === 'bog' ? .09 : kind === 'sand' ? .04 : 0
   const hit = felt(speed, max(soft, Number.isFinite(sink) ? sink : 0))
   const sharp = (kind === 'stone' || kind === 'ballast') && hit >= 9.5
-  const bruise = hit > 11 ? min(100, round(2 + 1.65 * (hit - 11) ** 1.55)) : 0
+  const bruise = hit > 11 ? round(2 + 1.65 * (hit - 11) ** 1.55) : 0
   return { bruise, bleed: sharp ? min(longestBleed, 7 + hit - 9.5) : 0 }
 }
 
@@ -66,7 +66,7 @@ export function injuries({ s, sound = () => {}, saved }) {
     }
     if (hit.bruise) {
       bruised = true
-      hp -= hit.bruise
+      hp -= hit.bruise * (s.canvas ? .75 : 1)
     }
     if (hp <= 0) exhausted()
     pace()

@@ -5,7 +5,7 @@ import { play, story } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { kinds } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
-import { mirrorButton, pocketMirror } from '../src/pocketMirror.js'
+import { pocketMirror } from '../src/pocketMirror.js'
 
 test.beforeEach(() => {
   play('tuesday')
@@ -32,8 +32,6 @@ function visit(settings = {}) {
 }
 
 test('checking the mirror leaves the hand, grouped inventory and number assignments intact', () => {
-  assert.match(mirrorButton(icon), /data-app="mirror"/)
-  assert.doesNotMatch(mirrorButton(icon), /data-item/)
   const { s, bag, view } = visit({ food: { syroezhka: 1, ryzhik: 1 }, pack: true })
   s.food = 'syroezhka'
   const keys = kinds(s, bag).map(i => i.key)
@@ -102,7 +100,42 @@ test('Explore keeps its normal equipment and ailments without story health or up
   assert.match(view(), /Grazed hand[\s\S]*Flashlight/)
   assert.doesNotMatch(view(), /Health|Dressings|Street shoes|Inactive upgrades/)
   toggleLanguage()
-  assert.match(mirrorButton(icon), /Зеркальце/)
+  assert.match(view(), /Зеркальце/)
   assert.match(view(), /Сила рук[\s\S]*Ссадина[\s\S]*Фонарик/)
   assert.doesNotMatch(view(), /Flashlight|Grazed hand|Equipment|Equipped|Idle/)
+})
+
+test('wearable slots leave empty spaces visible and only offer gear the walker owns', () => {
+  const { s, bag, view } = visit()
+  const start = view()
+  assert.match(start, /class="mirrorStatus" name="mirror"/)
+  assert.match(start, /aria-keyshortcuts="V"/)
+  assert.equal(start.match(/data-wear=/g).length, 12)
+  for (const name of ['Head', 'Back', 'Pocket']) assert.ok(start.includes(name + ' · Empty'))
+  assert.match(start, /Feet · Street shoes/)
+  assert.doesNotMatch(start, /data-mirror-cloth|data-shoes=|data-item=/)
+  bag.takePack()
+  bag.tryPair('rubber')
+  s.helmet = 2
+  const wearing = view()
+  assert.match(wearing, /Head · Helmet/)
+  assert.match(wearing, /Back · Backpack/)
+  assert.match(wearing, /Feet · Rubber boots/)
+  assert.match(wearing, /data-shoes="rubber" aria-pressed="true"/)
+  assert.match(wearing, /data-shoes="street" aria-pressed="false"/)
+  assert.doesNotMatch(wearing, /data-shoes="felt"|data-shoes="studs"/)
+  s.swimming = true
+  assert.equal(view().match(/data-shoes="\w+" aria-pressed="\w+" disabled/g).length, 2)
+})
+
+test('the kerchief can be unfolded from the pocket and urgent treatment stays outside closed slots', () => {
+  const { aid, view } = visit({ kerchief: { met: true, tea: true, mark: true } })
+  aid.impact(12, 'stone')
+  const rendered = view()
+  assert.match(rendered, /data-wear="pocket"[\s\S]*data-mirror-cloth/)
+  assert.equal(rendered.match(/data-bandage/g).length, 1)
+  assert.ok(rendered.lastIndexOf('</details>') < rendered.indexOf('data-bandage'))
+  toggleLanguage()
+  assert.match(view(), /Карман · Платок/)
+  assert.match(view(), /Перевязать порез/)
 })

@@ -1,6 +1,6 @@
 import { UsersRound, Check, CircleX, Copy, Crown, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
 import { tr } from './language.js'
-import { crew, enterGame, game, gameOfCode } from './gameMode.js'
+import { crew, enterGame, game, gameOfCode, story } from './gameMode.js'
 import { hosted, openCrew, readInvite, recordCrew, takeStart } from './crewSave.js'
 import { crewStart } from './crewStart.js'
 import { storySaves } from './storySaves.js'
@@ -42,7 +42,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ journal, bagSaved, keepSky, world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
+export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -101,11 +101,29 @@ export function together({ journal, bagSaved, keepSky, world, s, player, ground,
   button.onclick = wave
   el('app').append(hud)
   const note = waitingNote(el('app'), icon)
+  const clock = story() && typeof watch?.row === 'function' ? watch : null
+  const waiting = () => !!gate?.waiting || !!(gate && guestCode && mode === 'idle' && inParty())
+  // Only the night in progress may put this town back. A visitor may have
+  // gone home, or someone else taken the lead, while the screen was dark.
+  let turning
+  function beginDay(automatic) {
+    if (turning) return false
+    const led = party.schedulesBlasts
+    if (automatic) {
+      morning.forget()
+      if (led) party.tellDawn('auto')
+    }
+    function turn() {
+      if (turning !== turn) return false
+      turning = null
+      return newDay(led)
+    }
+    turning = turn
+    onDawn(turn, automatic)
+    return true
+  }
   const morning = dawnVote({ self: () => party.slot, present: () => away ? [] : others.filter(p => p.busy !== 'away').map(p => p.slot), leads: () => party.schedulesBlasts,
-    ask: word => party.askDawn(word), tell: word => party.tellDawn(word), begin() {
-      const led = party.schedulesBlasts
-      onDawn(() => newDay(led))
-    },
+    ask: word => party.askDawn(word), tell: word => party.tellDawn(word), begin: beginDay,
     told(how, who) {
       if (who !== party.slot) sign.refused(who === undefined ? '' : number(who), who === undefined ? '' : playerName(who))
     } })
@@ -357,6 +375,7 @@ export function together({ journal, bagSaved, keepSky, world, s, player, ground,
         else gate.join()
       }
       morning.forget()
+      turning = null
       if (lead) {
         // Theirs is the town that everybody shares, and mine waits. If it was mine before somebody
         // else led for a while, it is mine again.
@@ -547,9 +566,16 @@ export function together({ journal, bagSaved, keepSky, world, s, player, ground,
       if (item?.k) onThing(item)
       invalidate()
     },
+    watchNow: clock && (() => clock.row()),
+    onWatch: clock && (row => {
+      visiting()
+      clock.receive(row)
+    }),
     onDawn(word, by) {
+      if (turning) return
       invalidate()
-      morning.heard(word, by)
+      if (word === 'auto') beginDay(true)
+      else morning.heard(word, by)
     },
     onBlast,
     onLightning,
@@ -682,6 +708,7 @@ export function together({ journal, bagSaved, keepSky, world, s, player, ground,
         last = null
         sketch?.alone()
         morning.forget()
+        turning = null
         // Home again. Everything there is as I left it.
         if (was !== 'idle') goHome()
       }
@@ -1127,13 +1154,14 @@ export function together({ journal, bagSaved, keepSky, world, s, player, ground,
       const own = mine
       mine = null
       putBack(own)
+      clock?.restore?.()
     }
     if (world && !closed) onTown(ownTown())
   }
   // Everybody has agreed, or there is nobody to ask. Whoever `led` puts the town back and says so
   // in the words that friends know already. If the walk has changed hands since, nobody does.
   function newDay(led) {
-    if (led !== party.schedulesBlasts) return
+    if (led !== party.schedulesBlasts) return false
     if (led) {
       freshTown()
       for (const text of fires().news()) party.tellFire(text)
@@ -1150,6 +1178,7 @@ export function together({ journal, bagSaved, keepSky, world, s, player, ground,
     clearWay()
     keepWorld()
     onTown(ownTown())
+    return true
   }
   // The town stays as it was left. A refresh among friends also needs theirs: what I was holding is
   // in my hand there.
@@ -1157,15 +1186,16 @@ export function together({ journal, bagSaved, keepSky, world, s, player, ground,
     keeping = often
     if (!world || !settled || closed) return
     const own = ownTown(), drawn = { sketch: sketch?.keep() }
-    const kept = book.keep(party.active && mine ? { ...town(), ...drawn, own: mine } : { ...own, ...drawn }, own, force)
+    const kept = book.keep(party.active && mine ? { ...town(), ...drawn, own: mine, watch: clock?.row() } : { ...own, ...drawn }, own, force)
     if (keepsSave && !mine) return recordCrew(journal.bits, sharedSave) && kept
     return kept
   }
   function returnWorld(back) {
-    const { sketch: drawn, own, ...rest } = book.last(back)
+    const { sketch: drawn, own, watch: time, ...rest } = book.last(back)
     sketch?.bringBack(drawn)
     putBack(rest)
     mine = own ?? null
+    if (mine && typeof time === 'string') clock?.receive(time)
     book.begin(ownTown())
     settled = true
   }
@@ -1272,7 +1302,8 @@ export function together({ journal, bagSaved, keepSky, world, s, player, ground,
     changeCondition: party.changeCondition,
     remember,
     acceptLink, saves,
-    get waiting() { return !!gate?.waiting || !!(gate && guestCode && mode === 'idle' && inParty()) },
+    get waiting() { return waiting() },
+    get visiting() { return !!mine },
     discover(bits) {
       if (gate) gate.discover(bits)
       else journal?.add(bits)
@@ -1298,7 +1329,8 @@ export function together({ journal, bagSaved, keepSky, world, s, player, ground,
       }
     },
     // Someone would like a new morning. With friends there it is a question first.
-    propose: () => morning.propose(),
+    rollover: () => !!clock && party.schedulesBlasts && !waiting() && beginDay(true),
+    propose: () => !turning && morning.propose(),
     answer: yes => morning.answer(yes),
     get question() { return morning.question },
     get others() { return others },

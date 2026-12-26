@@ -879,13 +879,6 @@ div.slot {
 .slot.over {
   outline: 2px solid var(--highlight);
 }
-.footwear .entry:last-child {
-  padding-bottom: 1px;
-}
-.footwear [aria-pressed=true] {
-  box-shadow: inset 0 0 0 1px var(--highlight);
-  color: var(--highlight);
-}
 .item .take {
   background: var(--highlight);
   color: #102125;
@@ -1149,13 +1142,6 @@ div.slot {
     background: #051625a6;
   }
 }
-.care .entry:last-child {
-  padding-bottom: 1px;
-}
-.phone .care [data-bandage] {
-  background: var(--highlight);
-  color: #102125;
-}
 #firstAid:not([hidden]) {
   display: flex;
   align-items: center;
@@ -1221,78 +1207,421 @@ div.slot {
 }
 
 /* The mirror lives inside the pocket flap and takes no numbered slot. */
-.mirrorButton {
-  width: 100%;
-  text-align: left;
-  border: 1px solid #daba753d;
-  background: linear-gradient(120deg, #1d686577, #b2863517);
-  border-radius: 15px;
-  padding: 5px 10px 5px 4px;
-  margin-bottom: 8px;
+.inventoryMirror {
+  --highlight: #94e1c8;
+  --faint: #c3d5da;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.inventoryMirror > * {
+  flex: none;
+}
+.inventoryMirror summary {
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.inventoryMirror summary::-webkit-details-marker {
+  display: none;
+}
+.inventoryMirror summary:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: -2px;
+}
+.mirrorHeading,
+.mirrorHand,
+.mirrorWardrobe .equipmentPortrait {
+  display: none;
+}
+/* The summary tiles surround the walker. Expanding one leaves its tile
+   in place and uses the full width below the row for the choices. */
+.mirrorWardrobe {
+  --tile: calc((100% - 3 * var(--space)) / 4);
+  --high: clamp(44px, 7dvh, 54px);
+  --space: 5px;
+  position: relative;
+  padding-top: calc(3 * var(--high) + 2 * var(--space));
+}
+.mirrorWear summary {
+  position: absolute;
+  width: var(--tile);
+  height: var(--high);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 11px;
+  border: 1px solid #b6e3dc50;
+  background: linear-gradient(140deg, #559e914d, #4591881f);
+  color: var(--highlight);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.mirrorWear summary span {
+  order: 1;
+}
+.mirrorWear .vacant {
+  border-style: dashed;
+  border-color: #c1dae755;
+  background: #cbf7ff09;
+  color: var(--faint);
+}
+.mirrorWear summary > svg:first-of-type {
+  width: calc(var(--high) * .54);
+  height: calc(var(--high) * .54);
+}
+.mirrorWear .vacant > svg {
+  opacity: .6;
+  max-height: 23px;
+  max-width: 23px;
+}
+.mirrorWear .worn > svg:first-of-type {
+  filter: drop-shadow(0 2px 2px #06181963);
+}
+.mirrorWear .worn > svg:last-of-type {
+  position: absolute;
+  right: 3px;
+  top: 4px;
+  stroke-width: 3px;
+}
+.mirrorWear summary b {
+  display: none;
+}
+.mirrorWear[open] summary {
   color: #ffdc9e;
+  background-color: #e9b14d29;
+  border: 2px solid #ffcd79;
+}
+@media (width < 840px), (height < 560px) {
+  .mirrorWear:nth-of-type(4n + 1) { --column: 0 }
+  .mirrorWear:nth-of-type(4n + 2) { --column: 1 }
+  .mirrorWear:nth-of-type(4n + 3) { --column: 2 }
+  .mirrorWear:nth-of-type(4n + 4) { --column: 3 }
+  .mirrorWear:nth-of-type(n + 5) { --row: 1 }
+  .mirrorWear:nth-of-type(n + 9) { --row: 2 }
+  .mirrorWear summary {
+    left: calc(var(--column) * (var(--tile) + var(--space)));
+    top: calc(var(--row, 0) * (var(--high) + var(--space)));
+  }
+}
+.wearInfo {
+  background: #ffffff0e;
+  padding: 12px;
+  border-radius: 14px;
+  margin-top: 7px;
+}
+.wearInfo > b {
+  color: #ffdc9e;
+}
+.wearInfo .watchFace:not(:empty) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+  margin: 9px 2px 2px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 3px solid #243533;
+  background: linear-gradient(145deg, #e4e9bf, #bdd6af);
+  color: #223f32;
+  box-shadow: inset 0 2px 4px #1c3e3652, 0 0 0 1px #ffd694;
+  font-size: 13px;
+  font-weight: 650;
+}
+.watchFace strong {
+  font: 700 26px/1.2 ui-monospace, monospace;
+  letter-spacing: -1px;
+}
+.watchFace span:only-child {
+  grid-column: 1/-1;
+  text-align: center;
+}
+.wearInfo .watchFace small {
+  grid-column: 1/-1;
+  color: inherit;
+  font-weight: 500;
+}
+.mirrorPairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 9px;
+}
+.mirrorPairs button,
+.wearInfo > button {
+  min-height: 44px;
+  padding: 5px;
+  font-size: 12px;
   white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  background: #fff1;
+  border-radius: 10px;
+  gap: 4px;
 }
-.mirrorButton > span {
-  flex: 1;
+.wearInfo > button {
+  width: 100%;
+  margin-top: 8px;
 }
-.mirrorButton small {
-  margin-top: 1px;
-  color: #ccdfde;
+.mirrorPairs [aria-pressed='true'] {
+  color: var(--highlight);
+  box-shadow: inset 0 0 0 1px currentColor;
 }
-.mirrorButton kbd {
+.mirrorStatus {
+  order: -2;
+}
+.mirrorStatus summary {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  padding: 5px 10px 6px 6px;
+  border-radius: 16px;
+  border: 1px solid #edd29652;
+  background: radial-gradient(ellipse at 14% 10%, #3e827599, #28655e4d 70%);
+  box-shadow: inset 0 1px #fff1;
+}
+.mirrorStatus .reflection {
+  width: 100%;
+  grid-row: 1/3;
+  filter: drop-shadow(0 3px 2px #00171e73);
+}
+.mirrorHeadline {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #ffdc9e;
+}
+.mirrorHeadline b {
+  margin-right: auto;
+}
+.mirrorHeadline span {
+  font-size: 12px;
+  color: #ffb99d;
+  font-weight: 700;
+}
+.mirrorHeadline kbd {
   margin: 0;
   color: inherit;
   font: 600 11px 'Onest Variable', sans-serif;
 }
-.screen[data-page='mirror'] {
-  --highlight: #94e1c8;
-  --faint: #c3d5da;
-  background: linear-gradient(145deg, #295353, #15323d 53%, #0d202e);
+.mirrorStatus[open] .mirrorHeadline > svg {
+  transform: rotate(180deg);
 }
-.screen[data-page='mirror'] .phoneList:focus-visible {
-  outline: 1px solid #94e1c847;
-  border-radius: 16px;
-}
-.mirrorReadout {
+.mirrorStats {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 13px 9px 9px;
-  border-radius: 19px;
-  border: 1px solid #edd29652;
-  background: radial-gradient(ellipse at 14% 10%, #3e8275, #1a4246 70%);
-  box-shadow: inset 0 1px #fff1, 0 4px 9px #03171c22;
-}
-.reflection {
-  width: 34%;
-  max-width: 97px;
-  filter: drop-shadow(0 3px 2px #00171e73);
-}
-.mirrorReadout > div {
-  flex: 1;
-  min-width: 0;
+  align-items: start;
+  justify-content: space-between;
+  gap: 6px;
 }
 .mirrorStat {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
   font-size: 12px;
 }
-.mirrorStat svg {
-  color: #ffda96;
+.mirrorStat:only-child {
+  width: 100%;
+  grid-template-columns: auto 1fr auto;
+}
+.mirrorStat:not(:only-child) > span {
+  display: none;
 }
 .mirrorStat b {
-  margin-left: auto;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.mirrorReadout progress {
-  display: block;
-  width: 100%;
-  margin: 4px 0 9px;
-  height: 5px;
+.mirrorStat svg {
+  color: var(--highlight);
 }
-.mirrorReadout progress:first-of-type:not(:last-of-type) {
+.mirrorStat:first-child:not(:last-child) {
   --highlight: #ffac86;
+}
+.mirrorStat:last-child:not(:first-child) {
+  --highlight: #ffdc9e;
+}
+.mirrorStat progress {
+  height: 4px;
+  margin: 0;
+  grid-column: 1/-1;
+  width: 100%;
+}
+.inventoryMirror > [data-bandage] {
+  order: -1;
+  border-radius: 11px;
+  background: #ffb99d;
+  color: #14282e;
+  min-height: 44px;
+}
+.phone .inventoryMirror > [data-bandage]:enabled:hover {
+  background: #ffd5ba;
+}
+@media (hover: hover) {
+  .inventoryMirror summary:hover {
+    background-color: #ffffff1f;
+  }
+}
+@media (min-width: 840px) and (min-height: 560px) {
+  .mirrorHeading {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    color: var(--faint);
+    font-size: 13px;
+    min-height: 36px;
+    padding: 0 4px;
+  }
+  .mirrorHeading b {
+    color: #fff;
+    font-size: 17px;
+  }
+  .mirrorHeading > span {
+    margin-left: auto;
+  }
+  .mirrorHeading time:not(:empty) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #ffdc9e;
+    background: #ffcc7712;
+    padding: 2px 7px;
+    border: 1px solid #ffcc7733;
+    border-radius: 8px;
+    font-weight: 620;
+    font-variant-numeric: tabular-nums;
+  }
+  .mirrorHeading time:not(:empty)::before {
+    content: '';
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    background:
+      linear-gradient(currentColor 0 0) center 2px / 1px 3px no-repeat,
+      linear-gradient(currentColor 0 0) 4px center / 3px 1px no-repeat;
+  }
+  .mirrorWardrobe {
+    --tile: 20%;
+    --high: clamp(44px, 15.6dvh - 54px, 60px);
+    --space: 5px;
+    --figure: calc(6 * var(--high) + 5 * var(--space));
+    padding-top: var(--figure);
+  }
+  .mirrorWardrobe .equipmentPortrait {
+    display: block;
+    position: absolute;
+    height: var(--figure);
+    width: 66%;
+    left: 17%;
+    top: 0;
+    background: radial-gradient(ellipse, #90e0b321, transparent 72%);
+    pointer-events: none;
+  }
+  .mirrorWear:nth-of-type(6n + 2) { --row: 1 }
+  .mirrorWear:nth-of-type(6n + 3) { --row: 2 }
+  .mirrorWear:nth-of-type(6n + 4) { --row: 3 }
+  .mirrorWear:nth-of-type(6n + 5) { --row: 4 }
+  .mirrorWear:nth-of-type(6n + 6) { --row: 5 }
+  .mirrorWear summary {
+    top: calc(var(--row, 0) * (var(--high) + var(--space)));
+    left: 0;
+  }
+  .mirrorWear:nth-of-type(n + 7) summary {
+    left: auto;
+    right: 0;
+  }
+  .mirrorStatus,
+  .inventoryMirror > [data-bandage] {
+    order: 0;
+  }
+  .mirrorStatus summary {
+    display: block;
+    padding: 12px 14px;
+  }
+  .mirrorStatus .reflection {
+    display: none;
+  }
+  .mirrorStats {
+    margin-top: 12px;
+  }
+  .mirrorStat:not(:only-child) > span {
+    display: inline;
+    color: var(--faint);
+  }
+  .mirrorStat:not(:only-child) b {
+    font-size: 16px;
+    grid-column: 1/-1;
+  }
+  .mirrorStat progress {
+    height: 5px;
+  }
+  .inventoryMirror:not(:has(> [data-bandage])) .mirrorStatus:not([open]) .mirrorHand {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-top: 9px;
+    margin-top: 10px;
+    border-top: 1px solid #ffffff18;
+    color: var(--faint);
+    font-size: 12px;
+  }
+  .mirrorHand b {
+    margin-left: auto;
+    text-align: right;
+    color: white;
+  }
+}
+@media (min-width: 840px) and (560px <= height < 640px) {
+  .inventoryMirror {
+    gap: 6px;
+  }
+  .mirrorHeading {
+    min-height: 24px;
+  }
+  .mirrorStatus summary {
+    padding: 6px 12px;
+  }
+  .mirrorStats {
+    margin-top: 4px;
+  }
+  .mirrorStat:not(:only-child) {
+    grid-template-columns: auto auto auto;
+  }
+  .mirrorStat:not(:only-child) > span {
+    font-size: 11px;
+  }
+  .mirrorStat:not(:only-child) b {
+    font-size: 12px;
+    grid-column: auto;
+  }
+  .inventoryMirror:not(:has(> [data-bandage])) .mirrorStatus:not([open]) .mirrorHand {
+    display: none;
+  }
+  .inventoryMirror > [data-bandage] {
+    min-height: 36px;
+  }
+}
+@media (width < 840px), (height < 560px) {
+  .mirrorStatus[open] .reflection {
+    grid-row: auto;
+    width: 40px;
+  }
+  .mirrorStatus[open] .mirrorStats {
+    grid-column: 1/-1;
+    margin: 5px 0 3px;
+  }
+  .mirrorStatus[open] .mirrorStat:not(:only-child) > span {
+    display: inline;
+    color: var(--faint);
+    font-size: 11px;
+  }
+  .mirrorStatus[open] .mirrorStat:not(:only-child) b {
+    grid-column: 1/-1;
+  }
 }
 .mirrorGear,
 .mirrorNotes {
@@ -1336,28 +1665,6 @@ div.slot {
   --highlight: #ffb99d;
   background: #f1957521;
 }
-.phone .mirrorNotes [data-bandage] {
-  border-radius: 11px;
-  background: var(--highlight);
-  color: #14282e;
-  min-height: 44px;
-  margin-bottom: 10px;
-}
-.phone .mirrorNotes [data-bandage]:enabled:hover {
-  background: #ffd5ba;
-}
 .mirrorNotes.spare {
   --highlight: var(--faint);
-}
-.phone .mirrorNotes [data-bandage] svg {
-  color: inherit;
-}
-@media (max-width: 350px) {
-  .mirrorReadout {
-    gap: 7px;
-    padding: 8px;
-  }
-  .mirrorReadout .reflection {
-    width: 31%;
-  }
 }

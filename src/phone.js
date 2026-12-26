@@ -1,10 +1,11 @@
 import './phone.css'
+import './inventory.css'
 import { improvements } from './retrofit.js'
 import { kerchiefCard, turnCloth } from './kerchief.js'
-import { careCard } from './aidView.js'
-import { mirrorButton, mirrorTitle, pocketMirror } from './pocketMirror.js'
-import { story } from './gameMode.js'
-import { shoeRack, shoeNames, shoeNotes, canChangeShoes } from './shoes.js'
+import { showWatch } from './storyClock.js'
+import { pocketMirror } from './pocketMirror.js'
+import { bagArt } from './bagArt.js'
+import { shoeNames, canChangeShoes } from './shoes.js'
 import { winds } from './compass.js'
 import {
   Signal,
@@ -119,7 +120,7 @@ import { badges, chapters, riddles, sealed } from './badges.js'
 import { posterOf } from './posterPlan.js'
 import { places } from './places.js'
 import { album, rumours, slotKey, slotKeys, themes } from './pocket.js'
-import { kindName, pockets, verbOf } from './items.js'
+import { kindName, pockets, titleOf, verbOf } from './items.js'
 import { fitIds } from './fitPlan.js'
 import { food } from './foodPlan.js'
 import { dialId } from './dialPlan.js'
@@ -239,7 +240,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
+export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -268,26 +269,39 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
     const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
     return metres <= 2 ? tr('Рядом', 'Nearby') : amount(Math.round(metres)) + tr(' м · ', ' m · ') + winds()[heading]
   }
-  let lastMirror, mirrorScroll
+  // Only replace the readout when it changes. Leave numbered pockets,
+  // a drag in progress and the current side of the cloth alone.
+  let lastMirror
+  const detail = node => node?.dataset.wear ? '[data-wear="' + node.dataset.wear + '"]' : '.mirrorStatus'
   function reflect() {
+    const panel = modal.querySelector('.inventoryMirror')
+    if (!panel) return
     const html = pocketMirror({ s, aid, bag, icon, slot: slot(), used: inPockets(s, bag).length })
     if (lastMirror === html) return
     lastMirror = html
-    const list = modal.querySelector('.phoneList'), { scrollTop } = list
-    const treating = document.activeElement?.hasAttribute('data-bandage')
-    list.innerHTML = html
-    list.scrollTop = scrollTop
-    if (treating) (list.querySelector('[data-bandage]') ?? list).focus({ preventScroll: true })
-  }
-  function returnToBag() {
-    render('inventory', '[data-app="mirror"]')
-    modal.querySelector('.phoneList').scrollTop = mirrorScroll
+    const opened = panel.querySelector('details[open]'), active = document.activeElement
+    let focus
+    if (panel.contains(active)) {
+      if (active.matches('summary')) focus = detail(active.closest('details')) + ' summary'
+      else if (active.dataset.shoes) focus = '[data-shoes="' + active.dataset.shoes + '"]'
+      else if (active.closest('.mirrorWear')) {
+        const row = active.closest('.mirrorWear')
+        const key = ['clip', 'layer', 'light', 'draw', 'use', 'mirror-cloth'].find(k => active.hasAttribute('data-' + k))
+        focus = detail(row) + (key ? ' [data-' + key + '="' + active.getAttribute('data-' + key) + '"]' : ' summary')
+      } else focus = '[data-bandage]'
+    }
+    const list = panel.parentNode, top = list.scrollTop, offset = panel.scrollTop
+    panel.innerHTML = html
+    showWatch(panel, s)
+    const restore = opened && panel.querySelector(detail(opened))
+    if (restore) restore.open = true
+    panel.scrollTop = offset
+    list.scrollTop = top
+    if (focus) (panel.querySelector(focus + ':not(:disabled)') ?? panel.querySelector('.mirrorStatus summary'))?.focus({ preventScroll: true })
   }
   const tick = () => {
-    const now = new Date()
-    const clock = modal.querySelector('time')
-    if (clock) clock.textContent = now.toTimeString().slice(0, 5)
-    if (page === 'mirror') return reflect()
+    showWatch(modal, s)
+    if (page === 'inventory') return reflect()
     const fire = modal.querySelector('[data-blast]')
     if (fire) {
       fire.disabled = !!quarry.cooldown || s.mode !== 'walk'
@@ -441,34 +455,30 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
       ${canFit && !fitted ? `<div class="itemActions"><button data-retrofit="${id}">${label}</button></div>` : ''}
     </section>`
   }
-  function footwear() {
-    if (!story()) return ''
-    const pairs = ['street', ...shoeRack.map(pair => pair.id)].filter(bag.hasPair)
-    const change = canChangeShoes(s)
-    const choices = pairs.map(id => {
-      const active = bag.shoes === id
-      return `<button data-shoes="${id}" aria-pressed="${active}" ${change ? '' : 'disabled'}>${active ? icon(Check, 15) : ''}${tr(...shoeNames[id])}</button>`
-    })
-    return `<section class="item footwear" aria-label="${tr('Обувь', 'Footwear')}">
-      <div class="entry">${icon(Footprints, 24)}<div><b>${tr(...shoeNames[bag.shoes])}</b>
-        <small>${tr(...shoeNotes[bag.shoes])}</small>
-        ${s.padded ? `<small>7–20 · ${tr(...improvements.felt)}</small>` : ''}</div></div>
-      ${pairs.length > 1 ? `<div class="itemActions">${choices.join('')}</div>` : ''}
-    </section>`
-  }
-  function inventory() {
+  function inventory(used) {
     const places = pockets(s, bag), keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
     const disabled = walking ? '' : 'disabled'
     // The last of something is gone: the next thing takes its place.
     if (!places.some(i => i.slot === chosen)) chosen = (!chosen && places.find(i => i.held) || places[Math.min(chosenAt, places.length - 1)])?.slot
     chosenAt = Math.max(0, places.findIndex(i => i.slot === chosen))
     const paint = item => item.colour ? `style="--paint:${item.colour}"` : ''
+    const limit = s.overnight?.limit
+    const safe = limit ? bag.protectedItems(limit, s.overnight.gear) : []
+    const keep = (id, compact = false) => {
+      if (!limit || !bag.canMark(id) || s.overnight.gear && bag.equipment(id)) return ''
+      const marked = safe.includes(id), full = !marked && safe.length === limit
+      const title = marked ? tr('Достать из тайника', 'Remove protection') : full ? tr('Тайник полон', 'Storage full') : tr('Сохранить до утра', 'Keep overnight')
+      return `<button class="protect ${compact ? 'lay' : ''}" data-protect="${id}" aria-pressed="${marked}"
+        title="${title}" aria-label="${title} · ${titleOf(id)}" ${full ? 'disabled' : ''}>
+        ${icon(marked ? LockKeyhole : LockKeyholeOpen, 16)}${compact ? '' : title}</button>`
+    }
     const tile = (key, item) => {
       if (!item) return `<div class="slot" data-key="${key}"><kbd>${key}</kbd></div>`
       const { slot, shape, count, held } = item, name = item.name + (count === null ? '' : ', ' + count)
       return `<button class="slot ${held ? 'held' : ''}" ${key ? `data-key="${key}"` : ''} data-item="${slot}"
         aria-pressed="${slot === chosen}" title="${name}" aria-label="${name}">${key ? `<kbd>${key}</kbd>` : ''}
-        <u ${paint(item)}>${icon(shape, 25)}</u>${count === null ? '' : `<span>${count}</span>`}</button>`
+        ${item.items.some(i => safe.includes(i.id)) ? `<i class="protected">${icon(LockKeyhole, 13)}</i>` : ''}
+        <u ${paint(item)}>${bagArt(item) || icon(shape, 25)}</u>${count === null ? '' : `<span>${count}</span>`}</button>`
     }
     const planted = s.planted.length, aimed = planted && aimedRocket()
     const action = (data, label, key, off = disabled) =>
@@ -494,12 +504,13 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
         ${isTape(i.id) && s.deck?.mine ? `<button data-tape="${tapeNumber(i.id)}" ${disabled || (music()?.handy() ? '' : 'disabled')}>${tr('Вставить', 'Put in')}</button>`
           : `<button data-hold="${i.id}" aria-pressed="${i.held}" ${disabled}>${i.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button>`}
         ${isPart(i.id) && s.deck?.mine ? `<button class="lay" data-fit="${i.id}" aria-label="${tr('Вставить', 'Put in')}" title="${tr('Вставить', 'Put in')}" ${disabled || (music()?.handy() ? '' : 'disabled')}>${icon(Plug, 17)}</button>` : ''}
+        ${keep(i.id, true)}
         <button class="lay" data-put="${i.id}" aria-label="${tr('Положить', 'Put down')}" title="${tr('Положить', 'Put down')}" ${disabled}>${icon(ArrowDownToLine, 17)}</button></div>`).join('')}</div>
     </div>` : ''
     const card = group.length > 1 ? '' : group.map(item => {
       const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
       return `<div class="item">
-      <div class="entry" ${paint(item)}>${icon(item.shape, 32)}
+      <div class="entry" ${paint(item)}>${bagArt(item) || icon(item.shape, 32)}
         <div><b>${item.name}${item.count === null ? '' : ' × ' + item.count}</b><small>${item.use}</small>
         ${item.id === 'lens' && s.sighted ? `<small>7–20 · ${tr(...improvements.lens)}</small>` : ''}</div>
       </div>${deck ? player(disabled) : item.id === dialId ? socketRows(bag, icon, disabled) : ''}
@@ -511,15 +522,33 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
         ${isPart(item.id) && s.deck?.mine ? action(`data-fit="${item.id}"`, tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled')) : ''}
         ${none ? '' : action(`data-put="${item.id}"`, deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down'), item.held ? 'Z' : '')}
         ${(extras[item.id]?.() ?? []).join('')}
+        ${keep(item.id)}
       </div>
     </div>`
     }).join('')
     const loose = keyed ? places.filter(i => !i.key) : places
     const note = !walking ? tr('Предметы можно взять в руки на прогулке.', 'You can take items in hand on a walk.')
       : keyed ? tr('Чтобы сменить цифру, перетащите предмет в другую ячейку или нажмите новую.', 'To change an item’s number, drag it to another slot or press the new number.') : ''
-    const care = careCard(s, aid, icon), urgent = s.stuck || aid && aid.status().health < 100
-    return `${urgent ? care : ''}${mirrorButton(icon)}${workshop()}<div class="slots ${keyed ? '' : 'loose'}">${(keyed ? Array.from(slotKeys, key => tile(key, places.find(i => i.key === key))) : []).join('')}${loose.map(i => tile('', i)).join('')}</div>
-      ${card}${kinds}${kerchiefCard(bag.kerchief)}${footwear()}${urgent ? '' : care}${note && `<small class="slotHint">${note}</small>`}`
+    const title = bag.pack ? tr('Рюкзак', 'Backpack') : tr('Карманы', 'Pockets')
+    const capacity = space(bag)
+    const numbered = keyed ? Array.from(slotKeys, key => tile(key, places.find(i => i.key === key))).join('') : ''
+    return `<div class="inventoryMirror"></div>
+      <section class="inventoryBag" aria-label="${title}">
+        <div class="packMeter">${icon(Backpack, 20)}<b>${title}</b>
+          <progress value="${used}" max="${capacity}" aria-label="${title}"></progress><span>${used} / ${capacity}</span>
+        </div>
+        ${workshop()}
+        <div class="slots ${keyed ? '' : 'loose'}">${numbered}${loose.map(i => tile('', i)).join('')}</div>
+        ${card}${kinds}
+        ${!places.length ? '<div class="emptyBag">' + tr('Здесь появятся ваши находки.', 'Things you pick up will appear here.') + '</div>' : ''}
+        ${s.overnight ? `<div class="overnight">${icon(LockKeyhole, 16)}<div>
+          <b>${tr('До утра', 'Overnight')} · ${s.overnight.gear ? tr('Снаряжение останется', 'Gear stays') : tr('Узнайте у бабушки, как сберечь вещи', 'Ask Grandma how to keep gear')}</b>
+          <small>${limit ? tr('Тайник', 'Storage') + ' ' + safe.length + ' / ' + limit +
+            (safe.length ? ' · ' + safe.map(titleOf).join(', ') : ' · ' + tr('Выберите припасы и нажмите на замок.', 'Select supplies and tap the lock.'))
+            : tr('В полночь припасы исчезнут. Почините часы в приборе на подстанции.', 'Loose supplies vanish at midnight. Repair the clock at the substation to keep a stack.')}</small></div></div>` : ''}
+        ${note && `<small class="slotHint">${note}</small>`}
+        ${kerchiefCard(bag.kerchief)}
+      </section>`
   }
   function cheats() {
     const km = (quarryDistance(s.x, s.z) / 1000).toLocaleString(english ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 })
@@ -551,8 +580,10 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
   const read = () => { if (page === 'achievements') fresh.clear() }
   function render(view, focus) {
     if (view !== page) read()
-    if (view === 'mirror') mirrorScroll = modal.querySelector('.phoneList')?.scrollTop ?? 0
-    lastMirror = undefined
+    const previous = view === 'inventory' && page === view && modal.querySelector('.inventoryMirror')
+    const bagTop = previous && modal.querySelector('.inventoryBag').scrollTop
+    const panelTop = previous && previous.scrollTop
+    if (!previous) lastMirror = undefined
     page = view
 
     const kinds = inPockets(s, bag).length
@@ -569,8 +600,7 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
     // After visiting Home, even an app first opened by a shortcut goes back here.
     if (home) basePage = view
     const cheatTitle = tr('Читы', 'Cheats')
-    const parent = view === 'mirror' ? 'inventory' : 'home'
-    const title = view === 'mirror' ? mirrorTitle() : home ? tr('Кузнечное', 'Kuznechnoe') : view === 'cheats' ? cheatTitle : view === 'wallpaper' ? tr('Обои', 'Wallpaper') : apps[view][0]
+    const title = home ? tr('Кузнечное', 'Kuznechnoe') : view === 'cheats' ? cheatTitle : view === 'wallpaper' ? tr('Обои', 'Wallpaper') : apps[view][0]
     const steps = amount(bag.steps)
     const content = home
       ? `
@@ -594,13 +624,13 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
         <b>${cheatTitle}</b>${icon(unlocked ? LockKeyholeOpen : LockKeyhole, 16)}
       </button>`
       : `${view === 'wallpaper' ? lakeWallpaper(bag.wallpaper) : ''}<div class="phoneTitle">
-         <button data-app="${parent}" aria-label="${tr('Назад', 'Back')}">${icon(ChevronLeft, 22)}</button>
+         <button data-app="home" aria-label="${tr('Назад', 'Back')}">${icon(ChevronLeft, 22)}</button>
          <h2>${title}</h2>
        </div>
        <div class="phoneList" tabindex="0" aria-label="${title}">
          ${
-           view === 'mirror' ? '' : view === 'cheats' ? cheats() : view === 'wallpaper' ? wallpapers() : view === 'inventory'
-             ? inventory()
+           view === 'cheats' ? cheats() : view === 'wallpaper' ? wallpapers() : view === 'inventory'
+             ? inventory(kinds)
              : `
            <div class="meter"><progress value="${apps[view][2]}" max="${apps[view][3]}"></progress>
            ${apps[view][2]} / ${apps[view][3]}</div>
@@ -612,12 +642,16 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
       ${bag.saved ? '' : `<div class="unsaved">${tr('Прогресс только на эту сессию', 'Progress kept for this session only')}</div>`}
       <button class="gesture" data-app="${home ? 'close' : 'home'}"
         aria-label="${home ? tr('Закрыть', 'Close') : tr('Домой', 'Home')}"></button>`
+    if (previous) {
+      root.querySelector('.inventoryMirror').replaceWith(previous)
+      previous.scrollTop = panelTop
+      root.querySelector('.inventoryBag').scrollTop = bagTop
+    }
     tick()
     if (focus) root.querySelector(focus)?.focus({ preventScroll: true })
     if (view === 'achievements') root.querySelector('.entry.fresh')?.scrollIntoView({ block: 'center' })
   }
   function open(view = 'home') {
-    if (isOpen() && page === 'mirror' && view === 'inventory') return returnToBag()
     if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
     if (modal.open) return
     basePage = view
@@ -684,6 +718,14 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
       drag = null
     }
     root.onclick = (event) => {
+      const wear = event.target.closest('.mirrorWear summary')
+      if (wear) {
+        const row = wear.parentElement
+        requestAnimationFrame(() => {
+          if (row.open) row.querySelector('.wearInfo').scrollIntoView({ block: 'nearest' })
+        })
+        return
+      }
       const b = event.target.closest('button')
       if (!b) return
       if (b.type === 'submit' && b.form) return
@@ -716,8 +758,6 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
       }
       const { app, item, use, theme } = b.dataset
       if (app === 'close') return modal.close()
-      if (app === 'inventory' && page === 'mirror') return returnToBag()
-      if (app === 'mirror') return render('mirror', '.phoneList')
       if (app) {
         const focus = app === 'cheats' && !unlocked ? 'input' : '[data-app="home"]'
         render(app, app === 'home' ? `[data-app="${page}"]` : focus)
@@ -735,9 +775,36 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
         root.querySelector('.phoneList').scrollTop = scrollTop
         return root.querySelector('.phoneList .slots + .item')?.scrollIntoView({ block: 'nearest' })
       }
+      if (b.dataset.protect) {
+        if (bag.mark(b.dataset.protect, s.overnight?.limit, s.overnight?.gear)) refresh()
+        return
+      }
+      if (b.hasAttribute('data-light')) {
+        toggleFlashlight()
+        return reflect()
+      }
+      if (b.hasAttribute('data-clip')) {
+        bag.clip(b.closest('.mirrorWear').dataset.wear, b.dataset.clip || null)
+        return reflect()
+      }
+      if (b.dataset.draw) {
+        if (bag.wornTools()[b.closest('.mirrorWear').dataset.wear] !== b.dataset.draw) return
+        modal.close()
+        return toggleItem(b.dataset.draw)
+      }
+      if (b.dataset.layer) {
+        if (canChangeShoes(s) && bag.toggleLayer(b.dataset.layer)) reflect()
+        return
+      }
+      if (b.hasAttribute('data-mirror-cloth')) {
+        const card = root.querySelector('.kerchief')
+        card?.scrollIntoView({ block: 'nearest' })
+        card?.querySelector('[data-kerchief]')?.focus({ preventScroll: true })
+        return
+      }
       if (b.hasAttribute('data-kerchief')) return turnCloth(b)
       if (b.hasAttribute('data-bandage')) {
-        if (aid?.bandage()) refresh()
+        if (aid?.bandage()) reflect()
         return
       }
       if (b.dataset.retrofit) {
@@ -746,10 +813,7 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
       }
       if (b.dataset.shoes) {
         if (!canChangeShoes(s) || !bag.wear(b.dataset.shoes)) return
-        const { scrollTop } = root.querySelector('.phoneList')
-        render('inventory', '[data-shoes][aria-pressed=true]')
-        root.querySelector('.phoneList').scrollTop = scrollTop
-        return
+        return reflect()
       }
       if (b.dataset.put) {
         putDown(b.dataset.put)
@@ -807,10 +871,9 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
   // Something has changed hands while the page is open.
   function refresh() {
     if (!isOpen()) return
-    if (page === 'mirror') return reflect()
     if (page !== 'inventory') return
     const list = modal.querySelector('.phoneList'), from = list.contains(document.activeElement) && document.activeElement
-    const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes', 'app'].includes(key)) || [], { scrollTop } = list
+    const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes', 'protect', 'app'].includes(key)) || [], { scrollTop } = list
     render('inventory')
     const now = modal.querySelector('.phoneList')
     now.scrollTop = scrollTop
@@ -822,12 +885,17 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
     render('inventory', `[data-item="${id}"]`)
   }
   function number(e) {
-    if ((page === 'inventory' || page === 'mirror') && e.code === 'KeyV' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (page !== 'inventory') return
+    if (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault()
-      if (!e.repeat) page === 'mirror' ? returnToBag() : render('mirror', '.phoneList')
+      if (!e.repeat) {
+        const status = modal.querySelector('.mirrorStatus')
+        status.open = !status.open
+        status.querySelector('summary').focus({ preventScroll: true })
+        status.scrollIntoView({ block: 'nearest' })
+      }
       return
     }
-    if (page !== 'inventory') return
     // What the letters do on a walk they do here, with what is picked out.
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat, digit = slotKey(e)
     if (plain && e.code === 'KeyZ') modal.querySelector('.itemActions [data-put]:enabled')?.click()
@@ -849,10 +917,6 @@ export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, ret
   const deep = () => isOpen() && page !== basePage
   function back() {
     if (!deep()) return false
-    if (page === 'mirror') {
-      returnToBag()
-      return true
-    }
     render('home', `[data-app="${page}"]`)
     return true
   }

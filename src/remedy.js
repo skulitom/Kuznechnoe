@@ -30,6 +30,7 @@ export function remedyPlay({ s, player, near = () => [], friends = () => [], sou
   const free = () => s.mode === 'walk' && !s.swimming && !player.climbing && !s.wave && !s.binoculars
 
   function hurt(kind) {
+    if (kind === 'graze' && s.gloves || kind === 'sting' && s.gaiters) return false
     rest = quiet
     // Another stalk while the first still smarts only keeps it going.
     const fresh = s.smart < .5
@@ -128,6 +129,10 @@ export function remedyPlay({ s, player, near = () => [], friends = () => [], sou
   }
   return {
     step, lay, tend, spend, ready, hurt,
+    clear() {
+      rest = 0
+      Object.assign(s, { sore: null, smart: 0, ache: lookTime, laying: layTime, tended: false })
+    },
     status: () => ({ sore: s.sore, smart: Math.round(s.smart * 100) / 100, showing: soreness(s), stung, healed }),
   }
 }

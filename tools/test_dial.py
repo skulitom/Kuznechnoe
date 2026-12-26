@@ -76,7 +76,7 @@ def alone(pw):
         until(p, "s.dial.mine===3 && s.timeOfDay==='night' && s.season==='Winter' && s.weather==='mist' && s.event==='new-year'")
         p.click('#settings')
         p.click('#putBack')
-        until(p, "s.timeOfDay==='morning' && s.dial.mine===3 && s.season==='Winter'")
+        until(p, "s.timeOfDay==='morning' && s.dial.mine===3 && s.season==='Summer' && s.event==='none' && s.watch.day===2")
         assert not errors, errors
     except Exception:
         print(errors, state(p).get('dial'), state(p)['x'],state(p)['z'], p.locator('#shopDoor').text_content(), flush=True)
