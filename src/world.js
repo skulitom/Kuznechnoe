@@ -172,7 +172,7 @@ import { asset, binary } from './assets.js'
 import { pictures } from './pictures.js'
 import { roomLamps } from './roomLamps.js'
 import { changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, roomsAhead, sized, surfacesOf } from './warmUp.js'
-import { firstView, programQueue } from './programQueue.js'
+import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
@@ -416,10 +416,13 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // the walk would stop for each of them.
   const materials = outdoorMaterials(climate, misty || !parallel)
   const output = sceneOutput(renderer, materials.prepare, materials.variant)
-  function list(object) {
-    if (!object.material) return
+  function dress(object) {
     if (object !== dome) materials.outside(object.material)
     for (const material of [object.material].flat()) output.prepare(material)
+  }
+  function list(object) {
+    if (!object.material) return
+    dress(object)
     queue.add(object, inView)
   }
   // Start the expensive terrain programs while the CPU builds the town.
@@ -462,13 +465,14 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   if (!small) prepareFacades(renderer, scene)
   await rest()
   // Most programs are known by now. Let them compile during the planting.
-  function gather() {
-    if (!parallel) return
+  const link = parallel ? null : visiblePrograms(renderer, camera, scene, dress)
+  async function gather() {
+    if (link) return inTurns(link(), rest, 16)
     scene.traverse(list)
     upTo = scene.children.length
     if (!small) compileShadows(renderer, scene, sun, ambient, shadowed)
   }
-  gather()
+  await gather()
   await rest()
   const growth = await ground.growth(() => waterside(data.lakes, streams, H, roads))
   banks(streams, plants)
@@ -523,7 +527,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const knollGrass = plants.straw && tussocks(scene, plants.straw, season, overcast, knollRandom, small, breeze, true, 2.1)
   await rest()
   const showHike = hike(scene, H, assets, plants, roads, season, overcast)
-  gather()
+  await gather()
   await rest()
   const ofKind = (kind) => {
     const list = data.areas.filter(a => a[0] === kind).map(patch)
@@ -630,7 +634,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   await rest()
   const measured = await july, fromAbove = measured ? new Uint8Array(measured) : undefined, verdure = fromAbove && greenness(fromAbove)
   ground.planted(...stand, landKind.cover, fromAbove)
-  gather()
+  await gather()
   await rest()
   const cut = await ground.grass(() => cutGrass(sown, roadsideGrass(data.roads, streams.pondGround, roads), cleared)), short = cut.meadow.length
   cleared.trim(plants.meadow)
@@ -645,7 +649,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     ...openHeath(H), ...heath(lovers.sites, lovers.level, cliffTop),
     ...heath(lakeRock.sites, lakeRock.level, streams.shoreHeight),
   ]), ...trackBerries]
-  gather()
+  await gather()
   await rest()
   const patches = plantPatches(plants, roads, cleared, (x, z, gap) => streams.inside(x, z, gap) || streams.inPond(x, z))
   await rest()
@@ -929,7 +933,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const showLightning = lightningView(scene, climate.lightning)
-  gather()
+  await gather()
   await rest()
   cullCells(scene)
   const limitHaze = hazeCells(scene)
@@ -1284,10 +1288,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     lake.refresh()
   }
   resize()
-  gather()
+  await gather()
   // The rooms and the visitors join it later and ask for their programs themselves.
   upTo = Infinity
-  // A browser that makes programs only one after the other has not asked for any yet.
+  // Without parallel compilation the queue first checks the programs submitted above.
   queue ??= programQueue(renderer, camera, lightsOf(scene))
   // Without a graphics card a second picture would take longer than the programs that the first one lacks.
   if (software) queue.whole = true

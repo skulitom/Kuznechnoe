@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { firstView, programQueue } from '../src/programQueue.js'
+import { firstView, programQueue, visiblePrograms } from '../src/programQueue.js'
 import { calm } from '../src/warmUp.js'
 
 // A graphics card that makes two programs at a time, in the order in which it is asked for them. Each material takes
@@ -87,6 +87,32 @@ function visit() {
     },
   }
 }
+
+test('a renderer without parallel compilation starts both directions in steps without asking for results', () => {
+  const card = pretendCard(), scene = new T.Scene(), camera = new T.PerspectiveCamera()
+  const street = thing('street'), row = new T.InstancedMesh(street.geometry, street.material, 2)
+  const shop = new T.Group(), empty = thing('not built')
+  shop.visible = false
+  shop.add(thing('shelf'))
+  empty.geometry = new T.BufferGeometry()
+  street.position.z = 30
+  row.position.z = -30
+  scene.add(street, street.clone(), row, shop, empty)
+  const dressed = [], link = visiblePrograms(card, camera, scene, object => dressed.push(object))
+  const steps = link()
+  assert.equal(steps.next().done, false)
+  assert.deepEqual(card.asked, ['street'])
+  assert.equal(steps.next().done, false)
+  assert.deepEqual(card.asked, ['street', 'street copies'])
+  assert.ok(steps.next().done)
+  assert.ok(link().next().done)
+  assert.deepEqual(dressed, [street, row])
+  shop.visible = true
+  empty.geometry = street.geometry
+  assert.equal([...link()].length, 2)
+  assert.deepEqual(card.asked, ['street', 'street copies', 'shelf', 'not built'])
+  assert.ok(card.info.programs.every(program => program.looked === 0))
+})
 
 test('the programs of the first picture come before the others, and the large things before the small', () => {
   const card = pretendCard(), queue = programQueue(card, null, null, 4)
