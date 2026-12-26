@@ -99,7 +99,7 @@ export function shopperView(id, reduced = false) {
     swing += (gait.swing[0] - swing) * (snap || reduced ? 1 : 1 - exp(-17 * dt))
     weight += ((loaded ? 1 : 0) - weight) * (snap || reduced ? 1 : 1 - exp(-4 * dt))
     hips.position.set(h.x, h.y, .096 * feed)
-    hips.rotation.set(0, h.turn + h.twist, h.roll, 'YXZ')
+    hips.rotation.set(.68 * feed, h.turn + h.twist, h.roll, 'YXZ')
     coat.position.copy(hips.position)
     const lean = (vera ? -.11 : pavel ? -.058 : -.014) - .039 * moving - .74 * feed - .052 * reading
     coat.rotation.set(lean + .009 * breath, h.turn * .45 - h.twist + .14 * look + .055 * talk * sin(2 * time),
@@ -122,7 +122,7 @@ export function shopperView(id, reduced = false) {
     if (pavel) {
       const hold = 1 - moving
       handL.position.set(-.322 + .145 * hold, h.y - .084 + .258 * hold + .107 * reading, -.105 + .123 * swing - .316 * hold)
-      parcel.rotation.set(-.11 - .32 * hold - .19 * reading, -.38 + .55 * hold, .05 + .12 * moving)
+      parcel.rotation.set(-2.48 + 2.05 * hold - .19 * reading, -1.17 + 1.34 * hold, .05 + .12 * moving)
     } else {
       handL.position.set(-(vera ? .418 : .352) + h.x, h.y - .058 - .017 * weight + .017 * swing, -.086 + .156 * swing - .088 * feed)
       parcel.rotation.set(-.11 * swing + .019 * moving * sin(time * 4), .08, -.032 * swing)

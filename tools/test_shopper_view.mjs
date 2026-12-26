@@ -18,7 +18,7 @@ test('all the clothes, features and shopping of each neighbour share one bounded
     const { position, skinIndex, skinWeight } = geometry.attributes
     for (let i = 0; i < position.count; i++) {
       assert.ok(skinIndex.getX(i) < names.length)
-      assert.equal(skinWeight.getX(i), 1)
+      assert.ok(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) - 1) < 1e-6)
     }
   }
   assert.ok(heights[0] < heights[1] && heights[1] < heights[2])
@@ -114,4 +114,20 @@ test('soles plant during a stride, shoulders stay connected and pupils follow th
   pose(view, { look: .55, pitch: .26 }, 50)
   const forward = new T.Vector3(0, 0, -1).transformDirection(root.getObjectByName('head').matrixWorld)
   assert.ok(forward.y < -.2 && forward.x < -.39)
+})
+
+test('the closed coat covers the upper thighs from both sides of the placket', () => {
+  for (const id of shoppers) {
+    const view = shopperView(id), { root } = view
+    pose(view, { x: 0, y: 0, z: 0, wave: id === 'vera' ? 1 : 0 })
+    const mesh = root.getObjectByProperty('isSkinnedMesh', true)
+    const joint = hit => mesh.skeleton.bones[mesh.geometry.attributes.skinIndex.getX(hit.face.a)].name
+    const hips = root.getObjectByName('hips')
+    for (const s of [-1, 1]) for (const across of [.075, .103, .129]) {
+      const from = new T.Vector3(s * across, hips.position.y - .042, -1).multiplyScalar(root.scale.y)
+      const ray = new T.Raycaster(from, new T.Vector3(0, 0, 1))
+      const cloth = ray.intersectObject(mesh).map(joint).find(piece => ['legR', 'legL', 'coat', 'hips'].includes(piece))
+      assert.equal(cloth, 'coat', id)
+    }
+  }
 })

@@ -24,6 +24,10 @@ function kerchief({ oval, wire, rod }) {
       [side * .131, .067, -.066], [side * .067, -.018, -.101], [0, -.019, -.113])
     wire(seam, .007, [0, .294, -.071], [side * .108, .245, -.085],
       [side * .135, .166, -.071], [side * .114, .066, -.091], [side * .044, -.01, -.132])
+    for (const [x, y, z] of [[.141, .222, -.078], [.143, .143, -.073], [.118, .052, -.093]]) {
+      oval(cream, side * x, y, z, .012, .012, .007, 0, 6)
+      oval(gold, side * x, y, z - .006, .006, .006, .003, 0, 6)
+    }
     oval(cloth, side * .103, .023, .052, .067, .123, .113, side * -.31)
     oval(cloth, side * .033, -.06, -.124, .024, .073, .02, side * .54)
     oval(seam, side * .045, -.079, -.14, .021, .006, .007, side * .54)
@@ -109,7 +113,7 @@ function portrait(p, id, { skin, hair }) {
 function jacket({ turn, oval, wire, slab, rod }, id, { width: w, coat, trim, skin }) {
   const young = id === 'tamara', leather = id === 'pavel'
   rod(skin, [0, .48, 0], [0, .675, 0], .078)
-  const hem = young ? -.063 : -.13, depth = .153 / w
+  const hem = young ? -.055 : -.104, depth = .153 / w
   turn(coat, 0, 0, 0, [[0, hem], [w, hem], [w * 1.03, hem + .025], [w, .055],
     [w * (young ? .82 : .95), .21], [w, .36], [w * .98, .473], [w * .81, .525], [.082, .568], [0, .56]], depth, 22)
   turn(trim, 0, 0, 0, [[w * 1.01, hem + .006], [w * 1.04, hem + .025], [w * 1.03, hem + .042]], depth, 22)
@@ -147,11 +151,12 @@ function woollens({ oval, slab, ring }, id, { wool }) {
   }
 }
 
-function boot({ oval, rod, wire }, id, { shoe }) {
+function boot({ oval, rod, wire, ring }, id, { shoe }) {
   const young = id === 'tamara', sole = young ? cream : dark
   oval(sole, 0, -ankleHeight + .021, -.044, .078, .021, .151)
   oval(shoe, 0, -.05, -.05, .074, .059, .139)
-  rod(shoe, [0, -.055, 0], [0, .072, 0], .073, .08)
+  rod(shoe, [0, -.055, 0], [0, .076, 0], .078, .089, 14)
+  ring(young ? cream : dark, 0, .07, 0, .088, .007, PI / 2)
   for (let i = 0; i < 3; i++) {
     const z = -.114 + i * .016
     wire(young ? cream : 0x6d5b4d, .004, [-.035, -.006 + i * .007, z], [0, .002 + i * .009, z], [.035, -.006 + i * .007, z])
@@ -221,11 +226,11 @@ function marketBag({ slab, oval, wire }) {
 function shopping({ turn, oval, rod, wire }, vera) {
   // A baton, a milk bottle with a blue cap and the tops of the greens.
   const h = vera ? -.182 : -.146
-  const bread = new T.Vector3(0, h + .016, -.097)
-  oval(0xd99642, ...bread, .066, .153, .06, 0, 14).rotateX(.27)
+  const bread = [0, h + .017, -.073]
+  oval(0xd99642, 0, 0, 0, .063, .145, .06, 0, 14).rotateX(-.34).translate(...bread)
   for (let i = 0; i < 3; i++) {
-    const y = bread.y + .056 + i * .029, z = bread.z - .06 + i * .008
-    wire(0xffcf7c, .007, [-.05, y - .009, z + .028], [0, y, z], [.048, y + .008, z + .027]).rotateX(.27)
+    const y = .05 + i * .028, z = -.057 + i * .007
+    wire(0xffcf7c, .007, [-.047, y - .01, z + .026], [0, y, z], [.044, y + .007, z + .026]).rotateX(-.34).translate(...bread)
   }
   turn(0xe9e4cd, 0, h, .049, [[0, -.157], [.047, -.157], [.047, .048], [.044, .068],
     [.025, .096], [.025, .12], [0, .12]], 1, 12)
@@ -245,7 +250,7 @@ function newspaper({ slab, rod }) {
   slab(0xf5eed6, .078, .14, .009, .273, .333, .003)
   rod(0xb0ab97, [-.055, -.034, 0], [-.055, .306, 0], .009)
   for (const face of [-1, 1]) {
-    const at = (x, y, w, h, color) => slab(color, .081 + face * x, y, face * .011, w, h, .002)
+    const at = (x, y, w, h, color, depth = .012) => slab(color, .081 + face * x, y, face * depth, w, h, .002)
     // The name in large type on the front of the folded local paper.
     if (face < 0) {
       const letters = ['111100100100100', '010101111101101', '111001011001111',
@@ -256,9 +261,9 @@ function newspaper({ slab, rod }) {
     at(0, .236, .245, .003, ink)
     at(0, .212, .192, .012, ink)
     at(-.044, .149, .149, .091, 0x8f9186)
-    at(-.072, .151, .052, .057, 0xbebfb0)
-    at(-.016, .142, .049, .039, ink)
-    at(-.042, .111, .145, .013, ink)
+    at(-.072, .151, .052, .057, 0xbebfb0, .0145)
+    at(-.016, .142, .049, .039, ink, .0145)
+    at(-.042, .111, .145, .013, ink, .017)
     for (let col = -1; col <= 1; col++) for (let row = 0; row < (col === 1 ? 18 : 9); row++) {
       const width = row % 6 === 4 ? .048 : .071
       at(.083 * col + (width - .071) / 2, .019 + .0096 * row, width, .003, ink)
@@ -279,6 +284,17 @@ export function* shopperModel(id) {
     for (let i = 0; i < n * 4; i += 4) {
       joints[i] = names.length
       weights[i] = 1
+      if (name === 'coat') {
+        // The skirt of the coat flares over the thighs and stays with the
+        // hips when its wearer bends forward. Buttons and seams follow it.
+        const p = g.attributes.position, v = i / 4
+        const hem = T.MathUtils.smoothstep(.127 - p.getY(v), 0, .213)
+        p.setZ(v, p.getZ(v) * (1 + .32 * hem))
+        p.setX(v, p.getX(v) * (1 + .057 * hem))
+        joints[i + 1] = names.indexOf('hips')
+        weights[i + 1] = .88 * hem
+        weights[i] -= weights[i + 1]
+      }
     }
     g.setAttribute('skinIndex', new T.BufferAttribute(joints, 4))
     g.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
@@ -286,7 +302,7 @@ export function* shopperModel(id) {
     chunks.push(g)
     yield
   }
-  yield* joint('hips', ({ oval }) => oval(pants, 0, -.033, 0, palette.width * .96, .132, .142))
+  yield* joint('hips', ({ oval }) => oval(pants, 0, -.033, 0, palette.width * .89, .121, .121))
   yield* joint('coat', p => jacket(p, id, palette))
   yield* joint('scarf', p => woollens(p, id, palette))
   if (id === 'tamara') yield* joint('hat', ({ oval, ring }) => {
@@ -311,9 +327,9 @@ export function* shopperModel(id) {
     yield* joint('fore' + side, p => sleeve(p, true, palette))
     yield* joint('hand' + side, p => hands(p, skin, side === 'R'))
     yield* joint('leg' + side, ({ turn }) =>
-      turn(pants, 0, 0, 0, [[0, -thigh - .077], [.061, -thigh - .053], [.087, -thigh], [.108, -.105], [.116, -.035], [.091, .061], [0, .081]], 1.15, 12))
+      turn(pants, 0, 0, 0, [[0, -thigh - .077], [.061, -thigh - .053], [.087, -thigh], [.097, -.15], [.089, -.062], [.075, .023], [0, .067]], 1.06, 12))
     yield* joint('shin' + side, ({ turn }) =>
-      turn(pants, 0, 0, 0, [[0, -calf], [.077, -calf + .007], [.079, -calf + .081], [.09, -.115], [.085, .019], [.059, .054], [0, .079]], 1, 12))
+      turn(pants, 0, 0, 0, [[0, -calf], [.061, -calf + .007], [.069, -calf + .081], [.09, -.115], [.085, .019], [.059, .054], [0, .079]], 1, 12))
     yield* joint('boot' + side, p => boot(p, id, palette))
   }
   yield* joint('parcel', id === 'vera' ? basket : id === 'tamara' ? marketBag : newspaper)
