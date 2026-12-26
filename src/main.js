@@ -2,7 +2,7 @@ import './hypot.js'
 import '@fontsource-variable/onest'
 import './style.css'
 import './mainMenu.css'
-import { mainMenu, returnToMenu, showTitle } from './mainMenu.js'
+import { mainMenu, showTitle } from './mainMenu.js'
 import { rememberPlayed } from './menuSaves.js'
 import './quickShapes.js'
 import { badges, sealed } from './badges.js'
@@ -615,8 +615,12 @@ function pageLanguage() {
 pageLanguage()
 
 function changeLanguage() {
-  if (el('strip')) stripScroll = el('strip').scrollLeft
   toggleLanguage()
+  translateGame()
+  el('settings').focus({ preventScroll: true })
+}
+function translateGame() {
+  if (el('strip')) stripScroll = el('strip').scrollLeft
   pageLanguage()
   el('status').hidden = true
   header()
@@ -627,7 +631,6 @@ function changeLanguage() {
   else if (views.selected) detail(views.selected)
   else dock()
   sync()
-  el('settings').focus({ preventScroll: true })
 }
 
 function flashlightButton() {
@@ -788,7 +791,7 @@ function header(keepSearch = false) {
   el('flashlight').setAttribute('aria-keyshortcuts', 'F')
   el('flashlight').onclick = el('menuFlashlight').onclick = toggleFlashlight
   el('menuPhone').onclick = () => phone.open()
-  el('goMainMenu').onclick = () => { if (!friends.active) returnToMenu() }
+  el('goMainMenu').onclick = openMainMenu
   if (el('storySaves')) el('storySaves').onclick = () => friends.saves()
   el('sound').setAttribute('aria-keyshortcuts', 'N')
   el('sound').onclick = ambience.toggle
@@ -1241,7 +1244,8 @@ function playWith(pad) {
 function syncGoOn() {
   const node = el('goOn'), before = finePointer() && !lockWorks && !resumed && document.pointerLockElement !== canvas
   const show = s.mode === 'walk' && (before || paused() && strolled < .7) && !route && !modal.open && !padded && performance.now() - lockAsked > 600
-  const words = before ? t('Click the view to look around') : tr('Щёлкните, чтобы продолжить', 'Click to go on')
+  const words = before ? t('Click the view to look around') : tr('Щёлкните, чтобы продолжить', 'Click to go on') +
+    (friends.active ? '' : tr(' · Esc — главное меню', ' · Esc for main menu'))
   if (show && node.textContent !== words) node.textContent = words
   if (show === node.hidden) node.hidden = !show
 }
@@ -1333,6 +1337,27 @@ function startWalk({ place, position, capture = true } = {}) {
   teacher.begin()
   if (capture) lockMouse()
 }
+// A solo walk stays in memory under the title screen. Only changing games
+// or choosing another save needs to load the town again.
+let pauseMenu, remember
+function openMainMenu() {
+  if (pauseMenu || modal.open || el('loading') || turningDay) return
+  if (friends.active) return openMenu('settings')
+  closeMenus()
+  wantLock = false
+  releaseControls()
+  remember()
+  ambience.pause(true)
+  pauseMenu = mainMenu({
+    app: el('app'), icon, language: translateGame, settings: settingsPage, multiplayer: !local.length, paused: true,
+    begin() {
+      pauseMenu = null
+      ambience.pause(false)
+      dirty = true
+      if (s.mode === 'walk' && finePointer()) lockMouse()
+    },
+  })
+}
 // What Back would step out of, from the view up to the window on top of it.
 const stepsIn = () => [
   s.mode !== (onFoot() ? 'walk' : 'aerial') || route || views.selected || s.orbitFov,
@@ -1345,7 +1370,7 @@ const stepsIn = () => [
   modal.open,
   phone.deep,
   phone.isOpen() && inspector?.active,
-].filter(Boolean).length
+].filter(Boolean).length + (pauseMenu?.depth ?? 0)
 // Step back once: out of a card, back from the map, off the route.
 function stepBack() {
   if (s.mode === 'map' && guide.searching) guide.dismiss()
@@ -3447,6 +3472,7 @@ function navigate(groundStep) {
       dirty = true
     }
     keyboard.sync()
+    if (pauseMenu) return
     const resume = phone.close() || resumeLook
     resumeLook = false
     if (s.mode !== 'walk' || modal.open) return
@@ -3466,7 +3492,7 @@ function navigate(groundStep) {
       gestures.reset()
       document.activeElement?.blur()
       lockWorks = dirty = true
-      if (s.mode !== 'walk' || modal.open) document.exitPointerLock()
+      if (s.mode !== 'walk' || modal.open || pauseMenu) document.exitPointerLock()
     } else {
       releaseControls(views.overWalk)
       lockAsked = 0
@@ -3682,6 +3708,11 @@ function navigate(groundStep) {
   })
   const directions = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
   keyboard.listen((e, k) => {
+    if (k === 'escape' && (e.repeat || e.defaultPrevented)) return
+    if (pauseMenu) {
+      if (k === 'escape' && !modal.open) pauseMenu.back()
+      return
+    }
     if (s.mode === 'map' && !e.altKey && !modal.open && !s.picking && !views.selected && e.target.tagName !== 'INPUT' && sketch.key(e, k)) {
       e.preventDefault()
       return
@@ -3804,16 +3835,11 @@ function navigate(groundStep) {
         document.exitPointerLock()
         return
       }
-      if (document.fullscreenElement) {
-        document.exitFullscreen()
-        return
-      }
-      if (s.mode === 'walk') {
-        document.body.classList.remove('clean')
-        return
-      }
+      // Browsers may consume the first Esc themselves and release pointer
+      // lock. Once the view buttons are visible, Esc reaches the title.
       if (document.body.classList.contains('clean')) document.body.classList.remove('clean')
-      else if (stepsIn()) stepBack()
+      else if (s.mode !== 'walk' && stepsIn() && (world || views.selected || guide.searching)) stepBack()
+      else openMainMenu()
       return
     }
     if (k === 'f' || k === 'g') {
@@ -4065,6 +4091,7 @@ function pageHistory() {
       if (opening) return opening.back()
       if (inspector?.active) inspector.close()
       else if (modal.open) phone.back() || modal.close()
+      else if (pauseMenu) pauseMenu.back()
       else if (menuOpen()) closeMenus()
       else stepBack()
     },
@@ -4654,7 +4681,7 @@ async function start() {
   const track = journal && mountQuest({ app: el('app'), icon, s, bag })
   back ??= pageHistory()
   back.sync()
-  const remember = () => {
+  remember = () => {
     if (s.watch && friends.schedulesBlasts && !friends.visiting) {
       s.watch.save()
       if (s.watch.saved) rememberPlayed()
@@ -4863,7 +4890,7 @@ async function start() {
   }
   const restScene = behindDialog()
   const loop = gameLoop({
-    s, friends, update, draw,
+    s, friends, update, draw, paused: () => !!pauseMenu,
     skipDraw: stamp => restScene(stamp, s.mode, modal.open && (!finePointer() || inspector?.active || phone?.page === 'inventory')) || world?.frames?.busy(s.mode) || picture.uncover(s),
   })
   window.advanceTime = ms => {

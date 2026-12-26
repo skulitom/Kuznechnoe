@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { gameLoop, catchUp } from '../src/gameLoop.js'
 
-function setup(beforeStart) {
+function setup(beforeStart, paused) {
   const s = { climb: true, arms: 8 }
   const friends = { others: [{}], schedulesBlasts: true }
   const events = []
@@ -17,7 +17,7 @@ function setup(beforeStart) {
     },
   }
   const loop = gameLoop({
-    s, friends,
+    s, friends, paused,
     update(dt, time, stamp) {
       events.push(['step', dt, time, stamp])
       s.arms -= dt
@@ -29,6 +29,25 @@ function setup(beforeStart) {
   loop.start()
   return { browser, events, s, friends, loop }
 }
+
+test('the main menu freezes a solo game without advancing the clock on resume', () => {
+  let paused = false
+  const { browser, events, loop } = setup(null, () => paused)
+  paused = true
+  browser.frame(1234)
+  loop.advance(1000)
+  browser.document.hidden = true
+  browser.now = 2300
+  browser.background()
+  browser.document.hidden = false
+  browser.frame(2440)
+  paused = false
+  browser.frame(2450)
+  assert.deepEqual(events, [
+    ['step', 0, 500, undefined], ['draw', 500, false],
+    ['step', .01, 510, undefined], ['draw', 510, false],
+  ])
+})
 
 test('covered frames still update, slow and early frames use bounded deltas', () => {
   const { browser, events, loop } = setup()

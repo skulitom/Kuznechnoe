@@ -1,6 +1,6 @@
 import { ArrowLeft, ChevronRight, FolderOpen, Globe, Play, Plus, Settings, Trees, UserRound, UsersRound } from 'lucide'
 import { openCrew } from './crewSave.js'
-import { crew, enterGame, game, gameLink } from './gameMode.js'
+import { crew, enterGame, game } from './gameMode.js'
 import { toggleLanguage, tr } from './language.js'
 import { menuSaves } from './menuSaves.js'
 import { lakeside } from './menuLandscape.js'
@@ -24,16 +24,10 @@ export function showTitle(browser) {
   return game === 'tuesday' || !['season', 'sky', 'weather', 'time', 'event'].some(k => url.searchParams.has(k))
 }
 
-export function returnToMenu() {
-  const url = new URL(gameLink(game))
-  url.searchParams.set('menu', '1')
-  location.assign(url.href)
-}
-
 const slotName = row => row.id ? '№ ' + row.id.slice(-4).toUpperCase() : tr('Первая история', 'Original story')
 const clock = row => tr('День ', 'Day ') + row.day + ' · ' + row.time
 
-export function mainMenu({ app, icon, begin, language, settings, multiplayer }) {
+export function mainMenu({ app, icon, begin, language, settings, multiplayer, paused = false }) {
   const menu = document.createElement('main')
   menu.id = 'mainMenu'
   app.inert = true
@@ -41,11 +35,13 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer }) 
   menu.innerHTML = lakeside() + '<div class="menuSky"></div><div class="menuBody"></div>'
   const body = menu.querySelector('.menuBody')
   const saves = menuSaves()
+  const walking = paused && game === 'explore', inStory = paused && game === 'tuesday'
+  const current = inStory ? saves.find(row => row.id === crew) : saves[0]
   let listing = false
   const button = (id, shape, label, note, attrs = '') =>
     `<button id="${id}" ${attrs}>${icon(shape, 22)}<span>${label}${note ? '<small>' + note + '</small>' : ''}</span>${icon(ChevronRight, 17)}</button>`
   function draw() {
-    const current = saves[0], title = tr('Снова вторник', 'Tuesday Again')
+    const title = tr('Снова вторник', 'Tuesday Again')
     const rows = saves.map((row, i) => {
       const saved = row.at && new Date(row.at).toLocaleString(tr('ru', 'en'), { dateStyle: 'medium', timeStyle: 'short' })
       return button('saved' + i, row.together ? UsersRound : UserRound, slotName(row) + ' · ' + clock(row),
@@ -61,17 +57,17 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer }) 
       ${listing ? `<button id="menuBack">${icon(ArrowLeft)}${tr('Назад', 'Back')}</button>
         <h2>${tr('Загрузить игру', 'Load game')}</h2>
         <div class="menuActions savedGames">${rows.join('')}</div>`
-        : `<h2>${title}</h2>
+        : `${walking ? '<div class="menuActions resumeWalk">' + button('menuExplore', Play, tr('Продолжить прогулку', 'Resume exploring'), 'Esc') + '</div>' : ''}
+        <h2>${title}</h2>
         <div class="menuActions">
-          ${current ? button('menuContinue', Play, tr('Продолжить', 'Continue'), slotName(current) + ' · ' + clock(current)) : ''}
-          ${button('menuNewGame', current ? Plus : Play, tr('Новая игра', 'New game'), current ? '' : tr('В одиночку', 'Solo story'))}
-          ${button('menuLoad', FolderOpen, tr('Загрузить игру', 'Load game'), '', current ? '' : 'disabled')}
+          ${current || inStory ? button('menuContinue', Play, tr('Продолжить', 'Continue'), current ? slotName(current) + ' · ' + clock(current) : title) : ''}
+          ${button('menuNewGame', current || inStory ? Plus : Play, tr('Новая игра', 'New game'), current || inStory ? '' : tr('В одиночку', 'Solo story'))}
+          ${button('menuLoad', FolderOpen, tr('Загрузить игру', 'Load game'), '', saves.length ? '' : 'disabled')}
           ${multiplayer ? button('menuTogether', UsersRound, tr('Начать вместе', 'Start together')) : ''}
         </div>
-        <div class="menuActions freeWalk">
-          ${button('menuExplore', Trees, tr('Просто гулять', 'Explore'), tr('Свободная прогулка', 'Free roam'))}
-        </div>`}
+        ${walking ? '' : '<div class="menuActions freeWalk">' + button('menuExplore', Trees, tr('Просто гулять', 'Explore'), tr('Свободная прогулка', 'Free roam')) + '</div>'}`}
     </section>`
+    if (!listing) menu.querySelector('.menuActions button').classList.add('primary')
     menu.scrollTop = 0
   }
   function launch(mode) {
@@ -81,7 +77,9 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer }) 
     begin()
   }
   function resume(row) {
+    if (inStory && row.id === crew) return launch(game)
     if (row.id) openCrew(row.id, row.together)
+    else if (crew) enterGame('tuesday')
     else launch('tuesday')
   }
   function list(open) {
@@ -94,8 +92,8 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer }) 
     if (!b || b.disabled) return
     if (b.dataset.slot != null) return resume(saves[+b.dataset.slot])
     switch (b.id) {
-      case 'menuContinue': return resume(saves[0])
-      case 'menuNewGame': return saves.length ? openCrew() : launch('tuesday')
+      case 'menuContinue': return inStory ? launch(game) : resume(current)
+      case 'menuNewGame': return saves.length || inStory ? openCrew() : launch('tuesday')
       case 'menuTogether': return openCrew(null, true)
       case 'menuExplore': return launch('explore')
       case 'menuLoad': return list(true)
@@ -108,8 +106,16 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer }) 
         menu.querySelector('#menuLanguage').focus()
     }
   }
+  function back() {
+    if (listing) list(false)
+    else if (paused) launch(game)
+  }
   menu.onkeydown = e => {
-    if (e.key === 'Escape' && listing) return list(false)
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      if (!e.repeat) back()
+      return
+    }
     if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return
     e.preventDefault()
     const choices = [...menu.querySelectorAll('button:not(:disabled)')]
@@ -118,4 +124,5 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer }) 
   }
   draw()
   menu.querySelector('.menuActions button').focus({ preventScroll: true })
+  return { back, get depth() { return listing ? 2 : 1 } }
 }

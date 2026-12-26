@@ -63,6 +63,8 @@ def open_view(mobile=False, fallback=False):
     HTMLCanvasElement.prototype.getContext=function(kind,...rest){return kind==='webgl2'?null:ctx.call(this,kind,...rest)}"""
         )
     page.goto(url)
+    if not urlsplit(url).query and not urlsplit(url).fragment:
+        page.wait_for_selector('#mainMenu #menuExplore', timeout=load_timeout)
     loaded(page, timeout=load_timeout)
     if not fallback:
         # The photographs for the shelves of the market come after everything else.
@@ -1155,7 +1157,7 @@ def back_and_refresh(mobile=False):
         expect(False)
     before = state()
     p.reload()
-    p.wait_for_selector("#loading", state="detached", timeout=load_timeout)
+    loaded(p, timeout=load_timeout)
     after = state()
     assert after['mode'] == 'walk', after['mode']
     assert all(abs(after[k] - before[k]) < .02 for k in ('x', 'z', 'heading', 'verticalFov')), (before, after)
@@ -1276,7 +1278,7 @@ def free_cursor():
     """With the cursor free there is one line of help. It leaves once you walk on without the mouse."""
     prompt = p.locator('#goOn')
     prompt.wait_for(timeout=5000 * busy)
-    assert prompt.inner_text() == 'Click to go on'
+    assert prompt.inner_text() == 'Click to go on · Esc for main menu'
     # With a mouse, the phone and the flashlight wait in the menu instead of standing over the view.
     assert not p.locator('#phoneButton').is_visible() and not p.locator('#flashlight').is_visible()
     shot('free-cursor')
@@ -1402,6 +1404,20 @@ with sync_playwright() as pw:
         click('#dismiss')
         expect(True)
         if args.smoke:
+            # First free the mouse and reveal the view switcher, then open the main menu.
+            key('Escape')
+            expect(False)
+            assert state()['mode'] == 'walk' and not p.locator('#mainMenu').is_visible()
+            assert all(p.locator(f'nav [data-mode={mode}]').is_visible() for mode in ('aerial', 'map', 'walk'))
+            key('Escape')
+            p.wait_for_selector('#mainMenu #menuSettings', timeout=load_timeout)
+            at = state()
+            key('m')
+            key('Escape')
+            expect(True)
+            assert not p.locator('#mainMenu').count()
+            resumed = state()
+            assert resumed['mode'] == 'walk' and all(abs(resumed[k] - at[k]) < .02 for k in ('x', 'z', 'heading'))
             return
         # Holding the interaction key away from a target must never steer the camera.
         p.keyboard.down("KeyE")

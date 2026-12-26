@@ -455,6 +455,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   let muted = false,
     active = false,
     away = false,
+    paused = false,
     interacted = false
   try {
     muted = localStorage.getItem(preference) === 'off'
@@ -1470,7 +1471,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   }
 
   function sync() {
-    const wanted = state.mode === 'walk' && !muted && !away && !document.hidden
+    const wanted = state.mode === 'walk' && !muted && !away && !paused && !document.hidden
     if (!wanted) {
       if (muted && !away && !document.hidden && state.mode === 'walk') voices?.mute()
       else voices?.stop()
@@ -1652,6 +1653,10 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     blast,
     buzzer,
     stopPurr,
+    pause(value) {
+      paused = value
+      sync()
+    },
     sync,
     toggle,
     supported: !!Context,

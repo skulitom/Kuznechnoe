@@ -8,7 +8,7 @@ export function catchUp(previous, now, step) {
 
 // Simulation time is in milliseconds. Only a hidden host supplies an extra
 // wall clock sample to the systems that normally read their own clock.
-export function gameLoop({ s, friends, update, draw, skipDraw }, browser = window) {
+export function gameLoop({ s, friends, update, draw, skipDraw, paused = () => false }, browser = window) {
   let time = browser.performance.now(), previous = time
   function step(dt, now) {
     time += dt * 1000
@@ -17,6 +17,10 @@ export function gameLoop({ s, friends, update, draw, skipDraw }, browser = windo
   function frame(stamp) {
     // An error in one frame mustn't stop all the others.
     browser.requestAnimationFrame(frame)
+    if (paused()) {
+      previous = stamp
+      return
+    }
     const profile = browser.walkProfiler
     profile?.begin(stamp)
     step(Math.max(0, Math.min(.1, (stamp - previous) / 1000)))
@@ -27,7 +31,7 @@ export function gameLoop({ s, friends, update, draw, skipDraw }, browser = windo
     profile?.end()
   }
   function background() {
-    if (!browser.document.hidden) return
+    if (!browser.document.hidden || paused()) return
     const now = browser.performance.now(), since = previous
     previous = now
     if (!friends.others.length || !friends.schedulesBlasts) return
@@ -47,6 +51,7 @@ export function gameLoop({ s, friends, update, draw, skipDraw }, browser = windo
     },
     draw: () => draw(time),
     advance(ms) {
+      if (paused()) return
       const n = Math.max(1, Math.ceil(ms / 16.667))
       for (let i = 0; i < n; i++) step(ms / (n * 1000))
       draw(time, true)

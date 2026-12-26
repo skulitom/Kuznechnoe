@@ -45,7 +45,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('N'), tr('звук', 'sound')],
         [keys('G'), tr('полный экран', 'fullscreen')],
         [keys('H'), tr('скрыть интерфейс и вернуть его', 'hide the interface and bring it back')],
-        [keys('Esc'), tr('курсор', 'free the cursor')],
+        [keys('Esc'), tr('освободить курсор, ещё раз — главное меню', 'free the cursor, then press again for the main menu')],
       ]
   if (tale) {
     walk.push(

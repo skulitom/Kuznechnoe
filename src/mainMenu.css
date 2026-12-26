@@ -96,7 +96,7 @@
 #mainMenu .menuActions svg:last-child { margin-left: auto; opacity: .65 }
 #mainMenu .menuActions button:disabled { opacity: .5; cursor: default }
 #mainMenu button:not(:disabled):is(:hover,:focus-visible) { background: #37565c }
-#mainMenu .menuActions :is(#menuContinue, #menuNewGame:first-child) {
+#mainMenu .menuActions button.primary {
   background: #ffcf78;
   color: #122e34;
   box-shadow: 0 5px 18px #0b212942;
@@ -104,8 +104,14 @@
   min-height: 66px;
   margin-bottom: 4px;
 }
-#mainMenu .menuActions :is(#menuContinue, #menuNewGame:first-child) svg:first-child { fill: currentColor }
-#mainMenu .menuActions :is(#menuContinue, #menuNewGame:first-child):hover { background: #ffe2a6 }
+#mainMenu .menuActions button.primary svg:first-child { fill: currentColor }
+#mainMenu .menuActions button.primary:hover { background: #ffe2a6 }
+#mainMenu .resumeWalk { margin-bottom: 20px }
+#mainMenu .resumeWalk span { flex: 1; display: flex; align-items: center; justify-content: space-between }
+#mainMenu .resumeWalk small { margin: 0; padding: 3px 7px; border: 1px solid #102c3555; border-radius: 5px }
+@media (pointer: coarse) {
+  #mainMenu .resumeWalk small { display: none }
+}
 #mainMenu button:focus-visible { outline-color: #fff6df; outline-offset: 1px }
 #mainMenu .freeWalk { margin-top: 18px; padding-top: 18px; border-top: 1px solid #fff6df50 }
 #mainMenu .freeWalk button { background: #375a5abc; box-shadow: inset 0 0 0 1px #d7eada44 }

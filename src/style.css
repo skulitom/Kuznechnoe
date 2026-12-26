@@ -1700,7 +1700,9 @@ dialog.gallery {
   transform: translateX(-50%);
   font-size: 15px;
   font-weight: 620;
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--gutter));
+  text-align: center;
   text-shadow: 0 1px 3px #061619, 0 0 12px #061619cc;
   pointer-events: none;
   animation: goOn 0.25s 0.35s both;
