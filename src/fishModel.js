@@ -5,7 +5,7 @@ import { fish } from './fishPlan.js'
 // The fish as they come out of the water: a body drawn out along the backbone,
 // painted scale by scale, and thin fins. The nose is up, the back is on the
 // left and the hand goes round it at the origin.
-const { sin, cos, min, max, abs, PI, hypot, floor } = Math
+const { sin, cos, min, max, abs, PI, hypot, floor, sqrt } = Math
 const mix = (a, b, f) => a + (b - a) * max(0, min(1, f))
 const ease = (v, a, b) => {
   const f = max(0, min(1, (v - a) / (b - a)))
@@ -38,13 +38,15 @@ const kinds = {
     wide: [[0, 0], [.004, .013], [.016, .021], [.05, .026], [.12, .032], [.22, .043], [.4, .05], [.62, .046], [.76, .028], [.87, .011]],
     dorsal: [[[.655, 0], [.685, .062], [.735, .085], [.795, .05], [.79, 0]]], anal: [[.67, 0], [.695, .052], [.745, .075], [.8, .045], [.795, 0]],
     tail: [.13, .098, .055], pelvic: .47, pectoral: .275, fin: [0xa3682f, 0x4e3a1c],
-    paint(u, a, n) {
-      const v = a / PI
-      const top = [0x2e391c, 0x606b31, 0x9f9f58, 0xebe5cb], f = v < .3 ? [0, 1, v / .3] : v < .62 ? [1, 2, (v - .3) / .32] : [2, 3, (v - .62) / .16]
+    scales: 71, rows: 14, marks(u, v) {
       // Pale oblong spots in uneven rows, and wavy bars on the head and tail.
       const row = floor(v * 13), cell = u * 31 + .5 * (row % 2) + .3 * noise(row, 4), spot = hypot((cell % 1 - .5) * 1.5, (v * 13 % 1 - .5) * 1.25)
       const spots = v > .16 && v < .72 && u > .27 ? ease(.5 - spot + .16 * noise(floor(cell), row), .06, .2) : u <= .27 && v < .6 ? ease(sin(u * 90 + v * 14) + .4 * sin(v * 31), .5, 1) * .6 : 0
-      return [top[f[0]], top[f[1]], f[2], 0xd2cc8f, spots * .8, n * .1]
+      return .8 * spots
+    },
+    paint(v) {
+      const top = [0x2e391c, 0x606b31, 0x9f9f58, 0xebe5cb], f = v < .3 ? [0, 1, v / .3] : v < .62 ? [1, 2, (v - .3) / .32] : [2, 3, (v - .62) / .16]
+      return [top[f[0]], top[f[1]], f[2], 0xd2cc8f, .1]
     },
   },
   perch: {
@@ -54,10 +56,13 @@ const kinds = {
     wide: [[0, 0], [.006, .015], [.02, .025], [.06, .038], [.16, .057], [.34, .07], [.55, .058], [.72, .03], [.83, .013]],
     dorsal: [[[.27, 0], [.29, .085], [.35, .118], [.43, .1], [.5, .06], [.55, .012], [.55, 0]], [[.57, 0], [.585, .078], [.62, .083], [.7, .04], [.72, 0]]], anal: [[.6, 0], [.615, .07], [.65, .08], [.7, .045], [.71, 0]],
     tail: [.17, .115, .1], pelvic: .33, pectoral: .29, fin: [0xcf5730, 0xa8402a], spiny: 0x71714e,
-    paint(u, a, n) {
-      const v = a / PI, top = [0x36421f, 0x7f8840, 0xc0bb73, 0xf3efdc], f = v < .26 ? [0, 1, v / .26] : v < .55 ? [1, 2, (v - .26) / .29] : [2, 3, (v - .55) / .16]
+    paint(v) {
+      const top = [0x36421f, 0x7f8840, 0xc0bb73, 0xf3efdc], f = v < .26 ? [0, 1, v / .26] : v < .55 ? [1, 2, (v - .26) / .29] : [2, 3, (v - .55) / .16]
+      return [top[f[0]], top[f[1]], f[2], 0x27331b, .13]
+    },
+    marks(u, v) {
       const bar = u > .27 ? ease(sin((u - .3) * 2 * PI / .092 + .5 * sin(v * 9)), .25, .8) * (1 - ease(v, .52, .74)) : 0
-      return [top[f[0]], top[f[1]], f[2], 0x27331b, bar * .78, n * .13]
+      return .78 * bar
     },
   },
   roach: {
@@ -67,21 +72,21 @@ const kinds = {
     wide: [[0, 0], [.006, .014], [.02, .023], [.06, .035], [.16, .052], [.34, .062], [.55, .05], [.7, .028], [.81, .013]],
     dorsal: [[[.4, 0], [.415, .118], [.45, .125], [.52, .055], [.53, 0]]], anal: [[.6, 0], [.615, .075], [.65, .07], [.7, .035], [.705, 0]],
     tail: [.19, .125, .06], pelvic: .42, pectoral: .25, fin: [0xc9653c, 0x9d4a2f],
-    paint(u, a, n) {
-      const v = a / PI, top = [0x46565a, 0x93a4a5, 0xd9dedb, 0xf4f3ec], f = v < .22 ? [0, 1, v / .22] : v < .45 ? [1, 2, (v - .22) / .23] : [2, 3, (v - .45) / .3]
-      return [top[f[0]], top[f[1]], f[2], 0x3c4a4c, 0, n * .24]
+    paint(v) {
+      const top = [0x46565a, 0x93a4a5, 0xd9dedb, 0xf4f3ec], f = v < .22 ? [0, 1, v / .22] : v < .45 ? [1, 2, (v - .22) / .23] : [2, 3, (v - .45) / .3]
+      return [top[f[0]], top[f[1]], f[2], 0x3c4a4c, .24]
     },
   },
   bream: {
-    end: .82, eye: [.095, .42, .019], gill: .215, mouth: .04, iris: 0xc9b98a,
+    scales: 53, rows: 19, end: .82, eye: [.095, .42, .019], gill: .215, mouth: .04, iris: 0xc9b98a,
     back: [[0, 0], [.005, .017], [.02, .031], [.05, .049], [.1, .078], [.2, .143], [.36, .205], [.5, .178], [.66, .095], [.82, .04]],
     belly: [[0, 0], [.005, .014], [.02, .026], [.06, .046], [.14, .085], [.28, .133], [.44, .15], [.58, .122], [.7, .07], [.82, .038]],
     wide: [[0, 0], [.005, .013], [.02, .021], [.06, .031], [.16, .046], [.36, .056], [.55, .044], [.7, .025], [.82, .011]],
     dorsal: [[[.44, 0], [.46, .13], [.49, .135], [.56, .055], [.58, 0]]], anal: [[.55, 0], [.565, .095], [.6, .08], [.7, .042], [.78, .03], [.78, 0]],
     tail: [.18, .15, .045], pelvic: .37, pectoral: .23, fin: [0x5d5648, 0x35322c],
-    paint(u, a, n) {
-      const v = a / PI, top = [0x4d4327, 0x8d7440, 0xbda065, 0xe5d9b4], f = v < .22 ? [0, 1, v / .22] : v < .5 ? [1, 2, (v - .22) / .28] : [2, 3, (v - .5) / .3]
-      return [top[f[0]], top[f[1]], f[2], 0x4d4327, 0, n * .26]
+    paint(v) {
+      const top = [0x4d4327, 0x8d7440, 0xbda065, 0xe5d9b4], f = v < .22 ? [0, 1, v / .22] : v < .5 ? [1, 2, (v - .22) / .28] : [2, 3, (v - .5) / .3]
+      return [top[f[0]], top[f[1]], f[2], 0x4d4327, .26]
     },
   },
   ruffe: {
@@ -91,9 +96,16 @@ const kinds = {
     wide: [[0, 0], [.006, .02], [.02, .033], [.06, .048], [.16, .068], [.32, .074], [.55, .058], [.7, .032], [.82, .014]],
     dorsal: [[[.27, 0], [.29, .08], [.36, .112], [.45, .085], [.53, .05], [.56, .07], [.62, .068], [.71, .025], [.72, 0]]], anal: [[.6, 0], [.615, .07], [.65, .065], [.7, .03], [.7, 0]],
     tail: [.18, .1, .11], pelvic: .33, pectoral: .3, fin: [0xb7a377, 0x7d6c48], spiny: 0x8d8055,
-    paint(u, a, n) {
-      const v = a / PI, top = [0x4a4628, 0x837a48, 0xb9ad78, 0xefe8d2], f = v < .24 ? [0, 1, v / .24] : v < .55 ? [1, 2, (v - .24) / .31] : [2, 3, (v - .55) / .16]
-      return [top[f[0]], top[f[1]], f[2], 0x3a351f, v < .52 && noise(floor(u * 46), floor(v * 15)) > .78 ? .6 : 0, n * .12]
+    paint(v) {
+      const top = [0x4a4628, 0x837a48, 0xb9ad78, 0xefe8d2], f = v < .24 ? [0, 1, v / .24] : v < .55 ? [1, 2, (v - .24) / .31] : [2, 3, (v - .55) / .16]
+      return [top[f[0]], top[f[1]], f[2], 0x3a351f, .12]
+    },
+    marks(u, v) {
+      if (v > .61) return 0
+      const row = v * 15, x = 46 * u + .5 * (floor(row) % 2), size = noise(floor(x), floor(row))
+      if (size < .7) return 0
+      const r = hypot(x % 1 - .5, row % 1 - .5)
+      return .84 * (1 - ease(r, .08, .5 * size))
     },
   },
 }
@@ -101,8 +113,73 @@ export const kindOf = { shchuryonok: 'pike', shchuka: 'pike', okun: 'perch', plo
 
 const one = new T.Color(), two = new T.Color()
 const held = .34
-function bodyOf(k, rows, sides) {
-  const at = [], colors = [], index = []
+// Fold the pattern at the belly. The two sides meet on the back, so even a
+// fish as thin as a pike gets a continuous row of spots. Make it once per kind.
+function skin(k) {
+  const w = 320, h = 128, pixels = new Uint8ClampedArray(w * h * 4)
+  const { rows = 16, scales = 48 } = k
+  const base = new T.Color(), marks = new T.Color(), cool = new T.Color(0x87a7a8).convertLinearToSRGB()
+  for (let j = 0; j < h; j++) {
+    const v = j / (h - 1), [a, b, share, mark, shine] = k.paint(v)
+    base.set(a).lerp(two.set(b), min(1, share)).convertLinearToSRGB()
+    marks.set(mark).convertLinearToSRGB()
+    const edge = k.gill - .3 * (v - .42) ** 2
+    const cheek = ease(v, .13, .26) * (1 - ease(v, .77, .92))
+    for (let i = 0; i < w; i++) {
+      const u = i * k.end / (w - 1), n = noise(i, j) - .5
+      // A little waviness breaks up the edge of the bars and spots.
+      const much = k.marks?.(u + .002 * sin(v * 61 + u * 26), v + .006 * sin(u * 77)) ?? 0
+      one.copy(base).lerp(marks, much)
+      let light = 1 + .11 * n
+      if (u > edge) {
+        // A dark crescent where each scale overlaps its neighbour, then a
+        // sliver of reflected light. Fewer scales show on the underside.
+        const y = v * rows + .51 * sin((u - .14) * 7) + .1 * sin(u * 21)
+        const row = floor(y), across = y - row - .5
+        const x = u * scales + .5 * (row & 1) + .09 * noise(row, 3) + .9 * across * across
+        const d = x - floor(x), fleck = noise(floor(x), row) - .5
+        const scale = .61 * fleck - .65 * ease(d, .66, .98) + .86 * (1 - ease(d, .04, .37))
+        light += (shine + .12) * scale * (1 - .72 * ease(v, .54, .86))
+        const seam = abs(v - .47 - .025 * sin(8 * u))
+        if (seam < .012) light *= 1 - .36 * (1 - seam / .012) * (.65 + .35 * sin(2 * PI * x))
+      } else {
+        const mouth = u / k.mouth
+        if (mouth < 1) {
+          const gap = abs(v - .53 - .15 * mouth + .05 * mouth * mouth)
+          light *= 1 - .84 * (1 - ease(gap, .008, .024))
+          if (hypot((mouth - .56) * .38, v - .36) < .02) light *= .27
+        }
+        // The inner curve of the gill plate catches a cooler reflection.
+        const arc = u - edge + .038 + .017 * cos(8 * v)
+        if (abs(arc) < .014) one.lerp(cool, .23 * cheek * (1 - abs(arc) / .014))
+      }
+      const gill = u - edge
+      if (abs(gill) < .02) {
+        light *= 1 - .76 * cheek * (1 - ease(abs(gill), .0015, .006))
+        light += .38 * cheek * (1 - ease(abs(gill + .008), 0, .008))
+      }
+      if (u < .012) light *= .74
+      one.multiplyScalar(sqrt(max(0, light)))
+      const at = (j * w + i) * 4
+      pixels[at] = one.r * 255
+      pixels[at + 1] = one.g * 255
+      pixels[at + 2] = one.b * 255
+      pixels[at + 3] = 255
+    }
+  }
+  const map = new T.DataTexture(new Uint8Array(pixels.buffer), w, h)
+  map.colorSpace = T.SRGBColorSpace
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  const paint = gloss().clone()
+  paint.map = map
+  paint.vertexColors = false
+  return paint
+}
+function bodyOf(k, rows, sides, roasted = false) {
+  const at = [], colors = [], index = [], uv = []
   for (let i = 0; i <= rows; i++) {
     // Closer together over the head.
     const f = i / rows, u = k.end * (f * .55 + .45 * f * f), top = along(k.back, u), low = along(k.belly, u), wide = along(k.wide, u)
@@ -110,16 +187,19 @@ function bodyOf(k, rows, sides) {
       const a = 2 * PI * j / sides, c = cos(a), s = sin(a), side = a > PI ? 2 * PI - a : a
       // Fuller than an ellipse in the middle of the side.
       at.push(-(c > 0 ? top : low) * Math.sign(c) * abs(c) ** .92, held - u, wide * Math.sign(s) * abs(s) ** .8)
-      const scale = u > k.gill ? abs(sin(u * 170 + (floor(side * 9) % 2) * PI / 2)) * abs(sin(side * 9 * PI / 2 + .2)) - .4 : -.15
-      const [from, to, share, mark, much, shine] = k.paint(u, side, 1)
-      one.set(from).lerp(two.set(to), max(0, min(1, share))).lerp(two.set(mark), max(0, min(1, much)))
-      one.multiplyScalar(1 + shine * scale * 1.6 + .07 * (noise(i, side * 7) - .5))
-      // The edge of the gill cover, and the line of the mouth.
-      const edge = k.gill - .05 * (side / PI - .42) ** 2 * 6
-      one.multiplyScalar(1 - .42 * ease(.006 - abs(u - edge), 0, .005) * ease(side, .35, .7) * (1 - ease(side, 2.5, 2.9)))
-      if (u < k.mouth) one.multiplyScalar(1 - .6 * ease(.16 - abs(side - 1.75 - .3 * u / k.mouth), 0, .12))
-      if (u < .012) one.multiplyScalar(.7)
-      colors.push(one.r, one.g, one.b)
+      uv.push(roasted ? 0 : u / k.end, roasted ? 0 : side / PI)
+      if (roasted) {
+        const scale = u > k.gill ? abs(sin(u * 170 + (floor(side * 9) % 2) * PI / 2)) * abs(sin(side * 9 * PI / 2 + .2)) - .4 : -.15
+        const [from, to, share, mark, shine] = k.paint(side / PI), much = k.marks(u, side / PI)
+        one.set(from).lerp(two.set(to), max(0, min(1, share))).lerp(two.set(mark), max(0, min(1, much)))
+        one.multiplyScalar(1 + shine * scale * 1.6 + .07 * (noise(i, side * 7) - .5))
+        // The edge of the gill cover, and the line of the mouth.
+        const edge = k.gill - .05 * (side / PI - .42) ** 2 * 6
+        one.multiplyScalar(1 - .42 * ease(.006 - abs(u - edge), 0, .005) * ease(side, .35, .7) * (1 - ease(side, 2.5, 2.9)))
+        if (u < k.mouth) one.multiplyScalar(1 - .6 * ease(.16 - abs(side - 1.75 - .3 * u / k.mouth), 0, .12))
+        if (u < .012) one.multiplyScalar(.7)
+        colors.push(one.r, one.g, one.b)
+      }
       if (i && j < sides) {
         const n = i * (sides + 1) + j, m = n - sides - 1
         index.push(m, m + 1, n, m + 1, n + 1, n)
@@ -128,8 +208,8 @@ function bodyOf(k, rows, sides) {
   }
   const body = new T.BufferGeometry()
   body.setAttribute('position', new T.Float32BufferAttribute(at, 3))
-  body.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  body.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(at.length / 3 * 2), 2))
+  if (roasted) body.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  body.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   body.setIndex(index)
   body.computeVertexNormals()
   if (body.index.count && body.attributes.normal.getZ(Math.round(rows / 2) * (sides + 1) + 10) < 0) {
@@ -148,18 +228,27 @@ function bodyOf(k, rows, sides) {
 const made = {}
 function shape(name) {
   if (made[name]) return made[name]
-  const k = kinds[name], body = bodyOf(k, name === 'pike' ? 116 : 78, 40), fins = { at: [], colors: [], normals: [], index: [] }
+  const k = kinds[name], body = bodyOf(k, name === 'pike' ? 116 : 78, 36), fins = { at: [], colors: [], normals: [], index: [] }
   // A fan of thin rays from a root line to an edge. Between the rays it is paler.
-  function fin(roots, tips, normal, dark = k.fin[1], light = k.fin[0], z = [0, 0]) {
+  function fin(roots, tips, normal, dark = k.fin[1], light = k.fin[0]) {
     const first = fins.at.length / 3, n = roots.length
     roots.forEach((r, i) => {
-      for (const [p, t] of [[r, 0], [tips[i], 1]]) {
-        fins.at.push(-p[0], held - p[1], z[t] + (p[2] ?? 0))
-        fins.normals.push(...normal)
-        one.set(t ? light : dark).multiplyScalar(i % 2 ? .78 : 1.08)
+      const tip = tips[i], web = i % 2, tone = .85 + .28 * noise(i, n)
+      // Rays fan out from a darker base. The membrane between them thins out
+      // before the last few millimetres, leaving a narrow, darker edge.
+      for (const [j, t] of [0, .51, .9, 1].entries()) {
+        const x = mix(r[0], tip[0], t), y = mix(r[1], tip[1], t), z = mix(r[2] ?? 0, tip[2] ?? 0, t)
+        fins.at.push(-x, held - y, z)
+        fins.normals.push(normal[0] + .15 * web, .12 * sin(i * 1.4), normal[2])
+        const spot = j === 1 && (k === kinds.pike || k === kinds.ruffe) && noise(i * .19, n) > .69
+        one.set(dark).lerp(two.set(light), j === 3 ? .38 : sqrt(t))
+        one.multiplyScalar(tone * (spot ? .45 : web ? .74 : 1.18))
         fins.colors.push(one.r, one.g, one.b)
+        if (i < n - 1 && j < 3) {
+          const a = first + 4 * i + j
+          fins.index.push(a, a + 1, a + 4, a + 1, a + 5, a + 4)
+        }
       }
-      if (i < n - 1) fins.index.push(first + 2 * i, first + 2 * i + 1, first + 2 * i + 2, first + 2 * i + 1, first + 2 * i + 3, first + 2 * i + 2)
     })
   }
   const upright = (points, line, way, dark, light) => {
@@ -168,7 +257,7 @@ function shape(name) {
       const u = mix(from, to, i / (n - 1)), out = along(line, u)
       let j = 1
       while (j < points.length - 1 && u > points[j][0]) j++
-      const [a, p] = points[j - 1], [b, q] = points[j], h = mix(p, q, b === a ? 1 : (u - a) / (b - a)) * (i % 2 ? .93 : 1)
+      const [a, p] = points[j - 1], [b, q] = points[j], h = mix(p, q, b === a ? 1 : (u - a) / (b - a)) * (i % 2 ? k.spiny && way > 0 ? .93 : .977 : 1)
       roots.push([way * (out - .006), u])
       // The rays lean back.
       tips.push([way * (out + h), u + .35 * h])
@@ -202,33 +291,42 @@ function shape(name) {
   thin.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(fins.at.length / 3 * 2), 2))
   thin.setIndex(fins.index)
 
-  // Both eyes: a pale or red iris round a black pupil.
-  const [u, high, r] = k.eye, eyes = new T.BufferGeometry(), ball = new T.SphereGeometry(1, 16, 12), places = [], turns = [], shades = [], links = []
-  const { position: from } = ball.attributes, seat = along(k.wide, u) * (1 - high * high) ** .4
+  // A low clear dome over a round pupil, with spokes in the iris and
+  // a dark outer rim. Each ring has the same colour on both sides.
+  const [u, high, r] = k.eye, eyes = new T.BufferGeometry(), places = [], turns = [], shades = [], links = []
+  const seat = along(k.wide, u) * (1 - high * high) ** .4, iris = k.iris ?? 0xd9b04c
+  const rings = [[0, .45, 0x090e12], [.49, .38, 0x091012], [.53, .36, 0xe8d48c], [.6, .33, iris],
+    [.8, .25, iris], [.9, .18, 0xb1a475], [.95, .13, 0x30281d], [1.1, -.16, 0x423f35], [1, -.36, 0x181816]]
+  const steps = 21
   for (const side of [-1, 1]) {
     const first = places.length / 3
-    for (let i = 0; i < from.count; i++) {
-      const x = from.getX(i), y = from.getY(i), z = from.getZ(i)
-      places.push(-along(k.back, u) * high + x * r, held - u + y * r, side * (seat - r * .18) + z * r * .5)
-      turns.push(x, y, z)
-      const d = hypot(x, y)
-      one.set(z * side < 0 || d < .52 ? 0x0b0c0c : d < .86 ? k.iris ?? 0xd9b04c : 0x2a2618)
-      shades.push(one.r, one.g, one.b)
+    for (const [j, [d, depth, color]] of rings.entries()) {
+      for (let i = 0; i < steps; i++) {
+        const a = 2 * PI * i / steps, x = cos(a) * d, y = sin(a) * d * side
+        places.push(-along(k.back, u) * high + x * r, held - u + y * r, side * (seat + r * (depth + .19 * x - .2 * y)))
+        turns.push(x * .84 - .19, y * .84 + .2, side * (1 - .7 * d * d))
+        one.set(color).multiplyScalar(j === 4 || j === 3 ? .46 + .94 * noise(i, j) : 1)
+        if (j === 1 && i === (side < 0 ? 13 : 8)) one.lerp(two.set(0xe6eff3), .5)
+        shades.push(one.r, one.g, one.b)
+        if (!j) continue
+        const prev = first + (j - 1) * steps, m = prev + i, n = prev + (i + 1) % steps
+        links.push(m, m + steps, n + steps)
+        if (j > 1) links.push(m, n + steps, n)
+      }
     }
-    for (let i = 0; i < ball.index.count; i++) links.push(first + ball.index.getX(i))
   }
   eyes.setAttribute('position', new T.Float32BufferAttribute(places, 3))
   eyes.setAttribute('normal', new T.Float32BufferAttribute(turns, 3))
   eyes.setAttribute('color', new T.Float32BufferAttribute(shades, 3))
   eyes.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(places.length / 3 * 2), 2))
   eyes.setIndex(links)
-  return made[name] = { body, thin, eyes, half: [along(k.back, held), along(k.belly, held), along(k.wide, held)] }
+  return made[name] = { body, skin: skin(k), thin, eyes, half: [along(k.back, held), along(k.belly, held), along(k.wide, held)] }
 }
 
 // A small one for the campfire, cleaned and without its fins, with its middle
 // at the origin and three cuts across each side.
 export function roastBody(long) {
-  const body = bodyOf(kinds.perch, 38, 22).toNonIndexed(), { position: p, color: c } = body.attributes
+  const body = bodyOf(kinds.perch, 38, 22, true).toNonIndexed(), { position: p, color: c } = body.attributes
   body.translate(0, .5 * kinds.perch.end - held, 0)
   for (let i = 0; i < p.count; i++) {
     if ([-.12, .02, .16].some(y => abs(p.getY(i) + p.getX(i) * .5 - y) < .014) && abs(p.getZ(i)) > .03) c.setXYZ(i, .82, .66, .52)
@@ -239,8 +337,8 @@ export function roastBody(long) {
 
 // Wet, so it shines a little. `hold` is how thick it is on the side of the wrist.
 export function fishModel(id) {
-  const { long } = fish[id], { body, thin, eyes, half } = shape(kindOf[id]), group = new T.Group(), whole = new T.Group()
-  whole.add(new T.Mesh(body, gloss()), new T.Mesh(thin, plain()), new T.Mesh(eyes, gloss()))
+  const { long } = fish[id], { body, skin, thin, eyes, half } = shape(kindOf[id]), group = new T.Group(), whole = new T.Group()
+  whole.add(new T.Mesh(body, skin), new T.Mesh(thin, plain()), new T.Mesh(eyes, gloss()))
   // Fins fold away under the fingers.
   whole.children[1].userData.soft = true
   whole.scale.setScalar(long)
