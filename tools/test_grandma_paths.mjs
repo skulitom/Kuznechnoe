@@ -5,7 +5,7 @@ import { beds, casements, flatDepth, flatStep, furniture } from '../src/flatPlan
 import { bedside } from '../src/flatSeats.js'
 import { fits, flatAt, fresh } from '../src/fortPlan.js'
 import { grandmaStops as stops, grandmaBlocked, grandmaPath, grandmaPrevious, grandmaSees, isGrandmaPosition } from '../src/grandmaPaths.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { walkLens } from '../src/mouseLook.js'
 import { flatRoom, halfWidth, stairBlocked, stairCeiling, stairFloor, stairPoint } from '../src/stairPlan.js'
 import { walker } from '../src/walk.js'
