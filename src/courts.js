@@ -154,7 +154,14 @@ export function courts(scene, assets, rod, steps) {
     }
     function windowAt(u, n, i, width = 1.37, h = 1.55, y = 1.29 + 2.97 * n) {
       const [tile, sample] = frames[i]
-      wall(tile, sample, u - width / 2, width, y, y + h, 0.046)
+      const lit = id === rail && i !== 5 ? [.5, .49, .85, .86] : null
+      wall(tile, sample, u - width / 2, width, y, y + h, .046, 3, 2, lit)
+      if (id === rail) {
+        // Deep red courses laid on edge beneath the white projecting sills.
+        const n = Math.round((width + .06) / .108), pitch = (width + .06) / n
+        for (let j = 0; j < n; j++)
+          box(u + pitch * (j + .5 - n / 2), y - .119, .065, pitch - .006, .111, .129, [0x763c2d, 0x8d4c39, 0x955e45][j % 3])
+      }
       box(u, y - 0.027, 0.107, width + 0.118, 0.075, 0.211, n % 2 === 0 ? 0xb8b5aa : 0x99989b)
       box(u, y + h, 0.057, width + 0.19, 0.095, 0.106, concrete)
       shadow(u, y - 0.04, width + 0.32, 0.32)
@@ -171,8 +178,7 @@ export function courts(scene, assets, rod, steps) {
       const lattice = id === rail,
         depth = lattice ? 1.48 : 1.29,
         w = lattice ? 2 : 2.26
-      const y = max(0.13, at(u, depth) + 0.12),
-        y0 = at(u, 0.39)
+      const y = max(0.13, at(u, depth) + 0.12)
       terrace(u, 0, w + 0.67, depth + 1.61)
       box(u, y - 0.23, depth / 2, w, 0.46, depth, concrete)
       steps.add(local(u, 0, depth / 2), angle, w, depth, base + y)
@@ -191,25 +197,33 @@ export function courts(scene, assets, rod, steps) {
       const top = y + 2.64
       shadow(u, top, w + 0.52, 2.4)
       if (lattice) {
-        // The three red trellises rake outwards and support a shallow lean-to.
-        solid.face(
-          [
-            local(u - 1.12, top, 0.03),
-            local(u - 1.12, top - 0.32, 1.66),
-            local(u + 1.12, top - 0.32, 1.66),
-            local(u + 1.12, top, 0.03),
-          ],
-          0x713f32,
-        )
-        for (const side of [-1, 1]) {
-          const a = u + side * 0.964
-          for (let j = 0; j < 4; j++)
-            tube([a, y0, 0.064 + 0.255 * j], [a, top - 0.115 * j, 0.064 + 0.502 * j], 0.037, color)
-          for (let j = 1; j < 5; j++)
-            tube([a, y + 0.49 * j, 0.01], [a, y + 0.474 * j, 0.83 + 0.16 * j], 0.031, color)
-          tube([a, top, 0], [a, top - 0.32, 1.66], 0.064, color)
+        // Three red trellises in 186317. The outside member leans out,
+        // so each successive rung is longer. All four feet sit on the slab.
+        const level = z => top - .32 * (z - .03) / 1.63
+        const roof = (x, z, drop = 0) => local(u + x, level(z) - drop, z)
+        solid.face([roof(-1.12, .03), roof(-1.12, 1.66), roof(1.12, 1.66), roof(1.12, .03)], 0x8f4736)
+        for (let j = 1; j < 7; j++) {
+          const x = 2.24 * j / 7 - 1.12
+          rod(roof(x, .03), roof(x, 1.66), .017, 0x613329)
         }
-        box(u, top - 0.32, 1.642, 2.21, 0.107, 0.12, color)
+        for (const side of [-1, 1]) {
+          const x = u + side * .964, start = .814, finish = 1.568
+          for (let j = 0; j < 4; j++) {
+            const z = .064 + j * .25, lip = .064 + j * (finish - .064) / 3
+            tube([x, y, z], [x, level(lip), lip], .037, color)
+            box(x, y + .029, z, .079, .058, .117, metal)
+          }
+          for (let j = 1; j <= 5; j++) {
+            const t = j / 6
+            const h = y + (level(finish) - y) * t
+            tube([x, h, .064], [x, h, start + t * (finish - start)], .027, color)
+          }
+          tube([x, top, .03], [x, level(1.66), 1.66], .052, color)
+          const edge = side * 1.12
+          solid.face([roof(edge, .03), roof(edge, 1.66), roof(edge, 1.66, .084), roof(edge, .03, .084)], color)
+        }
+        box(u, level(1.66) - .035, 1.645, 2.245, .098, .078, color)
+        box(u, top + .024, .045, 2.32, .158, .084, 0x9299a1)
       } else {
         box(u, top, 0.826, w + 0.5, 0.155, 1.62, 0x9a9591)
         box(u, top + 0.095, 0.826, w + 0.57, 0.052, 1.69, 0x555456)
@@ -501,12 +515,20 @@ export function courts(scene, assets, rod, steps) {
         for (let i = 0; i < 3; i++) {
           const u = ((i + 0.5) * L) / 3
           for (let n = 0; n < 2; n++) {
-            for (const side of [-1, 1])
-              windowAt(u + side * 2.91, n, (i + side + n + 1) % 3, 1.68, 1.704, 1.24 + n * 3.06)
+            for (const side of [-1, 1]) {
+              const sill = 1.24 + n * 3.06
+              if (stair && !i && side < 0) {
+                // Two unequal openings between the number plate and the
+                // first porch. The old wide window ran through the sign.
+                windowAt(1.324, n, n, .817, 1.704, sill)
+                windowAt(2.868, n, n + 1, 1.328, 1.704, sill)
+              } else windowAt(u + side * 2.91, n, (i + side + n + 1) % 3, 1.68, 1.704, sill)
+            }
             if (!stair || n) windowAt(u, n, 5, 1.14, 1.61, 1.11 + n * 2.87)
           }
         }
-        if (stair)
+        if (stair) {
+          box(.438, 2.826, .059, .778, .359, .087, 0x706756)
           wall(
             6,
             [
@@ -515,12 +537,23 @@ export function courts(scene, assets, rod, steps) {
               [934, 659],
               [894, 651],
             ],
-            0.135,
-            1.14,
-            2.72,
-            3.17,
-            0.088,
+            .073, .73, 2.67, 2.985, .116,
           )
+          // Two dishes share the pier by the first porch. Their feed arms
+          // turn with the bowls. The exact inclination is estimated.
+          for (const y of [3.71, 5.38]) {
+            const u = doors[0].u + 1.536
+            tube([u, y - .235, .028], [u, y, .539], .032)
+            const circle = j => {
+              const t = j * Math.PI / 8
+              return local(u + .321 * Math.cos(t), y + .361 * Math.sin(t), .626 + .127 * Math.cos(t) - .052 * Math.sin(t))
+            }
+            for (let j = 0; j < 16; j++)
+              solid.face([circle(j), circle(j + 1), local(u, y, .537)], 0xb7b6ac, null, [0, 1, 2])
+            tube([u, y - .315, .625], [u - .187, y - .112, 1.026], .014)
+            tube([u - .187, y - .112, 1.026], [u - .174, y - .085, .966], .042)
+          }
+        }
       }
       return true
     }

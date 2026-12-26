@@ -42,3 +42,21 @@ test('the two restored lower windows at Sadovaya 3 line up with the rooms above'
   }
   assert.equal(boxes.filter(([, y, , w, , d]) => y > eaves + 1 && w > 1.4 && d > 2).length, 3)
 })
+
+test('the railway trellises stand on the landing and the rungs end at the inclined post', () => {
+  const { boxes, rods, landings } = facade(171779352)
+  assert.equal(landings.length, 3)
+  for (const [centre, , , , level] of landings) for (const k of [-1, 1]) {
+    const upright = rods.filter(([a, , r]) => Math.abs(a.x - centre.x - k * .964) < .001 && r === .037)
+    assert.equal(upright.length, 4)
+    assert.ok(upright.every(([a, b]) => a.y === level && b.y > level + 2.2))
+    const [foot, head] = upright.at(-1)
+    const rungs = rods.filter(([a, , r]) => a.x === foot.x && r === .027)
+    assert.equal(rungs.length, 5)
+    for (const [, b] of rungs)
+      assert.ok(b.distanceTo(foot.clone().lerp(head, (b.y - foot.y) / (head.y - foot.y))) < .001)
+  }
+  const [u, , , w] = boxes.find(([, , , , h]) => h === .359)
+  const sills = boxes.filter(([, , , , h, d]) => h === .075 && d === .211)
+  assert.ok(sills.every(([x, , , width]) => x - width / 2 > u + w / 2))
+})
