@@ -5,8 +5,8 @@ import { kerbLayer } from './kerbstones.js'
 import { paving } from './paving.js'
 import { blot, roadFurniture, spread, zebraBars } from './roadFurniture.js'
 import {
-  molodyozhnaya, roadWidth, half, streetLength, spot, beside, asphaltFrom, puddles, kerbs, schoolMouth, gravelMouth, corner, flush, dirtMouths, pavements, railings, railPanel, zebras,
-  bump, lamps, topped, poplars, thicket, willow, hedge, roses, gapPath, playground, apron as gravelApron, patch, mesh, slats, meshHigh,
+  molodyozhnaya, roadWidth, half, streetLength, spot, along, beside, asphaltFrom, puddles, kerbs, schoolMouth, gravelMouth, corner, flush, dirtMouths, pavements, railings, railPanel, zebras,
+  bump, lamps, topped, poplars, thicket, willow, hedge, roses, gapPath, wicketPath, playground, apron as gravelApron, patch, mesh, slats, meshHigh,
   bars, swing, bin, meadow, trails, rocks, meadowTrees, greenhouse, plotFence, gate, wicket, gateHigh, schoolFence, fenceHigh, driveLamp,
   onMeadow, trodden,
 } from './molodyozhnayaPlan.js'
@@ -32,10 +32,35 @@ export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roa
   spread(asphalt, schoolMouth, .084, 0x98938c, { spot, H })
   for (const sides of [corner, ...flush]) spread(asphalt, sides, .06, 0x98938c, { spot, H })
   for (const sides of dirtMouths) spread(gravel, sides, .048, 0xa99c86, { spot, H })
-  for (const { from, to, off, wide } of pavements) {
-    strip(roads, beside(from, to, off), wide + .3, .046, 0xa79d89)
-    strip(asphalt, beside(from, to, off), wide, .068, 0x8f8b85)
+  // At the two dirt drives the stones turn across the pavement. Follow
+  // the four returns up to the back edge of the walk, keeping the gravel
+  // visible from kerb to kerb. The long straight slabs stop at the turns.
+  const returns = [
+    [null, kerbs[3].slice(-4)],
+    [kerbs[4].slice(0, 4).reverse(), kerbs[4].slice(-4)],
+    [kerbs[5].slice(0, 4).reverse(), null],
+  ]
+  for (const [i, { from, to, off, wide }] of pavements.entries()) {
+    const [start, end] = returns[i] ?? []
+    const walk = beside(start?.[0][0] ?? from, end?.[0][0] ?? to, off)
+    strip(roads, walk, wide + .3, .046, 0xa79d89)
+    strip(asphalt, walk, wide, .068, 0x8f8b85)
+    for (const row of [start, end]) if (row) {
+      const back = off + wide / 2
+      const inside = row.filter(([, v]) => v + .075 < back)
+      if (row === start) inside.reverse()
+      spread(asphalt, [inside.map(([s, v]) => [s, v + .075]), inside.map(([s]) => [s, back])],
+        .068, 0x8f8b85, { spot, H })
+    }
   }
+  // At the upper zebra the painted bars end short of both pavements.
+  // Fan out to meet the angled school walk on the Pionerskaya side.
+  const { s, long } = zebras[1]
+  const south = s - long / 2, north = s + long / 2
+  spread(asphalt, [[[north, 2.94], [north + .33, 4.2], [north + .44, 5.17]],
+    [[south, 2.94], [south + .54, 4.2], [north - .18, 5.17]]], .062, 0x8f8b85, { spot, H })
+  spread(asphalt, [south, north].map(at => [[at, -2.94], [at, -4.5]]), .062, 0x8f8b85, { spot, H })
+  strip(footway, wicketPath, .94, .046, 0xa39781, 2.3)
 
   // Worn white paint: six metres on and two off, short marks before the school crossing.
   const paint = (from, to) => strip(roads, beside(from, to, .05), .12, .118, 0xc3bfb4)
@@ -56,7 +81,9 @@ export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roa
   // Gravel in front of the sports ground, and a bay of old asphalt laid over it.
   strip(roads, gravelApron, 10.4, .05, 0xa89b87)
   spread(roads, gravelMouth, .048, 0xb19c8b, { spot, H })
-  strip(roads, gapPath, 1.1, .046, 0xa39781)
+  // The shortcut through the thorn hedge is a worn footpath. Let the
+  // same edge treatment as the meadow tracks feather it into the bank.
+  strip(footway, gapPath, 1.1, .046, 0xa39781, 2.4)
   const slab = (ring, lift, tone) => paving(asphalt, ring.map(([x, z]) => [x, z, x / 5.3, z / 5.3]), lift, new Color(tone), H)
   slab(playground, .066, 0xa29e97)
   slab(patch, .074, 0x8c8882)
@@ -69,7 +96,14 @@ export function molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, bou
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const { ground, railing, speedBump, timberLamps, wire, roundWillow, limeWash } = roadFurniture({ H, V, frame, rod, cable, solid, plants }, spot)
   const cover = (points, colour, indices) => apron.face(points, colour, points.flatMap(({ x, z }) => [x / 4.6, z / 4.6]), indices)
-  const lay = kerbLayer({ H, V, solid, cover, rand })
+  // Lower the stones into the asphalt at the crossing, with a short
+  // transition at each end. The posts and railings keep their full height.
+  const grade = (x, z) => {
+    const { s, long } = zebras[1]
+    const distance = Math.abs(along(x, z)[0] - s)
+    return H(x, z) - .108 * Math.max(0, Math.min(1, (long / 2 + .64 - distance) / .98))
+  }
+  const lay = kerbLayer({ H: grade, V, solid, cover, rand })
   for (const kerb of kerbs) lay(kerb.map(([s, off]) => spot(s, off).slice(0, 2)))
   for (const rail of railings) railing({ ...rail, panel: railPanel })
   speedBump(bump)

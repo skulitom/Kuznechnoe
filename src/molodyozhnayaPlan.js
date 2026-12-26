@@ -5,6 +5,7 @@
 // against the view of July 2022, because the camera of 2019 was tilted there. Heights of trees,
 // the depth of the hedges and the bars on the sports ground are estimates.
 import { covers, patch as bounded } from './patches.js'
+import { toLine } from './highway.js'
 import { run, streetLine, turnIn, turnOut } from './streetLine.js'
 
 export const molodyozhnaya = 'Молодёжная улица'
@@ -153,6 +154,13 @@ export const plotFence = [[943.6, -291.8], [940.2, -300.4], [928.8, -304]]
 // Green gates across the school drive, shut in 2019, with a wicket that stands open.
 export const gate = [[1015.7, -342.8], [1017, -346.6]]
 export const wicket = [[1017, -346.6], [1017.4, -347.7]]
+// The open wicket is on the lawn side of the four metre drive. Follow
+// the walked line from the paved forecourt back onto the drive inside.
+export const wicketPath = [
+  spot(178, -6.1).slice(0, 2), [1019.4, -346.4],
+  [(wicket[0][0] + wicket[1][0]) / 2, (wicket[0][1] + wicket[1][1]) / 2],
+  [1014, -349], [1011.2, -349.3], [1009, -348],
+]
 export const gateHigh = 2.05
 export const schoolFence = [
   [[1017.4, -347.7], [1018.2, -351.2], [1021.1, -362.4], [1022.1, -368.7], [1023.6, -377.4], [1024.6, -384.9]],
@@ -187,6 +195,8 @@ export function inHedge(x, z) {
 export function trodden(x, z) {
   if (!near(x, z)) return false
   if (inside(paved, x, z) || inside(sports, x, z) || inside(forecourt, x, z)) return true
+  if (x > 988 && x < 996 && z > -272 && z < -263 && toLine(gapPath, x, z) < .61) return true
+  if (x > 1008 && x < 1023 && z > -351 && z < -344 && toLine(wicketPath, x, z) < .57) return true
   const [s, off] = along(x, z)
   return Math.abs(off) < half + .25 && s > 0 || pavements.some((p) => s > p.from - .2 && s < p.to + .2 && Math.abs(off - p.off) < p.wide / 2 + .1)
 }
