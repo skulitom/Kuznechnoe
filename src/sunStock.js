@@ -207,6 +207,59 @@ function sparkler({ cylinder }, x, d, rise, lean) {
   band(rise + .04, rise + .26, .0048, 0x80776b)
 }
 
+function till({ box, cylinder }, sign) {
+  const x = 5.584, enamel = 0xe7ddc5, shadow = 0x564f48
+  // Separate sliding drawer with a keyhole, a stepped case and a raised display.
+  box(x, 1.091, 5.356, .54, .151, .463, 0xaaa79e)
+  box(x, 1.088, 5.123, .505, .115, .012, shadow)
+  box(x, 1.088, 5.115, .492, .102, .013, 0xd8d3c7)
+  box(x, 1.101, 5.106, .177, .018, .019, shadow)
+  cylinder(x + .197, 1.085, 5.106, .018, .012, steel, Math.PI / 2)
+  box(x + .197, 1.085, 5.099, .004, .018, .004, ink)
+  box(x, 1.171, 5.385, .489, .013, .382, shadow)
+  box(x, 1.21, 5.385, .512, .072, .4, enamel)
+  box(x, 1.291, 5.264, .45, .18, .103, enamel)
+  box(x, 1.308, 5.211, .428, .126, .031, ink)
+  sign('checkout', x, 1.308, 5.194, .396, .103)
+  for (let i = -5; i <= 5; i++) box(x + i * .032, 1.382, 5.266, .015, .003, .052, shadow)
+  // Keys and the paper roll face the seller. The end of the tape curls out over the slot.
+  box(x - .142, 1.29, 5.436, .164, .089, .232, 0xc3baaa)
+  box(x - .142, 1.337, 5.415, .133, .008, .023, ink)
+  box(x - .142, 1.388, 5.426, .111, .109, .004, white, 0, -.22)
+  box(x - .142, 1.452, 5.454, .111, .042, .004, white, 0, -.91)
+  for (let i = 0; i < 7; i++) box(x - .142, 1.35 + i * .012, 5.415 + i * .00268, i % 3 ? .084 : .052, .003, .003, shadow)
+  box(x + .089, 1.249, 5.449, .281, .01, .209, shadow)
+  for (let i = 0; i < 6; i++)
+    for (let k = 0; k < 4; k++)
+      box(x - .025 + i * .045, 1.262, 5.377 + k * .047, .039, .025, .04, i === 0 ? red : i === 1 ? ink : white)
+  // A shallow tray for change on the customer side.
+  const green = 0x315a52
+  box(x, 1.021, 5, .315, .011, .151, green)
+  for (const side of [-1, 1]) {
+    box(x + side * .151, 1.029, 5, .013, .024, .15, jade)
+    box(x, 1.029, 5 + side * .069, .298, .024, .013, jade)
+  }
+  for (const [u, d, r] of [[.038, .014, .014], [.071, .002, .012], [-.055, -.01, .013]]) {
+    cylinder(x + u, 1.029, 5 + d, r, .005, steel)
+    cylinder(x + u, 1.032, 5 + d, r * .72, .002, u < 0 ? 0xd0b573 : white)
+  }
+}
+
+function weighingScale({ box }, sign, d) {
+  const x = 3.931
+  box(x, 1.11, d, .407, .018, .318, ink)
+  box(x, 1.18, d, .461, .127, .366, 0xe1e2d9)
+  box(x, 1.182, d - .184, .436, .102, .013, ink)
+  sign('weight', x - .053, 1.182, d - .192, .308, .087)
+  for (let i = 0; i < 2; i++) box(x + .135 + .046 * i, 1.181, d - .194, .036, .049, .014, i ? red : jade)
+  box(x, 1.251, d, .381, .017, .29, 0x65655f)
+  box(x, 1.265, d, .472, .012, .361, steel)
+  for (const k of [-1, 1]) {
+    box(x + k * .231, 1.277, d, .01, .023, .36, 0xe3e1d6)
+    box(x, 1.277, d + k * .176, .465, .023, .01, 0xe3e1d6)
+  }
+}
+
 const pastries = ['vatrushka', 'bulochka', 'pirozhok', 'sloyka']
 export function fitCounter(parts, sign, glass, upper, shop) {
   const { box, label, cylinder, panel } = parts
@@ -220,11 +273,20 @@ export function fitCounter(parts, sign, glass, upper, shop) {
     box(x, 0.073, center, w - 0.045, 0.146, 0.818, 0x4c392f)
     box(x, (0.12 + h) / 2, center, w, h - 0.12, back - front, oak)
     box(x, h - 0.034, center, w, 0.066, 0.968, wood)
+    if (h > 1) sign.top(l, r, h + .002, front - .014, back + .014)
+    sign('veneer', x, h - .032, front - .017, w, .057)
+    box(x, h - .064, front - .016, w, .009, .01, 0xe1b477)
     const panels = Math.ceil(w / 0.92)
     for (let i = 0; i < panels; i++) {
       const u = l + ((i + 0.5) * w) / panels
       box(u, h / 2 + 0.043, front - 0.015, w / panels - 0.062, h - 0.239, 0.034, trim)
       box(u, h / 2 + 0.043, front - 0.035, w / panels - 0.102, h - 0.282, 0.013, upper ? 0x43968a : 0xba5441)
+      box(u, h - .099, front - .042, w / panels - .105, .008, .005, upper ? 0x74b2a2 : 0xde8160)
+      // Cupboard fronts and recessed pulls on the staff side.
+      box(u, h / 2 + .036, back + .005, w / panels - .027, h - .239, .022, wood)
+      box(u, h / 2 + .036, back + .017, w / panels - .055, h - .261, .009, 0xb07046)
+      box(u, h - .151, back + .024, .169, .043, .01, wood)
+      box(u, h - .142, back + .032, .161, .013, .025, steel)
     }
     box(x, 0.158, front - 0.026, w, 0.02, 0.037, gold)
   }
@@ -241,6 +303,8 @@ export function fitCounter(parts, sign, glass, upper, shop) {
     if (j === 2) {
       // A narrow serving ledge leaves the upper trays visible from standing height.
       box(2.24, y, back - 0.229, 4.12, 0.034, 0.439, wood)
+      sign.top(.18, 4.3, y + .019, back - .448, back - .01)
+      box(2.24, y + .006, back - .449, 4.12, .008, .009, 0xdcaf72)
       panel(glass, [
         [0.19, y, front],
         [4.29, y, front],
@@ -250,10 +314,21 @@ export function fitCounter(parts, sign, glass, upper, shop) {
       for (let i = 0; i <= 4; i++) box(0.19 + i * 1.024, y, front + 0.251, 0.026, 0.023, 0.501, steel)
     } else box(2.24, y, center, 4.12, 0.034, 0.867, cream)
     box(2.24, y - 0.018, front, 4.134, 0.053, 0.039, steel)
+    box(2.24, y - .032, front - .019, 4.13, .011, .007, 0x585e5b)
+    box(2.24, y + .003, front - .02, 4.13, .009, .006, white)
+    if (j) box(2.24, y - .041, front + .024, 4.073, .017, .034, 0xfff2c5)
     if (j === 2) break
     for (let k = 0; k < 4; k++) {
       const x = 0.71 + k * 1.015
-      box(x, y + 0.033, center, 0.962, 0.037, 0.726, upper ? 0xddd6c0 : 0x895532)
+      box(x, y + .033, center, .962, .037, .726, upper ? 0xddd6c0 : 0x895532)
+      if (!upper) {
+        box(x, y + .052, center, .931, .003, .694, 0xe7c696)
+        for (const side of [-1, 1]) {
+          box(x + side * .474, y + .055, center, .015, .039, .724, oak)
+          box(x, y + .055, center + side * .356, .936, .039, .014, oak)
+        }
+        box(x, y + .013, front - .028, .436, .109, .007, 0x6a4837)
+      }
       for (let i = 0; i < (upper ? 2 : 5); i++)
         for (let l = 0; l < (upper ? 2 : 3); l++) {
           if (upper) truck(parts, x + (i - 0.5) * 0.46, y + 0.059, 5.15 + l * 0.35, toyColors[(k + i + j) % 5])
@@ -271,7 +346,15 @@ export function fitCounter(parts, sign, glass, upper, shop) {
   for (let j = 0; j <= 4; j++) {
     const x = 0.19 + j * 1.024
     for (const d of [front, back - 0.04]) box(x, 0.754, d, 0.029, 0.664, 0.03, steel)
-    if (j < 4) label(glass, x + 0.512, 0.765, front, 1, 0.612, 0, -1)
+    box(x, .754, front - .016, .007, .66, .004, white)
+    if (j < 4) {
+      label(glass, x + 0.512, 0.765, front, 1, 0.612, 0, -1)
+      // A pair of pale streaks in each glass panel.
+      for (const [offset, w] of [[.055, .072], [.156, .018]]) {
+        const u = x + offset
+        panel(glass, [[u, .461, front], [u + w, .461, front], [u + w + .29, 1.038, front], [u + .29, 1.038, front]])
+      }
+    }
   }
   label(glass, 4.287, 0.767, center, 0.896, 0.641, 1, 0)
   if (upper) {
@@ -305,24 +388,15 @@ export function fitCounter(parts, sign, glass, upper, shop) {
     partyPoppers(parts, sign)
   } else {
     shopkeeper(parts, sign)
-    // Small scale and weighing pan beside the till.
     const ledge = center + 0.184
-    box(3.931, 1.18, ledge, 0.461, 0.146, 0.366, 0xe1e2d9)
-    box(3.931, 1.269, ledge, 0.472, 0.038, 0.361, steel)
-    sign('checkout', 3.93, 1.182, ledge - 0.185, 0.353, 0.096)
+    weighingScale(parts, sign, ledge)
     for (let i = 0; i < 2; i++) {
       cylinder(1.02 + i * 0.29, 1.255, ledge, 0.114, 0.306, i ? 0xebac60 : 0xab5251)
       cylinder(1.02 + i * 0.29, 1.413, ledge, 0.118, 0.032, gold)
       sign(i ? 'ginger' : 'candy', 1.02 + i * 0.29, 1.263, ledge - 0.116, 0.183, 0.104)
     }
   }
-  box(5.584, 1.091, 5.356, 0.54, 0.151, 0.463, 0xa9a7a3)
-  box(5.589, 1.189, 5.385, 0.512, 0.112, 0.4, cream)
-  box(5.597, 1.292, 5.264, 0.443, 0.185, 0.102, 0x383b3e)
-  sign('checkout', 5.597, 1.297, 5.211, 0.371, 0.119)
-  for (let i = 0; i < 7; i++)
-    for (let k = 0; k < 4; k++)
-      box(5.43 + i * 0.05, 1.245, 5.369 + k * 0.045, 0.041, 0.026, 0.038, i === 6 ? red : ink)
+  till(parts, sign)
 }
 
 // Four wire baskets across and two deep in an open-topped freezer. The
@@ -373,11 +447,20 @@ function chest(parts, sign, glass, upper, classics) {
       if (i % 2 === 0) rings(parts, left + 0.265 + i * 0.397, 0.827, d + 0.16)
       else truck(parts, left + 0.2 + i * 0.397, 0.826, d + 0.16, toyColors[i % 5])
       box(left + 0.29 + i * 0.393, 1.006, d - 0.174, 0.37, 0.361, 0.17, toyColors[i % 5])
-      sign(i % 2 ? 'game' : 'blocks', left + 0.29 + i * 0.393, 1.025, d - 0.082, 0.36, 0.16, 0, 1)
+      sign(i % 2 ? 'gameBox' : 'blocksBox', left + .29 + i * .393, 1.007, d - .082, .36, .31, 0, 1)
     }
     return
   }
-  for (const z of [front, back]) box(x, 0.875, z, w, 0.151, 0.055, blue)
+  for (const z of [front, back]) {
+    box(x, .875, z, w, .151, .055, blue)
+    box(x, .948, z, w, .013, .045, 0xb7d9e2)
+    box(x, .956, z, w, .006, .014, 0x4b636e)
+  }
+  // Thermostat and pilot lights just below the sliding glass.
+  box(right - .203, .878, back + .029, .254, .089, .016, 0x223842)
+  for (let i = 0; i < 2; i++) box(right - .285 + i * .041, .878, back + .038, .023, .023, .006, i ? gold : 0x70d475)
+  parts.cylinder(right - .138, .878, back + .045, .032, .023, white, Math.PI / 2)
+  box(right - .142, .895, back + .057, .006, .02, .003, ink, 0, 0, .24)
   iceBaskets(parts, classics, { x, d, w })
   for (const end of [left + 0.074, x, right - 0.074]) box(end, 0.95, d, 0.041, 0.035, 0.937, white)
   panel(glass, [
@@ -386,11 +469,35 @@ function chest(parts, sign, glass, upper, classics) {
     [right, 0.948, back],
     [left, 0.948, back],
   ])
-  for (const k of [-1, 1]) box(x + k * 0.082, 0.972, d, 0.054, 0.04, 0.197, steel)
+  for (const k of [-1, 1]) {
+    for (const side of [-1, 1]) box(x + k * .082, .971, d + side * .091, .036, .046, .028, steel)
+    box(x + k * .082, .994, d, .04, .021, .21, white)
+  }
+}
+
+// Rye loaves turned out of rectangular tins, scored white batons leaning
+// against the back of their bins. Keep the cuts on the curve of the crust.
+function loaf({ box, produce }, x, shelf, rye, seed) {
+  const a = .45 + .11 * Math.sin(seed * 7), c = Math.cos(a), s = Math.sin(a)
+  const d = 8.081 + .016 * Math.cos(seed * 5)
+  if (rye) {
+    const h = .145 + .012 * Math.sin(seed), y = shelf + .024 + h * c + .079 * s
+    const crust = [0x965128, 0x78401d, 0x89451c][seed % 3]
+    box(x, y, d, .206, h * 2, .158, 0xba7b42, 0, -a)
+    produce(x, y + .063 * s, d - .063 * c, .108, h + .009, .055, crust, -a)
+    box(x, y + h * c, d + h * s, .201, .004, .147, 0xab6535, 0, -a)
+  } else {
+    const h = .206 + .012 * Math.cos(seed), y = shelf + .022 + Math.hypot(h * c, .092 * s)
+    produce(x, y, d, .098, h, .092, [0xe89539, 0xd78131, 0xf5ac47][seed % 3], -a)
+    for (const f of [-.53, -.18, .17, .52]) {
+      const t = f * h, r = Math.sqrt(1 - f * f)
+      produce(x, y + t * c + .089 * r * s, d + t * s - .089 * r * c, .071 * r, .012, .014, 0xffda8f, -a, .35)
+    }
+  }
 }
 
 export function stockRoom(parts, sign, glass, upper, classics, shop) {
-  const { box, cylinder, produce: oval, label } = parts
+  const { box, cylinder, label } = parts
   chest(parts, sign, glass, upper, classics)
   // The wall case faces right, into the customer aisle.
   for (const side of [1.17, 2.975, 4.735]) box(0.486, 1.06, side, 0.666, 2.129, 0.069, wood)
@@ -424,7 +531,7 @@ export function stockRoom(parts, sign, glass, upper, classics, shop) {
         const z = 1.356 + m * 1.79 + i * 0.282
         const index = (j + Math.floor(i / 3)) % 4
         box(0.567, y + 0.182, z, 0.37, 0.303, 0.264, toyColors[index])
-        sign(['game', 'blocks', 'dolls'][index % 3], 0.757, y + 0.201, z, 0.257, 0.137, 1, 0)
+        sign(['gameBox', 'blocksBox', 'dollsBox'][index % 3], .757, y + .182, z, .257, .254, 1, 0)
         if (i % 2) sign('toyPrice', 0.817, y, z, 0.167, 0.051, 1, 0)
       }
     }
@@ -474,7 +581,7 @@ export function stockRoom(parts, sign, glass, upper, classics, shop) {
           for (let k = 0; k < 5; k++) {
             const u = x + (k - 2) * 0.47
             box(u, y + 0.233, 8.095, 0.445, 0.399, 0.357, toyColors[(j + k) % 5])
-            sign(['dolls', 'blocks', 'game'][j % 3], u, y + 0.246, 7.911, 0.435, 0.217)
+            sign(['dollsBox', 'blocksBox', 'gameBox'][j % 3], u, y + .233, 7.911, .435, .374)
           }
       } else if (section === 1 || j === 0) {
         classics.row({
@@ -484,15 +591,19 @@ export function stockRoom(parts, sign, glass, upper, classics, shop) {
         continue
       } else {
         for (let k = 0; k < 8; k++) {
-          const u = x - 1.006 + k * 0.288
-          const loaf = section ? 0xb86525 : 0xe79a3b, before = parts.mark()
-          oval(u, y + 0.201, 8.109, 0.119, 0.218, 0.156, loaf, -0.535)
-          for (let m = -1; m <= 1; m++)
-            oval(u, y + 0.161 + m * 0.057, 7.96 + m * 0.016, 0.074, 0.012, 0.019, 0xffc87b, 0, 0.21)
+          const u = x - 1.006 + k * .288, before = parts.mark()
+          loaf(parts, u, y, section === 2, j * 8 + k)
           const pieces = parts.since(before)
           shop.offer(section ? 'darnitsky' : 'nareznoy', u, y + 0.03, 8.08, [0.24, 0.37, 0.3], { take: gone => parts.hide(pieces, gone) })
         }
-        box(x, y + 0.089, 7.87, 2.356, 0.105, 0.042, oak)
+        // Slatted bins with brass corner straps.
+        box(x, y + .289, 8.235, 2.38, .095, .122, wood, 0, -.45)
+        for (const h of [.055, .115]) box(x, y + h, 7.87, 2.356, .046, .035, h < .1 ? oak : 0xcc8c53)
+        for (let k = -2; k <= 2; k++) {
+          const u = x + k * .576
+          box(u, y + .103, 8.073, .024, .158, .401, wood)
+          box(u, y + .088, 7.85, .036, .127, .017, 0xb79759)
+        }
       }
       for (let k = -1; k <= 1; k++)
         sign(

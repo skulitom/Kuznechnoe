@@ -110,6 +110,10 @@ function stairs(parts, sign) {
   }
   box(8.662, rise * 0.5, start + 0.049, 1.53, rise, 0.104, 0xebd7ac)
   box(8.662, 0.525, start - 0.01, 1.53, 1.05, 0.023, 0xb78665)
+  box(8.662, .07, start - .018, 1.53, .14, .033, walnut)
+  box(8.662, 1.026, start - .022, 1.53, .066, .028, oak)
+  for (const y of [1.371, 1.84]) box(8.658, y, start - .015, 1.438, .455, .019, walnut)
+  for (const [x, w] of [[10.57, 1.806], [8.857, 1.53]]) box(x, 3.202, 8.477, w, x > 10 ? .55 : .474, .024, walnut)
   sign('stair', 8.658, 1.84, start - 0.028, 1.407, 0.43)
   sign('food', 8.658, 1.371, start - 0.028, 1.407, 0.43)
   sign('turn', 10.57, 3.202, 8.462, 1.776, 0.52)
@@ -120,6 +124,29 @@ function stairs(parts, sign) {
   box(10.68, rise + 0.294, start, 2.38, 0.041, 0.041, 0x554f4b)
   box(10.71, rise + 0.58, start - 0.05, 1.598, 0.414, 0.042, walnut)
   sign('way', 10.71, rise + 0.58, start - 0.074, 1.55, 0.38)
+}
+
+// Geraniums in earthenware pots, tucked between the blinds and sill edge.
+function geranium({ cylinder, produce }, x, petals) {
+  const d = .329
+  cylinder(x, .588, d, .061, .016, 0x813e26)
+  cylinder(x, .643, d, .05, .103, 0xb95d36)
+  cylinder(x, .692, d, .057, .024, 0xd48252)
+  cylinder(x, .705, d, .049, .005, 0x482f23)
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4
+    produce(x + .059 * Math.cos(a), .734 + .012 * (i % 4), d + .049 * Math.sin(a), .053, .016, .038,
+      [0x4a7136, 0x739342, 0x355d38][i % 3], -.57 * Math.sin(a), .63 * Math.cos(a))
+  }
+  for (const side of [-1, 1]) {
+    const y = .876 + side * .032
+    cylinder(x + side * .023, (y + .71) / 2, d, .004, y - .704, 0x456537, 0, -side * .27)
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.4
+      produce(x + side * .043 + .021 * Math.cos(a), y + i * .006, d + .018 * Math.sin(a),
+        .023, .022, .021, i < 3 ? petals : 0xff9280)
+    }
+  }
 }
 
 export function sunRoom(parts, sign, floor, upper) {
@@ -183,10 +210,24 @@ export function sunRoom(parts, sign, floor, upper) {
     box(x, 1.39, 0.223, w, 1.604, 0.044, 0xfff9dd)
     const shut = !upper && x !== 4.91
     box(x, 1.39, 0.25, w - 0.091, 1.51, 0.02, shut ? 0xcdbfa8 : 0xcae1de)
+    if (!shut) sign('pane', x, 1.39, .262, w - .09, 1.509, 0, 1)
     for (let j = 0; j < (shut ? 26 : 5); j++) box(x, 2.11 - j * 0.058, 0.263, w - 0.092, 0.048, 0.029, 0xe3d7bc)
     box(x, 0.549, 0.243, w + 0.201, 0.062, 0.263, ivory)
+    box(x, .508, .28, w + .11, .028, .143, 0xa39074)
     box(x, 1.39, 0.278, 0.055, 1.59, 0.044, ivory)
     box(x, 1.649, 0.28, w, 0.052, 0.046, ivory)
+    if (x !== 4.91) {
+      // White cast-iron radiators beneath the three exposed windows.
+      const n = upper ? 8 : 12
+      for (const y of [.154, .402]) box(x, y, .237, n * .078, .042, .063, 0xb7aa94)
+      for (let i = 0; i < n; i++) {
+        const u = x + (i - (n - 1) / 2) * .078
+        box(u, .278, .232, .055, .312, .114, 0xd6cdb4)
+        box(u, .278, .294, .041, .29, .025, ivory)
+      }
+      box(x + n * .039, .278, .226, .026, .319, .032, steel)
+      box(x + n * .039, .46, .226, .046, .042, .056, ivory)
+    }
     for (const side of [-1, 1])
       for (let i = 0; i < 5; i++)
         box(
@@ -203,9 +244,13 @@ export function sunRoom(parts, sign, floor, upper) {
     for (const d of [1.85, 4.2, 6.84]) {
       if (x > 8 && !upper && d > 3) continue
       const y = upper ? 2.611 : 2.674
-      box(x, y, d, 1.375, 0.073, 0.367, 0xaba9a0)
-      box(x, y - 0.04, d, 1.316, 0.025, 0.328, 0xfffde3)
-      for (let i = -5; i <= 5; i++) box(x + i * 0.117, y - 0.059, d, 0.012, 0.014, 0.306, 0xede8d2)
+      box(x, y, d, 1.375, .073, .367, 0xc2bfb3)
+      box(x, y - .04, d, 1.316, .015, .328, 0xa4a49b)
+      for (const k of [-1, 1]) {
+        box(x, y - .048, d + .078 * k, 1.273, .021, .121, 0xfffbd7)
+        box(x, y - .061, d + .078 * k, 1.241, .01, .061, 0xffffff)
+      }
+      for (let i = -5; i <= 5; i++) box(x + i * .117, y - .061, d, .012, .022, .312, 0xe3deca)
     }
   for (let i = 1; i < 14; i++) {
     const z = i * 0.6
@@ -240,6 +285,8 @@ export function installSunShop(scene, surface) {
       // The shelves behind the counter are the seller's to reach.
       const shop = !upper && stall(storey, 4.3), classics = shop && classicStock(storey, surface, parts, 'Солнышко')
       sunRoom(parts, sign, floor, upper)
+      geranium(parts, 2.32 - (upper ? .13 : .36), 0xc72e38)
+      geranium(parts, 7.424 + (upper ? .13 : .36), 0xd14261)
       yield
       if (!upper) stairs(parts, sign)
       yield

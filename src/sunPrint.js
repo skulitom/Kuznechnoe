@@ -1,7 +1,7 @@
 import { owlFront, petardFront } from './crackerArt.js'
 import { rocketPrint } from './rocketPrint.js'
 import { cards } from './classicRange.js'
-import { away } from './sheet.js'
+import { away, tools } from './sheet.js'
 
 // What each label says: name, colours, words, a smaller line, its motif, and whether it is a narrow one.
 const labels = [
@@ -24,7 +24,8 @@ const labels = [
   ['door', '#f5eed4', '#842920', 'ОТКРЫТО'],
   ['exit', '#267558', '#f9fff2', 'ВЫХОД'],
   ['badge', '#fff2c6', '#892431', 'Солнышко', '', 'sun'],
-  ['checkout', '#19433b', '#adffb0', '0.00 ₽'],
+  ['checkout', '#102622', '#9affbe', '0.00 ₽', 'СУММА'],
+  ['weight', '#102622', '#9affbe', '0.000 кг', 'МАССА'],
   ['hatch', '#753830', '#fff3d1', 'ПОДНЯТЬ  ↑'],
   ['freezer', '#146294', '#fffefe', 'Пельмени'],
   ['ginger', '#d99849', '#6e2d20', 'Пряники', 'ТУЛЬСКИЕ'],
@@ -48,13 +49,109 @@ const labels = [
   ].map(([bg, title], i) => ['sky' + i, bg, '#fff4a0', title, '', 'spark', true]),
 ]
 const boxes = [['petardBox', petardFront, 8, 338, 496], ['owlBox', owlFront, 360, 661, 496]]
+const toys = ['game', 'blocks', 'dolls']
 const rocketX = 1040, rocketY = 1536
 const places = Object.fromEntries([
   ...labels.map(([id, , , , , , narrow], i) => [id, [(i % 4) * 512 + 2, Math.floor(i / 4) * 128 + 2, (narrow ? 112 : 512) - 4, 124]]),
   ...boxes.map(([id, , x, w, h]) => [id, [x + 1, 1545, w - 2, h - 2]]),
   ['sleeve', [rocketX + 2, rocketY + 2, 380, 412]],
   ['cap', [rocketX + 2, rocketY + 426, 380, 76]],
+  ['veneer', [4, 1284, 1016, 248]],
+  ...toys.map((id, i) => [id + 'Box', [1032 + 340 * i, 1284, 332, 248]]),
+  ['pane', [1432, 1540, 612, 504]],
 ].map(([id, box]) => [id, box.map(v => v / 2048)]))
+
+function toyBox(g, id) {
+  const { rect, disc, text, shape } = tools(g)
+  const [, bg, fg, title, caption] = labels.find(([key]) => key === id)
+  const red = '#ca4932', gold = '#fab838', blue = '#1a8491', cream = '#fff1ca'
+  rect(0, 0, 340, 256, bg)
+  rect(8, 8, 324, 240, fg)
+  rect(12, 12, 316, 232, bg)
+  text(title, 170, 43, 'bold 52px Georgia', fg, 280)
+  text(caption, 170, 222, 'bold 23px Arial', fg, 265)
+  rect(12, 75, 316, 124, cream)
+  if (id === 'game') {
+    // A sailboat made of mosaic pegs.
+    const pattern = ['......1......', '.....21......', '....2213.....', '...222133....', '..22221333...', '1111111111111', '.11111111111.']
+    pattern.forEach((row, j) => [...row].forEach((c, i) => disc(50 + i * 20, 92 + j * 15, 7, ['#ebd1a4', blue, red, gold][Number(c) || 0])))
+  } else if (id === 'blocks') {
+    for (const [i, letter] of [...'АБВ'].entries()) {
+      const x = 53 + 80 * i, y = i === 1 ? 92 : 107
+      rect(x + 6, y + 6, 71, 71, '#8b583d')
+      rect(x, y, 71, 71, [blue, gold, red][i])
+      text(letter, x + 36, y + 39, 'bold 62px Georgia', cream, 59)
+    }
+  } else {
+    for (const side of [-1, 0, 1]) {
+      const x = 170 + 83 * side, y = side ? 132 : 119
+      shape([blue, red, gold][side + 1], [x, y], [x - 38, 193], [x + 38, 193])
+      disc(x, y - 5, 32, '#80412a')
+      disc(x, y, 26, '#ffcea2')
+      for (const k of [-1, 1]) disc(x + 10 * k, y, 3, '#55221d')
+      disc(x, y + 12, 6, red, 3)
+      disc(x, 173, 5, cream)
+    }
+  }
+}
+
+// The lip and worktop share one length of walnut veneer. The thin pale
+// streaks follow the cut through the grain, even as it bends round a knot.
+function counterTop(g) {
+  g.save()
+  g.translate(0, 1280)
+  g.beginPath()
+  g.rect(0, 0, 1024, 256)
+  g.clip()
+  g.fillStyle = '#92573b'
+  g.fillRect(0, 0, 1024, 256)
+  for (let i = 0; i < 280; i++) {
+    g.strokeStyle = i % 3 ? '#ffcb8126' : '#34181346'
+    g.lineWidth = 1 + Math.cos(i * 3.8) * .9
+    g.beginPath()
+    for (let x = 0; x <= 1024; x += 8) {
+      const bend = 16 * Math.exp(-(((x - 267) / 80) ** 2 + ((i - 90) / 43) ** 2))
+      g.lineTo(x, i - 12 + Math.sin(x * .008 + i * .048) * 4 + Math.sin(i * 7 + x * .034) + bend)
+    }
+    g.stroke()
+  }
+  g.restore()
+}
+
+// Daylight diffused through the patterned glass, with a soft shadow under
+// the blind and a pair of broad reflections from the fluorescent fittings.
+function windowPane(g) {
+  g.save()
+  g.translate(1428, 1536)
+  g.beginPath()
+  g.rect(0, 0, 620, 512)
+  g.clip()
+  const sky = g.createLinearGradient(0, 0, 0, 512)
+  for (const [at, color] of [[0, '#6a8788'], [.2, '#b5d5da'], [.48, '#e9f3ea'], [.8, '#b0c8bd'], [1, '#819b99']])
+    sky.addColorStop(at, color)
+  g.fillStyle = sky
+  g.fillRect(0, 0, 620, 512)
+  for (const x of [130, 355]) {
+    const glow = g.createLinearGradient(x, 190, x + 108, 235)
+    glow.addColorStop(0, '#ffffff00')
+    glow.addColorStop(1, '#ffffff5e')
+    g.fillStyle = glow
+    g.beginPath()
+    g.moveTo(x, 0)
+    g.lineTo(x + 190, 0)
+    g.lineTo(x - 62, 512)
+    g.lineTo(x - 252, 512)
+    g.fill()
+  }
+  const edge = g.createLinearGradient(0, 0, 620, 0)
+  edge.addColorStop(0, '#2c4b5591')
+  edge.addColorStop(.08, '#2c4b5500')
+  edge.addColorStop(.92, '#2c4b5500')
+  edge.addColorStop(1, '#2c4b5591')
+  g.fillStyle = edge
+  g.fillRect(0, 0, 620, 512)
+  g.restore()
+}
 
 // Artwork shared by the fascia boards, price cards and product wrappers.
 export function shopPrint(surface) {
@@ -71,6 +168,21 @@ export function shopPrint(surface) {
       g.clip()
       g.fillStyle = bg
       g.fillRect(0, 0, w, 128)
+      if (id === 'checkout' || id === 'weight') {
+        g.fillStyle = '#9affbe18'
+        for (let i = 0; i < 32; i++) g.fillRect(0, i * 4, w, 1)
+        g.fillStyle = fg
+        g.shadowColor = fg
+        g.shadowBlur = 7
+        g.font = 'bold 26px Arial'
+        g.fillText(sub, 24, 50)
+        g.fillRect(24, 76, 13, 13)
+        g.font = 'bold 80px monospace'
+        g.textAlign = 'right'
+        g.fillText(title, w - 27, 93, 317)
+        g.restore()
+        return
+      }
       const path = (color, px, py, r, points = 0) => {
         g.fillStyle = color
         g.beginPath()
@@ -142,6 +254,14 @@ export function shopPrint(surface) {
       g.restore()
     }
     for (const each of labels) print(...each)
+    counterTop(g)
+    toys.forEach((id, i) => {
+      g.save()
+      g.translate(1028 + 340 * i, 1280)
+      toyBox(g, id)
+      g.restore()
+    })
+    windowPane(g)
     for (const [, draw, x, w, h] of boxes) draw(g, x, 1544, w, h)
     // The rockets share their print with the ones in the player's hands.
     g.save()
@@ -151,6 +271,7 @@ export function shopPrint(surface) {
   })
   return parts => {
     const sign = (id, x, y, d, w, h, nx = 0, nd = -1) => parts.label(map, x, y, d, w, h, nx, nd, places[id])
+    sign.top = (l, r, y, near, far) => parts.panel(map, [[l, y, near], [r, y, near], [r, y, far], [l, y, far]], places.veneer)
     sign.wrap = (id, rows) => parts.sheet(map, rows, { uv: places[id], closed: true })
     return sign
   }
