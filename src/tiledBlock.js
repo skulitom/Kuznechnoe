@@ -8,7 +8,7 @@ import {
 
 // 4 Novostroyek, the white tiled block with a brown band up every staircase.
 // The openings are real holes in one surface. Behind each is either a painted
-// window, set back in the wall, or a room that can be walked into. The ends of
+// window, set back in the wall, or a room that can be walked into. The walls of
 // 7 and 8 Gagarina are tiled the same way and use the same artwork.
 const { abs, min, max, floor, sin } = Math
 const half = joint / 2
@@ -70,6 +70,28 @@ export function tiledBlock({ scene, surface, Batch }) {
       mark(stains[pick(u, n, stains.length)], left - 0.09, right + 0.09, sill - 0.75, sill - 0.03, 0.005)
     }
     return { quad, lay, pick, mark, upright, cheeks, glass, drips }
+  }
+
+  // Long walls of 7 and 8 Gagarina use the same small tiles, reveals and
+  // windows as the ends.
+  function panels(data) {
+    const { lay, pick, cheeks, glass, drips, mark, upright } = tools(data)
+    const tile = (l, r, lo, hi, colour) => lay(mosaic, [mosaicSize, mosaicSize], colour, l, r, lo, hi)
+    function window(hole) {
+      const { left, right, sill, head, u, n } = hole
+      cheeks(hole, reveal, pale)
+      const cells = right - left > 1.8 ? paneCells.triple : paneCells.sash
+      glass(cells, pick(u, n + .94, cells.length), left, right, sill, head, -reveal)
+      data.box(u, sill - .021, .005, right - left + .13, .042, .26, metal)
+      drips(hole)
+    }
+    function seal(l, r, y) {
+      mark(sealantCells[pick(l, y, 2)], l, r, y - .14, y + .14, .005)
+    }
+    function seam(u, lo, hi) {
+      upright(sealantCells[pick(u, lo, 2)], u - .12, u + .12, lo, hi, .006)
+    }
+    return { tile, window, seal, seam }
   }
 
   // One end of 7 or 8 Gagarina, up to the roof. The joints have been smeared
@@ -318,5 +340,5 @@ export function tiledBlock({ scene, surface, Batch }) {
     paint.renderOrder = 1
     fill(paint.material)
   }
-  return { wall, end, finish }
+  return { wall, end, panels, finish }
 }
