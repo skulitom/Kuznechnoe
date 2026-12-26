@@ -329,6 +329,8 @@ ChatGPT Sound generated the leaves brushing clothing in audio/brush.mp3
 and the two layers of sliding boots in audio/glide.mp3. Five short
 leaf contacts vary with the thickness of the bush. The continuous
 slide blends fine ice crystals with a lower scrape under the sole.
+ChatGPT Sound generated the shallow splashes and trickling water
+combined in audio/puddle.mp3 for steps and impacts in puddles.
 ChatGPT Sound generated the source effects for audio/deck.mp3.
 Separate key presses and releases, opening and closing the lid and
 sliding a cassette into place follow the hands on the player.

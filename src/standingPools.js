@@ -17,21 +17,37 @@ export function standingPools(season) {
     sites.push({ x, y: level(x, z), z, dx: (c - a) / length, dz: (d - b) / length, long, wide, level })
   }
 
-  function ripple({ x, y, z }, strength = 1) {
-    if (season.value?.z || !(strength > 0)) return false
+  function radius({ x, y, z }) {
+    if (season.value?.z) return Infinity
     for (const p of sites) {
       const u = x - p.x, v = z - p.z
       if (Math.abs(u) > p.long + .2 || Math.abs(v) > p.long + .2) continue
       // Include the damp fringe. The shader trims the ripples to the
       // actual waterline, which shifts with the rain.
-      if (Math.hypot((u * p.dx + v * p.dz) / p.long, (u * p.dz - v * p.dx) / p.wide) > 1.1) continue
+      const r = Math.hypot((u * p.dx + v * p.dz) / p.long, (u * p.dz - v * p.dx) / p.wide)
+      if (r > 1.1) continue
       if (y != null && Math.abs(y - p.level(x, z)) > .28) continue
-      if (ringCount.value === maxRings) rings.value.push(rings.value.shift())
-      else ringCount.value++
-      rings.value[ringCount.value - 1].set(x, z, 0, Math.min(1.5, strength))
-      return true
+      return r
     }
-    return false
+    return Infinity
+  }
+
+  // Match the waterline in standingWater. Sound also works with motion off,
+  // and a step on the damp rim alone shouldn't make a splash.
+  function wet(at, rain) {
+    const r = radius(at)
+    if (!Number.isFinite(r)) return false
+    const { x, z } = at
+    const edge = .1 * Math.sin(5.1 * x + 2 * Math.sin(3.7 * z)) + .07 * Math.sin(9.3 * z - 6.1 * x) + .03 * Math.sin(31 * x + 23 * z)
+    return r + edge + .08 - (rain ? .19 : 0) < .84
+  }
+
+  function ripple(at, strength = 1) {
+    if (!(strength > 0) || !Number.isFinite(radius(at))) return false
+    if (ringCount.value === maxRings) rings.value.push(rings.value.shift())
+    else ringCount.value++
+    rings.value[ringCount.value - 1].set(at.x, at.z, 0, Math.min(1.5, strength))
+    return true
   }
 
   function step(dt, enabled) {
@@ -47,7 +63,7 @@ export function standingPools(season) {
     return true
   }
 
-  const pools = { add, ripple, step, sites, rings, ringCount }
+  const pools = { add, ripple, wet, step, sites, rings, ringCount }
   bySeason.set(season, pools)
   return pools
 }

@@ -46,6 +46,26 @@ test('the water follows terrain folds between vertices and the weather reaches i
   }
 })
 
+test('the splash follows the waterline even without ripples and never reaches a floor above', () => {
+  const season = { value: { z: 0 } }, pools = standingPools(season)
+  pools.add(() => 0, (x, z) => [x, z], 1, .4, .06)
+  const middle = { x: 0, y: 0, z: 0 }
+  assert.ok(pools.wet(middle, false))
+  assert.ok(!pools.wet({ ...middle, y: 2 }, true))
+  assert.ok(!pools.wet({ ...middle, z: .62 }, true))
+  assert.ok(Array.from({ length: 101 }, (_, i) => ({ ...middle, x: i / 100 }))
+    .some(at => pools.wet(at, true) && !pools.wet(at, false)))
+  assert.equal(pools.ringCount.value, 0)
+  const splashes = []
+  const impacts = itemReactions({ puddles: pools }, undefined, (at, hard) => splashes.push(hard))
+  impacts.landing({ k: 'ball' }, middle, .2)
+  impacts.landing({ k: 'ball', w: true }, middle, .25)
+  season.value.z = 1
+  assert.ok(!pools.wet(middle, true))
+  impacts.landing({ k: 'ball' }, middle, .3)
+  assert.deepEqual(splashes, [.2])
+})
+
 test('a wet foot or a thrown object sends travelling rings across the same draped hollow', () => {
   const season = { value: { z: 0 } }, sky = { season, overcast: {} }
   const pools = standingPools(season)

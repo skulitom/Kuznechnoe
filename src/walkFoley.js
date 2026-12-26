@@ -50,6 +50,7 @@ const slots = {
   tracks: [contacts * trackRows.length, stride, contactLength],
   underfoot: [contacts, stride, contactLength],
   brush: [brushes, brushStride, brushLength],
+  puddle: [contacts, stride, contactLength],
   glide: [1, 0, iceLoop.offset + iceLoop.duration],
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
   doors: [doorTakes * doorRows.length, doorStride, doorLength],
@@ -118,6 +119,10 @@ export function walkFoley(read, random = Math.random) {
     brush() {
       ask('brush')
       return pick('brush', 'brush', 0, brushes)
+    },
+    puddle() {
+      ask('puddle')
+      return pick('puddle', 'puddle', 0, contacts) ?? this.contact('wet')
     },
     glide() {
       ask('glide')

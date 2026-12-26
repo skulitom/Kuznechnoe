@@ -16,7 +16,7 @@ export function stirPerches(list, event) {
 
 // Local and shared throws use the same impact points. Copy the coordinates
 // now: the flight sampler reuses its scratch point at the next bounce.
-export function itemReactions(world, self = () => 0) {
+export function itemReactions(world, self = () => 0, splashInPool) {
   function alert(kind, { x, y, z }, radius, by) {
     if (!world) return
     const event = { kind, x, y, z, radius }
@@ -40,8 +40,8 @@ export function itemReactions(world, self = () => 0) {
     },
     snow: at => alert('impact', at, 2, at.by),
     squirt: at => alert('impact', at, 1.2, at.by),
-    landing({ k, g, by }, at, hard) {
-      world?.puddles?.ripple(at, .45 + .65 * hard)
+    landing({ k, g, by, w }, at, hard) {
+      if (world?.puddles?.ripple(at, .45 + .65 * hard) && !w) splashInPool?.(at, hard)
       if (g) alert('blast', at, 9, by)
       else if (k === 'samolyotik' || k === 'tetrad' || food(k)?.kind === 'wrapper') alert('paper', at, 1.8, by)
       // Hens peck at bread thrown into the yard and dogs go after meat.

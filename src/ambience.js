@@ -372,7 +372,7 @@ export function capSound(context, valve) {
   return buffer
 }
 
-export function walkAmbience(data, state, notify, earHeight = () => 0, ground = footing(data)) {
+export function walkAmbience(data, state, notify, earHeight = () => 0, ground = footing(data), pools) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data), humsAt = humMap(data)
   const tracks = new Map()
@@ -942,7 +942,17 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   const firstSteps = () => stage.stock((state.season === 3 ? ['concrete', 'tile', 'boards'] : ['asphalt', 'grass', 'earth', 'litter']).map(surface => stepOf(surface, 0)))
   // Echo from the space around the feet.
   const echoes = { concrete: ['stairs', .5], tile: ['hall', .3], carriage: ['hall', .18], boards: ['hall', .14] }
-  function dryStep(surface, pace, landing, inside, crouched, nearby) {
+  function splashInPool(at, strength) {
+    if (!active || state.mode !== 'walk' || !pools?.wet(at, raining(state.weather))) return
+    const dx = at.x - state.x, dz = at.z - state.z, distance = Math.hypot(dx, dz)
+    const level = (.025 + .065 * clamp(strength)) * clamp(1 - distance / 14) ** 2
+    if (level < .002) return
+    playEffect(foley.puddle(), 'wet0', () => wetStep(context, 0), {
+      level, rate: .94 + .14 * Math.random(),
+      pan: .7 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1, distance),
+    })
+  }
+  function dryStep(surface, pace, landing, inside, crouched, nearby, at) {
     // A friend's foot never advances our stride or delays our own sound.
     if (!nearby && context.currentTime < nextStep) return
     const contact = foley.contact(surface)
@@ -968,10 +978,11 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       stage.play(contact.buffer, { ...step, offset: contact.offset, duration: contact.duration,
         dull: Math.min(step.dull, surface === 'litter' ? 3600 : surface === 'leaves' && raining(state.weather) ? 2400 : clearEars) })
     } else stage.play(stage.sound(...stepOf(surface, take)), step)
-    if (!inside && raining(state.weather) && splashes(surface)) {
-      const wet = foley.contact('wet'), splashTake = take % 3
+    const rain = raining(state.weather), pool = !inside && at && pools?.wet(at, rain)
+    if (pool || (!inside && rain && splashes(surface))) {
+      const wet = pool ? foley.puddle() : foley.contact('wet'), splashTake = take % 3
       // A run kicks more water sideways than a careful step.
-      const splash = landing ? .75 : Math.min(.75, .28 + .06 * pace)
+      const splash = pool ? Math.min(1, .6 + .08 * pace) : landing ? .75 : Math.min(.75, .28 + .06 * pace)
       if (wet) stage.play(wet.buffer, { ...step, offset: wet.offset, duration: wet.duration, level: level * splash })
       else stage.play(stage.sound('wet' + splashTake, () => wetStep(context, splashTake)), { ...step, level: level * splash })
     }
@@ -1010,7 +1021,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     if (!footsteps || at.gain < .01) return
     const crouched = friend.crouch > .3
     if (surface === 'ice' && iceStep(pace, landing, crouched, at)) return
-    if (surface !== 'snow' && surface !== 'ice') return dryStep(surface, pace, landing, !!there, crouched, at)
+    if (surface !== 'snow' && surface !== 'ice') return dryStep(surface, pace, landing, !!there, crouched, at, !friend.roof && friend)
     // The local snow track has a moving pan and gain. Share only its recording.
     const track = tracks.get('snow')
     if (!track) return void load('snow')
@@ -1074,7 +1085,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         pan: side, to: -side, rate: .86 + .2 * Math.random(), dull: state.season === 3 ? 2700 : 7400,
       })
     }
-    if (surface !== 'snow' && surface !== 'ice') return dryStep(surface, pace, landing, inside, state.crouch > .3)
+    if (surface !== 'snow' && surface !== 'ice') return dryStep(surface, pace, landing, inside, state.crouch > .3, null,
+      !roof && { x: state.x, z: state.z, y: stand?.level })
     const track = tracks.get('snow')
     if (!track?.buffer) return
     underfoot = 'snow'
@@ -1457,6 +1469,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     update,
     loudness,
     footfall,
+    splashInPool,
     nearby,
     snowEffect,
     rattle,

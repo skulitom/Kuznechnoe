@@ -3646,7 +3646,7 @@ async function start() {
     soundButton()
     if (muted !== undefined && !menuOpen())
       tell(sign([muted ? VolumeX : Volume2], muted ? tr('Звуки игры выключены', 'Game sounds off') : tr('Звуки игры включены', 'Game sounds on')), 1400)
-  }, () => walkEye() + s.jump, underfoot)
+  }, () => walkEye() + s.jump, underfoot, world?.puddles)
   climbs = climbLog({ s, player, bag })
   climbing = climbPlay({ s, player, sound: ambience.climb, hint, strain, hand: lastHand,
     live() {
@@ -3686,7 +3686,7 @@ async function start() {
   })
   outage = powerCut({ state: s, reduced, send: (left, age) => friends.dark(left, age) })
   const rooms = world && drawnRooms(world.surfaces)
-  const reactions = itemReactions(world, () => friends.slot)
+  const reactions = itemReactions(world, () => friends.slot, ambience.splashInPool)
   snow = snowPlay(s, player, ambience.snowEffect, reduced, rooms, reactions.snow)
   if (world) spray = sprayPaint({
     s, player, view: world.spray, surfaces: world.surfaces, found: new Set(),

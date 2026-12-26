@@ -155,6 +155,7 @@ const { leaves: fallen } = clips('underfoot', ['leaves'], contacts, stride, cont
 recorded.leaves = [...fallen, ...recorded.litter]
 clips('meal', mealRows, mouthfuls, mealStride, mealLength, .13)
 clips('brush', ['leaves on sleeves'], brushes, brushStride, brushLength, .06)
+clips('puddle', ['shallow splash'], contacts, stride, contactLength, .035)
 const glide = decode('glide', 1)
 const from = Math.round(iceLoop.offset * rate), to = from + Math.round(iceLoop.duration * rate)
 assert.equal(glide.length, from + to)
