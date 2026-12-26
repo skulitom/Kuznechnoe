@@ -3,11 +3,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { Scene } from 'three'
+import { installCanvas } from './pageParts.mjs'
 import { badges, chapters, collected, goals, riddles, sealed } from '../src/badges.js'
 import { albumCats, cats, visitors } from '../src/cats.js'
 import { hiders } from '../src/hiders.js'
 import { layOut, notes } from '../src/notePlan.js'
 import { hangsBy, nextStrip, posterOf, posters, sheetHalf, spotOn, stripAt, tornOff, within } from '../src/posterPlan.js'
+import { postersView } from '../src/posterView.js'
 import { posterPlay, tearing } from '../src/posterPlay.js'
 import { signs } from '../src/pals.js'
 import { album, pocket, rumours } from '../src/pocket.js'
@@ -31,6 +34,22 @@ function reader(p, far = 1.2, more = {}) {
   s.pitch = atan2(feet + eyeHeight(s) - p.y, far)
   return { s, feet }
 }
+
+test('only the nearby landing poster appears on the first frame after painting', t => {
+  installCanvas()
+  globalThis.Image = class { complete = true }
+  t.after(() => { delete globalThis.Image; delete globalThis.document; delete globalThis.Path2D })
+  const landing = posterOf('Ugolyok'), { s } = reader(landing)
+  for (const still of [false, true]) {
+    const scene = new Scene(), update = postersView(scene, still)
+    const visible = () => posters.filter((_, i) => scene.children[i]?.visible)
+    for (let i = 0; !scene.children.length && i < posters.length; i++) update(s)
+    assert.deepEqual(visible().map(p => p.name), [landing.name])
+    const street = posterOf('Volt')
+    update(reader(street).s)
+    assert.ok(visible().includes(street) && !visible().includes(landing))
+  }
+})
 
 test('every missing cat has one poster in two languages, a long way from where it sits', () => {
   assert.deepEqual(posters.map(p => p.name).sort(), hiders.map(c => c.name).sort())

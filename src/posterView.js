@@ -134,13 +134,16 @@ export function postersView(scene, still) {
     const canvas = Object.assign(document.createElement('canvas'), { width: wide * across, height: high * down })
     g = canvas.getContext('2d')
   }
-  function show() {
+  const nearby = (poster, x, z) => hypot(poster.x - x, poster.z - z) < (poster.indoors ? 26 : 55)
+  function show(x, z) {
     map = Object.assign(new CanvasTexture(g.canvas), { colorSpace: SRGBColorSpace, anisotropy: 8, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter })
     const outside = new MeshLambertMaterial({ map, alphaTest: .5 }), inside = new MeshBasicMaterial({ map, alphaTest: .5, color: 0xe8e6e0 })
     // Put up after the town is finished, they still need the light of the hour and the torch.
     outside.userData.streetObjects = outside.userData.late = true
     meshes = posters.map((poster, i) => {
       const mesh = new Mesh(sheet(poster, i), poster.indoors ? inside : outside)
+      // The visibility pass ran before these meshes existed.
+      mesh.visible = nearby(poster, x, z)
       scene.add(mesh)
       return mesh
     })
@@ -148,7 +151,7 @@ export function postersView(scene, still) {
   return function update({ x, z, mode, petted, heard, taken }) {
     let near = false
     posters.forEach((poster, i) => {
-      const seen = hypot(poster.x - x, poster.z - z) < (poster.indoors ? 26 : 55)
+      const seen = nearby(poster, x, z)
       near ||= seen
       if (meshes) meshes[i].visible = seen
     })
@@ -163,6 +166,6 @@ export function postersView(scene, still) {
       if (map) map.needsUpdate = true
       if (!still) break
     }
-    if (!map && drawn.every(Boolean)) show()
+    if (!map && drawn.every(Boolean)) show(x, z)
   }
 }
