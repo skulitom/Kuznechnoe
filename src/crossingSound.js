@@ -26,6 +26,8 @@ const x = (gate.u + .95) * c + gate.verge * s
 const z = (gate.u + .95) * s - gate.verge * c
 
 export function crossingBells(context, stage, state) {
+  const sample = ['crossingBell', () => bell(context)]
+  let prepared = false
   const posts = [-1, 1].map(side => ({
     x: crossing.x + side * x, z: crossing.z + side * z, rate: 1 + side * .012,
   }))
@@ -39,16 +41,22 @@ export function crossingBells(context, stage, state) {
         continue
       }
       nearby = true
+      if (!prepared) {
+        // Use the pause before the first strike reaches the listener.
+        stage.stock([sample])
+        prepared = true
+      }
       // One blow per change of light, heard a little later across the road.
       // Use the signal clock directly so no timer keeps ringing on pause.
       const heard = seconds - distance / 343, beat = Math.floor(2 * heard)
-      if (post.last === beat) continue
+      post.last ??= Math.floor(2 * seconds) - 1
+      if (beat <= post.last) continue
       post.last = beat
       if (heard - beat / 2 > .125) continue
       const level = .12 * fade(distance, 165) / (1 + distance / 26)
       const pan = .82 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(2, distance)
       const dull = 1050 + 9400 * Math.exp(-distance / 57)
-      stage.play(stage.sound('crossingBell', () => bell(context)), {
+      stage.play(stage.sound(...sample), {
         level: level * (.18 + .82 * outside), pan, rate: post.rate, dull: 420 * (dull / 420) ** outside,
       })
     }

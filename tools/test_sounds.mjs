@@ -450,7 +450,7 @@ test('a bell by the near gate arrives first and fades out before the next street
   const post = crossing.x + (gate.u + .95) * c + gate.verge * s
   const listener = { x: post - 2, z: crossing.z + (gate.u + .95) * s - gate.verge * c, yaw: 0 }
   const strikes = []
-  const signal = crossingBells(context, { sound() {}, play: (_, mix) => strikes.push(mix) }, listener)
+  const signal = crossingBells(context, { stock() {}, sound() {}, play: (_, mix) => strikes.push(mix) }, listener)
   signal(true, .015)
   assert.equal(strikes.length, 1)
   signal(true, .14)

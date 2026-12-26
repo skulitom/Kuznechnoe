@@ -60,6 +60,7 @@ import { crossingYard } from './crossingYard.js'
 import { railBend } from './railBend.js'
 import { sidingDetails } from './railFootpath.js'
 import { levelCrossing } from './levelCrossing.js'
+import { railSignals } from './railSignals.js'
 import { bufferStops } from './bufferStops.js'
 import { avenue } from './avenue.js'
 import { oldGroves, oldTrees } from './oldTrees.js'
@@ -370,6 +371,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   await breathe()
   const updateTrain = buildPlatform({ frame, H, roof, scene, assets, apron, rod, cable, solid, plants, Batch, surface, season })
   railway.crossing = levelCrossing({ scene, reduced, data, frame, H, rod, cable, solid, tops, apron, asphalt, roads, gravel, plants })
+  railway.entrances = railSignals({ scene, route: railway.route, H, frame, rod, plants, reduced })
   for (const [path, width] of yardTracks)
     strip(width > 2 ? downhill : footway, path, width, 0.059, 0xb29c82, 3.48)
   pioneerGreen({
