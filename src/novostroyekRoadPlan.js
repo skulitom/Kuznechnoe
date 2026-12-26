@@ -82,7 +82,10 @@ export const poles = [
 export const poleSpot = ([s, off]) => { const [x, z, a] = road.spot(s, off); return [x, z, a + PI] }
 
 // ----- Signs. `ahead` faces people coming from the east. -----
-export const crossingSigns = [[367, -6.6], [356.5, 6.9]].map(([s, off]) => { const [x, z, a] = road.spot(s, off); return { x, z, a: a + (off < 0 ? PI / 2 : -PI / 2) } })
+// Only on the opposite verge. Keep the wrought town lettering on the
+// Rovnoye island in clear view from the approach across the zebra.
+const [postX, postZ, bearing] = road.spot(367, -6.6)
+export const crossingSigns = [{ x: postX, z: postZ, a: bearing + PI / 2 }]
 export const prioritySigns = [[1447, 7.6, true], [367, 12.4, false]].map(([s, off, ahead]) => { const [x, z, a] = road.spot(s, off); return { x, z, a: a + (ahead ? PI / 2 : -PI / 2) } })
 export const stopSign = (([x, z, a]) => ({ x, z, a: a + PI / 2 }))(road.spot(349, -8.2))
 

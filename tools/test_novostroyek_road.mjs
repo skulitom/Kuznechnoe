@@ -43,6 +43,12 @@ test('the drawn line follows the mapped street', () => {
   assert.deepEqual([piece[0], piece.at(-1)].map((p) => Math.round(road.along(...p)[0])), [100, 400])
 })
 
+test('only the far side of the Rovnoye crossing has a pedestrian sign', () => {
+  assert.equal(crossingSigns.length, 1)
+  const [x, z, bearing] = road.spot(367, -6.6)
+  assert.deepEqual(crossingSigns[0], { x, z, a: bearing + Math.PI / 2 })
+})
+
 test('lines, shoulders and signs lie where the road can carry them', () => {
   for (const [from, to, off, wide] of [...solidLines, ...brokenLines]) assert.ok(from < to && from >= 0 && to <= shoreStart && Math.abs(off) + wide / 2 < coatWidth / 2, [from, to, off])
   // Along each edge and the middle a solid and a broken line never run on top of each other.
