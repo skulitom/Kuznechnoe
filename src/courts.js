@@ -326,14 +326,16 @@ export function courts(scene, assets, rod, steps) {
 
     if (id === sad) {
       box(L / 2, eaves - 0.232, 0.107, L, 0.118, 0.311, 0xd5b68b)
-      for (const u of end ? [L / 2] : [L * 0.22, L * 0.51, L * 0.809]) {
-        box(u, eaves + 0.48, -0.948, 1.24, 0.878, 0.267, 0x918375)
-        box(u, eaves + 0.536, -0.793, 0.719, 0.57, 0.051, 0x443e38)
-        for (let j = 0; j < 9; j++) {
-          const arch = (k, z) =>
-            local(u - 0.766 + (1.532 * k) / 9, eaves + 0.747 + 0.32 * Math.sin((k * Math.PI) / 9), z)
-          solid.face([arch(j, -0.57), arch(j + 1, -0.57), arch(j + 1, -3.1), arch(j, -3.1)], 0x786d64)
-        }
+      // The stone cheeks seen above the cornice in 186259 have sloping
+      // flashing at the foot. Carry them back into the hip, closing the sides.
+      for (const u of end ? [L / 2] : [L * .24, L * .508, L * .76]) {
+        const lintel = eaves + 1.06
+        box(u, eaves + .545, -1.98, 1.31, 1.01, 2.46, 0x8b7b67)
+        box(u, lintel, -1.98, 1.46, .112, 2.63, 0x66625e)
+        box(u, lintel - .058, -.687, 1.45, .122, .084, 0x8d8980)
+        box(u, eaves + .64, -.746, .744, .566, .06, 0x403b35)
+        for (let i = 0; i < 5; i++) box(u, eaves + .422 + .108 * i, -.703, .73, .045, .065, 0x68625b)
+        box(u, eaves + .288, -.75, 1.46, .081, .34, 0x61584e)
       }
       if (!stair) {
         box(L / 2, 3.62, 0.009, L, 6.18, 0.014, 0xcf965a)
@@ -346,8 +348,8 @@ export function courts(scene, assets, rod, steps) {
         pipe(0.249)
       }
       if (stair) {
-        // Use one homography for the plaster, masking only the lower
-        // right-hand corner where a parked car covers the last doorway.
+        // Use the original ochre plaster up to the obstruction on
+        // the right. The car hid the bottom half of two windows there.
         const sample = photoPlane([236, 270], [1402, 408], [1402, 705], [236, 724])
         const patch = (s0, t0, s1, t1) =>
           art.add(
@@ -362,23 +364,53 @@ export function courts(scene, assets, rod, steps) {
           )
         patch(0, 0, 1, 0.71)
         patch(0, 0.71, 0.657, 1)
-        for (let j = 0; j < 4; j++)
-          wall(
-            7,
-            rect(688, 398, 744, 500),
-            L * (0.657 + (j * 0.343) / 4),
-            (L * 0.343) / 4,
-            0.17,
-            eaves - 0.17 - (eaves - 0.34) * 0.71,
-            0.022,
-          )
+        // Fill from the two intact piers, at their original scale. Keep
+        // joints behind the new frames and door, not through the glass.
+        const pier = (l, r, h) => wall(7, rect(932, 569, 995, 692), l, r - l, .17, h, .039)
+        pier(8.66, 11.04, 2.83)
+        pier(18.28, 21.2, 2.72)
+        // Continue the last two sills with the corresponding intact pair
+        // from the middle bays, using the same perspective correction.
+        art.add((s, t) => local(21.2 + s * (L - 21.2), 2.11 - 1.94 * t, .041), (s, t) => {
+          const u = 12.84 + (21.2 + s * (L - 21.2) - 22.62) * (16.43 - 12.84) / (25.85 - 22.62)
+          const [x, y] = sample(u / L, 1 - 1.94 * (1 - t) / (eaves - .34))
+          return [1536 + x, 2880 + y]
+        }, 10, 4)
+        const ivory = 0xd9d3c4
+        function sash(u, y, w, h, x, t, r, b) {
+          wall(7, rect(x, t, r, b), u - w / 2, w, y, y + h, .065, 2, 2, [.5, .49, .87, .9])
+          for (const k of [-1, 1]) box(u + k * w / 2, y + h / 2, .069, .052, h, .082, ivory)
+          box(u, y + h, .057, w + .087, .07, .096, ivory)
+          box(u, y - .038, .139, w + .278, .072, .266, ivory)
+          box(u, y - .124, .083, w + .127, .107, .164, 0xbba67f)
+        }
+        // The two single lights and the different fanlights follow the photo.
+        for (const [u, w, x, t, r, b] of [
+          [2.37, 1.085, 350, 326, 407, 420], [6.35, 1.055, 572, 354, 618, 437],
+          [9.63, 1.056, 734, 373, 774, 449], [12.8, 1.085, 874, 385, 911, 462],
+          [16.42, 1.035, 1020, 400, 1052, 470], [19.63, 1, 1136, 415, 1162, 477],
+          [22.58, 1.05, 1234, 423, 1261, 488], [25.8, 1.023, 1332, 434, 1355, 495],
+        ]) sash(u, 4.69, w, 1.455, x, t, r, b)
+        for (const u of [12.84, 22.62]) sash(u, 1.37, 1.045, 1.42, 878, 571, 913, 646)
+        for (const u of [16.43, 25.85]) sash(u, 1.37, 1.045, 1.42, 1020, 574, 1051, 646)
+        // Brown shutters either side of the blue shop signs.
+        wall(7, rect(352, 554, 417, 661), 1.69, 1.435, .14, 2.96, .044)
+        for (const [u, w, bottom, top] of [[2.41, 1.435, .14, 2.96], [6.36, 1.115, 1.36, 2.97]]) {
+          for (const k of [-1, 1]) box(u + k * w / 2, (bottom + top) / 2, .085, .063, top - bottom, .129, 0x40332c)
+          box(u, top, .106, w + .16, .118, .182, 0x49372c)
+          box(u, bottom, .092, w + .079, .069, .126, metal)
+          for (let h = bottom + .11; h < top - .051; h += .095)
+            box(u, h, .067, w - .054, .016, .048, 0x3e312c)
+        }
         for (const [i, u] of [2.41, 9.61, 19.83].entries()) {
           const y = max(0.065, at(u, 1.15) + 0.06)
           terrace(u, 0, 1.92, 2.96)
           if (i > 0) {
             box(u, y + 1.032, 0.076, 1.32, 2.12, 0.105, 0x673b2c)
             box(u, y + 1.039, 0.133, 1.135, 2.056, 0.03, 0x492a25)
-            box(u + 0.41, y + 1, 0.167, 0.05, 0.145, 0.064, 0xc0b997)
+            for (const h of [.93, 1.14]) tube([u + .419, y + h, .13], [u + .419, y + h, .264], .021, 0x9d8868)
+            tube([u + .419, y + .93, .264], [u + .419, y + 1.14, .264], .022, 0xb69e78)
+            for (const h of [.38, 1.79]) box(u - .549, y + h, .156, .059, .149, .046, metal)
           }
           const top = i === 0 ? 3.09 : 2.58
           for (let j = 0; j < 8; j++) {
@@ -387,10 +419,20 @@ export function courts(scene, assets, rod, steps) {
             solid.face([point(j, 0), point(j, 1), point(j + 1, 1), point(j + 1, 0)], i ? 0x60543f : 0x824a27)
             rod(point(j, 1), point(j + 1, 1), 0.032, metal)
           }
-          for (const v of [u - 1, u + 1]) tube([v, top - 0.846, 0.04], [v, top - 0.22, 1], 0.026)
+          for (const v of [u - 1, u + 1]) {
+            tube([v, top, .015], [v, top - .214, 1], .029)
+            tube([v, top - .85, .053], [v, top, .053], .028)
+            const bracket = j => [v, top - .858 + .666 * Math.sin(j * Math.PI / 12), .922 - .866 * Math.cos(j * Math.PI / 12)]
+            for (let j = 0; j < 6; j++) tube(bracket(j), bracket(j + 1), .021)
+          }
+          tube([u - 1, top - .214, 1], [u + 1, top - .214, 1], .026)
           shadow(u, top, 2.44, 1.45)
         }
-        tube([0.04, 3.35, 0.18], [L - 0.04, 3.35, 0.18], 0.034, 0xdbccad)
+        tube([4.64, 3.35, .18], [20.55, 3.35, .18], .034, 0xdbccad)
+        for (const x of [4.64, 8.71, 18.7]) {
+          tube([x, .4, .18], [x, 3.35, .18], .029, 0xc6ae81)
+          for (const h of [.71, 2.81]) box(x, h, .103, .089, .042, .198, metal)
+        }
         pipe(L - 0.12)
       } else {
         for (let i = 0; i < (end ? 2 : 8); i++)
