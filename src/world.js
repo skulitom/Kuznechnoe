@@ -1,4 +1,3 @@
-import { eyeHeight } from './walk.js'
 import { sceneOutput } from './sceneOutput.js'
 import { slimText } from './shaderText.js'
 import { fireworkView } from './fireworkView.js'
@@ -10,7 +9,7 @@ import { toyView } from './toyView.js'
 import { fishView } from './fishView.js'
 import { rodId } from './fishPlan.js'
 import { heldItem } from './pocket.js'
-import { away, isSled } from './sledPlan.js'
+import { isSled } from './sledPlan.js'
 import { ropeView, tautView } from './ropeView.js'
 import { sledView } from './sledView.js'
 import { pineStems } from './undergrowth.js'
@@ -36,8 +35,6 @@ import { heavyView } from './heavyView.js'
 import { beaconView } from './beacons.js'
 import { drawnGround, groundSheets, surfaces } from './surfaces.js'
 import { partySize } from './partyPlayers.js'
-import { tremor } from './quarry.js'
-import { seatView } from './seating.js'
 import { televisions } from './television.js'
 import { monitorGlass } from './computer.js'
 import { atmosphere, lightScene, mistOver, outdoorMaterials, skyUpdates } from './atmosphere.js'
@@ -92,8 +89,6 @@ import { waterField, waterLevels } from './swimming.js'
 import { findPond } from './forestPondPlan.js'
 import { waterLilies } from './waterLilies.js'
 import * as mat from './railMat.js'
-import { openAir } from './openAir.js'
-import { raining } from './conditions.js'
 import { railReeds, reedPlots, wetWood } from './railReedPlan.js'
 import { creekStones, creekWood, groveBox } from './creekWood.js'
 import { homeWood } from './homeWood.js'
@@ -143,6 +138,7 @@ import { campLogs, hearthView } from './hearthView.js'
 import { cairns } from './cairns.js'
 import { cairnRadius, tops } from './summitPlan.js'
 import { thickets } from './thickets.js'
+import { worldCamera, screenQueries } from './worldCamera.js'
 import { wildlifeScene } from './wildlifeScene.js'
 import { betweenHouses } from './flowerHeads.js'
 import { underRoof } from './birdPlan.js'
@@ -201,7 +197,7 @@ import { farHills } from './farHills.js'
 import { gradeTower } from './waterTowerPlan.js'
 import { gradePowerHouse } from './powerHousePlan.js'
 import { outcrop } from './outcrop.js'
-import { sampler, sky, turf, plantForest, water, clamp, verges } from './landscape.js'
+import { sampler, sky, turf, plantForest, water, verges } from './landscape.js'
 import { closer, swayed } from './climbTrees.js'
 import { town, paintWith } from './model.js'
 import { paintShop, stagePaint } from './paintShop.js'
@@ -781,40 +777,12 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (change) await changePrograms(renderer, scene, camera, change)
     return land
   })
-  const view = new T.Vector3(),
-    projected = new T.Vector3()
-  const raycaster = new T.Raycaster()
   // A small signed distance tolerance keeps a ground-level camera off the lake bed.
   const eye = (x, z) => rockFloor(x, z, crags.level(x, z, H(x, z))) + 2.12
-  function point(x, z, h = 0) {
-    return project(x, H(x, z) + h, z)
-  }
-  function project(x, y, z) {
-    projected.set(x, y, z).project(camera)
-    return [((projected.x + 1) * innerWidth) / 2, ((1 - projected.y) * innerHeight) / 2, projected.z]
-  }
-  function groundAt(x, y) {
-    raycaster.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 }, camera)
-    const r = raycaster.ray
-    const p = new T.Vector3()
-    for (let d = 0.5; d < 4300; d += Math.max(1, d * 0.018)) {
-      r.at(d, p)
-      if (p.y <= H(p.x, p.z)) {
-        let lo = d - Math.max(1, d * 0.018),
-          hi = d
-        for (let i = 0; i < 10; i++) {
-          const m = (lo + hi) / 2
-          r.at(m, p)
-          if (p.y > H(p.x, p.z)) lo = m
-          else hi = m
-        }
-        return [p.x, p.z]
-      }
-    }
-  }
+  const lens = worldCamera(camera, { H, floor, eye, treeAt: climbs.treeAt, cats, reduced })
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
   const figure = slot => visitors.find(({ userData }) => userData.slot === slot && userData.fists)
-  let showWave, showSore, showStrip, showPoints, showSplash, showToys, showLines, showSled, showGrip, showWash, showClimb, showRopes, showTaut, unrolling, hugged = {}, stampWild, burned, drawnAt = 0, rush = 0
+  let showWave, showSore, showStrip, showPoints, showSplash, showToys, showLines, showSled, showGrip, showWash, showClimb, showRopes, showTaut, unrolling, stampWild, burned, drawnAt = 0
   // Shade that stays while the walker is in one square, and that of berries and mushrooms, which come and go.
   function stampStill(press) {
     stampWild?.(press)
@@ -826,12 +794,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   }
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
   let streetView
-  // What is seen at a spot on the screen, or in the middle of the view.
-  function sight(at) {
-    const from = camera.position.clone()
-    const way = new T.Vector3(at ? at.x / innerWidth * 2 - 1 : 0, at ? 1 - at.y / innerHeight * 2 : 0, .5).unproject(camera).sub(from).normalize()
-    return { from, way, distance: distance(from, way.clone().add(from)) }
-  }
+  const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
   const budget = frameBudget(sharpest())
   let tick = 0, drawnTick = 0, movingWindows = false, frameTime
   if (!software) requestAnimationFrame(function count(time) {
@@ -840,17 +803,17 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     requestAnimationFrame(count)
   })
   // The panorama comparison supplies only the camera state and time.
-  function render(state, time, {
-    player, walkSurface = floor, slot, others = [], things,
-    blast, shells, crackers, poppers,
-    gathered, drifting, meals, hearth, finds,
-    snow, snowmen, angels, sledding, treads, points, heavy, toys, ropes, belaying, loose,
-  } = {}) {
+  function render(state, time, features = {}) {
+    const {
+      player, walkSurface = floor, slot, others = [], things, shells, crackers, poppers,
+      gathered, drifting, hearth, finds, snow, snowmen, angels, sledding, treads,
+      points, heavy, toys, ropes, belaying, loose,
+    } = features
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, frameTime)) resize()
       drawnTick = tick
     }
-    const { x, z, yaw, pitch, r, mode } = state
+    const { x, z, r, mode } = state
     wind(time)
     breeze.value = reduced ? 0 : time
     flow.time = time
@@ -863,80 +826,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     needles.visible = !season.value.z
     needles.material.color.setRGB(1 + 2.2 * season.value.y, 1 + .35 * season.value.y, 1 - .55 * season.value.y)
     const at = state.target
-    let fov = mode === 'walk' ? (state.fov ?? 73) : (state.orbitFov ?? (innerWidth < 700 ? 62 : 46))
-    if (at) {
-      camera.position.set(...at.from)
-      view.set(...at.to)
-      fov = at.fov || 58
-    } else if (mode === 'walk') {
-      const height = walkSurface(x, z) + eyeHeight(state) + state.jump
-      camera.position.set(x, height, z)
-      view.set(
-        x - Math.sin(yaw) * Math.cos(pitch),
-        height - Math.sin(pitch),
-        z - Math.cos(yaw) * Math.cos(pitch),
-      )
-      seatView(state, camera.position, view)
-      // Whoever hangs on a tree moves with it in the wind.
-      const held = !reduced && state.climb?.limbs.some(l => l.bark) ? state.climb : null
-      if (held !== hugged.climb) hugged = { climb: held, tree: held && climbs.treeAt(held.x, held.z, 1.3) }
-      if (hugged.tree) {
-        const by = swayed(hugged.tree, height, time)
-        for (const at of [camera.position, view]) {
-          at.x += by.x
-          at.z += by.z
-        }
-      }
-    } else {
-      const height = H(x, z) + (state.lift || 0)
-      const X = x + Math.sin(yaw) * Math.cos(pitch) * r,
-        Z = z + Math.cos(yaw) * Math.cos(pitch) * r
-      camera.position.set(X, Math.max(eye(X, Z), height + Math.sin(pitch) * r), Z)
-      view.set(x, height, z)
-    }
-    fov = cats.draw(state, time, camera.position, view, fov, reduced, camera.aspect)
-    // The view opens a little with the speed.
-    rush += ((state.ride && mode === 'walk' && !reduced && !state.binoculars ? T.MathUtils.smoothstep(state.ride.speed, 3, 13) : 0) - rush) * Math.min(1, 5 * Math.max(0, Math.min(.1, time - drawnAt)))
-    if (rush > .002) fov += 6 * rush
-    else rush = 0
-    let near = mode === 'walk' ? 0.12 : Math.max(0.23, Math.min(4, r * 0.007))
-    if (mode === 'aerial' && !at && !shells?.length) {
-      // Rain and snow fill the air in front of the camera too.
-      const wet = raining(state.weather) || state.weather === 'snow', { x, y, z } = camera.position
-      near = Math.max(near, Math.min(wet ? .04 * (y - H(x, z)) : Infinity, openAir(camera.position, view, Math.tan(fov * Math.PI / 360), H, hearth?.around().some(f => f.lit) ? 80 : 38)))
-    }
-    if (fov !== camera.fov || camera.near !== near) {
-      camera.fov = fov
-      camera.near = near
-      camera.updateProjectionMatrix()
-    }
-    camera.lookAt(view)
-    if (state.ride?.last && mode === 'walk' && !at) {
-      // On an upright phone the friend in front would fill the picture.
-      const narrow = Math.max(0, Math.min(1, 2 * (1.05 - camera.aspect))), back = away + .1 * narrow, facing = state.seat?.yaw ?? state.yaw
-      camera.position.add({ x: Math.sin(facing) * back, y: .22 * narrow, z: Math.cos(facing) * back })
-    }
-    // Lean into a turn on the sled, and a little with the hill.
-    if (state.ride && mode === 'walk' && !reduced && !at) camera.rotateZ(.4 * state.ride.bank - .05 * state.ride.turn * Math.min(1, state.ride.speed / 5))
-    if (blast && mode === 'walk' && !reduced) {
-      const motion = tremor(blast)
-      if (motion) {
-        camera.translateX(motion.x)
-        camera.translateZ(motion.z)
-        camera.position.y += motion.y
-        // Binoculars would blow the same shake up out of all proportion.
-        const steady = Math.min(1, Math.sqrt(fov / 60))
-        camera.rotateY(steady * motion.yaw)
-        camera.rotateX(steady * motion.pitch)
-        camera.rotateZ(motion.roll)
-      }
-    }
-    for (const shaken of [snow, crackers, meals, player, belaying, loose]) {
-      const kick = mode === 'walk' && !reduced && shaken?.kick()
-      if (!kick) continue
-      camera.rotateX(kick.pitch)
-      camera.rotateZ(kick.roll)
-    }
+    lens.place(state, time, features)
     // On the sled the rope is in both hands, and those belong to the body.
     const wall = mode === 'walk' && !at ? state.climb : null, edge = mode === 'walk' && !at ? state.press : null
     showSnow(state, snow, !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot)
@@ -971,8 +861,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showGrip?.(hang, slot)
     const helping = mode === 'walk' && !at && !cats.petting ? state.help : null, guard = mode === 'walk' && !at && !cats.petting ? state.guard : null
     if (wall || edge || helping || guard) showClimb ??= climbView(scene)
-    showClimb?.(wall, edge, camera, slot, helping, wall && hugged.tree ? (x, y, z) => {
-      const by = swayed(hugged.tree, y, time), to = closer(hugged.tree, x, y, z)
+    showClimb?.(wall, edge, camera, slot, helping, wall && lens.tree ? (x, y, z) => {
+      const by = swayed(lens.tree, y, time), to = closer(lens.tree, x, y, z)
       return { x: by.x + to.x, z: by.z + to.z }
     } : null, guard)
     const marks = points?.marks ?? [], pointing = mode === 'walk' ? points?.hand : null
@@ -1311,7 +1201,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     reflect: () => lake.refresh(),
     // Birds on the water: again, but only where the water is in sight.
     // Snow that a sled has thrown up is still in the air.
-    get powdery() { return !!showSled?.lively || rush > 0 && rush < .999 },
+    get powdery() { return !!showSled?.lively || lens.changingFov },
     ripple(time) {
       if (software || time - rippled < (small ? 130 : 70)) return
       rippled = time
