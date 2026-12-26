@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { backyardObstacles, crowing, gateOf, gatePaths, gateWide, henYards, onBackyard, troddenEarth, watchdogs } from '../src/backyardPlan.js'
 import { footing } from '../src/footing.js'
+import { spruces } from '../src/almazPlan.js'
+import { toLine } from '../src/highway.js'
 import { crowIn, crowSlot, flock } from '../src/hens.js'
 import { kennels, patience } from '../src/watchdogs.js'
 import { livestock } from '../src/backyardLife.js'
@@ -86,6 +88,8 @@ test('each narrow yard track fits the open gate and reaches a lane on foot', () 
     const [path, width] = strip, y = runs[i]
     assert.ok(troddenEarth.includes(strip) && width < gateWide)
     assert.deepEqual(path[1], gateOf(y).at)
+    if (y.id === 'almaz') for (const [x, z, height] of spruces)
+      assert.ok(toLine(path, x, z) > width / 2 + height * .23, [x, z])
     assert.ok(roads.blocked(...path.at(-1), null, -.5), y.id)
     for (let k = 1; k < path.length; k++) {
       const [a, b] = path[k - 1], dx = path[k][0] - a, dz = path[k][1] - b

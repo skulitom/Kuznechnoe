@@ -95,8 +95,9 @@ const approaches = {
   south: [.84, [12.6, 56.9], [11, 56.2], [9.4, 54.9], [8.3, 53.1], [7.9, 51.8]],
   // Down the bank to Beryozovaya.
   gardens: [.79, [2055, 2668.9], [2055.6, 2670.5], [2056.9, 2673], [2058.6, 2674.8], [2060.3, 2677.3]],
-  // Between the two spruces on Second Line.
-  almaz: [.88, [-899.5, -2612.8], [-899.1, -2611.1], [-897.7, -2608.8], [-896.6, -2607.5], [-895.5, -2605.6]],
+  // Between the two spruces on Second Line. Stay west of the low
+  // boughs of the taller one until the turn down to the lane.
+  almaz: [.88, [-899.6, -2612.8], [-899.6, -2611.1], [-899.4, -2609.9], [-898.8, -2608.6], [-897.8, -2606.8], [-897.3, -2605.2]],
 }
 export const gatePaths = henYards.filter(y => y.w).map(y => {
   const [width, ...way] = approaches[y.id]
