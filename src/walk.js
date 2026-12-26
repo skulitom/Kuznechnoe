@@ -1568,7 +1568,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
     }
     if (reel) {
-      if (crouch || Math.hypot(right, back) > .2 || s.seat || s.hang || s.climb) reel = null
+      // Walking into a pull rides it all the way. Steer away to drop from the line.
+      const c = Math.cos(s.yaw), n = Math.sin(s.yaw), effort = Math.hypot(right, back)
+      const along = (right * c + back * n) * reel.dx + (back * c - right * n) * reel.dz
+      if (crouch || effort > .2 && along < .7 * reel.length * effort || s.seat || s.hang || s.climb) reel = null
       else {
         wind(dt, onFootfall)
         return true

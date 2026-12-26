@@ -4,7 +4,9 @@ import { pickerBlocks, pickerPlay, watchPost } from '../src/pickerPlan.js'
 import { dialId } from '../src/dialPlan.js'
 import { mapperId } from '../src/mapperPlan.js'
 import { goodMushrooms } from '../src/mushroomPlan.js'
-import { exchangeFace } from '../src/pickerView.js'
+import { hookId, wireId } from '../src/strandTools.js'
+import { foldRoom } from '../src/foldRoomPlan.js'
+import { exchangeFace, fieldSlip } from '../src/pickerView.js'
 import { toggleLanguage } from '../src/language.js'
 
 const visitor = (season, food, slot = 0) => {
@@ -76,4 +78,29 @@ test('the number of lit sockets follows the settings on both faceplates', () => 
   }
   assert.ok(text.includes('ЛИСИЧКА') && text.includes('CHANTERELLE'))
   assert.equal(paint.filter(c => c === '#ffb240').length, 12)
+})
+
+test('either tool in any season gets a bearing, then the pointer turns to its owner', () => {
+  for (const season of [0, 1, 2, 3]) for (const id of [hookId, wireId]) {
+    const { wait, pose } = walk(true), me = visitor(season, id)
+    wait(35, me)
+    assert.equal(pose.point, 1)
+    const at = pose.at, turn = Math.atan2(foldRoom.x - at.x, foldRoom.z - at.z)
+    assert.ok(Math.cos(pose.yaw - turn) > .9999)
+    wait(1, { ...me, foldOn: true })
+    assert.ok(Math.cos(pose.yaw - Math.PI / 2) > .9999)
+    assert.equal(me.food, id)
+  }
+})
+
+test('the two specimens and the changed field slip read in both languages', () => {
+  const text = []
+  const g = { beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillRect() {}, arc() {}, fill() {}, fillText(line) { text.push(line) } }
+  for (let i = 0; i < 2; i++) {
+    for (const id of [hookId, wireId]) for (const on of [true, false]) exchangeFace(g, 1, id, [1, 1, 1], on)
+    fieldSlip(g, 1, true)
+    toggleLanguage()
+  }
+  for (const word of ['ГРИБ СИДЯЧИЙ', 'BACKWARDS MOREL', 'ДОЖДЕВИК ПАРНЫЙ', 'A chair rang at 7:20.', 'В 7:20 звонил стул.'])
+    assert.ok(text.includes(word), word)
 })

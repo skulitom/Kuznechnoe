@@ -7,6 +7,8 @@ import { strandSites, wireEnds } from './strandSites.js'
 const { cos, sin, hypot, min, max } = Math
 const button = { ...foldButton, act: 'fold' }
 const targets = [...strandSites, button]
+const operatedBy = { latch: 'hook', anchor: 'hook', wire: 'wire' }
+const landing = site => site.powered ? foldRoom.balcony : foldRoom.y
 const wire = { kind: 'wire', from: wireEnds[0], to: wireEnds[1], wire: true }
 const between = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 const clamp = u => max(0, min(1, u))
@@ -43,18 +45,27 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
     if (site.act === 'latch') return feet() >= foldRoom.balcony - .12 && d <= 2.4
     return site.act === 'a' || site.act === 'b'
   }
+  function available(site) {
+    switch (site.act) {
+      case 'a': return !s.strandA && !s.strandPower
+      case 'b': return !s.strandB && !s.strandPower
+      case 'wire': return !s.strandPower
+      case 'latch': return !s.strandLatch
+      case 'anchor':
+        return (!site.powered || s.strandPower) &&
+          (hypot(site.land.x - s.x, site.land.z - s.z) >= .8 || Math.abs(feet() - landing(site)) >= .4)
+      case 'fold': return s.foldOpen
+    }
+  }
   function target() {
     if (!free() || !close()) return
     const kind = strandKind(s.food), from = start(), c = cos(s.pitch)
     let best, score = -1
     for (const site of targets) {
       const { act, x, y, z } = site, d = between(from, site)
-      if (act === 'fold' && !hand(site, d) || act === 'a' && (s.strandA || s.strandPower) ||
-          act === 'b' && (s.strandB || s.strandPower) || act === 'latch' && s.strandLatch ||
-          act === 'anchor' && (site.powered && !s.strandPower || hypot(site.land.x - s.x, site.land.z - s.z) < .8 && Math.abs(feet() - (site.powered ? foldRoom.balcony : foldRoom.y)) < .4) ||
-          act === 'wire' && s.strandPower) continue
+      if (!d || !available(site)) continue
       const touch = hand(site, d)
-      if (!touch && (kind !== (act === 'wire' ? 'wire' : act === 'latch' || act === 'anchor' ? 'hook' : null) || d > reach[kind])) continue
+      if (!touch && (!kind || kind !== operatedBy[act] || d > reach[kind])) continue
       const dot = (-(x - s.x) * sin(s.yaw) * c - (y - from.y) * sin(s.pitch) - (z - s.z) * cos(s.yaw) * c) / d
       if (dot < (touch ? .76 : cos(.067 + min(.26, .42 / d))) || dot <= score) continue
       if (traceStrand(from, site, player.snowBlocked, act === 'wire').to !== site) continue
@@ -68,11 +79,13 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
     if (site.act === 'b') s.strandB = true
     if (site.act === 'wire') s.strandWire = true
     if (site.act === 'latch') s.strandLatch = true
-    if (site.act === 'fold' && s.foldOpen) s.foldOn = !s.foldOn
+    if (site === button && s.foldOpen) s.foldOn = !s.foldOn
     if (site.act === 'anchor' && (!site.powered || s.strandPower))
-      player.reelTo(site.land, site.powered ? foldRoom.balcony : foldRoom.y)
+      player.reelTo(site.land, landing(site))
     sync()
-    sound('clunk', site, .55)
+    if (site === button) sound('upend', site)
+    else if (site.act === 'wire' || site.act === 'anchor') sound('membrane', site, .65)
+    else sound('clunk', site, .7)
     friends().moved(true)
   }
   function fire(expected) {
@@ -90,11 +103,12 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
     const duration = .16 + between(from, to) / 54
     shot = { kind, site, edge, to, age: 0, duration }
     s.cast = [to.x, to.y, to.z, 0, site?.act === 'wire' ? -2 : -1]
-    sound('toss', s, .8)
+    sound(kind === 'wire' ? 'unspool' : 'windIn', s)
     friends().moved(true)
     return true
   }
   function clear() {
+    if (!shot) return
     shot = s.cast = null
     friends().moved(true)
   }
@@ -115,7 +129,8 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
     const elapsed = shot.age - duration, hold = edge ? 1.2 : .24
     if (before < duration && elapsed >= 0) {
       if (site) hit(site)
-      else sound(edge ? 'buzz' : 'clunk', shot.to, edge ? .9 : .24)
+      else if (edge) sound('membrane', shot.to)
+      else sound('clunk', shot.to, .24)
     }
     if (player.reeling) shot.age = duration
     else if (elapsed > hold + duration * .65) clear()

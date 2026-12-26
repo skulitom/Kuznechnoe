@@ -12,6 +12,19 @@ function chime(wave, at, hertz, level, decay) {
   }
 }
 
+// A flexible filament unwinding. The two pitches cross, with a click at
+// the narrowest part. Reversing the movement winds it back up.
+function filament(w, r, reverse) {
+  let a = 0, b = 0
+  for (let i = 0; i < w.length; i++) {
+    const t = i / w.length, u = reverse ? 1 - t : t
+    a += tau * (174 + 1500 * u ** 3) / rate
+    b += tau * (246 + 640 * (1 - u) ** 2) / rate
+    w[i] = Math.sin(Math.PI * t) ** 1.6 * (.23 * Math.sin(a + .7 * Math.sin(2.7 * b)) + .18 * Math.sin(b))
+  }
+  strike(w, rate, r, { at: w.length / rate * (reverse ? .48 : .52), level: .4, modes: [[2100, 1, 135], [740, .45, 52]] })
+}
+
 // Small sounds of picking, eating and throwing. Level close by, and how far
 // away the sound can still be made out.
 const recipes = {
@@ -526,6 +539,23 @@ const recipes = {
   fuzz: { level: 0.03, reach: 7, seconds: 1.7, paint(w, r) {
     puff(w, rate, r, { at: 0, attack: 0.02, decay: 0.9, length: 1.66, hertz: 3600, q: 0.3, level: 0.6, rough: 0.35 })
     puff(w, rate, r, { at: 0, attack: 0.02, decay: 0.9, length: 1.66, hertz: 1100, q: 0.4, level: 0.35, rough: 0.35 })
+  } },
+  unspool: { level: .065, reach: 18, seconds: .31, paint: (w, r) => filament(w, r, false) },
+  windIn: { level: .072, reach: 18, seconds: .27, paint: (w, r) => filament(w, r, true) },
+  // The glass flexes, then the sound comes back along the line.
+  membrane: { level: .13, reach: 40, seconds: 1.2, paint(w, r) {
+    const modes = [[112, 1, 5], [253, .43, 8], [773, .24, 12], [1567, .13, 15]]
+    strike(w, rate, r, { at: .37, level: .45, modes, soft: .006 })
+    w.reverse()
+    strike(w, rate, r, { at: .004, level: .83, modes, soft: .002 })
+    grains(w, rate, r, { at: .81, length: .14, count: 15, low: 2300, high: 4150, level: .1, decay: 240 })
+  } },
+  // A wooden seat squeaks before the weight comes down.
+  upend: { level: .103, reach: 16, seconds: 1.14, paint(w, r) {
+    creak(w, rate, r, { at: .34, length: .73, from: 190, to: 36, hertz: [308, 856, 1730], level: .43 })
+    w.reverse()
+    for (const at of [.77, .794, .87])
+      strike(w, rate, r, { at, level: at === .77 ? .85 : .36, modes: [[147, 1, 35], [525, .32, 54], [1280, .2, 95]] })
   } },
 }
 // Until the cassette recording arrives, use the same springs in both directions.

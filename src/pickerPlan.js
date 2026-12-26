@@ -1,4 +1,6 @@
 import { dialId } from './dialPlan.js'
+import { strandKind } from './strandTools.js'
+import { foldRoom } from './foldRoomPlan.js'
 import { mapperId } from './mapperPlan.js'
 import { isMushroom, poisonous } from './mushroomPlan.js'
 
@@ -13,7 +15,7 @@ const roadside = station(589, -109, 2.05, stash, -1)
 const pond = station(560, -121.6, -1.26, [560, -135], 1)
 export const watchPost = season => season === 3 ? pond : roadside
 const instrument = (id, season) => (season === 0 || season === 3) && (id === dialId || id === mapperId)
-const accepts = (id, season) => isMushroom(id) && !poisonous(id) || instrument(id, season)
+const accepts = (id, season) => isMushroom(id) && !poisonous(id) || instrument(id, season) || !!strandKind(id)
 
 // The walkers' hands are already visible to everyone. Resolve simultaneous
 // offers in slot order, independent of which side of the walk draws the scene.
@@ -68,7 +70,9 @@ export function pickerPlay(ground, still = false) {
       age += dt
     }
     const turn = age >= 1.35, look = offer ?? visitor
-    const aim = turn ? at.turn : look ? atan2(look.x - at.x, look.z - at.z) : at.yaw
+    const face = look ? atan2(look.x - at.x, look.z - at.z) : at.yaw
+    const bearing = atan2(foldRoom.x - at.x, foldRoom.z - at.z)
+    const aim = !turn ? face : !strandKind(held) ? at.turn : s.foldOn ? face : bearing
     const diff = aim - pose.yaw, shift = still ? 1 : min(1, dt * 5)
     pose.yaw += atan2(sin(diff), cos(diff)) * shift
     pose.interest += (Number(!!look && !held) - pose.interest) * shift

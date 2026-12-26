@@ -3798,7 +3798,7 @@ async function start() {
     done: () => bag.unlock('snowman') })
   snow.men = snowmen
   s.pack = bag.pack
-  strands = onFoot() ? strandPlay({ s, player, eye: walkEye, friends: () => friends, sound: ambience.forage, reduced }) : null
+  strands = onFoot() ? strandPlay({ s, player, eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(tuesday), ...tapeSpots] })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,

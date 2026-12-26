@@ -89,6 +89,24 @@ test('a raised ring reels the walker over the deck, steering releases and power 
   assert.equal(s.jump, 0)
 })
 
+test('walking toward a ring while firing still carries the walker up', () => {
+  const { s, player, aim, fire, step } = visit()
+  s.strandWire = true
+  step(.01)
+  aim(site('anchor'), hookId)
+  assert.ok(fire(site('anchor')))
+  let tookHold = false
+  for (let i = 0; i < 100; i++) {
+    step(.02)
+    player.step(.02, 0, -1, false)
+    if (tookHold && !player.reeling) break
+    if (player.reeling) tookHold = true
+  }
+  assert.ok(tookHold)
+  assert.equal(player.surface(s.x, s.z), foldRoom.balcony)
+  assert.ok(Math.hypot(s.x - 423, s.z + 98.6) < .01)
+})
+
 test('both hand switches work independently, the high catch cannot be taken from below', () => {
   const host = visit(410, -99), guest = visit(444, -99)
   const left = sharedDoors(host.s), right = sharedDoors(guest.s)
