@@ -176,7 +176,7 @@ export function catPaths(homes) {
     }
     const path = new T.CatmullRomCurve3(points)
     // Sample per span so cats keep a steady pace even on the long links.
-    path.arcLengthDivisions = (points.length - 1) * 16
+    path.arcLengthDivisions = (points.length - 1) * 32
     const link = { from, to, path, surface, length: path.getLength(), users: 0 }
     for (const site of [from, to]) {
       if (!exits.has(site)) exits.set(site, [])

@@ -71,3 +71,39 @@ test('joining a walk gives each cat one starting place, even across several mess
   const progress = apart(cats.at(0), home)
   assert.ok(progress > 1 && progress < 4)
 })
+
+test('street cats brake smoothly at tight turns and rests, and walk through gentle bends', () => {
+  for (const fps of [30, 60, 120]) {
+    const cats = street(), s = { ...walker, x: 0, z: 0, season: 3, weather: 'snow', timeOfDay: 'night' }
+    cats.step(s, 0)
+    let last = cats.locations(), speeds = last.map(() => 0), crossed = false
+    for (let i = 0; i < 48 * fps; i++) {
+      cats.step(s, 1 / fps)
+      const now = cats.locations()
+      now.forEach((c, k) => {
+        const speed = fps * apart(c, last[k])
+        assert.ok(Math.abs(speed - speeds[k]) < 8 / fps, `${c.name} at ${fps} fps: ${speeds[k]} to ${speed}`)
+        speeds[k] = speed
+      })
+      if (apart(now[0], first.path.points.at(-1)) < .1) {
+        crossed = true
+        assert.ok(speeds[0] > .35, 'no pause at the forecourt')
+      }
+      last = now
+    }
+    assert.ok(crossed)
+  }
+})
+
+test('slow shared walks keep moving between rounded position updates', () => {
+  const cats = street()
+  for (let i = 0; i < 6 / dt; i++) {
+    if (i % 12 === 0) cats.hear([[...road(0), offPath + Math.round(10 * (home.x + .25 * i * dt)), offPath + Math.round(10 * home.z)]], guest, i === 0)
+    const last = cats.at(0)
+    cats.step(guest, dt, [], false)
+    if (i > 2 / dt) {
+      const pace = apart(last, cats.at(0)) / dt
+      assert.ok(pace > .15 && pace < .35, 'pace ' + pace)
+    }
+  }
+})

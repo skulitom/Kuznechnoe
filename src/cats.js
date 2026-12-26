@@ -77,6 +77,11 @@ const { clamp, damp, lerp } = T.MathUtils
 const besides = 1.02, behind = 1.95
 const crumb = 0.45, trot = 3
 
+// Average speed over this frame when braking at 2 m/s² to stop at the
+// destination. Limit the actual stride as well as the desired speed: damping
+// alone leaves most of a stride to take after reaching the last centimetre.
+const braking = (left, dt) => dt && left <= dt * dt ? left / dt : 2 * Math.sqrt(left) - dt
+
 // What every cat has in common: its poses, its character and its voice.
 function living(c, roll) {
   Object.assign(c, { nature: { ...natures[c.name] }, act: sit, said: 0, cry: null, hush: 1 + 4 * roll(), news: false,
@@ -212,14 +217,27 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
 
   // Prefer an unoccupied path other than the one just taken. A dead end
   // or a busy junction is a good place to sit and then double back.
+  const destination = () => direction > 0 ? link.to : link.from
+  const atHome = site => cats.some(cat => cat.name === site)
+  // Carry a stride through a gentle bend. At a fork, a sharp turn or a
+  // resting place, slow enough to plant the paws before changing direction.
+  function through() {
+    const site = destination(), routes = exits.get(site)
+    if (atHome(site) || routes.length !== 2) return false
+    const onward = routes[0] === link ? routes[1] : routes[0]
+    if (onward.users) return false
+    const forward = onward.from === site
+    onward.path.getTangentAt(forward ? 0 : 1, offset)
+    return (offset.x * Math.sin(c.heading) + offset.z * Math.cos(c.heading)) * (forward ? 1 : -1) > .65
+  }
   function arrive(lead) {
-    const site = direction > 0 ? link.to : link.from
+    const site = destination()
     const open = exits.get(site).filter(edge => !edge.users)
     link.users--
     const picked = open.length ? open[Math.floor(random() * open.length)] : link
     follow(next && exits.get(site).includes(next) ? next : picked, site)
     next = null
-    if (!open.length || cats.some(cat => cat.name === site)) {
+    if (!open.length || atHome(site)) {
       const seconds = 5 + random() * 9, more = 15 + random() * 22
       // Whoever has just been chased goes on around the corner.
       if (c.act !== dash) {
@@ -702,7 +720,7 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
 
   // Over open ground, from point to point. The caller says how fast at most.
   function roam(s, people, dt, petting, others, lead, hushed) {
-    let to = null, want = 0
+    let to = null, want = 0, stop = Infinity
     if (visit?.phase === 'with' && lead) keepCompany(others, dt, petting, hushed)
     let pose
     if (visit?.phase === 'hunt') {
@@ -717,16 +735,18 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     }
     if (led) {
       const lag = Math.hypot(led.x - c.x, led.z - c.z)
-      if (led.home && lag < .001) {
+      if (led.home && lag < 1e-7) {
         rest = led.still
         if (rest) speed = 0
         rejoin()
         return true
       }
       // Walk a little faster than the host's cat, never at the last moment.
-      if (led.home || lag > (led.still ? .12 : .05)) {
+      if (led.home || lag > (led.still ? .12 : .01)) {
         to = [led.x, led.z]
-        want = clamp(2.1 * lag, led.home ? 1.1 : .25, trot + .2)
+        // Even a creeping cat keeps moving between decimetre reports.
+        want = clamp(2.1 * lag, led.home ? 1.1 : 0, trot + .2)
+        if (led.home && led.still) stop = lag
       }
       rest = to ? 0 : Math.max(rest, .3)
       c.mood = c.act === dash ? -1 : led.home || c.act === stalk ? 0 : 1
@@ -748,7 +768,7 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
         }
         while (visit.way.length > 1 && Math.hypot(visit.way[0][0] - c.x, visit.way[0][1] - c.z) < .22) visit.way.shift()
         to = visit.way[0]
-        if (Math.hypot(to[0] - c.x, to[1] - c.z) < .012) {
+        if (Math.hypot(to[0] - c.x, to[1] - c.z) < 1e-7) {
           c.x = to[0]
           c.z = to[1]
           rest = .6
@@ -756,7 +776,7 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
           return true
         }
         want = visit.hurry ? 2.4 : 1.05
-        if (visit.way.length === 1) want = Math.min(want, .2 + 2 * Math.hypot(to[0] - c.x, to[1] - c.z))
+        if (visit.way.length === 1) stop = Math.hypot(to[0] - c.x, to[1] - c.z)
       }
       rest = to ? 0 : 1
       if (rest && visit.eyes && !petting) {
@@ -771,20 +791,23 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       if (visit.aside) {
         to = visit.aside
         want = 1.3
-        if (Math.hypot(to[0] - c.x, to[1] - c.z) < .08) to = visit.aside = null
+        stop = Math.hypot(to[0] - c.x, to[1] - c.z)
+        if (stop < .002) to = visit.aside = null
       } else if (visit.near && visit.round) {
-        const [next] = visit.round
-        if (Math.hypot(next[0] - c.x, next[1] - c.z) > (visit.round.length > 1 ? .16 : .03)) {
-          to = next
+        const round = visit.round, [next] = round
+        if (Math.hypot(next[0] - c.x, next[1] - c.z) < (round.length > 1 ? .16 : .002)) round.shift()
+        if (!round.length) visit.round = null
+        else {
+          to = round[0]
           want = .66
-        } else if (visit.round.shift() && !visit.round.length) visit.round = null
-        else to = visit.round[0]
-        want = to ? .66 : 0
+          if (round.length === 1) stop = Math.hypot(to[0] - c.x, to[1] - c.z)
+        }
       } else if (!visit.near) {
         to = way[0]
         // Straight up to the feet, but not into them.
         if (way.length === 1) {
-          const f = Math.max(0, d - besides + .02) / Math.max(.01, d)
+          stop = Math.max(0, d - besides + .001)
+          const f = stop / Math.max(.01, d)
           to = [c.x + (k.x - c.x) * f, c.z + (k.z - c.z) * f]
         }
         want = Math.min(trot, .5 + .8 * Math.max(0, d - besides), Math.max(.95, 1.25 * k.speed + .4 * (d - 1.6)))
@@ -792,13 +815,13 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       if (petting) to = null
       rest = to ? 0 : 1
     }
-    return tread(s, to, petting ? 0 : want, dt, petting, pose)
+    return tread(s, to, petting ? 0 : want, dt, petting, pose, stop)
   }
-  function tread(s, to, want, dt, petting, more) {
+  function tread(s, to, want, dt, petting, more, stop = Infinity) {
     const d = distance(s, c), facing = d < .33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z), look = wrap(facing - c.heading)
     const dx = to ? to[0] - c.x : 0, dz = to ? to[1] - c.z : 0, far = Math.hypot(dx, dz)
     // Seated, it shuffles round once somebody has gone behind its back.
-    const turn = far > .02 ? wrap(Math.atan2(dx, dz) - c.heading) : petting || (d < 6 && Math.abs(look) > 1 && c.lie < .1 && !c.wash) ? look : 0
+    const turn = far > 1e-7 ? wrap(Math.atan2(dx, dz) - c.heading) : petting || (d < 6 && Math.abs(look) > 1 && c.lie < .1 && !c.wash) ? look : 0
     const wasUp = c.rise > 0
     // Flat on the ground, but on its feet.
     const low = c.act === stalk && !petting
@@ -811,7 +834,7 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     const gaze = rest || low ? watch : .45 * watch + .55 * clamp(turn, -.56, .56), glancing = Math.abs(c.gaze - gaze) > .002
     c.gaze = damp(c.gaze, gaze, 9, dt)
     const target = rest ? 0 : want * smooth(c.rise, .34, .95) * (1 - smooth(Math.abs(turn), .4, 1.5)) * (1 - smooth(c.lie, 0, .3))
-    speed = petting ? 0 : damp(speed, target, rest ? 12 : 7, dt)
+    speed = petting ? 0 : Math.min(braking(stop, dt), damp(speed, target, rest ? 12 : 7, dt))
     if (rest && speed < .025) speed = 0
     const step = Math.min(far, speed * dt)
     if (step > 0) {
@@ -929,18 +952,31 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
       cruise * (1 + haste) * rhythm * smooth(c.rise, 0.34, 0.95) * (1 - smooth(Math.abs(turn), 0.24, 1.04))) * (1 - smooth(c.lie, 0, .3))
     speed = petting ? 0 : T.MathUtils.damp(speed, target, rest ? 12 : 8, dt)
     if (rest && speed < 0.025) speed = 0
-    const step = Math.min(ahead, remaining, speed * dt)
-    // Rotation also costs steps. The paws follow shorter arcs while
-    // turning in place, with different reaches on the inside and outside.
+    const stop = ahead < .6 && !running && !through() ? Math.min(ahead, remaining) : remaining
+    speed = Math.min(speed, braking(stop, dt))
+    let step = Math.min(ahead, remaining, speed * dt)
+    along += direction * step
+    remaining -= step
+    // Spend the rest of this frame on the next street. Clipping a stride
+    // to the junction made the paws and the body pause for a single frame.
+    if (ahead - step < 1e-7 && remaining >= 1e-7 && !rest) {
+      arrive(lead)
+      if (rest) speed = 0
+      else {
+        const extra = Math.min(remaining, speed * dt - step)
+        along += direction * extra
+        remaining -= extra
+        step += extra
+      }
+    }
     steps(step, rest ? 0 : pivot * turnRadius, dt)
     if (step > 0) {
-      along += direction * step
       link.path.getPointAt(along / link.length, offset)
       c.x = offset.x
       c.z = offset.z
       ground(step)
-      remaining -= step
-      if (remaining < 0.001) {
+      if (remaining < 1e-7) {
+        speed = 0
         remaining = 15 + random() * 22
         const seconds = 2.8 + random() * 5
         if (running) {
@@ -952,7 +988,6 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
         } else settle(seconds, lead)
       }
     }
-    if (ahead - step < 0.001 && !rest) arrive(lead)
     const sinks = footing(dt), posed = c.pose(dt, { rest, speed, petting })
     return sinks || posed || petting || wasUp || c.rise > 0 || glancing || Math.abs(pivot) > 0.001
   }
@@ -1129,7 +1164,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       if (here && moving) {
         const range = distance(s, c)
         if (range <= sight + 1) redraw = true
-        if (range < 8 && (c.stride > .02 || c.rise % 1) && (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw) > -0.5)
+        if (range < 8 + 8 * c.run && (c.stride > .02 || c.rise % 1) && (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw) > -0.5)
           closeMotion = true
       }
     }
