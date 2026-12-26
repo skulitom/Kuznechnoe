@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { printedToy, squaredPaper, discPrint, topPrint } from './toyPrint.js'
 import { block, gloss, merge, oval, part, plain, round, solid } from './foodParts.js'
 
 // Toys from the children's shop and the beach counter, as they are held. The
@@ -14,41 +15,69 @@ const mesh = (group, name, make, material) => {
 const tube = (points, radius, color, sides = 8) => part(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), 8 * points.length, radius, sides), color)
 const rod = (r, h, color, sides = 20) => part(new T.CylinderGeometry(r, r, h, sides), color)
 
-// A page of squared paper: two wings, folded under, and a keel to hold it by.
+// A single sheet folded into two dihedral wings, a keel and two tucked
+// flaps. The grid follows the paper, including the back of each fold.
 function samolyotik() {
-  const group = new T.Group(), nose = -.125, tail = .105
+  const group = new T.Group()
   mesh(group, 'plane', () => {
-    const tris = [], colors = [], paper = new T.Color(0xf4f6f8), fold = new T.Color(0xdfe6ee), line = new T.Color(0xb9cfe6)
-    const flat = (a, b, c, color) => { tris.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) colors.push(color.r, color.g, color.b) }
-    for (const s of [-1, 1]) {
-      const tip = [0, .034, nose], inner = [s * .005, .036, tail], outer = [s * .074, .046, tail], mid = [s * .03, .041, -.01]
-      flat(tip, inner, mid, paper)
-      flat(mid, inner, outer, paper)
-      flat(tip, mid, outer, fold)
-      flat(tip, [0, 0, .02], inner, fold)
-      flat([0, 0, .02], [0, .002, tail], inner, paper)
-      // The blue squares, a hair above the paper.
-      for (let k = 1; k < 7; k++) {
-        const z = nose + (tail - nose) * k / 7, w = .074 * k / 7, y = .034 + .0125 * k / 7 + .0004
-        flat([s * .004 * k / 7, y - .0104 * k / 7, z], [s * w, y, z], [s * w, y, z + .0011], line)
+    const positions = [], colors = [], uv = []
+    function fold(a, b, c, shade) {
+      for (const [x, y, z, u = x] of [a, b, c]) {
+        positions.push(x, y, z)
+        colors.push(shade, shade, shade)
+        uv.push(.5 + u / .154, 1 - (z + .125) / .23)
       }
     }
+    for (const s of [-1, 1]) {
+      const tip = [0, .034, -.125], root = [s * .005, .036, .105]
+      const edge = [s * .074, .046, .105], crease = [s * .065, .043, .105]
+      const keel = [s * .0005, .002, .105, s * -.029], throat = [s * .0004, 0, .02, s * -.032]
+      fold(tip, root, crease, 1)
+      fold(tip, crease, edge, .83)
+      fold(tip, throat, root, .67)
+      fold(throat, keel, root, .71)
+      const under = [s * .042, .034, .056, s * .074]
+      fold(tip, edge, under, .8)
+      fold(tip, under, [s * .005, .031, .066], .66)
+    }
     const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(tris, 3))
+    g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(tris.length / 3 * 2), 2))
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     g.computeVertexNormals()
     return g
-  }, plain()).position.y = .034
+  }, printedToy(squaredPaper, true)).position.y = .034
   return { group, hold: ['pinch', .024, .045], lips: new T.Vector3(0, .07, -.05), show() {} }
 }
-// An orange disc with rings on it.
+
 export const discColors = [0xf07f2c, 0xf9c23a]
 function tarelka() {
   const group = new T.Group(), r = .115
-  const disc = mesh(group, 'disc', () => solid([[-.018, r - .004], [-.02, r], [-.008, r + .0015], [0, r - .005], [.004, r * .84], [.0052, r * .8], [.0052, r * .62], [.0066, r * .6], [.0066, r * .3], [.0078, r * .28], [.0078, 0]].flatMap(([y, a], i, all) => i ? [[y, a]] : [all[1], [y, a]]),
-    (x, y, z) => { const a = Math.hypot(x, z) / r; return a > .79 && a < .86 || a > .28 && a < .4 ? discColors[1] : discColors[0] }, 48), gloss())
+  const disc = mesh(group, 'disc', () => {
+    const [orange, gold] = discColors
+    // Shallow moulded grip rings are part of the lip, with a hollow underside.
+    const profile = [[.004, 0], [.004, .084], [.001, .097], [-.003, .105], [-.009, .11],
+      [-.018, .111], [-.02, .113], [-.0195, .115], [-.016, .1165], [-.009, .116],
+      [-.004, .114], [0, .109]]
+    for (let i = 0; i < 5; i++) {
+      const y = .0016 + i * .0009, a = .103 - i * .004
+      profile.push([y, a + .001], [y + .001, a], [y + .0003, a - .001])
+    }
+    profile.push([.006, .084])
+    return solid(profile, (x, y, z) => {
+      const a = Math.hypot(x, z)
+      if (a > .0985 && a < .1 && y > .002) return gold
+      return y < -.005 && a < .113 ? 0xb5461d : orange
+    }, 64)
+  }, gloss())
   disc.position.set(.03 - r, .006, 0)
+  const face = mesh(group, 'swallow', () => {
+    const g = solid([[.006, .084], [.0068, .076], [.0075, .044], [.0078, 0]], 0xffffff, 64)
+    const { position: p, uv } = g.attributes
+    for (let i = 0; i < p.count; i++) uv.setXY(i, .5 + p.getX(i) / .168, .5 - p.getZ(i) / .168)
+    return g
+  }, printedToy(discPrint))
+  face.position.copy(disc.position)
   return { group, hold: ['plate'], lips: new T.Vector3(.03 - r, .02, 0), show() {} }
 }
 // The red doll that cannot be laid down.
@@ -71,16 +100,44 @@ function nevalyashka() {
   ]), gloss())
   return { group, hold: ['wrap', r + .003], lips: new T.Vector3(0, r, 0), show() {} }
 }
-// A tin top with stripes, standing on its point.
+// A pressed tin humming top with a rolled join, whistling vents and a
+// spiral plunger. The whole toy rotates about its steel foot in thingView.
 export const topTip = .012
 function yula() {
-  const group = new T.Group(), paint = [[.02, 0x2f75b8], [.036, 0xf0c23a], [.052, 0xd8443c], [.066, 0xf7f1e0], [.082, 0x4f9a63]]
-  mesh(group, 'top', () => merge([
-    solid([[0, 0], [.006, .003], [.014, .0045], [.02, .026], [.034, .0555], [.0415, .0665], [.046, .069], [.05, .0685], [.054, .0655], [.064, .052], [.076, .03], [.084, .009], [.088, .006]],
-      (x, y, z) => { const a = Math.hypot(x, z), hit = paint.find(([h]) => y <= h) ?? [0, 0x4f9a63]; return y > .034 && y < .0455 && a > .06 && Math.floor(Math.atan2(x, z) * 14 / PI) % 2 ? 0xf7f1e0 : y < .014 ? 0xc3c8cc : hit[1] }, 56),
-    rod(.0042, .046, 0xc3c8cc).translate(0, .108, 0), oval(0, .134, 0, .0105, .0095, .0105, 0xd8443c, undefined, .6),
-  ]), gloss()).position.set(-.034, .008 - .034, 0)
-  return { group, hold: ['plate'], lips: new T.Vector3(-.034, .1, 0), show() {} }
+  const group = new T.Group(), steel = 0xb1bdc1, shade = 0x586973
+  const tin = mesh(group, 'top', () => {
+    const g = solid([[.014, 0], [.014, .009], [.017, .02], [.024, .038], [.034, .0555],
+      [.0415, .0665], [.046, .0685], [.049, .0685], [.054, .0655], [.064, .052],
+      [.076, .03], [.082, .014], [.083, .009], [.083, 0]], 0xffffff, 64)
+    const { position: p, uv } = g.attributes
+    for (let i = 0; i < p.count; i++) uv.setY(i, .02 + (p.getY(i) - .014) / .069 * .96)
+    return g
+  }, printedToy(topPrint))
+  const hardware = mesh(group, 'plunger', () => {
+    const parts = [
+      solid([[0, 0], [.0007, .0024], [.005, .0035], [.011, .004], [.012, .008], [.015, .0095]], steel, 20),
+      solid([[.0455, .0683], [.046, .069], [.048, .069], [.049, .0684]], steel, 64),
+      solid([[.079, .015], [.082, .014], [.084, .012], [.0845, .009], [.088, .007], [.089, 0]], steel, 32),
+      rod(.0034, .042, shade, 16).translate(0, .108, 0),
+      solid([[.123, 0], [.123, .005], [.127, .006], [.13, .0115], [.134, .014], [.139, .0135],
+        [.142, .011], [.1435, .006], [.1435, 0]], 0xb62824, 28),
+      rod(.0035, .001, steel).translate(0, .1434, 0),
+    ]
+    for (const s of [-1, 1]) {
+      const spiral = Array.from({ length: 47 }, (_, i) => {
+        const a = i * PI / 6
+        return new T.Vector3(s * .0033 * cos(a), .088 + .0008 * i, s * .0033 * sin(a))
+      })
+      parts.push(part(new T.TubeGeometry(new T.CatmullRomCurve3(spiral), 54, .00085, 5), steel))
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = i * PI / 3
+      parts.push(oval(0, .0751, .0315, .007, .0009, .0023, 0x243136, [.5, 0, 0], .32).rotateY(a))
+    }
+    return merge(parts)
+  }, gloss())
+  hardware.position.copy(tin.position.set(-.006, -.026, 0))
+  return { group, hold: ['plate'], lips: new T.Vector3(-.006, .1, 0), show() {} }
 }
 // A little bottle of soapy water, and the ring on its stick.
 const ring = .0165, ringUp = .092
