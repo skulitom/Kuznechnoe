@@ -116,7 +116,7 @@ export function waterPlay({ s, player, offBy, free = () => true, sound = () => {
     inside = bathing
     water.tub = bathing || crowd().some(inTub)
     const sat = !!s.seat && onToilet({ x: s.x, y: s.seat.y, z: s.z, seatYaw: s.seat.yaw }) || crowd().some(onToilet)
-    if (sat && !water.sat) sound('lid', wc.middle)
+    if (sat && !water.sat) sound('seatLid', wc.middle)
     if (sat) water.used = true
     water.sat = sat
     water.chill = max(0, water.chill - dt)

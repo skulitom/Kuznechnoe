@@ -6,6 +6,7 @@ import { planCoordinates } from './plazas.js'
 // for the engraving, the interaction target and the start of the light.
 const mark = new Vector2(-9.4, 2.16)
 const [bx, bz] = ridgePoint(mark.x, mark.y)
+export const markAt = { x: bx, z: bz }
 const reach = 2.05
 const duration = 19
 

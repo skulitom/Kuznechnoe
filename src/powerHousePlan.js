@@ -1,3 +1,5 @@
+import { periods, skies } from './conditions.js'
+import { powered } from './powerCut.js'
 import { shopFloor } from './shopFloor.js'
 import { garageId } from './substationPlan.js'
 
@@ -176,8 +178,36 @@ export function useHouse(s, { act, n }) {
   else if (act === 'hang') s.dutyPhoneOpen = s.dutyDialOpen = s.dutyDialled = false
 }
 const moving = ['dutyPhoneSwing', 'dutyDialSwing', 'dutyPhoneOpen', 'dutyDialOpen', ...keys.map(key => key.at)]
+// With an aerial listening beside the telephone the line is not dead, and whoever lifts the receiver
+// is heard. Nobody speaks. There are short tones in three groups, over and over: as many as the
+// number of the season, of the time of day and of the weather that somebody has chosen.
+const beside = 4
+export const onLine = s => !!s.deck?.air && hypot(s.deck.x - phoneAt.x, s.deck.z - phoneAt.z) < beside && Math.abs(s.deck.y - phoneAt.y) < 2.5
+export const groups = s => [s.season + 1, max(0, periods.indexOf(s.timeOfDay)) + 1, max(0, skies.indexOf(s.weather)) + 1]
+function speak(s, dt, sound) {
+  const there = s.dutyPhoneOpen && s.dutyPhoneSwing === 1 && !s.dutyDialOpen && powered(s) && onLine(s)
+  if (!there) return void delete s.dutyLine
+  if (!s.dutyLine) {
+    s.dutyLine = { wait: 2.2, group: -1, left: 0, lit: 0 }
+    sound('pickup', phoneAt)
+  }
+  s.dutyCall = 0
+  const line = s.dutyLine
+  line.lit = max(0, line.lit - dt)
+  if ((line.wait -= dt) > 0) return
+  if (line.left > 0) {
+    sound('pip', phoneAt)
+    line.lit = 0.2
+    line.left--
+    line.wait += 0.42
+  } else {
+    line.group = (line.group + 1) % 3
+    line.left = groups(s)[line.group]
+    line.wait += line.group ? 0.9 : 2.4
+  }
+}
 // The dial runs round by itself and stops. Whoever leaves puts the receiver down.
-export function advanceHouse(s, dt, reduced, friends = []) {
+export function advanceHouse(s, dt, reduced, friends = [], sound = () => {}) {
   const before = moving.map(key => s[key]).join()
   if (s.dutyPhoneOpen && ![s, ...friends].some(p => hypot(p.x - phoneAt.x, p.z - phoneAt.z) < 3.2)) s.dutyPhoneOpen = false
   if (!s.dutyPhoneOpen) s.dutyDialOpen = s.dutyDialled = false
@@ -190,6 +220,7 @@ export function advanceHouse(s, dt, reduced, friends = []) {
   for (const { open, at } of keys) go(at, s[open], 12)
   // The number is dialled: it rings for a while, but there is nobody at the other end.
   if (s.dutyDialSwing === 1) { s.dutyDialOpen = false; s.dutyDialled = true; s.dutyCall = ringing }
+  speak(s, dt, sound)
   if (s.dutyCall) s.dutyCall = s.dutyPhoneOpen ? max(0, s.dutyCall - dt) : 0
   return before !== moving.map(key => s[key]).join()
 }
