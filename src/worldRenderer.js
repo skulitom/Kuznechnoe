@@ -26,6 +26,7 @@ export function worldRenderer(canvas) {
   // first frame. The site test asks for them, so a broken shader still fails before release.
   renderer.debug.checkShaderErrors = !import.meta.env?.PROD || !!window.checkShaders
   const gl = renderer.getContext(), software = onCPU(gl)
+  renderer.software = software
   quickSheets(gl)
   // Keep mipmaps, but avoid repeated texture samples on software drivers.
   if (software) renderer.capabilities.getMaxAnisotropy = () => 1

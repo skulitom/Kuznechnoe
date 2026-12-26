@@ -520,7 +520,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
         const dx = Math.max(0, left - x, x - right), dz = Math.max(0, back - z, z - front)
         const depth = Math.max(Math.hypot(dx, dz), center.distanceTo(camera.position) - radius) / camera.projectionMatrix.elements[5]
         // Radius in metres of a stone about a pixel and a half wide.
-        const limit = 1.6 * depth / Math.max(850, renderer.domElement.height)
+        const limit = 1.6 * depth / Math.max(renderer.software ? 320 : 850, renderer.domElement.height)
         let low = 0, high = total
         while (low < high) {
           const middle = (low + high) >> 1

@@ -158,8 +158,9 @@ export function edgeDetail(mesh, surface, distance, distant = surface, far = Inf
   const geo = mesh.geometry, full = geo.index
   mesh.onBeforeRender = (renderer, scene, camera) => {
     const near = (stand ?? mesh.boundingSphere).distanceToPoint(camera.position) / camera.projectionMatrix.elements[5]
-    const scale = Math.max(1, (renderer?.domElement.height ?? 0) / 1080)
-    geo.setIndex(near > far * scale ? distant : near > distance ? surface : full)
+    // A smaller software picture needs fewer facets for the same outline.
+    const scale = Math.max(renderer?.software ? .3 : 1, (renderer?.domElement.height ?? 0) / 1080)
+    geo.setIndex(near > far * scale ? distant : near > distance * Math.min(1, scale) ? surface : full)
   }
   mesh.onBeforeShadow = () => geo.setIndex(full)
 }
@@ -249,7 +250,8 @@ export function propMesh(geo, material, parts) {
     const depth = Math.max(mesh.boundingSphere.distanceToPoint(camera.position),
       Math.sqrt(dx * dx + dz * dz)) / camera.projectionMatrix.elements[5]
     geo.setIndex(depth > endRange ? open : near)
-    const limit = depth < 95 ? 0 : depth / Math.max(850, renderer.domElement.height)
+    const pixels = Math.max(renderer.software ? 320 : 850, renderer.domElement.height)
+    const limit = depth < (renderer.software ? 30 : 95) ? 0 : depth / pixels
     let i = 0
     while (i < sizes.length && sizes[i] >= limit) i++
     mesh.count = i ? counts[i - 1] : 0

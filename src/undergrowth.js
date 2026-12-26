@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { gridIndex } from './cellMeshes.js'
 import { frond } from './plantAtlas.js'
 import { hillGarden } from './lookout.js'
 import { switchClearing } from './rockShip.js'
@@ -411,5 +412,13 @@ export function ferns(scene, sprouts, season, rand, ground) {
     }
   }
   leaves.receiveShadow = true
+  // Keep the bent silhouette using two sections when a software view
+  // cannot resolve the seven bends of a distant frond.
+  const full = blade.index, far = gridIndex(blade, 4)
+  leaves.onBeforeRender = (renderer, _, camera) => {
+    const small = renderer.software && leaves.boundingSphere?.distanceToPoint(camera.position) > 60 * camera.projectionMatrix.elements[5]
+    blade.setIndex(small ? far : full)
+  }
+  leaves.onBeforeShadow = () => blade.setIndex(full)
   scene.add(leaves)
 }

@@ -413,6 +413,15 @@ test('prop subdivision preserves every transform and edge detail returns for zoo
   mesh.computeBoundingSphere()
   edgeDetail(mesh, sides, 100)
   const camera = new T.PerspectiveCamera(72)
+  const software = { software: true, domElement: { height: 396 } }
+  camera.position.z = 85
+  mesh.onBeforeRender(software, null, camera)
+  assert.equal(geo.index, sides)
+  mesh.onBeforeRender({ domElement: software.domElement }, null, camera)
+  assert.equal(geo.index, full, 'hardware retains its normal detail threshold')
+  camera.position.z = 12
+  mesh.onBeforeRender(software, null, camera)
+  assert.equal(geo.index, full, 'nearby detail is unchanged')
   camera.position.z = 240
   mesh.onBeforeRender(null, null, camera)
   assert.equal(geo.index, sides)
@@ -441,6 +450,13 @@ test('a distant prop cell retains spans and colour pairs and restores fittings f
     mesh.onBeforeRender(renderer, null, camera)
     return mesh.count
   }
+  assert.equal(draw(100, 90), 3)
+  renderer.software = true
+  renderer.domElement.height = 396
+  assert.equal(draw(100, 90), 2)
+  assert.equal(draw(100, 20), 3)
+  renderer.software = false
+  renderer.domElement.height = 720
   assert.equal(draw(400, 90), 2)
   assert.equal(draw(400, 20), 3)
   assert.equal(draw(6000, 90), 1)
