@@ -41,7 +41,7 @@ import { trackTexture } from './lakeWinter.js'
 import { snowView } from './snowView.js'
 import { sandPrintView } from './sandPrints.js'
 import { angelView } from './angelView.js'
-import { stepAhead } from './stepAhead.js'
+import { stepAhead, walkGround } from './stepAhead.js'
 import { snowmanView } from './snowmanView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
@@ -121,7 +121,7 @@ import { bottleSpots, partField, partSpots } from './partField.js'
 import { woodPlants } from './woodPlants.js'
 import { boulderPlants, knollField } from './knollPlants.js'
 import { birdCherries } from './birdCherry.js'
-import { fieldPlan, houseDistance, landCover, openFlowers, planted, plotOf } from './fieldPlan.js'
+import { fieldPlan, houseDistance, landCover, openFlowers, planted } from './fieldPlan.js'
 import { greenness } from './greenness.js'
 import { edgePlants } from './edgePlants.js'
 import { nettleBeds, plantainSpots } from './weedPlan.js'
@@ -726,6 +726,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // All that was to be planted stands by now, and the lists would stay for the whole walk.
   for (const rows of [plants.trees, plants.shrubs, sown.grass, sown.meadow, sown.flowers]) rows.length = 0
   plants.grass = plants.meadow = []
+  const arrival = walkGround(fieldGround, small ? 2 : 3, inSlices)
   const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
   await rest()
   // Nothing grows up through the cairns.
@@ -1357,18 +1358,13 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       const { surfaces } = room
       if (near) for (const object of surfaces) queue.add(object, () => 0)
     }
-    // The first picture asks for every plot round the start. They grow here, with pauses.
-    function* meadows() {
-      const [a, b] = plotOf(s.x, s.z), r = small ? 2 : 3
-      for (let i = a - r; i <= a + r; i++) for (let j = b - r; j <= b + r; j++) while (!fieldGround.further(i, j)) yield
-    }
-    if (s.mode === 'walk') await inTurns(meadows(), rest)
+    if (s.mode === 'walk') await inTurns(arrival.grow(s), rest)
     const streets = surfacesOf([scene], known)
     await meanwhile(Promise.all([queue.begin(), painting?.dry()]))
     await inTurns(sized(scene))
     queue.finish()
     // Somebody above the town is going to set out from the last of these places.
-    const eye = () => s.mode === 'walk' ? camera.position : places.at(-1) ?? camera.position
+    const eye = () => s.mode === 'walk' ? camera.position : arrival.destination ?? places.at(-1) ?? camera.position
     // The painters go on with the sheets of the rooms.
     if (small) painting?.close()
     else drawLater(renderer, scene, camera, queue, () => nearestFirst(streets, eye()), indoors, eye).then(() => {
@@ -1474,6 +1470,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     get unrolling() { return !!unrolling },
     get sloshing() { return flow.lively },
     resize,
+    expectWalk: arrival.expect,
     ready,
     render,
     // What the first picture had to do without is there now. Returns true if there was anything, so it has to be drawn again.

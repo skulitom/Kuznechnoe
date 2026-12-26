@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { fieldPlan, plotKey } from '../src/fieldPlan.js'
-import { stepAhead } from '../src/stepAhead.js'
+import { stepAhead, walkGround } from '../src/stepAhead.js'
 import { treeShade } from '../src/treeShade.js'
 
 const { abs, floor, sin } = Math
@@ -117,4 +117,38 @@ test('the shade under berries comes and goes without touching the rest', () => {
   one.update(eye, plants)
   assert.equal(one.stale, false)
   assert.equal(one.square, 2)
+})
+
+test('a walk prepares the nearest ground first and follows only the latest choice', () => {
+  const pending = [], ready = [], started = new Set()
+  const plan = { further(i, j) {
+    const id = plotKey(i, j)
+    if (started.has(id)) {
+      ready.push(id)
+      started.delete(id)
+      return true
+    }
+    started.add(id)
+    return false
+  } }
+  const ground = walkGround(plan, 2, steps => pending.push(steps))
+  ground.expect(5, 5)
+  const work = pending.shift()
+  work.next()
+  ground.expect(205, 5)
+  ground.expect(-17, 33)
+  assert.equal(pending.length, 0)
+  assert.deepEqual(ground.destination, { x: -17, z: 33 })
+  for (const _ of work);
+  assert.equal(ready[0], plotKey(0, 0))
+  assert.equal(ready[1], plotKey(-2, 2))
+  assert.equal(new Set(ready.slice(1)).size, 25)
+  assert.ok(ready.slice(1).every(key => key >= -4000 && key <= 4))
+  ground.expect(-17, 33)
+  assert.equal(pending.length, 0)
+  ground.expect(500, 10)
+  ground.expect()
+  for (const _ of pending.shift());
+  assert.equal(ready.length, 26)
+  assert.equal(started.size, 0)
 })

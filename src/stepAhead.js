@@ -1,5 +1,7 @@
 // Behind each line between two squares of 16 m the walker needs what stands a little farther on. It is worked out
 // while he is still on his way to that line, for a part of a millisecond in each frame.
+import { plotGap, plotOf } from './fieldPlan.js'
+
 const { abs, floor, sign } = Math
 
 // `find` looks round for what grows at a place, and `square` gives the jobs for one square, by its number. A job
@@ -40,4 +42,39 @@ export function stepAhead(find, square, budget = .6, clock = () => performance.n
       if (clock() >= end) break
     }
   }
+}
+
+// The first walking frame asks for every patch of ground around the camera.
+// Do the nearest ones first while the player looks at a place or picks a start.
+export function walkGround(plan, radius, schedule) {
+  let destination, busy = false
+  function* grow({ x, z }, wanted = () => true) {
+    const [a, b] = plotOf(x, z), plots = []
+    for (let i = a - radius; i <= a + radius; i++) for (let j = b - radius; j <= b + radius; j++)
+      plots.push([i, j, plotGap(i, j, x, z)])
+    plots.sort((a, b) => a[2] - b[2])
+    for (const [i, j] of plots) {
+      // Finish a started plot so that the plan can discard its generator.
+      if (!wanted()) return
+      while (!plan.further(i, j)) yield
+      yield
+    }
+  }
+  function* work() {
+    try {
+      while (destination) {
+        const next = destination
+        yield* grow(next, () => next === destination)
+        if (next === destination) break
+      }
+    } finally { busy = false }
+  }
+  function expect(x, z) {
+    if (destination?.x === x && destination?.z === z) return
+    destination = x == null ? null : { x, z }
+    if (!destination || busy) return
+    busy = true
+    schedule(work())
+  }
+  return { grow, expect, get destination() { return destination } }
 }

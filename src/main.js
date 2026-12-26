@@ -994,6 +994,7 @@ function sync() {
   el('elevation').hidden = s.mode === 'photo' || s.picking
   syncReset()
   el('pins').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk' || !!route
+  if (!el('loading')) expectWalk()
   dirty = true
 }
 // Offer the way back only once there is somewhere to come back from.
@@ -1101,6 +1102,17 @@ function walkFrom(p) {
 // Where a newcomer sets out: at the staircase door of 4 Novostroyek, looking out into the yard.
 // Remembered: walks started from the flat.
 const firstStep = { x: 1203.3, z: 86.6, yaw: 1.92 }
+// An explicit destination takes priority. Panning the map never prepares
+// every place that happens to pass through the middle of the screen.
+function expectWalk() {
+  if (!world) return
+  if ((s.mode === 'map' || s.mode === 'aerial') && !onFoot() && selected) {
+    const [x, z] = selected.walk || selected.pose
+    return world.expectWalk(x, z)
+  }
+  const start = spot || (s.mode === 'aerial' && !route && !walkSpot() && s.r > 500 && firstStep)
+  world.expectWalk(start?.x, start?.z)
+}
 // Where something is, marked on the map for as long as that stays open. Nothing on a walk points
 // the way there, because finding it by the land is the game.
 let marked = null
@@ -4465,6 +4477,7 @@ async function start() {
   await world?.shown()
   closeTips()
   el('loading').remove()
+  expectWalk()
   // Prepare bare branches and any remaining pictures after the first playable frame.
   setTimeout(() => world?.prepare())
   setTimeout(() => globalThis.downloads?.keep(), 10000)
