@@ -3552,7 +3552,7 @@ async function start() {
     soundButton()
     if (muted !== undefined && !menuOpen())
       tell(sign([muted ? VolumeX : Volume2], muted ? tr('Звуки игры выключены', 'Game sounds off') : tr('Звуки игры включены', 'Game sounds on')), 1400)
-  }, () => walkEye() + s.jump)
+  }, () => walkEye() + s.jump, underfoot)
   climbs = climbLog({ s, player, bag })
   climbing = climbPlay({ s, player, sound: ambience.climb, hint, strain, hand: lastHand,
     live() {

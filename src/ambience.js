@@ -370,12 +370,12 @@ export function capSound(context, valve) {
   return buffer
 }
 
-export function walkAmbience(data, state, notify, earHeight = () => 0) {
+export function walkAmbience(data, state, notify, earHeight = () => 0, ground = footing(data)) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data), humsAt = humMap(data)
   const tracks = new Map()
   const clearEars = 20000
-  let context, master, depths, submerged = false, breeze, stage, ground, mix, pauseTimer, last
+  let context, master, depths, submerged = false, breeze, stage, mix, pauseTimer, last
   let muted = false,
     active = false,
     away = false,
@@ -994,7 +994,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
     const inside = !roof && indoors(state.x, state.z)
     // Only the walker knows exactly what their foot hit, especially at
     // the edge of a road or when standing on a raised object.
-    let surface = state.season === 3 && !inside ? 'snow' : (ground ??= footing(data))(state, roof, stand)
+    let surface = state.season === 3 && !inside ? 'snow' : ground(state, roof, stand)
     if (surface === 'brook') surface = 'bog'
     if (surface === 'snow' && state.onIce) surface = 'ice'
     share?.((landing ? 'land ' : 'step ') + surface + ' ' + Math.min(8, Math.round(pace)))
@@ -1288,7 +1288,6 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
         stage = soundStage(context, master)
         fireworks = fireworkAudio(context, master, stage, foley, state, earHeight,
           p => (p === state ? last?.onRoof : p.roof) ? null : roomAround(p.x, p.z))
-        ground ??= footing(data)
         firstSteps()
       } catch {
         return
