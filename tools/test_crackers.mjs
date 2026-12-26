@@ -344,11 +344,75 @@ test('every sound starts cleanly, ends in silence and stays below full scale', (
   assert.ok(crackerLevel('boom', 200) > crackerLevel('pop', 200))
 })
 
-test('bangs leave bounded paper and soot, and clear their smoke', t => {
+// Nothing is painted here.
+function canvas(t) {
   const pen = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true })
   globalThis.document = { createElement: () => ({ getContext: () => pen }) }
   globalThis.Path2D ??= class { constructor() { return pen } }
   t.after(() => { delete globalThis.document })
+}
+
+test('a bang in the air marks the ground close below it, or nothing at all', t => {
+  canvas(t)
+  const lies = [], town = new T.Scene()
+  // The turf you see is a little above the simplified ground.
+  town.add(new T.Mesh(new T.BoxGeometry(20, .2, 20).translate(100, 6.96, 0), new T.MeshLambertMaterial()))
+  town.updateMatrixWorld()
+  const index = surfaces(town)
+  while (!index.prepare(20));
+  for (const [floor, rooms] of [[7], [7.06, drawnRooms(index)]]) for (const kind of [0, 1]) for (let left = .1; left < 2.6; left += .1) {
+    const { play, run, s } = thrower({ season: 1, rooms }), scene = new T.Scene(), draw = crackerView(scene, true)
+    // Straight down from three metres, so it bounces before it lies still.
+    play.receive({ kind, x: 100, y: 10, z: 0, vx: 0, vy: 0, vz: 0, left, seed: 7, at: 0 })
+    run(left + .03)
+    draw(play, s)
+    const [b] = play.blasts, over = b.y - floor - crackerKinds[b.kind].size
+    lies.push(over < .01 ? 'still' : over < .3 ? 'low' : 'high')
+    if (Math.abs(over - .3) > .01) assert.equal(b.high, over > .3, `${b.kind} ${over} above the ground`)
+    assert.ok(b.high ? b.mark === undefined : Math.abs(b.mark - floor) < 1e-4)
+    const [scraps, soot] = [1600, 90].map(most => scene.children[0].children.find(o => o.instanceMatrix?.count === most))
+    assert.equal(soot.count, b.high ? 0 : 1)
+    const at = new T.Vector3(), matrix = new T.Matrix4()
+    for (const mesh of [scraps, soot]) for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix)
+      at.setFromMatrixPosition(matrix)
+      assert.ok(at.y > floor && at.y < floor + .02, `left at ${at.y} over ${floor}`)
+    }
+  }
+  for (const way of ['still', 'low', 'high']) assert.ok(lies.includes(way), way)
+})
+
+test('on a narrow beam the mark stays on top and the paper falls past the edge', t => {
+  canvas(t)
+  const town = new T.Scene(), skin = new T.MeshLambertMaterial()
+  town.add(new T.Mesh(new T.BoxGeometry(20, .2, 20).translate(100, 6.9, 0), skin), new T.Mesh(new T.BoxGeometry(6, 1.5, .3).translate(100, 7.75, 0), skin))
+  town.updateMatrixWorld()
+  const index = surfaces(town)
+  while (!index.prepare(20));
+  for (const kind of [0, 1]) {
+    const { play, run, s } = thrower({ season: 1, rooms: drawnRooms(index) }), scene = new T.Scene(), draw = crackerView(scene, true)
+    play.receive({ kind, x: 100, y: 8.6, z: 0, vx: 0, vy: 0, vz: 0, left: 2, seed: 7, at: 0 })
+    run(2.03)
+    draw(play, s)
+    const [b] = play.blasts
+    assert.ok(Math.abs(b.mark - 8.5) < .01, 'it lies on the beam, not at ' + b.mark)
+    const [scraps, soot] = [1600, 90].map(most => scene.children[0].children.find(o => o.instanceMatrix?.count === most))
+    const at = new T.Vector3(), size = new T.Vector3(), matrix = new T.Matrix4()
+    soot.getMatrixAt(0, matrix)
+    assert.ok(size.setFromMatrixScale(matrix).z * .6 <= .15 && Math.abs(at.setFromMatrixPosition(matrix).y - 8.512) < .01)
+    const heights = Array.from({ length: scraps.count }, (_, i) => {
+      scraps.getMatrixAt(i, matrix)
+      at.setFromMatrixPosition(matrix)
+      const top = Math.abs(at.z) < .15 ? 8.5 : 7
+      assert.ok(at.y > top && at.y < top + .02, `paper hangs at ${at.y}, ${at.z} from the middle`)
+      return top
+    })
+    assert.ok(heights.includes(7) && heights.includes(8.5))
+  }
+})
+
+test('bangs leave bounded paper and soot, and clear their smoke', t => {
+  canvas(t)
   const scene = new T.Scene()
   const { play, run, hold, s } = thrower()
   const draw = crackerView(scene, false)

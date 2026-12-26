@@ -8,6 +8,8 @@ export const smokeLife = { petards: 2.6, owls: 5.2 }
 const tick = 1 / 120
 const gravity = 9.81
 const topSpeed = 24
+// A bang this far above something still blackens it.
+const scorch = .3
 const { hypot, sin, cos, min, max, round } = Math
 const trim = n => round(n * 1000) / 1000
 
@@ -97,12 +99,25 @@ export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = ()
 
   // Rest on the snow or paving you see, not on the simplified ground. The town
   // takes a moment to measure after the first pack, so the bang asks again.
+  function liftAt(x, z) {
+    const ground = player.surface(x, z), seen = drawn?.(x, ground, z)
+    if (Number.isFinite(seen)) return max(-.03, min(.16, seen - ground))
+  }
   function settle(p) {
     if (p.settled || p.roof) return
-    const ground = player.surface(p.x, p.z), seen = drawn?.(p.x, ground, p.z)
-    if (!Number.isFinite(seen)) return
-    p.lift = max(-.03, min(.16, seen - ground))
+    const lift = liftAt(p.x, p.z)
+    if (lift === undefined) return
+    p.lift = lift
     p.settled = true
+  }
+  // The height of whatever a bang leaves its mark on. One in the air, before it lands or between
+  // two bounces, marks what is close below it, or nothing. It is spent by now, so let it drop.
+  function marked(p) {
+    const { size } = crackerKinds[p.kind]
+    if (p.wet) return
+    if (p.rest) return p.y + p.lift - size
+    const hit = fall(Object.assign(p, { vx: 0, vy: -scorch / tick, vz: 0 }), tick, size, player, rooms?.touch, .3)
+    if (hit) return hit.y + (hit.seen || hit.roof ? 0 : liftAt(p.x, p.z) ?? 0)
   }
   // It slows down on snow, and rolls on over anything hard.
   function land(p, y, soft, held) {
@@ -148,10 +163,10 @@ export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = ()
   }
   function bang(p) {
     const { kind, x, z, seed } = p
-    const at = p.wet ? undefined : room(x, p.y, z), ground = at?.floor ?? player.surface(x, z)
+    const at = p.wet ? undefined : room(x, p.y, z)
     if (p.landed && !p.wet) settle(p)
-    const y = p.wet ? p.level : p.y + p.lift
-    const b = { kind, x, y, z, seed, wet: !!p.wet, snow: s.season === 3 && !at, high: !p.landed && p.y > ground + .3, born: time }
+    const y = p.wet ? p.level : p.y + p.lift, mark = marked(p)
+    const b = { kind, x, y, z, seed, wet: !!p.wet, snow: s.season === 3 && !at, mark, high: !p.wet && mark === undefined, born: time }
     if (at) Object.assign(b, { room: at.name, floor: at.floor, ceiling: at.ceiling })
     if (blasts.length >= maxBlasts) blasts.shift()
     blasts.push(b)

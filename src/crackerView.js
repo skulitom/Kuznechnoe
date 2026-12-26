@@ -174,10 +174,16 @@ export function crackerView(scene, reduced) {
     scraps.setMatrixAt(index, matrix)
     return settled
   }
+  // Keep the smudge on top of a narrow shelf.
+  function fitted(b, r, base, height) {
+    const level = r => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([i, k]) => Math.abs((height(b.x + .6 * i * r, b.z + .6 * k * r) ?? -99) - base) < .04)
+    while (r > .07 && !level(r)) r *= .75
+    return r
+  }
   // Indoors the paper drops onto whatever is below it: a counter, the shelf
   // under that, or the floor.
   function settleInside(b, play) {
-    const { size } = crackerKinds[b.kind], owl = b.kind === 'owls', rand = seeded(b.seed), base = b.y - size
+    const { size } = crackerKinds[b.kind], owl = b.kind === 'owls', rand = seeded(b.seed), base = b.mark ?? b.y - size
     const reach = owl ? 2.1 : .95, from = b.y + .06
     const drawn = play.below?.(b.x, from, b.z, reach + .1, from - b.floor + .3)
     const height = (x, z) => {
@@ -185,10 +191,7 @@ export function crackerView(scene, reduced) {
       return at && (drawn?.(x, z) ?? at.floor)
     }
     if (!b.high) {
-      // Keep the smudge on top of a narrow shelf.
-      let r = (owl ? .46 : .16) * (.85 + .3 * rand())
-      const level = r => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([i, k]) => Math.abs((height(b.x + .6 * i * r, b.z + .6 * k * r) ?? -99) - base) < .04)
-      while (r > .07 && !level(r)) r *= .75
+      const r = fitted(b, (owl ? .46 : .16) * (.85 + .3 * rand()), base, height)
       matrix.compose(spot.set(b.x, base + .006, b.z), turn.identity(), scale.set(r, 1, r))
       soot.setMatrixAt(marks++ % maxSoot, matrix)
       soot.count = min(marks, maxSoot)
@@ -201,13 +204,21 @@ export function crackerView(scene, reduced) {
   function settle(b, ground, play) {
     if (b.room) return settleInside(b, play)
     const { size } = crackerKinds[b.kind], owl = b.kind === 'owls', rand = seeded(b.seed)
-    const below = ground(b.x, b.z), base = b.y - size
-    // On a roof, keep the paper level with the bang.
-    const height = (x, z) => b.high ? ground(x, z) : Math.abs(base - below) > .3 ? base : ground(x, z) + base - below
+    const below = ground(b.x, b.z), base = b.mark ?? b.y - size, reach = owl ? 2.5 : .95
+    // On a roof, a car or a bench the paper lies on top, and falls past the edge. From the air it
+    // comes down on whatever you see below.
+    const raised = !b.high && Math.abs(base - below) > .3
+    const drawn = b.high || raised ? play.below?.(b.x, base + .06, b.z, reach + .4, max(0, base - below) + .4) : undefined
+    const height = (x, z) => drawn ? drawn(x, z) ?? min(base, ground(x, z)) : raised ? base : ground(x, z) + (b.high ? 0 : base - below)
     if (!b.high) {
-      const e = owl ? .22 : .1
-      normal.set(height(b.x - e, b.z) - height(b.x + e, b.z), 2 * e, height(b.x, b.z - e) - height(b.x, b.z + e)).normalize()
-      const r = (owl ? .46 : .16) * (.85 + .3 * rand())
+      const e = owl ? .22 : .1, sides = [[-e, 0], [e, 0], [0, -e], [0, e]].map(([i, k]) => height(b.x + i, b.z + k))
+      normal.set(sides[0] - sides[1], 2 * e, sides[2] - sides[3]).normalize()
+      let r = (owl ? .46 : .16) * (.85 + .3 * rand())
+      // Across an edge there is no slope to follow.
+      if (raised && sides.some(y => Math.abs(y - base) > .75 * e)) {
+        normal.copy(up)
+        r = fitted(b, r, base, height)
+      }
       b.slope = normal.clone()
       turn.setFromUnitVectors(up, normal)
       matrix.compose(spot.set(b.x, base + .012, b.z), turn, scale.set(r, 1, r))
@@ -215,7 +226,7 @@ export function crackerView(scene, reduced) {
       soot.count = min(marks, maxSoot)
       soot.instanceMatrix.needsUpdate = true
     }
-    scatter(b, rand, owl ? 2.5 : .95, height)
+    scatter(b, rand, reach, height)
   }
   function scatter(b, rand, reach, height) {
     const owl = b.kind === 'owls', colour = new T.Color(), tones = papers[b.kind]
@@ -260,7 +271,7 @@ export function crackerView(scene, reduced) {
       add(b, reach, r, g, bl, angle = 0) {
         if (mesh.count >= count) return
         turn.setFromUnitVectors(up, b.slope ?? up).multiply(twist.setFromAxisAngle(up, angle))
-        matrix.compose(spot.set(b.x, b.y + .02, b.z), turn, scale.set(reach, 1, reach))
+        matrix.compose(spot.set(b.x, (b.mark ?? b.y) + .03, b.z), turn, scale.set(reach, 1, reach))
         mesh.setMatrixAt(mesh.count, matrix)
         mesh.setColorAt(mesh.count++, shade.setRGB(r, g, bl))
         mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
