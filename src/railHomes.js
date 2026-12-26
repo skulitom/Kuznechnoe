@@ -262,43 +262,52 @@ export function railHomes({
     if (L < 1.4) return
     brickTile(0, L)
     if (L < 3.45) {
-      const width = L - 0.1
-      wall(
-        283,
-        [
-          [435, 472],
-          [587, 487],
-          [589, 589],
-          [435, 574],
-        ],
-        0.17,
-        L - 0.34,
-        4.12,
-        5.91,
-        0.04,
-      )
-      box(L / 2, 1.923, 0.334, width, 2.99, 0.66, 0x70412e)
-      wall(
-        283,
-        [
-          [430, 570],
-          [587, 578],
-          [589, 787],
-          [430, 784],
-        ],
-        0.045,
-        L - 0.09,
-        0.56,
-        3.499,
-        0.674,
-        8,
-        5,
-      )
-      box(L / 2, 3.568, 0.37, L + 0.04, 0.138, 0.875, 0x727170)
-      box(L / 2, 4.391, 0.829, L, 0.043, 0.047, steel)
-      for (let j = 0; j < 19; j++)
-        box(0.051 + ((L - 0.102) * j) / 18, 3.993, 0.823, 0.024, 0.817, 0.024, steel)
-      for (const u of [0.04, L - 0.04]) box(u, 4.396, 0.455, 0.045, 0.048, 0.796, steel)
+      // The short return at No. 5 in 186283. The railing and the balcony
+      // door are at different depths. Sample the sash ABOVE the railing so
+      // a second copy of the rails doesn't appear on the brick wall.
+      const mid = L / 2, width = L - .1, brown = 0x583330, blue = 0x253346
+      const left = .16 * L, right = .741 * L, split = (left + right) / 2
+      wall(283, [[431, 378], [528, 389], [528, 476], [431, 469]],
+        left, right - left, 4.36, 5.91, .04)
+      box((left + split) / 2, 4, .043, split - left, .73, .048, 0x6a6d76)
+      for (const x of [left, split, right]) {
+        const low = x === right ? 4.36 : 3.635
+        box(x, (low + 5.91) / 2, .063, .055, 5.91 - low, .069, 0x86888c)
+      }
+      box(split, 5.98, .043, right - left + .3, .14, .097, 0x999587)
+      box((right + split) / 2, 4.36, .103, right - split + .1, .067, .21, 0xbcb6aa)
+
+      // The lower room has a plank skirt and eight narrow glazed lights.
+      // Register the dividers with the photograph's staggered crosspieces.
+      // Its corners match the walking obstacle in eastLayout.js.
+      const sill = 1.71, head = 3.499, pitch = width / 8
+      box(mid, 1.965, .334, width, 3.07, .66, 0x68403b)
+      wall(283, [[429, 565], [593, 567], [593, 770], [429, 792]],
+        .05, width, .43, head, .67, 8, 5)
+      for (let j = 0; j <= 8; j++) {
+        const x = .05 + j * pitch
+        box(x, (head + sill) / 2, .676, .038, head - sill, .02, brown)
+        if (j < 8) box(x + pitch / 2, j % 2 ? 2.48 : 2.68, .677, pitch - .038, .04, .022, brown)
+      }
+      for (const y of [sill, 2.31, 3.115]) box(mid, y, .679, width + .016, .052, .024, brown)
+      for (const x of [.056, L - .056]) {
+        for (let j = 0; j < 4; j++)
+          box(x, 1.964, .095 + j * .16, .033, 3.069, .153, j % 2 ? 0x78463e : 0x703a36)
+      }
+
+      // The open balcony above has a dark blue rail with returns all the
+      // way to the wall. The lower bar sits just above the slab.
+      box(mid, 3.568, .4, L + .04, .138, .89, 0x727170)
+      for (const y of [3.705, 4.391]) {
+        box(mid, y, .823, L, .043, .047, blue)
+        for (const x of [.051, L - .051]) box(x, y, .407, .045, .043, .824, blue)
+      }
+      for (let j = 0; j < 19; j++) {
+        const x = .051 + (L - .102) * j / 18
+        box(x, 4.001, .823, .024, .758, .024, blue)
+      }
+      for (const x of [.051, L - .051]) for (let j = 1; j <= 5; j++)
+        box(x, 4.044, .823 - .142 * j, .024, .686, .024, blue)
     } else if (L < 8.5) {
       if (L < 6.6) {
         pane(L * 0.52, 0)
