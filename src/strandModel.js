@@ -162,7 +162,10 @@ export function strandModel(kind) {
     core.rotation.set(.16 * sin(.84 * t), -.24 + .32 * sin(t * .83), .18 * sin(t * 1.6))
     moons.rotation.set(.27 + .15 * sin(t), t * (active ? 2.2 : .65), wire ? .27 : -.49, 'ZXY')
   }
-  group.userData.setActive = away => {
+  group.userData.setActive = (away, contact, reduced) => {
+    // Close to the surface the ripple itself can fall behind the eye.
+    const swell = contact >= 0 ? reduced ? .45 : Math.sin(PI * contact) : 0
+    moons.scale.setScalar(1 + .56 * swell)
     active = away
     head.visible = !away
     core.scale.setScalar(away ? .6 : 1)

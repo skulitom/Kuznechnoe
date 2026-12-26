@@ -2,13 +2,13 @@ import { story } from './gameMode.js'
 import { foldButton, foldInside, foldRoom, foldStep } from './foldRoomPlan.js'
 import { openGround } from './outskirts.js'
 import { reach, strandKind } from './strandTools.js'
-import { strandSites, wireEnds } from './strandSites.js'
+import { practiceRings, strandSites, wireEnds } from './strandSites.js'
 
 const { cos, sin, hypot, min, max } = Math
 const button = { ...foldButton, act: 'fold' }
 const targets = [...strandSites, button]
 const operatedBy = { latch: 'hook', anchor: 'hook', wire: 'wire' }
-const landing = site => site.powered ? foldRoom.balcony : foldRoom.y
+const landing = site => site.land.y ?? (site.powered ? foldRoom.balcony : foldRoom.y)
 const wire = { kind: 'wire', from: wireEnds[0], to: wireEnds[1], wire: true }
 const between = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 const clamp = u => max(0, min(1, u))
@@ -35,6 +35,7 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
   const free = () => story() && s.mode === 'walk' && !s.swimming && !s.ride && !s.seat && !player.climbing &&
     !s.hold && !s.offer && !s.onShoulders && !shot && !player.reeling && !(s.fling < Infinity)
   const close = () => hypot(s.x - foldRoom.x, s.z - foldRoom.z) < 67
+  const byRing = p => (s.x - p.x) ** 2 + (s.z - p.z) ** 2 < 48 ** 2
   function sync() {
     s.strandPower = !!(s.strandWire || s.strandA && s.strandB)
     s.foldOpen = s.strandPower && !!s.strandLatch
@@ -58,10 +59,12 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
     }
   }
   function target() {
-    if (!free() || !close()) return
+    if (!free()) return
+    const yard = close()
+    if (!yard && !practiceRings.some(byRing)) return
     const kind = strandKind(s.food), from = start(), c = cos(s.pitch)
     let best, score = -1
-    for (const site of targets) {
+    for (const site of yard ? targets : practiceRings) {
       const { act, x, y, z } = site, d = between(from, site)
       if (!d || !available(site)) continue
       const touch = hand(site, d)
@@ -118,7 +121,7 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
     const near = s.mode === 'walk' && close()
     if (near || slide || bloom) foldStep(s, dt, reduced, friends().others, feet())
     if (!shot) return power !== s.strandPower || open !== s.foldOpen || slide !== s.foldSlide || bloom !== s.foldBloom ||
-      !reduced && (near || s.mode === 'walk' && !!strandKind(s.food))
+      !reduced && s.mode === 'walk' && (near || !!strandKind(s.food) || practiceRings.some(byRing))
     const { duration, site, edge, kind } = shot
     if (kind !== strandKind(s.food) || s.mode !== 'walk' || s.seat || player.climbing || between(start(), shot.to) > reach[kind] + 4) {
       clear()

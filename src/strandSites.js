@@ -7,6 +7,11 @@ export const hookSpots = [
 ]
 export const wireSpots = [{ x: 435.5, z: -110, a: -1, up: .87, tall: .23 }]
 
+export const practiceRings = [
+  { x: 1164.8, y: 29.524, z: 111.45 },
+  { x: 919.7, y: 25.27675, z: -153.9 },
+].map(land => ({ act: 'anchor', ...land, y: land.y + 3.6, land }))
+
 export const wireEnds = [
   { x: 437, y: 20.36, z: -100.6 },
   { x: 424.85, y: foldRoom.balcony + .4, z: foldRoom.front - .54 },

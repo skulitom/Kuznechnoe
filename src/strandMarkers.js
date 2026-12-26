@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { gloss, merge, part, solid } from './foodParts.js'
 import { story } from './gameMode.js'
-import { plates, strandSites, wireEnds, wireSpots } from './strandSites.js'
+import { hookSpots, plates, practiceRings, strandSites, wireEnds, wireSpots } from './strandSites.js'
 
 const { PI, sin, cos } = Math
 const pearl = 0xfff8dc, ink = 0x161630, lilac = 0xb99df5, gold = 0xffb756, pink = 0xff4384, aqua = 0x35fff2
@@ -23,12 +23,12 @@ function tusk(a, tint) {
   return part(g, (x, y, z) => z < -.07 ? ink : y < 0 ? tint : pearl).rotateZ(a)
 }
 
-function crown(site, pole, ground, skin, glow) {
+function crown(site, pole, ground, skin, glow, facing = false) {
   const { x, y, z, act } = site, anchor = act === 'anchor', manual = act === 'a' || act === 'b'
   const hue = manual ? gold : anchor || act === 'latch' ? aqua : pink
   const tint = hue === pink ? lilac : 0x91eadd
   const size = anchor ? 1.38 : pole ? 1.18 : manual ? .72 : .85
-  const turn = anchor || manual ? PI / 2 : 0
+  const turn = !facing && (anchor || manual) ? PI / 2 : 0
   const place = g => g.scale(size, size, size).rotateY(turn).translate(x, y, z)
   skin.push(place(tusk(.34, tint)), place(tusk(.34 + PI, tint)), place(ring(.246, .027, ink)))
   glow.push(place(ring(.246, .013, hue).translate(0, 0, .025)), place(ring(.246, .013, hue).translate(0, 0, -.025)))
@@ -133,13 +133,48 @@ function bridge(deck, light, reduced) {
   }
 }
 
+// A dotted line starts in the same glance as the handle, then climbs to the eye.
+// The two views are far apart, so one crown can look back from either of them.
+function practice(scene, ground, light) {
+  const skin = [], glow = [], trails = []
+  const face = new T.Group(), eye = new T.Mesh(pupil(aqua), light)
+  crown({ act: 'anchor', x: 0, y: 0, z: 0 }, false, ground, skin, glow, true)
+  face.add(new T.Mesh(merge(skin), gloss()), new T.Mesh(merge(glow), light), eye)
+  scene.add(face)
+  return (site, s, height, blink) => {
+    face.visible = !!site
+    const index = practiceRings.indexOf(site)
+    for (const [i, dots] of trails.entries()) if (dots) dots.visible = i === index
+    if (!site) return
+    if (!trails[index]) {
+      const start = hookSpots[index], y = ground(start.x, start.z) + start.up + start.tall
+      const dots = []
+      for (let i = 1; i < 11; i++) {
+        const u = (i / 11) ** 1.55
+        dots.push(bead(start.x + u * (site.x - start.x), y + u * (site.y - y) + .46 * sin(PI * u),
+          start.z + u * (site.z - start.z), .036 + .026 * u, aqua))
+      }
+      trails[index] = new T.Mesh(merge(dots), light)
+      scene.add(trails[index])
+    }
+    face.position.copy(site)
+    face.lookAt(s.x, height, s.z)
+    eye.scale.y = blink
+  }
+}
+
 export function strandMarkers(scene, ground, prepare, reduced) {
-  let group, showBridge, showContacts
+  let group, showBridge, showContacts, showPractice, light
   const eyes = []
-  function build() {
-    const light = new T.MeshBasicMaterial({ vertexColors: true })
+  function signals() {
+    if (light) return light
+    light = new T.MeshBasicMaterial({ vertexColors: true })
     prepare(light)
     prepare(gloss())
+    return light
+  }
+  function build() {
+    signals()
     group = new T.Group()
     const skin = [], glow = [], deck = new T.Group()
     group.add(deck)
@@ -162,23 +197,27 @@ export function strandMarkers(scene, ground, prepare, reduced) {
     showBridge = bridge(deck, light, reduced)
     scene.add(group)
   }
+  const blink = (t, { x, z }) => reduced ? 1 : 1 - .9 * Math.max(0, cos(1.43 * t + x + z)) ** 80
   return (s, time, eyeY) => {
-    const visible = story() && s.mode === 'walk' && Math.hypot(s.x - 430, s.z + 99) < 96
-    if (!visible && !group) return
-    if (!group) build()
-    group.visible = visible
+    const here = story() && s.mode === 'walk'
+    const visible = here && Math.hypot(s.x - 430, s.z + 99) < 96
+    const site = here && practiceRings.find(p => (s.x - p.x) ** 2 + (s.z - p.z) ** 2 < 48 ** 2)
+    const height = eyeY ?? ((visible || site) && ground(s.x, s.z) + 1.65 + (s.jump || 0))
+    if (site && !showPractice) showPractice = practice(scene, ground, signals())
+    showPractice?.(site, s, height, site && blink(time, site))
+    if (group) group.visible = visible
     if (!visible) return
+    if (!group) build()
     const t = reduced ? 0 : time
     showContacts(s)
     showBridge(s, t)
-    const height = eyeY ?? (ground(s.x, s.z) + 1.65 + (s.jump || 0))
     for (const { site, eye } of eyes) {
-      const { act, x, z } = site
+      const { act } = site
       if (site.powered && !s.strandPower) continue
       const shut = act === 'wire' ? s.strandPower : act === 'a' ? s.strandA || s.strandPower :
         act === 'b' ? s.strandB || s.strandPower : act === 'latch' && s.strandLatch
       eye.lookAt(s.x, height, s.z)
-      eye.scale.y = shut ? .14 : reduced ? 1 : 1 - .9 * Math.max(0, cos(1.43 * t + x + z)) ** 80
+      eye.scale.y = shut ? .14 : blink(t, site)
     }
   }
 }
