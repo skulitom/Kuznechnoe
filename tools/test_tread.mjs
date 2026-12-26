@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { softGround } from '../src/footing.js'
+import { footing, softGround } from '../src/footing.js'
 import { packWater } from '../src/granite.js'
 import { waterField } from '../src/swimming.js'
 import { dampness, firm, slick, tread, treadOf } from '../src/tread.js'
@@ -10,6 +10,25 @@ import { eyeHeight, walker } from '../src/walk.js'
 
 const empty = { buildings: [], areas: [], roads: [], rails: [], lakes: [], lines: [], streams: [], waterways: [], route: [], outcrops: [] }
 const never = () => 1, always = () => 0
+
+test('footing follows overlapping patches across strip boundaries', () => {
+  const areas = [
+    [5, [[-2112, -2112], [-1984, -2112], [-2112, -1984]]],
+    [3, [[-2144, -2144], [-1952, -2144], [-1952, -1952], [-2144, -1952]]],
+    [1, [[-2176, -2176], [-1920, -2176], [-1920, -1920], [-2176, -1920]]],
+  ]
+  const ground = footing({ ...empty, areas })
+  const at = (z, block = false) => ground({ x: -2048, z, season: 2 }, false, { block })
+  assert.equal(at(-2176), 'leaves')
+  assert.equal(at(-2144), 'bog')
+  assert.equal(at(-2112), 'gravel')
+  assert.equal(at(-2080, true), 'stone')
+  // The diagonal edge of the quarry lies inside its bounding box.
+  assert.equal(at(-2048.01), 'gravel')
+  assert.equal(at(-2048), 'bog')
+  assert.equal(at(-1952), 'leaves')
+  assert.equal(at(-1920), 'grass')
+})
 
 // Somebody on an endless piece of one ground. Forward is towards smaller z, uphill for a positive `slope`.
 function on(feel, { slope = 0, chance = never, reduced = false } = {}) {
