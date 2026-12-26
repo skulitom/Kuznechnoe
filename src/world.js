@@ -33,6 +33,7 @@ import { seatView } from './seating.js'
 import { televisions } from './television.js'
 import { monitorGlass } from './computer.js'
 import { atmosphere, lightScene, mistOver, outdoorMaterials, skyUpdates } from './atmosphere.js'
+import { compileShadows } from './shadowPrograms.js'
 import { shadowSheet } from './windowShadows.js'
 import { layMist } from './groundMist.js'
 import { precipitation } from './precipitation.js'
@@ -213,33 +214,6 @@ import { sampler, sky, turf, plantForest, water, clamp, verges } from './landsca
 import { closer, swayed } from './climbTrees.js'
 import { town, paintWith } from './model.js'
 import { paintShop } from './paintShop.js'
-
-// The colour pass doesn't compile the depth programs. A different sun
-// angle can bring entire stands of young trees into the shadow map for
-// the first time. Queue one example of each before the first render.
-const facing = { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide }
-function compileShadows(renderer, scene, sun, ambient, seen) {
-  // Three draws depth without the scene fog, using the same lights.
-  const pass = new T.Scene()
-  pass.add(sun.clone(false), ambient.clone(false))
-  const plain = new T.MeshDepthMaterial(), samples = []
-  scene.traverse(mesh => {
-    if (!mesh.castShadow || !mesh.geometry) return
-    for (const material of [mesh.material].flat()) {
-      const depth = mesh.customDepthMaterial ?? plain, side = material.shadowSide ?? facing[material.side]
-      const { map } = material, alphaTest = material.alphaToCoverage ? .5 : material.alphaTest
-      const key = [mesh.customDepthMaterial?.uuid, side, alphaTest > 0, !!map, map?.channel, mesh.isInstancedMesh, !!mesh.instanceColor, Object.keys(mesh.geometry.attributes).sort()].join()
-      if (seen.has(key)) continue
-      seen.add(key)
-      // Three gives the depth material these settings of the surface when it draws the shadow.
-      const sample = Object.assign(depth.clone(), { side, map, alphaTest })
-      sample.onBeforeCompile = depth.onBeforeCompile
-      sample.customProgramCacheKey = depth.customProgramCacheKey
-      samples.push(Object.create(mesh, { material: { value: sample } }))
-    }
-  })
-  renderer.compile({ traverse: see => samples.forEach(see), traverseVisible() {} }, sun.shadow.camera, pass)
-}
 
 slimText(T.ShaderChunk)
 
@@ -468,10 +442,12 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // Most programs are known by now. Let them compile during the planting.
   const link = parallel ? null : visiblePrograms(renderer, camera, scene, dress)
   async function gather() {
-    if (link) return inTurns(link(), rest, 16)
-    scene.traverse(list)
-    upTo = scene.children.length
-    if (!small) compileShadows(renderer, scene, sun, ambient, shadowed)
+    if (link) await inTurns(link(), rest, 16)
+    else {
+      scene.traverse(list)
+      upTo = scene.children.length
+    }
+    if (renderer.shadowMap.enabled) compileShadows(renderer, scene, sun, shadowed)
   }
   await gather()
   await rest()
