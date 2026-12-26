@@ -171,7 +171,20 @@ test('reduced motion keeps the gestures readable without idle or repetitive move
   assert.equal(gestures.size, acts.length + 1)
 })
 
-test('sit, turn and lie down, then stand up with the glasses and slippers back on', () => {
+test('sit by the pillow, swing both legs clear of Nyusha and get up with glasses and slippers back on', () => {
+  const g = grandmaStops.quilt, cat = albumCats.find(c => c.name === 'Nyusha')
+  const body = new Group(), point = new Vector3(), occupied = []
+  body.position.set(cat.x - g.x, cat.y - g.y, cat.z - g.z).applyAxisAngle(new Vector3(0, 1, 0), -g.yaw)
+  body.rotation.y = cat.heading - g.yaw
+  const animate = catModel(body, cat.coat, new MeshLambertMaterial(), cat.name)
+  // Keep both the sitting and sleeping cat clear of Grandma's feet and the quilt.
+  for (const lie of [0, 1]) {
+    animate(0, 0, 0, 0, 0, 0, 0, 0, 1, 0, { lie, sleep: lie, wash: 0, stretch: 0, tail: 0, mouth: 0, run: 0 })
+    body.updateMatrixWorld(true)
+    body.traverseVisible(m => {
+      if (m.isMesh && !m.material.transparent) occupied.push(new Box3().setFromObject(m, true))
+    })
+  }
   const model = grandmaModel(), rest = snapshot(meshes(model))
   for (let i = 0; i <= 40; i++) {
     const list = meshes(model, { act: 'sleep', progress: i / 40 })
@@ -179,12 +192,22 @@ test('sit, turn and lie down, then stand up with the glasses and slippers back o
     assert.ok(Math.abs(box.min.y) < .001 && box.max.y < 1.65)
     assert.ok(list.length <= 16)
     assert.ok(list.reduce((count, m) => count + m.geometry.index.count / 3, 0) < 20000)
+    for (const m of list) {
+      const here = new Box3().setFromObject(m, true)
+      const nearby = occupied.filter(part => part.intersectsBox(here))
+      if (!nearby.length) continue
+      const { position } = m.geometry.attributes
+      for (let j = 0; j < position.count; j++) {
+        point.fromBufferAttribute(position, j).applyMatrix4(m.matrixWorld)
+        assert.ok(!nearby.some(part => part.containsPoint(point)), 'overlap at step ' + i)
+      }
+    }
     // The quilt reaches the foot of the bed and stays inside its frame.
     if (i === 40) {
-      assert.ok(box.max.y < 1 && box.max.x > 1 && box.max.x < 1.18)
+      assert.ok(box.max.y < 1.1 && box.max.x > 1.4 && box.max.x < 1.62 && box.min.z > -1.5)
       const head = list.find(m => m.children.length)
       const p = head.getWorldPosition(new Vector3())
-      assert.ok(p.x < -.4 && p.x > -.68 && p.y > .67 && p.y < .8 && p.z < -.6)
+      assert.ok(p.x < 0 && p.x > -.21 && p.y > .81 && p.y < .93 && p.z < -1)
     }
   }
   const nap = time => snapshot(meshes(model, { act: 'sleep', progress: 1, time }))

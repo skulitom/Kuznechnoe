@@ -12,7 +12,6 @@ const plan = {
   study: [4.6, -1.17],
   landing: [4.55, .22],
   cactus: [4.36, 2.51, 6.35, 2.4],
-  quilt: [5.05, 2.64, 5.05, 1.64],
   passage: [2.62, .22],
   hall: [1.61, .4, 1.47, -.4],
 
@@ -32,6 +31,7 @@ const plan = {
   sofa: [1.67, 5.27, -.14, 6.14],
   window: [1.95, 7.1, 1.73, 8.12],
   cat: [4.51, 5.39, 5.37, 5.38],
+  quilt: [4.8, 5.98, 3.8, 5.98],
 }
 
 export const grandmaStops = Object.fromEntries(Object.entries(plan).map(([name, [u, d, look = u, at = d + 1]]) => {
@@ -48,11 +48,11 @@ function aisle(first, ...next) {
   }
 }
 aisle('bedroom', 'study', 'landing', 'passage', 'hall', 'rug', 'lounge', 'desk', 'sofa', 'window')
-aisle('landing', 'cactus', 'quilt')
+aisle('landing', 'cactus')
 aisle('passage', 'cupboard', 'threshold', 'corner', 'bend', 'kitchen', 'kettle')
 aisle('kitchen', 'table')
 aisle('lounge', 'shelves', 'sofa')
-aisle('sofa', 'cat')
+aisle('sofa', 'cat', 'quilt')
 
 export function grandmaBlocked(x, z, cushions) {
   if (!cushions) return false

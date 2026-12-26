@@ -31,7 +31,7 @@ const tasks = {
   cupboard: 'listen', kettle: 'listen', kitchen: 'stir', table: 'offer',
 }
 const strokeSeconds = 6, catVisit = 24
-const pillow = spot(beds.find(b => b.room === 'cactus').head)
+const pillow = spot(beds.find(b => b.room === 'nyusha').head)
 const byPillow = p => distance(p, pillow) < .45
 const responses = { greet: 'wave', show: 'point', tea: 'offer', help: 'offer', sew: 'mend' }
 
@@ -46,8 +46,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
   const inFlat = () => s.mode === 'walk' && s.stairStep === flatStep && flatRoom(s.x, s.z)
   const here = p => p ? !p.hid && !p.lying && p.busy !== 'away' && floor(p) : inFlat() && !s.hid && !s.seat?.lying
   const atHome = () => inFlat() || friends().some(p => p.busy !== 'away' && floor(p))
-  // The sofa bed belongs to the player and the other bedroom to Nyusha.
-  // A walker who got to the spare bed first can keep it all night.
+  // Nyusha keeps the near side. Leave the pillow to a walker who got there first.
   const taken = () => s.seat?.lying && s.stairStep === flatStep && byPillow(s) ||
     friends().some(p => p.lying && floor(p) && byPillow(p))
   function resume() {

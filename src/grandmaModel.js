@@ -181,19 +181,18 @@ function slipper() {
   return finish()
 }
 
-// The open side hangs over the mattress. The far side tucks in, clear
-// of the two animal cushions. Vary the folds all the way down to the feet.
+// Leave a strip of mattress clear on Nyusha’s side, including her tail.
 function quilt() {
   const { paint, tube, finish } = piece()
   const length = 32, width = 16
   const cloth = paint(new T.PlaneGeometry(1, 1, length + 1, width), pine)
   const { position, color } = cloth.attributes
   const point = (u, v) => {
-    const arch = sqrt(max(0, 1 - v ** 4))
+    const arch = sqrt(max(0, 1 - v ** 6))
     const puff = .008 * cos(8 * PI * v) * cos(16 * PI * u)
     const hem = max(0, u - .85) / .15
     const top = (.46 - .129 * u + puff - .23 * hem ** 2) * arch
-    return [1.43 * (u - 1), .485 + top - .093 * max(0, v) ** 12, .34 * v + .009 * sin(u * 35 + v)]
+    return [1.43 * (u - 1), .485 + top, .3 * v + .008 * sin(u * 35 + v)]
   }
   const tint = new T.Color()
   for (let j = 0; j <= width; j++) {
@@ -366,9 +365,9 @@ export function grandmaModel() {
   const right = arm(-1, joint, parts, body), left = arm(1, joint, parts, body)
   const feet = sides.map(s => leg(s, joint, parts, shins, root))
   const cover = joint(parts.quilt, root), glasses = joint(parts.glasses, root)
-  cover.position.set(1.13, 0, -.701)
-  glasses.position.set(-1.233, .906, -1.003)
-  glasses.rotation.x = PI
+  cover.position.set(1.54, 0, -1.17)
+  glasses.position.set(-.04, .531, -.425)
+  glasses.rotation.x = PI + .32
   const tea = joint(parts.glass), roll = joint(parts.roll), spoon = joint(parts.spoon), sock = joint(parts.sock)
   const knit = joint(parts.knitting), needle = joint(parts.pin), second = joint(parts.pin)
   const willow = joint(parts.basket), cap = joint(parts.cap)
@@ -410,28 +409,30 @@ export function grandmaModel() {
     }
     cap.rotation.set(willow.rotation.x, 0, -.17)
   }
-  // Sit at the edge, leave the slippers on the floor, swing both legs
-  // onto the bed and recline. Reverse the same motion to get up.
+  // Sit by the pillow, lift both feet clear of Nyusha, then settle
+  // against the far side. Reverse the same motion to get up.
   const smooth = T.MathUtils.smoothstep
   const hip = new T.Vector3()
   function lieDown(t, fraction) {
-    const sit = smooth(fraction, 0, .37), turn = smooth(fraction, .28, .68)
-    const back = smooth(fraction, .43, .85), tucked = smooth(fraction, .65, 1)
+    const sit = smooth(fraction, 0, .29), turn = smooth(fraction, .43, .68)
+    const lift = smooth(fraction, .23, .42) * (1 - smooth(fraction, .63, .81))
+    const slide = smooth(fraction, .32, .49), along = smooth(fraction, .6, .78)
+    const back = smooth(fraction, .56, .86), tucked = smooth(fraction, .74, 1)
     const breathe = .006 * sin(t * 1.39) * tucked
-    hip.set(.05 * turn, .84 - .144 * sit ** 2 + breathe, -.58 * sit - .121 * turn)
-    torso.rotation.set(.16 * (sit - back) - back * PI / 2, turn * PI / 2, 0, 'YXZ')
+    hip.set(.46 * along, .84 - .063 * sit ** 2 - .081 * along + breathe, -.58 * sit - .59 * slide - .05 * lift)
+    torso.rotation.set(.16 * (sit - back) - .4 * lift - back * PI / 2, turn * PI / 2, 0, 'YXZ')
     torso.position.set(0, -.84, 0).applyQuaternion(torso.quaternion).add(hip)
     skirt.position.copy(hip)
-    skirt.rotation.set(-1.17 * sit - (PI / 2 - 1.17) * turn, turn * PI / 2, 0, 'YXZ')
+    skirt.rotation.set(-1.17 * sit - (PI / 2 - 1.17) * slide - .23 * lift, turn * PI / 2, 0, 'YXZ')
     skirt.visible = shins.visible = tucked < 1
-    shins.rotation.set(-PI / 2 * smooth(fraction, .3, .575), turn * PI / 2, 0, 'YXZ')
+    shins.rotation.set(-PI / 2 * smooth(fraction, .24, .42) - .56 * lift, turn * PI / 2, 0, 'YXZ')
     shins.position.set(0, -.39, 0).applyQuaternion(skirt.quaternion).add(hip)
       .sub(wrist.set(0, .45, 0).applyQuaternion(shins.quaternion))
     const asleep = fraction >= .78
     eyes.visible = !asleep
     head.geometry = asleep ? parts.asleep : parts.face
-    head.position.set(0, 1.368, .084 - .035 * back)
-    head.rotation.set(.19 * back, -.58 * back, -.064 * back, 'YXZ')
+    head.position.set(0, 1.368, .084 + .084 * back)
+    head.rotation.set(.35 * back, -.58 * back, -.064 * back, 'YXZ')
     glasses.visible = asleep
     cover.visible = tucked > 0
     cover.scale.set(tucked, 1 + breathe, 1)

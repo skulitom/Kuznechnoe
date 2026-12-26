@@ -12,11 +12,11 @@ import { spot } from '../src/teaPlan.js'
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 
-const beside = spot([5.05, 2.08])
-const pillow = spot(beds.find(b => b.room === 'cactus').head, .5)
+const beside = spot([4.64, 5.38])
+const pillow = spot(beds.find(b => b.room === 'nyusha').head, .5)
 const outside = { x: 100, y: 26, z: 100, stairStep: 0 }
 function visit(timeOfDay = 'evening', options = {}) {
-  const s = { ...stops.lounge, mode: 'walk', stairStep: flatStep, weather: 'clear', season: 1, timeOfDay }
+  const s = { ...stops.cactus, mode: 'walk', stairStep: flatStep, weather: 'clear', season: 1, timeOfDay }
   const grandma = grandmaPlay({ s, sound() {}, ...options })
   const g = s.grandma
   function until(condition, seconds = 45) {
@@ -40,8 +40,9 @@ test('walk to bed at night and sleep through visits, gestures, cooking and rain 
     route.add(g.stop)
     return g.act === 'sleep'
   }))
-  assert.ok(route.has('landing') && route.has('cactus'))
+  assert.ok(route.has('landing') && route.has('cat'))
   assert.equal(g.stop, 'quilt')
+  assert.equal(stops.quilt.room, 'nyusha')
   grandma.step(0)
   assert.equal(g.act, 'sleep')
   grandma.step(2)
@@ -57,20 +58,20 @@ test('walk to bed at night and sleep through visits, gestures, cooking and rain 
   assert.equal(grandma.requested('greet 1122334455667788', visitor, 1), false)
   assert.ok(!until(() => !tucked()))
   assert.equal(restingPlaces(s).beds.length, 0)
-  for (const bed of beds.filter(b => b.room !== 'cactus')) {
+  for (const bed of beds.filter(b => b.room !== 'nyusha')) {
     Object.assign(s, spot(bed.exits[0]))
     assert.equal(restingPlaces(s).beds.length, 1)
   }
-  Object.assign(s, stops.lounge)
+  Object.assign(s, stops.cactus)
   s.timeOfDay = 'morning'
   grandma.step(1)
   assert.ok(g.act === 'sleep' && g.progress < 1 && g.progress > .65)
-  assert.ok(until(() => g.stop === 'kitchen', 30))
+  assert.ok(until(() => g.stop === 'kitchen', 40))
   Object.assign(s, beside)
   assert.equal(restingPlaces(s).beds.length, 1)
 })
 
-test('the first walker to the spare bed keeps it, including a friend already lying down', () => {
+test('the first walker to Nyusha’s pillow keeps it, including a friend already lying down', () => {
   for (const local of [true, false]) {
     const friend = { ...outside, slot: 1 }
     const { s, g, until, tucked } = visit('evening', { friends: () => [friend] })
@@ -84,7 +85,7 @@ test('the first walker to the spare bed keeps it, including a friend already lyi
     }
     s.timeOfDay = 'night'
     assert.ok(!until(() => g.act === 'sleep'))
-    if (local) Object.assign(s, stops.lounge, { seat: null })
+    if (local) Object.assign(s, stops.cactus, { seat: null })
     else Object.assign(friend, outside, { lying: false })
     assert.ok(until(tucked))
     // A late arrival of an older packet saying the bed was taken wins too.
@@ -128,14 +129,14 @@ test('friends share the night pose across a host change without looping back to 
   assert.ok(host.until(host.tucked))
   let guest = true
   const member = visit('night', { guest: () => guest })
-  assert.ok(member.grandma.match('cactus'))
+  assert.ok(member.grandma.match('cat'))
   for (const text of packets) {
     assert.ok(member.grandma.match(text))
     member.grandma.step(.25)
   }
   assert.ok(member.tucked())
   const frame = JSON.parse(packets.at(-1))
-  for (const [field, value] of [[0, 'cactus'], [1, frame[1] + 1], [3, frame[3] + 1], [6, .2], [10, true]]) {
+  for (const [field, value] of [[0, 'cat'], [1, frame[1] + 1], [3, frame[3] + 1], [6, .2], [10, true]]) {
     const copy = frame.slice()
     copy[field] = value
     assert.ok(!member.grandma.match(JSON.stringify(copy)))
