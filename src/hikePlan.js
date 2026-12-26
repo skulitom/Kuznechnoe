@@ -47,7 +47,16 @@ export const hikeWood = [
 ]
 
 // Deck of the footbridge: from and to along the trail, half its width, metres above the ground.
-export const deck = { from: 33.6, to: 40.4, half: .52, rise: .15 }
+export const deck = { from: 33.6, to: 40.4, half: .52, rise: .15, planks: 32 }
+// The mapped trail turns just before the east bank. Both stringers run
+// straight between the landings. Keep the trail stations at the two ends.
+const span = streetLine([trailSpot(deck.from), trailSpot(deck.to)])
+const scale = span.length / (deck.to - deck.from)
+export const deckSpot = (s, off = 0) => span.spot((s - deck.from) * scale, off)
+function alongDeck(x, z) {
+  const [s, off] = span.along(x, z)
+  return [deck.from + s / scale, off]
+}
 // Birch poles laid along the path in runs: from, to, off centre, poles side by side.
 export const poles = [[28.9, 32.9, .1, 4], [41.4, 44.9, -.08, 5], [45.2, 48.4, .12, 4], [48.8, 51.7, -.05, 5]]
 export const poleRise = .085
@@ -167,8 +176,9 @@ export function hikeBlocked(x, z) {
 // What lies underfoot above the soil: the bridge or the poles, or nothing.
 export function hikeBoards(x, z) {
   if (x > -2740 || x < -2790 || z < -840 || z > -815) return null
+  const [station, side] = alongDeck(x, z)
+  if (station >= deck.from && station <= deck.to && abs(side) < deck.half + .1) return 'deck'
   const [s, off] = alongTrail(x, z)
-  if (s >= deck.from && s <= deck.to && Math.abs(off) < deck.half + .1) return 'deck'
   return poles.some(([from, to, side, n]) => s >= from && s <= to && Math.abs(off - side) < n * .062 + .05) ? 'poles' : null
 }
 // The deck runs straight from bank to bank.
@@ -180,7 +190,7 @@ export function deckLevel(s, H) {
 export function hikeFloor(x, z, ground, H) {
   const boards = hikeBoards(x, z)
   if (!boards) return ground
-  return boards === 'deck' ? max(ground, deckLevel(alongTrail(x, z)[0], H)) : ground + poleRise
+  return boards === 'deck' ? max(ground, deckLevel(alongDeck(x, z)[0], H)) : ground + poleRise
 }
 
 // Room for what is built here, among the trees of the survey.
@@ -209,8 +219,12 @@ export function hikeUndergrowth() {
     const [x, z] = trailSpot(s, off), d = trailDistance(x, z), wet = brookDistance(x, z), pick = rand(), size = rand()
     if (x > -2656 || x < -2799.5 || d < .74 || wet < 1.5 || outlineDistance(hikeWood, x, z) < 0 || !free(x, z)) continue
     const patch = sin(x * .23 + z * .31) + cos(x * .17 - z * .26)
-    if (wet < 6) (pick < .8 ? tufts : bushes).push(pick < .8 ? [x, z, .34 + .5 * size] : [x, z, .8 + 1.9 * size])
-    else if (d < 1.5) { if (pick < .62) verge.push([x, z, .1 + .2 * size]) }
+    // Sedge stays low beside the birch poles and the rail. Farther out
+    // on the banks the same tufts stand tall, even when bent by wind.
+    if (wet < 6) {
+      if (pick < .8) tufts.push([x, z, min(.34 + .5 * size, .19 + (d - .74) * .95)])
+      else bushes.push([x, z, .8 + 1.9 * size])
+    } else if (d < 1.5) { if (pick < .62) verge.push([x, z, .1 + .2 * size]) }
     else if (patch > .35 && pick < .2) ferns.push([x, z])
     else if (pick > .955) bushes.push([x, z, .5 + 1.3 * size])
     else if (pick > .78) verge.push([x, z, .12 + .22 * size])
@@ -218,16 +232,20 @@ export function hikeUndergrowth() {
   return { ferns, tufts, bushes, verge }
 }
 
-// Roots over the tread on the slope and near big stems: runs of [s, off] with a thickness.
+// Roots over the tread on the slope and near big stems: [x, z, radius].
+// Take the bearing at the thick end only. A root crossing a bend doesn't
+// change direction with the trail or jump sideways at a map point.
 export function hikeRoots() {
   const rand = dice(5507), roots = []
   const run = (s, off, turn, length, r) => {
     const points = [], n = max(4, Math.ceil(length / .22))
+    let [x, z, bearing] = trailSpot(s, off)
+    turn += bearing
     for (let i = 0; i <= n; i++) {
-      points.push([s, off, r * (1 - .72 * i / n)])
+      points.push([x, z, r * (1 - .72 * i / n)])
       turn += (rand() - .5) * .55
-      s += cos(turn) * length / n
-      off += sin(turn) * length / n
+      x += cos(turn) * length / n
+      z += sin(turn) * length / n
     }
     roots.push(points)
   }

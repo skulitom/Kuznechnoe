@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { eastMap } from '../src/eastRidge.js'
 import {
-  deck, deckLevel, fallen, hikeBlocked, hikeBlocks, hikeBoards, hikeClearing, hikeFloor, hikeRoots, hikeTrees, hikeUndergrowth, hikeWood,
+  deck, deckLevel, deckSpot, fallen, hikeBlocked, hikeBlocks, hikeBoards, hikeClearing, hikeFloor, hikeRoots, hikeTrees, hikeUndergrowth, hikeWood,
   oldWest, plate, poleRise, poles, quarryTrack, trailDistance, trailEnd, trailLength, trailLine, trailName, trailSpot, westward,
 } from '../src/hikePlan.js'
 import { footing } from '../src/footing.js'
@@ -74,11 +74,40 @@ test('the footbridge clears the ground and feet stand on it and on the poles', (
   assert.ok(plate.high > 2.4 && plate.high < 3.4)
 })
 
-test('plants and roots keep off the tread and stay on the map', () => {
+test('the footbridge spans the bend in one straight run, including the floor under both ends of each board', () => {
+  const a = trailSpot(deck.from), b = trailSpot(deck.to)
+  for (let i = 0; i < deck.planks; i++) {
+    const t = (i + .5) / deck.planks, s = deck.from + t * (deck.to - deck.from)
+    const [x, z] = deckSpot(s)
+    assert.ok(Math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1])) < 1e-8)
+    for (const side of [-1, 1]) {
+      const [u, v] = deckSpot(s, side * (deck.half - .04))
+      assert.equal(hikeBoards(u, v), 'deck')
+      assert.ok(Math.abs(hikeFloor(u, v, H(u, v), H) - deckLevel(s, H)) < 1e-8)
+      assert.equal(hikeBoards(...deckSpot(s, side * (deck.half + .15))), null)
+    }
+  }
+})
+
+test('plants stay off the tread and sedge is shorter near the bridge than on the banks', () => {
   const { ferns, tufts, bushes, verge } = hikeUndergrowth()
   for (const [x, z] of [...ferns, ...tufts, ...bushes, ...verge]) assert.ok(trailDistance(x, z) > .7 && x > -2800, [x, z])
   assert.ok(ferns.length > 100 && bushes.length > 100)
-  assert.ok(hikeRoots().length > 40)
+  const close = tufts.filter(([x, z]) => trailDistance(x, z) < .95)
+  assert.ok(close.length > 10 && close.every(([, , h]) => h < .4))
+  assert.ok(tufts.some(([, , h]) => h > .8))
+})
+
+test('roots follow their own course across bends without jumping at trail vertices', () => {
+  const roots = hikeRoots()
+  assert.ok(roots.length > 40)
+  for (const points of roots) {
+    for (let i = 1; i < points.length; i++) {
+      const [x, z, r] = points[i - 1], [u, v, t] = points[i]
+      const step = Math.hypot(u - x, v - z)
+      assert.ok(step > .15 && step <= .221 && r > t && t > 0, [x, z, step])
+    }
+  }
 })
 
 test('the quarry wood stands south of the track, clear of the basin and the marsh', () => {

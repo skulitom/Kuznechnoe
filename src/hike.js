@@ -4,7 +4,7 @@ import { pathLift } from './footpaths.js'
 import { drape } from './paving.js'
 import { Numbers } from './numbers.js'
 import {
-  deck, deckLevel, fallen, hikeRoots, hikeTrees, hikeUndergrowth, plate, poleRise, poles, post, puddles, trailSpot, warning,
+  deck, deckLevel, deckSpot, fallen, hikeRoots, hikeTrees, hikeUndergrowth, plate, poleRise, poles, post, puddles, trailDistance, trailSpot, warning,
 } from './hikePlan.js'
 
 const V = (...p) => new T.Vector3(...p)
@@ -257,14 +257,24 @@ export function hike(scene, H, assets, plants, roads, season, overcast) {
 
   // Footbridge: two logs from bank to bank, cross boards gone grey, and a pole to hold on to.
   const level = (s, off, rise = 0) => {
-    const [x, z] = trailSpot(s, off)
+    const [x, z] = deckSpot(s, off)
     return V(x, deckLevel(s, H) + rise, z)
   }
-  for (const off of [-.36, .36]) wood(level(deck.from - .25, off, -.155), level(deck.to + .25, off, -.155), .115, .1, 0x6f675b)
+  const stringers = [-.36, .36]
+  for (const off of stringers) wood(level(deck.from - .25, off, -.155), level(deck.to + .25, off, -.155), .115, .1, 0x6f675b)
   const greys = [0x9b9385, 0x8a8375, 0xa49b8b, 0x7f786c, 0x958a78]
-  for (let s = deck.from + .1; s < deck.to; s += .213) {
-    const skew = .05 * (rand() - .5), end = deck.half + .07 * (rand() - .5)
+  // A little skew, less than half a gap even on the longest board.
+  const spacing = (deck.to - deck.from) / deck.planks
+  for (let i = 0; i < deck.planks; i++) {
+    const s = deck.from + (i + .5) * spacing
+    const skew = .018 * (rand() - .5), end = deck.half + .07 * (rand() - .5)
     carve.board(level(s - skew, -end, -.021), level(s + skew, end, -.021), .19, .042, greys[floor(rand() * 5)])
+    // Dark nail heads in the grey wood, directly over the supporting logs.
+    for (const off of stringers) {
+      const head = level(s + skew * off / end, off, .002)
+      carve.cap(carve.ring(Array.from({ length: 6 }, (_, j) =>
+        head.clone().add(V(.009 * sin(j * PI / 3), 0, .009 * cos(j * PI / 3)))), 0x453a33), 6)
+    }
   }
   let hand
   for (const s of [deck.from + .2, deck.from + 2.35, deck.from + 4.5, deck.to - .2]) {
@@ -390,11 +400,19 @@ export function hike(scene, H, assets, plants, roads, season, overcast) {
   carve.finish(place, assets)
   // Roots worn smooth by feet. Trodden snow covers them.
   const tread = woodland(place, H, assets, plants, rand)
-  for (const points of hikeRoots())
-    for (let i = 1; i < points.length; i++) {
-      const [s, off, r] = points[i - 1], [u, v, t] = points[i]
-      tread.wood(at(s, off, pathLift + r * .1), at(u, v, pathLift + t * .1), r, t, 0x8a7a68)
+  for (const points of hikeRoots()) {
+    let last
+    for (const [i, [x, z, r]] of points.entries()) {
+      // Both ends disappear into the ground. Only the exposed middle
+      // stands proud of the raised tread, polished pale by passing feet.
+      const d = trailDistance(x, z)
+      const lift = pathLift * T.MathUtils.clamp((.68 - d) / .27, 0, 1)
+      const buried = i === 0 || i === points.length - 1
+      const p = V(x, H(x, z) + (buried ? -r : lift + .1 * r), z)
+      if (last) tread.wood(last, p, points[i - 1][2], r, d < .48 ? 0x96826b : 0x665241)
+      last = p
     }
+  }
   const roots = tread.finish(), pools = standingWater(H, { overcast, season }, puddles.map(([s, off, long, wide]) => ({ long, wide, spot: (u, w) => trailSpot(s + u, off + w) })))
   place.add(pools)
   scene.add(place)
