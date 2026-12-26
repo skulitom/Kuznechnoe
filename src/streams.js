@@ -329,20 +329,42 @@ export function channels(data, H, roads, planTrails) {
     const block = tileCells / 4
     const sector = ([x, z]) => Math.floor(x / block) + Math.floor(z / block) * (4 * tilesAcross)
     if (split) patch.sort((a, b) => sector(a) - sector(b))
+    // Each cut square owns its normals, but two neighbours at the same
+    // resolution can reuse the height and wetness along their common edge.
+    // Pad the outside with empty squares so the last in one row never
+    // touches the first in the next. Keep dry trails separate from water.
+    const stride = tileCells + 2
+    const starts = new Uint32Array(stride ** 2), steps = new Int8Array(stride ** 2)
     let k = tilePoints, first = k, start = cursor
     for (let c = 0; c < patch.length; c++) {
       const [cx, cz] = patch[c]
       const n = fine(cx, cz), trail = cut[key(cx, cz)] === 3
+      const at = (cz % tileCells + 1) * stride + cx % tileCells + 1, kind = trail ? -n : n
+      starts[at] = k
+      steps[at] = kind
+      const west = steps[at - 1] === kind ? starts[at - 1] + n : 0
+      const east = steps[at + 1] === kind ? starts[at + 1] : 0
+      const north = steps[at - stride] === kind ? starts[at - stride] + n * (n + 1) : 0
+      const south = steps[at + stride] === kind ? starts[at + stride] : 0
       for (let j = 0; j <= n; j++)
         for (let i = 0; i <= n; i++) {
           const x = (cx + i / n) * spacing - terrainHalf,
-            z = (cz + j / n) * spacing - terrainHalf,
-            h = H(x, z)
-          const s = trail ? null : shape(x, z, h)
+            z = (cz + j / n) * spacing - terrainHalf
+          let adjacent = 0
+          if (!i && west) adjacent = west + j * (n + 1)
+          else if (i === n && east) adjacent = east + j * (n + 1)
+          else if (!j && north) adjacent = north + i
+          else if (j === n && south) adjacent = south + i
+          if (adjacent) {
+            positions[3 * k + 1] = positions[3 * adjacent + 1]
+            wet[k] = wet[adjacent]
+          } else {
+            const h = H(x, z), s = trail ? null : shape(x, z, h)
+            positions[3 * k + 1] = s?.y ?? h
+            wet[k] = s?.wet ?? 0
+          }
           positions[3 * k] = x
-          positions[3 * k + 1] = s?.y ?? h
           positions[3 * k + 2] = z
-          wet[k] = s?.wet ?? 0
           uv[k * 2] = x / terrainSize + 0.5
           uv[k * 2 + 1] = 0.5 - z / terrainSize
           if (i < n && j < n) quad(k, n + 1)

@@ -280,6 +280,32 @@ test('the ground is whole: tiles meet at their edges and every list of faces sta
   assert.equal(shaped.filter(tile => tile.fill).length, 6)
 })
 
+test('neighbouring bank squares sample a shared edge once and keep their own normals', () => {
+  const line = [[-1880, 122], [-1710, 122]]
+  for (const path of [line, line.toReversed()]) {
+    // The stream crosses x = -1800 halfway along a shared edge in tile (7, 2).
+    let visits = 0
+    const level = (x, z) => {
+      if (x === -1800 && z === 122) visits++
+      return 12
+    }
+    const plan = channels({ streams: [path], waterways: [['stream']], lakes: [] }, level, { blocked: () => false })
+    const g = new T.PlaneGeometry(400, 400, 100, 100)
+    const first = g.attributes.position.count
+    visits = 0
+    plan.carve(7, 2, g, g.index)
+    const { position, wet, normal } = g.attributes, edge = []
+    for (let i = first; i < position.count; i++)
+      if (position.getX(i) === -1800 && position.getZ(i) === 122) edge.push(i)
+    assert.equal(visits, 1)
+    assert.equal(edge.length, 2)
+    const [a, b] = edge
+    assert.equal(position.getY(a), position.getY(b))
+    assert.equal(wet.getX(a), wet.getX(b))
+    assert.notEqual(normal.getX(a), normal.getX(b))
+  }
+})
+
 test('tile bounds match Three after stream banks add their vertices', () => {
   for (const { position, box, sphere } of [shaped.find(t => !t.index), shaped.find(t => t.banks.length)]) {
     const g = new T.BufferGeometry()
