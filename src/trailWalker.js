@@ -517,7 +517,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     between.z -= .05 * Math.sin(Math.PI * carry)
     // The string of a party popper is pulled down, a wrapper aside.
     if (hand.userData.way === 'pop') between.y -= .1 * T.MathUtils.smoothstep(clock, swallow.pop, swallow.pop + .14) * reach
-    else between.x -= .05 * twist * reach
+    else if (hand.userData.way !== 'fold') between.x -= .05 * twist * reach
     if (morsel) {
       // A fork is level at the mouth, with the food towards it.
       const { tip: long = 0 } = morsel.userData, dive = long && 1.35 * carry

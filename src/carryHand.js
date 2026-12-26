@@ -773,8 +773,8 @@ export function carryView(camera, ball) {
         other.visible = true
         other.scale.setScalar(size)
         spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
-        if (way !== 'drink') spot.add(mouth.set(-h * .16 * twist, h * .05 * twist, 0))
-        other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, reach)
+        if (way !== 'drink' && way !== 'fold') spot.add(mouth.set(-h * .16 * twist, h * .05 * twist, 0))
+        other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, way === 'fold' && twist > 0 ? 1 : reach)
         other.rotation.set(-.25 + (way === 'drink' ? 0 : .3 * twist), .25 - (way === 'drink' ? 1.25 * twist : 0), -.95 + .35 * twist)
       } else if (way === 'bag') {
         // Tip the packet towards the other hand.

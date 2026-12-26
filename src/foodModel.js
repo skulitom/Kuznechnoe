@@ -14,6 +14,7 @@ import { isSkewer } from './firePlan.js'
 import { onSkewer } from './skewerModel.js'
 import { lostModels } from './lostModel.js'
 import { toyModels } from './toyModel.js'
+import { exerciseBook } from './exerciseBook.js'
 import { popperModel } from './popperModel.js'
 import { popperId } from './popperPlan.js'
 import { isRare, rareNumber } from './rarePlan.js'
@@ -521,11 +522,11 @@ export function foodModel(id) {
     group.add(glass)
     return { group, hold: ['wrap'], lips: new T.Vector3(0, h - grip, 0), show: left => show(left / portions) }
   }
+  if (way === 'fold') return exerciseBook()
   if (plated(id)) return dishModel(id, portions)
   if (isSkewer(id)) return { ...onSkewer(id, portions, cut), hold: ['skewer'] }
   const pack = packFor(id), size = pack?.size, content = (way === 'bite' || !pack) && bare[id]?.(size)
   if (way === 'cook' || way === 'play') return takenHome(id, pack, content)
-  if (way === 'fold') return exerciseBook(pack)
   if (way === 'bag' && inTins(id)) return tinned(id, pack, portions)
   const [w, h, d] = content?.size ?? size, across = way !== 'drink' && !upright.has(id), plate = flat.has(id), loaf = across && way !== 'bag' && d > .09
   // Bars, packets and loaves hang to the left of the hand, upright things
@@ -696,15 +697,6 @@ const tint = new T.Color(), pale = new T.Color(0xe3ebc4)
 function leaf(a, y, color) {
   const wide = abs(a), rib = max(0, 1 - wide / (.1 - .5 * y)), side = max(0, 1 - abs(((wide * 1.7 - y * 26 + 20) % 1.15) - .575) / .13) * max(0, 1 - wide * .75)
   return tint.set(color).lerp(pale, min(1, .85 * rib + .5 * side + .3 * max(0, wide - .8))).getHex()
-}
-// It hangs to the left of the hand, with its cover to the eye.
-function exerciseBook({ label, skin, solid: inside, size: [w, h, d] }) {
-  const group = new T.Group(), whole = new T.Group(), side = .034 - w / 2
-  whole.position.set(side, -.014 - h / 2, 0)
-  whole.add(new T.Mesh(label, skin))
-  if (inside) whole.add(new T.Mesh(inside, plain()))
-  group.add(whole)
-  return { group, hold: ['edge'], lips: new T.Vector3(side - w * .2, h / 2 - .03, 0), show() {} }
 }
 // Something to cook, or a ball. It stays as it was bought.
 function takenHome(id, pack, content) {

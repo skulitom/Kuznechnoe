@@ -225,3 +225,40 @@ test('squeezing the trigger and blowing the film only move the active hand', asy
     assert.equal(read(hold(Infinity)), rest)
   }
 })
+
+test('the notebook creases a single sheet without stretching it and closes on interruption', async () => {
+  const { foodModel } = await import('../src/foodModel.js')
+  const book = foodModel('tetrad'), spare = foodModel('tetrad'), rest = book.lips.clone()
+  const sheet = model => model.group.getObjectByName('folding page')
+  assert.ok(!sheet(book))
+  book.animate(.24)
+  const page = sheet(book), point = new T.Vector3()
+  // Read each panel in coordinates local to the sheet, independent of the hand.
+  function panels() {
+    page.updateWorldMatrix(true, true)
+    const inverse = page.matrixWorld.clone().invert(), triangles = []
+    page.traverseVisible(node => {
+      if (!node.isMesh) return
+      const p = node.geometry.attributes.position
+      const vertex = i => point.fromBufferAttribute(p, i).applyMatrix4(node.matrixWorld).applyMatrix4(inverse).clone()
+      triangles.push(new T.Triangle(vertex(0), vertex(1), vertex(2)))
+    })
+    return triangles
+  }
+  const area = faces => faces.reduce((value, face) => value + face.getArea(), 0)
+  const flat = area(panels())
+  assert.ok(flat > .03 && flat < .035)
+  for (const at of [.38, .55, .61, .78, .9]) {
+    book.animate(at)
+    assert.ok(Math.abs(area(panels()) - flat) < .000001)
+  }
+  // The outer corners now lie underneath the wings, within their outline.
+  for (const { a, b, c } of panels()) for (const v of [a, b, c]) {
+    assert.ok(Math.abs(v.x) <= -.4 * v.y + .001)
+  }
+  assert.ok(!sheet(spare))
+  book.animate(Infinity)
+  assert.ok(!page.visible && book.lips.equals(rest))
+  book.animate(.25)
+  assert.ok(page.visible && sheet(book) === page)
+})
