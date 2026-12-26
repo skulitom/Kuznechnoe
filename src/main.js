@@ -222,7 +222,7 @@ import { friendScreen } from './friendScreen.js'
 import { atComputer } from './screenPlan.js'
 import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js'
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
-import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight } from './stairPlan.js'
+import { inStairs, stairDoor, apartmentDoor, flatRoom } from './stairPlan.js'
 import { advanceWindows, windowAction } from './casements.js'
 import { lampInView, settleLamps, toggleLamp } from './flatLamps.js'
 import { flatStep } from './flatPlan.js'
@@ -230,7 +230,7 @@ import { shopAt, shopDoors, standingOpen } from './openShops.js'
 import { advanceHouse, helmets, houseAction, phoneAt, powerHouse, useHouse } from './powerHousePlan.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor, swingTicketDoor } from './ticketPlan.js'
-import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunUpper, sunStatus, sunPacks, rocketStand } from './sunPlan.js'
+import { inSunShop, sunAction, useSunDoor, swingSunDoors, sunStatus, sunPacks, rocketStand } from './sunPlan.js'
 import { createWorld } from './world.js'
 import { journey } from './journey.js'
 import { routePlayer } from './routePlayer.js'
@@ -255,6 +255,7 @@ import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
 import { hadGroup, keepPlace, lastPlace } from './resume.js'
+import { standing, walkView } from './walkView.js'
 import { walkPicture } from './frameBudget.js'
 import { backButton } from './backButton.js'
 import { compass } from './compass.js'
@@ -1020,7 +1021,7 @@ function fly(to) {
   dirty = true
 }
 function leave() {
-  if (s.mode === 'walk') stood = standing()
+  if (s.mode === 'walk') stood = standing(s, player)
   if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
   s.flashlight = false
@@ -1076,7 +1077,7 @@ function visit(p, { showCard = false } = {}) {
   leave()
   selected = p
   if (s.mode === 'walk' && !showCard) {
-    startWalk(p)
+    startWalk({ place: p })
     return
   }
   // On the map a place opens where it is, and your walk waits underneath.
@@ -1096,7 +1097,7 @@ function visit(p, { showCard = false } = {}) {
 function walkFrom(p) {
   leave()
   if (p) Object.assign(s, { x: p.pose[0], z: p.pose[1] })
-  startWalk(p)
+  startWalk({ place: p })
 }
 // Where a newcomer sets out: at the staircase door of 4 Novostroyek, looking out into the yard.
 // Remembered: walks started from the flat.
@@ -1253,16 +1254,9 @@ function openLocation() {
   if (position.error) return tell(position.error)
   travel({ ...view, x: position.x, z: position.z })
 }
-function travel({ x, z, yaw, pitch, upper, roof, stairStep: step, y, fov, autoLens, flashlight }, capture = false) {
+function travel(position, capture = false) {
   leave()
-  Object.assign(s, { x, z, yaw })
-  startWalk(null, capture, upper, roof && (y ?? true), step ?? (inStairs(x, z) ? stairFromHeight(x, z, y) : 0))
-  if (pitch != null) s.pitch = pitch
-  if (fov && !autoLens) Object.assign(s, { fov, autoLens: false })
-  if (flashlight) {
-    s.flashlight = true
-    flashlightButton()
-  }
+  startWalk({ position, capture })
 }
 function startHost() {
   if (s.mode !== 'walk') {
@@ -1279,52 +1273,29 @@ function startHost() {
   }
   return s.mode === 'walk'
 }
-function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
-  const at = roof ? { x: s.x, z: s.z } : player.start(...(p?.walk || [s.x, s.z]), 110, upper, true, step)
-  if (at.error) {
-    Object.assign(chart.view, { x: s.x, z: s.z, scale: 0.65 })
+function startWalk({ place, position, capture = true } = {}) {
+  const view = walkView(s, player, {
+    place, position, portrait: innerWidth <= innerHeight, lens: walkLens(innerWidth, innerHeight, tuning.lens),
+  })
+  if (!view) {
+    const { x, z } = position ?? s
+    Object.assign(chart.view, { x, z, scale: 0.65 })
     s.mode = 'map'
-    pickStart([s.x, s.z])
+    pickStart([x, z])
     return
   }
-  s.x = at.x
-  s.z = at.z
-  s.sunUpper = sunUpper(s.x, s.z, upper)
-  s.stairStep = roof ? 0 : stairStep(s.x, s.z, step)
+  Object.assign(s, view)
   offeredAt = -Infinity
-  if (p) {
-    s.yaw = atan2(s.x - p.pose[0], s.z - p.pose[1])
-    if (p.id === 'station') s.yaw = (-14 * Math.PI) / 180
-    if (p.id === 'beach') s.yaw = Math.PI
-    if (p.id === 'lake') s.yaw = -2.65
-    if (p.id === 'power') s.yaw = Math.PI
-    if (p.id === 'rail') s.yaw = 2.13
-    const heading = innerWidth <= innerHeight ? (p.portraitHeading ?? p.heading) : p.heading
-    if (heading != null) s.yaw = (-heading * Math.PI) / 180
-  }
   s.mode = 'walk'
   stood = null
   outing?.land()
-  if (roof) player.standOnRoof(roof)
+  if (position?.roof) player.standOnRoof(position.y ?? true)
   player.refreshWater()
-  // Always the widest view. The `walkFov` of a place is the lens that it was measured with.
-  s.fov = s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
-  s.autoLens = true
-  s.pinched = false
-  s.pitch = p?.tilt ?? (p?.id === 'station' ? -0.112 : 0.018)
-  s.r = 15
-  s.lift = 0
   sync()
   dock()
   teacher.begin()
   if (capture) lockMouse()
 }
-// Everything needed to put the walker back on the same spot.
-const standing = () => ({
-  x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch,
-  upper: s.sunUpper, roof: player.onRoof, y: player.surface(s.x, s.z), stairStep: s.stairStep,
-  fov: s.binoculars?.fov ?? s.fov, autoLens: s.binoculars?.autoLens ?? s.autoLens, flashlight: s.flashlight,
-})
 // What Back would step out of, from the view up to the window on top of it.
 const stepsIn = () => [
   s.mode !== (onFoot() ? 'walk' : 'aerial') || route || selected || s.orbitFov,
@@ -1377,7 +1348,7 @@ function switchMode(mode, capture = true) {
     const { x, z, yaw, pitch } = trip.pose(route.d, H, true)
     leave()
     Object.assign(s, { x, z, yaw })
-    startWalk(null, capture)
+    startWalk({ capture })
     s.pitch = clamp(pitch, -1.5, 1.5)
     return
   }
@@ -1389,7 +1360,7 @@ function switchMode(mode, capture = true) {
     }
     const pitch = s.pitch
     leave()
-    startWalk(null, capture)
+    startWalk({ capture })
     s.pitch = clamp(pitch, -1.5, 1.5)
     return
   }
@@ -1424,7 +1395,7 @@ function switchMode(mode, capture = true) {
       s.yaw = world.roads.direction(s.x, s.z, s.yaw)
     }
     if (fallback && !p) Object.assign(s, firstStep)
-    startWalk(p, capture)
+    startWalk({ place: p, capture })
     return
   } else {
     if (prev === 'map' && chart.view.scale > 0.32)
@@ -2614,7 +2585,7 @@ function detail(p) {
   if (p.id === 'station') el('railMapButton').onclick = showRailMap
   if (el('otherWalk')) el('otherWalk').onclick = () => {
     leave()
-    startWalk({ id: p.id, pose: p.pose, ...p.otherWalk })
+    startWalk({ place: { id: p.id, pose: p.pose, ...p.otherWalk } })
   }
   el('close').onclick = closePlace
   if (el('nearby')) el('nearby').onclick = () => visit(nearby)
@@ -4107,7 +4078,7 @@ async function start() {
   // can come before the next frame.
   for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
   const remember = () => {
-    keepPlace(s.mode === 'walk' ? standing() : overWalk && stood)
+    keepPlace(s.mode === 'walk' ? standing(s, player) : overWalk && stood)
     mapper?.save()
   }
   window.addEventListener('pagehide', remember)
