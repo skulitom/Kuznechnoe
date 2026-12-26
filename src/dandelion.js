@@ -6,6 +6,8 @@ import { bounds, eyeHeight } from './walk.js'
 // then belong to the wind.
 export const puffs = 2
 export const blowTime = 1.2, breathAt = .3, breathFor = .34
+// Centre of the seed head at the beginning of the puff, relative to the eye.
+export const puffReach = .4, puffBelow = .035
 export const maxSeeds = 320
 export const inPuff = [0, 42, 62]
 const { hypot, sin, cos, exp, min, max, floor, round, PI } = Math
@@ -58,9 +60,9 @@ export function dandelionPlay({ s, player, friends = () => [], touch = () => {},
   }
   // The breath leaves once the clock has reached the lips.
   function exhale() {
-    const y = player.surface(s.x, s.z) + s.jump + eyeHeight(s), c = cos(s.pitch), reach = .4
+    const y = player.surface(s.x, s.z) + s.jump + eyeHeight(s), c = cos(s.pitch), reach = puffReach
     const shot = {
-      x: trim(s.x - sin(s.yaw) * c * reach), y: trim(y - sin(s.pitch) * reach - .035), z: trim(s.z - cos(s.yaw) * c * reach),
+      x: trim(s.x - sin(s.yaw) * c * reach), y: trim(y - sin(s.pitch) * reach - puffBelow), z: trim(s.z - cos(s.yaw) * c * reach),
       yaw: trim(s.yaw % (2 * PI)), pitch: trim(s.pitch), n: pending, seed: floor(random() * 0x100000000), at: Date.now(),
     }
     pending = null

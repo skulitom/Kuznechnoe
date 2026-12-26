@@ -18,11 +18,12 @@ import { crackerModel, prop } from './crackerModel.js'
 import { popperString } from './popperModel.js'
 import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, plantainLeaf, raspberryGeometry, raspSize } from './forageModel.js'
 import { layTime, letGo, pressAt } from './remedy.js'
+import { stokeTime } from './campfire.js'
 import { leafContact, leafSize } from './soreView.js'
 import { strewAt, strewTime } from './feedPlan.js'
 import { berryBite, eatTime, throwTime as tossTime } from './forage.js'
 import { burrUp, leavesAt, smooth, swingTime, throwPose, throwWay, thumbOut } from './throwPose.js'
-import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
+import { blowTime, breathAt, breathFor, fluffLeft, puffBelow, puffReach } from './dandelion.js'
 import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
 import { foodModel } from './foodModel.js'
@@ -664,6 +665,41 @@ export function carryView(camera, ball) {
   let leftWay = 'left'
   // The rod and the hand under the fish, for the line between them.
   const tackle = () => ({ rod: { ...meals.udochka.userData.rod, model: meals.udochka.userData.item, long: pole.long }, palm: snacks['fish ' + pole.fish]?.userData.item })
+  // The fire is paid for on the click. Keep the outermost branch in the
+  // bundle until the hand tips it out, then let it fall clear of the wrist.
+  let dropped
+  const tipWood = new T.Quaternion().setFromEuler(new T.Euler(-1.12, -.12, .76))
+  function stoke(count, age, h, narrow, thrown) {
+    const hand = gathered.sticks, bundle = hand.userData.item
+    const wide = Math.min(1, camera.aspect), size = h * Math.min(2.05, camera.aspect * 2.8)
+    const release = .23, t = age - release, busy = age < stokeTime
+    const reach = smooth(age, 0, release) * (1 - smooth(age, release + .025, stokeTime))
+    const arc = 4 * reach * (1 - reach)
+    const at = spot.set(.15 * h * wide, h * (-.62 + .14 * narrow), -.63)
+    group.position.set(h * camera.aspect * (.6 - .06 * narrow), h * (-.62 + .17 * narrow), -.43).lerp(at, reach)
+    group.position.y += h * (t < 0 ? .16 : .07) * arc
+    group.scale.setScalar(size)
+    group.rotation.set(-.34, 0, .36)
+    group.quaternion.slerp(tipWood, reach - .12 * arc)
+    if (thrown >= 0) return 0
+    hand.userData.show(count + Number(t < 0))
+    if (busy && t >= 0) {
+      const stick = bundle.children[Math.min(count, bundle.children.length - 1)]
+      if (!dropped) camera.add(dropped = stick.clone())
+      dropped.visible = true
+      dropped.geometry = stick.geometry
+      dropped.scale.setScalar(size)
+      dropped.position.copy(stick.position).multiplyScalar(size).applyQuaternion(tipWood).add(at)
+      dropped.position.x -= .38 * t * wide
+      dropped.position.y -= t * (.88 + 4.905 * t)
+      dropped.position.z -= .55 * t
+      dropped.quaternion.copy(tipWood).multiply(stick.quaternion)
+      dropped.rotateX(-1.6 * t)
+      dropped.rotateZ(1.35 * t)
+      if (!count) group.position.y -= h * 1.15 * smooth(t, .05, stokeTime - release)
+    }
+    return (count ? .19 : .7) * smooth(t, -.055, .055) * (1 - smooth(age, .32, stokeTime))
+  }
   // A few crumbs fall as a bite comes off.
   let bits
   function crumbs(age, h, from, colour) {
@@ -710,6 +746,7 @@ export function carryView(camera, ball) {
     other.visible = false
     rummage?.hide()
     if (bits) bits.visible = false
+    if (dropped) dropped.visible = false
     group.visible = visible && (rocket || sparkler || can || !!cracker || !!finds || !!meal || !!s.lens || !!s.snowball || follow)
     if (pole.at != null && (!group.visible || meal !== rodId)) {
       pole.at = undefined
@@ -739,7 +776,7 @@ export function carryView(camera, ball) {
     sleeve.color.setHex(jacketColor(slot))
     // An empty packet, a spent firecracker or a bare stem can still
     // take the hand down independently of the next pickup.
-    let lift = 1
+    let lift = 1, loosen = 0
     // Draw the arm back while the button is held, then swing it through. What it
     // held is not counted any more, but it stays in the hand for a moment.
     // A queued throw can wind up once the match has cleared the box.
@@ -1084,17 +1121,29 @@ export function carryView(camera, ball) {
         }
       }
     } else if (finds === 'clocks') {
-      const ease = T.MathUtils.smoothstep, age = s.blowing ?? blowTime, blowing = reduced ? blowTime : age
-      // Up to the lips, a long breath that shakes it, and down again.
-      const raise = ease(blowing, 0, breathAt) * (1 - ease(blowing, breathAt + breathFor + .1, blowTime - .08))
-      const shake = blowing > breathAt && blowing < breathAt + breathFor + .08 ? Math.sin(blowing * 95) * .5 + Math.sin(blowing * 61) * .5 : 0
-      const mix = (a, b) => a + (b - a) * raise, size = Math.min(2.9, camera.aspect * 3.2)
-      gathered.clocks.userData.show(fluffLeft(s.fluff ?? 0, age), s.clocks)
-      // The bare stalk drops out of sight and the next clock comes up.
-      if (!s.fluff && blowing < blowTime) lift *= 1 - ease(blowing, blowTime - .3, blowTime)
-      group.scale.setScalar(h * size)
-      group.position.set(h * mix(camera.aspect * (.5 - .04 * narrow), .1), h * mix(-.74 + .17 * narrow, -.66), -.43 + .03 * raise)
-      group.rotation.set(-.1 - .12 * raise + .012 * shake, 0, mix(.13, .05) + .01 * shake)
+      const age = s.blowing ?? blowTime, now = reduced ? blowTime : age
+      const spent = !s.fluff && now < blowTime
+      // Change flowers below the bottom edge, while the stem is out of sight.
+      const next = spent && s.clocks > 1 && now >= .94
+      const lower = spent ? smooth(now, .7, .94) * (next ? 1 - smooth(now, .94, blowTime) : 1) : 0
+      const raise = smooth(now, 0, breathAt) * (1 - smooth(now, breathAt + breathFor + .04, spent ? .94 : blowTime))
+      const arc = 4 * raise * (1 - raise)
+      const puff = smooth(now, breathAt, breathAt + .12) * (1 - smooth(now, breathAt + breathFor - .12, breathAt + breathFor + .1))
+      const clock = gathered.clocks.userData.item
+      gathered.clocks.userData.show(next ? 1 : fluffLeft(s.fluff ?? 0, age), s.clocks - Number(next))
+      // First meet the simulated seeds at the head of the flower. Let
+      // the stalk give under the breath and spring back about the pinch.
+      const size = h * Math.min(2.9, camera.aspect * 3.2)
+      group.scale.setScalar(size)
+      group.rotation.set(-.1 - .14 * raise - .45 * lower, -.18 * arc, .13 - .14 * raise + .095 * arc)
+      spot.copy(clock.userData.head.position).multiplyScalar(-size).applyQuaternion(group.quaternion)
+      // Seeds start a little below the sight line in world vertical.
+      const pitch = s.pitch || 0
+      spot.add(mouth.set(0, -puffBelow * Math.cos(pitch), -puffReach - puffBelow * Math.sin(pitch)))
+      group.position.set(h * camera.aspect * (.5 - .04 * narrow), h * (-.74 + .17 * narrow), -.43).lerp(spot, raise)
+      group.position.y += h * (.14 * arc - 1.15 * lower)
+      group.position.z -= .024 * arc
+      clock.rotation.set(-.105 * puff, 0, puff ? .024 * puff * Math.sin(now * 43) : 0)
     } else if (finds === 'leaves') {
       const age = s.tended ? layTime : s.laying ?? layTime
       const over = reduced ? 0 : smooth(age, .3, pressAt) * (1 - smooth(age, letGo, letGo + .55))
@@ -1113,12 +1162,7 @@ export function carryView(camera, ball) {
         group.quaternion.slerp(mealTurn, over + .09 * arc)
       }
     } else if (finds === 'sticks') {
-      // Lean over and lay one on the fire.
-      const since = reduced ? 1 : s.stoking ?? 1, reach = since < .5 ? Math.sin(Math.PI * since / .5) : 0
-      if (thrown < 0) gathered.sticks.userData.show(s.sticks)
-      group.scale.setScalar(h * Math.min(2.05, camera.aspect * 2.8))
-      group.position.set(h * (camera.aspect * (.6 - .06 * narrow) - .3 * reach), h * (-.62 + .17 * narrow - .05 * reach), -.43 - .2 * reach)
-      group.rotation.set(-.34 - .75 * reach, 0, .36 + .2 * reach)
+      loosen = stoke(s.sticks, reduced ? stokeTime : s.stoking ?? stokeTime, h, narrow, thrown)
     } else if (finds === 'burs') {
       // On its side, ready to flick. The last one leaves the hand empty.
       gathered.burs.userData.show(s.burs, s.burDry, thrown < 0 ? undefined : thrown)
@@ -1175,7 +1219,11 @@ export function carryView(camera, ball) {
       free = 1 - smooth(s.eating, 0, .12) + smooth(s.eating, eatTime - .16, eatTime)
     } else if (s.crackerLit) {
       free = 1 - smooth(lighting, 0, .12)
-    } else if (s.strewing < strewTime || s.blowing < blowTime || s.laying < layTime || s.stoking < .5 ||
+    } else if (finds === 'sticks' && s.stoking < stokeTime) {
+      free = 1 - smooth(s.stoking, 0, .12) + smooth(s.stoking, stokeTime - .1, stokeTime)
+    } else if (finds === 'clocks' && s.blowing < blowTime) {
+      free = 1 - smooth(s.blowing, 0, .14) + smooth(s.blowing, blowTime - .16, blowTime)
+    } else if (s.strewing < strewTime || s.laying < layTime ||
       s.tapesUp || s.cast || s.binoculars || s.raised || s.spraying || s.reaching) free = 0
     if (thrown >= 0 || reduced) free = 0
     free *= (1 - smooth(pull, 0, .27)) * (1 - Math.max(s.canReach || 0, s.sparkReach || 0, s.roastReach || 0))
@@ -1183,7 +1231,7 @@ export function carryView(camera, ball) {
     const opening = entry ? free * entry.open : 0
     const swayWeight = drift && free * (play.pickup === 'more' ? 1 : smooth(age, .12, pickupTime))
     // The spray valve and water pump already pose the fingers while held.
-    if (!s.lens && way !== 'flick' && (arms.open || !can && shown.userData.way !== 'squirt')) letOpen(shown, Math.max(arms.open, opening))
+    if (!s.lens && way !== 'flick' && (arms.open || !can && shown.userData.way !== 'squirt')) letOpen(shown, Math.max(arms.open, opening, loosen))
     if (gone && reduced && way !== 'flick') lift = 0
     const shake = pull > .97 ? .004 * Math.sin(47 * performance.now() / 1000) : 0
     if (shown === palm) snowArm(group, arm, camera, back, thrown, leavesAt('arm', s.flung))
