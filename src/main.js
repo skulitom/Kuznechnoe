@@ -211,7 +211,7 @@ import { lineText, lineWords, putLine, sign } from './lineSign.js'
 import { nudge } from './nudge.js'
 import { staffClothes } from './staffPlan.js'
 import { crackerKinds, isCracker } from './crackerPlan.js'
-import { seasons, skies, periods, events, raining, loadPreferences, readPreference, savePreference } from './conditions.js'
+import { seasons, skies, periods, events, loadPreferences, readPreference, savePreference } from './conditions.js'
 import { readWalkLink, shareWalk, walkCoordinates } from './walkLink.js'
 import { eastMap, eastGrade } from './eastRidge.js'
 import { gradeSquare, treeVisit } from './plazas.js'
@@ -267,6 +267,7 @@ import { aerialFrame, firstStep, mapFrame, photoPosition, startsAtDoor, viewMode
 import { viewState } from './viewState.js'
 import { gameLoop } from './gameLoop.js'
 import { behindDialog, walkPicture } from './frameBudget.js'
+import { drawTiming } from './drawTiming.js'
 import { backButton } from './backButton.js'
 import { compass } from './compass.js'
 import { makeBelt } from './belt.js'
@@ -441,7 +442,6 @@ let player,
   compareModel = false,
   fov = 73
 let route = null,
-  lastFrame = 0,
   toastTimer,
   stripScroll = 0
 const keys = new WalkKeys()
@@ -4045,7 +4045,7 @@ async function start() {
     if (treads.step(dt, friends.others) && s.mode === 'walk') dirty = true
     if (spray?.step(dt)) dirty = true
     if (world?.ship.step(s, dt)) dirty = true
-    if (stepWildlife(dt, time, lastFrame)) dirty = true
+    if (stepWildlife(dt, time, redraw.lastFrame)) dirty = true
     if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof, friends.others, petards.live, fireworkShow.shells)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
     if (flight) {
@@ -4073,34 +4073,23 @@ async function start() {
     el('murk').hidden = !cover
     el('murk').style.setProperty('--cover', cover.toFixed(3))
   }
-  let placed = false, placedAt = -Infinity, sketchedAt = 0
+  const redraw = drawTiming(s, world, reduced)
   function draw(time, force = false) {
     if (force) {
       // A deterministic step draws even with reduced motion enabled.
-      dirty = placed = true
-      placedAt = -Infinity
+      dirty = true
+      redraw.forceWalkInfo()
       prompt.clear()
     }
     syncMurk()
     // Friends walk about on top of the map. Its labels make way for them now and then.
-    if (crowded && time - lastFrame > 400) dirty = true
+    if (crowded && redraw.labelsDue(time)) dirty = true
     let redrawn = stirred
     stirred = false
     // The walker may have come to a stop just after the last question.
     if (prompt.due(performance.now())) dirty = true
-    if (placed && s.mode === 'walk' && !document.pointerLockElement && time - placedAt > 250) {
-      placed = false
-      placedAt = time
-      updateWalkInfo()
-    }
-    if (
-      dirty ||
-      (world?.tv.needsFrame && time - lastFrame > (world.software ? 80 : 20)) ||
-      (!reduced && (s.mode === 'aerial' || s.mode === 'walk') &&
-        (raining(s.weather) || s.weather === 'snow' ? time - lastFrame > (world?.software ? 85 : 28)
-          : world?.software ? s.mode === 'walk' && time - lastFrame > 100 && (inShop(s.x, s.z) || world.movingWindows)
-            : time - lastFrame > 65))
-    ) {
+    if (redraw.walkInfoDue(time, document.pointerLockElement)) updateWalkInfo()
+    if (dirty || redraw.animationDue(time)) {
       if (s.mode === 'map') {
         chart.constrain()
         chart.draw(s, drawPins())
@@ -4128,8 +4117,6 @@ async function start() {
         if (s.mode !== 'map') drawPins()
         syncReset()
         const at = s.mode === 'map' ? views.spot || chart.view : s
-        // The name of the street and the two links need not follow every step.
-        placed = true
         const altitude = s.mode === 'walk' ? player.surface(s.x, s.z) + s.jump : H(at.x, at.z)
         const elevation = $('#elevation span'), metres = round(altitude) + tr(' м', ' m')
         if (elevation.textContent !== metres) elevation.textContent = metres
@@ -4137,11 +4124,11 @@ async function start() {
         else $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
       }
       picture.drawn(s, views.overWalk)
-      lastFrame = time
+      redraw.drawn(time, dirty)
       dirty = crowded = false
     }
-    if (s.mode === 'map') sketch.step(clamp((time - sketchedAt) / 1000, 0, .1), redrawn)
-    sketchedAt = time
+    const dt = redraw.sketchDelta(time)
+    if (s.mode === 'map') sketch.step(dt, redrawn)
   }
   const restScene = behindDialog()
   const loop = gameLoop({
