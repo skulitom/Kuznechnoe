@@ -1,12 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import * as T from 'three'
+import { installCanvas } from './pageParts.mjs'
 
 const store = new Map()
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => void store.set(k, String(v)), removeItem: k => void store.delete(k) }
 const { play } = await import('../src/gameMode.js')
 play('tuesday')
 const { cell, readCells, sight, trodden, writeCells } = await import('../src/trodden.js')
-const mapperSize = [.2, .148, .046]
+const { mapperModel, mapperSize, syncMappers } = await import('../src/mapperModel.js')
 const { lampAt, lampPeriod, mapperId, mapperSpot } = await import('../src/mapperPlan.js')
 const { fits, lost, lostPlay } = await import('../src/lostPlan.js')
 const { food, foodIds, single } = await import('../src/foodPlan.js')
@@ -114,6 +116,27 @@ test('the lamp is dark most of the time', () => {
     if (lampAt(t) > .05) lit += .01
   }
   assert.ok(lit / (10 * lampPeriod) < .25)
+})
+
+test('the bezel leaves the map visible and the sleeping device only flashes its lamp', () => {
+  installCanvas()
+  const asleep = mapperModel({ asleep: true }), awake = mapperModel()
+  const canvas = document.createElement('canvas')
+  canvas.width = 288
+  canvas.height = 216
+  const front = (model, x, y) => {
+    const ray = new T.Raycaster(new T.Vector3(x, y, .1), new T.Vector3(0, 0, -1))
+    return ray.intersectObject(model)[0].object.material
+  }
+  assert.ok(syncMappers({ canvas, fresh: true }, 0))
+  for (const [x, y] of [[-.023, .083], [-.081, .083], [.035, .083], [-.023, .041], [-.023, .125]]) {
+    assert.equal(front(awake, x, y).map.image, canvas)
+    assert.equal(front(asleep, x, y).map, null)
+  }
+  const lamp = front(asleep, .072, .118), dim = lamp.color.r
+  assert.ok(syncMappers({ canvas, fresh: false }, .25))
+  assert.ok(lamp.color.r > dim)
+  assert.equal(syncMappers({ canvas, fresh: false }, .25), false)
 })
 
 test('nobody is told about a map before there is one', () => {
