@@ -68,6 +68,7 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
     if (!pionerEaves.has(id)) return false
     const ten = id === 183583318,
       twelve = id === 183583315
+    const fourteen = !ten && !twelve
     const short = L < 15,
       front = doors.length > 0,
       upper = ten ? 7.89 : eaves
@@ -99,7 +100,7 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
         h / 5,
       ])
     }
-    render(-1.19, 0.889, 0.042, ten ? 0x817264 : twelve ? 0xb8b4aa : 0x746b5e)
+    render(-1.19, 0.889, 0.042, ten ? 0x817264 : twelve ? 0xb8b4aa : front ? 0xb2a193 : 0x754c40)
     render(0.865, upper - 0.26, 0.019, plaster)
     for (const [h, d] of [
       [0.045, 0.381],
@@ -136,6 +137,17 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
         box(u, upper + .382, .148, 2.21, .058, .264, 0x878578)
       }
     }
+    if (fourteen) {
+      // The broad lower eaves of No. 14 turn the corner over exposed
+      // timber brackets. The hip above is part of the main roof.
+      const inner = (k, h) => local(k * L, upper + h, 0)
+      const lip = (k, h) => local(k ? L + 1.12 : -1.12, upper + h, 1.12)
+      solid.face([inner(0, .01), lip(0, -.23), lip(1, -.23), inner(1, .01)], 0x65564a)
+      solid.face([lip(0, -.23), lip(0, -.165), lip(1, -.165), lip(1, -.23)], 0x77726b)
+      box(L / 2, upper - .314, .981, L + 2, .165, .112, 0x553629)
+      const n = Math.round(L / 1.36)
+      for (let i = 0; i < n; i++) box(L * (i + .5) / n, upper - .37, .487, .154, .24, .989, 0x50352a)
+    }
     if (L < 3) return true
     if (twelve && front) {
       skin([[341, 82], [558, 171], [559, 311], [341, 321]], 0, L, .83, upper - .34)
@@ -159,33 +171,46 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
       skin([[44, 150], [337, 82], [337, 320], [47, 317]], 0, L, .83, upper - .34)
       sash(5.22, 4.65, 1.23, 1.7, [121, 154, 142, 201, -4], 0xb7b6a9)
       sash(5.27, 1.63, 1.24, 1.61, [124, 247, 144, 292, -1], 0xc8c6b8)
-    } else if (!ten && !twelve && front)
-      skin(
-        [
-          [316, 106],
-          [533, 199],
-          [536, 313],
-          [316, 330],
-        ],
-        0,
-        L,
-        0.84,
-        upper - 0.36,
-      )
-    else if (!ten && !twelve && end)
-      skin(
-        [
-          [70, 184],
-          [307, 105],
-          [307, 310],
-          [73, 296],
-        ],
-        0,
-        L,
-        1.19,
-        upper - 0.31,
-      )
-    else {
+    } else if (fourteen && front) {
+      // Sample above and below the projecting balcony. The photographed
+      // siding and the open outer door would otherwise repeat on the wall.
+      skin([[316, 106], [533, 199], [534, 229], [316, 161]], 0, L, 5.2, upper - .36)
+      skin([[316, 228], [446, 246], [446, 329], [316, 330]], 0, 9.06, .887, 4.12)
+      skin([[482, 256], [534, 263], [536, 326], [482, 328]], 12.92, L - 12.92, .887, 4.12)
+      skin([[431, 256], [445, 260], [445, 327], [431, 328]], 9.06, 3.87, .887, 4.12)
+      skin([[497, 310], [504, 310], [504, 327], [497, 327]], 12.91, 1.17, .887, 1.65, .041)
+      const dark = 0x543c31, pale = 0xd8d5cb
+      // The first two window frames above the balcony are still dark wood.
+      for (const [u, width, trim, pane] of [
+        [3.41, 2.23, dark, [362, 147, 387, 169, 7]],
+        [7.59, 1.31, dark, [425, 170, 436, 187, 3]],
+        [11.89, 1.36, pale, [190, 161, 210, 205, -6]],
+        [16.21, 2.24, pale, [502, 202, 514, 214, 3]],
+      ]) {
+        sash(u, 5.16, width, 1.87, pane, trim)
+        box(u, 6.45, .1, width, .071, .061, trim)
+        box(u + width * .11, 6.086, .103, .052, 1.857, .055, trim)
+      }
+      for (const [u, w, pane] of [
+        [3.29, 1.48, [359, 245, 378, 299, 3]],
+        [6.74, 1.41, [409, 254, 422, 302, 2]],
+        [13.65, 1.49, [511, 272, 519, 307, 1]],
+        [17.22, 1.39, [511, 272, 519, 307, 1]],
+      ]) {
+        sash(u, 1.77, w, 2.01, pane, pale)
+        box(u, .53, .055, .31, .348, .08, 0x958b7e)
+        box(u, .53, .097, .212, .254, .033, 0x4f423b)
+      }
+    } else if (fourteen && end) {
+      // Stop short of the van parked in front of the corner.
+      skin([[70, 184], [307, 105], [307, 306], [73, 290]], 0, L, 1.55, upper - .31)
+      sash(5.86, 5.31, 1.37, 2.1, [131, 178, 148, 218, -4], 0x544332)
+      sash(9.46, 5.33, 1.32, 2.1, [190, 161, 210, 205, -6])
+      sash(5.81, 1.64, 1.36, 1.99, [134, 263, 149, 305, -1])
+      sash(9.44, 1.64, 1.34, 1.99, [190, 255, 210, 302, -2])
+      box(L / 2, .888, .055, L, .063, .145, 0x776150)
+      bar([0, 1.13, .152], [L, 1.13, .152], .042, 0x897344)
+    } else {
       const wing = ten && short && Math.cos(angle) > 0.9
       for (let level = 0; level < 2; level++) {
         // Four lower bays between the two staircases and five above.
@@ -271,16 +296,27 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
         box(u, .73, .098, .314, .246, .028, 0x342f2b)
         for (const k of [-1, 0, 1]) box(u + k * .08, .73, .124, .018, .26, .018, iron)
       }
-    } else if (!twelve) {
-      box(L / 2, 4.267, 0.873, L - 0.92, 0.227, 1.81, 0x905747)
-      for (let i = 0; i < 9; i++) {
-        box(L * 0.359, 4.439 + 0.117 * i, 1.71, L * 0.671, 0.102, 0.086, 0xc2c5be)
-        box(L * 0.835, 4.439 + 0.117 * i, 1.71, L * 0.284, 0.102, 0.086, 0x885e4c)
+    } else if (fourteen) {
+      const left = .47, split = .687 * L, right = L - .47
+      box(L / 2, 4.256, .87, right - left, .207, 1.78, 0x978575)
+      // Stained timber soffit, with folded cladding on the outside and ends.
+      for (let j = 0; j < 8; j++)
+        box(L / 2, 4.135, .105 + j * .218, right - left, .055, .215, [0x88513c, 0x804331, 0x95563c][j % 3])
+      for (const [a, b, paint, lip] of [
+        [left, split, 0xc6cbcb, 0xa7afb0],
+        [split, right, 0x755653, 0x523d40],
+      ]) {
+        box((a + b) / 2, 4.89, 1.697, b - a, 1.096, .072, paint)
+        for (let i = 0; i < 8; i++) box((a + b) / 2, 4.376 + i * .134, 1.74, b - a, .033, .055, lip)
+        box((a + b) / 2, 5.453, 1.71, b - a, .063, .136, lip)
+        const edge = a === left ? a : b
+        box(edge, 4.89, .852, .079, 1.096, 1.71, paint)
+        for (let i = 0; i < 8; i++) box(edge, 4.376 + i * .134, .857, .121, .033, 1.714, lip)
+        box(edge, 5.453, .854, .136, .063, 1.72, lip)
       }
-      for (const a of [0.025, 0.976]) box(a * L, 4.88, 0.84, 0.107, 1.11, 1.748, 0x92887d)
-      for (let i = 0; i < L; i += 0.75) box(i, upper - 0.228, 0.49, 0.19, 0.256, 1.09, 0x584233)
+      for (const u of [left, split, right]) box(u, 4.887, 1.723, .049, 1.132, .105, 0x87827d)
     }
-    const line = ten ? 3.79 : twelve ? 3.84 : 3.61
+    const line = ten ? 3.79 : twelve ? 3.84 : 3.913
     bar([0, line, .169], [L, line, .169], .044, ten ? iron : 0x764934)
     for (let i = 0; i < L; i += 2.86) box(i, line, .107, .074, .192, .231, iron)
     if (twelve) {
@@ -317,9 +353,27 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
           box(u, y, d / 2, w, .094, d, limestone)
         const crest = i => [u - .52 * Math.cos(i * Math.PI / 12), 3.18 + .53 * Math.sin(i * Math.PI / 12), .117]
         for (let i = 0; i < 12; i++) bar(crest(i), crest(i + 1), .074, limestone)
+      } else if (fourteen) {
+        // Green inner door and the brown steel leaf standing open to its right.
+        box(u, 1.346, .157, 1.21, 2.217, .061, 0x244c43)
+        box(u, 2.717, .157, 1.954, .165, .331, limestone)
+        for (const k of [-1, 1]) {
+          box(u + .801 * k, 1.51, .108, .14, 2.75, .228, 0xa0937e)
+          const x = u + k * .998
+          bar([x, 2.74, .097], [x, 3.36, .72], .023)
+          bar([x, 3.36, .72], [x, 3.36, .065], .023)
+        }
+        for (let j = 0; j < 3; j++) box(u, 3.308 + j * .079, .355, 2.04 + j * .105, .085, .635 + .073 * j, limestone)
+        const leaf = (w, y, z) => local(u + .632 + .6 * w - .8 * z, y, .22 + .8 * w + .6 * z)
+        for (const z of [0, .066])
+          solid.face([leaf(0, .247, z), leaf(1.21, .247, z), leaf(1.21, 2.49, z), leaf(0, 2.49, z)], 0x593630)
+        for (const w of [0, 1.21])
+          solid.face([leaf(w, .247, 0), leaf(w, .247, .066), leaf(w, 2.49, .066), leaf(w, 2.49, 0)], iron)
+        solid.face([leaf(0, 2.49, 0), leaf(1.21, 2.49, 0), leaf(1.21, 2.49, .066), leaf(0, 2.49, .066)], iron)
+        rod(leaf(1.09, 1.25, .076), leaf(1.09, 1.53, .076), .029, iron)
       } else image(22, u, landing + .009, 1.27, 2.26, .162)
       if (numberTile != null) {
-        const x = twelve ? L - .55 : u + (ten && u > L / 2 ? -1.22 : 1.22)
+        const x = twelve ? L - .55 : fourteen ? L - .94 : u + (u > L / 2 ? -1.22 : 1.22)
         image(numberTile, x, twelve ? 2.22 : landing + 1.61, .58, .412, .119)
       }
       for (const s of [-1, 1]) {

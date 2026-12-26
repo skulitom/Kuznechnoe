@@ -80,3 +80,18 @@ test('No. 12 has nine street windows, two on the end and boarded gables up to th
   })
   assert.ok(Math.abs(area - (width + .98) * rise / 2) < 1e-6)
 })
+
+test('the two colours of cladding meet on the continuous balcony at No. 14', () => {
+  const walls = house(183583321)
+  const front = walls.find(wall => wall.doors.length)
+  const skin = front.boxes.filter(([, y, d, w]) => d > 1.6 && y > 4.8 && y < 5 && w > 3)
+  const [a, b] = skin.filter(([, , , , h]) => h > 1)
+  assert.notEqual(a[6], b[6])
+  assert.ok(Math.abs(a[0] + a[3] / 2 - b[0] + b[3] / 2) < 1e-6)
+  for (const x of [a[0] - a[3] / 2, b[0] + b[3] / 2])
+    assert.ok(front.boxes.some(([u, y, d, , h, depth]) =>
+      Math.abs(x - u) < 1e-6 && y > 4.8 && h > 1 && d - depth / 2 <= 0 && d + depth / 2 > 1.69))
+  const outer = front.faces.filter(points => points.every(p => p.y < 2.6))
+  assert.equal(outer.length, 5)
+  assert.ok(outer.flat().every(p => p.y > .22 && p.z < 1.45))
+})
