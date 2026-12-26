@@ -1,0 +1,108 @@
+import * as T from 'three'
+import { anglerModel } from './anglerModel.js'
+import { bank, fishingDay, park, ridePath, visit } from './anglerPath.js'
+import { rodModel } from './rodModel.js'
+import { pieces } from './pickerModel.js'
+
+const { PI, sin, min, max, hypot } = Math
+const { smoothstep: ease } = T.MathUtils
+
+function tackle(root, rod) {
+  const p = pieces()
+  p.rod(0x43291e, [0, -.123, 0], [0, .185, 0], .008)
+  p.oval(0xfff5df, 0, .033, 0, .029, .071, .029)
+  p.rod(0xff4723, [0, .086, 0], [0, .19, 0], .017)
+  const float = new T.Mesh(p.finish(), new T.MeshLambertMaterial({ vertexColors: true }))
+  float.name = 'Float'
+  const ring = new T.Mesh(new T.RingGeometry(.945, 1, 28).rotateX(-PI / 2),
+    new T.MeshBasicMaterial({ color: 0xe3f7ef, transparent: true, depthWrite: false }))
+  const segments = 16, geometry = new T.BufferGeometry()
+  const line = new T.Line(geometry, new T.LineBasicMaterial({ color: 0xd2ddcf, transparent: true, opacity: .66 }))
+  const points = new T.BufferAttribute(new Float32Array(3 * (segments + rod.guides.length)), 3)
+  geometry.setAttribute('position', points.setUsage(T.DynamicDrawUsage))
+  line.frustumCulled = false
+  root.add(float, ring, line)
+  const start = new T.Vector3(), end = new T.Vector3(), point = new T.Vector3()
+  return (u, now, flight, bite) => {
+    float.visible = line.visible = u > 3
+    ring.visible = false
+    if (!line.visible) return
+    rod.group.updateWorldMatrix(true, false)
+    const guides = rod.guides
+    for (let i = 0; i < guides.length; i++) {
+      start.copy(guides[i]).applyMatrix4(rod.group.matrixWorld)
+      points.setXYZ(i, start.x, start.y, start.z)
+    }
+    end.set(bank.x + .27 * sin(now * .51), bank.level + .011 * sin(now * 3.4) - .095 * bite, bank.z + 7.5)
+    float.position.copy(start)
+    float.position.y -= .52 * ease(u, 3, 5)
+    float.position.lerp(end, flight)
+    float.position.y += 1.32 * sin(PI * flight)
+    float.rotation.z = .09 * sin(now * 2.5) + .47 * bite
+    if (flight === 1) {
+      ring.visible = true
+      const wave = ((now - 8) % 2 + 2) % 2 / 2
+      ring.position.set(float.position.x, bank.level + .023, float.position.z)
+      ring.scale.setScalar(.07 + wave * .52)
+      ring.material.opacity = .59 * (1 - wave)
+    }
+    for (let i = 1; i <= segments; i++) {
+      const k = i / segments
+      point.lerpVectors(start, float.position, k)
+      point.y -= flight * .16 * sin(PI * k)
+      points.setXYZ(guides.length + i - 1, point.x, point.y, point.z)
+    }
+    points.needsUpdate = true
+  }
+}
+
+function fisherman(root, floor) {
+  const rod = rodModel(), pose = anglerModel(root, rod, floor, bank), line = tackle(root, rod)
+  return (p, now) => {
+    // Put a boot down, lift the rod from the handlebars and walk to the
+    // water. Reverse those steps while packing up after the second cast.
+    const u = max(0, min(now, visit - now)), shore = ease(u, 2.64, 4.72)
+    const phase = now - (now >= 19 ? 19 : 5)
+    const extend = ease(u, 4.22, 5.53)
+    const windup = ease(phase, .62, 1.68) - ease(phase, 1.68, 2.15)
+    const snap = ease(phase, 1.7, 2.11) - ease(phase, 2.11, 2.88)
+    const out = ease(phase, 2, 3) - ease(phase, 12.05, 13.85)
+    const bite = max(0, sin((phase - 7) * 6)) * (ease(phase, 7, 7.5) - ease(phase, 8.6, 9.3))
+    const angle = -.55 - .52 * extend + 1.47 * windup - .36 * snap + .13 * bite
+    const reel = ease(phase, 11.84, 13.98) * 8 * PI
+    pose(p, u, shore, now, windup, angle, reel)
+    rod.pose(extend, .055 * extend - .18 * snap + .11 * bite)
+    line(u, now, out, bite)
+  }
+}
+
+export function lakeAngler(scene, floor, reduced, prepare) {
+  let root, path, setPose, clock
+  function hide() {
+    if (!root?.visible) return false
+    root.visible = false
+    return true
+  }
+  return (s, dt, { day, surface = floor } = {}) => {
+    if (s.mode !== 'walk' || !fishingDay(s, day) || hypot(s.x - park.x, s.z - park.z) > 154) {
+      clock = undefined
+      return hide()
+    }
+    if (reduced && root?.visible) return false
+    path ??= ridePath()
+    const period = visit + path.duration
+    clock = reduced ? 10.4 : ((clock ?? period - 12) + dt) % period
+    const p = path.sample(max(0, clock - visit), surface)
+    if (hypot(s.x - p.x, s.z - p.z) > 88) return hide()
+    if (!root) {
+      root = new T.Group()
+      root.name = 'Lake angler'
+      setPose = fisherman(root, floor)
+      prepare(root)
+      scene.add(root)
+    }
+    root.visible = true
+    setPose(p, clock)
+    return true
+  }
+}

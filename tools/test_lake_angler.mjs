@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Scene } from 'three'
+import { lakeAngler } from '../src/lakeAngler.js'
 import { bank, park, fishingDay, ridePath } from '../src/anglerPath.js'
 import { floor, trees, water, visitor } from './land.mjs'
 
@@ -39,4 +41,59 @@ test('both tyres, the handlebars and the walk to the bank stay on clear dry grou
   assert.ok(hypot(last.x - park.x, last.z - park.z) < .001 && last.speed < .1)
   for (let z = park.z; z < bank.z + .24; z += .07) free(bank.x, z)
   assert.equal(water(bank.x, bank.z + 7.5).level, bank.level)
+})
+
+function watch(reduced = false) {
+  const scene = new Scene(), prepared = []
+  const step = lakeAngler(scene, floor, reduced, object => {
+    assert.equal(object.parent, null)
+    prepared.push(object)
+  })
+  const tick = (dt, overrides) => step({ ...fair, ...overrides }, dt, { day: 2, surface: player.surface })
+  return { scene, prepared, tick }
+}
+
+test('Kolya pedals in, parks, casts twice, retrieves the line and rides off', () => {
+  const { scene, prepared, tick } = watch()
+  assert.equal(tick(1, { x: 0 }), false)
+  assert.equal(tick(1, { mode: 'map' }), false)
+  assert.equal(tick(1, { weather: 'rain' }), false)
+  assert.equal(prepared.length, 0)
+  assert.ok(tick(0))
+  const rider = scene.getObjectByName('Kolya'), bike = scene.getObjectByName('Roadster')
+  const float = scene.getObjectByName('Float')
+  const start = rider.position.clone()
+  assert.ok(start.x > 600)
+  let casts = 0, afloat = false
+  for (let i = 1; i <= 65 * 30; i++) {
+    tick(1 / 30)
+    scene.updateMatrixWorld(true)
+    assert.ok(rider.position.distanceTo(start) < .2)
+    start.copy(rider.position)
+    const fishing = float.visible && float.position.z > bank.z + 7.49 && abs(float.position.y - bank.level) < .15
+    if (fishing && !afloat) {
+      casts++
+      assert.ok(abs(rider.position.z - bank.z) < .01 && abs(bike.position.z - park.z) < .01)
+      assert.equal(water(float.position.x, float.position.z).level, bank.level)
+    }
+    afloat = fishing
+  }
+  assert.equal(casts, 2)
+  assert.ok(!float.visible && bike.position.x > park.x + 1 && rider.position.equals(bike.position))
+  assert.equal(prepared.length, 1)
+  assert.equal(tick(1, { mode: 'map' }), true)
+  assert.equal(prepared[0].visible, false)
+  tick(0)
+  assert.equal(prepared.length, 1)
+})
+
+test('reduced motion holds a single fishing pose until the weather changes', () => {
+  const { scene, tick } = watch(true)
+  assert.ok(tick(0))
+  const float = scene.getObjectByName('Float'), start = float.position.clone()
+  assert.ok(float.visible && abs(start.y - bank.level) < .02)
+  assert.equal(tick(40), false)
+  assert.ok(float.position.equals(start))
+  assert.ok(tick(1, { weather: 'thunderstorm' }))
+  assert.ok(!scene.children[0].visible)
 })
