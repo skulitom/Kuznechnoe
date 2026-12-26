@@ -9,6 +9,27 @@ export function mapScale(scale, width) {
   return { metres, pixels: metres * scale }
 }
 
+// The same survey lines are used for paths, road casings and labels. Keep
+// their bounds between visits, but always test against the current viewport.
+const bounds = new WeakMap()
+export function visibleLines(left, top, right, bottom) {
+  return (line, pad = 0) => {
+    let box = bounds.get(line)
+    if (!box) {
+      let west = Infinity, north = Infinity, east = -Infinity, south = -Infinity
+      for (const [x, z] of line) {
+        west = Math.min(west, x)
+        east = Math.max(east, x)
+        north = Math.min(north, z)
+        south = Math.max(south, z)
+      }
+      bounds.set(line, box = { west, north, east, south })
+    }
+    return box.east >= left - pad && box.west <= right + pad &&
+      box.south >= top - pad && box.north <= bottom + pad
+  }
+}
+
 export function roadIndex(roads) {
   const streets = new Map()
   const runs = []
@@ -51,7 +72,7 @@ export function roadIndex(roads) {
       }
       start = i + 1
     }
-    if (width >= 3) runs.push({ name, sample, length, width })
+    if (width >= 3) runs.push({ line, name, sample, length, width })
   }
   return { streets: [...streets.values()], runs: runs.sort((a, b) => b.width - a.width || b.length - a.length) }
 }

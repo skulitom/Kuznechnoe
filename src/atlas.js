@@ -34,7 +34,7 @@ import { later } from './almazPlan.js'
 import { clamp } from './landscape.js'
 import { tr } from './language.js'
 import { inSlices } from './frameBudget.js'
-import { roadIndex } from './mapLayout.js'
+import { roadIndex, visibleLines } from './mapLayout.js'
 import { houseNumber, mapText } from './mapText.js'
 import { tops } from './summitPlan.js'
 // Directional relief, lit from the northwest, with a pixel for every `step` metres. The map shares
@@ -165,16 +165,22 @@ export function atlas(canvas, data, H, redraw = () => {}) {
       canvas.width = innerWidth * d
       canvas.height = innerHeight * d
     }
+    const [left, top] = unproject(0, 0), [right, bottom] = unproject(innerWidth, innerHeight)
+    // Leave a pixel for antialiasing, plus the reach of each stroke or shadow.
+    const edge = 1 / s
+    const visible = visibleLines(left - edge, top - edge, right + edge, bottom + edge)
     const { focus } = layout
     c.setTransform(d, 0, 0, d, 0, 0)
     c.fillStyle = '#dce7d6'
     c.fillRect(0, 0, innerWidth, innerHeight)
     onto(c, d)
-    const fill = (p, color) => {
+    const fill = (p, color, pad) => {
+      if (!visible(p, pad)) return
       c.fillStyle = color
       c.fill(path(p))
     }
     const stroke = (p, color, w) => {
+      if (!visible(p, w / 2)) return
       c.strokeStyle = color
       c.lineWidth = w
       c.stroke(path(p))
@@ -409,6 +415,7 @@ export function atlas(canvas, data, H, redraw = () => {}) {
     mapStadium(c, s)
     for (const [p, platform, main] of data.rails) {
       let w = Math.max(main ? 3 : 1.6, (main ? 2.45 : 1.25) / s)
+      if (!visible(p, w / 2)) continue
       stroke(p, platform ? '#848787' : '#697374', w)
       c.setLineDash([5 / s, 5 / s])
       stroke(p, '#faf9ec', w * 0.52)
@@ -442,12 +449,13 @@ export function atlas(canvas, data, H, redraw = () => {}) {
           for (const k of pavilions) fill(k.ring, '#968171')
           continue
         }
+        if (!visible(p, Math.max(1.15, .35 / s))) continue
         const business = type === 'retail' || type === 'commercial'
         const civic = type === 'train_station' || type === 'school' || type === 'kindergarten' || type === 'church'
         if (s > .68) {
           c.save()
           c.translate(.9, 1.15)
-          fill(p, '#65544342')
+          fill(p, '#65544342', 1.15)
           c.restore()
         }
         fill(p, civic ? '#a5bdc8' : business ? '#e4aa82' : '#cbbaaa')
@@ -471,7 +479,6 @@ export function atlas(canvas, data, H, redraw = () => {}) {
     }
 
     // Blend the outer edge of the data into the paper beyond the survey.
-    const [left, top] = unproject(0, 0), [right, bottom] = unproject(innerWidth, innerHeight)
     for (const side of [-1, 1]) {
       for (const axis of [0, 1]) {
         if (side * (side > 0 ? (axis ? bottom : right) : (axis ? top : left)) < 2360) continue
@@ -502,7 +509,7 @@ export function atlas(canvas, data, H, redraw = () => {}) {
     }
     c.save()
     c.setTransform(d, 0, 0, d, 0, 0)
-    mapText(c, point, s, runs, numbers, peaks, layout)
+    mapText(c, point, s, runs.filter(run => visible(run.line)), numbers, peaks, layout)
     c.restore()
     if (state.picking) {
       // Leave out one open piece after another, so that they may overlap.

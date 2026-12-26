@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale } from '../src/mapLayout.js'
+import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale, visibleLines } from '../src/mapLayout.js'
 import { houseNumber } from '../src/mapText.js'
 import { places } from '../src/places.js'
 import { oldWest } from '../src/hikePlan.js'
@@ -9,6 +9,17 @@ import { climbWood } from '../src/climbPlan.js'
 import { readTown } from './townData.mjs'
 
 const town = readTown()
+
+test('map culling keeps crossing roads, enclosing areas and the edges of wide strokes', () => {
+  const visible = visibleLines(-10, -5, 10, 5)
+  assert.ok(visible([[-15, 1], [12, 1]]))
+  assert.ok(visible([[-20, -20], [20, -20], [20, 20], [-20, 20]]))
+  const road = [[12, -8], [12, 8]]
+  assert.ok(!visible(road))
+  assert.ok(visible(road, 2))
+  assert.ok(visibleLines(11, 3, 20, 4)(road))
+  assert.ok(!visibleLines(11, 9, 20, 15)(road))
+})
 
 test('map search finds the same destination in either language and excludes remote road fragments', () => {
   const { streets } = mapRoads(town.roads)

@@ -99,8 +99,8 @@ export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, s
     // Try several points on long runs so a pin cannot erase a whole street.
     for (let i = 0; i < count; i++) {
       const d = length * (i + .5) / count
-      const [u, v] = point(...sample(d))
-      if (u < 0 || v < 0 || u > innerWidth || v > innerHeight || !known(...sample(d))) continue
+      const at = sample(d), [u, v] = point(...at)
+      if (u < 0 || v < 0 || u > innerWidth || v > innerHeight || !known(...at)) continue
       if (used.get(name)?.some(([x, y]) => Math.hypot(u - x, v - y) < 330)) continue
       const [x1, y1] = sample(d - r), [x2, y2] = sample(d + r)
       if (Math.hypot(x2 - x1, y2 - y1) < r * 1.87) continue
@@ -116,6 +116,7 @@ export function mapText(c, point, scale, runs, numbers, peaks, { space, focus, s
   c.font = '650 11px "Onest Variable", sans-serif'
   if (scale >= 1.22) for (const { number, clearance, x, z } of numbers) {
     const [u, v] = point(x, z)
+    if (u < 0 || v < 0 || u > innerWidth || v > innerHeight) continue
     if (clearance * scale < 12 || !known(x, z) || !space.reserve(u, v, c.measureText(number).width + 5, 15, 2)) continue
     print(number, u, v, 0, '#493d37', '#f1e6da', 2.6)
   }
