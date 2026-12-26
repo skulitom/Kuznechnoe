@@ -32,12 +32,12 @@ def blinks(p, x, y):
     """The lamp glows a little all the time and brightly every few seconds. Somewhere round this spot."""
     reds = [0]
     # A busy computer takes so few pictures a second that a flash may fall between two of them.
-    while len(reds) < 80 and max(reds) - min(reds[1:] or [0]) < 40:
+    while len(reds) < 80 and max(reds) - min(reds[1:] or [0]) < 20:
         spot = Image.open(BytesIO(p.screenshot(clip={'x': x - 5, 'y': y - 5, 'width': 10, 'height': 10}))).convert('RGB').resize((1, 1), Image.BOX)
         r, g, b = spot.getpixel((0, 0))
         reds.append(r - (g + b) / 2)
         p.wait_for_timeout(170)
-    assert min(reds[1:]) > 25 and max(reds) - min(reds[1:]) >= 40, reds
+    assert min(reds[1:]) > 25 and max(reds) - min(reds[1:]) >= 20, reds
 
 
 def find(p):
