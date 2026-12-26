@@ -213,7 +213,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   // Off the path: a visit to somebody, or the place that the host has told.
   let visit = null, led = null, over = 0, level = 0, sampled = null, spy = roll()
   let shy = 0, scared = 0, met = 0, sated = 0, regard = null, chaser = null, sky = {}
-  let listening, nextWhistle, lookForRest, usedBox = false, giftWait = 0, nextMeal = 1
+  let listening, nextWhistle, lookForRest, storm = false, usedBox = false, giftWait = 0, nextMeal = 1
   reset()
   const walk = dusk[c.name]
   if (walk) {
@@ -671,7 +671,10 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     giftWait = Math.max(0, giftWait - dt)
     nextMeal = Math.max(0, nextMeal - dt)
     const say = (kind, hush) => { if (!hushed()) c.say(kind, hush) }
-    if (petting || scared || upset(c.act)) listening = null
+    const thunder = sky.weather === 'thunderstorm' && !!land.places && !!land.open
+    if (thunder && !storm) lookForRest = .12 * index
+    storm = thunder
+    if (petting || scared || upset(c.act) || storm) listening = null
     if (petting) return
     for (const k of people) {
       const d = distance(k, c)
@@ -681,6 +684,20 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       bolt(k)
     }
     const near = people.reduce((a, b) => distance(b, c) < distance(a, c) ? b : a), d = distance(near, c)
+    if (storm && !upset(c.act)) {
+      // Leave a nap or a visit by the same safe way in. Search again
+      // from the path, with the cats staggered across several frames.
+      if (visit) {
+        if (!visit.wet && visit.phase !== 'home' && visit.phase !== 'flee') part(0, true)
+      } else if ((lookForRest -= dt) <= 0) {
+        lookForRest = 3 + 3 * roll()
+        rest = 0
+        regard = null
+        c.become(sit)
+        seekRest(true, others)
+      }
+      return
+    }
     // Steps beside a sleeper wake it, but it need not get up.
     if (c.act === doze && c.lie > .5 && (d < 1.9 || (d < 4.2 && near.speed > 1.5))) c.become(lie)
     if (listening) {
@@ -805,21 +822,24 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       lookForRest = wet ? 6 + 4 * roll() : 18 + 19 * roll()
       if (wet || sky.weather === 'clear' && sky.season !== 3 && (sky.timeOfDay === 'morning' || sky.timeOfDay === 'daytime') &&
           roll() < .15 + .5 * c.nature.lazy) {
-        const spot = land.places.find(c, wet, to =>
-          !indoors(...to) && !land.iced?.(...to) && !land.thawed?.(...to) &&
-          !others.some(o => o !== c && Math.hypot(o.x - to[0], o.z - to[1]) < 1) &&
-          clear([c.x, c.z], to))
-        if (spot) {
-          visit = { phase: 'rest', wet, ...spot, track: [[c.x, c.z]], left: wet ? 24 + 32 * roll() : 12 + 22 * c.nature.lazy }
-          c.away = c.news = true
-          sampled = null
-          haste = 0
-          return
-        }
+        if (seekRest(wet, others)) return
       }
     }
     // Now and then a cat has something to say to nobody in particular.
     if (d < 26 && c.act !== doze && roll() < c.nature.chatty / 150 * dt) say(roll() < .7 ? 'meow' : 'mew', 45)
+  }
+  function seekRest(wet, others) {
+    const spot = land.places.find(c, wet, to =>
+      !indoors(...to) && !land.iced?.(...to) && !land.thawed?.(...to) &&
+      !others.some(o => o !== c && Math.hypot(o.x - to[0], o.z - to[1]) < 1) &&
+      clear([c.x, c.z], to))
+    if (spot) {
+      visit = { phase: 'rest', wet, ...spot, track: [[c.x, c.z]], left: wet ? 24 + 32 * roll() : 12 + 22 * c.nature.lazy }
+      c.away = c.news = true
+      sampled = null
+      haste = 0
+      return true
+    }
   }
   c.visits = k => visit?.k === k && visit.phase === 'with'
   c.watching = other => regard?.cat === other && !visit && !c.friend && !c.stroked && !upset(c.act)
@@ -1016,17 +1036,18 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       const left = Math.hypot(target[0] - c.x, target[1] - c.z)
       const appropriate = v.box ? boxTime(sky) : v.meal ? v.meal.when === sky.timeOfDay && !raining(sky.weather) : v.wet ? raining(sky.weather) :
         sky.weather === 'clear' && sky.season !== 3 && (sky.timeOfDay === 'morning' || sky.timeOfDay === 'daytime')
+      const sheltered = storm && v.wet
       if (v.meal && appropriate && !petting && reachable(s) && distance(c, s) < 7 &&
           (offered(s.p) || s.mine && s.still > 1.2) && clear([c.x, c.z], within(s))) {
         const track = v.track
         call(s, interest(towards(s), roll))
         visit.track = [...track, ...visit.track]
         if (!hushed()) c.say('trill')
-      } else if (!appropriate || petting || v.left <= 0 || distance(c, s) < 1.6 || offered(s.p ?? s) && distance(c, s) < 7) {
+      } else if (!appropriate || petting || !sheltered && (v.left <= 0 || distance(c, s) < 1.6 || offered(s.p ?? s) && distance(c, s) < 7)) {
         part(petting ? 0 : .45)
       } else if (left > 1e-6) {
         rest = 0
-        return tread(s, target, v.wet ? 1.62 : .77, dt, false, null, left)
+        return tread(s, target, sheltered ? 2.45 : v.wet ? 1.62 : .77, dt, false, null, left)
       } else if (v.entry) {
         v.peek = { x: v.entry[0], z: v.entry[1] }
         v.track.push(v.entry)
@@ -1337,7 +1358,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
 
     // Ease up from a sit, slow before a corner or a planned stop and
     // take a gentler pace near a visitor. Never coast into a petting pose.
-    const cruise = running ? trot : T.MathUtils.lerp(0.61, pace, smooth(d, 1.5, 3.4))
+    const cruise = running ? trot : storm ? 1.42 : T.MathUtils.lerp(0.61, pace, smooth(d, 1.5, 3.4))
     const rhythm = 1 + 0.055 * Math.sin(1.37 * along + phase)
     const room = Math.min(remaining, ahead + (running ? .5 : 0.01), blocked ? Math.max(0, d - 0.63) : Infinity)
     const target = rest ? 0 : Math.min(Math.sqrt(4 * room),

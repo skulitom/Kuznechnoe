@@ -117,3 +117,22 @@ test('at dusk Ryzhik curls up facing the torn end of the carton outside Solnishk
   run(pets, state, 52)
   assert.ok(!c.sleep && Math.hypot(c.x - x, c.z - z) > .9)
 })
+
+test('thunder wakes the cat in the carton and it waits under an awning until the storm passes', () => {
+  const state = { ...s('clear'), timeOfDay: 'evening', x: 1205, z: 81 }
+  const roof = roofField(flat), { x, z } = cats[0]
+  roof.awning((u, y, v) => [x + u, y, z + v], 4, 2.45, 0, 5, 9)
+  const pets = neighbourhoodCats(new Scene(), flat, undefined, () => .5)
+  pets.explore({ places: catPlaces({ ground: flat, roof, sunny: () => false, cars: [] }), open: () => true })
+  const c = run(pets, state, 12)
+  assert.ok(c.sleep > .95)
+  state.weather = 'thunderstorm'
+  run(pets, state, 14)
+  assert.ok(!c.sleep && c.lie > .95 && roof.lid(c.x, c.z, 0) < 3)
+  const at = [c.x, c.z]
+  run(pets, state, 55)
+  assert.deepEqual([c.x, c.z], at)
+  state.weather = 'overcast'
+  run(pets, state, 12)
+  assert.ok(!c.away && !c.lie)
+})
