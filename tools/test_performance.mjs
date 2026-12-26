@@ -1761,6 +1761,49 @@ test('each tree sheet is photographed once, and the leafless one waits until it 
   for (const { type } of forms) assert.ok(shapes[type].attributes.position.count && shapes[type].index)
 })
 
+test('leafless trees take one shape per frame until the weather needs them', () => {
+  const shapes = Array.from({ length: 15 }, (_, type) => treeShape(type))
+  const views = treeViews({ vertexShader: '', fragmentShader: '', uniforms: {}, shapes, small: false })
+  const frames = [], schedule = fn => frames.push(fn)
+  let target = null, drawn = 0, finished = 0
+  const renderer = {
+    autoClear: true, getRenderTarget: () => target, getClearColor: colour => colour.set(0x123456), getClearAlpha: () => .5,
+    setRenderTarget: next => { target = next }, setClearColor: (_, alpha) => { renderer.alpha = alpha }, clear() {},
+    render() { drawn++; if (target.texture.generateMipmaps) finished++ },
+  }
+  const expected = forms.flatMap((form, i) => form.sheds ? form.kinds.map(() => 2 * viewsOf(i)) : [])
+  const warm = () => views.prepare(renderer, schedule)
+  warm()
+  warm()
+  assert.equal(drawn, 0)
+  for (const count of expected) {
+    const before = drawn
+    assert.equal(frames.length, 1)
+    frames.shift()()
+    assert.equal(drawn - before, count)
+    assert.deepEqual([target, renderer.autoClear, renderer.alpha], [null, true, .5])
+  }
+  assert.equal(finished, 1)
+  assert.equal(views.take(renderer, true), false)
+  assert.equal(frames.length, 0)
+  const total = drawn
+  views.forget()
+  warm()
+  frames.shift()()
+  assert.equal(views.take(renderer, true), true, 'finish the rest immediately on a season change')
+  frames.shift()()
+  assert.equal(drawn, total * 2)
+  assert.equal(finished, 2)
+  views.forget()
+  warm()
+  frames.shift()()
+  views.forget()
+  frames.shift()()
+  assert.equal(drawn, total * 2 + expected[0], 'old work stops after context loss')
+  assert.equal(views.take(renderer, true), true)
+  assert.equal(drawn, total * 3 + expected[0])
+})
+
 test('the pictures of distant trees fill separate cells and hold the whole tree from every side', () => {
   for (const bare of [false, true]) {
     const [width, height] = sheetSize(bare), cells = []
