@@ -259,6 +259,35 @@ export function hospitalArt(surface) {
   })
 }
 
+// Two green doors open on the lower courts. Pick up the pressed fields
+// and pull in the painted service tile. Only the rear one has a hood.
+function hospitalService({ box, local }, rod, [l, r, lo, hi], hood) {
+  const x = (l + r) / 2, w = r - l, h = hi - lo
+  const [, , width, height] = tiles.service, dx = w / (width - 3), dy = h / (height - 3)
+  const steel = 0x4d5a55
+  for (const u of [l + .021, r - .021]) box(u, lo + h / 2, -.073, .048, h, .124, steel)
+  box(x, hi - .022, -.073, w - .086, .049, .124, steel)
+  box(x, lo + .019, -.022, w + .08, .057, .254, 0x89897f)
+  for (const v of [40, 205]) {
+    const y = hi - (v + 70 - 1.5) * dy
+    box(x, y, -.117, (width - 52) * dx, 140 * dy, .037, 0x596661)
+    box(x, y, -.1, (width - 60) * dx, 132 * dy, .026, 0x7a8983)
+  }
+  const u = r - 26.5 * dx, y = hi - 207.5 * dy
+  box(u, y, -.084, 12 * dx, 38 * dy, .094, 0x343b38)
+  for (const v of [y - .065, y + .065]) rod(local(u, v, -.055), local(u, v, .045), .013, steel)
+  rod(local(u, y - .08, .045), local(u, y + .08, .045), .015, 0xb2ada0)
+  if (!hood) return
+  box(x, -.02, .6, 1.7, .1, 1.2, 0x89897f)
+  box(x, .046, .603, 1.74, .039, 1.238, 0x63635d)
+  box(x, -.009, 1.212, 1.74, .105, .029, 0x6a6d64)
+  for (const a of [x - .725, x + .725]) {
+    box(a, -.326, .031, .083, .56, .074, steel)
+    box(a, -.097, .551, .083, .068, 1.083, steel)
+    rod(local(a, -.556, .042), local(a, -.1, .964), .032, steel)
+  }
+}
+
 export function hospital({
   data, frame, H, scene, rod, cable, solid, tops, plants, asphalt, surface, season, Batch,
 }) {
@@ -304,6 +333,16 @@ export function hospital({
   }
   function pane(side, [l, r, lo, hi], tile, lit = random()) {
     panes.face(quad(side, l, r, lo, hi, -recess), 0xffffff, corners(part(tile)))
+    if (tile === tiles.cellar || tile === tiles.stair) {
+      // The stairs have nine small panes. The cellar lights below have
+      // just the two uprights, set into a continuous folded sill.
+      const stair = tile === tiles.stair
+      for (const t of [.33, .67]) {
+        side.box(l + (r - l) * t, (lo + hi) / 2, -.112, .048, hi - lo, .049, 0xc6c4b8)
+        if (stair) side.box((l + r) / 2, lo + (hi - lo) * t, -.107, r - l, .046, .056, 0xcfccbf)
+      }
+      if (!stair) side.box((l + r) / 2, lo - .022, .009, r - l + .12, .05, .296, 0xb9b8ae)
+    }
     // A ward or a stairwell stays lit here and there at night.
     const glow = lit > 0.66 ? lit : lit * 0.6
     rooms.push(-0.5, -0.5, glow, 0.5, -0.5, glow, 0.5, 0.5, glow, -0.5, 0.5, glow)
@@ -315,16 +354,16 @@ export function hospital({
   const wide = (centre, y, width = 2) => [centre - width / 2, centre + width / 2, y + 0.82, y + 2.72]
   // The raised parts of the white frames follow the same two patterns as
   // the glass print. A single fanlight stops at the left of the post.
-  function ward(hole, type, high, variant) {
+  function ward(side, hole, type, high, variant) {
     const tile = glazing(type, high, variant)
-    pane(north, hole, tile)
-    trim(north, hole)
+    pane(side, hole, tile)
+    trim(side, hole)
     const [l, r, lo, hi] = hole, [, , width, height] = tile
     const dx = (r - l) / (width - 3), dy = (hi - lo) / (height - 3)
     const mid = l + dx * (width * postAt(type) - 1.5)
     const end = type === 'B' ? r : mid
-    box(mid, (lo + hi) / 2, .012 - recess, dx * (postWidth(type) - 5), hi - lo - .05, .038, 0xe6e7df)
-    box((l + end) / 2, hi - dy * (height * .28 + 10), .017 - recess, end - l - .025, 18 * dy, .041, 0xe9eae3)
+    side.box(mid, (lo + hi) / 2, .012 - recess, dx * (postWidth(type) - 5), hi - lo - .05, .038, 0xe6e7df)
+    side.box((l + end) / 2, hi - dy * (height * .28 + 10), .017 - recess, end - l - .025, 18 * dy, .041, 0xe9eae3)
   }
 
   // Street front.
@@ -355,11 +394,11 @@ export function hospital({
       }
     } else {
       low.push(wide(centre, 0))
-      ward(low[0], lower[i], false, i)
+      ward(north, low[0], lower[i], false, i)
     }
     wall(north, l, r, plinth, storey, low, brick, bond)
     const high = wide(i ? centre : 1.75, storey, i && i < bays - 1 ? 2 : 1.45)
-    ward(high, upper[i], true, i * 3 + 1)
+    ward(north, high, upper[i], true, i * 3 + 1)
     wall(north, l, r, storey, eaves, [high], brick, bond)
 
     // The rubble plinth ends at the retaining wall. A lower storey opens
@@ -371,11 +410,10 @@ export function hospital({
     if (i === 12) holes.push([41.9, 42.85, -2.36, -0.42])
     else if (i < 18) holes.push([centre - 0.75, centre + 0.75, -1.62, -0.62])
     wall(north, max(l, split), r, base, plinth, holes, art, concrete)
-    if (i === 12) art.face(quad(north, ...holes[0], -recess), 0xffffff, corners(part(tiles.service)))
-    else for (const hole of holes) {
-      pane(north, hole, tiles.cellar)
-      box(centre, -1.645, 0.045, 1.62, 0.046, 0.2, 0xb9b8ae)
-    }
+    if (i === 12) {
+      art.face(quad(north, ...holes[0], -recess), 0xffffff, corners(part(tiles.service)))
+      hospitalService(north, rod, holes[0], false)
+    } else for (const hole of holes) pane(north, hole, tiles.cellar)
     if (i < 18) box(r, -1.5, 0.11, 0.38, 2, 0.25, 0xa3a196)
   }
   box((40.6 + 18 * bay + 0.19) / 2, -0.33, 0.055, 18 * bay + 0.19 - 40.6, 0.36, 0.15, 0x9a988e)
@@ -391,13 +429,15 @@ export function hospital({
     wall(south, l, r, base, plinth, blank ? [] : [cellar], art, concrete)
     if (door) {
       art.face(quad(south, ...cellar, -recess), 0xffffff, corners(part(tiles.service)))
-      south.box(centre, -0.02, 0.6, 1.7, 0.1, 1.2, 0x89897f)
+      hospitalService(south, rod, cellar, true)
     } else if (!blank) pane(south, cellar, tiles.cellar)
     const holes = tower ? [[centre - 0.85, centre + 0.85, 1.7, 3.2], [centre - 0.85, centre + 0.85, 4.75, 6.25]]
       : [wide(centre, 0), wide(centre, storey)]
     holes.forEach((hole, k) => {
-      pane(south, hole, tower ? tiles.stair : glazing((i * 5 + k) % 4 ? 'A' : 'B', k, i + k))
-      trim(south, hole)
+      if (tower) {
+        pane(south, hole, tiles.stair)
+        trim(south, hole)
+      } else ward(south, hole, (i * 5 + k) % 4 ? 'A' : 'B', k, i + k)
       wall(south, l, r, k ? storey : plinth, k ? eaves : storey, [hole], brick, bond)
     })
   }
@@ -405,8 +445,7 @@ export function hospital({
   for (const side of ends) {
     for (let k = 0; k < 2; k++) {
       const hole = wide(D / 2, k * storey, 1.45)
-      pane(side, hole, glazing('A', k, k))
-      trim(side, hole)
+      ward(side, hole, 'A', k, k)
       wall(side, 0, D, k ? storey : plinth, k ? eaves : storey, [hole], brick, bond)
     }
     for (let l = 0; l < D; l += bay) wall(side, l, min(D, l + bay), base, plinth, [], art, concrete)
