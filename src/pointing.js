@@ -34,7 +34,7 @@ export function readPoint(text) {
 // Everyone has one circle at a time. Pointing again moves it.
 export function pointPlay({ s, player, sight, busy = () => false, send = () => {}, reduced = false }) {
   const marks = new Map(), me = 'me'
-  const mark = (who, at) => marks.set(who, { ...at, who, age: 0, checked: 0, behind: false })
+  const mark = (who, at, seen) => marks.set(who, { ...at, who, age: 0, checked: 0, behind: false, seen })
   // `aim` is a spot on the screen, or nothing for the middle of the view.
   function point(aim) {
     if (s.mode !== 'walk' || !sight || marks.get(me)?.age < ready) return false
@@ -46,7 +46,8 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
     if (level > bed.y && from.y > level) far *= (from.y - level) / (from.y - bed.y)
     const spot = readPoint(writePoint(at()))
     if (!spot) return false
-    mark(me, spot)
+    // The sightline already established visibility from this position.
+    mark(me, spot, from)
     send(spot)
     return true
   }

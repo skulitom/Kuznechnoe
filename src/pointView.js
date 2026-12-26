@@ -38,7 +38,7 @@ function circle() {
 }
 
 export function pointView(scene, camera, distance, reduced) {
-  const circles = new Map(), group = new T.Group(), at = new T.Vector3(), eye = new T.Vector3()
+  const circles = new Map(), group = new T.Group(), at = new T.Vector3()
   group.name = 'pointing'
   scene.add(group)
   function make(who) {
@@ -79,9 +79,9 @@ export function pointView(scene, camera, distance, reduced) {
   // After the picture is drawn, see which spots have something in front.
   function look(marks) {
     for (const m of marks) {
-      if (m.age >= pointLife || m.seen && (m.age - m.checked < .4 || eye.copy(m.seen).distanceTo(camera.position) < .25)) continue
+      if (m.age >= pointLife || m.seen && (m.age - m.checked < .4 || camera.position.distanceTo(m.seen) < .25)) continue
       m.checked = m.age
-      m.seen = (m.seen ?? new T.Vector3()).copy(camera.position)
+      m.seen = camera.position.clone()
       const metres = at.set(m.x, m.y, m.z).distanceTo(camera.position)
       m.behind = metres > .5 && distance(camera.position, at) < metres - Math.max(.4, metres * .04)
     }

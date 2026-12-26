@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { armTime, circlePose, pointLife, pointPlay, pointPose, readPoint, writePoint } from '../src/pointing.js'
+import { pointView } from '../src/pointView.js'
 import { trailWalker } from '../src/trailWalker.js'
 
 const close = (a, b, by = .011) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`)
@@ -54,6 +55,27 @@ test('pointing marks what is seen, the sky and the top of the water', () => {
   const lake = world({ way: { x: 0, y: -.6, z: -.8 }, water: 17 })
   assert.ok(lake.play.point())
   assert.deepEqual(lake.sent, [{ x: 5, y: 17, z: 3 }])
+})
+
+test('the click already checked visibility, friends and a new viewpoint need their own check', () => {
+  const { play } = world()
+  const camera = new T.PerspectiveCamera()
+  camera.position.set(5, 20, 7)
+  let checks = 0
+  const view = pointView(new T.Scene(), camera, () => { checks++; return 1 })
+  assert.ok(play.point())
+  view.look(play.marks)
+  play.step(.5)
+  view.look(play.marks)
+  assert.equal(checks, 0)
+  camera.position.x += .3
+  view.look(play.marks)
+  assert.equal(checks, 1)
+  assert.ok(play.marks[0].behind)
+  play.receive({ x: 0, y: 20, z: -5 }, 1)
+  view.look(play.marks)
+  assert.equal(checks, 2)
+  assert.ok(play.marks[1].behind)
 })
 
 test('each click moves the one circle, which goes by itself', () => {
