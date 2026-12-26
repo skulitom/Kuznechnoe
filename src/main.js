@@ -4235,9 +4235,9 @@ async function start() {
     for (const word of world?.cats.words ?? []) ambience.meow(word)
     s.petting = world?.cats.stroked
     if (catsMoved) {
-      // Resolve individual footfalls up close. Keep distant cats and
-      // software rendering on the lower refresh budget.
-      if (petting || (world.cats.closeMotion && !world.software) || time - lastFrame > (world.software ? 85 : 28))
+      // Resolve nearby footfalls even on software WebGL. Save the slower
+      // refresh budget for distant cats and small changes of pose.
+      if (petting || world.cats.closeMotion || time - lastFrame > (world.software ? 85 : 28))
         dirty = true
     }
     if (world?.cats.purring !== purring) {
