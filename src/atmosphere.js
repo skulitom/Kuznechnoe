@@ -12,7 +12,7 @@ import { oldTower } from './waterTowerPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
 import { shopAt } from './openShops.js'
 import { inGrocer, onGrocerRoof } from './grocerPlan.js'
-import { streetLighting, terrainLight } from './streetLighting.js'
+import { streetFieldGLSL, streetLighting, terrainLight } from './streetLighting.js'
 import { mistAt, mistCells, mistGLSL, mistiness, mistReach } from './groundMist.js'
 import { hourOf, nightOf, silverClouds, whiteNight } from './summerNight.js'
 import { isLoose, leanFirst } from './grit.js'
@@ -317,7 +317,7 @@ export function outdoorMaterials(uniforms, misty = true) {
             }`)
         shader.fragmentShader = (occupied ? residentFragment : '') + (windows ? 'varying vec3 vRoom;\n' : '') + (misty ? mistGLSL + (terrain ? 'varying vec4 vMist;\n' : 'uniform sampler2D mistLand;\n') : '') +
           (attribute ? 'varying float vLamp;\n' : '') +
-          (mapped ? 'uniform sampler2D streetMap; uniform vec4 streetBox;\n' : '') +
+          (mapped ? streetFieldGLSL : '') +
           'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' + (held ? 'uniform vec4 roomlight;\n' : '') +
           shader.fragmentShader.replace('#include <colorspace_fragment>', `
             vec3 reflectedBeam = beamLight(gl_FragColor.rgb) + fireLight(gl_FragColor.rgb);
@@ -372,7 +372,7 @@ export function outdoorMaterials(uniforms, misty = true) {
               if(air.y>.1 && vViewPosition.z<470.){
                 ${terrain ? 'float energy=vLamp;' : `
                   vec3 here=cameraPosition-vViewPosition*mat3(viewMatrix);
-                  vec2 field=texture2D(streetMap,(here.xz-streetBox.xy)*streetBox.zw).rg;
+                  vec2 field=streetAt(here.xz);
                   float energy=field.r;
                   ${streetObjects ? `
                     float drop=field.g*127.5-16.-here.y;
