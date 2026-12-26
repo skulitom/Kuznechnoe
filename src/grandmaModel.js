@@ -369,7 +369,8 @@ export function grandmaModel() {
     body.position.set(0, .84 + breath + .008 * pace * sin(stride) ** 2, 0)
     const reach = act === 'stroke' ? reduced ? 1 : T.MathUtils.smoothstep(min(progress, 1 - progress), 0, .16) : 0
     const picking = act === 'gather'
-    const pick = picking ? reduced ? .5 : progress : 0
+    // The two sides of the handoff share a still pose in reduced motion.
+    const pick = !picking ? 0 : !reduced ? progress : picked ? .5 : .49
     const smooth = T.MathUtils.smoothstep
     const bend = smooth(pick, 0, .44) * (1 - smooth(pick, .5, .76))
     const pass = smooth(pick, .5, .76) * (1 - smooth(pick, .84, 1))

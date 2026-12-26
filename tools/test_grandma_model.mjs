@@ -106,6 +106,9 @@ test('the russula leaves the ground in her hand and rides home in the swinging b
   const basket = meshes(model, { basket: true }).find(m => !rest.includes(m))
   const cap = meshes(model, { basket: true, picked: true }).find(m => !rest.includes(m) && m !== basket)
   const gather = progress => meshes(model, { act: 'gather', basket: true, progress })
+  const still = { act: 'gather', basket: true, reduced: true }
+  assert.ok(!meshes(model, still).includes(cap))
+  assert.ok(meshes(model, { ...still, picked: true }).includes(cap))
   assert.ok(!gather(.49).includes(cap))
   const low = gather(.5)
   assert.ok(low.includes(cap))
