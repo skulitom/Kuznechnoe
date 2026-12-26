@@ -245,7 +245,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
+export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, listen, hearing = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -309,6 +309,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
   const tick = () => {
     showWatch(modal, s)
     if (page === 'inventory') {
+      if (listen) for (const button of modal.querySelectorAll('[data-listen]')) button.disabled = !hearing()
       const slip = modal.querySelector('.daySlip')
       if (slip) {
         if (shownContext !== context()) return refresh()
@@ -585,7 +586,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
             (safe.length ? ' · ' + safe.map(titleOf).join(', ') : ' · ' + tr('Выберите припасы и нажмите на замок.', 'Select supplies and tap the lock.'))
             : tr('В полночь припасы исчезнут. Почините часы в приборе на подстанции.', 'Loose supplies vanish at midnight. Repair the clock at the substation to keep a stack.')}</small></div></div>` : ''}
         ${note && `<small class="slotHint">${note}</small>`}
-        ${kerchiefCard(bag.kerchief, !!s.tea?.cups.at(-1))}
+        ${kerchiefCard(bag.kerchief, !!s.tea?.cups.at(-1), listen)}
       </section>`
   }
   function cheats() {
@@ -892,6 +893,7 @@ export function makePhone({ modal, dialog, icon, aid, returnTo, installed, bins,
         return
       }
       if (b.hasAttribute('data-kerchief')) return turnCloth(b)
+      if (b.dataset.listen) return hearing() && listen?.(b.dataset.listen, b)
       if (b.hasAttribute('data-bandage')) {
         if (aid?.bandage()) reflect()
         return

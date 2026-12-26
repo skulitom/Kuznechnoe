@@ -1,3 +1,4 @@
+import { grandmaLines } from './grandmaLines.js'
 import { tr } from './language.js'
 
 const wine = '#9e3029', blue = '#294e61', gold = '#b87c28'
@@ -34,30 +35,31 @@ function embroidery({ tea, mark, inside }, reverse) {
   </svg>`
 }
 
-function words(c, reverse, spare) {
+export function kerchiefLine(c, reverse, spare) {
   if (reverse) {
-    if (c.inside) return tr('Видишь нашу кухню на изнанке? Я тебе и на карте дорожку домой подшила. Прямо к подъезду.',
-      'See our kitchen on the back? I stitched a way home into your map, too. Right to the front steps.')
-    if (c.days && !c.mark) return tr('За все эти вторники мне ещё среду должны.', 'They still owe me a Wednesday for all these Tuesdays.')
-    if (c.mark) return tr('У карьера есть будка с такой же меткой. Там я первый раз увидела изнанку.',
-      'There’s a little box by the quarry with that same mark. That’s where I first saw the other side.')
-    return tr('Бабушка завязывает узелок на память. На изнанке уже два.', 'Grandma ties a knot to remember. There are already two on the back.')
+    if (c.inside) return 'sew'
+    if (c.days && !c.mark) return 'days'
+    if (c.mark) return 'mark'
+    return
   }
-  if (c.inside && c.tea && spare) return tr('Я на каждого по стакану налила. А тот, с краю, уже стоял, когда я встала.',
-    'I poured one glass each. The one at the edge was there when I got up.')
-  if (c.pocket) return tr('Второй карман выверни. Я тебе туда третий вшила. Нас так на Ровном учили.',
-    'Turn your second pocket inside out. I sewed a third one in there. They taught us that at Rovnoye.')
-  if (c.tea) return tr('Во дворе у синего кольца крюк лежит. Принеси, покажи. Там узелок мой.',
-    'There’s a hook near the blue ring in the yard. Bring it here, let me see. That’s my knot.')
-  if (c.mark || c.inside) return tr('Знаю я этот шов. Ставь чайник. Стакан себе налей, у меня свой.',
-    'I know that stitch. Put the kettle on. Pour yourself a glass, I’ve got mine.')
-  return tr('Поставь на кухне чайник, ладно? Принеси свой стакан. У меня ещё не остыл.',
-    'Put the kettle on in the kitchen, dear. Bring your glass. Mine’s still warm.')
+  if (c.inside && c.tea && spare) return 'spare'
+  if (c.pocket) return 'pocket'
+  if (c.tea) return 'tea'
+  if (c.mark || c.inside) return 'show'
+  return 'greet'
 }
 
-export function kerchiefCard(c, spare = false) {
+export function kerchiefCard(c, spare = false, listen = false) {
   if (!c) return ''
-  const side = back => `<div class="linen"${back ? ' hidden' : ''}>${embroidery(c, back)}<p>${words(c, back, spare)}</p></div>`
+  function side(back) {
+    const key = kerchiefLine(c, back, spare)
+    const words = key ? tr(...grandmaLines[key]) : tr('Бабушка завязывает узелок на память. На изнанке уже два.',
+      'Grandma ties a knot to remember. There are already two on the back.')
+    const replay = key && listen ? `<button type="button" data-listen="${key}" aria-pressed="false">
+      <span>${tr('Слушать', 'Listen')}</span><span>${tr('Стоп', 'Stop')}</span><span>${tr('Звук выключен', 'Sound off')}</span>
+    </button>` : ''
+    return `<div class="linen"${back ? ' hidden' : ''}>${embroidery(c, back)}<p>${words}</p>${replay}</div>`
+  }
   return `<section class="item kerchief">
     <div class="selvage"><b>${tr('Бабушкин платок', 'Grandma’s handkerchief')}</b><small>${tr('ВТ', 'TUE')} × ${c.days + 1}</small></div>
     ${side(false)}${side(true)}

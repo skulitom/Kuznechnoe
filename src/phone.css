@@ -1205,6 +1205,52 @@ div.slot {
   margin: 3px 8px 0;
   font: italic 16px/1.25 Georgia, serif;
 }
+.kerchief [data-listen] {
+  display: flex;
+  width: fit-content;
+  min-width: 8em;
+  min-height: 36px;
+  margin: 10px auto 0;
+  padding: 0 18px;
+  border: 1px dashed currentColor;
+  border-radius: 24px;
+  color: #8e3029;
+  font-size: 13px;
+}
+.kerchief [data-listen]:enabled::before {
+  content: '';
+  width: 10px;
+  height: 11px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.kerchief [data-listen][aria-pressed=true]::before {
+  clip-path: none;
+  border-radius: 2px;
+}
+.phone .kerchief [data-listen]:enabled:hover,
+.phone .kerchief [data-listen][aria-pressed=true] {
+  background-color: #8e302912;
+}
+.phone .kerchief [data-listen]:focus-visible {
+  outline-color: #294e61;
+}
+.phone .kerchief [data-listen]:disabled {
+  opacity: .8;
+  border-color: transparent;
+  color: #532f24;
+}
+.kerchief [data-listen] span {
+  display: none;
+}
+.kerchief [data-listen]:enabled:not([aria-pressed=true]) span:first-child,
+.kerchief [data-listen]:enabled[aria-pressed=true] span:nth-child(2),
+.kerchief [data-listen]:disabled span:last-child {
+  display: inline;
+}
+@media (pointer: coarse) {
+  .kerchief [data-listen] { min-height: 44px }
+}
 
 /* The mirror lives inside the pocket flap and takes no numbered slot. */
 .inventoryMirror {

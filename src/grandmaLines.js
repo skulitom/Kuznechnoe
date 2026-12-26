@@ -1,0 +1,18 @@
+export const grandmaLines = {
+  sew: ['Видишь нашу кухню на изнанке? Я тебе и на карте дорожку домой подшила. Прямо к подъезду.',
+    'See our kitchen on the back? I stitched a way home into your map, too. Right to the front steps.'],
+  days: ['За все эти вторники мне ещё среду должны.',
+    'They still owe me a Wednesday for all these Tuesdays.'],
+  mark: ['У карьера есть будка с такой же меткой. Там я первый раз увидела изнанку.',
+    'There’s a little box by the quarry with that same mark. That’s where I first saw the other side.'],
+  spare: ['Я на каждого по стакану налила. А тот, с краю, уже стоял, когда я встала.',
+    'I poured one glass each. The one at the edge was there when I got up.'],
+  pocket: ['Второй карман выверни. Я тебе туда третий вшила. Нас так на Ровном учили.',
+    'Turn your second pocket inside out. I sewed a third one in there. They taught us that at Rovnoye.'],
+  tea: ['Во дворе у синего кольца крюк лежит. Принеси, покажи. Там узелок мой.',
+    'There’s a hook near the blue ring in the yard. Bring it here, let me see. That’s my knot.'],
+  show: ['Знаю я этот шов. Ставь чайник. Стакан себе налей, у меня свой.',
+    'I know that stitch. Put the kettle on. Pour yourself a glass, I’ve got mine.'],
+  greet: ['Поставь на кухне чайник, ладно? Принеси свой стакан. У меня ещё не остыл.',
+    'Put the kettle on in the kitchen, dear. Bring your glass. Mine’s still warm.'],
+}
