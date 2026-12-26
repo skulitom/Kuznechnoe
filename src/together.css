@@ -25,6 +25,10 @@
   gap: 6px;
   white-space: nowrap;
 }
+/* Only somebody on the way out is left in it. */
+#walkFriend.deserted > :not(#company, .spoken) {
+  display: none;
+}
 #company b:empty {
   display: none;
 }

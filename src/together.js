@@ -149,6 +149,8 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     const row = [...others.map(p => p.slot), ...leaving.keys()].sort((a, b) => a - b)
     company.replaceChildren(...row.map(slot => visitors.get(slot).badge))
     hud.hidden = !row.length
+    // Nobody is left to wave or speak to.
+    hud.classList.toggle('deserted', !others.length)
     if (mode === 'connected') redraw()
     invalidate()
   }
