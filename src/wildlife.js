@@ -36,7 +36,15 @@ export function wildlife({ s, world, friends, ambience, bag, seeds, wild }) {
     if (seeds.handfuls && birds.feeding(s.x, s.z) >= flockful) bag.unlock('pigeons')
     if (animals.step(s, dt, others, Date.now() / 1000, friends.drops) && !software && (animals.close || elapsed > 28)) dirty = true
     for (const sound of animals.sounds ?? none) ambience.forage(sound.name, sound, .5 + .5 * Math.random())
-    for (const voice of animals.voices ?? none) ambience.yard(voice)
+    for (const voice of animals.voices ?? none) {
+      ambience.yard(voice)
+      if (voice.kind === 'dog') {
+        // Even with the sound turned down the birds hear the watchdog.
+        const bark = { ...voice, kind: 'bark', radius: voice.shut ? 4 : 9 }
+        birds.disturb(bark)
+        crickets.disturb(bark)
+      }
+    }
     for (const id of animals.cleared ?? none) friends.clear(id)
     if (birds.mirrored) world.ripple(time)
     return dirty

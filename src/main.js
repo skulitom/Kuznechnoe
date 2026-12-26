@@ -3686,9 +3686,14 @@ async function start() {
     },
     eased: () => bag.unlock('plantain') })
   paperwork = posterPlay({ s, player, bag, sound: ambience.forage, sign: what => friends.sign(what) })
+  function whistle(who) {
+    ambience.forage('whistle', who)
+    if (!world || indoors(who.x, who.z) || (who === s ? player.onRoof : who.upper || who.roof)) return
+    world.animals.whistle(who)
+  }
   meals = foodPlay({ s, player, bag, fits: room,
     blow() {
-      ambience.forage('whistle', s)
+      whistle(s)
       friends.sign('whistle')
     },
     pop: () => poppers.pop(),
@@ -3832,7 +3837,7 @@ async function start() {
     nextPaint: (link, own) => spray?.next(link, own),
     onSound: (cue, friend) => ambience.nearby(cue, friend, player.surface(s.x, s.z) + s.jump, player.onRoof),
     onSign(what, friend, mine) {
-      if (what === 'whistle') return ambience.forage('whistle', friend)
+      if (what === 'whistle') return whistle(friend)
       if (what === 'tear') {
         paperwork.theirs(friend)
         return ambience.forage('tear', friend)

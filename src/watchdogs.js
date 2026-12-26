@@ -21,6 +21,7 @@ export const patience = 13
 export function kennels({ ground, stand = ground, random = Math.random }) {
   const live = new Map(), trust = new Set(), eaten = new Set()
   let open = () => true, list = [], sounds = [], calls = [], cleared = [], close = false, time = 0
+  let nextAnswer = 0
   const between = (a, b) => a + (b - a) * random()
   const say = (name, c, level = 1, more) => sounds.push({ name, x: c.x, z: c.z, level, big: c.size, ...more })
 
@@ -65,19 +66,48 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
     for (let i = 1; i < 12 && !cuts; i++) { const t = i / 12, m = u + (q - u) * t, n = v + (w - v) * t; cuts = abs(m) < l - .05 && abs(n) < d - .05 }
     if (!cuts) return [x, z]
     const h = (abs(u) > .1 ? u : q) < 0 ? -1 : 1
+    // Once past the corner, follow the side towards the opening instead
+    // of circling the corner on the way home from the end of the chain.
+    if (abs(u) >= l - .05 && abs(w) >= d - .05) return k.point(h * (l + .14), w > 0 ? d + .15 : -d - .15)
     return v > d - .1 ? k.point(h * (l + .12), min(v, d) - .1) : v < -d + .1 ? k.point(h * (l + .12), -d - .1) : k.point(h * (l + .14), w > v ? d + .15 : -d - .15)
   }
 
+  // Look towards the sound straight away, but let the whistle or bark finish
+  // before answering. Remember where it came from as the caller moves on.
+  function listen(c, { x, z }, whistle) {
+    if (c.quietUntil > time || c.alarm || c.full || c.petted || c.mode === 'rush' || c.mode === 'fetch') return
+    c.listen = { x, z, whistle, barkAt: time + between(.9, 1.3), until: time + (whistle ? 4.5 : 2.5) }
+    c.quietUntil = time + 7
+  }
+  function whistle(at) {
+    let nearest, least = 35
+    for (const c of list) {
+      const d = hypot(c.x - at.x, c.z - at.z)
+      if (d < least) [nearest, least] = [c, d]
+    }
+    if (nearest) listen(nearest, at, true)
+  }
+  function bark(c, reply = false) {
+    c.bark = 1
+    calls.push({ kind: 'dog', x: c.x, y: c.y, z: c.z, take: c.size > 1.03 ? 8 + floor(4 * random()) : floor(4 * random()), big: c.size, shut: c.place.kind === 'hole' })
+    // A neighbouring kennel may answer once. A reply never starts another
+    // exchange, and a long bout of barking only gets one chance.
+    if (reply || time < nextAnswer) return
+    const other = list.find(o => o !== c && o.mode === 'rest' && hypot(c.x - o.x, c.z - o.z) < 60)
+    if (other) {
+      nextAnswer = time + between(18, 28)
+      if (random() < .5) listen(other, c, false)
+    }
+  }
   function speak(c, dt, eager) {
     c.next -= dt
     if (c.next > 0) return
-    c.bark = 1
+    bark(c)
     // Two or three in a row, and a breath between them.
     c.row = (c.row ?? 0) + 1
     const pause = c.row > 2 + 2 * random()
     if (pause) c.row = 0
     c.next = pause ? between(.75, 1.7) / eager : between(.26, .42)
-    calls.push({ kind: 'dog', x: c.x, z: c.z, take: c.size > 1.03 ? 8 + floor(4 * random()) : floor(4 * random()), big: c.size, shut: c.place.kind === 'hole' })
   }
 
   function dog(c, s, people, drops, dt) {
@@ -111,9 +141,20 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
     else if (friend) mode = who && least < 7 ? 'greet' : 'rest'
     else if (least < (c.mode === 'rush' ? rushes + 1.6 : rushes) && !dull) mode = 'rush'
     else if (least < hears) mode = 'watch'
+    if (c.listen) {
+      // A visitor at the gate, a meal or a fright takes precedence over
+      // a distant bark. Only a whistle can call a friendly dog over.
+      const busy = c.alarm || c.petted || meat || c.full || mode === 'rush' || mode === 'greet'
+      if (time >= c.listen.until || busy || !c.listen.whistle && mode !== 'rest') c.listen = null
+      else {
+        who = c.listen
+        mode = friend && who.whistle ? 'greet' : 'watch'
+      }
+    }
     if (mode !== c.mode) {
       if (mode === 'watch' && c.mode === 'rest') { c.growl = .1; c.next = .6 }
       if (mode === 'rush') { c.next = c.mode === 'rest' ? .15 : 0; c.row = 0; c.thump = .35 }
+      if (mode === 'greet') say('whine', c, .8)
       c.mode = mode
       c.age = 0
     }
@@ -163,7 +204,7 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
       } else if (mode === 'watch') {
         face = [who.x, who.z]
         const step = p.kind === 'chain' && !dull ? .35 : 0
-        to = indoors(s) || step ? within(c, p.home[0] + (who.x - p.home[0]) * step * .3, p.home[1] + (who.z - p.home[1]) * step * .3) : null
+        to = c.listen ? p.home : indoors(s) || step ? within(c, p.home[0] + (who.x - p.home[0]) * step * .3, p.home[1] + (who.z - p.home[1]) * step * .3) : null
         haste = 1
         snarl = dull ? 0 : .75
         alert = 1
@@ -179,6 +220,12 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
     if (c.alarm) {
       speak(c, dt, 1)
       if ((c.wary -= dt) <= 0) c.alarm = null
+    } else if (c.listen) {
+      snarl = 0
+      if (mode === 'watch' && c.listen.barkAt && time >= c.listen.barkAt) {
+        bark(c, !c.listen.whistle)
+        c.listen.barkAt = 0
+      }
     } else if (snarl > .5 && mode === 'watch') {
       c.growl = (c.growl ?? 0) - dt
       if (c.growl < 0) { say('growl', c); c.growl = between(1.9, 3.4) }
@@ -222,7 +269,7 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
       pose.go = damp(pose.go, min(1, c.speed / .4), 10, dt)
       ease('lie', lie && settled && abs(turn) < .3 ? 1 : 0, lie ? 2.6 : 7)
       ease('sit', sit && settled ? 1 : 0, 4)
-      ease('low', mode === 'watch' && !dull ? .55 : mode === 'rush' && settled ? .3 : 0, 5)
+      ease('low', mode === 'watch' && !dull && !c.listen ? .55 : mode === 'rush' && settled ? .3 : 0, 5)
       // Hauled up on its hind legs.
       ease('rear', p.kind === 'chain' || p.kind === 'run' ? clamp(1.3 * c.tug - .15, 0, .8) : 0, 13)
       ease('wags', mode === 'greet' || mode === 'eat' ? 1 : 0, 4)
@@ -235,8 +282,7 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
     ease('doze', mode === 'rest' && c.age > 6 ? 1 : 0, .8)
     pose.bark = max(0, c.bark) ** .8
     pose.tip = c.petted > 0 ? .3 + .06 * sin(5 * time) : damp(pose.tip, 0, 6, dt)
-    pose.cock = c.petted > 0 ? .8 * sin(1.3 * time) : 0
-    if (friend && mode === 'greet' && c.age < dt * 1.5) say('whine', c, .8)
+    ease('cock', c.petted > 0 ? .8 * sin(1.3 * time) : c.listen && time < c.listen.barkAt ? 1 : 0, 6)
   }
   function dine(c, meat) {
     eaten.add(meat.id)
@@ -263,6 +309,7 @@ export function kennels({ ground, stand = ground, random = Math.random }) {
   }
 
   return {
+    whistle,
     step(s, dt, people, drops = []) {
       sounds = []
       calls = []

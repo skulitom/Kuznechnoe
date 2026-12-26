@@ -52,3 +52,18 @@ test('without a 3D world, a step clears petting and leaves the map alone', () =>
   assert.equal(wildlife({ s })(.01, 100, 10), false)
   assert.equal(s.petting, undefined)
 })
+
+test('only barks disturb the birds and crickets, and less so through a garage door', () => {
+  const { world, step } = walk()
+  const events = []
+  for (const group of [world.birds, world.crickets]) group.disturb = event => events.push(event)
+  const dog = { kind: 'dog', x: 9, y: 2, z: 3 }
+  world.animals.voices = [{ kind: 'cock' }, dog, { ...dog, shut: true }]
+  step(.1, 105, 0)
+  assert.equal(events.length, 4)
+  assert.equal(events[0], events[1])
+  assert.equal(events[2], events[3])
+  assert.ok(events[0].radius > events[2].radius)
+  assert.deepEqual([events[0].x, events[0].y, events[0].z], [9, 2, 3])
+  assert.equal(dog.kind, 'dog')
+})

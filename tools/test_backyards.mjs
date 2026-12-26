@@ -194,6 +194,56 @@ const chained = watchdogs.find(d => d.kind === 'chain'), [rx, rz] = chained.ring
 const off = (dist, turn = PI - chained.a) => ({ x: rx + dist * sin(turn + PI), z: rz + dist * cos(turn + PI) })
 const theDog = (land, p = chained) => land.list.find(c => c.id === 'dog ' + p.id)
 
+test('a watchdog listens to a whistle, then a neighbour may answer it once', () => {
+  const s = { ...day, ...off(48) }, caller = { x: rx + 24, z: rz }
+  for (const chance of [.25, .75]) {
+    const dogs = kennels({ ground: flat, random: () => chance }), barks = []
+    dogs.step(s, step, [])
+    const c = theDog(dogs)
+    dogs.whistle(s)
+    run(dogs, s, 2, undefined, { dogs: true })
+    assert.equal(c.mode, 'rest', 'out of earshot')
+    dogs.whistle(caller)
+    run(dogs, s, 12, undefined, { dogs: true, each(t) {
+      if (t < 6) dogs.whistle(caller)
+      if (t > .6 && t < .8) assert.ok(c.pose.cock > .8 && c.pose.alert > .8)
+      for (const v of dogs.calls) {
+        const dog = dogs.list.find(d => d.x === v.x && d.z === v.z)
+        assert.ok(dog.pose.bark > .9 && v.y === dog.y)
+        if (!barks.length) assert.ok(dog === c && sin(dog.yaw) > .9, 'turned to the caller')
+        barks.push({ t, shut: v.shut })
+      }
+    } })
+    assert.deepEqual(barks.map(v => v.shut), chance < .5 ? [false, true] : [false])
+    assert.ok(barks[0].t > .8 && barks[0].t < 1.4)
+    if (barks[1]) assert.ok(barks[1].t - barks[0].t > .8)
+    assert.ok(dogs.list.every(d => d.mode === 'rest'))
+  }
+})
+
+test('a meal interrupts the answer, then a whistle calls the friendly dog to the end of its chain', () => {
+  const land = livestock({ ground: flat, trees: { each() {} }, random: dice(4) }), s = { ...day, x: rx + 24, z: rz }
+  land.step(s, step)
+  const c = theDog(land), voices = []
+  land.whistle(s)
+  visit(land, s, .4, () => ({}))
+  assert.equal(c.mode, 'watch')
+  const drops = new Map([[7, { k: [...likesOf('dog')][0], x: c.x, y: 0, z: c.z }]])
+  const hear = () => { for (const v of land.voices) voices.push(v.name ?? v.kind) }
+  visit(land, s, 8, () => ({}), () => {
+    hear()
+    for (const id of land.cleared) drops.delete(id)
+    if (c.mode === 'eat') land.whistle(s)
+  }, undefined, undefined, drops)
+  assert.ok(land.friendly(c) && !drops.size && c.mode === 'rest')
+  land.whistle(s)
+  visit(land, s, 3, () => ({}), hear)
+  assert.ok(c.mode === 'greet' && c.pose.wags > .9 && c.x - rx > chained.chain - .6)
+  assert.deepEqual(voices.filter(v => ['dog', 'whine', 'gobble'].includes(v)), ['gobble', 'whine'])
+  visit(land, s, 10, () => ({}))
+  assert.ok(c.mode === 'rest' && c.pose.lie > .9)
+})
+
 test('a blast scatters the hens and wakes a watchdog, then both yards settle', () => {
   const land = livestock({ ground: flat, trees: { each() {} }, random: dice(9) })
   const y = henYards[1], s = { ...day, x: y.x - 18, z: y.z }

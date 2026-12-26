@@ -14,7 +14,7 @@ export function livestock(land, { yards = true } = {}) {
     return drawn?.(x, y, z) ?? y
   }
   const wild = wildlife(land), hens = yards && flock({ ...land, ground: stand }), dogs = yards && kennels({ ...land, stand }), last = new Map(), none = []
-  if (!yards) return Object.assign(wild, { friendly: () => false, pet: () => false, scraps: none, voices: none, cleared: none })
+  if (!yards) return Object.assign(wild, { friendly: () => false, pet: () => false, whistle() {}, scraps: none, voices: none, cleared: none })
   let list = none, voices = none
   // Who is about, how fast they go, how long they have stood still, and what they have just given away.
   function company(s, others, dt) {
@@ -46,6 +46,7 @@ export function livestock(land, { yards = true } = {}) {
       return about || a || b
     },
     disturb: event => startle(list, event),
+    whistle: dogs.whistle,
     action: s => wild.action(s) ?? dogs.action(s) ?? hens.action(s),
     feed: s => wild.feed(s) ?? dogs.feed(s) ?? hens.feed(s),
     pet: c => dogs.pet(c),
