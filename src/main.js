@@ -3898,7 +3898,14 @@ async function start() {
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
       page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),
     world, s, player, sledding: () => sledding, ropes: () => ropes, belaying: () => belaying, dialog, modal, icon, tell, startHost, travel, reduced, points,
-    onAid: (what, friend, token) => care?.receive(what, friend, token),
+    onAid(what, friend, token) {
+      const handled = care?.receive(what, friend, token)
+      if (handled && what === 'ask' && aid.status().dressings && !care.pending) {
+        tell(sign([HandHelping, Bandage], friends.nameOf(friend.slot) + tr(' просит о перевязке · Повернитесь к другу', ' asks for a dressing · Face them to help')))
+      }
+      if (handled && phone?.page === 'inventory') phone.refresh()
+      return handled
+    },
     onThrow: snow.receive,
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
