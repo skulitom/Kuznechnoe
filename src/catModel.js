@@ -283,7 +283,7 @@ function ringedTail(root, material, fur, dark, tipColor) {
   cap.oval(tipColor, 0, 0, 0, 0.025, 0.025, 0.025)
   const tip = cap.finish()
   plume.boundingSphere = new T.Sphere(new T.Vector3(0, 0.29, -0.13), 0.74)
-  return (rise, time, rub, back, sway, curve, stride, beat, { lie, sleep, tail: mood, stretch, crouch = 0, run }) => {
+  return (rise, time, rub, back, sway, curve, stride, beat, { lie, sleep, tail: mood, stretch, crouch = 0, run, bristle = 0 }) => {
     let x = sway, y = 0.082 + rise * (0.163 + 0.012 * stretch - 0.062 * crouch) + back - 0.04 * lie, z = -0.156 - rise * 0.091 - 0.062 * lie
     const glad = Math.max(0, mood), low = Math.max(0, -mood)
     const wave = Math.sin(time * 2.1) * (1 - sleep)
@@ -295,7 +295,8 @@ function ringedTail(root, material, fur, dark, tipColor) {
       // the rump is on the ground the curl lies flat beside the paws.
       const balance = 0.12 * stride * Math.sin(beat - 2.3 * t) - curve * (0.55 + t)
       const sweep = 0.33 * (1 - crouch) * Math.sin(time * 1.9 - t * 3) + 0.85 * crouch * t ** 3 * Math.sin(time * 5.3)
-      const a = lerp(curl, 0.15 + balance + sweep, rise) + 0.42 * flick * t ** 4
+      const lash = bristle * Math.sin(13 * time - 2 * t)
+      const a = lerp(curl, 0.15 + balance + sweep, rise) + (0.42 * flick + .8 * lash) * t ** 4
       const angle = -0.5 * (1 - 0.9 * lie) * Math.max(0, 1 - 3 * t) + (0.26 + 0.45 * rub) * t ** 4
       // Straight up with a hooked tip for a friend, down for a fright, and
       // low and level behind a bird.
@@ -408,6 +409,7 @@ export function catModel(root, coat, material, name) {
   const closed = lids.finish()
   // Only drawn while it speaks: the dark of the mouth, a tongue and the chin.
   const jaw = group(neck, 0, -0.037, 0.098)
+  jaw.name = 'jaw'
   const lip = sculpt(jaw, material, 'jaw')
   lip.oval(0x5d2a2b, 0, 0, 0, 0.019, 0.015, 0.013)
   lip.oval(0xe58d8b, 0, -0.007, 0.004, 0.011, 0.007, 0.012)
@@ -420,7 +422,7 @@ export function catModel(root, coat, material, name) {
   const inverse = new T.Matrix4()
   const delay = (iris % 71) * .092
   return (time, look, tilt, rub, phase, rise, stride, cycle, forward = 1, bend = 0, mood = calm) => {
-    const { lie, sleep, wash, stretch, mouth, run, crouch = 0, wiggle = 0 } = mood
+    const { lie, sleep, wash, stretch, mouth, run, crouch = 0, wiggle = 0, bristle = 0 } = mood
     const wipe = wash > 0 ? washed(mood.beat) : null, busy = wash * (wipe?.licks ?? 0), over = wash * (wipe?.over ?? 0)
     const breath = Math.sin(time * (3 - 1.6 * sleep)), up = Math.max(rise, 1 - lie)
     const beat = cycle * 2 * Math.PI
@@ -454,7 +456,7 @@ export function catModel(root, coat, material, name) {
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1, t = (time + delay + i * 3.73) % 8.14
       const twitch = smoothstep(t, 0, .09) * (1 - smoothstep(t, .09, .32)) * (1 - sleep)
-      const flat = .33 * rub + .35 * sleep + .47 * run * stride
+      const flat = Math.max(.7 * bristle, .33 * rub + .35 * sleep + .47 * run * stride)
       ears[i].rotation.set(-flat - .23 * twitch, side * (.18 + .39 * twitch) + .54 * look, -side * (.07 + flat + .24 * twitch))
     }
     const wink = (time + delay) % 4.7
