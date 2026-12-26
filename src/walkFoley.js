@@ -49,7 +49,6 @@ const slots = {
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
   doors: [doorTakes * doorRows.length, doorStride, doorLength],
   deck: [11, .48, .41],
-  embers: [1, 0, 47.77],
   water: [1, 0, 21.305],
   winter: [1, 0, 28.98],
   fireworks: [1, 0, 34.36],
@@ -62,14 +61,15 @@ export const stormRain = { rain: .62, downpour: .8 }
 export function walkFoley(read, random = Math.random) {
   // An entry is pending (undefined), failed (null) or a decoded buffer.
   const previous = new Map(), buffers = new Map()
-  function ask(name) {
+  function ask(name, minimum = 0) {
     if (buffers.has(name)) return
     buffers.set(name, undefined)
     read(name).then(buffer => {
       if (slots[name]) {
         const [count, spacing, length] = slots[name]
-        if (buffer.duration < (count - 1) * spacing + length) throw new Error('Incomplete ' + name)
+        minimum = (count - 1) * spacing + length
       }
+      if (buffer.duration < minimum) throw new Error('Incomplete ' + name)
       buffers.set(name, buffer)
     }).catch(error => {
       buffers.set(name, null)
@@ -104,8 +104,8 @@ export function walkFoley(read, random = Math.random) {
     },
     prepareFloors() { ask('floors') },
     prepareDeck() { ask('deck') },
-    prepareGuitar() { ask('embers') },
-    get embers() { return buffers.get('embers') },
+    prepareMusic({ file, seconds }) { ask(file, seconds - .01) },
+    music({ file }) { return buffers.get(file) },
     deck(kind) {
       if (!Object.hasOwn(deckRows, kind)) return
       ask('deck')

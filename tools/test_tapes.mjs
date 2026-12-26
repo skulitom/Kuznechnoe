@@ -11,7 +11,8 @@ import { pocket } from '../src/pocket.js'
 import { hides } from '../src/rarePlan.js'
 import { coaches, datum, deck, express, railPoint, trainBlocked } from '../src/stationPlan.js'
 import { deckId, isTape, secretTapes, tapeIds, tapeNumber } from '../src/tapeList.js'
-import { deckHeard, guitarPair, musicRate, musicWave, outOfHearing, tapePosition, tunes } from '../src/tapeMusic.js'
+import { deckHeard, musicRate, musicWave, outOfHearing, pairDuration, recordings, tapePosition, tunes } from '../src/tapeMusic.js'
+import { walkFoley } from '../src/walkFoley.js'
 import { play as playGame } from '../src/gameMode.js'
 import { apply, beats, caseSpots, cassettes, fresh, home, playing, readDeck, readDeed, side, swapping, wind, writeDeck, writeDeed } from '../src/tapePlan.js'
 import { tapePlay } from '../src/tapePlay.js'
@@ -526,17 +527,40 @@ test('the state survives the wire, and nonsense does not', () => {
 })
 
 // ----- The music -----
-test('the two guitar pieces keep their place on the shared tape, even on a late arrival', () => {
-  const guitar = { duration: 52.224 }, embers = { duration: 47.8 }
-  for (const start of [0, 100, 200]) {
-    for (const [time, expected, offset] of [[0, guitar, 0], [52.22, guitar, 52.22], [52.23, embers, .006],
-      [72, embers, 19.776], [99.99, embers, 47.766]]) {
-      const head = tapePosition(start + time, guitar, embers)
-      assert.equal(head.buffer, expected)
-      assert.ok(near(head.offset, offset, .0001))
+test('both pieces keep their place on the shared tape, even on a late arrival', () => {
+  for (const { file, seconds } of Object.values(recordings)) {
+    const cut = 100 - seconds, first = { duration: cut }, second = { duration: seconds + .024 }
+    for (const start of [0, 100, 200]) {
+      for (const [time, expected, offset] of [[0, first, 0], [cut - .01, first, cut - .01],
+        [cut + .01, second, .01], [72, second, 72 - cut], [99.99, second, seconds - .01]]) {
+        const head = tapePosition(start + time, first, second)
+        assert.equal(head.buffer, expected, file)
+        assert.ok(near(head.offset, offset, .0001), file)
+      }
     }
+    assert.deepEqual(tapePosition(72, first), { buffer: first, offset: 72 - cut })
   }
-  assert.deepEqual(tapePosition(72, guitar), { buffer: guitar, offset: 72 - guitar.duration })
+})
+
+test('only the chosen recordings load, and a short one can be retried independently', async () => {
+  const { waltz, dance } = recordings, requests = []
+  const sounds = walkFoley(async file => {
+    requests.push(file)
+    return { file, duration: requests.length === 1 ? 40 : 50 }
+  })
+  sounds.prepareMusic(waltz)
+  sounds.prepareMusic(waltz)
+  assert.equal(sounds.music(waltz), undefined)
+  sounds.prepareMusic(dance)
+  await new Promise(setImmediate)
+  assert.equal(sounds.music(waltz), null)
+  assert.equal(sounds.music(dance).file, 'tape-dance')
+  sounds.retryMissing()
+  sounds.prepareMusic(dance)
+  sounds.prepareMusic(waltz)
+  await Promise.resolve()
+  assert.equal(sounds.music(waltz).file, 'tape-waltz')
+  assert.deepEqual(requests, ['tape-waltz', 'tape-dance', 'tape-waltz'])
 })
 
 test('the music is quiet, clean, in time and goes round without a click', () => {
@@ -549,7 +573,7 @@ test('the music is quiet, clean, in time and goes round without a click', () => 
     assert.equal(next.done, false, name)
     while (!next.done) next = run.next()
     const wave = next.value, seconds = wave.length / musicRate
-    if (name === 'guitar') assert.equal(seconds + 47.776, guitarPair)
+    if (recordings[name]) assert.ok(near(seconds + recordings[name].seconds, pairDuration, 1 / musicRate), name)
     let sum = 0, peak = 0, mean = 0
     for (const v of wave) { sum += v * v; mean += v; peak = max(peak, abs(v)) }
     assert.ok(seconds > 45 && seconds < 60, name)

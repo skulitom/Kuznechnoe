@@ -162,11 +162,18 @@ export function deckHeard({ x, z, stairStep }, deck, room = () => null, y = deck
 }
 export const tunes = ['guitar', 'waltz', 'dance', 'kantele', 'train', 'cat', 'moon', 'eight', 'rain']
 
-// Campfire guitar has two pieces, three times through on one side. Count on the
+// The recorded second pieces, in seconds after trimming to fit the side.
+export const recordings = {
+  guitar: { file: 'embers', seconds: 47.776 },
+  waltz: { file: 'tape-waltz', seconds: 43.552 },
+  dance: { file: 'tape-dance', seconds: 49.473667 },
+}
+
+// Two pieces, three times through on one side. Count on the
 // shared tape clock so a decoder's extra samples never shift a friend's next song.
-export const guitarPair = side / 3
+export const pairDuration = side / 3
 export function tapePosition(at, first, second) {
-  const place = at % (second ? guitarPair : first.duration)
+  const place = at % (second ? pairDuration : first.duration)
   if (place >= first.duration) return { buffer: second, offset: place - first.duration }
   return { buffer: first, offset: place }
 }

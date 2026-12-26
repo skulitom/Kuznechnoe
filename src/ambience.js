@@ -39,7 +39,7 @@ import { hums, humMap, humLoop } from './townHums.js'
 import { own as ownTapes, playing as tapeRuns } from './tapePlan.js'
 import { airRate, airWave } from './airSound.js'
 import { senders } from './fitPlan.js'
-import { deckHeard, musicRate, musicWave, tapePosition, tunes } from './tapeMusic.js'
+import { deckHeard, musicRate, musicWave, recordings, tapePosition, tunes } from './tapeMusic.js'
 import { runRate, waterVoices } from './tapSound.js'
 import { foldInside } from './foldRoomPlan.js'
 import { spot } from './teaPlan.js'
@@ -487,7 +487,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       if (pan) chain.connect(pan).connect(master)
       else chain.connect(master)
       // Start making the first tune without waiting for the second to download.
-      if (tunes[it.tape] === 'guitar') foley.prepareGuitar()
+      it.recording = recordings[tunes[it.tape]]
+      if (it.recording) foley.prepareMusic(it.recording)
       // Played note by note the first time that somebody listens to it.
       // The hidden tunes are fetched only then.
       Promise.resolve(stage.sound('tape' + deck.tape, async () => {
@@ -501,10 +502,11 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     }
     if (tune.buffer) {
       // Start it where it has got to, and again if it has fallen out of step with the friends.
-      const second = tunes[tune.tape] === 'guitar' && foley.embers
+      const second = tune.recording && foley.music(tune.recording)
       const { buffer, offset } = tapePosition(deck.at, tune.buffer, second)
       const long = buffer.duration
-      const off = tune.src ? ((time - tune.from - offset) % long + long * 1.5) % long - long / 2 : Infinity
+      const drift = time - tune.from - offset
+      const off = second ? drift : ((drift % long + long * 1.5) % long - long / 2)
       if (tune.src?.buffer !== buffer || Math.abs(off) > .6) {
         // A listener can join halfway through a note, or the recording may arrive
         // while the first piece is repeating. Ease between the two playheads.
@@ -517,13 +519,17 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         fade.gain.setValueAtTime(0, time)
         fade.gain.linearRampToValueAtTime(1, time + .018)
         src.buffer = buffer
-        src.loop = !second
+        src.loop = buffer === tune.buffer
         src.connect(fade).connect(tune.filter)
         src.start(time, offset)
         tune.from = time - offset
       }
-      // Don't let the opening note repeat in the gap before the second piece.
-      if (second) tune.src.loop = false
+      // Notes in the first piece ring across its loop point. Let them die
+      // away just before the recording, even when it loaded partway through.
+      if (second && tune.src.loop) {
+        tune.src.loop = false
+        tune.fade.gain.setTargetAtTime(0, Math.max(time + .018, tune.from + long - .075), .012)
+      }
     }
     const dx = deck.x - state.x, dz = deck.z - state.z
     tune.gain.gain.setTargetAtTime(level, time, .12)
