@@ -1,5 +1,5 @@
 import { redBrick, shopGlass } from './photoPaint.js'
-import { shopAngle, shopPoint, landingSteps, posts, curb, shopRails } from './shopPlan.js'
+import { shopAngle, shopPoint, landingSteps, posts, curb, shopRails, rearStoop } from './shopPlan.js'
 import { doorX, leaf } from './sunPlan.js'
 import { installSunShop } from './sunInterior.js'
 import { onTrim } from './spatialBatches.js'
@@ -47,6 +47,40 @@ export function finishBrickwork(brick, scene, surface, assets) {
   walls.material.bumpMap = assets.concrete_wall_004
   walls.material.bumpScale = 0.058
   walls.material.emissive.setHex(0x39241a)
+}
+
+// The shuttered shop is entered from the other side. The back leaf
+// stays shut, with the steel frame and hood fixed to the outside brick.
+function serviceDoor(box, tube, base, roof, local) {
+  const { u, wall, width, steps } = rearStoop
+  const iron = 0x413b35, zinc = 0x969388
+  let back = 0
+  for (const [out, level] of steps) {
+    const y = level - base, mid = wall - (back + out) / 2
+    const underside = y - .066, bottom = -.92
+    box(u, (underside + bottom) / 2, mid, width - .046, underside - bottom, out - back, 0x777066)
+    box(u, y - .033, mid - .012, width, .066, out - back + .024, 0xb1a999)
+    back = out
+  }
+  box(u, -.029, wall - .117, 1.346, .062, .247, zinc)
+  box(u, 1.061, wall - .064, 1.25, 2.14, .134, iron)
+  box(u, 1.046, wall - .146, 1.125, 2.064, .041, 0x625e4e)
+  for (const x of [u - .61, u + .61]) box(x, 1.066, wall - .139, .082, 2.128, .092, 0x514e41)
+  for (const y of [.31, 1.76]) box(u - .561, y, wall - .183, .045, .165, .051, zinc)
+  box(u, .177, wall - .173, 1.113, .302, .017, 0x4c473d)
+  box(u + .43, 1.071, wall - .175, .104, .29, .021, iron)
+  for (const h of [.995, 1.147]) tube([u + .43, h, wall - .18], [u + .43, h, wall - .25], .018, zinc)
+  tube([u + .43, .99, wall - .25], [u + .43, 1.152, wall - .25], .019, zinc)
+
+  // Turned-down edge and two knee braces under the existing hood.
+  box(u, 2.249, wall - .486, 1.84, .124, 1.057, 0x48493b)
+  roof?.awning(local, u, 2.311, wall - .486, 1.84, 1.057)
+  box(u, 2.247, wall - 1.018, 1.87, .147, .044, zinc)
+  for (const x of [u - .767, u + .767]) {
+    box(x, 1.916, wall - .031, .094, .548, .071, iron)
+    box(x, 2.158, wall - .464, .067, .066, .912, iron)
+    tube([x, 1.7, wall - .052], [x, 2.146, wall - .792], .027, iron)
+  }
 }
 
 export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surface, assets, Batch, season, apron }) {
@@ -233,11 +267,13 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
     windowAt([12, 0, 0], -Math.PI * 0.5, u, 3.51, 0.841, 1.61, 'high')
     windowAt([12, 0, 0], -Math.PI * 0.5, u, 0.716, 0.888, 1.792, 'fixed')
   }
-  for (const u of [1.7, 4.3, 9.64])
-    for (const y of [0.758, 3.56]) windowAt([12, 0, -8.65], Math.PI, u, y, 0.901, 1.47, 'high')
+  // On the rear wall the middle ground-floor bay is the service door.
+  for (const u of [1.7, 4.3, 9.64]) {
+    if (u !== 4.3) windowAt([12, 0, -8.65], Math.PI, u, .758, .901, 1.47, 'high')
+    windowAt([12, 0, -8.65], Math.PI, u, 3.56, .901, 1.47, 'high')
+  }
   for (const u of [2.06, 6.52]) windowAt([0, 0, -8.65], Math.PI * 0.5, u, 3.51, 0.84, 1.61, 'high')
-  box(7.46, 1.036, -8.717, 1.25, 2.192, 0.109, 0x554e40)
-  box(7.46, 2.249, -9.136, 1.84, 0.124, 1.057, 0x48493b)
+  serviceDoor(box, tube, base, tops.roof, local)
   const u = doorX
   for (const side of [-1, 1]) {
     box(u + side * (leaf + 0.055), 1.17, 0.033, 0.119, 2.38, 0.135, trim)

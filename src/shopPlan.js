@@ -82,6 +82,16 @@ export const landingSteps = [
   [1.576, 27.862],
   [1.922, 27.716],
 ]
+// The service door at the back is nearly 70 cm above the lane. The
+// concrete stoop is inferred. Depths run away from the back wall.
+export const rearStoop = {
+  u: 7.46, wall: -8.65, width: 1.64,
+  steps: [[.86, 27.95], [1.17, 27.78], [1.48, 27.61], [1.79, 27.44]],
+}
+export function rearStep(u, w) {
+  if (w > rearStoop.wall || Math.abs(u - rearStoop.u) > rearStoop.width / 2) return
+  for (const [depth, level] of rearStoop.steps) if (w >= rearStoop.wall - depth) return level
+}
 export function terraceLevel(u, w) {
   const fall = clamp01((w - channelBack) / 5.22)
   return channelTop(u) - 0.098 - fall * (0.55 + 0.52 * clamp01((u - 21) / 6))
@@ -93,8 +103,9 @@ export function courtBank(u, w, ground) {
   return ground + (1 - d) ** 2 * (0.66 + 0.073 * Math.sin(3.1 * u + w) * Math.sin(2.07 * w))
 }
 export function courtFloor(x, z, ground) {
-  if (x < 1174 || x > 1218 || z < 58 || z > 104) return ground
+  if (x < 1174 || x > 1218 || z < 53 || z > 104) return ground
   const [u, w] = shopLocal(x, z)
+  if (w <= rearStoop.wall) return Math.max(ground, rearStep(u, w) ?? ground)
   if (u >= 8.524 && u <= 11.32 && w >= 0)
     for (const [end, top] of landingSteps) if (w <= end) return Math.max(ground, top)
   if (u > 10 && u < 18.3 && w > 16.8 && w < 22.1) ground = courtBank(u, w, ground)

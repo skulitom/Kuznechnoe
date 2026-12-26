@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { sunShop } from '../src/sunShop.js'
+import { courtFloor, rearStoop, shopPoint } from '../src/shopPlan.js'
+import { roofField } from '../src/roofWalk.js'
+import { footing } from '../src/footing.js'
+import { readTown } from './townData.mjs'
 
 const boxes = []
 class Batch {
@@ -9,11 +13,39 @@ class Batch {
   finish() { return { material: new T.MeshLambertMaterial() } }
 }
 const local = (x, y, z) => new T.Vector3(x, y, z)
-const wall = new Batch()
+const wall = new Batch(), roof = roofField(), panes = []
 sunShop({
   frame: () => ({ local, box: (...args) => boxes.push(args) }), rod() {}, H: () => 27.5,
-  brick: wall, solid: wall, apron: wall, glass: wall, tops: { roof: wall }, assets: { foliage: new T.Texture() },
+  brick: wall, solid: wall, apron: wall, glass: { face: p => panes.push(p), finish() {} },
+  tops: { roof }, assets: { foliage: new T.Texture() },
   scene: new T.Scene(), surface: () => new T.Texture(), Batch,
+})
+
+test('only the upper window remains in the service bay and the hood clears its landing', () => {
+  // Window positions are local to each wall, measured from the right corner at the back.
+  const bay = panes.filter(([l, r]) => l.x < 4.3 && r.x > 4.3 && r.x - l.x < 1)
+  assert.equal(bay.length, 1)
+  assert.ok(bay[0][0].y > 3)
+  const { u, wall } = rearStoop
+  const hood = roof.lid(u, wall - .5, 0)
+  assert.ok(hood > 2.25 && hood < 2.4)
+  assert.equal(roof.lid(u, wall - 1.1, 0), Infinity)
+})
+
+test('each concrete rear tread carries the walker at the drawn height and stops at its edges', () => {
+  const { u, width, wall } = rearStoop, sound = footing(readTown())
+  const slabs = boxes.filter(([x, , z, w]) => x === u && z < wall && w === width)
+  assert.equal(slabs.length, 4)
+  let last = 28.01
+  for (const [, y, z, , h] of slabs) {
+    const [x, v] = shopPoint(u, z), top = courtFloor(x, v, 27.26)
+    assert.ok(Math.abs(top - (28.01 + y + h / 2)) < .001)
+    assert.ok(last > top && last - top < .19)
+    assert.equal(sound({ x, z: v, season: 1 }), 'concrete')
+    assert.equal(courtFloor(...shopPoint(u + width / 2 + .01, z), 27.26), 27.26)
+    last = top
+  }
+  assert.equal(courtFloor(...shopPoint(u, wall - 1.81), 27.26), 27.26)
 })
 
 test('the sun board clears the roller housings and the upstairs drip edges', () => {

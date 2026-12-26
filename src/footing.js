@@ -9,7 +9,7 @@ import { shopWalks } from './shopApproaches.js'
 import { pavedYards } from './litterPlan.js'
 import { sandTrack, onCarPark } from './shoreAccess.js'
 import { pathDistance, sandDistance } from './ridgeClearings.js'
-import { shopLocal, landingSteps } from './shopPlan.js'
+import { shopLocal, landingSteps, rearStep } from './shopPlan.js'
 import { inShop } from './marketPlan.js'
 import { inSunShop } from './sunPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
@@ -64,6 +64,7 @@ function shopFront(x, z) {
   if (x < 1160 || x > 1225 || z < 50 || z > 110) return
   const [u, w] = shopLocal(x, z)
   if (u > 8.52 && u < 11.32 && w >= 0 && w < landingSteps.at(-1)[0]) return 'concrete'
+  if (rearStep(u, w) != null) return 'concrete'
   if (yard.some(([left, right, near, far]) => u > left && u < right && w >= near && w < far)) return 'gravel'
 }
 
