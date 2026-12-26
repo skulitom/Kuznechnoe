@@ -1,3 +1,4 @@
+import { underContactWire } from './crossingYard.js'
 import { garageId, powerClearing } from './substationPlan.js'
 import { platformWays, railLocal, yardFrames } from './stationPlan.js'
 
@@ -30,7 +31,7 @@ export function barred(data) {
     const [u, w] = railLocal(x, z)
     return u > from && u < to && w > 2.1 && w < far + .5
   }
-  const wired = (x, z) => tracks.some(t => {
+  const wired = (x, z) => underContactWire(x, z, beside) && tracks.some(t => {
     if (x < t.west || x > t.east || z < t.north || z > t.south) return false
     const k = Math.max(0, Math.min(1, ((x - t.x) * t.dx + (z - t.z) * t.dz) / t.l))
     return Math.hypot(x - t.x - t.dx * k, z - t.z - t.dz * k) < beside

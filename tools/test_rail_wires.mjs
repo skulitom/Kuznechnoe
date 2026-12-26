@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { barred } from '../src/barred.js'
 import { terrain as H, roads, town } from './land.mjs'
 import { levelCrossing } from '../src/levelCrossing.js'
 import { railLocal, yardFrames } from '../src/stationPlan.js'
@@ -47,4 +48,11 @@ test('the contact wire follows the grade and the poles stand clear of every turn
       assert.ok(p.y - H(p.x, p.z) > 6, 'low contact at ' + [p.x, p.z])
     }
   }
+})
+
+test('the high voltage warning ends at the north portal', () => {
+  const warning = barred(town)
+  assert.equal(warning(587.4, 826.9), 'live')
+  assert.equal(warning(552, 747.2), false)
+  assert.equal(warning(496.1, 578.2), false)
 })

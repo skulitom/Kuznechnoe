@@ -11,6 +11,9 @@ export const crossingBuildings = new Map([[883918073, house], [883918072, shed],
 export const vergeRail = site(518.6, 757.4, 4.09, .095, -1.01)
 // Across the fan of four tracks, normal to the western running line.
 const span = site(564.6, 760.8, 24, .26, -.384)
+export function underContactWire(x, z, margin = 0) {
+  return (z - span.z) * Math.cos(span.a) - (x - span.x) * Math.sin(span.a) >= -margin
+}
 export const spanFeet = [-12, 12].map(u => site(...span.point(u, 0), .42, .42, span.a))
 
 export function inCrossingYard(x, z) {
