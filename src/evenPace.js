@@ -1,3 +1,5 @@
+import { betweenCycles } from './cyclePose.js'
+
 // Friends walk on this screen as evenly as on their own. Every step says when it was taken, by the
 // friend’s own clock, and is shown a moment late, so that the next one is already here when it is
 // needed. How late depends on how unevenly the steps have been arriving. Nobody walks on by guess.
@@ -10,7 +12,7 @@ const leap = 7.5, fastest = 20
 const wrap = 100000
 const between = ['x', 'y', 'z', 'pitch', 'crouch', 'depth']
 // These belong to the place of the body. Whatever else friends do is seen as soon as it is known.
-const bodily = ['jumping', 'flip', 'swimming', 'climbing', 'hang', 'grip', 'weak', 'sliding', 'onShoulders', 'seatYaw', 'lying', 'sweep']
+const bodily = ['jumping', 'flip', 'swimming', 'climbing', 'hang', 'grip', 'weak', 'sliding', 'onShoulders', 'seatYaw', 'lying', 'sweep', 'cycle']
 const far = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 // What is new about somebody does not move them. `onMe` is from src/carrying.js.
 export function stay(from, to) {
@@ -18,7 +20,7 @@ export function stay(from, to) {
 }
 // Sitting or lying down takes no steps, and neither does being taken somewhere, however long they
 // had been standing before.
-const leaps = (a, b, time) => (a.seatYaw == null) !== (b.seatYaw == null) || !a.lying !== !b.lying || far(a, b) > max(leap, fastest * min(1, time / 1000))
+const leaps = (a, b, time) => (a.seatYaw == null) !== (b.seatYaw == null) || a.cycle?.id !== b.cycle?.id || !a.lying !== !b.lying || far(a, b) > max(leap, fastest * min(1, time / 1000))
 // How fast time passes for somebody who is so many milliseconds behind. A little is made up unseen.
 const haste = behind => behind < 0 ? max(.85, 1 + behind / 700) : 1 + min(.1, behind / 1200) + min(2, max(0, behind - 150) / 250)
 
@@ -88,6 +90,11 @@ export function evenPace() {
     for (const key of between) p[key] = a[key] + (b[key] - a[key]) * f
     p.yaw = a.yaw + atan2(sin(b.yaw - a.yaw), cos(b.yaw - a.yaw)) * f
     for (const key of bodily) p[key] = on[key]
+    if (on.cycle && f > 0 && f < 1) {
+      const turn = b.seatYaw - a.seatYaw
+      p.seatYaw = a.seatYaw + atan2(sin(turn), cos(turn)) * f
+      p.cycle = betweenCycles(a.cycle, b.cycle, f)
+    }
     // Hands and boots stay on the rock, and hands on the bar, while the body moves past.
     if (on.grip) p.grip = on.grip.map((d, i) => i ? d + 100 * (on[between[(i - 1) % 3]] - p[between[(i - 1) % 3]]) : d)
     if (on.hang) p.hang = [on.hang[0] + on.y - p.y, on.hang[1]]

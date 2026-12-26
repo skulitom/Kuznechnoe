@@ -1,4 +1,5 @@
 import { readGrip, writeGrip, writePress } from './gripPlan.js'
+import { readCycle, writeCycle } from './cyclePose.js'
 import { canSet, sharedDial, validDial } from './dialPlan.js'
 import { reach, strandKind } from './strandTools.js'
 import { codeMark, story } from './gameMode.js'
@@ -94,11 +95,12 @@ const held = s => ({
   ...(s.food && { food: foodIds.indexOf(s.food), left: s.foodLeft, ...(isSkewer(s.food) && { toast: Math.round(20 * (s.toasts?.[s.food] ?? 0)), ...(s.roasting && { roasting: true }) }), ...(s.mealAge < mealTime[food(s.food).way] && { eating: true, ...(s.mealMore && { more: true }) }), ...(s.food === deckId && s.tapes && { eating: true }) }),
 })
 export function position(s, player) {
+  const cycle = s.seat?.cycle
   return {
     x: round(s.x),
     z: round(s.z),
     // Off a seat, share the actual height of the soles in the snow.
-    y: round(s.climb ? s.climb.y : s.seat && (s.ride || s.seat.snow) ? s.seat.y : player.surface(s.x, s.z) + s.jump + (s.snowLift || 0)),
+    y: round(s.climb ? s.climb.y : s.seat && (s.ride || s.seat.snow || cycle) ? s.seat.y : player.surface(s.x, s.z) + s.jump + (s.snowLift || 0)),
     yaw: round(Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw))),
     pitch: round(s.pitch),
     crouch: round(s.crouch),
@@ -107,9 +109,10 @@ export function position(s, player) {
     // Whose sled they sit on. Their own has their own number. On a disc of
     // their own it is whoever they hold on to.
     ...(s.ride && s.seat && { ride: s.ride.at, ...(s.ride.disc && { disc: true }), ...(s.ride.lean && { lean: s.ride.lean }), ...(s.ride.heels && { heels: true }), ...(s.ride.pushing && { feet: true }) }),
+    ...(cycle && { cycle: writeCycle(cycle) }),
     ...(s.pull > .1 && { pull: Math.round(4 * s.pull) / 4 }),
-    // Climbers have their hands full.
-    ...(s.fling < Infinity && s.finds !== 'burs' || s.climb ? {} : held(s)),
+    // Climbers and cyclists have their hands full.
+    ...(s.fling < Infinity && s.finds !== 'burs' || s.climb || cycle ? {} : held(s)),
     ...(s.busy && { busy: s.busy }),
     ...(s.use && { use: writeUse(s.use) }),
     ...(s.cast && { cast: s.cast.map(round) }),
@@ -182,6 +185,9 @@ export function readPosition(raw, short) {
       if (p.lean === 1 || p.lean === -1) pose.lean = p.lean
       if (p.heels === true) pose.heels = true
       else if (p.feet === true) pose.feet = true
+    } else if (p.cycle && !pose.low) {
+      const cycle = readCycle(p.cycle)
+      if (cycle) pose.cycle = cycle
     }
   }
   if (p.lens === true) {
@@ -277,7 +283,7 @@ const overtaken = (t, last, now) => !!last && t !== last.t && now - last.at < 20
 export function passOn(raw, pose = readPosition(raw)) {
   if (!pose) return
   const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, ...out } = pose
-  for (const key of ['can', 'cracker', 'finds', 'food', 'line', 'use']) if (key in out) out[key] = sent[key]
+  for (const key of ['can', 'cracker', 'finds', 'food', 'line', 'use', 'cycle']) if (key in out) out[key] = sent[key]
   if (pose.pot) {
     out.pot = sent.pot
     if (pose.pot.ready) out.ready = true
@@ -292,7 +298,7 @@ const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', '
   'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'dial', 'up', 'hold', 'torch', 'helmet', 'pc', 'hid', 'sore', 'busy']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
-  if (!!a.cast !== !!b.cast) return true
+  if (!!a.cast !== !!b.cast || a.cycle?.id !== b.cycle?.id) return true
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime || (a.seatYaw == null) !== (b.seatYaw == null)) return true
   for (const key of actionKeys) if (a[key] !== b[key]) return true
   return false
