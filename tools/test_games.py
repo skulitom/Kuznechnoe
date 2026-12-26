@@ -92,7 +92,16 @@ def title(pw):
         p.click('#menuLanguage')
         p.click('#menuSettings')
         p.fill('[data-tune=name]', 'Lida')
-        p.click('#dismiss')
+        p.click('#tab-display')
+        p.click('[data-tune=compass]')
+        p.click('[data-tune=labels]')
+        p.focus('[data-tune=resolution]')
+        p.keyboard.press('Home')
+        p.focus('#tab-display')
+        p.keyboard.press('ArrowRight')
+        p.click('[data-tune=enabled]')
+        p.keyboard.press('Escape')
+        assert p.locator('#mainMenu').is_visible() and not p.locator('#dialog').is_visible()
         # A late winter save must not set the sky or the watch on a new walk.
         p.evaluate("""() => {
             const key = 'kuznechnoe.tuesday.v2.'
@@ -113,6 +122,16 @@ def title(pw):
         p.click('#settings')
         p.click('#goMainMenu')
         p.wait_for_selector('#mainMenu')
+        paused = state(p)
+        p.evaluate('advanceTime(2000)')
+        assert state(p)['watch'] == paused['watch']
+        p.keyboard.press('Escape')
+        assert not p.locator('#mainMenu').count()
+        if p.evaluate('!!document.pointerLockElement'):
+            p.keyboard.press('Escape')
+            p.wait_for_function('!document.pointerLockElement')
+        p.keyboard.press('Escape')
+        p.wait_for_selector('#menuContinue')
         p.click('#menuLoad')
         rows = p.locator('.savedGames [data-slot]').all_inner_texts()
         assert len(rows) == 2 and 'Day 1 · 06:' in rows[0] and 'Day 4 · 18:00' in rows[1], rows
@@ -128,6 +147,9 @@ def title(pw):
         p.click('#settings')
         p.click('#tuning')
         assert p.input_value('[data-tune=name]') == 'Lida'
+        assert p.input_value('[data-tune=resolution]') == '0.6'
+        for key in ('enabled', 'compass', 'labels'):
+            assert p.get_attribute(f'[data-tune={key}]', 'aria-checked') == 'false'
         print('Title settings, retired progress and two independent story saves passed.', flush=True)
     finally:
         b.close()

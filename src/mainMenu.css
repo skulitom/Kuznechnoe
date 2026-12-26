@@ -143,6 +143,16 @@
   #mainMenu .freeWalk small { display: none }
   #mainMenu .menuBody { align-items: center }
 }
+/* Keep Explore within reach even with a saved story on a small phone. */
+@media (max-height: 350px) and (orientation: landscape) {
+  #mainMenu .menuBody { padding-block: 9px }
+  #frontTitle { margin-bottom: 6px }
+  #mainMenu h2 { font-size: 12px; margin-bottom: 5px }
+  #mainMenu .menuActions { gap: 3px }
+  #mainMenu .menuActions button { padding-block: 4px }
+  #mainMenu .freeWalk { margin-top: 6px; padding-top: 6px }
+  #mainMenu .resumeWalk { margin-bottom: 6px }
+}
 @media (max-aspect-ratio: 5/3) {
   #mainMenu .lakeScene { width: 166.667dvh; left: 69%; transform: translateX(-69%) }
 }
