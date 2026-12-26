@@ -135,3 +135,36 @@ test('the drifts run smoothly from one side of the forest to the other', () => {
     assert.ok(a >= 0 && a <= 1 && Math.abs(a - b) < .08)
   }
 })
+
+test('tentative forest growth shares unfinished work and commits rows only on arrival', () => {
+  const town = new Map(), where = key(1500, 300)
+  let asked = 0
+  const plants = woodPlants(town, woods, () => 0, () => ++asked > 0)
+  const direct = woodPlants(new Map(), woods, () => 0, () => true)
+  let steps = 0
+  while (!plants.further(where)) steps++
+  assert.ok(steps >= 6)
+  assert.equal(town.size, 0)
+  const before = asked
+  assert.deepEqual(plants.get(where), direct.get(where))
+  assert.equal(asked, before)
+  assert.ok(plants.get(where)?.length)
+  assert.equal(plants.further(where + 1), false)
+  assert.deepEqual(plants.get(where + 1), direct.get(where + 1))
+  assert.equal(plants.further(where + 1), true)
+})
+
+test('selecting more places keeps only one view of unvisited forest rows', () => {
+  const town = new Map(), started = []
+  const plants = woodPlants(town, { each() {} }, () => 0, () => true, undefined, undefined, (i, j) => {
+    started.push(1000 * i + j)
+    return []
+  })
+  for (let n = 0; n < 50; n++) while (!plants.further(n));
+  assert.equal(town.size, 0)
+  assert.equal(started.length, 50)
+  for (let n = 1; n < 50; n++) plants.get(n)
+  assert.equal(started.length, 50)
+  plants.get(0)
+  assert.equal(started.length, 51)
+})

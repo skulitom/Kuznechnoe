@@ -4,6 +4,7 @@
 // herbs and ferns under alders. They come up in drifts, and only in the corners of the forest
 // that somebody visits.
 import { drift, hash } from './fallenSticks.js'
+import { atOnce } from './frameBudget.js'
 import { floraRecords } from './floraRecords.js'
 import { coverAt, knollPlant } from './knollPlants.js'
 import { standAt } from './treeKinds.js'
@@ -44,9 +45,10 @@ const names = Object.keys(habits)
 // up round the spot, but a juniper or a rowan stands there alone and as tall as it was. Junipers
 // of 5 m and more are made shorter, because these plants vanish some 40 m away. The places are
 // not exact, so a plant that would come to stand on a path moves to the nearest free ground.
-function recorded(clear) {
+function* recorded(clear) {
   const corners = new Map()
   for (const name in floraRecords) for (const [x, z, tall] of floraRecords[name]) for (let n = 0; n < 60; n++) {
+    if (n % 10 === 0) yield
     const out = 1.6 * Math.sqrt(n), a = x + cos(2.4 * n) * out, b = z + sin(2.4 * n) * out
     if (!clear(a, b, .5)) continue
     const key = Math.floor(a / side) * 1000 + Math.floor(b / side)
@@ -77,9 +79,10 @@ function choose(x, z, { trees, pine, spruce, birch, aspen, alder }, damp) {
 // own `get` adds those of the forest the first time a corner is asked for. `knolls` is the
 // granite of knollField, and `ledges(i, j)` lists what grows on boulders and shaped rock.
 export function woodPlants(patches, woods, ground, clear, damp = () => false, knolls, ledges = () => []) {
-  const done = new Set()
+  const done = new Set(), records = recorded(clear)
   let known
-  function grow(i, j) {
+  function* grow(key) {
+    const i = Math.round(key / 1000), j = key - 1000 * i
     const rows = [], rocky = knolls?.near(i * side, j * side, side)
     // Plants of the woods need soil, also on a knoll.
     const soft = (x, z) => { const open = knolls.open(x, z); return open < .03 || coverAt(x, z, open, knolls.steep(x, z)) > 1 }
@@ -96,12 +99,17 @@ export function woodPlants(patches, woods, ground, clear, damp = () => false, kn
       }
     }
     for (const plant of ledges(i, j)) put(...plant)
-    known ??= recorded(clear)
-    for (const { name, x, z, size } of known.get(1000 * i + j) ?? []) {
+    while (!known) {
+      const step = records.next()
+      if (step.done) known = step.value
+      else yield
+    }
+    for (const { name, x, z, size } of known.get(key) ?? []) {
       if (size) add(name, x, z, size, true)
       else group(name, x, z, 2.2 * habits[name][2], 100, 0)
     }
     for (let a = 0; a < spots; a++) for (let b = 0; b < spots; b++) {
+      if (b % 2 === 0) yield
       const x = (i + (a + hash(i * spots + a, j * spots + b, 1)) / spots) * side, z = (j + (b + hash(i * spots + a, j * spots + b, 2)) / spots) * side
       const stand = standAt(woods, x, z, 7), { trees, leafy, pine, spruce, birch, near } = stand
       if (rocky && knolls.near(x - 2, z - 2, 4)) {
@@ -124,9 +132,28 @@ export function woodPlants(patches, woods, ground, clear, damp = () => false, kn
       }
       choose(x, z, stand, wet).forEach((name, second) => group(name, x, z, habits[name][2] / (1 + second), 50 * second, second))
     }
-    return rows
+    return new Float32Array(rows)
+  }
+  // Map choices are tentative. Keep at most one walking view of forest
+  // rows, including unfinished corners. Only a visit changes the patch.
+  const waiting = new Map()
+  function further(key) {
+    if (done.has(key)) return true
+    let plot = waiting.get(key)
+    if (!plot) {
+      plot = { steps: grow(key) }
+      if (waiting.size >= 49) waiting.delete(waiting.keys().next().value)
+    } else waiting.delete(key)
+    waiting.set(key, plot)
+    if (plot.rows) return true
+    const step = plot.steps.next()
+    if (!step.done) return false
+    plot.rows = step.value
+    plot.steps = null
+    return true
   }
   return {
+    further,
     // One more corner in every frame, before the walker comes near enough to see it.
     ahead(x, z) {
       const a = Math.floor(x / side), b = Math.floor(z / side)
@@ -137,12 +164,15 @@ export function woodPlants(patches, woods, ground, clear, damp = () => false, kn
     },
     get(key) {
       if (!done.has(key)) {
+        const plot = waiting.get(key)
+        const rows = plot?.rows ?? atOnce(plot?.steps ?? grow(key)), before = patches.get(key)
+        waiting.delete(key)
         done.add(key)
-        const i = Math.round(key / 1000), rows = grow(i, key - 1000 * i), before = patches.get(key)
-        if (rows.length) {
-          const all = new Float32Array((before?.length ?? 0) + rows.length)
-          if (before) all.set(before)
-          all.set(rows, before?.length ?? 0)
+        if (rows.length && !before?.length) patches.set(key, rows)
+        else if (rows.length) {
+          const all = new Float32Array(before.length + rows.length)
+          all.set(before)
+          all.set(rows, before.length)
           patches.set(key, all)
         }
       }

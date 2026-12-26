@@ -704,7 +704,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // All that was to be planted stands by now, and the lists would stay for the whole walk.
   for (const rows of [plants.trees, plants.shrubs, sown.grass, sown.meadow, sown.flowers]) rows.length = 0
   plants.grass = plants.meadow = []
-  const arrival = walkGround(fieldGround, small ? 2 : 3, inSlices)
+  const plantsAhead = key => [() => forestPlants.further(key), ...shoots.ahead(key)]
+  const arrival = walkGround(fieldGround, small ? 2 : 3, inSlices, plantsAhead)
   const field = fieldView(scene, fieldGround, season, overcast, breeze, small)
   await rest()
   // Nothing grows up through the cairns.
@@ -770,7 +771,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     plantains(x, z, 4)
   }, square => {
     const i = Math.round(square / 1000), j = square - 1000 * i
-    return [() => fieldGround.further(i, j), () => { lowPlants.get(square) }, ...shoots.ahead(square)]
+    return [() => fieldGround.further(i, j), ...plantsAhead(square), () => { lowPlants.get(square) }]
   })
   const showMushrooms = mushroomView(scene, camera, shade.centre, mushrooms, season, small)
   let paving

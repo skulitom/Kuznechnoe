@@ -152,3 +152,80 @@ test('a walk prepares the nearest ground first and follows only the latest choic
   assert.equal(ready.length, 26)
   assert.equal(started.size, 0)
 })
+
+test('a diagonal run prepares all thirteen incoming patches in each direction', () => {
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+    let time = 0
+    const ready = new Set(), seen = new Set(), places = new Set()
+    const ahead = stepAhead((x, z) => {
+      assert.ok(!places.has(`${x} ${z}`))
+      places.add(`${x} ${z}`)
+      time += .1
+    }, key => {
+      assert.ok(!seen.has(key))
+      seen.add(key)
+      let left = 3
+      return [() => {
+        time += .2
+        if (--left) return false
+        ready.add(key)
+      }]
+    }, .6, () => time)
+    for (let n = 0; n < 160; n++) {
+      const began = time
+      ahead({ x: dx * (.01 + n / 10), z: dz * (.01 + n / 10) })
+      assert.ok(time - began <= .8 + 1e-9)
+    }
+    // The new 7 by 7 view overlaps the old one in a 6 by 6 square.
+    const a = floor(16.1 * dx / 16), b = floor(16.1 * dz / 16)
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++)
+      if (i === 3 * dx || j === 3 * dz) assert.ok(ready.has(plotKey(a + i, b + j)))
+    assert.ok(ready.size <= 15)
+  }
+})
+
+test('a turn keeps partial jobs on the shared strip and a jump drops the old queue', () => {
+  let time = 0
+  const started = new Set(), finished = new Set()
+  const ahead = stepAhead(() => {}, key => {
+    assert.ok(!started.has(key))
+    started.add(key)
+    let left = 2
+    return [() => {
+      time++
+      if (--left) return false
+      finished.add(key)
+    }]
+  }, 1, () => time)
+  ahead({ x: 12, z: 11 })
+  ahead({ x: 12, z: 11.1 })
+  assert.equal(started.size, 1)
+  assert.equal(finished.size, 0)
+  for (let i = 1; i <= 46; i++) ahead({ x: 12 + i / 10, z: 11.1 + i / 10 })
+  assert.equal(finished.size, 15)
+  ahead({ x: 16.5, z: 15.6 })
+  const before = time
+  for (let i = 0; i < 40; i++) ahead({ x: 300, z: 500 })
+  assert.equal(time, before)
+})
+
+test('a changed destination stops speculative plants between jobs and prioritizes the new centre', () => {
+  const pending = [], ready = [], shoots = []
+  const ground = walkGround({ further: () => true }, 2, work => pending.push(work), key => {
+    let left = 2
+    return [() => {
+      ready.push(key)
+      return --left === 0
+    }, () => shoots.push(key)]
+  })
+  ground.expect(2, 3)
+  const work = pending.shift()
+  work.next()
+  work.next()
+  ground.expect(100, -5)
+  for (const _ of work);
+  assert.deepEqual(ready.slice(0, 3), [0, plotKey(6, -1), plotKey(6, -1)])
+  assert.equal(ready.length, 51)
+  assert.equal(new Set(shoots).size, 25)
+  assert.ok(!shoots.includes(0))
+})
