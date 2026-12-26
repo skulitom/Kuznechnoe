@@ -14,6 +14,7 @@ import {
   shelfPitch,
   shelfX,
 } from './marketPlan.js'
+import { lockers, baskets } from './marketEntrance.js'
 import { produceIsland } from './marketProduce.js'
 import { printStock } from './marketStock.js'
 import { checkoutStaff } from './marketStaff.js'
@@ -213,7 +214,8 @@ function* salesFloor(parent, surface, assets) {
       ],
       [0, 1 - b / rear, 1, (b - a) / rear],
     )
-  tilePlane(0, 2.4, 0.006, tileLevel)
+  const floorHeight = d => 0.006 + Math.min(1, d / 2.4) * (tileLevel - 0.006)
+  tilePlane(0, 2.4, floorHeight(0), tileLevel)
   tilePlane(2.4, rear, tileLevel, tileLevel)
   // Grey corrugated roof deck, painted trusses, services and suspended battens.
   box(12.3, 4.96, 8.85, 24.54, 0.15, 17.68, 0xa39f94)
@@ -338,16 +340,7 @@ function* salesFloor(parent, surface, assets) {
   for (const [j, i] of [0, 0, 1, 2, 3, 4].entries())
     if (j !== 1) hang(i, j ? 2.23 + j * 4.02 : 4.26, 3.03, 16.22, 3.04, false)
 
-  // Small lockers against the wall beyond the tills.
-  for (let i = 0; i < 7; i++) {
-    const x = 4.23 + i * 0.427
-    box(x, 1.072, 0.302, 0.416, 1.85, 0.225, 0x626964)
-    for (let j = 0; j < 4; j++) {
-      box(x, 0.384 + j * 0.443, 0.434, 0.404, 0.429, 0.044, j === 2 ? 0x9fb061 : 0xc5c6b5)
-      cylinder(x + 0.143, 0.387 + j * 0.443, 0.493, 0.027, 0.058, charcoal)
-      box(x - 0.117, 0.524 + j * 0.443, 0.463, 0.112, 0.036, 0.01, white)
-    }
-  }
+  lockers(parts, atlas)
   yield
   function goods(x, d, nx, nd, length, type, levels, step, bottom, front) {
     // Only the first aisle has the biscuit range. The other holds sweets.
@@ -604,17 +597,8 @@ function* salesFloor(parent, surface, assets) {
       box(x, 2.46, d, 0.317, 4.79, 0.317, 0x83a07b)
       box(x, 0.486, d, 0.346, 0.68, 0.346, steel)
     } else if (kind === 'freezer') freezer(f)
-    else if (kind === 'baskets') {
-      for (const z of [d - 0.247, d + 0.247]) {
-        box(x, 0.163, z, 0.541, 0.289, 0.404, charcoal)
-        for (let i = 0; i < 12; i++) {
-          box(x, 0.307 + i * 0.051, z, 0.531, 0.055, 0.398, red)
-          box(x, 0.319 + i * 0.051, z, 0.555, 0.016, 0.426, 0xef2532)
-        }
-        box(x, 0.896, z, 0.487, 0.014, 0.348, 0x6e1720)
-        for (const s of [-1, 1]) box(x + s * 0.215, 0.917, z, 0.033, 0.035, 0.419, 0x272525)
-      }
-    } else display(f)
+    else if (kind === 'baskets') baskets(parts, f, floorHeight)
+    else display(f)
   }
   yield
   const staff = checkoutStaff(parent, surface, parts)

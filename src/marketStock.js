@@ -50,6 +50,9 @@ export function printStock(surface) {
   const price = (type, v) => rect((v + (type === 'soda' ? 5 : 0)) * 128, 200, 128, 42)
   const rowHeight = 104
   const sign = (i) => rect((i % 4) * 512, 256 + Math.floor(i / 4) * rowHeight, 512, rowHeight)
+  // The unused strip below the department signs holds the locker plates.
+  const plate = n => [8 + (n - 1) % 14 * 122, 890 + Math.floor((n - 1) / 14) * 64, 116, 58]
+  const locker = n => rect(...plate(n))
   const print = away(surface, 'printStock')(width, height, function* (ctx) {
     function fill(x, y, w, h, col) {
       ctx.fillStyle = col
@@ -218,6 +221,13 @@ export function printStock(surface) {
       }
       ctx.restore()
     })
+    for (let n = 1; n <= 28; n++) {
+      const [x, y, w, h] = plate(n)
+      fill(x, y, w, h, '#48534b')
+      fill(x + 3, y + 3, w - 6, h - 6, '#faf8e9')
+      text(String(n).padStart(2, '0'), x + w / 2, y + 45, 'bold 46px Arial', 74, '#24362e')
+      for (const u of [x + 10, x + w - 10]) dot(u, y + h / 2, 3, '#8f938c')
+    }
   })
-  return { print, item, price, sign, disc: rect(1920, 0, 128, 128) }
+  return { print, item, price, sign, locker, disc: rect(1920, 0, 128, 128) }
 }
