@@ -1432,11 +1432,11 @@ const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 function pickupTarget() {
   return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player) ?? tosses?.top())
 }
-function putInHand(item) {
+function putInHand(item, pickup) {
   if (s.binoculars) lowerLens()
   friends.stopWave()
   campfire?.release()
-  snow.takeInHand(item)
+  snow.takeInHand(item, pickup)
   meals?.held()
   tosses?.changed()
   nibbling = false
@@ -1445,7 +1445,7 @@ function putInHand(item) {
 }
 // Take something out, or put it away, and show what else there is.
 function take(item, gained) {
-  putInHand(item)
+  putInHand(item, gained ? 'reach' : 'pocket')
   belt.show(item ? 2400 : 1500, gained)
 }
 function letGo() {
@@ -1482,8 +1482,9 @@ function toggleItem(id) {
   if (id === 'snowball' ? !s.hasSnowball : isCracker(id) ? !bag.crackers(id) : !bag[id === 'lens' ? 'lenses' : id]) return belt.show()
   take(id === 'rockets' ? 'rocket' : id === 'sparklers' ? 'sparkler' : id)
 }
-function holdCan(id) {
-  take(id)
+function holdCan(id, pickup) {
+  putInHand(id, pickup)
+  belt.show(2400)
   // Not for one that only goes by under the wheel.
   setTimeout(() => s.can === id && ambience.rattle(), 1000 * canRest)
 }
@@ -1555,7 +1556,8 @@ function gather() {
   if (!result) return
   dirty = true
   if (result === 'full') return refuse()
-  if ((s.finds ?? s.food) !== result) putInHand(result)
+  if ((s.finds ?? s.food) !== result) putInHand(result, 'reach')
+  else snow.gatherMore()
   belt.show()
 }
 function useWater(what) {
@@ -1609,7 +1611,7 @@ function pickedUp(thing) {
   const { item, gained, burning } = tosses.collect(thing)
   // Handed over or caught while there is something else in the hand.
   if (heldItem(s) && !burning && (thing.to !== undefined || thing.asked !== undefined)) return belt.show(2400, gained)
-  if (isCan(item)) holdCan(item)
+  if (isCan(item)) holdCan(item, 'reach')
   else take(item, gained)
   if (burning) s.sparkTime = burning
 }
@@ -1987,7 +1989,7 @@ function interact(expected) {
       if (!fits(s, bag, id)) return refuse()
       spray.take(id)
       bag.cans.add(id)
-      return holdCan(id)
+      return holdCan(id, 'reach')
     }
     if (sunPacks.includes(what)) return takePack(what)
     if (what === 'tv') {
@@ -3721,7 +3723,7 @@ async function start() {
   kitchen = cookPlay({ s, bag, fits: room, offBy, hold: putInHand, sound: ambience.forage })
   tea = teaPlay({ s, bag, fits: room, offBy, sound: ambience.forage,
     hold(id) {
-      putInHand(id)
+      putInHand(id, 'reach')
       belt.show(2400, { [id]: 1 })
     },
     friends: company, slot: mySlot, guest,

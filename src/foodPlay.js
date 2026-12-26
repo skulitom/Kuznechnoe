@@ -42,7 +42,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     bought++
     spent += price
     sound('coins', s)
-    hold(id)
+    hold(id, 'reach')
     return id
   }
   // Call after something else has been taken in hand.

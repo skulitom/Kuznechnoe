@@ -57,7 +57,7 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
       bag.buyFood(dish)
       if (shared) sound('clink', bowl)
       else s.pot = null
-      hold(dish)
+      hold(dish, 'reach')
       return { taken: dish }
     }
     bag.eatFood(from, takes(from, left(from, bag.portions(from))))

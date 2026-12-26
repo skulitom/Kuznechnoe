@@ -7,6 +7,7 @@ import { food, isFood, isRest, staysInHand } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
 import { fall } from './rooms.js'
 import { leavesAt, swingTime } from './throwPose.js'
+import { pickupTime } from './carryMotion.js'
 import { pawPrints } from './pawPrints.js'
 
 export const printLife = 20
@@ -98,9 +99,14 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     return true
   }
   let time = 0, picked = -1, thrown = -1, refused = -1, revision = 0
+  let pickup = 'pocket'
+  function liftFrom(source) {
+    picked = time
+    pickup = source
+  }
   // Pickups always replace the current grip, even when picking up a second
   // item of the same kind. Only the explicit use actions consume stock.
-  function takeInHand(item) {
+  function takeInHand(item, source = 'pocket') {
     const emptied = isRest(item) && food(item).of === s.food && staysInHand(s.food)
     if (item !== 'sparkler') stowSparkler()
     s.lens = item === 'lens'
@@ -113,7 +119,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     s.food = isFood(item) ? item : null
     thrown = -1
     // An empty bottle is already in the hand.
-    if (!emptied) picked = time
+    if (!emptied) liftFrom(source)
   }
   function press(x, z, yaw, side) {
     x += Math.cos(yaw) * side * 0.112
@@ -213,7 +219,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     const choice = action()
     if (choice === 'scoop') {
       s.hasSnowball = true
-      takeInHand('snowball')
+      takeInHand('snowball', 'scoop')
       sound('scoop')
     } else if (choice === 'throw') {
       aimed = aim(fast)
@@ -290,7 +296,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
       if (s.sparkTime <= 0 || s.swimming) stowSparkler()
       else s.sparkReach += (Number(s.reaching) - s.sparkReach) * (1 - Math.exp(-18 * dt))
     }
-    const lifting = time - picked < .36 || time - refused < refusal + .05
+    const lifting = time - picked < pickupTime || time - refused < refusal + .05
     time += dt
     if (s.season !== 3) {
       if (s.hasSnowball || s.snowball || balls.length || prints.length || bursts.length || marks.length) clear()
@@ -351,6 +357,9 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     get time() { return time },
     get revision() { return revision },
     get lift() { return time - picked },
+    get pickup() { return pickup },
+    // Picking into an occupied palm leaves its contents and any ongoing action alone.
+    gatherMore() { if (time - picked >= pickupTime) liftFrom('more') },
     get release() { return time - thrown },
     // The hand shakes when something cannot be done here.
     refuse() { refused = time },

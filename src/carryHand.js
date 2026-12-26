@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pickupPose, pickupTime } from './carryMotion.js'
 import { hanging } from './discModel.js'
 import { barrelRadius, betweenBarrels, binocularModel } from './binocularModel.js'
 import { feel } from './gripFit.js'
@@ -619,11 +620,9 @@ export function carryView(camera, ball) {
     for (const [id, tin] of tins) tin.visible = s.can === id
     if (palm) palm.visible = !rocket && !sparkler && !can && !cracker && !finds && !meal && !s.lens
     sleeve.color.setHex(jacketColor(slot))
-    // Bring the new item up from below the frame, briefly towards the
-    // centre of view, then settle the wrist back into the carrying pose.
-    const age = reduced || s.reaching || follow ? 1 : play.lift
-    let lift = T.MathUtils.smoothstep(age, 0, .24)
-    const present = cracker || meal ? 0 : lift * (1 - T.MathUtils.smoothstep(age, .15, .36))
+    // An empty packet, a spent firecracker or a bare stem can still
+    // take the hand down independently of the next pickup.
+    let lift = 1
     // Draw the arm back while the button is held, then swing it through. What it
     // held is not counted any more, but it stays in the hand for a moment.
     const way = throwWay(finds || meal), pull = reduced ? 0 : s.pull || 0
@@ -902,8 +901,17 @@ export function carryView(camera, ball) {
     // The item leaves the hand as the arm comes forward, and the fingers open.
     const shown = s.lens ? binoculars : rocket ? fist : sparkler ? wand : can ? tins.get(s.can) : cracker ? bangers[cracker] : finds ? gathered[finds] : meal ? meals[meal] : palm
     if (shown?.userData.item) shown.userData.item.visible = way === 'flick' || !gone && (shown !== palm || !!s.snowball || follow) && !(meal && !s.foodLeft && meals[meal].userData.way === 'bite')
+    // A use can start on the same frame as a pickup. Let the action
+    // take over by the time the hands meet or the item has to aim.
+    const age = play.lift, data = shown.userData
+    const picking = !reduced && age < pickupTime && thrown < 0 && !s.reaching && !s.cast
+    const entry = picking && pickupPose(age, play.pickup, data.level || data.way === 'drink' || data.kind === 'cup')
+    const busy = other.visible && !cracker || s.mealAge < mealTime[data.way] ||
+      s.crackerLit || s.spraying || s.roasting || s.eating < eatTime
+    const weight = entry ? (busy ? 1 - smooth(age, 0, .17) : 1) * (1 - smooth(pull, 0, .25)) : 0
+    const opening = weight ? weight * entry.open : 0
     // The spray valve and water pump already pose the fingers while held.
-    if (!s.lens && way !== 'flick' && (arms.open || !can && shown.userData.way !== 'squirt')) letOpen(shown, arms.open)
+    if (!s.lens && way !== 'flick' && (arms.open || !can && shown.userData.way !== 'squirt')) letOpen(shown, Math.max(arms.open, opening))
     if (gone && reduced && way !== 'flick') lift = 0
     const shake = pull > .97 ? .004 * Math.sin(47 * performance.now() / 1000) : 0
     group.position.x += h * (arms.x + shake)
@@ -911,6 +919,13 @@ export function carryView(camera, ball) {
     group.position.z += arms.z
     if (arms.over && (shown === palm || shown.userData.kind === 'ball')) group.quaternion.premultiply(handTurn.identity().slerp(ahead, arms.over))
     group.quaternion.premultiply(handTurn.setFromEuler(euler.set(arms.pitch, arms.yaw, arms.roll)))
+    // Apply the same movement about the grip to both hands. In particular
+    // a fast opening must keep the other fingertips on the cap.
+    const together = other.visible && (weight || play.refusal < 1)
+    if (together) {
+      spot.subVectors(other.position, group.position)
+      mealTurn.copy(group.quaternion).invert()
+    }
     // It cannot be used here: a short shake, or just a dip with less motion.
     const no = play?.refusal ?? 1
     if (no < 1) {
@@ -920,10 +935,20 @@ export function carryView(camera, ball) {
         group.rotation.z += .1 * Math.sin(no * Math.PI * 5) * (1 - no)
       }
     }
-    group.position.x -= h * camera.aspect * (.12 * (1 - lift) + .065 * present)
-    group.position.y += h * (.09 * present - .59 * (1 - lift))
+    if (weight) {
+      group.position.x += h * camera.aspect * entry.x * weight
+      group.position.y += h * entry.y * weight
+      group.position.z += entry.z * weight
+      group.quaternion.premultiply(handTurn.setFromEuler(euler.set(entry.pitch * weight, entry.yaw * weight, entry.roll * weight)))
+    }
+    if (together) {
+      mealTurn.premultiply(group.quaternion)
+      other.position.copy(spot).applyQuaternion(mealTurn).add(group.position)
+      other.quaternion.premultiply(mealTurn)
+    }
+    group.position.x -= h * camera.aspect * .12 * (1 - lift)
+    group.position.y -= h * .59 * (1 - lift)
     group.rotation.x -= .36 * (1 - lift)
-    group.rotation.z += .08 * present
     arm.position.copy(shown.userData.wrist).applyQuaternion(shown.quaternion)
     // The wrist whips over as the arm swings through.
     bendArm(arm, shown, meals[meal]?.userData.kind === 'bar' ? 'side' : 'right', wristBend + .55 * smooth(thrown, 0, .08))
