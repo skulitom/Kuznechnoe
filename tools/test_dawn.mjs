@@ -1,11 +1,13 @@
 // Friends agree on a new morning: the rules of src/dawn.js one by one. How it goes on whole pages is
 // in tools/test_saved_town.mjs.
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { ownTime } from './ownTime.mjs'
 import { dawnVote, patience } from '../src/dawn.js'
 import { position, walkParty } from '../src/walkParty.js'
 import { walkPeer } from '../src/walkPeer.js'
 import { internet, until } from './coopNetwork.mjs'
+
+const { test } = ownTime()
 
 // A host and guests whose words arrive at once.
 function group(count) {

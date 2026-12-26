@@ -1,4 +1,4 @@
-import { afterEach, test as nodeTest } from 'node:test'
+import { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { internet, stopwatch, until, wait } from './coopNetwork.mjs'
 import { ownTime } from './ownTime.mjs'
@@ -8,9 +8,7 @@ import { walkPeer } from '../src/walkPeer.js'
 const speed = 12, secret = '0123456789abcdef'.repeat(2), pass = { id: 'kuz1-' + 'ab'.repeat(16), key: secret }
 // Time runs twelve times faster here, on a clock that a busy computer does not
 // disturb. tools/test_network.py checks the real limits.
-const time = ownTime()
-// None of them takes half a second, and one that never ends must not hold up the rest.
-const test = (name, run) => nodeTest(name, { timeout: 15000 }, run)
+const { test, stand } = ownTime()
 function within(took, limit) {
   const ms = took() * speed
   assert.ok(ms < limit, 'took ' + ms)
@@ -564,7 +562,7 @@ test('a page that stood still for a while does not think its friends are gone', 
     await wait(150)
     for (const link of [a, b]) link.ways.length = 0
     for (let i = 0; i < 3; i++) {
-      time.stand(12000 / speed)
+      stand(12000 / speed)
       await wait(60)
     }
     await talk.settle()
