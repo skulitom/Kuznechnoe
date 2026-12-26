@@ -32,7 +32,9 @@ def exercise(p, host=None):
     wake(p)
     face(p)
     if host:
-        until(host, "s.grandma.act==='wave'")
+        # She may have greeted the host moments before the guest arrived.
+        since = state(host)['grandma']['time']
+        until(host, f's.grandma.time > {since + .35}')
     p.keyboard.press('e')
     until(p, "s.grandma.offer==='read'")
     p.keyboard.press('e')
