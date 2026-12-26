@@ -97,6 +97,7 @@ dialog.glass.quarryWorks {
 }
 .worksPage button:enabled:hover { filter: brightness(1.12) }
 .worksPage button:disabled { opacity: .42 }
+.worksPage [data-second]:disabled { opacity: 1; background: #1c3634; color: #cfdfd6; box-shadow: none }
 .worksPage p[role=status] { color: #ffcdaf }
 .worksPage [data-works=meter] [data-operate] { border: 1px solid #b6d2bd70 }
 .stampDesk .transferNote { color: #ffdf9c }

@@ -1,4 +1,4 @@
-import { story } from './gameMode.js'
+import { crew, story } from './gameMode.js'
 import { tr } from './language.js'
 import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
 import { clues, quarryStage } from './questTracker.js'
@@ -134,7 +134,15 @@ export function spareJaw(bits, others) {
   if (steady) return cut === clues.left ? 'right' : 'left'
 }
 
-function weighing(bits, bag, spare) {
+export function syncSpareJaw(button, bits, others) {
+  const ready = spareJaw(bits, others) === button.dataset.chip
+  if (button.disabled === !ready && button.textContent) return
+  button.disabled = !ready
+  button.textContent = ready ? tr('Вдвоём · Вторая проба', 'Together · Cut the other edge') :
+    tr('Для второго скола встаньте у весов вдвоём', 'For a second cut, stand together at the scales')
+}
+
+function weighing(bits, bag) {
   if (!(bits & clues.dispatch)) return `<p>${tr('Под стеклом гранит. Обе кнопки заблокированы. Для пуска нужен наряд.', 'Granite under glass. Both jaws locked. Shift order required.')}</p>`
   const ready = !!(bits & clues.developed), chipped = bits & notches
   const live = block(bits, ready) + `<output>${mass(ready ? 0 : bits)}</output>`
@@ -142,7 +150,7 @@ function weighing(bits, bag, spare) {
     <div class="jaws"><button data-chip="left">I · ${tr('Слева', 'Left')}</button><button data-chip="right">II · ${tr('Справа', 'Right')}</button></div>`
   if (!ready) return live + `<p>${tr('Скол', 'Cut')} ${mark(bits)} · −${grams(bits)} ${tr('г', 'g')}</p>
     <em>${tr('Зажим закрыт до следующей смены. Можешь спать. За камнем присмотрят весы.', 'Clamp sealed until next shift. Go ahead and sleep. The scales will watch the rock.')}</em>
-    ${spare ? '<button data-chip="' + spare + '">' + tr('Вдвоём · Вторая проба', 'Together · Cut the other edge') + '</button>' : ''}`
+    ${crew && chipped !== notches ? '<button data-second data-chip="' + (chipped === clues.left ? 'right' : 'left') + '" disabled></button>' : ''}`
   return live + `<div class="scaleLog">
     <div>23:59 · ${mark(bits)}<b>${mass(bits)}</b></div><div>06:00 · ${tr('Цел', 'Intact')}<b>${mass(0)}</b></div>
     <div>${tr('Зажим открывали', 'Clamp opened')}<b>0 ×</b></div></div>
@@ -193,11 +201,11 @@ function printout(bits) {
       '“Next time I ask you to bring me up, ask me which surface first.”')}</blockquote>`
 }
 
-export function worksSheet(kind, bits, bag, step = 3, spare) {
+export function worksSheet(kind, bits, bag, step = 3) {
   const title = kind === 'printer' ? tr('Накладная', 'Waybill') : kind === 'meter' ? substation()
     : kind === 'dispatch' ? tr('Наряд на смену', 'Shift order') : scale()
   const body = kind === 'printer' ? printout(bits) : kind === 'meter' ? meter(bits, bag, step)
-    : kind === 'dispatch' ? dispatch(quarryStage(bits, bag)) : weighing(bits, bag, spare)
+    : kind === 'dispatch' ? dispatch(quarryStage(bits, bag)) : weighing(bits, bag)
   return `<section data-works="${kind}" data-cuts="${bits & (notches | clues.developed)}"><div class="pitPlate">${tr('РОВНОЕ','ROVNOYE')} · 7–20</div>
     <h2>${title}</h2>${body}<p role="status" hidden></p>
     <button data-leave>${tr('Закрыть','Close')}</button></section>`

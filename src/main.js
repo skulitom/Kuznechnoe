@@ -198,7 +198,7 @@ import { storyClock } from './storyClock.js'
 import { printerTarget, printerTray, tokenTarget } from './mineToken.js'
 import { hasLight } from './wornTools.js'
 import { scalePoint } from './quarryPath.js'
-import { matchStep, spareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
+import { matchStep, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
 import './quarryShift.css'
 import { sketchTarget } from './readSketch.js'
 import { clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
@@ -2247,7 +2247,9 @@ function openWorks(kind, at) {
   const page = modal.querySelector('.worksPage')
   const spare = () => kind === 'scale' && crew && spareJaw(bits, friends.others)
   function render() {
-    page.innerHTML = worksSheet(kind, bits, bag, step, spare())
+    page.innerHTML = worksSheet(kind, bits, bag, step)
+    const second = page.querySelector('[data-second]')
+    if (second) syncSpareJaw(second, bits, friends.others)
     modal.setAttribute('aria-label', page.querySelector('h2').textContent)
     const feeder = kind === 'meter' && feederTarget(s, walkEye())
     if (feeder && bag.weighbill === 1)
@@ -4780,6 +4782,10 @@ async function start() {
       const found = questBits(s, bag)
       friends.discover(found)
       progress(found)
+      if (crew && s.worksOpen) {
+        const second = modal.querySelector('[data-second]')
+        if (second) syncSpareJaw(second, s.discoveries, friends.others)
+      }
       track(journal.bits, s.mode === 'walk' && !modal.open && !s.binoculars && !s.picking && !phone.isOpen())
     }
     if (flight) {

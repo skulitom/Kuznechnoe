@@ -7,7 +7,7 @@ import { pocket } from '../src/pocket.js'
 import { feederAt } from '../src/powerHousePlan.js'
 import { clues, dayPlan, quarryStage } from '../src/questTracker.js'
 import { dispatchPoint, scalePoint, trail } from '../src/quarryPath.js'
-import { matchStep, nextPost, shiftRecord, spareJaw, worksLabel, worksSheet, worksTarget } from '../src/quarryShift.js'
+import { matchStep, nextPost, shiftRecord, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from '../src/quarryShift.js'
 import { sightReadings } from '../src/sightMarks.js'
 import { returnStop } from '../src/returnVisit.js'
 
@@ -167,7 +167,24 @@ test('a second pair of hands can make a double trace before the clamp is reset',
     assert.equal(spareJaw(marked, [{ ...helper, ...changes }]), undefined)
   assert.equal(spareJaw(marked, paired), 'right')
   assert.equal(spareJaw(order | clues.right, paired), 'left')
-  assert.match(worksSheet('scale', marked, {}, 3, spareJaw(marked, paired)), /data-chip="right"/)
+  play('tuesday', '123abc123abc')
+  assert.match(worksSheet('scale', marked, {}), /data-second data-chip="right"/)
+  assert.doesNotMatch(worksSheet('scale', marked | clues.right, {}), /data-second/)
+  assert.doesNotMatch(worksSheet('scale', morning, {}), /data-second/)
   assert.equal(spareJaw(marked | clues.right, paired), undefined)
   assert.equal(spareJaw(morning, paired), undefined)
+})
+
+test('an open crew panel offers the other jaw only while a friend stands beside it', () => {
+  const button = { dataset: { chip: 'right' }, disabled: true, textContent: '' }
+  const friend = { x: scalePoint.x, z: scalePoint.z + 1 }
+  syncSpareJaw(button, marked, [])
+  assert.ok(button.disabled && button.textContent)
+  const hint = button.textContent
+  syncSpareJaw(button, marked, [friend])
+  assert.equal(button.disabled, false)
+  assert.notEqual(button.textContent, hint)
+  syncSpareJaw(button, marked, [{ ...friend, hid: true }])
+  assert.ok(button.disabled)
+  assert.equal(button.textContent, hint)
 })
