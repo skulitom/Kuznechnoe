@@ -260,48 +260,131 @@ function shreds(borsch) {
   const colours = borsch ? [0x71172d, 0xc54933, 0x971627, 0xe2874a, 0xe8ae79] : [0xe07b2c, 0xdfe0a4, 0xc9d38a, 0xf1cd76]
   return (share, y, r) => strewn(Math.ceil((borsch ? 41 : 36) * (.65 + .35 * share)), r, (x, z, i) => {
     const colour = colours[i % colours.length], length = .015 + .006 * cos(i * 4)
-    const g = new T.BoxGeometry(length, .002, (borsch ? .003 : .005) + .001 * sin(i * 3), 3)
+    const leaf = !borsch && i % 4 !== 0
+    const g = new T.BoxGeometry(length, leaf ? .0012 : .002, (leaf ? .008 : .003) + .001 * sin(i * 3), leaf ? 5 : 3)
     const p = g.attributes.position
     for (let j = 0; j < p.count; j++) {
-      const t = p.getX(j) / length
-      p.setXYZ(j, p.getX(j), p.getY(j) + .0007 * sin(t * 6 + i), p.getZ(j) * (1 - .8 * t * t) + .012 * t * t * cos(i))
+      const t = p.getX(j) / length, w = p.getZ(j)
+      const fold = leaf ? .48 * w * cos(i + 4 * t) + .001 * sin(i + 8 * t) : 0
+      p.setXYZ(j, p.getX(j), p.getY(j) + .0007 * sin(t * 6 + i) + fold, w * (1 - .8 * t * t) + .012 * t * t * cos(i))
     }
     g.computeVertexNormals()
     return part(g.rotateY(i * 7.8).translate(x + .002 * sin(i * 12), y + .0007 + .0006 * sin(i), z), colour)
   })
 }
+function broth(y, r, color, borsch = false) {
+  const surface = solid([[y + .0006, r + .001], [y, r - .003], [y + .0003, r * .8], [y + .0004, 0]],
+    (x, h, z) => hypot(x, z) < .87 * r ? color : borsch ? 0xb12f20 : 0xcf8c36, 56)
+  const drops = strewn(38, r * .94, (x, z, i) => {
+    const d = .0013 + .0009 * sin(i * 1.6)
+    return solid([[0, d], [.0003, .66 * d], [.00048, 0]], borsch ? 0xd65e2f : 0xf4d56b, 7).translate(x, y + .00032, z)
+  })
+  return [surface, ...drops]
+}
 function soup(color, borsch, spot) {
-  const bits = shreds(borsch), oil = borsch ? 0xd65e2f : 0xf4d56b
+  const bits = shreds(borsch)
   return { pot: [color, bits], level: share => .0125 + .0135 * share, fill(share, y, r) {
-    const broth = solid([[y + .0006, r + .001], [y, r - .003], [y + .0003, r * .8], [y + .0004, 0]],
-      (x, h, z) => hypot(x, z) < .87 * r ? color : borsch ? 0xb12f20 : 0xcf8c36, 56)
-    const drops = strewn(38, r * .94, (x, z, i) => {
-      const d = .0013 + .0009 * sin(i * 1.6)
-      return solid([[0, d], [.0003, .66 * d], [.00048, 0]], oil, 7).translate(x, y + .00032, z)
-    })
-    return [broth, ...drops, ...bits(share, y, r * .87), ...sprig(27, r * .82, y + .0008),
+    return [...broth(y, r, color, borsch), ...bits(share, y, r * .87), ...sprig(27, r * .82, y + .0008),
       ...(share > .3 ? dollop(spot[0], y + .002, spot[1], .015 * share ** .3) : [])]
   } }
+}
+
+// Pike perch breaks into flakes on the spoon, with skin on one edge.
+function fillet(x, y, z, i) {
+  const g = block(.022, .007, .0135, (a, b, c) => c < -.005 ? b > .001 ? 0x8e907d : 0x555c4e :
+    sin(a * 1640 - c * 470 + i) > .5 ? 0xd5b991 : 0xfaf1d9, { soft: .0021, fine: .0024 })
+  const p = g.attributes.position
+  for (let j = 0; j < p.count; j++) {
+    const a = p.getX(j), b = p.getY(j), c = p.getZ(j), fold = sin(a * 1640 - c * 470 + i)
+    p.setXYZ(j, a * (1 + .17 * sin(i)) + .23 * c, b - .00054 * fold, c * (1 - .12 * fold - 14 * a))
+  }
+  return g.rotateX(.33).rotateZ(.11 * sin(i * 4)).rotateY(i * 1.72).translate(x, y, z)
+}
+function fishSoup(share, y, r) {
+  const bits = strewn(Math.ceil(20 * (.4 + .6 * share)), r * .82, (x, z, i) => {
+    x += .003 * sin(i * 5)
+    if (i % 3 === 0) return fillet(x, y, z, i)
+    if (i % 3 === 1) return block(.0115, .006, .0105, 0xf2d98a, { soft: .0016, fine: .006 })
+      .rotateX(.31 * sin(i)).rotateY(i).translate(x, y - .001, z)
+    return solid([[-.002, 0], [-.002, .0062], [.0012, .006], [.0014, .0037], [.0014, 0]],
+      (a, b, c) => hypot(a, c) > .005 ? 0xd8651a : 0xf59c38, 12)
+      .scale(.88, 1, 1).rotateX(.21 * cos(i)).rotateY(i).translate(x, y, z)
+  })
+  return [...broth(y, r, 0xd2a94e), ...bits, ...sprig(26, r * .85, y + .0009)]
+}
+
+// Slender strands loop in and out of the broth, with their ends submerged.
+function noodle(i, fork = false) {
+  const points = round(12, t => {
+    const x = (t - .5) * .052 + .0017 * sin(10 * t + i)
+    const z = .0064 * cos(9 * t + i * 2.4) + .0018 * sin(15 * t - i * 1.3)
+    const height = .00135 * sin(8 * t + i * 2.1) + (fork ? 0 : .0054 * sin(t * PI) - .003)
+    return new T.Vector3(x * (fork ? .5 : 1), height, z)
+  })
+  return part(new T.TubeGeometry(new T.CatmullRomCurve3(points), 24, .00142, 5), i % 3 ? 0xf3da92 : 0xf6e7b2)
+    .rotateY(i * 2.4 + .5 * cos(i * 5))
+}
+function noodles(share, y, r) {
+  return [...broth(y, r, 0xc89039),
+    ...strewn(Math.ceil(20 * share), r * .62, (x, z, i) => noodle(i).translate(x, y + .00065 * cos(i), z)),
+    ...sprig(17, r * .77, y + .001),
+    ...strewn(8, r * .77, (x, z, i) => stick(x + .004 * sin(i * 4), y + .0008, z,
+      .008 + .003 * sin(i * 3.8), .0018, .0027, 0xd9632c, i * 4, .28 * cos(i)))]
+}
+
+const flake = (x, y, z, i) => oval(x, y, z, .0018, .00083, .0032 + .0007 * sin(i),
+  [0xead9b2, 0xd8bb85, 0xf5e6c8, 0xdec490][i % 4], [.26 * sin(i), i * 11.7, .29 * cos(i)], .16)
+function oats(share) {
+  const radius = .066 * spread(share), height = .0105 + .019 * share ** .6
+  const bits = strewn(Math.ceil(143 * share), radius * .94, (x, z, i) => {
+    x += .0023 * sin(i * 4.8)
+    z += .0018 * cos(i * 2.4)
+    return flake(x, crown(.0105, .019, share, hypot(x, z) / radius) + .0003, z, i)
+  })
+  if (share > .5) bits.push(oval(.002, height - .00055, .004, .017, .0013, .014, 0xeebb45, [0, .47, 0], .46),
+    pat(.004, height + .002, .004))
+  return [mound(speckle(0xeadcbd, 0xcdb68b, .42), .066, .0105, .019)(share), ...bits]
+}
+
+// Berry jam drawn through warm semolina. The red streak narrows at the end
+// of the spoon stroke and fades into the cream at its edge.
+function semolina(share, y, r) {
+  const dish = [solid([[y + .0008, r], [y, r * .95], [y + .0016, r * .62], [y + .002, 0]],
+    (x, h, z) => hypot(x, z) > r * .9 ? 0xead5af : 0xfaf1db, 48)]
+  if (share <= .3) return dish
+  const span = share ** .4
+  const jam = solid([[0, .026], [.001, .021], [.002, .018], [.003, .016], [.004, .008], [.0046, 0]],
+    (a, h) => h < .0005 ? 0xf3b6a2 : h < .002 ? 0xcc5152 : 0x8e1f2b, 40)
+  const p = jam.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), a = atan2(z, x), h = p.getY(i)
+    const k = 1 + .09 * cos(a * 5 + h * 1100) + .06 * sin(a * 8)
+    const drag = max(0, cos(a - .49 + h * 110)) ** 14
+    p.setXYZ(i, x * (k + .79 * drag), h, z * .87 * k + .003 * drag)
+  }
+  dish.push(jam.scale(span, 1, span).translate(-.004, y + .0016, 0))
+  dish.push(...strewn(7, .014 * span, (x, z, i) => oval(x - .004, y + .0047 + .0006 * sin(i), z,
+    .0046, .0029, .004, [0xac1f31, 0x6b1226, 0x871c31][i % 3], [.3, i, .2], .27)))
+  return dish
 }
 const dishes = {
   'home-borsch': { ...soup(0x8f1b2c, true, [.014, -.012]), piece: onSpoon(0x9a2233, [oval(.002, -.067, .008, .0055, .0022, .005, cream, [1.15, 0, 0], .3)]) },
   'home-shchi': { ...soup(0xc8a94e, false, [-.016, .012]), piece: onSpoon(0xcfb45e, [stick(.001, -.066, .008, .011, .0018, .004, 0xdfe0a4, .4)]) },
   // Pike perch, potato and carrot in a clear broth.
-  uha: { level: share => .0125 + .0135 * share, piece: onSpoon(0xd9b45c, [ball(.002, -.066, .008, .0046, 0xf6ead0)]),
-    fill: (share, y, r) => [smooth(y, r, 0xd2a94e, .0004), ...strewn(17, r * .84, (x, z, i) => i % 3 === 0 ? oval(x, y, z, .0125, .0045, .0085, speckle(0xfaf3e4, 0xe0cdaa, .3), [0, i, 0], .4) : i % 3 === 1 ? block(.0115, .006, .0105, 0xf2d98a, { soft: .0016, fine: .006 }).rotateY(i).translate(x, y - .001, z) : solid([[-.0008, 0], [-.0008, .0062], [.0012, .006], [.0014, 0]], 0xe8842c, 12).translate(x, y, z)),
-      ...strewn(22, r * .8, (x, z, i) => stick(x + .003, y + .0012, z, .0052, .0007, .0013, dill, i * 1.7)), ...strewn(13, r * .86, (x, z, i) => solid([[0, .0016 + .0012 * (i % 2)], [.0004, 0]], 0xeccb6a, 12).translate(x * .97, y + .0004, z + .003))] },
-  'home-noodles': { bowl: true, level: share => .016 + .024 * share, piece: onFork((x, y, z) => merge([0, 1, 2, 3].map(i => curl(x, y + .003 * i, z, .0085 - .001 * i, i * 1.4)))),
-    fill: (share, y, r) => [smooth(y - .002, r, 0xc98f36, .0004), ...strewn(Math.ceil(26 * share), r * .74, (x, z, i) => curl(x, y + .0012 * (i % 3), z, .011 + .003 * sin(i), i * 1.3)), ...strewn(10, r * .8, (x, z, i) => stick(x, y + .002, z, .004, .0012, .003, i % 2 ? 0xd9632c : dill, i))] },
+  uha: { level: share => .0125 + .0135 * share, fill: fishSoup,
+    piece: onSpoon(0xd9b45c, [fillet(0, 0, 0, 2).scale(.62, .62, .62).rotateX(1.15).translate(.002, -.066, .008)]) },
+  'home-noodles': { bowl: true, level: share => .016 + .024 * share, fill: noodles,
+    piece: onFork((x, y, z) => merge([0, 1, 2, 3].map(i => noodle(i, true).translate(x, y + .003 * i, z)))) },
   'home-pelmeni': { bowl: true, level: share => .016 + .016 * share, piece: onFork((x, y, z) => pelmen(x, y, z, .3, 1.02)), fill: dumplings(pelmen, 18) },
   'home-vareniki': { bowl: true, level: share => .016 + .016 * share, piece: onFork((x, y, z) => varenik(x, y, z, .2)), fill: dumplings(varenik, 16) },
-  'home-oats': { level: () => .012, piece: onSpoon(0xe6d6b4),
-    fill: share => [mound(speckle(0xeadcbd, 0xcdb68b, .42), .066, .0105, .019)(share), ...(share > .5 ? [pat(.004, .0105 + .019 * share ** .6 + .001, .004), smooth(.0288 * share ** .3, .014, 0xf3cf62, .0004)] : [])] },
+  'home-oats': { level: () => .012, fill: oats, piece: onSpoon(0xe6d6b4,
+    strewn(7, .009, (x, z, i) => flake(x, -.067 + z, .007 + z * .45, i))) },
   'home-buckwheat': { level: () => .012, piece: onSpoon(speckle(0x80532f, 0x4e2f1a, .5)),
     fill: share => [mound(speckle(0x55341d, 0x896332, .46), .064, .0105, .025)(share), ...grains(share, false), ...(share > .5 ? [pat(.002, .0365 * share ** .5, .002)] : [])] },
   'home-rice': { level: () => .012, piece: onSpoon(0xf6f0e0),
     fill: share => [mound(speckle(0xe3d9bf, 0xb8a987, .44), .066, .0105, .02)(share), ...grains(share, true), ...(share > .5 ? [pat(-.003, .0315 * share ** .5, .003)] : [])] },
   'home-semolina': { level: share => .013 + .009 * share, piece: onSpoon(0xfbf3df, [oval(.002, -.067, .008, .006, .0024, .005, 0x8e1f2b, [1.15, 0, 0], .3)]),
-    fill: (share, y, r) => [smooth(y, r, 0xfaf1db, .002), ...(share > .3 ? [oval(.004, y + .003, 0, .02 * share ** .4, .0045, .017 * share ** .4, 0x8e1f2b, undefined, .6), ...strewn(9, .015, (x, z) => ball(x + .004, y + .006, z, .0036, 0xa82433))] : [])] },
+    fill: semolina },
   'home-pasta': { level: () => .012, piece: onFork((x, y, z) => merge([tube(x, y, z, .2, .1), tube(x, y + .008, z, -.4, -.1), oval(x + .002, y + .009, z + .004, .0075, .0036, .006, ketchup, [.3, 0, .2], .4)])),
     fill: share => [...heap(42, .062, .0145, .023, ({ x, y, z, i }) => tube(x, y, z, i * 2.3, .25 * sin(i * 1.9)))(share), squeezed(share)] },
   // Red and green peppers, one to three of them, open at the top with the rice showing.
@@ -326,7 +409,7 @@ const dishes = {
 // and what floats in it. The rest are fried.
 const boiling = {
   'home-borsch': dishes['home-borsch'].pot, 'home-shchi': dishes['home-shchi'].pot,
-  'home-cocoa': [0x7b4a2e], 'home-kisel': [0xa61f3c], 'home-semolina': [0xfaf1db], 'home-oats': [speckle(0xe6d6b4, 0xc9b188, .4)],
+  'home-cocoa': [0x7b4a2e], 'home-kisel': [0xa61f3c], 'home-semolina': [0xfaf1db], 'home-oats': [speckle(0xe6d6b4, 0xc9b188, .4), (share, y, r) => strewn(94, r, (x, z, i) => flake(x, y, z, i))],
   'home-pelmeni': [0xd9d0b4, (share, y, r) => strewn(13, r, (x, z, i) => pelmen(x, y - .001, z, i * 2.2, .88))],
   'home-vareniki': [0xdcd6bd, (share, y, r) => strewn(9, r * .92, (x, z, i) => varenik(x, y - .001, z, i * 2.2, .86))],
   'home-pasta': [0xe6dcb0, (share, y, r) => strewn(26, r, (x, z, i) => tube(x, y, z, i * 2.3, .2 * sin(i)))],
