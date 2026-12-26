@@ -36,9 +36,7 @@ import { footRoad, underHill } from './foothillRoad.js'
 import { pineTracks } from './ridgeClearings.js'
 import * as T from 'three'
 import { batchesFor } from './townBatch.js'
-import { Numbers } from './numbers.js'
 import { edgeRuns } from './streetLine.js'
-import { propCells, propMesh } from './spatialBatches.js'
 import { laneWorks, onLane } from './lane.js'
 import { hillFixtures } from './lookout.js'
 import { climb, forkGarden, forkMargin, forkWear } from './gagarinaFork.js'
@@ -144,7 +142,8 @@ import { annexeId, schoolAnnexe } from './schoolAnnexe.js'
 import { houseOfCulture, stationBuilding } from './landmarks.js'
 import { streetDetails } from './streets.js'
 import { roadSigns } from './roadSigns.js'
-import { hangLamp, roadsidePosts } from './lampPosts.js'
+import { roadsidePosts } from './lampPosts.js'
+import { streetProps } from './streetProps.js'
 import { stairwell } from './stairwell.js'
 import { residences } from './residences.js'
 import { rand } from './landscape.js'
@@ -162,12 +161,9 @@ export { paintWith, surface } from './townSurface.js'
 // `breathe` gives the page a turn between two parts of the town.
 export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}, groves = () => oldGroves(H)) {
   const Batch = batchesFor(H)
-  const boxes = [],
-    lamps = [],
-    rods = [],
-    rocks = [],
-    cables = new Numbers(),
-    cableColors = new Numbers()
+  const props = streetProps(scene, H, plants.posts)
+  const { block, rod, cable, frame, lamps, fixtureGroup } = props
+  const rocks = []
   const solid = new Batch(),
     walls = new Batch(),
     tops = new Batch()
@@ -175,70 +171,6 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   tops.roof = roof
   const rotation = new T.Quaternion(),
     up = V(0, 1, 0)
-  // Poles, masts, signs and the legs of pylons stop a person like trunks: whatever is as thick as a
-  // wrist, stands on the ground and is taller than he is. A piece that goes on where the one before
-  // it ends, at `top` over X, Z, belongs to the same pole.
-  let pole = {}
-  function stand(x, low, z, top, r, X = x, Z = z) {
-    if (r < .035 || r > .3 || top - low < .5) return
-    if (low > pole.low + .3 && low < pole.top + .1 && top > pole.top && Math.hypot(x - pole.X, z - pole.Z) < .2) Object.assign(pole, { top, X, Z, r: Math.max(pole.r, r) })
-    else pole = { x, z, low, top, r, X, Z }
-    if (pole.at) plants.posts[pole.at] = top
-    else if (top - pole.low > 2) {
-      const ground = H(pole.x, pole.z)
-      if (pole.low < ground + .45 && top > ground + 2.5) pole.at = plants.posts.push(pole.x, top, pole.z, pole.r) - 3
-    }
-  }
-  function block(x, y, z, w, h, d, color, yaw = 0) {
-    stand(x, y - h / 2, z, y + h / 2, Math.max(w, d) / 2)
-    rotation.setFromAxisAngle(up, -yaw)
-    boxes.push([new T.Matrix4().compose(V(x, y, z), rotation, V(w, h, d)), color])
-  }
-  function rod(a, b, r, c) {
-    const d = b.clone().sub(a), [foot, head] = d.y < 0 ? [b, a] : [a, b]
-    if (Math.abs(d.y) > 2 * Math.hypot(d.x, d.z)) stand(foot.x, foot.y, foot.z, head.y, r, head.x, head.z)
-    rotation.setFromUnitVectors(up, d.clone().normalize())
-    rods.push([new T.Matrix4().compose(a.clone().lerp(b, 0.5), rotation, V(r, d.length(), r)), c])
-  }
-  function cable(a, b, c = 0x605a51) {
-    const col = new T.Color(c)
-    // The ends are vectors or plain triples.
-    for (const end of [a, b]) {
-      if (end.isVector3) cables.push(end.x, end.y, end.z)
-      else cables.push(...end)
-    }
-    cableColors.push(col.r, col.g, col.b, col.r, col.g, col.b)
-  }
-  function frame(x, y, z, a) {
-    const c = cos(a), s = sin(a), local = (u, v, w) => V(x + c * u - s * w, y + v, z + s * u + c * w)
-    const box = (u, v, w, width, height, depth, colour, turn = 0) =>
-      block(x + c * u - s * w, y + v, z + s * u + c * w, width, height, depth, colour, a + turn)
-    const lamp = (from, to, size) => hangLamp(lamps, rod, local(...from), local(...to), size)
-    const flood = (u, v, w, side, size = 1) => {
-      lamps.push({ bulb: local(u, v, w), angle: a + side * Math.PI / 2, size, flood: true })
-    }
-    // These keep their height above the ground beneath them, for things that lie along a slope.
-    // A box leans with its ground, and its sides stay upright.
-    const on = (u, v, w) => { const p = local(u, 0, w); return p.setY(H(p.x, p.z) + v) }
-    const laid = (u, v, w, width, height, depth, colour) => {
-      const [l, r, b, f] = [[-width, 0], [width, 0], [0, -depth], [0, depth]].map(([m, n]) => on(u + m / 2, v, w + n / 2).y)
-      box(u, (l + r + b + f) / 4 - y, w, width, height, depth, colour)
-      const { elements } = boxes.at(-1)[0]
-      elements[1] = r - l
-      elements[9] = f - b
-    }
-    return { local, box, on, laid, lamp, flood }
-  }
-  function instances(geo, collection, cast = true, parent = scene) {
-    const material = new T.MeshLambertMaterial()
-    material.userData.streetObjects = true
-    for (const list of propCells(collection)) {
-      const mesh = propMesh(geo, material, list)
-      mesh.castShadow = cast
-      mesh.receiveShadow = true
-      parent.add(mesh)
-    }
-  }
 
   function building([id, ring, kind, levels, cladding]) {
     if (
@@ -1038,24 +970,11 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   }
   await breathe()
   creekWorks({ frame, rod, apron, H, scene, assets, Batch, season })
-  // Keep removable beach fittings out of year-round street batches.
-  function fixtureGroup(build) {
-    const group = new T.Group()
-    const fromBox = boxes.length, fromRod = rods.length
-    build(group)
-    if (boxes.length > fromBox) instances(new T.BoxGeometry(), boxes.splice(fromBox), true, group)
-    if (rods.length > fromRod) instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(fromRod), true, group)
-    scene.add(group)
-    return group
-  }
   const updateBeach = lakeBeach({ scene, data, H: shoreHeight, frame, rod, rocks, solid, tops, assets, Batch, plants, roadLookup, season, fixtureGroup })
   // Cull the fine steelwork as a group when the yard is out of sight.
-  const boxStart = boxes.length, rodStart = rods.length
+  const finishYard = props.beginBatch()
   const { pins: yardPins, updatePower, updatePowerHouse } = substation({ data, scene, H, frame, rod, cable, Batch, assets, season, gravel, surface, plants }) ?? {}
-  if (yardPins) {
-    instances(new T.BoxGeometry(), boxes.splice(boxStart))
-    instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(rodStart))
-  }
+  if (yardPins) finishYard()
   await breathe()
   const railway = sidingDetails({
     rails: data.rails,
@@ -1334,7 +1253,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const yard = new Batch()
   stationYard({ garageBatches, frame, H, rod, cable, solid, tops, yard, plants, roadLookup })
   await breathe()
-  const gardenBoxes = boxes.length, gardenRods = rods.length
+  const finishGardens = props.beginBatch()
   crossingYard({ frame, H, rod, solid, plants, garageBatches, roadLookup }, data.buildings)
   zelyonaya({ frame, H, rod, cable, solid, tops, plants, garageBatches, strip, gravel })
   zelyonayaStreet({ H, V, frame, rod, cable, solid, tops, apron, strip, gravel, plants, garageBatches, roadLookup })
@@ -1377,8 +1296,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   await breathe()
   stationRoadsides({ data, H, V, frame, rod, cable, solid, tops, plants, garageBatches, scene, season, overcast })
   await breathe()
-  instances(new T.BoxGeometry(), boxes.splice(gardenBoxes))
-  instances(new T.CylinderGeometry(1, 1, 1, 6), rods.splice(gardenRods))
+  finishGardens()
   await breathe()
   finishGarages()
   garageBatches.boards.finish(scene, boardMap, {}, true)
@@ -2023,16 +1941,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const roofs = tops.finish(scene, null, {}, true)
   roofSnow(roofs.material, season)
   await breathe()
-  instances(new T.BoxGeometry(), boxes)
-  instances(new T.CylinderGeometry(1, 1, 1, 6), rods)
-  // They are drawn from copies. The functions returned below would keep the lists for good.
-  boxes.length = rods.length = 0
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.BufferAttribute(cables.used, 3))
-  g.setAttribute('color', new T.BufferAttribute(cableColors.used, 3))
-  scene.add(
-    new T.LineSegments(g, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.58 })),
-  )
+  props.finish()
   const stairHeight = (x, z, ground) =>
     centralFloor(
       x,
