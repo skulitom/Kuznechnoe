@@ -290,21 +290,51 @@ export function nurseryWall({
     porchLight(u, canopy - .206)
     box(u, y + 1.22, .071, 2.04, 2.44, .16, paint)
     image(30, u, y + .014, 1.88, 2.32, .162)
+    // Hardware follows the painted joinery in fittingsPaint tile 30.
+    // Use the same crop as the classroom windows. Profiles are estimates.
+    const doorX = px => u + (px - 128) / (256 * .95) * 1.88
+    const doorY = py => y + .014 + (.5 + (96 - py) / (192 * .93)) * 2.32
+    const trim = 0xd7d5ca
+    box(u, y + .023, .131, 1.965, .046, .295, 0x817d73)
+    box(u, doorY(96), .175, .031, doorY(10) - doorY(182), .055, 0x433e37)
+    for (const left of [11, 130]) {
+      const x = doorX(left + 57.5), edge = doorX(left === 11 ? 14 : 242)
+      for (const h of [11, 128, 178]) box(x, doorY(h), .167, .881, .046, .062, trim)
+      for (const h of [31, 160]) rod(local(edge, doorY(h) - .074, .183), local(edge, doorY(h) + .074, .183), .017, 0x969284)
+    }
+    box(u + 1.32, y + 1.64, .049, .54, .408, .108, 0x474f49)
     image(west ? 29 : 28, u + 1.32, y + 1.45, .51, .38, .114)
     box(u, canopy - .076, .94, 3.06, .14, 1.94, 0xe1dcc7)
     box(u, canopy, .94, 3.15, .095, 2.04, paint)
     tops.roof.awning(local, u, canopy + .048, .94, 3.15, 2.04)
+    box(u, canopy - .087, 1.949, 3.15, .093, .044, paint)
     for (const s of [-1, 1]) {
-      box(u + s * .104, y + 1.09, .213, .033, .358, .056, 0xc4bda6)
-      for (const h of [.94, 1.24]) box(u + s * .104, y + h, .178, .032, .035, .082, 0x5a574f)
+      const pull = doorX(128 + s * 7)
+      box(pull, y + 1.09, .245, .028, .358, .047, 0xc4bda6)
+      for (const h of [.94, 1.24]) box(pull, y + h, .209, .032, .035, .095, 0x5a574f)
       const x = u + s * 1.19
+      box(x, canopy - .148, .982, .072, .061, 1.862, paint)
+      box(x, y + 1.88, .052, .119, .226, .112, paint)
       rod(local(x, y + 1.86, .075), local(x, canopy - .14, 1.43), .035, paint)
       for (const h of [.56, .91]) {
         rod(local(x, y + h, .022), local(x, y + h, landing), .027, paint)
         rod(local(x, y + h, landing), local(x, low + step + h, depth), .027, paint)
       }
-      for (const [w, height] of [[.26, y], [landing - .06, y], [depth - .06, low + step]])
-        box(x, height + .45, w, .047, .936, .047, paint)
+      // Pickets rise from the level treads to a continuously sloping rail.
+      // The post at the turn is still on the landing.
+      function upright(w, foot, rail, post) {
+        const thick = post ? .046 : .024
+        box(x, (foot + rail) / 2, w, thick, rail - foot, thick, paint)
+        if (post) box(x, foot + .027, w, .092, .059, .092, 0x686965)
+      }
+      for (let k = 0; k <= 6; k++)
+        upright(.24 + (landing - .3) * k / 6, y, y + .91, k === 0 || k === 6)
+      for (let j = 1; j < count; j++) {
+        for (const offset of [.24, .76]) {
+          const t = j - 1 + offset
+          upright(landing + t * tread, y - j * step, y + .91 - t * step, j === count - 1 && offset > .5)
+        }
+      }
     }
   }
 
@@ -327,7 +357,13 @@ export function nurseryWall({
       windowFrame(u, sill, w, h, 0xd9d2bc)
       box(u, sill - .045, .118, w + .16, .089, .275, 0xe7e5db)
       shadow(u, sill, w + .36, .32)
-      if (variant % 4 !== 2) box(u, sill + h * .77, .086, w * .847, .056, .045, 0xe5e3da)
+      // The three lights in tiles 8–15 split at x=94 and x=162. Only
+      // tiles 10 and 14 have a transom, centred on row 67.
+      const pane = w / (256 * .95), row = h / (192 * .93)
+      for (const s of [-1, 1])
+        box(u + s * 34 * pane, sill + h / 2, .096, 5.6 * pane, 140 * row, .055, 0xd9d6c9)
+      if (variant % 4 === 2)
+        box(u, sill + h / 2 + 29 * row, .105, 211 * pane, 5.6 * row, .058, 0xe5e3da)
     }
   }
 
