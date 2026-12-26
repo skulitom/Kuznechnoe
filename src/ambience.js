@@ -1231,6 +1231,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air, power }
     mix = mixAt(last)
     foley.prepare(last)
+    if (!onRoof && indoors(x, z)) foley.prepareFloors()
     if (mix.shore > 0 || swimming || wading) foley.prepareWater()
     mix.downpour = weather === 'thunderstorm' ? mix.rain * stormRain.downpour : 0
     Object.assign(mix, humsAt({ ...last, mains: +power, stairStep: state.stairStep, sunUpper: state.sunUpper }, onRoof, mix.outside))

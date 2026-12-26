@@ -318,6 +318,9 @@ meal.mp3 and autumn.mp3. The footsteps
 and splashes were cut into individual contacts and the two rain
 beds crossfaded for looping. The game can synthesize footsteps,
 rain, thunder and eating sounds if these files are unavailable.
+ChatGPT Sound generated the footsteps in audio/floors.mp3. Six contacts
+per surface cover socks on parquet, shoes on tile and concrete, and
+boots on wooden walkways. Tile taps are layered with softer footfalls.
 ChatGPT Sound also generated the original effects in fireworks.mp3.
 The edited takes combine separate lift, whistle and burst recordings
 with cascading sparks, two sizes of firecracker, party poppers,

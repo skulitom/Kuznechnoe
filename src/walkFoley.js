@@ -1,6 +1,7 @@
 // Times within the mono MP3s, in seconds. The end of each slot is silent
 // so a pitch change or a decoder rounding error cannot start the next sound.
 export const stepRows = ['asphalt', 'gravel', 'earth', 'grass', 'litter', 'wet']
+export const floorRows = ['boards', 'tile', 'concrete', 'wood']
 export const contacts = 6, stride = .48, contactLength = .41
 export const mealRows = ['crunch', 'fruit', 'munch', 'berries', 'sip']
 export const mouthfuls = 3, mealStride = .80, mealLength = .74
@@ -33,6 +34,7 @@ export function winterTake(kind, take) {
 const produce = new Set(['semerenko', 'aport', 'cucumber', 'carrot', 'onion', 'ogurtsy'])
 const slots = {
   steps: [contacts * stepRows.length, stride, contactLength],
+  floors: [contacts * floorRows.length, stride, contactLength],
   underfoot: [contacts, stride, contactLength],
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
   doors: [doorTakes * doorRows.length, doorStride, doorLength],
@@ -88,6 +90,7 @@ export function walkFoley(read, random = Math.random) {
         ask('hills')
       }
     },
+    prepareFloors() { ask('floors') },
     prepareDoors() { ask('doors') },
     prepareWater() { ask('water') },
     door(kind, move = '') {
@@ -115,6 +118,12 @@ export function walkFoley(read, random = Math.random) {
       for (const [name, buffer] of buffers) if (buffer === null) buffers.delete(name)
     },
     contact(surface) {
+      // The same planks and concrete also turn up outside, or under a friend's feet.
+      const floor = floorRows.indexOf(surface)
+      if (floor >= 0) {
+        ask('floors')
+        return pick('floors', surface, floor, contacts)
+      }
       if (surface === 'leaves' && buffers.get('underfoot')) return pick('underfoot', surface, 0, contacts)
       const kind = surface === 'leaves' ? 'litter' : surface
       return pick('steps', kind, stepRows.indexOf(kind), contacts)

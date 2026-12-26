@@ -19,7 +19,7 @@ import { handKinds, handSound, handWatch } from '../src/handAudio.js'
 import { nearbySwimmers, waterKinds, waterSound, waterTakes, waterWatch } from '../src/waterAudio.js'
 import { humLoop, humMap, hums } from '../src/townHums.js'
 import { callKinds, calls, callSites, callSound, callWatch, hearing } from '../src/farCalls.js'
-import { contacts, contactLength, stepRows, stride, walkFoley, doorRows, doorStride, waterRows } from '../src/walkFoley.js'
+import { contacts, contactLength, stepRows, floorRows, stride, walkFoley, doorRows, doorStride, waterRows } from '../src/walkFoley.js'
 import { gust, soundStage } from '../src/soundStage.js'
 import { bandpass, limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
 
@@ -570,6 +570,26 @@ test('outdoor steps and thunder load once, on demand, without delaying contacts'
     assert.equal(step.offset, (row * contacts + i % contacts) * stride)
     assert.equal(step.duration, contactLength)
   }
+})
+
+test('floor contacts load once on entry or on an outdoor plank and vary separately per surface', async () => {
+  const requests = []
+  const sounds = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: floorRows.length * contacts * stride }
+  }, () => 0)
+  assert.ok(!sounds.contact('wood'))
+  assert.deepEqual(requests, ['floors'])
+  sounds.prepareFloors()
+  assert.ok(!sounds.contact('tile'))
+  await Promise.resolve()
+  for (let i = 0; i <= contacts; i++) for (const [row, name] of floorRows.entries()) {
+    const step = sounds.contact(name)
+    assert.equal(step.buffer.name, 'floors')
+    assert.equal(step.offset, (row * contacts + i % contacts) * stride)
+    assert.equal(step.duration, contactLength)
+  }
+  assert.deepEqual(requests, ['floors'])
 })
 
 test('a truncated file leaves synthesis available and retries only on re-entry', async t => {
