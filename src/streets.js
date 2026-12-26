@@ -1,6 +1,6 @@
 import { club, planCoordinates, opening } from './plazas.js'
 import { walks } from './retailPlan.js'
-import { cushion, zebras, zebraAngle } from './roadSigns.js'
+import { cushion, zebras } from './roadSigns.js'
 import { hasKerb } from './yubileynayaPlan.js'
 import * as T from 'three'
 import { railPoint, datum, deck, bearing, nameBoards, yardFrames } from './stationPlan.js'
@@ -91,17 +91,62 @@ function ironAtlas(c) {
   c.fillRect(-100, -6, 200, 12)
 }
 
-function streetIron({ scene, roads, roadLookup, H, Batch, surface, assets, season }) {
+// The lower half of the castings sheet holds four depths of wear
+// across a zebra. The two tracks of each lane cut into the paint first.
+function streetAtlas(c) {
+  c.save()
+  ironAtlas(c)
+  c.restore()
+  let seed = 1859
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  for (let i = 0; i < 4; i++) {
+    const y = 256 + i * 64
+    c.fillStyle = '#e1dfd5'
+    c.fillRect(2, y + 3, 508, 58)
+    for (let k = 0; k < 1800; k++) {
+      const x = rand() * 512, v = rand() * 56 + 4
+      const wheel = Math.abs(Math.abs(i * .81 + (v - 32) * .39 / 56 - 1.44) - .79)
+      const rub = Math.max(0, 1 - wheel / .38)
+      if (rand() < .035 + .23 * rub) c.clearRect(x, y + v, 1 + 7 * rand(), 1 + 2 * rand())
+      else {
+        c.fillStyle = rand() < rub ? '#49463e55' : '#756d601f'
+        c.fillRect(x, y + v, 2 + rand() * 13, 1.7)
+      }
+    }
+    for (let x = 0; x < 512; x += 4) {
+      c.clearRect(x, y + 3, 4, rand() * 3)
+      c.clearRect(x, y + 58 + rand() * 3, 4, 3)
+    }
+  }
+}
+
+export function streetStripes(batch, frame, H) {
+  const white = new T.Color(0xffffff)
+  for (const [x, z, , angle] of zebras) {
+    const { local } = frame(x, 0, z, angle)
+    for (let j = -3; j <= 3; j++) {
+      const bar = [[-1,-1], [-1,1], [1,1], [1,-1]].map(([u, v]) => {
+        const p = local(u * 1.8, 0, j * .81 + v * .195)
+        const across = j < 0 ? -v : v
+        return [p.x, p.z, .5 + .497 * (j < 0 ? -u : u), (224 - 64 * Math.abs(j) - 29 * across) / 512]
+      })
+      paving(batch, bar, .112, white, H)
+    }
+  }
+}
+
+function streetIron({ scene, roads, roadLookup, H, Batch, surface, assets, season, frame }) {
   const batch = new Batch()
   for (const { x, z, angle, drain } of streetCovers(roads, roadLookup)) {
     const a = Math.cos(angle), b = Math.sin(angle)
     const points = [[-1,-1], [-1,1], [1,1], [1,-1]].map(([u, v]) => {
       const i = u * (drain ? .34 : .47), j = v * (drain ? .22 : .47)
-      return [x + a*i - b*j, z + b*i + a*j, (drain ? .75 : .25) + .249*u, .5 + .498*v]
+      return [x + a*i - b*j, z + b*i + a*j, (drain ? .75 : .25) + .249*u, .75 + .249*v]
     })
     paving(batch, points, .099, new T.Color(0xffffff), H)
   }
-  const mesh = batch.finish(scene, surface(512, 256, ironAtlas), { alphaTest: .5 })
+  streetStripes(batch, frame, H)
+  const mesh = batch.finish(scene, surface(512, 512, streetAtlas), { alphaTest: .5 })
   mesh.material.userData.pavement = true
   mesh.material.onBeforeCompile = s => {
     s.uniforms.season = season
@@ -109,13 +154,14 @@ function streetIron({ scene, roads, roadLookup, H, Batch, surface, assets, seaso
     s.fragmentShader = 'uniform vec3 season; uniform sampler2D aggregate;\n' +
       s.fragmentShader.replace('#include <color_fragment>', `
         #include <color_fragment>
-        vec2 p = vMapUv * vec2(2.,1.);
+        bool paint = vMapUv.y < .5;
+        vec2 p = vMapUv * 2. - vec2(0., 1.);
         float patina = texture2D(aggregate, p * 2.3).g;
-        diffuseColor.rgb *= .65 + 1.58 * patina;
+        diffuseColor.rgb *= paint ? .77 + .62 * patina : .65 + 1.58 * patina;
         // Snow catches in recesses and wears off the raised ribs first.
         float crust = patina + .65 * texture2D(aggregate, p * .45).g - .48 * diffuseColor.g;
         float cover = .13 + .84 * smoothstep(.29,.54,crust);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78,.82,.87), season.z * cover);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78,.82,.87), season.z * (paint ? .87 : cover));
       `)
   }
 }
@@ -261,21 +307,6 @@ export function streetDetails(context) {
       [u, v] = main[i]
     if (u < 981.4) continue // Wider, unmarked turning bay at the bathhouse.
     kerb(x, z, Math.atan2(v - z, u - x), width / 2 + 0.14, Math.hypot(v - z, u - x))
-  }
-  for (const [x, z] of zebras) {
-    const { local } = frame(x, 0, z, zebraAngle)
-    for (let j = -2.5; j <= 2.51; j += 0.81) {
-      const points = [
-        [-1.8, -0.195],
-        [-1.8, 0.195],
-        [1.8, 0.195],
-        [1.8, -0.195],
-      ].map(([u, v]) => {
-        const p = local(u, 0, j + v)
-        return [p.x, p.z, 0, 0]
-      })
-      paving(solid, points, 0.112, new T.Color(0xe5e0cf), H)
-    }
   }
   // Narrow modular speed cushion on the approach to No. 5.
   const hump = frame(...cushion)

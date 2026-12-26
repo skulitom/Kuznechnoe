@@ -3,7 +3,7 @@ import { club, mail, clubPoint, hallSign, speedSign, cornerSign } from './plazas
 import { humpSigns, childrenSign } from './gagarinaPlan.js'
 import { signs as pioneerSigns, spot } from './pionerskayaPlan.js'
 import { signs as youthSigns, spot as youthSpot } from './molodyozhnayaPlan.js'
-import { signs as jubileeSigns, spot as jubileeSpot } from './yubileynayaPlan.js'
+import { signs as jubileeSigns, spot as jubileeSpot, crossing } from './yubileynayaPlan.js'
 import { warnings } from './schoolLane.js'
 import { yieldPost } from './eastStores.js'
 import { crossingPosts } from './centrePlan.js'
@@ -14,13 +14,12 @@ import { signs as schoolSigns } from './shkolnayaPlan.js'
 import { front as station, stationPoint, yieldSign } from './fireStationPlan.js'
 import { yieldSign as stationYield } from './stationRoadsPlan.js'
 
-// The paving and its signs share a centre and a road bearing.
-export const zebras = [
-  [1148, -157, true],
-  [1280.3, -106.33, false],
-  [1055.6, -191.43, true],
-]
-export const zebraAngle = 0.356
+// Distances along Yubileynaya. Centre each set of bars and its signs
+// on the local road bearing so the outside stripe clears the shoulder.
+export const zebras = [[219.6, true], [361.3, false], [crossing, true]].map(([s, bright]) => {
+  const [x, z, angle] = jubileeSpot(s, 0)
+  return [x, z, bright, angle]
+})
 export const cushion = [1205.18, 0, -134.86, 0.365]
 
 const white = '#f8f8f1', ink = '#121519', red = '#c9211c', blue = '#073a8d'
@@ -246,7 +245,7 @@ export function roadSigns({ scene, H, frame, rod, surface, solid, Batch }) {
       }
     }
   }
-  for (const [x, z, bright] of zebras) {
+  for (const [x, z, bright, zebraAngle] of zebras) {
     const { local } = frame(x, 0, z, zebraAngle)
     for (const side of [-1, 1]) {
       const p = local(-side * 3, 0, side * 3.59)
