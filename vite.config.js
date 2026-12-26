@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite'
-import { firstFiles, markFiles, packedPictures } from './tools/pagesAssets.mjs'
 
+// Dev loads this config natively so the town modules used only by the build
+// don't become config dependencies that restart the server on every edit.
 // Without knowing which parts of the photographs the walls show, publish whole ones.
 async function upToDate() {
+  const { packedPictures } = await import('./tools/pagesAssets.mjs')
   const { usedParts } = await import('./tools/usedPhotos.mjs')
   return packedPictures(await usedParts(16).catch(error => console.warn('The town could not be built to look at its walls:', error)))
 }
@@ -19,6 +21,8 @@ export default defineConfig(async ({ command, mode }) => {
   const packed = command === 'build' ? await upToDate() : []
   return {
     define: { 'import.meta.env.AVIF': JSON.stringify(packed) },
+    // The standalone Friends file can be over 100 MB. It is not a dev entry.
+    optimizeDeps: { entries: ['index.html'] },
     server: {
       host: '127.0.0.1',
       port: 5177,
@@ -29,7 +33,7 @@ export default defineConfig(async ({ command, mode }) => {
       name: 'pack-landscape',
       apply: 'build',
       async writeBundle({ dir }) {
-        const { pagesAssets } = await import('./tools/pagesAssets.mjs')
+        const { pagesAssets, firstFiles, markFiles } = await import('./tools/pagesAssets.mjs')
         await pagesAssets(dir, packed)
         await markFiles(dir, firstFiles(packed))
       },
