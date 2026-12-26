@@ -39,7 +39,23 @@ test('the two types of residential glass share the clock, other lit buildings ke
     assert.equal(shader.fragmentShader.includes('mix(lit, other, vHousehold.x)'), kind !== 'photo')
     assert.equal(shader.fragmentShader.includes('curtain(paneAt)'), kind !== 'photo')
     assert.equal(shader.fragmentShader.includes('passingShadow(paneAt'), kind !== 'photo')
+    assert.equal(shader.fragmentShader.includes('rime(paneAt'), kind !== 'photo')
     assert.equal(shader.uniforms.windowTime, climate.windowTime)
   }
   assert.equal(keys.size, 3)
+})
+
+test('overnight frost on residential panes thins in the morning and clears by day', () => {
+  const climate = atmosphere(), scene = new T.Scene()
+  scene.fog = new T.FogExp2()
+  function frost(timeOfDay, season = 3, weather = 'clear') {
+    lightScene(climate, scene, new T.DirectionalLight(), new T.HemisphereLight(), {},
+      { timeOfDay, season, weather, mains: 0 }, new T.PerspectiveCamera(), () => 0)
+    return climate.windowFrost.value
+  }
+  assert.ok(frost('night') > frost('morning') && frost('morning') > 0)
+  assert.equal(frost('daytime'), 0)
+  assert.equal(frost('night', 1), 0)
+  assert.equal(frost('night', 2, 'snow'), 1)
+  assert.equal(frost('night', 3, 'rain'), 0)
 })

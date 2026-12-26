@@ -73,9 +73,12 @@ export function windowAspect(width, height) {
 export const residentVertex = `
   attribute float roomAspect;
   uniform float windowTime;
+  uniform float windowFrost;
+  flat varying float vIce;
   flat varying vec4 vResident;
   flat varying vec3 vHousehold;
   vec4 resident(float seed) {
+    vIce = roomAspect > 0. && seed > 0. ? windowFrost * (.64 + .36 * fract(seed * 73.)) : 0.;
     vHousehold = vec3(0.);
     if (windowTime < 0. || seed == 0. || roomAspect == 0.) return vec4(0.);
     // Most rooms stay as they were. Elsewhere somebody turns on a lamp
@@ -128,8 +131,26 @@ export const residentVertex = `
 export const residentFragment = `
   uniform sampler2D profiles;
   uniform float windowTime;
+  flat varying float vIce;
   flat varying vec4 vResident;
   flat varying vec3 vHousehold;
+  // Frost creeps in from the edges of a pane. Draw the finer branches
+  // only at arm's length, with the pattern fixed to the glass.
+  float rime(vec2 p, float seed, float depth) {
+    vec2 edges = .435 - abs(p);
+    float margin = min(edges.x, edges.y);
+    float along = (edges.x < edges.y ? p.y : p.x) + seed;
+    float curl = sin(39. * along + sin(67. * along) + 16. * margin);
+    float crystals = .76 + .24 * curl;
+    if (depth < 16.) {
+      float stem = abs(fract(13. * along + .36 * curl) - .5);
+      float leaves = cos(328. * margin - 17. * stem);
+      float branch = max(1. - smoothstep(.02, .08, stem), smoothstep(.18, 1., leaves));
+      crystals *= mix(.64 + .36 * branch, 1., smoothstep(5., 16., depth));
+    }
+    float cover = vIce * (.17 + .055 * curl + .06 * abs(p.x * p.y));
+    return vIce * crystals * (1. - smoothstep(.01, .03 + cover, margin));
+  }
   float curtain(vec2 paneAt) {
     if (vHousehold.y == 0.) return 1.;
     float down = paneAt.y + .5;
