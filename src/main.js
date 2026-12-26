@@ -3488,7 +3488,27 @@ function beginning() {
   const view = readWalkLink(location.hash)
   return view ? [{ mode: 'walk', x: view.x, z: view.z, yaw: view.yaw }] : []
 }
-let opening
+let opening, startupFailed = false
+// A direct map link is one history level. A search opened while waiting
+// adds another, just as it does once the rest of the town is visible.
+function pageHistory() {
+  window.addEventListener('hashchange', () => {
+    if (!opening) openLocation()
+  })
+  const back = backButton({
+    open: () => opening ? opening.depth() : stepsIn(),
+    close() {
+      if (opening) return opening.back()
+      if (modal.open) phone.back() || modal.close()
+      else if (menuOpen()) closeMenus()
+      else stepBack()
+    },
+  })
+  // Right after the tap or key that opened something. On a slow phone, Back
+  // can come before the next frame.
+  for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
+  return back
+}
 function makeMap(town, sample) {
   chart = atlas(map, town, sample, () => { dirty = true })
   guide = mapGuide(places, chart, icon, result => {
@@ -3500,14 +3520,17 @@ function makeMap(town, sample) {
 }
 async function start() {
   const picture = walkPicture()
+  let back
   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap).then(town => {
-    if (openMapFirst(location.hash, story(), lastPlace(), hadGroup())) {
+    if (!startupFailed && openMapFirst(location.hash, story(), lastPlace(), hadGroup())) {
       makeMap(town)
       pinButtons(places, guide.choose)
       opening = openingMap({
         app: el('app'), map, pins: el('pins'), chart, guide,
         draw: () => chart.draw(s, guide.layout(s, places, null, [], null, guide.selected, null, bag.signed)),
+        sync: () => back?.sync(),
       })
+      back = pageHistory()
     }
     return town
   })
@@ -3905,7 +3928,6 @@ async function start() {
   const input = navigate()
   dock()
   sync()
-  window.addEventListener('hashchange', openLocation)
   const place = world && lastPlace()
   if (place) {
     travel(place)
@@ -3917,17 +3939,8 @@ async function start() {
     if (keepMap && world && guide.selected && !guide.selected.lines) visit(guide.selected)
   }
   friends.resume()
-  const back = backButton({
-    open: stepsIn,
-    close() {
-      if (modal.open) phone.back() || modal.close()
-      else if (menuOpen()) closeMenus()
-      else stepBack()
-    },
-  })
-  // Right after the tap or key that opened something. On a slow phone, Back
-  // can come before the next frame.
-  for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
+  back ??= pageHistory()
+  back.sync()
   const remember = () => {
     keepPlace(views.checkpoint(player))
     mapper?.save()
@@ -4309,6 +4322,8 @@ async function start() {
 }
 const closeTips = tipReader(el('tip'))
 start().catch((e) => {
+  // The separate town download can still be pending. Leave Retry visible.
+  startupFailed = true
   opening?.stop()
   el('loading').classList.remove('overMap')
   console.error(e)

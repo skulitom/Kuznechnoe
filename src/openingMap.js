@@ -18,7 +18,7 @@ export function dragMap(chart, { dx, dy, factor, cx, cy }) {
 
 // The town survey arrives before the 3D scene. Use the real atlas, search
 // field and pins now, then give the same view to the regular controls.
-export function openingMap({ app, map, pins, chart, guide, draw }) {
+export function openingMap({ app, map, pins, chart, guide, draw, sync }) {
   const controls = new AbortController()
   const { signal } = controls
   const gestures = viewGestures()
@@ -31,6 +31,22 @@ export function openingMap({ app, map, pins, chart, guide, draw }) {
       draw()
     })
   }
+  const place = () => guide.selected && !guide.selected.lines
+  const depth = () => 1 + Number(!!place()) + Number(guide.searching)
+  function back() {
+    if (guide.searching) guide.dismiss()
+    else guide.reset()
+    redraw()
+  }
+  // Once the player has dragged the pin out of view, don't reopen it
+  // and pull them back to it at the end of loading.
+  function moved() {
+    if (place() && !guide.searching) {
+      const [x, y] = chart.point(...guide.selected.pose)
+      if (x < 10 || y < 10 || x > innerWidth - 10 || y > innerHeight - 10) guide.reset()
+    }
+    redraw()
+  }
   function down(e) {
     const searching = guide.searching
     if (searching) guide.dismiss()
@@ -40,7 +56,7 @@ export function openingMap({ app, map, pins, chart, guide, draw }) {
   function wheel(e) {
     e.preventDefault()
     chart.zoom(wheelZoom(e), e.clientX, e.clientY)
-    redraw()
+    moved()
   }
   for (const layer of [map, pins]) {
     layer.addEventListener('pointerdown', down, { signal })
@@ -50,7 +66,7 @@ export function openingMap({ app, map, pins, chart, guide, draw }) {
     const change = gestures.drag(e, true)
     if (change) {
       dragMap(chart, change)
-      redraw()
+      moved()
     }
   }, { signal })
   map.addEventListener('pointerup', e => {
@@ -65,6 +81,7 @@ export function openingMap({ app, map, pins, chart, guide, draw }) {
   for (const type of ['lostpointercapture', 'pointercancel'])
     map.addEventListener(type, gestures.cancel, { signal })
   map.addEventListener('contextmenu', e => e.preventDefault(), { signal })
+  window.addEventListener('focusin', sync, { signal })
   window.addEventListener('resize', () => {
     chart.resize()
     redraw()
@@ -91,5 +108,5 @@ export function openingMap({ app, map, pins, chart, guide, draw }) {
       stop()
     }
   }, { signal })
-  return { redraw, stop, get active() { return !signal.aborted } }
+  return { redraw, stop, depth, back, get active() { return !signal.aborted } }
 }

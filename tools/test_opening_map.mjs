@@ -43,10 +43,26 @@ test('only one draw per frame, and no extra listeners or late draws after handof
     }
   })
   const chart = { resize() {}, constrain() {}, zoom() { zooms++ } }
-  const early = openingMap({ app, pins, map: layer, chart, guide: { mount() {} }, draw: () => draws++ })
+  const guide = {
+    mount() {}, searching: false,
+    dismiss() { this.searching = false },
+    reset() { this.selected = null },
+  }
+  const early = openingMap({ app, pins, map: layer, chart, guide, draw: () => draws++, sync() {} })
+  assert.equal(early.depth(), 1)
+  guide.selected = { pose: [50, 80] }
+  guide.searching = true
+  assert.equal(early.depth(), 3)
+  early.back()
+  assert.equal(early.depth(), 2)
+  early.back()
+  assert.equal(early.depth(), 1)
+  guide.selected = { pose: [50, 80] }
+  chart.point = () => [-100, 80]
   layer.dispatchEvent(new Event('wheel'))
   pins.dispatchEvent(new Event('wheel'))
   assert.equal(zooms, 2)
+  assert.equal(guide.selected, null)
   assert.equal(frames.size, 1)
   frames.get(next)()
   frames.clear()
