@@ -75,8 +75,9 @@ test('nobody is offered a second disc, or anything while they ride', () => {
 })
 
 test('a whistle is blown again and again, and a thermos runs out of tea but stays', () => {
-  const bag = pocket(() => {}, shelf), s = walker(), heard = []
-  const play = foodPlay({ s, player, bag, inside: () => false, blow: () => heard.push(s.mealAge), hold: id => { s.food = id; play.held() } })
+  const bag = pocket(() => {}, shelf), s = walker(), heard = [], sounds = []
+  const play = foodPlay({ s, player, bag, inside: () => false, blow: () => heard.push(s.mealAge),
+    sound: name => sounds.push(name), hold: id => { s.food = id; play.held() } })
   bag.buyFood('whistle')
   s.food = 'whistle'
   play.held()
@@ -86,6 +87,7 @@ test('a whistle is blown again and again, and a thermos runs out of tea but stay
     for (let t = 0; t < 2; t += .05) play.step(.05)
   }
   assert.equal(heard.length, 3)
+  assert.deepEqual(sounds, [], 'no eating sounds while blowing the whistle')
   assert.equal(bag.portions('whistle'), 1)
   bag.buyFood('thermos', food('thermos').portions)
   s.food = 'thermos'

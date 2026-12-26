@@ -142,15 +142,15 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
       if (next !== id) s.mealMore = false
       return true
     }
-    if (passed(.27 - openTime)) sound(way === 'drink' ? fizzy.has(id) ? 'fizz' : 'uncap' : tins.has(id) ? 'uncap' : 'wrapper', s)
-    if (way === 'drink' && passed(.5)) sound('sip', s)
-    if (way === 'bag' && plated(id) && passed(.27)) sound('clink', s, .4)
-    if (way !== 'drink' && passed(way === 'bag' ? .72 : swallow.bite)) sound(crunchy(id) ? 'crunch' : 'munch', s)
     if (way === 'blow') {
       if (passed(swallow.blow)) blow()
       if (s.mealAge >= mealTime.blow) s.mealAge = Infinity
       return true
     }
+    if (passed(.27 - openTime)) sound(way === 'drink' ? fizzy.has(id) ? 'fizz' : 'uncap' : tins.has(id) ? 'uncap' : 'wrapper', s)
+    if (way === 'drink' && passed(.5)) sound('sip', s)
+    if (way === 'bag' && plated(id) && passed(.27)) sound('clink', s, .4)
+    if (way !== 'drink' && passed(way === 'bag' ? .72 : swallow.bite)) sound(crunchy(id) ? 'crunch' : 'munch', s)
     if (passed(swallow[way]) && bag.eatFood(id)) {
       s.foodLeft--
       s.foodStays = !s.foodLeft && staysInHand(id) && !bag.portions(id) && !after(id)
