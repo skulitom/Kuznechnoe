@@ -390,11 +390,36 @@ export function railHomes({
       8,
       8,
     )
-    for (const u of [1.06, 1.88]) tube([u, 2.03, 0.424], [u, 7.79, 0.424], 0.039)
-    for (let j = 0; j < 20; j++) tube([1.06, 2.08 + j * 0.29, 0.421], [1.88, 2.08 + j * 0.29, 0.421], 0.018)
-    for (let j = 0; j < 12; j++) box(5.85 + j * 0.391, 4.536, 0.435, 0.023, 1.018, 0.025, steel)
-    box(8.01, 5.05, 0.435, 4.5, 0.038, 0.038, steel)
-    box(8.01, 4.026, 0.247, 4.6, 0.159, 0.54, 0xb6b6b3)
+    // In 186258 the ladder is bolted to the pale brick pier, not the
+    // panel joint to its left. Register both stiles with their shadows.
+    const ladder = [2.74, 4.02], iron = 0x36383b
+    for (const u of ladder) {
+      tube([u, 1.92, 0.233], [u, 7.79, 0.233], 0.039, iron)
+      for (const y of [2.07, 3.61, 5.15, 6.69])
+        box(u, y, 0.133, 0.089, 0.054, 0.248, iron)
+    }
+    for (let j = 0; j < 20; j++) {
+      const y = 1.98 + j * 0.3
+      tube([ladder[0], y, 0.231], [ladder[1], y, 0.231], 0.018, iron)
+    }
+    // Open gallery over a glazed room. Leave the original reflections
+    // visible between four white sashes and retain the dark bay below.
+    const left = 5.48, right = 10.38, mid = (left + right) / 2, span = right - left
+    const white = 0xd5d8d5, concrete = 0xb6b6b3
+    for (const u of [left, right]) box(u, 4.43, 0.22, 0.122, 4.92, 0.45, concrete)
+    box(mid, top - 0.063, 0.248, span + 0.38, 0.158, 0.52, 0x93918a)
+    box(mid, 4.006, 0.257, span + 0.22, 0.199, 0.548, concrete)
+    box(mid, 2.059, 0.188, span + 0.24, 0.086, 0.398, white)
+    const sashes = [6.87, 7.68, 8.48, 9.46, 10.25]
+    for (const u of sashes) box(u, 2.941, 0.066, 0.069, 1.708, 0.114, white)
+    for (const y of [2.134, 3.779]) box(8.56, y, 0.084, 3.434, 0.085, 0.118, white)
+    // Six subdivisions of pale infill, with a double horizontal grid.
+    for (let j = 0; j < 6; j++)
+      box(left + (j + 0.5) * span / 6, 4.612, 0.34, span / 6, 0.976, 0.038, j % 2 ? 0xafa99a : 0xb7b3a9)
+    for (let j = 0; j <= 6; j++)
+      box(left + j * span / 6, 4.602, 0.371, 0.046, 1.05, 0.063, iron)
+    for (const y of [4.135, 4.463, 4.791, 5.119])
+      box(mid, y, 0.386, span + 0.054, 0.046, 0.056, iron)
   } else {
     tile(258, rect(1036, 467, 1120, 528), 0, L, 0.56, top, 1.779, 1.42)
     if (!end) {

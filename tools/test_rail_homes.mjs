@@ -53,3 +53,27 @@ test('the upper window samples clear glass above the photographed railing and bo
     assert.ok(uprights.some(([a, , z, , , d]) => Math.abs(a - x) < width / 2 && z - d / 2 <= w + span / 2))
   }
 })
+
+test('the four sashes and six rail panels at Privokzalnaya 52 sit inside the gallery supports', () => {
+  const id = 223392936, [, ring] = town.buildings.find(([n]) => n === id)
+  const end = elevations(ring, []).find(({ length, angle }) => length < 15 && Math.cos(angle) < 0)
+  const parts = [], poles = []
+  railHomes({
+    id, L: end.length, eaves: 6.98, forward: false, wall() {},
+    box: (...part) => parts.push(part), tube: (...part) => poles.push(part),
+  })
+  const [left, right] = parts.filter(([, , , , h]) => h > 4)
+  const sashes = parts.filter(([, y, , , h]) => y < 3 && h > 1)
+  const rails = parts.filter(([, y, , w]) => y > 4 && y < 5 && w > .5 && w < 1)
+  assert.equal(sashes.length, 5)
+  assert.equal(rails.length, 6)
+  for (const [u, , , w] of [...sashes, ...rails])
+    assert.ok(u - w / 2 >= left[0] - .001 && u + w / 2 <= right[0] + .001)
+  const stiles = poles.filter(([a, b]) => b[1] > a[1])
+  assert.equal(stiles.length, 2)
+  for (const [[u, , z]] of stiles) {
+    assert.ok(u < left[0])
+    const mounts = parts.filter(([x, , , , , d]) => x === u && d > .2)
+    assert.ok(mounts.length >= 3 && mounts.every(([, , a, , , d]) => a - d / 2 <= .023 && a + d / 2 >= z))
+  }
+})
